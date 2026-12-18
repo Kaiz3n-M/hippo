@@ -1,0 +1,730 @@
+//! The memory engine: SQLite for durability, an in-memory hybrid index per
+//! namespace (BM25 + static embeddings) for recall, and a calibrated
+//! threshold so unknown questions come back empty instead of noisy.
+
+use crate::embed::{self, Embedder};
+use crate::rerank::Reranker;
+use crate::text;
+use anyhow::{Result, bail};
+use rusqlite::{Connection, OptionalExtension, params};
+use std::collections::{HashMap, HashSet};
+use std::path::Path;
+use std::sync::Arc;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+/// Ranking and abstention knobs. Defaults come from `hippo bench --sweep`
+/// on the dev half of eval/dataset.json; see README for the test-half numbers.
+#[derive(Clone, Copy, Debug)]
+pub struct Params {
+    /// Weight of word alignment (idf-weighted share of query words that have
+    /// a close match in the memory) added to sentence cosine similarity.
+    pub beta: f32,
+    /// Weight of the weakest query word's best match. Low when the question
+    /// names something the memory does not mention (dog vs cat).
+    pub gamma: f32,
+    /// Minimum score to answer at all (hybrid mode).
+    pub tau: f32,
+    /// How many first-stage candidates the cross-encoder rescores.
+    pub rerank_n: usize,
+    /// Weight of the first-stage score added to the reranker logit.
+    pub lambda: f32,
+    /// Minimum reranked score to answer at all.
+    pub tau_rr: f32,
+    /// Minimum score to answer when no embedding model is loaded.
+    pub tau_lex: f32,
+    /// Results scoring below `top - margin` are dropped to save tokens.
+    pub margin: f32,
+    /// Score above which a new memory is reported as similar to an old one.
+    pub similar: f32,
+}
+
+impl Default for Params {
+    fn default() -> Self {
+        // Tuned with `hippo bench --sweep` on the dev half of eval/dataset.json:
+        // most answers found while staying silent on ≥90% of off-topic queries.
+        Self {
+            beta: 1.2,
+            gamma: 1.1,
+            tau: 1.02,
+            rerank_n: 20,
+            lambda: 3.0,
+            tau_rr: -5.6,
+            tau_lex: 0.30,
+            margin: 0.25,
+            similar: 2.0,
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Memory {
+    pub id: i64,
+    pub text: String,
+    pub key: Option<String>,
+    pub tags: Vec<String>,
+    pub created_at: i64,
+}
+
+#[derive(Clone, Debug)]
+pub struct Hit {
+    pub memory: Memory,
+    pub score: f32,
+}
+
+/// Raw scoring components of one candidate, kept separate so the benchmark
+/// can re-score under different `Params` without searching again.
+#[derive(Clone, Debug)]
+pub struct Candidate {
+    pub id: i64,
+    /// Sentence cosine similarity.
+    pub cos: f32,
+    /// Idf-weighted share of query terms found verbatim (stemmed).
+    pub cov: f32,
+    /// Like `cov`, but a query word may also match by word-vector similarity.
+    pub soft: f32,
+    /// Lowest per-word match among the query's words.
+    pub weakest: f32,
+    /// Cross-encoder logit, for the candidates that were reranked.
+    pub rr: Option<f32>,
+}
+
+/// How candidates are scored, depending on which models are loaded.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Scorer {
+    /// No models: BM25 coverage only.
+    Lexical,
+    /// Static embeddings + word alignment.
+    Hybrid,
+    /// Hybrid first stage, cross-encoder on top.
+    Rerank,
+}
+
+pub fn first_stage(p: &Params, c: &Candidate) -> f32 {
+    c.cos + p.beta * c.soft + p.gamma * c.weakest
+}
+
+pub fn score_as(p: &Params, s: Scorer, c: &Candidate) -> f32 {
+    match s {
+        Scorer::Lexical => c.cov,
+        Scorer::Hybrid => first_stage(p, c),
+        Scorer::Rerank => c.rr.map_or(f32::NEG_INFINITY, |r| r + p.lambda * first_stage(p, c)),
+    }
+}
+
+pub fn threshold_for(p: &Params, s: Scorer) -> f32 {
+    match s {
+        Scorer::Lexical => p.tau_lex,
+        Scorer::Hybrid => p.tau,
+        Scorer::Rerank => p.tau_rr,
+    }
+}
+
+#[derive(Debug, Default)]
+pub struct RememberOutcome {
+    pub id: i64,
+    /// Set when the text was already stored: nothing new was written.
+    pub duplicate_of: Option<i64>,
+    pub superseded: Vec<i64>,
+    pub similar: Vec<(i64, String, f32)>,
+}
+
+struct Doc {
+    mem: Memory,
+    tf: Vec<(String, u32)>,
+    /// Unique content words, (surface, stem).
+    words: Vec<(String, String)>,
+    len: u32,
+    emb: Vec<f32>,
+    alive: bool,
+}
+
+#[derive(Default)]
+struct NsIndex {
+    docs: Vec<Doc>,
+    by_id: HashMap<i64, usize>,
+    postings: HashMap<String, Vec<usize>>,
+    df: HashMap<String, u32>,
+    alive: u32,
+    total_len: u64,
+    /// Word vectors by surface form, shared by all docs in the namespace.
+    wvec: HashMap<String, Vec<f32>>,
+}
+
+impl NsIndex {
+    fn add(&mut self, mem: Memory, emb: Vec<f32>, embedder: Option<&dyn Embedder>) {
+        let mut indexed = mem.text.clone();
+        if let Some(k) = &mem.key {
+            indexed.push(' ');
+            indexed.push_str(&k.replace(['.', '_', '-', ':', '/'], " "));
+        }
+        let terms = text::terms(&indexed);
+        let words = text::words(&indexed);
+        if let Some(e) = embedder {
+            let new: Vec<String> =
+                words.iter().map(|(w, _)| w.clone()).filter(|w| !self.wvec.contains_key(w)).collect();
+            if !new.is_empty() {
+                for (w, v) in new.iter().zip(e.embed(&new)) {
+                    self.wvec.insert(w.clone(), v);
+                }
+            }
+        }
+        let mut counts: HashMap<String, u32> = HashMap::new();
+        for t in &terms {
+            *counts.entry(t.clone()).or_default() += 1;
+        }
+        let idx = self.docs.len();
+        for t in counts.keys() {
+            self.postings.entry(t.clone()).or_default().push(idx);
+            *self.df.entry(t.clone()).or_default() += 1;
+        }
+        self.alive += 1;
+        self.total_len += terms.len() as u64;
+        self.by_id.insert(mem.id, idx);
+        self.docs.push(Doc {
+            mem,
+            tf: counts.into_iter().collect(),
+            words,
+            len: terms.len() as u32,
+            emb,
+            alive: true,
+        });
+    }
+
+    fn remove(&mut self, id: i64) -> bool {
+        let Some(idx) = self.by_id.remove(&id) else {
+            return false;
+        };
+        let doc = &mut self.docs[idx];
+        if !doc.alive {
+            return false;
+        }
+        doc.alive = false;
+        for (t, _) in &doc.tf {
+            if let Some(d) = self.df.get_mut(t) {
+                *d = d.saturating_sub(1);
+            }
+        }
+        self.alive -= 1;
+        self.total_len -= doc.len as u64;
+        true
+    }
+
+    fn idf(&self, term: &str) -> f32 {
+        let n = self.alive as f32;
+        let df = *self.df.get(term).unwrap_or(&0) as f32;
+        (1.0 + (n - df + 0.5) / (df + 0.5)).ln()
+    }
+
+    fn get(&self, id: i64) -> Option<&Doc> {
+        self.by_id.get(&id).map(|&i| &self.docs[i]).filter(|d| d.alive)
+    }
+}
+
+pub struct Engine {
+    conn: Connection,
+    embedder: Option<Arc<dyn Embedder>>,
+    reranker: Option<Arc<Reranker>>,
+    indexes: HashMap<String, NsIndex>,
+    pub params: Params,
+}
+
+fn now() -> i64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
+}
+
+const SCHEMA: &str = "
+PRAGMA journal_mode = WAL;
+PRAGMA synchronous = NORMAL;
+CREATE TABLE IF NOT EXISTS memories (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    namespace     TEXT    NOT NULL,
+    text          TEXT    NOT NULL,
+    key           TEXT,
+    tags          TEXT    NOT NULL DEFAULT '',
+    created_at    INTEGER NOT NULL,
+    superseded_by INTEGER,
+    embedding     BLOB,
+    model         TEXT
+);
+CREATE INDEX IF NOT EXISTS memories_ns  ON memories(namespace, superseded_by);
+CREATE INDEX IF NOT EXISTS memories_key ON memories(namespace, key);
+";
+
+impl Engine {
+    pub fn open(path: &Path, embedder: Option<Arc<dyn Embedder>>) -> Result<Self> {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        Self::with_conn(Connection::open(path)?, embedder)
+    }
+
+    pub fn in_memory(embedder: Option<Arc<dyn Embedder>>) -> Result<Self> {
+        Self::with_conn(Connection::open_in_memory()?, embedder)
+    }
+
+    fn with_conn(conn: Connection, embedder: Option<Arc<dyn Embedder>>) -> Result<Self> {
+        conn.execute_batch(SCHEMA)?;
+        Ok(Self { conn, embedder, reranker: None, indexes: HashMap::new(), params: Params::default() })
+    }
+
+    /// Add a cross-encoder; it only takes effect with an embedding model.
+    pub fn with_reranker(mut self, r: Option<Arc<Reranker>>) -> Self {
+        self.reranker = r;
+        self
+    }
+
+    /// Replace the active scorer's abstention threshold, if given.
+    pub fn with_threshold(mut self, t: Option<f32>) -> Self {
+        if let Some(t) = t {
+            match self.scorer() {
+                Scorer::Lexical => self.params.tau_lex = t,
+                Scorer::Hybrid => self.params.tau = t,
+                Scorer::Rerank => self.params.tau_rr = t,
+            }
+        }
+        self
+    }
+
+    pub fn scorer(&self) -> Scorer {
+        match (&self.embedder, &self.reranker) {
+            (None, _) => Scorer::Lexical,
+            (Some(_), None) => Scorer::Hybrid,
+            (Some(_), Some(_)) => Scorer::Rerank,
+        }
+    }
+
+    pub fn reranker_id(&self) -> Option<&str> {
+        self.reranker.as_deref().map(Reranker::id)
+    }
+
+    pub fn model_id(&self) -> Option<&str> {
+        self.embedder.as_deref().map(|e| e.id())
+    }
+
+    /// Build the namespace's index from SQLite on first touch, re-embedding
+    /// any rows whose vector came from a different model.
+    fn index(&mut self, ns: &str) -> Result<&mut NsIndex> {
+        if !self.indexes.contains_key(ns) {
+            let mut stmt = self.conn.prepare(
+                "SELECT id, text, key, tags, created_at, embedding, model FROM memories
+                 WHERE namespace = ?1 AND superseded_by IS NULL ORDER BY id",
+            )?;
+            let rows = stmt
+                .query_map([ns], |r| {
+                    Ok((
+                        Memory {
+                            id: r.get(0)?,
+                            text: r.get(1)?,
+                            key: r.get(2)?,
+                            tags: split_tags(&r.get::<_, String>(3)?),
+                            created_at: r.get(4)?,
+                        },
+                        r.get::<_, Option<Vec<u8>>>(5)?,
+                        r.get::<_, Option<String>>(6)?,
+                    ))
+                })?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            drop(stmt);
+
+            let model = self.model_id().map(str::to_string);
+            let stale: Vec<usize> = rows
+                .iter()
+                .enumerate()
+                .filter(|(_, (_, blob, m))| model.is_some() && (blob.is_none() || *m != model))
+                .map(|(i, _)| i)
+                .collect();
+            let mut fresh: HashMap<usize, Vec<f32>> = HashMap::new();
+            if let (Some(e), false) = (&self.embedder, stale.is_empty()) {
+                let texts: Vec<String> = stale.iter().map(|&i| rows[i].0.text.clone()).collect();
+                let vecs = e.embed(&texts);
+                let tx = self.conn.unchecked_transaction()?;
+                for (&i, v) in stale.iter().zip(vecs) {
+                    tx.execute(
+                        "UPDATE memories SET embedding = ?1, model = ?2 WHERE id = ?3",
+                        params![embed::to_blob(&v), model, rows[i].0.id],
+                    )?;
+                    fresh.insert(i, v);
+                }
+                tx.commit()?;
+            }
+
+            let mut idx = NsIndex::default();
+            for (i, (mem, blob, _)) in rows.into_iter().enumerate() {
+                let emb = match fresh.remove(&i) {
+                    Some(v) => v,
+                    None if model.is_some() => blob.map(|b| embed::from_blob(&b)).unwrap_or_default(),
+                    None => Vec::new(),
+                };
+                idx.add(mem, emb, self.embedder.as_deref());
+            }
+            self.indexes.insert(ns.to_string(), idx);
+        }
+        Ok(self.indexes.get_mut(ns).expect("just inserted"))
+    }
+
+    fn query(&self, text: &str) -> Query {
+        let words = text::words(text);
+        let (emb, wvecs) = match &self.embedder {
+            Some(e) => {
+                let surf: Vec<String> = words.iter().map(|(w, _)| w.clone()).collect();
+                (e.embed_one(text), if surf.is_empty() { vec![] } else { e.embed(&surf) })
+            }
+            None => (vec![], vec![]),
+        };
+        Query { words, emb, wvecs }
+    }
+
+    /// Every plausible match with its raw score components, unordered.
+    pub fn candidates(&mut self, ns: &str, query: &str) -> Result<Vec<Candidate>> {
+        let q = self.query(query);
+        let p = self.params;
+        let reranker = if self.embedder.is_some() { self.reranker.clone() } else { None };
+        let idx = self.index(ns)?;
+        let mut cands = score_candidates(idx, &q, 50);
+        if let Some(r) = reranker {
+            cands.sort_by(|a, b| first_stage(&p, b).total_cmp(&first_stage(&p, a)));
+            let n = p.rerank_n.min(cands.len());
+            let texts: Vec<&str> =
+                cands[..n].iter().filter_map(|c| idx.get(c.id)).map(|d| d.mem.text.as_str()).collect();
+            let logits = r.score(query, &texts)?;
+            for (c, l) in cands.iter_mut().zip(logits) {
+                c.rr = Some(l);
+            }
+        }
+        Ok(cands)
+    }
+
+    pub fn threshold(&self) -> f32 {
+        threshold_for(&self.params, self.scorer())
+    }
+
+    /// Up to `k` memories that answer `query`, or none when nothing clears
+    /// the abstention threshold.
+    pub fn recall(&mut self, ns: &str, query: &str, k: usize) -> Result<Vec<Hit>> {
+        let mut cands = self.candidates(ns, query)?;
+        let p = self.params;
+        let scorer = self.scorer();
+        let tau = self.threshold();
+        let mut scored: Vec<(f32, i64)> = cands.drain(..).map(|c| (score_as(&p, scorer, &c), c.id)).collect();
+        scored.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let Some(&(top, _)) = scored.first() else {
+            return Ok(vec![]);
+        };
+        if top < tau {
+            return Ok(vec![]);
+        }
+        let idx = self.index(ns)?;
+        Ok(scored
+            .into_iter()
+            .take_while(|(s, _)| *s >= tau && *s >= top - p.margin)
+            .take(k)
+            .filter_map(|(score, id)| idx.get(id).map(|d| Hit { memory: d.mem.clone(), score }))
+            .collect())
+    }
+
+    pub fn remember(
+        &mut self,
+        ns: &str,
+        text_in: &str,
+        key: Option<&str>,
+        tags: &[String],
+        replaces: Option<i64>,
+    ) -> Result<RememberOutcome> {
+        let text_in = text_in.trim();
+        if text_in.is_empty() {
+            bail!("memory text is empty");
+        }
+        let key = key.map(str::trim).filter(|k| !k.is_empty());
+        let q = self.query(text_in);
+        let model = self.model_id().map(str::to_string);
+        let p = self.params;
+        let scorer = if self.embedder.is_some() { Scorer::Hybrid } else { Scorer::Lexical };
+        let qterms = text::unique_terms(text_in);
+        let idx = self.index(ns)?;
+
+        // Exact restatement of a live memory (same key, same content words): keep one copy.
+        let mut sig: Vec<&String> = qterms.iter().collect();
+        sig.sort();
+        let dup = idx.docs.iter().find(|d| {
+            d.alive && d.mem.key.as_deref() == key && {
+                let mut s: Vec<&String> = d.tf.iter().map(|(t, _)| t).collect();
+                s.sort();
+                key.is_none() && s == sig || key.is_some() && d.mem.text == text_in
+            }
+        });
+        if let Some(d) = dup {
+            return Ok(RememberOutcome { id: d.mem.id, duplicate_of: Some(d.mem.id), ..Default::default() });
+        }
+
+        let mut to_supersede: Vec<i64> = Vec::new();
+        if let Some(k) = key {
+            to_supersede.extend(
+                idx.docs.iter().filter(|d| d.alive && d.mem.key.as_deref() == Some(k)).map(|d| d.mem.id),
+            );
+        }
+        if let Some(r) = replaces {
+            if idx.get(r).is_none() {
+                bail!("memory #{r} not found in namespace '{ns}'");
+            }
+            if !to_supersede.contains(&r) {
+                to_supersede.push(r);
+            }
+        }
+
+        let similar: Vec<(i64, String, f32)> = score_candidates(idx, &q, 10)
+            .into_iter()
+            .filter(|c| !to_supersede.contains(&c.id))
+            .map(|c| (c.id, score_as(&p, scorer, &c)))
+            .filter(|(_, s)| *s >= p.similar)
+            .take(2)
+            .filter_map(|(id, s)| idx.get(id).map(|d| (id, d.mem.text.clone(), s)))
+            .collect();
+
+        let created_at = now();
+        let tags_s = tags.join(",");
+        let tx = self.conn.unchecked_transaction()?;
+        tx.execute(
+            "INSERT INTO memories (namespace, text, key, tags, created_at, embedding, model)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![
+                ns,
+                text_in,
+                key,
+                tags_s,
+                created_at,
+                model.as_ref().map(|_| embed::to_blob(&q.emb)),
+                model
+            ],
+        )?;
+        let id = tx.last_insert_rowid();
+        for old in &to_supersede {
+            tx.execute("UPDATE memories SET superseded_by = ?1 WHERE id = ?2", params![id, old])?;
+        }
+        tx.commit()?;
+
+        let embedder = self.embedder.clone();
+        let idx = self.index(ns)?;
+        for old in &to_supersede {
+            idx.remove(*old);
+        }
+        let mem = Memory {
+            id,
+            text: text_in.to_string(),
+            key: key.map(str::to_string),
+            tags: tags.to_vec(),
+            created_at,
+        };
+        idx.add(mem, q.emb, embedder.as_deref());
+        Ok(RememberOutcome { id, duplicate_of: None, superseded: to_supersede, similar })
+    }
+
+    /// Delete one memory for good. Returns false if it does not exist.
+    pub fn forget(&mut self, id: i64) -> Result<bool> {
+        let ns: Option<String> = self
+            .conn
+            .query_row("SELECT namespace FROM memories WHERE id = ?1", [id], |r| r.get(0))
+            .optional()?;
+        let Some(ns) = ns else { return Ok(false) };
+        self.conn.execute("DELETE FROM memories WHERE id = ?1 OR superseded_by = ?1", [id])?;
+        if let Some(idx) = self.indexes.get_mut(&ns) {
+            idx.remove(id);
+        }
+        Ok(true)
+    }
+
+    /// Delete the live memory under `key` and its history. Returns how many rows went.
+    pub fn forget_key(&mut self, ns: &str, key: &str) -> Result<usize> {
+        let ids: Vec<i64> = {
+            let mut s = self.conn.prepare("SELECT id FROM memories WHERE namespace = ?1 AND key = ?2")?;
+            s.query_map(params![ns, key], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?
+        };
+        self.conn.execute("DELETE FROM memories WHERE namespace = ?1 AND key = ?2", params![ns, key])?;
+        if let Some(idx) = self.indexes.get_mut(ns) {
+            for id in &ids {
+                idx.remove(*id);
+            }
+        }
+        Ok(ids.len())
+    }
+
+    /// Most recent live memories, optionally under a key prefix.
+    pub fn list(&mut self, ns: &str, limit: usize, key_prefix: Option<&str>) -> Result<Vec<Memory>> {
+        let idx = self.index(ns)?;
+        let mut v: Vec<Memory> = idx
+            .docs
+            .iter()
+            .filter(|d| d.alive)
+            .filter(|d| key_prefix.is_none_or(|p| d.mem.key.as_deref().is_some_and(|k| k.starts_with(p))))
+            .map(|d| d.mem.clone())
+            .collect();
+        v.sort_by_key(|m| std::cmp::Reverse(m.id));
+        v.truncate(limit);
+        Ok(v)
+    }
+
+    /// (namespace, live, superseded) for every namespace.
+    pub fn stats(&self) -> Result<Vec<(String, i64, i64)>> {
+        let mut s = self.conn.prepare(
+            "SELECT namespace, SUM(superseded_by IS NULL), SUM(superseded_by IS NOT NULL)
+             FROM memories GROUP BY namespace ORDER BY namespace",
+        )?;
+        let v =
+            s.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<rusqlite::Result<_>>()?;
+        Ok(v)
+    }
+}
+
+/// A query prepared once: content words, sentence vector, word vectors.
+struct Query {
+    words: Vec<(String, String)>,
+    emb: Vec<f32>,
+    wvecs: Vec<Vec<f32>>,
+}
+
+fn score_candidates(idx: &NsIndex, q: &Query, per_side: usize) -> Vec<Candidate> {
+    let qterms: Vec<String> = q.words.iter().map(|(_, s)| s.clone()).collect();
+    let qterms = &qterms[..];
+    let qemb = &q.emb[..];
+    let n = idx.alive.max(1) as f32;
+    let avg_len = (idx.total_len as f32 / n).max(1.0);
+    let idfs: Vec<f32> = qterms.iter().map(|t| idx.idf(t)).collect();
+    let idf_total: f32 = idfs.iter().sum();
+
+    // Lexical side: BM25 over the inverted index.
+    let mut bm25: HashMap<usize, f32> = HashMap::new();
+    for (t, &idf) in qterms.iter().zip(&idfs) {
+        for &d in idx.postings.get(t).map(Vec::as_slice).unwrap_or(&[]) {
+            let doc = &idx.docs[d];
+            if !doc.alive {
+                continue;
+            }
+            let tf = doc.tf.iter().find(|(x, _)| x == t).map(|(_, c)| *c).unwrap_or(0) as f32;
+            let norm = tf * 2.2 / (tf + 1.2 * (0.25 + 0.75 * doc.len as f32 / avg_len));
+            *bm25.entry(d).or_default() += idf * norm;
+        }
+    }
+    let mut lex: Vec<(usize, f32)> = bm25.into_iter().collect();
+    lex.sort_by(|a, b| b.1.total_cmp(&a.1));
+    lex.truncate(per_side);
+
+    // Semantic side: cosine against every live vector (they are normalised).
+    let mut sem: Vec<(usize, f32)> = Vec::new();
+    if !qemb.is_empty() {
+        sem = idx
+            .docs
+            .iter()
+            .enumerate()
+            .filter(|(_, d)| d.alive && d.emb.len() == qemb.len())
+            .map(|(i, d)| (i, embed::dot(qemb, &d.emb)))
+            .collect();
+        sem.sort_by(|a, b| b.1.total_cmp(&a.1));
+        sem.truncate(per_side);
+    }
+
+    let mut seen = HashSet::new();
+    lex.iter()
+        .chain(sem.iter())
+        .filter(|(i, _)| seen.insert(*i))
+        .map(|&(i, _)| {
+            let doc = &idx.docs[i];
+            let matched: f32 = qterms
+                .iter()
+                .zip(&idfs)
+                .filter(|(t, _)| doc.tf.iter().any(|(x, _)| x == *t))
+                .map(|(_, idf)| idf)
+                .sum();
+            let cov = if idf_total > 0.0 { matched / idf_total } else { 0.0 };
+            let cos =
+                if qemb.is_empty() || doc.emb.len() != qemb.len() { 0.0 } else { embed::dot(qemb, &doc.emb) };
+            // Per query word: 1 if the memory has it (stemmed), else the best
+            // word-vector similarity to any of the memory's words.
+            let align: Vec<f32> = q
+                .words
+                .iter()
+                .enumerate()
+                .map(|(i, (_, stem))| {
+                    if doc.words.iter().any(|(_, s)| s == stem) {
+                        return 1.0;
+                    }
+                    let Some(qv) = q.wvecs.get(i) else { return 0.0 };
+                    doc.words
+                        .iter()
+                        .filter_map(|(w, _)| idx.wvec.get(w))
+                        .map(|v| embed::dot(qv, v))
+                        .fold(0.0f32, f32::max)
+                })
+                .collect();
+            let soft = if idf_total > 0.0 {
+                align.iter().zip(&idfs).map(|(a, i)| a * i).sum::<f32>() / idf_total
+            } else {
+                0.0
+            };
+            let weakest = align.iter().copied().reduce(f32::min).unwrap_or(0.0);
+            Candidate { id: doc.mem.id, cos, cov, soft, weakest, rr: None }
+        })
+        .collect()
+}
+
+fn split_tags(s: &str) -> Vec<String> {
+    s.split(',').map(str::trim).filter(|t| !t.is_empty()).map(str::to_string).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn eng() -> Engine {
+        Engine::in_memory(None).unwrap()
+    }
+
+    #[test]
+    fn remember_then_recall_lexically() {
+        let mut e = eng();
+        e.remember("d", "The atlas API listens on port 8080", None, &[], None).unwrap();
+        e.remember("d", "User prefers oat milk in coffee", None, &[], None).unwrap();
+        let hits = e.recall("d", "which port does atlas api use", 3).unwrap();
+        assert_eq!(hits.len(), 1);
+        assert!(hits[0].memory.text.contains("8080"));
+    }
+
+    #[test]
+    fn abstains_when_nothing_matches() {
+        let mut e = eng();
+        e.remember("d", "User prefers oat milk in coffee", None, &[], None).unwrap();
+        assert!(e.recall("d", "what is the staging database password", 3).unwrap().is_empty());
+    }
+
+    #[test]
+    fn key_supersedes_previous_value() {
+        let mut e = eng();
+        let a = e.remember("d", "User lives in London", Some("user.city"), &[], None).unwrap();
+        let b = e.remember("d", "User moved to Berlin", Some("user.city"), &[], None).unwrap();
+        assert_eq!(b.superseded, vec![a.id]);
+        let live = e.list("d", 10, None).unwrap();
+        assert_eq!(live.len(), 1);
+        assert!(live[0].text.contains("Berlin"));
+    }
+
+    #[test]
+    fn duplicates_are_not_stored_twice() {
+        let mut e = eng();
+        let a = e.remember("d", "User likes dark roast coffee", None, &[], None).unwrap();
+        let b = e.remember("d", "user likes dark-roast coffee.", None, &[], None).unwrap();
+        assert_eq!(b.duplicate_of, Some(a.id));
+    }
+
+    #[test]
+    fn namespaces_are_isolated() {
+        let mut e = eng();
+        e.remember("a", "Deploy with make ship", None, &[], None).unwrap();
+        assert!(e.recall("b", "how do I deploy", 3).unwrap().is_empty());
+    }
+
+    #[test]
+    fn forget_removes_from_recall() {
+        let mut e = eng();
+        let a = e.remember("d", "The atlas API listens on port 8080", None, &[], None).unwrap();
+        assert!(e.forget(a.id).unwrap());
+        assert!(e.recall("d", "atlas api port", 3).unwrap().is_empty());
+    }
+}

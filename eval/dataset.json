@@ -1,0 +1,4432 @@
+{
+  "name": "hippo-personal-v1",
+  "memories": [
+    {
+      "id": "m001",
+      "text": "User lives in London, in Hackney, near London Fields.",
+      "key": "user.city",
+      "namespace": "default"
+    },
+    {
+      "id": "m002",
+      "text": "User's timezone is Europe/London (GMT, BST in summer).",
+      "key": "user.timezone",
+      "namespace": "default"
+    },
+    {
+      "id": "m003",
+      "text": "User drinks oat-milk flat whites, one cup in the morning only.",
+      "key": "user.coffee",
+      "namespace": "default"
+    },
+    {
+      "id": "m004",
+      "text": "User's main editor is VS Code with the Vim keybindings extension.",
+      "key": "user.editor",
+      "namespace": "default"
+    },
+    {
+      "id": "m005",
+      "text": "User's shell is bash with oh-my-bash.",
+      "key": "user.shell",
+      "namespace": "default"
+    },
+    {
+      "id": "m006",
+      "text": "User's phone is a Google Pixel 7.",
+      "key": "user.phone",
+      "namespace": "default"
+    },
+    {
+      "id": "m007",
+      "text": "User trains at PureGym Hackney on Tuesdays and Thursdays after work.",
+      "key": "user.gym",
+      "namespace": "default"
+    },
+    {
+      "id": "m008",
+      "text": "User is currently reading 'Designing Data-Intensive Applications' by Martin Kleppmann.",
+      "key": "user.reading",
+      "namespace": "default"
+    },
+    {
+      "id": "m009",
+      "text": "User keeps personal notes and journals in Notion.",
+      "key": "user.notes_app",
+      "namespace": "default"
+    },
+    {
+      "id": "m010",
+      "text": "User works at Fintra, a payments startup, as a senior backend engineer.",
+      "key": "user.employer",
+      "namespace": "default"
+    },
+    {
+      "id": "m011",
+      "text": "User's manager is Priya Nair, engineering director.",
+      "key": "user.manager",
+      "namespace": "default"
+    },
+    {
+      "id": "m012",
+      "text": "User's coding font is JetBrains Mono at 14pt in terminal and editor.",
+      "key": "user.font",
+      "namespace": "default"
+    },
+    {
+      "id": "m013",
+      "text": "Team standup is daily at 9:45 on Google Meet.",
+      "key": "team.standup",
+      "namespace": "default"
+    },
+    {
+      "id": "m014",
+      "text": "User's work laptop is a MacBook Pro M1 with 16GB RAM.",
+      "key": "user.laptop",
+      "namespace": "default"
+    },
+    {
+      "id": "m015",
+      "text": "User has a ginger cat named Miso, adopted from a shelter in 2021.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m016",
+      "text": "Miso eats only Lily's Kitchen wet food; dry kibble makes him vomit.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m017",
+      "text": "User's partner is Elena; her birthday is March 14.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m018",
+      "text": "Elena works as an architect at a small firm.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m019",
+      "text": "Elena doesn't eat spicy food, keep that in mind for restaurant picks.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m020",
+      "text": "User and Elena's anniversary is 2 October; they met in 2018.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m021",
+      "text": "User's mum is called Rosa and lives in Naples.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m022",
+      "text": "User's sister Giulia is a doctor in Milan; her kids are Luca and Sara.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m023",
+      "text": "User's best friend is Sam; they play online chess every Tuesday night.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m024",
+      "text": "User's chess.com rapid rating is around 1450.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m025",
+      "text": "User's own birthday is 9 August.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m026",
+      "text": "User is a native Italian speaker, fluent in English, and learning German.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m027",
+      "text": "User takes German classes at the Volkshochschule on Wednesday evenings.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m028",
+      "text": "User supports SSC Napoli and watches every match.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m029",
+      "text": "User is vegetarian: no meat or fish, but eats eggs and dairy.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m030",
+      "text": "User is allergic to peanuts; never suggest satay or peanut-based recipes.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m031",
+      "text": "User's favourite cuisine is Japanese, especially ramen and udon.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m032",
+      "text": "User's favourite restaurant in London is Koya on Frith Street.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m033",
+      "text": "User doesn't drink alcohol; orders sparkling water or kombucha instead.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m034",
+      "text": "In the afternoon user switches to green tea, usually sencha.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m035",
+      "text": "User's home coffee setup is a Baratza Encore grinder and an AeroPress.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m036",
+      "text": "User buys coffee beans from Square Mile, usually a light-roast Ethiopian.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m037",
+      "text": "User eats porridge with blueberries for breakfast most days.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m038",
+      "text": "User snacks on 85% dark chocolate and almonds while working.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m039",
+      "text": "Team lunch on Thursdays is usually at the Vietnamese place near the office.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m040",
+      "text": "User cycles to work on a Brompton folding bike.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m041",
+      "text": "User drives a grey 2019 Volkswagen Golf, mostly for weekend trips.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m042",
+      "text": "User runs a 10k every Sunday morning along the canal.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m043",
+      "text": "User wears a Garmin Forerunner 255 for running.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m044",
+      "text": "User has mild lower back pain; uses a standing desk in the afternoons.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m045",
+      "text": "User's GP is Dr. Okafor at Well Street Surgery in Hackney.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m046",
+      "text": "User plays bass guitar in a weekend cover band called The Null Pointers.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m047",
+      "text": "User listens to lo-fi and jazz while coding; Spotify playlist 'Deep Focus'.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m048",
+      "text": "User listens to the Changelog podcast while commuting.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m049",
+      "text": "User uses Sony WH-1000XM5 headphones for calls.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m050",
+      "text": "User prefers aisle seats, and trains over flights for trips under five hours.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m051",
+      "text": "Remind user to renew passport before it expires in May 2027.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m052",
+      "text": "User has a fiddle-leaf fig that needs watering once a week.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m053",
+      "text": "Home wifi network is called 'miso-net'; router is a Fritz!Box 7590.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m054",
+      "text": "User runs a homelab on a Raspberry Pi 5 with Home Assistant and Pi-hole.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m055",
+      "text": "Family photos are backed up to a Synology NAS, plus Backblaze B2 weekly.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m056",
+      "text": "User banks with Monzo and uses its pots for budgeting.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m057",
+      "text": "User is learning Zig on weekends, working through Ziglings.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m058",
+      "text": "User's 2027 goal: contribute a merged patch to an open-source database project.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m059",
+      "text": "User submitted a talk on memory-safe parsers to EuroRust 2027.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m060",
+      "text": "User's favourite programming language is Rust; uses Python for scripting.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m061",
+      "text": "User dislikes Java; avoid suggesting Spring-based solutions.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m062",
+      "text": "User prefers 4-space indentation in Python and 2 spaces in YAML and JavaScript.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m063",
+      "text": "Use ruff for Python linting and formatting, not black or flake8.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m064",
+      "text": "User uses uv for Python environments instead of pip or poetry.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m065",
+      "text": "For JavaScript projects user prefers pnpm over npm or yarn.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m066",
+      "text": "User wants type hints on all public Python functions and mypy in strict mode.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m067",
+      "text": "User's SQL style: uppercase keywords, CTEs over nested subqueries.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m068",
+      "text": "Rust toolchain stays on stable via rustup; clippy runs with -D warnings in CI.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m069",
+      "text": "User's go-to crates for Rust CLIs are clap, anyhow and serde.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m070",
+      "text": "User rebases feature branches instead of merging; squash-merge into main.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m071",
+      "text": "Commit messages: imperative mood, subject line under 72 characters, no trailing period.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m072",
+      "text": "User wants Python tests written with pytest, using fixtures rather than setUp methods.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m073",
+      "text": "User prefers short answers, no emojis, code first then explanation.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m074",
+      "text": "Always ask before running destructive commands like rm -rf or git push --force.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m075",
+      "text": "Reply in English even when user writes in Italian, unless asked otherwise.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m076",
+      "text": "User's terminal emulator is WezTerm, configured in Lua.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m077",
+      "text": "User prefers dark themes; current colour scheme is Catppuccin Mocha.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m078",
+      "text": "User types on a Keychron Q1 mechanical keyboard with brown switches.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m079",
+      "text": "User works on a single 27-inch LG 4K monitor.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m080",
+      "text": "User's browser is Firefox; Chrome only for debugging.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m081",
+      "text": "User's password manager is 1Password; SSH keys are stored there too.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m082",
+      "text": "User's personal GitHub username is quietfox.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m083",
+      "text": "User's dotfiles live in quietfox/dotfiles and are managed with chezmoi.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m084",
+      "text": "User's side projects deploy to Fly.io; domains registered on Cloudflare.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m085",
+      "text": "User's personal site is quietfox.dev, built with Astro.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m086",
+      "text": "User's side project tidepool is a Rust CLI that categorises bank CSV exports for budgeting.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m087",
+      "text": "tidepool stores data in SQLite via the rusqlite crate.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m088",
+      "text": "User chose Axum over Actix for Rust web services because of the tower middleware ecosystem.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m089",
+      "text": "User prefers SQLite for small personal tools; Postgres only when multiple writers are needed.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m090",
+      "text": "User prefers no meetings before 10am; deep work block is 10am to 1pm.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m091",
+      "text": "Jonas Weber is the frontend lead and owns the design system.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m092",
+      "text": "Aisha Khan is the team's SRE; ask her about Kubernetes and alerting.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m093",
+      "text": "Marco Bianchi is the data engineer; he maintains the Airflow DAGs.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m094",
+      "text": "Sofia Lindqvist is the product manager for the billing squad.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m095",
+      "text": "Dev Patel is a junior backend engineer user mentors; 1:1 every Wednesday.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m096",
+      "text": "Hannah Cole is the security engineer; all auth changes need her review.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m097",
+      "text": "Kenji Watanabe is the QA lead and runs the release regression suite.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m098",
+      "text": "Sprints are two weeks long, starting Wednesdays; planning is Wednesday at 11am.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m099",
+      "text": "Retros happen every other Friday at 4pm, facilitated by Sofia.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m100",
+      "text": "Company VPN is Tailscale; it must be connected to reach staging.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m101",
+      "text": "Company CI is GitHub Actions, with self-hosted runners for heavy builds.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m102",
+      "text": "Production monitoring uses Grafana and Prometheus; logs go to Loki.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m103",
+      "text": "Errors are tracked in Sentry under the project slug lumen-core.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m104",
+      "text": "On-call rotation is weekly with handover Monday 10am, paged through PagerDuty.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m105",
+      "text": "If paged at night and stuck, escalate to Aisha first, then the duty manager.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m106",
+      "text": "Company default database is PostgreSQL 15 on AWS RDS.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m107",
+      "text": "Redis is used for caching and rate limiting, never as a primary store.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m108",
+      "text": "Async jobs go through SQS with a dead-letter queue after 5 retries.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m109",
+      "text": "Secrets live in AWS Secrets Manager; never commit .env files.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m110",
+      "text": "PRs need two approvals, and one must come from a code owner.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m111",
+      "text": "No production deploys on Fridays after 2pm.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m112",
+      "text": "Main is protected; release branches are cut as release/YYYY-MM-DD.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m113",
+      "text": "Feature flags are managed in LaunchDarkly.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m114",
+      "text": "Engineering docs and ADRs live in the Confluence space ENG.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m115",
+      "text": "Issue tracker is Linear; the team key is CORE.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m116",
+      "text": "Docker Desktop needs Rosetta enabled to run the legacy amd64 images on Apple Silicon.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m117",
+      "text": "Homebrew Postgres clashes with the Docker Postgres on port 5432; run brew services stop postgresql first.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m118",
+      "text": "pnpm install fails on the office network unless NODE_EXTRA_CA_CERTS points at the company root certificate.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m119",
+      "text": "On macOS, sed -i needs an empty string argument; GNU sed is installed as gsed.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m120",
+      "text": "Python 3.12 removed distutils, which breaks the legacy billing scripts.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m121",
+      "text": "Company uses Google Workspace; meetings are scheduled in Google Calendar.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m122",
+      "text": "Company chat is Slack; the incident channel is #inc-live.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m123",
+      "text": "Commits to company repos must be GPG-signed; key ID ends in 7F3A.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m124",
+      "text": "Prod AWS account is lumen-prod in eu-west-1; staging is lumen-staging.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m125",
+      "text": "Infrastructure is managed with Terraform; state in S3 with DynamoDB locking.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m126",
+      "text": "Services run on EKS and are deployed by Argo CD from the gitops repo.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m127",
+      "text": "Kubectl context for prod is lumen-prod-eu; always double-check the context before applying.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m128",
+      "text": "Company API style guide: JSON, snake_case fields, cursor-based pagination.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m129",
+      "text": "Log structured JSON and never log PII such as emails or NHS numbers.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m130",
+      "text": "Team moved from Jenkins to GitHub Actions in 2025 because Jenkins maintenance ate SRE time.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m131",
+      "text": "Team switched from Jira to Linear because Jira was too slow for small tickets.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m132",
+      "text": "Internal service-to-service calls use gRPC; public APIs stay REST/JSON.",
+      "key": null,
+      "namespace": "default"
+    },
+    {
+      "id": "m133",
+      "text": "Atlas API runs locally on port 8080.",
+      "key": "atlas.api_port",
+      "namespace": "proj-atlas"
+    },
+    {
+      "id": "m134",
+      "text": "Atlas on-call this sprint is Dev Patel, with Aisha as backup.",
+      "key": "atlas.oncall",
+      "namespace": "proj-atlas"
+    },
+    {
+      "id": "m135",
+      "text": "Atlas releases to production weekly on Tuesdays.",
+      "key": "atlas.release_day",
+      "namespace": "proj-atlas"
+    },
+    {
+      "id": "m136",
+      "text": "Atlas is the appointment-scheduling backend for Lumen Health clinics.",
+      "key": null,
+      "namespace": "proj-atlas"
+    },
+    {
+      "id": "m137",
+      "text": "Atlas repo is lumen/atlas-api, a monorepo with api/, worker/ and infra/ folders.",
+      "key": null,
+      "namespace": "proj-atlas"
+    },
+    {
+      "id": "m138",
+      "text": "Atlas is written in Go 1.22 and uses the chi router, no heavy frameworks.",
+      "key": null,
+      "namespace": "proj-atlas"
+    },
+    {
+      "id": "m139",
+      "text": "Atlas uses PostgreSQL 15 with the pgx driver; migrations run with goose.",
+      "key": null,
+      "namespace": "proj-atlas"
+    },
+    {
+      "id": "m140",
+      "text": "Atlas caches clinic availability in Redis with a 60-second TTL.",
+      "key": null,
+      "namespace": "proj-atlas"
+    },
+    {
+      "id": "m141",
+      "text": "Deploy Atlas to staging with make deploy ENV=staging; prod deploys go through Argo CD.",
+      "key": null,
+      "namespace": "proj-atlas"
+    },
+    {
+      "id": "m142",
+      "text": "Run Atlas tests with make test; integration tests need docker compose up db first.",
+      "key": null,
+      "namespace": "proj-atlas"
+    },
+    {
+      "id": "m143",
+      "text": "User is the Atlas tech lead; Nadia Rahman is the product owner.",
+      "key": null,
+      "namespace": "proj-atlas"
+    },
+    {
+      "id": "m144",
+      "text": "Atlas chose Postgres over MongoDB because double-booking checks need transactions.",
+      "key": null,
+      "namespace": "proj-atlas"
+    },
+    {
+      "id": "m145",
+      "text": "Atlas uses UUIDv7 primary keys so inserts stay time-ordered.",
+      "key": null,
+      "namespace": "proj-atlas"
+    },
+    {
+      "id": "m146",
+      "text": "Atlas error responses follow RFC 7807 problem+json.",
+      "key": null,
+      "namespace": "proj-atlas"
+    },
+    {
+      "id": "m147",
+      "text": "Atlas handlers take context.Context as first argument and must respect cancellation.",
+      "key": null,
+      "namespace": "proj-atlas"
+    },
+    {
+      "id": "m148",
+      "text": "Atlas authenticates clinic staff via OIDC with Keycloak; access tokens expire after 15 minutes.",
+      "key": null,
+      "namespace": "proj-atlas"
+    },
+    {
+      "id": "m149",
+      "text": "Atlas public endpoints are rate limited to 100 requests per minute per API key.",
+      "key": null,
+      "namespace": "proj-atlas"
+    },
+    {
+      "id": "m150",
+      "text": "Atlas stores all appointment times in UTC; convert to clinic local time only in the frontend.",
+      "key": null,
+      "namespace": "proj-atlas"
+    },
+    {
+      "id": "m151",
+      "text": "Atlas integration tests flake if the Postgres container isn't healthy yet; scripts/wait-for-db.sh fixes it.",
+      "key": null,
+      "namespace": "proj-atlas"
+    },
+    {
+      "id": "m152",
+      "text": "Atlas SLO: 99.9% availability and p95 latency under 300ms.",
+      "key": null,
+      "namespace": "proj-atlas"
+    },
+    {
+      "id": "m153",
+      "text": "Atlas Grafana dashboard is 'Atlas / Overview'; alerts route to #atlas-alerts.",
+      "key": null,
+      "namespace": "proj-atlas"
+    },
+    {
+      "id": "m154",
+      "text": "Atlas reminder worker consumes the atlas-reminders SQS queue.",
+      "key": null,
+      "namespace": "proj-atlas"
+    },
+    {
+      "id": "m155",
+      "text": "Atlas SMS reminders go through Twilio with sender ID LUMEN.",
+      "key": null,
+      "namespace": "proj-atlas"
+    },
+    {
+      "id": "m156",
+      "text": "Atlas waitlist feature is behind the LaunchDarkly flag atlas-waitlist-v2.",
+      "key": null,
+      "namespace": "proj-atlas"
+    },
+    {
+      "id": "m157",
+      "text": "Atlas uses zerolog for structured logging.",
+      "key": null,
+      "namespace": "proj-atlas"
+    },
+    {
+      "id": "m158",
+      "text": "Atlas CI runs golangci-lint; errcheck and gosec linters are mandatory.",
+      "key": null,
+      "namespace": "proj-atlas"
+    },
+    {
+      "id": "m159",
+      "text": "Atlas migrations must be backwards compatible; never drop a column in the release that stops using it.",
+      "key": null,
+      "namespace": "proj-atlas"
+    },
+    {
+      "id": "m160",
+      "text": "Atlas API is versioned in the URL path, currently /v2.",
+      "key": null,
+      "namespace": "proj-atlas"
+    },
+    {
+      "id": "m161",
+      "text": "The Atlas mobile client is maintained by the Kraków team.",
+      "key": null,
+      "namespace": "proj-atlas"
+    },
+    {
+      "id": "m162",
+      "text": "Atlas staging URL is atlas.staging.lumen.internal, reachable only over the VPN.",
+      "key": null,
+      "namespace": "proj-atlas"
+    },
+    {
+      "id": "m163",
+      "text": "Atlas calls the Billing service over gRPC to check insurance eligibility.",
+      "key": null,
+      "namespace": "proj-atlas"
+    },
+    {
+      "id": "m164",
+      "text": "Atlas outage on 3 Nov was caused by a missing index on appointments.clinic_id.",
+      "key": null,
+      "namespace": "proj-atlas"
+    },
+    {
+      "id": "m165",
+      "text": "Atlas Postgres has point-in-time recovery with 14 days of retention.",
+      "key": null,
+      "namespace": "proj-atlas"
+    },
+    {
+      "id": "m166",
+      "text": "Run make seed to load fake clinics and doctors into the local Atlas database.",
+      "key": null,
+      "namespace": "proj-atlas"
+    },
+    {
+      "id": "m167",
+      "text": "Atlas OpenAPI spec at api/openapi.yaml is the source of truth; handlers generated with oapi-codegen.",
+      "key": null,
+      "namespace": "proj-atlas"
+    },
+    {
+      "id": "m168",
+      "text": "Atlas tests are table-driven and use testify/require.",
+      "key": null,
+      "namespace": "proj-atlas"
+    },
+    {
+      "id": "m169",
+      "text": "Changes to the Atlas auth package require Hannah Cole's review.",
+      "key": null,
+      "namespace": "proj-atlas"
+    },
+    {
+      "id": "m170",
+      "text": "Atlas runs on the eks-prod-eu cluster in the atlas namespace.",
+      "key": null,
+      "namespace": "proj-atlas"
+    },
+    {
+      "id": "m171",
+      "text": "Orbit backend is hosted on Heroku, one standard dyno.",
+      "key": "orbit.hosting",
+      "namespace": "proj-orbit"
+    },
+    {
+      "id": "m172",
+      "text": "Orbit's live App Store version is 1.3.0.",
+      "key": "orbit.version",
+      "namespace": "proj-orbit"
+    },
+    {
+      "id": "m173",
+      "text": "Orbit's UI designs come from Lea, a freelance designer.",
+      "key": "orbit.designer",
+      "namespace": "proj-orbit"
+    },
+    {
+      "id": "m174",
+      "text": "Orbit is a habit-tracking mobile app user builds with Sam on weekends.",
+      "key": null,
+      "namespace": "proj-orbit"
+    },
+    {
+      "id": "m175",
+      "text": "Orbit app is React Native with Expo, written in TypeScript.",
+      "key": null,
+      "namespace": "proj-orbit"
+    },
+    {
+      "id": "m176",
+      "text": "Orbit backend is a Python FastAPI service.",
+      "key": null,
+      "namespace": "proj-orbit"
+    },
+    {
+      "id": "m177",
+      "text": "Orbit uses Supabase Postgres for user data and authentication.",
+      "key": null,
+      "namespace": "proj-orbit"
+    },
+    {
+      "id": "m178",
+      "text": "Orbit API runs locally on port 8000 via uvicorn app.main:app --reload.",
+      "key": null,
+      "namespace": "proj-orbit"
+    },
+    {
+      "id": "m179",
+      "text": "Orbit repo is github.com/quietfox/orbit, kept private for now.",
+      "key": null,
+      "namespace": "proj-orbit"
+    },
+    {
+      "id": "m180",
+      "text": "Deploy the Orbit backend with fly deploy from the backend/ folder.",
+      "key": null,
+      "namespace": "proj-orbit"
+    },
+    {
+      "id": "m181",
+      "text": "Orbit push notifications are sent through the Expo Push service.",
+      "key": null,
+      "namespace": "proj-orbit"
+    },
+    {
+      "id": "m182",
+      "text": "Orbit uses self-hosted PostHog in the EU for product analytics.",
+      "key": null,
+      "namespace": "proj-orbit"
+    },
+    {
+      "id": "m183",
+      "text": "Orbit Pro subscription costs £3.99/month, billed through RevenueCat.",
+      "key": null,
+      "namespace": "proj-orbit"
+    },
+    {
+      "id": "m184",
+      "text": "Orbit chose Expo over Flutter because user and Sam already know TypeScript.",
+      "key": null,
+      "namespace": "proj-orbit"
+    },
+    {
+      "id": "m185",
+      "text": "Orbit TypeScript uses strict mode and Zod for runtime validation.",
+      "key": null,
+      "namespace": "proj-orbit"
+    },
+    {
+      "id": "m186",
+      "text": "Run Orbit backend tests with uv run pytest -q.",
+      "key": null,
+      "namespace": "proj-orbit"
+    },
+    {
+      "id": "m187",
+      "text": "Orbit iOS builds fail unless Xcode is 15.4; the EAS build profile pins that image.",
+      "key": null,
+      "namespace": "proj-orbit"
+    },
+    {
+      "id": "m188",
+      "text": "Orbit ships a TestFlight build every second Sunday.",
+      "key": null,
+      "namespace": "proj-orbit"
+    },
+    {
+      "id": "m189",
+      "text": "Orbit had about 2,300 monthly active users as of November.",
+      "key": null,
+      "namespace": "proj-orbit"
+    },
+    {
+      "id": "m190",
+      "text": "Sam handles Orbit support emails; user handles backend incidents.",
+      "key": null,
+      "namespace": "proj-orbit"
+    },
+    {
+      "id": "m191",
+      "text": "Orbit API routes are kebab-case and JSON fields are camelCase.",
+      "key": null,
+      "namespace": "proj-orbit"
+    },
+    {
+      "id": "m192",
+      "text": "Orbit streaks reset at 4am local time, not midnight, by design.",
+      "key": null,
+      "namespace": "proj-orbit"
+    },
+    {
+      "id": "m193",
+      "text": "Orbit landing page is orbithabits.app, hosted on Vercel.",
+      "key": null,
+      "namespace": "proj-orbit"
+    },
+    {
+      "id": "m194",
+      "text": "Orbit has no Redis; caching is in-process with cachetools.",
+      "key": null,
+      "namespace": "proj-orbit"
+    },
+    {
+      "id": "m195",
+      "text": "Orbit secrets are stored in Doppler.",
+      "key": null,
+      "namespace": "proj-orbit"
+    },
+    {
+      "id": "m196",
+      "text": "Orbit errors go to Sentry free tier, project orbit-mobile.",
+      "key": null,
+      "namespace": "proj-orbit"
+    },
+    {
+      "id": "m197",
+      "text": "Orbit app icon colour is #6C5CE7 purple.",
+      "key": null,
+      "namespace": "proj-orbit"
+    },
+    {
+      "id": "m198",
+      "text": "Orbit supports English, Italian and Spanish; translations live in locales/ JSON files.",
+      "key": null,
+      "namespace": "proj-orbit"
+    },
+    {
+      "id": "m199",
+      "text": "Orbit nightly streak recalculation runs as a scheduled Fly machine at 03:00 UTC.",
+      "key": null,
+      "namespace": "proj-orbit"
+    },
+    {
+      "id": "m200",
+      "text": "User moved from London to Berlin in September; lives in Kreuzberg now.",
+      "key": "user.city",
+      "namespace": "default"
+    },
+    {
+      "id": "m201",
+      "text": "User's timezone is now Europe/Berlin (CET).",
+      "key": "user.timezone",
+      "namespace": "default"
+    },
+    {
+      "id": "m202",
+      "text": "User gave up milk in coffee; now drinks black filter coffee, two cups before noon.",
+      "key": "user.coffee",
+      "namespace": "default"
+    },
+    {
+      "id": "m203",
+      "text": "User switched from VS Code to Neovim with a LazyVim config.",
+      "key": "user.editor",
+      "namespace": "default"
+    },
+    {
+      "id": "m204",
+      "text": "User switched default shell to fish with the Tide prompt.",
+      "key": "user.shell",
+      "namespace": "default"
+    },
+    {
+      "id": "m205",
+      "text": "User replaced the Pixel with an iPhone 15 Pro.",
+      "key": "user.phone",
+      "namespace": "default"
+    },
+    {
+      "id": "m206",
+      "text": "User cancelled the gym; now goes bouldering at Boulderklub Kreuzberg twice a week.",
+      "key": "user.gym",
+      "namespace": "default"
+    },
+    {
+      "id": "m207",
+      "text": "User finished DDIA and is now reading 'Rust for Rustaceans' by Jon Gjengset.",
+      "key": "user.reading",
+      "namespace": "default"
+    },
+    {
+      "id": "m208",
+      "text": "User moved personal notes from Notion to Obsidian; vault synced via iCloud.",
+      "key": "user.notes_app",
+      "namespace": "default"
+    },
+    {
+      "id": "m209",
+      "text": "User left Fintra and joined Lumen Health as a staff engineer in March.",
+      "key": "user.employer",
+      "namespace": "default"
+    },
+    {
+      "id": "m210",
+      "text": "After the reorg, user reports to Tom Becker, head of platform.",
+      "key": "user.manager",
+      "namespace": "default"
+    },
+    {
+      "id": "m211",
+      "text": "User changed coding font to Berkeley Mono at 13pt.",
+      "key": "user.font",
+      "namespace": "default"
+    },
+    {
+      "id": "m212",
+      "text": "Team standup moved to 10:15 daily, still on Google Meet.",
+      "key": "team.standup",
+      "namespace": "default"
+    },
+    {
+      "id": "m213",
+      "text": "User got a new work laptop: MacBook Pro M3 Max with 36GB RAM.",
+      "key": "user.laptop",
+      "namespace": "default"
+    },
+    {
+      "id": "m214",
+      "text": "Atlas API local port changed to 8443 to avoid clashing with the Keycloak container.",
+      "key": "atlas.api_port",
+      "namespace": "proj-atlas"
+    },
+    {
+      "id": "m215",
+      "text": "Atlas on-call rotated: Marco Bianchi is primary now, user is backup.",
+      "key": "atlas.oncall",
+      "namespace": "proj-atlas"
+    },
+    {
+      "id": "m216",
+      "text": "Atlas release day moved from Tuesday to Thursday.",
+      "key": "atlas.release_day",
+      "namespace": "proj-atlas"
+    },
+    {
+      "id": "m217",
+      "text": "Orbit backend migrated from Heroku to Fly.io in the Frankfurt region.",
+      "key": "orbit.hosting",
+      "namespace": "proj-orbit"
+    },
+    {
+      "id": "m218",
+      "text": "Orbit 1.4.0 shipped and is now the live App Store version.",
+      "key": "orbit.version",
+      "namespace": "proj-orbit"
+    },
+    {
+      "id": "m219",
+      "text": "Lea stopped freelancing for Orbit; Sam's sister Nora now does the designs.",
+      "key": "orbit.designer",
+      "namespace": "proj-orbit"
+    }
+  ],
+  "queries": [
+    {
+      "id": "q001",
+      "q": "What is my cat's name?",
+      "namespace": "default",
+      "expected": [
+        "m015"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q002",
+      "q": "What wet food does Miso eat?",
+      "namespace": "default",
+      "expected": [
+        "m016"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q003",
+      "q": "When is Elena's birthday?",
+      "namespace": "default",
+      "expected": [
+        "m017"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q004",
+      "q": "What does Elena work as?",
+      "namespace": "default",
+      "expected": [
+        "m018"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q005",
+      "q": "When is my anniversary with Elena?",
+      "namespace": "default",
+      "expected": [
+        "m020"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q006",
+      "q": "Where does my mum Rosa live?",
+      "namespace": "default",
+      "expected": [
+        "m021"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q007",
+      "q": "What are my sister Giulia's kids called?",
+      "namespace": "default",
+      "expected": [
+        "m022"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q008",
+      "q": "What is my chess.com rating?",
+      "namespace": "default",
+      "expected": [
+        "m024"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q009",
+      "q": "When is my own birthday?",
+      "namespace": "default",
+      "expected": [
+        "m025"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q010",
+      "q": "Which football team do I support?",
+      "namespace": "default",
+      "expected": [
+        "m028"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q011",
+      "q": "Am I allergic to peanuts?",
+      "namespace": "default",
+      "expected": [
+        "m030"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q012",
+      "q": "What is my favourite cuisine?",
+      "namespace": "default",
+      "expected": [
+        "m031"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q013",
+      "q": "What's my favourite restaurant in London?",
+      "namespace": "default",
+      "expected": [
+        "m032"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q014",
+      "q": "What tea do I drink in the afternoon?",
+      "namespace": "default",
+      "expected": [
+        "m034"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q015",
+      "q": "Which coffee grinder do I have at home?",
+      "namespace": "default",
+      "expected": [
+        "m035"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q016",
+      "q": "Where do I buy coffee beans?",
+      "namespace": "default",
+      "expected": [
+        "m036"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q017",
+      "q": "What do I eat for breakfast?",
+      "namespace": "default",
+      "expected": [
+        "m037"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q018",
+      "q": "Where is team lunch on Thursdays?",
+      "namespace": "default",
+      "expected": [
+        "m039"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q019",
+      "q": "What folding bike do I cycle on?",
+      "namespace": "default",
+      "expected": [
+        "m040"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q020",
+      "q": "Which Garmin watch do I wear?",
+      "namespace": "default",
+      "expected": [
+        "m043"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q021",
+      "q": "What band do I play bass in?",
+      "namespace": "default",
+      "expected": [
+        "m046"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q022",
+      "q": "Which podcast do I listen to while commuting?",
+      "namespace": "default",
+      "expected": [
+        "m048"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q023",
+      "q": "When does my passport expire?",
+      "namespace": "default",
+      "expected": [
+        "m051"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q024",
+      "q": "What's the home wifi network called?",
+      "namespace": "default",
+      "expected": [
+        "m053"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q025",
+      "q": "What runs on my Raspberry Pi homelab?",
+      "namespace": "default",
+      "expected": [
+        "m054"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q026",
+      "q": "Where are family photos backed up?",
+      "namespace": "default",
+      "expected": [
+        "m055"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q027",
+      "q": "What is my favourite programming language?",
+      "namespace": "default",
+      "expected": [
+        "m060"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q028",
+      "q": "Should I use black or ruff for Python formatting?",
+      "namespace": "default",
+      "expected": [
+        "m063"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q029",
+      "q": "Which JavaScript package manager do I prefer?",
+      "namespace": "default",
+      "expected": [
+        "m065"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q030",
+      "q": "What's the rule for commit message subject lines?",
+      "namespace": "default",
+      "expected": [
+        "m071"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q031",
+      "q": "What terminal emulator do I use?",
+      "namespace": "default",
+      "expected": [
+        "m076"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q032",
+      "q": "What colour scheme is my current theme?",
+      "namespace": "default",
+      "expected": [
+        "m077"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q033",
+      "q": "Which password manager stores my SSH keys?",
+      "namespace": "default",
+      "expected": [
+        "m081"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q034",
+      "q": "What is my personal GitHub username?",
+      "namespace": "default",
+      "expected": [
+        "m082"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q035",
+      "q": "How are my dotfiles managed?",
+      "namespace": "default",
+      "expected": [
+        "m083"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q036",
+      "q": "What is the tidepool side project?",
+      "namespace": "default",
+      "expected": [
+        "m086"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q037",
+      "q": "Where does tidepool store data?",
+      "namespace": "default",
+      "expected": [
+        "m087"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q038",
+      "q": "Why did I choose Axum over Actix?",
+      "namespace": "default",
+      "expected": [
+        "m088"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q039",
+      "q": "Who is the frontend lead?",
+      "namespace": "default",
+      "expected": [
+        "m091"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q040",
+      "q": "Who maintains the Airflow DAGs?",
+      "namespace": "default",
+      "expected": [
+        "m093"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q041",
+      "q": "Who is the product manager for the billing squad?",
+      "namespace": "default",
+      "expected": [
+        "m094"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q042",
+      "q": "Who is the QA lead?",
+      "namespace": "default",
+      "expected": [
+        "m097"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q043",
+      "q": "When is sprint planning?",
+      "namespace": "default",
+      "expected": [
+        "m098"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q044",
+      "q": "When do retros happen?",
+      "namespace": "default",
+      "expected": [
+        "m099"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q045",
+      "q": "Which CI does the company use?",
+      "namespace": "default",
+      "expected": [
+        "m101",
+        "m130"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q046",
+      "q": "What is the Sentry project slug?",
+      "namespace": "default",
+      "expected": [
+        "m103"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q047",
+      "q": "When is the on-call rotation handover?",
+      "namespace": "default",
+      "expected": [
+        "m104"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q048",
+      "q": "What is the company default database?",
+      "namespace": "default",
+      "expected": [
+        "m106"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q049",
+      "q": "Is Redis used as a primary store?",
+      "namespace": "default",
+      "expected": [
+        "m107"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q050",
+      "q": "How many retries before a job goes to the SQS dead-letter queue?",
+      "namespace": "default",
+      "expected": [
+        "m108"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q051",
+      "q": "Where do secrets live?",
+      "namespace": "default",
+      "expected": [
+        "m109"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q052",
+      "q": "How many approvals do PRs need?",
+      "namespace": "default",
+      "expected": [
+        "m110"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q053",
+      "q": "How are release branches named?",
+      "namespace": "default",
+      "expected": [
+        "m112"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q054",
+      "q": "Where do engineering docs and ADRs live?",
+      "namespace": "default",
+      "expected": [
+        "m114"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q055",
+      "q": "What is the Linear team key?",
+      "namespace": "default",
+      "expected": [
+        "m115"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q056",
+      "q": "Why does Homebrew Postgres clash on port 5432?",
+      "namespace": "default",
+      "expected": [
+        "m117"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q057",
+      "q": "What's the incident channel in Slack?",
+      "namespace": "default",
+      "expected": [
+        "m122"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q058",
+      "q": "What region is the prod AWS account in?",
+      "namespace": "default",
+      "expected": [
+        "m124"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q059",
+      "q": "Where is Terraform state stored?",
+      "namespace": "default",
+      "expected": [
+        "m125"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q060",
+      "q": "What does the API style guide say about pagination?",
+      "namespace": "default",
+      "expected": [
+        "m128"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q061",
+      "q": "Why did the team switch from Jira to Linear?",
+      "namespace": "default",
+      "expected": [
+        "m131"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q062",
+      "q": "What's the kubectl context for prod?",
+      "namespace": "default",
+      "expected": [
+        "m127"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q063",
+      "q": "Who is my GP?",
+      "namespace": "default",
+      "expected": [
+        "m045"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q064",
+      "q": "Which crates do I use for Rust CLIs?",
+      "namespace": "default",
+      "expected": [
+        "m069"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q065",
+      "q": "What is the Atlas repo?",
+      "namespace": "proj-atlas",
+      "expected": [
+        "m137"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q066",
+      "q": "What router does Atlas use?",
+      "namespace": "proj-atlas",
+      "expected": [
+        "m138"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q067",
+      "q": "What is the Redis TTL for Atlas clinic availability?",
+      "namespace": "proj-atlas",
+      "expected": [
+        "m140"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q068",
+      "q": "What is the Atlas rate limit per API key?",
+      "namespace": "proj-atlas",
+      "expected": [
+        "m149"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q069",
+      "q": "What is the Atlas p95 latency SLO?",
+      "namespace": "proj-atlas",
+      "expected": [
+        "m152"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q070",
+      "q": "Which Twilio sender ID do Atlas SMS reminders use?",
+      "namespace": "proj-atlas",
+      "expected": [
+        "m155"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q071",
+      "q": "What's the flag for the Atlas waitlist feature?",
+      "namespace": "proj-atlas",
+      "expected": [
+        "m156"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q072",
+      "q": "What is the Atlas staging URL?",
+      "namespace": "proj-atlas",
+      "expected": [
+        "m162"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q073",
+      "q": "How do I seed the local Atlas database?",
+      "namespace": "proj-atlas",
+      "expected": [
+        "m166"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q074",
+      "q": "Which linters are mandatory in Atlas CI?",
+      "namespace": "proj-atlas",
+      "expected": [
+        "m158"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q075",
+      "q": "What does Orbit use for push notifications?",
+      "namespace": "proj-orbit",
+      "expected": [
+        "m181"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q076",
+      "q": "How much does Orbit Pro cost?",
+      "namespace": "proj-orbit",
+      "expected": [
+        "m183"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q077",
+      "q": "What time do Orbit streaks reset?",
+      "namespace": "proj-orbit",
+      "expected": [
+        "m192"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q078",
+      "q": "Which languages does Orbit support?",
+      "namespace": "proj-orbit",
+      "expected": [
+        "m198"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q079",
+      "q": "What's the Orbit landing page domain?",
+      "namespace": "proj-orbit",
+      "expected": [
+        "m193"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q080",
+      "q": "Which brand of food is my cat okay with?",
+      "namespace": "default",
+      "expected": [
+        "m016"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q081",
+      "q": "What's my partner's name?",
+      "namespace": "default",
+      "expected": [
+        "m017"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q082",
+      "q": "Is there anything Elena won't eat?",
+      "namespace": "default",
+      "expected": [
+        "m019"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q083",
+      "q": "When did Elena and I first meet?",
+      "namespace": "default",
+      "expected": [
+        "m020"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q084",
+      "q": "Which city is Rosa, my mother, in?",
+      "namespace": "default",
+      "expected": [
+        "m021"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q085",
+      "q": "What does my sister do for a living?",
+      "namespace": "default",
+      "expected": [
+        "m022"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q086",
+      "q": "Who do I play chess with each week?",
+      "namespace": "default",
+      "expected": [
+        "m023"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q087",
+      "q": "Which languages am I fluent in?",
+      "namespace": "default",
+      "expected": [
+        "m026"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q088",
+      "q": "Do I eat meat?",
+      "namespace": "default",
+      "expected": [
+        "m029"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q089",
+      "q": "Any foods I'm allergic to?",
+      "namespace": "default",
+      "expected": [
+        "m030"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q090",
+      "q": "Can I suggest a bar for after-work drinks with me?",
+      "namespace": "default",
+      "expected": [
+        "m033"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q091",
+      "q": "How do I brew coffee at home?",
+      "namespace": "default",
+      "expected": [
+        "m035"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q092",
+      "q": "What roast of beans do I like?",
+      "namespace": "default",
+      "expected": [
+        "m036"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q093",
+      "q": "What do I usually snack on during work?",
+      "namespace": "default",
+      "expected": [
+        "m038"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q094",
+      "q": "How do I get to work each day?",
+      "namespace": "default",
+      "expected": [
+        "m040"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q095",
+      "q": "What car do I drive?",
+      "namespace": "default",
+      "expected": [
+        "m041"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q096",
+      "q": "How often do I go for a 10k run?",
+      "namespace": "default",
+      "expected": [
+        "m042"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q097",
+      "q": "Why do I use a standing desk?",
+      "namespace": "default",
+      "expected": [
+        "m044"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q098",
+      "q": "What instrument do I play?",
+      "namespace": "default",
+      "expected": [
+        "m046"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q099",
+      "q": "What music do I put on while coding?",
+      "namespace": "default",
+      "expected": [
+        "m047"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q100",
+      "q": "Which headphones do I take calls with?",
+      "namespace": "default",
+      "expected": [
+        "m049"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q101",
+      "q": "Do I prefer trains or planes?",
+      "namespace": "default",
+      "expected": [
+        "m050"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q102",
+      "q": "How often should the fig be watered?",
+      "namespace": "default",
+      "expected": [
+        "m052"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q103",
+      "q": "What home automation do I self-host?",
+      "namespace": "default",
+      "expected": [
+        "m054"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q104",
+      "q": "What am I learning on weekends?",
+      "namespace": "default",
+      "expected": [
+        "m057"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q105",
+      "q": "Which conference did I submit a talk to?",
+      "namespace": "default",
+      "expected": [
+        "m059"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q106",
+      "q": "What's my open-source goal for next year?",
+      "namespace": "default",
+      "expected": [
+        "m058"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q107",
+      "q": "Which language should I avoid recommending?",
+      "namespace": "default",
+      "expected": [
+        "m061"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q108",
+      "q": "How many spaces for Python indentation?",
+      "namespace": "default",
+      "expected": [
+        "m062"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q109",
+      "q": "How should I set up Python virtual environments?",
+      "namespace": "default",
+      "expected": [
+        "m064"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q110",
+      "q": "Should I merge or rebase my branches?",
+      "namespace": "default",
+      "expected": [
+        "m070"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q111",
+      "q": "How do I like my Python tests structured?",
+      "namespace": "default",
+      "expected": [
+        "m072"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q112",
+      "q": "How long should your answers be?",
+      "namespace": "default",
+      "expected": [
+        "m073"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q113",
+      "q": "What language should you reply in when I write Italian?",
+      "namespace": "default",
+      "expected": [
+        "m075"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q114",
+      "q": "What keyboard switches do I have?",
+      "namespace": "default",
+      "expected": [
+        "m078"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q115",
+      "q": "What screen do I work on?",
+      "namespace": "default",
+      "expected": [
+        "m079"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q116",
+      "q": "Which web browser is my daily driver?",
+      "namespace": "default",
+      "expected": [
+        "m080"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q117",
+      "q": "Where do my hobby projects get deployed?",
+      "namespace": "default",
+      "expected": [
+        "m084"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q118",
+      "q": "What framework powers my personal website?",
+      "namespace": "default",
+      "expected": [
+        "m085"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q119",
+      "q": "Should a small tool use SQLite or Postgres?",
+      "namespace": "default",
+      "expected": [
+        "m089"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q120",
+      "q": "When am I free for meetings?",
+      "namespace": "default",
+      "expected": [
+        "m090"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q121",
+      "q": "Who handles Kubernetes questions?",
+      "namespace": "default",
+      "expected": [
+        "m092"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q122",
+      "q": "Which junior engineer am I mentoring?",
+      "namespace": "default",
+      "expected": [
+        "m095"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q123",
+      "q": "Who needs to review authentication changes?",
+      "namespace": "default",
+      "expected": [
+        "m096"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q124",
+      "q": "How long is a sprint?",
+      "namespace": "default",
+      "expected": [
+        "m098"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q125",
+      "q": "How do I access staging from my laptop?",
+      "namespace": "default",
+      "expected": [
+        "m100"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q126",
+      "q": "Where can I find production logs?",
+      "namespace": "default",
+      "expected": [
+        "m102"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q127",
+      "q": "Who do I call if I'm stuck on a night page?",
+      "namespace": "default",
+      "expected": [
+        "m105"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q128",
+      "q": "What do we use for caching?",
+      "namespace": "default",
+      "expected": [
+        "m107"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q129",
+      "q": "Can I deploy to prod on a Friday afternoon?",
+      "namespace": "default",
+      "expected": [
+        "m111"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q130",
+      "q": "Where do we manage feature toggles?",
+      "namespace": "default",
+      "expected": [
+        "m113"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q131",
+      "q": "Why can't pnpm install packages in the office?",
+      "namespace": "default",
+      "expected": [
+        "m118"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q132",
+      "q": "Why does sed -i behave differently on macOS?",
+      "namespace": "default",
+      "expected": [
+        "m119"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q133",
+      "q": "Do commits need to be signed?",
+      "namespace": "default",
+      "expected": [
+        "m123"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q134",
+      "q": "How do services get deployed to the cluster?",
+      "namespace": "default",
+      "expected": [
+        "m126"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q135",
+      "q": "What field naming convention do our APIs use?",
+      "namespace": "default",
+      "expected": [
+        "m128"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q136",
+      "q": "Can I log a patient's email address?",
+      "namespace": "default",
+      "expected": [
+        "m129"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q137",
+      "q": "Why did we leave Jenkins?",
+      "namespace": "default",
+      "expected": [
+        "m130"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q138",
+      "q": "How should internal services talk to each other?",
+      "namespace": "default",
+      "expected": [
+        "m132"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q139",
+      "q": "How do I like SQL formatted?",
+      "namespace": "default",
+      "expected": [
+        "m067"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q140",
+      "q": "How strict is type checking in my Python code?",
+      "namespace": "default",
+      "expected": [
+        "m066"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q141",
+      "q": "Which Rust channel do I stay on, and how is clippy configured?",
+      "namespace": "default",
+      "expected": [
+        "m068"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q142",
+      "q": "Where are all-hands and other meetings scheduled?",
+      "namespace": "default",
+      "expected": [
+        "m121"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q143",
+      "q": "What does Atlas do?",
+      "namespace": "proj-atlas",
+      "expected": [
+        "m136"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q144",
+      "q": "Which migration tool does Atlas use?",
+      "namespace": "proj-atlas",
+      "expected": [
+        "m139"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q145",
+      "q": "Why isn't Atlas on MongoDB?",
+      "namespace": "proj-atlas",
+      "expected": [
+        "m144"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q146",
+      "q": "How long do Atlas access tokens last?",
+      "namespace": "proj-atlas",
+      "expected": [
+        "m148"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q147",
+      "q": "Why are Atlas integration tests flaky?",
+      "namespace": "proj-atlas",
+      "expected": [
+        "m151"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q148",
+      "q": "Where do Atlas alerts show up?",
+      "namespace": "proj-atlas",
+      "expected": [
+        "m153"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q149",
+      "q": "What caused the November Atlas outage?",
+      "namespace": "proj-atlas",
+      "expected": [
+        "m164"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q150",
+      "q": "How far back can we restore the Atlas Postgres database?",
+      "namespace": "proj-atlas",
+      "expected": [
+        "m165"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q151",
+      "q": "Which API version is Atlas on?",
+      "namespace": "proj-atlas",
+      "expected": [
+        "m160"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q152",
+      "q": "How does Atlas check insurance?",
+      "namespace": "proj-atlas",
+      "expected": [
+        "m163"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q153",
+      "q": "What kind of IDs does Atlas use for primary keys?",
+      "namespace": "proj-atlas",
+      "expected": [
+        "m145"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q154",
+      "q": "Who does Orbit's customer support?",
+      "namespace": "proj-orbit",
+      "expected": [
+        "m190"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q155",
+      "q": "What tool does Orbit use for analytics?",
+      "namespace": "proj-orbit",
+      "expected": [
+        "m182"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q156",
+      "q": "Why does Orbit's iOS build break?",
+      "namespace": "proj-orbit",
+      "expected": [
+        "m187"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q157",
+      "q": "How many active users does Orbit have?",
+      "namespace": "proj-orbit",
+      "expected": [
+        "m189"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q158",
+      "q": "How should Orbit API endpoints be named?",
+      "namespace": "proj-orbit",
+      "expected": [
+        "m191"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q159",
+      "q": "What vehicle do I own?",
+      "namespace": "default",
+      "expected": [
+        "m041"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q160",
+      "q": "What's my pet called?",
+      "namespace": "default",
+      "expected": [
+        "m015"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q161",
+      "q": "What should I feed my pet?",
+      "namespace": "default",
+      "expected": [
+        "m016"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q162",
+      "q": "When should I plan a celebration for my significant other?",
+      "namespace": "default",
+      "expected": [
+        "m017",
+        "m020"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q163",
+      "q": "What does my significant other do for a living?",
+      "namespace": "default",
+      "expected": [
+        "m018"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q164",
+      "q": "Can my significant other handle chilli heat?",
+      "namespace": "default",
+      "expected": [
+        "m019"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q165",
+      "q": "Is there any food I can't tolerate?",
+      "namespace": "default",
+      "expected": [
+        "m030"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q166",
+      "q": "Does the user avoid animal flesh?",
+      "namespace": "default",
+      "expected": [
+        "m029"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q167",
+      "q": "Which kind of dishes do I like most?",
+      "namespace": "default",
+      "expected": [
+        "m031"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q168",
+      "q": "How do I commute to the office?",
+      "namespace": "default",
+      "expected": [
+        "m040"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q169",
+      "q": "How far do I jog, and when?",
+      "namespace": "default",
+      "expected": [
+        "m042"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q170",
+      "q": "What's my mother tongue?",
+      "namespace": "default",
+      "expected": [
+        "m026"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q171",
+      "q": "What musical instrument do I perform with?",
+      "namespace": "default",
+      "expected": [
+        "m046"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q172",
+      "q": "What audio show do I follow on the way to the office?",
+      "namespace": "default",
+      "expected": [
+        "m048"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q173",
+      "q": "When shouldn't I be booked for calls?",
+      "namespace": "default",
+      "expected": [
+        "m090"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q174",
+      "q": "What's the SSID at my house?",
+      "namespace": "default",
+      "expected": [
+        "m053"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q175",
+      "q": "How often should the houseplant get hydrated?",
+      "namespace": "default",
+      "expected": [
+        "m052"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q176",
+      "q": "Is wine or beer okay to offer me?",
+      "namespace": "default",
+      "expected": [
+        "m033"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q177",
+      "q": "What tunes help me concentrate when programming?",
+      "namespace": "default",
+      "expected": [
+        "m047"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q178",
+      "q": "Which input device with clicky keys do I have?",
+      "namespace": "default",
+      "expected": [
+        "m078"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q179",
+      "q": "Where do I keep my credentials vault?",
+      "namespace": "default",
+      "expected": [
+        "m081"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q180",
+      "q": "How should I word git log entries?",
+      "namespace": "default",
+      "expected": [
+        "m071"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q181",
+      "q": "How verbose should replies to me be?",
+      "namespace": "default",
+      "expected": [
+        "m073"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q182",
+      "q": "Is a JVM enterprise stack a good recommendation for me?",
+      "namespace": "default",
+      "expected": [
+        "m061"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q183",
+      "q": "Which tool should create virtualenvs?",
+      "namespace": "default",
+      "expected": [
+        "m064"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q184",
+      "q": "How should Node dependencies be installed?",
+      "namespace": "default",
+      "expected": [
+        "m065"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q185",
+      "q": "What do I open websites in?",
+      "namespace": "default",
+      "expected": [
+        "m080"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q186",
+      "q": "Where do my hobby apps get hosted?",
+      "namespace": "default",
+      "expected": [
+        "m084"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q187",
+      "q": "What hardware hosts my DNS ad blocker?",
+      "namespace": "default",
+      "expected": [
+        "m054"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q188",
+      "q": "Where are my pictures archived?",
+      "namespace": "default",
+      "expected": [
+        "m055"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q189",
+      "q": "Do I need to confirm with someone prior to deleting stuff irreversibly?",
+      "namespace": "default",
+      "expected": [
+        "m074"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q190",
+      "q": "Who's in charge of UI components?",
+      "namespace": "default",
+      "expected": [
+        "m091"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q191",
+      "q": "Whom should I consult about cluster reliability?",
+      "namespace": "default",
+      "expected": [
+        "m092"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q192",
+      "q": "Who looks after our ETL pipelines?",
+      "namespace": "default",
+      "expected": [
+        "m093"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q193",
+      "q": "Who must sign off on login-related modifications?",
+      "namespace": "default",
+      "expected": [
+        "m096"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q194",
+      "q": "Who's responsible for testing before we ship?",
+      "namespace": "default",
+      "expected": [
+        "m097"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q195",
+      "q": "Whom am I coaching?",
+      "namespace": "default",
+      "expected": [
+        "m095"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q196",
+      "q": "Who decides the roadmap for payments?",
+      "namespace": "default",
+      "expected": [
+        "m094"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q197",
+      "q": "How do I get onto the private network from home?",
+      "namespace": "default",
+      "expected": [
+        "m100"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q198",
+      "q": "When are releases to live forbidden?",
+      "namespace": "default",
+      "expected": [
+        "m111"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q199",
+      "q": "What service toggles experimental functionality?",
+      "namespace": "default",
+      "expected": [
+        "m113"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q200",
+      "q": "Where do I file bugs and tickets?",
+      "namespace": "default",
+      "expected": [
+        "m115"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q201",
+      "q": "Why won't old x86 containers start on my new Mac?",
+      "namespace": "default",
+      "expected": [
+        "m116"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q202",
+      "q": "Why does in-place editing of text behave oddly on my Mac?",
+      "namespace": "default",
+      "expected": [
+        "m119"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q203",
+      "q": "Why did the old invoicing code crash after upgrading the interpreter?",
+      "namespace": "default",
+      "expected": [
+        "m120"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q204",
+      "q": "What brewing equipment do I own?",
+      "namespace": "default",
+      "expected": [
+        "m035"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q205",
+      "q": "Which roaster do I order from?",
+      "namespace": "default",
+      "expected": [
+        "m036"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q206",
+      "q": "Where do we coordinate during outages?",
+      "namespace": "default",
+      "expected": [
+        "m122"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q207",
+      "q": "What cryptographic requirement applies to my git history?",
+      "namespace": "default",
+      "expected": [
+        "m123"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q208",
+      "q": "What IaC tool do we use for cloud resources?",
+      "namespace": "default",
+      "expected": [
+        "m125"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q209",
+      "q": "Can personal patient data appear in output traces?",
+      "namespace": "default",
+      "expected": [
+        "m129"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q210",
+      "q": "Any physical ailment I deal with?",
+      "namespace": "default",
+      "expected": [
+        "m044"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q211",
+      "q": "What's my usual morning meal?",
+      "namespace": "default",
+      "expected": [
+        "m037"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q212",
+      "q": "What nibbles do I like at my desk?",
+      "namespace": "default",
+      "expected": [
+        "m038"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q213",
+      "q": "How do I like to get around on short journeys?",
+      "namespace": "default",
+      "expected": [
+        "m050"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q214",
+      "q": "Which travel document needs updating soon?",
+      "namespace": "default",
+      "expected": [
+        "m051"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q215",
+      "q": "What are my niece and nephew called?",
+      "namespace": "default",
+      "expected": [
+        "m022"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q216",
+      "q": "Who's my closest mate?",
+      "namespace": "default",
+      "expected": [
+        "m023"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q217",
+      "q": "Which soccer club do I cheer for?",
+      "namespace": "default",
+      "expected": [
+        "m028"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q218",
+      "q": "What fitness tracker is on my wrist?",
+      "namespace": "default",
+      "expected": [
+        "m043"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q219",
+      "q": "What noise-cancelling cans do I own?",
+      "namespace": "default",
+      "expected": [
+        "m049"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q220",
+      "q": "Which zone are booking timestamps persisted in?",
+      "namespace": "proj-atlas",
+      "expected": [
+        "m150"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q221",
+      "q": "Which vendor texts patients?",
+      "namespace": "proj-atlas",
+      "expected": [
+        "m155"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q222",
+      "q": "Which office builds the phone app?",
+      "namespace": "proj-atlas",
+      "expected": [
+        "m161"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q223",
+      "q": "What broke production in early November?",
+      "namespace": "proj-atlas",
+      "expected": [
+        "m164"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q224",
+      "q": "Who decides what features get built here?",
+      "namespace": "proj-atlas",
+      "expected": [
+        "m143"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q225",
+      "q": "When does a consecutive-day count roll over?",
+      "namespace": "proj-orbit",
+      "expected": [
+        "m192"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q226",
+      "q": "How much is the premium tier?",
+      "namespace": "proj-orbit",
+      "expected": [
+        "m183"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q227",
+      "q": "What hue is the logo?",
+      "namespace": "proj-orbit",
+      "expected": [
+        "m197"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q228",
+      "q": "Why did we pick this mobile toolkit?",
+      "namespace": "proj-orbit",
+      "expected": [
+        "m184"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q229",
+      "q": "Who replies to customers' complaints?",
+      "namespace": "proj-orbit",
+      "expected": [
+        "m190"
+      ],
+      "kind": "zero_overlap"
+    },
+    {
+      "id": "q230",
+      "q": "Which database does this project use?",
+      "namespace": "proj-atlas",
+      "expected": [
+        "m139",
+        "m144",
+        "m165",
+        "m151"
+      ],
+      "kind": "namespace"
+    },
+    {
+      "id": "q231",
+      "q": "Which database does this project use?",
+      "namespace": "proj-orbit",
+      "expected": [
+        "m177"
+      ],
+      "kind": "namespace"
+    },
+    {
+      "id": "q232",
+      "q": "How do I run the tests?",
+      "namespace": "proj-atlas",
+      "expected": [
+        "m142"
+      ],
+      "kind": "namespace"
+    },
+    {
+      "id": "q233",
+      "q": "How do I run the tests?",
+      "namespace": "proj-orbit",
+      "expected": [
+        "m186"
+      ],
+      "kind": "namespace"
+    },
+    {
+      "id": "q234",
+      "q": "How do I deploy?",
+      "namespace": "proj-atlas",
+      "expected": [
+        "m141"
+      ],
+      "kind": "namespace"
+    },
+    {
+      "id": "q235",
+      "q": "How do I deploy?",
+      "namespace": "proj-orbit",
+      "expected": [
+        "m180"
+      ],
+      "kind": "namespace"
+    },
+    {
+      "id": "q236",
+      "q": "Where are secrets stored?",
+      "namespace": "proj-orbit",
+      "expected": [
+        "m195"
+      ],
+      "kind": "namespace"
+    },
+    {
+      "id": "q237",
+      "q": "Which Sentry project do errors go to?",
+      "namespace": "proj-orbit",
+      "expected": [
+        "m196"
+      ],
+      "kind": "namespace"
+    },
+    {
+      "id": "q238",
+      "q": "Which logging library do we use?",
+      "namespace": "proj-atlas",
+      "expected": [
+        "m157"
+      ],
+      "kind": "namespace"
+    },
+    {
+      "id": "q239",
+      "q": "Where's the repo?",
+      "namespace": "proj-orbit",
+      "expected": [
+        "m179"
+      ],
+      "kind": "namespace"
+    },
+    {
+      "id": "q240",
+      "q": "What language is the backend written in?",
+      "namespace": "proj-atlas",
+      "expected": [
+        "m138"
+      ],
+      "kind": "namespace"
+    },
+    {
+      "id": "q241",
+      "q": "What language is the backend written in?",
+      "namespace": "proj-orbit",
+      "expected": [
+        "m176"
+      ],
+      "kind": "namespace"
+    },
+    {
+      "id": "q242",
+      "q": "How is caching done?",
+      "namespace": "proj-orbit",
+      "expected": [
+        "m194"
+      ],
+      "kind": "namespace"
+    },
+    {
+      "id": "q243",
+      "q": "How often do we ship a release?",
+      "namespace": "proj-orbit",
+      "expected": [
+        "m188"
+      ],
+      "kind": "namespace"
+    },
+    {
+      "id": "q244",
+      "q": "How should tests be written?",
+      "namespace": "proj-atlas",
+      "expected": [
+        "m168"
+      ],
+      "kind": "namespace"
+    },
+    {
+      "id": "q245",
+      "q": "Who must review auth changes?",
+      "namespace": "proj-atlas",
+      "expected": [
+        "m169"
+      ],
+      "kind": "namespace"
+    },
+    {
+      "id": "q246",
+      "q": "What's the name of my dog?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q247",
+      "q": "Who is Miso's vet?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q248",
+      "q": "When is Miso's birthday?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q249",
+      "q": "What's Elena's favourite flower?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q250",
+      "q": "What's Elena's phone number?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q251",
+      "q": "When is my mum's birthday?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q252",
+      "q": "What's my sister Giulia's husband called?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q253",
+      "q": "What's my dad's name?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q254",
+      "q": "What's my blood type?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q255",
+      "q": "Which dentist do I go to?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q256",
+      "q": "What's my favourite coffee shop in Berlin?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q257",
+      "q": "What brand of green tea do I buy?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q258",
+      "q": "What's my favourite pizza topping?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q259",
+      "q": "Which Berlin restaurant do I like best?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q260",
+      "q": "What's my 10k personal best time?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q261",
+      "q": "What bouldering grade can I climb?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q262",
+      "q": "What bass guitar model do I own?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q263",
+      "q": "When is The Null Pointers' next gig?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q264",
+      "q": "What's my chess.com username?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q265",
+      "q": "What's my Spotify username?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q266",
+      "q": "What's my Neovim leader key?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q267",
+      "q": "What email address is on my GitHub account?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q268",
+      "q": "What's the home wifi password?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q269",
+      "q": "What's the IP address of my Raspberry Pi?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q270",
+      "q": "How much storage does my Synology NAS have?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q271",
+      "q": "What's my passport number?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q272",
+      "q": "When does my driving licence expire?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q273",
+      "q": "What's my car's number plate?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q274",
+      "q": "What's my salary at Lumen?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q275",
+      "q": "When is my next performance review?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q276",
+      "q": "What's Tom Becker's email address?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q277",
+      "q": "What's Aisha's phone number?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q278",
+      "q": "Who is the CTO at Lumen Health?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q279",
+      "q": "What's the AWS account ID for lumen-prod?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q280",
+      "q": "Which Kubernetes version does our EKS cluster run?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q281",
+      "q": "How long are logs retained in Loki?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q282",
+      "q": "What's the staging database hostname?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q283",
+      "q": "What's the Redis eviction policy?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q284",
+      "q": "Which Terraform version do we pin?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q285",
+      "q": "On what date does the current sprint end?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q286",
+      "q": "Has my EuroRust talk been accepted?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q287",
+      "q": "What licence is tidepool released under?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q288",
+      "q": "What's my German teacher's name?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q289",
+      "q": "What's the LaunchDarkly SDK key?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q290",
+      "q": "Which train do I take to visit my mum?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q291",
+      "q": "What's my frequent flyer number?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q292",
+      "q": "When is my next holiday?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q293",
+      "q": "What's my Monzo account number?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q294",
+      "q": "Who is on call this week for the company rotation?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q295",
+      "q": "Who manages the data team?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q296",
+      "q": "What's the Grafana admin password?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q297",
+      "q": "What's the SQS visibility timeout?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q298",
+      "q": "Which Rust edition does tidepool use?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q299",
+      "q": "What's the capital of Australia?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q300",
+      "q": "How do I make a sourdough starter?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q301",
+      "q": "Who won the 2018 World Cup?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q302",
+      "q": "What's the boiling point of water in Fahrenheit?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q303",
+      "q": "What's the Atlas production database hostname?",
+      "namespace": "proj-atlas",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q304",
+      "q": "Who designs the Atlas UI?",
+      "namespace": "proj-atlas",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q305",
+      "q": "What's the Atlas Twilio account SID?",
+      "namespace": "proj-atlas",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q306",
+      "q": "How many clinics use Atlas?",
+      "namespace": "proj-atlas",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q307",
+      "q": "What's the Atlas p99 latency target?",
+      "namespace": "proj-atlas",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q308",
+      "q": "How big is the Atlas Redis instance?",
+      "namespace": "proj-atlas",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q309",
+      "q": "When was Atlas first launched?",
+      "namespace": "proj-atlas",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q310",
+      "q": "How long do Atlas refresh tokens last?",
+      "namespace": "proj-atlas",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q311",
+      "q": "What's my cat's name?",
+      "namespace": "proj-atlas",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q312",
+      "q": "How many paying subscribers does Orbit have?",
+      "namespace": "proj-orbit",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q313",
+      "q": "What's Orbit's Google Play package name?",
+      "namespace": "proj-orbit",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q314",
+      "q": "How much does Orbit's hosting cost per month?",
+      "namespace": "proj-orbit",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q315",
+      "q": "What's Orbit's App Store rating?",
+      "namespace": "proj-orbit",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q316",
+      "q": "Who wrote the Orbit privacy policy?",
+      "namespace": "proj-orbit",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q317",
+      "q": "What's Orbit's annual subscription price?",
+      "namespace": "proj-orbit",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q318",
+      "q": "Which editor do I use?",
+      "namespace": "proj-orbit",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q319",
+      "q": "Which city do I live in?",
+      "namespace": "default",
+      "expected": [
+        "m200"
+      ],
+      "kind": "update"
+    },
+    {
+      "id": "q320",
+      "q": "What timezone am I in?",
+      "namespace": "default",
+      "expected": [
+        "m201"
+      ],
+      "kind": "update"
+    },
+    {
+      "id": "q321",
+      "q": "How do I take my coffee?",
+      "namespace": "default",
+      "expected": [
+        "m202"
+      ],
+      "kind": "update"
+    },
+    {
+      "id": "q322",
+      "q": "What editor do I use?",
+      "namespace": "default",
+      "expected": [
+        "m203"
+      ],
+      "kind": "update"
+    },
+    {
+      "id": "q323",
+      "q": "Which shell do I use?",
+      "namespace": "default",
+      "expected": [
+        "m204"
+      ],
+      "kind": "update"
+    },
+    {
+      "id": "q324",
+      "q": "What phone do I have?",
+      "namespace": "default",
+      "expected": [
+        "m205"
+      ],
+      "kind": "update"
+    },
+    {
+      "id": "q325",
+      "q": "Where do I work out?",
+      "namespace": "default",
+      "expected": [
+        "m206"
+      ],
+      "kind": "update"
+    },
+    {
+      "id": "q326",
+      "q": "What book am I reading right now?",
+      "namespace": "default",
+      "expected": [
+        "m207"
+      ],
+      "kind": "update"
+    },
+    {
+      "id": "q327",
+      "q": "Where do I keep my notes?",
+      "namespace": "default",
+      "expected": [
+        "m208"
+      ],
+      "kind": "update"
+    },
+    {
+      "id": "q328",
+      "q": "Which company do I work for?",
+      "namespace": "default",
+      "expected": [
+        "m209"
+      ],
+      "kind": "update"
+    },
+    {
+      "id": "q329",
+      "q": "Who is my manager?",
+      "namespace": "default",
+      "expected": [
+        "m210"
+      ],
+      "kind": "update"
+    },
+    {
+      "id": "q330",
+      "q": "What font do I code in?",
+      "namespace": "default",
+      "expected": [
+        "m211"
+      ],
+      "kind": "update"
+    },
+    {
+      "id": "q331",
+      "q": "What time is standup?",
+      "namespace": "default",
+      "expected": [
+        "m212"
+      ],
+      "kind": "update"
+    },
+    {
+      "id": "q332",
+      "q": "What laptop do I have for work?",
+      "namespace": "default",
+      "expected": [
+        "m213"
+      ],
+      "kind": "update"
+    },
+    {
+      "id": "q333",
+      "q": "What port does the Atlas API run on locally?",
+      "namespace": "proj-atlas",
+      "expected": [
+        "m214"
+      ],
+      "kind": "update"
+    },
+    {
+      "id": "q334",
+      "q": "Who is on call for Atlas?",
+      "namespace": "proj-atlas",
+      "expected": [
+        "m215"
+      ],
+      "kind": "update"
+    },
+    {
+      "id": "q335",
+      "q": "Which day does Atlas release to production?",
+      "namespace": "proj-atlas",
+      "expected": [
+        "m216"
+      ],
+      "kind": "update"
+    },
+    {
+      "id": "q336",
+      "q": "Where is the Orbit backend hosted?",
+      "namespace": "proj-orbit",
+      "expected": [
+        "m217"
+      ],
+      "kind": "update"
+    },
+    {
+      "id": "q337",
+      "q": "What's the current Orbit App Store version?",
+      "namespace": "proj-orbit",
+      "expected": [
+        "m218"
+      ],
+      "kind": "update"
+    },
+    {
+      "id": "q338",
+      "q": "Who designs Orbit's UI?",
+      "namespace": "proj-orbit",
+      "expected": [
+        "m219"
+      ],
+      "kind": "update"
+    },
+    {
+      "id": "q339",
+      "q": "How do I reverse a linked list in Python?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q340",
+      "q": "What's the time complexity of quicksort?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q341",
+      "q": "Explain the CAP theorem.",
+      "namespace": "default",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q342",
+      "q": "What is the capital of Peru?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q343",
+      "q": "Write a haiku about autumn.",
+      "namespace": "default",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q344",
+      "q": "How tall is Mount Everest?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q345",
+      "q": "What's a good lasagna recipe?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q346",
+      "q": "How does a TLS handshake work?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q347",
+      "q": "What does HTTP status 418 mean?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q348",
+      "q": "Summarise the plot of Hamlet.",
+      "namespace": "default",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q349",
+      "q": "How do I center a div in CSS?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q350",
+      "q": "What is the derivative of sin(x)?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q351",
+      "q": "Who won the 2018 football World Cup?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q352",
+      "q": "How do mRNA vaccines work?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q353",
+      "q": "Give me a regex that validates an email address.",
+      "namespace": "default",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q354",
+      "q": "What is the difference between TCP and UDP?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q355",
+      "q": "What is a monad?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q356",
+      "q": "How many bones are in the human body?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q357",
+      "q": "Translate 'good morning' into Japanese.",
+      "namespace": "default",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q358",
+      "q": "How does garbage collection work in Java?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q359",
+      "q": "What causes the northern lights?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q360",
+      "q": "How does a hash map handle collisions?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q361",
+      "q": "What year did the Berlin Wall fall?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q362",
+      "q": "How do I compute a moving average in pandas?",
+      "namespace": "default",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q363",
+      "q": "Explain photosynthesis simply.",
+      "namespace": "default",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q364",
+      "q": "How do I write a binary search in Go?",
+      "namespace": "proj-atlas",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q365",
+      "q": "What's the difference between a process and a thread?",
+      "namespace": "proj-atlas",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q366",
+      "q": "Explain eventual consistency.",
+      "namespace": "proj-atlas",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q367",
+      "q": "How do I make a SwiftUI list swipeable?",
+      "namespace": "proj-orbit",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q368",
+      "q": "What is the Pythagorean theorem?",
+      "namespace": "proj-orbit",
+      "expected": [],
+      "kind": "offtopic"
+    }
+  ]
+}

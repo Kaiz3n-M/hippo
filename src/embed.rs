@@ -1,0 +1,88 @@
+//! Sentence embeddings on CPU with Model2Vec static models: a token lookup
+//! and a mean, no transformer pass. About a millisecond per memory.
+
+use anyhow::{Context, Result};
+use model2vec_rs::model::StaticModel;
+use std::path::{Path, PathBuf};
+
+pub const DEFAULT_MODEL: &str = "minishlab/potion-base-8M";
+
+pub trait Embedder: Send + Sync {
+    /// Stable identifier stored next to each vector, so a model change
+    /// triggers re-embedding instead of silently mixing spaces.
+    fn id(&self) -> &str;
+    /// L2-normalised vectors, one per input.
+    fn embed(&self, texts: &[String]) -> Vec<Vec<f32>>;
+
+    fn embed_one(&self, text: &str) -> Vec<f32> {
+        self.embed(&[text.to_string()]).pop().unwrap_or_default()
+    }
+}
+
+pub struct Model2Vec {
+    id: String,
+    model: StaticModel,
+}
+
+impl Model2Vec {
+    /// `repo_or_path` is a Hugging Face repo id (downloaded once, then cached)
+    /// or a local folder holding tokenizer.json, model.safetensors, config.json.
+    pub fn load(repo_or_path: &str, cache: &Path) -> Result<Self> {
+        let dir = resolve(repo_or_path, cache)?;
+        let model = StaticModel::from_pretrained(&dir, None, Some(true), None)
+            .with_context(|| format!("loading embedding model from {}", dir.display()))?;
+        Ok(Self { id: repo_or_path.to_string(), model })
+    }
+}
+
+impl Embedder for Model2Vec {
+    fn id(&self) -> &str {
+        &self.id
+    }
+
+    fn embed(&self, texts: &[String]) -> Vec<Vec<f32>> {
+        self.model.encode(texts)
+    }
+}
+
+pub const FILES: [&str; 3] = ["config.json", "tokenizer.json", "model.safetensors"];
+
+/// A local folder as is; otherwise a Hugging Face repo id, fetched once into
+/// `cache`. Downloads trust the operating system's certificates, so they also
+/// work behind TLS-inspecting corporate proxies.
+pub fn resolve(repo_or_path: &str, cache: &Path) -> Result<PathBuf> {
+    let local = Path::new(repo_or_path);
+    if local.is_dir() {
+        return Ok(local.to_path_buf());
+    }
+    let dir = cache.join(repo_or_path.replace('/', "__"));
+    if FILES.iter().all(|f| dir.join(f).is_file()) {
+        return Ok(dir);
+    }
+    std::fs::create_dir_all(&dir)?;
+    eprintln!("hippo: downloading model {repo_or_path} (once) to {}", dir.display());
+    let tls = ureq::tls::TlsConfig::builder().root_certs(ureq::tls::RootCerts::PlatformVerifier).build();
+    let agent: ureq::Agent = ureq::Agent::config_builder().tls_config(tls).build().into();
+    for f in FILES {
+        let url = format!("https://huggingface.co/{repo_or_path}/resolve/main/{f}");
+        let mut resp = agent.get(&url).call().map_err(|e| anyhow::anyhow!("GET {url}: {e}"))?;
+        let part = dir.join(format!("{f}.part"));
+        let mut out = std::fs::File::create(&part)?;
+        std::io::copy(&mut resp.body_mut().with_config().limit(1 << 30).reader(), &mut out)
+            .with_context(|| format!("downloading {url}"))?;
+        std::fs::rename(&part, dir.join(f))?;
+    }
+    Ok(dir)
+}
+
+pub fn dot(a: &[f32], b: &[f32]) -> f32 {
+    a.iter().zip(b).map(|(x, y)| x * y).sum()
+}
+
+pub fn to_blob(v: &[f32]) -> Vec<u8> {
+    v.iter().flat_map(|x| x.to_le_bytes()).collect()
+}
+
+pub fn from_blob(b: &[u8]) -> Vec<f32> {
+    b.as_chunks::<4>().0.iter().map(|c| f32::from_le_bytes(*c)).collect()
+}

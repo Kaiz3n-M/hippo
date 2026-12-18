@@ -1,0 +1,205 @@
+//! MCP tools over stdio. Replies are plain, compact lines: every byte here
+//! ends up in the calling model's context.
+
+use crate::engine::{Engine, Hit, Memory};
+use crate::text::approx_tokens;
+use rmcp::handler::server::router::tool::ToolRouter;
+use rmcp::handler::server::wrapper::Parameters;
+use rmcp::model::*;
+use rmcp::{ErrorData as McpError, ServerHandler, schemars, tool, tool_handler, tool_router};
+use serde::Deserialize;
+use std::sync::{Arc, Mutex};
+
+#[derive(Clone)]
+pub struct Hippo {
+    engine: Arc<Mutex<Engine>>,
+    namespace: String,
+    #[expect(dead_code, reason = "read by the tool_handler macro")]
+    tool_router: ToolRouter<Self>,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+pub struct RememberArgs {
+    /// One self-contained fact, written so it makes sense on its own later.
+    pub text: String,
+    /// Optional slot such as "user.city". A new memory with the same key replaces the old one.
+    pub key: Option<String>,
+    /// Optional id of a memory this one corrects or replaces.
+    pub replaces: Option<i64>,
+    pub tags: Option<Vec<String>>,
+    /// Defaults to the server's namespace.
+    pub namespace: Option<String>,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+pub struct RecallArgs {
+    /// A question or topic in natural language.
+    pub query: String,
+    /// Maximum memories to return (default 5).
+    pub k: Option<usize>,
+    /// Approximate token cap on the reply (default 300).
+    pub budget: Option<usize>,
+    pub namespace: Option<String>,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+pub struct ForgetArgs {
+    /// Id of the memory to delete.
+    pub id: Option<i64>,
+    /// Or: delete the memory stored under this key, with its history.
+    pub key: Option<String>,
+    pub namespace: Option<String>,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+pub struct ListArgs {
+    /// Maximum memories (default 20).
+    pub limit: Option<usize>,
+    /// Only memories whose key starts with this.
+    pub key_prefix: Option<String>,
+    pub namespace: Option<String>,
+}
+
+fn ok(s: String) -> Result<CallToolResult, McpError> {
+    Ok(CallToolResult::success(vec![ContentBlock::text(s)]))
+}
+
+fn err(e: impl std::fmt::Display) -> McpError {
+    McpError::internal_error(e.to_string(), None)
+}
+
+pub fn date(ts: i64) -> String {
+    // Civil date from unix seconds (Howard Hinnant's algorithm), no chrono needed.
+    let z = ts.div_euclid(86_400) + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+pub fn line(m: &Memory) -> String {
+    let mut s = format!("#{} ", m.id);
+    if let Some(k) = &m.key {
+        s.push_str(&format!("[{k}] "));
+    }
+    s.push_str(&m.text);
+    if !m.tags.is_empty() {
+        s.push_str(&format!(" #{}", m.tags.join(" #")));
+    }
+    s.push_str(&format!(" ({})", date(m.created_at)));
+    s
+}
+
+/// Render hits within an approximate token budget. Always shows the first.
+pub fn render_hits(hits: &[Hit], budget: usize) -> String {
+    if hits.is_empty() {
+        return "no memory".into();
+    }
+    let mut out = String::new();
+    for (i, h) in hits.iter().enumerate() {
+        let l = line(&h.memory);
+        if i > 0 && approx_tokens(&out) + approx_tokens(&l) > budget {
+            break;
+        }
+        if i > 0 {
+            out.push('\n');
+        }
+        out.push_str(&l);
+    }
+    out
+}
+
+#[tool_router]
+impl Hippo {
+    pub fn new(engine: Engine, namespace: String) -> Self {
+        Self { engine: Arc::new(Mutex::new(engine)), namespace, tool_router: Self::tool_router() }
+    }
+
+    fn ns(&self, n: Option<String>) -> String {
+        n.filter(|s| !s.trim().is_empty()).unwrap_or_else(|| self.namespace.clone())
+    }
+
+    #[tool(
+        description = "Save one durable fact for later sessions (a preference, decision, project detail). \
+        Use `key` for facts that change over time (e.g. user.city) so the new value replaces the old one."
+    )]
+    async fn remember(&self, Parameters(a): Parameters<RememberArgs>) -> Result<CallToolResult, McpError> {
+        let ns = self.ns(a.namespace);
+        let mut e = self.engine.lock().map_err(err)?;
+        let o = e
+            .remember(&ns, &a.text, a.key.as_deref(), &a.tags.unwrap_or_default(), a.replaces)
+            .map_err(|x| McpError::invalid_params(x.to_string(), None))?;
+        if let Some(d) = o.duplicate_of {
+            return ok(format!("already known as #{d}"));
+        }
+        let mut s = format!("saved #{}", o.id);
+        if !o.superseded.is_empty() {
+            let ids: Vec<String> = o.superseded.iter().map(|i| format!("#{i}")).collect();
+            s.push_str(&format!(", replaced {}", ids.join(" ")));
+        }
+        for (id, text, _) in &o.similar {
+            s.push_str(&format!("\nsimilar #{id}: {text}"));
+        }
+        if !o.similar.is_empty() {
+            s.push_str("\n(if this updates one of those, call remember with replaces=<id>, or forget it)");
+        }
+        ok(s)
+    }
+
+    #[tool(description = "Look up stored memories relevant to a question. Returns 'no memory' when nothing \
+        relevant is stored: then answer without memory rather than guessing.")]
+    async fn recall(&self, Parameters(a): Parameters<RecallArgs>) -> Result<CallToolResult, McpError> {
+        let ns = self.ns(a.namespace);
+        let k = a.k.unwrap_or(5).clamp(1, 50);
+        let hits = self.engine.lock().map_err(err)?.recall(&ns, &a.query, k).map_err(err)?;
+        ok(render_hits(&hits, a.budget.unwrap_or(300)))
+    }
+
+    #[tool(description = "Delete a memory by id, or by key (with its history).")]
+    async fn forget(&self, Parameters(a): Parameters<ForgetArgs>) -> Result<CallToolResult, McpError> {
+        let ns = self.ns(a.namespace);
+        let mut e = self.engine.lock().map_err(err)?;
+        match (a.id, a.key) {
+            (Some(id), _) => ok(if e.forget(id).map_err(err)? {
+                format!("forgot #{id}")
+            } else {
+                format!("no memory #{id}")
+            }),
+            (None, Some(k)) => ok(format!("forgot {} under {k}", e.forget_key(&ns, &k).map_err(err)?)),
+            (None, None) => Err(McpError::invalid_params("give id or key", None)),
+        }
+    }
+
+    #[tool(description = "List the most recent memories, optionally under a key prefix.")]
+    async fn list(&self, Parameters(a): Parameters<ListArgs>) -> Result<CallToolResult, McpError> {
+        let ns = self.ns(a.namespace);
+        let mems = self
+            .engine
+            .lock()
+            .map_err(err)?
+            .list(&ns, a.limit.unwrap_or(20).clamp(1, 500), a.key_prefix.as_deref())
+            .map_err(err)?;
+        if mems.is_empty() {
+            return ok("no memory".into());
+        }
+        ok(mems.iter().map(line).collect::<Vec<_>>().join("\n"))
+    }
+}
+
+#[tool_handler]
+impl ServerHandler for Hippo {
+    fn get_info(&self) -> ServerConfig {
+        ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
+            .with_server_info(Implementation::new("hippo", env!("CARGO_PKG_VERSION")))
+            .with_instructions(
+                "Long-term memory. Call recall before answering questions that may depend on the user, \
+                 their projects or earlier sessions. Call remember for durable facts worth keeping; \
+                 use key for facts that change.",
+            )
+    }
+}

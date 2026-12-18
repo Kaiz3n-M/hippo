@@ -1,0 +1,363 @@
+//! `hippo bench`: replay a labelled dataset through the engine and report
+//! retrieval quality, abstention, latency and reply size.
+//!
+//! Queries are split in two by position: even = dev, odd = test. `--sweep`
+//! picks parameters on dev only and reports both, so the headline numbers
+//! are never measured on the data used to tune them.
+
+use crate::engine::{Candidate, Engine, Params, Scorer, score_as, threshold_for};
+use crate::mcp::{line, render_hits};
+use crate::text::approx_tokens;
+use anyhow::{Context, Result};
+use serde::Deserialize;
+use std::collections::HashMap;
+use std::time::Instant;
+
+#[derive(Deserialize)]
+struct Dataset {
+    name: String,
+    memories: Vec<DMemory>,
+    queries: Vec<DQuery>,
+}
+
+#[derive(Deserialize)]
+struct DMemory {
+    id: String,
+    text: String,
+    key: Option<String>,
+    namespace: String,
+}
+
+#[derive(Deserialize)]
+struct DQuery {
+    q: String,
+    namespace: String,
+    expected: Vec<String>,
+    kind: String,
+}
+
+struct Prepared {
+    q: String,
+    kind: String,
+    expected: Vec<i64>,
+    cands: Vec<Candidate>,
+}
+
+#[derive(Default, Clone, Copy)]
+struct Tally {
+    n: u32,
+    hit1: u32,
+    hit3: u32,
+    abstained: u32,
+}
+
+/// Scorers to compare. `Semantic` is a baseline only: sentence cosine alone.
+#[derive(Clone, Copy, PartialEq)]
+enum Mode {
+    Engine(Scorer),
+    Semantic,
+}
+
+impl Mode {
+    fn name(self) -> &'static str {
+        match self {
+            Mode::Engine(Scorer::Rerank) => "hippo: hybrid + cross-encoder rerank",
+            Mode::Engine(Scorer::Hybrid) => "hippo: hybrid (embeddings + word alignment)",
+            Mode::Engine(Scorer::Lexical) => "baseline: keywords only (BM25 coverage)",
+            Mode::Semantic => "baseline: sentence embeddings only",
+        }
+    }
+
+    fn score(self, p: &Params, c: &Candidate) -> f32 {
+        match self {
+            Mode::Engine(s) => score_as(p, s, c),
+            Mode::Semantic => c.cos,
+        }
+    }
+}
+
+fn ranked<'a>(q: &'a Prepared, mode: Mode, p: &Params) -> Vec<(f32, &'a Candidate)> {
+    let mut s: Vec<(f32, &Candidate)> = q.cands.iter().map(|c| (mode.score(p, c), c)).collect();
+    s.sort_by(|a, b| b.0.total_cmp(&a.0));
+    s
+}
+
+fn evaluate(qs: &[&Prepared], mode: Mode, p: &Params, tau: f32) -> HashMap<String, Tally> {
+    let mut out: HashMap<String, Tally> = HashMap::new();
+    for q in qs {
+        let s = ranked(q, mode, p);
+        let abstain = s.first().is_none_or(|t| t.0 < tau);
+        let t = out.entry(q.kind.clone()).or_default();
+        t.n += 1;
+        if abstain {
+            t.abstained += 1;
+        } else if !q.expected.is_empty() {
+            t.hit1 += u32::from(q.expected.contains(&s[0].1.id));
+            t.hit3 += u32::from(s.iter().take(3).any(|(_, c)| q.expected.contains(&c.id)));
+        }
+    }
+    out
+}
+
+fn is_unanswerable(kind: &str) -> bool {
+    kind == "unknown" || kind == "offtopic"
+}
+
+/// Headline rates: answerable questions with the answer in the top 3,
+/// near-miss unknowns abstained, off-topic questions abstained.
+fn rates(t: &HashMap<String, Tally>) -> (f32, f32, f32) {
+    let (mut ans, mut hit) = (0u32, 0u32);
+    for (k, v) in t {
+        if !is_unanswerable(k) {
+            ans += v.n;
+            hit += v.hit3;
+        }
+    }
+    let r = |k: &str| t.get(k).map_or(0.0, |v| v.abstained as f32 / v.n.max(1) as f32);
+    (hit as f32 / ans.max(1) as f32, r("unknown"), r("offtopic"))
+}
+
+/// Tuning objective: recall on answerable questions, provided at least 90%
+/// of off-topic queries come back empty. Near-miss abstention breaks ties.
+fn objective(t: &HashMap<String, Tally>) -> f32 {
+    let (hit, unknown, offtopic) = rates(t);
+    if offtopic < 0.9 { -1.0 + offtopic } else { hit + 0.01 * unknown }
+}
+
+fn range(lo: f32, hi: f32, step: f32) -> Vec<f32> {
+    let n = ((hi - lo) / step).round() as i32;
+    (0..=n).map(|i| lo + i as f32 * step).collect()
+}
+
+/// Best (params, threshold) on `dev` for this mode.
+fn sweep(dev: &[&Prepared], mode: Mode, base: Params) -> (Params, f32) {
+    let mut grid: Vec<Params> = vec![base];
+    let taus = match mode {
+        Mode::Engine(Scorer::Hybrid) => {
+            grid = range(0.0, 1.2, 0.1)
+                .into_iter()
+                .flat_map(|beta| {
+                    range(0.0, 1.2, 0.1).into_iter().map(move |gamma| Params { beta, gamma, ..base })
+                })
+                .collect();
+            range(0.0, 3.0, 0.02)
+        }
+        Mode::Engine(Scorer::Rerank) => {
+            grid = range(0.0, 8.0, 0.5).into_iter().map(|lambda| Params { lambda, ..base }).collect();
+            range(-12.0, 20.0, 0.1)
+        }
+        _ => range(0.0, 1.5, 0.01),
+    };
+    let mut best = (base, 0.0, -1.0f32);
+    for p in &grid {
+        for &tau in &taus {
+            let acc = objective(&evaluate(dev, mode, p, tau));
+            if acc > best.2 {
+                best = (*p, tau, acc);
+            }
+        }
+    }
+    (best.0, best.1)
+}
+
+fn pct(a: u32, b: u32) -> String {
+    if b == 0 { "–".into() } else { format!("{:.0}%", 100.0 * a as f32 / b as f32) }
+}
+
+fn report(title: &str, t: &HashMap<String, Tally>) {
+    let (hit, unknown, offtopic) = rates(t);
+    println!(
+        "\n{title}\nanswered {:.0}% · off-topic abstained {:.0}% · near-miss abstained {:.0}%",
+        100.0 * hit,
+        100.0 * offtopic,
+        100.0 * unknown
+    );
+    println!("| kind | n | hit@1 | hit@3 | abstained |");
+    println!("|---|---:|---:|---:|---:|");
+    let order = ["lexical", "paraphrase", "zero_overlap", "update", "namespace", "unknown", "offtopic"];
+    let mut kinds: Vec<&String> = t.keys().collect();
+    kinds.sort_by_key(|k| order.iter().position(|o| o == k).unwrap_or(99));
+    for k in kinds {
+        let v = t[k];
+        if is_unanswerable(k) {
+            println!("| {k} | {} | – | – | **{}** (correct) |", v.n, pct(v.abstained, v.n));
+        } else {
+            println!(
+                "| {k} | {} | {} | **{}** | {} (wrong) |",
+                v.n,
+                pct(v.hit1, v.n),
+                pct(v.hit3, v.n),
+                pct(v.abstained, v.n)
+            );
+        }
+    }
+}
+
+/// Every query the mode gets wrong, with the top candidates it saw.
+fn failures(qs: &[&Prepared], mode: Mode, p: &Params, tau: f32, texts: &HashMap<i64, String>) {
+    println!("\n## failures: {}", mode.name());
+    let text = |id: &i64| texts.get(id).map(String::as_str).unwrap_or("?");
+    for q in qs {
+        let s = ranked(q, mode, p);
+        let abstain = s.first().is_none_or(|t| t.0 < tau);
+        let ok = if q.expected.is_empty() {
+            abstain
+        } else {
+            !abstain && s.iter().take(3).any(|(_, c)| q.expected.contains(&c.id))
+        };
+        if ok {
+            continue;
+        }
+        println!("\n[{}] {}{}", q.kind, q.q, if abstain { "  → abstained" } else { "" });
+        for e in &q.expected {
+            println!("   want #{e} {}", text(e));
+        }
+        for (sc, c) in s.iter().take(3) {
+            let rr = c.rr.map(|r| format!(" rr {r:.2}")).unwrap_or_default();
+            println!(
+                "   {sc:.2} (cos {:.2} soft {:.2} weak {:.2}{rr}) #{} {}",
+                c.cos,
+                c.soft,
+                c.weakest,
+                c.id,
+                text(&c.id)
+            );
+        }
+    }
+}
+
+/// How abstention on unknown questions trades against answering known ones,
+/// on held-out queries, as the threshold rises.
+fn tradeoff(qs: &[&Prepared], mode: Mode, p: &Params) {
+    let mut tops: Vec<f32> = qs.iter().filter_map(|q| ranked(q, mode, p).first().map(|x| x.0)).collect();
+    tops.sort_by(f32::total_cmp);
+    println!(
+        "\nthreshold trade-off (test half): threshold → off-topic abstained / near-miss unknown abstained / answerable hit@3"
+    );
+    for i in (0..=10).map(|i| i * (tops.len() - 1) / 10) {
+        let tau = tops[i];
+        let t = evaluate(qs, mode, p, tau);
+        let (mut ans, mut hit) = (0, 0);
+        for (k, v) in &t {
+            if !is_unanswerable(k) {
+                ans += v.n;
+                hit += v.hit3;
+            }
+        }
+        let u = t.get("unknown").copied().unwrap_or_default();
+        let o = t.get("offtopic").copied().unwrap_or_default();
+        println!(
+            "  {tau:>7.2} → {:>4} / {:>4} / {:>4}",
+            pct(o.abstained, o.n),
+            pct(u.abstained, u.n),
+            pct(hit, ans)
+        );
+    }
+}
+
+fn percentile(v: &mut [f64], p: f64) -> f64 {
+    v.sort_by(f64::total_cmp);
+    v[((v.len() as f64 - 1.0) * p).round() as usize]
+}
+
+pub fn run(path: &str, mut engine: Engine, do_sweep: bool, show_failures: bool) -> Result<()> {
+    let data: Dataset =
+        serde_json::from_str(&std::fs::read_to_string(path).with_context(|| format!("reading {path}"))?)?;
+
+    let t0 = Instant::now();
+    let mut ids: HashMap<String, i64> = HashMap::new();
+    let mut texts: HashMap<i64, String> = HashMap::new();
+    for m in &data.memories {
+        let o = engine.remember(&m.namespace, &m.text, m.key.as_deref(), &[], None)?;
+        ids.insert(m.id.clone(), o.id);
+        texts.insert(o.id, m.text.clone());
+    }
+    let ingest = t0.elapsed();
+
+    let mut prepared = Vec::new();
+    let mut lat = Vec::new();
+    for q in &data.queries {
+        let t = Instant::now();
+        let cands = engine.candidates(&q.namespace, &q.q)?;
+        lat.push(t.elapsed().as_secs_f64() * 1e3);
+        let expected = q.expected.iter().filter_map(|e| ids.get(e).copied()).collect();
+        prepared.push(Prepared { q: q.q.clone(), kind: q.kind.clone(), expected, cands });
+    }
+    let all: Vec<&Prepared> = prepared.iter().collect();
+    let dev: Vec<&Prepared> = prepared.iter().step_by(2).collect();
+    let test: Vec<&Prepared> = prepared.iter().skip(1).step_by(2).collect();
+
+    println!("# hippo bench: {}", data.name);
+    println!(
+        "{} memories, {} queries · embeddings: {} · reranker: {}",
+        data.memories.len(),
+        data.queries.len(),
+        engine.model_id().unwrap_or("none"),
+        engine.reranker_id().unwrap_or("none")
+    );
+    println!(
+        "ingest {:.2} ms/memory · recall p50 {:.2} ms, p95 {:.2} ms (CPU)",
+        ingest.as_secs_f64() * 1e3 / data.memories.len().max(1) as f64,
+        percentile(&mut lat.clone(), 0.5),
+        percentile(&mut lat, 0.95)
+    );
+
+    let scorer = engine.scorer();
+    let mut modes = vec![Mode::Engine(scorer)];
+    if do_sweep {
+        if scorer == Scorer::Rerank {
+            modes.push(Mode::Engine(Scorer::Hybrid));
+        }
+        if scorer != Scorer::Lexical {
+            modes.push(Mode::Semantic);
+            modes.push(Mode::Engine(Scorer::Lexical));
+        }
+    }
+    let defaults = engine.params;
+    for mode in modes {
+        let (p, tau) = if do_sweep {
+            sweep(&dev, mode, defaults)
+        } else {
+            let Mode::Engine(s) = mode else { unreachable!() };
+            (defaults, threshold_for(&defaults, s))
+        };
+        let label = match mode {
+            Mode::Engine(Scorer::Hybrid) => {
+                format!("## {}  (beta {:.1}, gamma {:.1}, tau {:.2})", mode.name(), p.beta, p.gamma, tau)
+            }
+            Mode::Engine(Scorer::Rerank) => {
+                format!("## {}  (lambda {:.2}, tau {:.1}, top {})", mode.name(), p.lambda, tau, p.rerank_n)
+            }
+            _ => format!("## {}  (tau {:.2})", mode.name(), tau),
+        };
+        if do_sweep {
+            report(&format!("{label} — dev (tuned on)"), &evaluate(&dev, mode, &p, tau));
+            report(&format!("{label} — test (held out)"), &evaluate(&test, mode, &p, tau));
+        } else {
+            report(&label, &evaluate(&all, mode, &p, tau));
+        }
+        if do_sweep && mode == Mode::Engine(scorer) {
+            tradeoff(&test, mode, &p);
+        }
+        if show_failures && mode == Mode::Engine(scorer) {
+            failures(&all, mode, &p, tau, &texts);
+        }
+    }
+
+    // Reply size with the engine's defaults, against pasting every memory.
+    let mut reply = Vec::new();
+    let mut dump = Vec::new();
+    for q in &data.queries {
+        let hits = engine.recall(&q.namespace, &q.q, 5)?;
+        reply.push(approx_tokens(&render_hits(&hits, 300)) as f64);
+        let all: Vec<String> = engine.list(&q.namespace, usize::MAX, None)?.iter().map(line).collect();
+        dump.push(approx_tokens(&all.join("\n")) as f64);
+    }
+    let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len().max(1) as f64;
+    println!(
+        "\nreply size (≈4 chars/token): recall averages {:.0} tokens; pasting the whole namespace would be {:.0}",
+        mean(&reply),
+        mean(&dump)
+    );
+    Ok(())
+}
