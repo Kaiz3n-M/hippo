@@ -42,6 +42,18 @@ hippo  ← #200 [user.city] User moved from London to Berlin in September; lives
 When nothing stored answers the question, hippo says `no memory`, and the model
 answers without it.
 
+With the [Claude Code hooks](#automatic-memory-in-claude-code), it also works
+without anyone calling a tool. This is a real run across two separate sessions:
+
+```
+session 1   you    › I prefer pnpm over npm.
+            hippo  ✓ saved #1 "User prefers pnpm over npm." (global, no LLM involved)
+
+session 2   you    › Which package manager should I use to install lodash?
+            claude › Use pnpm (`pnpm add lodash`), since your saved preference is pnpm
+                     over npm. I got that from the hippo memory that loaded at session start.
+```
+
 ### At a glance
 
 - **0 LLM tokens** to save or recall. Search runs locally on CPU, and memories live in one SQLite file.
