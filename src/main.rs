@@ -1,8 +1,11 @@
 mod bench;
+mod capture;
 mod embed;
 mod engine;
+mod hook;
 mod mcp;
 mod rerank;
+mod setup;
 mod text;
 
 use anyhow::Result;
@@ -81,6 +84,25 @@ enum Cmd {
     },
     /// Counts per namespace.
     Stats,
+    /// Run as a Claude Code hook (reads the hook's JSON on stdin).
+    Hook {
+        #[arg(value_enum)]
+        event: HookEvent,
+    },
+    /// Connect hippo to an agent: register the MCP server, hooks and models.
+    Setup {
+        #[arg(value_enum)]
+        agent: Agent,
+        /// Show what would change without changing anything.
+        #[arg(long)]
+        dry_run: bool,
+        /// Register the MCP server only, without the automatic hooks.
+        #[arg(long)]
+        no_hooks: bool,
+        /// Undo a previous setup.
+        #[arg(long)]
+        remove: bool,
+    },
     /// Evaluate retrieval on a labelled dataset (see eval/).
     Bench {
         #[arg(default_value = "eval/dataset.json")]
@@ -92,6 +114,19 @@ enum Cmd {
         #[arg(long)]
         failures: bool,
     },
+}
+
+#[derive(Clone, Copy, clap::ValueEnum)]
+enum HookEvent {
+    /// SessionStart: a short brief of what hippo knows.
+    SessionStart,
+    /// UserPromptSubmit: keep what the user states, recall what applies.
+    Prompt,
+}
+
+#[derive(Clone, Copy, clap::ValueEnum)]
+enum Agent {
+    ClaudeCode,
 }
 
 fn load_embedder(cli: &Cli) -> Option<Arc<dyn Embedder>> {
@@ -123,12 +158,13 @@ fn load_reranker(cli: &Cli) -> Option<Arc<Reranker>> {
     }
 }
 
-/// The project namespace: explicit, or the enclosing git repository's name.
-fn resolve_namespace(n: &str) -> String {
+/// The project namespace: explicit, or the name of the git repository
+/// enclosing `dir` (the current directory by default).
+fn resolve_namespace(n: &str, dir: Option<&str>) -> String {
     if n != "auto" {
         return n.to_string();
     }
-    let cwd = std::env::current_dir().unwrap_or_default();
+    let cwd = dir.map(PathBuf::from).unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
     cwd.ancestors()
         .find(|d| d.join(".git").exists())
         .and_then(|d| d.file_name())
@@ -147,9 +183,45 @@ fn db_path(cli: &Cli) -> PathBuf {
     cli.db.clone().unwrap_or_else(|| home().join("memory.db"))
 }
 
+fn run_hook(cli: &Cli, event: HookEvent) -> Result<()> {
+    let mut stdin = String::new();
+    std::io::Read::read_to_string(&mut std::io::stdin(), &mut stdin)?;
+    let input = hook::parse(&stdin);
+    let ns = resolve_namespace(&cli.namespace, input.cwd.as_deref());
+    // Hooks never download: without models on disk they use keywords.
+    let cache = home().join("models");
+    let models =
+        matches!(event, HookEvent::Prompt) && !cli.no_model && embed::is_available(&cli.model, &cache);
+    let embedder = if models { load_embedder(cli) } else { None };
+    let reranker =
+        if models && embed::is_available(&cli.reranker, &cache) { load_reranker(cli) } else { None };
+    let mut engine =
+        Engine::open(&db_path(cli), embedder)?.with_reranker(reranker).with_threshold(cli.threshold);
+    let out = match event {
+        HookEvent::SessionStart => hook::session_start(&mut engine, &ns)?,
+        HookEvent::Prompt => hook::prompt(&mut engine, &ns, &input.prompt)?,
+    };
+    print!("{out}");
+    Ok(())
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     let cli = Cli::parse();
+    if let Cmd::Setup { agent: Agent::ClaudeCode, dry_run, no_hooks, remove } = cli.cmd {
+        let download = || {
+            if load_embedder(&cli).is_none() || (!cli.no_rerank && load_reranker(&cli).is_none()) {
+                anyhow::bail!("could not load the models; see the message above");
+            }
+            Ok(())
+        };
+        return setup::claude_code(setup::Options { dry_run, no_hooks, remove }, download);
+    }
+    if let Cmd::Hook { event } = cli.cmd {
+        // Never block or break the user's prompt: errors mean no output.
+        let _ = run_hook(&cli, event);
+        return Ok(());
+    }
     // A first `serve` must not download models before answering the MCP
     // handshake: clients give up on slow servers. Start on keyword search
     // and switch to the models once they are on disk.
@@ -165,7 +237,7 @@ async fn main() -> Result<()> {
     }
     let mut engine =
         Engine::open(&db_path(&cli), embedder)?.with_reranker(reranker).with_threshold(cli.threshold);
-    let ns = resolve_namespace(&cli.namespace);
+    let ns = resolve_namespace(&cli.namespace, None);
     let scope: Vec<&str> = if ns == mcp::GLOBAL { vec![mcp::GLOBAL] } else { vec![ns.as_str(), mcp::GLOBAL] };
     match cli.cmd {
         Cmd::Serve => {
@@ -255,7 +327,7 @@ async fn main() -> Result<()> {
                 println!("{n}: {live} live, {old} superseded");
             }
         }
-        Cmd::Bench { .. } => unreachable!(),
+        Cmd::Bench { .. } | Cmd::Hook { .. } | Cmd::Setup { .. } => unreachable!("handled above"),
     }
     Ok(())
 }
