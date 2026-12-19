@@ -60,6 +60,7 @@ session 2   you    › Which package manager should I use to install lodash?
 - **~30 tokens** per answer on average, instead of thousands for a pasted history.
 - **92%:** on the public [LongMemEval](https://github.com/xiaowu0162/LongMemEval) benchmark, hippo returns the evidence for 92% of questions, without ever being tuned on it, and beats BM25 on every ranking metric.
 - **Finds answers by meaning:** "what car do I own?" finds "User drives a Tesla Model 3".
+- **Works with Claude Code, Claude Desktop, Cursor and Gemini CLI:** `hippo setup <app>` connects each one. Any other MCP client works too, over stdio or HTTP.
 - **Automatic in Claude Code:** one command sets up hooks that recall on every prompt and keep what you state, still with zero LLM calls. Nothing is added when nothing applies.
 - **Project and personal memory:** each repo gets its own memories, and facts about you follow you everywhere.
 - **Facts can change:** store a fact under a key like `user.city` and the new value replaces the old one.
