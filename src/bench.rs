@@ -6,7 +6,8 @@
 //! are never measured on the data used to tune them.
 
 use crate::engine::{
-    Candidate, Engine, GATE_N, Params, Scorer, abstains, first_stage, gate_features, score_as, threshold_for,
+    Candidate, Engine, GATE_N, Params, Scorer, TimeHints, abstains, first_stage, gate_features, ranked_with,
+    score_as, threshold_for,
 };
 use crate::mcp::{line, render_hits};
 use crate::text::approx_tokens;
@@ -49,6 +50,7 @@ struct Prepared {
     kind: String,
     expected: Vec<i64>,
     cands: Vec<Candidate>,
+    hints: TimeHints,
 }
 
 #[derive(Default, Clone, Copy)]
@@ -88,6 +90,9 @@ impl Mode {
 }
 
 fn ranked<'a>(q: &'a Prepared, mode: Mode, p: &Params) -> Vec<(f32, &'a Candidate)> {
+    if let Mode::Engine(scorer) = mode {
+        return ranked_with(p, scorer, &q.hints, &q.cands);
+    }
     let mut s: Vec<(f32, &Candidate)> = q.cands.iter().map(|c| (mode.score(p, c), c)).collect();
     // Past the reranked top, candidates share -inf: keep them in first-stage order.
     s.sort_by(|a, b| b.0.total_cmp(&a.0).then(first_stage(p, b.1).total_cmp(&first_stage(p, a.1))));
@@ -299,6 +304,7 @@ fn fit_gate(dev: &[&Prepared], test: &[&Prepared], mode: Mode, p: &Params) {
                 kind: q.kind.clone(),
                 expected: q.expected.clone(),
                 cands: if prob(q) >= t { q.cands.clone() } else { vec![] },
+                hints: q.hints.clone(),
             })
             .collect();
         let refs: Vec<&Prepared> = kept.iter().collect();
@@ -497,7 +503,17 @@ fn scope(ns: &str) -> Vec<&str> {
     if ns == crate::mcp::GLOBAL { vec![ns] } else { vec![ns, crate::mcp::GLOBAL] }
 }
 
-pub fn run(path: &str, mut engine: Engine, do_sweep: bool, show_failures: bool) -> Result<()> {
+/// Read time as the server does: relative to the question's own date when
+/// the dataset has one (`now`), else to the clock, which is also when an
+/// undated dataset's memories were saved.
+fn set_clock(engine: &mut Engine, time: bool, now: Option<i64>) {
+    engine.params.time_aware = time;
+    engine.params.clock = now;
+}
+
+/// `time`: read time in questions, as the server does (`--no-time` turns it
+/// off, to measure what it adds).
+pub fn run(path: &str, mut engine: Engine, do_sweep: bool, show_failures: bool, time: bool) -> Result<()> {
     let data: Dataset =
         serde_json::from_str(&std::fs::read_to_string(path).with_context(|| format!("reading {path}"))?)?;
 
@@ -517,11 +533,12 @@ pub fn run(path: &str, mut engine: Engine, do_sweep: bool, show_failures: bool) 
     let mut prepared = Vec::new();
     let mut lat = Vec::new();
     for q in &data.queries {
+        set_clock(&mut engine, time, q.now);
         let t = Instant::now();
-        let cands = engine.candidates(&scope(&q.namespace), &q.q)?;
+        let (cands, hints) = engine.search(&scope(&q.namespace), &q.q)?;
         lat.push(t.elapsed().as_secs_f64() * 1e3);
         let expected = q.expected.iter().filter_map(|e| ids.get(e).copied()).collect();
-        prepared.push(Prepared { q: q.q.clone(), kind: q.kind.clone(), expected, cands });
+        prepared.push(Prepared { q: q.q.clone(), kind: q.kind.clone(), expected, cands, hints });
     }
     let all: Vec<&Prepared> = prepared.iter().collect();
     let dev: Vec<&Prepared> = prepared.iter().step_by(2).collect();
@@ -630,11 +647,22 @@ pub fn run(path: &str, mut engine: Engine, do_sweep: bool, show_failures: bool) 
     let mut reply = Vec::new();
     let mut dump = Vec::new();
     let (mut delivered, mut answerable, mut n_hits) = (0u32, 0u32, 0usize);
+    let mut by_kind: Vec<(String, [u32; 3])> = Vec::new();
     for (q, pq) in data.queries.iter().zip(&prepared) {
+        set_clock(&mut engine, time, q.now);
         let hits = engine.recall(&scope(&q.namespace), &q.q, 5)?;
         if !pq.expected.is_empty() {
             answerable += 1;
-            delivered += u32::from(hits.iter().any(|h| pq.expected.contains(&h.memory.id)));
+            let got = |e: &i64| hits.iter().any(|h| h.memory.id == *e);
+            delivered += u32::from(pq.expected.iter().any(got));
+            let i = by_kind.iter().position(|(k, _)| *k == q.kind).unwrap_or_else(|| {
+                by_kind.push((q.kind.clone(), [0; 3]));
+                by_kind.len() - 1
+            });
+            let t = &mut by_kind[i].1;
+            t[0] += 1;
+            t[1] += u32::from(pq.expected.iter().any(got));
+            t[2] += u32::from(pq.expected.iter().all(got));
         }
         n_hits += hits.len();
         reply.push(approx_tokens(&render_hits(&hits, 300)) as f64);
@@ -642,8 +670,13 @@ pub fn run(path: &str, mut engine: Engine, do_sweep: bool, show_failures: bool) 
         dump.push(approx_tokens(&all.join("\n")) as f64);
     }
     let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len().max(1) as f64;
-    if data.queries.iter().any(|q| q.now.is_some()) {
-        time_aware(&mut engine, &data.queries, &prepared)?;
+    set_clock(&mut engine, false, None);
+    by_kind.sort();
+    println!("\n## delivered by kind (what recall returns: some / every evidence memory)");
+    println!("| kind | n | some | every |");
+    println!("|---|---:|---:|---:|");
+    for (k, [n, some, every]) in &by_kind {
+        println!("| {k} | {n} | {} | {} |", pct(*some, *n), pct(*every, *n));
     }
     println!(
         "\nwhat recall actually returns: answer delivered for {:.0}% of answerable queries, {:.1} memories per reply",
@@ -655,48 +688,6 @@ pub fn run(path: &str, mut engine: Engine, do_sweep: bool, show_failures: bool) 
         mean(&reply),
         mean(&dump)
     );
-    Ok(())
-}
-
-/// Delivered rate with and without reading relative time, on the questions
-/// that contain a time phrase, with "now" set to each question's date.
-fn time_aware(engine: &mut Engine, queries: &[DQuery], prepared: &[Prepared]) -> Result<()> {
-    let mut rows = Vec::new();
-    for on in [false, true] {
-        engine.params.time_aware = on;
-        let (mut n, mut got, mut answered, mut inside) = (0u32, 0u32, 0u32, 0u32);
-        for (q, pq) in queries.iter().zip(prepared) {
-            let (Some(now), false) = (q.now, pq.expected.is_empty()) else { continue };
-            if crate::when::parse(&q.q, now).is_none() {
-                continue;
-            }
-            engine.params.clock = Some(now);
-            let (w, _) = crate::when::parse(&q.q, now).unwrap();
-            let all = engine.list(&q.namespace, usize::MAX, None)?;
-            inside += u32::from(all.iter().any(|m| pq.expected.contains(&m.id) && w.contains(m.created_at)));
-            let hits = engine.recall(&scope(&q.namespace), &q.q, 5)?;
-            n += 1;
-            answered += u32::from(!hits.is_empty());
-            got += u32::from(hits.iter().any(|h| pq.expected.contains(&h.memory.id)));
-        }
-        rows.push((on, n, got, answered, inside));
-    }
-    engine.params.time_aware = false;
-    engine.params.clock = None;
-    println!(
-        "\ntime-aware recall, on the {} answerable questions with a time phrase (now = question date):",
-        rows[0].1
-    );
-    let pct = |x: u32, n: u32| 100.0 * f64::from(x) / f64::from(n.max(1));
-    for (on, n, got, answered, inside) in rows {
-        println!(
-            "  {:<4} delivered {:>5.1}%  answered {:>5.1}%  (evidence inside the parsed window: {:.1}%)",
-            if on { "on" } else { "off" },
-            pct(got, n),
-            pct(answered, n),
-            pct(inside, n)
-        );
-    }
     Ok(())
 }
 

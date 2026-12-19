@@ -127,7 +127,9 @@ silence on near misses is hard: buying most of it costs a third of the answers.
 gives each question its own chat history, about 50 sessions and 245 user
 messages. The question is whether the message holding the answer comes back.
 hippo indexes each user message as one memory and is **not tuned on this
-data**: the defaults above are used as is.
+data**: the defaults above are used as is. The one exception is time handling
+(below), whose two choices were made on the even-numbered questions; the
+odd-numbered half is reported separately there.
 
 These are **retrieval** figures: whether `recall` returns the evidence. They
 are not end-to-end question-answering accuracy, which would also depend on the
@@ -135,14 +137,16 @@ LLM reading the result.
 
 We follow the official retrieval protocol (`eval/longmemeval/convert.py --paper`):
 LongMemEval_S (cleaned), user turns, and 419 questions after the official filter
-(abstention questions and assistant-only evidence removed).
+(abstention questions and assistant-only evidence removed). Each message is
+saved with its session's date and each question is asked as of its own date.
 
 | scorer | any@1 | any@5 | any@10 | all@5 | all@10 | NDCG@10 |
 |---|---:|---:|---:|---:|---:|---:|
-| **hippo (default)**: hybrid + rerank | **0.721** | **0.952** | **0.969** | **0.797** | **0.878** | **0.826** |
-| hippo: hybrid only | 0.652 | 0.938 | 0.967 | 0.726 | 0.854 | 0.777 |
-| baseline: sentence embeddings (potion-base-8M) | 0.613 | 0.919 | 0.950 | 0.678 | 0.816 | 0.742 |
-| baseline: BM25 | 0.609 | 0.885 | 0.933 | 0.675 | 0.800 | 0.730 |
+| **hippo (default)**: hybrid + rerank | **0.728** | **0.957** | **0.974** | **0.804** | **0.885** | **0.835** |
+| hippo, without time handling | 0.721 | 0.952 | 0.969 | 0.797 | 0.878 | 0.826 |
+| hippo: hybrid only | 0.654 | 0.947 | 0.971 | 0.737 | 0.854 | 0.785 |
+| baseline: sentence embeddings (potion-base-8M) | 0.613 | 0.919 | 0.950 | 0.678 | 0.814 | 0.742 |
+| baseline: BM25 | 0.609 | 0.888 | 0.933 | 0.675 | 0.800 | 0.729 |
 
 With its defaults, `recall` delivered the evidence for **92%** of these
 questions, in 2.8 memories (about 180 tokens) per reply. Pasting the history
@@ -185,15 +189,51 @@ definitions. `eval/longmemeval/README.md` explains how to reproduce the results.
 
 ### Questions about time
 
-We first tried a hard time filter for topic questions ("what broke in the
-deploy last week?") and measured it on the 55 LongMemEval questions that
-contain a time phrase, with each question's own date as "now". It *lost*
-answers: 58% delivered against 73% without it. In 20% of those questions, the
-evidence sits outside the window the phrase implies (something mentioned
-earlier than "last month" suggests, or spread over several sessions). The
-shipped version scores the same as no time handling (73%), and also answers
-time-only questions, which plain search can't. See
-[how-it-works.md](how-it-works.md#questions-about-time).
+LongMemEval has 127 temporal-reasoning questions (in the 419): "how many days
+passed between the day I X and the day I Y?", "which did I do first, X or Y?",
+"what did I do two weeks ago?". Every session has a date and every question
+has its own, so `hippo bench` reads each question's time as of that date and
+compares with `--no-time` (see
+[how-it-works.md](how-it-works.md#questions-about-time) for what hippo does).
+
+Two choices were made on the even-numbered questions (the window bonus, and
+lifting one match per event rather than two or merging the searches); the
+odd-numbered half was not looked at until then:
+
+| test half (odd questions) | n | any@5 | any@10 | all@10 | frac@10 | delivered: some | delivered: every |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| temporal-reasoning, without time | 64 | 0.906 | 0.922 | 0.844 | 0.890 | 88% | 58% |
+| temporal-reasoning, **with time** | 64 | **0.938** | **0.953** | **0.875** | **0.921** | 88% | **62%** |
+| all questions, without time | 209 | 0.952 | 0.967 | 0.895 | 0.937 | 91% | |
+| all questions, **with time** | 209 | **0.962** | **0.976** | **0.904** | **0.947** | 91% | |
+
+On all 419 questions, temporal-reasoning any@5 goes from 0.929 to 0.945,
+all@10 from 0.835 to 0.858, and the share of questions whose reply holds
+*every* evidence message from 60% to 66%. Some evidence was already delivered
+for 89% (now 90%): the larger gain is the second event of a comparison, which
+a single search tended to miss. The other question types have the same
+per-type figures, in ranking and in what `recall` delivers; overall delivered stays at
+92%, and hippo stays silent on the same 3 of the 30 abstention questions. On
+our own datasets (`eval/dataset.json`, `dev_dataset.json`,
+`heldout_dataset.json`) the bench output is identical with and without time
+handling.
+
+The cost is latency on comparison questions, which run one extra search per
+event: median recall time is unchanged, the 95th percentile rose from about
+170 ms to about 270 ms on the test half.
+
+What is left: about 5% of temporal questions still have no evidence in the
+top 5. Most are vague questions with a time phrase ("what kitchen appliance
+did I buy 10 days ago?"), where the message holding the answer shares few
+words with the question and the window bonus does not lift it far enough.
+hippo returns dates; working out "how many days" is left to the agent.
+
+An earlier attempt, a hard time filter for topic questions ("what broke in the
+deploy last week?"), measured on the 55 questions that contain a time phrase,
+*lost* answers: 58% delivered against 73% without it. In 20% of those
+questions, the evidence sits outside the window the phrase implies (something
+mentioned earlier than "last month" suggests, or spread over several
+sessions). That is why the window only adds a bonus.
 
 ## LoCoMo
 
@@ -205,12 +245,19 @@ LongMemEval, these are retrieval figures, not QA accuracy.
 
 | ranking, no abstention, 1,536 answerable questions | any@1 | any@5 | any@10 | all@10 | NDCG@10 |
 |---|---:|---:|---:|---:|---:|
-| **hippo: hybrid + cross-encoder rerank** | **0.516** | **0.740** | **0.783** | **0.650** | **0.611** |
-| hippo: hybrid, no reranker | 0.408 | 0.675 | 0.757 | 0.617 | 0.540 |
+| **hippo: hybrid + cross-encoder rerank** | **0.520** | **0.742** | **0.784** | **0.651** | **0.613** |
+| hippo: hybrid, no reranker | 0.410 | 0.682 | 0.761 | 0.619 | 0.543 |
 | baseline: BM25 | 0.342 | 0.589 | 0.673 | 0.551 | 0.471 |
 | baseline: sentence embeddings only | 0.204 | 0.398 | 0.501 | 0.395 | 0.309 |
 
-With the shipped threshold, `recall` delivers evidence for **70%** of answerable
+Turns are saved with their session's date and questions are asked a day after
+the last session. Time handling changes little here (any@5 0.740 without it,
+delivered 70%): LoCoMo's temporal questions ask *when* something happened
+("when did Caroline go to the LGBTQ support group?") rather than naming a
+time. The DRAGON comparison
+below was measured without it.
+
+With the shipped threshold, `recall` delivers evidence for **71%** of answerable
 questions, in about 170 tokens against about 25,000 to paste the conversation.
 Median recall time is about 66 ms.
 

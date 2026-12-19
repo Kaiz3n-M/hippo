@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- **Time-aware recall, measured with real dates.** `hippo bench` now saves
+  LongMemEval messages with their session dates and asks each question as of
+  its own date (`convert.py` already wrote both). Questions that compare
+  events ("how many days between the day I X and the day I Y?", "which did I
+  do first, X or Y?", "how long had I been X when I Y?") are also searched
+  once per event, and each event's best match joins the reply, oldest first.
+  Memories from a question's time window ("two weeks ago") get a small bonus
+  that reorders results but does not decide whether to answer. More phrases are
+  read: *in March*, *in the month of February*, *last weekend*, *a couple of
+  days ago*; *most recently* is no longer read as "the past two weeks".
+- On LongMemEval's temporal-reasoning questions, held-out half: any@5 0.906 →
+  0.938, all@10 0.844 → 0.875, replies holding every evidence message 58% →
+  62%. All 419 questions: any@5 0.952 → 0.957, all@10 0.878 → 0.885; other
+  question types, abstention, LoCoMo and our own datasets are unchanged or
+  slightly up. Comparison questions run one extra search per event (p95 recall
+  time about 170 → 270 ms on LongMemEval). See
+  [docs/benchmarks.md](docs/benchmarks.md#questions-about-time).
+- `hippo bench` prints what `recall` delivers per question type (some / every
+  evidence memory); hidden `--no-time` measures what time handling adds.
 - **Team memory through git.** `hippo team init` makes a repository share
   project memories through `.hippo/memories.jsonl`, which the team commits.
   Share with `hippo remember --share`, `hippo team share <id>`, the Share

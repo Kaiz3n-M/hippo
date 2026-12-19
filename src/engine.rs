@@ -125,6 +125,52 @@ pub struct Candidate {
     /// How well this memory matches each word the question capitalises
     /// (names), in question order; empty when it has none.
     pub named: Vec<f32>,
+    /// When the memory was saved (unix seconds).
+    pub at: i64,
+}
+
+/// What a question says about time, used to order its candidates.
+#[derive(Clone, Debug, Default)]
+pub struct TimeHints {
+    /// The window a time phrase names ("two weeks ago", "in March").
+    pub window: Option<when::Window>,
+    /// For each event a comparison question names ("which did I do first, X
+    /// or Y?"), the memory that matches it best on its own.
+    pub events: Vec<i64>,
+}
+
+/// What a candidate saved inside the question's time window gains, as a
+/// share of the scorer's margin. Picked on the dev half of LongMemEval.
+const WINDOW_BONUS: f32 = 1.0 / 3.0;
+
+/// Candidates best first, with time taken into account: each named event's
+/// best memory moves up to just below the top result, so a comparison
+/// question gets every side of it, and memories from the question's time
+/// window score a little higher. Without hints this is plain `score_as`
+/// order.
+pub fn ranked_with<'a>(
+    p: &Params,
+    s: Scorer,
+    hints: &TimeHints,
+    cands: &'a [Candidate],
+) -> Vec<(f32, &'a Candidate)> {
+    let mut r: Vec<(f32, &Candidate)> = cands.iter().map(|c| (score_as(p, s, c), c)).collect();
+    let top = r.iter().map(|x| x.0).fold(f32::NEG_INFINITY, f32::max);
+    if top.is_finite() {
+        for (j, id) in hints.events.iter().enumerate() {
+            if let Some(x) = r.iter_mut().find(|x| x.1.id == *id) {
+                x.0 = x.0.max(top - 0.01 * (j as f32 + 1.0));
+            }
+        }
+    }
+    if let Some(w) = hints.window {
+        let bonus = WINDOW_BONUS * margin_for(p, s);
+        for x in r.iter_mut().filter(|x| w.contains(x.1.at)) {
+            x.0 += bonus;
+        }
+    }
+    r.sort_by(|a, b| b.0.total_cmp(&a.0).then(first_stage(p, b.1).total_cmp(&first_stage(p, a.1))));
+    r
 }
 
 /// How candidates are scored, depending on which models are loaded.
@@ -180,7 +226,14 @@ pub fn gate_features(sorted: &[(f32, &Candidate)]) -> [f32; GATE_N] {
 
 /// Whether to stay silent, given candidates sorted best-first by score.
 pub fn abstains(p: &Params, s: Scorer, ranked: &[(f32, &Candidate)]) -> bool {
-    ranked.first().is_none_or(|t| t.0 < threshold_for(p, s)) || names_missing(p, s, ranked)
+    ranked.is_empty() || best_score(p, s, ranked) < threshold_for(p, s) || names_missing(p, s, ranked)
+}
+
+/// The best candidate's own score, before time hints. Time reorders what is
+/// returned but does not decide whether to answer: a bonus for "this week"
+/// would otherwise answer near misses with whatever was saved this week.
+fn best_score(p: &Params, s: Scorer, ranked: &[(f32, &Candidate)]) -> f32 {
+    ranked.iter().map(|(_, c)| score_as(p, s, c)).fold(f32::NEG_INFINITY, f32::max)
 }
 
 /// With a reranker: the question names something no candidate mentions,
@@ -1126,23 +1179,59 @@ impl Engine {
         threshold_for(&self.params, self.scorer())
     }
 
+    /// Candidates for `query` and what it says about time: the window a time
+    /// phrase names, and for a comparison ("how many days between X and Y?")
+    /// the best memory for each side, searched on its own. Without
+    /// `Params::time_aware` this is `candidates` with no hints.
+    pub fn search(&mut self, nss: &[&str], query: &str) -> Result<(Vec<Candidate>, TimeHints)> {
+        let mut cands = self.candidates(nss, query)?;
+        let mut hints = TimeHints::default();
+        if !self.params.time_aware {
+            return Ok((cands, hints));
+        }
+        let clock = self.params.clock.unwrap_or_else(now);
+        hints.window = when::parse(query, clock).map(|(w, _)| w);
+        let (p, s) = (self.params, self.scorer());
+        for part in when::parts(query) {
+            let best = self
+                .candidates(nss, &part)?
+                .into_iter()
+                .map(|c| (score_as(&p, s, &c), c))
+                .filter(|(score, _)| score.is_finite())
+                .max_by(|a, b| a.0.total_cmp(&b.0));
+            let Some((_, best)) = best else { continue };
+            hints.events.push(best.id);
+            if !cands.iter().any(|c| c.id == best.id) {
+                // Scored for the part, not the question: it ranks only through
+                // the hint, and never decides whether to answer.
+                let none = f32::NEG_INFINITY;
+                cands.push(Candidate { rr: None, cos: none, cov: none, named: vec![], ..best });
+            }
+        }
+        Ok((cands, hints))
+    }
+
     /// Up to `k` memories that answer `query`, or none when nothing clears
     /// the abstention threshold.
     pub fn recall(&mut self, nss: &[&str], query: &str, k: usize) -> Result<Vec<Hit>> {
         let clock = self.params.clock.unwrap_or_else(now);
-        let Some((window, rest)) = when::parse(query, clock).filter(|_| self.params.time_aware) else {
-            let cands = self.candidates(nss, query)?;
-            return self.select(cands, k, true);
-        };
-        if is_generic(&rest) {
+        if let Some((window, rest)) = when::parse(query, clock).filter(|_| self.params.time_aware)
+            && is_generic(&rest)
+        {
             return self.recall_window(nss, &rest, window, k);
         }
-        // A topic plus a time: the topic decides (a hard window loses answers
-        // that were said earlier than the question implies; see the
-        // LongMemEval results in the README), and the window only orders.
-        let cands = self.candidates(nss, query)?;
-        let mut hits = self.select(cands, k, true)?;
-        hits.sort_by_key(|h| !window.contains(h.memory.created_at));
+        // A topic plus a time: the topic decides whether to answer (a hard
+        // window loses answers that were said earlier than the question
+        // implies; see benchmarks.md), and the window and events reorder.
+        let (cands, hints) = self.search(nss, query)?;
+        let mut hits = self.select(cands, &hints, k, true)?;
+        if let Some(w) = hints.window {
+            hits.sort_by_key(|h| !w.contains(h.memory.created_at));
+        }
+        // "Which came first?": oldest first, so the order reads off the dates.
+        if !hints.events.is_empty() {
+            hits.sort_by_key(|h| h.memory.created_at);
+        }
         Ok(hits)
     }
 
@@ -1191,16 +1280,21 @@ impl Engine {
     }
 
     /// Threshold, margin and k over scored candidates; newer near-duplicates first.
-    fn select(&self, cands: Vec<Candidate>, k: usize, threshold: bool) -> Result<Vec<Hit>> {
+    fn select(
+        &self,
+        cands: Vec<Candidate>,
+        hints: &TimeHints,
+        k: usize,
+        threshold: bool,
+    ) -> Result<Vec<Hit>> {
         let p = self.params;
         let scorer = self.scorer();
         let tau = if threshold { self.threshold() } else { f32::NEG_INFINITY };
-        let mut ranked: Vec<(f32, &Candidate)> = cands.iter().map(|c| (score_as(&p, scorer, c), c)).collect();
-        ranked.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let ranked = ranked_with(&p, scorer, hints, &cands);
         let Some(&(top, _)) = ranked.first() else {
             return Ok(vec![]);
         };
-        if top < tau || threshold && names_missing(&p, scorer, &ranked) {
+        if best_score(&p, scorer, &ranked) < tau || threshold && names_missing(&p, scorer, &ranked) {
             return Ok(vec![]);
         }
         let mut docs: Vec<(f32, &Doc)> = ranked
@@ -1762,7 +1856,17 @@ fn score_candidates_where(
             let weakest = align.iter().copied().reduce(f32::min).unwrap_or(0.0);
             let named = align.iter().zip(&q.named).filter(|(_, n)| **n).map(|(a, _)| *a).collect();
             let bm25 = bm25.get(&i).copied().unwrap_or(0.0);
-            Candidate { id: doc.mem.id, cos, cov, soft, weakest, bm25, rr: None, named }
+            Candidate {
+                id: doc.mem.id,
+                cos,
+                cov,
+                soft,
+                weakest,
+                bm25,
+                rr: None,
+                named,
+                at: doc.mem.created_at,
+            }
         })
         .collect()
 }
@@ -1998,6 +2102,25 @@ mod tests {
         // A topic plus a time still has to match the topic.
         assert!(e.recall(&["d"], "the kubernetes ingress broke recently", 5).unwrap().is_empty());
         assert!(e.recall(&["d"], "what did we decide yesterday", 5).unwrap().is_empty());
+    }
+
+    #[test]
+    fn comparisons_return_each_event_oldest_first() {
+        let mut e = eng();
+        e.params.tau_lex = 0.0;
+        let day = 86_400;
+        let later = e.remember("d", "Volunteered at the charity bake sale for the school", None, &[], None);
+        let later = later.unwrap().id;
+        e.set_created_at("d", later, now() - 5 * day).unwrap();
+        let first =
+            e.remember("d", "Wore a suit to the charity gala at the museum", None, &[], None).unwrap().id;
+        e.set_created_at("d", first, now() - 30 * day).unwrap();
+        e.remember("d", "The museum cafe makes good espresso", None, &[], None).unwrap();
+        let q = "Which event did I go to first, the charity gala or the bake sale?";
+        let (_, hints) = e.search(&["d"], q).unwrap();
+        assert_eq!(hints.events, [first, later]);
+        let ids: Vec<i64> = e.recall(&["d"], q, 5).unwrap().into_iter().map(|h| h.memory.id).collect();
+        assert_eq!(ids[..2], [first, later]);
     }
 
     #[test]

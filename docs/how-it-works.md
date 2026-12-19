@@ -112,19 +112,30 @@ encoder that hippo used before 0.4.0 to about 1e-5, at about half the cost.
 ## Questions about time
 
 hippo reads relative time in a question as a window on when memories were
-saved: *yesterday*, *last week*, *this month*, *last Friday*, *3 days ago*, *in
-the past 2 weeks*, *recently*.
+saved: *yesterday*, *last week*, *last weekend*, *this month*, *in March*,
+*last Friday*, *3 days ago*, *a couple of days ago*, *in the past 2 weeks*,
+*recently*. Relative to what: the clock, or, in `hippo bench`, each question's
+own date.
 
 - **A question only about time** ("what did we decide last week?") lists what
   was saved in that window, best matches first.
 - **A question with a topic** ("what broke in the deploy last week?") is
-  answered by the topic, with the usual threshold. Among the results, those from
-  the right time come first. A prompt that just mentions a date doesn't pull in
-  everything from that week.
+  answered by the topic, with the usual threshold. Memories saved in the window
+  get a small bonus (a third of the reranker's runner-up margin), so close calls
+  go to the right time, and they come first in the reply. The bonus does not
+  decide *whether* to answer: with it, "who is on call this week?" answered a
+  near miss with whatever was saved this week.
+- **A question that compares events** ("how many days between the day I X and
+  the day I Y?", "which did I do first, X or Y?", "how long had I been X when
+  I Y?", "the order of: X, Y and Z") is also searched once per event. Each
+  event's best match moves up to just below the top result, so the reply holds
+  every side of the comparison, oldest first. Every reply line carries its
+  date, which is what the agent needs to work out the answer.
 
-A hard time filter for topic questions was tried and lost answers on
-LongMemEval; see [benchmarks.md](benchmarks.md#questions-about-time). Days are
-UTC, padded by a few hours either side.
+The parsing is a few dozen fixed patterns, no model (`src/when.rs`). A hard
+time filter for topic questions was tried and lost answers on LongMemEval; see
+[benchmarks.md](benchmarks.md#questions-about-time). Days are UTC, padded by a
+few hours either side.
 
 ## Models
 
@@ -401,3 +412,23 @@ Measured during 0.4.0 development, before the name check shipped:
   near misses rose to 57%, but it silenced "what port does the API listen on?"
   against "the backend server listens on port 8080", and LongMemEval delivered
   fell from 92% to 85% ("Hawaii or Tokyo?" questions).
+
+Time handling, measured on the dev half (even-numbered questions) of
+LongMemEval_S with real session dates, after 0.4.1; figures are
+for its 63 temporal-reasoning questions unless noted:
+- **A hard time filter** (only memories from the window): see
+  [benchmarks.md](benchmarks.md#questions-about-time).
+- **Letting the window bonus decide whether to answer:** one more delivered
+  dev questions (95% against 92%), but on `eval/dev_dataset.json` "who is on
+  call this week?" was answered instead of left silent, since everything there
+  was saved this week. The bonus now only reorders.
+- **Searching without the time phrase** ("what gardening activity did I do",
+  without "two weeks ago"): any@1 fell from 68% to 65% and every-evidence@5
+  from 76% to 75%. The reranker uses the phrase's words.
+- **Merging the per-event searches by best score,** instead of lifting each
+  event's best match below the top: delivered fell from 91% to 89% and any@1
+  from 68% to 65%, because a short event search ("I received it") scores
+  unrelated messages highly. Round-robin interleaving of the searches did as
+  well as the lift on ranking but returned more memories per reply.
+- **Lifting each event's best two matches,** not one: every-evidence
+  delivered 73% against 71%, at 3.6 memories per reply instead of 3.3.

@@ -210,6 +210,9 @@ enum Cmd {
         /// List the queries hippo gets wrong, with what it saw.
         #[arg(long)]
         failures: bool,
+        /// Do not read time in questions, to measure what it adds.
+        #[arg(long, hide = true)]
+        no_time: bool,
     },
 }
 
@@ -478,18 +481,15 @@ async fn main() -> Result<()> {
     if let Cmd::TidyEval { files } = &cli.cmd {
         return tidy::eval(files, embedder);
     }
-    if let Cmd::Bench { dataset, sweep, failures } = &cli.cmd {
+    if let Cmd::Bench { dataset, sweep, failures, no_time } = &cli.cmd {
         let mut engine = Engine::in_memory(embedder)?.with_reranker(reranker).with_threshold(cli.threshold);
-        // Benchmark memories are all stored "now": a time window would only
-        // measure the missing timestamps.
-        engine.params.time_aware = false;
         engine.params.glossary = !cli.no_glossary;
         if cli.name_check {
             engine.params.name_min = engine::NAME_MIN;
         }
         engine.params.rerank_n = cli.rerank_top.unwrap_or(20);
         engine.params.skip_rerank_below = f32::NEG_INFINITY;
-        return bench::run(dataset, engine, *sweep, *failures);
+        return bench::run(dataset, engine, *sweep, *failures, !*no_time);
     }
     let mut engine =
         Engine::open(&db_path(&cli), embedder)?.with_reranker(reranker).with_threshold(cli.threshold);

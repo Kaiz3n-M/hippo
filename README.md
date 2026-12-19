@@ -142,7 +142,7 @@ Helix" / "editor is Neovim"). It is a dry run unless you pass `--apply`,
 nothing is deleted, and `--undo` restores. See [docs/cli.md](docs/cli.md#tidy).
 
 More: [the recall pipeline](docs/how-it-works.md), questions about time
-("what did we decide last week?"), the developer-tool glossary, and
+("what did we decide last week?", "which did I do first?"), the developer-tool glossary, and
 [backup, import and HTTP serving](docs/cli.md).
 
 ## Sharing project memory with a team
@@ -213,15 +213,16 @@ threshold.
 |---|---|---:|---:|---:|
 | ours (`eval/dataset.json`) | 219 short developer facts, 368 questions | 82% | ~33 | ~40 ms |
 | [LongMemEval_S](https://github.com/xiaowu0162/LongMemEval) | ~245 chat messages per question, 419 questions | 92% | ~180 | ~93 ms |
-| [LoCoMo](https://github.com/snap-research/locomo) | 10 long two-person chats, 1,536 answerable questions | 70% | ~170 | ~66 ms |
+| [LoCoMo](https://github.com/snap-research/locomo) | 10 long two-person chats, 1,536 answerable questions | 71% | ~170 | ~66 ms |
 
 - **Ours:** on the held-out half, hippo answers 80% of answerable questions,
   against 67% for BM25 keyword search and 63% for embeddings alone, while
   staying silent on 93% of off-topic questions. The dataset is small and
   synthetic, written by an agent that hadn't seen hippo's code.
-- **LongMemEval** (ICLR 2025), not tuned on: some evidence message is in the
-  top 5 for 95.2% of questions (BM25: 88.5%), and every evidence message for
-  79.7% (BM25: 67.5%).
+- **LongMemEval** (ICLR 2025), not tuned on (bar two time-handling choices,
+  made on half its questions): some evidence message is in the top 5 for 95.7%
+  of questions (BM25: 88.8%), and every evidence message for 80.4% (BM25:
+  67.5%).
 - **LoCoMo** (ACL 2024): read the way the paper's Table 3 can be read, hippo is
   above the paper's DRAGON retriever at k = 5, 10 and 25 (65.7 / 70.4 / 77.5
   against 56.7 / 66.2 / 76.7). On the strictest reading it is slightly below
@@ -315,9 +316,8 @@ python3 eval/build_dataset.py                     # regenerate the dataset (asse
 LongMemEval and LoCoMo: see `eval/longmemeval/README.md` and
 `eval/locomo/README.md`. Changes per release: [CHANGELOG.md](CHANGELOG.md).
 
-**Roadmap:** LongMemEval with its real session dates, to measure time-aware recall; recall
-on every prompt in Cursor and Copilot CLI, once their prompt hooks can add
-context.
+**Roadmap:** recall on every prompt in Cursor and Copilot CLI, once their
+prompt hooks can add context.
 
 ## Contributing
 

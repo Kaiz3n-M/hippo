@@ -45,6 +45,11 @@ Without `--paper`, a question that has no `has_answer` label at the chosen granu
 hippo bench eval/longmemeval/data/lme_s_userturn.json
 ```
 
+Each memory is saved with its session's date and each question is asked as of
+its own `question_date`, so relative time ("two weeks ago") resolves as it
+would have then. `--no-time` (hidden) turns time handling off, to measure what
+it adds.
+
 A query counts as a hit when any expected id is in its top k. That is the official `recall_any@k`. The paper's "Recall" columns are probably `recall_all@k`, so read `REFERENCE.md` before comparing numbers.
 
 ## LongMemEval_M sample
