@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- **The reranker uses about 130 MB less memory.** It reads its word
+  embeddings from the mapped model file as tokens need them, instead of
+  copying the whole table at load (a CLI recall: 307 → 173 MB resident). Scores
+  are unchanged.
+- Measured and not shipped: other rerankers (MiniLM-L12,
+  `mxbai-rerank-xsmall-v1`, `jina-reranker-v1` tiny and turbo) and larger
+  static embeddings (`potion-base-32M`, `potion-retrieval-32M`,
+  `static-retrieval-mrl-en-v1`). `mxbai-rerank-xsmall-v1` stays silent on far
+  more near misses but misses the off-topic goal and costs more per hook; see
+  [how-it-works.md](docs/how-it-works.md#tried-measured-not-shipped).
+
 ## 0.5.0
 
 - **Time-aware recall, measured with real dates.** `hippo bench` now saves

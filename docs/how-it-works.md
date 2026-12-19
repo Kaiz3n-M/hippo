@@ -375,10 +375,13 @@ medians.
 | recall, first stage only (warm, in process) | 1.0 ms | 2.5 ms | 19 ms |
 | recall with rerank (server, warm), 0.4.0 → now | 48 → 41 ms | 62 → 42 ms | 220 → 59 ms |
 | server, next recall after another process wrote, 0.4.0 → now | 3.0 s → 0.03–0.06 s | 28.5 s → 0.06–0.10 s | 306 s → 0.22–0.31 s |
-| memory (RSS) with both models loaded, 0.4.0 → now | 320 → 320 MB | 640 → 480 MB | 3.6 → 2.1 GB |
+| memory (RSS) with both models loaded, 0.4.0 → 0.4.2 | 320 → 320 MB | 640 → 480 MB | 3.6 → 2.1 GB |
 | snapshot on disk | – | 170 MB | 1.45 GB |
 
-The 0.4.0 figures at 1M are single runs. Most of the 1M prompt hook is now
+After 0.4.2, the reranker reads its word embeddings from the mapped model
+file instead of copying them into memory, which takes about 130 MB off any
+process that reranks (a CLI recall on a small store: 307 → 173 MB); the
+memory row above predates that. The 0.4.0 figures at 1M are single runs. Most of the 1M prompt hook is now
 reading the 1.45 GB snapshot. The first stage at
 1M is mostly the cosine scan (about 1 GB of vectors per query), which is
 memory-bound; it is still well under the reranker's cost, so hippo has no
@@ -443,6 +446,50 @@ test half of our dataset, measured with the version named; they are not
 directly comparable with today's 80%, because the defaults and the bench (which
 now searches project and global memory together, as the agent does) have
 changed since.
+
+Measured with v0.4.2: other models. Each was tuned with `bench --sweep` on
+the dev half of our dataset (threshold and first-stage weight, the same goal
+as the shipped scorer) and run with those settings on the test half, the
+held-out developer set and LongMemEval_S. Recall p50 is in-process on our
+dataset, all candidates in the same window on a shared Apple M3 Pro (load
+average 10 to 20); the shipped scorer measures 37 ms there.
+
+| candidate | answered | off-topic silent | near-miss silent | zero-overlap | category hit@3 (held-out set) | LongMemEval delivered | recall p50 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **shipped**: MiniLM-L6 reranker, `potion-base-8M` | 80% | 93% | 8% | 40% | 25% | 92% | 37 ms |
+| reranker `ms-marco-MiniLM-L12-v2` | 80% | 93% | 16% | 37% | 23% | 91% | 74 ms |
+| reranker `jina-reranker-v1-turbo-en` | 73% | 100% | 24% | 26% | 17% | – | 40 ms |
+| reranker `jina-reranker-v1-tiny-en` | 75% | 93% | 19% | 29% | 22% | – | 28 ms |
+| reranker `mxbai-rerank-xsmall-v1` | 82% | **87%** | 32% | 49% | 26% | 92% (3.9 memories per reply) | 65 ms |
+| the same, reranking the top 10 | 79% | 93% | 32% | 40% | 23% | 90% | 38 ms |
+| embeddings `potion-base-32M` | 80% | 93% | 11% | 40% | 25% | 91% | 35 ms |
+| embeddings `potion-retrieval-32M` | 79% | 93% | 8% | 34% | 20% | – | – |
+| embeddings `static-retrieval-mrl-en-v1` | 77% | 93% | 11% | 29% | 17% | – | – |
+
+- **`mxbai-rerank-xsmall-v1`** (DeBERTa-v3, 70M parameters, 150 MB) came
+  closest. It is much better at staying silent on near misses (8% → 32% on
+  the test half, 40% → 57% on the held-out set) and ranks better
+  (LongMemEval any@1 0.721 → 0.754, any@5 0.952 → 0.962). But its tuned
+  threshold answers 2 of the 15 off-topic test questions ("What is the
+  difference between TCP and UDP?" gets the gRPC memory), below the 90% goal;
+  LongMemEval delivered only stays at 92% with more memories per reply (3.9
+  against 2.8; 89% at a similar size); and it loads in about 130 ms against
+  15 ms (its 128k-word tokenizer alone takes 100 ms), which every hook that
+  reranks pays. Reranking only its top 10 keeps today's latency and off-topic
+  silence, but then category answers fall to 23% and LongMemEval delivered to
+  90%.
+- **MiniLM-L12**, as in v0.1.0: no more answers, fewer category answers, and
+  twice the cost. **jina-reranker-v1** (JinaBERT: ALiBi, gated feed-forward)
+  stays silent more but answers far less.
+- **Larger static embeddings** change only the first stage, which already has
+  the answer among the 20 candidates it reranks for 96% of our questions (98%
+  on LongMemEval). `potion-base-32M` ties, at four times the download and
+  twice the memory per vector; the retrieval-trained models lose
+  zero-overlap and category answers.
+- **Not tried:** rerankers several times larger (ModernBERT-based
+  `gte-reranker-modernbert-base` and `granite-embedding-reranker-english-r2`,
+  600 MB; `bge-reranker-base`, 1.1 GB), and a small transformer bi-encoder as
+  a second stage, for the same reason as the larger static embeddings.
 
 Measured with v0.1.0 (before the glossary; the shipped scorer answered 79%
 then):
