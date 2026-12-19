@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **LoCoMo benchmark:** converter in `eval/locomo/`. hippo finds an evidence
+  turn in the top 5 for 74% of answerable questions (BM25: 59%). Run as in the
+  paper's Table 3, it gets 65.7 / 70.4 / 77.5 at k = 5 / 10 / 25 (share of
+  evidence found) against DRAGON's 56.7 / 66.2 / 76.7.
+- `bench` prints ranking per question kind, including `@25` and the share of
+  evidence found.
+
 ## 0.3.0
 
 - **`hippo ui`:** a local page to browse, search, edit and delete memories. A

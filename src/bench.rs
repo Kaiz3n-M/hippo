@@ -89,7 +89,8 @@ impl Mode {
 
 fn ranked<'a>(q: &'a Prepared, mode: Mode, p: &Params) -> Vec<(f32, &'a Candidate)> {
     let mut s: Vec<(f32, &Candidate)> = q.cands.iter().map(|c| (mode.score(p, c), c)).collect();
-    s.sort_by(|a, b| b.0.total_cmp(&a.0));
+    // Past the reranked top, candidates share -inf: keep them in first-stage order.
+    s.sort_by(|a, b| b.0.total_cmp(&a.0).then(first_stage(p, b.1).total_cmp(&first_stage(p, a.1))));
     s
 }
 
@@ -433,6 +434,48 @@ fn retrieval(qs: &[&Prepared], modes: &[Mode], p: &Params) {
     }
 }
 
+/// Per-kind ranking for one scorer: any@k, all@10, and the fraction of a
+/// question's gold memories found in the top k (another common reading of
+/// "recall@k" when a question has several evidence turns).
+fn retrieval_by_kind(qs: &[&Prepared], mode: Mode, p: &Params) {
+    let qs: Vec<&&Prepared> = qs.iter().filter(|q| !q.expected.is_empty()).collect();
+    let mut kinds: Vec<&str> = qs.iter().map(|q| q.kind.as_str()).collect();
+    kinds.sort_unstable();
+    kinds.dedup();
+    println!("\n## ranking by kind ({}, no abstention)", mode.name());
+    println!("| kind | n | any@5 | any@10 | any@25 | all@10 | frac@5 | frac@10 | frac@25 |");
+    println!("|---|---:|---:|---:|---:|---:|---:|---:|---:|");
+    let mut rows: Vec<(String, Vec<&&Prepared>)> = kinds
+        .iter()
+        .map(|k| (k.to_string(), qs.iter().filter(|q| q.kind == *k).copied().collect()))
+        .collect();
+    rows.push(("**all**".to_string(), qs.clone()));
+    for (kind, group) in rows {
+        let mut sums = [0.0f64; 7];
+        for q in &group {
+            let r: Vec<i64> = ranked(q, mode, p).iter().map(|(_, c)| c.id).collect();
+            let found = |k: usize| r.iter().take(k).filter(|id| q.expected.contains(id)).count() as f64;
+            let n_exp = q.expected.len() as f64;
+            let any = |k: usize| f64::from(u8::from(found(k) > 0.0));
+            let vals = [
+                any(5),
+                any(10),
+                any(25),
+                f64::from(u8::from(found(10) >= n_exp)),
+                found(5) / n_exp,
+                found(10) / n_exp,
+                found(25) / n_exp,
+            ];
+            for (s, v) in sums.iter_mut().zip(vals) {
+                *s += v;
+            }
+        }
+        let n = group.len().max(1) as f64;
+        let cells: Vec<String> = sums.iter().map(|s| format!("{:.3}", s / n)).collect();
+        println!("| {kind} | {} | {} |", group.len(), cells.join(" | "));
+    }
+}
+
 fn percentile(v: &mut [f64], p: f64) -> f64 {
     v.sort_by(f64::total_cmp);
     v[((v.len() as f64 - 1.0) * p).round() as usize]
@@ -515,6 +558,7 @@ pub fn run(path: &str, mut engine: Engine, do_sweep: bool, show_failures: bool) 
     }
     rank_modes.push(Mode::Bm25);
     retrieval(&all, &rank_modes, &engine.params);
+    retrieval_by_kind(&all, Mode::Engine(scorer), &engine.params);
 
     let mut modes = vec![Mode::Engine(scorer)];
     if do_sweep {

@@ -54,7 +54,7 @@ hippo carried a preference between two separate sessions:
 
 - **0 LLM tokens** to save or recall. Search runs locally on CPU, and memories live in one SQLite file.
 - **~30 tokens** per answer on average, instead of thousands for a pasted history.
-- **92%:** on the public [LongMemEval](https://github.com/xiaowu0162/LongMemEval) benchmark, hippo returns the evidence for 92% of questions, without ever being tuned on it, and beats BM25 on every ranking metric.
+- **92%:** on the public [LongMemEval](https://github.com/xiaowu0162/LongMemEval) benchmark, hippo returns the evidence for 92% of questions, without ever being tuned on it, and beats BM25 on every ranking metric. On [LoCoMo](https://github.com/snap-research/locomo) it roughly matches or beats the paper's DRAGON retriever, depending on how its recall is read (see Benchmark).
 - **Finds answers by meaning:** "what car do I own?" finds "User drives a Tesla Model 3".
 - **Knows what ~870 developer tools are:** "which package manager should I use?" finds "User prefers pnpm over npm", from a built-in glossary rather than an LLM.
 - **See what it remembers:** `hippo ui` opens a local page to search, edit and delete memories, and shows why a question did or didn't get an answer.
@@ -411,6 +411,41 @@ Notes on comparing these with the paper:
 `eval/longmemeval/REFERENCE.md` has the paper's tables and exact metric
 definitions. `eval/longmemeval/README.md` explains how to reproduce the results.
 
+### LoCoMo (public benchmark)
+
+[LoCoMo](https://github.com/snap-research/locomo) (Maharana et al., ACL 2024)
+has 10 very long conversations between two people (about 590 turns over 19 to 32
+sessions each) and 1,982 questions with the turns that hold their evidence.
+Every turn is a memory; each conversation is its own namespace.
+
+| ranking, no abstention, 1,536 answerable questions | any@1 | any@5 | any@10 | all@10 | NDCG@10 |
+|---|---:|---:|---:|---:|---:|
+| **hippo: hybrid + cross-encoder rerank** | **0.516** | **0.740** | **0.783** | **0.650** | **0.611** |
+| hippo: hybrid, no reranker | 0.408 | 0.675 | 0.757 | 0.617 | 0.540 |
+| baseline: BM25 | 0.342 | 0.589 | 0.673 | 0.551 | 0.471 |
+| baseline: sentence embeddings only | 0.204 | 0.398 | 0.501 | 0.395 | 0.309 |
+
+With the shipped threshold, `recall` delivers evidence for **70%** of answerable
+questions, in about 170 tokens against about 25,000 to paste the conversation.
+It doesn't abstain on LoCoMo's 446 adversarial questions: they swap the
+speaker ("what did Caroline realize…" when Melanie said it), so the related
+turn really is there. That is the near-miss limit described below.
+
+For orientation, the paper's Table 3 reports the
+[DRAGON](https://arxiv.org/abs/2302.07452) retriever over dialogue turns on all
+questions, adversarial included. Run the same way (`convert.py --paper`):
+
+| all 1,982 questions | @5 | @10 | @25 |
+|---|---:|---:|---:|
+| paper: DRAGON, dialogue turns | 56.7 | 66.2 | 76.7 |
+| hippo: share of evidence turns found | 65.7 | 70.4 | 77.5 |
+| hippo: at least one evidence turn found | 71.4 | 76.0 | 82.7 |
+
+The paper doesn't define R@k for questions with several evidence turns, so both
+common readings are shown. On the strictest reading (every evidence turn in the
+top 10) hippo scores 65.3. The public file may also differ from the paper's
+version. `eval/locomo/README.md` explains how to reproduce the results.
+
 **Tokens.** On our dataset a `recall` reply averages about **31 tokens**. Pasting
 every memory in the namespace into the prompt would cost about 2,400 (estimated
 at 4 characters per token). That comparison flatters any retrieval system, so
@@ -515,7 +550,6 @@ python3 eval/build_dataset.py       # regenerate the dataset (asserts its own ru
 
 ## Roadmap
 
-- LoCoMo results
 - int8 reranker, to bring reranked recall under 30 ms
 - approximate nearest-neighbour index for 100k+ memories
 - LongMemEval with its real session dates, to measure time-aware recall
