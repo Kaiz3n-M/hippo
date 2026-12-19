@@ -1,42 +1,135 @@
-# hippo
+<p align="center">
+  <img src="assets/logo.png" width="160" alt="hippo logo">
+</p>
 
-Long-term memory for AI agents, served over [MCP](https://modelcontextprotocol.io).
-One Rust binary, CPU only, and no LLM calls to save or recall anything.
+<h1 align="center">hippo</h1>
+
+<p align="center">
+  <b>Long-term memory for AI agents.</b><br>
+  One Rust binary · runs on your CPU · zero LLM calls · speaks MCP
+</p>
+
+<p align="center">
+  <a href="https://github.com/Kaiz3n-M/hippo/actions/workflows/ci.yml"><img src="https://github.com/Kaiz3n-M/hippo/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/Kaiz3n-M/hippo/releases"><img src="https://img.shields.io/github/v/release/Kaiz3n-M/hippo" alt="release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
+</p>
+
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#tools">Tools</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#benchmark">Benchmarks</a> ·
+  <a href="#known-limits">Limits</a>
+</p>
+
+---
+
+Your agent learns things while it works: your preferences, how a project is
+deployed, why a decision was made. hippo lets it keep them. The agent saves
+short facts as it goes, and in a later session it asks for what's relevant and
+gets back a line or two instead of a pasted history:
 
 ```
-you> where do I live these days?
-agent → recall("where do I live these days?")
-hippo → #200 [user.city] User moved from London to Berlin in September; lives in Kreuzberg now. (2026-12-18)
+you    › where do I live these days?
+agent  → recall("where do I live these days?")
+hippo  ← #200 [user.city] User moved from London to Berlin in September; lives in Kreuzberg now. (2026-12-18)
 ```
 
-An agent stores short facts as it works: preferences, project details, decisions.
-Later it asks for what is relevant and gets a few lines back, about 30 tokens on
-average, instead of a pasted history. When nothing stored answers the question,
-hippo says `no memory` and the model answers without it.
+When nothing stored answers the question, hippo says `no memory`, and the model
+answers without it.
+
+### At a glance
+
+- **0 LLM tokens** to save or recall. Search runs locally on CPU, and memories live in one SQLite file.
+- **~30 tokens** per answer on average, instead of thousands for a pasted history.
+- **92%:** on the public [LongMemEval](https://github.com/xiaowu0162/LongMemEval) benchmark, hippo returns the evidence for 92% of questions, without ever being tuned on it, and beats BM25 on every ranking metric.
+- **Finds answers by meaning:** "what car do I own?" finds "User drives a Tesla Model 3".
+- **Facts can change:** store a fact under a key like `user.city` and the new value replaces the old one.
+- **~50 ms** per recall with the reranker on short facts (~160 ms on long chat messages), or about 1 ms without it.
+
+## Quick start
+
+**1. Install**
+
+```sh
+cargo install --git https://github.com/Kaiz3n-M/hippo
+```
+
+Or download a prebuilt binary for macOS, Linux or Windows from
+[Releases](https://github.com/Kaiz3n-M/hippo/releases). On first use, hippo
+downloads two small models (about 120 MB) to `~/.hippo/models`. To skip them,
+set `HIPPO_NO_MODEL=1` and hippo runs on keyword search alone.
+
+**2. Connect your agent**
+
+Claude Code:
+
+```sh
+claude mcp add hippo -- hippo serve
+# one memory namespace per project:
+claude mcp add hippo -e HIPPO_NAMESPACE=my-project -- hippo serve
+```
+
+Claude Desktop (`claude_desktop_config.json`), Cursor (`~/.cursor/mcp.json`) and
+Gemini CLI (`~/.gemini/settings.json`) all use the same entry:
+
+```json
+{
+  "mcpServers": {
+    "hippo": { "command": "hippo", "args": ["serve"] }
+  }
+}
+```
+
+**3. Try it**
+
+Start a new session and tell your agent something worth keeping: *"Remember
+that I prefer pnpm over npm."* In a later session, ask it which package manager
+to use. To see what's stored, use the same binary from your shell:
+
+```sh
+hippo list
+hippo recall "package manager" --scores
+```
+
+## Tools
+
+| tool | what it does | reply |
+|---|---|---|
+| `remember(text, key?, replaces?, tags?, namespace?)` | Stores a fact. A known `key` replaces the old value. Exact restatements are not stored twice. | `saved #42`, plus any near-duplicate memories so the agent can replace one |
+| `recall(query, k?, budget?, namespace?)` | Up to `k` relevant memories within an approximate token budget | one line per memory, or `no memory` |
+| `forget(id? \| key?, namespace?)` | Deletes a memory, or a key with its history | `forgot #42` |
+| `list(limit?, key_prefix?, namespace?)` | Most recent memories | one line per memory |
+
+The same operations work from the shell, which helps when debugging:
+
+```sh
+hippo remember "The atlas API listens on port 8080"
+hippo recall "which port does atlas use" --scores
+hippo recall "which port does atlas use" --explain   # every score part, no threshold
+hippo list
+hippo stats
+```
 
 ## Why another memory server
 
-Most memory layers call an LLM to extract facts on every turn, or call an
-embedding API on every write and read. hippo does neither:
+Most memory layers call an LLM on every turn to pull out facts, or call a hosted
+embedding API on every write and read. That costs money and time, and it sends
+your context to someone else's server. hippo does all of its work locally, using
+two small models that only score text and never generate any.
 
-- **Saving and recalling a memory costs zero LLM tokens.** Nothing leaves the
-  machine. The memories live in a single SQLite file.
-- **It recalls by meaning, not just keywords.** "what car do I own?" finds
-  "User drives a Tesla Model 3" even though the two share no words.
-- **It says when it doesn't know.** Unrelated questions return `no memory`
-  instead of the nearest noise. The threshold was tuned on held-out data and
-  the result is published, trade-off included (see [Benchmark](#benchmark)).
-- **Facts can change.** Give a fact a `key` (e.g. `user.city`) and a newer value
-  replaces the old one. The old value stays in the database as history.
-- **It's measured on public data too.** On
-  [LongMemEval](https://github.com/xiaowu0162/LongMemEval) (419 long-conversation
-  questions that hippo was never tuned on), `recall` returns the evidence for
-  **92%** of questions in about 180 tokens, against 16,570 for pasting the
-  history. It beats BM25 on every ranking metric.
-- **The results are honest.** Both benchmarks are in the repo. Tuning is done on
-  one half of our dataset and reported on the other. The score counts what `recall`
-  actually returns to the agent, not an internal ranking. The weak spots are
-  listed below, along with the ideas that didn't work.
+Three things it does differently:
+
+- **It knows when to stay quiet.** Off-topic questions get `no memory`, not the
+  nearest noise, which keeps your agent's context clean. That threshold is tuned
+  on held-out data, and the trade-off is published below so you can move it.
+- **Old facts don't win over new ones.** Keyed facts replace their old value,
+  and when two results say nearly the same thing, the newer one comes first.
+- **The numbers are honest.** Both benchmarks ship in the repo. Tuning uses one
+  half of our dataset and the score comes from the other. The score counts what
+  `recall` actually returns to the agent, and the weak spots are listed next to
+  the ideas that didn't work.
 
 ## How it works
 
@@ -69,56 +162,6 @@ recall(query)                   ▼
   system's certificate store, so they also work behind corporate TLS proxies.
   If a model can't be loaded, hippo falls back to keyword-only recall instead of
   failing.
-
-## Install
-
-```sh
-cargo install --git https://github.com/Kaiz3n-M/hippo
-```
-
-or download a binary from the Releases page. The first run downloads about
-120 MB of models. To skip the models entirely, set `HIPPO_NO_MODEL=1`
-(keyword-only).
-
-## Connect it to your agent
-
-**Claude Code**
-
-```sh
-claude mcp add hippo -- hippo serve
-# one memory namespace per project:
-claude mcp add hippo -e HIPPO_NAMESPACE=my-project -- hippo serve
-```
-
-**Claude Desktop** (`claude_desktop_config.json`), **Cursor** (`~/.cursor/mcp.json`)
-and **Gemini CLI** (`~/.gemini/settings.json`) all use the same shape:
-
-```json
-{
-  "mcpServers": {
-    "hippo": { "command": "hippo", "args": ["serve"] }
-  }
-}
-```
-
-## Tools
-
-| tool | what it does | reply |
-|---|---|---|
-| `remember(text, key?, replaces?, tags?, namespace?)` | Stores a fact. A known `key` replaces the old value. Exact restatements are not stored twice. | `saved #42`, plus any near-duplicate memories so the agent can replace one |
-| `recall(query, k?, budget?, namespace?)` | Up to `k` relevant memories within an approximate token budget | one line per memory, or `no memory` |
-| `forget(id? \| key?, namespace?)` | Deletes a memory, or a key with its history | `forgot #42` |
-| `list(limit?, key_prefix?, namespace?)` | Most recent memories | one line per memory |
-
-The same operations work from the shell, which helps when debugging:
-
-```sh
-hippo remember "The atlas API listens on port 8080"
-hippo recall "which port does atlas use" --scores
-hippo recall "which port does atlas use" --explain   # every score part, no threshold
-hippo list
-hippo stats
-```
 
 ## Benchmark
 
@@ -280,6 +323,12 @@ python3 eval/build_dataset.py       # regenerate the dataset (asserts its own ru
 - time-aware questions ("what did I decide last week?")
 - import and export (JSONL), and an HTTP transport
 
+## Contributing
+
+Issues and pull requests are welcome. If you change ranking or abstention, run
+`cargo run --release -- bench --sweep` before and after, and include both
+results in the PR. Report the held-out (test) numbers, not the dev ones.
+
 ## License
 
-MIT
+MIT. See [LICENSE](LICENSE).
