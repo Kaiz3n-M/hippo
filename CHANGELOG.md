@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - **Time-aware recall, measured with real dates.** `hippo bench` now saves
   LongMemEval messages with their session dates and asks each question as of
