@@ -1,11 +1,18 @@
 # Changelog
 
-## Unreleased
+## 0.3.1
 
 - **LoCoMo benchmark:** converter in `eval/locomo/`. hippo finds an evidence
   turn in the top 5 for 74% of answerable questions (BM25: 59%). Run as in the
   paper's Table 3, it gets 65.7 / 70.4 / 77.5 at k = 5 / 10 / 25 (share of
   evidence found) against DRAGON's 56.7 / 66.2 / 76.7.
+- **Hooks rerank 10 candidates instead of 20,** about twice as fast for that
+  step, with the same delivered answers on LongMemEval and the held-out set.
+  `--rerank-top` / `HIPPO_RERANK_TOP` sets it anywhere.
+- **Correction:** the 0.3.0 glossary made reranking short facts slower (about
+  85 ms instead of 50), because the reranker reads the hints. Measured: they
+  are what makes it work (category questions 25% with them, 15% without), so
+  they stay; the README's latency figures are updated.
 - `bench` prints ranking per question kind, including `@25` and the share of
   evidence found.
 

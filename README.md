@@ -62,7 +62,7 @@ hippo carried a preference between two separate sessions:
 - **Automatic in Claude Code:** one command sets up hooks that recall on every prompt and keep what you state, still with zero LLM calls. Nothing is added when nothing applies.
 - **Project and personal memory:** each repo gets its own memories, and facts about you follow you everywhere.
 - **Facts can change:** store a fact under a key like `user.city` and the new value replaces the old one.
-- **~50 ms** per recall with the reranker on short facts (~160 ms on long chat messages), or about 1 ms without it.
+- **~85 ms** per recall with the reranker on short facts (~50 ms with `--rerank-top 10`, ~160 ms on long chat messages), or about 1 ms without it.
 
 ## Quick start
 
@@ -154,8 +154,12 @@ noise; the shipped version saves one, a genuine project decision. Auto-saved
 memories are tagged `#auto`, so `hippo list` shows them and `hippo forget <id>`
 removes one.
 
-Both hooks finish in about 100 ms, and they never block a prompt: if anything
-goes wrong, they print nothing. Memories saved by a hook or from the shell show
+On a project with about 100 memories, the session-start hook takes about 35 ms.
+The prompt hook takes about 75 ms when nothing could match, because it skips
+the reranker, and about 170 ms when it reranks, most of which is loading the
+models into a fresh process. It reranks 10 candidates instead of 20, which
+halves that step and delivered the same answers on LongMemEval and our held-out
+set. The hooks never block a prompt: if anything goes wrong, they print nothing. Memories saved by a hook or from the shell show
 up in a running server straight away.
 
 ## Tools
@@ -532,7 +536,8 @@ Each of these was measured on the held-out half and left out:
 | `HIPPO_NAMESPACE` / `-n` | `auto` | project namespace: `auto` uses the enclosing git repository's name (`default` outside one). Recall also searches `global` |
 | `HIPPO_MODEL` / `--model` | `minishlab/potion-base-8M` | Model2Vec repo id or local folder |
 | `HIPPO_RERANKER` / `--reranker` | `cross-encoder/ms-marco-MiniLM-L6-v2` | BERT cross-encoder repo id or local folder |
-| `HIPPO_NO_RERANK=1` | off | hybrid only: recall in about 1 ms instead of 50 to 150, somewhat lower quality |
+| `HIPPO_NO_RERANK=1` | off | hybrid only: recall in about 1 ms instead of 50 to 160, somewhat lower quality |
+| `HIPPO_RERANK_TOP` / `--rerank-top` | 20 (10 in hooks) | candidates the reranker scores; 10 is about twice as fast and lost about 1 point of delivered answers on LoCoMo, none on LongMemEval |
 | `HIPPO_NO_MODEL=1` | off | keywords only, no downloads |
 | `HIPPO_THRESHOLD` | per scorer | abstention threshold (see the trade-off table) |
 | `HIPPO_TOKEN` / `serve --token` | none | bearer token for `serve --http`; required off loopback |
