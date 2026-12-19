@@ -2,6 +2,7 @@ mod bench;
 mod capture;
 mod embed;
 mod engine;
+mod glossary;
 mod hook;
 mod http;
 mod mcp;
@@ -9,6 +10,7 @@ mod rerank;
 mod setup;
 mod text;
 mod transfer;
+mod ui;
 mod when;
 
 use anyhow::{Context, Result};
@@ -45,6 +47,9 @@ struct Cli {
     threshold: Option<f32>,
     /// Project namespace. "auto" (default) uses the name of the enclosing git
     /// repository, or "default" outside one. Recall also searches "global".
+    /// Don't add developer-tool hints ("pnpm" -> package manager) to what is indexed.
+    #[arg(long, env = "HIPPO_NO_GLOSSARY", value_parser = clap::builder::BoolishValueParser::new(), global = true)]
+    no_glossary: bool,
     #[arg(long, short, env = "HIPPO_NAMESPACE", default_value = "auto", global = true)]
     namespace: String,
     #[command(subcommand)]
@@ -97,6 +102,14 @@ enum Cmd {
     Stats,
     /// Check the install: database, models, project detection, agent setup.
     Doctor,
+    /// Browse, search, edit and delete memories in a local web page.
+    Ui {
+        #[arg(long, default_value_t = 7879)]
+        port: u16,
+        /// Open it in the default browser.
+        #[arg(long)]
+        open: bool,
+    },
     /// Write memories as JSON Lines to stdout (every namespace by default).
     Export {
         /// Only this namespace.
@@ -229,6 +242,7 @@ fn run_hook(cli: &Cli, event: HookEvent) -> Result<()> {
     let embedder = if models { load_embedder(cli) } else { None };
     let rerank_ok = models && !cli.no_rerank && embed::is_available(&cli.reranker, &cache);
     let mut engine = Engine::open(&db_path(cli), embedder)?.with_threshold(cli.threshold);
+    engine.params.glossary = !cli.no_glossary;
     let out = match event {
         HookEvent::SessionStart => hook::session_start(&mut engine, &ns)?,
         HookEvent::Prompt => {
@@ -321,11 +335,13 @@ async fn main() -> Result<()> {
         // Benchmark memories are all stored "now": a time window would only
         // measure the missing timestamps.
         engine.params.time_aware = false;
+        engine.params.glossary = !cli.no_glossary;
         engine.params.skip_rerank_below = f32::NEG_INFINITY;
         return bench::run(dataset, engine, *sweep, *failures);
     }
     let mut engine =
         Engine::open(&db_path(&cli), embedder)?.with_reranker(reranker).with_threshold(cli.threshold);
+    engine.params.glossary = !cli.no_glossary;
     let ns = resolve_namespace(&cli.namespace, None);
     let scope: Vec<&str> = if ns == mcp::GLOBAL { vec![mcp::GLOBAL] } else { vec![ns.as_str(), mcp::GLOBAL] };
     match cli.cmd {
@@ -424,6 +440,9 @@ async fn main() -> Result<()> {
                 "imported {} memories ({} already known, {} lines skipped)",
                 r.saved, r.duplicates, r.skipped
             );
+        }
+        Cmd::Ui { port, open } => {
+            return ui::serve(engine, port, open).await;
         }
         Cmd::Doctor => {
             let mark = |ok: bool| if ok { "ok  " } else { "!!  " };

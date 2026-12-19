@@ -3,6 +3,7 @@
 //! threshold so unknown questions come back empty instead of noisy.
 
 use crate::embed::{self, Embedder};
+use crate::glossary;
 use crate::rerank::Reranker;
 use crate::text;
 use crate::when;
@@ -52,6 +53,9 @@ pub struct Params {
     /// score is below this. Picked on the dev half as the largest cut-off that
     /// loses no answer (see `bench`); benchmarks turn it off to see everything.
     pub skip_rerank_below: f32,
+    /// Add hints for well-known developer tools to what is indexed
+    /// ("pnpm" -> package manager). See `glossary`.
+    pub glossary: bool,
 }
 
 impl Default for Params {
@@ -73,6 +77,7 @@ impl Default for Params {
             time_aware: true,
             clock: None,
             skip_rerank_below: 0.72,
+            glossary: true,
         }
     }
 }
@@ -210,8 +215,8 @@ struct NsIndex {
 }
 
 impl NsIndex {
-    fn add(&mut self, mem: Memory, emb: Vec<f32>, embedder: Option<&dyn Embedder>) {
-        let mut indexed = mem.text.clone();
+    fn add(&mut self, mem: Memory, emb: Vec<f32>, embedder: Option<&dyn Embedder>, glossary: bool) {
+        let mut indexed = if glossary { glossary::expand(&mem.text) } else { mem.text.clone() };
         if let Some(k) = &mem.key {
             indexed.push(' ');
             indexed.push_str(&k.replace(['.', '_', '-', ':', '/'], " "));
@@ -401,6 +406,18 @@ impl Engine {
         }
     }
 
+    /// The text that is indexed, embedded and reranked for a memory.
+    fn index_text(&self, text: &str) -> String {
+        if self.params.glossary { glossary::expand(text) } else { text.to_string() }
+    }
+
+    /// Model id stored with each embedding; includes the glossary version, so
+    /// changing either rebuilds stale vectors on load.
+    fn embed_tag(&self) -> Option<String> {
+        let id = self.model_id()?;
+        Some(if self.params.glossary { format!("{id}+g{}", glossary::VERSION) } else { id.to_string() })
+    }
+
     pub fn reranker_id(&self) -> Option<&str> {
         self.reranker.as_deref().map(Reranker::id)
     }
@@ -439,7 +456,7 @@ impl Engine {
                 .collect::<rusqlite::Result<Vec<_>>>()?;
             drop(stmt);
 
-            let model = self.model_id().map(str::to_string);
+            let model = self.embed_tag();
             let stale: Vec<usize> = rows
                 .iter()
                 .enumerate()
@@ -448,7 +465,7 @@ impl Engine {
                 .collect();
             let mut fresh: HashMap<usize, Vec<f32>> = HashMap::new();
             if let (Some(e), false) = (&self.embedder, stale.is_empty()) {
-                let texts: Vec<String> = stale.iter().map(|&i| rows[i].0.text.clone()).collect();
+                let texts: Vec<String> = stale.iter().map(|&i| self.index_text(&rows[i].0.text)).collect();
                 let vecs = e.embed(&texts);
                 let tx = rusqlite::Transaction::new_unchecked(
                     &self.conn,
@@ -471,7 +488,7 @@ impl Engine {
                     None if model.is_some() => blob.map(|b| embed::from_blob(&b)).unwrap_or_default(),
                     None => Vec::new(),
                 };
-                idx.add(mem, emb, self.embedder.as_deref());
+                idx.add(mem, emb, self.embedder.as_deref(), self.params.glossary);
             }
             self.indexes.insert(ns.to_string(), idx);
         }
@@ -521,8 +538,12 @@ impl Engine {
         if let Some(r) = reranker.filter(|_| top >= p.skip_rerank_below) {
             cands.sort_by(|a, b| first_stage(&p, b).total_cmp(&first_stage(&p, a)));
             let n = p.rerank_n.min(cands.len());
-            let texts: Vec<&str> =
-                cands[..n].iter().filter_map(|c| self.doc(c.id)).map(|d| d.mem.text.as_str()).collect();
+            let owned: Vec<String> = cands[..n]
+                .iter()
+                .filter_map(|c| self.doc(c.id))
+                .map(|d| self.index_text(&d.mem.text))
+                .collect();
+            let texts: Vec<&str> = owned.iter().map(String::as_str).collect();
             let logits = r.score(query, &texts)?;
             for (c, l) in cands.iter_mut().zip(logits) {
                 c.rr = Some(l);
@@ -656,10 +677,17 @@ impl Engine {
         }
         let key = key.map(str::trim).filter(|k| !k.is_empty());
         let q = self.query(text_in);
-        let model = self.model_id().map(str::to_string);
+        let model = self.embed_tag();
+        let glossary_on = self.params.glossary;
+        let indexed = self.index_text(text_in);
+        // The stored vector embeds the indexed text (with glossary hints).
+        let stored_emb = match (&self.embedder, indexed == text_in) {
+            (Some(e), false) => e.embed_one(&indexed),
+            _ => q.emb.clone(),
+        };
         let p = self.params;
         let scorer = if self.embedder.is_some() { Scorer::Hybrid } else { Scorer::Lexical };
-        let qterms = text::unique_terms(text_in);
+        let qterms = text::unique_terms(&indexed);
         let idx = self.index(ns)?;
 
         // Exact restatement of a live memory (same key, same content words): keep one copy.
@@ -712,7 +740,7 @@ impl Engine {
                 key,
                 tags_s,
                 created_at,
-                model.as_ref().map(|_| embed::to_blob(&q.emb)),
+                model.as_ref().map(|_| embed::to_blob(&stored_emb)),
                 model
             ],
         )?;
@@ -734,7 +762,7 @@ impl Engine {
             tags: tags.to_vec(),
             created_at,
         };
-        idx.add(mem, q.emb, embedder.as_deref());
+        idx.add(mem, stored_emb, embedder.as_deref(), glossary_on);
         Ok(RememberOutcome { id, duplicate_of: None, superseded: to_supersede, similar })
     }
 
@@ -979,7 +1007,7 @@ mod tests {
         assert_eq!(e.recall(&["d"], "tesla", 3).unwrap().len(), 1);
         let n: i64 = e
             .conn
-            .query_row("SELECT COUNT(*) FROM memories WHERE model = 'bow-test'", [], |r| r.get(0))
+            .query_row("SELECT COUNT(*) FROM memories WHERE model = ?1", [e.embed_tag()], |r| r.get(0))
             .unwrap();
         assert_eq!(n, 1);
         let _ = std::fs::remove_file(&path);

@@ -56,6 +56,8 @@ hippo carried a preference between two separate sessions:
 - **~30 tokens** per answer on average, instead of thousands for a pasted history.
 - **92%:** on the public [LongMemEval](https://github.com/xiaowu0162/LongMemEval) benchmark, hippo returns the evidence for 92% of questions, without ever being tuned on it, and beats BM25 on every ranking metric.
 - **Finds answers by meaning:** "what car do I own?" finds "User drives a Tesla Model 3".
+- **Knows what ~870 developer tools are:** "which package manager should I use?" finds "User prefers pnpm over npm", from a built-in glossary rather than an LLM.
+- **See what it remembers:** `hippo ui` opens a local page to search, edit and delete memories, and shows why a question did or didn't get an answer.
 - **Works with Claude Code, Claude Desktop, Cursor and Gemini CLI:** `hippo setup <app>` connects each one. Any other MCP client works too, over stdio or HTTP.
 - **Automatic in Claude Code:** one command sets up hooks that recall on every prompt and keep what you state, still with zero LLM calls. Nothing is added when nothing applies.
 - **Project and personal memory:** each repo gets its own memories, and facts about you follow you everywhere.
@@ -226,6 +228,24 @@ Point clients at `http://host:7878/mcp`. Without `HIPPO_TOKEN`, hippo only
 accepts loopback connections. On any other address it refuses to start without
 a token, and clients must then send `Authorization: Bearer <token>`.
 
+### See and edit what it remembers
+
+```sh
+hippo ui --open
+```
+
+A local page lists each project's memories and your global ones, and lets you
+edit or delete them. Type a question the way your agent would: the page shows
+exactly what the agent would get back, and the closest candidates with their
+scores against the threshold, so you can see why hippo answered or stayed
+silent.
+
+<p align="center"><img src="assets/ui.png" alt="hippo ui: a question, the memory the agent gets, and the closest candidates with score bars" width="760"></p>
+
+It listens on `127.0.0.1` only. Each run prints a link with a random key after
+the `#`, and every request must carry that key, so other websites open in your
+browser can't read or change your memories.
+
 ## Why another memory server
 
 Most memory layers call an LLM on every turn to pull out facts, or call a hosted
@@ -272,6 +292,14 @@ recall(query)                   ▼
   [candle](https://github.com/huggingface/candle). It reads the question and a
   candidate memory together and scores whether the memory answers the question.
   That is what lifts zero-overlap recall and abstention.
+- **The glossary** covers about 870 well-known developer tools in 119
+  categories ("pnpm" is a JavaScript package manager, "Sentry" is error
+  tracking). When a memory names one, a short plain sentence saying what it is
+  goes into what is indexed, embedded and shown to the reranker, never into
+  what is returned. LongMemEval's authors fill the same gap by having an LLM
+  write extra facts for every memory; this is a lookup table. Names that are
+  also everyday words ("rust", "age", "linear") only count when the sentence
+  is about software.
 - **Models download once** to `~/.hippo/models`. Downloads use the operating
   system's certificate store, so they also work behind corporate TLS proxies.
   If a model can't be loaded, hippo falls back to keyword-only recall instead of
@@ -389,6 +417,32 @@ at 4 characters per token). That comparison flatters any retrieval system, so
 take it as "why retrieval" rather than "why hippo". The tables above are the
 comparison that matters.
 
+### Questions that name a category, not the tool
+
+"Which package manager should I use?" shares no words with "User prefers pnpm
+over npm", and neither the embeddings nor the reranker reliably know what pnpm
+is. The glossary (see How it works) is the fix. Two sets of developer memories,
+with questions of every kind, were written by separate agents that saw neither
+hippo's code nor the table:
+
+- `eval/dev_dataset.json` (91 memories, 200 questions) was used to grow the
+  table, so its numbers are not a fair test.
+- `eval/heldout_dataset.json` (112 memories, 205 questions, other tools and
+  domains) was written after the table was finished and is the honest
+  measurement:
+
+| held-out set | without glossary | with glossary |
+|---|---:|---:|
+| category questions answered in the top 3 | 11% | **25%** |
+| answer delivered, all answerable questions | 54% | **61%** |
+| keyword and paraphrase questions | 100% / 91% | 100% / 91% |
+| silent on off-topic questions | 100% | 100% |
+| silent on unanswerable in-domain questions | 43% | 40% |
+
+On the original dataset, delivered goes from 80% to 82% with off-topic silence
+unchanged at 93%. LongMemEval is unchanged (92%): its chat history is mostly
+not about software tools.
+
 ### Known limits
 
 - **Zero-overlap questions and abstention pull against each other.** A question
@@ -407,6 +461,9 @@ comparison that matters.
   prompt that shares no words with the memory it needs ("how do we ship this?"
   against "we deploy to Fly.io") usually gets nothing. The agent can still call
   `recall` itself.
+- **Category questions still mostly miss:** 75% on the held-out set. Tools
+  outside the glossary get no help, and for some inside it the reranker scores
+  the pair just under the threshold.
 - **Our own dataset is small and synthetic** (368 questions, written by a model).
   LongMemEval is the external check.
 - **Search is exhaustive.** Brute-force cosine over each namespace is
@@ -444,6 +501,7 @@ Each of these was measured on the held-out half and left out:
 | `HIPPO_NO_MODEL=1` | off | keywords only, no downloads |
 | `HIPPO_THRESHOLD` | per scorer | abstention threshold (see the trade-off table) |
 | `HIPPO_TOKEN` / `serve --token` | none | bearer token for `serve --http`; required off loopback |
+| `HIPPO_NO_GLOSSARY=1` / `--no-glossary` | off | don't add developer-tool hints to what is indexed |
 
 ## Development
 
@@ -457,7 +515,7 @@ python3 eval/build_dataset.py       # regenerate the dataset (asserts its own ru
 
 ## Roadmap
 
-- LongMemEval_M and LoCoMo results
+- LoCoMo results
 - int8 reranker, to bring reranked recall under 30 ms
 - approximate nearest-neighbour index for 100k+ memories
 - LongMemEval with its real session dates, to measure time-aware recall

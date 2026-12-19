@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hippo</title>
+<style>
+  :root {
+    --bg: #fbfaf8; --panel: #ffffff; --line: #e7e3ee; --text: #1d1b22; --muted: #6b6676;
+    --accent: #3b0a72; --accent-soft: #efe8fa; --gold: #f2a71b; --ok: #1a7f37; --warn: #b42318;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0d1117; --panel: #151b23; --line: #2a313c; --text: #e6edf3; --muted: #8b949e;
+            --accent: #b9a3fb; --accent-soft: #241d3a; --gold: #f5b93c; --ok: #56d364; --warn: #f85149; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+         background: var(--bg); color: var(--text); }
+  header { display: flex; align-items: center; gap: 12px; padding: 14px 24px; border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 18px; margin: 0; letter-spacing: .2px; }
+  header .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--gold); }
+  header .meta { margin-left: auto; color: var(--muted); font-size: 13px; }
+  .wrap { display: grid; grid-template-columns: 240px 1fr; min-height: calc(100vh - 53px); }
+  nav { border-right: 1px solid var(--line); padding: 16px 12px; }
+  nav h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 8px 8px 6px; }
+  nav button { all: unset; display: flex; justify-content: space-between; width: 100%; box-sizing: border-box;
+               padding: 7px 10px; border-radius: 8px; cursor: pointer; }
+  nav button:hover { background: var(--accent-soft); }
+  nav button[aria-current="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  nav button:focus-visible, .btn:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  nav .count { color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 400; }
+  main { padding: 24px 32px; max-width: 980px; }
+  .search { display: flex; gap: 10px; margin-bottom: 8px; }
+  .search input { flex: 1; font: inherit; padding: 11px 14px; border-radius: 10px; border: 1px solid var(--line);
+                  background: var(--panel); color: var(--text); }
+  .hint { color: var(--muted); font-size: 13px; margin: 0 0 20px; }
+  h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 22px 0 8px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 8px 0;
+          display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; }
+  .card .text { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .card .info { grid-column: 1; color: var(--muted); font-size: 12.5px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .chip { background: var(--accent-soft); color: var(--accent); border-radius: 999px; padding: 1px 8px; font-size: 12px; }
+  .actions { grid-row: 1 / span 2; grid-column: 2; display: flex; gap: 6px; align-items: start; }
+  .btn { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--line);
+         background: transparent; color: var(--text); cursor: pointer; }
+  .btn:hover { border-color: var(--accent); }
+  .btn.danger { color: var(--warn); }
+  .btn.primary { background: var(--accent); color: var(--panel); border-color: var(--accent); }
+  textarea { width: 100%; font: inherit; padding: 8px; border-radius: 8px; border: 1px solid var(--line);
+             background: var(--bg); color: var(--text); min-height: 70px; }
+  .silent { border: 1px dashed var(--line); border-radius: 12px; padding: 14px; color: var(--muted); }
+  .bar { display: inline-block; vertical-align: middle; position: relative; height: 6px; background: var(--line); border-radius: 3px; width: 140px; }
+  .bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: var(--muted); }
+  .bar i.ok { background: var(--ok); }
+  .bar b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--gold); }
+  .empty { color: var(--muted); padding: 30px 0; }
+  .err { color: var(--warn); }
+  @media (max-width: 720px) { .wrap { grid-template-columns: 1fr; } nav { border-right: 0; border-bottom: 1px solid var(--line); } main { padding: 18px; } }
+</style>
+</head>
+<body>
+<header>
+  <span class="dot" aria-hidden="true"></span>
+  <h1>hippo</h1>
+  <span class="meta" id="meta"></span>
+</header>
+<div class="wrap">
+  <nav aria-label="Namespaces"><h2>Memory</h2><div id="spaces"></div></nav>
+  <main>
+    <form class="search" id="form" role="search">
+      <input id="q" type="search" autocomplete="off" placeholder="Ask the way your agent would, e.g. which package manager do I use?" aria-label="Search memories">
+      <button class="btn primary" type="submit">Recall</button>
+    </form>
+    <p class="hint" id="hint"></p>
+    <div id="out" aria-live="polite"></div>
+  </main>
+</div>
+<script>
+const token = location.hash.slice(1);
+const state = { ns: null, global: "global", threshold: 0 };
+const $ = (id) => document.getElementById(id);
+
+async function api(path, body) {
+  const r = await fetch(path, body === undefined
+    ? { headers: { "x-hippo-token": token } }
+    : { method: "POST", headers: { "x-hippo-token": token, "content-type": "application/json" }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v);
+  }
+  for (const k of kids) if (k != null) e.append(k);
+  return e;
+}
+
+function label(ns) { return ns === state.global ? "You (global)" : ns; }
+
+async function loadSpaces() {
+  const s = await api("/api/state");
+  state.global = s.global; state.threshold = s.threshold;
+  $("meta").textContent = `scorer ${s.scorer.toLowerCase()} · threshold ${s.threshold.toFixed(2)}`;
+  const spaces = s.namespaces.slice().sort((a, b) => (b.name === s.global) - (a.name === s.global) || a.name.localeCompare(b.name));
+  if (!state.ns) state.ns = (spaces.find(x => x.name !== s.global) || spaces[0] || {}).name || s.global;
+  const box = $("spaces"); box.replaceChildren();
+  if (!spaces.length) box.append(el("p", { class: "hint" }, "Nothing stored yet."));
+  for (const x of spaces) {
+    box.append(el("button", { "aria-current": String(x.name === state.ns), onclick: () => { state.ns = x.name; $("q").value = ""; render(); } },
+      el("span", {}, label(x.name)), el("span", { class: "count" }, String(x.live))));
+  }
+  $("hint").textContent = state.ns === state.global
+    ? "Facts about you, shared by every project."
+    : `Recall here searches "${state.ns}" and your global memory, as your agent would.`;
+}
+
+function card(m, extra, actions = true) {
+  const info = el("div", { class: "info" },
+    el("span", {}, `#${m.id}`), m.key ? el("span", { class: "chip" }, m.key) : null,
+    ...m.tags.map(t => el("span", { class: "chip" }, "#" + t)),
+    m.namespace !== state.ns ? el("span", {}, label(m.namespace)) : null, el("span", {}, m.date), extra || null);
+  const text = el("div", { class: "text" }, m.text);
+  const c = el("article", { class: "card" }, text, info);
+  const del = el("button", { class: "btn danger", type: "button" }, "Delete");
+  del.onclick = async () => {
+    if (del.dataset.armed) { await api("/api/forget", { id: m.id }); refresh(); return; }
+    del.dataset.armed = "1"; del.textContent = "Delete for good?";
+    setTimeout(() => { delete del.dataset.armed; del.textContent = "Delete"; }, 4000);
+  };
+  const edit = el("button", { class: "btn", type: "button" }, "Edit");
+  edit.onclick = () => {
+    const ta = el("textarea", { "aria-label": "Memory text" }); ta.value = m.text;
+    const save = el("button", { class: "btn primary", type: "button" }, "Save");
+    const cancel = el("button", { class: "btn", type: "button", onclick: refresh }, "Cancel");
+    save.onclick = async () => {
+      try { await api("/api/edit", { id: m.id, ns: m.namespace, text: ta.value }); refresh(); }
+      catch (e) { c.append(el("div", { class: "err" }, e.message)); }
+    };
+    c.replaceChildren(ta, el("div", { class: "actions" }, save, cancel));
+    ta.focus();
+  };
+  if (actions) c.append(el("div", { class: "actions" }, edit, del));
+  return c;
+}
+
+async function render() {
+  await loadSpaces();
+  const q = $("q").value.trim(), out = $("out");
+  out.replaceChildren();
+  try {
+    if (!q) {
+      const mems = await api(`/api/list?ns=${encodeURIComponent(state.ns)}`);
+      out.append(el("h3", {}, `${mems.length} ${mems.length === 1 ? "memory" : "memories"} in ${label(state.ns)}`));
+      if (!mems.length) out.append(el("p", { class: "empty" }, "Nothing here yet. Memories your agent saves will show up here."));
+      mems.forEach(m => out.append(card(m)));
+      return;
+    }
+    const r = await api(`/api/search?ns=${encodeURIComponent(state.ns)}&q=${encodeURIComponent(q)}`);
+    out.append(el("h3", {}, "What your agent gets"));
+    if (!r.returned.length) out.append(el("div", { class: "silent" }, "no memory: nothing clears the threshold, so hippo stays silent and adds nothing to the prompt."));
+    r.returned.forEach(m => out.append(card(m)));
+    out.append(el("h3", {}, "Closest candidates"));
+    const scores = r.candidates.map(c => c.score).filter(s => s !== null);
+    const lo = Math.min(r.threshold, ...scores) - 1, hi = Math.max(r.threshold, ...scores) + 1;
+    const pos = (s) => `${Math.max(0, Math.min(100, ((s - lo) / (hi - lo)) * 100))}%`;
+    for (const c of r.candidates) {
+      const bar = el("span", { class: "bar", title: `score ${c.score === null ? "not reranked" : c.score.toFixed(2)}, threshold ${r.threshold.toFixed(2)}` },
+        el("i", { class: c.returned ? "ok" : "", style: `width:${c.score === null ? "0%" : pos(c.score)}` }),
+        el("b", { style: `left:${pos(r.threshold)}` }));
+      out.append(card(c, el("span", {}, bar, " ", c.score === null ? "too far to score" : c.score.toFixed(2), c.returned ? " · returned" : ""), false));
+    }
+    if (!r.candidates.length) out.append(el("p", { class: "empty" }, "No candidates at all."));
+    out.append(el("p", { class: "hint" }, r.candidates.some(c => c.score === null)
+      ? "Nothing came close enough to be worth the slower, precise scoring step, so hippo skipped it."
+      : `Bars: ${r.note}; the gold mark is the threshold.`));
+  } catch (e) { out.append(el("p", { class: "err" }, e.message)); }
+}
+
+function refresh() { render(); }
+$("form").addEventListener("submit", (e) => { e.preventDefault(); render(); });
+$("q").addEventListener("search", () => { if (!$("q").value) render(); });
+const params = new URLSearchParams(location.search);
+if (params.get("q")) $("q").value = params.get("q");
+if (params.get("ns")) state.ns = params.get("ns");
+if (!token) $("out").append(el("p", { class: "err" }, "Open the full link printed by `hippo ui` (it includes a key after #)."));
+else render();
+</script>
+</body>
+</html>

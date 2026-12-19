@@ -1,0 +1,2253 @@
+{
+ "name": "dev",
+ "memories": [
+  {
+   "id": "m01",
+   "text": "Developer prefers pnpm over npm and yarn for JavaScript projects.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m02",
+   "text": "Developer uses Neovim with the LazyVim distribution for all coding.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m03",
+   "text": "Developer runs WezTerm with zsh and the Starship prompt.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m04",
+   "text": "Developer works on a 2023 MacBook Pro with an M2 Max chip and 64 GB of RAM.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m05",
+   "text": "Developer is a staff backend engineer at a fintech startup called Ledgerly.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m06",
+   "text": "Developer wants commit messages in Conventional Commits format (feat:, fix:, chore:).",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m07",
+   "text": "Developer never wants Co-Authored-By trailers added to their commits.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m08",
+   "text": "Developer prefers 2-space indentation for TypeScript and 4 spaces for Python.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m09",
+   "text": "Developer manages language runtimes with mise instead of nvm or pyenv.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m10",
+   "text": "Developer uses uv for Python dependency management and virtual environments.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m11",
+   "text": "Developer's timezone is Europe/Berlin and they usually work 9:00 to 17:30.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m12",
+   "text": "Developer prefers small, focused pull requests under 400 lines of diff.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m13",
+   "text": "Developer uses the 1Password CLI (op) to inject secrets into local env files.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m14",
+   "text": "Developer runs containers locally with OrbStack rather than Docker Desktop.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m15",
+   "text": "Developer prefers explicit early returns over nested if/else blocks.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m16",
+   "text": "Developer's GitHub handle is kvasir-dev.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m17",
+   "text": "Developer prefers Vitest over Jest for TypeScript unit tests.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m18",
+   "text": "Developer writes notes and ADRs in Obsidian, in a vault synced via iCloud.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m19",
+   "text": "Developer uses Raycast for app launching and clipboard history.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m20",
+   "text": "Developer is learning Rust and wants borrow-checker errors explained when they come up.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m21",
+   "text": "Developer tracks personal to-dos in Things 3.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m22",
+   "text": "Developer dislikes emojis in code comments and documentation.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m23",
+   "text": "Developer GPG-signs commits using a YubiKey 5C.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m24",
+   "text": "Fernleaf storefront is built with Next.js 14 using the App Router.",
+   "key": null,
+   "namespace": "fernleaf-shop"
+  },
+  {
+   "id": "m25",
+   "text": "Fernleaf's data lives in PostgreSQL 16 hosted on Neon.",
+   "key": null,
+   "namespace": "fernleaf-shop"
+  },
+  {
+   "id": "m26",
+   "text": "Fernleaf uses Prisma as its ORM; migrations run with `pnpm prisma migrate deploy`.",
+   "key": null,
+   "namespace": "fernleaf-shop"
+  },
+  {
+   "id": "m27",
+   "text": "Payments on Fernleaf are processed through Stripe Checkout, and webhooks hit /api/stripe/webhook.",
+   "key": null,
+   "namespace": "fernleaf-shop"
+  },
+  {
+   "id": "m28",
+   "text": "Fernleaf is deployed on Vercel; preview deployments are created for every pull request.",
+   "key": null,
+   "namespace": "fernleaf-shop"
+  },
+  {
+   "id": "m29",
+   "text": "Customer login in Fernleaf is handled by Clerk.",
+   "key": null,
+   "namespace": "fernleaf-shop"
+  },
+  {
+   "id": "m30",
+   "text": "Fernleaf sends transactional emails (order confirmations, shipping updates) via Postmark.",
+   "key": null,
+   "namespace": "fernleaf-shop"
+  },
+  {
+   "id": "m31",
+   "text": "Product images for Fernleaf are stored in Cloudinary.",
+   "key": null,
+   "namespace": "fernleaf-shop"
+  },
+  {
+   "id": "m32",
+   "text": "Fernleaf styles are written with Tailwind CSS and shadcn/ui components.",
+   "key": null,
+   "namespace": "fernleaf-shop"
+  },
+  {
+   "id": "m33",
+   "text": "Fernleaf's end-to-end tests use Playwright and run against the Vercel preview URL.",
+   "key": null,
+   "namespace": "fernleaf-shop"
+  },
+  {
+   "id": "m34",
+   "text": "Fernleaf's runtime errors are reported to Sentry under the project fernleaf-web.",
+   "key": null,
+   "namespace": "fernleaf-shop"
+  },
+  {
+   "id": "m35",
+   "text": "Feature flags for Fernleaf are managed in LaunchDarkly; the new checkout is behind `checkout-v2`.",
+   "key": null,
+   "namespace": "fernleaf-shop"
+  },
+  {
+   "id": "m36",
+   "text": "Fernleaf's product search is powered by Algolia, index name `products_prod`.",
+   "key": null,
+   "namespace": "fernleaf-shop"
+  },
+  {
+   "id": "m37",
+   "text": "Fernleaf's spring catalogue launch deadline is March 3, 2027.",
+   "key": null,
+   "namespace": "fernleaf-shop"
+  },
+  {
+   "id": "m38",
+   "text": "Priya Raman is the product owner for Fernleaf and approves all checkout changes.",
+   "key": null,
+   "namespace": "fernleaf-shop"
+  },
+  {
+   "id": "m39",
+   "text": "Fernleaf's Storybook runs on port 6006 and the Next.js dev server on port 3000.",
+   "key": null,
+   "namespace": "fernleaf-shop"
+  },
+  {
+   "id": "m40",
+   "text": "Fernleaf decided in an ADR to use server actions instead of a separate REST API for cart mutations.",
+   "key": null,
+   "namespace": "fernleaf-shop"
+  },
+  {
+   "id": "m41",
+   "text": "Fernleaf's CI runs on GitHub Actions; the workflow file is .github/workflows/ci.yml.",
+   "key": null,
+   "namespace": "fernleaf-shop"
+  },
+  {
+   "id": "m42",
+   "text": "Fernleaf's carts are cached in Upstash Redis with a 7-day TTL.",
+   "key": null,
+   "namespace": "fernleaf-shop"
+  },
+  {
+   "id": "m43",
+   "text": "Fernleaf tracks user events with PostHog.",
+   "key": null,
+   "namespace": "fernleaf-shop"
+  },
+  {
+   "id": "m44",
+   "text": "Fernleaf linting uses Biome instead of ESLint and Prettier.",
+   "key": null,
+   "namespace": "fernleaf-shop"
+  },
+  {
+   "id": "m45",
+   "text": "Fernleaf stores all prices as integer cents in EUR.",
+   "key": null,
+   "namespace": "fernleaf-shop"
+  },
+  {
+   "id": "m46",
+   "text": "Fernleaf's shipping labels are generated through the Shippo API.",
+   "key": null,
+   "namespace": "fernleaf-shop"
+  },
+  {
+   "id": "m47",
+   "text": "dotsync is written in Rust (edition 2021) with a minimum supported Rust version of 1.75.",
+   "key": null,
+   "namespace": "dotsync"
+  },
+  {
+   "id": "m48",
+   "text": "dotsync parses command-line arguments with clap using the derive API.",
+   "key": null,
+   "namespace": "dotsync"
+  },
+  {
+   "id": "m49",
+   "text": "dotsync's config file lives at ~/.config/dotsync/config.toml and is parsed with serde and toml.",
+   "key": null,
+   "namespace": "dotsync"
+  },
+  {
+   "id": "m50",
+   "text": "dotsync releases are built with cargo-dist and published to GitHub Releases on every v* tag.",
+   "key": null,
+   "namespace": "dotsync"
+  },
+  {
+   "id": "m51",
+   "text": "dotsync is distributed via a Homebrew tap at kvasir-dev/homebrew-tap.",
+   "key": null,
+   "namespace": "dotsync"
+  },
+  {
+   "id": "m52",
+   "text": "dotsync errors are handled with anyhow in the binary and thiserror in the library crate.",
+   "key": null,
+   "namespace": "dotsync"
+  },
+  {
+   "id": "m53",
+   "text": "dotsync uses tracing with tracing-subscriber; verbosity is controlled by the -v flag and RUST_LOG.",
+   "key": null,
+   "namespace": "dotsync"
+  },
+  {
+   "id": "m54",
+   "text": "dotsync snapshot tests use insta; update snapshots with `cargo insta review`.",
+   "key": null,
+   "namespace": "dotsync"
+  },
+  {
+   "id": "m55",
+   "text": "dotsync CI runs on GitHub Actions across ubuntu-latest, macos-14 and windows-latest.",
+   "key": null,
+   "namespace": "dotsync"
+  },
+  {
+   "id": "m56",
+   "text": "dotsync must keep Windows support because roughly a third of users run it on Windows.",
+   "key": null,
+   "namespace": "dotsync"
+  },
+  {
+   "id": "m57",
+   "text": "dotsync is dual-licensed under MIT OR Apache-2.0.",
+   "key": null,
+   "namespace": "dotsync"
+  },
+  {
+   "id": "m58",
+   "text": "dotsync's remote sync uses git2 (libgit2 bindings) rather than shelling out to git.",
+   "key": null,
+   "namespace": "dotsync"
+  },
+  {
+   "id": "m59",
+   "text": "dotsync enforces `cargo clippy -- -D warnings` and rustfmt checks in CI.",
+   "key": null,
+   "namespace": "dotsync"
+  },
+  {
+   "id": "m60",
+   "text": "dotsync's terminal output colors come from owo-colors and respect NO_COLOR.",
+   "key": null,
+   "namespace": "dotsync"
+  },
+  {
+   "id": "m61",
+   "text": "dotsync's interactive prompts use dialoguer.",
+   "key": null,
+   "namespace": "dotsync"
+  },
+  {
+   "id": "m62",
+   "text": "dotsync version 1.0 is planned for release on February 14, 2027.",
+   "key": null,
+   "namespace": "dotsync"
+  },
+  {
+   "id": "m63",
+   "text": "dotsync's CHANGELOG.md follows the Keep a Changelog format and is generated by git-cliff.",
+   "key": null,
+   "namespace": "dotsync"
+  },
+  {
+   "id": "m64",
+   "text": "dotsync decided not to support symlink mode on Windows; it copies files instead.",
+   "key": null,
+   "namespace": "dotsync"
+  },
+  {
+   "id": "m65",
+   "text": "dotsync's property-based tests use proptest for path normalization.",
+   "key": null,
+   "namespace": "dotsync"
+  },
+  {
+   "id": "m66",
+   "text": "dotsync's documentation site is built with mdBook and hosted on GitHub Pages.",
+   "key": null,
+   "namespace": "dotsync"
+  },
+  {
+   "id": "m67",
+   "text": "Tomás Ibarra is the co-maintainer of dotsync and reviews all PRs touching the Windows code.",
+   "key": null,
+   "namespace": "dotsync"
+  },
+  {
+   "id": "m68",
+   "text": "dotsync encrypts secrets files with age before pushing them to the remote.",
+   "key": null,
+   "namespace": "dotsync"
+  },
+  {
+   "id": "m69",
+   "text": "dotsync benchmarks use criterion; run them with `cargo bench`.",
+   "key": null,
+   "namespace": "dotsync"
+  },
+  {
+   "id": "m70",
+   "text": "Tidewater's orchestration runs on Dagster, deployed to Dagster Cloud.",
+   "key": null,
+   "namespace": "tidewater"
+  },
+  {
+   "id": "m71",
+   "text": "Tidewater ingests clickstream events from a Kafka topic named `events.raw.v2`.",
+   "key": null,
+   "namespace": "tidewater"
+  },
+  {
+   "id": "m72",
+   "text": "Tidewater's warehouse is Snowflake, database ANALYTICS, compute warehouse TRANSFORM_WH.",
+   "key": null,
+   "namespace": "tidewater"
+  },
+  {
+   "id": "m73",
+   "text": "Tidewater's transformations are dbt models in the dbt/ directory; run them with `dbt build --select tag:daily`.",
+   "key": null,
+   "namespace": "tidewater"
+  },
+  {
+   "id": "m74",
+   "text": "Tidewater's raw files land in the S3 bucket s3://tidewater-landing-prod in eu-west-1.",
+   "key": null,
+   "namespace": "tidewater"
+  },
+  {
+   "id": "m75",
+   "text": "Tidewater's data quality checks use Great Expectations suites.",
+   "key": null,
+   "namespace": "tidewater"
+  },
+  {
+   "id": "m76",
+   "text": "Tidewater code is Python 3.12 and uses Polars instead of pandas for dataframes.",
+   "key": null,
+   "namespace": "tidewater"
+  },
+  {
+   "id": "m77",
+   "text": "Tidewater's infrastructure is defined with Terraform; state is stored in the Terraform Cloud workspace tidewater-prod.",
+   "key": null,
+   "namespace": "tidewater"
+  },
+  {
+   "id": "m78",
+   "text": "Tidewater's CI runs on GitLab CI with pipelines defined in .gitlab-ci.yml.",
+   "key": null,
+   "namespace": "tidewater"
+  },
+  {
+   "id": "m79",
+   "text": "Tidewater pipeline failures page the on-call engineer through the PagerDuty service tidewater-oncall.",
+   "key": null,
+   "namespace": "tidewater"
+  },
+  {
+   "id": "m80",
+   "text": "Tidewater's job metrics are scraped by Prometheus and visualized in Grafana.",
+   "key": null,
+   "namespace": "tidewater"
+  },
+  {
+   "id": "m81",
+   "text": "Tidewater's daily batch must finish by 06:00 UTC so finance dashboards are fresh.",
+   "key": null,
+   "namespace": "tidewater"
+  },
+  {
+   "id": "m82",
+   "text": "Tidewater uses Airbyte to sync Salesforce and HubSpot data into Snowflake.",
+   "key": null,
+   "namespace": "tidewater"
+  },
+  {
+   "id": "m83",
+   "text": "Tidewater's PII columns are hashed with SHA-256 using a salt stored in AWS Secrets Manager.",
+   "key": null,
+   "namespace": "tidewater"
+  },
+  {
+   "id": "m84",
+   "text": "Tidewater decided to retire the legacy Airflow DAGs by January 31, 2027.",
+   "key": null,
+   "namespace": "tidewater"
+  },
+  {
+   "id": "m85",
+   "text": "Marcus Chen owns the Tidewater Snowflake account and grants role access.",
+   "key": null,
+   "namespace": "tidewater"
+  },
+  {
+   "id": "m86",
+   "text": "Tidewater's Python code is linted and formatted with Ruff and type-checked with mypy in strict mode.",
+   "key": null,
+   "namespace": "tidewater"
+  },
+  {
+   "id": "m87",
+   "text": "Tidewater's tests use pytest with fixtures that load sample Parquet files from tests/data.",
+   "key": null,
+   "namespace": "tidewater"
+  },
+  {
+   "id": "m88",
+   "text": "Tidewater's business-facing dashboards are built in Metabase.",
+   "key": null,
+   "namespace": "tidewater"
+  },
+  {
+   "id": "m89",
+   "text": "Tidewater writes intermediate tables in Apache Iceberg format on S3.",
+   "key": null,
+   "namespace": "tidewater"
+  },
+  {
+   "id": "m90",
+   "text": "Tidewater's Kafka cluster is managed by Confluent Cloud.",
+   "key": null,
+   "namespace": "tidewater"
+  },
+  {
+   "id": "m91",
+   "text": "Tidewater's Docker images are pushed to the Amazon ECR repository tidewater/jobs.",
+   "key": null,
+   "namespace": "tidewater"
+  }
+ ],
+ "queries": [
+  {
+   "id": "q001",
+   "q": "How do I run the criterion benchmarks?",
+   "namespace": "dotsync",
+   "expected": [
+    "m69"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "q002",
+   "q": "What is the developer's timezone?",
+   "namespace": "global",
+   "expected": [
+    "m11"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "q003",
+   "q": "How should I format the subject line of a git commit?",
+   "namespace": "dotsync",
+   "expected": [
+    "m06"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "q004",
+   "q": "Which Spark version do we run?",
+   "namespace": "tidewater",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q005",
+   "q": "What text editor do I prefer?",
+   "namespace": "global",
+   "expected": [
+    "m02"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q006",
+   "q": "Where do our automated builds execute?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m41"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q007",
+   "q": "What validates our datasets?",
+   "namespace": "tidewater",
+   "expected": [
+    "m75"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q008",
+   "q": "Which async runtime does dotsync use?",
+   "namespace": "dotsync",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q009",
+   "q": "Which LaunchDarkly flag gates the new checkout?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m35"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "q010",
+   "q": "Will clippy warnings fail the build?",
+   "namespace": "dotsync",
+   "expected": [
+    "m59"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "q011",
+   "q": "Which tabular library should I import in the scripts?",
+   "namespace": "tidewater",
+   "expected": [
+    "m76"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q012",
+   "q": "Which app hosts my postgres image on this Mac?",
+   "namespace": "tidewater",
+   "expected": [
+    "m14"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q013",
+   "q": "Is the developer learning Rust?",
+   "namespace": "tidewater",
+   "expected": [
+    "m20"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "q014",
+   "q": "What format does the dotsync changelog follow?",
+   "namespace": "dotsync",
+   "expected": [
+    "m63"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "q015",
+   "q": "How do we bring HubSpot data into the warehouse?",
+   "namespace": "tidewater",
+   "expected": [
+    "m82"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "q016",
+   "q": "What indentation should I use for TypeScript and Python?",
+   "namespace": "global",
+   "expected": [
+    "m08"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "q017",
+   "q": "Which platform serves the website in production?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m28"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q018",
+   "q": "What code formatter do we run?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m44"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q019",
+   "q": "What is the Kafka topic name for raw clickstream events?",
+   "namespace": "tidewater",
+   "expected": [
+    "m71"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "q020",
+   "q": "What's the difference between a latte and a flat white?",
+   "namespace": "fernleaf-shop",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q021",
+   "q": "Which cryptography tool protects sensitive data at rest?",
+   "namespace": "dotsync",
+   "expected": [
+    "m68"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q022",
+   "q": "Does dotsync respect NO_COLOR?",
+   "namespace": "dotsync",
+   "expected": [
+    "m60"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "q023",
+   "q": "Which registry stores our container builds?",
+   "namespace": "tidewater",
+   "expected": [
+    "m91"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q024",
+   "q": "Should commit messages use the Conventional Commits format?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m06"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "q025",
+   "q": "Which Terraform Cloud workspace stores the state?",
+   "namespace": "tidewater",
+   "expected": [
+    "m77"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "q026",
+   "q": "Who reviews pull requests that change Windows code?",
+   "namespace": "dotsync",
+   "expected": [
+    "m67"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "q027",
+   "q": "What is the S3 landing bucket for raw files?",
+   "namespace": "tidewater",
+   "expected": [
+    "m74"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "q028",
+   "q": "What do we measure performance with?",
+   "namespace": "dotsync",
+   "expected": [
+    "m69"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q029",
+   "q": "How do I fold a paper crane?",
+   "namespace": "tidewater",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q030",
+   "q": "How many GitHub stars does dotsync have?",
+   "namespace": "dotsync",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q031",
+   "q": "What do we use for fuzz-style randomized input generation?",
+   "namespace": "dotsync",
+   "expected": [
+    "m65"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q032",
+   "q": "How often should I water a fiddle-leaf fig?",
+   "namespace": "dotsync",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q033",
+   "q": "How much memory does my computer have?",
+   "namespace": "global",
+   "expected": [
+    "m04"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "q034",
+   "q": "Recommend a sci-fi novel for a long flight.",
+   "namespace": "fernleaf-shop",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q035",
+   "q": "Which planet has the most moons?",
+   "namespace": "global",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q036",
+   "q": "What style for describing changesets in version control history?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m06"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "q037",
+   "q": "How do I get red wine stains out of a carpet?",
+   "namespace": "global",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q038",
+   "q": "Is it going to rain in Lisbon this weekend?",
+   "namespace": "tidewater",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q039",
+   "q": "Which CI config file does Tidewater use?",
+   "namespace": "tidewater",
+   "expected": [
+    "m78"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "q040",
+   "q": "How are my commits signed?",
+   "namespace": "global",
+   "expected": [
+    "m23"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "q041",
+   "q": "Who owns the Tidewater Snowflake account?",
+   "namespace": "tidewater",
+   "expected": [
+    "m85"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "q042",
+   "q": "What's the capital of Australia?",
+   "namespace": "tidewater",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q043",
+   "q": "Does the developer prefer pnpm or npm?",
+   "namespace": "global",
+   "expected": [
+    "m01"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "q044",
+   "q": "Which currency do we charge in, and how are amounts represented?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m45"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "q045",
+   "q": "What are my usual working hours?",
+   "namespace": "global",
+   "expected": [
+    "m11"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "q046",
+   "q": "Where are the dotsync docs hosted?",
+   "namespace": "dotsync",
+   "expected": [
+    "m66"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "q047",
+   "q": "Which tool should I use to switch between Node versions?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m09"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q048",
+   "q": "Which Stripe API version is pinned in Fernleaf?",
+   "namespace": "fernleaf-shop",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q049",
+   "q": "What library asks the user yes/no questions?",
+   "namespace": "dotsync",
+   "expected": [
+    "m61"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q050",
+   "q": "What do we use for failure propagation?",
+   "namespace": "dotsync",
+   "expected": [
+    "m52"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q051",
+   "q": "Which incident alerting tool do we use?",
+   "namespace": "tidewater",
+   "expected": [
+    "m79"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q052",
+   "q": "What is the name of the staging deployment in Dagster Cloud?",
+   "namespace": "tidewater",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q053",
+   "q": "Which key-value store do we use?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m42"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q054",
+   "q": "What's the best way to learn to juggle?",
+   "namespace": "dotsync",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q055",
+   "q": "Which i18n library handles translations on the storefront?",
+   "namespace": "fernleaf-shop",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q056",
+   "q": "Who manages our Kafka cluster?",
+   "namespace": "tidewater",
+   "expected": [
+    "m90"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "q057",
+   "q": "What is the boiling point of water at high altitude?",
+   "namespace": "tidewater",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q058",
+   "q": "Are secrets encrypted before dotsync pushes them?",
+   "namespace": "dotsync",
+   "expected": [
+    "m68"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "q059",
+   "q": "How are money amounts represented in Fernleaf?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m45"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "q060",
+   "q": "What do we use for browser automation?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m33"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q061",
+   "q": "Which cloud region is the Snowflake account in?",
+   "namespace": "tidewater",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q062",
+   "q": "Which React meta-framework do we use?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m24"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q063",
+   "q": "Which data catalog do we use for lineage?",
+   "namespace": "tidewater",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q064",
+   "q": "By when must the daily batch finish?",
+   "namespace": "tidewater",
+   "expected": [
+    "m81"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "q065",
+   "q": "Which Sentry project receives errors from the web app?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m34"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "q066",
+   "q": "Which database engine do we use?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m25"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q067",
+   "q": "What is the staging database connection URL?",
+   "namespace": "fernleaf-shop",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q068",
+   "q": "What command deploys Prisma migrations?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m26"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "q069",
+   "q": "What toggle platform do we use to gate rollouts?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m35"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q070",
+   "q": "Where is Tidewater's Dagster deployed?",
+   "namespace": "tidewater",
+   "expected": [
+    "m70"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "q071",
+   "q": "Do the Playwright tests run against production?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m33"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "q072",
+   "q": "What's a good recipe for banana bread?",
+   "namespace": "global",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q073",
+   "q": "What share of our audience is on Microsoft's operating system?",
+   "namespace": "dotsync",
+   "expected": [
+    "m56"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "q074",
+   "q": "How should I install pip packages and create a venv?",
+   "namespace": "tidewater",
+   "expected": [
+    "m10"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q075",
+   "q": "Who is the co-maintainer of dotsync?",
+   "namespace": "dotsync",
+   "expected": [
+    "m67"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "q076",
+   "q": "How large can a change get before it's too big to review?",
+   "namespace": "global",
+   "expected": [
+    "m12"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "q077",
+   "q": "Where can I see exceptions from production?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m34"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q078",
+   "q": "What's a good stretching routine for lower back pain?",
+   "namespace": "dotsync",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q079",
+   "q": "Where do heavy SQL queries execute?",
+   "namespace": "tidewater",
+   "expected": [
+    "m72"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q080",
+   "q": "What's my GitHub username?",
+   "namespace": "global",
+   "expected": [
+    "m16"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "q081",
+   "q": "How are new dotsync versions published?",
+   "namespace": "dotsync",
+   "expected": [
+    "m50"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "q082",
+   "q": "Should I add Co-Authored-By trailers to commits?",
+   "namespace": "dotsync",
+   "expected": [
+    "m07"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "q083",
+   "q": "What crate handles CLI flags?",
+   "namespace": "dotsync",
+   "expected": [
+    "m48"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q084",
+   "q": "Which UI component library is used alongside Tailwind?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m32"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "q085",
+   "q": "Which observability stack do we have?",
+   "namespace": "tidewater",
+   "expected": [
+    "m80"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q086",
+   "q": "What replicates CRM sources?",
+   "namespace": "tidewater",
+   "expected": [
+    "m82"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q087",
+   "q": "What's my manager's name?",
+   "namespace": "global",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q088",
+   "q": "What are the rules of pickleball?",
+   "namespace": "global",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q089",
+   "q": "What is the ECR repository for Tidewater's Docker images?",
+   "namespace": "tidewater",
+   "expected": [
+    "m91"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "q090",
+   "q": "Does the developer like emojis in code comments?",
+   "namespace": "global",
+   "expected": [
+    "m22"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "q091",
+   "q": "What streaming platform feeds the pipeline?",
+   "namespace": "tidewater",
+   "expected": [
+    "m71"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q092",
+   "q": "How many minutes should I boil an egg for a runny yolk?",
+   "namespace": "fernleaf-shop",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q093",
+   "q": "What's my Spotlight replacement?",
+   "namespace": "global",
+   "expected": [
+    "m19"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q094",
+   "q": "Should the library crate return anyhow errors?",
+   "namespace": "dotsync",
+   "expected": [
+    "m52"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "q095",
+   "q": "What's the maximum file size dotsync will sync?",
+   "namespace": "dotsync",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q096",
+   "q": "How much is the monthly Snowflake bill?",
+   "namespace": "tidewater",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q097",
+   "q": "Which Next.js version and router does the Fernleaf storefront use?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m24"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "q098",
+   "q": "Does dotsync use clap's builder style or derive?",
+   "namespace": "dotsync",
+   "expected": [
+    "m48"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "q099",
+   "q": "Which keyboard layout do I type on?",
+   "namespace": "global",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q100",
+   "q": "Should I credit the AI assistant in the git log?",
+   "namespace": "global",
+   "expected": [
+    "m07"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "q101",
+   "q": "How do I train my dog to stop barking at the door?",
+   "namespace": "fernleaf-shop",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q102",
+   "q": "Should I return early or use nested if/else?",
+   "namespace": "global",
+   "expected": [
+    "m15"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "q103",
+   "q": "What knowledge-base app do I keep design docs in?",
+   "namespace": "global",
+   "expected": [
+    "m18"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q104",
+   "q": "What tax calculation service does Fernleaf use?",
+   "namespace": "fernleaf-shop",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q105",
+   "q": "What's my job title and which company do I work for?",
+   "namespace": "global",
+   "expected": [
+    "m05"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "q106",
+   "q": "Which product analytics platform are we on?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m43"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q107",
+   "q": "Who is on call this week?",
+   "namespace": "tidewater",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q108",
+   "q": "Where do the metrics shown in Grafana come from?",
+   "namespace": "tidewater",
+   "expected": [
+    "m80"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "q109",
+   "q": "What Python version does Tidewater target?",
+   "namespace": "tidewater",
+   "expected": [
+    "m76"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "q110",
+   "q": "Which media CDN holds our pictures?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m31"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q111",
+   "q": "What do we declare AWS resources with?",
+   "namespace": "tidewater",
+   "expected": [
+    "m77"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q112",
+   "q": "Where do I keep passwords and API keys?",
+   "namespace": "global",
+   "expected": [
+    "m13"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q113",
+   "q": "How many lines of diff should a pull request stay under?",
+   "namespace": "global",
+   "expected": [
+    "m12"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "q114",
+   "q": "What chords are in a 12-bar blues?",
+   "namespace": "dotsync",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q115",
+   "q": "Who is my employer?",
+   "namespace": "global",
+   "expected": [
+    "m05"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "q116",
+   "q": "What is dotsync's minimum supported Rust version?",
+   "namespace": "dotsync",
+   "expected": [
+    "m47"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "q117",
+   "q": "How do I load secrets into my .env file locally?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m13"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "q118",
+   "q": "What mail delivery provider do we use?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m30"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q119",
+   "q": "What is the Homebrew tap for dotsync?",
+   "namespace": "dotsync",
+   "expected": [
+    "m51"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "q120",
+   "q": "Who signs off on checkout changes?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m38"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "q121",
+   "q": "Does dotsync create symlinks on Windows?",
+   "namespace": "dotsync",
+   "expected": [
+    "m64"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "q122",
+   "q": "What helpdesk tool does customer support use?",
+   "namespace": "fernleaf-shop",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q123",
+   "q": "When did the Roman Empire fall?",
+   "namespace": "tidewater",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q124",
+   "q": "Where do the sample Parquet test fixtures live?",
+   "namespace": "tidewater",
+   "expected": [
+    "m87"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "q125",
+   "q": "Is dotsync packaged in the AUR?",
+   "namespace": "dotsync",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q126",
+   "q": "Which Linux distro do I run on my servers?",
+   "namespace": "global",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q127",
+   "q": "What's the plot of Pride and Prejudice?",
+   "namespace": "global",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q128",
+   "q": "Which runner do I like for specs in a Node codebase?",
+   "namespace": "global",
+   "expected": [
+    "m17"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q129",
+   "q": "Which BI tool do stakeholders use?",
+   "namespace": "tidewater",
+   "expected": [
+    "m88"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q130",
+   "q": "When am I reachable during the day?",
+   "namespace": "global",
+   "expected": [
+    "m11"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "q131",
+   "q": "Where does the dotsync config.toml file live?",
+   "namespace": "dotsync",
+   "expected": [
+    "m49"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "q132",
+   "q": "Why can't we drop Windows support?",
+   "namespace": "dotsync",
+   "expected": [
+    "m56"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "q133",
+   "q": "How many products are in the catalogue?",
+   "namespace": "fernleaf-shop",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q134",
+   "q": "Does dotsync shell out to the git binary?",
+   "namespace": "dotsync",
+   "expected": [
+    "m58"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "q135",
+   "q": "Where is the salt for hashing PII kept?",
+   "namespace": "tidewater",
+   "expected": [
+    "m83"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "q136",
+   "q": "What's our object-relational mapper?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m26"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q137",
+   "q": "Which scheduler triggers our jobs?",
+   "namespace": "tidewater",
+   "expected": [
+    "m70"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q138",
+   "q": "Which SQL templating framework produces our tables?",
+   "namespace": "tidewater",
+   "expected": [
+    "m73"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q139",
+   "q": "Which package manager should I install dependencies with?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m01"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q140",
+   "q": "How do macOS users install it?",
+   "namespace": "dotsync",
+   "expected": [
+    "m51"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q141",
+   "q": "Do I like deeply indented branching logic?",
+   "namespace": "global",
+   "expected": [
+    "m15"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "q142",
+   "q": "Which static analyzers enforce style?",
+   "namespace": "tidewater",
+   "expected": [
+    "m86"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q143",
+   "q": "When does the spring catalogue go live?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m37"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "q144",
+   "q": "What's the developer's preferred coding font?",
+   "namespace": "global",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q145",
+   "q": "Who won the 2018 FIFA World Cup?",
+   "namespace": "fernleaf-shop",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q146",
+   "q": "What port does Storybook run on?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m39"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "q147",
+   "q": "What goes out to buyers after they purchase?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m30"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "q148",
+   "q": "How long does it take to fly from London to Tokyo?",
+   "namespace": "fernleaf-shop",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q149",
+   "q": "Which identity service manages sign-in?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m29"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q150",
+   "q": "Where do Fernleaf product pictures get uploaded?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m31"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "q151",
+   "q": "How many days do customers have to request a refund?",
+   "namespace": "fernleaf-shop",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q152",
+   "q": "When is the old scheduler being switched off for good?",
+   "namespace": "tidewater",
+   "expected": [
+    "m84"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "q153",
+   "q": "When is the dotsync 1.0 release planned?",
+   "namespace": "dotsync",
+   "expected": [
+    "m62"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "q154",
+   "q": "Do I want the borrow checker explained to me?",
+   "namespace": "tidewater",
+   "expected": [
+    "m20"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "q155",
+   "q": "When do we ship the first stable major?",
+   "namespace": "dotsync",
+   "expected": [
+    "m62"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "q156",
+   "q": "What format are intermediate tables written in?",
+   "namespace": "tidewater",
+   "expected": [
+    "m89"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "q157",
+   "q": "By what time each morning should numbers be ready for accounting?",
+   "namespace": "tidewater",
+   "expected": [
+    "m81"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "q158",
+   "q": "Which Snowflake compute warehouse does Tidewater use?",
+   "namespace": "tidewater",
+   "expected": [
+    "m72"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "q159",
+   "q": "How do shoppers sign in?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m29"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "q160",
+   "q": "When will the legacy Airflow DAGs be retired?",
+   "namespace": "tidewater",
+   "expected": [
+    "m84"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "q161",
+   "q": "Who painted The Starry Night?",
+   "namespace": "global",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q162",
+   "q": "Why is there a 6am deadline on the nightly batch?",
+   "namespace": "tidewater",
+   "expected": [
+    "m81"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "q163",
+   "q": "What is the PagerDuty service name for Tidewater?",
+   "namespace": "tidewater",
+   "expected": [
+    "m79"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "q164",
+   "q": "What's the oldest compiler we must stay compatible with?",
+   "namespace": "dotsync",
+   "expected": [
+    "m47"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "q165",
+   "q": "What is the Stripe webhook endpoint path?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m27"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "q166",
+   "q": "Do we use ESLint and Prettier on Fernleaf?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m44"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "q167",
+   "q": "How many calories are in an avocado?",
+   "namespace": "global",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q168",
+   "q": "Who wrote One Hundred Years of Solitude?",
+   "namespace": "dotsync",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q169",
+   "q": "Does the developer use GitHub Copilot?",
+   "namespace": "global",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q170",
+   "q": "Who do I ask for permissions in the analytics platform?",
+   "namespace": "tidewater",
+   "expected": [
+    "m85"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "q171",
+   "q": "How tall is Mount Kilimanjaro?",
+   "namespace": "dotsync",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q172",
+   "q": "Translate 'good morning' into Japanese.",
+   "namespace": "tidewater",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q173",
+   "q": "Which code coverage tool does dotsync use?",
+   "namespace": "dotsync",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q174",
+   "q": "Does dotsync support Nix flakes?",
+   "namespace": "dotsync",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q175",
+   "q": "Which port is the Next.js dev server on?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m39"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "q176",
+   "q": "What dbt command builds the daily models?",
+   "namespace": "tidewater",
+   "expected": [
+    "m73"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "q177",
+   "q": "What terms let people reuse the code?",
+   "namespace": "dotsync",
+   "expected": [
+    "m57"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "q178",
+   "q": "Who is the product owner for Fernleaf?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m38"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "q179",
+   "q": "What generates our distributable artifacts?",
+   "namespace": "dotsync",
+   "expected": [
+    "m50"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q180",
+   "q": "Who has the final say on the purchase flow?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m38"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "q181",
+   "q": "Which runners does dotsync CI on GitHub Actions cover?",
+   "namespace": "dotsync",
+   "expected": [
+    "m55"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "q182",
+   "q": "How do I turn on debug output in dotsync?",
+   "namespace": "dotsync",
+   "expected": [
+    "m53"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "q183",
+   "q": "What is the TTL for carts cached in Upstash Redis?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m42"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "q184",
+   "q": "Which deserialization framework do we use?",
+   "namespace": "dotsync",
+   "expected": [
+    "m49"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q185",
+   "q": "Which logging framework do we use?",
+   "namespace": "dotsync",
+   "expected": [
+    "m53"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q186",
+   "q": "How do I review insta snapshots?",
+   "namespace": "dotsync",
+   "expected": [
+    "m54"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "q187",
+   "q": "Which PostgreSQL version does Fernleaf run and where is it hosted?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m25"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "q188",
+   "q": "Should cart updates go through a REST endpoint?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m40"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "q189",
+   "q": "Which golden-file assertion crate do we use?",
+   "namespace": "dotsync",
+   "expected": [
+    "m54"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q190",
+   "q": "What is the Algolia index name?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m36"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "q191",
+   "q": "How are personally identifying fields obscured?",
+   "namespace": "tidewater",
+   "expected": [
+    "m83"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "q192",
+   "q": "Which card acquirer do we integrate with?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m27"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q193",
+   "q": "What license is dotsync under?",
+   "namespace": "dotsync",
+   "expected": [
+    "m57"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "q194",
+   "q": "Do I want pictographs sprinkled in the README?",
+   "namespace": "global",
+   "expected": [
+    "m22"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "q195",
+   "q": "Where is the GitHub Actions workflow file for Fernleaf CI?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m41"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "q196",
+   "q": "Does Vercel create preview deployments for pull requests?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m28"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "q197",
+   "q": "What is the retention period for raw events in Kafka?",
+   "namespace": "tidewater",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q198",
+   "q": "Which hosted service drives type-ahead lookups?",
+   "namespace": "fernleaf-shop",
+   "expected": [
+    "m36"
+   ],
+   "kind": "category"
+  },
+  {
+   "id": "q199",
+   "q": "Is mypy run in strict mode?",
+   "namespace": "tidewater",
+   "expected": [
+    "m86"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "q200",
+   "q": "Which terminal emulator do I use?",
+   "namespace": "global",
+   "expected": [
+    "m03"
+   ],
+   "kind": "category"
+  }
+ ]
+}

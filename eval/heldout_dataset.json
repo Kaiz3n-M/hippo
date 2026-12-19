@@ -1,0 +1,2384 @@
+{
+  "name": "heldout",
+  "memories": [
+    {
+      "id": "m1",
+      "text": "Developer uses Helix as their primary code editor.",
+      "key": null,
+      "namespace": "global"
+    },
+    {
+      "id": "m2",
+      "text": "Developer's terminal emulator is WezTerm with the Iosevka font.",
+      "key": null,
+      "namespace": "global"
+    },
+    {
+      "id": "m3",
+      "text": "Developer's shell is fish with the Starship prompt.",
+      "key": null,
+      "namespace": "global"
+    },
+    {
+      "id": "m4",
+      "text": "Developer manages dotfiles with chezmoi.",
+      "key": null,
+      "namespace": "global"
+    },
+    {
+      "id": "m5",
+      "text": "Developer uses mise to manage language runtime versions.",
+      "key": null,
+      "namespace": "global"
+    },
+    {
+      "id": "m6",
+      "text": "Developer's laptop is a 14-inch MacBook Pro with an M3 Max chip.",
+      "key": null,
+      "namespace": "global"
+    },
+    {
+      "id": "m7",
+      "text": "Developer stores secrets and SSH keys in 1Password and uses its CLI `op` in scripts.",
+      "key": null,
+      "namespace": "global"
+    },
+    {
+      "id": "m8",
+      "text": "Developer prefers rebasing over merge commits and always squashes fixup commits before pushing.",
+      "key": null,
+      "namespace": "global"
+    },
+    {
+      "id": "m9",
+      "text": "Developer is a freelance software consultant who runs several client projects at once.",
+      "key": null,
+      "namespace": "global"
+    },
+    {
+      "id": "m10",
+      "text": "Developer lives in Lisbon, Portugal, and works in the Europe/Lisbon timezone.",
+      "key": null,
+      "namespace": "global"
+    },
+    {
+      "id": "m11",
+      "text": "Developer prefers concise answers with code first and explanation after.",
+      "key": null,
+      "namespace": "global"
+    },
+    {
+      "id": "m12",
+      "text": "Developer writes commit messages following the Conventional Commits format.",
+      "key": null,
+      "namespace": "global"
+    },
+    {
+      "id": "m13",
+      "text": "Developer uses Raycast as their app launcher and clipboard history manager.",
+      "key": null,
+      "namespace": "global"
+    },
+    {
+      "id": "m14",
+      "text": "Developer uses OrbStack instead of Docker Desktop to run containers locally.",
+      "key": null,
+      "namespace": "global"
+    },
+    {
+      "id": "m15",
+      "text": "Developer takes notes in Obsidian, with the vault synced via Syncthing.",
+      "key": null,
+      "namespace": "global"
+    },
+    {
+      "id": "m16",
+      "text": "Developer uses difftastic as git's external diff tool.",
+      "key": null,
+      "namespace": "global"
+    },
+    {
+      "id": "m17",
+      "text": "Developer uses Atuin to sync shell history across machines.",
+      "key": null,
+      "namespace": "global"
+    },
+    {
+      "id": "m18",
+      "text": "Developer dislikes ORMs and prefers raw SQL with query builders like sqlc or Kysely.",
+      "key": null,
+      "namespace": "global"
+    },
+    {
+      "id": "m19",
+      "text": "Developer tracks freelance hours in Toggl Track.",
+      "key": null,
+      "namespace": "global"
+    },
+    {
+      "id": "m20",
+      "text": "Developer invoices clients with Invoice Ninja.",
+      "key": null,
+      "namespace": "global"
+    },
+    {
+      "id": "m21",
+      "text": "Developer uses Tailscale to reach their home lab and client VPNs.",
+      "key": null,
+      "namespace": "global"
+    },
+    {
+      "id": "m22",
+      "text": "Developer's home lab server is an Intel NUC running Proxmox.",
+      "key": null,
+      "namespace": "global"
+    },
+    {
+      "id": "m23",
+      "text": "Developer prefers pnpm over npm or yarn for JavaScript projects.",
+      "key": null,
+      "namespace": "global"
+    },
+    {
+      "id": "m24",
+      "text": "Developer is colorblind (deuteranopia), so avoid red/green-only status indicators in UI suggestions.",
+      "key": null,
+      "namespace": "global"
+    },
+    {
+      "id": "m25",
+      "text": "Developer works mornings only on Fridays and is unavailable after 13:00 that day.",
+      "key": null,
+      "namespace": "global"
+    },
+    {
+      "id": "m26",
+      "text": "Developer uses Fastmail for email.",
+      "key": null,
+      "namespace": "global"
+    },
+    {
+      "id": "m27",
+      "text": "Tidepool's iOS app is written in SwiftUI with a minimum deployment target of iOS 16.",
+      "key": null,
+      "namespace": "tidepool"
+    },
+    {
+      "id": "m28",
+      "text": "Tidepool's Android app uses Jetpack Compose and Kotlin coroutines.",
+      "key": null,
+      "namespace": "tidepool"
+    },
+    {
+      "id": "m29",
+      "text": "Tidepool's backend API is an Elixir Phoenix app deployed on Fly.io.",
+      "key": null,
+      "namespace": "tidepool"
+    },
+    {
+      "id": "m30",
+      "text": "Tidepool mobile crashes and ANRs are reported to Embrace.",
+      "key": null,
+      "namespace": "tidepool"
+    },
+    {
+      "id": "m31",
+      "text": "Tidepool's in-app subscriptions are handled by RevenueCat.",
+      "key": null,
+      "namespace": "tidepool"
+    },
+    {
+      "id": "m32",
+      "text": "Tidepool uses Fastlane to build and upload releases to TestFlight and Google Play.",
+      "key": null,
+      "namespace": "tidepool"
+    },
+    {
+      "id": "m33",
+      "text": "Tidepool push notifications are sent through OneSignal.",
+      "key": null,
+      "namespace": "tidepool"
+    },
+    {
+      "id": "m34",
+      "text": "Tidepool's product analytics events go to PostHog.",
+      "key": null,
+      "namespace": "tidepool"
+    },
+    {
+      "id": "m35",
+      "text": "Tidepool stores user data in PostgreSQL via Ecto, hosted on Neon.",
+      "key": null,
+      "namespace": "tidepool"
+    },
+    {
+      "id": "m36",
+      "text": "Tidepool's App Store screenshots are produced in Figma by designer Ines Carvalho.",
+      "key": null,
+      "namespace": "tidepool"
+    },
+    {
+      "id": "m37",
+      "text": "Tidepool v3.0 must be submitted to App Review by March 2 for the spring wellness campaign.",
+      "key": null,
+      "namespace": "tidepool"
+    },
+    {
+      "id": "m38",
+      "text": "Tidepool's Phoenix server runs locally on port 4400 because 4000 clashes with another client project.",
+      "key": null,
+      "namespace": "tidepool"
+    },
+    {
+      "id": "m39",
+      "text": "Tidepool uses Oban for background jobs such as streak reminders.",
+      "key": null,
+      "namespace": "tidepool"
+    },
+    {
+      "id": "m40",
+      "text": "Tidepool's iOS UI snapshot tests use swift-snapshot-testing from Point-Free.",
+      "key": null,
+      "namespace": "tidepool"
+    },
+    {
+      "id": "m41",
+      "text": "Tidepool's guided meditation audio files are served from Cloudflare R2.",
+      "key": null,
+      "namespace": "tidepool"
+    },
+    {
+      "id": "m42",
+      "text": "Tidepool's iOS dependencies are managed with Swift Package Manager, not CocoaPods.",
+      "key": null,
+      "namespace": "tidepool"
+    },
+    {
+      "id": "m43",
+      "text": "Tidepool decided in October to drop Apple Watch support to focus on home screen widgets.",
+      "key": null,
+      "namespace": "tidepool"
+    },
+    {
+      "id": "m44",
+      "text": "Tidepool's transactional emails are sent through Postmark.",
+      "key": null,
+      "namespace": "tidepool"
+    },
+    {
+      "id": "m45",
+      "text": "Tidepool's product owner is Rafael Mendes, who approves all release notes.",
+      "key": null,
+      "namespace": "tidepool"
+    },
+    {
+      "id": "m46",
+      "text": "Tidepool uses Lokalise for translating app strings into 9 languages.",
+      "key": null,
+      "namespace": "tidepool"
+    },
+    {
+      "id": "m47",
+      "text": "Tidepool's Android end-to-end tests run with Maestro flows in the .maestro directory.",
+      "key": null,
+      "namespace": "tidepool"
+    },
+    {
+      "id": "m48",
+      "text": "Tidepool's CI runs on Bitrise.",
+      "key": null,
+      "namespace": "tidepool"
+    },
+    {
+      "id": "m49",
+      "text": "Emberfall is built with Godot 4.3, using GDScript for gameplay and a Rust GDExtension for pathfinding.",
+      "key": null,
+      "namespace": "emberfall"
+    },
+    {
+      "id": "m50",
+      "text": "Emberfall's art assets are stored in Git LFS on a self-hosted Gitea instance.",
+      "key": null,
+      "namespace": "emberfall"
+    },
+    {
+      "id": "m51",
+      "text": "Emberfall's sprites are drawn in Aseprite and exported as sprite sheets by a CLI script.",
+      "key": null,
+      "namespace": "emberfall"
+    },
+    {
+      "id": "m52",
+      "text": "Emberfall's music and sound effects are mixed in FMOD Studio.",
+      "key": null,
+      "namespace": "emberfall"
+    },
+    {
+      "id": "m53",
+      "text": "Emberfall's level maps are authored in LDtk.",
+      "key": null,
+      "namespace": "emberfall"
+    },
+    {
+      "id": "m54",
+      "text": "Emberfall ships on Steam, and builds are uploaded with SteamPipe using steamcmd.",
+      "key": null,
+      "namespace": "emberfall"
+    },
+    {
+      "id": "m55",
+      "text": "Emberfall's multiplayer lobby server is written in Go and listens on UDP port 7777.",
+      "key": null,
+      "namespace": "emberfall"
+    },
+    {
+      "id": "m56",
+      "text": "Emberfall playtest feedback is collected in the #playtest-feedback channel of the Discord server.",
+      "key": null,
+      "namespace": "emberfall"
+    },
+    {
+      "id": "m57",
+      "text": "Emberfall's performance target is a stable 60 fps on the Steam Deck.",
+      "key": null,
+      "namespace": "emberfall"
+    },
+    {
+      "id": "m58",
+      "text": "Emberfall's demo must be ready for Steam Next Fest in February.",
+      "key": null,
+      "namespace": "emberfall"
+    },
+    {
+      "id": "m59",
+      "text": "Emberfall's dialogue is written in Ink by narrative designer Tomasz Wrobel.",
+      "key": null,
+      "namespace": "emberfall"
+    },
+    {
+      "id": "m60",
+      "text": "Emberfall uses GUT (Godot Unit Test) for GDScript unit tests.",
+      "key": null,
+      "namespace": "emberfall"
+    },
+    {
+      "id": "m61",
+      "text": "Emberfall's Rust pathfinding crate is benchmarked with criterion.",
+      "key": null,
+      "namespace": "emberfall"
+    },
+    {
+      "id": "m62",
+      "text": "Emberfall's crash dumps are uploaded to Backtrace.",
+      "key": null,
+      "namespace": "emberfall"
+    },
+    {
+      "id": "m63",
+      "text": "Emberfall's balance values live in a Google Sheet that is exported to JSON on build.",
+      "key": null,
+      "namespace": "emberfall"
+    },
+    {
+      "id": "m64",
+      "text": "Emberfall's composer is Hana Oyelaran, who delivers stems as 48 kHz WAV files.",
+      "key": null,
+      "namespace": "emberfall"
+    },
+    {
+      "id": "m65",
+      "text": "Emberfall's CI builds Windows, Linux and macOS exports on GitHub Actions with the barichello/godot-ci image.",
+      "key": null,
+      "namespace": "emberfall"
+    },
+    {
+      "id": "m66",
+      "text": "Emberfall's save files are serialized with MessagePack and carry a schema version number.",
+      "key": null,
+      "namespace": "emberfall"
+    },
+    {
+      "id": "m67",
+      "text": "Emberfall decided against procedural generation; every level is hand-designed.",
+      "key": null,
+      "namespace": "emberfall"
+    },
+    {
+      "id": "m68",
+      "text": "Emberfall's tasks and bugs are tracked in HacknPlan.",
+      "key": null,
+      "namespace": "emberfall"
+    },
+    {
+      "id": "m69",
+      "text": "Emberfall's trailer is edited in DaVinci Resolve.",
+      "key": null,
+      "namespace": "emberfall"
+    },
+    {
+      "id": "m70",
+      "text": "Ledgerlens is a FastAPI service that scores invoices for fraud risk.",
+      "key": null,
+      "namespace": "ledgerlens"
+    },
+    {
+      "id": "m71",
+      "text": "Ledgerlens trains gradient boosted models with LightGBM.",
+      "key": null,
+      "namespace": "ledgerlens"
+    },
+    {
+      "id": "m72",
+      "text": "Ledgerlens experiments are tracked in Weights & Biases under the ledgerlens-exp project.",
+      "key": null,
+      "namespace": "ledgerlens"
+    },
+    {
+      "id": "m73",
+      "text": "Ledgerlens features are served from Feast backed by Redis.",
+      "key": null,
+      "namespace": "ledgerlens"
+    },
+    {
+      "id": "m74",
+      "text": "Ledgerlens training data lives in Snowflake in the RISK_ANALYTICS database.",
+      "key": null,
+      "namespace": "ledgerlens"
+    },
+    {
+      "id": "m75",
+      "text": "Ledgerlens pipelines are orchestrated with Dagster.",
+      "key": null,
+      "namespace": "ledgerlens"
+    },
+    {
+      "id": "m76",
+      "text": "Ledgerlens uses AWS Textract to OCR scanned invoices.",
+      "key": null,
+      "namespace": "ledgerlens"
+    },
+    {
+      "id": "m77",
+      "text": "Ledgerlens dependencies are managed with uv and a single uv.lock file.",
+      "key": null,
+      "namespace": "ledgerlens"
+    },
+    {
+      "id": "m78",
+      "text": "Ledgerlens is deployed to an EKS cluster with Argo CD.",
+      "key": null,
+      "namespace": "ledgerlens"
+    },
+    {
+      "id": "m79",
+      "text": "Ledgerlens model drift is monitored with Evidently reports generated nightly.",
+      "key": null,
+      "namespace": "ledgerlens"
+    },
+    {
+      "id": "m80",
+      "text": "Ledgerlens's API p99 latency budget is 150 ms per scoring request.",
+      "key": null,
+      "namespace": "ledgerlens"
+    },
+    {
+      "id": "m81",
+      "text": "Ledgerlens's client contact is Priya Raman, head of risk at the client fintech.",
+      "key": null,
+      "namespace": "ledgerlens"
+    },
+    {
+      "id": "m82",
+      "text": "Ledgerlens linting and formatting are done with Ruff.",
+      "key": null,
+      "namespace": "ledgerlens"
+    },
+    {
+      "id": "m83",
+      "text": "Ledgerlens type checking uses Pyright in strict mode.",
+      "key": null,
+      "namespace": "ledgerlens"
+    },
+    {
+      "id": "m84",
+      "text": "Ledgerlens logs and traces go to Honeycomb via OpenTelemetry.",
+      "key": null,
+      "namespace": "ledgerlens"
+    },
+    {
+      "id": "m85",
+      "text": "Ledgerlens model artifacts are versioned in DVC with an S3 remote.",
+      "key": null,
+      "namespace": "ledgerlens"
+    },
+    {
+      "id": "m86",
+      "text": "Ledgerlens's fraud threshold of 0.82 was agreed with the client's compliance team in September.",
+      "key": null,
+      "namespace": "ledgerlens"
+    },
+    {
+      "id": "m87",
+      "text": "Ledgerlens returns SHAP explanations with every score for regulator audits.",
+      "key": null,
+      "namespace": "ledgerlens"
+    },
+    {
+      "id": "m88",
+      "text": "Ledgerlens runs locally on port 8088 via docker compose.",
+      "key": null,
+      "namespace": "ledgerlens"
+    },
+    {
+      "id": "m89",
+      "text": "Ledgerlens Python tests use pytest with Hypothesis for property-based tests.",
+      "key": null,
+      "namespace": "ledgerlens"
+    },
+    {
+      "id": "m90",
+      "text": "Ledgerlens alerts page the on-call engineer through Opsgenie.",
+      "key": null,
+      "namespace": "ledgerlens"
+    },
+    {
+      "id": "m91",
+      "text": "Ledgerlens's consulting contract ends on 31 January unless the client extends it.",
+      "key": null,
+      "namespace": "ledgerlens"
+    },
+    {
+      "id": "m92",
+      "text": "Soilsense sensor firmware runs on Zephyr RTOS on nRF52840 boards.",
+      "key": null,
+      "namespace": "soilsense"
+    },
+    {
+      "id": "m93",
+      "text": "Soilsense gateway firmware is written in Rust using Embassy on an ESP32-C6.",
+      "key": null,
+      "namespace": "soilsense"
+    },
+    {
+      "id": "m94",
+      "text": "Soilsense sensors send readings over LoRaWAN through The Things Network.",
+      "key": null,
+      "namespace": "soilsense"
+    },
+    {
+      "id": "m95",
+      "text": "Soilsense telemetry is ingested over MQTT by an EMQX broker.",
+      "key": null,
+      "namespace": "soilsense"
+    },
+    {
+      "id": "m96",
+      "text": "Soilsense readings are stored in TimescaleDB.",
+      "key": null,
+      "namespace": "soilsense"
+    },
+    {
+      "id": "m97",
+      "text": "Soilsense dashboards for the vineyard owners are built in Grafana.",
+      "key": null,
+      "namespace": "soilsense"
+    },
+    {
+      "id": "m98",
+      "text": "Soilsense OTA firmware updates are delivered with Memfault.",
+      "key": null,
+      "namespace": "soilsense"
+    },
+    {
+      "id": "m99",
+      "text": "Soilsense boards are flashed and debugged with a Segger J-Link and probe-rs.",
+      "key": null,
+      "namespace": "soilsense"
+    },
+    {
+      "id": "m100",
+      "text": "Soilsense PCB is designed in KiCad by hardware engineer Lukas Brandt.",
+      "key": null,
+      "namespace": "soilsense"
+    },
+    {
+      "id": "m101",
+      "text": "Soilsense sensor nodes must last two years on a single 3.6V lithium thionyl chloride cell.",
+      "key": null,
+      "namespace": "soilsense"
+    },
+    {
+      "id": "m102",
+      "text": "Soilsense sensors report every 15 minutes and sleep in between.",
+      "key": null,
+      "namespace": "soilsense"
+    },
+    {
+      "id": "m103",
+      "text": "Soilsense ingestion service is written in Elixir with Broadway.",
+      "key": null,
+      "namespace": "soilsense"
+    },
+    {
+      "id": "m104",
+      "text": "Soilsense hardware-in-the-loop tests run on a Raspberry Pi 5 test rig in the office.",
+      "key": null,
+      "namespace": "soilsense"
+    },
+    {
+      "id": "m105",
+      "text": "Soilsense enclosures are 3D printed in PETG and rated IP67.",
+      "key": null,
+      "namespace": "soilsense"
+    },
+    {
+      "id": "m106",
+      "text": "Soilsense pilot deployment is at the Quinta do Vale vineyard in the Douro valley.",
+      "key": null,
+      "namespace": "soilsense"
+    },
+    {
+      "id": "m107",
+      "text": "Soilsense device provisioning keys are stored in HashiCorp Vault.",
+      "key": null,
+      "namespace": "soilsense"
+    },
+    {
+      "id": "m108",
+      "text": "Soilsense firmware is built with west, Zephyr's meta-tool.",
+      "key": null,
+      "namespace": "soilsense"
+    },
+    {
+      "id": "m109",
+      "text": "Soilsense CI runs on a self-hosted Buildkite agent with the J-Link attached.",
+      "key": null,
+      "namespace": "soilsense"
+    },
+    {
+      "id": "m110",
+      "text": "Soilsense chose LoRaWAN over NB-IoT because the vineyards have poor cellular coverage.",
+      "key": null,
+      "namespace": "soilsense"
+    },
+    {
+      "id": "m111",
+      "text": "Soilsense frost alerts are sent to growers as SMS via Twilio.",
+      "key": null,
+      "namespace": "soilsense"
+    },
+    {
+      "id": "m112",
+      "text": "Soilsense infrastructure is provisioned on Hetzner Cloud with OpenTofu.",
+      "key": null,
+      "namespace": "soilsense"
+    }
+  ],
+  "queries": [
+    {
+      "id": "q1",
+      "q": "Where do online model inputs come from at inference time?",
+      "namespace": "ledgerlens",
+      "expected": [
+        "m73"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q2",
+      "q": "What classifier library do we fit with?",
+      "namespace": "ledgerlens",
+      "expected": [
+        "m71"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q3",
+      "q": "What is the p99 latency budget per scoring request?",
+      "namespace": "ledgerlens",
+      "expected": [
+        "m80"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q4",
+      "q": "What's the price of the game on Steam?",
+      "namespace": "emberfall",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q5",
+      "q": "How should you format your replies to me?",
+      "namespace": "ledgerlens",
+      "expected": [
+        "m11"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q6",
+      "q": "What's the rule for the offside position in football?",
+      "namespace": "soilsense",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q7",
+      "q": "What Kubernetes version is the cluster on?",
+      "namespace": "ledgerlens",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q8",
+      "q": "Which engine is the game made in?",
+      "namespace": "emberfall",
+      "expected": [
+        "m49"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q9",
+      "q": "What's the antenna gain on the gateway?",
+      "namespace": "soilsense",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q10",
+      "q": "What does Proxmox run on in my home lab?",
+      "namespace": "soilsense",
+      "expected": [
+        "m22"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q11",
+      "q": "Where can I see user behavior funnels?",
+      "namespace": "tidepool",
+      "expected": [
+        "m34"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q12",
+      "q": "Where does the CI agent run?",
+      "namespace": "soilsense",
+      "expected": [
+        "m109"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q13",
+      "q": "How long should I boil an egg for a runny yolk?",
+      "namespace": "tidepool",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q14",
+      "q": "What pixel art program does the team use?",
+      "namespace": "emberfall",
+      "expected": [
+        "m51"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q15",
+      "q": "What handles asynchronous work on the server?",
+      "namespace": "tidepool",
+      "expected": [
+        "m39"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q16",
+      "q": "What's the staging API URL?",
+      "namespace": "tidepool",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q17",
+      "q": "How do I switch between different Node or Python releases?",
+      "namespace": "tidepool",
+      "expected": [
+        "m5"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q18",
+      "q": "What service pings users on their lock screens?",
+      "namespace": "tidepool",
+      "expected": [
+        "m33"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q19",
+      "q": "Which Terraform fork do we use?",
+      "namespace": "soilsense",
+      "expected": [
+        "m112"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q20",
+      "q": "Do I use a standing desk?",
+      "namespace": "tidepool",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q21",
+      "q": "What is the chord progression of a twelve-bar blues?",
+      "namespace": "tidepool",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q22",
+      "q": "How many calories are in a banana?",
+      "namespace": "ledgerlens",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q23",
+      "q": "Where do I keep passwords and credentials?",
+      "namespace": "emberfall",
+      "expected": [
+        "m7"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q24",
+      "q": "Which service shows us stack traces when the app dies on users' phones?",
+      "namespace": "tidepool",
+      "expected": [
+        "m30"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q25",
+      "q": "Which NLE do we cut promo videos in?",
+      "namespace": "emberfall",
+      "expected": [
+        "m69"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q26",
+      "q": "How are growers warned about frost?",
+      "namespace": "soilsense",
+      "expected": [
+        "m111"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q27",
+      "q": "Which BI tool do analysts use to view fraud trends?",
+      "namespace": "ledgerlens",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q28",
+      "q": "What keyboard layout do I use?",
+      "namespace": "emberfall",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q29",
+      "q": "Which error tracking service does the ingestion service use?",
+      "namespace": "soilsense",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q30",
+      "q": "Is my shell fish with the Starship prompt?",
+      "namespace": "emberfall",
+      "expected": [
+        "m3"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q31",
+      "q": "How often should I water a fiddle-leaf fig?",
+      "namespace": "emberfall",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q32",
+      "q": "Which time-series database holds the measurements?",
+      "namespace": "soilsense",
+      "expected": [
+        "m96"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q33",
+      "q": "What is the Raspberry Pi 5 test rig used for?",
+      "namespace": "soilsense",
+      "expected": [
+        "m104"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q34",
+      "q": "Which tool is used to lay out stages and rooms?",
+      "namespace": "emberfall",
+      "expected": [
+        "m53"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q35",
+      "q": "Who is the QA lead?",
+      "namespace": "tidepool",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q36",
+      "q": "How do we get text out of document images?",
+      "namespace": "ledgerlens",
+      "expected": [
+        "m76"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q37",
+      "q": "Which font does my WezTerm terminal use?",
+      "namespace": "tidepool",
+      "expected": [
+        "m2"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q38",
+      "q": "Do readings go over LoRaWAN through The Things Network?",
+      "namespace": "soilsense",
+      "expected": [
+        "m94"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q39",
+      "q": "How frequently do the sensors transmit data?",
+      "namespace": "soilsense",
+      "expected": [
+        "m102"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q40",
+      "q": "What keeps code style consistent?",
+      "namespace": "ledgerlens",
+      "expected": [
+        "m82"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q41",
+      "q": "Which UDP port does the multiplayer lobby server listen on?",
+      "namespace": "emberfall",
+      "expected": [
+        "m55"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q42",
+      "q": "How do I get red wine out of a carpet?",
+      "namespace": "emberfall",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q43",
+      "q": "When on Fridays am I not reachable?",
+      "namespace": "ledgerlens",
+      "expected": [
+        "m25"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q44",
+      "q": "Are in-app subscriptions handled by RevenueCat?",
+      "namespace": "tidepool",
+      "expected": [
+        "m31"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q45",
+      "q": "How many keys does a standard piano have?",
+      "namespace": "emberfall",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q46",
+      "q": "What schedules our ETL DAGs?",
+      "namespace": "ledgerlens",
+      "expected": [
+        "m75"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q47",
+      "q": "How do I fold a fitted sheet?",
+      "namespace": "soilsense",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q48",
+      "q": "Do I merge or rebase when integrating branches?",
+      "namespace": "tidepool",
+      "expected": [
+        "m8"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q49",
+      "q": "What real-time operating system is on the nodes?",
+      "namespace": "soilsense",
+      "expected": [
+        "m92"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q50",
+      "q": "When does our engagement with the client finish?",
+      "namespace": "ledgerlens",
+      "expected": [
+        "m91"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q51",
+      "q": "Which Godot version is the game built with?",
+      "namespace": "emberfall",
+      "expected": [
+        "m49"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q52",
+      "q": "Which Snowflake database holds the training data?",
+      "namespace": "ledgerlens",
+      "expected": [
+        "m74"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q53",
+      "q": "Which port does it run on locally via docker compose?",
+      "namespace": "ledgerlens",
+      "expected": [
+        "m88"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q54",
+      "q": "Who composes the soundtrack, and in what format are stems delivered?",
+      "namespace": "emberfall",
+      "expected": [
+        "m64"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q55",
+      "q": "Why is the sky blue?",
+      "namespace": "ledgerlens",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q56",
+      "q": "How often are the drift reports produced?",
+      "namespace": "ledgerlens",
+      "expected": [
+        "m79"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q57",
+      "q": "Who painted The Night Watch?",
+      "namespace": "ledgerlens",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q58",
+      "q": "How do we fetch third-party libraries for the Apple client?",
+      "namespace": "tidepool",
+      "expected": [
+        "m42"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q59",
+      "q": "How do I make sourdough starter?",
+      "namespace": "soilsense",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q60",
+      "q": "Why didn't we go with NB-IoT?",
+      "namespace": "soilsense",
+      "expected": [
+        "m110"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q61",
+      "q": "Which text messaging API do we use?",
+      "namespace": "soilsense",
+      "expected": [
+        "m111"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q62",
+      "q": "Am I a full-time employee somewhere or self-employed?",
+      "namespace": "emberfall",
+      "expected": [
+        "m9"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q63",
+      "q": "What is the ESP32-C6 gateway firmware written in?",
+      "namespace": "soilsense",
+      "expected": [
+        "m93"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q64",
+      "q": "Which anti-cheat system does multiplayer use?",
+      "namespace": "emberfall",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q65",
+      "q": "How do I tie a bowline knot?",
+      "namespace": "emberfall",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q66",
+      "q": "Am I a fan of object-relational mappers?",
+      "namespace": "tidepool",
+      "expected": [
+        "m18"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q67",
+      "q": "Where are traces and logs sent?",
+      "namespace": "ledgerlens",
+      "expected": [
+        "m84"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q68",
+      "q": "How are my config files kept consistent between computers?",
+      "namespace": "soilsense",
+      "expected": [
+        "m4"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q69",
+      "q": "Who writes the characters' conversations?",
+      "namespace": "emberfall",
+      "expected": [
+        "m59"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q70",
+      "q": "What's the release date for version 1.0?",
+      "namespace": "emberfall",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q71",
+      "q": "What's a good stretching routine after running?",
+      "namespace": "emberfall",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q72",
+      "q": "How do I clean a cast iron pan?",
+      "namespace": "soilsense",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q73",
+      "q": "Does the sensor firmware run Zephyr on the nRF52840?",
+      "namespace": "soilsense",
+      "expected": [
+        "m92"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q74",
+      "q": "How are Aseprite sprites exported as sprite sheets?",
+      "namespace": "emberfall",
+      "expected": [
+        "m51"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q75",
+      "q": "What scripting language do the conversations use?",
+      "namespace": "emberfall",
+      "expected": [
+        "m59"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q76",
+      "q": "Which warehouse holds historical records?",
+      "namespace": "ledgerlens",
+      "expected": [
+        "m74"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q77",
+      "q": "What hardware do we use to program the microcontrollers?",
+      "namespace": "soilsense",
+      "expected": [
+        "m99"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q78",
+      "q": "Which soil moisture probe model do we use?",
+      "namespace": "soilsense",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q79",
+      "q": "How strict is our type checking?",
+      "namespace": "ledgerlens",
+      "expected": [
+        "m83"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q80",
+      "q": "Do we have CE certification yet?",
+      "namespace": "soilsense",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q81",
+      "q": "Which deep linking provider do we use?",
+      "namespace": "tidepool",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q82",
+      "q": "What's the difference between a crocodile and an alligator?",
+      "namespace": "tidepool",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q83",
+      "q": "How do we keep track of large binary weights?",
+      "namespace": "ledgerlens",
+      "expected": [
+        "m85"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q84",
+      "q": "What's my Spotlight replacement?",
+      "namespace": "ledgerlens",
+      "expected": [
+        "m13"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q85",
+      "q": "How do we statically verify annotations?",
+      "namespace": "ledgerlens",
+      "expected": [
+        "m83"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q86",
+      "q": "How are paid plans and purchases managed?",
+      "namespace": "tidepool",
+      "expected": [
+        "m31"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q87",
+      "q": "Where is the Elixir backend hosted?",
+      "namespace": "tidepool",
+      "expected": [
+        "m29"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q88",
+      "q": "How long do cats usually live?",
+      "namespace": "emberfall",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q89",
+      "q": "Where do I look at observability data?",
+      "namespace": "ledgerlens",
+      "expected": [
+        "m84"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q90",
+      "q": "Are we still using CocoaPods for the iOS project?",
+      "namespace": "tidepool",
+      "expected": [
+        "m42"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q91",
+      "q": "How is gameplay code verified automatically?",
+      "namespace": "emberfall",
+      "expected": [
+        "m60"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q92",
+      "q": "How do we turn scanned invoices into text?",
+      "namespace": "ledgerlens",
+      "expected": [
+        "m76"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q93",
+      "q": "How do I connect privately to remote networks?",
+      "namespace": "soilsense",
+      "expected": [
+        "m21"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q94",
+      "q": "Which concurrent data processing library consumes the queue?",
+      "namespace": "soilsense",
+      "expected": [
+        "m103"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q95",
+      "q": "What year did the Berlin Wall fall?",
+      "namespace": "ledgerlens",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q96",
+      "q": "Where are secret credentials for onboarding hardware kept?",
+      "namespace": "soilsense",
+      "expected": [
+        "m107"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q97",
+      "q": "Which city am I based in?",
+      "namespace": "soilsense",
+      "expected": [
+        "m10"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q98",
+      "q": "What language is the pathfinding code in?",
+      "namespace": "emberfall",
+      "expected": [
+        "m49"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q99",
+      "q": "Do I use Atuin for shell history?",
+      "namespace": "emberfall",
+      "expected": [
+        "m17"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q100",
+      "q": "What do we use for i18n?",
+      "namespace": "tidepool",
+      "expected": [
+        "m46"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q101",
+      "q": "What runs OCI images on my Mac?",
+      "namespace": "soilsense",
+      "expected": [
+        "m14"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q102",
+      "q": "Is the Android client built with Compose?",
+      "namespace": "tidepool",
+      "expected": [
+        "m28"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q103",
+      "q": "What's the minimum Android SDK version?",
+      "namespace": "tidepool",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q104",
+      "q": "Where do the balance values live before being exported to JSON?",
+      "namespace": "emberfall",
+      "expected": [
+        "m63"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q105",
+      "q": "Which app do I open to modify source files?",
+      "namespace": "tidepool",
+      "expected": [
+        "m1"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q106",
+      "q": "What's the best time of year to see the northern lights?",
+      "namespace": "tidepool",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q107",
+      "q": "Which incident escalation service is used?",
+      "namespace": "ledgerlens",
+      "expected": [
+        "m90"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q108",
+      "q": "What forge holds our repo?",
+      "namespace": "emberfall",
+      "expected": [
+        "m50"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q109",
+      "q": "What language is the ingestion service written in?",
+      "namespace": "soilsense",
+      "expected": [
+        "m103"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q110",
+      "q": "Who is our main point of contact at the client?",
+      "namespace": "ledgerlens",
+      "expected": [
+        "m81"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q111",
+      "q": "What fraud threshold was agreed with compliance?",
+      "namespace": "ledgerlens",
+      "expected": [
+        "m86"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q112",
+      "q": "How many languages does Lokalise translate the app strings into?",
+      "namespace": "tidepool",
+      "expected": [
+        "m46"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q113",
+      "q": "What's my GitHub username?",
+      "namespace": "tidepool",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q114",
+      "q": "Which computer do I develop on?",
+      "namespace": "soilsense",
+      "expected": [
+        "m6"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q115",
+      "q": "What is the Weights & Biases project name for experiments?",
+      "namespace": "ledgerlens",
+      "expected": [
+        "m72"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q116",
+      "q": "What's the gestation period of an elephant?",
+      "namespace": "ledgerlens",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q117",
+      "q": "What is the minimum iOS deployment target for the SwiftUI app?",
+      "namespace": "tidepool",
+      "expected": [
+        "m27"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q118",
+      "q": "How many players are on a rugby union team?",
+      "namespace": "tidepool",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q119",
+      "q": "How do we push software patches to deployed hardware remotely?",
+      "namespace": "soilsense",
+      "expected": [
+        "m98"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q120",
+      "q": "What port does the Phoenix server run on locally?",
+      "namespace": "tidepool",
+      "expected": [
+        "m38"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q121",
+      "q": "Where is the pilot deployment, Quinta do Vale?",
+      "namespace": "soilsense",
+      "expected": [
+        "m106"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q122",
+      "q": "Are the PETG enclosures rated IP67?",
+      "namespace": "soilsense",
+      "expected": [
+        "m105"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q123",
+      "q": "Who hosts my mailbox?",
+      "namespace": "emberfall",
+      "expected": [
+        "m26"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q124",
+      "q": "What's the max player count per lobby?",
+      "namespace": "emberfall",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q125",
+      "q": "What does a sommelier do?",
+      "namespace": "emberfall",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q126",
+      "q": "What do I run my command line sessions in?",
+      "namespace": "emberfall",
+      "expected": [
+        "m2"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q127",
+      "q": "Where does the relational DB live?",
+      "namespace": "tidepool",
+      "expected": [
+        "m35"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q128",
+      "q": "Who won the 1998 FIFA World Cup?",
+      "namespace": "ledgerlens",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q129",
+      "q": "What pub/sub server receives device messages?",
+      "namespace": "soilsense",
+      "expected": [
+        "m95"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q130",
+      "q": "Am I colorblind? Which status indicators should I avoid?",
+      "namespace": "ledgerlens",
+      "expected": [
+        "m24"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q131",
+      "q": "Which GitOps tool rolls out releases?",
+      "namespace": "ledgerlens",
+      "expected": [
+        "m78"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q132",
+      "q": "What do growers view charts in?",
+      "namespace": "soilsense",
+      "expected": [
+        "m97"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q133",
+      "q": "What did we decide about Apple Watch support?",
+      "namespace": "tidepool",
+      "expected": [
+        "m43"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q134",
+      "q": "How do we do snapshot testing for the iPhone screens?",
+      "namespace": "tidepool",
+      "expected": [
+        "m40"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q135",
+      "q": "What do I need to start beekeeping?",
+      "namespace": "ledgerlens",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q136",
+      "q": "Which feature flag service does the app use?",
+      "namespace": "tidepool",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q137",
+      "q": "What sends the streak reminders in the background?",
+      "namespace": "tidepool",
+      "expected": [
+        "m39"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q138",
+      "q": "Which container image does CI use to produce the desktop exports?",
+      "namespace": "emberfall",
+      "expected": [
+        "m65"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q139",
+      "q": "When is the next total solar eclipse in Europe?",
+      "namespace": "ledgerlens",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q140",
+      "q": "What's the unit cost per sensor node?",
+      "namespace": "soilsense",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q141",
+      "q": "What kind of model does the fraud scoring use?",
+      "namespace": "ledgerlens",
+      "expected": [
+        "m71"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q142",
+      "q": "Where are training runs logged?",
+      "namespace": "ledgerlens",
+      "expected": [
+        "m72"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q143",
+      "q": "What language is spoken in Suriname?",
+      "namespace": "ledgerlens",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q144",
+      "q": "Should commit messages follow Conventional Commits?",
+      "namespace": "ledgerlens",
+      "expected": [
+        "m12"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q145",
+      "q": "Which Python version do I usually default to?",
+      "namespace": "soilsense",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q146",
+      "q": "Who's the publisher?",
+      "namespace": "emberfall",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q147",
+      "q": "How are Python libraries installed and pinned?",
+      "namespace": "ledgerlens",
+      "expected": [
+        "m77"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q148",
+      "q": "What's the model's AUC on the holdout set?",
+      "namespace": "ledgerlens",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q149",
+      "q": "Which interactive command interpreter have I configured?",
+      "namespace": "ledgerlens",
+      "expected": [
+        "m3"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q150",
+      "q": "Do we return SHAP explanations with every score?",
+      "namespace": "ledgerlens",
+      "expected": [
+        "m87"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q151",
+      "q": "How many requests per second does the API handle at peak?",
+      "namespace": "ledgerlens",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q152",
+      "q": "Are levels generated procedurally?",
+      "namespace": "emberfall",
+      "expected": [
+        "m67"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q153",
+      "q": "How many moons does Jupiter have?",
+      "namespace": "soilsense",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q154",
+      "q": "Does Fastlane upload releases to TestFlight?",
+      "namespace": "tidepool",
+      "expected": [
+        "m32"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q155",
+      "q": "Which project management board do we use?",
+      "namespace": "emberfall",
+      "expected": [
+        "m68"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q156",
+      "q": "Are save files serialized with MessagePack?",
+      "namespace": "emberfall",
+      "expected": [
+        "m66"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q157",
+      "q": "When must v3.0 be submitted to App Review?",
+      "namespace": "tidepool",
+      "expected": [
+        "m37"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q158",
+      "q": "Which localization tool does the game use?",
+      "namespace": "emberfall",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q159",
+      "q": "What CLI compiles the device image?",
+      "namespace": "soilsense",
+      "expected": [
+        "m108"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q160",
+      "q": "What fps target do we have on the Steam Deck?",
+      "namespace": "emberfall",
+      "expected": [
+        "m57"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q161",
+      "q": "What's the app's average App Store rating?",
+      "namespace": "tidepool",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q162",
+      "q": "Where do playtesters leave their comments?",
+      "namespace": "emberfall",
+      "expected": [
+        "m56"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q163",
+      "q": "Which cloud provider hosts our servers?",
+      "namespace": "soilsense",
+      "expected": [
+        "m112"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q164",
+      "q": "Which web browser do I prefer?",
+      "namespace": "ledgerlens",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q165",
+      "q": "What's a good substitute for buttermilk in pancakes?",
+      "namespace": "tidepool",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q166",
+      "q": "What's my hourly rate for this engagement?",
+      "namespace": "ledgerlens",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q167",
+      "q": "What do I bill customers with?",
+      "namespace": "ledgerlens",
+      "expected": [
+        "m20"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q168",
+      "q": "Who makes the App Store screenshots?",
+      "namespace": "tidepool",
+      "expected": [
+        "m36"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q169",
+      "q": "How long should the battery last on a sensor node?",
+      "namespace": "soilsense",
+      "expected": [
+        "m101"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q170",
+      "q": "How do we detect distribution shift?",
+      "namespace": "ledgerlens",
+      "expected": [
+        "m79"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q171",
+      "q": "Who designs the PCB in KiCad?",
+      "namespace": "soilsense",
+      "expected": [
+        "m100"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q172",
+      "q": "Which payment processor does the client use?",
+      "namespace": "ledgerlens",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q173",
+      "q": "How are receipts and password reset messages delivered?",
+      "namespace": "tidepool",
+      "expected": [
+        "m44"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q174",
+      "q": "Do I prefer pnpm or npm for JavaScript projects?",
+      "namespace": "tidepool",
+      "expected": [
+        "m23"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q175",
+      "q": "What's my wifi router model?",
+      "namespace": "ledgerlens",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q176",
+      "q": "How do I log billable time?",
+      "namespace": "emberfall",
+      "expected": [
+        "m19"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q177",
+      "q": "How tall is Mount Kilimanjaro?",
+      "namespace": "soilsense",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q178",
+      "q": "Where do we see why the game died on a player's PC?",
+      "namespace": "emberfall",
+      "expected": [
+        "m62"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q179",
+      "q": "Which bucket service holds our sound content?",
+      "namespace": "tidepool",
+      "expected": [
+        "m41"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q180",
+      "q": "What's the capital of Mongolia?",
+      "namespace": "emberfall",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q181",
+      "q": "How do penguins stay warm?",
+      "namespace": "tidepool",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q182",
+      "q": "Which EDA tool is used for circuit boards?",
+      "namespace": "soilsense",
+      "expected": [
+        "m100"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q183",
+      "q": "When must the demo be ready for Steam Next Fest?",
+      "namespace": "emberfall",
+      "expected": [
+        "m58"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q184",
+      "q": "What microbenchmarking harness do we use?",
+      "namespace": "emberfall",
+      "expected": [
+        "m61"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q185",
+      "q": "What is the longest river in Africa?",
+      "namespace": "tidepool",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q186",
+      "q": "What Python web framework powers the HTTP layer?",
+      "namespace": "ledgerlens",
+      "expected": [
+        "m70"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q187",
+      "q": "Do the pytest tests use Hypothesis for property-based testing?",
+      "namespace": "ledgerlens",
+      "expected": [
+        "m89"
+      ],
+      "kind": "lexical"
+    },
+    {
+      "id": "q188",
+      "q": "Who invented the printing press?",
+      "namespace": "soilsense",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q189",
+      "q": "Which AI model do I prefer for coding?",
+      "namespace": "emberfall",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q190",
+      "q": "How are the large art files kept under version control?",
+      "namespace": "emberfall",
+      "expected": [
+        "m50"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q191",
+      "q": "What's the plural of octopus?",
+      "namespace": "tidepool",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q192",
+      "q": "How do we publish new versions to the store?",
+      "namespace": "emberfall",
+      "expected": [
+        "m54"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q193",
+      "q": "Where do I write my personal knowledge base?",
+      "namespace": "tidepool",
+      "expected": [
+        "m15"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q194",
+      "q": "What tool scripts automated taps and swipes through the UI?",
+      "namespace": "tidepool",
+      "expected": [
+        "m47"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q195",
+      "q": "Which feature flag service does the backend use?",
+      "namespace": "soilsense",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q196",
+      "q": "What audio middleware do we use?",
+      "namespace": "emberfall",
+      "expected": [
+        "m52"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q197",
+      "q": "What tool automates store deployment?",
+      "namespace": "tidepool",
+      "expected": [
+        "m32"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q198",
+      "q": "Who signs off on the release notes?",
+      "namespace": "tidepool",
+      "expected": [
+        "m45"
+      ],
+      "kind": "paraphrase"
+    },
+    {
+      "id": "q199",
+      "q": "Who wrote One Hundred Years of Solitude?",
+      "namespace": "emberfall",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q200",
+      "q": "What GPU type do we train on?",
+      "namespace": "ledgerlens",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q201",
+      "q": "Do we support controller rumble on PS5?",
+      "namespace": "emberfall",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q202",
+      "q": "Which continuous integration service do we use?",
+      "namespace": "tidepool",
+      "expected": [
+        "m48"
+      ],
+      "kind": "category"
+    },
+    {
+      "id": "q203",
+      "q": "What's the best way to learn to juggle?",
+      "namespace": "soilsense",
+      "expected": [],
+      "kind": "offtopic"
+    },
+    {
+      "id": "q204",
+      "q": "What's our Apple Developer team ID?",
+      "namespace": "tidepool",
+      "expected": [],
+      "kind": "unknown"
+    },
+    {
+      "id": "q205",
+      "q": "What LoRaWAN spreading factor is configured?",
+      "namespace": "soilsense",
+      "expected": [],
+      "kind": "unknown"
+    }
+  ]
+}

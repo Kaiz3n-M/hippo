@@ -1,0 +1,218 @@
+//! `hippo ui`: a local page to browse, search, edit and delete memories.
+//!
+//! Loopback only. Every API call needs a per-launch token (in the URL hippo
+//! prints), so other sites open in the same browser cannot read or change
+//! memories, and requests must carry a loopback Host (DNS rebinding).
+
+use crate::engine::{Engine, Memory, Scorer, first_stage, score_as};
+use crate::mcp::{GLOBAL, date};
+use anyhow::Result;
+use axum::extract::{Query, Request, State};
+use axum::http::{StatusCode, header};
+use axum::middleware::{self, Next};
+use axum::response::{Html, IntoResponse, Response};
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::hash::{BuildHasher, Hasher};
+use std::net::SocketAddr;
+use std::sync::{Arc, Mutex};
+
+const PAGE: &str = include_str!("../assets/ui.html");
+
+#[derive(Clone)]
+struct App {
+    engine: Arc<Mutex<Engine>>,
+    token: Arc<String>,
+}
+
+/// 128 bits from the OS-seeded hasher keys of two RandomStates.
+fn token() -> String {
+    let mut out = String::new();
+    for i in 0..2u8 {
+        let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+        h.write_u8(i);
+        h.write_u128(
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos(),
+        );
+        out.push_str(&format!("{:016x}", h.finish()));
+    }
+    out
+}
+
+pub async fn serve(engine: Engine, port: u16, open: bool) -> Result<()> {
+    let app = App { engine: Arc::new(Mutex::new(engine)), token: Arc::new(token()) };
+    let api = Router::new()
+        .route("/api/state", get(state))
+        .route("/api/list", get(list))
+        .route("/api/search", get(search))
+        .route("/api/forget", post(forget))
+        .route("/api/edit", post(edit))
+        .route_layer(middleware::from_fn_with_state(app.clone(), require_token));
+    let router = Router::new()
+        .route("/", get(|| async { Html(PAGE) }))
+        .merge(api)
+        .layer(middleware::from_fn(loopback_host))
+        .with_state(app.clone());
+    let addr = SocketAddr::from(([127, 0, 0, 1], port));
+    let listener = tokio::net::TcpListener::bind(addr).await?;
+    let url = format!("http://{}/#{}", listener.local_addr()?, app.token);
+    println!("hippo ui at {url}\n(local only; the part after # is this session's key. Ctrl-C to stop)");
+    if open {
+        let cmd = if cfg!(target_os = "macos") {
+            "open"
+        } else if cfg!(windows) {
+            "explorer"
+        } else {
+            "xdg-open"
+        };
+        let _ = std::process::Command::new(cmd).arg(&url).spawn();
+    }
+    axum::serve(listener, router)
+        .with_graceful_shutdown(async {
+            let _ = tokio::signal::ctrl_c().await;
+        })
+        .await?;
+    Ok(())
+}
+
+async fn loopback_host(req: Request, next: Next) -> Response {
+    let host = req.headers().get(header::HOST).and_then(|h| h.to_str().ok()).unwrap_or("");
+    let name = host.rsplit_once(':').map_or(host, |(h, _)| h);
+    if matches!(name, "127.0.0.1" | "localhost" | "[::1]") {
+        next.run(req).await
+    } else {
+        (StatusCode::FORBIDDEN, "local only").into_response()
+    }
+}
+
+async fn require_token(State(app): State<App>, req: Request, next: Next) -> Response {
+    let ok = req
+        .headers()
+        .get("x-hippo-token")
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|t| t == app.token.as_str());
+    if ok { next.run(req).await } else { (StatusCode::UNAUTHORIZED, "missing or wrong key").into_response() }
+}
+
+fn fail(e: impl std::fmt::Display) -> Response {
+    (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response()
+}
+
+fn mem_json(m: &Memory, ns: &str) -> Value {
+    json!({"id": m.id, "namespace": ns, "text": m.text, "key": m.key, "tags": m.tags, "date": date(m.created_at)})
+}
+
+async fn state(State(app): State<App>) -> Response {
+    let e = app.engine.lock().unwrap();
+    match e.stats() {
+        Ok(s) => Json(json!({
+            "namespaces": s.iter().map(|(n, live, old)| json!({"name": n, "live": live, "superseded": old})).collect::<Vec<_>>(),
+            "scorer": format!("{:?}", e.scorer()),
+            "threshold": e.threshold(),
+            "global": GLOBAL,
+        }))
+        .into_response(),
+        Err(err) => fail(err),
+    }
+}
+
+#[derive(Deserialize)]
+struct ListQ {
+    ns: String,
+}
+
+async fn list(State(app): State<App>, Query(q): Query<ListQ>) -> Response {
+    let mut e = app.engine.lock().unwrap();
+    match e.list(&q.ns, usize::MAX, None) {
+        Ok(v) => Json(v.iter().map(|m| mem_json(m, &q.ns)).collect::<Vec<_>>()).into_response(),
+        Err(err) => fail(err),
+    }
+}
+
+#[derive(Deserialize)]
+struct SearchQ {
+    ns: String,
+    q: String,
+}
+
+/// What the agent would get back, plus the top candidates with their scores,
+/// so it is visible why something was or was not returned.
+async fn search(State(app): State<App>, Query(q): Query<SearchQ>) -> Response {
+    let mut e = app.engine.lock().unwrap();
+    let scope: Vec<&str> = if q.ns == GLOBAL { vec![GLOBAL] } else { vec![q.ns.as_str(), GLOBAL] };
+    let hits = match e.recall(&scope, &q.q, 5) {
+        Ok(h) => h,
+        Err(err) => return fail(err),
+    };
+    let mut cands = match e.candidates(&scope, &q.q) {
+        Ok(c) => c,
+        Err(err) => return fail(err),
+    };
+    let (p, scorer) = (e.params, e.scorer());
+    cands.sort_by(|a, b| score_as(&p, scorer, b).total_cmp(&score_as(&p, scorer, a)));
+    let mut all: Vec<(Memory, String)> = Vec::new();
+    for ns in &scope {
+        if let Ok(v) = e.list(ns, usize::MAX, None) {
+            all.extend(v.into_iter().map(|m| (m, ns.to_string())));
+        }
+    }
+    let find = |id: i64| all.iter().find(|(m, _)| m.id == id);
+    let top: Vec<Value> = cands
+        .iter()
+        .take(10)
+        .filter_map(|c| {
+            let (m, ns) = find(c.id)?;
+            let score = score_as(&p, scorer, c);
+            let mut v = mem_json(m, ns);
+            v["score"] = json!(if score.is_finite() { Some(score) } else { None });
+            v["first_stage"] = json!(first_stage(&p, c));
+            v["returned"] = json!(hits.iter().any(|h| h.memory.id == c.id));
+            Some(v)
+        })
+        .collect();
+    let returned: Vec<Value> =
+        hits.iter().filter_map(|h| find(h.memory.id).map(|(m, ns)| mem_json(m, ns))).collect();
+    let note = match scorer {
+        Scorer::Rerank => "reranked score; returned when the best clears the threshold",
+        Scorer::Hybrid => "hybrid score",
+        Scorer::Lexical => "keyword coverage",
+    };
+    Json(json!({"returned": returned, "candidates": top, "threshold": e.threshold(), "note": note}))
+        .into_response()
+}
+
+#[derive(Deserialize)]
+struct ForgetB {
+    id: i64,
+}
+
+async fn forget(State(app): State<App>, Json(b): Json<ForgetB>) -> Response {
+    match app.engine.lock().unwrap().forget(b.id) {
+        Ok(true) => Json(json!({"ok": true})).into_response(),
+        Ok(false) => (StatusCode::NOT_FOUND, "no such memory").into_response(),
+        Err(err) => fail(err),
+    }
+}
+
+#[derive(Deserialize)]
+struct EditB {
+    id: i64,
+    ns: String,
+    text: String,
+}
+
+/// An edit is a new memory that replaces the old one, keeping key and tags.
+async fn edit(State(app): State<App>, Json(b): Json<EditB>) -> Response {
+    let mut e = app.engine.lock().unwrap();
+    let old = match e.list(&b.ns, usize::MAX, None) {
+        Ok(v) => v.into_iter().find(|m| m.id == b.id),
+        Err(err) => return fail(err),
+    };
+    let Some(old) = old else { return (StatusCode::NOT_FOUND, "no such memory").into_response() };
+    match e.remember(&b.ns, &b.text, old.key.as_deref(), &old.tags, Some(b.id)) {
+        Ok(o) => Json(json!({"id": o.duplicate_of.unwrap_or(o.id)})).into_response(),
+        Err(err) => (StatusCode::BAD_REQUEST, err.to_string()).into_response(),
+    }
+}
