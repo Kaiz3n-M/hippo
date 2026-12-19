@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.1
+
+- **Faster hooks.** Recall abstains without running the reranker when the first
+  stage can't clear the threshold. The cut-off was picked on the dev half and
+  changes no held-out result: 80% delivered on our dataset, 92% on
+  LongMemEval. The prompt hook loads the reranker only when it can matter, so
+  unrelated prompts take ~45 ms instead of ~85 ms.
+- **`hippo list | head` and other pipes** exit quietly instead of panicking.
+- **LongMemEval_M** (sample of 83 questions, ~2,400 messages of history each):
+  92% delivered, in ~210 tokens against ~162,000 to paste the history.
+- README: an animated demo of the Claude Code hooks.
+
 ## 0.2.0
 
 Automatic memory, and fewer reasons to reach for anything else.
