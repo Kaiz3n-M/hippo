@@ -354,10 +354,29 @@ questions, in 2.8 memories (about 180 tokens) per reply. Pasting the history
 would take about 16,570 tokens. Median recall time is about 160 ms here, because
 chat messages are much longer than agent-written facts.
 
-Two notes on comparing these with the paper:
-- **Its retrieval tables are on LongMemEval_M**, whose histories are about 10×
-  longer, so its numbers are not directly comparable. Compare against the BM25 row
-  above, which was run on the same data.
+**LongMemEval_M**, the setting of the paper's retrieval tables, has about 10×
+more history per question: about 500 sessions and 2,400 user messages. We ran
+every 5th question (83 after the same filter, 200k memories in all; the full
+2.7 GB set doesn't fit our in-memory bench harness):
+
+| scorer (M, 83-question sample) | any@1 | any@5 | any@10 | all@5 | all@10 | NDCG@10 |
+|---|---:|---:|---:|---:|---:|---:|
+| **hippo (default)**: hybrid + rerank | 0.687 | **0.928** | **0.928** | **0.735** | **0.807** | **0.780** |
+| hippo: hybrid only | **0.711** | 0.904 | 0.928 | 0.675 | 0.783 | 0.758 |
+| baseline: sentence embeddings | 0.566 | 0.807 | 0.892 | 0.542 | 0.699 | 0.644 |
+| baseline: BM25 | 0.602 | 0.867 | 0.904 | 0.602 | 0.699 | 0.694 |
+
+`recall` still delivered the evidence for **92%** of questions, in about 210
+tokens, against about **162,000** to paste the history. The median recall time
+stayed at about 150 ms, because the reranker's cost doesn't grow with history.
+
+Notes on comparing these with the paper:
+- **Its setups differ from ours.** The paper retrieves *rounds* (a user message
+  with the reply) over all 500 questions; we retrieve user messages over a
+  sample. Our own BM25 already scores well above the paper's BM25, which is a
+  sign the setups differ. Compare hippo with the baseline rows run on the same
+  data. For orientation only: the paper's best round-level retriever (Stella V5
+  1.5B with LLM-extracted facts) reports R@5 0.644 and NDCG@10 0.536.
 - **NDCG is computed differently.** hippo uses the standard `1/log2(rank+1)`
   discount; the paper's code differs slightly.
 

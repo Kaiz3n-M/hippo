@@ -46,3 +46,15 @@ hippo bench eval/longmemeval/data/lme_s_userturn.json
 ```
 
 A query counts as a hit when any expected id is in its top k. That is the official `recall_any@k`. The paper's "Recall" columns are probably `recall_all@k`, so read `REFERENCE.md` before comparing numbers.
+
+## LongMemEval_M sample
+
+The M file is 2.7 GB. `sample_stream.py` keeps every Nth question while it
+downloads, so the whole file is never stored:
+
+```sh
+curl -sL https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned/resolve/main/longmemeval_m_cleaned.json \
+    | python3 sample_stream.py 5 data/m_every5.json
+python3 convert.py data/m_every5.json data/lme_m_every5_paper.json --paper
+cargo run --release -- bench data/lme_m_every5_paper.json
+```
