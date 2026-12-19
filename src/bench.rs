@@ -371,7 +371,9 @@ fn early_exit(dev: &[&Prepared], test: &[&Prepared], p: &Params, tau: f32) {
         .collect();
     tops.sort_by(f32::total_cmp);
     let safe = tops.iter().copied().take_while(|&t| outcome(dev, t + 1e-4).2 == base).last();
-    println!("\nskip the reranker when the first stage tops out below a cut-off (cut-off picked on dev, shown on test):");
+    println!(
+        "\nskip the reranker when the first stage tops out below a cut-off (cut-off picked on dev, shown on test):"
+    );
     println!("  cut-off   skipped   answerable hit@3   off-topic silent");
     let mut cuts = vec![f32::NEG_INFINITY, 0.5, 1.0, 1.5, 2.0];
     if let Some(c) = safe {
