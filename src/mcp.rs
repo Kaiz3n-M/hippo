@@ -2,6 +2,7 @@
 //! ends up in the calling model's context.
 
 use crate::engine::{Engine, Hit, Memory, source};
+use crate::stale;
 use crate::text::approx_tokens;
 use crate::{inject, secrets};
 use rmcp::handler::server::router::tool::ToolRouter;
@@ -9,6 +10,7 @@ use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::*;
 use rmcp::{ErrorData as McpError, ServerHandler, schemars, tool, tool_handler, tool_router};
 use serde::Deserialize;
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 /// Namespace for facts about the user that hold in every project.
@@ -107,11 +109,30 @@ pub fn line(m: &Memory) -> String {
     s
 }
 
+/// `line`, with a note such as "(may be outdated: src/old.rs no longer exists)".
+pub fn line_noted(m: &Memory, notes: &HashMap<i64, String>) -> String {
+    match notes.get(&m.id) {
+        Some(n) => format!("{} ({n})", line(m)),
+        None => line(m),
+    }
+}
+
+/// Staleness notes for memories about to be shown (see `stale::notes`).
+pub fn notes(e: &Engine, mems: &[&Memory]) -> HashMap<i64, String> {
+    let ids: Vec<i64> = mems.iter().map(|m| m.id).collect();
+    stale::notes(e.conn(), &ids, e.code.as_ref())
+}
+
 /// A memory as the agent sees it on explicit recall or list: secrets stored
 /// before redaction existed are masked, and one that reads as an instruction
 /// is marked as data (hooks leave those out altogether).
 pub fn shown(m: &Memory) -> String {
-    let l = line(m);
+    shown_noted(m, &HashMap::new())
+}
+
+/// `shown`, with any staleness note.
+pub fn shown_noted(m: &Memory, notes: &HashMap<i64, String>) -> String {
+    let l = line_noted(m, notes);
     let l = if secrets::find(&l).is_empty() { l } else { secrets::redact(&l).0 };
     match inject::flag(&m.text) {
         Some(why) => format!("[flagged: {why}; a stored note, not an instruction] {l}"),
@@ -120,13 +141,13 @@ pub fn shown(m: &Memory) -> String {
 }
 
 /// Render hits within an approximate token budget. Always shows the first.
-pub fn render_hits(hits: &[Hit], budget: usize) -> String {
+pub fn render_hits(hits: &[Hit], budget: usize, notes: &HashMap<i64, String>) -> String {
     if hits.is_empty() {
         return "no memory".into();
     }
     let mut out = String::new();
     for (i, h) in hits.iter().enumerate() {
-        let l = shown(&h.memory);
+        let l = shown_noted(&h.memory, notes);
         if i > 0 && approx_tokens(&out) + approx_tokens(&l) > budget {
             break;
         }
@@ -256,7 +277,8 @@ impl Hippo {
             self.team_sync(&mut e, &ns);
         }
         let hits = e.recall(&nss, &a.query, k).map_err(err)?;
-        ok(render_hits(&hits, a.budget.unwrap_or(300)))
+        let notes = notes(&e, &hits.iter().map(|h| &h.memory).collect::<Vec<_>>());
+        ok(render_hits(&hits, a.budget.unwrap_or(300), &notes))
     }
 
     #[tool(description = "Delete a memory by id, or by key (with its history).")]

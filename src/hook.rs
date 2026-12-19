@@ -12,7 +12,7 @@
 
 use crate::capture::{self, Scope};
 use crate::engine::{Engine, Memory, source};
-use crate::mcp::GLOBAL;
+use crate::mcp::{GLOBAL, line_noted, notes};
 use crate::{inject, secrets};
 use anyhow::Result;
 use serde_json::{Value, json};
@@ -88,8 +88,9 @@ pub fn session_start(engine: &mut Engine, ns: &str) -> Result<String> {
     if mems.is_empty() {
         return Ok(String::new());
     }
+    let notes = notes(engine, &mems.iter().collect::<Vec<_>>());
     let mut body = String::new();
-    for l in mems.iter().filter_map(note) {
+    for l in mems.iter().filter_map(|m| note(m, &notes)) {
         if body.len() + l.len() > BRIEF_CHARS {
             break;
         }
@@ -126,9 +127,11 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool) -> Resu
     if recall && p.split_whitespace().count() >= 3 {
         let query: String = p.chars().take(QUERY_CHARS).collect();
         let hits = engine.recall(&scope(ns), &query, 3)?;
+        let shown: Vec<&Memory> =
+            hits.iter().map(|h| &h.memory).filter(|m| !saved.iter().any(|(id, _)| *id == m.id)).collect();
+        let notes = notes(engine, &shown);
         let mut body = String::new();
-        let fresh = hits.iter().filter(|h| !saved.iter().any(|(id, _)| *id == h.memory.id));
-        for l in fresh.filter_map(|h| note(&h.memory)) {
+        for l in shown.into_iter().filter_map(|m| note(m, &notes)) {
             if body.len() + l.len() > RECALL_CHARS {
                 break;
             }
@@ -151,11 +154,11 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool) -> Resu
 
 /// A memory as a line for automatic injection, or None if it reads as an
 /// instruction to the agent. A memory cannot close the fence early.
-fn note(m: &Memory) -> Option<String> {
+fn note(m: &Memory, notes: &std::collections::HashMap<i64, String>) -> Option<String> {
     if inject::flag(&m.text).is_some() {
         return None;
     }
-    let l = crate::mcp::line(m);
+    let l = line_noted(m, notes);
     let l = if secrets::find(&l).is_empty() { l } else { secrets::redact(&l).0 };
     Some(l.replace("hippo-memory>", "hippo_memory>"))
 }
@@ -260,5 +263,23 @@ mod tests {
         assert_eq!(out.matches("</hippo-memory>").count(), 1, "{out}");
         let brief = session_start(&mut e, "shop").unwrap();
         assert!(brief.contains("Fly.io") && !brief.contains("curl"), "{brief}");
+    }
+
+    #[test]
+    fn recalled_memories_about_removed_code_are_marked() {
+        let dir = std::env::temp_dir().join(format!("hippo-hook-stale-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join(".git")).unwrap();
+        std::fs::create_dir_all(dir.join("scripts")).unwrap();
+        std::fs::write(dir.join("scripts/deploy.sh"), "fly deploy").unwrap();
+        let mut e = Engine::in_memory(None).unwrap();
+        e.code = crate::stale::Repo::detect(&dir, "shop");
+        e.remember("shop", "Deploy the shop with scripts/deploy.sh", None, &[], None).unwrap();
+        let ask = "how do I deploy the shop";
+        assert!(!prompt(&mut e, "shop", ask, true).unwrap().contains("outdated"));
+        std::fs::remove_file(dir.join("scripts/deploy.sh")).unwrap();
+        let out = prompt(&mut e, "shop", ask, true).unwrap();
+        assert!(out.contains("(may be outdated: scripts/deploy.sh no longer exists)"), "{out}");
+        assert!(session_start(&mut e, "shop").unwrap().contains("may be outdated"));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

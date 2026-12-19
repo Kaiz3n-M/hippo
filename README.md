@@ -141,6 +141,16 @@ Fly.io" / "The shop deploys to Fly.io from main") and older values ("editor is
 Helix" / "editor is Neovim"). It is a dry run unless you pass `--apply`,
 nothing is deleted, and `--undo` restores. See [docs/cli.md](docs/cli.md#tidy).
 
+**Memories that name code that changed.** A project memory saved inside a git
+repository remembers the commit and the files, `npm`/`make`/`just` scripts and
+tools it names that existed then. When one is gone (`src/old.rs` deleted or
+renamed, the `db:migrate` script dropped, npm replaced by pnpm, Jest by
+Vitest), the agent sees the memory marked:
+`#12 Deploy with ./scripts/deploy.sh (2026-11-02) (may be outdated: scripts/deploy.sh no longer exists)`.
+`hippo tidy` and `hippo ui` list these, with renames resolved through git and
+a one-click update, "still true" or delete. Nothing is changed or deleted
+automatically. See [docs/how-it-works.md](docs/how-it-works.md#memories-that-name-code).
+
 More: [the recall pipeline](docs/how-it-works.md), questions about time
 ("what did we decide last week?", "which did I do first?"), the developer-tool glossary, and
 [backup, import and HTTP serving](docs/cli.md).
@@ -251,6 +261,12 @@ Methods, every table, the threshold trade-off and how to reproduce:
 - **Automatic capture is deliberately narrow,** and automatic recall uses the
   same threshold, so "how do we ship this?" against "we deploy to Fly.io"
   usually gets nothing. The agent can still call `recall` itself.
+- **Outdated memories are caught only through the code they name.** A memory
+  that names a file, script, tool or identifier is marked when that changes
+  (100% precision, 76–92% recall on our [staleness benchmark](docs/how-it-works.md#memories-that-name-code));
+  "the API listens on port 8000" after the port moved is not, and neither are
+  memories saved by earlier versions or outside a git repository. Checking out a branch that
+  lacks a file can mark a memory saved on another branch.
 - **Search is exact, not approximate.** A prompt hook takes about 0.25 s on a
   project with 100,000 memories and about 1 s with a million
   ([measurements](docs/how-it-works.md#large-stores)); past a few million it

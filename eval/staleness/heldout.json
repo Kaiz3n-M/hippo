@@ -1,0 +1,1453 @@
+{
+  "about": "Held-out stale-memory benchmark: five small repos in different ecosystems, memories saved before a realistic refactor, labelled stale or not from a developer's point of view after the refactor.",
+  "repos": [
+    {
+      "name": "atlas-web",
+      "files": {
+        ".gitignore": "node_modules/\ndist/\n.next/\ncoverage/\n.env.local\n",
+        "package.json": "{\n  \"name\": \"atlas-web\",\n  \"private\": true,\n  \"workspaces\": [\n    \"apps/*\",\n    \"packages/*\"\n  ],\n  \"scripts\": {\n    \"dev\": \"npm run dev -w apps/web\",\n    \"build\": \"npm run build --workspaces\",\n    \"test\": \"jest\",\n    \"lint\": \"eslint . --ext .ts,.tsx\",\n    \"format\": \"prettier --write .\",\n    \"typecheck\": \"tsc -b\",\n    \"db:seed\": \"node scripts/seed.js\",\n    \"storybook\": \"storybook dev -p 6006\"\n  },\n  \"devDependencies\": {\n    \"@storybook/react\": \"^8.1.0\",\n    \"eslint\": \"^8.57.0\",\n    \"jest\": \"^29.7.0\",\n    \"prettier\": \"^3.2.5\",\n    \"ts-jest\": \"^29.1.2\",\n    \"typescript\": \"^5.4.5\"\n  },\n  \"engines\": {\n    \"node\": \">=20\"\n  }\n}\n",
+        "package-lock.json": "{\n  \"name\": \"atlas-web\",\n  \"lockfileVersion\": 3,\n  \"requires\": true,\n  \"packages\": {\n    \"\": {\n      \"name\": \"atlas-web\",\n      \"workspaces\": [\n        \"apps/*\",\n        \"packages/*\"\n      ]\n    },\n    \"node_modules/jest\": {\n      \"version\": \"29.7.0\"\n    }\n  }\n}\n",
+        "jest.config.js": "module.exports = {\n  preset: 'ts-jest',\n  testEnvironment: 'jsdom',\n  roots: ['<rootDir>/apps', '<rootDir>/packages'],\n};\n",
+        ".eslintrc.json": "{\n  \"root\": true,\n  \"parser\": \"@typescript-eslint/parser\",\n  \"extends\": [\n    \"eslint:recommended\",\n    \"plugin:react/recommended\"\n  ],\n  \"rules\": {\n    \"no-console\": \"warn\"\n  }\n}\n",
+        ".prettierrc": "{\n  \"singleQuote\": true,\n  \"semi\": false,\n  \"printWidth\": 100\n}\n",
+        "tsconfig.base.json": "{\n  \"compilerOptions\": {\n    \"strict\": true,\n    \"target\": \"ES2022\",\n    \"module\": \"ESNext\",\n    \"moduleResolution\": \"Bundler\",\n    \"jsx\": \"react-jsx\"\n  }\n}\n",
+        "README.md": "# atlas-web\n\nMonorepo for the Atlas web dashboard and the internal admin console.\n\n- apps/web: customer dashboard (Next.js)\n- apps/admin: admin console (React)\n- packages/ui: shared components\n- packages/utils: shared helpers\n",
+        ".github/workflows/ci.yml": "name: CI\non: [push, pull_request]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-node@v4\n        with:\n          node-version: 20\n          cache: npm\n      - run: npm ci\n      - run: npm run lint\n      - run: npm test\n",
+        "apps/web/package.json": "{\n  \"name\": \"web\",\n  \"private\": true,\n  \"scripts\": {\n    \"dev\": \"next dev -p 3000\",\n    \"build\": \"next build\",\n    \"start\": \"next start\"\n  },\n  \"dependencies\": {\n    \"next\": \"14.2.3\",\n    \"react\": \"18.3.1\",\n    \"react-dom\": \"18.3.1\",\n    \"@atlas/ui\": \"*\",\n    \"@atlas/utils\": \"*\"\n  }\n}\n",
+        "apps/web/src/pages/index.tsx": "import { fetchProjects } from '../lib/api'\nimport { Button } from '@atlas/ui'\n\nexport default function Home({ projects }) {\n  return <main>{projects.map((p) => <div key={p.id}>{p.name}</div>)}<Button>New project</Button></main>\n}\n\nexport async function getServerSideProps() {\n  return { props: { projects: await fetchProjects() } }\n}\n",
+        "apps/web/src/lib/api.ts": "const BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8080'\n\nexport function buildQuery(params: Record<string, string | undefined>): string {\n  const q = new URLSearchParams()\n  for (const [k, v] of Object.entries(params)) if (v !== undefined) q.set(k, v)\n  return q.toString()\n}\n\nexport async function fetchProjects(filters: Record<string, string | undefined> = {}) {\n  const res = await fetch(`${BASE}/projects?${buildQuery(filters)}`)\n  return res.json()\n}\n",
+        "apps/web/src/hooks/useSession.ts": "import { useEffect, useState } from 'react'\n\nexport function useSession() {\n  const [token, setToken] = useState<string | null>(null)\n  useEffect(() => {\n    const m = document.cookie.match(/atlas_session=([^;]+)/)\n    setToken(m ? m[1] : null)\n  }, [])\n  return { token, signedIn: token !== null }\n}\n",
+        "apps/admin/package.json": "{\n  \"name\": \"admin\",\n  \"private\": true,\n  \"scripts\": {\n    \"dev\": \"webpack serve --config webpack.config.js\",\n    \"build\": \"webpack --mode production\"\n  },\n  \"dependencies\": {\n    \"react\": \"18.3.1\",\n    \"react-dom\": \"18.3.1\",\n    \"@atlas/ui\": \"*\"\n  },\n  \"devDependencies\": {\n    \"webpack\": \"^5.91.0\",\n    \"webpack-cli\": \"^5.1.4\",\n    \"webpack-dev-server\": \"^5.0.4\",\n    \"babel-loader\": \"^9.1.3\"\n  }\n}\n",
+        "apps/admin/webpack.config.js": "const path = require('path')\n\nmodule.exports = {\n  entry: './src/main.tsx',\n  output: { path: path.resolve(__dirname, 'dist') },\n  module: { rules: [{ test: /\\.tsx?$/, use: 'babel-loader' }] },\n  devServer: { port: 4000, proxy: { '/api': 'http://localhost:8080' } },\n}\n",
+        "apps/admin/src/main.tsx": "import { createRoot } from 'react-dom/client'\nimport { AuditLogTable } from './AuditLogTable'\n\ncreateRoot(document.getElementById('root')!).render(<AuditLogTable />)\n",
+        "apps/admin/src/AuditLogTable.tsx": "import { useEffect, useState } from 'react'\n\nexport function AuditLogTable() {\n  const [page, setPage] = useState(1)\n  const [rows, setRows] = useState([])\n  useEffect(() => {\n    fetch(`/api/audit?page=${page}&per_page=50`).then((r) => r.json()).then(setRows)\n  }, [page])\n  return <table>{rows.map((r: any) => <tr key={r.id}><td>{r.action}</td></tr>)}</table>\n}\n",
+        "packages/ui/package.json": "{\n  \"name\": \"@atlas/ui\",\n  \"version\": \"0.4.0\",\n  \"main\": \"src/index.ts\",\n  \"peerDependencies\": {\n    \"react\": \"^18.0.0\"\n  }\n}\n",
+        "packages/ui/src/index.ts": "export { Button } from './Button'\nexport { Modal } from './Modal'\n",
+        "packages/ui/src/Button.tsx": "export function Button(props: React.ButtonHTMLAttributes<HTMLButtonElement>) {\n  return <button className=\"atlas-btn\" {...props} />\n}\n",
+        "packages/ui/src/Modal.tsx": "import { useEffect, useRef } from 'react'\n\nexport function Modal({ open, onClose, children }) {\n  const ref = useRef<HTMLDivElement>(null)\n  useEffect(() => { if (open) ref.current?.focus() }, [open])\n  if (!open) return null\n  return <div role=\"dialog\" tabIndex={-1} ref={ref} onKeyDown={(e) => e.key === 'Escape' && onClose()}>{children}</div>\n}\n",
+        "packages/utils/package.json": "{\n  \"name\": \"@atlas/utils\",\n  \"version\": \"0.2.1\",\n  \"main\": \"src/index.ts\"\n}\n",
+        "packages/utils/src/index.ts": "export { formatDate } from './formatDate'\nexport { formatCurrency } from './currency'\n",
+        "packages/utils/src/formatDate.ts": "export function formatDate(d: Date, locale = 'en-GB'): string {\n  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(d)\n}\n",
+        "packages/utils/src/currency.ts": "export function formatCurrency(amount: number, currency = 'EUR'): string {\n  return new Intl.NumberFormat('en-GB', { style: 'currency', currency, maximumFractionDigits: 2, minimumFractionDigits: 2 }).format(amount)\n}\n",
+        "scripts/seed.js": "const { Client } = require('pg')\n\nasync function main() {\n  const db = new Client({ connectionString: process.env.DATABASE_URL })\n  await db.connect()\n  await db.query(\"insert into projects(name) values ('Demo')\")\n  await db.end()\n}\n\nmain()\n",
+        "scripts/release.sh": "#!/usr/bin/env bash\nset -euo pipefail\nnpm version \"${1:-patch}\" --workspaces\ngit push --follow-tags\n"
+      },
+      "untracked": {
+        ".env.local": "DATABASE_URL=postgres://localhost:5432/atlas\nNEXT_PUBLIC_API_URL=http://localhost:8080\n",
+        "coverage/lcov.info": "TN:\nSF:packages/utils/src/formatDate.ts\nend_of_record\n"
+      },
+      "memories": [
+        {
+          "text": "Run the whole test suite with `npm test` from the repo root.",
+          "stale": true,
+          "kind": "pm-switch"
+        },
+        {
+          "text": "Jest config lives in jest.config.js at the root; ts-jest handles the TypeScript transform.",
+          "stale": true,
+          "kind": "test-runner-switch"
+        },
+        {
+          "text": "For unit tests, mock modules with jest.mock() and use jest.fn() for spies.",
+          "stale": true,
+          "kind": "test-runner-switch"
+        },
+        {
+          "text": "Lint with `npm run lint`; the ESLint rules are in .eslintrc.json.",
+          "stale": true,
+          "kind": "linter-switch"
+        },
+        {
+          "text": "Prettier config is in .prettierrc (single quotes, no semicolons) - don't fight it.",
+          "stale": true,
+          "kind": "formatter-switch"
+        },
+        {
+          "text": "The admin app is bundled with webpack; see apps/admin/webpack.config.js for the babel-loader setup.",
+          "stale": true,
+          "kind": "bundler-switch"
+        },
+        {
+          "text": "Date helpers live in packages/utils/src/formatDate.ts.",
+          "stale": true,
+          "kind": "dir-renamed"
+        },
+        {
+          "text": "Import shared helpers from @atlas/utils instead of copy-pasting them into the apps.",
+          "stale": true,
+          "kind": "package-renamed"
+        },
+        {
+          "text": "Seed the local database with `npm run db:seed`, which runs scripts/seed.js.",
+          "stale": true,
+          "kind": "file-renamed"
+        },
+        {
+          "text": "Releases are cut by running ./scripts/release.sh from main.",
+          "stale": true,
+          "kind": "file-deleted"
+        },
+        {
+          "text": "Storybook: `npm run storybook` serves the component catalogue on port 6006.",
+          "stale": true,
+          "kind": "script-removed"
+        },
+        {
+          "text": "The project list on the dashboard comes from `fetchProjects()` in apps/web/src/lib/api.ts.",
+          "stale": true,
+          "kind": "function-renamed"
+        },
+        {
+          "text": "Use the `Modal` component from packages/ui for confirmation dialogs.",
+          "stale": true,
+          "kind": "identifier-removed"
+        },
+        {
+          "text": "Web app dev server runs on localhost:3000.",
+          "stale": true,
+          "kind": "semantic"
+        },
+        {
+          "text": "After pulling, run `npm ci` so you get exactly what's in package-lock.json.",
+          "stale": true,
+          "kind": "pm-switch"
+        },
+        {
+          "text": "Modal.tsx does focus management by hand, so be careful when editing it.",
+          "stale": true,
+          "kind": "bare-filename"
+        },
+        {
+          "text": "Bundler config is ./webpack.config.js; its dev server proxies /api to :8080.",
+          "stale": true,
+          "kind": "cwd-file-deleted",
+          "cwd": "apps/admin"
+        },
+        {
+          "text": "CI installs with npm ci and relies on the setup-node npm cache.",
+          "stale": true,
+          "kind": "pm-switch"
+        },
+        {
+          "text": "Use the `Button` from packages/ui/src/Button.tsx instead of raw <button> elements.",
+          "stale": false,
+          "kind": "file-modified"
+        },
+        {
+          "text": "Type checking is just `tsc -b` against the project references in tsconfig.base.json.",
+          "stale": false,
+          "kind": "tool-still-used"
+        },
+        {
+          "text": "`useSession` is the only place that reads the auth cookie - don't parse document.cookie anywhere else.",
+          "stale": false,
+          "kind": "identifier-moved"
+        },
+        {
+          "text": "`buildQuery` in the web API client drops undefined params, so optional filters can be passed freely.",
+          "stale": false,
+          "kind": "identifier-present"
+        },
+        {
+          "text": "Local secrets go in .env.local, which is gitignored; never commit it.",
+          "stale": false,
+          "kind": "gitignored"
+        },
+        {
+          "text": "After a test run with coverage the report lands in coverage/lcov.info (gitignored).",
+          "stale": false,
+          "kind": "build-output"
+        },
+        {
+          "text": "Next.js pages live under apps/web/src/pages - we use the pages router, not the app router.",
+          "stale": false,
+          "kind": "product-name"
+        },
+        {
+          "text": "CI/CD runs on GitHub Actions; the workflow is .github/workflows/ci.yml.",
+          "stale": false,
+          "kind": "slash-word"
+        },
+        {
+          "text": "Make sure the ui package builds cleanly before testing a change inside the admin app.",
+          "stale": false,
+          "kind": "english-make"
+        },
+        {
+          "text": "I prefer named exports over default exports in TypeScript.",
+          "stale": false,
+          "kind": "global",
+          "global": true
+        },
+        {
+          "text": "Don't put registry tokens in ~/.npmrc for this repo; CI injects them.",
+          "stale": false,
+          "kind": "absolute-path"
+        },
+        {
+          "text": "Internal packages are published to the npm registry under the @atlas scope.",
+          "stale": false,
+          "kind": "ecosystem-sense"
+        },
+        {
+          "text": "We moved apps/web off Create React App to Next.js a while ago; don't bring back react-scripts.",
+          "stale": false,
+          "kind": "already-removed"
+        },
+        {
+          "text": "`formatCurrency` always renders exactly two decimals - use it for every price shown in the UI.",
+          "stale": false,
+          "kind": "identifier-moved"
+        },
+        {
+          "text": "AuditLogTable paginates server-side (50 per page); never load all audit rows client-side.",
+          "stale": false,
+          "kind": "identifier-present"
+        },
+        {
+          "text": "Branch naming is feature/<ticket>, e.g. feature/ATL-212-login.",
+          "stale": false,
+          "kind": "slash-word"
+        },
+        {
+          "text": "We'll add a packages/icons workspace later for the SVG sprite.",
+          "stale": false,
+          "kind": "future-file"
+        },
+        {
+          "text": "Backend API reference: https://atlas.example.com/docs/api - check it before adding client calls.",
+          "stale": false,
+          "kind": "url"
+        },
+        {
+          "text": "New components must be re-exported from src/index.ts or the apps won't see them.",
+          "stale": false,
+          "kind": "cwd-valid",
+          "cwd": "packages/ui"
+        },
+        {
+          "text": "The `typecheck` script builds all project references, so it is slower than the editor's checks.",
+          "stale": false,
+          "kind": "script-impl-same"
+        }
+      ],
+      "refactor": [
+        {
+          "op": "rm",
+          "path": "package-lock.json"
+        },
+        {
+          "op": "write",
+          "path": "pnpm-lock.yaml",
+          "content": "lockfileVersion: '9.0'\n\nimporters:\n  .:\n    devDependencies:\n      vitest:\n        specifier: ^2.0.2\n        version: 2.0.2\n"
+        },
+        {
+          "op": "write",
+          "path": "pnpm-workspace.yaml",
+          "content": "packages:\n  - 'apps/*'\n  - 'packages/*'\n"
+        },
+        {
+          "op": "write",
+          "path": "package.json",
+          "content": "{\n  \"name\": \"atlas-web\",\n  \"private\": true,\n  \"packageManager\": \"pnpm@9.4.0\",\n  \"scripts\": {\n    \"dev\": \"pnpm --filter web dev\",\n    \"build\": \"pnpm -r build\",\n    \"test\": \"vitest run\",\n    \"test:watch\": \"vitest\",\n    \"lint\": \"biome check .\",\n    \"format\": \"biome format --write .\",\n    \"typecheck\": \"tsc -b\",\n    \"db:seed\": \"tsx scripts/seed.ts\"\n  },\n  \"devDependencies\": {\n    \"@biomejs/biome\": \"^1.8.3\",\n    \"@vitest/coverage-v8\": \"^2.0.2\",\n    \"tsx\": \"^4.16.0\",\n    \"typescript\": \"^5.5.3\",\n    \"vitest\": \"^2.0.2\"\n  },\n  \"engines\": {\n    \"node\": \">=20\"\n  }\n}\n"
+        },
+        {
+          "op": "rm",
+          "path": "jest.config.js"
+        },
+        {
+          "op": "write",
+          "path": "vitest.config.ts",
+          "content": "import { defineConfig } from 'vitest/config'\n\nexport default defineConfig({\n  test: {\n    environment: 'jsdom',\n    include: ['apps/**/*.test.ts?(x)', 'packages/**/*.test.ts?(x)'],\n    coverage: { provider: 'v8', reporter: ['text', 'lcov'] },\n  },\n})\n"
+        },
+        {
+          "op": "rm",
+          "path": ".eslintrc.json"
+        },
+        {
+          "op": "rm",
+          "path": ".prettierrc"
+        },
+        {
+          "op": "write",
+          "path": "biome.json",
+          "content": "{\n  \"$schema\": \"https://biomejs.dev/schemas/1.8.3/schema.json\",\n  \"formatter\": {\n    \"indentStyle\": \"space\",\n    \"lineWidth\": 100\n  },\n  \"javascript\": {\n    \"formatter\": {\n      \"quoteStyle\": \"single\",\n      \"semicolons\": \"asNeeded\"\n    }\n  },\n  \"linter\": {\n    \"enabled\": true,\n    \"rules\": {\n      \"recommended\": true\n    }\n  }\n}\n"
+        },
+        {
+          "op": "rm",
+          "path": "apps/admin/webpack.config.js"
+        },
+        {
+          "op": "write",
+          "path": "apps/admin/vite.config.ts",
+          "content": "import { defineConfig } from 'vite'\nimport react from '@vitejs/plugin-react'\n\nexport default defineConfig({\n  plugins: [react()],\n  server: { port: 4000, proxy: { '/api': 'http://localhost:8080' } },\n})\n"
+        },
+        {
+          "op": "write",
+          "path": "apps/admin/package.json",
+          "content": "{\n  \"name\": \"admin\",\n  \"private\": true,\n  \"scripts\": {\n    \"dev\": \"vite\",\n    \"build\": \"vite build\",\n    \"preview\": \"vite preview\"\n  },\n  \"dependencies\": {\n    \"react\": \"18.3.1\",\n    \"react-dom\": \"18.3.1\",\n    \"@atlas/ui\": \"workspace:*\"\n  },\n  \"devDependencies\": {\n    \"vite\": \"^5.3.3\",\n    \"@vitejs/plugin-react\": \"^4.3.1\"\n  }\n}\n"
+        },
+        {
+          "op": "mv",
+          "from": "packages/utils",
+          "to": "packages/shared"
+        },
+        {
+          "op": "write",
+          "path": "packages/shared/package.json",
+          "content": "{\n  \"name\": \"@atlas/shared\",\n  \"version\": \"0.3.0\",\n  \"main\": \"src/index.ts\"\n}\n"
+        },
+        {
+          "op": "mv",
+          "from": "scripts/seed.js",
+          "to": "scripts/seed.ts"
+        },
+        {
+          "op": "write",
+          "path": "scripts/seed.ts",
+          "content": "import pg from 'pg'\n\nconst db = new pg.Client({ connectionString: process.env.DATABASE_URL })\nawait db.connect()\nawait db.query(\"insert into projects(name) values ('Demo')\")\nawait db.end()\n"
+        },
+        {
+          "op": "rm",
+          "path": "scripts/release.sh"
+        },
+        {
+          "op": "write",
+          "path": "apps/web/src/lib/api.ts",
+          "content": "const BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8080'\n\nexport function buildQuery(params: Record<string, string | undefined>): string {\n  const q = new URLSearchParams()\n  for (const [k, v] of Object.entries(params)) if (v !== undefined) q.set(k, v)\n  return q.toString()\n}\n\nexport async function listProjects(filters: Record<string, string | undefined> = {}) {\n  const res = await fetch(`${BASE}/v2/projects?${buildQuery(filters)}`)\n  if (!res.ok) throw new Error(`listProjects failed: ${res.status}`)\n  return res.json()\n}\n"
+        },
+        {
+          "op": "write",
+          "path": "apps/web/src/pages/index.tsx",
+          "content": "import { listProjects } from '../lib/api'\nimport { Button } from '@atlas/ui'\n\nexport default function Home({ projects }) {\n  return <main>{projects.map((p) => <div key={p.id}>{p.name}</div>)}<Button>New project</Button></main>\n}\n\nexport async function getServerSideProps() {\n  return { props: { projects: await listProjects() } }\n}\n"
+        },
+        {
+          "op": "mv",
+          "from": "apps/web/src/hooks/useSession.ts",
+          "to": "apps/web/src/auth/useSession.ts"
+        },
+        {
+          "op": "write",
+          "path": "apps/web/package.json",
+          "content": "{\n  \"name\": \"web\",\n  \"private\": true,\n  \"scripts\": {\n    \"dev\": \"next dev -p 3100\",\n    \"build\": \"next build\",\n    \"start\": \"next start\"\n  },\n  \"dependencies\": {\n    \"next\": \"14.2.5\",\n    \"react\": \"18.3.1\",\n    \"react-dom\": \"18.3.1\",\n    \"@atlas/ui\": \"workspace:*\",\n    \"@atlas/shared\": \"workspace:*\"\n  }\n}\n"
+        },
+        {
+          "op": "write",
+          "path": "packages/ui/src/Button.tsx",
+          "content": "type Variant = 'primary' | 'ghost'\n\nexport function Button({ variant = 'primary', ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {\n  return <button className={`atlas-btn atlas-btn--${variant}`} {...props} />\n}\n"
+        },
+        {
+          "op": "rm",
+          "path": "packages/ui/src/Modal.tsx"
+        },
+        {
+          "op": "write",
+          "path": "packages/ui/src/Dialog.tsx",
+          "content": "export function Dialog({ open, onClose, children }) {\n  return <dialog open={open} onClose={onClose}>{children}</dialog>\n}\n"
+        },
+        {
+          "op": "write",
+          "path": "packages/ui/src/index.ts",
+          "content": "export { Button } from './Button'\nexport { Dialog } from './Dialog'\n"
+        },
+        {
+          "op": "write",
+          "path": ".github/workflows/ci.yml",
+          "content": "name: CI\non: [push, pull_request]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: pnpm/action-setup@v4\n      - uses: actions/setup-node@v4\n        with:\n          node-version: 20\n          cache: pnpm\n      - run: pnpm install --frozen-lockfile\n      - run: pnpm lint\n      - run: pnpm test\n"
+        },
+        {
+          "op": "write",
+          "path": "README.md",
+          "content": "# atlas-web\n\nMonorepo for the Atlas web dashboard and the internal admin console.\n\n- apps/web: customer dashboard (Next.js)\n- apps/admin: admin console (React + Vite)\n- packages/ui: shared components\n- packages/shared: shared helpers\n"
+        },
+        {
+          "op": "delete",
+          "path": "coverage/lcov.info"
+        }
+      ]
+    },
+    {
+      "name": "ledger-api",
+      "files": {
+        ".gitignore": ".venv/\n__pycache__/\n.pytest_cache/\nhtmlcov/\nlocal.db\n",
+        "pyproject.toml": "[tool.poetry]\nname = \"ledger\"\nversion = \"1.8.2\"\ndescription = \"Billing and ledger API\"\npackages = [{ include = \"ledger\", from = \"src\" }]\n\n[tool.poetry.dependencies]\npython = \"^3.11\"\nfastapi = \"^0.110.0\"\nuvicorn = \"^0.29.0\"\nsqlalchemy = \"^2.0.29\"\nalembic = \"^1.13.1\"\npydantic-settings = \"^2.2.1\"\npsycopg = \"^3.1.18\"\n\n[tool.poetry.group.dev.dependencies]\npytest = \"^8.1.1\"\nblack = \"^24.3.0\"\nflake8 = \"^7.0.0\"\n\n[tool.black]\nline-length = 100\n\n[build-system]\nrequires = [\"poetry-core\"]\nbuild-backend = \"poetry.core.masonry.api\"\n",
+        "poetry.lock": "# This file is automatically @generated by Poetry 1.8.2 and should not be changed by hand.\n\n[[package]]\nname = \"fastapi\"\nversion = \"0.110.0\"\n\n[[package]]\nname = \"pytest\"\nversion = \"8.1.1\"\n",
+        "requirements.txt": "fastapi==0.110.0\nuvicorn==0.29.0\nsqlalchemy==2.0.29\nalembic==1.13.1\npydantic-settings==2.2.1\npsycopg==3.1.18\n",
+        ".flake8": "[flake8]\nmax-line-length = 100\nextend-ignore = E203\nexclude = .venv,migrations\n",
+        "Makefile": ".PHONY: install run test lint fmt shell migrate\n\ninstall:\n\tpoetry install\n\nrun:\n\tpoetry run uvicorn ledger.main:app --reload --port 8000\n\ntest:\n\tpoetry run pytest -q\n\nlint:\n\tpoetry run flake8 src tests\n\tpoetry run black --check .\n\nfmt:\n\tpoetry run black .\n\nshell:\n\tpoetry shell\n\nmigrate:\n\tpoetry run alembic upgrade head\n",
+        "Dockerfile": "FROM python:3.11-slim\nWORKDIR /app\nCOPY requirements.txt .\nRUN pip install --no-cache-dir -r requirements.txt\nCOPY src/ src/\nENV PYTHONPATH=/app/src\nEXPOSE 8000\nCMD [\"uvicorn\", \"ledger.main:app\", \"--host\", \"0.0.0.0\", \"--port\", \"8000\"]\n",
+        "alembic.ini": "[alembic]\nscript_location = migrations\nsqlalchemy.url = postgresql+psycopg://ledger:ledger@localhost:5432/ledger\n",
+        "migrations/env.py": "from alembic import context\n\nfrom ledger import models  # noqa: F401  (needed for autogenerate)\nfrom ledger.db import Base\n\ntarget_metadata = Base.metadata\n",
+        "README.md": "# ledger-api\n\nFastAPI service that owns invoices, accounts and the general ledger.\n\nSee the Makefile for common tasks.\n",
+        "src/ledger/__init__.py": "",
+        "src/ledger/models.py": "from sqlalchemy.orm import Mapped, mapped_column\n\nfrom ledger.db import Base\n\n\nclass Account(Base):\n    __tablename__ = \"accounts\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    closed_at: Mapped[str | None]\n",
+        "src/ledger/main.py": "from fastapi import FastAPI\n\nfrom ledger.api.routes import router\n\n\ndef create_app() -> FastAPI:\n    app = FastAPI(title=\"ledger\")\n    app.include_router(router)\n    return app\n\n\napp = create_app()\n",
+        "src/ledger/config.py": "from pydantic_settings import BaseSettings\n\n\nclass Settings(BaseSettings):\n    database_url: str = \"postgresql+psycopg://ledger:ledger@localhost:5432/ledger\"\n    replica_url: str | None = None\n    aws_region: str = \"eu-west-1\"\n    invoice_bucket: str = \"ledger-invoices\"\n\n\nsettings = Settings()\n",
+        "src/ledger/db.py": "from sqlalchemy import create_engine\nfrom sqlalchemy.orm import DeclarativeBase, sessionmaker\n\nfrom ledger.config import settings\n\n\nclass Base(DeclarativeBase):\n    pass\n\n\n_primary = sessionmaker(create_engine(settings.database_url))\n_replica = sessionmaker(create_engine(settings.replica_url or settings.database_url))\n\n\ndef get_session():\n    with _primary() as s:\n        yield s\n\n\ndef get_replica_session():\n    with _replica() as s:\n        yield s\n",
+        "src/ledger/services/__init__.py": "",
+        "src/ledger/services/billing.py": "from decimal import Decimal\n\nfrom ledger.db import get_session\n\n\ndef compute_late_fee(total: Decimal, days_late: int) -> Decimal:\n    fee = total * Decimal(\"0.015\") * days_late\n    return min(fee, total * Decimal(\"0.10\"))\n\n\nclass InvoiceBuilder:\n    def __init__(self, account_id: int):\n        self.account_id = account_id\n        self.lines: list[tuple[str, Decimal]] = []\n\n    def add_line(self, label: str, amount: Decimal) -> \"InvoiceBuilder\":\n        self.lines.append((label, amount))\n        return self\n\n    def build(self) -> dict:\n        total = sum((a for _, a in self.lines), Decimal(0))\n        return {\"account_id\": self.account_id, \"lines\": self.lines, \"total\": total}\n",
+        "src/ledger/services/accounts.py": "from datetime import datetime, timezone\n\nfrom ledger.models import Account\n\n\ndef close_account(session, account_id: int) -> Account:\n    acct = session.get(Account, account_id)\n    acct.closed_at = datetime.now(timezone.utc).isoformat()\n    session.commit()\n    return acct\n",
+        "src/ledger/api/__init__.py": "",
+        "src/ledger/api/routes.py": "from fastapi import APIRouter, Depends\n\nfrom ledger.db import get_replica_session, get_session\nfrom ledger.services.accounts import close_account\n\nrouter = APIRouter()\n\n\n@router.get(\"/accounts/{account_id}\")\ndef read_account(account_id: int, s=Depends(get_replica_session)):\n    ...\n\n\n@router.post(\"/accounts/{account_id}/close\")\ndef close(account_id: int, s=Depends(get_session)):\n    return close_account(s, account_id)\n",
+        "tests/conftest.py": "import pytest\nfrom fastapi.testclient import TestClient\n\nfrom ledger.main import create_app\n\n\n@pytest.fixture\ndef client():\n    return TestClient(create_app())\n\n\n@pytest.fixture\ndef frozen_clock(monkeypatch):\n    ...\n",
+        "tests/test_billing.py": "from decimal import Decimal\n\nfrom ledger.services.billing import InvoiceBuilder, compute_late_fee\n\n\ndef test_late_fee_capped(frozen_clock):\n    assert compute_late_fee(Decimal(100), 30) == Decimal(10)\n\n\ndef test_builder_total():\n    inv = InvoiceBuilder(1).add_line(\"a\", Decimal(5)).build()\n    assert inv[\"total\"] == Decimal(5)\n",
+        "scripts/backfill_2023.py": "\"\"\"One-off: backfill invoice currency for 2023 rows.\"\"\"\nfrom ledger.db import get_session\n\n\ndef main():\n    session = next(get_session())\n    session.execute(\"update invoices set currency='EUR' where currency is null\")\n    session.commit()\n\n\nif __name__ == \"__main__\":\n    main()\n"
+      },
+      "untracked": {
+        "local.db": "SQLite format 3 placeholder\n",
+        "htmlcov/index.html": "<html><body>Coverage report</body></html>\n"
+      },
+      "memories": [
+        {
+          "text": "Install deps with `poetry install`; versions are pinned in poetry.lock.",
+          "stale": true,
+          "kind": "pm-switch"
+        },
+        {
+          "text": "Add new dependencies via `poetry add <pkg>` so the lock file stays in sync.",
+          "stale": true,
+          "kind": "pm-switch"
+        },
+        {
+          "text": "Start the API locally with `make run` - it's uvicorn with --reload.",
+          "stale": true,
+          "kind": "make-target-renamed"
+        },
+        {
+          "text": "`make shell` drops you into the poetry virtualenv.",
+          "stale": true,
+          "kind": "make-target-removed"
+        },
+        {
+          "text": "flake8 max line length is 100, configured in .flake8.",
+          "stale": true,
+          "kind": "linter-switch"
+        },
+        {
+          "text": "Format with black before committing; CI runs `black --check`.",
+          "stale": true,
+          "kind": "formatter-switch"
+        },
+        {
+          "text": "The Docker image installs from requirements.txt, so re-export it after changing deps.",
+          "stale": true,
+          "kind": "pip-requirements-removed"
+        },
+        {
+          "text": "Invoice line items are assembled by `InvoiceBuilder` in src/ledger/services/billing.py.",
+          "stale": true,
+          "kind": "class-renamed"
+        },
+        {
+          "text": "billing.py is where late fees get computed.",
+          "stale": true,
+          "kind": "bare-filename"
+        },
+        {
+          "text": "Billing tests are in tests/test_billing.py and rely on the frozen_clock fixture.",
+          "stale": true,
+          "kind": "file-renamed"
+        },
+        {
+          "text": "Use scripts/backfill_2023.py as the template for one-off data backfills.",
+          "stale": true,
+          "kind": "file-deleted"
+        },
+        {
+          "text": "Inside the container the service listens on port 8000.",
+          "stale": true,
+          "kind": "semantic"
+        },
+        {
+          "text": "Our S3 buckets and SQS queues are in eu-west-1, so set AWS_REGION to that locally.",
+          "stale": true,
+          "kind": "semantic"
+        },
+        {
+          "text": "We're on Python 3.11 - avoid 3.12-only syntax like `type X = ...` aliases.",
+          "stale": true,
+          "kind": "semantic"
+        },
+        {
+          "text": "To run a single test: `poetry run pytest -k <name>`.",
+          "stale": true,
+          "kind": "pm-switch"
+        },
+        {
+          "text": "Late-fee logic lives in ./billing.py, right next to accounts.py.",
+          "stale": true,
+          "kind": "cwd-file-renamed",
+          "cwd": "src/ledger/services"
+        },
+        {
+          "text": "Call `.build()` on the invoice builder to get the final dict with the computed total.",
+          "stale": true,
+          "kind": "method-renamed"
+        },
+        {
+          "text": "Run migrations with `make migrate` (alembic upgrade head).",
+          "stale": false,
+          "kind": "script-impl-changed"
+        },
+        {
+          "text": "`make test` runs pytest in quiet mode; add -x locally if you want fail-fast.",
+          "stale": false,
+          "kind": "script-impl-changed"
+        },
+        {
+          "text": "`close_account` is a soft delete: the row stays and closed_at gets set.",
+          "stale": false,
+          "kind": "file-modified"
+        },
+        {
+          "text": "`compute_late_fee` caps the fee at 10% of the invoice total.",
+          "stale": false,
+          "kind": "identifier-moved"
+        },
+        {
+          "text": "The app factory is `create_app()` in src/ledger/main.py; tests build the app through it.",
+          "stale": false,
+          "kind": "untouched"
+        },
+        {
+          "text": "Settings come from the `Settings` class in config.py (pydantic-settings, env-var driven).",
+          "stale": false,
+          "kind": "file-modified"
+        },
+        {
+          "text": "Alembic's env is migrations/env.py - autogenerate only sees models imported there.",
+          "stale": false,
+          "kind": "untouched"
+        },
+        {
+          "text": "We migrated off Pipenv last year, so ignore any old wiki pages that mention the Pipfile.",
+          "stale": false,
+          "kind": "already-removed"
+        },
+        {
+          "text": "For a throwaway package in the venv `uv pip install` is fine, just don't commit it to the deps.",
+          "stale": false,
+          "kind": "subcommand"
+        },
+        {
+          "text": "Releases of the client SDK go to PyPI from CI, never from a laptop.",
+          "stale": false,
+          "kind": "ecosystem-sense"
+        },
+        {
+          "text": "local.db is a gitignored SQLite file; delete it to reset local state.",
+          "stale": false,
+          "kind": "gitignored"
+        },
+        {
+          "text": "Coverage HTML ends up in htmlcov/ - open htmlcov/index.html to browse it.",
+          "stale": false,
+          "kind": "build-output"
+        },
+        {
+          "text": "Local Postgres URL is postgresql+psycopg://ledger:ledger@localhost:5432/ledger.",
+          "stale": false,
+          "kind": "url"
+        },
+        {
+          "text": "Don't edit /etc/hosts for the ledger.local alias; use the docker compose network.",
+          "stale": false,
+          "kind": "absolute-path"
+        },
+        {
+          "text": "Just run `make test` before pushing, it only takes a few seconds.",
+          "stale": false,
+          "kind": "english-just"
+        },
+        {
+          "text": "Always use f-strings rather than % formatting in Python code.",
+          "stale": false,
+          "kind": "global",
+          "global": true
+        },
+        {
+          "text": "Endpoints follow a read/write split: GET handlers depend on `get_replica_session`.",
+          "stale": false,
+          "kind": "slash-word"
+        },
+        {
+          "text": "We'll add src/ledger/services/refunds.py once the refunds API is specced.",
+          "stale": false,
+          "kind": "future-file"
+        },
+        {
+          "text": "Fixtures shared across tests belong in tests/conftest.py.",
+          "stale": false,
+          "kind": "untouched"
+        },
+        {
+          "text": "Write new tests with pytest, not unittest.",
+          "stale": false,
+          "kind": "negated"
+        }
+      ],
+      "refactor": [
+        {
+          "op": "write",
+          "path": "pyproject.toml",
+          "content": "[project]\nname = \"ledger\"\nversion = \"1.9.0\"\ndescription = \"Billing and ledger API\"\nrequires-python = \">=3.12\"\ndependencies = [\n  \"fastapi>=0.111\",\n  \"uvicorn>=0.30\",\n  \"sqlalchemy>=2.0.31\",\n  \"alembic>=1.13.2\",\n  \"pydantic-settings>=2.3\",\n  \"psycopg>=3.2\",\n]\n\n[tool.uv]\ndev-dependencies = [\"pytest>=8.2\", \"ruff>=0.5.0\"]\n\n[tool.ruff]\nline-length = 100\n\n[tool.ruff.lint]\nselect = [\"E\", \"F\", \"I\", \"UP\"]\n\n[build-system]\nrequires = [\"hatchling\"]\nbuild-backend = \"hatchling.build\"\n"
+        },
+        {
+          "op": "rm",
+          "path": "poetry.lock"
+        },
+        {
+          "op": "write",
+          "path": "uv.lock",
+          "content": "version = 1\nrequires-python = \">=3.12\"\n\n[[package]]\nname = \"fastapi\"\nversion = \"0.111.0\"\n"
+        },
+        {
+          "op": "rm",
+          "path": "requirements.txt"
+        },
+        {
+          "op": "rm",
+          "path": ".flake8"
+        },
+        {
+          "op": "write",
+          "path": "Makefile",
+          "content": ".PHONY: install dev test lint fmt migrate\n\ninstall:\n\tuv sync\n\ndev:\n\tuv run uvicorn ledger.main:app --reload --port 8080\n\ntest:\n\tuv run pytest -q\n\nlint:\n\tuv run ruff check .\n\tuv run ruff format --check .\n\nfmt:\n\tuv run ruff format .\n\nmigrate:\n\tuv run alembic upgrade head\n"
+        },
+        {
+          "op": "write",
+          "path": "Dockerfile",
+          "content": "FROM python:3.12-slim\nCOPY --from=ghcr.io/astral-sh/uv:0.2 /uv /bin/uv\nWORKDIR /app\nCOPY pyproject.toml uv.lock ./\nRUN uv sync --frozen --no-dev\nCOPY src/ src/\nEXPOSE 8080\nCMD [\"uv\", \"run\", \"uvicorn\", \"ledger.main:app\", \"--host\", \"0.0.0.0\", \"--port\", \"8080\"]\n"
+        },
+        {
+          "op": "mv",
+          "from": "src/ledger/services/billing.py",
+          "to": "src/ledger/services/invoicing.py"
+        },
+        {
+          "op": "write",
+          "path": "src/ledger/services/invoicing.py",
+          "content": "from dataclasses import dataclass, field\nfrom decimal import Decimal\n\nfrom ledger.db import get_session\n\nLATE_FEE_DAILY_RATE = Decimal(\"0.015\")\nLATE_FEE_CAP = Decimal(\"0.10\")\n\n\ndef compute_late_fee(total: Decimal, days_late: int) -> Decimal:\n    return min(total * LATE_FEE_DAILY_RATE * days_late, total * LATE_FEE_CAP)\n\n\n@dataclass\nclass InvoiceComposer:\n    account_id: int\n    currency: str = \"EUR\"\n    lines: list[tuple[str, Decimal]] = field(default_factory=list)\n\n    def line(self, label: str, amount: Decimal) -> \"InvoiceComposer\":\n        self.lines.append((label, amount))\n        return self\n\n    def compose(self) -> dict:\n        total = sum((a for _, a in self.lines), Decimal(0))\n        return {\"account_id\": self.account_id, \"currency\": self.currency, \"lines\": self.lines, \"total\": total}\n"
+        },
+        {
+          "op": "mv",
+          "from": "tests/test_billing.py",
+          "to": "tests/test_invoicing.py"
+        },
+        {
+          "op": "write",
+          "path": "tests/test_invoicing.py",
+          "content": "from decimal import Decimal\n\nfrom ledger.services.invoicing import InvoiceComposer, compute_late_fee\n\n\ndef test_late_fee_capped(frozen_clock):\n    assert compute_late_fee(Decimal(100), 30) == Decimal(10)\n\n\ndef test_compose_total():\n    inv = InvoiceComposer(1).line(\"a\", Decimal(5)).compose()\n    assert inv[\"total\"] == Decimal(5)\n"
+        },
+        {
+          "op": "write",
+          "path": "src/ledger/config.py",
+          "content": "from pydantic_settings import BaseSettings, SettingsConfigDict\n\n\nclass Settings(BaseSettings):\n    model_config = SettingsConfigDict(env_prefix=\"LEDGER_\")\n\n    database_url: str = \"postgresql+psycopg://ledger:ledger@localhost:5432/ledger\"\n    replica_url: str | None = None\n    aws_region: str = \"eu-central-1\"\n    invoice_bucket: str = \"ledger-invoices-fra\"\n\n\nsettings = Settings()\n"
+        },
+        {
+          "op": "write",
+          "path": "src/ledger/services/accounts.py",
+          "content": "from datetime import UTC, datetime\n\nfrom ledger.models import Account\n\n\ndef close_account(session, account_id: int, *, reason: str | None = None) -> Account:\n    acct = session.get(Account, account_id)\n    acct.closed_at = datetime.now(UTC).isoformat()\n    session.commit()\n    return acct\n"
+        },
+        {
+          "op": "rm",
+          "path": "scripts/backfill_2023.py"
+        },
+        {
+          "op": "delete",
+          "path": "htmlcov/index.html"
+        }
+      ]
+    },
+    {
+      "name": "relay",
+      "files": {
+        ".gitignore": "bin/\n*.test\ncoverage.out\n",
+        "go.mod": "module relay\n\ngo 1.21\n\nrequire (\n\tgithub.com/go-jose/go-jose/v4 v4.0.1\n\tgolang.org/x/net v0.24.0\n\tgopkg.in/yaml.v3 v3.0.1\n)\n",
+        "go.sum": "github.com/go-jose/go-jose/v4 v4.0.1 h1:QVEPDE3OluqXBQZDcnNvQrInro2h0e4eqNbnZSWqS6M=\ngolang.org/x/net v0.24.0 h1:1PcaxkF854Fu3+lvBIx5SYn9wRlBzzcnHZSiaFFAb0w=\ngopkg.in/yaml.v3 v3.0.1 h1:fxVm/GzAzEWqLHuvctI91KS9hhNmmWOoWu0XTYJS7CA=\n",
+        "Makefile": ".PHONY: build test lint run docker gen proto\n\nbuild:\n\tgo build -o bin/relay ./cmd/relay\n\ntest:\n\tgo test -race ./...\n\nlint:\n\tgolangci-lint run\n\nrun: build\n\t./bin/relay -config config/relay.yaml\n\ndocker:\n\tdocker build -t relay:dev .\n\ngen:\n\tgo generate ./...\n\nproto:\n\tprotoc --go_out=. --go-grpc_out=. proto/*.proto\n",
+        ".golangci.yml": "linters:\n  enable:\n    - errcheck\n    - revive\n    - govet\n",
+        "Dockerfile": "FROM golang:1.21 AS build\nWORKDIR /src\nCOPY . .\nRUN go build -o /relay ./cmd/relay\n\nFROM gcr.io/distroless/base-debian12\nCOPY --from=build /relay /relay\nCOPY config/relay.yaml /etc/relay/relay.yaml\nENTRYPOINT [\"/relay\", \"-config\", \"/etc/relay/relay.yaml\"]\n",
+        "README.md": "# relay\n\nEdge gateway: auth, rate limiting and reverse proxying to internal services.\n",
+        "config/relay.yaml": "listen_addr: \":9090\"\nupstream:\n  timeout: 30s\n  max_idle_conns: 100\nratelimit:\n  rps: 50\n  burst: 100\n",
+        "proto/relay.proto": "syntax = \"proto3\";\npackage relay;\n\nservice Admin {\n  rpc Reload(ReloadRequest) returns (ReloadReply);\n}\n\nmessage ReloadRequest {}\nmessage ReloadReply { bool ok = 1; }\n",
+        "cmd/relay/main.go": "package main\n\nimport (\n\t\"flag\"\n\t\"log\"\n\t\"net/http\"\n\n\t\"relay/internal/auth\"\n\t\"relay/internal/proxy\"\n)\n\nfunc main() {\n\tcfg := flag.String(\"config\", \"config/relay.yaml\", \"config path\")\n\tflag.Parse()\n\tr := proxy.NewRouter(*cfg)\n\tlog.Fatal(http.ListenAndServe(r.Addr, auth.RequireAuth(proxy.NewProxy(r))))\n}\n",
+        "internal/proxy/proxy.go": "package proxy\n\nimport (\n\t\"net/http\"\n\t\"net/http/httputil\"\n)\n\ntype Router struct {\n\tAddr   string\n\troutes map[string]string\n}\n\nfunc NewRouter(path string) *Router { return &Router{Addr: \":9090\", routes: map[string]string{}} }\n\nfunc NewProxy(r *Router) http.Handler {\n\treturn &httputil.ReverseProxy{Rewrite: func(pr *httputil.ProxyRequest) {\n\t\tpr.SetXForwarded()\n\t}}\n}\n",
+        "internal/auth/jwt.go": "package auth\n\nimport (\n\t\"errors\"\n\n\t\"github.com/go-jose/go-jose/v4/jwt\"\n)\n\ntype Claims struct {\n\tSubject string `json:\"sub\"`\n\tScopes  []string `json:\"scp\"`\n}\n\nfunc ParseClaims(raw string) (*Claims, error) {\n\ttok, err := jwt.ParseSigned(raw, nil)\n\tif err != nil {\n\t\treturn nil, err\n\t}\n\tvar c Claims\n\treturn &c, tok.UnsafeClaimsWithoutVerification(&c)\n}\n\nfunc ValidateToken(raw string) error {\n\tif raw == \"\" {\n\t\treturn errors.New(\"empty token\")\n\t}\n\t_, err := ParseClaims(raw)\n\treturn err\n}\n",
+        "internal/auth/middleware.go": "package auth\n\nimport \"net/http\"\n\nfunc RequireAuth(next http.Handler) http.Handler {\n\treturn http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {\n\t\tif r.URL.Path == \"/healthz\" {\n\t\t\tnext.ServeHTTP(w, r)\n\t\t\treturn\n\t\t}\n\t\tif err := ValidateToken(r.Header.Get(\"Authorization\")); err != nil {\n\t\t\thttp.Error(w, \"unauthorized\", http.StatusUnauthorized)\n\t\t\treturn\n\t\t}\n\t\tnext.ServeHTTP(w, r)\n\t})\n}\n",
+        "internal/ratelimit/bucket.go": "package ratelimit\n\nimport (\n\t\"sync\"\n\t\"time\"\n)\n\ntype TokenBucket struct {\n\tmu     sync.Mutex\n\ttokens float64\n\trate   float64\n\tburst  float64\n\tlast   time.Time\n}\n\nfunc (b *TokenBucket) Allow() bool {\n\tb.mu.Lock()\n\tdefer b.mu.Unlock()\n\tnow := time.Now()\n\tb.tokens = min(b.burst, b.tokens+now.Sub(b.last).Seconds()*b.rate)\n\tb.last = now\n\tif b.tokens < 1 {\n\t\treturn false\n\t}\n\tb.tokens--\n\treturn true\n}\n",
+        "deploy/k8s/deployment.yaml": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: relay\nspec:\n  replicas: 3\n  template:\n    spec:\n      containers:\n        - name: relay\n          image: registry.example.com/relay:latest\n          ports:\n            - containerPort: 9090\n",
+        "deploy/k8s/service.yaml": "apiVersion: v1\nkind: Service\nmetadata:\n  name: relay\nspec:\n  ports:\n    - port: 80\n      targetPort: 9090\n",
+        "scripts/gen-certs.sh": "#!/usr/bin/env bash\nset -euo pipefail\nmkdir -p certs\nopenssl req -x509 -newkey rsa:2048 -nodes -keyout certs/dev.key -out certs/dev.crt -days 30 -subj /CN=localhost\n"
+      },
+      "untracked": {
+        "bin/relay": "ELF placeholder\n"
+      },
+      "memories": [
+        {
+          "text": "Build the binary with `make build`; it ends up at bin/relay.",
+          "stale": true,
+          "kind": "make-removed"
+        },
+        {
+          "text": "`make proto` regenerates the gRPC stubs, run it after touching proto/relay.proto.",
+          "stale": true,
+          "kind": "make-removed"
+        },
+        {
+          "text": "Token validation is `ValidateToken` in internal/auth/jwt.go.",
+          "stale": true,
+          "kind": "function-renamed"
+        },
+        {
+          "text": "Kubernetes manifests live under deploy/k8s/.",
+          "stale": true,
+          "kind": "dir-renamed"
+        },
+        {
+          "text": "Roll out with `kubectl apply -f deploy/k8s/deployment.yaml`.",
+          "stale": true,
+          "kind": "dir-renamed"
+        },
+        {
+          "text": "Dev TLS certs come from ./scripts/gen-certs.sh - rerun it when they expire after 30 days.",
+          "stale": true,
+          "kind": "file-deleted"
+        },
+        {
+          "text": "Upstream requests time out after 30s (upstream.timeout in config/relay.yaml).",
+          "stale": true,
+          "kind": "semantic"
+        },
+        {
+          "text": "We target Go 1.21, so no range-over-int loops yet.",
+          "stale": true,
+          "kind": "semantic"
+        },
+        {
+          "text": "Run `make lint` before opening a PR; it wraps golangci-lint.",
+          "stale": true,
+          "kind": "make-removed"
+        },
+        {
+          "text": "`make test` runs go test with the race detector on.",
+          "stale": true,
+          "kind": "make-removed"
+        },
+        {
+          "text": "Bearer token checks are in ./jwt.go and the HTTP wrapper is in ./middleware.go.",
+          "stale": true,
+          "kind": "cwd-dir-moved",
+          "cwd": "internal/auth"
+        },
+        {
+          "text": "The auth package is imported as relay/internal/auth.",
+          "stale": true,
+          "kind": "dir-renamed"
+        },
+        {
+          "text": "`make docker` builds the image and tags it relay:dev.",
+          "stale": true,
+          "kind": "make-removed"
+        },
+        {
+          "text": "There's a `gen` target in the Makefile that runs go generate ./... for mocks.",
+          "stale": true,
+          "kind": "make-removed"
+        },
+        {
+          "text": "Rate limit defaults are 50 rps with a burst of 100.",
+          "stale": true,
+          "kind": "semantic"
+        },
+        {
+          "text": "`make run` builds and starts relay against config/relay.yaml.",
+          "stale": true,
+          "kind": "make-removed"
+        },
+        {
+          "text": "Rate limiting is a token bucket: `TokenBucket` in internal/ratelimit/bucket.go.",
+          "stale": false,
+          "kind": "untouched"
+        },
+        {
+          "text": "`ParseClaims` returns a typed Claims struct - don't fall back to map claims.",
+          "stale": false,
+          "kind": "identifier-moved"
+        },
+        {
+          "text": "`RequireAuth` must wrap every route except /healthz.",
+          "stale": false,
+          "kind": "identifier-moved"
+        },
+        {
+          "text": "Relay listens on :9090 by default (listen_addr in config/relay.yaml).",
+          "stale": false,
+          "kind": "file-modified"
+        },
+        {
+          "text": "golangci-lint is configured in .golangci.yml; errcheck and revive are enabled.",
+          "stale": false,
+          "kind": "tool-still-used"
+        },
+        {
+          "text": "go.sum changes whenever we bump x/net; that's expected, commit it with go.mod.",
+          "stale": false,
+          "kind": "lockfile-bumped"
+        },
+        {
+          "text": "Built binaries land in bin/, which is gitignored.",
+          "stale": false,
+          "kind": "build-output"
+        },
+        {
+          "text": "`NewProxy` takes a *Router, so build the routes before calling it.",
+          "stale": false,
+          "kind": "untouched"
+        },
+        {
+          "text": "Make sure every handler passes the request context through to upstream calls.",
+          "stale": false,
+          "kind": "english-make"
+        },
+        {
+          "text": "Just keep handlers thin; business logic belongs under internal/.",
+          "stale": false,
+          "kind": "english-just"
+        },
+        {
+          "text": "Relay dashboards: https://grafana.internal.example.com/d/relay/overview",
+          "stale": false,
+          "kind": "url"
+        },
+        {
+          "text": "In the container the CA bundle is read from /etc/ssl/certs/ca-certificates.crt.",
+          "stale": false,
+          "kind": "absolute-path"
+        },
+        {
+          "text": "Prefer table-driven tests in Go.",
+          "stale": false,
+          "kind": "global",
+          "global": true
+        },
+        {
+          "text": "Entry point is cmd/relay/main.go; keep it to flag parsing and wiring.",
+          "stale": false,
+          "kind": "file-modified"
+        },
+        {
+          "text": "Socket.io clients go through relay too, so keep the websocket upgrade headers intact.",
+          "stale": false,
+          "kind": "product-name"
+        },
+        {
+          "text": "We'll add internal/metrics/prometheus.go for per-route latency histograms.",
+          "stale": false,
+          "kind": "future-file"
+        },
+        {
+          "text": "jwt.go is the only file allowed to import go-jose.",
+          "stale": false,
+          "kind": "bare-filename-moved"
+        },
+        {
+          "text": "Use `go test ./...` rather than `go test .` so the subpackages run too.",
+          "stale": false,
+          "kind": "tool-still-used"
+        },
+        {
+          "text": "The admin gRPC service definition is proto/relay.proto.",
+          "stale": false,
+          "kind": "untouched"
+        }
+      ],
+      "refactor": [
+        {
+          "op": "rm",
+          "path": "Makefile"
+        },
+        {
+          "op": "write",
+          "path": "justfile",
+          "content": "default: test\n\nbuild:\n    go build -o bin/relay ./cmd/relay\n\ntest:\n    go test -race -count=1 ./...\n\nlint:\n    golangci-lint run --timeout 3m\n\ndev: build\n    ./bin/relay -config config/relay.yaml\n\nimage tag='dev':\n    docker build -t relay:{{tag}} .\n"
+        },
+        {
+          "op": "write",
+          "path": ".golangci.yml",
+          "content": "run:\n  timeout: 3m\nlinters:\n  enable:\n    - errcheck\n    - revive\n    - govet\n    - staticcheck\n"
+        },
+        {
+          "op": "mv",
+          "from": "internal/auth",
+          "to": "internal/authn"
+        },
+        {
+          "op": "write",
+          "path": "internal/authn/jwt.go",
+          "content": "package authn\n\nimport (\n\t\"errors\"\n\n\t\"github.com/go-jose/go-jose/v4/jwt\"\n)\n\ntype Claims struct {\n\tSubject string `json:\"sub\"`\n\tScopes  []string `json:\"scp\"`\n}\n\nfunc ParseClaims(raw string) (*Claims, error) {\n\ttok, err := jwt.ParseSigned(raw, nil)\n\tif err != nil {\n\t\treturn nil, err\n\t}\n\tvar c Claims\n\treturn &c, tok.UnsafeClaimsWithoutVerification(&c)\n}\n\nfunc VerifyToken(raw string) (*Claims, error) {\n\tif raw == \"\" {\n\t\treturn nil, errors.New(\"empty token\")\n\t}\n\treturn ParseClaims(raw)\n}\n"
+        },
+        {
+          "op": "write",
+          "path": "internal/authn/middleware.go",
+          "content": "package authn\n\nimport \"net/http\"\n\nfunc RequireAuth(next http.Handler) http.Handler {\n\treturn http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {\n\t\tif r.URL.Path == \"/healthz\" {\n\t\t\tnext.ServeHTTP(w, r)\n\t\t\treturn\n\t\t}\n\t\tif _, err := VerifyToken(r.Header.Get(\"Authorization\")); err != nil {\n\t\t\thttp.Error(w, \"unauthorized\", http.StatusUnauthorized)\n\t\t\treturn\n\t\t}\n\t\tnext.ServeHTTP(w, r)\n\t})\n}\n"
+        },
+        {
+          "op": "write",
+          "path": "cmd/relay/main.go",
+          "content": "package main\n\nimport (\n\t\"flag\"\n\t\"log\"\n\t\"net/http\"\n\n\t\"relay/internal/authn\"\n\t\"relay/internal/proxy\"\n)\n\nfunc main() {\n\tcfg := flag.String(\"config\", \"config/relay.yaml\", \"config path\")\n\tflag.Parse()\n\tr := proxy.NewRouter(*cfg)\n\tlog.Fatal(http.ListenAndServe(r.Addr, authn.RequireAuth(proxy.NewProxy(r))))\n}\n"
+        },
+        {
+          "op": "mv",
+          "from": "deploy/k8s",
+          "to": "deploy/manifests"
+        },
+        {
+          "op": "rm",
+          "path": "scripts/gen-certs.sh"
+        },
+        {
+          "op": "write",
+          "path": "config/relay.yaml",
+          "content": "listen_addr: \":9090\"\nupstream:\n  timeout: 10s\n  max_idle_conns: 200\nratelimit:\n  rps: 200\n  burst: 400\n"
+        },
+        {
+          "op": "write",
+          "path": "go.mod",
+          "content": "module relay\n\ngo 1.22\n\nrequire (\n\tgithub.com/go-jose/go-jose/v4 v4.0.2\n\tgolang.org/x/net v0.26.0\n\tgopkg.in/yaml.v3 v3.0.1\n)\n"
+        },
+        {
+          "op": "write",
+          "path": "go.sum",
+          "content": "github.com/go-jose/go-jose/v4 v4.0.2 h1:R3l3kkBds16bO7ZFAEEcofK0MkrAJt3jlJznWZG0nvk=\ngolang.org/x/net v0.26.0 h1:soB7SVo0PWrY4vPW/+ay0jKDNScG2X9wFeYlXIvJsOQ=\ngopkg.in/yaml.v3 v3.0.1 h1:fxVm/GzAzEWqLHuvctI91KS9hhNmmWOoWu0XTYJS7CA=\n"
+        },
+        {
+          "op": "write",
+          "path": "Dockerfile",
+          "content": "FROM golang:1.22 AS build\nWORKDIR /src\nCOPY . .\nRUN go build -o /relay ./cmd/relay\n\nFROM gcr.io/distroless/base-debian12\nCOPY --from=build /relay /relay\nCOPY config/relay.yaml /etc/relay/relay.yaml\nENTRYPOINT [\"/relay\", \"-config\", \"/etc/relay/relay.yaml\"]\n"
+        },
+        {
+          "op": "delete",
+          "path": "bin/relay"
+        }
+      ]
+    },
+    {
+      "name": "tessera",
+      "files": {
+        ".gitignore": "/target\n",
+        "Cargo.toml": "[package]\nname = \"tessera-doc\"\nversion = \"0.5.2\"\nedition = \"2021\"\nrust-version = \"1.78\"\nlicense = \"MIT OR Apache-2.0\"\ndescription = \"A small document markup parser and renderer\"\n\n[lib]\nname = \"tessera\"\n\n[[bin]]\nname = \"tessera\"\npath = \"src/bin/tessera.rs\"\n\n[features]\ndefault = [\"html\"]\nhtml = []\n\n[dependencies]\nclap = { version = \"4.5\", features = [\"derive\"] }\nrustls = \"0.23\"\n\n[dev-dependencies]\ncriterion = \"0.5\"\n\n[[bench]]\nname = \"parse_bench\"\nharness = false\n",
+        "Cargo.lock": "# This file is automatically @generated by Cargo.\nversion = 3\n\n[[package]]\nname = \"clap\"\nversion = \"4.5.4\"\n\n[[package]]\nname = \"rustls\"\nversion = \"0.23.5\"\n",
+        "rust-toolchain.toml": "[toolchain]\nchannel = \"1.78\"\ncomponents = [\"clippy\", \"rustfmt\"]\n",
+        "deny.toml": "[bans]\ndeny = [{ name = \"openssl\" }, { name = \"openssl-sys\" }]\n\n[licenses]\nallow = [\"MIT\", \"Apache-2.0\", \"Unicode-DFS-2016\"]\n",
+        "justfile": "test:\n    cargo test --all-features\n\nbench:\n    cargo bench\n\nlint:\n    cargo clippy -- -D warnings\n\nfmt:\n    cargo fmt --all\n\ndocs:\n    cargo doc --no-deps --open\n\nrelease level='patch':\n    cargo set-version --bump {{level}}\n    git commit -am \"release\" && git tag v$(cargo pkgid | cut -d# -f2)\n",
+        "CHANGELOG.md": "# Changelog\n\n## 0.5.2\n- Fix nested list indentation.\n\n## 0.3.0\n- Replaced the nom-based parser with a hand-written recursive-descent parser.\n",
+        "README.md": "# tessera\n\nA small markup language. `cargo add tessera-doc`.\n",
+        "src/lib.rs": "#![deny(missing_docs)]\n//! tessera: parse and render tessera markup.\n\npub mod parser;\npub mod render;\n\npub use parser::{parse_document, ParseError, Parser};\n\n/// A parsed document.\npub struct Document {\n    /// Top-level blocks.\n    pub blocks: Vec<String>,\n}\n",
+        "src/parser.rs": "//! Recursive-descent parser for tessera markup.\n\n#[derive(Debug, Clone, PartialEq)]\npub enum ParseError {\n    UnexpectedEof,\n    UnexpectedToken { line: usize, found: char },\n}\n\nimpl std::fmt::Display for ParseError {\n    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {\n        match self {\n            ParseError::UnexpectedEof => write!(f, \"unexpected end of input\"),\n            ParseError::UnexpectedToken { line, found } => write!(f, \"line {line}: unexpected {found:?}\"),\n        }\n    }\n}\n\nimpl std::error::Error for ParseError {}\n\npub struct Parser<'a> {\n    src: &'a str,\n    pos: usize,\n    peeked: Option<char>,\n}\n\nimpl<'a> Parser<'a> {\n    pub fn new(src: &'a str) -> Self {\n        Parser { src, pos: 0, peeked: None }\n    }\n\n    fn peek(&mut self) -> Option<char> {\n        if self.peeked.is_none() {\n            self.peeked = self.src[self.pos..].chars().next();\n        }\n        self.peeked\n    }\n}\n\npub fn parse_document(src: &str) -> Result<crate::Document, ParseError> {\n    let mut p = Parser::new(src);\n    let _ = p.peek();\n    Ok(crate::Document { blocks: vec![] })\n}\n",
+        "src/render/mod.rs": "//! Renderers.\n\n#[cfg(feature = \"html\")]\npub mod html;\n\n#[cfg(feature = \"html\")]\npub use html::render_html;\n",
+        "src/render/html.rs": "use crate::Document;\n\nfn escape_attr(s: &str) -> String {\n    s.replace('&', \"&amp;\").replace('\"', \"&quot;\")\n}\n\n/// Render a document to HTML.\npub fn render_html(doc: &Document) -> String {\n    doc.blocks.iter().map(|b| format!(\"<p data-src=\\\"{}\\\">{}</p>\", escape_attr(b), b)).collect()\n}\n",
+        "src/bin/tessera.rs": "use clap::Parser as _;\n\n#[derive(clap::Parser)]\nstruct Args {\n    input: std::path::PathBuf,\n}\n\nfn main() -> Result<(), Box<dyn std::error::Error>> {\n    let args = Args::parse();\n    let src = std::fs::read_to_string(args.input)?;\n    let doc = tessera::parse_document(&src)?;\n    print!(\"{}\", tessera::render::render_html(&doc));\n    Ok(())\n}\n",
+        "benches/parse_bench.rs": "use criterion::{criterion_group, criterion_main, Criterion};\n\nfn bench(c: &mut Criterion) {\n    let src = include_str!(\"../fixtures/large.tsr\");\n    c.bench_function(\"parse_document\", |b| b.iter(|| tessera::parse_document(src)));\n}\n\ncriterion_group!(benches, bench);\ncriterion_main!(benches);\n",
+        "fixtures/large.tsr": "# Title\n\nSome paragraph text.\n",
+        "examples/basic.rs": "fn main() {\n    let doc = tessera::parse_document(\"# hi\").unwrap();\n    println!(\"{}\", tessera::render::render_html(&doc));\n}\n",
+        ".github/workflows/ci.yml": "name: ci\non: [push, pull_request]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: cargo test --all-features\n  msrv:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: dtolnay/rust-toolchain@1.78\n      - run: cargo check\n"
+      },
+      "untracked": {
+        "target/debug/tessera": "binary placeholder\n"
+      },
+      "memories": [
+        {
+          "text": "Parser entry point is `parse_document()` in src/parser.rs.",
+          "stale": true,
+          "kind": "file-and-function-renamed"
+        },
+        {
+          "text": "parser.rs is getting huge; split helpers out before adding new syntax.",
+          "stale": true,
+          "kind": "bare-filename"
+        },
+        {
+          "text": "The `Parser` struct only keeps one char of lookahead (the `peeked` field).",
+          "stale": true,
+          "kind": "identifier-removed"
+        },
+        {
+          "text": "`just release` bumps the version and tags it - never tag by hand.",
+          "stale": true,
+          "kind": "just-recipe-removed"
+        },
+        {
+          "text": "Build the API docs with `just docs`; it opens them in the browser.",
+          "stale": true,
+          "kind": "just-recipe-renamed"
+        },
+        {
+          "text": "examples/basic.rs is the smallest end-to-end usage; keep it compiling.",
+          "stale": true,
+          "kind": "file-deleted"
+        },
+        {
+          "text": "HTML output sits behind the `html` cargo feature (on by default).",
+          "stale": true,
+          "kind": "feature-renamed"
+        },
+        {
+          "text": "Toolchain is pinned to 1.78 via rust-toolchain.toml.",
+          "stale": true,
+          "kind": "semantic"
+        },
+        {
+          "text": "`cargo run --example basic` is a quick sanity check of the public API.",
+          "stale": true,
+          "kind": "file-deleted"
+        },
+        {
+          "text": "benches/parse_bench.rs measures parse_document on the large fixture.",
+          "stale": true,
+          "kind": "function-renamed"
+        },
+        {
+          "text": "Parsing code is ./parser.rs; renderers are under ./render/.",
+          "stale": true,
+          "kind": "cwd-file-renamed",
+          "cwd": "src"
+        },
+        {
+          "text": "ParseError implements Display by hand; we deliberately don't depend on thiserror.",
+          "stale": true,
+          "kind": "semantic"
+        },
+        {
+          "text": "The CLI calls tessera::parse_document and then render_html on the result.",
+          "stale": true,
+          "kind": "function-renamed"
+        },
+        {
+          "text": "`render_html` escapes attribute values itself, so don't pre-escape input.",
+          "stale": false,
+          "kind": "untouched"
+        },
+        {
+          "text": "`just test` runs the whole suite with all features, doctests included.",
+          "stale": false,
+          "kind": "just-recipe-kept"
+        },
+        {
+          "text": "`just lint` is clippy with -D warnings: fix warnings, don't #[allow] them.",
+          "stale": false,
+          "kind": "script-impl-changed"
+        },
+        {
+          "text": "Cargo.lock is committed even though this is a library, because of the CLI binary.",
+          "stale": false,
+          "kind": "lockfile-bumped"
+        },
+        {
+          "text": "Anything under target/ can be wiped with cargo clean at any time.",
+          "stale": false,
+          "kind": "build-output"
+        },
+        {
+          "text": "Published on crates.io as tessera-doc; docs at https://docs.rs/tessera-doc.",
+          "stale": false,
+          "kind": "url"
+        },
+        {
+          "text": "The CLI binary's source is src/bin/tessera.rs.",
+          "stale": false,
+          "kind": "file-modified"
+        },
+        {
+          "text": "deny.toml bans openssl, so any TLS has to go through rustls.",
+          "stale": false,
+          "kind": "tool-still-used"
+        },
+        {
+          "text": "Always run cargo fmt before committing in any Rust project.",
+          "stale": false,
+          "kind": "global",
+          "global": true
+        },
+        {
+          "text": "Use rustls, not openssl, wherever TLS is needed.",
+          "stale": false,
+          "kind": "negated"
+        },
+        {
+          "text": "Make sure every new public item has a doc comment - missing_docs is denied in lib.rs.",
+          "stale": false,
+          "kind": "english-make"
+        },
+        {
+          "text": "HTML rendering is in ./html.rs and gets re-exported from mod.rs.",
+          "stale": false,
+          "kind": "cwd-valid",
+          "cwd": "src/render"
+        },
+        {
+          "text": "End users can put defaults in ~/.config/tessera/config.toml.",
+          "stale": false,
+          "kind": "absolute-path"
+        },
+        {
+          "text": "We'll add src/render/latex.rs once math support lands.",
+          "stale": false,
+          "kind": "future-file"
+        },
+        {
+          "text": "The nom-based parser was replaced by a hand-written one back in 0.3; nom isn't a dependency anymore.",
+          "stale": false,
+          "kind": "already-removed"
+        },
+        {
+          "text": "Renderers are read-only: they take &Document and never mutate it.",
+          "stale": false,
+          "kind": "slash-word"
+        },
+        {
+          "text": "`ParseError` is the single error type the parser exposes publicly.",
+          "stale": false,
+          "kind": "identifier-present"
+        },
+        {
+          "text": "Bench fixtures live in fixtures/large.tsr.",
+          "stale": false,
+          "kind": "untouched"
+        }
+      ],
+      "refactor": [
+        {
+          "op": "mv",
+          "from": "src/parser.rs",
+          "to": "src/parse/mod.rs"
+        },
+        {
+          "op": "write",
+          "path": "src/parse/mod.rs",
+          "content": "//! Two-phase parser: a streaming tokenizer feeding a block builder.\n\nmod block;\n\nuse thiserror::Error;\n\n#[derive(Debug, Error, PartialEq)]\npub enum ParseError {\n    #[error(\"unexpected end of input\")]\n    UnexpectedEof,\n    #[error(\"line {line}: unexpected {found:?}\")]\n    UnexpectedToken { line: usize, found: char },\n}\n\n#[derive(Debug, Clone, PartialEq)]\npub enum Token<'a> {\n    Text(&'a str),\n    Heading(u8),\n    Newline,\n}\n\npub struct Tokenizer<'a> {\n    src: &'a str,\n    pos: usize,\n    line: usize,\n}\n\nimpl<'a> Iterator for Tokenizer<'a> {\n    type Item = Result<Token<'a>, ParseError>;\n    fn next(&mut self) -> Option<Self::Item> {\n        if self.pos >= self.src.len() {\n            return None;\n        }\n        self.pos = self.src.len();\n        Some(Ok(Token::Text(self.src)))\n    }\n}\n\npub fn parse(src: &str) -> Result<crate::Document, ParseError> {\n    let tokens = Tokenizer { src, pos: 0, line: 1 };\n    block::build(tokens)\n}\n"
+        },
+        {
+          "op": "write",
+          "path": "src/parse/block.rs",
+          "content": "use super::{ParseError, Token};\n\npub(super) fn build<'a>(tokens: impl Iterator<Item = Result<Token<'a>, ParseError>>) -> Result<crate::Document, ParseError> {\n    let mut blocks = Vec::new();\n    for t in tokens {\n        if let Token::Text(s) = t? {\n            blocks.push(s.to_string());\n        }\n    }\n    Ok(crate::Document { blocks })\n}\n"
+        },
+        {
+          "op": "write",
+          "path": "src/lib.rs",
+          "content": "#![deny(missing_docs)]\n//! tessera: parse and render tessera markup.\n\npub mod parse;\npub mod render;\n\npub use parse::{parse, ParseError, Token, Tokenizer};\n\n/// A parsed document.\npub struct Document {\n    /// Top-level blocks.\n    pub blocks: Vec<String>,\n}\n"
+        },
+        {
+          "op": "write",
+          "path": "src/render/mod.rs",
+          "content": "//! Renderers.\n\n#[cfg(feature = \"render-html\")]\npub mod html;\n\n#[cfg(feature = \"render-html\")]\npub use html::render_html;\n"
+        },
+        {
+          "op": "write",
+          "path": "src/bin/tessera.rs",
+          "content": "use clap::Parser as _;\n\n#[derive(clap::Parser)]\nstruct Args {\n    input: std::path::PathBuf,\n    #[arg(long)]\n    check: bool,\n}\n\nfn main() -> Result<(), Box<dyn std::error::Error>> {\n    let args = Args::parse();\n    let src = std::fs::read_to_string(&args.input)?;\n    let doc = tessera::parse(&src)?;\n    if !args.check {\n        print!(\"{}\", tessera::render::render_html(&doc));\n    }\n    Ok(())\n}\n"
+        },
+        {
+          "op": "write",
+          "path": "benches/parse_bench.rs",
+          "content": "use criterion::{criterion_group, criterion_main, Criterion};\n\nfn bench(c: &mut Criterion) {\n    let src = include_str!(\"../fixtures/large.tsr\");\n    c.bench_function(\"parse\", |b| b.iter(|| tessera::parse(src)));\n}\n\ncriterion_group!(benches, bench);\ncriterion_main!(benches);\n"
+        },
+        {
+          "op": "rm",
+          "path": "examples/basic.rs"
+        },
+        {
+          "op": "write",
+          "path": "examples/quickstart.rs",
+          "content": "fn main() -> Result<(), tessera::ParseError> {\n    let doc = tessera::parse(\"# hi\")?;\n    println!(\"{}\", tessera::render::render_html(&doc));\n    Ok(())\n}\n"
+        },
+        {
+          "op": "write",
+          "path": "Cargo.toml",
+          "content": "[package]\nname = \"tessera-doc\"\nversion = \"0.6.0\"\nedition = \"2021\"\nrust-version = \"1.82\"\nlicense = \"MIT OR Apache-2.0\"\ndescription = \"A small document markup parser and renderer\"\n\n[lib]\nname = \"tessera\"\n\n[[bin]]\nname = \"tessera\"\npath = \"src/bin/tessera.rs\"\n\n[features]\ndefault = [\"render-html\"]\nrender-html = []\n\n[dependencies]\nclap = { version = \"4.5\", features = [\"derive\"] }\nrustls = \"0.23\"\nthiserror = \"1.0\"\n\n[dev-dependencies]\ncriterion = \"0.5\"\n\n[[bench]]\nname = \"parse_bench\"\nharness = false\n"
+        },
+        {
+          "op": "write",
+          "path": "Cargo.lock",
+          "content": "# This file is automatically @generated by Cargo.\nversion = 3\n\n[[package]]\nname = \"clap\"\nversion = \"4.5.9\"\n\n[[package]]\nname = \"rustls\"\nversion = \"0.23.11\"\n\n[[package]]\nname = \"thiserror\"\nversion = \"1.0.61\"\n"
+        },
+        {
+          "op": "write",
+          "path": "rust-toolchain.toml",
+          "content": "[toolchain]\nchannel = \"1.82\"\ncomponents = [\"clippy\", \"rustfmt\"]\n"
+        },
+        {
+          "op": "write",
+          "path": "justfile",
+          "content": "test:\n    cargo test --all-features\n\nbench:\n    cargo bench\n\nlint:\n    cargo clippy --all-targets --all-features -- -D warnings\n\nfmt:\n    cargo fmt --all\n\ndoc:\n    cargo doc --no-deps --all-features --open\n"
+        },
+        {
+          "op": "write",
+          "path": "release.toml",
+          "content": "sign-tag = true\npre-release-commit-message = \"release {{version}}\"\n"
+        },
+        {
+          "op": "write",
+          "path": ".github/workflows/ci.yml",
+          "content": "name: ci\non: [push, pull_request]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: cargo test --all-features\n  msrv:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: dtolnay/rust-toolchain@1.82\n      - run: cargo check\n"
+        },
+        {
+          "op": "delete",
+          "path": "target/debug/tessera"
+        }
+      ]
+    },
+    {
+      "name": "handbook",
+      "files": {
+        ".gitignore": "node_modules/\nbuild/\n.docusaurus/\n",
+        "package.json": "{\n  \"name\": \"handbook\",\n  \"private\": true,\n  \"scripts\": {\n    \"start\": \"docusaurus start\",\n    \"build\": \"docusaurus build\",\n    \"serve\": \"docusaurus serve\",\n    \"deploy\": \"docusaurus deploy\",\n    \"check-links\": \"node scripts/check-links.js\",\n    \"test\": \"mocha\",\n    \"new-doc\": \"plop doc\"\n  },\n  \"dependencies\": {\n    \"@docusaurus/core\": \"3.3.2\",\n    \"@docusaurus/preset-classic\": \"3.3.2\",\n    \"react\": \"18.3.1\",\n    \"react-dom\": \"18.3.1\"\n  },\n  \"devDependencies\": {\n    \"mocha\": \"^10.4.0\",\n    \"chai\": \"^5.1.0\",\n    \"plop\": \"^4.0.1\"\n  },\n  \"engines\": {\n    \"node\": \">=20\"\n  }\n}\n",
+        "yarn.lock": "# THIS IS AN AUTOGENERATED FILE. DO NOT EDIT THIS FILE DIRECTLY.\n# yarn lockfile v1\n\n\"@docusaurus/core@3.3.2\":\n  version \"3.3.2\"\n\nmocha@^10.4.0:\n  version \"10.4.0\"\n",
+        ".mocharc.json": "{\n  \"spec\": \"plugins/**/*.test.js\",\n  \"timeout\": 5000\n}\n",
+        "docusaurus.config.js": "module.exports = {\n  title: 'Engineering Handbook',\n  url: 'https://acme.github.io',\n  baseUrl: '/handbook/',\n  organizationName: 'acme',\n  projectName: 'handbook',\n  presets: [['classic', { docs: { sidebarPath: require.resolve('./sidebars.js'), remarkPlugins: [require('./plugins/remark-callouts')] }, blog: { showReadingTime: true } }]],\n  themeConfig: {\n    navbar: { logo: { src: 'img/logo.svg' } },\n    algolia: { appId: 'X1Y2Z3', apiKey: 'public-search-key', indexName: 'handbook' },\n  },\n}\n",
+        "sidebars.js": "module.exports = {\n  docs: ['intro', { type: 'category', label: 'Getting started', items: ['getting-started/install', 'getting-started/configuration'] }, { type: 'category', label: 'Guides', items: ['guides/deploying'] }],\n}\n",
+        "docs/intro.md": "---\ntitle: Welcome\nslug: /\n---\n\nThis is the Acme engineering handbook.\n",
+        "docs/getting-started/install.md": "---\ntitle: Install the CLI\n---\n\nInstall the acme CLI, then see [configuration](./configuration.md) for every option.\n",
+        "docs/getting-started/configuration.md": "---\ntitle: Configuration\n---\n\nAll options for `acme.toml`.\n",
+        "docs/guides/deploying.md": "---\ntitle: Deploying services\n---\n\nHow product services are deployed with the acme CLI.\n",
+        "blog/2024-03-01-welcome.md": "---\ntitle: Welcome to the handbook\n---\n\nFirst post.\n",
+        "plugins/remark-callouts.js": "const { visit } = require('unist-util-visit')\n\nfunction remarkCallouts() {\n  return (tree) => {\n    visit(tree, 'containerDirective', (node) => {\n      if (['tip', 'warning', 'danger'].includes(node.name)) node.data = { hName: 'aside', hProperties: { className: `callout callout-${node.name}` } }\n    })\n  }\n}\n\nmodule.exports = remarkCallouts\n",
+        "plugins/remark-callouts.test.js": "const { expect } = require('chai')\nconst remarkCallouts = require('./remark-callouts')\n\ndescribe('remarkCallouts', () => {\n  it('returns a transformer', () => {\n    expect(remarkCallouts()).to.be.a('function')\n  })\n})\n",
+        "scripts/check-links.js": "// Checks internal links in docs/ only; external URLs are skipped.\nconst fs = require('fs')\nconst path = require('path')\n\nfunction checkInternalLinks(dir) {\n  for (const f of fs.readdirSync(dir)) {\n    const p = path.join(dir, f)\n    if (fs.statSync(p).isDirectory()) checkInternalLinks(p)\n  }\n}\n\ncheckInternalLinks('docs')\n",
+        "static/img/logo.svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\"><circle cx=\"16\" cy=\"16\" r=\"14\"/></svg>\n",
+        "README.md": "# handbook\n\nDocusaurus site for the engineering handbook.\n"
+      },
+      "untracked": {
+        "build/index.html": "<!doctype html><title>Engineering Handbook</title>\n",
+        ".docusaurus/client-modules.js": "export default [];\n"
+      },
+      "memories": [
+        {
+          "text": "Install with `yarn` - there's a yarn.lock, so don't use npm in this repo.",
+          "stale": true,
+          "kind": "pm-switch"
+        },
+        {
+          "text": "Preview locally with `yarn start`; hot reload on :3000.",
+          "stale": true,
+          "kind": "pm-switch"
+        },
+        {
+          "text": "Plugin tests use mocha; config is in .mocharc.json.",
+          "stale": true,
+          "kind": "test-runner-switch"
+        },
+        {
+          "text": "`yarn check-links` catches broken internal links, run it before merging.",
+          "stale": true,
+          "kind": "script-renamed"
+        },
+        {
+          "text": "Deploy to GitHub Pages with `yarn deploy` (GIT_USER has to be set).",
+          "stale": true,
+          "kind": "script-removed"
+        },
+        {
+          "text": "Install instructions are in docs/getting-started/install.md.",
+          "stale": true,
+          "kind": "file-moved"
+        },
+        {
+          "text": "The configuration page under docs/getting-started documents every acme.toml option.",
+          "stale": true,
+          "kind": "dir-renamed"
+        },
+        {
+          "text": "Sidebar order is defined in sidebars.js.",
+          "stale": true,
+          "kind": "bare-filename"
+        },
+        {
+          "text": "Blog posts go in blog/ with a YYYY-MM-DD- filename prefix.",
+          "stale": true,
+          "kind": "dir-deleted"
+        },
+        {
+          "text": "The site is served under /handbook/ (baseUrl), so absolute links need that prefix.",
+          "stale": true,
+          "kind": "semantic"
+        },
+        {
+          "text": "Search is Algolia DocSearch; their crawler re-indexes nightly.",
+          "stale": true,
+          "kind": "semantic"
+        },
+        {
+          "text": "Run one plugin test with `yarn test --grep callouts`.",
+          "stale": true,
+          "kind": "pm-switch"
+        },
+        {
+          "text": "./install.md links to ./configuration.md for the full option list.",
+          "stale": true,
+          "kind": "cwd-dir-renamed",
+          "cwd": "docs/getting-started"
+        },
+        {
+          "text": "Plugin tests assert with chai's expect().to.be style.",
+          "stale": true,
+          "kind": "test-runner-switch"
+        },
+        {
+          "text": "Callout syntax (:::tip and friends) is implemented by `remarkCallouts` in plugins/remark-callouts.js.",
+          "stale": false,
+          "kind": "untouched"
+        },
+        {
+          "text": "Plugin tests sit next to the plugin as *.test.js files.",
+          "stale": false,
+          "kind": "file-modified"
+        },
+        {
+          "text": "Docusaurus build output goes to build/ - never commit it.",
+          "stale": false,
+          "kind": "build-output"
+        },
+        {
+          "text": ".docusaurus/ is a generated cache; delete it if the dev server acts weird.",
+          "stale": false,
+          "kind": "gitignored"
+        },
+        {
+          "text": "The logo is static/img/logo.svg and is referenced from docusaurus.config.js.",
+          "stale": false,
+          "kind": "file-modified"
+        },
+        {
+          "text": "docs/intro.md is the landing page (slug: /).",
+          "stale": false,
+          "kind": "untouched"
+        },
+        {
+          "text": "Pages can be MDX/Markdown, both render fine from docs/.",
+          "stale": false,
+          "kind": "slash-word"
+        },
+        {
+          "text": "The product deployment guide (not this site's deploy) is docs/guides/deploying.md.",
+          "stale": false,
+          "kind": "untouched"
+        },
+        {
+          "text": "Make sure every new doc has a front-matter title or the sidebar falls back to the filename.",
+          "stale": false,
+          "kind": "english-make"
+        },
+        {
+          "text": "Write docs in second person, present tense.",
+          "stale": false,
+          "kind": "global",
+          "global": true
+        },
+        {
+          "text": "Node.js 20+ is required for the docs build.",
+          "stale": false,
+          "kind": "product-name"
+        },
+        {
+          "text": "The link checker lives in scripts/check-links.js and only checks internal links.",
+          "stale": false,
+          "kind": "file-kept-script-renamed"
+        },
+        {
+          "text": "Style reference we follow: https://developers.google.com/style",
+          "stale": false,
+          "kind": "url"
+        },
+        {
+          "text": "We'll add a docs/faq.md page once support sends over the common questions.",
+          "stale": false,
+          "kind": "future-file"
+        },
+        {
+          "text": "The callouts plugin is also published to the npm registry as @acme/remark-callouts.",
+          "stale": false,
+          "kind": "ecosystem-sense"
+        },
+        {
+          "text": "New docs are scaffolded with the `new-doc` plop generator.",
+          "stale": false,
+          "kind": "script-kept"
+        }
+      ],
+      "refactor": [
+        {
+          "op": "rm",
+          "path": "yarn.lock"
+        },
+        {
+          "op": "write",
+          "path": "bun.lock",
+          "content": "{\n  \"lockfileVersion\": 0,\n  \"workspaces\": { \"\": { \"name\": \"handbook\" } },\n  \"packages\": {}\n}\n"
+        },
+        {
+          "op": "write",
+          "path": "package.json",
+          "content": "{\n  \"name\": \"handbook\",\n  \"private\": true,\n  \"scripts\": {\n    \"start\": \"docusaurus start\",\n    \"build\": \"docusaurus build\",\n    \"serve\": \"docusaurus serve\",\n    \"lint:links\": \"bun scripts/check-links.js\",\n    \"test\": \"vitest run\",\n    \"new-doc\": \"plop doc\"\n  },\n  \"dependencies\": {\n    \"@docusaurus/core\": \"3.4.0\",\n    \"@docusaurus/preset-classic\": \"3.4.0\",\n    \"@easyops-cn/docusaurus-search-local\": \"^0.44.0\",\n    \"react\": \"18.3.1\",\n    \"react-dom\": \"18.3.1\"\n  },\n  \"devDependencies\": {\n    \"vitest\": \"^2.0.2\",\n    \"plop\": \"^4.0.1\"\n  },\n  \"engines\": {\n    \"node\": \">=20\"\n  }\n}\n"
+        },
+        {
+          "op": "rm",
+          "path": ".mocharc.json"
+        },
+        {
+          "op": "write",
+          "path": "vitest.config.js",
+          "content": "import { defineConfig } from 'vitest/config'\n\nexport default defineConfig({ test: { include: ['plugins/**/*.test.js'] } })\n"
+        },
+        {
+          "op": "write",
+          "path": "plugins/remark-callouts.test.js",
+          "content": "import { describe, expect, it } from 'vitest'\nimport remarkCallouts from './remark-callouts'\n\ndescribe('remarkCallouts', () => {\n  it('returns a transformer', () => {\n    expect(typeof remarkCallouts()).toBe('function')\n  })\n})\n"
+        },
+        {
+          "op": "mv",
+          "from": "docs/getting-started",
+          "to": "docs/start"
+        },
+        {
+          "op": "mv",
+          "from": "docs/start/install.md",
+          "to": "docs/start/installation.md"
+        },
+        {
+          "op": "write",
+          "path": "docs/start/installation.md",
+          "content": "---\ntitle: Install the CLI\n---\n\nInstall the acme CLI with Homebrew or the install script, then see [configuration](./configuration.md).\n"
+        },
+        {
+          "op": "mv",
+          "from": "sidebars.js",
+          "to": "sidebars.ts"
+        },
+        {
+          "op": "write",
+          "path": "sidebars.ts",
+          "content": "import type { SidebarsConfig } from '@docusaurus/plugin-content-docs'\n\nconst sidebars: SidebarsConfig = {\n  docs: ['intro', { type: 'category', label: 'Start here', items: ['start/installation', 'start/configuration'] }, { type: 'category', label: 'Guides', items: ['guides/deploying'] }],\n}\n\nexport default sidebars\n"
+        },
+        {
+          "op": "rm",
+          "path": "blog"
+        },
+        {
+          "op": "write",
+          "path": "docusaurus.config.js",
+          "content": "module.exports = {\n  title: 'Engineering Handbook',\n  url: 'https://handbook.acme.dev',\n  baseUrl: '/',\n  presets: [['classic', { docs: { sidebarPath: './sidebars.ts', remarkPlugins: [require('./plugins/remark-callouts')] }, blog: false }]],\n  themes: [['@easyops-cn/docusaurus-search-local', { hashed: true }]],\n  themeConfig: {\n    navbar: { logo: { src: 'img/logo.svg' } },\n  },\n}\n"
+        },
+        {
+          "op": "write",
+          "path": "vercel.json",
+          "content": "{\n  \"buildCommand\": \"bun run build\",\n  \"outputDirectory\": \"build\"\n}\n"
+        },
+        {
+          "op": "delete",
+          "path": "build/index.html"
+        }
+      ]
+    }
+  ]
+}

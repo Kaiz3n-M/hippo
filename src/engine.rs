@@ -7,6 +7,7 @@ use crate::glossary;
 use crate::rerank::Reranker;
 use crate::secrets;
 use crate::snapshot;
+use crate::stale;
 use crate::text;
 use crate::tidy;
 use crate::when;
@@ -669,6 +670,9 @@ pub struct Engine {
     /// Where new memories come from (see `source`), stored with each one.
     pub source: &'static str,
     pub params: Params,
+    /// The repository hippo runs in: memories saved to its namespace record
+    /// where in the code they come from (see `stale`).
+    pub code: Option<stale::Repo>,
 }
 
 /// Provenance of a memory, in the `source` column (NULL: saved before 0.5).
@@ -814,6 +818,7 @@ impl Engine {
         }
         let epoch = epoch(&conn)?;
         add_source_column(&conn)?;
+        stale::migrate(&conn)?;
         Ok(Self {
             conn,
             embedder,
@@ -825,6 +830,7 @@ impl Engine {
             epoch,
             source: source::CLI,
             params: Params::default(),
+            code: None,
         })
     }
 
@@ -1421,6 +1427,10 @@ impl Engine {
             tx.execute("UPDATE memories SET superseded_by = ?1 WHERE id = ?2", params![id, old])?;
         }
         tx.commit()?;
+        // Provenance is best effort: a memory is saved even if it can't be.
+        if let Some(repo) = self.code.as_ref().filter(|r| r.ns == ns) {
+            let _ = stale::record(&self.conn, id, text_in, repo);
+        }
 
         let embedder = self.embedder.clone();
         // If another process wrote since the index was last in sync, this
@@ -1450,6 +1460,11 @@ impl Engine {
         };
         idx.add(mem, rev, stored_emb, embedder.as_deref(), glossary_on);
         Ok(RememberOutcome { id, duplicate_of: None, superseded: to_supersede, similar, redacted })
+    }
+
+    /// The database, for provenance checks (`stale`).
+    pub fn conn(&self) -> &Connection {
+        &self.conn
     }
 
     /// Delete one memory for good. Returns false if it does not exist.
@@ -1595,11 +1610,6 @@ impl Engine {
             d.mem.created_at = at;
         }
         Ok(())
-    }
-
-    /// The database, for team sync's own tables (`team.rs`).
-    pub(crate) fn conn(&self) -> &Connection {
-        &self.conn
     }
 
     /// Mark live memory `id` as replaced by `by`, as a keyed update would.

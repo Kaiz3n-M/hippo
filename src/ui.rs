@@ -6,6 +6,7 @@
 
 use crate::engine::{Engine, Memory, Scorer, TidyGroup, first_stage, score_as};
 use crate::mcp::{GLOBAL, date};
+use crate::stale;
 use crate::team;
 use anyhow::Result;
 use axum::extract::{Query, Request, State};
@@ -53,6 +54,8 @@ pub async fn serve(engine: Engine, port: u16, open: bool) -> Result<()> {
         .route("/api/share", post(share))
         .route("/api/tidy", get(tidy))
         .route("/api/tidy/apply", post(tidy_apply))
+        .route("/api/stale", get(outdated))
+        .route("/api/stale/keep", post(still_true))
         .route_layer(middleware::from_fn_with_state(app.clone(), require_token));
     let router = Router::new()
         .route("/", get(|| async { Html(PAGE) }))
@@ -282,6 +285,13 @@ async fn edit(State(app): State<App>, Json(b): Json<EditB>) -> Response {
     };
     let Some(old) = old else { return (StatusCode::NOT_FOUND, "no such memory").into_response() };
     let r = e.remember(&b.ns, &b.text, old.key.as_deref(), &old.tags, Some(b.id));
+    if let Ok(o) = &r
+        && o.duplicate_of.is_none()
+        && e.code.as_ref().is_none_or(|r| r.ns != b.ns)
+    {
+        // The edit belongs to the code the old memory was saved from.
+        let _ = stale::carry(e.conn(), b.id, o.id, &b.text);
+    }
     // An edit of a shared memory is shared too.
     team_sync(&mut e, &b.ns);
     match r {
@@ -342,6 +352,59 @@ async fn tidy_apply(State(app): State<App>, Json(b): Json<TidyB>) -> Response {
     }
     match e.merge(b.keep, &b.drop) {
         Ok(n) => Json(json!({"merged": n})).into_response(),
+        Err(err) => fail(err),
+    }
+}
+
+/// Memories that name code which changed since they were saved (see `stale`),
+/// with a suggested update when every change is a rename.
+async fn outdated(State(app): State<App>, Query(q): Query<ListQ>) -> Response {
+    let e = app.engine.lock().unwrap();
+    let found = match stale::scan(e.conn(), &scope(&q.ns), e.code.as_ref()) {
+        Ok(f) => f,
+        Err(err) => return fail(err),
+    };
+    let mut out: Vec<Value> = Vec::new();
+    for f in found {
+        let m = match e.conn().query_row(
+            "SELECT id, text, key, tags, created_at FROM memories WHERE id = ?1",
+            [f.id],
+            |r| {
+                Ok(Memory {
+                    id: r.get(0)?,
+                    text: r.get(1)?,
+                    key: r.get(2)?,
+                    tags: r
+                        .get::<_, String>(3)?
+                        .split(',')
+                        .filter(|t| !t.is_empty())
+                        .map(str::to_string)
+                        .collect(),
+                    created_at: r.get(4)?,
+                })
+            },
+        ) {
+            Ok(m) => m,
+            Err(_) => continue,
+        };
+        let mut v = mem_json(&m, &f.ns);
+        v["reasons"] = json!(f.reasons.iter().map(|r| r.text.clone()).collect::<Vec<_>>());
+        v["fix"] = json!(f.fix);
+        out.push(v);
+    }
+    Json(out).into_response()
+}
+
+#[derive(Deserialize)]
+struct KeepB {
+    id: i64,
+}
+
+/// "Still true": check the memory against the code as it is now from here on.
+async fn still_true(State(app): State<App>, Json(b): Json<KeepB>) -> Response {
+    match stale::reanchor(app.engine.lock().unwrap().conn(), b.id) {
+        Ok(true) => Json(json!({"ok": true})).into_response(),
+        Ok(false) => (StatusCode::NOT_FOUND, "no such memory, or its repository is gone").into_response(),
         Err(err) => fail(err),
     }
 }

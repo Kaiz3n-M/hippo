@@ -12,6 +12,7 @@ mod scan;
 mod secrets;
 mod setup;
 mod snapshot;
+mod stale;
 mod team;
 mod text;
 mod tidy;
@@ -310,6 +311,21 @@ fn resolve_namespace(n: &str, dir: Option<&str>) -> String {
         .unwrap_or_else(|| "default".to_string())
 }
 
+/// The git repository a project namespace's memories are saved from, for
+/// their provenance (see `stale`). None for `global` and outside a repository.
+fn here(ns: &str, dir: Option<&str>) -> Option<stale::Repo> {
+    if ns == mcp::GLOBAL {
+        return None;
+    }
+    let cwd = dir.map(native_dir).unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
+    stale::Repo::detect(&cwd, ns)
+}
+
+/// `s` as one shell word.
+fn shell_quote(s: &str) -> String {
+    format!("'{}'", s.replace('\'', "'\\''"))
+}
+
 /// A directory from hook input as this OS names it. On Windows, `/c/src/x`
 /// (Git Bash) and `/c:/src/x` (a file URI's path) mean `C:/src/x`.
 fn native_dir(dir: &str) -> PathBuf {
@@ -355,6 +371,7 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
     let embedder = if models { load_embedder(cli) } else { None };
     let rerank_ok = models && !cli.no_rerank && embed::is_available(&cli.reranker, &cache);
     let mut engine = Engine::open(&db_path(cli), embedder)?.with_threshold(cli.threshold);
+    engine.code = here(&ns, input.cwd.as_deref());
     engine.params.glossary = !cli.no_glossary;
     if cli.name_check {
         engine.params.name_min = engine::NAME_MIN;
@@ -499,6 +516,10 @@ async fn main() -> Result<()> {
     }
     engine.params.rerank_n = cli.rerank_top.unwrap_or(20);
     let ns = resolve_namespace(&cli.namespace, None);
+    // Imports carry memories saved elsewhere and earlier: no provenance.
+    if !matches!(cli.cmd, Cmd::Import { .. }) {
+        engine.code = here(&ns, None);
+    }
     let scope: Vec<&str> = if ns == mcp::GLOBAL { vec![mcp::GLOBAL] } else { vec![ns.as_str(), mcp::GLOBAL] };
     // Team sharing follows the repository the namespace was found from.
     let repo = (cli.namespace == "auto")
@@ -611,11 +632,12 @@ async fn main() -> Result<()> {
             if hits.is_empty() {
                 println!("no memory");
             }
+            let notes = mcp::notes(&engine, &hits.iter().map(|h| &h.memory).collect::<Vec<_>>());
             for h in hits {
                 if scores {
-                    println!("{:.3}  {}", h.score, mcp::line(&h.memory));
+                    println!("{:.3}  {}", h.score, mcp::line_noted(&h.memory, &notes));
                 } else {
-                    println!("{}", mcp::line(&h.memory));
+                    println!("{}", mcp::line_noted(&h.memory, &notes));
                 }
             }
         }
@@ -672,6 +694,11 @@ async fn main() -> Result<()> {
                 println!("{}{name}: {repo} {state}", mark(ok || cli.no_model));
             }
             println!("{}project here: \"{ns}\" (recall also searches \"{}\")", mark(true), mcp::GLOBAL);
+            let outdated = stale::scan(engine.conn(), &scope, engine.code.as_ref())?;
+            if !outdated.is_empty() {
+                let noun = if outdated.len() == 1 { "memory names" } else { "memories name" };
+                println!("!!  {} {noun} code that changed since (see hippo tidy)", outdated.len());
+            }
             for (ok, msg) in setup::claude_code_status() {
                 println!("{}{msg}", mark(ok));
             }
@@ -707,8 +734,9 @@ async fn main() -> Result<()> {
             };
             let nss: Vec<&str> = names.iter().map(String::as_str).collect();
             let groups = engine.tidy(&nss, mcp::GLOBAL)?;
+            let outdated = stale::scan(engine.conn(), &nss, engine.code.as_ref())?;
             let where_ = if all { "all namespaces".to_string() } else { nss.join(" and ") };
-            if groups.is_empty() {
+            if groups.is_empty() && outdated.is_empty() {
                 println!("nothing to tidy in {where_}");
                 return Ok(());
             }
@@ -720,7 +748,7 @@ async fn main() -> Result<()> {
                     println!("  {:<11} [{ns}] {}", kind.label(), mcp::line(m));
                 }
             }
-            if apply {
+            if apply && !groups.is_empty() {
                 let mut merged = 0;
                 for g in &groups {
                     let drop: Vec<i64> = g.drop.iter().map(|(_, m, _)| m.id).collect();
@@ -728,12 +756,30 @@ async fn main() -> Result<()> {
                 }
                 let noun = if merged == 1 { "memory" } else { "memories" };
                 println!("\nmerged {merged} {noun} into others (undo: hippo tidy --undo)");
-            } else {
+            } else if !groups.is_empty() {
                 let noun = if n == 1 { "memory" } else { "memories" };
                 println!(
                     "\n{n} duplicate or outdated {noun} in {where_}. \
                      Merge with hippo tidy --apply (nothing is deleted; hippo tidy --undo restores)."
                 );
+            }
+            if !outdated.is_empty() {
+                if !groups.is_empty() {
+                    println!();
+                }
+                let noun = if outdated.len() == 1 { "memory names" } else { "memories name" };
+                println!("{} {noun} code that changed since it was saved:", outdated.len());
+                for f in &outdated {
+                    println!("#{} [{}] {}", f.id, f.ns, f.text);
+                    for r in &f.reasons {
+                        println!("    {}", r.text);
+                    }
+                    if let Some(fix) = &f.fix {
+                        println!("    update: hippo remember --replaces {} {}", f.id, shell_quote(fix));
+                    }
+                    println!("    or:     hippo forget {}", f.id);
+                }
+                println!("(tidy never changes these itself; nothing was changed)");
             }
         }
         Cmd::Team { cmd } => {

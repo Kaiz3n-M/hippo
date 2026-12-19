@@ -39,6 +39,7 @@
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 8px 0;
           display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; }
   .card .text { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .card .reasons { grid-column: 1; margin: 2px 0; padding-left: 18px; color: var(--warn); font-size: 13px; }
   .card .info { grid-column: 1; color: var(--muted); font-size: 12.5px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .chip { background: var(--accent-soft); color: var(--accent); border-radius: 999px; padding: 1px 8px; font-size: 12px; }
   .actions { grid-row: 1 / span 2; grid-column: 2; display: flex; gap: 6px; align-items: start; }
@@ -173,9 +174,11 @@ async function renderTidy(out) {
   const where = state.ns === state.global ? "your global memory" : `${state.ns} and your global memory`;
   $("hint").textContent = `Memories in ${where} that repeat each other, or an older value of something saved again. Merging keeps one and hides the others (undo with hippo tidy --undo); nothing is deleted.`;
   const groups = await api(`/api/tidy?ns=${encodeURIComponent(state.ns)}`);
-  $("tidy-count").textContent = groups.length ? String(groups.length) : "";
+  const stale = el("div");
+  const nStale = await renderOutdated(stale);
+  $("tidy-count").textContent = groups.length + nStale ? String(groups.length + nStale) : "";
   const n = groups.reduce((a, g) => a + g.drop.length, 0);
-  out.append(el("h3", {}, groups.length ? `${n} duplicate or outdated ${n === 1 ? "memory" : "memories"}` : "Nothing to tidy"));
+  out.append(el("h3", {}, groups.length ? `${n} duplicate or outdated ${n === 1 ? "memory" : "memories"}` : "No duplicates to merge"));
   if (!groups.length) out.append(el("p", { class: "empty" }, "No near-duplicates or outdated values found. Only clear cases are proposed: two memories about different things are never merged."));
   for (const g of groups) {
     const box = el("section", { class: "group", "aria-label": `Merge into #${g.keep.id}` });
@@ -196,6 +199,40 @@ async function renderTidy(out) {
     box.append(foot);
     out.append(box);
   }
+  out.append(stale);
+}
+
+async function renderOutdated(out) {
+  const items = await api(`/api/stale?ns=${encodeURIComponent(state.ns)}`);
+  if (!items.length) return 0;
+  out.append(el("h3", {}, `${items.length} ${items.length === 1 ? "memory names" : "memories name"} code that changed since`));
+  out.append(el("p", { class: "hint" }, "Each was saved while the file, script or tool it names was there. Update it, delete it, or mark it still true; hippo never changes these by itself."));
+  for (const m of items) {
+    const c = card(m, null, false);
+    c.append(el("ul", { class: "reasons" }, ...m.reasons.map(r => el("li", {}, r))));
+    const acts = el("div", { class: "actions" });
+    const run = (fn) => async (ev) => { ev.target.disabled = true; try { await fn(); render(); } catch (e) { c.append(el("div", { class: "err" }, e.message)); ev.target.disabled = false; } };
+    if (m.fix) acts.append(el("button", { class: "btn primary", type: "button", title: m.fix, onclick: run(() => api("/api/edit", { id: m.id, ns: m.namespace, text: m.fix })) }, "Update path"));
+    acts.append(el("button", { class: "btn", type: "button", onclick: run(() => api("/api/stale/keep", { id: m.id })) }, "Still true"));
+    const edit = el("button", { class: "btn", type: "button" }, "Edit");
+    edit.onclick = () => {
+      const ta = el("textarea", { "aria-label": "Memory text" }); ta.value = m.fix || m.text;
+      const save = el("button", { class: "btn primary", type: "button", onclick: run(() => api("/api/edit", { id: m.id, ns: m.namespace, text: ta.value })) }, "Save");
+      c.replaceChildren(ta, el("div", { class: "actions" }, save, el("button", { class: "btn", type: "button", onclick: refresh }, "Cancel")));
+      ta.focus();
+    };
+    const del = el("button", { class: "btn danger", type: "button" }, "Delete");
+    del.onclick = async () => {
+      if (del.dataset.armed) { await api("/api/forget", { id: m.id }); refresh(); return; }
+      del.dataset.armed = "1"; del.textContent = "Delete for good?";
+      setTimeout(() => { delete del.dataset.armed; del.textContent = "Delete"; }, 4000);
+    };
+    acts.append(edit, del);
+    c.append(acts);
+    c.classList.add("outdated");
+    out.append(c);
+  }
+  return items.length;
 }
 
 async function render() {

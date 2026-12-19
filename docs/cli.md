@@ -170,6 +170,20 @@ keep [global] #4 User's editor is Neovim #auto (2026-12-12)
   older value [global] #1 User's editor is Helix (2026-08-20)
 ```
 
+Tidy also lists project memories that name code which changed since they were
+saved (see [how it works](how-it-works.md#memories-that-name-code)). It never
+changes those; it prints what to run:
+
+```
+#12 [shop] Deploy to production by running ./scripts/deploy.sh from main.
+    scripts/deploy.sh was renamed to scripts/release.sh
+    update: hippo remember --replaces 12 'Deploy to production by running ./scripts/release.sh from main.'
+    or:     hippo forget 12
+```
+
+`hippo ui` shows the same list under Tidy, with Update path, Still true (check
+it against the code as it is now from here on), Edit and Delete buttons.
+
 - A **duplicate** says nothing the other doesn't, and the more complete wording
   is kept. An **older value** is the same sentence with one value swapped (a
   name, a number, a tool), and the newest is kept.

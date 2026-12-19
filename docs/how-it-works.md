@@ -51,6 +51,76 @@ with its history. Exact restatements of an existing memory are not stored
 twice, and `remember` replies with any near-duplicates so the agent can pass
 `replaces` instead.
 
+## Memories that name code
+
+Code moves under memories: a file is renamed, a script is dropped, npm gives
+way to pnpm, Jest to Vitest. A memory that still says otherwise is worse than
+none, because the agent trusts it. So when a memory is saved to a project
+namespace from inside its git repository, hippo records, in a separate table
+(`memory_code`; older versions ignore it):
+
+- the repository root and the commit (HEAD, read from `.git` without running git);
+- the **files and folders** the text names (`src/foo.rs`, `./scripts/deploy.sh`,
+  `package.json`, `terraform/modules/rds`, or a bare `billing.py` when exactly
+  one tracked file has that name) that git tracks at that moment;
+- the **scripts** it runs (`npm run build`, `pnpm test`, `yarn gen:icons`,
+  `make deploy`, `just docs`) that the nearest package.json, Makefile or
+  justfile defines at that moment;
+- the **tools** it says the repository uses, when the repository shows them
+  (a lockfile, a config file or a dependency): npm, pnpm, yarn, bun; pip,
+  poetry, uv, pipenv, pdm; jest, vitest, mocha; eslint, prettier, biome;
+  webpack, vite; flake8, black, isort, ruff. "Not npm", "instead of jest",
+  "the npm registry" and "uv pip" don't count;
+- **identifiers** in backticks or shaped like code (`parseConfig`,
+  `UserService`, `load_config`).
+
+Only what holds when the memory is saved is recorded. That is what keeps
+false alarms rare: a path in another repository, a file the memory plans to
+add, build output and `.env` (untracked), a tool it says was dropped, or a
+URL are never checked later.
+
+**When a recalled memory is checked.** The prompt hook, the session brief,
+`recall` and the CLI mark a memory whose recorded file is gone, whose script
+is no longer defined, or whose tool lost to a rival (pnpm-lock.yaml and no
+package-lock.json, for a memory about npm): `(may be outdated: the repo now
+uses pnpm, not npm)`, about ten tokens. These checks are a few `stat`s and
+small file reads for the memories actually shown, never for the whole store.
+`hippo tidy`, `doctor` and `ui` also run git: `git diff -M` from the
+memory's commit turns "no longer exists" into "was renamed to …" (and offers
+the updated text), and `git grep` finds identifiers that were in the code at
+that commit and are nowhere now. That result is cached for the hooks.
+Nothing is ever changed or deleted automatically.
+
+**Benchmark.** `cargo test staleness_benchmark -- --nocapture` builds the
+repositories of `eval/staleness/*.json` in a temp folder, saves every memory,
+commits the refactors (renames, deletions, script and tool switches) and
+compares each memory's mark with its label. `scenario.json` was written with
+the detector; `heldout.json` was written afterwards by an agent that never
+saw hippo's code or the first set, and run once before any change.
+
+| | memories (stale / valid) | precision | recall, prompt hook | recall, tidy |
+|---|---:|---:|---:|---:|
+| scenario | 62 / 90 | 100% | 81% | 92% |
+| held-out, first run | 78 / 93 | 100% | 65% | 69% |
+| held-out, now | 78 / 93 | 100% | 72% | 76% |
+
+Between the two held-out runs, bare file names and the flake8/black/isort →
+ruff rules were added (the misses that pointed to them); the first-run row is
+the clean estimate. Of the 19 held-out misses now, 11 are stale for reasons
+no reference shows (a port, a region, a version) and are not what this
+checks; leaving those out, tidy's recall is 88% (81% on the first run). The
+others: an import path of a renamed package, a renamed method or cargo
+feature, a capitalised word that is a component (`Modal`). Valid memories include modified files, tools still in use,
+URLs, other repositories' paths, untracked build output, negations and
+memories saved from subdirectories. The prompt hook catches less than tidy
+because identifiers and renames need git; a tidy (or `hippo ui`) makes the
+hook see removed identifiers too.
+
+Cost: the checks add about 0.4–0.7 ms to a prompt hook that recalls three
+memories with provenance (unoptimised build, loaded machine), nothing when
+nothing is recalled, and about 1 ms to saving a memory that names files (the
+git index is read in-process; spawning git would cost more than the hook).
+
 ## Namespaces
 
 A namespace is a separate pool of memories. With the default `auto`, the

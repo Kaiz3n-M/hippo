@@ -665,7 +665,7 @@ pub fn run(path: &str, mut engine: Engine, do_sweep: bool, show_failures: bool, 
             t[2] += u32::from(pq.expected.iter().all(got));
         }
         n_hits += hits.len();
-        reply.push(approx_tokens(&render_hits(&hits, 300)) as f64);
+        reply.push(approx_tokens(&render_hits(&hits, 300, &Default::default())) as f64);
         let all: Vec<String> = engine.list(&q.namespace, usize::MAX, None)?.iter().map(line).collect();
         dump.push(approx_tokens(&all.join("\n")) as f64);
     }

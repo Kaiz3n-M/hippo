@@ -52,6 +52,19 @@
 - **Provenance.** Each memory records its source (`agent`, `capture`,
   `cli`, `import`, `ui`), added to existing databases on first open;
   `hippo export` includes it.
+- **Memories that name code that changed are marked.** A project memory saved
+  inside a git repository records the commit and the files, scripts
+  (`npm run`, `make`, `just`), tools (package managers, test runners, linters,
+  bundlers, Python tooling) and identifiers it names that held at that moment,
+  in a new `memory_code` table (older versions ignore it). When one no longer
+  holds, recall, the prompt hook and the session brief add
+  `(may be outdated: src/old.rs no longer exists)`. `hippo tidy`, `doctor`
+  and `ui` also detect renames (`git diff -M`) and removed identifiers
+  (`git grep`), and list these memories with an update, "still true" or
+  delete; nothing changes on its own. New staleness benchmark
+  (`eval/staleness/`, run by `cargo test`): 100% precision on both sets,
+  recall 92% and 76% (69% on the blind set's first run). Bench results on
+  `eval/dataset.json` and the held-out set are unchanged.
 
 ## 0.4.2
 
