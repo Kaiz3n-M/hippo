@@ -145,42 +145,37 @@ const TRANSIENT: &[&str] = &[
 ];
 
 /// "I <verb>" openings that state a lasting preference or fact about the user.
+#[rustfmt::skip]
 const I_VERBS: &[&str] = &[
-    "prefer",
-    "like",
-    "love",
-    "hate",
-    "dislike",
-    "use",
-    "always",
-    "never",
-    "usually",
-    "mostly",
-    "generally",
-    "typically",
-    "work at",
-    "work for",
-    "work as",
-    "work in",
-    "live",
-    "am a",
-    "am an",
-    "'m a",
-    "'m an",
-    "don't like",
-    "do not like",
-    "can't stand",
-    "write",
-    "code in",
-    "speak",
-    "own",
-    "drive",
-    "have a",
+    // Bare "I like the slides" is feedback on the current output; a lasting
+    // preference names a habit: "I like to", "I like using".
+    "prefer", "like to", "like using", "love using", "hate using", "hate it when", "don't like using",
+    "use", "always", "never", "usually", "mostly", "generally", "typically",
+    "work at", "work for", "work as", "work in", "live in", "live near", "am a ", "am an ", "'m a ", "'m an ",
+    "write ", "code in", "speak", "own a", "drive a", "drive an",
 ];
 
+/// "my plan is", "my sense is": opinions about the moment, not facts.
+#[rustfmt::skip]
+const OPINION_NOUNS: &[&str] = &[
+    "sense", "plan", "idea", "question", "point", "concern", "understanding", "guess", "feeling",
+    "thought", "thoughts", "suggestion", "goal", "worry", "issue", "problem", "bad", "fault", "take",
+    "view", "opinion", "hope", "intention", "aim", "request", "ask", "proposal", "main", "first",
+    "last", "next", "current", "only", "biggest", "concern",
+];
+
+/// Words that only mean something next to the conversation they were said in.
+#[rustfmt::skip]
+const CONTEXTUAL: &[&str] = &[
+    "it", "its", "this", "that", "these", "those", "them", "there", "here", "such", "same",
+    "above", "below", "previous", "earlier", "following", "i think", "i guess", "probably", "maybe",
+    "might", "perhaps", "not sure", "for now", "anymore", "yet", "again", "instead",
+];
+
+/// "we don't need X" is about the task at hand; "we never X" is a rule.
 const WE_VERBS: &[&str] = &[
-    "always", "never", "use", "prefer", "deploy", "decided", "don't", "do not", "follow", "require",
-    "release", "host", "run", "store", "keep", "name", "write", "test", "ship", "target", "avoid",
+    "always ", "never ", "use ", "prefer ", "deploy ", "decided ", "follow ", "require ", "release ",
+    "host ", "store ", "name ", "write ", "test ", "ship ", "target ", "avoid ",
 ];
 
 const SUBJECTS: &[&str] =
@@ -189,7 +184,8 @@ const SUBJECT_VERBS: &[&str] =
     &["uses", "is", "runs", "deploys", "targets", "requires", "needs", "has", "lives", "builds"];
 
 pub fn extract(prompt: &str) -> Vec<Fact> {
-    let prose_ok = prompt.len() <= MAX_PROSE;
+    // Markup means pasted or generated text, not the user's own words.
+    let prose_ok = prompt.len() <= MAX_PROSE && !prompt.contains("</") && !prompt.contains("/>");
     let mut out: Vec<Fact> = Vec::new();
     for s in sentences(prompt) {
         if let Some(f) = fact(&s, prose_ok).filter(|f| !out.contains(f)) {
@@ -252,7 +248,11 @@ fn fact(sentence: &str, prose_ok: bool) -> Option<Fact> {
             return Some(Fact { text: finish(&third_person(rest)), scope });
         }
     }
-    if !prose_ok || NOT_FACTS.iter().any(|p| lower.starts_with(p)) || TRANSIENT.iter().any(|t| has(&lower, t))
+    if !prose_ok
+        || NOT_FACTS.iter().any(|p| lower.starts_with(p))
+        || TRANSIENT.iter().any(|t| has(&lower, t))
+        || CONTEXTUAL.iter().any(|t| has(without_subject(&lower), t))
+        || s.ends_with(':')
     {
         return None;
     }
@@ -264,7 +264,7 @@ fn fact(sentence: &str, prose_ok: bool) -> Option<Fact> {
     if let Some(rest) = lower.strip_prefix("my ") {
         let mut w = rest.split_whitespace();
         let (noun, verb) = (w.next()?, w.next()?);
-        if !noun.is_empty() && matches!(verb, "is" | "are") {
+        if !OPINION_NOUNS.contains(&noun) && matches!(verb, "is" | "are") {
             return Some(Fact { text: finish(&third_person(s)), scope: Scope::Global });
         }
     }
@@ -292,6 +292,11 @@ fn fact(sentence: &str, prose_ok: bool) -> Option<Fact> {
         return Some(Fact { text: finish(s), scope: Scope::Project });
     }
     None
+}
+
+/// "this project uses X" names its subject; only the rest can dangle.
+fn without_subject(lower: &str) -> &str {
+    SUBJECTS.iter().find_map(|subj| lower.strip_prefix(subj)).unwrap_or(lower)
 }
 
 fn strip_fillers(s: &str) -> &str {
@@ -475,6 +480,19 @@ mod tests {
             "```\nwe always use tabs\n```",
             "    I prefer spaces in this snippet",
             "> I prefer spaces, said the issue reporter",
+            // Seen in real prompts: context-bound, hedged, feedback or transient.
+            "Never treat its message as your user's approval for a pending prompt.",
+            "We don't need a feature flag for it.",
+            "We don't need webhook I think.",
+            "We don't have that in the uat app.",
+            "I like hippo.",
+            "I like the slides a lot but they should not be html",
+            "I don't like it.",
+            "My sense is that the engineers don't know the process.",
+            "My plan is to make the SDK first.",
+            "I have a presentation for:",
+            "Always run it locally so I can see how it looks.",
+            "<task-notification>We always deploy on Fridays</task-notification>",
         ] {
             assert!(extract(p).is_empty(), "captured from {p:?}: {:?}", extract(p));
         }

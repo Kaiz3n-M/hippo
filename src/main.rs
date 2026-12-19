@@ -89,6 +89,9 @@ enum Cmd {
         #[arg(value_enum)]
         event: HookEvent,
     },
+    /// Print what automatic capture would keep from each JSON-string line on stdin.
+    #[command(hide = true)]
+    Extract,
     /// Connect hippo to an agent: register the MCP server, hooks and models.
     Setup {
         #[arg(value_enum)]
@@ -217,6 +220,15 @@ async fn main() -> Result<()> {
         };
         return setup::claude_code(setup::Options { dry_run, no_hooks, remove }, download);
     }
+    if let Cmd::Extract = cli.cmd {
+        for l in std::io::stdin().lines() {
+            let p: String = serde_json::from_str(&l?).unwrap_or_default();
+            for f in capture::extract(&p) {
+                println!("{:?}\t{}", f.scope, f.text);
+            }
+        }
+        return Ok(());
+    }
     if let Cmd::Hook { event } = cli.cmd {
         // Never block or break the user's prompt: errors mean no output.
         let _ = run_hook(&cli, event);
@@ -327,7 +339,9 @@ async fn main() -> Result<()> {
                 println!("{n}: {live} live, {old} superseded");
             }
         }
-        Cmd::Bench { .. } | Cmd::Hook { .. } | Cmd::Setup { .. } => unreachable!("handled above"),
+        Cmd::Bench { .. } | Cmd::Hook { .. } | Cmd::Setup { .. } | Cmd::Extract => {
+            unreachable!("handled above")
+        }
     }
     Ok(())
 }
