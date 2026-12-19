@@ -248,7 +248,7 @@ fn resolve_namespace(n: &str, dir: Option<&str>) -> String {
     if n != "auto" {
         return n.to_string();
     }
-    let cwd = dir.map(PathBuf::from).unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
+    let cwd = dir.map(native_dir).unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
     cwd.ancestors()
         .find(|d| d.join(".git").exists())
         .and_then(|d| d.file_name())
@@ -256,11 +256,29 @@ fn resolve_namespace(n: &str, dir: Option<&str>) -> String {
         .unwrap_or_else(|| "default".to_string())
 }
 
+/// A directory from hook input as this OS names it. On Windows, `/c/src/x`
+/// (Git Bash) and `/c:/src/x` (a file URI's path) mean `C:/src/x`.
+fn native_dir(dir: &str) -> PathBuf {
+    if cfg!(windows) {
+        PathBuf::from(drive_path(dir).unwrap_or_else(|| dir.to_string()))
+    } else {
+        PathBuf::from(dir)
+    }
+}
+
+fn drive_path(dir: &str) -> Option<String> {
+    let rest = dir.strip_prefix('/')?;
+    let mut chars = rest.chars();
+    let drive = chars.next().filter(char::is_ascii_alphabetic)?;
+    let tail = chars.as_str();
+    let tail = tail.strip_prefix(':').unwrap_or(tail);
+    (tail.is_empty() || tail.starts_with('/'))
+        .then(|| format!("{}:/{}", drive.to_ascii_uppercase(), tail.trim_start_matches('/')))
+}
+
 /// ~/.hippo, or $HIPPO_HOME.
 fn home() -> PathBuf {
-    std::env::var_os("HIPPO_HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| dirs::home_dir().unwrap_or_default().join(".hippo"))
+    std::env::var_os("HIPPO_HOME").map(PathBuf::from).unwrap_or_else(|| setup::user_home().join(".hippo"))
 }
 
 fn db_path(cli: &Cli) -> PathBuf {
@@ -270,7 +288,8 @@ fn db_path(cli: &Cli) -> PathBuf {
 fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String> {
     let mut stdin = String::new();
     std::io::Read::read_to_string(&mut std::io::stdin(), &mut stdin)?;
-    let input = hook::parse(&stdin);
+    // Windows PowerShell can put a byte-order mark in front of piped text.
+    let input = hook::parse(stdin.trim_start_matches('\u{feff}'));
     let ns = resolve_namespace(&cli.namespace, input.cwd.as_deref());
     // Hooks never download: without models on disk they use keywords.
     let cache = home().join("models");
@@ -330,6 +349,9 @@ async fn main() -> Result<()> {
     }
     if let Cmd::Setup { agent, dry_run, no_hooks, remove } = cli.cmd {
         let download = || {
+            if cli.no_model {
+                return Ok(());
+            }
             if load_embedder(&cli).is_none() || (!cli.no_rerank && load_reranker(&cli).is_none()) {
                 anyhow::bail!("could not load the models; see the message above");
             }
@@ -602,4 +624,29 @@ async fn main() -> Result<()> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn drive_paths_from_git_bash_and_file_uris() {
+        assert_eq!(drive_path("/c/src/shop").as_deref(), Some("C:/src/shop"));
+        assert_eq!(drive_path("/d:/src/shop").as_deref(), Some("D:/src/shop"));
+        assert_eq!(drive_path("/c").as_deref(), Some("C:/"));
+        assert_eq!(drive_path("/src/shop"), None);
+        assert_eq!(drive_path("C:\\src\\shop"), None);
+    }
+
+    #[test]
+    fn namespace_from_a_worktree_git_file() {
+        let dir = std::env::temp_dir().join(format!("hippo-ns-test-{}", std::process::id()));
+        let sub = dir.join("Shop-Repo").join("src");
+        std::fs::create_dir_all(&sub).unwrap();
+        std::fs::write(dir.join("Shop-Repo").join(".git"), "gitdir: /elsewhere/.git/worktrees/x\n").unwrap();
+        assert_eq!(resolve_namespace("auto", sub.to_str()), "shop-repo");
+        assert_eq!(resolve_namespace("blog", sub.to_str()), "blog");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

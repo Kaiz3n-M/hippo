@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+- **Windows: setup and hooks fixed, and checked end to end in CI.** Hook
+  commands named the binary with backslashes and, from `canonicalize`, a
+  `\\?\` prefix; Git Bash, which Claude Code runs hooks in, drops the
+  backslashes, so the hooks could not run there. They now use forward slashes,
+  without the prefix, quoted only when needed (PowerShell, Claude Code's
+  fallback without Git Bash, cannot run a quoted path). MCP server entries no
+  longer carry the prefix either.
+- Windows: config locations follow `%USERPROFILE%` and `%APPDATA%`, as the
+  agents (Node apps) read them; Zed's settings are found at
+  `%APPDATA%\Zed\settings.json` (was `~/.config/zed`). `claude` installed by
+  npm (`claude.cmd`) is found. Hooks accept input with a byte-order mark and
+  Git Bash-style project paths (`/c/src/shop`).
+- `hippo setup` works with `HIPPO_NO_MODEL=1` (it failed trying to load the
+  models it was told to skip).
+- Config files with Windows line endings keep them when setup edits them.
+- New end-to-end test (`tests/e2e_setup_hooks.rs`, run by CI on Linux, macOS
+  and Windows): setup for every agent in a throwaway home, the hooks run
+  through the agent's shell, `doctor`, and `--remove`.
+- Fixed a test that failed late in the UTC day.
+
 ## 0.4.1
 
 - **Large stores load fast, hooks included.** A prompt hook on a 100k-memory

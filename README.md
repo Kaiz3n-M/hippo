@@ -66,9 +66,10 @@ over npm"*, and in a later session ask it to add a dependency.
   `hippo` is not found afterwards, add that folder to your `PATH`; the script
   prints the line to add.
 - Windows: download the zip from
-  [Releases](https://github.com/Kaiz3n-M/hippo/releases). The binary builds and
-  the test suite passes on Windows in CI, but setup and hooks have not been
-  tried by hand there yet.
+  [Releases](https://github.com/Kaiz3n-M/hippo/releases). On Windows, CI runs
+  `hippo setup` for every agent and the hooks it installs end to end (Git Bash
+  and PowerShell); nobody has tried them by hand with a real agent there yet.
+  See [Platforms](docs/agents.md#platforms).
 - From source, with Rust: `cargo install --git https://github.com/Kaiz3n-M/hippo`.
 - Needs about 150 MB of disk (binary and models) and no GPU. `setup` downloads
   two small models (about 125 MB) from Hugging Face once. With

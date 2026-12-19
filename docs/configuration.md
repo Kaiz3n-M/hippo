@@ -21,7 +21,8 @@ flag. Flags win over variables.
 | `HIPPO_NAME_CHECK=1` / `--name-check` | off | stay silent when the question names something no candidate memory mentions (see [the name check](how-it-works.md#the-name-check)) |
 
 Agent config locations that `hippo setup` honours: `CODEX_HOME` (Codex),
-`COPILOT_HOME` (Copilot CLI) and `XDG_CONFIG_HOME` (Zed). See
+`COPILOT_HOME` (Copilot CLI) and `XDG_CONFIG_HOME` (Zed); on Windows also
+`USERPROFILE` (home) and `APPDATA` (VS Code, Zed, Claude Desktop). See
 [agents.md](agents.md).
 
 ## Models and offline use

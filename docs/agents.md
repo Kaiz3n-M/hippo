@@ -27,14 +27,17 @@ hippo.
 | `cursor` | `~/.cursor/mcp.json` | session brief and capture (`~/.cursor/hooks.json`) | restart Cursor |
 | `copilot` | `~/.copilot/mcp-config.json` | session brief and capture (`~/.copilot/hooks/hippo.json`) | start a new Copilot CLI session |
 | `vscode` | `servers` in the user `mcp.json` | none (MCP tools only) | restart VS Code, or run *MCP: List Servers*, and start hippo when asked |
-| `zed` | `context_servers` in `~/.config/zed/settings.json` | none (MCP tools only) | Zed reloads settings on its own |
+| `zed` | `context_servers` in `~/.config/zed/settings.json` (Windows: `%APPDATA%\Zed\settings.json`) | none (MCP tools only) | Zed reloads settings on its own |
 | `claude-desktop` | `claude_desktop_config.json` | none (no hooks) | restart Claude Desktop |
 
 Cursor's and Copilot CLI's prompt hooks cannot add context, so there hippo
 keeps what you state on each prompt and briefs at session start, and recall
 during a session goes through the MCP tools.
 
-`CODEX_HOME`, `COPILOT_HOME` and `XDG_CONFIG_HOME` (Zed) are honoured.
+`CODEX_HOME`, `COPILOT_HOME` and `XDG_CONFIG_HOME` (Zed) are honoured. On
+Windows, `~` is `%USERPROFILE%`, and the VS Code, Zed and Claude Desktop
+files are under `%APPDATA%` (`Code\User\mcp.json`, `Zed\settings.json`,
+`Claude\claude_desktop_config.json`).
 
 ## Adding hippo by hand
 
@@ -111,6 +114,18 @@ straight away.
 
 Prebuilt binaries: macOS (Apple Silicon and Intel), Linux (x86_64 and ARM64)
 and Windows (x86_64). CI builds and runs the test suite on Linux, macOS and
-Windows. `hippo setup` and the hooks have been used by hand on macOS; on
-Windows they are covered by the tests but have not been tried by hand with a
-real agent yet. Reports are welcome.
+Windows, including an end-to-end test (`tests/e2e_setup_hooks.rs`) that, in a
+throwaway home, runs `hippo setup` for every agent, checks each config file is
+where the agent looks and starts the MCP server from it, runs the hook
+commands exactly as written through the shell the agent uses (`sh` on macOS
+and Linux; on Windows Git Bash, and PowerShell for a path without spaces),
+checks that a stated preference is saved and recalled, then runs `hippo
+doctor` and `--remove`. `hippo setup` and the hooks have been used by hand
+with real agents on macOS only; on Windows, only this test has run them.
+
+Windows notes: hook commands use forward slashes and are quoted only when the
+path needs it. Claude Code runs hooks in Git Bash, or in PowerShell when Git
+Bash is missing; PowerShell cannot run a quoted path, so without Git Bash keep
+`hippo.exe` in a folder whose path has no spaces. Which shell Cursor, Gemini
+CLI, Codex and Copilot CLI use for hooks on Windows has not been checked.
+Reports are welcome.

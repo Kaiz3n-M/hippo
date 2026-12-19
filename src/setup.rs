@@ -16,15 +16,69 @@ pub struct Options {
 }
 
 fn settings_path() -> PathBuf {
-    std::env::var_os("CLAUDE_CONFIG_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| dirs::home_dir().unwrap_or_default().join(".claude"))
-        .join("settings.json")
+    env_dir("CLAUDE_CONFIG_DIR", || user_home().join(".claude")).join("settings.json")
 }
 
-fn quote(p: &Path) -> String {
-    let s = p.display().to_string();
-    if s.contains(' ') { format!("\"{s}\"") } else { s }
+/// The user's home folder as the agents see it. On Windows that is
+/// `%USERPROFILE%`, which Node's `os.homedir()` reads (Claude Code, Cursor,
+/// Gemini CLI, Copilot CLI); `dirs` asks Windows for the profile folder
+/// instead and ignores the variable.
+pub fn user_home() -> PathBuf {
+    #[cfg(windows)]
+    if let Some(p) = std::env::var_os("USERPROFILE").filter(|v| !v.is_empty()) {
+        return PathBuf::from(p);
+    }
+    dirs::home_dir().unwrap_or_default()
+}
+
+/// Where desktop apps keep settings: `%APPDATA%` on Windows (read from the
+/// variable, as Node apps do), `~/Library/Application Support` on macOS,
+/// `$XDG_CONFIG_HOME` or `~/.config` on Linux.
+fn app_config_dir() -> PathBuf {
+    #[cfg(windows)]
+    if let Some(p) = std::env::var_os("APPDATA").filter(|v| !v.is_empty()) {
+        return PathBuf::from(p);
+    }
+    dirs::config_dir().unwrap_or_else(|| user_home().join(".config"))
+}
+
+/// This binary, as configs should name it. On Windows `canonicalize` gives a
+/// `\\?\C:\...` path, which some programs and shells cannot run; `dunce`
+/// turns it back into `C:\...` when that is equivalent.
+pub fn this_exe() -> std::io::Result<PathBuf> {
+    dunce::canonicalize(std::env::current_exe()?)
+}
+
+/// The binary as the first word of a hook command, which agents run through
+/// a shell: `sh` on macOS and Linux; on Windows Claude Code uses Git Bash, or
+/// PowerShell when Git Bash is missing. Windows paths get forward slashes
+/// (bash would eat backslashes; PowerShell takes either) and quotes only when
+/// needed, since PowerShell cannot run a quoted path without `&`: a path with
+/// spaces works in Git Bash but not in PowerShell.
+pub fn shell_path(exe: &Path) -> String {
+    let s = exe.display().to_string();
+    let plain = |c: char| c.is_alphanumeric() || "/:._-+@".contains(c);
+    if cfg!(windows) {
+        let s = s.replace('\\', "/");
+        if s.chars().all(plain) { s } else { format!("\"{s}\"") }
+    } else if s.chars().all(plain) {
+        s
+    } else if !s.contains(['$', '`', '"', '\\']) {
+        format!("\"{s}\"")
+    } else {
+        format!("'{}'", s.replace('\'', r"'\''"))
+    }
+}
+
+/// Runs the `claude` CLI. npm installs it on Windows as `claude.cmd`, which
+/// `Command` does not find by the bare name.
+fn run_claude(args: &[String]) -> std::io::Result<std::process::Output> {
+    match Command::new("claude").args(args).output() {
+        Err(e) if cfg!(windows) && e.kind() == std::io::ErrorKind::NotFound => {
+            Command::new("claude.cmd").args(args).output()
+        }
+        r => r,
+    }
 }
 
 fn is_ours(handler: &Value) -> bool {
@@ -41,7 +95,7 @@ pub struct HookSpec {
 
 /// `exe hook <arg>`, with `--format <f>` for agents that want JSON back.
 fn hook_command(exe: &Path, arg: &str, format: Option<&str>) -> String {
-    let mut c = format!("{}{MARK}{arg}", quote(exe));
+    let mut c = format!("{}{MARK}{arg}", shell_path(exe));
     if let Some(f) = format {
         c.push_str(" --format ");
         c.push_str(f);
@@ -186,7 +240,7 @@ pub fn claude_code_status() -> Vec<(bool, String)> {
         .ok()
         .and_then(|s| serde_json::from_str(&s).ok())
         .unwrap_or(Value::Null);
-    let exe = std::env::current_exe().ok().and_then(|p| p.canonicalize().ok());
+    let exe = this_exe().ok().map(|e| shell_path(&e));
     for (event, arg) in [("SessionStart", "session-start"), ("UserPromptSubmit", "prompt")] {
         let cmds: Vec<String> = settings["hooks"][event]
             .as_array()
@@ -199,13 +253,13 @@ pub fn claude_code_status() -> Vec<(bool, String)> {
         match cmds.first() {
             None => out.push((false, format!("{event} hook: not installed (run `hippo setup claude-code`)"))),
             Some(c) => {
-                let current = exe.as_ref().is_some_and(|e| c.contains(&e.display().to_string()));
+                let current = exe.as_ref().is_some_and(|e| c.starts_with(&format!("{e}{MARK}")));
                 let note = if current { "" } else { " (points at a different hippo binary)" };
                 out.push((current && c.ends_with(arg), format!("{event} hook: {c}{note}")));
             }
         }
     }
-    match Command::new("claude").args(["mcp", "get", "hippo"]).output() {
+    match run_claude(&["mcp".into(), "get".into(), "hippo".into()]) {
         Ok(o) if o.status.success() => out.push((true, "MCP server: registered in Claude Code".into())),
         Ok(_) => out.push((false, "MCP server: not registered (run `hippo setup claude-code`)".into())),
         Err(_) => out.push((false, "MCP server: `claude` is not on PATH, could not check".into())),
@@ -214,7 +268,7 @@ pub fn claude_code_status() -> Vec<(bool, String)> {
 }
 
 pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<()> {
-    let exe = std::env::current_exe()?.canonicalize()?;
+    let exe = this_exe()?;
     let path = settings_path();
     let before: Value = match std::fs::read_to_string(&path) {
         Ok(s) if !s.trim().is_empty() => serde_json::from_str(&s)
@@ -251,7 +305,7 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
         download()?;
     }
     let step = if o.remove { "1/2" } else { "2/3" };
-    match Command::new("claude").args(mcp_args(verb)).output() {
+    match run_claude(&mcp_args(verb)) {
         Ok(out) if out.status.success() => println!("{step} MCP server: {verb}ed at user scope"),
         Ok(out) => {
             let msg =
@@ -282,7 +336,8 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
             println!("    backed up {} to {}", path.display(), backup.display());
         }
         let tmp = path.with_extension("json.hippo-tmp");
-        std::fs::write(&tmp, serde_json::to_string_pretty(&after)? + "\n")?;
+        let old = std::fs::read_to_string(&path).ok();
+        std::fs::write(&tmp, line_endings_of(old.as_deref(), serde_json::to_string_pretty(&after)? + "\n"))?;
         std::fs::rename(&tmp, &path)?;
         let what = if o.remove { "removed from" } else { "added to" };
         println!("{step} hooks: {what} {}", path.display());
@@ -317,12 +372,18 @@ pub const AGENTS: [Agent; 7] = [
     Agent::Copilot,
 ];
 
-fn home() -> PathBuf {
-    dirs::home_dir().unwrap_or_default()
-}
-
 fn env_dir(var: &str, default: impl FnOnce() -> PathBuf) -> PathBuf {
     std::env::var_os(var).filter(|v| !v.is_empty()).map(PathBuf::from).unwrap_or_else(default)
+}
+
+/// Zed's settings folder: `%APPDATA%\\Zed` on Windows, otherwise
+/// `$XDG_CONFIG_HOME/zed` or `~/.config/zed`.
+fn zed_dir() -> PathBuf {
+    if cfg!(windows) {
+        app_config_dir().join("Zed")
+    } else {
+        env_dir("XDG_CONFIG_HOME", || user_home().join(".config")).join("zed")
+    }
 }
 
 type JsonEdit = Box<dyn Fn(Value, bool) -> Value>;
@@ -458,9 +519,8 @@ impl Agent {
 
     fn parts(self, exe: &Path) -> Vec<Part> {
         let exe = exe.to_path_buf();
-        let config_dir = || dirs::config_dir().unwrap_or_else(|| home().join(".config"));
-        let codex = || env_dir("CODEX_HOME", || home().join(".codex"));
-        let copilot = || env_dir("COPILOT_HOME", || home().join(".copilot"));
+        let codex = || env_dir("CODEX_HOME", || user_home().join(".codex"));
+        let copilot = || env_dir("COPILOT_HOME", || user_home().join(".copilot"));
         let mcp = |path: PathBuf, key: &'static str, extra: Value| {
             let exe = exe.clone();
             Part {
@@ -482,7 +542,7 @@ impl Agent {
         match self {
             Self::ClaudeDesktop => {
                 vec![mcp(
-                    config_dir().join("Claude").join("claude_desktop_config.json"),
+                    app_config_dir().join("Claude").join("claude_desktop_config.json"),
                     "mcpServers",
                     json!({}),
                 )]
@@ -490,16 +550,16 @@ impl Agent {
             Self::Cursor => {
                 let e = exe.clone();
                 vec![
-                    mcp(home().join(".cursor").join("mcp.json"), "mcpServers", json!({})),
+                    mcp(user_home().join(".cursor").join("mcp.json"), "mcpServers", json!({})),
                     Part {
                         label: "hooks",
-                        path: home().join(".cursor").join("hooks.json"),
+                        path: user_home().join(".cursor").join("hooks.json"),
                         edit: Edit::Json(Box::new(move |v, add| with_cursor_hooks(v, &e, add))),
                     },
                 ]
             }
             Self::Gemini => {
-                let settings = home().join(".gemini").join("settings.json");
+                let settings = user_home().join(".gemini").join("settings.json");
                 vec![mcp(settings.clone(), "mcpServers", json!({})), nested(settings, gemini_specs)]
             }
             Self::Codex => {
@@ -514,15 +574,11 @@ impl Agent {
                 ]
             }
             Self::VsCode => vec![mcp(
-                config_dir().join("Code").join("User").join("mcp.json"),
+                app_config_dir().join("Code").join("User").join("mcp.json"),
                 "servers",
                 json!({"type": "stdio"}),
             )],
-            Self::Zed => vec![mcp(
-                env_dir("XDG_CONFIG_HOME", || home().join(".config")).join("zed").join("settings.json"),
-                "context_servers",
-                json!({}),
-            )],
+            Self::Zed => vec![mcp(zed_dir().join("settings.json"), "context_servers", json!({}))],
             Self::Copilot => vec![
                 mcp(
                     copilot().join("mcp-config.json"),
@@ -583,11 +639,22 @@ fn parse_json(path: &Path, text: Option<&str>) -> Result<Value> {
     }
 }
 
+/// `new` with Windows line endings if `old` had them: TOML and JSON
+/// writers only emit `\n`, and a file edited on Windows should stay as it was.
+fn line_endings_of(old: Option<&str>, new: String) -> String {
+    if old.is_some_and(|o| o.contains("\r\n")) {
+        new.replace("\r\n", "\n").replace('\n', "\r\n")
+    } else {
+        new
+    }
+}
+
 /// Apply every part that touches `path` to its current contents.
 fn plan(path: &Path, parts: &[&Part], add_mcp: bool, add_hooks: bool) -> Result<Plan> {
     let text = read_text(path)?;
     let add = |p: &Part| if p.hooks() { add_hooks } else { add_mcp };
-    let pretty = |v: &Value| serde_json::to_string_pretty(v).map(|s| s + "\n");
+    let pretty =
+        |v: &Value| serde_json::to_string_pretty(v).map(|s| line_endings_of(text.as_deref(), s + "\n"));
     match &parts[0].edit {
         Edit::Owned(content) => Ok(match (add(parts[0]), &text) {
             (true, Some(t)) if serde_json::from_str::<Value>(t).ok().as_ref() == Some(content) => {
@@ -604,6 +671,7 @@ fn plan(path: &Path, parts: &[&Part], add_mcp: bool, add_hooks: bool) -> Result<
                     after = f(&after, add(p)).with_context(|| path.display().to_string())?;
                 }
             }
+            let after = line_endings_of(text.as_deref(), after);
             Ok(match &text {
                 Some(t) if *t == after => Plan::Unchanged,
                 None if after.is_empty() => Plan::Unchanged,
@@ -676,7 +744,7 @@ fn by_file(parts: &[Part]) -> Vec<(&Path, Vec<&Part>)> {
 }
 
 pub fn agent(agent: Agent, o: Options, download: impl FnOnce() -> Result<()>) -> Result<()> {
-    let exe = std::env::current_exe()?.canonicalize()?;
+    let exe = this_exe()?;
     let parts = agent.parts(&exe);
     let (add_mcp, add_hooks) = (!o.remove, !o.remove && !o.no_hooks);
     let mut plans = Vec::new();
@@ -744,7 +812,7 @@ pub enum Status {
 /// What `hippo doctor` reports about every agent installed here (one whose
 /// config directory exists).
 pub fn agents_status() -> Vec<(Status, String)> {
-    let Ok(exe) = std::env::current_exe().and_then(|p| p.canonicalize()) else {
+    let Ok(exe) = this_exe() else {
         return Vec::new();
     };
     let mut out = Vec::new();
@@ -944,6 +1012,20 @@ mod tests {
         }
         let vs = server_entry(exe, json!({"type": "stdio"}));
         assert_eq!(vs.as_object().unwrap().keys().next().map(String::as_str), Some("type"));
+    }
+
+    #[test]
+    fn hook_commands_survive_the_shell() {
+        let p = |s: &str| shell_path(Path::new(s));
+        if cfg!(windows) {
+            assert_eq!(p(r"C:\Users\ci\bin\hippo.exe"), "C:/Users/ci/bin/hippo.exe");
+            assert_eq!(p(r"C:\Users\John Smith\hippo.exe"), "\"C:/Users/John Smith/hippo.exe\"");
+            assert_eq!(p(r"C:\Users\José\hippo.exe"), "C:/Users/José/hippo.exe");
+        } else {
+            assert_eq!(p("/opt/bin/hippo"), "/opt/bin/hippo");
+            assert_eq!(p("/Users/John Smith/bin/hippo"), "\"/Users/John Smith/bin/hippo\"");
+            assert_eq!(p("/home/o'brien/$x/hippo"), r"'/home/o'\''brien/$x/hippo'");
+        }
     }
 
     #[test]
