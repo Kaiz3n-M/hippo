@@ -10,6 +10,7 @@ Automatic memory, and fewer reasons to reach for anything else.
   prefer pnpm", "we deploy to Fly.io", "remember that…"), using rules
   rather than an LLM. At session start it adds a short brief. The rules were
   checked against 2,625 real prompts: precision first.
+- **`hippo setup` for Claude Desktop, Cursor and Gemini CLI** as well.
 - **Project and global memory.** Each git repository gets its own namespace
   automatically, and facts about you are shared by every project. `recall`
   searches both.

@@ -185,6 +185,115 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
     Ok(())
 }
 
+/// Agents configured by an `mcpServers` map in a JSON file.
+#[derive(Clone, Copy)]
+pub enum JsonAgent {
+    ClaudeDesktop,
+    Cursor,
+    Gemini,
+}
+
+impl JsonAgent {
+    fn name(self) -> &'static str {
+        match self {
+            Self::ClaudeDesktop => "Claude Desktop",
+            Self::Cursor => "Cursor",
+            Self::Gemini => "Gemini CLI",
+        }
+    }
+
+    fn config_path(self) -> PathBuf {
+        let home = dirs::home_dir().unwrap_or_default();
+        match self {
+            Self::ClaudeDesktop => dirs::config_dir()
+                .unwrap_or_else(|| home.join(".config"))
+                .join("Claude")
+                .join("claude_desktop_config.json"),
+            Self::Cursor => home.join(".cursor").join("mcp.json"),
+            Self::Gemini => home.join(".gemini").join("settings.json"),
+        }
+    }
+}
+
+/// Settings with `mcpServers.hippo` set to `exe serve`, or removed.
+pub fn with_mcp_server(mut config: Value, exe: &Path, add: bool) -> Value {
+    if !config.is_object() {
+        config = json!({});
+    }
+    let obj = config.as_object_mut().unwrap();
+    let servers = obj.entry("mcpServers").or_insert_with(|| json!({}));
+    if !servers.is_object() {
+        *servers = json!({});
+    }
+    let servers = servers.as_object_mut().unwrap();
+    if add {
+        servers.insert("hippo".into(), json!({"command": exe.display().to_string(), "args": ["serve"]}));
+    } else {
+        servers.remove("hippo");
+    }
+    if servers.is_empty() {
+        obj.remove("mcpServers");
+    }
+    config
+}
+
+fn read_json(path: &Path) -> Result<Value> {
+    match std::fs::read_to_string(path) {
+        Ok(s) if !s.trim().is_empty() => serde_json::from_str(&s)
+            .with_context(|| format!("{} is not valid JSON; not touching it", path.display())),
+        Ok(_) => Ok(json!({})),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(json!({})),
+        Err(e) => Err(e).with_context(|| format!("reading {}", path.display())),
+    }
+}
+
+/// Back up, then replace atomically.
+fn write_json(path: &Path, v: &Value) -> Result<()> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    if path.exists() {
+        let backup = path.with_extension("json.hippo-backup");
+        std::fs::copy(path, &backup)?;
+        println!("    backed up {} to {}", path.display(), backup.display());
+    }
+    let tmp = path.with_extension("json.hippo-tmp");
+    std::fs::write(&tmp, serde_json::to_string_pretty(v)? + "\n")?;
+    std::fs::rename(&tmp, path)?;
+    Ok(())
+}
+
+pub fn json_agent(agent: JsonAgent, o: Options, download: impl FnOnce() -> Result<()>) -> Result<()> {
+    let exe = std::env::current_exe()?.canonicalize()?;
+    let path = agent.config_path();
+    let before = read_json(&path)?;
+    let after = with_mcp_server(before.clone(), &exe, !o.remove);
+    if o.dry_run {
+        if after == before {
+            println!("{} needs no change", path.display());
+        } else {
+            println!("would write {}:\n{}", path.display(), serde_json::to_string_pretty(&after)?);
+        }
+        return Ok(());
+    }
+    if !o.remove {
+        println!("1/2 models: checking (first run downloads ~120 MB)");
+        download()?;
+    }
+    let step = if o.remove { "1/1" } else { "2/2" };
+    if after == before {
+        println!("{step} {}: {} needs no change", agent.name(), path.display());
+    } else {
+        write_json(&path, &after)?;
+        let what = if o.remove { "removed from" } else { "added to" };
+        println!("{step} {}: hippo {what} {}", agent.name(), path.display());
+    }
+    if !o.remove {
+        println!("\nDone. Restart {} to load hippo.", agent.name());
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -208,6 +317,18 @@ mod tests {
             "/opt/bin/hippo hook session-start"
         );
         assert_eq!(with_hooks(once, exe, false), mine, "remove restores the original");
+    }
+
+    #[test]
+    fn mcp_server_entry_is_added_and_removed_cleanly() {
+        let exe = Path::new("/opt/bin/hippo");
+        let mine = json!({"theme": "dark", "mcpServers": {"github": {"command": "gh-mcp"}}});
+        let added = with_mcp_server(mine.clone(), exe, true);
+        assert_eq!(added["mcpServers"]["hippo"]["args"][0], "serve");
+        assert_eq!(added["mcpServers"]["github"]["command"], "gh-mcp");
+        assert_eq!(with_mcp_server(added.clone(), exe, true), added);
+        assert_eq!(with_mcp_server(added, exe, false), mine);
+        assert_eq!(with_mcp_server(json!({}), exe, false), json!({}));
     }
 
     #[test]

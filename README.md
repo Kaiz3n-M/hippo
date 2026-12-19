@@ -94,8 +94,17 @@ and adds two [hooks](#automatic-memory-in-claude-code) to
 `~/.claude/settings.json`. It keeps a backup and leaves your other hooks alone.
 Use `--no-hooks` if you only want the MCP tools.
 
-Claude Desktop (`claude_desktop_config.json`), Cursor (`~/.cursor/mcp.json`) and
-Gemini CLI (`~/.gemini/settings.json`) all use the same entry:
+Claude Desktop, Cursor and Gemini CLI, also in one command each:
+
+```sh
+hippo setup claude-desktop
+hippo setup cursor
+hippo setup gemini
+```
+
+Each one adds hippo to that app's MCP config, keeps a backup, and leaves your
+other servers alone. To do it by hand, the entry in
+`claude_desktop_config.json`, `~/.cursor/mcp.json` or `~/.gemini/settings.json` is:
 
 ```json
 {

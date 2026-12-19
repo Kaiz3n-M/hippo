@@ -158,6 +158,9 @@ enum HookEvent {
 #[derive(Clone, Copy, clap::ValueEnum)]
 enum Agent {
     ClaudeCode,
+    ClaudeDesktop,
+    Cursor,
+    Gemini,
 }
 
 fn load_embedder(cli: &Cli) -> Option<Arc<dyn Embedder>> {
@@ -239,14 +242,21 @@ fn run_hook(cli: &Cli, event: HookEvent) -> Result<()> {
 #[tokio::main]
 async fn main() -> Result<()> {
     let cli = Cli::parse();
-    if let Cmd::Setup { agent: Agent::ClaudeCode, dry_run, no_hooks, remove } = cli.cmd {
+    if let Cmd::Setup { agent, dry_run, no_hooks, remove } = cli.cmd {
         let download = || {
             if load_embedder(&cli).is_none() || (!cli.no_rerank && load_reranker(&cli).is_none()) {
                 anyhow::bail!("could not load the models; see the message above");
             }
             Ok(())
         };
-        return setup::claude_code(setup::Options { dry_run, no_hooks, remove }, download);
+        let o = setup::Options { dry_run, no_hooks, remove };
+        let json = |a| setup::json_agent(a, o, download);
+        return match agent {
+            Agent::ClaudeCode => setup::claude_code(setup::Options { dry_run, no_hooks, remove }, download),
+            Agent::ClaudeDesktop => json(setup::JsonAgent::ClaudeDesktop),
+            Agent::Cursor => json(setup::JsonAgent::Cursor),
+            Agent::Gemini => json(setup::JsonAgent::Gemini),
+        };
     }
     if let Cmd::Extract = cli.cmd {
         for l in std::io::stdin().lines() {
