@@ -10,6 +10,24 @@ use candle_transformers::models::bert::{BertModel, Config};
 use std::path::Path;
 use tokenizers::{PaddingParams, Tokenizer, TruncationParams};
 
+/// One batch of 20 measured faster than length-bucketed batches of 5 or 10:
+/// per-call overhead outweighs the padding saved.
+const BATCH: usize = 20;
+/// Text past this many bytes cannot fit in 128 tokens anyway; cut it before
+/// tokenizing so a huge memory costs no more than a long one.
+const MAX_BYTES: usize = 1000;
+
+fn clip(s: &str) -> &str {
+    if s.len() <= MAX_BYTES {
+        return s;
+    }
+    let mut end = MAX_BYTES;
+    while !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    &s[..end]
+}
+
 pub const DEFAULT_RERANKER: &str = "cross-encoder/ms-marco-MiniLM-L6-v2";
 
 pub struct Reranker {
@@ -49,6 +67,20 @@ impl Reranker {
     /// Relevance logit of each document for the query; higher is better,
     /// around 0 is the model's own boundary between relevant and not.
     pub fn score(&self, query: &str, docs: &[&str]) -> Result<Vec<f32>> {
+        // Sorted by length so that, past BATCH, batches pad as little as possible.
+        let mut order: Vec<usize> = (0..docs.len()).collect();
+        order.sort_by_key(|&i| docs[i].len());
+        let mut out = vec![0.0f32; docs.len()];
+        for chunk in order.chunks(BATCH) {
+            let batch: Vec<&str> = chunk.iter().map(|&i| clip(docs[i])).collect();
+            for (&i, l) in chunk.iter().zip(self.score_batch(query, &batch)?) {
+                out[i] = l;
+            }
+        }
+        Ok(out)
+    }
+
+    fn score_batch(&self, query: &str, docs: &[&str]) -> Result<Vec<f32>> {
         if docs.is_empty() {
             return Ok(vec![]);
         }
@@ -65,7 +97,7 @@ impl Reranker {
         let types = rows(&|e| e.get_type_ids().to_vec())?;
         let mask = rows(&|e| e.get_attention_mask().to_vec())?;
         let hidden = self.bert.forward(&ids, &types, Some(&mask))?;
-        let cls = hidden.i((.., 0))?;
+        let cls = hidden.i((.., 0))?.contiguous()?;
         let pooled = self.pooler.forward(&cls)?.tanh()?;
         let logits = self.classifier.forward(&pooled)?.squeeze(1)?;
         Ok(logits.to_vec1::<f32>()?)

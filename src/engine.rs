@@ -32,8 +32,13 @@ pub struct Params {
     pub tau_rr: f32,
     /// Minimum score to answer when no embedding model is loaded.
     pub tau_lex: f32,
-    /// Results scoring below `top - margin` are dropped to save tokens.
+    /// Once the best result clears the threshold, runners-up scoring above
+    /// `best - margin` are returned too. One value per scorer, since each
+    /// scores on its own scale; chosen so `recall` delivers what the
+    /// benchmark's hit@3 measures, in as few memories as possible.
     pub margin: f32,
+    pub margin_rr: f32,
+    pub margin_lex: f32,
     /// Score above which a new memory is reported as similar to an old one.
     pub similar: f32,
 }
@@ -50,7 +55,9 @@ impl Default for Params {
             lambda: 3.0,
             tau_rr: -5.6,
             tau_lex: 0.30,
-            margin: 0.25,
+            margin: 0.5,
+            margin_rr: 6.0,
+            margin_lex: 0.25,
             similar: 2.0,
         }
     }
@@ -84,6 +91,8 @@ pub struct Candidate {
     pub soft: f32,
     /// Lowest per-word match among the query's words.
     pub weakest: f32,
+    /// Raw BM25 score (0 when no query term matches); used by baselines.
+    pub bm25: f32,
     /// Cross-encoder logit, for the candidates that were reranked.
     pub rr: Option<f32>,
 }
@@ -108,6 +117,29 @@ pub fn score_as(p: &Params, s: Scorer, c: &Candidate) -> f32 {
         Scorer::Lexical => c.cov,
         Scorer::Hybrid => first_stage(p, c),
         Scorer::Rerank => c.rr.map_or(f32::NEG_INFINITY, |r| r + p.lambda * first_stage(p, c)),
+    }
+}
+
+/// Sentence similarity above which two results count as versions of one fact.
+const NEAR_DUPLICATE: f32 = 0.8;
+
+/// Number of answerability features; see `gate_features`.
+pub const GATE_N: usize = 8;
+
+/// Signals about whether the best candidate really answers the query, from
+/// candidates already sorted best-first by `score`.
+pub fn gate_features(sorted: &[(f32, &Candidate)]) -> [f32; GATE_N] {
+    let Some(&(s1, top)) = sorted.first() else { return [0.0; GATE_N] };
+    let s2 = sorted.get(1).map_or(s1 - 1.0, |x| x.0);
+    let max_cos = sorted.iter().map(|(_, c)| c.cos).fold(f32::MIN, f32::max);
+    [s1, top.rr.unwrap_or(0.0), top.cos, top.soft, top.weakest, top.cov, (s1 - s2).min(10.0), max_cos]
+}
+
+pub fn margin_for(p: &Params, s: Scorer) -> f32 {
+    match s {
+        Scorer::Lexical => p.margin_lex,
+        Scorer::Hybrid => p.margin,
+        Scorer::Rerank => p.margin_rr,
     }
 }
 
@@ -414,12 +446,29 @@ impl Engine {
             return Ok(vec![]);
         }
         let idx = self.index(ns)?;
-        Ok(scored
+        let mut docs: Vec<(f32, &Doc)> = scored
             .into_iter()
-            .take_while(|(s, _)| *s >= tau && *s >= top - p.margin)
+            // The threshold decides whether to answer at all; once it is met,
+            // runners-up close to the best one come along.
+            .take_while(|(s, _)| *s >= top - margin_for(&p, scorer))
             .take(k)
-            .filter_map(|(score, id)| idx.get(id).map(|d| Hit { memory: d.mem.clone(), score }))
-            .collect())
+            .filter_map(|(score, id)| idx.get(id).map(|d| (score, d)))
+            .collect();
+        // Two results saying nearly the same thing are most likely an old and
+        // a new version of one fact: put the newer first.
+        for i in 0..docs.len() {
+            let newer = (i + 1..docs.len())
+                .filter(|&j| {
+                    let (a, b) = (&docs[i].1.emb, &docs[j].1.emb);
+                    !a.is_empty() && a.len() == b.len() && embed::dot(a, b) >= NEAR_DUPLICATE
+                })
+                .max_by_key(|&j| docs[j].1.mem.id);
+            if let Some(j) = newer.filter(|&j| docs[j].1.mem.id > docs[i].1.mem.id) {
+                let d = docs.remove(j);
+                docs.insert(i, d);
+            }
+        }
+        Ok(docs.into_iter().map(|(score, d)| Hit { memory: d.mem.clone(), score }).collect())
     }
 
     pub fn remember(
@@ -603,6 +652,7 @@ fn score_candidates(idx: &NsIndex, q: &Query, per_side: usize) -> Vec<Candidate>
             *bm25.entry(d).or_default() += idf * norm;
         }
     }
+    let bm25_of = bm25.clone();
     let mut lex: Vec<(usize, f32)> = bm25.into_iter().collect();
     lex.sort_by(|a, b| b.1.total_cmp(&a.1));
     lex.truncate(per_side);
@@ -660,7 +710,8 @@ fn score_candidates(idx: &NsIndex, q: &Query, per_side: usize) -> Vec<Candidate>
                 0.0
             };
             let weakest = align.iter().copied().reduce(f32::min).unwrap_or(0.0);
-            Candidate { id: doc.mem.id, cos, cov, soft, weakest, rr: None }
+            let bm25 = bm25_of.get(&i).copied().unwrap_or(0.0);
+            Candidate { id: doc.mem.id, cos, cov, soft, weakest, bm25, rr: None }
         })
         .collect()
 }
@@ -675,6 +726,58 @@ mod tests {
 
     fn eng() -> Engine {
         Engine::in_memory(None).unwrap()
+    }
+
+    /// Bag-of-words vectors: enough to exercise the embedding code paths offline.
+    struct Bow;
+    impl Embedder for Bow {
+        fn id(&self) -> &str {
+            "bow-test"
+        }
+        fn embed(&self, texts: &[String]) -> Vec<Vec<f32>> {
+            texts
+                .iter()
+                .map(|t| {
+                    let mut v = vec![0.0f32; 64];
+                    for w in text::terms(t) {
+                        let h = w.bytes().fold(7u32, |h, b| h.wrapping_mul(31).wrapping_add(u32::from(b)));
+                        v[(h % 64) as usize] += 1.0;
+                    }
+                    let n = v.iter().map(|x| x * x).sum::<f32>().sqrt().max(1e-6);
+                    v.iter().map(|x| x / n).collect()
+                })
+                .collect()
+        }
+    }
+
+    #[test]
+    fn newer_near_duplicate_comes_first() {
+        let mut e = Engine::in_memory(Some(Arc::new(Bow))).unwrap();
+        e.params.tau = 0.0;
+        e.params.margin = 10.0;
+        e.remember("d", "The atlas API listens on port 8080", None, &[], None).unwrap();
+        let new = e.remember("d", "The atlas API now listens on port 9090", None, &[], None).unwrap();
+        let hits = e.recall("d", "atlas api port", 5).unwrap();
+        assert_eq!(hits.len(), 2);
+        assert_eq!(hits[0].memory.id, new.id);
+    }
+
+    #[test]
+    fn model_change_reembeds_on_load() {
+        let path = std::env::temp_dir().join(format!("hippo-reembed-{}.db", std::process::id()));
+        {
+            let mut e = Engine::open(&path, None).unwrap();
+            e.remember("d", "User drives a Tesla", None, &[], None).unwrap();
+        }
+        let mut e = Engine::open(&path, Some(Arc::new(Bow))).unwrap();
+        e.params.tau = 0.0;
+        assert_eq!(e.recall("d", "tesla", 3).unwrap().len(), 1);
+        let n: i64 = e
+            .conn
+            .query_row("SELECT COUNT(*) FROM memories WHERE model = 'bow-test'", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(n, 1);
+        let _ = std::fs::remove_file(&path);
     }
 
     #[test]

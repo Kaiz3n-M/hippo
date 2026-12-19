@@ -5,7 +5,9 @@
 //! picks parameters on dev only and reports both, so the headline numbers
 //! are never measured on the data used to tune them.
 
-use crate::engine::{Candidate, Engine, Params, Scorer, score_as, threshold_for};
+use crate::engine::{
+    Candidate, Engine, GATE_N, Params, Scorer, first_stage, gate_features, score_as, threshold_for,
+};
 use crate::mcp::{line, render_hits};
 use crate::text::approx_tokens;
 use anyhow::{Context, Result};
@@ -56,6 +58,7 @@ struct Tally {
 enum Mode {
     Engine(Scorer),
     Semantic,
+    Bm25,
 }
 
 impl Mode {
@@ -65,6 +68,7 @@ impl Mode {
             Mode::Engine(Scorer::Hybrid) => "hippo: hybrid (embeddings + word alignment)",
             Mode::Engine(Scorer::Lexical) => "baseline: keywords only (BM25 coverage)",
             Mode::Semantic => "baseline: sentence embeddings only",
+            Mode::Bm25 => "baseline: BM25 ranking",
         }
     }
 
@@ -72,6 +76,7 @@ impl Mode {
         match self {
             Mode::Engine(s) => score_as(p, s, c),
             Mode::Semantic => c.cos,
+            Mode::Bm25 => c.bm25,
         }
     }
 }
@@ -226,6 +231,80 @@ fn failures(qs: &[&Prepared], mode: Mode, p: &Params, tau: f32, texts: &HashMap<
     }
 }
 
+/// Logistic-regression answerability gate. Fit on `dev` (label: the top 3
+/// contains an answer, vs anything else), threshold chosen on dev with the
+/// usual objective, then reported on `test`.
+fn fit_gate(dev: &[&Prepared], test: &[&Prepared], mode: Mode, p: &Params) {
+    let feats = |q: &Prepared| gate_features(&ranked(q, mode, p));
+    let label = |q: &Prepared| {
+        let r = ranked(q, mode, p);
+        !q.expected.is_empty() && r.iter().take(3).any(|(_, c)| q.expected.contains(&c.id))
+    };
+    let x: Vec<[f32; GATE_N]> = dev.iter().map(|q| feats(q)).collect();
+    let y: Vec<f32> = dev.iter().map(|q| f32::from(u8::from(label(q)))).collect();
+    let mut mean = [0.0f32; GATE_N];
+    let mut sd = [0.0f32; GATE_N];
+    for j in 0..GATE_N {
+        mean[j] = x.iter().map(|r| r[j]).sum::<f32>() / x.len() as f32;
+        sd[j] = (x.iter().map(|r| (r[j] - mean[j]).powi(2)).sum::<f32>() / x.len() as f32).sqrt().max(1e-6);
+    }
+    let z = |r: &[f32; GATE_N]| -> [f32; GATE_N] { std::array::from_fn(|j| (r[j] - mean[j]) / sd[j]) };
+    let xs: Vec<[f32; GATE_N]> = x.iter().map(z).collect();
+    let (mut w, mut b) = ([0.0f32; GATE_N], 0.0f32);
+    let sigmoid = |v: f32| 1.0 / (1.0 + (-v).exp());
+    for _ in 0..3000 {
+        let mut gw = [0.0f32; GATE_N];
+        let mut gb = 0.0;
+        for (r, &t) in xs.iter().zip(&y) {
+            let e = sigmoid(b + (0..GATE_N).map(|j| w[j] * r[j]).sum::<f32>()) - t;
+            for j in 0..GATE_N {
+                gw[j] += e * r[j];
+            }
+            gb += e;
+        }
+        let n = xs.len() as f32;
+        for j in 0..GATE_N {
+            w[j] -= 0.1 * (gw[j] / n + 0.01 * w[j]);
+        }
+        b -= 0.1 * gb / n;
+    }
+    let prob = |q: &Prepared| {
+        let r = z(&feats(q));
+        sigmoid(b + (0..GATE_N).map(|j| w[j] * r[j]).sum::<f32>())
+    };
+    // Re-use evaluate() by gating per query: an abstaining query gets no candidates.
+    let gated = |qs: &[&Prepared], t: f32| -> HashMap<String, Tally> {
+        let kept: Vec<Prepared> = qs
+            .iter()
+            .map(|q| Prepared {
+                q: q.q.clone(),
+                kind: q.kind.clone(),
+                expected: q.expected.clone(),
+                cands: if prob(q) >= t { q.cands.clone() } else { vec![] },
+            })
+            .collect();
+        let refs: Vec<&Prepared> = kept.iter().collect();
+        evaluate(&refs, mode, p, f32::NEG_INFINITY)
+    };
+    let mut best = (0.5, -2.0);
+    for i in 0..=200 {
+        let t = i as f32 / 200.0;
+        let o = objective(&gated(dev, t));
+        if o > best.1 {
+            best = (t, o);
+        }
+    }
+    let (hit, unk, off) = rates(&gated(test, best.0));
+    println!(
+        "\nlearned gate (fit on dev, t {:.3}) on test: answered {:.0}% · off-topic abstained {:.0}% · near-miss abstained {:.0}%",
+        best.0,
+        100.0 * hit,
+        100.0 * off,
+        100.0 * unk
+    );
+    println!("  weights {w:?} bias {b:.3}\n  mean {mean:?}\n  sd {sd:?}");
+}
+
 /// How abstention on unknown questions trades against answering known ones,
 /// on held-out queries, as the threshold rises.
 fn tradeoff(qs: &[&Prepared], mode: Mode, p: &Params) {
@@ -251,6 +330,52 @@ fn tradeoff(qs: &[&Prepared], mode: Mode, p: &Params) {
             pct(o.abstained, o.n),
             pct(u.abstained, u.n),
             pct(hit, ans)
+        );
+    }
+}
+
+/// Ranking quality with no abstention, as in the LongMemEval paper's code:
+/// recall_any@k (some gold memory in the top k), recall_all@k (every gold
+/// memory in the top k) and NDCG@k with binary relevance.
+fn retrieval(qs: &[&Prepared], modes: &[Mode], p: &Params) {
+    let qs: Vec<&&Prepared> = qs.iter().filter(|q| !q.expected.is_empty()).collect();
+    println!("\n## ranking only (no abstention), {} answerable queries", qs.len());
+    println!("| scorer | any@1 | any@5 | any@10 | all@5 | all@10 | ndcg@10 |");
+    println!("|---|---:|---:|---:|---:|---:|---:|");
+    for &mode in modes {
+        let (mut a1, mut a5, mut a10, mut l5, mut l10, mut nd) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+        for q in &qs {
+            let r: Vec<i64> = ranked(q, mode, p).iter().map(|(_, c)| c.id).collect();
+            let any = |k: usize| f64::from(u8::from(r.iter().take(k).any(|id| q.expected.contains(id))));
+            let all = |k: usize| {
+                let top: Vec<&i64> = r.iter().take(k).collect();
+                f64::from(u8::from(q.expected.iter().all(|e| top.contains(&e))))
+            };
+            a1 += any(1);
+            a5 += any(5);
+            a10 += any(10);
+            l5 += all(5);
+            l10 += all(10);
+            let dcg: f64 = r
+                .iter()
+                .take(10)
+                .enumerate()
+                .filter(|(_, id)| q.expected.contains(id))
+                .map(|(i, _)| 1.0 / (i as f64 + 2.0).log2())
+                .sum();
+            let idcg: f64 = (0..q.expected.len().min(10)).map(|i| 1.0 / (i as f64 + 2.0).log2()).sum();
+            nd += dcg / idcg;
+        }
+        let n = qs.len().max(1) as f64;
+        println!(
+            "| {} | {:.3} | {:.3} | {:.3} | {:.3} | {:.3} | {:.3} |",
+            mode.name(),
+            a1 / n,
+            a5 / n,
+            a10 / n,
+            l5 / n,
+            l10 / n,
+            nd / n
         );
     }
 }
@@ -302,7 +427,34 @@ pub fn run(path: &str, mut engine: Engine, do_sweep: bool, show_failures: bool) 
         percentile(&mut lat, 0.95)
     );
 
+    // Where answers get lost: is the right memory among the first stage's top k?
+    let answerable: Vec<&Prepared> = prepared.iter().filter(|q| !q.expected.is_empty()).collect();
+    let p0 = engine.params;
+    let mut line_s = String::from("first-stage recall@k (answerable):");
+    for k in [1, 3, 5, 10, 20, 50] {
+        let hit = answerable
+            .iter()
+            .filter(|q| {
+                let mut c: Vec<&Candidate> = q.cands.iter().collect();
+                c.sort_by(|a, b| first_stage(&p0, b).total_cmp(&first_stage(&p0, a)));
+                c.iter().take(k).any(|x| q.expected.contains(&x.id))
+            })
+            .count();
+        line_s.push_str(&format!(" @{k} {:.0}%", 100.0 * hit as f32 / answerable.len().max(1) as f32));
+    }
+    println!("{line_s}");
+
     let scorer = engine.scorer();
+    let mut rank_modes = vec![Mode::Engine(scorer)];
+    if scorer == Scorer::Rerank {
+        rank_modes.push(Mode::Engine(Scorer::Hybrid));
+    }
+    if scorer != Scorer::Lexical {
+        rank_modes.push(Mode::Semantic);
+    }
+    rank_modes.push(Mode::Bm25);
+    retrieval(&all, &rank_modes, &engine.params);
+
     let mut modes = vec![Mode::Engine(scorer)];
     if do_sweep {
         if scorer == Scorer::Rerank {
@@ -338,6 +490,7 @@ pub fn run(path: &str, mut engine: Engine, do_sweep: bool, show_failures: bool) 
         }
         if do_sweep && mode == Mode::Engine(scorer) {
             tradeoff(&test, mode, &p);
+            fit_gate(&dev, &test, mode, &p);
         }
         if show_failures && mode == Mode::Engine(scorer) {
             failures(&all, mode, &p, tau, &texts);
@@ -347,13 +500,24 @@ pub fn run(path: &str, mut engine: Engine, do_sweep: bool, show_failures: bool) 
     // Reply size with the engine's defaults, against pasting every memory.
     let mut reply = Vec::new();
     let mut dump = Vec::new();
-    for q in &data.queries {
+    let (mut delivered, mut answerable, mut n_hits) = (0u32, 0u32, 0usize);
+    for (q, pq) in data.queries.iter().zip(&prepared) {
         let hits = engine.recall(&q.namespace, &q.q, 5)?;
+        if !pq.expected.is_empty() {
+            answerable += 1;
+            delivered += u32::from(hits.iter().any(|h| pq.expected.contains(&h.memory.id)));
+        }
+        n_hits += hits.len();
         reply.push(approx_tokens(&render_hits(&hits, 300)) as f64);
         let all: Vec<String> = engine.list(&q.namespace, usize::MAX, None)?.iter().map(line).collect();
         dump.push(approx_tokens(&all.join("\n")) as f64);
     }
     let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len().max(1) as f64;
+    println!(
+        "\nwhat recall actually returns: answer delivered for {:.0}% of answerable queries, {:.1} memories per reply",
+        100.0 * delivered as f32 / answerable.max(1) as f32,
+        n_hits as f32 / data.queries.len().max(1) as f32
+    );
     println!(
         "\nreply size (≈4 chars/token): recall averages {:.0} tokens; pasting the whole namespace would be {:.0}",
         mean(&reply),
