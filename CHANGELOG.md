@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.2
 
 - **Catching up is exact.** 0.4.1 brought indexes and snapshots up to date by
   id, assuming a memory never changes in place. Two cases broke that: an
