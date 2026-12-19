@@ -219,6 +219,9 @@ enum Cmd {
         /// Do not read time in questions, to measure what it adds.
         #[arg(long, hide = true)]
         no_time: bool,
+        /// Write what recall returns for each query (JSON lines, for eval/qa) and stop.
+        #[arg(long, value_name = "FILE")]
+        dump: Option<String>,
     },
 }
 
@@ -534,7 +537,7 @@ async fn main() -> Result<()> {
     if let Cmd::TidyEval { files } = &cli.cmd {
         return tidy::eval(files, embedder);
     }
-    if let Cmd::Bench { dataset, sweep, failures, no_time } = &cli.cmd {
+    if let Cmd::Bench { dataset, sweep, failures, no_time, dump } = &cli.cmd {
         let mut engine = Engine::in_memory(embedder)?.with_reranker(reranker).with_threshold(cli.threshold);
         engine.params.glossary = !cli.no_glossary;
         if cli.name_check {
@@ -542,7 +545,7 @@ async fn main() -> Result<()> {
         }
         engine.params.rerank_n = cli.rerank_top.unwrap_or(20);
         engine.params.skip_rerank_below = f32::NEG_INFINITY;
-        return bench::run(dataset, engine, *sweep, *failures, !*no_time);
+        return bench::run(dataset, engine, *sweep, *failures, !*no_time, dump.as_deref());
     }
     let mut engine =
         Engine::open(&db_path(&cli), embedder)?.with_reranker(reranker).with_threshold(cli.threshold);

@@ -49,9 +49,12 @@ pub struct RememberArgs {
 pub struct RecallArgs {
     /// A question or topic in natural language.
     pub query: String,
-    /// Maximum memories to return (default 5).
+    /// Maximum memories to return. Default: the best match and close runners-up,
+    /// up to 5. Give k (e.g. 10-20) for questions that need several memories,
+    /// such as counts, totals or timelines: when the best match passes hippo's
+    /// threshold, it returns the k best, not only the close ones.
     pub k: Option<usize>,
-    /// Approximate token cap on the reply (default 300).
+    /// Approximate token cap on the reply (default 300, or 400 per memory when k is given).
     pub budget: Option<usize>,
     pub namespace: Option<String>,
 }
@@ -277,9 +280,11 @@ impl Hippo {
         if nss.contains(&ns.as_str()) {
             self.team_sync(&mut e, &ns);
         }
-        let hits = e.recall(&nss, &a.query, k).map_err(err)?;
+        let hits = if a.k.is_some() { e.recall_wide(&nss, &a.query, k) } else { e.recall(&nss, &a.query, k) }
+            .map_err(err)?;
         let notes = notes(&e, &hits.iter().map(|h| &h.memory).collect::<Vec<_>>());
-        ok(render_hits(&hits, a.budget.unwrap_or(300), &notes))
+        let budget = a.budget.unwrap_or(if a.k.is_some() { 400 * k } else { 300 });
+        ok(render_hits(&hits, budget, &notes))
     }
 
     #[tool(description = "Delete a memory by id, or by key (with its history).")]

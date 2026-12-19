@@ -36,6 +36,8 @@ struct DMemory {
 
 #[derive(Deserialize)]
 struct DQuery {
+    #[serde(default)]
+    id: Option<String>,
     q: String,
     namespace: String,
     expected: Vec<String>,
@@ -513,7 +515,14 @@ fn set_clock(engine: &mut Engine, time: bool, now: Option<i64>) {
 
 /// `time`: read time in questions, as the server does (`--no-time` turns it
 /// off, to measure what it adds).
-pub fn run(path: &str, mut engine: Engine, do_sweep: bool, show_failures: bool, time: bool) -> Result<()> {
+pub fn run(
+    path: &str,
+    mut engine: Engine,
+    do_sweep: bool,
+    show_failures: bool,
+    time: bool,
+    dump_to: Option<&str>,
+) -> Result<()> {
     let data: Dataset =
         serde_json::from_str(&std::fs::read_to_string(path).with_context(|| format!("reading {path}"))?)?;
 
@@ -529,6 +538,9 @@ pub fn run(path: &str, mut engine: Engine, do_sweep: bool, show_failures: bool, 
         texts.insert(o.id, m.text.clone());
     }
     let ingest = t0.elapsed();
+    if let Some(out) = dump_to {
+        return dump(&mut engine, &data, &ids, out);
+    }
 
     let mut prepared = Vec::new();
     let mut lat = Vec::new();
@@ -714,5 +726,83 @@ pub fn scale(engine: &mut Engine, scope: &[&str], file: &std::path::Path) -> Res
         at(0.5),
         at(0.95)
     );
+    Ok(())
+}
+
+/// What `recall` hands the agent for each query, written as JSON lines for
+/// the end-to-end QA harness (eval/qa). Shipped settings, with each
+/// question's date as "now", plus wider variants to see what k, the reply
+/// budget and abstention cost in answers.
+fn dump(engine: &mut Engine, data: &Dataset, ids: &HashMap<String, i64>, out: &str) -> Result<()> {
+    use std::io::Write;
+    let by_engine_id: HashMap<i64, &str> = ids.iter().map(|(k, v)| (*v, k.as_str())).collect();
+    let mems: HashMap<&str, &DMemory> = data.memories.iter().map(|m| (m.id.as_str(), m)).collect();
+    let shipped =
+        Params { rerank_n: engine.params.rerank_n, glossary: engine.params.glossary, ..Params::default() };
+    let wide =
+        Params { margin: f32::INFINITY, margin_rr: f32::INFINITY, margin_lex: f32::INFINITY, ..shipped };
+    let open = Params {
+        tau: f32::NEG_INFINITY,
+        tau_rr: f32::NEG_INFINITY,
+        tau_lex: f32::NEG_INFINITY,
+        skip_rerank_below: f32::NEG_INFINITY,
+        ..wide
+    };
+    // (name, params, k, reply budget in tokens)
+    let variants = [
+        ("default", shipped, 5, 300),
+        // What an agent gets by asking for more: recall(k: 10, budget: 4000).
+        ("k10_budget", shipped, 10, 4000),
+        ("k10", wide, 10, 4000),
+        ("k10_open", open, 10, 4000),
+        ("k20_open", open, 20, 8000),
+    ];
+    let mut f =
+        std::io::BufWriter::new(std::fs::File::create(out).with_context(|| format!("creating {out}"))?);
+    let t = Instant::now();
+    for (i, q) in data.queries.iter().enumerate() {
+        let mut row = serde_json::Map::new();
+        row.insert("id".into(), q.id.clone().unwrap_or_else(|| i.to_string()).into());
+        row.insert("q".into(), q.q.clone().into());
+        row.insert("kind".into(), q.kind.clone().into());
+        for (name, p, k, budget) in variants {
+            engine.params = Params { clock: q.now, ..p };
+            let hits = engine.recall(&scope(&q.namespace), &q.q, k)?;
+            let reply = render_hits(&hits, budget, &HashMap::new());
+            // Only the memories the reply actually shows (the budget may cut the tail).
+            // (the reply stops at the first memory that would overflow the budget)
+            let shown = (1..=hits.len())
+                .find(|&n| render_hits(&hits[..n], budget, &HashMap::new()) == reply)
+                .unwrap_or(0);
+            let hit_ids: Vec<&str> =
+                hits.iter().take(shown).filter_map(|h| by_engine_id.get(&h.memory.id).copied()).collect();
+            row.insert(
+                name.into(),
+                serde_json::json!({ "reply": reply, "ids": hit_ids, "tokens": approx_tokens(&reply) }),
+            );
+        }
+        // Baseline with the same reply format: plain BM25, top 10, no threshold.
+        let mut cands = engine.candidates(&scope(&q.namespace), &q.q)?;
+        cands.sort_by(|a, b| b.bm25.total_cmp(&a.bm25));
+        let top: Vec<&DMemory> = cands
+            .iter()
+            .take(10)
+            .filter_map(|c| by_engine_id.get(&c.id).and_then(|d| mems.get(d)))
+            .copied()
+            .collect();
+        let reply = top
+            .iter()
+            .map(|m| format!("{} ({})", m.text, crate::mcp::date(m.created_at.unwrap_or(0))))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let bm_ids: Vec<&str> = top.iter().map(|m| m.id.as_str()).collect();
+        row.insert(
+            "bm25_k10".into(),
+            serde_json::json!({ "reply": reply, "ids": bm_ids, "tokens": approx_tokens(&reply) }),
+        );
+        writeln!(f, "{}", serde_json::Value::Object(row))?;
+    }
+    f.flush()?;
+    eprintln!("wrote {} queries to {out} in {:.0} s", data.queries.len(), t.elapsed().as_secs_f64());
     Ok(())
 }

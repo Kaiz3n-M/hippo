@@ -222,16 +222,17 @@ All commands and options: [docs/cli.md](docs/cli.md).
 
 ## Benchmarks
 
-All figures are retrieval: whether `recall` returns the memory or message that
-holds the answer. None measures an LLM's final answer. *Delivered* means the
-evidence is in what `recall` actually returns to the agent, after the
-threshold.
+The first three rows are retrieval: whether `recall` returns the memory or
+message that holds the answer. *Delivered* means the evidence is in what
+`recall` actually returns to the agent, after the threshold. The last row is
+an LLM's final answer, graded.
 
 | dataset | what it is | delivered | tokens per reply | recall p50 |
 |---|---|---:|---:|---:|
 | ours (`eval/dataset.json`) | 219 short developer facts, 368 questions | 82% | ~33 | ~40 ms |
 | [LongMemEval_S](https://github.com/xiaowu0162/LongMemEval) | ~245 chat messages per question, 419 questions | 92% | ~180 | ~93 ms |
 | [LoCoMo](https://github.com/snap-research/locomo) | 10 long two-person chats, 1,536 answerable questions | 71% | ~170 | ~66 ms |
+| LongMemEval_S, end-to-end QA | all 500 questions; Claude Haiku 5.5 answers, Claude Sonnet 5.5 grades | QA accuracy 54% (shipped reply), 81% (10 memories) | ~230 / ~3,100 | – |
 
 - **Ours:** on the held-out half, hippo answers 80% of answerable questions,
   against 67% for BM25 keyword search and 63% for embeddings alone, while
@@ -245,6 +246,12 @@ threshold.
   above the paper's DRAGON retriever at k = 5, 10 and 25 (65.7 / 70.4 / 77.5
   against 56.7 / 66.2 / 76.7). On the strictest reading it is slightly below
   (65.3 against 66.2 at 10). Setups and data versions may differ.
+- **LongMemEval QA**: with 10 memories hippo is level with BM25 top 10 (81%
+  against 79%). On a 50-question pilot, no memory scores 6% and the gold
+  evidence 98%. The shipped 300-token reply is sized for an agent's prompt, not for
+  questions spanning several sessions. Our reader and judge are not the GPT-4o
+  of published results, so those numbers are not comparable; see
+  [End-to-end QA accuracy](docs/benchmarks.md#end-to-end-qa-accuracy).
 
 Methods, every table, the threshold trade-off and how to reproduce:
 [docs/benchmarks.md](docs/benchmarks.md).

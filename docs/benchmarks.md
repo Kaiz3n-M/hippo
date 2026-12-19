@@ -14,6 +14,7 @@ with identical results.
 - [Terms](#terms)
 - [Our dataset](#our-dataset)
 - [LongMemEval](#longmemeval)
+  - [End-to-end QA accuracy](#end-to-end-qa-accuracy)
 - [LoCoMo](#locomo)
 - [Questions that name a category, not the tool](#questions-that-name-a-category-not-the-tool)
 - [Tokens](#tokens)
@@ -47,8 +48,9 @@ with identical results.
 - **Rerank / cross-encoder**: a small classifier that reads the question and a
   candidate memory together and scores whether the memory answers it.
 - **Retrieval, not QA**: every public-benchmark figure below measures whether
-  the evidence comes back from `recall`. None of them measures whether an LLM
-  then answers the question correctly.
+  the evidence comes back from `recall`, except [End-to-end QA
+  accuracy](#end-to-end-qa-accuracy), where an LLM answers from what `recall`
+  returns and another grades the answer.
 
 ## Our dataset
 
@@ -186,6 +188,114 @@ Notes on comparing these with the paper:
 
 `eval/longmemeval/REFERENCE.md` has the paper's tables and exact metric
 definitions. `eval/longmemeval/README.md` explains how to reproduce the results.
+
+### End-to-end QA accuracy
+
+Memory layers usually publish a different number on LongMemEval: the share
+of questions an LLM answers correctly when given what the memory returns.
+`eval/qa/` measures that for hippo. For each of the 500 questions of
+LongMemEval_S (cleaned), including the 30 abstention questions:
+
+1. Every turn of the question's chat history, user and assistant, is one
+   memory, dated with its session's date (about 490 per question).
+2. `hippo bench --dump` records what `recall` returns, with the question's
+   own date as "now", in the format the MCP tool returns
+   (`#id text (2023-05-25)`).
+3. A reader LLM answers from that, given the question's date, with the
+   official step-by-step reader prompt (adapted to memories, plus "if the
+   memories do not contain the information needed, say that you don't know").
+4. A judge LLM grades the answer with the official per-type prompts from
+   LongMemEval's `evaluate_qa.py` (off-by-one day counts accepted for
+   temporal questions, a rubric for preference questions, and a separate
+   prompt for abstention questions, which are correct when the reader says
+   it can't answer).
+
+Reader: Claude Haiku 5.5; judge: Claude Sonnet 5.5; both through the Claude
+Code CLI with no tools, settings, hooks or MCP servers. We started with Haiku
+as the judge and checked it by hand: it marked about 1 in 8 correct answers
+wrong (a correct "$300" or "3 days ago" graded "no"), while Sonnet matched
+our own reading on 29 of 30 random gradings. Details, prompts and how to
+re-run are in [eval/qa/README.md](../eval/qa/README.md); the numbers are in
+`eval/qa/summary.json`.
+
+**All 500 questions:**
+
+| context given to the reader | accuracy | task-avg | memory tokens per question |
+|---|---:|---:|---:|
+| hippo, shipped `recall` (up to 5 memories, 300-token reply) | 54.2% | 57.7% | ~230 |
+| hippo, 10 memories (no closeness cut-off, threshold kept) | **80.8%** | **81.8%** | ~3,100 |
+| baseline: BM25 top 10, same memories and format | 79.4% | 81.7% | ~3,000 |
+
+| question type | n | hippo shipped | hippo 10 memories | BM25 top 10 |
+|---|---:|---:|---:|---:|
+| single-session-user | 70 | 87.1% | 97.1% | 94.3% |
+| single-session-assistant | 56 | 69.6% | 92.9% | 94.6% |
+| single-session-preference | 30 | 40.0% | 63.3% | 70.0% |
+| multi-session | 133 | 31.6% | 66.2% | 60.9% |
+| knowledge-update | 78 | 71.8% | 92.3% | 92.3% |
+| temporal-reasoning | 133 | 45.9% | 78.9% | 78.2% |
+| of which abstention (`_abs`) | 30 | 96.7% | 93.3% | 90.0% |
+
+Task-avg is the mean over the six types; abstention questions count inside
+their type, as in the official script.
+
+**Same harness, 50-question pilot** (a fixed stratified sample), to bracket
+hippo between no memory and perfect retrieval:
+
+| context | accuracy | memory tokens |
+|---|---:|---:|
+| none (question only) | 6% | 0 |
+| hippo, shipped `recall` | 50% | ~230 |
+| hippo, `recall(k: 10, budget: 4000)` with the shipped closeness cut-off | 72% | ~950 |
+| hippo, 10 memories | 88% | ~3,000 |
+| hippo, 20 memories, never silent | 90% | ~7,300 |
+| BM25 top 10 | 90% | ~2,700 |
+| oracle: the gold evidence sessions, both sides | 98% | ~6,200 |
+
+The pilot is small: answers to identical contexts changed on about 1 in 20
+questions between runs, so differences of a few points are noise. Run again
+inside the full run, the same 50 questions gave 52% (shipped) and 86% (10
+memories). With only user turns indexed (hippo's other LongMemEval figures),
+the pilot gave 64% shipped and 84% at 10 memories, but single-session-assistant
+questions fail without the assistant's turns (1 of 6).
+
+What this says:
+
+- **The shipped reply is too small for chat-history QA.** It is built for an
+  agent's prompt: the best memory plus runners-up close to it, under 300
+  tokens. One assistant turn often fills that. Multi-session and temporal
+  questions need several turns, so accuracy goes from 54% to 81% with 10
+  memories. Measured with v0.5.0, an agent asking for more (`recall` with `k`
+  and `budget`) still got the closeness cut-off, which is why that row gets 72%
+  and not 88%. Since then an explicit `k` returns the k best (the "10
+  memories" row), and the tool description tells agents to ask for 10 to 20
+  on counts, totals and timelines.
+- **Ranking matters less than size here.** At 10 memories hippo and BM25
+  are within noise of each other (80.8% vs 79.4%). Both put every evidence
+  turn in the top 10 for most answerable questions (hippo 75%, BM25 72%;
+  shipped `recall`: 40%).
+- **Abstention works through the reader.** hippo returned `no memory` for
+  10 answerable questions (2%), all wrong as a result; on the 30 abstention
+  questions the reader said it didn't know 93 to 97% of the time.
+
+Where the 96 wrong answers at 10 memories come from: 41 had some but not all
+of the evidence turns (multi-session counts and sums, mostly), 22 had all of
+it and the reader still got it wrong, 19 had the evidence session but not the
+evidence turn, 10 got `no memory`, 2 had nothing from the evidence sessions,
+and 2 answered an unanswerable question. For the shipped reply the 229 misses
+are mostly missing evidence: 103 partial, 90 the session but not the turn,
+17 nothing from it.
+
+**Comparing with published numbers.** Published LongMemEval_S results use
+GPT-4o as reader and as judge; ours use Claude Haiku 5.5 and Claude Sonnet
+5.5, a newer reader and a different judge. They are not directly comparable:
+on our harness the oracle context scores 98%, against 87.0% for GPT-4o in the
+LongMemEval paper, so our setup is more generous at every level. For
+orientation only, with GPT-4o: full history in context 60.6% (LongMemEval
+paper), Zep 71.2% at about 1.6k context tokens (Zep paper), and 82.4 to 84.2%
+reported by Emergence, Redis and Mastra for their own systems. The fair
+comparisons are the rows run on the same harness: hippo against no memory,
+BM25 and the oracle.
 
 ### Questions about time
 

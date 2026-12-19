@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- **End-to-end QA accuracy on LongMemEval_S.** `eval/qa/` runs what hippo
+  returns through a reader LLM and grades the answer with LongMemEval's
+  official judge prompts, the way memory layers usually report results.
+  Numbers, baselines and caveats are in
+  [docs/benchmarks.md](docs/benchmarks.md#end-to-end-qa-accuracy).
+- **`recall` with an explicit `k` returns the k best memories,** not only
+  those close to the best match, with a reply budget of 400 tokens per
+  memory unless `budget` says otherwise. Whether to answer at all is still
+  decided by the threshold, and hooks and `recall` without `k` are unchanged.
+  The tool description tells agents to ask for 10-20 on counts, totals and
+  timelines. In the QA run below this is the "10 memories" setting: 81%
+  against 54% for the default reply.
+- `hippo bench --dump FILE` writes what `recall` returns for each question
+  (shipped settings and wider variants, with each question's date as "now")
+  as JSON lines, for that harness.
 - **The reranker uses about 130 MB less memory.** It reads its word
   embeddings from the mapped model file as tokens need them, instead of
   copying the whole table at load (a CLI recall: 307 → 173 MB resident). Scores

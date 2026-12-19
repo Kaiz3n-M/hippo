@@ -1219,6 +1219,18 @@ impl Engine {
 
     /// Up to `k` memories that answer `query`, or none when nothing clears
     /// the abstention threshold.
+    /// `recall` for a caller that asked for `k` memories: the `k` best, not only
+    /// those close to the best match. Whether to answer at all is decided as in
+    /// `recall`.
+    pub fn recall_wide(&mut self, nss: &[&str], query: &str, k: usize) -> Result<Vec<Hit>> {
+        let saved = (self.params.margin, self.params.margin_rr, self.params.margin_lex);
+        (self.params.margin, self.params.margin_rr, self.params.margin_lex) =
+            (f32::INFINITY, f32::INFINITY, f32::INFINITY);
+        let r = self.recall(nss, query, k);
+        (self.params.margin, self.params.margin_rr, self.params.margin_lex) = saved;
+        r
+    }
+
     pub fn recall(&mut self, nss: &[&str], query: &str, k: usize) -> Result<Vec<Hit>> {
         let clock = self.params.clock.unwrap_or_else(now);
         if let Some((window, rest)) = when::parse(query, clock).filter(|_| self.params.time_aware)
@@ -2535,5 +2547,26 @@ mod tests {
         let e = Engine::open(&path, None).unwrap();
         assert_eq!(e.all_rows().unwrap().len(), 2);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn asking_for_k_returns_the_k_best_once_the_threshold_passes() {
+        let mut e = Engine::in_memory(None).unwrap();
+        for t in [
+            "We deploy the shop to Fly.io from main",
+            "The shop deploy needs the FLY_API_TOKEN secret in CI",
+            "Shop deploys are announced in the #releases channel",
+            "The blog is hosted on Netlify",
+        ] {
+            e.remember("p", t, None, &[], None).unwrap();
+        }
+        let before = (e.params.margin, e.params.margin_rr, e.params.margin_lex);
+        let close = e.recall(&["p"], "shop deploy", 10).unwrap();
+        let wide = e.recall_wide(&["p"], "shop deploy", 10).unwrap();
+        assert_eq!(before, (e.params.margin, e.params.margin_rr, e.params.margin_lex));
+        assert!(!close.is_empty() && wide.len() >= close.len(), "{} {}", close.len(), wide.len());
+        assert!(close.iter().all(|h| wide.iter().any(|w| w.memory.id == h.memory.id)));
+        // Off-topic: still nothing.
+        assert!(e.recall_wide(&["p"], "what is the capital of Australia", 10).unwrap().is_empty());
     }
 }
