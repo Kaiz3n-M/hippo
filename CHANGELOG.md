@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.1
 
 - **End-to-end QA accuracy on LongMemEval_S.** `eval/qa/` runs what hippo
   returns through a reader LLM and grades the answer with LongMemEval's
