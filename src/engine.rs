@@ -645,6 +645,17 @@ impl Engine {
         Ok(v)
     }
 
+    /// Backdate a memory, for imports that carry their original time.
+    pub fn set_created_at(&mut self, ns: &str, id: i64, at: i64) -> Result<()> {
+        self.conn.execute("UPDATE memories SET created_at = ?1 WHERE id = ?2", params![at, id])?;
+        if let Some(d) =
+            self.indexes.get_mut(ns).and_then(|idx| idx.by_id.get(&id).copied().map(|i| &mut idx.docs[i]))
+        {
+            d.mem.created_at = at;
+        }
+        Ok(())
+    }
+
     /// (namespace, live, superseded) for every namespace.
     pub fn stats(&self) -> Result<Vec<(String, i64, i64)>> {
         let mut s = self.conn.prepare(

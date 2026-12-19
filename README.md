@@ -154,6 +154,20 @@ hippo list
 hippo stats
 ```
 
+### Backup, move, migrate
+
+```sh
+hippo export > memories.jsonl            # every namespace, oldest first
+hippo import memories.jsonl              # on another machine; restatements are skipped
+hippo import ~/memory.jsonl              # the reference MCP memory server's knowledge graph
+```
+
+`import` also reads the `memory.jsonl` of
+[`@modelcontextprotocol/server-memory`](https://github.com/modelcontextprotocol/servers/tree/main/src/memory).
+Each observation becomes a memory ("John_Smith: Speaks fluent Spanish"), and
+each relation becomes a sentence ("John_Smith works at Anthropic"). They go to
+your global memory unless you pass `--into <namespace>`.
+
 ## Why another memory server
 
 Most memory layers call an LLM on every turn to pull out facts, or call a hosted
@@ -369,7 +383,7 @@ python3 eval/build_dataset.py       # regenerate the dataset (asserts its own ru
 - int8 reranker, to bring reranked recall under 30 ms
 - approximate nearest-neighbour index for 100k+ memories
 - time-aware questions ("what did I decide last week?")
-- import and export (JSONL), and an HTTP transport
+- an HTTP transport
 - hooks for more agents (Cursor, Gemini CLI) as their hook APIs allow
 
 ## Contributing

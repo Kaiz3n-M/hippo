@@ -7,8 +7,9 @@ mod mcp;
 mod rerank;
 mod setup;
 mod text;
+mod transfer;
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use embed::{DEFAULT_MODEL, Embedder, Model2Vec};
 use engine::Engine;
@@ -84,6 +85,21 @@ enum Cmd {
     },
     /// Counts per namespace.
     Stats,
+    /// Write memories as JSON Lines to stdout (every namespace by default).
+    Export {
+        /// Only this namespace.
+        #[arg(long)]
+        only: Option<String>,
+    },
+    /// Read JSON Lines from a file (or - for stdin): hippo's export format, or
+    /// the reference MCP memory server's memory.jsonl.
+    Import {
+        file: PathBuf,
+        /// Put everything in this namespace (default: as exported; knowledge
+        /// graphs go to global).
+        #[arg(long)]
+        into: Option<String>,
+    },
     /// Run as a Claude Code hook (reads the hook's JSON on stdin).
     Hook {
         #[arg(value_enum)]
@@ -327,6 +343,22 @@ async fn main() -> Result<()> {
             for m in engine.list(&ns, limit, None)? {
                 println!("{}", mcp::line(&m));
             }
+        }
+        Cmd::Export { only } => {
+            let n = transfer::export(&mut engine, only.as_deref(), &mut std::io::stdout().lock())?;
+            eprintln!("exported {n} memories");
+        }
+        Cmd::Import { file, into } => {
+            let r = if file.as_os_str() == "-" {
+                transfer::import(&mut engine, std::io::stdin().lock(), into.as_deref())?
+            } else {
+                let f = std::fs::File::open(&file).with_context(|| format!("opening {}", file.display()))?;
+                transfer::import(&mut engine, std::io::BufReader::new(f), into.as_deref())?
+            };
+            println!(
+                "imported {} memories ({} already known, {} lines skipped)",
+                r.saved, r.duplicates, r.skipped
+            );
         }
         Cmd::Stats => {
             println!(
