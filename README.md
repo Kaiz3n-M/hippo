@@ -43,16 +43,12 @@ When nothing stored answers the question, hippo says `no memory`, and the model
 answers without it.
 
 With the [Claude Code hooks](#automatic-memory-in-claude-code), it also works
-without anyone calling a tool. This is a real run across two separate sessions:
+without anyone calling a tool. Claude's reply below is from a real run in which
+hippo carried a preference between two separate sessions:
 
-```
-session 1   you    › I prefer pnpm over npm.
-            hippo  ✓ saved #1 "User prefers pnpm over npm." (global, no LLM involved)
-
-session 2   you    › Which package manager should I use to install lodash?
-            claude › Use pnpm (`pnpm add lodash`), since your saved preference is pnpm
-                     over npm. I got that from the hippo memory that loaded at session start.
-```
+<p align="center">
+  <img src="assets/demo.svg" width="860" alt="Session 1: the user says they prefer pnpm over npm and hippo saves it without an LLM call. Session 2, the next day: asked which package manager to use for lodash, hippo recalls the preference and Claude answers pnpm. An unrelated question about Australia gets nothing added.">
+</p>
 
 ### At a glance
 
