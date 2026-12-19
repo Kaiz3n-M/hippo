@@ -6,6 +6,7 @@ use crate::embed::{self, Embedder};
 use crate::glossary;
 use crate::rerank::Reranker;
 use crate::text;
+use crate::tidy;
 use crate::when;
 use anyhow::{Result, bail};
 use rusqlite::{Connection, OptionalExtension, params};
@@ -181,6 +182,14 @@ pub fn threshold_for(p: &Params, s: Scorer) -> f32 {
         Scorer::Hybrid => p.tau,
         Scorer::Rerank => p.tau_rr,
     }
+}
+
+/// A proposed tidy merge: keep one memory, supersede the others.
+#[derive(Clone, Debug)]
+pub struct TidyGroup {
+    pub keep: (String, Memory),
+    /// Memories it replaces, newest first, each with why.
+    pub drop: Vec<(String, Memory, tidy::Kind)>,
 }
 
 #[derive(Debug, Default)]
@@ -687,18 +696,17 @@ impl Engine {
         };
         let p = self.params;
         let scorer = if self.embedder.is_some() { Scorer::Hybrid } else { Scorer::Lexical };
-        let qterms = text::unique_terms(&indexed);
+        let sig: Vec<String> = text::words(&indexed).into_iter().map(|(_, stem)| stem).collect();
         let idx = self.index(ns)?;
 
-        // Exact restatement of a live memory (same key, same content words): keep one copy.
-        let mut sig: Vec<&String> = qterms.iter().collect();
-        sig.sort();
+        // Exact restatement of a live memory (same key, same content words in
+        // the same order, so "Alice reports to Bob" is not "Bob reports to
+        // Alice"): keep one copy.
         let dup = idx.docs.iter().find(|d| {
-            d.alive && d.mem.key.as_deref() == key && {
-                let mut s: Vec<&String> = d.tf.iter().map(|(t, _)| t).collect();
-                s.sort();
-                key.is_none() && s == sig || key.is_some() && d.mem.text == text_in
-            }
+            d.alive
+                && d.mem.key.as_deref() == key
+                && (key.is_none() && d.words.iter().map(|(_, s)| s).eq(sig.iter())
+                    || key.is_some() && d.mem.text == text_in)
         });
         if let Some(d) = dup {
             return Ok(RememberOutcome { id: d.mem.id, duplicate_of: Some(d.mem.id), ..Default::default() });
@@ -819,6 +827,93 @@ impl Engine {
             d.mem.created_at = at;
         }
         Ok(())
+    }
+
+    /// Proposed merges among the live memories of `nss`, and between each
+    /// project namespace in it and `global` (see `tidy`). Changes nothing.
+    pub fn tidy(&mut self, nss: &[&str], global: &str) -> Result<Vec<TidyGroup>> {
+        let mut load: Vec<&str> = nss.to_vec();
+        if nss.iter().any(|n| *n != global) && !load.contains(&global) {
+            load.push(global);
+        }
+        for ns in &load {
+            self.index(ns)?;
+        }
+        let mut items: Vec<tidy::Item> = Vec::new();
+        let mut mems: Vec<&Memory> = Vec::new();
+        for ns in &load {
+            let Some(idx) = self.indexes.get(*ns) else { continue };
+            for d in idx.docs.iter().filter(|d| d.alive) {
+                items.push(tidy::Item {
+                    id: d.mem.id,
+                    ns,
+                    created_at: d.mem.created_at,
+                    key: d.mem.key.as_deref(),
+                    emb: &d.emb,
+                    fact: tidy::Fact::parse(&d.mem.text),
+                });
+                mems.push(&d.mem);
+            }
+        }
+        let within: HashSet<&str> = nss.iter().copied().collect();
+        let groups = tidy::find(&items, global, &within)
+            .into_iter()
+            .map(|g| TidyGroup {
+                keep: (items[g.keep].ns.to_string(), mems[g.keep].clone()),
+                drop: g.drop.iter().map(|&(i, k)| (items[i].ns.to_string(), mems[i].clone(), k)).collect(),
+            })
+            .collect();
+        Ok(groups)
+    }
+
+    /// Supersede `drop` with `keep`, as a keyed update would, and tag them
+    /// so `untidy` can bring them back. Returns how many were merged.
+    pub fn merge(&mut self, keep: i64, drop: &[i64]) -> Result<usize> {
+        let tx = rusqlite::Transaction::new_unchecked(&self.conn, rusqlite::TransactionBehavior::Immediate)?;
+        let live: bool = tx
+            .query_row("SELECT superseded_by IS NULL FROM memories WHERE id = ?1", [keep], |r| r.get(0))
+            .optional()?
+            .unwrap_or(false);
+        if !live {
+            bail!("memory #{keep} is not live");
+        }
+        let mut n = 0;
+        for &d in drop.iter().filter(|&&d| d != keep) {
+            n += tx.execute(
+                "UPDATE memories SET superseded_by = ?1,
+                     tags = CASE WHEN tags = '' THEN ?3 ELSE tags || ',' || ?3 END
+                 WHERE id = ?2 AND superseded_by IS NULL",
+                params![keep, d, tidy::TAG],
+            )?;
+        }
+        tx.commit()?;
+        self.indexes.clear();
+        Ok(n)
+    }
+
+    /// Bring back every memory a tidy merged away. Returns their ids.
+    pub fn untidy(&mut self) -> Result<Vec<i64>> {
+        let rows: Vec<(i64, String)> = {
+            let mut s = self.conn.prepare("SELECT id, tags FROM memories WHERE superseded_by IS NOT NULL")?;
+            s.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?
+        };
+        let tx = rusqlite::Transaction::new_unchecked(&self.conn, rusqlite::TransactionBehavior::Immediate)?;
+        let mut ids = Vec::new();
+        for (id, tags) in rows {
+            let tags = split_tags(&tags);
+            if !tags.iter().any(|t| t == tidy::TAG) {
+                continue;
+            }
+            let rest: Vec<&str> = tags.iter().map(String::as_str).filter(|t| *t != tidy::TAG).collect();
+            tx.execute(
+                "UPDATE memories SET superseded_by = NULL, tags = ?1 WHERE id = ?2",
+                params![rest.join(","), id],
+            )?;
+            ids.push(id);
+        }
+        tx.commit()?;
+        self.indexes.clear();
+        Ok(ids)
     }
 
     /// (namespace, live, superseded) for every namespace.
@@ -1076,6 +1171,42 @@ mod tests {
         // A topic plus a time still has to match the topic.
         assert!(e.recall(&["d"], "the kubernetes ingress broke recently", 5).unwrap().is_empty());
         assert!(e.recall(&["d"], "what did we decide yesterday", 5).unwrap().is_empty());
+    }
+
+    #[test]
+    fn reordered_names_are_not_duplicates() {
+        let mut e = eng();
+        e.remember("d", "Alice reports to Bob", None, &[], None).unwrap();
+        let b = e.remember("d", "Bob reports to Alice", None, &[], None).unwrap();
+        assert_eq!(b.duplicate_of, None);
+    }
+
+    #[test]
+    fn tidy_merges_and_undoes() {
+        let mut e = Engine::in_memory(Some(Arc::new(Bow))).unwrap();
+        let old = e.remember("global", "User's editor is Helix", None, &[], None).unwrap().id;
+        let new = e.remember("global", "User's editor is Neovim", None, &[], None).unwrap().id;
+        let short = e.remember("shop", "We deploy to Fly.io", None, &["auto".into()], None).unwrap().id;
+        let long = e.remember("shop", "The shop deploys to Fly.io from main", None, &[], None).unwrap().id;
+        e.remember("shop", "Staging API listens on 8080", None, &[], None).unwrap();
+        e.remember("shop", "Production API listens on 9090", None, &[], None).unwrap();
+        let groups = e.tidy(&["shop", "global"], "global").unwrap();
+        let summary: Vec<(i64, Vec<i64>)> =
+            groups.iter().map(|g| (g.keep.1.id, g.drop.iter().map(|d| d.1.id).collect())).collect();
+        assert_eq!(summary, vec![(long, vec![short]), (new, vec![old])]);
+        for g in &groups {
+            let drop: Vec<i64> = g.drop.iter().map(|d| d.1.id).collect();
+            assert_eq!(e.merge(g.keep.1.id, &drop).unwrap(), drop.len());
+        }
+        assert!(e.tidy(&["shop", "global"], "global").unwrap().is_empty());
+        assert_eq!(e.list("global", 10, None).unwrap().len(), 1);
+        assert_eq!(e.list("shop", 10, None).unwrap().len(), 3);
+        let mut back = e.untidy().unwrap();
+        back.sort();
+        assert_eq!(back, vec![old, short]);
+        let restored = e.list("shop", 10, None).unwrap();
+        assert_eq!(restored.iter().find(|m| m.id == short).unwrap().tags, vec!["auto".to_string()]);
+        assert_eq!(e.list("global", 10, None).unwrap().len(), 2);
     }
 
     #[test]

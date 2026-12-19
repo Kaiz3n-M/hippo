@@ -9,6 +9,7 @@ mod mcp;
 mod rerank;
 mod setup;
 mod text;
+mod tidy;
 mod transfer;
 mod ui;
 mod when;
@@ -101,6 +102,22 @@ enum Cmd {
         #[arg(long, default_value_t = 20)]
         limit: usize,
     },
+    /// Find near-duplicate and outdated memories and propose merging them
+    /// (a dry run unless --apply).
+    Tidy {
+        /// Merge them: the others are superseded by the one kept (reversible with --undo).
+        #[arg(long, conflicts_with = "undo")]
+        apply: bool,
+        /// Every namespace, not just this project and global.
+        #[arg(long)]
+        all: bool,
+        /// Bring back every memory a tidy merged away.
+        #[arg(long)]
+        undo: bool,
+    },
+    /// Report what tidy proposes on eval datasets and labelled pairs.
+    #[command(hide = true)]
+    TidyEval { files: Vec<PathBuf> },
     /// Counts per namespace.
     Stats,
     /// Check the install: database, models, project detection, agent setup.
@@ -350,8 +367,17 @@ async fn main() -> Result<()> {
         cli.cmd,
         Cmd::Doctor | Cmd::List { .. } | Cmd::Stats | Cmd::Export { .. } | Cmd::Forget { .. }
     );
-    let (embedder, reranker) =
-        if defer || no_search { (None, None) } else { (load_embedder(&cli), load_reranker(&cli)) };
+    let (embedder, reranker) = if defer || no_search || matches!(cli.cmd, Cmd::Tidy { undo: true, .. }) {
+        (None, None)
+    } else if matches!(cli.cmd, Cmd::Tidy { .. } | Cmd::TidyEval { .. }) {
+        // Tidy compares sentence vectors; it never reranks.
+        (load_embedder(&cli), None)
+    } else {
+        (load_embedder(&cli), load_reranker(&cli))
+    };
+    if let Cmd::TidyEval { files } = &cli.cmd {
+        return tidy::eval(files, embedder);
+    }
     if let Cmd::Bench { dataset, sweep, failures } = &cli.cmd {
         let mut engine = Engine::in_memory(embedder)?.with_reranker(reranker).with_threshold(cli.threshold);
         // Benchmark memories are all stored "now": a time window would only
@@ -501,6 +527,46 @@ async fn main() -> Result<()> {
                 println!("{m}{msg}");
             }
         }
+        Cmd::Tidy { apply, all, undo } => {
+            if undo {
+                let ids = engine.untidy()?;
+                println!("restored {} memories", ids.len());
+                return Ok(());
+            }
+            let names: Vec<String> = if all {
+                engine.stats()?.into_iter().map(|(n, _, _)| n).collect()
+            } else {
+                scope.iter().map(|s| s.to_string()).collect()
+            };
+            let nss: Vec<&str> = names.iter().map(String::as_str).collect();
+            let groups = engine.tidy(&nss, mcp::GLOBAL)?;
+            let where_ = if all { "all namespaces".to_string() } else { nss.join(" and ") };
+            if groups.is_empty() {
+                println!("nothing to tidy in {where_}");
+                return Ok(());
+            }
+            let n: usize = groups.iter().map(|g| g.drop.len()).sum();
+            for g in &groups {
+                let (ns, keep) = &g.keep;
+                println!("keep [{ns}] {}", mcp::line(keep));
+                for (ns, m, kind) in &g.drop {
+                    println!("  {:<11} [{ns}] {}", kind.label(), mcp::line(m));
+                }
+            }
+            if apply {
+                let mut merged = 0;
+                for g in &groups {
+                    let drop: Vec<i64> = g.drop.iter().map(|(_, m, _)| m.id).collect();
+                    merged += engine.merge(g.keep.1.id, &drop)?;
+                }
+                println!("\nmerged {merged} memories into {} (undo: hippo tidy --undo)", groups.len());
+            } else {
+                println!(
+                    "\n{n} memories could be merged into {} in {where_}: run hippo tidy --apply",
+                    groups.len()
+                );
+            }
+        }
         Cmd::Stats => {
             let configured = |repo: &str, off: bool| if off { "off".to_string() } else { repo.to_string() };
             println!(
@@ -513,7 +579,7 @@ async fn main() -> Result<()> {
                 println!("{n}: {live} live, {old} superseded");
             }
         }
-        Cmd::Bench { .. } | Cmd::Hook { .. } | Cmd::Setup { .. } | Cmd::Extract => {
+        Cmd::Bench { .. } | Cmd::Hook { .. } | Cmd::Setup { .. } | Cmd::Extract | Cmd::TidyEval { .. } => {
             unreachable!("handled above")
         }
     }

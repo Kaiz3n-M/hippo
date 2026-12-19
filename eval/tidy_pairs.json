@@ -1,0 +1,505 @@
+{
+ "name": "tidy pairs: paraphrased duplicates, updates of one attribute, and different facts that look alike",
+ "pairs": [
+  {
+   "old": "We deploy to Fly.io",
+   "new": "The shop deploys to Fly.io from main",
+   "label": "duplicate"
+  },
+  {
+   "old": "User prefers pnpm over npm",
+   "new": "User prefers pnpm over npm for JavaScript projects",
+   "label": "duplicate"
+  },
+  {
+   "old": "The staging database listens on port 5433",
+   "new": "Staging DB listens on port 5433",
+   "label": "duplicate"
+  },
+  {
+   "old": "Errors are reported to Sentry",
+   "new": "All backend errors are reported to Sentry",
+   "label": "duplicate"
+  },
+  {
+   "old": "Developer uses Neovim with LazyVim",
+   "new": "Developer codes in Neovim using the LazyVim distribution",
+   "label": "duplicate"
+  },
+  {
+   "old": "User's editor is Helix",
+   "new": "The user uses Helix as their editor",
+   "label": "duplicate"
+  },
+  {
+   "old": "CI runs on GitHub Actions",
+   "new": "Our CI pipeline runs on GitHub Actions",
+   "label": "duplicate"
+  },
+  {
+   "old": "Never push directly to main",
+   "new": "Don't push directly to the main branch",
+   "label": "duplicate"
+  },
+  {
+   "old": "Commit messages follow Conventional Commits",
+   "new": "Use Conventional Commits for commit messages",
+   "label": "duplicate"
+  },
+  {
+   "old": "The API is written in Rust",
+   "new": "The backend API is written in Rust with Axum",
+   "label": "duplicate"
+  },
+  {
+   "old": "Prices are stored as integer cents",
+   "new": "All prices are stored as integer cents in EUR",
+   "label": "duplicate"
+  },
+  {
+   "old": "User lives in Lisbon",
+   "new": "User lives in Lisbon, Portugal",
+   "label": "duplicate"
+  },
+  {
+   "old": "Use uv for Python dependencies",
+   "new": "Developer uses uv to manage Python dependencies",
+   "label": "duplicate"
+  },
+  {
+   "old": "The frontend is built with Next.js",
+   "new": "Frontend built with Next.js 14 and the app router",
+   "label": "duplicate"
+  },
+  {
+   "old": "Releases are tagged with semver",
+   "new": "We tag every release with semver",
+   "label": "duplicate"
+  },
+  {
+   "old": "Tests run with pytest",
+   "new": "Unit tests run with pytest and pytest-xdist",
+   "label": "duplicate"
+  },
+  {
+   "old": "The database is PostgreSQL 16 on Neon",
+   "new": "Data lives in PostgreSQL 16 hosted on Neon",
+   "label": "duplicate"
+  },
+  {
+   "old": "Docs are written in MkDocs",
+   "new": "Project documentation is written in MkDocs Material",
+   "label": "duplicate"
+  },
+  {
+   "old": "User prefers dark mode",
+   "new": "User prefers dark mode in every app",
+   "label": "duplicate"
+  },
+  {
+   "old": "Redis is used as the job queue backend",
+   "new": "The job queue backend is Redis",
+   "label": "duplicate"
+  },
+  {
+   "old": "Staging deploys happen automatically on merge to main",
+   "new": "Merges to main deploy staging automatically",
+   "label": "duplicate"
+  },
+  {
+   "old": "User's timezone is Europe/Lisbon",
+   "new": "The user's timezone is Europe/Lisbon (WET)",
+   "label": "duplicate"
+  },
+  {
+   "old": "Feature flags are managed in LaunchDarkly",
+   "new": "We manage feature flags with LaunchDarkly",
+   "label": "duplicate"
+  },
+  {
+   "old": "Logs ship to Datadog",
+   "new": "Application logs ship to Datadog via the agent",
+   "label": "duplicate"
+  },
+  {
+   "old": "The mobile app is built with React Native",
+   "new": "Mobile app: React Native with Expo",
+   "label": "duplicate"
+  },
+  {
+   "old": "Developer prefers 2-space indentation for TypeScript",
+   "new": "For TypeScript, developer prefers 2-space indentation",
+   "label": "duplicate"
+  },
+  {
+   "old": "Auth is handled by Clerk",
+   "new": "Customer login is handled by Clerk",
+   "label": "duplicate"
+  },
+  {
+   "old": "Secrets live in 1Password",
+   "new": "All secrets are kept in 1Password vaults",
+   "label": "duplicate"
+  },
+  {
+   "old": "We use Terraform for infrastructure",
+   "new": "Infrastructure is defined in Terraform",
+   "label": "duplicate"
+  },
+  {
+   "old": "User drinks oat milk in coffee",
+   "new": "User takes oat milk in their coffee",
+   "label": "duplicate"
+  },
+  {
+   "old": "Deploys are frozen on Fridays",
+   "new": "No deploys on Fridays",
+   "label": "duplicate"
+  },
+  {
+   "old": "Run migrations with sqlx migrate run",
+   "new": "Database migrations run with `sqlx migrate run`",
+   "label": "duplicate"
+  },
+  {
+   "old": "The design system lives in packages/ui",
+   "new": "Our design system components live in packages/ui",
+   "label": "duplicate"
+  },
+  {
+   "old": "Marcus owns the Snowflake account",
+   "new": "Marcus Chen owns the Snowflake account and grants access",
+   "label": "duplicate"
+  },
+  {
+   "old": "Weekly sync is on Tuesdays at 10:00",
+   "new": "The weekly team sync happens Tuesdays at 10:00",
+   "label": "duplicate"
+  },
+  {
+   "old": "Images are stored on S3",
+   "new": "User-uploaded images are stored on S3 behind CloudFront",
+   "label": "duplicate"
+  },
+  {
+   "old": "User's dog is called Biscuit",
+   "new": "User has a dog named Biscuit",
+   "label": "duplicate"
+  },
+  {
+   "old": "The project targets Node 20",
+   "new": "Project targets Node 20 LTS",
+   "label": "duplicate"
+  },
+  {
+   "old": "Lint with Ruff",
+   "new": "Python code is linted with Ruff",
+   "label": "duplicate"
+  },
+  {
+   "old": "Payments go through Stripe",
+   "new": "Stripe handles all payments for the shop",
+   "label": "duplicate"
+  },
+  {
+   "old": "User's editor is Helix",
+   "new": "User's editor is Neovim",
+   "label": "update"
+  },
+  {
+   "old": "User lives in Lisbon",
+   "new": "User lives in Porto",
+   "label": "update"
+  },
+  {
+   "old": "The staging API listens on port 8080",
+   "new": "The staging API listens on port 9090",
+   "label": "update"
+  },
+  {
+   "old": "Production database is PostgreSQL 15",
+   "new": "Production database is PostgreSQL 16",
+   "label": "update"
+  },
+  {
+   "old": "The shop deploys to Heroku",
+   "new": "The shop deploys to Fly.io",
+   "label": "update"
+  },
+  {
+   "old": "User works at Ledgerly",
+   "new": "User works at Plaid",
+   "label": "update"
+  },
+  {
+   "old": "CI runs on CircleCI",
+   "new": "CI runs on GitHub Actions",
+   "label": "update"
+  },
+  {
+   "old": "The project targets Node 18",
+   "new": "The project targets Node 20",
+   "label": "update"
+  },
+  {
+   "old": "Payments go through Stripe",
+   "new": "Payments go through Adyen",
+   "label": "update"
+  },
+  {
+   "old": "User's favourite language is Python",
+   "new": "User's favourite language is Rust",
+   "label": "update"
+  },
+  {
+   "old": "The weekly sync is on Tuesdays",
+   "new": "The weekly sync is on Thursdays",
+   "label": "update"
+  },
+  {
+   "old": "Error tracking is done with Rollbar",
+   "new": "Error tracking is done with Sentry",
+   "label": "update"
+  },
+  {
+   "old": "Release deadline is March 3",
+   "new": "Release deadline is April 14",
+   "label": "update"
+  },
+  {
+   "old": "User's manager is Dana",
+   "new": "User's manager is Priya",
+   "label": "update"
+  },
+  {
+   "old": "The API rate limit is 100 requests per minute",
+   "new": "The API rate limit is 500 requests per minute",
+   "label": "update"
+  },
+  {
+   "old": "The team lead is Sam Ortiz",
+   "new": "The team lead is Maria Gomez",
+   "label": "update"
+  },
+  {
+   "old": "User's laptop is a MacBook Air",
+   "new": "User's laptop is a ThinkPad X1",
+   "label": "update"
+  },
+  {
+   "old": "Default branch is master",
+   "new": "Default branch is main",
+   "label": "update"
+  },
+  {
+   "old": "User lives in Berlin",
+   "new": "User moved to Munich",
+   "label": "update"
+  },
+  {
+   "old": "We host the docs on Netlify",
+   "new": "Docs are now hosted on Vercel",
+   "label": "update"
+  },
+  {
+   "old": "Staging API listens on 8080",
+   "new": "Production API listens on 9090",
+   "label": "none"
+  },
+  {
+   "old": "Staging API listens on 8080",
+   "new": "Production API listens on 8080",
+   "label": "none"
+  },
+  {
+   "old": "We deploy on Fridays",
+   "new": "We never deploy on Fridays",
+   "label": "none"
+  },
+  {
+   "old": "User uses mise instead of nvm",
+   "new": "User uses nvm",
+   "label": "none"
+  },
+  {
+   "old": "Alice reports to Bob",
+   "new": "Bob reports to Alice",
+   "label": "none"
+  },
+  {
+   "old": "The shop uses Stripe for payments",
+   "new": "The shop uses Clerk for login",
+   "label": "none"
+  },
+  {
+   "old": "Developer uses Neovim",
+   "new": "Developer uses Docker",
+   "label": "none"
+  },
+  {
+   "old": "User likes Rust",
+   "new": "User likes Go",
+   "label": "none"
+  },
+  {
+   "old": "Marcus Chen owns the Snowflake account",
+   "new": "Marcus Chen owns the Looker account",
+   "label": "none"
+  },
+  {
+   "old": "Meeting with Alice on Monday",
+   "new": "Meeting with Bob on Monday",
+   "label": "none"
+  },
+  {
+   "old": "Unit tests use Vitest",
+   "new": "End-to-end tests use Playwright",
+   "label": "none"
+  },
+  {
+   "old": "User prefers tabs in Go",
+   "new": "User prefers spaces in Python",
+   "label": "none"
+  },
+  {
+   "old": "Frontend runs on Node 20",
+   "new": "Backend runs on Node 18",
+   "label": "none"
+  },
+  {
+   "old": "User has a dog named Biscuit",
+   "new": "User has a cat named Pickle",
+   "label": "none"
+  },
+  {
+   "old": "User speaks Portuguese",
+   "new": "User speaks Spanish",
+   "label": "none"
+  },
+  {
+   "old": "The web app is deployed to Vercel",
+   "new": "The API is deployed to Fly.io",
+   "label": "none"
+  },
+  {
+   "old": "Refunds need approval from Dana",
+   "new": "Deploys need approval from Sam",
+   "label": "none"
+  },
+  {
+   "old": "Logs go to Datadog",
+   "new": "Metrics go to Prometheus",
+   "label": "none"
+  },
+  {
+   "old": "User's sister lives in Porto",
+   "new": "User lives in Lisbon",
+   "label": "none"
+  },
+  {
+   "old": "The EU region runs on AWS eu-west-1",
+   "new": "The US region runs on AWS us-east-1",
+   "label": "none"
+  },
+  {
+   "old": "User visited Japan in 2023",
+   "new": "User visited Peru in 2024",
+   "label": "none"
+  },
+  {
+   "old": "User's birthday is March 3",
+   "new": "User's wedding anniversary is March 3",
+   "label": "none"
+  },
+  {
+   "old": "Python services use Ruff",
+   "new": "Go services use golangci-lint",
+   "label": "none"
+  },
+  {
+   "old": "The billing service is written in Go",
+   "new": "The search service is written in Rust",
+   "label": "none"
+  },
+  {
+   "old": "User drinks coffee in the morning",
+   "new": "User drinks tea in the evening",
+   "label": "none"
+  },
+  {
+   "old": "The staging database is on port 5433",
+   "new": "The staging Redis is on port 6380",
+   "label": "none"
+  },
+  {
+   "old": "Developer prefers Vitest over Jest",
+   "new": "Developer prefers Jest over Vitest",
+   "label": "none"
+  },
+  {
+   "old": "Migrated from MySQL to Postgres",
+   "new": "Migrated from Postgres to MySQL",
+   "label": "none"
+  },
+  {
+   "old": "User plays guitar",
+   "new": "User plays piano",
+   "label": "none"
+  },
+  {
+   "old": "The iOS app uses SwiftUI",
+   "new": "The Android app uses Jetpack Compose",
+   "label": "none"
+  },
+  {
+   "old": "We use feature flags for risky changes",
+   "new": "We use canary releases for risky changes",
+   "label": "none"
+  },
+  {
+   "old": "Daily batch must finish by 06:00 UTC",
+   "new": "Weekly batch must finish by Monday 09:00 UTC",
+   "label": "none"
+  },
+  {
+   "old": "Alice is the on-call engineer this week",
+   "new": "Bob is the on-call engineer next week",
+   "label": "none"
+  },
+  {
+   "old": "User is allergic to peanuts",
+   "new": "User is allergic to shellfish",
+   "label": "none"
+  },
+  {
+   "old": "The shop sells plants",
+   "new": "The shop sells ceramic pots",
+   "label": "none"
+  },
+  {
+   "old": "We support Chrome and Firefox",
+   "new": "We support Safari",
+   "label": "none"
+  },
+  {
+   "old": "Admin dashboard is at /admin",
+   "new": "Status page is at /status",
+   "label": "none"
+  },
+  {
+   "old": "User's son is 7",
+   "new": "User's daughter is 4",
+   "label": "none"
+  },
+  {
+   "old": "Dev server runs on port 3000",
+   "new": "Storybook runs on port 6006",
+   "label": "none"
+  },
+  {
+   "old": "We stopped using Jenkins",
+   "new": "We use Jenkins for nightly builds",
+   "label": "none"
+  }
+ ]
+}

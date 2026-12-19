@@ -180,6 +180,12 @@ fn tokens(text: &str) -> Vec<String> {
         .collect()
 }
 
+/// Whether a lowercase word is the name of a known tool ("pnpm", "uv"),
+/// leaving out names that are also everyday words.
+pub fn is_tool(word: &str) -> bool {
+    !AMBIGUOUS.contains(&word) && TABLE.iter().any(|(_, names)| names.contains(&word))
+}
+
 /// "Sentry is error tracking, crash reports, exceptions." Plain sentences:
 /// the reranker was trained on natural text, not tags.
 fn hint(found: &[&str], category: &str) -> String {

@@ -11,6 +11,20 @@
   `hippo hook --format gemini|cursor|copilot` speaks each agent's JSON.
 - `hippo doctor` reports the setup of every agent installed on the machine.
 - `--remove` deletes a config file it leaves empty (a backup is still kept).
+- **`hippo tidy`:** finds near-duplicate memories ("We deploy to Fly.io" / "The
+  shop deploys to Fly.io from main") and older values of one attribute ("User's
+  editor is Helix" / "... is Neovim"), within a namespace and between a project
+  and global memory. A dry run by default; `--apply` supersedes the others
+  (nothing is deleted), `--undo` brings them back, `--all` covers every
+  namespace. It proposes nothing on the 422 memories of our eval datasets and
+  merges 1 of 90 look-alike different-fact pairs; it finds 30–70% of reworded
+  duplicates and 62–85% of updates (see README).
+- **Tidy view in `hippo ui`:** the proposed groups, with a button to merge
+  each one. The server only accepts a merge that tidy currently proposes.
+- **Fix:** `remember` treated two memories with the same words in a different
+  order as the same ("Alice reports to Bob" / "Bob reports to Alice", "prefers
+  Vitest over Jest" / "Jest over Vitest") and dropped the second. Word order
+  now counts.
 
 ## 0.3.1
 

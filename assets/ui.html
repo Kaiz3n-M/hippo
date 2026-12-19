@@ -55,6 +55,12 @@
   .bar i.ok { background: var(--ok); }
   .bar b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--gold); }
   .empty { color: var(--muted); padding: 30px 0; }
+  .group { border: 1px solid var(--line); border-radius: 14px; padding: 6px 12px 12px; margin: 14px 0; background: var(--bg); }
+  .group .card { margin: 6px 0; }
+  .group .role { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 8px 2px 0; }
+  .group .card.gone .text { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--line); }
+  .group .foot { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 6px; }
+  .chip.kind { background: transparent; border: 1px solid var(--line); color: var(--muted); }
   .err { color: var(--warn); }
   @media (max-width: 720px) { .wrap { grid-template-columns: 1fr; } nav { border-right: 0; border-bottom: 1px solid var(--line); } main { padding: 18px; } }
 </style>
@@ -66,7 +72,8 @@
   <span class="meta" id="meta"></span>
 </header>
 <div class="wrap">
-  <nav aria-label="Namespaces"><h2>Memory</h2><div id="spaces"></div></nav>
+  <nav aria-label="Namespaces"><h2>Memory</h2><div id="spaces"></div>
+    <h2>Clean up</h2><button id="tidy" type="button" aria-current="false"><span>Tidy</span><span class="count" id="tidy-count"></span></button></nav>
   <main>
     <form class="search" id="form" role="search">
       <input id="q" type="search" autocomplete="off" placeholder="Ask the way your agent would, e.g. which package manager do I use?" aria-label="Search memories">
@@ -78,7 +85,7 @@
 </div>
 <script>
 const token = location.hash.slice(1);
-const state = { ns: null, global: "global", threshold: 0 };
+const state = { ns: null, global: "global", threshold: 0, view: "list" };
 const $ = (id) => document.getElementById(id);
 
 async function api(path, body) {
@@ -109,7 +116,7 @@ async function loadSpaces() {
   const box = $("spaces"); box.replaceChildren();
   if (!spaces.length) box.append(el("p", { class: "hint" }, "Nothing stored yet."));
   for (const x of spaces) {
-    box.append(el("button", { "aria-current": String(x.name === state.ns), onclick: () => { state.ns = x.name; $("q").value = ""; render(); } },
+    box.append(el("button", { "aria-current": String(x.name === state.ns && state.view === "list"), onclick: () => { state.ns = x.name; state.view = "list"; $("q").value = ""; render(); } },
       el("span", {}, label(x.name)), el("span", { class: "count" }, String(x.live))));
   }
   $("hint").textContent = state.ns === state.global
@@ -146,11 +153,42 @@ function card(m, extra, actions = true) {
   return c;
 }
 
+async function renderTidy(out) {
+  const where = state.ns === state.global ? "your global memory" : `${state.ns} and your global memory`;
+  $("hint").textContent = `Memories in ${where} that repeat each other, or an older value of something saved again. Merging keeps one and hides the others (undo with hippo tidy --undo); nothing is deleted.`;
+  const groups = await api(`/api/tidy?ns=${encodeURIComponent(state.ns)}`);
+  $("tidy-count").textContent = groups.length ? String(groups.length) : "";
+  const n = groups.reduce((a, g) => a + g.drop.length, 0);
+  out.append(el("h3", {}, groups.length ? `${n} ${n === 1 ? "memory" : "memories"} could be merged into ${groups.length}` : "Nothing to tidy"));
+  if (!groups.length) out.append(el("p", { class: "empty" }, "No near-duplicates or outdated values found. Only clear cases are proposed: two memories about different things are never merged."));
+  for (const g of groups) {
+    const box = el("section", { class: "group", "aria-label": `Merge into #${g.keep.id}` });
+    box.append(el("div", { class: "role" }, "Keep"), card(g.keep, null, false));
+    box.append(el("div", { class: "role" }, g.drop.length === 1 ? "Replaces" : `Replaces ${g.drop.length}`));
+    for (const d of g.drop) {
+      const c = card(d, el("span", { class: "chip kind" }, d.kind), false);
+      c.classList.add("gone");
+      box.append(c);
+    }
+    const go = el("button", { class: "btn primary", type: "button" }, "Merge");
+    const foot = el("div", { class: "foot" }, go);
+    go.onclick = async () => {
+      go.disabled = true;
+      try { await api("/api/tidy/apply", { ns: state.ns, keep: g.keep.id, drop: g.drop.map(d => d.id) }); render(); }
+      catch (e) { foot.prepend(el("span", { class: "err" }, e.message)); go.disabled = false; }
+    };
+    box.append(foot);
+    out.append(box);
+  }
+}
+
 async function render() {
   await loadSpaces();
   const q = $("q").value.trim(), out = $("out");
   out.replaceChildren();
+  $("tidy").setAttribute("aria-current", String(state.view === "tidy"));
   try {
+    if (state.view === "tidy" && !q) { await renderTidy(out); return; }
     if (!q) {
       const mems = await api(`/api/list?ns=${encodeURIComponent(state.ns)}`);
       out.append(el("h3", {}, `${mems.length} ${mems.length === 1 ? "memory" : "memories"} in ${label(state.ns)}`));
@@ -180,11 +218,13 @@ async function render() {
 }
 
 function refresh() { render(); }
-$("form").addEventListener("submit", (e) => { e.preventDefault(); render(); });
+$("form").addEventListener("submit", (e) => { e.preventDefault(); state.view = "list"; render(); });
+$("tidy").addEventListener("click", () => { state.view = "tidy"; $("q").value = ""; render(); });
 $("q").addEventListener("search", () => { if (!$("q").value) render(); });
 const params = new URLSearchParams(location.search);
 if (params.get("q")) $("q").value = params.get("q");
 if (params.get("ns")) state.ns = params.get("ns");
+if (params.get("view") === "tidy") state.view = "tidy";
 if (!token) $("out").append(el("p", { class: "err" }, "Open the full link printed by `hippo ui` (it includes a key after #)."));
 else render();
 </script>

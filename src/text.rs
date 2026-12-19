@@ -45,6 +45,16 @@ pub fn terms(text: &str) -> Vec<String> {
         .collect()
 }
 
+/// Whether a lowercase word is too common to say anything on its own.
+pub fn is_stopword(w: &str) -> bool {
+    stopwords().contains(w)
+}
+
+/// Snowball stem of a lowercase word.
+pub fn stem(w: &str) -> String {
+    stemmer().stem(w).into_owned()
+}
+
 /// Unique content words as (surface, stem), first occurrence kept. The
 /// surface form is what gets a word vector; the stem is for exact matching.
 pub fn words(text: &str) -> Vec<(String, String)> {
@@ -61,12 +71,6 @@ pub fn words(text: &str) -> Vec<(String, String)> {
         })
         .filter(|(_, stem)| seen.insert(stem.clone()))
         .collect()
-}
-
-/// Unique content terms, order preserved.
-pub fn unique_terms(text: &str) -> Vec<String> {
-    let mut seen = HashSet::new();
-    terms(text).into_iter().filter(|t| seen.insert(t.clone())).collect()
 }
 
 /// Rough token count for LLM-side budgets (≈4 chars per token).

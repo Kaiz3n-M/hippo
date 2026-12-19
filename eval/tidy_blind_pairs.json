@@ -1,0 +1,755 @@
+{
+ "name": "tidy pairs written blind (by a separate agent that never saw the rules): 60 duplicates, 40 updates, 50 look-alike different facts",
+ "pairs": [
+  {
+   "old": "User prefers pnpm over npm",
+   "new": "The developer likes using pnpm rather than npm",
+   "label": "duplicate"
+  },
+  {
+   "old": "The shop deploys to Fly.io from main",
+   "new": "Deploys for the shop go to Fly.io, triggered from the main branch",
+   "label": "duplicate"
+  },
+  {
+   "old": "Staging DB listens on port 5433",
+   "new": "The staging database port is 5433",
+   "label": "duplicate"
+  },
+  {
+   "old": "User's editor is Neovim",
+   "new": "Developer uses Neovim as their editor",
+   "label": "duplicate"
+  },
+  {
+   "old": "We use conventional commits",
+   "new": "The team follows the Conventional Commits format for commit messages",
+   "label": "duplicate"
+  },
+  {
+   "old": "User lives in Lisbon",
+   "new": "Developer is based in Lisbon",
+   "label": "duplicate"
+  },
+  {
+   "old": "User has a dog named Biscuit",
+   "new": "User's dog is called Biscuit",
+   "label": "duplicate"
+  },
+  {
+   "old": "User is vegetarian",
+   "new": "The user doesn't eat meat; vegetarian diet",
+   "label": "duplicate"
+  },
+  {
+   "old": "Standup is at 9:30 every weekday",
+   "new": "Daily standup happens at 09:30 on weekdays",
+   "label": "duplicate"
+  },
+  {
+   "old": "CI runs on GitHub Actions",
+   "new": "The project's CI pipeline is GitHub Actions",
+   "label": "duplicate"
+  },
+  {
+   "old": "Tests are run with pytest -x",
+   "new": "Use pytest with the -x flag to run tests",
+   "label": "duplicate"
+  },
+  {
+   "old": "The API is written in Rust using axum",
+   "new": "Backend API: Rust, axum framework",
+   "label": "duplicate"
+  },
+  {
+   "old": "Prefers tabs over spaces for indentation",
+   "new": "User wants tabs, not spaces, when indenting",
+   "label": "duplicate"
+  },
+  {
+   "old": "Production database is Postgres 16",
+   "new": "Prod runs PostgreSQL 16",
+   "label": "duplicate"
+  },
+  {
+   "old": "Alice is the tech lead of the payments team",
+   "new": "The payments team's tech lead is Alice",
+   "label": "duplicate"
+  },
+  {
+   "old": "User wakes up at 6am",
+   "new": "Developer gets up around 6 in the morning",
+   "label": "duplicate"
+  },
+  {
+   "old": "Always run cargo clippy before committing",
+   "new": "Before every commit, run cargo clippy",
+   "label": "duplicate"
+  },
+  {
+   "old": "The frontend uses React with TypeScript",
+   "new": "Frontend stack is React and TypeScript",
+   "label": "duplicate"
+  },
+  {
+   "old": "User's terminal is WezTerm",
+   "new": "Developer's terminal emulator of choice is WezTerm",
+   "label": "duplicate"
+  },
+  {
+   "old": "Redis is used for session caching",
+   "new": "Sessions are cached in Redis",
+   "label": "duplicate"
+  },
+  {
+   "old": "The repo uses a monorepo layout managed by Turborepo",
+   "new": "Turborepo manages the monorepo",
+   "label": "duplicate"
+  },
+  {
+   "old": "User drinks oat milk flat whites",
+   "new": "User's usual coffee order is a flat white with oat milk",
+   "label": "duplicate"
+  },
+  {
+   "old": "Releases are cut every second Tuesday",
+   "new": "The team ships a release every other Tuesday",
+   "label": "duplicate"
+  },
+  {
+   "old": "Bob manages the infrastructure team",
+   "new": "Bob is the manager of infra",
+   "label": "duplicate"
+  },
+  {
+   "old": "Secrets are stored in 1Password",
+   "new": "We keep secrets in 1Password",
+   "label": "duplicate"
+  },
+  {
+   "old": "User is allergic to peanuts",
+   "new": "User has a peanut allergy",
+   "label": "duplicate"
+  },
+  {
+   "old": "The main branch is protected and needs two approvals",
+   "new": "Main requires two approving reviews before merge",
+   "label": "duplicate"
+  },
+  {
+   "old": "Code formatting is done with Prettier",
+   "new": "We format code using Prettier",
+   "label": "duplicate"
+  },
+  {
+   "old": "Docker images are built on Debian slim",
+   "new": "Our Docker base image is debian slim",
+   "label": "duplicate"
+  },
+  {
+   "old": "User works remotely from home on Fridays",
+   "new": "On Fridays the developer works from home",
+   "label": "duplicate"
+  },
+  {
+   "old": "Logs are shipped to Datadog",
+   "new": "Datadog receives our logs",
+   "label": "duplicate"
+  },
+  {
+   "old": "The staging environment is at staging.example.com",
+   "new": "Staging URL: staging.example.com",
+   "label": "duplicate"
+  },
+  {
+   "old": "User's laptop is a MacBook Pro 14 inch",
+   "new": "Developer uses a 14-inch MacBook Pro",
+   "label": "duplicate"
+  },
+  {
+   "old": "Use snake_case for Python function names",
+   "new": "Python functions should be named in snake_case",
+   "label": "duplicate"
+  },
+  {
+   "old": "The mobile app is built with Flutter",
+   "new": "Flutter is used for the mobile app",
+   "label": "duplicate"
+  },
+  {
+   "old": "User speaks Italian and English",
+   "new": "Developer is fluent in English and Italian",
+   "label": "duplicate"
+  },
+  {
+   "old": "Migrations are managed with Alembic",
+   "new": "We use Alembic for database migrations",
+   "label": "duplicate"
+  },
+  {
+   "old": "User runs 5km every Sunday morning",
+   "new": "Every Sunday morning the user goes for a 5km run",
+   "label": "duplicate"
+  },
+  {
+   "old": "The linter is ESLint with the airbnb config",
+   "new": "ESLint (airbnb preset) is the linter",
+   "label": "duplicate"
+  },
+  {
+   "old": "Feature flags are handled by LaunchDarkly",
+   "new": "LaunchDarkly manages our feature flags",
+   "label": "duplicate"
+  },
+  {
+   "old": "User has a cat named Pixel",
+   "new": "Pixel is the user's cat",
+   "label": "duplicate"
+  },
+  {
+   "old": "Don't use force push on shared branches",
+   "new": "Never force-push to shared branches",
+   "label": "duplicate"
+  },
+  {
+   "old": "The project uses Python 3.12",
+   "new": "Python version for the project is 3.12",
+   "label": "duplicate"
+  },
+  {
+   "old": "Kubernetes cluster runs on GKE",
+   "new": "Our k8s cluster is hosted on Google GKE",
+   "label": "duplicate"
+  },
+  {
+   "old": "User prefers dark mode in all tools",
+   "new": "Developer wants dark theme everywhere",
+   "label": "duplicate"
+  },
+  {
+   "old": "The team uses Linear for issue tracking",
+   "new": "Issues are tracked in Linear",
+   "label": "duplicate"
+  },
+  {
+   "old": "Backups run nightly at 2am UTC",
+   "new": "Nightly backups happen at 02:00 UTC",
+   "label": "duplicate"
+  },
+  {
+   "old": "User's timezone is Europe/Rome",
+   "new": "Developer is in the Europe/Rome timezone",
+   "label": "duplicate"
+  },
+  {
+   "old": "Package manager for the Rust project is cargo",
+   "new": "Rust deps are managed with cargo",
+   "label": "duplicate"
+  },
+  {
+   "old": "The auth service issues JWTs signed with RS256",
+   "new": "JWTs from the auth service use RS256 signing",
+   "label": "duplicate"
+  },
+  {
+   "old": "User dislikes long PR descriptions",
+   "new": "User wants PR descriptions to be short",
+   "label": "duplicate"
+  },
+  {
+   "old": "Carol is the designer on the checkout project",
+   "new": "Checkout's designer is Carol",
+   "label": "duplicate"
+  },
+  {
+   "old": "Frontend dev server runs on port 3000",
+   "new": "Run the frontend locally on port 3000",
+   "label": "duplicate"
+  },
+  {
+   "old": "User avoids dairy",
+   "new": "User doesn't consume dairy products",
+   "label": "duplicate"
+  },
+  {
+   "old": "Node version is pinned to 20 via .nvmrc",
+   "new": "The .nvmrc pins Node 20",
+   "label": "duplicate"
+  },
+  {
+   "old": "Integration tests need Docker running",
+   "new": "Docker must be running to execute integration tests",
+   "label": "duplicate"
+  },
+  {
+   "old": "User takes the train to the office on Mondays and Tuesdays",
+   "new": "Mondays and Tuesdays the user commutes by train to the office",
+   "label": "duplicate"
+  },
+  {
+   "old": "Prefers small focused commits",
+   "new": "User likes commits to be small and focused",
+   "label": "duplicate"
+  },
+  {
+   "old": "The company is called Northwind Labs",
+   "new": "User works at Northwind Labs",
+   "label": "duplicate"
+  },
+  {
+   "old": "Error tracking is done with Sentry",
+   "new": "We track errors in Sentry",
+   "label": "duplicate"
+  },
+  {
+   "old": "User's editor is Helix",
+   "new": "User's editor is Neovim",
+   "label": "update"
+  },
+  {
+   "old": "The shop deploys to Heroku",
+   "new": "The shop now deploys to Fly.io",
+   "label": "update"
+  },
+  {
+   "old": "Staging DB listens on port 5432",
+   "new": "Staging DB listens on port 5433",
+   "label": "update"
+  },
+  {
+   "old": "User lives in Berlin",
+   "new": "User lives in Lisbon",
+   "label": "update"
+  },
+  {
+   "old": "Standup is at 9:30",
+   "new": "Standup moved to 10:00",
+   "label": "update"
+  },
+  {
+   "old": "Project uses Python 3.10",
+   "new": "Project uses Python 3.12",
+   "label": "update"
+  },
+  {
+   "old": "Node version is 18",
+   "new": "Node version is 20",
+   "label": "update"
+  },
+  {
+   "old": "CI runs on CircleCI",
+   "new": "CI runs on GitHub Actions",
+   "label": "update"
+  },
+  {
+   "old": "User prefers npm",
+   "new": "User prefers pnpm",
+   "label": "update"
+  },
+  {
+   "old": "Alice is the tech lead of payments",
+   "new": "Dave is now the tech lead of payments",
+   "label": "update"
+  },
+  {
+   "old": "User's dog is named Rex",
+   "new": "User's dog is named Biscuit",
+   "label": "update"
+  },
+  {
+   "old": "The team uses Jira for issue tracking",
+   "new": "The team switched to Linear for issue tracking",
+   "label": "update"
+  },
+  {
+   "old": "User is vegetarian",
+   "new": "User is vegan now",
+   "label": "update"
+  },
+  {
+   "old": "Production database is Postgres 14",
+   "new": "Production database is Postgres 16",
+   "label": "update"
+  },
+  {
+   "old": "Releases are cut every week",
+   "new": "Releases are cut every two weeks",
+   "label": "update"
+  },
+  {
+   "old": "Frontend uses Vue",
+   "new": "Frontend was migrated to React",
+   "label": "update"
+  },
+  {
+   "old": "User works at Acme Corp",
+   "new": "User works at Northwind Labs",
+   "label": "update"
+  },
+  {
+   "old": "Logs go to Papertrail",
+   "new": "Logs go to Datadog",
+   "label": "update"
+  },
+  {
+   "old": "User's laptop is a ThinkPad X1",
+   "new": "User's laptop is a MacBook Pro 14 inch",
+   "label": "update"
+  },
+  {
+   "old": "Main branch requires one approval",
+   "new": "Main branch requires two approvals",
+   "label": "update"
+  },
+  {
+   "old": "Dev server runs on port 8080",
+   "new": "Dev server runs on port 3000",
+   "label": "update"
+  },
+  {
+   "old": "User wakes up at 7am",
+   "new": "User wakes up at 6am",
+   "label": "update"
+  },
+  {
+   "old": "User's terminal is iTerm2",
+   "new": "User's terminal is WezTerm",
+   "label": "update"
+  },
+  {
+   "old": "Code is formatted with Black",
+   "new": "Code is formatted with Ruff",
+   "label": "update"
+  },
+  {
+   "old": "Backups run at midnight UTC",
+   "new": "Backups run at 2am UTC",
+   "label": "update"
+  },
+  {
+   "old": "The mobile app is built with React Native",
+   "new": "The mobile app is built with Flutter",
+   "label": "update"
+  },
+  {
+   "old": "User works remotely on Wednesdays",
+   "new": "User works remotely on Fridays",
+   "label": "update"
+  },
+  {
+   "old": "Bob manages the infrastructure team",
+   "new": "Erin manages the infrastructure team",
+   "label": "update"
+  },
+  {
+   "old": "Kubernetes runs on EKS",
+   "new": "Kubernetes runs on GKE",
+   "label": "update"
+  },
+  {
+   "old": "Secrets live in HashiCorp Vault",
+   "new": "Secrets live in 1Password",
+   "label": "update"
+  },
+  {
+   "old": "User has two cats",
+   "new": "User has three cats",
+   "label": "update"
+  },
+  {
+   "old": "Staging URL is staging.shop.dev",
+   "new": "Staging URL is staging.example.com",
+   "label": "update"
+  },
+  {
+   "old": "The API is written in Go",
+   "new": "The API is rewritten in Rust with axum",
+   "label": "update"
+  },
+  {
+   "old": "Use 2-space indentation",
+   "new": "Use 4-space indentation",
+   "label": "update"
+  },
+  {
+   "old": "User's timezone is UTC+1",
+   "new": "User's timezone is UTC+2",
+   "label": "update"
+  },
+  {
+   "old": "Default test runner is unittest",
+   "new": "Default test runner is pytest",
+   "label": "update"
+  },
+  {
+   "old": "User's favorite language is Python",
+   "new": "User's favorite language is Rust",
+   "label": "update"
+  },
+  {
+   "old": "The auth service uses HS256",
+   "new": "The auth service uses RS256",
+   "label": "update"
+  },
+  {
+   "old": "Sprint length is two weeks",
+   "new": "Sprint length is three weeks",
+   "label": "update"
+  },
+  {
+   "old": "User drinks black coffee",
+   "new": "User switched to tea",
+   "label": "update"
+  },
+  {
+   "old": "Staging DB listens on port 5433",
+   "new": "Production DB listens on port 5432",
+   "label": "none"
+  },
+  {
+   "old": "The shop deploys to Fly.io",
+   "new": "The blog deploys to Netlify",
+   "label": "none"
+  },
+  {
+   "old": "User likes Rust",
+   "new": "User likes Go",
+   "label": "none"
+  },
+  {
+   "old": "User prefers pnpm",
+   "new": "User does not use pnpm",
+   "label": "none"
+  },
+  {
+   "old": "Alice reviews Bob's pull requests",
+   "new": "Bob reviews Alice's pull requests",
+   "label": "none"
+  },
+  {
+   "old": "Staging uses Postgres 16",
+   "new": "Production uses Postgres 16",
+   "label": "none"
+  },
+  {
+   "old": "Auth service runs on port 4000",
+   "new": "Billing service runs on port 4000",
+   "label": "none"
+  },
+  {
+   "old": "User has a dog named Biscuit",
+   "new": "User has a cat named Biscuit",
+   "label": "none"
+  },
+  {
+   "old": "User is allergic to peanuts",
+   "new": "User is allergic to shellfish",
+   "label": "none"
+  },
+  {
+   "old": "The API uses Redis for caching",
+   "new": "The API uses Redis for job queues",
+   "label": "none"
+  },
+  {
+   "old": "Standup is at 10:00",
+   "new": "Retro is at 10:00",
+   "label": "none"
+  },
+  {
+   "old": "User works from home on Fridays",
+   "new": "User works from home on Mondays and Fridays",
+   "label": "none"
+  },
+  {
+   "old": "Run tests with pytest",
+   "new": "Run linting with pytest-flake8",
+   "label": "none"
+  },
+  {
+   "old": "The frontend is deployed to Vercel",
+   "new": "The backend is deployed to Vercel",
+   "label": "none"
+  },
+  {
+   "old": "CI must pass before merging to main",
+   "new": "CI must pass before merging to release",
+   "label": "none"
+  },
+  {
+   "old": "Dave is the tech lead of payments",
+   "new": "Dave is the tech lead of search",
+   "label": "none"
+  },
+  {
+   "old": "User dislikes dark mode in the browser",
+   "new": "User likes dark mode in the editor",
+   "label": "none"
+  },
+  {
+   "old": "Don't commit directly to main",
+   "new": "Don't commit directly to develop... always rebase onto main first",
+   "label": "none"
+  },
+  {
+   "old": "The dev database is reset every night",
+   "new": "The staging database is never reset",
+   "label": "none"
+  },
+  {
+   "old": "User drinks coffee in the morning",
+   "new": "User drinks tea in the evening",
+   "label": "none"
+  },
+  {
+   "old": "Use cargo test for unit tests",
+   "new": "Use cargo bench for performance tests",
+   "label": "none"
+  },
+  {
+   "old": "The team uses Slack for chat",
+   "new": "The team uses Zoom for video calls",
+   "label": "none"
+  },
+  {
+   "old": "Production deploys happen on Tuesdays",
+   "new": "Staging deploys happen on Tuesdays",
+   "label": "none"
+  },
+  {
+   "old": "User lives in Lisbon",
+   "new": "User works in Lisbon but lives in Cascais",
+   "label": "none"
+  },
+  {
+   "old": "Frontend runs on port 3000",
+   "new": "Backend runs on port 3000 in the test environment",
+   "label": "none"
+  },
+  {
+   "old": "Database backups are kept for 30 days",
+   "new": "Log files are kept for 30 days",
+   "label": "none"
+  },
+  {
+   "old": "User speaks Italian",
+   "new": "User is learning Italian",
+   "label": "none"
+  },
+  {
+   "old": "Carol is the designer on checkout",
+   "new": "Carol is the product manager on checkout",
+   "label": "none"
+  },
+  {
+   "old": "Use Prettier for TypeScript files",
+   "new": "Use Black for Python files",
+   "label": "none"
+  },
+  {
+   "old": "User's laptop has 32GB of RAM",
+   "new": "User's desktop has 32GB of RAM",
+   "label": "none"
+  },
+  {
+   "old": "The mobile app supports iOS",
+   "new": "The mobile app does not support Android",
+   "label": "none"
+  },
+  {
+   "old": "Alice manages the data team",
+   "new": "Alice is managed by Frank",
+   "label": "none"
+  },
+  {
+   "old": "User likes spicy food",
+   "new": "User likes sushi",
+   "label": "none"
+  },
+  {
+   "old": "Unit tests should not hit the network",
+   "new": "Integration tests should hit a real network",
+   "label": "none"
+  },
+  {
+   "old": "Node 20 is used for the web app",
+   "new": "Node 20 is used for the CI runners only",
+   "label": "none"
+  },
+  {
+   "old": "Release branch is cut on Thursdays",
+   "new": "Hotfix branch is cut as needed",
+   "label": "none"
+  },
+  {
+   "old": "S3 bucket for uploads is shop-uploads",
+   "new": "S3 bucket for backups is shop-backups",
+   "label": "none"
+  },
+  {
+   "old": "User runs 5km on Sundays",
+   "new": "User cycles 20km on Saturdays",
+   "label": "none"
+  },
+  {
+   "old": "We use JWT for the public API",
+   "new": "We use API keys for the internal API",
+   "label": "none"
+  },
+  {
+   "old": "User's manager is Grace",
+   "new": "User's mentee is Grace",
+   "label": "none"
+  },
+  {
+   "old": "The EU region runs on Frankfurt servers",
+   "new": "The US region runs on Virginia servers",
+   "label": "none"
+  },
+  {
+   "old": "Timeout for HTTP requests is 30 seconds",
+   "new": "Timeout for database queries is 30 seconds",
+   "label": "none"
+  },
+  {
+   "old": "User uses Linux at home",
+   "new": "User uses macOS at work",
+   "label": "none"
+  },
+  {
+   "old": "Sentry captures frontend errors",
+   "new": "Sentry does not capture backend errors",
+   "label": "none"
+  },
+  {
+   "old": "The project uses MIT license",
+   "new": "The docs use CC-BY license",
+   "label": "none"
+  },
+  {
+   "old": "User prefers short commit messages",
+   "new": "User prefers long PR descriptions",
+   "label": "none"
+  },
+  {
+   "old": "Max upload size is 10MB",
+   "new": "Max request body size is 10MB for the admin API only",
+   "label": "none"
+  },
+  {
+   "old": "Cron job runs hourly on staging",
+   "new": "Cron job runs hourly on production",
+   "label": "none"
+  },
+  {
+   "old": "User's partner is named Sam",
+   "new": "User's brother is named Sam",
+   "label": "none"
+  },
+  {
+   "old": "Enable feature flag new-checkout in staging",
+   "new": "Disable feature flag new-checkout in production",
+   "label": "none"
+  }
+ ]
+}

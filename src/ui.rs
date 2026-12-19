@@ -4,7 +4,7 @@
 //! prints), so other sites open in the same browser cannot read or change
 //! memories, and requests must carry a loopback Host (DNS rebinding).
 
-use crate::engine::{Engine, Memory, Scorer, first_stage, score_as};
+use crate::engine::{Engine, Memory, Scorer, TidyGroup, first_stage, score_as};
 use crate::mcp::{GLOBAL, date};
 use anyhow::Result;
 use axum::extract::{Query, Request, State};
@@ -49,6 +49,8 @@ pub async fn serve(engine: Engine, port: u16, open: bool) -> Result<()> {
         .route("/api/search", get(search))
         .route("/api/forget", post(forget))
         .route("/api/edit", post(edit))
+        .route("/api/tidy", get(tidy))
+        .route("/api/tidy/apply", post(tidy_apply))
         .route_layer(middleware::from_fn_with_state(app.clone(), require_token));
     let router = Router::new()
         .route("/", get(|| async { Html(PAGE) }))
@@ -214,5 +216,61 @@ async fn edit(State(app): State<App>, Json(b): Json<EditB>) -> Response {
     match e.remember(&b.ns, &b.text, old.key.as_deref(), &old.tags, Some(b.id)) {
         Ok(o) => Json(json!({"id": o.duplicate_of.unwrap_or(o.id)})).into_response(),
         Err(err) => (StatusCode::BAD_REQUEST, err.to_string()).into_response(),
+    }
+}
+
+fn scope(ns: &str) -> Vec<&str> {
+    if ns == GLOBAL { vec![GLOBAL] } else { vec![ns, GLOBAL] }
+}
+
+/// Proposed merges for a project and global memory, as `hippo tidy` shows them.
+async fn tidy(State(app): State<App>, Query(q): Query<ListQ>) -> Response {
+    let mut e = app.engine.lock().unwrap();
+    let groups = match e.tidy(&scope(&q.ns), GLOBAL) {
+        Ok(g) => g,
+        Err(err) => return fail(err),
+    };
+    let out: Vec<Value> = groups
+        .iter()
+        .map(|g| {
+            let drop: Vec<Value> = g
+                .drop
+                .iter()
+                .map(|(ns, m, k)| {
+                    let mut v = mem_json(m, ns);
+                    v["kind"] = json!(k.label());
+                    v
+                })
+                .collect();
+            json!({"keep": mem_json(&g.keep.1, &g.keep.0), "drop": drop})
+        })
+        .collect();
+    Json(out).into_response()
+}
+
+#[derive(Deserialize)]
+struct TidyB {
+    ns: String,
+    keep: i64,
+    drop: Vec<i64>,
+}
+
+/// Apply one proposed merge. Only what tidy proposes right now is accepted,
+/// so the page cannot be used to supersede arbitrary memories.
+async fn tidy_apply(State(app): State<App>, Json(b): Json<TidyB>) -> Response {
+    let mut e = app.engine.lock().unwrap();
+    let groups: Vec<TidyGroup> = match e.tidy(&scope(&b.ns), GLOBAL) {
+        Ok(g) => g,
+        Err(err) => return fail(err),
+    };
+    let proposed = groups.iter().find(|g| g.keep.1.id == b.keep).is_some_and(|g| {
+        !b.drop.is_empty() && b.drop.iter().all(|id| g.drop.iter().any(|(_, m, _)| m.id == *id))
+    });
+    if !proposed {
+        return (StatusCode::CONFLICT, "that merge is no longer proposed; reload").into_response();
+    }
+    match e.merge(b.keep, &b.drop) {
+        Ok(n) => Json(json!({"merged": n})).into_response(),
+        Err(err) => fail(err),
     }
 }
