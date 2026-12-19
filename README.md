@@ -58,11 +58,14 @@ answers without it.
 **1. Install**
 
 ```sh
-cargo install --git https://github.com/Kaiz3n-M/hippo
+curl -fsSL https://raw.githubusercontent.com/Kaiz3n-M/hippo/main/install.sh | sh
 ```
 
-Or download a prebuilt binary for macOS, Linux or Windows from
-[Releases](https://github.com/Kaiz3n-M/hippo/releases). On first use, hippo
+The script picks the prebuilt binary for your macOS or Linux machine, checks its
+checksum and puts it in `~/.local/bin`. On Windows, download the zip from
+[Releases](https://github.com/Kaiz3n-M/hippo/releases). With Rust installed you
+can also build it yourself: `cargo install --git https://github.com/Kaiz3n-M/hippo`.
+On first use, hippo
 downloads two small models (about 120 MB) to `~/.hippo/models`. To skip them,
 set `HIPPO_NO_MODEL=1` and hippo runs on keyword search alone.
 
