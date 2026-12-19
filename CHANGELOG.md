@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - **More agents:** `hippo setup codex`, `copilot`, `vscode` and `zed` register
   the MCP server (Codex's `config.toml` is edited in place, keeping comments).
