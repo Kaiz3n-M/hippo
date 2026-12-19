@@ -5,7 +5,11 @@
 Everything here can be re-run from the repo: our own datasets are in `eval/`,
 and the converters for the two public benchmarks are in `eval/longmemeval/`
 and `eval/locomo/`. Figures on our datasets were re-measured with v0.4.0.
-Latency figures were measured on an Apple M3 Pro, CPU only.
+Latency figures were measured on an Apple M3 Pro, CPU only, where matrix
+products use Apple's Accelerate library. Elsewhere it is slower: on Linux
+(ARM64, in Docker on the same Mac, 11 cores) recall on short facts took about
+130 ms at the median with v0.4.0, against about 340 ms with v0.3.1's encoder,
+with identical results.
 
 - [Terms](#terms)
 - [Our dataset](#our-dataset)
