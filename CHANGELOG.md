@@ -31,13 +31,16 @@
   and fuses biases, GELU and layer norms into vectorised in-place loops.
   Logits match the old encoder to about 1e-5; `bench` tables are identical on
   both eval sets. Drops the candle-transformers dependency.
-- **Name check:** when the question capitalises a name ("Copilot", "AUR",
-  "Spark") that no candidate memory mentions, verbatim or by word vector,
-  recall stays silent instead of returning the nearest topic. Held-out set:
-  silent on unanswerable in-domain questions 40% → 57%, delivered 61% → 60%,
-  off-topic silence unchanged at 100%. Original dataset: near misses 14% →
-  25%, delivered unchanged at 82%. LoCoMo: delivered 70% → 69%, adversarial
-  questions 0% → 4%. `--no-name-check` / `HIPPO_NO_NAME_CHECK=1` turns it off.
+- **Name check (opt-in, `--name-check`):** when a name in the question ("Copilot", "AUR", "Spark"; not
+  months, days or generic acronyms like "API" or "PR") matches no candidate
+  memory, verbatim or by word vector, recall stays silent instead of returning
+  the nearest topic. No answers lost on our datasets; silence on unanswerable
+  questions rises a little (held-out 40% → 43%, dev 36% → 52%, original set
+  near misses 14% → 16%, off-topic 93% → 97%); LoCoMo unchanged at 70%
+  delivered; LongMemEval 92% → 91% delivered, so it is off by default.
+  `--name-check` / `HIPPO_NAME_CHECK=1` turns it on.
+- **Hooks rerank 20 candidates again:** with the faster encoder, recall on
+  short facts takes about 40 ms instead of 85.
 - `bench --sweep` also reports the shipped defaults on both halves, and its
   threshold trade-off uses the shipped defaults.
 

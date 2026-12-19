@@ -83,7 +83,7 @@ impl Default for Params {
             clock: None,
             skip_rerank_below: 0.72,
             glossary: true,
-            name_min: 0.5,
+            name_min: 0.0,
         }
     }
 }
@@ -120,9 +120,9 @@ pub struct Candidate {
     pub bm25: f32,
     /// Cross-encoder logit, for the candidates that were reranked.
     pub rr: Option<f32>,
-    /// Weakest match among the words the question capitalises (names);
-    /// 1 when it has none.
-    pub named: f32,
+    /// How well this memory matches each word the question capitalises
+    /// (names), in question order; empty when it has none.
+    pub named: Vec<f32>,
 }
 
 /// How candidates are scored, depending on which models are loaded.
@@ -186,8 +186,17 @@ pub fn abstains(p: &Params, s: Scorer, ranked: &[(f32, &Candidate)]) -> bool {
 /// the best candidate catches more near misses ("which Berlin restaurant?"
 /// against a London one) but lost a tenth of LoCoMo's answers, where the
 /// best turn is often the other speaker's.
+/// `Params::name_min` when the name check is on (`--name-check`); picked on dev data.
+pub const NAME_MIN: f32 = 0.5;
+
 pub fn names_missing(p: &Params, s: Scorer, ranked: &[(f32, &Candidate)]) -> bool {
-    s == Scorer::Rerank && !ranked.is_empty() && ranked.iter().all(|(_, c)| c.named < p.name_min)
+    // Silent when some name of the question appears in no candidate at all:
+    // "GitHub Copilot" with only a GitHub memory. Each name may come from a
+    // different memory ("Hawaii or Tokyo?").
+    let Some(first) = ranked.first() else { return false };
+    s == Scorer::Rerank
+        && (0..first.1.named.len())
+            .any(|j| ranked.iter().all(|(_, c)| c.named.get(j).is_none_or(|v| *v < p.name_min)))
 }
 
 pub fn margin_for(p: &Params, s: Scorer) -> f32 {
@@ -974,17 +983,33 @@ const CALENDAR: &[&str] = &[
 /// Lowercased parts of the words a question capitalises other than at the
 /// start of a sentence or line: names of people, places, products
 /// ("Miso's" -> "miso"). Months and days are left out.
+/// Acronyms too generic to count as names in `names`.
+#[rustfmt::skip]
+const GENERIC_ACRONYMS: &[&str] = &[
+    "api", "pr", "mr", "url", "uri", "ci", "cd", "db", "ui", "ux", "cli", "sdk", "http", "https", "ssh", "ssl",
+    "tls", "dns", "ip", "tcp", "udp", "cpu", "gpu", "ram", "os", "id", "ids", "json", "yaml", "toml", "xml",
+    "csv", "sql", "orm", "env", "ide", "repo", "qa", "prod", "dev", "pm", "eod", "eta", "faq", "todo", "llm",
+    "ai", "ml", "vm", "vpn", "cdn", "jwt", "oauth", "sso", "rest", "rpc", "html", "css", "js", "ts", "npm",
+    "io", "pdf", "png", "svg", "utc", "pr", "prs", "ok", "asap", "fyi", "tl", "dr", "tldr", "mvp", "poc",
+    "sla", "slo", "kpi", "okr", "crud", "e2e", "ssr", "spa", "cors", "csrf", "xss", "ttl", "regex", "gui",
+];
+
 fn names(text: &str) -> HashSet<String> {
     let mut out = HashSet::new();
     for line in text.lines() {
         let mut start = true;
         for t in line.split_whitespace() {
             let capital = t.chars().find(|c| c.is_alphabetic()).is_some_and(char::is_uppercase);
-            if capital && !start {
+            // Generic computing acronyms ("API", "PR", "URL") are things a
+            // memory implies or spells out, not names.
+            let bare: String = t.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase();
+            let generic = GENERIC_ACRONYMS.contains(&bare.trim_end_matches('s'));
+            if capital && !start && !generic {
                 out.extend(
                     t.split(|c: char| !c.is_alphanumeric())
                         .map(str::to_lowercase)
-                        .filter(|p| !p.is_empty() && !CALENDAR.contains(&p.as_str())),
+                        // Single letters are possessive or initial fragments ("Bachelor's").
+                        .filter(|p| p.len() > 1 && !CALENDAR.contains(&p.as_str())),
                 );
             }
             start = t.ends_with(['.', '!', '?', ':']);
@@ -1084,7 +1109,7 @@ fn score_candidates_where(
                 0.0
             };
             let weakest = align.iter().copied().reduce(f32::min).unwrap_or(0.0);
-            let named = align.iter().zip(&q.named).filter(|(_, n)| **n).map(|(a, _)| *a).fold(1.0, f32::min);
+            let named = align.iter().zip(&q.named).filter(|(_, n)| **n).map(|(a, _)| *a).collect();
             let bm25 = bm25_of.get(&i).copied().unwrap_or(0.0);
             Candidate { id: doc.mem.id, cos, cov, soft, weakest, bm25, rr: None, named }
         })
@@ -1282,7 +1307,17 @@ mod tests {
                 .into_iter()
                 .collect();
         n.sort();
-        assert_eq!(n, ["berlin", "copilot", "elena", "github", "miso", "s"]);
+        assert_eq!(n, ["berlin", "copilot", "elena", "github", "miso"]);
+    }
+
+    #[test]
+    fn generic_acronyms_are_not_names() {
+        let mut n: Vec<String> =
+            names("What port does the API use? How many approvals does a PR need for the AUR package?")
+                .into_iter()
+                .collect();
+        n.sort();
+        assert_eq!(n, ["aur"]);
     }
 
     #[test]

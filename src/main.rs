@@ -46,16 +46,16 @@ struct Cli {
     /// lower answers more, higher stays silent more).
     #[arg(long, env = "HIPPO_THRESHOLD", global = true, allow_negative_numbers = true)]
     threshold: Option<f32>,
-    /// How many first-stage candidates the reranker scores (default: 20, or 10 in hooks, where speed matters most).
+    /// How many first-stage candidates the reranker scores (default: 20; 10 is faster and slightly less accurate).
     #[arg(long, env = "HIPPO_RERANK_TOP", global = true)]
     rerank_top: Option<usize>,
     /// Don't add developer-tool hints ("pnpm" -> package manager) to what is indexed.
     #[arg(long, env = "HIPPO_NO_GLOSSARY", value_parser = clap::builder::BoolishValueParser::new(), global = true)]
     no_glossary: bool,
-    /// Answer even when the best memory lacks a name the question capitalises
-    /// ("which Berlin restaurant?" against a memory about a London one).
-    #[arg(long, env = "HIPPO_NO_NAME_CHECK", value_parser = clap::builder::BoolishValueParser::new(), global = true)]
-    no_name_check: bool,
+    /// Stay silent when a name in the question ("Copilot") appears in no
+    /// candidate memory. Off by default: a little more silence, a little less recall.
+    #[arg(long, env = "HIPPO_NAME_CHECK", value_parser = clap::builder::BoolishValueParser::new(), global = true)]
+    name_check: bool,
     /// Project namespace. "auto" (default) uses the name of the enclosing git
     /// repository, or "default" outside one. Recall also searches "global".
     #[arg(long, short, env = "HIPPO_NAMESPACE", default_value = "auto", global = true)]
@@ -278,13 +278,10 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
     let rerank_ok = models && !cli.no_rerank && embed::is_available(&cli.reranker, &cache);
     let mut engine = Engine::open(&db_path(cli), embedder)?.with_threshold(cli.threshold);
     engine.params.glossary = !cli.no_glossary;
-    if cli.no_name_check {
-        engine.params.name_min = 0.0;
+    if cli.name_check {
+        engine.params.name_min = engine::NAME_MIN;
     }
-    // The hook runs on every prompt and returns at most 3 memories: reranking
-    // 10 instead of 20 halves its cost and delivered the same answers on our
-    // held-out set and LongMemEval, and about 1 point fewer on LoCoMo.
-    engine.params.rerank_n = cli.rerank_top.unwrap_or(10);
+    engine.params.rerank_n = cli.rerank_top.unwrap_or(20);
     let out = match event {
         HookEvent::SessionStart => hook::session_start(&mut engine, &ns)?,
         HookEvent::Prompt => {
@@ -391,8 +388,8 @@ async fn main() -> Result<()> {
         // measure the missing timestamps.
         engine.params.time_aware = false;
         engine.params.glossary = !cli.no_glossary;
-        if cli.no_name_check {
-            engine.params.name_min = 0.0;
+        if cli.name_check {
+            engine.params.name_min = engine::NAME_MIN;
         }
         engine.params.rerank_n = cli.rerank_top.unwrap_or(20);
         engine.params.skip_rerank_below = f32::NEG_INFINITY;
@@ -401,8 +398,8 @@ async fn main() -> Result<()> {
     let mut engine =
         Engine::open(&db_path(&cli), embedder)?.with_reranker(reranker).with_threshold(cli.threshold);
     engine.params.glossary = !cli.no_glossary;
-    if cli.no_name_check {
-        engine.params.name_min = 0.0;
+    if cli.name_check {
+        engine.params.name_min = engine::NAME_MIN;
     }
     engine.params.rerank_n = cli.rerank_top.unwrap_or(20);
     let ns = resolve_namespace(&cli.namespace, None);

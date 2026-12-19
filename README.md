@@ -62,7 +62,7 @@ hippo carried a preference between two separate sessions:
 - **Automatic in Claude Code, Codex and Gemini CLI:** one command sets up hooks that recall on every prompt and keep what you state, still with zero LLM calls. Nothing is added when nothing applies. Cursor and Copilot CLI get a brief at session start and keep what you state.
 - **Project and personal memory:** each repo gets its own memories, and facts about you follow you everywhere.
 - **Facts can change:** store a fact under a key like `user.city` and the new value replaces the old one.
-- **~85 ms** per recall with the reranker on short facts (~50 ms with `--rerank-top 10`, ~160 ms on long chat messages), or about 1 ms without it.
+- **~40 ms** per recall with the reranker on short facts (~65–95 ms on long chat messages), or about 1 ms without it.
 
 ## Quick start
 
@@ -175,12 +175,10 @@ noise; the shipped version saves one, a genuine project decision. Auto-saved
 memories are tagged `#auto`, so `hippo list` shows them and `hippo forget <id>`
 removes one.
 
-On a project with about 100 memories, the session-start hook takes about 35 ms.
+On a project with about 100 memories, the session-start hook takes about 30 ms.
 The prompt hook takes about 75 ms when nothing could match, because it skips
-the reranker, and about 170 ms when it reranks, most of which is loading the
-models into a fresh process. It reranks 10 candidates instead of 20, which
-halves that step and delivered the same answers on LongMemEval and our held-out
-set. The hooks never block a prompt: if anything goes wrong, they print nothing. Memories saved by a hook or from the shell show
+the reranker, and about 125 ms when it reranks, most of which is loading the
+models into a fresh process. The hooks never block a prompt: if anything goes wrong, they print nothing. Memories saved by a hook or from the shell show
 up in a running server straight away.
 
 ## Tools
@@ -370,11 +368,15 @@ recall(query)                   ▼
   with "dog" vs "cat": the memory is on topic, but the specific thing asked about
   is missing.
 - **The name check.** A word the question capitalises mid-sentence ("Copilot",
-  "AUR", "Spark", but not months or days) is a name. If no candidate memory
-  matches it, verbatim or with word-vector similarity of at least 0.5, nothing
-  stored can be about it, and hippo says so instead of returning the nearest
-  topic. "Does the developer use GitHub Copilot?" no longer returns the memory
-  about their GitHub handle. `HIPPO_NO_NAME_CHECK=1` turns it off.
+  "AUR", "Spark") is a name; months, days and generic computing acronyms
+  ("API", "PR", "URL") are not. If one of the question's names matches no
+  candidate memory, verbatim or with word-vector similarity of at least 0.5,
+  nothing stored can be about it, and hippo says so instead of returning the
+  nearest topic: "Does the developer use GitHub Copilot?" no longer returns the
+  memory about their GitHub handle. Each name may be found in a different
+  memory ("Hawaii or Tokyo?"). It is **off by default** (`--name-check` or
+  `HIPPO_NAME_CHECK=1`): it adds a little silence on our developer datasets
+  and costs about 1 point of delivered answers on LongMemEval.
 - **The reranker** is `cross-encoder/ms-marco-MiniLM-L6-v2`: a 22M-parameter
   BERT *classifier*, not a generative model. It runs in pure Rust on
   [candle](https://github.com/huggingface/candle) tensors, with an encoder that
@@ -422,7 +424,7 @@ the same goal, so the comparison is fair.
 
 | scorer | answered | off-topic silent | near-miss silent | zero-overlap hit@3 | recall latency (p50) |
 |---|---:|---:|---:|---:|---:|
-| **hippo (default)**: hybrid + rerank | **80%** | 93% | 16% | **40%** | ~47 ms |
+| **hippo (default)**: hybrid + rerank | **80%** | 93% | 8% | **40%** | ~40 ms |
 | hippo, `HIPPO_NO_RERANK=1`: hybrid only | 72% | 100% | 38% | 20% | 0.2 ms |
 | baseline: keywords only (BM25 coverage) | 67% | 100% | 43% | 6% | 0.2 ms |
 | baseline: sentence embeddings only | 62% | 100% | 32% | 11% | 0.2 ms |
@@ -432,7 +434,7 @@ through. `hippo bench` also checks what `recall` actually returns. With the
 shipped defaults on all 368 questions, it delivers the answer for **82%** of
 answerable questions, in **1.4 memories (about 31 tokens)** per reply on average.
 The hippo row uses the shipped defaults; the others are tuned by the sweep.
-Without the name check it is 80% / 93% / 8% / 40%.
+`--name-check` changes none of these test-half figures.
 
 Run `hippo bench --sweep` for the full per-kind tables, and `hippo bench` for
 results with the shipped defaults on all 368 questions.
@@ -470,7 +472,7 @@ paper-style summary reports `all@k`.
 
 With its defaults, `recall` returned the evidence for **92%** of these
 questions, in 2.8 memories (about 180 tokens) per reply. Pasting the history
-would take about 16,570 tokens. Median recall time is about 160 ms here, because
+would take about 16,570 tokens. Median recall time is about 95 ms here, because
 chat messages are much longer than agent-written facts.
 
 **LongMemEval_M**, the setting of the paper's retrieval tables, has about 10×
@@ -487,7 +489,8 @@ every 5th question (83 after the same filter, 200k memories in all; the full
 
 `recall` still delivered the evidence for **92%** of questions, in about 210
 tokens, against about **162,000** to paste the history. The median recall time
-stayed at about 150 ms, because the reranker's cost doesn't grow with history.
+stayed at about 150 ms (measured with v0.2's slower encoder), because the
+reranker's cost doesn't grow with history.
 
 Notes on comparing these with the paper:
 - **Its setups differ from ours.** The paper retrieves *rounds* (a user message
@@ -516,10 +519,10 @@ Every turn is a memory; each conversation is its own namespace.
 | baseline: BM25 | 0.342 | 0.589 | 0.673 | 0.551 | 0.471 |
 | baseline: sentence embeddings only | 0.204 | 0.398 | 0.501 | 0.395 | 0.309 |
 
-With the shipped threshold, `recall` delivers evidence for **69%** of answerable
-questions (70% without the name check), in about 170 tokens against about
-25,000 to paste the conversation. It stays silent on only 4% of LoCoMo's 446
-adversarial questions (0% without the name check): they swap the speaker
+With the shipped threshold, `recall` delivers evidence for **70%** of answerable
+questions, in about 170 tokens against about 25,000 to paste the conversation.
+It doesn't abstain on LoCoMo's 446 adversarial questions (2% with
+`--name-check`): they swap the speaker
 ("what did Caroline realize…" when Melanie said it), so the related turn
 really is there. That is the near-miss limit described below.
 
@@ -566,11 +569,9 @@ hippo's code nor the table:
 | silent on off-topic questions | 100% | 100% |
 | silent on unanswerable in-domain questions | 43% | 40% |
 
-The name check (see How it works) was added after this table and measured on
-the held-out set once: silent on unanswerable in-domain questions goes from
-40% to **57%**, delivered from 61% to 60% (two category questions lost:
-"Which EDA tool…", "What Python web framework…"), off-topic silence stays at
-100%.
+With `--name-check` (see How it works), silence on unanswerable in-domain
+questions goes from 40% to 43% with no answer lost; the set had been consulted
+while designing the check, so take that as indicative.
 
 On the original dataset, delivered goes from 80% to 82% with off-topic silence
 unchanged at 93%. LongMemEval is unchanged (92%): its chat history is mostly
@@ -583,8 +584,8 @@ not about software tools.
   With the reranker and no abstention, hippo finds 73% of zero-overlap answers in
   the top 3. Under the default threshold that falls to 34% (both figures over all
   368 questions). Lower the threshold if recall matters more to you than silence.
-- **Near misses often get an answer.** The name check catches questions about
-  things the store never mentions, but "Who is Miso's vet?" still returns the
+- **Near misses often get an answer.** `--name-check` catches some questions
+  about things the store never mentions, but "Who is Miso's vet?" still returns the
   memory about Miso. It costs a few tokens, and the model can see that the vet
   isn't mentioned, but hippo doesn't abstain. LongMemEval shows the same: hippo stays
   silent on only 3 of its 30 abstention questions. Catching these reliably needs
@@ -633,6 +634,11 @@ Each of these was measured on the held-out half and left out:
   the other speaker's, and questions name months the turns don't. Months and
   days are now not names; that change was made after seeing LoCoMo, so LoCoMo
   is not a clean held-out test of the name check.
+- **A stricter name check,** counting every all-caps word as a name and
+  needing one memory to match all of a question's names: silence on held-out
+  unknown questions rose to 57%, but it silenced "what port does the API
+  listen on?" against "the backend server listens on port 8080", and
+  LongMemEval delivered fell from 92% to 85% ("Hawaii or Tokyo?" questions).
 
 ## Configuration
 
@@ -643,13 +649,13 @@ Each of these was measured on the held-out half and left out:
 | `HIPPO_NAMESPACE` / `-n` | `auto` | project namespace: `auto` uses the enclosing git repository's name (`default` outside one). Recall also searches `global` |
 | `HIPPO_MODEL` / `--model` | `minishlab/potion-base-8M` | Model2Vec repo id or local folder |
 | `HIPPO_RERANKER` / `--reranker` | `cross-encoder/ms-marco-MiniLM-L6-v2` | BERT cross-encoder repo id or local folder |
-| `HIPPO_NO_RERANK=1` | off | hybrid only: recall in about 1 ms instead of 50 to 160, somewhat lower quality |
-| `HIPPO_RERANK_TOP` / `--rerank-top` | 20 (10 in hooks) | candidates the reranker scores; 10 is about twice as fast and lost about 1 point of delivered answers on LoCoMo, none on LongMemEval |
+| `HIPPO_NO_RERANK=1` | off | hybrid only: recall in about 1 ms instead of 40 to 95, somewhat lower quality |
+| `HIPPO_RERANK_TOP` / `--rerank-top` | 20 | candidates the reranker scores; 10 is faster and lost about 1 point of delivered answers on LoCoMo, none on LongMemEval |
 | `HIPPO_NO_MODEL=1` | off | keywords only, no downloads |
 | `HIPPO_THRESHOLD` | per scorer | abstention threshold (see the trade-off table) |
 | `HIPPO_TOKEN` / `serve --token` | none | bearer token for `serve --http`; required off loopback |
 | `HIPPO_NO_GLOSSARY=1` / `--no-glossary` | off | don't add developer-tool hints to what is indexed |
-| `HIPPO_NO_NAME_CHECK=1` / `--no-name-check` | off | answer even when the question names something no memory mentions |
+| `HIPPO_NAME_CHECK=1` / `--name-check` | off | stay silent when the question names something no memory mentions |
 
 ## Development
 
@@ -663,7 +669,6 @@ python3 eval/build_dataset.py       # regenerate the dataset (asserts its own ru
 
 ## Roadmap
 
-- int8 reranker, to bring reranked recall under 30 ms
 - approximate nearest-neighbour index for 100k+ memories
 - LongMemEval with its real session dates, to measure time-aware recall
 - recall on every prompt in Cursor and Copilot CLI, once their prompt hooks can add context

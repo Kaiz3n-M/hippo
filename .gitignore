@@ -6,3 +6,6 @@ __pycache__/
 # LongMemEval (downloaded + converted locally, see eval/longmemeval/README.md)
 eval/longmemeval/data/
 eval/longmemeval/*.json
+
+# agent worktrees
+.claude/

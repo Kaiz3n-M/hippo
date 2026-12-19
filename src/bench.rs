@@ -235,7 +235,8 @@ fn failures(qs: &[&Prepared], mode: Mode, p: &Params, tau: f32, texts: &HashMap<
         }
         for (sc, c) in s.iter().take(3) {
             let rr = c.rr.map(|r| format!(" rr {r:.2}")).unwrap_or_default();
-            let rr = if c.named < 1.0 { format!("{rr} name {:.2}", c.named) } else { rr };
+            let weakest_name = c.named.iter().copied().fold(1.0, f32::min);
+            let rr = if weakest_name < 1.0 { format!("{rr} name {weakest_name:.2}") } else { rr };
             println!(
                 "   {sc:.2} (cos {:.2} soft {:.2} weak {:.2}{rr}) #{} {}",
                 c.cos,
