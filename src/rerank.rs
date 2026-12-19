@@ -10,14 +10,18 @@
 //!   vary a lot in length, so padding to the longest wasted about half the work;
 //! - only attention pads, per sequence, and skips padded rows and keys;
 //! - biases, GELU, residuals and layer norms run as fused in-place loops that
-//!   the compiler vectorises, instead of one allocating tensor op each.
+//!   the compiler vectorises, instead of one allocating tensor op each;
+//! - word embeddings are read from the mapped file as tokens need them, instead
+//!   of copying the whole table into memory at load.
 
 use crate::embed::resolve;
 use anyhow::{Context, Result, anyhow, ensure};
+use candle_core::safetensors::MmapedSafetensors;
 use candle_core::{
     CpuStorage, CustomOp1, DType, Device, IndexOp, InplaceOp1, InplaceOp2, Layout, Shape, Tensor,
 };
 use candle_nn::{Linear, Module, VarBuilder, linear};
+use safetensors::Dtype;
 use serde::Deserialize;
 use std::path::Path;
 use tokenizers::{Tokenizer, TruncationParams};
@@ -63,11 +67,21 @@ impl Reranker {
         tokenizer
             .with_truncation(Some(TruncationParams { max_length: 128, ..Default::default() }))
             .map_err(|e| anyhow!("{e}"))?;
+        let file = dir.join("model.safetensors");
         // SAFETY: the file is only read, and is not modified while mapped.
-        let vb = unsafe {
-            VarBuilder::from_mmaped_safetensors(&[dir.join("model.safetensors")], DType::F32, &device)?
+        let (vb, st) = unsafe {
+            (
+                VarBuilder::from_mmaped_safetensors(&[&file], DType::F32, &device)?,
+                MmapedSafetensors::new(&file)?,
+            )
         };
-        let bert = Encoder::load(vb.pp("bert"), &config)?;
+        let word = WordTable {
+            st,
+            name: "bert.embeddings.word_embeddings.weight".into(),
+            vocab: config.vocab_size,
+            hidden: config.hidden_size,
+        };
+        let bert = Encoder::load(vb.pp("bert"), &config, word)?;
         let pooler = linear(config.hidden_size, config.hidden_size, vb.pp("bert.pooler.dense"))?;
         let classifier = linear(config.hidden_size, 1, vb.pp("classifier"))?;
         Ok(Self { id: repo_or_path.to_string(), bert, pooler, classifier, tokenizer, device })
@@ -167,9 +181,49 @@ struct Norm {
     beta: Vec<f32>,
 }
 
+/// Word embeddings, read from the mapped file a row at a time. The table is
+/// the largest weight: copying it at load cost about 130 MB of memory and,
+/// in a hook (a new process on every prompt), part of the load time.
+struct WordTable {
+    st: MmapedSafetensors,
+    name: String,
+    vocab: usize,
+    hidden: usize,
+}
+
+impl WordTable {
+    fn rows(&self, ids: &[u32], dev: &Device) -> Result<Tensor> {
+        let view = self.st.get(&self.name)?;
+        let h = self.hidden;
+        ensure!(view.shape() == [self.vocab, h], "reranker: word embeddings of shape {:?}", view.shape());
+        let width = match view.dtype() {
+            Dtype::F32 => 4,
+            Dtype::F16 | Dtype::BF16 => 2,
+            d => anyhow::bail!("reranker: word embeddings in {d:?}"),
+        };
+        let data = view.data();
+        let mut out = Vec::with_capacity(ids.len() * h);
+        for &id in ids {
+            let id = id as usize;
+            ensure!(id < self.vocab, "reranker: token id {id} out of range");
+            let row = &data[id * h * width..(id + 1) * h * width];
+            match view.dtype() {
+                Dtype::F32 => out.extend(row.as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b))),
+                Dtype::F16 => {
+                    out.extend(row.as_chunks::<2>().0.iter().map(|b| half::f16::from_le_bytes(*b).to_f32()))
+                }
+                _ => {
+                    out.extend(row.as_chunks::<2>().0.iter().map(|b| half::bf16::from_le_bytes(*b).to_f32()))
+                }
+            }
+        }
+        Ok(Tensor::from_vec(out, (ids.len(), h), dev)?)
+    }
+}
+
 /// BERT encoder over packed tokens: rows of all sequences back to back.
 struct Encoder {
-    word: Tensor,
+    word: WordTable,
     position: Tensor,
     token_type: Tensor,
     embed_norm: candle_nn::LayerNorm,
@@ -180,7 +234,7 @@ struct Encoder {
 }
 
 impl Encoder {
-    fn load(vb: VarBuilder, c: &Config) -> Result<Self> {
+    fn load(vb: VarBuilder, c: &Config, word: WordTable) -> Result<Self> {
         let (h, m) = (c.hidden_size, c.intermediate_size);
         let vec = |t: Tensor| -> Result<Vec<f32>> { Ok(t.to_vec1::<f32>()?) };
         let norm = |vb: VarBuilder| -> Result<Norm> {
@@ -211,7 +265,7 @@ impl Encoder {
         }
         let e = vb.pp("embeddings");
         Ok(Self {
-            word: e.pp("word_embeddings").get((c.vocab_size, h), "weight")?,
+            word,
             position: e.pp("position_embeddings").get((c.max_position_embeddings, h), "weight")?,
             token_type: e.pp("token_type_embeddings").get((c.type_vocab_size, h), "weight")?,
             embed_norm: candle_nn::layer_norm(h, c.layer_norm_eps, e.pp("LayerNorm"))?,
@@ -225,8 +279,7 @@ impl Encoder {
     /// Hidden states [tokens, hidden] of packed sequences.
     fn forward(&self, ids: &[u32], types: &[u32], s: &Seqs, dev: &Device) -> Result<Tensor> {
         let pos: Vec<u32> = s.lens.iter().flat_map(|&n| 0..n as u32).collect();
-        let x = (self.word.index_select(&Tensor::new(ids, dev)?, 0)?
-            + self.token_type.index_select(&Tensor::new(types, dev)?, 0)?)?;
+        let x = (self.word.rows(ids, dev)? + self.token_type.index_select(&Tensor::new(types, dev)?, 0)?)?;
         let x = (x + self.position.index_select(&Tensor::new(pos.as_slice(), dev)?, 0)?)?;
         let mut x = self.embed_norm.forward(&x)?;
         let scale = 1.0 / (s.head_dim as f32).sqrt();
@@ -491,6 +544,31 @@ mod tests {
             let want = x.exp();
             assert!((exp(x) - want).abs() <= want * 3e-7, "exp({x}) = {} want {want}", exp(x));
         }
+    }
+
+    #[test]
+    fn word_rows_from_the_mapped_file() {
+        use safetensors::tensor::TensorView;
+        let (vocab, h) = (5, 8);
+        let want: Vec<f32> = (0..vocab * h).map(|i| i as f32 / 4.0 - 3.0).collect();
+        let f32s: Vec<u8> = want.iter().flat_map(|x| x.to_le_bytes()).collect();
+        let f16s: Vec<u8> = want.iter().flat_map(|x| half::f16::from_f32(*x).to_le_bytes()).collect();
+        let bf16s: Vec<u8> = want.iter().flat_map(|x| half::bf16::from_f32(*x).to_le_bytes()).collect();
+        let path = std::env::temp_dir().join(format!("hippo-words-{}.safetensors", std::process::id()));
+        let views = [("a", Dtype::F32, &f32s), ("b", Dtype::F16, &f16s), ("c", Dtype::BF16, &bf16s)]
+            .map(|(n, d, b)| (n, TensorView::new(d, vec![vocab, h], b).unwrap()));
+        safetensors::serialize_to_file(views, None, &path).unwrap();
+        for name in ["a", "b", "c"] {
+            // SAFETY: the test's own file, not modified while mapped.
+            let st = unsafe { MmapedSafetensors::new(&path).unwrap() };
+            let table = WordTable { st, name: name.into(), vocab, hidden: h };
+            let rows = table.rows(&[3, 0, 3], &Device::Cpu).unwrap().to_vec2::<f32>().unwrap();
+            for (row, id) in rows.iter().zip([3, 0, 3]) {
+                assert_eq!(row.as_slice(), &want[id * h..(id + 1) * h], "{name}");
+            }
+            assert!(table.rows(&[vocab as u32], &Device::Cpu).is_err());
+        }
+        std::fs::remove_file(&path).unwrap();
     }
 
     #[test]
