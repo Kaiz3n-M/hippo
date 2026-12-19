@@ -103,9 +103,22 @@ fn hook_command(exe: &Path, arg: &str, format: Option<&str>) -> String {
     c
 }
 
+/// Claude Code's events and hippo's hook for each.
+const CLAUDE_EVENTS: &[(&str, &str)] = &[
+    ("SessionStart", "session-start"),
+    ("UserPromptSubmit", "prompt"),
+    ("Stop", "stop"),
+    ("PreCompact", "pre-compact"),
+];
+
 fn claude_specs(exe: &Path) -> Vec<HookSpec> {
-    [("SessionStart", "session-start"), ("UserPromptSubmit", "prompt")]
-        .into_iter()
+    specs(exe, CLAUDE_EVENTS)
+}
+
+fn specs(exe: &Path, events: &[(&'static str, &str)]) -> Vec<HookSpec> {
+    events
+        .iter()
+        .copied()
         .map(|(event, arg)| HookSpec {
             event,
             matcher: None,
@@ -114,10 +127,11 @@ fn claude_specs(exe: &Path) -> Vec<HookSpec> {
         .collect()
 }
 
-/// Codex reads the same events and plain-text output as Claude Code; its
-/// timeout is also in seconds.
+/// Codex reads the same events and plain-text output as Claude Code, and the
+/// same JSON from Stop; its timeout is also in seconds. Its PreCompact
+/// ignores plain text, so hippo does not hook it there.
 fn codex_specs(exe: &Path) -> Vec<HookSpec> {
-    claude_specs(exe)
+    specs(exe, &CLAUDE_EVENTS[..3])
 }
 
 /// Gemini CLI: BeforeAgent is its prompt-submit event; JSON output; timeout in ms.
@@ -241,7 +255,7 @@ pub fn claude_code_status() -> Vec<(bool, String)> {
         .and_then(|s| serde_json::from_str(&s).ok())
         .unwrap_or(Value::Null);
     let exe = this_exe().ok().map(|e| shell_path(&e));
-    for (event, arg) in [("SessionStart", "session-start"), ("UserPromptSubmit", "prompt")] {
+    for &(event, arg) in CLAUDE_EVENTS {
         let cmds: Vec<String> = settings["hooks"][event]
             .as_array()
             .into_iter()

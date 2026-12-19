@@ -217,12 +217,12 @@ impl Hippo {
         }
     }
 
-    #[tool(
-        description = "Save one durable fact for later sessions: a preference, decision or project detail, \
-        written as a self-contained sentence. Facts about the user that hold in every project (preferences, \
-        role, ways of working) take scope \"global\"; the rest belong to the current project. Use `key` for \
-        facts that change over time (e.g. user.city) so the new value replaces the old one."
-    )]
+    #[tool(description = "Save a durable fact for later sessions, without being asked, as soon as you \
+        learn it: a user preference or correction, a project convention, a decision and why, a fix or \
+        gotcha found after effort, an environment fact. Not task progress, secrets, or what the repo's docs \
+        say. One self-contained sentence, third person, with the why (\"User prefers pnpm: faster \
+        installs\"). scope \"global\" for facts about the user; key for facts that change \
+        (e.g. staging.db.port).")]
     async fn remember(&self, Parameters(a): Parameters<RememberArgs>) -> Result<CallToolResult, McpError> {
         let ns = match (a.namespace, a.scope.as_deref()) {
             (Some(n), _) if !n.trim().is_empty() => n,
@@ -265,7 +265,8 @@ impl Hippo {
         ok(s)
     }
 
-    #[tool(description = "Look up stored memories relevant to a question. Returns 'no memory' when nothing \
+    #[tool(description = "Look up stored memories relevant to a question, including before asking the \
+        user something they may have said in an earlier session. Returns 'no memory' when nothing \
         relevant is stored: then answer without memory rather than guessing.")]
     async fn recall(&self, Parameters(a): Parameters<RecallArgs>) -> Result<CallToolResult, McpError> {
         let scope = self.search_scope(a.namespace);
@@ -319,10 +320,12 @@ impl ServerHandler for Hippo {
             .with_server_info(Implementation::new("hippo", env!("CARGO_PKG_VERSION")))
             .with_instructions(
                 "Long-term memory across sessions. Call recall before answering anything that may \
-                 depend on the user, this project or earlier sessions; it searches this project and the \
-                 user's global memories. Call remember for durable facts worth keeping: scope \"global\" \
-                 for facts about the user that hold everywhere (preferences, ways of working), the \
-                 default project scope otherwise. Use key for facts that change.",
+                 depend on the user, this project or earlier sessions, and before asking the user \
+                 something they may have told you before. Call remember, unasked, the moment you learn \
+                 something a future session would need: a user preference or correction, a project \
+                 convention, a decision and why, a fix found after effort, an environment fact. Not task \
+                 progress, secrets, or what the repo's docs say. One self-contained sentence with the why; \
+                 scope \"global\" for facts about the user; key for facts that change.",
             )
     }
 }

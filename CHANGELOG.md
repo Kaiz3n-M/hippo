@@ -65,6 +65,31 @@
   (`eval/staleness/`, run by `cargo test`): 100% precision on both sets,
   recall 92% and 76% (69% on the blind set's first run). Bench results on
   `eval/dataset.json` and the held-out set are unchanged.
+- **The agent saves what a session taught it.** hippo's MCP instructions and
+  the `remember` description now say when to save (unasked, as soon as the
+  agent learns a preference, correction, convention, decision and why, fix
+  found after effort or environment fact), what not to (task progress,
+  secrets, what the docs say) and how (one sentence with the why, `global`
+  for the user, `key` for facts that change); `recall` is also for before
+  asking the user something they may have said before. About 90 more tokens,
+  once per session.
+- **Save nudges at stop (Claude Code, Codex).** A new Stop hook asks the agent,
+  once, to save what is durable when the session taught something and nothing
+  was saved: a correction or convention the user stated that capture did not
+  keep, a debugging session with several failed tool calls, or a long session.
+  Rule-based, no model call. It never fires while a stop hook is already
+  keeping the agent going, on short sessions, twice for the same thing, or
+  more than twice a session. A PreCompact hook (Claude Code) has the summary
+  list facts not yet saved, and the brief after compaction asks the agent to
+  save them. Re-run `hippo setup claude-code` (or `codex`) to add the hooks.
+- **Capture keeps corrections, standing instructions and decisions:** *"no,
+  we use pnpm"*, *"actually the API runs on port 8080"*, *"from now on, run
+  ruff first"*, *"don't add emojis to commits, ever"*, *"we chose SQLite
+  because …"*. A fact followed by a request keeps only the fact. Remarks such
+  as *"keep in mind this is a prototype"*, choices among options (*"I prefer
+  the second option"*) and dated plans are no longer kept. On 290 labelled
+  prompts, precision went from 0.91 to 0.99 and recall from 0.45 to 0.81
+  (`eval/capture.jsonl`; a test holds precision at 95%).
 
 ## 0.4.2
 

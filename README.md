@@ -105,11 +105,19 @@ models that score text and never generate any: a static embedding model and a
   what clears its threshold to the agent's context (under 1,000 characters).
   Most prompts add nothing.
 - *From what you type*, it keeps plain statements: *"I prefer pnpm"* goes to
-  your personal memory, *"we deploy to Fly.io from main"* to the project.
-  *"Remember that the staging DB is on port 5433"* is always kept. The rules
-  favour precision and skip questions, hedges and anything vague, so most
-  memories come from the agent calling `remember` or from you saying
-  "remember that…". Auto-saved memories are tagged `#auto`.
+  your personal memory; *"we deploy to Fly.io from main"*, *"no, we use
+  vitest, not jest"* and *"from now on, run ruff before committing"* go to
+  the project. *"Remember that the staging DB is on port 5433"* is always
+  kept. The rules favour precision (98% on labelled prompts) and skip
+  questions, hedges, temporary instructions and anything vague. Auto-saved
+  memories are tagged `#auto`.
+- *The agent saves the rest.* hippo's instructions tell it what is worth
+  keeping (preferences, corrections, conventions, decisions and why, hard-won
+  fixes) and how to phrase it. When a session taught something and nothing
+  was saved, the Stop hook asks it once, before it finishes, to save what is
+  durable; before compaction, the summary keeps what is not yet saved. No
+  extra model calls by hippo
+  ([details](docs/agents.md#save-nudges)).
 - *At session start*, it adds a short brief of the project's memories.
 
 **Tools.** Any MCP client gets four tools:

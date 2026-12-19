@@ -10,6 +10,7 @@ mod mcp;
 mod rerank;
 mod scan;
 mod secrets;
+mod session;
 mod setup;
 mod snapshot;
 mod stale;
@@ -180,9 +181,13 @@ enum Cmd {
         #[arg(long, value_enum, default_value = "claude")]
         format: hook::Format,
     },
-    /// Print what automatic capture would keep from each JSON-string line on stdin.
+    /// Print what automatic capture would keep from each JSON-string line on
+    /// stdin; with --signals, also what would count toward a save nudge.
     #[command(hide = true)]
-    Extract,
+    Extract {
+        #[arg(long)]
+        signals: bool,
+    },
     /// Time loading this namespace's index and recalling each query in a
     /// file (one per line), against the real database.
     #[command(hide = true)]
@@ -253,6 +258,11 @@ enum HookEvent {
     SessionStart,
     /// UserPromptSubmit: keep what the user states, recall what applies.
     Prompt,
+    /// Stop: once in a session that taught something and saved nothing,
+    /// ask the agent to save what is durable.
+    Stop,
+    /// PreCompact: have the summary keep facts not yet saved.
+    PreCompact,
 }
 
 #[derive(Clone, Copy, clap::ValueEnum)]
@@ -364,6 +374,9 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
     // Hooks never download: without models on disk they use keywords.
     let cache = home().join("models");
     let recall = format.recalls_on_prompt();
+    if matches!(event, HookEvent::PreCompact) {
+        return Ok(session::PRE_COMPACT.to_string());
+    }
     let models = matches!(event, HookEvent::Prompt)
         && recall
         && !cli.no_model
@@ -389,8 +402,22 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
         // Pick up what teammates pulled in; never fail the hook over it.
         let _ = team::maybe_sync(&mut engine, &ns, &root);
     }
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
     let out = match event {
-        HookEvent::SessionStart => hook::session_start(&mut engine, &ns)?,
+        HookEvent::SessionStart => {
+            session::sweep(&home());
+            let mut out = hook::session_start(&mut engine, &ns)?;
+            if input.source.as_deref() == Some("compact") {
+                out.push_str(if out.is_empty() { "" } else { "\n" });
+                out.push_str(session::AFTER_COMPACT);
+            }
+            out
+        }
+        HookEvent::PreCompact => session::PRE_COMPACT.to_string(),
+        HookEvent::Stop => hook::stop(&mut engine, &ns, &home(), &input, now)?,
         HookEvent::Prompt => {
             // Most prompts match nothing: only load the reranker (about a third
             // of the hook's time) when the first stage says it could matter.
@@ -399,7 +426,13 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
             if rerank_ok && engine.worth_reranking(&scope, &query)? {
                 engine.set_reranker(load_reranker(cli));
             }
-            hook::prompt(&mut engine, &ns, &input.prompt, recall)?
+            let out = hook::prompt(&mut engine, &ns, &input.prompt, recall)?;
+            if let Some(id) = &input.session_id {
+                let mut st = session::load(&home(), id, now);
+                session::on_prompt(&mut st, &input.prompt, now);
+                session::save(&home(), id, &st);
+            }
+            out
         }
     };
     Ok(out)
@@ -453,11 +486,14 @@ async fn main() -> Result<()> {
             Agent::Copilot => other(setup::Agent::Copilot),
         };
     }
-    if let Cmd::Extract = cli.cmd {
+    if let Cmd::Extract { signals } = cli.cmd {
         for l in std::io::stdin().lines() {
             let p: String = serde_json::from_str(&l?).unwrap_or_default();
             for f in capture::extract(&p) {
                 println!("{:?}\t{}", f.scope, f.text);
+            }
+            if let Some(s) = session::teaching(&p).filter(|_| signals) {
+                println!("Signal\t{s}");
             }
         }
         return Ok(());
@@ -801,7 +837,11 @@ async fn main() -> Result<()> {
                 println!("{n}: {live} live, {old} superseded");
             }
         }
-        Cmd::Bench { .. } | Cmd::Hook { .. } | Cmd::Setup { .. } | Cmd::Extract | Cmd::TidyEval { .. } => {
+        Cmd::Bench { .. }
+        | Cmd::Hook { .. }
+        | Cmd::Setup { .. }
+        | Cmd::Extract { .. }
+        | Cmd::TidyEval { .. } => {
             unreachable!("handled above")
         }
     }

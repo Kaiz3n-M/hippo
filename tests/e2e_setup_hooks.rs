@@ -378,6 +378,15 @@ fn setup_hooks_doctor_and_remove_for_every_agent() {
         assert!(recalled.contains("<hippo-memory>") && recalled.contains("pnpm"), "{sh:?}: {recalled}");
         let brief = run_hook(&s, sh, &start, &ev("SessionStart", json!({"source": "startup"})));
         assert!(brief.contains("pnpm") && brief.contains("\"shop-repo\""), "{sh:?}: {brief}");
+        // Stop answers JSON, and never blocks while a stop hook is what keeps
+        // the agent going; PreCompact gives the summary its instructions.
+        let stop = hook_line(&settings, "Stop", true);
+        for active in [true, false] {
+            let out = run_hook(&s, sh, &stop, &ev("Stop", json!({"stop_hook_active": active})));
+            assert_eq!(out.trim(), "{}", "{sh:?} stop_hook_active={active}: {out}");
+        }
+        let out = run_hook(&s, sh, &hook_line(&settings, "PreCompact", true), &ev("PreCompact", json!({})));
+        assert!(out.contains("Not yet saved to hippo"), "{sh:?}: {out}");
 
         // The other agents' hooks, through the same shell.
         let codex = s.read_json(&expected[6].1);

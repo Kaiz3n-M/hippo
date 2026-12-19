@@ -13,9 +13,10 @@
 use crate::capture::{self, Scope};
 use crate::engine::{Engine, Memory, source};
 use crate::mcp::{GLOBAL, line_noted, notes};
-use crate::{inject, secrets};
+use crate::{inject, secrets, session};
 use anyhow::Result;
 use serde_json::{Value, json};
+use std::path::Path;
 
 /// Injected context stays well under Claude Code's 10,000-character cap.
 const BRIEF_CHARS: usize = 1500;
@@ -26,6 +27,12 @@ pub const QUERY_CHARS: usize = 400;
 pub struct Input {
     pub prompt: String,
     pub cwd: Option<String>,
+    pub session_id: Option<String>,
+    pub transcript_path: Option<String>,
+    /// Stop: the agent is already continuing because of a stop hook.
+    pub stop_hook_active: bool,
+    /// SessionStart: startup, resume, clear or compact.
+    pub source: Option<String>,
 }
 
 /// Every supported agent sends `prompt`; the project directory is `cwd`,
@@ -35,7 +42,14 @@ pub fn parse(stdin: &str) -> Input {
     let v: Value = serde_json::from_str(stdin).unwrap_or(Value::Null);
     let s = |k: &str| v.get(k).and_then(Value::as_str).map(str::to_string);
     let root = v.get("workspace_roots").and_then(|r| r.get(0)).and_then(Value::as_str).map(str::to_string);
-    Input { prompt: s("prompt").unwrap_or_default(), cwd: s("cwd").or(root) }
+    Input {
+        prompt: s("prompt").unwrap_or_default(),
+        cwd: s("cwd").or(root),
+        session_id: s("session_id").or_else(|| s("sessionId")),
+        transcript_path: s("transcript_path"),
+        stop_hook_active: v.get("stop_hook_active").and_then(Value::as_bool).unwrap_or(false),
+        source: s("source"),
+    }
 }
 
 /// What the agent expects on stdout.
@@ -163,6 +177,37 @@ fn note(m: &Memory, notes: &std::collections::HashMap<i64, String>) -> Option<St
     Some(l.replace("hippo-memory>", "hippo_memory>"))
 }
 
+/// The Stop hook: JSON that keeps the agent going for one more turn, to save
+/// what the session taught, or `{}` to let it stop. Never while a stop hook
+/// is already what keeps it going, so it cannot loop.
+pub fn stop(engine: &mut Engine, ns: &str, home: &Path, input: &Input, now: i64) -> Result<String> {
+    let none = "{}".to_string();
+    let Some(id) = input.session_id.as_deref().filter(|_| !input.stop_hook_active) else {
+        return Ok(none);
+    };
+    let mut st = session::load(home, id, now);
+    if let Some(t) = &input.transcript_path {
+        session::read_transcript(&mut st, Path::new(t));
+    }
+    // Memories the agent saved itself (capture's are tagged auto).
+    let mut saved: Vec<i64> = Vec::new();
+    for n in scope(ns) {
+        saved.extend(
+            engine
+                .list(n, 20, None)?
+                .iter()
+                .filter(|m| !m.tags.iter().any(|t| t == "auto"))
+                .map(|m| m.created_at),
+        );
+    }
+    let reason = session::nudge(&st, |t| saved.iter().any(|&c| c >= t));
+    if reason.is_some() {
+        session::mark_nudged(&mut st, now);
+    }
+    session::save(home, id, &st);
+    Ok(reason.map_or(none, |r| json!({"decision": "block", "reason": r}).to_string()))
+}
+
 fn scope(ns: &str) -> Vec<&str> {
     if ns == GLOBAL { vec![GLOBAL] } else { vec![ns, GLOBAL] }
 }
@@ -219,6 +264,46 @@ mod tests {
         prompt(&mut e, "shop", "I prefer pnpm over npm", true).unwrap();
         assert_eq!(prompt(&mut e, "shop", "rename the checkout button label", true).unwrap(), "");
         assert_eq!(prompt(&mut e, "shop", "/compact", true).unwrap(), "");
+    }
+
+    fn stop_input(session: &str, active: bool) -> Input {
+        parse(&json!({"session_id": session, "stop_hook_active": active, "cwd": "/src/shop"}).to_string())
+    }
+
+    #[test]
+    fn stop_nudges_once_and_never_loops() {
+        let home = std::env::temp_dir().join(format!("hippo-stop-{}", std::process::id()));
+        let mut e = Engine::in_memory(None).unwrap();
+        let mut st = session::load(&home, "s1", 100);
+        session::on_prompt(&mut st, "add a health check endpoint", 100);
+        session::on_prompt(&mut st, "actually it's port 8080 on staging, the proxy needs it", 101);
+        session::save(&home, "s1", &st);
+        // Continuing because of a stop hook: never block again.
+        assert_eq!(stop(&mut e, "shop", &home, &stop_input("s1", true), 102).unwrap(), "{}");
+        let out: Value =
+            serde_json::from_str(&stop(&mut e, "shop", &home, &stop_input("s1", false), 102).unwrap())
+                .unwrap();
+        assert_eq!(out["decision"], "block");
+        assert!(out["reason"].as_str().unwrap().contains("port 8080"), "{out}");
+        // The agent saved something, or not: either way, not asked twice for the same signal.
+        assert_eq!(stop(&mut e, "shop", &home, &stop_input("s1", false), 103).unwrap(), "{}");
+        // No session id (another agent's input): nothing.
+        assert_eq!(stop(&mut e, "shop", &home, &parse("{}"), 103).unwrap(), "{}");
+        std::fs::remove_dir_all(&home).unwrap();
+    }
+
+    #[test]
+    fn stop_stays_quiet_when_the_agent_saved_after_the_signal() {
+        let home = std::env::temp_dir().join(format!("hippo-stop2-{}", std::process::id()));
+        let mut e = Engine::in_memory(None).unwrap();
+        let mut st = session::load(&home, "s2", 0);
+        session::on_prompt(&mut st, "add a health check endpoint", 0);
+        session::on_prompt(&mut st, "actually it's port 8080 on staging, the proxy needs it", 0);
+        session::save(&home, "s2", &st);
+        e.remember("shop", "Staging serves on port 8080 because the proxy expects it", None, &[], None)
+            .unwrap();
+        assert_eq!(stop(&mut e, "shop", &home, &stop_input("s2", false), 1).unwrap(), "{}");
+        std::fs::remove_dir_all(&home).unwrap();
     }
 
     #[test]

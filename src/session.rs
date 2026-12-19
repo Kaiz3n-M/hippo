@@ -1,0 +1,340 @@
+//! Consolidation: get the agent, which is an LLM already running, to save
+//! what a session taught it, without hippo calling a model.
+//!
+//! The prompt hook notes, per session, how many prompts there were and which
+//! ones sounded like the user teaching something ("no, we use pnpm", "from
+//! now on…") that the capture rules did not keep. When the agent stops, the
+//! stop hook adds what the transcript shows (tool calls, failed ones) and
+//! checks the store for memories the agent saved itself. If the session
+//! taught something and nothing was saved since, it asks the agent, once,
+//! to save what is durable. Short sessions and continuations it caused
+//! itself never trigger it, and a session is nudged at most twice.
+
+use crate::capture;
+use serde::{Deserialize, Serialize};
+use std::io::{Read, Seek, SeekFrom};
+use std::path::{Path, PathBuf};
+
+/// Nudges per session, at most.
+const MAX_NUDGES: u32 = 2;
+/// Teaching signals kept per session (the latest ones), and their length.
+const MAX_SIGNALS: usize = 3;
+const SIGNAL_CHARS: usize = 100;
+/// A session this short is never nudged: prompts, tool calls.
+const MIN_PROMPTS: u32 = 2;
+const MIN_TOOL_CALLS: u32 = 5;
+/// Debugging that likely found something: failed tool calls among many.
+const DEBUG_ERRORS: u32 = 3;
+const DEBUG_CALLS: u32 = 15;
+/// A long session with nothing saved is worth one look back.
+const LONG_PROMPTS: u32 = 12;
+const LONG_CALLS: u32 = 80;
+/// The transcript is read from where the last stop left off; a first read
+/// of a resumed session starts this far from the end.
+const TRANSCRIPT_TAIL: u64 = 4 << 20;
+/// Session files older than this are removed.
+const STALE_SECS: i64 = 7 * 86_400;
+
+#[derive(Serialize, Deserialize, Default, Debug, Clone, PartialEq)]
+pub struct State {
+    /// When hippo first saw the session (unix seconds).
+    pub started: i64,
+    /// Prompts, tool calls and failed tool calls since the last nudge.
+    pub prompts: u32,
+    pub tool_calls: u32,
+    pub tool_errors: u32,
+    /// What the user said that sounded durable, and when.
+    pub signals: Vec<String>,
+    pub signal_at: i64,
+    pub nudges: u32,
+    /// When the last nudge was sent; 0 if none.
+    pub nudged_at: i64,
+    /// How far the transcript has been read.
+    pub offset: u64,
+}
+
+fn dir(home: &Path) -> PathBuf {
+    home.join("sessions")
+}
+
+fn path(home: &Path, session: &str) -> Option<PathBuf> {
+    let id: String =
+        session.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').collect();
+    (!id.is_empty() && id.len() <= 128).then(|| dir(home).join(format!("{id}.json")))
+}
+
+pub fn load(home: &Path, session: &str, now: i64) -> State {
+    path(home, session)
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or(State { started: now, ..State::default() })
+}
+
+pub fn save(home: &Path, session: &str, st: &State) {
+    let Some(p) = path(home, session) else { return };
+    let _ = std::fs::create_dir_all(dir(home));
+    let tmp = p.with_extension("tmp");
+    if std::fs::write(&tmp, serde_json::to_string(st).unwrap_or_default()).is_ok() {
+        let _ = std::fs::rename(&tmp, &p);
+    }
+}
+
+/// Remove the state of sessions untouched for a week.
+pub fn sweep(home: &Path) {
+    let Ok(rd) = std::fs::read_dir(dir(home)) else { return };
+    let stale = std::time::Duration::from_secs(STALE_SECS as u64);
+    for e in rd.flatten() {
+        let old = e.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok());
+        if old.is_some_and(|d| d > stale) {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+}
+
+/// Phrases that suggest the user is teaching the agent something lasting.
+/// Broad on purpose: a nudge only asks the agent to look, and the agent,
+/// which read the whole exchange, decides whether anything is worth saving.
+#[rustfmt::skip]
+const TEACHING: &[&str] = &[
+    "we use", "we always", "we never", "we don't", "we do not", "we prefer", "we decided", "we chose",
+    "we went with", "we switched", "we moved to", "we migrated", "we deploy", "from now on",
+    "going forward", "in the future", "next time", "don't ever", "do not ever", "i prefer", "i'd rather",
+    "i always", "i never", "i like to", "the reason", "keep in mind", "make sure to always",
+    "convention", "the rule is", "in any project", "in every project", "let's go with", "we'll go with",
+    "how i like", "i want you to always", "fyi", "note the ", "note that", " here are ", " here is ",
+    "in this repo", "in this project", "in this codebase",
+];
+/// Messages the harness injects rather than the user types.
+const NOT_TYPED: &[&str] = &["Stop hook", "Another Claude session", "[", "<", "/", "Caveat:"];
+/// Longer prompts are mostly pasted material.
+const MAX_TEACHING_PROMPT: usize = 800;
+const CORRECTION_STARTS: &[&str] =
+    &["no,", "no -", "no we ", "no the ", "no our ", "nope", "actually", "not quite", "that's wrong"];
+/// Phrases that sound like teaching but are about the task at hand.
+const TASK_SCOPED: &[&str] = &["we don't need", "so we don't", "we don't have", "we decided to work on"];
+
+/// The first sentence of a prompt that sounds like the user teaching, if
+/// the capture rules did not already keep it.
+pub fn teaching(prompt: &str) -> Option<String> {
+    let p = prompt.trim();
+    if p.len() > MAX_TEACHING_PROMPT
+        || NOT_TYPED.iter().any(|n| p.starts_with(n))
+        || !capture::extract(p).is_empty()
+    {
+        return None;
+    }
+    for line in p.lines() {
+        let l = line.trim();
+        if l.starts_with("```") || l.starts_with('>') || line.starts_with("    ") {
+            return None;
+        }
+        for s in l.split_inclusive(['.', '!', '?', ';']) {
+            let s = s.trim();
+            let lower = s.to_lowercase();
+            if s.ends_with('?') || s.split_whitespace().count() < 3 {
+                continue;
+            }
+            let correction = CORRECTION_STARTS.iter().any(|c| lower.starts_with(c));
+            if TASK_SCOPED.iter().any(|t| lower.contains(t)) {
+                continue;
+            }
+            if correction || TEACHING.iter().any(|t| lower.contains(t)) {
+                let mut out: String = s.chars().take(SIGNAL_CHARS).collect();
+                if out.len() < s.len() {
+                    out.push('…');
+                }
+                return Some(out);
+            }
+        }
+    }
+    None
+}
+
+/// The prompt hook's part: count the prompt, keep a teaching signal.
+pub fn on_prompt(st: &mut State, prompt: &str, now: i64) {
+    st.prompts += 1;
+    if let Some(s) = teaching(prompt) {
+        st.signals.push(s);
+        if st.signals.len() > MAX_SIGNALS {
+            st.signals.remove(0);
+        }
+        st.signal_at = now;
+    }
+}
+
+/// Count tool calls and failed ones in a Claude Code transcript (JSON
+/// Lines), from where the last read stopped. Other formats count nothing.
+pub fn read_transcript(st: &mut State, path: &Path) {
+    let Ok(mut f) = std::fs::File::open(path) else { return };
+    let Ok(len) = f.metadata().map(|m| m.len()) else { return };
+    if len < st.offset {
+        st.offset = 0;
+    }
+    let start = if st.offset == 0 { len.saturating_sub(TRANSCRIPT_TAIL) } else { st.offset };
+    if f.seek(SeekFrom::Start(start)).is_err() {
+        return;
+    }
+    let mut buf = Vec::new();
+    if f.take(len - start).read_to_end(&mut buf).is_err() {
+        return;
+    }
+    // Only whole lines; a line still being written is read next time.
+    let end = buf.iter().rposition(|&b| b == b'\n').map_or(0, |i| i + 1);
+    let text = String::from_utf8_lossy(&buf[..end]);
+    // A read from the middle of the file starts mid-line: skip to the next.
+    let skip_first = start > 0 && st.offset == 0;
+    for line in text.lines().skip(usize::from(skip_first)) {
+        // Cheap filters before parsing: most lines are neither.
+        let call = line.contains("\"tool_use\"");
+        let failed = line.contains("\"is_error\":true");
+        if !call && !failed {
+            continue;
+        }
+        let Ok(v) = serde_json::from_str::<serde_json::Value>(line) else { continue };
+        if v.get("isSidechain").and_then(serde_json::Value::as_bool) == Some(true) {
+            continue;
+        }
+        let items = v["message"]["content"].as_array().cloned().unwrap_or_default();
+        for it in items {
+            match it["type"].as_str() {
+                Some("tool_use") if v["type"] == "assistant" => st.tool_calls += 1,
+                Some("tool_result") if it["is_error"] == true => st.tool_errors += 1,
+                _ => {}
+            }
+        }
+    }
+    st.offset = start + end as u64;
+}
+
+/// Why the agent should look back now, if it should. `saved_since(t)` says
+/// whether the agent itself saved a memory at or after `t`.
+pub fn nudge(st: &State, saved_since: impl Fn(i64) -> bool) -> Option<String> {
+    if st.nudges >= MAX_NUDGES || (st.prompts < MIN_PROMPTS && st.tool_calls < MIN_TOOL_CALLS) {
+        return None;
+    }
+    let since = st.started.max(st.nudged_at);
+    let why = if !st.signals.is_empty() && st.signal_at >= since && !saved_since(st.signal_at) {
+        let quoted: Vec<String> = st.signals.iter().map(|s| format!("\"{s}\"")).collect();
+        format!("The user said {}.", quoted.join(", "))
+    } else if st.tool_errors >= DEBUG_ERRORS && st.tool_calls >= DEBUG_CALLS && !saved_since(since) {
+        format!("This session worked through {} failed tool calls.", st.tool_errors)
+    } else if (st.prompts >= LONG_PROMPTS || st.tool_calls >= LONG_CALLS) && !saved_since(since) {
+        "This was a long session and nothing from it was saved.".to_string()
+    } else {
+        return None;
+    };
+    Some(format!(
+        "hippo: {why} Before you finish, save with hippo's remember tool anything from this session a \
+         future session would need: a user preference or correction, a project convention, a decision \
+         and its reason, a fix found after effort. One self-contained sentence each. Skip what is \
+         temporary, secret, already saved or already in the repo's docs. If nothing qualifies, stop \
+         without comment."
+    ))
+}
+
+/// After a nudge, counting starts again.
+pub fn mark_nudged(st: &mut State, now: i64) {
+    st.nudges += 1;
+    st.nudged_at = now;
+    st.prompts = 0;
+    st.tool_calls = 0;
+    st.tool_errors = 0;
+    st.signals.clear();
+}
+
+/// PreCompact: what the compaction summary should keep, so facts from the
+/// dropped turns can still be saved after it.
+pub const PRE_COMPACT: &str = "In the summary, under the heading \"Not yet saved to hippo\", list any \
+    durable facts from this conversation that were not saved with hippo's remember tool: user \
+    preferences or corrections, project conventions, decisions and their reasons, fixes found after \
+    effort. Write \"none\" if there are none.";
+
+/// Added to the brief after compaction.
+pub const AFTER_COMPACT: &str = "If the summary lists facts \"Not yet saved to hippo\", save the durable \
+    ones now with hippo's remember tool.";
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn st(prompts: u32) -> State {
+        State { started: 100, prompts, ..State::default() }
+    }
+
+    #[test]
+    fn teaching_signals_skip_questions_and_what_capture_kept() {
+        assert!(teaching("No, we use pnpm, not npm. Run it again").is_none(), "capture keeps this one");
+        assert_eq!(
+            teaching("ok but the reason is that Fly can't do websockets").as_deref(),
+            Some("ok but the reason is that Fly can't do websockets")
+        );
+        assert_eq!(teaching("actually it's port 8080").as_deref(), Some("actually it's port 8080"));
+        assert!(teaching("do we always use pnpm?").is_none());
+        assert!(teaching("fix the failing test").is_none());
+        assert!(teaching("```\nwe always use tabs\n```").is_none());
+        assert!(teaching("/compact keep the reason").is_none());
+    }
+
+    #[test]
+    fn nudges_once_for_an_unsaved_correction() {
+        let mut s = st(0);
+        on_prompt(&mut s, "add a health endpoint", 110);
+        on_prompt(&mut s, "actually it's port 8080 in staging, the reason is the proxy", 120);
+        let why = nudge(&s, |_| false).expect("nudge");
+        assert!(why.contains("port 8080") && why.contains("remember tool"), "{why}");
+        // Saved by the agent after the signal: nothing to ask.
+        assert!(nudge(&s, |t| t <= 120).is_none());
+        mark_nudged(&mut s, 130);
+        assert!(nudge(&s, |_| false).is_none(), "nothing new since the nudge");
+    }
+
+    #[test]
+    fn never_nudges_short_sessions_or_more_than_twice() {
+        let mut s = st(0);
+        on_prompt(&mut s, "from now on, the reason we pin is reproducibility, ok", 110);
+        assert!(nudge(&s, |_| false).is_none(), "one prompt, no tools: too short");
+        let mut s = State { nudges: MAX_NUDGES, ..st(20) };
+        on_prompt(&mut s, "because the proxy strips headers", 110);
+        assert!(nudge(&s, |_| false).is_none());
+    }
+
+    #[test]
+    fn nudges_after_debugging_and_long_sessions_with_nothing_saved() {
+        let s = State { tool_calls: 30, tool_errors: 4, ..st(2) };
+        assert!(nudge(&s, |_| false).unwrap().contains("4 failed tool calls"));
+        assert!(nudge(&s, |_| true).is_none());
+        let s = State { tool_calls: 10, tool_errors: 1, ..st(3) };
+        assert!(nudge(&s, |_| false).is_none(), "an ordinary session");
+        assert!(nudge(&st(LONG_PROMPTS), |_| false).unwrap().contains("long session"));
+    }
+
+    #[test]
+    fn transcript_counts_tool_calls_and_errors_incrementally() {
+        let d = std::env::temp_dir().join(format!("hippo-tr-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join("t.jsonl");
+        let call = r#"{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash"}]}}"#;
+        let fail = r#"{"type":"user","message":{"content":[{"type":"tool_result","is_error":true}]}}"#;
+        let side = r#"{"type":"assistant","isSidechain":true,"message":{"content":[{"type":"tool_use"}]}}"#;
+        std::fs::write(&p, format!("{call}\n{fail}\n{side}\n{call}")).unwrap();
+        let mut s = State::default();
+        read_transcript(&mut s, &p);
+        assert_eq!((s.tool_calls, s.tool_errors), (1, 1), "the unfinished last line waits");
+        std::fs::write(&p, format!("{call}\n{fail}\n{side}\n{call}\n{call}\n")).unwrap();
+        read_transcript(&mut s, &p);
+        assert_eq!((s.tool_calls, s.tool_errors), (3, 1));
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn state_round_trips_and_odd_ids_are_refused() {
+        let d = std::env::temp_dir().join(format!("hippo-st-{}", std::process::id()));
+        let s = State { prompts: 3, signals: vec!["x".into()], ..st(0) };
+        save(&d, "abc-123", &s);
+        assert_eq!(load(&d, "abc-123", 999), s);
+        assert_eq!(load(&d, "new", 999).started, 999);
+        assert!(path(&d, "../../etc").unwrap().starts_with(dir(&d)));
+        assert!(path(&d, "").is_none());
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+}
