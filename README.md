@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="assets/logo.png" width="160" alt="hippo logo">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.png">
+    <img src="assets/logo.png" width="180" alt="hippo logo: a friendly hippo with a small constellation of memories on its forehead">
+  </picture>
 </p>
 
 <h1 align="center">hippo</h1>
