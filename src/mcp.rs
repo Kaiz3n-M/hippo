@@ -145,8 +145,10 @@ impl Hippo {
     }
 
     #[tool(
-        description = "Save one durable fact for later sessions (a preference, decision, project detail). \
-        Use `key` for facts that change over time (e.g. user.city) so the new value replaces the old one."
+        description = "Save one durable fact for later sessions: a preference, decision or project detail, \
+        written as a self-contained sentence. Facts about the user that hold in every project (preferences, \
+        role, ways of working) take scope \"global\"; the rest belong to the current project. Use `key` for \
+        facts that change over time (e.g. user.city) so the new value replaces the old one."
     )]
     async fn remember(&self, Parameters(a): Parameters<RememberArgs>) -> Result<CallToolResult, McpError> {
         let ns = match (a.namespace, a.scope.as_deref()) {

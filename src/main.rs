@@ -262,8 +262,10 @@ async fn main() -> Result<()> {
         && !(embed::is_available(&cli.model, &cache)
             && (cli.no_rerank || embed::is_available(&cli.reranker, &cache)));
     // Commands that never search need no models (and must not download them).
-    let no_search =
-        matches!(cli.cmd, Cmd::Doctor | Cmd::List { .. } | Cmd::Stats | Cmd::Export { .. } | Cmd::Forget { .. });
+    let no_search = matches!(
+        cli.cmd,
+        Cmd::Doctor | Cmd::List { .. } | Cmd::Stats | Cmd::Export { .. } | Cmd::Forget { .. }
+    );
     let (embedder, reranker) =
         if defer || no_search { (None, None) } else { (load_embedder(&cli), load_reranker(&cli)) };
     if let Cmd::Bench { dataset, sweep, failures } = &cli.cmd {
