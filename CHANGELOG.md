@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.0
+
+- **`hippo ui`:** a local page to browse, search, edit and delete memories. A
+  search shows what the agent would get and the closest candidates with their
+  scores against the threshold. Loopback only, with a per-run key.
+- **Developer-tool glossary:** about 870 tools in 119 categories, so "which
+  package manager should I use?" finds "User prefers pnpm over npm". On a
+  held-out set written blind, category questions answered go from 11% to 25%
+  and delivered answers from 54% to 61%, with off-topic silence unchanged.
+  Existing memories are re-embedded once on first load. `--no-glossary` turns
+  it off.
+- **Benchmarks search like the agent does:** project plus global memory.
+- Two new evaluation sets of developer memories: `eval/dev_dataset.json` and
+  `eval/heldout_dataset.json`.
+
 ## 0.2.1
 
 - **Faster hooks.** Recall abstains without running the reranker when the first
