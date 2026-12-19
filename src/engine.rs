@@ -320,7 +320,20 @@ impl Engine {
     }
 
     fn with_conn(conn: Connection, embedder: Option<Arc<dyn Embedder>>) -> Result<Self> {
-        conn.execute_batch(SCHEMA)?;
+        // The server, hooks and CLI can write at the same moment: wait for
+        // the lock instead of failing.
+        conn.busy_timeout(std::time::Duration::from_secs(5))?;
+        // Switching a new file to WAL ignores the busy timeout, so several
+        // processes opening it at once need a retry.
+        let mut tries = 0;
+        while let Err(e) = conn.execute_batch(SCHEMA) {
+            tries += 1;
+            let busy = e.sqlite_error_code() == Some(rusqlite::ErrorCode::DatabaseBusy);
+            if !busy || tries > 100 {
+                return Err(e.into());
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
         Ok(Self {
             conn,
             embedder,
@@ -414,7 +427,10 @@ impl Engine {
             if let (Some(e), false) = (&self.embedder, stale.is_empty()) {
                 let texts: Vec<String> = stale.iter().map(|&i| rows[i].0.text.clone()).collect();
                 let vecs = e.embed(&texts);
-                let tx = self.conn.unchecked_transaction()?;
+                let tx = rusqlite::Transaction::new_unchecked(
+                    &self.conn,
+                    rusqlite::TransactionBehavior::Immediate,
+                )?;
                 for (&i, v) in stale.iter().zip(vecs) {
                     tx.execute(
                         "UPDATE memories SET embedding = ?1, model = ?2 WHERE id = ?3",
@@ -660,7 +676,7 @@ impl Engine {
 
         let created_at = now();
         let tags_s = tags.join(",");
-        let tx = self.conn.unchecked_transaction()?;
+        let tx = rusqlite::Transaction::new_unchecked(&self.conn, rusqlite::TransactionBehavior::Immediate)?;
         tx.execute(
             "INSERT INTO memories (namespace, text, key, tags, created_at, embedding, model)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
