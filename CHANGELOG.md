@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- **Catching up is exact.** 0.4.1 brought indexes and snapshots up to date by
+  id, assuming a memory never changes in place. Two cases broke that: an
+  import backdates each memory after saving it, so a server (or a snapshot)
+  that caught up in between kept the import time and answered "what did we
+  decide today?" with year-old memories; and after restoring a backup, new
+  memories reuse the ids of the lost ones, so a running server, or a snapshot
+  loaded by a later process, could return a memory that no longer exists
+  instead of the new one. Each row now has a `rev` that SQLite triggers
+  change on every write, and catching up compares (id, rev). Existing
+  databases get the column, triggers and an index on first open; older
+  versions of hippo keep working with them.
+- A memory saved while another process wrote at the same moment could be
+  indexed twice in a running server (an extra copy that skewed scores, and
+  that a snapshot could carry on). An id is now indexed once.
+- Snapshots carry a checksum and the hippo version, and live in
+  `<namespace>.v2.idx` (0.4.1's file for the namespace is deleted when the new
+  one is written). Leftovers of snapshot writes that were killed are
+  removed after an hour, and a snapshot is deleted once its namespace shrinks
+  below 20k memories.
 - **Windows: setup and hooks fixed, and checked end to end in CI.** Hook
   commands named the binary with backslashes and, from `canonicalize`, a
   `\\?\` prefix; Git Bash, which Claude Code runs hooks in, drops the

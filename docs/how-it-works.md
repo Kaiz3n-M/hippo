@@ -151,14 +151,24 @@ size. What makes that affordable:
   in flat arrays.
 - **Index snapshots.** A namespace with 20,000 or more memories saves its index
   next to the database (`memory.db-index/`, about 1.5 KB per memory). Later
-  processes load it and catch up by id with whatever changed since, instead of
+  processes load it and catch up with whatever changed since, instead of
   re-reading and re-tokenising everything. A snapshot is only used with the
-  model and glossary it was built with, and is ignored if it is damaged or the
-  database was replaced or restored from a backup. It is a cache: deleting the
-  folder is safe, and backups don't need it.
+  model, glossary and hippo version it was built with, and from the database
+  it was built from; a checksum covers every byte, so a damaged or cut-short
+  file is ignored. It is written to a temporary file and renamed into place,
+  so readers never see half of one. It is a cache: deleting the folder is
+  safe, and backups don't need it.
 - **Catching up, not rebuilding.** When a hook or the CLI writes while a server
-  is running, the server updates the indexes it uses by id instead of
-  rebuilding them.
+  is running, the server updates the indexes it uses instead of rebuilding
+  them. Every row carries a `rev`, a random number that SQLite triggers
+  replace on every insert and every change to a column the index reads. An
+  index (and a snapshot) remembers the rev of each memory it holds; catching
+  up drops every memory whose (id, rev) is no longer live in SQLite and
+  re-reads every live one it lacks at that rev. So in-place changes (an
+  import backdating what it saved), ids that come back with other content
+  after a restore from a backup, and edits made by any process or version of
+  hippo are all picked up: the index always holds what a rebuild from SQLite
+  would.
 - **A fast exact cosine scan.** Embeddings sit in one contiguous array and are
   scanned with a vectorised dot product, on several threads past 32k memories.
   That dot product rounds a little differently from the plain one, so every

@@ -89,7 +89,7 @@ impl Default for Params {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Memory {
     pub id: i64,
     pub text: String,
@@ -235,6 +235,8 @@ pub struct RememberOutcome {
 
 struct Doc {
     mem: Memory,
+    /// The row's `rev` when it was indexed (see `REV_SCHEMA`).
+    rev: i64,
     /// Number of terms, with repeats (BM25 length).
     len: u32,
     alive: bool,
@@ -301,16 +303,18 @@ struct NsIndex {
 }
 
 impl NsIndex {
-    fn add(&mut self, mem: Memory, emb: Vec<f32>, embedder: Option<&dyn Embedder>, glossary: bool) {
-        self.insert(mem, emb, glossary);
+    fn add(&mut self, mem: Memory, rev: i64, emb: Vec<f32>, embedder: Option<&dyn Embedder>, glossary: bool) {
+        self.insert(mem, rev, emb, glossary);
         if let Some(e) = embedder {
             self.embed_words(e, self.docs.len() - 1);
         }
     }
 
     /// Index a memory without word vectors for its new words (`embed_words`
-    /// adds them, for many memories at once when an index is built).
-    fn insert(&mut self, mem: Memory, emb: Vec<f32>, glossary: bool) {
+    /// adds them, for many memories at once when an index is built). An id
+    /// already indexed is replaced: an id is never in the index twice.
+    fn insert(&mut self, mem: Memory, rev: i64, emb: Vec<f32>, glossary: bool) {
+        self.remove(mem.id);
         let mut indexed = if glossary { glossary::expand(&mem.text) } else { mem.text.clone() };
         if let Some(k) = &mem.key {
             indexed.push(' ');
@@ -361,7 +365,7 @@ impl NsIndex {
         self.alive += 1;
         self.total_len += u64::from(len);
         self.by_id.insert(mem.id, i);
-        self.docs.push(Doc { mem, len, alive: true });
+        self.docs.push(Doc { mem, rev, len, alive: true });
     }
 
     /// Word vectors for the words of documents `from..` that have none yet.
@@ -448,17 +452,18 @@ impl NsIndex {
     }
 
     /// Write the live documents as a snapshot (see `snapshot`), headed by
-    /// what it is only valid for: the embedding model tag, and the database's
-    /// id sequence when it was taken.
+    /// what it is only valid for: the models, glossary and hippo version, and
+    /// the database's epoch. Each document carries its row's `rev`, so a
+    /// later load re-reads every row that changed since.
     fn encode<W: std::io::Write>(
         &self,
         e: &mut snapshot::Enc<W>,
         tag: &str,
-        seq: i64,
+        epoch: i64,
     ) -> std::io::Result<()> {
         e.raw(snapshot::MAGIC)?;
         e.str(tag)?;
-        e.i64(seq)?;
+        e.i64(epoch)?;
         let live: Vec<usize> = (0..self.docs.len()).filter(|&i| self.docs[i].alive).collect();
         e.u64(self.vocab.strs.len() as u64)?;
         for w in &self.vocab.strs {
@@ -468,6 +473,7 @@ impl NsIndex {
         for &i in &live {
             let m = &self.docs[i].mem;
             e.i64(m.id)?;
+            e.i64(self.docs[i].rev)?;
             e.i64(m.created_at)?;
             e.u32(self.docs[i].len)?;
             e.str(&m.text)?;
@@ -499,12 +505,11 @@ impl NsIndex {
     }
 
     /// A snapshot written by `encode`, if it is whole and was taken with
-    /// `tag`; returns it with the id sequence it records.
-    fn decode(d: &mut snapshot::Dec<impl std::io::Read>, tag: &str) -> Option<(NsIndex, i64)> {
-        if &d.bytes::<8>()? != snapshot::MAGIC || d.string()? != tag {
+    /// `tag` from a database with `epoch`.
+    fn decode(d: &mut snapshot::Dec<impl std::io::Read>, tag: &str, epoch: i64) -> Option<NsIndex> {
+        if &d.bytes::<8>()? != snapshot::MAGIC || d.string()? != tag || d.i64()? != epoch {
             return None;
         }
-        let seq = d.i64()?;
         let mut idx = NsIndex::default();
         let nv = d.len()?;
         for _ in 0..nv {
@@ -515,15 +520,18 @@ impl NsIndex {
         let n = d.len()?;
         for _ in 0..n {
             let id = d.i64()?;
+            let rev = d.i64()?;
             let created_at = d.i64()?;
             let len = d.u32()?;
             let text = d.string()?;
             let key = if d.u8()? == 1 { Some(d.string()?) } else { None };
             let tags = split_tags(&d.string()?);
             idx.has_emb.push(d.u8()? == 1);
-            idx.by_id.insert(id, idx.docs.len());
+            if idx.by_id.insert(id, idx.docs.len()).is_some() {
+                return None;
+            }
             idx.total_len += u64::from(len);
-            idx.docs.push(Doc { mem: Memory { id, text, key, tags, created_at }, len, alive: true });
+            idx.docs.push(Doc { mem: Memory { id, text, key, tags, created_at }, rev, len, alive: true });
         }
         idx.alive = u32::try_from(n).ok()?;
         let flat = |d: &mut snapshot::Dec<_>| -> Option<Csr> {
@@ -551,7 +559,7 @@ impl NsIndex {
             || idx.wrow.len() != nv
             || idx.wrow.iter().any(|&r| r != NO_VEC && r as usize >= rows)
             || &d.bytes::<8>()? != snapshot::MAGIC
-            || !d.at_end()
+            || !d.finish()
         {
             return None;
         }
@@ -563,7 +571,7 @@ impl NsIndex {
                 idx.df[t as usize] += 1;
             }
         }
-        Some((idx, seq))
+        Some(idx)
     }
 }
 
@@ -597,6 +605,8 @@ pub struct Engine {
     /// SQLite's data_version when the indexes were last valid: it changes when
     /// another process (a hook, the CLI) writes to the same database.
     data_version: i64,
+    /// The database's epoch (see `REV_SCHEMA`) the indexes were built against.
+    epoch: i64,
     pub params: Params,
 }
 
@@ -621,6 +631,67 @@ CREATE TABLE IF NOT EXISTS memories (
 CREATE INDEX IF NOT EXISTS memories_ns  ON memories(namespace, superseded_by);
 CREATE INDEX IF NOT EXISTS memories_key ON memories(namespace, key);
 ";
+
+/// Change tracking for the indexes, added to databases of hippo 0.4.1 and
+/// earlier on first open (older versions keep working with it: they never
+/// name `rev`, and the triggers live in the database).
+///
+/// Every insert, and every update of a column the index reads, gives the row
+/// a new random `rev`. An index remembers the `rev` of each row it holds, so
+/// bringing it up to date is exact: a row whose (id, rev) is not live in
+/// SQLite any more is dropped, and a live row the index lacks at that rev is
+/// read again. That covers in-place edits (an import backdating a memory),
+/// and ids that come back with other content after a restore from a backup:
+/// revs are random, so two histories of a database don't share them.
+/// Rows from before the migration all have rev 0, so `epoch` is drawn when
+/// the migration runs and an index is only trusted for the epoch it was
+/// built against (a backup from before it gets its own epoch when opened).
+/// The vector columns are left out on purpose: a vector is a function of the
+/// text and model, and processes with different models rewrite them.
+const REV_SCHEMA: &str = "
+CREATE TABLE IF NOT EXISTS hippo_meta (k TEXT PRIMARY KEY, v INTEGER NOT NULL);
+INSERT OR IGNORE INTO hippo_meta (k, v) VALUES ('epoch', random());
+CREATE TRIGGER IF NOT EXISTS memories_rev_insert AFTER INSERT ON memories BEGIN
+    UPDATE memories SET rev = random() WHERE id = NEW.id;
+END;
+CREATE TRIGGER IF NOT EXISTS memories_rev_update
+AFTER UPDATE OF namespace, text, key, tags, created_at, superseded_by ON memories BEGIN
+    UPDATE memories SET rev = random() WHERE id = NEW.id;
+END;
+CREATE INDEX IF NOT EXISTS memories_live ON memories(namespace, superseded_by, rev);
+";
+
+/// The database's epoch, adding change tracking (`REV_SCHEMA`) first if it
+/// has none yet.
+fn epoch(conn: &Connection) -> Result<i64> {
+    let read = |c: &Connection| -> rusqlite::Result<Option<i64>> {
+        let has_meta = c
+            .prepare_cached("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'hippo_meta'")?
+            .exists([])?;
+        if !has_meta {
+            return Ok(None);
+        }
+        c.query_row("SELECT v FROM hippo_meta WHERE k = 'epoch'", [], |r| r.get(0)).optional()
+    };
+    if let Some(e) = read(conn)? {
+        return Ok(e);
+    }
+    let tx = rusqlite::Transaction::new_unchecked(conn, rusqlite::TransactionBehavior::Immediate)?;
+    let has_rev = tx.prepare("SELECT 1 FROM pragma_table_info('memories') WHERE name = 'rev'")?.exists([])?;
+    if !has_rev {
+        tx.execute_batch("ALTER TABLE memories ADD COLUMN rev INTEGER NOT NULL DEFAULT 0")?;
+    }
+    tx.execute_batch(REV_SCHEMA)?;
+    let e = read(&tx)?.expect("just written");
+    tx.commit()?;
+    Ok(e)
+}
+
+/// Smallest namespace that gets a snapshot: `SNAPSHOT_MIN`, or the hidden
+/// `HIPPO_SNAPSHOT_MIN` (for tests of snapshots on small databases).
+fn snapshot_min() -> usize {
+    std::env::var("HIPPO_SNAPSHOT_MIN").ok().and_then(|v| v.parse().ok()).unwrap_or(SNAPSHOT_MIN)
+}
 
 impl Engine {
     pub fn open(path: &Path, embedder: Option<Arc<dyn Embedder>>) -> Result<Self> {
@@ -651,14 +722,16 @@ impl Engine {
             }
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
+        let epoch = epoch(&conn)?;
         Ok(Self {
             conn,
             embedder,
             reranker: None,
             indexes: HashMap::new(),
             db: None,
-            snapshot_min: SNAPSHOT_MIN,
+            snapshot_min: snapshot_min(),
             data_version: 0,
+            epoch,
             params: Params::default(),
         })
     }
@@ -745,6 +818,14 @@ impl Engine {
             for idx in self.indexes.values_mut() {
                 idx.stale = true;
             }
+            // Another database under the same path (restored with SQLite's
+            // backup API from a copy older than the change tracking): revs
+            // from before then mean nothing, start over.
+            let epoch = epoch(&self.conn)?;
+            if epoch != self.epoch {
+                self.epoch = epoch;
+                self.indexes.clear();
+            }
         }
         match self.indexes.remove(ns) {
             Some(mut idx) => {
@@ -764,9 +845,12 @@ impl Engine {
     fn open_index(&mut self, ns: &str) -> Result<NsIndex> {
         if let Some(mut idx) = self.read_snapshot(ns) {
             let changed = self.sync(ns, &mut idx)?;
-            // Catching up is cheap per memory, but not free: save again once
-            // a good share of the namespace has changed since.
-            if changed > (idx.alive as usize / 20).max(self.snapshot_min / 20) {
+            if (idx.alive as usize) < self.snapshot_min {
+                // Shrank below the size worth a snapshot.
+                self.remove_snapshot(ns);
+            } else if changed > (idx.alive as usize / 20).max(self.snapshot_min / 20) {
+                // Catching up is cheap per memory, but not free: save again
+                // once a good share of the namespace has changed since.
                 self.write_snapshot(ns, &idx);
             }
             return Ok(idx);
@@ -780,26 +864,35 @@ impl Engine {
         Ok(idx)
     }
 
-    /// Bring `idx` in line with SQLite: drop memories no longer live, add
-    /// new ones. Memories never change in place (an edit is a new id that
-    /// supersedes the old one), so ids are enough. Returns how many changed.
+    /// Bring `idx` in line with SQLite by (id, rev) (see `REV_SCHEMA`): drop
+    /// what is no longer live as indexed (forgotten, superseded, moved,
+    /// edited in place), then read every live row the index lacks. Returns
+    /// how many memories changed.
     fn sync(&mut self, ns: &str, idx: &mut NsIndex) -> Result<usize> {
-        let live: HashSet<i64> = {
-            let mut s = self
-                .conn
-                .prepare_cached("SELECT id FROM memories WHERE namespace = ?1 AND superseded_by IS NULL")?;
-            s.query_map([ns], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?
+        // One read transaction, so the live list and the rows read for it
+        // are the same state of the database.
+        let tx = self.conn.unchecked_transaction()?;
+        let live: HashMap<i64, i64> = {
+            let mut s = tx.prepare_cached(
+                "SELECT id, rev FROM memories INDEXED BY memories_live
+                 WHERE namespace = ?1 AND superseded_by IS NULL",
+            )?;
+            s.query_map([ns], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?
         };
-        let gone: Vec<i64> = idx.by_id.keys().copied().filter(|id| !live.contains(id)).collect();
+        let gone: Vec<i64> = idx
+            .by_id
+            .iter()
+            .filter(|&(id, &i)| live.get(id) != Some(&idx.docs[i].rev))
+            .map(|(&id, _)| id)
+            .collect();
         for id in &gone {
             idx.remove(*id);
         }
-        let mut new: Vec<i64> = live.into_iter().filter(|id| !idx.by_id.contains_key(id)).collect();
+        let mut new: Vec<i64> = live.into_keys().filter(|id| !idx.by_id.contains_key(id)).collect();
         new.sort_unstable();
-        if !new.is_empty() {
-            let rows = self.rows(ns, Some(&new))?;
-            self.add_rows(idx, rows)?;
-        }
+        let rows = if new.is_empty() { Vec::new() } else { self.rows(ns, Some(&new))? };
+        tx.commit()?;
+        self.add_rows(idx, rows)?;
         idx.stale = false;
         Ok(gone.len() + new.len())
     }
@@ -815,11 +908,12 @@ impl Engine {
                     tags: split_tags(&r.get::<_, String>(3)?),
                     created_at: r.get(4)?,
                 },
+                r.get(7)?,
                 r.get::<_, Option<Vec<u8>>>(5)?,
                 r.get::<_, Option<String>>(6)?,
             ))
         };
-        const COLS: &str = "SELECT id, text, key, tags, created_at, embedding, model FROM memories";
+        const COLS: &str = "SELECT id, text, key, tags, created_at, embedding, model, rev FROM memories";
         let Some(ids) = ids else {
             let mut stmt = self
                 .conn
@@ -843,7 +937,7 @@ impl Engine {
         let stale: Vec<usize> = rows
             .iter()
             .enumerate()
-            .filter(|(_, (_, blob, m))| model.is_some() && (blob.is_none() || *m != model))
+            .filter(|(_, (_, _, blob, m))| model.is_some() && (blob.is_none() || *m != model))
             .map(|(i, _)| i)
             .collect();
         let mut fresh: HashMap<usize, Vec<f32>> = HashMap::new();
@@ -862,13 +956,13 @@ impl Engine {
             tx.commit()?;
         }
         let from = idx.docs.len();
-        for (i, (mem, blob, _)) in rows.into_iter().enumerate() {
+        for (i, (mem, rev, blob, _)) in rows.into_iter().enumerate() {
             let emb = match fresh.remove(&i) {
                 Some(v) => v,
                 None if model.is_some() => blob.map(|b| embed::from_blob(&b)).unwrap_or_default(),
                 None => Vec::new(),
             };
-            idx.insert(mem, emb, self.params.glossary);
+            idx.insert(mem, rev, emb, self.params.glossary);
         }
         if let (Some(e), true) = (&self.embedder, idx.docs.len() > from) {
             idx.embed_words(e.as_ref(), from);
@@ -876,35 +970,39 @@ impl Engine {
         Ok(())
     }
 
-    /// What a snapshot must have been taken with to be usable here.
+    /// What a snapshot must have been taken with to be usable here: the
+    /// models and glossary, and this version of hippo (tokenising may change).
     fn snapshot_tag(&self) -> Option<String> {
-        Some(format!("{}|glossary={}", self.embed_tag()?, self.params.glossary))
-    }
-
-    /// The id sequence: it only grows, unless the database was replaced or
-    /// restored from a backup, which makes every snapshot of it suspect.
-    fn id_seq(&self) -> Result<i64> {
-        Ok(self
-            .conn
-            .query_row("SELECT seq FROM sqlite_sequence WHERE name = 'memories'", [], |r| r.get(0))
-            .optional()?
-            .unwrap_or(0))
+        Some(format!(
+            "{}|glossary={}|hippo {}",
+            self.embed_tag()?,
+            self.params.glossary,
+            env!("CARGO_PKG_VERSION")
+        ))
     }
 
     fn read_snapshot(&self, ns: &str) -> Option<NsIndex> {
         let (db, tag) = (self.db.as_ref()?, self.snapshot_tag()?);
         let mut d = snapshot::open(&snapshot::path(db, ns)).ok()?;
-        let (idx, seq) = NsIndex::decode(&mut d, &tag)?;
-        (self.id_seq().ok()? >= seq).then_some(idx)
+        NsIndex::decode(&mut d, &tag, self.epoch)
     }
 
     /// Save `idx` for later processes. Best effort: on failure (a read-only
     /// disk) they rebuild from SQLite, as without a snapshot.
     fn write_snapshot(&self, ns: &str, idx: &NsIndex) {
-        let (Some(db), Some(tag), Ok(seq)) = (self.db.as_ref(), self.snapshot_tag(), self.id_seq()) else {
+        let (Some(db), Some(tag)) = (self.db.as_ref(), self.snapshot_tag()) else {
             return;
         };
-        let _ = snapshot::write_atomic(&snapshot::path(db, ns), |e| idx.encode(e, &tag, seq));
+        let path = snapshot::path(db, ns);
+        if snapshot::write_atomic(&path, |e| idx.encode(e, &tag, self.epoch)).is_ok() {
+            let _ = std::fs::remove_file(snapshot::legacy(&path));
+        }
+    }
+
+    fn remove_snapshot(&self, ns: &str) {
+        if let Some(db) = &self.db {
+            let _ = std::fs::remove_file(snapshot::path(db, ns));
+        }
     }
 
     fn query(&self, text: &str) -> Query {
@@ -1176,13 +1274,22 @@ impl Engine {
             ],
         )?;
         let id = tx.last_insert_rowid();
+        let rev: i64 = tx.query_row("SELECT rev FROM memories WHERE id = ?1", [id], |r| r.get(0))?;
         for old in &to_supersede {
             tx.execute("UPDATE memories SET superseded_by = ?1 WHERE id = ?2", params![id, old])?;
         }
         tx.commit()?;
 
         let embedder = self.embedder.clone();
-        let idx = self.index(ns)?;
+        // If another process wrote since the index was last in sync, this
+        // catches up with SQLite, which has this write too (or, if it was
+        // undone in the meantime, not): nothing to add by hand then.
+        let before = self.data_version;
+        self.index(ns)?;
+        if self.data_version != before {
+            return Ok(RememberOutcome { id, duplicate_of: None, superseded: to_supersede, similar });
+        }
+        let idx = self.indexes.get_mut(ns).expect("loaded above");
         for old in &to_supersede {
             idx.remove(*old);
         }
@@ -1193,7 +1300,7 @@ impl Engine {
             tags: tags.to_vec(),
             created_at,
         };
-        idx.add(mem, stored_emb, embedder.as_deref(), glossary_on);
+        idx.add(mem, rev, stored_emb, embedder.as_deref(), glossary_on);
         Ok(RememberOutcome { id, duplicate_of: None, superseded: to_supersede, similar })
     }
 
@@ -1275,6 +1382,9 @@ impl Engine {
     /// Backdate a memory, for imports that carry their original time.
     pub fn set_created_at(&mut self, ns: &str, id: i64, at: i64) -> Result<()> {
         self.conn.execute("UPDATE memories SET created_at = ?1 WHERE id = ?2", params![at, id])?;
+        // The row's rev changed with it, and the index keeps the old one:
+        // other processes re-read the row when they next catch up, and so
+        // does this one if another process writes in the meantime.
         if let Some(d) =
             self.indexes.get_mut(ns).and_then(|idx| idx.by_id.get(&id).copied().map(|i| &mut idx.docs[i]))
         {
@@ -1530,8 +1640,8 @@ fn score_candidates_where(
         .collect()
 }
 
-/// A memory as read from SQLite: with its stored vector and that vector's model.
-type Row = (Memory, Option<Vec<u8>>, Option<String>);
+/// A memory as read from SQLite: with its rev, stored vector and that vector's model.
+type Row = (Memory, i64, Option<Vec<u8>>, Option<String>);
 
 /// Namespaces with at least this many memories get an index snapshot beside
 /// the database. Below it, building the index from SQLite is quick anyway.
@@ -1868,22 +1978,221 @@ mod tests {
         writer.remember("d", "The atlas API moved to port 9090", None, &[], Some(ids[0])).unwrap();
         writer.forget(ids[1]).unwrap();
         writer.remember("d", "User switched from pnpm to bun", Some("user.pm"), &[], None).unwrap();
-        let mut fresh = open(usize::MAX);
+        let mut fresh = rebuilt(&path);
         let want: Vec<_> = queries.iter().map(|q| ranked(&mut fresh, q)).collect();
         assert_ne!(want, built);
         // A live index catches up, and so does a new one loaded from the old snapshot.
         assert_eq!(queries.iter().map(|q| ranked(&mut b, q)).collect::<Vec<_>>(), want);
         let mut c = open(1);
         assert_eq!(queries.iter().map(|q| ranked(&mut c, q)).collect::<Vec<_>>(), want);
-        // A damaged snapshot is ignored.
+        // A damaged snapshot is ignored: cut short, or one byte changed.
         let bytes = std::fs::read(&file).unwrap();
         std::fs::write(&file, &bytes[..bytes.len() / 2]).unwrap();
         let mut d = open(usize::MAX);
         assert_eq!(queries.iter().map(|q| ranked(&mut d, q)).collect::<Vec<_>>(), want);
-        // So is one newer than the database (restored from a backup).
-        std::fs::write(&file, &bytes).unwrap();
-        writer.conn.execute("UPDATE sqlite_sequence SET seq = 1 WHERE name = 'memories'", []).unwrap();
+        let at = bytes.windows(5).position(|w| w == b"Helix").unwrap();
+        let mut flipped = bytes.clone();
+        flipped[at] = b'F';
+        std::fs::write(&file, &flipped).unwrap();
         assert!(open(usize::MAX).read_snapshot("d").is_none());
+        std::fs::write(&file, &bytes).unwrap();
+        assert!(open(usize::MAX).read_snapshot("d").is_some());
+        // Shrunk below the size worth one, the next load removes it.
+        open(1000).load(&["d"]).unwrap();
+        assert!(!file.exists());
+        // One of another database at the same path is ignored.
+        std::fs::write(&file, &bytes).unwrap();
+        drop(writer);
+        for f in ["m.db", "m.db-wal", "m.db-shm"] {
+            let _ = std::fs::remove_file(dir.join(f));
+        }
+        let mut other = open(usize::MAX);
+        other.remember("d", "User's editor is Zed", None, &[], None).unwrap();
+        assert!(open(usize::MAX).read_snapshot("d").is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Every live memory of `ns` as `e`'s index holds it, and as SQLite does.
+    fn indexed_and_stored(e: &mut Engine, ns: &str) -> (Vec<Memory>, Vec<Memory>) {
+        e.load(&[ns]).unwrap();
+        let idx = &e.indexes[ns];
+        let mut held: Vec<Memory> = idx.docs.iter().filter(|d| d.alive).map(|d| d.mem.clone()).collect();
+        held.sort_by_key(|m| m.id);
+        assert_eq!(held.len(), idx.alive as usize, "alive count");
+        assert_eq!(held.len(), idx.by_id.len(), "one document per id");
+        let stored = e.list(ns, usize::MAX, None).unwrap().into_iter().rev().collect();
+        (held, stored)
+    }
+
+    /// An engine that builds every index from SQLite, never from a snapshot.
+    fn rebuilt(path: &Path) -> Engine {
+        let mut e = Engine::open(path, Some(Arc::new(Bow))).unwrap();
+        e.db = None;
+        e
+    }
+
+    fn temp_db(name: &str) -> (std::path::PathBuf, std::path::PathBuf) {
+        let dir = std::env::temp_dir().join(format!("hippo-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        (dir.join("m.db"), dir)
+    }
+
+    #[test]
+    fn catching_up_sees_ids_reused_after_a_restore() {
+        let (path, dir) = temp_db("reuse");
+        let open = |min: usize| {
+            let mut e = Engine::open(&path, Some(Arc::new(Bow))).unwrap();
+            e.snapshot_min = min;
+            e
+        };
+        let mut writer = open(usize::MAX);
+        for i in 0..20 {
+            writer.remember("d", &format!("Background fact number {i}"), None, &[], None).unwrap();
+        }
+        let backup = dir.join("backup.db");
+        writer.conn.execute("VACUUM INTO ?1", [backup.to_str().unwrap()]).unwrap();
+        writer.remember("d", "The vault door code is 4711", None, &[], None).unwrap();
+        // A server, and a snapshot, that hold the vault code.
+        let mut server = open(1);
+        assert_eq!(server.recall(&["d"], "vault door code", 3).unwrap().len(), 1);
+        // The backup comes back (through SQLite's backup API, as the sqlite3
+        // shell's .restore does) and a keyword-only hook saves something
+        // else, which gets the vault code's id.
+        writer.conn.execute("ATTACH ?1 AS bak", [backup.to_str().unwrap()]).unwrap();
+        writer
+            .conn
+            .execute_batch(
+                "BEGIN IMMEDIATE; DELETE FROM main.memories; INSERT INTO main.memories SELECT * FROM bak.memories;
+                 UPDATE main.sqlite_sequence SET seq = (SELECT seq FROM bak.sqlite_sequence); COMMIT;
+                 DETACH bak;",
+            )
+            .unwrap();
+        let mut hook = Engine::open(&path, None).unwrap();
+        let garage = hook.remember("d", "Our garage is painted purple", None, &[], None).unwrap().id;
+        assert!(server.indexes["d"].by_id.contains_key(&garage), "the id is reused");
+        for e in [&mut server, &mut open(1)] {
+            let hits = e.recall(&["d"], "vault door code", 3).unwrap();
+            assert!(hits.iter().all(|h| !h.memory.text.contains("vault")));
+            assert_eq!(e.recall(&["d"], "garage painted purple", 3).unwrap()[0].memory.id, garage);
+            let (held, stored) = indexed_and_stored(e, "d");
+            assert_eq!(held, stored);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn catching_up_sees_memories_backdated_by_another_process() {
+        let (path, dir) = temp_db("backdate");
+        let open = |min: usize| {
+            let mut e = Engine::open(&path, Some(Arc::new(Bow))).unwrap();
+            e.snapshot_min = min;
+            e
+        };
+        let mut server = open(1);
+        server.remember("d", "We decided to ship the beta on Fridays", None, &[], None).unwrap();
+        server.load(&["d"]).unwrap();
+        // An import: saved, seen by the server, then backdated.
+        let mut import = open(usize::MAX);
+        let id = import.remember("d", "We decided to drop the GraphQL gateway", None, &[], None).unwrap().id;
+        server.load(&["d"]).unwrap();
+        let snapshot = open(1);
+        snapshot.write_snapshot("d", &server.indexes["d"]);
+        import.set_created_at("d", id, now() - 40 * 86_400).unwrap();
+        let ids = |hits: Vec<Hit>| hits.into_iter().map(|h| h.memory.id).collect::<Vec<_>>();
+        for e in [&mut server, &mut open(1)] {
+            assert!(!ids(e.recall(&["d"], "what did we decide recently?", 5).unwrap()).contains(&id));
+            assert_eq!(ids(e.recall(&["d"], "what did we decide 40 days ago", 5).unwrap()), [id]);
+            let (held, stored) = indexed_and_stored(e, "d");
+            assert_eq!(held, stored);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_database_from_before_change_tracking_starts_over() {
+        let (path, dir) = temp_db("epoch");
+        let mut server = Engine::open(&path, Some(Arc::new(Bow))).unwrap();
+        let id = server.remember("d", "The vault door code is 4711", None, &[], None).unwrap().id;
+        server.load(&["d"]).unwrap();
+        // Restored from a copy made by hippo 0.4.1: no epoch, every rev 0,
+        // and an old hippo saved something else under the same id.
+        let old = Connection::open(&path).unwrap();
+        old.execute_batch(
+            "BEGIN IMMEDIATE; DROP TABLE hippo_meta; DROP TRIGGER memories_rev_insert;
+             DELETE FROM memories; COMMIT;",
+        )
+        .unwrap();
+        old.execute(
+            "INSERT INTO memories (id, namespace, text, tags, created_at, rev) VALUES (?1, 'd', ?2, '', 1, ?3)",
+            params![id, "Our garage is painted purple", server.indexes["d"].docs[0].rev],
+        )
+        .unwrap();
+        let hits = server.recall(&["d"], "vault door code", 3).unwrap();
+        assert!(hits.iter().all(|h| !h.memory.text.contains("vault")));
+        assert_eq!(server.recall(&["d"], "garage painted purple", 3).unwrap()[0].memory.id, id);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_id_is_indexed_once() {
+        let mut idx = NsIndex::default();
+        let m = |text: &str| Memory { id: 7, text: text.into(), key: None, tags: vec![], created_at: 0 };
+        idx.insert(m("first text"), 1, vec![], false);
+        idx.insert(m("second text"), 2, vec![], false);
+        assert_eq!((idx.alive, idx.by_id.len(), idx.docs.iter().filter(|d| d.alive).count()), (1, 1, 1));
+        assert_eq!(idx.get(7).unwrap().mem.text, "second text");
+        assert_eq!(idx.df[idx.vocab.get("first").unwrap() as usize], 0);
+    }
+
+    /// Several processes (connections) writing to one namespace at once: each
+    /// one's index ends up holding exactly what SQLite does, scored the same
+    /// as a fresh build.
+    #[test]
+    fn concurrent_writers_stay_in_sync() {
+        let (path, dir) = temp_db("concurrent");
+        Engine::open(&path, None).unwrap();
+        let workers: Vec<_> = (0..3)
+            .map(|w| {
+                let path = path.clone();
+                std::thread::spawn(move || {
+                    let mut e = Engine::open(&path, Some(Arc::new(Bow))).unwrap();
+                    e.snapshot_min = 40;
+                    let mut mine = Vec::new();
+                    for i in 0..60 {
+                        let text = format!("Worker {w} note {i} about topic{}", i % 7);
+                        let key = (i % 5 == 0).then(|| format!("k{}", i % 3));
+                        let o = e.remember("d", &text, key.as_deref(), &[], None).unwrap();
+                        mine.push(o.id);
+                        if i % 4 == 0 {
+                            e.set_created_at("d", o.id, 1_000_000 + i).unwrap();
+                        }
+                        if i % 6 == 0 {
+                            e.forget(mine[i as usize / 2]).unwrap();
+                        }
+                        e.recall(&["d"], &format!("topic{}", i % 7), 3).unwrap();
+                        if w == 0 && i == 30 {
+                            // A snapshot of an index caught up mid-way, for later loads.
+                            e.write_snapshot("d", &e.indexes["d"]);
+                        }
+                    }
+                    e
+                })
+            })
+            .collect();
+        let mut engines: Vec<Engine> = workers.into_iter().map(|t| t.join().unwrap()).collect();
+        let mut fresh = rebuilt(&path);
+        let queries = ["topic3 note", "worker 1 topic5", "about topic0"];
+        let want: Vec<_> = queries.iter().map(|q| ranked(&mut fresh, q)).collect();
+        let mut from_snapshot = Engine::open(&path, Some(Arc::new(Bow))).unwrap();
+        from_snapshot.snapshot_min = 40;
+        assert!(from_snapshot.read_snapshot("d").is_some());
+        engines.push(from_snapshot);
+        for e in &mut engines {
+            let (held, stored) = indexed_and_stored(e, "d");
+            assert_eq!(held, stored);
+            assert_eq!(queries.iter().map(|q| ranked(e, q)).collect::<Vec<_>>(), want);
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1912,7 +2221,7 @@ mod tests {
             };
             prev = v.clone();
             let mem = Memory { id, text: String::new(), key: None, tags: vec![], created_at: id };
-            idx.insert(mem, v, false);
+            idx.insert(mem, 0, v, false);
         }
         for id in (0..2000).step_by(7) {
             idx.remove(id);
