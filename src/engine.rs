@@ -1753,7 +1753,8 @@ mod tests {
         let old = e.remember("d", "We decided to drop the GraphQL gateway", None, &[], None).unwrap().id;
         e.set_created_at("d", old, now() - 40 * day).unwrap();
         let recent = e.remember("d", "We decided to ship the beta on Fridays", None, &[], None).unwrap().id;
-        e.set_created_at("d", recent, now() - 2 * day).unwrap();
+        // Four days back: two would fall in the padded "yesterday" window late in a UTC day.
+        e.set_created_at("d", recent, now() - 4 * day).unwrap();
         let ids = |hits: Vec<Hit>| hits.into_iter().map(|h| h.memory.id).collect::<Vec<_>>();
         assert_eq!(ids(e.recall(&["d"], "what did we decide recently?", 5).unwrap()), [recent]);
         assert_eq!(ids(e.recall(&["d"], "what did we decide 40 days ago", 5).unwrap()), [old]);
