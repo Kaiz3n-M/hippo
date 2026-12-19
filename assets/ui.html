@@ -144,7 +144,11 @@ function card(m, extra, actions = true) {
     const save = el("button", { class: "btn primary", type: "button" }, "Save");
     const cancel = el("button", { class: "btn", type: "button", onclick: refresh }, "Cancel");
     save.onclick = async () => {
-      try { await api("/api/edit", { id: m.id, ns: m.namespace, text: ta.value }); refresh(); }
+      try {
+        const r = await api("/api/edit", { id: m.id, ns: m.namespace, text: ta.value });
+        if (r.redacted && r.redacted.length) alert("Saved with the secret value replaced by [redacted] (" + r.redacted.join(", ") + ").");
+        refresh();
+      }
       catch (e) { c.append(el("div", { class: "err" }, e.message)); }
     };
     c.replaceChildren(ta, el("div", { class: "actions" }, save, cancel));

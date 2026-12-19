@@ -5,8 +5,11 @@ mod engine;
 mod glossary;
 mod hook;
 mod http;
+mod inject;
 mod mcp;
 mod rerank;
+mod scan;
+mod secrets;
 mod setup;
 mod snapshot;
 mod team;
@@ -136,6 +139,13 @@ enum Cmd {
     },
     /// Counts per namespace.
     Stats,
+    /// Find stored memories that hold a secret or read as instructions to
+    /// the agent, in every namespace (secrets are masked with --apply).
+    Scan {
+        /// Replace each secret value with [redacted], in place, history included.
+        #[arg(long)]
+        apply: bool,
+    },
     /// Check the install: database, models, project detection, agent setup.
     Doctor,
     /// Browse, search, edit and delete memories in a local web page.
@@ -455,6 +465,7 @@ async fn main() -> Result<()> {
             | Cmd::Export { .. }
             | Cmd::Forget { .. }
             | Cmd::Team { .. }
+            | Cmd::Scan { .. }
     );
     let (embedder, reranker) = if defer || no_search || matches!(cli.cmd, Cmd::Tidy { undo: true, .. }) {
         (None, None)
@@ -537,6 +548,14 @@ async fn main() -> Result<()> {
                 _ => anyhow::bail!("--share needs a project memory, inside a git repository"),
             };
             let o = engine.remember(target, &text, key.as_deref(), &[], replaces)?;
+            if !o.redacted.is_empty() {
+                println!("redacted {}: the value was not stored", secrets::describe(&o.redacted));
+            }
+            if let Some(why) = inject::flag(&text) {
+                println!(
+                    "note: this reads like an instruction to an agent ({why}); hooks will not add it to prompts"
+                );
+            }
             if let Some(root) = shared_root {
                 team::share(&mut engine, target, &[o.duplicate_of.unwrap_or(o.id)])?;
                 let r = team::sync(&mut engine, target, root)?;
@@ -624,8 +643,12 @@ async fn main() -> Result<()> {
                 "imported {} memories ({} already known, {} lines skipped)",
                 r.saved, r.duplicates, r.skipped
             );
+            if r.redacted > 0 {
+                println!("masked secrets in {} of them ([redacted] replaces each value)", r.redacted);
+            }
         }
         Cmd::Ui { port, open } => {
+            engine.source = engine::source::UI;
             return ui::serve(engine, port, open).await;
         }
         Cmd::Doctor => {
@@ -660,7 +683,17 @@ async fn main() -> Result<()> {
                 };
                 println!("{m}{msg}");
             }
+            let s = scan::scan(&engine)?;
+            let msg = match (s.secrets.len(), s.flagged.len()) {
+                (0, 0) => "no stored secrets or instruction-like memories".to_string(),
+                (a, b) => format!(
+                    "{a} memories hold what looks like a secret, {b} read like instructions to the agent \
+                     (details: hippo scan; mask secrets: hippo scan --apply)"
+                ),
+            };
+            println!("{}{msg}", mark(s.secrets.is_empty() && s.flagged.is_empty()));
         }
+        Cmd::Scan { apply } => scan::run(&mut engine, apply)?,
         Cmd::Tidy { apply, all, undo } => {
             if undo {
                 let ids = engine.untidy()?;

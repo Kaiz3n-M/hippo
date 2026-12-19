@@ -189,9 +189,13 @@ fn sid(m: &Memory, n: i64) -> String {
 /// Why `text` looks like it holds a credential, if it does. A shared memory
 /// lands in git history, where a leaked key cannot be taken back, so these
 /// are never written to the team file.
-// TODO(secrets): also consult the secret-redaction module once it is merged;
-// this list stays as a floor for what must never reach a shared file.
+/// Why `text` must not be shared, if it holds a secret: the redaction
+/// module's detector first, then this list as a floor for what must never
+/// reach a shared file.
 pub fn secret_reason(text: &str) -> Option<&'static str> {
+    if let Some(f) = crate::secrets::find(text).first() {
+        return Some(f.kind);
+    }
     if text.contains("PRIVATE KEY-----") || text.contains("PRIVATE KEY BLOCK-----") {
         return Some("a private key");
     }

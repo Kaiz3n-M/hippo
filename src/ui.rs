@@ -285,7 +285,7 @@ async fn edit(State(app): State<App>, Json(b): Json<EditB>) -> Response {
     // An edit of a shared memory is shared too.
     team_sync(&mut e, &b.ns);
     match r {
-        Ok(o) => Json(json!({"id": o.duplicate_of.unwrap_or(o.id)})).into_response(),
+        Ok(o) => Json(json!({"id": o.duplicate_of.unwrap_or(o.id), "redacted": o.redacted})).into_response(),
         Err(err) => (StatusCode::BAD_REQUEST, err.to_string()).into_response(),
     }
 }

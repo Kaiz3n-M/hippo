@@ -117,10 +117,12 @@ fn personal_and_other_project_memories_are_never_shared() {
     assert!(share(&mut e, GLOBAL, &[g]).is_err());
     assert!(share(&mut e, NS, &[g]).is_err());
     assert!(share(&mut e, NS, &[other]).is_err());
-    assert!(share(&mut e, NS, &[secret]).unwrap_err().to_string().contains("password"));
-    // --all skips the secret on its own.
+    // The secret was redacted when it was saved, so only the mask can be shared.
+    let _ = secret;
     let r = init(&mut e, NS, &dir, true).unwrap();
-    assert_eq!(r.written.len(), 2);
+    assert_eq!(r.written.len(), 3);
+    let file = std::fs::read_to_string(file_in(&dir)).unwrap();
+    assert!(!file.contains("hunter22") && file.contains("[redacted]"), "{file}");
     // A shared memory that tidy merges into a personal one stays as it was.
     let g2 = e.remember(GLOBAL, "Always run make test before pushing", None, &[], None).unwrap().id;
     e.merge(g2, &[tidy_target]).unwrap();

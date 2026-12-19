@@ -1153,6 +1153,7 @@ dependencies = [
  "dirs",
  "dunce",
  "model2vec-rs",
+ "regex",
  "rmcp",
  "rusqlite",
  "rust-stemmers",

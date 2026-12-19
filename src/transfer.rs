@@ -19,6 +19,7 @@ pub fn export(engine: &mut Engine, only: Option<&str>, out: &mut impl Write) -> 
         for m in mems {
             let v = json!({
                 "namespace": ns, "text": m.text, "key": m.key, "tags": m.tags, "created_at": m.created_at,
+                "source": engine.source_of(m.id)?,
             });
             writeln!(out, "{v}")?;
             n += 1;
@@ -32,6 +33,8 @@ pub struct Imported {
     pub saved: usize,
     pub duplicates: usize,
     pub skipped: usize,
+    /// Saved with a secret value masked.
+    pub redacted: usize,
 }
 
 /// One memory to store: (namespace, text, key, tags, created_at).
@@ -42,6 +45,18 @@ type Item = (String, String, Option<String>, Vec<String>, Option<i64>);
 /// `into` or else the global scope.
 pub fn import(engine: &mut Engine, input: impl BufRead, into: Option<&str>) -> Result<Imported> {
     let mut r = Imported::default();
+    let was = std::mem::replace(&mut engine.source, crate::engine::source::IMPORT);
+    let out = import_lines(engine, input, into, &mut r);
+    engine.source = was;
+    out.map(|()| r)
+}
+
+fn import_lines(
+    engine: &mut Engine,
+    input: impl BufRead,
+    into: Option<&str>,
+    r: &mut Imported,
+) -> Result<()> {
     for (i, line) in input.lines().enumerate() {
         let line = line?;
         if line.trim().is_empty() {
@@ -62,9 +77,10 @@ pub fn import(engine: &mut Engine, input: impl BufRead, into: Option<&str>) -> R
                 engine.set_created_at(&ns, o.id, t)?;
             }
             r.saved += 1;
+            r.redacted += usize::from(!o.redacted.is_empty());
         }
     }
-    Ok(r)
+    Ok(())
 }
 
 fn items(v: &Value, into: Option<&str>) -> Vec<Item> {
@@ -119,7 +135,7 @@ mod tests {
 
         let mut b = Engine::in_memory(None).unwrap();
         let r = import(&mut b, buf.as_slice(), None).unwrap();
-        assert_eq!(r, Imported { saved: 2, duplicates: 0, skipped: 0 });
+        assert_eq!(r, Imported { saved: 2, duplicates: 0, skipped: 0, redacted: 0 });
         let m = &b.list("shop", 10, None).unwrap()[0];
         assert_eq!((m.key.as_deref(), m.tags.clone()), (Some("deploy.target"), vec!["ops".to_string()]));
         assert_eq!(m.created_at, a.list("shop", 10, None).unwrap()[0].created_at);
@@ -134,7 +150,7 @@ mod tests {
 {"type":"something_else"}"#;
         let mut e = Engine::in_memory(None).unwrap();
         let r = import(&mut e, graph.as_bytes(), None).unwrap();
-        assert_eq!(r, Imported { saved: 3, duplicates: 0, skipped: 1 });
+        assert_eq!(r, Imported { saved: 3, duplicates: 0, skipped: 1, redacted: 0 });
         let texts: Vec<String> = e.list("global", 10, None).unwrap().into_iter().map(|m| m.text).collect();
         assert!(texts.contains(&"John_Smith: Speaks fluent Spanish".to_string()));
         assert!(texts.contains(&"John_Smith works at Anthropic".to_string()));

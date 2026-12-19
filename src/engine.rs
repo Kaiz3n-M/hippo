@@ -5,6 +5,7 @@
 use crate::embed::{self, Embedder};
 use crate::glossary;
 use crate::rerank::Reranker;
+use crate::secrets;
 use crate::snapshot;
 use crate::text;
 use crate::tidy;
@@ -224,6 +225,9 @@ pub struct TidyGroup {
     pub drop: Vec<(String, Memory, tidy::Kind)>,
 }
 
+/// (id, namespace, text, live, source), as `Engine::all_rows` returns them.
+pub type StoredRow = (i64, String, String, bool, Option<String>);
+
 #[derive(Debug, Default)]
 pub struct RememberOutcome {
     pub id: i64,
@@ -231,6 +235,8 @@ pub struct RememberOutcome {
     pub duplicate_of: Option<i64>,
     pub superseded: Vec<i64>,
     pub similar: Vec<(i64, String, f32)>,
+    /// Kinds of secret whose values were replaced by `secrets::MASK` before storing.
+    pub redacted: Vec<&'static str>,
 }
 
 struct Doc {
@@ -607,7 +613,21 @@ pub struct Engine {
     data_version: i64,
     /// The database's epoch (see `REV_SCHEMA`) the indexes were built against.
     epoch: i64,
+    /// Where new memories come from (see `source`), stored with each one.
+    pub source: &'static str,
     pub params: Params,
+}
+
+/// Provenance of a memory, in the `source` column (NULL: saved before 0.5).
+pub mod source {
+    /// The `remember` tool of the MCP server: an agent decided to save it.
+    pub const AGENT: &str = "agent";
+    /// Picked out of what the user typed, by the prompt hook.
+    pub const CAPTURE: &str = "capture";
+    pub const CLI: &str = "cli";
+    pub const IMPORT: &str = "import";
+    /// Edited in `hippo ui`.
+    pub const UI: &str = "ui";
 }
 
 fn now() -> i64 {
@@ -687,6 +707,23 @@ fn epoch(conn: &Connection) -> Result<i64> {
     Ok(e)
 }
 
+/// Add the `source` column to databases of hippo 0.4 and earlier. Older
+/// versions keep working: they never name it, and their rows get NULL.
+fn add_source_column(conn: &Connection) -> Result<()> {
+    let has = |c: &Connection| -> rusqlite::Result<bool> {
+        c.prepare_cached("SELECT 1 FROM pragma_table_info('memories') WHERE name = 'source'")?.exists([])
+    };
+    if has(conn)? {
+        return Ok(());
+    }
+    let tx = rusqlite::Transaction::new_unchecked(conn, rusqlite::TransactionBehavior::Immediate)?;
+    if !has(&tx)? {
+        tx.execute_batch("ALTER TABLE memories ADD COLUMN source TEXT")?;
+    }
+    tx.commit()?;
+    Ok(())
+}
+
 /// Smallest namespace that gets a snapshot: `SNAPSHOT_MIN`, or the hidden
 /// `HIPPO_SNAPSHOT_MIN` (for tests of snapshots on small databases).
 fn snapshot_min() -> usize {
@@ -723,6 +760,7 @@ impl Engine {
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
         let epoch = epoch(&conn)?;
+        add_source_column(&conn)?;
         Ok(Self {
             conn,
             embedder,
@@ -732,6 +770,7 @@ impl Engine {
             snapshot_min: snapshot_min(),
             data_version: 0,
             epoch,
+            source: source::CLI,
             params: Params::default(),
         })
     }
@@ -1202,6 +1241,9 @@ impl Engine {
         if text_in.is_empty() {
             bail!("memory text is empty");
         }
+        // Never store a credential: its value becomes `[redacted]`.
+        let (masked, redacted) = secrets::redact(text_in);
+        let text_in = masked.as_str();
         let key = key.map(str::trim).filter(|k| !k.is_empty());
         let q = self.query(text_in);
         let model = self.embed_tag();
@@ -1230,7 +1272,12 @@ impl Engine {
         });
         let dup = dup.map(|(_, d)| d);
         if let Some(d) = dup {
-            return Ok(RememberOutcome { id: d.mem.id, duplicate_of: Some(d.mem.id), ..Default::default() });
+            return Ok(RememberOutcome {
+                id: d.mem.id,
+                duplicate_of: Some(d.mem.id),
+                redacted,
+                ..Default::default()
+            });
         }
 
         let mut to_supersede: Vec<i64> = Vec::new();
@@ -1261,8 +1308,8 @@ impl Engine {
         let tags_s = tags.join(",");
         let tx = rusqlite::Transaction::new_unchecked(&self.conn, rusqlite::TransactionBehavior::Immediate)?;
         tx.execute(
-            "INSERT INTO memories (namespace, text, key, tags, created_at, embedding, model)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            "INSERT INTO memories (namespace, text, key, tags, created_at, embedding, model, source)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
             params![
                 ns,
                 text_in,
@@ -1270,7 +1317,8 @@ impl Engine {
                 tags_s,
                 created_at,
                 model.as_ref().map(|_| embed::to_blob(&stored_emb)),
-                model
+                model,
+                self.source
             ],
         )?;
         let id = tx.last_insert_rowid();
@@ -1287,7 +1335,13 @@ impl Engine {
         let before = self.data_version;
         self.index(ns)?;
         if self.data_version != before {
-            return Ok(RememberOutcome { id, duplicate_of: None, superseded: to_supersede, similar });
+            return Ok(RememberOutcome {
+                id,
+                duplicate_of: None,
+                superseded: to_supersede,
+                similar,
+                redacted,
+            });
         }
         let idx = self.indexes.get_mut(ns).expect("loaded above");
         for old in &to_supersede {
@@ -1301,7 +1355,7 @@ impl Engine {
             created_at,
         };
         idx.add(mem, rev, stored_emb, embedder.as_deref(), glossary_on);
-        Ok(RememberOutcome { id, duplicate_of: None, superseded: to_supersede, similar })
+        Ok(RememberOutcome { id, duplicate_of: None, superseded: to_supersede, similar, redacted })
     }
 
     /// Delete one memory for good. Returns false if it does not exist.
@@ -1377,6 +1431,62 @@ impl Engine {
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         Ok(v)
+    }
+
+    /// Where a memory came from (`source`), if recorded.
+    pub fn source_of(&self, id: i64) -> Result<Option<String>> {
+        let s = self
+            .conn
+            .prepare_cached("SELECT source FROM memories WHERE id = ?1")?
+            .query_row([id], |r| r.get::<_, Option<String>>(0))
+            .optional()?;
+        Ok(s.flatten())
+    }
+
+    /// Every stored row, superseded ones included, as (id, namespace, text,
+    /// live, source): what `hippo scan` reads.
+    pub fn all_rows(&self) -> Result<Vec<StoredRow>> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT id, namespace, text, superseded_by IS NULL, source FROM memories ORDER BY id")?;
+        let v = stmt
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(v)
+    }
+
+    /// Replace the text of stored rows in place (`hippo scan --apply`), so
+    /// that no copy of the old text is left: SQLite overwrites the freed
+    /// space, the write-ahead log is emptied, and the namespace's index
+    /// snapshots, which hold the old text, are deleted. Vectors are dropped
+    /// and recomputed on next load.
+    pub fn rewrite_texts(&mut self, rows: &[(i64, String)]) -> Result<usize> {
+        self.conn.execute_batch("PRAGMA secure_delete = ON")?;
+        let tx = rusqlite::Transaction::new_unchecked(&self.conn, rusqlite::TransactionBehavior::Immediate)?;
+        let mut nss: HashSet<String> = HashSet::new();
+        let mut n = 0;
+        for (id, text) in rows {
+            let ns: Option<String> = tx
+                .query_row("SELECT namespace FROM memories WHERE id = ?1", [id], |r| r.get(0))
+                .optional()?;
+            let Some(ns) = ns else { continue };
+            n += tx.execute(
+                "UPDATE memories SET text = ?1, embedding = NULL, model = NULL WHERE id = ?2",
+                params![text, id],
+            )?;
+            nss.insert(ns);
+        }
+        tx.commit()?;
+        let _ = self.conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()));
+        for ns in &nss {
+            self.indexes.remove(ns);
+            if let Some(db) = &self.db {
+                let path = snapshot::path(db, ns);
+                let _ = std::fs::remove_file(snapshot::legacy(&path));
+                let _ = std::fs::remove_file(path);
+            }
+        }
+        Ok(n)
     }
 
     /// Backdate a memory, for imports that carry their original time.
@@ -2264,5 +2374,33 @@ mod tests {
         let a = e.remember("d", "The atlas API listens on port 8080", None, &[], None).unwrap();
         assert!(e.forget(a.id).unwrap());
         assert!(e.recall(&["d"], "atlas api port", 3).unwrap().is_empty());
+    }
+
+    #[test]
+    fn old_databases_get_a_source_column_and_secrets_are_masked() {
+        let (path, dir) = temp_db("source");
+        {
+            // A database as hippo 0.4.0 left it: no rev, no source.
+            let c = Connection::open(&path).unwrap();
+            c.execute_batch(SCHEMA).unwrap();
+            c.execute(
+                "INSERT INTO memories (namespace, text, created_at) VALUES ('d', 'We deploy on Fridays', 1)",
+                [],
+            )
+            .unwrap();
+        }
+        let mut e = Engine::open(&path, None).unwrap();
+        e.source = source::AGENT;
+        let o = e.remember("d", "the staging DB password is hunter2", None, &[], None).unwrap();
+        assert_eq!(o.redacted, ["secret"]);
+        let rows = e.all_rows().unwrap();
+        assert_eq!(rows[0].4, None, "rows from before keep no source");
+        assert_eq!(rows[1].2, "the staging DB password is [redacted]");
+        assert_eq!(e.source_of(o.id).unwrap().as_deref(), Some("agent"));
+        drop(e);
+        // Opening again changes nothing.
+        let e = Engine::open(&path, None).unwrap();
+        assert_eq!(e.all_rows().unwrap().len(), 2);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

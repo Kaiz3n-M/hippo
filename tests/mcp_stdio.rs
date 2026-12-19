@@ -53,6 +53,12 @@ fn serves_tools_over_stdio() {
     assert!(call(4, "recall", json!({"query":"atlas api port"})).contains("8080"));
     assert_eq!(call(5, "recall", json!({"query":"staging database password"})), "no memory");
 
+    // Secrets are masked before they are stored, and the caller is told.
+    let saved = call(6, "remember", json!({"text":"The staging database password is hunter2"}));
+    assert!(saved.contains("redacted"), "{saved}");
+    let got = call(7, "recall", json!({"query":"staging database password"}));
+    assert!(got.contains("[redacted]") && !got.contains("hunter2"), "{got}");
+
     drop(stdin);
     child.wait().unwrap();
     let _ = std::fs::remove_dir_all(dir);
