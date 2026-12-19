@@ -225,8 +225,10 @@ Methods, every table, the threshold trade-off and how to reproduce:
 - **Automatic capture is deliberately narrow,** and automatic recall uses the
   same threshold, so "how do we ship this?" against "we deploy to Fly.io"
   usually gets nothing. The agent can still call `recall` itself.
-- **Search is exhaustive.** Fine up to tens of thousands of memories per
-  project; past that it needs an approximate nearest-neighbour index.
+- **Search is exact, not approximate.** A prompt hook takes about 0.25 s on a
+  project with 100,000 memories and about 1 s with a million
+  ([measurements](docs/how-it-works.md#large-stores)); past a few million it
+  would need an approximate nearest-neighbour index.
 
 What was tried and didn't work is listed in
 [docs/how-it-works.md](docs/how-it-works.md#tried-measured-not-shipped).
@@ -264,8 +266,7 @@ python3 eval/build_dataset.py                     # regenerate the dataset (asse
 LongMemEval and LoCoMo: see `eval/longmemeval/README.md` and
 `eval/locomo/README.md`. Changes per release: [CHANGELOG.md](CHANGELOG.md).
 
-**Roadmap:** an approximate nearest-neighbour index for 100k+ memories;
-LongMemEval with its real session dates, to measure time-aware recall; recall
+**Roadmap:** LongMemEval with its real session dates, to measure time-aware recall; recall
 on every prompt in Cursor and Copilot CLI, once their prompt hooks can add
 context.
 

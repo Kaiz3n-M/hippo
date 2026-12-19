@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.4.1
+
+- **Large stores load fast, hooks included.** A prompt hook on a 100k-memory
+  namespace took 29 s, because every hook process rebuilt the index and the
+  glossary scanned its whole table for every memory. It now takes 0.25 s
+  (0.27 s at 10k, 1.1 s at 1M). Index builds are about 20x cheaper (glossary
+  lookup by word runs, each distinct word stemmed once, flat per-namespace
+  arrays, word vectors embedded in batches), and a namespace with 20k+
+  memories saves its index next to the database (`memory.db-index/`), which
+  later processes load and catch up by id. Snapshots are a cache: tied to the
+  model and glossary, ignored when damaged or older than the database, safe to
+  delete.
+- **Session-start brief, `list` and `export` read SQLite directly** instead of
+  building the search index: the brief takes 0.04 s at any size (was 2.9 s at
+  10k, 28 s at 100k).
+- **A running server catches up instead of rebuilding** when a hook or the CLI
+  writes: 0.03-0.3 s from 10k to 1M memories, instead of a full rebuild.
+- **Faster exact cosine scan:** one contiguous array, a vectorised dot product,
+  several threads past 32k memories, and a rescore of everything within a
+  proven rounding bound of the cut-off, so the top 50 are exactly those of a
+  plain scan. First stage at 1M memories: 19 ms (was about 170 ms). No
+  approximate index: at 1M the scan is still cheaper than the reranker.
+- Results are unchanged: `hippo bench` output is identical on
+  `eval/dataset.json` and `eval/heldout_dataset.json`. Ties between equal
+  scores (identical copies of a memory) now go to the oldest memory instead of
+  hash-map order, so recall gives the same answer on every run.
+- Docs: a [Large stores](docs/how-it-works.md#large-stores) section with measured
+  latency, memory and disk use at 10k, 100k and 1M memories.
+
 ## 0.4.0
 
 - **More agents:** `hippo setup codex`, `copilot`, `vscode` and `zed` register

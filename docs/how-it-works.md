@@ -139,10 +139,112 @@ Memories live in one SQLite file (WAL mode), so the server, hooks and CLI can
 write at once; this was tested with 120 parallel writers and no lost writes. A
 running server picks up writes made by the CLI or hooks without restarting.
 
-Search is exhaustive: brute-force cosine over each namespace is
-sub-millisecond at thousands of memories and fine at tens of thousands. Past
-that, it needs an approximate nearest-neighbour index, which hippo doesn't have
-yet.
+### Large stores
+
+Search is exact: every memory in the searched namespaces is scored, at any
+size. What makes that affordable:
+
+- **Building an index is cheap per memory.** Each process builds a namespace's
+  index the first time it touches it, and hooks are new processes on every
+  prompt. Words are stemmed once per distinct word, glossary names are looked
+  up by word runs instead of scanning the whole table, and per-memory data sits
+  in flat arrays.
+- **Index snapshots.** A namespace with 20,000 or more memories saves its index
+  next to the database (`memory.db-index/`, about 1.5 KB per memory). Later
+  processes load it and catch up by id with whatever changed since, instead of
+  re-reading and re-tokenising everything. A snapshot is only used with the
+  model and glossary it was built with, and is ignored if it is damaged or the
+  database was replaced or restored from a backup. It is a cache: deleting the
+  folder is safe, and backups don't need it.
+- **Catching up, not rebuilding.** When a hook or the CLI writes while a server
+  is running, the server updates the indexes it uses by id instead of
+  rebuilding them.
+- **A fast exact cosine scan.** Embeddings sit in one contiguous array and are
+  scanned with a vectorised dot product, on several threads past 32k memories.
+  That dot product rounds a little differently from the plain one, so every
+  memory within a proven rounding bound of the cut-off is rescored the plain
+  way before the top 50 are picked: the result is the same as a plain scan,
+  ties included (a unit test checks this on 37k vectors).
+- **Listing doesn't search.** The session-start brief, `list` and `export` read
+  SQLite directly instead of building the search index.
+
+Measured with `hippo scale-bench` (hidden; it times loading the index and
+recalling each query in a file against a real database), the hook commands and
+a stdio MCP server. Memories are LongMemEval user turns cut to 160 characters,
+all in one namespace; the 1M store repeats the 102k turns with their sentences
+rotated. Apple M3 Pro (11 cores), shared with other jobs (load average about 6);
+medians.
+
+| | 10k memories | 100k | 1M |
+|---|---:|---:|---:|
+| prompt hook (recall with rerank), 0.4.0 | 3.1 s | 28.8 s | 291 s |
+| prompt hook, now | 0.27 s | 0.25 s | 1.1 s |
+| session-start hook, 0.4.0 → now | 2.9 s → 0.04 s | 28.1 s → 0.04 s | 286 s → 0.04 s |
+| index load in a new process, now | 0.08 s (built) | 0.08 s (snapshot) | 0.9 s (snapshot) |
+| first build from SQLite, once (writes the snapshot) | 0.1 s | 1.3 s | 11 s |
+| recall, first stage only (warm, in process) | 1.0 ms | 2.5 ms | 19 ms |
+| recall with rerank (server, warm), 0.4.0 → now | 48 → 41 ms | 62 → 42 ms | 220 → 59 ms |
+| server, next recall after another process wrote, 0.4.0 → now | 3.0 s → 0.03–0.06 s | 28.5 s → 0.06–0.10 s | 306 s → 0.22–0.31 s |
+| memory (RSS) with both models loaded, 0.4.0 → now | 320 → 320 MB | 640 → 480 MB | 3.6 → 2.1 GB |
+| snapshot on disk | – | 170 MB | 1.45 GB |
+
+The 0.4.0 figures at 1M are single runs. Most of the 1M prompt hook is now
+reading the 1.45 GB snapshot. The first stage at
+1M is mostly the cosine scan (about 1 GB of vectors per query), which is
+memory-bound; it is still well under the reranker's cost, so hippo has no
+approximate nearest-neighbour index (see the README's Known limits).
+
+Results don't change with any of this. `hippo bench` prints the same tables
+on both eval sets. On the 100k store, 184 of 199 replies are identical to
+0.4.0's. The other 15 come from ties between identical copies of a memory
+(LongMemEval repeats some turns): mostly a different copy is returned, and on
+3 queries the tied copies crowd different runners-up out of the candidate
+list. 0.4.0 broke such ties in hash-map order, so two runs of 0.4.0 itself
+differ on 19 of the 199, those 3 included. Ties now go to the oldest memory,
+the same on every run.
+
+## Benchmark
+
+`eval/dataset.json` holds 219 memories a developer's agent might save, in three
+namespaces, and 368 questions:
+
+| kind | n | what it tests |
+|---|---:|---|
+| lexical | 79 | shares obvious words with the answer |
+| paraphrase | 79 | same meaning, partial overlap |
+| zero_overlap | 71 | **no** content words in common with the answer (checked by the build script) |
+| update | 20 | a keyed fact that changed: only the latest value counts |
+| namespace | 16 | the answer is in this project; a look-alike is in another |
+| unknown | 73 | **near misses**: on topic, but the store does not hold the answer ("who is Miso's vet?" when only Miso's breed is stored) |
+| offtopic | 30 | unrelated questions an agent may send at the start of a task |
+
+The data comes from `eval/build_dataset.py`. An agent that never saw hippo's
+code wrote it, except the off-topic set, which hippo's author added.
+
+**Method.** Queries are split by position into dev (even) and test (odd).
+`hippo bench --sweep` tunes each scorer on dev and reports test. The tuning
+goal: **answer as many answerable questions as possible (answer in the top 3)
+while staying silent on at least 90% of off-topic queries.** Every scorer gets
+the same goal, so the comparison is fair.
+
+**Results on the held-out half** (Apple M3 Pro, CPU):
+
+| scorer | answered | off-topic silent | near-miss silent | zero-overlap hit@3 | recall latency (p50) |
+|---|---:|---:|---:|---:|---:|
+| **hippo (default)**: hybrid + rerank | **80%** | 93% | 8% | **40%** | ~40 ms |
+| hippo, `HIPPO_NO_RERANK=1`: hybrid only | 72% | 100% | 38% | 20% | 0.2 ms |
+| baseline: keywords only (BM25 coverage) | 67% | 100% | 43% | 6% | 0.2 ms |
+| baseline: sentence embeddings only | 62% | 100% | 32% | 11% | 0.2 ms |
+
+"Answered" means the answer is in the top 3 once the threshold lets the question
+through. `hippo bench` also checks what `recall` actually returns. With the
+shipped defaults on all 368 questions, it delivers the answer for **82%** of
+answerable questions, in **1.4 memories (about 31 tokens)** per reply on average.
+The hippo row uses the shipped defaults; the others are tuned by the sweep.
+`--name-check` changes none of these test-half figures.
+
+Run `hippo bench --sweep` for the full per-kind tables, and `hippo bench` for
+results with the shipped defaults on all 368 questions.
 
 ## Tried, measured, not shipped
 
