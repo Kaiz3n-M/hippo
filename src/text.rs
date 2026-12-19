@@ -2,8 +2,8 @@
 //! non-alphanumerics, drop stopwords, Snowball-stem.
 
 use rust_stemmers::{Algorithm, Stemmer};
-use std::collections::HashSet;
-use std::sync::OnceLock;
+use std::collections::{HashMap, HashSet};
+use std::sync::{Mutex, OnceLock};
 
 #[rustfmt::skip]
 const STOPWORDS: &[&str] = &[
@@ -33,16 +33,23 @@ fn stemmer() -> &'static Stemmer {
     S.get_or_init(|| Stemmer::create(Algorithm::English))
 }
 
-/// Content terms of `text`, stemmed, in order, with repeats.
-pub fn terms(text: &str) -> Vec<String> {
+/// Content words of `text` as (lowercase surface, stem), in order, with repeats.
+pub fn tokens(text: &str) -> Vec<(String, String)> {
     let stop = stopwords();
-    let st = stemmer();
     text.split(|c: char| !c.is_alphanumeric())
         .filter(|w| !w.is_empty())
         .map(|w| w.to_lowercase())
         .filter(|w| !stop.contains(w.as_str()))
-        .map(|w| st.stem(&w).into_owned())
+        .map(|w| {
+            let s = stem(&w);
+            (w, s)
+        })
         .collect()
+}
+
+/// Content terms of `text`, stemmed, in order, with repeats.
+pub fn terms(text: &str) -> Vec<String> {
+    tokens(text).into_iter().map(|(_, s)| s).collect()
 }
 
 /// Whether a lowercase word is too common to say anything on its own.
@@ -50,27 +57,34 @@ pub fn is_stopword(w: &str) -> bool {
     stopwords().contains(w)
 }
 
-/// Snowball stem of a lowercase word.
+/// Snowball stem of a lowercase word. Remembered: building an index stems
+/// every word of every memory, and most words come back again and again.
 pub fn stem(w: &str) -> String {
-    stemmer().stem(w).into_owned()
+    static CACHE: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(Default::default);
+    if let Some(s) = cache.lock().ok().and_then(|c| c.get(w).cloned()) {
+        return s;
+    }
+    let s = stemmer().stem(w).into_owned();
+    if let Ok(mut c) = cache.lock() {
+        if c.len() >= 200_000 {
+            c.clear();
+        }
+        c.insert(w.to_string(), s.clone());
+    }
+    s
 }
 
 /// Unique content words as (surface, stem), first occurrence kept. The
 /// surface form is what gets a word vector; the stem is for exact matching.
 pub fn words(text: &str) -> Vec<(String, String)> {
-    let stop = stopwords();
-    let st = stemmer();
+    unique(tokens(text))
+}
+
+/// Tokens with repeats of a stem dropped, first occurrence kept.
+pub fn unique(tokens: Vec<(String, String)>) -> Vec<(String, String)> {
     let mut seen = HashSet::new();
-    text.split(|c: char| !c.is_alphanumeric())
-        .filter(|w| !w.is_empty())
-        .map(|w| w.to_lowercase())
-        .filter(|w| !stop.contains(w.as_str()))
-        .map(|w| {
-            let stem = st.stem(&w).into_owned();
-            (w, stem)
-        })
-        .filter(|(_, stem)| seen.insert(stem.clone()))
-        .collect()
+    tokens.into_iter().filter(|(_, stem)| seen.insert(stem.clone())).collect()
 }
 
 /// Rough token count for LLM-side budgets (≈4 chars per token).

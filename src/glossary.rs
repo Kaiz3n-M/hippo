@@ -11,6 +11,9 @@
 /// Bump when the table changes: stored embeddings carry it and are rebuilt.
 pub const VERSION: u32 = 2;
 
+use std::collections::{HashMap, HashSet};
+use std::sync::OnceLock;
+
 #[rustfmt::skip]
 const TABLE: &[(&str, &[&str])] = &[
     ("JavaScript package manager, dependencies, install packages", &["npm", "pnpm", "yarn", "bun"]),
@@ -197,25 +200,66 @@ fn hint(found: &[&str], category: &str) -> String {
     format!("{names} {} {category}.", if found.len() == 1 { "is" } else { "are" })
 }
 
+struct Names {
+    /// Where each name sits in the table: (category, position), in table order.
+    at: HashMap<&'static str, Vec<(usize, usize)>>,
+    /// First words of names: a run of words can only be a name if it starts with one.
+    first: HashSet<&'static str>,
+    /// The most words a name has.
+    longest: usize,
+}
+
+fn names() -> &'static Names {
+    static N: OnceLock<Names> = OnceLock::new();
+    N.get_or_init(|| {
+        let mut at: HashMap<&str, Vec<(usize, usize)>> = HashMap::new();
+        for (c, (_, names)) in TABLE.iter().enumerate() {
+            for (p, n) in names.iter().enumerate() {
+                at.entry(n).or_default().push((c, p));
+            }
+        }
+        let first = at.keys().filter_map(|n| n.split(' ').next()).collect();
+        let longest = at.keys().map(|n| n.split(' ').count()).max().unwrap_or(1);
+        Names { at, first, longest }
+    })
+}
+
 /// `text` plus a hint per recognised tool, e.g.
 /// "User prefers pnpm over npm [pnpm, npm: JavaScript package manager, ...]".
 pub fn expand(text: &str) -> String {
     let toks = tokens(text);
-    let joined = format!(" {} ", toks.join(" "));
-    let present = |n: &str| joined.contains(&format!(" {n} "));
-    let unambiguous_tool =
-        TABLE.iter().flat_map(|(_, names)| names.iter()).any(|n| !AMBIGUOUS.contains(n) && present(n));
+    // A name is present when it equals a run of consecutive words. This runs
+    // on every memory when an index is built, so it looks runs up in a map
+    // rather than scanning the whole table.
+    let names = names();
+    let mut hits: Vec<(usize, usize, &str)> = Vec::new();
+    let mut found_name = |run: &str| {
+        if let Some((n, at)) = names.at.get_key_value(run) {
+            hits.extend(at.iter().map(|&(c, p)| (c, p, *n)));
+        }
+    };
+    for i in (0..toks.len()).filter(|&i| names.first.contains(toks[i].as_str())) {
+        found_name(&toks[i]);
+        for j in i + 2..=(i + names.longest).min(toks.len()) {
+            found_name(&toks[i..j].join(" "));
+        }
+    }
+    if hits.is_empty() {
+        return text.to_string();
+    }
+    hits.sort_unstable();
+    hits.dedup();
+    let unambiguous_tool = hits.iter().any(|(_, _, n)| !AMBIGUOUS.contains(n));
     let software = unambiguous_tool || toks.iter().any(|t| SOFTWARE.contains(&t.as_str()));
     let mut hints: Vec<String> = Vec::new();
-    for (category, names) in TABLE {
-        let found: Vec<&str> = names
+    for group in hits.chunk_by(|a, b| a.0 == b.0) {
+        let found: Vec<&str> = group
             .iter()
-            .copied()
-            .filter(|n| present(n))
+            .map(|&(_, _, n)| n)
             .filter(|n| software && (*n != "rest" || text.contains("REST")) || !AMBIGUOUS.contains(n))
             .collect();
         if !found.is_empty() {
-            hints.push(hint(&found, category));
+            hints.push(hint(&found, TABLE[group[0].0].0));
         }
     }
     if hints.is_empty() { text.to_string() } else { format!("{text} {}", hints.join(" ")) }
@@ -231,6 +275,60 @@ mod tests {
         assert!(expand("The shop deploys to Fly.io from main").contains("fly.io is hosting platform"));
         assert!(expand("Errors go to Sentry.").contains("error tracking"));
         assert!(expand("Written in C++ and built with CMake").contains("c++ is programming language."));
+    }
+
+    /// The original scan over the whole table, kept as the reference.
+    fn expand_by_scan(text: &str) -> String {
+        let toks = tokens(text);
+        let joined = format!(" {} ", toks.join(" "));
+        let present = |n: &str| joined.contains(&format!(" {n} "));
+        let unambiguous_tool =
+            TABLE.iter().flat_map(|(_, names)| names.iter()).any(|n| !AMBIGUOUS.contains(n) && present(n));
+        let software = unambiguous_tool || toks.iter().any(|t| SOFTWARE.contains(&t.as_str()));
+        let mut hints: Vec<String> = Vec::new();
+        for (category, names) in TABLE {
+            let found: Vec<&str> = names
+                .iter()
+                .copied()
+                .filter(|n| present(n))
+                .filter(|n| software && (*n != "rest" || text.contains("REST")) || !AMBIGUOUS.contains(n))
+                .collect();
+            if !found.is_empty() {
+                hints.push(hint(&found, category));
+            }
+        }
+        if hints.is_empty() { text.to_string() } else { format!("{text} {}", hints.join(" ")) }
+    }
+
+    #[test]
+    fn same_hints_as_a_full_scan() {
+        let mut texts: Vec<String> = Vec::new();
+        for f in ["eval/dataset.json", "eval/heldout_dataset.json"] {
+            let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(f).unwrap()).unwrap();
+            for m in v["memories"].as_array().unwrap() {
+                texts.push(m["text"].as_str().unwrap().to_string());
+            }
+            for q in v["queries"].as_array().unwrap() {
+                texts.push(q["q"].as_str().unwrap().to_string());
+            }
+        }
+        if let Ok(extra) = std::env::var("HIPPO_GLOSSARY_CHECK") {
+            let v: serde_json::Value =
+                serde_json::from_str(&std::fs::read_to_string(extra).unwrap()).unwrap();
+            for m in v["memories"].as_array().unwrap() {
+                texts.push(m["text"].as_str().unwrap().to_string());
+            }
+        }
+        texts.push(
+            "Deployed with Visual Studio Code and GitHub Actions on Google Cloud, plus go modules".into(),
+        );
+        let mut hinted = 0;
+        for t in &texts {
+            let e = expand(t);
+            assert_eq!(e, expand_by_scan(t), "{t}");
+            hinted += usize::from(e != *t);
+        }
+        assert!(hinted > 50, "{hinted}");
     }
 
     #[test]

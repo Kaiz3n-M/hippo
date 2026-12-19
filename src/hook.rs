@@ -78,10 +78,7 @@ impl Format {
 pub fn session_start(engine: &mut Engine, ns: &str) -> Result<String> {
     let mut mems: Vec<Memory> = Vec::new();
     for n in scope(ns) {
-        let all = engine.list(n, usize::MAX, None)?;
-        let (keyed, rest): (Vec<_>, Vec<_>) = all.into_iter().partition(|m| m.key.is_some());
-        mems.extend(keyed);
-        mems.extend(rest.into_iter().take(8));
+        mems.extend(engine.keyed_and_recent(n, 8)?);
     }
     if mems.is_empty() {
         return Ok(String::new());

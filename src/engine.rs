@@ -234,93 +234,209 @@ pub struct RememberOutcome {
 
 struct Doc {
     mem: Memory,
-    tf: Vec<(String, u32)>,
-    /// Unique content words, (surface, stem).
-    words: Vec<(String, String)>,
+    /// Number of terms, with repeats (BM25 length).
     len: u32,
-    emb: Vec<f32>,
     alive: bool,
 }
 
+/// Strings interned once per namespace: stems and surface words share a table.
+#[derive(Default)]
+struct Vocab {
+    ids: HashMap<String, u32>,
+    strs: Vec<String>,
+}
+
+impl Vocab {
+    fn intern(&mut self, s: &str) -> u32 {
+        if let Some(&i) = self.ids.get(s) {
+            return i;
+        }
+        let i = self.strs.len() as u32;
+        self.strs.push(s.to_string());
+        self.ids.insert(s.to_string(), i);
+        i
+    }
+
+    fn get(&self, s: &str) -> Option<u32> {
+        self.ids.get(s).copied()
+    }
+}
+
+/// No word vector for this vocabulary entry.
+const NO_VEC: u32 = u32::MAX;
+
+/// One namespace's search index. Per-document data lives in flat arrays
+/// (document `i` owns `tf[tf_at[i]..tf_at[i + 1]]`, and likewise for words and
+/// the embedding rows), so a large namespace is a few big allocations rather
+/// than millions of small ones.
 #[derive(Default)]
 struct NsIndex {
     docs: Vec<Doc>,
     by_id: HashMap<i64, usize>,
-    postings: HashMap<String, Vec<usize>>,
-    df: HashMap<String, u32>,
+    vocab: Vocab,
+    /// (term, count) per document.
+    tf: Vec<(u32, u32)>,
+    tf_at: Vec<usize>,
+    /// Unique content words per document, (surface, stem).
+    words: Vec<(u32, u32)>,
+    words_at: Vec<usize>,
+    /// Documents containing each term, by vocabulary id.
+    postings: Vec<Vec<u32>>,
+    df: Vec<u32>,
     alive: u32,
     total_len: u64,
-    /// Word vectors by surface form, shared by all docs in the namespace.
-    wvec: HashMap<String, Vec<f32>>,
+    /// Sentence embeddings, `dim` floats per document (zeros when it has none).
+    dim: usize,
+    embs: Vec<f32>,
+    has_emb: Vec<bool>,
+    /// Word vectors of surface words: row per vocabulary id, or NO_VEC.
+    wrow: Vec<u32>,
+    wvecs: Vec<f32>,
+    wdim: usize,
 }
 
 impl NsIndex {
     fn add(&mut self, mem: Memory, emb: Vec<f32>, embedder: Option<&dyn Embedder>, glossary: bool) {
+        self.insert(mem, emb, glossary);
+        if let Some(e) = embedder {
+            self.embed_words(e, self.docs.len() - 1);
+        }
+    }
+
+    /// Index a memory without word vectors for its new words (`embed_words`
+    /// adds them, for many memories at once when an index is built).
+    fn insert(&mut self, mem: Memory, emb: Vec<f32>, glossary: bool) {
         let mut indexed = if glossary { glossary::expand(&mem.text) } else { mem.text.clone() };
         if let Some(k) = &mem.key {
             indexed.push(' ');
             indexed.push_str(&k.replace(['.', '_', '-', ':', '/'], " "));
         }
-        let terms = text::terms(&indexed);
-        let words = text::words(&indexed);
-        if let Some(e) = embedder {
-            let new: Vec<String> =
-                words.iter().map(|(w, _)| w.clone()).filter(|w| !self.wvec.contains_key(w)).collect();
-            if !new.is_empty() {
-                for (w, v) in new.iter().zip(e.embed(&new)) {
-                    self.wvec.insert(w.clone(), v);
+        let tokens = text::tokens(&indexed);
+        let len = tokens.len() as u32;
+        // Term counts, and the unique words (first occurrence of each stem).
+        let mut tf: Vec<(u32, u32)> = Vec::new();
+        let mut words: Vec<(u32, u32)> = Vec::new();
+        for (w, stem) in &tokens {
+            let t = self.vocab.intern(stem);
+            match tf.iter_mut().find(|(x, _)| *x == t) {
+                Some((_, c)) => *c += 1,
+                None => {
+                    tf.push((t, 1));
+                    words.push((self.vocab.intern(w), t));
                 }
             }
         }
-        let mut counts: HashMap<String, u32> = HashMap::new();
-        for t in &terms {
-            *counts.entry(t.clone()).or_default() += 1;
+        self.grow();
+        let i = self.docs.len();
+        for &(t, _) in &tf {
+            self.postings[t as usize].push(i as u32);
+            self.df[t as usize] += 1;
         }
-        let idx = self.docs.len();
-        for t in counts.keys() {
-            self.postings.entry(t.clone()).or_default().push(idx);
-            *self.df.entry(t.clone()).or_default() += 1;
+        if self.tf_at.is_empty() {
+            self.tf_at.push(0);
+            self.words_at.push(0);
         }
+        self.tf.extend_from_slice(&tf);
+        self.tf_at.push(self.tf.len());
+        self.words.extend_from_slice(&words);
+        self.words_at.push(self.words.len());
+        if self.dim == 0 && !emb.is_empty() {
+            self.dim = emb.len();
+            self.embs = vec![0.0; self.docs.len() * self.dim];
+        }
+        let has = !emb.is_empty() && emb.len() == self.dim;
+        match has {
+            true => self.embs.extend_from_slice(&emb),
+            false => self.embs.resize(self.embs.len() + self.dim, 0.0),
+        }
+        self.has_emb.push(has);
         self.alive += 1;
-        self.total_len += terms.len() as u64;
-        self.by_id.insert(mem.id, idx);
-        self.docs.push(Doc {
-            mem,
-            tf: counts.into_iter().collect(),
-            words,
-            len: terms.len() as u32,
-            emb,
-            alive: true,
-        });
+        self.total_len += u64::from(len);
+        self.by_id.insert(mem.id, i);
+        self.docs.push(Doc { mem, len, alive: true });
+    }
+
+    /// Word vectors for the words of documents `from..` that have none yet.
+    fn embed_words(&mut self, e: &dyn Embedder, from: usize) {
+        let mut new: Vec<u32> = Vec::new();
+        for &(w, _) in &self.words[self.words_at[from]..] {
+            if self.wrow[w as usize] == NO_VEC {
+                self.wrow[w as usize] = NO_VEC - 1;
+                new.push(w);
+            }
+        }
+        for chunk in new.chunks(4096) {
+            let texts: Vec<String> = chunk.iter().map(|&w| self.vocab.strs[w as usize].clone()).collect();
+            for (&w, v) in chunk.iter().zip(e.embed(&texts)) {
+                if self.wdim == 0 {
+                    self.wdim = v.len();
+                }
+                self.wrow[w as usize] = if v.len() == self.wdim && self.wdim > 0 {
+                    self.wvecs.extend_from_slice(&v);
+                    (self.wvecs.len() / self.wdim - 1) as u32
+                } else {
+                    NO_VEC
+                };
+            }
+        }
+    }
+
+    /// Room for every vocabulary entry in the per-entry arrays.
+    fn grow(&mut self) {
+        let n = self.vocab.strs.len();
+        self.postings.resize_with(n, Vec::new);
+        self.df.resize(n, 0);
+        self.wrow.resize(n, NO_VEC);
     }
 
     fn remove(&mut self, id: i64) -> bool {
-        let Some(idx) = self.by_id.remove(&id) else {
+        let Some(i) = self.by_id.remove(&id) else {
             return false;
         };
-        let doc = &mut self.docs[idx];
+        let doc = &mut self.docs[i];
         if !doc.alive {
             return false;
         }
         doc.alive = false;
-        for (t, _) in &doc.tf {
-            if let Some(d) = self.df.get_mut(t) {
-                *d = d.saturating_sub(1);
-            }
+        let len = doc.len;
+        for &(t, _) in &self.tf[self.tf_at[i]..self.tf_at[i + 1]] {
+            self.df[t as usize] = self.df[t as usize].saturating_sub(1);
         }
         self.alive -= 1;
-        self.total_len -= doc.len as u64;
+        self.total_len -= u64::from(len);
         true
     }
 
-    fn idf(&self, term: &str) -> f32 {
+    fn idf(&self, term: Option<u32>) -> f32 {
         let n = self.alive as f32;
-        let df = *self.df.get(term).unwrap_or(&0) as f32;
+        let df = term.map_or(0, |t| self.df[t as usize]) as f32;
         (1.0 + (n - df + 0.5) / (df + 0.5)).ln()
     }
 
+    fn tf_of(&self, i: usize) -> &[(u32, u32)] {
+        &self.tf[self.tf_at[i]..self.tf_at[i + 1]]
+    }
+
+    fn words_of(&self, i: usize) -> &[(u32, u32)] {
+        &self.words[self.words_at[i]..self.words_at[i + 1]]
+    }
+
+    /// Document `i`'s sentence embedding; empty when it has none.
+    fn emb(&self, i: usize) -> &[f32] {
+        if self.has_emb[i] { &self.embs[i * self.dim..(i + 1) * self.dim] } else { &[] }
+    }
+
+    fn wvec(&self, w: u32) -> Option<&[f32]> {
+        let r = self.wrow[w as usize];
+        (r != NO_VEC).then(|| &self.wvecs[r as usize * self.wdim..(r as usize + 1) * self.wdim])
+    }
+
+    fn pos(&self, id: i64) -> Option<usize> {
+        self.by_id.get(&id).copied().filter(|&i| self.docs[i].alive)
+    }
+
     fn get(&self, id: i64) -> Option<&Doc> {
-        self.by_id.get(&id).map(|&i| &self.docs[i]).filter(|d| d.alive)
+        self.pos(id).map(|i| &self.docs[i])
     }
 }
 
@@ -528,7 +644,10 @@ impl Engine {
                     None if model.is_some() => blob.map(|b| embed::from_blob(&b)).unwrap_or_default(),
                     None => Vec::new(),
                 };
-                idx.add(mem, emb, self.embedder.as_deref(), self.params.glossary);
+                idx.insert(mem, emb, self.params.glossary);
+            }
+            if let (Some(e), false) = (&self.embedder, idx.docs.is_empty()) {
+                idx.embed_words(e.as_ref(), 0);
             }
             self.indexes.insert(ns.to_string(), idx);
         }
@@ -597,6 +716,11 @@ impl Engine {
     /// A live memory from any loaded namespace.
     fn doc(&self, id: i64) -> Option<&Doc> {
         self.indexes.values().find_map(|idx| idx.get(id))
+    }
+
+    /// A live memory's sentence embedding (empty when it has none).
+    fn emb(&self, id: i64) -> &[f32] {
+        self.indexes.values().find_map(|idx| idx.pos(id).map(|i| idx.emb(i))).unwrap_or(&[])
     }
 
     pub fn threshold(&self) -> f32 {
@@ -694,7 +818,7 @@ impl Engine {
         for i in 0..docs.len() {
             let newer = (i + 1..docs.len())
                 .filter(|&j| {
-                    let (a, b) = (&docs[i].1.emb, &docs[j].1.emb);
+                    let (a, b) = (self.emb(docs[i].1.mem.id), self.emb(docs[j].1.mem.id));
                     !a.is_empty() && a.len() == b.len() && embed::dot(a, b) >= NEAR_DUPLICATE
                 })
                 .max_by_key(|&j| docs[j].1.mem.id);
@@ -736,12 +860,15 @@ impl Engine {
         // Exact restatement of a live memory (same key, same content words in
         // the same order, so "Alice reports to Bob" is not "Bob reports to
         // Alice"): keep one copy.
-        let dup = idx.docs.iter().find(|d| {
+        let sig: Option<Vec<u32>> = sig.iter().map(|s| idx.vocab.get(s)).collect();
+        let dup = idx.docs.iter().enumerate().find(|&(i, d)| {
             d.alive
                 && d.mem.key.as_deref() == key
-                && (key.is_none() && d.words.iter().map(|(_, s)| s).eq(sig.iter())
+                && (key.is_none()
+                    && sig.as_ref().is_some_and(|sig| idx.words_of(i).iter().map(|(_, s)| s).eq(sig))
                     || key.is_some() && d.mem.text == text_in)
         });
+        let dup = dup.map(|(_, d)| d);
         if let Some(d) = dup {
             return Ok(RememberOutcome { id: d.mem.id, duplicate_of: Some(d.mem.id), ..Default::default() });
         }
@@ -838,17 +965,47 @@ impl Engine {
     }
 
     /// Most recent live memories, optionally under a key prefix.
+    /// Read from SQLite, not the search index: listing a large namespace
+    /// (the session-start brief, `hippo list`) must not tokenise all of it.
     pub fn list(&mut self, ns: &str, limit: usize, key_prefix: Option<&str>) -> Result<Vec<Memory>> {
-        let idx = self.index(ns)?;
-        let mut v: Vec<Memory> = idx
-            .docs
-            .iter()
-            .filter(|d| d.alive)
-            .filter(|d| key_prefix.is_none_or(|p| d.mem.key.as_deref().is_some_and(|k| k.starts_with(p))))
-            .map(|d| d.mem.clone())
-            .collect();
-        v.sort_by_key(|m| std::cmp::Reverse(m.id));
-        v.truncate(limit);
+        self.select_memories(
+            "SELECT id, text, key, tags, created_at FROM memories
+             WHERE namespace = ?1 AND superseded_by IS NULL
+               AND (?2 IS NULL OR substr(key, 1, length(?2)) = ?2)
+             ORDER BY id DESC LIMIT ?3",
+            params![ns, key_prefix, i64::try_from(limit).unwrap_or(-1)],
+        )
+    }
+
+    /// Every live keyed memory, then the `recent` newest unkeyed ones, each
+    /// newest first: what the session-start brief shows.
+    pub fn keyed_and_recent(&mut self, ns: &str, recent: usize) -> Result<Vec<Memory>> {
+        let mut v = self.select_memories(
+            "SELECT id, text, key, tags, created_at FROM memories
+             WHERE namespace = ?1 AND superseded_by IS NULL AND key IS NOT NULL ORDER BY id DESC",
+            params![ns],
+        )?;
+        v.extend(self.select_memories(
+            "SELECT id, text, key, tags, created_at FROM memories
+             WHERE namespace = ?1 AND superseded_by IS NULL AND key IS NULL ORDER BY id DESC LIMIT ?2",
+            params![ns, i64::try_from(recent).unwrap_or(-1)],
+        )?);
+        Ok(v)
+    }
+
+    fn select_memories(&self, sql: &str, args: impl rusqlite::Params) -> Result<Vec<Memory>> {
+        let mut stmt = self.conn.prepare_cached(sql)?;
+        let v = stmt
+            .query_map(args, |r| {
+                Ok(Memory {
+                    id: r.get(0)?,
+                    text: r.get(1)?,
+                    key: r.get(2)?,
+                    tags: split_tags(&r.get::<_, String>(3)?),
+                    created_at: r.get(4)?,
+                })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
         Ok(v)
     }
 
@@ -877,13 +1034,13 @@ impl Engine {
         let mut mems: Vec<&Memory> = Vec::new();
         for ns in &load {
             let Some(idx) = self.indexes.get(*ns) else { continue };
-            for d in idx.docs.iter().filter(|d| d.alive) {
+            for (i, d) in idx.docs.iter().enumerate().filter(|(_, d)| d.alive) {
                 items.push(tidy::Item {
                     id: d.mem.id,
                     ns,
                     created_at: d.mem.created_at,
                     key: d.mem.key.as_deref(),
-                    emb: &d.emb,
+                    emb: idx.emb(i),
                     fact: tidy::Fact::parse(&d.mem.text),
                 });
                 mems.push(&d.mem);
@@ -1030,44 +1187,43 @@ fn score_candidates_where(
     per_side: usize,
     keep: &dyn Fn(&Memory) -> bool,
 ) -> Vec<Candidate> {
-    let qterms: Vec<String> = q.words.iter().map(|(_, s)| s.clone()).collect();
-    let qterms = &qterms[..];
+    // Query terms by vocabulary id; a term no memory has matches nothing.
+    let qterms: Vec<Option<u32>> = q.words.iter().map(|(_, s)| idx.vocab.get(s)).collect();
     let qemb = &q.emb[..];
     let n = idx.alive.max(1) as f32;
     let avg_len = (idx.total_len as f32 / n).max(1.0);
-    let idfs: Vec<f32> = qterms.iter().map(|t| idx.idf(t)).collect();
+    let idfs: Vec<f32> = qterms.iter().map(|&t| idx.idf(t)).collect();
     let idf_total: f32 = idfs.iter().sum();
+    let id_of = |i: usize| idx.docs[i].mem.id;
 
     // Lexical side: BM25 over the inverted index.
     let mut bm25: HashMap<usize, f32> = HashMap::new();
-    for (t, &idf) in qterms.iter().zip(&idfs) {
-        for &d in idx.postings.get(t).map(Vec::as_slice).unwrap_or(&[]) {
+    for (&t, &idf) in qterms.iter().zip(&idfs) {
+        let Some(t) = t else { continue };
+        for &d in &idx.postings[t as usize] {
+            let d = d as usize;
             let doc = &idx.docs[d];
             if !doc.alive || !keep(&doc.mem) {
                 continue;
             }
-            let tf = doc.tf.iter().find(|(x, _)| x == t).map(|(_, c)| *c).unwrap_or(0) as f32;
+            let tf = idx.tf_of(d).iter().find(|(x, _)| *x == t).map_or(0, |(_, c)| *c) as f32;
             let norm = tf * 2.2 / (tf + 1.2 * (0.25 + 0.75 * doc.len as f32 / avg_len));
             *bm25.entry(d).or_default() += idf * norm;
         }
     }
-    let bm25_of = bm25.clone();
-    let mut lex: Vec<(usize, f32)> = bm25.into_iter().collect();
-    lex.sort_by(|a, b| b.1.total_cmp(&a.1));
-    lex.truncate(per_side);
+    let lex = best(bm25.iter().map(|(&d, &s)| (d, s)).collect(), per_side, id_of);
 
     // Semantic side: cosine against every live vector (they are normalised).
     let mut sem: Vec<(usize, f32)> = Vec::new();
-    if !qemb.is_empty() {
-        sem = idx
-            .docs
-            .iter()
+    if !qemb.is_empty() && qemb.len() == idx.dim {
+        let scored = idx
+            .embs
+            .chunks_exact(idx.dim)
             .enumerate()
-            .filter(|(_, d)| d.alive && d.emb.len() == qemb.len() && keep(&d.mem))
-            .map(|(i, d)| (i, embed::dot(qemb, &d.emb)))
+            .filter(|&(i, _)| idx.has_emb[i] && idx.docs[i].alive && keep(&idx.docs[i].mem))
+            .map(|(i, e)| (i, embed::dot(qemb, e)))
             .collect();
-        sem.sort_by(|a, b| b.1.total_cmp(&a.1));
-        sem.truncate(per_side);
+        sem = best(scored, per_side, id_of);
     }
 
     let mut seen = HashSet::new();
@@ -1076,29 +1232,26 @@ fn score_candidates_where(
         .filter(|(i, _)| seen.insert(*i))
         .map(|&(i, _)| {
             let doc = &idx.docs[i];
-            let matched: f32 = qterms
-                .iter()
-                .zip(&idfs)
-                .filter(|(t, _)| doc.tf.iter().any(|(x, _)| x == *t))
-                .map(|(_, idf)| idf)
-                .sum();
+            let tf = idx.tf_of(i);
+            let words = idx.words_of(i);
+            let has = |t: Option<u32>| t.is_some_and(|t| tf.iter().any(|(x, _)| *x == t));
+            let matched: f32 = qterms.iter().zip(&idfs).filter(|(t, _)| has(**t)).map(|(_, idf)| idf).sum();
             let cov = if idf_total > 0.0 { matched / idf_total } else { 0.0 };
-            let cos =
-                if qemb.is_empty() || doc.emb.len() != qemb.len() { 0.0 } else { embed::dot(qemb, &doc.emb) };
+            let emb = idx.emb(i);
+            let cos = if qemb.is_empty() || emb.len() != qemb.len() { 0.0 } else { embed::dot(qemb, emb) };
             // Per query word: 1 if the memory has it (stemmed), else the best
             // word-vector similarity to any of the memory's words.
-            let align: Vec<f32> = q
-                .words
+            let align: Vec<f32> = qterms
                 .iter()
                 .enumerate()
-                .map(|(i, (_, stem))| {
-                    if doc.words.iter().any(|(_, s)| s == stem) {
+                .map(|(j, stem)| {
+                    if stem.is_some_and(|stem| words.iter().any(|(_, s)| *s == stem)) {
                         return 1.0;
                     }
-                    let Some(qv) = q.wvecs.get(i) else { return 0.0 };
-                    doc.words
+                    let Some(qv) = q.wvecs.get(j) else { return 0.0 };
+                    words
                         .iter()
-                        .filter_map(|(w, _)| idx.wvec.get(w))
+                        .filter_map(|&(w, _)| idx.wvec(w))
                         .map(|v| embed::dot(qv, v))
                         .fold(0.0f32, f32::max)
                 })
@@ -1110,10 +1263,22 @@ fn score_candidates_where(
             };
             let weakest = align.iter().copied().reduce(f32::min).unwrap_or(0.0);
             let named = align.iter().zip(&q.named).filter(|(_, n)| **n).map(|(a, _)| *a).collect();
-            let bm25 = bm25_of.get(&i).copied().unwrap_or(0.0);
+            let bm25 = bm25.get(&i).copied().unwrap_or(0.0);
             Candidate { id: doc.mem.id, cos, cov, soft, weakest, bm25, rr: None, named }
         })
         .collect()
+}
+
+/// The `k` best (document, score) pairs, best first; equal scores go to the
+/// older memory. Partial selection: a large namespace is never fully sorted.
+fn best(mut v: Vec<(usize, f32)>, k: usize, id_of: impl Fn(usize) -> i64) -> Vec<(usize, f32)> {
+    let order = |a: &(usize, f32), b: &(usize, f32)| b.1.total_cmp(&a.1).then(id_of(a.0).cmp(&id_of(b.0)));
+    if v.len() > k && k > 0 {
+        v.select_nth_unstable_by(k - 1, order);
+    }
+    v.truncate(k);
+    v.sort_by(order);
+    v
 }
 
 fn split_tags(s: &str) -> Vec<String> {
