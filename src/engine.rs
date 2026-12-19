@@ -5,6 +5,7 @@
 use crate::embed::{self, Embedder};
 use crate::rerank::Reranker;
 use crate::text;
+use crate::when;
 use anyhow::{Result, bail};
 use rusqlite::{Connection, OptionalExtension, params};
 use std::collections::{HashMap, HashSet};
@@ -41,6 +42,9 @@ pub struct Params {
     pub margin_lex: f32,
     /// Score above which a new memory is reported as similar to an old one.
     pub similar: f32,
+    /// Read relative time in questions ("last week") as a window on when
+    /// memories were saved. Benchmarks without real timestamps turn it off.
+    pub time_aware: bool,
 }
 
 impl Default for Params {
@@ -59,6 +63,7 @@ impl Default for Params {
             margin_rr: 6.0,
             margin_lex: 0.25,
             similar: 2.0,
+            time_aware: true,
         }
     }
 }
@@ -121,6 +126,14 @@ pub fn score_as(p: &Params, s: Scorer, c: &Candidate) -> f32 {
 }
 
 /// Sentence similarity above which two results count as versions of one fact.
+/// Stems of words that carry no topic in a question about a time window:
+/// "what did we decide / discuss / say ...".
+const GENERIC: &[&str] = &[
+    "decid", "discuss", "talk", "say", "said", "tell", "told", "do", "did", "done", "work", "learn",
+    "rememb", "save", "note", "agre", "chang", "happen", "mention", "ask", "plan", "new", "anyth", "someth",
+    "everyth", "stuff", "thing", "store", "kept", "keep",
+];
+
 const NEAR_DUPLICATE: f32 = 0.8;
 
 /// Number of answerability features; see `gate_features`.
@@ -468,10 +481,68 @@ impl Engine {
     /// Up to `k` memories that answer `query`, or none when nothing clears
     /// the abstention threshold.
     pub fn recall(&mut self, nss: &[&str], query: &str, k: usize) -> Result<Vec<Hit>> {
-        let mut cands = self.candidates(nss, query)?;
+        if let Some((window, rest)) = when::parse(query, now()).filter(|_| self.params.time_aware) {
+            return self.recall_window(nss, &rest, window, k);
+        }
+        let cands = self.candidates(nss, query)?;
+        self.select(cands, k, true)
+    }
+
+    /// Recall restricted to memories saved in `window`. A question that is
+    /// only about time ("what did we decide last week?") lists what was saved
+    /// then, best matches first; one with a topic still has to clear the
+    /// threshold, so a prompt that merely mentions a date stays quiet.
+    fn recall_window(
+        &mut self,
+        nss: &[&str],
+        rest: &str,
+        window: when::Window,
+        k: usize,
+    ) -> Result<Vec<Hit>> {
+        let generic = text::terms(rest).iter().all(|t| GENERIC.iter().any(|g| t.starts_with(g)));
+        for ns in nss {
+            self.index(ns)?;
+        }
+        let in_window: Vec<i64> = nss
+            .iter()
+            .filter_map(|ns| self.indexes.get(*ns))
+            .flat_map(|idx| idx.docs.iter())
+            .filter(|d| d.alive && window.contains(d.mem.created_at))
+            .map(|d| d.mem.id)
+            .collect();
+        if in_window.is_empty() {
+            return Ok(vec![]);
+        }
+        let mut cands: Vec<Candidate> = if rest.trim().is_empty() {
+            vec![]
+        } else {
+            self.candidates(nss, rest)?.into_iter().filter(|c| in_window.contains(&c.id)).collect()
+        };
+        if !generic {
+            return self.select(cands, k, true);
+        }
+        // Memories in the window that the search did not rank come last, newest first.
+        let ranked: Vec<i64> = cands.iter().map(|c| c.id).collect();
+        let mut rest_ids: Vec<i64> = in_window.into_iter().filter(|id| !ranked.contains(id)).collect();
+        rest_ids.sort_unstable_by(|a, b| b.cmp(a));
         let p = self.params;
         let scorer = self.scorer();
-        let tau = self.threshold();
+        cands.sort_by(|a, b| score_as(&p, scorer, b).total_cmp(&score_as(&p, scorer, a)));
+        let hits = cands
+            .iter()
+            .map(|c| (score_as(&p, scorer, c), c.id))
+            .chain(rest_ids.into_iter().map(|id| (f32::NEG_INFINITY, id)))
+            .take(k)
+            .filter_map(|(score, id)| self.doc(id).map(|d| Hit { memory: d.mem.clone(), score }))
+            .collect();
+        Ok(hits)
+    }
+
+    /// Threshold, margin and k over scored candidates; newer near-duplicates first.
+    fn select(&self, mut cands: Vec<Candidate>, k: usize, threshold: bool) -> Result<Vec<Hit>> {
+        let p = self.params;
+        let scorer = self.scorer();
+        let tau = if threshold { self.threshold() } else { f32::NEG_INFINITY };
         let mut scored: Vec<(f32, i64)> = cands.drain(..).map(|c| (score_as(&p, scorer, &c), c.id)).collect();
         scored.sort_by(|a, b| b.0.total_cmp(&a.0));
         let Some(&(top, _)) = scored.first() else {
@@ -884,6 +955,22 @@ mod tests {
         let hits = e.recall(&["shop", "global"], "deploys Fly.io", 5).unwrap();
         assert!(hits[0].memory.text.contains("Fly.io"));
         assert!(e.recall(&["shop", "global"], "Netlify hosted blog", 5).unwrap().is_empty());
+    }
+
+    #[test]
+    fn time_questions_search_their_window() {
+        let mut e = eng();
+        let day = 86_400;
+        let old = e.remember("d", "We decided to drop the GraphQL gateway", None, &[], None).unwrap().id;
+        e.set_created_at("d", old, now() - 40 * day).unwrap();
+        let recent = e.remember("d", "We decided to ship the beta on Fridays", None, &[], None).unwrap().id;
+        e.set_created_at("d", recent, now() - 2 * day).unwrap();
+        let ids = |hits: Vec<Hit>| hits.into_iter().map(|h| h.memory.id).collect::<Vec<_>>();
+        assert_eq!(ids(e.recall(&["d"], "what did we decide recently?", 5).unwrap()), [recent]);
+        assert_eq!(ids(e.recall(&["d"], "what did we decide 40 days ago", 5).unwrap()), [old]);
+        // A topic plus a time still has to match the topic.
+        assert!(e.recall(&["d"], "the kubernetes ingress broke recently", 5).unwrap().is_empty());
+        assert!(e.recall(&["d"], "what did we decide yesterday", 5).unwrap().is_empty());
     }
 
     #[test]

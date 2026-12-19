@@ -8,6 +8,7 @@ mod rerank;
 mod setup;
 mod text;
 mod transfer;
+mod when;
 
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
@@ -260,7 +261,10 @@ async fn main() -> Result<()> {
             && (cli.no_rerank || embed::is_available(&cli.reranker, &cache)));
     let (embedder, reranker) = if defer { (None, None) } else { (load_embedder(&cli), load_reranker(&cli)) };
     if let Cmd::Bench { dataset, sweep, failures } = &cli.cmd {
-        let engine = Engine::in_memory(embedder)?.with_reranker(reranker).with_threshold(cli.threshold);
+        let mut engine = Engine::in_memory(embedder)?.with_reranker(reranker).with_threshold(cli.threshold);
+        // Benchmark memories are all stored "now": a time window would only
+        // measure the missing timestamps.
+        engine.params.time_aware = false;
         return bench::run(dataset, engine, *sweep, *failures);
     }
     let mut engine =

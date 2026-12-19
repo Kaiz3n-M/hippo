@@ -154,6 +154,21 @@ hippo list
 hippo stats
 ```
 
+### Questions about time
+
+hippo reads relative time in a question as a window on when memories were
+saved: *yesterday*, *last week*, *this month*, *last Friday*, *3 days ago*, *in
+the past 2 weeks*, *recently*.
+
+- **A question only about time** ("what did we decide last week?") lists what
+  was saved in that window, best matches first.
+- **A question with a topic** ("what broke in the deploy last week?") searches
+  the window, and the usual threshold still applies. A prompt that just mentions
+  a date doesn't pull in everything from that week.
+
+Days are UTC, padded by a few hours either side. The benchmarks below run with
+this turned off: their memories carry no real timestamps.
+
 ### Backup, move, migrate
 
 ```sh
@@ -382,7 +397,7 @@ python3 eval/build_dataset.py       # regenerate the dataset (asserts its own ru
 - LongMemEval_M and LoCoMo results
 - int8 reranker, to bring reranked recall under 30 ms
 - approximate nearest-neighbour index for 100k+ memories
-- time-aware questions ("what did I decide last week?")
+- LongMemEval with its real session dates, to measure time-aware recall
 - an HTTP transport
 - hooks for more agents (Cursor, Gemini CLI) as their hook APIs allow
 
