@@ -48,6 +48,8 @@ answers without it.
 - **~30 tokens** per answer on average, instead of thousands for a pasted history.
 - **92%:** on the public [LongMemEval](https://github.com/xiaowu0162/LongMemEval) benchmark, hippo returns the evidence for 92% of questions, without ever being tuned on it, and beats BM25 on every ranking metric.
 - **Finds answers by meaning:** "what car do I own?" finds "User drives a Tesla Model 3".
+- **Automatic in Claude Code:** one command sets up hooks that recall on every prompt and keep what you state, still with zero LLM calls. Nothing is added when nothing applies.
+- **Project and personal memory:** each repo gets its own memories, and facts about you follow you everywhere.
 - **Facts can change:** store a fact under a key like `user.city` and the new value replaces the old one.
 - **~50 ms** per recall with the reranker on short facts (~160 ms on long chat messages), or about 1 ms without it.
 
@@ -66,13 +68,16 @@ set `HIPPO_NO_MODEL=1` and hippo runs on keyword search alone.
 
 **2. Connect your agent**
 
-Claude Code:
+Claude Code, in one command:
 
 ```sh
-claude mcp add hippo -- hippo serve
-# one memory namespace per project:
-claude mcp add hippo -e HIPPO_NAMESPACE=my-project -- hippo serve
+hippo setup claude-code            # --dry-run to preview, --remove to undo
 ```
+
+This downloads the models, registers the MCP server for all your projects,
+and adds two [hooks](#automatic-memory-in-claude-code) to
+`~/.claude/settings.json`. It keeps a backup and leaves your other hooks alone.
+Use `--no-hooks` if you only want the MCP tools.
 
 Claude Desktop (`claude_desktop_config.json`), Cursor (`~/.cursor/mcp.json`) and
 Gemini CLI (`~/.gemini/settings.json`) all use the same entry:
@@ -87,21 +92,55 @@ Gemini CLI (`~/.gemini/settings.json`) all use the same entry:
 
 **3. Try it**
 
-Start a new session and tell your agent something worth keeping: *"Remember
-that I prefer pnpm over npm."* In a later session, ask it which package manager
-to use. To see what's stored, use the same binary from your shell:
+Start a new session and mention something worth keeping: *"I prefer pnpm over
+npm."* In a later session, in any project, ask it to add a dependency. To see
+what's stored, use the same binary from your shell:
 
 ```sh
-hippo list
+hippo list                 # this project's memories
+hippo -n global list       # facts about you, shared by every project
 hippo recall "package manager" --scores
 ```
+
+## Automatic memory in Claude Code
+
+MCP tools only help when the agent remembers to call them, and agents
+under-save. `hippo setup claude-code` adds two hooks so memory works without
+being asked, and still without an LLM:
+
+- **On every prompt**, hippo recalls from this project and your global memories,
+  and adds anything relevant to Claude's context, under 1,000 characters.
+  Because hippo [abstains](#benchmark) when nothing applies, most prompts add
+  nothing. A memory layer that always returns its nearest matches would put
+  noise into every turn.
+- **From what you type**, it keeps durable statements: preferences and facts
+  about you (*"I prefer pnpm"*, *"my editor is Helix"*) go to your global
+  memory, and project conventions (*"we deploy to Fly.io from main"*, *"never
+  push to main"*) go to the project. Anything you ask it to keep (*"remember
+  that the staging DB is on port 5433"*) is always kept.
+- **At session start**, it adds a short brief of the project's keyed and recent
+  memories.
+
+Capture uses rules, not a model, and leans hard toward precision: a missed fact
+costs nothing, while a wrong one is noise in every later session. It skips
+questions, requests, hedges ("I think"), feedback on the current output ("I like
+the slides"), anything that only makes sense in context ("it", "this", "that")
+and pasted text. We checked the rules against 2,625 real Claude Code prompts.
+The first version would have saved about 390 sentences, nearly all of them
+noise; the shipped version saves one, a genuine project decision. Auto-saved
+memories are tagged `#auto`, so `hippo list` shows them and `hippo forget <id>`
+removes one.
+
+Both hooks finish in about 100 ms, and they never block a prompt: if anything
+goes wrong, they print nothing. Memories saved by a hook or from the shell show
+up in a running server straight away.
 
 ## Tools
 
 | tool | what it does | reply |
 |---|---|---|
-| `remember(text, key?, replaces?, tags?, namespace?)` | Stores a fact. A known `key` replaces the old value. Exact restatements are not stored twice. | `saved #42`, plus any near-duplicate memories so the agent can replace one |
-| `recall(query, k?, budget?, namespace?)` | Up to `k` relevant memories within an approximate token budget | one line per memory, or `no memory` |
+| `remember(text, key?, replaces?, tags?, scope?, namespace?)` | Stores a fact in this project, or with `scope: "global"` in the user's global memory. A known `key` replaces the old value. Exact restatements are not stored twice. | `saved #42`, plus any near-duplicate memories so the agent can replace one |
+| `recall(query, k?, budget?, namespace?)` | Up to `k` relevant memories from this project and global memory, within an approximate token budget | one line per memory, or `no memory` |
 | `forget(id? \| key?, namespace?)` | Deletes a memory, or a key with its history | `forgot #42` |
 | `list(limit?, key_prefix?, namespace?)` | Most recent memories | one line per memory |
 
@@ -271,6 +310,12 @@ comparison that matters.
   mentioned, but hippo doesn't abstain. LongMemEval shows the same: hippo stays
   silent on only 3 of its 30 abstention questions. Catching these reliably needs
   reading comprehension that a 22M-parameter classifier doesn't have.
+- **Automatic capture is deliberately narrow.** It keeps plain statements and
+  explicit "remember that…" requests, and misses facts that come up indirectly in
+  a conversation. Automatic recall uses the same threshold as the tool, so a
+  prompt that shares no words with the memory it needs ("how do we ship this?"
+  against "we deploy to Fly.io") usually gets nothing. The agent can still call
+  `recall` itself.
 - **Our own dataset is small and synthetic** (368 questions, written by a model).
   LongMemEval is the external check.
 - **Search is exhaustive.** Brute-force cosine over each namespace is
@@ -301,7 +346,7 @@ Each of these was measured on the held-out half and left out:
 |---|---|---|
 | `HIPPO_DB` / `--db` | `~/.hippo/memory.db` | SQLite file |
 | `HIPPO_HOME` | `~/.hippo` | models and default database |
-| `HIPPO_NAMESPACE` / `-n` | `default` | namespace when a call names none |
+| `HIPPO_NAMESPACE` / `-n` | `auto` | project namespace: `auto` uses the enclosing git repository's name (`default` outside one). Recall also searches `global` |
 | `HIPPO_MODEL` / `--model` | `minishlab/potion-base-8M` | Model2Vec repo id or local folder |
 | `HIPPO_RERANKER` / `--reranker` | `cross-encoder/ms-marco-MiniLM-L6-v2` | BERT cross-encoder repo id or local folder |
 | `HIPPO_NO_RERANK=1` | off | hybrid only: recall in about 1 ms instead of 50 to 150, somewhat lower quality |
@@ -325,6 +370,7 @@ python3 eval/build_dataset.py       # regenerate the dataset (asserts its own ru
 - approximate nearest-neighbour index for 100k+ memories
 - time-aware questions ("what did I decide last week?")
 - import and export (JSONL), and an HTTP transport
+- hooks for more agents (Cursor, Gemini CLI) as their hook APIs allow
 
 ## Contributing
 
