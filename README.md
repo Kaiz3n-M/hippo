@@ -73,7 +73,7 @@ recall(query)                   ▼
 ## Install
 
 ```sh
-cargo install --git https://github.com/<you>/hippo
+cargo install --git https://github.com/Kaiz3n-M/hippo
 ```
 
 or download a binary from the Releases page. The first run downloads about

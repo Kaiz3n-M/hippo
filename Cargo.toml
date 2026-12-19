@@ -5,6 +5,7 @@ edition = "2024"
 description = "Local long-term memory for AI agents over MCP. CPU only, no LLM calls, one binary."
 license = "MIT"
 readme = "README.md"
+repository = "https://github.com/Kaiz3n-M/hippo"
 keywords = ["mcp", "memory", "agents", "embeddings", "llm"]
 categories = ["command-line-utilities", "text-processing"]
 
