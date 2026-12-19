@@ -130,6 +130,11 @@ pub fn score_as(p: &Params, s: Scorer, c: &Candidate) -> f32 {
 }
 
 /// Sentence similarity above which two results count as versions of one fact.
+/// Whether a question, once its time phrase is removed, names no topic.
+fn is_generic(rest: &str) -> bool {
+    text::terms(rest).iter().all(|t| GENERIC.iter().any(|g| t.starts_with(g)))
+}
+
 /// Stems of words that carry no topic in a question about a time window:
 /// "what did we decide / discuss / say ...".
 const GENERIC: &[&str] = &[
@@ -448,6 +453,17 @@ impl Engine {
 
     /// Every plausible match with its raw score components, unordered.
     pub fn candidates(&mut self, nss: &[&str], query: &str) -> Result<Vec<Candidate>> {
+        self.candidates_where(nss, query, |_| true)
+    }
+
+    /// Candidates restricted to memories that pass `keep`, filtered before
+    /// reranking so the cross-encoder spends its budget on eligible ones.
+    pub fn candidates_where(
+        &mut self,
+        nss: &[&str],
+        query: &str,
+        keep: impl Fn(&Memory) -> bool,
+    ) -> Result<Vec<Candidate>> {
         let q = self.query(query);
         let p = self.params;
         let reranker = if self.embedder.is_some() { self.reranker.clone() } else { None };
@@ -457,7 +473,7 @@ impl Engine {
         let mut cands: Vec<Candidate> = Vec::new();
         for ns in nss {
             if let Some(idx) = self.indexes.get(*ns) {
-                cands.extend(score_candidates(idx, &q, 50));
+                cands.extend(score_candidates_where(idx, &q, 50, &keep));
             }
         }
         if let Some(r) = reranker {
@@ -486,17 +502,24 @@ impl Engine {
     /// the abstention threshold.
     pub fn recall(&mut self, nss: &[&str], query: &str, k: usize) -> Result<Vec<Hit>> {
         let clock = self.params.clock.unwrap_or_else(now);
-        if let Some((window, rest)) = when::parse(query, clock).filter(|_| self.params.time_aware) {
+        let Some((window, rest)) = when::parse(query, clock).filter(|_| self.params.time_aware) else {
+            let cands = self.candidates(nss, query)?;
+            return self.select(cands, k, true);
+        };
+        if is_generic(&rest) {
             return self.recall_window(nss, &rest, window, k);
         }
+        // A topic plus a time: the topic decides (a hard window loses answers
+        // that were said earlier than the question implies; see the
+        // LongMemEval results in the README), and the window only orders.
         let cands = self.candidates(nss, query)?;
-        self.select(cands, k, true)
+        let mut hits = self.select(cands, k, true)?;
+        hits.sort_by_key(|h| !window.contains(h.memory.created_at));
+        Ok(hits)
     }
 
-    /// Recall restricted to memories saved in `window`. A question that is
-    /// only about time ("what did we decide last week?") lists what was saved
-    /// then, best matches first; one with a topic still has to clear the
-    /// threshold, so a prompt that merely mentions a date stays quiet.
+    /// A question only about time ("what did we decide last week?"): what was
+    /// saved in `window`, best matches first.
     fn recall_window(
         &mut self,
         nss: &[&str],
@@ -504,7 +527,6 @@ impl Engine {
         window: when::Window,
         k: usize,
     ) -> Result<Vec<Hit>> {
-        let generic = text::terms(rest).iter().all(|t| GENERIC.iter().any(|g| t.starts_with(g)));
         for ns in nss {
             self.index(ns)?;
         }
@@ -521,11 +543,8 @@ impl Engine {
         let mut cands: Vec<Candidate> = if rest.trim().is_empty() {
             vec![]
         } else {
-            self.candidates(nss, rest)?.into_iter().filter(|c| in_window.contains(&c.id)).collect()
+            self.candidates_where(nss, rest, |m| window.contains(m.created_at))?
         };
-        if !generic {
-            return self.select(cands, k, true);
-        }
         // Memories in the window that the search did not rank come last, newest first.
         let ranked: Vec<i64> = cands.iter().map(|c| c.id).collect();
         let mut rest_ids: Vec<i64> = in_window.into_iter().filter(|id| !ranked.contains(id)).collect();
@@ -752,6 +771,17 @@ struct Query {
 }
 
 fn score_candidates(idx: &NsIndex, q: &Query, per_side: usize) -> Vec<Candidate> {
+    score_candidates_where(idx, q, per_side, &|_| true)
+}
+
+/// First stage over the memories that pass `keep` (applied before the
+/// per-side cut, so a filter never empties a list the others would fill).
+fn score_candidates_where(
+    idx: &NsIndex,
+    q: &Query,
+    per_side: usize,
+    keep: &dyn Fn(&Memory) -> bool,
+) -> Vec<Candidate> {
     let qterms: Vec<String> = q.words.iter().map(|(_, s)| s.clone()).collect();
     let qterms = &qterms[..];
     let qemb = &q.emb[..];
@@ -765,7 +795,7 @@ fn score_candidates(idx: &NsIndex, q: &Query, per_side: usize) -> Vec<Candidate>
     for (t, &idf) in qterms.iter().zip(&idfs) {
         for &d in idx.postings.get(t).map(Vec::as_slice).unwrap_or(&[]) {
             let doc = &idx.docs[d];
-            if !doc.alive {
+            if !doc.alive || !keep(&doc.mem) {
                 continue;
             }
             let tf = doc.tf.iter().find(|(x, _)| x == t).map(|(_, c)| *c).unwrap_or(0) as f32;
@@ -785,7 +815,7 @@ fn score_candidates(idx: &NsIndex, q: &Query, per_side: usize) -> Vec<Candidate>
             .docs
             .iter()
             .enumerate()
-            .filter(|(_, d)| d.alive && d.emb.len() == qemb.len())
+            .filter(|(_, d)| d.alive && d.emb.len() == qemb.len() && keep(&d.mem))
             .map(|(i, d)| (i, embed::dot(qemb, &d.emb)))
             .collect();
         sem.sort_by(|a, b| b.1.total_cmp(&a.1));

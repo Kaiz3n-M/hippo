@@ -544,19 +544,22 @@ fn time_aware(engine: &mut Engine, queries: &[DQuery], prepared: &[Prepared]) ->
     let mut rows = Vec::new();
     for on in [false, true] {
         engine.params.time_aware = on;
-        let (mut n, mut got, mut answered) = (0u32, 0u32, 0u32);
+        let (mut n, mut got, mut answered, mut inside) = (0u32, 0u32, 0u32, 0u32);
         for (q, pq) in queries.iter().zip(prepared) {
             let (Some(now), false) = (q.now, pq.expected.is_empty()) else { continue };
             if crate::when::parse(&q.q, now).is_none() {
                 continue;
             }
             engine.params.clock = Some(now);
+            let (w, _) = crate::when::parse(&q.q, now).unwrap();
+            let all = engine.list(&q.namespace, usize::MAX, None)?;
+            inside += u32::from(all.iter().any(|m| pq.expected.contains(&m.id) && w.contains(m.created_at)));
             let hits = engine.recall(&[&q.namespace], &q.q, 5)?;
             n += 1;
             answered += u32::from(!hits.is_empty());
             got += u32::from(hits.iter().any(|h| pq.expected.contains(&h.memory.id)));
         }
-        rows.push((on, n, got, answered));
+        rows.push((on, n, got, answered, inside));
     }
     engine.params.time_aware = false;
     engine.params.clock = None;
@@ -564,12 +567,14 @@ fn time_aware(engine: &mut Engine, queries: &[DQuery], prepared: &[Prepared]) ->
         "\ntime-aware recall, on the {} answerable questions with a time phrase (now = question date):",
         rows[0].1
     );
-    for (on, n, got, answered) in rows {
+    let pct = |x: u32, n: u32| 100.0 * f64::from(x) / f64::from(n.max(1));
+    for (on, n, got, answered, inside) in rows {
         println!(
-            "  {:<4} delivered {:>5.1}%  answered {:>5.1}%",
+            "  {:<4} delivered {:>5.1}%  answered {:>5.1}%  (evidence inside the parsed window: {:.1}%)",
             if on { "on" } else { "off" },
-            100.0 * f64::from(got) / f64::from(n.max(1)),
-            100.0 * f64::from(answered) / f64::from(n.max(1))
+            pct(got, n),
+            pct(answered, n),
+            pct(inside, n)
         );
     }
     Ok(())

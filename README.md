@@ -166,12 +166,19 @@ the past 2 weeks*, *recently*.
 
 - **A question only about time** ("what did we decide last week?") lists what
   was saved in that window, best matches first.
-- **A question with a topic** ("what broke in the deploy last week?") searches
-  the window, and the usual threshold still applies. A prompt that just mentions
-  a date doesn't pull in everything from that week.
+- **A question with a topic** ("what broke in the deploy last week?") is
+  answered by the topic, with the usual threshold. Among the results, those from
+  the right time come first. A prompt that just mentions a date doesn't pull in
+  everything from that week.
 
-Days are UTC, padded by a few hours either side. The benchmarks below run with
-this turned off: their memories carry no real timestamps.
+We first tried a hard filter for topic questions too, and measured it on the 55
+LongMemEval questions that contain a time phrase, with each question's own date
+as "now". It *lost* answers: 58% delivered against 73% without it. In 20% of
+those questions, the evidence sits outside the window the phrase implies
+(something mentioned earlier than "last month" suggests, or spread over several
+sessions). The shipped version scores the same as no time handling (73%), and
+also answers time-only questions, which plain search can't. Days are UTC,
+padded by a few hours either side.
 
 ### Backup, move, migrate
 
@@ -186,6 +193,20 @@ hippo import ~/memory.jsonl              # the reference MCP memory server's kno
 Each observation becomes a memory ("John_Smith: Speaks fluent Spanish"), and
 each relation becomes a sentence ("John_Smith works at Anthropic"). They go to
 your global memory unless you pass `--into <namespace>`.
+
+### Sharing one server over HTTP
+
+By default each agent starts its own `hippo serve` over stdio. To let several
+agents, or another machine, share one process:
+
+```sh
+hippo serve --http 127.0.0.1:7878                         # local only
+HIPPO_TOKEN=$(openssl rand -hex 24) hippo serve --http 0.0.0.0:7878
+```
+
+Point clients at `http://host:7878/mcp`. Without `HIPPO_TOKEN`, hippo only
+accepts loopback connections. On any other address it refuses to start without
+a token, and clients must then send `Authorization: Bearer <token>`.
 
 ## Why another memory server
 
@@ -385,6 +406,7 @@ Each of these was measured on the held-out half and left out:
 | `HIPPO_NO_RERANK=1` | off | hybrid only: recall in about 1 ms instead of 50 to 150, somewhat lower quality |
 | `HIPPO_NO_MODEL=1` | off | keywords only, no downloads |
 | `HIPPO_THRESHOLD` | per scorer | abstention threshold (see the trade-off table) |
+| `HIPPO_TOKEN` / `serve --token` | none | bearer token for `serve --http`; required off loopback |
 
 ## Development
 
@@ -402,7 +424,6 @@ python3 eval/build_dataset.py       # regenerate the dataset (asserts its own ru
 - int8 reranker, to bring reranked recall under 30 ms
 - approximate nearest-neighbour index for 100k+ memories
 - LongMemEval with its real session dates, to measure time-aware recall
-- an HTTP transport
 - hooks for more agents (Cursor, Gemini CLI) as their hook APIs allow
 
 ## Contributing

@@ -3,6 +3,7 @@ mod capture;
 mod embed;
 mod engine;
 mod hook;
+mod http;
 mod mcp;
 mod rerank;
 mod setup;
@@ -52,8 +53,16 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Cmd {
-    /// Run the MCP server on stdio.
-    Serve,
+    /// Run the MCP server: on stdio, or over HTTP with --http.
+    Serve {
+        /// Serve MCP over streamable HTTP at this address (e.g. 127.0.0.1:7878)
+        /// instead of stdio. Other than loopback requires a token.
+        #[arg(long, value_name = "ADDR")]
+        http: Option<std::net::SocketAddr>,
+        /// Bearer token HTTP clients must send.
+        #[arg(long, env = "HIPPO_TOKEN", hide_env_values = true)]
+        token: Option<String>,
+    },
     /// Store a memory.
     Remember {
         text: String,
@@ -257,7 +266,7 @@ async fn main() -> Result<()> {
     // handshake: clients give up on slow servers. Start on keyword search
     // and switch to the models once they are on disk.
     let cache = home().join("models");
-    let defer = matches!(cli.cmd, Cmd::Serve)
+    let defer = matches!(cli.cmd, Cmd::Serve { .. })
         && !cli.no_model
         && !(embed::is_available(&cli.model, &cache)
             && (cli.no_rerank || embed::is_available(&cli.reranker, &cache)));
@@ -280,7 +289,8 @@ async fn main() -> Result<()> {
     let ns = resolve_namespace(&cli.namespace, None);
     let scope: Vec<&str> = if ns == mcp::GLOBAL { vec![mcp::GLOBAL] } else { vec![ns.as_str(), mcp::GLOBAL] };
     match cli.cmd {
-        Cmd::Serve => {
+        Cmd::Serve { ref http, ref token } => {
+            let (http, token) = (*http, token.clone());
             let hippo = mcp::Hippo::new(engine, ns);
             if defer {
                 let shared = hippo.engine();
@@ -291,6 +301,9 @@ async fn main() -> Result<()> {
                         eprintln!("hippo: models ready");
                     }
                 });
+            }
+            if let Some(addr) = http {
+                return http::serve(hippo, addr, token).await;
             }
             let service = hippo.serve(rmcp::transport::stdio()).await?;
             service.waiting().await?;
