@@ -559,11 +559,13 @@ async fn main() -> Result<()> {
                     let drop: Vec<i64> = g.drop.iter().map(|(_, m, _)| m.id).collect();
                     merged += engine.merge(g.keep.1.id, &drop)?;
                 }
-                println!("\nmerged {merged} memories into {} (undo: hippo tidy --undo)", groups.len());
+                let noun = if merged == 1 { "memory" } else { "memories" };
+                println!("\nmerged {merged} {noun} into others (undo: hippo tidy --undo)");
             } else {
+                let noun = if n == 1 { "memory" } else { "memories" };
                 println!(
-                    "\n{n} memories could be merged into {} in {where_}: run hippo tidy --apply",
-                    groups.len()
+                    "\n{n} duplicate or outdated {noun} in {where_}. \
+                     Merge with hippo tidy --apply (nothing is deleted; hippo tidy --undo restores)."
                 );
             }
         }

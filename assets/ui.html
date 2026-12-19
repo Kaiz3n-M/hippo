@@ -159,7 +159,7 @@ async function renderTidy(out) {
   const groups = await api(`/api/tidy?ns=${encodeURIComponent(state.ns)}`);
   $("tidy-count").textContent = groups.length ? String(groups.length) : "";
   const n = groups.reduce((a, g) => a + g.drop.length, 0);
-  out.append(el("h3", {}, groups.length ? `${n} ${n === 1 ? "memory" : "memories"} could be merged into ${groups.length}` : "Nothing to tidy"));
+  out.append(el("h3", {}, groups.length ? `${n} duplicate or outdated ${n === 1 ? "memory" : "memories"}` : "Nothing to tidy"));
   if (!groups.length) out.append(el("p", { class: "empty" }, "No near-duplicates or outdated values found. Only clear cases are proposed: two memories about different things are never merged."));
   for (const g of groups) {
     const box = el("section", { class: "group", "aria-label": `Merge into #${g.keep.id}` });
