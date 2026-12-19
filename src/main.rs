@@ -52,6 +52,10 @@ struct Cli {
     /// Don't add developer-tool hints ("pnpm" -> package manager) to what is indexed.
     #[arg(long, env = "HIPPO_NO_GLOSSARY", value_parser = clap::builder::BoolishValueParser::new(), global = true)]
     no_glossary: bool,
+    /// Answer even when the best memory lacks a name the question capitalises
+    /// ("which Berlin restaurant?" against a memory about a London one).
+    #[arg(long, env = "HIPPO_NO_NAME_CHECK", value_parser = clap::builder::BoolishValueParser::new(), global = true)]
+    no_name_check: bool,
     /// Project namespace. "auto" (default) uses the name of the enclosing git
     /// repository, or "default" outside one. Recall also searches "global".
     #[arg(long, short, env = "HIPPO_NAMESPACE", default_value = "auto", global = true)]
@@ -274,6 +278,9 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
     let rerank_ok = models && !cli.no_rerank && embed::is_available(&cli.reranker, &cache);
     let mut engine = Engine::open(&db_path(cli), embedder)?.with_threshold(cli.threshold);
     engine.params.glossary = !cli.no_glossary;
+    if cli.no_name_check {
+        engine.params.name_min = 0.0;
+    }
     // The hook runs on every prompt and returns at most 3 memories: reranking
     // 10 instead of 20 halves its cost and delivered the same answers on our
     // held-out set and LongMemEval, and about 1 point fewer on LoCoMo.
@@ -384,6 +391,9 @@ async fn main() -> Result<()> {
         // measure the missing timestamps.
         engine.params.time_aware = false;
         engine.params.glossary = !cli.no_glossary;
+        if cli.no_name_check {
+            engine.params.name_min = 0.0;
+        }
         engine.params.rerank_n = cli.rerank_top.unwrap_or(20);
         engine.params.skip_rerank_below = f32::NEG_INFINITY;
         return bench::run(dataset, engine, *sweep, *failures);
@@ -391,6 +401,9 @@ async fn main() -> Result<()> {
     let mut engine =
         Engine::open(&db_path(&cli), embedder)?.with_reranker(reranker).with_threshold(cli.threshold);
     engine.params.glossary = !cli.no_glossary;
+    if cli.no_name_check {
+        engine.params.name_min = 0.0;
+    }
     engine.params.rerank_n = cli.rerank_top.unwrap_or(20);
     let ns = resolve_namespace(&cli.namespace, None);
     let scope: Vec<&str> = if ns == mcp::GLOBAL { vec![mcp::GLOBAL] } else { vec![ns.as_str(), mcp::GLOBAL] };

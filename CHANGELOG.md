@@ -31,6 +31,15 @@
   and fuses biases, GELU and layer norms into vectorised in-place loops.
   Logits match the old encoder to about 1e-5; `bench` tables are identical on
   both eval sets. Drops the candle-transformers dependency.
+- **Name check:** when the question capitalises a name ("Copilot", "AUR",
+  "Spark") that no candidate memory mentions, verbatim or by word vector,
+  recall stays silent instead of returning the nearest topic. Held-out set:
+  silent on unanswerable in-domain questions 40% → 57%, delivered 61% → 60%,
+  off-topic silence unchanged at 100%. Original dataset: near misses 14% →
+  25%, delivered unchanged at 82%. LoCoMo: delivered 70% → 69%, adversarial
+  questions 0% → 4%. `--no-name-check` / `HIPPO_NO_NAME_CHECK=1` turns it off.
+- `bench --sweep` also reports the shipped defaults on both halves, and its
+  threshold trade-off uses the shipped defaults.
 
 ## 0.3.1
 

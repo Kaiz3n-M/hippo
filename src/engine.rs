@@ -57,6 +57,10 @@ pub struct Params {
     /// Add hints for well-known developer tools to what is indexed
     /// ("pnpm" -> package manager). See `glossary`.
     pub glossary: bool,
+    /// With a reranker: abstain when the question capitalises a name
+    /// ("Copilot", "AUR", "Spark") that no candidate memory matches better
+    /// than this (verbatim is 1, word vectors below). 0 turns it off.
+    pub name_min: f32,
 }
 
 impl Default for Params {
@@ -79,6 +83,7 @@ impl Default for Params {
             clock: None,
             skip_rerank_below: 0.72,
             glossary: true,
+            name_min: 0.5,
         }
     }
 }
@@ -115,6 +120,9 @@ pub struct Candidate {
     pub bm25: f32,
     /// Cross-encoder logit, for the candidates that were reranked.
     pub rr: Option<f32>,
+    /// Weakest match among the words the question capitalises (names);
+    /// 1 when it has none.
+    pub named: f32,
 }
 
 /// How candidates are scored, depending on which models are loaded.
@@ -166,6 +174,20 @@ pub fn gate_features(sorted: &[(f32, &Candidate)]) -> [f32; GATE_N] {
     let s2 = sorted.get(1).map_or(s1 - 1.0, |x| x.0);
     let max_cos = sorted.iter().map(|(_, c)| c.cos).fold(f32::MIN, f32::max);
     [s1, top.rr.unwrap_or(0.0), top.cos, top.soft, top.weakest, top.cov, (s1 - s2).min(10.0), max_cos]
+}
+
+/// Whether to stay silent, given candidates sorted best-first by score.
+pub fn abstains(p: &Params, s: Scorer, ranked: &[(f32, &Candidate)]) -> bool {
+    ranked.first().is_none_or(|t| t.0 < threshold_for(p, s)) || names_missing(p, s, ranked)
+}
+
+/// With a reranker: the question names something no candidate mentions,
+/// so nothing stored can be about it (see `Params::name_min`). Checking only
+/// the best candidate catches more near misses ("which Berlin restaurant?"
+/// against a London one) but lost a tenth of LoCoMo's answers, where the
+/// best turn is often the other speaker's.
+pub fn names_missing(p: &Params, s: Scorer, ranked: &[(f32, &Candidate)]) -> bool {
+    s == Scorer::Rerank && !ranked.is_empty() && ranked.iter().all(|(_, c)| c.named < p.name_min)
 }
 
 pub fn margin_for(p: &Params, s: Scorer) -> f32 {
@@ -513,7 +535,9 @@ impl Engine {
             }
             None => (vec![], vec![]),
         };
-        Query { words, emb, wvecs }
+        let named = names(text);
+        let named = words.iter().map(|(w, _)| named.contains(w)).collect();
+        Query { words, emb, wvecs, named }
     }
 
     /// Every plausible match with its raw score components, unordered.
@@ -635,20 +659,21 @@ impl Engine {
     }
 
     /// Threshold, margin and k over scored candidates; newer near-duplicates first.
-    fn select(&self, mut cands: Vec<Candidate>, k: usize, threshold: bool) -> Result<Vec<Hit>> {
+    fn select(&self, cands: Vec<Candidate>, k: usize, threshold: bool) -> Result<Vec<Hit>> {
         let p = self.params;
         let scorer = self.scorer();
         let tau = if threshold { self.threshold() } else { f32::NEG_INFINITY };
-        let mut scored: Vec<(f32, i64)> = cands.drain(..).map(|c| (score_as(&p, scorer, &c), c.id)).collect();
-        scored.sort_by(|a, b| b.0.total_cmp(&a.0));
-        let Some(&(top, _)) = scored.first() else {
+        let mut ranked: Vec<(f32, &Candidate)> = cands.iter().map(|c| (score_as(&p, scorer, c), c)).collect();
+        ranked.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let Some(&(top, _)) = ranked.first() else {
             return Ok(vec![]);
         };
-        if top < tau {
+        if top < tau || threshold && names_missing(&p, scorer, &ranked) {
             return Ok(vec![]);
         }
-        let mut docs: Vec<(f32, &Doc)> = scored
+        let mut docs: Vec<(f32, &Doc)> = ranked
             .into_iter()
+            .map(|(s, c)| (s, c.id))
             // The threshold decides whether to answer at all; once it is met,
             // runners-up close to the best one come along.
             .take_while(|(s, _)| *s >= top - margin_for(&p, scorer))
@@ -933,6 +958,39 @@ struct Query {
     words: Vec<(String, String)>,
     emb: Vec<f32>,
     wvecs: Vec<Vec<f32>>,
+    /// Per word: whether the question capitalises it (see `names`).
+    named: Vec<bool>,
+}
+
+/// Month and day names: capitalised, but a time, not a thing a memory names.
+#[rustfmt::skip]
+const CALENDAR: &[&str] = &[
+    "january", "february", "march", "april", "may", "june", "july", "august", "september",
+    "october", "november", "december", "jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep",
+    "sept", "oct", "nov", "dec", "monday", "tuesday", "wednesday", "thursday", "friday",
+    "saturday", "sunday",
+];
+
+/// Lowercased parts of the words a question capitalises other than at the
+/// start of a sentence or line: names of people, places, products
+/// ("Miso's" -> "miso"). Months and days are left out.
+fn names(text: &str) -> HashSet<String> {
+    let mut out = HashSet::new();
+    for line in text.lines() {
+        let mut start = true;
+        for t in line.split_whitespace() {
+            let capital = t.chars().find(|c| c.is_alphabetic()).is_some_and(char::is_uppercase);
+            if capital && !start {
+                out.extend(
+                    t.split(|c: char| !c.is_alphanumeric())
+                        .map(str::to_lowercase)
+                        .filter(|p| !p.is_empty() && !CALENDAR.contains(&p.as_str())),
+                );
+            }
+            start = t.ends_with(['.', '!', '?', ':']);
+        }
+    }
+    out
 }
 
 fn score_candidates(idx: &NsIndex, q: &Query, per_side: usize) -> Vec<Candidate> {
@@ -1026,8 +1084,9 @@ fn score_candidates_where(
                 0.0
             };
             let weakest = align.iter().copied().reduce(f32::min).unwrap_or(0.0);
+            let named = align.iter().zip(&q.named).filter(|(_, n)| **n).map(|(a, _)| *a).fold(1.0, f32::min);
             let bm25 = bm25_of.get(&i).copied().unwrap_or(0.0);
-            Candidate { id: doc.mem.id, cos, cov, soft, weakest, bm25, rr: None }
+            Candidate { id: doc.mem.id, cos, cov, soft, weakest, bm25, rr: None, named }
         })
         .collect()
 }
@@ -1214,6 +1273,16 @@ mod tests {
         let mut e = eng();
         e.remember("a", "Deploy with make ship", None, &[], None).unwrap();
         assert!(e.recall(&["b"], "how do I deploy", 3).unwrap().is_empty());
+    }
+
+    #[test]
+    fn names_are_capitalised_words_after_the_first() {
+        let mut n: Vec<String> =
+            names("Who is Miso's vet in Berlin? Does GitHub Copilot help\nPlease ask Elena on Friday in May")
+                .into_iter()
+                .collect();
+        n.sort();
+        assert_eq!(n, ["berlin", "copilot", "elena", "github", "miso", "s"]);
     }
 
     #[test]

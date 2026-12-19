@@ -355,7 +355,8 @@ recall(query)                   ▼
   1. candidates:  BM25 (stemmed, idf)  ∪  sentence-embedding cosine
   2. first stage: cosine + β·word-alignment + γ·weakest-word-match
   3. rerank:      cross-encoder on the top 20 (question + memory read together)
-  4. abstain:     best score below the threshold → "no memory"
+  4. abstain:     best score below the threshold, or the question names
+                  something no candidate mentions → "no memory"
   5. reply:       the best memory, plus runners-up close to it; near-duplicates
                   newest first; compact lines under a token budget
 ```
@@ -368,6 +369,12 @@ recall(query)                   ▼
   verbatim (stemmed) or by word-vector similarity, weighted by rarity. It helps
   with "dog" vs "cat": the memory is on topic, but the specific thing asked about
   is missing.
+- **The name check.** A word the question capitalises mid-sentence ("Copilot",
+  "AUR", "Spark", but not months or days) is a name. If no candidate memory
+  matches it, verbatim or with word-vector similarity of at least 0.5, nothing
+  stored can be about it, and hippo says so instead of returning the nearest
+  topic. "Does the developer use GitHub Copilot?" no longer returns the memory
+  about their GitHub handle. `HIPPO_NO_NAME_CHECK=1` turns it off.
 - **The reranker** is `cross-encoder/ms-marco-MiniLM-L6-v2`: a 22M-parameter
   BERT *classifier*, not a generative model. It runs in pure Rust on
   [candle](https://github.com/huggingface/candle) tensors, with an encoder that
@@ -415,15 +422,17 @@ the same goal, so the comparison is fair.
 
 | scorer | answered | off-topic silent | near-miss silent | zero-overlap hit@3 | recall latency (p50) |
 |---|---:|---:|---:|---:|---:|
-| **hippo (default)**: hybrid + rerank | **79%** | 93% | 8% | **31%** | ~47 ms |
+| **hippo (default)**: hybrid + rerank | **80%** | 93% | 16% | **40%** | ~47 ms |
 | hippo, `HIPPO_NO_RERANK=1`: hybrid only | 72% | 100% | 38% | 20% | 0.2 ms |
 | baseline: keywords only (BM25 coverage) | 67% | 100% | 43% | 6% | 0.2 ms |
 | baseline: sentence embeddings only | 62% | 100% | 32% | 11% | 0.2 ms |
 
 "Answered" means the answer is in the top 3 once the threshold lets the question
 through. `hippo bench` also checks what `recall` actually returns. With the
-shipped defaults on all 368 questions, it delivers the answer for **80%** of
+shipped defaults on all 368 questions, it delivers the answer for **82%** of
 answerable questions, in **1.4 memories (about 31 tokens)** per reply on average.
+The hippo row uses the shipped defaults; the others are tuned by the sweep.
+Without the name check it is 80% / 93% / 8% / 40%.
 
 Run `hippo bench --sweep` for the full per-kind tables, and `hippo bench` for
 results with the shipped defaults on all 368 questions.
@@ -433,10 +442,10 @@ scorer on the held-out half:
 
 | `HIPPO_THRESHOLD` | off-topic silent | near-miss silent | answered |
 |---:|---:|---:|---:|
-| -8.5 | 73% | 8% | 89% |
-| **-5.6 (default)** | 93% | 8% | 79% |
-| -4.2 | 100% | 19% | 74% |
-| 2.5 | 100% | 62% | 60% |
+| -8.1 | 87% | 14% | 88% |
+| **-5.6 (default)** | 93% | 16% | 80% |
+| -3.7 | 100% | 24% | 73% |
+| 4.3 | 100% | 68% | 59% |
 
 ### LongMemEval (public benchmark)
 
@@ -507,11 +516,12 @@ Every turn is a memory; each conversation is its own namespace.
 | baseline: BM25 | 0.342 | 0.589 | 0.673 | 0.551 | 0.471 |
 | baseline: sentence embeddings only | 0.204 | 0.398 | 0.501 | 0.395 | 0.309 |
 
-With the shipped threshold, `recall` delivers evidence for **70%** of answerable
-questions, in about 170 tokens against about 25,000 to paste the conversation.
-It doesn't abstain on LoCoMo's 446 adversarial questions: they swap the
-speaker ("what did Caroline realize…" when Melanie said it), so the related
-turn really is there. That is the near-miss limit described below.
+With the shipped threshold, `recall` delivers evidence for **69%** of answerable
+questions (70% without the name check), in about 170 tokens against about
+25,000 to paste the conversation. It stays silent on only 4% of LoCoMo's 446
+adversarial questions (0% without the name check): they swap the speaker
+("what did Caroline realize…" when Melanie said it), so the related turn
+really is there. That is the near-miss limit described below.
 
 For orientation, the paper's Table 3 reports the
 [DRAGON](https://arxiv.org/abs/2302.07452) retriever over dialogue turns on all
@@ -556,6 +566,12 @@ hippo's code nor the table:
 | silent on off-topic questions | 100% | 100% |
 | silent on unanswerable in-domain questions | 43% | 40% |
 
+The name check (see How it works) was added after this table and measured on
+the held-out set once: silent on unanswerable in-domain questions goes from
+40% to **57%**, delivered from 61% to 60% (two category questions lost:
+"Which EDA tool…", "What Python web framework…"), off-topic silence stays at
+100%.
+
 On the original dataset, delivered goes from 80% to 82% with off-topic silence
 unchanged at 93%. LongMemEval is unchanged (92%): its chat history is mostly
 not about software tools.
@@ -567,9 +583,10 @@ not about software tools.
   With the reranker and no abstention, hippo finds 73% of zero-overlap answers in
   the top 3. Under the default threshold that falls to 34% (both figures over all
   368 questions). Lower the threshold if recall matters more to you than silence.
-- **Near misses mostly get an answer.** "Who is Miso's vet?" returns the memory
-  about Miso. It costs a few tokens, and the model can see that the vet isn't
-  mentioned, but hippo doesn't abstain. LongMemEval shows the same: hippo stays
+- **Near misses often get an answer.** The name check catches questions about
+  things the store never mentions, but "Who is Miso's vet?" still returns the
+  memory about Miso. It costs a few tokens, and the model can see that the vet
+  isn't mentioned, but hippo doesn't abstain. LongMemEval shows the same: hippo stays
   silent on only 3 of its 30 abstention questions. Catching these reliably needs
   reading comprehension that a 22M-parameter classifier doesn't have.
 - **Automatic capture is deliberately narrow.** It keeps plain statements and
@@ -604,6 +621,18 @@ Each of these was measured on the held-out half and left out:
   questions; it stays in `bench --sweep` as a diagnostic.
 - **Reranking in small batches sorted by length:** slower than a single batch
   of 20.
+- **Missing-word signals for near misses:** the idf-weighted share of question
+  words the best memory lacks, the rarest such word, and how much the reranker
+  score *rises* when one word is deleted from the question (it should, if the
+  memory doesn't cover that word). Combined with the score in a tuned cut-off,
+  none separated near misses from paraphrased answers on the dev questions,
+  and none held up on the test half.
+- **The name check on the best memory only,** instead of on every candidate:
+  more near misses caught ("which Berlin restaurant?" against a London one),
+  but on LoCoMo delivered fell from 70% to 59%, because the best turn is often
+  the other speaker's, and questions name months the turns don't. Months and
+  days are now not names; that change was made after seeing LoCoMo, so LoCoMo
+  is not a clean held-out test of the name check.
 
 ## Configuration
 
@@ -620,6 +649,7 @@ Each of these was measured on the held-out half and left out:
 | `HIPPO_THRESHOLD` | per scorer | abstention threshold (see the trade-off table) |
 | `HIPPO_TOKEN` / `serve --token` | none | bearer token for `serve --http`; required off loopback |
 | `HIPPO_NO_GLOSSARY=1` / `--no-glossary` | off | don't add developer-tool hints to what is indexed |
+| `HIPPO_NO_NAME_CHECK=1` / `--no-name-check` | off | answer even when the question names something no memory mentions |
 
 ## Development
 

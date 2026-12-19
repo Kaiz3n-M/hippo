@@ -6,7 +6,7 @@
 //! are never measured on the data used to tune them.
 
 use crate::engine::{
-    Candidate, Engine, GATE_N, Params, Scorer, first_stage, gate_features, score_as, threshold_for,
+    Candidate, Engine, GATE_N, Params, Scorer, abstains, first_stage, gate_features, score_as, threshold_for,
 };
 use crate::mcp::{line, render_hits};
 use crate::text::approx_tokens;
@@ -94,11 +94,20 @@ fn ranked<'a>(q: &'a Prepared, mode: Mode, p: &Params) -> Vec<(f32, &'a Candidat
     s
 }
 
+/// Whether the mode stays silent on a ranked list: the score threshold, and
+/// for the reranked scorer also the name check (see `engine::abstains`).
+fn silent(mode: Mode, p: &Params, s: &[(f32, &Candidate)], tau: f32) -> bool {
+    match mode {
+        Mode::Engine(sc) => abstains(&Params { tau, tau_rr: tau, tau_lex: tau, ..*p }, sc, s),
+        _ => s.first().is_none_or(|t| t.0 < tau),
+    }
+}
+
 fn evaluate(qs: &[&Prepared], mode: Mode, p: &Params, tau: f32) -> HashMap<String, Tally> {
     let mut out: HashMap<String, Tally> = HashMap::new();
     for q in qs {
         let s = ranked(q, mode, p);
-        let abstain = s.first().is_none_or(|t| t.0 < tau);
+        let abstain = silent(mode, p, &s, tau);
         let t = out.entry(q.kind.clone()).or_default();
         t.n += 1;
         if abstain {
@@ -211,7 +220,7 @@ fn failures(qs: &[&Prepared], mode: Mode, p: &Params, tau: f32, texts: &HashMap<
     let text = |id: &i64| texts.get(id).map(String::as_str).unwrap_or("?");
     for q in qs {
         let s = ranked(q, mode, p);
-        let abstain = s.first().is_none_or(|t| t.0 < tau);
+        let abstain = silent(mode, p, &s, tau);
         let ok = if q.expected.is_empty() {
             abstain
         } else {
@@ -226,6 +235,7 @@ fn failures(qs: &[&Prepared], mode: Mode, p: &Params, tau: f32, texts: &HashMap<
         }
         for (sc, c) in s.iter().take(3) {
             let rr = c.rr.map(|r| format!(" rr {r:.2}")).unwrap_or_default();
+            let rr = if c.named < 1.0 { format!("{rr} name {:.2}", c.named) } else { rr };
             println!(
                 "   {sc:.2} (cos {:.2} soft {:.2} weak {:.2}{rr}) #{} {}",
                 c.cos,
@@ -353,7 +363,7 @@ fn early_exit(dev: &[&Prepared], test: &[&Prepared], p: &Params, tau: f32) {
             let early = top_fs < skip;
             skipped += u32::from(early);
             let s = ranked(q, Mode::Engine(Scorer::Rerank), p);
-            let silent = early || s.first().is_none_or(|t| t.0 < tau);
+            let silent = early || silent(Mode::Engine(Scorer::Rerank), p, &s, tau);
             if q.kind == "offtopic" {
                 off += 1;
                 off_quiet += u32::from(silent);
@@ -594,7 +604,15 @@ pub fn run(path: &str, mut engine: Engine, do_sweep: bool, show_failures: bool) 
             report(&label, &evaluate(&all, mode, &p, tau));
         }
         if do_sweep && mode == Mode::Engine(scorer) {
-            tradeoff(&test, mode, &p);
+            let shipped = threshold_for(&defaults, scorer);
+            for (half, qs) in [("dev", &dev), ("test (held out)", &test)] {
+                report(
+                    &format!("## {} with the shipped defaults (tau {shipped:.1}) — {half}", mode.name()),
+                    &evaluate(qs, mode, &defaults, shipped),
+                );
+            }
+            // What HIPPO_THRESHOLD moves: the shipped scorer's threshold.
+            tradeoff(&test, mode, &defaults);
             fit_gate(&dev, &test, mode, &p);
         }
         if show_failures && mode == Mode::Engine(scorer) {
