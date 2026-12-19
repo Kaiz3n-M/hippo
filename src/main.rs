@@ -150,8 +150,15 @@ fn db_path(cli: &Cli) -> PathBuf {
 #[tokio::main]
 async fn main() -> Result<()> {
     let cli = Cli::parse();
-    let embedder = load_embedder(&cli);
-    let reranker = load_reranker(&cli);
+    // A first `serve` must not download models before answering the MCP
+    // handshake: clients give up on slow servers. Start on keyword search
+    // and switch to the models once they are on disk.
+    let cache = home().join("models");
+    let defer = matches!(cli.cmd, Cmd::Serve)
+        && !cli.no_model
+        && !(embed::is_available(&cli.model, &cache)
+            && (cli.no_rerank || embed::is_available(&cli.reranker, &cache)));
+    let (embedder, reranker) = if defer { (None, None) } else { (load_embedder(&cli), load_reranker(&cli)) };
     if let Cmd::Bench { dataset, sweep, failures } = &cli.cmd {
         let engine = Engine::in_memory(embedder)?.with_reranker(reranker).with_threshold(cli.threshold);
         return bench::run(dataset, engine, *sweep, *failures);
@@ -162,7 +169,18 @@ async fn main() -> Result<()> {
     let scope: Vec<&str> = if ns == mcp::GLOBAL { vec![mcp::GLOBAL] } else { vec![ns.as_str(), mcp::GLOBAL] };
     match cli.cmd {
         Cmd::Serve => {
-            let service = mcp::Hippo::new(engine, ns).serve(rmcp::transport::stdio()).await?;
+            let hippo = mcp::Hippo::new(engine, ns);
+            if defer {
+                let shared = hippo.engine();
+                std::thread::spawn(move || {
+                    let (e, r) = (load_embedder(&cli), load_reranker(&cli));
+                    if let Ok(mut engine) = shared.lock() {
+                        engine.set_models(e, r);
+                        eprintln!("hippo: models ready");
+                    }
+                });
+            }
+            let service = hippo.serve(rmcp::transport::stdio()).await?;
             service.waiting().await?;
         }
         Cmd::Remember { text, key, global, replaces } => {

@@ -299,6 +299,14 @@ impl Engine {
         Ok(Self { conn, embedder, reranker: None, indexes: HashMap::new(), params: Params::default() })
     }
 
+    /// Swap in models loaded after start-up. Indexes are rebuilt on next use,
+    /// which also embeds any memory saved while the models were loading.
+    pub fn set_models(&mut self, embedder: Option<Arc<dyn Embedder>>, reranker: Option<Arc<Reranker>>) {
+        self.embedder = embedder;
+        self.reranker = reranker;
+        self.indexes.clear();
+    }
+
     /// Add a cross-encoder; it only takes effect with an embedding model.
     pub fn with_reranker(mut self, r: Option<Arc<Reranker>>) -> Self {
         self.reranker = r;

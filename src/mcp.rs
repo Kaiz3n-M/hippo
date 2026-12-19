@@ -126,6 +126,11 @@ impl Hippo {
         Self { engine: Arc::new(Mutex::new(engine)), namespace, tool_router: Self::tool_router() }
     }
 
+    /// The shared engine, for loading models after the server has started.
+    pub fn engine(&self) -> Arc<Mutex<Engine>> {
+        self.engine.clone()
+    }
+
     fn ns(&self, n: Option<String>) -> String {
         n.filter(|s| !s.trim().is_empty()).unwrap_or_else(|| self.namespace.clone())
     }

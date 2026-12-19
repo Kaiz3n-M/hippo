@@ -50,6 +50,12 @@ pub const FILES: [&str; 3] = ["config.json", "tokenizer.json", "model.safetensor
 /// A local folder as is; otherwise a Hugging Face repo id, fetched once into
 /// `cache`. Downloads trust the operating system's certificates, so they also
 /// work behind TLS-inspecting corporate proxies.
+/// Whether a model is available without a download.
+pub fn is_available(repo_or_path: &str, cache: &Path) -> bool {
+    Path::new(repo_or_path).is_dir()
+        || FILES.iter().all(|f| cache.join(repo_or_path.replace('/', "__")).join(f).is_file())
+}
+
 pub fn resolve(repo_or_path: &str, cache: &Path) -> Result<PathBuf> {
     let local = Path::new(repo_or_path);
     if local.is_dir() {
