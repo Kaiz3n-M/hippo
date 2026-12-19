@@ -227,13 +227,20 @@ fn run_hook(cli: &Cli, event: HookEvent) -> Result<()> {
     let models =
         matches!(event, HookEvent::Prompt) && !cli.no_model && embed::is_available(&cli.model, &cache);
     let embedder = if models { load_embedder(cli) } else { None };
-    let reranker =
-        if models && embed::is_available(&cli.reranker, &cache) { load_reranker(cli) } else { None };
-    let mut engine =
-        Engine::open(&db_path(cli), embedder)?.with_reranker(reranker).with_threshold(cli.threshold);
+    let rerank_ok = models && !cli.no_rerank && embed::is_available(&cli.reranker, &cache);
+    let mut engine = Engine::open(&db_path(cli), embedder)?.with_threshold(cli.threshold);
     let out = match event {
         HookEvent::SessionStart => hook::session_start(&mut engine, &ns)?,
-        HookEvent::Prompt => hook::prompt(&mut engine, &ns, &input.prompt)?,
+        HookEvent::Prompt => {
+            // Most prompts match nothing: only load the reranker (about a third
+            // of the hook's time) when the first stage says it could matter.
+            let scope = if ns == mcp::GLOBAL { vec![mcp::GLOBAL] } else { vec![ns.as_str(), mcp::GLOBAL] };
+            let query: String = input.prompt.chars().take(hook::QUERY_CHARS).collect();
+            if rerank_ok && engine.worth_reranking(&scope, &query)? {
+                engine.set_reranker(load_reranker(cli));
+            }
+            hook::prompt(&mut engine, &ns, &input.prompt)?
+        }
     };
     print!("{out}");
     Ok(())
@@ -314,6 +321,7 @@ async fn main() -> Result<()> {
         // Benchmark memories are all stored "now": a time window would only
         // measure the missing timestamps.
         engine.params.time_aware = false;
+        engine.params.skip_rerank_below = f32::NEG_INFINITY;
         return bench::run(dataset, engine, *sweep, *failures);
     }
     let mut engine =

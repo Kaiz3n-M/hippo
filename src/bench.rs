@@ -340,6 +340,51 @@ fn tradeoff(qs: &[&Prepared], mode: Mode, p: &Params) {
     }
 }
 
+/// Skipping the cross-encoder when the first stage is already low: per
+/// cut-off, the share of queries that skip it, answerable hit@3, and
+/// off-topic silence. The cut-off is picked on dev (largest one that loses
+/// no dev answer) and reported on test.
+fn early_exit(dev: &[&Prepared], test: &[&Prepared], p: &Params, tau: f32) {
+    let outcome = |qs: &[&Prepared], skip: f32| {
+        let (mut skipped, mut ans, mut hit, mut off, mut off_quiet) = (0u32, 0u32, 0u32, 0u32, 0u32);
+        for q in qs {
+            let top_fs = q.cands.iter().map(|c| first_stage(p, c)).fold(f32::NEG_INFINITY, f32::max);
+            let early = top_fs < skip;
+            skipped += u32::from(early);
+            let s = ranked(q, Mode::Engine(Scorer::Rerank), p);
+            let silent = early || s.first().is_none_or(|t| t.0 < tau);
+            if q.kind == "offtopic" {
+                off += 1;
+                off_quiet += u32::from(silent);
+            } else if !is_unanswerable(&q.kind) {
+                ans += 1;
+                hit += u32::from(!silent && s.iter().take(3).any(|(_, c)| q.expected.contains(&c.id)));
+            }
+        }
+        (skipped, qs.len() as u32, hit, ans, off_quiet, off)
+    };
+    let base = outcome(dev, f32::NEG_INFINITY).2;
+    let mut tops: Vec<f32> = dev
+        .iter()
+        .map(|q| q.cands.iter().map(|c| first_stage(p, c)).fold(f32::NEG_INFINITY, f32::max))
+        .filter(|x| x.is_finite())
+        .collect();
+    tops.sort_by(f32::total_cmp);
+    let safe = tops.iter().copied().take_while(|&t| outcome(dev, t + 1e-4).2 == base).last();
+    println!("\nskip the reranker when the first stage tops out below a cut-off (cut-off picked on dev, shown on test):");
+    println!("  cut-off   skipped   answerable hit@3   off-topic silent");
+    let mut cuts = vec![f32::NEG_INFINITY, 0.5, 1.0, 1.5, 2.0];
+    if let Some(c) = safe {
+        cuts.push(c + 1e-4);
+    }
+    cuts.sort_by(f32::total_cmp);
+    for c in cuts {
+        let (sk, n, hit, ans, oq, o) = outcome(test, c);
+        let mark = if Some(c) == safe.map(|x| x + 1e-4) { "  <- safe on dev" } else { "" };
+        println!("  {c:>7.2}   {:>7}   {:>16}   {:>16}{mark}", pct(sk, n), pct(hit, ans), pct(oq, o));
+    }
+}
+
 /// Ranking quality with no abstention, as in the LongMemEval paper's code:
 /// recall_any@k (some gold memory in the top k), recall_all@k (every gold
 /// memory in the top k) and NDCG@k with binary relevance.
@@ -504,8 +549,13 @@ pub fn run(path: &str, mut engine: Engine, do_sweep: bool, show_failures: bool) 
         if show_failures && mode == Mode::Engine(scorer) {
             failures(&all, mode, &p, tau, &texts);
         }
+        if mode == Mode::Engine(Scorer::Rerank) {
+            early_exit(&dev, &test, &p, tau);
+        }
     }
 
+    // What ships: the early exit is on for the delivered numbers.
+    engine.params.skip_rerank_below = Params::default().skip_rerank_below;
     // Reply size with the engine's defaults, against pasting every memory.
     let mut reply = Vec::new();
     let mut dump = Vec::new();

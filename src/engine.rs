@@ -48,6 +48,10 @@ pub struct Params {
     /// "Now" for reading relative time; the system clock when None.
     /// Benchmarks set it to each question's date.
     pub clock: Option<i64>,
+    /// With a reranker: abstain without running it when the best first-stage
+    /// score is below this. Picked on the dev half as the largest cut-off that
+    /// loses no answer (see `bench`); benchmarks turn it off to see everything.
+    pub skip_rerank_below: f32,
 }
 
 impl Default for Params {
@@ -68,6 +72,7 @@ impl Default for Params {
             similar: 2.0,
             time_aware: true,
             clock: None,
+            skip_rerank_below: 0.72,
         }
     }
 }
@@ -352,6 +357,24 @@ impl Engine {
         self.indexes.clear();
     }
 
+    /// Add a reranker after the indexes are built (no rebuild needed).
+    pub fn set_reranker(&mut self, reranker: Option<Arc<Reranker>>) {
+        self.reranker = reranker;
+    }
+
+    /// Whether a query could get past the threshold with the reranker, i.e.
+    /// whether loading it is worth it. Uses the first stage only.
+    pub fn worth_reranking(&mut self, nss: &[&str], query: &str) -> Result<bool> {
+        let saved = self.reranker.take();
+        let top = self
+            .candidates(nss, query)?
+            .iter()
+            .map(|c| first_stage(&self.params, c))
+            .fold(f32::NEG_INFINITY, f32::max);
+        self.reranker = saved;
+        Ok(top >= self.params.skip_rerank_below)
+    }
+
     /// Add a cross-encoder; it only takes effect with an embedding model.
     pub fn with_reranker(mut self, r: Option<Arc<Reranker>>) -> Self {
         self.reranker = r;
@@ -492,7 +515,10 @@ impl Engine {
                 cands.extend(score_candidates_where(idx, &q, 50, &keep));
             }
         }
-        if let Some(r) = reranker {
+        let top = cands.iter().map(|c| first_stage(&p, c)).fold(f32::NEG_INFINITY, f32::max);
+        // Below this the reranker never lifts a candidate over the threshold
+        // on the dev half: skip it, and the candidates stay unscored (silence).
+        if let Some(r) = reranker.filter(|_| top >= p.skip_rerank_below) {
             cands.sort_by(|a, b| first_stage(&p, b).total_cmp(&first_stage(&p, a)));
             let n = p.rerank_n.min(cands.len());
             let texts: Vec<&str> =

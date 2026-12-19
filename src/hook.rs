@@ -15,7 +15,7 @@ use serde_json::Value;
 const BRIEF_CHARS: usize = 1500;
 const RECALL_CHARS: usize = 1000;
 /// Queries are clipped: a pasted log is not a question.
-const QUERY_CHARS: usize = 400;
+pub const QUERY_CHARS: usize = 400;
 
 pub struct Input {
     pub prompt: String,
