@@ -45,14 +45,14 @@ struct Cli {
     /// lower answers more, higher stays silent more).
     #[arg(long, env = "HIPPO_THRESHOLD", global = true, allow_negative_numbers = true)]
     threshold: Option<f32>,
-    /// Project namespace. "auto" (default) uses the name of the enclosing git
-    /// repository, or "default" outside one. Recall also searches "global".
     /// How many first-stage candidates the reranker scores (default: 20, or 10 in hooks, where speed matters most).
     #[arg(long, env = "HIPPO_RERANK_TOP", global = true)]
     rerank_top: Option<usize>,
     /// Don't add developer-tool hints ("pnpm" -> package manager) to what is indexed.
     #[arg(long, env = "HIPPO_NO_GLOSSARY", value_parser = clap::builder::BoolishValueParser::new(), global = true)]
     no_glossary: bool,
+    /// Project namespace. "auto" (default) uses the name of the enclosing git
+    /// repository, or "default" outside one. Recall also searches "global".
     #[arg(long, short, env = "HIPPO_NAMESPACE", default_value = "auto", global = true)]
     namespace: String,
     #[command(subcommand)]
