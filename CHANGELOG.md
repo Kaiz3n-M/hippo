@@ -15,6 +15,24 @@
   wins). Personal memories and text that looks like a credential are never
   written. The local bookkeeping lives in two new tables; the memories table
   is unchanged.
+- **Secrets are never stored.** Every write (the `remember` tool, CLI,
+  import, UI edits) replaces API keys, tokens, JWTs, private keys, passwords
+  in URLs and connection strings, and "password is …" values with
+  `[redacted]`, and says so; the prompt hook does not capture such
+  statements at all. High-precision rules in the spirit of gitleaks, checked
+  on a corpus of 211 secrets and 539 hard negatives (`eval/secrets/`).
+- **`hippo scan`** lists stored memories that hold a secret, history
+  included, and with `--apply` masks them in place, leaving no copy in the
+  database, its log or the index snapshots. `hippo doctor` counts them.
+- **Memories are fenced as data.** Hook output says the memories are stored
+  notes, not instructions (32 characters, about 8 tokens, added only when something is injected), and a
+  memory cannot close the fence. A memory that reads as an instruction to
+  the agent (override its instructions, hide something from the user, pipe a
+  download into a shell, send credentials elsewhere, wipe a disk) is never
+  injected automatically; `recall` returns it marked.
+- **Provenance.** Each memory records its source (`agent`, `capture`,
+  `cli`, `import`, `ui`), added to existing databases on first open;
+  `hippo export` includes it.
 
 ## 0.4.2
 

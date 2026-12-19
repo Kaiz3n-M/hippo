@@ -14,7 +14,8 @@ The same binary is the MCP server, the hook runner and a CLI. Run
 | `hippo forget <id>` | delete a memory |
 | `hippo tidy` | propose merging near-duplicates and old values (a dry run unless `--apply`) |
 | `hippo stats` | counts per namespace |
-| `hippo doctor` | check the database, models, project detection and each agent's setup |
+| `hippo doctor` | check the database, models, project detection and each agent's setup, and count stored secrets |
+| `hippo scan` | list memories that hold a secret or read as instructions to the agent; `--apply` masks the secrets in place |
 | `hippo ui` | browse, search, edit and delete memories in a local web page |
 | `hippo export` / `hippo import` | JSON Lines backup and restore |
 | `hippo team init\|share\|unshare\|sync\|status` | share project memories with your team through git (see [below](#sharing-with-a-team)) |
@@ -33,7 +34,7 @@ hippo -n global list
 
 | tool | what it does | reply |
 |---|---|---|
-| `remember(text, key?, replaces?, tags?, scope?, namespace?, shared?)` | Stores a fact in this project, or with `scope: "global"` in the user's global memory. A known `key` replaces the old value. Exact restatements are not stored twice. `shared: true` also writes it to the repository's team file, if it has one. | `saved #42`, plus any near-duplicate memories so the agent can replace one |
+| `remember(text, key?, replaces?, tags?, scope?, namespace?, shared?)` | Stores a fact in this project, or with `scope: "global"` in the user's global memory. A known `key` replaces the old value. Exact restatements are not stored twice. `shared: true` also writes it to the repository's team file, if it has one. A secret value is stored as `[redacted]`. | `saved #42`, plus any near-duplicate memories so the agent can replace one, and a line saying what was redacted |
 | `recall(query, k?, budget?, namespace?)` | Up to `k` relevant memories from this project and global memory, within an approximate token budget | one line per memory, or `no memory` |
 | `forget(id? \| key?, namespace?)` | Deletes a memory, or a key with its history | `forgot #42` |
 | `list(limit?, key_prefix?, namespace?)` | Most recent memories | one line per memory |

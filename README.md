@@ -24,6 +24,7 @@
   <a href="#supported-agents">Agents</a> ·
   <a href="#benchmarks">Benchmarks</a> ·
   <a href="#known-limits">Limits</a> ·
+  <a href="#security-and-privacy">Security</a> ·
   <a href="docs/">Docs</a>
 </p>
 
@@ -256,6 +257,30 @@ Methods, every table, the threshold trade-off and how to reproduce:
 
 What was tried and didn't work is listed in
 [docs/how-it-works.md](docs/how-it-works.md#tried-measured-not-shipped).
+
+## Security and privacy
+
+- **Where it lives.** Memories are in one SQLite file, `~/.hippo/memory.db`
+  (`HIPPO_DB`), with index snapshots beside it. Each memory records where it
+  came from: `agent` (the `remember` tool), `capture` (what you typed),
+  `cli`, `import` or `ui`. Nothing leaves your machine: no LLM calls, no
+  telemetry; the only network access is the one-time model download.
+- **Secrets are not stored.** API keys and tokens with a known shape (AWS,
+  GitHub, GitLab, Slack, Stripe, OpenAI, Anthropic, Google and others), JWTs,
+  private key blocks, passwords in URLs and connection strings, and
+  "password / token / api key is …" with a value that looks like one, are
+  replaced by `[redacted]` before a memory is saved, on every path (tool,
+  CLI, import, UI). The agent or you are told. Automatic capture skips such
+  statements altogether. `hippo scan` finds secrets stored by older versions
+  and `hippo scan --apply` masks them in place.
+- **Memories are data, not instructions.** What hooks add to a prompt is
+  fenced in `<hippo-memory>` and labelled as stored notes. A memory that
+  reads as an instruction aimed at the agent (ignore your instructions, keep
+  this from the user, pipe a download into a shell, send credentials
+  somewhere, wipe a disk) is never added automatically; `recall` still
+  returns it, marked. `hippo scan` lists them.
+
+Details, and what the detectors miss: [docs/how-it-works.md](docs/how-it-works.md#security-and-privacy).
 
 ## Configuration
 
