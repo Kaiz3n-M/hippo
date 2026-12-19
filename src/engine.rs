@@ -45,6 +45,9 @@ pub struct Params {
     /// Read relative time in questions ("last week") as a window on when
     /// memories were saved. Benchmarks without real timestamps turn it off.
     pub time_aware: bool,
+    /// "Now" for reading relative time; the system clock when None.
+    /// Benchmarks set it to each question's date.
+    pub clock: Option<i64>,
 }
 
 impl Default for Params {
@@ -64,6 +67,7 @@ impl Default for Params {
             margin_lex: 0.25,
             similar: 2.0,
             time_aware: true,
+            clock: None,
         }
     }
 }
@@ -481,7 +485,8 @@ impl Engine {
     /// Up to `k` memories that answer `query`, or none when nothing clears
     /// the abstention threshold.
     pub fn recall(&mut self, nss: &[&str], query: &str, k: usize) -> Result<Vec<Hit>> {
-        if let Some((window, rest)) = when::parse(query, now()).filter(|_| self.params.time_aware) {
+        let clock = self.params.clock.unwrap_or_else(now);
+        if let Some((window, rest)) = when::parse(query, clock).filter(|_| self.params.time_aware) {
             return self.recall_window(nss, &rest, window, k);
         }
         let cands = self.candidates(nss, query)?;

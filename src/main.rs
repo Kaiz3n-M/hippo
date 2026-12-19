@@ -86,6 +86,8 @@ enum Cmd {
     },
     /// Counts per namespace.
     Stats,
+    /// Check the install: database, models, project detection, agent setup.
+    Doctor,
     /// Write memories as JSON Lines to stdout (every namespace by default).
     Export {
         /// Only this namespace.
@@ -259,7 +261,11 @@ async fn main() -> Result<()> {
         && !cli.no_model
         && !(embed::is_available(&cli.model, &cache)
             && (cli.no_rerank || embed::is_available(&cli.reranker, &cache)));
-    let (embedder, reranker) = if defer { (None, None) } else { (load_embedder(&cli), load_reranker(&cli)) };
+    // Commands that never search need no models (and must not download them).
+    let no_search =
+        matches!(cli.cmd, Cmd::Doctor | Cmd::List { .. } | Cmd::Stats | Cmd::Export { .. } | Cmd::Forget { .. });
+    let (embedder, reranker) =
+        if defer || no_search { (None, None) } else { (load_embedder(&cli), load_reranker(&cli)) };
     if let Cmd::Bench { dataset, sweep, failures } = &cli.cmd {
         let mut engine = Engine::in_memory(embedder)?.with_reranker(reranker).with_threshold(cli.threshold);
         // Benchmark memories are all stored "now": a time window would only
@@ -364,12 +370,38 @@ async fn main() -> Result<()> {
                 r.saved, r.duplicates, r.skipped
             );
         }
+        Cmd::Doctor => {
+            let mark = |ok: bool| if ok { "ok  " } else { "!!  " };
+            println!("hippo {} at {}", env!("CARGO_PKG_VERSION"), std::env::current_exe()?.display());
+            let db = db_path(&cli);
+            let size = std::fs::metadata(&db).map(|m| m.len()).unwrap_or(0);
+            let live: i64 = engine.stats()?.iter().map(|(_, l, _)| l).sum();
+            println!(
+                "{}database: {} ({} memories, {:.1} MB)",
+                mark(true),
+                db.display(),
+                live,
+                size as f64 / 1e6
+            );
+            let cache = home().join("models");
+            for (name, repo) in [("embeddings", &cli.model), ("reranker", &cli.reranker)] {
+                let ok = embed::is_available(repo, &cache);
+                let state =
+                    if ok { "on disk" } else { "not downloaded yet (first `serve` or `setup` fetches it)" };
+                println!("{}{name}: {repo} {state}", mark(ok || cli.no_model));
+            }
+            println!("{}project here: \"{ns}\" (recall also searches \"{}\")", mark(true), mcp::GLOBAL);
+            for (ok, msg) in setup::claude_code_status() {
+                println!("{}{msg}", mark(ok));
+            }
+        }
         Cmd::Stats => {
+            let configured = |repo: &str, off: bool| if off { "off".to_string() } else { repo.to_string() };
             println!(
                 "db: {}\nembeddings: {}\nreranker: {}",
                 db_path(&cli).display(),
-                engine.model_id().unwrap_or("none"),
-                engine.reranker_id().unwrap_or("none")
+                configured(&cli.model, cli.no_model),
+                configured(&cli.reranker, cli.no_model || cli.no_rerank)
             );
             for (n, live, old) in engine.stats()? {
                 println!("{n}: {live} live, {old} superseded");

@@ -155,6 +155,7 @@ hippo recall "which port does atlas use" --scores
 hippo recall "which port does atlas use" --explain   # every score part, no threshold
 hippo list
 hippo stats
+hippo doctor      # checks the database, models, project detection and Claude Code setup
 ```
 
 ### Questions about time

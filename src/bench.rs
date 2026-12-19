@@ -28,6 +28,9 @@ struct DMemory {
     text: String,
     key: Option<String>,
     namespace: String,
+    /// Unix seconds, when the dataset has real dates (LongMemEval).
+    #[serde(default)]
+    created_at: Option<i64>,
 }
 
 #[derive(Deserialize)]
@@ -36,6 +39,9 @@ struct DQuery {
     namespace: String,
     expected: Vec<String>,
     kind: String,
+    /// The question's own date, for relative time.
+    #[serde(default)]
+    now: Option<i64>,
 }
 
 struct Prepared {
@@ -394,6 +400,9 @@ pub fn run(path: &str, mut engine: Engine, do_sweep: bool, show_failures: bool) 
     let mut texts: HashMap<i64, String> = HashMap::new();
     for m in &data.memories {
         let o = engine.remember(&m.namespace, &m.text, m.key.as_deref(), &[], None)?;
+        if let (Some(t), None) = (m.created_at, o.duplicate_of) {
+            engine.set_created_at(&m.namespace, o.id, t)?;
+        }
         ids.insert(m.id.clone(), o.id);
         texts.insert(o.id, m.text.clone());
     }
@@ -513,6 +522,9 @@ pub fn run(path: &str, mut engine: Engine, do_sweep: bool, show_failures: bool) 
         dump.push(approx_tokens(&all.join("\n")) as f64);
     }
     let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len().max(1) as f64;
+    if data.queries.iter().any(|q| q.now.is_some()) {
+        time_aware(&mut engine, &data.queries, &prepared)?;
+    }
     println!(
         "\nwhat recall actually returns: answer delivered for {:.0}% of answerable queries, {:.1} memories per reply",
         100.0 * delivered as f32 / answerable.max(1) as f32,
@@ -523,5 +535,42 @@ pub fn run(path: &str, mut engine: Engine, do_sweep: bool, show_failures: bool) 
         mean(&reply),
         mean(&dump)
     );
+    Ok(())
+}
+
+/// Delivered rate with and without reading relative time, on the questions
+/// that contain a time phrase, with "now" set to each question's date.
+fn time_aware(engine: &mut Engine, queries: &[DQuery], prepared: &[Prepared]) -> Result<()> {
+    let mut rows = Vec::new();
+    for on in [false, true] {
+        engine.params.time_aware = on;
+        let (mut n, mut got, mut answered) = (0u32, 0u32, 0u32);
+        for (q, pq) in queries.iter().zip(prepared) {
+            let (Some(now), false) = (q.now, pq.expected.is_empty()) else { continue };
+            if crate::when::parse(&q.q, now).is_none() {
+                continue;
+            }
+            engine.params.clock = Some(now);
+            let hits = engine.recall(&[&q.namespace], &q.q, 5)?;
+            n += 1;
+            answered += u32::from(!hits.is_empty());
+            got += u32::from(hits.iter().any(|h| pq.expected.contains(&h.memory.id)));
+        }
+        rows.push((on, n, got, answered));
+    }
+    engine.params.time_aware = false;
+    engine.params.clock = None;
+    println!(
+        "\ntime-aware recall, on the {} answerable questions with a time phrase (now = question date):",
+        rows[0].1
+    );
+    for (on, n, got, answered) in rows {
+        println!(
+            "  {:<4} delivered {:>5.1}%  answered {:>5.1}%",
+            if on { "on" } else { "off" },
+            100.0 * f64::from(got) / f64::from(n.max(1)),
+            100.0 * f64::from(answered) / f64::from(n.max(1))
+        );
+    }
     Ok(())
 }

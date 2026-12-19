@@ -12,6 +12,7 @@ LongMemEval retrieval script (src/retrieval/run_retrieval.py).
 Stdlib only.
 """
 
+import datetime
 import argparse
 import json
 import statistics
@@ -23,6 +24,12 @@ GRANULARITIES = ("turn", "user-turn", "session")
 
 def is_abs(item):
     return item["question_id"].endswith("_abs")
+
+
+def unix(date):
+    """'2023/05/20 (Sat) 02:21' -> unix seconds, read as UTC."""
+    d = datetime.datetime.strptime(date.split(" (")[0] + " " + date.split(") ")[1], "%Y/%m/%d %H:%M")
+    return int(d.replace(tzinfo=datetime.timezone.utc).timestamp())
 
 
 def build_memories(item, granularity, max_chars):
@@ -137,11 +144,18 @@ def main():
             fallback[kind] += 1
         if not exp and not is_abs(item):
             zero_after[kind] += 1
-        for mid, text, _, _ in mems:
-            memories.append({"id": mid, "text": text, "key": None, "namespace": qid})
+        dates = dict(zip(item["haystack_session_ids"], item.get("haystack_dates", [])))
+        for mid, text, sid, _ in mems:
+            m = {"id": mid, "text": text, "key": None, "namespace": qid}
+            if sid in dates:
+                m["created_at"] = unix(dates[sid])
+            memories.append(m)
             chars.append(len(text))
         per_ns.append(len(mems))
-        queries.append({"id": qid, "q": item["question"], "namespace": qid, "expected": exp, "kind": kind})
+        q = {"id": qid, "q": item["question"], "namespace": qid, "expected": exp, "kind": kind}
+        if item.get("question_date"):
+            q["now"] = unix(item["question_date"])
+        queries.append(q)
         kinds[kind] += 1
 
     name = args.name or "longmemeval-{}-{}{}".format(

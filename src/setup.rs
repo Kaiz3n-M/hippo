@@ -68,6 +68,41 @@ pub fn with_hooks(mut settings: Value, exe: &Path, add: bool) -> Value {
     settings
 }
 
+/// What `hippo doctor` reports about the Claude Code integration.
+pub fn claude_code_status() -> Vec<(bool, String)> {
+    let mut out = Vec::new();
+    let path = settings_path();
+    let settings: Value = std::fs::read_to_string(&path)
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or(Value::Null);
+    let exe = std::env::current_exe().ok().and_then(|p| p.canonicalize().ok());
+    for (event, arg) in [("SessionStart", "session-start"), ("UserPromptSubmit", "prompt")] {
+        let cmds: Vec<String> = settings["hooks"][event]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .flat_map(|g| g["hooks"].as_array().into_iter().flatten())
+            .filter(|h| is_ours(h))
+            .filter_map(|h| h["command"].as_str().map(str::to_string))
+            .collect();
+        match cmds.first() {
+            None => out.push((false, format!("{event} hook: not installed (run `hippo setup claude-code`)"))),
+            Some(c) => {
+                let current = exe.as_ref().is_some_and(|e| c.contains(&e.display().to_string()));
+                let note = if current { "" } else { " (points at a different hippo binary)" };
+                out.push((current && c.ends_with(arg), format!("{event} hook: {c}{note}")));
+            }
+        }
+    }
+    match Command::new("claude").args(["mcp", "get", "hippo"]).output() {
+        Ok(o) if o.status.success() => out.push((true, "MCP server: registered in Claude Code".into())),
+        Ok(_) => out.push((false, "MCP server: not registered (run `hippo setup claude-code`)".into())),
+        Err(_) => out.push((false, "MCP server: `claude` is not on PATH, could not check".into())),
+    }
+    out
+}
+
 pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<()> {
     let exe = std::env::current_exe()?.canonicalize()?;
     let path = settings_path();
