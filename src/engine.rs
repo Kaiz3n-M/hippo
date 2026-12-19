@@ -257,6 +257,9 @@ pub struct Engine {
     embedder: Option<Arc<dyn Embedder>>,
     reranker: Option<Arc<Reranker>>,
     indexes: HashMap<String, NsIndex>,
+    /// SQLite's data_version when the indexes were last valid: it changes when
+    /// another process (a hook, the CLI) writes to the same database.
+    data_version: i64,
     pub params: Params,
 }
 
@@ -296,7 +299,14 @@ impl Engine {
 
     fn with_conn(conn: Connection, embedder: Option<Arc<dyn Embedder>>) -> Result<Self> {
         conn.execute_batch(SCHEMA)?;
-        Ok(Self { conn, embedder, reranker: None, indexes: HashMap::new(), params: Params::default() })
+        Ok(Self {
+            conn,
+            embedder,
+            reranker: None,
+            indexes: HashMap::new(),
+            data_version: 0,
+            params: Params::default(),
+        })
     }
 
     /// Swap in models loaded after start-up. Indexes are rebuilt on next use,
@@ -344,6 +354,11 @@ impl Engine {
     /// Build the namespace's index from SQLite on first touch, re-embedding
     /// any rows whose vector came from a different model.
     fn index(&mut self, ns: &str) -> Result<&mut NsIndex> {
+        let version: i64 = self.conn.query_row("PRAGMA data_version", [], |r| r.get(0))?;
+        if version != self.data_version {
+            self.indexes.clear();
+            self.data_version = version;
+        }
         if !self.indexes.contains_key(ns) {
             let mut stmt = self.conn.prepare(
                 "SELECT id, text, key, tags, created_at, embedding, model FROM memories
@@ -780,6 +795,17 @@ mod tests {
         let hits = e.recall(&["d"], "atlas api port", 5).unwrap();
         assert_eq!(hits.len(), 2);
         assert_eq!(hits[0].memory.id, new.id);
+    }
+
+    #[test]
+    fn sees_writes_from_another_process() {
+        let path = std::env::temp_dir().join(format!("hippo-shared-{}.db", std::process::id()));
+        let mut server = Engine::open(&path, None).unwrap();
+        assert!(server.recall(&["d"], "favourite editor", 5).unwrap().is_empty());
+        let mut hook = Engine::open(&path, None).unwrap();
+        hook.remember("d", "User's favourite editor is Helix", None, &[], None).unwrap();
+        assert_eq!(server.recall(&["d"], "favourite editor", 5).unwrap().len(), 1);
+        let _ = std::fs::remove_file(&path);
     }
 
     #[test]
