@@ -46,6 +46,12 @@ const FILLERS: &[&str] = &[
 
 const EXPLICIT: &[&str] = &[
     "remember that ",
+    "can you remember that ",
+    "could you remember that ",
+    "please remember this: ",
+    "remember this: ",
+    "save this for later: ",
+    "make a note that ",
     "please remember that ",
     "remember: ",
     "keep in mind that ",
@@ -56,6 +62,19 @@ const EXPLICIT: &[&str] = &[
     "never forget that ",
     "remember ",
 ];
+
+/// Explicit phrases that also open ordinary remarks ("note that this only
+/// affects dev"): what follows must stand on its own.
+const WEAK_EXPLICIT: &[&str] = &["keep in mind that ", "keep in mind ", "note that "];
+
+/// Openings of a correction: "no, we use pnpm". What follows is judged as
+/// usual, and may also be a plain "the X is Y" fact.
+const CORRECTIONS: &[&str] =
+    &["no", "nope", "actually", "wrong", "not quite", "that's wrong", "that's not right", "correction"];
+
+/// Openings that make an instruction standing: "from now on, use pnpm".
+const STANDING: &[&str] =
+    &["from now on", "going forward", "in the future", "in future", "from here on", "moving forward"];
 
 /// Sentence starts that are requests, questions or plans, not facts.
 const NOT_FACTS: &[&str] = &[
@@ -142,6 +161,51 @@ const TRANSIENT: &[&str] = &[
     "here",
     "this one",
     "that one",
+    // A choice among what is on screen: "I prefer the second option".
+    "option",
+    "options",
+    "the first",
+    "the second",
+    "the former",
+    "the latter",
+    "the other",
+    "this version",
+    "that version",
+    "never mind",
+    "this week",
+    "this sprint",
+    "next sprint",
+    "next week",
+    "last week",
+    "this month",
+    "next month",
+    "deadline",
+    // Feedback on what the agent just proposed: "I prefer your first suggestion".
+    "your first",
+    "your second",
+    "your last",
+    "your suggestion",
+    "your approach",
+    "your idea",
+    "your version",
+    "your answer",
+];
+
+/// Phrases that name the project, not something in the conversation.
+const PROJECT_REFS: &[&str] =
+    &["in this repo", "in this project", "in this codebase", "in this app", "in this monorepo", "instead of"];
+
+/// "No, the bug is in the parser": corrections about the task at hand.
+#[rustfmt::skip]
+const TASK_NOUNS: &[&str] = &[
+    "bug", "error", "errors", "issue", "problem", "fix", "build", "crash", "failure", "output", "result",
+    "change", "diff", "code", "function", "file", "line", "test", "answer", "response", "query", "plan",
+];
+
+/// Verbs of a "the X <verb> Y" fact after a correction.
+const FACT_VERBS: &[&str] = &[
+    "is", "are", "runs", "run", "lives", "live", "uses", "use", "needs", "need", "requires", "require",
+    "targets", "listens", "deploys", "owns", "belongs", "sits", "goes", "starts", "reads",
 ];
 
 /// "I <verb>" openings that state a lasting preference or fact about the user.
@@ -173,10 +237,18 @@ const CONTEXTUAL: &[&str] = &[
 ];
 
 /// "we don't need X" is about the task at hand; "we never X" is a rule.
+#[rustfmt::skip]
 const WE_VERBS: &[&str] = &[
     "always ", "never ", "use ", "prefer ", "deploy ", "decided ", "follow ", "require ", "release ",
-    "host ", "store ", "name ", "write ", "test ", "ship ", "target ", "avoid ",
+    "host ", "store ", "name ", "write ", "test ", "ship ", "target ", "avoid ", "pin ", "run ",
+    "squash ", "rebase ", "vendor ", "don't use ", "do not use ", "don't merge ", "don't deploy ",
+    "don't commit ", "don't push ", "don't allow ", "don't ship ", "chose ", "picked ", "went with ",
+    "settled on ", "standardized on ", "switched from ", "switched to ", "moved off ", "moved away from ",
+    "migrated from ", "migrated off ",
 ];
+
+/// "our CI is", "our API gateway is": the verb after a one- or two-word noun.
+const OUR_VERBS: &[&str] = &["is", "are", "uses", "use", "runs", "run", "lives", "live", "goes", "go"];
 
 const SUBJECTS: &[&str] =
     &["this project", "this repo", "the project", "the repo", "this codebase", "this app"];
@@ -226,8 +298,21 @@ fn sentences(prompt: &str) -> Vec<String> {
         }
         out.push(cur);
     }
-    out.into_iter().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect()
+    // "We use pnpm, so run pnpm install": the fact, then the task.
+    let mut split = Vec::new();
+    for s in out {
+        let mut rest = s.as_str();
+        while let Some(i) = CONNECTORS.iter().filter_map(|c| rest.find(c)).min() {
+            split.push(rest[..i].to_string());
+            rest = &rest[i + 1..];
+        }
+        split.push(rest.to_string());
+    }
+    split.into_iter().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect()
 }
+
+/// Joints between a statement and a request that follows from it.
+const CONNECTORS: &[&str] = &[", so ", ", then ", ", and then ", " and then "];
 
 fn fact(sentence: &str, prose_ok: bool) -> Option<Fact> {
     let s = strip_fillers(sentence);
@@ -240,21 +325,45 @@ fn fact(sentence: &str, prose_ok: bool) -> Option<Fact> {
         if let Some(rest) = lower.strip_prefix(p) {
             let rest = &s[s.len() - rest.len()..];
             let rest = rest.trim_start_matches([':', ',', ' ']);
-            if rest.split_whitespace().count() < 3 || rest.to_lowercase().starts_with("to ") {
+            let rl = rest.to_lowercase();
+            if rest.split_whitespace().count() < 3 || rl.starts_with("to ") {
                 // "remember to run the tests" is an instruction for now.
+                return None;
+            }
+            if WEAK_EXPLICIT.contains(p) && (!prose_ok || vague(&rl)) {
                 return None;
             }
             let scope = if first_person(rest) { Scope::Global } else { Scope::Project };
             return Some(Fact { text: finish(&third_person(rest)), scope });
         }
     }
-    if !prose_ok
-        || NOT_FACTS.iter().any(|p| lower.starts_with(p))
-        || TRANSIENT.iter().any(|t| has(&lower, t))
-        || CONTEXTUAL.iter().any(|t| has(without_subject(&lower), t))
-        || s.ends_with(':')
-    {
+    if !prose_ok || s.ends_with(':') {
         return None;
+    }
+    // "No, we use pnpm": judge what follows the correction.
+    if let Some(rest) = strip_lead(s, CORRECTIONS) {
+        let rest = strip_fillers(rest);
+        if let Some(f) = fact(rest, prose_ok) {
+            return Some(f);
+        }
+        return corrected_fact(rest);
+    }
+    // "From now on, use pnpm": a standing instruction for this project.
+    if let Some(rest) = strip_lead(s, STANDING) {
+        let rest = strip_fillers(rest);
+        let rl = rest.to_lowercase();
+        let ok = rest.split_whitespace().count() >= 2
+            && !NOT_FACTS.iter().any(|p| rl.starts_with(p))
+            && !rl.starts_with("in this ")
+            && !vague(&rl);
+        return ok.then(|| Fact { text: finish(s), scope: Scope::Project });
+    }
+    let i_rather = lower.starts_with("i'd rather ");
+    if (!i_rather && NOT_FACTS.iter().any(|p| lower.starts_with(p))) || vague(&lower) {
+        return None;
+    }
+    if i_rather {
+        return Some(Fact { text: finish(&third_person(s)), scope: Scope::Global });
     }
     if let Some(rest) = lower.strip_prefix("i ").or_else(|| lower.strip_prefix("i'm ").map(|_| &lower[1..]))
         && I_VERBS.iter().any(|v| rest.starts_with(v))
@@ -274,9 +383,8 @@ fn fact(sentence: &str, prose_ok: bool) -> Option<Fact> {
         return Some(Fact { text: finish(s), scope: Scope::Project });
     }
     if let Some(rest) = lower.strip_prefix("our ") {
-        let mut w = rest.split_whitespace();
-        let _noun = w.next()?;
-        if w.next().is_some_and(|v| matches!(v, "is" | "are" | "uses" | "runs" | "lives" | "goes")) {
+        let w: Vec<&str> = rest.split_whitespace().take(3).collect();
+        if w.iter().skip(1).take(2).any(|v| OUR_VERBS.contains(v)) {
             return Some(Fact { text: finish(s), scope: Scope::Project });
         }
     }
@@ -288,10 +396,51 @@ fn fact(sentence: &str, prose_ok: bool) -> Option<Fact> {
         }
     }
     // Standing rules: "always run clippy before committing", "never push to main".
-    if lower.starts_with("always ") || lower.starts_with("never ") || lower.starts_with("don't ever ") {
+    let ever = (lower.starts_with("don't ") || lower.starts_with("do not ")) && lower.ends_with(", ever");
+    if ["always ", "never ", "don't ever ", "do not ever "].iter().any(|p| lower.starts_with(p)) || ever {
         return Some(Fact { text: finish(s), scope: Scope::Project });
     }
     None
+}
+
+/// Whether a sentence leans on the conversation or the moment: "it", "this
+/// error", "for now". "Here" and "this repo" name the project in a convention.
+fn vague(lower: &str) -> bool {
+    let mut check = lower.to_string();
+    for p in PROJECT_REFS {
+        check = check.replace(p, " ");
+    }
+    let convention = lower.starts_with("we ") || lower.starts_with("our ");
+    TRANSIENT.iter().any(|t| !(convention && *t == "here") && has(&check, t))
+        || CONTEXTUAL.iter().any(|t| has(without_subject(&check), t))
+}
+
+/// "the API runs on port 8080, not 3000": a plain fact, but only trusted
+/// right after a correction, and not about the bug or test at hand.
+fn corrected_fact(s: &str) -> Option<Fact> {
+    let lower = s.to_lowercase();
+    let rest = lower.strip_prefix("the ")?;
+    let w: Vec<&str> = rest.split_whitespace().collect();
+    // Up to three words of subject, then the verb.
+    let v = (1..w.len().min(4)).find(|&i| FACT_VERBS.contains(&w[i]))?;
+    let next = w.get(v + 1)?;
+    if w.len() < 3
+        || w[..v].iter().any(|n| TASK_NOUNS.contains(&n.trim_end_matches('s')) || TASK_NOUNS.contains(n))
+        || next.ends_with("ing")
+        || vague(&lower)
+    {
+        return None;
+    }
+    Some(Fact { text: finish(s), scope: Scope::Project })
+}
+
+/// The rest of `s` after one of `leads` and a separator, if it starts so.
+fn strip_lead<'a>(s: &'a str, leads: &[&str]) -> Option<&'a str> {
+    let lower = s.to_lowercase();
+    leads.iter().find_map(|l| {
+        let after = lower.strip_prefix(l)?;
+        after.starts_with([',', ' ', ':', '-']).then(|| s[l.len()..].trim_start_matches([',', ' ', ':', '-']))
+    })
 }
 
 /// "this project uses X" names its subject; only the rest can dangle.
@@ -372,6 +521,10 @@ fn third_person(s: &str) -> String {
                         }
                     }
                 }
+            }
+            "i'd" => {
+                out.push(if out.is_empty() { "User" } else { "the user" }.to_string());
+                out.push("would".to_string());
             }
             "my" => out.push(if out.is_empty() { "User's" } else { "the user's" }.to_string()),
             "me" => out.push("the user".to_string()),
@@ -460,8 +613,81 @@ mod tests {
         );
         assert_eq!(
             texts("please remember that the API keys live in 1Password, then fix the bug"),
-            [("The API keys live in 1Password, then fix the bug.".into(), Scope::Project)]
+            [("The API keys live in 1Password.".into(), Scope::Project)]
         );
+        assert!(extract("Keep in mind this is just a prototype.").is_empty(), "a remark, not a request");
+        assert!(extract("Note that this only affects the dev build.").is_empty());
+    }
+
+    #[test]
+    fn keeps_corrections_standing_rules_and_decisions() {
+        for (p, want) in [
+            ("No, we use pnpm, not npm.", "We use pnpm, not npm."),
+            ("Actually the API runs on port 8080, not 3000.", "The API runs on port 8080, not 3000."),
+            ("Wrong, our main branch is called trunk.", "Our main branch is called trunk."),
+            ("No, we use pnpm. Run pnpm install and fix the lockfile.", "We use pnpm."),
+            ("From now on, use pnpm for everything.", "From now on, use pnpm for everything."),
+            (
+                "Please don't add emojis to commit messages, ever.",
+                "Don't add emojis to commit messages, ever.",
+            ),
+            (
+                "We chose SQLite over Postgres because the app ships as one file.",
+                "We chose SQLite over Postgres because the app ships as one file.",
+            ),
+            ("We don't use ORMs, only raw SQL.", "We don't use ORMs, only raw SQL."),
+        ] {
+            assert_eq!(texts(p), [(want.to_string(), Scope::Project)], "{p}");
+        }
+        assert_eq!(
+            texts("I prefer pnpm, so set up the workspace with it."),
+            [("User prefers pnpm.".into(), Scope::Global)]
+        );
+        assert_eq!(
+            texts("I'd rather have one big PR than a stack of tiny ones."),
+            [("User would rather have one big PR than a stack of tiny ones.".into(), Scope::Global)]
+        );
+    }
+
+    #[test]
+    fn skips_corrections_of_the_task_at_hand() {
+        for p in [
+            "No, that's wrong, try again.",
+            "No, the bug is in the parser, not the lexer.",
+            "Actually the error is coming from the middleware.",
+            "No, the test is failing because of the timezone.",
+            "Actually it's port 8080.",
+            "Actually, let's use Redis for this one.",
+            "Never mind, just revert the last change.",
+            "From now on in this session, only edit files under src/.",
+            "I prefer the second option.",
+            "I prefer your first suggestion.",
+            "Our deadline is next week.",
+        ] {
+            assert!(extract(p).is_empty(), "captured from {p:?}: {:?}", extract(p));
+        }
+    }
+
+    /// Precision and recall on the labelled prompts in eval/: capture ships
+    /// only rules that keep precision at 95% or more.
+    #[test]
+    fn labelled_prompts_precision_and_recall() {
+        for (file, min_recall) in [
+            (include_str!("../eval/capture.jsonl"), 0.75),
+            (include_str!("../eval/capture_heldout.jsonl"), 0.85),
+        ] {
+            let (mut tp, mut fp, mut pos) = (0.0, 0.0, 0.0);
+            for l in file.lines() {
+                let v: serde_json::Value = serde_json::from_str(l).unwrap();
+                let save = v["save"].as_bool().unwrap();
+                let got = !extract(v["prompt"].as_str().unwrap()).is_empty();
+                pos += f64::from(u8::from(save));
+                tp += f64::from(u8::from(save && got));
+                fp += f64::from(u8::from(!save && got));
+            }
+            let (p, r) = (tp / (tp + fp), tp / pos);
+            assert!(p >= 0.95 && r >= min_recall, "precision {p:.3}, recall {r:.3}");
+        }
     }
 
     #[test]

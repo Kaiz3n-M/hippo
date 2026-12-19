@@ -1,0 +1,110 @@
+{"prompt": "I prefer Kotlin over Java for new services.", "save": true}
+{"prompt": "I always write SQL keywords in uppercase.", "save": true}
+{"prompt": "My shell is zsh with oh-my-zsh.", "save": true}
+{"prompt": "I'm a frontend dev, mainly React.", "save": true}
+{"prompt": "I use VS Code with vim keybindings.", "save": true}
+{"prompt": "I typically deploy on Thursdays.", "save": true}
+{"prompt": "I'd rather you not run the dev server automatically.", "save": true}
+{"prompt": "remember that the redis instance in staging has no persistence", "save": true}
+{"prompt": "Remember that our Sentry project is called web-prod.", "save": true}
+{"prompt": "Note that the legacy API is read-only.", "save": true}
+{"prompt": "keep in mind the mobile clients cache responses for 5 minutes", "save": true}
+{"prompt": "Please remember: invoices are immutable once sent.", "save": true}
+{"prompt": "No, we use yarn berry, not npm.", "save": true}
+{"prompt": "nope, we're on Python 3.11", "save": true}
+{"prompt": "Actually we host the docs on Netlify.", "save": true}
+{"prompt": "No, the queue is SQS, not RabbitMQ.", "save": true}
+{"prompt": "Actually, the auth service listens on 9000.", "save": true}
+{"prompt": "No, our staging URL is staging.example.internal.", "save": true}
+{"prompt": "Actually, the Makefile is the entry point for everything.", "save": true}
+{"prompt": "No, we deploy with ArgoCD.", "save": true}
+{"prompt": "Wrong, the cron jobs live in infra/cron.", "save": true}
+{"prompt": "Actually our tests run in parallel with pytest-xdist.", "save": true}
+{"prompt": "We always rebase before merging.", "save": true}
+{"prompt": "We never use floats for money.", "save": true}
+{"prompt": "We use Alembic for migrations.", "save": true}
+{"prompt": "We write all new code in TypeScript strict mode.", "save": true}
+{"prompt": "We don't use semicolons in JS.", "save": true}
+{"prompt": "Our backend is a Django monolith.", "save": true}
+{"prompt": "Our feature flags are in Unleash.", "save": true}
+{"prompt": "We target iOS 16 and up.", "save": true}
+{"prompt": "This repo uses Nx.", "save": true}
+{"prompt": "The project uses Poetry for dependency management.", "save": true}
+{"prompt": "From now on, run ruff before committing.", "save": true}
+{"prompt": "Going forward, use structured logging everywhere.", "save": true}
+{"prompt": "In the future, put new endpoints under /api/v2.", "save": true}
+{"prompt": "Always add a CHANGELOG entry for user-facing changes.", "save": true}
+{"prompt": "Never commit generated protobuf code.", "save": true}
+{"prompt": "Don't ever use console.log in committed code.", "save": true}
+{"prompt": "Never bump major versions without asking me.", "save": true}
+{"prompt": "Always write integration tests against a real Postgres.", "save": true}
+{"prompt": "We chose Rust for the CLI because of startup time.", "save": true}
+{"prompt": "We went with Terraform over Pulumi.", "save": true}
+{"prompt": "We switched to GitHub Actions from Jenkins in 2024.", "save": true}
+{"prompt": "We migrated off MongoDB last year.", "save": true}
+{"prompt": "The cache invalidation runs every 15 minutes.", "save": true}
+{"prompt": "The admin panel only works in Chrome.", "save": true}
+{"prompt": "Our on-call rotation changes every Monday.", "save": true}
+{"prompt": "I prefer squash merges, so set the repo default to that.", "save": true}
+{"prompt": "We use Biome for linting. Fix the lint errors.", "save": true}
+{"prompt": "No, we use make, not npm scripts. Add a target for it.", "save": true}
+{"prompt": "Should we use yarn or pnpm?", "save": false}
+{"prompt": "What's our deploy process?", "save": false}
+{"prompt": "Is the auth service on 9000?", "save": false}
+{"prompt": "Add pagination to the users endpoint.", "save": false}
+{"prompt": "Don't modify the tests.", "save": false}
+{"prompt": "Use yarn for this.", "save": false}
+{"prompt": "Don't run the migrations yet.", "save": false}
+{"prompt": "Always handle the error case here.", "save": false}
+{"prompt": "Never mind, I'll do it myself.", "save": false}
+{"prompt": "No, that's not it.", "save": false}
+{"prompt": "No, put it back.", "save": false}
+{"prompt": "Actually, let's skip that.", "save": false}
+{"prompt": "Actually, use a map instead.", "save": false}
+{"prompt": "No, the second one.", "save": false}
+{"prompt": "Nope, it still crashes.", "save": false}
+{"prompt": "No, the test still fails with the same error.", "save": false}
+{"prompt": "Actually the problem is the cache.", "save": false}
+{"prompt": "Actually, the output looks wrong.", "save": false}
+{"prompt": "No, the function should return early.", "save": false}
+{"prompt": "Wrong approach, start over.", "save": false}
+{"prompt": "For now, hardcode the URL.", "save": false}
+{"prompt": "Just for this run, use the dev database.", "save": false}
+{"prompt": "Use the mock API for now.", "save": false}
+{"prompt": "Today we're only fixing bugs.", "save": false}
+{"prompt": "This sprint we never deploy on Mondays.", "save": false}
+{"prompt": "We are in the middle of a migration.", "save": false}
+{"prompt": "We'll switch to Vite later.", "save": false}
+{"prompt": "I think the bug is in the reducer.", "save": false}
+{"prompt": "Maybe we always had this problem.", "save": false}
+{"prompt": "We could use a queue here.", "save": false}
+{"prompt": "Let's go with Postgres.", "save": false}
+{"prompt": "I'd like a summary of the changes.", "save": false}
+{"prompt": "We used to deploy on Heroku.", "save": false}
+{"prompt": "I was a Java developer before.", "save": false}
+{"prompt": "My manager wants this done by Friday.", "save": false}
+{"prompt": "The CEO prefers dark mode.", "save": false}
+{"prompt": "Our users mostly use Safari.", "save": false}
+{"prompt": "The tests are slow.", "save": false}
+{"prompt": "The deploy failed.", "save": false}
+{"prompt": "This endpoint never returns anything.", "save": false}
+{"prompt": "We have a bug in prod.", "save": false}
+{"prompt": "I like this version better.", "save": false}
+{"prompt": "I prefer your first suggestion.", "save": false}
+{"prompt": "I don't like the colors.", "save": false}
+{"prompt": "I love it.", "save": false}
+{"prompt": "Remember to bump the version.", "save": false}
+{"prompt": "Keep in mind it's a draft.", "save": false}
+{"prompt": "Note that this is a breaking change.", "save": false}
+{"prompt": "```js\n// we always use semicolons\n```", "save": false}
+{"prompt": "Stack trace:\n  at Object.<anonymous> (index.js:3)\nError: we never got a response", "save": false}
+{"prompt": "> Always use the staging key, according to the old README.", "save": false}
+{"prompt": "Here's the diff: we use pnpm now (from package.json).", "save": false}
+{"prompt": "If we always rebase, why is there a merge commit?", "save": false}
+{"prompt": "I'm going to switch to Neovim tomorrow.", "save": false}
+{"prompt": "I'm stuck, help me debug.", "save": false}
+{"prompt": "I need this to be faster.", "save": false}
+{"prompt": "I want the logs in JSON this time.", "save": false}
+{"prompt": "We don't need tests for this script.", "save": false}
+{"prompt": "Our deadline is next week.", "save": false}
+{"prompt": "Don't do it that way.", "save": false}

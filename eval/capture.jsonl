@@ -1,0 +1,290 @@
+{"prompt": "I prefer pnpm over npm.", "save": true, "fact": "User prefers pnpm over npm"}
+{"prompt": "btw I always use tabs, never spaces", "save": true, "fact": "User uses tabs"}
+{"prompt": "I like to keep functions under 40 lines.", "save": true, "fact": "User likes functions under 40 lines"}
+{"prompt": "My editor is Neovim with LazyVim.", "save": true, "fact": "User's editor is Neovim"}
+{"prompt": "I'm a backend engineer, mostly Go and some Rust.", "save": true, "fact": "User is a backend engineer"}
+{"prompt": "My timezone is CET.", "save": true, "fact": "User's timezone is CET"}
+{"prompt": "I prefer small commits with conventional commit messages.", "save": true, "fact": "User prefers small conventional commits"}
+{"prompt": "I hate it when tests mock the database.", "save": true, "fact": "User dislikes DB mocks in tests"}
+{"prompt": "I usually run tests with --nocapture.", "save": true, "fact": "User runs tests with --nocapture"}
+{"prompt": "I work at a fintech in Milan.", "save": true, "fact": "User works at a fintech in Milan"}
+{"prompt": "I never use default exports in TypeScript.", "save": true, "fact": "User avoids default exports"}
+{"prompt": "I prefer explicit error types over anyhow in libraries.", "save": true, "fact": "User prefers explicit error types in libs"}
+{"prompt": "FYI I use fish shell, not bash.", "save": true, "fact": "User uses fish shell"}
+{"prompt": "I prefer British spelling in docs.", "save": true, "fact": "User prefers British spelling"}
+{"prompt": "My GitHub handle is mfal-dev.", "save": true, "fact": "User's GitHub handle"}
+{"prompt": "I'd rather you ask before running migrations.", "save": true, "fact": "User wants to be asked before migrations"}
+{"prompt": "I'd rather have one big PR than a stack of tiny ones.", "save": true, "fact": "User prefers one big PR"}
+{"prompt": "I don't like emojis in commit messages.", "save": true, "fact": "User dislikes emojis in commits"}
+{"prompt": "Please don't add emojis to commit messages, ever.", "save": true, "fact": "No emojis in commit messages"}
+{"prompt": "I prefer early returns over nested ifs.", "save": true, "fact": "User prefers early returns"}
+{"prompt": "remember that the staging DB is on port 5433", "save": true, "fact": "Staging DB port 5433"}
+{"prompt": "Remember: prod deploys need approval from Sara.", "save": true, "fact": "Prod deploys need Sara's approval"}
+{"prompt": "Please remember that I'm on a Mac with Apple Silicon.", "save": true, "fact": "User is on Apple Silicon Mac"}
+{"prompt": "Note that the payments service is owned by the platform team.", "save": true, "fact": "Payments owned by platform team"}
+{"prompt": "keep in mind that the CI runners have only 4GB of RAM", "save": true, "fact": "CI runners 4GB RAM"}
+{"prompt": "For future reference, the feature flags live in LaunchDarkly.", "save": true, "fact": "Flags in LaunchDarkly"}
+{"prompt": "Don't forget that the API is versioned under /v2.", "save": true, "fact": "API under /v2"}
+{"prompt": "Remember that we vendor protobuf definitions in proto/.", "save": true, "fact": "Protos vendored in proto/"}
+{"prompt": "Can you remember that I want PR descriptions short?", "save": true, "fact": "User wants short PR descriptions"}
+{"prompt": "Please remember this: the e2e suite needs Docker running.", "save": true, "fact": "e2e needs Docker"}
+{"prompt": "Save this for later: the Grafana dashboard is called api-latency.", "save": true, "fact": "Grafana dashboard api-latency"}
+{"prompt": "Make a note that the mobile app pins Node 18.", "save": true, "fact": "Mobile app pins Node 18"}
+{"prompt": "No, we use pnpm, not npm.", "save": true, "fact": "Project uses pnpm"}
+{"prompt": "no we use vitest not jest", "save": true, "fact": "Project uses Vitest"}
+{"prompt": "Actually, we deploy with Fly, not Heroku.", "save": true, "fact": "Project deploys with Fly"}
+{"prompt": "Nope, we use Postgres 16 in production.", "save": true, "fact": "Prod Postgres 16"}
+{"prompt": "No - we use tabs in this repo.", "save": true, "fact": "Repo uses tabs"}
+{"prompt": "Actually the API runs on port 8080, not 3000.", "save": true, "fact": "API on port 8080"}
+{"prompt": "No, the staging DB is on port 5433, not 5432.", "save": true, "fact": "Staging DB 5433"}
+{"prompt": "Wrong, our main branch is called trunk.", "save": true, "fact": "Main branch is trunk"}
+{"prompt": "Actually we name migrations with a timestamp prefix.", "save": true, "fact": "Migrations timestamp prefix"}
+{"prompt": "No, we never squash merge; we rebase.", "save": true, "fact": "Never squash, rebase"}
+{"prompt": "Not quite: the config lives in config/settings.toml.", "save": true, "fact": "Config in config/settings.toml"}
+{"prompt": "Actually, the frontend is in apps/web, not src/.", "save": true, "fact": "Frontend in apps/web"}
+{"prompt": "No, we use uv for Python, not pip.", "save": true, "fact": "Project uses uv"}
+{"prompt": "That's wrong, we target Python 3.12.", "save": true, "fact": "Target Python 3.12"}
+{"prompt": "No. We always run migrations through the Makefile.", "save": true, "fact": "Migrations via Makefile"}
+{"prompt": "Actually the tests need REDIS_URL set.", "save": true, "fact": "Tests need REDIS_URL"}
+{"prompt": "No, our CI is GitHub Actions, not CircleCI.", "save": true, "fact": "CI is GitHub Actions"}
+{"prompt": "Actually, the default branch is develop.", "save": true, "fact": "Default branch is develop"}
+{"prompt": "We always squash merge PRs.", "save": true, "fact": "Squash merge"}
+{"prompt": "We never commit directly to main.", "save": true, "fact": "Never commit to main"}
+{"prompt": "We use conventional commits.", "save": true, "fact": "Conventional commits"}
+{"prompt": "We deploy to Fly.io from main.", "save": true, "fact": "Deploy to Fly from main"}
+{"prompt": "Our API uses snake_case JSON fields.", "save": true, "fact": "snake_case JSON"}
+{"prompt": "We use Tailwind, no CSS modules.", "save": true, "fact": "Tailwind"}
+{"prompt": "We write tests next to the code, in *_test.go files.", "save": true, "fact": "Tests next to code"}
+{"prompt": "Our team reviews every PR within a day.", "save": true, "fact": "PR review within a day"}
+{"prompt": "We pin all dependencies to exact versions.", "save": true, "fact": "Pin exact versions"}
+{"prompt": "We don't use ORMs here, only raw SQL with sqlx.", "save": true, "fact": "Raw SQL with sqlx"}
+{"prompt": "We don't merge on Fridays.", "save": true, "fact": "No merges on Fridays"}
+{"prompt": "We avoid panics in library code.", "save": true, "fact": "Avoid panics in lib"}
+{"prompt": "Our releases are cut every second Tuesday.", "save": true, "fact": "Release cadence"}
+{"prompt": "We store secrets in Vault, never in env files.", "save": true, "fact": "Secrets in Vault"}
+{"prompt": "This project uses Bazel for builds.", "save": true, "fact": "Bazel"}
+{"prompt": "This repo targets Node 20.", "save": true, "fact": "Node 20"}
+{"prompt": "The project requires Rust 1.85 or newer.", "save": true, "fact": "Rust 1.85+"}
+{"prompt": "The repo uses a monorepo layout with turborepo.", "save": true, "fact": "Turborepo monorepo"}
+{"prompt": "Our docs live in the wiki, not in the repo.", "save": true, "fact": "Docs in wiki"}
+{"prompt": "We require two approvals on every PR.", "save": true, "fact": "Two approvals"}
+{"prompt": "From now on, use pnpm for everything.", "save": true, "fact": "Use pnpm"}
+{"prompt": "from now on always run cargo clippy before committing", "save": true, "fact": "clippy before commit"}
+{"prompt": "Going forward, write commit messages in the imperative mood.", "save": true, "fact": "Imperative commit msgs"}
+{"prompt": "In the future, please ask before deleting files.", "save": true, "fact": "Ask before deleting files"}
+{"prompt": "Next time, run the linter before you tell me it's done.", "save": true, "fact": "Run linter before done"}
+{"prompt": "From now on don't add comments that restate the code.", "save": true, "fact": "No restating comments"}
+{"prompt": "Always run the full test suite before committing.", "save": true, "fact": "Full tests before commit"}
+{"prompt": "Never push to main directly.", "save": true, "fact": "Never push to main"}
+{"prompt": "Never use force push on shared branches.", "save": true, "fact": "No force push shared"}
+{"prompt": "Don't ever commit .env files.", "save": true, "fact": "Never commit .env"}
+{"prompt": "Please never run migrations against prod.", "save": true, "fact": "Never migrate prod"}
+{"prompt": "Always use parameterized queries.", "save": true, "fact": "Parameterized queries"}
+{"prompt": "Do not ever disable TLS verification.", "save": true, "fact": "Never disable TLS verification"}
+{"prompt": "Stop adding docstrings to every function, I don't want them.", "save": true, "fact": "No docstrings everywhere"}
+{"prompt": "Please always use type hints in Python code.", "save": true, "fact": "Type hints"}
+{"prompt": "Going forward, keep PR descriptions under 5 lines.", "save": true, "fact": "Short PR descriptions"}
+{"prompt": "Always prefer composition over inheritance in this codebase.", "save": true, "fact": "Composition"}
+{"prompt": "From now on, write tests first.", "save": true, "fact": "Tests first"}
+{"prompt": "Never log request bodies, they contain PII.", "save": true, "fact": "Never log bodies (PII)"}
+{"prompt": "Always use UTC for timestamps in the DB.", "save": true, "fact": "UTC timestamps"}
+{"prompt": "We chose SQLite over Postgres because the app ships as a single binary.", "save": true, "fact": "SQLite because single binary"}
+{"prompt": "We switched from Jest to Vitest last month because Jest was too slow.", "save": true, "fact": "Switched to Vitest"}
+{"prompt": "We went with gRPC for internal services because of the streaming support.", "save": true, "fact": "gRPC internal"}
+{"prompt": "We decided to drop Python 3.9 support.", "save": true, "fact": "Dropped 3.9"}
+{"prompt": "We moved off Heroku to Render in March.", "save": true, "fact": "Moved to Render"}
+{"prompt": "The reason we vendor openssl is that the Alpine image lacks it.", "save": true, "fact": "Vendor openssl reason"}
+{"prompt": "We picked Redis for sessions because it was already in the stack.", "save": true, "fact": "Redis for sessions"}
+{"prompt": "We migrated the auth service to Go last quarter.", "save": true, "fact": "Auth service in Go"}
+{"prompt": "The staging environment resets every night at 2am.", "save": true, "fact": "Staging resets 2am"}
+{"prompt": "The CI cache key includes the lockfile hash.", "save": true, "fact": "CI cache key"}
+{"prompt": "The flaky test is caused by the shared tmp dir; each test needs its own.", "save": true, "fact": "Flaky test cause"}
+{"prompt": "Our prod cluster runs on GKE in europe-west1.", "save": true, "fact": "GKE europe-west1"}
+{"prompt": "The app reads config from HIPPO_CONFIG first, then ~/.config.", "save": true, "fact": "Config precedence"}
+{"prompt": "My staging API key is in 1Password under 'staging'.", "save": true, "fact": "Staging key in 1Password"}
+{"prompt": "The billing service owns the invoices table.", "save": true, "fact": "Billing owns invoices"}
+{"prompt": "I prefer pnpm, so set up the workspace with it.", "save": true, "fact": "User prefers pnpm"}
+{"prompt": "We use Prettier with a 100 column limit. Reformat src/ please.", "save": true, "fact": "Prettier 100 cols"}
+{"prompt": "No, we use pnpm. Run pnpm install and fix the lockfile.", "save": true, "fact": "pnpm"}
+{"prompt": "Remember that the docs site deploys from the gh-pages branch, then update the README.", "save": true, "fact": "docs from gh-pages"}
+{"prompt": "Fix the login bug. By the way, we never store passwords in plain text, obviously.", "save": true, "fact": "No plaintext passwords"}
+{"prompt": "Our API gateway is Kong. Add a rate limit plugin config.", "save": true, "fact": "Kong gateway"}
+{"prompt": "I always want error messages to include the file path. Update the loader.", "save": true, "fact": "Errors include path"}
+{"prompt": "Ok, from now on use rg instead of grep. Search for TODOs.", "save": true, "fact": "Use rg"}
+{"prompt": "Actually we use Black with line length 100. Reformat the module.", "save": true, "fact": "Black 100"}
+{"prompt": "We always write ADRs for architecture changes; draft one for the queue.", "save": true, "fact": "ADRs"}
+{"prompt": "Should I use pnpm here?", "save": false, "why": "q"}
+{"prompt": "Do we use pnpm or npm?", "save": false, "why": "q"}
+{"prompt": "What port does the API run on?", "save": false, "why": "q"}
+{"prompt": "Why does the test fail on CI but not locally?", "save": false, "why": "q"}
+{"prompt": "Is it better to squash or rebase?", "save": false, "why": "q"}
+{"prompt": "Can you check whether we always run migrations in CI?", "save": false, "why": "q"}
+{"prompt": "Which branch do we deploy from?", "save": false, "why": "q"}
+{"prompt": "Are we using Postgres 15 or 16?", "save": false, "why": "q"}
+{"prompt": "Does this project use Bazel?", "save": false, "why": "q"}
+{"prompt": "We use pnpm, right?", "save": false, "why": "q"}
+{"prompt": "I prefer tabs, is that ok with rustfmt?", "save": false, "why": "q"}
+{"prompt": "Have we decided on Redis or Memcached?", "save": false, "why": "q"}
+{"prompt": "How do we usually name migrations?", "save": false, "why": "q"}
+{"prompt": "Never mind, what does this function return?", "save": false, "why": "q"}
+{"prompt": "Actually, what's the difference between these two configs?", "save": false, "why": "q"}
+{"prompt": "Fix the failing test in auth_test.go.", "save": false, "why": "task"}
+{"prompt": "Add a lint script to package.json.", "save": false, "why": "task"}
+{"prompt": "Use pnpm for this.", "save": false, "why": "task"}
+{"prompt": "Don't change the public API.", "save": false, "why": "task"}
+{"prompt": "Don't touch the migrations folder.", "save": false, "why": "task"}
+{"prompt": "Rename the checkout button label to Pay now.", "save": false, "why": "task"}
+{"prompt": "Run the tests and tell me what fails.", "save": false, "why": "task"}
+{"prompt": "Refactor the parser to use iterators.", "save": false, "why": "task"}
+{"prompt": "Write a migration that adds an index on users.email.", "save": false, "why": "task"}
+{"prompt": "Don't add any new dependencies for this.", "save": false, "why": "task"}
+{"prompt": "Make sure the build passes before you finish.", "save": false, "why": "task"}
+{"prompt": "Always check the return value in this function.", "save": false, "why": "task: this"}
+{"prompt": "Use the existing helper instead of writing a new one.", "save": false, "why": "task"}
+{"prompt": "Deploy the branch to staging.", "save": false, "why": "task"}
+{"prompt": "Please don't commit yet.", "save": false, "why": "task"}
+{"prompt": "Don't push.", "save": false, "why": "task"}
+{"prompt": "Never mind, just revert the last change.", "save": false, "why": "task"}
+{"prompt": "Update the README with the new flags.", "save": false, "why": "task"}
+{"prompt": "Remember to run the tests.", "save": false, "why": "task: remember to"}
+{"prompt": "Don't forget to update the changelog.", "save": false, "why": "task"}
+{"prompt": "Make the error message friendlier.", "save": false, "why": "task"}
+{"prompt": "Add retries with exponential backoff to the HTTP client.", "save": false, "why": "task"}
+{"prompt": "Split this file into two modules.", "save": false, "why": "task"}
+{"prompt": "Bump the version to 1.2.0.", "save": false, "why": "task"}
+{"prompt": "Keep the old function around for now.", "save": false, "why": "temp"}
+{"prompt": "Use the staging database for these tests.", "save": false, "why": "task"}
+{"prompt": "Write it in Python please.", "save": false, "why": "task"}
+{"prompt": "Go ahead and merge it.", "save": false, "why": "task"}
+{"prompt": "Implement the feature behind a flag.", "save": false, "why": "task"}
+{"prompt": "Add a test that covers the empty input case.", "save": false, "why": "task"}
+{"prompt": "No, that's wrong, try again.", "save": false, "why": "feedback"}
+{"prompt": "No, revert that.", "save": false, "why": "feedback"}
+{"prompt": "No, I meant the other file.", "save": false, "why": "feedback"}
+{"prompt": "Actually, never mind.", "save": false, "why": "feedback"}
+{"prompt": "Actually, can you also add a test?", "save": false, "why": "q/task"}
+{"prompt": "No, not like that. Put it in the helper.", "save": false, "why": "feedback"}
+{"prompt": "Nope, still failing.", "save": false, "why": "feedback"}
+{"prompt": "Actually let's use Redis for this one.", "save": false, "why": "task-scoped"}
+{"prompt": "No, use the other approach.", "save": false, "why": "feedback"}
+{"prompt": "Wrong file, it's in src/lib.rs.", "save": false, "why": "contextual"}
+{"prompt": "Actually it's port 8080.", "save": false, "why": "contextual 'it'"}
+{"prompt": "No, it should return None there.", "save": false, "why": "contextual"}
+{"prompt": "No wait, keep the old name.", "save": false, "why": "feedback"}
+{"prompt": "Actually, make it async.", "save": false, "why": "task"}
+{"prompt": "That's not what I asked for.", "save": false, "why": "feedback"}
+{"prompt": "No, the bug is in the parser, not the lexer.", "save": false, "why": "transient bug"}
+{"prompt": "Actually the error is coming from the middleware.", "save": false, "why": "transient"}
+{"prompt": "No, the test is failing because of the timezone.", "save": false, "why": "transient"}
+{"prompt": "Not quite, the second argument should be a slice.", "save": false, "why": "feedback"}
+{"prompt": "Wrong, it's the other way around.", "save": false, "why": "contextual"}
+{"prompt": "For now, skip the integration tests.", "save": false, "why": "temp"}
+{"prompt": "Use port 3001 for now.", "save": false, "why": "temp"}
+{"prompt": "Just this once, push directly to main.", "save": false, "why": "temp"}
+{"prompt": "Today let's focus on the billing bug.", "save": false, "why": "temp"}
+{"prompt": "For this PR, never touch generated files.", "save": false, "why": "temp scoped"}
+{"prompt": "Temporarily disable the flaky test.", "save": false, "why": "temp"}
+{"prompt": "From now on in this session, only edit files under src/.", "save": false, "why": "session scoped"}
+{"prompt": "Until the release is out, don't merge anything to main.", "save": false, "why": "temp"}
+{"prompt": "For the rest of this task, use verbose logging.", "save": false, "why": "temp"}
+{"prompt": "We're on a code freeze this week.", "save": false, "why": "temp"}
+{"prompt": "We are currently migrating to Postgres 16.", "save": false, "why": "temp"}
+{"prompt": "Right now we deploy manually, but that's changing.", "save": false, "why": "temp"}
+{"prompt": "This week we always deploy from the release branch.", "save": false, "why": "temp"}
+{"prompt": "We're going to switch to pnpm next sprint.", "save": false, "why": "plan"}
+{"prompt": "For the demo, always use the mock server.", "save": false, "why": "temp"}
+{"prompt": "I think we should use Redis.", "save": false, "why": "hedge"}
+{"prompt": "Maybe we use Bazel? Not sure.", "save": false, "why": "hedge"}
+{"prompt": "We should probably pin the versions.", "save": false, "why": "hedge"}
+{"prompt": "I guess we always did it that way.", "save": false, "why": "hedge"}
+{"prompt": "My plan is to migrate to Vite next.", "save": false, "why": "plan"}
+{"prompt": "I'm thinking about switching to Zed.", "save": false, "why": "hedge"}
+{"prompt": "We might move to Kubernetes eventually.", "save": false, "why": "hedge"}
+{"prompt": "Perhaps we never needed that cache.", "save": false, "why": "hedge"}
+{"prompt": "I'd like to try Bun at some point.", "save": false, "why": "wish"}
+{"prompt": "Let's use pnpm.", "save": false, "why": "task decision lets"}
+{"prompt": "Let's always run clippy from now on?", "save": false, "why": "q"}
+{"prompt": "We could use SQLite instead.", "save": false, "why": "option"}
+{"prompt": "I wonder if we should drop Node 18.", "save": false, "why": "hedge"}
+{"prompt": "It would be nice if we always had type hints.", "save": false, "why": "wish"}
+{"prompt": "We need to decide whether to use gRPC.", "save": false, "why": "open"}
+{"prompt": "We used to use Jest.", "save": false, "why": "past"}
+{"prompt": "I was using npm before.", "save": false, "why": "past"}
+{"prompt": "We tried Kafka last year and it was a mess.", "save": false, "why": "past/opinion?"}
+{"prompt": "The previous team always deployed on Fridays.", "save": false, "why": "others"}
+{"prompt": "My colleague prefers spaces.", "save": false, "why": "other person"}
+{"prompt": "The issue reporter says they always use Windows.", "save": false, "why": "other"}
+{"prompt": "Sara never reviews PRs on time.", "save": false, "why": "gossip"}
+{"prompt": "Some people prefer tabs.", "save": false, "why": "generic"}
+{"prompt": "Most projects use npm.", "save": false, "why": "generic"}
+{"prompt": "Our competitor uses Stripe.", "save": false, "why": "irrelevant?"}
+{"prompt": "The test fails on CI.", "save": false, "why": "transient"}
+{"prompt": "The build is broken.", "save": false, "why": "transient"}
+{"prompt": "The API returns 500 when the body is empty.", "save": false, "why": "bug"}
+{"prompt": "This function always returns null.", "save": false, "why": "contextual"}
+{"prompt": "It never finishes.", "save": false, "why": "contextual"}
+{"prompt": "The page looks broken on mobile.", "save": false, "why": "transient"}
+{"prompt": "The server is down.", "save": false, "why": "transient"}
+{"prompt": "The migration ran fine.", "save": false, "why": "transient"}
+{"prompt": "Everything works now.", "save": false, "why": "transient"}
+{"prompt": "The tests pass locally.", "save": false, "why": "transient"}
+{"prompt": "The linter is complaining about unused imports.", "save": false, "why": "transient"}
+{"prompt": "The new endpoint is slow.", "save": false, "why": "transient"}
+{"prompt": "We have 3 failing tests.", "save": false, "why": "transient"}
+{"prompt": "We don't need a feature flag for it.", "save": false, "why": "task"}
+{"prompt": "We don't have that in the uat app.", "save": false, "why": "contextual"}
+{"prompt": "I like the slides.", "save": false, "why": "feedback"}
+{"prompt": "I like it.", "save": false, "why": "feedback"}
+{"prompt": "I don't like the new layout.", "save": false, "why": "feedback"}
+{"prompt": "I love this, thanks!", "save": false, "why": "feedback"}
+{"prompt": "Looks good to me.", "save": false, "why": "feedback"}
+{"prompt": "Great, that works.", "save": false, "why": "feedback"}
+{"prompt": "Thanks, perfect.", "save": false, "why": "feedback"}
+{"prompt": "Hmm, I don't like how this reads.", "save": false, "why": "feedback"}
+{"prompt": "This is too verbose.", "save": false, "why": "feedback"}
+{"prompt": "I prefer the second option.", "save": false, "why": "choice among options now"}
+{"prompt": "I prefer the first version of the function.", "save": false, "why": "choice now"}
+{"prompt": "I'd rather go with option B.", "save": false, "why": "choice now"}
+{"prompt": "I like your approach.", "save": false, "why": "feedback"}
+{"prompt": "I always forget how this works.", "save": false, "why": "chatter"}
+{"prompt": "I never understood this code.", "save": false, "why": "chatter"}
+{"prompt": "```\nwe always use tabs\n```", "save": false, "why": "code"}
+{"prompt": "    I prefer spaces in this snippet", "save": false, "why": "indented"}
+{"prompt": "> We never deploy on Fridays, said the old wiki.", "save": false, "why": "quote"}
+{"prompt": "error: we never reached the end of the stream\n  at parse (src/x.rs:10)", "save": false, "why": "log"}
+{"prompt": "// Always call init() before use.\nfn init() {}", "save": false, "why": "code comment"}
+{"prompt": "# Never edit this file by hand\nAUTO_GENERATED=1", "save": false, "why": "pasted"}
+{"prompt": "<task-notification>We always deploy on Fridays</task-notification>", "save": false, "why": "markup"}
+{"prompt": "Here is the log:\nWARN we always retry 3 times\nERROR connection refused", "save": false, "why": "log"}
+{"prompt": "The docs say: \"Always use the v2 client.\"", "save": false, "why": "quote"}
+{"prompt": "README excerpt: We use pnpm workspaces. Run pnpm i.", "save": false, "why": "pasted"}
+{"prompt": "Remember to keep it short.", "save": false, "why": "task"}
+{"prompt": "Note to self: buy milk.", "save": false, "why": "irrelevant"}
+{"prompt": "Keep in mind this is just a prototype.", "save": false, "why": "contextual"}
+{"prompt": "Note that this only affects the dev build.", "save": false, "why": "contextual"}
+{"prompt": "Remember the bug we fixed yesterday?", "save": false, "why": "q"}
+{"prompt": "Do you remember what we decided about caching?", "save": false, "why": "q"}
+{"prompt": "I use this file for config.", "save": false, "why": "contextual"}
+{"prompt": "I use it every day.", "save": false, "why": "contextual"}
+{"prompt": "I always get confused by lifetimes.", "save": false, "why": "transient feeling"}
+{"prompt": "I'm trying to get the build working.", "save": false, "why": "transient"}
+{"prompt": "I'm stuck on this error.", "save": false, "why": "transient"}
+{"prompt": "I'm not sure we use Redis anymore.", "save": false, "why": "hedge"}
+{"prompt": "I'm going to lunch, keep going.", "save": false, "why": "transient"}
+{"prompt": "I'll review it tomorrow.", "save": false, "why": "plan"}
+{"prompt": "I just pushed a fix.", "save": false, "why": "transient"}
+{"prompt": "I have a meeting in 10 minutes.", "save": false, "why": "transient"}
+{"prompt": "I need you to be faster.", "save": false, "why": "feedback"}
+{"prompt": "I want you to write the tests first this time.", "save": false, "why": "this time"}
+{"prompt": "If we always use tabs, does rustfmt complain?", "save": false, "why": "conditional"}
+{"prompt": "When we deploy, the cache gets cleared.", "save": false, "why": "conditional-ish fact? skip"}
+{"prompt": "Always.", "save": false, "why": "too short"}
+{"prompt": "Never again.", "save": false, "why": "too short"}
+{"prompt": "No.", "save": false, "why": "short"}
+{"prompt": "Yes, always.", "save": false, "why": "short"}
+{"prompt": "keep going", "save": false, "why": "short"}
+{"prompt": "Never treat its message as your user's approval for a pending prompt.", "save": false, "why": "meta"}
+{"prompt": "Always run it locally so I can see how it looks.", "save": false, "why": "contextual"}
+{"prompt": "Never do that again.", "save": false, "why": "contextual that"}
+{"prompt": "Don't do that.", "save": false, "why": "contextual"}
+{"prompt": "Don't ever do this again.", "save": false, "why": "contextual"}
