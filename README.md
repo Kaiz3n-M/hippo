@@ -369,8 +369,9 @@ recall(query)                   ▼
   with "dog" vs "cat": the memory is on topic, but the specific thing asked about
   is missing.
 - **The reranker** is `cross-encoder/ms-marco-MiniLM-L6-v2`: a 22M-parameter
-  BERT *classifier*, not a generative model. It runs in pure Rust via
-  [candle](https://github.com/huggingface/candle). It reads the question and a
+  BERT *classifier*, not a generative model. It runs in pure Rust on
+  [candle](https://github.com/huggingface/candle) tensors, with an encoder that
+  packs the candidates instead of padding them. It reads the question and a
   candidate memory together and scores whether the memory answers the question.
   That is what lifts zero-overlap recall and abstention.
 - **The glossary** covers about 870 well-known developer tools in 119

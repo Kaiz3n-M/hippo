@@ -25,6 +25,12 @@
   order as the same ("Alice reports to Bob" / "Bob reports to Alice", "prefers
   Vitest over Jest" / "Jest over Vitest") and dropped the second. Word order
   now counts.
+- **Reranking about twice as fast, same results.** The cross-encoder packs the
+  candidates instead of padding them to the longest (short memories with
+  glossary hints vary a lot in length, so padding was about half the work),
+  and fuses biases, GELU and layer norms into vectorised in-place loops.
+  Logits match the old encoder to about 1e-5; `bench` tables are identical on
+  both eval sets. Drops the candle-transformers dependency.
 
 ## 0.3.1
 
