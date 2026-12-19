@@ -279,6 +279,79 @@ pub struct TidyGroup {
     pub drop: Vec<(String, Memory, tidy::Kind)>,
 }
 
+/// When a memory stops being recalled. Both unset: never (most memories).
+/// A session-scoped memory also gets a time (`SESSION_MAX` after it was
+/// saved), so it is cleaned up even when the session is never seen again.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Expiry {
+    /// Unix seconds; at and after it the memory is never recalled.
+    pub at: Option<i64>,
+    /// The agent session it belongs to: only that session recalls it.
+    pub session: Option<String>,
+}
+
+/// How long a session-scoped memory is kept at most.
+pub const SESSION_MAX: i64 = 7 * 86_400;
+
+impl Expiry {
+    pub fn never() -> Self {
+        Self::default()
+    }
+
+    pub fn is_never(&self) -> bool {
+        self.at.is_none() && self.session.is_none()
+    }
+
+    /// Visible only within `session`, for `SESSION_MAX` at most.
+    pub fn session(session: &str, now: i64) -> Self {
+        Self { at: Some(now + SESSION_MAX), session: Some(session.to_string()) }
+    }
+
+    /// From what a user or agent writes: "session", "7d", "12h", "30m",
+    /// "2w", "never", or a date ("2026-12-31", the end of that day UTC).
+    /// "session" needs the session it is said in.
+    pub fn parse(s: &str, session: Option<&str>, now: i64) -> Result<Self> {
+        let s = s.trim().to_lowercase();
+        match s.as_str() {
+            "" | "never" | "none" | "permanent" => return Ok(Self::never()),
+            "session" => {
+                let Some(id) = session.filter(|id| !id.is_empty()) else {
+                    bail!("no agent session here to scope the memory to; give a duration such as \"1d\"")
+                };
+                return Ok(Self::session(id, now));
+            }
+            _ => {}
+        }
+        if let Some(day) = crate::when::parse_date(&s) {
+            return Ok(Self { at: Some(day + 86_400), session: None });
+        }
+        let (num, unit) = s.split_at(s.find(|c: char| !c.is_ascii_digit()).unwrap_or(s.len()));
+        let n: i64 = num.parse().map_err(|_| anyhow::anyhow!("expires: {s:?} is not a duration"))?;
+        let secs = match unit.trim() {
+            "m" | "min" | "mins" | "minute" | "minutes" => 60,
+            "h" | "hr" | "hrs" | "hour" | "hours" => 3_600,
+            "d" | "day" | "days" => 86_400,
+            "w" | "wk" | "week" | "weeks" => 7 * 86_400,
+            _ => bail!("expires: {s:?} is not a duration (use e.g. 30m, 12h, 7d, 2w, a date, or session)"),
+        };
+        if n <= 0 {
+            bail!("expires: {s:?} must be in the future");
+        }
+        Ok(Self { at: Some(now + n.saturating_mul(secs)), session: None })
+    }
+
+    /// Whether a memory already stored with `self` should take `new` instead
+    /// when it is said again: never beats a time, a later time an earlier
+    /// one, and every session beats one session.
+    fn widened_by(&self, new: &Expiry) -> bool {
+        match (self.at, new.at) {
+            (None, _) => false,
+            (Some(_), None) => true,
+            (Some(a), Some(b)) => b > a || (self.session.is_some() && new.session.is_none()),
+        }
+    }
+}
+
 /// (id, namespace, text, live, source), as `Engine::all_rows` returns them.
 pub type StoredRow = (i64, String, String, bool, Option<String>);
 
@@ -669,6 +742,10 @@ pub struct Engine {
     epoch: i64,
     /// Where new memories come from (see `source`), stored with each one.
     pub source: &'static str,
+    /// The agent session recall runs in, for session-scoped memories (see
+    /// `Expiry`): None sees every session's (the user, from the CLI or the
+    /// UI); `Some("")` sees none (a hook that got no session id).
+    pub session: Option<String>,
     pub params: Params,
     /// The repository hippo runs in: memories saved to its namespace record
     /// where in the code they come from (see `stale`).
@@ -708,6 +785,14 @@ CREATE TABLE IF NOT EXISTS memories (
 CREATE INDEX IF NOT EXISTS memories_ns  ON memories(namespace, superseded_by);
 CREATE INDEX IF NOT EXISTS memories_key ON memories(namespace, key);
 ";
+
+/// SQL condition: a listing shows the memory (see `Engine::hidden`), with
+/// the time as parameter `t` and the session as parameter `s`.
+fn visible(t: u8, s: u8) -> String {
+    format!(
+        "(expires_at IS NULL OR (expires_at > ?{t} AND (session IS NULL OR ?{s} IS NULL OR session = ?{s})))"
+    )
+}
 
 /// Change tracking for the indexes, added to databases of hippo 0.4.1 and
 /// earlier on first open (older versions keep working with it: they never
@@ -764,21 +849,41 @@ fn epoch(conn: &Connection) -> Result<i64> {
     Ok(e)
 }
 
-/// Add the `source` column to databases of hippo 0.4 and earlier. Older
-/// versions keep working: they never name it, and their rows get NULL.
-fn add_source_column(conn: &Connection) -> Result<()> {
+/// Add a nullable column (and what goes with it) to databases made before
+/// it existed. Older versions keep working: they never name it, and their
+/// rows get NULL.
+fn add_column(conn: &Connection, name: &str, sql: &str) -> Result<()> {
     let has = |c: &Connection| -> rusqlite::Result<bool> {
-        c.prepare_cached("SELECT 1 FROM pragma_table_info('memories') WHERE name = 'source'")?.exists([])
+        c.prepare_cached("SELECT 1 FROM pragma_table_info('memories') WHERE name = ?1")?.exists([name])
     };
     if has(conn)? {
         return Ok(());
     }
     let tx = rusqlite::Transaction::new_unchecked(conn, rusqlite::TransactionBehavior::Immediate)?;
     if !has(&tx)? {
-        tx.execute_batch("ALTER TABLE memories ADD COLUMN source TEXT")?;
+        tx.execute_batch(sql)?;
     }
     tx.commit()?;
     Ok(())
+}
+
+/// The `source` column, for databases of hippo 0.4 and earlier.
+fn add_source_column(conn: &Connection) -> Result<()> {
+    add_column(conn, "source", "ALTER TABLE memories ADD COLUMN source TEXT")
+}
+
+/// Expiry (`Expiry`), for databases of hippo 0.5.1 and earlier. Hippo 0.5.1
+/// and earlier recall expiring memories as if they were permanent. Every
+/// expiring memory has `expires_at` (session-scoped ones too), so the small
+/// partial index finds them all.
+const EXPIRY_SCHEMA: &str = "
+ALTER TABLE memories ADD COLUMN expires_at INTEGER;
+ALTER TABLE memories ADD COLUMN session TEXT;
+CREATE INDEX IF NOT EXISTS memories_expiring ON memories(expires_at) WHERE expires_at IS NOT NULL;
+";
+
+fn add_expiry_columns(conn: &Connection) -> Result<()> {
+    add_column(conn, "expires_at", EXPIRY_SCHEMA)
 }
 
 /// Smallest namespace that gets a snapshot: `SNAPSHOT_MIN`, or the hidden
@@ -818,6 +923,7 @@ impl Engine {
         }
         let epoch = epoch(&conn)?;
         add_source_column(&conn)?;
+        add_expiry_columns(&conn)?;
         stale::migrate(&conn)?;
         Ok(Self {
             conn,
@@ -829,6 +935,7 @@ impl Engine {
             data_version: 0,
             epoch,
             source: source::CLI,
+            session: None,
             params: Params::default(),
             code: None,
         })
@@ -1145,6 +1252,8 @@ impl Engine {
         for ns in nss {
             self.index(ns)?;
         }
+        let hidden = self.hidden()?;
+        let keep = |m: &Memory| !hidden.contains(&m.id) && keep(m);
         let mut cands: Vec<Candidate> = Vec::new();
         for ns in nss {
             if let Some(idx) = self.indexes.get(*ns) {
@@ -1265,11 +1374,12 @@ impl Engine {
         for ns in nss {
             self.index(ns)?;
         }
+        let hidden = self.hidden()?;
         let in_window: Vec<i64> = nss
             .iter()
             .filter_map(|ns| self.indexes.get(*ns))
             .flat_map(|idx| idx.docs.iter())
-            .filter(|d| d.alive && window.contains(d.mem.created_at))
+            .filter(|d| d.alive && window.contains(d.mem.created_at) && !hidden.contains(&d.mem.id))
             .map(|d| d.mem.id)
             .collect();
         if in_window.is_empty() {
@@ -1349,6 +1459,21 @@ impl Engine {
         tags: &[String],
         replaces: Option<i64>,
     ) -> Result<RememberOutcome> {
+        self.remember_until(ns, text_in, key, tags, replaces, &Expiry::never())
+    }
+
+    /// `remember`, recalled only until `expiry`. Saying again what is stored
+    /// keeps one copy, with the wider of the two expiries. An expiring
+    /// memory never replaces a permanent one, by key or by `replaces`.
+    pub fn remember_until(
+        &mut self,
+        ns: &str,
+        text_in: &str,
+        key: Option<&str>,
+        tags: &[String],
+        replaces: Option<i64>,
+        expiry: &Expiry,
+    ) -> Result<RememberOutcome> {
         let text_in = text_in.trim();
         if text_in.is_empty() {
             bail!("memory text is empty");
@@ -1369,6 +1494,8 @@ impl Engine {
         let p = self.params;
         let scorer = if self.embedder.is_some() { Scorer::Hybrid } else { Scorer::Lexical };
         let sig: Vec<String> = text::words(&indexed).into_iter().map(|(_, stem)| stem).collect();
+        let hidden = self.hidden()?;
+        let scoped = if expiry.is_never() { HashSet::new() } else { self.expiring_ids()? };
         let idx = self.index(ns)?;
 
         // Exact restatement of a live memory (same key, same content words in
@@ -1377,30 +1504,38 @@ impl Engine {
         let sig: Option<Vec<u32>> = sig.iter().map(|s| idx.vocab.get(s)).collect();
         let dup = idx.docs.iter().enumerate().find(|&(i, d)| {
             d.alive
+                && !hidden.contains(&d.mem.id)
                 && d.mem.key.as_deref() == key
                 && (key.is_none()
                     && sig.as_ref().is_some_and(|sig| idx.words_of(i).iter().map(|(_, s)| s).eq(sig))
                     || key.is_some() && d.mem.text == text_in)
         });
-        let dup = dup.map(|(_, d)| d);
+        let dup = dup.map(|(_, d)| d.mem.id);
         if let Some(d) = dup {
-            return Ok(RememberOutcome {
-                id: d.mem.id,
-                duplicate_of: Some(d.mem.id),
-                redacted,
-                ..Default::default()
-            });
+            if self.expiry_of(d)?.widened_by(expiry) {
+                self.set_expiry(d, expiry)?;
+            }
+            return Ok(RememberOutcome { id: d, duplicate_of: Some(d), redacted, ..Default::default() });
         }
+        let idx = self.indexes.get(ns).expect("loaded above");
 
+        // An expiring memory only replaces other expiring ones.
+        let replaceable = |id: i64| expiry.is_never() || scoped.contains(&id);
         let mut to_supersede: Vec<i64> = Vec::new();
         if let Some(k) = key {
             to_supersede.extend(
-                idx.docs.iter().filter(|d| d.alive && d.mem.key.as_deref() == Some(k)).map(|d| d.mem.id),
+                idx.docs
+                    .iter()
+                    .filter(|d| d.alive && d.mem.key.as_deref() == Some(k) && replaceable(d.mem.id))
+                    .map(|d| d.mem.id),
             );
         }
         if let Some(r) = replaces {
             if idx.get(r).is_none() {
                 bail!("memory #{r} not found in namespace '{ns}'");
+            }
+            if !replaceable(r) {
+                bail!("memory #{r} is permanent; an expiring memory cannot replace it");
             }
             if !to_supersede.contains(&r) {
                 to_supersede.push(r);
@@ -1409,7 +1544,7 @@ impl Engine {
 
         let similar: Vec<(i64, String, f32)> = score_candidates(idx, &q, 10)
             .into_iter()
-            .filter(|c| !to_supersede.contains(&c.id))
+            .filter(|c| !to_supersede.contains(&c.id) && !hidden.contains(&c.id))
             .map(|c| (c.id, score_as(&p, scorer, &c)))
             .filter(|(_, s)| *s >= p.similar)
             .take(2)
@@ -1420,8 +1555,9 @@ impl Engine {
         let tags_s = tags.join(",");
         let tx = rusqlite::Transaction::new_unchecked(&self.conn, rusqlite::TransactionBehavior::Immediate)?;
         tx.execute(
-            "INSERT INTO memories (namespace, text, key, tags, created_at, embedding, model, source)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            "INSERT INTO memories
+                 (namespace, text, key, tags, created_at, embedding, model, source, expires_at, session)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
             params![
                 ns,
                 text_in,
@@ -1430,7 +1566,9 @@ impl Engine {
                 created_at,
                 model.as_ref().map(|_| embed::to_blob(&stored_emb)),
                 model,
-                self.source
+                self.source,
+                expiry.at,
+                expiry.session
             ],
         )?;
         let id = tx.last_insert_rowid();
@@ -1513,11 +1651,14 @@ impl Engine {
     /// (the session-start brief, `hippo list`) must not tokenise all of it.
     pub fn list(&mut self, ns: &str, limit: usize, key_prefix: Option<&str>) -> Result<Vec<Memory>> {
         self.select_memories(
-            "SELECT id, text, key, tags, created_at FROM memories
-             WHERE namespace = ?1 AND superseded_by IS NULL
-               AND (?2 IS NULL OR substr(key, 1, length(?2)) = ?2)
-             ORDER BY id DESC LIMIT ?3",
-            params![ns, key_prefix, i64::try_from(limit).unwrap_or(-1)],
+            &format!(
+                "SELECT id, text, key, tags, created_at FROM memories
+                 WHERE namespace = ?1 AND superseded_by IS NULL
+                   AND (?2 IS NULL OR substr(key, 1, length(?2)) = ?2) AND {}
+                 ORDER BY id DESC LIMIT ?3",
+                visible(4, 5)
+            ),
+            params![ns, key_prefix, i64::try_from(limit).unwrap_or(-1), self.clock(), self.session],
         )
     }
 
@@ -1526,16 +1667,119 @@ impl Engine {
     pub fn keyed_and_recent(&mut self, ns: &str, recent: usize) -> Result<Vec<Memory>> {
         let mut v = self.select_memories(
             // The key index, or SQLite reads every row of the namespace.
-            "SELECT id, text, key, tags, created_at FROM memories INDEXED BY memories_key
-             WHERE namespace = ?1 AND key IS NOT NULL AND superseded_by IS NULL ORDER BY id DESC",
-            params![ns],
+            &format!(
+                "SELECT id, text, key, tags, created_at FROM memories INDEXED BY memories_key
+                 WHERE namespace = ?1 AND key IS NOT NULL AND superseded_by IS NULL AND {}
+                 ORDER BY id DESC",
+                visible(2, 3)
+            ),
+            params![ns, self.clock(), self.session],
         )?;
         v.extend(self.select_memories(
-            "SELECT id, text, key, tags, created_at FROM memories
-             WHERE namespace = ?1 AND superseded_by IS NULL AND key IS NULL ORDER BY id DESC LIMIT ?2",
-            params![ns, i64::try_from(recent).unwrap_or(-1)],
+            &format!(
+                "SELECT id, text, key, tags, created_at FROM memories
+                 WHERE namespace = ?1 AND superseded_by IS NULL AND key IS NULL AND {}
+                 ORDER BY id DESC LIMIT ?2",
+                visible(3, 4)
+            ),
+            params![ns, i64::try_from(recent).unwrap_or(-1), self.clock(), self.session],
         )?);
         Ok(v)
+    }
+
+    /// The time expiry is judged at: the test clock, if set.
+    pub fn clock(&self) -> i64 {
+        self.params.clock.unwrap_or_else(now)
+    }
+
+    /// Live memories recall must not return here: expired, or another
+    /// session's (see `Engine::session`). Usually none: one indexed lookup.
+    fn hidden(&self) -> Result<HashSet<i64>> {
+        let mut s = self.conn.prepare_cached(
+            "SELECT id FROM memories INDEXED BY memories_expiring
+             WHERE expires_at IS NOT NULL AND superseded_by IS NULL
+               AND (expires_at <= ?1 OR (session IS NOT NULL AND ?2 IS NOT NULL AND session IS NOT ?2))",
+        )?;
+        let v = s
+            .query_map(params![self.clock(), self.session], |r| r.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        Ok(v)
+    }
+
+    /// Every live memory that expires, expired or not.
+    fn expiring_ids(&self) -> Result<HashSet<i64>> {
+        let mut s = self.conn.prepare_cached(
+            "SELECT id FROM memories INDEXED BY memories_expiring
+             WHERE expires_at IS NOT NULL AND superseded_by IS NULL",
+        )?;
+        let v = s.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+        Ok(v)
+    }
+
+    /// When a memory expires (never, for an unknown id).
+    pub fn expiry_of(&self, id: i64) -> Result<Expiry> {
+        let e = self
+            .conn
+            .prepare_cached("SELECT expires_at, session FROM memories WHERE id = ?1")?
+            .query_row([id], |r| Ok(Expiry { at: r.get(0)?, session: r.get(1)? }))
+            .optional()?;
+        Ok(e.unwrap_or_default())
+    }
+
+    /// The expiry of each of `ids` that has one.
+    pub fn expiries(&self, ids: &[i64]) -> Result<HashMap<i64, Expiry>> {
+        let mut out = HashMap::new();
+        if self.expiring_ids()?.is_empty() {
+            return Ok(out);
+        }
+        for &id in ids {
+            let e = self.expiry_of(id)?;
+            if !e.is_never() {
+                out.insert(id, e);
+            }
+        }
+        Ok(out)
+    }
+
+    /// Change when a memory expires; `Expiry::never()` makes it permanent.
+    pub fn set_expiry(&mut self, id: i64, e: &Expiry) -> Result<bool> {
+        let n = self.conn.execute(
+            "UPDATE memories SET expires_at = ?1, session = ?2 WHERE id = ?3",
+            params![e.at, e.session, id],
+        )?;
+        Ok(n > 0)
+    }
+
+    /// Live memories of `nss` (every namespace if None) that have expired.
+    pub fn expired(&self, nss: Option<&[&str]>) -> Result<Vec<(String, Memory)>> {
+        let mut s = self.conn.prepare_cached(
+            "SELECT namespace, id, text, key, tags, created_at FROM memories INDEXED BY memories_expiring
+             WHERE expires_at IS NOT NULL AND expires_at <= ?1 AND superseded_by IS NULL ORDER BY id",
+        )?;
+        let v = s
+            .query_map([self.clock()], |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    Memory {
+                        id: r.get(1)?,
+                        text: r.get(2)?,
+                        key: r.get(3)?,
+                        tags: split_tags(&r.get::<_, String>(4)?),
+                        created_at: r.get(5)?,
+                    },
+                ))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(v.into_iter().filter(|(n, _)| nss.is_none_or(|nss| nss.contains(&n.as_str()))).collect())
+    }
+
+    /// Delete expired memories for good (`hippo tidy --apply`); returns how many.
+    pub fn purge_expired(&mut self, nss: Option<&[&str]>) -> Result<usize> {
+        let ids: Vec<i64> = self.expired(nss)?.iter().map(|(_, m)| m.id).collect();
+        for &id in &ids {
+            self.forget(id)?;
+        }
+        Ok(ids.len())
     }
 
     fn select_memories(&self, sql: &str, args: impl rusqlite::Params) -> Result<Vec<Memory>> {
@@ -1646,13 +1890,18 @@ impl Engine {
         for ns in &load {
             self.index(ns)?;
         }
+        // Expiring memories go on their own (`expired`); merging one with a
+        // permanent memory could leave either in the other's place.
+        let expiring = self.expiring_ids()?;
         let mut items: Vec<tidy::Item> = Vec::new();
         let mut mems: Vec<&Memory> = Vec::new();
         for ns in &load {
             let Some(idx) = self.indexes.get(*ns) else { continue };
             // Oldest first, as a fresh build orders them (a synced index may
             // have appended an older memory brought back by another process).
-            let mut live: Vec<usize> = (0..idx.docs.len()).filter(|&i| idx.docs[i].alive).collect();
+            let mut live: Vec<usize> = (0..idx.docs.len())
+                .filter(|&i| idx.docs[i].alive && !expiring.contains(&idx.docs[i].mem.id))
+                .collect();
             live.sort_by_key(|&i| idx.docs[i].mem.id);
             for i in live {
                 let d = &idx.docs[i];
@@ -2519,6 +2768,118 @@ mod tests {
         let a = e.remember("d", "The atlas API listens on port 8080", None, &[], None).unwrap();
         assert!(e.forget(a.id).unwrap());
         assert!(e.recall(&["d"], "atlas api port", 3).unwrap().is_empty());
+    }
+
+    #[test]
+    fn expiry_parses_durations_dates_and_session() {
+        let now = 1_000_000;
+        let p = |s: &str, sess: Option<&str>| Expiry::parse(s, sess, now);
+        assert_eq!(p("7d", None).unwrap().at, Some(now + 7 * 86_400));
+        assert_eq!(p("12h", None).unwrap().at, Some(now + 12 * 3_600));
+        assert_eq!(p("30m", None).unwrap().at, Some(now + 1_800));
+        assert_eq!(p("2w", None).unwrap().at, Some(now + 14 * 86_400));
+        assert_eq!(p("2026-12-31", None).unwrap().at, Some(1_798_761_600));
+        assert!(p("never", None).unwrap().is_never() && p("", None).unwrap().is_never());
+        assert_eq!(p("session", Some("s1")).unwrap(), Expiry::session("s1", now));
+        assert!(p("session", None).is_err() && p("session", Some("")).is_err());
+        assert!(p("soon", None).is_err() && p("0d", None).is_err() && p("3y", None).is_err());
+    }
+
+    #[test]
+    fn expired_memories_are_never_recalled_and_tidy_deletes_them() {
+        let mut e = Engine::in_memory(None).unwrap();
+        let t0 = now();
+        e.params.clock = Some(t0);
+        let week = Expiry::parse("7d", None, t0).unwrap();
+        let o =
+            e.remember_until("d", "The staging cluster is frozen for the release", None, &[], None, &week);
+        let id = o.unwrap().id;
+        e.remember("d", "The staging cluster runs on Kubernetes", None, &[], None).unwrap();
+        let ask = |e: &mut Engine| -> Vec<i64> {
+            e.recall(&["d"], "staging cluster", 5).unwrap().iter().map(|h| h.memory.id).collect()
+        };
+        assert!(ask(&mut e).contains(&id));
+        assert!(e.list("d", 10, None).unwrap().iter().any(|m| m.id == id));
+        assert!(e.tidy(&["d"], "global").unwrap().is_empty(), "expiring memories are never merged");
+        e.params.clock = Some(t0 + 8 * 86_400);
+        assert!(!ask(&mut e).contains(&id), "expired");
+        assert!(!ask(&mut e).is_empty(), "the permanent one still answers");
+        assert!(e.list("d", 10, None).unwrap().iter().all(|m| m.id != id));
+        assert!(e.keyed_and_recent("d", 10).unwrap().iter().all(|m| m.id != id));
+        assert_eq!(e.expired(Some(&["d"])).unwrap().len(), 1);
+        assert_eq!(e.expired(Some(&["other"])).unwrap().len(), 0);
+        assert_eq!(e.purge_expired(None).unwrap(), 1);
+        assert!(e.expired(None).unwrap().is_empty() && e.expiry_of(id).unwrap().is_never());
+    }
+
+    #[test]
+    fn session_memories_stay_in_their_session() {
+        let mut e = Engine::in_memory(None).unwrap();
+        let t0 = now();
+        e.session = Some("s1".into());
+        let x = Expiry::session("s1", t0);
+        let id =
+            e.remember_until("d", "For now, skip the integration tests.", None, &[], None, &x).unwrap().id;
+        let finds = |e: &mut Engine, s: Option<&str>| {
+            e.session = s.map(str::to_string);
+            let hit = e.recall(&["d"], "integration tests", 5).unwrap().iter().any(|h| h.memory.id == id);
+            assert_eq!(hit, e.list("d", 10, None).unwrap().iter().any(|m| m.id == id), "{s:?}");
+            hit
+        };
+        assert!(finds(&mut e, Some("s1")));
+        assert!(!finds(&mut e, Some("s2")), "another session");
+        assert!(!finds(&mut e, Some("")), "a hook that got no session id");
+        assert!(finds(&mut e, None), "the user, from the CLI");
+        // Another session says the same: a copy of its own.
+        e.session = Some("s2".into());
+        let o = e.remember_until("d", "For now, skip the integration tests.", None, &[], None, &x).unwrap();
+        assert!(o.duplicate_of.is_none());
+        // Said for good in s1: the session memory becomes permanent.
+        e.session = Some("s1".into());
+        let o = e.remember("d", "For now, skip the integration tests.", None, &[], None).unwrap();
+        assert_eq!(o.duplicate_of, Some(id));
+        assert!(e.expiry_of(id).unwrap().is_never());
+        assert!(finds(&mut e, Some("s2")));
+    }
+
+    #[test]
+    fn an_expiring_memory_never_replaces_a_permanent_one() {
+        let mut e = Engine::in_memory(None).unwrap();
+        let p = e.remember("d", "The API listens on port 8080", Some("api.port"), &[], None).unwrap().id;
+        let x = Expiry::parse("1d", None, now()).unwrap();
+        let o = e.remember_until("d", "The API listens on port 3001 today", Some("api.port"), &[], None, &x);
+        assert!(o.unwrap().superseded.is_empty());
+        assert_eq!(e.list("d", 10, None).unwrap().len(), 2);
+        assert!(e.remember_until("d", "Port 3001 for now", None, &[], Some(p), &x).is_err());
+        // A permanent one replaces an expiring one as usual.
+        let t = e.remember_until("d", "Deploys are paused", Some("deploy.state"), &[], None, &x).unwrap().id;
+        let o = e.remember("d", "Deploys run from main", Some("deploy.state"), &[], None).unwrap();
+        assert_eq!(o.superseded, [t]);
+    }
+
+    #[test]
+    fn databases_from_before_expiry_get_the_columns() {
+        let (path, dir) = temp_db("expiry");
+        {
+            // As hippo 0.5.1 left it: rev and source, no expiry.
+            let c = Connection::open(&path).unwrap();
+            c.execute_batch(SCHEMA).unwrap();
+            c.execute_batch("ALTER TABLE memories ADD COLUMN source TEXT").unwrap();
+            c.execute(
+                "INSERT INTO memories (namespace, text, created_at) VALUES ('d', 'We deploy on Fridays', 1)",
+                [],
+            )
+            .unwrap();
+        }
+        let mut e = Engine::open(&path, None).unwrap();
+        assert_eq!(e.list("d", 10, None).unwrap().len(), 1, "old rows never expire");
+        let x = Expiry::parse("1d", None, now()).unwrap();
+        let id = e.remember_until("d", "Deploys are paused", None, &[], None, &x).unwrap().id;
+        assert_eq!(e.expiry_of(id).unwrap(), x);
+        drop(e);
+        let e = Engine::open(&path, None).unwrap();
+        assert_eq!(e.expiry_of(id).unwrap(), x, "opening again changes nothing");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

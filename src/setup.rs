@@ -238,6 +238,60 @@ pub fn with_cursor_hooks(mut config: Value, exe: &Path, add: bool) -> Value {
     config
 }
 
+/// Factory's Droid reads Claude Code's hook format from `~/.factory/settings.json`
+/// and adds plain stdout to the context at SessionStart and UserPromptSubmit.
+fn factory_specs(exe: &Path) -> Vec<HookSpec> {
+    specs(exe, &CLAUDE_EVENTS[..2])
+}
+
+/// A Cline hook: an executable named after its event in
+/// `~/Documents/Cline/Hooks/`, which Cline runs with the event's JSON on
+/// stdin (not supported on Windows).
+pub fn cline_hook_script(exe: &Path, arg: &str) -> String {
+    format!(
+        "#!/bin/sh\n# Written by `hippo setup cline`; removed by `hippo setup cline --remove`.\nexec {}\n",
+        hook_command(exe, arg, Some("cline"))
+    )
+}
+
+/// What hippo asks of agents that load an instructions file but cannot
+/// recall on each prompt by themselves (Copilot, Zed): about 100 tokens,
+/// read once per session.
+pub const RULES: &str = "hippo is the user's memory across sessions (MCP server \"hippo\"). Before \
+answering anything that may depend on the user, this project or earlier sessions, or asking something \
+they may have said before, call `recall`. Save what a later session would need (a preference, a \
+convention, a decision and why, a hard-won fix) with `remember`, one self-contained sentence; for a \
+temporary instruction (\"for now…\") pass `expires: \"session\"`.";
+
+const BLOCK_START: &str = "<!-- hippo:start (written by `hippo setup`; edit outside this block) -->";
+const BLOCK_END: &str = "<!-- hippo:end -->";
+
+/// Markdown `text` with hippo's block taken out, then (if `add`) `block`
+/// appended. Whatever else is in the file stays as it is.
+pub fn with_block(text: &str, block: &str, add: bool) -> String {
+    let mut out = text.to_string();
+    if let (Some(a), Some(b)) = (out.find(BLOCK_START), out.find(BLOCK_END))
+        && a < b
+    {
+        let mut end = b + BLOCK_END.len();
+        if out[end..].starts_with('\n') {
+            end += 1;
+        }
+        let start = if a > 0 && out[..a].ends_with("\n\n") { a - 1 } else { a };
+        out.replace_range(start..end, "");
+    }
+    if add {
+        if !out.is_empty() && !out.ends_with('\n') {
+            out.push('\n');
+        }
+        if !out.is_empty() {
+            out.push('\n');
+        }
+        out.push_str(&format!("{BLOCK_START}\n{block}\n{BLOCK_END}\n"));
+    }
+    out
+}
+
 /// GitHub Copilot CLI loads every `*.json` in `~/.copilot/hooks/`: hippo owns
 /// `hippo.json` there. Only sessionStart output reaches the model;
 /// userPromptSubmitted is used to keep what the user states.
@@ -374,9 +428,11 @@ pub enum Agent {
     VsCode,
     Zed,
     Copilot,
+    Factory,
+    Cline,
 }
 
-pub const AGENTS: [Agent; 7] = [
+pub const AGENTS: [Agent; 9] = [
     Agent::ClaudeDesktop,
     Agent::Cursor,
     Agent::Gemini,
@@ -384,6 +440,8 @@ pub const AGENTS: [Agent; 7] = [
     Agent::VsCode,
     Agent::Zed,
     Agent::Copilot,
+    Agent::Factory,
+    Agent::Cline,
 ];
 
 fn env_dir(var: &str, default: impl FnOnce() -> PathBuf) -> PathBuf {
@@ -409,6 +467,10 @@ enum Edit {
     Json(JsonEdit),
     Toml(TomlEdit),
     Owned(Value),
+    /// A whole text file hippo owns; one that someone else wrote is left alone.
+    Text(String),
+    /// hippo's block in a Markdown file (`with_block`).
+    Block(String),
 }
 
 /// One piece of an agent's setup.
@@ -515,6 +577,8 @@ impl Agent {
             Self::VsCode => "VS Code",
             Self::Zed => "Zed",
             Self::Copilot => "Copilot CLI",
+            Self::Factory => "Factory Droid",
+            Self::Cline => "Cline",
         }
     }
 
@@ -528,6 +592,8 @@ impl Agent {
             Self::VsCode => "vscode",
             Self::Zed => "zed",
             Self::Copilot => "copilot",
+            Self::Factory => "factory",
+            Self::Cline => "cline",
         }
     }
 
@@ -592,7 +658,36 @@ impl Agent {
                 "servers",
                 json!({"type": "stdio"}),
             )],
-            Self::Zed => vec![mcp(zed_dir().join("settings.json"), "context_servers", json!({}))],
+            // Zed has no hooks: its personal rules file asks the agent to recall.
+            Self::Zed => vec![
+                mcp(zed_dir().join("settings.json"), "context_servers", json!({})),
+                Part { label: "rules", path: zed_dir().join("AGENTS.md"), edit: Edit::Block(RULES.into()) },
+            ],
+            Self::Factory => {
+                let dir = user_home().join(".factory");
+                vec![
+                    mcp(dir.join("mcp.json"), "mcpServers", json!({"type": "stdio"})),
+                    nested(dir.join("settings.json"), factory_specs),
+                ]
+            }
+            Self::Cline => {
+                let cline = env_dir("CLINE_DIR", || user_home().join(".cline"));
+                let data = env_dir("CLINE_DATA_DIR", || cline.join("data"));
+                let mut v =
+                    vec![mcp(data.join("settings").join("cline_mcp_settings.json"), "mcpServers", json!({}))];
+                // Cline runs hook files on macOS and Linux only.
+                if !cfg!(windows) {
+                    let hooks = user_home().join("Documents").join("Cline").join("Hooks");
+                    for (event, arg) in [("TaskStart", "session-start"), ("UserPromptSubmit", "prompt")] {
+                        v.push(Part {
+                            label: "hooks",
+                            path: hooks.join(event),
+                            edit: Edit::Text(cline_hook_script(&exe, arg)),
+                        });
+                    }
+                }
+                v
+            }
             Self::Copilot => vec![
                 mcp(
                     copilot().join("mcp-config.json"),
@@ -603,6 +698,14 @@ impl Agent {
                     label: "hooks",
                     path: copilot().join("hooks").join("hippo.json"),
                     edit: Edit::Owned(copilot_hooks_file(&exe)),
+                },
+                // Read by Copilot CLI and VS Code's Copilot agent in every session.
+                Part {
+                    label: "rules",
+                    path: copilot().join("instructions").join("hippo.instructions.md"),
+                    edit: Edit::Text(format!(
+                        "---\napplyTo: \"**\"\n---\n\n<!-- Written by `hippo setup copilot`. -->\n\n{RULES}\n"
+                    )),
                 },
             ],
         }
@@ -618,11 +721,21 @@ impl Agent {
                 "Restart Cursor. Cursor's hooks can add context only at session start, so recall on each prompt goes through the MCP tools."
             }
             Self::Copilot => {
-                "Start a new Copilot CLI session. Copilot's hooks can add context only at session start, so recall on each prompt goes through the MCP tools."
+                "Start a new Copilot CLI session. Copilot's hooks can add context only at session start; the instructions file asks the agent to call recall itself."
+            }
+            Self::Factory => "Start a new Droid session; hippo now recalls on every prompt.",
+            Self::Cline => {
+                if cfg!(windows) {
+                    "Restart the Cline CLI. In the VS Code extension, add the server under MCP Servers > Configure. Cline does not run hooks on Windows, so recall goes through the MCP tools."
+                } else {
+                    "Restart Cline. The CLI reads the MCP server from this file; in the VS Code extension, add it under MCP Servers > Configure (the hooks work in both)."
+                }
             }
             Self::Gemini => "Restart Gemini CLI to load hippo.",
             Self::VsCode => "Restart VS Code (or run MCP: List Servers) and start hippo when asked.",
-            Self::Zed => "Zed picks up settings changes on its own; check the Agent panel's settings.",
+            Self::Zed => {
+                "Zed picks up settings changes on its own. Zed has no hooks: its rules file (AGENTS.md) asks the agent to call recall."
+            }
             Self::ClaudeDesktop => "Restart Claude Desktop to load hippo.",
         }
     }
@@ -670,6 +783,28 @@ fn plan(path: &Path, parts: &[&Part], add_mcp: bool, add_hooks: bool) -> Result<
     let pretty =
         |v: &Value| serde_json::to_string_pretty(v).map(|s| line_endings_of(text.as_deref(), s + "\n"));
     match &parts[0].edit {
+        Edit::Text(content) => {
+            let ours = |t: &str| t.contains("hippo setup");
+            Ok(match (add(parts[0]), &text) {
+                (_, Some(t)) if !ours(t) => {
+                    bail!("{} is not hippo's; not touching it", path.display())
+                }
+                (true, Some(t)) if t == content => Plan::Unchanged,
+                (true, _) => Plan::Write(content.clone()),
+                (false, Some(_)) => Plan::Delete,
+                (false, None) => Plan::Unchanged,
+            })
+        }
+        Edit::Block(block) => {
+            let before = text.clone().unwrap_or_default();
+            let after = line_endings_of(text.as_deref(), with_block(&before, block, add(parts[0])));
+            Ok(match &text {
+                Some(t) if *t == after => Plan::Unchanged,
+                None if after.is_empty() => Plan::Unchanged,
+                Some(_) if after.trim().is_empty() => Plan::Delete,
+                _ => Plan::Write(after),
+            })
+        }
         Edit::Owned(content) => Ok(match (add(parts[0]), &text) {
             (true, Some(t)) if serde_json::from_str::<Value>(t).ok().as_ref() == Some(content) => {
                 Plan::Unchanged
@@ -737,6 +872,12 @@ fn apply(path: &Path, plan: &Plan) -> Result<()> {
             }
             let tmp = sibling(path, "hippo-tmp");
             std::fs::write(&tmp, s)?;
+            // A hook script: executable.
+            #[cfg(unix)]
+            if s.starts_with("#!") {
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o755))?;
+            }
             std::fs::rename(&tmp, path)?;
         }
         Plan::Delete => std::fs::remove_file(path)?,
@@ -1026,6 +1167,51 @@ mod tests {
         }
         let vs = server_entry(exe, json!({"type": "stdio"}));
         assert_eq!(vs.as_object().unwrap().keys().next().map(String::as_str), Some("type"));
+    }
+
+    #[test]
+    fn rules_block_is_added_once_and_removed_cleanly() {
+        for mine in ["", "# My rules\n\nAlways answer in English.\n", "No newline at the end"] {
+            let added = with_block(mine, "Call recall.", true);
+            assert!(added.starts_with(mine) && added.contains("Call recall."), "{added:?}");
+            assert_eq!(with_block(&added, "Call recall.", true), added, "idempotent");
+            let changed = with_block(&added, "Call recall first.", true);
+            assert_eq!(changed.matches(BLOCK_START).count(), 1, "{changed:?}");
+            let removed = with_block(&added, "Call recall.", false);
+            assert_eq!(removed.trim_end(), mine.trim_end(), "{removed:?}");
+        }
+    }
+
+    #[test]
+    fn owned_text_files_are_never_taken_over() {
+        let dir = std::env::temp_dir().join(format!("hippo-text-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let script = cline_hook_script(Path::new("/opt/bin/hippo"), "prompt");
+        assert!(
+            script.starts_with("#!/bin/sh\n")
+                && script.contains("exec /opt/bin/hippo hook prompt --format cline")
+        );
+        let part = Part { label: "hooks", path: dir.join("UserPromptSubmit"), edit: Edit::Text(script) };
+        let Plan::Write(s) = plan(&part.path, &[&part], true, true).unwrap() else { panic!() };
+        apply(&part.path, &Plan::Write(s)).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(&part.path).unwrap().permissions().mode();
+            assert_eq!(mode & 0o111, 0o111, "executable");
+        }
+        assert_eq!(plan(&part.path, &[&part], true, true).unwrap(), Plan::Unchanged);
+        assert_eq!(plan(&part.path, &[&part], false, false).unwrap(), Plan::Delete);
+        std::fs::write(&part.path, "#!/bin/sh\n./my-own-hook.sh\n").unwrap();
+        assert!(plan(&part.path, &[&part], true, true).is_err(), "the user's own hook stays");
+        assert!(plan(&part.path, &[&part], false, false).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn rules_text_is_short() {
+        // Read once per session by Copilot and Zed: keep it cheap.
+        assert!(crate::text::approx_tokens(RULES) <= 120, "{}", crate::text::approx_tokens(RULES));
     }
 
     #[test]

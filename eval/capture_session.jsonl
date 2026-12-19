@@ -1,0 +1,40 @@
+{"prompt": "For now, don't touch the database migrations.", "save": false, "session": true}
+{"prompt": "Let's keep using the staging API for now.", "save": false, "session": true}
+{"prompt": "For this session, answer in short bullet points.", "save": false, "session": true}
+{"prompt": "In this session, don't run the e2e suite, it takes too long.", "save": false, "session": true}
+{"prompt": "Today we're working on the payments service only.", "save": false, "session": true}
+{"prompt": "Skip the linter for now.", "save": false, "session": true}
+{"prompt": "For the rest of this session, use Python 3.11.", "save": false, "session": true}
+{"prompt": "Until further notice, don't deploy to production.", "save": false, "session": true}
+{"prompt": "This week we're on call for the auth service.", "save": false, "session": true}
+{"prompt": "For now, mock the S3 client in tests.", "save": false, "session": true}
+{"prompt": "Don't push anything today.", "save": false, "session": true}
+{"prompt": "For this PR, keep the public API unchanged.", "save": false, "session": true}
+{"prompt": "Only edit the frontend for now.", "save": false, "session": true}
+{"prompt": "We're using the feature branch for now.", "save": false, "session": true}
+{"prompt": "This time, write the docs before the code.", "save": false, "session": true}
+{"prompt": "What should we do for now?", "save": false, "session": false}
+{"prompt": "For now, can you just make it compile?", "save": false, "session": false}
+{"prompt": "It works for now.", "save": false, "session": false}
+{"prompt": "I fixed the login bug today.", "save": false, "session": false}
+{"prompt": "The build broke today after the merge.", "save": false, "session": false}
+{"prompt": "That's enough for now, thanks!", "save": false, "session": false}
+{"prompt": "Let's call it a day for now.", "save": false, "session": false}
+{"prompt": "This time it failed with a different error.", "save": false, "session": false}
+{"prompt": "Today I learned that cargo has a --timings flag.", "save": false, "session": false}
+{"prompt": "I'm tired today.", "save": false, "session": false}
+{"prompt": "For now, it's fine.", "save": false, "session": false}
+{"prompt": "Good enough for now.", "save": false, "session": false}
+{"prompt": "Thanks, that's all for today.", "save": false, "session": false}
+{"prompt": "Run the tests again, this time with --nocapture.", "save": false, "session": false}
+{"prompt": "Did the deploy go out today?", "save": false, "session": false}
+{"prompt": "Today's standup was moved to 11.", "save": false, "session": false}
+{"prompt": "Nothing else for now.", "save": false, "session": false}
+{"prompt": "Maybe for now we skip the cache?", "save": false, "session": false}
+{"prompt": "I think we should keep it for now.", "save": false, "session": false}
+{"prompt": "Ok, stop for now.", "save": false, "session": false}
+{"prompt": "This week was rough.", "save": false, "session": false}
+{"prompt": "Undo the last change for now.", "save": false, "session": false}
+{"prompt": "For now, revert the commit and we'll revisit later.", "save": false, "session": false}
+{"prompt": "Commit what you have for now.", "save": false, "session": false}
+{"prompt": "Today is my last day before vacation.", "save": false, "session": false}

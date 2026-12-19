@@ -11,7 +11,7 @@
 //! and secrets stored before redaction existed are masked on the way out.
 
 use crate::capture::{self, Scope};
-use crate::engine::{Engine, Memory, source};
+use crate::engine::{Engine, Expiry, Memory, source};
 use crate::mcp::{GLOBAL, line_noted, notes};
 use crate::{inject, secrets, session};
 use anyhow::Result;
@@ -37,15 +37,18 @@ pub struct Input {
 
 /// Every supported agent sends `prompt`; the project directory is `cwd`,
 /// except in Cursor, whose user hooks run from `~/.cursor` and get
-/// `workspace_roots` instead.
+/// `workspace_roots` instead. Cline nests the prompt (`userPromptSubmit`),
+/// names the session `taskId` and the project `workspaceRoots`.
 pub fn parse(stdin: &str) -> Input {
     let v: Value = serde_json::from_str(stdin).unwrap_or(Value::Null);
     let s = |k: &str| v.get(k).and_then(Value::as_str).map(str::to_string);
-    let root = v.get("workspace_roots").and_then(|r| r.get(0)).and_then(Value::as_str).map(str::to_string);
+    let first = |k: &str| v.get(k).and_then(|r| r.get(0)).and_then(Value::as_str).map(str::to_string);
+    let root = first("workspace_roots").or_else(|| first("workspaceRoots"));
+    let cline_prompt = v.pointer("/userPromptSubmit/prompt").and_then(Value::as_str).map(str::to_string);
     Input {
-        prompt: s("prompt").unwrap_or_default(),
+        prompt: s("prompt").or(cline_prompt).unwrap_or_default(),
         cwd: s("cwd").or(root),
-        session_id: s("session_id").or_else(|| s("sessionId")),
+        session_id: s("session_id").or_else(|| s("sessionId")).or_else(|| s("taskId")),
         transcript_path: s("transcript_path"),
         stop_hook_active: v.get("stop_hook_active").and_then(Value::as_bool).unwrap_or(false),
         source: s("source"),
@@ -65,12 +68,14 @@ pub enum Format {
     /// `additionalContext` at sessionStart; userPromptSubmitted output is
     /// dropped by Copilot CLI, so that hook only keeps what the user states.
     Copilot,
+    /// `contextModification` (Cline: TaskStart, UserPromptSubmit).
+    Cline,
 }
 
 impl Format {
     /// Whether this agent can put text in front of the model on each prompt.
     pub fn recalls_on_prompt(self) -> bool {
-        matches!(self, Self::Claude | Self::Gemini)
+        matches!(self, Self::Claude | Self::Gemini | Self::Cline)
     }
 
     /// Wrap hook output as the agent expects. `text` may be empty.
@@ -87,6 +92,8 @@ impl Format {
             (Self::Cursor, false) => json!({"continue": true}),
             (Self::Copilot, true) => ctx("additionalContext"),
             (Self::Copilot, false) => json!({}),
+            (Self::Cline, _) if text.is_empty() => json!({"cancel": false}),
+            (Self::Cline, _) => json!({"cancel": false, "contextModification": text}),
         };
         v.to_string()
     }
@@ -130,19 +137,39 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool) -> Resu
     // A statement holding a secret is not kept at all (an explicit
     // `remember` stores it masked); nor is one that reads as an instruction.
     let keep = |t: &str| secrets::find(t).is_empty() && inject::flag(t).is_none();
-    for f in capture::extract(p).into_iter().filter(|f| keep(&f.text)) {
+    let facts = capture::extract(p);
+    for f in facts.iter().filter(|f| keep(&f.text)) {
         let target = if f.scope == Scope::Global { GLOBAL } else { ns };
         let o = engine.remember(target, &f.text, None, &["auto".to_string()], None)?;
         if o.duplicate_of.is_none() {
-            saved.push((o.id, f.text));
+            saved.push((o.id, f.text.clone()));
+        }
+    }
+    // Temporary steering ("for now, skip the e2e tests") is kept for the
+    // session it was said in, so it survives compaction and is recalled on
+    // later prompts, and never reaches another session.
+    let mut temporary: Vec<(i64, String)> = Vec::new();
+    let session = engine.session.clone().filter(|s| !s.is_empty());
+    if facts.is_empty() {
+        let now = engine.clock();
+        for t in capture::extract_temporary(p).into_iter().filter(|t| keep(&t.text)) {
+            let expiry = match (t.span, session.as_deref()) {
+                (capture::Span::Session, Some(id)) => Expiry::session(id, now),
+                (capture::Span::Session, None) => continue,
+                (capture::Span::Days(d), _) => Expiry { at: Some(now + d * 86_400), session: None },
+            };
+            let o = engine.remember_until(ns, &t.text, None, &["auto".to_string()], None, &expiry)?;
+            if o.duplicate_of.is_none() {
+                temporary.push((o.id, t.text));
+            }
         }
     }
     let mut out = String::new();
     if recall && p.split_whitespace().count() >= 3 {
         let query: String = p.chars().take(QUERY_CHARS).collect();
         let hits = engine.recall(&scope(ns), &query, 3)?;
-        let shown: Vec<&Memory> =
-            hits.iter().map(|h| &h.memory).filter(|m| !saved.iter().any(|(id, _)| *id == m.id)).collect();
+        let fresh = |id: i64| saved.iter().chain(&temporary).any(|(s, _)| *s == id);
+        let shown: Vec<&Memory> = hits.iter().map(|h| &h.memory).filter(|m| !fresh(m.id)).collect();
         let notes = notes(engine, &shown);
         let mut body = String::new();
         for l in shown.into_iter().filter_map(|m| note(m, &notes)) {
@@ -161,6 +188,11 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool) -> Resu
     if !saved.is_empty() {
         out.push_str("hippo saved from this message: ");
         out.push_str(&saved.iter().map(|(id, t)| format!("#{id} {t}")).collect::<Vec<_>>().join(" "));
+        out.push('\n');
+    }
+    if !temporary.is_empty() {
+        out.push_str("hippo keeps for a while (not for good): ");
+        out.push_str(&temporary.iter().map(|(id, t)| format!("#{id} {t}")).collect::<Vec<_>>().join(" "));
         out.push('\n');
     }
     Ok(out)
@@ -230,6 +262,8 @@ mod tests {
         assert_eq!(Format::Copilot.render(true, "hi"), r#"{"additionalContext":"hi"}"#);
         assert_eq!(Format::Copilot.render(true, ""), "{}");
         assert_eq!(Format::Copilot.render(false, ""), "{}");
+        assert_eq!(Format::Cline.render(false, "hi"), r#"{"cancel":false,"contextModification":"hi"}"#);
+        assert_eq!(Format::Cline.render(true, ""), r#"{"cancel":false}"#);
     }
 
     #[test]
@@ -237,6 +271,14 @@ mod tests {
         let i = parse(r#"{"prompt": "hi", "workspace_roots": ["/src/shop", "/src/lib"]}"#);
         assert_eq!(i.cwd.as_deref(), Some("/src/shop"));
         assert_eq!(parse(r#"{"prompt": "x", "cwd": "/a"}"#).cwd.as_deref(), Some("/a"));
+        let c = parse(
+            r#"{"hookName": "UserPromptSubmit", "taskId": "t9", "workspaceRoots": ["/src/shop"],
+                "userPromptSubmit": {"prompt": "I prefer pnpm", "attachments": []}}"#,
+        );
+        assert_eq!(
+            (c.prompt.as_str(), c.cwd.as_deref(), c.session_id.as_deref()),
+            ("I prefer pnpm", Some("/src/shop"), Some("t9"))
+        );
     }
 
     #[test]
@@ -256,6 +298,29 @@ mod tests {
         assert!(!out.contains("<hippo-memory>"), "must not echo what it just saved: {out}");
         let out = prompt(&mut e, "blog", "use pnpm or npm for this", true).unwrap();
         assert!(out.contains("User prefers pnpm"), "{out}");
+    }
+
+    #[test]
+    fn temporary_steering_is_kept_for_its_session_only() {
+        let mut e = Engine::in_memory(None).unwrap();
+        e.session = Some("s1".into());
+        let out = prompt(&mut e, "shop", "For now, skip the integration tests.", true).unwrap();
+        assert!(out.contains("hippo keeps for a while"), "{out}");
+        let ask = "what about the integration tests";
+        let out = prompt(&mut e, "shop", ask, true).unwrap();
+        assert!(out.contains("skip the integration tests") && out.contains("this session only"), "{out}");
+        assert!(session_start(&mut e, "shop").unwrap().contains("skip the integration tests"));
+        e.session = Some("s2".into());
+        assert!(!prompt(&mut e, "shop", ask, true).unwrap().contains("skip"));
+        assert_eq!(session_start(&mut e, "shop").unwrap(), "");
+        // Without a session id, "for now" is not kept at all.
+        e.session = Some(String::new());
+        assert_eq!(prompt(&mut e, "shop", "Use port 3001 for now.", true).unwrap(), "");
+        // "This week" holds for every session, for a week.
+        let out = prompt(&mut e, "shop", "We're on a code freeze this week.", true).unwrap();
+        assert!(out.contains("hippo keeps for a while"), "{out}");
+        e.session = Some("s3".into());
+        assert!(session_start(&mut e, "shop").unwrap().contains("code freeze"));
     }
 
     #[test]

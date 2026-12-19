@@ -97,6 +97,10 @@ enum Cmd {
         /// .hippo/memories.jsonl (see `hippo team`).
         #[arg(long, conflicts_with = "global")]
         share: bool,
+        /// Stop recalling it after a while: a duration (30m, 12h, 7d, 2w) or
+        /// a date (2026-12-31). Default: never.
+        #[arg(long, value_name = "WHEN", conflicts_with = "share")]
+        expires: Option<String>,
     },
     /// Search memories.
     Recall {
@@ -279,6 +283,8 @@ enum Agent {
     VsCode,
     Zed,
     Copilot,
+    Factory,
+    Cline,
 }
 
 fn load_embedder(cli: &Cli) -> Option<Arc<dyn Embedder>> {
@@ -388,6 +394,8 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
     let rerank_ok = models && !cli.no_rerank && embed::is_available(&cli.reranker, &cache);
     let mut engine = Engine::open(&db_path(cli), embedder)?.with_threshold(cli.threshold);
     engine.code = here(&ns, input.cwd.as_deref());
+    // Session-scoped memories: this session's only (none without an id).
+    engine.session = Some(input.session_id.clone().unwrap_or_default());
     engine.params.glossary = !cli.no_glossary;
     if cli.name_check {
         engine.params.name_min = engine::NAME_MIN;
@@ -412,6 +420,9 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
     let out = match event {
         HookEvent::SessionStart => {
             session::sweep(&home());
+            if let Some(id) = &input.session_id {
+                session::touch(&home(), id, &ns, now);
+            }
             let mut out = hook::session_start(&mut engine, &ns)?;
             if input.source.as_deref() == Some("compact") {
                 out.push_str(if out.is_empty() { "" } else { "\n" });
@@ -433,6 +444,7 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
             if let Some(id) = &input.session_id {
                 let mut st = session::load(&home(), id, now);
                 session::on_prompt(&mut st, &input.prompt, now);
+                (st.ns, st.seen) = (ns.clone(), now);
                 session::save(&home(), id, &st);
             }
             out
@@ -487,6 +499,8 @@ async fn main() -> Result<()> {
             Agent::VsCode => other(setup::Agent::VsCode),
             Agent::Zed => other(setup::Agent::Zed),
             Agent::Copilot => other(setup::Agent::Copilot),
+            Agent::Factory => other(setup::Agent::Factory),
+            Agent::Cline => other(setup::Agent::Cline),
         };
     }
     if let Cmd::Extract { signals } = cli.cmd {
@@ -580,7 +594,7 @@ async fn main() -> Result<()> {
     match cli.cmd {
         Cmd::Serve { ref http, ref token } => {
             let (http, token) = (*http, token.clone());
-            let hippo = mcp::Hippo::new(engine, ns).with_repo(repo.clone());
+            let hippo = mcp::Hippo::new(engine, ns).with_repo(repo.clone()).with_home(home());
             if defer {
                 let shared = hippo.engine();
                 std::thread::spawn(move || {
@@ -597,7 +611,7 @@ async fn main() -> Result<()> {
             let service = hippo.serve(rmcp::transport::stdio()).await?;
             service.waiting().await?;
         }
-        Cmd::Remember { text, key, global, replaces, share } => {
+        Cmd::Remember { text, key, global, replaces, share, expires } => {
             let target = if global { mcp::GLOBAL } else { ns.as_str() };
             let shared_root = match (&repo, share) {
                 (_, false) => None,
@@ -607,7 +621,9 @@ async fn main() -> Result<()> {
                 }
                 _ => anyhow::bail!("--share needs a project memory, inside a git repository"),
             };
-            let o = engine.remember(target, &text, key.as_deref(), &[], replaces)?;
+            // The shell has no agent session: "session" is refused.
+            let expiry = engine::Expiry::parse(expires.as_deref().unwrap_or(""), None, engine.clock())?;
+            let o = engine.remember_until(target, &text, key.as_deref(), &[], replaces, &expiry)?;
             if !o.redacted.is_empty() {
                 println!("redacted {}: the value was not stored", secrets::describe(&o.redacted));
             }
@@ -630,12 +646,17 @@ async fn main() -> Result<()> {
             match o.duplicate_of {
                 Some(d) => println!("already known as #{d}"),
                 None => println!(
-                    "saved #{} {}",
+                    "saved #{} {}{}",
                     o.id,
                     if o.superseded.is_empty() {
                         String::new()
                     } else {
                         format!("(replaced {:?})", o.superseded)
+                    },
+                    if expiry.is_never() {
+                        String::new()
+                    } else {
+                        format!("({})", mcp::expiry_note(&expiry))
                     }
                 ),
             }
@@ -685,8 +706,10 @@ async fn main() -> Result<()> {
             team_sync(&mut engine);
         }
         Cmd::List { limit } => {
-            for m in engine.list(&ns, limit, None)? {
-                println!("{}", mcp::line(&m));
+            let mems = engine.list(&ns, limit, None)?;
+            let notes = mcp::notes(&engine, &mems.iter().collect::<Vec<_>>());
+            for m in &mems {
+                println!("{}", mcp::line_noted(m, &notes));
             }
         }
         Cmd::Export { only } => {
@@ -775,9 +798,26 @@ async fn main() -> Result<()> {
             let groups = engine.tidy(&nss, mcp::GLOBAL)?;
             let outdated = stale::scan(engine.conn(), &nss, engine.code.as_ref())?;
             let where_ = if all { "all namespaces".to_string() } else { nss.join(" and ") };
-            if groups.is_empty() && outdated.is_empty() {
+            let expired = engine.expired((!all).then_some(&nss[..]))?;
+            if groups.is_empty() && outdated.is_empty() && expired.is_empty() {
                 println!("nothing to tidy in {where_}");
                 return Ok(());
+            }
+            if !expired.is_empty() {
+                let noun = if expired.len() == 1 { "memory has" } else { "memories have" };
+                println!("{} {noun} expired (never recalled any more):", expired.len());
+                for (ns, m) in &expired {
+                    println!("  expired     [{ns}] {}", mcp::line(m));
+                }
+                if apply {
+                    let n = engine.purge_expired((!all).then_some(&nss[..]))?;
+                    println!("deleted {n} expired (tidy --undo does not bring these back)");
+                } else {
+                    println!("Delete them with hippo tidy --apply.");
+                }
+                if !groups.is_empty() || !outdated.is_empty() {
+                    println!();
+                }
             }
             let n: usize = groups.iter().map(|g| g.drop.len()).sum();
             for g in &groups {

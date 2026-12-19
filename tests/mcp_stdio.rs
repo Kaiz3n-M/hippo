@@ -10,6 +10,7 @@ fn serves_tools_over_stdio() {
     let mut child = Command::new(env!("CARGO_BIN_EXE_hippo"))
         .arg("serve")
         .env("HIPPO_DB", dir.join("t.db"))
+        .env("HIPPO_HOME", &dir)
         .env("HIPPO_NO_MODEL", "1")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -58,6 +59,21 @@ fn serves_tools_over_stdio() {
     assert!(saved.contains("redacted"), "{saved}");
     let got = call(7, "recall", json!({"query":"staging database password"}));
     assert!(got.contains("[redacted]") && !got.contains("hunter2"), "{got}");
+
+    // Temporary steering: kept for this server's session, with its expiry shown.
+    let saved =
+        call(8, "remember", json!({"text":"For now, the atlas API runs on port 3001", "expires":"session"}));
+    assert!(saved.contains("(this session only)"), "{saved}");
+    let got = call(9, "recall", json!({"query":"atlas api port", "k": 5}));
+    assert!(got.contains("3001") && got.contains("this session only"), "{got}");
+    let saved = call(10, "remember", json!({"text":"The atlas API is frozen", "expires":"7d"}));
+    assert!(saved.contains("(until "), "{saved}");
+    let bad = rpc(
+        json!({"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"remember",
+            "arguments":{"text":"The atlas API moves soon","expires":"someday"}}}),
+        true,
+    );
+    assert!(bad.to_string().contains("not a duration"), "{bad}");
 
     drop(stdin);
     child.wait().unwrap();

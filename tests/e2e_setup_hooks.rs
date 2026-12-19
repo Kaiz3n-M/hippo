@@ -24,8 +24,18 @@ use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-const AGENTS: [&str; 8] =
-    ["claude-code", "claude-desktop", "cursor", "gemini", "codex", "vscode", "zed", "copilot"];
+const AGENTS: [&str; 10] = [
+    "claude-code",
+    "claude-desktop",
+    "cursor",
+    "gemini",
+    "codex",
+    "vscode",
+    "zed",
+    "copilot",
+    "factory",
+    "cline",
+];
 
 struct Sandbox {
     root: PathBuf,
@@ -82,7 +92,14 @@ impl Sandbox {
                 c.env_remove(&k);
             }
         }
-        for k in ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "COPILOT_HOME", "XDG_CONFIG_HOME"] {
+        for k in [
+            "CLAUDE_CONFIG_DIR",
+            "CODEX_HOME",
+            "COPILOT_HOME",
+            "XDG_CONFIG_HOME",
+            "CLINE_DIR",
+            "CLINE_DATA_DIR",
+        ] {
             c.env_remove(k);
         }
         c.env("HOME", &self.home)
@@ -127,7 +144,7 @@ fn paths(s: &Sandbox) -> Vec<(&'static str, PathBuf)> {
         h.join(".config")
     };
     let zed = if cfg!(windows) { s.appdata.join("Zed") } else { h.join(".config").join("zed") };
-    vec![
+    let mut v = vec![
         ("claude-code", h.join(".claude").join("settings.json")),
         ("claude-desktop", app.join("Claude").join("claude_desktop_config.json")),
         ("cursor", h.join(".cursor").join("mcp.json")),
@@ -139,7 +156,19 @@ fn paths(s: &Sandbox) -> Vec<(&'static str, PathBuf)> {
         ("zed", zed.join("settings.json")),
         ("copilot", h.join(".copilot").join("mcp-config.json")),
         ("copilot", h.join(".copilot").join("hooks").join("hippo.json")),
-    ]
+        ("factory", h.join(".factory").join("mcp.json")),
+        ("factory", h.join(".factory").join("settings.json")),
+        ("cline", h.join(".cline").join("data").join("settings").join("cline_mcp_settings.json")),
+        ("copilot", h.join(".copilot").join("instructions").join("hippo.instructions.md")),
+        ("zed", zed.join("AGENTS.md")),
+    ];
+    // Cline runs hook files on macOS and Linux only.
+    if !cfg!(windows) {
+        let hooks = h.join("Documents").join("Cline").join("Hooks");
+        v.push(("cline", hooks.join("TaskStart")));
+        v.push(("cline", hooks.join("UserPromptSubmit")));
+    }
+    v
 }
 
 /// Every file under `dir`.
@@ -312,6 +341,8 @@ fn setup_hooks_doctor_and_remove_for_every_agent() {
         ("servers", &expected[7].1),
         ("context_servers", &expected[8].1),
         ("mcpServers", &expected[9].1),
+        ("mcpServers", &expected[11].1),
+        ("mcpServers", &expected[13].1),
     ] {
         let e = server(p, key);
         assert_eq!(e["command"], exe_str.as_str(), "{}", p.display());
@@ -414,6 +445,67 @@ fn setup_hooks_doctor_and_remove_for_every_agent() {
         let out = run_hook(&s, sh, &hook_line(&copilot, "sessionStart", false), &json!({"cwd": cwd}));
         let v: Value = serde_json::from_str(&out).unwrap_or_else(|e| panic!("copilot {e}: {out}"));
         assert!(v["additionalContext"].as_str().unwrap().contains("pnpm"), "{out}");
+        // Factory Droid: Claude Code's format, plain stdout on every prompt.
+        let factory = s.read_json(&expected[12].1);
+        let out = run_hook(
+            &s,
+            sh,
+            &hook_line(&factory, "UserPromptSubmit", true),
+            &ev("UserPromptSubmit", json!({"prompt": "which package manager should I use here?"})),
+        );
+        assert!(out.contains("<hippo-memory>") && out.contains("pnpm"), "factory: {out}");
+    }
+
+    // Cline runs its hook files itself (a shebang, no shell line), with
+    // its own JSON: the prompt nested, the session as taskId.
+    #[cfg(unix)]
+    {
+        let hooks = s.home.join("Documents").join("Cline").join("Hooks");
+        let cline = |file: &str, input: Value| {
+            let mut c = Command::new(hooks.join(file));
+            c.current_dir(&s.root).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+            s.env(&mut c, false);
+            let mut child = c.spawn().unwrap_or_else(|e| panic!("cline {file}: {e}"));
+            child.stdin.take().unwrap().write_all(input.to_string().as_bytes()).unwrap();
+            let out = child.wait_with_output().unwrap();
+            assert!(out.status.success(), "cline {file}: {}", String::from_utf8_lossy(&out.stderr));
+            let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+            assert_eq!(v["cancel"], false, "{v}");
+            v["contextModification"].as_str().unwrap_or_default().to_string()
+        };
+        let base = json!({"taskId": "t1", "workspaceRoots": [cwd], "clineVersion": "3.40.0"});
+        let mut prompt = base.clone();
+        prompt["hookName"] = json!("UserPromptSubmit");
+        prompt["userPromptSubmit"] =
+            json!({"prompt": "which package manager should I use here?", "attachments": []});
+        assert!(cline("UserPromptSubmit", prompt).contains("pnpm"));
+        let mut start = base;
+        start["hookName"] = json!("TaskStart");
+        start["taskStart"] = json!({"taskMetadata": {"taskId": "t1", "initialTask": "add a lint script"}});
+        assert!(cline("TaskStart", start).contains("shop-repo"));
+    }
+
+    // "For now" steering is kept for its session only.
+    if let Some(sh) = shells.first() {
+        let out = run_hook(
+            &s,
+            sh,
+            &prompt,
+            &ev("UserPromptSubmit", json!({"prompt": "For now, skip the integration tests."})),
+        );
+        assert!(out.contains("hippo keeps for a while"), "{out}");
+        let same = run_hook(&s, sh, &start, &ev("SessionStart", json!({"source": "compact"})));
+        assert!(same.contains("skip the integration tests.") && same.contains("this session only"), "{same}");
+        let mut other = ev("SessionStart", json!({"source": "startup"}));
+        other["session_id"] = json!("another");
+        let out = run_hook(&s, sh, &start, &other);
+        assert!(out.contains("pnpm") && !out.contains("integration"), "{out}");
+    }
+
+    // The rules files the agent loads every session ask it to call recall.
+    for p in [&expected[14].1, &expected[15].1] {
+        let text = std::fs::read_to_string(p).unwrap();
+        assert!(text.contains("call `recall`"), "{}: {text}", p.display());
     }
 
     // Claude Code's fallback shell on Windows: PowerShell runs an unquoted
@@ -463,10 +555,26 @@ fn setup_hooks_doctor_and_remove_for_every_agent() {
     ] {
         assert!(doctor.contains(want), "doctor lacks {want:?}:\n{doctor}");
     }
-    for name in ["Claude Desktop", "Cursor", "Gemini CLI", "Codex", "VS Code", "Zed", "Copilot CLI"] {
+    for name in [
+        "Claude Desktop",
+        "Cursor",
+        "Gemini CLI",
+        "Codex",
+        "VS Code",
+        "Zed",
+        "Copilot CLI",
+        "Factory Droid",
+        "Cline",
+    ] {
         assert!(doctor.contains(&format!("ok  {name} MCP server")), "{name}:\n{doctor}");
     }
-    assert_eq!(doctor.matches(" hooks: ").count(), 4, "Cursor, Gemini, Codex and Copilot hooks:\n{doctor}");
+    let hooks = if cfg!(windows) { 5 } else { 7 };
+    assert_eq!(
+        doctor.matches(" hooks: ").count(),
+        hooks,
+        "Cursor, Gemini, Codex, Copilot, Factory, Cline:\n{doctor}"
+    );
+    assert_eq!(doctor.matches(" rules: ").count(), 2, "Zed and Copilot rules:\n{doctor}");
 
     // --remove takes hippo out and leaves the rest as it was.
     for a in AGENTS {

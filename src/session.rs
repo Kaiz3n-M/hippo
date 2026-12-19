@@ -51,6 +51,56 @@ pub struct State {
     pub nudged_at: i64,
     /// How far the transcript has been read.
     pub offset: u64,
+    /// The project namespace the session runs in, and when a hook last saw
+    /// it (for `active`).
+    #[serde(default)]
+    pub ns: String,
+    #[serde(default)]
+    pub seen: i64,
+}
+
+/// A hook session counts as running for this long after its last hook.
+const ACTIVE_SECS: i64 = 30 * 60;
+
+/// The one agent session that hooks saw in namespace `ns` within the last
+/// half hour, if exactly one: the session an MCP server started by that
+/// agent most likely serves (MCP gets no session id). None when several
+/// run there at once, so a session-scoped memory is never put in the wrong
+/// session; the server then uses a session of its own.
+pub fn active(home: &Path, ns: &str, now: i64) -> Option<String> {
+    let recent = std::time::Duration::from_secs(ACTIVE_SECS as u64);
+    let mut found: Option<String> = None;
+    for e in std::fs::read_dir(dir(home)).ok()?.flatten() {
+        let fresh = e.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok());
+        if fresh.is_none_or(|d| d > recent) {
+            continue;
+        }
+        let p = e.path();
+        let Some(id) =
+            p.file_stem().and_then(|s| s.to_str()).filter(|_| p.extension() == Some("json".as_ref()))
+        else {
+            continue;
+        };
+        let Some(st) = std::fs::read_to_string(&p).ok().and_then(|s| serde_json::from_str::<State>(&s).ok())
+        else {
+            continue;
+        };
+        if st.ns == ns && now - st.seen <= ACTIVE_SECS {
+            if found.is_some() {
+                return None;
+            }
+            found = Some(id.to_string());
+        }
+    }
+    found
+}
+
+/// Note that a hook of session `id` ran in namespace `ns`.
+pub fn touch(home: &Path, id: &str, ns: &str, now: i64) {
+    let mut st = load(home, id, now);
+    st.ns = ns.to_string();
+    st.seen = now;
+    save(home, id, &st);
 }
 
 fn dir(home: &Path) -> PathBuf {
@@ -256,6 +306,22 @@ pub const AFTER_COMPACT: &str = "If the summary lists facts \"Not yet saved to h
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_active_session_is_the_only_one_seen_lately() {
+        let home = std::env::temp_dir().join(format!("hippo-active-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        assert_eq!(active(&home, "shop", 1_000), None);
+        touch(&home, "s1", "shop", 1_000);
+        touch(&home, "old", "shop", 1_000 - ACTIVE_SECS - 1);
+        touch(&home, "b1", "blog", 1_000);
+        assert_eq!(active(&home, "shop", 1_000).as_deref(), Some("s1"));
+        // Two sessions in one project: which one is unknown, so neither.
+        touch(&home, "s2", "shop", 1_001);
+        assert_eq!(active(&home, "shop", 1_001), None);
+        assert_eq!(active(&home, "blog", 1_001).as_deref(), Some("b1"));
+        std::fs::remove_dir_all(&home).unwrap();
+    }
 
     fn st(prompts: u32) -> State {
         State { started: 100, prompts, ..State::default() }

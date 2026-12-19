@@ -1,5 +1,43 @@
 # Changelog
 
+## Unreleased
+
+- **Memories that expire.** `remember(…, expires: "session" | "7d" | "2026-12-31")`
+  and `hippo remember --expires 7d`. An expired memory is never recalled,
+  listed or briefed; `hippo tidy` lists expired ones and `--apply` deletes
+  them. A `"session"` memory is recalled only in the agent session it was saved
+  in (a week at most): hooks know the session id, and the MCP server uses the
+  one session hooks saw in its project lately, or one of its own.
+  `hippo list`, replies to the agent and the UI show `(this session only)` or
+  `(until …)`. Saying a session memory again for good makes it permanent; an
+  expiring memory never replaces a permanent one, is never merged by tidy and
+  is never shared with the team. Databases get two columns
+  (`expires_at`, `session`) on first open; older binaries keep working on
+  them. See [docs/cli.md](docs/cli.md#expiring-and-session-memories).
+- **Temporary instructions are kept for their session, not skipped.** *"For
+  now, skip the integration tests"*, *"this time, write the docs first"*
+  become session memories, so they survive compaction and never reach another
+  session; *"this week …"* / *"this sprint …"* expire after 7 / 14 days.
+  Precision 1.000, recall 1.000 (first run 0.968) on 31 labelled temporary
+  instructions among 440 prompts (`eval/capture_session.jsonl` adds 40 hard
+  cases); durable capture is unchanged
+  ([details](docs/agents.md#temporary-instructions)).
+- **`hippo setup factory`** (Factory Droid: MCP server, recall on every prompt,
+  capture, session brief) and **`hippo setup cline`** (Cline: MCP server for
+  the CLI, recall on every prompt and a brief at task start through Cline's
+  hook files on macOS and Linux).
+- **Agents without per-prompt hooks are asked to recall.** `hippo setup copilot`
+  also writes `~/.copilot/instructions/hippo.instructions.md`, and
+  `hippo setup zed` a marked block in Zed's personal `AGENTS.md`: about 100
+  tokens per session telling the agent to call `recall` before answering
+  anything that may depend on the user or the project. Cursor keeps user rules
+  in its settings, not a file, so it gets none.
+- [docs/agents.md](docs/agents.md#what-each-agent-can-do) has a table of what
+  each agent's hooks can do (per prompt, at session start, instructions files),
+  with sources, including agents setup does not support yet.
+- The `remember` tool takes `expires`: its description and schema grow by
+  about 70 tokens, once per session.
+
 ## 0.5.1
 
 - **End-to-end QA accuracy on LongMemEval_S.** `eval/qa/` runs what hippo

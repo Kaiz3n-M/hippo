@@ -8,11 +8,11 @@ The same binary is the MCP server, the hook runner and a CLI. Run
 | command | what it does |
 |---|---|
 | `hippo serve` | run the MCP server on stdio (what agents start), or over HTTP with `--http` |
-| `hippo remember "<text>"` | store a memory (`--key` for a keyed fact, `--global` for a fact about you) |
+| `hippo remember "<text>"` | store a memory (`--key` for a keyed fact, `--global` for a fact about you, `--expires 7d` for one that stops being recalled; see [Expiring memories](#expiring-and-session-memories)) |
 | `hippo recall "<question>"` | search, as the agent would; `--scores` shows scores, `--explain` every score part with no threshold |
-| `hippo list` | most recent memories of this project (`-n global` for yours) |
+| `hippo list` | most recent memories of this project (`-n global` for yours), with when each expiring one stops |
 | `hippo forget <id>` | delete a memory |
-| `hippo tidy` | propose merging near-duplicates and old values (a dry run unless `--apply`) |
+| `hippo tidy` | propose merging near-duplicates and old values, and list expired memories (a dry run unless `--apply`, which also deletes the expired ones) |
 | `hippo stats` | counts per namespace |
 | `hippo doctor` | check the database, models, project detection and each agent's setup, and count stored secrets |
 | `hippo scan` | list memories that hold a secret or read as instructions to the agent; `--apply` masks the secrets in place |
@@ -34,10 +34,48 @@ hippo -n global list
 
 | tool | what it does | reply |
 |---|---|---|
-| `remember(text, key?, replaces?, tags?, scope?, namespace?, shared?)` | Stores a fact in this project, or with `scope: "global"` in the user's global memory. A known `key` replaces the old value. Exact restatements are not stored twice. `shared: true` also writes it to the repository's team file, if it has one. A secret value is stored as `[redacted]`. | `saved #42`, plus any near-duplicate memories so the agent can replace one, and a line saying what was redacted |
+| `remember(text, key?, replaces?, tags?, scope?, namespace?, shared?, expires?)` | Stores a fact in this project, or with `scope: "global"` in the user's global memory. A known `key` replaces the old value. Exact restatements are not stored twice. `shared: true` also writes it to the repository's team file, if it has one. A secret value is stored as `[redacted]`. `expires`: `"session"`, a duration (`"7d"`, `"12h"`) or a date, for temporary instructions (see [below](#expiring-and-session-memories)). | `saved #42`, plus any near-duplicate memories so the agent can replace one, and a line saying what was redacted; `(this session only)` or `(until 2026-12-26)` for an expiring one |
 | `recall(query, k?, budget?, namespace?)` | Up to `k` relevant memories from this project and global memory, within an approximate token budget | one line per memory, or `no memory` |
 | `forget(id? \| key?, namespace?)` | Deletes a memory, or a key with its history | `forgot #42` |
 | `list(limit?, key_prefix?, namespace?)` | Most recent memories | one line per memory |
+
+## Expiring and session memories
+
+Not every instruction is meant to last. *"For now, skip the integration
+tests"* steers this session; saved for good, it would steer every later one.
+A memory can expire:
+
+```sh
+hippo remember --expires 7d "Staging is frozen for the 3.2 release"
+hippo remember --expires 2026-12-31 "The billing API is in read-only mode"
+```
+
+- **A duration or a date** (`30m`, `12h`, `7d`, `2w`, `2026-12-31`, which means
+  to the end of that day UTC): after that the memory is never recalled, listed
+  or put in a brief.
+- **`session`** (MCP `expires: "session"`, and what the prompt hook uses):
+  recalled only in the agent session it was saved in, and for a week at most.
+  Hooks know the session id. An MCP server does not, so it uses the session
+  that hooks saw in the same project in the last half hour, if there is exactly
+  one; otherwise, a session of its own (only that server recalls those). The
+  shell has no session: `hippo remember --expires session` is refused.
+- `hippo list`, `hippo recall`, the UI and replies to the agent show
+  `(this session only)` or `(until 2026-12-26)`. From the CLI and the UI you see
+  every session's memories; agents see only their own session's.
+- Saying again what is stored keeps one copy with the longer expiry: a session
+  memory said for good becomes permanent. An expiring memory never replaces a
+  permanent one, by key or `replaces`, and tidy never merges one with another
+  memory. Expiring memories are not shared with the team and not exported if
+  session-scoped (dated ones are exported with `expires_at`).
+- `hippo tidy` lists expired memories; `hippo tidy --apply` deletes them (this
+  `--undo` cannot bring back).
+
+The prompt hook keeps temporary steering this way. See [what the hooks
+do](agents.md#temporary-instructions).
+
+Databases from 0.5.1 and earlier get two columns (`expires_at`, `session`) the
+first time 0.6 opens them. Older hippo binaries keep working on them but recall
+expiring memories as if they were permanent.
 
 ## Backup, move, migrate
 

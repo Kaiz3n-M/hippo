@@ -68,11 +68,11 @@
 {"prompt": "Actually, the output looks wrong.", "save": false}
 {"prompt": "No, the function should return early.", "save": false}
 {"prompt": "Wrong approach, start over.", "save": false}
-{"prompt": "For now, hardcode the URL.", "save": false}
+{"prompt": "For now, hardcode the URL.", "save": false, "session": true}
 {"prompt": "Just for this run, use the dev database.", "save": false}
-{"prompt": "Use the mock API for now.", "save": false}
-{"prompt": "Today we're only fixing bugs.", "save": false}
-{"prompt": "This sprint we never deploy on Mondays.", "save": false}
+{"prompt": "Use the mock API for now.", "save": false, "session": true}
+{"prompt": "Today we're only fixing bugs.", "save": false, "session": true}
+{"prompt": "This sprint we never deploy on Mondays.", "save": false, "session": true}
 {"prompt": "We are in the middle of a migration.", "save": false}
 {"prompt": "We'll switch to Vite later.", "save": false}
 {"prompt": "I think the bug is in the reducer.", "save": false}
@@ -104,7 +104,7 @@
 {"prompt": "I'm going to switch to Neovim tomorrow.", "save": false}
 {"prompt": "I'm stuck, help me debug.", "save": false}
 {"prompt": "I need this to be faster.", "save": false}
-{"prompt": "I want the logs in JSON this time.", "save": false}
+{"prompt": "I want the logs in JSON this time.", "save": false, "session": true}
 {"prompt": "We don't need tests for this script.", "save": false}
 {"prompt": "Our deadline is next week.", "save": false}
 {"prompt": "Don't do it that way.", "save": false}

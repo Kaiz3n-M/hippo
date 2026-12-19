@@ -137,16 +137,23 @@ async fn list(State(app): State<App>, Query(q): Query<ListQ>) -> Response {
     team_sync(&mut e, &q.ns);
     let shared = team::shared_ids(&e, &q.ns).unwrap_or_default();
     match e.list(&q.ns, usize::MAX, None) {
-        Ok(v) => Json(
-            v.iter()
-                .map(|m| {
-                    let mut j = mem_json(m, &q.ns);
-                    j["shared"] = json!(shared.contains(&m.id));
-                    j
-                })
-                .collect::<Vec<_>>(),
-        )
-        .into_response(),
+        Ok(v) => {
+            let ids: Vec<i64> = v.iter().map(|m| m.id).collect();
+            let expiries = e.expiries(&ids).unwrap_or_default();
+            Json(
+                v.iter()
+                    .map(|m| {
+                        let mut j = mem_json(m, &q.ns);
+                        j["shared"] = json!(shared.contains(&m.id));
+                        if let Some(x) = expiries.get(&m.id) {
+                            j["expires"] = json!(crate::mcp::expiry_note(x));
+                        }
+                        j
+                    })
+                    .collect::<Vec<_>>(),
+            )
+            .into_response()
+        }
         Err(err) => fail(err),
     }
 }
@@ -284,7 +291,9 @@ async fn edit(State(app): State<App>, Json(b): Json<EditB>) -> Response {
         Err(err) => return fail(err),
     };
     let Some(old) = old else { return (StatusCode::NOT_FOUND, "no such memory").into_response() };
-    let r = e.remember(&b.ns, &b.text, old.key.as_deref(), &old.tags, Some(b.id));
+    // An edit keeps when the memory expires.
+    let expiry = e.expiry_of(b.id).unwrap_or_default();
+    let r = e.remember_until(&b.ns, &b.text, old.key.as_deref(), &old.tags, Some(b.id), &expiry);
     if let Ok(o) = &r
         && o.duplicate_of.is_none()
         && e.code.as_ref().is_none_or(|r| r.ns != b.ns)

@@ -17,10 +17,18 @@ pub fn export(engine: &mut Engine, only: Option<&str>, out: &mut impl Write) -> 
         let mut mems = engine.list(&ns, usize::MAX, None)?;
         mems.reverse();
         for m in mems {
-            let v = json!({
+            // A session's memories end with it: not backed up.
+            let expiry = engine.expiry_of(m.id)?;
+            if expiry.session.is_some() {
+                continue;
+            }
+            let mut v = json!({
                 "namespace": ns, "text": m.text, "key": m.key, "tags": m.tags, "created_at": m.created_at,
                 "source": engine.source_of(m.id)?,
             });
+            if let Some(at) = expiry.at {
+                v["expires_at"] = json!(at);
+            }
             writeln!(out, "{v}")?;
             n += 1;
         }
@@ -37,8 +45,8 @@ pub struct Imported {
     pub redacted: usize,
 }
 
-/// One memory to store: (namespace, text, key, tags, created_at).
-type Item = (String, String, Option<String>, Vec<String>, Option<i64>);
+/// One memory to store: (namespace, text, key, tags, created_at, expires_at).
+type Item = (String, String, Option<String>, Vec<String>, Option<i64>, Option<i64>);
 
 /// Reads hippo's export format, or the reference memory server's
 /// `memory.jsonl` (entities with observations, and relations), which go to
@@ -67,8 +75,13 @@ fn import_lines(
         if items.is_empty() {
             r.skipped += 1;
         }
-        for (ns, text, key, tags, created) in items {
-            let o = engine.remember(&ns, &text, key.as_deref(), &tags, None)?;
+        for (ns, text, key, tags, created, expires) in items {
+            if expires.is_some_and(|t| t <= engine.clock()) {
+                r.skipped += 1;
+                continue;
+            }
+            let expiry = crate::engine::Expiry { at: expires, session: None };
+            let o = engine.remember_until(&ns, &text, key.as_deref(), &tags, None, &expiry)?;
             if o.duplicate_of.is_some() {
                 r.duplicates += 1;
                 continue;
@@ -96,12 +109,12 @@ fn items(v: &Value, into: Option<&str>) -> Vec<Item> {
                 .flatten()
                 .filter_map(Value::as_str)
                 .filter(|o| !o.trim().is_empty())
-                .map(|o| (graph_ns(), format!("{name}: {}", o.trim()), None, tags.clone(), None))
+                .map(|o| (graph_ns(), format!("{name}: {}", o.trim()), None, tags.clone(), None, None))
                 .collect()
         }
         Some("relation") => match (s("from"), s("relationType"), s("to")) {
             (Some(f), Some(rel), Some(t)) => {
-                vec![(graph_ns(), format!("{f} {} {t}", rel.replace('_', " ")), None, vec![], None)]
+                vec![(graph_ns(), format!("{f} {} {t}", rel.replace('_', " ")), None, vec![], None, None)]
             }
             _ => vec![],
         },
@@ -115,7 +128,8 @@ fn items(v: &Value, into: Option<&str>) -> Vec<Item> {
                 .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect())
                 .unwrap_or_default();
             let created = v.get("created_at").and_then(Value::as_i64);
-            vec![(ns, text.to_string(), s("key").map(str::to_string), tags, created)]
+            let expires = v.get("expires_at").and_then(Value::as_i64);
+            vec![(ns, text.to_string(), s("key").map(str::to_string), tags, created, expires)]
         }
     }
 }

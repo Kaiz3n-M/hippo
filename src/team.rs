@@ -650,7 +650,8 @@ fn write_atomic(path: &Path, text: &str) -> Result<()> {
 fn mark_all(engine: &mut Engine, ns: &str) -> Result<()> {
     let known: HashSet<i64> = mapped(engine, ns)?.into_iter().map(|m| m.mid).collect();
     for m in engine.list(ns, usize::MAX, None)? {
-        if !known.contains(&m.id) && secret_reason(&m.text).is_none() {
+        // Expiring memories stay personal: a teammate's copy would never expire.
+        if !known.contains(&m.id) && secret_reason(&m.text).is_none() && engine.expiry_of(m.id)?.is_never() {
             set_mapping(engine, ns, &sid(&m, 0), m.id, PENDING)?;
         }
     }
@@ -733,7 +734,10 @@ fn export(
                         Some(s) => s.clone(),
                         // A replacement made after this memory was shared is
                         // an edit of it, and is shared too.
-                        None if l.created_at >= t.synced_at && secret_reason(&l.text).is_none() => {
+                        None if l.created_at >= t.synced_at
+                            && secret_reason(&l.text).is_none()
+                            && engine.expiry_of(l.id)?.is_never() =>
+                        {
                             let s = sid(&l, 0);
                             set_mapping(engine, ns, &s, l.id, PENDING)?;
                             again = true;
@@ -861,7 +865,7 @@ pub fn preview_all(engine: &mut Engine, ns: &str) -> Result<Vec<(Memory, Option<
     let mut v: Vec<_> = engine
         .list(ns, usize::MAX, None)?
         .into_iter()
-        .filter(|m| !known.contains(&m.id))
+        .filter(|m| !known.contains(&m.id) && engine.expiry_of(m.id).is_ok_and(|x| x.is_never()))
         .map(|m| {
             let why = secret_reason(&m.text);
             (m, why)
@@ -891,6 +895,9 @@ pub fn share(engine: &mut Engine, ns: &str, ids: &[i64]) -> Result<Vec<Memory>> 
         }
         if let Some(why) = secret_reason(&m.text) {
             bail!("#{id} looks like it contains {why}; it was not shared");
+        }
+        if !engine.expiry_of(id)?.is_never() {
+            bail!("#{id} expires; only permanent memories are shared");
         }
         out.push(m);
     }

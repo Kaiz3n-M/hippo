@@ -152,7 +152,7 @@
 {"prompt": "Add retries with exponential backoff to the HTTP client.", "save": false, "why": "task"}
 {"prompt": "Split this file into two modules.", "save": false, "why": "task"}
 {"prompt": "Bump the version to 1.2.0.", "save": false, "why": "task"}
-{"prompt": "Keep the old function around for now.", "save": false, "why": "temp"}
+{"prompt": "Keep the old function around for now.", "save": false, "session": true, "why": "temp"}
 {"prompt": "Use the staging database for these tests.", "save": false, "why": "task"}
 {"prompt": "Write it in Python please.", "save": false, "why": "task"}
 {"prompt": "Go ahead and merge it.", "save": false, "why": "task"}
@@ -178,19 +178,19 @@
 {"prompt": "No, the test is failing because of the timezone.", "save": false, "why": "transient"}
 {"prompt": "Not quite, the second argument should be a slice.", "save": false, "why": "feedback"}
 {"prompt": "Wrong, it's the other way around.", "save": false, "why": "contextual"}
-{"prompt": "For now, skip the integration tests.", "save": false, "why": "temp"}
-{"prompt": "Use port 3001 for now.", "save": false, "why": "temp"}
+{"prompt": "For now, skip the integration tests.", "save": false, "session": true, "why": "temp"}
+{"prompt": "Use port 3001 for now.", "save": false, "session": true, "why": "temp"}
 {"prompt": "Just this once, push directly to main.", "save": false, "why": "temp"}
-{"prompt": "Today let's focus on the billing bug.", "save": false, "why": "temp"}
-{"prompt": "For this PR, never touch generated files.", "save": false, "why": "temp scoped"}
+{"prompt": "Today let's focus on the billing bug.", "save": false, "session": true, "why": "temp"}
+{"prompt": "For this PR, never touch generated files.", "save": false, "session": true, "why": "temp scoped"}
 {"prompt": "Temporarily disable the flaky test.", "save": false, "why": "temp"}
-{"prompt": "From now on in this session, only edit files under src/.", "save": false, "why": "session scoped"}
-{"prompt": "Until the release is out, don't merge anything to main.", "save": false, "why": "temp"}
-{"prompt": "For the rest of this task, use verbose logging.", "save": false, "why": "temp"}
-{"prompt": "We're on a code freeze this week.", "save": false, "why": "temp"}
+{"prompt": "From now on in this session, only edit files under src/.", "save": false, "session": true, "why": "session scoped"}
+{"prompt": "Until the release is out, don't merge anything to main.", "save": false, "session": true, "why": "temp"}
+{"prompt": "For the rest of this task, use verbose logging.", "save": false, "session": true, "why": "temp"}
+{"prompt": "We're on a code freeze this week.", "save": false, "session": true, "why": "temp"}
 {"prompt": "We are currently migrating to Postgres 16.", "save": false, "why": "temp"}
 {"prompt": "Right now we deploy manually, but that's changing.", "save": false, "why": "temp"}
-{"prompt": "This week we always deploy from the release branch.", "save": false, "why": "temp"}
+{"prompt": "This week we always deploy from the release branch.", "save": false, "session": true, "why": "temp"}
 {"prompt": "We're going to switch to pnpm next sprint.", "save": false, "why": "plan"}
 {"prompt": "For the demo, always use the mock server.", "save": false, "why": "temp"}
 {"prompt": "I think we should use Redis.", "save": false, "why": "hedge"}
@@ -275,7 +275,7 @@
 {"prompt": "I just pushed a fix.", "save": false, "why": "transient"}
 {"prompt": "I have a meeting in 10 minutes.", "save": false, "why": "transient"}
 {"prompt": "I need you to be faster.", "save": false, "why": "feedback"}
-{"prompt": "I want you to write the tests first this time.", "save": false, "why": "this time"}
+{"prompt": "I want you to write the tests first this time.", "save": false, "session": true, "why": "this time"}
 {"prompt": "If we always use tabs, does rustfmt complain?", "save": false, "why": "conditional"}
 {"prompt": "When we deploy, the cache gets cleared.", "save": false, "why": "conditional-ish fact? skip"}
 {"prompt": "Always.", "save": false, "why": "too short"}

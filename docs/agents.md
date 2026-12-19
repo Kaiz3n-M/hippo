@@ -8,7 +8,7 @@ every file it changes (next to the file) and leaves your other servers and
 hooks alone.
 
 ```sh
-hippo setup claude-code     # or codex, gemini, cursor, copilot, vscode, zed, claude-desktop
+hippo setup claude-code     # or codex, gemini, factory, cline, cursor, copilot, vscode, zed, claude-desktop
 hippo setup codex --dry-run # show what would change
 hippo setup codex --no-hooks  # MCP tools only
 hippo setup codex --remove  # undo; a config file left empty is deleted (backup kept)
@@ -24,20 +24,90 @@ hippo.
 | `claude-code` | `claude mcp add` (user scope) | recall on every prompt, capture, session brief, save nudge at stop and before compaction (`~/.claude/settings.json`) | start a new session |
 | `codex` | `[mcp_servers.hippo]` in `~/.codex/config.toml`, edited in place (comments and the rest kept) | recall on every prompt, capture, session brief, save nudge at stop (`~/.codex/hooks.json`) | restart Codex, then run `/hooks` once to review and trust hippo's hooks; Codex skips new hooks until you do |
 | `gemini` | `~/.gemini/settings.json` | recall on every prompt (`BeforeAgent`), capture, session brief (same file) | restart Gemini CLI |
+| `factory` | `~/.factory/mcp.json` | recall on every prompt, capture, session brief (`hooks` in `~/.factory/settings.json`) | start a new Droid session |
+| `cline` | `~/.cline/data/settings/cline_mcp_settings.json` (Cline CLI) | recall on every prompt, capture, session brief at task start (`~/Documents/Cline/Hooks/UserPromptSubmit` and `TaskStart`; macOS and Linux) | restart Cline; in the VS Code extension add the server under *MCP Servers > Configure* |
 | `cursor` | `~/.cursor/mcp.json` | session brief and capture (`~/.cursor/hooks.json`) | restart Cursor |
-| `copilot` | `~/.copilot/mcp-config.json` | session brief and capture (`~/.copilot/hooks/hippo.json`) | start a new Copilot CLI session |
+| `copilot` | `~/.copilot/mcp-config.json` | session brief and capture (`~/.copilot/hooks/hippo.json`), and an instructions file asking the agent to recall (`~/.copilot/instructions/hippo.instructions.md`) | start a new Copilot CLI session |
 | `vscode` | `servers` in the user `mcp.json` | none (MCP tools only) | restart VS Code, or run *MCP: List Servers*, and start hippo when asked |
-| `zed` | `context_servers` in `~/.config/zed/settings.json` (Windows: `%APPDATA%\Zed\settings.json`) | none (MCP tools only) | Zed reloads settings on its own |
+| `zed` | `context_servers` in `~/.config/zed/settings.json` (Windows: `%APPDATA%\Zed\settings.json`) | none (no hooks); a block in Zed's personal rules file `AGENTS.md`, next to `settings.json`, asking the agent to recall | Zed reloads settings on its own |
 | `claude-desktop` | `claude_desktop_config.json` | none (no hooks) | restart Claude Desktop |
 
 Cursor's and Copilot CLI's prompt hooks cannot add context, so there hippo
 keeps what you state on each prompt and briefs at session start, and recall
 during a session goes through the MCP tools.
 
-`CODEX_HOME`, `COPILOT_HOME` and `XDG_CONFIG_HOME` (Zed) are honoured. On
+Where an agent cannot recall on each prompt but loads a personal instructions
+file every session (Copilot CLI and VS Code's Copilot agent, Zed), setup
+writes a short one asking the agent to call `recall` before answering
+anything that may depend on the user, the project or earlier sessions, and
+to save with `remember` (`expires: "session"` for temporary instructions).
+It is 431 characters (about 100 tokens; the Copilot file's front matter and
+comment add about 25), read once per session; hippo owns the
+whole file for Copilot and a marked block (`<!-- hippo:start -->` …
+`<!-- hippo:end -->`) in Zed's `AGENTS.md`, so your own rules there stay as
+they are and `--remove` takes out only the block. Cursor keeps user rules in
+its settings, not in a file, so there is nothing to write; its session brief
+already says to use the recall tool.
+
+Cline's hooks are executable files named after the event. Setup writes
+`TaskStart` and `UserPromptSubmit` and will not replace one you wrote
+yourself (it says so). Cline added the context hooks return
+(`contextModification`) to the model only from mid-2026 (cline/cline#14160);
+older versions run the hooks, keep what you state, and drop the recall.
+
+`CODEX_HOME`, `COPILOT_HOME`, `XDG_CONFIG_HOME` (Zed), `CLINE_DIR` and
+`CLINE_DATA_DIR` are honoured. On
 Windows, `~` is `%USERPROFILE%`, and the VS Code, Zed and Claude Desktop
 files are under `%APPDATA%` (`Code\User\mcp.json`, `Zed\settings.json`,
 `Claude\claude_desktop_config.json`).
+
+## What each agent can do
+
+What decides how well memory works in an agent is whether a command can add
+context on each prompt, at session start, or neither. As documented by each
+vendor (checked 2026-12-19; "not documented" means the docs say nothing about
+it):
+
+| agent | context on each prompt | context at session start | always-loaded personal instructions | hippo uses |
+|---|---|---|---|---|
+| Claude Code | yes (`UserPromptSubmit` stdout) | yes | `~/.claude/CLAUDE.md` | prompt and session hooks |
+| Codex CLI | yes | yes | `~/.codex/AGENTS.md` | prompt and session hooks |
+| Gemini CLI | yes (`BeforeAgent`) | yes | `~/.gemini/GEMINI.md` | prompt and session hooks |
+| Factory Droid | yes (stdout or `additionalContext`) [1] | yes [1] | `~/.factory/` AGENTS.md [2] | prompt and session hooks |
+| Cline | yes (`contextModification`, since #14160) [3] | yes (`TaskStart`) [3] | `~/Documents/Cline/Rules/` [4] | prompt and task-start hooks (not on Windows: Cline runs no hooks there) |
+| Cursor | no: `beforeSubmitPrompt` returns only `continue` / `user_message` [5] | yes (`sessionStart` `additional_context`) [5] | none on disk: user rules live in settings [6] | session hook, capture |
+| Copilot CLI | no: a `userPromptSubmitted` hook's output is dropped [7] | yes (`sessionStart` `additionalContext`) [7] | `~/.copilot/copilot-instructions.md`, `~/.copilot/instructions/*.instructions.md` [8] | session hook, capture, instructions file |
+| VS Code (Copilot agent) | no [9] | yes, preview [9] | the Copilot files above for its Copilot harness (not verified) | MCP; `hippo setup copilot` also covers its Copilot harness, which reads `~/.copilot` (preview, not verified end to end) |
+| Zed | no hooks [10] | no hooks | `~/.config/zed/AGENTS.md` [10] | MCP, rules block |
+| Claude Desktop | no hooks | no hooks | none | MCP |
+
+Not supported by `hippo setup` yet (any of them can use `hippo serve` as an
+MCP server by hand):
+
+- **Windsurf** is now Devin Desktop. Its new Devin Local agent takes Claude
+  Code-format hooks with `hookSpecificOutput.additionalContext` on
+  `UserPromptSubmit` and `SessionStart` [11], and reads `~/.claude/settings.json`
+  hooks by default, so `hippo setup claude-code` may already reach it (not
+  tested). The older Cascade hooks can only block a prompt, not add context.
+- **OpenCode** and **Amp** have no command hooks; they would need a JS/TS
+  plugin that calls hippo. Both load a personal `AGENTS.md`
+  (`~/.config/opencode/AGENTS.md`, `~/.config/amp/AGENTS.md`).
+- **Kiro**: `SessionStart` stdout is added to the context; whether a
+  Prompt Submit hook's is, is not documented.
+- **Roo Code**, **Continue** and **JetBrains Junie**: no documented hooks;
+  rules folders only.
+
+Sources: [1] docs.factory.com/reference/hooks-reference; [2]
+docs.factory.com/cli/configuration/agents-md; [3]
+github.com/cline/cline/blob/main/.clinerules/hooks/README.md and
+cline/cline#14160; [4] docs.cline.bot/customization/cline-rules; [5] Cursor's
+hooks reference (cursor.com/docs/agent/hooks); [6] Cursor's rules page
+(cursor.com/docs/context/rules); [7]
+docs.github.com/en/copilot/reference/hooks-reference; [8]
+docs.github.com/en/copilot/reference/copilot-cli-reference/cli-config-dir-reference;
+[9] code.visualstudio.com/docs/copilot/customization/hooks; [10]
+zed.dev/docs/ai/instructions; [11]
+docs.devin.ai/cli/extensibility/hooks/lifecycle-hooks.
 
 ## Adding hippo by hand
 
@@ -63,17 +133,17 @@ under-save. The hooks make memory work without being asked, and hippo itself
 never calls an LLM: the agent is already one, so the hooks get *it* to save
 the right things at the right moments.
 
-- **On every prompt** (Claude Code, Codex, Gemini CLI), hippo recalls from this
+- **On every prompt** (Claude Code, Codex, Gemini CLI, Factory Droid, Cline), hippo recalls from this
   project and your global memory, and adds anything relevant to the agent's
   context, under 1,000 characters. Because hippo abstains when nothing clears
   its threshold, most prompts add nothing. A memory layer that always returns
   its nearest matches would put noise into every turn.
-- **From what you type** (all five), it keeps durable statements: preferences
+- **From what you type** (every agent with hooks), it keeps durable statements: preferences
   and facts about you (*"I prefer pnpm"*, *"my editor is Helix"*) go to your
   global memory, and project conventions (*"we deploy to Fly.io from main"*,
   *"never push to main"*) go to the project. Anything you ask it to keep
   (*"remember that the staging DB is on port 5433"*) is always kept.
-- **At session start** (all five), it adds a short brief of the project's keyed
+- **At session start** (every agent with hooks), it adds a short brief of the project's keyed
   and recent memories.
 - **When the agent stops** (Claude Code, Codex), hippo checks whether the
   session taught something that nobody saved, and if so asks the agent, once,
@@ -82,9 +152,13 @@ the right things at the right moments.
   yet saved, and after compaction the brief asks the agent to save them, so
   what was said in the dropped turns is not lost.
 
+- **Temporary instructions** (*"for now, skip the integration tests"*,
+  *"this week we deploy from the release branch"*) are kept as memories that
+  expire, not for good: see [below](#temporary-instructions).
+
 The hook command is `hippo hook <session-start|prompt|stop|pre-compact>`, with
-`--format gemini|cursor|copilot` for agents that expect JSON back. Claude Code
-and Codex read plain text.
+`--format gemini|cursor|copilot|cline` for agents that expect JSON back. Claude
+Code, Codex and Factory Droid read plain text.
 
 ### Telling the agent when to save
 
@@ -207,6 +281,44 @@ above are for; capture is a safety net.
 
 Auto-saved memories are tagged `#auto`, so `hippo list` shows them and
 `hippo forget <id>` removes one.
+
+### Temporary instructions
+
+Capture used to skip *"for now"*, *"today"* and *"this sprint"* statements,
+since saving them for good would steer every later session. Now the ones that
+read as standing instructions are kept as memories that expire
+([how expiry works](cli.md#expiring-and-session-memories)):
+
+- *"for now"*, *"for the time being"*, *"this time"*, *"today"*, *"in this
+  session"*, *"for this PR / task"*, *"until …,"*: kept for **this session
+  only**, so the agent gets them back after compaction and on later prompts
+  that bear on them, and no other session ever sees them. Only when the hook
+  gets a session id (all agents with hooks send one).
+- *"this week"* (7 days) and *"this sprint"* (14 days): kept for everyone, for
+  that long (*"we're on a code freeze this week"*).
+
+The instruction itself must be a standing one: a verb like *use, keep, skip,
+don't, never, only, avoid, focus, answer, write*, a *"we're on / only /
+using …"* state, or a *"we always / never …"* rule. One-off requests
+(*"undo the last change for now"*, *"commit what you have for now"*,
+*"run the tests again, this time with --nocapture"*), remarks (*"it works for
+now"*, *"that's all for today"*), questions and hedges are skipped.
+
+Measured on the same labelled prompts, with the temporary instructions among
+them labelled (`"session": true`) before the rule was written, plus
+`eval/capture_session.jsonl`, 40 more written then (15 temporary
+instructions, 25 hard negatives such as the ones above):
+
+| | precision | recall |
+|---|---|---|
+| temporary instructions, all three files (first run) | 1.000 | 0.968 (30 of 31) |
+| temporary instructions, all three files | 1.000 | 1.000 (31 of 31) |
+| durable capture, `capture.jsonl` / `capture_heldout.jsonl` | unchanged: 0.989 / 0.978 | unchanged: 0.809 / 0.900 |
+
+The first run missed *"Until the release is out, don't merge anything to
+main"* (no time phrase besides "until"); the rule now takes "until …," too,
+so the last row is no longer blind. A test keeps precision at 95% or more.
+These sets are small and synthetic; on real prompts expect lower recall.
 
 ### Latency
 

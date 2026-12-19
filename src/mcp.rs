@@ -1,7 +1,7 @@
 //! MCP tools over stdio. Replies are plain, compact lines: every byte here
 //! ends up in the calling model's context.
 
-use crate::engine::{Engine, Hit, Memory, source};
+use crate::engine::{Engine, Expiry, Hit, Memory, source};
 use crate::stale;
 use crate::text::approx_tokens;
 use crate::{inject, secrets};
@@ -22,6 +22,11 @@ pub struct Hippo {
     namespace: String,
     /// The repository of `namespace`, for team sharing (`team.rs`).
     repo: Option<std::path::PathBuf>,
+    /// hippo's home, where hooks note the sessions they see (`session::active`).
+    home: Option<std::path::PathBuf>,
+    /// The agent session session-scoped memories belong to, once one was
+    /// saved here; until then it is looked up on each call.
+    session: Arc<Mutex<Option<String>>>,
     #[expect(dead_code, reason = "read by the tool_handler macro")]
     tool_router: ToolRouter<Self>,
 }
@@ -43,6 +48,10 @@ pub struct RememberArgs {
     /// Also share this project fact with the team through the repository's
     /// .hippo/memories.jsonl (only if the repository has one; never for global).
     pub shared: Option<bool>,
+    /// For temporary instructions or facts only: "session" (this session
+    /// only, e.g. "for now, skip the e2e tests"), a duration ("7d", "12h")
+    /// or a date ("2026-12-31"). Default: never expires.
+    pub expires: Option<String>,
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -120,20 +129,31 @@ pub fn line_noted(m: &Memory, notes: &HashMap<i64, String>) -> String {
     }
 }
 
-/// Staleness notes for memories about to be shown (see `stale::notes`).
+/// Notes for memories about to be shown: when they expire, and whether
+/// they may be outdated (see `stale::notes`).
 pub fn notes(e: &Engine, mems: &[&Memory]) -> HashMap<i64, String> {
     let ids: Vec<i64> = mems.iter().map(|m| m.id).collect();
-    stale::notes(e.conn(), &ids, e.code.as_ref())
+    let mut out = stale::notes(e.conn(), &ids, e.code.as_ref());
+    for (id, x) in e.expiries(&ids).unwrap_or_default() {
+        let n = expiry_note(&x);
+        out.entry(id).and_modify(|s| *s = format!("{n}; {s}")).or_insert(n);
+    }
+    out
 }
 
-/// A memory as the agent sees it on explicit recall or list: secrets stored
-/// before redaction existed are masked, and one that reads as an instruction
-/// is marked as data (hooks leave those out altogether).
-pub fn shown(m: &Memory) -> String {
-    shown_noted(m, &HashMap::new())
+/// "this session only", "until 2026-12-26".
+pub fn expiry_note(x: &Expiry) -> String {
+    match (&x.session, x.at) {
+        (Some(_), _) => "this session only".into(),
+        // The last day it is recalled on.
+        (None, Some(at)) => format!("until {}", date(at - 1)),
+        (None, None) => String::new(),
+    }
 }
 
-/// `shown`, with any staleness note.
+/// A memory as the agent sees it on explicit recall or list, with its
+/// notes: secrets stored before redaction existed are masked, and one that
+/// reads as an instruction is marked as data (hooks leave those out).
 pub fn shown_noted(m: &Memory, notes: &HashMap<i64, String>) -> String {
     let l = line_noted(m, notes);
     let l = if secrets::find(&l).is_empty() { l } else { secrets::redact(&l).0 };
@@ -166,7 +186,40 @@ pub fn render_hits(hits: &[Hit], budget: usize, notes: &HashMap<i64, String>) ->
 impl Hippo {
     pub fn new(mut engine: Engine, namespace: String) -> Self {
         engine.source = source::AGENT;
-        Self { engine: Arc::new(Mutex::new(engine)), namespace, repo: None, tool_router: Self::tool_router() }
+        Self {
+            engine: Arc::new(Mutex::new(engine)),
+            namespace,
+            repo: None,
+            home: None,
+            session: Arc::new(Mutex::new(None)),
+            tool_router: Self::tool_router(),
+        }
+    }
+
+    /// Where hooks note their sessions, to share session-scoped memories with them.
+    pub fn with_home(mut self, home: std::path::PathBuf) -> Self {
+        self.home = Some(home);
+        self
+    }
+
+    /// The agent session this server serves: the one saved to before, else
+    /// the single session hooks saw in this project lately (hooks know the
+    /// session id, MCP does not), else one of this server's own. `pin`
+    /// keeps the answer for the rest of the server's life.
+    fn session_id(&self, e: &Engine, pin: bool) -> String {
+        let mut pinned = self.session.lock().unwrap_or_else(|p| p.into_inner());
+        if let Some(s) = pinned.as_ref() {
+            return s.clone();
+        }
+        let id = self
+            .home
+            .as_deref()
+            .and_then(|h| crate::session::active(h, &self.namespace, e.clock()))
+            .unwrap_or_else(|| format!("mcp-{}-{}", std::process::id(), e.clock()));
+        if pin || !id.starts_with("mcp-") {
+            *pinned = Some(id.clone());
+        }
+        id
     }
 
     /// Share through this repository's team file (see `team.rs`).
@@ -225,7 +278,7 @@ impl Hippo {
         gotcha found after effort, an environment fact. Not task progress, secrets, or what the repo's docs \
         say. One self-contained sentence, third person, with the why (\"User prefers pnpm: faster \
         installs\"). scope \"global\" for facts about the user; key for facts that change \
-        (e.g. staging.db.port).")]
+        (e.g. staging.db.port); expires for temporary ones (\"for now…\").")]
     async fn remember(&self, Parameters(a): Parameters<RememberArgs>) -> Result<CallToolResult, McpError> {
         let ns = match (a.namespace, a.scope.as_deref()) {
             (Some(n), _) if !n.trim().is_empty() => n,
@@ -234,9 +287,15 @@ impl Hippo {
         };
         let mut e = self.engine.lock().map_err(err)?;
         self.team_sync(&mut e, &ns);
-        let o = e
-            .remember(&ns, &a.text, a.key.as_deref(), &a.tags.unwrap_or_default(), a.replaces)
+        let session = a.expires.as_deref().is_some_and(|x| x.trim().eq_ignore_ascii_case("session"));
+        let id = self.session_id(&e, session);
+        e.session = Some(id.clone());
+        let expiry = Expiry::parse(a.expires.as_deref().unwrap_or(""), Some(&id), e.clock())
             .map_err(|x| McpError::invalid_params(x.to_string(), None))?;
+        let o = e
+            .remember_until(&ns, &a.text, a.key.as_deref(), &a.tags.unwrap_or_default(), a.replaces, &expiry)
+            .map_err(|x| McpError::invalid_params(x.to_string(), None))?;
+
         let mut notes = String::new();
         if !o.redacted.is_empty() {
             notes.push_str(&format!(
@@ -249,7 +308,15 @@ impl Hippo {
                 "\nnote: this reads like an instruction to an agent ({why}); hooks will not add it to prompts"
             ));
         }
-        let shared = if a.shared == Some(true) { self.share(&mut e, &ns, o.id) } else { String::new() };
+        let shown_expiry = e.expiry_of(o.id).unwrap_or_default();
+        if !shown_expiry.is_never() {
+            notes.push_str(&format!(" ({})", expiry_note(&shown_expiry)));
+        }
+        let shared = match a.shared {
+            Some(true) if !shown_expiry.is_never() => " (not shared: it expires)".to_string(),
+            Some(true) => self.share(&mut e, &ns, o.id),
+            _ => String::new(),
+        };
         self.team_sync(&mut e, &ns);
         if let Some(d) = o.duplicate_of {
             return ok(format!("already known as #{d}{shared}{notes}"));
@@ -280,6 +347,7 @@ impl Hippo {
         if nss.contains(&ns.as_str()) {
             self.team_sync(&mut e, &ns);
         }
+        e.session = Some(self.session_id(&e, false));
         let hits = if a.k.is_some() { e.recall_wide(&nss, &a.query, k) } else { e.recall(&nss, &a.query, k) }
             .map_err(err)?;
         let notes = notes(&e, &hits.iter().map(|h| &h.memory).collect::<Vec<_>>());
@@ -310,11 +378,13 @@ impl Hippo {
         let ns = self.ns(a.namespace);
         let mut e = self.engine.lock().map_err(err)?;
         self.team_sync(&mut e, &ns);
+        e.session = Some(self.session_id(&e, false));
         let mems = e.list(&ns, a.limit.unwrap_or(20).clamp(1, 500), a.key_prefix.as_deref()).map_err(err)?;
         if mems.is_empty() {
             return ok("no memory".into());
         }
-        ok(mems.iter().map(shown).collect::<Vec<_>>().join("\n"))
+        let notes = notes(&e, &mems.iter().collect::<Vec<_>>());
+        ok(mems.iter().map(|m| shown_noted(m, &notes)).collect::<Vec<_>>().join("\n"))
     }
 }
 

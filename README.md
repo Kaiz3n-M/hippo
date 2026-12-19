@@ -193,16 +193,25 @@ can share too, with `remember(…, shared: true)`. Details:
 | Claude Code | `claude-code` | yes | yes | yes |
 | Codex CLI | `codex` | yes | yes | yes |
 | Gemini CLI | `gemini` | yes | yes | yes |
+| Factory Droid | `factory` | yes | yes | yes |
+| Cline | `cline` | yes (macOS, Linux) | yes | yes |
 | Cursor | `cursor` | via tools | yes | yes |
-| GitHub Copilot CLI | `copilot` | via tools | yes | yes |
+| GitHub Copilot CLI | `copilot` | via tools, asked by an instructions file | yes | yes |
 | VS Code | `vscode` | via tools | no | no |
-| Zed | `zed` | via tools | no | no |
+| Zed | `zed` | via tools, asked by its rules file | no | no |
 | Claude Desktop | `claude-desktop` | via tools | no | no |
 
-"Via tools" means the agent calls `recall` itself; Cursor's and Copilot's
-prompt hooks cannot add context. Any other MCP client works too, over stdio
-(`hippo serve`) or HTTP (`hippo serve --http`). File locations, hook formats
-and hook latency: [docs/agents.md](docs/agents.md).
+"Via tools" means the agent calls `recall` itself: Cursor's and Copilot's
+prompt hooks cannot add context, and Zed and Claude Desktop have no hooks.
+Where the agent loads a personal instructions file, setup adds a short one
+(about 100 tokens) asking it to call `recall`. Any other MCP client works too,
+over stdio (`hippo serve`) or HTTP (`hippo serve --http`). File locations,
+hook formats, what each agent can do and hook latency:
+[docs/agents.md](docs/agents.md).
+
+Temporary instructions (*"for now, skip the e2e tests"*) are kept for the
+session they were said in, not for good, and memories can expire
+(`remember --expires 7d`): [docs/cli.md](docs/cli.md#expiring-and-session-memories).
 
 ## Everyday commands
 

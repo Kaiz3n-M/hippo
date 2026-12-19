@@ -403,6 +403,116 @@ fn fact(sentence: &str, prose_ok: bool) -> Option<Fact> {
     None
 }
 
+/// How long a temporary instruction holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Span {
+    /// The agent session it was said in ("for now", "this time", "today").
+    Session,
+    /// A number of days, for everyone ("this week", "this sprint").
+    Days(i64),
+}
+
+/// A temporary instruction or fact: steering the user gives for a while,
+/// which permanent capture skips.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Steer {
+    pub text: String,
+    pub span: Span,
+}
+
+/// Phrases that make a statement temporary, and for how long. Longer ones
+/// first, so "for the rest of this session" is removed whole.
+#[rustfmt::skip]
+const TEMPORARY: &[(&str, Span)] = &[
+    ("for the rest of this session", Span::Session), ("for the rest of this task", Span::Session),
+    ("for the rest of the session", Span::Session), ("for the time being", Span::Session),
+    ("until further notice", Span::Session), ("for this session", Span::Session),
+    ("in this session", Span::Session), ("for this task", Span::Session), ("for this pr", Span::Session),
+    ("this session", Span::Session), ("for now", Span::Session), ("this time", Span::Session),
+    ("today", Span::Session), ("this week", Span::Days(7)), ("this sprint", Span::Days(14)),
+];
+
+/// How a temporary instruction starts, once the time phrase is taken out:
+/// verbs of standing instructions ("skip", "use", "keep", "don't"), not of
+/// one-off actions ("undo", "commit", "run … again").
+#[rustfmt::skip]
+const STEER_VERBS: &[&str] = &[
+    "use ", "keep ", "skip ", "don't ", "do not ", "never ", "always ", "only ", "avoid ", "ignore ",
+    "stick ", "leave ", "hardcode ", "mock ", "stub ", "focus ", "target ", "answer ", "respond ",
+    "reply ", "write ", "assume ", "treat ", "pin ", "prefer ",
+];
+
+/// "We're on a code freeze", "we're only fixing bugs": a temporary state of the project.
+const WE_NOW: &[&str] = &["we're ", "we are "];
+const WE_NOW_NEXT: &[&str] = &["on ", "only ", "using ", "working on ", "in "];
+
+/// Openings that only soften an instruction: "let's keep", "I want you to write".
+const SOFTENERS: &[&str] = &["let's ", "let us ", "i want you to ", "i'd like you to ", "please "];
+
+/// Temporary instructions in a prompt ("for now, skip the e2e tests",
+/// "this week we deploy from the release branch"), for memories that
+/// expire. As strict as `extract`: one-off requests ("undo that for now"),
+/// remarks ("it works for now"), questions and hedges are skipped.
+pub fn extract_temporary(prompt: &str) -> Vec<Steer> {
+    if prompt.len() > MAX_PROSE || prompt.contains("</") || prompt.contains("/>") {
+        return Vec::new();
+    }
+    let mut out: Vec<Steer> = Vec::new();
+    for s in sentences(prompt) {
+        if let Some(f) = steer(&s).filter(|f| !out.contains(f)) {
+            out.push(f);
+        }
+        if out.len() == MAX_FACTS {
+            break;
+        }
+    }
+    out
+}
+
+fn steer(sentence: &str) -> Option<Steer> {
+    let s = strip_fillers(sentence);
+    let lower = s.to_lowercase();
+    let words = lower.split_whitespace().count();
+    if !(3..=30).contains(&words) || s.len() > 200 || s.contains('`') || s.contains("://") {
+        return None;
+    }
+    let softened = SOFTENERS.iter().any(|p| lower.starts_with(p));
+    if !softened && NOT_FACTS.iter().any(|p| lower.starts_with(p)) {
+        return None;
+    }
+    // The instruction itself: the sentence without the time phrase, or
+    // after "Until the release is out," what follows the comma.
+    let (mut core, span) = match TEMPORARY.iter().find(|(p, _)| has(&lower, p)) {
+        Some(&(phrase, span)) => (lower.replacen(phrase, " ", 1), span),
+        None if lower.starts_with("until ") => (lower.clone(), Span::Session),
+        None => return None,
+    };
+    if core.trim_start().starts_with("until ") {
+        core = core.split_once(',')?.1.to_string();
+    }
+    let mut core = core.split_whitespace().collect::<Vec<_>>().join(" ");
+    core = core.trim_matches(|c: char| c == ',' || c == ' ' || c == '-' || c == ':').to_string();
+    for lead in ["from now on", "going forward"] {
+        if let Some(r) = core.strip_prefix(lead) {
+            core = r.trim_start_matches([',', ' ']).to_string();
+        }
+    }
+    for soft in SOFTENERS {
+        if let Some(r) = core.strip_prefix(soft) {
+            core = r.to_string();
+        }
+    }
+    let core = format!("{} ", core.trim_end_matches(['.', '!', ' ']));
+    let instruction = STEER_VERBS.iter().any(|v| core.starts_with(v));
+    let state = WE_NOW.iter().any(|w| core.starts_with(w))
+        && WE_NOW_NEXT.iter().any(|n| {
+            core.split_once(' ').is_some_and(|(_, r)| r.strip_prefix("are ").unwrap_or(r).starts_with(n))
+        });
+    let rule = core.strip_prefix("we ").is_some_and(|r| WE_VERBS.iter().any(|v| r.starts_with(v)));
+    let i_want = core.starts_with("i want the ") || core.starts_with("i want all ");
+    (instruction || state || rule || i_want).then(|| Steer { text: finish(s), span })
+}
+
 /// Whether a sentence leans on the conversation or the moment: "it", "this
 /// error", "for now". "Here" and "this repo" name the project in a convention.
 fn vague(lower: &str) -> bool {
@@ -687,6 +797,62 @@ mod tests {
             }
             let (p, r) = (tp / (tp + fp), tp / pos);
             assert!(p >= 0.95 && r >= min_recall, "precision {p:.3}, recall {r:.3}");
+        }
+    }
+
+    /// Temporary instructions (labelled `"session": true`) on the same
+    /// prompts plus `capture_session.jsonl`, hard cases written before the
+    /// rules: precision must stay at 95% or more there too, and none of them
+    /// may be kept as permanent.
+    #[test]
+    fn temporary_instructions_precision_and_recall() {
+        let mut lines: Vec<&str> = Vec::new();
+        for f in [
+            include_str!("../eval/capture.jsonl"),
+            include_str!("../eval/capture_heldout.jsonl"),
+            include_str!("../eval/capture_session.jsonl"),
+        ] {
+            lines.extend(f.lines());
+        }
+        let (mut tp, mut fp, mut pos) = (0.0, 0.0, 0.0);
+        let mut wrong = Vec::new();
+        for l in lines {
+            let v: serde_json::Value = serde_json::from_str(l).unwrap();
+            let p = v["prompt"].as_str().unwrap();
+            let want = v["session"].as_bool().unwrap_or(false);
+            let got = !extract_temporary(p).is_empty();
+            if want {
+                assert!(extract(p).is_empty(), "kept for good: {p}");
+            }
+            if want != got {
+                wrong.push(format!("{}{p}", if got { "FP " } else { "FN " }));
+            }
+            pos += f64::from(u8::from(want));
+            tp += f64::from(u8::from(want && got));
+            fp += f64::from(u8::from(!want && got));
+        }
+        let (p, r) = (tp / (tp + fp), tp / pos);
+        eprintln!("temporary: precision {p:.3}, recall {r:.3} ({tp} of {pos})\n{}", wrong.join("\n"));
+        assert!(p >= 0.95 && r >= 0.8, "precision {p:.3}, recall {r:.3}\n{}", wrong.join("\n"));
+    }
+
+    #[test]
+    fn temporary_instructions_and_their_span() {
+        let t = |p: &str| extract_temporary(p).into_iter().map(|s| (s.text, s.span)).collect::<Vec<_>>();
+        assert_eq!(
+            t("For now, skip the e2e tests."),
+            [("For now, skip the e2e tests.".into(), Span::Session)]
+        );
+        assert_eq!(
+            t("btw we're on a code freeze this week"),
+            [("We're on a code freeze this week.".into(), Span::Days(7))]
+        );
+        assert_eq!(
+            t("Until the release is out, don't merge anything to main. Then fix the lint."),
+            [("Until the release is out, don't merge anything to main.".into(), Span::Session)]
+        );
+        for p in ["It works for now.", "Undo the last change for now.", "Should we skip it for now?"] {
+            assert!(extract_temporary(p).is_empty(), "{p}");
         }
     }
 
