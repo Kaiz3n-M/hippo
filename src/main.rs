@@ -239,9 +239,31 @@ fn run_hook(cli: &Cli, event: HookEvent) -> Result<()> {
     Ok(())
 }
 
+/// `hippo list | head` should stop quietly, as Unix tools do, instead of
+/// panicking on a closed pipe. Not for servers: a client hanging up must not
+/// kill them.
+fn exit_quietly_on_closed_pipe() {
+    #[cfg(unix)]
+    {
+        unsafe extern "C" {
+            fn signal(signum: i32, handler: usize) -> usize;
+        }
+        const SIGPIPE: i32 = 13;
+        const SIG_DFL: usize = 0;
+        // SAFETY: signal(2) only changes the process-wide disposition of
+        // SIGPIPE; nothing else in hippo installs a handler for it.
+        unsafe {
+            signal(SIGPIPE, SIG_DFL);
+        }
+    }
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     let cli = Cli::parse();
+    if !matches!(cli.cmd, Cmd::Serve { .. }) {
+        exit_quietly_on_closed_pipe();
+    }
     if let Cmd::Setup { agent, dry_run, no_hooks, remove } = cli.cmd {
         let download = || {
             if load_embedder(&cli).is_none() || (!cli.no_rerank && load_reranker(&cli).is_none()) {
