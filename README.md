@@ -58,8 +58,8 @@ hippo carried a preference between two separate sessions:
 - **Finds answers by meaning:** "what car do I own?" finds "User drives a Tesla Model 3".
 - **Knows what ~870 developer tools are:** "which package manager should I use?" finds "User prefers pnpm over npm", from a built-in glossary rather than an LLM.
 - **See what it remembers:** `hippo ui` opens a local page to search, edit and delete memories, and shows why a question did or didn't get an answer.
-- **Works with Claude Code, Claude Desktop, Cursor and Gemini CLI:** `hippo setup <app>` connects each one. Any other MCP client works too, over stdio or HTTP.
-- **Automatic in Claude Code:** one command sets up hooks that recall on every prompt and keep what you state, still with zero LLM calls. Nothing is added when nothing applies.
+- **Works with Claude Code, Codex, Gemini CLI, Cursor, Copilot CLI, VS Code, Zed and Claude Desktop:** `hippo setup <app>` connects each one. Any other MCP client works too, over stdio or HTTP.
+- **Automatic in Claude Code, Codex and Gemini CLI:** one command sets up hooks that recall on every prompt and keep what you state, still with zero LLM calls. Nothing is added when nothing applies. Cursor and Copilot CLI get a brief at session start and keep what you state.
 - **Project and personal memory:** each repo gets its own memories, and facts about you follow you everywhere.
 - **Facts can change:** store a fact under a key like `user.city` and the new value replaces the old one.
 - **~85 ms** per recall with the reranker on short facts (~50 ms with `--rerank-top 10`, ~160 ms on long chat messages), or about 1 ms without it.
@@ -93,17 +93,32 @@ and adds two [hooks](#automatic-memory-in-claude-code) to
 `~/.claude/settings.json`. It keeps a backup and leaves your other hooks alone.
 Use `--no-hooks` if you only want the MCP tools.
 
-Claude Desktop, Cursor and Gemini CLI, also in one command each:
+Other agents, also in one command each:
 
 ```sh
-hippo setup claude-desktop
-hippo setup cursor
-hippo setup gemini
+hippo setup codex           # or gemini, cursor, copilot, vscode, zed, claude-desktop
 ```
 
-Each one adds hippo to that app's MCP config, keeps a backup, and leaves your
-other servers alone. To do it by hand, the entry in
-`claude_desktop_config.json`, `~/.cursor/mcp.json` or `~/.gemini/settings.json` is:
+Each one adds hippo to that app's MCP config and, where the app has hooks
+that can add context, installs them too. It keeps a backup of every file it
+changes and leaves your other servers and hooks alone. `--dry-run`,
+`--no-hooks` and `--remove` work as for Claude Code, and `hippo doctor` shows
+what is set up.
+
+| `hippo setup …` | MCP server | automatic memory (hooks) |
+|---|---|---|
+| `claude-code` | `claude mcp add` (user scope) | recall on every prompt, capture, session brief (`~/.claude/settings.json`) |
+| `codex` | `[mcp_servers.hippo]` in `~/.codex/config.toml` (comments and the rest kept) | recall on every prompt, capture, session brief (`~/.codex/hooks.json`; trust them once with `/hooks`) |
+| `gemini` | `~/.gemini/settings.json` | recall on every prompt (`BeforeAgent`), capture, session brief (same file) |
+| `cursor` | `~/.cursor/mcp.json` | session brief and capture (`~/.cursor/hooks.json`); Cursor's prompt hook cannot add context, so recall goes through the tools |
+| `copilot` | `~/.copilot/mcp-config.json` | session brief and capture (`~/.copilot/hooks/hippo.json`); same limit as Cursor |
+| `vscode` | `servers` in the user `mcp.json` | none (MCP tools only) |
+| `zed` | `context_servers` in `~/.config/zed/settings.json` | none (MCP tools only) |
+| `claude-desktop` | `claude_desktop_config.json` | none (no hooks) |
+
+`CODEX_HOME`, `COPILOT_HOME` and `XDG_CONFIG_HOME` (Zed) are honoured. hippo
+will not edit a JSON file that has comments (VS Code and Zed allow them); it
+says so, and you can add the entry by hand. For most apps it is:
 
 ```json
 {
@@ -112,6 +127,9 @@ other servers alone. To do it by hand, the entry in
   }
 }
 ```
+
+VS Code uses `"servers"` (with `"type": "stdio"`) and Zed `"context_servers"`
+instead of `"mcpServers"`.
 
 **3. Try it**
 
@@ -129,7 +147,10 @@ hippo recall "package manager" --scores
 
 MCP tools only help when the agent remembers to call them, and agents
 under-save. `hippo setup claude-code` adds two hooks so memory works without
-being asked, and still without an LLM:
+being asked, and still without an LLM (`hippo setup codex` and `hippo setup
+gemini` do the same there; Cursor and Copilot CLI only let a hook add context
+at session start, so there hippo keeps what you state on each prompt and
+briefs at session start):
 
 - **On every prompt**, hippo recalls from this project and your global memories,
   and adds anything relevant to Claude's context, under 1,000 characters.
@@ -179,7 +200,7 @@ hippo recall "which port does atlas use" --scores
 hippo recall "which port does atlas use" --explain   # every score part, no threshold
 hippo list
 hippo stats
-hippo doctor      # checks the database, models, project detection and Claude Code setup
+hippo doctor      # checks the database, models, project detection and each agent's setup
 ```
 
 ### Questions about time
@@ -558,7 +579,7 @@ python3 eval/build_dataset.py       # regenerate the dataset (asserts its own ru
 - int8 reranker, to bring reranked recall under 30 ms
 - approximate nearest-neighbour index for 100k+ memories
 - LongMemEval with its real session dates, to measure time-aware recall
-- hooks for more agents (Cursor, Gemini CLI) as their hook APIs allow
+- recall on every prompt in Cursor and Copilot CLI, once their prompt hooks can add context
 
 ## Contributing
 

@@ -1,15 +1,16 @@
-//! Claude Code hooks: automatic recall on every prompt, capture of durable
-//! statements the user makes, and a short brief at session start.
+//! Agent hooks: automatic recall on every prompt, capture of durable
+//! statements the user makes, and a short brief at session start. Claude Code
+//! and Codex read plain text on stdout; other agents want JSON (`Format`).
 //!
 //! Hooks run on the user's critical path, so they never fail loudly: any
-//! error yields empty output, and Claude Code carries on as if hippo were
+//! error yields empty output, and the agent carries on as if hippo were
 //! not there.
 
 use crate::capture::{self, Scope};
 use crate::engine::{Engine, Memory};
 use crate::mcp::{GLOBAL, line};
 use anyhow::Result;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 /// Injected context stays well under Claude Code's 10,000-character cap.
 const BRIEF_CHARS: usize = 1500;
@@ -22,10 +23,54 @@ pub struct Input {
     pub cwd: Option<String>,
 }
 
+/// Every supported agent sends `prompt`; the project directory is `cwd`,
+/// except in Cursor, whose user hooks run from `~/.cursor` and get
+/// `workspace_roots` instead.
 pub fn parse(stdin: &str) -> Input {
     let v: Value = serde_json::from_str(stdin).unwrap_or(Value::Null);
     let s = |k: &str| v.get(k).and_then(Value::as_str).map(str::to_string);
-    Input { prompt: s("prompt").unwrap_or_default(), cwd: s("cwd") }
+    let root = v.get("workspace_roots").and_then(|r| r.get(0)).and_then(Value::as_str).map(str::to_string);
+    Input { prompt: s("prompt").unwrap_or_default(), cwd: s("cwd").or(root) }
+}
+
+/// What the agent expects on stdout.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, clap::ValueEnum)]
+pub enum Format {
+    /// Plain text (Claude Code, Codex).
+    Claude,
+    /// `hookSpecificOutput.additionalContext` (Gemini CLI: SessionStart, BeforeAgent).
+    Gemini,
+    /// `additional_context` at sessionStart; beforeSubmitPrompt only keeps
+    /// what the user states, as Cursor cannot add context there.
+    Cursor,
+    /// `additionalContext` at sessionStart; userPromptSubmitted output is
+    /// dropped by Copilot CLI, so that hook only keeps what the user states.
+    Copilot,
+}
+
+impl Format {
+    /// Whether this agent can put text in front of the model on each prompt.
+    pub fn recalls_on_prompt(self) -> bool {
+        matches!(self, Self::Claude | Self::Gemini)
+    }
+
+    /// Wrap hook output as the agent expects. `text` may be empty.
+    pub fn render(self, session_start: bool, text: &str) -> String {
+        let ctx = |key: &str| if text.is_empty() { json!({}) } else { json!({ key: text }) };
+        let v = match (self, session_start) {
+            (Self::Claude, _) => return text.to_string(),
+            (Self::Gemini, _) if text.is_empty() => json!({}),
+            (Self::Gemini, _) => json!({"hookSpecificOutput": {
+                "hookEventName": if session_start { "SessionStart" } else { "BeforeAgent" },
+                "additionalContext": text
+            }}),
+            (Self::Cursor, true) => ctx("additional_context"),
+            (Self::Cursor, false) => json!({"continue": true}),
+            (Self::Copilot, true) => ctx("additionalContext"),
+            (Self::Copilot, false) => json!({}),
+        };
+        v.to_string()
+    }
 }
 
 /// What hippo knows that is always worth having: keyed facts first, then the
@@ -55,8 +100,8 @@ pub fn session_start(engine: &mut Engine, ns: &str) -> Result<String> {
     ))
 }
 
-/// Save what the user stated, then recall what bears on the prompt.
-pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str) -> Result<String> {
+/// Save what the user stated, then (if `recall`) recall what bears on the prompt.
+pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool) -> Result<String> {
     let p = prompt.trim();
     if p.is_empty() || p.starts_with('/') || p.starts_with('!') {
         return Ok(String::new());
@@ -70,7 +115,7 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str) -> Result<String> {
         }
     }
     let mut out = String::new();
-    if p.split_whitespace().count() >= 3 {
+    if recall && p.split_whitespace().count() >= 3 {
         let query: String = p.chars().take(QUERY_CHARS).collect();
         let hits = engine.recall(&scope(ns), &query, 3)?;
         let mut body = String::new();
@@ -105,21 +150,53 @@ mod tests {
     use super::*;
 
     #[test]
+    fn formats_wrap_output_as_each_agent_expects() {
+        assert_eq!(Format::Claude.render(false, "hi"), "hi");
+        let g: Value = serde_json::from_str(&Format::Gemini.render(false, "hi")).unwrap();
+        assert_eq!(g["hookSpecificOutput"]["hookEventName"], "BeforeAgent");
+        assert_eq!(g["hookSpecificOutput"]["additionalContext"], "hi");
+        let g: Value = serde_json::from_str(&Format::Gemini.render(true, "hi")).unwrap();
+        assert_eq!(g["hookSpecificOutput"]["hookEventName"], "SessionStart");
+        assert_eq!(Format::Gemini.render(false, ""), "{}");
+        assert_eq!(Format::Cursor.render(true, "hi"), r#"{"additional_context":"hi"}"#);
+        assert_eq!(Format::Cursor.render(false, ""), r#"{"continue":true}"#);
+        assert_eq!(Format::Copilot.render(true, "hi"), r#"{"additionalContext":"hi"}"#);
+        assert_eq!(Format::Copilot.render(true, ""), "{}");
+        assert_eq!(Format::Copilot.render(false, ""), "{}");
+    }
+
+    #[test]
+    fn cursor_input_takes_the_workspace_root() {
+        let i = parse(r#"{"prompt": "hi", "workspace_roots": ["/src/shop", "/src/lib"]}"#);
+        assert_eq!(i.cwd.as_deref(), Some("/src/shop"));
+        assert_eq!(parse(r#"{"prompt": "x", "cwd": "/a"}"#).cwd.as_deref(), Some("/a"));
+    }
+
+    #[test]
+    fn capture_only_prompt_saves_without_recalling() {
+        let mut e = Engine::in_memory(None).unwrap();
+        prompt(&mut e, "shop", "I prefer pnpm over npm", true).unwrap();
+        assert_eq!(prompt(&mut e, "shop", "use pnpm or npm for this", false).unwrap(), "");
+        let out = prompt(&mut e, "shop", "I prefer bun over yarn.", false).unwrap();
+        assert!(out.contains("hippo saved"), "{out}");
+    }
+
+    #[test]
     fn prompt_saves_statements_and_recalls_later() {
         let mut e = Engine::in_memory(None).unwrap();
-        let out = prompt(&mut e, "shop", "I prefer pnpm over npm. Can you add a lint script?").unwrap();
+        let out = prompt(&mut e, "shop", "I prefer pnpm over npm. Can you add a lint script?", true).unwrap();
         assert!(out.contains("hippo saved"), "{out}");
         assert!(!out.contains("<hippo-memory>"), "must not echo what it just saved: {out}");
-        let out = prompt(&mut e, "blog", "use pnpm or npm for this").unwrap();
+        let out = prompt(&mut e, "blog", "use pnpm or npm for this", true).unwrap();
         assert!(out.contains("User prefers pnpm"), "{out}");
     }
 
     #[test]
     fn prompt_is_silent_when_nothing_applies() {
         let mut e = Engine::in_memory(None).unwrap();
-        prompt(&mut e, "shop", "I prefer pnpm over npm").unwrap();
-        assert_eq!(prompt(&mut e, "shop", "rename the checkout button label").unwrap(), "");
-        assert_eq!(prompt(&mut e, "shop", "/compact").unwrap(), "");
+        prompt(&mut e, "shop", "I prefer pnpm over npm", true).unwrap();
+        assert_eq!(prompt(&mut e, "shop", "rename the checkout button label", true).unwrap(), "");
+        assert_eq!(prompt(&mut e, "shop", "/compact", true).unwrap(), "");
     }
 
     #[test]

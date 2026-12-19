@@ -31,8 +31,60 @@ fn is_ours(handler: &Value) -> bool {
     handler.get("command").and_then(Value::as_str).is_some_and(|c| c.contains("hippo") && c.contains(MARK))
 }
 
-/// Settings with hippo's hooks removed, then (unless removing) added back.
-pub fn with_hooks(mut settings: Value, exe: &Path, add: bool) -> Value {
+/// A hook hippo installs in a Claude-style settings file: `{"hooks": {event:
+/// [{"matcher"?, "hooks": [handler]}]}}` (Claude Code, Codex, Gemini CLI).
+pub struct HookSpec {
+    pub event: &'static str,
+    pub matcher: Option<&'static str>,
+    pub handler: Value,
+}
+
+/// `exe hook <arg>`, with `--format <f>` for agents that want JSON back.
+fn hook_command(exe: &Path, arg: &str, format: Option<&str>) -> String {
+    let mut c = format!("{}{MARK}{arg}", quote(exe));
+    if let Some(f) = format {
+        c.push_str(" --format ");
+        c.push_str(f);
+    }
+    c
+}
+
+fn claude_specs(exe: &Path) -> Vec<HookSpec> {
+    [("SessionStart", "session-start"), ("UserPromptSubmit", "prompt")]
+        .into_iter()
+        .map(|(event, arg)| HookSpec {
+            event,
+            matcher: None,
+            handler: json!({"type": "command", "command": hook_command(exe, arg, None), "timeout": 15}),
+        })
+        .collect()
+}
+
+/// Codex reads the same events and plain-text output as Claude Code; its
+/// timeout is also in seconds.
+fn codex_specs(exe: &Path) -> Vec<HookSpec> {
+    claude_specs(exe)
+}
+
+/// Gemini CLI: BeforeAgent is its prompt-submit event; JSON output; timeout in ms.
+fn gemini_specs(exe: &Path) -> Vec<HookSpec> {
+    [("SessionStart", None, "session-start"), ("BeforeAgent", Some("*"), "prompt")]
+        .into_iter()
+        .map(|(event, matcher, arg)| HookSpec {
+            event,
+            matcher,
+            handler: json!({
+                "name": "hippo",
+                "type": "command",
+                "command": hook_command(exe, arg, Some("gemini")),
+                "timeout": 15000
+            }),
+        })
+        .collect()
+}
+
+/// Settings with hippo's hooks removed, then (if `add`) the given ones added.
+pub fn with_nested_hooks(mut settings: Value, specs: &[HookSpec], add: bool) -> Value {
     if !settings.is_object() {
         settings = json!({});
     }
@@ -53,12 +105,15 @@ pub fn with_hooks(mut settings: Value, exe: &Path, add: bool) -> Value {
     }
     hooks.retain(|_, g| g.as_array().is_none_or(|a| !a.is_empty()));
     if add {
-        let exe = quote(exe);
-        for (event, arg) in [("SessionStart", "session-start"), ("UserPromptSubmit", "prompt")] {
-            let entry = json!({"hooks": [{"type": "command", "command": format!("{exe}{MARK}{arg}"), "timeout": 15}]});
-            let groups = hooks.entry(event).or_insert_with(|| json!([]));
+        for s in specs {
+            let mut entry = serde_json::Map::new();
+            if let Some(m) = s.matcher {
+                entry.insert("matcher".into(), json!(m));
+            }
+            entry.insert("hooks".into(), json!([s.handler]));
+            let groups = hooks.entry(s.event).or_insert_with(|| json!([]));
             if let Some(a) = groups.as_array_mut() {
-                a.push(entry);
+                a.push(Value::Object(entry));
             }
         }
     }
@@ -66,6 +121,61 @@ pub fn with_hooks(mut settings: Value, exe: &Path, add: bool) -> Value {
         settings.as_object_mut().unwrap().remove("hooks");
     }
     settings
+}
+
+/// Claude Code settings with hippo's hooks removed, then (unless removing) added back.
+pub fn with_hooks(settings: Value, exe: &Path, add: bool) -> Value {
+    with_nested_hooks(settings, &claude_specs(exe), add)
+}
+
+/// Cursor's `hooks.json`: `{"version": 1, "hooks": {event: [{"command": ...}]}}`.
+/// Only sessionStart can add context; beforeSubmitPrompt is used to keep
+/// what the user states.
+pub fn with_cursor_hooks(mut config: Value, exe: &Path, add: bool) -> Value {
+    if !config.is_object() {
+        config = json!({});
+    }
+    let obj = config.as_object_mut().unwrap();
+    let hooks = obj.entry("hooks").or_insert_with(|| json!({}));
+    if !hooks.is_object() {
+        *hooks = json!({});
+    }
+    let hooks = hooks.as_object_mut().unwrap();
+    for (_, list) in hooks.iter_mut() {
+        if let Some(list) = list.as_array_mut() {
+            list.retain(|h| !is_ours(h));
+        }
+    }
+    hooks.retain(|_, l| l.as_array().is_none_or(|a| !a.is_empty()));
+    if add {
+        for (event, arg) in [("sessionStart", "session-start"), ("beforeSubmitPrompt", "prompt")] {
+            let entry = json!({"command": hook_command(exe, arg, Some("cursor")), "timeout": 15});
+            if let Some(a) = hooks.entry(event).or_insert_with(|| json!([])).as_array_mut() {
+                a.push(entry);
+            }
+        }
+    }
+    let empty = hooks.is_empty();
+    if empty {
+        obj.remove("hooks");
+        if obj.len() == 1 && obj.get("version") == Some(&json!(1)) {
+            obj.remove("version");
+        }
+    } else if !obj.contains_key("version") {
+        // Cursor requires the schema version; keep it first, as in its docs.
+        let rest = std::mem::take(obj);
+        obj.insert("version".into(), json!(1));
+        obj.extend(rest);
+    }
+    config
+}
+
+/// GitHub Copilot CLI loads every `*.json` in `~/.copilot/hooks/`: hippo owns
+/// `hippo.json` there. Only sessionStart output reaches the model;
+/// userPromptSubmitted is used to keep what the user states.
+pub fn copilot_hooks_file(exe: &Path) -> Value {
+    let h = |arg| json!([{"type": "command", "command": hook_command(exe, arg, Some("copilot")), "timeoutSec": 15}]);
+    json!({"version": 1, "hooks": {"sessionStart": h("session-start"), "userPromptSubmitted": h("prompt")}})
 }
 
 /// What `hippo doctor` reports about the Claude Code integration.
@@ -185,113 +295,484 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
     Ok(())
 }
 
-/// Agents configured by an `mcpServers` map in a JSON file.
-#[derive(Clone, Copy)]
-pub enum JsonAgent {
+/// Agents set up by editing their config files directly.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Agent {
     ClaudeDesktop,
     Cursor,
     Gemini,
+    Codex,
+    VsCode,
+    Zed,
+    Copilot,
 }
 
-impl JsonAgent {
-    fn name(self) -> &'static str {
-        match self {
-            Self::ClaudeDesktop => "Claude Desktop",
-            Self::Cursor => "Cursor",
-            Self::Gemini => "Gemini CLI",
-        }
-    }
+pub const AGENTS: [Agent; 7] = [
+    Agent::ClaudeDesktop,
+    Agent::Cursor,
+    Agent::Gemini,
+    Agent::Codex,
+    Agent::VsCode,
+    Agent::Zed,
+    Agent::Copilot,
+];
 
-    fn config_path(self) -> PathBuf {
-        let home = dirs::home_dir().unwrap_or_default();
-        match self {
-            Self::ClaudeDesktop => dirs::config_dir()
-                .unwrap_or_else(|| home.join(".config"))
-                .join("Claude")
-                .join("claude_desktop_config.json"),
-            Self::Cursor => home.join(".cursor").join("mcp.json"),
-            Self::Gemini => home.join(".gemini").join("settings.json"),
-        }
+fn home() -> PathBuf {
+    dirs::home_dir().unwrap_or_default()
+}
+
+fn env_dir(var: &str, default: impl FnOnce() -> PathBuf) -> PathBuf {
+    std::env::var_os(var).filter(|v| !v.is_empty()).map(PathBuf::from).unwrap_or_else(default)
+}
+
+type JsonEdit = Box<dyn Fn(Value, bool) -> Value>;
+type TomlEdit = Box<dyn Fn(&str, bool) -> Result<String>>;
+
+/// How one file changes: a JSON or TOML transform (`add` = put hippo in,
+/// otherwise take it out), or a whole file hippo owns.
+enum Edit {
+    Json(JsonEdit),
+    Toml(TomlEdit),
+    Owned(Value),
+}
+
+/// One piece of an agent's setup.
+struct Part {
+    /// "MCP server" or "hooks".
+    label: &'static str,
+    path: PathBuf,
+    edit: Edit,
+}
+
+impl Part {
+    fn hooks(&self) -> bool {
+        self.label == "hooks"
     }
 }
 
-/// Settings with `mcpServers.hippo` set to `exe serve`, or removed.
-pub fn with_mcp_server(mut config: Value, exe: &Path, add: bool) -> Value {
+/// `{"command": exe, "args": ["serve"]}` plus any agent-specific fields.
+fn server_entry(exe: &Path, extra: Value) -> Value {
+    let mut e = json!({"command": exe.display().to_string(), "args": ["serve"]});
+    if let (Some(e), Some(x)) = (e.as_object_mut(), extra.as_object()) {
+        let rest = std::mem::take(e);
+        e.extend(x.clone());
+        e.extend(rest);
+    }
+    e
+}
+
+/// Config with `<key>.hippo` set to `entry`, or removed when `entry` is None.
+pub fn with_server(mut config: Value, key: &str, entry: Option<Value>) -> Value {
     if !config.is_object() {
         config = json!({});
     }
     let obj = config.as_object_mut().unwrap();
-    let servers = obj.entry("mcpServers").or_insert_with(|| json!({}));
+    let servers = obj.entry(key).or_insert_with(|| json!({}));
     if !servers.is_object() {
         *servers = json!({});
     }
     let servers = servers.as_object_mut().unwrap();
-    if add {
-        servers.insert("hippo".into(), json!({"command": exe.display().to_string(), "args": ["serve"]}));
-    } else {
-        servers.remove("hippo");
+    match entry {
+        Some(e) => {
+            servers.insert("hippo".into(), e);
+        }
+        None => {
+            servers.remove("hippo");
+        }
     }
     if servers.is_empty() {
-        obj.remove("mcpServers");
+        obj.remove(key);
     }
     config
 }
 
-fn read_json(path: &Path) -> Result<Value> {
+#[cfg(test)]
+/// Settings with `mcpServers.hippo` set to `exe serve`, or removed.
+pub fn with_mcp_server(config: Value, exe: &Path, add: bool) -> Value {
+    with_server(config, "mcpServers", add.then(|| server_entry(exe, json!({}))))
+}
+
+/// Codex's `config.toml` with `[mcp_servers.hippo]` set or removed. Edits in
+/// place, so comments and the rest of the file are kept as they are.
+pub fn with_codex_server(text: &str, exe: &Path, add: bool) -> Result<String> {
+    use toml_edit::{Array, DocumentMut, Item, Table, value};
+    let mut doc: DocumentMut = text.parse().context("not valid TOML; not touching it")?;
+    let exe = exe.display().to_string();
+    if add {
+        if !doc.contains_key("mcp_servers") {
+            let mut t = Table::new();
+            t.set_implicit(true);
+            doc.insert("mcp_servers", Item::Table(t));
+        }
+        let servers =
+            doc["mcp_servers"].as_table_mut().context("mcp_servers is not a table; not touching it")?;
+        if !servers.contains_key("hippo") {
+            servers.insert("hippo", Item::Table(Table::new()));
+        }
+        let h =
+            servers["hippo"].as_table_mut().context("mcp_servers.hippo is not a table; not touching it")?;
+        if h.get("command").and_then(Item::as_str) != Some(exe.as_str()) {
+            h.insert("command", value(exe));
+        }
+        let args_ok = h
+            .get("args")
+            .and_then(Item::as_array)
+            .is_some_and(|a| a.len() == 1 && a.get(0).and_then(|v| v.as_str()) == Some("serve"));
+        if !args_ok {
+            h.insert("args", value(Array::from_iter(["serve"])));
+        }
+    } else if let Some(servers) = doc.get_mut("mcp_servers").and_then(Item::as_table_like_mut) {
+        servers.remove("hippo");
+        if servers.is_empty() {
+            doc.remove("mcp_servers");
+        }
+    }
+    Ok(doc.to_string())
+}
+
+impl Agent {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::ClaudeDesktop => "Claude Desktop",
+            Self::Cursor => "Cursor",
+            Self::Gemini => "Gemini CLI",
+            Self::Codex => "Codex",
+            Self::VsCode => "VS Code",
+            Self::Zed => "Zed",
+            Self::Copilot => "Copilot CLI",
+        }
+    }
+
+    /// The name `hippo setup` takes.
+    pub fn arg(self) -> &'static str {
+        match self {
+            Self::ClaudeDesktop => "claude-desktop",
+            Self::Cursor => "cursor",
+            Self::Gemini => "gemini",
+            Self::Codex => "codex",
+            Self::VsCode => "vscode",
+            Self::Zed => "zed",
+            Self::Copilot => "copilot",
+        }
+    }
+
+    fn parts(self, exe: &Path) -> Vec<Part> {
+        let exe = exe.to_path_buf();
+        let config_dir = || dirs::config_dir().unwrap_or_else(|| home().join(".config"));
+        let codex = || env_dir("CODEX_HOME", || home().join(".codex"));
+        let copilot = || env_dir("COPILOT_HOME", || home().join(".copilot"));
+        let mcp = |path: PathBuf, key: &'static str, extra: Value| {
+            let exe = exe.clone();
+            Part {
+                label: "MCP server",
+                path,
+                edit: Edit::Json(Box::new(move |v, add| {
+                    with_server(v, key, add.then(|| server_entry(&exe, extra.clone())))
+                })),
+            }
+        };
+        let nested = |path: PathBuf, specs: fn(&Path) -> Vec<HookSpec>| {
+            let exe = exe.clone();
+            Part {
+                label: "hooks",
+                path,
+                edit: Edit::Json(Box::new(move |v, add| with_nested_hooks(v, &specs(&exe), add))),
+            }
+        };
+        match self {
+            Self::ClaudeDesktop => {
+                vec![mcp(
+                    config_dir().join("Claude").join("claude_desktop_config.json"),
+                    "mcpServers",
+                    json!({}),
+                )]
+            }
+            Self::Cursor => {
+                let e = exe.clone();
+                vec![
+                    mcp(home().join(".cursor").join("mcp.json"), "mcpServers", json!({})),
+                    Part {
+                        label: "hooks",
+                        path: home().join(".cursor").join("hooks.json"),
+                        edit: Edit::Json(Box::new(move |v, add| with_cursor_hooks(v, &e, add))),
+                    },
+                ]
+            }
+            Self::Gemini => {
+                let settings = home().join(".gemini").join("settings.json");
+                vec![mcp(settings.clone(), "mcpServers", json!({})), nested(settings, gemini_specs)]
+            }
+            Self::Codex => {
+                let e = exe.clone();
+                vec![
+                    Part {
+                        label: "MCP server",
+                        path: codex().join("config.toml"),
+                        edit: Edit::Toml(Box::new(move |t, add| with_codex_server(t, &e, add))),
+                    },
+                    nested(codex().join("hooks.json"), codex_specs),
+                ]
+            }
+            Self::VsCode => vec![mcp(
+                config_dir().join("Code").join("User").join("mcp.json"),
+                "servers",
+                json!({"type": "stdio"}),
+            )],
+            Self::Zed => vec![mcp(
+                env_dir("XDG_CONFIG_HOME", || home().join(".config")).join("zed").join("settings.json"),
+                "context_servers",
+                json!({}),
+            )],
+            Self::Copilot => vec![
+                mcp(
+                    copilot().join("mcp-config.json"),
+                    "mcpServers",
+                    json!({"type": "local", "tools": ["*"]}),
+                ),
+                Part {
+                    label: "hooks",
+                    path: copilot().join("hooks").join("hippo.json"),
+                    edit: Edit::Owned(copilot_hooks_file(&exe)),
+                },
+            ],
+        }
+    }
+
+    /// What to tell the user once setup is done.
+    fn after_note(self) -> &'static str {
+        match self {
+            Self::Codex => {
+                "Restart Codex, then run /hooks once to review and trust hippo's hooks (Codex skips new hooks until you do)."
+            }
+            Self::Cursor => {
+                "Restart Cursor. Cursor's hooks can add context only at session start, so recall on each prompt goes through the MCP tools."
+            }
+            Self::Copilot => {
+                "Start a new Copilot CLI session. Copilot's hooks can add context only at session start, so recall on each prompt goes through the MCP tools."
+            }
+            Self::Gemini => "Restart Gemini CLI to load hippo.",
+            Self::VsCode => "Restart VS Code (or run MCP: List Servers) and start hippo when asked.",
+            Self::Zed => "Zed picks up settings changes on its own; check the Agent panel's settings.",
+            Self::ClaudeDesktop => "Restart Claude Desktop to load hippo.",
+        }
+    }
+}
+
+/// What a file should become.
+#[derive(Debug, PartialEq)]
+enum Plan {
+    Unchanged,
+    Write(String),
+    Delete,
+}
+
+fn read_text(path: &Path) -> Result<Option<String>> {
     match std::fs::read_to_string(path) {
-        Ok(s) if !s.trim().is_empty() => serde_json::from_str(&s)
-            .with_context(|| format!("{} is not valid JSON; not touching it", path.display())),
-        Ok(_) => Ok(json!({})),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(json!({})),
+        Ok(s) => Ok(Some(s)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(e).with_context(|| format!("reading {}", path.display())),
     }
 }
 
-/// Back up, then replace atomically.
-fn write_json(path: &Path, v: &Value) -> Result<()> {
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
+fn parse_json(path: &Path, text: Option<&str>) -> Result<Value> {
+    match text {
+        Some(s) if !s.trim().is_empty() => serde_json::from_str(s).with_context(|| {
+            format!("{} is not plain JSON (comments or trailing commas?); not touching it", path.display())
+        }),
+        _ => Ok(json!({})),
+    }
+}
+
+/// Apply every part that touches `path` to its current contents.
+fn plan(path: &Path, parts: &[&Part], add_mcp: bool, add_hooks: bool) -> Result<Plan> {
+    let text = read_text(path)?;
+    let add = |p: &Part| if p.hooks() { add_hooks } else { add_mcp };
+    let pretty = |v: &Value| serde_json::to_string_pretty(v).map(|s| s + "\n");
+    match &parts[0].edit {
+        Edit::Owned(content) => Ok(match (add(parts[0]), &text) {
+            (true, Some(t)) if serde_json::from_str::<Value>(t).ok().as_ref() == Some(content) => {
+                Plan::Unchanged
+            }
+            (true, _) => Plan::Write(pretty(content)?),
+            (false, Some(_)) => Plan::Delete,
+            (false, None) => Plan::Unchanged,
+        }),
+        Edit::Toml(_) => {
+            let mut after = text.clone().unwrap_or_default();
+            for p in parts {
+                if let Edit::Toml(f) = &p.edit {
+                    after = f(&after, add(p)).with_context(|| path.display().to_string())?;
+                }
+            }
+            Ok(match &text {
+                Some(t) if *t == after => Plan::Unchanged,
+                None if after.is_empty() => Plan::Unchanged,
+                Some(_) if after.trim().is_empty() => Plan::Delete,
+                _ => Plan::Write(after),
+            })
+        }
+        Edit::Json(_) => {
+            let before = parse_json(path, text.as_deref())?;
+            let mut after = before.clone();
+            for p in parts {
+                if let Edit::Json(f) = &p.edit {
+                    after = f(after, add(p));
+                }
+            }
+            Ok(if after == before {
+                Plan::Unchanged
+            } else if after == json!({}) && text.is_some() {
+                Plan::Delete
+            } else {
+                Plan::Write(pretty(&after)?)
+            })
+        }
+    }
+}
+
+/// `settings.json` -> `settings.json.<suffix>`, next to it.
+fn sibling(path: &Path, suffix: &str) -> PathBuf {
+    let mut name = path.file_name().unwrap_or_default().to_os_string();
+    name.push(".");
+    name.push(suffix);
+    path.with_file_name(name)
+}
+
+/// Back up, then replace atomically (or delete).
+fn apply(path: &Path, plan: &Plan) -> Result<()> {
+    if *plan == Plan::Unchanged {
+        return Ok(());
     }
     if path.exists() {
-        let backup = path.with_extension("json.hippo-backup");
+        let backup = sibling(path, "hippo-backup");
         std::fs::copy(path, &backup)?;
         println!("    backed up {} to {}", path.display(), backup.display());
     }
-    let tmp = path.with_extension("json.hippo-tmp");
-    std::fs::write(&tmp, serde_json::to_string_pretty(v)? + "\n")?;
-    std::fs::rename(&tmp, path)?;
+    match plan {
+        Plan::Write(s) => {
+            if let Some(dir) = path.parent() {
+                std::fs::create_dir_all(dir)?;
+            }
+            let tmp = sibling(path, "hippo-tmp");
+            std::fs::write(&tmp, s)?;
+            std::fs::rename(&tmp, path)?;
+        }
+        Plan::Delete => std::fs::remove_file(path)?,
+        Plan::Unchanged => {}
+    }
     Ok(())
 }
 
-pub fn json_agent(agent: JsonAgent, o: Options, download: impl FnOnce() -> Result<()>) -> Result<()> {
+/// Parts grouped by file, in order.
+fn by_file(parts: &[Part]) -> Vec<(&Path, Vec<&Part>)> {
+    let mut out: Vec<(&Path, Vec<&Part>)> = Vec::new();
+    for p in parts {
+        match out.iter_mut().find(|(f, _)| *f == p.path.as_path()) {
+            Some((_, v)) => v.push(p),
+            None => out.push((&p.path, vec![p])),
+        }
+    }
+    out
+}
+
+pub fn agent(agent: Agent, o: Options, download: impl FnOnce() -> Result<()>) -> Result<()> {
     let exe = std::env::current_exe()?.canonicalize()?;
-    let path = agent.config_path();
-    let before = read_json(&path)?;
-    let after = with_mcp_server(before.clone(), &exe, !o.remove);
+    let parts = agent.parts(&exe);
+    let (add_mcp, add_hooks) = (!o.remove, !o.remove && !o.no_hooks);
+    let mut plans = Vec::new();
+    for (path, ps) in by_file(&parts) {
+        let labels: Vec<&str> = ps.iter().map(|p| p.label).collect();
+        let p = plan(path, &ps, add_mcp, add_hooks).map_err(|e| {
+            // Say what to add by hand: the same edits applied to an empty file.
+            let mut by_hand = json!({});
+            for p in &ps {
+                if let Edit::Json(f) = &p.edit {
+                    by_hand = f(by_hand, if p.hooks() { add_hooks } else { add_mcp });
+                }
+            }
+            match serde_json::to_string_pretty(&by_hand) {
+                Ok(s) if add_mcp && by_hand != json!({}) => {
+                    anyhow::anyhow!("{e:#}\nAdd this to it yourself:\n{s}")
+                }
+                _ => e,
+            }
+        })?;
+        plans.push((path, labels.join(" and "), p));
+    }
     if o.dry_run {
-        if after == before {
-            println!("{} needs no change", path.display());
-        } else {
-            println!("would write {}:\n{}", path.display(), serde_json::to_string_pretty(&after)?);
+        for (path, _, plan) in &plans {
+            match plan {
+                Plan::Unchanged => println!("{} needs no change", path.display()),
+                Plan::Write(s) => println!("would write {}:\n{s}", path.display()),
+                Plan::Delete => println!("would delete {} (nothing else left in it)", path.display()),
+            }
         }
         return Ok(());
     }
+    let total = plans.len() + usize::from(!o.remove);
+    let mut step = 0;
     if !o.remove {
-        println!("1/2 models: checking (first run downloads ~120 MB)");
+        step += 1;
+        println!("{step}/{total} models: checking (first run downloads ~120 MB)");
         download()?;
     }
-    let step = if o.remove { "1/1" } else { "2/2" };
-    if after == before {
-        println!("{step} {}: {} needs no change", agent.name(), path.display());
-    } else {
-        write_json(&path, &after)?;
-        let what = if o.remove { "removed from" } else { "added to" };
-        println!("{step} {}: hippo {what} {}", agent.name(), path.display());
+    for (path, what, plan) in &plans {
+        step += 1;
+        apply(path, plan)?;
+        let done = match (plan, o.remove) {
+            (Plan::Unchanged, _) => "needs no change".to_string(),
+            (Plan::Delete, _) => "deleted (hippo was all that was in it)".to_string(),
+            (Plan::Write(_), false) => "written".to_string(),
+            (Plan::Write(_), true) => "hippo removed".to_string(),
+        };
+        println!("{step}/{total} {} {what}: {} {done}", agent.name(), path.display());
     }
     if !o.remove {
-        println!("\nDone. Restart {} to load hippo.", agent.name());
+        println!("\nDone. {}", agent.after_note());
     }
     Ok(())
+}
+
+/// How one piece of an integration looks on disk.
+pub enum Status {
+    Ok,
+    /// hippo is there but not as setup would write it now.
+    Stale,
+    Off,
+}
+
+/// What `hippo doctor` reports about every agent installed here (one whose
+/// config directory exists).
+pub fn agents_status() -> Vec<(Status, String)> {
+    let Ok(exe) = std::env::current_exe().and_then(|p| p.canonicalize()) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for a in AGENTS {
+        let parts = a.parts(&exe);
+        if !parts[0].path.parent().is_some_and(Path::exists) {
+            continue;
+        }
+        for p in &parts {
+            let what = format!("{} {}", a.name(), p.label);
+            // Taking hippo out would change the file: some of it is there.
+            let present = plan(&p.path, &[p], false, false).is_ok_and(|x| x != Plan::Unchanged);
+            match plan(&p.path, &[p], true, true) {
+                Ok(Plan::Unchanged) => out.push((Status::Ok, format!("{what}: {}", p.path.display()))),
+                Ok(_) if present => out.push((
+                    Status::Stale,
+                    format!(
+                        "{what}: {} differs from what setup writes (another hippo binary?); run `hippo setup {}`",
+                        p.path.display(),
+                        a.arg()
+                    ),
+                )),
+                Ok(_) => out.push((Status::Off, format!("{what}: not set up (`hippo setup {}`)", a.arg()))),
+                Err(e) => out.push((Status::Stale, format!("{what}: {e:#}"))),
+            }
+        }
+    }
+    out
 }
 
 #[cfg(test)]
@@ -335,5 +816,161 @@ mod tests {
     fn remove_from_settings_without_hooks_is_a_no_op() {
         let s = json!({"theme": "dark"});
         assert_eq!(with_hooks(s.clone(), Path::new("/x/hippo"), false), s);
+    }
+
+    #[test]
+    fn codex_toml_keeps_comments_and_other_servers() {
+        let exe = Path::new("/opt/bin/hippo");
+        let mine =
+            "# my codex config\nmodel = \"gpt-5\" # pinned\n\n[mcp_servers.github]\ncommand = \"gh-mcp\"\n";
+        let added = with_codex_server(mine, exe, true).unwrap();
+        assert!(added.starts_with(mine), "the rest of the file is untouched:\n{added}");
+        assert!(
+            added.contains("[mcp_servers.hippo]\ncommand = \"/opt/bin/hippo\"\nargs = [\"serve\"]"),
+            "{added}"
+        );
+        let doc: toml_edit::DocumentMut = added.parse().unwrap();
+        assert_eq!(doc["mcp_servers"]["github"]["command"].as_str(), Some("gh-mcp"));
+        assert_eq!(with_codex_server(&added, exe, true).unwrap(), added, "idempotent");
+        assert_eq!(with_codex_server(&added, exe, false).unwrap(), mine, "remove restores the original");
+        assert_eq!(with_codex_server("", exe, false).unwrap(), "");
+    }
+
+    #[test]
+    fn codex_toml_from_scratch_and_with_user_edits() {
+        let exe = Path::new("/opt/bin/hippo");
+        let added = with_codex_server("", exe, true).unwrap();
+        assert_eq!(added.trim(), "[mcp_servers.hippo]\ncommand = \"/opt/bin/hippo\"\nargs = [\"serve\"]");
+        assert_eq!(with_codex_server(&added, exe, false).unwrap(), "");
+        // An env table the user added survives a re-run with a new binary.
+        let edited = format!("{added}\n[mcp_servers.hippo.env]\nHIPPO_HOME = \"/data\"\n");
+        let moved = with_codex_server(&edited, Path::new("/new/hippo"), true).unwrap();
+        let doc: toml_edit::DocumentMut = moved.parse().unwrap();
+        assert_eq!(doc["mcp_servers"]["hippo"]["command"].as_str(), Some("/new/hippo"));
+        assert_eq!(doc["mcp_servers"]["hippo"]["env"]["HIPPO_HOME"].as_str(), Some("/data"));
+        assert!(with_codex_server("mcp_servers = 3", exe, true).is_err());
+        assert!(with_codex_server("not = [toml", exe, true).is_err());
+    }
+
+    #[test]
+    fn codex_and_gemini_hooks_use_their_own_events() {
+        let exe = Path::new("/opt/bin/hippo");
+        let mine = json!({"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "say done"}]}]}});
+        let c = with_nested_hooks(mine.clone(), &codex_specs(exe), true);
+        assert_eq!(c["hooks"]["UserPromptSubmit"][0]["hooks"][0]["command"], "/opt/bin/hippo hook prompt");
+        assert_eq!(c["hooks"]["SessionStart"][0]["hooks"][0]["timeout"], 15);
+        assert_eq!(with_nested_hooks(c.clone(), &codex_specs(exe), true), c);
+        assert_eq!(with_nested_hooks(c, &codex_specs(exe), false), mine);
+
+        let mine = json!({"theme": "dark", "mcpServers": {"github": {"command": "gh-mcp"}}});
+        let g = with_nested_hooks(with_mcp_server(mine.clone(), exe, true), &gemini_specs(exe), true);
+        let before_agent = &g["hooks"]["BeforeAgent"][0];
+        assert_eq!(before_agent["matcher"], "*");
+        assert_eq!(before_agent["hooks"][0]["command"], "/opt/bin/hippo hook prompt --format gemini");
+        assert_eq!(before_agent["hooks"][0]["timeout"], 15000, "Gemini counts milliseconds");
+        assert_eq!(
+            g["hooks"]["SessionStart"][0]["hooks"][0]["command"],
+            "/opt/bin/hippo hook session-start --format gemini"
+        );
+        assert_eq!(g["mcpServers"]["hippo"]["command"], "/opt/bin/hippo");
+        let again = with_nested_hooks(with_mcp_server(g.clone(), exe, true), &gemini_specs(exe), true);
+        assert_eq!(again, g, "idempotent");
+        let removed = with_nested_hooks(with_mcp_server(g, exe, false), &gemini_specs(exe), false);
+        assert_eq!(removed, mine);
+    }
+
+    #[test]
+    fn cursor_hooks_file_is_added_and_removed_cleanly() {
+        let exe = Path::new("/opt/bin/hippo");
+        let added = with_cursor_hooks(json!({}), exe, true);
+        assert_eq!(added["version"], 1);
+        assert_eq!(
+            added["hooks"]["sessionStart"][0]["command"],
+            "/opt/bin/hippo hook session-start --format cursor"
+        );
+        assert_eq!(
+            added["hooks"]["beforeSubmitPrompt"][0]["command"],
+            "/opt/bin/hippo hook prompt --format cursor"
+        );
+        assert_eq!(with_cursor_hooks(added.clone(), exe, true), added);
+        assert_eq!(with_cursor_hooks(added, exe, false), json!({}));
+
+        let mine = json!({"version": 1, "hooks": {"afterFileEdit": [{"command": "./format.sh"}],
+            "sessionStart": [{"command": "./hello.sh"}]}});
+        let added = with_cursor_hooks(mine.clone(), exe, true);
+        assert_eq!(added["hooks"]["sessionStart"].as_array().unwrap().len(), 2);
+        assert_eq!(added["hooks"]["sessionStart"][0]["command"], "./hello.sh");
+        assert_eq!(with_cursor_hooks(added.clone(), exe, true), added);
+        assert_eq!(with_cursor_hooks(added, exe, false), mine);
+    }
+
+    #[test]
+    fn copilot_hooks_file_lists_both_events() {
+        let f = copilot_hooks_file(Path::new("/opt/bin/hippo"));
+        assert_eq!(f["version"], 1);
+        assert_eq!(
+            f["hooks"]["sessionStart"][0]["command"],
+            "/opt/bin/hippo hook session-start --format copilot"
+        );
+        assert_eq!(f["hooks"]["userPromptSubmitted"][0]["type"], "command");
+        assert_eq!(f["hooks"]["userPromptSubmitted"][0]["timeoutSec"], 15);
+    }
+
+    #[test]
+    fn server_maps_for_vscode_zed_and_copilot() {
+        let exe = Path::new("/opt/bin/hippo");
+        for (key, extra, mine) in [
+            (
+                "servers",
+                json!({"type": "stdio"}),
+                json!({"servers": {"pw": {"type": "stdio", "command": "npx"}}}),
+            ),
+            (
+                "context_servers",
+                json!({}),
+                json!({"theme": "One Dark", "context_servers": {"x": {"command": "x"}}}),
+            ),
+            ("mcpServers", json!({"type": "local", "tools": ["*"]}), json!({})),
+        ] {
+            let entry = server_entry(exe, extra.clone());
+            let added = with_server(mine.clone(), key, Some(entry.clone()));
+            assert_eq!(added[key]["hippo"]["command"], "/opt/bin/hippo");
+            assert_eq!(added[key]["hippo"]["args"], json!(["serve"]));
+            for (k, v) in extra.as_object().unwrap() {
+                assert_eq!(&added[key]["hippo"][k], v);
+            }
+            assert_eq!(with_server(added.clone(), key, Some(entry)), added);
+            assert_eq!(with_server(added, key, None), mine);
+        }
+        let vs = server_entry(exe, json!({"type": "stdio"}));
+        assert_eq!(vs.as_object().unwrap().keys().next().map(String::as_str), Some("type"));
+    }
+
+    #[test]
+    fn plans_files_on_disk() {
+        let dir = std::env::temp_dir().join(format!("hippo-setup-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let exe = Path::new("/opt/bin/hippo");
+        let parts = Agent::Gemini.parts(exe);
+        let path = dir.join("settings.json");
+        let parts: Vec<Part> = parts.into_iter().map(|p| Part { path: path.clone(), ..p }).collect();
+        let refs: Vec<&Part> = parts.iter().collect();
+        assert_eq!(by_file(&parts).len(), 1, "both Gemini parts edit one file");
+        let Plan::Write(s) = plan(&path, &refs, true, true).unwrap() else { panic!("should write") };
+        apply(&path, &Plan::Write(s)).unwrap();
+        assert_eq!(plan(&path, &refs, true, true).unwrap(), Plan::Unchanged);
+        let Plan::Write(no_hooks) = plan(&path, &refs, true, false).unwrap() else { panic!() };
+        assert!(!no_hooks.contains("hook prompt"));
+        assert_eq!(plan(&path, &refs, false, false).unwrap(), Plan::Delete, "nothing but hippo was in it");
+        std::fs::write(&path, "{ // comment\n}").unwrap();
+        assert!(plan(&path, &refs, true, true).is_err(), "JSON with comments is left alone");
+
+        let owned = Part { label: "hooks", path: dir.join("hippo.json"), edit: Edit::Owned(json!({"a": 1})) };
+        assert_eq!(plan(&owned.path, &[&owned], true, false).unwrap(), Plan::Unchanged);
+        let Plan::Write(s) = plan(&owned.path, &[&owned], true, true).unwrap() else { panic!() };
+        apply(&owned.path, &Plan::Write(s)).unwrap();
+        assert_eq!(plan(&owned.path, &[&owned], true, true).unwrap(), Plan::Unchanged);
+        assert_eq!(plan(&owned.path, &[&owned], false, false).unwrap(), Plan::Delete);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

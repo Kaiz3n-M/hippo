@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- **More agents:** `hippo setup codex`, `copilot`, `vscode` and `zed` register
+  the MCP server (Codex's `config.toml` is edited in place, keeping comments).
+- **Automatic memory beyond Claude Code:** `hippo setup codex` and `gemini`
+  install hooks that recall on every prompt, keep what you state and brief at
+  session start. `cursor` and `copilot` install a session-start brief and
+  capture on each prompt (their prompt hooks cannot add context).
+  `hippo hook --format gemini|cursor|copilot` speaks each agent's JSON.
+- `hippo doctor` reports the setup of every agent installed on the machine.
+- `--remove` deletes a config file it leaves empty (a backup is still kept).
+
 ## 0.3.1
 
 - **LoCoMo benchmark:** converter in `eval/locomo/`. hippo finds an evidence

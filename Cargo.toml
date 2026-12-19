@@ -32,6 +32,7 @@ serde_json = { version = "1.0.157", features = ["preserve_order"] }
 tokenizers = { version = "0.21", default-features = false, features = ["onig"] }
 tokio = { version = "1.54.2", features = ["macros", "rt-multi-thread", "io-std", "net", "signal"] }
 ureq = { version = "3", default-features = false, features = ["rustls", "platform-verifier"] }
+toml_edit = "0.25.22"
 
 # Apple's BLAS for the reranker's matrix maths on macOS.
 [target.'cfg(target_os = "macos")'.dependencies]

@@ -128,10 +128,13 @@ enum Cmd {
         #[arg(long)]
         into: Option<String>,
     },
-    /// Run as a Claude Code hook (reads the hook's JSON on stdin).
+    /// Run as an agent hook (reads the hook's JSON on stdin).
     Hook {
         #[arg(value_enum)]
         event: HookEvent,
+        /// What the agent expects on stdout.
+        #[arg(long, value_enum, default_value = "claude")]
+        format: hook::Format,
     },
     /// Print what automatic capture would keep from each JSON-string line on stdin.
     #[command(hide = true)]
@@ -177,6 +180,11 @@ enum Agent {
     ClaudeDesktop,
     Cursor,
     Gemini,
+    Codex,
+    #[value(name = "vscode")]
+    VsCode,
+    Zed,
+    Copilot,
 }
 
 fn load_embedder(cli: &Cli) -> Option<Arc<dyn Embedder>> {
@@ -233,15 +241,18 @@ fn db_path(cli: &Cli) -> PathBuf {
     cli.db.clone().unwrap_or_else(|| home().join("memory.db"))
 }
 
-fn run_hook(cli: &Cli, event: HookEvent) -> Result<()> {
+fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String> {
     let mut stdin = String::new();
     std::io::Read::read_to_string(&mut std::io::stdin(), &mut stdin)?;
     let input = hook::parse(&stdin);
     let ns = resolve_namespace(&cli.namespace, input.cwd.as_deref());
     // Hooks never download: without models on disk they use keywords.
     let cache = home().join("models");
-    let models =
-        matches!(event, HookEvent::Prompt) && !cli.no_model && embed::is_available(&cli.model, &cache);
+    let recall = format.recalls_on_prompt();
+    let models = matches!(event, HookEvent::Prompt)
+        && recall
+        && !cli.no_model
+        && embed::is_available(&cli.model, &cache);
     let embedder = if models { load_embedder(cli) } else { None };
     let rerank_ok = models && !cli.no_rerank && embed::is_available(&cli.reranker, &cache);
     let mut engine = Engine::open(&db_path(cli), embedder)?.with_threshold(cli.threshold);
@@ -260,11 +271,10 @@ fn run_hook(cli: &Cli, event: HookEvent) -> Result<()> {
             if rerank_ok && engine.worth_reranking(&scope, &query)? {
                 engine.set_reranker(load_reranker(cli));
             }
-            hook::prompt(&mut engine, &ns, &input.prompt)?
+            hook::prompt(&mut engine, &ns, &input.prompt, recall)?
         }
     };
-    print!("{out}");
-    Ok(())
+    Ok(out)
 }
 
 /// `hippo list | head` should stop quietly, as Unix tools do, instead of
@@ -300,12 +310,16 @@ async fn main() -> Result<()> {
             Ok(())
         };
         let o = setup::Options { dry_run, no_hooks, remove };
-        let json = |a| setup::json_agent(a, o, download);
+        let other = |a| setup::agent(a, o, download);
         return match agent {
             Agent::ClaudeCode => setup::claude_code(setup::Options { dry_run, no_hooks, remove }, download),
-            Agent::ClaudeDesktop => json(setup::JsonAgent::ClaudeDesktop),
-            Agent::Cursor => json(setup::JsonAgent::Cursor),
-            Agent::Gemini => json(setup::JsonAgent::Gemini),
+            Agent::ClaudeDesktop => other(setup::Agent::ClaudeDesktop),
+            Agent::Cursor => other(setup::Agent::Cursor),
+            Agent::Gemini => other(setup::Agent::Gemini),
+            Agent::Codex => other(setup::Agent::Codex),
+            Agent::VsCode => other(setup::Agent::VsCode),
+            Agent::Zed => other(setup::Agent::Zed),
+            Agent::Copilot => other(setup::Agent::Copilot),
         };
     }
     if let Cmd::Extract = cli.cmd {
@@ -317,9 +331,10 @@ async fn main() -> Result<()> {
         }
         return Ok(());
     }
-    if let Cmd::Hook { event } = cli.cmd {
+    if let Cmd::Hook { event, format } = cli.cmd {
         // Never block or break the user's prompt: errors mean no output.
-        let _ = run_hook(&cli, event);
+        let out = run_hook(&cli, event, format).unwrap_or_default();
+        print!("{}", format.render(matches!(event, HookEvent::SessionStart), &out));
         return Ok(());
     }
     // A first `serve` must not download models before answering the MCP
@@ -476,6 +491,14 @@ async fn main() -> Result<()> {
             println!("{}project here: \"{ns}\" (recall also searches \"{}\")", mark(true), mcp::GLOBAL);
             for (ok, msg) in setup::claude_code_status() {
                 println!("{}{msg}", mark(ok));
+            }
+            for (status, msg) in setup::agents_status() {
+                let m = match status {
+                    setup::Status::Ok => "ok  ",
+                    setup::Status::Stale => "!!  ",
+                    setup::Status::Off => "--  ",
+                };
+                println!("{m}{msg}");
             }
         }
         Cmd::Stats => {
