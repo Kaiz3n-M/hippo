@@ -8,6 +8,7 @@ mod http;
 mod mcp;
 mod rerank;
 mod setup;
+mod snapshot;
 mod text;
 mod tidy;
 mod transfer;
@@ -160,6 +161,10 @@ enum Cmd {
     /// Print what automatic capture would keep from each JSON-string line on stdin.
     #[command(hide = true)]
     Extract,
+    /// Time loading this namespace's index and recalling each query in a
+    /// file (one per line), against the real database.
+    #[command(hide = true)]
+    ScaleBench { queries: PathBuf },
     /// Connect hippo to an agent: register the MCP server, hooks and models.
     Setup {
         #[arg(value_enum)]
@@ -579,6 +584,7 @@ async fn main() -> Result<()> {
                 );
             }
         }
+        Cmd::ScaleBench { queries } => bench::scale(&mut engine, &scope, &queries)?,
         Cmd::Stats => {
             let configured = |repo: &str, off: bool| if off { "off".to_string() } else { repo.to_string() };
             println!(

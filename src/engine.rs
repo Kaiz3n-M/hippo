@@ -5,6 +5,7 @@
 use crate::embed::{self, Embedder};
 use crate::glossary;
 use crate::rerank::Reranker;
+use crate::snapshot;
 use crate::text;
 use crate::tidy;
 use crate::when;
@@ -289,10 +290,14 @@ struct NsIndex {
     dim: usize,
     embs: Vec<f32>,
     has_emb: Vec<bool>,
+    /// Largest embedding norm (1 for normalised vectors), for `nearest`.
+    max_norm: f32,
     /// Word vectors of surface words: row per vocabulary id, or NO_VEC.
     wrow: Vec<u32>,
     wvecs: Vec<f32>,
     wdim: usize,
+    /// Another process wrote to the database since this was last in sync.
+    stale: bool,
 }
 
 impl NsIndex {
@@ -345,6 +350,9 @@ impl NsIndex {
             self.embs = vec![0.0; self.docs.len() * self.dim];
         }
         let has = !emb.is_empty() && emb.len() == self.dim;
+        if has {
+            self.max_norm = self.max_norm.max(embed::dot(&emb, &emb).sqrt());
+        }
         match has {
             true => self.embs.extend_from_slice(&emb),
             false => self.embs.resize(self.embs.len() + self.dim, 0.0),
@@ -438,13 +446,154 @@ impl NsIndex {
     fn get(&self, id: i64) -> Option<&Doc> {
         self.pos(id).map(|i| &self.docs[i])
     }
+
+    /// Write the live documents as a snapshot (see `snapshot`), headed by
+    /// what it is only valid for: the embedding model tag, and the database's
+    /// id sequence when it was taken.
+    fn encode<W: std::io::Write>(
+        &self,
+        e: &mut snapshot::Enc<W>,
+        tag: &str,
+        seq: i64,
+    ) -> std::io::Result<()> {
+        e.raw(snapshot::MAGIC)?;
+        e.str(tag)?;
+        e.i64(seq)?;
+        let live: Vec<usize> = (0..self.docs.len()).filter(|&i| self.docs[i].alive).collect();
+        e.u64(self.vocab.strs.len() as u64)?;
+        for w in &self.vocab.strs {
+            e.str(w)?;
+        }
+        e.u64(live.len() as u64)?;
+        for &i in &live {
+            let m = &self.docs[i].mem;
+            e.i64(m.id)?;
+            e.i64(m.created_at)?;
+            e.u32(self.docs[i].len)?;
+            e.str(&m.text)?;
+            match &m.key {
+                Some(k) => {
+                    e.u8(1)?;
+                    e.str(k)?;
+                }
+                None => e.u8(0)?,
+            }
+            e.str(&m.tags.join(","))?;
+            e.u8(u8::from(self.has_emb[i]))?;
+        }
+        for (data, at) in [(&self.tf, &self.tf_at), (&self.words, &self.words_at)] {
+            e.u32s(live.iter().map(|&i| (at[i + 1] - at[i]) as u32))?;
+            let total: usize = live.iter().map(|&i| at[i + 1] - at[i]).sum();
+            let all = || live.iter().flat_map(|&i| data[at[i]..at[i + 1]].iter());
+            e.u32s(ExactLen(all().map(|p| p.0), total))?;
+            e.u32s(ExactLen(all().map(|p| p.1), total))?;
+        }
+        e.u64(self.dim as u64)?;
+        e.f32(self.max_norm)?;
+        let embs = live.iter().flat_map(|&i| self.embs[i * self.dim..(i + 1) * self.dim].iter().copied());
+        e.f32s(ExactLen(embs, live.len() * self.dim))?;
+        e.u64(self.wdim as u64)?;
+        e.u32s(self.wrow.iter().copied())?;
+        e.f32s(self.wvecs.iter().copied())?;
+        e.raw(snapshot::MAGIC)
+    }
+
+    /// A snapshot written by `encode`, if it is whole and was taken with
+    /// `tag`; returns it with the id sequence it records.
+    fn decode(d: &mut snapshot::Dec<impl std::io::Read>, tag: &str) -> Option<(NsIndex, i64)> {
+        if &d.bytes::<8>()? != snapshot::MAGIC || d.string()? != tag {
+            return None;
+        }
+        let seq = d.i64()?;
+        let mut idx = NsIndex::default();
+        let nv = d.len()?;
+        for _ in 0..nv {
+            let w = d.string()?;
+            idx.vocab.ids.insert(w.clone(), idx.vocab.strs.len() as u32);
+            idx.vocab.strs.push(w);
+        }
+        let n = d.len()?;
+        for _ in 0..n {
+            let id = d.i64()?;
+            let created_at = d.i64()?;
+            let len = d.u32()?;
+            let text = d.string()?;
+            let key = if d.u8()? == 1 { Some(d.string()?) } else { None };
+            let tags = split_tags(&d.string()?);
+            idx.has_emb.push(d.u8()? == 1);
+            idx.by_id.insert(id, idx.docs.len());
+            idx.total_len += u64::from(len);
+            idx.docs.push(Doc { mem: Memory { id, text, key, tags, created_at }, len, alive: true });
+        }
+        idx.alive = u32::try_from(n).ok()?;
+        let flat = |d: &mut snapshot::Dec<_>| -> Option<Csr> {
+            let lens = d.u32s()?;
+            let (a, b) = (d.u32s()?, d.u32s()?);
+            if lens.len() != n || a.len() != b.len() || a.iter().chain(&b).any(|&x| x as usize >= nv) {
+                return None;
+            }
+            let mut at = vec![0usize];
+            for l in lens {
+                at.push(at.last()? + l as usize);
+            }
+            (*at.last()? == a.len()).then(|| (a.into_iter().zip(b).collect(), at))
+        };
+        (idx.tf, idx.tf_at) = flat(d)?;
+        (idx.words, idx.words_at) = flat(d)?;
+        idx.dim = d.len()?;
+        idx.max_norm = d.f32()?;
+        idx.embs = d.f32s()?;
+        idx.wdim = d.len()?;
+        idx.wrow = d.u32s()?;
+        idx.wvecs = d.f32s()?;
+        let rows = idx.wvecs.len().checked_div(idx.wdim).unwrap_or(0);
+        if idx.embs.len() != n * idx.dim
+            || idx.wrow.len() != nv
+            || idx.wrow.iter().any(|&r| r != NO_VEC && r as usize >= rows)
+            || &d.bytes::<8>()? != snapshot::MAGIC
+            || !d.at_end()
+        {
+            return None;
+        }
+        idx.postings = vec![Vec::new(); nv];
+        idx.df = vec![0; nv];
+        for i in 0..n {
+            for &(t, _) in &idx.tf[idx.tf_at[i]..idx.tf_at[i + 1]] {
+                idx.postings[t as usize].push(i as u32);
+                idx.df[t as usize] += 1;
+            }
+        }
+        Some((idx, seq))
+    }
 }
+
+/// Pairs per document, and where each document's run starts.
+type Csr = (Vec<(u32, u32)>, Vec<usize>);
+
+/// An iterator whose length is known up front, for `snapshot::Enc`.
+struct ExactLen<I>(I, usize);
+
+impl<I: Iterator> Iterator for ExactLen<I> {
+    type Item = I::Item;
+    fn next(&mut self) -> Option<I::Item> {
+        self.0.next()
+    }
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        (self.1, Some(self.1))
+    }
+}
+
+impl<I: Iterator> ExactSizeIterator for ExactLen<I> {}
 
 pub struct Engine {
     conn: Connection,
     embedder: Option<Arc<dyn Embedder>>,
     reranker: Option<Arc<Reranker>>,
     indexes: HashMap<String, NsIndex>,
+    /// The database file, for index snapshots beside it (None in memory).
+    db: Option<std::path::PathBuf>,
+    /// Smallest namespace that gets a snapshot (`SNAPSHOT_MIN`; tests lower it).
+    snapshot_min: usize,
     /// SQLite's data_version when the indexes were last valid: it changes when
     /// another process (a hook, the CLI) writes to the same database.
     data_version: i64,
@@ -478,7 +627,9 @@ impl Engine {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
         }
-        Self::with_conn(Connection::open(path)?, embedder)
+        let mut e = Self::with_conn(Connection::open(path)?, embedder)?;
+        e.db = Some(path.to_path_buf());
+        Ok(e)
     }
 
     pub fn in_memory(embedder: Option<Arc<dyn Embedder>>) -> Result<Self> {
@@ -505,6 +656,8 @@ impl Engine {
             embedder,
             reranker: None,
             indexes: HashMap::new(),
+            db: None,
+            snapshot_min: SNAPSHOT_MIN,
             data_version: 0,
             params: Params::default(),
         })
@@ -582,76 +735,176 @@ impl Engine {
         self.embedder.as_deref().map(|e| e.id())
     }
 
-    /// Build the namespace's index from SQLite on first touch, re-embedding
-    /// any rows whose vector came from a different model.
+    /// The namespace's index: built on first touch (from a snapshot when there
+    /// is one, else from SQLite), and brought up to date when another process
+    /// has written to the database since.
     fn index(&mut self, ns: &str) -> Result<&mut NsIndex> {
         let version: i64 = self.conn.query_row("PRAGMA data_version", [], |r| r.get(0))?;
         if version != self.data_version {
-            self.indexes.clear();
             self.data_version = version;
+            for idx in self.indexes.values_mut() {
+                idx.stale = true;
+            }
         }
-        if !self.indexes.contains_key(ns) {
-            let mut stmt = self.conn.prepare(
-                "SELECT id, text, key, tags, created_at, embedding, model FROM memories
-                 WHERE namespace = ?1 AND superseded_by IS NULL ORDER BY id",
-            )?;
-            let rows = stmt
-                .query_map([ns], |r| {
-                    Ok((
-                        Memory {
-                            id: r.get(0)?,
-                            text: r.get(1)?,
-                            key: r.get(2)?,
-                            tags: split_tags(&r.get::<_, String>(3)?),
-                            created_at: r.get(4)?,
-                        },
-                        r.get::<_, Option<Vec<u8>>>(5)?,
-                        r.get::<_, Option<String>>(6)?,
-                    ))
-                })?
-                .collect::<rusqlite::Result<Vec<_>>>()?;
-            drop(stmt);
-
-            let model = self.embed_tag();
-            let stale: Vec<usize> = rows
-                .iter()
-                .enumerate()
-                .filter(|(_, (_, blob, m))| model.is_some() && (blob.is_none() || *m != model))
-                .map(|(i, _)| i)
-                .collect();
-            let mut fresh: HashMap<usize, Vec<f32>> = HashMap::new();
-            if let (Some(e), false) = (&self.embedder, stale.is_empty()) {
-                let texts: Vec<String> = stale.iter().map(|&i| self.index_text(&rows[i].0.text)).collect();
-                let vecs = e.embed(&texts);
-                let tx = rusqlite::Transaction::new_unchecked(
-                    &self.conn,
-                    rusqlite::TransactionBehavior::Immediate,
-                )?;
-                for (&i, v) in stale.iter().zip(vecs) {
-                    tx.execute(
-                        "UPDATE memories SET embedding = ?1, model = ?2 WHERE id = ?3",
-                        params![embed::to_blob(&v), model, rows[i].0.id],
-                    )?;
-                    fresh.insert(i, v);
+        match self.indexes.remove(ns) {
+            Some(mut idx) => {
+                if idx.stale {
+                    self.sync(ns, &mut idx)?;
                 }
-                tx.commit()?;
+                self.indexes.insert(ns.to_string(), idx);
             }
-
-            let mut idx = NsIndex::default();
-            for (i, (mem, blob, _)) in rows.into_iter().enumerate() {
-                let emb = match fresh.remove(&i) {
-                    Some(v) => v,
-                    None if model.is_some() => blob.map(|b| embed::from_blob(&b)).unwrap_or_default(),
-                    None => Vec::new(),
-                };
-                idx.insert(mem, emb, self.params.glossary);
+            None => {
+                let idx = self.open_index(ns)?;
+                self.indexes.insert(ns.to_string(), idx);
             }
-            if let (Some(e), false) = (&self.embedder, idx.docs.is_empty()) {
-                idx.embed_words(e.as_ref(), 0);
-            }
-            self.indexes.insert(ns.to_string(), idx);
         }
         Ok(self.indexes.get_mut(ns).expect("just inserted"))
+    }
+
+    fn open_index(&mut self, ns: &str) -> Result<NsIndex> {
+        if let Some(mut idx) = self.read_snapshot(ns) {
+            let changed = self.sync(ns, &mut idx)?;
+            // Catching up is cheap per memory, but not free: save again once
+            // a good share of the namespace has changed since.
+            if changed > (idx.alive as usize / 20).max(self.snapshot_min / 20) {
+                self.write_snapshot(ns, &idx);
+            }
+            return Ok(idx);
+        }
+        let mut idx = NsIndex::default();
+        let rows = self.rows(ns, None)?;
+        self.add_rows(&mut idx, rows)?;
+        if idx.alive as usize >= self.snapshot_min {
+            self.write_snapshot(ns, &idx);
+        }
+        Ok(idx)
+    }
+
+    /// Bring `idx` in line with SQLite: drop memories no longer live, add
+    /// new ones. Memories never change in place (an edit is a new id that
+    /// supersedes the old one), so ids are enough. Returns how many changed.
+    fn sync(&mut self, ns: &str, idx: &mut NsIndex) -> Result<usize> {
+        let live: HashSet<i64> = {
+            let mut s = self
+                .conn
+                .prepare_cached("SELECT id FROM memories WHERE namespace = ?1 AND superseded_by IS NULL")?;
+            s.query_map([ns], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?
+        };
+        let gone: Vec<i64> = idx.by_id.keys().copied().filter(|id| !live.contains(id)).collect();
+        for id in &gone {
+            idx.remove(*id);
+        }
+        let mut new: Vec<i64> = live.into_iter().filter(|id| !idx.by_id.contains_key(id)).collect();
+        new.sort_unstable();
+        if !new.is_empty() {
+            let rows = self.rows(ns, Some(&new))?;
+            self.add_rows(idx, rows)?;
+        }
+        idx.stale = false;
+        Ok(gone.len() + new.len())
+    }
+
+    /// Live rows of `ns` (only `ids`, if given), oldest first.
+    fn rows(&self, ns: &str, ids: Option<&[i64]>) -> Result<Vec<Row>> {
+        let read = |r: &rusqlite::Row| -> rusqlite::Result<Row> {
+            Ok((
+                Memory {
+                    id: r.get(0)?,
+                    text: r.get(1)?,
+                    key: r.get(2)?,
+                    tags: split_tags(&r.get::<_, String>(3)?),
+                    created_at: r.get(4)?,
+                },
+                r.get::<_, Option<Vec<u8>>>(5)?,
+                r.get::<_, Option<String>>(6)?,
+            ))
+        };
+        const COLS: &str = "SELECT id, text, key, tags, created_at, embedding, model FROM memories";
+        let Some(ids) = ids else {
+            let mut stmt = self
+                .conn
+                .prepare(&format!("{COLS} WHERE namespace = ?1 AND superseded_by IS NULL ORDER BY id"))?;
+            return Ok(stmt.query_map([ns], read)?.collect::<rusqlite::Result<Vec<_>>>()?);
+        };
+        let mut stmt = self
+            .conn
+            .prepare_cached(&format!("{COLS} WHERE id = ?1 AND namespace = ?2 AND superseded_by IS NULL"))?;
+        let mut out = Vec::with_capacity(ids.len());
+        for id in ids {
+            out.extend(stmt.query_map(params![id, ns], read)?.collect::<rusqlite::Result<Vec<_>>>()?);
+        }
+        Ok(out)
+    }
+
+    /// Index rows, embedding (and saving the vectors of) any whose stored
+    /// vector came from a different model.
+    fn add_rows(&mut self, idx: &mut NsIndex, rows: Vec<Row>) -> Result<()> {
+        let model = self.embed_tag();
+        let stale: Vec<usize> = rows
+            .iter()
+            .enumerate()
+            .filter(|(_, (_, blob, m))| model.is_some() && (blob.is_none() || *m != model))
+            .map(|(i, _)| i)
+            .collect();
+        let mut fresh: HashMap<usize, Vec<f32>> = HashMap::new();
+        if let (Some(e), false) = (&self.embedder, stale.is_empty()) {
+            let texts: Vec<String> = stale.iter().map(|&i| self.index_text(&rows[i].0.text)).collect();
+            let vecs = e.embed(&texts);
+            let tx =
+                rusqlite::Transaction::new_unchecked(&self.conn, rusqlite::TransactionBehavior::Immediate)?;
+            for (&i, v) in stale.iter().zip(vecs) {
+                tx.execute(
+                    "UPDATE memories SET embedding = ?1, model = ?2 WHERE id = ?3",
+                    params![embed::to_blob(&v), model, rows[i].0.id],
+                )?;
+                fresh.insert(i, v);
+            }
+            tx.commit()?;
+        }
+        let from = idx.docs.len();
+        for (i, (mem, blob, _)) in rows.into_iter().enumerate() {
+            let emb = match fresh.remove(&i) {
+                Some(v) => v,
+                None if model.is_some() => blob.map(|b| embed::from_blob(&b)).unwrap_or_default(),
+                None => Vec::new(),
+            };
+            idx.insert(mem, emb, self.params.glossary);
+        }
+        if let (Some(e), true) = (&self.embedder, idx.docs.len() > from) {
+            idx.embed_words(e.as_ref(), from);
+        }
+        Ok(())
+    }
+
+    /// What a snapshot must have been taken with to be usable here.
+    fn snapshot_tag(&self) -> Option<String> {
+        Some(format!("{}|glossary={}", self.embed_tag()?, self.params.glossary))
+    }
+
+    /// The id sequence: it only grows, unless the database was replaced or
+    /// restored from a backup, which makes every snapshot of it suspect.
+    fn id_seq(&self) -> Result<i64> {
+        Ok(self
+            .conn
+            .query_row("SELECT seq FROM sqlite_sequence WHERE name = 'memories'", [], |r| r.get(0))
+            .optional()?
+            .unwrap_or(0))
+    }
+
+    fn read_snapshot(&self, ns: &str) -> Option<NsIndex> {
+        let (db, tag) = (self.db.as_ref()?, self.snapshot_tag()?);
+        let mut d = snapshot::open(&snapshot::path(db, ns)).ok()?;
+        let (idx, seq) = NsIndex::decode(&mut d, &tag)?;
+        (self.id_seq().ok()? >= seq).then_some(idx)
+    }
+
+    /// Save `idx` for later processes. Best effort: on failure (a read-only
+    /// disk) they rebuild from SQLite, as without a snapshot.
+    fn write_snapshot(&self, ns: &str, idx: &NsIndex) {
+        let (Some(db), Some(tag), Ok(seq)) = (self.db.as_ref(), self.snapshot_tag(), self.id_seq()) else {
+            return;
+        };
+        let _ = snapshot::write_atomic(&snapshot::path(db, ns), |e| idx.encode(e, &tag, seq));
     }
 
     fn query(&self, text: &str) -> Query {
@@ -668,6 +921,15 @@ impl Engine {
         Query { words, emb, wvecs, named }
     }
 
+    /// Load the indexes of `nss` now; returns how many live memories they hold.
+    pub fn load(&mut self, nss: &[&str]) -> Result<usize> {
+        let mut n = 0;
+        for ns in nss {
+            n += self.index(ns)?.alive as usize;
+        }
+        Ok(n)
+    }
+
     /// Every plausible match with its raw score components, unordered.
     pub fn candidates(&mut self, nss: &[&str], query: &str) -> Result<Vec<Candidate>> {
         self.candidates_where(nss, query, |_| true)
@@ -679,7 +941,7 @@ impl Engine {
         &mut self,
         nss: &[&str],
         query: &str,
-        keep: impl Fn(&Memory) -> bool,
+        keep: impl Fn(&Memory) -> bool + Sync,
     ) -> Result<Vec<Candidate>> {
         let q = self.query(query);
         let p = self.params;
@@ -981,8 +1243,9 @@ impl Engine {
     /// newest first: what the session-start brief shows.
     pub fn keyed_and_recent(&mut self, ns: &str, recent: usize) -> Result<Vec<Memory>> {
         let mut v = self.select_memories(
-            "SELECT id, text, key, tags, created_at FROM memories
-             WHERE namespace = ?1 AND superseded_by IS NULL AND key IS NOT NULL ORDER BY id DESC",
+            // The key index, or SQLite reads every row of the namespace.
+            "SELECT id, text, key, tags, created_at FROM memories INDEXED BY memories_key
+             WHERE namespace = ?1 AND key IS NOT NULL AND superseded_by IS NULL ORDER BY id DESC",
             params![ns],
         )?;
         v.extend(self.select_memories(
@@ -1034,7 +1297,12 @@ impl Engine {
         let mut mems: Vec<&Memory> = Vec::new();
         for ns in &load {
             let Some(idx) = self.indexes.get(*ns) else { continue };
-            for (i, d) in idx.docs.iter().enumerate().filter(|(_, d)| d.alive) {
+            // Oldest first, as a fresh build orders them (a synced index may
+            // have appended an older memory brought back by another process).
+            let mut live: Vec<usize> = (0..idx.docs.len()).filter(|&i| idx.docs[i].alive).collect();
+            live.sort_by_key(|&i| idx.docs[i].mem.id);
+            for i in live {
+                let d = &idx.docs[i];
                 items.push(tidy::Item {
                     id: d.mem.id,
                     ns,
@@ -1185,7 +1453,7 @@ fn score_candidates_where(
     idx: &NsIndex,
     q: &Query,
     per_side: usize,
-    keep: &dyn Fn(&Memory) -> bool,
+    keep: &(dyn Fn(&Memory) -> bool + Sync),
 ) -> Vec<Candidate> {
     // Query terms by vocabulary id; a term no memory has matches nothing.
     let qterms: Vec<Option<u32>> = q.words.iter().map(|(_, s)| idx.vocab.get(s)).collect();
@@ -1216,14 +1484,7 @@ fn score_candidates_where(
     // Semantic side: cosine against every live vector (they are normalised).
     let mut sem: Vec<(usize, f32)> = Vec::new();
     if !qemb.is_empty() && qemb.len() == idx.dim {
-        let scored = idx
-            .embs
-            .chunks_exact(idx.dim)
-            .enumerate()
-            .filter(|&(i, _)| idx.has_emb[i] && idx.docs[i].alive && keep(&idx.docs[i].mem))
-            .map(|(i, e)| (i, embed::dot(qemb, e)))
-            .collect();
-        sem = best(scored, per_side, id_of);
+        sem = nearest(idx, qemb, per_side, keep);
     }
 
     let mut seen = HashSet::new();
@@ -1267,6 +1528,85 @@ fn score_candidates_where(
             Candidate { id: doc.mem.id, cos, cov, soft, weakest, bm25, rr: None, named }
         })
         .collect()
+}
+
+/// A memory as read from SQLite: with its stored vector and that vector's model.
+type Row = (Memory, Option<Vec<u8>>, Option<String>);
+
+/// Namespaces with at least this many memories get an index snapshot beside
+/// the database. Below it, building the index from SQLite is quick anyway.
+const SNAPSHOT_MIN: usize = 20_000;
+
+/// Above this many memories the cosine scan is split across threads.
+const PARALLEL_SCAN: usize = 32_768;
+
+/// The `k` memories with the highest cosine to `qemb`, exactly as `best`
+/// over `embed::dot` would pick them, but scanned with a vectorised dot
+/// product (on several threads for a large namespace). The fast dot can
+/// differ from `embed::dot` in the last bits, by at most `err` (a bound on
+/// float rounding over `dim` products), so every document within `2·err`
+/// of the k-th fast score is rescored with `embed::dot` before the final
+/// pick: the result is identical, ties included.
+fn nearest(
+    idx: &NsIndex,
+    qemb: &[f32],
+    k: usize,
+    keep: &(dyn Fn(&Memory) -> bool + Sync),
+) -> Vec<(usize, f32)> {
+    let n = idx.docs.len();
+    let dim = idx.dim;
+    let ok = |i: usize| idx.has_emb[i] && idx.docs[i].alive && keep(&idx.docs[i].mem);
+    let mut fast = vec![f32::NEG_INFINITY; n];
+    let threads = if n >= PARALLEL_SCAN {
+        std::thread::available_parallelism().map_or(1, |t| t.get()).min(8)
+    } else {
+        1
+    };
+    let per = n.div_ceil(threads).max(1);
+    // Each part's own k best fast scores: the overall k-th best is among them.
+    let mut tops: Vec<f32> = Vec::new();
+    std::thread::scope(|sc| {
+        let parts: Vec<_> = fast
+            .chunks_mut(per)
+            .enumerate()
+            .map(|(p, out)| {
+                let ok = &ok;
+                sc.spawn(move || {
+                    let start = p * per;
+                    for (j, o) in out.iter_mut().enumerate() {
+                        let i = start + j;
+                        if ok(i) {
+                            *o = embed::dot_fast(qemb, &idx.embs[i * dim..(i + 1) * dim]);
+                        }
+                    }
+                    let mut top: Vec<f32> = out.iter().copied().filter(|s| s.is_finite()).collect();
+                    if top.len() > k && k > 0 {
+                        top.select_nth_unstable_by(k - 1, |a, b| b.total_cmp(a));
+                    }
+                    top.truncate(k);
+                    top
+                })
+            })
+            .collect();
+        for p in parts {
+            tops.extend(p.join().expect("scan thread"));
+        }
+    });
+    let id_of = |i: usize| idx.docs[i].mem.id;
+    if tops.is_empty() || k == 0 {
+        return Vec::new();
+    }
+    tops.sort_by(|a, b| b.total_cmp(a));
+    let kth = tops[(k - 1).min(tops.len() - 1)];
+    let qnorm = embed::dot(qemb, qemb).sqrt();
+    let err = 2.0 * embed::dot_error(dim) * qnorm * idx.max_norm;
+    let close: Vec<(usize, f32)> = fast
+        .iter()
+        .enumerate()
+        .filter(|&(_, &f)| f >= kth - 2.0 * err)
+        .map(|(i, _)| (i, embed::dot(qemb, &idx.embs[i * dim..(i + 1) * dim])))
+        .collect();
+    best(close, k, id_of)
 }
 
 /// The `k` best (document, score) pairs, best first; equal scores go to the
@@ -1483,6 +1823,112 @@ mod tests {
                 .collect();
         n.sort();
         assert_eq!(n, ["aur"]);
+    }
+
+    fn ranked(e: &mut Engine, q: &str) -> Vec<(i64, String)> {
+        let p = e.params;
+        let mut c = e.candidates(&["d"], q).unwrap();
+        c.sort_by(|a, b| first_stage(&p, b).total_cmp(&first_stage(&p, a)).then(a.id.cmp(&b.id)));
+        c.iter().map(|c| (c.id, format!("{:.6} {:.6} {:.6}", c.cos, c.soft, c.bm25))).collect()
+    }
+
+    #[test]
+    fn snapshots_load_and_catch_up_to_the_same_index() {
+        let dir = std::env::temp_dir().join(format!("hippo-snap-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("m.db");
+        let facts = [
+            "The atlas API listens on port 8080",
+            "User prefers pnpm over npm",
+            "We deploy the shop to Fly.io from main",
+            "User's editor is Helix",
+            "Staging database is Postgres 16 on Neon",
+            "The blog is hosted on Netlify",
+        ];
+        let open = |min: usize| {
+            let mut e = Engine::open(&path, Some(Arc::new(Bow))).unwrap();
+            e.snapshot_min = min;
+            e
+        };
+        let mut writer = open(usize::MAX);
+        let mut ids = Vec::new();
+        for (i, f) in facts.iter().cycle().take(60).enumerate() {
+            ids.push(writer.remember("d", &format!("{f} (note {i})"), None, &[], None).unwrap().id);
+        }
+        let file = snapshot::path(&path, "d");
+        let queries = ["which port does atlas use", "package manager", "where is the blog hosted", "editor"];
+        // First load builds from SQLite and saves a snapshot; the next loads from it.
+        let mut a = open(1);
+        let built: Vec<_> = queries.iter().map(|q| ranked(&mut a, q)).collect();
+        assert!(file.is_file() && open(1).read_snapshot("d").is_some());
+        let mut b = open(1);
+        assert_eq!(queries.iter().map(|q| ranked(&mut b, q)).collect::<Vec<_>>(), built);
+        // Changes after the snapshot: new, forgotten and superseded memories.
+        writer.remember("d", "The atlas API moved to port 9090", None, &[], Some(ids[0])).unwrap();
+        writer.forget(ids[1]).unwrap();
+        writer.remember("d", "User switched from pnpm to bun", Some("user.pm"), &[], None).unwrap();
+        let mut fresh = open(usize::MAX);
+        let want: Vec<_> = queries.iter().map(|q| ranked(&mut fresh, q)).collect();
+        assert_ne!(want, built);
+        // A live index catches up, and so does a new one loaded from the old snapshot.
+        assert_eq!(queries.iter().map(|q| ranked(&mut b, q)).collect::<Vec<_>>(), want);
+        let mut c = open(1);
+        assert_eq!(queries.iter().map(|q| ranked(&mut c, q)).collect::<Vec<_>>(), want);
+        // A damaged snapshot is ignored.
+        let bytes = std::fs::read(&file).unwrap();
+        std::fs::write(&file, &bytes[..bytes.len() / 2]).unwrap();
+        let mut d = open(usize::MAX);
+        assert_eq!(queries.iter().map(|q| ranked(&mut d, q)).collect::<Vec<_>>(), want);
+        // So is one newer than the database (restored from a backup).
+        std::fs::write(&file, &bytes).unwrap();
+        writer.conn.execute("UPDATE sqlite_sequence SET seq = 1 WHERE name = 'memories'", []).unwrap();
+        assert!(open(usize::MAX).read_snapshot("d").is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn fast_scan_picks_exactly_what_a_plain_scan_would() {
+        // Pseudo-random unit vectors, with exact duplicates and near-ties,
+        // across the parallel threshold.
+        let mut seed = 42u64;
+        let mut rnd = || {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            ((seed >> 33) as f32 / (1u64 << 31) as f32) - 0.5
+        };
+        let unit = |v: Vec<f32>| {
+            let n = embed::dot(&v, &v).sqrt();
+            v.into_iter().map(|x| x / n).collect::<Vec<f32>>()
+        };
+        let mut idx = NsIndex::default();
+        let mut prev: Vec<f32> = Vec::new();
+        for id in 0..(PARALLEL_SCAN as i64 + 5000) {
+            let v = if id % 97 == 0 && !prev.is_empty() {
+                prev.clone()
+            } else if id % 89 == 0 && !prev.is_empty() {
+                unit(prev.iter().map(|x| x + 1e-7 * rnd()).collect())
+            } else {
+                unit((0..48).map(|_| rnd()).collect())
+            };
+            prev = v.clone();
+            let mem = Memory { id, text: String::new(), key: None, tags: vec![], created_at: id };
+            idx.insert(mem, v, false);
+        }
+        for id in (0..2000).step_by(7) {
+            idx.remove(id);
+        }
+        let id_of = |i: usize| idx.docs[i].mem.id;
+        for t in 0..20 {
+            let q =
+                if t % 2 == 0 { idx.emb(5000 + t).to_vec() } else { unit((0..48).map(|_| rnd()).collect()) };
+            let keep = |m: &Memory| m.created_at % 3 != 0 || t % 4 == 0;
+            for k in [1, 10, 50] {
+                let plain: Vec<(usize, f32)> = (0..idx.docs.len())
+                    .filter(|&i| idx.docs[i].alive && keep(&idx.docs[i].mem))
+                    .map(|i| (i, embed::dot(&q, idx.emb(i))))
+                    .collect();
+                assert_eq!(nearest(&idx, &q, k, &keep), best(plain, k, id_of), "query {t}, k {k}");
+            }
+        }
     }
 
     #[test]

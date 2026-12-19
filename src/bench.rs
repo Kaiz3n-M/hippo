@@ -699,3 +699,29 @@ fn time_aware(engine: &mut Engine, queries: &[DQuery], prepared: &[Prepared]) ->
     }
     Ok(())
 }
+
+/// `hippo scale-bench`: how long the index of `scope` takes to load, and
+/// recall latency over the queries in `file`, on the real database.
+pub fn scale(engine: &mut Engine, scope: &[&str], file: &std::path::Path) -> Result<()> {
+    let text = std::fs::read_to_string(file).with_context(|| format!("reading {}", file.display()))?;
+    let queries: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+    let t = Instant::now();
+    let live = engine.load(scope)?;
+    let load = t.elapsed().as_secs_f64() * 1e3;
+    let mut ms: Vec<f64> = Vec::new();
+    let mut answered = 0;
+    for q in &queries {
+        let t = Instant::now();
+        answered += usize::from(!engine.recall(scope, q, 5)?.is_empty());
+        ms.push(t.elapsed().as_secs_f64() * 1e3);
+    }
+    ms.sort_by(f64::total_cmp);
+    let at = |p: f64| ms.get(((ms.len() as f64 - 1.0) * p).round() as usize).copied().unwrap_or(0.0);
+    println!(
+        "{live} memories · load {load:.0} ms · {} queries, {answered} answered · recall p50 {:.1} ms, p95 {:.1} ms",
+        ms.len(),
+        at(0.5),
+        at(0.95)
+    );
+    Ok(())
+}

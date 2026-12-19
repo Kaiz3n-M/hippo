@@ -85,6 +85,30 @@ pub fn dot(a: &[f32], b: &[f32]) -> f32 {
     a.iter().zip(b).map(|(x, y)| x * y).sum()
 }
 
+/// `dot` with sixteen running sums, which the compiler turns into SIMD:
+/// several times faster, but rounded differently, by at most
+/// `dot_error(len) · |a| · |b|` away from the exact product (and so from `dot`).
+pub fn dot_fast(a: &[f32], b: &[f32]) -> f32 {
+    let (ca, ra) = a.as_chunks::<16>();
+    let (cb, rb) = b.as_chunks::<16>();
+    let mut acc = [0.0f32; 16];
+    for (x, y) in ca.iter().zip(cb) {
+        for i in 0..16 {
+            acc[i] += x[i] * y[i];
+        }
+    }
+    acc.iter().sum::<f32>() + ra.iter().zip(rb).map(|(x, y)| x * y).sum::<f32>()
+}
+
+/// Bound on the relative rounding error of a float32 dot product of `len`
+/// terms, summed in any order: `len · ε / (1 - len · ε)` (Higham), with
+/// room to spare.
+pub fn dot_error(len: usize) -> f32 {
+    let u = f32::EPSILON;
+    let g = (len as f32 + 2.0) * u;
+    2.0 * g / (1.0 - g)
+}
+
 pub fn to_blob(v: &[f32]) -> Vec<u8> {
     v.iter().flat_map(|x| x.to_le_bytes()).collect()
 }
