@@ -134,7 +134,8 @@ fn personal_and_other_project_memories_are_never_shared() {
     }
     assert!(!file.contains("superseded_by"), "{file}");
     let _ = fine;
-    std::fs::remove_dir_all(&dir).unwrap();
+    // Best effort: Windows cannot delete the database while it is open.
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 // ---- Two clones of one repository, through a bare remote and real git ----
@@ -348,7 +349,8 @@ fn two_clones_converge_through_git() {
             && texts.contains(&"Staging DB listens on port 5433")
     );
     assert_eq!(rb[0].first().map(String::as_str), Some("We deploy to Railway from main"));
-    std::fs::remove_dir_all(&root).unwrap();
+    // Best effort: Windows cannot delete the database while it is open.
+    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[test]
@@ -385,5 +387,6 @@ fn unshare_removes_for_the_team_and_keeps_your_copy() {
     b.pull();
     sync(&mut b.e, NS, &b.dir).unwrap();
     assert_eq!(b.view(&[]).0.len(), 1);
-    std::fs::remove_dir_all(&root).unwrap();
+    // Best effort: Windows cannot delete the database while it is open.
+    let _ = std::fs::remove_dir_all(&root);
 }
