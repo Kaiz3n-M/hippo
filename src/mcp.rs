@@ -10,6 +10,9 @@ use rmcp::{ErrorData as McpError, ServerHandler, schemars, tool, tool_handler, t
 use serde::Deserialize;
 use std::sync::{Arc, Mutex};
 
+/// Namespace for facts about the user that hold in every project.
+pub const GLOBAL: &str = "global";
+
 #[derive(Clone)]
 pub struct Hippo {
     engine: Arc<Mutex<Engine>>,
@@ -27,7 +30,10 @@ pub struct RememberArgs {
     /// Optional id of a memory this one corrects or replaces.
     pub replaces: Option<i64>,
     pub tags: Option<Vec<String>>,
-    /// Defaults to the server's namespace.
+    /// "project" (default): about the current project. "global": about the user
+    /// and true everywhere (preferences, personal facts, ways of working).
+    pub scope: Option<String>,
+    /// Explicit namespace; overrides scope.
     pub namespace: Option<String>,
 }
 
@@ -124,12 +130,25 @@ impl Hippo {
         n.filter(|s| !s.trim().is_empty()).unwrap_or_else(|| self.namespace.clone())
     }
 
+    /// Where recall looks: an explicit namespace, or this project plus global.
+    fn search_scope(&self, n: Option<String>) -> Vec<String> {
+        match n.filter(|s| !s.trim().is_empty()) {
+            Some(n) => vec![n],
+            None if self.namespace == GLOBAL => vec![GLOBAL.to_string()],
+            None => vec![self.namespace.clone(), GLOBAL.to_string()],
+        }
+    }
+
     #[tool(
         description = "Save one durable fact for later sessions (a preference, decision, project detail). \
         Use `key` for facts that change over time (e.g. user.city) so the new value replaces the old one."
     )]
     async fn remember(&self, Parameters(a): Parameters<RememberArgs>) -> Result<CallToolResult, McpError> {
-        let ns = self.ns(a.namespace);
+        let ns = match (a.namespace, a.scope.as_deref()) {
+            (Some(n), _) if !n.trim().is_empty() => n,
+            (_, Some("global")) => GLOBAL.to_string(),
+            _ => self.namespace.clone(),
+        };
         let mut e = self.engine.lock().map_err(err)?;
         let o = e
             .remember(&ns, &a.text, a.key.as_deref(), &a.tags.unwrap_or_default(), a.replaces)
@@ -154,9 +173,10 @@ impl Hippo {
     #[tool(description = "Look up stored memories relevant to a question. Returns 'no memory' when nothing \
         relevant is stored: then answer without memory rather than guessing.")]
     async fn recall(&self, Parameters(a): Parameters<RecallArgs>) -> Result<CallToolResult, McpError> {
-        let ns = self.ns(a.namespace);
+        let scope = self.search_scope(a.namespace);
+        let nss: Vec<&str> = scope.iter().map(String::as_str).collect();
         let k = a.k.unwrap_or(5).clamp(1, 50);
-        let hits = self.engine.lock().map_err(err)?.recall(&ns, &a.query, k).map_err(err)?;
+        let hits = self.engine.lock().map_err(err)?.recall(&nss, &a.query, k).map_err(err)?;
         ok(render_hits(&hits, a.budget.unwrap_or(300)))
     }
 
@@ -197,9 +217,11 @@ impl ServerHandler for Hippo {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
             .with_server_info(Implementation::new("hippo", env!("CARGO_PKG_VERSION")))
             .with_instructions(
-                "Long-term memory. Call recall before answering questions that may depend on the user, \
-                 their projects or earlier sessions. Call remember for durable facts worth keeping; \
-                 use key for facts that change.",
+                "Long-term memory across sessions. Call recall before answering anything that may \
+                 depend on the user, this project or earlier sessions; it searches this project and the \
+                 user's global memories. Call remember for durable facts worth keeping: scope \"global\" \
+                 for facts about the user that hold everywhere (preferences, ways of working), the \
+                 default project scope otherwise. Use key for facts that change.",
             )
     }
 }

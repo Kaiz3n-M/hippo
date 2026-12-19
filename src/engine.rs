@@ -407,17 +407,24 @@ impl Engine {
     }
 
     /// Every plausible match with its raw score components, unordered.
-    pub fn candidates(&mut self, ns: &str, query: &str) -> Result<Vec<Candidate>> {
+    pub fn candidates(&mut self, nss: &[&str], query: &str) -> Result<Vec<Candidate>> {
         let q = self.query(query);
         let p = self.params;
         let reranker = if self.embedder.is_some() { self.reranker.clone() } else { None };
-        let idx = self.index(ns)?;
-        let mut cands = score_candidates(idx, &q, 50);
+        for ns in nss {
+            self.index(ns)?;
+        }
+        let mut cands: Vec<Candidate> = Vec::new();
+        for ns in nss {
+            if let Some(idx) = self.indexes.get(*ns) {
+                cands.extend(score_candidates(idx, &q, 50));
+            }
+        }
         if let Some(r) = reranker {
             cands.sort_by(|a, b| first_stage(&p, b).total_cmp(&first_stage(&p, a)));
             let n = p.rerank_n.min(cands.len());
             let texts: Vec<&str> =
-                cands[..n].iter().filter_map(|c| idx.get(c.id)).map(|d| d.mem.text.as_str()).collect();
+                cands[..n].iter().filter_map(|c| self.doc(c.id)).map(|d| d.mem.text.as_str()).collect();
             let logits = r.score(query, &texts)?;
             for (c, l) in cands.iter_mut().zip(logits) {
                 c.rr = Some(l);
@@ -426,14 +433,19 @@ impl Engine {
         Ok(cands)
     }
 
+    /// A live memory from any loaded namespace.
+    fn doc(&self, id: i64) -> Option<&Doc> {
+        self.indexes.values().find_map(|idx| idx.get(id))
+    }
+
     pub fn threshold(&self) -> f32 {
         threshold_for(&self.params, self.scorer())
     }
 
     /// Up to `k` memories that answer `query`, or none when nothing clears
     /// the abstention threshold.
-    pub fn recall(&mut self, ns: &str, query: &str, k: usize) -> Result<Vec<Hit>> {
-        let mut cands = self.candidates(ns, query)?;
+    pub fn recall(&mut self, nss: &[&str], query: &str, k: usize) -> Result<Vec<Hit>> {
+        let mut cands = self.candidates(nss, query)?;
         let p = self.params;
         let scorer = self.scorer();
         let tau = self.threshold();
@@ -445,14 +457,13 @@ impl Engine {
         if top < tau {
             return Ok(vec![]);
         }
-        let idx = self.index(ns)?;
         let mut docs: Vec<(f32, &Doc)> = scored
             .into_iter()
             // The threshold decides whether to answer at all; once it is met,
             // runners-up close to the best one come along.
             .take_while(|(s, _)| *s >= top - margin_for(&p, scorer))
             .take(k)
-            .filter_map(|(score, id)| idx.get(id).map(|d| (score, d)))
+            .filter_map(|(score, id)| self.doc(id).map(|d| (score, d)))
             .collect();
         // Two results saying nearly the same thing are most likely an old and
         // a new version of one fact: put the newer first.
@@ -755,9 +766,10 @@ mod tests {
         let mut e = Engine::in_memory(Some(Arc::new(Bow))).unwrap();
         e.params.tau = 0.0;
         e.params.margin = 10.0;
-        e.remember("d", "The atlas API listens on port 8080", None, &[], None).unwrap();
-        let new = e.remember("d", "The atlas API now listens on port 9090", None, &[], None).unwrap();
-        let hits = e.recall("d", "atlas api port", 5).unwrap();
+        e.remember("d", "The atlas staging API listens on internal port 8080", None, &[], None).unwrap();
+        let new =
+            e.remember("d", "The atlas staging API listens on internal port 9090", None, &[], None).unwrap();
+        let hits = e.recall(&["d"], "atlas api port", 5).unwrap();
         assert_eq!(hits.len(), 2);
         assert_eq!(hits[0].memory.id, new.id);
     }
@@ -771,7 +783,7 @@ mod tests {
         }
         let mut e = Engine::open(&path, Some(Arc::new(Bow))).unwrap();
         e.params.tau = 0.0;
-        assert_eq!(e.recall("d", "tesla", 3).unwrap().len(), 1);
+        assert_eq!(e.recall(&["d"], "tesla", 3).unwrap().len(), 1);
         let n: i64 = e
             .conn
             .query_row("SELECT COUNT(*) FROM memories WHERE model = 'bow-test'", [], |r| r.get(0))
@@ -785,7 +797,7 @@ mod tests {
         let mut e = eng();
         e.remember("d", "The atlas API listens on port 8080", None, &[], None).unwrap();
         e.remember("d", "User prefers oat milk in coffee", None, &[], None).unwrap();
-        let hits = e.recall("d", "which port does atlas api use", 3).unwrap();
+        let hits = e.recall(&["d"], "which port does atlas api use", 3).unwrap();
         assert_eq!(hits.len(), 1);
         assert!(hits[0].memory.text.contains("8080"));
     }
@@ -794,7 +806,7 @@ mod tests {
     fn abstains_when_nothing_matches() {
         let mut e = eng();
         e.remember("d", "User prefers oat milk in coffee", None, &[], None).unwrap();
-        assert!(e.recall("d", "what is the staging database password", 3).unwrap().is_empty());
+        assert!(e.recall(&["d"], "what is the staging database password", 3).unwrap().is_empty());
     }
 
     #[test]
@@ -817,10 +829,23 @@ mod tests {
     }
 
     #[test]
+    fn recall_searches_several_namespaces() {
+        let mut e = Engine::in_memory(None).unwrap();
+        e.remember("global", "User prefers pnpm over npm", None, &[], None).unwrap();
+        e.remember("shop", "The shop deploys to Fly.io from the main branch", None, &[], None).unwrap();
+        e.remember("blog", "The blog is hosted on Netlify", None, &[], None).unwrap();
+        let hits = e.recall(&["shop", "global"], "pnpm or npm", 5).unwrap();
+        assert!(hits[0].memory.text.contains("pnpm"));
+        let hits = e.recall(&["shop", "global"], "deploys Fly.io", 5).unwrap();
+        assert!(hits[0].memory.text.contains("Fly.io"));
+        assert!(e.recall(&["shop", "global"], "Netlify hosted blog", 5).unwrap().is_empty());
+    }
+
+    #[test]
     fn namespaces_are_isolated() {
         let mut e = eng();
         e.remember("a", "Deploy with make ship", None, &[], None).unwrap();
-        assert!(e.recall("b", "how do I deploy", 3).unwrap().is_empty());
+        assert!(e.recall(&["b"], "how do I deploy", 3).unwrap().is_empty());
     }
 
     #[test]
@@ -828,6 +853,6 @@ mod tests {
         let mut e = eng();
         let a = e.remember("d", "The atlas API listens on port 8080", None, &[], None).unwrap();
         assert!(e.forget(a.id).unwrap());
-        assert!(e.recall("d", "atlas api port", 3).unwrap().is_empty());
+        assert!(e.recall(&["d"], "atlas api port", 3).unwrap().is_empty());
     }
 }

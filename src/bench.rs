@@ -403,7 +403,7 @@ pub fn run(path: &str, mut engine: Engine, do_sweep: bool, show_failures: bool) 
     let mut lat = Vec::new();
     for q in &data.queries {
         let t = Instant::now();
-        let cands = engine.candidates(&q.namespace, &q.q)?;
+        let cands = engine.candidates(&[&q.namespace], &q.q)?;
         lat.push(t.elapsed().as_secs_f64() * 1e3);
         let expected = q.expected.iter().filter_map(|e| ids.get(e).copied()).collect();
         prepared.push(Prepared { q: q.q.clone(), kind: q.kind.clone(), expected, cands });
@@ -502,7 +502,7 @@ pub fn run(path: &str, mut engine: Engine, do_sweep: bool, show_failures: bool) 
     let mut dump = Vec::new();
     let (mut delivered, mut answerable, mut n_hits) = (0u32, 0u32, 0usize);
     for (q, pq) in data.queries.iter().zip(&prepared) {
-        let hits = engine.recall(&q.namespace, &q.q, 5)?;
+        let hits = engine.recall(&[&q.namespace], &q.q, 5)?;
         if !pq.expected.is_empty() {
             answerable += 1;
             delivered += u32::from(hits.iter().any(|h| pq.expected.contains(&h.memory.id)));

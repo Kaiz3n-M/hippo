@@ -37,8 +37,9 @@ struct Cli {
     /// lower answers more, higher stays silent more).
     #[arg(long, env = "HIPPO_THRESHOLD", global = true, allow_negative_numbers = true)]
     threshold: Option<f32>,
-    /// Namespace used when a call names none (e.g. one per project).
-    #[arg(long, short, env = "HIPPO_NAMESPACE", default_value = "default", global = true)]
+    /// Project namespace. "auto" (default) uses the name of the enclosing git
+    /// repository, or "default" outside one. Recall also searches "global".
+    #[arg(long, short, env = "HIPPO_NAMESPACE", default_value = "auto", global = true)]
     namespace: String,
     #[command(subcommand)]
     cmd: Cmd,
@@ -53,6 +54,9 @@ enum Cmd {
         text: String,
         #[arg(long)]
         key: Option<String>,
+        /// Store in the global scope (facts about you that hold in every project).
+        #[arg(long)]
+        global: bool,
         #[arg(long)]
         replaces: Option<i64>,
     },
@@ -119,6 +123,19 @@ fn load_reranker(cli: &Cli) -> Option<Arc<Reranker>> {
     }
 }
 
+/// The project namespace: explicit, or the enclosing git repository's name.
+fn resolve_namespace(n: &str) -> String {
+    if n != "auto" {
+        return n.to_string();
+    }
+    let cwd = std::env::current_dir().unwrap_or_default();
+    cwd.ancestors()
+        .find(|d| d.join(".git").exists())
+        .and_then(|d| d.file_name())
+        .map(|f| f.to_string_lossy().to_lowercase())
+        .unwrap_or_else(|| "default".to_string())
+}
+
 /// ~/.hippo, or $HIPPO_HOME.
 fn home() -> PathBuf {
     std::env::var_os("HIPPO_HOME")
@@ -141,14 +158,16 @@ async fn main() -> Result<()> {
     }
     let mut engine =
         Engine::open(&db_path(&cli), embedder)?.with_reranker(reranker).with_threshold(cli.threshold);
-    let ns = cli.namespace.clone();
+    let ns = resolve_namespace(&cli.namespace);
+    let scope: Vec<&str> = if ns == mcp::GLOBAL { vec![mcp::GLOBAL] } else { vec![ns.as_str(), mcp::GLOBAL] };
     match cli.cmd {
         Cmd::Serve => {
             let service = mcp::Hippo::new(engine, ns).serve(rmcp::transport::stdio()).await?;
             service.waiting().await?;
         }
-        Cmd::Remember { text, key, replaces } => {
-            let o = engine.remember(&ns, &text, key.as_deref(), &[], replaces)?;
+        Cmd::Remember { text, key, global, replaces } => {
+            let target = if global { mcp::GLOBAL } else { ns.as_str() };
+            let o = engine.remember(target, &text, key.as_deref(), &[], replaces)?;
             match o.duplicate_of {
                 Some(d) => println!("already known as #{d}"),
                 None => println!(
@@ -167,7 +186,7 @@ async fn main() -> Result<()> {
         }
         Cmd::Recall { query, k, scores, explain } => {
             if explain {
-                let mut c = engine.candidates(&ns, &query)?;
+                let mut c = engine.candidates(&scope, &query)?;
                 let p = engine.params;
                 let sc = engine.scorer();
                 c.sort_by(|a, b| engine::score_as(&p, sc, b).total_cmp(&engine::score_as(&p, sc, a)));
@@ -189,7 +208,7 @@ async fn main() -> Result<()> {
                 }
                 return Ok(());
             }
-            let hits = engine.recall(&ns, &query, k)?;
+            let hits = engine.recall(&scope, &query, k)?;
             if hits.is_empty() {
                 println!("no memory");
             }
