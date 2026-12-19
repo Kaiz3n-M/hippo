@@ -17,6 +17,7 @@ The same binary is the MCP server, the hook runner and a CLI. Run
 | `hippo doctor` | check the database, models, project detection and each agent's setup |
 | `hippo ui` | browse, search, edit and delete memories in a local web page |
 | `hippo export` / `hippo import` | JSON Lines backup and restore |
+| `hippo team init\|share\|unshare\|sync\|status` | share project memories with your team through git (see [below](#sharing-with-a-team)) |
 | `hippo setup <agent>` | connect an agent (see [agents.md](agents.md)) |
 | `hippo hook <event>` | run as an agent hook (installed by `setup`) |
 | `hippo bench` | evaluate retrieval on a labelled dataset (see [benchmarks.md](benchmarks.md)) |
@@ -32,7 +33,7 @@ hippo -n global list
 
 | tool | what it does | reply |
 |---|---|---|
-| `remember(text, key?, replaces?, tags?, scope?, namespace?)` | Stores a fact in this project, or with `scope: "global"` in the user's global memory. A known `key` replaces the old value. Exact restatements are not stored twice. | `saved #42`, plus any near-duplicate memories so the agent can replace one |
+| `remember(text, key?, replaces?, tags?, scope?, namespace?, shared?)` | Stores a fact in this project, or with `scope: "global"` in the user's global memory. A known `key` replaces the old value. Exact restatements are not stored twice. `shared: true` also writes it to the repository's team file, if it has one. | `saved #42`, plus any near-duplicate memories so the agent can replace one |
 | `recall(query, k?, budget?, namespace?)` | Up to `k` relevant memories from this project and global memory, within an approximate token budget | one line per memory, or `no memory` |
 | `forget(id? \| key?, namespace?)` | Deletes a memory, or a key with its history | `forgot #42` |
 | `list(limit?, key_prefix?, namespace?)` | Most recent memories | one line per memory |
@@ -50,6 +51,68 @@ hippo import ~/memory.jsonl              # the reference MCP memory server's kno
 Each observation becomes a memory ("John_Smith: Speaks fluent Spanish"), and
 each relation becomes a sentence ("John_Smith works at Anthropic"). They go to
 your global memory unless you pass `--into <namespace>`.
+
+## Sharing with a team
+
+Project memories can be shared with everyone who works on the repository,
+through a file the team commits: `.hippo/memories.jsonl`. There is no server
+and no account; git carries the file.
+
+```sh
+hippo team init               # opt in for this repository
+hippo team init --all         # share every memory of this project (lists them; confirm with --yes)
+hippo remember --share "Staging DB listens on port 5433"
+hippo team share 42 43        # share memories you already have
+hippo team unshare 42         # remove it from the file; your copy stays, as yours only
+hippo team sync               # write and read now (hooks and the MCP server do it on their own)
+hippo team status             # what this repository shares
+git add .hippo && git commit -m "Share project memory"
+```
+
+**What is shared.** Only memories you mark: `--share`, `hippo team share`, a
+Share button in `hippo ui`, or `remember(…, shared: true)` from an agent. With
+`init --all`, every memory of the project is, including later ones; `init
+--all` lists what it would write and writes nothing until you add `--yes`.
+Replacing a shared memory (a new value under its key, `replaces`, an edit in
+`hippo ui`) shares the new version, and forgetting one removes it for
+everyone. Never written: personal (`global`) memories, memories of other
+projects, and text that looks like a credential (cloud and API keys, tokens,
+private keys, `password=…`, URLs with a password, long random strings). These
+are refused even when asked for.
+
+**How teammates get them.** When a hook runs, or the MCP server answers, in a
+repository with a team file, hippo checks whether the file changed since it
+last looked (a hash of a small file) and if so reads it into the project's
+namespace. Nobody needs to run anything after `git pull`. Each memory keeps
+its original date. A teammate's memory under a key you also have replaces
+yours, unless yours is newer.
+
+**The file.** One memory per line, sorted by an id that starts with the
+memory's time, so new memories are added at the end:
+
+```
+{"id":"6b26ecaa-2a178561e040","at":1797713066,"key":"deploy.target","text":"We deploy to Fly.io from main","superseded_by":"6b26f286-21899bf7ff9a"}
+{"id":"6b26ecb4-cc989219512f","deleted":true}
+{"id":"6b26f09c-262c27f84a2b","at":1797714076,"text":"Run migrations with make migrate"}
+{"id":"6b26f286-21899bf7ff9a","at":1797714566,"key":"deploy.target","text":"We deploy to Railway from main"}
+```
+
+- Nothing in it depends on the machine: no local ids, paths, vectors or
+  namespace names, and whitespace is normalised, so every clone writes the
+  same bytes for the same memories.
+- A line never changes except to end: a replaced memory gets
+  `superseded_by`, a forgotten one becomes `{"id":…,"deleted":true}` (its text
+  leaves the file, though not git history). If a merge keeps two versions of
+  a line, the more final one wins.
+- `hippo team init` also writes `.hippo/.gitattributes` with
+  `memories.jsonl merge=union`, so git keeps both sides when two people add
+  memories at once. If a host that ignores merge drivers leaves conflict
+  markers in the file anyway, hippo reads both sides and the next sync
+  writes it back in order: commit that.
+- Two people setting the same key at once: the later memory wins on every
+  clone (on a tie, the larger id). The same sentence shared twice keeps the
+  first.
+- Edit memories with hippo, not in the file: a line's id is tied to its text.
 
 ## Sharing one server over HTTP
 

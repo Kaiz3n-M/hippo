@@ -1393,6 +1393,23 @@ impl Engine {
         Ok(())
     }
 
+    /// The database, for team sync's own tables (`team.rs`).
+    pub(crate) fn conn(&self) -> &Connection {
+        &self.conn
+    }
+
+    /// Mark live memory `id` as replaced by `by`, as a keyed update would.
+    pub(crate) fn supersede(&mut self, ns: &str, id: i64, by: i64) -> Result<bool> {
+        let n = self.conn.execute(
+            "UPDATE memories SET superseded_by = ?1 WHERE id = ?2 AND superseded_by IS NULL",
+            params![by, id],
+        )?;
+        if let Some(idx) = self.indexes.get_mut(ns) {
+            idx.remove(id);
+        }
+        Ok(n > 0)
+    }
+
     /// Proposed merges among the live memories of `nss`, and between each
     /// project namespace in it and `global` (see `tidy`). Changes nothing.
     pub fn tidy(&mut self, nss: &[&str], global: &str) -> Result<Vec<TidyGroup>> {

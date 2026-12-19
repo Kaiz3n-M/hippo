@@ -109,7 +109,7 @@ function label(ns) { return ns === state.global ? "You (global)" : ns; }
 
 async function loadSpaces() {
   const s = await api("/api/state");
-  state.global = s.global; state.threshold = s.threshold;
+  state.global = s.global; state.threshold = s.threshold; state.teams = s.teams || [];
   $("meta").textContent = `scorer ${s.scorer.toLowerCase()} · threshold ${s.threshold.toFixed(2)}`;
   const spaces = s.namespaces.slice().sort((a, b) => (b.name === s.global) - (a.name === s.global) || a.name.localeCompare(b.name));
   if (!state.ns) state.ns = (spaces.find(x => x.name !== s.global) || spaces[0] || {}).name || s.global;
@@ -128,12 +128,13 @@ function card(m, extra, actions = true) {
   const info = el("div", { class: "info" },
     el("span", {}, `#${m.id}`), m.key ? el("span", { class: "chip" }, m.key) : null,
     ...m.tags.map(t => el("span", { class: "chip" }, "#" + t)),
+    m.shared ? el("span", { class: "chip", title: "Shared with the team through git" }, "team") : null,
     m.namespace !== state.ns ? el("span", {}, label(m.namespace)) : null, el("span", {}, m.date), extra || null);
   const text = el("div", { class: "text" }, m.text);
   const c = el("article", { class: "card" }, text, info);
   const del = el("button", { class: "btn danger", type: "button" }, "Delete");
   del.onclick = async () => {
-    if (del.dataset.armed) { await api("/api/forget", { id: m.id }); refresh(); return; }
+    if (del.dataset.armed) { await api("/api/forget", { id: m.id, ns: m.namespace }); refresh(); return; }
     del.dataset.armed = "1"; del.textContent = "Delete for good?";
     setTimeout(() => { delete del.dataset.armed; del.textContent = "Delete"; }, 4000);
   };
@@ -149,7 +150,18 @@ function card(m, extra, actions = true) {
     c.replaceChildren(ta, el("div", { class: "actions" }, save, cancel));
     ta.focus();
   };
-  if (actions) c.append(el("div", { class: "actions" }, edit, del));
+  let team = null;
+  if (actions && (state.teams || []).includes(m.namespace)) {
+    team = el("button", { class: "btn", type: "button", title: m.shared
+      ? "Remove it from the repository's .hippo/memories.jsonl; your copy stays"
+      : "Write it to the repository's .hippo/memories.jsonl, which teammates get through git" },
+      m.shared ? "Unshare" : "Share with team");
+    team.onclick = async () => {
+      try { await api("/api/share", { id: m.id, ns: m.namespace, share: !m.shared }); refresh(); }
+      catch (e) { c.append(el("div", { class: "err" }, e.message)); }
+    };
+  }
+  if (actions) c.append(el("div", { class: "actions" }, edit, team, del));
   return c;
 }
 

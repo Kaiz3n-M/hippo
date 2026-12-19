@@ -115,7 +115,7 @@ models that score text and never generate any: a static embedding model and a
 
 | tool | what it does |
 |---|---|
-| `remember(text, key?, scope?, …)` | store a fact in this project, or with `scope: "global"` in your personal memory |
+| `remember(text, key?, scope?, shared?, …)` | store a fact in this project, or with `scope: "global"` in your personal memory; `shared: true` also shares it with the team |
 | `recall(query, k?, budget?, …)` | the relevant memories from this project and your personal memory, or `no memory` |
 | `forget(id \| key)` | delete a memory, or a key with its history |
 | `list(limit?, key_prefix?)` | most recent memories |
@@ -143,6 +143,29 @@ nothing is deleted, and `--undo` restores. See [docs/cli.md](docs/cli.md#tidy).
 More: [the recall pipeline](docs/how-it-works.md), questions about time
 ("what did we decide last week?"), the developer-tool glossary, and
 [backup, import and HTTP serving](docs/cli.md).
+
+## Sharing project memory with a team
+
+Decisions and gotchas ("we chose Postgres over Mongo because…", "deploy with
+`make release`, never from a laptop") are worth more when the whole team's
+agents know them. hippo shares them through git, with no server:
+
+```sh
+hippo team init                                   # once per repository: creates .hippo/memories.jsonl
+hippo remember --share "Deploys go through make release, never from a laptop"
+hippo team share 42                               # share a memory you already have
+git add .hippo && git commit -m "Share project memory"
+```
+
+Teammates get the memories with their next pull: the hooks and the MCP server
+read the file into their local store, and replacing or forgetting a shared
+memory is written back to it for the next commit. Only what you share goes
+in the file (or, with `hippo team init --all`, every memory of that project,
+after showing you the list). Personal (`global`) memories never do, and
+nor does text that looks like a password, token or key. The file is plain
+JSON Lines, one memory per line, that git merges without conflicts. Agents
+can share too, with `remember(…, shared: true)`. Details:
+[docs/cli.md](docs/cli.md#sharing-with-a-team).
 
 ## Supported agents
 

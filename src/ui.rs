@@ -6,6 +6,7 @@
 
 use crate::engine::{Engine, Memory, Scorer, TidyGroup, first_stage, score_as};
 use crate::mcp::{GLOBAL, date};
+use crate::team;
 use anyhow::Result;
 use axum::extract::{Query, Request, State};
 use axum::http::{StatusCode, header};
@@ -49,6 +50,7 @@ pub async fn serve(engine: Engine, port: u16, open: bool) -> Result<()> {
         .route("/api/search", get(search))
         .route("/api/forget", post(forget))
         .route("/api/edit", post(edit))
+        .route("/api/share", post(share))
         .route("/api/tidy", get(tidy))
         .route("/api/tidy/apply", post(tidy_apply))
         .route_layer(middleware::from_fn_with_state(app.clone(), require_token));
@@ -108,8 +110,10 @@ fn mem_json(m: &Memory, ns: &str) -> Value {
 
 async fn state(State(app): State<App>) -> Response {
     let e = app.engine.lock().unwrap();
+    let teams = team::repos(&e).unwrap_or_default();
     match e.stats() {
         Ok(s) => Json(json!({
+            "teams": teams,
             "namespaces": s.iter().map(|(n, live, old)| json!({"name": n, "live": live, "superseded": old})).collect::<Vec<_>>(),
             "scorer": format!("{:?}", e.scorer()),
             "threshold": e.threshold(),
@@ -127,8 +131,66 @@ struct ListQ {
 
 async fn list(State(app): State<App>, Query(q): Query<ListQ>) -> Response {
     let mut e = app.engine.lock().unwrap();
+    team_sync(&mut e, &q.ns);
+    let shared = team::shared_ids(&e, &q.ns).unwrap_or_default();
     match e.list(&q.ns, usize::MAX, None) {
-        Ok(v) => Json(v.iter().map(|m| mem_json(m, &q.ns)).collect::<Vec<_>>()).into_response(),
+        Ok(v) => Json(
+            v.iter()
+                .map(|m| {
+                    let mut j = mem_json(m, &q.ns);
+                    j["shared"] = json!(shared.contains(&m.id));
+                    j
+                })
+                .collect::<Vec<_>>(),
+        )
+        .into_response(),
+        Err(err) => fail(err),
+    }
+}
+
+/// Catch up with the team file of `ns`, if its repository shares one.
+fn team_sync(e: &mut Engine, ns: &str) {
+    if let Ok(Some(r)) = team::repo(e, ns)
+        && let Err(err) = team::maybe_sync(e, ns, &r.root)
+    {
+        eprintln!("hippo team: {err:#}");
+    }
+}
+
+#[derive(Deserialize)]
+struct ShareB {
+    id: i64,
+    ns: String,
+    share: bool,
+}
+
+/// Share a project memory with the team, or stop sharing it.
+async fn share(State(app): State<App>, Json(b): Json<ShareB>) -> Response {
+    let mut e = app.engine.lock().unwrap();
+    let root = match team::repo(&e, &b.ns) {
+        Ok(Some(r)) => r.root,
+        Ok(None) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                "this project does not share memories: run `hippo team init` in it",
+            )
+                .into_response();
+        }
+        Err(err) => return fail(err),
+    };
+    let marked = if b.share {
+        team::share(&mut e, &b.ns, &[b.id]).map(|_| ())
+    } else {
+        team::unshare(&mut e, &b.ns, &[b.id]).map(|_| ())
+    };
+    if let Err(err) = marked {
+        return (StatusCode::BAD_REQUEST, err.to_string()).into_response();
+    }
+    match team::sync(&mut e, &b.ns, &root) {
+        Ok(r) if b.share && !r.refused.is_empty() => {
+            (StatusCode::BAD_REQUEST, "not shared: it looks like it contains a secret").into_response()
+        }
+        Ok(r) => Json(json!({"summary": r.summary()})).into_response(),
         Err(err) => fail(err),
     }
 }
@@ -188,10 +250,16 @@ async fn search(State(app): State<App>, Query(q): Query<SearchQ>) -> Response {
 #[derive(Deserialize)]
 struct ForgetB {
     id: i64,
+    ns: Option<String>,
 }
 
 async fn forget(State(app): State<App>, Json(b): Json<ForgetB>) -> Response {
-    match app.engine.lock().unwrap().forget(b.id) {
+    let mut e = app.engine.lock().unwrap();
+    let r = e.forget(b.id);
+    if let Some(ns) = &b.ns {
+        team_sync(&mut e, ns);
+    }
+    match r {
         Ok(true) => Json(json!({"ok": true})).into_response(),
         Ok(false) => (StatusCode::NOT_FOUND, "no such memory").into_response(),
         Err(err) => fail(err),
@@ -213,7 +281,10 @@ async fn edit(State(app): State<App>, Json(b): Json<EditB>) -> Response {
         Err(err) => return fail(err),
     };
     let Some(old) = old else { return (StatusCode::NOT_FOUND, "no such memory").into_response() };
-    match e.remember(&b.ns, &b.text, old.key.as_deref(), &old.tags, Some(b.id)) {
+    let r = e.remember(&b.ns, &b.text, old.key.as_deref(), &old.tags, Some(b.id));
+    // An edit of a shared memory is shared too.
+    team_sync(&mut e, &b.ns);
+    match r {
         Ok(o) => Json(json!({"id": o.duplicate_of.unwrap_or(o.id)})).into_response(),
         Err(err) => (StatusCode::BAD_REQUEST, err.to_string()).into_response(),
     }

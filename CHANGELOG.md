@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- **Team memory through git.** `hippo team init` makes a repository share
+  project memories through `.hippo/memories.jsonl`, which the team commits.
+  Share with `hippo remember --share`, `hippo team share <id>`, the Share
+  button in `hippo ui`, or `remember(…, shared: true)` from an agent; `hippo
+  team init --all` shares every project memory after listing them. Clones pick
+  up the file when a hook runs or the MCP server answers, and replacing or
+  forgetting a shared memory is written back. The file is deterministic (stable
+  ids, sorted, no machine-specific fields) and built for git merges: lines are
+  appended, ended memories become tombstones, a union merge driver avoids
+  conflicts, and keyed facts settle the same way on every clone (latest
+  wins). Personal memories and text that looks like a credential are never
+  written. The local bookkeeping lives in two new tables; the memories table
+  is unchanged.
+
 ## 0.4.2
 
 - **Catching up is exact.** 0.4.1 brought indexes and snapshots up to date by

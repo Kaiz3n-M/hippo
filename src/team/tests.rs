@@ -1,0 +1,387 @@
+use super::*;
+use std::process::Command;
+
+const NS: &str = "shop";
+
+fn mem(text: &str, key: Option<&str>, at: i64) -> Memory {
+    Memory { id: 1, text: text.into(), key: key.map(str::to_string), tags: vec![], created_at: at }
+}
+
+#[test]
+fn lines_are_normalised_sorted_and_stable() {
+    let a = Entry::of(
+        &sid(&mem("We  deploy\tto Fly.io ", None, 1_700_000_100), 0),
+        &mem("We  deploy\tto Fly.io ", None, 1_700_000_100),
+    );
+    let b = Entry::of(
+        &sid(&mem("Use pnpm", Some("pm"), 1_700_000_000), 0),
+        &mem("Use pnpm", Some("pm"), 1_700_000_000),
+    );
+    assert_eq!(a.text.as_deref(), Some("We deploy to Fly.io"));
+    // The id is time first: older memories sort first.
+    assert!(b.id < a.id);
+    assert_eq!(
+        sid(&mem("We deploy to Fly.io", None, 1_700_000_100), 0),
+        a.id,
+        "whitespace does not change the id"
+    );
+    let mut m = BTreeMap::new();
+    m.insert(a.id.clone(), a.clone());
+    m.insert(b.id.clone(), b.clone());
+    let text = render(&m);
+    assert_eq!(
+        text.lines().next().unwrap(),
+        format!(r#"{{"id":"{}","at":1700000000,"key":"pm","text":"Use pnpm"}}"#, b.id)
+    );
+    let (back, skipped) = parse(&text);
+    assert_eq!((back, skipped), (m.clone(), 0));
+    assert_eq!(render(&parse(&text).0), text);
+}
+
+#[test]
+fn merged_versions_of_a_line_resolve_the_same_way_in_any_order() {
+    let live = r#"{"id":"1-a","at":1,"text":"Deploy via Fly"}"#;
+    let replaced = r#"{"id":"1-a","at":1,"text":"Deploy via Fly","superseded_by":"2-b"}"#;
+    let gone = r#"{"id":"1-a","deleted":true}"#;
+    let other = r#"{"id":"2-b","at":2,"text":"Deploy via Render"}"#;
+    let orders = [
+        vec![live, replaced, gone, other],
+        vec![gone, other, replaced, live],
+        vec!["<<<<<<< HEAD", replaced, "=======", live, gone, ">>>>>>> theirs", other],
+    ];
+    let outs: Vec<String> = orders.iter().map(|o| render(&parse(&o.join("\n")).0)).collect();
+    assert!(outs.iter().all(|o| o == &outs[0]), "{outs:?}");
+    assert!(outs[0].starts_with(r#"{"id":"1-a","deleted":true}"#));
+    // Superseded beats live.
+    let (m, _) = parse(&format!("{live}\n{replaced}\nnot json"));
+    assert_eq!(m["1-a"].superseded_by.as_deref(), Some("2-b"));
+    assert_eq!(parse(&format!("{live}\nnot json")).1, 1);
+}
+
+#[test]
+fn keys_settle_on_the_latest_value_and_ties_on_the_larger_id() {
+    let lines = [
+        r#"{"id":"1-a","at":10,"key":"deploy","text":"Fly"}"#,
+        r#"{"id":"1-b","at":30,"key":"deploy","text":"Render"}"#,
+        r#"{"id":"1-c","at":30,"key":"deploy","text":"Railway"}"#,
+        r#"{"id":"1-d","at":5,"text":"Same fact"}"#,
+        r#"{"id":"1-e","at":6,"text":"Same fact"}"#,
+    ];
+    let (mut m, _) = parse(&lines.join("\n"));
+    settle(&mut m);
+    assert!(m["1-c"].live());
+    assert_eq!(m["1-a"].superseded_by.as_deref(), Some("1-c"));
+    assert_eq!(m["1-b"].superseded_by.as_deref(), Some("1-c"));
+    assert!(m["1-d"].live());
+    assert_eq!(m["1-e"].superseded_by.as_deref(), Some("1-d"));
+}
+
+#[test]
+fn obvious_secrets_are_refused() {
+    for s in [
+        "The deploy key is AKIAIOSFODNN7EXAMPLE",
+        "CI uses ghp_abcdefghijklmnopqrstuvwxyz0123456789",
+        "OpenAI key sk-proj-abcdefghijklmnopqrstuvwx",
+        "Slack bot token xoxb-123456789012-abcdefghij",
+        "db at postgres://admin:hunter22@db.internal:5432/shop",
+        "set PASSWORD=hunter22 in .env",
+        "The staging password: Tr0ub4dor&3",
+        "-----BEGIN OPENSSH PRIVATE KEY----- b3BlbnNzaC1rZXk",
+        "session eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U",
+        "token aB3dE5fG7hI9jK1lM3nO5pQ7rS9tU1vW3xY5z",
+    ] {
+        assert!(secret_reason(s).is_some(), "{s}");
+    }
+    for s in [
+        "We deploy to Fly.io from main",
+        "The staging password lives in 1Password under 'shop staging'",
+        "Run sk-learn experiments in notebooks/",
+        "Commit 3f9a2c4e8b7d6a5f4e3d2c1b0a9f8e7d6c5b4a39 fixed the build",
+        "The API listens on port 8080; see https://docs.example.com/api",
+        "Token refresh happens every 15 minutes",
+    ] {
+        assert_eq!(secret_reason(s), None, "{s}");
+    }
+}
+
+#[test]
+fn personal_and_other_project_memories_are_never_shared() {
+    let dir = scratch("personal");
+    let mut e = Engine::open(&dir.join("db"), None).unwrap();
+    let g = e.remember(GLOBAL, "User prefers pnpm", None, &[], None).unwrap().id;
+    let other = e.remember("blog", "The blog builds with Zola", None, &[], None).unwrap().id;
+    let secret = e.remember(NS, "Prod DB password=hunter22!", None, &[], None).unwrap().id;
+    let fine = e.remember(NS, "Deploys go through Fly.io", None, &[], None).unwrap().id;
+    let tidy_target = e.remember(NS, "Use make test before pushing", None, &[], None).unwrap().id;
+    std::fs::create_dir_all(dir.join(".git")).unwrap();
+    assert!(share(&mut e, GLOBAL, &[g]).is_err());
+    assert!(share(&mut e, NS, &[g]).is_err());
+    assert!(share(&mut e, NS, &[other]).is_err());
+    assert!(share(&mut e, NS, &[secret]).unwrap_err().to_string().contains("password"));
+    // --all skips the secret on its own.
+    let r = init(&mut e, NS, &dir, true).unwrap();
+    assert_eq!(r.written.len(), 2);
+    // A shared memory that tidy merges into a personal one stays as it was.
+    let g2 = e.remember(GLOBAL, "Always run make test before pushing", None, &[], None).unwrap().id;
+    e.merge(g2, &[tidy_target]).unwrap();
+    sync(&mut e, NS, &dir).unwrap();
+    let file = std::fs::read_to_string(file_in(&dir)).unwrap();
+    assert!(file.contains("Deploys go through Fly.io") && file.contains("Use make test before pushing"));
+    for s in ["pnpm", "Zola", "hunter22", "Always run"] {
+        assert!(!file.contains(s), "{s} leaked:\n{file}");
+    }
+    assert!(!file.contains("superseded_by"), "{file}");
+    let _ = fine;
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+// ---- Two clones of one repository, through a bare remote and real git ----
+
+fn scratch(name: &str) -> PathBuf {
+    let d = std::env::temp_dir().join(format!("hippo-team-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    dunce::canonicalize(&d).unwrap()
+}
+
+/// git with no user or system configuration, so the test sees neither.
+fn git(dir: &Path, args: &[&str]) -> String {
+    let out = Command::new("git")
+        .args(["-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false"])
+        .args(["-c", "init.defaultBranch=main", "-c", "pull.rebase=false", "-c", "core.hooksPath=/dev/null"])
+        .args(args)
+        .current_dir(dir)
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_CONFIG_GLOBAL", if cfg!(windows) { "NUL" } else { "/dev/null" })
+        .output()
+        .expect("git runs");
+    assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+    String::from_utf8_lossy(&out.stdout).into_owned()
+}
+
+fn has_git() -> bool {
+    Command::new("git").arg("--version").output().is_ok_and(|o| o.status.success())
+}
+
+/// (key, text) of a live memory.
+type Live = (Option<String>, String);
+
+struct Checkout {
+    dir: PathBuf,
+    e: Engine,
+}
+
+impl Checkout {
+    fn new(root: &Path, name: &str) -> Self {
+        git(root, &["clone", "-q", "remote.git", name]);
+        let dir = root.join(name);
+        let e = Engine::open(&root.join(format!("{name}.db")), None).unwrap();
+        Checkout { dir, e }
+    }
+
+    /// Save at `at` seconds from now, so the scenario fixes the order of
+    /// events whatever the clock does while it runs.
+    fn remember(&mut self, text: &str, key: Option<&str>, at: i64) -> i64 {
+        let o = self.e.remember(NS, text, key, &[], None).unwrap();
+        self.e.set_created_at(NS, o.id, now() + at).unwrap();
+        o.id
+    }
+
+    fn share(&mut self, text: &str, key: Option<&str>, at: i64) -> i64 {
+        let id = self.remember(text, key, at);
+        share(&mut self.e, NS, &[id]).unwrap();
+        sync(&mut self.e, NS, &self.dir).unwrap();
+        id
+    }
+
+    fn id_of(&mut self, text: &str) -> i64 {
+        self.e.list(NS, usize::MAX, None).unwrap().into_iter().find(|m| m.text == text).unwrap().id
+    }
+
+    fn commit(&self, msg: &str) {
+        git(&self.dir, &["add", "-A"]);
+        if !git(&self.dir, &["status", "--porcelain"]).is_empty() {
+            git(&self.dir, &["commit", "-q", "-m", msg]);
+        }
+    }
+
+    fn pull(&self) {
+        git(&self.dir, &["pull", "-q", "--no-edit", "origin", "main"]);
+    }
+
+    fn push(&self) {
+        git(&self.dir, &["push", "-q", "origin", "HEAD:main"]);
+    }
+
+    fn file(&self) -> String {
+        std::fs::read_to_string(file_in(&self.dir)).unwrap_or_default()
+    }
+
+    /// What this clone's agent sees: live project memories and recall answers.
+    fn view(&mut self, queries: &[&str]) -> (Vec<Live>, Vec<Vec<String>>) {
+        let mut live: Vec<Live> =
+            self.e.list(NS, usize::MAX, None).unwrap().into_iter().map(|m| (m.key, m.text)).collect();
+        live.sort();
+        let answers = queries
+            .iter()
+            .map(|q| self.e.recall(&[NS], q, 5).unwrap().into_iter().map(|h| h.memory.text).collect())
+            .collect();
+        (live, answers)
+    }
+}
+
+#[test]
+fn two_clones_converge_through_git() {
+    if !has_git() {
+        eprintln!("git not found: skipping");
+        return;
+    }
+    let root = scratch("clones");
+    git(&root, &["init", "-q", "--bare", "remote.git"]);
+    let mut a = Checkout::new(&root, "a");
+    std::fs::write(a.dir.join("README"), "shop\n").unwrap();
+    // Alice opts in and shares a few project facts; her personal memory
+    // and an unshared project note stay hers.
+    init(&mut a.e, NS, &a.dir, false).unwrap();
+    a.share("We deploy to Fly.io from main", Some("deploy.target"), 1_000);
+    a.share("The API listens on port 8080", None, 1_010);
+    a.share("Payments go through Stripe, never PayPal", None, 1_020);
+    a.e.remember(GLOBAL, "User prefers pnpm over npm", None, &[], None).unwrap();
+    a.remember("Alice's scratch: try the new linter", None, 1_030);
+    a.commit("Share project memory");
+    a.push();
+
+    // Bob clones: his first sync imports them.
+    let mut b = Checkout::new(&root, "b");
+    let r = maybe_sync(&mut b.e, NS, &b.dir).unwrap().expect("a team file to sync");
+    assert_eq!(r.imported, 3);
+    assert!(!r.file_changed);
+    assert_eq!(maybe_sync(&mut b.e, NS, &b.dir).unwrap().map(|r| r.imported), None, "nothing new");
+
+    // Both work at once.
+    // Alice: a new deploy target (an edit of a shared fact, so shared too),
+    // a new shared fact, and she forgets the port.
+    a.remember("We deploy to Render from main", Some("deploy.target"), 2_000);
+    a.share("Run migrations with make migrate", None, 2_010);
+    let port = a.id_of("The API listens on port 8080");
+    a.e.forget(port).unwrap();
+    a.share("Commit messages follow Conventional Commits", None, 2_040);
+    sync(&mut a.e, NS, &a.dir).unwrap();
+    // Bob: a later deploy target, a fact of his own, and a fact both of them
+    // happened to share; he replaces the Stripe fact.
+    b.share("We deploy to Railway from main", Some("deploy.target"), 2_500);
+    b.share("Staging DB listens on port 5433", None, 2_020);
+    let stripe = b.id_of("Payments go through Stripe, never PayPal");
+    b.e.remember(NS, "Payments go through Stripe; refunds through the admin panel", None, &[], Some(stripe))
+        .unwrap();
+    let edited = b.id_of("Payments go through Stripe; refunds through the admin panel");
+    b.e.set_created_at(NS, edited, now() + 2_030).unwrap();
+    sync(&mut b.e, NS, &b.dir).unwrap();
+    b.e.remember(GLOBAL, "User's editor is Helix", None, &[], None).unwrap();
+    b.share("Commit messages follow Conventional Commits", None, 2_050);
+
+    a.commit("Alice's memories");
+    a.push();
+    b.commit("Bob's memories");
+    // Bob merges Alice's work: the union merge keeps both sides' lines.
+    b.pull();
+    assert!(!b.file().contains("<<<<<<<"), "{}", b.file());
+    sync(&mut b.e, NS, &b.dir).unwrap();
+    b.commit("Sync team memory");
+    b.push();
+    a.pull();
+    sync(&mut a.e, NS, &a.dir).unwrap();
+    a.commit("Sync team memory");
+    a.push();
+    b.pull();
+    sync(&mut b.e, NS, &b.dir).unwrap();
+
+    // The same file, byte for byte, and nothing left to write.
+    assert_eq!(a.file(), b.file());
+    let before = a.file();
+    for c in [&mut a, &mut b] {
+        let r = sync(&mut c.e, NS, &c.dir).unwrap();
+        assert!(!r.file_changed && r.imported == 0 && r.removed == 0, "{r:?}");
+        assert!(git(&c.dir, &["status", "--porcelain"]).is_empty(), "{}", git(&c.dir, &["diff"]));
+    }
+    assert_eq!(a.file(), before);
+
+    // Personal memories never reach the file.
+    let file = a.file();
+    for s in ["pnpm", "Helix", "Alice's scratch"] {
+        assert!(!file.contains(s), "{s} leaked:\n{file}");
+    }
+    assert!(file.contains(r#""deleted":true"#) && file.contains("superseded_by"));
+    assert!(!file.contains("8080"), "a forgotten memory's text leaves the file:\n{file}");
+    // Alice's unshared note stays hers; drop it so both stores hold the
+    // same project memories and recall scores them alike.
+    let mut alice_all = a.view(&[]).0;
+    let scratch_id = a.id_of("Alice's scratch: try the new linter");
+    a.e.forget(scratch_id).unwrap();
+    alice_all.retain(|(_, t)| !t.starts_with("Alice's scratch"));
+
+    // The same answers.
+    let queries = [
+        "where do we deploy",
+        "which port does the API listen on",
+        "how do payments and refunds work",
+        "how do I run migrations",
+        "staging database port",
+    ];
+    let (va, ra) = a.view(&queries);
+    let (vb, rb) = b.view(&queries);
+    assert_eq!(va, vb);
+    assert_eq!(alice_all, vb);
+    assert_eq!(ra, rb);
+    assert_eq!(vb.iter().filter(|(_, t)| t.contains("Conventional Commits")).count(), 1);
+    // Latest deploy target wins everywhere; forgotten and replaced facts are gone.
+    let deploy: Vec<_> = vb.iter().filter(|(k, _)| k.as_deref() == Some("deploy.target")).collect();
+    assert_eq!(deploy, [&(Some("deploy.target".to_string()), "We deploy to Railway from main".to_string())]);
+    let texts: Vec<&str> = vb.iter().map(|(_, t)| t.as_str()).collect();
+    assert!(!texts.contains(&"The API listens on port 8080"));
+    assert!(!texts.contains(&"Payments go through Stripe, never PayPal"));
+    assert!(texts.contains(&"Payments go through Stripe; refunds through the admin panel"));
+    assert!(
+        texts.contains(&"Run migrations with make migrate")
+            && texts.contains(&"Staging DB listens on port 5433")
+    );
+    assert_eq!(rb[0].first().map(String::as_str), Some("We deploy to Railway from main"));
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn unshare_removes_for_the_team_and_keeps_your_copy() {
+    if !has_git() {
+        eprintln!("git not found: skipping");
+        return;
+    }
+    let root = scratch("unshare");
+    git(&root, &["init", "-q", "--bare", "remote.git"]);
+    let mut a = Checkout::new(&root, "a");
+    init(&mut a.e, NS, &a.dir, false).unwrap();
+    let id = a.share("Feature flags live in LaunchDarkly", None, 1_000);
+    a.commit("share");
+    a.push();
+    let mut b = Checkout::new(&root, "b");
+    sync(&mut b.e, NS, &b.dir).unwrap();
+    assert_eq!(b.view(&[]).0.len(), 1);
+
+    unshare(&mut a.e, NS, &[id]).unwrap();
+    sync(&mut a.e, NS, &a.dir).unwrap();
+    assert_eq!(a.view(&[]).0.len(), 1, "Alice keeps hers");
+    a.commit("unshare");
+    a.push();
+    b.pull();
+    sync(&mut b.e, NS, &b.dir).unwrap();
+    assert!(b.view(&[]).0.is_empty(), "gone for Bob");
+    // Sharing it again gets a fresh line rather than reviving the deleted one.
+    share(&mut a.e, NS, &[id]).unwrap();
+    let r = sync(&mut a.e, NS, &a.dir).unwrap();
+    assert_eq!(r.written.len(), 1);
+    a.commit("share again");
+    a.push();
+    b.pull();
+    sync(&mut b.e, NS, &b.dir).unwrap();
+    assert_eq!(b.view(&[]).0.len(), 1);
+    std::fs::remove_dir_all(&root).unwrap();
+}

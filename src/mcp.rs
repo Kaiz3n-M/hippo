@@ -17,6 +17,8 @@ pub const GLOBAL: &str = "global";
 pub struct Hippo {
     engine: Arc<Mutex<Engine>>,
     namespace: String,
+    /// The repository of `namespace`, for team sharing (`team.rs`).
+    repo: Option<std::path::PathBuf>,
     #[expect(dead_code, reason = "read by the tool_handler macro")]
     tool_router: ToolRouter<Self>,
 }
@@ -35,6 +37,9 @@ pub struct RememberArgs {
     pub scope: Option<String>,
     /// Explicit namespace; overrides scope.
     pub namespace: Option<String>,
+    /// Also share this project fact with the team through the repository's
+    /// .hippo/memories.jsonl (only if the repository has one; never for global).
+    pub shared: Option<bool>,
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -123,7 +128,40 @@ pub fn render_hits(hits: &[Hit], budget: usize) -> String {
 #[tool_router]
 impl Hippo {
     pub fn new(engine: Engine, namespace: String) -> Self {
-        Self { engine: Arc::new(Mutex::new(engine)), namespace, tool_router: Self::tool_router() }
+        Self { engine: Arc::new(Mutex::new(engine)), namespace, repo: None, tool_router: Self::tool_router() }
+    }
+
+    /// Share through this repository's team file (see `team.rs`).
+    pub fn with_repo(mut self, root: Option<std::path::PathBuf>) -> Self {
+        self.repo = root;
+        self
+    }
+
+    /// Catch up with the team file when `ns` is this repository's project.
+    /// Errors never fail a tool call: team sync is a side channel.
+    fn team_sync(&self, e: &mut Engine, ns: &str) {
+        if let Some(root) = self.repo.as_deref().filter(|_| ns == self.namespace)
+            && let Err(x) = crate::team::maybe_sync(e, ns, root)
+        {
+            eprintln!("hippo team: {x:#}");
+        }
+    }
+
+    /// Share memory `id` of `ns` with the team; a note for the reply.
+    fn share(&self, e: &mut Engine, ns: &str, id: i64) -> String {
+        let Some(root) = self.repo.as_deref().filter(|_| ns == self.namespace && crate::team::shareable(ns))
+        else {
+            return " (not shared: only this project's memories can be shared)".into();
+        };
+        if !crate::team::file_in(root).exists() {
+            return " (not shared: this repository has no team file; the user can run `hippo team init`)"
+                .into();
+        }
+        match crate::team::share(e, ns, &[id]).and_then(|_| crate::team::sync(e, ns, root)) {
+            Ok(r) if r.refused.is_empty() => ", shared with the team".into(),
+            Ok(_) => " (not shared: it looks like it contains a secret)".into(),
+            Err(x) => format!(" (not shared: {x})"),
+        }
     }
 
     /// The shared engine, for loading models after the server has started.
@@ -157,13 +195,16 @@ impl Hippo {
             _ => self.namespace.clone(),
         };
         let mut e = self.engine.lock().map_err(err)?;
+        self.team_sync(&mut e, &ns);
         let o = e
             .remember(&ns, &a.text, a.key.as_deref(), &a.tags.unwrap_or_default(), a.replaces)
             .map_err(|x| McpError::invalid_params(x.to_string(), None))?;
+        let shared = if a.shared == Some(true) { self.share(&mut e, &ns, o.id) } else { String::new() };
+        self.team_sync(&mut e, &ns);
         if let Some(d) = o.duplicate_of {
-            return ok(format!("already known as #{d}"));
+            return ok(format!("already known as #{d}{shared}"));
         }
-        let mut s = format!("saved #{}", o.id);
+        let mut s = format!("saved #{}{shared}", o.id);
         if !o.superseded.is_empty() {
             let ids: Vec<String> = o.superseded.iter().map(|i| format!("#{i}")).collect();
             s.push_str(&format!(", replaced {}", ids.join(" ")));
@@ -183,7 +224,12 @@ impl Hippo {
         let scope = self.search_scope(a.namespace);
         let nss: Vec<&str> = scope.iter().map(String::as_str).collect();
         let k = a.k.unwrap_or(5).clamp(1, 50);
-        let hits = self.engine.lock().map_err(err)?.recall(&nss, &a.query, k).map_err(err)?;
+        let mut e = self.engine.lock().map_err(err)?;
+        let ns = self.namespace.clone();
+        if nss.contains(&ns.as_str()) {
+            self.team_sync(&mut e, &ns);
+        }
+        let hits = e.recall(&nss, &a.query, k).map_err(err)?;
         ok(render_hits(&hits, a.budget.unwrap_or(300)))
     }
 
@@ -191,7 +237,7 @@ impl Hippo {
     async fn forget(&self, Parameters(a): Parameters<ForgetArgs>) -> Result<CallToolResult, McpError> {
         let ns = self.ns(a.namespace);
         let mut e = self.engine.lock().map_err(err)?;
-        match (a.id, a.key) {
+        let reply = match (a.id, a.key) {
             (Some(id), _) => ok(if e.forget(id).map_err(err)? {
                 format!("forgot #{id}")
             } else {
@@ -199,18 +245,18 @@ impl Hippo {
             }),
             (None, Some(k)) => ok(format!("forgot {} under {k}", e.forget_key(&ns, &k).map_err(err)?)),
             (None, None) => Err(McpError::invalid_params("give id or key", None)),
-        }
+        };
+        // A forgotten shared memory is forgotten for the team too.
+        self.team_sync(&mut e, &self.namespace);
+        reply
     }
 
     #[tool(description = "List the most recent memories, optionally under a key prefix.")]
     async fn list(&self, Parameters(a): Parameters<ListArgs>) -> Result<CallToolResult, McpError> {
         let ns = self.ns(a.namespace);
-        let mems = self
-            .engine
-            .lock()
-            .map_err(err)?
-            .list(&ns, a.limit.unwrap_or(20).clamp(1, 500), a.key_prefix.as_deref())
-            .map_err(err)?;
+        let mut e = self.engine.lock().map_err(err)?;
+        self.team_sync(&mut e, &ns);
+        let mems = e.list(&ns, a.limit.unwrap_or(20).clamp(1, 500), a.key_prefix.as_deref()).map_err(err)?;
         if mems.is_empty() {
             return ok("no memory".into());
         }

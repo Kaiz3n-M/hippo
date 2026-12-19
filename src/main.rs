@@ -9,6 +9,7 @@ mod mcp;
 mod rerank;
 mod setup;
 mod snapshot;
+mod team;
 mod text;
 mod tidy;
 mod transfer;
@@ -87,6 +88,10 @@ enum Cmd {
         global: bool,
         #[arg(long)]
         replaces: Option<i64>,
+        /// Also share it with the team through the repository's
+        /// .hippo/memories.jsonl (see `hippo team`).
+        #[arg(long, conflicts_with = "global")]
+        share: bool,
     },
     /// Search memories.
     Recall {
@@ -123,6 +128,12 @@ enum Cmd {
     /// Report what tidy proposes on eval datasets and labelled pairs.
     #[command(hide = true)]
     TidyEval { files: Vec<PathBuf> },
+    /// Share project memories with your team through a file in the
+    /// repository (.hippo/memories.jsonl) that git carries.
+    Team {
+        #[command(subcommand)]
+        cmd: TeamCmd,
+    },
     /// Counts per namespace.
     Stats,
     /// Check the install: database, models, project detection, agent setup.
@@ -190,6 +201,36 @@ enum Cmd {
         #[arg(long)]
         failures: bool,
     },
+}
+
+#[derive(Subcommand)]
+enum TeamCmd {
+    /// Start sharing in this repository: creates .hippo/memories.jsonl and
+    /// imports what teammates already shared.
+    Init {
+        /// Share every memory of this project, now and later, not only the
+        /// ones you mark (shows them first; confirm with --yes).
+        #[arg(long)]
+        all: bool,
+        /// Confirm sharing what --all lists.
+        #[arg(long)]
+        yes: bool,
+    },
+    /// Share project memories by id.
+    Share {
+        #[arg(required = true)]
+        ids: Vec<i64>,
+    },
+    /// Remove memories from the team file; your copy stays, as yours only.
+    Unshare {
+        #[arg(required = true)]
+        ids: Vec<i64>,
+    },
+    /// Write what changed here to the team file, and read what teammates
+    /// added, replaced or forgot (hooks and the MCP server also do this).
+    Sync,
+    /// What this repository shares.
+    Status,
 }
 
 #[derive(Clone, Copy, clap::ValueEnum)]
@@ -306,6 +347,18 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
         engine.params.name_min = engine::NAME_MIN;
     }
     engine.params.rerank_n = cli.rerank_top.unwrap_or(20);
+    if cli.namespace == "auto"
+        && let Some(root) = team::repo_root(
+            &input
+                .cwd
+                .as_deref()
+                .map(native_dir)
+                .unwrap_or_else(|| std::env::current_dir().unwrap_or_default()),
+        )
+    {
+        // Pick up what teammates pulled in; never fail the hook over it.
+        let _ = team::maybe_sync(&mut engine, &ns, &root);
+    }
     let out = match event {
         HookEvent::SessionStart => hook::session_start(&mut engine, &ns)?,
         HookEvent::Prompt => {
@@ -396,7 +449,12 @@ async fn main() -> Result<()> {
     // Commands that never search need no models (and must not download them).
     let no_search = matches!(
         cli.cmd,
-        Cmd::Doctor | Cmd::List { .. } | Cmd::Stats | Cmd::Export { .. } | Cmd::Forget { .. }
+        Cmd::Doctor
+            | Cmd::List { .. }
+            | Cmd::Stats
+            | Cmd::Export { .. }
+            | Cmd::Forget { .. }
+            | Cmd::Team { .. }
     );
     let (embedder, reranker) = if defer || no_search || matches!(cli.cmd, Cmd::Tidy { undo: true, .. }) {
         (None, None)
@@ -431,10 +489,27 @@ async fn main() -> Result<()> {
     engine.params.rerank_n = cli.rerank_top.unwrap_or(20);
     let ns = resolve_namespace(&cli.namespace, None);
     let scope: Vec<&str> = if ns == mcp::GLOBAL { vec![mcp::GLOBAL] } else { vec![ns.as_str(), mcp::GLOBAL] };
+    // Team sharing follows the repository the namespace was found from.
+    let repo = (cli.namespace == "auto")
+        .then(|| std::env::current_dir().ok().and_then(|d| team::repo_root(&d)))
+        .flatten();
+    let team_sync = |engine: &mut Engine| {
+        let Some(root) = &repo else { return };
+        match team::maybe_sync(engine, &ns, root) {
+            Ok(Some(r)) if r.file_changed || r.imported + r.removed > 0 || !r.refused.is_empty() => {
+                eprintln!("hippo team: {}", r.summary())
+            }
+            Ok(_) => {}
+            Err(e) => eprintln!("hippo team: {e:#}"),
+        }
+    };
+    if matches!(cli.cmd, Cmd::Recall { .. } | Cmd::List { .. } | Cmd::Remember { .. } | Cmd::Forget { .. }) {
+        team_sync(&mut engine);
+    }
     match cli.cmd {
         Cmd::Serve { ref http, ref token } => {
             let (http, token) = (*http, token.clone());
-            let hippo = mcp::Hippo::new(engine, ns);
+            let hippo = mcp::Hippo::new(engine, ns).with_repo(repo.clone());
             if defer {
                 let shared = hippo.engine();
                 std::thread::spawn(move || {
@@ -451,9 +526,28 @@ async fn main() -> Result<()> {
             let service = hippo.serve(rmcp::transport::stdio()).await?;
             service.waiting().await?;
         }
-        Cmd::Remember { text, key, global, replaces } => {
+        Cmd::Remember { text, key, global, replaces, share } => {
             let target = if global { mcp::GLOBAL } else { ns.as_str() };
+            let shared_root = match (&repo, share) {
+                (_, false) => None,
+                (Some(root), true) if team::shareable(target) && team::file_in(root).exists() => Some(root),
+                (Some(_), true) if team::shareable(target) => {
+                    anyhow::bail!("this repository does not share memories yet: run `hippo team init` first")
+                }
+                _ => anyhow::bail!("--share needs a project memory, inside a git repository"),
+            };
             let o = engine.remember(target, &text, key.as_deref(), &[], replaces)?;
+            if let Some(root) = shared_root {
+                team::share(&mut engine, target, &[o.duplicate_of.unwrap_or(o.id)])?;
+                let r = team::sync(&mut engine, target, root)?;
+                println!("shared with the team in {}", team::file_in(root).display());
+                if r.imported + r.removed > 0 {
+                    eprintln!("hippo team: {}", r.summary());
+                }
+            } else if !global {
+                // Replacing a shared memory is written back.
+                team_sync(&mut engine);
+            }
             match o.duplicate_of {
                 Some(d) => println!("already known as #{d}"),
                 None => println!(
@@ -506,7 +600,10 @@ async fn main() -> Result<()> {
                 }
             }
         }
-        Cmd::Forget { id } => println!("{}", if engine.forget(id)? { "forgot" } else { "not found" }),
+        Cmd::Forget { id } => {
+            println!("{}", if engine.forget(id)? { "forgot" } else { "not found" });
+            team_sync(&mut engine);
+        }
         Cmd::List { limit } => {
             for m in engine.list(&ns, limit, None)? {
                 println!("{}", mcp::line(&m));
@@ -606,6 +703,12 @@ async fn main() -> Result<()> {
                 );
             }
         }
+        Cmd::Team { cmd } => {
+            let root = repo.clone().context(
+                "not inside a git repository (or --namespace was given): team sharing works per repository",
+            )?;
+            run_team(&mut engine, &ns, &root, cmd)?;
+        }
         Cmd::ScaleBench { queries } => bench::scale(&mut engine, &scope, &queries)?,
         Cmd::Stats => {
             let configured = |repo: &str, off: bool| if off { "off".to_string() } else { repo.to_string() };
@@ -621,6 +724,94 @@ async fn main() -> Result<()> {
         }
         Cmd::Bench { .. } | Cmd::Hook { .. } | Cmd::Setup { .. } | Cmd::Extract | Cmd::TidyEval { .. } => {
             unreachable!("handled above")
+        }
+    }
+    Ok(())
+}
+
+fn run_team(engine: &mut Engine, ns: &str, root: &std::path::Path, cmd: TeamCmd) -> Result<()> {
+    if !team::shareable(ns) {
+        anyhow::bail!("\"{ns}\" is not a project namespace; personal memories are never shared");
+    }
+    let file = team::file_in(root);
+    let shown = file.strip_prefix(root).unwrap_or(&file).display().to_string();
+    let print_report = |r: &team::Report| {
+        for m in &r.written {
+            println!("  shared  {}", mcp::line(m));
+        }
+        for (m, why) in &r.refused {
+            println!("  refused {} (looks like it contains {why})", mcp::line(m));
+        }
+        println!("{shown}: {}", r.summary());
+    };
+    match cmd {
+        TeamCmd::Init { all, yes } => {
+            if all && !yes {
+                let preview = team::preview_all(engine, ns)?;
+                println!("`hippo team init --all` would share these memories of \"{ns}\" in {shown}:");
+                for (m, why) in &preview {
+                    match why {
+                        None => println!("  {}", mcp::line(m)),
+                        Some(w) => println!("  skip {} (looks like it contains {w})", mcp::line(m)),
+                    }
+                }
+                if preview.is_empty() {
+                    println!("  (none yet)");
+                }
+                println!(
+                    "and every project memory saved later. Personal (global) memories are never shared.\n\
+                     Nothing was written. To go ahead: hippo team init --all --yes"
+                );
+                return Ok(());
+            }
+            let r = team::init(engine, ns, root, all)?;
+            print_report(&r);
+            println!(
+                "\nThis repository now shares {} memories of \"{ns}\". Commit {DIR}/ so teammates get them:\n  \
+                 git add {DIR} && git commit -m \"Share project memory\"",
+                if all { "all" } else { "the marked" },
+                DIR = team::DIR
+            );
+            if !all {
+                println!("Share one: hippo team share <id>, or hippo remember --share \"...\"");
+            }
+        }
+        TeamCmd::Share { ids } => {
+            if !file.exists() {
+                anyhow::bail!("this repository does not share memories yet: run `hippo team init` first");
+            }
+            team::share(engine, ns, &ids)?;
+            print_report(&team::sync(engine, ns, root)?);
+        }
+        TeamCmd::Unshare { ids } => {
+            let n = team::unshare(engine, ns, &ids)?;
+            if n == 0 {
+                println!("none of those memories is shared");
+                return Ok(());
+            }
+            print_report(&team::sync(engine, ns, root)?);
+        }
+        TeamCmd::Sync => print_report(&team::sync(engine, ns, root)?),
+        TeamCmd::Status => {
+            if !file.exists() {
+                println!("{ns}: not shared (no {shown}). Start with: hippo team init");
+                return Ok(());
+            }
+            let r = team::sync(engine, ns, root)?;
+            let all = team::repo(engine, ns)?.is_some_and(|r| r.share_all);
+            let ids = team::shared_ids(engine, ns)?;
+            let mems: Vec<_> =
+                engine.list(ns, usize::MAX, None)?.into_iter().filter(|m| ids.contains(&m.id)).collect();
+            println!(
+                "{ns}: shares {} {} in {shown} ({}); last sync: {}",
+                mems.len(),
+                if mems.len() == 1 { "memory" } else { "memories" },
+                if all { "every project memory" } else { "only marked ones" },
+                r.summary()
+            );
+            for m in &mems {
+                println!("  {}", mcp::line(m));
+            }
         }
     }
     Ok(())
