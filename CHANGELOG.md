@@ -18,7 +18,7 @@
   (nothing is deleted), `--undo` brings them back, `--all` covers every
   namespace. It proposes nothing on the 422 memories of our eval datasets and
   merges 1 of 90 look-alike different-fact pairs; it finds 30–70% of reworded
-  duplicates and 62–85% of updates (see README).
+  duplicates and 62–85% of updates (see docs/benchmarks.md).
 - **Tidy view in `hippo ui`:** the proposed groups, with a button to merge
   each one. The server only accepts a merge that tidy currently proposes.
 - **Fix:** `remember` treated two memories with the same words in a different

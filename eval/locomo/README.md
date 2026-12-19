@@ -24,4 +24,4 @@ cargo run --release -- bench locomo.json
   k), `all@10` and `frac@k` (share of a question's evidence turns in the top
   k). The paper's Table 3 doesn't say which reading its R@k uses.
 
-Results (v0.3.0, Apple M-series CPU): see the README's Benchmark section.
+Results: see [docs/benchmarks.md](../../docs/benchmarks.md#locomo).

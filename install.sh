@@ -1,7 +1,7 @@
 #!/bin/sh
 # Install the latest hippo release:
 #   curl -fsSL https://raw.githubusercontent.com/Kaiz3n-M/hippo/main/install.sh | sh
-# Options (environment): HIPPO_VERSION=v0.2.0, HIPPO_INSTALL_DIR=~/.local/bin
+# Options (environment): HIPPO_VERSION=v0.4.0, HIPPO_INSTALL_DIR=~/.local/bin
 set -eu
 
 REPO=Kaiz3n-M/hippo
@@ -52,4 +52,4 @@ case ":$PATH:" in
   *) echo "hippo: add $BIN_DIR to your PATH, e.g. echo 'export PATH=\"$BIN_DIR:\$PATH\"' >> ~/.zshrc" ;;
 esac
 echo
-echo "Next: hippo setup claude-code     (or see the README for Cursor, Claude Desktop, Gemini CLI)"
+echo "Next: hippo setup claude-code     (or codex, gemini, cursor, copilot, vscode, zed, claude-desktop)"
