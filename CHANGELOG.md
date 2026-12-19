@@ -26,6 +26,8 @@ Automatic memory, and fewer reasons to reach for anything else.
 - **Faster and sturdier.** The first `serve` answers the MCP handshake at once
   and downloads models in the background. A running server sees writes from the
   CLI and hooks. Commands that never search don't load models.
+- **Safe concurrent writes.** The server, hooks and CLI can write to the same
+  database at once. Tested with 120 parallel writers, with no lost writes.
 - Fixed a flaky test whose data sat exactly on the near-duplicate cutoff.
 
 ## 0.1.0
