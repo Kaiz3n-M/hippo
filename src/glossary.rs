@@ -265,6 +265,36 @@ pub fn expand(text: &str) -> String {
     if hints.is_empty() { text.to_string() } else { format!("{text} {}", hints.join(" ")) }
 }
 
+/// Verbs in a request that memories usually put in other words: "ship it to
+/// production" is a deploy. Only rewrites queries (the prompt hook's extra
+/// clauses); memories are indexed as written.
+#[rustfmt::skip]
+const QUERY_SYNONYMS: &[(&str, &str)] = &[
+    ("ship", "deploy"), ("roll out", "deploy"), ("push to production", "deploy to production"),
+    ("push to prod", "deploy to production"), ("go live", "deploy to production"),
+];
+
+/// `query` with the first of `QUERY_SYNONYMS` it contains replaced (whole
+/// words, any case), or None.
+pub fn rewrite_query(query: &str) -> Option<String> {
+    let lower = query.to_lowercase();
+    if lower.len() != query.len() {
+        return None;
+    }
+    let boundary = |i: usize| lower[..i].chars().next_back().is_none_or(|c| !c.is_alphanumeric());
+    for (from, to) in QUERY_SYNONYMS {
+        let mut at = 0;
+        while let Some(i) = lower[at..].find(from).map(|i| i + at) {
+            let end = i + from.len();
+            if boundary(i) && lower[end..].chars().next().is_none_or(|c| !c.is_alphanumeric()) {
+                return Some(format!("{}{to}{}", &query[..i], &query[end..]));
+            }
+            at = end;
+        }
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -348,5 +378,16 @@ mod tests {
         assert!(expand("The worker uses Celery with Redis").contains("celery is message queue"));
         assert!(expand("Our REST API is documented with OpenAPI").contains("rest and openapi are API style"));
         assert!(!expand("We are the same age").contains("encryption"));
+    }
+
+    #[test]
+    fn query_synonyms_replace_whole_words() {
+        assert_eq!(
+            rewrite_query("Ship the current version to production.").unwrap(),
+            "deploy the current version to production."
+        );
+        assert_eq!(rewrite_query("can we roll out v2?").unwrap(), "can we deploy v2?");
+        assert_eq!(rewrite_query("add shipping_cost to shipping.py"), None);
+        assert_eq!(rewrite_query("fix the friendship graph"), None);
     }
 }

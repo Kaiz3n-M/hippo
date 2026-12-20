@@ -358,7 +358,8 @@ pub type StoredRow = (i64, String, String, bool, Option<String>);
 #[derive(Debug, Default)]
 pub struct RememberOutcome {
     pub id: i64,
-    /// Set when the text was already stored: nothing new was written.
+    /// Set when the text was already stored: nothing new was written (but
+    /// a memory it `replaces` is still retired, and listed in `superseded`).
     pub duplicate_of: Option<i64>,
     pub superseded: Vec<i64>,
     pub similar: Vec<(i64, String, f32)>,
@@ -1340,6 +1341,67 @@ impl Engine {
         r
     }
 
+    /// The best memory for each of several extra queries (the clauses of a
+    /// long prompt), for a fraction of what `recall` on each would cost: the
+    /// first stage for every query, then the best `per` candidates of each
+    /// query that could clear the threshold are reranked against their own
+    /// query, all in one batch. A query answers with its best memory only
+    /// when that clears the threshold `recall` uses. Best first, one hit per
+    /// memory; no reading of time. Only memories that pass `keep` count.
+    pub fn recall_clauses(
+        &mut self,
+        nss: &[&str],
+        queries: &[String],
+        per: usize,
+        keep: impl Fn(&Memory) -> bool,
+    ) -> Result<Vec<Hit>> {
+        let saved = self.reranker.take();
+        // First stage only: the reranker runs once, below, for every query.
+        let found: Result<Vec<Vec<Candidate>>> = queries.iter().map(|q| self.candidates(nss, q)).collect();
+        self.reranker = saved;
+        let mut found = found?;
+        for cands in found.iter_mut() {
+            cands.retain(|c| self.doc(c.id).is_some_and(|d| keep(&d.mem)));
+        }
+        let (p, s) = (self.params, self.scorer());
+        if s == Scorer::Rerank {
+            let mut pairs: Vec<(usize, usize, String)> = Vec::new();
+            for (qi, cands) in found.iter_mut().enumerate() {
+                cands.sort_by(|a, b| first_stage(&p, b).total_cmp(&first_stage(&p, a)));
+                for (ci, c) in cands.iter().enumerate().take(per) {
+                    if first_stage(&p, c) < p.skip_rerank_below {
+                        break;
+                    }
+                    if let Some(d) = self.doc(c.id) {
+                        pairs.push((qi, ci, self.index_text(&d.mem.text)));
+                    }
+                }
+            }
+            if let (Some(r), false) = (self.reranker.clone(), pairs.is_empty()) {
+                let batch: Vec<(&str, &str)> =
+                    pairs.iter().map(|(qi, _, t)| (queries[*qi].as_str(), t.as_str())).collect();
+                for ((qi, ci, _), l) in pairs.iter().zip(r.score_pairs(&batch)?) {
+                    found[*qi][*ci].rr = Some(l);
+                }
+            }
+        }
+        let mut hits: Vec<Hit> = Vec::new();
+        for cands in &found {
+            let mut ranked: Vec<(f32, &Candidate)> = cands.iter().map(|c| (score_as(&p, s, c), c)).collect();
+            ranked.sort_by(|a, b| b.0.total_cmp(&a.0));
+            if abstains(&p, s, &ranked) {
+                continue;
+            }
+            let (score, c) = ranked[0];
+            match hits.iter_mut().find(|h| h.memory.id == c.id) {
+                Some(h) => h.score = h.score.max(score),
+                None => hits.extend(self.doc(c.id).map(|d| Hit { memory: d.mem.clone(), score })),
+            }
+        }
+        hits.sort_by(|a, b| b.score.total_cmp(&a.score));
+        Ok(hits)
+    }
+
     pub fn recall(&mut self, nss: &[&str], query: &str, k: usize) -> Result<Vec<Hit>> {
         let clock = self.params.clock.unwrap_or_else(now);
         if let Some((window, rest)) = when::parse(query, clock).filter(|_| self.params.time_aware)
@@ -1515,7 +1577,30 @@ impl Engine {
             if self.expiry_of(d)?.widened_by(expiry) {
                 self.set_expiry(d, expiry)?;
             }
-            return Ok(RememberOutcome { id: d, duplicate_of: Some(d), redacted, ..Default::default() });
+            // Saying it again to retire an older note (`replaces`, as the
+            // reply to the first save suggests) still retires that note.
+            let mut superseded = Vec::new();
+            if let Some(r) = replaces.filter(|&r| r != d) {
+                let live = self.indexes.get(ns).and_then(|idx| idx.get(r)).is_some();
+                if !live {
+                    bail!("memory #{r} not found in namespace '{ns}'");
+                }
+                if !expiry.is_never() && !scoped.contains(&r) {
+                    bail!("memory #{r} is permanent; an expiring memory cannot replace it");
+                }
+                self.conn.execute("UPDATE memories SET superseded_by = ?1 WHERE id = ?2", params![d, r])?;
+                if let Some(idx) = self.indexes.get_mut(ns) {
+                    idx.remove(r);
+                }
+                superseded.push(r);
+            }
+            return Ok(RememberOutcome {
+                id: d,
+                duplicate_of: Some(d),
+                superseded,
+                redacted,
+                ..Default::default()
+            });
         }
         let idx = self.indexes.get(ns).expect("loaded above");
 
@@ -1806,6 +1891,19 @@ impl Engine {
             .query_row([id], |r| r.get::<_, Option<String>>(0))
             .optional()?;
         Ok(s.flatten())
+    }
+
+    /// Where each of `ids` came from (see `source`); rows saved before 0.5
+    /// have none and are left out.
+    pub fn sources(&self, ids: &[i64]) -> Result<HashMap<i64, String>> {
+        let mut stmt = self.conn.prepare_cached("SELECT source FROM memories WHERE id = ?1")?;
+        let mut out = HashMap::new();
+        for &id in ids {
+            if let Some(s) = stmt.query_row([id], |r| r.get::<_, Option<String>>(0)).optional()?.flatten() {
+                out.insert(id, s);
+            }
+        }
+        Ok(out)
     }
 
     /// Every stored row, superseded ones included, as (id, namespace, text,
@@ -2810,6 +2908,19 @@ mod tests {
         assert_eq!(e.expired(Some(&["other"])).unwrap().len(), 0);
         assert_eq!(e.purge_expired(None).unwrap(), 1);
         assert!(e.expired(None).unwrap().is_empty() && e.expiry_of(id).unwrap().is_never());
+    }
+
+    #[test]
+    fn saying_it_again_with_replaces_retires_the_old_note() {
+        let mut e = Engine::in_memory(None).unwrap();
+        let old = e.remember("p", "API settings live in config.py", None, &[], None).unwrap().id;
+        let new = e.remember("p", "API settings live in settings/api.py", None, &[], None).unwrap().id;
+        let o = e.remember("p", "API settings live in settings/api.py", None, &[], Some(old)).unwrap();
+        assert_eq!((o.duplicate_of, o.superseded), (Some(new), vec![old]));
+        assert!(e.list("p", 10, None).unwrap().iter().all(|m| m.id != old));
+        assert!(
+            e.recall(&["p"], "where do API settings live", 5).unwrap().iter().all(|h| h.memory.id != old)
+        );
     }
 
     #[test]

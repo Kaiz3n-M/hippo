@@ -94,18 +94,24 @@ impl Reranker {
     /// Relevance logit of each document for the query; higher is better,
     /// around 0 is the model's own boundary between relevant and not.
     pub fn score(&self, query: &str, docs: &[&str]) -> Result<Vec<f32>> {
-        let mut out = Vec::with_capacity(docs.len());
-        for chunk in docs.chunks(BATCH) {
-            out.extend(self.score_batch(query, chunk)?);
+        let pairs: Vec<(&str, &str)> = docs.iter().map(|d| (query, *d)).collect();
+        self.score_pairs(&pairs)
+    }
+
+    /// `score` for (query, document) pairs with different queries, in one pass.
+    pub fn score_pairs(&self, pairs: &[(&str, &str)]) -> Result<Vec<f32>> {
+        let mut out = Vec::with_capacity(pairs.len());
+        for chunk in pairs.chunks(BATCH) {
+            out.extend(self.score_batch(chunk)?);
         }
         Ok(out)
     }
 
-    fn score_batch(&self, query: &str, docs: &[&str]) -> Result<Vec<f32>> {
-        if docs.is_empty() {
+    fn score_batch(&self, pairs: &[(&str, &str)]) -> Result<Vec<f32>> {
+        if pairs.is_empty() {
             return Ok(vec![]);
         }
-        let pairs: Vec<(&str, &str)> = docs.iter().map(|d| (query, clip(d))).collect();
+        let pairs: Vec<(&str, &str)> = pairs.iter().map(|&(q, d)| (q, clip(d))).collect();
         let enc = self.tokenizer.encode_batch(pairs, true).map_err(|e| anyhow!("{e}"))?;
         let lens: Vec<usize> = enc.iter().map(|e| e.len()).collect();
         let ids: Vec<u32> = enc.iter().flat_map(|e| e.get_ids().iter().copied()).collect();

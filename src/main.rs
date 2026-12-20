@@ -1,4 +1,5 @@
 mod bench;
+mod brief;
 mod capture;
 mod embed;
 mod engine;
@@ -437,7 +438,16 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
             // of the hook's time) when the first stage says it could matter.
             let scope = if ns == mcp::GLOBAL { vec![mcp::GLOBAL] } else { vec![ns.as_str(), mcp::GLOBAL] };
             let query: String = input.prompt.chars().take(hook::QUERY_CHARS).collect();
-            if rerank_ok && engine.worth_reranking(&scope, &query)? {
+            let mut worth = false;
+            if rerank_ok {
+                for q in std::iter::once(query).chain(hook::clauses(&input.prompt)) {
+                    if engine.worth_reranking(&scope, &q)? {
+                        worth = true;
+                        break;
+                    }
+                }
+            }
+            if worth {
                 engine.set_reranker(load_reranker(cli));
             }
             let out = hook::prompt(&mut engine, &ns, &input.prompt, recall)?;

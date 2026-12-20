@@ -37,7 +37,8 @@ pub struct RememberArgs {
     pub text: String,
     /// Optional slot such as "user.city". A new memory with the same key replaces the old one.
     pub key: Option<String>,
-    /// Optional id of a memory this one corrects or replaces.
+    /// Optional id of a memory this one corrects or replaces, e.g. one shown
+    /// as "may be outdated": the old one is no longer recalled.
     pub replaces: Option<i64>,
     pub tags: Option<Vec<String>>,
     /// "project" (default): about the current project. "global": about the user
@@ -278,7 +279,8 @@ impl Hippo {
         gotcha found after effort, an environment fact. Not task progress, secrets, or what the repo's docs \
         say. One self-contained sentence, third person, with the why (\"User prefers pnpm: faster \
         installs\"). scope \"global\" for facts about the user; key for facts that change \
-        (e.g. staging.db.port); expires for temporary ones (\"for now…\").")]
+        (e.g. staging.db.port); expires for temporary ones (\"for now…\"); replaces=<id> when it \
+        corrects a stored memory (one marked may be outdated, say).")]
     async fn remember(&self, Parameters(a): Parameters<RememberArgs>) -> Result<CallToolResult, McpError> {
         let ns = match (a.namespace, a.scope.as_deref()) {
             (Some(n), _) if !n.trim().is_empty() => n,
@@ -319,18 +321,32 @@ impl Hippo {
         };
         self.team_sync(&mut e, &ns);
         if let Some(d) = o.duplicate_of {
-            return ok(format!("already known as #{d}{shared}{notes}"));
+            let replaced: String = o.superseded.iter().map(|i| format!(", replaced #{i}")).collect();
+            return ok(format!("already known as #{d}{replaced}{shared}{notes}"));
         }
         let mut s = format!("saved #{}{shared}{notes}", o.id);
         if !o.superseded.is_empty() {
             let ids: Vec<String> = o.superseded.iter().map(|i| format!("#{i}")).collect();
             s.push_str(&format!(", replaced {}", ids.join(" ")));
         }
+        let ids: Vec<i64> = o.similar.iter().map(|(id, _, _)| *id).collect();
+        let stale = stale::notes(e.conn(), &ids, e.code.as_ref());
         for (id, text, _) in &o.similar {
-            s.push_str(&format!("\nsimilar #{id}: {text}"));
+            match stale.get(id) {
+                Some(n) => s.push_str(&format!("\nsimilar #{id} ({n}): {text}")),
+                None => s.push_str(&format!("\nsimilar #{id}: {text}")),
+            }
         }
-        if !o.similar.is_empty() {
-            s.push_str("\n(if this updates one of those, call remember with replaces=<id>, or forget it)");
+        if let Some(id) = ids.iter().find(|id| stale.contains_key(id)) {
+            s.push_str(&format!(
+                "\n(if this is the current fact behind #{id}, call remember again with the same text and \
+                 replaces={id}, so the outdated note goes)"
+            ));
+        } else if !o.similar.is_empty() {
+            s.push_str(
+                "\n(if this updates one of those, call remember again with the same text and replaces=<id>, \
+                 or forget it)",
+            );
         }
         ok(s)
     }
