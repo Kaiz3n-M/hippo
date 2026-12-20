@@ -286,17 +286,22 @@ Methods, every table, the threshold trade-off and how to reproduce:
 
 - **Near misses still often get an answer.** "Who is Miso's vet?" gets `no
   memory` when the vet was never stored: hippo checks that a question asking
-  for an attribute (a vet, a version, a hostname, a birthday) gets a memory
-  that has it ([the attribute check](docs/how-it-works.md#the-attribute-check)).
+  for an attribute (a vet, a version, a hostname, a birthday, a font) gets a
+  memory that has it ([the attribute check](docs/how-it-works.md#the-attribute-check)),
+  and not for something else: "who is the release owner for the search
+  service?" against the payments service's, "when is my mum's birthday?"
+  against the user's own ([the qualifier check](docs/how-it-works.md#the-qualifier-check)).
   That makes it silent on 51% of near misses on the held-out half of our
-  dataset (8% before; 55% over all its questions) and 51% on a held-out
-  developer set. The rest are not shaped like an attribute question ("how
-  long are logs retained?", "has my talk been accepted?") or find the
-  attribute stored for someone else ("when is my mum's birthday?" against
-  the user's own); hippo stays silent on only 3 of LongMemEval's 30
-  abstention questions, which are mostly of that kind. Catching these
-  reliably needs reading comprehension a 22M-parameter classifier doesn't
-  have.
+  dataset (8% before the attribute check; 58% over all its questions), 54%
+  on a held-out developer set, and 13 of 21 on the half of a fresh set not
+  looked at while building the qualifier check (5 before). The rest are not
+  shaped like an attribute question ("how long are logs retained?", "has my
+  talk been accepted?"), name an attribute that isn't listed, or put the
+  qualifier where the rules don't look ("the p99 latency target" against
+  "p95 latency"); hippo stays silent on only 4 of LongMemEval's 30
+  abstention questions, which are mostly counts and durations over several
+  sessions. Catching these reliably needs reading comprehension a
+  22M-parameter classifier doesn't have.
 - **Questions that share no words with the answer are often missed.** "What car
   do I own?" can find "User drives a Tesla Model 3", but under the default
   threshold only 51% of such questions in our dataset get their answer in the
@@ -359,6 +364,7 @@ Details, and what the detectors miss: [docs/how-it-works.md](docs/how-it-works.m
 | `HIPPO_NO_MODEL=1` | off | keyword search only, no downloads |
 | `HIPPO_NAME_CHECK=1` | off | stay silent when the question names something no memory mentions |
 | `HIPPO_NO_ATTRIBUTE_CHECK=1` | off | answer even when the question asks for an attribute ("who is Miso's vet?") the best match doesn't have |
+| `HIPPO_NO_QUALIFIER_CHECK=1` | off | answer even when the best match holds the attribute for another qualifier ("the payments service" for "the search service") |
 
 All settings and flags: [docs/configuration.md](docs/configuration.md).
 

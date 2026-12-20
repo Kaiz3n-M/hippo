@@ -83,6 +83,10 @@ pub struct Params {
     /// vet?") that the best match neither names nor holds a value of (see
     /// `asked`).
     pub asked_check: bool,
+    /// Abstain when the best match holds what the question asks for, but for
+    /// another qualifier of the same kind ("the payments service" for "the
+    /// search service"; see `asked::clashes`).
+    pub qualifier_check: bool,
 }
 
 impl Default for Params {
@@ -110,6 +114,7 @@ impl Default for Params {
             glossary: true,
             name_min: 0.0,
             asked_check: true,
+            qualifier_check: true,
         }
     }
 }
@@ -153,6 +158,9 @@ pub struct Candidate {
     /// memory has the attribute word, a close word, a synonym or a value of
     /// its kind. None for other questions.
     pub has_asked: Option<bool>,
+    /// When the question qualifies what it asks about: whether this memory
+    /// holds it for another qualifier and not the one asked (`asked::clashes`).
+    pub clash: bool,
     /// When the memory was saved (unix seconds).
     pub at: i64,
 }
@@ -264,6 +272,14 @@ pub fn abstains(p: &Params, s: Scorer, ranked: &[(f32, &Candidate)]) -> bool {
         || best_score(p, s, ranked) < threshold_for(p, s)
         || names_missing(p, s, ranked)
         || asked_missing(p, ranked)
+        || qualifier_clash(p, ranked)
+}
+
+/// The best match holds what the question asks for, for another qualifier
+/// (see `asked::clashes`): "who is the release owner for the search
+/// service?" against "Release owner for the payments service is Priya".
+pub fn qualifier_clash(p: &Params, ranked: &[(f32, &Candidate)]) -> bool {
+    p.qualifier_check && ranked.first().is_some_and(|(_, c)| c.clash)
 }
 
 /// A word vector at least this close to the attribute a question asks for
@@ -1243,12 +1259,20 @@ impl Engine {
     }
 
     /// The text the reranker reads for a memory: glossary hints without
-    /// peers. A question asking for an attribute (`asked`) is answered by a
-    /// value in the memory's own words, so for it the reranker reads only
-    /// those: "1Password is a password manager" does not tell who the
-    /// user's manager is.
+    /// peers, and value hints. A question asking for an attribute (`asked`)
+    /// is answered by a value in the memory's own words, so for it the
+    /// reranker reads those and the value hints only: "1Password is a
+    /// password manager" does not tell who the user's manager is, while
+    /// "eu-west-1 is an AWS region" is what "which region?" asks about.
     fn rerank_text(&self, text: &str, asks: bool) -> String {
-        if self.params.glossary && !asks { glossary::expand_brief(text) } else { text.to_string() }
+        match (self.params.glossary, asks) {
+            (false, _) => text.to_string(),
+            (true, false) => glossary::expand_brief(text),
+            (true, true) => {
+                let v = crate::values::hints(text);
+                if v.is_empty() { text.to_string() } else { format!("{text} {v}") }
+            }
+        }
     }
 
     /// Model id stored with each embedding; includes the glossary version, so
@@ -1478,7 +1502,8 @@ impl Engine {
             let stem = text::stem(&a.word);
             words.iter().position(|(_, s)| *s == stem).map(|j| (j, a))
         });
-        Query { words, emb, wvecs, named, asked }
+        let qualified = asked::qualified(text);
+        Query { words, emb, wvecs, named, asked, qualified }
     }
 
     /// Load the indexes of `nss` now; returns how many live memories they hold.
@@ -1606,6 +1631,7 @@ impl Engine {
                     cov: none,
                     named: vec![],
                     has_asked: None,
+                    clash: false,
                     ..best
                 });
             }
@@ -1946,7 +1972,7 @@ impl Engine {
                 let named = names(&text);
                 let named = words.iter().map(|(w, _)| named.contains(w)).collect();
                 Prepared {
-                    q: Query { words, emb: vec![], wvecs: vec![], named, asked: None },
+                    q: Query { words, emb: vec![], wvecs: vec![], named, asked: None, qualified: None },
                     text,
                     redacted,
                     indexed,
@@ -2567,6 +2593,8 @@ struct Query {
     named: Vec<bool>,
     /// The attribute the question asks for and its place in `words`.
     asked: Option<(usize, asked::Asked)>,
+    /// What the question restricts its attribute to (see `asked::qualified`).
+    qualified: Option<asked::Qualified>,
 }
 
 /// Month and day names: capitalised, but a time, not a thing a memory names.
@@ -2710,6 +2738,7 @@ fn score_with(
                     || align[*j] >= ASKED_MIN
                         && own_align(idx, q, *j, qterms[*j], &doc.mem, words) >= ASKED_MIN
             });
+            let clash = q.qualified.as_ref().is_some_and(|ql| asked::clashes(ql, &doc.mem.text));
             let bm25 = bm25.get(i);
             Candidate {
                 id: doc.mem.id,
@@ -2721,6 +2750,7 @@ fn score_with(
                 rr: None,
                 named,
                 has_asked,
+                clash,
                 at: doc.mem.created_at,
             }
         })
@@ -3251,6 +3281,7 @@ mod tests {
                     rr: None,
                     named,
                     has_asked: None,
+                    clash: false,
                     at: doc.mem.created_at,
                 }
             })
@@ -3619,6 +3650,33 @@ mod tests {
         assert!(e.recall(&["d"], "What is my bank password?", 3).unwrap().is_empty());
         e.params.asked_check = false;
         assert!(!e.recall(&["d"], "What is my bank password?", 3).unwrap().is_empty());
+    }
+
+    #[test]
+    fn silent_when_the_best_match_is_for_another_qualifier() {
+        let mut e = eng();
+        e.params.tau_lex = 0.0;
+        e.remember("d", "Release owner for the payments service is Priya.", None, &[], None).unwrap();
+        e.remember("d", "Staging listens on 8443.", None, &[], None).unwrap();
+        assert!(e.recall(&["d"], "Who is the release owner for the search service?", 3).unwrap().is_empty());
+        assert!(
+            !e.recall(&["d"], "Who is the release owner for the payments service?", 3).unwrap().is_empty()
+        );
+        assert!(e.recall(&["d"], "What port does production use?", 3).unwrap().is_empty());
+        assert!(!e.recall(&["d"], "What port does staging use?", 3).unwrap().is_empty());
+        e.params.qualifier_check = false;
+        assert!(!e.recall(&["d"], "Who is the release owner for the search service?", 3).unwrap().is_empty());
+    }
+
+    #[test]
+    fn value_hints_are_found_but_hold_no_attribute() {
+        let mut e = eng();
+        e.params.tau_lex = 0.0;
+        e.remember("d", "The admin UI runs at http://10.20.0.15:9000.", None, &[], None).unwrap();
+        // "9000 is a network port": found by "port", but it holds no phone
+        // number.
+        assert!(!e.recall(&["d"], "port", 3).unwrap().is_empty());
+        assert!(e.recall(&["d"], "What's the support phone number?", 3).unwrap().is_empty());
     }
 
     #[test]

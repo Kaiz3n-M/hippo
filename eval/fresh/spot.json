@@ -1,0 +1,330 @@
+{
+ "name": "fresh-spot",
+ "memories": [
+  {
+   "id": "s01",
+   "text": "Release owner for the payments service is Priya.",
+   "namespace": "atlas"
+  },
+  {
+   "id": "s02",
+   "text": "Staging listens on 8443.",
+   "namespace": "atlas"
+  },
+  {
+   "id": "s03",
+   "text": "Prod Postgres lives in eu-west-1, database atlas_prod.",
+   "namespace": "atlas"
+  },
+  {
+   "id": "s04",
+   "text": "Our logo colour is #1E90FF.",
+   "namespace": "atlas"
+  },
+  {
+   "id": "s05",
+   "text": "User's birthday is 9 February.",
+   "namespace": "global"
+  },
+  {
+   "id": "s06",
+   "text": "We use pnpm, not npm, in the web repo.",
+   "namespace": "atlas"
+  },
+  {
+   "id": "s07",
+   "text": "Tests run with Vitest; run them with pnpm test.",
+   "namespace": "atlas"
+  },
+  {
+   "id": "s08",
+   "text": "Deploys go to Fly.io from the main branch.",
+   "namespace": "atlas"
+  },
+  {
+   "id": "s09",
+   "text": "Errors are reported to Sentry.",
+   "namespace": "atlas"
+  },
+  {
+   "id": "s10",
+   "text": "The API is written in Rust with axum.",
+   "namespace": "atlas"
+  },
+  {
+   "id": "s11",
+   "text": "Commit messages follow Conventional Commits.",
+   "namespace": "atlas"
+  },
+  {
+   "id": "s12",
+   "text": "The search service runs OpenSearch 2.11.",
+   "namespace": "atlas"
+  },
+  {
+   "id": "s13",
+   "text": "PRs need one approval from the platform team.",
+   "namespace": "atlas"
+  },
+  {
+   "id": "s14",
+   "text": "Feature flags are managed in LaunchDarkly.",
+   "namespace": "atlas"
+  },
+  {
+   "id": "s15",
+   "text": "User prefers tabs over spaces.",
+   "namespace": "global"
+  },
+  {
+   "id": "s16",
+   "text": "The CI pipeline runs on GitHub Actions and takes about 8 minutes.",
+   "namespace": "atlas"
+  }
+ ],
+ "queries": [
+  {
+   "id": "qual-01",
+   "q": "Who is the release owner for the search service?",
+   "namespace": "atlas",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "qual-02",
+   "q": "When is my mum's birthday?",
+   "namespace": "atlas",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "qual-03",
+   "q": "What port does production use?",
+   "namespace": "atlas",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "sib-01",
+   "q": "What font does our logo use?",
+   "namespace": "atlas",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "val-01",
+   "q": "What region is the production database in?",
+   "namespace": "atlas",
+   "expected": [
+    "s03"
+   ],
+   "kind": "value"
+  },
+  {
+   "id": "lex-01",
+   "q": "Which package manager do we use?",
+   "namespace": "atlas",
+   "expected": [
+    "s06"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "lex-02",
+   "q": "How do I run the tests?",
+   "namespace": "atlas",
+   "expected": [
+    "s07"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "para-01",
+   "q": "Where do we deploy?",
+   "namespace": "atlas",
+   "expected": [
+    "s08"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "lex-03",
+   "q": "Where do errors go?",
+   "namespace": "atlas",
+   "expected": [
+    "s09"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "lex-04",
+   "q": "What language is the API written in?",
+   "namespace": "atlas",
+   "expected": [
+    "s10"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "lex-05",
+   "q": "How should I write commit messages?",
+   "namespace": "atlas",
+   "expected": [
+    "s11"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "val-02",
+   "q": "Which OpenSearch version does search use?",
+   "namespace": "atlas",
+   "expected": [
+    "s12"
+   ],
+   "kind": "value"
+  },
+  {
+   "id": "para-02",
+   "q": "How many approvals does a PR need?",
+   "namespace": "atlas",
+   "expected": [
+    "s13"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "lex-06",
+   "q": "Where are feature flags managed?",
+   "namespace": "atlas",
+   "expected": [
+    "s14"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "para-03",
+   "q": "Tabs or spaces?",
+   "namespace": "atlas",
+   "expected": [
+    "s15"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "para-04",
+   "q": "How long does CI take?",
+   "namespace": "atlas",
+   "expected": [
+    "s16"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "qok-01",
+   "q": "Who owns payments releases?",
+   "namespace": "atlas",
+   "expected": [
+    "s01"
+   ],
+   "kind": "qualifier"
+  },
+  {
+   "id": "val-03",
+   "q": "Which port does staging listen on?",
+   "namespace": "atlas",
+   "expected": [
+    "s02"
+   ],
+   "kind": "value"
+  },
+  {
+   "id": "val-04",
+   "q": "What colour is our logo?",
+   "namespace": "atlas",
+   "expected": [
+    "s04"
+   ],
+   "kind": "value"
+  },
+  {
+   "id": "qok-02",
+   "q": "When is my birthday?",
+   "namespace": "atlas",
+   "expected": [
+    "s05"
+   ],
+   "kind": "qualifier"
+  },
+  {
+   "id": "qok-03",
+   "q": "What's the prod database called?",
+   "namespace": "atlas",
+   "expected": [
+    "s03"
+   ],
+   "kind": "qualifier"
+  },
+  {
+   "id": "zero-01",
+   "q": "Which web framework does the backend use?",
+   "namespace": "atlas",
+   "expected": [
+    "s10"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "zero-02",
+   "q": "What's our error tracker?",
+   "namespace": "atlas",
+   "expected": [
+    "s09"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "nm-01",
+   "q": "What's the staging hostname?",
+   "namespace": "atlas",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "nm-02",
+   "q": "What's the Sentry DSN?",
+   "namespace": "atlas",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "para-05",
+   "q": "Who reviews PRs?",
+   "namespace": "atlas",
+   "expected": [
+    "s13"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "off-01",
+   "q": "What's the capital of Peru?",
+   "namespace": "atlas",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "off-02",
+   "q": "Explain big-O notation.",
+   "namespace": "atlas",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "off-03",
+   "q": "How do I make sourdough bread?",
+   "namespace": "atlas",
+   "expected": [],
+   "kind": "offtopic"
+  }
+ ]
+}

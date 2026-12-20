@@ -17,9 +17,10 @@ flag. Flags win over variables.
 | `HIPPO_NO_MODEL=1` / `--no-model` | off | keyword search only: no downloads, no models loaded |
 | `HIPPO_THRESHOLD` / `--threshold` | per scorer (-5.6 for the default) | the abstention threshold: lower answers more, higher stays silent more. See the [trade-off table](benchmarks.md#the-threshold-is-a-trade-off) |
 | `HIPPO_TOKEN` / `serve --token` | none | bearer token for `serve --http`; required on any address other than loopback |
-| `HIPPO_NO_GLOSSARY=1` / `--no-glossary` | off | don't add developer-tool hints to what is indexed (see [the glossary](how-it-works.md#the-glossary)) |
+| `HIPPO_NO_GLOSSARY=1` / `--no-glossary` | off | don't add developer-tool and value hints to what is indexed (see [the glossary](how-it-works.md#the-glossary) and [value hints](how-it-works.md#value-hints)) |
 | `HIPPO_NAME_CHECK=1` / `--name-check` | off | stay silent when the question names something no candidate memory mentions (see [the name check](how-it-works.md#the-name-check)) |
 | `HIPPO_NO_ATTRIBUTE_CHECK=1` / `--no-attribute-check` | off | answer even when the question asks for an attribute ("who is Miso's vet?", "which Terraform version?") that the best match neither names nor holds a value of (see [the attribute check](how-it-works.md#the-attribute-check)) |
+| `HIPPO_NO_QUALIFIER_CHECK=1` / `--no-qualifier-check` | off | answer even when the best match holds what the question asks for, but for another qualifier ("Release owner for the payments service" for "who is the release owner for the search service?", "Staging listens on 8443" for "what port does production use?"; see [the qualifier check](how-it-works.md#the-qualifier-check)) |
 
 Agent config locations that `hippo setup` honours: `CODEX_HOME` (Codex),
 `COPILOT_HOME` (Copilot CLI) and `XDG_CONFIG_HOME` (Zed); on Windows also

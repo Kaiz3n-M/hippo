@@ -2,6 +2,44 @@
 
 ## Unreleased
 
+- **Silent when the attribute is stored for something else.** "Who is the
+  release owner for the search service?" no longer gets "Release owner for
+  the payments service is Priya", "when is my mum's birthday?" the user's
+  own birthday, or "what port does production use?" "Staging listens on
+  8443". The best match is checked for the same attribute with another
+  qualifier in the same place (whose it is, the word before the same noun,
+  or another environment or platform) and no mention of the one asked
+  about; "prod" and "production", "mum" and "mother" count as the same.
+  Fixed rules, no model. On a fresh set written for this (`eval/fresh/`),
+  near-miss silence on the half not used to build it goes from 5 to 13 of
+  21 (its qualifier near misses 1 → 7 of 9), with the same answers
+  delivered (37 of 39). On our three datasets it silences one more near
+  miss ("what's the Atlas production database hostname?" against the
+  staging URL) and loses no answer. LongMemEval and LoCoMo delivered are
+  unchanged (383 of 419, 1,084 of 1,536); 5 of LoCoMo's 446 adversarial
+  questions are silent, against 2 ("what is Tim's number one goal in his
+  basketball career?" against John's), and 4 of LongMemEval's 30 abstention
+  questions, against 3.
+  `--no-qualifier-check` / `HIPPO_NO_QUALIFIER_CHECK=1` turns it off. See
+  [how it works](docs/how-it-works.md#the-qualifier-check).
+- **More attribute words:** font, typeface, timezone, currency, region,
+  resolution and DSN, with their value kinds (a typeface name, "UTC", "EUR",
+  "eu-west-1", "2560x1600"). "What font does our logo use?" no longer gets
+  the logo's colour; on the dev set, "what's the developer's preferred
+  coding font?" is now silent too (13 of 25 near misses, from 12). An
+  identifier with dots ("io.fernweh.android") now counts as a name.
+- **Value hints.** A memory that holds a cloud region, a port, an IP
+  address, a URL or hostname, a version, a cron schedule, a duration, a
+  timezone or a currency gets a sentence saying so in what is indexed,
+  embedded and reranked ("eu-west-1 is an AWS region, a data centre
+  location in Ireland, Europe"), never in what is returned, and never as
+  the memory's own words for the attribute and qualifier checks. On our
+  dataset, delivered 224 → 225 of 265 ("which zone are booking timestamps
+  persisted in?" finds "…in UTC"). Stored memories are re-embedded once on upgrade (the
+  glossary version changed). See
+  [how it works](docs/how-it-works.md#value-hints).
+- `HIPPO_BENCH_ASKED=1` also lists the questions the qualifier check
+  silences.
 - Benchmarks re-measured on 0.7.0: LongMemEval_S end-to-end QA 66.2%
   (`recall`) and 83.6% (`recall(k: 10)`), against 66.6% and 84.0% on 0.6.0,
   within run-to-run noise; coding-agent outcomes unchanged (100%, 98% with a

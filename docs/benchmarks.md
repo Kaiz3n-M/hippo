@@ -81,20 +81,24 @@ at least 90% of off-topic queries. Every scorer gets the same goal.
 
 ### Results on our dataset
 
-Test half, from `hippo bench eval/dataset.json --sweep` (unreleased: the
-rewritten [glossary](how-it-works.md#the-glossary) and the [attribute
-check](how-it-works.md#the-attribute-check)). The hippo row uses the shipped
+Test half, from `hippo bench eval/dataset.json --sweep` (unreleased: [value
+hints](how-it-works.md#value-hints) and the [qualifier
+check](how-it-works.md#the-qualifier-check)). The hippo row uses the shipped
 defaults (threshold -5.6); the other rows are tuned by the sweep.
 
 | scorer | answered | off-topic silent | near-miss silent | zero-overlap hit@3 | recall p50 |
 |---|---:|---:|---:|---:|---:|
-| **hippo (default)**: hybrid + rerank | **82%** | 93% | 51% | **43%** | ~34 ms |
-| hippo, `HIPPO_NO_RERANK=1`: hybrid only | 73% | 100% | 57% | 29% | < 1 ms |
+| **hippo (default)**: hybrid + rerank | **83%** | 93% | 51% | **46%** | ~34 ms |
+| hippo, `HIPPO_NO_RERANK=1`: hybrid only | 75% | 100% | 57% | 31% | < 1 ms |
 | baseline: keywords only (BM25 coverage) | 68% | 100% | 65% | 11% | < 1 ms |
-| baseline: sentence embeddings only | 64% | 100% | 32% | 17% | < 1 ms |
+| baseline: sentence embeddings only | 64% | 100% | 35% | 17% | < 1 ms |
 
-With 0.6.1's glossary the hippo row read 80%, 93%, 51%, 40% and 30 ms (same
-machine, same load, interleaved).
+In 0.7.0 the first three rows read 82% / 93% / 51% / 43%, 73% / 100% / 57% /
+29% and 68% / 100% / 65% / 11%, and the last 64% / 100% / 32% / 17%: the
+value hints add a zero-overlap answer ("which zone are booking timestamps
+persisted in?" finds "…in UTC"), and the qualifier check changes nothing on
+this half. With 0.6.1's glossary the hippo row read 80%, 93%, 51%, 40% and
+30 ms (same machine, same load, interleaved).
 
 Latency is the in-process p50 of one `recall` on these short facts, without
 process start-up, on an Apple M3 Pro under load (load average 6 to 18).
@@ -107,9 +111,10 @@ the test half was 8%, 27% and 35% in the first three rows (with 0.6.1's
 glossary).
 
 **All 368 questions, shipped defaults** (`hippo bench`): answered 85%,
-delivered 85% (224 of 265), in 1.5 memories (about 32 tokens) per reply.
-Off-topic silent 93%, near-miss silent 56% (14% without the attribute
-check), zero-overlap hit@3 51% (77% with abstention turned off). With
+delivered 85% (225 of 265; 224 in 0.7.0), in 1.5 memories (about 32 tokens)
+per reply. Off-topic silent 93%, near-miss silent 58% (56% in 0.7.0, 14%
+without the attribute check), zero-overlap hit@3 52% (77% with abstention
+turned off). With
 0.6.1's glossary: answered 82%, delivered 82% (218), near-miss silent 55%,
 zero-overlap 42% (73%). Most of the zero-overlap gain is on the
 even-numbered half, whose questions were looked at while the glossary was
@@ -140,6 +145,51 @@ Lower answers more, higher stays silent more. In brackets, near-miss silence
 without the attribute check: the threshold alone buys most of it only at the
 cost of a third of the answers. The check gets half of it at no cost, because
 it looks at what the question asks for, not at how close the memory is.
+
+### A fresh set: qualifiers, sibling attributes and values
+
+A spot test of 29 questions against 16 coding memories, after 0.7.0, had
+three misses: "who is the release owner for the search service?" got "Release
+owner for the payments service is Priya", "what font does our logo use?" got
+"Our logo colour is #1E90FF", and "what region is the production database
+in?" got nothing against "Prod Postgres lives in eu-west-1". Before any
+change for them, a new set was written: `eval/fresh/` (`build.py` writes
+it), 60 memories (personal, a Go backend, a React Native app) and 133
+questions in two halves, each with every memory. Besides the usual kinds it
+has answerable questions whose answer is a value (a region, a port, a
+version) or whose qualifier is written another way ("prod" for
+"production", "my mother's" for "my mum's"), and near misses whose
+attribute is stored for another qualifier or whose sibling attribute is.
+The changes were made on `dev.json` (and our other sets); `test.json` was
+run once at the end. `spot.json` is the spot test (its 16 memories and 29
+questions rewritten from the report: the three misses are verbatim).
+
+`hippo bench`, shipped defaults, 0.7.0 → now. Near misses are counted where
+recall says `no memory`; the ones by kind are counted by the bench's
+ranking, which agrees with it on these sets except one sibling near miss of
+the test half.
+
+| | test half (run once) | development half | spot test |
+|---|---:|---:|---:|
+| answer delivered | 37 → 37 of 39 | 38 → 39 of 40 | 19 → 20 of 20 |
+| silent on near misses | 5 → **13** of 21 | 6 → 14 of 21 | 2 → 6 of 6 |
+| — attribute stored for another qualifier | 1 → **7** of 9 | 1 → 7 of 9 | 1 → 3 of 3 |
+| — a sibling attribute stored | 2 → 3 of 7 | 3 → 5 of 7 | 0 → 1 of 1 |
+| — other near misses | 1 → 2 of 5 | 2 → 2 of 5 | 1 → 2 of 2 |
+| silent on off-topic questions | 6 → 6 of 6 | 5 → 5 of 6 | 3 → 3 of 3 |
+
+The first run of the test half delivered 36 of 39: "what's the name of the
+production database?" lost its answer to the production API memory, whose
+value hint said "a domain name". That hint was reworded (hints now avoid
+words a question asks for), and the table shows the run after that one fix.
+What the test half still answers: "which Python version does the routing
+service use?" (the ML scorer's Python 3.11; silent by luck in 0.7.0),
+"what's the name of the staging database?" (the staging DB password
+memory, whose vault name passes for a name), "what font size do headings
+use?" (body text at 16px), "what licence is quarry released under?" (the memory
+about its languages: "Go" passes for a licence's name) and questions not shaped
+like an attribute ("how old is Pepper?", "which terminal does my Lisbon
+flight leave from?"). See [the qualifier check](how-it-works.md#the-qualifier-check).
 
 ## LongMemEval
 
@@ -184,10 +234,13 @@ counting memories past the 300-token cut; counted as shown, it was about
 90%, with every evidence message for 59%. The 0.5.1 figures and the split by
 question are replayed from the same candidates with each version's rules.)
 
-hippo stays silent on only 3 of LongMemEval's 30 abstention questions; that
-is the near-miss limit again. The attribute check doesn't change it: those
-questions are mostly counts and durations over several sessions ("how long
-was I in Korea for?"), not one attribute of one thing.
+hippo stays silent on only 4 of LongMemEval's 30 abstention questions; that
+is the near-miss limit again. The attribute check doesn't change it, and the
+qualifier check adds one ("what did I bake for my uncle's birthday
+party?"): those questions are mostly counts and durations over several
+sessions ("how long was I in Korea for?"), not one attribute of one thing.
+Delivered with the abstention questions counted as misses stays at 429 of
+470.
 
 **LongMemEval_M**, the setting of the paper's retrieval tables, has about 10×
 more history per question: about 500 sessions and 2,400 user messages. We ran
@@ -566,7 +619,7 @@ Median recall time is about 66 ms.
 
 LoCoMo also has 446 adversarial questions that swap the speaker ("what did
 Caroline realize…" when Melanie said it). hippo answers almost all of them
-instead of abstaining (2 of them with the attribute check, 2% with `--name-check`). The related turn really is there, so this is the near-miss
+instead of abstaining (5 of them with the attribute and qualifier checks, 2% with `--name-check`). The related turn really is there, so this is the near-miss
 limit again.
 
 **Against the paper's DRAGON retriever.** The paper's Table 3 reports the

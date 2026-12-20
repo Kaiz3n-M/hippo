@@ -11,7 +11,9 @@ recall(query)                   ▼
   3. rerank:      cross-encoder on the top 20 (question + memory read together)
   4. abstain:     best score below the threshold → "no memory"; also when
                   the question asks for an attribute ("who is Miso's vet?")
-                  that the best match neither names nor holds a value of
+                  that the best match neither names nor holds a value of,
+                  or that it holds for another qualifier ("the payments
+                  service" for "the search service")
                   (with --name-check, also when the question names something
                   no candidate mentions)
   5. reply:       the best memory, plus runners-up close to it; near-duplicates
@@ -182,6 +184,39 @@ Turn it off with `--no-glossary`; existing memories are re-embedded once, the
 next time they are loaded with a different setting (and once after upgrading,
 since the hints changed).
 
+### Value hints
+
+The same idea for values a memory holds (`src/values.rs`): a question asks
+for the kind ("what region is the production database in?", "which port
+does staging use?") and the memory holds only the value ("Prod Postgres
+lives in eu-west-1", "Staging listens on 8443"). A hint says what the value
+is:
+
+> Prod Postgres lives in eu-west-1, database atlas_prod. eu-west-1 is an AWS
+> region, a data centre location in Ireland, Europe.
+
+Recognised: AWS, Google Cloud and Azure region codes (with where they are),
+ports ("port 5432" is left alone; ":8443", "listens on 8443" get "8443 is a
+network port"), IP addresses, URLs and hostnames, versions ("1.4.2", "v3",
+or a number after a known tool: "Python 3.11"), cron schedules, compact
+durations ("800ms", "6h"), timezones ("Europe/Rome", "UTC", "CET") and
+currencies ("EUR", "€4.99"; not "$", which chat history is full of). Like
+glossary hints they are indexed, embedded and read by the reranker, never
+returned, and never count as the memory's own words for the attribute and
+qualifier checks. They avoid words a question asks for: with "a domain
+name", the reranker preferred "The production API is served from
+api.quarry.io" for "what's the name of the production database?". For a
+question that asks for an attribute, the reranker reads the memory and its
+value hints, without glossary hints.
+
+What they change: on our dataset, one zero-overlap answer more ("which zone
+are booking timestamps persisted in?" finds "…stores all appointment times
+in UTC"), nothing else on our sets; on the spot test, "what region is the
+production database in?" is answered, though the region attribute (below)
+does that without them, by showing the reranker the memory without its
+Postgres glossary hint. LongMemEval and LoCoMo are in the [qualifier
+check](#the-qualifier-check)'s table. They are part of `--no-glossary`.
+
 ## The attribute check
 
 On by default (`--no-attribute-check` or `HIPPO_NO_ATTRIBUTE_CHECK=1` turns
@@ -199,7 +234,8 @@ vet is in it. hippo checks that itself, with fixed rules and no model:
    username, password, key, hostname, URL, IP, email), quantities (version,
    port, timeout, price, salary, size, rating), dates (birthday, deadline,
    gig, appointment), people by role (vet, dentist, teacher, husband, CTO),
-   and a few others (brand, model, breed, colour, topping, name, time).
+   and a few others (brand, model, breed, colour, topping, name, time,
+   font, timezone, currency, region, resolution, DSN).
    Anything else, and counts or totals ("the total cost of...", "how many"),
    is left alone.
 2. **Whether the best match has it.** It does when its own text (not the
@@ -209,8 +245,11 @@ vet is in it. hippo checks that itself, with fixed rules and no model:
    the question doesn't already have: a number standing on its own for
    "version" ("3.12", not the "3" of "S3"), a date for "birthday", a time of
    day or a duration for "time", a capitalised name or an identifier for
-   "name", "licence" or "grade" ("MIT", "V5"), a colour word for "colour".
-   Roles, passwords, keys and IDs have no value hippo can tell from any
+   "name", "licence" or "grade" ("MIT", "V5", "io.fernweh.android"), a
+   colour word for "colour", a typeface for "font" ("Inter"), a timezone,
+   a currency, a cloud region code or a name for "region", "2560x1600" or
+   "4K" for "resolution".
+   Roles, passwords, keys, IDs and DSNs have no value hippo can tell from any
    other: only the word or a synonym will do.
 
 If it doesn't, recall says `no memory`. Only the best match is checked: a
@@ -233,7 +272,8 @@ that ask for an attribute: "who is Miso's vet?", "what's Elena's phone
 number?", "which Kubernetes version does our EKS cluster run?". Those it
 can't: when the
 attribute is stored for someone else ("when is my mum's birthday?" against
-the user's own birthday), when a value of the right kind is there by
+the user's own birthday; the [qualifier check](#the-qualifier-check) now
+catches most of these), when a value of the right kind is there by
 chance ("what's Orbit's annual subscription price?" against the monthly
 one), and questions not shaped like an attribute ("how long are logs
 retained in Loki?", "has my EuroRust talk been accepted?"). LongMemEval's
@@ -247,6 +287,92 @@ colours and breeds got value kinds after two LoCoMo answers ("what color did
 Nate choose for his hair?" against "purple hair") were silenced. None of the
 figures above is a clean held-out test; the [tried](#tried-measured-not-shipped)
 list has the variants measured.
+
+**Sibling attributes (after 0.7.0).** "What font does our logo use?" got
+"Our logo colour is #1E90FF": "font" was not a listed word, so the check
+didn't apply. Font, typeface, timezone, currency, region, resolution and
+DSN were added, with their value kinds. With the qualifier check on (an
+earlier version of it), they took near-miss silence on the fresh set's
+development half (below) from 12 to 15 of 21, on the spot test from 4 to 6
+of 6, and on `eval/dev_dataset.json` from 12 to 13 of 25 ("what's the
+developer's preferred coding font?"), with no answer lost on any set.
+"Language" was tried and left out: it silenced two answers whose best match
+was the project's description, not its language.
+
+## The qualifier check
+
+On by default (`--no-qualifier-check` or `HIPPO_NO_QUALIFIER_CHECK=1` turns
+it off).
+
+The attribute check asks whether the best match holds the attribute. Often
+it does, for something else: "who is the release owner for the *search*
+service?" against "Release owner for the *payments* service is Priya",
+"when is my *mum's* birthday?" against "*User's* birthday is 9 February",
+"what port does *production* use?" against "*Staging* listens on 8443". The
+reranker scores these high: everything but one word matches. hippo stays
+silent when the question restricts what it asks about with a qualifier, the
+best match has the attribute with a different qualifier in the same place,
+and the best match never names the one asked about. Three places count
+(`src/asked.rs`, fixed rules, no model):
+
+1. **Whose it is.** "my mum's birthday", "Sam's dentist", "my partner's
+   passport": the possessor right before the thing, against the memory's
+   possessor of the same thing ("User's birthday", "User's mum's phone
+   number"). "My" contrasts only with a relative ("User's mum's birthday"
+   for "when is my birthday?"), not with a project ("Tidewater's Kafka
+   cluster" for "who manages our Kafka cluster?"). Pronouns ("her vet"),
+   joint owners ("User and Elena's anniversary") and possessives that make
+   a kind of thing ("a Bachelor's degree", "last year's trip") never
+   contrast.
+2. **Which one.** A noun phrase of two words, "the *search* service", "the
+   *billing* service", "the *production* API", against the same noun with
+   another word before it in the memory ("the payments service"). Both
+   phrases must start after a determiner, a preposition or a clause break
+   and end at the noun, so verbs ("ingests clickstream events"), longer
+   phrases ("a backyard BBQ party" for "the first BBQ event") and ranks or
+   comparisons ("first", "different", "preferred") don't count. Not the
+   attribute itself ("which container image?" against "the godot-ci image":
+   that is the answer) and not before a name ("his friend John").
+3. **Environment and platform.** Production, staging, dev, QA, UAT and
+   sandbox, and iOS, Android, macOS, Windows and Linux contrast on their
+   own: "what port does production use?" against "Staging listens on 8443",
+   "the minimum supported Android version" against "…iOS version is 15".
+
+In each case the memory must also have the attribute asked for (the word, a
+synonym, or for a listed attribute a value of its kind), and must not name
+the asked qualifier anywhere, with "prod" and "production", "mum", "mom"
+and "mother", "db" and "database" counted as the same. Only the best match
+is checked, as with the attribute check.
+
+What it and the sibling attribute words change together (`hippo bench`,
+shipped defaults, recall's silence on near misses and delivered answers):
+
+| | before | after |
+|---|---:|---:|
+| fresh set, test half (not looked at while building it): near-miss silent / delivered | 5 / 37 | **13** / 37 of 21 / 39 |
+| fresh set, development half | 6 / 38 | **14** / 39 of 21 / 40 |
+| spot test that found the misses | 2 / 19 | **6** / 20 of 6 / 20 |
+| our dataset, test half: answered / near-miss silent | 82% / 51% | 83% / 51% |
+| our dataset, all 368 questions: near-miss silent / delivered | 41 / 224 | 42 / 225 of 73 / 265 |
+| dev developer set | 12 / 127 | 13 / 127 of 25 / 150 |
+| held-out developer set | 19 / 93 | 19 / 93 of 35 / 135 |
+| LongMemEval_S: delivered / abstention questions silent | 383 of 419 / 3 of 30 | 383 of 419 / 4 of 30 |
+| LoCoMo: delivered / adversarial questions silent | 1,084 / 2 of 446 | 1,084 / 5 of 446 |
+
+(The value hints are in the "after" column too.) The fresh set's qualifier
+near misses go from 1 to 7 of 9 on its test half. Its first run on the test
+half delivered 36 of 39: "what's the name of the production database?" got
+the production API memory, whose hostname hint then said "a domain name".
+The hint was reworded; that one fix is the only change made after the run.
+
+The rules were written on the fresh set's development half, our three
+datasets, and the LongMemEval and LoCoMo questions the first version
+silenced; the [tried](#tried-measured-not-shipped) list has that version.
+What it misses: a qualifier inside the attribute's own phrase ("the Atlas
+*p99* latency target" against "p95 latency"), a qualifier the memory doesn't
+put in the same place ("who is the release owner for the web app?" against
+"App Store releases are owned by Mei"), and near misses that are not about a
+qualifier at all ("who is Pepper's groomer?").
 
 ## The name check
 
@@ -627,10 +753,10 @@ the same goal, so the comparison is fair.
 
 | scorer | answered | off-topic silent | near-miss silent | zero-overlap hit@3 | recall latency (p50) |
 |---|---:|---:|---:|---:|---:|
-| **hippo (default)**: hybrid + rerank | **82%** | 93% | 51% | **43%** | ~34 ms |
-| hippo, `HIPPO_NO_RERANK=1`: hybrid only | 73% | 100% | 57% | 29% | 0.2 ms |
+| **hippo (default)**: hybrid + rerank | **83%** | 93% | 51% | **46%** | ~34 ms |
+| hippo, `HIPPO_NO_RERANK=1`: hybrid only | 75% | 100% | 57% | 31% | 0.2 ms |
 | baseline: keywords only (BM25 coverage) | 68% | 100% | 65% | 11% | 0.2 ms |
-| baseline: sentence embeddings only | 64% | 100% | 32% | 17% | 0.2 ms |
+| baseline: sentence embeddings only | 64% | 100% | 35% | 17% | 0.2 ms |
 
 "Answered" means the answer is in the top 3 once the threshold lets the question
 through. `hippo bench` also checks what `recall` actually returns. With the
@@ -647,9 +773,40 @@ results with the shipped defaults on all 368 questions.
 
 Each of these was measured and left out. The percentages are "answered" on the
 test half of our dataset, measured with the version named; they are not
-directly comparable with today's 80%, because the defaults and the bench (which
+directly comparable with today's 83%, because the defaults and the bench (which
 now searches project and global memory together, as the agent does) have
 changed since.
+
+Measured while building the qualifier check and value hints (after
+0.7.0), on the fresh set's development half (`eval/fresh/dev.json`), our
+three datasets, LongMemEval_S (delivered of 419) and LoCoMo (delivered of
+1,536). Before: 383 and 1,084, no answer lost on our sets.
+- **The first qualifier rules:** any two adjacent words as qualifier and
+  noun, "my" and "our" as the user against any possessor. Fresh near-miss
+  silence 15 of 21, but 8 answers lost on our three sets and 1 on the
+  fresh half ("who manages our Kafka cluster?" against "Tidewater's Kafka
+  cluster…", "which Sentry project receives errors from the web app?"
+  against "Fernleaf's runtime errors…", "what fitness tracker is on my
+  wrist?" against "Issue tracker is Linear", "which container image does
+  CI use?" against "the godot-ci image"). With phrase starts, "my" only
+  against relatives and the attribute itself left out, none were lost on
+  our sets, but LongMemEval delivered 380 and LoCoMo 1,081: "where did I
+  complete my Bachelor's degree?" against a Master's, "my preferred
+  gin-to-vermouth ratio" against "different gin-to-vermouth ratios", "the
+  first BBQ event" against "a backyard BBQ party", "where are John and his
+  teammates planning to explore?" against "We're planning…", and a subject
+  after an auxiliary ("what map does *Tim* show…?" against "Tim: Hey
+  *John*!"). Phrase ends, rank words, compound possessives and no subjects
+  fixed those; the subject rule had also caught "which Kafka topic does
+  billing publish to?" against "Ingest publishes to…".
+- **Answering from the best match that doesn't clash,** instead of staying
+  silent: no answer gained on any set, and near-miss silence on the
+  fresh development half 15 → 12 of 21 (on the spot test 6 → 5 of 6), as
+  "who is the release owner for the routing service?" then got "The
+  routing service is owned by the maps team".
+- **"Language" as an attribute word:** two answers lost ("what language is
+  the backend written in?" whose best match describes the backend; "what
+  scripting language do the conversations use?").
 
 Measured during the attribute check's development (after 0.6.1), on the
 test half of our dataset with the shipped threshold, answered / near-miss

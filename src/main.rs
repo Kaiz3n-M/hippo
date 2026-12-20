@@ -22,6 +22,7 @@ mod text;
 mod tidy;
 mod transfer;
 mod ui;
+mod values;
 mod when;
 
 use anyhow::{Context, Result};
@@ -70,6 +71,10 @@ struct Cli {
     /// Miso's vet?") that the best match neither names nor holds a value of.
     #[arg(long, env = "HIPPO_NO_ATTRIBUTE_CHECK", value_parser = clap::builder::BoolishValueParser::new(), global = true)]
     no_attribute_check: bool,
+    /// Don't stay silent when the best match holds what a question asks for,
+    /// but for another qualifier ("payments service" for "search service").
+    #[arg(long, env = "HIPPO_NO_QUALIFIER_CHECK", value_parser = clap::builder::BoolishValueParser::new(), global = true)]
+    no_qualifier_check: bool,
     /// Project namespace. "auto" (default) uses the name of the enclosing git
     /// repository, or "default" outside one. Recall also searches "global".
     #[arg(long, short, env = "HIPPO_NAMESPACE", default_value = "auto", global = true)]
@@ -408,6 +413,7 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
         engine.params.name_min = engine::NAME_MIN;
     }
     engine.params.asked_check = !cli.no_attribute_check;
+    engine.params.qualifier_check = !cli.no_qualifier_check;
     engine.params.rerank_n = cli.rerank_top.unwrap_or(20);
     if cli.namespace == "auto"
         && let Some(root) = team::repo_root(
@@ -585,6 +591,7 @@ async fn main() -> Result<()> {
             engine.params.name_min = engine::NAME_MIN;
         }
         engine.params.asked_check = !cli.no_attribute_check;
+        engine.params.qualifier_check = !cli.no_qualifier_check;
         engine.params.rerank_n = cli.rerank_top.unwrap_or(20);
         engine.params.skip_rerank_below = f32::NEG_INFINITY;
         return bench::run(dataset, engine, *sweep, *failures, !*no_time, dump.as_deref());
@@ -596,6 +603,7 @@ async fn main() -> Result<()> {
         engine.params.name_min = engine::NAME_MIN;
     }
     engine.params.asked_check = !cli.no_attribute_check;
+    engine.params.qualifier_check = !cli.no_qualifier_check;
     engine.params.rerank_n = cli.rerank_top.unwrap_or(20);
     let ns = resolve_namespace(&cli.namespace, None);
     // Imports carry memories saved elsewhere and earlier: no provenance.

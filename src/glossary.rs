@@ -11,7 +11,7 @@
 //! written as the predicate of that sentence, in the words a question uses.
 
 /// Bump when the table changes: stored embeddings carry it and are rebuilt.
-pub const VERSION: u32 = 3;
+pub const VERSION: u32 = 4;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
@@ -380,7 +380,7 @@ fn names() -> &'static Names {
 /// packages and dependencies, like yarn and bun."
 pub fn expand(text: &str) -> String {
     let toks = tokens(text);
-    render(text, &toks, find(&toks), PEERS)
+    with_values(render(text, &toks, find(&toks), PEERS), text)
 }
 
 /// `expand` without peers ("pnpm is a JavaScript package manager that
@@ -388,7 +388,14 @@ pub fn expand(text: &str) -> String {
 /// peers change none of its answers and cost it time.
 pub fn expand_brief(text: &str) -> String {
     let toks = tokens(text);
-    render(text, &toks, find(&toks), 0)
+    with_values(render(text, &toks, find(&toks), 0), text)
+}
+
+/// `expanded` followed by the value hints of `text` (see `values`): "Prod
+/// Postgres lives in eu-west-1" is about a region.
+fn with_values(expanded: String, text: &str) -> String {
+    let v = crate::values::hints(text);
+    if v.is_empty() { expanded } else { format!("{expanded} {v}") }
 }
 
 /// Every (category, position, name) of the table whose name is a run of
@@ -539,7 +546,7 @@ mod tests {
                 }
             }
         }
-        render(text, &toks, hits, PEERS)
+        with_values(render(text, &toks, hits, PEERS), text)
     }
 
     #[test]

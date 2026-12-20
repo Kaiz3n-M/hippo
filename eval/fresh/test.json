@@ -1,0 +1,847 @@
+{
+ "name": "fresh-test",
+ "memories": [
+  {
+   "id": "g01",
+   "text": "User's birthday is 14 May.",
+   "namespace": "global"
+  },
+  {
+   "id": "g02",
+   "text": "User's sister Chiara lives in Turin and works as a pharmacist.",
+   "namespace": "global"
+  },
+  {
+   "id": "g03",
+   "text": "User's dentist is Dr Okafor at the Bridge Street practice.",
+   "namespace": "global"
+  },
+  {
+   "id": "g04",
+   "text": "User's cat Pepper is a tabby; her vet is Greenway Vets on Mill Lane.",
+   "namespace": "global"
+  },
+  {
+   "id": "g05",
+   "text": "User's partner Sam is allergic to peanuts.",
+   "namespace": "global"
+  },
+  {
+   "id": "g06",
+   "text": "User's mum's phone number is 07700 900123.",
+   "namespace": "global"
+  },
+  {
+   "id": "g07",
+   "text": "User drives a 2019 Skoda Octavia estate.",
+   "namespace": "global"
+  },
+  {
+   "id": "g08",
+   "text": "User's gym membership renews on 1 March and costs \u00a342 a month.",
+   "namespace": "global"
+  },
+  {
+   "id": "g09",
+   "text": "User is learning Japanese on Tuesdays with a tutor called Aiko.",
+   "namespace": "global"
+  },
+  {
+   "id": "g10",
+   "text": "User's home broadband is fibre from Zen, 900 Mb/s.",
+   "namespace": "global"
+  },
+  {
+   "id": "g11",
+   "text": "User's flight to Lisbon on 3 April departs Gatwick at 07:15.",
+   "namespace": "global"
+  },
+  {
+   "id": "g12",
+   "text": "User's passport expires in November 2029.",
+   "namespace": "global"
+  },
+  {
+   "id": "g13",
+   "text": "User takes dark roast coffee, black, no sugar.",
+   "namespace": "global"
+  },
+  {
+   "id": "g14",
+   "text": "User's laptop is a 14-inch MacBook Pro with an M3 Pro chip.",
+   "namespace": "global"
+  },
+  {
+   "id": "g15",
+   "text": "User's timezone is Europe/Rome.",
+   "namespace": "global"
+  },
+  {
+   "id": "g16",
+   "text": "User runs 5K on Saturday mornings in Victoria Park; best time 24:10.",
+   "namespace": "global"
+  },
+  {
+   "id": "g17",
+   "text": "User's editor is Neovim with the Tokyo Night colour scheme.",
+   "namespace": "global"
+  },
+  {
+   "id": "g18",
+   "text": "User's landlord is Mr Patel; rent is due on the 1st.",
+   "namespace": "global"
+  },
+  {
+   "id": "g19",
+   "text": "User's nephew Leo turns 7 on 22 August.",
+   "namespace": "global"
+  },
+  {
+   "id": "g20",
+   "text": "User's book club meets on the last Thursday of the month at Hannah's flat.",
+   "namespace": "global"
+  },
+  {
+   "id": "q01",
+   "text": "Prod Postgres for quarry is on RDS in eu-west-1; the database is called quarry_main.",
+   "namespace": "quarry"
+  },
+  {
+   "id": "q02",
+   "text": "The staging API listens on port 8443.",
+   "namespace": "quarry"
+  },
+  {
+   "id": "q03",
+   "text": "The production API is served from api.quarry.io behind Cloudflare.",
+   "namespace": "quarry"
+  },
+  {
+   "id": "q04",
+   "text": "Release owner for the billing service is Priya.",
+   "namespace": "quarry"
+  },
+  {
+   "id": "q05",
+   "text": "The routing service is owned by the maps team; its on-call schedule in PagerDuty is routing-primary.",
+   "namespace": "quarry"
+  },
+  {
+   "id": "q06",
+   "text": "quarry pins Go 1.22 in go.mod.",
+   "namespace": "quarry"
+  },
+  {
+   "id": "q07",
+   "text": "Nightly backups run from cron at 30 2 * * * (UTC).",
+   "namespace": "quarry"
+  },
+  {
+   "id": "q08",
+   "text": "Ingest publishes to the Kafka topic shipments.v2, which has 12 partitions.",
+   "namespace": "quarry"
+  },
+  {
+   "id": "q09",
+   "text": "Feature flags live in Unleash; the new pricing engine is behind pricing_v3.",
+   "namespace": "quarry"
+  },
+  {
+   "id": "q10",
+   "text": "The Grafana dashboard for the routing service is called routing-latency.",
+   "namespace": "quarry"
+  },
+  {
+   "id": "q11",
+   "text": "The staging DB password is kept in the 1Password vault quarry-staging.",
+   "namespace": "quarry"
+  },
+  {
+   "id": "q12",
+   "text": "Logs are retained for 14 days in Loki.",
+   "namespace": "quarry"
+  },
+  {
+   "id": "q13",
+   "text": "The HTTP client timeout for the geocoder is 800ms.",
+   "namespace": "quarry"
+  },
+  {
+   "id": "q14",
+   "text": "The Redis cache is ElastiCache in eu-west-1, with a 6h TTL on route plans.",
+   "namespace": "quarry"
+  },
+  {
+   "id": "q15",
+   "text": "CI runs on GitHub Actions; the test job needs Docker for testcontainers.",
+   "namespace": "quarry"
+  },
+  {
+   "id": "q16",
+   "text": "The internal admin UI runs at http://10.20.0.15:9000, reachable on the office VPN.",
+   "namespace": "quarry"
+  },
+  {
+   "id": "q17",
+   "text": "Most of quarry is Go; the ML scorer is Python 3.11.",
+   "namespace": "quarry"
+  },
+  {
+   "id": "q18",
+   "text": "The public API allows 600 requests per minute per key.",
+   "namespace": "quarry"
+  },
+  {
+   "id": "q19",
+   "text": "Production deploys go through Argo CD; staging auto-syncs from main.",
+   "namespace": "quarry"
+  },
+  {
+   "id": "q20",
+   "text": "Go code is formatted with gofumpt and linted by golangci-lint with revive.",
+   "namespace": "quarry"
+  },
+  {
+   "id": "q21",
+   "text": "The weekly release train leaves on Wednesdays at 14:00 CET.",
+   "namespace": "quarry"
+  },
+  {
+   "id": "q22",
+   "text": "Shipment events older than 90 days are archived to the S3 bucket quarry-archive.",
+   "namespace": "quarry"
+  },
+  {
+   "id": "f01",
+   "text": "Fernweh's mobile app is built with React Native 0.74 and Expo.",
+   "namespace": "fernweh"
+  },
+  {
+   "id": "f02",
+   "text": "Fernweh's logo colour is #FF6B35.",
+   "namespace": "fernweh"
+  },
+  {
+   "id": "f03",
+   "text": "The iOS bundle id is io.fernweh.app; the Android package is io.fernweh.android.",
+   "namespace": "fernweh"
+  },
+  {
+   "id": "f04",
+   "text": "App Store releases are owned by Mei; Play Store releases by Jonas.",
+   "namespace": "fernweh"
+  },
+  {
+   "id": "f05",
+   "text": "Fernweh's backend is a Supabase project in eu-central-1.",
+   "namespace": "fernweh"
+  },
+  {
+   "id": "f06",
+   "text": "Push notifications go through OneSignal.",
+   "namespace": "fernweh"
+  },
+  {
+   "id": "f07",
+   "text": "Crash reports go to Sentry, project fernweh-mobile.",
+   "namespace": "fernweh"
+  },
+  {
+   "id": "f08",
+   "text": "The minimum supported iOS version is 15.",
+   "namespace": "fernweh"
+  },
+  {
+   "id": "f09",
+   "text": "Analytics events go to PostHog and are kept for a year.",
+   "namespace": "fernweh"
+  },
+  {
+   "id": "f10",
+   "text": "Translations are managed in Lokalise; the app ships in English, German and Italian.",
+   "namespace": "fernweh"
+  },
+  {
+   "id": "f11",
+   "text": "Prices are shown in EUR; Fernweh Pro costs \u20ac4.99 a month.",
+   "namespace": "fernweh"
+  },
+  {
+   "id": "f12",
+   "text": "Body text in the app uses Inter at 16px.",
+   "namespace": "fernweh"
+  },
+  {
+   "id": "f13",
+   "text": "E2E tests run with Maestro on a Pixel 7 emulator.",
+   "namespace": "fernweh"
+  },
+  {
+   "id": "f14",
+   "text": "Deep links use the fernweh:// scheme, plus universal links on fernweh.app.",
+   "namespace": "fernweh"
+  },
+  {
+   "id": "f15",
+   "text": "Staging builds go to the TestFlight group Fernweh QA.",
+   "namespace": "fernweh"
+  },
+  {
+   "id": "f16",
+   "text": "Map tiles come from Mapbox, style fernweh/outdoors-v2.",
+   "namespace": "fernweh"
+  },
+  {
+   "id": "f17",
+   "text": "The staging API base URL is https://staging-api.fernweh.app.",
+   "namespace": "fernweh"
+  },
+  {
+   "id": "f18",
+   "text": "Release notes are written in CHANGELOG.md by whoever owns the release.",
+   "namespace": "fernweh"
+  }
+ ],
+ "queries": [
+  {
+   "id": "lex-02",
+   "q": "What Kafka topic does ingest publish to?",
+   "namespace": "quarry",
+   "expected": [
+    "q08"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "lex-04",
+   "q": "Which linter do we run on Go code?",
+   "namespace": "quarry",
+   "expected": [
+    "q20"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "lex-06",
+   "q": "When does the weekly release train leave?",
+   "namespace": "quarry",
+   "expected": [
+    "q21"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "lex-08",
+   "q": "Where do crash reports go?",
+   "namespace": "fernweh",
+   "expected": [
+    "f07"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "lex-10",
+   "q": "What scheme do deep links use?",
+   "namespace": "fernweh",
+   "expected": [
+    "f14"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "lex-12",
+   "q": "How much does Fernweh Pro cost?",
+   "namespace": "fernweh",
+   "expected": [
+    "f11"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "lex-14",
+   "q": "Who is Pepper's vet?",
+   "namespace": "quarry",
+   "expected": [
+    "g04"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "lex-16",
+   "q": "When does my gym membership renew?",
+   "namespace": "quarry",
+   "expected": [
+    "g08"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "lex-18",
+   "q": "Where does my book club meet?",
+   "namespace": "quarry",
+   "expected": [
+    "g20"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "lex-20",
+   "q": "What is the Grafana dashboard for the routing service called?",
+   "namespace": "quarry",
+   "expected": [
+    "q10"
+   ],
+   "kind": "lexical"
+  },
+  {
+   "id": "para-02",
+   "q": "Which colour scheme do I use in my editor?",
+   "namespace": "fernweh",
+   "expected": [
+    "g17"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "para-04",
+   "q": "What's my personal best over 5K?",
+   "namespace": "fernweh",
+   "expected": [
+    "g16"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "para-06",
+   "q": "Which city does my sister live in?",
+   "namespace": "fernweh",
+   "expected": [
+    "g02"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "para-08",
+   "q": "How do we send push messages to users?",
+   "namespace": "fernweh",
+   "expected": [
+    "f06"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "para-10",
+   "q": "How do testers get staging builds?",
+   "namespace": "fernweh",
+   "expected": [
+    "f15"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "para-12",
+   "q": "How do we deploy to production?",
+   "namespace": "quarry",
+   "expected": [
+    "q19"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "para-14",
+   "q": "Where do old shipment events get archived?",
+   "namespace": "quarry",
+   "expected": [
+    "q22"
+   ],
+   "kind": "paraphrase"
+  },
+  {
+   "id": "zero-02",
+   "q": "Who looks after my pet's health?",
+   "namespace": "fernweh",
+   "expected": [
+    "g04"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "zero-04",
+   "q": "Which cross-platform framework is the app written in?",
+   "namespace": "fernweh",
+   "expected": [
+    "f01"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "zero-06",
+   "q": "Where do we toggle unreleased functionality?",
+   "namespace": "quarry",
+   "expected": [
+    "q09"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "zero-08",
+   "q": "Which country is the main database in?",
+   "namespace": "quarry",
+   "expected": [
+    "q01"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "zero-10",
+   "q": "How long do we wait on geocoding before giving up?",
+   "namespace": "quarry",
+   "expected": [
+    "q13"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "val-02",
+   "q": "Which port does staging use?",
+   "namespace": "quarry",
+   "expected": [
+    "q02"
+   ],
+   "kind": "value"
+  },
+  {
+   "id": "val-04",
+   "q": "What's the cron schedule for the backups?",
+   "namespace": "quarry",
+   "expected": [
+    "q07"
+   ],
+   "kind": "value"
+  },
+  {
+   "id": "val-06",
+   "q": "Which React Native version is the app on?",
+   "namespace": "fernweh",
+   "expected": [
+    "f01"
+   ],
+   "kind": "value"
+  },
+  {
+   "id": "val-08",
+   "q": "What currency are prices shown in?",
+   "namespace": "fernweh",
+   "expected": [
+    "f11"
+   ],
+   "kind": "value"
+  },
+  {
+   "id": "val-10",
+   "q": "Which languages does the app ship in?",
+   "namespace": "fernweh",
+   "expected": [
+    "f10"
+   ],
+   "kind": "value"
+  },
+  {
+   "id": "val-12",
+   "q": "What font does the app use for body text?",
+   "namespace": "fernweh",
+   "expected": [
+    "f12"
+   ],
+   "kind": "value"
+  },
+  {
+   "id": "val-14",
+   "q": "What region is the cache in?",
+   "namespace": "quarry",
+   "expected": [
+    "q14"
+   ],
+   "kind": "value"
+  },
+  {
+   "id": "val-16",
+   "q": "What's the logo colour?",
+   "namespace": "fernweh",
+   "expected": [
+    "f02"
+   ],
+   "kind": "value"
+  },
+  {
+   "id": "qok-02",
+   "q": "What's my mother's phone number?",
+   "namespace": "quarry",
+   "expected": [
+    "g06"
+   ],
+   "kind": "qualifier"
+  },
+  {
+   "id": "qok-04",
+   "q": "Who owns billing releases?",
+   "namespace": "quarry",
+   "expected": [
+    "q04"
+   ],
+   "kind": "qualifier"
+  },
+  {
+   "id": "qok-06",
+   "q": "What's the name of the production database?",
+   "namespace": "quarry",
+   "expected": [
+    "q01"
+   ],
+   "kind": "qualifier"
+  },
+  {
+   "id": "qok-08",
+   "q": "Who owns iOS App Store releases?",
+   "namespace": "fernweh",
+   "expected": [
+    "f04"
+   ],
+   "kind": "qualifier"
+  },
+  {
+   "id": "qok-10",
+   "q": "What is the minimum iOS version we support?",
+   "namespace": "fernweh",
+   "expected": [
+    "f08"
+   ],
+   "kind": "qualifier"
+  },
+  {
+   "id": "qok-12",
+   "q": "When is Leo's birthday?",
+   "namespace": "quarry",
+   "expected": [
+    "g19"
+   ],
+   "kind": "qualifier"
+  },
+  {
+   "id": "qok-14",
+   "q": "What's the TTL on cached route plans?",
+   "namespace": "quarry",
+   "expected": [
+    "q14"
+   ],
+   "kind": "qualifier"
+  },
+  {
+   "id": "qok-16",
+   "q": "What port does the staging API listen on?",
+   "namespace": "quarry",
+   "expected": [
+    "q02"
+   ],
+   "kind": "qualifier"
+  },
+  {
+   "id": "qok-18",
+   "q": "Who handles Play Store releases?",
+   "namespace": "fernweh",
+   "expected": [
+    "f04"
+   ],
+   "kind": "qualifier"
+  },
+  {
+   "id": "qual-02",
+   "q": "What port does the production API listen on?",
+   "namespace": "quarry",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "qual-04",
+   "q": "When is my sister's birthday?",
+   "namespace": "quarry",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "qual-06",
+   "q": "What's the name of the staging database?",
+   "namespace": "quarry",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "qual-08",
+   "q": "What is the minimum supported Android version?",
+   "namespace": "fernweh",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "qual-10",
+   "q": "What's the production API base URL?",
+   "namespace": "fernweh",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "qual-12",
+   "q": "When does my mum's gym membership renew?",
+   "namespace": "fernweh",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "qual-14",
+   "q": "Which Python version does the routing service use?",
+   "namespace": "quarry",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "qual-16",
+   "q": "What's the TTL on the geocoder cache?",
+   "namespace": "quarry",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "qual-18",
+   "q": "What is the production DB password?",
+   "namespace": "quarry",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "sib-02",
+   "q": "What's the font in my editor?",
+   "namespace": "fernweh",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "sib-04",
+   "q": "What's the price of my broadband?",
+   "namespace": "quarry",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "sib-06",
+   "q": "Which terminal does my Lisbon flight leave from?",
+   "namespace": "fernweh",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "sib-08",
+   "q": "What licence is quarry released under?",
+   "namespace": "quarry",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "sib-10",
+   "q": "What font size do headings use?",
+   "namespace": "fernweh",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "sib-12",
+   "q": "How old is Pepper?",
+   "namespace": "quarry",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "sib-14",
+   "q": "Which version of Neovim do I use?",
+   "namespace": "fernweh",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "nm-02",
+   "q": "What's Sam's favourite restaurant?",
+   "namespace": "fernweh",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "nm-04",
+   "q": "What's the Sentry DSN for the backend?",
+   "namespace": "fernweh",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "nm-06",
+   "q": "When is my next dentist appointment?",
+   "namespace": "quarry",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "nm-08",
+   "q": "Which version of Expo do we use?",
+   "namespace": "fernweh",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "nm-10",
+   "q": "What's the bundle id of the watch app?",
+   "namespace": "fernweh",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "off-02",
+   "q": "What's the capital of Australia?",
+   "namespace": "fernweh",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "off-04",
+   "q": "What's a good recipe for banana bread?",
+   "namespace": "fernweh",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "off-06",
+   "q": "Who won the 2018 World Cup?",
+   "namespace": "fernweh",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "off-08",
+   "q": "Write a haiku about autumn.",
+   "namespace": "fernweh",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "off-10",
+   "q": "How many bones are in the human body?",
+   "namespace": "fernweh",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "off-12",
+   "q": "How do I centre a div?",
+   "namespace": "fernweh",
+   "expected": [],
+   "kind": "offtopic"
+  }
+ ]
+}

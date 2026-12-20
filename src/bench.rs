@@ -574,7 +574,7 @@ pub fn run(
         prepared.push(Prepared { q: q.q.clone(), kind: q.kind.clone(), expected, cands, hints });
     }
     if std::env::var_os("HIPPO_BENCH_ASKED").is_some() {
-        // Dev aid: every question the attribute check silences, with its best match.
+        // Dev aid: every question the attribute or qualifier check silences, with its best match.
         let p = engine.params;
         for pq in &prepared {
             let r = ranked_with(&p, engine.scorer(), &pq.hints, &pq.cands);
@@ -583,6 +583,17 @@ pub fn run(
                 let text: String = texts.get(&c.id).map_or("", |t| t).chars().take(100).collect();
                 println!(
                     "ASKED [{}] {} {sc:.1} | {} => {}",
+                    pq.kind,
+                    if got { "HIT" } else { "-" },
+                    pq.q,
+                    text
+                );
+            }
+            if let Some((sc, c)) = r.first().filter(|(_, c)| c.clash) {
+                let got = r.iter().take(3).any(|(_, c)| pq.expected.contains(&c.id));
+                let text: String = texts.get(&c.id).map_or("", |t| t).chars().take(100).collect();
+                println!(
+                    "QUALIFIER [{}] {} {sc:.1} | {} => {}",
                     pq.kind,
                     if got { "HIT" } else { "-" },
                     pq.q,
