@@ -64,7 +64,8 @@ was loaded (`mcp`, `tools`, `memory_paths`). `CLAUDE_CONFIG_DIR` is not
 changed, so login works; Claude Code therefore writes its transcripts (and,
 for `automem`, its memory files) under `<config>/projects/<cwd-slug>`. The
 runner deletes exactly those directories, the ones named after the unit's
-repositories under `--work`, when each unit finishes.
+repositories under `--work`, and the `session-env` and `file-history` folders
+named after the unit's session ids, when each unit finishes.
 
 ## Run
 

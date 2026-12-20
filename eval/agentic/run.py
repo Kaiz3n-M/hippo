@@ -64,6 +64,7 @@ class Unit:
         self.dir = os.path.realpath(os.path.join(args.work, "units", cond, sc["name"], f"r{rep}"))
         self.home, self.logs = os.path.join(self.dir, "home"), os.path.join(self.dir, "logs")
         self.calls = 0
+        self.sids = []
 
     def repo(self, name):
         return os.path.join(self.dir, name)
@@ -188,11 +189,15 @@ class Unit:
         return out
 
     def cleanup_transcripts(self):
-        """Delete what Claude Code wrote under <config>/projects for this unit's repos (and nothing else)."""
+        """Delete what Claude Code wrote for this unit (and nothing else): <config>/projects/<repo slug>
+        (transcripts, auto-memory) and the per-session folders named after this unit's session ids."""
         for name in self.sc["repos"]:
             d = os.path.join(CONFIG_DIR, "projects", slug(self.repo(name)))
             if os.path.isdir(d) and os.path.basename(d).startswith(slug(self.args.work)):
                 shutil.rmtree(d, ignore_errors=True)
+        for sid in self.sids:
+            for sub in ("session-env", "file-history"):
+                shutil.rmtree(os.path.join(CONFIG_DIR, sub, sid), ignore_errors=True)
 
     # ---------------------------------------------------------------- run --
     def run(self):
@@ -208,6 +213,7 @@ class Unit:
                 mark = ses["mark"](r) if ses.get("mark") else {}
                 pm_start = len(open(os.path.join(self.logs, "pm.jsonl")).readlines()) if os.path.exists(os.path.join(self.logs, "pm.jsonl")) else 0
                 sid, calls = str(uuid.uuid4()), []
+                self.sids.append(sid)
                 for j, prompt in enumerate(ses["turns"]):
                     calls.append(self.claude(r, prompt, sid, j == 0))
                 rec = {"repo": ses["repo"], "calls": calls}
