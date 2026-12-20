@@ -19,7 +19,7 @@ the Claude Code CLI, logged in. Python 3, stdlib only.
 python3 eval/longmemeval/convert.py data/longmemeval_s_cleaned.json /tmp/lme_turn.json --granularity turn
 
 # 2. what recall returns for every question, with the question's date as "now"
-#    (ingests ~247k memories: about an hour on a busy laptop; a 50-question subset takes minutes)
+#    (ingests ~247k memories: about 6 minutes on a busy laptop, plus the recalls)
 cargo run --release -- bench /tmp/lme_turn.json --dump /tmp/dump_turn.jsonl
 
 # 3. reader + judge; cached in results.jsonl, so reruns only pay for what is missing

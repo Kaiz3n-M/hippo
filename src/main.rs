@@ -552,8 +552,12 @@ async fn main() -> Result<()> {
     );
     let (embedder, reranker) = if defer || no_search || matches!(cli.cmd, Cmd::Tidy { undo: true, .. }) {
         (None, None)
-    } else if matches!(cli.cmd, Cmd::Tidy { .. } | Cmd::TidyEval { .. }) {
-        // Tidy compares sentence vectors; it never reranks.
+    } else if matches!(
+        cli.cmd,
+        Cmd::Tidy { .. } | Cmd::TidyEval { .. } | Cmd::Remember { .. } | Cmd::Import { .. }
+    ) {
+        // Tidy compares sentence vectors, and saving checks for similar
+        // memories with the first stage: neither ever reranks.
         (load_embedder(&cli), None)
     } else {
         (load_embedder(&cli), load_reranker(&cli))

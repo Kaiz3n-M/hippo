@@ -100,6 +100,35 @@ pub fn dot_fast(a: &[f32], b: &[f32]) -> f32 {
     acc.iter().sum::<f32>() + ra.iter().zip(rb).map(|(x, y)| x * y).sum::<f32>()
 }
 
+/// Every row of `a` times every row of `b` (`dim` floats a row), row-major,
+/// `a.len() / dim` by `b.len() / dim`. Large products go through a matrix
+/// multiplication (Accelerate on macOS), small ones through `dot_fast`.
+/// Either way each value is the exact product summed in some order, so it
+/// is within `dot_error(dim) · |a_i| · |b_j|` of it, as `dot_fast` is.
+pub fn dots(a: &[f32], b: &[f32], dim: usize) -> Vec<f32> {
+    let (ra, rb) = (a.len() / dim.max(1), b.len() / dim.max(1));
+    if dim == 0 || ra == 0 || rb == 0 {
+        return vec![0.0; ra * rb];
+    }
+    if ra * rb * dim >= 1 << 20
+        && let Ok(v) = matmul(&a[..ra * dim], &b[..rb * dim], ra, rb, dim)
+    {
+        return v;
+    }
+    let mut out = Vec::with_capacity(ra * rb);
+    for x in a.chunks_exact(dim) {
+        out.extend(b.chunks_exact(dim).map(|y| dot_fast(x, y)));
+    }
+    out
+}
+
+fn matmul(a: &[f32], b: &[f32], ra: usize, rb: usize, dim: usize) -> candle_core::Result<Vec<f32>> {
+    use candle_core::{Device, Tensor};
+    let a = Tensor::from_slice(a, (ra, dim), &Device::Cpu)?;
+    let b = Tensor::from_slice(b, (rb, dim), &Device::Cpu)?;
+    a.matmul(&b.t()?)?.flatten_all()?.to_vec1::<f32>()
+}
+
 /// Bound on the relative rounding error of a float32 dot product of `len`
 /// terms, summed in any order: `len · ε / (1 - len · ε)` (Higham), with
 /// room to spare.

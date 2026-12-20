@@ -70,6 +70,34 @@
   for hippo with 45 newer, unrelated memories in the store; the distractors
   were 100% everywhere. Where hippo lost, and what to change, is in
   [docs/benchmarks.md](docs/benchmarks.md#coding-agent-outcomes).
+- **Saving is much faster on large stores and long texts.** `hippo import`
+  of 100k short memories takes about a minute and a half instead of 19
+  minutes, 10k long (1-3k character) memories well under a minute instead
+  of 14, and `hippo bench` ingests LongMemEval's 247k turns in about 6
+  minutes instead of an hour (numbers in
+  [how-it-works.md](docs/how-it-works.md#large-stores)). What
+  is saved and what `remember` answers ("already known as #id", the similar
+  memories, keyed replacements, expiries, masked secrets) are unchanged, as are recall
+  results; a test checks this against the previous code. How:
+  - the similar-memory check scored each word of a new memory against each
+    word of every candidate one pair at a time; it now scores each distinct
+    pair once, in one matrix product, and rescores only near-ties exactly
+    (as the cosine scan already did). This also speeds up recall of long
+    queries;
+  - BM25 reads term counts from the postings and keeps per-memory data the
+    scoring needs in small arrays, instead of looking each one up;
+  - duplicates and keyed facts are found through the index instead of a scan
+    of the namespace;
+  - imports (and `hippo bench`) save in batches: texts and words are
+    embedded together, a batch's nearest neighbours come from one matrix
+    product per block of stored vectors, and rows go in one transaction per
+    quarter second instead of one per memory (other processes still get to
+    write in between). An import writes the index snapshot once at the end.
+  - `hippo remember` and `hippo import` no longer load the reranker, which
+    they never use.
+
+  The index keeps each term's count in its postings: about 4% more memory
+  (a 25k-memory LongMemEval run: 1.03 → 1.07 GB).
 
 ## 0.5.1
 

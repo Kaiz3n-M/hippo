@@ -6,8 +6,8 @@
 //! are never measured on the data used to tune them.
 
 use crate::engine::{
-    Candidate, Engine, GATE_N, Params, Scorer, TimeHints, abstains, first_stage, gate_features, ranked_with,
-    score_as, threshold_for,
+    Candidate, Engine, Expiry, GATE_N, NewMemory, Params, Scorer, TimeHints, abstains, first_stage,
+    gate_features, ranked_with, score_as, threshold_for,
 };
 use crate::mcp::{line, render_hits};
 use crate::text::approx_tokens;
@@ -529,13 +529,23 @@ pub fn run(
     let t0 = Instant::now();
     let mut ids: HashMap<String, i64> = HashMap::new();
     let mut texts: HashMap<i64, String> = HashMap::new();
-    for m in &data.memories {
-        let o = engine.remember(&m.namespace, &m.text, m.key.as_deref(), &[], None)?;
-        if let (Some(t), None) = (m.created_at, o.duplicate_of) {
-            engine.set_created_at(&m.namespace, o.id, t)?;
+    for chunk in data.memories.chunks(512) {
+        let news: Vec<NewMemory> = chunk
+            .iter()
+            .map(|m| NewMemory {
+                ns: &m.namespace,
+                text: &m.text,
+                key: m.key.as_deref(),
+                tags: &[],
+                replaces: None,
+                created_at: m.created_at,
+                expiry: Expiry::never(),
+            })
+            .collect();
+        for (m, o) in chunk.iter().zip(engine.remember_many(&news)?) {
+            ids.insert(m.id.clone(), o.id);
+            texts.insert(o.id, m.text.clone());
         }
-        ids.insert(m.id.clone(), o.id);
-        texts.insert(o.id, m.text.clone());
     }
     let ingest = t0.elapsed();
     if let Some(out) = dump_to {

@@ -357,6 +357,23 @@ size. What makes that affordable:
   ties included (a unit test checks this on 37k vectors).
 - **Listing doesn't search.** The session-start brief, `list` and `export` read
   SQLite directly instead of building the search index.
+- **Saving checks the index, not the namespace.** Before saving, `remember`
+  looks for an exact restatement and for similar memories. Duplicates and
+  keyed facts are looked up through the index, and the similarity check is
+  the first stage of recall (top 10 by BM25 and by cosine). Its word
+  alignment, which compares every word of a new memory with every word of
+  each candidate, scores each distinct pair of words once, in one matrix
+  product, and rescores the near-ties with the plain dot product, as the
+  cosine scan does; a long turn used to spend most of its save time there.
+- **Bulk saves.** `hippo import` (and `hippo bench`) save in batches of 512:
+  texts and words are embedded together, the nearest neighbours of the whole
+  batch come from one matrix product per block of stored vectors (memories
+  saved or removed while the batch is written are accounted for exactly),
+  and rows are written in one transaction per quarter second instead of one
+  per memory, so a hook or the server can still write in between. The index
+  snapshot is written once, at the end. What is saved, and what each save
+  reports, is what saving one at a time gives: a test replays the eval sets
+  and a LongMemEval sample through both and through the previous code.
 
 Measured with `hippo scale-bench` (hidden; it times loading the index and
 recalling each query in a file against a real database), the hook commands and
@@ -377,6 +394,27 @@ medians.
 | server, next recall after another process wrote, 0.4.0 → now | 3.0 s → 0.03–0.06 s | 28.5 s → 0.06–0.10 s | 306 s → 0.22–0.31 s |
 | memory (RSS) with both models loaded, 0.4.0 → 0.4.2 | 320 → 320 MB | 640 → 480 MB | 3.6 → 2.1 GB |
 | snapshot on disk | – | 170 MB | 1.45 GB |
+
+Saving, measured with `hippo import` of a JSON Lines export into a new
+database (one namespace) and `hippo bench` on LongMemEval_S with one memory
+per turn (500 namespaces of about 500 turns). Short memories are 40-200
+character sentences from LongMemEval; long ones are assistant turns of 1-3k
+characters. Same machine, shared with other jobs (load average 15-60 during
+these runs, so the wall times are rough: CPU time moves less); 0.5.1 → now,
+medians of up to three runs with the range:
+
+| | 1k memories | 10k | 100k |
+|---|---:|---:|---:|
+| `hippo import`, short memories | 0.9 → 0.4-0.9 s | 9.3 → 2.8-3.8 s | 19 min → 77 s (55-99 s) |
+| `hippo import`, long memories | 21 → 2.6-3.3 s | 14 min → 32-73 s | – |
+| the same, CPU time (user) | | short 7.2 → 2.6 s, long 295 → 31 s | short 410 → 58 s |
+| `hippo bench` ingest, LongMemEval turns (247k) | | | 12-19 → 1.2-1.7 ms per memory (about an hour → 6 min) |
+| `hippo remember` in a new process, store of 100k short memories (median of 9) | | | 0.46 → 0.41 s short, 0.52 → 0.45 s long |
+
+A single `remember` is mostly start-up: loading the model and the index
+snapshot (a first-stage `recall` in a new process takes 0.3 s on the same
+store); the save itself is now about a millisecond. The 0.5.1 figures at
+100k and 10k long are single runs.
 
 After 0.4.2, the reranker reads its word embeddings from the mapped model
 file instead of copying them into memory, which takes about 130 MB off any

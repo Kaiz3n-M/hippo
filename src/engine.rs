@@ -399,6 +399,44 @@ impl Vocab {
     }
 }
 
+/// A memory to save with `Engine::remember_many`.
+pub struct NewMemory<'a> {
+    pub ns: &'a str,
+    pub text: &'a str,
+    pub key: Option<&'a str>,
+    pub tags: &'a [String],
+    /// A live memory of `ns` this one replaces.
+    pub replaces: Option<i64>,
+    /// When it was saved, if not now (an import keeps the original time).
+    pub created_at: Option<i64>,
+    /// Until when it is recalled (see `Engine::remember_until`).
+    pub expiry: Expiry,
+}
+
+/// What `remember` works out from a text alone (see `Engine::prepare`).
+struct Prepared {
+    /// Trimmed, with secrets masked.
+    text: String,
+    redacted: Vec<&'static str>,
+    /// `text` with glossary hints, as it is embedded and stored.
+    indexed: String,
+    q: Query,
+    /// The vector stored with the memory (of `indexed`).
+    stored_emb: Vec<f32>,
+    /// Stems of the content words of `indexed`, in order (for duplicates).
+    sig: Vec<String>,
+    near: Option<Near>,
+}
+
+/// Candidates per side (lexical, semantic) `remember` looks at for similar memories.
+const SIMILAR_PER_SIDE: usize = 10;
+
+/// How long `remember_many` holds the write lock before letting others in.
+const BULK_HOLD: std::time::Duration = std::time::Duration::from_millis(250);
+
+/// Word vectors by surface word, computed ahead (see `Engine::prepare`).
+type WordVecs = HashMap<String, Vec<f32>>;
+
 /// No word vector for this vocabulary entry.
 const NO_VEC: u32 = u32::MAX;
 
@@ -418,7 +456,12 @@ struct NsIndex {
     words: Vec<(u32, u32)>,
     words_at: Vec<usize>,
     /// Documents containing each term, by vocabulary id.
-    postings: Vec<Vec<u32>>,
+    /// (document, count) per term, by vocabulary id.
+    postings: Vec<Vec<(u32, u32)>>,
+    /// Per document: whether it is live, and its length (as in `Doc`), kept
+    /// apart so that scoring a term's documents stays in cache.
+    live: Vec<bool>,
+    lens: Vec<u32>,
     df: Vec<u32>,
     alive: u32,
     total_len: u64,
@@ -434,13 +477,43 @@ struct NsIndex {
     wdim: usize,
     /// Another process wrote to the database since this was last in sync.
     stale: bool,
+    /// Documents with a key, by key, oldest position first (dead ones too).
+    keyed: HashMap<String, Vec<u32>>,
+    /// How many documents have been removed, ever (see `Near`).
+    removed: u64,
+    /// Which index this is: positions mean nothing in another one (see `Near`).
+    generation: u64,
+}
+
+/// The text a memory is indexed under: its text (with glossary hints) and
+/// the words of its key.
+fn indexed_text(text: &str, key: Option<&str>, glossary: bool) -> String {
+    let mut indexed = if glossary { glossary::expand(text) } else { text.to_string() };
+    if let Some(k) = key {
+        indexed.push(' ');
+        indexed.push_str(&k.replace(['.', '_', '-', ':', '/'], " "));
+    }
+    indexed
 }
 
 impl NsIndex {
-    fn add(&mut self, mem: Memory, rev: i64, emb: Vec<f32>, embedder: Option<&dyn Embedder>, glossary: bool) {
+    fn fresh() -> Self {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        Self { generation: NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed), ..Self::default() }
+    }
+
+    fn add(
+        &mut self,
+        mem: Memory,
+        rev: i64,
+        emb: Vec<f32>,
+        embedder: Option<&dyn Embedder>,
+        glossary: bool,
+        known: &WordVecs,
+    ) {
         self.insert(mem, rev, emb, glossary);
         if let Some(e) = embedder {
-            self.embed_words(e, self.docs.len() - 1);
+            self.embed_words(e, self.docs.len() - 1, known);
         }
     }
 
@@ -449,12 +522,7 @@ impl NsIndex {
     /// already indexed is replaced: an id is never in the index twice.
     fn insert(&mut self, mem: Memory, rev: i64, emb: Vec<f32>, glossary: bool) {
         self.remove(mem.id);
-        let mut indexed = if glossary { glossary::expand(&mem.text) } else { mem.text.clone() };
-        if let Some(k) = &mem.key {
-            indexed.push(' ');
-            indexed.push_str(&k.replace(['.', '_', '-', ':', '/'], " "));
-        }
-        let tokens = text::tokens(&indexed);
+        let tokens = text::tokens(&indexed_text(&mem.text, mem.key.as_deref(), glossary));
         let len = tokens.len() as u32;
         // Term counts, and the unique words (first occurrence of each stem).
         let mut tf: Vec<(u32, u32)> = Vec::new();
@@ -471,14 +539,18 @@ impl NsIndex {
         }
         self.grow();
         let i = self.docs.len();
-        for &(t, _) in &tf {
-            self.postings[t as usize].push(i as u32);
+        for &(t, c) in &tf {
+            self.postings[t as usize].push((i as u32, c));
             self.df[t as usize] += 1;
         }
+        self.live.push(true);
+        self.lens.push(len);
         if self.tf_at.is_empty() {
             self.tf_at.push(0);
             self.words_at.push(0);
         }
+        // By term, so a term is found by binary search.
+        tf.sort_unstable_by_key(|p| p.0);
         self.tf.extend_from_slice(&tf);
         self.tf_at.push(self.tf.len());
         self.words.extend_from_slice(&words);
@@ -499,11 +571,15 @@ impl NsIndex {
         self.alive += 1;
         self.total_len += u64::from(len);
         self.by_id.insert(mem.id, i);
+        if let Some(k) = &mem.key {
+            self.keyed.entry(k.clone()).or_default().push(i as u32);
+        }
         self.docs.push(Doc { mem, rev, len, alive: true });
     }
 
-    /// Word vectors for the words of documents `from..` that have none yet.
-    fn embed_words(&mut self, e: &dyn Embedder, from: usize) {
+    /// Word vectors for the words of documents `from..` that have none yet,
+    /// taken from `known` when it has them (vectors of the same model).
+    fn embed_words(&mut self, e: &dyn Embedder, from: usize, known: &WordVecs) {
         let mut new: Vec<u32> = Vec::new();
         for &(w, _) in &self.words[self.words_at[from]..] {
             if self.wrow[w as usize] == NO_VEC {
@@ -512,8 +588,21 @@ impl NsIndex {
             }
         }
         for chunk in new.chunks(4096) {
-            let texts: Vec<String> = chunk.iter().map(|&w| self.vocab.strs[w as usize].clone()).collect();
-            for (&w, v) in chunk.iter().zip(e.embed(&texts)) {
+            let missing: Vec<String> = chunk
+                .iter()
+                .map(|&w| &self.vocab.strs[w as usize])
+                .filter(|s| !known.contains_key(*s))
+                .cloned()
+                .collect();
+            let mut fresh = if missing.is_empty() { Vec::new() } else { e.embed(&missing) }.into_iter();
+            let vecs: Vec<Vec<f32>> = chunk
+                .iter()
+                .map(|&w| match known.get(&self.vocab.strs[w as usize]) {
+                    Some(v) => v.clone(),
+                    None => fresh.next().unwrap_or_default(),
+                })
+                .collect();
+            for (&w, v) in chunk.iter().zip(vecs) {
                 if self.wdim == 0 {
                     self.wdim = v.len();
                 }
@@ -544,6 +633,8 @@ impl NsIndex {
             return false;
         }
         doc.alive = false;
+        self.live[i] = false;
+        self.removed += 1;
         let len = doc.len;
         for &(t, _) in &self.tf[self.tf_at[i]..self.tf_at[i + 1]] {
             self.df[t as usize] = self.df[t as usize].saturating_sub(1);
@@ -559,6 +650,7 @@ impl NsIndex {
         (1.0 + (n - df + 0.5) / (df + 0.5)).ln()
     }
 
+    /// (term, count) of document `i`, by term.
     fn tf_of(&self, i: usize) -> &[(u32, u32)] {
         &self.tf[self.tf_at[i]..self.tf_at[i + 1]]
     }
@@ -583,6 +675,44 @@ impl NsIndex {
 
     fn get(&self, id: i64) -> Option<&Doc> {
         self.pos(id).map(|i| &self.docs[i])
+    }
+
+    /// Live documents under `key`, oldest position first.
+    fn live_keyed<'a>(&'a self, key: &str) -> impl Iterator<Item = usize> + 'a {
+        let at = self.keyed.get(key).map_or(&[][..], Vec::as_slice);
+        at.iter().map(|&i| i as usize).filter(|&i| self.docs[i].alive)
+    }
+
+    /// The first live document (by position), not `hidden`, that a new memory restates:
+    /// the same key and text, or, unkeyed, the same content words (`sig`,
+    /// stems by vocabulary id; None when one is not in the vocabulary) in
+    /// the same order. Such a document holds every stem of `sig`, so only
+    /// the documents of its rarest stem are looked at.
+    fn duplicate(
+        &self,
+        key: Option<&str>,
+        text: &str,
+        sig: Option<&[u32]>,
+        hidden: &HashSet<i64>,
+    ) -> Option<usize> {
+        let same = |i: usize| {
+            let d = &self.docs[i];
+            d.alive
+                && !hidden.contains(&d.mem.id)
+                && d.mem.key.as_deref() == key
+                && match key {
+                    None => sig.is_some_and(|sig| self.words_of(i).iter().map(|(_, s)| s).eq(sig)),
+                    Some(_) => d.mem.text == text,
+                }
+        };
+        match (key, sig) {
+            (Some(k), _) => self.live_keyed(k).find(|&i| same(i)),
+            (None, None) => None,
+            (None, Some(sig)) => match sig.iter().min_by_key(|&&t| self.postings[t as usize].len()) {
+                Some(&t) => self.postings[t as usize].iter().map(|&(i, _)| i as usize).find(|&i| same(i)),
+                None => (0..self.docs.len()).find(|&i| same(i)),
+            },
+        }
     }
 
     /// Write the live documents as a snapshot (see `snapshot`), headed by
@@ -644,7 +774,7 @@ impl NsIndex {
         if &d.bytes::<8>()? != snapshot::MAGIC || d.string()? != tag || d.i64()? != epoch {
             return None;
         }
-        let mut idx = NsIndex::default();
+        let mut idx = NsIndex::fresh();
         let nv = d.len()?;
         for _ in 0..nv {
             let w = d.string()?;
@@ -665,6 +795,9 @@ impl NsIndex {
                 return None;
             }
             idx.total_len += u64::from(len);
+            if let Some(k) = &key {
+                idx.keyed.entry(k.clone()).or_default().push(idx.docs.len() as u32);
+            }
             idx.docs.push(Doc { mem: Memory { id, text, key, tags, created_at }, rev, len, alive: true });
         }
         idx.alive = u32::try_from(n).ok()?;
@@ -681,6 +814,9 @@ impl NsIndex {
             (*at.last()? == a.len()).then(|| (a.into_iter().zip(b).collect(), at))
         };
         (idx.tf, idx.tf_at) = flat(d)?;
+        for i in 0..n {
+            idx.tf[idx.tf_at[i]..idx.tf_at[i + 1]].sort_unstable_by_key(|p| p.0);
+        }
         (idx.words, idx.words_at) = flat(d)?;
         idx.dim = d.len()?;
         idx.max_norm = d.f32()?;
@@ -700,11 +836,13 @@ impl NsIndex {
         idx.postings = vec![Vec::new(); nv];
         idx.df = vec![0; nv];
         for i in 0..n {
-            for &(t, _) in &idx.tf[idx.tf_at[i]..idx.tf_at[i + 1]] {
-                idx.postings[t as usize].push(i as u32);
+            for &(t, c) in &idx.tf[idx.tf_at[i]..idx.tf_at[i + 1]] {
+                idx.postings[t as usize].push((i as u32, c));
                 idx.df[t as usize] += 1;
             }
         }
+        idx.live = vec![true; n];
+        idx.lens = idx.docs.iter().map(|d| d.len).collect();
         Some(idx)
     }
 }
@@ -736,6 +874,9 @@ pub struct Engine {
     db: Option<std::path::PathBuf>,
     /// Smallest namespace that gets a snapshot (`SNAPSHOT_MIN`; tests lower it).
     snapshot_min: usize,
+    /// Smallest namespace whose new memories `remember_many` looks up
+    /// together (`NEAR_BATCH_MIN`; tests lower it).
+    near_min: usize,
     /// SQLite's data_version when the indexes were last valid: it changes when
     /// another process (a hook, the CLI) writes to the same database.
     data_version: i64,
@@ -933,6 +1074,7 @@ impl Engine {
             indexes: HashMap::new(),
             db: None,
             snapshot_min: snapshot_min(),
+            near_min: NEAR_BATCH_MIN,
             data_version: 0,
             epoch,
             source: source::CLI,
@@ -1061,7 +1203,7 @@ impl Engine {
             }
             return Ok(idx);
         }
-        let mut idx = NsIndex::default();
+        let mut idx = NsIndex::fresh();
         let rows = self.rows(ns, None)?;
         self.add_rows(&mut idx, rows)?;
         if idx.alive as usize >= self.snapshot_min {
@@ -1171,7 +1313,7 @@ impl Engine {
             idx.insert(mem, rev, emb, self.params.glossary);
         }
         if let (Some(e), true) = (&self.embedder, idx.docs.len() > from) {
-            idx.embed_words(e.as_ref(), from);
+            idx.embed_words(e.as_ref(), from, &WordVecs::new());
         }
         Ok(())
     }
@@ -1236,7 +1378,7 @@ impl Engine {
 
     /// Every plausible match with its raw score components, unordered.
     pub fn candidates(&mut self, nss: &[&str], query: &str) -> Result<Vec<Candidate>> {
-        self.candidates_where(nss, query, |_| true)
+        self.candidates_in(nss, query, None)
     }
 
     /// Candidates restricted to memories that pass `keep`, filtered before
@@ -1247,6 +1389,15 @@ impl Engine {
         query: &str,
         keep: impl Fn(&Memory) -> bool + Sync,
     ) -> Result<Vec<Candidate>> {
+        self.candidates_in(nss, query, Some(&keep))
+    }
+
+    fn candidates_in(
+        &mut self,
+        nss: &[&str],
+        query: &str,
+        keep: Option<&(dyn Fn(&Memory) -> bool + Sync)>,
+    ) -> Result<Vec<Candidate>> {
         let q = self.query(query);
         let p = self.params;
         let reranker = if self.embedder.is_some() { self.reranker.clone() } else { None };
@@ -1254,11 +1405,14 @@ impl Engine {
             self.index(ns)?;
         }
         let hidden = self.hidden()?;
-        let keep = |m: &Memory| !hidden.contains(&m.id) && keep(m);
+        let visible = |m: &Memory| !hidden.contains(&m.id) && keep.is_none_or(|k| k(m));
+        // Without a filter or hidden memories, scoring skips the check.
+        let keep: Option<&(dyn Fn(&Memory) -> bool + Sync)> =
+            if keep.is_none() && hidden.is_empty() { None } else { Some(&visible) };
         let mut cands: Vec<Candidate> = Vec::new();
         for ns in nss {
             if let Some(idx) = self.indexes.get(*ns) {
-                cands.extend(score_candidates_where(idx, &q, 50, &keep));
+                cands.extend(score_with(idx, &q, 50, keep, None));
             }
         }
         let top = cands.iter().map(|c| first_stage(&p, c)).fold(f32::NEG_INFINITY, f32::max);
@@ -1536,26 +1690,191 @@ impl Engine {
         replaces: Option<i64>,
         expiry: &Expiry,
     ) -> Result<RememberOutcome> {
-        let text_in = text_in.trim();
-        if text_in.is_empty() {
+        let item =
+            NewMemory { ns, text: text_in, key, tags, replaces, created_at: None, expiry: expiry.clone() };
+        if text_in.trim().is_empty() {
             bail!("memory text is empty");
         }
-        // Never store a credential: its value becomes `[redacted]`.
-        let (masked, redacted) = secrets::redact(text_in);
-        let text_in = masked.as_str();
-        let key = key.map(str::trim).filter(|k| !k.is_empty());
-        let q = self.query(text_in);
+        let (mut prepared, known) = self.prepare(std::slice::from_ref(&item));
+        let p = prepared.pop().expect("one per item");
+        self.save(&item, p, &known, false)
+    }
+
+    /// `remember` each of `items` in turn, with the same outcome as one call
+    /// each, but faster: texts are embedded together, the semantic neighbours
+    /// of a namespace's new memories are found in one pass over its vectors,
+    /// and rows are written in a few transactions (each held for a fraction
+    /// of a second, so other processes still get to write) instead of one
+    /// per memory. On an error, what was saved before it stays saved.
+    pub fn remember_many(&mut self, items: &[NewMemory]) -> Result<Vec<RememberOutcome>> {
+        let (prepared, known) = self.prepare(items);
+        let mut prepared: Vec<Prepared> = prepared;
+        if self.embedder.is_some() {
+            let mut nss: Vec<&str> = items.iter().map(|i| i.ns).collect();
+            nss.sort_unstable();
+            nss.dedup();
+            let min = self.near_min;
+            for ns in nss {
+                let idx = self.index(ns)?;
+                if (idx.alive as usize) < min {
+                    continue;
+                }
+                let which: Vec<usize> = (0..items.len())
+                    .filter(|&i| items[i].ns == ns && prepared[i].q.emb.len() == idx.dim)
+                    .collect();
+                let qs: Vec<&[f32]> = which.iter().map(|&i| prepared[i].q.emb.as_slice()).collect();
+                let near = nearest_batch(idx, &qs, SIMILAR_PER_SIDE);
+                for (i, n) in which.into_iter().zip(near) {
+                    prepared[i].near = Some(n);
+                }
+            }
+        }
+        let mut out = Vec::with_capacity(items.len());
+        let mut open: Option<std::time::Instant> = None;
+        let mut failed = None;
+        for (item, p) in items.iter().zip(prepared) {
+            if item.text.trim().is_empty() {
+                failed = Some(anyhow::anyhow!("memory text is empty"));
+                break;
+            }
+            if open.is_none() {
+                if let Err(e) = self.conn.execute_batch("BEGIN IMMEDIATE") {
+                    failed = Some(e.into());
+                    break;
+                }
+                open = Some(std::time::Instant::now());
+            }
+            match self.save(item, p, &known, true) {
+                Ok(o) => out.push(o),
+                Err(e) => {
+                    failed = Some(e);
+                    break;
+                }
+            }
+            if open.is_some_and(|t| t.elapsed() >= BULK_HOLD) {
+                self.conn.execute_batch("COMMIT")?;
+                open = None;
+            }
+        }
+        if open.is_some() {
+            self.conn.execute_batch("COMMIT")?;
+        }
+        match failed {
+            Some(e) => Err(e),
+            None => Ok(out),
+        }
+    }
+
+    /// Write the index snapshot of `ns` now if it is large enough to have
+    /// one, so that the next process loads it instead of catching up with a
+    /// bulk import (or rebuilding).
+    pub fn save_snapshot(&mut self, ns: &str) -> Result<()> {
+        let idx = self.index(ns)?;
+        if (idx.alive as usize) >= self.snapshot_min {
+            let idx = self.indexes.remove(ns).expect("loaded above");
+            self.write_snapshot(ns, &idx);
+            self.indexes.insert(ns.to_string(), idx);
+        }
+        Ok(())
+    }
+
+    /// What `remember` works out from each text alone: the masked text, its
+    /// vectors and words. Vectors are computed in one batch per kind, and a
+    /// word that a loaded index already has a vector for keeps that one (the
+    /// same model computed it from the same word).
+    fn prepare(&self, items: &[NewMemory]) -> (Vec<Prepared>, WordVecs) {
+        let glossary = self.params.glossary;
+        let mut out: Vec<Prepared> = items
+            .iter()
+            .map(|it| {
+                // Never store a credential: its value becomes `[redacted]`.
+                let (text, redacted) = secrets::redact(it.text.trim());
+                let indexed = self.index_text(&text);
+                let sig = text::words(&indexed).into_iter().map(|(_, stem)| stem).collect();
+                let words = text::words(&text);
+                let named = names(&text);
+                let named = words.iter().map(|(w, _)| named.contains(w)).collect();
+                Prepared {
+                    q: Query { words, emb: vec![], wvecs: vec![], named },
+                    text,
+                    redacted,
+                    indexed,
+                    stored_emb: vec![],
+                    sig,
+                    near: None,
+                }
+            })
+            .collect();
+        let mut known = WordVecs::new();
+        let Some(e) = &self.embedder else { return (out, known) };
+        // Sentences: each text, and its indexed text where that differs.
+        let mut sentences: Vec<String> = Vec::new();
+        for p in &out {
+            sentences.push(p.text.clone());
+            if p.indexed != p.text {
+                sentences.push(p.indexed.clone());
+            }
+        }
+        let mut vecs = e.embed(&sentences).into_iter();
+        for p in &mut out {
+            p.q.emb = vecs.next().unwrap_or_default();
+            p.stored_emb =
+                if p.indexed != p.text { vecs.next().unwrap_or_default() } else { p.q.emb.clone() };
+        }
+        // Words: those of each text (the query side) and those the index
+        // will hold for it (the indexed text and key).
+        let mut words: Vec<String> = Vec::new();
+        let mut seen: HashSet<String> = HashSet::new();
+        for (p, it) in out.iter().zip(items) {
+            let key = it.key.map(str::trim).filter(|k| !k.is_empty());
+            let held = text::tokens(&indexed_text(&p.text, key, glossary));
+            for w in p.q.words.iter().map(|(w, _)| w).chain(held.iter().map(|(w, _)| w)) {
+                if seen.insert(w.clone()) {
+                    words.push(w.clone());
+                }
+            }
+        }
+        let mut missing: Vec<String> = Vec::new();
+        for w in words {
+            let have = self.indexes.values().find_map(|idx| idx.vocab.get(&w).and_then(|t| idx.wvec(t)));
+            match have {
+                Some(v) => {
+                    known.insert(w, v.to_vec());
+                }
+                None => missing.push(w),
+            }
+        }
+        if !missing.is_empty() {
+            let vecs = e.embed(&missing);
+            known.extend(missing.into_iter().zip(vecs));
+        }
+        (out, known)
+    }
+
+    /// Save one prepared memory (see `remember`). `in_tx`: inside a
+    /// transaction `remember_many` holds, so no other process writes between
+    /// reading the index and writing the row.
+    fn save(
+        &mut self,
+        item: &NewMemory,
+        p: Prepared,
+        known: &WordVecs,
+        in_tx: bool,
+    ) -> Result<RememberOutcome> {
+        let ns = item.ns;
+        let text_in = p.text.as_str();
+        let redacted = p.redacted;
+        let key = item.key.map(str::trim).filter(|k| !k.is_empty());
         let model = self.embed_tag();
         let glossary_on = self.params.glossary;
-        let indexed = self.index_text(text_in);
-        // The stored vector embeds the indexed text (with glossary hints).
-        let stored_emb = match (&self.embedder, indexed == text_in) {
-            (Some(e), false) => e.embed_one(&indexed),
-            _ => q.emb.clone(),
-        };
-        let p = self.params;
+        let stored_emb = p.stored_emb;
+        let mut q = p.q;
+        if self.embedder.is_some() {
+            q.wvecs = q.words.iter().map(|(w, _)| known.get(w).cloned().unwrap_or_default()).collect();
+        }
+        let params = self.params;
         let scorer = if self.embedder.is_some() { Scorer::Hybrid } else { Scorer::Lexical };
-        let sig: Vec<String> = text::words(&indexed).into_iter().map(|(_, stem)| stem).collect();
+        let expiry = &item.expiry;
         let hidden = self.hidden()?;
         let scoped = if expiry.is_never() { HashSet::new() } else { self.expiring_ids()? };
         let idx = self.index(ns)?;
@@ -1563,16 +1882,8 @@ impl Engine {
         // Exact restatement of a live memory (same key, same content words in
         // the same order, so "Alice reports to Bob" is not "Bob reports to
         // Alice"): keep one copy.
-        let sig: Option<Vec<u32>> = sig.iter().map(|s| idx.vocab.get(s)).collect();
-        let dup = idx.docs.iter().enumerate().find(|&(i, d)| {
-            d.alive
-                && !hidden.contains(&d.mem.id)
-                && d.mem.key.as_deref() == key
-                && (key.is_none()
-                    && sig.as_ref().is_some_and(|sig| idx.words_of(i).iter().map(|(_, s)| s).eq(sig))
-                    || key.is_some() && d.mem.text == text_in)
-        });
-        let dup = dup.map(|(_, d)| d.mem.id);
+        let sig: Option<Vec<u32>> = p.sig.iter().map(|s| idx.vocab.get(s)).collect();
+        let dup = idx.duplicate(key, text_in, sig.as_deref(), &hidden).map(|i| idx.docs[i].mem.id);
         if let Some(d) = dup {
             if self.expiry_of(d)?.widened_by(expiry) {
                 self.set_expiry(d, expiry)?;
@@ -1580,7 +1891,7 @@ impl Engine {
             // Saying it again to retire an older note (`replaces`, as the
             // reply to the first save suggests) still retires that note.
             let mut superseded = Vec::new();
-            if let Some(r) = replaces.filter(|&r| r != d) {
+            if let Some(r) = item.replaces.filter(|&r| r != d) {
                 let live = self.indexes.get(ns).and_then(|idx| idx.get(r)).is_some();
                 if !live {
                     bail!("memory #{r} not found in namespace '{ns}'");
@@ -1608,14 +1919,9 @@ impl Engine {
         let replaceable = |id: i64| expiry.is_never() || scoped.contains(&id);
         let mut to_supersede: Vec<i64> = Vec::new();
         if let Some(k) = key {
-            to_supersede.extend(
-                idx.docs
-                    .iter()
-                    .filter(|d| d.alive && d.mem.key.as_deref() == Some(k) && replaceable(d.mem.id))
-                    .map(|d| d.mem.id),
-            );
+            to_supersede.extend(idx.live_keyed(k).map(|i| idx.docs[i].mem.id).filter(|&id| replaceable(id)));
         }
-        if let Some(r) = replaces {
+        if let Some(r) = item.replaces {
             if idx.get(r).is_none() {
                 bail!("memory #{r} not found in namespace '{ns}'");
             }
@@ -1627,23 +1933,24 @@ impl Engine {
             }
         }
 
-        let similar: Vec<(i64, String, f32)> = score_candidates(idx, &q, 10)
+        let similar: Vec<(i64, String, f32)> = score_candidates(idx, &q, SIMILAR_PER_SIDE, p.near.as_ref())
             .into_iter()
             .filter(|c| !to_supersede.contains(&c.id) && !hidden.contains(&c.id))
-            .map(|c| (c.id, score_as(&p, scorer, &c)))
-            .filter(|(_, s)| *s >= p.similar)
+            .map(|c| (c.id, score_as(&params, scorer, &c)))
+            .filter(|(_, s)| *s >= params.similar)
             .take(2)
             .filter_map(|(id, s)| idx.get(id).map(|d| (id, d.mem.text.clone(), s)))
             .collect();
 
-        let created_at = now();
-        let tags_s = tags.join(",");
-        let tx = rusqlite::Transaction::new_unchecked(&self.conn, rusqlite::TransactionBehavior::Immediate)?;
-        tx.execute(
-            "INSERT INTO memories
-                 (namespace, text, key, tags, created_at, embedding, model, source, expires_at, session)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
-            params![
+        let created_at = item.created_at.unwrap_or_else(now);
+        let tags_s = item.tags.join(",");
+        let write = |c: &Connection| -> rusqlite::Result<(i64, i64)> {
+            c.prepare_cached(
+                "INSERT INTO memories
+                     (namespace, text, key, tags, created_at, embedding, model, source, expires_at, session)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+            )?
+            .execute(params![
                 ns,
                 text_in,
                 key,
@@ -1654,33 +1961,46 @@ impl Engine {
                 self.source,
                 expiry.at,
                 expiry.session
-            ],
-        )?;
-        let id = tx.last_insert_rowid();
-        let rev: i64 = tx.query_row("SELECT rev FROM memories WHERE id = ?1", [id], |r| r.get(0))?;
-        for old in &to_supersede {
-            tx.execute("UPDATE memories SET superseded_by = ?1 WHERE id = ?2", params![id, old])?;
-        }
-        tx.commit()?;
+            ])?;
+            let id = c.last_insert_rowid();
+            let rev: i64 =
+                c.prepare_cached("SELECT rev FROM memories WHERE id = ?1")?.query_row([id], |r| r.get(0))?;
+            let mut sup = c.prepare_cached("UPDATE memories SET superseded_by = ?1 WHERE id = ?2")?;
+            for old in &to_supersede {
+                sup.execute(params![id, old])?;
+            }
+            Ok((id, rev))
+        };
+        let (id, rev) = if in_tx {
+            write(&self.conn)?
+        } else {
+            let tx =
+                rusqlite::Transaction::new_unchecked(&self.conn, rusqlite::TransactionBehavior::Immediate)?;
+            let r = write(&tx)?;
+            tx.commit()?;
+            r
+        };
         // Provenance is best effort: a memory is saved even if it can't be.
         if let Some(repo) = self.code.as_ref().filter(|r| r.ns == ns) {
             let _ = stale::record(&self.conn, id, text_in, repo);
         }
 
         let embedder = self.embedder.clone();
-        // If another process wrote since the index was last in sync, this
-        // catches up with SQLite, which has this write too (or, if it was
-        // undone in the meantime, not): nothing to add by hand then.
-        let before = self.data_version;
-        self.index(ns)?;
-        if self.data_version != before {
-            return Ok(RememberOutcome {
-                id,
-                duplicate_of: None,
-                superseded: to_supersede,
-                similar,
-                redacted,
-            });
+        if !in_tx {
+            // If another process wrote since the index was last in sync, this
+            // catches up with SQLite, which has this write too (or, if it was
+            // undone in the meantime, not): nothing to add by hand then.
+            let before = self.data_version;
+            self.index(ns)?;
+            if self.data_version != before {
+                return Ok(RememberOutcome {
+                    id,
+                    duplicate_of: None,
+                    superseded: to_supersede,
+                    similar,
+                    redacted,
+                });
+            }
         }
         let idx = self.indexes.get_mut(ns).expect("loaded above");
         for old in &to_supersede {
@@ -1690,10 +2010,10 @@ impl Engine {
             id,
             text: text_in.to_string(),
             key: key.map(str::to_string),
-            tags: tags.to_vec(),
+            tags: item.tags.to_vec(),
             created_at,
         };
-        idx.add(mem, rev, stored_emb, embedder.as_deref(), glossary_on);
+        idx.add(mem, rev, stored_emb, embedder.as_deref(), glossary_on, known);
         Ok(RememberOutcome { id, duplicate_of: None, superseded: to_supersede, similar, redacted })
     }
 
@@ -2143,17 +2463,21 @@ fn names(text: &str) -> HashSet<String> {
     out
 }
 
-fn score_candidates(idx: &NsIndex, q: &Query, per_side: usize) -> Vec<Candidate> {
-    score_candidates_where(idx, q, per_side, &|_| true)
+/// First stage over every live memory; `near`, when it still applies,
+/// stands in for the cosine scan (see `Near`).
+fn score_candidates(idx: &NsIndex, q: &Query, per_side: usize, near: Option<&Near>) -> Vec<Candidate> {
+    score_with(idx, q, per_side, None, near)
 }
 
-/// First stage over the memories that pass `keep` (applied before the
-/// per-side cut, so a filter never empties a list the others would fill).
-fn score_candidates_where(
+/// First stage over the memories that pass `keep`, if given (applied
+/// before the per-side cut, so a filter never empties a list the others
+/// would fill).
+fn score_with(
     idx: &NsIndex,
     q: &Query,
     per_side: usize,
-    keep: &(dyn Fn(&Memory) -> bool + Sync),
+    keep: Option<&(dyn Fn(&Memory) -> bool + Sync)>,
+    near: Option<&Near>,
 ) -> Vec<Candidate> {
     // Query terms by vocabulary id; a term no memory has matches nothing.
     let qterms: Vec<Option<u32>> = q.words.iter().map(|(_, s)| idx.vocab.get(s)).collect();
@@ -2164,38 +2488,46 @@ fn score_candidates_where(
     let idf_total: f32 = idfs.iter().sum();
     let id_of = |i: usize| idx.docs[i].mem.id;
 
-    // Lexical side: BM25 over the inverted index.
-    let mut bm25: HashMap<usize, f32> = HashMap::new();
+    // Lexical side: BM25 over the inverted index, summed term by term in
+    // query order. A long query over a large index touches much of it: then
+    // the sums go in an array instead of a map (the same sums either way).
+    let touches: usize = qterms.iter().flatten().map(|&t| idx.postings[t as usize].len()).sum();
+    let mut bm25 = Bm25::new(idx.docs.len(), touches);
     for (&t, &idf) in qterms.iter().zip(&idfs) {
         let Some(t) = t else { continue };
-        for &d in &idx.postings[t as usize] {
+        for &(d, c) in &idx.postings[t as usize] {
             let d = d as usize;
-            let doc = &idx.docs[d];
-            if !doc.alive || !keep(&doc.mem) {
+            if !idx.live[d] || keep.is_some_and(|k| !k(&idx.docs[d].mem)) {
                 continue;
             }
-            let tf = idx.tf_of(d).iter().find(|(x, _)| *x == t).map_or(0, |(_, c)| *c) as f32;
-            let norm = tf * 2.2 / (tf + 1.2 * (0.25 + 0.75 * doc.len as f32 / avg_len));
-            *bm25.entry(d).or_default() += idf * norm;
+            let tf = c as f32;
+            let norm = tf * 2.2 / (tf + 1.2 * (0.25 + 0.75 * idx.lens[d] as f32 / avg_len));
+            bm25.add(d, idf * norm);
         }
     }
-    let lex = best(bm25.iter().map(|(&d, &s)| (d, s)).collect(), per_side, id_of);
+    let lex = best(bm25.scored(), per_side, id_of);
 
     // Semantic side: cosine against every live vector (they are normalised).
     let mut sem: Vec<(usize, f32)> = Vec::new();
     if !qemb.is_empty() && qemb.len() == idx.dim {
-        sem = nearest(idx, qemb, per_side, keep);
+        sem = match near.and_then(|n| n.nearest(idx, qemb, per_side)) {
+            Some(v) => v,
+            None => nearest(idx, qemb, per_side, keep.unwrap_or(&|_| true)),
+        };
     }
 
     let mut seen = HashSet::new();
-    lex.iter()
-        .chain(sem.iter())
-        .filter(|(i, _)| seen.insert(*i))
-        .map(|&(i, _)| {
+    let picked: Vec<usize> =
+        lex.iter().chain(sem.iter()).map(|&(i, _)| i).filter(|i| seen.insert(*i)).collect();
+    let soft_match = WordMatch::new(idx, q, &picked);
+    picked
+        .iter()
+        .enumerate()
+        .map(|(c, &i)| {
             let doc = &idx.docs[i];
             let tf = idx.tf_of(i);
             let words = idx.words_of(i);
-            let has = |t: Option<u32>| t.is_some_and(|t| tf.iter().any(|(x, _)| *x == t));
+            let has = |t: Option<u32>| t.is_some_and(|t| tf.binary_search_by_key(&t, |p| p.0).is_ok());
             let matched: f32 = qterms.iter().zip(&idfs).filter(|(t, _)| has(**t)).map(|(_, idf)| idf).sum();
             let cov = if idf_total > 0.0 { matched / idf_total } else { 0.0 };
             let emb = idx.emb(i);
@@ -2209,12 +2541,7 @@ fn score_candidates_where(
                     if stem.is_some_and(|stem| words.iter().any(|(_, s)| *s == stem)) {
                         return 1.0;
                     }
-                    let Some(qv) = q.wvecs.get(j) else { return 0.0 };
-                    words
-                        .iter()
-                        .filter_map(|&(w, _)| idx.wvec(w))
-                        .map(|v| embed::dot(qv, v))
-                        .fold(0.0f32, f32::max)
+                    soft_match.best(idx, q, j, c, words)
                 })
                 .collect();
             let soft = if idf_total > 0.0 {
@@ -2224,7 +2551,7 @@ fn score_candidates_where(
             };
             let weakest = align.iter().copied().reduce(f32::min).unwrap_or(0.0);
             let named = align.iter().zip(&q.named).filter(|(_, n)| **n).map(|(a, _)| *a).collect();
-            let bm25 = bm25.get(&i).copied().unwrap_or(0.0);
+            let bm25 = bm25.get(i);
             Candidate {
                 id: doc.mem.id,
                 cos,
@@ -2275,33 +2602,38 @@ fn nearest(
     let per = n.div_ceil(threads).max(1);
     // Each part's own k best fast scores: the overall k-th best is among them.
     let mut tops: Vec<f32> = Vec::new();
-    std::thread::scope(|sc| {
-        let parts: Vec<_> = fast
-            .chunks_mut(per)
-            .enumerate()
-            .map(|(p, out)| {
-                let ok = &ok;
-                sc.spawn(move || {
-                    let start = p * per;
-                    for (j, o) in out.iter_mut().enumerate() {
-                        let i = start + j;
-                        if ok(i) {
-                            *o = embed::dot_fast(qemb, &idx.embs[i * dim..(i + 1) * dim]);
-                        }
-                    }
-                    let mut top: Vec<f32> = out.iter().copied().filter(|s| s.is_finite()).collect();
-                    if top.len() > k && k > 0 {
-                        top.select_nth_unstable_by(k - 1, |a, b| b.total_cmp(a));
-                    }
-                    top.truncate(k);
-                    top
-                })
-            })
-            .collect();
-        for p in parts {
-            tops.extend(p.join().expect("scan thread"));
+    let scan = |p: usize, out: &mut [f32]| {
+        let start = p * per;
+        for (j, o) in out.iter_mut().enumerate() {
+            let i = start + j;
+            if ok(i) {
+                *o = embed::dot_fast(qemb, &idx.embs[i * dim..(i + 1) * dim]);
+            }
         }
-    });
+        let mut top: Vec<f32> = out.iter().copied().filter(|s| s.is_finite()).collect();
+        if top.len() > k && k > 0 {
+            top.select_nth_unstable_by(k - 1, |a, b| b.total_cmp(a));
+        }
+        top.truncate(k);
+        top
+    };
+    if threads == 1 {
+        tops = scan(0, &mut fast);
+    } else {
+        std::thread::scope(|sc| {
+            let parts: Vec<_> = fast
+                .chunks_mut(per)
+                .enumerate()
+                .map(|(p, out)| {
+                    let scan = &scan;
+                    sc.spawn(move || scan(p, out))
+                })
+                .collect();
+            for p in parts {
+                tops.extend(p.join().expect("scan thread"));
+            }
+        });
+    }
     let id_of = |i: usize| idx.docs[i].mem.id;
     if tops.is_empty() || k == 0 {
         return Vec::new();
@@ -2329,6 +2661,262 @@ fn best(mut v: Vec<(usize, f32)>, k: usize, id_of: impl Fn(usize) -> i64) -> Vec
     v.truncate(k);
     v.sort_by(order);
     v
+}
+
+/// BM25 sums per document: in a map, or in an array when most documents
+/// get one.
+enum Bm25 {
+    Map(HashMap<usize, f32>),
+    /// The sum per document, and the documents that have one, in order.
+    Array(Vec<f32>, Vec<bool>, Vec<usize>),
+}
+
+impl Bm25 {
+    fn new(docs: usize, touches: usize) -> Self {
+        if touches * 8 < docs {
+            Bm25::Map(HashMap::new())
+        } else {
+            Bm25::Array(vec![0.0; docs], vec![false; docs], Vec::new())
+        }
+    }
+
+    fn add(&mut self, d: usize, x: f32) {
+        match self {
+            Bm25::Map(m) => *m.entry(d).or_default() += x,
+            Bm25::Array(sum, has, order) => {
+                if !has[d] {
+                    has[d] = true;
+                    order.push(d);
+                }
+                sum[d] += x;
+            }
+        }
+    }
+
+    fn scored(&self) -> Vec<(usize, f32)> {
+        match self {
+            Bm25::Map(m) => m.iter().map(|(&d, &s)| (d, s)).collect(),
+            Bm25::Array(sum, _, order) => order.iter().map(|&d| (d, sum[d])).collect(),
+        }
+    }
+
+    fn get(&self, d: usize) -> f32 {
+        match self {
+            Bm25::Map(m) => m.get(&d).copied().unwrap_or(0.0),
+            Bm25::Array(sum, _, _) => sum[d],
+        }
+    }
+}
+
+/// Word-vector similarity of query words to the words of a few candidate
+/// memories: for each query word, its best `embed::dot` with any of a
+/// memory's words (at least 0), as a plain loop over every pair computes it.
+/// Long memories share many words and each pair would be scored once per
+/// memory holding it; here each distinct (query word, word) pair is scored
+/// once, by one matrix product (`embed::dots`), and only the words within
+/// the rounding bound of a memory's best are rescored with `dot` (as
+/// `nearest` does), so the result is the plain loop's, bit for bit.
+struct WordMatch<'a> {
+    /// Vectors of the distinct candidate words, by column.
+    cols: Vec<&'a [f32]>,
+    /// Per candidate (in `picked` order): the columns of its words.
+    of: Vec<Vec<usize>>,
+    /// Row of each query word that has a vector of the right length.
+    row: Vec<Option<usize>>,
+    /// Fast products, `cols.len()` per row.
+    fast: Vec<f32>,
+    /// Per row: how far a fast product may be from `dot`, times two (see `nearest`).
+    err: Vec<f32>,
+}
+
+impl<'a> WordMatch<'a> {
+    fn new(idx: &'a NsIndex, q: &Query, picked: &[usize]) -> Self {
+        let mut col: HashMap<u32, usize> = HashMap::new();
+        let mut cols: Vec<&[f32]> = Vec::new();
+        let of = picked
+            .iter()
+            .map(|&i| {
+                idx.words_of(i)
+                    .iter()
+                    .filter_map(|&(w, _)| {
+                        let v = idx.wvec(w)?;
+                        Some(*col.entry(w).or_insert_with(|| {
+                            cols.push(v);
+                            cols.len() - 1
+                        }))
+                    })
+                    .collect()
+            })
+            .collect();
+        let dim = idx.wdim;
+        let mut row = vec![None; q.wvecs.len()];
+        let mut rows: Vec<f32> = Vec::new();
+        let mut n = 0;
+        for (j, qv) in q.wvecs.iter().enumerate() {
+            if qv.len() == dim && dim > 0 {
+                row[j] = Some(n);
+                rows.extend_from_slice(qv);
+                n += 1;
+            }
+        }
+        let fast = if n * cols.len() * dim >= 1 << 20 {
+            let flat: Vec<f32> = cols.iter().flat_map(|v| v.iter().copied()).collect();
+            embed::dots(&rows, &flat, dim)
+        } else {
+            rows.chunks_exact(dim.max(1))
+                .flat_map(|r| cols.iter().map(move |c| embed::dot_fast(r, c)))
+                .collect()
+        };
+        let max_norm = cols.iter().map(|v| embed::dot(v, v).sqrt()).fold(0.0f32, f32::max);
+        let err = rows
+            .chunks_exact(dim.max(1))
+            .map(|qv| 2.0 * embed::dot_error(dim) * embed::dot(qv, qv).sqrt() * max_norm)
+            .collect();
+        Self { cols, of, row, fast, err }
+    }
+
+    /// Query word `j`'s best match among the words of candidate `c` (its
+    /// place in `picked`), whose words are `words`.
+    fn best(&self, idx: &NsIndex, q: &Query, j: usize, c: usize, words: &[(u32, u32)]) -> f32 {
+        let Some(qv) = q.wvecs.get(j) else { return 0.0 };
+        let Some(r) = self.row[j] else {
+            // A vector of another length: the plain loop.
+            return words
+                .iter()
+                .filter_map(|&(w, _)| idx.wvec(w))
+                .map(|v| embed::dot(qv, v))
+                .fold(0.0, f32::max);
+        };
+        let line = &self.fast[r * self.cols.len()..(r + 1) * self.cols.len()];
+        let of = &self.of[c];
+        let top = of.iter().map(|&k| line[k]).fold(f32::NEG_INFINITY, f32::max);
+        let cut = top - 2.0 * self.err[r];
+        of.iter().filter(|&&k| line[k] >= cut).map(|&k| embed::dot(qv, self.cols[k])).fold(0.0f32, f32::max)
+    }
+}
+
+/// Documents an index held when a batch of new memories was prepared, near
+/// enough one memory's vector to hold its `k` best cosines (`nearest`), found
+/// for the whole batch in one pass over the vectors (`nearest_batch`)
+/// instead of one pass per memory. While the batch is saved the index grows
+/// and may lose documents: what was added since is scanned on its own, and
+/// up to `NEAR_SLACK` removals are covered by keeping `k + NEAR_SLACK`
+/// documents; past that, or in another index, `nearest` runs as usual.
+struct Near {
+    generation: u64,
+    /// `docs.len()` and `removed` when this was computed.
+    len: usize,
+    removed: u64,
+    /// Every document that had a vector then is in `close`.
+    complete: bool,
+    /// (position, `embed::dot`) of the documents that may be among the best.
+    close: Vec<(usize, f32)>,
+}
+
+/// Removals a `Near` survives.
+const NEAR_SLACK: usize = 8;
+
+/// Below this many documents the cosine scan per memory is cheap enough.
+const NEAR_BATCH_MIN: usize = 4096;
+
+impl Near {
+    /// The `k` documents `nearest(idx, qemb, k, |_| true)` would return, if
+    /// this still applies to `idx`.
+    fn nearest(&self, idx: &NsIndex, qemb: &[f32], k: usize) -> Option<Vec<(usize, f32)>> {
+        if self.generation != idx.generation
+            || !self.complete && idx.removed - self.removed > NEAR_SLACK as u64
+            || idx.docs.len() < self.len
+        {
+            return None;
+        }
+        let ok = |i: usize| idx.has_emb[i] && idx.docs[i].alive;
+        let mut v: Vec<(usize, f32)> = self.close.iter().filter(|(i, _)| ok(*i)).copied().collect();
+        v.extend((self.len..idx.docs.len()).filter(|&i| ok(i)).map(|i| (i, embed::dot(qemb, idx.emb(i)))));
+        Some(best(v, k, |i| idx.docs[i].mem.id))
+    }
+}
+
+/// `Near` for each of `qs` (vectors of the index's dimension) with `k`
+/// best: `k + NEAR_SLACK` best by fast products (`embed::dots`) and
+/// everything within the rounding bound of the last of them, as `nearest`
+/// picks. A document left out scores below each of those (by `dot`), so it
+/// stays out of the `k` best while at least `k` of them are live. The
+/// vectors are scored in blocks, by one matrix product for all of `qs` each.
+fn nearest_batch(idx: &NsIndex, qs: &[&[f32]], k: usize) -> Vec<Near> {
+    const BLOCK: usize = 8192;
+    let (n, dim) = (idx.docs.len(), idx.dim);
+    let keep = k + NEAR_SLACK;
+    let ok = |i: usize| idx.has_emb[i] && idx.docs[i].alive;
+    let err: Vec<f32> =
+        qs.iter().map(|q| 2.0 * embed::dot_error(dim) * embed::dot(q, q).sqrt() * idx.max_norm).collect();
+    let flat: Vec<f32> = qs.iter().flat_map(|q| q.iter().copied()).collect();
+    let threads = std::thread::available_parallelism().map_or(1, |t| t.get()).min(8);
+    // Per query: (fast score, position) of everything that may be close,
+    // pruned against the `keep`-th best so far.
+    let mut found: Vec<Vec<(f32, u32)>> = vec![Vec::new(); qs.len()];
+    let mut cut = vec![f32::NEG_INFINITY; qs.len()];
+    let mut limit = vec![4 * keep + 64; qs.len()];
+    for start in (0..n).step_by(BLOCK) {
+        let end = (start + BLOCK).min(n);
+        let width = end - start;
+        let fast = embed::dots(&flat, &idx.embs[start * dim..end * dim], dim);
+        let live: Vec<usize> = (start..end).filter(|&i| ok(i)).collect();
+        // Queries are independent: a share of them per thread.
+        let per = qs.len().div_ceil(threads).max(1);
+        std::thread::scope(|sc| {
+            let parts = found
+                .chunks_mut(per)
+                .zip(cut.chunks_mut(per))
+                .zip(limit.chunks_mut(per))
+                .zip(fast.chunks(per * width).zip(err.chunks(per)));
+            for (((found, cut), limit), (fast, err)) in parts {
+                let live = &live;
+                sc.spawn(move || {
+                    for (b, line) in fast.chunks_exact(width).enumerate() {
+                        for &i in live {
+                            let f = line[i - start];
+                            if f >= cut[b] {
+                                found[b].push((f, i as u32));
+                                if found[b].len() >= limit[b] {
+                                    cut[b] = prune(&mut found[b], keep, err[b]);
+                                    limit[b] = 2 * found[b].len() + 4 * keep + 64;
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+        });
+    }
+    let total = (0..n).filter(|&i| ok(i)).count();
+    found
+        .into_iter()
+        .enumerate()
+        .map(|(b, mut all)| {
+            prune(&mut all, keep, err[b]);
+            let close: Vec<(usize, f32)> =
+                all.iter().map(|&(_, i)| (i as usize, embed::dot(qs[b], idx.emb(i as usize)))).collect();
+            Near {
+                generation: idx.generation,
+                len: n,
+                removed: idx.removed,
+                complete: close.len() == total,
+                close,
+            }
+        })
+        .collect()
+}
+
+/// Keep what scores within `2·err` of the `keep`-th best (everything if
+/// there are fewer); returns that cut-off.
+fn prune(v: &mut Vec<(f32, u32)>, keep: usize, err: f32) -> f32 {
+    if v.len() <= keep {
+        return f32::NEG_INFINITY;
+    }
+    v.select_nth_unstable_by(keep - 1, |a, b| b.0.total_cmp(&a.0));
+    let cut = v[keep - 1].0 - 2.0 * err;
+    v.retain(|x| x.0 >= cut);
+    cut
 }
 
 fn split_tags(s: &str) -> Vec<String> {
@@ -2362,6 +2950,424 @@ mod tests {
                     v.iter().map(|x| x / n).collect()
                 })
                 .collect()
+        }
+    }
+
+    /// `remember` before batching (linear scans for duplicates and keys, the
+    /// plain word-alignment loop, a cosine scan per memory): what it decides
+    /// for `text` against the index as it is now.
+    #[allow(clippy::type_complexity)]
+    fn old_outcome(
+        e: &mut Engine,
+        ns: &str,
+        text: &str,
+        key: Option<&str>,
+        replaces: Option<i64>,
+        expiry: &Expiry,
+    ) -> (Option<i64>, Vec<i64>, Vec<(i64, String, f32)>) {
+        let hidden = e.hidden().unwrap();
+        let scoped = e.expiring_ids().unwrap();
+        let replaceable = |id: i64| expiry.is_never() || scoped.contains(&id);
+        let (masked, _) = secrets::redact(text.trim());
+        let text_in = masked.as_str();
+        let key = key.map(str::trim).filter(|k| !k.is_empty());
+        let q = e.query(text_in);
+        let p = e.params;
+        let scorer = if e.embedder.is_some() { Scorer::Hybrid } else { Scorer::Lexical };
+        let sig: Vec<String> =
+            text::words(&e.index_text(text_in)).into_iter().map(|(_, stem)| stem).collect();
+        let idx = e.index(ns).unwrap();
+        let sig: Option<Vec<u32>> = sig.iter().map(|s| idx.vocab.get(s)).collect();
+        let dup = idx.docs.iter().enumerate().find(|&(i, d)| {
+            d.alive
+                && !hidden.contains(&d.mem.id)
+                && d.mem.key.as_deref() == key
+                && (key.is_none()
+                    && sig.as_ref().is_some_and(|sig| idx.words_of(i).iter().map(|(_, s)| s).eq(sig))
+                    || key.is_some() && d.mem.text == text_in)
+        });
+        if let Some((_, d)) = dup {
+            let d = d.mem.id;
+            return (Some(d), replaces.filter(|&r| r != d).into_iter().collect(), vec![]);
+        }
+        let mut sup: Vec<i64> = idx
+            .docs
+            .iter()
+            .filter(|d| key.is_some() && d.alive && d.mem.key.as_deref() == key && replaceable(d.mem.id))
+            .map(|d| d.mem.id)
+            .collect();
+        if let Some(r) = replaces.filter(|r| !sup.contains(r)) {
+            sup.push(r);
+        }
+        let old = old_candidates(idx, &q, 10);
+        // Recall's first stage is unchanged too, field by field.
+        let new = score_candidates(idx, &q, 10, None);
+        assert_eq!(format!("{old:?}"), format!("{new:?}"), "candidates for {text:?}");
+        let similar = old
+            .into_iter()
+            .filter(|c| !sup.contains(&c.id) && !hidden.contains(&c.id))
+            .map(|c| (c.id, score_as(&p, scorer, &c)))
+            .filter(|(_, s)| *s >= p.similar)
+            .take(2)
+            .filter_map(|(id, s)| idx.get(id).map(|d| (id, d.mem.text.clone(), s)))
+            .collect();
+        (None, sup, similar)
+    }
+
+    /// The first stage as it was: every (query word, memory word) pair of
+    /// every candidate scored with `embed::dot`.
+    fn old_candidates(idx: &NsIndex, q: &Query, per_side: usize) -> Vec<Candidate> {
+        let qterms: Vec<Option<u32>> = q.words.iter().map(|(_, s)| idx.vocab.get(s)).collect();
+        let qemb = &q.emb[..];
+        let n = idx.alive.max(1) as f32;
+        let avg_len = (idx.total_len as f32 / n).max(1.0);
+        let idfs: Vec<f32> = qterms.iter().map(|&t| idx.idf(t)).collect();
+        let idf_total: f32 = idfs.iter().sum();
+        let id_of = |i: usize| idx.docs[i].mem.id;
+        let mut bm25: HashMap<usize, f32> = HashMap::new();
+        for (&t, &idf) in qterms.iter().zip(&idfs) {
+            let Some(t) = t else { continue };
+            for &(d, _) in &idx.postings[t as usize] {
+                let d = d as usize;
+                let doc = &idx.docs[d];
+                if !doc.alive {
+                    continue;
+                }
+                let tf = idx.tf_of(d).iter().find(|(x, _)| *x == t).map_or(0, |(_, c)| *c) as f32;
+                let norm = tf * 2.2 / (tf + 1.2 * (0.25 + 0.75 * doc.len as f32 / avg_len));
+                *bm25.entry(d).or_default() += idf * norm;
+            }
+        }
+        let lex = best(bm25.iter().map(|(&d, &s)| (d, s)).collect(), per_side, id_of);
+        let mut sem: Vec<(usize, f32)> = Vec::new();
+        if !qemb.is_empty() && qemb.len() == idx.dim {
+            sem = nearest(idx, qemb, per_side, &|_| true);
+        }
+        let mut seen = HashSet::new();
+        lex.iter()
+            .chain(sem.iter())
+            .filter(|(i, _)| seen.insert(*i))
+            .map(|&(i, _)| {
+                let doc = &idx.docs[i];
+                let tf = idx.tf_of(i);
+                let words = idx.words_of(i);
+                let has = |t: Option<u32>| t.is_some_and(|t| tf.iter().any(|(x, _)| *x == t));
+                let matched: f32 =
+                    qterms.iter().zip(&idfs).filter(|(t, _)| has(**t)).map(|(_, idf)| idf).sum();
+                let cov = if idf_total > 0.0 { matched / idf_total } else { 0.0 };
+                let emb = idx.emb(i);
+                let cos =
+                    if qemb.is_empty() || emb.len() != qemb.len() { 0.0 } else { embed::dot(qemb, emb) };
+                let align: Vec<f32> = qterms
+                    .iter()
+                    .enumerate()
+                    .map(|(j, stem)| {
+                        if stem.is_some_and(|stem| words.iter().any(|(_, s)| *s == stem)) {
+                            return 1.0;
+                        }
+                        let Some(qv) = q.wvecs.get(j) else { return 0.0 };
+                        words
+                            .iter()
+                            .filter_map(|&(w, _)| idx.wvec(w))
+                            .map(|v| embed::dot(qv, v))
+                            .fold(0.0f32, f32::max)
+                    })
+                    .collect();
+                let soft = if idf_total > 0.0 {
+                    align.iter().zip(&idfs).map(|(a, i)| a * i).sum::<f32>() / idf_total
+                } else {
+                    0.0
+                };
+                let weakest = align.iter().copied().reduce(f32::min).unwrap_or(0.0);
+                let named = align.iter().zip(&q.named).filter(|(_, n)| **n).map(|(a, _)| *a).collect();
+                let bm25 = bm25.get(&i).copied().unwrap_or(0.0);
+                Candidate {
+                    id: doc.mem.id,
+                    cos,
+                    cov,
+                    soft,
+                    weakest,
+                    bm25,
+                    rr: None,
+                    named,
+                    at: doc.mem.created_at,
+                }
+            })
+            .collect()
+    }
+
+    /// (namespace, text, key, created_at) of the memories of a `hippo bench` dataset.
+    /// (namespace, text, key, created_at, expiry) of a memory to save.
+    type Mem = (String, String, Option<String>, Option<i64>, Expiry);
+
+    fn dataset_memories(path: &str) -> Vec<Mem> {
+        let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        v["memories"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|m| {
+                (
+                    m["namespace"].as_str().unwrap().to_string(),
+                    m["text"].as_str().unwrap().to_string(),
+                    m["key"].as_str().map(str::to_string),
+                    m["created_at"].as_i64(),
+                    Expiry::never(),
+                )
+            })
+            .collect()
+    }
+
+    /// Save `mems` one at a time, checking each outcome against the old
+    /// `remember` on the same index, and again with `remember_many` in
+    /// batches: the same outcomes, and the same rows in SQLite.
+    fn check_bulk_matches_old(embedder: Option<Arc<dyn Embedder>>, mems: &[Mem]) {
+        let mut one = Engine::in_memory(embedder.clone()).unwrap();
+        let mut many = Engine::in_memory(embedder).unwrap();
+        many.near_min = 0;
+        // Recalling in session s1 at a fixed time (see `expiries`).
+        for e in [&mut one, &mut many] {
+            e.session = Some("s1".into());
+            e.params.clock = Some(CLOCK);
+        }
+        let mut expected = Vec::new();
+        let mut replaces: Vec<Option<i64>> = Vec::new();
+        for (i, (ns, text, key, at, x)) in mems.iter().enumerate() {
+            // Every seventh save also retires the newest memory it may (one
+            // `remember` may replace), duplicates included.
+            let scoped = one.expiring_ids().unwrap();
+            let r = (i % 7 == 3)
+                .then(|| {
+                    let idx = one.index(ns).unwrap();
+                    let ok = |d: &&Doc| d.alive && (x.is_never() || scoped.contains(&d.mem.id));
+                    idx.docs.iter().filter(ok).map(|d| d.mem.id).max()
+                })
+                .flatten();
+            replaces.push(r);
+            let (dup, sup, similar) = old_outcome(&mut one, ns, text, key.as_deref(), r, x);
+            // Said again: the wider expiry wins.
+            let widened = dup.map(|d| {
+                let was = one.expiry_of(d).unwrap();
+                if was.widened_by(x) { x.clone() } else { was }
+            });
+            let o = one.remember_until(ns, text, key.as_deref(), &[], r, x).unwrap();
+            assert_eq!(o.duplicate_of, dup, "{text:?}");
+            assert_eq!((&o.superseded, &o.similar), (&sup, &similar), "{text:?}");
+            if let (Some(d), Some(w)) = (dup, widened) {
+                assert_eq!(one.expiry_of(d).unwrap(), w);
+            }
+            if let (Some(t), None) = (at, o.duplicate_of) {
+                one.set_created_at(ns, o.id, *t).unwrap();
+            }
+            expected.push(o);
+        }
+        let mut got = Vec::new();
+        for (chunk, rs) in mems.chunks(97).zip(replaces.chunks(97)) {
+            let news: Vec<NewMemory> = chunk
+                .iter()
+                .zip(rs)
+                .map(|((ns, text, key, at, x), r)| NewMemory {
+                    ns,
+                    text,
+                    key: key.as_deref(),
+                    tags: &[],
+                    replaces: *r,
+                    created_at: *at,
+                    expiry: x.clone(),
+                })
+                .collect();
+            got.extend(many.remember_many(&news).unwrap());
+        }
+        for (a, b) in expected.iter().zip(&got) {
+            assert_eq!(
+                (a.id, a.duplicate_of, &a.superseded, &a.similar, &a.redacted),
+                (b.id, b.duplicate_of, &b.superseded, &b.similar, &b.redacted)
+            );
+        }
+        let rows = |e: &Engine| -> Vec<String> {
+            let mut s = e
+                .conn
+                .prepare(
+                    "SELECT id, namespace, text, key, tags, superseded_by, hex(embedding), model, source,
+                     expires_at, session,
+                     CASE WHEN created_at > 1780000000 THEN 'now' ELSE created_at END FROM memories ORDER BY id",
+                )
+                .unwrap();
+            s.query_map([], |r| {
+                Ok((0..12).map(|i| format!("{:?}", r.get_ref(i).unwrap())).collect::<Vec<_>>().join("|"))
+            })
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap()
+        };
+        assert_eq!(rows(&one), rows(&many));
+        let dups = expected.iter().filter(|o| o.duplicate_of.is_some()).count();
+        let similar = expected.iter().filter(|o| !o.similar.is_empty()).count();
+        let superseded = expected.iter().filter(|o| !o.superseded.is_empty()).count();
+        eprintln!(
+            "{} memories: {dups} duplicates, {similar} with similar, {superseded} superseding",
+            mems.len()
+        );
+    }
+
+    /// The eval sets, saved twice over (every second save is a duplicate),
+    /// then with each keyed fact's value changed (a supersession).
+    /// "Now" for the expiry checks of `check_bulk_matches_old`.
+    const CLOCK: i64 = 1_790_000_000;
+
+    /// A mix of expiries: permanent, a day or a week, this session's,
+    /// another session's (hidden from s1), already expired (hidden).
+    fn expiry(i: usize) -> Expiry {
+        match i % 9 {
+            1 => Expiry { at: Some(CLOCK + 86_400), session: None },
+            2 => Expiry { at: Some(CLOCK + 7 * 86_400), session: None },
+            3 => Expiry::session("s1", CLOCK),
+            4 => Expiry::session("s2", CLOCK),
+            5 => Expiry { at: Some(CLOCK - 60), session: None },
+            _ => Expiry::never(),
+        }
+    }
+
+    /// The eval sets with mixed expiries, again with other expiries (a
+    /// duplicate, wider or not, or a new copy of a hidden one), again for
+    /// good, then with each keyed fact's value changed (a supersession,
+    /// unless an expiring value meets a permanent one).
+    fn eval_memories() -> Vec<Mem> {
+        let base: Vec<Mem> = ["eval/dataset.json", "eval/dev_dataset.json", "eval/heldout_dataset.json"]
+            .iter()
+            .flat_map(|p| dataset_memories(p))
+            .collect();
+        let with = |shift: Option<usize>| -> Vec<Mem> {
+            let x = |i: usize| shift.map_or(Expiry::never(), |s| expiry(i + s));
+            base.iter()
+                .enumerate()
+                .map(|(i, (n, t, k, at, _))| (n.clone(), t.clone(), k.clone(), *at, x(i)))
+                .collect()
+        };
+        let mut mems = with(Some(0));
+        mems.extend(with(Some(4)));
+        mems.extend(with(None));
+        let changed: Vec<Mem> = base
+            .iter()
+            .enumerate()
+            .filter(|(_, m)| m.2.is_some())
+            .map(|(i, (ns, t, k, at, _))| {
+                (ns.clone(), format!("{t} (changed)"), k.clone(), *at, expiry(i + 2))
+            })
+            .collect();
+        mems.extend(changed);
+        mems
+    }
+
+    /// A pseudo-random unit vector per text: word vectors that are all a
+    /// little alike, as real ones are, so word alignment is never trivial.
+    struct Noise;
+    impl Embedder for Noise {
+        fn id(&self) -> &str {
+            "noise-test"
+        }
+        fn embed(&self, texts: &[String]) -> Vec<Vec<f32>> {
+            texts
+                .iter()
+                .map(|t| {
+                    let mut seed = t.bytes().fold(7u64, |h, b| h.wrapping_mul(31).wrapping_add(u64::from(b)));
+                    let v: Vec<f32> = (0..256)
+                        .map(|_| {
+                            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                            ((seed >> 33) as f32 / (1u64 << 31) as f32) - 0.3
+                        })
+                        .collect();
+                    let n = embed::dot(&v, &v).sqrt();
+                    v.into_iter().map(|x| x / n).collect()
+                })
+                .collect()
+        }
+    }
+
+    #[test]
+    fn bulk_saves_decide_as_one_at_a_time_did() {
+        let mut mems = eval_memories();
+        check_bulk_matches_old(Some(Arc::new(Bow)), &mems);
+        check_bulk_matches_old(None, &mems);
+        // Long memories too (many words: the matrix product path).
+        let long: Vec<_> = mems
+            .chunks(9)
+            .map(|c| {
+                let text = c.iter().map(|m| m.1.as_str()).collect::<Vec<_>>().join(" ");
+                (c[0].0.clone(), text, None, None, c[0].4.clone())
+            })
+            .collect();
+        mems.extend(long.clone());
+        mems.extend(long);
+        check_bulk_matches_old(Some(Arc::new(Noise)), &mems);
+    }
+
+    #[test]
+    fn batched_neighbours_match_a_plain_scan() {
+        let mut seed = 7u64;
+        let mut rnd = || {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            ((seed >> 33) as f32 / (1u64 << 31) as f32) - 0.5
+        };
+        let mut unit = |n: usize| {
+            let v: Vec<f32> = (0..n).map(|_| rnd()).collect();
+            let l = embed::dot(&v, &v).sqrt();
+            v.into_iter().map(|x| x / l).collect::<Vec<f32>>()
+        };
+        let mut idx = NsIndex::fresh();
+        let add = |idx: &mut NsIndex, id: i64, v: Vec<f32>| {
+            idx.insert(
+                Memory { id, text: String::new(), key: None, tags: vec![], created_at: id },
+                0,
+                v,
+                false,
+            )
+        };
+        let mut id = 0;
+        for _ in 0..9000 {
+            // Exact copies make ties.
+            let v = if id % 50 == 1 { idx.emb(idx.docs.len() - 1).to_vec() } else { unit(64) };
+            add(&mut idx, id, v);
+            id += 1;
+        }
+        for d in (0..9000).step_by(11) {
+            idx.remove(d);
+        }
+        let qs: Vec<Vec<f32>> =
+            (0..40).map(|t| if t % 3 == 0 { idx.emb(t * 100).to_vec() } else { unit(64) }).collect();
+        let refs: Vec<&[f32]> = qs.iter().map(Vec::as_slice).collect();
+        let near = nearest_batch(&idx, &refs, 10);
+        // The index changes after the batch: removals within the slack, and new memories.
+        let live: Vec<i64> = (1..9000).step_by(997).filter(|&d| idx.pos(d).is_some()).collect();
+        for (n, &d) in live.iter().take(NEAR_SLACK).enumerate() {
+            assert!(idx.remove(d));
+            add(&mut idx, id, if n % 2 == 0 { qs[n].clone() } else { unit(64) });
+            id += 1;
+        }
+        let id_of = |i: usize| idx.docs[i].mem.id;
+        for (q, n) in qs.iter().zip(&near) {
+            assert_eq!(n.nearest(&idx, q, 10), Some(nearest(&idx, q, 10, &|_| true)));
+            let plain =
+                (0..idx.docs.len()).filter(|&i| idx.docs[i].alive).map(|i| (i, embed::dot(q, idx.emb(i))));
+            assert_eq!(n.nearest(&idx, q, 10), Some(best(plain.collect(), 10, id_of)));
+        }
+        // Past the slack it no longer applies.
+        assert!(idx.remove(2));
+        assert!(near.iter().all(|n| n.nearest(&idx, &qs[0], 10).is_none()));
+    }
+
+    /// The same with the real embedding model, on the eval sets and on any
+    /// dataset files in `HIPPO_EQUIV_DATA` (comma-separated; e.g. a sample of
+    /// LongMemEval turns). `HIPPO_EQUIV_MODEL`: the model's folder.
+    /// `cargo test --release bulk_saves_with_the_model -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn bulk_saves_with_the_model_decide_as_one_at_a_time_did() {
+        let dir = std::env::var("HIPPO_EQUIV_MODEL").expect("HIPPO_EQUIV_MODEL");
+        let model: Arc<dyn Embedder> = Arc::new(embed::Model2Vec::load(&dir, Path::new(&dir)).unwrap());
+        check_bulk_matches_old(Some(model.clone()), &eval_memories());
+        for f in std::env::var("HIPPO_EQUIV_DATA").unwrap_or_default().split(',').filter(|f| !f.is_empty()) {
+            check_bulk_matches_old(Some(model.clone()), &dataset_memories(f));
         }
     }
 

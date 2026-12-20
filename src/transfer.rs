@@ -1,7 +1,7 @@
 //! Export and import as JSON Lines, including the knowledge-graph file of the
 //! reference MCP memory server (`@modelcontextprotocol/server-memory`).
 
-use crate::engine::Engine;
+use crate::engine::{Engine, Expiry, NewMemory};
 use anyhow::{Context, Result};
 use serde_json::{Value, json};
 use std::io::{BufRead, Write};
@@ -65,34 +65,73 @@ fn import_lines(
     into: Option<&str>,
     r: &mut Imported,
 ) -> Result<()> {
+    let mut batch: Vec<Item> = Vec::new();
+    let mut touched: Vec<String> = Vec::new();
     for (i, line) in input.lines().enumerate() {
         let line = line?;
         if line.trim().is_empty() {
             continue;
         }
-        let v: Value = serde_json::from_str(&line).with_context(|| format!("line {}: not JSON", i + 1))?;
+        let v: Value = match serde_json::from_str(&line) {
+            Ok(v) => v,
+            Err(e) => {
+                // What came before the bad line is saved, as line by line.
+                save(engine, &mut batch, r)?;
+                return Err(e).with_context(|| format!("line {}: not JSON", i + 1));
+            }
+        };
         let items = items(&v, into);
         if items.is_empty() {
             r.skipped += 1;
         }
-        for (ns, text, key, tags, created, expires) in items {
-            if expires.is_some_and(|t| t <= engine.clock()) {
+        for it in items {
+            // Already expired: nothing to keep.
+            if it.5.is_some_and(|t| t <= engine.clock()) {
                 r.skipped += 1;
                 continue;
             }
-            let expiry = crate::engine::Expiry { at: expires, session: None };
-            let o = engine.remember_until(&ns, &text, key.as_deref(), &tags, None, &expiry)?;
-            if o.duplicate_of.is_some() {
-                r.duplicates += 1;
-                continue;
+            if !touched.contains(&it.0) {
+                touched.push(it.0.clone());
             }
-            if let Some(t) = created {
-                engine.set_created_at(&ns, o.id, t)?;
-            }
-            r.saved += 1;
-            r.redacted += usize::from(!o.redacted.is_empty());
+            batch.push(it);
+        }
+        if batch.len() >= BATCH {
+            save(engine, &mut batch, r)?;
         }
     }
+    save(engine, &mut batch, r)?;
+    // The next process loads the index instead of catching up with all of this.
+    for ns in &touched {
+        engine.save_snapshot(ns)?;
+    }
+    Ok(())
+}
+
+/// Memories saved together (see `Engine::remember_many`).
+const BATCH: usize = 512;
+
+fn save(engine: &mut Engine, batch: &mut Vec<Item>, r: &mut Imported) -> Result<()> {
+    let news: Vec<NewMemory> = batch
+        .iter()
+        .map(|(ns, text, key, tags, created, expires)| NewMemory {
+            ns,
+            text,
+            key: key.as_deref(),
+            tags,
+            replaces: None,
+            created_at: *created,
+            expiry: Expiry { at: *expires, session: None },
+        })
+        .collect();
+    for o in engine.remember_many(&news)? {
+        if o.duplicate_of.is_some() {
+            r.duplicates += 1;
+            continue;
+        }
+        r.saved += 1;
+        r.redacted += usize::from(!o.redacted.is_empty());
+    }
+    batch.clear();
     Ok(())
 }
 
