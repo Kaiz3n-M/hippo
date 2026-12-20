@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.1
 
 - **Fix: a counting question brought along every other candidate, however
   unrelated.** In 0.6.0, once the best match of a "how many / how much /
