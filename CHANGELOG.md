@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.0
 
 - **Silent when the attribute is stored for something else.** "Who is the
   release owner for the search service?" no longer gets "Release owner for
