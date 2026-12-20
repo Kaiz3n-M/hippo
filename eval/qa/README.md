@@ -38,16 +38,16 @@ a hash of the question id). `--jobs` sets how many questions run at once
 
 | `--context` | what the reader gets |
 |---|---|
-| `hippo:default` | `recall` with shipped settings: up to 5 memories close to the best one, a 300-token reply cap, `no memory` below the threshold |
-| `hippo:k10_budget` | what an agent gets by calling `recall(k: 10, budget: 4000)`: shipped settings otherwise, so runners-up must still be close to the best memory |
-| `hippo:k10` | up to 10 memories, no closeness cut-off or token cap, threshold kept |
-| `hippo:k10_open` / `hippo:k20_open` | the top 10 / 20, never `no memory` |
+| `hippo:default` | `recall` as the MCP tool answers it without `k`: up to 5 memories close to the best one in 300 tokens; for a counting, total or list question, up to 10 in 1,500 tokens; `no memory` below the threshold |
+| `hippo:k10_budget` | `recall(k: 10, budget: 4000)` as v0.5.0 answered it: runners-up must still be close to the best memory |
+| `hippo:k10` | `recall(k: 10)`: the 10 best once the threshold passes, in 4,000 tokens |
+| `hippo:k10_open` / `hippo:k20_open` | `recall(k: 10)` / `recall(k: 20)`, never `no memory` |
 | `hippo:bm25_k10` | baseline: plain BM25 top 10 over the same memories, same line format |
 | `none` | nothing: the reader answers from the question alone |
 | `oracle` | the gold evidence sessions, both sides, with their dates (as the paper's oracle setting) |
 
 `hippo bench --dump` writes, per question, each hippo variant's reply text
-exactly as the MCP `recall` tool renders it (`#id text (YYYY-MM-DD)`, the date
+exactly as the MCP `recall` tool returns and renders it (`#id text (YYYY-MM-DD)`, the date
 being the session's date), the dataset ids it showed, and its size. It runs
 with the shipped parameters, time-aware recall on, and the question's own
 date as "now".

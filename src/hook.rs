@@ -26,6 +26,10 @@ const BRIEF_GLOBAL: usize = 500;
 /// Memories per scope the brief chooses from, besides keyed ones.
 const BRIEF_POOL: usize = 60;
 const RECALL_CHARS: usize = 1000;
+/// A prompt that several memories answer together (a count, a total, a list;
+/// see `many`) gets up to this many, in up to this many characters.
+const MANY_K: usize = 8;
+const MANY_CHARS: usize = 2000;
 /// Queries are clipped: a pasted log is not a question.
 pub const QUERY_CHARS: usize = 400;
 
@@ -211,14 +215,28 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool) -> Resu
     let mut out = String::new();
     if recall && p.split_whitespace().count() >= 3 {
         let query: String = p.chars().take(QUERY_CHARS).collect();
-        let mut hits = engine.recall(&scope(ns), &query, RECALL_MAX)?;
-        add_clause_hits(engine, ns, p, &mut hits)?;
+        let many = crate::many::wants_many(&query);
+        let hits = if many {
+            // The whole prompt asks for several memories: the wide reply, best
+            // matches first when they do not all fit, in recall's order.
+            let hits = engine.recall_wide(&scope(ns), &query, MANY_K)?;
+            crate::mcp::pack(hits, MANY_CHARS / 4, &Default::default())
+        } else {
+            let mut hits = engine.recall(&scope(ns), &query, RECALL_MAX)?;
+            add_clause_hits(engine, ns, p, &mut hits)?;
+            hits
+        };
+        let cap = if many { MANY_CHARS } else { RECALL_CHARS };
         let fresh = |id: i64| saved.iter().chain(&temporary).any(|(s, _)| *s == id);
         let shown: Vec<&Memory> = hits.iter().map(|h| &h.memory).filter(|m| !fresh(m.id)).collect();
         let notes = notes(engine, &shown);
         let mut body = String::new();
         for l in shown.into_iter().filter_map(|m| note(m, &notes)) {
-            if body.len() + l.len() > RECALL_CHARS {
+            if body.len() + l.len() > cap {
+                // A shorter memory further down may still fit a longer reply.
+                if many {
+                    continue;
+                }
                 break;
             }
             body.push_str(&l);
@@ -473,6 +491,19 @@ mod tests {
         assert!(out.contains("hippo keeps for a while"), "{out}");
         e.session = Some("s3".into());
         assert!(session_start(&mut e, "shop").unwrap().contains("code freeze"));
+    }
+
+    #[test]
+    fn counting_prompts_get_more_memories() {
+        let mut e = Engine::in_memory(None).unwrap();
+        for t in ["Postgres", "Redis", "Kafka", "Meilisearch", "MinIO", "Caddy"] {
+            e.remember("shop", &format!("The shop service stack includes {t}"), None, &[], None).unwrap();
+        }
+        let shown = |out: &str| out.lines().filter(|l| l.starts_with('#')).count();
+        let one = prompt(&mut e, "shop", "which services does the shop stack include", true).unwrap();
+        let all = prompt(&mut e, "shop", "which are all the services the shop stack includes", true).unwrap();
+        assert_eq!(shown(&one), 3, "{one}");
+        assert_eq!(shown(&all), 6, "{all}");
     }
 
     #[test]

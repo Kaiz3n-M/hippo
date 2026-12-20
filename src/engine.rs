@@ -213,6 +213,12 @@ const GENERIC: &[&str] = &[
 
 const NEAR_DUPLICATE: f32 = 0.8;
 
+/// `recall_wide` reranks this many first-stage candidates per memory asked
+/// for (40 for k = 10), up to `WIDE_RERANK_MAX`. Picked on the dev half of
+/// LongMemEval_S (see benchmarks.md).
+const WIDE_RERANK: usize = 4;
+const WIDE_RERANK_MAX: usize = 60;
+
 /// Number of answerability features; see `gate_features`.
 pub const GATE_N: usize = 8;
 
@@ -1440,6 +1446,17 @@ impl Engine {
         self.indexes.values().find_map(|idx| idx.get(id))
     }
 
+    /// A live memory from a loaded namespace.
+    pub fn get(&self, id: i64) -> Option<Memory> {
+        self.doc(id).map(|d| d.mem.clone())
+    }
+
+    /// Sentence similarity of two live memories (0 when either has no vector).
+    pub fn similarity(&self, a: i64, b: i64) -> f32 {
+        let (x, y) = (self.emb(a), self.emb(b));
+        if x.is_empty() || x.len() != y.len() { 0.0 } else { embed::dot(x, y) }
+    }
+
     /// A live memory's sentence embedding (empty when it has none).
     fn emb(&self, id: i64) -> &[f32] {
         self.indexes.values().find_map(|idx| idx.pos(id).map(|i| idx.emb(i))).unwrap_or(&[])
@@ -1487,11 +1504,13 @@ impl Engine {
     /// those close to the best match. Whether to answer at all is decided as in
     /// `recall`.
     pub fn recall_wide(&mut self, nss: &[&str], query: &str, k: usize) -> Result<Vec<Hit>> {
-        let saved = (self.params.margin, self.params.margin_rr, self.params.margin_lex);
-        (self.params.margin, self.params.margin_rr, self.params.margin_lex) =
-            (f32::INFINITY, f32::INFINITY, f32::INFINITY);
-        let r = self.recall(nss, query, k);
-        (self.params.margin, self.params.margin_rr, self.params.margin_lex) = saved;
+        let saved = self.params.rerank_n;
+        // The cross-encoder must see well past the k-th first-stage place:
+        // evidence the first stage ranks 20th to 40th is common, and a
+        // candidate it does not score can only follow all those it does.
+        self.params.rerank_n = saved.max((WIDE_RERANK * k).min(WIDE_RERANK_MAX));
+        let r = self.recall_as(nss, query, k, true);
+        self.params.rerank_n = saved;
         r
     }
 
@@ -1557,6 +1576,11 @@ impl Engine {
     }
 
     pub fn recall(&mut self, nss: &[&str], query: &str, k: usize) -> Result<Vec<Hit>> {
+        self.recall_as(nss, query, k, false)
+    }
+
+    /// `wide`: the k best, not only runners-up close to the best match.
+    fn recall_as(&mut self, nss: &[&str], query: &str, k: usize, wide: bool) -> Result<Vec<Hit>> {
         let clock = self.params.clock.unwrap_or_else(now);
         if let Some((window, rest)) = when::parse(query, clock).filter(|_| self.params.time_aware)
             && is_generic(&rest)
@@ -1567,7 +1591,7 @@ impl Engine {
         // window loses answers that were said earlier than the question
         // implies; see benchmarks.md), and the window and events reorder.
         let (cands, hints) = self.search(nss, query)?;
-        let mut hits = self.select(cands, &hints, k, true)?;
+        let mut hits = self.select(cands, &hints, k, wide)?;
         if let Some(w) = hints.window {
             hits.sort_by_key(|h| !w.contains(h.memory.created_at));
         }
@@ -1623,30 +1647,25 @@ impl Engine {
         Ok(hits)
     }
 
-    /// Threshold, margin and k over scored candidates; newer near-duplicates first.
-    fn select(
-        &self,
-        cands: Vec<Candidate>,
-        hints: &TimeHints,
-        k: usize,
-        threshold: bool,
-    ) -> Result<Vec<Hit>> {
+    /// Threshold, margin (unless `wide`) and k over scored candidates; newer
+    /// near-duplicates first.
+    fn select(&self, cands: Vec<Candidate>, hints: &TimeHints, k: usize, wide: bool) -> Result<Vec<Hit>> {
         let p = self.params;
         let scorer = self.scorer();
-        let tau = if threshold { self.threshold() } else { f32::NEG_INFINITY };
         let ranked = ranked_with(&p, scorer, hints, &cands);
         let Some(&(top, _)) = ranked.first() else {
             return Ok(vec![]);
         };
-        if best_score(&p, scorer, &ranked) < tau || threshold && names_missing(&p, scorer, &ranked) {
+        if best_score(&p, scorer, &ranked) < self.threshold() || names_missing(&p, scorer, &ranked) {
             return Ok(vec![]);
         }
+        let floor = if wide { f32::NEG_INFINITY } else { top - margin_for(&p, scorer) };
         let mut docs: Vec<(f32, &Doc)> = ranked
             .into_iter()
             .map(|(s, c)| (s, c.id))
             // The threshold decides whether to answer at all; once it is met,
-            // runners-up close to the best one come along.
-            .take_while(|(s, _)| *s >= top - margin_for(&p, scorer))
+            // runners-up close to the best one come along (any, if wide).
+            .take_while(|(s, _)| *s >= floor)
             .take(k)
             .filter_map(|(score, id)| self.doc(id).map(|d| (score, d)))
             .collect();
@@ -3499,6 +3518,30 @@ mod tests {
     }
 
     #[test]
+    fn wide_recall_of_a_topic_in_a_time_window() {
+        // A window bonus scaled by an unbounded margin once made every
+        // in-window score infinite (or NaN), and wide recall said nothing.
+        let mut e = eng();
+        e.params.tau_lex = 0.0;
+        let day = 86_400;
+        let mut ids = Vec::new();
+        for (t, ago) in
+            [("Baked sourdough bread with rye", 3), ("Baked banana bread", 9), ("Baked bread rolls", 60)]
+        {
+            let id = e.remember("d", t, None, &[], None).unwrap().id;
+            e.set_created_at("d", id, now() - ago * day).unwrap();
+            ids.push(id);
+        }
+        let hits =
+            e.recall_wide(&["d"], "how many times did I bake bread in the past two weeks?", 10).unwrap();
+        let got: Vec<i64> = hits.iter().map(|h| h.memory.id).collect();
+        assert_eq!(got.len(), 3, "{got:?}");
+        // In-window first.
+        assert!(got[..2].contains(&ids[0]) && got[..2].contains(&ids[1]), "{got:?}");
+        assert!(hits.iter().all(|h| h.score.is_finite()));
+    }
+
+    #[test]
     fn reordered_names_are_not_duplicates() {
         let mut e = eng();
         e.remember("d", "Alice reports to Bob", None, &[], None).unwrap();
@@ -4038,10 +4081,10 @@ mod tests {
         ] {
             e.remember("p", t, None, &[], None).unwrap();
         }
-        let before = (e.params.margin, e.params.margin_rr, e.params.margin_lex);
+        let before = e.params.rerank_n;
         let close = e.recall(&["p"], "shop deploy", 10).unwrap();
         let wide = e.recall_wide(&["p"], "shop deploy", 10).unwrap();
-        assert_eq!(before, (e.params.margin, e.params.margin_rr, e.params.margin_lex));
+        assert_eq!(before, e.params.rerank_n);
         assert!(!close.is_empty() && wide.len() >= close.len(), "{} {}", close.len(), wide.len());
         assert!(close.iter().all(|h| wide.iter().any(|w| w.memory.id == h.memory.id)));
         // Off-topic: still nothing.

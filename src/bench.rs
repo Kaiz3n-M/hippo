@@ -529,7 +529,15 @@ pub fn run(
     let t0 = Instant::now();
     let mut ids: HashMap<String, i64> = HashMap::new();
     let mut texts: HashMap<i64, String> = HashMap::new();
-    for chunk in data.memories.chunks(512) {
+    let cache = std::env::var("HIPPO_BENCH_DB").ok().map(|db| format!("{db}.ids.json"));
+    if let Some(saved) = cache.as_ref().and_then(|c| std::fs::read_to_string(c).ok()) {
+        ids = serde_json::from_str(&saved)?;
+        for m in &data.memories {
+            texts.insert(ids[&m.id], m.text.clone());
+        }
+    }
+    let cached = !texts.is_empty();
+    for chunk in data.memories.chunks(512).filter(|_| !cached) {
         let news: Vec<NewMemory> = chunk
             .iter()
             .map(|m| NewMemory {
@@ -548,6 +556,9 @@ pub fn run(
         }
     }
     let ingest = t0.elapsed();
+    if let Some(c) = cache.filter(|c| !std::path::Path::new(c).exists()) {
+        std::fs::write(c, serde_json::to_string(&ids)?)?;
+    }
     if let Some(out) = dump_to {
         return dump(&mut engine, &data, &ids, out);
     }
@@ -561,6 +572,9 @@ pub fn run(
         lat.push(t.elapsed().as_secs_f64() * 1e3);
         let expected = q.expected.iter().filter_map(|e| ids.get(e).copied()).collect();
         prepared.push(Prepared { q: q.q.clone(), kind: q.kind.clone(), expected, cands, hints });
+    }
+    if let Ok(out) = std::env::var("HIPPO_BENCH_CANDS") {
+        return dump_cands(&engine, &data, &prepared, &ids, &out);
     }
     let all: Vec<&Prepared> = prepared.iter().collect();
     let dev: Vec<&Prepared> = prepared.iter().step_by(2).collect();
@@ -670,9 +684,18 @@ pub fn run(
     let mut dump = Vec::new();
     let (mut delivered, mut answerable, mut n_hits) = (0u32, 0u32, 0usize);
     let mut by_kind: Vec<(String, [u32; 3])> = Vec::new();
+    let mut silence: std::collections::BTreeMap<String, (u32, u32)> = Default::default();
     for (q, pq) in data.queries.iter().zip(&prepared) {
         set_clock(&mut engine, time, q.now);
-        let hits = engine.recall(&scope(&q.namespace), &q.q, 5)?;
+        // As the MCP tool answers `recall` without k; only what fits the budget counts.
+        let (mut hits, budget) = crate::mcp::answer(&mut engine, &scope(&q.namespace), &q.q, None, None)?;
+        let text = render_hits(&hits, budget, &Default::default());
+        hits.truncate(shown_count(&hits, budget, &text));
+        if is_unanswerable(&q.kind) {
+            let t = silence.entry(q.kind.clone()).or_insert((0, 0));
+            t.0 += 1;
+            t.1 += u32::from(hits.is_empty());
+        }
         if !pq.expected.is_empty() {
             answerable += 1;
             let got = |e: &i64| hits.iter().any(|h| h.memory.id == *e);
@@ -687,7 +710,7 @@ pub fn run(
             t[2] += u32::from(pq.expected.iter().all(got));
         }
         n_hits += hits.len();
-        reply.push(approx_tokens(&render_hits(&hits, 300, &Default::default())) as f64);
+        reply.push(if hits.is_empty() { 0.0 } else { approx_tokens(&text) as f64 });
         let all: Vec<String> = engine.list(&q.namespace, usize::MAX, None)?.iter().map(line).collect();
         dump.push(approx_tokens(&all.join("\n")) as f64);
     }
@@ -700,6 +723,9 @@ pub fn run(
     for (k, [n, some, every]) in &by_kind {
         println!("| {k} | {n} | {} | {} |", pct(*some, *n), pct(*every, *n));
     }
+    for (k, (n, quiet)) in &silence {
+        println!("recall says `no memory` on {} of {n} {k} questions", pct(*quiet, *n));
+    }
     println!(
         "\nwhat recall actually returns: answer delivered for {:.0}% of answerable queries, {:.1} memories per reply",
         100.0 * delivered as f32 / answerable.max(1) as f32,
@@ -710,7 +736,180 @@ pub fn run(
         mean(&reply),
         mean(&dump)
     );
+    wide(&mut engine, &data, &prepared, time)?;
     Ok(())
+}
+
+/// What an agent gets when it asks for k memories (`recall` with k = 10),
+/// against BM25's top 10, by kind: evidence coverage (some / every / share of
+/// a question's evidence memories shown) and reply size.
+fn wide(engine: &mut Engine, data: &Dataset, prepared: &[Prepared], time: bool) -> Result<()> {
+    const K: usize = 10;
+    // [n, silent, some, every, frac, tokens] per (kind, scorer).
+    let mut rows: Vec<(String, [[f64; 6]; 2])> = Vec::new();
+    let mut test = [[0.0; 6]; 2];
+    let mut lat = Vec::new();
+    for (n, (q, pq)) in data.queries.iter().zip(prepared).enumerate() {
+        if pq.expected.is_empty() {
+            continue;
+        }
+        set_clock(engine, time, q.now);
+        let t = Instant::now();
+        let (hits, budget) = crate::mcp::answer(engine, &scope(&q.namespace), &q.q, Some(K), None)?;
+        lat.push(t.elapsed().as_secs_f64() * 1e3);
+        let reply = render_hits(&hits, budget, &Default::default());
+        let shown: Vec<i64> = hits.iter().map(|h| h.memory.id).collect();
+        let mut bm: Vec<&Candidate> = pq.cands.iter().filter(|c| c.bm25 > 0.0).collect();
+        bm.sort_by(|a, b| b.bm25.total_cmp(&a.bm25));
+        let bm_ids: Vec<i64> = bm.iter().take(K).map(|c| c.id).collect();
+        let bm_tokens: usize =
+            bm_ids.iter().filter_map(|id| engine.get(*id)).map(|m| approx_tokens(&line(&m)) + 1).sum();
+        if std::env::var_os("HIPPO_BENCH_DIAG").is_some() && pq.expected.iter().any(|e| !shown.contains(e)) {
+            diag(engine, pq, &shown);
+        }
+        let i = rows.iter().position(|(k, _)| *k == q.kind).unwrap_or_else(|| {
+            rows.push((q.kind.clone(), [[0.0; 6]; 2]));
+            rows.len() - 1
+        });
+        for (j, (ids, tokens)) in
+            [(&shown, approx_tokens(&reply)), (&bm_ids, bm_tokens)].into_iter().enumerate()
+        {
+            let found = pq.expected.iter().filter(|e| ids.contains(e)).count();
+            let v = [
+                1.0,
+                f64::from(u8::from(ids.is_empty())),
+                f64::from(u8::from(found > 0)),
+                f64::from(u8::from(found == pq.expected.len())),
+                found as f64 / pq.expected.len() as f64,
+                if ids.is_empty() { 0.0 } else { tokens as f64 },
+            ];
+            for c in 0..6 {
+                rows[i].1[j][c] += v[c];
+                if n % 2 == 1 {
+                    test[j][c] += v[c];
+                }
+            }
+        }
+    }
+    rows.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut total = [[0.0; 6]; 2];
+    for (_, t) in &rows {
+        for j in 0..2 {
+            for c in 0..6 {
+                total[j][c] += t[j][c];
+            }
+        }
+    }
+    rows.push(("**all**".into(), total));
+    rows.push(("test half (odd queries)".into(), test));
+    if lat.is_empty() {
+        return Ok(());
+    }
+    println!(
+        "\n## recall with k = {K} (what an agent asking for {K} gets) vs BM25 top {K}: evidence shown \
+         (recall p50 {:.0} ms, p95 {:.0} ms)",
+        percentile(&mut lat.clone(), 0.5),
+        percentile(&mut lat, 0.95)
+    );
+    println!(
+        "| kind | n | hippo silent | hippo some | hippo every | hippo frac | hippo tokens | bm25 some | bm25 every | bm25 frac | bm25 tokens |"
+    );
+    println!("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|");
+    for (k, [h, b]) in rows {
+        let n = h[0].max(1.0);
+        println!(
+            "| {k} | {} | {:.3} | {:.3} | {:.3} | {:.3} | {:.0} | {:.3} | {:.3} | {:.3} | {:.0} |",
+            h[0],
+            h[1] / n,
+            h[2] / n,
+            h[3] / n,
+            h[4] / n,
+            h[5] / n,
+            b[2] / n,
+            b[3] / n,
+            b[4] / n,
+            b[5] / n
+        );
+    }
+    Ok(())
+}
+
+/// Every query's candidates with their raw scores, as JSON lines (dev aid,
+/// `HIPPO_BENCH_CANDS`), to try rankings offline.
+fn dump_cands(
+    engine: &Engine,
+    data: &Dataset,
+    prepared: &[Prepared],
+    ids: &HashMap<String, i64>,
+    out: &str,
+) -> Result<()> {
+    use std::io::Write;
+    let by_engine_id: HashMap<i64, &str> = ids.iter().map(|(k, v)| (*v, k.as_str())).collect();
+    let mut f = std::io::BufWriter::new(std::fs::File::create(out)?);
+    let p = engine.params;
+    for (q, pq) in data.queries.iter().zip(prepared) {
+        let mut cands: Vec<&Candidate> = pq.cands.iter().collect();
+        cands.sort_by(|a, b| first_stage(&p, b).total_cmp(&first_stage(&p, a)));
+        let rows: Vec<serde_json::Value> = cands
+            .iter()
+            .map(|c| {
+                let m = engine.get(c.id);
+                serde_json::json!({
+                    "id": by_engine_id.get(&c.id).copied().unwrap_or(""), "eid": c.id,
+                    "fs": first_stage(&p, c), "cos": c.cos, "soft": c.soft, "weak": c.weakest,
+                    "bm25": c.bm25, "rr": c.rr, "at": c.at,
+                    "len": m.as_ref().map_or(0, |m| crate::text::approx_tokens(&line(m))),
+                })
+            })
+            .collect();
+        let top: Vec<i64> = cands.iter().take(60).map(|c| c.id).collect();
+        let sim: Vec<Vec<f32>> = top
+            .iter()
+            .map(|a| top.iter().map(|b| (engine.similarity(*a, *b) * 1000.0).round() / 1000.0).collect())
+            .collect();
+        let expected: Vec<&str> = pq.expected.iter().filter_map(|e| by_engine_id.get(e).copied()).collect();
+        let row = serde_json::json!({
+            "qid": q.id, "q": q.q, "kind": q.kind, "now": q.now, "expected": expected,
+            "events": pq.hints.events, "window": pq.hints.window.map(|w| [w.start, w.end]),
+            "cands": rows, "sim": sim,
+        });
+        writeln!(f, "{row}")?;
+    }
+    f.flush()?;
+    Ok(())
+}
+
+/// Where a question's missed evidence ranks (dev aid, `HIPPO_BENCH_DIAG`).
+fn diag(engine: &Engine, pq: &Prepared, shown: &[i64]) {
+    let p = engine.params;
+    let r = ranked_with(&p, engine.scorer(), &pq.hints, &pq.cands);
+    let mut fs: Vec<&Candidate> = pq.cands.iter().collect();
+    fs.sort_by(|a, b| first_stage(&p, b).total_cmp(&first_stage(&p, a)));
+    let snip = |id: i64| {
+        let m = engine.get(id).map(|m| m.text).unwrap_or_default();
+        let m: String = m.chars().take(110).collect::<String>().replace('\n', " ");
+        m
+    };
+    println!("\nDIAG [{}] {}  (shown {}, expected {})", pq.kind, pq.q, shown.len(), pq.expected.len());
+    for e in &pq.expected {
+        let rank = r.iter().position(|x| x.1.id == *e);
+        let f = fs.iter().position(|c| c.id == *e);
+        let rr = pq.cands.iter().find(|c| c.id == *e).and_then(|c| c.rr);
+        let at = engine.get(*e).map_or(0, |m| m.created_at);
+        println!(
+            "  {} want #{e} rank {:?} fs {:?} rr {:?} {} {}",
+            if shown.contains(e) { "OK  " } else { "MISS" },
+            rank,
+            f,
+            rr,
+            crate::mcp::date(at),
+            snip(*e)
+        );
+    }
+    for id in shown {
+        let at = engine.get(*id).map_or(0, |m| m.created_at);
+        println!("    shown #{id} {} {}", crate::mcp::date(at), snip(*id));
+    }
 }
 
 /// `hippo scale-bench`: how long the index of `scope` takes to load, and
@@ -739,6 +938,12 @@ pub fn scale(engine: &mut Engine, scope: &[&str], file: &std::path::Path) -> Res
     Ok(())
 }
 
+/// How many of `hits` the rendered `reply` shows: it stops at the first
+/// memory that would overflow the budget.
+fn shown_count(hits: &[crate::engine::Hit], budget: usize, reply: &str) -> usize {
+    (1..=hits.len()).find(|&n| render_hits(&hits[..n], budget, &HashMap::new()) == reply).unwrap_or(0)
+}
+
 /// What `recall` hands the agent for each query, written as JSON lines for
 /// the end-to-end QA harness (eval/qa). Shipped settings, with each
 /// question's date as "now", plus wider variants to see what k, the reply
@@ -749,23 +954,23 @@ fn dump(engine: &mut Engine, data: &Dataset, ids: &HashMap<String, i64>, out: &s
     let mems: HashMap<&str, &DMemory> = data.memories.iter().map(|m| (m.id.as_str(), m)).collect();
     let shipped =
         Params { rerank_n: engine.params.rerank_n, glossary: engine.params.glossary, ..Params::default() };
-    let wide =
-        Params { margin: f32::INFINITY, margin_rr: f32::INFINITY, margin_lex: f32::INFINITY, ..shipped };
+    // `k10_open`, `k20_open`: never `no memory` (recall with k takes the k best).
     let open = Params {
         tau: f32::NEG_INFINITY,
         tau_rr: f32::NEG_INFINITY,
         tau_lex: f32::NEG_INFINITY,
         skip_rerank_below: f32::NEG_INFINITY,
-        ..wide
+        ..shipped
     };
-    // (name, params, k, reply budget in tokens)
+    // (name, params, k given to recall, reply budget in tokens; None: as the MCP tool)
     let variants = [
-        ("default", shipped, 5, 300),
-        // What an agent gets by asking for more: recall(k: 10, budget: 4000).
-        ("k10_budget", shipped, 10, 4000),
-        ("k10", wide, 10, 4000),
-        ("k10_open", open, 10, 4000),
-        ("k20_open", open, 20, 8000),
+        ("default", shipped, None, None),
+        // recall(k: 10, budget: 4000) as v0.5.0 answered it: runners-up close to the best only.
+        ("k10_budget", shipped, Some(10), Some(4000)),
+        // What an agent gets by asking for 10: recall(k: 10).
+        ("k10", shipped, Some(10), None),
+        ("k10_open", open, Some(10), None),
+        ("k20_open", open, Some(20), None),
     ];
     let mut f =
         std::io::BufWriter::new(std::fs::File::create(out).with_context(|| format!("creating {out}"))?);
@@ -777,13 +982,13 @@ fn dump(engine: &mut Engine, data: &Dataset, ids: &HashMap<String, i64>, out: &s
         row.insert("kind".into(), q.kind.clone().into());
         for (name, p, k, budget) in variants {
             engine.params = Params { clock: q.now, ..p };
-            let hits = engine.recall(&scope(&q.namespace), &q.q, k)?;
+            let (hits, budget) = if name == "k10_budget" {
+                (engine.recall(&scope(&q.namespace), &q.q, 10)?, 4000)
+            } else {
+                crate::mcp::answer(engine, &scope(&q.namespace), &q.q, k, budget)?
+            };
             let reply = render_hits(&hits, budget, &HashMap::new());
-            // Only the memories the reply actually shows (the budget may cut the tail).
-            // (the reply stops at the first memory that would overflow the budget)
-            let shown = (1..=hits.len())
-                .find(|&n| render_hits(&hits[..n], budget, &HashMap::new()) == reply)
-                .unwrap_or(0);
+            let shown = shown_count(&hits, budget, &reply);
             let hit_ids: Vec<&str> =
                 hits.iter().take(shown).filter_map(|h| by_engine_id.get(&h.memory.id).copied()).collect();
             row.insert(

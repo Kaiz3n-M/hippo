@@ -240,10 +240,10 @@ an LLM's final answer, graded.
 
 | dataset | what it is | delivered | tokens per reply | recall p50 |
 |---|---|---:|---:|---:|
-| ours (`eval/dataset.json`) | 219 short developer facts, 368 questions | 82% | ~33 | ~40 ms |
-| [LongMemEval_S](https://github.com/xiaowu0162/LongMemEval) | ~245 chat messages per question, 419 questions | 92% | ~180 | ~93 ms |
-| [LoCoMo](https://github.com/snap-research/locomo) | 10 long two-person chats, 1,536 answerable questions | 71% | ~170 | ~66 ms |
-| LongMemEval_S, end-to-end QA | all 500 questions; Claude Haiku 5.5 answers, Claude Sonnet 5.5 grades | QA accuracy 54% (shipped reply), 81% (10 memories) | ~230 / ~3,100 | – |
+| ours (`eval/dataset.json`) | 219 short developer facts, 368 questions | 82% | ~39 | ~40 ms |
+| [LongMemEval_S](https://github.com/xiaowu0162/LongMemEval) | ~245 chat messages per question, 419 questions | 91% | ~470 | ~93 ms |
+| [LoCoMo](https://github.com/snap-research/locomo) | 10 long two-person chats, 1,536 answerable questions | 71% | ~180 | ~66 ms |
+| LongMemEval_S, end-to-end QA | all 500 questions; Claude Haiku 5.5 answers, Claude Sonnet 5.5 grades | QA accuracy 67% (`recall`), 84% (`recall(k: 10)`; BM25 top 10: 79%) | ~710 / ~2,900 | – |
 
 - **Ours:** on the held-out half, hippo answers 80% of answerable questions,
   against 67% for BM25 keyword search and 63% for embeddings alone, while
@@ -252,16 +252,19 @@ an LLM's final answer, graded.
 - **LongMemEval** (ICLR 2025), not tuned on (bar two time-handling choices,
   made on half its questions): some evidence message is in the top 5 for 95.7%
   of questions (BM25: 88.8%), and every evidence message for 80.4% (BM25:
-  67.5%).
+  67.5%). Counting and total questions ("how many...", "how much in total")
+  get up to 10 memories without asking, hence the larger average reply.
 - **LoCoMo** (ACL 2024): read the way the paper's Table 3 can be read, hippo is
   above the paper's DRAGON retriever at k = 5, 10 and 25 (65.7 / 70.4 / 77.5
   against 56.7 / 66.2 / 76.7). On the strictest reading it is slightly below
   (65.3 against 66.2 at 10). Setups and data versions may differ.
-- **LongMemEval QA**: with 10 memories hippo is level with BM25 top 10 (81%
-  against 79%). On a 50-question pilot, no memory scores 6% and the gold
-  evidence 98%. The shipped 300-token reply is sized for an agent's prompt, not for
-  questions spanning several sessions. Our reader and judge are not the GPT-4o
-  of published results, so those numbers are not comparable; see
+- **LongMemEval QA**: with 10 memories hippo answers 84%, against 79% for
+  BM25's top 10 in as many tokens; its reply holds every evidence turn for
+  85% of questions (BM25: 72%). The default reply (67%) is sized for an
+  agent's prompt; counting and total questions get up to 10 memories in it.
+  On a 50-question pilot, no memory scores 6% and the gold evidence 98%. Our
+  reader and judge are not the GPT-4o of published results, so those numbers
+  are not comparable; see
   [End-to-end QA accuracy](docs/benchmarks.md#end-to-end-qa-accuracy).
 - **Coding-agent outcomes**: in 14 scripted multi-session coding tasks run
   through Claude Code (Haiku 5.5, 5 repeats), the agent did what an earlier

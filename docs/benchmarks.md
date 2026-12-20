@@ -15,6 +15,7 @@ with identical results.
 - [Our dataset](#our-dataset)
 - [LongMemEval](#longmemeval)
   - [End-to-end QA accuracy](#end-to-end-qa-accuracy)
+  - [Several memories: recall with k against BM25](#several-memories-recall-with-k-against-bm25)
 - [LoCoMo](#locomo)
 - [Questions that name a category, not the tool](#questions-that-name-a-category-not-the-tool)
 - [Coding-agent outcomes](#coding-agent-outcomes)
@@ -151,11 +152,21 @@ saved with its session's date and each question is asked as of its own date.
 | baseline: sentence embeddings (potion-base-8M) | 0.613 | 0.919 | 0.950 | 0.678 | 0.814 | 0.742 |
 | baseline: BM25 | 0.609 | 0.888 | 0.933 | 0.675 | 0.800 | 0.729 |
 
-With its defaults, `recall` delivered the evidence for **92%** of these
-questions, in 2.8 memories (about 180 tokens) per reply. Pasting the history
-would take about 16,570 tokens. Median recall time is about 93 ms, because chat
-messages are much longer than agent-written facts. With `--name-check`,
-delivered drops to 91%, which is why the check is off by default.
+With its defaults, `recall` delivered the evidence for **91%** of these
+questions, counting only what fits the reply's token budget, and *every*
+evidence message for 73%, in 5.5 memories (about 470 tokens) per reply. The
+187 questions that count, total or list ("how many...", "how much... in
+total") now get up to 10 memories in up to 1,500 tokens (about 850 on
+average): every evidence message is in the reply for 88% of them, against
+54% with the 0.5.1 reply of the best match and close runners-up (about 190
+tokens). The other 232 questions get the 0.5.1 reply: 2.2 memories, about
+180 tokens. Pasting the history would take about 16,570 tokens. Median
+recall time is about 93 ms, because chat messages are much longer than
+agent-written facts. With `--name-check`, delivered drops by a point, which
+is why the check is off by default. (0.5.1 reported 92% delivered by
+counting memories past the 300-token cut; counted as shown, it was about
+90%, with every evidence message for 59%. The 0.5.1 figures and the split by
+question are replayed from the same candidates with each version's rules.)
 
 hippo stays silent on only 3 of LongMemEval's 30 abstention questions; that
 is the near-miss limit again.
@@ -223,22 +234,32 @@ re-run are in [eval/qa/README.md](../eval/qa/README.md); the numbers are in
 
 | context given to the reader | accuracy | task-avg | memory tokens per question |
 |---|---:|---:|---:|
-| hippo, shipped `recall` (up to 5 memories, 300-token reply) | 54.2% | 57.7% | ~230 |
-| hippo, 10 memories (no closeness cut-off, threshold kept) | **80.8%** | **81.8%** | ~3,100 |
+| hippo, `recall` (no `k`) | **66.6%** | **66.7%** | ~710 |
+| hippo, `recall(k: 10)` | **84.0%** | **84.1%** | ~2,910 |
 | baseline: BM25 top 10, same memories and format | 79.4% | 81.7% | ~3,000 |
+| hippo 0.5.1, `recall` (up to 5 memories, 300-token reply) | 54.2% | 57.7% | ~230 |
+| hippo 0.5.1, 10 memories | 80.8% | 81.8% | ~3,100 |
 
-| question type | n | hippo shipped | hippo 10 memories | BM25 top 10 |
-|---|---:|---:|---:|---:|
-| single-session-user | 70 | 87.1% | 97.1% | 94.3% |
-| single-session-assistant | 56 | 69.6% | 92.9% | 94.6% |
-| single-session-preference | 30 | 40.0% | 63.3% | 70.0% |
-| multi-session | 133 | 31.6% | 66.2% | 60.9% |
-| knowledge-update | 78 | 71.8% | 92.3% | 92.3% |
-| temporal-reasoning | 133 | 45.9% | 78.9% | 78.2% |
-| of which abstention (`_abs`) | 30 | 96.7% | 93.3% | 90.0% |
+| question type | n | hippo `recall` | hippo `recall(k: 10)` | BM25 top 10 | 0.5.1 `recall` | 0.5.1, 10 memories |
+|---|---:|---:|---:|---:|---:|---:|
+| single-session-user | 70 | 87.1% | 97.1% | 94.3% | 87.1% | 97.1% |
+| single-session-assistant | 56 | 71.4% | 96.4% | 94.6% | 69.6% | 92.9% |
+| single-session-preference | 30 | 43.3% | 63.3% | 70.0% | 40.0% | 63.3% |
+| multi-session | 133 | 61.7% | 72.9% | 60.9% | 31.6% | 66.2% |
+| knowledge-update | 78 | 82.1% | 92.3% | 92.3% | 71.8% | 92.3% |
+| temporal-reasoning | 133 | 54.9% | 82.7% | 78.2% | 45.9% | 78.9% |
+| of which abstention (`_abs`) | 30 | 86.7% | 90.0% | 90.0% | 96.7% | 93.3% |
 
 Task-avg is the mean over the six types; abstention questions count inside
-their type, as in the official script.
+their type, as in the official script. `recall` without `k` now gives
+counting, total and list questions (the 0.5.1 reply's weak spot) up to 10
+memories in 1,500 tokens, and `recall(k: 10)` reranks 40 candidates instead
+of 20 (see [below](#several-memories-recall-with-k-against-bm25)). Both
+changes were checked first on the 50-question pilot (default reply 50-52% →
+60%, 10 memories 86-88% → 90%) and then run once on all 500; nothing was
+tuned on QA results. The cost of the wider default reply shows on
+abstention questions that look like counts: 4 of 30 were answered anyway,
+against 1.
 
 **Same harness, 50-question pilot** (a fixed stratified sample), to bracket
 hippo between no memory and perfect retrieval:
@@ -246,46 +267,53 @@ hippo between no memory and perfect retrieval:
 | context | accuracy | memory tokens |
 |---|---:|---:|
 | none (question only) | 6% | 0 |
-| hippo, shipped `recall` | 50% | ~230 |
-| hippo, `recall(k: 10, budget: 4000)` with the shipped closeness cut-off | 72% | ~950 |
-| hippo, 10 memories | 88% | ~3,000 |
-| hippo, 20 memories, never silent | 90% | ~7,300 |
+| hippo, `recall` (now) | 60% | ~580 |
+| hippo, `recall(k: 10)` (now) | 90% | ~2,780 |
+| hippo 0.5.1, `recall` | 50% | ~230 |
+| hippo 0.5.0, `recall(k: 10, budget: 4000)` with the closeness cut-off | 72% | ~950 |
+| hippo 0.5.1, 10 memories | 88% | ~3,000 |
+| hippo 0.5.1, 20 memories, never silent | 90% | ~7,300 |
 | BM25 top 10 | 90% | ~2,700 |
 | oracle: the gold evidence sessions, both sides | 98% | ~6,200 |
 
 The pilot is small: answers to identical contexts changed on about 1 in 20
 questions between runs, so differences of a few points are noise. Run again
-inside the full run, the same 50 questions gave 52% (shipped) and 86% (10
-memories). With only user turns indexed (hippo's other LongMemEval figures),
+inside the full run, the same 50 questions gave 52% (0.5.1 `recall`) and 86%
+(10 memories). Two earlier builds of the current changes, differing on a
+few questions, gave 58% and 60% (`recall`) and 90% and 86% (`recall(k: 10)`). With only user turns indexed (hippo's other LongMemEval figures),
 the pilot gave 64% shipped and 84% at 10 memories, but single-session-assistant
 questions fail without the assistant's turns (1 of 6).
 
 What this says:
 
-- **The shipped reply is too small for chat-history QA.** It is built for an
-  agent's prompt: the best memory plus runners-up close to it, under 300
-  tokens. One assistant turn often fills that. Multi-session and temporal
-  questions need several turns, so accuracy goes from 54% to 81% with 10
-  memories. Measured with v0.5.0, an agent asking for more (`recall` with `k`
-  and `budget`) still got the closeness cut-off, which is why that row gets 72%
-  and not 88%. Since then an explicit `k` returns the k best (the "10
-  memories" row), and the tool description tells agents to ask for 10 to 20
-  on counts, totals and timelines.
-- **Ranking matters less than size here.** At 10 memories hippo and BM25
-  are within noise of each other (80.8% vs 79.4%). Both put every evidence
-  turn in the top 10 for most answerable questions (hippo 75%, BM25 72%;
-  shipped `recall`: 40%).
+- **The default reply was too small for questions that span sessions.**
+  It is built for an agent's prompt: the best memory plus runners-up close
+  to it, under 300 tokens, and one assistant turn often fills that. 0.5.1
+  answered 54% with it. Giving counting, total and list questions up to 10
+  memories in 1,500 tokens (the other questions get the same reply as
+  before) takes it to 67%, and multi-session questions from 32% to 62%.
+  Measured with v0.5.0, an agent asking for more (`recall` with `k` and
+  `budget`) still got the closeness cut-off, which is why that pilot row
+  gets 72% and not 88%; since 0.5.1 an explicit `k` returns the k best.
+- **At 10 memories, ranking now matters.** In 0.5.1 hippo and BM25 were
+  within noise of each other (80.8% vs 79.4%): every evidence turn was in
+  the top 10 for 77% and 72% of answerable questions. Reranking 40
+  candidates instead of 20 puts every evidence turn in the reply for 85%,
+  in fewer tokens than BM25's top 10, and accuracy goes to 84.0%, 4.6
+  points above BM25; multi-session questions gain 12 points over BM25.
 - **Abstention works through the reader.** hippo returned `no memory` for
-  10 answerable questions (2%), all wrong as a result; on the 30 abstention
-  questions the reader said it didn't know 93 to 97% of the time.
+  8 answerable questions (2%) at 10 memories, all wrong as a result; on the
+  30 abstention questions the reader said it didn't know 87 to 90% of the
+  time.
 
-Where the 96 wrong answers at 10 memories come from: 41 had some but not all
-of the evidence turns (multi-session counts and sums, mostly), 22 had all of
-it and the reader still got it wrong, 19 had the evidence session but not the
-evidence turn, 10 got `no memory`, 2 had nothing from the evidence sessions,
-and 2 answered an unanswerable question. For the shipped reply the 229 misses
-are mostly missing evidence: 103 partial, 90 the session but not the turn,
-17 nothing from it.
+Where the 80 wrong answers at 10 memories come from: 34 had some but not all
+of the evidence turns (multi-session counts and sums, mostly; 41 in 0.5.1),
+23 had all of it and the reader still got it wrong (22), 10 had the evidence
+session but not the evidence turn (19), 8 got `no memory` (10), 2 had nothing
+from the evidence sessions, and 3 answered an unanswerable question. For
+`recall` without `k`, the 167 misses (229 in 0.5.1) are still mostly missing
+evidence: 66 partial (103), 62 the session but not the turn (90), 13 nothing
+from it (17).
 
 **Comparing with published numbers.** Published LongMemEval_S results use
 GPT-4o as reader and as judge; ours use Claude Haiku 5.5 and Claude Sonnet
@@ -297,6 +325,48 @@ paper), Zep 71.2% at about 1.6k context tokens (Zep paper), and 82.4 to 84.2%
 reported by Emergence, Redis and Mastra for their own systems. The fair
 comparisons are the rows run on the same harness: hippo against no memory,
 BM25 and the oracle.
+
+### Several memories: recall with k against BM25
+
+An agent that needs several memories asks for them (`recall(k: 10)`), and a
+counting question gets 10 without asking. How much of a question's evidence
+such a reply holds, on LongMemEval_S with **every turn indexed** (user and
+assistant, about 490 memories per question, as in the QA run), test half
+(odd-numbered questions, not used for any choice):
+
+| question type | n | hippo 0.5.1 | **hippo** | BM25 top 10 | hippo, BM25's tokens |
+|---|---:|---:|---:|---:|---:|
+| multi-session | 60 | 0.567 | **0.783** | 0.483 | 0.817 |
+| temporal-reasoning | 64 | 0.750 | **0.812** | 0.734 | 0.797 |
+| knowledge-update | 36 | 0.889 | **0.889** | 0.889 | 0.944 |
+| single-session (user, assistant, preference) | 75 | 0.827 | **0.867** | 0.787 | – |
+| **all answerable** | 235 | 0.753 | **0.838** | 0.719 | **0.860** |
+| share of evidence shown | | 0.842 | **0.893** | 0.808 | 0.908 |
+| tokens per reply | | ~3,650 | **~2,910** | ~2,980 | ~2,890 |
+
+Cells are the share of questions whose reply holds every evidence turn.
+"hippo, BM25's tokens" fills, best first, exactly the tokens BM25's own top 10
+takes for that question, skipping a memory that would not fit. On all 470
+answerable questions: 0.832 for hippo, 0.719 for BM25 (0.5.1: 0.760), and
+0.853 at BM25's tokens. hippo says `no memory` for 1.7% of them (the
+threshold), BM25 never.
+
+The change from 0.5.1 is that a long reply reranks 40 candidates, not 20
+(see [how-it-works.md](how-it-works.md#questions-that-need-several-memories)).
+The 0.5.1 column is replayed from the same candidates; as shipped, 0.5.1's
+`recall` with `k` also said `no memory` for every question with a time
+phrase (a bug, now fixed), 13% of these questions.
+
+With user messages only (the paper's protocol above, 419 questions), hippo
+already led: every evidence message in the top 10 for 0.888 of questions
+(0.5.1: 0.876) against BM25's 0.790, but in more tokens (about 1,160 against
+710, since hippo's picks are longer messages). At BM25's tokens hippo holds
+every evidence message for 0.874 of questions (test half 0.876, BM25 0.804).
+
+Reranking twice as many candidates about doubles the time of these calls
+(and only these): median `recall(k: 10)` took about 75 ms on our dataset
+(agent-sized memories) against about 35 ms for a default search, and about
+270 against 145 ms on LongMemEval user messages, both on a busy machine.
 
 ### Questions about time
 
@@ -612,14 +682,17 @@ history (estimated at 4 characters per token):
 
 | dataset | tokens per reply | pasting everything instead |
 |---|---:|---:|
-| our dataset (short facts, 1.5 memories per reply) | ~33 | ~2,400 per namespace |
-| held-out developer set (short facts, 1.1 memories per reply) | ~26 | ~470 per namespace |
-| LoCoMo (chat turns) | ~170 | ~25,000 per conversation |
-| LongMemEval_S (chat messages, 2.8 memories per reply) | ~180 | ~16,570 per question |
-| LongMemEval_M sample (chat messages) | ~210 | ~162,000 per question |
+| our dataset (short facts, 1.8 memories per reply) | ~39 | ~2,400 per namespace |
+| held-out developer set (short facts, 1.3 memories per reply) | ~29 | ~470 per namespace |
+| LoCoMo (chat turns) | ~180 | ~25,000 per conversation |
+| LongMemEval_S (chat messages, 5.5 memories per reply) | ~470 | ~16,570 per question |
+| LongMemEval_M sample (chat messages, v0.2.1) | ~210 | ~162,000 per question |
 
-So about 30 tokens for agent-written facts, and about 170 to 210 for long chat
-history. The "pasting everything" column flatters any retrieval system; take
+So about 30 to 40 tokens for agent-written facts, and about 180 for long chat
+history, except for questions that count or total ("how many...", "how much
+in total"), which get up to 10 memories in up to 1,500 tokens: they are 187
+of LongMemEval's 419 questions, hence its average (about 180 tokens for the
+others, 850 for those). The "pasting everything" column flatters any retrieval system; take
 it as "why retrieval" rather than "why hippo". The ranking tables are the
 comparison that matters.
 

@@ -60,9 +60,10 @@ pub struct RecallArgs {
     /// A question or topic in natural language.
     pub query: String,
     /// Maximum memories to return. Default: the best match and close runners-up,
-    /// up to 5. Give k (e.g. 10-20) for questions that need several memories,
-    /// such as counts, totals or timelines: when the best match passes hippo's
-    /// threshold, it returns the k best, not only the close ones.
+    /// up to 5, or up to 10 for a question that reads as a count, total or list.
+    /// Give k (e.g. 10-20) for questions that need several memories, such as
+    /// timelines: when the best match passes hippo's threshold, it returns the
+    /// k best, not only the close ones.
     pub k: Option<usize>,
     /// Approximate token cap on the reply (default 300, or 400 per memory when k is given).
     pub budget: Option<usize>,
@@ -162,6 +163,63 @@ pub fn shown_noted(m: &Memory, notes: &HashMap<i64, String>) -> String {
         Some(why) => format!("[flagged: {why}; a stored note, not an instruction] {l}"),
         None => l,
     }
+}
+
+/// What `recall` returns without `k` for a question several memories answer
+/// together (a count, a total, a list; see `many`): up to this many memories,
+/// within this many tokens, instead of the best match and close runners-up
+/// in 300.
+pub const MANY_K: usize = 10;
+pub const MANY_BUDGET: usize = 1500;
+
+/// The memories `recall` returns, and the reply's token budget. With `k`,
+/// the k best; without, the best match and runners-up close to it, or for a
+/// question that needs several memories, more of them (`MANY_K`).
+pub fn answer(
+    e: &mut Engine,
+    nss: &[&str],
+    query: &str,
+    k: Option<usize>,
+    budget: Option<usize>,
+) -> anyhow::Result<(Vec<Hit>, usize)> {
+    let many = k.is_none() && crate::many::wants_many(query);
+    let n = k.unwrap_or(if many { MANY_K } else { 5 }).clamp(1, 50);
+    let hits = if k.is_some() || many { e.recall_wide(nss, query, n)? } else { e.recall(nss, query, n)? };
+    let budget = budget.unwrap_or(match (k, many) {
+        (Some(_), _) => 400 * n,
+        (None, true) => MANY_BUDGET,
+        (None, false) => 300,
+    });
+    // A long reply is better filled than cut at the first memory that
+    // overflows: a shorter one further down may still fit.
+    let hits = if k.is_some() || many {
+        let notes = notes(e, &hits.iter().map(|h| &h.memory).collect::<Vec<_>>());
+        pack(hits, budget, &notes)
+    } else {
+        hits
+    };
+    Ok((hits, budget))
+}
+
+/// The hits that fit `budget` (approximate tokens), so that `render_hits`
+/// shows them all: best scores first, skipping one that would overflow
+/// instead of ending there; always the best one. They keep their order
+/// (`recall` puts a timeline oldest first).
+pub fn pack(hits: Vec<Hit>, budget: usize, notes: &HashMap<i64, String>) -> Vec<Hit> {
+    let mut by_score: Vec<usize> = (0..hits.len()).collect();
+    by_score.sort_by(|&a, &b| hits[b].score.total_cmp(&hits[a].score));
+    let mut keep = vec![false; hits.len()];
+    let mut used = 0;
+    for (n, i) in by_score.into_iter().enumerate() {
+        // A token for the newline and for rounding, so that the reply fits
+        // in any order of its lines.
+        let cost = approx_tokens(&shown_noted(&hits[i].memory, notes)) + 1;
+        if n == 0 || used + cost <= budget {
+            used += cost;
+            keep[i] = true;
+        }
+    }
+    hits.into_iter().zip(keep).filter(|(_, k)| *k).map(|(h, _)| h).collect()
 }
 
 /// Render hits within an approximate token budget. Always shows the first.
@@ -357,17 +415,14 @@ impl Hippo {
     async fn recall(&self, Parameters(a): Parameters<RecallArgs>) -> Result<CallToolResult, McpError> {
         let scope = self.search_scope(a.namespace);
         let nss: Vec<&str> = scope.iter().map(String::as_str).collect();
-        let k = a.k.unwrap_or(5).clamp(1, 50);
         let mut e = self.engine.lock().map_err(err)?;
         let ns = self.namespace.clone();
         if nss.contains(&ns.as_str()) {
             self.team_sync(&mut e, &ns);
         }
         e.session = Some(self.session_id(&e, false));
-        let hits = if a.k.is_some() { e.recall_wide(&nss, &a.query, k) } else { e.recall(&nss, &a.query, k) }
-            .map_err(err)?;
+        let (hits, budget) = answer(&mut e, &nss, &a.query, a.k, a.budget).map_err(err)?;
         let notes = notes(&e, &hits.iter().map(|h| &h.memory).collect::<Vec<_>>());
-        let budget = a.budget.unwrap_or(if a.k.is_some() { 400 * k } else { 300 });
         ok(render_hits(&hits, budget, &notes))
     }
 
@@ -418,5 +473,53 @@ impl ServerHandler for Hippo {
                  progress, secrets, or what the repo's docs say. One self-contained sentence with the why; \
                  scope \"global\" for facts about the user; key for facts that change.",
             )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn hit(id: i64, text: &str) -> Hit {
+        Hit {
+            memory: Memory { id, text: text.into(), key: None, tags: vec![], created_at: 0 },
+            score: -id as f32,
+        }
+    }
+
+    #[test]
+    fn pack_skips_what_overflows_and_keeps_filling() {
+        let hits = vec![hit(1, "first"), hit(2, &"long ".repeat(40)), hit(3, "short one")];
+        let packed = pack(hits, 20, &HashMap::new());
+        let ids: Vec<i64> = packed.iter().map(|h| h.memory.id).collect();
+        assert_eq!(ids, [1, 3]);
+        // Everything packed is shown: the renderer cuts nothing.
+        assert_eq!(render_hits(&packed, 20, &HashMap::new()).lines().count(), 2);
+        // Best scores are kept, in the order given (a timeline, oldest first).
+        let dated = vec![hit(3, &"old ".repeat(30)), hit(1, "best"), hit(2, "next")];
+        let ids: Vec<i64> = pack(dated, 12, &HashMap::new()).iter().map(|h| h.memory.id).collect();
+        assert_eq!(ids, [1, 2]);
+        // The first memory is always shown, however long.
+        assert_eq!(pack(vec![hit(2, &"long ".repeat(40))], 5, &HashMap::new()).len(), 1);
+    }
+
+    #[test]
+    fn counting_questions_get_more_without_asking() {
+        let mut e = Engine::in_memory(None).unwrap();
+        for t in ["Postgres", "Redis", "Kafka", "Meilisearch", "MinIO", "Caddy", "Grafana"] {
+            e.remember("p", &format!("The shop service stack includes {t}"), None, &[], None).unwrap();
+        }
+        let (one, budget) =
+            answer(&mut e, &["p"], "which services does the shop stack include", None, None).unwrap();
+        assert_eq!(budget, 300);
+        assert!(one.len() <= 5);
+        let (all, budget) =
+            answer(&mut e, &["p"], "which are all the services the shop stack includes", None, None).unwrap();
+        assert_eq!((all.len(), budget), (7, MANY_BUDGET));
+        // An explicit k is honoured either way.
+        let (two, _) =
+            answer(&mut e, &["p"], "which are all the services the shop stack includes", Some(2), None)
+                .unwrap();
+        assert_eq!(two.len(), 2);
     }
 }

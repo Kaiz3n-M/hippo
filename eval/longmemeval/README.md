@@ -52,6 +52,20 @@ it adds.
 
 A query counts as a hit when any expected id is in its top k. That is the official `recall_any@k`. The paper's "Recall" columns are probably `recall_all@k`, so read `REFERENCE.md` before comparing numbers.
 
+`bench` ends with a table of what `recall(k: 10)` shows against BM25's top
+10, by question type. Two environment variables help with the larger runs:
+`HIPPO_BENCH_DB=FILE` keeps the ingested store in FILE and reuses it next
+time (every turn of LongMemEval_S, about 247k memories, takes minutes to
+ingest), and `HIPPO_BENCH_CANDS=FILE` writes every question's candidates with
+their raw scores and stops, for `replay.py`, which compares ways of filling a
+10-memory reply offline:
+
+```sh
+python3 convert.py data/longmemeval_s_cleaned.json data/lme_s_turn.json --granularity turn
+HIPPO_BENCH_CANDS=cands.jsonl cargo run --release -- --rerank-top 60 bench data/lme_s_turn.json
+python3 replay.py cands.jsonl --half dev
+```
+
 ## LongMemEval_M sample
 
 The M file is 2.7 GB. `sample_stream.py` keeps every Nth question while it

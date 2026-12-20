@@ -14,6 +14,7 @@ recall(query)                   ▼
                   no candidate mentions)
   5. reply:       the best memory, plus runners-up close to it; near-duplicates
                   newest first; compact lines under a token budget
+                  (a count, total or list: up to 10 memories, see below)
 ```
 
 hippo never calls an LLM. It uses two small models that score text and never
@@ -206,6 +207,44 @@ The parsing is a few dozen fixed patterns, no model (`src/when.rs`). A hard
 time filter for topic questions was tried and lost answers on LongMemEval; see
 [benchmarks.md](benchmarks.md#questions-about-time). Days are UTC, padded by a
 few hours either side.
+
+## Questions that need several memories
+
+"How many weddings did I go to this year?", "how much have I spent on the
+bike in total?", "which cities have I visited?", "how often do I go
+climbing?": no single memory answers these, and the best match plus its
+close runners-up (the usual reply) usually holds one or two of the pieces.
+hippo spots them by their wording (`src/many.rs`: "how many", "how much",
+"how often", "total", "the number of", "all the", "which/what <plural> have
+I"..., not "how many days ago"), and then:
+
+- **`recall` without `k`** returns up to 10 memories in up to 1,500 tokens,
+  the best ones regardless of how close they score to the top one, instead
+  of up to 5 close ones in 300 tokens. Whether to answer at all is still the
+  threshold's call, so off-topic questions ("how many moons does Jupiter
+  have?") stay silent.
+- **The prompt hook** injects up to 8 memories in up to 2,000 characters,
+  instead of 3 in 1,000, for the prompt as a whole (it does not also recall
+  the prompt clause by clause). Other prompts get exactly what they got
+  before.
+
+**A long reply reranks deeper.** The cross-encoder rescores the first
+stage's top 20; anything below can only follow those. That is fine for the
+usual short reply, but in a reply of 10 the last places went to the first
+stage's runners-up, and in long chat histories the first stage ranks
+evidence 20th to 40th often enough. So `recall` with `k` (and a counting
+question) reranks 4 candidates per memory asked for: 40 for 10, at most 60.
+On LongMemEval_S with every turn indexed, the share of questions whose reply
+holds every evidence turn goes from 0.75 to 0.84 on the test half, and the
+reply gets shorter, because the reranker prefers the turn that says it to a
+long one about the topic (see
+[benchmarks.md](benchmarks.md#several-memories-recall-with-k-against-bm25)).
+It costs latency only on those calls.
+
+**Filling the budget.** A long reply skips a memory that would overflow its
+token budget and keeps filling with shorter ones, best scores first, instead
+of stopping there; the reply keeps recall's order (a timeline stays oldest
+first).
 
 ## Models
 
@@ -470,7 +509,7 @@ the same goal, so the comparison is fair.
 "Answered" means the answer is in the top 3 once the threshold lets the question
 through. `hippo bench` also checks what `recall` actually returns. With the
 shipped defaults on all 368 questions, it delivers the answer for **82%** of
-answerable questions, in **1.4 memories (about 31 tokens)** per reply on average.
+answerable questions, in **1.8 memories (about 39 tokens)** per reply on average.
 The hippo row uses the shipped defaults; the others are tuned by the sweep.
 `--name-check` changes none of these test-half figures.
 
@@ -587,3 +626,30 @@ for its 63 temporal-reasoning questions unless noted:
   well as the lift on ranking but returned more memories per reply.
 - **Lifting each event's best two matches,** not one: every-evidence
   delivered 73% against 71%, at 3.6 memories per reply instead of 3.3.
+
+Replies of several memories, measured after 0.5.1 on LongMemEval_S with
+every turn indexed (`bench` candidate dumps replayed offline; choices made on
+the even-numbered questions). The figure is the share of answerable dev
+questions whose `recall(k: 10)` reply holds every evidence turn; reranking
+the top 60 scores 0.843 there:
+- **One memory per session first** (a penalty per memory already taken from
+  the same session, so a count spreads over sessions): 0.834 to 0.757 for
+  penalties from 0.5 to 4. Evidence turns of one question often share a
+  session.
+- **MMR** (a penalty for sentence similarity to what is already taken):
+  0.847, 0.838, 0.826 for weights 1, 2, 4. No gain.
+- **Reciprocal-rank fusion** of the reranker's, the first stage's and BM25's
+  ranks for places 2 to 10: 0.749. The cross-encoder's order is better than
+  any blend with the first stage.
+- **Reranking 60 instead of 40** for k = 10: 0.843 against 0.826 on dev, but
+  0.843 against 0.838 on the test half, for half as much reranking again.
+- **Searching a counting question without its counting words** ("how many
+  times", "in total") in the first stage: on counting questions,
+  every-evidence 0.786 → 0.796 on dev and 0.867 → 0.867 on the test half.
+- **Adding a matched turn's neighbours** was not built: of the 60 evidence
+  turns that dev replies missed, 16 sat next to a turn the reply showed and
+  30 elsewhere in a session it showed, but agent memories record no session,
+  and a neighbour takes a place in a fixed budget.
+- **A lower threshold for counting questions** was not tried: our datasets
+  have off-topic counting questions ("how many calories are in a banana?")
+  that it would answer.

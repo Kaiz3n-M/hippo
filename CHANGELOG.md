@@ -98,6 +98,42 @@
 
   The index keeps each term's count in its postings: about 4% more memory
   (a 25k-memory LongMemEval run: 1.03 → 1.07 GB).
+- **Counting, total and list questions get several memories without
+  asking.** `recall` without `k` recognises questions that several memories
+  answer together ("how many weddings did I go to this year?", "how much
+  did I spend in total?", "which cities have I visited?", "how often...")
+  and returns up to 10 memories in up to 1,500 tokens instead of the best
+  match and close runners-up in 300. The prompt hook injects up to 8 in
+  2,000 characters for such prompts, for the whole prompt rather than clause
+  by clause; other prompts get what they got before. On the off-topic and
+  near-miss questions of our three datasets, the hook injects for exactly
+  as many prompts as without this change. Whether to answer at all is
+  unchanged. LongMemEval_S QA with the default reply: 66.6% (was 54.2%);
+  multi-session questions 31.6% → 61.7%.
+- **`recall` with `k` reranks deeper:** 4 first-stage candidates per memory
+  asked for (40 for k = 10, at most 60) instead of 20, so the tail of a long
+  reply is the reranker's choice, not the first stage's. LongMemEval_S, every
+  turn indexed, test half: the reply holds every evidence turn for 84% of
+  questions (was 75%; BM25 top 10: 72%) in fewer tokens. QA with
+  `recall(k: 10)`: 84.0% (was 80.8%; BM25 top 10: 79.4%). A long reply
+  takes about twice as long.
+- **Fix: `recall` with `k` said `no memory` for questions with a time
+  phrase** ("how many times did I bake in the past two weeks?"): the time
+  window's bonus scaled with a margin made infinite, and every score with
+  it. Introduced in 0.5.1, whose QA run did not go through it.
+- Long replies (with `k`, or for a counting question) skip a memory that
+  would overflow the budget and keep filling with shorter ones, best scores
+  first, keeping recall's order.
+- `hippo bench`: a table of what `recall(k: 10)` shows against BM25's top
+  10, by kind, with tokens; "delivered" now counts what the MCP tool's reply
+  shows after its budget, and the bench reports how often `recall` itself
+  says `no memory` on off-topic and near-miss questions.
+  `HIPPO_BENCH_DB=FILE` keeps the ingested store for the next run; `eval/longmemeval/replay.py` compares ways of filling a
+  long reply from a candidate dump (`HIPPO_BENCH_CANDS`).
+- Measured and not shipped: spreading a reply over sessions, MMR,
+  reciprocal-rank fusion with the first stage, searching counting questions
+  without their counting words; see
+  [how-it-works.md](docs/how-it-works.md#tried-measured-not-shipped).
 
 ## 0.5.1
 

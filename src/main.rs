@@ -7,6 +7,7 @@ mod glossary;
 mod hook;
 mod http;
 mod inject;
+mod many;
 mod mcp;
 mod rerank;
 mod scan;
@@ -566,7 +567,13 @@ async fn main() -> Result<()> {
         return tidy::eval(files, embedder);
     }
     if let Cmd::Bench { dataset, sweep, failures, no_time, dump } = &cli.cmd {
-        let mut engine = Engine::in_memory(embedder)?.with_reranker(reranker).with_threshold(cli.threshold);
+        // HIPPO_BENCH_DB (dev aid): keep the ingested store in this file and reuse it next time.
+        let mut engine = match std::env::var_os("HIPPO_BENCH_DB") {
+            Some(db) => Engine::open(std::path::Path::new(&db), embedder)?,
+            None => Engine::in_memory(embedder)?,
+        }
+        .with_reranker(reranker)
+        .with_threshold(cli.threshold);
         engine.params.glossary = !cli.no_glossary;
         if cli.name_check {
             engine.params.name_min = engine::NAME_MIN;
