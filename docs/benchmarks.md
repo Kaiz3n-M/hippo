@@ -16,6 +16,7 @@ with identical results.
 - [LongMemEval](#longmemeval)
   - [End-to-end QA accuracy](#end-to-end-qa-accuracy)
   - [Several memories: recall with k against BM25](#several-memories-recall-with-k-against-bm25)
+  - [Only what is about the question](#only-what-is-about-the-question)
 - [LoCoMo](#locomo)
 - [Questions that name a category, not the tool](#questions-that-name-a-category-not-the-tool)
 - [Coding-agent outcomes](#coding-agent-outcomes)
@@ -367,6 +368,67 @@ Reranking twice as many candidates about doubles the time of these calls
 (and only these): median `recall(k: 10)` took about 75 ms on our dataset
 (agent-sized memories) against about 35 ms for a default search, and about
 270 against 145 ms on LongMemEval user messages, both on a busy machine.
+
+### Only what is about the question
+
+In 0.6.0 the reply to a counting question (`recall` without `k`, and the
+prompt hook) took the 10 best candidates (the hook 8) as soon as the best
+one passed the threshold, whatever they were. Now a runner-up needs a
+reranker score of at least -10.5 (see
+[how-it-works.md](how-it-works.md#questions-that-need-several-memories)).
+
+**Noise.** `eval/counting/coding.json` holds 42 counting, total and list
+prompts a coding agent's user might send ("how many tests are failing?",
+"list all the env vars we need to run atlas locally", "which services did we
+migrate so far?", "how much do we spend on hosting in total?"), most about
+things the store does not hold, against a store of 264 developer memories:
+our dataset's two projects in their namespaces, its personal and company
+memories in `global`, and the 45 memories of the coding-agent `+busy`
+conditions. Every memory on a prompt's topic is labelled related, generously
+(for "how many tests are failing?": every note about tests, test commands,
+flaky tests and CI). `eval/counting/noise.py` runs a hippo binary on them in a
+throwaway home:
+
+| what a counting prompt gets | memories | unrelated | prompts with any unrelated | related memories shown (all prompts) |
+|---|---:|---:|---:|---:|
+| prompt hook, 0.6.0 | 6.7 | 4.4 | 35 of 42 | 94 |
+| **prompt hook, now** | **4.2** | **2.1** | **27 of 42** | **85** |
+| `recall` without `k`, 0.6.0 | 8.3 | 5.9 | 35 of 42 | 101 |
+| **`recall` without `k`, now** | **4.6** | **2.5** | **27 of 42** | **90** |
+| hook without a reranker, 0.6.0 / now | 5.1 / 2.9 | 3.6 / 1.6 | 27 / 18 | 64 / 56 |
+| hook without models, 0.6.0 / now | 3.8 / 3.2 | 2.2 / 1.8 | 21 / 20 | 64 / 59 |
+
+Unrelated memories fall by half, 90% of the related ones stay. What is left
+is mostly what the reranker itself reads as related: memories that name the
+project ("how often do we release atlas?" brings seven other Atlas notes),
+"languages" for "how many languages does the UI support?" (Python and Rust
+notes), and a best match that is itself off (hosting costs answered with the
+Pro subscription price), which is the threshold's call, not this one's. On
+the counting questions of our three datasets, the answerable ones (15) keep
+every answer with 3.0 memories per reply instead of 10; on LoCoMo (48), whose
+memories are all turns of the same two speakers' chats, the replies barely
+change (9.9 memories against 10) and so does the evidence.
+
+**Evidence kept.** On LongMemEval_S with every turn indexed, the 196
+counting questions (by the wording rule) among the answerable ones:
+
+| default reply to counting questions | dev half (98) | test half (98) | share of evidence shown | tokens per reply |
+|---|---:|---:|---:|---:|
+| 0.6.0 | 0.755 | 0.827 | 0.883 | ~1,345 |
+| **now** | **0.755** | **0.827** | **0.884** | **~1,270** |
+
+Cells are the share of questions whose reply holds every evidence turn. The
+floor was picked on the dev half with `eval/longmemeval/replay.py`: the
+strictest one (in steps of 0.5) that loses no evidence turn on the dev half
+for 10-memory replies to all question types (0.826 without a floor, 0.830 at
+-10.5, 0.821 at -10), which also kept about 90% of the coding prompts'
+related memories; the test half confirmed it. `recall` with `k` is unchanged
+(the table above); applying the floor there would lose 2, 1 and 3 answers on
+our three datasets (see
+[how-it-works.md](how-it-works.md#tried-measured-not-shipped)). Off-topic and
+near-miss silence and delivered answers on our three datasets are the same as
+in 0.6.0 (the floor never touches the best match); on our dataset replies
+average 1.6 memories instead of 1.8.
 
 ### Questions about time
 

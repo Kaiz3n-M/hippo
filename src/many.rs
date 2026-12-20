@@ -32,6 +32,22 @@ pub fn wants_many(query: &str) -> bool {
         || (has("which") || has("what")) && pair("have", "i") && plural_after_wh(&w)
 }
 
+/// `wants_many` for a prompt typed to the agent, which is more often a task
+/// than a question: also asked as one (it ends with a question mark, or opens
+/// with a question word or "list"). "Add a function that returns the average
+/// of a list of numbers" and "the invoice total is wrong, fix it" are tasks:
+/// they get the usual reply, clause recall included.
+pub fn asks_many(prompt: &str) -> bool {
+    let p = prompt.trim();
+    let first = p.split(|c: char| !c.is_alphanumeric()).find(|w| !w.is_empty()).unwrap_or("").to_lowercase();
+    let asked = p.ends_with('?') || ASKING.contains(&first.as_str());
+    asked && wants_many(p)
+}
+
+/// First words of a prompt that asks rather than tells.
+const ASKING: &[&str] =
+    &["how", "what", "which", "who", "whom", "whose", "when", "where", "list", "count", "name"];
+
 /// "which/what <noun>s ...": the word after the question word is a plural.
 fn plural_after_wh(w: &[&str]) -> bool {
     w.windows(2).any(|p| {
@@ -45,7 +61,7 @@ fn plural_after_wh(w: &[&str]) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::wants_many;
+    use super::{asks_many, wants_many};
 
     #[test]
     fn counts_totals_lists_and_frequencies_want_many() {
@@ -62,6 +78,26 @@ mod tests {
             "How much more did I raise than my initial goal?",
         ] {
             assert!(wants_many(q), "{q}");
+        }
+    }
+
+    #[test]
+    fn prompts_must_ask_for_them() {
+        for q in [
+            "how many tests are failing in the repo right now?",
+            "list all the env vars we need to run it locally",
+            "What are all the feature flags we turned on so far",
+            "I'm going through our chat again. Can you remind me how many eggs we need?",
+        ] {
+            assert!(asks_many(q), "{q}");
+        }
+        for q in [
+            "Add a function to stats.py that returns the median of a list of numbers.",
+            "BILL-142: the invoice total is wrong when quantity is more than 1. Fix invoice.py.",
+            "Add app/cleanup.py with purge_done(), which reports how many it removed. Add a test.",
+            "What is my dog's name?",
+        ] {
+            assert!(!asks_many(q), "{q}");
         }
     }
 

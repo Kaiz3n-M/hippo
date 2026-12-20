@@ -51,15 +51,20 @@ def order(sc, cs):
     return sorted(range(len(cs)), key=lambda i: (-sc[i] if math.isfinite(sc[i]) else math.inf, -cs[i]["fs"]))
 
 
-def engine(rerank_n=20, k=10, session=0.0, mmr=0.0, rrf=0):
+def engine(rerank_n=20, k=10, session=0.0, mmr=0.0, rrf=0, rr_min=None):
     """Best k by engine score, optionally penalising a session already shown (same date),
-    similarity to what is shown (MMR), or fusing ranks with the first stage and BM25 (RRF)."""
+    similarity to what is shown (MMR), or fusing ranks with the first stage and BM25 (RRF).
+    `rr_min`: past the best, only candidates the reranker scores at least this (as
+    `recall_many` keeps runners-up for a counting question; comparison events stay)."""
     def pick(r):
         cs = r["cands"]
         sc, own = scores(r, rerank_n)
         if max(own, default=NEG) < TAU:
             return []
         idx = order(sc, cs)
+        if rr_min is not None:
+            idx = idx[:1] + [i for i in idx[1:] if (cs[i]["rr"] is not None and i < rerank_n
+                                                   and cs[i]["rr"] >= rr_min) or cs[i]["eid"] in r["events"]]
         if rrf:
             fs = {i: p for p, i in enumerate(sorted(range(len(cs)), key=lambda i: -cs[i]["fs"]))}
             bm = {i: p for p, i in enumerate(sorted(range(len(cs)), key=lambda i: -cs[i]["bm25"]))}
@@ -137,7 +142,8 @@ def main():
     variants = {
         "BM25 top 10": bm25(),
         "rerank 20 (0.5.1)": engine(20),
-        "rerank 40 (shipped)": engine(40),
+        "rerank 40 (shipped for recall with k)": engine(40),
+        **{f"rerank 40, runners-up with rr >= {m}": engine(40, rr_min=m) for m in (-11, -10.5, -10, -9.5)},
         "rerank 60": engine(60),
         "rerank 40, BM25's tokens": same_budget_as_bm25(engine(40, k=30)),
         **{f"rerank 60, session penalty {p}": engine(60, session=p) for p in (0.5, 1, 2, 4)},

@@ -857,7 +857,7 @@ fn dump_cands(
                 serde_json::json!({
                     "id": by_engine_id.get(&c.id).copied().unwrap_or(""), "eid": c.id,
                     "fs": first_stage(&p, c), "cos": c.cos, "soft": c.soft, "weak": c.weakest,
-                    "bm25": c.bm25, "rr": c.rr, "at": c.at,
+                    "bm25": c.bm25, "cov": c.cov, "rr": c.rr, "at": c.at,
                     "len": m.as_ref().map_or(0, |m| crate::text::approx_tokens(&line(m))),
                 })
             })

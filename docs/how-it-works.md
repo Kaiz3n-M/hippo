@@ -219,14 +219,38 @@ hippo spots them by their wording (`src/many.rs`: "how many", "how much",
 I"..., not "how many days ago"), and then:
 
 - **`recall` without `k`** returns up to 10 memories in up to 1,500 tokens,
-  the best ones regardless of how close they score to the top one, instead
-  of up to 5 close ones in 300 tokens. Whether to answer at all is still the
-  threshold's call, so off-topic questions ("how many moons does Jupiter
-  have?") stay silent.
+  the best ones that are about the question (below) regardless of how close
+  they score to the top one, instead of up to 5 close ones in 300 tokens.
+  Whether to answer at all is still the threshold's call, so off-topic
+  questions ("how many moons does Jupiter have?") stay silent.
 - **The prompt hook** injects up to 8 memories in up to 2,000 characters,
   instead of 3 in 1,000, for the prompt as a whole (it does not also recall
-  the prompt clause by clause). Other prompts get exactly what they got
-  before.
+  the prompt clause by clause), when the prompt is asked as a question: it
+  ends with a question mark or opens with a question word or "list". A task
+  that mentions a count ("add `purge_done()`, which reports how many jobs it
+  removed") gets the usual reply, clause recall included. Other prompts get
+  exactly what they got before.
+
+**Only runners-up about the question.** The threshold decides whether to
+answer from the best match alone; in 0.6.0, once it passed, every other
+candidate came along up to 10, however unrelated. With five memories about
+errands and a project, "how many clothing items do I still need to pick up
+or return?" brought the deploy target and the package manager too, and in a
+coding store "how many tests are failing?" could bring 8 unrelated project
+notes on every such prompt. Now a runner-up needs a reranker score of at
+least -10.5 (the cross-encoder's logits for unrelated text bunch between
+-11.5 and -10.5; without a reranker, a first-stage score of 0.8, or keyword
+coverage of 0.15 without models). On 42 counting prompts a coding agent's
+user might send, against about 260 developer memories with every memory on
+each prompt's topic labelled (`eval/counting`), the hook's unrelated
+memories per prompt fall from 4.4 to 2.1 and `recall`'s from 5.9 to 2.5,
+keeping 90% of the related ones; on LongMemEval_S the default reply to
+counting questions holds every evidence turn as often as before (see
+[benchmarks.md](benchmarks.md#only-what-is-about-the-question)). What is
+left is mostly what the reranker reads as related because it names the
+project ("how often do we release Atlas?" brings other Atlas notes). `recall`
+with `k` still returns the k best: the agent asked for k, and the floor would
+cost a few zero-overlap answers there (below).
 
 **A long reply reranks deeper.** The cross-encoder rescores the first
 stage's top 20; anything below can only follow those. That is fine for the
@@ -580,6 +604,24 @@ then):
   does the user live") before reranking: 79% either way.
 - **Reranking in small batches sorted by length:** slower than a single batch
   of 20.
+
+Measured during 0.6.1 development, for the runners-up of a counting
+question's reply (`eval/longmemeval/replay.py`, `eval/counting`):
+- **The same floor for `recall` with `k`:** on LongMemEval_S the reply
+  holds every evidence turn a little more often (0.832 → 0.836, replayed:
+  shorter replies fit the budget), but on our three datasets `recall(k: 10)`
+  loses 2, 1 and 3 answers, zero-overlap and category questions whose answer
+  the reranker scores below -10.5. The agent asked for 10, so it gets 10.
+- **A floor on the first-stage score relative to the best one** (60% to
+  80% of it): loses LongMemEval evidence (0.826 → 0.76 at 60% on the dev
+  half) and removes less noise than the reranker floor; coding memories
+  share a project's vocabulary.
+- **Both the reranker floor and a first-stage score of 0.7:** a further
+  quarter less noise on the coding prompts, no change on LongMemEval, but
+  10 fewer related memories of 94 and the jacket of the errands example
+  dropped. Not worth a second knob.
+- **A floor on the combined score** (reranker plus first stage): no better
+  than the reranker alone at any noise level.
 
 Measured with v0.4.0:
 - **A learned answerability gate** (logistic regression over 8 signals)

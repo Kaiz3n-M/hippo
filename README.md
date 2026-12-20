@@ -261,7 +261,8 @@ an LLM's final answer, graded.
 - **LongMemEval QA**: with 10 memories hippo answers 84%, against 79% for
   BM25's top 10 in as many tokens; its reply holds every evidence turn for
   85% of questions (BM25: 72%). The default reply (67%) is sized for an
-  agent's prompt; counting and total questions get up to 10 memories in it.
+  agent's prompt; counting and total questions get up to 10 memories in it,
+  those about the question.
   On a 50-question pilot, no memory scores 6% and the gold evidence 98%. Our
   reader and judge are not the GPT-4o of published results, so those numbers
   are not comparable; see

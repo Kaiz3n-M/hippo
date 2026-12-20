@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased
+
+- **Fix: a counting question brought along every other candidate, however
+  unrelated.** In 0.6.0, once the best match of a "how many / how much /
+  list / all the" question passed the threshold, the reply took the next 9
+  candidates (the hook 7) whatever they were: "how many clothing items do I
+  still need to pick up or return?" injected the deploy target and the
+  package manager. Now a runner-up must be about the question: a reranker
+  score of at least -10.5 (first stage 0.8 without a reranker, keyword
+  coverage 0.15 without models). On 42 coding-flavoured counting prompts
+  against about 260 developer memories with relevance labels
+  (`eval/counting`, new), unrelated memories per prompt fall from 4.4 to 2.1
+  in the hook and from 5.9 to 2.5 in `recall`, keeping 90% of the related
+  ones. LongMemEval_S: the default reply to counting questions holds every
+  evidence turn as often as in 0.6.0 (for 79.1% of 196 questions; dev
+  half 75.5%, test half 82.7%), in about 6% fewer tokens. `recall` with `k` is
+  unchanged: the agent asked for k.
+- **Fix: the prompt hook took tasks that mention a count for counting
+  questions.** *"Add `purge_done()`, which reports how many jobs it
+  removed"* or *"the invoice total is wrong, fix it"* got up to 8 memories and no
+  clause recall. A prompt now counts only when it is asked as a question
+  (a question mark at the end, or a question word or "list" first). Six
+  prompts of the coding-agent scenarios (`eval/agentic`) were tasks of this
+  kind; none is taken for a counting question now.
+- `hippo bench`'s candidate dump (`HIPPO_BENCH_CANDS`) includes keyword
+  coverage; `eval/longmemeval/replay.py` replays the runner-up floor.
+
 ## 0.6.0
 
 - **Memories that expire.** `remember(…, expires: "session" | "7d" | "2026-12-31")`

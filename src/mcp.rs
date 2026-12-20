@@ -174,7 +174,7 @@ pub const MANY_BUDGET: usize = 1500;
 
 /// The memories `recall` returns, and the reply's token budget. With `k`,
 /// the k best; without, the best match and runners-up close to it, or for a
-/// question that needs several memories, more of them (`MANY_K`).
+/// question that needs several memories, more of those about it (`MANY_K`).
 pub fn answer(
     e: &mut Engine,
     nss: &[&str],
@@ -184,7 +184,13 @@ pub fn answer(
 ) -> anyhow::Result<(Vec<Hit>, usize)> {
     let many = k.is_none() && crate::many::wants_many(query);
     let n = k.unwrap_or(if many { MANY_K } else { 5 }).clamp(1, 50);
-    let hits = if k.is_some() || many { e.recall_wide(nss, query, n)? } else { e.recall(nss, query, n)? };
+    let hits = if k.is_some() {
+        e.recall_wide(nss, query, n)?
+    } else if many {
+        e.recall_many(nss, query, n)?
+    } else {
+        e.recall(nss, query, n)?
+    };
     let budget = budget.unwrap_or(match (k, many) {
         (Some(_), _) => 400 * n,
         (None, true) => MANY_BUDGET,

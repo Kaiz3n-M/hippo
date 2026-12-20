@@ -215,11 +215,11 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool) -> Resu
     let mut out = String::new();
     if recall && p.split_whitespace().count() >= 3 {
         let query: String = p.chars().take(QUERY_CHARS).collect();
-        let many = crate::many::wants_many(&query);
+        let many = crate::many::asks_many(&query);
         let hits = if many {
             // The whole prompt asks for several memories: the wide reply, best
             // matches first when they do not all fit, in recall's order.
-            let hits = engine.recall_wide(&scope(ns), &query, MANY_K)?;
+            let hits = engine.recall_many(&scope(ns), &query, MANY_K)?;
             crate::mcp::pack(hits, MANY_CHARS / 4, &Default::default())
         } else {
             let mut hits = engine.recall(&scope(ns), &query, RECALL_MAX)?;
@@ -504,6 +504,11 @@ mod tests {
         let all = prompt(&mut e, "shop", "which are all the services the shop stack includes", true).unwrap();
         assert_eq!(shown(&one), 3, "{one}");
         assert_eq!(shown(&all), 6, "{all}");
+        // A task that mentions a count is not a counting question (the
+        // threshold is lowered since "ping" is in no memory).
+        e.params.tau_lex = 0.0;
+        let task = "Ping all the services the shop service stack includes";
+        assert_eq!(shown(&prompt(&mut e, "shop", task, true).unwrap()), 3);
     }
 
     #[test]

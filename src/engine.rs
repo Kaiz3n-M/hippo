@@ -45,6 +45,20 @@ pub struct Params {
     pub margin: f32,
     pub margin_rr: f32,
     pub margin_lex: f32,
+    /// In the reply to a counting question (`recall_many`), the best match
+    /// still decides whether to answer at all, but a runner-up only comes
+    /// along when it is about the question: at least this score. Without it
+    /// every candidate came along, however unrelated ("how many tests
+    /// fail?" brought the deploy target and the package manager). `recall`
+    /// with k, where the agent asked for k, still takes the k best.
+    /// One value per scorer: the cross-encoder's own logit (for text it reads
+    /// as unrelated, between -11.5 and -10.5), the first-stage score, keyword
+    /// coverage. Picked so that the dev half of LongMemEval_S loses no
+    /// evidence and about 90% of the memories labelled related in
+    /// eval/counting stay (see benchmarks.md).
+    pub wide_min_rr: f32,
+    pub wide_min: f32,
+    pub wide_min_lex: f32,
     /// Score above which a new memory is reported as similar to an old one.
     pub similar: f32,
     /// Read relative time in questions ("last week") as a window on when
@@ -81,6 +95,9 @@ impl Default for Params {
             margin: 0.5,
             margin_rr: 6.0,
             margin_lex: 0.25,
+            wide_min_rr: -10.5,
+            wide_min: 0.8,
+            wide_min_lex: 0.15,
             similar: 2.0,
             time_aware: true,
             clock: None,
@@ -266,6 +283,28 @@ pub fn margin_for(p: &Params, s: Scorer) -> f32 {
         Scorer::Lexical => p.margin_lex,
         Scorer::Hybrid => p.margin,
         Scorer::Rerank => p.margin_rr,
+    }
+}
+
+/// Which runners-up of the best match a reply takes.
+#[derive(Clone, Copy, PartialEq)]
+enum Spread {
+    /// Those scoring close to it (`margin_for`): the usual short reply.
+    Close,
+    /// The k best: an agent asked for k.
+    Best,
+    /// The k best that are about the question (`related`): a counting question.
+    Related,
+}
+
+/// Whether a runner-up of a counting question's reply is about the
+/// question (see `Params::wide_min_rr`). A candidate the reranker did not
+/// read is not.
+pub fn related(p: &Params, s: Scorer, c: &Candidate) -> bool {
+    match s {
+        Scorer::Lexical => c.cov >= p.wide_min_lex,
+        Scorer::Hybrid => first_stage(p, c) >= p.wide_min,
+        Scorer::Rerank => c.rr.is_some_and(|r| r >= p.wide_min_rr),
     }
 }
 
@@ -1498,18 +1537,29 @@ impl Engine {
         Ok((cands, hints))
     }
 
-    /// Up to `k` memories that answer `query`, or none when nothing clears
-    /// the abstention threshold.
     /// `recall` for a caller that asked for `k` memories: the `k` best, not only
     /// those close to the best match. Whether to answer at all is decided as in
     /// `recall`.
     pub fn recall_wide(&mut self, nss: &[&str], query: &str, k: usize) -> Result<Vec<Hit>> {
+        self.recall_deep(nss, query, k, Spread::Best)
+    }
+
+    /// The reply to a question several memories answer together (a count, a
+    /// total, a list; see `many`): up to `k` memories, as `recall_wide`, but
+    /// past the best match only those about the question (`related`), not
+    /// whatever else the store holds. Whether to answer at all is decided as
+    /// in `recall`.
+    pub fn recall_many(&mut self, nss: &[&str], query: &str, k: usize) -> Result<Vec<Hit>> {
+        self.recall_deep(nss, query, k, Spread::Related)
+    }
+
+    fn recall_deep(&mut self, nss: &[&str], query: &str, k: usize, spread: Spread) -> Result<Vec<Hit>> {
         let saved = self.params.rerank_n;
         // The cross-encoder must see well past the k-th first-stage place:
         // evidence the first stage ranks 20th to 40th is common, and a
         // candidate it does not score can only follow all those it does.
         self.params.rerank_n = saved.max((WIDE_RERANK * k).min(WIDE_RERANK_MAX));
-        let r = self.recall_as(nss, query, k, true);
+        let r = self.recall_as(nss, query, k, spread);
         self.params.rerank_n = saved;
         r
     }
@@ -1575,12 +1625,13 @@ impl Engine {
         Ok(hits)
     }
 
+    /// Up to `k` memories that answer `query`, or none when nothing clears
+    /// the abstention threshold.
     pub fn recall(&mut self, nss: &[&str], query: &str, k: usize) -> Result<Vec<Hit>> {
-        self.recall_as(nss, query, k, false)
+        self.recall_as(nss, query, k, Spread::Close)
     }
 
-    /// `wide`: the k best, not only runners-up close to the best match.
-    fn recall_as(&mut self, nss: &[&str], query: &str, k: usize, wide: bool) -> Result<Vec<Hit>> {
+    fn recall_as(&mut self, nss: &[&str], query: &str, k: usize, spread: Spread) -> Result<Vec<Hit>> {
         let clock = self.params.clock.unwrap_or_else(now);
         if let Some((window, rest)) = when::parse(query, clock).filter(|_| self.params.time_aware)
             && is_generic(&rest)
@@ -1591,7 +1642,7 @@ impl Engine {
         // window loses answers that were said earlier than the question
         // implies; see benchmarks.md), and the window and events reorder.
         let (cands, hints) = self.search(nss, query)?;
-        let mut hits = self.select(cands, &hints, k, wide)?;
+        let mut hits = self.select(cands, &hints, k, spread)?;
         if let Some(w) = hints.window {
             hits.sort_by_key(|h| !w.contains(h.memory.created_at));
         }
@@ -1647,9 +1698,9 @@ impl Engine {
         Ok(hits)
     }
 
-    /// Threshold, margin (unless `wide`) and k over scored candidates; newer
-    /// near-duplicates first.
-    fn select(&self, cands: Vec<Candidate>, hints: &TimeHints, k: usize, wide: bool) -> Result<Vec<Hit>> {
+    /// Threshold, `spread` and k over scored candidates; newer near-duplicates
+    /// first.
+    fn select(&self, cands: Vec<Candidate>, hints: &TimeHints, k: usize, spread: Spread) -> Result<Vec<Hit>> {
         let p = self.params;
         let scorer = self.scorer();
         let ranked = ranked_with(&p, scorer, hints, &cands);
@@ -1659,15 +1710,19 @@ impl Engine {
         if best_score(&p, scorer, &ranked) < self.threshold() || names_missing(&p, scorer, &ranked) {
             return Ok(vec![]);
         }
-        let floor = if wide { f32::NEG_INFINITY } else { top - margin_for(&p, scorer) };
+        let floor = if spread == Spread::Close { top - margin_for(&p, scorer) } else { f32::NEG_INFINITY };
+        let about = |c: &Candidate| {
+            spread != Spread::Related || related(&p, scorer, c) || hints.events.contains(&c.id)
+        };
         let mut docs: Vec<(f32, &Doc)> = ranked
             .into_iter()
-            .map(|(s, c)| (s, c.id))
+            .enumerate()
             // The threshold decides whether to answer at all; once it is met,
-            // runners-up close to the best one come along (any, if wide).
-            .take_while(|(s, _)| *s >= floor)
+            // runners-up come along as `spread` says.
+            .take_while(|(_, (s, _))| *s >= floor)
+            .filter(|(i, (_, c))| *i == 0 || about(c))
             .take(k)
-            .filter_map(|(score, id)| self.doc(id).map(|d| (score, d)))
+            .filter_map(|(_, (score, c))| self.doc(c.id).map(|d| (score, d)))
             .collect();
         // Two results saying nearly the same thing are most likely an old and
         // a new version of one fact: put the newer first.
@@ -4068,6 +4123,39 @@ mod tests {
         let e = Engine::open(&path, None).unwrap();
         assert_eq!(e.all_rows().unwrap().len(), 2);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The 0.6.0 bug: once the best match of a counting question passed the
+    /// threshold, every other candidate came along, however unrelated.
+    #[test]
+    fn wide_replies_leave_out_what_is_not_about_the_question() {
+        let errands = [
+            "Need to pick up the dry cleaning: two shirts",
+            "Returned the blue jacket to Zara on Monday",
+            "Ordered new running shoes, they arrive Friday",
+        ];
+        let project = ["The app deploys to Fly.io from main", "We use pnpm, not npm"];
+        let q = "how many clothing items do I still need to pick up or return?";
+        for embedder in [false, true] {
+            let mut e = Engine::in_memory(embedder.then(|| Arc::new(Bow) as Arc<dyn Embedder>)).unwrap();
+            for t in errands.iter().chain(&project) {
+                e.remember("app", t, None, &[], None).unwrap();
+            }
+            (e.params.tau, e.params.tau_lex) = (0.0, 0.0);
+            let texts = |e: &mut Engine| -> Vec<String> {
+                e.recall_many(&["app"], q, 8).unwrap().into_iter().map(|h| h.memory.text).collect()
+            };
+            let got = texts(&mut e);
+            assert!(!got.is_empty(), "{embedder}");
+            assert!(got.iter().all(|t| errands.contains(&t.as_str())), "{embedder}: {got:?}");
+            // Without the floor (as 0.6.0 answered), the project memories came
+            // along with embeddings; keyword search never finds them at all.
+            if embedder {
+                e.params.wide_min = f32::NEG_INFINITY;
+                let all = texts(&mut e);
+                assert!(project.iter().all(|t| all.iter().any(|x| x == t)), "{all:?}");
+            }
+        }
     }
 
     #[test]

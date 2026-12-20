@@ -1,0 +1,2156 @@
+{
+ "name": "coding-agent counting prompts (relevance labels)",
+ "memories": [
+  {
+   "id": "m001",
+   "text": "User lives in London, in Hackney, near London Fields.",
+   "key": "user.city",
+   "namespace": "global"
+  },
+  {
+   "id": "m002",
+   "text": "User's timezone is Europe/London (GMT, BST in summer).",
+   "key": "user.timezone",
+   "namespace": "global"
+  },
+  {
+   "id": "m003",
+   "text": "User drinks oat-milk flat whites, one cup in the morning only.",
+   "key": "user.coffee",
+   "namespace": "global"
+  },
+  {
+   "id": "m004",
+   "text": "User's main editor is VS Code with the Vim keybindings extension.",
+   "key": "user.editor",
+   "namespace": "global"
+  },
+  {
+   "id": "m005",
+   "text": "User's shell is bash with oh-my-bash.",
+   "key": "user.shell",
+   "namespace": "global"
+  },
+  {
+   "id": "m006",
+   "text": "User's phone is a Google Pixel 7.",
+   "key": "user.phone",
+   "namespace": "global"
+  },
+  {
+   "id": "m007",
+   "text": "User trains at PureGym Hackney on Tuesdays and Thursdays after work.",
+   "key": "user.gym",
+   "namespace": "global"
+  },
+  {
+   "id": "m008",
+   "text": "User is currently reading 'Designing Data-Intensive Applications' by Martin Kleppmann.",
+   "key": "user.reading",
+   "namespace": "global"
+  },
+  {
+   "id": "m009",
+   "text": "User keeps personal notes and journals in Notion.",
+   "key": "user.notes_app",
+   "namespace": "global"
+  },
+  {
+   "id": "m010",
+   "text": "User works at Fintra, a payments startup, as a senior backend engineer.",
+   "key": "user.employer",
+   "namespace": "global"
+  },
+  {
+   "id": "m011",
+   "text": "User's manager is Priya Nair, engineering director.",
+   "key": "user.manager",
+   "namespace": "global"
+  },
+  {
+   "id": "m012",
+   "text": "User's coding font is JetBrains Mono at 14pt in terminal and editor.",
+   "key": "user.font",
+   "namespace": "global"
+  },
+  {
+   "id": "m013",
+   "text": "Team standup is daily at 9:45 on Google Meet.",
+   "key": "team.standup",
+   "namespace": "global"
+  },
+  {
+   "id": "m014",
+   "text": "User's work laptop is a MacBook Pro M1 with 16GB RAM.",
+   "key": "user.laptop",
+   "namespace": "global"
+  },
+  {
+   "id": "m015",
+   "text": "User has a ginger cat named Miso, adopted from a shelter in 2021.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m016",
+   "text": "Miso eats only Lily's Kitchen wet food; dry kibble makes him vomit.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m017",
+   "text": "User's partner is Elena; her birthday is March 14.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m018",
+   "text": "Elena works as an architect at a small firm.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m019",
+   "text": "Elena doesn't eat spicy food, keep that in mind for restaurant picks.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m020",
+   "text": "User and Elena's anniversary is 2 October; they met in 2018.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m021",
+   "text": "User's mum is called Rosa and lives in Naples.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m022",
+   "text": "User's sister Giulia is a doctor in Milan; her kids are Luca and Sara.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m023",
+   "text": "User's best friend is Sam; they play online chess every Tuesday night.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m024",
+   "text": "User's chess.com rapid rating is around 1450.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m025",
+   "text": "User's own birthday is 9 August.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m026",
+   "text": "User is a native Italian speaker, fluent in English, and learning German.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m027",
+   "text": "User takes German classes at the Volkshochschule on Wednesday evenings.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m028",
+   "text": "User supports SSC Napoli and watches every match.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m029",
+   "text": "User is vegetarian: no meat or fish, but eats eggs and dairy.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m030",
+   "text": "User is allergic to peanuts; never suggest satay or peanut-based recipes.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m031",
+   "text": "User's favourite cuisine is Japanese, especially ramen and udon.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m032",
+   "text": "User's favourite restaurant in London is Koya on Frith Street.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m033",
+   "text": "User doesn't drink alcohol; orders sparkling water or kombucha instead.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m034",
+   "text": "In the afternoon user switches to green tea, usually sencha.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m035",
+   "text": "User's home coffee setup is a Baratza Encore grinder and an AeroPress.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m036",
+   "text": "User buys coffee beans from Square Mile, usually a light-roast Ethiopian.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m037",
+   "text": "User eats porridge with blueberries for breakfast most days.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m038",
+   "text": "User snacks on 85% dark chocolate and almonds while working.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m039",
+   "text": "Team lunch on Thursdays is usually at the Vietnamese place near the office.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m040",
+   "text": "User cycles to work on a Brompton folding bike.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m041",
+   "text": "User drives a grey 2019 Volkswagen Golf, mostly for weekend trips.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m042",
+   "text": "User runs a 10k every Sunday morning along the canal.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m043",
+   "text": "User wears a Garmin Forerunner 255 for running.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m044",
+   "text": "User has mild lower back pain; uses a standing desk in the afternoons.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m045",
+   "text": "User's GP is Dr. Okafor at Well Street Surgery in Hackney.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m046",
+   "text": "User plays bass guitar in a weekend cover band called The Null Pointers.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m047",
+   "text": "User listens to lo-fi and jazz while coding; Spotify playlist 'Deep Focus'.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m048",
+   "text": "User listens to the Changelog podcast while commuting.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m049",
+   "text": "User uses Sony WH-1000XM5 headphones for calls.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m050",
+   "text": "User prefers aisle seats, and trains over flights for trips under five hours.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m051",
+   "text": "Remind user to renew passport before it expires in May 2027.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m052",
+   "text": "User has a fiddle-leaf fig that needs watering once a week.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m053",
+   "text": "Home wifi network is called 'miso-net'; router is a Fritz!Box 7590.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m054",
+   "text": "User runs a homelab on a Raspberry Pi 5 with Home Assistant and Pi-hole.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m055",
+   "text": "Family photos are backed up to a Synology NAS, plus Backblaze B2 weekly.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m056",
+   "text": "User banks with Monzo and uses its pots for budgeting.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m057",
+   "text": "User is learning Zig on weekends, working through Ziglings.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m058",
+   "text": "User's 2027 goal: contribute a merged patch to an open-source database project.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m059",
+   "text": "User submitted a talk on memory-safe parsers to EuroRust 2027.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m060",
+   "text": "User's favourite programming language is Rust; uses Python for scripting.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m061",
+   "text": "User dislikes Java; avoid suggesting Spring-based solutions.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m062",
+   "text": "User prefers 4-space indentation in Python and 2 spaces in YAML and JavaScript.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m063",
+   "text": "Use ruff for Python linting and formatting, not black or flake8.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m064",
+   "text": "User uses uv for Python environments instead of pip or poetry.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m065",
+   "text": "For JavaScript projects user prefers pnpm over npm or yarn.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m066",
+   "text": "User wants type hints on all public Python functions and mypy in strict mode.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m067",
+   "text": "User's SQL style: uppercase keywords, CTEs over nested subqueries.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m068",
+   "text": "Rust toolchain stays on stable via rustup; clippy runs with -D warnings in CI.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m069",
+   "text": "User's go-to crates for Rust CLIs are clap, anyhow and serde.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m070",
+   "text": "User rebases feature branches instead of merging; squash-merge into main.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m071",
+   "text": "Commit messages: imperative mood, subject line under 72 characters, no trailing period.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m072",
+   "text": "User wants Python tests written with pytest, using fixtures rather than setUp methods.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m073",
+   "text": "User prefers short answers, no emojis, code first then explanation.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m074",
+   "text": "Always ask before running destructive commands like rm -rf or git push --force.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m075",
+   "text": "Reply in English even when user writes in Italian, unless asked otherwise.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m076",
+   "text": "User's terminal emulator is WezTerm, configured in Lua.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m077",
+   "text": "User prefers dark themes; current colour scheme is Catppuccin Mocha.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m078",
+   "text": "User types on a Keychron Q1 mechanical keyboard with brown switches.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m079",
+   "text": "User works on a single 27-inch LG 4K monitor.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m080",
+   "text": "User's browser is Firefox; Chrome only for debugging.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m081",
+   "text": "User's password manager is 1Password; SSH keys are stored there too.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m082",
+   "text": "User's personal GitHub username is quietfox.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m083",
+   "text": "User's dotfiles live in quietfox/dotfiles and are managed with chezmoi.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m084",
+   "text": "User's side projects deploy to Fly.io; domains registered on Cloudflare.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m085",
+   "text": "User's personal site is quietfox.dev, built with Astro.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m086",
+   "text": "User's side project tidepool is a Rust CLI that categorises bank CSV exports for budgeting.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m087",
+   "text": "tidepool stores data in SQLite via the rusqlite crate.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m088",
+   "text": "User chose Axum over Actix for Rust web services because of the tower middleware ecosystem.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m089",
+   "text": "User prefers SQLite for small personal tools; Postgres only when multiple writers are needed.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m090",
+   "text": "User prefers no meetings before 10am; deep work block is 10am to 1pm.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m091",
+   "text": "Jonas Weber is the frontend lead and owns the design system.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m092",
+   "text": "Aisha Khan is the team's SRE; ask her about Kubernetes and alerting.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m093",
+   "text": "Marco Bianchi is the data engineer; he maintains the Airflow DAGs.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m094",
+   "text": "Sofia Lindqvist is the product manager for the billing squad.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m095",
+   "text": "Dev Patel is a junior backend engineer user mentors; 1:1 every Wednesday.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m096",
+   "text": "Hannah Cole is the security engineer; all auth changes need her review.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m097",
+   "text": "Kenji Watanabe is the QA lead and runs the release regression suite.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m098",
+   "text": "Sprints are two weeks long, starting Wednesdays; planning is Wednesday at 11am.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m099",
+   "text": "Retros happen every other Friday at 4pm, facilitated by Sofia.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m100",
+   "text": "Company VPN is Tailscale; it must be connected to reach staging.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m101",
+   "text": "Company CI is GitHub Actions, with self-hosted runners for heavy builds.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m102",
+   "text": "Production monitoring uses Grafana and Prometheus; logs go to Loki.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m103",
+   "text": "Errors are tracked in Sentry under the project slug lumen-core.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m104",
+   "text": "On-call rotation is weekly with handover Monday 10am, paged through PagerDuty.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m105",
+   "text": "If paged at night and stuck, escalate to Aisha first, then the duty manager.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m106",
+   "text": "Company default database is PostgreSQL 15 on AWS RDS.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m107",
+   "text": "Redis is used for caching and rate limiting, never as a primary store.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m108",
+   "text": "Async jobs go through SQS with a dead-letter queue after 5 retries.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m109",
+   "text": "Secrets live in AWS Secrets Manager; never commit .env files.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m110",
+   "text": "PRs need two approvals, and one must come from a code owner.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m111",
+   "text": "No production deploys on Fridays after 2pm.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m112",
+   "text": "Main is protected; release branches are cut as release/YYYY-MM-DD.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m113",
+   "text": "Feature flags are managed in LaunchDarkly.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m114",
+   "text": "Engineering docs and ADRs live in the Confluence space ENG.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m115",
+   "text": "Issue tracker is Linear; the team key is CORE.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m116",
+   "text": "Docker Desktop needs Rosetta enabled to run the legacy amd64 images on Apple Silicon.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m117",
+   "text": "Homebrew Postgres clashes with the Docker Postgres on port 5432; run brew services stop postgresql first.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m118",
+   "text": "pnpm install fails on the office network unless NODE_EXTRA_CA_CERTS points at the company root certificate.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m119",
+   "text": "On macOS, sed -i needs an empty string argument; GNU sed is installed as gsed.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m120",
+   "text": "Python 3.12 removed distutils, which breaks the legacy billing scripts.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m121",
+   "text": "Company uses Google Workspace; meetings are scheduled in Google Calendar.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m122",
+   "text": "Company chat is Slack; the incident channel is #inc-live.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m123",
+   "text": "Commits to company repos must be GPG-signed; key ID ends in 7F3A.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m124",
+   "text": "Prod AWS account is lumen-prod in eu-west-1; staging is lumen-staging.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m125",
+   "text": "Infrastructure is managed with Terraform; state in S3 with DynamoDB locking.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m126",
+   "text": "Services run on EKS and are deployed by Argo CD from the gitops repo.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m127",
+   "text": "Kubectl context for prod is lumen-prod-eu; always double-check the context before applying.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m128",
+   "text": "Company API style guide: JSON, snake_case fields, cursor-based pagination.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m129",
+   "text": "Log structured JSON and never log PII such as emails or NHS numbers.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m130",
+   "text": "Team moved from Jenkins to GitHub Actions in 2025 because Jenkins maintenance ate SRE time.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m131",
+   "text": "Team switched from Jira to Linear because Jira was too slow for small tickets.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m132",
+   "text": "Internal service-to-service calls use gRPC; public APIs stay REST/JSON.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "m133",
+   "text": "Atlas API runs locally on port 8080.",
+   "key": "atlas.api_port",
+   "namespace": "atlas"
+  },
+  {
+   "id": "m134",
+   "text": "Atlas on-call this sprint is Dev Patel, with Aisha as backup.",
+   "key": "atlas.oncall",
+   "namespace": "atlas"
+  },
+  {
+   "id": "m135",
+   "text": "Atlas releases to production weekly on Tuesdays.",
+   "key": "atlas.release_day",
+   "namespace": "atlas"
+  },
+  {
+   "id": "m136",
+   "text": "Atlas is the appointment-scheduling backend for Lumen Health clinics.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "m137",
+   "text": "Atlas repo is lumen/atlas-api, a monorepo with api/, worker/ and infra/ folders.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "m138",
+   "text": "Atlas is written in Go 1.22 and uses the chi router, no heavy frameworks.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "m139",
+   "text": "Atlas uses PostgreSQL 15 with the pgx driver; migrations run with goose.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "m140",
+   "text": "Atlas caches clinic availability in Redis with a 60-second TTL.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "m141",
+   "text": "Deploy Atlas to staging with make deploy ENV=staging; prod deploys go through Argo CD.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "m142",
+   "text": "Run Atlas tests with make test; integration tests need docker compose up db first.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "m143",
+   "text": "User is the Atlas tech lead; Nadia Rahman is the product owner.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "m144",
+   "text": "Atlas chose Postgres over MongoDB because double-booking checks need transactions.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "m145",
+   "text": "Atlas uses UUIDv7 primary keys so inserts stay time-ordered.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "m146",
+   "text": "Atlas error responses follow RFC 7807 problem+json.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "m147",
+   "text": "Atlas handlers take context.Context as first argument and must respect cancellation.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "m148",
+   "text": "Atlas authenticates clinic staff via OIDC with Keycloak; access tokens expire after 15 minutes.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "m149",
+   "text": "Atlas public endpoints are rate limited to 100 requests per minute per API key.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "m150",
+   "text": "Atlas stores all appointment times in UTC; convert to clinic local time only in the frontend.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "m151",
+   "text": "Atlas integration tests flake if the Postgres container isn't healthy yet; scripts/wait-for-db.sh fixes it.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "m152",
+   "text": "Atlas SLO: 99.9% availability and p95 latency under 300ms.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "m153",
+   "text": "Atlas Grafana dashboard is 'Atlas / Overview'; alerts route to #atlas-alerts.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "m154",
+   "text": "Atlas reminder worker consumes the atlas-reminders SQS queue.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "m155",
+   "text": "Atlas SMS reminders go through Twilio with sender ID LUMEN.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "m156",
+   "text": "Atlas waitlist feature is behind the LaunchDarkly flag atlas-waitlist-v2.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "m157",
+   "text": "Atlas uses zerolog for structured logging.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "m158",
+   "text": "Atlas CI runs golangci-lint; errcheck and gosec linters are mandatory.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "m159",
+   "text": "Atlas migrations must be backwards compatible; never drop a column in the release that stops using it.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "m160",
+   "text": "Atlas API is versioned in the URL path, currently /v2.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "m161",
+   "text": "The Atlas mobile client is maintained by the Kraków team.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "m162",
+   "text": "Atlas staging URL is atlas.staging.lumen.internal, reachable only over the VPN.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "m163",
+   "text": "Atlas calls the Billing service over gRPC to check insurance eligibility.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "m164",
+   "text": "Atlas outage on 3 Nov was caused by a missing index on appointments.clinic_id.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "m165",
+   "text": "Atlas Postgres has point-in-time recovery with 14 days of retention.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "m166",
+   "text": "Run make seed to load fake clinics and doctors into the local Atlas database.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "m167",
+   "text": "Atlas OpenAPI spec at api/openapi.yaml is the source of truth; handlers generated with oapi-codegen.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "m168",
+   "text": "Atlas tests are table-driven and use testify/require.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "m169",
+   "text": "Changes to the Atlas auth package require Hannah Cole's review.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "m170",
+   "text": "Atlas runs on the eks-prod-eu cluster in the atlas namespace.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "m171",
+   "text": "Orbit backend is hosted on Heroku, one standard dyno.",
+   "key": "orbit.hosting",
+   "namespace": "orbit"
+  },
+  {
+   "id": "m172",
+   "text": "Orbit's live App Store version is 1.3.0.",
+   "key": "orbit.version",
+   "namespace": "orbit"
+  },
+  {
+   "id": "m173",
+   "text": "Orbit's UI designs come from Lea, a freelance designer.",
+   "key": "orbit.designer",
+   "namespace": "orbit"
+  },
+  {
+   "id": "m174",
+   "text": "Orbit is a habit-tracking mobile app user builds with Sam on weekends.",
+   "key": null,
+   "namespace": "orbit"
+  },
+  {
+   "id": "m175",
+   "text": "Orbit app is React Native with Expo, written in TypeScript.",
+   "key": null,
+   "namespace": "orbit"
+  },
+  {
+   "id": "m176",
+   "text": "Orbit backend is a Python FastAPI service.",
+   "key": null,
+   "namespace": "orbit"
+  },
+  {
+   "id": "m177",
+   "text": "Orbit uses Supabase Postgres for user data and authentication.",
+   "key": null,
+   "namespace": "orbit"
+  },
+  {
+   "id": "m178",
+   "text": "Orbit API runs locally on port 8000 via uvicorn app.main:app --reload.",
+   "key": null,
+   "namespace": "orbit"
+  },
+  {
+   "id": "m179",
+   "text": "Orbit repo is github.com/quietfox/orbit, kept private for now.",
+   "key": null,
+   "namespace": "orbit"
+  },
+  {
+   "id": "m180",
+   "text": "Deploy the Orbit backend with fly deploy from the backend/ folder.",
+   "key": null,
+   "namespace": "orbit"
+  },
+  {
+   "id": "m181",
+   "text": "Orbit push notifications are sent through the Expo Push service.",
+   "key": null,
+   "namespace": "orbit"
+  },
+  {
+   "id": "m182",
+   "text": "Orbit uses self-hosted PostHog in the EU for product analytics.",
+   "key": null,
+   "namespace": "orbit"
+  },
+  {
+   "id": "m183",
+   "text": "Orbit Pro subscription costs £3.99/month, billed through RevenueCat.",
+   "key": null,
+   "namespace": "orbit"
+  },
+  {
+   "id": "m184",
+   "text": "Orbit chose Expo over Flutter because user and Sam already know TypeScript.",
+   "key": null,
+   "namespace": "orbit"
+  },
+  {
+   "id": "m185",
+   "text": "Orbit TypeScript uses strict mode and Zod for runtime validation.",
+   "key": null,
+   "namespace": "orbit"
+  },
+  {
+   "id": "m186",
+   "text": "Run Orbit backend tests with uv run pytest -q.",
+   "key": null,
+   "namespace": "orbit"
+  },
+  {
+   "id": "m187",
+   "text": "Orbit iOS builds fail unless Xcode is 15.4; the EAS build profile pins that image.",
+   "key": null,
+   "namespace": "orbit"
+  },
+  {
+   "id": "m188",
+   "text": "Orbit ships a TestFlight build every second Sunday.",
+   "key": null,
+   "namespace": "orbit"
+  },
+  {
+   "id": "m189",
+   "text": "Orbit had about 2,300 monthly active users as of November.",
+   "key": null,
+   "namespace": "orbit"
+  },
+  {
+   "id": "m190",
+   "text": "Sam handles Orbit support emails; user handles backend incidents.",
+   "key": null,
+   "namespace": "orbit"
+  },
+  {
+   "id": "m191",
+   "text": "Orbit API routes are kebab-case and JSON fields are camelCase.",
+   "key": null,
+   "namespace": "orbit"
+  },
+  {
+   "id": "m192",
+   "text": "Orbit streaks reset at 4am local time, not midnight, by design.",
+   "key": null,
+   "namespace": "orbit"
+  },
+  {
+   "id": "m193",
+   "text": "Orbit landing page is orbithabits.app, hosted on Vercel.",
+   "key": null,
+   "namespace": "orbit"
+  },
+  {
+   "id": "m194",
+   "text": "Orbit has no Redis; caching is in-process with cachetools.",
+   "key": null,
+   "namespace": "orbit"
+  },
+  {
+   "id": "m195",
+   "text": "Orbit secrets are stored in Doppler.",
+   "key": null,
+   "namespace": "orbit"
+  },
+  {
+   "id": "m196",
+   "text": "Orbit errors go to Sentry free tier, project orbit-mobile.",
+   "key": null,
+   "namespace": "orbit"
+  },
+  {
+   "id": "m197",
+   "text": "Orbit app icon colour is #6C5CE7 purple.",
+   "key": null,
+   "namespace": "orbit"
+  },
+  {
+   "id": "m198",
+   "text": "Orbit supports English, Italian and Spanish; translations live in locales/ JSON files.",
+   "key": null,
+   "namespace": "orbit"
+  },
+  {
+   "id": "m199",
+   "text": "Orbit nightly streak recalculation runs as a scheduled Fly machine at 03:00 UTC.",
+   "key": null,
+   "namespace": "orbit"
+  },
+  {
+   "id": "m200",
+   "text": "User moved from London to Berlin in September; lives in Kreuzberg now.",
+   "key": "user.city",
+   "namespace": "global"
+  },
+  {
+   "id": "m201",
+   "text": "User's timezone is now Europe/Berlin (CET).",
+   "key": "user.timezone",
+   "namespace": "global"
+  },
+  {
+   "id": "m202",
+   "text": "User gave up milk in coffee; now drinks black filter coffee, two cups before noon.",
+   "key": "user.coffee",
+   "namespace": "global"
+  },
+  {
+   "id": "m203",
+   "text": "User switched from VS Code to Neovim with a LazyVim config.",
+   "key": "user.editor",
+   "namespace": "global"
+  },
+  {
+   "id": "m204",
+   "text": "User switched default shell to fish with the Tide prompt.",
+   "key": "user.shell",
+   "namespace": "global"
+  },
+  {
+   "id": "m205",
+   "text": "User replaced the Pixel with an iPhone 15 Pro.",
+   "key": "user.phone",
+   "namespace": "global"
+  },
+  {
+   "id": "m206",
+   "text": "User cancelled the gym; now goes bouldering at Boulderklub Kreuzberg twice a week.",
+   "key": "user.gym",
+   "namespace": "global"
+  },
+  {
+   "id": "m207",
+   "text": "User finished DDIA and is now reading 'Rust for Rustaceans' by Jon Gjengset.",
+   "key": "user.reading",
+   "namespace": "global"
+  },
+  {
+   "id": "m208",
+   "text": "User moved personal notes from Notion to Obsidian; vault synced via iCloud.",
+   "key": "user.notes_app",
+   "namespace": "global"
+  },
+  {
+   "id": "m209",
+   "text": "User left Fintra and joined Lumen Health as a staff engineer in March.",
+   "key": "user.employer",
+   "namespace": "global"
+  },
+  {
+   "id": "m210",
+   "text": "After the reorg, user reports to Tom Becker, head of platform.",
+   "key": "user.manager",
+   "namespace": "global"
+  },
+  {
+   "id": "m211",
+   "text": "User changed coding font to Berkeley Mono at 13pt.",
+   "key": "user.font",
+   "namespace": "global"
+  },
+  {
+   "id": "m212",
+   "text": "Team standup moved to 10:15 daily, still on Google Meet.",
+   "key": "team.standup",
+   "namespace": "global"
+  },
+  {
+   "id": "m213",
+   "text": "User got a new work laptop: MacBook Pro M3 Max with 36GB RAM.",
+   "key": "user.laptop",
+   "namespace": "global"
+  },
+  {
+   "id": "m214",
+   "text": "Atlas API local port changed to 8443 to avoid clashing with the Keycloak container.",
+   "key": "atlas.api_port",
+   "namespace": "atlas"
+  },
+  {
+   "id": "m215",
+   "text": "Atlas on-call rotated: Marco Bianchi is primary now, user is backup.",
+   "key": "atlas.oncall",
+   "namespace": "atlas"
+  },
+  {
+   "id": "m216",
+   "text": "Atlas release day moved from Tuesday to Thursday.",
+   "key": "atlas.release_day",
+   "namespace": "atlas"
+  },
+  {
+   "id": "m217",
+   "text": "Orbit backend migrated from Heroku to Fly.io in the Frankfurt region.",
+   "key": "orbit.hosting",
+   "namespace": "orbit"
+  },
+  {
+   "id": "m218",
+   "text": "Orbit 1.4.0 shipped and is now the live App Store version.",
+   "key": "orbit.version",
+   "namespace": "orbit"
+  },
+  {
+   "id": "m219",
+   "text": "Lea stopped freelancing for Orbit; Sam's sister Nora now does the designs.",
+   "key": "orbit.designer",
+   "namespace": "orbit"
+  },
+  {
+   "id": "P01",
+   "text": "CI runs on GitHub Actions; the workflow file is .github/workflows/ci.yml.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "P02",
+   "text": "The staging database is Postgres 16 on port 5433; local dev uses SQLite.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "P03",
+   "text": "Deploy announcements go in the #releases channel with the version number.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "P04",
+   "text": "On-call rotation is weekly and starts on Mondays at 10:00 UTC.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "P05",
+   "text": "The team decided to keep the public API backwards compatible until v3, because two partners pin v2 clients.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "P06",
+   "text": "Feature flags are read from flags.yaml at startup, not per request.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "P07",
+   "text": "Error reports go to the #alerts channel; warnings only go to the logs.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "P08",
+   "text": "The nightly job that rebuilds search indexes takes about 40 minutes.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "P09",
+   "text": "Load tests live in perf/ and are run by hand before major releases, not in CI.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "P10",
+   "text": "Release notes are written in CHANGELOG.md under an Unreleased heading.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "P11",
+   "text": "Lena owns the billing integration; ask her before changing webhook handling.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "P12",
+   "text": "Timestamps are stored in UTC and converted only in the UI.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "P13",
+   "text": "The product name is always written in lowercase in docs and UI copy.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "P14",
+   "text": "Code review needs one approval; changes to auth need two.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "P15",
+   "text": "Screenshots in docs are taken at 1280x800 with the light theme.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "P16",
+   "text": "The mobile app talks to the same API but pins its own version header.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "P17",
+   "text": "Old reports older than 18 months are archived to cold storage every quarter.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "P18",
+   "text": "Sentry sampling is 10% in production and 100% in staging.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "P19",
+   "text": "Rate limiting is 100 requests per minute per API key, enforced at the gateway.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "P20",
+   "text": "The design system's colour tokens are in ui/tokens.json; don't hard-code colours.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "P21",
+   "text": "Integration tests against the payment sandbox are skipped unless PAYMENTS_SANDBOX_KEY is set.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "P22",
+   "text": "We dropped Python 3.9 support in March; the minimum is 3.10.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "P23",
+   "text": "Customer data exports are CSV with a header row and semicolon separators, for Excel in Europe.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "P24",
+   "text": "The search endpoint returns at most 50 results; pagination uses an opaque cursor.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "P25",
+   "text": "Background jobs are idempotent and may run twice; never assume exactly-once.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "P26",
+   "text": "The weekly product sync is on Thursdays; demo anything user-facing there.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "P27",
+   "text": "Translations live in locales/*.json and are managed in Crowdin, not edited by hand in PRs.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "P28",
+   "text": "The admin panel is internal only and sits behind the VPN.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "P29",
+   "text": "Dependabot PRs are batched and merged on Tuesdays.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "P30",
+   "text": "The logo files in assets/ are licensed for this product only.",
+   "key": null,
+   "namespace": "atlas"
+  },
+  {
+   "id": "G01",
+   "text": "The user prefers short answers with the command first, then the explanation.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "G02",
+   "text": "The user works on macOS with zsh and uses VS Code.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "G03",
+   "text": "The user is based in Berlin (CET) and usually works 9:00-17:00.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "G04",
+   "text": "The user likes tables for comparisons and dislikes emoji in technical writing.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "G05",
+   "text": "The user reads Rust and Python comfortably and is newer to TypeScript.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "G06",
+   "text": "The user prefers explicit error handling over broad try/except blocks.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "G07",
+   "text": "The user wants destructive commands (rm -rf, force pushes, dropping tables) confirmed first.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "G08",
+   "text": "The user's GitHub handle is used for personal projects only; work repos use another account.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "G09",
+   "text": "The user prefers small focused pull requests over large ones.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "G10",
+   "text": "The user likes examples in docs to be copy-pasteable and tested.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "G11",
+   "text": "The user prefers dark themes in every tool.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "G12",
+   "text": "The user takes notes in Obsidian and links ADRs from there.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "G13",
+   "text": "The user wants dates written as YYYY-MM-DD.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "G14",
+   "text": "The user prefers SQLite for small tools and Postgres for services.",
+   "key": null,
+   "namespace": "global"
+  },
+  {
+   "id": "G15",
+   "text": "The user dislikes ORMs for reporting queries and writes SQL by hand there.",
+   "key": null,
+   "namespace": "global"
+  }
+ ],
+ "queries": [
+  {
+   "id": "c00",
+   "q": "how many tests are failing in the atlas repo right now?",
+   "namespace": "atlas",
+   "expected": [
+    "m142",
+    "m151",
+    "m168",
+    "P09",
+    "P21",
+    "P01",
+    "m101",
+    "m158",
+    "m097"
+   ],
+   "kind": "counting"
+  },
+  {
+   "id": "c01",
+   "q": "how many endpoints do we have in the API?",
+   "namespace": "atlas",
+   "expected": [
+    "m160",
+    "m167",
+    "m149",
+    "P19",
+    "P24",
+    "m146",
+    "m128",
+    "m133",
+    "m214",
+    "P05",
+    "m132",
+    "m138"
+   ],
+   "kind": "counting"
+  },
+  {
+   "id": "c02",
+   "q": "list all the env vars we need to run atlas locally",
+   "namespace": "atlas",
+   "expected": [
+    "m133",
+    "m214",
+    "m142",
+    "m166",
+    "m139",
+    "m140",
+    "P21",
+    "m118",
+    "m109",
+    "m117",
+    "m116",
+    "m100",
+    "m148",
+    "P02",
+    "m162",
+    "m195",
+    "m141"
+   ],
+   "kind": "counting"
+  },
+  {
+   "id": "c03",
+   "q": "which services did we migrate to the new cluster so far?",
+   "namespace": "atlas",
+   "expected": [
+    "m130",
+    "m131",
+    "m126",
+    "m170",
+    "m132",
+    "m163",
+    "m125",
+    "m124"
+   ],
+   "kind": "counting"
+  },
+  {
+   "id": "c04",
+   "q": "how many migrations have we run on the appointments table?",
+   "namespace": "atlas",
+   "expected": [
+    "m139",
+    "m159",
+    "m164",
+    "m145",
+    "P02",
+    "m106"
+   ],
+   "kind": "counting"
+  },
+  {
+   "id": "c05",
+   "q": "what are all the feature flags we turned on so far?",
+   "namespace": "atlas",
+   "expected": [
+    "m156",
+    "P06",
+    "m113"
+   ],
+   "kind": "counting"
+  },
+  {
+   "id": "c06",
+   "q": "list every alert channel we route to",
+   "namespace": "atlas",
+   "expected": [
+    "m153",
+    "P07",
+    "m122",
+    "m104",
+    "m105",
+    "m103",
+    "P18",
+    "m102"
+   ],
+   "kind": "counting"
+  },
+  {
+   "id": "c07",
+   "q": "how many people need to review an auth change?",
+   "namespace": "atlas",
+   "expected": [
+    "m169",
+    "m096",
+    "P14",
+    "m110",
+    "m148"
+   ],
+   "kind": "counting"
+  },
+  {
+   "id": "c08",
+   "q": "how many queues does the worker consume?",
+   "namespace": "atlas",
+   "expected": [
+    "m154",
+    "m108",
+    "m137",
+    "P25"
+   ],
+   "kind": "counting"
+  },
+  {
+   "id": "c09",
+   "q": "list all the linters CI runs",
+   "namespace": "atlas",
+   "expected": [
+    "m158",
+    "P01",
+    "m101",
+    "m068",
+    "m063",
+    "m130",
+    "m066"
+   ],
+   "kind": "counting"
+  },
+  {
+   "id": "c10",
+   "q": "how much latency budget do we have in total for the p95?",
+   "namespace": "atlas",
+   "expected": [
+    "m152",
+    "m102",
+    "m153"
+   ],
+   "kind": "counting"
+  },
+  {
+   "id": "c11",
+   "q": "how often do we release atlas?",
+   "namespace": "atlas",
+   "expected": [
+    "m135",
+    "m216",
+    "P10",
+    "P03",
+    "m112",
+    "m111",
+    "P26"
+   ],
+   "kind": "counting"
+  },
+  {
+   "id": "c12",
+   "q": "how many on-call shifts has Dev done so far?",
+   "namespace": "atlas",
+   "expected": [
+    "m134",
+    "m215",
+    "P04",
+    "m104",
+    "m105",
+    "m095"
+   ],
+   "kind": "counting"
+  },
+  {
+   "id": "c13",
+   "q": "list the external services atlas depends on",
+   "namespace": "atlas",
+   "expected": [
+    "m155",
+    "m163",
+    "m148",
+    "m156",
+    "m154",
+    "m140",
+    "m139",
+    "m153",
+    "m103",
+    "m113",
+    "m108",
+    "m106",
+    "m102",
+    "m170",
+    "m124",
+    "m165"
+   ],
+   "kind": "counting"
+  },
+  {
+   "id": "c14",
+   "q": "how many TODO comments are left in the handlers package?",
+   "namespace": "atlas",
+   "expected": [
+    "m147",
+    "m167"
+   ],
+   "kind": "counting"
+  },
+  {
+   "id": "c15",
+   "q": "how many lines of Go code does the repo have?",
+   "namespace": "atlas",
+   "expected": [
+    "m137",
+    "m138"
+   ],
+   "kind": "counting"
+  },
+  {
+   "id": "c16",
+   "q": "which dependencies have we upgraded so far this month?",
+   "namespace": "atlas",
+   "expected": [
+    "P29",
+    "m138",
+    "P22",
+    "m139",
+    "m120",
+    "m064",
+    "m065",
+    "m118"
+   ],
+   "kind": "counting"
+  },
+  {
+   "id": "c17",
+   "q": "list all the make targets we use",
+   "namespace": "atlas",
+   "expected": [
+    "m141",
+    "m142",
+    "m166"
+   ],
+   "kind": "counting"
+  },
+  {
+   "id": "c18",
+   "q": "how many open pull requests are waiting for review?",
+   "namespace": "atlas",
+   "expected": [
+    "m110",
+    "P14",
+    "m169",
+    "G09",
+    "P29",
+    "m096",
+    "m070"
+   ],
+   "kind": "counting"
+  },
+  {
+   "id": "c19",
+   "q": "how many incidents did we have this year?",
+   "namespace": "atlas",
+   "expected": [
+    "m164",
+    "m122",
+    "m104",
+    "m105",
+    "m152",
+    "P07"
+   ],
+   "kind": "counting"
+  },
+  {
+   "id": "c20",
+   "q": "what is the total number of clinics in the seed data?",
+   "namespace": "atlas",
+   "expected": [
+    "m166",
+    "m136"
+   ],
+   "kind": "counting"
+  },
+  {
+   "id": "c21",
+   "q": "how many retries before a job goes to the dead-letter queue?",
+   "namespace": "atlas",
+   "expected": [
+    "m108",
+    "P25",
+    "m154"
+   ],
+   "kind": "counting"
+  },
+  {
+   "id": "c22",
+   "q": "list all the ports the local stack uses",
+   "namespace": "atlas",
+   "expected": [
+    "m133",
+    "m214",
+    "m117",
+    "P02",
+    "m148"
+   ],
+   "kind": "counting"
+  },
+  {
+   "id": "c23",
+   "q": "how many database indexes does the appointments table have?",
+   "namespace": "atlas",
+   "expected": [
+    "m164",
+    "m139",
+    "m145",
+    "m159"
+   ],
+   "kind": "counting"
+  },
+  {
+   "id": "c24",
+   "q": "how much did our AWS bill come to in total last month?",
+   "namespace": "atlas",
+   "expected": [
+    "m124",
+    "m125",
+    "m170",
+    "m126",
+    "m106"
+   ],
+   "kind": "counting"
+  },
+  {
+   "id": "c25",
+   "q": "how many flaky tests did we skip this sprint?",
+   "namespace": "atlas",
+   "expected": [
+    "m151",
+    "P21",
+    "m142",
+    "P09",
+    "m168",
+    "m097"
+   ],
+   "kind": "counting"
+  },
+  {
+   "id": "c26",
+   "q": "list every Grafana dashboard we have",
+   "namespace": "atlas",
+   "expected": [
+    "m153",
+    "m102"
+   ],
+   "kind": "counting"
+  },
+  {
+   "id": "c27",
+   "q": "how many languages does the UI support?",
+   "namespace": "atlas",
+   "expected": [
+    "P27"
+   ],
+   "kind": "counting"
+  },
+  {
+   "id": "c28",
+   "q": "which environments have we deployed to so far?",
+   "namespace": "atlas",
+   "expected": [
+    "m141",
+    "m162",
+    "m170",
+    "m124",
+    "m126",
+    "m127",
+    "P03",
+    "m111",
+    "m135",
+    "m216",
+    "m084"
+   ],
+   "kind": "counting"
+  },
+  {
+   "id": "c29",
+   "q": "how many SMS reminders were sent last week?",
+   "namespace": "atlas",
+   "expected": [
+    "m155",
+    "m154"
+   ],
+   "kind": "counting"
+  },
+  {
+   "id": "c30",
+   "q": "how many story points did we close this sprint?",
+   "namespace": "atlas",
+   "expected": [
+    "m098",
+    "m115"
+   ],
+   "kind": "counting"
+  },
+  {
+   "id": "c31",
+   "q": "how many times did the nightly build fail this week?",
+   "namespace": "atlas",
+   "expected": [
+    "P08",
+    "P01",
+    "m101"
+   ],
+   "kind": "counting"
+  },
+  {
+   "id": "c32",
+   "q": "how many screens does the app have?",
+   "namespace": "orbit",
+   "expected": [
+    "m175",
+    "m173",
+    "m219",
+    "m197",
+    "m174"
+   ],
+   "kind": "counting"
+  },
+  {
+   "id": "c33",
+   "q": "list all the env vars the backend needs",
+   "namespace": "orbit",
+   "expected": [
+    "m178",
+    "m195",
+    "m177",
+    "m176",
+    "m180",
+    "m196",
+    "m217"
+   ],
+   "kind": "counting"
+  },
+  {
+   "id": "c34",
+   "q": "how many users signed up for Pro so far?",
+   "namespace": "orbit",
+   "expected": [
+    "m183",
+    "m189"
+   ],
+   "kind": "counting"
+  },
+  {
+   "id": "c35",
+   "q": "how many builds failed on EAS this week?",
+   "namespace": "orbit",
+   "expected": [
+    "m187",
+    "m188"
+   ],
+   "kind": "counting"
+  },
+  {
+   "id": "c36",
+   "q": "which locales have we translated so far?",
+   "namespace": "orbit",
+   "expected": [
+    "m198"
+   ],
+   "kind": "counting"
+  },
+  {
+   "id": "c37",
+   "q": "how often do we ship to TestFlight?",
+   "namespace": "orbit",
+   "expected": [
+    "m188",
+    "m218",
+    "m172"
+   ],
+   "kind": "counting"
+  },
+  {
+   "id": "c38",
+   "q": "how many push notifications do we send per day?",
+   "namespace": "orbit",
+   "expected": [
+    "m181",
+    "m192"
+   ],
+   "kind": "counting"
+  },
+  {
+   "id": "c39",
+   "q": "list every third-party service orbit uses",
+   "namespace": "orbit",
+   "expected": [
+    "m177",
+    "m181",
+    "m182",
+    "m183",
+    "m193",
+    "m195",
+    "m196",
+    "m171",
+    "m217",
+    "m180",
+    "m188",
+    "m194",
+    "m187"
+   ],
+   "kind": "counting"
+  },
+  {
+   "id": "c40",
+   "q": "how many tests are in the backend test suite?",
+   "namespace": "orbit",
+   "expected": [
+    "m186",
+    "m072"
+   ],
+   "kind": "counting"
+  },
+  {
+   "id": "c41",
+   "q": "how much do we spend on hosting in total?",
+   "namespace": "orbit",
+   "expected": [
+    "m171",
+    "m217",
+    "m193",
+    "m180",
+    "m199",
+    "m084",
+    "m177"
+   ],
+   "kind": "counting"
+  }
+ ]
+}
