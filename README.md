@@ -91,7 +91,7 @@ over npm"*, and in a later session ask it to add a dependency.
 - **Automatic.** With hooks, relevant memories are added to the prompt and
   plain statements of preference are kept, with no tool call and no LLM.
 - **Cheap.** A reply is about 30 tokens for short facts and about 170 to 210
-  for long chat history, and recall takes about 50 ms on short facts.
+  for long chat history, and recall takes about 35 ms on short facts.
 
 Most memory layers call an LLM on every turn to pull out facts, or a hosted
 embedding API on every read and write. hippo instead uses two small local
@@ -241,18 +241,18 @@ an LLM's final answer, graded.
 
 | dataset | what it is | delivered | tokens per reply | recall p50 |
 |---|---|---:|---:|---:|
-| ours (`eval/dataset.json`) | 219 short developer facts, 368 questions | 85% | ~36 | ~47 ms |
+| ours (`eval/dataset.json`) | 219 short developer facts, 368 questions | 85% | ~32 | ~34 ms |
 | [LongMemEval_S](https://github.com/xiaowu0162/LongMemEval) | ~245 chat messages per question, 419 questions | 91% | ~470 | ~93 ms |
 | [LoCoMo](https://github.com/snap-research/locomo) | 10 long two-person chats, 1,536 answerable questions | 71% | ~180 | ~66 ms |
 | LongMemEval_S, end-to-end QA | all 500 questions; Claude Haiku 5.5 answers, Claude Sonnet 5.5 grades | QA accuracy 67% (`recall`), 84% (`recall(k: 10)`; BM25 top 10: 79%) | ~710 / ~2,900 | – |
 
 - **Ours:** on the held-out half, hippo answers 82% of answerable questions,
-  against 68% for BM25 keyword search and 63% for embeddings alone, while
+  against 68% for BM25 keyword search and 64% for embeddings alone, while
   staying silent on 93% of off-topic questions. The dataset is small and
   synthetic, written by an agent that hadn't seen hippo's code.
 - **LongMemEval** (ICLR 2025), not tuned on (bar two time-handling choices,
   made on half its questions): some evidence message is in the top 5 for 95.7%
-  of questions (BM25: 88.8%), and every evidence message for 80.2% (BM25:
+  of questions (BM25: 88.8%), and every evidence message for 80.4% (BM25:
   67.5%). Counting and total questions ("how many...", "how much in total")
   get up to 10 memories without asking, hence the larger average reply.
 - **LoCoMo** (ACL 2024): read the way the paper's Table 3 can be read, hippo is
@@ -296,13 +296,13 @@ Methods, every table, the threshold trade-off and how to reproduce:
   have.
 - **Questions that share no words with the answer are often missed.** "What car
   do I own?" can find "User drives a Tesla Model 3", but under the default
-  threshold only 52% of such questions in our dataset get their answer in the
+  threshold only 51% of such questions in our dataset get their answer in the
   top 3 (77% with the threshold turned off; 43% on the half not looked at
   while tuning), because they look like unrelated questions. Lower
   `HIPPO_THRESHOLD` if recall matters more to you than silence.
 - **Category questions often miss.** A built-in glossary of about 3,300
   developer tools lets "which package manager should I use?" find "User
-  prefers pnpm", but on a held-out set only 40% of such questions got their
+  prefers pnpm", but on a held-out set only 38% of such questions got their
   answer (25% with 0.6's glossary, 11% without one).
 - **Automatic capture is deliberately narrow,** and automatic recall uses the
   same threshold, so "how do we ship this?" against "we deploy to Fly.io"

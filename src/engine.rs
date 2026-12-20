@@ -553,15 +553,48 @@ struct NsIndex {
     generation: u64,
 }
 
-/// The text a memory is indexed under: its text (with glossary hints) and
-/// the words of its key.
+/// The text a memory is indexed under: its text, the words of its key, then
+/// glossary hints. Hints come last, so a memory's own words are the first of
+/// its indexed words (see `own_align`).
 fn indexed_text(text: &str, key: Option<&str>, glossary: bool) -> String {
-    let mut indexed = if glossary { glossary::expand(text) } else { text.to_string() };
+    let mut indexed = text.to_string();
     if let Some(k) = key {
         indexed.push(' ');
         indexed.push_str(&k.replace(['.', '_', '-', ':', '/'], " "));
     }
+    if glossary {
+        // `expand` returns the text followed by its hints, if any.
+        indexed.push_str(&glossary::expand(text)[text.len()..]);
+    }
     indexed
+}
+
+/// Query word `j`'s match (`align`) among a memory's own words, leaving out
+/// glossary hints: "X is a password manager" does not tell who the user's
+/// manager is. `words` are the memory's indexed words; its own come first.
+fn own_align(
+    idx: &NsIndex,
+    q: &Query,
+    j: usize,
+    stem: Option<u32>,
+    mem: &Memory,
+    words: &[(u32, u32)],
+) -> f32 {
+    let mut seen = HashSet::new();
+    let own = text::tokens(&indexed_text(&mem.text, mem.key.as_deref(), false))
+        .into_iter()
+        .filter(|(_, s)| seen.insert(s.clone()))
+        .count();
+    let own = &words[..own.min(words.len())];
+    if stem.is_some_and(|t| own.iter().any(|(_, s)| *s == t)) {
+        return 1.0;
+    }
+    let Some(qv) = q.wvecs.get(j) else { return 0.0 };
+    own.iter()
+        .filter_map(|&(w, _)| idx.wvec(w))
+        .filter(|v| v.len() == qv.len())
+        .map(|v| embed::dot(qv, v))
+        .fold(0.0, f32::max)
 }
 
 impl NsIndex {
@@ -1209,6 +1242,15 @@ impl Engine {
         if self.params.glossary { glossary::expand(text) } else { text.to_string() }
     }
 
+    /// The text the reranker reads for a memory: glossary hints without
+    /// peers. A question asking for an attribute (`asked`) is answered by a
+    /// value in the memory's own words, so for it the reranker reads only
+    /// those: "1Password is a password manager" does not tell who the
+    /// user's manager is.
+    fn rerank_text(&self, text: &str, asks: bool) -> String {
+        if self.params.glossary && !asks { glossary::expand_brief(text) } else { text.to_string() }
+    }
+
     /// Model id stored with each embedding; includes the glossary version, so
     /// changing either rebuilds stale vectors on load.
     fn embed_tag(&self) -> Option<String> {
@@ -1496,7 +1538,7 @@ impl Engine {
             let owned: Vec<String> = cands[..n]
                 .iter()
                 .filter_map(|c| self.doc(c.id))
-                .map(|d| self.index_text(&d.mem.text))
+                .map(|d| self.rerank_text(&d.mem.text, q.asked.is_some()))
                 .collect();
             let texts: Vec<&str> = owned.iter().map(String::as_str).collect();
             let logits = r.score(query, &texts)?;
@@ -1624,13 +1666,14 @@ impl Engine {
         if s == Scorer::Rerank {
             let mut pairs: Vec<(usize, usize, String)> = Vec::new();
             for (qi, cands) in found.iter_mut().enumerate() {
+                let asks = asked::asked(&queries[qi]).is_some();
                 cands.sort_by(|a, b| first_stage(&p, b).total_cmp(&first_stage(&p, a)));
                 for (ci, c) in cands.iter().enumerate().take(per) {
                     if first_stage(&p, c) < p.skip_rerank_below {
                         break;
                     }
                     if let Some(d) = self.doc(c.id) {
-                        pairs.push((qi, ci, self.index_text(&d.mem.text)));
+                        pairs.push((qi, ci, self.rerank_text(&d.mem.text, asks)));
                     }
                 }
             }
@@ -2661,8 +2704,12 @@ fn score_with(
             };
             let weakest = align.iter().copied().reduce(f32::min).unwrap_or(0.0);
             let named = align.iter().zip(&q.named).filter(|(_, n)| **n).map(|(a, _)| *a).collect();
-            let has_asked =
-                q.asked.as_ref().map(|(j, a)| align[*j] >= ASKED_MIN || asked::holds(a, &doc.mem.text));
+            // Only the memory's own words count, not its glossary hints.
+            let has_asked = q.asked.as_ref().map(|(j, a)| {
+                asked::holds(a, &doc.mem.text)
+                    || align[*j] >= ASKED_MIN
+                        && own_align(idx, q, *j, qterms[*j], &doc.mem, words) >= ASKED_MIN
+            });
             let bm25 = bm25.get(i);
             Candidate {
                 id: doc.mem.id,
@@ -3559,6 +3606,19 @@ mod tests {
         assert!(e.recall(&["d"], "Who is Miso's vet?", 3).unwrap().is_empty());
         e.params.asked_check = false;
         assert!(!e.recall(&["d"], "Who is Miso's vet?", 3).unwrap().is_empty());
+    }
+
+    #[test]
+    fn glossary_hints_do_not_hold_an_attribute() {
+        // The hint says 1Password is "a password manager"; the memory names
+        // no password, so it can't answer a question asking for one.
+        let mut e = eng();
+        e.params.tau_lex = 0.0;
+        e.remember("d", "Developer keeps API credentials in 1Password", None, &[], None).unwrap();
+        assert!(e.recall(&["d"], "1password", 3).unwrap().len() == 1);
+        assert!(e.recall(&["d"], "What is my bank password?", 3).unwrap().is_empty());
+        e.params.asked_check = false;
+        assert!(!e.recall(&["d"], "What is my bank password?", 3).unwrap().is_empty());
     }
 
     #[test]

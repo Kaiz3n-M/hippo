@@ -81,37 +81,43 @@ at least 90% of off-topic queries. Every scorer gets the same goal.
 
 ### Results on our dataset
 
-Test half, from `hippo bench eval/dataset.json --sweep` (v0.4.0; near-miss
-silence re-measured with the [attribute
-check](how-it-works.md#the-attribute-check), which changed nothing else). The
-hippo row uses the shipped defaults (threshold -5.6); the other rows are tuned
-by the sweep.
+Test half, from `hippo bench eval/dataset.json --sweep` (unreleased: the
+rewritten [glossary](how-it-works.md#the-glossary) and the [attribute
+check](how-it-works.md#the-attribute-check)). The hippo row uses the shipped
+defaults (threshold -5.6); the other rows are tuned by the sweep.
 
 | scorer | answered | off-topic silent | near-miss silent | zero-overlap hit@3 | recall p50 |
 |---|---:|---:|---:|---:|---:|
-| **hippo (default)**: hybrid + rerank | **80%** | 93% | 51% | **40%** | ~40 ms |
-| hippo, `HIPPO_NO_RERANK=1`: hybrid only | 72% | 100% | 59% | 23% | < 1 ms |
-| baseline: keywords only (BM25 coverage) | 67% | 100% | 65% | 11% | < 1 ms |
-| baseline: sentence embeddings only | 63% | 100% | 30% | 17% | < 1 ms |
+| **hippo (default)**: hybrid + rerank | **82%** | 93% | 51% | **43%** | ~34 ms |
+| hippo, `HIPPO_NO_RERANK=1`: hybrid only | 73% | 100% | 57% | 29% | < 1 ms |
+| baseline: keywords only (BM25 coverage) | 68% | 100% | 65% | 11% | < 1 ms |
+| baseline: sentence embeddings only | 64% | 100% | 32% | 17% | < 1 ms |
+
+With 0.6.1's glossary the hippo row read 80%, 93%, 51%, 40% and 30 ms (same
+machine, same load, interleaved).
 
 Latency is the in-process p50 of one `recall` on these short facts, without
-process start-up, on an Apple M3 Pro under light load. The reranker reads
-the glossary's hints with each memory, which is most of the 18 ms added
-since 0.6.1. Without the reranker, p50 was 0.2 ms on a quiet machine and
-0.5 ms on a busy one. The hooks run a fresh process each time and take
-longer (see [agents.md](agents.md#latency)).
+process start-up, on an Apple M3 Pro under load (load average 6 to 18).
+Without the reranker, p50 was 0.2 ms on a quiet machine and 0.5 ms on a busy
+one. The hooks run a fresh process each time and take longer (see
+[agents.md](agents.md#latency)).
 
 Without the attribute check (`--no-attribute-check`), near-miss silence on
-the test half is 8%, 27% and 35% in the first three rows.
+the test half was 8%, 27% and 35% in the first three rows (with 0.6.1's
+glossary).
 
-**All 368 questions, shipped defaults** (`hippo bench`): answered 82%,
-delivered 82%, in 1.5 memories (about 32 tokens) per reply. Off-topic silent
-93%, near-miss silent 55% (14% without the attribute check), zero-overlap
-hit@3 42% (73% with abstention turned off).
+**All 368 questions, shipped defaults** (`hippo bench`): answered 85%,
+delivered 85% (224 of 265), in 1.5 memories (about 32 tokens) per reply.
+Off-topic silent 93%, near-miss silent 56% (14% without the attribute
+check), zero-overlap hit@3 51% (77% with abstention turned off). With
+0.6.1's glossary: answered 82%, delivered 82% (218), near-miss silent 55%,
+zero-overlap 42% (73%). Most of the zero-overlap gain is on the
+even-numbered half, whose questions were looked at while the glossary was
+rewritten; the odd-numbered (test) half goes from 40% to 43%.
 
 **`--name-check`** (off by default) changes none of the test-half figures
 above. On all 368 questions it raises off-topic silence from 93% to 97% and
-near-miss silence from 55% to 56%, with delivered unchanged at 82%.
+near-miss silence from 56% to 58%, and delivered goes from 85% to 84%.
 
 Run `hippo bench --sweep` for the per-kind tables of every scorer, and
 `hippo bench` for the shipped defaults on all questions.
@@ -156,7 +162,7 @@ saved with its session's date and each question is asked as of its own date.
 
 | scorer | any@1 | any@5 | any@10 | all@5 | all@10 | NDCG@10 |
 |---|---:|---:|---:|---:|---:|---:|
-| **hippo (default)**: hybrid + rerank | **0.726** | **0.957** | **0.974** | **0.802** | **0.885** | **0.835** |
+| **hippo (default)**: hybrid + rerank | **0.730** | **0.957** | **0.974** | **0.804** | **0.885** | **0.836** |
 | hippo, without time handling | 0.721 | 0.952 | 0.969 | 0.797 | 0.878 | 0.826 |
 | hippo: hybrid only | 0.654 | 0.947 | 0.971 | 0.737 | 0.854 | 0.785 |
 | baseline: sentence embeddings (potion-base-8M) | 0.613 | 0.919 | 0.950 | 0.678 | 0.814 | 0.742 |
@@ -499,7 +505,7 @@ LongMemEval, these are retrieval figures, not QA accuracy.
 
 | ranking, no abstention, 1,536 answerable questions | any@1 | any@5 | any@10 | all@10 | NDCG@10 |
 |---|---:|---:|---:|---:|---:|
-| **hippo: hybrid + cross-encoder rerank** | **0.520** | **0.742** | **0.784** | **0.651** | **0.613** |
+| **hippo: hybrid + cross-encoder rerank** | **0.518** | **0.742** | **0.784** | **0.652** | **0.613** |
 | hippo: hybrid, no reranker | 0.410 | 0.682 | 0.761 | 0.619 | 0.543 |
 | baseline: BM25 | 0.342 | 0.589 | 0.673 | 0.551 | 0.471 |
 | baseline: sentence embeddings only | 0.204 | 0.398 | 0.501 | 0.395 | 0.309 |
@@ -552,29 +558,32 @@ agents that saw neither hippo's code nor the glossary:
 - `eval/heldout_dataset.json` (112 memories, 205 questions, other tools and
   domains) was written after the 0.4 glossary was finished and is the fair
   measurement. It was not looked at while the glossary was rewritten (after
-  0.6.1); the rewritten glossary was run on it once.
+  0.6.1). Summary figures were read twice: once for the first version of the
+  rewrite, and once for the version shipped, after it was combined with the
+  attribute check (the changes in between were chosen on the other sets).
 
-| held-out set, `hippo bench` | without glossary (0.4.0) | 0.6.1 glossary | rewritten glossary |
-|---|---:|---:|---:|
-| category questions answered (top 3) | 11% | 25% | **40%** |
-| answer delivered, all answerable questions | 54% | 61% | **70%** |
-| keyword and paraphrase questions answered | 100% / 91% | 100% / 91% | 100% / 94% |
-| silent on off-topic questions | 100% | 100% | 100% |
-| silent on near misses | 43% | 40% | 37% |
-| recall p50 | | 27 ms | 47 ms |
+| held-out set, `hippo bench` | without glossary (0.4.0) | 0.6.1 glossary | 0.6.1 glossary + attribute check | rewritten glossary + attribute check |
+|---|---:|---:|---:|---:|
+| category questions answered (top 3) | 11% | 25% | 25% | **38%** |
+| answer delivered, all answerable questions | 54% | 61% (82 of 135) | 61% (82) | **69% (93)** |
+| keyword and paraphrase questions answered | 100% / 91% | 100% / 91% | 100% / 91% | 100% / 94% |
+| silent on off-topic questions | 100% | 100% | 100% | 100% |
+| silent on near misses | 43% | 40% | 51% | **54%** |
 
 The rewrite turned each hint into a sentence the reranker reads well, named
 two peers of the tool, worded categories as questions ask for them, and grew
-the table from 870 to 3,300 tools (57% of the held-out memories now get a
-hint, against 38%). Still, 60% of held-out category questions don't get
-their answer in the top 3. The cost is one more near miss answered of 35
-(on `eval/dev_dataset.json`, 3 of 25): a fluent "X is a password manager"
-also makes "what's my manager's name?" look answerable. On our original
-dataset and on LoCoMo's adversarial questions, near-miss silence is
-unchanged.
+the table from 870 to 3,300 tools (54% of the held-out memories now get a
+hint, against 38%). Still, 62% of held-out category questions don't get
+their answer in the top 3. The first version of the rewrite answered 40% of
+them, but showed the reranker the whole hint for every question, and so
+answered one more near miss of 35 ("X is a password manager" made "what's my
+manager's name?" look answerable). The shipped version keeps hints away
+from the reranker and from the attribute check when a question asks for an
+attribute.
 
 On the set used to write it (`eval/dev_dataset.json`), category questions
-answered go from 58% to 88% and delivered from 75% to 85%.
+answered go from 58% to 84%, delivered from 75% to 85% (113 → 127 of 150),
+and near-miss silence from 44% to 48%.
 
 With the 0.6.1 glossary, `--name-check` took silence on near misses from 40% to 43% with no
 answer lost; this set was consulted while designing the check, so take that as
@@ -584,10 +593,11 @@ looked at while writing its rules.
 
 On our original dataset (all 368 questions), the 0.6.1 glossary raised
 delivered from 80% to 82% and zero-overlap hit@3 from 34% to 42%; the
-rewritten one takes them to 85% and 52%, with off-topic silence unchanged at
-93%. LongMemEval and LoCoMo are unchanged (383 of 419 and 1,084 of 1,536
-delivered, before and after): chat history is mostly not about software
-tools, and only 1 to 4% of its messages get a hint.
+rewritten one takes them to 85% and 51%, with off-topic silence unchanged at
+93%. LongMemEval (383 of 419 delivered) and LoCoMo (1,084 of 1,536) are
+unchanged; LongMemEval with its 30 abstention questions delivers 429 of 470
+against 430. Chat history is mostly not about software tools, and only 1 to
+4% of its messages get a hint.
 
 ## Coding-agent outcomes
 

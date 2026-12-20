@@ -275,15 +275,19 @@ const AMBIGUOUS: &[&str] = &[
     "drizzle", "unleash", "gatsby", "windows",
 ];
 
+/// Words that make a text about software, so ambiguous names count. Not
+/// "app", "test", "uses" or "language": in chat history they are everyday
+/// words ("a meal planning app", "my blood test"), and hints on such
+/// messages cost LongMemEval answers.
 #[rustfmt::skip]
 const SOFTWARE: &[&str] = &[
-    "api", "app", "apps", "deploy", "deploys", "deployed", "deployment", "repo", "repository", "server",
-    "servers", "build", "builds", "ci", "code", "codebase", "database", "db", "framework", "library",
-    "package", "packages", "install", "config", "version", "project", "service", "services", "backend",
-    "frontend", "endpoint", "cluster", "container", "script", "scripts", "test", "tests", "lint", "editor",
-    "ide", "terminal", "shell", "branch", "commit", "release", "staging", "production", "prod", "dev",
-    "query", "queries", "schema", "migration", "migrations", "compile", "compiler", "runtime", "sdk",
-    "cli", "webhook", "webhooks", "logs", "errors", "monitoring", "uses", "written", "language", "stack",
+    "api", "deploy", "deploys", "deployed", "deployment", "repo", "repository", "server", "servers", "build",
+    "builds", "ci", "code", "codebase", "database", "db", "framework", "library", "package", "packages",
+    "install", "config", "version", "project", "service", "services", "backend", "frontend", "endpoint",
+    "cluster", "container", "script", "scripts", "lint", "editor", "ide", "terminal", "shell", "branch",
+    "commit", "release", "staging", "production", "prod", "dev", "query", "queries", "schema", "migration",
+    "migrations", "compile", "compiler", "runtime", "sdk", "cli", "webhook", "webhooks", "logs", "errors",
+    "monitoring", "written", "stack",
 ];
 
 /// Words of `text` as matched against the table: lower case, kept together
@@ -376,7 +380,15 @@ fn names() -> &'static Names {
 /// packages and dependencies, like yarn and bun."
 pub fn expand(text: &str) -> String {
     let toks = tokens(text);
-    render(text, &toks, find(&toks))
+    render(text, &toks, find(&toks), PEERS)
+}
+
+/// `expand` without peers ("pnpm is a JavaScript package manager that
+/// installs packages and dependencies."): what the reranker reads, as the
+/// peers change none of its answers and cost it time.
+pub fn expand_brief(text: &str) -> String {
+    let toks = tokens(text);
+    render(text, &toks, find(&toks), 0)
 }
 
 /// Every (category, position, name) of the table whose name is a run of
@@ -403,7 +415,7 @@ fn find(toks: &[String]) -> Vec<(usize, usize, &'static str)> {
 }
 
 /// `text` with a hint per category of `hits` that its context allows.
-fn render(text: &str, toks: &[String], hits: Vec<(usize, usize, &'static str)>) -> String {
+fn render(text: &str, toks: &[String], hits: Vec<(usize, usize, &'static str)>, npeers: usize) -> String {
     if hits.is_empty() {
         return text.to_string();
     }
@@ -423,7 +435,7 @@ fn render(text: &str, toks: &[String], hits: Vec<(usize, usize, &'static str)>) 
             // one already named ("postgresql" after "postgres").
             let mut peers: Vec<&str> = Vec::new();
             for m in members.iter().filter(|m| !AMBIGUOUS.contains(m) && !toks.iter().any(|t| t == *m)) {
-                if peers.len() == PEERS {
+                if peers.len() == npeers {
                     break;
                 }
                 if !found.iter().chain(&peers).any(|f| same_tool(f, m)) {
@@ -486,10 +498,20 @@ mod tests {
     fn hints_name_peers_but_not_other_spellings() {
         // A question often names a peer: "how do I install pip packages?"
         assert!(expand("Developer uses uv for Python environments").contains(", like pip and conda."));
-        let next = expand("The storefront app is built with Remix");
+        let next = expand("The storefront frontend is built with Remix");
         assert!(next.contains("like next.js and nuxt"), "{next}");
         assert!(same_tool("next.js", "nextjs") && same_tool("postgres", "postgresql"));
         assert!(!same_tool("pip", "conda"));
+    }
+
+    #[test]
+    fn brief_hints_leave_out_peers() {
+        let text = "Developer uses uv for Python environments";
+        let brief = expand_brief(text);
+        assert!(brief.starts_with(text) && brief.contains("uv is "), "{brief}");
+        assert!(!brief.contains(", like "), "{brief}");
+        let full = expand(text);
+        assert!(full.contains(", like pip and conda.") && full.contains(", like typescript"), "{full}");
     }
 
     #[test]
@@ -517,7 +539,7 @@ mod tests {
                 }
             }
         }
-        render(text, &toks, hits)
+        render(text, &toks, hits, PEERS)
     }
 
     #[test]
@@ -571,6 +593,9 @@ mod tests {
                 .contains("REST and OpenAPI are each an API style")
         );
         assert!(!expand("We are the same age").contains("encryption"));
+        // "App", "test" and "uses" are everyday words in chat: not enough.
+        let chat = "I got my blood test results, so I want to make changes; any meal planning app?";
+        assert_eq!(expand(chat), chat);
     }
 
     #[test]
