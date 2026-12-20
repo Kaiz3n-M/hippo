@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
 
 - **Memories that expire.** `remember(…, expires: "session" | "7d" | "2026-12-31")`
   and `hippo remember --expires 7d`. An expired memory is never recalled,
