@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
 
 - **Silent on many more near misses.** A question that asks for an attribute
   of something stored ("who is Miso's vet?", "what's the staging database
