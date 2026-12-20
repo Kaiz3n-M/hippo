@@ -95,9 +95,11 @@ by the sweep.
 | baseline: sentence embeddings only | 63% | 100% | 30% | 17% | < 1 ms |
 
 Latency is the in-process p50 of one `recall` on these short facts, without
-process start-up. The ~40 ms is from a quiet machine; without the reranker,
-p50 was 0.2 ms on a quiet machine and 0.5 ms on a busy one. The hooks run a
-fresh process each time and take longer (see [agents.md](agents.md#latency)).
+process start-up, on an Apple M3 Pro under light load. The reranker reads
+the glossary's hints with each memory, which is most of the 18 ms added
+since 0.6.1. Without the reranker, p50 was 0.2 ms on a quiet machine and
+0.5 ms on a busy one. The hooks run a fresh process each time and take
+longer (see [agents.md](agents.md#latency)).
 
 Without the attribute check (`--no-attribute-check`), near-miss silence on
 the test half is 8%, 27% and 35% in the first three rows.
@@ -154,7 +156,7 @@ saved with its session's date and each question is asked as of its own date.
 
 | scorer | any@1 | any@5 | any@10 | all@5 | all@10 | NDCG@10 |
 |---|---:|---:|---:|---:|---:|---:|
-| **hippo (default)**: hybrid + rerank | **0.728** | **0.957** | **0.974** | **0.804** | **0.885** | **0.835** |
+| **hippo (default)**: hybrid + rerank | **0.726** | **0.957** | **0.974** | **0.802** | **0.885** | **0.835** |
 | hippo, without time handling | 0.721 | 0.952 | 0.969 | 0.797 | 0.878 | 0.826 |
 | hippo: hybrid only | 0.654 | 0.947 | 0.971 | 0.737 | 0.854 | 0.785 |
 | baseline: sentence embeddings (potion-base-8M) | 0.613 | 0.919 | 0.950 | 0.678 | 0.814 | 0.742 |
@@ -548,31 +550,44 @@ agents that saw neither hippo's code nor the glossary:
 - `eval/dev_dataset.json` (91 memories, 200 questions) was used to grow the
   glossary, so its numbers are not a fair test.
 - `eval/heldout_dataset.json` (112 memories, 205 questions, other tools and
-  domains) was written after the glossary was finished and is the fair
-  measurement:
+  domains) was written after the 0.4 glossary was finished and is the fair
+  measurement. It was not looked at while the glossary was rewritten (after
+  0.6.1); the rewritten glossary was run on it once.
 
-| held-out set, `hippo bench` (v0.4.0) | without glossary | with glossary |
-|---|---:|---:|
-| category questions answered (top 3) | 11% | **25%** |
-| answer delivered, all answerable questions | 54% | **61%** |
-| keyword and paraphrase questions answered | 100% / 91% | 100% / 91% |
-| silent on off-topic questions | 100% | 100% |
-| silent on near misses | 43% | 40% |
+| held-out set, `hippo bench` | without glossary (0.4.0) | 0.6.1 glossary | rewritten glossary |
+|---|---:|---:|---:|
+| category questions answered (top 3) | 11% | 25% | **40%** |
+| answer delivered, all answerable questions | 54% | 61% | **70%** |
+| keyword and paraphrase questions answered | 100% / 91% | 100% / 91% | 100% / 94% |
+| silent on off-topic questions | 100% | 100% | 100% |
+| silent on near misses | 43% | 40% | 37% |
+| recall p50 | | 27 ms | 47 ms |
 
-So the glossary helps, but 75% of held-out category questions still don't get
-their answer in the top 3: tools outside the glossary get no help, and for some
-inside it the reranker scores the pair just under the threshold.
+The rewrite turned each hint into a sentence the reranker reads well, named
+two peers of the tool, worded categories as questions ask for them, and grew
+the table from 870 to 3,300 tools (57% of the held-out memories now get a
+hint, against 38%). Still, 60% of held-out category questions don't get
+their answer in the top 3. The cost is one more near miss answered of 35
+(on `eval/dev_dataset.json`, 3 of 25): a fluent "X is a password manager"
+also makes "what's my manager's name?" look answerable. On our original
+dataset and on LoCoMo's adversarial questions, near-miss silence is
+unchanged.
 
-With `--name-check`, silence on near misses goes from 40% to 43% with no
+On the set used to write it (`eval/dev_dataset.json`), category questions
+answered go from 58% to 88% and delivered from 75% to 85%.
+
+With the 0.6.1 glossary, `--name-check` took silence on near misses from 40% to 43% with no
 answer lost; this set was consulted while designing the check, so take that as
 indicative. The [attribute check](how-it-works.md#the-attribute-check) takes
 it from 40% to 51%, also with no answer lost (61% delivered); this set too was
 looked at while writing its rules.
 
-On our original dataset (all 368 questions), the glossary raises delivered
-from 80% to 82% and zero-overlap hit@3 from 34% to 42%, with off-topic silence
-unchanged at 93%. LongMemEval is unchanged (92% delivered): its chat history is
-mostly not about software tools.
+On our original dataset (all 368 questions), the 0.6.1 glossary raised
+delivered from 80% to 82% and zero-overlap hit@3 from 34% to 42%; the
+rewritten one takes them to 85% and 52%, with off-topic silence unchanged at
+93%. LongMemEval and LoCoMo are unchanged (383 of 419 and 1,084 of 1,536
+delivered, before and after): chat history is mostly not about software
+tools, and only 1 to 4% of its messages get a hint.
 
 ## Coding-agent outcomes
 

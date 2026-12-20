@@ -21,6 +21,29 @@
 - `hippo bench` prints exact counts next to delivered and silence
   percentages, and `HIPPO_BENCH_ASKED=1` lists the questions the attribute
   check silences.
+- **Category questions: a rewritten glossary.** On the held-out developer set
+  (`eval/heldout_dataset.json`, not looked at during the work, run once),
+  questions that name a kind of tool instead of the tool ("which package
+  manager should I use?") get their answer in the top 3 for 40%, against 25%,
+  and `recall` delivers the answer for 70% of answerable questions, against
+  61%. On our dataset, zero-overlap questions get theirs for 52%, against 42%
+  (43% against 40% on the test half), and delivered goes from 82% to 85%.
+  - Each hint is now a sentence ("npm and pnpm are each a JavaScript package
+    manager that installs packages and dependencies, like yarn and bun."),
+    which the reranker scores far better than a list of tags.
+  - It names two well-known peers, since questions often name one ("how do I
+    install pip packages?" for a memory about uv).
+  - Categories say what the tool is for in the words a question uses, and
+    the table grew from about 870 tools in 119 categories to about 3,300 in
+    210 (ORMs, test runners, HTTP clients, auth providers, queues, VPNs,
+    profilers, fonts, keyboards…). Plain English words ("close", "fresh",
+    "relay") are left out; names with underscores ("serde_json",
+    "factory_bot"), which could never match, now do.
+  - Costs: one more held-out near miss answered of 35 (silence 40% → 37%;
+    unchanged on our dataset and LoCoMo), about 10 more hint tokens per
+    short memory, and recall on short facts takes about 47 ms instead of
+    29 ms. LongMemEval and LoCoMo delivered are unchanged.
+  - Stored embeddings are rebuilt once on first load (glossary version 3).
 
 ## 0.6.1
 

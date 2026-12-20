@@ -134,19 +134,44 @@ searches the project namespace and `global` together.
 
 ## The glossary
 
-About 870 well-known developer tools in 119 categories ("pnpm" is a JavaScript
-package manager, "Sentry" is error tracking). When a memory names one, a short
-plain sentence saying what it is goes into what is indexed, embedded and shown
-to the reranker, never into what is returned. LongMemEval's authors fill the
-same gap by having an LLM write extra facts for every memory; this is a lookup
-table. Names that are also everyday words ("rust", "age", "linear") only count
-when the sentence is about software.
+About 3,300 well-known developer tools in 210 categories ("pnpm" is a
+JavaScript package manager, "Sentry" is an error tracking service). When a
+memory names one, a sentence saying what it is goes into what is indexed,
+embedded and shown to the reranker, never into what is returned:
 
-It helps, but only partly: on a held-out set, category questions answered go
-from 11% to 25%. See
+> User prefers pnpm over npm. npm and pnpm are each a JavaScript package
+> manager that installs packages and dependencies, like yarn and bun.
+
+LongMemEval's authors fill the same gap by having an LLM write extra facts
+for every memory; this is a lookup table. Names that are also everyday words
+("rust", "age", "linear") only count when the sentence is about software, and
+names that are plain English words ("close", "fresh", "relay") are left out.
+
+Three things matter, measured on `eval/dev_dataset.json` (category questions
+answered: 58% with the 0.6 glossary):
+
+- **A sentence, not a list of tags.** The reranker was trained on natural
+  text: "Kafka is a message queue and event streaming platform" scores
+  "what streaming platform feeds the pipeline?" about 4 points higher than
+  "kafka is message queue, event streaming, background jobs". Rewriting the
+  119 categories this way: 64%.
+- **Two well-known peers.** A question often names another tool of the kind
+  ("how do I install pip packages?" for a memory about uv), so the sentence
+  ends "like pip and conda". Other spellings of a name already given
+  ("postgresql" after "postgres") are skipped: 70%.
+- **The words people ask with.** Categories say what the tool is for in the
+  words of a question ("a dataframe library for tabular data processing", "an
+  ORM, an object-relational mapper"), and the table grew from 870 to 3,300
+  names: 88% on this set, which was used to write them. On the held-out set
+  it goes from 25% to 40%.
+
+The hints cost about 10 more tokens per agent-written memory than in 0.6
+(18 against 9 on our dataset), and about 1 per chat message on LongMemEval;
+the reranker reads them, so recall on short facts takes a little longer. See
 [benchmarks.md](benchmarks.md#questions-that-name-a-category-not-the-tool).
 Turn it off with `--no-glossary`; existing memories are re-embedded once, the
-next time they are loaded with a different setting.
+next time they are loaded with a different setting (and once after upgrading,
+since the hints changed).
 
 ## The attribute check
 
@@ -599,8 +624,8 @@ the same goal, so the comparison is fair.
 
 "Answered" means the answer is in the top 3 once the threshold lets the question
 through. `hippo bench` also checks what `recall` actually returns. With the
-shipped defaults on all 368 questions, it delivers the answer for **82%** of
-answerable questions, in **1.8 memories (about 39 tokens)** per reply on average.
+shipped defaults on all 368 questions, it delivers the answer for **85%** of
+answerable questions, in **1.7 memories (about 36 tokens)** per reply on average.
 The hippo row uses the shipped defaults; the others are tuned by the sweep.
 `--name-check` changes none of these test-half figures. Near-miss silence
 for hippo was 8% before the [attribute check](#the-attribute-check); the
@@ -649,6 +674,31 @@ delivered (of 1,536) and LongMemEval_S delivered (of 419). Before the check:
   already catch more cheaply. **Nor a "related, may not answer" label**
   instead of silence for these questions: once the check is this precise
   (no answer lost on our sets), silence costs the agent nothing.
+
+Measured while rewriting the [glossary](#the-glossary) after 0.6.1, on
+`eval/dev_dataset.json` and our dataset (all 368 questions), with LoCoMo and
+LongMemEval as the check that chat history doesn't suffer:
+- **Everyday hints**, the same idea for personal facts: about 800 names in
+  26 kinds (car brands, pets and breeds, instruments, jobs, relatives,
+  sports, dishes, drinks, cities, devices…), so "User drives a Volkswagen
+  Golf" carries "Volkswagen is a car brand; a car, a vehicle". On our
+  dataset, delivered 225 → 229 of 265 and off-topic silence 93% → 97%, but
+  zero-overlap answers didn't move (52% either way, once the developer
+  glossary was rewritten), and LoCoMo lost evidence: delivered 1,084 → 1,069
+  of 1,536, any@5 0.742 → 0.729. Its chats mention dogs, kids and yoga in
+  passing, and the same hint on hundreds of turns blurs them. Only on
+  memories of at most 20 words: 1,079; at most 15: 1,077; shown only to the
+  reranker: 1,076; only indexed and embedded: 1,078.
+- **Expansion from the embedding model's vocabulary** (the nearest words to a
+  memory's rare words): tool names are split into word pieces whose
+  neighbours mean nothing ("kafka" → "ka", "k"; "sentry" → "sent", "send"),
+  and common nouns get associations, not kinds ("volkswagen" → "germany",
+  "gmbh"). Not built.
+- **Hints shown only to the reranker,** not indexed or embedded: category
+  questions answered on the dev set 88% → 72%, delivered on our dataset 86% →
+  83% (measured with the everyday hints on).
+- **Peers only for the reranker,** the index getting the sentence without
+  them: the same answers on both sets, so one text serves both.
 
 Measured with v0.4.2: other models. Each was tuned with `bench --sweep` on
 the dev half of our dataset (threshold and first-stage weight, the same goal
