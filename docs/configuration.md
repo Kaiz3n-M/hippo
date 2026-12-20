@@ -19,6 +19,7 @@ flag. Flags win over variables.
 | `HIPPO_TOKEN` / `serve --token` | none | bearer token for `serve --http`; required on any address other than loopback |
 | `HIPPO_NO_GLOSSARY=1` / `--no-glossary` | off | don't add developer-tool hints to what is indexed (see [the glossary](how-it-works.md#the-glossary)) |
 | `HIPPO_NAME_CHECK=1` / `--name-check` | off | stay silent when the question names something no candidate memory mentions (see [the name check](how-it-works.md#the-name-check)) |
+| `HIPPO_NO_ATTRIBUTE_CHECK=1` / `--no-attribute-check` | off | answer even when the question asks for an attribute ("who is Miso's vet?", "which Terraform version?") that the best match neither names nor holds a value of (see [the attribute check](how-it-works.md#the-attribute-check)) |
 
 Agent config locations that `hippo setup` honours: `CODEX_HOME` (Codex),
 `COPILOT_HOME` (Copilot CLI) and `XDG_CONFIG_HOME` (Zed); on Windows also

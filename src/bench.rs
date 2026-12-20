@@ -573,6 +573,24 @@ pub fn run(
         let expected = q.expected.iter().filter_map(|e| ids.get(e).copied()).collect();
         prepared.push(Prepared { q: q.q.clone(), kind: q.kind.clone(), expected, cands, hints });
     }
+    if std::env::var_os("HIPPO_BENCH_ASKED").is_some() {
+        // Dev aid: every question the attribute check silences, with its best match.
+        let p = engine.params;
+        for pq in &prepared {
+            let r = ranked_with(&p, engine.scorer(), &pq.hints, &pq.cands);
+            if let Some((sc, c)) = r.first().filter(|(_, c)| c.has_asked == Some(false)) {
+                let got = r.iter().take(3).any(|(_, c)| pq.expected.contains(&c.id));
+                let text: String = texts.get(&c.id).map_or("", |t| t).chars().take(100).collect();
+                println!(
+                    "ASKED [{}] {} {sc:.1} | {} => {}",
+                    pq.kind,
+                    if got { "HIT" } else { "-" },
+                    pq.q,
+                    text
+                );
+            }
+        }
+    }
     if let Ok(out) = std::env::var("HIPPO_BENCH_CANDS") {
         return dump_cands(&engine, &data, &prepared, &ids, &out);
     }
@@ -724,10 +742,10 @@ pub fn run(
         println!("| {k} | {n} | {} | {} |", pct(*some, *n), pct(*every, *n));
     }
     for (k, (n, quiet)) in &silence {
-        println!("recall says `no memory` on {} of {n} {k} questions", pct(*quiet, *n));
+        println!("recall says `no memory` on {} of {n} {k} questions ({quiet})", pct(*quiet, *n));
     }
     println!(
-        "\nwhat recall actually returns: answer delivered for {:.0}% of answerable queries, {:.1} memories per reply",
+        "\nwhat recall actually returns: answer delivered for {:.0}% of answerable queries ({delivered} of {answerable}), {:.1} memories per reply",
         100.0 * delivered as f32 / answerable.max(1) as f32,
         n_hits as f32 / data.queries.len().max(1) as f32
     );

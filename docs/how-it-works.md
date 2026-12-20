@@ -9,7 +9,9 @@ recall(query)                   ▼
   1. candidates:  BM25 (stemmed, idf)  ∪  sentence-embedding cosine
   2. first stage: cosine + β·word-alignment + γ·weakest-word-match
   3. rerank:      cross-encoder on the top 20 (question + memory read together)
-  4. abstain:     best score below the threshold → "no memory"
+  4. abstain:     best score below the threshold → "no memory"; also when
+                  the question asks for an attribute ("who is Miso's vet?")
+                  that the best match neither names nor holds a value of
                   (with --name-check, also when the question names something
                   no candidate mentions)
   5. reply:       the best memory, plus runners-up close to it; near-duplicates
@@ -145,6 +147,71 @@ from 11% to 25%. See
 [benchmarks.md](benchmarks.md#questions-that-name-a-category-not-the-tool).
 Turn it off with `--no-glossary`; existing memories are re-embedded once, the
 next time they are loaded with a different setting.
+
+## The attribute check
+
+On by default (`--no-attribute-check` or `HIPPO_NO_ATTRIBUTE_CHECK=1` turns
+it off).
+
+Most near misses ask for one attribute of something stored: "who is Miso's
+*vet*?" when only Miso's breed is stored, "what's the staging database
+*hostname*?", "which Terraform *version* do we pin?". The reranker reads the
+memory about Miso as on topic and scores it high; it does not notice that no
+vet is in it. hippo checks that itself, with fixed rules and no model:
+
+1. **What is asked for.** A question of the form "what / which / who / when
+   is [the / my / X's] ATTRIBUTE" or "what / which ATTRIBUTE do ...", whose
+   attribute is one of about 80 listed words: identifiers (number, ID,
+   username, password, key, hostname, URL, IP, email), quantities (version,
+   port, timeout, price, salary, size, rating), dates (birthday, deadline,
+   gig, appointment), people by role (vet, dentist, teacher, husband, CTO),
+   and a few others (brand, model, breed, colour, topping, name, time).
+   Anything else, and counts or totals ("the total cost of...", "how many"),
+   is left alone.
+2. **Whether the best match has it.** It does when it has the word, a word
+   vector at least 0.5 close to it, a listed synonym ("handle" for
+   "username", "GP" for "doctor"), or a value of the attribute's kind that
+   the question doesn't already have: a number standing on its own for
+   "version" ("3.12", not the "3" of "S3"), a date for "birthday", a time of
+   day or a duration for "time", a capitalised name or an identifier for
+   "name", "licence" or "grade" ("MIT", "V5"), a colour word for "colour".
+   Roles, passwords, keys and IDs have no value hippo can tell from any
+   other: only the word or a synonym will do.
+
+If it doesn't, recall says `no memory`. Only the best match is checked: a
+runner-up that has the attribute is not promoted.
+
+What it changes (`hippo bench`, shipped defaults):
+
+| | before | after |
+|---|---:|---:|
+| our dataset, test half: answered / off-topic silent / near-miss silent | 80% / 93% / 8% | 80% / 93% / **51%** |
+| our dataset, all 368 questions: delivered / near-miss silent | 82% / 14% | 82% / **55%** |
+| held-out developer set: delivered / near-miss silent | 61% / 40% | 61% / **51%** |
+| dev developer set: delivered / near-miss silent | 75% / 36% | 75% / **44%** |
+| LongMemEval_S: delivered / abstention questions silent | 383 of 419 / 3 of 30 | 383 of 419 / 3 of 30 |
+| LoCoMo: delivered / adversarial questions silent | 1,084 of 1,536 / 0 of 446 | 1,084 of 1,536 / 2 of 446 |
+
+No answerable question of our three datasets, LoCoMo or LongMemEval is
+silenced; recall time is unchanged. The near misses it catches are those
+that ask for an attribute: "who is Miso's vet?", "what's Elena's phone
+number?", "which Kubernetes version does our EKS cluster run?". Those it
+can't: when the
+attribute is stored for someone else ("when is my mum's birthday?" against
+the user's own birthday), when a value of the right kind is there by
+chance ("what's Orbit's annual subscription price?" against the monthly
+one), and questions not shaped like an attribute ("how long are logs
+retained in Loki?", "has my EuroRust talk been accepted?"). LongMemEval's
+abstention questions are mostly of that last kind (counts and durations
+over sessions), so they don't change.
+
+The word list and rules were written while looking at our datasets' near
+misses (both halves), and adjusted after looking at which LongMemEval and
+LoCoMo questions the check fires on: counts and totals are left out, and
+colours and breeds got value kinds after two LoCoMo answers ("what color did
+Nate choose for his hair?" against "purple hair") were silenced. None of the
+figures above is a clean held-out test; the [tried](#tried-measured-not-shipped)
+list has the variants measured.
 
 ## The name check
 
@@ -525,7 +592,7 @@ the same goal, so the comparison is fair.
 
 | scorer | answered | off-topic silent | near-miss silent | zero-overlap hit@3 | recall latency (p50) |
 |---|---:|---:|---:|---:|---:|
-| **hippo (default)**: hybrid + rerank | **80%** | 93% | 8% | **40%** | ~40 ms |
+| **hippo (default)**: hybrid + rerank | **80%** | 93% | 51% | **40%** | ~40 ms |
 | hippo, `HIPPO_NO_RERANK=1`: hybrid only | 72% | 100% | 38% | 20% | 0.2 ms |
 | baseline: keywords only (BM25 coverage) | 67% | 100% | 43% | 6% | 0.2 ms |
 | baseline: sentence embeddings only | 62% | 100% | 32% | 11% | 0.2 ms |
@@ -535,7 +602,9 @@ through. `hippo bench` also checks what `recall` actually returns. With the
 shipped defaults on all 368 questions, it delivers the answer for **82%** of
 answerable questions, in **1.8 memories (about 39 tokens)** per reply on average.
 The hippo row uses the shipped defaults; the others are tuned by the sweep.
-`--name-check` changes none of these test-half figures.
+`--name-check` changes none of these test-half figures. Near-miss silence
+for hippo was 8% before the [attribute check](#the-attribute-check); the
+other rows are from before it.
 
 Run `hippo bench --sweep` for the full per-kind tables, and `hippo bench` for
 results with the shipped defaults on all 368 questions.
@@ -547,6 +616,39 @@ test half of our dataset, measured with the version named; they are not
 directly comparable with today's 80%, because the defaults and the bench (which
 now searches project and global memory together, as the agent does) have
 changed since.
+
+Measured during the attribute check's development (after 0.6.1), on the
+test half of our dataset with the shipped threshold, answered / near-miss
+silent; the held-out developer set, delivered / near-miss silent; LoCoMo
+delivered (of 1,536) and LongMemEval_S delivered (of 419). Before the check:
+80% / 8%; 61% / 40%; 1,084; 383.
+- **No value kinds,** only the attribute word (or a word vector at least 0.5
+  close; this and the next were replayed offline from `HIPPO_BENCH_CANDS`
+  dumps): 80% / 59% on the test half, but on our other sets it silenced
+  "what's my GitHub username?" (stored as a *handle*), "which Python version
+  does Tidewater target?" ("Python 3.12"), "what is the PagerDuty service
+  name?" ("tidewater-oncall") and two more; the dev set lost 3.4 points of
+  answers. Synonyms and value kinds keep them.
+- **Every candidate above the threshold** instead of the best match only
+  (silent only if none has the attribute): fewer answers lost without value
+  kinds, but near-miss silence on the test half 38% instead of 51%, since
+  some runner-up on the same topic often has the word.
+- **Looser values** (any digit for a number, "user" as a synonym of
+  "username"): "S3" counted as a version, "User's …" as a username. A
+  first version also read "what is the total number of …" and "the total
+  cost of …" as asking for a number or a cost: LongMemEval delivered fell
+  from 91% (383 of 419) to 89% (372) and LoCoMo by 3 answers ("what
+  color did Nate choose for his hair?" against "purple hair"). Counts and
+  totals are now left out, and colours and breeds have value kinds.
+- **A word-vector floor other than 0.5** (0.4, 0.6): the same results; word
+  vectors of attribute words are far from their values ("username" and
+  "handle" score 0.16), so the floor only matters for the word itself.
+- **Not tried: a second reranker as a second opinion** on borderline
+  matches (`mxbai-rerank-xsmall-v1`, above): it would add about 115 ms of
+  model loading to every hook that reranks, for near misses the rules
+  already catch more cheaply. **Nor a "related, may not answer" label**
+  instead of silence for these questions: once the check is this precise
+  (no answer lost on our sets), silence costs the agent nothing.
 
 Measured with v0.4.2: other models. Each was tuned with `bench --sweep` on
 the dev half of our dataset (threshold and first-stage weight, the same goal

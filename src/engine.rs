@@ -2,6 +2,7 @@
 //! namespace (BM25 + static embeddings) for recall, and a calibrated
 //! threshold so unknown questions come back empty instead of noisy.
 
+use crate::asked;
 use crate::embed::{self, Embedder};
 use crate::glossary;
 use crate::rerank::Reranker;
@@ -78,6 +79,10 @@ pub struct Params {
     /// ("Copilot", "AUR", "Spark") that no candidate memory matches better
     /// than this (verbatim is 1, word vectors below). 0 turns it off.
     pub name_min: f32,
+    /// Abstain when the question asks for an attribute ("who is Miso's
+    /// vet?") that the best match neither names nor holds a value of (see
+    /// `asked`).
+    pub asked_check: bool,
 }
 
 impl Default for Params {
@@ -104,6 +109,7 @@ impl Default for Params {
             skip_rerank_below: 0.72,
             glossary: true,
             name_min: 0.0,
+            asked_check: true,
         }
     }
 }
@@ -143,6 +149,10 @@ pub struct Candidate {
     /// How well this memory matches each word the question capitalises
     /// (names), in question order; empty when it has none.
     pub named: Vec<f32>,
+    /// When the question asks for an attribute (`asked`): whether this
+    /// memory has the attribute word, a close word, a synonym or a value of
+    /// its kind. None for other questions.
+    pub has_asked: Option<bool>,
     /// When the memory was saved (unix seconds).
     pub at: i64,
 }
@@ -250,7 +260,20 @@ pub fn gate_features(sorted: &[(f32, &Candidate)]) -> [f32; GATE_N] {
 
 /// Whether to stay silent, given candidates sorted best-first by score.
 pub fn abstains(p: &Params, s: Scorer, ranked: &[(f32, &Candidate)]) -> bool {
-    ranked.is_empty() || best_score(p, s, ranked) < threshold_for(p, s) || names_missing(p, s, ranked)
+    ranked.is_empty()
+        || best_score(p, s, ranked) < threshold_for(p, s)
+        || names_missing(p, s, ranked)
+        || asked_missing(p, ranked)
+}
+
+/// A word vector at least this close to the attribute a question asks for
+/// counts as naming it.
+pub const ASKED_MIN: f32 = 0.5;
+
+/// The question asks for an attribute the best match does not have (see
+/// `asked`): "who is Miso's vet?" against "User has a ginger cat named Miso".
+pub fn asked_missing(p: &Params, ranked: &[(f32, &Candidate)]) -> bool {
+    p.asked_check && ranked.first().is_some_and(|(_, c)| c.has_asked == Some(false))
 }
 
 /// The best candidate's own score, before time hints. Time reorders what is
@@ -1409,7 +1432,11 @@ impl Engine {
         };
         let named = names(text);
         let named = words.iter().map(|(w, _)| named.contains(w)).collect();
-        Query { words, emb, wvecs, named }
+        let asked = asked::asked(text).and_then(|a| {
+            let stem = text::stem(&a.word);
+            words.iter().position(|(_, s)| *s == stem).map(|j| (j, a))
+        });
+        Query { words, emb, wvecs, named, asked }
     }
 
     /// Load the indexes of `nss` now; returns how many live memories they hold.
@@ -1531,7 +1558,14 @@ impl Engine {
                 // Scored for the part, not the question: it ranks only through
                 // the hint, and never decides whether to answer.
                 let none = f32::NEG_INFINITY;
-                cands.push(Candidate { rr: None, cos: none, cov: none, named: vec![], ..best });
+                cands.push(Candidate {
+                    rr: None,
+                    cos: none,
+                    cov: none,
+                    named: vec![],
+                    has_asked: None,
+                    ..best
+                });
             }
         }
         Ok((cands, hints))
@@ -1707,7 +1741,7 @@ impl Engine {
         let Some(&(top, _)) = ranked.first() else {
             return Ok(vec![]);
         };
-        if best_score(&p, scorer, &ranked) < self.threshold() || names_missing(&p, scorer, &ranked) {
+        if abstains(&p, scorer, &ranked) {
             return Ok(vec![]);
         }
         let floor = if spread == Spread::Close { top - margin_for(&p, scorer) } else { f32::NEG_INFINITY };
@@ -1869,7 +1903,7 @@ impl Engine {
                 let named = names(&text);
                 let named = words.iter().map(|(w, _)| named.contains(w)).collect();
                 Prepared {
-                    q: Query { words, emb: vec![], wvecs: vec![], named },
+                    q: Query { words, emb: vec![], wvecs: vec![], named, asked: None },
                     text,
                     redacted,
                     indexed,
@@ -2488,6 +2522,8 @@ struct Query {
     wvecs: Vec<Vec<f32>>,
     /// Per word: whether the question capitalises it (see `names`).
     named: Vec<bool>,
+    /// The attribute the question asks for and its place in `words`.
+    asked: Option<(usize, asked::Asked)>,
 }
 
 /// Month and day names: capitalised, but a time, not a thing a memory names.
@@ -2625,6 +2661,8 @@ fn score_with(
             };
             let weakest = align.iter().copied().reduce(f32::min).unwrap_or(0.0);
             let named = align.iter().zip(&q.named).filter(|(_, n)| **n).map(|(a, _)| *a).collect();
+            let has_asked =
+                q.asked.as_ref().map(|(j, a)| align[*j] >= ASKED_MIN || asked::holds(a, &doc.mem.text));
             let bm25 = bm25.get(i);
             Candidate {
                 id: doc.mem.id,
@@ -2635,6 +2673,7 @@ fn score_with(
                 bm25,
                 rr: None,
                 named,
+                has_asked,
                 at: doc.mem.created_at,
             }
         })
@@ -3164,6 +3203,7 @@ mod tests {
                     bm25,
                     rr: None,
                     named,
+                    has_asked: None,
                     at: doc.mem.created_at,
                 }
             })
@@ -3502,6 +3542,23 @@ mod tests {
         let mut e = eng();
         e.remember("d", "User prefers oat milk in coffee", None, &[], None).unwrap();
         assert!(e.recall(&["d"], "what is the staging database password", 3).unwrap().is_empty());
+    }
+
+    #[test]
+    fn silent_when_the_attribute_asked_for_is_not_stored() {
+        let mut e = eng();
+        e.remember("d", "User has a ginger cat named Miso, adopted in 2021.", None, &[], None).unwrap();
+        e.remember("d", "Prod AWS account is lumen-prod; the API listens on port 8443.", None, &[], None)
+            .unwrap();
+        assert!(e.recall(&["d"], "Who is Miso's vet?", 3).unwrap().is_empty());
+        assert!(!e.recall(&["d"], "What is Miso's name?", 3).unwrap().is_empty());
+        assert!(e.recall(&["d"], "What's the AWS account ID for lumen-prod?", 3).unwrap().is_empty());
+        assert!(!e.recall(&["d"], "What port does the API listen on?", 3).unwrap().is_empty());
+        // Without the check, only the threshold decides (here: answer anything).
+        e.params.tau_lex = 0.0;
+        assert!(e.recall(&["d"], "Who is Miso's vet?", 3).unwrap().is_empty());
+        e.params.asked_check = false;
+        assert!(!e.recall(&["d"], "Who is Miso's vet?", 3).unwrap().is_empty());
     }
 
     #[test]

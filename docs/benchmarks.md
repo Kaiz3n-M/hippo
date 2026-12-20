@@ -38,7 +38,7 @@ with identical results.
   of Australia?"). hippo should stay silent.
 - **Near miss**: a question on a stored topic whose answer is not stored ("who
   is Miso's vet?" when only Miso's breed is stored). hippo should stay silent;
-  it often doesn't (see [Known limits](../README.md#known-limits)).
+  about half the time it doesn't (see [Known limits](../README.md#known-limits)).
 - **Zero-overlap**: a question that shares no content words with its answer
   ("what car do I own?" against "User drives a Tesla Model 3").
 - **hit@3**: the answer is among the first 3 results.
@@ -81,15 +81,17 @@ at least 90% of off-topic queries. Every scorer gets the same goal.
 
 ### Results on our dataset
 
-Test half, from `hippo bench eval/dataset.json --sweep` (v0.4.0). The hippo
-row uses the shipped defaults (threshold -5.6); the other rows are tuned by
-the sweep.
+Test half, from `hippo bench eval/dataset.json --sweep` (v0.4.0; near-miss
+silence re-measured with the [attribute
+check](how-it-works.md#the-attribute-check), which changed nothing else). The
+hippo row uses the shipped defaults (threshold -5.6); the other rows are tuned
+by the sweep.
 
 | scorer | answered | off-topic silent | near-miss silent | zero-overlap hit@3 | recall p50 |
 |---|---:|---:|---:|---:|---:|
-| **hippo (default)**: hybrid + rerank | **80%** | 93% | 8% | **40%** | ~40 ms |
-| hippo, `HIPPO_NO_RERANK=1`: hybrid only | 72% | 100% | 27% | 23% | < 1 ms |
-| baseline: keywords only (BM25 coverage) | 67% | 100% | 35% | 11% | < 1 ms |
+| **hippo (default)**: hybrid + rerank | **80%** | 93% | 51% | **40%** | ~40 ms |
+| hippo, `HIPPO_NO_RERANK=1`: hybrid only | 72% | 100% | 59% | 23% | < 1 ms |
+| baseline: keywords only (BM25 coverage) | 67% | 100% | 65% | 11% | < 1 ms |
 | baseline: sentence embeddings only | 63% | 100% | 30% | 17% | < 1 ms |
 
 Latency is the in-process p50 of one `recall` on these short facts, without
@@ -97,14 +99,17 @@ process start-up. The ~40 ms is from a quiet machine; without the reranker,
 p50 was 0.2 ms on a quiet machine and 0.5 ms on a busy one. The hooks run a
 fresh process each time and take longer (see [agents.md](agents.md#latency)).
 
+Without the attribute check (`--no-attribute-check`), near-miss silence on
+the test half is 8%, 27% and 35% in the first three rows.
+
 **All 368 questions, shipped defaults** (`hippo bench`): answered 82%,
-delivered 82%, in 1.5 memories (about 33 tokens) per reply. Off-topic silent
-93%, near-miss silent 14%, zero-overlap hit@3 42% (73% with abstention turned
-off).
+delivered 82%, in 1.5 memories (about 32 tokens) per reply. Off-topic silent
+93%, near-miss silent 55% (14% without the attribute check), zero-overlap
+hit@3 42% (73% with abstention turned off).
 
 **`--name-check`** (off by default) changes none of the test-half figures
 above. On all 368 questions it raises off-topic silence from 93% to 97% and
-near-miss silence from 14% to 16%, with delivered unchanged at 82%.
+near-miss silence from 55% to 56%, with delivered unchanged at 82%.
 
 Run `hippo bench --sweep` for the per-kind tables of every scorer, and
 `hippo bench` for the shipped defaults on all questions.
@@ -116,15 +121,17 @@ sweep (`HIPPO_THRESHOLD`):
 
 | threshold | off-topic silent | near-miss silent | answered |
 |---:|---:|---:|---:|
-| -8.1 | 80% | 5% | 88% |
-| **-5.6 (default)** | 93% | 8% | 80% |
-| -3.7 | 100% | 16% | 73% |
-| -0.2 | 100% | 43% | 67% |
-| 4.3 | 100% | 62% | 59% |
-| 7.8 | 100% | 89% | 53% |
+| -8.1 | 80% | 49% (5%) | 88% |
+| **-5.6 (default)** | 93% | 51% (8%) | 80% |
+| -3.7 | 100% | 59% (16%) | 73% |
+| -0.2 | 100% | 73% (43%) | 67% |
+| 4.3 | 100% | 81% (62%) | 59% |
+| 7.8 | 100% | 89% (89%) | 53% |
 
-Lower answers more, higher stays silent more. The near-miss column shows why
-silence on near misses is hard: buying most of it costs a third of the answers.
+Lower answers more, higher stays silent more. In brackets, near-miss silence
+without the attribute check: the threshold alone buys most of it only at the
+cost of a third of the answers. The check gets half of it at no cost, because
+it looks at what the question asks for, not at how close the memory is.
 
 ## LongMemEval
 
@@ -170,7 +177,9 @@ counting memories past the 300-token cut; counted as shown, it was about
 question are replayed from the same candidates with each version's rules.)
 
 hippo stays silent on only 3 of LongMemEval's 30 abstention questions; that
-is the near-miss limit again.
+is the near-miss limit again. The attribute check doesn't change it: those
+questions are mostly counts and durations over several sessions ("how long
+was I in Korea for?"), not one attribute of one thing.
 
 **LongMemEval_M**, the setting of the paper's retrieval tables, has about 10×
 more history per question: about 500 sessions and 2,400 user messages. We ran
@@ -506,7 +515,7 @@ Median recall time is about 66 ms.
 
 LoCoMo also has 446 adversarial questions that swap the speaker ("what did
 Caroline realize…" when Melanie said it). hippo answers almost all of them
-instead of abstaining (it abstains on 2% of them with `--name-check`). The related turn really is there, so this is the near-miss
+instead of abstaining (2 of them with the attribute check, 2% with `--name-check`). The related turn really is there, so this is the near-miss
 limit again.
 
 **Against the paper's DRAGON retriever.** The paper's Table 3 reports the
@@ -556,7 +565,9 @@ inside it the reranker scores the pair just under the threshold.
 
 With `--name-check`, silence on near misses goes from 40% to 43% with no
 answer lost; this set was consulted while designing the check, so take that as
-indicative.
+indicative. The [attribute check](how-it-works.md#the-attribute-check) takes
+it from 40% to 51%, also with no answer lost (61% delivered); this set too was
+looked at while writing its rules.
 
 On our original dataset (all 368 questions), the glossary raises delivered
 from 80% to 82% and zero-overlap hit@3 from 34% to 42%, with off-topic silence

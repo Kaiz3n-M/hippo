@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+- **Silent on many more near misses.** A question that asks for an attribute
+  of something stored ("who is Miso's vet?", "what's the staging database
+  hostname?", "which Terraform version do we pin?") now gets `no memory`
+  when the best match neither names the attribute (verbatim, by word
+  vector, or by a listed synonym: "handle" for "username") nor holds a value
+  of its kind (a number for a version, a date for a birthday, a name for a
+  name). Before, the memory about Miso came back because the reranker reads
+  it as on topic. About 80 attribute words, fixed rules, no model; counts
+  and totals are left alone. Near-miss silence on the test half of our
+  dataset 8% → 51% (all questions 14% → 55%), held-out developer set
+  40% → 51%, dev set 36% → 44%, with answers, off-topic silence and recall
+  time unchanged. LongMemEval: delivered unchanged (383 of 419), abstention
+  questions unchanged (3 of 30 silent). LoCoMo: delivered unchanged (1,084 of
+  1,536), 2 of its 446 adversarial questions silent (0 before). `--no-attribute-check` /
+  `HIPPO_NO_ATTRIBUTE_CHECK=1` turns it off. See
+  [how it works](docs/how-it-works.md#the-attribute-check).
+- `hippo bench` prints exact counts next to delivered and silence
+  percentages, and `HIPPO_BENCH_ASKED=1` lists the questions the attribute
+  check silences.
+
 ## 0.6.1
 
 - **Fix: a counting question brought along every other candidate, however

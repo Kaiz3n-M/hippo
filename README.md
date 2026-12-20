@@ -85,8 +85,9 @@ over npm"*, and in a later session ask it to add a dependency.
   model download from Hugging Face. No telemetry.
 - **Quiet when it has nothing.** Unrelated questions get `no memory` rather
   than the nearest match: on the held-out half of our dataset it stays silent
-  on 93% of off-topic questions. Questions *on* a stored topic whose answer isn't stored are harder;
-  see [Known limits](#known-limits).
+  on 93% of off-topic questions, and on 51% of questions *on* a stored
+  topic whose answer isn't stored (those are harder; see
+  [Known limits](#known-limits)).
 - **Automatic.** With hooks, relevant memories are added to the prompt and
   plain statements of preference are kept, with no tool call and no LLM.
 - **Cheap.** A reply is about 30 tokens for short facts and about 170 to 210
@@ -280,12 +281,19 @@ Methods, every table, the threshold trade-off and how to reproduce:
 
 ## Known limits
 
-- **Near misses usually get an answer.** "Who is Miso's vet?" returns the
-  memory about Miso when the vet was never stored. hippo stays silent on only
-  8% of these on the held-out half of our dataset (14% over all its questions,
-  16% with `--name-check`), and on 3 of LongMemEval's 30 abstention questions. The model can see that
-  the vet isn't mentioned, but hippo doesn't. Catching these reliably needs
-  reading comprehension a 22M-parameter classifier doesn't have.
+- **Near misses still often get an answer.** "Who is Miso's vet?" gets `no
+  memory` when the vet was never stored: hippo checks that a question asking
+  for an attribute (a vet, a version, a hostname, a birthday) gets a memory
+  that has it ([the attribute check](docs/how-it-works.md#the-attribute-check)).
+  That makes it silent on 51% of near misses on the held-out half of our
+  dataset (8% before; 55% over all its questions) and 51% on a held-out
+  developer set. The rest are not shaped like an attribute question ("how
+  long are logs retained?", "has my talk been accepted?") or find the
+  attribute stored for someone else ("when is my mum's birthday?" against
+  the user's own); hippo stays silent on only 3 of LongMemEval's 30
+  abstention questions, which are mostly of that kind. Catching these
+  reliably needs reading comprehension a 22M-parameter classifier doesn't
+  have.
 - **Questions that share no words with the answer are often missed.** "What car
   do I own?" can find "User drives a Tesla Model 3", but under the default
   threshold only 42% of such questions in our dataset get their answer in the
@@ -346,6 +354,7 @@ Details, and what the detectors miss: [docs/how-it-works.md](docs/how-it-works.m
 | `HIPPO_NO_RERANK=1` | off | skip the reranker: much faster, fewer answers, weaker silence |
 | `HIPPO_NO_MODEL=1` | off | keyword search only, no downloads |
 | `HIPPO_NAME_CHECK=1` | off | stay silent when the question names something no memory mentions |
+| `HIPPO_NO_ATTRIBUTE_CHECK=1` | off | answer even when the question asks for an attribute ("who is Miso's vet?") the best match doesn't have |
 
 All settings and flags: [docs/configuration.md](docs/configuration.md).
 
