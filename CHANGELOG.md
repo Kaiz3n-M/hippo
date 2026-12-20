@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Benchmarks re-measured on 0.7.0: LongMemEval_S end-to-end QA 66.2%
+  (`recall`) and 83.6% (`recall(k: 10)`), against 66.6% and 84.0% on 0.6.0,
+  within run-to-run noise; coding-agent outcomes unchanged (100%, 98% with a
+  busy store).
+
 ## 0.7.0
 
 - **Silent on many more near misses.** A question that asks for an attribute

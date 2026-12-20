@@ -3,7 +3,8 @@
  "reader": "claude-haiku-5-5 (Claude Code CLI, default effort)",
  "judge": "claude-sonnet-5-5 (effort low), official LongMemEval evaluate_qa.py prompts",
  "hippo": "0.4.2 + bench --dump; memories = every turn (user and assistant) unless noted; recall with each question's date as now",
- "hippo_now": "unreleased (after 0.5.1): counting questions get up to 10 memories without k; recall with k reranks 40 for k = 10; same harness and data",
+ "hippo_now": "0.6.0 (after 0.5.1): counting questions get up to 10 memories without k; recall with k reranks 40 for k = 10; same harness and data (full_500)",
+ "hippo_0_7_0": "0.7.0 (0.6.1 runner-up floor for counting replies; 0.7.0 attribute check and glossary sentences): hippo:default and hippo:k10 rerun on all 500, same harness, data, reader and judge; BM25 not rerun (full_500_v0_7_0)",
  "full_500": {
   "hippo:default": {
    "n": 500,
@@ -112,6 +113,82 @@
     "no evidence session shown": 12,
     "some evidence shown, answer wrong": 48,
     "evidence session, not the evidence turn": 23,
+    "unanswerable, answered anyway": 3
+   }
+  }
+ },
+ "full_500_v0_7_0": {
+  "hippo:default": {
+   "n": 500,
+   "accuracy": 0.662,
+   "task_avg": 0.6647,
+   "per_type": {
+    "single-session-user": 0.8571,
+    "single-session-assistant": 0.7321,
+    "single-session-preference": 0.4333,
+    "multi-session": 0.6015,
+    "knowledge-update": 0.8077,
+    "temporal-reasoning": 0.5564
+   },
+   "n_per_type": {
+    "single-session-user": 70,
+    "single-session-assistant": 56,
+    "single-session-preference": 30,
+    "multi-session": 133,
+    "knowledge-update": 78,
+    "temporal-reasoning": 133
+   },
+   "abstention": 0.9333,
+   "n_abstention": 30,
+   "context_tokens": 676.37,
+   "reader_in": 1771.402,
+   "reader_out": 555.648,
+   "judge_in": 1153.662,
+   "judge_out": 12.418,
+   "usd_total": 2.6834,
+   "wrong": {
+    "evidence session, not the evidence turn": 60,
+    "all evidence shown, answer wrong": 17,
+    "no evidence session shown": 14,
+    "some evidence shown, answer wrong": 66,
+    "abstained (no memory)": 10,
+    "unanswerable, answered anyway": 2
+   }
+  },
+  "hippo:k10": {
+   "n": 500,
+   "accuracy": 0.836,
+   "task_avg": 0.8466,
+   "per_type": {
+    "single-session-user": 0.9714,
+    "single-session-assistant": 0.9643,
+    "single-session-preference": 0.7,
+    "multi-session": 0.6992,
+    "knowledge-update": 0.9103,
+    "temporal-reasoning": 0.8346
+   },
+   "n_per_type": {
+    "single-session-user": 70,
+    "single-session-assistant": 56,
+    "single-session-preference": 30,
+    "multi-session": 133,
+    "knowledge-update": 78,
+    "temporal-reasoning": 133
+   },
+   "abstention": 0.9,
+   "n_abstention": 30,
+   "context_tokens": 2916.492,
+   "reader_in": 4852.498,
+   "reader_out": 653.32,
+   "judge_in": 1187.762,
+   "judge_out": 11.738,
+   "usd_total": 3.0757,
+   "wrong": {
+    "all evidence shown, answer wrong": 26,
+    "some evidence shown, answer wrong": 33,
+    "abstained (no memory)": 8,
+    "evidence session, not the evidence turn": 10,
+    "no evidence session shown": 2,
     "unanswerable, answered anyway": 3
    }
   }

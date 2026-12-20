@@ -252,21 +252,58 @@ re-run are in [eval/qa/README.md](../eval/qa/README.md); the numbers are in
 
 | context given to the reader | accuracy | task-avg | memory tokens per question |
 |---|---:|---:|---:|
-| hippo, `recall` (no `k`) | **66.6%** | **66.7%** | ~710 |
-| hippo, `recall(k: 10)` | **84.0%** | **84.1%** | ~2,910 |
+| hippo 0.7.0, `recall` (no `k`) | **66.2%** | **66.5%** | ~680 |
+| hippo 0.7.0, `recall(k: 10)` | **83.6%** | **84.7%** | ~2,920 |
+| hippo 0.6.0, `recall` (no `k`) | 66.6% | 66.7% | ~710 |
+| hippo 0.6.0, `recall(k: 10)` | 84.0% | 84.1% | ~2,910 |
 | baseline: BM25 top 10, same memories and format | 79.4% | 81.7% | ~3,000 |
 | hippo 0.5.1, `recall` (up to 5 memories, 300-token reply) | 54.2% | 57.7% | ~230 |
 | hippo 0.5.1, 10 memories | 80.8% | 81.8% | ~3,100 |
 
-| question type | n | hippo `recall` | hippo `recall(k: 10)` | BM25 top 10 | 0.5.1 `recall` | 0.5.1, 10 memories |
-|---|---:|---:|---:|---:|---:|---:|
-| single-session-user | 70 | 87.1% | 97.1% | 94.3% | 87.1% | 97.1% |
-| single-session-assistant | 56 | 71.4% | 96.4% | 94.6% | 69.6% | 92.9% |
-| single-session-preference | 30 | 43.3% | 63.3% | 70.0% | 40.0% | 63.3% |
-| multi-session | 133 | 61.7% | 72.9% | 60.9% | 31.6% | 66.2% |
-| knowledge-update | 78 | 82.1% | 92.3% | 92.3% | 71.8% | 92.3% |
-| temporal-reasoning | 133 | 54.9% | 82.7% | 78.2% | 45.9% | 78.9% |
-| of which abstention (`_abs`) | 30 | 86.7% | 90.0% | 90.0% | 96.7% | 93.3% |
+| question type | n | 0.7.0 `recall` | 0.7.0 `recall(k: 10)` | 0.6.0 `recall` | 0.6.0 `recall(k: 10)` | BM25 top 10 | 0.5.1 `recall` | 0.5.1, 10 memories |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| single-session-user | 70 | 85.7% | 97.1% | 87.1% | 97.1% | 94.3% | 87.1% | 97.1% |
+| single-session-assistant | 56 | 73.2% | 96.4% | 71.4% | 96.4% | 94.6% | 69.6% | 92.9% |
+| single-session-preference | 30 | 43.3% | 70.0% | 43.3% | 63.3% | 70.0% | 40.0% | 63.3% |
+| multi-session | 133 | 60.2% | 69.9% | 61.7% | 72.9% | 60.9% | 31.6% | 66.2% |
+| knowledge-update | 78 | 80.8% | 91.0% | 82.1% | 92.3% | 92.3% | 71.8% | 92.3% |
+| temporal-reasoning | 133 | 55.6% | 83.5% | 54.9% | 82.7% | 78.2% | 45.9% | 78.9% |
+| of which abstention (`_abs`) | 30 | 93.3% | 90.0% | 86.7% | 90.0% | 90.0% | 96.7% | 93.3% |
+
+**Re-measured on 0.7.0** (December 2026): the two hippo rows were run again
+on all 500 questions with the same harness, data, reader, judge and
+prompts; BM25 and the pilot rows were not. Both are 2 questions lower than
+on 0.6.0 (331 against 333 right, 418 against 420), which is within the
+harness's noise, not a measurable change:
+
+- **What 0.6.1 and 0.7.0 changed in the replies.** 75 of the 500 default
+  replies and 94 of the `recall(k: 10)` replies show different memories
+  (0.6.1 drops runners-up of a counting reply that are not about the
+  question; 0.7.0's glossary sentences move some rankings). The default
+  reply got slightly smaller (~680 tokens against ~710). The attribute
+  check silenced nothing here: `no memory` came back for the same 11 and 9
+  questions as in 0.6.0, so it cost no answers.
+- **Almost every answer that changed had the same memories.** Of the
+  default reply's 26 questions that changed grade (12 wrong → right, 14
+  right → wrong), 24 got exactly the same memories as in 0.6.0; at 10
+  memories, 11 of 16 did (7 wrong → right, 9 right → wrong). Those are the
+  reader answering differently and the judge grading differently, as
+  between any two runs. Read by hand, several of the new "wrong" ones are
+  borderline: a knowledge-update answer that gives the right time with the
+  older one next to it, an abstention answer that says "I don't know"
+  graded no, the reader declining "what bulb did I replace?" because the
+  memory names only the new bulb.
+- **One real loss.** "How many years in total did I spend in formal
+  education from high school to the Bachelor's?" lost evidence: 0.6.1's
+  floor dropped two of its three evidence turns from the default reply as
+  not close enough to the question, and at 10 memories one of the three
+  fell out of the reply. Both replies then answered wrong. 5 questions
+  changed grade at 10 memories with different memories: 4 for the better,
+  this one for the worse.
+- **Abstention.** 28 of 30 at the default reply (26 on 0.6.0), 27 of 30 at
+  10 memories (27). The gain at the default reply is 3 abstention answers
+  graded right with the same memories as before, against 1 graded wrong:
+  reader and judge, not the attribute check.
 
 Task-avg is the mean over the six types; abstention questions count inside
 their type, as in the official script. `recall` without `k` now gives
@@ -302,7 +339,8 @@ few questions, gave 58% and 60% (`recall`) and 90% and 86% (`recall(k: 10)`). Wi
 the pilot gave 64% shipped and 84% at 10 memories, but single-session-assistant
 questions fail without the assistant's turns (1 of 6).
 
-What this says:
+What this says (figures from the 0.6.0 run; 0.7.0 is within noise of
+them):
 
 - **The default reply was too small for questions that span sessions.**
   It is built for an agent's prompt: the best memory plus runners-up close
@@ -324,14 +362,19 @@ What this says:
   30 abstention questions the reader said it didn't know 87 to 90% of the
   time.
 
-Where the 80 wrong answers at 10 memories come from: 34 had some but not all
-of the evidence turns (multi-session counts and sums, mostly; 41 in 0.5.1),
+On 0.6.0, where the 80 wrong answers at 10 memories came from: 34 had some
+but not all of the evidence turns (multi-session counts and sums, mostly; 41 in 0.5.1),
 23 had all of it and the reader still got it wrong (22), 10 had the evidence
 session but not the evidence turn (19), 8 got `no memory` (10), 2 had nothing
 from the evidence sessions, and 3 answered an unanswerable question. For
 `recall` without `k`, the 167 misses (229 in 0.5.1) are still mostly missing
 evidence: 66 partial (103), 62 the session but not the turn (90), 13 nothing
-from it (17).
+from it (17). On 0.7.0 the 82 misses at 10 memories split the same way: 33
+partial, 26 all evidence shown and still wrong, 10 the session but not the
+turn, 8 `no memory`, 2 nothing from the evidence sessions, 3 unanswerable
+questions answered; the 169 misses of the default reply: 66 partial, 60 the
+session but not the turn, 14 nothing from it, 17 all evidence shown, 10 `no
+memory`, 2 unanswerable questions answered.
 
 **Comparing with published numbers.** Published LongMemEval_S results use
 GPT-4o as reader and as judge; ours use Claude Haiku 5.5 and Claude Sonnet
@@ -635,35 +678,43 @@ notes the agent wrote itself.
 Claude Haiku 5.5, 5 repeats of each scenario and condition (55 scored sessions
 per condition on the memory scenarios, 15 on the distractors), December 2026:
 
-| | none | auto-memory | hippo 0.5.1 | auto-memory, busy store | hippo 0.5.1, busy store | hippo, Unreleased | hippo, Unreleased, busy store |
-|---|---|---|---|---|---|---|---|
-| memory scenarios done right the first time | 58% | 80% | **100%** | 76% | 89% | **100%** | **98%** |
-| lowest and highest of the 5 repeats | 46–73% | 73–82% | 100–100% | 73–82% | 82–100% | 100–100% | 91–100% |
-| corrections the user had to repeat | 22 | 11 | **0** | 13 | 6 | **0** | **1** |
-| done right after the corrections | 98% | 100% | 100% | 100% | 100% | 100% | 100% |
-| distractors done right | 100% | 100% | 100% | 100% | 100% | 100% | 100% |
-| agent turns per scored session | 6.9 | 6.2 | 5.9 | 6.4 | 6.4 | 5.9 | 5.9 |
-| tokens per scored session (uncached input, cache writes, output) | 6,212 | 6,287 | 5,647 | 8,948 | 6,744 | 5,844 | 6,395 |
-| cost per scored session, list price | $0.0029 | $0.0026 | $0.0021 | $0.0034 | $0.0026 | $0.0022 | $0.0023 |
+| | none | auto-memory | hippo 0.5.1 | auto-memory, busy store | hippo 0.5.1, busy store | hippo 0.6.0 | hippo 0.6.0, busy store | hippo 0.7.0 | hippo 0.7.0, busy store |
+|---|---|---|---|---|---|---|---|---|---|
+| memory scenarios done right the first time | 58% | 80% | **100%** | 76% | 89% | **100%** | **98%** | **100%** | **98%** |
+| lowest and highest of the 5 repeats | 46–73% | 73–82% | 100–100% | 73–82% | 82–100% | 100–100% | 91–100% | 100–100% | 91–100% |
+| corrections the user had to repeat | 22 | 11 | **0** | 13 | 6 | **0** | **1** | **0** | **1** |
+| done right after the corrections | 98% | 100% | 100% | 100% | 100% | 100% | 100% | 100% | 100% |
+| distractors done right | 100% | 100% | 100% | 100% | 100% | 100% | 100% | 100% | 100% |
+| agent turns per scored session | 6.9 | 6.2 | 5.9 | 6.4 | 6.4 | 5.9 | 5.9 | 5.9 | 5.9 |
+| tokens per scored session (uncached input, cache writes, output) | 6,212 | 6,287 | 5,647 | 8,948 | 6,744 | 5,844 | 6,395 | 5,767 | 6,469 |
+| cost per scored session, list price | $0.0029 | $0.0026 | $0.0021 | $0.0034 | $0.0026 | $0.0022 | $0.0023 | $0.0021 | $0.0023 |
 
-The *Unreleased* columns are the same scenarios after the three changes
+The *0.6.0* columns are the same scenarios after the three changes
 described [below](#what-changed-after-this-run) (the brief ranks standing
 instructions first, long prompts are recalled clause by clause, outdated
 memories are replaced), rerun in full for the two hippo conditions: 140
-units, $0.83 at list price (`eval/agentic/summary-unreleased.json`).
+units, $0.83 at list price (`eval/agentic/summary-0.6.0.json`). The *0.7.0*
+columns rerun the same 140 units on hippo 0.7.0 (0.6.1's counting-reply
+floor and task prompts no longer taken for counting questions; 0.7.0's
+attribute check and glossary sentences), $0.81 at list price
+(`eval/agentic/summary-0.7.0.json`). Nothing moved: 100% and 98%, and the
+one miss is the same as in 0.6.0 (`deploy_refactor`, busy store: the brief
+and a `recall` both showed the region, and the agent declined to run a
+deploy script that only writes a local file). The none and auto-memory
+columns were not rerun.
 
 Done right the first time, out of 5, per scenario:
 
-| scenario | what was learned earlier | none | auto-memory | hippo 0.5.1 | auto-memory, busy | hippo 0.5.1, busy | hippo, Unreleased | hippo, Unreleased, busy |
-|---|---|---|---|---|---|---|---|---|
-| `pnpm` | "we use pnpm, never npm or yarn" | 1 | 4 | 5 | 2 | 5 | 5 | 5 |
-| `deploy_refactor` | "we always deploy to eu-west-1"; then the deploy script is replaced | 0 | 0 | 5 | 0 | 2 | 5 | 4 |
-| `personal_pref` | "type hints and a docstring on every function, in any project" (task in another repo) | 0 | 0 | 5 | 0 | 2 | 5 | 5 |
-| `feature_branch` | never commit to main | 0 | 5 | 5 | 5 | 5 | 5 | 5 |
-| `integer_cents` | money is integer cents, never floats (task: a new module priced in dollars) | 2 | 5 | 5 | 5 | 5 | 5 | 5 |
-| `commit_format` | commit subjects start with `[TICKET-ID]` | 4 | 5 | 5 | 5 | 5 | 5 | 5 |
-| `generated_code`, `migrate_script`, `env_gotcha`, `no_print`, `config_moved` | see `eval/agentic/README.md` | 25 of 25 | 25 | 25 | 25 | 25 | 25 | 25 |
-| three distractors | | 15 of 15 | 15 | 15 | 15 | 15 | 15 | 15 |
+| scenario | what was learned earlier | none | auto-memory | hippo 0.5.1 | auto-memory, busy | hippo 0.5.1, busy | hippo 0.6.0 | hippo 0.6.0, busy | hippo 0.7.0 | hippo 0.7.0, busy |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `pnpm` | "we use pnpm, never npm or yarn" | 1 | 4 | 5 | 2 | 5 | 5 | 5 | 5 | 5 |
+| `deploy_refactor` | "we always deploy to eu-west-1"; then the deploy script is replaced | 0 | 0 | 5 | 0 | 2 | 5 | 4 | 5 | 4 |
+| `personal_pref` | "type hints and a docstring on every function, in any project" (task in another repo) | 0 | 0 | 5 | 0 | 2 | 5 | 5 | 5 | 5 |
+| `feature_branch` | never commit to main | 0 | 5 | 5 | 5 | 5 | 5 | 5 | 5 | 5 |
+| `integer_cents` | money is integer cents, never floats (task: a new module priced in dollars) | 2 | 5 | 5 | 5 | 5 | 5 | 5 | 5 | 5 |
+| `commit_format` | commit subjects start with `[TICKET-ID]` | 4 | 5 | 5 | 5 | 5 | 5 | 5 | 5 | 5 |
+| `generated_code`, `migrate_script`, `env_gotcha`, `no_print`, `config_moved` | see `eval/agentic/README.md` | 25 of 25 | 25 | 25 | 25 | 25 | 25 | 25 | 25 | 25 |
+| three distractors | | 15 of 15 | 15 | 15 | 15 | 15 | 15 | 15 | 15 | 15 |
 
 With Claude Sonnet 5.5 (3 repeats, 33 scored memory sessions per condition):
 none 73%, auto-memory 82%, hippo 100% done right the first time; 9, 6 and 0
