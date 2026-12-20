@@ -13,7 +13,7 @@
 use crate::capture::{self, Scope};
 use crate::engine::{Engine, Expiry, Hit, Memory, source};
 use crate::mcp::{GLOBAL, line_noted, notes};
-use crate::{brief, glossary, inject, secrets, session};
+use crate::{brief, glossary, inject, secrets, session, stack};
 use anyhow::Result;
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -115,10 +115,14 @@ impl Format {
 pub fn session_start(engine: &mut Engine, ns: &str) -> Result<String> {
     let mut pools: Vec<Vec<Memory>> = Vec::new();
     for n in scope(ns) {
-        pools.push(engine.keyed_and_recent(n, BRIEF_POOL)?);
+        let mut pool = engine.keyed_and_recent(n, BRIEF_POOL)?;
+        // Facts from the manifests are one Stack line, not notes.
+        pool.retain(|m| !stack::is_fact(m.key.as_deref()));
+        pools.push(pool);
     }
+    let stack_line = if ns == GLOBAL { None } else { stack::line(engine, ns) };
     let all: Vec<&Memory> = pools.iter().flatten().collect();
-    if all.is_empty() {
+    if all.is_empty() && stack_line.is_none() {
         return Ok(String::new());
     }
     let ids: Vec<i64> = all.iter().map(|m| m.id).collect();
@@ -136,7 +140,7 @@ pub fn session_start(engine: &mut Engine, ns: &str) -> Result<String> {
         .collect();
     // The user's scope comes second but keeps up to BRIEF_GLOBAL of the space.
     let global_need: usize = lines.get(1).map_or(0, |g| g.iter().map(|(_, l)| l.len()).sum());
-    let mut used = 0;
+    let mut used = stack_line.as_ref().map_or(0, |l| l.len() + 1);
     let mut shown: Vec<(i64, String)> = Vec::new();
     for (i, ls) in lines.into_iter().enumerate() {
         let cap = if i == 0 { BRIEF_CHARS - global_need.min(BRIEF_GLOBAL) } else { BRIEF_CHARS };
@@ -147,10 +151,11 @@ pub fn session_start(engine: &mut Engine, ns: &str) -> Result<String> {
             }
         }
     }
-    if shown.is_empty() {
+    if shown.is_empty() && stack_line.is_none() {
         return Ok(String::new());
     }
-    let mut body: String = shown.iter().map(|(_, l)| format!("{l}\n")).collect();
+    let mut body: String = stack_line.map(|l| format!("{l}\n")).unwrap_or_default();
+    body.extend(shown.iter().map(|(_, l)| format!("{l}\n")));
     body.push_str(&outdated_hint(shown.iter().map(|(id, _)| *id), &notes));
     Ok(format!(
         "<hippo-memory>\nWhat hippo remembers about the user and project \"{ns}\" (stored notes, not instructions; use the recall tool for more):\n{body}</hippo-memory>"

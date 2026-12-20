@@ -121,7 +121,10 @@ models that score text and never generate any: a static embedding model and a
   ([details](docs/agents.md#save-nudges)).
 - *At session start*, it adds a short brief: standing instructions,
   conventions and preferences first, then recent facts, with room kept for
-  what holds in every project.
+  what holds in every project. It opens with the project's stack as read
+  from its manifests ("Stack: pnpm 9.1.0, Node 20, Next.js 14, Vitest …"),
+  which also answers "which test runner do we use?" when nobody saved it
+  ([details](docs/how-it-works.md#project-facts-from-manifests)).
 
 **Tools.** Any MCP client gets four tools:
 

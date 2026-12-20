@@ -651,7 +651,12 @@ fn mark_all(engine: &mut Engine, ns: &str) -> Result<()> {
     let known: HashSet<i64> = mapped(engine, ns)?.into_iter().map(|m| m.mid).collect();
     for m in engine.list(ns, usize::MAX, None)? {
         // Expiring memories stay personal: a teammate's copy would never expire.
-        if !known.contains(&m.id) && secret_reason(&m.text).is_none() && engine.expiry_of(m.id)?.is_never() {
+        // Facts from manifests: every clone reads them from the same files.
+        if !known.contains(&m.id)
+            && secret_reason(&m.text).is_none()
+            && engine.expiry_of(m.id)?.is_never()
+            && !crate::stack::is_fact(m.key.as_deref())
+        {
             set_mapping(engine, ns, &sid(&m, 0), m.id, PENDING)?;
         }
     }

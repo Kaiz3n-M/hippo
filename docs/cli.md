@@ -15,7 +15,7 @@ The same binary is the MCP server, the hook runner and a CLI. Run
 | `hippo tidy` | propose merging near-duplicates and old values, and list expired memories (a dry run unless `--apply`, which also deletes the expired ones) |
 | `hippo stats` | counts per namespace |
 | `hippo doctor` | check the database, models, project detection and each agent's setup, and count stored secrets |
-| `hippo scan` | list memories that hold a secret or read as instructions to the agent; `--apply` masks the secrets in place |
+| `hippo scan` | list memories that hold a secret or read as instructions to the agent; `--apply` masks the secrets in place. In a git repository it also reads the manifests into [stack facts](how-it-works.md#project-facts-from-manifests) now (the session-start hook does it when they change) and lists them, with any a memory of yours keeps out |
 | `hippo ui` | browse, search, edit and delete memories in a local web page |
 | `hippo export` / `hippo import` | JSON Lines backup and restore |
 | `hippo team init\|share\|unshare\|sync\|status` | share project memories with your team through git (see [below](#sharing-with-a-team)) |

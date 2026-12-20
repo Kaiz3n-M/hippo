@@ -20,6 +20,7 @@ flag. Flags win over variables.
 | `HIPPO_NO_GLOSSARY=1` / `--no-glossary` | off | don't add developer-tool and value hints to what is indexed (see [the glossary](how-it-works.md#the-glossary) and [value hints](how-it-works.md#value-hints)) |
 | `HIPPO_NAME_CHECK=1` / `--name-check` | off | stay silent when the question names something no candidate memory mentions (see [the name check](how-it-works.md#the-name-check)) |
 | `HIPPO_NO_ATTRIBUTE_CHECK=1` / `--no-attribute-check` | off | answer even when the question asks for an attribute ("who is Miso's vet?", "which Terraform version?") that the best match neither names nor holds a value of (see [the attribute check](how-it-works.md#the-attribute-check)) |
+| `HIPPO_NO_MANIFEST=1` | off | don't read the repository's manifests into stack facts at session start or in `hippo scan`; the facts already stored for the project are removed the next time either runs (see [project facts from manifests](how-it-works.md#project-facts-from-manifests)) |
 | `HIPPO_NO_QUALIFIER_CHECK=1` / `--no-qualifier-check` | off | answer even when the best match holds what the question asks for, but for another qualifier ("Release owner for the payments service" for "who is the release owner for the search service?", "Staging listens on 8443" for "what port does production use?"; see [the qualifier check](how-it-works.md#the-qualifier-check)) |
 
 Agent config locations that `hippo setup` honours: `CODEX_HOME` (Codex),

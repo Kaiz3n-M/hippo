@@ -1753,6 +1753,14 @@ impl Engine {
         if !hints.events.is_empty() {
             hits.sort_by_key(|h| h.memory.created_at);
         }
+        // Facts read from manifests answer only what asks about them; what
+        // came along behind one that goes must clear the threshold itself.
+        let n = hits.len();
+        hits.retain(|h| crate::stack::asks::fits(query, &h.memory));
+        if hits.len() < n {
+            let t = self.threshold();
+            hits.retain(|h| h.score >= t);
+        }
         Ok(hits)
     }
 

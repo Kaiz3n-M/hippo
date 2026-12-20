@@ -1,0 +1,18 @@
+[package]
+name = "tally"
+version = "0.3.0"
+edition = "2021"
+
+[dependencies]
+clap = { version = "4.5", features = ["derive"] }
+tokio = { version = "1", features = ["full"] }
+serde = { version = "1", features = ["derive"] }
+anyhow = "1"
+tracing = "0.1"
+reqwest = { version = "0.12", default-features = false }
+rusqlite = "0.31"
+
+[dev-dependencies]
+insta = "1.39"
+proptest = "1.4"
+criterion = "0.5"

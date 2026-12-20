@@ -16,6 +16,7 @@ mod secrets;
 mod session;
 mod setup;
 mod snapshot;
+mod stack;
 mod stale;
 mod team;
 mod text;
@@ -158,11 +159,28 @@ enum Cmd {
     /// Counts per namespace.
     Stats,
     /// Find stored memories that hold a secret or read as instructions to
-    /// the agent, in every namespace (secrets are masked with --apply).
+    /// the agent, in every namespace (secrets are masked with --apply), and
+    /// read this project's manifests into stack facts (see HIPPO_NO_MANIFEST).
     Scan {
         /// Replace each secret value with [redacted], in place, history included.
         #[arg(long)]
         apply: bool,
+    },
+    /// Category questions about small repositories, with and without facts
+    /// from their manifests (eval/manifests).
+    #[command(hide = true)]
+    StackEval {
+        #[arg(default_value = "eval/manifests")]
+        dir: PathBuf,
+        /// The questions file in that folder.
+        #[arg(long, default_value = "questions.json")]
+        questions: String,
+        /// Print every fact and every miss.
+        #[arg(long)]
+        failures: bool,
+        /// Let facts answer every question (measures the rule in stack::asks).
+        #[arg(long)]
+        no_gate: bool,
     },
     /// Check the install: database, models, project detection, agent setup.
     Doctor,
@@ -437,6 +455,10 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
             if let Some(id) = &input.session_id {
                 session::touch(&home(), id, &ns, now);
             }
+            if let Some(root) = engine.code.as_ref().map(|r| r.root.clone()) {
+                // What the manifests say (cached by their sizes and times).
+                let _ = stack::refresh(&mut engine, &ns, &root, false);
+            }
             let mut out = hook::session_start(&mut engine, &ns)?;
             if input.source.as_deref() == Some("compact") {
                 out.push_str(if out.is_empty() { "" } else { "\n" });
@@ -577,6 +599,20 @@ async fn main() -> Result<()> {
     };
     if let Cmd::TidyEval { files } = &cli.cmd {
         return tidy::eval(files, embedder);
+    }
+    if let Cmd::StackEval { dir, questions, failures, no_gate } = &cli.cmd {
+        stack::asks::GATE.store(!*no_gate, std::sync::atomic::Ordering::Relaxed);
+        let make = || -> Result<Engine> {
+            let mut e = Engine::in_memory(embedder.clone())?
+                .with_reranker(reranker.clone())
+                .with_threshold(cli.threshold);
+            e.params.glossary = !cli.no_glossary;
+            e.params.asked_check = !cli.no_attribute_check;
+            e.params.qualifier_check = !cli.no_qualifier_check;
+            e.params.rerank_n = cli.rerank_top.unwrap_or(20);
+            Ok(e)
+        };
+        return stack::eval::run(dir, questions, &make, *failures);
     }
     if let Cmd::Bench { dataset, sweep, failures, no_time, dump } = &cli.cmd {
         // HIPPO_BENCH_DB (dev aid): keep the ingested store in this file and reuse it next time.
@@ -819,7 +855,12 @@ async fn main() -> Result<()> {
             };
             println!("{}{msg}", mark(s.secrets.is_empty() && s.flagged.is_empty()));
         }
-        Cmd::Scan { apply } => scan::run(&mut engine, apply)?,
+        Cmd::Scan { apply } => {
+            scan::run(&mut engine, apply)?;
+            if let Some(root) = engine.code.as_ref().map(|r| r.root.clone()) {
+                scan::manifests(&mut engine, &ns, &root)?;
+            }
+        }
         Cmd::Tidy { apply, all, undo } => {
             if undo {
                 let ids = engine.untidy()?;
@@ -921,7 +962,8 @@ async fn main() -> Result<()> {
         | Cmd::Hook { .. }
         | Cmd::Setup { .. }
         | Cmd::Extract { .. }
-        | Cmd::TidyEval { .. } => {
+        | Cmd::TidyEval { .. }
+        | Cmd::StackEval { .. } => {
             unreachable!("handled above")
         }
     }

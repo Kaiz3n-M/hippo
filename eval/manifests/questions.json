@@ -1,0 +1,831 @@
+{
+ "repos": [
+  {
+   "name": "next-saas",
+   "memories": [
+    {
+     "text": "The staging API listens on port 8443 behind the VPN."
+    },
+    {
+     "text": "Release notes for each deploy go in docs/releases.md."
+    },
+    {
+     "text": "We're migrating from pnpm to bun for installs; use bun install for new work."
+    }
+   ],
+   "questions": [
+    {
+     "q": "Which package manager should I use to add a dependency?",
+     "kind": "conflict",
+     "expect": [
+      "bun"
+     ]
+    },
+    {
+     "q": "What test runner do we use?",
+     "kind": "answer",
+     "expect": [
+      "vitest"
+     ]
+    },
+    {
+     "q": "Which e2e testing framework do we use?",
+     "kind": "answer",
+     "expect": [
+      "playwright"
+     ]
+    },
+    {
+     "q": "Which ORM does the app use?",
+     "kind": "answer",
+     "expect": [
+      "prisma"
+     ]
+    },
+    {
+     "q": "What Node version is the project on?",
+     "kind": "answer",
+     "expect": [
+      "version is 20"
+     ]
+    },
+    {
+     "q": "Which CSS framework do we use for styling?",
+     "kind": "answer",
+     "expect": [
+      "tailwind"
+     ]
+    },
+    {
+     "q": "What database does the app run on?",
+     "kind": "answer",
+     "expect": [
+      "postgres"
+     ]
+    },
+    {
+     "q": "Where do errors and exceptions get reported?",
+     "kind": "answer",
+     "expect": [
+      "sentry"
+     ]
+    },
+    {
+     "q": "Which payments provider handles checkout?",
+     "kind": "answer",
+     "expect": [
+      "stripe"
+     ]
+    },
+    {
+     "q": "Which mobile app framework do we use?",
+     "kind": "near_miss"
+    },
+    {
+     "q": "What message queue do we use for background jobs?",
+     "kind": "near_miss"
+    },
+    {
+     "q": "Which feature flag service do we use?",
+     "kind": "near_miss"
+    },
+    {
+     "q": "What's the wifi password at the office?",
+     "kind": "off_topic"
+    }
+   ]
+  },
+  {
+   "name": "turbo-monorepo",
+   "memories": [
+    {
+     "text": "User prefers yarn over npm for personal projects.",
+     "global": true
+    },
+    {
+     "text": "No, we use vitest, not jest, for new packages in this repo."
+    },
+    {
+     "text": "The design review happens every Thursday."
+    }
+   ],
+   "questions": [
+    {
+     "q": "What package manager does this repo use?",
+     "kind": "answer",
+     "expect": [
+      "pnpm"
+     ]
+    },
+    {
+     "q": "Which monorepo build tool do we use?",
+     "kind": "answer",
+     "expect": [
+      "turbo"
+     ]
+    },
+    {
+     "q": "What Node version do we pin?",
+     "kind": "answer",
+     "expect": [
+      "18"
+     ]
+    },
+    {
+     "q": "Which ORM does the API use?",
+     "kind": "answer",
+     "expect": [
+      "typeorm"
+     ]
+    },
+    {
+     "q": "Which backend framework is the API built with?",
+     "kind": "answer",
+     "expect": [
+      "nestjs"
+     ]
+    },
+    {
+     "q": "Where do we document and preview UI components?",
+     "kind": "answer",
+     "expect": [
+      "storybook"
+     ]
+    },
+    {
+     "q": "How are package releases and changelogs managed?",
+     "kind": "answer",
+     "expect": [
+      "changeset"
+     ]
+    },
+    {
+     "q": "Which test runner should a new package use?",
+     "kind": "conflict",
+     "expect": [
+      "vitest"
+     ]
+    },
+    {
+     "q": "Which end-to-end testing tool do we use?",
+     "kind": "near_miss"
+    },
+    {
+     "q": "What do we use for state management?",
+     "kind": "near_miss"
+    },
+    {
+     "q": "Which hosting platform do we deploy to?",
+     "kind": "near_miss"
+    },
+    {
+     "q": "Who is the product manager for checkout?",
+     "kind": "off_topic"
+    }
+   ]
+  },
+  {
+   "name": "django-api",
+   "memories": [
+    {
+     "text": "API responses always use snake_case keys."
+    },
+    {
+     "text": "The finance team owns the reconciliation reports."
+    }
+   ],
+   "questions": [
+    {
+     "q": "Which Python package manager do we use?",
+     "kind": "answer",
+     "expect": [
+      "uv"
+     ]
+    },
+    {
+     "q": "What test runner does the project use?",
+     "kind": "answer",
+     "expect": [
+      "pytest"
+     ]
+    },
+    {
+     "q": "Which linter do we run?",
+     "kind": "answer",
+     "expect": [
+      "ruff"
+     ]
+    },
+    {
+     "q": "Which type checker do we use?",
+     "kind": "answer",
+     "expect": [
+      "mypy"
+     ]
+    },
+    {
+     "q": "What Python version are we on?",
+     "kind": "answer",
+     "expect": [
+      "3.12"
+     ]
+    },
+    {
+     "q": "What runs our background jobs?",
+     "kind": "answer",
+     "expect": [
+      "celery"
+     ]
+    },
+    {
+     "q": "What database do we use?",
+     "kind": "answer",
+     "expect": [
+      "postgres"
+     ]
+    },
+    {
+     "q": "Which web framework is the API built on?",
+     "kind": "answer",
+     "expect": [
+      "django"
+     ]
+    },
+    {
+     "q": "Which frontend framework do we use?",
+     "kind": "near_miss"
+    },
+    {
+     "q": "What's our end-to-end browser testing tool?",
+     "kind": "near_miss"
+    },
+    {
+     "q": "Which search engine powers full-text search?",
+     "kind": "near_miss"
+    },
+    {
+     "q": "What's the name of my dentist?",
+     "kind": "off_topic"
+    }
+   ]
+  },
+  {
+   "name": "fastapi-ml",
+   "memories": [
+    {
+     "text": "We switched formatting from black to ruff format last month."
+    },
+    {
+     "text": "Model checkpoints are kept for 30 days."
+    }
+   ],
+   "questions": [
+    {
+     "q": "Which code formatter do we use?",
+     "kind": "conflict",
+     "expect": [
+      "ruff"
+     ]
+    },
+    {
+     "q": "Which Python package manager does this project use?",
+     "kind": "answer",
+     "expect": [
+      "pip"
+     ]
+    },
+    {
+     "q": "Which web framework serves the API?",
+     "kind": "answer",
+     "expect": [
+      "fastapi"
+     ]
+    },
+    {
+     "q": "What tool runs database migrations?",
+     "kind": "answer",
+     "expect": [
+      "alembic"
+     ]
+    },
+    {
+     "q": "Which machine learning framework do we train with?",
+     "kind": "answer",
+     "expect": [
+      "pytorch"
+     ]
+    },
+    {
+     "q": "Which ASGI server runs the app?",
+     "kind": "answer",
+     "expect": [
+      "uvicorn"
+     ]
+    },
+    {
+     "q": "Which LLM provider do we call?",
+     "kind": "answer",
+     "expect": [
+      "openai"
+     ]
+    },
+    {
+     "q": "Which test runner do we use?",
+     "kind": "answer",
+     "expect": [
+      "pytest"
+     ]
+    },
+    {
+     "q": "Which CI service runs our tests?",
+     "kind": "near_miss"
+    },
+    {
+     "q": "Which cloud provider hosts the service?",
+     "kind": "near_miss"
+    },
+    {
+     "q": "What time is the daily standup?",
+     "kind": "off_topic"
+    }
+   ]
+  },
+  {
+   "name": "rust-cli",
+   "memories": [
+    {
+     "text": "Release binaries are built with cargo-dist from tags."
+    },
+    {
+     "text": "User likes short commit messages."
+    }
+   ],
+   "questions": [
+    {
+     "q": "Which async runtime do we use?",
+     "kind": "answer",
+     "expect": [
+      "tokio"
+     ]
+    },
+    {
+     "q": "How are command-line flags parsed?",
+     "kind": "answer",
+     "expect": [
+      "clap"
+     ]
+    },
+    {
+     "q": "Which Rust toolchain version is pinned?",
+     "kind": "answer",
+     "expect": [
+      "1.79"
+     ]
+    },
+    {
+     "q": "Which HTTP client library do we use?",
+     "kind": "answer",
+     "expect": [
+      "reqwest"
+     ]
+    },
+    {
+     "q": "What do we use for error handling?",
+     "kind": "answer",
+     "expect": [
+      "anyhow"
+     ]
+    },
+    {
+     "q": "Which database does the CLI store data in?",
+     "kind": "answer",
+     "expect": [
+      "sqlite"
+     ]
+    },
+    {
+     "q": "Which logging library do we use?",
+     "kind": "answer",
+     "expect": [
+      "tracing"
+     ]
+    },
+    {
+     "q": "What do we use for property-based tests?",
+     "kind": "answer",
+     "expect": [
+      "proptest"
+     ]
+    },
+    {
+     "q": "Which web framework does the server use?",
+     "kind": "near_miss"
+    },
+    {
+     "q": "Which ORM do we use?",
+     "kind": "near_miss"
+    },
+    {
+     "q": "What's the capital of Australia?",
+     "kind": "off_topic"
+    }
+   ]
+  },
+  {
+   "name": "go-service",
+   "memories": [
+    {
+     "text": "We're moving infrastructure from Terraform to Pulumi this quarter."
+    },
+    {
+     "text": "Invoices are generated on the first business day of the month."
+    }
+   ],
+   "questions": [
+    {
+     "q": "Which web framework does the service use?",
+     "kind": "answer",
+     "expect": [
+      "gin"
+     ]
+    },
+    {
+     "q": "Which ORM do we use?",
+     "kind": "answer",
+     "expect": [
+      "gorm"
+     ]
+    },
+    {
+     "q": "What Go version are we on?",
+     "kind": "answer",
+     "expect": [
+      "1.22"
+     ]
+    },
+    {
+     "q": "Which CI service runs the pipeline?",
+     "kind": "answer",
+     "expect": [
+      "gitlab"
+     ]
+    },
+    {
+     "q": "Which cloud provider do we run on?",
+     "kind": "answer",
+     "expect": [
+      "aws"
+     ]
+    },
+    {
+     "q": "What infrastructure as code tool do we use?",
+     "kind": "conflict",
+     "expect": [
+      "pulumi"
+     ]
+    },
+    {
+     "q": "Which logging library do we use?",
+     "kind": "answer",
+     "expect": [
+      "zap"
+     ]
+    },
+    {
+     "q": "Which linter do we run on Go code?",
+     "kind": "answer",
+     "expect": [
+      "golangci"
+     ]
+    },
+    {
+     "q": "What database does the service use?",
+     "kind": "answer",
+     "expect": [
+      "postgres"
+     ]
+    },
+    {
+     "q": "Which frontend framework do we use?",
+     "kind": "near_miss"
+    },
+    {
+     "q": "Which message queue do we use?",
+     "kind": "near_miss"
+    },
+    {
+     "q": "Where is the team offsite this year?",
+     "kind": "off_topic"
+    }
+   ]
+  },
+  {
+   "name": "rails-app",
+   "memories": [
+    {
+     "text": "We use Minitest for new tests; RSpec is legacy and being phased out."
+    },
+    {
+     "text": "Support tickets are triaged by Dana on Mondays."
+    }
+   ],
+   "questions": [
+    {
+     "q": "Which test framework should new tests use?",
+     "kind": "conflict",
+     "expect": [
+      "minitest"
+     ]
+    },
+    {
+     "q": "What runs background jobs?",
+     "kind": "answer",
+     "expect": [
+      "sidekiq"
+     ]
+    },
+    {
+     "q": "Which Ruby version do we use?",
+     "kind": "answer",
+     "expect": [
+      "3.3"
+     ]
+    },
+    {
+     "q": "Which authentication library do we use?",
+     "kind": "answer",
+     "expect": [
+      "devise"
+     ]
+    },
+    {
+     "q": "Where is the app deployed?",
+     "kind": "answer",
+     "expect": [
+      "fly.io"
+     ]
+    },
+    {
+     "q": "Which linter do we use for Ruby?",
+     "kind": "answer",
+     "expect": [
+      "rubocop"
+     ]
+    },
+    {
+     "q": "Which app server runs Rails?",
+     "kind": "answer",
+     "expect": [
+      "puma"
+     ]
+    },
+    {
+     "q": "What database does the app use?",
+     "kind": "answer",
+     "expect": [
+      "postgres"
+     ]
+    },
+    {
+     "q": "Which end-to-end browser testing tool do we use?",
+     "kind": "near_miss"
+    },
+    {
+     "q": "Which JavaScript bundler do we use?",
+     "kind": "near_miss"
+    },
+    {
+     "q": "What's my sister's birthday?",
+     "kind": "off_topic"
+    }
+   ]
+  },
+  {
+   "name": "laravel-app",
+   "memories": [
+    {
+     "text": "Bookings older than two years are archived nightly."
+    }
+   ],
+   "questions": [
+    {
+     "q": "Which PHP version does the project require?",
+     "kind": "answer",
+     "expect": [
+      "8.2"
+     ]
+    },
+    {
+     "q": "Which web framework is the app built on?",
+     "kind": "answer",
+     "expect": [
+      "laravel"
+     ]
+    },
+    {
+     "q": "Which JavaScript package manager do we use?",
+     "kind": "answer",
+     "expect": [
+      "npm"
+     ]
+    },
+    {
+     "q": "Which frontend build tool bundles the assets?",
+     "kind": "answer",
+     "expect": [
+      "vite"
+     ]
+    },
+    {
+     "q": "What test runner do we use?",
+     "kind": "answer",
+     "expect": [
+      "phpunit"
+     ]
+    },
+    {
+     "q": "Which payments provider do we use?",
+     "kind": "answer",
+     "expect": [
+      "stripe"
+     ]
+    },
+    {
+     "q": "What do we use for caching?",
+     "kind": "answer",
+     "expect": [
+      "redis"
+     ]
+    },
+    {
+     "q": "Which UI framework renders interactive components?",
+     "kind": "answer",
+     "expect": [
+      "livewire"
+     ]
+    },
+    {
+     "q": "Which CI service runs the tests?",
+     "kind": "near_miss"
+    },
+    {
+     "q": "Which container tool do we use?",
+     "kind": "near_miss"
+    },
+    {
+     "q": "What's a good recipe for banana bread?",
+     "kind": "off_topic"
+    }
+   ]
+  },
+  {
+   "name": "spring-kotlin",
+   "memories": [
+    {
+     "text": "Order ids are UUIDv7."
+    }
+   ],
+   "questions": [
+    {
+     "q": "Which build tool manages dependencies?",
+     "kind": "answer",
+     "expect": [
+      "gradle"
+     ]
+    },
+    {
+     "q": "What Java version do we target?",
+     "kind": "answer",
+     "expect": [
+      "21"
+     ]
+    },
+    {
+     "q": "Which web framework do we use?",
+     "kind": "answer",
+     "expect": [
+      "spring boot"
+     ]
+    },
+    {
+     "q": "What runs database migrations?",
+     "kind": "answer",
+     "expect": [
+      "flyway"
+     ]
+    },
+    {
+     "q": "Which ORM do we use?",
+     "kind": "answer",
+     "expect": [
+      "hibernate"
+     ]
+    },
+    {
+     "q": "Which message broker do we use for events?",
+     "kind": "answer",
+     "expect": [
+      "kafka"
+     ]
+    },
+    {
+     "q": "Which test framework do we use?",
+     "kind": "answer",
+     "expect": [
+      "junit"
+     ]
+    },
+    {
+     "q": "Which programming language is the service written in?",
+     "kind": "answer",
+     "expect": [
+      "kotlin"
+     ]
+    },
+    {
+     "q": "Which frontend framework do we use?",
+     "kind": "near_miss"
+    },
+    {
+     "q": "Which cache do we use?",
+     "kind": "near_miss"
+    },
+    {
+     "q": "How many vacation days do I have left?",
+     "kind": "off_topic"
+    }
+   ]
+  },
+  {
+   "name": "bun-hono",
+   "memories": [
+    {
+     "text": "Rate limits are 100 requests per minute per API key."
+    }
+   ],
+   "questions": [
+    {
+     "q": "Which package manager do we use?",
+     "kind": "answer",
+     "expect": [
+      "bun"
+     ]
+    },
+    {
+     "q": "Which web framework is the API built with?",
+     "kind": "answer",
+     "expect": [
+      "hono"
+     ]
+    },
+    {
+     "q": "Which ORM do we use?",
+     "kind": "answer",
+     "expect": [
+      "drizzle"
+     ]
+    },
+    {
+     "q": "Which linter do we use?",
+     "kind": "answer",
+     "expect": [
+      "biome"
+     ]
+    },
+    {
+     "q": "Which schema validation library do we use?",
+     "kind": "answer",
+     "expect": [
+      "zod"
+     ]
+    },
+    {
+     "q": "Where is the API deployed?",
+     "kind": "answer",
+     "expect": [
+      "cloudflare workers"
+     ]
+    },
+    {
+     "q": "Which CI service runs deploys?",
+     "kind": "answer",
+     "expect": [
+      "github actions"
+     ]
+    },
+    {
+     "q": "Which test runner do we use?",
+     "kind": "near_miss"
+    },
+    {
+     "q": "Which CSS framework do we use?",
+     "kind": "near_miss"
+    },
+    {
+     "q": "What's the weather like in Lisbon?",
+     "kind": "off_topic"
+    }
+   ]
+  }
+ ]
+}

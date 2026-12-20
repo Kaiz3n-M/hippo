@@ -1,0 +1,14 @@
+{
+  "name": "api",
+  "dependencies": {
+    "@nestjs/core": "^10.3.8",
+    "@nestjs/common": "^10.3.8",
+    "typeorm": "^0.3.20",
+    "pg": "^8.11.5",
+    "bullmq": "^5.7.0"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "supertest": "^7.0.0"
+  }
+}

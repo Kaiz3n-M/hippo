@@ -157,6 +157,14 @@ the right things at the right moments.
   steering rank higher), then keyed and recent facts. Up to 500 characters are
   kept for your global memories, so a busy project cannot push out *"type
   hints on every function"*. Incidental facts are left to per-prompt recall.
+  In a git repository it first reads the manifests (package.json, lockfiles,
+  pyproject.toml, Cargo.toml, go.mod, version files, Dockerfiles, workflows
+  …) into at most 15 stack facts, cached by the files' sizes and times, and
+  the brief opens with one line such as *"Stack (from the repository's
+  manifests): pnpm 9.1.0, Node 20, TypeScript, Next.js 14, Vitest …"*, even
+  in a project with nothing saved yet. See [project facts from
+  manifests](how-it-works.md#project-facts-from-manifests);
+  `HIPPO_NO_MANIFEST=1` turns it off.
 - **Outdated memories get corrected, not duplicated.** When the brief or a
   recall shows a memory marked *may be outdated* (it names code that
   changed), hippo asks the agent to save the current fact with
@@ -343,7 +351,9 @@ Measured with v0.4.0 on an Apple M3 Pro, on a project with about 100
 memories. Each hook runs a fresh `hippo` process, so these include start-up and
 model loading:
 
-- session-start hook: about 30 ms
+- session-start hook: about 30 ms (reading the manifests adds about 1–5 ms
+  when they have not changed, and 10–25 ms once when they have; see
+  [project facts from manifests](how-it-works.md#project-facts-from-manifests))
 - prompt hook when nothing could match (the reranker is skipped): about 75 ms
 - prompt hook when it reranks: about 125 ms, most of it loading the models
 

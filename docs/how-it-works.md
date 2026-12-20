@@ -126,6 +126,130 @@ memories with provenance (unoptimised build, loaded machine), nothing when
 nothing is recalled, and about 1 ms to saving a memory that names files (the
 git index is read in-process; spawning git would cost more than the hook).
 
+## Project facts from manifests
+
+"Which test runner do we use?" is often asked before anyone saved the
+answer, though package.json has listed vitest all along. In a git
+repository, the session-start hook and `hippo scan` read the manifests and
+keep what they say as at most 15 short facts of the project:
+
+```
+#41 [manifest.package-manager] The project's package manager is pnpm 9.1.0 (packageManager in package.json).
+#42 [manifest.node-version] The project's Node version is 20 (.nvmrc).
+#47 [manifest.test-runner] The project's tests run with Vitest (package.json).
+#48 [manifest.e2e] The project's end-to-end (e2e) tests run with Playwright (playwright.config.ts).
+#50 [manifest.database] The project's database is Postgres 16 (docker-compose.yml).
+```
+
+**What is read.** In the root and in common monorepo places (`apps/*`,
+`packages/*`, `services/*`, `libs/*`, `crates/*`, `backend/`, `frontend/`,
+`web/`, `api/`, `infra/` …; at most 64 folders): package.json (dependencies,
+devDependencies, the tools scripts run, `packageManager`, `engines`,
+`workspaces`), lockfiles (only that they exist), pyproject.toml, Pipfile,
+requirements*.txt, Cargo.toml, rust-toolchain(.toml), go.mod, Gemfile,
+composer.json, pom.xml, build.gradle(.kts), Dockerfiles (only `FROM` lines),
+compose files (only `image:` lines), `.github/workflows` (only that it is
+there), .tool-versions, mise.toml, .nvmrc, .node-version, .python-version,
+.ruby-version, tsconfig.json, framework and tool configs (next.config.*,
+vite.config.*, tailwind.config.*, jest/vitest/playwright/cypress configs,
+eslint, prettier, biome, turbo.json, fly.toml, wrangler.toml …) and `*.tf`
+(only the providers). Nothing else is opened: never `.env*`, `.npmrc`, keys
+or certificates, and files over 512 KB are skipped. A fact is made only for
+a tool the [glossary](#the-glossary) knows the kind of, one per kind (up to
+three tools each), best kinds first (package managers, runtime versions,
+languages, frameworks, tests, database …); the glossary hint is what lets
+"which ORM?" find "…accesses its database through Prisma". Every fact goes
+through the secrets check before it is stored.
+
+**Stored as memories.** Facts are ordinary memories of the project, with
+source `manifest` and a key per kind (`manifest.test-runner`), so recall,
+the reranker, abstention and the [staleness check](#memories-that-name-code)
+(the fact names its manifest) apply unchanged. When the manifests change,
+the new value supersedes the old under its key, and a kind the manifests no
+longer show is forgotten. The other way, a separate layer consulted at
+recall time only when the memories give nothing, answered fewer questions
+(88% against 96% on the set below; a memory that is close but wrong, such
+as "the staging API listens on 8443" for "what database do we use?", keeps
+it from being consulted) and needs a second search on every prompt.
+
+**What you said wins.** A fact is kept out, and removed if stored, while a
+project memory that is not from a manifest names a tool of the same kind and
+says something about using it: *"we're migrating from pnpm to bun"* removes
+the package-manager fact; *"fixed the flaky jest snapshot"* does not remove
+the test-runner fact. Language and runtime-version facts give way only to a
+memory about that runtime with a version or a change ("we're upgrading to
+Python 3.13"). A fact the agent replaces (`remember(..., replaces: id)`)
+stays replaced. `hippo scan` lists the facts kept out and the memory that
+keeps each out. A fact you `forget` comes back only when the manifests
+change; `HIPPO_NO_MANIFEST=1` turns all of it off and removes the stored
+facts.
+
+**Answering only what is asked.** Without a further rule the reranker reads
+"which frontend framework do we use?" as close to "The project is built on
+Django", "which CI service runs our tests?" as close to "…tests run with
+pytest", and "who is the product manager for checkout?" as close to "The
+project's package manager is pnpm": near-miss silence on the set below fell
+from 91% to 39%. Since nobody said these, facts are held to a stricter rule
+than memories (`src/stack/asks.rs`): one is returned only when the question
+asks about its kind in so many words ("test runner", "e2e", "deploy",
+"install", "Node", "version" …; specific words win over generic ones, so
+"which CI service runs our tests?" asks about CI) or names a tool the fact
+names, and what came along behind a fact that goes must clear the threshold
+itself. A prompt such as "install lodash" still gets the package-manager
+fact; "add a date picker" gets none.
+
+**The brief** shows the facts as one line, not as notes, within its 1,500
+characters: *"Stack (from the repository's manifests): pnpm 9.1.0, Node 20,
+TypeScript, Next.js 14, React 18, Vitest, Playwright, Prisma, Postgres 16
+…"* (at most 220 characters; 120–220 on the fixtures below, so a brief grows
+from 200–390 to 340–580 characters). In a project with nothing saved yet,
+that line is the brief.
+
+**Cost.** The hook lists the folders it scans and `stat`s the manifests
+it finds; the facts are rebuilt only when one of them changed (size, time,
+added or removed). Otherwise it only reads the memories saved since the
+last session start, to see whether one now keeps a fact out. On the
+Turborepo fixture as a git repository (three packages, 15 facts), the
+session-start hook took 21–27 ms p50 against 21–23 ms without manifests
+(three runs of 40 each, on a heavily loaded machine), and the first run,
+which reads the manifests and stores the facts, 32–46 ms.
+
+**Measured** with `hippo stack-eval` on `eval/manifests/`: ten small
+repositories written for this (manifests only; a Next.js SaaS, a Turborepo
+monorepo with Next.js, NestJS and a UI package, Django, FastAPI, a Rust CLI,
+a Go service with Terraform, Rails, Laravel, Spring Boot on Kotlin, Bun with
+Hono on Cloudflare Workers), each with a few memories a user saved (some
+contradicting a manifest), 127 facts in all. `questions.json` (114
+questions) was written with the detector; `heldout.json` (70 questions) was
+written afterwards by an agent that saw only the manifests. answer@3: one of
+the top three names the answer; conflict: the user's memory is the top
+answer; near misses ask about a kind of tool the repository does not show
+("which e2e framework?" with only unit tests).
+
+| | answer@3 | conflict, user's first | near-miss silence | off-topic silence |
+|---|---:|---:|---:|---:|
+| `questions.json`, without facts | 0 of 76 | 5 of 5 | 21 of 23 | 10 of 10 |
+| `questions.json`, facts, no rule | 73 of 76 | 5 of 5 | 9 of 23 | 9 of 10 |
+| `questions.json`, facts (shipped) | **73 of 76** | 5 of 5 | **21 of 23** | 10 of 10 |
+| `heldout.json`, without facts | 0 of 40 | – | 20 of 20 | 10 of 10 |
+| `heldout.json`, facts, no rule | 34 of 40 | – | 13 of 20 | 10 of 10 |
+| `heldout.json`, facts, first run with the rule | 31 of 40 | – | 18 of 20 | 10 of 10 |
+| `heldout.json`, facts (shipped) | **34 of 40** | – | **19 of 20** | 10 of 10 |
+
+Between the two held-out runs: memories of the user no longer keep out a
+runtime's version by naming a rival ("migrating to bun" had removed Node's),
+"tooling" no longer means the whole stack, mypy counts as a type checker
+too, and "async tasks" as background jobs. The held-out misses: "what are
+we using for the db layer?", "what runs our async tasks?" (the reranker),
+"is there a code style fixer?" (Laravel Pint is not in the glossary), "how
+do I install deps, pip or poetry or something else?", "where does the tool
+store its local data?". The near miss lost is a user memory ("the on-call
+rotation for billing…" for "what message queue does the billing service
+consume from?") that came along behind a fact the rule removed. Our three
+datasets have no repository, and `hippo bench` on them (all questions, `--sweep`, held-out, dev and
+`eval/fresh/test.json`) gives the same results as before, line for line
+apart from timings.
+
 ## Namespaces
 
 A namespace is a separate pool of memories. With the default `auto`, the

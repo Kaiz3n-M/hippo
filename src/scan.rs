@@ -1,5 +1,6 @@
 //! `hippo scan`: stored memories that hold a secret (saved before redaction
-//! existed, or by an older hippo) or read as instructions to the agent.
+//! existed, or by an older hippo) or read as instructions to the agent; and
+//! the project's manifests, read into stack facts (see `stack`).
 
 use crate::engine::Engine;
 use crate::{inject, secrets};
@@ -76,6 +77,19 @@ pub fn run(engine: &mut Engine, apply: bool) -> Result<()> {
         }
         println!("delete any you did not write with: hippo forget <id>");
     }
+    Ok(())
+}
+
+/// Read the manifests of the repository at `root` into the facts of `ns`
+/// now, cache or not, and list them.
+pub fn manifests(engine: &mut Engine, ns: &str, root: &std::path::Path) -> Result<()> {
+    if !crate::stack::enabled() {
+        let n = crate::stack::clear(engine, ns)?;
+        println!("manifests are not read (HIPPO_NO_MANIFEST); {n} stack facts removed");
+        return Ok(());
+    }
+    let r = crate::stack::refresh(engine, ns, root, true)?;
+    crate::stack::print_report(&r, ns);
     Ok(())
 }
 

@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+- **The project's stack, from its manifests.** In a git repository the
+  session-start hook (cached by the manifests' sizes and times) and `hippo
+  scan` read package.json, lockfiles, pyproject.toml, requirements*.txt,
+  Cargo.toml, go.mod, Gemfile, composer.json, pom.xml, build.gradle,
+  Dockerfiles, compose files, workflows, version files, framework configs
+  and terraform, in the root and in common monorepo places, into at most 15
+  facts such as "The project's tests run with Vitest (package.json)", kept as
+  memories with source `manifest` under keys (`manifest.test-runner`) that a
+  change in the manifests supersedes. "Which test runner do we use?" is
+  answered when nobody saved it: on 10 fixture repositories
+  (`eval/manifests/`, `hippo stack-eval`), 73 of 76 category questions
+  answered in the top three (0 without), and 34 of 40 on a held-out set
+  written blind; near-miss silence 21 of 23 (unchanged) and 19 of 20 (20
+  without). A project memory saying otherwise ("we're migrating to bun")
+  keeps the fact out; facts answer only questions that ask about their kind
+  of tool or name it; the brief shows them as one "Stack:" line. Only the
+  listed files are read, never `.env`. `HIPPO_NO_MANIFEST=1` turns it off.
+  See [how it works](docs/how-it-works.md#project-facts-from-manifests).
+
 ## 0.8.0
 
 - **Silent when the attribute is stored for something else.** "Who is the

@@ -456,6 +456,41 @@ fn render(text: &str, toks: &[String], hits: Vec<(usize, usize, &'static str)>, 
     if hints.is_empty() { text.to_string() } else { format!("{text} {}", hints.join(" ")) }
 }
 
+/// The categories (rows of the table) a lowercase tool name is listed
+/// under, in table order: "bun" is a package manager and a runtime.
+pub fn categories_of(name: &str) -> Vec<usize> {
+    let mut v: Vec<usize> =
+        names().at.get(name).map(|at| at.iter().map(|&(c, _)| c).collect()).unwrap_or_default();
+    v.dedup();
+    v
+}
+
+/// `name` as the table spells it, if the table has it.
+pub fn known(name: &str) -> Option<&'static str> {
+    names().at.get_key_value(name).map(|(n, _)| *n)
+}
+
+/// Whether a tool's name is also an everyday word ("gin", "rest").
+pub fn everyday(name: &str) -> bool {
+    AMBIGUOUS.contains(&name)
+}
+
+/// The row whose category starts with `prefix` ("a testing framework").
+pub fn category_index(prefix: &str) -> Option<usize> {
+    TABLE.iter().position(|(c, _)| c.starts_with(prefix))
+}
+
+/// The tools `text` names, as (category, name, counts): `counts` is false
+/// for a name that is also an everyday word in a text not about software
+/// (the rule hints follow).
+pub fn tools_in(text: &str) -> Vec<(usize, &'static str, bool)> {
+    let toks = tokens(text);
+    let hits = find(&toks);
+    let unambiguous_tool = hits.iter().any(|(_, _, n)| !AMBIGUOUS.contains(n));
+    let software = unambiguous_tool || toks.iter().any(|t| SOFTWARE.contains(&t.as_str()));
+    hits.into_iter().map(|(c, _, n)| (c, n, software || !AMBIGUOUS.contains(&n))).collect()
+}
+
 /// Verbs in a request that memories usually put in other words: "ship it to
 /// production" is a deploy. Only rewrites queries (the prompt hook's extra
 /// clauses); memories are indexed as written.
