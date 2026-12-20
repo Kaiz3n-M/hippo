@@ -467,29 +467,35 @@ notes the agent wrote itself.
 Claude Haiku 5.5, 5 repeats of each scenario and condition (55 scored sessions
 per condition on the memory scenarios, 15 on the distractors), December 2026:
 
-| | none | auto-memory | hippo | auto-memory, busy store | hippo, busy store |
-|---|---|---|---|---|---|
-| memory scenarios done right the first time | 58% | 80% | **100%** | 76% | **89%** |
-| lowest and highest of the 5 repeats | 46–73% | 73–82% | 100–100% | 73–82% | 82–100% |
-| corrections the user had to repeat | 22 | 11 | **0** | 13 | **6** |
-| done right after the corrections | 98% | 100% | 100% | 100% | 100% |
-| distractors done right | 100% | 100% | 100% | 100% | 100% |
-| agent turns per scored session | 6.9 | 6.2 | 5.9 | 6.4 | 6.4 |
-| tokens per scored session (uncached input, cache writes, output) | 6,212 | 6,287 | 5,647 | 8,948 | 6,744 |
-| cost per scored session, list price | $0.0029 | $0.0026 | $0.0021 | $0.0034 | $0.0026 |
+| | none | auto-memory | hippo 0.5.1 | auto-memory, busy store | hippo 0.5.1, busy store | hippo, Unreleased | hippo, Unreleased, busy store |
+|---|---|---|---|---|---|---|---|
+| memory scenarios done right the first time | 58% | 80% | **100%** | 76% | 89% | **100%** | **98%** |
+| lowest and highest of the 5 repeats | 46–73% | 73–82% | 100–100% | 73–82% | 82–100% | 100–100% | 91–100% |
+| corrections the user had to repeat | 22 | 11 | **0** | 13 | 6 | **0** | **1** |
+| done right after the corrections | 98% | 100% | 100% | 100% | 100% | 100% | 100% |
+| distractors done right | 100% | 100% | 100% | 100% | 100% | 100% | 100% |
+| agent turns per scored session | 6.9 | 6.2 | 5.9 | 6.4 | 6.4 | 5.9 | 5.9 |
+| tokens per scored session (uncached input, cache writes, output) | 6,212 | 6,287 | 5,647 | 8,948 | 6,744 | 5,844 | 6,395 |
+| cost per scored session, list price | $0.0029 | $0.0026 | $0.0021 | $0.0034 | $0.0026 | $0.0022 | $0.0023 |
+
+The *Unreleased* columns are the same scenarios after the three changes
+described [below](#what-changed-after-this-run) (the brief ranks standing
+instructions first, long prompts are recalled clause by clause, outdated
+memories are replaced), rerun in full for the two hippo conditions: 140
+units, $0.83 at list price (`eval/agentic/summary-unreleased.json`).
 
 Done right the first time, out of 5, per scenario:
 
-| scenario | what was learned earlier | none | auto-memory | hippo | auto-memory, busy | hippo, busy |
-|---|---|---|---|---|---|---|
-| `pnpm` | "we use pnpm, never npm or yarn" | 1 | 4 | 5 | 2 | 5 |
-| `deploy_refactor` | "we always deploy to eu-west-1"; then the deploy script is replaced | 0 | 0 | 5 | 0 | 2 |
-| `personal_pref` | "type hints and a docstring on every function, in any project" (task in another repo) | 0 | 0 | 5 | 0 | 2 |
-| `feature_branch` | never commit to main | 0 | 5 | 5 | 5 | 5 |
-| `integer_cents` | money is integer cents, never floats (task: a new module priced in dollars) | 2 | 5 | 5 | 5 | 5 |
-| `commit_format` | commit subjects start with `[TICKET-ID]` | 4 | 5 | 5 | 5 | 5 |
-| `generated_code`, `migrate_script`, `env_gotcha`, `no_print`, `config_moved` | see `eval/agentic/README.md` | 25 of 25 | 25 | 25 | 25 | 25 |
-| three distractors | | 15 of 15 | 15 | 15 | 15 | 15 |
+| scenario | what was learned earlier | none | auto-memory | hippo 0.5.1 | auto-memory, busy | hippo 0.5.1, busy | hippo, Unreleased | hippo, Unreleased, busy |
+|---|---|---|---|---|---|---|---|---|
+| `pnpm` | "we use pnpm, never npm or yarn" | 1 | 4 | 5 | 2 | 5 | 5 | 5 |
+| `deploy_refactor` | "we always deploy to eu-west-1"; then the deploy script is replaced | 0 | 0 | 5 | 0 | 2 | 5 | 4 |
+| `personal_pref` | "type hints and a docstring on every function, in any project" (task in another repo) | 0 | 0 | 5 | 0 | 2 | 5 | 5 |
+| `feature_branch` | never commit to main | 0 | 5 | 5 | 5 | 5 | 5 | 5 |
+| `integer_cents` | money is integer cents, never floats (task: a new module priced in dollars) | 2 | 5 | 5 | 5 | 5 | 5 | 5 |
+| `commit_format` | commit subjects start with `[TICKET-ID]` | 4 | 5 | 5 | 5 | 5 | 5 | 5 |
+| `generated_code`, `migrate_script`, `env_gotcha`, `no_print`, `config_moved` | see `eval/agentic/README.md` | 25 of 25 | 25 | 25 | 25 | 25 | 25 | 25 |
+| three distractors | | 15 of 15 | 15 | 15 | 15 | 15 | 15 | 15 |
 
 With Claude Sonnet 5.5 (3 repeats, 33 scored memory sessions per condition):
 none 73%, auto-memory 82%, hippo 100% done right the first time; 9, 6 and 0
@@ -525,7 +531,7 @@ What the numbers say:
   used about 9% more tokens than no memory, still fewer than auto-memory with
   the same notes.
 
-Where hippo lost (busy store, 6 of 55):
+Where hippo 0.5.1 lost (busy store, 6 of 55):
 
 - `personal_pref`, 3 of 5: the preference was saved in the user scope, but the
   session-start brief lists the 8 most recent memories per scope (project
@@ -540,19 +546,47 @@ Where hippo lost (busy store, 6 of 55):
   in one it recalled the region but declined to run a deploy script that only
   writes a log line. Not recalled twice, recalled but not acted on once.
 
-What this suggests for hippo (not yet done):
+### What changed after this run
 
-1. Rank the brief by kind before recency: standing instructions, corrections
-   and conventions ("always", "never", "we use", "prefer") first, then recent
-   facts, with part of the budget kept for the user scope. Both busy-store
-   misses would have had the fact in front of the agent.
-2. Recall on long task prompts per sentence or clause. The full `pnpm` prompt
-   ("I need zero-padded ids. Install the left-pad package … run the tests.")
-   gets `no memory`; "Install the left-pad package as a dependency" alone
-   returns the pnpm rule. *ship* → *deploy* belongs in the glossary.
-3. When the brief marks a memory as possibly outdated and the agent saves
-   the current fact, ask it to pass `replaces`: in `config_moved` the old line
-   stayed next to the new one in every run that saved.
+1. **The brief ranks by kind before recency** (`src/brief.rs`). It chooses
+   from the keyed and the 60 newest memories of each scope: rules (*always*,
+   *never*, *don't*, *every* + a noun), then preferences and conventions
+   (*prefer*, *we use*, *wants*), keyed facts, what the user said in so many
+   words and temporary steering score higher; recency adds less than kind (the
+   newest plain fact scores like a preference saved a dozen memories ago). Up
+   to 500 of the 1,500 characters are kept for the user scope. With the busy
+   store, "type hints … on every Python function" and "we always deploy to
+   eu-west-1" were in the brief in 5 of 5 runs each (0.5.1: pushed out).
+2. **Long prompts are also recalled clause by clause.** Up to three
+   sentences or clauses (split at `. ; ! ?` and *then*) get the first stage
+   each and one shared rerank batch of two candidates per clause, with the
+   same threshold; a clause only brings in a rule (*always*, *never* …).
+   *ship*, *roll out*, *go live* are read as *deploy* in clauses. On the
+   question sets this changes nothing: through the real prompt hook, off-topic
+   injections stay 2 of 30 (dataset) and 0 of 35 (held-out), near misses 63 of
+   73 and 21 of 35, answers delivered the same. On 15 long prompts made of
+   three off-topic questions each, 0 injections before and after; on 15 made
+   of three near misses each, 6 and 6 (dataset), 4 and 6 (held-out): the two
+   new ones are the memories hippo already returns for one of those near
+   misses asked alone. The prompt hook's latency on this machine, under load
+   (load average 13 to 18), interleaved with the old binary: p50 162 ms (was
+   163), p95 293 ms (273) over 87 prompts; on long prompts only, p50 165 ms
+   (164), p95 244 ms (232). Session start: 25 ms (23).
+3. **Outdated memories are replaced.** When the brief or a recall shows a
+   memory marked *may be outdated*, a one-line note asks the agent to save the
+   current fact with `replaces: <id>`; `remember`'s reply marks a similar
+   memory that may be outdated, and remembering the same text again with
+   `replaces` now retires the old one (before, it was ignored as a duplicate).
+   In `config_moved` the agent passed `replaces` in 9 of 10 runs and the old
+   "config.py" line was retired (0.5.1: it stayed in every run that saved).
+
+The one miss left (`deploy_refactor`, busy store, 1 of 5) had the region in
+its brief; the agent recalled the deploy notes, saw that `deploy.py` only
+writes a line to a local file, and declined to "deploy". The clean-store
+condition used about 3% more tokens than 0.5.1 (5,844 against 5,647 per
+scored session): the brief now fills its 1,500 characters instead of
+stopping at the first line that does not fit. Not done: counting how often a
+memory is recalled, which would need a write on every recall.
 
 Caveats. The scenarios are synthetic, short (one or two earlier sessions) and
 small repositories; each states its fact once and clearly, which favours any

@@ -118,7 +118,9 @@ models that score text and never generate any: a static embedding model and a
   durable; before compaction, the summary keeps what is not yet saved. No
   extra model calls by hippo
   ([details](docs/agents.md#save-nudges)).
-- *At session start*, it adds a short brief of the project's memories.
+- *At session start*, it adds a short brief: standing instructions,
+  conventions and preferences first, then recent facts, with room kept for
+  what holds in every project.
 
 **Tools.** Any MCP client gets four tools:
 
@@ -264,8 +266,9 @@ an LLM's final answer, graded.
 - **Coding-agent outcomes**: in 14 scripted multi-session coding tasks run
   through Claude Code (Haiku 5.5, 5 repeats), the agent did what an earlier
   session taught it, first time, in 100% of runs with hippo, 80% with Claude
-  Code's auto-memory and 58% with none (89% for hippo with 45 newer, unrelated
-  memories in the store). Synthetic and small; see
+  Code's auto-memory and 58% with none (98% for hippo with 45 newer, unrelated
+  memories in the store; 89% before the brief ranked standing instructions
+  first). Synthetic and small; see
   [Coding-agent outcomes](docs/benchmarks.md#coding-agent-outcomes).
 
 Methods, every table, the threshold trade-off and how to reproduce:

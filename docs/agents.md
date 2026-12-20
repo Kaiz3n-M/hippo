@@ -137,14 +137,31 @@ the right things at the right moments.
   project and your global memory, and adds anything relevant to the agent's
   context, under 1,000 characters. Because hippo abstains when nothing clears
   its threshold, most prompts add nothing. A memory layer that always returns
-  its nearest matches would put noise into every turn.
+  its nearest matches would put noise into every turn. A long task prompt is
+  also recalled sentence by sentence and clause by clause (up to three, the
+  first stage for each and one shared rerank batch, same threshold), so *"I
+  need zero-padded ids. Install left-pad, then …"* brings up "we use pnpm,
+  never npm" even when the whole prompt is about something else. A clause
+  only brings in a rule (*always*, *never*, *don't* …): "add a test" alone
+  would match every note about tests. In clauses, *ship* and *roll out* are
+  read as *deploy*.
 - **From what you type** (every agent with hooks), it keeps durable statements: preferences
   and facts about you (*"I prefer pnpm"*, *"my editor is Helix"*) go to your
   global memory, and project conventions (*"we deploy to Fly.io from main"*,
   *"never push to main"*) go to the project. Anything you ask it to keep
   (*"remember that the staging DB is on port 5433"*) is always kept.
-- **At session start** (every agent with hooks), it adds a short brief of the project's keyed
-  and recent memories.
+- **At session start** (every agent with hooks), it adds a short brief (1,500
+  characters) of what changes how the agent works whatever the task: standing
+  instructions, conventions, corrections and preferences first (*always*,
+  *never*, *every*, *we use*, *prefer* …; what you said yourself and temporary
+  steering rank higher), then keyed and recent facts. Up to 500 characters are
+  kept for your global memories, so a busy project cannot push out *"type
+  hints on every function"*. Incidental facts are left to per-prompt recall.
+- **Outdated memories get corrected, not duplicated.** When the brief or a
+  recall shows a memory marked *may be outdated* (it names code that
+  changed), hippo asks the agent to save the current fact with
+  `replaces: <id>`, and `remember`'s reply points out a similar memory that is
+  marked so.
 - **When the agent stops** (Claude Code, Codex), hippo checks whether the
   session taught something that nobody saved, and if so asks the agent, once,
   to save what is durable. See [Save nudges](#save-nudges).

@@ -37,6 +37,29 @@
   with sources, including agents setup does not support yet.
 - The `remember` tool takes `expires`: its description and schema grow by
   about 70 tokens, once per session.
+- **The session brief puts standing instructions first.** It chooses from
+  the keyed and 60 newest memories of each scope and ranks rules (*always*,
+  *never*, *don't*, *every* function), preferences and conventions, keyed
+  facts, what the user said themself and temporary steering above incidental
+  facts, with recency counting less than kind; up to 500 of its 1,500
+  characters are kept for the global scope. With 45 newer, unrelated memories
+  in the store, the coding-agent benchmark's memory scenarios went from 89% to
+  98% done right first time (corrections 6 to 1); with a clean store, still
+  100%.
+- **Long prompts are recalled clause by clause too.** Besides the whole
+  prompt, the prompt hook recalls up to three sentences or clauses (first
+  stage each, one shared rerank batch, same threshold); a clause only brings
+  in a rule. *Ship*, *roll out* and *go live* read as *deploy* there.
+  Off-topic and near-miss silence on both question sets is unchanged through
+  the hook, and its latency is within noise
+  ([details](docs/benchmarks.md#what-changed-after-this-run)).
+- **Outdated memories get replaced, not duplicated.** When a memory shown
+  by the brief or a recall is marked *may be outdated*, hippo asks the agent
+  to save the current fact with `replaces: <id>`; `remember` flags a similar
+  memory that may be outdated, and remembering the same text again with
+  `replaces` now retires the old memory instead of being ignored as a
+  duplicate. In the benchmark's `config_moved` the old note was retired in 9
+  of 10 runs (before: never).
 - **Coding-agent outcomes benchmark.** `eval/agentic/` runs 14 scripted
   multi-session coding scenarios through real Claude Code (`claude -p`) in
   throwaway repositories, with no memory, Claude Code's auto-memory, or hippo,
