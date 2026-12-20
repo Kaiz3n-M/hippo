@@ -261,6 +261,12 @@ an LLM's final answer, graded.
   questions spanning several sessions. Our reader and judge are not the GPT-4o
   of published results, so those numbers are not comparable; see
   [End-to-end QA accuracy](docs/benchmarks.md#end-to-end-qa-accuracy).
+- **Coding-agent outcomes**: in 14 scripted multi-session coding tasks run
+  through Claude Code (Haiku 5.5, 5 repeats), the agent did what an earlier
+  session taught it, first time, in 100% of runs with hippo, 80% with Claude
+  Code's auto-memory and 58% with none (89% for hippo with 45 newer, unrelated
+  memories in the store). Synthetic and small; see
+  [Coding-agent outcomes](docs/benchmarks.md#coding-agent-outcomes).
 
 Methods, every table, the threshold trade-off and how to reproduce:
 [docs/benchmarks.md](docs/benchmarks.md).

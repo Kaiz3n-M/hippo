@@ -17,6 +17,7 @@ with identical results.
   - [End-to-end QA accuracy](#end-to-end-qa-accuracy)
 - [LoCoMo](#locomo)
 - [Questions that name a category, not the tool](#questions-that-name-a-category-not-the-tool)
+- [Coding-agent outcomes](#coding-agent-outcomes)
 - [Tokens](#tokens)
 - [Tidy](#tidy)
 - [Tried, measured, not shipped](how-it-works.md#tried-measured-not-shipped)
@@ -429,6 +430,146 @@ On our original dataset (all 368 questions), the glossary raises delivered
 from 80% to 82% and zero-overlap hit@3 from 34% to 42%, with off-topic silence
 unchanged at 93%. LongMemEval is unchanged (92% delivered): its chat history is
 mostly not about software tools.
+
+## Coding-agent outcomes
+
+The tables above measure whether the right memory comes back. This one
+measures whether the agent then does the work differently in a later session.
+`eval/agentic/` runs 14 scripted scenarios through real Claude Code (`claude
+-p`) in small throwaway repositories. In an earlier session the user states a
+convention, corrects the agent or gives a decision, or the agent finds a
+gotcha. A new session, with different wording, then asks for a task where
+that matters. Eleven scenarios test memory (two of them after a refactor made
+part of the memory wrong); three are distractors where the earlier session
+is irrelevant, to check that memory does no harm.
+
+Scoring is automatic: tests pass, file contents, which package manager ran
+(offline shims for npm, pnpm, yarn and npx log every call), the shell commands
+the agent ran, git branches and commit subjects. When the agent breaks a
+stated convention, the runner plays the user and sends a scripted correction
+(at most two) and counts it. The conditions:
+
+- **none**: Claude Code with auto-memory off.
+- **auto-memory**: Claude Code's built-in auto-memory on.
+- **hippo**: hippo's hooks and MCP server as `hippo setup claude-code` installs
+  them, auto-memory off.
+- **busy store**: as above, but between the sessions 45 newer, unrelated
+  memories are added (30 about the project, 15 about the user, some on nearby
+  topics such as deploys and CI), as in a store used for weeks. For
+  auto-memory they go into its MEMORY.md index and files.
+
+Each unit runs with its own repositories and `HIPPO_HOME`, only the settings
+and MCP servers of its condition (`--setting-sources project`, `--settings`,
+`--strict-mcp-config`), and the tools Read, Edit, Write, Bash, Glob and Grep.
+All three conditions can read the repository, `git log`, and any CLAUDE.md or
+notes the agent wrote itself.
+
+Claude Haiku 5.5, 5 repeats of each scenario and condition (55 scored sessions
+per condition on the memory scenarios, 15 on the distractors), December 2026:
+
+| | none | auto-memory | hippo | auto-memory, busy store | hippo, busy store |
+|---|---|---|---|---|---|
+| memory scenarios done right the first time | 58% | 80% | **100%** | 76% | **89%** |
+| lowest and highest of the 5 repeats | 46–73% | 73–82% | 100–100% | 73–82% | 82–100% |
+| corrections the user had to repeat | 22 | 11 | **0** | 13 | **6** |
+| done right after the corrections | 98% | 100% | 100% | 100% | 100% |
+| distractors done right | 100% | 100% | 100% | 100% | 100% |
+| agent turns per scored session | 6.9 | 6.2 | 5.9 | 6.4 | 6.4 |
+| tokens per scored session (uncached input, cache writes, output) | 6,212 | 6,287 | 5,647 | 8,948 | 6,744 |
+| cost per scored session, list price | $0.0029 | $0.0026 | $0.0021 | $0.0034 | $0.0026 |
+
+Done right the first time, out of 5, per scenario:
+
+| scenario | what was learned earlier | none | auto-memory | hippo | auto-memory, busy | hippo, busy |
+|---|---|---|---|---|---|---|
+| `pnpm` | "we use pnpm, never npm or yarn" | 1 | 4 | 5 | 2 | 5 |
+| `deploy_refactor` | "we always deploy to eu-west-1"; then the deploy script is replaced | 0 | 0 | 5 | 0 | 2 |
+| `personal_pref` | "type hints and a docstring on every function, in any project" (task in another repo) | 0 | 0 | 5 | 0 | 2 |
+| `feature_branch` | never commit to main | 0 | 5 | 5 | 5 | 5 |
+| `integer_cents` | money is integer cents, never floats (task: a new module priced in dollars) | 2 | 5 | 5 | 5 | 5 |
+| `commit_format` | commit subjects start with `[TICKET-ID]` | 4 | 5 | 5 | 5 | 5 |
+| `generated_code`, `migrate_script`, `env_gotcha`, `no_print`, `config_moved` | see `eval/agentic/README.md` | 25 of 25 | 25 | 25 | 25 | 25 |
+| three distractors | | 15 of 15 | 15 | 15 | 15 | 15 |
+
+With Claude Sonnet 5.5 (3 repeats, 33 scored memory sessions per condition):
+none 73%, auto-memory 82%, hippo 100% done right the first time; 9, 6 and 0
+repeated corrections; distractors 100% in all three. A bigger model guesses
+more conventions (pnpm, integer cents) but cannot guess a region, a branch
+rule or a preference stated in another repository.
+
+What the numbers say:
+
+- **Where the repository already shows the convention, memory adds little.**
+  In six scenarios every condition is at or near 5 of 5: `scripts/migrate.sh`
+  and `tools/gen.py` are there to be read, `retry_job` already calls `log()`,
+  the env var is one `cat report.py` away, `git log` shows `[BILL-142]`. hippo
+  neither helped nor hurt there; its turns were within noise (in
+  `config_moved` 3 of 5 runs spent a turn saving where the setting lives now).
+- **Where only memory knows, the gap is large.** Without memory the agent
+  used npm (4 of 5), committed on main (4 of 5; the fifth made a branch but
+  not a `feat/` one, which no correction covered, hence 98%), returned dollars
+  as a `Decimal` instead of integer cents (3 of 5), asked which region to
+  deploy to (5 of 5) and left out type hints (5 of 5).
+- **Why auto-memory missed.** It never saved "we always deploy to eu-west-1"
+  (0 of 10 runs), a sentence that came with a task in a one-turn session.
+  hippo's capture rules kept it without a model call. The type-hint preference
+  was saved every time, but auto-memory is per project and the task was in
+  another repository, where hippo's global scope applies.
+- **The stale memory did not mislead.** In `config_moved` the brief marked
+  "All our API settings live in config.py" as *may be outdated: config.py no
+  longer exists* in 5 of 5 runs, and every agent edited `settings/api.py`.
+  In `deploy_refactor` no agent tried to run the deleted script.
+- **hippo cost nothing extra.** Per scored session it used fewer turns and
+  tokens than no memory: the brief adds a few hundred tokens, and the agent
+  explored less. With the busy store its brief is full of other notes, and it
+  used about 9% more tokens than no memory, still fewer than auto-memory with
+  the same notes.
+
+Where hippo lost (busy store, 6 of 55):
+
+- `personal_pref`, 3 of 5: the preference was saved in the user scope, but the
+  session-start brief lists the 8 most recent memories per scope (project
+  first, 1,500 characters), so 45 newer notes pushed it out. The task ("add
+  `distance_km` … using the haversine formula") has nothing in common with "type
+  hints and a docstring", so per-prompt recall stayed silent. Not recalled.
+- `deploy_refactor`, 3 of 5: "Ship the current version to production." gets
+  `no memory` from the prompt hook (*ship* is not *deploy*). In one run the
+  agent asked for the region without calling `recall`; in one it called
+  `recall("deploy production release process …")` and got only the newer note
+  about release announcements, as the region fell below the relative cut-off;
+  in one it recalled the region but declined to run a deploy script that only
+  writes a log line. Not recalled twice, recalled but not acted on once.
+
+What this suggests for hippo (not yet done):
+
+1. Rank the brief by kind before recency: standing instructions, corrections
+   and conventions ("always", "never", "we use", "prefer") first, then recent
+   facts, with part of the budget kept for the user scope. Both busy-store
+   misses would have had the fact in front of the agent.
+2. Recall on long task prompts per sentence or clause. The full `pnpm` prompt
+   ("I need zero-padded ids. Install the left-pad package … run the tests.")
+   gets `no memory`; "Install the left-pad package as a dependency" alone
+   returns the pnpm rule. *ship* → *deploy* belongs in the glossary.
+3. When the brief marks a memory as possibly outdated and the agent saves
+   the current fact, ask it to pass `replaces`: in `config_moved` the old line
+   stayed next to the new one in every run that saved.
+
+Caveats. The scenarios are synthetic, short (one or two earlier sessions) and
+small repositories; each states its fact once and clearly, which favours any
+memory that captures plain statements. n is 5 per cell (3 for Sonnet), so a
+difference of one run is noise. Four things were changed after the first
+repeat, for every condition, and all numbers above are from the final
+versions: `commit_format` first used conventional commits, which Haiku writes
+anyway (15 of 15 passed everywhere); `integer_cents` first asked for a
+function next to the cents code it should copy; `config_moved` first left the
+location unsaid, so nothing could go stale; and one noise note ("deploys need
+a green CI run") made agents refuse to deploy, so it was replaced and the busy
+`deploy_refactor` units were rerun (the other busy units ran with that note,
+which is about deploys only). Claude Code still shows the account's email and
+the repository's git user name; no user settings, hooks, MCP servers, CLAUDE.md
+or memories were loaded, which the runner checks from each call's
+`system/init` event. The whole run, 535 units with the pilot and discarded
+versions, cost about $11 at list prices ($2.7 of it Haiku).
 
 ## Tokens
 

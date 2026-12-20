@@ -37,6 +37,16 @@
   with sources, including agents setup does not support yet.
 - The `remember` tool takes `expires`: its description and schema grow by
   about 70 tokens, once per session.
+- **Coding-agent outcomes benchmark.** `eval/agentic/` runs 14 scripted
+  multi-session coding scenarios through real Claude Code (`claude -p`) in
+  throwaway repositories, with no memory, Claude Code's auto-memory, or hippo,
+  and scores the last session automatically: task done, conventions kept,
+  corrections the user had to repeat, turns, tokens and cost. With Claude
+  Haiku 5.5 (5 repeats), the memory scenarios were done right first time in
+  100% of runs with hippo, 80% with auto-memory and 58% with none, and 89%
+  for hippo with 45 newer, unrelated memories in the store; the distractors
+  were 100% everywhere. Where hippo lost, and what to change, is in
+  [docs/benchmarks.md](docs/benchmarks.md#coding-agent-outcomes).
 
 ## 0.5.1
 
