@@ -35,6 +35,8 @@ enum Kind {
     Model,
     /// A colour word.
     Colour,
+    /// A breed: a name, or a breed word, which is usually written in lower case ("a beagle").
+    Breed,
 }
 
 /// The attribute words checked, each with the kind of value that answers it.
@@ -58,7 +60,7 @@ const ATTRIBUTES: &[(&str, Kind)] = &[
     ("landlord", Kind::Word), ("accountant", Kind::Word), ("lawyer", Kind::Word), ("gig", Kind::Date),
     ("holiday", Kind::Date), ("vacation", Kind::Date), ("interview", Kind::Date), ("appointment", Kind::Date),
     ("flight", Kind::Word), ("topping", Kind::Word), ("flower", Kind::Word), ("colour", Kind::Colour),
-    ("color", Kind::Colour), ("breed", Kind::Name), ("age", Kind::Number), ("height", Kind::Number),
+    ("color", Kind::Colour), ("breed", Kind::Breed), ("age", Kind::Number), ("height", Kind::Number),
     ("weight", Kind::Number), ("time", Kind::Clock), ("name", Kind::Name),
 ];
 
@@ -83,6 +85,19 @@ const COLOURS: &[&str] = &[
     "red", "orange", "yellow", "green", "blue", "purple", "violet", "pink", "brown", "black", "white", "grey",
     "gray", "beige", "teal", "navy", "turquoise", "gold", "golden", "silver", "magenta", "cyan", "maroon",
     "lilac", "lavender", "cream", "ivory", "coral", "olive", "mint", "ginger", "blonde", "blond", "auburn",
+];
+
+/// Common dog and cat breeds and breed words, as people write them in lower case.
+#[rustfmt::skip]
+const BREEDS: &[&str] = &[
+    "beagle", "labrador", "lab", "retriever", "poodle", "spaniel", "terrier", "shepherd", "collie", "husky",
+    "pug", "bulldog", "boxer", "dachshund", "corgi", "chihuahua", "rottweiler", "doberman", "greyhound",
+    "whippet", "dalmatian", "schnauzer", "shih", "maltese", "pomeranian", "samoyed", "akita", "shiba",
+    "vizsla", "weimaraner", "pointer", "setter", "hound", "mastiff", "newfoundland", "malamute", "cavapoo",
+    "cockapoo", "labradoodle", "goldendoodle", "doodle", "sheepdog", "pinscher", "bichon", "havanese",
+    "papillon", "basenji", "lurcher", "staffie", "staffy", "pitbull", "tabby", "siamese", "persian",
+    "ragdoll", "sphynx", "bengal", "burmese", "abyssinian", "tortoiseshell", "calico", "shorthair",
+    "longhair", "mutt", "mongrel", "crossbreed", "mixed",
 ];
 
 /// "is", "are"...: a question of the form "what is X?".
@@ -257,6 +272,10 @@ pub fn holds(a: &Asked, memory: &str) -> bool {
         Kind::Name => proper_name(a, memory) || identifier(a, memory),
         Kind::Colour => mem_words.iter().any(|w| COLOURS.contains(&w.as_str()) && !a.question.contains(w)),
         Kind::Model => proper_name(a, memory) || number(a, memory),
+        Kind::Breed => {
+            proper_name(a, memory)
+                || mem_words.iter().any(|w| BREEDS.contains(&w.as_str()) && !a.question.contains(w))
+        }
     }
 }
 
@@ -354,6 +373,9 @@ mod tests {
         assert!(holds(&g, "User climbs V5 at the local gym."));
         let l = asked("What license is tidepool released under?").unwrap();
         assert!(holds(&l, "tidepool is MIT-licensed."));
+        let breed = asked("Which breed is Biscuit?").unwrap();
+        assert!(holds(&breed, "User's dog Biscuit is a beagle."));
+        assert!(!holds(&breed, "Biscuit loves long walks."));
         let vet = asked("Who is Miso's vet?").unwrap();
         assert!(!holds(&vet, "User has a ginger cat named Miso, adopted from a shelter in 2021."));
     }
