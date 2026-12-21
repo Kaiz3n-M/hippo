@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.10.1
 
 - **Stronger rerankers for those questions, measured; nothing shipped.**
   MiniLM-L12, mxbai-rerank-xsmall, jina-reranker-v1 tiny and turbo, and
