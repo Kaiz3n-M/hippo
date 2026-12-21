@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.10.0
 
 - **Faster recall, same answers.** The reranker now runs attention only on
   real tokens (no padding), computes just the first token in its last layer
