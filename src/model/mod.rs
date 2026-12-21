@@ -101,7 +101,7 @@ pub struct Args {
     pub provider: ProviderKind,
     /// Model name for the provider (default: haiku for claude-cli,
     /// claude-haiku-5-5 for anthropic; required for ollama and openai-compatible).
-    #[arg(long = "llm-model", env = "HIPPO_LLM_MODEL", global = true)]
+    #[arg(id = "llm_model", long = "llm-model", env = "HIPPO_LLM_MODEL", global = true)]
     pub model: Option<String>,
     /// Comma-separated stages that use the model: recall, consolidate, prompt.
     #[arg(long = "llm-stages", env = "HIPPO_LLM_STAGES", default_value = DEFAULT_STAGES, global = true)]
