@@ -774,6 +774,42 @@ mod tests {
         assert!(whole.iter().flatten().zip(blocks.iter().flatten()).all(|(a, b)| a.to_bits() == b.to_bits()));
     }
 
+    /// Rerank latency for 20 and 60 candidates (dev aid): `HIPPO_RR_MODEL`, a
+    /// model folder, and `HIPPO_RR_PAIRS`, JSON lines of `{"q": .., "docs": [..]}`.
+    /// `cargo test --release rerank_latency -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn rerank_latency() {
+        let model = std::env::var("HIPPO_RR_MODEL").expect("HIPPO_RR_MODEL");
+        let pairs = std::env::var("HIPPO_RR_PAIRS").expect("HIPPO_RR_PAIRS");
+        let t = std::time::Instant::now();
+        let r = Reranker::load(&model, Path::new("/nonexistent")).unwrap();
+        println!("load {:.0} ms", t.elapsed().as_secs_f64() * 1e3);
+        let rows: Vec<serde_json::Value> = std::fs::read_to_string(pairs)
+            .unwrap()
+            .lines()
+            .map(|l| serde_json::from_str(l).unwrap())
+            .collect();
+        for n in [20, 60] {
+            let mut ms = vec![];
+            for _ in 0..3 {
+                for row in &rows {
+                    let q = row["q"].as_str().unwrap();
+                    let docs: Vec<&str> =
+                        row["docs"].as_array().unwrap().iter().filter_map(|d| d.as_str()).collect();
+                    let p: Vec<(&str, &str)> = docs.iter().take(n).map(|d| (q, *d)).collect();
+                    let t = std::time::Instant::now();
+                    for c in p.chunks(BATCH) {
+                        r.score_batch(c).unwrap();
+                    }
+                    ms.push(t.elapsed().as_secs_f64() * 1e3);
+                }
+            }
+            ms.sort_by(f64::total_cmp);
+            println!("{n} candidates: p50 {:.1} ms, p95 {:.1} ms", ms[ms.len() / 2], ms[ms.len() * 95 / 100]);
+        }
+    }
+
     #[test]
     fn scores_are_cached_up_to_a_bound() {
         let mut c = ScoreCache::default();

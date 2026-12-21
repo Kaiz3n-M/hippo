@@ -1210,6 +1210,64 @@ them), on the development sets only: `eval/dev_dataset.json`,
   have to be a thesaurus, and the everyday hints (below) cost LoCoMo
   answers.
 
+Measured while looking for a stronger reranker for those questions (after
+the study above; see [benchmarks](benchmarks.md#other-rerankers)). Each
+candidate rescored the candidates `recall` reranks (the best 60 by the first
+stage, reading the same text, glossary and value hints included), offline
+with ONNX Runtime, and the reply was replayed from `HIPPO_BENCH_CANDS` dumps;
+the replay gives MiniLM-L6's `hippo bench` numbers on every set, and
+MiniLM-L12's too at the same threshold. For each, the weight of the first
+stage (lambda) and the threshold were tuned on the development sets only:
+the lowest threshold that keeps their off-topic and near-miss silence at
+least the shipped model's (44 of 46, 50 of 82), then the most answers
+delivered. Then scored once on the held-out sets (the test half of
+`eval/dataset.json`, `eval/heldout_dataset.json`, `eval/fresh/test.json`:
+MiniLM-L6 delivers 242 of 306, silent on 55 of 56 off-topic and 51 of 93
+near misses).
+- **`cross-encoder/ms-marco-MiniLM-L12-v2`** (33M, Apache-2.0, the same
+  architecture with 12 layers: it loads in hippo as is, `--reranker`):
+  fewer answers. At the shipped threshold it is silent on 24 of 30
+  off-topic questions of our dataset instead of 28 ("how do I center a div
+  in CSS?", "translate 'good morning' into Japanese"), for the same 227
+  delivered; tuned (lambda 4.5, threshold -3.5), 278 of 323 delivered on
+  the development sets instead of 282 and 238 of 306 held out instead of
+  242. It rescues one of the 37 silenced answers. On LoCoMo, at threshold
+  -5.1 (the best on the development sets with lambda 3, which hippo can
+  run as is with `--threshold`), it delivers 1,246 of 1,536 instead of
+  1,235, silent on 6 of 446 adversarial questions instead of 5; but the
+  same setting delivers 237 of 306 on our held-out sets. Twice the layers,
+  about twice the time.
+- **`mixedbread-ai/mxbai-rerank-xsmall-v1`** (70M, Apache-2.0, DeBERTa-v3):
+  the one that rescues most of these questions. Tuned (lambda 5.5,
+  threshold 2.7) it delivers 290 of 323 on the development sets, 11 of
+  them answers MiniLM-L6 left silent ("which soccer club do I cheer
+  for?", "what noise-cancelling cans do I own?", "who is my employer?").
+  Held out: 243 of 306 instead of 242, near-miss silence 59 of 93 instead
+  of 51, but one off-topic question answered more ("how does a TLS
+  handshake work?" with a note about `NODE_EXTRA_CA_CERTS` on the office
+  network), and the answers churn: 10 gained, 9 lost ("which city am I
+  based in?", "how do we statically verify annotations?"). About two and a
+  half times MiniLM-L6's time, and DeBERTa's relative attention would be a
+  second encoder to write. On every fourth LoCoMo question it delivers 299
+  of 383 instead of 313.
+- **`jinaai/jina-reranker-v1-tiny-en`** and **`-turbo-en`** (33M and 38M,
+  Apache-2.0, JinaBERT): as fast as MiniLM-L6 or a little slower, but
+  fewer answers. Tuned, 270 and 266 of 323 on the development sets, 233
+  and 213 of 306 held out; turbo is the most silent of all (66 of 93 near
+  misses, every off-topic question) because it delivers least.
+- **`BAAI/bge-reranker-base`** (278M, MIT, XLM-RoBERTa, 1.1 GB): tuned
+  (lambda 6, threshold -0.6), 279 of 323 on the development sets and 242
+  of 306 held out, the same as MiniLM-L6, with one off-topic question
+  answered more ("what's the time complexity of quicksort?" with the
+  user's meeting hours) and 10 answers gained for 10 lost. About seven
+  times MiniLM-L6's time.
+
+None was built into hippo. The larger models do read some of the
+silenced answers (mxbai 11 of the 37 on the development sets, bge 6, the
+others 1 or 2), but they also score some off-topic questions above
+unrelated notes, so the threshold that keeps the silence takes back about
+as many answers as they add.
+
 Measured while building [model mode](#model-mode-opt-in), on the 50-question
 LongMemEval_S QA pilot (see [benchmarks](benchmarks.md#model-mode)):
 - **A model-written answer in `recall`'s reply** (a short answer citing the

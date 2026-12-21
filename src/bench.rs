@@ -990,6 +990,7 @@ fn dump_cands(
                     "bm25": c.bm25, "cov": c.cov, "rr": c.rr, "at": c.at,
                     "asked": c.has_asked, "clash": c.clash,
                     "len": m.as_ref().map_or(0, |m| crate::text::approx_tokens(&line(m))),
+                    "text": m.as_ref().map(|m| engine.rerank_text(&m.text, c.has_asked.is_some())),
                 })
             })
             .collect();

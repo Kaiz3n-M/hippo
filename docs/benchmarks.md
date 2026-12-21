@@ -23,6 +23,7 @@ with identical results.
 - [Facts that changed](#facts-that-changed)
 - [Coding-agent outcomes](#coding-agent-outcomes)
 - [Model mode](#model-mode)
+- [Other rerankers](#other-rerankers)
 - [Latency](#latency)
 - [Tokens](#tokens)
 - [Tidy](#tidy)
@@ -1194,6 +1195,58 @@ through `claude -p` on our datasets (3.8 s at the median on the pilot, on a
 heavily loaded machine); most of it is the CLI starting. The CPU part reads
 60 candidates with the reranker instead of 20. One call per `recall`, none
 per hook unless `prompt` is on.
+
+## Other rerankers
+
+Whether a stronger cross-encoder answers the questions that share no word
+with their answer (37 of 323 answerable questions on the development sets
+are silent, all of that kind; see
+[how it works](how-it-works.md#tried-measured-not-shipped)). Each model
+rescored the 60 candidates `recall` reranks, offline (ONNX Runtime, the same
+text hippo gives the reranker), and `recall`'s reply was replayed from
+`HIPPO_BENCH_CANDS` dumps; the replay reproduces `hippo bench` for
+MiniLM-L6 on every set, and for MiniLM-L12 at the same threshold. lambda
+(the first stage's weight) and the threshold were tuned per model on the
+development sets (the even half of `eval/dataset.json`,
+`eval/dev_dataset.json`, `eval/fresh/dev.json`): the lowest threshold
+keeping their silence at least MiniLM-L6's, then the most answers.
+
+Delivered / off-topic silent / near-miss silent:
+
+| reranker | licence, size | dev (tuned on) | held out: dataset test half | `heldout_dataset` | `fresh/test` | held out, total | time vs L6, 20 / 60 candidates |
+|---|---|---:|---:|---:|---:|---:|---:|
+| **ms-marco-MiniLM-L6-v2 (shipped: 3, -5.6)** | Apache-2.0, 22M, 91 MB | 282/323, 44/46, 50/82 | 111/132, 14/15, 19/37 | 94/135, 35/35, 19/35 | 37/39, 6/6, 13/21 | **242/306, 55/56, 51/93** | 1 |
+| ms-marco-MiniLM-L12-v2 (lambda 4.5, threshold -3.5) | Apache-2.0, 33M, 133 MB | 278, 44, 51 | 108, 14, 19 | 93, 35, 22 | 37, 6, 14 | 238, 55, 55 | ~2× |
+| mxbai-rerank-xsmall-v1 (5.5, 2.7) | Apache-2.0, 70M, 142 MB (f16) | 290, 44, 51 | 111, 13, 21 | 95, 35, 22 | 37, 6, 16 | 243, 54, 59 | ~2.5× |
+| jina-reranker-v1-tiny-en (3, 2.2) | Apache-2.0, 33M, 66 MB (f16) | 270, 44, 50 | 105, 14, 20 | 91, 35, 24 | 37, 6, 15 | 233, 55, 59 | ~0.9× |
+| jina-reranker-v1-turbo-en (3.5, 2.0) | Apache-2.0, 38M, 76 MB (f16) | 266, 44, 56 | 99, 15, 21 | 78, 35, 29 | 36, 6, 16 | 213, 56, 66 | ~1.2× |
+| bge-reranker-base (6, -0.6) | MIT, 278M, 1.1 GB | 279, 44, 53 | 109, 13, 17 | 97, 35, 24 | 36, 6, 14 | 242, 54, 55 | ~7× |
+
+Times are ONNX Runtime medians relative to MiniLM-L6, every model in turn
+on the same 15 questions, on an 11-core M3 Pro with load averages of 90 to
+280 from other jobs: absolute times meant little (MiniLM-L6 took 186 to
+438 ms for 20 candidates in hippo's own encoder from one run to the next),
+and in hippo's encoder the load moved each run by more than MiniLM-L12's
+difference; twice the layers predict about twice the time, as ONNX
+Runtime measured (1.9 times for 20 candidates and for 60).
+
+**LoCoMo** (`eval/locomo`, adversarial questions expect silence; MiniLM-L6
+delivers 1,235 of 1,536 and is silent on 5 of 446). MiniLM-L12 runs in
+hippo as is: at threshold -5.1 (its best on the development sets with
+lambda 3) it delivers 1,246 and is silent on 6, though the same setting
+delivers 237 of 306 on our held-out sets. The others were replayed on every
+fourth question (496, 383 answerable), with the settings tuned above:
+MiniLM-L6 delivers 313, mxbai 299 (silent on 7 of 113 adversarial
+questions instead of 1), jina tiny 297. jina turbo and bge were not run
+(at their speed under this load, hours each, and both already short held
+out).
+
+Nothing shipped: no model delivers more held out without losing off-topic
+silence, and the one that comes closest (mxbai) trades 10 answers gained
+for 9 lost and would need a DeBERTa encoder in Rust. `cargo test --release
+rerank_latency -- --ignored` times a reranker on given questions
+(`HIPPO_RR_MODEL`, `HIPPO_RR_PAIRS`), and candidate dumps now carry the
+text the reranker reads, so other models can be tried the same way.
 
 ## Latency
 

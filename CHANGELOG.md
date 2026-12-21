@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- **Stronger rerankers for those questions, measured; nothing shipped.**
+  MiniLM-L12, mxbai-rerank-xsmall, jina-reranker-v1 tiny and turbo, and
+  bge-reranker-base rescored the candidates `recall` reranks, each tuned on
+  the development sets and scored once held out. None delivers more held
+  out without answering an off-topic question MiniLM-L6 leaves alone:
+  MiniLM-L12 delivers 238 of 306 against 242; mxbai 243 and bge 242, each
+  answering one off-topic question more and losing about as many answers
+  as it gains; the jina models fewer. bge is about seven times slower. See
+  [benchmarks](docs/benchmarks.md#other-rerankers). Candidate dumps
+  (`HIPPO_BENCH_CANDS`) now carry the text the reranker reads, and an
+  ignored test times a reranker (`cargo test --release rerank_latency --
+  --ignored`; development aids).
+
 - **Why questions that share no words with their answer go unanswered,
   measured; nothing shipped.** On the development sets every answerable
   question left silent shares no content word with its answer (37 of the

@@ -1275,7 +1275,7 @@ impl Engine {
     /// reranker reads those and the value hints only: "1Password is a
     /// password manager" does not tell who the user's manager is, while
     /// "eu-west-1 is an AWS region" is what "which region?" asks about.
-    fn rerank_text(&self, text: &str, asks: bool) -> String {
+    pub(crate) fn rerank_text(&self, text: &str, asks: bool) -> String {
         match (self.params.glossary, asks) {
             (false, _) => text.to_string(),
             (true, false) => glossary::expand_brief(text),
