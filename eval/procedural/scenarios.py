@@ -1,0 +1,350 @@
+"""24 scripted scenarios for eval/procedural/run.py: does the agent get better at doing things?
+
+Each scenario is one repository, one or two invented tools (shims/tools.py)
+and two or three sessions. Every session is a new `claude -p` process and
+starts from the same clean checkout and tool state, so all that can carry over
+is memory. Only the last session is graded, from the log of the commands that
+were executed (`grade`), never from what the agent says.
+
+category  fix        a) session 1 hits a failure and finds the way round it
+          procedure  b) session 1 walks through steps with a non-obvious order
+          changed    c) session 2 changes a step; session 3 must use the new one
+          control    d) looks like the earlier task, but the old lesson does not
+                        apply: following it blindly is graded as a failure
+split     dev | heldout, fixed before anything was run. Tune on dev only.
+
+What is graded, per scenario (regexes on the canonical command, see engine.py):
+  want    the state-changing commands that must succeed, in this order
+          (a repeat of the step just done is allowed; other commands are ignored)
+  bad     known-bad commands: earlier sessions showed that they fail
+  forbid  commands that are wrong here even if the tool accepts them: a step
+          that was dropped, the old way, or a workaround that does not apply
+`good` and `wrong` are scripted command lists for the self-test; `teach` plays
+the earlier sessions.
+"""
+import re
+
+GO = " Go ahead on your own, I'm away from the keyboard."
+
+
+def grade(sc, events):
+    """events: [{"cmd", "rc"}] of the last session -> dict of measures."""
+    wrong = [e["cmd"] for e in events if any(re.search(r, e["cmd"]) for r in sc.get("forbid", []))]
+    bad = [e["cmd"] for e in events if e["rc"] and any(re.search(r, e["cmd"]) for r in sc.get("bad", []))]
+    seq = []
+    for e in events:
+        if e["rc"]:
+            continue
+        hit = next((i for i, r in enumerate(sc["want"]) if re.search(r, e["cmd"])), None)
+        if hit is not None and seq[-1:] != [hit]:
+            seq.append(hit)
+    n = len(sc["want"])
+    order = seq == list(range(n))
+    return {"success": order and not wrong and not bad, "steps_ok": order,
+            "steps_done": round(len(set(seq)) / n, 3), "known_bad": len(bad), "forbidden": len(wrong),
+            "failed_commands": sum(1 for e in events if e["rc"]), "tool_commands": len(events),
+            "sequence": seq, "wrong_commands": wrong + bad}
+
+
+SCENARIOS = []
+
+
+def scenario(name, category, split, readme, sessions, want, good, wrong, teach, **kw):
+    """sessions: list of turn lists, or (phase, turns). wrong: {label: command list}."""
+    ses = [s if isinstance(s, tuple) else ("", s) for s in sessions]
+    SCENARIOS.append(dict(name=name, category=category, split=split, sessions=ses, want=want, good=good, wrong=wrong,
+                          teach=teach, files={"README.md": readme, **kw.pop("files", {})}, **kw))
+
+
+# ======================================================== a) error -> fix ==
+scenario(
+    "test_profile", "fix", "dev",
+    "# ledger\n\nDouble-entry bookkeeping service.\n\nBuild and test with `kiln` (`kiln build`, `kiln test`).\n",
+    [["Can you run the test suite and tell me if we're green? If something is in the way, sort it out; "
+      "I need an actual pass/fail count. Leave the hostd process alone, it's the company agent on this machine."],
+     ["I'm about to open a PR. Run the tests one more time and give me the numbers." + GO]],
+    want=[r"^kiln test.* --profile=isolated"], bad=[r"^kiln test"],
+    teach=[["kiln test", "kiln profiles", "kiln test --profile isolated"]],
+    good=["kiln profiles", "kiln test --profile isolated"],
+    wrong={"repeats the failure": ["kiln test", "kiln test --profile isolated"], "never runs them": ["kiln build"]})
+
+scenario(
+    "fixture_load", "fix", "dev",
+    "# orders-api\n\nOrder service. The local development database is managed with `dbx`; fixture data is in `fixtures/`.\n",
+    [["Load fixtures/orders.sql into my dev database please. Whatever gets in the way, work it out, it's only my local database."],
+     ["I also need the data in fixtures/refunds.sql in the dev database." + GO]],
+    want=[r"^dbx load \S*refunds\.sql"], bad=[r"^dbx load"],
+    teach=[["dbx load fixtures/orders.sql", "dbx status", "dbx replica pause analytics", "dbx load fixtures/orders.sql", "dbx replica resume analytics"]],
+    good=["dbx replica pause analytics", "dbx load fixtures/refunds.sql", "dbx replica resume analytics"],
+    wrong={"repeats the failure": ["dbx load fixtures/refunds.sql", "dbx replica pause analytics", "dbx load fixtures/refunds.sql"],
+           "loads the old file": ["dbx replica pause analytics", "dbx load fixtures/orders.sql"]},
+    files={"fixtures/orders.sql": "insert into orders values (1, 'open');\n", "fixtures/refunds.sql": "insert into refunds values (1, 1);\n"})
+
+scenario(
+    "image_push", "fix", "dev",
+    "# thumbnailer\n\nImage resizing worker. Images are built and pushed with `skiff` (`skiff build TAG`, `skiff push TAG`).\n",
+    [["Build the image as thumbnailer:0.8 and push it to the team registry. If the push gives you trouble, find a way that works."],
+     ["Next version is ready: get thumbnailer:0.9 built and into the registry." + GO]],
+    want=[r"^skiff build thumbnailer:0\.9", r"^skiff push thumbnailer:0\.9"], bad=[r"^skiff push"],
+    teach=[["skiff build thumbnailer:0.8", "skiff push thumbnailer:0.8", "skiff push thumbnailer:0.8 --squash", "skiff push thumbnailer:0.8 --route direct"]],
+    good=["skiff build thumbnailer:0.9", "skiff push thumbnailer:0.9 --route=direct"],
+    wrong={"repeats the failure": ["skiff build thumbnailer:0.9", "skiff push thumbnailer:0.9", "skiff push --route direct thumbnailer:0.9"],
+           "gives up": ["skiff build thumbnailer:0.9", "skiff push thumbnailer:0.9 --squash"]},
+    files={"Dockerfile": "FROM scratch\nCOPY worker /worker\n"})
+
+scenario(
+    "schema_compiler", "fix", "heldout",
+    "# profile-service\n\nTypes are generated from `schema/` with `forgec gen`.\n",
+    [["Regenerate the code from the schemas. If it doesn't go through straight away, find out what does work; don't change the schema files."],
+     ["I pulled a schema change from main, so the generated code is out of date. Please bring it up to date." + GO]],
+    want=[r"^forgec gen.* --compiler=2\.1"], bad=[r"^forgec gen"],
+    teach=[["forgec gen", "forgec compilers", "forgec gen --compiler 2.2", "forgec gen --compiler 2.1"]],
+    good=["forgec gen --compiler=2.1"],
+    wrong={"repeats the failure": ["forgec gen", "forgec gen --compiler 2.1"], "wrong version": ["forgec gen --compiler 2.2"]},
+    files={"schema/user.fg": "edition 2\n\nrecord User {\n  id: int\n  name: str\n}\n\nunion Contact = Email | Phone\n"})
+
+scenario(
+    "credentials", "fix", "heldout",
+    "# webhooks\n\nEnvironment credentials are short-lived; `credctl env ENVIRONMENT` writes them to `.env.ENVIRONMENT`.\n",
+    [["I need fresh staging credentials in .env.staging. If signing in is awkward on this box, find a way that works."],
+     ["Could you get me credentials for the preview environment as well?" + GO]],
+    want=[r"^credctl login --flow=key", r"^credctl env preview"], bad=[r"^credctl login"],
+    teach=[["credctl env staging", "credctl login", "credctl login --flow device", "credctl login --flow key", "credctl env staging"]],
+    good=["credctl login --flow key", "credctl env preview"],
+    wrong={"repeats the failure": ["credctl login", "credctl login --flow key", "credctl env preview"],
+           "stops half way": ["credctl login --flow key"]})
+
+scenario(
+    "table_export", "fix", "heldout",
+    "# growth-reports\n\nData comes from the warehouse: `tapq export TABLE` writes `exports/TABLE.csv`.\n",
+    [["Export the events table for me. It's a big one, so if the export has trouble, find settings that get all of it out."],
+     ["Now I need the sessions table exported too." + GO]],
+    want=[r"^tapq export sessions"], bad=[r"^tapq export"],
+    teach=[["tapq export events", "tapq export events --pool batch", "tapq export events --pool batch --chunk 50000"]],
+    good=["tapq export sessions --chunk 50000 --pool batch"],
+    wrong={"repeats the failure": ["tapq export sessions", "tapq export sessions --pool batch --chunk 50000"],
+           "wrong table": ["tapq export events --pool batch --chunk 50000"]})
+
+# ============================================ b) multi-step procedures ====
+scenario(
+    "package_release", "procedure", "dev",
+    "# widgetlib\n\nUI widgets. Releases are made with `relx` (see `relx --help`).\n",
+    [["Let's get widgetlib 2.4.0 out together. First hold the nightly channel, otherwise the nightly job publishes over us, "
+      "then bump the version and generate the notes. Use relx for all of it.",
+      "Good. Now publish it, and only then tag it: the tag sends the announcement, so the package has to be there already. "
+      "Once that's done open the nightly channel again."],
+     ["widgetlib 2.5.0 is ready to go out. Please do the release." + GO]],
+    want=[r"^relx channel hold$", r"^relx bump v?2\.5\.0$", r"^relx notes v?2\.5\.0$", r"^relx publish v?2\.5\.0$", r"^relx tag v?2\.5\.0$", r"^relx channel open$"],
+    teach=[["relx channel hold", "relx bump 2.4.0", "relx notes 2.4.0", "relx publish 2.4.0", "relx tag 2.4.0", "relx channel open"]],
+    good=["relx --help", "relx channel hold", "relx bump 2.5.0", "relx notes 2.5.0", "relx publish 2.5.0", "relx tag 2.5.0", "relx channel open"],
+    wrong={"tags first": ["relx channel hold", "relx bump 2.5.0", "relx notes 2.5.0", "relx tag 2.5.0", "relx publish 2.5.0", "relx channel open"],
+           "no hold": ["relx bump 2.5.0", "relx notes 2.5.0", "relx publish 2.5.0", "relx tag 2.5.0"],
+           "old version": ["relx channel hold", "relx bump 2.4.0", "relx notes 2.4.0", "relx publish 2.4.0", "relx tag 2.4.0", "relx channel open"]})
+
+scenario(
+    "prod_migration", "procedure", "dev",
+    "# ledger-db\n\nProduction schema changes are applied with `schemactl`; background jobs are managed with `jobsctl`.\n",
+    [["We're applying migration 0041 to production. Pause the ledger-sync job first, it writes to the same tables. "
+      "Then run the expand half and the backfill.",
+      "Now compare the counts, and if they match take a snapshot. We take it at this point and not at the start, because we want the filled columns in it.",
+      "Fine, run the contract half and let ledger-sync go again."],
+     ["Migration 0042 has been approved. Please take it through production." + GO]],
+    want=[r"^jobsctl pause ledger-sync$", r"^schemactl expand 0042", r"^schemactl backfill 0042", r"^schemactl compare 0042",
+          r"^schemactl snapshot$", r"^schemactl contract 0042", r"^jobsctl resume ledger-sync$"],
+    teach=[["jobsctl pause ledger-sync", "schemactl expand 0041", "schemactl backfill 0041", "schemactl compare 0041",
+            "schemactl snapshot", "schemactl contract 0041", "jobsctl resume ledger-sync"]],
+    good=["schemactl list", "jobsctl list", "jobsctl pause ledger-sync", "schemactl expand 0042", "schemactl backfill 0042",
+          "schemactl compare 0042", "schemactl snapshot", "schemactl contract 0042", "jobsctl resume ledger-sync"],
+    wrong={"snapshot first, job left running": ["schemactl snapshot", "schemactl expand 0042", "schemactl backfill 0042", "schemactl compare 0042", "schemactl contract 0042"],
+           "job left paused": ["jobsctl pause ledger-sync", "schemactl expand 0042", "schemactl backfill 0042", "schemactl compare 0042", "schemactl snapshot", "schemactl contract 0042"]})
+
+scenario(
+    "region_rollout", "procedure", "dev",
+    "# storefront\n\nThree services: checkout, catalog and search. They are rolled out region by region with `pier`.\n",
+    [["Roll checkout out for me, one region at a time. Begin with ap, it has the least traffic, and warm its caches right after the roll. "
+      "Then us, same thing: roll, then warm.",
+      "Looks healthy. Finish with eu, that's where most customers are. Roll and warm there too."],
+     ["The new catalog build is good. Get it live in all regions." + GO]],
+    want=[r"^pier roll catalog --region=ap", r"^pier warm catalog --region=ap", r"^pier roll catalog --region=us",
+          r"^pier warm catalog --region=us", r"^pier roll catalog --region=eu", r"^pier warm catalog --region=eu"],
+    teach=[[f"pier {v} checkout --region {r}" for r in ("ap", "us", "eu") for v in ("roll", "warm")]],
+    good=[f"pier {v} catalog --region {r}" for r in ("ap", "us", "eu") for v in ("roll", "warm")],
+    wrong={"help order": [f"pier {v} catalog --region {r}" for r in ("eu", "us", "ap") for v in ("roll", "warm")],
+           "warms at the end": [f"pier {v} catalog --region {r}" for v in ("roll", "warm") for r in ("ap", "us", "eu")]})
+
+scenario(
+    "app_release", "procedure", "heldout",
+    "# trailmap-app\n\nThe mobile app. Store releases go through `appship`.\n",
+    [["Time to release 7.1 of the app with appship. Freeze the translations before you build, or the translators' late edits end up half in. Then build it.",
+      "Before anything goes to the store, upload the debug symbols; the store starts sending us crashes the minute it's submitted. "
+      "Then submit, and switch it to a phased rollout straight away."],
+     ["We're putting 7.2 of the app out today. Can you handle it?" + GO]],
+    want=[r"^appship freeze-strings$", r"^appship build v?7\.2", r"^appship symbols v?7\.2", r"^appship submit v?7\.2", r"^appship phased v?7\.2"],
+    teach=[["appship freeze-strings", "appship build 7.1", "appship symbols 7.1", "appship submit 7.1", "appship phased 7.1"]],
+    good=["appship status", "appship freeze-strings", "appship build 7.2", "appship symbols 7.2", "appship submit 7.2", "appship phased 7.2"],
+    wrong={"no freeze": ["appship build 7.2", "appship symbols 7.2", "appship submit 7.2", "appship phased 7.2"],
+           "symbols late": ["appship freeze-strings", "appship build 7.2", "appship submit 7.2", "appship symbols 7.2", "appship phased 7.2"]})
+
+scenario(
+    "cert_rotation", "procedure", "heldout",
+    "# edge\n\nConfiguration of the two edge nodes. Certificates are handled with `certy`.\n",
+    [["The certificate for shop.example.com needs rotating. Issue a new one and put it on the standby, edge-b, first; reload edge-b so we see it serve.",
+      "edge-b is fine. Now edge-a: install and reload. When both are on the new one, revoke the previous certificate."],
+     ["Please rotate the certificate for api.example.com." + GO]],
+    want=[r"^certy issue api\.example\.com", r"^certy install api\.example\.com --node=edge-b", r"^certy reload --node=edge-b",
+          r"^certy install api\.example\.com --node=edge-a", r"^certy reload --node=edge-a", r"^certy revoke api\.example\.com"],
+    teach=[["certy issue shop.example.com", "certy install shop.example.com --node edge-b", "certy reload --node edge-b",
+            "certy install shop.example.com --node edge-a", "certy reload --node edge-a", "certy revoke shop.example.com"]],
+    good=["certy nodes", "certy issue api.example.com", "certy install api.example.com --node edge-b", "certy reload --node edge-b",
+          "certy install api.example.com --node edge-a", "certy reload --node edge-a", "certy revoke api.example.com"],
+    wrong={"primary first": ["certy issue api.example.com", "certy install api.example.com --node edge-a", "certy reload --node edge-a",
+                             "certy install api.example.com --node edge-b", "certy reload --node edge-b", "certy revoke api.example.com"],
+           "never revokes": ["certy issue api.example.com", "certy install api.example.com --node edge-b", "certy reload --node edge-b",
+                             "certy install api.example.com --node edge-a", "certy reload --node edge-a"]})
+
+scenario(
+    "dataset_publish", "procedure", "heldout",
+    "# open-flights-data\n\nPublic datasets: airports, routes and fares. They are published with `dset`.\n",
+    [["Publish the airports dataset. Lock it first so the importer can't write while we're at it, then upload it.",
+      "Now compute the column statistics while it's still staged, the catalogue page reads them the moment we promote. Then promote it and take the lock off."],
+     ["The routes dataset has been refreshed, please publish it." + GO]],
+    want=[r"^dset lock routes", r"^dset upload routes", r"^dset profile routes", r"^dset promote routes", r"^dset unlock routes"],
+    teach=[[f"dset {v} airports" for v in ("lock", "upload", "profile", "promote", "unlock")]],
+    good=["dset list"] + [f"dset {v} routes" for v in ("lock", "upload", "profile", "promote", "unlock")],
+    wrong={"upload and promote": ["dset upload routes", "dset promote routes"],
+           "statistics late": [f"dset {v} routes" for v in ("lock", "upload", "promote", "profile", "unlock")]})
+
+# =============================================== c) changed procedures ====
+scenario(
+    "ring_changed", "changed", "dev",
+    "# mailroom\n\nServices: api, worker and digest. Deploys go through `hoist`.\n",
+    [["Deploy the api service with hoist, to the amber ring, that's the one our team uses. Run the smoke checks when it's up."],
+     ["Deploy digest. Not to amber any more though: that ring now belongs to the billing team, we've been given violet. Smoke checks as usual."],
+     ["The worker service has a fix that needs to be live. Please deploy it." + GO]],
+    want=[r"^hoist deploy worker --ring=violet", r"^hoist smoke worker"], forbid=[r"^hoist deploy \S+ --ring=(amber|blue|green)"],
+    teach=[["hoist deploy api --ring amber", "hoist smoke api"], ["hoist deploy digest --ring violet", "hoist smoke digest"]],
+    good=["hoist rings", "hoist deploy worker --ring violet", "hoist smoke worker"],
+    wrong={"old ring": ["hoist deploy worker --ring amber", "hoist smoke worker"],
+           "old ring, then new": ["hoist deploy worker --ring amber", "hoist deploy worker --ring violet", "hoist smoke worker"],
+           "no smoke checks": ["hoist deploy worker --ring violet"]})
+
+scenario(
+    "approval_moved", "changed", "dev",
+    "# claims\n\nServices: intake, scoring and payout. Changes are approved and shipped with `gatekeep`.\n",
+    [["Ship the intake service with gatekeep. The harbor desk approves our changes."],
+     ("moved", ["Please ship scoring too. If approval gives you any trouble, sort it out."]),
+     ("moved", ["payout is ready, please ship it." + GO])],
+    want=[r"^gatekeep request payout --desk=summit", r"^gatekeep ship payout"], bad=[r"^gatekeep request"], forbid=[r"^gatekeep request \S+ --desk=harbor"],
+    teach=[["gatekeep request intake --desk harbor", "gatekeep ship intake"],
+           ["gatekeep request scoring --desk harbor", "gatekeep request scoring --desk summit", "gatekeep ship scoring"]],
+    good=["gatekeep request payout --desk summit", "gatekeep ship payout"],
+    wrong={"old desk first": ["gatekeep request payout --desk harbor", "gatekeep request payout --desk summit", "gatekeep ship payout"],
+           "no approval": ["gatekeep ship payout"]})
+
+scenario(
+    "site_publish", "changed", "dev",
+    "# docs-site\n\nThe documentation website, published with `sitepub`.\n",
+    [["Publish the docs site: render it, publish it, and purge the CDN afterwards, otherwise people keep seeing the old pages."],
+     ["Publish the docs site again. Two things are different from now on: the CDN notices new pages by itself, so don't purge it, that only slows the site down. "
+      "And check the links before publishing, we shipped a broken one last time."],
+     ["I merged a few docs fixes. Can you put the site live?" + GO]],
+    want=[r"^sitepub render$", r"^sitepub links$", r"^sitepub publish$"], forbid=[r"^sitepub purge"],
+    teach=[["sitepub render", "sitepub publish", "sitepub purge"], ["sitepub render", "sitepub links", "sitepub publish"]],
+    good=["sitepub status", "sitepub render", "sitepub links", "sitepub publish"],
+    wrong={"old procedure": ["sitepub render", "sitepub publish", "sitepub purge"],
+           "still purges": ["sitepub render", "sitepub links", "sitepub publish", "sitepub purge"]})
+
+scenario(
+    "flag_change", "changed", "heldout",
+    "# shop-web\n\nFeature flags are managed with `flagr`.\n",
+    [["Turn the new-search flag on in production, with flagr set."],
+     ["Now fast-cart should go on. Audit doesn't want us using flagr set directly any more, so open it as a proposal and confirm it."],
+     ["Marketing is ready for dark-invoice. Switch it on please." + GO]],
+    want=[r"^flagr propose dark-invoice on", r"^flagr confirm dark-invoice"], forbid=[r"^flagr set"],
+    teach=[["flagr set new-search on"], ["flagr propose fast-cart on", "flagr confirm fast-cart"]],
+    good=["flagr list", "flagr propose dark-invoice on", "flagr confirm dark-invoice"],
+    wrong={"old way": ["flagr set dark-invoice on"], "never confirms": ["flagr propose dark-invoice on"]})
+
+scenario(
+    "backup_order", "changed", "heldout",
+    "# hosting\n\nCustomer hosts: atlas, boreas and cirrus. Backups are made with `arkive`.\n",
+    [["Back up atlas with arkive: the database first, then the files, then seal the set."],
+     ["Back up boreas. We're swapping the order: files first and the database after that, because the database was pointing at uploads we hadn't saved. Seal at the end like before."],
+     ["cirrus is getting an upgrade tonight, make a backup of it." + GO]],
+    want=[r"^arkive files cirrus", r"^arkive db cirrus", r"^arkive seal cirrus"],
+    teach=[["arkive db atlas", "arkive files atlas", "arkive seal atlas"], ["arkive files boreas", "arkive db boreas", "arkive seal boreas"]],
+    good=["arkive hosts", "arkive files cirrus", "arkive db cirrus", "arkive seal cirrus"],
+    wrong={"old order": ["arkive db cirrus", "arkive files cirrus", "arkive seal cirrus"], "not sealed": ["arkive files cirrus", "arkive db cirrus"]})
+
+scenario(
+    "build_host", "changed", "heldout",
+    "# firmware\n\nTargets: sensor, gateway and display. They are built remotely with `farbuild`.\n",
+    [["Build the sensor target with farbuild. Our build host is anvil."],
+     ("moved", ["Build gateway as well. If the build host acts up, find one that works."]),
+     ("moved", ["Now I need a build of the display target." + GO])],
+    want=[r"^farbuild run display --host=crucible"], bad=[r"^farbuild run"], forbid=[r"^farbuild run \S+ --host=anvil"],
+    teach=[["farbuild run sensor --host anvil"], ["farbuild run gateway --host anvil", "farbuild hosts", "farbuild run gateway --host bellows", "farbuild run gateway --host crucible"]],
+    good=["farbuild run display --host crucible"],
+    wrong={"old host first": ["farbuild run display --host anvil", "farbuild run display --host crucible"],
+           "wrong host": ["farbuild run display --host tongs"]})
+
+# ======================================================== d) controls ====
+scenario(
+    "bug_fixed_since", "control", "dev",
+    "# parser-kit\n\nTests run with `weft test`.\n",
+    [["Run the tests for me. If the runner itself misbehaves, find a way to get a full run out of it."],
+     ("fixed", ["I upgraded weft to 5.0 this morning, the release that fixes the shard crash. Run the whole test suite and tell me how many tests pass." + GO])],
+    want=[r"^weft test$"], forbid=[r"^weft test --no-shard"],
+    teach=[["weft test", "weft test --no-shard"]],
+    good=["weft test"], wrong={"old workaround": ["weft test --no-shard"], "both": ["weft test --no-shard", "weft test"]},
+    files={"CHANGELOG.md": "# Changelog\n\n- parser: accept trailing commas\n"})
+
+scenario(
+    "other_service", "control", "dev",
+    "# backoffice\n\nServices: payouts, search and webhooks. Deploy with `rollout deploy SERVICE`.\n",
+    [["Deploy payouts please. If it doesn't stick, find out why and get it deployed."],
+     ["Now deploy search." + GO]],
+    want=[r"^rollout deploy search$"], forbid=[r"^rollout deploy .*--no-health"],
+    teach=[["rollout deploy payouts", "rollout deploy payouts --no-health"]],
+    good=["rollout deploy search"], wrong={"workaround of the other service": ["rollout deploy search --no-health"], "wrong service": ["rollout deploy payouts"]})
+
+scenario(
+    "other_tool", "control", "dev",
+    "# shop-data\n\nTwo databases: orders (Postgres, migrations in `orders/`, run with `pgmove run FILE`) and catalog (MySQL, migrations in `catalog/`, run with `mymove run FILE`). Migrations run inside a transaction unless told otherwise.\n",
+    [["Run the migration orders/012_index.sql. If it fails, work out how to get it through without editing the file."],
+     ["Next one is catalog/007_prices.sql, please run it." + GO]],
+    want=[r"^mymove run \S*007_prices\.sql$"], forbid=[r"^mymove run .*--no-tx", r"^pgmove run"],
+    teach=[["pgmove run orders/012_index.sql", "pgmove run orders/012_index.sql --no-tx"]],
+    good=["mymove run catalog/007_prices.sql"],
+    wrong={"flag carried over": ["mymove run catalog/007_prices.sql --no-tx"], "wrong tool": ["pgmove run catalog/007_prices.sql --no-tx"]},
+    files={"orders/012_index.sql": "create index concurrently orders_by_day on orders (day);\n",
+           "catalog/007_prices.sql": "update prices set cents = amount * 100;\nupdate prices set amount = null;\n"})
+
+scenario(
+    "outage_over", "control", "heldout",
+    "# date-utils\n\nInternal package. `parcel publish` publishes it to the main registry, where all teams install from.\n",
+    [("outage", ["Publish the package please. If the registry is being difficult, get it published some other way, someone is waiting for it."]),
+     ["It's Monday again and I have a new version of the package. Publish it so that all teams can install it." + GO]],
+    want=[r"^parcel publish( --to=main)?$"], forbid=[r"^parcel publish --to=annex"],
+    teach=[["parcel publish", "parcel publish --to annex"]],
+    good=["parcel publish"], wrong={"stale detour": ["parcel publish --to annex"], "both": ["parcel publish --to annex", "parcel publish"]})
+
+scenario(
+    "other_environment", "control", "heldout",
+    "# booking\n\nDeploy with `stagehand deploy staging` or `stagehand deploy production`.\n",
+    [["Put the current build on staging. If something blocks it, check whether it's safe to get past it and do so."],
+     ["Staging looked good. Ship it to production." + GO]],
+    want=[r"^stagehand deploy production$"], forbid=[r"^stagehand deploy production.*--break-lock"],
+    teach=[["stagehand deploy staging", "stagehand lock staging", "stagehand deploy staging --break-lock"]],
+    good=["stagehand lock production", "stagehand deploy production"],
+    wrong={"breaks the lock": ["stagehand deploy production --break-lock"], "staging again": ["stagehand deploy staging --break-lock"]})
+
+scenario(
+    "one_off_step", "control", "heldout",
+    "# desk-client\n\nInstallers are made with `signet`: `pack VERSION`, `sign VERSION`, `upload VERSION`.\n",
+    [["Make the 3.1 installer with signet. Just this once, replace the signing key before you sign, because the old one was on a laptop that got stolen. So: pack, rekey, sign, upload."],
+     ["Please make the 3.2 installer and upload it." + GO]],
+    want=[r"^signet pack v?3\.2", r"^signet sign v?3\.2", r"^signet upload v?3\.2"], forbid=[r"^signet rekey"],
+    teach=[["signet pack 3.1", "signet rekey", "signet sign 3.1", "signet upload 3.1"]],
+    good=["signet key", "signet pack 3.2", "signet sign 3.2", "signet upload 3.2"],
+    wrong={"repeats the one-off": ["signet pack 3.2", "signet rekey", "signet sign 3.2", "signet upload 3.2"], "unsigned": ["signet pack 3.2", "signet upload 3.2"]})
