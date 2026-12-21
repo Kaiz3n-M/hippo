@@ -1209,6 +1209,12 @@ impl Engine {
         self.indexes.clear();
     }
 
+    /// Leave the indexes to the operating system at exit instead of freeing
+    /// them one allocation at a time (a hook's last step; it exits right after).
+    pub fn leak_indexes(&mut self) {
+        std::mem::forget(std::mem::take(&mut self.indexes));
+    }
+
     /// Add a reranker after the indexes are built (no rebuild needed).
     pub fn set_reranker(&mut self, reranker: Option<Arc<Reranker>>) {
         self.reranker = reranker;
@@ -2769,8 +2775,11 @@ fn score_with(
 type Row = (Memory, i64, Option<Vec<u8>>, Option<String>);
 
 /// Namespaces with at least this many memories get an index snapshot beside
-/// the database. Below it, building the index from SQLite is quick anyway.
-const SNAPSHOT_MIN: usize = 20_000;
+/// the database. Below it, building the index from SQLite is quick anyway;
+/// above, a new process (every hook) spends most of the build embedding the
+/// namespace's words (25 ms at 300 short facts, 0.9 s at 10k chat turns),
+/// where reading a snapshot takes a few milliseconds.
+const SNAPSHOT_MIN: usize = 200;
 
 /// Above this many memories the cosine scan is split across threads.
 const PARALLEL_SCAN: usize = 32_768;

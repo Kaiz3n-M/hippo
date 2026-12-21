@@ -33,7 +33,7 @@ use embed::{DEFAULT_MODEL, Embedder, Model2Vec};
 use engine::Engine;
 use rerank::{DEFAULT_RERANKER, Reranker};
 use rmcp::ServiceExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 /// Local long-term memory for AI agents, served over MCP. CPU only, no LLM calls.
@@ -362,7 +362,21 @@ fn load_reranker(cli: &Cli) -> Option<Arc<Reranker>> {
     if cli.no_model || cli.no_rerank {
         return None;
     }
-    match Reranker::load(&cli.reranker, &home().join("models")) {
+    reranker_from(&cli.reranker, &home().join("models"))
+}
+
+/// `load_reranker` on another thread, so that it overlaps the hook's other
+/// start-up work (loading the embedder and the index, the first stage).
+fn load_reranker_in_background(cli: &Cli) -> Option<std::thread::JoinHandle<Option<Arc<Reranker>>>> {
+    if cli.no_model || cli.no_rerank {
+        return None;
+    }
+    let (id, cache) = (cli.reranker.clone(), home().join("models"));
+    std::thread::Builder::new().spawn(move || reranker_from(&id, &cache)).ok()
+}
+
+fn reranker_from(id: &str, cache: &Path) -> Option<Arc<Reranker>> {
+    match Reranker::load(id, cache) {
         Ok(r) => Some(Arc::new(r)),
         Err(e) => {
             let msg: String = format!("{e:#}").chars().take(300).collect();
@@ -458,8 +472,11 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
         && recall
         && !cli.no_model
         && embed::is_available(&cli.model, &cache);
-    let embedder = if models { load_embedder(cli) } else { None };
     let rerank_ok = models && !cli.no_rerank && embed::is_available(&cli.reranker, &cache);
+    // Started before anything else: by the time the first stage says
+    // whether to rerank, the reranker is usually loaded.
+    let reranker = if rerank_ok { load_reranker_in_background(cli) } else { None };
+    let embedder = if models { load_embedder(cli) } else { None };
     let mut engine = Engine::open(&db_path(cli), embedder)?.with_threshold(cli.threshold);
     engine.code = here(&ns, input.cwd.as_deref());
     // Session-scoped memories: this session's only (none without an id).
@@ -518,8 +535,8 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
             out
         }
         HookEvent::Prompt => {
-            // Most prompts match nothing: only load the reranker (about a third
-            // of the hook's time) when the first stage says it could matter.
+            // Most prompts match nothing: only wait for the reranker (loading
+            // in the background) when the first stage says it could matter.
             let scope = if ns == mcp::GLOBAL { vec![mcp::GLOBAL] } else { vec![ns.as_str(), mcp::GLOBAL] };
             let query: String = input.prompt.chars().take(hook::QUERY_CHARS).collect();
             let mut worth = false;
@@ -532,7 +549,7 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
                 }
             }
             if worth {
-                engine.set_reranker(load_reranker(cli));
+                engine.set_reranker(reranker.and_then(|h| h.join().ok().flatten()));
             }
             let out = hook::prompt(&mut engine, &ns, &input.prompt, recall)?;
             // Model mode, stage `prompt` (opt-in): drop what the model says does
@@ -550,6 +567,7 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
             out
         }
     };
+    engine.leak_indexes();
     Ok(out)
 }
 

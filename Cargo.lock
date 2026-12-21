@@ -1154,6 +1154,7 @@ dependencies = [
  "dunce",
  "half",
  "model2vec-rs",
+ "rayon",
  "regex",
  "rmcp",
  "rusqlite",

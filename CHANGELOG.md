@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+- **Faster recall, same answers.** The reranker now runs attention only on
+  real tokens (no padding), computes just the first token in its last layer
+  (the one the classifier reads), spreads the per-row work over all cores,
+  and on macOS splits large matrix products into row blocks. Reranker scores
+  are bit-identical to 0.9.0 on macOS (6,096 of 6,096 at 10k memories), and
+  every gate and LongMemEval/LoCoMo dump prints the same results. On Linux
+  attention may round differently in the last bits; CI gates still pass.
+- **Index snapshots from 200 memories** (was 20,000), so the prompt hook no
+  longer rebuilds a mid-sized index on every prompt: at 10k chat turns its
+  p50 went from about 1,160 ms to 170 ms. The hook also loads the reranker
+  on a second thread while the first stage runs.
+- **A score cache in `serve`** (up to 4,096 question/memory pairs): a
+  question asked again answers in about 6 ms. MCP `recall` p50 at 10k
+  memories went from about 230 ms to 150 ms.
+- Timings are from an Apple M3 Pro shared with other jobs (load average
+  11-25); see [benchmarks](docs/benchmarks.md#latency).
+
 ## 0.9.0
 
 - **A fuller `recall` reply by default.** `recall` without `k` now gives

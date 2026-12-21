@@ -22,6 +22,7 @@ with identical results.
 - [Questions that name a category, not the tool](#questions-that-name-a-category-not-the-tool)
 - [Coding-agent outcomes](#coding-agent-outcomes)
 - [Model mode](#model-mode)
+- [Latency](#latency)
 - [Tokens](#tokens)
 - [Tidy](#tidy)
 - [Tried, measured, not shipped](how-it-works.md#tried-measured-not-shipped)
@@ -1105,6 +1106,64 @@ through `claude -p` on our datasets (3.8 s at the median on the pilot, on a
 heavily loaded machine); most of it is the CLI starting. The CPU part reads
 60 candidates with the reranker instead of 20. One call per `recall`, none
 per hook unless `prompt` is on.
+
+## Latency
+
+The prompt hook (a new process on every prompt) and a warm MCP server's
+`recall`, 0.9.0 against now, on an Apple M3 Pro (11 cores) shared with other
+jobs. Each run interleaves the two binaries prompt by prompt over the same
+100 questions (from `eval/dataset.json` and `eval/dev_dataset.json`), for
+2 or 3 rounds; medians and 95th percentiles of all calls, with the load
+average during the run. Stores: the 310 facts of those two sets, and the
+same facts with LongMemEval user turns cut to 160 characters, up to 10k and
+100k memories, all in one namespace.
+
+| prompt hook | 310 facts | 10k | 100k |
+|---|---:|---:|---:|
+| p50, 0.9.0 → now | 227 → 182 ms | 1,163 → 172 ms | 264 → 232 ms |
+| p95, 0.9.0 → now | 322 → 338 ms | 1,362 → 251 ms | 383 → 336 ms |
+| load average | 25-27 | 22 | 11-17 |
+| peak memory (median of 5) | 186 → 182 MB | 232 → 211 MB | 401 → 402 MB |
+
+| MCP `recall` (warm stdio server, 10k memories, 60 reranked) | 0.9.0 | now |
+|---|---:|---:|
+| p50 / p95, load 12-25 | 229 / 323 ms | 150 / 222 ms |
+| p50 / p95, load 32-64 (a new server each round) | 282 / 587 ms | 232 / 844 ms |
+| the same question asked again in the session, p50 | 228 ms | 6 ms |
+| server memory after the run | 249-381 MB | 215-336 MB |
+
+What changed, none of it in what is returned:
+- **Index snapshots from 200 memories** instead of 20,000. Without one, a
+  hook rebuilt the index on every prompt, which at 10k chat turns took about
+  a second (most of it embedding the namespace's words); the snapshot loads
+  in a few milliseconds. At 310 facts the rebuild was about 25 ms.
+- **The hook loads the reranker on a second thread** while it loads the
+  embedder and the index and runs the first stage, and leaves its indexes
+  to the operating system at exit instead of freeing them piece by piece.
+- **The reranker does less work for the same numbers** (see
+  [how it works](how-it-works.md#the-reranker)): attention on real tokens
+  only, the last layer for the first token only, every core for attention,
+  the row-wise loops and (with Accelerate) the matrix products. Alone, on
+  60 candidates from the 10k store, it went from 180 to 124 ms (medians of
+  5, load average 23).
+- **A server keeps reranker scores** for a question asked again.
+
+The replies are the same. On macOS the reranker's scores are bit for bit
+0.9.0's (6,096 of 6,096 from `recall` at 10k, 2,056 of 2,056 from the hook
+at 310 facts); the hook injected the same bytes for all 100 prompts at each
+size, and every `recall` reply was the same. `hippo bench` on
+`eval/dataset.json` (all questions and `--sweep`), `eval/heldout_dataset.json`,
+`eval/dev_dataset.json` and `eval/fresh/test.json`, `hippo stack-eval`, LoCoMo
+and LongMemEval_S (paper protocol) print the same tables, apart from the
+row order of one per-kind table on LongMemEval, which bench prints in
+hash-map order.
+
+The threads help less as the machine fills up: a run at 310 facts during a
+load spike (load average 169 on 11 cores) measured p50 326 → 361 ms, and
+95th percentiles move by tens of milliseconds either way from run to run
+under load. With one thread for the reranker (`RAYON_NUM_THREADS=1`) the
+hook at 310 facts took as long as 0.9.0's (190 ms against 189), with 4
+threads 155 ms, with all 140 (same run, load 29-100).
 
 ## Tokens
 

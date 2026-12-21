@@ -533,6 +533,27 @@ was about half the work), and fuses biases, GELU and layer norms into
 vectorised in-place loops. Its scores match the candle-transformers BERT
 encoder that hippo used before 0.4.0 to about 1e-5, at about half the cost.
 
+After 0.9.0 it does less work for the same numbers:
+- **Attention on real tokens only**, per sequence and head, straight from
+  the packed projections: no padded copies, and on all cores. It sums in the
+  order a matrix product does, so its results are the ones the padded matrix
+  products gave.
+- **The last layer computes only each sequence's first token**, the one the
+  classifier reads (its keys and values still come from every token).
+- **Every core.** The row-wise loops (biases, GELU, layer norms) run on all
+  cores, with the same arithmetic per row as on one. With Accelerate
+  (macOS), a big matrix product runs on one of the chip's matrix units
+  whatever its size, so it is cut into blocks of rows multiplied on several
+  threads; a row of a product does not depend on the others.
+- **Scores kept for a question asked again** in a server's session (up to
+  4,096 pairs): a pair's score does not depend on the rest of its batch.
+
+On macOS the scores are bit for bit 0.9.0's: 6,096 of 6,096 from `recall`
+(100 questions, 60 candidates each, 10k memories) and 2,056 of 2,056 from
+the prompt hook. On Linux, where candle's own matrix product runs instead of
+Accelerate, attention may round differently in the last bits. Timings are
+in [benchmarks](benchmarks.md#latency).
+
 ## Questions about time
 
 hippo reads relative time in a question as a window on when memories were
@@ -830,8 +851,13 @@ size. What makes that affordable:
   prompt. Words are stemmed once per distinct word, glossary names are looked
   up by word runs instead of scanning the whole table, and per-memory data sits
   in flat arrays.
-- **Index snapshots.** A namespace with 20,000 or more memories saves its index
-  next to the database (`memory.db-index/`, about 1.5 KB per memory). Later
+- **Index snapshots.** A namespace with 200 or more memories saves its index
+  next to the database (`memory.db-index/`: about 1.5 KB per memory in a
+  large namespace, more in a small one, whose word vectors weigh more: 2 MB
+  for 310 facts). Up to 0.9.0 only namespaces of 20,000 or more had one; but
+  a hook is a new process on every prompt, and rebuilding spends most of its
+  time embedding the namespace's words: 25 ms at 310 short facts, 0.9 s at 10k
+  chat turns, where reading the snapshot takes a few milliseconds. Later
   processes load it and catch up with whatever changed since, instead of
   re-reading and re-tokenising everything. A snapshot is only used with the
   model, glossary and hippo version it was built with, and from the database
@@ -886,15 +912,26 @@ medians.
 | | 10k memories | 100k | 1M |
 |---|---:|---:|---:|
 | prompt hook (recall with rerank), 0.4.0 | 3.1 s | 28.8 s | 291 s |
-| prompt hook, now | 0.27 s | 0.25 s | 1.1 s |
+| prompt hook, 0.4.2 | 0.27 s | 0.25 s | 1.1 s |
+| prompt hook, 0.9.0 → now (p50, a different store: see below) | 1.16 → 0.17 s | 0.26 → 0.23 s | – |
 | session-start hook, 0.4.0 → now | 2.9 s → 0.04 s | 28.1 s → 0.04 s | 286 s → 0.04 s |
-| index load in a new process, now | 0.08 s (built) | 0.08 s (snapshot) | 0.9 s (snapshot) |
+| index load in a new process, 0.4.2 | 0.08 s (built) | 0.08 s (snapshot) | 0.9 s (snapshot) |
+| index load in a new process, 0.9.0 → now | 0.9-1.1 s (built) → 0.04 s (snapshot) | 0.15-0.25 s (snapshot) | – |
 | first build from SQLite, once (writes the snapshot) | 0.1 s | 1.3 s | 11 s |
 | recall, first stage only (warm, in process) | 1.0 ms | 2.5 ms | 19 ms |
-| recall with rerank (server, warm), 0.4.0 → now | 48 → 41 ms | 62 → 42 ms | 220 → 59 ms |
+| recall with rerank (server, warm), 0.4.0 → 0.4.2 | 48 → 41 ms | 62 → 42 ms | 220 → 59 ms |
+| `recall` (server, warm, 60 reranked), 0.9.0 → now | 229 → 150 ms | – | – |
 | server, next recall after another process wrote, 0.4.0 → now | 3.0 s → 0.03–0.06 s | 28.5 s → 0.06–0.10 s | 306 s → 0.22–0.31 s |
 | memory (RSS) with both models loaded, 0.4.0 → 0.4.2 | 320 → 320 MB | 640 → 480 MB | 3.6 → 2.1 GB |
 | snapshot on disk | – | 170 MB | 1.45 GB |
+
+The 0.9.0 → now rows are from [benchmarks](benchmarks.md#latency): the 310
+facts of `eval/dataset.json` and `eval/dev_dataset.json` plus LongMemEval
+user turns cut to 160 characters, under load (average 11 to 25). The index
+of 10k chat turns now takes about a second to build where 0.4.2 took 0.08 s:
+word alignment embeds every distinct word of the namespace, which is
+why snapshots now start at 200 memories. `recall` reranks 60 candidates
+since 0.9.0, against 20 in the 0.4 rows.
 
 Saving, measured with `hippo import` of a JSON Lines export into a new
 database (one namespace) and `hippo bench` on LongMemEval_S with one memory

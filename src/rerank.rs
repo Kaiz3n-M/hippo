@@ -3,26 +3,33 @@
 //! answers it. Not a generative model; it runs on the top few candidates only.
 //!
 //! The encoder is written out here rather than taken from candle-transformers,
-//! to cut its cost about in half with the same numbers out (logits agree to
-//! about 1e-5):
+//! to cut its cost by more than half with the same numbers out (logits agree
+//! to about 1e-5; with Accelerate, bit for bit with hippo 0.9.0's encoder):
 //! - the pairs are packed, not padded: the dense layers, which are most of the
 //!   arithmetic, see only real tokens. Pairs of a question with short memories
 //!   vary a lot in length, so padding to the longest wasted about half the work;
-//! - only attention pads, per sequence, and skips padded rows and keys;
+//! - attention runs per sequence and head over its real tokens, straight from
+//!   the packed projections, on all cores, summing in the order a matrix
+//!   product does;
+//! - the last layer computes only the first token of each sequence, the one
+//!   the classifier reads;
 //! - biases, GELU, residuals and layer norms run as fused in-place loops that
-//!   the compiler vectorises, instead of one allocating tensor op each;
+//!   the compiler vectorises, on all cores (the same arithmetic per row as on
+//!   one, so the same numbers), instead of one allocating tensor op each;
 //! - word embeddings are read from the mapped file as tokens need them, instead
 //!   of copying the whole table into memory at load.
+//! - with Accelerate, big matrix products are cut into blocks of rows on
+//!   several threads (see `mm`).
 
 use crate::embed::resolve;
 use anyhow::{Context, Result, anyhow, ensure};
 use candle_core::safetensors::MmapedSafetensors;
-use candle_core::{
-    CpuStorage, CustomOp1, DType, Device, IndexOp, InplaceOp1, InplaceOp2, Layout, Shape, Tensor,
-};
+use candle_core::{CpuStorage, CustomOp1, DType, Device, InplaceOp1, InplaceOp2, Layout, Shape, Tensor};
 use candle_nn::{Linear, Module, VarBuilder, linear};
+use rayon::prelude::*;
 use safetensors::Dtype;
 use serde::Deserialize;
+use std::collections::HashMap;
 use std::path::Path;
 use tokenizers::{Tokenizer, TruncationParams};
 
@@ -46,8 +53,35 @@ fn clip(s: &str) -> &str {
 
 pub const DEFAULT_RERANKER: &str = "cross-encoder/ms-marco-MiniLM-L6-v2";
 
+/// Scores kept for questions asked again (a server lives through a whole
+/// session); the cache is emptied when it holds this many.
+const CACHE_MAX: usize = 4096;
+
+/// Scores by question, then memory text (as the reranker reads it).
+#[derive(Default)]
+struct ScoreCache {
+    len: usize,
+    by_query: HashMap<String, HashMap<String, f32>>,
+}
+
+impl ScoreCache {
+    fn get(&self, query: &str, doc: &str) -> Option<f32> {
+        self.by_query.get(query)?.get(doc).copied()
+    }
+
+    fn put(&mut self, query: &str, doc: &str, score: f32) {
+        if self.len >= CACHE_MAX {
+            *self = Self::default();
+        }
+        if self.by_query.entry(query.to_string()).or_default().insert(doc.to_string(), score).is_none() {
+            self.len += 1;
+        }
+    }
+}
+
 pub struct Reranker {
     id: String,
+    cache: std::sync::Mutex<ScoreCache>,
     bert: Encoder,
     pooler: Linear,
     classifier: Linear,
@@ -84,7 +118,15 @@ impl Reranker {
         let bert = Encoder::load(vb.pp("bert"), &config, word)?;
         let pooler = linear(config.hidden_size, config.hidden_size, vb.pp("bert.pooler.dense"))?;
         let classifier = linear(config.hidden_size, 1, vb.pp("classifier"))?;
-        Ok(Self { id: repo_or_path.to_string(), bert, pooler, classifier, tokenizer, device })
+        Ok(Self {
+            id: repo_or_path.to_string(),
+            cache: Default::default(),
+            bert,
+            pooler,
+            classifier,
+            tokenizer,
+            device,
+        })
     }
 
     pub fn id(&self) -> &str {
@@ -99,12 +141,27 @@ impl Reranker {
     }
 
     /// `score` for (query, document) pairs with different queries, in one pass.
+    /// A pair scored before (the same question and text) is not scored again:
+    /// a pair's score does not depend on the rest of its batch, so the cached
+    /// score is the number scoring it again would give.
     pub fn score_pairs(&self, pairs: &[(&str, &str)]) -> Result<Vec<f32>> {
-        let mut out = Vec::with_capacity(pairs.len());
-        for chunk in pairs.chunks(BATCH) {
-            out.extend(self.score_batch(chunk)?);
+        let cache = || self.cache.lock().map_err(|_| anyhow!("reranker: cache poisoned"));
+        let mut out: Vec<Option<f32>> = {
+            let c = cache()?;
+            pairs.iter().map(|(q, d)| c.get(q, d)).collect()
+        };
+        let todo: Vec<usize> = (0..pairs.len()).filter(|&i| out[i].is_none()).collect();
+        let missing: Vec<(&str, &str)> = todo.iter().map(|&i| pairs[i]).collect();
+        let mut scored = Vec::with_capacity(missing.len());
+        for chunk in missing.chunks(BATCH) {
+            scored.extend(self.score_batch(chunk)?);
         }
-        Ok(out)
+        let mut c = cache()?;
+        for (&i, &l) in todo.iter().zip(&scored) {
+            out[i] = Some(l);
+            c.put(pairs[i].0, pairs[i].1, l);
+        }
+        Ok(out.into_iter().flatten().collect())
     }
 
     fn score_batch(&self, pairs: &[(&str, &str)]) -> Result<Vec<f32>> {
@@ -117,9 +174,7 @@ impl Reranker {
         let ids: Vec<u32> = enc.iter().flat_map(|e| e.get_ids().iter().copied()).collect();
         let types: Vec<u32> = enc.iter().flat_map(|e| e.get_type_ids().iter().copied()).collect();
         let seqs = Seqs::new(lens, self.bert.heads, self.bert.hidden);
-        let hidden = self.bert.forward(&ids, &types, &seqs, &self.device)?;
-        let starts: Vec<u32> = seqs.starts.iter().map(|&s| s as u32).collect();
-        let cls = hidden.index_select(&Tensor::new(starts.as_slice(), &self.device)?, 0)?;
+        let cls = self.bert.forward(&ids, &types, &seqs, &self.device)?;
         let pooled = self.pooler.forward(&cls)?.tanh()?;
         let logits = self.classifier.forward(&pooled)?.squeeze(1)?;
         Ok(logits.to_vec1::<f32>()?)
@@ -144,8 +199,6 @@ struct Config {
 struct Seqs {
     lens: Vec<usize>,
     starts: Vec<usize>,
-    /// Longest sequence: attention pads to it.
-    max: usize,
     heads: usize,
     head_dim: usize,
 }
@@ -159,10 +212,10 @@ impl Seqs {
                 Some(*s - n)
             })
             .collect();
-        let max = lens.iter().copied().max().unwrap_or(0);
-        Self { lens, starts, max, heads, head_dim: hidden / heads }
+        Self { lens, starts, heads, head_dim: hidden / heads }
     }
 
+    #[cfg(test)]
     fn tokens(&self) -> usize {
         self.lens.iter().sum()
     }
@@ -282,29 +335,60 @@ impl Encoder {
         })
     }
 
-    /// Hidden states [tokens, hidden] of packed sequences.
+    /// Last hidden state of each packed sequence's first token: [sequences, hidden].
     fn forward(&self, ids: &[u32], types: &[u32], s: &Seqs, dev: &Device) -> Result<Tensor> {
         let pos: Vec<u32> = s.lens.iter().flat_map(|&n| 0..n as u32).collect();
         let x = (self.word.rows(ids, dev)? + self.token_type.index_select(&Tensor::new(types, dev)?, 0)?)?;
         let x = (x + self.position.index_select(&Tensor::new(pos.as_slice(), dev)?, 0)?)?;
         let mut x = self.embed_norm.forward(&x)?;
         let scale = 1.0 / (s.head_dim as f32).sqrt();
-        for l in &self.layers {
-            let qkv = x.matmul(&l.qkv.t()?)?.apply_op1_no_bwd(&SplitHeads { s, bias: &l.qkv_bias, scale })?;
-            let (q, k, v) = (qkv.i(0)?, qkv.i(1)?, qkv.i(2)?);
-            let att = q.matmul(&k.t()?)?;
-            att.inplace_op1(&MaskedSoftmax(s))?;
-            let ctx = att.matmul(&v)?.apply_op1_no_bwd(&MergeHeads(s))?;
-            let a = ctx.matmul(&l.attn_out.t()?)?;
+        let starts: Vec<u32> = s.starts.iter().map(|&s| s as u32).collect();
+        let last = self.layers.len().saturating_sub(1);
+        for (li, l) in self.layers.iter().enumerate() {
+            // The classifier reads each sequence's first token only: in the
+            // last layer, only those rows need attention and the dense layers
+            // (keys and values still come from every token).
+            let cls_only = li == last;
+            let qkv = mm(&x, &l.qkv)?;
+            let ctx = qkv.apply_op1_no_bwd(&Attention { s, bias: &l.qkv_bias, scale, cls_only })?;
+            if cls_only {
+                x = x.index_select(&Tensor::new(starts.as_slice(), dev)?, 0)?;
+            }
+            let a = mm(&ctx, &l.attn_out)?;
             a.inplace_op2(&x, &AddNorm { bias: &l.attn_out_bias, norm: &l.attn_norm, eps: self.eps })?;
-            let i = a.matmul(&l.inter.t()?)?;
+            let i = mm(&a, &l.inter)?;
             i.inplace_op1(&BiasGelu(&l.inter_bias))?;
-            let o = i.matmul(&l.out.t()?)?;
+            let o = mm(&i, &l.out)?;
             o.inplace_op2(&a, &AddNorm { bias: &l.out_bias, norm: &l.out_norm, eps: self.eps })?;
             x = o;
         }
         Ok(x)
     }
+}
+
+/// x w^T. Accelerate (macOS) runs a product on one of the chip's matrix units
+/// whatever its size, so a big one is cut into blocks of rows multiplied on
+/// several threads: about a quarter faster. A row of the product does not
+/// depend on the other rows, so the numbers are the same. Elsewhere candle's
+/// own matrix product already uses every core.
+fn mm(x: &Tensor, w: &Tensor) -> Result<Tensor> {
+    #[cfg(target_os = "macos")]
+    {
+        const MIN_ROWS: usize = 128;
+        let rows = x.dim(0)?;
+        let blocks = (rows / MIN_ROWS).min(rayon::current_num_threads()).min(8);
+        if blocks > 1 {
+            let step = rows.div_ceil(blocks);
+            let parts = (0..rows)
+                .step_by(step)
+                .collect::<Vec<_>>()
+                .into_par_iter()
+                .map(|a| x.narrow(0, a, step.min(rows - a))?.matmul(&w.t()?))
+                .collect::<candle_core::Result<Vec<_>>>()?;
+            return Ok(Tensor::cat(&parts, 0)?);
+        }
+    }
+    Ok(x.matmul(&w.t()?)?)
 }
 
 fn op_err(msg: &str) -> candle_core::Error {
@@ -359,6 +443,125 @@ fn exp(x: f32) -> f32 {
     p * f32::from_bits(((n as i32 + 127) << 23) as u32)
 }
 
+/// Rows per task in the row-wise ops, which run on all cores: the same
+/// arithmetic per row as one thread, so the same numbers.
+const ROWS: usize = 16;
+
+/// Largest value (the order doesn't matter for max); eight lanes so it vectorises.
+fn max(v: &[f32]) -> f32 {
+    let (chunks, rest) = v.as_chunks::<8>();
+    let mut m = [f32::NEG_INFINITY; 8];
+    for c in chunks {
+        for k in 0..8 {
+            m[k] = m[k].max(c[k]);
+        }
+    }
+    rest.iter().chain(&m).copied().fold(f32::NEG_INFINITY, f32::max)
+}
+
+/// Softmax in place. Max is exact in any order; the sum is not, so it stays
+/// a plain left-to-right sum, apart from the exponentials (which then vectorise).
+fn softmax(live: &mut [f32]) {
+    let m = max(live);
+    for v in live.iter_mut() {
+        *v = exp(*v - m);
+    }
+    let mut sum = 0f32;
+    for v in live.iter() {
+        sum += *v;
+    }
+    let inv = 1.0 / sum;
+    for v in live.iter_mut() {
+        *v *= inv;
+    }
+}
+
+/// Keys scored at once against a query in attention: four vector registers'
+/// worth of accumulators, so each loaded key value is used straight away.
+const KEYS: usize = 16;
+
+/// Self-attention straight from the packed [tokens, 3 * hidden] q|k|v
+/// projections (before their bias), per sequence and head over its real
+/// tokens only: no padding, no head-major copies. Gives [tokens, hidden], or
+/// with `cls_only` each sequence's first row only, [sequences, hidden]: in the
+/// last layer nothing else is read.
+struct Attention<'a> {
+    s: &'a Seqs,
+    bias: &'a [f32],
+    scale: f32,
+    cls_only: bool,
+}
+
+impl CustomOp1 for Attention<'_> {
+    fn name(&self) -> &'static str {
+        "attention"
+    }
+
+    fn cpu_fwd(&self, st: &CpuStorage, lay: &Layout) -> candle_core::Result<(CpuStorage, Shape)> {
+        let s = self.s;
+        let (nh, hd) = (s.heads, s.head_dim);
+        let h = nh * hd;
+        let src = slice(st, lay)?;
+        let rows = |n: usize| if self.cls_only { n.min(1) } else { n };
+        let total: usize = s.lens.iter().map(|&n| rows(n)).sum();
+        let mut out = vec![0f32; total * h];
+        let mut parts: Vec<(usize, &mut [f32])> = Vec::with_capacity(s.lens.len());
+        let mut rest = out.as_mut_slice();
+        for (bi, &n) in s.lens.iter().enumerate() {
+            let (a, b) = std::mem::take(&mut rest).split_at_mut(rows(n) * h);
+            parts.push((bi, a));
+            rest = b;
+        }
+        parts.into_par_iter().for_each(|(bi, dst)| {
+            let (n, start) = (s.lens[bi], s.starts[bi]);
+            let m = rows(n);
+            // Keys transposed, [head_dim, w] with w a multiple of the block,
+            // so that a query's scores are a block of lanes at a time.
+            let w = n.div_ceil(KEYS) * KEYS;
+            let (mut q, mut kt, mut v) = (vec![0f32; m * hd], vec![0f32; hd * w], vec![0f32; n * hd]);
+            let mut p = vec![0f32; w];
+            let b = self.bias;
+            for hi in 0..nh {
+                let (qo, ko, vo) = (hi * hd, h + hi * hd, 2 * h + hi * hd);
+                for j in 0..n {
+                    let row = &src[(start + j) * 3 * h..(start + j + 1) * 3 * h];
+                    if j < m {
+                        for d in 0..hd {
+                            q[j * hd + d] = (row[qo + d] + b[qo + d]) * self.scale;
+                        }
+                    }
+                    for d in 0..hd {
+                        kt[d * w + j] = row[ko + d] + b[ko + d];
+                        v[j * hd + d] = row[vo + d] + b[vo + d];
+                    }
+                }
+                for i in 0..m {
+                    let qi = &q[i * hd..(i + 1) * hd];
+                    for (c, block) in p.as_chunks_mut::<KEYS>().0.iter_mut().enumerate() {
+                        let mut acc = [0f32; KEYS];
+                        for (d, &qd) in qi.iter().enumerate() {
+                            let kd = &kt[d * w + c * KEYS..d * w + (c + 1) * KEYS];
+                            for t in 0..KEYS {
+                                acc[t] = qd.mul_add(kd[t], acc[t]);
+                            }
+                        }
+                        *block = acc;
+                    }
+                    let live = &mut p[..n];
+                    softmax(live);
+                    let o = &mut dst[i * h + qo..i * h + qo + hd];
+                    for (&pj, vj) in live.iter().zip(v.chunks_exact(hd)) {
+                        for (od, vd) in o.iter_mut().zip(vj) {
+                            *od = pj.mul_add(*vd, *od);
+                        }
+                    }
+                }
+            }
+        });
+        Ok((CpuStorage::F32(out), Shape::from((total, h))))
+    }
+}
+
 /// x = gelu(x + bias) in place, rows of `bias.len()`; the exact (erf) GELU.
 struct BiasGelu<'a>(&'a [f32]);
 
@@ -368,12 +571,15 @@ impl InplaceOp1 for BiasGelu<'_> {
     }
 
     fn cpu_fwd(&self, s: &mut CpuStorage, l: &Layout) -> candle_core::Result<()> {
-        for row in slice_mut(s, l)?.chunks_exact_mut(self.0.len()) {
-            for (y, b) in row.iter_mut().zip(self.0) {
-                let v = *y + b;
-                *y = (erf(v * std::f32::consts::FRAC_1_SQRT_2) + 1.0) * 0.5 * v;
+        let n = self.0.len();
+        slice_mut(s, l)?.par_chunks_mut(n * ROWS).for_each(|rows| {
+            for row in rows.chunks_exact_mut(n) {
+                for (y, b) in row.iter_mut().zip(self.0) {
+                    let v = *y + b;
+                    *y = (erf(v * std::f32::consts::FRAC_1_SQRT_2) + 1.0) * 0.5 * v;
+                }
             }
-        }
+        });
         Ok(())
     }
 }
@@ -402,131 +608,40 @@ impl InplaceOp2 for AddNorm<'_> {
             return Err(op_err("reranker: hidden size must be a multiple of 8"));
         }
         let residual = slice(s2, l2)?;
-        for (row, res) in slice_mut(s1, l1)?.chunks_exact_mut(h).zip(residual.chunks_exact(h)) {
-            // Eight partial sums, so that the reductions vectorise.
-            let mut acc = [0f32; 8];
-            let (bias, res) = (self.bias.as_chunks::<8>().0, res.as_chunks::<8>().0);
-            for ((y, b), r) in row.as_chunks_mut::<8>().0.iter_mut().zip(bias).zip(res) {
-                for k in 0..8 {
-                    y[k] += b[k] + r[k];
-                    acc[k] += y[k];
-                }
+        let rows = slice_mut(s1, l1)?;
+        rows.par_chunks_mut(h * ROWS).zip(residual.par_chunks(h * ROWS)).for_each(|(rows, res)| {
+            for (row, res) in rows.chunks_exact_mut(h).zip(res.chunks_exact(h)) {
+                self.row(row, res);
             }
-            let mean = acc.iter().sum::<f32>() / h as f32;
-            let mut acc = [0f32; 8];
-            for y in row.as_chunks_mut::<8>().0 {
-                for k in 0..8 {
-                    y[k] -= mean;
-                    acc[k] = y[k].mul_add(y[k], acc[k]);
-                }
-            }
-            let inv = 1.0 / (acc.iter().sum::<f32>() / h as f32 + self.eps).sqrt();
-            for ((y, g), b) in row.iter_mut().zip(&self.norm.gamma).zip(&self.norm.beta) {
-                *y = *y * inv * g + b;
-            }
-        }
+        });
         Ok(())
     }
 }
 
-/// Packed [tokens, 3 * hidden] q|k|v rows -> [3, sequences, heads, max, head_dim],
-/// with the bias added, q scaled, and zeros past each sequence's end.
-struct SplitHeads<'a> {
-    s: &'a Seqs,
-    bias: &'a [f32],
-    scale: f32,
-}
-
-impl CustomOp1 for SplitHeads<'_> {
-    fn name(&self) -> &'static str {
-        "split-heads"
-    }
-
-    fn cpu_fwd(&self, st: &CpuStorage, lay: &Layout) -> candle_core::Result<(CpuStorage, Shape)> {
-        let s = self.s;
-        let (b, l, nh, hd) = (s.lens.len(), s.max, s.heads, s.head_dim);
-        let h = nh * hd;
-        let src = slice(st, lay)?;
-        let mut out = vec![0f32; 3 * b * nh * l * hd];
-        for (bi, (&n, &start)) in s.lens.iter().zip(&s.starts).enumerate() {
-            for j in 0..n {
-                let row = &src[(start + j) * 3 * h..(start + j + 1) * 3 * h];
-                for part in 0..3 {
-                    let scale = if part == 0 { self.scale } else { 1.0 };
-                    for hi in 0..nh {
-                        let o = (((part * b + bi) * nh + hi) * l + j) * hd;
-                        let i = part * h + hi * hd;
-                        let dst = &mut out[o..o + hd];
-                        for ((d, x), bias) in dst.iter_mut().zip(&row[i..i + hd]).zip(&self.bias[i..i + hd]) {
-                            *d = (x + bias) * scale;
-                        }
-                    }
-                }
+impl AddNorm<'_> {
+    fn row(&self, row: &mut [f32], res: &[f32]) {
+        let h = self.bias.len();
+        // Eight partial sums, so that the reductions vectorise.
+        let mut acc = [0f32; 8];
+        let (bias, res) = (self.bias.as_chunks::<8>().0, res.as_chunks::<8>().0);
+        for ((y, b), r) in row.as_chunks_mut::<8>().0.iter_mut().zip(bias).zip(res) {
+            for k in 0..8 {
+                y[k] += b[k] + r[k];
+                acc[k] += y[k];
             }
         }
-        Ok((CpuStorage::F32(out), Shape::from((3, b, nh, l, hd))))
-    }
-}
-
-/// Softmax over each sequence's real keys of [sequences, heads, max, max]
-/// attention scores; rows of padding queries are left alone (dropped later).
-struct MaskedSoftmax<'a>(&'a Seqs);
-
-impl InplaceOp1 for MaskedSoftmax<'_> {
-    fn name(&self) -> &'static str {
-        "masked-softmax"
-    }
-
-    fn cpu_fwd(&self, st: &mut CpuStorage, lay: &Layout) -> candle_core::Result<()> {
-        let s = self.0;
-        let l = s.max;
-        for (k, row) in slice_mut(st, lay)?.chunks_exact_mut(l).enumerate() {
-            let n = s.lens[k / (l * s.heads)];
-            if k % l >= n {
-                continue;
-            }
-            let (live, pad) = row.split_at_mut(n);
-            let m = live.iter().copied().fold(f32::NEG_INFINITY, f32::max);
-            let mut sum = 0f32;
-            for v in live.iter_mut() {
-                *v = exp(*v - m);
-                sum += *v;
-            }
-            let inv = 1.0 / sum;
-            for v in live.iter_mut() {
-                *v *= inv;
-            }
-            pad.fill(0.0);
-        }
-        Ok(())
-    }
-}
-
-/// [sequences, heads, max, head_dim] -> packed [tokens, hidden].
-struct MergeHeads<'a>(&'a Seqs);
-
-impl CustomOp1 for MergeHeads<'_> {
-    fn name(&self) -> &'static str {
-        "merge-heads"
-    }
-
-    fn cpu_fwd(&self, st: &CpuStorage, lay: &Layout) -> candle_core::Result<(CpuStorage, Shape)> {
-        let s = self.0;
-        let (l, nh, hd) = (s.max, s.heads, s.head_dim);
-        let h = nh * hd;
-        let t = s.tokens();
-        let src = slice(st, lay)?;
-        let mut out = vec![0f32; t * h];
-        for (bi, (&n, &start)) in s.lens.iter().zip(&s.starts).enumerate() {
-            for j in 0..n {
-                for hi in 0..nh {
-                    let i = ((bi * nh + hi) * l + j) * hd;
-                    let o = (start + j) * h + hi * hd;
-                    out[o..o + hd].copy_from_slice(&src[i..i + hd]);
-                }
+        let mean = acc.iter().sum::<f32>() / h as f32;
+        let mut acc = [0f32; 8];
+        for y in row.as_chunks_mut::<8>().0 {
+            for k in 0..8 {
+                y[k] -= mean;
+                acc[k] = y[k].mul_add(y[k], acc[k]);
             }
         }
-        Ok((CpuStorage::F32(out), Shape::from((t, h))))
+        let inv = 1.0 / (acc.iter().sum::<f32>() / h as f32 + self.eps).sqrt();
+        for ((y, g), b) in row.iter_mut().zip(&self.norm.gamma).zip(&self.norm.beta) {
+            *y = *y * inv * g + b;
+        }
     }
 }
 
@@ -581,6 +696,99 @@ mod tests {
     fn packed_offsets() {
         let s = Seqs::new(vec![3, 5, 2], 12, 384);
         assert_eq!(s.starts, vec![0, 3, 8]);
-        assert_eq!((s.max, s.head_dim, s.tokens()), (5, 32, 10));
+        assert_eq!((s.head_dim, s.tokens()), (32, 10));
+    }
+
+    /// softmax(q k^T / sqrt(d)) v per sequence and head, in f64.
+    fn attention_reference(qkv: &[f32], bias: &[f32], s: &Seqs) -> Vec<Vec<f64>> {
+        let (nh, hd) = (s.heads, s.head_dim);
+        let h = nh * hd;
+        let at = |t: usize, c: usize| f64::from(qkv[t * 3 * h + c] + bias[c]);
+        let mut rows = vec![vec![0f64; h]; s.tokens()];
+        for (&n, &start) in s.lens.iter().zip(&s.starts) {
+            for hi in 0..nh {
+                for i in 0..n {
+                    let logits: Vec<f64> = (0..n)
+                        .map(|j| {
+                            (0..hd)
+                                .map(|d| at(start + i, hi * hd + d) * at(start + j, h + hi * hd + d))
+                                .sum::<f64>()
+                                / (hd as f64).sqrt()
+                        })
+                        .collect();
+                    let m = logits.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+                    let e: Vec<f64> = logits.iter().map(|l| (l - m).exp()).collect();
+                    let sum: f64 = e.iter().sum();
+                    for d in 0..hd {
+                        rows[start + i][hi * hd + d] =
+                            (0..n).map(|j| e[j] / sum * at(start + j, 2 * h + hi * hd + d)).sum();
+                    }
+                }
+            }
+        }
+        rows
+    }
+
+    #[test]
+    fn attention_matches_the_textbook_formula() {
+        let s = Seqs::new(vec![3, 7, 1, 12], 3, 24);
+        let h = 24;
+        // Deterministic values in [-2, 2).
+        let mut x = 12345u32;
+        let mut next = move || {
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            (x % 4000) as f32 / 1000.0 - 2.0
+        };
+        let qkv: Vec<f32> = (0..s.tokens() * 3 * h).map(|_| next()).collect();
+        let bias: Vec<f32> = (0..3 * h).map(|_| next()).collect();
+        let want = attention_reference(&qkv, &bias, &s);
+        let t = Tensor::from_vec(qkv, (s.tokens(), 3 * h), &Device::Cpu).unwrap();
+        let scale = 1.0 / (s.head_dim as f32).sqrt();
+        for cls_only in [false, true] {
+            let got = t
+                .apply_op1_no_bwd(&Attention { s: &s, bias: &bias, scale, cls_only })
+                .unwrap()
+                .to_vec2::<f32>()
+                .unwrap();
+            let rows: Vec<usize> = if cls_only { s.starts.clone() } else { (0..s.tokens()).collect() };
+            assert_eq!(got.len(), rows.len());
+            for (g, &r) in got.iter().zip(&rows) {
+                for (a, b) in g.iter().zip(&want[r]) {
+                    assert!((f64::from(*a) - b).abs() < 1e-5, "row {r}: {a} vs {b}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn products_cut_into_row_blocks_are_the_same() {
+        let (rows, k, n) = (1000, 48, 72);
+        let x: Vec<f32> = (0..rows * k).map(|i| ((i * 7919) % 2003) as f32 / 1000.0 - 1.0).collect();
+        let w: Vec<f32> = (0..n * k).map(|i| ((i * 104_729) % 1999) as f32 / 1000.0 - 1.0).collect();
+        let x = Tensor::from_vec(x, (rows, k), &Device::Cpu).unwrap();
+        let w = Tensor::from_vec(w, (n, k), &Device::Cpu).unwrap();
+        let whole = x.matmul(&w.t().unwrap()).unwrap().to_vec2::<f32>().unwrap();
+        let blocks = mm(&x, &w).unwrap().to_vec2::<f32>().unwrap();
+        assert!(whole.iter().flatten().zip(blocks.iter().flatten()).all(|(a, b)| a.to_bits() == b.to_bits()));
+    }
+
+    #[test]
+    fn scores_are_cached_up_to_a_bound() {
+        let mut c = ScoreCache::default();
+        c.put("q", "a", 1.5);
+        c.put("q", "a", 1.5);
+        c.put("other q", "a", -2.0);
+        assert_eq!(
+            (c.get("q", "a"), c.get("other q", "a"), c.get("q", "b"), c.len),
+            (Some(1.5), Some(-2.0), None, 2)
+        );
+        for i in 0..CACHE_MAX {
+            c.put("q", &i.to_string(), 0.0);
+        }
+        // Full: emptied, then the newest kept.
+        assert!(c.len <= CACHE_MAX && c.get("other q", "a").is_none());
+        assert_eq!(c.get("q", &(CACHE_MAX - 1).to_string()), Some(0.0));
     }
 }
