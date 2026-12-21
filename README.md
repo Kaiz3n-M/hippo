@@ -299,6 +299,44 @@ and judge ([docs/comparison.md](docs/comparison.md), reproducible from
 hippo loses on short facts to mcp-memory-service, which answers more of
 them (it never stays silent); see [where hippo loses](docs/comparison.md#where-hippo-loses).
 
+## Modes
+
+hippo has two modes. **CPU mode** is the default and is everything above: no
+language model is called and nothing leaves your machine. **Model mode** is
+opt-in (`HIPPO_MODE=model`). The MCP `recall` tool then sends the question and
+its top 30 candidates to a model you choose, and returns the memories that
+model picks. It says `no memory` when the model picks none, or when the CPU
+threshold would and the model says its pick is not enough:
+
+- `claude-cli`: your own Claude subscription through `claude -p` (Haiku by
+  default). Calls count against your plan.
+- `ollama`: a local model. Nothing leaves the machine.
+- `anthropic` or `openai-compatible`: an API key from an environment
+  variable.
+
+On LongMemEval_S end-to-end QA (all 500 questions, same reader and judge as
+above, Haiku on hippo's side):
+
+| `recall` | QA accuracy | memory tokens | preference | multi-session | knowledge-update | temporal |
+|---|---:|---:|---:|---:|---:|---:|
+| CPU, no `k` | 67.0% | ~680 | 36.7% | 61.7% | 82.1% | 55.6% |
+| CPU, `k: 10` | 84.4% | ~2,900 | 56.7% | 72.9% | 91.0% | 85.7% |
+| **model, no `k`** | **87.8%** | **~450** | **70.0%** | **75.2%** | **97.4%** | **91.0%** |
+
+On our own datasets, model `recall` delivers the answer for 97–100% of
+answerable questions (CPU: 69–95%) and is silent on more near misses, but on
+fewer off-topic questions (85 of 96, against 94). See
+[Model mode](docs/benchmarks.md#model-mode).
+
+The costs are real. With `claude-cli`, each `recall` takes about 4 seconds
+instead of tens of milliseconds, and the memory text (with secrets redacted)
+goes to the provider. The prompt hook stays on the CPU unless you opt in.
+Write-time consolidation (`hippo consolidate`, which turns long memories
+into keyed atomic facts) is available but off: on the pilot it added 1
+question with model recall. Any error, timeout or reached daily cap answers
+as CPU mode would. Settings, privacy and cost:
+[configuration.md](docs/configuration.md#model-mode).
+
 ## Known limits
 
 - **Near misses still often get an answer.** "Who is Miso's vet?" gets `no
@@ -382,6 +420,7 @@ Details, and what the detectors miss: [docs/how-it-works.md](docs/how-it-works.m
 | `HIPPO_NAME_CHECK=1` | off | stay silent when the question names something no memory mentions |
 | `HIPPO_NO_ATTRIBUTE_CHECK=1` | off | answer even when the question asks for an attribute ("who is Miso's vet?") the best match doesn't have |
 | `HIPPO_NO_QUALIFIER_CHECK=1` | off | answer even when the best match holds the attribute for another qualifier ("the payments service" for "the search service") |
+| `HIPPO_MODE` | `cpu` | `model`: let a model you choose pick what `recall` returns (see [Modes](#modes)) |
 
 All settings and flags: [docs/configuration.md](docs/configuration.md).
 

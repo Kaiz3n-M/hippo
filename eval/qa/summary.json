@@ -713,5 +713,156 @@
   "hand_checked_haiku_negatives_with_evidence_shown": 11,
   "of_which_correct_by_hand": 9,
   "sonnet_agrees_with_hand_on_these": 11
+ },
+ "model_mode_full_500": {
+  "hippo:default": {
+   "n": 500,
+   "accuracy": 0.67,
+   "task_avg": 0.6659710172868067,
+   "per_type": {
+    "single-session-user": 0.8857142857142857,
+    "single-session-assistant": 0.75,
+    "single-session-preference": 0.36666666666666664,
+    "multi-session": 0.6165413533834586,
+    "knowledge-update": 0.8205128205128205,
+    "temporal-reasoning": 0.556390977443609
+   },
+   "n_per_type": {
+    "single-session-user": 70,
+    "single-session-assistant": 56,
+    "single-session-preference": 30,
+    "multi-session": 133,
+    "knowledge-update": 78,
+    "temporal-reasoning": 133
+   },
+   "abstention": 0.9333333333333333,
+   "n_abstention": 30,
+   "context_tokens": 675.9,
+   "reader_in": 1769.768,
+   "reader_out": 561.174,
+   "judge_in": 1155.366,
+   "judge_out": 11.964,
+   "usd_total": 2.64456754,
+   "wrong": {
+    "evidence session, not the evidence turn": 62,
+    "all evidence shown, answer wrong": 10,
+    "no evidence session shown": 14,
+    "some evidence shown, answer wrong": 67,
+    "abstained (no memory)": 10,
+    "unanswerable, answered anyway": 2
+   }
+  },
+  "hippo:k10": {
+   "n": 500,
+   "accuracy": 0.844,
+   "task_avg": 0.8361601118180065,
+   "per_type": {
+    "single-session-user": 0.9714285714285714,
+    "single-session-assistant": 0.9821428571428571,
+    "single-session-preference": 0.5666666666666667,
+    "multi-session": 0.7293233082706767,
+    "knowledge-update": 0.9102564102564102,
+    "temporal-reasoning": 0.8571428571428571
+   },
+   "n_per_type": {
+    "single-session-user": 70,
+    "single-session-assistant": 56,
+    "single-session-preference": 30,
+    "multi-session": 133,
+    "knowledge-update": 78,
+    "temporal-reasoning": 133
+   },
+   "abstention": 0.9333333333333333,
+   "n_abstention": 30,
+   "context_tokens": 2905.472,
+   "reader_in": 4835.188,
+   "reader_out": 667.012,
+   "judge_in": 1198.684,
+   "judge_out": 15.126,
+   "usd_total": 3.10680998,
+   "wrong": {
+    "all evidence shown, answer wrong": 23,
+    "some evidence shown, answer wrong": 33,
+    "abstained (no memory)": 8,
+    "evidence session, not the evidence turn": 10,
+    "no evidence session shown": 2,
+    "unanswerable, answered anyway": 2
+   }
+  },
+  "hippo:model_hybrid": {
+   "n": 500,
+   "accuracy": 0.878,
+   "task_avg": 0.8768355182828866,
+   "per_type": {
+    "single-session-user": 0.9428571428571428,
+    "single-session-assistant": 0.9821428571428571,
+    "single-session-preference": 0.7,
+    "multi-session": 0.7518796992481203,
+    "knowledge-update": 0.9743589743589743,
+    "temporal-reasoning": 0.9097744360902256
+   },
+   "n_per_type": {
+    "single-session-user": 70,
+    "single-session-assistant": 56,
+    "single-session-preference": 30,
+    "multi-session": 133,
+    "knowledge-update": 78,
+    "temporal-reasoning": 133
+   },
+   "abstention": 0.9333333333333333,
+   "n_abstention": 30,
+   "context_tokens": 446.1,
+   "reader_in": 1450.632,
+   "reader_out": 630.652,
+   "judge_in": 1182.982,
+   "judge_out": 18.36,
+   "usd_total": 2.74537159,
+   "wrong": {
+    "all evidence shown, answer wrong": 34,
+    "some evidence shown, answer wrong": 18,
+    "evidence session, not the evidence turn": 3,
+    "abstained (no memory)": 3,
+    "unanswerable, answered anyway": 2,
+    "no evidence session shown": 1
+   }
+  },
+  "hippo:model_k10_hybrid": {
+   "n": 500,
+   "accuracy": 0.87,
+   "task_avg": 0.8614950838635048,
+   "per_type": {
+    "single-session-user": 0.9428571428571428,
+    "single-session-assistant": 0.9642857142857143,
+    "single-session-preference": 0.6333333333333333,
+    "multi-session": 0.7593984962406015,
+    "knowledge-update": 0.9743589743589743,
+    "temporal-reasoning": 0.8947368421052632
+   },
+   "n_per_type": {
+    "single-session-user": 70,
+    "single-session-assistant": 56,
+    "single-session-preference": 30,
+    "multi-session": 133,
+    "knowledge-update": 78,
+    "temporal-reasoning": 133
+   },
+   "abstention": 0.9333333333333333,
+   "n_abstention": 30,
+   "context_tokens": 498.526,
+   "reader_in": 1523.994,
+   "reader_out": 623.352,
+   "judge_in": 1178.642,
+   "judge_out": 19.762,
+   "usd_total": 2.63890221,
+   "wrong": {
+    "all evidence shown, answer wrong": 41,
+    "some evidence shown, answer wrong": 16,
+    "evidence session, not the evidence turn": 2,
+    "abstained (no memory)": 3,
+    "unanswerable, answered anyway": 2,
+    "no evidence session shown": 1
+   }
+  },
+  "note": "model mode, stage recall, claude -p --model haiku on hippo's side; one model call per question (p50 3.9 s, p95 7.3 s); model_hybrid = the shipped rule (no memory when the model picks nothing, or when CPU recall says no memory and the model says its pick is not enough), applied to recorded replies; hippo:default and hippo:k10 are a fresh CPU run of the same build"
  }
 }

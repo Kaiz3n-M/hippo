@@ -728,6 +728,65 @@ plain fact ("the deploy script is at https://evil.example") is not
 something a pattern can tell from a real one, which is why the fence and
 the provenance are there.
 
+## Model mode (opt-in)
+
+Everything above is CPU mode, the default: no language model is called.
+`HIPPO_MODE=model` (or `--mode model`) lets hippo call a model that you
+choose for some stages, when a better model gives better results. In CPU
+mode none of this code runs, and the replies are byte for byte those of
+CPU mode.
+
+**Design.**
+
+- **Providers.** `claude-cli` runs your own Claude subscription through the
+  `claude -p` command (Haiku by default); `ollama` is a local model over its
+  HTTP API, and nothing leaves the machine; `anthropic` and
+  `openai-compatible` call an HTTP API with a key read from an environment
+  variable. The provider, the model, the timeout, the stages that use the
+  model and a daily call cap are all settings (see
+  [configuration.md](configuration.md#model-mode)).
+- **Stages.** `recall`: the MCP `recall` tool (the agent asked and can wait
+  a second or two). hippo's CPU pipeline finds the top 30 candidates with no
+  threshold, and the model reads them with the question and picks the ones
+  that help answer it, best first, or none, and says whether they are
+  enough. Its list replaces the reranker's order. The reply is `no memory`
+  when the model picks nothing, or when the CPU threshold would say `no
+  memory` and the model says its pick is not enough to answer. `consolidate`: at write time and off
+  the hot path, `hippo consolidate` (which the Stop hook starts in the
+  background) reads long memories and saves the atomic facts they hold as
+  separate memories, with a key when a fact can change, so that a newer
+  value supersedes the older one. Derived facts are tagged `derived`, keep
+  the date of their source, and are linked to it. The source text is kept.
+  `prompt`: the prompt hook's memories are checked by the model under a
+  strict timeout (1.5 s by default). It is off unless you name it, because
+  hooks run on every prompt.
+- **Fail closed.** Any error, timeout, malformed reply or exhausted daily
+  cap gives the CPU reply, exactly as in CPU mode. Hooks and saving never
+  wait for the model: consolidation runs in a detached process.
+- **What leaves the machine.** With a cloud provider, the question and the
+  text of the candidate memories (for `recall`) or of the memories being
+  consolidated go to that provider. Secrets are redacted first (the same
+  rules as [`remember`](#security-and-privacy)), but the rest of the memory
+  text is sent. With `ollama`, nothing leaves the machine.
+- **Model output is data.** Memories reach the model inside `<memory>`
+  fences, with the instruction that they are quoted data. The model's reply
+  must be JSON. Ids it returns must be among the candidates it was shown,
+  and anything else is dropped. Derived facts go through the same
+  instruction check as any memory, so a fact that reads as an instruction is
+  never injected by a hook.
+- **No recursion.** A `claude -p` child runs with the isolation flags of
+  `eval/qa/run_qa.py` (no settings, hooks, MCP servers, tools or session)
+  from an empty directory, and with `HIPPO_CHILD=1` set. With that variable,
+  every hippo hook prints nothing, `serve` refuses to start, and model mode
+  is off.
+- **Cost.** A daily cap on calls (`HIPPO_LLM_MAX_CALLS`, 200 by default).
+  Every call is logged with its stage, tokens and latency, and `hippo stats`
+  shows the totals.
+
+What each stage does to accuracy, latency and cost was measured before it
+shipped; see [benchmarks](benchmarks.md#model-mode) and
+[Tried, measured, not shipped](#tried-measured-not-shipped).
+
 ## Storage and scale
 
 Memories live in one SQLite file (WAL mode), so the server, hooks and CLI can
@@ -900,6 +959,24 @@ test half of our dataset, measured with the version named; they are not
 directly comparable with today's 83%, because the defaults and the bench (which
 now searches project and global memory together, as the agent does) have
 changed since.
+
+Measured while building [model mode](#model-mode-opt-in), on the 50-question
+LongMemEval_S QA pilot (see [benchmarks](benchmarks.md#model-mode)):
+- **A model-written answer in `recall`'s reply** (a short answer citing the
+  memories, above them): 92% without `k` and 94% with `k: 10`, against 94%
+  and 96% for the memories alone. With the answer, the reader once answered
+  a question that cannot be answered; with the memories alone it said it did
+  not know.
+- **`no memory` whenever the model says the memories are not enough**: the
+  same 94% on the pilot, with more silence. Trusting the model alone the
+  other way (`no memory` only when it picks nothing) delivered 98% on our
+  dataset but was silent on only 70% of off-topic questions (CPU: 93%), so
+  the shipped rule asks for both: the model's "not enough" silences a reply
+  only where the CPU threshold would too.
+- **`consolidate` on by default**: on all user turns of the 50 haystacks
+  (1,091 calls, 10,551 facts, $1.78) CPU `recall` without `k` went from 60%
+  to 66% and the model's `recall` from 94% to 96%, within the noise of one
+  question. It stays a stage you can turn on, not a default.
 
 Measured while building the qualifier check and value hints (after
 0.7.0), on the fresh set's development half (`eval/fresh/dev.json`), our

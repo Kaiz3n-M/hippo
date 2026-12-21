@@ -46,11 +46,36 @@ a hash of the question id). `--jobs` sets how many questions run at once
 | `none` | nothing: the reader answers from the question alone |
 | `oracle` | the gold evidence sessions, both sides, with their dates (as the paper's oracle setting) |
 
+| `hippo:model` | model mode, `recall` without `k`: the model's pick among the top 30 candidates (see below) |
+| `hippo:model_k10` | model mode, `recall(k: 10)` |
+| `hippo:model_strict` | model mode, `no memory` whenever the model says its pick is not enough (not shipped) |
+| `hippo:model_hybrid`, `hippo:model_k10_hybrid` | the shipped rule applied to `model` and `model_k10` (see below) |
+
 `hippo bench --dump` writes, per question, each hippo variant's reply text
 exactly as the MCP `recall` tool returns and renders it (`#id text (YYYY-MM-DD)`, the date
 being the session's date), the dataset ids it showed, and its size. It runs
 with the shipped parameters, time-aware recall on, and the question's own
 date as "now".
+
+## Model mode
+
+With `--mode model`, `hippo bench --dump` also records what `recall` returns
+in [model mode](../../docs/how-it-works.md#model-mode-opt-in): one model call
+per question, run `HIPPO_LLM_JOBS` at a time (default 4), with the time it
+took (`model_secs`). `HIPPO_LLM_CACHE=<dir>` keeps every model reply by
+prompt, so a rerun costs nothing; `HIPPO_BENCH_DB=<file>` keeps the ingested
+store, so a rerun skips the ingest.
+
+```sh
+HIPPO_LLM_CACHE=/tmp/llmcache HIPPO_LLM_JOBS=6 \
+  cargo run --release -- --mode model --llm-max-calls 100000 bench /tmp/lme_turn.json --dump /tmp/dump_model.jsonl
+python3 eval/qa/run_qa.py ... --dump /tmp/dump_model.jsonl --context hippo:model --context hippo:model_k10
+```
+
+The `model_mode_full_500` numbers in `summary.json` were dumped before `no memory`
+followed the CPU threshold (the model's "not enough" silences a reply only
+where CPU `recall` is silent too); that rule was applied to the recorded
+replies, from `model`, `model_strict` and `default`, and changed 3 of 500.
 
 ## Models and isolation
 

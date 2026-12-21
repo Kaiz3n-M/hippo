@@ -30,6 +30,41 @@
   is silent on nearly all off-topic questions as shipped; mcp-memory-service answers more short-fact
   questions. `run_qa.py` takes other systems' contexts (`--xdump`,
   `x:<name>:<variant>`) and `--questions pilot:N`.
+- **Model mode, opt-in.** `HIPPO_MODE=model` (or `--mode model`) lets the
+  MCP `recall` tool hand its top 30 candidates and the question to a model
+  you choose. The model picks the memories that answer, best first, or
+  none (`no memory`). CPU mode stays the default, and its replies are
+  unchanged byte for byte (our four benchmark sets give identical output to
+  0.8.0). Providers: `claude-cli` (your Claude subscription through
+  `claude -p`, Haiku by default), `ollama` (local; nothing leaves the
+  machine), `anthropic` and `openai-compatible` (API key from an environment
+  variable). The provider, model, timeout, stages and a daily call cap
+  (200 by default) are settings; `hippo stats` shows the calls made. Secrets
+  are redacted before anything is sent, memories reach the model fenced as
+  data, and only ids it was shown are kept. `claude -p` children run
+  isolated (no settings, hooks, MCP servers or tools) with `HIPPO_CHILD=1`,
+  under which hippo's hooks print nothing and `serve` refuses to start. Any
+  error, timeout or reached cap gives the CPU reply.
+  On LongMemEval_S end-to-end QA (all 500 questions, Haiku on hippo's side,
+  same reader and judge), model `recall` without `k` answers 87.8% in about
+  450 tokens, against 67.0% for CPU `recall` and 84.4% for CPU
+  `recall(k: 10)` in about 2,900; preference questions go from 56.7% (CPU,
+  `k: 10`) to 70.0%, knowledge updates from 91.0% to 97.4%. On our four
+  datasets it delivers the answer for 97–100% of answerable questions
+  (CPU: 69–95%) and is silent on more near misses, but on fewer off-topic
+  questions (85 of 96, against 94). A `claude -p` call takes about 4 s.
+  A model-written answer in the reply was tried and left out (it lost
+  questions on the pilot).
+- **`hippo consolidate`** (model mode, stage `consolidate`, off by
+  default): saves the atomic facts in long memories as separate memories,
+  tagged `derived`, dated and linked to their source, and keyed when the
+  value can change, so a newer value supersedes the older one. The Stop hook
+  starts it in the background when the stage is on. On the 50-question pilot
+  it added 3 questions to CPU `recall` and 1 to model `recall`, for $1.78 of
+  calls, so it is not on by default.
+- **Prompt hook check** (stage `prompt`, off by default): the model drops
+  injected memories that do not apply, within 1.5 s; past that, the CPU
+  output stays.
 
 ## 0.8.0
 

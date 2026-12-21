@@ -10,6 +10,7 @@ mod http;
 mod inject;
 mod many;
 mod mcp;
+mod model;
 mod rerank;
 mod scan;
 mod secrets;
@@ -80,6 +81,9 @@ struct Cli {
     /// repository, or "default" outside one. Recall also searches "global".
     #[arg(long, short, env = "HIPPO_NAMESPACE", default_value = "auto", global = true)]
     namespace: String,
+    /// Model mode (opt-in; CPU by default): see docs/configuration.md#model-mode.
+    #[command(flatten)]
+    llm: model::Args,
     #[command(subcommand)]
     cmd: Cmd,
 }
@@ -156,8 +160,30 @@ enum Cmd {
         #[command(subcommand)]
         cmd: TeamCmd,
     },
-    /// Counts per namespace.
+    /// Counts per namespace, and model calls made in model mode.
     Stats,
+    /// Model mode: save the atomic facts long memories hold as separate,
+    /// keyed memories (the Stop hook runs this in the background).
+    Consolidate {
+        /// Most memories to read in this run.
+        #[arg(long, default_value_t = 200)]
+        limit: usize,
+        /// Only memories at least this long.
+        #[arg(long, default_value_t = model::consolidate::MIN_CHARS)]
+        min_chars: usize,
+        /// Every namespace, not just this project and global.
+        #[arg(long)]
+        all: bool,
+        /// Print nothing (for the background run).
+        #[arg(long)]
+        quiet: bool,
+        /// Only the memory ids in this file, one per line (benchmark aid).
+        #[arg(long, hide = true)]
+        ids: Option<PathBuf>,
+        /// Model calls in flight at once, across namespaces.
+        #[arg(long, hide = true, default_value_t = 1)]
+        jobs: usize,
+    },
     /// Find stored memories that hold a secret or read as instructions to
     /// the agent, in every namespace (secrets are masked with --apply), and
     /// read this project's manifests into stack facts (see HIPPO_NO_MANIFEST).
@@ -400,6 +426,18 @@ fn home() -> PathBuf {
     std::env::var_os("HIPPO_HOME").map(PathBuf::from).unwrap_or_else(|| setup::user_home().join(".hippo"))
 }
 
+/// Model mode's configuration, or None in CPU mode. A setting that cannot
+/// work (a missing API key, say) leaves CPU mode on, with a message.
+fn llm(cli: &Cli) -> Option<model::Config> {
+    match cli.llm.config(&home()) {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("hippo: {e:#}\nhippo: model mode is off; answering as in CPU mode");
+            None
+        }
+    }
+}
+
 fn db_path(cli: &Cli) -> PathBuf {
     cli.db.clone().unwrap_or_else(|| home().join("memory.db"))
 }
@@ -467,7 +505,18 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
             out
         }
         HookEvent::PreCompact => session::PRE_COMPACT.to_string(),
-        HookEvent::Stop => hook::stop(&mut engine, &ns, &home(), &input, now)?,
+        HookEvent::Stop => {
+            let out = hook::stop(&mut engine, &ns, &home(), &input, now)?;
+            // Model mode, stage `consolidate`: in the background, never waited on.
+            if llm(cli).is_some_and(|c| c.uses(model::Stage::Consolidate))
+                && model::consolidate::pending(engine.conn(), model::consolidate::MIN_CHARS) > 0
+            {
+                let mut flags = vec!["--db".to_string(), db_path(cli).display().to_string()];
+                flags.extend(cli.llm.flags());
+                let _ = model::consolidate::spawn_detached(&home(), &flags);
+            }
+            out
+        }
         HookEvent::Prompt => {
             // Most prompts match nothing: only load the reranker (about a third
             // of the hook's time) when the first stage says it could matter.
@@ -486,6 +535,12 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
                 engine.set_reranker(load_reranker(cli));
             }
             let out = hook::prompt(&mut engine, &ns, &input.prompt, recall)?;
+            // Model mode, stage `prompt` (opt-in): drop what the model says does
+            // not apply; on any error or past its timeout, the CPU output stays.
+            let out = match llm(cli).filter(|c| c.uses(model::Stage::Prompt)) {
+                Some(c) => model::recall::filter_hook(&c, &input.prompt, &out).unwrap_or(out),
+                None => out,
+            };
             if let Some(id) = &input.session_id {
                 let mut st = session::load(&home(), id, now);
                 session::on_prompt(&mut st, &input.prompt, now);
@@ -520,6 +575,20 @@ fn exit_quietly_on_closed_pipe() {
 #[tokio::main]
 async fn main() -> Result<()> {
     let cli = Cli::parse();
+    // Inside a model call's child process (see `model::CHILD_ENV`), hippo's
+    // hooks and server never run: a model call cannot call back into hippo.
+    if model::is_child() {
+        match &cli.cmd {
+            Cmd::Hook { event, format } => {
+                print!("{}", format.render(matches!(event, HookEvent::SessionStart), ""));
+                return Ok(());
+            }
+            Cmd::Serve { .. } => {
+                anyhow::bail!("not serving inside a model call ({} is set)", model::CHILD_ENV)
+            }
+            _ => {}
+        }
+    }
     if !matches!(cli.cmd, Cmd::Serve { .. }) {
         exit_quietly_on_closed_pipe();
     }
@@ -589,7 +658,11 @@ async fn main() -> Result<()> {
         (None, None)
     } else if matches!(
         cli.cmd,
-        Cmd::Tidy { .. } | Cmd::TidyEval { .. } | Cmd::Remember { .. } | Cmd::Import { .. }
+        Cmd::Tidy { .. }
+            | Cmd::TidyEval { .. }
+            | Cmd::Remember { .. }
+            | Cmd::Import { .. }
+            | Cmd::Consolidate { .. }
     ) {
         // Tidy compares sentence vectors, and saving checks for similar
         // memories with the first stage: neither ever reranks.
@@ -630,7 +703,7 @@ async fn main() -> Result<()> {
         engine.params.qualifier_check = !cli.no_qualifier_check;
         engine.params.rerank_n = cli.rerank_top.unwrap_or(20);
         engine.params.skip_rerank_below = f32::NEG_INFINITY;
-        return bench::run(dataset, engine, *sweep, *failures, !*no_time, dump.as_deref());
+        return bench::run(dataset, engine, *sweep, *failures, !*no_time, dump.as_deref(), llm(&cli));
     }
     let mut engine =
         Engine::open(&db_path(&cli), embedder)?.with_reranker(reranker).with_threshold(cli.threshold);
@@ -664,10 +737,15 @@ async fn main() -> Result<()> {
     if matches!(cli.cmd, Cmd::Recall { .. } | Cmd::List { .. } | Cmd::Remember { .. } | Cmd::Forget { .. }) {
         team_sync(&mut engine);
     }
+    let llm_cfg =
+        if matches!(cli.cmd, Cmd::Serve { .. } | Cmd::Consolidate { .. }) { llm(&cli) } else { None };
     match cli.cmd {
         Cmd::Serve { ref http, ref token } => {
             let (http, token) = (*http, token.clone());
-            let hippo = mcp::Hippo::new(engine, ns).with_repo(repo.clone()).with_home(home());
+            let hippo = mcp::Hippo::new(engine, ns)
+                .with_repo(repo.clone())
+                .with_home(home())
+                .with_llm(llm_cfg.map(Arc::new));
             if defer {
                 let shared = hippo.engine();
                 std::thread::spawn(move || {
@@ -956,6 +1034,45 @@ async fn main() -> Result<()> {
             );
             for (n, live, old) in engine.stats()? {
                 println!("{n}: {live} live, {old} superseded");
+            }
+            if let Some(s) = model::usage::summary(&home()) {
+                println!("{s}");
+            }
+        }
+        Cmd::Consolidate { limit, min_chars, all, quiet, ids, jobs } => {
+            let Some(cfg) = llm_cfg.filter(|c| c.uses(model::Stage::Consolidate)) else {
+                if !quiet {
+                    println!(
+                        "nothing to do: consolidate needs model mode with the consolidate stage \
+                         (HIPPO_MODE=model, HIPPO_LLM_STAGES=recall,consolidate; see docs/configuration.md)"
+                    );
+                }
+                return Ok(());
+            };
+            let Some(_lock) = model::consolidate::Lock::take(&home()) else {
+                if !quiet {
+                    println!("another hippo consolidate is running");
+                }
+                return Ok(());
+            };
+            let only = match ids {
+                Some(f) => Some(
+                    std::fs::read_to_string(&f)
+                        .with_context(|| format!("reading {}", f.display()))?
+                        .lines()
+                        .filter_map(|l| l.trim().parse::<i64>().ok())
+                        .collect(),
+                ),
+                None => None,
+            };
+            let nss = (!all && only.is_none()).then(|| scope.iter().map(|s| s.to_string()).collect());
+            let o = model::consolidate::Options { nss, min_chars, limit, only, jobs };
+            let r = model::consolidate::run(&mut engine, &cfg, &o)?;
+            if !quiet {
+                println!(
+                    "read {} memories in {} model calls ({} failed): {} facts saved, {} older values superseded",
+                    r.read, r.calls, r.failed, r.facts, r.superseded
+                );
             }
         }
         Cmd::Bench { .. }

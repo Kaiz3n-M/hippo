@@ -13,7 +13,8 @@ The same binary is the MCP server, the hook runner and a CLI. Run
 | `hippo list` | most recent memories of this project (`-n global` for yours), with when each expiring one stops |
 | `hippo forget <id>` | delete a memory |
 | `hippo tidy` | propose merging near-duplicates and old values, and list expired memories (a dry run unless `--apply`, which also deletes the expired ones) |
-| `hippo stats` | counts per namespace |
+| `hippo stats` | counts per namespace, and in [model mode](configuration.md#model-mode) the model calls made today and in all |
+| `hippo consolidate` | model mode, stage `consolidate`: save the atomic facts in long memories as separate keyed memories tagged `derived` (the Stop hook runs it in the background; `--all` for every namespace, `--limit`, `--min-chars`) |
 | `hippo doctor` | check the database, models, project detection and each agent's setup, and count stored secrets |
 | `hippo scan` | list memories that hold a secret or read as instructions to the agent; `--apply` masks the secrets in place. In a git repository it also reads the manifests into [stack facts](how-it-works.md#project-facts-from-manifests) now (the session-start hook does it when they change) and lists them, with any a memory of yours keeps out |
 | `hippo ui` | browse, search, edit and delete memories in a local web page |

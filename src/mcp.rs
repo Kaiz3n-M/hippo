@@ -27,6 +27,8 @@ pub struct Hippo {
     /// The agent session session-scoped memories belong to, once one was
     /// saved here; until then it is looked up on each call.
     session: Arc<Mutex<Option<String>>>,
+    /// Model mode (`model`); None in CPU mode.
+    llm: Option<Arc<crate::model::Config>>,
     #[expect(dead_code, reason = "read by the tool_handler macro")]
     tool_router: ToolRouter<Self>,
 }
@@ -257,6 +259,7 @@ impl Hippo {
             repo: None,
             home: None,
             session: Arc::new(Mutex::new(None)),
+            llm: None,
             tool_router: Self::tool_router(),
         }
     }
@@ -285,6 +288,12 @@ impl Hippo {
             *pinned = Some(id.clone());
         }
         id
+    }
+
+    /// Model mode: `recall` lets the model pick among the candidates.
+    pub fn with_llm(mut self, llm: Option<Arc<crate::model::Config>>) -> Self {
+        self.llm = llm;
+        self
     }
 
     /// Share through this repository's team file (see `team.rs`).
@@ -427,6 +436,14 @@ impl Hippo {
             self.team_sync(&mut e, &ns);
         }
         e.session = Some(self.session_id(&e, false));
+        if let Some(cfg) = self.llm.as_ref().filter(|c| c.uses(crate::model::Stage::Recall)) {
+            // Model mode: on any failure, the CPU reply below.
+            if let Some(r) = crate::model::recall::serve(&self.engine, e, cfg, &nss, &a.query, a.k, a.budget)
+            {
+                return ok(r);
+            }
+            e = self.engine.lock().map_err(err)?;
+        }
         let (hits, budget) = answer(&mut e, &nss, &a.query, a.k, a.budget).map_err(err)?;
         let notes = notes(&e, &hits.iter().map(|h| &h.memory).collect::<Vec<_>>());
         ok(render_hits(&hits, budget, &notes))

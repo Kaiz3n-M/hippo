@@ -40,3 +40,58 @@ To run without any download, set `HIPPO_NO_MODEL=1`: hippo then uses keyword
 search alone. If a model is missing or fails to load, hippo falls back to
 keyword-only recall instead of failing. To use models you fetched yourself,
 point `HIPPO_MODEL` and `HIPPO_RERANKER` at local folders.
+
+## Model mode
+
+hippo runs on the CPU and calls no language model unless you turn model
+mode on. CPU mode is the default, and in it hippo answers exactly as it
+does without these settings. See [how model mode works](how-it-works.md#model-mode-opt-in)
+and [what it measured](benchmarks.md#model-mode).
+
+| env / flag | default | what it does |
+|---|---|---|
+| `HIPPO_MODE` / `--mode` | `cpu` | `cpu`: no model calls. `model`: use a model for the stages below |
+| `HIPPO_LLM_PROVIDER` / `--llm-provider` | `claude-cli` | `claude-cli` (your Claude subscription, through `claude -p`), `ollama`, `anthropic`, `openai-compatible` |
+| `HIPPO_LLM_MODEL` / `--llm-model` | `haiku` (claude-cli), `claude-haiku-5-5` (anthropic) | the model; required for `ollama` and `openai-compatible` |
+| `HIPPO_LLM_STAGES` / `--llm-stages` | `recall` | comma-separated: `recall`, `consolidate`, `prompt` (see the table below) |
+| `HIPPO_LLM_TIMEOUT_MS` / `--llm-timeout-ms` | 20000 | timeout of one `recall` or `consolidate` call |
+| `HIPPO_LLM_HOOK_TIMEOUT_MS` / `--llm-hook-timeout-ms` | 1500 | timeout of the prompt hook's call |
+| `HIPPO_LLM_MAX_CALLS` / `--llm-max-calls` | 200 | most model calls per day (UTC); past it hippo answers as in CPU mode |
+| `HIPPO_LLM_URL` / `--llm-url` | `http://127.0.0.1:11434` for ollama | base URL for `ollama` or `openai-compatible` (e.g. `https://api.openai.com/v1`) |
+| `HIPPO_LLM_KEY_ENV` / `--llm-key-env` | `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` | the name of the variable that holds the API key (hippo never takes the key itself as a flag) |
+| `HIPPO_LLM_COMMAND` / `--llm-command` | `claude` | the Claude Code executable, for `claude-cli` |
+
+Stages:
+
+| stage | what the model does | when | latency | privacy |
+|---|---|---|---|---|
+| `recall` | reads the top 30 candidates of the MCP `recall` tool and picks those that answer, or none; `no memory` also when CPU recall would say so and the model says its pick is not enough | each `recall` call the agent makes | one model call: about 4 s with `claude-cli` (most of it is the CLI starting), about 1–2 s over an API | the question and those 30 memories go to the provider |
+| `consolidate` | `hippo consolidate` saves the atomic facts in long memories as separate keyed memories, tagged `derived` | in the background, started by the Stop hook | none in the agent's path | the long memories go to the provider |
+| `prompt` | drops the prompt hook's memories that do not apply | every prompt with memories to inject | at most the hook timeout; past it the CPU output stays | the prompt and the injected memories go to the provider |
+
+**Privacy.** With `claude-cli`, `anthropic` and `openai-compatible`, memory
+text leaves your machine and goes to that provider, under that provider's
+terms. Secrets are redacted before anything is sent (the same rules as
+`remember`), but the rest of the text is sent as is. With `ollama`, nothing
+leaves the machine.
+
+**Cost.** With `claude-cli`, calls count against your Claude plan's usage;
+with an API, they are billed to your key. `hippo stats` shows the calls made
+today and in all, by stage, with tokens and mean latency. The daily cap
+(`HIPPO_LLM_MAX_CALLS`) bounds them.
+
+**Failures.** Any error, timeout, malformed reply or reached cap gives the
+CPU reply, as if model mode were off.
+
+**Setting it for an agent.** The MCP server and the hooks read these
+variables from the environment the agent starts them in. For Claude Code,
+for example:
+
+```sh
+claude mcp add hippo -s user -e HIPPO_MODE=model -e HIPPO_LLM_STAGES=recall -- hippo serve
+```
+
+The `claude -p` calls run isolated: from an empty directory, with no
+settings, hooks, MCP servers, slash commands, tools or saved session, and with
+`HIPPO_CHILD=1`, under which hippo's hooks print nothing and `hippo serve`
+refuses to start. A model call cannot call back into hippo.

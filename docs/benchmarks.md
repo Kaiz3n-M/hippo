@@ -20,6 +20,7 @@ with identical results.
 - [LoCoMo](#locomo)
 - [Questions that name a category, not the tool](#questions-that-name-a-category-not-the-tool)
 - [Coding-agent outcomes](#coding-agent-outcomes)
+- [Model mode](#model-mode)
 - [Tokens](#tokens)
 - [Tidy](#tidy)
 - [Tried, measured, not shipped](how-it-works.md#tried-measured-not-shipped)
@@ -876,6 +877,141 @@ the repository's git user name; no user settings, hooks, MCP servers, CLAUDE.md
 or memories were loaded, which the runner checks from each call's
 `system/init` event. The whole run, 535 units with the pilot and discarded
 versions, cost about $11 at list prices ($2.7 of it Haiku).
+
+## Model mode
+
+[Model mode](how-it-works.md#model-mode-opt-in) is opt-in: CPU mode stays the
+default, and its replies are unchanged. These measure what each stage adds,
+with the same QA harness as [above](#end-to-end-qa-accuracy) (reader Claude
+Haiku 5.5, judge Claude Sonnet 5.5, official prompts) and the same memories
+(every turn, user and assistant, about 490 per question). hippo's side used
+Claude Haiku 5.5 through `claude -p` (the `claude-cli` provider, with the
+isolation flags of the harness).
+
+**All 500 questions** (hippo 0.8.0 code in CPU mode, and the same with the
+`recall` stage on; one model call per question):
+
+| context given to the reader | accuracy | task-avg | memory tokens per question |
+|---|---:|---:|---:|
+| CPU, `recall` (no `k`) | 67.0% | 66.6% | ~680 |
+| CPU, `recall(k: 10)` | 84.4% | 83.6% | ~2,900 |
+| **model, `recall` (no `k`)** | **87.8%** | **87.7%** | **~450** |
+| model, `recall(k: 10)` | 87.0% | 86.1% | ~500 |
+
+| question type | n | CPU `recall` | CPU `recall(k: 10)` | model `recall` | model `recall(k: 10)` |
+|---|---:|---:|---:|---:|---:|
+| single-session-user | 70 | 88.6% | **97.1%** | 94.3% | 94.3% |
+| single-session-assistant | 56 | 75.0% | **98.2%** | **98.2%** | 96.4% |
+| single-session-preference | 30 | 36.7% | 56.7% | **70.0%** | 63.3% |
+| multi-session | 133 | 61.7% | 72.9% | 75.2% | **75.9%** |
+| knowledge-update | 78 | 82.1% | 91.0% | **97.4%** | **97.4%** |
+| temporal-reasoning | 133 | 55.6% | 85.7% | **91.0%** | 89.5% |
+| of which abstention (`_abs`) | 30 | 93.3% | 93.3% | 93.3% | 93.3% |
+
+The model's reply is smaller than CPU `recall` without `k` and gets 104 more
+questions right; against CPU `recall(k: 10)` it gets 17 more right with
+about a sixth of the tokens. The gains are on the types that were weakest:
+preferences (+13 points over `k: 10`), knowledge updates (+6), time (+5).
+Single-session-user questions lose 2 of 70 against `k: 10`. Most wrong
+answers now have every evidence turn in the reply (34 of 61): the reader,
+not retrieval, is the limit there. The CPU rows are a fresh
+run of 0.8.0 (the recorded run above: 66.6% and 84.0%; within the harness's
+noise).
+Published systems report 90% and more on LongMemEval_S with their own
+readers and judges (often GPT-4o), so these numbers are not directly
+comparable. The model replies were recorded before `no memory` followed the
+CPU threshold (see below); the rule was applied to the recorded replies,
+and changed 3 of 500.
+
+The model call took 3.9 s at the median and 7.3 s at the 95th percentile
+through `claude -p`, and the 500 calls cost about $1.10 as the CLI reports
+it (about 10,000 tokens in and 350 out per call).
+
+**The 50-question pilot** (`run_qa.py --questions pilot`, stratified): every
+stage and variant we tried. One question is 2 points; reader and judge vary
+by a question or two between runs.
+
+| context given to the reader | accuracy | memory tokens | multi-session (13) | preference (3) | knowledge-update (7) | temporal (15) | abstention (3) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| CPU, `recall` (no `k`) | 60.0% | ~550 | 7 | 1 | 5 | 8 | 2 |
+| CPU, `recall(k: 10)` | 90.0% | ~2,780 | 11 | 3 | 7 | 12 | 2 |
+| **model, `recall` (no `k`)**: stage `recall` | **94.0%** | ~470 | 12 | 3 | 7 | 13 | 3 |
+| model, `recall(k: 10)` | 96.0% | ~560 | 13 | 3 | 7 | 13 | 3 |
+| model, `no memory` also when the model says "not enough" | 94.0% | ~430 | 13 | 3 | 7 | 13 | 3 |
+| model, plus a model-written answer (no `k`) | 92.0% | ~460 | 12 | 2 | 7 | 13 | 2 |
+| model, plus a model-written answer, `k: 10` | 94.0% | ~520 | 12 | 3 | 7 | 13 | 2 |
+| after `consolidate`: CPU, `recall` (no `k`) | 66.0% | ~540 | 9 | 1 | 5 | 9 | 3 |
+| after `consolidate`: CPU, `recall(k: 10)` | 90.0% | ~2,160 | 11 | 3 | 7 | 12 | 2 |
+| after `consolidate`: model, `recall` (no `k`) | 96.0% | ~420 | 12 | 3 | 7 | 14 | 2 |
+
+What that decided:
+
+- **`recall` ships.** The model reads the top 30 candidates and keeps those
+  that answer: about as many tokens as CPU `recall` without `k`, and more
+  right answers than CPU `recall(k: 10)` with a fifth of its tokens.
+- **No model-written answer.** Adding a short answer citing the memories
+  lost a question without `k` and with `k: 10` (it answered an unanswerable
+  question), so `recall` returns memories only.
+- **"Not enough" silences only where the CPU would be silent too.** Saying
+  `no memory` whenever the model judges its pick insufficient gave the same
+  accuracy with more silence (it lost a single-session question it could
+  have answered and won a multi-session one). Trusting the model's pick
+  alone was too loose on our dataset (below). The shipped reply is `no
+  memory` when the model picks nothing, or when the CPU threshold would say
+  `no memory` and the model says its pick is not enough; on the pilot that
+  changes one reply (wrong either way).
+- **`consolidate` is opt-in, not on by default.** It read the 12,375 user
+  turns of the 50 haystacks (all of them, short ones too: the experiment
+  stands in for prompts hippo would otherwise have only rule-captured) in
+  1,091 calls and saved 10,551 facts (740 replaced an older value by key).
+  CPU `recall` without `k` gained 3 questions (60% to 66%), mostly
+  multi-session; with the model's `recall` it gained 1 (94% to 96%), within
+  the noise, and it cost $1.78 and 31 minutes of calls for 50 questions,
+  against $0.11 for the `recall` stage. A full 500-question run would cost
+  about $18 in extraction alone, so it was not done. In everyday use
+  `consolidate` reads only memories of 200 characters or more (hippo stores
+  facts, not whole prompts), so it has less to work with than here.
+- **`prompt` is opt-in.** The prompt hook's check was not measured with QA
+  (the hook is not what the harness reads). It can only remove memories
+  the CPU hook would have injected, and it falls back to the CPU output
+  after 1.5 s, which `claude -p` rarely beats (about 4 s per call, most of
+  it the CLI starting); it is meant for a fast local model or an API.
+
+**Our datasets** (`hippo bench --mode model`, same model, one call per
+question; what `recall` without `k` returns):
+
+| dataset | delivered, CPU | delivered, model | off-topic silent, CPU | off-topic silent, model | near-miss silent, CPU | near-miss silent, model |
+|---|---:|---:|---:|---:|---:|---:|
+| ours (`eval/dataset.json`) | 225 of 265 (85%) | **260 (98%)** | **28 of 30** | 23 | 42 of 73 | **50** |
+| held-out (`eval/heldout_dataset.json`) | 93 of 135 (69%) | **131 (97%)** | **35 of 35** | 34 | 19 of 35 | **32** |
+| dev (`eval/dev_dataset.json`) | 127 of 150 (85%) | **149 (99%)** | **25 of 25** | 24 | 13 of 25 | **20** |
+| fresh, test half (`eval/fresh/test.json`) | 37 of 39 | **39** | **6 of 6** | 4 | 13 of 21 | **15** |
+
+The model finds what the CPU pipeline misses (zero-overlap questions on our
+dataset: 52% to 94%; tool categories on the held-out set: 38% to 94%) and
+stays silent on more near misses. It is silent on fewer off-topic questions
+(general questions such as "how do I write a binary search in Go?"): 85 of
+96 against 94. Before the CPU threshold had a say in silence
+(the model's pick alone), off-topic silence on our dataset was 21 of 30 and
+near-miss silence 27 of 73. In CPU mode every number above is unchanged
+from 0.8.0: the four reports are line for line the same.
+
+**Coding-agent outcomes** ([above](#coding-agent-outcomes)), with the
+`recall` stage on in hippo's MCP server: 70 of 70 runs did what the earlier
+session taught first time, as in CPU mode (14 scenarios, 5 repeats, Haiku).
+The agents called `recall` 7 times in those 70 runs (the hooks, which stay
+on the CPU, supplied the rest), so this checks that nothing broke more than
+it measures the stage.
+
+**Cost and latency.** The `recall` stage reads about 10,000 tokens per call
+(30 memories cut to 1,200 characters each, plus the CLI's own preamble) and
+writes about 350: $0.11 for the 50 pilot questions as the CLI reports it at
+list price, counted against the plan's usage with a subscription. A call
+took 2.8 to 3.3 s at the median and 3.9 to 4.8 s at the 95th percentile
+through `claude -p` on our datasets (3.8 s at the median on the pilot, on a
+heavily loaded machine); most of it is the CLI starting. The CPU part reads
+60 candidates with the reranker instead of 20. One call per `recall`, none
+per hook unless `prompt` is on.
 
 ## Tokens
 

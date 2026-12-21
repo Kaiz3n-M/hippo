@@ -522,7 +522,10 @@ pub fn run(
     show_failures: bool,
     time: bool,
     dump_to: Option<&str>,
+    llm: Option<crate::model::Config>,
 ) -> Result<()> {
+    // Model mode (stage `recall`) is measured beside the CPU numbers.
+    let llm = llm.filter(|c| c.uses(crate::model::Stage::Recall));
     let data: Dataset =
         serde_json::from_str(&std::fs::read_to_string(path).with_context(|| format!("reading {path}"))?)?;
 
@@ -560,7 +563,7 @@ pub fn run(
         std::fs::write(c, serde_json::to_string(&ids)?)?;
     }
     if let Some(out) = dump_to {
-        return dump(&mut engine, &data, &ids, out);
+        return dump(&mut engine, &data, &ids, out, llm.as_ref());
     }
 
     let mut prepared = Vec::new();
@@ -765,7 +768,93 @@ pub fn run(
         mean(&reply),
         mean(&dump)
     );
+    if let Some(cfg) = &llm {
+        model_delivered(&mut engine, &data, &prepared, cfg, time)?;
+    }
     wide(&mut engine, &data, &prepared, time)?;
+    Ok(())
+}
+
+/// Delivered and silence as above, for `recall` in model mode: the model
+/// picks among the candidates; a failed call answers as in CPU mode.
+fn model_delivered(
+    engine: &mut Engine,
+    data: &Dataset,
+    prepared: &[Prepared],
+    cfg: &crate::model::Config,
+    time: bool,
+) -> Result<()> {
+    use crate::model::recall;
+    let mut pending = Vec::new();
+    for q in &data.queries {
+        set_clock(engine, time, q.now);
+        pending.push(recall::prepare(engine, &scope(&q.namespace), &q.q, None, None)?);
+    }
+    let t = Instant::now();
+    let choices = recall::ask_all(cfg, &pending, recall::jobs());
+    let wall = t.elapsed().as_secs_f64();
+    let (mut delivered, mut answerable, mut n_hits, mut failed) = (0u32, 0u32, 0usize, 0u32);
+    let mut by_kind: Vec<(String, [u32; 3])> = Vec::new();
+    let mut silence: std::collections::BTreeMap<String, (u32, u32)> = Default::default();
+    let mut secs = Vec::new();
+    for ((q, pq), (p, c)) in data.queries.iter().zip(prepared).zip(pending.iter().zip(&choices)) {
+        set_clock(engine, time, q.now);
+        let hits = match c {
+            Ok(c) => {
+                secs.push(c.secs);
+                p.shown(engine, c, false).0
+            }
+            Err(_) => {
+                failed += 1;
+                let (mut hits, budget) = crate::mcp::answer(engine, &scope(&q.namespace), &q.q, None, None)?;
+                let text = render_hits(&hits, budget, &Default::default());
+                hits.truncate(shown_count(&hits, budget, &text));
+                hits
+            }
+        };
+        if is_unanswerable(&q.kind) {
+            let t = silence.entry(q.kind.clone()).or_insert((0, 0));
+            t.0 += 1;
+            t.1 += u32::from(hits.is_empty());
+        }
+        if !pq.expected.is_empty() {
+            answerable += 1;
+            let got = |e: &i64| hits.iter().any(|h| h.memory.id == *e);
+            delivered += u32::from(pq.expected.iter().any(got));
+            let i = by_kind.iter().position(|(k, _)| *k == q.kind).unwrap_or_else(|| {
+                by_kind.push((q.kind.clone(), [0; 3]));
+                by_kind.len() - 1
+            });
+            let t = &mut by_kind[i].1;
+            t[0] += 1;
+            t[1] += u32::from(pq.expected.iter().any(got));
+            t[2] += u32::from(pq.expected.iter().all(got));
+        }
+        n_hits += hits.len();
+    }
+    set_clock(engine, false, None);
+    by_kind.sort();
+    println!("\n## model mode: {}", cfg.describe());
+    println!("| kind | n | some | every |");
+    println!("|---|---:|---:|---:|");
+    for (k, [n, some, every]) in &by_kind {
+        println!("| {k} | {n} | {} | {} |", pct(*some, *n), pct(*every, *n));
+    }
+    for (k, (n, quiet)) in &silence {
+        println!("recall says `no memory` on {} of {n} {k} questions ({quiet})", pct(*quiet, *n));
+    }
+    println!(
+        "answer delivered for {:.0}% of answerable queries ({delivered} of {answerable}), {:.1} memories per reply",
+        100.0 * delivered as f32 / answerable.max(1) as f32,
+        n_hits as f32 / data.queries.len().max(1) as f32
+    );
+    println!(
+        "model call p50 {:.1} s, p95 {:.1} s; {failed} failed (CPU reply); {:.0} s wall for {} calls",
+        percentile(&mut secs, 0.5),
+        percentile(&mut secs, 0.95),
+        wall,
+        pending.len()
+    );
     Ok(())
 }
 
@@ -977,7 +1066,13 @@ fn shown_count(hits: &[crate::engine::Hit], budget: usize, reply: &str) -> usize
 /// the end-to-end QA harness (eval/qa). Shipped settings, with each
 /// question's date as "now", plus wider variants to see what k, the reply
 /// budget and abstention cost in answers.
-fn dump(engine: &mut Engine, data: &Dataset, ids: &HashMap<String, i64>, out: &str) -> Result<()> {
+fn dump(
+    engine: &mut Engine,
+    data: &Dataset,
+    ids: &HashMap<String, i64>,
+    out: &str,
+    llm: Option<&crate::model::Config>,
+) -> Result<()> {
     use std::io::Write;
     let by_engine_id: HashMap<i64, &str> = ids.iter().map(|(k, v)| (*v, k.as_str())).collect();
     let mems: HashMap<&str, &DMemory> = data.memories.iter().map(|m| (m.id.as_str(), m)).collect();
@@ -1004,6 +1099,8 @@ fn dump(engine: &mut Engine, data: &Dataset, ids: &HashMap<String, i64>, out: &s
     let mut f =
         std::io::BufWriter::new(std::fs::File::create(out).with_context(|| format!("creating {out}"))?);
     let t = Instant::now();
+    let mut rows = Vec::new();
+    let mut pending = Vec::new();
     for (i, q) in data.queries.iter().enumerate() {
         let mut row = serde_json::Map::new();
         row.insert("id".into(), q.id.clone().unwrap_or_else(|| i.to_string()).into());
@@ -1044,6 +1141,42 @@ fn dump(engine: &mut Engine, data: &Dataset, ids: &HashMap<String, i64>, out: &s
             "bm25_k10".into(),
             serde_json::json!({ "reply": reply, "ids": bm_ids, "tokens": approx_tokens(&reply) }),
         );
+        if llm.is_some() {
+            engine.params = Params { clock: q.now, ..shipped };
+            pending.push(crate::model::recall::prepare(engine, &scope(&q.namespace), &q.q, None, None)?);
+        }
+        rows.push(row);
+    }
+    // Model mode: one call per question, rendered as the MCP tool would
+    // without k, with k = 10, and `no memory` when the model says the
+    // memories are not enough (`_strict`).
+    if let Some(cfg) = llm {
+        let prefix = "model";
+        let choices = crate::model::recall::ask_all(cfg, &pending, crate::model::recall::jobs());
+        for ((row, p), c) in rows.iter_mut().zip(pending.iter_mut()).zip(choices) {
+            let c = match c {
+                Ok(c) => c,
+                Err(e) => {
+                    eprintln!("model call failed for {}: {e:#}", row["id"]);
+                    row.insert(format!("{prefix}_error"), format!("{e:#}").into());
+                    continue;
+                }
+            };
+            row.insert(format!("{prefix}_secs"), c.secs.into());
+            for (name, k, strict) in [("", None, false), ("_strict", None, true), ("_k10", Some(10), false)] {
+                p.k = k;
+                let reply = p.reply(engine, &c, strict);
+                let (hits, _) = p.shown(engine, &c, strict);
+                let hit_ids: Vec<&str> =
+                    hits.iter().filter_map(|h| by_engine_id.get(&h.memory.id).copied()).collect();
+                row.insert(
+                    format!("{prefix}{name}"),
+                    serde_json::json!({ "reply": reply, "ids": hit_ids, "tokens": approx_tokens(&reply) }),
+                );
+            }
+        }
+    }
+    for row in rows {
         writeln!(f, "{}", serde_json::Value::Object(row))?;
     }
     f.flush()?;
