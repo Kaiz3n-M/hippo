@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.0
 
 - **Model mode stays silent on off-topic questions.** With `HIPPO_MODE=model`,
   `recall` answered more off-topic questions than CPU mode (84 of 96
