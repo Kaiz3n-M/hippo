@@ -289,7 +289,7 @@ Methods, every table, the threshold trade-off and how to reproduce:
 and judge ([docs/comparison.md](docs/comparison.md), reproducible from
 `eval/compare/`):
 
-| system | ours: answered / off-topic silent | LoCoMo any@5 | LongMemEval QA, 10 results |
+| system | ours: answered / off-topic silent | LoCoMo any@5 | LongMemEval QA, 10 results (50 questions) |
 |---|---:|---:|---:|
 | **hippo** 0.8.0 | 83% / 93% | **0.742** | **92%** |
 | mcp-memory-service 13.6.0 | **89%** / 0% | 0.402 | 70% |
