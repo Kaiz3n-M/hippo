@@ -93,6 +93,31 @@ change. Then:
   run on Heroku (2026-12-20) (superseded by #1)`. This holds for every
   question, since it is true either way.
 
+A new value is often saved with no change in it at all: "CI runs on
+GitHub Actions since June", days after "CI runs on Jenkins". Then the
+save time is the only sign of which came later, and two true facts often
+look the same ("Developer's shell is fish", "Developer's terminal is
+WezTerm"). So hippo reads one narrow case, when no change rule applied: a
+later note (by save time, then id) goes before an older one in the reply
+when
+
+- each names a developer tool of one kind that the other doesn't (Jenkins
+  and GitHub Actions are both CI; the same table as the tool hints), and
+  the question asks about that kind: a word of its description ("CI",
+  "package manager", "editor");
+- the later one repeats every word, two or more, that leads up to the tool
+  in the older one ("CI runs on" Jenkins); or says "now" ("We're on pnpm
+  now" after "atlas uses npm"); or the older one speaks only of the past
+  ("User doesn't use VS Code anymore"; then the save order doesn't matter);
+- the older one states no change, the later one none away from a value and
+  no past ("owner was Ravi until he moved"), both are notes, and no word
+  only the older one says is in the question ("where does the API
+  deploy?" keeps "The API deploys to Fly.io" first).
+
+It must already be in the reply, within `k`; it moves, and every memory
+keeps its score, so the reply shows exactly the memories it did, in
+another order. It is not marked: two tools of one kind may both be in use.
+
 A question about the past ("where did staging run before Fly?", "what did
 we use before pnpm?", "do we still use Jenkins?", "when did we switch?")
 keeps the reranker's order, as does one with a time phrase. Nothing is
@@ -1091,6 +1116,31 @@ the current value: 11 of 24 before, 17 shipped), LoCoMo and LongMemEval_S
   London in 2023") taken to be about any memory holding the old value: 18
   instead of 17 on dev, but "User supports AC Milan" became older than the
   move.
+- **A later note with another value, read loosely** (built after 0.9.0 for
+  the case above, on the dev half of `eval/updates`). Any two notes with
+  two words in common, one of them in the question, newer first: on dev
+  "kiln is a Cargo workspace: kiln-core, kiln-cli, kiln-server" went above
+  "The kiln CLI uses clap derive" for "what does the kiln CLI use for
+  argument parsing?", and "Checkout service owner was Ravi until he moved"
+  above "Jun owns the checkout service". Tools of one kind with one word in
+  common besides them: replies changed on 7 of 368 questions of
+  `eval/dataset.json`, 7 of 205 held-out (one first place lost) and 17 of
+  200 dev, all two true facts, as memories of one person or project share
+  its name ("Developer's shell is fish…" above "Developer's terminal
+  emulator is WezTerm…", "Orbit chose Expo over Flutter…" above "Orbit
+  backend is a Python FastAPI service"). With the question asking about the
+  tools' kind and two words in common: 2 `k: 10` replies held-out and 2 dev
+  still changed ("Tidewater's transformations are dbt models" above
+  "Tidewater's orchestration runs on Dagster" for "which scheduler triggers
+  our jobs?", the answer one place down). Shipped: every word that leads up
+  to the tool, said again. Bringing the later note in from the reranker's
+  best five, or moving it with the scores dealt out again by place (as for
+  a change), made replies show other memories: on dev "atlas uses npm" and
+  "We used to tag releases by hand…" dropped out. Shipped: only a note the
+  reply shows within `k` moves, and keeps its score. Values that aren't
+  developer tools (a region, a diet, a phone, a dentist) are not read: no
+  table says that vegetarian and vegan fill one slot, and save order alone
+  reorders true facts.
 - **Superseding at save time** (a change retiring an older memory that
   holds its old value, without a key) was not built. A superseded memory is
   no longer recalled, so "where did staging run before Fly?" would lose its

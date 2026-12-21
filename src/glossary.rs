@@ -475,6 +475,12 @@ pub fn everyday(name: &str) -> bool {
     AMBIGUOUS.contains(&name)
 }
 
+/// What the tools of row `k` are ("a CI service, continuous integration
+/// …"), in the words a question uses.
+pub fn category(k: usize) -> &'static str {
+    TABLE.get(k).map_or("", |(c, _)| c)
+}
+
 /// The row whose category starts with `prefix` ("a testing framework").
 pub fn category_index(prefix: &str) -> Option<usize> {
     TABLE.iter().position(|(c, _)| c.starts_with(prefix))

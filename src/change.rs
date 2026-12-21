@@ -15,6 +15,10 @@
 //!   of the present ("now", "instead", a change);
 //! - a question **about the past** ("before", "used to", "previously",
 //!   "did", "was") is left as the reranker ordered it.
+//!
+//! With no change words at all, a later note naming another tool of the kind
+//! the question asks about, in the same words ("CI runs on GitHub Actions
+//! since June" after "CI runs on Jenkins"), may go first: `restates`.
 
 use crate::engine::Memory;
 use crate::text;
@@ -354,15 +358,20 @@ const MARKER_STEMS: &[&str] = &[
 /// what holds now.
 pub fn past_only(text: &str) -> bool {
     let t = toks(text);
-    let past = t.iter().enumerate().any(|(i, x)| {
+    has_past(&t) && !current(&t)
+}
+
+/// Whether `text` holds a past marker at all, with or without a sign of
+/// the present.
+fn has_past(t: &[Tok]) -> bool {
+    t.iter().enumerate().any(|(i, x)| {
         any(x, PAST)
-            || (used_to(&t, i) && !planned(&t, i))
+            || (used_to(t, i) && !planned(t, i))
             || (is(x, "longer") && i > 0 && is(&t[i - 1], "no"))
             || (is(x, "until")
                 && t[..i].iter().any(|p| any(p, &["was", "were", "ran", "lived", "had", "used", "worked"])))
             || (any(x, &["any", "no"]) && is(t.get(i + 1).unwrap_or(&None), "more"))
-    });
-    past && !current(&t)
+    })
 }
 
 /// A sign of the present: "now", "currently", "instead", a change to a value.
@@ -446,10 +455,17 @@ pub struct Facts {
     at: i64,
     change: Option<Change>,
     past: bool,
+    /// Any past marker, even beside a sign of the present.
+    pastish: bool,
     subject: HashSet<String>,
     /// At most `SHORT` words: a note, not a chat turn that says "I used to"
     /// or "now" in passing. Only notes are read for changes.
     short: bool,
+    /// Developer tools it names, as (category, stems of the name, whether
+    /// the name counts on its own: "Zed" is also an everyday word).
+    tools: Vec<(usize, Vec<String>, bool)>,
+    /// Its content stems in order, markers left out.
+    terms: Vec<String>,
 }
 
 /// Words in a memory short enough for the weaker readings.
@@ -462,8 +478,14 @@ impl Facts {
             at: m.created_at,
             change: change(&m.text),
             past: past_only(&m.text),
+            pastish: has_past(&toks(&m.text)),
             subject: subject(&m.text),
             short: m.text.split_whitespace().count() <= SHORT,
+            tools: crate::glossary::tools_in(&m.text)
+                .into_iter()
+                .map(|(c, name, counts)| (c, text::terms(name), counts))
+                .collect(),
+            terms: text::terms(&m.text).into_iter().filter(|w| !MARKER_STEMS.contains(&w.as_str())).collect(),
         }
     }
 
@@ -528,6 +550,76 @@ pub fn past_beside(old: &Facts, new: &Facts) -> bool {
         && old.past
         && !new.past
         && old.subject.intersection(&new.subject).count() >= 2
+}
+
+/// Whether `new`, a note saved after `old`, gives another tool of the kind
+/// `old` names, with no change words: "CI runs on GitHub Actions since June"
+/// after "CI runs on Jenkins". `query` is the question's stems, without the
+/// names of the namespaces searched.
+///
+/// - Both are notes. `old` states no change (a change names its own values,
+///   and `replaces` reads it); `new` none away from a value (one that does
+///   and doesn't match `old` is about something else: "we used to use Redis
+///   for the job queue" beside "we use Redis for caching") and no past at
+///   all ("owner was Ravi until he moved").
+/// - Each names a tool of one kind that the other doesn't (Jenkins, GitHub
+///   Actions: `glossary`), and the question asks about that kind: a word of
+///   its description ("CI", "package manager", "editor").
+/// - `new` says again every word that leads up to the tool in `old`, two
+///   or more ("CI runs on" Jenkins): memories of one project or person all
+///   share its name ("Developer's shell is fish" beside "Developer's
+///   terminal is WezTerm"). Or `new` says "now", or `old` speaks only of
+///   the past.
+/// - Nothing only `old` says is in the question: "where does the API
+///   deploy?" keeps "the API deploys to Fly.io" first, whatever was saved
+///   later.
+///
+/// `new` must be the later one (saved later, or in the same second with a
+/// later id), unless `old` speaks only of the past.
+pub fn restates(old: &Facts, new: &Facts, query: &HashSet<String>) -> bool {
+    if old.id == new.id || !old.short || !new.short || new.past || new.pastish || old.change.is_some() {
+        return false;
+    }
+    if new.change.as_ref().is_some_and(|c| !c.from.is_empty()) {
+        return false;
+    }
+    if !old.past && (new.at, new.id) <= (old.at, old.id) {
+        return false;
+    }
+    let (o, n) = (&old.subject, &new.subject);
+    if o.iter().any(|w| !n.contains(w) && query.contains(w)) {
+        return false;
+    }
+    // A tool each names that the other doesn't, of a kind the question asks
+    // about; an everyday word ("Zed") counts beside a tool of its kind that
+    // is no such word.
+    let asked = |k: usize| text::terms(crate::glossary::category(k)).iter().any(|w| query.contains(w));
+    let conflict = old.tools.iter().any(|(k, ot, oc)| {
+        !new.tools.iter().any(|(_, nt, _)| nt == ot)
+            && new
+                .tools
+                .iter()
+                .any(|(nk, nt, nc)| nk == k && (*oc || *nc) && !old.tools.iter().any(|(_, x, _)| x == nt))
+            && asked(*k)
+    });
+    if !conflict {
+        return false;
+    }
+    if new.change.is_some() || old.past {
+        return true;
+    }
+    // What leads up to the tool in `old` ("CI runs on" Jenkins), two words
+    // or more, all said again in `new`.
+    let tool_stems: HashSet<&String> = old.tools.iter().chain(&new.tools).flat_map(|(_, t, _)| t).collect();
+    let frame: Vec<&String> = old.terms.iter().take_while(|w| !tool_stems.contains(w)).collect();
+    frame.len() >= 2 && frame.iter().all(|w| n.contains(*w))
+}
+
+/// The stems a question is matched on by `restates`: its subject words,
+/// without the names of the namespaces searched.
+pub fn query_stems(query: &str, nss: &[&str]) -> HashSet<String> {
+    let names: HashSet<String> = nss.iter().flat_map(|ns| text::terms(ns)).collect();
+    subject(query).into_iter().filter(|w| !names.contains(w)).collect()
 }
 
 /// Both sides of a change are tools of one kind ("npm" → "pnpm"), so any
@@ -600,5 +692,52 @@ mod tests {
         assert!(older(&mem(6, "The package manager is npm"), &sw));
         let q = mem(7, "We used to use Redis for the job queue, now Sidekiq uses Postgres");
         assert!(!older(&mem(8, "We use Redis for caching"), &q));
+    }
+
+    fn at(id: i64, text: &str, created_at: i64) -> Facts {
+        Facts::of(&Memory { id, text: text.into(), key: None, tags: vec![], created_at })
+    }
+
+    #[test]
+    fn later_tools_of_a_kind() {
+        let q = |s: &str| query_stems(s, &["ledger"]);
+        let old = at(1, "CI runs on Jenkins", 100);
+        let new = at(2, "CI runs on GitHub Actions since June", 200);
+        assert!(restates(&old, &new, &q("what's our CI?")));
+        // Saved earlier: the order stays the reranker's.
+        assert!(!restates(&new, &old, &q("what's our CI?")));
+        assert!(!restates(&at(3, "CI runs on Jenkins", 300), &new, &q("what's our CI?")));
+        // The question names what only the older one says.
+        let api = at(4, "The API deploys to Fly.io", 100);
+        let web = at(5, "The web app deploys to Vercel", 200);
+        assert!(!restates(&api, &web, &q("where does the API deploy?")));
+        // A change away from another value is about something else.
+        let cache = at(6, "We use Redis for caching", 100);
+        let queue = at(7, "We used to use Redis for the job queue; now jobs go through Postgres", 200);
+        assert!(!restates(&cache, &queue, &q("what do we use for caching?")));
+        // Not tools of one kind, or no tool at all.
+        assert!(!restates(&at(8, "CI runs on Jenkins", 100), &at(9, "CI runs in Docker", 200), &q("CI?")));
+        // The question asks about another kind than the tools'.
+        assert!(!restates(&old, &new, &q("who set up the runners?")));
+        // Different words lead up to the tools: two true facts.
+        let dag = at(19, "Tidewater's orchestration runs on Dagster", 100);
+        let dbt = at(20, "Tidewater's transformations are dbt models; run them with `dbt build`", 200);
+        assert!(!restates(&dag, &dbt, &q("which scheduler runs our pipeline?")));
+        let term = at(17, "Developer's terminal emulator is WezTerm with the Iosevka font", 100);
+        let shell = at(18, "Developer's shell is fish with the Starship prompt", 200);
+        assert!(!restates(&term, &shell, &q("what is my shell?")));
+        assert!(!restates(&at(10, "User is vegetarian", 100), &at(11, "User is vegan", 200), &q("diet?")));
+        // A newer note that speaks of the past doesn't go first.
+        let was = at(12, "CI was GitHub Actions until the outage", 200);
+        assert!(!restates(&old, &was, &q("what's our CI?")));
+        // One only about the past gives way whatever the dates.
+        let gone = at(13, "User doesn't use VS Code anymore", 100);
+        assert!(restates(&gone, &at(14, "User codes in Zed", 50), &q("what's my editor?")));
+        // "now" with no subject in common: "atlas uses npm", "We're on pnpm now".
+        assert!(restates(
+            &at(15, "atlas uses npm; CI runs `npm ci`", 100),
+            &at(16, "We're on pnpm now", 200),
+            &q("package manager?")
+        ));
     }
 }

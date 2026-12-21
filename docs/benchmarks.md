@@ -815,9 +815,11 @@ one, and the old memories shown beside a current one that are marked.
 | | recall: now first | old above current | old marked | past first | other first | hook: now first | hook: past first |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | dev, 0.9.0 | 11 of 24 | 10 | 0 of 13 | 15 of 20 | 20 of 20 | 11 | 15 |
-| dev, now | **17** | **4** | 7 of 14 | 15 | 20 | **17** | 15 |
+| dev, changes (45ae769) | **17** | **4** | 7 of 14 | 15 | 20 | **17** | 15 |
+| dev, and a later tool note (now) | 17 | **3** | 7 of 14 | 15 | 20 | 17 | 15 |
 | **test, 0.9.0** | 6 of 24 | 16 | 0 of 16 | 15 of 20 | 19 of 20 | 6 | 14 |
-| **test, now** | **10** | **10** | 3 of 16 | 15 | 19 | **10** | 14 |
+| **test, changes (45ae769)** | **10** | **10** | 3 of 16 | 15 | 19 | **10** | 14 |
+| **test, and a later tool note (now)** | **11** | **9** | 3 of 16 | 15 | 19 | **11** | 14 |
 
 Off-topic silence is 5 of 5 on both halves, before and after; 2 "now"
 questions on each half get `no memory` either way. The test half shows
@@ -827,6 +829,27 @@ one marked another way ("User's old phone was an iPhone 12", "Default branch
 was `master` until the rename"), and a change the reranker didn't read
 for the question ("Metrics endpoint port changed from 9100 to 9464" for
 "where should Prometheus scrape kiln?").
+
+**A later note naming another tool** (see
+[how-it-works.md](how-it-works.md#facts-that-changed)), added after
+45ae769: on dev it moved "We're on pnpm now" above "atlas uses npm" for
+"which package manager does atlas use?" (first was, and stays, "Lint atlas
+with `pnpm biome check .`"); on test, "CI runs on GitHub Actions since
+June" above "CI runs on Jenkins" for "what's our CI?", in `recall` and the
+prompt hook. Nothing else on either half changed. It moves only a note the
+reply already shows, so "What's my editor?" still gets "User doesn't use VS
+Code anymore" alone: "User codes in Zed" isn't in the reply. The rest of
+the test misses are values that aren't developer tools (a region, a
+phone, a diet, a branch name), which it does not read. The test half was
+run once, at the end, but it is less blind than it was for 45ae769: its
+misses, listed above, are what this rule was built for, and its scenarios
+sit beside the dev ones in `eval/updates/build.py`. On every set below,
+delivered, silence and the first memory are the same as for 45ae769, and
+`recall` replies changed on none: 0 of 368, 205, 200 and 66 (with and
+without `k: 10`), `--sweep` and `hippo stack-eval eval/manifests` print the
+same, and LoCoMo shows the same reply text for all 1,982 questions (1,235
+of 1,536 delivered, first memory evidence for 770). LongMemEval, counting
+and agentic prompts were not re-run.
 
 **Nothing else moves.** Whether to answer is untouched, and on agent-written
 facts that are not updates the replies are the same:

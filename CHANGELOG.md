@@ -16,6 +16,21 @@
   `HIPPO_BENCH_CANDS` dumps now say whether the attribute and qualifier
   checks fire on each candidate (development aids).
 
+- **A later note naming another tool goes first, for a question about
+  now.** "CI runs on GitHub Actions since June", saved after "CI runs on
+  Jenkins", says nothing changed, so the change rules missed it. When two
+  notes in the reply name different tools of one kind (the tool-hint
+  table) and the question asks about that kind ("what's our CI?"), the
+  later one goes first if it repeats the words that lead up to the older
+  one's tool ("CI runs on"), says "now", or the older one speaks only of
+  the past. It moves only within the reply, and keeps its score, so the
+  reply shows the same memories; it is not marked superseded. On the test
+  half of `eval/updates`, the first memory states the current value for 11
+  of 24 questions about now instead of 10 (prompt hook the same); on dev,
+  17 either way, one old memory fewer above a current one. On every other
+  set delivered, silence and every reply's text are unchanged. See
+  [benchmarks](docs/benchmarks.md#facts-that-changed).
+
 ## 0.10.0
 
 - **Faster recall, same answers.** The reranker now runs attention only on

@@ -1761,7 +1761,8 @@ impl Engine {
             && hints.window.is_none()
             && hints.events.is_empty()
             && !change::asks_past(query);
-        let mut hits = self.select(cands, &hints, k, spread, now)?;
+        let q = if now { change::query_stems(query, nss) } else { HashSet::new() };
+        let mut hits = self.select(cands, &hints, k, spread, now.then_some(&q))?;
         if let Some(w) = hints.window {
             hits.sort_by_key(|h| !w.contains(h.memory.created_at));
         }
@@ -1833,7 +1834,7 @@ impl Engine {
         hints: &TimeHints,
         k: usize,
         spread: Spread,
-        now: bool,
+        now: Option<&HashSet<String>>,
     ) -> Result<Vec<Hit>> {
         let p = self.params;
         let scorer = self.scorer();
@@ -1842,7 +1843,7 @@ impl Engine {
         // those the scorer read in full, best first.
         let pool: Vec<i64> = ranked
             .iter()
-            .filter(|_| now)
+            .filter(|_| now.is_some())
             .filter(|(s, c)| s.is_finite() && (scorer != Scorer::Rerank || c.rr.is_some()))
             .filter(|(_, c)| related(&p, scorer, c))
             .map(|(_, c)| c.id)
@@ -1881,8 +1882,8 @@ impl Engine {
                 docs.insert(i, d);
             }
         }
-        if now {
-            self.current_first(&mut docs, &pool, k);
+        if let Some(q) = now {
+            self.current_first(&mut docs, &pool, k, q);
         }
         Ok(docs.into_iter().map(|(score, d)| Hit { memory: d.mem.clone(), score }).collect())
     }
@@ -1894,8 +1895,20 @@ impl Engine {
     /// one that speaks only of the past goes below a memory on its subject
     /// that doesn't, if it is the next one. A memory brought up takes the
     /// place and the score of the one it goes before, so a reply that
-    /// chooses by score (`mcp::pick`) keeps it; nothing else moves.
-    fn current_first<'a>(&'a self, docs: &mut Vec<(f32, &'a Doc)>, pool: &[i64], k: usize) {
+    /// chooses by score (`mcp::pick`) keeps it. Failing those, a later note
+    /// naming another tool of the kind the question asks about, in the same
+    /// words (`change::restates`: "CI runs on GitHub Actions since June"
+    /// after "CI runs on Jenkins"), goes before it if the reply shows it
+    /// within `k`, keeping its own score, so the reply shows the same
+    /// memories. Nothing else moves. `query` is the question's stems for
+    /// `restates`.
+    fn current_first<'a>(
+        &'a self,
+        docs: &mut Vec<(f32, &'a Doc)>,
+        pool: &[i64],
+        k: usize,
+        query: &HashSet<String>,
+    ) {
         let mut facts: HashMap<i64, change::Facts> = HashMap::new();
         for d in docs.iter().map(|d| d.1).chain(pool.iter().filter_map(|id| self.doc(*id))) {
             facts.entry(d.mem.id).or_insert_with(|| change::Facts::of(&d.mem));
@@ -1914,6 +1927,14 @@ impl Engine {
                 docs.get(i + 1)
                     .map(|d| d.1.mem.id)
                     .filter(|id| !moved.contains(id) && change::past_beside(old, &facts[id]))
+            };
+            // A later note giving another tool of the kind, with no change
+            // words: only one the reply already shows.
+            let restated = || {
+                docs[i + 1..]
+                    .iter()
+                    .map(|d| d.1.mem.id)
+                    .find(|id| free(*id) && change::restates(old, &facts[id], query))
             };
             if let Some(id) = strong.or_else(weak) {
                 let score = docs[i].0;
@@ -1934,6 +1955,16 @@ impl Engine {
                     },
                 }
                 moved.insert(id);
+            } else if let Some(id) = restated() {
+                // Only the restatement moves, and every memory keeps its own
+                // score: a reply choosing by score (`mcp::pick`) shows the
+                // same memories as before, in this order, and one cut at `k`
+                // too (it comes from within the first `k`).
+                if let Some(j) = docs.iter().position(|x| x.1.mem.id == id).filter(|&j| j < k) {
+                    let d = docs.remove(j);
+                    docs.insert(i, d);
+                    moved.insert(id);
+                }
             }
             i += 1;
         }
