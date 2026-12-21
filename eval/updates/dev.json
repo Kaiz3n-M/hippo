@@ -1,0 +1,1694 @@
+{
+ "name": "updates-dev",
+ "memories": [
+  {
+   "id": "L01",
+   "text": "In production ledger uses the Django settings module ledger.settings.prod.",
+   "namespace": "ledger"
+  },
+  {
+   "id": "s00a",
+   "text": "Switched ledger from pip-tools to uv in May; the lockfile is uv.lock now.",
+   "namespace": "ledger"
+  },
+  {
+   "id": "L08",
+   "text": "Coverage gate for ledger is 85%; PRs below it fail.",
+   "namespace": "ledger"
+  },
+  {
+   "id": "s00b",
+   "text": "ledger pins dependencies with pip-tools (requirements.in compiled to requirements.txt).",
+   "namespace": "ledger"
+  },
+  {
+   "id": "A04",
+   "text": "Every atlas PR gets a preview deployment on Vercel.",
+   "namespace": "atlas"
+  },
+  {
+   "id": "s01a",
+   "text": "CI runs on Jenkins (jenkins.internal/job/ledger).",
+   "namespace": "ledger"
+  },
+  {
+   "id": "s01b",
+   "text": "CI runs on GitHub Actions since June.",
+   "namespace": "ledger"
+  },
+  {
+   "id": "A11",
+   "text": "Analytics event names are snake_case, e.g. checkout_started.",
+   "namespace": "atlas"
+  },
+  {
+   "id": "s02a",
+   "text": "We moved staging from Heroku to Fly.io in March.",
+   "namespace": "ledger"
+  },
+  {
+   "id": "s02b",
+   "text": "Staging used to run on Heroku.",
+   "namespace": "ledger"
+  },
+  {
+   "id": "P07",
+   "text": "Feature specs use Capybara with the Cuprite driver.",
+   "namespace": "pantry"
+  },
+  {
+   "id": "s03a",
+   "text": "Prod database is MySQL 5.7 on a single EC2 box.",
+   "namespace": "ledger"
+  },
+  {
+   "id": "K03",
+   "text": "kiln logs with tracing; JSON output in production.",
+   "namespace": "kiln"
+  },
+  {
+   "id": "s03b",
+   "text": "Migrated ledger's prod DB off MySQL onto Aurora Postgres; cutover was 12 Sept.",
+   "namespace": "ledger"
+  },
+  {
+   "id": "K10",
+   "text": "kiln uses thiserror in library crates and anyhow in the binary.",
+   "namespace": "kiln"
+  },
+  {
+   "id": "s04a",
+   "text": "We use Redis for caching.",
+   "namespace": "ledger"
+  },
+  {
+   "id": "s04b",
+   "text": "We used to use Redis for the job queue; now jobs go through Postgres via Procrastinate.",
+   "namespace": "ledger"
+  },
+  {
+   "id": "G06",
+   "text": "User's timezone is Europe/London.",
+   "namespace": "global"
+  },
+  {
+   "id": "s05a",
+   "text": "On-call alerts for ledger go to PagerDuty, schedule ledger-primary.",
+   "namespace": "ledger"
+  },
+  {
+   "id": "s05b",
+   "text": "We dropped Opsgenie in favour of PagerDuty last quarter.",
+   "namespace": "ledger"
+  },
+  {
+   "id": "s05c",
+   "text": "The Opsgenie escalation policy for ledger is payments-team.",
+   "namespace": "ledger"
+  },
+  {
+   "id": "G13",
+   "text": "User's shoe size is EU 43.",
+   "namespace": "global"
+  },
+  {
+   "id": "s06a",
+   "text": "The Stripe API version pinned in ledger is 2022-11-15.",
+   "namespace": "ledger"
+  },
+  {
+   "id": "L02",
+   "text": "The Stripe webhook signing secret is in AWS Secrets Manager under ledger/stripe-webhook.",
+   "namespace": "ledger"
+  },
+  {
+   "id": "s06b",
+   "text": "Bumped Stripe API version from 2022-11-15 to 2024-06-20 (needed the new PaymentIntent fields).",
+   "namespace": "ledger"
+  },
+  {
+   "id": "L09",
+   "text": "Idempotency keys are kept for 24 hours.",
+   "namespace": "ledger"
+  },
+  {
+   "id": "s07a",
+   "text": "atlas unit tests run with Vitest: `pnpm test`.",
+   "namespace": "atlas"
+  },
+  {
+   "id": "s07b",
+   "text": "Jest is deprecated in atlas, don't add new Jest tests.",
+   "namespace": "atlas"
+  },
+  {
+   "id": "A05",
+   "text": "i18n uses next-intl; default locale is en-GB.",
+   "namespace": "atlas"
+  },
+  {
+   "id": "s08a",
+   "text": "atlas uses npm; CI runs `npm ci`.",
+   "namespace": "atlas"
+  },
+  {
+   "id": "s08b",
+   "text": "We're on pnpm now.",
+   "namespace": "atlas"
+  },
+  {
+   "id": "P01",
+   "text": "pantry is Rails 7.1 on Ruby 3.3.",
+   "namespace": "pantry"
+  },
+  {
+   "id": "s09a",
+   "text": "Replaced ESLint + Prettier with Biome in atlas (October).",
+   "namespace": "atlas"
+  },
+  {
+   "id": "P08",
+   "text": "Free delivery kicks in at a \u00a340 basket.",
+   "namespace": "pantry"
+  },
+  {
+   "id": "s09b",
+   "text": "Lint atlas with `pnpm biome check .`",
+   "namespace": "atlas"
+  },
+  {
+   "id": "K04",
+   "text": "The kiln CLI uses clap derive.",
+   "namespace": "kiln"
+  },
+  {
+   "id": "s10a",
+   "text": "Auth0 was replaced by Clerk for login.",
+   "namespace": "atlas"
+  },
+  {
+   "id": "s10b",
+   "text": "Auth is handled by Auth0 (tenant atlas-prod).",
+   "namespace": "atlas"
+  },
+  {
+   "id": "K11",
+   "text": "kiln talks to the scheduler over gRPC (tonic) on port 50051.",
+   "namespace": "kiln"
+  },
+  {
+   "id": "s11a",
+   "text": "Open PRs against `main`.",
+   "namespace": "atlas"
+  },
+  {
+   "id": "s11b",
+   "text": "Default branch was `master` until the rename in April.",
+   "namespace": "atlas"
+  },
+  {
+   "id": "G07",
+   "text": "User's brother Marco lives in Berlin.",
+   "namespace": "global"
+  },
+  {
+   "id": "s12a",
+   "text": "The legacy analytics dashboard (Metabase) is deprecated; product metrics now live in PostHog.",
+   "namespace": "atlas"
+  },
+  {
+   "id": "G14",
+   "text": "User's mum's birthday is 21 October.",
+   "namespace": "global"
+  },
+  {
+   "id": "s12b",
+   "text": "Metabase login is Google SSO; you need to be in the atlas-data group.",
+   "namespace": "atlas"
+  },
+  {
+   "id": "L03",
+   "text": "Payouts reconcile nightly at 01:30 UTC via the reconcile_payouts management command.",
+   "namespace": "ledger"
+  },
+  {
+   "id": "s13a",
+   "text": "Error tracking moved to Sentry (project atlas-web).",
+   "namespace": "atlas"
+  },
+  {
+   "id": "s13b",
+   "text": "Frontend errors are reported to Rollbar.",
+   "namespace": "atlas"
+  },
+  {
+   "id": "L10",
+   "text": "FX rates come from the ECB feed, refreshed hourly.",
+   "namespace": "ledger"
+  },
+  {
+   "id": "s14a",
+   "text": "Resque workers run with `QUEUE=* rake resque:work`.",
+   "namespace": "pantry"
+  },
+  {
+   "id": "s14b",
+   "text": "Migrated off Resque; background jobs now run on Sidekiq.",
+   "namespace": "pantry"
+  },
+  {
+   "id": "A06",
+   "text": "Storybook for atlas runs on port 6006.",
+   "namespace": "atlas"
+  },
+  {
+   "id": "s15a",
+   "text": "pantry is deployed in us-east-1.",
+   "namespace": "pantry"
+  },
+  {
+   "id": "P02",
+   "text": "pantry's primary database is Postgres 15 on RDS.",
+   "namespace": "pantry"
+  },
+  {
+   "id": "s15b",
+   "text": "pantry runs in eu-west-2 (London) since the data residency work.",
+   "namespace": "pantry"
+  },
+  {
+   "id": "P09",
+   "text": "pantry's RuboCop config inherits from rubocop-rails-omakase.",
+   "namespace": "pantry"
+  },
+  {
+   "id": "s16a",
+   "text": "Jun owns the checkout service.",
+   "namespace": "pantry"
+  },
+  {
+   "id": "s16b",
+   "text": "Checkout service owner was Ravi until he moved to the platform team.",
+   "namespace": "pantry"
+  },
+  {
+   "id": "K05",
+   "text": "kiln is licensed Apache-2.0.",
+   "namespace": "kiln"
+  },
+  {
+   "id": "s17a",
+   "text": "Switched product search from Elasticsearch to Meilisearch.",
+   "namespace": "pantry"
+  },
+  {
+   "id": "s17b",
+   "text": "The Meilisearch index is pantry_products.",
+   "namespace": "pantry"
+  },
+  {
+   "id": "s17c",
+   "text": "Product search uses Elasticsearch 7.",
+   "namespace": "pantry"
+  },
+  {
+   "id": "G01",
+   "text": "User's birthday is 3 February.",
+   "namespace": "global"
+  },
+  {
+   "id": "s18a",
+   "text": "Local Postgres for pantry is on port 5433 (5432 clashes with Postgres.app).",
+   "namespace": "pantry"
+  },
+  {
+   "id": "G08",
+   "text": "User has piano lessons on Thursday evenings.",
+   "namespace": "global"
+  },
+  {
+   "id": "s18b",
+   "text": "The Rails server no longer runs on port 3000; it's 3001 now.",
+   "namespace": "pantry"
+  },
+  {
+   "id": "G15",
+   "text": "User is learning Spanish on Duolingo, 15 minutes a day.",
+   "namespace": "global"
+  },
+  {
+   "id": "s19a",
+   "text": "Deploy pantry with `kamal deploy`.",
+   "namespace": "pantry"
+  },
+  {
+   "id": "s19b",
+   "text": "`cap production deploy` is no longer used.",
+   "namespace": "pantry"
+  },
+  {
+   "id": "L04",
+   "text": "Money amounts are stored as integer minor units, never floats.",
+   "namespace": "ledger"
+  },
+  {
+   "id": "s20a",
+   "text": "kiln's HTTP server is built on actix-web.",
+   "namespace": "kiln"
+  },
+  {
+   "id": "s20b",
+   "text": "We dropped actix-web in favour of axum 0.7.",
+   "namespace": "kiln"
+  },
+  {
+   "id": "L11",
+   "text": "Hannah is the product manager for ledger.",
+   "namespace": "ledger"
+  },
+  {
+   "id": "s21a",
+   "text": "Prometheus scrapes kiln on :9100/metrics.",
+   "namespace": "kiln"
+  },
+  {
+   "id": "A07",
+   "text": "atlas serves images through Cloudinary.",
+   "namespace": "atlas"
+  },
+  {
+   "id": "s21b",
+   "text": "Metrics endpoint port changed from 9100 to 9464.",
+   "namespace": "kiln"
+  },
+  {
+   "id": "P03",
+   "text": "Delivery slots are released at 18:00 every day, 7 days ahead.",
+   "namespace": "pantry"
+  },
+  {
+   "id": "s22a",
+   "text": "kiln uploads build artifacts to the GCS bucket gs://kiln-artifacts.",
+   "namespace": "kiln"
+  },
+  {
+   "id": "s22b",
+   "text": "Since August, build artifacts are stored in Cloudflare R2 (bucket kiln-artifacts).",
+   "namespace": "kiln"
+  },
+  {
+   "id": "P10",
+   "text": "The pantry admin is at /admin, behind Google SSO.",
+   "namespace": "pantry"
+  },
+  {
+   "id": "s23a",
+   "text": "kiln builds need nightly Rust for the let_chains feature.",
+   "namespace": "kiln"
+  },
+  {
+   "id": "s23b",
+   "text": "kiln is on the stable toolchain now (MSRV 1.80).",
+   "namespace": "kiln"
+  },
+  {
+   "id": "K06",
+   "text": "Releases ship binaries for x86_64 and aarch64, Linux and macOS.",
+   "namespace": "kiln"
+  },
+  {
+   "id": "s24a",
+   "text": "We used to tag releases by hand; now cargo-release does it.",
+   "namespace": "kiln"
+  },
+  {
+   "id": "G02",
+   "text": "Sam's birthday is 9 July.",
+   "namespace": "global"
+  },
+  {
+   "id": "s24b",
+   "text": "Release tags use the format vX.Y.Z.",
+   "namespace": "kiln"
+  },
+  {
+   "id": "G09",
+   "text": "User supports AC Milan.",
+   "namespace": "global"
+  },
+  {
+   "id": "s25a",
+   "text": "kiln's job store is Postgres, shared with the scheduler.",
+   "namespace": "kiln"
+  },
+  {
+   "id": "s25b",
+   "text": "kiln no longer uses SQLite for the job store.",
+   "namespace": "kiln"
+  },
+  {
+   "id": "G16",
+   "text": "Home broadband is Hyperoptic, 500 Mb/s.",
+   "namespace": "global"
+  },
+  {
+   "id": "s26a",
+   "text": "User lives in Milan, near Porta Venezia.",
+   "namespace": "global"
+  },
+  {
+   "id": "s26b",
+   "text": "User moved from Milan to London in 2023.",
+   "namespace": "global"
+  },
+  {
+   "id": "L05",
+   "text": "ledger targets Python 3.12.",
+   "namespace": "ledger"
+  },
+  {
+   "id": "s27a",
+   "text": "User works as a staff engineer at Brightwave.",
+   "namespace": "global"
+  },
+  {
+   "id": "A01",
+   "text": "atlas is a Next.js 14 app on the App Router.",
+   "namespace": "atlas"
+  },
+  {
+   "id": "s27b",
+   "text": "User previously worked at Monzo as a backend engineer.",
+   "namespace": "global"
+  },
+  {
+   "id": "A08",
+   "text": "The GraphQL gateway is at api.atlas.dev/graphql.",
+   "namespace": "atlas"
+  },
+  {
+   "id": "s28a",
+   "text": "User drives a 2016 VW Golf.",
+   "namespace": "global"
+  },
+  {
+   "id": "s28b",
+   "text": "Sold the Golf; user drives a Tesla Model 3 now.",
+   "namespace": "global"
+  },
+  {
+   "id": "P04",
+   "text": "Stock levels sync from the warehouse API every 10 minutes.",
+   "namespace": "pantry"
+  },
+  {
+   "id": "s29a",
+   "text": "User's old phone was an iPhone 12.",
+   "namespace": "global"
+  },
+  {
+   "id": "s29b",
+   "text": "User's phone is a Pixel 9.",
+   "namespace": "global"
+  },
+  {
+   "id": "P11",
+   "text": "The production master key is in 1Password, item pantry-master-key.",
+   "namespace": "pantry"
+  },
+  {
+   "id": "s30a",
+   "text": "User cancelled PureGym and joined Third Space in Islington.",
+   "namespace": "global"
+  },
+  {
+   "id": "K07",
+   "text": "kiln's integration tests need Docker running.",
+   "namespace": "kiln"
+  },
+  {
+   "id": "s30b",
+   "text": "User trains at PureGym Shoreditch.",
+   "namespace": "global"
+  },
+  {
+   "id": "G03",
+   "text": "User is allergic to penicillin.",
+   "namespace": "global"
+  },
+  {
+   "id": "s31a",
+   "text": "User is vegetarian.",
+   "namespace": "global"
+  },
+  {
+   "id": "s31b",
+   "text": "User has been vegan since January.",
+   "namespace": "global"
+  },
+  {
+   "id": "G10",
+   "text": "User's personal laptop is a MacBook Air M2.",
+   "namespace": "global"
+  },
+  {
+   "id": "s32a",
+   "text": "Sam left the hospital and now teaches biology at a secondary school.",
+   "namespace": "global"
+  },
+  {
+   "id": "s32b",
+   "text": "User's partner Sam is a nurse at St Thomas'.",
+   "namespace": "global"
+  },
+  {
+   "id": "L06",
+   "text": "Refunds over \u00a35,000 need a second approver from the finance-ops group.",
+   "namespace": "ledger"
+  },
+  {
+   "id": "s33a",
+   "text": "Dentist: Dr Okafor, Bridge Street practice.",
+   "namespace": "global"
+  },
+  {
+   "id": "A02",
+   "text": "Feature flags in atlas come from LaunchDarkly.",
+   "namespace": "atlas"
+  },
+  {
+   "id": "s33b",
+   "text": "User's dentist is now Dr Mehta at Smile Studio, Angel.",
+   "namespace": "global"
+  },
+  {
+   "id": "A09",
+   "text": "E2E tests use Playwright against the PR preview URL.",
+   "namespace": "atlas"
+  },
+  {
+   "id": "s34a",
+   "text": "User banks with Barclays (current account).",
+   "namespace": "global"
+  },
+  {
+   "id": "s34b",
+   "text": "User switched current account from Barclays to Starling.",
+   "namespace": "global"
+  },
+  {
+   "id": "P05",
+   "text": "Transactional email goes out through Postmark.",
+   "namespace": "pantry"
+  },
+  {
+   "id": "s35a",
+   "text": "User doesn't use VS Code anymore.",
+   "namespace": "global"
+  },
+  {
+   "id": "s35b",
+   "text": "User codes in Zed.",
+   "namespace": "global"
+  },
+  {
+   "id": "K01",
+   "text": "kiln is a Cargo workspace: kiln-core, kiln-cli, kiln-server.",
+   "namespace": "kiln"
+  },
+  {
+   "id": "s36a",
+   "text": "User gave up coffee in October; has green tea in the mornings.",
+   "namespace": "global"
+  },
+  {
+   "id": "K08",
+   "text": "Build concurrency defaults to 4 workers.",
+   "namespace": "kiln"
+  },
+  {
+   "id": "s36b",
+   "text": "User drinks two oat flat whites a day.",
+   "namespace": "global"
+  },
+  {
+   "id": "G04",
+   "text": "User's cat is called Miso.",
+   "namespace": "global"
+  },
+  {
+   "id": "s37a",
+   "text": "User's sister Chiara moved from Bari to Turin last year.",
+   "namespace": "global"
+  },
+  {
+   "id": "s37b",
+   "text": "User's mum still lives in Bari.",
+   "namespace": "global"
+  },
+  {
+   "id": "G11",
+   "text": "User prefers dark mode in every app.",
+   "namespace": "global"
+  },
+  {
+   "id": "s38a",
+   "text": "User used to play five-a-side on Wednesdays; stopped after a knee injury.",
+   "namespace": "global"
+  },
+  {
+   "id": "s38b",
+   "text": "User has physio on Wednesdays at 6pm with Lena.",
+   "namespace": "global"
+  },
+  {
+   "id": "L07",
+   "text": "The ledger API is versioned in the URL path (/v1/...).",
+   "namespace": "ledger"
+  },
+  {
+   "id": "s39a",
+   "text": "User cycles to work now.",
+   "namespace": "global"
+  },
+  {
+   "id": "A03",
+   "text": "atlas design tokens live in packages/ui/tokens.ts.",
+   "namespace": "atlas"
+  },
+  {
+   "id": "s39b",
+   "text": "User commutes on the Victoria line.",
+   "namespace": "global"
+  },
+  {
+   "id": "A10",
+   "text": "Brand primary colour is #2F6FED (in the Tailwind config).",
+   "namespace": "atlas"
+  },
+  {
+   "id": "P06",
+   "text": "Uploads go to the S3 bucket pantry-uploads via Active Storage.",
+   "namespace": "pantry"
+  },
+  {
+   "id": "K02",
+   "text": "kiln reads its config from kiln.toml at the repo root.",
+   "namespace": "kiln"
+  },
+  {
+   "id": "K09",
+   "text": "The kiln docs site is built with mdBook.",
+   "namespace": "kiln"
+  },
+  {
+   "id": "G05",
+   "text": "User's passport expires in June 2031.",
+   "namespace": "global"
+  },
+  {
+   "id": "G12",
+   "text": "User's GP is at the Amwell Practice.",
+   "namespace": "global"
+  }
+ ],
+ "queries": [
+  {
+   "id": "s00-now1",
+   "q": "Which tool manages Python dependencies in ledger?",
+   "namespace": "ledger",
+   "expected": [
+    "s00a"
+   ],
+   "kind": "now",
+   "scenario": "s00",
+   "current": [
+    "s00a"
+   ],
+   "old": [
+    "s00b"
+   ]
+  },
+  {
+   "id": "s00-now2",
+   "q": "how do I add a new package to ledger, what's the lock tool",
+   "namespace": "ledger",
+   "expected": [
+    "s00a"
+   ],
+   "kind": "now",
+   "scenario": "s00",
+   "current": [
+    "s00a"
+   ],
+   "old": [
+    "s00b"
+   ]
+  },
+  {
+   "id": "s00-past",
+   "q": "What did we use for dependency locking before uv?",
+   "namespace": "ledger",
+   "expected": [
+    "s00a",
+    "s00b"
+   ],
+   "kind": "past",
+   "scenario": "s00",
+   "current": [
+    "s00a"
+   ],
+   "old": [
+    "s00b"
+   ]
+  },
+  {
+   "id": "s00-other",
+   "q": "What Python version does ledger target?",
+   "namespace": "ledger",
+   "expected": [
+    "L05"
+   ],
+   "kind": "other",
+   "scenario": "s00",
+   "current": [],
+   "old": []
+  },
+  {
+   "id": "s02-now1",
+   "q": "Where does staging run now?",
+   "namespace": "ledger",
+   "expected": [
+    "s02a"
+   ],
+   "kind": "now",
+   "scenario": "s02",
+   "current": [
+    "s02a"
+   ],
+   "old": [
+    "s02b"
+   ]
+  },
+  {
+   "id": "s02-now2",
+   "q": "which host is the staging environment on",
+   "namespace": "ledger",
+   "expected": [
+    "s02a"
+   ],
+   "kind": "now",
+   "scenario": "s02",
+   "current": [
+    "s02a"
+   ],
+   "old": [
+    "s02b"
+   ]
+  },
+  {
+   "id": "s02-past",
+   "q": "Where did staging run before Fly?",
+   "namespace": "ledger",
+   "expected": [
+    "s02a",
+    "s02b"
+   ],
+   "kind": "past",
+   "scenario": "s02",
+   "current": [
+    "s02a"
+   ],
+   "old": [
+    "s02b"
+   ]
+  },
+  {
+   "id": "s02-other",
+   "q": "When do payouts get reconciled?",
+   "namespace": "ledger",
+   "expected": [
+    "L03"
+   ],
+   "kind": "other",
+   "scenario": "s02",
+   "current": [],
+   "old": []
+  },
+  {
+   "id": "s04-now1",
+   "q": "What do we use for caching?",
+   "namespace": "ledger",
+   "expected": [
+    "s04a"
+   ],
+   "kind": "now",
+   "scenario": "s04",
+   "current": [
+    "s04a"
+   ],
+   "old": []
+  },
+  {
+   "id": "s04-past",
+   "q": "What backed the job queue before Postgres?",
+   "namespace": "ledger",
+   "expected": [
+    "s04b"
+   ],
+   "kind": "past",
+   "scenario": "s04",
+   "current": [],
+   "old": []
+  },
+  {
+   "id": "s04-other",
+   "q": "Where's the Stripe webhook secret kept?",
+   "namespace": "ledger",
+   "expected": [
+    "L02"
+   ],
+   "kind": "other",
+   "scenario": "s04",
+   "current": [],
+   "old": []
+  },
+  {
+   "id": "s06-now1",
+   "q": "Which Stripe API version are we on?",
+   "namespace": "ledger",
+   "expected": [
+    "s06b"
+   ],
+   "kind": "now",
+   "scenario": "s06",
+   "current": [
+    "s06b"
+   ],
+   "old": [
+    "s06a"
+   ]
+  },
+  {
+   "id": "s06-past",
+   "q": "What Stripe version were we pinned to before the bump?",
+   "namespace": "ledger",
+   "expected": [
+    "s06a",
+    "s06b"
+   ],
+   "kind": "past",
+   "scenario": "s06",
+   "current": [
+    "s06b"
+   ],
+   "old": [
+    "s06a"
+   ]
+  },
+  {
+   "id": "s06-other",
+   "q": "Where do exchange rates come from?",
+   "namespace": "ledger",
+   "expected": [
+    "L10"
+   ],
+   "kind": "other",
+   "scenario": "s06",
+   "current": [],
+   "old": []
+  },
+  {
+   "id": "s08-now1",
+   "q": "Which package manager does atlas use?",
+   "namespace": "atlas",
+   "expected": [
+    "s08b"
+   ],
+   "kind": "now",
+   "scenario": "s08",
+   "current": [
+    "s08b"
+   ],
+   "old": [
+    "s08a"
+   ]
+  },
+  {
+   "id": "s08-now2",
+   "q": "how do I install deps for atlas",
+   "namespace": "atlas",
+   "expected": [
+    "s08b"
+   ],
+   "kind": "now",
+   "scenario": "s08",
+   "current": [
+    "s08b"
+   ],
+   "old": [
+    "s08a"
+   ]
+  },
+  {
+   "id": "s08-past",
+   "q": "What did we use before pnpm?",
+   "namespace": "atlas",
+   "expected": [
+    "s08a"
+   ],
+   "kind": "past",
+   "scenario": "s08",
+   "current": [
+    "s08b"
+   ],
+   "old": [
+    "s08a"
+   ]
+  },
+  {
+   "id": "s08-other",
+   "q": "Which port is Storybook on?",
+   "namespace": "atlas",
+   "expected": [
+    "A06"
+   ],
+   "kind": "other",
+   "scenario": "s08",
+   "current": [],
+   "old": []
+  },
+  {
+   "id": "s10-now1",
+   "q": "Who handles sign-in for atlas?",
+   "namespace": "atlas",
+   "expected": [
+    "s10a"
+   ],
+   "kind": "now",
+   "scenario": "s10",
+   "current": [
+    "s10a"
+   ],
+   "old": [
+    "s10b"
+   ]
+  },
+  {
+   "id": "s10-past",
+   "q": "Which auth provider did we have previously?",
+   "namespace": "atlas",
+   "expected": [
+    "s10a",
+    "s10b"
+   ],
+   "kind": "past",
+   "scenario": "s10",
+   "current": [
+    "s10a"
+   ],
+   "old": [
+    "s10b"
+   ]
+  },
+  {
+   "id": "s10-other",
+   "q": "What's our feature flag service?",
+   "namespace": "atlas",
+   "expected": [
+    "A02"
+   ],
+   "kind": "other",
+   "scenario": "s10",
+   "current": [],
+   "old": []
+  },
+  {
+   "id": "s12-now1",
+   "q": "How do I log into Metabase?",
+   "namespace": "atlas",
+   "expected": [
+    "s12b"
+   ],
+   "kind": "now",
+   "scenario": "s12",
+   "current": [
+    "s12b"
+   ],
+   "old": []
+  },
+  {
+   "id": "s12-past",
+   "q": "What did we look at product metrics in before PostHog?",
+   "namespace": "atlas",
+   "expected": [
+    "s12a"
+   ],
+   "kind": "past",
+   "scenario": "s12",
+   "current": [],
+   "old": []
+  },
+  {
+   "id": "s12-other",
+   "q": "How should analytics events be named?",
+   "namespace": "atlas",
+   "expected": [
+    "A11"
+   ],
+   "kind": "other",
+   "scenario": "s12",
+   "current": [],
+   "old": []
+  },
+  {
+   "id": "s14-now1",
+   "q": "What runs background jobs in pantry?",
+   "namespace": "pantry",
+   "expected": [
+    "s14b"
+   ],
+   "kind": "now",
+   "scenario": "s14",
+   "current": [
+    "s14b"
+   ],
+   "old": [
+    "s14a"
+   ]
+  },
+  {
+   "id": "s14-past",
+   "q": "What was the old job runner?",
+   "namespace": "pantry",
+   "expected": [
+    "s14a",
+    "s14b"
+   ],
+   "kind": "past",
+   "scenario": "s14",
+   "current": [
+    "s14b"
+   ],
+   "old": [
+    "s14a"
+   ]
+  },
+  {
+   "id": "s14-other",
+   "q": "Which service sends our transactional emails?",
+   "namespace": "pantry",
+   "expected": [
+    "P05"
+   ],
+   "kind": "other",
+   "scenario": "s14",
+   "current": [],
+   "old": []
+  },
+  {
+   "id": "s16-now1",
+   "q": "Who owns checkout?",
+   "namespace": "pantry",
+   "expected": [
+    "s16a"
+   ],
+   "kind": "now",
+   "scenario": "s16",
+   "current": [
+    "s16a"
+   ],
+   "old": [
+    "s16b"
+   ]
+  },
+  {
+   "id": "s16-now2",
+   "q": "who should I ask about a checkout bug",
+   "namespace": "pantry",
+   "expected": [
+    "s16a"
+   ],
+   "kind": "now",
+   "scenario": "s16",
+   "current": [
+    "s16a"
+   ],
+   "old": [
+    "s16b"
+   ]
+  },
+  {
+   "id": "s16-past",
+   "q": "Who used to own checkout?",
+   "namespace": "pantry",
+   "expected": [
+    "s16b"
+   ],
+   "kind": "past",
+   "scenario": "s16",
+   "current": [
+    "s16a"
+   ],
+   "old": [
+    "s16b"
+   ]
+  },
+  {
+   "id": "s16-other",
+   "q": "What's the free delivery threshold?",
+   "namespace": "pantry",
+   "expected": [
+    "P08"
+   ],
+   "kind": "other",
+   "scenario": "s16",
+   "current": [],
+   "old": []
+  },
+  {
+   "id": "s18-now1",
+   "q": "What port is the local Postgres on?",
+   "namespace": "pantry",
+   "expected": [
+    "s18a"
+   ],
+   "kind": "now",
+   "scenario": "s18",
+   "current": [
+    "s18a"
+   ],
+   "old": []
+  },
+  {
+   "id": "s18-past",
+   "q": "Which port did the Rails dev server use before?",
+   "namespace": "pantry",
+   "expected": [
+    "s18b"
+   ],
+   "kind": "past",
+   "scenario": "s18",
+   "current": [],
+   "old": []
+  },
+  {
+   "id": "s18-other",
+   "q": "How often do stock levels sync?",
+   "namespace": "pantry",
+   "expected": [
+    "P04"
+   ],
+   "kind": "other",
+   "scenario": "s18",
+   "current": [],
+   "old": []
+  },
+  {
+   "id": "s20-now1",
+   "q": "What web framework does kiln use?",
+   "namespace": "kiln",
+   "expected": [
+    "s20b"
+   ],
+   "kind": "now",
+   "scenario": "s20",
+   "current": [
+    "s20b"
+   ],
+   "old": [
+    "s20a"
+   ]
+  },
+  {
+   "id": "s20-past",
+   "q": "What was kiln-server built on before axum?",
+   "namespace": "kiln",
+   "expected": [
+    "s20a",
+    "s20b"
+   ],
+   "kind": "past",
+   "scenario": "s20",
+   "current": [
+    "s20b"
+   ],
+   "old": [
+    "s20a"
+   ]
+  },
+  {
+   "id": "s20-other",
+   "q": "What does the kiln CLI use for argument parsing?",
+   "namespace": "kiln",
+   "expected": [
+    "K04"
+   ],
+   "kind": "other",
+   "scenario": "s20",
+   "current": [],
+   "old": []
+  },
+  {
+   "id": "s22-now1",
+   "q": "Where are build artifacts stored?",
+   "namespace": "kiln",
+   "expected": [
+    "s22b"
+   ],
+   "kind": "now",
+   "scenario": "s22",
+   "current": [
+    "s22b"
+   ],
+   "old": [
+    "s22a"
+   ]
+  },
+  {
+   "id": "s22-past",
+   "q": "where did artifacts go before R2?",
+   "namespace": "kiln",
+   "expected": [
+    "s22a"
+   ],
+   "kind": "past",
+   "scenario": "s22",
+   "current": [
+    "s22b"
+   ],
+   "old": [
+    "s22a"
+   ]
+  },
+  {
+   "id": "s22-other",
+   "q": "Which platforms do we ship binaries for?",
+   "namespace": "kiln",
+   "expected": [
+    "K06"
+   ],
+   "kind": "other",
+   "scenario": "s22",
+   "current": [],
+   "old": []
+  },
+  {
+   "id": "s24-now1",
+   "q": "What format do kiln release tags use?",
+   "namespace": "kiln",
+   "expected": [
+    "s24b"
+   ],
+   "kind": "now",
+   "scenario": "s24",
+   "current": [
+    "s24b"
+   ],
+   "old": []
+  },
+  {
+   "id": "s24-past",
+   "q": "How were releases tagged before cargo-release?",
+   "namespace": "kiln",
+   "expected": [
+    "s24a"
+   ],
+   "kind": "past",
+   "scenario": "s24",
+   "current": [],
+   "old": []
+  },
+  {
+   "id": "s24-other",
+   "q": "What's kiln's license?",
+   "namespace": "kiln",
+   "expected": [
+    "K05"
+   ],
+   "kind": "other",
+   "scenario": "s24",
+   "current": [],
+   "old": []
+  },
+  {
+   "id": "s26-now1",
+   "q": "Where do I live?",
+   "namespace": "global",
+   "expected": [
+    "s26b"
+   ],
+   "kind": "now",
+   "scenario": "s26",
+   "current": [
+    "s26b"
+   ],
+   "old": [
+    "s26a"
+   ]
+  },
+  {
+   "id": "s26-past",
+   "q": "Which city did I live in before London?",
+   "namespace": "global",
+   "expected": [
+    "s26a",
+    "s26b"
+   ],
+   "kind": "past",
+   "scenario": "s26",
+   "current": [
+    "s26b"
+   ],
+   "old": [
+    "s26a"
+   ]
+  },
+  {
+   "id": "s26-other",
+   "q": "What's my time zone?",
+   "namespace": "global",
+   "expected": [
+    "G06"
+   ],
+   "kind": "other",
+   "scenario": "s26",
+   "current": [],
+   "old": []
+  },
+  {
+   "id": "s28-now1",
+   "q": "What car have I got?",
+   "namespace": "global",
+   "expected": [
+    "s28b"
+   ],
+   "kind": "now",
+   "scenario": "s28",
+   "current": [
+    "s28b"
+   ],
+   "old": [
+    "s28a"
+   ]
+  },
+  {
+   "id": "s28-past",
+   "q": "What did I drive before the Tesla?",
+   "namespace": "global",
+   "expected": [
+    "s28a",
+    "s28b"
+   ],
+   "kind": "past",
+   "scenario": "s28",
+   "current": [
+    "s28b"
+   ],
+   "old": [
+    "s28a"
+   ]
+  },
+  {
+   "id": "s28-other",
+   "q": "What am I allergic to?",
+   "namespace": "global",
+   "expected": [
+    "G03"
+   ],
+   "kind": "other",
+   "scenario": "s28",
+   "current": [],
+   "old": []
+  },
+  {
+   "id": "s30-now1",
+   "q": "Which gym do I go to?",
+   "namespace": "global",
+   "expected": [
+    "s30a"
+   ],
+   "kind": "now",
+   "scenario": "s30",
+   "current": [
+    "s30a"
+   ],
+   "old": [
+    "s30b"
+   ]
+  },
+  {
+   "id": "s30-past",
+   "q": "Where did I train before Third Space?",
+   "namespace": "global",
+   "expected": [
+    "s30a",
+    "s30b"
+   ],
+   "kind": "past",
+   "scenario": "s30",
+   "current": [
+    "s30a"
+   ],
+   "old": [
+    "s30b"
+   ]
+  },
+  {
+   "id": "s30-other",
+   "q": "What size shoes do I wear?",
+   "namespace": "global",
+   "expected": [
+    "G13"
+   ],
+   "kind": "other",
+   "scenario": "s30",
+   "current": [],
+   "old": []
+  },
+  {
+   "id": "s32-now1",
+   "q": "What does my partner do for work?",
+   "namespace": "global",
+   "expected": [
+    "s32a"
+   ],
+   "kind": "now",
+   "scenario": "s32",
+   "current": [
+    "s32a"
+   ],
+   "old": [
+    "s32b"
+   ]
+  },
+  {
+   "id": "s32-past",
+   "q": "Where did Sam work before teaching?",
+   "namespace": "global",
+   "expected": [
+    "s32a",
+    "s32b"
+   ],
+   "kind": "past",
+   "scenario": "s32",
+   "current": [
+    "s32a"
+   ],
+   "old": [
+    "s32b"
+   ]
+  },
+  {
+   "id": "s32-other",
+   "q": "When is Sam's birthday?",
+   "namespace": "global",
+   "expected": [
+    "G02"
+   ],
+   "kind": "other",
+   "scenario": "s32",
+   "current": [],
+   "old": []
+  },
+  {
+   "id": "s34-now1",
+   "q": "Which bank is my main account with?",
+   "namespace": "global",
+   "expected": [
+    "s34b"
+   ],
+   "kind": "now",
+   "scenario": "s34",
+   "current": [
+    "s34b"
+   ],
+   "old": [
+    "s34a"
+   ]
+  },
+  {
+   "id": "s34-past",
+   "q": "Which bank was I with previously?",
+   "namespace": "global",
+   "expected": [
+    "s34a",
+    "s34b"
+   ],
+   "kind": "past",
+   "scenario": "s34",
+   "current": [
+    "s34b"
+   ],
+   "old": [
+    "s34a"
+   ]
+  },
+  {
+   "id": "s34-other",
+   "q": "When does my passport expire?",
+   "namespace": "global",
+   "expected": [
+    "G05"
+   ],
+   "kind": "other",
+   "scenario": "s34",
+   "current": [],
+   "old": []
+  },
+  {
+   "id": "s36-now1",
+   "q": "What do I drink in the morning?",
+   "namespace": "global",
+   "expected": [
+    "s36a"
+   ],
+   "kind": "now",
+   "scenario": "s36",
+   "current": [
+    "s36a"
+   ],
+   "old": [
+    "s36b"
+   ]
+  },
+  {
+   "id": "s36-past",
+   "q": "What was my usual coffee order?",
+   "namespace": "global",
+   "expected": [
+    "s36b"
+   ],
+   "kind": "past",
+   "scenario": "s36",
+   "current": [
+    "s36a"
+   ],
+   "old": [
+    "s36b"
+   ]
+  },
+  {
+   "id": "s36-other",
+   "q": "What language am I learning?",
+   "namespace": "global",
+   "expected": [
+    "G15"
+   ],
+   "kind": "other",
+   "scenario": "s36",
+   "current": [],
+   "old": []
+  },
+  {
+   "id": "s38-now1",
+   "q": "What have I got on Wednesday evenings?",
+   "namespace": "global",
+   "expected": [
+    "s38b"
+   ],
+   "kind": "now",
+   "scenario": "s38",
+   "current": [
+    "s38b"
+   ],
+   "old": []
+  },
+  {
+   "id": "s38-past",
+   "q": "Which sport did I give up?",
+   "namespace": "global",
+   "expected": [
+    "s38a"
+   ],
+   "kind": "past",
+   "scenario": "s38",
+   "current": [],
+   "old": [
+    "s38a"
+   ]
+  },
+  {
+   "id": "s38-other",
+   "q": "Which football team do I support?",
+   "namespace": "global",
+   "expected": [
+    "G09"
+   ],
+   "kind": "other",
+   "scenario": "s38",
+   "current": [],
+   "old": []
+  },
+  {
+   "id": "off-01",
+   "q": "What's the capital of Australia?",
+   "namespace": "global",
+   "expected": [],
+   "kind": "offtopic",
+   "scenario": null,
+   "current": [],
+   "old": []
+  },
+  {
+   "id": "off-02",
+   "q": "Explain how quicksort works.",
+   "namespace": "ledger",
+   "expected": [],
+   "kind": "offtopic",
+   "scenario": null,
+   "current": [],
+   "old": []
+  },
+  {
+   "id": "off-03",
+   "q": "How many moons does Mars have?",
+   "namespace": "atlas",
+   "expected": [],
+   "kind": "offtopic",
+   "scenario": null,
+   "current": [],
+   "old": []
+  },
+  {
+   "id": "off-04",
+   "q": "Who wrote Pride and Prejudice?",
+   "namespace": "global",
+   "expected": [],
+   "kind": "offtopic",
+   "scenario": null,
+   "current": [],
+   "old": []
+  },
+  {
+   "id": "off-05",
+   "q": "What is a monad?",
+   "namespace": "kiln",
+   "expected": [],
+   "kind": "offtopic",
+   "scenario": null,
+   "current": [],
+   "old": []
+  }
+ ]
+}

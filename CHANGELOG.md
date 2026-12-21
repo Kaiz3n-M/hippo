@@ -18,6 +18,34 @@
   memories went from about 230 ms to 150 ms.
 - Timings are from an Apple M3 Pro shared with other jobs (load average
   11-25); see [benchmarks](docs/benchmarks.md#latency).
+- **The current value first, for a fact that changed.** With "We moved
+  staging from Heroku to Fly.io in March" and "Staging used to run on
+  Heroku" both saved, `recall("where does staging run now?")` listed the
+  old fact first, and the prompt hook injected it alone. For a question
+  about what holds now, hippo now reads changes ("moved / switched /
+  migrated from A to B", "replaced A with B", "dropped A in favour of B",
+  "B instead of A", "no longer uses A") and memories only about the past
+  ("used to", "previously", "deprecated") in the reply: a change goes before
+  the memory it makes old, brought in from the reranked candidates if the
+  reply lacked it, and the old memory is marked `(superseded by #N)` when
+  both are shown. Questions about the past ("what did we use before
+  pnpm?") keep their order, nothing is superseded in the database, and
+  whether to answer is unchanged. Only notes (up to 30 words) are read
+  this way, not chat turns. Fixed patterns, no model
+  (`src/change.rs`); see [how it works](docs/how-it-works.md#facts-that-changed).
+  On the held-out half of the new `eval/updates` set, the first memory
+  states the current value for 10 of 24 questions about now instead of 6
+  (prompt hook the same), and an old-only memory comes above every current
+  one in 10 replies instead of 16; questions about the past, unrelated and
+  off-topic questions are unchanged. On every other set (our three
+  datasets, the fresh set, counting and agentic prompts, LoCoMo,
+  LongMemEval) delivered and silence are the same, and the prompt hook
+  injects exactly what it did. See
+  [benchmarks](docs/benchmarks.md#facts-that-changed).
+- `eval/updates/`: 40 scenarios of facts that changed (26 coding, 14
+  personal, 6 of them look-alikes that are not updates), with present,
+  past and unrelated questions, split into dev and test halves;
+  `run.py` measures the first memory of `recall` and of the prompt hook.
 
 ## 0.9.0
 

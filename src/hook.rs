@@ -234,7 +234,7 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool) -> Resu
         let cap = if many { MANY_CHARS } else { RECALL_CHARS };
         let fresh = |id: i64| saved.iter().chain(&temporary).any(|(s, _)| *s == id);
         let shown: Vec<&Memory> = hits.iter().map(|h| &h.memory).filter(|m| !fresh(m.id)).collect();
-        let notes = notes(engine, &shown);
+        let notes = crate::mcp::reply_notes(engine, &shown);
         let mut body = String::new();
         for l in shown.into_iter().filter_map(|m| note(m, &notes)) {
             if body.len() + l.len() > cap {

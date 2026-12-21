@@ -20,6 +20,7 @@ with identical results.
   - [A fuller reply by default](#a-fuller-reply-by-default)
 - [LoCoMo](#locomo)
 - [Questions that name a category, not the tool](#questions-that-name-a-category-not-the-tool)
+- [Facts that changed](#facts-that-changed)
 - [Coding-agent outcomes](#coding-agent-outcomes)
 - [Model mode](#model-mode)
 - [Latency](#latency)
@@ -789,6 +790,70 @@ rewritten one takes them to 85% and 51%, with off-topic silence unchanged at
 unchanged; LongMemEval with its 30 abstention questions delivers 429 of 470
 against 430. Chat history is mostly not about software tools, and only 1 to
 4% of its messages get a hint.
+
+## Facts that changed
+
+`eval/updates/` holds 40 scenarios of a fact that changed, saved the same
+day with no key linking old and new (see
+[how-it-works.md](how-it-works.md#facts-that-changed)): 26 coding (a package
+manager, CI, hosting, a database, an auth provider, a port, a default
+branch…) and 14 personal (city, job, car, phone, diet…), with about 60
+unrelated memories around them in four projects and `global`. Six are
+look-alikes that are not updates ("We use Redis for caching" beside "We
+used to use Redis for the job queue; now jobs go through Postgres"). Each
+has one or two questions about now, one about the past and one about an
+unrelated memory, plus 10 off-topic questions. An agent that never saw
+hippo's code wrote it before any of this was built. Even-numbered
+scenarios (dev) were used to build the rules; the odd ones (test) were run
+once, at the end.
+
+`python3 eval/updates/run.py BIN dev|test` counts, per kind, questions
+whose **first** memory is an expected one (for "now", one that states the
+current value), whose reply shows an old-only memory above every current
+one, and the old memories shown beside a current one that are marked.
+
+| | recall: now first | old above current | old marked | past first | other first | hook: now first | hook: past first |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| dev, 0.9.0 | 11 of 24 | 10 | 0 of 13 | 15 of 20 | 20 of 20 | 11 | 15 |
+| dev, now | **17** | **4** | 7 of 14 | 15 | 20 | **17** | 15 |
+| **test, 0.9.0** | 6 of 24 | 16 | 0 of 16 | 15 of 20 | 19 of 20 | 6 | 14 |
+| **test, now** | **10** | **10** | 3 of 16 | 15 | 19 | **10** | 14 |
+
+Off-topic silence is 5 of 5 on both halves, before and after; 2 "now"
+questions on each half get `no memory` either way. The test half shows
+what fixed patterns cannot reach: a new value stated with no change in it
+("CI runs on GitHub Actions since June" beside "CI runs on Jenkins"), an old
+one marked another way ("User's old phone was an iPhone 12", "Default branch
+was `master` until the rename"), and a change the reranker didn't read
+for the question ("Metrics endpoint port changed from 9100 to 9464" for
+"where should Prometheus scrape kiln?").
+
+**Nothing else moves.** Whether to answer is untouched, and on agent-written
+facts that are not updates the replies are the same:
+
+| set | replies changed: `recall` / `recall(k: 10)` | delivered | off-topic / near-miss silent |
+|---|---|---|---|
+| `eval/dataset.json`, all 368 | 0 / 0 of 368 | 227 of 265, the same | 93% / 58%, the same |
+| `eval/dataset.json`, test half (`--sweep`) | | answered 83%, the same | 93% / 51%, the same |
+| `eval/heldout_dataset.json` | 0 / 0 of 205 | 94 of 135, the same | 100% / 54% |
+| `eval/dev_dataset.json` | 0 / 0 of 200 | 127 of 150, the same | 100% / 52% |
+| `eval/fresh/test.json` | 0 / 0 of 66 | 37 of 39, the same | 100% / 62% |
+| `eval/counting` (42 prompts) | 0 / 0, prompt hook 0 | | |
+| `eval/agentic` (48 user turns replayed through the prompt hook) | prompt hook 0 | | |
+| LoCoMo (1,982) | 39 / 38 of 1,982, 2 old memories marked; first memory is evidence for 770, the same | 1,235 of 1,536, the same | |
+| LongMemEval_S (419, user turns) | 6 / 8 of 419 | 402 of 419, the same | |
+
+`hippo stack-eval eval/manifests` prints the same tables. On LongMemEval
+the reordered replies gain and lose nothing: every evidence message is
+delivered for 367 of 419 questions before and after (knowledge-update 69 of
+72, temporal-reasoning 107 of 127), and the first memory is evidence for
+278 before and after (knowledge-update 51, temporal 73); with `k: 10`, 374
+and 268. Since retrieval order changed on 6 of 419 questions and in no
+measured way, the QA pilot was not run. Recall time: the rules read the
+memories of the reply and the reranked candidates, which are already in
+memory, in about 0.6 ms for a reply of 10 picked from 80 (release build,
+on the same busy machine), against a `recall` p50 of about 37 ms on short
+facts. The prompt hook reads its 3 memories and about 20 candidates.
 
 ## Coding-agent outcomes
 

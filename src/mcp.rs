@@ -143,6 +143,20 @@ pub fn notes(e: &Engine, mems: &[&Memory]) -> HashMap<i64, String> {
     out
 }
 
+/// `notes` for the memories of one reply, plus "superseded by #12" on a
+/// memory another one shown beside it says has changed (`change::older`).
+pub fn reply_notes(e: &Engine, mems: &[&Memory]) -> HashMap<i64, String> {
+    let mut out = notes(e, mems);
+    let facts: Vec<crate::change::Facts> = mems.iter().map(|m| crate::change::Facts::of(m)).collect();
+    for (m, f) in mems.iter().zip(&facts) {
+        if let Some((n, _)) = mems.iter().zip(&facts).find(|(_, g)| crate::change::older_f(f, g)) {
+            let s = format!("superseded by #{}", n.id);
+            out.entry(m.id).and_modify(|x| *x = format!("{x}; {s}")).or_insert(s);
+        }
+    }
+    out
+}
+
 /// "this session only", "until 2026-12-26".
 pub fn expiry_note(x: &Expiry) -> String {
     match (&x.session, x.at) {
@@ -201,7 +215,7 @@ pub fn answer(
     let hits =
         if k.is_some() { e.recall_wide(nss, query, POOL * n)? } else { e.recall_many(nss, query, POOL * n)? };
     let budget = budget.unwrap_or(if k.is_some() { 400 * n } else { MANY_BUDGET });
-    let notes = notes(e, &hits.iter().map(|h| &h.memory).collect::<Vec<_>>());
+    let notes = reply_notes(e, &hits.iter().map(|h| &h.memory).collect::<Vec<_>>());
     Ok((pick(hits, n, budget, &notes), budget))
 }
 
@@ -466,7 +480,7 @@ impl Hippo {
             e = self.engine.lock().map_err(err)?;
         }
         let (hits, budget) = answer(&mut e, &nss, &a.query, a.k, a.budget).map_err(err)?;
-        let notes = notes(&e, &hits.iter().map(|h| &h.memory).collect::<Vec<_>>());
+        let notes = reply_notes(&e, &hits.iter().map(|h| &h.memory).collect::<Vec<_>>());
         ok(render_hits(&hits, budget, &notes))
     }
 

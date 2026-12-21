@@ -2,6 +2,7 @@ mod asked;
 mod bench;
 mod brief;
 mod capture;
+mod change;
 mod embed;
 mod engine;
 mod glossary;
@@ -861,7 +862,7 @@ async fn main() -> Result<()> {
             if hits.is_empty() {
                 println!("no memory");
             }
-            let notes = mcp::notes(&engine, &hits.iter().map(|h| &h.memory).collect::<Vec<_>>());
+            let notes = mcp::reply_notes(&engine, &hits.iter().map(|h| &h.memory).collect::<Vec<_>>());
             for h in hits {
                 if scores {
                     println!("{:.3}  {}", h.score, mcp::line_noted(&h.memory, &notes));

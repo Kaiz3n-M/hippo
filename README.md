@@ -143,7 +143,10 @@ models that score text and never generate any: a static embedding model and a
 **Facts that change.** A memory stored under a key, such as `user.city`,
 replaces the previous value under that key. The old one is kept as history but
 no longer returned. When two results say nearly the same thing, the newer one
-comes first.
+comes first. Without a key, a change ("we moved staging from Heroku to
+Fly.io") goes before the memory it makes old ("staging used to run on
+Heroku") for a question about now, and the old one is marked `(superseded by
+#N)` when both are shown.
 
 **See and fix what it remembers.** `hippo ui --open` opens a local page to
 search, edit and delete memories. Type a question and it shows what the agent

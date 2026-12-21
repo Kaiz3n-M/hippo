@@ -17,7 +17,8 @@ recall(query)                   ▼
                   (with --name-check, also when the question names something
                   no candidate mentions)
   5. reply:       the best memory, plus up to 9 others about the question;
-                  near-duplicates newest first; compact lines under a token
+                  near-duplicates newest first, and for a question about now,
+                  a change before what it made old; compact lines under a token
                   budget (the prompt hook: up to 3, or 8 for a count)
 ```
 
@@ -56,6 +57,48 @@ the database as history but no longer returned. `forget(key=...)` removes a key
 with its history. Exact restatements of an existing memory are not stored
 twice, and `remember` replies with any near-duplicates so the agent can pass
 `replaces` instead.
+
+## Facts that changed
+
+Most changes are not saved under a key. An agent writes "We moved staging
+from Heroku to Fly.io in March", and later, the same day, "Staging used to
+run on Heroku". Asked "where does staging run now?", the reranker reads the
+second as the better match (it says *run*), and the prompt hook injected the
+stale fact alone. So for a question about what holds now, hippo reads two
+things in the memories of the reply (fixed patterns, `src/change.rs`):
+
+- a **change**: "moved / switched / migrated … from A to B", "replaced A
+  with B", "A was replaced by B", "dropped A in favour of B", "B instead of
+  A", "A → B", "no longer uses A", "now uses B";
+- a memory **only about the past**: "used to", "previously", "formerly",
+  "no longer", "deprecated", "not … anymore", "was … until", with no "now",
+  "instead" or change in it.
+
+Only notes are read this way, memories of at most 30 words: a chat turn
+says "I used to", "now" and "got used to" in passing.
+
+A memory is **older** than a change when it holds every word of the old
+value and none of the new one, shares a word of the subject with it (or both
+values are tools of one kind, npm and pnpm), and was not saved on a later
+day; or when it speaks only of the past and shares two words with the
+change. Then:
+
+- **Order.** The change goes before the older memory, brought in from the
+  reranked candidates if the reply lacked it (the prompt hook's three
+  included). A memory only about the past also goes below the next one when
+  that one shares two words with it and doesn't speak of the past. Nothing
+  else moves. A memory brought up takes the place and the score of the one
+  it goes before, so a reply that has to leave memories out keeps it.
+- **Mark.** When both are shown, the older one says so: `#2 Staging used to
+  run on Heroku (2026-12-20) (superseded by #1)`. This holds for every
+  question, since it is true either way.
+
+A question about the past ("where did staging run before Fly?", "what did
+we use before pnpm?", "do we still use Jenkins?", "when did we switch?")
+keeps the reranker's order, as does one with a time phrase. Nothing is
+superseded in the database: the old memory stays recallable. Whether to
+answer at all is untouched: the threshold still decides on the best match
+alone.
 
 ## Memories that name code
 
@@ -1023,6 +1066,40 @@ test half of our dataset, measured with the version named; they are not
 directly comparable with today's 83%, because the defaults and the bench (which
 now searches project and global memory together, as the agent does) have
 changed since.
+
+Measured while building [facts that changed](#facts-that-changed), on the
+dev half of `eval/updates` (questions about now whose first memory states
+the current value: 11 of 24 before, 17 shipped), LoCoMo and LongMemEval_S
+(see [benchmarks](benchmarks.md#facts-that-changed)):
+- **Reordering the whole reply**: a memory only about the past moved below
+  any later memory sharing two words with it, wherever that one stood, and
+  scores dealt out again in the new order; "old" ("my old phone") as a
+  past marker. The same 17 on dev, but LoCoMo delivered 1,230 of 1,536
+  instead of 1,235, and on LongMemEval 24 of 419 default replies showed
+  other memories, with no evidence gained and one first place lost.
+  Shipped: a change from a value the memory holds may come from anywhere
+  among the reranked candidates; anything weaker only swaps with the next
+  memory.
+- **Reading memories of any length**: delivered stayed at 1,235 on
+  LoCoMo, but 117 of 1,982 replies were reordered and the first memory was
+  evidence for 762 questions instead of 770. Chat turns read as changes:
+  "the *sunset* painting", "went to a fair to show *off* my studio", "it
+  took her a few days to get *used to* the other dogs, but *now*…", "a nice
+  *change from* the rush". With those four fixed, still at any length:
+  1,234 delivered and 769 first. Shipped: notes of at most 30 words.
+- **A change that names nothing but its values** ("User moved from Milan to
+  London in 2023") taken to be about any memory holding the old value: 18
+  instead of 17 on dev, but "User supports AC Milan" became older than the
+  move.
+- **Superseding at save time** (a change retiring an older memory that
+  holds its old value, without a key) was not built. A superseded memory is
+  no longer recalled, so "where did staging run before Fly?" would lose its
+  answer; and on dev, every pair the rule links had the change among the
+  reranked candidates already, where reading it at recall time finds it.
+  The questions still missed have no such pair: a new value stated with no
+  change in it ("We're on pnpm now" beside "atlas uses npm"), or a change
+  that shares no words with the old fact ("Sam left the hospital and now
+  teaches biology" beside "Sam is a nurse at St Thomas'").
 
 Measured while building [model mode](#model-mode-opt-in), on the 50-question
 LongMemEval_S QA pilot (see [benchmarks](benchmarks.md#model-mode)):

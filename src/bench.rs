@@ -1117,6 +1117,16 @@ fn dump(
             let shown = shown_count(&hits, budget, &reply);
             let hit_ids: Vec<&str> =
                 hits.iter().take(shown).filter_map(|h| by_engine_id.get(&h.memory.id).copied()).collect();
+            // Memories the reply marks "superseded by" another one it shows.
+            let mems: Vec<&crate::engine::Memory> = hits.iter().take(shown).map(|h| &h.memory).collect();
+            let marked: serde_json::Map<String, serde_json::Value> = mems
+                .iter()
+                .filter_map(|m| {
+                    let n = mems.iter().find(|n| crate::change::older(m, n))?;
+                    Some((by_engine_id.get(&m.id)?.to_string(), by_engine_id.get(&n.id)?.to_string().into()))
+                })
+                .collect();
+            row.insert(format!("{name}_marked"), marked.into());
             row.insert(
                 name.into(),
                 serde_json::json!({ "reply": reply, "ids": hit_ids, "tokens": approx_tokens(&reply) }),

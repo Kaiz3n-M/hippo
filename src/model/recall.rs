@@ -8,7 +8,7 @@
 
 use super::{Config, Stage, fenced, json_object};
 use crate::engine::{Engine, Hit, Params};
-use crate::mcp::{MANY_BUDGET, MANY_K, date, notes, pack, render_hits};
+use crate::mcp::{MANY_BUDGET, MANY_K, date, pack, render_hits, reply_notes};
 use anyhow::{Context, Result, bail};
 use std::collections::HashSet;
 use std::time::Instant;
@@ -121,7 +121,7 @@ impl Pending {
         if hits.is_empty() {
             return "no memory".into();
         }
-        let notes = notes(e, &hits.iter().map(|h| &h.memory).collect::<Vec<_>>());
+        let notes = reply_notes(e, &hits.iter().map(|h| &h.memory).collect::<Vec<_>>());
         render_hits(&hits, budget, &notes)
     }
 
@@ -133,7 +133,7 @@ impl Pending {
         if hits.is_empty() || (!c.answerable && (strict || self.cpu_silent)) {
             return (vec![], budget);
         }
-        let notes = notes(e, &hits.iter().map(|h| &h.memory).collect::<Vec<_>>());
+        let notes = reply_notes(e, &hits.iter().map(|h| &h.memory).collect::<Vec<_>>());
         (pack(hits, budget, &notes), budget)
     }
 

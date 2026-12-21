@@ -3,6 +3,7 @@
 //! threshold so unknown questions come back empty instead of noisy.
 
 use crate::asked;
+use crate::change;
 use crate::embed::{self, Embedder};
 use crate::glossary;
 use crate::rerank::Reranker;
@@ -65,6 +66,9 @@ pub struct Params {
     /// Read relative time in questions ("last week") as a window on when
     /// memories were saved. Benchmarks without real timestamps turn it off.
     pub time_aware: bool,
+    /// For a question about what holds now, put a memory that states a
+    /// change before the older memories it makes old (`change`).
+    pub current_first: bool,
     /// "Now" for reading relative time; the system clock when None.
     /// Benchmarks set it to each question's date.
     pub clock: Option<i64>,
@@ -109,6 +113,7 @@ impl Default for Params {
             wide_min_lex: 0.15,
             similar: 2.0,
             time_aware: true,
+            current_first: true,
             clock: None,
             skip_rerank_below: 0.72,
             glossary: true,
@@ -1751,7 +1756,12 @@ impl Engine {
         // window loses answers that were said earlier than the question
         // implies; see benchmarks.md), and the window and events reorder.
         let (cands, hints) = self.search(nss, query)?;
-        let mut hits = self.select(cands, &hints, k, spread)?;
+        // A question about what holds now puts the memory that says so first.
+        let now = self.params.current_first
+            && hints.window.is_none()
+            && hints.events.is_empty()
+            && !change::asks_past(query);
+        let mut hits = self.select(cands, &hints, k, spread, now)?;
         if let Some(w) = hints.window {
             hits.sort_by_key(|h| !w.contains(h.memory.created_at));
         }
@@ -1817,10 +1827,26 @@ impl Engine {
 
     /// Threshold, `spread` and k over scored candidates; newer near-duplicates
     /// first.
-    fn select(&self, cands: Vec<Candidate>, hints: &TimeHints, k: usize, spread: Spread) -> Result<Vec<Hit>> {
+    fn select(
+        &self,
+        cands: Vec<Candidate>,
+        hints: &TimeHints,
+        k: usize,
+        spread: Spread,
+        now: bool,
+    ) -> Result<Vec<Hit>> {
         let p = self.params;
         let scorer = self.scorer();
         let ranked = ranked_with(&p, scorer, hints, &cands);
+        // Candidates a newer statement of the reply's facts may come from:
+        // those the scorer read in full, best first.
+        let pool: Vec<i64> = ranked
+            .iter()
+            .filter(|_| now)
+            .filter(|(s, c)| s.is_finite() && (scorer != Scorer::Rerank || c.rr.is_some()))
+            .filter(|(_, c)| related(&p, scorer, c))
+            .map(|(_, c)| c.id)
+            .collect();
         let Some(&(top, _)) = ranked.first() else {
             return Ok(vec![]);
         };
@@ -1855,7 +1881,63 @@ impl Engine {
                 docs.insert(i, d);
             }
         }
+        if now {
+            self.current_first(&mut docs, &pool, k);
+        }
         Ok(docs.into_iter().map(|(score, d)| Hit { memory: d.mem.clone(), score }).collect())
+    }
+
+    /// For a question about what holds now: a memory the reply shows that a
+    /// change has made old ("staging used to run on Heroku", or "staging runs
+    /// on Heroku" beside "we moved staging from Heroku to Fly.io") gives its
+    /// place to the change, brought in from `pool` if the reply lacked it;
+    /// one that speaks only of the past goes below a memory on its subject
+    /// that doesn't, if it is the next one. A memory brought up takes the
+    /// place and the score of the one it goes before, so a reply that
+    /// chooses by score (`mcp::pick`) keeps it; nothing else moves.
+    fn current_first<'a>(&'a self, docs: &mut Vec<(f32, &'a Doc)>, pool: &[i64], k: usize) {
+        let mut facts: HashMap<i64, change::Facts> = HashMap::new();
+        for d in docs.iter().map(|d| d.1).chain(pool.iter().filter_map(|id| self.doc(*id))) {
+            facts.entry(d.mem.id).or_insert_with(|| change::Facts::of(&d.mem));
+        }
+        // Only a memory that states a change can make one in the pool old.
+        let changes: Vec<i64> = pool.iter().copied().filter(|id| facts[id].is_change()).collect();
+        let mut moved: HashSet<i64> = HashSet::new();
+        let mut i = 0;
+        while i < docs.len() {
+            let old = &facts[&docs[i].1.mem.id];
+            let free = |id: i64| !moved.contains(&id) && !docs[..i].iter().any(|d| d.1.mem.id == id);
+            // A change away from a value the memory holds comes from anywhere
+            // in the pool; anything weaker only swaps with the next memory.
+            let strong = changes.iter().copied().find(|id| free(*id) && change::replaces(old, &facts[id]));
+            let weak = || {
+                docs.get(i + 1)
+                    .map(|d| d.1.mem.id)
+                    .filter(|id| !moved.contains(id) && change::past_beside(old, &facts[id]))
+            };
+            if let Some(id) = strong.or_else(weak) {
+                let score = docs[i].0;
+                match docs.iter().position(|x| x.1.mem.id == id) {
+                    // Scores move with the places, so a reply choosing by
+                    // score keeps the memory brought up.
+                    Some(j) => {
+                        let scores: Vec<f32> = docs[i..=j].iter().map(|d| d.0).collect();
+                        let d = docs.remove(j);
+                        docs.insert(i, d);
+                        for (x, s) in docs[i..=j].iter_mut().zip(scores) {
+                            x.0 = s;
+                        }
+                    }
+                    None => match self.doc(id) {
+                        Some(d) => docs.insert(i, (score, d)),
+                        None => break,
+                    },
+                }
+                moved.insert(id);
+            }
+            i += 1;
+        }
+        docs.truncate(k);
     }
 
     pub fn remember(
@@ -3591,6 +3673,35 @@ mod tests {
         let hits = e.recall(&["d"], "atlas api port", 5).unwrap();
         assert_eq!(hits.len(), 2);
         assert_eq!(hits[0].memory.id, new.id);
+    }
+
+    #[test]
+    fn the_current_value_comes_first_for_a_question_about_now() {
+        let mut e = eng();
+        e.params.tau_lex = 0.0;
+        // So narrow that the move is not a close runner-up: it is brought in.
+        e.params.margin_lex = 0.01;
+        let moved =
+            e.remember("d", "We moved staging from Heroku to Fly.io in March", None, &[], None).unwrap();
+        let old = e.remember("d", "Staging used to run on Heroku", None, &[], None).unwrap();
+        let ids = |e: &mut Engine, q: &str| -> Vec<i64> {
+            e.recall(&["d"], q, 5).unwrap().iter().map(|h| h.memory.id).collect()
+        };
+        assert_eq!(ids(&mut e, "where does staging run now?"), vec![moved.id, old.id]);
+        assert_eq!(ids(&mut e, "where does staging run?")[0], moved.id);
+        // A question about the past keeps the reranker's order.
+        assert_eq!(ids(&mut e, "where did staging run before?")[0], old.id);
+        e.params.current_first = false;
+        assert_eq!(ids(&mut e, "where does staging run now?"), vec![old.id]);
+        // The reply marks the old memory.
+        e.params.current_first = true;
+        let hits = e.recall(&["d"], "where does staging run now?", 5).unwrap();
+        let notes = crate::mcp::reply_notes(&e, &hits.iter().map(|h| &h.memory).collect::<Vec<_>>());
+        assert_eq!(
+            notes.get(&old.id).map(String::as_str),
+            Some(format!("superseded by #{}", moved.id).as_str())
+        );
+        assert!(!notes.contains_key(&moved.id));
     }
 
     #[test]
