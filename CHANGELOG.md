@@ -2,6 +2,33 @@
 
 ## Unreleased
 
+- **A fuller `recall` reply by default.** `recall` without `k` now gives
+  every question the reply counting questions got: the best match and up to
+  9 other memories about the question (reranker score at least -10.5), in
+  up to 1,500 tokens, instead of up to 5 that score close to the best in
+  300. An agent calls `recall` when it needs to know, and the small reply
+  was often too little to answer from. Whether to answer at all is still
+  the threshold's call on the best match, so off-topic and near-miss
+  silence are unchanged on every dataset; on agent-written facts the reply
+  grows from 1.5 memories (about 32 tokens) to 3.9 (about 86). The prompt
+  hook keeps its 1,000 and 2,000-character replies, unchanged.
+- **Long memories give way past the best three.** Every long reply
+  (`recall` without `k`, or with `k`) picks from twice as many candidates as
+  it shows, reranked 60 deep, skips one that would overflow its budget for
+  shorter ones instead of ending there, and past its three best skips
+  memories longer than about 400 tokens. Agent-written facts are shorter
+  than that; in a chat history, a long turn ranked fourth or lower took the
+  room of several short ones that each held a piece of the answer.
+- On LongMemEval_S with every turn indexed, the default reply holds every
+  evidence turn for 85% of answerable questions instead of 62% (test half),
+  and QA accuracy goes from 66.2% (0.7.0) to 83.2% on all 500 questions, in
+  about 1,100 memory tokens instead of 680 (multi-session 60% → 73%,
+  preference 43% → 63%, knowledge-update 81% → 91%, temporal 56% → 81%).
+  `recall(k: 10)` goes from 83.6% to 86.6%, in about 1,550 tokens instead
+  of 2,920. LoCoMo delivers 1,235 of 1,536 answers instead of 1,084. A
+  default `recall` reranks 60 candidates instead of 20, as `recall(k: 10)`
+  already did. See
+  [benchmarks](docs/benchmarks.md#a-fuller-reply-by-default).
 - **The project's stack, from its manifests.** In a git repository the
   session-start hook (cached by the manifests' sizes and times) and `hippo
   scan` read package.json, lockfiles, pyproject.toml, requirements*.txt,
@@ -33,10 +60,10 @@
 - **Model mode, opt-in.** `HIPPO_MODE=model` (or `--mode model`) lets the
   MCP `recall` tool hand its top 30 candidates and the question to a model
   you choose. The model picks the memories that answer, best first, or
-  none (`no memory`). CPU mode stays the default, and its replies are
-  unchanged byte for byte (our four benchmark sets give identical output to
-  0.8.0). Providers: `claude-cli` (your Claude subscription through
-  `claude -p`, Haiku by default), `ollama` (local; nothing leaves the
+  none (`no memory`). CPU mode stays the default, and model mode changes
+  none of its replies (our four benchmark sets gave identical output to
+  0.8.0 before the fuller reply above). Providers: `claude-cli` (your
+  Claude subscription through `claude -p`, Haiku by default), `ollama` (local; nothing leaves the
   machine), `anthropic` and `openai-compatible` (API key from an environment
   variable). The provider, model, timeout, stages and a daily call cap
   (200 by default) are settings; `hippo stats` shows the calls made. Secrets
@@ -47,8 +74,9 @@
   error, timeout or reached cap gives the CPU reply.
   On LongMemEval_S end-to-end QA (all 500 questions, Haiku on hippo's side,
   same reader and judge), model `recall` without `k` answers 87.8% in about
-  450 tokens, against 67.0% for CPU `recall` and 84.4% for CPU
-  `recall(k: 10)` in about 2,900; preference questions go from 56.7% (CPU,
+  450 tokens, against 67.0% for 0.8.0's CPU `recall` and 84.4% for its
+  `recall(k: 10)` in about 2,900 (83.2% and 86.6% with the fuller replies
+  above, in about 1,100 and 1,550); preference questions go from 56.7% (CPU,
   `k: 10`) to 70.0%, knowledge updates from 91.0% to 97.4%. On our four
   datasets it delivers the answer for 97–100% of answerable questions
   (CPU: 69–95%) and is silent on more near misses, but on fewer off-topic

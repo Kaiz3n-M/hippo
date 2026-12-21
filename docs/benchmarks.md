@@ -17,6 +17,7 @@ with identical results.
   - [End-to-end QA accuracy](#end-to-end-qa-accuracy)
   - [Several memories: recall with k against BM25](#several-memories-recall-with-k-against-bm25)
   - [Only what is about the question](#only-what-is-about-the-question)
+  - [A fuller reply by default](#a-fuller-reply-by-default)
 - [LoCoMo](#locomo)
 - [Questions that name a category, not the tool](#questions-that-name-a-category-not-the-tool)
 - [Coding-agent outcomes](#coding-agent-outcomes)
@@ -32,8 +33,8 @@ with identical results.
 - **Answered**: the answer is in the top 3 results *and* the threshold let the
   question through. This is what `hippo bench` tunes and reports per kind.
 - **Delivered**: the answer is in what `recall` actually returns to the agent
-  (the best memory plus any runners-up close to it, usually 1 or 2 lines). This
-  is the figure an agent experiences. On our dataset the two are the same
+  (the best memory plus others about the question, about 4 short lines on
+  our dataset). This is the figure an agent experiences. On our dataset the two are the same
   (82%); on the public benchmarks only delivered is quoted.
 - **Off-topic**: a question unrelated to anything stored ("what's the capital
   of Australia?"). hippo should stay silent.
@@ -112,8 +113,9 @@ the test half was 8%, 27% and 35% in the first three rows (with 0.6.1's
 glossary).
 
 **All 368 questions, shipped defaults** (`hippo bench`): answered 85%,
-delivered 85% (225 of 265; 224 in 0.7.0), in 1.5 memories (about 32 tokens)
-per reply. Off-topic silent 93%, near-miss silent 58% (56% in 0.7.0, 14%
+delivered 86% (227 of 265; 225 in 0.8.0, 224 in 0.7.0), in 3.9 memories
+(about 86 tokens) per reply (1.5 and 32 in 0.8.0: see [a fuller reply by
+default](#a-fuller-reply-by-default)). Off-topic silent 93%, near-miss silent 58% (56% in 0.7.0, 14%
 without the attribute check), zero-overlap hit@3 52% (77% with abstention
 turned off). With
 0.6.1's glossary: answered 82%, delivered 82% (218), near-miss silent 55%,
@@ -219,8 +221,9 @@ saved with its session's date and each question is asked as of its own date.
 | baseline: sentence embeddings (potion-base-8M) | 0.613 | 0.919 | 0.950 | 0.678 | 0.814 | 0.742 |
 | baseline: BM25 | 0.609 | 0.888 | 0.933 | 0.675 | 0.800 | 0.729 |
 
-With its defaults, `recall` delivered the evidence for **91%** of these
-questions, counting only what fits the reply's token budget, and *every*
+With 0.8.0's defaults (before [a fuller reply by
+default](#a-fuller-reply-by-default), not re-run here), `recall` delivered
+the evidence for **91%** of these questions, counting only what fits the reply's token budget, and *every*
 evidence message for 73%, in 5.5 memories (about 470 tokens) per reply. The
 187 questions that count, total or list ("how many...", "how much... in
 total") now get up to 10 memories in up to 1,500 tokens (about 850 on
@@ -306,23 +309,47 @@ re-run are in [eval/qa/README.md](../eval/qa/README.md); the numbers are in
 
 | context given to the reader | accuracy | task-avg | memory tokens per question |
 |---|---:|---:|---:|
-| hippo 0.7.0, `recall` (no `k`) | **66.2%** | **66.5%** | ~680 |
-| hippo 0.7.0, `recall(k: 10)` | **83.6%** | **84.7%** | ~2,920 |
+| hippo unreleased, `recall` (no `k`) | **83.2%** | **83.4%** | ~1,100 |
+| hippo unreleased, `recall(k: 10)` | **86.6%** | **88.2%** | ~1,550 |
+| hippo unreleased, intermediate `recall` (5 memories in 300 tokens, filled; advice as a count) | 73.0% | 74.1% | ~670 |
+| hippo 0.7.0, `recall` (no `k`) | 66.2% | 66.5% | ~680 |
+| hippo 0.7.0, `recall(k: 10)` | 83.6% | 84.7% | ~2,920 |
 | hippo 0.6.0, `recall` (no `k`) | 66.6% | 66.7% | ~710 |
 | hippo 0.6.0, `recall(k: 10)` | 84.0% | 84.1% | ~2,910 |
 | baseline: BM25 top 10, same memories and format | 79.4% | 81.7% | ~3,000 |
 | hippo 0.5.1, `recall` (up to 5 memories, 300-token reply) | 54.2% | 57.7% | ~230 |
 | hippo 0.5.1, 10 memories | 80.8% | 81.8% | ~3,100 |
 
-| question type | n | 0.7.0 `recall` | 0.7.0 `recall(k: 10)` | 0.6.0 `recall` | 0.6.0 `recall(k: 10)` | BM25 top 10 | 0.5.1 `recall` | 0.5.1, 10 memories |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| single-session-user | 70 | 85.7% | 97.1% | 87.1% | 97.1% | 94.3% | 87.1% | 97.1% |
-| single-session-assistant | 56 | 73.2% | 96.4% | 71.4% | 96.4% | 94.6% | 69.6% | 92.9% |
-| single-session-preference | 30 | 43.3% | 70.0% | 43.3% | 63.3% | 70.0% | 40.0% | 63.3% |
-| multi-session | 133 | 60.2% | 69.9% | 61.7% | 72.9% | 60.9% | 31.6% | 66.2% |
-| knowledge-update | 78 | 80.8% | 91.0% | 82.1% | 92.3% | 92.3% | 71.8% | 92.3% |
-| temporal-reasoning | 133 | 55.6% | 83.5% | 54.9% | 82.7% | 78.2% | 45.9% | 78.9% |
-| of which abstention (`_abs`) | 30 | 93.3% | 90.0% | 86.7% | 90.0% | 90.0% | 96.7% | 93.3% |
+| question type | n | unreleased `recall` | unreleased `recall(k: 10)` | 0.7.0 `recall` | 0.7.0 `recall(k: 10)` | 0.6.0 `recall` | 0.6.0 `recall(k: 10)` | BM25 top 10 | 0.5.1 `recall` | 0.5.1, 10 memories |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| single-session-user | 70 | 97.1% | 95.7% | 85.7% | 97.1% | 87.1% | 97.1% | 94.3% | 87.1% | 97.1% |
+| single-session-assistant | 56 | 94.6% | 96.4% | 73.2% | 96.4% | 71.4% | 96.4% | 94.6% | 69.6% | 92.9% |
+| single-session-preference | 30 | 63.3% | 83.3% | 43.3% | 70.0% | 43.3% | 63.3% | 70.0% | 40.0% | 63.3% |
+| multi-session | 133 | 72.9% | 75.9% | 60.2% | 69.9% | 61.7% | 72.9% | 60.9% | 31.6% | 66.2% |
+| knowledge-update | 78 | 91.0% | 92.3% | 80.8% | 91.0% | 82.1% | 92.3% | 92.3% | 71.8% | 92.3% |
+| temporal-reasoning | 133 | 81.2% | 85.7% | 55.6% | 83.5% | 54.9% | 82.7% | 78.2% | 45.9% | 78.9% |
+| of which abstention (`_abs`) | 30 | 90.0% | 93.3% | 93.3% | 90.0% | 86.7% | 90.0% | 90.0% | 96.7% | 93.3% |
+
+**Unreleased** (after 0.8.0, December 2026; see [a fuller reply by
+default](#a-fuller-reply-by-default)): `recall` without `k` now gives every
+question the reply counting questions got (up to 10 memories about it, in
+1,500 tokens), and every long reply skips memories over about 400 tokens
+past its three best. The default reply gains 17 points over 0.7.0 (+85
+questions) in about 1.6 times the tokens, and is now within 3.4 points of
+`recall(k: 10)`; `recall(k: 10)` gains 3 points (+15) in about half the
+tokens. Multi-session questions gain 12.7 points at the default reply and 6
+at 10 memories, preference questions 20 and 13, knowledge-update 10 and 1,
+temporal reasoning 26 and 2. The rules were picked on the dev half of the
+retrieval dump, checked on the 50-question pilot, and then run once on all
+500; nothing was tuned on QA results. The intermediate row is an earlier
+build that kept the small default reply but filled its 300 tokens and gave
+requests for advice the long one: 73.0% in the same tokens as 0.7.0,
+superseded. Abstention holds (27 of 30 at the default reply, 28 at 10
+memories), and `no memory` came back for 6 answerable questions in both.
+Where the misses are now: at the default reply, 31 of 84 showed every
+evidence turn (17 of 169 on 0.7.0) and 30 some of it, 11 the evidence
+session but not the turn (60), 3 nothing from it (14); at 10 memories, 26
+of 67 showed every evidence turn, 22 some, 8 the session but not the turn.
 
 **Re-measured on 0.7.0** (December 2026): the two hippo rows were run again
 on all 500 questions with the same harness, data, reader, judge and
@@ -544,6 +571,70 @@ near-miss silence and delivered answers on our three datasets are the same as
 in 0.6.0 (the floor never touches the best match); on our dataset replies
 average 1.6 memories instead of 1.8.
 
+### A fuller reply by default
+
+`recall` without `k` now gives every question the reply counting questions
+got: the best match and up to 9 other memories about the question, in up
+to 1,500 tokens (see
+[how-it-works.md](how-it-works.md#a-fuller-reply-by-default)). Every long
+reply, `recall(k: 10)` included, picks from twice as many candidates as it
+shows (reranked 60 deep) and past its three best skips memories longer than
+about 400 tokens for shorter ones. The prompt hook keeps its 1,000 and
+2,000-character replies: what it injects is exactly what it injected before
+(100 of 100 prompts on `eval/dev_dataset.json`).
+
+On LongMemEval_S with every turn indexed, the share of answerable questions
+whose reply holds every evidence turn, test half (odd-numbered questions;
+the rules were picked on the even ones with `eval/longmemeval/replay.py
+--replies`, and the "now" columns are from the real `recall`):
+
+| question type | n | `recall`, 0.8.0 | **`recall`, now** | `recall(k: 10)`, 0.8.0 | **`recall(k: 10)`, now** |
+|---|---:|---:|---:|---:|---:|
+| multi-session | 60 | 0.567 | **0.817** | 0.767 | **0.833** |
+| single-session-preference | 15 | 0.333 | **0.667** | 0.467 | **0.667** |
+| knowledge-update | 36 | 0.750 | **0.861** | 0.889 | **0.917** |
+| temporal-reasoning | 64 | 0.500 | **0.828** | 0.812 | **0.844** |
+| single-session-user | 32 | 0.875 | **1.000** | 1.000 | 1.000 |
+| single-session-assistant | 28 | 0.714 | **0.893** | 0.929 | 0.929 |
+| **all answerable** | 235 | 0.621 | **0.851** | 0.830 | **0.872** |
+| dev half (even questions) | 235 | 0.591 | 0.851 | 0.826 | 0.864 |
+| tokens per reply, all 500 questions | | ~677 | ~1,105 | ~2,920 | **~1,560** |
+
+QA accuracy on all 500 questions goes from 66.2% (0.7.0) to **83.2%** at the
+default reply and from 83.6% to **86.6%** at 10 memories (see [End-to-end
+QA accuracy](#end-to-end-qa-accuracy)).
+
+On agent-written facts nothing that decides whether to answer changes: the
+threshold still looks at the best match alone. Off-topic and near-miss
+silence are the same on every set, and delivered falls on none:
+
+| set | delivered, 0.8.0 → now | memories per reply | tokens per reply | off-topic silent | near-miss silent |
+|---|---|---|---|---:|---:|
+| `eval/dataset.json`, all 368 | 225 → 227 of 265 | 1.5 → 3.9 | 32 → 86 | 93% | 58% |
+| `eval/dataset.json`, test half (`--sweep`) | answered 83%, the same | | | 93% | 51% |
+| `eval/heldout_dataset.json` | 93 → 94 of 135 | 1.1 → 1.9 | 25 → 42 | 100% | 54% |
+| `eval/dev_dataset.json` | 127 → 127 of 150 | 1.5 → 3.6 | 35 → 85 | 100% | 52% |
+| `eval/fresh/test.json` | 37 → 37 of 39 | 1.1 → 2.4 | 21 → 47 | 100% | 62% |
+| LoCoMo | 1,084 → 1,235 of 1,536 | 3.4 → 9.9 | 180 → 485 | | |
+
+On `eval/counting` (all counting prompts, which already got the long reply)
+`recall` shows what it did, the hook and `recall(k: 10)` exactly what they
+did. What it costs: an agent's `recall` without `k` reads about 50 more
+tokens on short facts and reranks 60 candidates instead of 20 (three times
+the cross-encoder's work), the cost `recall(k: 10)` already had. The prompt
+hook, which
+runs on every prompt, reranks 20 as before (p50 5.2 s and 5.3 s interleaved
+under that load, the same replies).
+
+An intermediate build kept the small default reply and fixed it instead:
+filling its 300 tokens past a memory that doesn't fit (instead of ending
+there), and giving requests for advice ("can you recommend…", "any tips
+for…") the long reply. It held every evidence turn for 0.685 of the test
+half in about 670 tokens and answered 73.0% of the 500; the long reply for
+everything holds it for 0.851 and answers 83.2%, for about 430 more tokens.
+Since an agent asks `recall` deliberately, that trade is the better one;
+the hook, which nobody asks, keeps the small reply.
+
 ### Questions about time
 
 LongMemEval has 127 temporal-reasoning questions (in the 419): "how many days
@@ -614,8 +705,10 @@ delivered 70%): LoCoMo's temporal questions ask *when* something happened
 time. The DRAGON comparison
 below was measured without it.
 
-With the shipped threshold, `recall` delivers evidence for **71%** of answerable
-questions, in about 170 tokens against about 25,000 to paste the conversation.
+With the shipped threshold, `recall` delivers evidence for **80%** of answerable
+questions (1,235 of 1,536), in about 485 tokens against about 25,000 to paste
+the conversation. Until 0.8.0, with the best match and close runners-up as the
+reply, it was 71% (1,084) in about 180 tokens.
 Median recall time is about 66 ms.
 
 LoCoMo also has 446 adversarial questions that swap the speaker ("what did

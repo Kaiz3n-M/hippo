@@ -244,10 +244,10 @@ an LLM's final answer, graded.
 
 | dataset | what it is | delivered | tokens per reply | recall p50 |
 |---|---|---:|---:|---:|
-| ours (`eval/dataset.json`) | 219 short developer facts, 368 questions | 85% | ~32 | ~34 ms |
-| [LongMemEval_S](https://github.com/xiaowu0162/LongMemEval) | ~245 chat messages per question, 419 questions | 91% | ~470 | ~93 ms |
-| [LoCoMo](https://github.com/snap-research/locomo) | 10 long two-person chats, 1,536 answerable questions | 71% | ~180 | ~66 ms |
-| LongMemEval_S, end-to-end QA | all 500 questions; Claude Haiku 5.5 answers, Claude Sonnet 5.5 grades | QA accuracy 66% (`recall`), 84% (`recall(k: 10)`; BM25 top 10: 79%) | ~680 / ~2,900 | – |
+| ours (`eval/dataset.json`) | 219 short developer facts, 368 questions | 86% | ~86 | ~34 ms |
+| [LongMemEval_S](https://github.com/xiaowu0162/LongMemEval) | ~245 chat messages per question, 419 questions | 91% (0.8.0's reply) | ~470 | ~93 ms |
+| [LoCoMo](https://github.com/snap-research/locomo) | 10 long two-person chats, 1,536 answerable questions | 80% | ~485 | ~66 ms |
+| LongMemEval_S, end-to-end QA | all 500 questions; Claude Haiku 5.5 answers, Claude Sonnet 5.5 grades | QA accuracy 83% (`recall`), 87% (`recall(k: 10)`; BM25 top 10: 79%) | ~1,100 / ~1,550 | – |
 
 - **Ours:** on the held-out half, hippo answers 82% of answerable questions,
   against 68% for BM25 keyword search and 64% for embeddings alone, while
@@ -262,13 +262,11 @@ an LLM's final answer, graded.
   above the paper's DRAGON retriever at k = 5, 10 and 25 (65.7 / 70.4 / 77.5
   against 56.7 / 66.2 / 76.7). On the strictest reading it is slightly below
   (65.3 against 66.2 at 10). Setups and data versions may differ.
-- **LongMemEval QA** (measured on 0.7.0): with 10 memories hippo answers
-  84% (83.6%), against 79% for BM25's top 10 in as many tokens; its reply
-  holds every evidence turn for 85% of questions (BM25: 72%). The default
-  reply (66%) is sized for an agent's prompt; counting and total questions
-  get up to 10 memories in it, those about the question. That is 2
-  questions fewer than 0.6.0 got right in each (66.6%, 84.0%), within
-  run-to-run noise; the attribute check silenced none of the 500.
+- **LongMemEval QA** (unreleased, after 0.8.0): the default `recall` reply,
+  up to 10 memories about the question, answers 83% (83.2%; 66.2% on 0.7.0,
+  whose reply was the best match and close runners-up in 300 tokens); with
+  10 memories asked for, 87% (86.6%; 83.6% on 0.7.0), against 79% for BM25's
+  top 10 in about twice the tokens. The prompt hook keeps its small replies.
   On a 50-question pilot, no memory scores 6% and the gold evidence 98%. Our
   reader and judge are not the GPT-4o of published results, so those numbers
   are not comparable; see

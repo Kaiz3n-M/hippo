@@ -19,8 +19,9 @@ on nearly all off-topic questions as shipped. **It loses on short developer
 facts to mcp-memory-service**, whose plain hybrid search ranks about as well
 as hippo on both of our sets (better at 5 and 10 on the held-out one, worse
 at 1), and which answers more of those questions, because hippo's threshold
-also silences some answerable ones. Its default reply is the shortest, and with it hippo's QA accuracy
-(62%) only ties mcp-memory-service's default five results.
+also silences some answerable ones. Its default reply was the shortest, and with it hippo's QA accuracy
+(62%) only tied mcp-memory-service's default five results; the fuller
+default reply since then scores 86 to 88% on the same questions.
 
 - [Who was compared](#who-was-compared)
 - [How](#how)
@@ -202,7 +203,11 @@ mcp-memory-service, best on short facts, is last here: LongMemEval turns
 are long, and its ranking puts the evidence first for 28% of questions
 (hippo 60%). hippo's default reply is sized for an agent's prompt, a tenth
 of claude-mem's default in tokens, and loses 30 points against asking for
-ten. The whole QA run (8 contexts × 50 questions, reader and judge) cost
+ten. (Since this run, hippo's default `recall` returns up to 10 memories
+about the question: on the same 50 questions with the same reader and
+judge it scores 86 to 88% in about 1,070 tokens, and 83.2% on all 500; see
+[a fuller reply by default](benchmarks.md#a-fuller-reply-by-default).) The
+whole QA run (8 contexts × 50 questions, reader and judge) cost
 $2.51.
 
 ## Cost of running it

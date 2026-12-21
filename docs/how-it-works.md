@@ -16,9 +16,9 @@ recall(query)                   ▼
                   service" for "the search service")
                   (with --name-check, also when the question names something
                   no candidate mentions)
-  5. reply:       the best memory, plus runners-up close to it; near-duplicates
-                  newest first; compact lines under a token budget
-                  (a count, total or list: up to 10 memories, see below)
+  5. reply:       the best memory, plus up to 9 others about the question;
+                  near-duplicates newest first; compact lines under a token
+                  budget (the prompt hook: up to 3, or 8 for a count)
 ```
 
 hippo never calls an LLM. It uses two small models that score text and never
@@ -43,8 +43,9 @@ classifier (about 95 MB). Both run on the CPU, inside the hippo process.
   shows what moving it does. When the first stage can't possibly clear the
   threshold, the reranker is skipped altogether, which keeps unrelated prompts
   fast.
-- **Reply.** The best memory, plus runners-up whose score is close to it.
-  When two results say nearly the same thing, the newer one comes first, so an
+- **Reply.** The best memory, plus up to 9 others about the question for
+  `recall` (the prompt hook: runners-up whose score is close to it, up to 3;
+  see [below](#questions-that-need-several-memories)). When two results say nearly the same thing, the newer one comes first, so an
   old fact doesn't win over its replacement.
 
 ## Keyed facts and superseding
@@ -563,25 +564,29 @@ few hours either side.
 ## Questions that need several memories
 
 "How many weddings did I go to this year?", "how much have I spent on the
-bike in total?", "which cities have I visited?", "how often do I go
-climbing?": no single memory answers these, and the best match plus its
-close runners-up (the usual reply) usually holds one or two of the pieces.
-hippo spots them by their wording (`src/many.rs`: "how many", "how much",
-"how often", "total", "the number of", "all the", "which/what <plural> have
-I"..., not "how many days ago"), and then:
+bike in total?", "can you recommend a good video editing course?", "what
+should I cook this weekend?": no single memory answers these. A count needs
+every piece, and good advice rests on what the user uses, likes and has
+tried, which is spread over several memories that rarely share the
+question's words.
 
-- **`recall` without `k`** returns up to 10 memories in up to 1,500 tokens,
-  the best ones that are about the question (below) regardless of how close
-  they score to the top one, instead of up to 5 close ones in 300 tokens.
-  Whether to answer at all is still the threshold's call, so off-topic
-  questions ("how many moons does Jupiter have?") stay silent.
-- **The prompt hook** injects up to 8 memories in up to 2,000 characters,
-  instead of 3 in 1,000, for the prompt as a whole (it does not also recall
-  the prompt clause by clause), when the prompt is asked as a question: it
-  ends with a question mark or opens with a question word or "list". A task
-  that mentions a count ("add `purge_done()`, which reports how many jobs it
-  removed") gets the usual reply, clause recall included. Other prompts get
-  exactly what they got before.
+- **`recall` without `k`** returns the best match plus up to 9 others that
+  are about the question (below), in up to 1,500 tokens, regardless of how
+  close they score to the top one. Whether to answer at all is still the
+  threshold's call, so off-topic questions ("how many moons does Jupiter
+  have?") stay silent. Until 0.8.0 only counting questions got this; others
+  got the best match and up to 4 runners-up that scored close to it, in 300
+  tokens (see [why it changed](#a-fuller-reply-by-default)).
+- **The prompt hook** injects up to 3 memories in 1,000 characters, or for a
+  count up to 8 in 2,000, for the prompt as a whole (it does not also recall
+  the prompt clause by clause). hippo spots a count by its wording
+  (`src/many.rs`: "how many", "how much", "how often", "total", "the number
+  of", "all the", "which/what <plural> have I"..., not "how many days ago"),
+  when the prompt is asked as a question: it ends with a question mark or
+  opens with a question word or "list". A task that mentions a count ("add
+  `purge_done()`, which reports how many jobs it removed") gets the usual
+  reply, clause recall included. Nobody asked for what the hook injects, so
+  it stays small.
 
 **Only runners-up about the question.** The threshold decides whether to
 answer from the best match alone; in 0.6.0, once it passed, every other
@@ -605,22 +610,44 @@ with `k` still returns the k best: the agent asked for k, and the floor would
 cost a few zero-overlap answers there (below).
 
 **A long reply reranks deeper.** The cross-encoder rescores the first
-stage's top 20; anything below can only follow those. That is fine for the
-usual short reply, but in a reply of 10 the last places went to the first
-stage's runners-up, and in long chat histories the first stage ranks
-evidence 20th to 40th often enough. So `recall` with `k` (and a counting
-question) reranks 4 candidates per memory asked for: 40 for 10, at most 60.
-On LongMemEval_S with every turn indexed, the share of questions whose reply
-holds every evidence turn goes from 0.75 to 0.84 on the test half, and the
-reply gets shorter, because the reranker prefers the turn that says it to a
-long one about the topic (see
+stage's top 20; anything below can only follow those. That is fine for a
+reply of 3, but in a reply of 10 the last places went to the first stage's
+runners-up, and in long chat histories the first stage ranks evidence 20th
+to 40th often enough. So a reply reranks 4 candidates per memory it picks
+from, at most 60: a reply of 10 picks from 20 (below), so it reranks 60. On
+LongMemEval_S with every turn indexed, going from 20 to 40 for `recall(k:
+10)` raised the share of questions whose reply holds every evidence turn
+from 0.75 to 0.84 on the test half, and the reply got shorter, because the
+reranker prefers the turn that says it to a long one about the topic (see
 [benchmarks.md](benchmarks.md#several-memories-recall-with-k-against-bm25)).
-It costs latency only on those calls.
+The prompt hook reranks 20.
 
-**Filling the budget.** A long reply skips a memory that would overflow its
-token budget and keeps filling with shorter ones, best scores first, instead
-of stopping there; the reply keeps recall's order (a timeline stays oldest
-first).
+**Long memories give way past the best three.** A reply picks from twice as
+many candidates as it shows (20 for 10), skips a memory that would overflow
+its token budget for shorter ones further down instead of ending there, and
+past its three best skips any memory longer than about 400 tokens (1,600
+characters). It shows what it picked in recall's order (a timeline stays
+oldest first). Agent-written facts are far shorter, so the limit changes
+nothing in a coding store; in a chat history, a long reply that ranks fourth
+or lower is mostly talk around the topic, and it took the room of several
+short messages that each held a piece of a count. On LongMemEval_S (every
+turn indexed, test half), `recall(k: 10)` holds every evidence turn for 87%
+of answerable questions instead of 83%, in about 1,560 tokens instead of
+2,920 (see [benchmarks.md](benchmarks.md#a-fuller-reply-by-default)).
+
+### A fuller reply by default
+
+An agent calls `recall` on purpose, when it needs to know, and a reply of
+the best match and its close runners-up was often too small to answer from:
+on LongMemEval_S (every turn indexed), it held every evidence turn for 61%
+of answerable questions, and an LLM answered 66.2% of the 500 questions
+from it (0.7.0). So `recall` without `k` now always gives the reply
+counting questions got: every evidence turn for 85% (test half), and 83.2%
+answered, in about 1,100 tokens instead of 680. On agent-written facts the
+reply grows from 1.5 memories (about 32 tokens) to 3.9 (about 86), delivers the
+answer as often or more, and stays silent exactly as often: the threshold
+still decides on the best match alone. The prompt hook keeps its small
+replies. See [benchmarks.md](benchmarks.md#a-fuller-reply-by-default).
 
 ## Models
 
@@ -943,8 +970,8 @@ the same goal, so the comparison is fair.
 
 "Answered" means the answer is in the top 3 once the threshold lets the question
 through. `hippo bench` also checks what `recall` actually returns. With the
-shipped defaults on all 368 questions, it delivers the answer for **85%** of
-answerable questions, in **1.5 memories (about 32 tokens)** per reply on average.
+shipped defaults on all 368 questions, it delivers the answer for **86%** of
+answerable questions, in **3.9 memories (about 86 tokens)** per reply on average.
 The hippo row uses the shipped defaults; the others are tuned by the sweep.
 `--name-check` changes none of these test-half figures. Near-miss silence
 for hippo was 8% before the [attribute check](#the-attribute-check).
@@ -977,6 +1004,50 @@ LongMemEval_S QA pilot (see [benchmarks](benchmarks.md#model-mode)):
   (1,091 calls, 10,551 facts, $1.78) CPU `recall` without `k` went from 60%
   to 66% and the model's `recall` from 94% to 96%, within the noise of one
   question. It stays a stage you can turn on, not a default.
+
+Measured while making replies fuller (after 0.8.0), on LongMemEval_S
+with every turn indexed, dev half (`replay.py` over a candidate dump; the
+share of answerable questions whose reply holds every evidence turn):
+- **Keeping the small default reply and fixing it**: filling its 300
+  tokens past a memory that doesn't fit, instead of ending there (every
+  evidence turn of a knowledge-update question 67% → 83%), and giving
+  requests for advice ("can you recommend…", "any tips for…", "should I…";
+  all 30 preference questions and none of the other 470) the long reply.
+  0.591 → 0.685 in the same ~670 tokens, and 73.0% QA on all 500, against
+  0.851 and 83.2% for the long reply to everything in ~1,100 tokens.
+  Superseded by it.
+- **Adding a shown turn's neighbours** (the turn before and after it, said
+  together): of the 990 neighbours of what the 0.6.0 default reply showed,
+  24 were evidence; at 10 memories, 38 of 2,470. A neighbour would take a
+  place and tokens 49 times in 50 for nothing, and agent memories have no
+  turn order to follow. Not built.
+- **A bonus for memories that state a preference or an experience** ("I
+  love", "I've been", "my favorite"…) in the long reply to a request for
+  advice:
+  one more of the 15 preference questions with some evidence (11 instead
+  of 10, the same for bonuses of 1 to 4), none more with all of it. A
+  pattern on first-person chat text, which agent-written facts ("User
+  prefers pnpm") don't share. Not shipped.
+- **Preferring the newest of two conflicting values** for "what is my
+  current…" questions was not built: in the 0.7.0 QA run, 3 of the 15
+  knowledge-update questions the default reply got wrong showed every
+  evidence turn; the other 12 lacked one of the values, mostly cut by the
+  300-token budget behind a long memory, which the long reply avoids
+  (every evidence turn 67% → 97% for knowledge-update on dev). Near
+  duplicates already come newest first.
+- **A bigger reply to a count** instead of skipping long memories: 15
+  memories in 2,000 tokens hold every evidence turn for 0.660 of the
+  multi-session counting questions (0.642 before) in 1,760 tokens a reply,
+  12 in 1,800 for 0.679 in 1,600; skipping long memories past the best
+  three gives 0.736 in 1,160.
+- **Skipping long memories past the best one, or past the best five**,
+  instead of three: 0.717 and 0.660 for multi-session counting questions
+  (in 990 and 1,320 tokens), against 0.736. A limit of 250 tokens instead
+  of 400 holds the same evidence in fewer tokens for counts (1,010 against
+  1,160), but at 10 memories loses 2 of the 28 single-session-assistant
+  questions, whose evidence is one long reply.
+- **15 memories instead of 10 for preference questions**: the same
+  evidence on both halves, in about 150 more tokens.
 
 Measured while building the qualifier check and value hints (after
 0.7.0), on the fresh set's development half (`eval/fresh/dev.json`), our

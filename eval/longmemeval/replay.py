@@ -14,12 +14,18 @@ whose reply holds every evidence memory, the mean share of evidence shown,
 and the mean reply size in tokens. These are the "Tried, measured, not
 shipped" figures in docs/how-it-works.md.
 
+`--replies` instead replays what `recall` returns as the MCP tool answers it,
+without k and with k = 10, under the 0.8.0 rules and the current ones (see
+docs/benchmarks.md, "A fuller reply by default"), for every question
+type.
+
 Stdlib only.
 """
 
 import argparse
 import json
 import math
+import re
 from collections import defaultdict
 
 LAMBDA, TAU, MARGIN_RR, WINDOW_BONUS = 3.0, -5.6, 6.0, 1 / 3
@@ -111,7 +117,7 @@ def same_budget_as_bm25(inner):
 
 
 def evaluate(qs, pick):
-    agg = defaultdict(lambda: [0, 0, 0, 0.0, 0.0])
+    agg = defaultdict(lambda: [0, 0, 0, 0.0, 0.0, 0])
     for r in qs:
         if not r["expected"]:
             continue
@@ -126,7 +132,84 @@ def evaluate(qs, pick):
             a[2] += found == len(r["expected"])
             a[3] += found / len(r["expected"])
             a[4] += toks
+            a[5] += found > 0
     return agg
+
+
+# What `recall` returns as the MCP tool answers it (`mcp::answer`), replayed.
+FLOOR, MANY_K, MANY_BUDGET, SHORT_BUDGET = -10.5, 10, 1500, 300
+POOL, LONG_TOKENS, LONG_FREE = 2, 400, 3
+
+
+def words(q):
+    return [w for w in re.split(r"[^\w']+", q.lower()) if w]
+
+
+def wants_many(q):
+    """`many::wants_many`."""
+    w = words(q)
+    pair = lambda a, b: any(x == a and y == b for x, y in zip(w, w[1:]))
+    if "ago" in w:
+        return False
+    plural = any(a in ("which", "what") and len(b) > 3 and b.endswith("s") and not b.endswith("ss")
+                 and b not in ("was", "does", "has", "is", "this", "its") for a, b in zip(w, w[1:]))
+    return (any(pair(*p) for p in (("how", "many"), ("how", "much"), ("how", "often"), ("how", "frequently"),
+                                   ("number", "of"), ("all", "the"), ("every", "time"), ("each", "time"),
+                                   ("so", "far")))
+            or any(x in w for x in ("total", "altogether", "combined", "list"))
+            or (("which" in w or "what" in w) and pair("have", "i") and plural))
+
+
+def reply(k=None, now=True):
+    """The memories `recall` shows: `now` for the current rules, else 0.8.0's."""
+    def pick(r):
+        cs = r["cands"]
+        # Now every reply without k is the one 0.8.0 gave counting questions.
+        many = k is None and (now or wants_many(r["q"]))
+        n = k or (MANY_K if many else 5)
+        size = POOL * n if now and (k or many) else n
+        rerank_n = max(20, min(4 * size, 60)) if (k or many) else 20
+        sc, own = scores(r, rerank_n)
+        if max(own, default=NEG) < TAU:
+            return []
+        idx = order(sc, cs)
+        if k is None and not many:
+            idx = [i for i in idx if sc[i] >= sc[idx[0]] - MARGIN_RR][:n]
+        else:
+            if many:
+                idx = idx[:1] + [i for i in idx[1:] if (cs[i]["rr"] is not None and i < rerank_n
+                                                       and cs[i]["rr"] >= FLOOR) or cs[i]["eid"] in r["events"]]
+            idx = idx[:size]
+        budget = 400 * n if k else (MANY_BUDGET if many else SHORT_BUDGET)
+        out, used = [], 0
+        for place, i in enumerate(idx):
+            if len(out) == n:
+                break
+            t = cs[i]["len"] + 1
+            if now and (k or many) and place >= LONG_FREE and t > LONG_TOKENS:
+                continue
+            if not out or used + t <= budget:
+                out.append(i)
+                used += t
+            elif not now and k is None and not many:
+                break  # 0.8.0's short reply ended at the first memory that did not fit
+        return out
+    return pick
+
+
+def replies(qs):
+    kinds = ("multi-session", "single-session-preference", "knowledge-update", "temporal-reasoning",
+             "single-session-user", "single-session-assistant", "all")
+    print("| reply | type | n | some evidence | every evidence | share of evidence | tokens |")
+    print("|---|---|---:|---:|---:|---:|---:|")
+    for name, pick in (("recall, 0.8.0", reply(None, False)), ("recall, now", reply()),
+                       ("recall(k: 10), 0.8.0", reply(10, False)), ("recall(k: 10), now", reply(10))):
+        agg = evaluate(qs, pick)
+        for kind in kinds:
+            n, silent, every, frac, toks, some = agg[kind]
+            print(f"| {name} | {kind} | {n} | {some / n:.3f} | {every / n:.3f} | {frac / n:.3f} | {toks / n:.0f} |")
+        sizes = [sum(r["cands"][j]["len"] + 1 for j in pick(r)) for r in qs]
+        print(f"| {name} | every question, answerable or not | {len(qs)} | | | | {sum(sizes) / len(sizes):.0f} |")
 
 
 def main():
@@ -134,11 +217,15 @@ def main():
     ap.add_argument("cands", help="JSON lines written by `hippo bench` with HIPPO_BENCH_CANDS set")
     ap.add_argument("--half", choices=["dev", "test", "all"], default="dev",
                     help="even-numbered questions (dev), odd (test), or all")
+    ap.add_argument("--replies", action="store_true",
+                    help="replay recall's replies (without k, and k = 10), 0.8.0 against now, by type")
     args = ap.parse_args()
     with open(args.cands, encoding="utf-8") as f:
         qs = [json.loads(line) for line in f]
     if args.half != "all":
         qs = qs[args.half == "test"::2]
+    if args.replies:
+        return replies(qs)
     variants = {
         "BM25 top 10": bm25(),
         "rerank 20 (0.5.1)": engine(20),
@@ -155,7 +242,7 @@ def main():
     for name, pick in variants.items():
         agg = evaluate(qs, pick)
         for kind in ("multi-session", "temporal-reasoning", "all"):
-            n, silent, every, frac, toks = agg[kind]
+            n, silent, every, frac, toks, _ = agg[kind]
             if n:
                 print(f"| {name} | {kind} | {n} | {silent / n:.3f} | {every / n:.3f} | {frac / n:.3f} | {toks / n:.0f} |")
 

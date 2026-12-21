@@ -61,13 +61,11 @@ pub struct RememberArgs {
 pub struct RecallArgs {
     /// A question or topic in natural language.
     pub query: String,
-    /// Maximum memories to return. Default: the best match and close runners-up,
-    /// up to 5, or up to 10 for a question that reads as a count, total or list.
-    /// Give k (e.g. 10-20) for questions that need several memories, such as
-    /// timelines: when the best match passes hippo's threshold, it returns the
-    /// k best, not only the close ones.
+    /// Maximum memories to return. Default: the best match and up to 9 others
+    /// about the question. Give k (e.g. 20) for more: when the best match
+    /// passes hippo's threshold, it returns the k best, related or not.
     pub k: Option<usize>,
-    /// Approximate token cap on the reply (default 300, or 400 per memory when k is given).
+    /// Approximate token cap on the reply (default 1,500, or 400 per memory when k is given).
     pub budget: Option<usize>,
     pub namespace: Option<String>,
 }
@@ -167,16 +165,31 @@ pub fn shown_noted(m: &Memory, notes: &HashMap<i64, String>) -> String {
     }
 }
 
-/// What `recall` returns without `k` for a question several memories answer
-/// together (a count, a total, a list; see `many`): up to this many memories,
-/// within this many tokens, instead of the best match and close runners-up
-/// in 300.
+/// What `recall` returns without `k`: up to this many memories about the
+/// question, within this many tokens. The prompt hook, which nobody asked,
+/// keeps its own smaller replies (see `hook`).
 pub const MANY_K: usize = 10;
 pub const MANY_BUDGET: usize = 1500;
 
+/// A reply picks its memories from this many times as many candidates as
+/// it shows, so that a long memory it skips (`LONG_TOKENS`) leaves room for
+/// shorter ones below.
+pub const POOL: usize = 2;
+
+/// Past its `LONG_FREE` best memories, a reply skips a memory longer than
+/// this (approximate tokens, about 1,600 characters) and fills its places
+/// and budget with shorter ones further down. Agent-written facts are far
+/// shorter; a chat history's long replies are usually talk around the
+/// topic, and one could take the room of several short messages that each
+/// hold a piece of the answer. Picked on the dev half of LongMemEval_S (see
+/// benchmarks.md).
+pub const LONG_TOKENS: usize = 400;
+pub const LONG_FREE: usize = 3;
+
 /// The memories `recall` returns, and the reply's token budget. With `k`,
-/// the k best; without, the best match and runners-up close to it, or for a
-/// question that needs several memories, more of those about it (`MANY_K`).
+/// the k best; without, the best match and up to `MANY_K - 1` others that
+/// are about the question (`Engine::recall_many`). Whether to answer at all
+/// is the threshold's call either way.
 pub fn answer(
     e: &mut Engine,
     nss: &[&str],
@@ -184,29 +197,37 @@ pub fn answer(
     k: Option<usize>,
     budget: Option<usize>,
 ) -> anyhow::Result<(Vec<Hit>, usize)> {
-    let many = k.is_none() && crate::many::wants_many(query);
-    let n = k.unwrap_or(if many { MANY_K } else { 5 }).clamp(1, 50);
-    let hits = if k.is_some() {
-        e.recall_wide(nss, query, n)?
-    } else if many {
-        e.recall_many(nss, query, n)?
-    } else {
-        e.recall(nss, query, n)?
-    };
-    let budget = budget.unwrap_or(match (k, many) {
-        (Some(_), _) => 400 * n,
-        (None, true) => MANY_BUDGET,
-        (None, false) => 300,
-    });
-    // A long reply is better filled than cut at the first memory that
-    // overflows: a shorter one further down may still fit.
-    let hits = if k.is_some() || many {
-        let notes = notes(e, &hits.iter().map(|h| &h.memory).collect::<Vec<_>>());
-        pack(hits, budget, &notes)
-    } else {
-        hits
-    };
-    Ok((hits, budget))
+    let n = k.unwrap_or(MANY_K).clamp(1, 50);
+    let hits =
+        if k.is_some() { e.recall_wide(nss, query, POOL * n)? } else { e.recall_many(nss, query, POOL * n)? };
+    let budget = budget.unwrap_or(if k.is_some() { 400 * n } else { MANY_BUDGET });
+    let notes = notes(e, &hits.iter().map(|h| &h.memory).collect::<Vec<_>>());
+    Ok((pick(hits, n, budget, &notes), budget))
+}
+
+/// What a reply shows of `hits` (best first by score, in their own order):
+/// at most `n`, within `budget` (see `pack`), and past the `LONG_FREE` best,
+/// no memory longer than `LONG_TOKENS`.
+pub fn pick(hits: Vec<Hit>, n: usize, budget: usize, notes: &HashMap<i64, String>) -> Vec<Hit> {
+    let mut by_score: Vec<usize> = (0..hits.len()).collect();
+    by_score.sort_by(|&a, &b| hits[b].score.total_cmp(&hits[a].score));
+    let mut keep = vec![false; hits.len()];
+    let (mut used, mut taken) = (0, 0);
+    for (place, i) in by_score.into_iter().enumerate() {
+        if taken == n {
+            break;
+        }
+        let cost = approx_tokens(&shown_noted(&hits[i].memory, notes)) + 1;
+        if place >= LONG_FREE && cost > LONG_TOKENS {
+            continue;
+        }
+        if place == 0 || used + cost <= budget {
+            used += cost;
+            taken += 1;
+            keep[i] = true;
+        }
+    }
+    hits.into_iter().zip(keep).filter(|(_, k)| *k).map(|(h, _)| h).collect()
 }
 
 /// The hits that fit `budget` (approximate tokens), so that `render_hits`
@@ -527,22 +548,31 @@ mod tests {
     }
 
     #[test]
-    fn counting_questions_get_more_without_asking() {
+    fn long_replies_skip_long_memories_past_the_best_few() {
+        let long = "word ".repeat(400);
+        let hits: Vec<Hit> =
+            (1..=8).map(|i| hit(i, if i == 2 || i == 5 { &long } else { "short" })).collect();
+        let ids = |v: Vec<Hit>| v.iter().map(|h| h.memory.id).collect::<Vec<_>>();
+        // The second best is long but among the best `LONG_FREE`; the fifth is skipped.
+        assert_eq!(ids(pick(hits.clone(), 5, 4000, &HashMap::new())), [1, 2, 3, 4, 6]);
+        // At most n, and within the budget.
+        assert_eq!(ids(pick(hits.clone(), 3, 4000, &HashMap::new())), [1, 2, 3]);
+        assert_eq!(ids(pick(hits, 10, 30, &HashMap::new())), [1, 3, 4, 6]);
+    }
+
+    #[test]
+    fn recall_without_k_returns_what_is_about_the_question() {
         let mut e = Engine::in_memory(None).unwrap();
         for t in ["Postgres", "Redis", "Kafka", "Meilisearch", "MinIO", "Caddy", "Grafana"] {
             e.remember("p", &format!("The shop service stack includes {t}"), None, &[], None).unwrap();
         }
-        let (one, budget) =
-            answer(&mut e, &["p"], "which services does the shop stack include", None, None).unwrap();
-        assert_eq!(budget, 300);
-        assert!(one.len() <= 5);
+        e.remember("p", "The dog is called Miso", None, &[], None).unwrap();
         let (all, budget) =
-            answer(&mut e, &["p"], "which are all the services the shop stack includes", None, None).unwrap();
+            answer(&mut e, &["p"], "which services does the shop stack include", None, None).unwrap();
         assert_eq!((all.len(), budget), (7, MANY_BUDGET));
-        // An explicit k is honoured either way.
-        let (two, _) =
-            answer(&mut e, &["p"], "which are all the services the shop stack includes", Some(2), None)
-                .unwrap();
-        assert_eq!(two.len(), 2);
+        // An explicit k is honoured.
+        let (two, budget) =
+            answer(&mut e, &["p"], "which services does the shop stack include", Some(2), None).unwrap();
+        assert_eq!((two.len(), budget), (2, 800));
     }
 }

@@ -864,5 +864,121 @@
    }
   },
   "note": "model mode, stage recall, claude -p --model haiku on hippo's side; one model call per question (p50 3.9 s, p95 7.3 s); model_hybrid = the shipped rule (no memory when the model picks nothing, or when CPU recall says no memory and the model says its pick is not enough), applied to recorded replies; hippo:default and hippo:k10 are a fresh CPU run of the same build"
+ },
+ "hippo_unreleased": "after 0.8.0: recall without k always returns up to 10 memories about the question in 1,500 tokens, picked from 20 candidates reranked 60 deep, skipping memories over ~400 tokens past the best three; recall(k: 10) picks the same way. hippo:default from that build; hippo:k10 from the intermediate build (fuller short reply and advice detection), whose k path is identical. Same harness, data, reader and judge (full_500_unreleased); full_500_unreleased_fill_advice holds the intermediate default reply.",
+ "full_500_unreleased": {
+  "hippo:default": {
+   "n": 500,
+   "accuracy": 0.832,
+   "task_avg": 0.8338,
+   "per_type": {
+    "single-session-user": 0.9714,
+    "single-session-assistant": 0.9464,
+    "single-session-preference": 0.6333,
+    "multi-session": 0.7293,
+    "knowledge-update": 0.9103,
+    "temporal-reasoning": 0.812
+   },
+   "n_per_type": {
+    "single-session-user": 70,
+    "single-session-assistant": 56,
+    "single-session-preference": 30,
+    "multi-session": 133,
+    "knowledge-update": 78,
+    "temporal-reasoning": 133
+   },
+   "abstention": 0.9,
+   "n_abstention": 30,
+   "context_tokens": 1104.908,
+   "reader_in": 2344.106,
+   "reader_out": 642.396,
+   "judge_in": 1188.184,
+   "judge_out": 13.074,
+   "usd_total": 2.7158,
+   "wrong": {
+    "all evidence shown, answer wrong": 31,
+    "some evidence shown, answer wrong": 30,
+    "abstained (no memory)": 6,
+    "evidence session, not the evidence turn": 11,
+    "no evidence session shown": 3,
+    "unanswerable, answered anyway": 3
+   }
+  },
+  "hippo:k10": {
+   "n": 500,
+   "accuracy": 0.866,
+   "task_avg": 0.8824,
+   "per_type": {
+    "single-session-user": 0.9571,
+    "single-session-assistant": 0.9643,
+    "single-session-preference": 0.8333,
+    "multi-session": 0.7594,
+    "knowledge-update": 0.9231,
+    "temporal-reasoning": 0.8571
+   },
+   "n_per_type": {
+    "single-session-user": 70,
+    "single-session-assistant": 56,
+    "single-session-preference": 30,
+    "multi-session": 133,
+    "knowledge-update": 78,
+    "temporal-reasoning": 133
+   },
+   "abstention": 0.9333,
+   "n_abstention": 30,
+   "context_tokens": 1547.122,
+   "reader_in": 2927.454,
+   "reader_out": 664.212,
+   "judge_in": 1194.792,
+   "judge_out": 11.758,
+   "usd_total": 2.8651,
+   "wrong": {
+    "all evidence shown, answer wrong": 26,
+    "some evidence shown, answer wrong": 22,
+    "abstained (no memory)": 6,
+    "evidence session, not the evidence turn": 8,
+    "no evidence session shown": 3,
+    "unanswerable, answered anyway": 2
+   }
+  }
+ },
+ "full_500_unreleased_fill_advice": {
+  "hippo:default": {
+   "n": 500,
+   "accuracy": 0.73,
+   "task_avg": 0.741,
+   "per_type": {
+    "single-session-user": 0.8571,
+    "single-session-assistant": 0.7321,
+    "single-session-preference": 0.6667,
+    "multi-session": 0.6767,
+    "knowledge-update": 0.859,
+    "temporal-reasoning": 0.6541
+   },
+   "n_per_type": {
+    "single-session-user": 70,
+    "single-session-assistant": 56,
+    "single-session-preference": 30,
+    "multi-session": 133,
+    "knowledge-update": 78,
+    "temporal-reasoning": 133
+   },
+   "abstention": 0.9,
+   "n_abstention": 30,
+   "context_tokens": 668.49,
+   "reader_in": 1752.13,
+   "reader_out": 594.262,
+   "judge_in": 1170.388,
+   "judge_out": 10.962,
+   "usd_total": 2.7111,
+   "wrong": {
+    "evidence session, not the evidence turn": 54,
+    "all evidence shown, answer wrong": 19,
+    "no evidence session shown": 8,
+    "some evidence shown, answer wrong": 44,
+    "abstained (no memory)": 7,
+    "unanswerable, answered anyway": 3
+   }
+  }
  }
 }
