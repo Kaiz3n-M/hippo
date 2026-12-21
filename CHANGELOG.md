@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- **Why questions that share no words with their answer go unanswered,
+  measured; nothing shipped.** On the development sets every answerable
+  question left silent shares no content word with its answer (37 of the
+  114 that share none; none of the 209 that share one), and for 20 of them
+  the answer is the best match, scored below the threshold by a reranker
+  that reads them as unrelated. A lower threshold, a lower threshold only
+  when the best match shares no word with the question, glossary hints on
+  the question, more value hints and hand-written synonyms were each
+  measured and left out: each answered off-topic questions or near misses
+  too. See [tried, measured, not shipped](docs/how-it-works.md#tried-measured-not-shipped).
+  `HIPPO_BENCH_PERQ=1 hippo bench` prints each question's outcome, and
+  `HIPPO_BENCH_CANDS` dumps now say whether the attribute and qualifier
+  checks fire on each candidate (development aids).
+
 ## 0.10.0
 
 - **Faster recall, same answers.** The reranker now runs attention only on

@@ -1101,6 +1101,65 @@ the current value: 11 of 24 before, 17 shipped), LoCoMo and LongMemEval_S
   that shares no words with the old fact ("Sam left the hospital and now
   teaches biology" beside "Sam is a nurse at St Thomas'").
 
+Measured while looking at questions that share no words with their answer
+(after 0.9.0; the [comparison](comparison.md) found hippo silences 45% of
+them), on the development sets only: `eval/dev_dataset.json`,
+`eval/fresh/dev.json` and the even-numbered half of `eval/dataset.json`
+(`HIPPO_BENCH_PERQ=1 hippo bench` prints each question's outcome):
+- **Where the silenced answers are.** Every answerable question these sets
+  leave silent (37 of 323) shares no content word with its answer; none of
+  the 209 that share one is silenced, and 37 of the 114 that share none are
+  (32%). For 20 of the 37 the answer is the best match, below the threshold
+  (combined score -9.7 to -5.7; the cross-encoder's median logit for the
+  answers is -10.7, where it puts unrelated text). For 13 it ranks second or
+  lower after reranking, 3 are not among the 20 reranked, and 1 is no
+  candidate at all ("what does my significant other do for a living?"
+  against "Elena works as an architect"). In the score band just below the
+  threshold, neither the reranker's lead over the runner-up, nor the first
+  stage's rank, nor sentence similarity tells these answers from the
+  off-topic and near-miss questions that land there too.
+- **A lower threshold** (-6.0 instead of -5.6, replayed from
+  `HIPPO_BENCH_CANDS` dumps): 5 more answers on these sets, but 2 off-topic
+  questions ("how do I reverse a linked list in
+  Python?") and 1 near miss answered.
+- **A lower threshold only when the best match shares no word with the
+  question** (-6.0; near misses usually share a word with what they get),
+  with the reranker's early exit moved from 0.72 to 0.67 so it still reads
+  them: 3 more answers on the development sets ("what broke production in
+  early November?", "how do I like to get around on short journeys?",
+  "what's my job title and which company do I work for?") and no silence
+  lost. But `hippo stack-eval` without manifest facts then answered "which
+  hosting platform do we deploy to?" with "User prefers yarn over npm"
+  (near-miss silence 21 → 20 of 23), and, scored once on the held-out
+  sets: our dataset 227 → 230 delivered of 265 (one on the test half),
+  off-topic and near-miss silence unchanged; the held-out developer set
+  94 → 95 of 135; the fresh set's test half 37 of 39 either way, but
+  near-miss silence 13 → 12 of 21 ("what's Sam's favourite restaurant?");
+  LoCoMo the same (1,235 of 1,536 delivered, 5 of 446 adversarial
+  questions silent).
+  Asking also that the reranker alone and sentence similarity alone rank
+  the best match first changed nothing on the development sets and did not
+  stop the yarn answer (that store holds three memories). Not shipped.
+- **Glossary hints on the question** (the question's tool described as a
+  memory's is: "…create a venv? pip is a Python package manager for
+  dependencies and virtualenvs."): the reranker's logit for the uv memory
+  goes from -10.8 to 0.3, but for "how do I reverse a linked list in
+  Python?" against a memory naming Python from -10.1 to -3.8, far above
+  the threshold. Off-topic programming questions name tools as often as
+  answers do, and only one silenced answer here names a tool of the kind
+  its answer uses. Not built.
+- **More value hints** (the reranker's logit on the misses, with the hint
+  added): a date, +0.2; a time of day, -0.3 to +2.1; a licence ("MIT and
+  Apache-2.0 are open-source software licenses"), 0. A distance ("10k is a
+  distance of 10 kilometres") lifts "how far do I jog?" from -10.7 to
+  -7.2, but that answer is 39th in the first stage and never reranked. None
+  would clear the threshold. Not built.
+- **Synonyms on the question**, written by hand for six misses
+  ("boyfriend (partner)", "cans (headphones)", "soccer (football)"): two
+  would clear the threshold. A table that reaches held-out questions would
+  have to be a thesaurus, and the everyday hints (below) cost LoCoMo
+  answers.
+
 Measured while building [model mode](#model-mode-opt-in), on the 50-question
 LongMemEval_S QA pilot (see [benchmarks](benchmarks.md#model-mode)):
 - **A model-written answer in `recall`'s reply** (a short answer citing the

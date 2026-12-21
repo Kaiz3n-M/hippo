@@ -723,6 +723,18 @@ pub fn run(
         let (mut hits, budget) = crate::mcp::answer(&mut engine, &scope(&q.namespace), &q.q, None, None)?;
         let text = render_hits(&hits, budget, &Default::default());
         hits.truncate(shown_count(&hits, budget, &text));
+        if std::env::var_os("HIPPO_BENCH_PERQ").is_some() {
+            // Dev aid: one line per question, to compare runs question by question.
+            let got = pq.expected.iter().any(|e| hits.iter().any(|h| h.memory.id == *e));
+            println!(
+                "PERQ\t{}\t{}\t{}\t{}\t{}",
+                q.id.as_deref().unwrap_or(""),
+                q.kind,
+                u8::from(hits.is_empty()),
+                u8::from(got),
+                q.q
+            );
+        }
         if is_unanswerable(&q.kind) {
             let t = silence.entry(q.kind.clone()).or_insert((0, 0));
             t.0 += 1;
@@ -976,6 +988,7 @@ fn dump_cands(
                     "id": by_engine_id.get(&c.id).copied().unwrap_or(""), "eid": c.id,
                     "fs": first_stage(&p, c), "cos": c.cos, "soft": c.soft, "weak": c.weakest,
                     "bm25": c.bm25, "cov": c.cov, "rr": c.rr, "at": c.at,
+                    "asked": c.has_asked, "clash": c.clash,
                     "len": m.as_ref().map_or(0, |m| crate::text::approx_tokens(&line(m))),
                 })
             })
