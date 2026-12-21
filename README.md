@@ -9,7 +9,7 @@
 
 <p align="center">
   <b>Local long-term memory for AI coding agents.</b><br>
-  Runs on your machine, on the CPU · no LLM calls · nothing sent to the cloud · speaks MCP
+  Runs on your machine, on the CPU · no LLM calls by default · nothing sent to the cloud · speaks MCP
 </p>
 
 <p align="center">
@@ -80,9 +80,10 @@ over npm"*, and in a later session ask it to add a dependency.
 
 ## Why hippo
 
-- **Private.** Memories live in one SQLite file on your machine. hippo makes no
-  LLM calls and sends nothing anywhere; the only network access is the one-time
-  model download from Hugging Face. No telemetry.
+- **Private.** Memories live in one SQLite file on your machine. By default hippo
+  makes no LLM calls and sends nothing anywhere; the only network access is the
+  one-time model download from Hugging Face. No telemetry. (Opt-in
+  [model mode](#modes) sends recall questions to a model you choose.)
 - **Quiet when it has nothing.** Unrelated questions get `no memory` rather
   than the nearest match: on the held-out half of our dataset it stays silent
   on 93% of off-topic questions, and on 51% of questions *on* a stored
@@ -265,7 +266,7 @@ an LLM's final answer, graded.
   above the paper's DRAGON retriever at k = 5, 10 and 25 (65.7 / 70.4 / 77.5
   against 56.7 / 66.2 / 76.7). On the strictest reading it is slightly below
   (65.3 against 66.2 at 10). Setups and data versions may differ.
-- **LongMemEval QA** (unreleased, after 0.8.0): the default `recall` reply,
+- **LongMemEval QA** (0.9.0 and later): the default `recall` reply,
   up to 10 memories about the question, answers 83% (83.2%; 66.2% on 0.7.0,
   whose reply was the best match and close runners-up in 300 tokens); with
   10 memories asked for, 87% (86.6%; 83.6% on 0.7.0), against 79% for BM25's
@@ -393,8 +394,10 @@ What was tried and didn't work is listed in
 - **Where it lives.** Memories are in one SQLite file, `~/.hippo/memory.db`
   (`HIPPO_DB`), with index snapshots beside it. Each memory records where it
   came from: `agent` (the `remember` tool), `capture` (what you typed),
-  `cli`, `import` or `ui`. Nothing leaves your machine: no LLM calls, no
-  telemetry; the only network access is the one-time model download.
+  `cli`, `import` or `ui`. In the default CPU mode nothing leaves your machine:
+  no LLM calls, no telemetry; the only network access is the one-time model
+  download. Opt-in model mode sends the question and its candidate memories
+  to the model you configure.
 - **Secrets are not stored.** API keys and tokens with a known shape (AWS,
   GitHub, GitLab, Slack, Stripe, OpenAI, Anthropic, Google and others), JWTs,
   private key blocks, passwords in URLs and connection strings, and
