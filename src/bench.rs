@@ -497,7 +497,7 @@ fn retrieval_by_kind(qs: &[&Prepared], mode: Mode, p: &Params) {
 
 fn percentile(v: &mut [f64], p: f64) -> f64 {
     v.sort_by(f64::total_cmp);
-    v[((v.len() as f64 - 1.0) * p).round() as usize]
+    v.get(((v.len() as f64 - 1.0) * p).round() as usize).copied().unwrap_or(0.0)
 }
 
 /// What the agent searches: the project and the user's global memory.
@@ -809,8 +809,31 @@ fn model_delivered(
     let mut by_kind: Vec<(String, [u32; 3])> = Vec::new();
     let mut silence: std::collections::BTreeMap<String, (u32, u32)> = Default::default();
     let mut secs = Vec::new();
+    // HIPPO_BENCH_MODEL_LOG=<file>: one JSON line per question with the
+    // model's raw reply, its pick and the candidates, to see why it answers.
+    let mut log = match std::env::var_os("HIPPO_BENCH_MODEL_LOG") {
+        Some(f) => Some(std::io::BufWriter::new(std::fs::File::create(f)?)),
+        None => None,
+    };
     for ((q, pq), (p, c)) in data.queries.iter().zip(prepared).zip(pending.iter().zip(&choices)) {
         set_clock(engine, time, q.now);
+        if let Some(w) = log.as_mut() {
+            use std::io::Write;
+            let (ids, answerable, direct, raw) = match c {
+                Ok(c) => (c.ids.clone(), Some(c.answerable), c.direct, c.raw.clone()),
+                Err(e) => (vec![], None, None, format!("error: {e:#}")),
+            };
+            let cands: Vec<serde_json::Value> = p
+                .cands()
+                .iter()
+                .map(|h| serde_json::json!({"id": h.memory.id, "score": h.score, "text": h.memory.text}))
+                .collect();
+            let row = serde_json::json!({
+                "q": q.q, "kind": q.kind, "expected": pq.expected, "cpu_silent": p.cpu_silent,
+                "ids": ids, "answerable": answerable, "direct": direct, "raw": raw, "cands": cands,
+            });
+            writeln!(w, "{row}")?;
+        }
         let hits = match c {
             Ok(c) => {
                 secs.push(c.secs);
@@ -1187,6 +1210,9 @@ fn dump(
                 }
             };
             row.insert(format!("{prefix}_secs"), c.secs.into());
+            row.insert(format!("{prefix}_answerable"), c.answerable.into());
+            row.insert(format!("{prefix}_direct"), c.direct.into());
+            row.insert(format!("{prefix}_cpu_silent"), p.cpu_silent.into());
             for (name, k, strict) in [("", None, false), ("_strict", None, true), ("_k10", Some(10), false)] {
                 p.k = k;
                 let reply = p.reply(engine, &c, strict);

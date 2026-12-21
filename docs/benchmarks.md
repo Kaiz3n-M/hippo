@@ -1142,7 +1142,9 @@ What that decided:
   alone was too loose on our dataset (below). The shipped reply is `no
   memory` when the model picks nothing, or when the CPU threshold would say
   `no memory` and the model says its pick is not enough; on the pilot that
-  changes one reply (wrong either way).
+  changes one reply (wrong either way). After 0.10.1 the reply is also `no
+  memory` there when the model says its pick only tailors a general
+  question (see "Our datasets" below).
 - **`consolidate` is opt-in, not on by default.** It read the 12,375 user
   turns of the 50 haystacks (all of them, short ones too: the experiment
   stands in for prompts hippo would otherwise have only rule-captured) in
@@ -1161,23 +1163,75 @@ What that decided:
   it the CLI starting); it is meant for a fast local model or an API.
 
 **Our datasets** (`hippo bench --mode model`, same model, one call per
-question; what `recall` without `k` returns):
+question; what `recall` without `k` returns). Measured on 0.10.1 with
+Claude Haiku 5.5 (`--llm-model claude-haiku-5-5`); "before" is the rule up
+to 0.10.1, "now" the current one (below), each its own run:
 
-| dataset | delivered, CPU | delivered, model | off-topic silent, CPU | off-topic silent, model | near-miss silent, CPU | near-miss silent, model |
+| dataset | delivered, CPU | delivered, model before → now | off-topic silent, CPU | off-topic silent, model before → now | near-miss silent, CPU | near-miss silent, model before → now |
 |---|---:|---:|---:|---:|---:|---:|
-| ours (`eval/dataset.json`) | 225 of 265 (85%) | **260 (98%)** | **28 of 30** | 23 | 42 of 73 | **50** |
-| held-out (`eval/heldout_dataset.json`) | 93 of 135 (69%) | **131 (97%)** | **35 of 35** | 34 | 19 of 35 | **32** |
-| dev (`eval/dev_dataset.json`) | 127 of 150 (85%) | **149 (99%)** | **25 of 25** | 24 | 13 of 25 | **20** |
-| fresh, test half (`eval/fresh/test.json`) | 37 of 39 | **39** | **6 of 6** | 4 | 13 of 21 | **15** |
+| ours (`eval/dataset.json`) | 227 of 265 | 260 → 259 | 28 of 30 | 22 → **29** | 42 of 73 | 52 → 53 |
+| dev (`eval/dev_dataset.json`) | 127 of 150 | 149 → 149 | 25 of 25 | 25 → 25 | 13 of 25 | 20 → 20 |
+| fresh, dev half (`eval/fresh/dev.json`) | 39 of 40 | 40 → 40 | 5 of 6 | 6 → 6 | 14 of 21 | 16 → 16 |
+| held out (`eval/heldout_dataset.json`) | 94 of 135 | 131 → 130 | 35 of 35 | 33 → **35** | 19 of 35 | 31 → 30 |
+| fresh, test half (`eval/fresh/test.json`) | 37 of 39 | 39 → 39 | 6 of 6 | 4 → **6** | 13 of 21 | 15 → 16 |
 
-The model finds what the CPU pipeline misses (zero-overlap questions on our
-dataset: 52% to 94%; tool categories on the held-out set: 38% to 94%) and
-stays silent on more near misses. It is silent on fewer off-topic questions
-(general questions such as "how do I write a binary search in Go?"): 85 of
-96 against 94. Before the CPU threshold had a say in silence
-(the model's pick alone), off-topic silence on our dataset was 21 of 30 and
-near-miss silence 27 of 73. In CPU mode every number above is unchanged
-from 0.8.0: the four reports are line for line the same.
+The model finds what the CPU pipeline misses (zero-overlap questions,
+tool categories) and stays silent on more near misses. Up to 0.10.1 it
+was silent on fewer off-topic questions: 84 of 96 on the four sets of
+earlier releases (ours, held out, dev, fresh test), against the CPU's 94.
+Its raw replies (`HIPPO_BENCH_MODEL_LOG=<file> hippo bench --mode model`
+writes them, with its pick and the candidates) said why: every off-topic
+question it answered was one the CPU threshold left silent (but one, which
+CPU mode answers too), and it had picked memories that would shape any
+answer, called them enough and answered. "How do I reverse a linked
+list in Python?", "Give me a regex that validates an email address" and
+"How do I compute a moving average in pandas?" got the user's Python
+style preferences (4-space indentation, type hints, ruff); "Explain
+photosynthesis simply" and "How do I fold a fitted sheet?" a preference
+for short answers; "What's a good lasagna recipe?" and "What's a good
+recipe for banana bread?" a vegetarian diet and a peanut allergy; "How do
+I center a div?" the user's site and app stacks; "Explain eventual
+consistency" two notes on a project's Redis cache and Postgres. Their CPU
+scores were as low as those of the zero-overlap answers the model gets
+right (anywhere in the top 30, best scores about −6 to −10 on both
+sides), so no score cut separates them.
+
+The model is now also asked whether a memory it picked states what the
+question asks about (a fact, an event, a value, or the user's own choice
+or preference for that very thing), or would only tailor a general
+question such as a how-to, an explanation, a recipe or code. Where the CPU
+threshold would say `no memory`, a pick that only tailors is `no memory`
+too. The rule was set on the three development sets and then run once on
+the two held-out ones: off-topic silence 95 of 96 on the four sets (CPU:
+94); the one left, "How do I write a binary search in Go?" (a project note
+says it is written in Go), is answered by CPU mode as well. Delivered
+answers lost one question on ours ("Who decides the roadmap for
+payments?", where the model said its pick only tailors) and one held out
+(where this run's model called its pick not enough, which the old rule
+silences too); near-miss silence moved by a question either way, as between two runs of
+the same prompt (two runs of the old prompt over the same 99 LongMemEval
+questions below picked different memories for 52 of them). In CPU mode
+every number above is unchanged: the five gate reports are line for line
+the same.
+
+**LongMemEval_S check** (99 questions, a fixed stratified sample: a fifth
+of each question type and of the abstention questions, chosen by a hash of
+the question id; same reader, judge and memories as above):
+
+| `recall` (model mode, no `k`) | accuracy | memory tokens | every evidence turn shown | `no memory` |
+|---|---:|---:|---:|---:|
+| rule up to 0.10.1, run 1 | 84.8% | ~500 | 82 | 2 |
+| rule up to 0.10.1, run 2 | 85.9% | ~480 | 82 | 2 |
+| current rule | 83.8% | ~440 | 82 | 2 |
+
+`no memory` came back for the same 2 abstention questions in all three
+runs, and nothing else: the new rule silenced none of the 99. The replies
+differ only by which memories the model picks, and every evidence turn
+reached the reader for the same 82 questions in all three runs. The spread
+of 2 questions is the reader's and the model's noise: one question flipped
+with the same reply word for word. The model calls for this check and for
+the five datasets before and after cost $1.45, and the reader and judge
+$1.63, as the CLI reports it.
 
 **Coding-agent outcomes** ([above](#coding-agent-outcomes)), with the
 `recall` stage on in hippo's MCP server: 70 of 70 runs did what the earlier

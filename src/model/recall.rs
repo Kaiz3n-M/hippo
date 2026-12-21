@@ -30,7 +30,9 @@ pub struct Pending {
     pub k: Option<usize>,
     pub budget: Option<usize>,
     /// Whether CPU `recall` says `no memory` here: then the model must also
-    /// say the memories it picked are enough, or the reply is `no memory`.
+    /// say the memories it picked are enough, and that one states what the
+    /// question asks about (not only tailors a general answer), or the
+    /// reply is `no memory`.
     pub cpu_silent: bool,
 }
 
@@ -40,8 +42,13 @@ pub struct Choice {
     /// Candidate ids, most useful first; only ids that were shown.
     pub ids: Vec<i64>,
     pub answerable: bool,
+    /// Whether a picked memory states what the question asks about, rather
+    /// than only tailoring a general answer (None: the model did not say).
+    pub direct: Option<bool>,
     /// Seconds the call took.
     pub secs: f64,
+    /// The model's reply as it came (benchmark logs).
+    pub raw: String,
 }
 
 /// The CPU pipeline's best `CANDIDATES` for `query`, with no threshold and
@@ -73,6 +80,11 @@ pub fn prepare(
 }
 
 impl Pending {
+    /// The candidates the model reads, in the CPU pipeline's order.
+    pub fn cands(&self) -> &[Hit] {
+        &self.cands
+    }
+
     pub fn prompt(&self) -> String {
         let mut s = format!(
             "Question: {}\nDate of the question: {}\n\nMemories, each saved on its date:\n",
@@ -94,7 +106,11 @@ impl Pending {
              one of the items, events or values (older values too); for a request for advice or suggestions, \
              the memories that say what the user likes, has, does or plans. Leave out memories that are only \
              on the same topic.\n\nReply with JSON: {\"relevant\": [ids, most useful first], \"answerable\": \
-             true or false (whether the relevant memories are enough to answer)}",
+             true or false (whether the relevant memories are enough to answer), \"direct\": true or false \
+             (true if a relevant memory states what the question asks about: a fact, an event, a value, or the \
+             user's own choice, rule or preference for that very thing; false if the question is a general one, \
+             such as a how-to, an explanation, a recipe or a piece of code, that the memories would only tailor \
+             through preferences for style, format, language, diet or tools)}",
         );
         s
     }
@@ -108,13 +124,17 @@ impl Pending {
         let r = cfg.call(Stage::Recall, SYSTEM, &self.prompt())?;
         let mut c = parse(&r.text, &self.cands)?;
         c.secs = t.elapsed().as_secs_f64();
+        c.raw = r.text;
         Ok(c)
     }
 
     /// The reply the agent gets: the memories the model picked, in its
     /// order, within the token budget, as `recall` renders them; `no
     /// memory` when it picked none, or when CPU `recall` says `no memory`
-    /// and the model says they are not enough. `strict` (benchmarks): `no
+    /// and the model says they are not enough or would only tailor a general
+    /// answer (a how-to, say, picked for the user's style preferences:
+    /// without that, model mode answered more off-topic questions than CPU
+    /// mode). `strict` (benchmarks): `no
     /// memory` whenever the model says they are not enough.
     pub fn reply(&self, e: &Engine, c: &Choice, strict: bool) -> String {
         let (hits, budget) = self.shown(e, c, strict);
@@ -130,7 +150,8 @@ impl Pending {
         let n = self.k.unwrap_or(MANY_K).clamp(1, 50);
         let budget = self.budget.unwrap_or(if self.k.is_some() { 400 * n } else { MANY_BUDGET });
         let hits = self.picked(c, n);
-        if hits.is_empty() || (!c.answerable && (strict || self.cpu_silent)) {
+        let weak = !c.answerable || c.direct == Some(false);
+        if hits.is_empty() || (!c.answerable && strict) || (weak && self.cpu_silent) {
             return (vec![], budget);
         }
         let notes = reply_notes(e, &hits.iter().map(|h| &h.memory).collect::<Vec<_>>());
@@ -229,7 +250,12 @@ fn parse(text: &str, cands: &[Hit]) -> Result<Choice> {
             ids.push(id);
         }
     }
-    Ok(Choice { answerable: v["answerable"].as_bool().unwrap_or(!ids.is_empty()), ids, secs: 0.0 })
+    Ok(Choice {
+        answerable: v["answerable"].as_bool().unwrap_or(!ids.is_empty()),
+        direct: v["direct"].as_bool(),
+        ids,
+        ..Default::default()
+    })
 }
 
 pub const HOOK_SYSTEM: &str = "You check which stored memories apply to a user's message to a coding agent. \
@@ -316,6 +342,7 @@ mod tests {
         let cfg = Config::with_provider(fake, &[Stage::Recall], None);
         let c = p.ask(&cfg).unwrap();
         assert_eq!(c.ids, ids);
+        assert_eq!(c.direct, None, "not said");
         let out = p.reply(&e, &c, false);
         assert_eq!(out.lines().count(), 2, "{out}");
         assert!(out.contains("red bike") && out.contains("helmet") && !out.contains("5433"));
@@ -326,10 +353,10 @@ mod tests {
         let mut e = engine();
         let p =
             prepare(&mut e, &["p"], "which dentist did the user see about the bike?", None, None).unwrap();
-        let none = Choice { ids: vec![], answerable: false, secs: 0.0 };
+        let none = Choice { ids: vec![], answerable: false, ..Default::default() };
         assert_eq!(p.reply(&e, &none, false), "no memory");
         let id = p.cands[0].memory.id;
-        let partial = Choice { ids: vec![id], answerable: false, secs: 0.0 };
+        let partial = Choice { ids: vec![id], answerable: false, ..Default::default() };
         assert_eq!(p.reply(&e, &partial, true), "no memory");
         // Where CPU recall would answer, a partial pick is still shown;
         // where it would not, the model must say the pick is enough.
@@ -337,10 +364,20 @@ mod tests {
         assert_eq!(p.reply(&e, &partial, false), "no memory");
         let enough = Choice { answerable: true, ..partial.clone() };
         assert_ne!(p.reply(&e, &enough, false), "no memory");
+        // Where CPU recall would be silent, a pick that would only tailor a
+        // general answer is `no memory` too, however enough the model finds it.
+        let tailors = Choice { direct: Some(false), ..enough.clone() };
+        assert_eq!(p.reply(&e, &tailors, false), "no memory");
+        let states = Choice { direct: Some(true), ..enough.clone() };
+        assert_ne!(p.reply(&e, &states, false), "no memory");
         let p = prepare(&mut e, &["p"], "when the user bought a red bike in March", None, None).unwrap();
         assert!(!p.cpu_silent);
         let id = p.cands[0].memory.id;
-        assert_ne!(p.reply(&e, &Choice { ids: vec![id], answerable: false, secs: 0.0 }, false), "no memory");
+        assert_ne!(p.reply(&e, &Choice { ids: vec![id], answerable: true, ..tailors }, false), "no memory");
+        assert_ne!(
+            p.reply(&e, &Choice { ids: vec![id], answerable: false, ..Default::default() }, false),
+            "no memory"
+        );
     }
 
     #[test]

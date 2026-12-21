@@ -307,7 +307,8 @@ language model is called and nothing leaves your machine. **Model mode** is
 opt-in (`HIPPO_MODE=model`). The MCP `recall` tool then sends the question and
 its top 30 candidates to a model you choose, and returns the memories that
 model picks. It says `no memory` when the model picks none, or when the CPU
-threshold would and the model says its pick is not enough:
+threshold would and the model says its pick is not enough or only tailors a
+general question (a how-to picked for your style preferences, say):
 
 - `claude-cli`: your own Claude subscription through `claude -p` (Haiku by
   default). Calls count against your plan.
@@ -326,9 +327,9 @@ above, Haiku on hippo's side):
 | CPU, `k: 10` (0.9.0) | 86.6% | ~1,550 | 83.3% | 75.9% | 92.3% | 85.7% |
 | **model, no `k`** (measured on 0.8.0) | **87.8%** | **~450** | **70.0%** | **75.2%** | **97.4%** | **91.0%** |
 
-On our own datasets, model `recall` delivers the answer for 97–100% of
-answerable questions (CPU: 69–95%) and is silent on more near misses, but on
-fewer off-topic questions (85 of 96, against 94). See
+On our own datasets, model `recall` delivers the answer for 96–100% of
+answerable questions (CPU: 70–95%) and is silent on more near misses and
+on at least as many off-topic questions (95 of 96, against 94). See
 [Model mode](docs/benchmarks.md#model-mode).
 
 The costs are real. With `claude-cli`, each `recall` takes about 4 seconds

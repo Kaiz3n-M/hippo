@@ -865,9 +865,13 @@ CPU mode.
   a second or two). hippo's CPU pipeline finds the top 30 candidates with no
   threshold, and the model reads them with the question and picks the ones
   that help answer it, best first, or none, and says whether they are
-  enough. Its list replaces the reranker's order. The reply is `no memory`
-  when the model picks nothing, or when the CPU threshold would say `no
-  memory` and the model says its pick is not enough to answer. `consolidate`: at write time and off
+  enough and whether one of them states what the question asks about
+  (rather than only tailoring a general answer, as a preference for short
+  answers would tailor "how do I reverse a linked list?"). Its list
+  replaces the reranker's order. The reply is `no memory` when the model
+  picks nothing, or when the CPU threshold would say `no memory` and the
+  model says its pick is not enough to answer or only tailors a general
+  question. `consolidate`: at write time and off
   the hot path, `hippo consolidate` (which the Stop hook starts in the
   background) reads long memories and saves the atomic facts they hold as
   separate memories, with a key when a fact can change, so that a newer
@@ -1281,6 +1285,15 @@ LongMemEval_S QA pilot (see [benchmarks](benchmarks.md#model-mode)):
   dataset but was silent on only 70% of off-topic questions (CPU: 93%), so
   the shipped rule asks for both: the model's "not enough" silences a reply
   only where the CPU threshold would too.
+- **Silence whenever the model says its pick only tailors a general
+  question**, also where the CPU threshold would answer: on the development
+  sets that took near-miss silence to 119 of 119 and off-topic silence to
+  61 of 61, for one answer fewer than the shipped rule (of 455). But the
+  model said the same of 5 of the 6 preference questions ("can you
+  suggest...") in a 99-question LongMemEval_S sample, whose answers come
+  from what the user likes. The shipped rule listens to it only where the
+  CPU threshold is silent too, which none of those 6 is (see
+  [benchmarks](benchmarks.md#model-mode)).
 - **`consolidate` on by default**: on all user turns of the 50 haystacks
   (1,091 calls, 10,551 facts, $1.78) CPU `recall` without `k` went from 60%
   to 66% and the model's `recall` from 94% to 96%, within the noise of one

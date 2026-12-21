@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased
+
+- **Model mode stays silent on off-topic questions.** With `HIPPO_MODE=model`,
+  `recall` answered more off-topic questions than CPU mode (84 of 96
+  silent, against 94): where the CPU threshold was silent, the model
+  picked memories that would only shape an answer (Python style
+  preferences for "how do I reverse a linked list?", a vegetarian diet for
+  a lasagna recipe, a preference for short answers for "explain
+  photosynthesis") and called them enough. The model now also says
+  whether a memory it picked states what the question asks about; where
+  the CPU threshold would say `no memory`, a pick that only tailors a
+  general question is `no memory` too. Off-topic silence 95 of 96 (the
+  one left is answered in CPU mode as well), with the rule set on the
+  development sets and run once on the held-out ones; delivered answers
+  449 → 448 of 455 on the development sets and 170 → 169 of 174 held
+  out. On a 99-question LongMemEval_S sample it silenced nothing: 83.8%
+  against 84.8% and 85.9% for two runs of the old rule, with the same
+  evidence reaching the reader. Silencing such picks also where the CPU
+  answers was measured and left out: it silenced 5 of 6 preference
+  questions. CPU mode is unchanged. See
+  [benchmarks](docs/benchmarks.md#model-mode).
+  `HIPPO_BENCH_MODEL_LOG=<file> hippo bench --mode model` writes each
+  question's raw model reply, pick and candidates, and `--dump` rows carry
+  the model's `answerable` and `direct` (development aids).
+
 ## 0.10.1
 
 - **Stronger rerankers for those questions, measured; nothing shipped.**

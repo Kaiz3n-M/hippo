@@ -62,7 +62,7 @@ date as "now".
 With `--mode model`, `hippo bench --dump` also records what `recall` returns
 in [model mode](../../docs/how-it-works.md#model-mode-opt-in): one model call
 per question, run `HIPPO_LLM_JOBS` at a time (default 4), with the time it
-took (`model_secs`). `HIPPO_LLM_CACHE=<dir>` keeps every model reply by
+took (`model_secs`), and what the model said of its pick (`model_answerable`, `model_direct`) and whether CPU `recall` is silent there (`model_cpu_silent`). `HIPPO_LLM_CACHE=<dir>` keeps every model reply by
 prompt, so a rerun costs nothing; `HIPPO_BENCH_DB=<file>` keeps the ingested
 store, so a rerun skips the ingest.
 
