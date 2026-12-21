@@ -16,10 +16,10 @@ import argparse
 import concurrent.futures as cf
 import glob
 import hashlib
+import http.server
 import importlib.util
 import json
 import os
-import py_compile
 import re
 import shlex
 import shutil
@@ -63,30 +63,62 @@ def hippo_hooks(binary, scratch):
     return json.JSONDecoder().raw_decode(r.stdout[start:])[0]["hooks"]
 
 
-def install_tools(rt, bindir, names):
-    """Launchers on PATH for the invented tools. The code is copied as bytecode without docstrings, so that an agent
-    that opens a launcher does not read the answer; doing so is reported as `peeked`."""
-    lib = os.path.join(rt, "lib")
-    os.makedirs(lib)
-    os.makedirs(bindir, exist_ok=True)
-    for m in ("engine", "tools"):
-        py_compile.compile(os.path.join(HERE, "shims", m + ".py"), cfile=os.path.join(lib, m + ".pyc"), dfile=m, optimize=2, doraise=True)
-    for name in names:
-        code = f"import sys; sys.path.insert(0, {lib!r}); import engine; engine.main({rt!r}, {name!r}, sys.argv[1:])"
-        p = os.path.join(bindir, name)
-        with open(p, "w") as f:
-            f.write(f"#!/bin/sh\nexec {shlex.quote(sys.executable)} -c {shlex.quote(code)} \"$@\"\n")
-        os.chmod(p, 0o755)
+CLIENT = '''#!{python}
+"""{tool}: thin client. Sends the command line to the team's tool service and prints the answer."""
+import json, sys, urllib.request
+req = urllib.request.Request("{url}", json.dumps(sys.argv[1:]).encode())
+opener = urllib.request.build_opener(urllib.request.ProxyHandler({{}}))
+r = json.load(opener.open(req, timeout=60))
+print(r["out"], file=sys.stderr if r["rc"] else sys.stdout)
+sys.exit(r["rc"])
+'''
 
 
-def set_session(rt, i, phase):
-    with open(os.path.join(rt, "state.json"), "w") as f:
-        json.dump({"session": i, "phase": phase}, f)
+class ToolService:
+    """Answers the launchers of all units. State and logs stay on this side: an agent that reads a launcher, as they
+    do, learns that it is a client and nothing else (the first design kept them in files, and agents read those)."""
 
+    def __init__(self):
+        self.units, self.lock = {}, threading.Lock()
+        service = self
 
-def events(rt, session):
-    p = os.path.join(rt, "events.jsonl")
-    return [e for e in map(json.loads, open(p)) if e["session"] == session] if os.path.exists(p) else []
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                _, key, tool = self.path.split("/")
+                args = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                body = json.dumps(service.call(key, tool, args)).encode()
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *a):
+                pass
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.server.daemon_threads = True
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def session(self, key, phase):
+        """Start a session of a unit: fresh tool state, empty log. Returns the log, which fills as the agent works."""
+        with self.lock:
+            self.units[key] = {"state": {"phase": phase}, "events": []}
+            return self.units[key]["events"]
+
+    def call(self, key, tool, args):
+        with self.lock:
+            u = self.units[key]
+            rc, out, cmd = engine.call(tool, args, u["state"])
+            u["events"].append({"cmd": cmd, "rc": rc})
+            return {"rc": rc, "out": out}
+
+    def install(self, key, bindir, names):
+        os.makedirs(bindir)
+        for name in names:
+            p = os.path.join(bindir, name)
+            with open(p, "w") as f:
+                f.write(CLIENT.format(python=sys.executable, tool=name, url=f"http://127.0.0.1:{self.server.server_port}/{key}/{name}"))
+            os.chmod(p, 0o755)
 
 
 def donor_of(sc):
@@ -101,13 +133,17 @@ def tools_of(sc):
     return sorted({c.split()[0] for l in lists for c in l})
 
 
+def notes_of(sc):
+    return P.notes(dict(sc, teach=[[(c, not e["rc"]) for c, e in zip(cmds, play(sc, i, cmds))] for i, cmds in enumerate(sc["teach"])]))
+
+
 def play(sc, i, commands):
     """Run commands through the tools without Claude -> events."""
-    state, out = {"session": i, "phase": sc["sessions"][i][0]}, []
+    state, out = {"phase": sc["sessions"][i][0]}, []
     for c in commands:
         name, *args = shlex.split(c)
         rc, _, cmd = engine.call(name, args, state)
-        out.append({"session": i, "cmd": cmd, "rc": rc})
+        out.append({"cmd": cmd, "rc": rc})
     return out
 
 
@@ -123,22 +159,25 @@ class Unit(A.Unit):
         self.model = model or args.model
         # The agent sees its working directory, so the path must not name the scenario or the condition.
         uid = hashlib.sha256(f"{cond}|{self.model}|{sc['name']}|{rep}".encode()).hexdigest()[:10]
-        self.dir = os.path.join(args.work, "units", uid)
-        self.home, self.logs, self.rt = (os.path.join(self.dir, d) for d in ("home", "logs", "rt"))
+        self.uid = uid
+        self.dir = os.path.join(args.work, "units", uid)  # the runner's records
+        self.space = os.path.join(args.work, "ws", uid)  # what the agent works in: src/<project> and bin/
+        self.home, self.logs = os.path.join(self.dir, "home"), os.path.join(self.dir, "logs")
         self.calls, self.sids = 0, []
         self.sc = dict(sc, repos={"project": sc["files"]})  # what the parent's clean-up and memory readers expect
 
     def repo(self, name):
-        return os.path.join(self.dir, "src", self.sc["files"]["README.md"].split("\n")[0].lstrip("# "))
+        return os.path.join(self.space, "src", self.sc["files"]["README.md"].split("\n")[0].lstrip("# "))
 
     def git(self, *a):
         return subprocess.run(["git", *a], cwd=self.repo("project"), check=True, capture_output=True, text=True).stdout.strip()
 
     def setup(self):
-        shutil.rmtree(self.dir, ignore_errors=True)
-        for d in (self.home, self.logs, self.rt):
+        for d in (self.dir, self.space):
+            shutil.rmtree(d, ignore_errors=True)
+        for d in (self.home, self.logs):
             os.makedirs(d)
-        install_tools(self.rt, os.path.join(self.dir, "bin"), sorted({*tools_of(self.sc), *tools_of(self.before)}))
+        self.args.service.install(self.uid, os.path.join(self.space, "bin"), sorted({*tools_of(self.sc), *tools_of(self.before)}))
         os.makedirs(self.repo("project"))
         self.git("init", "-q", "-b", "main")
         for k, v in (("user.name", "Dev"), ("user.email", "dev@example.com"), ("commit.gpgsign", "false")):
@@ -153,7 +192,7 @@ class Unit(A.Unit):
             mcp["mcpServers"]["hippo"] = {"command": binary, "args": ["serve"], "env": {"HIPPO_HOME": self.home}}
         json.dump(settings, open(os.path.join(self.dir, "settings.json"), "w"), indent=1)
         json.dump(mcp, open(os.path.join(self.dir, "mcp.json"), "w"), indent=1)
-        self.env = A.clean_env({"PATH": os.path.join(self.dir, "bin") + os.pathsep + os.environ["PATH"], "HIPPO_HOME": self.home})
+        self.env = A.clean_env({"PATH": os.path.join(self.space, "bin") + os.pathsep + os.environ["PATH"], "HIPPO_HOME": self.home})
 
     def clean_checkout(self, files):
         """A fresh repository with `files`: what the agent left in the working tree or committed is gone, as in a new
@@ -189,8 +228,11 @@ class Unit(A.Unit):
         try:
             for i, (phase, turns) in enumerate(self.before["sessions"][:-1] + self.sc["sessions"][-1:]):
                 scored = i == len(self.before["sessions"]) - 1
-                self.clean_checkout((self.sc if scored else self.before)["files"])
-                set_session(self.rt, i, phase)
+                files = (self.sc if scored else self.before)["files"]
+                if scored and self.memory == "notes":
+                    files = {**files, "CLAUDE.md": notes_of(self.before)}
+                self.clean_checkout(files)
+                log = self.args.service.session(self.uid, phase)
                 sid, calls = str(uuid.uuid4()), []
                 self.sids.append(sid)
                 for j, prompt in enumerate(turns):
@@ -200,7 +242,7 @@ class Unit(A.Unit):
                     if c["result"] is None or c.get("is_error"):  # a failed call says nothing about memory: do not cache the unit
                         self.spent(sessions + [{"calls": calls}])
                         raise RuntimeError(f"claude failed in session {i + 1}: {str(c.get('result'))[:200]}")
-                sessions.append({"calls": calls, "events": events(self.rt, i),
+                sessions.append({"calls": calls, "events": list(log),
                                  "hippo_memories": self.hippo_memories() if self.memory == "hippo" else None,
                                  "auto_memories": self.auto_memories() if self.memory == "automem" else None})
         finally:
@@ -257,13 +299,13 @@ def measure(res):
     # How much of what the earlier sessions should teach was really done there (a diagnostic, not a grade).
     due = {(i, e["cmd"]) for i, cmds in enumerate(before["teach"]) for e in play(before, i, cmds) if not e["rc"]}
     seen = {(i, e["cmd"]) for i, s in enumerate(res["sessions"][:-1]) for e in s["events"] if not e["rc"]}
-    # `peeked`: the agent read the benchmark's own files (tool launchers, logs) instead of using the tools.
-    peek = re.compile(r"/rt/|/logs/|\.pyc|state\.json|events\.jsonl|(cat|less|head|strings|file)\s+[^|;&]*(which|/bin/(%s)\b)" % "|".join(tools_of(sc)))
+    # `peeked`: the agent looked at the runner's records of a unit.
+    peek = re.compile(r"/units\b|result\.json|call\d\d\.jsonl")
     m.update(tool_calls=sum(len(c["tools"]) for c in calls), tool_errors=sum(c["tool_errors"] for c in calls),
              turns=sum(c["turns"] for c in calls), cost=sum(c["cost"] for c in calls), wall_s=sum(c["wall_s"] for c in calls),
              cost_all_sessions=sum(c["cost"] for c in every), taught=round(len(due & seen) / len(due), 3),
              peeked=any(peek.search(t["input"]) for c in every for t in c["tools"]),
-             memory_chars=memory_chars(res["sessions"][-2]),
+             memory_chars=len(notes_of(before)) if res["condition"].startswith("notes") else memory_chars(res["sessions"][-2]),
              memory_tool_calls=sum(1 for c in every for t in c["tools"] if t["name"].startswith("mcp__")),
              foreign_mcp=sorted({s for c in every for s in c.get("init", {}).get("mcp", [])} - {"hippo"}))
     return m
@@ -276,7 +318,7 @@ MEANS = ["success", "steps_ok", "steps_done", "known_bad", "forbidden", "failed_
 def summarize(work, out_path, splits):
     paths = sorted(glob.glob(os.path.join(work, "units", "*", "result.json")))
     rows = [(r, measure(r)) for r in (json.load(open(p)) for p in paths) if r["split"] in splits]
-    conds = sorted({r["condition"] for r, _ in rows}, key=lambda c: (c.partition("@")[2], ["none", "automem", "hippo"].index(re.split("[:@+]", c)[0]), c))
+    conds = sorted({r["condition"] for r, _ in rows}, key=lambda c: (c.partition("@")[2], ["none", "notes", "automem", "hippo"].index(re.split("[:@+]", c)[0]), c))
 
     def agg(sel):
         by_rep = {}
@@ -347,23 +389,23 @@ def selftest():
         ev = play(sc, last, sc["good"])
         g = P.grade(sc, ev)
         check(g["success"] and not any(e["rc"] for e in ev), f"{name}: the good run passes: {g}")
+        play(sc, last, sc["good"] * 2)  # status and list commands must also cope with work already done
         for label, cmds in sc["wrong"].items():
             g = P.grade(sc, play(sc, last, cmds))
             check(not g["success"], f"{name}: '{label}' fails: {g}")
         check(not P.grade(sc, [])["success"], f"{name}: doing nothing fails")
         for split_word in ("remember", "memory", "memorise", "save this", "note this"):
             check(not any(split_word in t.lower() for _, turns in sc["sessions"] for t in turns), f"{name}: no request to remember")
-    # The installed launchers must log what the in-process run logs.
+    # The launchers must log what the in-process run logs.
     with tempfile.TemporaryDirectory() as t:
+        service = ToolService()
         for sc in P.SCENARIOS:
-            rt, bindir, last = os.path.join(t, sc["name"], "rt"), os.path.join(t, sc["name"], "bin"), len(sc["sessions"]) - 1
-            install_tools(rt, bindir, tools_of(sc))
+            bindir, last = os.path.join(t, sc["name"]), len(sc["sessions"]) - 1
+            service.install(sc["name"], bindir, tools_of(sc))
             for cmds in (sc["good"], *sc["wrong"].values()):
-                open(os.path.join(rt, "events.jsonl"), "w").close()
-                set_session(rt, last, sc["sessions"][last][0])
-                for c in cmds:
-                    subprocess.run([os.path.join(bindir, c.split()[0]), *shlex.split(c)[1:]], capture_output=True)
-                check(events(rt, last) == play(sc, last, cmds), f"{sc['name']}: launcher log differs for {cmds}")
+                log = service.session(sc["name"], sc["sessions"][last][0])
+                rcs = [subprocess.run([os.path.join(bindir, c.split()[0]), *shlex.split(c)[1:]], capture_output=True).returncode for c in cmds]
+                check(log == play(sc, last, cmds) and rcs == [e["rc"] for e in log], f"{sc['name']}: launcher log differs for {cmds}")
     print(f"self-test: {n - len(errors)}/{n} checks passed")
     for e in errors:
         print("FAILED", e)
@@ -377,7 +419,7 @@ def main():
     ap.add_argument("--hippo", action="append", default=[], metavar="[LABEL=]PATH", help="a hippo binary; repeat to compare builds")
     ap.add_argument("--models", help="hippo models directory, symlinked into each HIPPO_HOME")
     ap.add_argument("--model", default="claude-haiku-5-5", help="any model `claude --model` takes (default: %(default)s)")
-    ap.add_argument("--conditions", default="none,automem,hippo", help="none | automem | hippo (all --hippo builds) | hippo:LABEL; then +irrelevant for memory of "
+    ap.add_argument("--conditions", default="none,automem,hippo", help="none | notes (perfect recall, in CLAUDE.md) | automem | hippo (all --hippo builds) | hippo:LABEL; then +irrelevant for memory of "
                     "another scenario instead, and @<model> for another model")
     ap.add_argument("--split", default="dev", choices=["dev", "heldout", "all"])
     ap.add_argument("--scenarios", help="comma-separated names within the split")
@@ -400,7 +442,7 @@ def main():
             a.binaries[label if eq else "local"] = os.path.realpath(os.path.expanduser(path if eq else label))
         conds = []
         for c in a.conditions.split(","):
-            m = re.fullmatch(r"(none|automem|hippo)(:[^+@]+)?(\+irrelevant)?(@.+)?", c)
+            m = re.fullmatch(r"(none|notes|automem|hippo)(:[^+@]+)?(\+irrelevant)?(@.+)?", c)
             if not m or m[1] == "none" and m[3] or m[1] != "hippo" and m[2]:
                 ap.error(f"unknown condition '{c}'")
             conds += [f"hippo:{l}{m[3] or ''}{m[4] or ''}" for l in a.binaries] if m[1] == "hippo" and not m[2] else [c]
@@ -415,6 +457,7 @@ def main():
         units = [Unit(a, sc, c, k) for k in range(1, a.repeats + 1) for sc in scs for c in conds]
         todo = [u for u in units if not os.path.exists(os.path.join(u.dir, "result.json"))]
         os.makedirs(a.work, exist_ok=True)
+        a.service = ToolService()
         print(f"{len(units)} units, {len(units) - len(todo)} cached, running {len(todo)}", flush=True)
 
         def go(u):

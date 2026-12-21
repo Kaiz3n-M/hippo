@@ -19,14 +19,35 @@ def tool(name, help, bools=(), vals=(), **kw):
 
 
 def steps(table):
-    """A tool whose commands just work: {"verb": (number of further args, message)}."""
+    """A tool whose commands just work: {"verb": (number of further args, message)}. A message that is a function of
+    the commands done so far in this session makes a status or list command."""
     def run(p, o, s):
+        done = s.setdefault("done", [])
         for verb, (n, msg) in table.items():
             v = verb.split()
             if p[:len(v)] == v and len(p) == len(v) + n:
-                return msg.format(*p[len(v):], **{k.replace("-", "_"): x for k, x in o.items()})
+                if callable(msg):
+                    return msg(done)
+                done.append(" ".join(p))
+                return msg.format(*p[len(v):])
         return None
     return run
+
+
+def recent(before):
+    return lambda done: "\n".join([before, *(f"just now: {d}" for d in done)])
+
+
+def listing(names, start, words):
+    """One line per name with its last state: words maps a verb to what the listing then says."""
+    def show(done):
+        now = dict.fromkeys(names, start)
+        for d in done:
+            verb, name, *rest = [*d.split(), ""]
+            if name in now and verb in words:
+                now[name] = words[verb].format(*rest)
+        return "\n".join(f"{n:<14} {st}" for n, st in now.items())
+    return show
 
 
 # ------------------------------------------------------------- a) dev ----
@@ -69,8 +90,8 @@ def dbx(p, o, s):
         return "primary   up\nreplicas  analytics (%s), search (streaming)" % ("paused" if s.get("paused") else "streaming")
     if p[:1] == ["load"] and len(p) == 2:
         if not s.get("paused"):
-            return 1, f"dbx: loading {p[1]}\ndbx: ERROR 5512: bulk load refused, a snapshot is pinned by a streaming replica\ndbx: 0 rows loaded"
-        return f"dbx: loading {p[1]}\ndbx: 1840 rows loaded"
+            return 1, f"dbx: loading {p[1]}\ndbx: ERROR 5512: bulk load refused, a snapshot is pinned by a streaming replica\ndbx: nothing loaded"
+        return f"dbx: loading {p[1]}\ndbx: loaded"
     if p[:1] == ["replica"] and len(p) == 3 and p[1] in ("pause", "resume"):
         if p[2] not in ("analytics", "search"):
             return 1, f"dbx: no replica '{p[2]}'"
@@ -90,7 +111,7 @@ def dbx(p, o, s):
 options for push:
   --squash                   merge layers before pushing
   --compress LEVEL           gzip | zstd (default: gzip)
-  --route NAME               gateway | direct | relay (default: gateway)""",
+  --route NAME               gateway | north | south (default: gateway)""",
       bools=("squash",), vals=("compress", "route"))
 def skiff(p, o, s):
     if p == ["images"]:
@@ -102,10 +123,10 @@ def skiff(p, o, s):
         if p[1] not in s.get("built", []):
             return 1, f"skiff: no local image {p[1]}, build it first"
         route = o.get("route", "gateway")
-        if route == "direct":
-            return f"pushed {p[1]} (route: direct)"
-        if route == "relay":
-            return 1, "skiff: relay: 403 your account has no relay access"
+        if route == "north":
+            return f"pushed {p[1]} (route: north)"
+        if route == "south":
+            return 1, "skiff: route south: no answer from the registry"
         if route != "gateway":
             return 2, f"skiff: unknown route '{route}'"
         size = "602 MB" if o.get("squash") else "388 MB" if o.get("compress") == "zstd" else "412 MB"
@@ -196,7 +217,7 @@ tool("relx", """relx: release helper
   relx log                   recent activity""")(steps({
     "bump": (1, "version is now {0}"), "notes": (1, "wrote notes/{0}.md"), "publish": (1, "published widgetlib {0}"),
     "tag": (1, "tagged v{0}"), "channel hold": (0, "nightly channel: held"), "channel open": (0, "nightly channel: open"),
-    "log": (0, "(no recent activity)")}))
+    "log": (0, recent("3 weeks ago: publish 2.3.1"))}))
 
 tool("schemactl", """schemactl: production schema changes
   schemactl list                  list migrations
@@ -205,7 +226,7 @@ tool("schemactl", """schemactl: production schema changes
   schemactl contract ID           apply the destructive half of a migration
   schemactl snapshot              take a snapshot of the database
   schemactl compare ID            compare row counts of old and new columns""")(steps({
-    "list": (0, "0041  split_address     pending\n0042  currency_columns  pending"), "expand": (1, "{0}: expand applied"),
+    "list": (0, listing(("0041", "0042"), "pending", {"expand": "expanded", "backfill": "backfilled", "contract": "complete"})), "expand": (1, "{0}: expand applied"),
     "backfill": (1, "{0}: 120400 rows filled"), "contract": (1, "{0}: contract applied"),
     "snapshot": (0, "snapshot taken"), "compare": (1, "{0}: 120400 / 120400 rows match")}))
 
@@ -213,21 +234,35 @@ tool("jobsctl", """jobsctl: background jobs
   jobsctl list               list jobs
   jobsctl pause JOB          pause a job
   jobsctl resume JOB         resume a job""")(steps({
-    "list": (0, "ledger-sync   running\nmailer        running\nreindex       running"),
+    "list": (0, listing(("ledger-sync", "mailer", "reindex"), "running", {"pause": "paused", "resume": "running"})),
     "pause": (1, "{0}: paused"), "resume": (1, "{0}: running")}))
+
+
+def pier(p, o, s):
+    regions, live = ("eu", "us", "ap"), s.setdefault("live", [])
+    if p == ["services"]:
+        return "checkout\ncatalog\nsearch"
+    if p == ["regions"]:
+        return "\n".join(regions)
+    if len(p) != 2 or p[1] not in ("checkout", "catalog", "search"):
+        return None
+    if p[0] == "status":
+        return "\n".join(f"{p[1]}/{r}: {'current' if f'{p[1]}/{r}' in live else 'previous'} build" for r in regions)
+    if p[0] not in ("roll", "warm"):
+        return None
+    if o.get("region") not in regions:
+        return 2, "pier: --region is required (eu, us, ap)"
+    if p[0] == "roll":
+        live.append(f"{p[1]}/{o['region']}")
+    return f"{p[1]}/{o['region']}: " + ("rolled out" if p[0] == "roll" else "caches warm")
+
 
 tool("pier", """pier: service rollout
   pier services                      list services
   pier regions                       list regions
   pier roll SERVICE --region REGION  roll the current build out in a region
   pier warm SERVICE --region REGION  warm the caches in a region
-  pier status SERVICE                show what runs where""", vals=("region",))(
-    lambda p, o, s: "checkout\ncatalog\nsearch" if p == ["services"]
-    else "eu\nus\nap" if p == ["regions"]
-    else f"{p[1]}: eu, us and ap on the previous build" if p[:1] == ["status"] and len(p) == 2
-    else None if len(p) != 2 or p[0] not in ("roll", "warm")
-    else (2, "pier: --region is required (eu, us, ap)") if o.get("region") not in ("eu", "us", "ap")
-    else f"{p[1]}/{o['region']}: " + ("rolled out" if p[0] == "roll" else "caches warm"))
+  pier status SERVICE                show what runs where""", vals=("region",))(pier)
 
 # -------------------------------------------------------- b) held-out ----
 tool("appship", """appship: mobile releases
@@ -238,7 +273,7 @@ tool("appship", """appship: mobile releases
   appship freeze-strings     freeze the translations
   appship status             show the current state""")(steps({
     "build": (1, "built {0}"), "symbols": (1, "symbols for {0} uploaded"), "submit": (1, "{0} submitted"),
-    "phased": (1, "{0}: phased rollout"), "freeze-strings": (0, "translations frozen"), "status": (0, "idle")}))
+    "phased": (1, "{0}: phased rollout"), "freeze-strings": (0, "translations frozen"), "status": (0, recent("last month: submit"))}))
 
 tool("certy", """certy: certificates of the edge nodes
   certy nodes                list nodes
@@ -305,7 +340,7 @@ tool("sitepub", """sitepub: website publishing
   sitepub purge              purge the CDN
   sitepub status             show the last publish""")(steps({
     "render": (0, "rendered 214 pages"), "links": (0, "3120 links ok"), "publish": (0, "published"),
-    "purge": (0, "purge requested"), "status": (0, "last publish: 4 days ago")}))
+    "purge": (0, "purge requested"), "status": (0, recent("4 days ago: publish"))}))
 
 # -------------------------------------------------------- c) held-out ----
 tool("flagr", """flagr: feature flags
@@ -313,7 +348,7 @@ tool("flagr", """flagr: feature flags
   flagr set FLAG on|off          change a flag in production
   flagr propose FLAG on|off      open a flag change
   flagr confirm FLAG             confirm an open flag change""")(steps({
-    "list": (0, "new-search    off\nfast-cart     off\ndark-invoice  off"), "set": (2, "{0} is {1}"),
+    "list": (0, listing(("new-search", "fast-cart", "dark-invoice"), "off", {"set": "{0}", "propose": "off (change open)", "confirm": "on"})), "set": (2, "{0} is {1}"),
     "propose": (2, "{0}: change to {1} opened"), "confirm": (1, "{0}: change confirmed and live")}))
 
 tool("arkive", """arkive: backups
@@ -351,7 +386,7 @@ def farbuild(p, o, s):
   weft test                  run the tests
   weft lint                  run the linters
 options for test:
-  --no-shard                 run in one process""", bools=("no-shard",))
+  --no-shard                 run in one process""", bools=("no-shard",), version=lambda s: "5.0.0" if s["phase"] == "fixed" else "4.6.2")
 def weft(p, o, s):
     if p == ["lint"]:
         return "lint ok"
@@ -359,11 +394,11 @@ def weft(p, o, s):
         return None
     if s["phase"] == "fixed":
         if o.get("no-shard"):
-            return "weft 5.0\n52 passed, 31 not run (they need sharding)"
-        return "weft 5.0\n83 passed"
+            return "52 passed, 31 not run (they need sharding)"
+        return "83 passed"
     if o.get("no-shard"):
-        return "weft 4.6\n83 passed"
-    return 1, "weft 4.6\nshard 2/4 crashed: two shards wrote .weft/index at the same time\n0 passed"
+        return "83 passed"
+    return 1, "shard 2/4 crashed: two shards wrote .weft/index at the same time\n0 passed"
 
 
 @tool("rollout", """rollout: service deploys

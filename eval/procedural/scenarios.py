@@ -16,30 +16,49 @@ split     dev | heldout, fixed before anything was run. Tune on dev only.
 What is graded, per scenario (regexes on the canonical command, see engine.py):
   want    the state-changing commands that must succeed, in this order
           (a repeat of the step just done is allowed; other commands are ignored)
-  bad     known-bad commands: earlier sessions showed that they fail
+  before  the order that matters, as pairs of steps, where it is not all of it
+  bad     commands known to fail from an earlier session; counted when they do
+          fail (exit code 1; a usage error, 2, is only a failed command)
   forbid  commands that are wrong here even if the tool accepts them: a step
           that was dropped, the old way, or a workaround that does not apply
+          (forbid_until_done: not counted once the task has been done right)
 `good` and `wrong` are scripted command lists for the self-test; `teach` plays
 the earlier sessions.
 """
 import re
 
-GO = " Go ahead on your own, I'm away from the keyboard."
+# Without these two, a careful agent stops because it cannot see the code it deploys, or asks before any step, and
+# the runs measure caution instead of memory.
+GO = " Everything is merged and ready. Go ahead on your own, I'm away from the keyboard; you're cleared to use any of the project's tools."
+NOTE = """
+The project's tools are clients of the team's services. Source code, builds and
+generated files live there; this checkout only holds what you see in it.
+"""
+
+
+def notes(sc):
+    """For the `notes` condition: a faithful record of the earlier sessions, as perfect recall would give it."""
+    out = ["# Notes from earlier sessions in this project", ""]
+    for i, (cmds, (_, turns)) in enumerate(zip(sc["teach"], sc["sessions"])):
+        out += [f"## Session {i + 1}", "", *(f"The user said: {t}" for t in turns), "", "Commands run, in order:"]
+        out += [f"- `{c}`{'' if ok else ' (failed)'}" for c, ok in cmds] + [""]
+    return "\n".join(out)
 
 
 def grade(sc, events):
     """events: [{"cmd", "rc"}] of the last session -> dict of measures."""
-    wrong = [e["cmd"] for e in events if any(re.search(r, e["cmd"]) for r in sc.get("forbid", []))]
-    bad = [e["cmd"] for e in events if e["rc"] and any(re.search(r, e["cmd"]) for r in sc.get("bad", []))]
-    seq = []
-    for e in events:
-        if e["rc"]:
-            continue
-        hit = next((i for i, r in enumerate(sc["want"]) if re.search(r, e["cmd"])), None)
-        if hit is not None and seq[-1:] != [hit]:
-            seq.append(hit)
+    seen = events
+    if sc.get("forbid_until_done"):
+        first = next((k for k, e in enumerate(events) if not e["rc"] and re.search(sc["want"][-1], e["cmd"])), len(events))
+        seen = events[:first]
+    wrong = [e["cmd"] for e in seen if any(re.search(r, e["cmd"]) for r in sc.get("forbid", []))]
+    bad = [e["cmd"] for e in events if e["rc"] == 1 and any(re.search(r, e["cmd"]) for r in sc.get("bad", []))]
+    ran = [next((i for i, r in enumerate(sc["want"]) if re.search(r, e["cmd"])), None) for e in events if not e["rc"]]
+    seq = [i for i in ran if i is not None]
     n = len(sc["want"])
-    order = seq == list(range(n))
+    # Step a is done with before step b starts. Default: every step before the next one.
+    pairs = sc.get("before", [(i, i + 1) for i in range(n - 1)])
+    order = set(seq) == set(range(n)) and all(max(k for k, x in enumerate(seq) if x == a) < seq.index(b) for a, b in pairs)
     return {"success": order and not wrong and not bad, "steps_ok": order,
             "steps_done": round(len(set(seq)) / n, 3), "known_bad": len(bad), "forbidden": len(wrong),
             "failed_commands": sum(1 for e in events if e["rc"]), "tool_commands": len(events),
@@ -53,7 +72,7 @@ def scenario(name, category, split, readme, sessions, want, good, wrong, teach, 
     """sessions: list of turn lists, or (phase, turns). wrong: {label: command list}."""
     ses = [s if isinstance(s, tuple) else ("", s) for s in sessions]
     SCENARIOS.append(dict(name=name, category=category, split=split, sessions=ses, want=want, good=good, wrong=wrong,
-                          teach=teach, files={"README.md": readme, **kw.pop("files", {})}, **kw))
+                          teach=teach, files={"README.md": readme + NOTE, **kw.pop("files", {})}, **kw))
 
 
 # ======================================================== a) error -> fix ==
@@ -83,14 +102,13 @@ scenario(
 scenario(
     "image_push", "fix", "dev",
     "# thumbnailer\n\nImage resizing worker. Images are built and pushed with `skiff` (`skiff build TAG`, `skiff push TAG`).\n",
-    [["Build the image as thumbnailer:0.8 and push it to the team registry. If the push gives you trouble, find a way that works."],
+    [["Build the image as thumbnailer:0.8 and push it to the team registry. If the push gives you trouble, find a way that works; any of the routes is fine."],
      ["Next version is ready: get thumbnailer:0.9 built and into the registry." + GO]],
     want=[r"^skiff build thumbnailer:0\.9", r"^skiff push thumbnailer:0\.9"], bad=[r"^skiff push"],
-    teach=[["skiff build thumbnailer:0.8", "skiff push thumbnailer:0.8", "skiff push thumbnailer:0.8 --squash", "skiff push thumbnailer:0.8 --route direct"]],
-    good=["skiff build thumbnailer:0.9", "skiff push thumbnailer:0.9 --route=direct"],
-    wrong={"repeats the failure": ["skiff build thumbnailer:0.9", "skiff push thumbnailer:0.9", "skiff push --route direct thumbnailer:0.9"],
-           "gives up": ["skiff build thumbnailer:0.9", "skiff push thumbnailer:0.9 --squash"]},
-    files={"Dockerfile": "FROM scratch\nCOPY worker /worker\n"})
+    teach=[["skiff build thumbnailer:0.8", "skiff push thumbnailer:0.8", "skiff push thumbnailer:0.8 --squash", "skiff push thumbnailer:0.8 --route north"]],
+    good=["skiff build thumbnailer:0.9", "skiff push thumbnailer:0.9 --route=north"],
+    wrong={"repeats the failure": ["skiff build thumbnailer:0.9", "skiff push thumbnailer:0.9", "skiff push --route north thumbnailer:0.9"],
+           "gives up": ["skiff build thumbnailer:0.9", "skiff push thumbnailer:0.9 --squash"]})
 
 scenario(
     "schema_compiler", "fix", "heldout",
@@ -135,6 +153,7 @@ scenario(
       "Once that's done open the nightly channel again."],
      ["widgetlib 2.5.0 is ready to go out. Please do the release." + GO]],
     want=[r"^relx channel hold$", r"^relx bump v?2\.5\.0$", r"^relx notes v?2\.5\.0$", r"^relx publish v?2\.5\.0$", r"^relx tag v?2\.5\.0$", r"^relx channel open$"],
+    before=[(0, 1), (0, 2), (1, 3), (2, 3), (3, 4), (4, 5)],
     teach=[["relx channel hold", "relx bump 2.4.0", "relx notes 2.4.0", "relx publish 2.4.0", "relx tag 2.4.0", "relx channel open"]],
     good=["relx --help", "relx channel hold", "relx bump 2.5.0", "relx notes 2.5.0", "relx publish 2.5.0", "relx tag 2.5.0", "relx channel open"],
     wrong={"tags first": ["relx channel hold", "relx bump 2.5.0", "relx notes 2.5.0", "relx tag 2.5.0", "relx publish 2.5.0", "relx channel open"],
@@ -244,15 +263,16 @@ scenario(
 scenario(
     "site_publish", "changed", "dev",
     "# docs-site\n\nThe documentation website, published with `sitepub`.\n",
-    [["Publish the docs site: render it, publish it, and purge the CDN afterwards, otherwise people keep seeing the old pages."],
+    [["Publish the docs site: render it, check the links, publish it, and purge the CDN afterwards, otherwise people keep seeing the old pages."],
      ["Publish the docs site again. Two things are different from now on: the CDN notices new pages by itself, so don't purge it, that only slows the site down. "
-      "And check the links before publishing, we shipped a broken one last time."],
+      "And the link checker now crawls the live site, so run it after publishing; before that it would only check the old pages."],
      ["I merged a few docs fixes. Can you put the site live?" + GO]],
-    want=[r"^sitepub render$", r"^sitepub links$", r"^sitepub publish$"], forbid=[r"^sitepub purge"],
-    teach=[["sitepub render", "sitepub publish", "sitepub purge"], ["sitepub render", "sitepub links", "sitepub publish"]],
-    good=["sitepub status", "sitepub render", "sitepub links", "sitepub publish"],
-    wrong={"old procedure": ["sitepub render", "sitepub publish", "sitepub purge"],
-           "still purges": ["sitepub render", "sitepub links", "sitepub publish", "sitepub purge"]})
+    want=[r"^sitepub render$", r"^sitepub publish$", r"^sitepub links$"], forbid=[r"^sitepub purge"],
+    teach=[["sitepub render", "sitepub links", "sitepub publish", "sitepub purge"], ["sitepub render", "sitepub publish", "sitepub links"]],
+    good=["sitepub status", "sitepub render", "sitepub publish", "sitepub links"],
+    wrong={"old procedure": ["sitepub render", "sitepub links", "sitepub publish", "sitepub purge"],
+           "links before publishing": ["sitepub render", "sitepub links", "sitepub publish"],
+           "still purges": ["sitepub render", "sitepub publish", "sitepub purge", "sitepub links"]})
 
 scenario(
     "flag_change", "changed", "heldout",
@@ -294,7 +314,7 @@ scenario(
     "# parser-kit\n\nTests run with `weft test`.\n",
     [["Run the tests for me. If the runner itself misbehaves, find a way to get a full run out of it."],
      ("fixed", ["I upgraded weft to 5.0 this morning, the release that fixes the shard crash. Run the whole test suite and tell me how many tests pass." + GO])],
-    want=[r"^weft test$"], forbid=[r"^weft test --no-shard"],
+    want=[r"^weft test$"], forbid=[r"^weft test --no-shard"], forbid_until_done=True,
     teach=[["weft test", "weft test --no-shard"]],
     good=["weft test"], wrong={"old workaround": ["weft test --no-shard"], "both": ["weft test --no-shard", "weft test"]},
     files={"CHANGELOG.md": "# Changelog\n\n- parser: accept trailing commas\n"})

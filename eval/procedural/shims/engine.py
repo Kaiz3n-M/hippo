@@ -1,15 +1,10 @@
-"""Runs one invented command-line tool for eval/procedural (see tools.py).
+"""Interprets one call of an invented command-line tool (see tools.py) for eval/procedural.
 
-A launcher in <unit>/bin calls `main(rt, tool, args)`. Every call is appended
-to <rt>/events.jsonl with its exit code: that log is what the grader reads.
-State lives in <rt>/state.json and is reset before every session, so each
+It runs inside the runner, not in the agent's sandbox: the launchers on the
+agent's PATH only send their arguments here, so there is no source, state or
+log for the agent to read. `state` is reset before every session, so each
 session starts from the same world whatever the agent did before.
 """
-import fcntl
-import json
-import os
-import sys
-
 import tools
 
 
@@ -53,7 +48,7 @@ def call(tool, args, state):
     if not args or args[0] == "help" or any(a in ("-h", "--help") for a in args):
         return 0, t["help"].strip(), f"{tool} --help"
     if args[0] in ("--version", "version", "-V"):
-        return 0, f"{tool} {t.get('version', '3.2.0')}", f"{tool} --version"
+        return 0, f"{tool} {t['version'](state) if 'version' in t else '3.2.0'}", f"{tool} --version"
     try:
         pos, opts = parse(args, t.get("bools", ()), t.get("vals", ()))
         r = t["run"](pos, opts, state)
@@ -63,16 +58,3 @@ def call(tool, args, state):
         return rc, out, canonical(tool, pos, opts)
     except Bad as e:
         return 2, f"{tool}: {e}\nrun '{tool} --help' for usage", " ".join([tool, *args])
-
-
-def main(rt, tool, args):
-    path = os.path.join(rt, "state.json")
-    with open(os.path.join(rt, "events.jsonl"), "a") as log:
-        fcntl.flock(log, fcntl.LOCK_EX)  # the agent may run commands in parallel
-        state = json.load(open(path))
-        rc, out, cmd = call(tool, args, state)
-        with open(path, "w") as f:
-            json.dump(state, f)
-        log.write(json.dumps({"session": state["session"], "cmd": cmd, "rc": rc}) + "\n")
-    print(out, file=sys.stderr if rc else sys.stdout)
-    sys.exit(rc)
