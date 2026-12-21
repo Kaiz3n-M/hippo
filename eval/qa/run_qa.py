@@ -9,6 +9,8 @@ Contexts:
                    (variants: default, k10, k10_open, k20_open, bm25_k10)
   none             no memory at all (the reader sees only the question)
   oracle           the gold evidence sessions, both sides, with their dates
+  x:<name>:<variant>  another memory system's context, from --xdump <name>=<file>
+                   (written by eval/compare/score.py dump; variants default, k10)
 
 The reader and the judge are Claude models called through the Claude Code
 CLI (`claude -p`), isolated from the user's setup: safe mode, no settings,
@@ -185,9 +187,13 @@ def load_cache(path):
     return rows
 
 
-def build(item, ctx, dumps):
+def build(item, ctx, dumps, xdumps=None):
     """(prompt, context text or None, memory ids shown)."""
     qdate = item["question_date"]
+    if ctx.startswith("x:"):
+        _, name, variant = ctx.split(":", 2)
+        d = xdumps[name][item["question_id"]][variant]
+        return READER.format(d["reply"], qdate, item["question"]), d["reply"], d["ids"]
     if ctx == "none":
         return READER_NONE.format(qdate, item["question"]), None, []
     if ctx == "oracle":
@@ -215,8 +221,8 @@ def regrade(row, item, judge):
     return row
 
 
-def run_one(item, ctx, dumps, reader, judge):
-    prompt, context, ids = build(item, ctx, dumps)
+def run_one(item, ctx, dumps, reader, judge, xdumps=None):
+    prompt, context, ids = build(item, ctx, dumps, xdumps)
     r = reader(prompt, READER_SYSTEM)
     j = grade(item, r["text"], judge)
     n_t, all_t, ev_s = evidence(item, ids) if ids else (0, None, None)
@@ -235,7 +241,7 @@ def run_one(item, ctx, dumps, reader, judge):
 
 def why_wrong(r):
     """Coarse cause of a wrong answer, for hippo contexts (where the memory ids are known)."""
-    if not r["context"].startswith("hippo:"):
+    if not r["context"].startswith(("hippo:", "x:")):
         return "n/a"
     if r["no_memory"]:
         return "abstained (no memory)"
@@ -281,7 +287,7 @@ def summarize(rows, ctxs):
               f"{s['usd_total']:.2f} |")
         out[ctx] = s
     for ctx, s in out.items():
-        if ctx.startswith("hippo:"):
+        if ctx.startswith(("hippo:", "x:")):
             print(f"wrong answers, {ctx}: {s['wrong']}")
     return out
 
@@ -290,8 +296,11 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--data", required=True, help="longmemeval_s_cleaned.json")
     ap.add_argument("--dump", help="JSON lines from `hippo bench --dump` (needed for hippo:* contexts)")
-    ap.add_argument("--context", action="append", default=[], help="repeatable: hippo:<variant>, none, oracle")
-    ap.add_argument("--questions", default="pilot", help="pilot (50 stratified), all, or a number N (first N)")
+    ap.add_argument("--context", action="append", default=[],
+                    help="repeatable: hippo:<variant>, x:<name>:<variant>, none, oracle")
+    ap.add_argument("--xdump", action="append", default=[], help="repeatable: <name>=<file> for x:<name>:* contexts")
+    ap.add_argument("--questions", default="pilot",
+                    help="pilot (50 stratified), pilot:N (N stratified), all, or a number N (first N)")
     ap.add_argument("--out", required=True, help="results cache (JSON lines); appended to")
     ap.add_argument("--reader-model", default="claude-haiku-5-5")
     ap.add_argument("--judge-model", default="claude-sonnet-5-5",
@@ -307,6 +316,8 @@ def main():
         data = json.load(f)
     if args.questions == "pilot":
         qs = pilot(data)
+    elif args.questions.startswith("pilot:"):
+        qs = pilot(data, int(args.questions.split(":")[1]))
     elif args.questions == "all":
         qs = data
     else:
@@ -322,9 +333,16 @@ def main():
                 for line in f:
                     r = json.loads(line)
                     dumps[r["id"]] = r
+        xdumps = {}
+        for spec in args.xdump:
+            name, path = spec.split("=", 1)
+            with open(path, encoding="utf-8") as f:
+                xdumps[name] = {r["id"]: r for r in map(json.loads, f)}
         reader = Claude(args.reader_model, args.reader_effort)
         judge = Claude(args.judge_model, args.judge_effort)
-        todo = [(it, c) for c in ctxs for it in qs
+        # an x: context covers only the questions its dump has (a system that ran on fewer)
+        has = lambda c, it: not c.startswith("x:") or it["question_id"] in xdumps[c.split(":")[1]]
+        todo = [(it, c) for c in ctxs for it in qs if has(c, it)
                 if (c, it["question_id"]) not in cache
                 or cache[(c, it["question_id"])].get("judge_model") != args.judge_model]
         print(f"{len(todo)} calls to make ({len(qs)} questions x {len(ctxs)} contexts, "
@@ -335,7 +353,7 @@ def main():
             futs = {}
             for it, c in todo:
                 old = cache.get((c, it["question_id"]))
-                job = (regrade, old, it, judge) if old else (run_one, it, c, dumps, reader, judge)
+                job = (regrade, old, it, judge) if old else (run_one, it, c, dumps, reader, judge, xdumps)
                 futs[pool.submit(*job)] = (it, c)
             for fut in cf.as_completed(futs):
                 it, c = futs[fut]

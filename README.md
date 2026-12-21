@@ -285,6 +285,20 @@ an LLM's final answer, graded.
 Methods, every table, the threshold trade-off and how to reproduce:
 [docs/benchmarks.md](docs/benchmarks.md).
 
+**Against other local memory servers**, on the same inputs, metrics, reader
+and judge ([docs/comparison.md](docs/comparison.md), reproducible from
+`eval/compare/`):
+
+| system | ours: answered / off-topic silent | LoCoMo any@5 | LongMemEval QA, 10 results |
+|---|---:|---:|---:|
+| **hippo** 0.8.0 | 83% / 93% | **0.742** | **92%** |
+| mcp-memory-service 13.6.0 | **89%** / 0% | 0.402 | 70% |
+| agentmemory 0.9.34 | 78% / 0% | 0.587 | 86% |
+| claude-mem 17.13.0 | 76% / 0% | 0.556 | 88% |
+
+hippo loses on short facts to mcp-memory-service, which answers more of
+them (it never stays silent); see [where hippo loses](docs/comparison.md#where-hippo-loses).
+
 ## Known limits
 
 - **Near misses still often get an answer.** "Who is Miso's vet?" gets `no

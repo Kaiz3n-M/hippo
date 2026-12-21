@@ -20,6 +20,16 @@
   of tool or name it; the brief shows them as one "Stack:" line. Only the
   listed files are read, never `.env`. `HIPPO_NO_MANIFEST=1` turns it off.
   See [how it works](docs/how-it-works.md#project-facts-from-manifests).
+- **Head-to-head with other local memory servers** (`docs/comparison.md`,
+  `eval/compare/`): claude-mem, agentmemory, mcp-memory-service,
+  basic-memory and the MCP reference memory server, each installed at a
+  pinned version and driven through its own API or MCP tools with the same
+  memories and questions, scored with hippo bench's metrics, and on
+  LongMemEval read and graded by the same models. hippo leads on LoCoMo and
+  on LongMemEval QA with 10 results (ties claude-mem at 20), and is the only one that answers and
+  is silent on nearly all off-topic questions as shipped; mcp-memory-service answers more short-fact
+  questions. `run_qa.py` takes other systems' contexts (`--xdump`,
+  `x:<name>:<variant>`) and `--questions pilot:N`.
 
 ## 0.8.0
 
