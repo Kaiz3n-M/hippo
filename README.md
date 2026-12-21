@@ -317,9 +317,11 @@ above, Haiku on hippo's side):
 
 | `recall` | QA accuracy | memory tokens | preference | multi-session | knowledge-update | temporal |
 |---|---:|---:|---:|---:|---:|---:|
-| CPU, no `k` | 67.0% | ~680 | 36.7% | 61.7% | 82.1% | 55.6% |
-| CPU, `k: 10` | 84.4% | ~2,900 | 56.7% | 72.9% | 91.0% | 85.7% |
-| **model, no `k`** | **87.8%** | **~450** | **70.0%** | **75.2%** | **97.4%** | **91.0%** |
+| CPU, no `k` (0.8.0) | 67.0% | ~680 | 36.7% | 61.7% | 82.1% | 55.6% |
+| CPU, no `k` (0.9.0, fuller reply) | 83.2% | ~1,100 | 63.3% | 72.9% | 91.0% | 81.2% |
+| CPU, `k: 10` (0.8.0) | 84.4% | ~2,900 | 56.7% | 72.9% | 91.0% | 85.7% |
+| CPU, `k: 10` (0.9.0) | 86.6% | ~1,550 | 83.3% | 75.9% | 92.3% | 85.7% |
+| **model, no `k`** (measured on 0.8.0) | **87.8%** | **~450** | **70.0%** | **75.2%** | **97.4%** | **91.0%** |
 
 On our own datasets, model `recall` delivers the answer for 97–100% of
 answerable questions (CPU: 69–95%) and is silent on more near misses, but on

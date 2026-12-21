@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.0
 
 - **A fuller `recall` reply by default.** `recall` without `k` now gives
   every question the reply counting questions got: the best match and up to
