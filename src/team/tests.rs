@@ -349,6 +349,7 @@ fn two_clones_converge_through_git() {
     a.share("Payments go through Stripe, never PayPal", None, 1_020);
     a.e.remember(GLOBAL, "User prefers pnpm over npm", None, &[], None).unwrap();
     a.remember("Alice's scratch: try the new linter", None, 1_030);
+    assert!(a.file().contains("listens on port 8080"));
     a.commit("Share project memory");
     a.push();
 
@@ -413,7 +414,8 @@ fn two_clones_converge_through_git() {
         assert!(!file.contains(s), "{s} leaked:\n{file}");
     }
     assert!(file.contains(r#""deleted":true"#) && file.contains("superseded_by"));
-    assert!(!file.contains("8080"), "a forgotten memory's text leaves the file:\n{file}");
+    // Not "8080" alone: a timestamp in the file can hold those digits.
+    assert!(!file.contains("listens on port 8080"), "a forgotten memory's text leaves the file:\n{file}");
     // Alice's unshared note stays hers; drop it so both stores hold the
     // same project memories and recall scores them alike.
     let mut alice_all = a.view(&[]).0;
