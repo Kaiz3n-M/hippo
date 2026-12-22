@@ -814,7 +814,9 @@ fn read_in(root: &Path, rel: &str) -> Option<String> {
 
 fn version_parts(raw: &str) -> Option<(String, Vec<String>)> {
     let raw = raw.split("@sha").next().unwrap_or(raw);
-    if raw.contains("||") || raw.contains(['$', '{']) || raw.len() > 100 {
+    // "< 9" is what it must stay below, not what it is.
+    let bound = raw.trim_start_matches([' ', '"', '\'']).starts_with('<');
+    if bound || raw.contains("||") || raw.contains(['$', '{']) || raw.len() > 100 {
         return None;
     }
     // An image: its tag. The rest names it. A download: its last part.

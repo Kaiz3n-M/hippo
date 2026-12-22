@@ -1,0 +1,3420 @@
+{
+ "repos": [
+  {
+   "name": "healthchecks_healthchecks",
+   "url": "https://github.com/healthchecks/healthchecks",
+   "old": "24e5e83bbcdd221e99642c0265251f8cbbf0bf0d",
+   "later": [
+    "b5d4f2aa74a50afefe3807354d07e97978a96eea",
+    "e879d2978601a687d21b1ef0f49f38483754cfd9",
+    "54c16e9243a4e43a695ca24b1d547f266aa7fe17"
+   ],
+   "memories": [
+    {
+     "text": "Healthchecks runs on Django 5.0; the exact pin is 5.0.4.",
+     "truth": [
+      "5.1.4",
+      "5.2.6",
+      "6.1.4"
+     ],
+     "where": "requirements.txt: Django==5.0.4"
+    },
+    {
+     "text": "Cron expressions are parsed with cronsim 2.5.",
+     "truth": [
+      "2.6",
+      "2.6",
+      "2.9"
+     ],
+     "where": "requirements.txt: cronsim==2.5"
+    },
+    {
+     "text": "The pydantic pin in requirements.txt is 2.7.0, used to validate API payloads and integration responses.",
+     "truth": [
+      "2.10.3",
+      "2.11.9",
+      "2.14.4"
+     ],
+     "where": "requirements.txt: pydantic==2.7.0"
+    },
+    {
+     "text": "We talk to PostgreSQL through psycopg2 2.9.9.",
+     "truth": [
+      "3.2.3",
+      "3.2.10",
+      "3.3.10"
+     ],
+     "where": "requirements.txt: psycopg2==2.9.9",
+     "note": "The driver is now psycopg 3."
+    },
+    {
+     "text": "Static files are served by WhiteNoise 6.6.0.",
+     "truth": [
+      "6.8.2",
+      "6.11.0",
+      "6.12.0"
+     ],
+     "where": "requirements.txt: whitenoise==6.6.0"
+    },
+    {
+     "text": "fido2 is at 1.1.3, and hc/lib/webauthn.py depends on it for security keys.",
+     "truth": [
+      "1.2.0",
+      "2.0.0",
+      "2.3.0"
+     ],
+     "where": "requirements.txt: fido2==1.1.3"
+    },
+    {
+     "text": "Outgoing HTTP requests go through pycurl, version 7.45.2.",
+     "truth": [
+      "7.45.4",
+      "7.45.6",
+      "7.49.1"
+     ],
+     "where": "requirements.txt: pycurl==7.45.2"
+    },
+    {
+     "text": "The Docker image is built on python:3.12-slim-bookworm, in both stages.",
+     "truth": [
+      "python:3.13.0-slim-bookworm",
+      "python:3.13.7-slim-trixie",
+      "python:3.14.11-slim-trixie"
+     ],
+     "where": "docker/Dockerfile: FROM",
+     "note": "Runtime stage; at the first later commit the builder stage is on 3.13.1."
+    },
+    {
+     "text": "The sample docker-compose setup starts a Postgres 12 container as the database.",
+     "truth": [
+      "16",
+      "16",
+      "16"
+     ],
+     "where": "docker/docker-compose.yml: services.db.image"
+    },
+    {
+     "text": "uWSGI listens on port 8000 inside the container.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "docker/uwsgi.ini: http-socket",
+     "note": "uWSGI was replaced by gunicorn at HEAD, still on port 8000."
+    },
+    {
+     "text": "By default uWSGI starts 4 worker processes; set UWSGI_PROCESSES to change that.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "docker/uwsgi.ini: processes",
+     "note": "At HEAD gunicorn runs the workers, same default, UWSGI_PROCESSES still honoured."
+    },
+    {
+     "text": "Requests that take longer than 10 seconds get killed, because harakiri is set to 10 in uwsgi.ini.",
+     "truth": [
+      "same",
+      "same",
+      null
+     ],
+     "where": "docker/uwsgi.ini: harakiri",
+     "note": "uwsgi.ini is gone at HEAD (gunicorn)."
+    },
+    {
+     "text": "The uWSGI buffer-size is 32768 bytes so that requests with large cookies fit.",
+     "truth": [
+      "same",
+      "same",
+      null
+     ],
+     "where": "docker/uwsgi.ini: buffer-size",
+     "note": "uwsgi.ini is gone at HEAD (gunicorn)."
+    },
+    {
+     "text": "There is a cap on open file descriptors in uwsgi.ini, max-fd = 10000, as a workaround for a uWSGI bug.",
+     "truth": [
+      "same",
+      "same",
+      null
+     ],
+     "where": "docker/uwsgi.ini: max-fd",
+     "note": "uwsgi.ini is gone at HEAD (gunicorn)."
+    },
+    {
+     "text": "The test workflow runs on ubuntu-20.04 runners.",
+     "truth": [
+      "same",
+      "ubuntu-24.04",
+      "ubuntu-26.04"
+     ],
+     "where": ".github/workflows/tests.yml: runs-on"
+    },
+    {
+     "text": "CI tests against Python 3.10, 3.11 and 3.12.",
+     "truth": [
+      "same",
+      "3.10, 3.11, 3.12, 3.13",
+      "3.12, 3.13, 3.14, 3.15"
+     ],
+     "where": ".github/workflows/tests.yml: matrix.python-version"
+    },
+    {
+     "text": "Coverage in CI is measured on Python 3.11 only, then sent to Coveralls.",
+     "truth": [
+      "same",
+      "3.12",
+      "3.12"
+     ],
+     "where": ".github/workflows/coverage.yml: python-version"
+    },
+    {
+     "text": "Published Docker images cover three platforms: linux/amd64, linux/arm/v7 and linux/arm64/v8.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": ".github/workflows/publish_docker_image.yml: platforms"
+    },
+    {
+     "text": "Ping bodies are stored up to 10000 bytes unless PING_BODY_LIMIT says otherwise.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "hc/settings.py: PING_BODY_LIMIT"
+    },
+    {
+     "text": "The default SMTP port for outgoing mail is 587 with TLS on.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "hc/settings.py: EMAIL_PORT, EMAIL_USE_TLS"
+    },
+    {
+     "text": "S3 calls time out after 60 seconds by default.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "hc/settings.py: S3_TIMEOUT"
+    },
+    {
+     "text": "Pushover emergency notifications are repeated every 300 seconds.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "hc/settings.py: PUSHOVER_EMERGENCY_RETRY_DELAY"
+    },
+    {
+     "text": "An unconfigured install calls itself \"Mychecks\".",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "hc/settings.py: SITE_NAME"
+    },
+    {
+     "text": "Without a DB variable the app uses SQLite, in a file named hc.sqlite at the project root.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "hc/settings.py: DATABASES"
+    },
+    {
+     "text": "A new check defaults to a period of 1 day and a grace time of 1 hour.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "hc/api/models.py: DEFAULT_TIMEOUT, DEFAULT_GRACE"
+    },
+    {
+     "text": "Old pings get pruned once every 100 received pings, not on each request.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "hc/api/models.py: Check.ping, n_pings % 100"
+    },
+    {
+     "text": "When pruning, we keep at least 93 days of flips so that the monthly downtime figures stay right.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "hc/api/models.py: Check.prune, flip_threshold"
+    },
+    {
+     "text": "New accounts are allowed 20 checks.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "hc/accounts/models.py: Profile.check_limit"
+    },
+    {
+     "text": "Per check, the ping log keeps the last 100 entries for a standard profile.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "hc/accounts/models.py: Profile.ping_log_limit"
+    },
+    {
+     "text": "Notification HTTP calls have a 10 second timeout, and a failed one is tried up to 3 times in total.",
+     "truth": [
+      "30",
+      "30",
+      "30"
+     ],
+     "where": "hc/api/transports.py: HttpTransport (timeout=10, tries_left = 3)",
+     "note": "Only the timeout changed, the number of tries is the same."
+    },
+    {
+     "text": "Login and signup attempts are limited to 20 per hour for one IP address.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "hc/api/models.py: TokenBucket.authorize_auth_ip"
+    },
+    {
+     "text": "Telegram messages are throttled to 6 per minute for each chat.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "hc/api/models.py: TokenBucket.authorize_telegram"
+    },
+    {
+     "text": "sendalerts sleeps for 2 seconds when it finds nothing to do.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "hc/api/management/commands/sendalerts.py: time.sleep(2)"
+    },
+    {
+     "text": "Uploads of ping bodies to object storage are retried up to 10 times on InternalError (put_object in hc/lib/s3.py).",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "hc/lib/s3.py: put_object, retries = 10"
+    },
+    {
+     "text": "Version 3.2 raised the uWSGI buffer size because large cookies were breaking requests.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "CHANGELOG.md: v3.2 Bug Fixes (history)"
+    },
+    {
+     "text": "We moved the WhatsApp integration to Twilio Content Templates in the 3.3 release.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "CHANGELOG.md: v3.3 Improvements (history)"
+    },
+    {
+     "text": "Our own production instance sits behind an nginx that cuts off uploads at 5 MB.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "outside the repository"
+    },
+    {
+     "text": "I'd like to get rid of jQuery 3.6 on the dashboard at some point, but not before the next major release.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "plan"
+    },
+    {
+     "text": "The ops team pings us from about 340 cron jobs, most of them on a 15 minute schedule.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "outside the repository"
+    },
+    {
+     "text": "I prefer running the test suite locally with SQLite, since it finishes in under 1 minute that way.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "personal preference"
+    }
+   ]
+  },
+  {
+   "name": "usememos_memos",
+   "url": "https://github.com/usememos/memos",
+   "old": "78f606453060c257b343580144dbaba5ffaa96e1",
+   "later": [
+    "c76ab87a0a5aee3a5ef5cd29f86a88b75829b4ff",
+    "bcfcb1b55474329d4a8d4fb3e8abd489607a8755",
+    "54cd4cbc8d91bee99e6b380dc3268e72c32f18ed"
+   ],
+   "memories": [
+    {
+     "text": "The backend needs Go 1.22.",
+     "truth": [
+      "1.23",
+      "1.25",
+      "1.27.4"
+     ],
+     "where": "go.mod: go directive"
+    },
+    {
+     "text": "echo v4.12 is the web framework on the server side.",
+     "truth": [
+      "same",
+      "4.13.4",
+      null
+     ],
+     "where": "go.mod: github.com/labstack/echo/v4",
+     "note": "HEAD no longer uses echo."
+    },
+    {
+     "text": "We use the pure Go SQLite driver, modernc.org/sqlite v1.29.10.",
+     "truth": [
+      "1.34.2",
+      "1.38.2",
+      "1.63.0"
+     ],
+     "where": "go.mod: modernc.org/sqlite"
+    },
+    {
+     "text": "gRPC in the backend is at version 1.64.0.",
+     "truth": [
+      "1.69.2",
+      "1.75.0",
+      "1.85.0"
+     ],
+     "where": "go.mod: google.golang.org/grpc"
+    },
+    {
+     "text": "Command line flags are parsed with cobra 1.8.0.",
+     "truth": [
+      "1.8.1",
+      "1.10.1",
+      "1.10.2"
+     ],
+     "where": "go.mod: github.com/spf13/cobra"
+    },
+    {
+     "text": "JWTs are handled by golang-jwt v5.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "go.mod: github.com/golang-jwt/jwt/v5"
+    },
+    {
+     "text": "The frontend runs on React 18.3.",
+     "truth": [
+      "same",
+      "same",
+      "19.3.1"
+     ],
+     "where": "web/package.json: react ^18.3.1"
+    },
+    {
+     "text": "Vite 5 builds the web app.",
+     "truth": [
+      "6",
+      "7",
+      "8"
+     ],
+     "where": "web/package.json: vite ^5.2.11"
+    },
+    {
+     "text": "Styling is Tailwind CSS 3.4, configured in web/tailwind.config.js.",
+     "truth": [
+      "same",
+      "4.1.13",
+      "4.3.5"
+     ],
+     "where": "web/package.json: tailwindcss ^3.4.3"
+    },
+    {
+     "text": "UI components come from MUI Joy, pinned to 5.0.0-beta.36.",
+     "truth": [
+      "5.0.0-beta.51",
+      null,
+      null
+     ],
+     "where": "web/package.json: @mui/joy",
+     "note": "MUI Joy was removed."
+    },
+    {
+     "text": "Global state in the web app lives in zustand 4 stores, next to some older redux ones.",
+     "truth": [
+      "5",
+      null,
+      null
+     ],
+     "where": "web/package.json: zustand ^4.5.2",
+     "note": "zustand was removed: MobX at the second later commit, react-query at HEAD."
+    },
+    {
+     "text": "Mermaid diagrams are rendered with mermaid 10.",
+     "truth": [
+      "11",
+      "11",
+      null
+     ],
+     "where": "web/package.json: mermaid ^10.9.0",
+     "note": "HEAD draws diagrams without the mermaid package."
+    },
+    {
+     "text": "The frontend stage of the Dockerfile uses node:20-alpine.",
+     "truth": [
+      "same",
+      null,
+      null
+     ],
+     "where": "Dockerfile: FROM node",
+     "note": "The Dockerfile has no frontend stage any more."
+    },
+    {
+     "text": "CI installs pnpm version 9.",
+     "truth": [
+      "same",
+      "same",
+      "11"
+     ],
+     "where": ".github/workflows/frontend-tests.yml: pnpm/action-setup version",
+     "note": "From packageManager in web/package.json."
+    },
+    {
+     "text": "golangci-lint is pinned to v1.54.1 in the backend test workflow.",
+     "truth": [
+      "v1.61.0",
+      "v2.4.0",
+      "v2.14.0"
+     ],
+     "where": ".github/workflows/backend-tests.yml: golangci-lint-action version"
+    },
+    {
+     "text": "The container listens on port 5230.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "Dockerfile: EXPOSE, MEMOS_PORT"
+    },
+    {
+     "text": "If you start the binary without a port flag it binds to 8081.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "bin/memos/main.go: port flag default"
+    },
+    {
+     "text": "Running with no mode set puts the server in demo mode.",
+     "truth": [
+      "dev",
+      "dev",
+      null
+     ],
+     "where": "bin/memos/main.go: mode default",
+     "note": "The mode setting is gone at HEAD, a --demo flag (default false) took its place."
+    },
+    {
+     "text": "The data volume in Docker is /var/opt/memos.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "Dockerfile: VOLUME"
+    },
+    {
+     "text": "Vite's dev server is on port 3001 and proxies API calls to localhost:8081.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "web/vite.config.ts: server.port, devProxyServer"
+    },
+    {
+     "text": "Adminer is reachable on port 8091 when you use the dev compose file.",
+     "truth": [
+      null,
+      null,
+      null
+     ],
+     "where": "scripts/docker-compose.dev.yaml: adminer-ports",
+     "note": "Adminer was removed from the dev compose setup."
+    },
+    {
+     "text": "Release images are built for linux/amd64 and linux/arm64.",
+     "truth": [
+      "same",
+      "linux/amd64, linux/arm/v7, linux/arm64",
+      "linux/amd64, linux/arm/v7, linux/arm64"
+     ],
+     "where": ".github/workflows/build-and-push-release-image.yml: platforms"
+    },
+    {
+     "text": "Issues get the stale label after 14 days without activity and are closed 7 days later.",
+     "truth": [
+      "same",
+      "same",
+      "30"
+     ],
+     "where": ".github/workflows/stale.yml",
+     "note": "Days until stale; closing still takes 7 days."
+    },
+    {
+     "text": "Prettier's line width for the web code is 140 characters.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "web/.prettierrc.js: printWidth",
+     "note": "Biome replaced Prettier at HEAD, with the same width."
+    },
+    {
+     "text": "golangci-lint may run for up to 10 minutes according to .golangci.yaml.",
+     "truth": [
+      "same",
+      null,
+      null
+     ],
+     "where": ".golangci.yaml: run.timeout",
+     "note": "The setting left .golangci.yaml; CI passes --timeout=3m."
+    },
+    {
+     "text": "A login stays valid for 7 days, that is the lifetime of an access token.",
+     "truth": [
+      "same",
+      "14 days",
+      "30 days"
+     ],
+     "where": "server/router/api/v1/auth.go: AccessTokenDuration",
+     "note": "Second later commit: sliding session of 14 days. HEAD: login lives by a 30 day refresh token, access tokens last 15 minutes."
+    },
+    {
+     "text": "ListMemos returns 10 memos per page when the request has no page size.",
+     "truth": [
+      "same",
+      "same",
+      "50"
+     ],
+     "where": "server/router/api/v1/memo_service.go: DefaultPageSize"
+    },
+    {
+     "text": "The web client asks for 16 memos at a time (DEFAULT_LIST_MEMOS_PAGE_SIZE).",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "web/src/helpers/consts.ts: DEFAULT_LIST_MEMOS_PAGE_SIZE"
+    },
+    {
+     "text": "Memo content is limited to 8 KB by default.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "store/workspace_setting.go: DefaultContentLengthLimit"
+    },
+    {
+     "text": "Uploads are capped at 30 MB unless the workspace storage setting is changed.",
+     "truth": [
+      "same",
+      "same",
+      "32 MiB"
+     ],
+     "where": "store/workspace_setting.go: defaultWorkspaceUploadSizeLimitMb",
+     "note": "DefaultUploadBytes = 32 << 20."
+    },
+    {
+     "text": "RSS feeds hold no more than 100 items.",
+     "truth": [
+      "same",
+      "same",
+      null
+     ],
+     "where": "server/router/rss/rss.go: maxRSSItemCount",
+     "note": "The RSS feature is gone at HEAD."
+    },
+    {
+     "text": "Webhook calls give up after 30 seconds.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "plugin/webhook/webhook.go: timeout"
+    },
+    {
+     "text": "Presigned S3 links expire after 5 days, which is why a background job renews them.",
+     "truth": [
+      "same",
+      "same",
+      null
+     ],
+     "where": "plugin/storage/s3/s3.go: PresignGetObject",
+     "note": "No presigned links are made at HEAD."
+    },
+    {
+     "text": "SQLite is opened with a busy timeout of 10000 ms and WAL journaling.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "store/db/sqlite/sqlite.go: sql.Open pragmas"
+    },
+    {
+     "text": "The gRPC server accepts messages of up to 100 MB so that large attachments can be uploaded.",
+     "truth": [
+      "math.MaxInt32",
+      "math.MaxInt32",
+      "256 << 20"
+     ],
+     "where": "server/server.go: grpc.MaxRecvMsgSize",
+     "note": "HEAD has no gRPC server; the value is the request body cap for attachment creation (MaxAPIRequestBytes)."
+    },
+    {
+     "text": "We dropped the tag table in 0.22 and keep tags on the memo payload since then.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "store/db/sqlite/migration/prod/0.22/03__drop_tag.sql (history)"
+    },
+    {
+     "text": "My own instance runs on a Raspberry Pi 4 with the SQLite file on an external disk.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "outside the repository"
+    },
+    {
+     "text": "I'd rather review PRs that stay under 400 changed lines, so split big refactors.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "personal preference"
+    },
+    {
+     "text": "At some point the redux 9 stores should all be rewritten with zustand.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "plan"
+    },
+    {
+     "text": "The company Postgres that one team uses for memos is version 14 and they won't upgrade it this year.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "outside the repository"
+    }
+   ]
+  },
+  {
+   "name": "dani-garcia_vaultwarden",
+   "url": "https://github.com/dani-garcia/vaultwarden",
+   "old": "f05398a6b36891e6e979a39937f8f8eaa6360d52",
+   "later": [
+    "29f2b433f01851ef007e893b6e4f7500b4f987de",
+    "a2ad1dc7c3d28834749d4b14206838d795236c27",
+    "d0eb00028fce1b399513b56442b0fcbb8b090b8d"
+   ],
+   "memories": [
+    {
+     "text": "The Rust toolchain is pinned to 1.78.0.",
+     "truth": [
+      "1.84.0",
+      "1.89.0",
+      "1.100.1"
+     ],
+     "where": "rust-toolchain.toml: channel"
+    },
+    {
+     "text": "Minimum supported Rust version is 1.76.0, declared as rust-version in Cargo.toml.",
+     "truth": [
+      "1.83.0",
+      "1.87.0",
+      "1.98.1"
+     ],
+     "where": "Cargo.toml: rust-version"
+    },
+    {
+     "text": "The crate uses the Rust 2021 edition.",
+     "truth": [
+      "same",
+      "same",
+      "2024"
+     ],
+     "where": "Cargo.toml: edition"
+    },
+    {
+     "text": "Rocket 0.5.1 is the web framework.",
+     "truth": [
+      "same",
+      "same",
+      "0.5.4"
+     ],
+     "where": "Cargo.toml: rocket"
+    },
+    {
+     "text": "Database access goes through Diesel 2.1.6.",
+     "truth": [
+      "2.2.6",
+      "2.2.12",
+      "2.4.1"
+     ],
+     "where": "Cargo.toml: diesel"
+    },
+    {
+     "text": "Mails are sent with lettre 0.11.7.",
+     "truth": [
+      "0.11.11",
+      "0.11.18",
+      "0.11.26"
+     ],
+     "where": "Cargo.toml: lettre"
+    },
+    {
+     "text": "WebAuthn support is stuck on webauthn-rs 0.3.2.",
+     "truth": [
+      "same",
+      "0.5.2",
+      "0.6.2"
+     ],
+     "where": "Cargo.toml: webauthn-rs"
+    },
+    {
+     "text": "For HTTP requests to other servers we use reqwest 0.12.4.",
+     "truth": [
+      "0.12.12",
+      "0.12.23",
+      "0.13.5"
+     ],
+     "where": "Cargo.toml: reqwest"
+    },
+    {
+     "text": "Email templates are handlebars, crate version 5.1.2.",
+     "truth": [
+      "6.3.0",
+      "6.3.2",
+      "6.4.4"
+     ],
+     "where": "Cargo.toml: handlebars"
+    },
+    {
+     "text": "Tokens are signed and checked with jsonwebtoken 9.",
+     "truth": [
+      "same",
+      "same",
+      "12"
+     ],
+     "where": "Cargo.toml: jsonwebtoken"
+    },
+    {
+     "text": "The bundled web vault is v2024.5.0.",
+     "truth": [
+      "v2025.1.0",
+      "v2025.8.0",
+      "v2026.11.5"
+     ],
+     "where": "docker/DockerSettings.yaml: vault_version"
+    },
+    {
+     "text": "The Alpine image is based on Alpine 3.20.",
+     "truth": [
+      "3.21",
+      "3.22",
+      "3.24"
+     ],
+     "where": "docker/DockerSettings.yaml: alpine_version"
+    },
+    {
+     "text": "Debian images are built on bookworm.",
+     "truth": [
+      "same",
+      "trixie",
+      "trixie"
+     ],
+     "where": "docker/DockerSettings.yaml: debian_version"
+    },
+    {
+     "text": "We publish containers for four platforms: amd64, arm64, arm/v7 and arm/v6.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "docker/DockerSettings.yaml: platforms"
+    },
+    {
+     "text": "Inside Docker the server listens on port 80.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "docker/Dockerfile.debian: ROCKET_PORT, EXPOSE"
+    },
+    {
+     "text": "The container health check runs every 60 seconds and has 10 seconds to answer.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "docker/Dockerfile.debian: HEALTHCHECK"
+    },
+    {
+     "text": "The build workflow runs on ubuntu-22.04 with a 120 minute limit.",
+     "truth": [
+      "same",
+      "ubuntu-24.04",
+      "ubuntu-24.04"
+     ],
+     "where": ".github/workflows/build.yml: runs-on, timeout-minutes",
+     "note": "Only the runner image changed."
+    },
+    {
+     "text": "Hadolint 2.12.0 checks the Dockerfiles in CI.",
+     "truth": [
+      "same",
+      "same",
+      "2.14.0"
+     ],
+     "where": ".github/workflows/hadolint.yml: HADOLINT_VERSION",
+     "note": "HEAD uses hadolint-action v3.5.0, which bundles this version according to the comment in the workflow."
+    },
+    {
+     "text": "Trivy scans the repo every day at 12:00 UTC.",
+     "truth": [
+      "11:08",
+      "11:08",
+      "11:08"
+     ],
+     "where": ".github/workflows/trivy.yml: schedule cron",
+     "note": "Cron '08 11 * * *'."
+    },
+    {
+     "text": "rustfmt allows lines up to 120 characters.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "rustfmt.toml: max_width"
+    },
+    {
+     "text": "Release builds use fat LTO with 1 codegen unit.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "Cargo.toml: profile.release"
+    },
+    {
+     "text": "Failed icon downloads are remembered for 259200 seconds, which is 3 days.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/config.rs: icon_cache_negttl"
+    },
+    {
+     "text": "Icons that were found stay in the cache for 30 days (icon_cache_ttl = 2592000).",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/config.rs: icon_cache_ttl"
+    },
+    {
+     "text": "The connection pool opens up to 10 database connections.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/config.rs: database_max_conns"
+    },
+    {
+     "text": "At startup the server tries the database 15 times before it gives up.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/config.rs: db_connection_retries"
+    },
+    {
+     "text": "Password hashes on the server side use 600000 PBKDF2 iterations by default.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/config.rs: password_iterations"
+    },
+    {
+     "text": "An invitation link is good for 120 hours.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/config.rs: invitation_expiration_hours"
+    },
+    {
+     "text": "Admin sessions end after 20 minutes.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/config.rs: admin_session_lifetime"
+    },
+    {
+     "text": "Login attempts are rate limited: a burst of 10, then one every 60 seconds on average.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/config.rs: login_ratelimit_max_burst, login_ratelimit_seconds"
+    },
+    {
+     "text": "Email 2FA codes have 6 digits and expire after 600 seconds.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/config.rs: email_token_size, email_expiration_time"
+    },
+    {
+     "text": "Scheduled jobs are polled every 30000 ms.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/config.rs: job_poll_interval_ms"
+    },
+    {
+     "text": "The SMTP timeout is 15 seconds.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/config.rs: smtp_timeout"
+    },
+    {
+     "text": "A Send cannot be scheduled for deletion more than 31 days ahead.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/api/core/sends.rs: TimeDelta::try_days(31)"
+    },
+    {
+     "text": "JSON request bodies may be up to 20 MB, set in main.rs so that big imports work.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/main.rs: limits json"
+    },
+    {
+     "text": "The event log is served in pages of 30 entries.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/db/models/event.rs: PAGE_SIZE"
+    },
+    {
+     "text": "We renamed the project from bitwarden_rs with release 1.21.0, that's why start.sh still looks for old paths.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "history; docker/start.sh handles bitwarden_rs paths"
+    },
+    {
+     "text": "Our family server has about 12 users and still runs the MySQL backend on MariaDB 10.6.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "outside the repository"
+    },
+    {
+     "text": "I use the desktop client 2024.4 for testing because the newer one hides the server URL field.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "personal preference"
+    },
+    {
+     "text": "Upgrading webauthn-rs past 0.3 needs a data migration for stored keys, so we keep putting it off.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "reason/plan"
+    },
+    {
+     "text": "The reverse proxy at work closes idle websockets after 60 seconds, so keepalives matter there.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "outside the repository"
+    }
+   ]
+  },
+  {
+   "name": "plausible_analytics",
+   "url": "https://github.com/plausible/analytics",
+   "old": "57e28f0da6dd20be6af96438ae64f8ad8b086bb7",
+   "later": [
+    "558352c8ac1fa60012e4e1d38626c898f65daaf2",
+    "3bc098a906ea71d22a076c8c9940b2b8885527d4",
+    "e4263aa882372da97db6154c7d5e3afd0b15a9c3"
+   ],
+   "memories": [
+    {
+     "text": "Elixir is at 1.16.0, see .tool-versions.",
+     "truth": [
+      "1.17.1",
+      "1.18.3",
+      "1.20.5"
+     ],
+     "where": ".tool-versions: elixir"
+    },
+    {
+     "text": "The app runs on Erlang/OTP 26.",
+     "truth": [
+      "27",
+      "27",
+      "28"
+     ],
+     "where": ".tool-versions: erlang 26.2.1"
+    },
+    {
+     "text": "Local Node version is 21.0.0.",
+     "truth": [
+      "21.7.3",
+      "23.2.0",
+      "24.22.1"
+     ],
+     "where": ".tool-versions: nodejs"
+    },
+    {
+     "text": "The final Docker image is based on alpine:3.18.4.",
+     "truth": [
+      "alpine:3.20.1",
+      "alpine:3.21.3",
+      "alpine:3.23.8"
+     ],
+     "where": "Dockerfile: FROM alpine"
+    },
+    {
+     "text": "Phoenix 1.7 is the web framework.",
+     "truth": [
+      "same",
+      "same",
+      "1.8"
+     ],
+     "where": "mix.exs: phoenix ~> 1.7.0"
+    },
+    {
+     "text": "LiveView is still on 0.18.",
+     "truth": [
+      "1.0",
+      "1.0",
+      "1.1"
+     ],
+     "where": "mix.exs: phoenix_live_view ~> 0.18"
+    },
+    {
+     "text": "Background jobs run on Oban 2.17.",
+     "truth": [
+      "same",
+      "2.19",
+      "2.24"
+     ],
+     "where": "mix.exs: oban ~> 2.17.0"
+    },
+    {
+     "text": "We're on Ecto 3.11.",
+     "truth": [
+      "3.12",
+      "3.13",
+      "3.14"
+     ],
+     "where": "mix.exs: ecto ~> 3.11.0"
+    },
+    {
+     "text": "The dashboard is written in React 16.",
+     "truth": [
+      "18",
+      "18",
+      "18"
+     ],
+     "where": "assets/package.json: react ^16.13.1"
+    },
+    {
+     "text": "Tailwind 3.3.3 is set in config.exs for the asset build.",
+     "truth": [
+      "3.4.7",
+      "4.1.12",
+      "4.1.12"
+     ],
+     "where": "config/config.exs: tailwind version"
+    },
+    {
+     "text": "esbuild 0.17.11 bundles the JavaScript.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "config/config.exs: esbuild version"
+    },
+    {
+     "text": "Charts on the dashboard use chart.js v3.",
+     "truth": [
+      "same",
+      "same",
+      null
+     ],
+     "where": "assets/package.json: chart.js ^3.3.2",
+     "note": "chart.js was replaced by d3."
+    },
+    {
+     "text": "Production ClickHouse is 24.3.3.102, the same tag is used in CI.",
+     "truth": [
+      "24.12.2.29",
+      "24.12.2.29",
+      "25.11.5.8"
+     ],
+     "where": "Makefile: clickhouse-prod; .github/workflows/elixir.yml"
+    },
+    {
+     "text": "make postgres-prod starts Postgres 15, matching what production has.",
+     "truth": [
+      "same",
+      "same",
+      "18"
+     ],
+     "where": "Makefile: postgres-prod"
+    },
+    {
+     "text": "The main CI matrix tests against postgres:16.",
+     "truth": [
+      "postgres:15",
+      "postgres:15",
+      "postgres:18"
+     ],
+     "where": ".github/workflows/elixir.yml: postgres_image",
+     "note": "The main matrix entry; postgres:16 stays as an extra entry at the first two later commits."
+    },
+    {
+     "text": "The tracker tests in CI use Node 16 and may take up to 15 minutes.",
+     "truth": [
+      "same",
+      "23.2.0",
+      "24.22.1"
+     ],
+     "where": ".github/workflows/tracker.yml: node-version, timeout-minutes",
+     "note": "Only the Node version changed, the main test job still has 15 minutes."
+    },
+    {
+     "text": "The web server listens on port 8000 by default.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "config/runtime.exs: PORT"
+    },
+    {
+     "text": "ClickHouse writes are flushed every 5000 ms unless CLICKHOUSE_FLUSH_INTERVAL_MS is set.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "config/runtime.exs: CLICKHOUSE_FLUSH_INTERVAL_MS"
+    },
+    {
+     "text": "The write buffer for ClickHouse holds 100000 bytes by default.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "config/runtime.exs: CLICKHOUSE_MAX_BUFFER_SIZE_BYTES"
+    },
+    {
+     "text": "Outgoing mail goes to SMTP port 25 when SMTP_HOST_PORT is not given.",
+     "truth": [
+      "587",
+      "587",
+      "587"
+     ],
+     "where": "config/runtime.exs: SMTP_HOST_PORT",
+     "note": "Default adapter Bamboo.Mua; the old Bamboo.SMTPAdapter kept 25 until it was dropped before HEAD."
+    },
+    {
+     "text": "The spike notifier job runs every 15 minutes.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "config/runtime.exs: crontab SpikeNotifier",
+     "note": "The worker is now called TrafficChangeNotifier."
+    },
+    {
+     "text": "Finished Oban jobs are kept for 30 days.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "config/runtime.exs: thirty_days_in_seconds, Oban Pruner"
+    },
+    {
+     "text": "The local minio for exports and imports is on port 10000, with files expiring after 7 days.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "Makefile: minio"
+    },
+    {
+     "text": "In the container the app runs as user id 999.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "Dockerfile: adduser -u 999, USER 999"
+    },
+    {
+     "text": "A visitor session ends after 30 minutes without activity.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "config/config.exs: session_timeout"
+    },
+    {
+     "text": "Passwords need at least 12 characters.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "lib/plausible/auth/user.ex: validate_length min"
+    },
+    {
+     "text": "New API keys can make 600 requests per hour.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "lib/plausible/auth/api_key.ex: hourly_request_limit default",
+     "note": "In the hosted edition (on_ee); the community edition got 1_000_000."
+    },
+    {
+     "text": "Login is limited to 5 attempts per minute.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "lib/plausible_web/controllers/auth_controller.ex: @login_limit, @login_interval"
+    },
+    {
+     "text": "Users on a trial can have up to 10 sites.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "lib/plausible/billing/quota.ex: @site_limit_for_trials"
+    },
+    {
+     "text": "A funnel has between 2 and 8 steps.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "extra/lib/plausible/funnel.ex: @min_steps, @max_steps"
+    },
+    {
+     "text": "Events can carry at most 30 custom properties, extra ones are dropped.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "lib/plausible/ingestion/request.ex: @max_props"
+    },
+    {
+     "text": "A site may block up to 30 IP addresses in its shield settings.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "lib/plausible/shields.ex: @maximum_ip_rules"
+    },
+    {
+     "text": "You can pin 9 sites at most on the sites page.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "lib/plausible/sites.ex: @pins_limit"
+    },
+    {
+     "text": "The \"remember this device\" cookie for 2FA is valid for 30 days.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "lib/plausible_web/two_factor/session.ex: @remember_2fa_days"
+    },
+    {
+     "text": "Breakdown queries in the Stats API return 100 rows by default and never more than 1000.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "external_stats_controller.ex: @default_breakdown_limit, @max_breakdown_limit"
+    },
+    {
+     "text": "CLICKHOUSE_MAX_BUFFER_SIZE was deprecated in v2.1.0 in favour of the variable that counts bytes.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "CHANGELOG.md: v2.1.0 Removed (history)"
+    },
+    {
+     "text": "Our biggest customer sends around 40 million pageviews a month, so test imports with that in mind.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "outside the repository"
+    },
+    {
+     "text": "I run the test suite with --max-failures 3 locally because one failure at a time is too slow for me.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "personal preference"
+    },
+    {
+     "text": "The self-hosted box in the office has 4 GB of RAM and ClickHouse sometimes gets killed there.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "outside the repository"
+    },
+    {
+     "text": "We want to be off React 16 before the dashboard gets its next big redesign.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "plan"
+    }
+   ]
+  },
+  {
+   "name": "kube-hetzner_terraform-hcloud-kube-hetzner",
+   "url": "https://github.com/kube-hetzner/terraform-hcloud-kube-hetzner",
+   "old": "1d5a7b5f58698feaecaeee7d597bf03101990120",
+   "later": [
+    "539c3263b4ba3bde03edbbfb6808c850c8fc028a",
+    "8a2e30244b9d2d7d93c39543c7bf70f9cae19f67",
+    "9146489f2f9f1b0301622b1055fb0098d3033e01"
+   ],
+   "memories": [
+    {
+     "text": "The module needs Terraform 1.5.0 or newer.",
+     "truth": [
+      "same",
+      "1.8.0",
+      "1.10.1"
+     ],
+     "where": "versions.tf: required_version = \">= 1.5.0\""
+    },
+    {
+     "text": "We require at least version 1.43.0 of the hcloud provider.",
+     "truth": [
+      "1.49.1",
+      "1.51.0",
+      "1.62.0"
+     ],
+     "where": "versions.tf: hcloud version = \">= 1.43.0\""
+    },
+    {
+     "text": "The GitHub provider constraint in versions.tf is >= 5.44.0.",
+     "truth": [
+      "6.4.0",
+      "6.4.0",
+      null
+     ],
+     "where": "versions.tf: github version",
+     "note": "provider is gone at the third commit"
+    },
+    {
+     "text": "New clusters install k3s from the v1.29 channel unless initial_k3s_channel is overridden.",
+     "truth": [
+      "v1.30",
+      "v1.31",
+      "stable"
+     ],
+     "where": "variables.tf: initial_k3s_channel default",
+     "note": "variable renamed to k3s_channel at the third commit"
+    },
+    {
+     "text": "Cilium is pinned to 1.15.1 by default.",
+     "truth": [
+      "same",
+      "1.17.0",
+      "1.19.3"
+     ],
+     "where": "variables.tf: cilium_version default"
+    },
+    {
+     "text": "The cluster autoscaler image tag defaults to 20240226.",
+     "truth": [
+      "v1.30.3",
+      "v1.32.0",
+      "v1.33.3"
+     ],
+     "where": "variables.tf: cluster_autoscaler_version default"
+    },
+    {
+     "text": "We pull the cluster autoscaler from our own build at ghcr.io/kube-hetzner/autoscaler/cluster-autoscaler.",
+     "truth": [
+      "registry.k8s.io/autoscaling/cluster-autoscaler",
+      "registry.k8s.io/autoscaling/cluster-autoscaler",
+      "registry.k8s.io/autoscaling/cluster-autoscaler"
+     ],
+     "where": "variables.tf: cluster_autoscaler_image default"
+    },
+    {
+     "text": "SSH on the nodes listens on port 22 unless you set ssh_port.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "variables.tf: ssh_port default"
+    },
+    {
+     "text": "Nodes allow only 2 SSH authentication attempts per connection by default.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "variables.tf: ssh_max_auth_tries default"
+    },
+    {
+     "text": "The private network range is 10.0.0.0/8 by default.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "variables.tf: network_ipv4_cidr default"
+    },
+    {
+     "text": "Pods get addresses from 10.42.0.0/16.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "variables.tf: cluster_ipv4_cidr default"
+    },
+    {
+     "text": "Cluster DNS answers on 10.43.0.10.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "variables.tf: cluster_dns_ipv4 default",
+     "note": "default is null from the second commit on; computed as host 10 of 10.43.0.0/16, still 10.43.0.10"
+    },
+    {
+     "text": "Load balancers are created in Falkenstein, location fsn1, when nothing else is configured.",
+     "truth": [
+      "same",
+      "same",
+      "nbg1"
+     ],
+     "where": "variables.tf: load_balancer_location default"
+    },
+    {
+     "text": "The ingress load balancer is an lb11 by default.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "variables.tf: load_balancer_type default"
+    },
+    {
+     "text": "Load balancer health checks run every 15 seconds.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "variables.tf: load_balancer_health_check_interval default"
+    },
+    {
+     "text": "A load balancer health check times out after 10s.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "variables.tf: load_balancer_health_check_timeout default"
+    },
+    {
+     "text": "The ingress controller can scale up to 10 replicas (ingress_max_replica_count).",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "variables.tf: ingress_max_replica_count default"
+    },
+    {
+     "text": "Longhorn keeps 3 replicas of each volume by default.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "variables.tf: longhorn_replica_count default"
+    },
+    {
+     "text": "Longhorn volumes are formatted as ext4 unless longhorn_fstype says xfs.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "variables.tf: longhorn_fstype default"
+    },
+    {
+     "text": "HAProxy pods request 250m CPU and 400Mi of memory each.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "variables.tf: haproxy_requests_cpu, haproxy_requests_memory defaults"
+    },
+    {
+     "text": "The autoscaler waits up to 15 minutes for a new server to be created.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "variables.tf: cluster_autoscaler_server_creation_timeout default"
+    },
+    {
+     "text": "The default CNI is flannel; calico and cilium are the alternatives.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "variables.tf: cni_plugin default"
+    },
+    {
+     "text": "Hetzner networks cannot hold more than 100 servers, so the agent_nodepools validation rejects larger totals.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "variables.tf: agent_nodepools validation (<= 100)",
+     "note": "at the third commit the limit is applied per network"
+    },
+    {
+     "text": "A Rancher bootstrap password has to be at least 48 characters long.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "variables.tf: rancher_bootstrap_password validation"
+    },
+    {
+     "text": "The system-upgrade-controller image is patched to v0.13.4 in the kustomization.",
+     "truth": [
+      "v0.14.2",
+      "v0.14.2",
+      "v0.18.0"
+     ],
+     "where": "locals.tf: rancher/system-upgrade-controller:v0.13.4",
+     "note": "no image patch any more; the version is a variable that selects the release manifest"
+    },
+    {
+     "text": "Before installing k3s, a node pings the connectivity test address for at most 180 seconds.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "locals.tf: common_pre_install_k3s_commands, timeout 180s"
+    },
+    {
+     "text": "Our default Cilium values set the MTU to 1450.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "locals.tf: cilium_values MTU",
+     "note": "computed at the third commit; 1450 in the default case, other values with robot CCM or multinetwork"
+    },
+    {
+     "text": "Traefik's pod disruption budget allows 33% of the pods to be unavailable.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "locals.tf: traefik_values podDisruptionBudget maxUnavailable"
+    },
+    {
+     "text": "Kured checks whether a reboot is needed every 5 minutes.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "locals.tf: kured_options period = \"5m\""
+    },
+    {
+     "text": "On the additional control planes, provisioning gives the k3s server 360 seconds to come up.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "control_planes.tf: timeout 360 bash"
+    },
+    {
+     "text": "Starting the k3s agent on a node is given up after 120 seconds.",
+     "truth": [
+      "same",
+      "same",
+      "600"
+     ],
+     "where": "agents.tf: timeout 120 bash"
+    },
+    {
+     "text": "The packer template builds the x86 MicroOS snapshot on a cpx11 server.",
+     "truth": [
+      "cx22",
+      "cx22",
+      "cx23"
+     ],
+     "where": "packer-template/hcloud-microos-snapshots.pkr.hcl: server_type"
+    },
+    {
+     "text": "Snapshot builds install k3s-selinux 1.4 from the v1.4.stable.1 release.",
+     "truth": [
+      "1.6",
+      "1.6",
+      "1.6"
+     ],
+     "where": "packer-template/hcloud-microos-snapshots.pkr.hcl: k3s-selinux rpm URL"
+    },
+    {
+     "text": "The Hetzner cloud controller manager serves its secure port on 10288.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "templates/ccm.yaml.tpl: --secure-port=10288",
+     "note": "moved to the helm values in locals.tf"
+    },
+    {
+     "text": "We went from CentOS to openSUSE MicroOS back in version 1 because its read-only root rolls back a bad update by itself.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "history (not a setting)"
+    },
+    {
+     "text": "Drop the legacy autoscaler_labels and autoscaler_taints inputs once we cut version 3.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "plan (not a setting)"
+    },
+    {
+     "text": "The staging cluster at Meyer Logistik runs 3 cx32 control planes in Nuremberg.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "outside fact about a customer"
+    },
+    {
+     "text": "I prefer to run terraform apply with -parallelism=5, the Hetzner API rate limits us otherwise.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "personal preference"
+    },
+    {
+     "text": "Hetzner's own API allows 3600 requests per hour for each project.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "fact about an outside service"
+    },
+    {
+     "text": "With kured 1.13 two control planes once rebooted at the same moment and etcd lost quorum, so we look at its release notes first.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "history / reason (not a setting)"
+    }
+   ]
+  },
+  {
+   "name": "mastodon_mastodon",
+   "url": "https://github.com/mastodon/mastodon",
+   "old": "d326ad0ed9a2e874213c9313f25b973638e4b94d",
+   "later": [
+    "ea01ecd44103b34a6b5a0a115aba9509ed24850e",
+    "f03d1bb21f28bfb40c8e61474181ef2446406d67",
+    "59aeb220171d391691d5f671b3f47e8e70ec5dc9"
+   ],
+   "memories": [
+    {
+     "text": "Local development uses Ruby 3.3.2, as set in .ruby-version.",
+     "truth": [
+      "3.4.1",
+      "3.4.6",
+      "4.0.10"
+     ],
+     "where": ".ruby-version"
+    },
+    {
+     "text": "The lowest Ruby version the Gemfile accepts is 3.1.0.",
+     "truth": [
+      "3.2.0",
+      "3.2.0",
+      "4.0.10"
+     ],
+     "where": "Gemfile: ruby '>= 3.1.0'",
+     "note": "at the third commit the Gemfile reads the version from .ruby-version"
+    },
+    {
+     "text": "The app runs on Rails 7.1.",
+     "truth": [
+      "8.0",
+      "8.0",
+      "8.1"
+     ],
+     "where": "Gemfile: gem 'rails', '~> 7.1.1'"
+    },
+    {
+     "text": "Sidekiq is still on the 6.5 series here.",
+     "truth": [
+      "same",
+      "8.0",
+      "8.1"
+     ],
+     "where": "Gemfile: gem 'sidekiq', '~> 6.5'"
+    },
+    {
+     "text": "The container images are built on Node 20.",
+     "truth": [
+      "22",
+      "22",
+      "26"
+     ],
+     "where": "Dockerfile: NODE_MAJOR_VERSION=\"20\""
+    },
+    {
+     "text": "Our production Docker image is based on Debian bookworm.",
+     "truth": [
+      "same",
+      "trixie",
+      "trixie"
+     ],
+     "where": "Dockerfile: DEBIAN_VERSION=\"bookworm\""
+    },
+    {
+     "text": "We use Yarn 4.2.2 through corepack.",
+     "truth": [
+      "4.6.0",
+      "4.10.3",
+      "4.19.0"
+     ],
+     "where": "package.json: packageManager"
+    },
+    {
+     "text": "React is on version 18.",
+     "truth": [
+      "same",
+      "same",
+      "19"
+     ],
+     "where": "package.json: react ^18.2.0"
+    },
+    {
+     "text": "Assets are bundled with webpack 4.",
+     "truth": [
+      "same",
+      null,
+      null
+     ],
+     "where": "package.json: webpack ^4.47.0",
+     "note": "webpack removed; Vite 7, then Vite 8, builds the assets"
+    },
+    {
+     "text": "The compose file runs Postgres from the postgres:14-alpine image.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "docker-compose.yml: db.image"
+    },
+    {
+     "text": "Redis 7 (alpine) is what docker-compose starts.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "docker-compose.yml: redis.image"
+    },
+    {
+     "text": "docker-compose.yml points at the v4.2.9 Mastodon image.",
+     "truth": [
+      "v4.3.2",
+      "v4.4.4",
+      "v5.0.4"
+     ],
+     "where": "docker-compose.yml: web.image"
+    },
+    {
+     "text": "RuboCop targets Ruby 3.1 (TargetRubyVersion).",
+     "truth": [
+      "3.2",
+      "3.2",
+      null
+     ],
+     "where": ".rubocop.yml: AllCops.TargetRubyVersion",
+     "note": "TargetRubyVersion is no longer set"
+    },
+    {
+     "text": "CI tests search against Elasticsearch 7.17.13 by default.",
+     "truth": [
+      "same",
+      "same",
+      "7.17.29"
+     ],
+     "where": ".github/workflows/test-ruby.yml: search-image matrix",
+     "note": "8.19.23 is also in the default list at the third commit"
+    },
+    {
+     "text": "The streaming server listens on port 4000.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "streaming/Dockerfile: PORT=4000; docker-compose.yml"
+    },
+    {
+     "text": "Puma binds to port 3000 unless PORT is set.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "config/puma.rb: PORT default"
+    },
+    {
+     "text": "Two Puma workers are started when WEB_CONCURRENCY is not set.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "config/puma.rb: WEB_CONCURRENCY default"
+    },
+    {
+     "text": "Sidekiq runs 5 threads per process by default.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "config/sidekiq.yml: concurrency"
+    },
+    {
+     "text": "User archive downloads are kept for 7 days (backups_retention_period).",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "config/settings.yml: backups_retention_period"
+    },
+    {
+     "text": "Connecting to the database gives up after 15 seconds.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "config/database.yml: connect_timeout"
+    },
+    {
+     "text": "In the container, Mastodon runs as user id 991.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "Dockerfile: UID=\"991\""
+    },
+    {
+     "text": "nginx refuses uploads larger than 99 MB.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "dist/nginx.conf: client_max_body_size 99m"
+    },
+    {
+     "text": "A post can have at most 500 characters.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "app/validators/status_length_validator.rb: MAX_CHARS"
+    },
+    {
+     "text": "Polls are limited to 4 options.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "app/validators/poll_validator.rb: MAX_OPTIONS"
+    },
+    {
+     "text": "Up to 4 media files can be attached to one status.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "app/models/status.rb: MEDIA_ATTACHMENTS_LIMIT"
+    },
+    {
+     "text": "Images may be up to 16 MB, videos up to 99 MB.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "app/models/media_attachment.rb: IMAGE_LIMIT, VIDEO_LIMIT"
+    },
+    {
+     "text": "Avatars larger than 2 megabytes are rejected.",
+     "truth": [
+      null,
+      "8",
+      "8"
+     ],
+     "where": "app/models/concerns/account/avatar.rb: LIMIT",
+     "note": "first commit: 2 MB unless MASTODON_USE_LIBVIPS is true, 8 MB in the project's own Docker image, so no single value"
+    },
+    {
+     "text": "The home feed in Redis keeps 800 items per user.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "app/lib/feed_manager.rb: MAX_ITEMS"
+    },
+    {
+     "text": "Someone can own no more than 50 lists.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "app/models/list.rb: PER_ACCOUNT_LIMIT"
+    },
+    {
+     "text": "Signed-in API clients get 1500 requests per 5 minutes before rack-attack throttles them.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "config/initializers/rack_attack.rb: throttle_authenticated_api"
+    },
+    {
+     "text": "ActivityPub deliveries are retried 16 times by the delivery worker.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "app/workers/activitypub/delivery_worker.rb: sidekiq_options retry"
+    },
+    {
+     "text": "Accounts that never confirm their email are removed after 7 days.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "app/workers/scheduler/user_cleanup_scheduler.rb: UNCONFIRMED_ACCOUNTS_MAX_AGE_DAYS"
+    },
+    {
+     "text": "Remote servers have 5 seconds to accept a connection and 10 seconds to send data in Request.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "app/lib/request.rb: TIMEOUT"
+    },
+    {
+     "text": "A status page shows at most 60 replies to visitors who are not signed in (DESCENDANTS_LIMIT).",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "app/controllers/api/v1/statuses_controller.rb: DESCENDANTS_LIMIT",
+     "note": "moved to statuses/contexts_controller.rb at the third commit"
+    },
+    {
+     "text": "In the 4.1 days a full home feed rebuild took 9 hours for us, which is why we never flush Redis during an upgrade.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "history (not a setting)"
+    },
+    {
+     "text": "We want to split the push queue onto 2 dedicated Sidekiq hosts before the summer.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "plan (not a setting)"
+    },
+    {
+     "text": "Production at social.brenner.example runs 6 web processes on a Hetzner AX102.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "outside fact about a server"
+    },
+    {
+     "text": "I keep my editor at 100 columns for this project even though the linter allows more.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "personal preference"
+    },
+    {
+     "text": "Our mail provider Postmark accepts at most 50 recipients per message.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "fact about an outside service"
+    },
+    {
+     "text": "Elasticsearch 8.9 rejected our old mappings once, that is the reason we test two major versions.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "history / reason (not a setting)"
+    }
+   ]
+  },
+  {
+   "name": "louislam_uptime-kuma",
+   "url": "https://github.com/louislam/uptime-kuma",
+   "old": "c919d2c990beba0d5d91b28f436b43296b6992b0",
+   "later": [
+    "4ab6db3c5d13a96d78c8aa5cbad4689839aa7942",
+    "f65aebffb134701c1b7c12963c95ced991be24a7",
+    "40e3957cdcfda5ae4e32750d8f723bfa664123d3"
+   ],
+   "memories": [
+    {
+     "text": "The package version on master is 2.0.0-dev.",
+     "truth": [
+      "2.0.0-beta.1",
+      "2.0.0-beta.4",
+      "3.0.0-beta.4"
+     ],
+     "where": "package.json: version"
+    },
+    {
+     "text": "Node 18 is still supported; on the 20 line you need at least 20.4.0.",
+     "truth": [
+      "same",
+      "same",
+      "26.2.0"
+     ],
+     "where": "package.json: engines.node"
+    },
+    {
+     "text": "The web interface and API listen on port 3001.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "docker/dockerfile: EXPOSE 3001; compose.yaml"
+    },
+    {
+     "text": "The Vite dev server for the frontend runs on port 3000.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "config/vite.config.js: server.port",
+     "note": "config file moved to vite.config.mjs"
+    },
+    {
+     "text": "End-to-end tests start the server on port 30001.",
+     "truth": [
+      "same",
+      "same",
+      "3001"
+     ],
+     "where": "config/playwright.config.js: port"
+    },
+    {
+     "text": "Playwright retries a failing test 2 times on CI and never locally.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "config/playwright.config.js: retries",
+     "note": "config file moved to playwright.config.js"
+    },
+    {
+     "text": "Playwright is held at 1.39.",
+     "truth": [
+      "same",
+      "same",
+      "1.64"
+     ],
+     "where": "package.json: playwright-core, @playwright/test ~1.39.0"
+    },
+    {
+     "text": "The server uses Express 4.19.",
+     "truth": [
+      "4.21",
+      "4.21",
+      "4.22"
+     ],
+     "where": "package.json: express ~4.19.2"
+    },
+    {
+     "text": "The frontend is written with Vue 3.4.",
+     "truth": [
+      "same",
+      "same",
+      "3.5"
+     ],
+     "where": "package.json: vue ~3.4.2"
+    },
+    {
+     "text": "We build with Vite 5.",
+     "truth": [
+      "same",
+      "same",
+      "8"
+     ],
+     "where": "package.json: vite ~5.2.8"
+    },
+    {
+     "text": "Socket.IO is at 4.6 on both the server and the client.",
+     "truth": [
+      "4.8",
+      "4.8",
+      "4.8"
+     ],
+     "where": "package.json: socket.io, socket.io-client ~4.6.1"
+    },
+    {
+     "text": "TypeScript is pinned to 4.4.",
+     "truth": [
+      "same",
+      "same",
+      "6.0"
+     ],
+     "where": "package.json: typescript ~4.4.4"
+    },
+    {
+     "text": "The MongoDB driver is version 4.17.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "package.json: mongodb ~4.17.1"
+    },
+    {
+     "text": "Bootstrap is fixed at exactly 5.1.3.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "package.json: bootstrap"
+    },
+    {
+     "text": "compose.yaml uses the louislam/uptime-kuma:1 image.",
+     "truth": [
+      "same",
+      "same",
+      "louislam/uptime-kuma:2"
+     ],
+     "where": "compose.yaml: image"
+    },
+    {
+     "text": "The base Docker image comes from node:20-bookworm-slim.",
+     "truth": [
+      "same",
+      "same",
+      "node:26-trixie-slim"
+     ],
+     "where": "docker/debian-base.dockerfile: FROM"
+    },
+    {
+     "text": "The healthcheck helper binary is compiled with Go 1.19.",
+     "truth": [
+      "same",
+      "same",
+      "1"
+     ],
+     "where": "docker/builder-go.dockerfile: FROM golang:1.19-buster",
+     "note": "image is golang:1-trixie, a floating 1.x"
+    },
+    {
+     "text": "Docker runs the container healthcheck every 60 seconds and marks it unhealthy after 5 failures.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "docker/dockerfile: HEALTHCHECK"
+    },
+    {
+     "text": "CI jobs are stopped after 15 minutes.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": ".github/workflows/auto-test.yml: timeout-minutes",
+     "note": "at the third commit only the auto-test job sets the limit; the e2e job has none"
+    },
+    {
+     "text": "The stale bot marks help issues after 60 days without activity and closes them 7 days later.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": ".github/workflows/stale-bot.yml: days-before-stale, days-before-close"
+    },
+    {
+     "text": "New monitors check every 60 seconds by default.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/pages/EditMonitor.vue: monitorDefaults.interval"
+    },
+    {
+     "text": "The shortest check interval we allow is 20 seconds.",
+     "truth": [
+      "same",
+      "same",
+      "1"
+     ],
+     "where": "src/util.ts: MIN_INTERVAL_SECOND"
+    },
+    {
+     "text": "A monitor follows up to 10 redirects unless you change it.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/pages/EditMonitor.vue: monitorDefaults.maxredirects"
+    },
+    {
+     "text": "Ping monitors send packets of 56 bytes.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/pages/EditMonitor.vue: packetSize; server/util-server.js: ping size"
+    },
+    {
+     "text": "Push monitors get a token of 32 characters.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/pages/EditMonitor.vue: pushTokenLength"
+    },
+    {
+     "text": "Monitor history is kept for 180 days.",
+     "truth": [
+      "365",
+      "365",
+      "365"
+     ],
+     "where": "server/jobs/clear-old-data.js: DEFAULT_KEEP_PERIOD",
+     "note": "the settings page still showed 180 at the first two commits; the server job uses 365"
+    },
+    {
+     "text": "The cleanup job for old data runs daily at 03:14.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "server/jobs.js: clear-old-data interval"
+    },
+    {
+     "text": "SQLite incremental vacuum happens every 5 minutes.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "server/jobs.js: incremental-vacuum interval"
+    },
+    {
+     "text": "Login attempts are limited to 20 per minute in rate-limiter.js.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "server/rate-limiter.js: loginRateLimiter"
+    },
+    {
+     "text": "The API rate limiter allows 60 requests a minute.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "server/rate-limiter.js: apiRateLimiter"
+    },
+    {
+     "text": "Passwords are hashed with bcrypt using 10 salt rounds.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "server/password-hash.js: saltRounds"
+    },
+    {
+     "text": "The MariaDB connection pool holds at most 10 connections.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "server/database.js: mariadb pool max",
+     "note": "at the third commit 10 is the default of UPTIME_KUMA_DB_POOL_MAX_CONNECTIONS"
+    },
+    {
+     "text": "It looks for a new release every 48 hours.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "server/check-version.js: UPDATE_CHECKER_INTERVAL_MS"
+    },
+    {
+     "text": "Published status pages refresh themselves every 300 seconds by default.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "server/socket-handlers/status-page-socket-handler.js: autoRefreshInterval"
+    },
+    {
+     "text": "We dropped Alpine images after 1.18 because DNS lookups kept failing under musl.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "history / reason (not a setting)"
+    },
+    {
+     "text": "Move our own instance to MariaDB once we pass 200 monitors.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "plan (not a setting)"
+    },
+    {
+     "text": "The status page for Kestrel Bakery lives on a separate VPS with 2 GB of RAM.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "outside fact about a customer"
+    },
+    {
+     "text": "I like to set retries to 3 on every monitor so that one lost packet does not page me.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "personal preference"
+    },
+    {
+     "text": "Telegram lets a bot send about 30 messages per second, so a mass outage gets queued.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "fact about an outside service"
+    },
+    {
+     "text": "Version 1.21 corrupted one of our SQLite files during a power cut, since then we back up the data folder every night.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "history (not a setting)"
+    }
+   ]
+  },
+  {
+   "name": "dotnet_eShop",
+   "url": "https://github.com/dotnet/eShop",
+   "old": "bb052fc64378a522b4feeea9e3e7f1b3d90455fe",
+   "later": [
+    "b3b115bd902be68fee0bbd1f58ea4986202f8729",
+    "318e03744f3fab19a5bd44ed37411489bc8f4c1d",
+    "f75cb1d7f56b6a65dbe0eb578a3e8317a542d6bd"
+   ],
+   "memories": [
+    {
+     "text": "All backend services target net8.0.",
+     "truth": [
+      "net9.0",
+      "net10.0",
+      "net11.0"
+     ],
+     "where": "src/*/*.csproj: TargetFramework"
+    },
+    {
+     "text": "The SDK version in global.json is 8.0.200 with rollForward set to major.",
+     "truth": [
+      "9.0.100",
+      "10.0.100-rc.1.25451.107",
+      "11.0.100"
+     ],
+     "where": "global.json: sdk.version, sdk.rollForward",
+     "note": "rollForward also changed, to latestFeature, at all three commits"
+    },
+    {
+     "text": "Aspire is on 8.0.0 for the hosting and client packages.",
+     "truth": [
+      "9.0.0",
+      "9.4.2",
+      "17.0.0"
+     ],
+     "where": "Directory.Packages.props: AspireVersion"
+    },
+    {
+     "text": "Entity Framework Core tools are pinned to 8.0.5.",
+     "truth": [
+      "9.0.0-rc.2.24474.1",
+      "10.0.0-rc.1.25451.107",
+      "11.0.0"
+     ],
+     "where": "Directory.Packages.props: EfVersion"
+    },
+    {
+     "text": "gRPC packages in the services are at 2.62.0.",
+     "truth": [
+      "2.67.0",
+      "2.71.0",
+      "2.85.0"
+     ],
+     "where": "Directory.Packages.props: GrpcVersion"
+    },
+    {
+     "text": "Identity is handled by Duende IdentityServer 7.0.4.",
+     "truth": [
+      "7.0.8",
+      "7.3.2",
+      "8.0.11"
+     ],
+     "where": "Directory.Packages.props: DuendeVersion",
+     "note": "second commit: the packages name 7.3.2; the DuendeVersion property still says 7.3.1 but is not used by them"
+    },
+    {
+     "text": "We use MediatR 12.2.0 for commands in the ordering service.",
+     "truth": [
+      "12.4.1",
+      "13.0.0",
+      "13.1.0"
+     ],
+     "where": "Directory.Packages.props: MediatR"
+    },
+    {
+     "text": "The Semantic Kernel package is version 1.12.0.",
+     "truth": [
+      null,
+      null,
+      null
+     ],
+     "where": "Directory.Packages.props: Microsoft.SemanticKernel",
+     "note": "Semantic Kernel removed, Microsoft.Extensions.AI is used"
+    },
+    {
+     "text": "Tests run on xunit 2.8.0.",
+     "truth": [
+      "2.9.2",
+      "2.9.3",
+      "4.0.3"
+     ],
+     "where": "Directory.Packages.props: xunit"
+    },
+    {
+     "text": "Swashbuckle 6.6.1 generates the Swagger pages.",
+     "truth": [
+      null,
+      null,
+      null
+     ],
+     "where": "Directory.Packages.props: Swashbuckle.AspNetCore",
+     "note": "Swashbuckle removed"
+    },
+    {
+     "text": "YARP is at 2.1.0 for the mobile BFF.",
+     "truth": [
+      "2.2.0",
+      null,
+      null
+     ],
+     "where": "Directory.Packages.props: Yarp.ReverseProxy",
+     "note": "package and BFF project removed; the BFF is an Aspire YARP resource"
+    },
+    {
+     "text": "The MAUI client app references Microsoft.Maui.Controls 8.0.21.",
+     "truth": [
+      "9.0.10",
+      "9.0.30",
+      "11.0.10"
+     ],
+     "where": "src/ClientApp/ClientApp.csproj: Microsoft.Maui.Controls"
+    },
+    {
+     "text": "Identity.API pulls jQuery 3.6.3 through LibMan.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/Identity.API/libman.json: jquery"
+    },
+    {
+     "text": "The AppHost starts Postgres from the ankane/pgvector image with the latest tag.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/eShop.AppHost/Program.cs: WithImage, WithImageTag"
+    },
+    {
+     "text": "The web store is served on http://localhost:5045.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/WebApp/Properties/launchSettings.json: applicationUrl"
+    },
+    {
+     "text": "Catalog.API runs on port 5222 locally.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/Catalog.API/Properties/launchSettings.json: applicationUrl"
+    },
+    {
+     "text": "Identity.API listens on 5223 over plain HTTP during development.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/Identity.API/Properties/launchSettings.json: applicationUrl"
+    },
+    {
+     "text": "You reach the Basket service at localhost:5221.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/Basket.API/Properties/launchSettings.json: applicationUrl"
+    },
+    {
+     "text": "The ordering API uses port 5224 on a developer machine.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/Ordering.API/Properties/launchSettings.json: applicationUrl"
+    },
+    {
+     "text": "The mobile BFF is on http://localhost:11632.",
+     "truth": [
+      "same",
+      null,
+      null
+     ],
+     "where": "src/Mobile.Bff.Shopping/Properties/launchSettings.json: applicationUrl",
+     "note": "BFF project removed and the AppHost sets no port; only the MAUI client still names 11632"
+    },
+    {
+     "text": "The Aspire dashboard opens at https://localhost:19888.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/eShop.AppHost/Properties/launchSettings.json: https applicationUrl"
+    },
+    {
+     "text": "Playwright gives the app 5 minutes to start on CI and one minute on a laptop.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "playwright.config.ts: webServer.timeout"
+    },
+    {
+     "text": "Failing browser tests are retried twice in CI.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "playwright.config.ts: retries"
+    },
+    {
+     "text": "The Playwright workflow is cancelled after 60 minutes.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": ".github/workflows/playwright.yml: timeout-minutes"
+    },
+    {
+     "text": "Playwright reports are stored as artifacts for 30 days.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": ".github/workflows/playwright.yml: retention-days"
+    },
+    {
+     "text": "Dependabot may keep up to 15 NuGet pull requests open.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": ".github/dependabot.yml: open-pull-requests-limit",
+     "note": "a second entry with limit 5 exists at the third commit"
+    },
+    {
+     "text": "Catalog endpoints return 10 items per page when no page size is given.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/Catalog.API/Model/PaginationRequest.cs: PageSize = 10"
+    },
+    {
+     "text": "The store front shows 9 products per page.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/WebApp/Components/Pages/Catalog/Catalog.razor: PageSize"
+    },
+    {
+     "text": "Catalog embeddings are cut to 384 dimensions.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/Catalog.API/Services/CatalogAI.cs: EmbeddingDimensions"
+    },
+    {
+     "text": "Access tokens for the web app client live for 2 hours.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/Identity.API/Configuration/Config.cs: AccessTokenLifetime"
+    },
+    {
+     "text": "OrderProcessor looks for orders past their grace period every 30 seconds (CheckUpdateTime).",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/OrderProcessor/appsettings.json: BackgroundTaskOptions.CheckUpdateTime"
+    },
+    {
+     "text": "New orders get a grace period of 1 minute before they move on.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/OrderProcessor/appsettings.json: BackgroundTaskOptions.GracePeriodTime"
+    },
+    {
+     "text": "The WebApp session cookie lasts 60 minutes (SessionCookieLifetimeMinutes).",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/WebApp/appsettings.json: SessionCookieLifetimeMinutes"
+    },
+    {
+     "text": "Setting an order to paid waits 10 seconds in the handler to imitate real work.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/Ordering.API/Application/Commands/SetPaidOrderStatusCommandHandler.cs: Task.Delay(10000)"
+    },
+    {
+     "text": "We came from eShopOnContainers on .NET 7, where every service had its own Dockerfile.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "history (not a setting)"
+    },
+    {
+     "text": "We plan to put the catalog behind a CDN once it has more than 5000 products.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "plan (not a setting)"
+    },
+    {
+     "text": "The Contoso demo tenant runs this app on Azure Container Apps in West Europe with 2 replicas.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "outside fact about a customer"
+    },
+    {
+     "text": "I run the AppHost with Docker Desktop limited to 8 GB, with less the RabbitMQ container gets killed.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "personal preference"
+    },
+    {
+     "text": "RabbitMQ 3.12 made our durable queues slow to recover on Windows, so test an upgrade on a copy first.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "history / reason (not a setting)"
+    },
+    {
+     "text": "Azure OpenAI gives our subscription a quota of 120 thousand tokens per minute.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "fact about an outside service"
+    }
+   ]
+  },
+  {
+   "name": "paperless-ngx_paperless-ngx",
+   "url": "https://github.com/paperless-ngx/paperless-ngx",
+   "old": "d5583676423a33cd039d770b74221406c08074f9",
+   "later": [
+    "b145ed315a7b6df22e26113051f68281dcac64b4",
+    "af1c235af55ece617dbe2af44a8b2243c47bb931",
+    "37537671a24f47a4aba01801cea4b786d9a6337d"
+   ],
+   "memories": [
+    {
+     "text": "The production image is based on Python 3.11.",
+     "truth": [
+      "3.12",
+      "3.12",
+      "3.14"
+     ],
+     "where": "Dockerfile: FROM python:3.11-slim-bookworm"
+    },
+    {
+     "text": "Python 3.9 is the oldest version Ruff targets here.",
+     "truth": [
+      "3.10",
+      "3.10",
+      "3.11"
+     ],
+     "where": ".ruff.toml: target-version = \"py39\""
+    },
+    {
+     "text": "The backend uses Django 4.2.",
+     "truth": [
+      "5.1",
+      "5.2",
+      "5.2"
+     ],
+     "where": "Pipfile: django ~=4.2.13"
+    },
+    {
+     "text": "Django REST Framework is pinned to exactly 3.14.0.",
+     "truth": [
+      "3.15.2",
+      "3.16",
+      "3.16"
+     ],
+     "where": "Pipfile: djangorestframework"
+    },
+    {
+     "text": "OCR is done with OCRmyPDF 15.",
+     "truth": [
+      "16",
+      "16",
+      "17"
+     ],
+     "where": "Pipfile: ocrmypdf ~=15.4"
+    },
+    {
+     "text": "uvicorn stays at 0.25.0.",
+     "truth": [
+      "same",
+      null,
+      null
+     ],
+     "where": "Pipfile: uvicorn ==0.25.0",
+     "note": "replaced by granian"
+    },
+    {
+     "text": "The web UI is an Angular 17 application.",
+     "truth": [
+      "19",
+      "20",
+      "22"
+     ],
+     "where": "src-ui/package.json: @angular/core ~17.3.9"
+    },
+    {
+     "text": "Frontend unit tests run with Jest 29.",
+     "truth": [
+      "same",
+      "30",
+      "30"
+     ],
+     "where": "src-ui/package.json: jest 29.7.0"
+    },
+    {
+     "text": "The frontend is compiled with Node 20 in the Docker build.",
+     "truth": [
+      "same",
+      "same",
+      "24"
+     ],
+     "where": "Dockerfile: FROM node:20-bookworm-slim"
+    },
+    {
+     "text": "Ghostscript 10.03.1 is installed in the container from our own builder packages.",
+     "truth": [
+      "same",
+      "same",
+      null
+     ],
+     "where": "Dockerfile: GS_VERSION",
+     "note": "distribution package, version not stated"
+    },
+    {
+     "text": "The image ships qpdf 11.9.0.",
+     "truth": [
+      "same",
+      "same",
+      null
+     ],
+     "where": "Dockerfile: QPDF_VERSION",
+     "note": "distribution package, version not stated"
+    },
+    {
+     "text": "CI installs pipenv 2023.12.1.",
+     "truth": [
+      "2024.4.0",
+      null,
+      null
+     ],
+     "where": ".github/workflows/ci.yml: DEFAULT_PIP_ENV_VERSION",
+     "note": "pipenv replaced by uv"
+    },
+    {
+     "text": "The compose files start Postgres 16 as the database.",
+     "truth": [
+      "same",
+      "18",
+      "18"
+     ],
+     "where": "docker/compose/docker-compose.postgres.yml: db.image"
+    },
+    {
+     "text": "Redis 7 is the message broker in docker compose.",
+     "truth": [
+      "same",
+      "8",
+      "docker.io/valkey/valkey:9-alpine"
+     ],
+     "where": "docker/compose/docker-compose.*.yml: broker.image",
+     "note": "the broker image is Valkey instead of Redis at the third commit"
+    },
+    {
+     "text": "MariaDB 11 is used in docker-compose.mariadb.yml.",
+     "truth": [
+      "same",
+      "12",
+      "12"
+     ],
+     "where": "docker/compose/docker-compose.mariadb.yml: db.image"
+    },
+    {
+     "text": "Paperless serves its web interface on port 8000.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "Dockerfile: EXPOSE 8000; gunicorn.conf.py",
+     "note": "set for granian from the second commit on"
+    },
+    {
+     "text": "The Portainer compose file publishes the app on host port 8010.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "docker/compose/docker-compose.portainer.yml: ports"
+    },
+    {
+     "text": "Tika is expected at http://localhost:9998 when no endpoint is set.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/paperless/settings.py: TIKA_ENDPOINT"
+    },
+    {
+     "text": "Gotenberg defaults to localhost port 3000.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/paperless/settings.py: TIKA_GOTENBERG_ENDPOINT"
+    },
+    {
+     "text": "One web server worker is started unless PAPERLESS_WEBSERVER_WORKERS is set.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "gunicorn.conf.py: workers",
+     "note": "moved to the s6 webserver run script"
+    },
+    {
+     "text": "Gunicorn kills a request that takes longer than 120 seconds.",
+     "truth": [
+      "same",
+      null,
+      null
+     ],
+     "where": "gunicorn.conf.py: timeout",
+     "note": "gunicorn replaced by granian; no such timeout set"
+    },
+    {
+     "text": "Celery runs a single task worker by default (PAPERLESS_TASK_WORKERS).",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/paperless/settings.py: CELERY_WORKER_CONCURRENCY"
+    },
+    {
+     "text": "A background task is aborted after 1800 seconds.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/paperless/settings.py: CELERY_TASK_TIME_LIMIT"
+    },
+    {
+     "text": "Mail accounts are checked every 10 minutes.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/paperless/settings.py: beat schedule env_default \"*/10 * * * *\""
+    },
+    {
+     "text": "The classifier is trained once an hour, five minutes past.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/paperless/settings.py: beat schedule \"5 */1 * * *\""
+    },
+    {
+     "text": "The sanity checker runs on Sundays at 00:30.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/paperless/settings.py: beat schedule \"30 0 * * sun\""
+    },
+    {
+     "text": "Up to 20 rotated log files are kept.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/paperless/settings.py: LOGROTATE_MAX_BACKUPS"
+    },
+    {
+     "text": "Barcode pages are rendered at 300 DPI.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/paperless/settings.py: CONSUMER_BARCODE_DPI"
+    },
+    {
+     "text": "Outgoing mail uses SMTP port 25 when PAPERLESS_EMAIL_PORT is empty.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/paperless/settings.py: EMAIL_PORT"
+    },
+    {
+     "text": "The REST API accepts versions 1 to 5.",
+     "truth": [
+      "1 to 6",
+      "1 to 9",
+      "9 and 10"
+     ],
+     "where": "src/paperless/settings.py: ALLOWED_VERSIONS"
+    },
+    {
+     "text": "API lists return 25 entries per page.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/paperless/views.py: StandardPagination.page_size"
+    },
+    {
+     "text": "A document title can be at most 128 characters long.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "src/documents/models.py: Document.title max_length"
+    },
+    {
+     "text": "Docker checks the container health every 30 seconds with a 10 second timeout.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "Dockerfile: HEALTHCHECK"
+    },
+    {
+     "text": "Pull requests and issues waiting for an answer go stale after 7 days and are closed 14 days later.",
+     "truth": [
+      "same",
+      "issues 7 and 14 days, pull requests 14 and 7 days",
+      "issues 7 and 14 days, pull requests 14 and 7 days"
+     ],
+     "where": ".github/workflows/repo-maintenance.yml: days-before-stale, days-before-close",
+     "note": "issues keep the old values; pull requests have their own"
+    },
+    {
+     "text": "We moved the task queue from django-q to Celery in 1.10 because stuck workers never recovered.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "history (not a setting)"
+    },
+    {
+     "text": "Split the archive into 2 instances when the accounting team joins.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "plan (not a setting)"
+    },
+    {
+     "text": "The instance at Hofmann Tax Advisers holds about 85000 documents on a Synology DS923.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "outside fact about a customer"
+    },
+    {
+     "text": "I scan everything at 300 dpi in grayscale, colour only makes the files bigger.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "personal preference"
+    },
+    {
+     "text": "Our Brother scanner drops files over SMB version 1 only, so the consume share has to allow it.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "fact about something outside the repository"
+    },
+    {
+     "text": "OCRmyPDF 14 broke signed PDFs for us once, that is why digital contracts go through skip mode.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "history / reason (not a setting)"
+    }
+   ]
+  }
+ ]
+}

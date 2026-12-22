@@ -42,3 +42,58 @@ built with, and may be learnt from; the other nine are the test of step 1 and
 The test file (nine repositories, 360 memories) was hashed before the detector
 ran on it: sha256 `dca8ccf76b8f16dfcb746053008b63c7649b4ecb1105527c4233e0735be4ddd1`.
 The code it is run with is the commit that adds this line.
+
+## Result: shipped
+
+Run once on the frozen code, 2026-12-22. The harness only looks for the new
+value in the mark, so every mark was then read by hand.
+
+| rule | asked | result |
+|---|---|---|
+| 1. changed values marked, right file and value | at least 40%, interval from 25% | 53 of 126, 42% (34-51%) |
+| 2. true memories marked | at most 1% | 0 of 217 (0-1.7%) |
+| 2. marks that are right | at least 95% | 121 of 126, 96% (91-98%) |
+| 3. valid memories of `eval/staleness` marked | none new | 0 of 90, 0 of 93 |
+| 4. held-out staleness, changed values gained | at least 2 of 11 | 5 of 11 |
+| 5. saving: ordinary repository, 32,000 files | 10 ms, 50 ms | 1-2 ms, 6 ms |
+| 5. checking three memories | 2 ms | 0.6 ms |
+| 5. first showing of a mark | 30 ms | 22-28 ms (a bare `git` call takes 19-23 here) |
+| 6. search-quality gates | same output | same in 6 of 8, two still running |
+
+The first rule is passed narrowly, and the interval reaches below 40%.
+
+By hand: the harness counted a Python image (`3.13.7`, where the label gives
+the whole tag) as wrong, and it is right; it counted a mark on "Python 3.9 is
+the oldest version Ruff targets" as right, but that names `.python-version`,
+not Ruff's setting. The four other wrong marks: Sidekiq's upper bound `'< 9'`
+taken for its version (two), and one version of a CI matrix looked for in the
+coverage workflow (two). All five are on memories that were outdated.
+
+**What it misses.** All 53 are versions. About 21 of the 126 changed facts
+were of another kind (timeouts, upload limits, a port, a region, page sizes),
+and none was caught. In 63 of the 73 misses nothing was recorded when the
+memory was saved.
+
+After the run, a bare upper bound is no longer read as a value. That removed
+the two Sidekiq marks and changed nothing else on this set (121 of 124 right).
+The numbers above are from before that change.
+
+The facts were written by agents of the same model family as the author of
+the detector, and are one clear sentence each. Memories written by a working
+agent may be harder.
+
+## Files
+
+- `history-dev.json`: 124 facts of six repositories, written with the
+  detector: 55 of 58 changed values caught, 0 of 60 true memories marked.
+- `history-look.json`: the three repositories learnt from: 27 of 38, 0 of 73.
+- `history-test.json`: the nine test repositories.
+
+`truth` holds one label for each commit in `later`: `same`, the new value, or
+null (gone, or can't be told). To run a set, clone its repositories in one
+folder, each under its `name`:
+
+```sh
+HIPPO_HISTORY=$PWD/eval/anchors/history-test.json HIPPO_REPOS=/path/to/clones \
+  cargo test replay_history -- --ignored --nocapture
+```

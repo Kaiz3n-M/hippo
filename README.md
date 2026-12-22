@@ -185,6 +185,8 @@ tools it names that existed then. When one is gone (`src/old.rs` deleted or
 renamed, the `db:migrate` script dropped, npm replaced by pnpm, Jest by
 Vitest), the agent sees the memory marked:
 `#12 Deploy with ./scripts/deploy.sh (2026-11-02) (may be outdated: scripts/deploy.sh no longer exists)`.
+So is one that states a value the project's config or manifests now set
+otherwise: `React in the shop is version 18 (may be outdated: dependencies.react in package.json is now 19.1.0, was 18.2.0; check the file)`.
 `hippo tidy` and `hippo ui` list these, with renames resolved through git and
 a one-click update, "still true" or delete. Nothing is changed or deleted
 automatically. See [docs/how-it-works.md](docs/how-it-works.md#memories-that-name-code).
@@ -413,9 +415,13 @@ as CPU mode would. Settings, privacy and cost:
   usually gets nothing. The agent can still call `recall` itself.
 - **Outdated memories are caught only through the code they name.** A memory
   that names a file, script, tool or identifier is marked when that changes
-  (100% precision, 76–92% recall on our [staleness benchmark](docs/how-it-works.md#memories-that-name-code));
-  "the API listens on port 8000" after the port moved is not, and neither are
-  memories saved by earlier versions or outside a git repository. Checking out a branch that
+  (100% precision, 82–97% recall with `hippo tidy` on our [staleness benchmark](docs/how-it-works.md#memories-that-name-code)).
+  A value that changed is marked when a config file or manifest clearly sets
+  it: on the history of nine public repositories 42% of changed values, all of
+  them versions, with none of 217 true memories marked
+  ([measurements](docs/how-it-works.md#values-that-change)). Changed ports,
+  limits and timeouts are often missed. Memories saved by earlier versions or
+  outside a git repository are never marked. Checking out a branch that
   lacks a file can mark a memory saved on another branch.
 - **Search is exact, not approximate.** A prompt hook takes about 0.25 s on a
   project with 100,000 memories and about 1 s with a million
