@@ -22,10 +22,17 @@ All of these, or it is not proposed:
 2. The three used held-out sets (dataset odd half, `heldout_dataset`,
    `fresh/test`), run once at the end: at least 242 of 306 delivered, 55 of
    56 off-topic, 51 of 93 near misses. A sanity check, not evidence.
-3. LoCoMo and LongMemEval_S, run once at the end: delivered, and any@5
+3. Wrong-store silence (`cross.py`, copied from `eval/fusion` at 0bbfd65: each
+   development set's questions asked of another set's memories, 902
+   questions) no lower than hippo 0.12.0's 681. Development data, so it may be
+   used while choosing. No seed below it. (Added before any training and
+   before any result on this test, after the first commit of this rule; by
+   then only the shipped model and two public rerankers, mxbai-rerank-xsmall-v1
+   and bge-reranker-v2-m3, had been scored, on the development sets.)
+4. LoCoMo and LongMemEval_S, run once at the end: delivered, and any@5
    without abstention, not lower by more than 0.5 points.
-4. Recall time within noise of the shipped model's.
-5. The model proposed is the seed with the median development result, not
+5. Recall time within noise of the shipped model's.
+6. The model proposed is the seed with the median development result, not
    the best one.
-6. Passing only earns a blind test on questions written by someone else after
+7. Passing only earns a blind test on questions written by someone else after
    the weights are frozen. That decides.
