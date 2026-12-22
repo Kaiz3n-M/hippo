@@ -195,6 +195,30 @@ fn split(cmd: &str) -> Vec<String> {
 /// from there, others of the user or in a temporary folder shortened, no
 /// `cd` into such a folder, no redirections, no `command -v`.
 pub fn clean(line: &str, root: &str) -> Vec<String> {
+    // On a Windows drive, `C:\x`, `C:/x` and Git Bash's `/c/x` are read as
+    // `/C:/x`, and what stays absolute is written `C:/x`.
+    static DRIVE: OnceLock<Regex> = OnceLock::new();
+    static SLASHED: OnceLock<Regex> = OnceLock::new();
+    let drive = DRIVE.get_or_init(|| {
+        Regex::new(r#"(^|[\s='"(])(?:([A-Za-z]):[\\/]|/([A-Za-z])/)([^\s'"`;)]*)"#).expect("a valid pattern")
+    });
+    let slashed = SLASHED.get_or_init(|| Regex::new(r#"(^|[\s='"(])/([A-Z]:/)"#).expect("a valid pattern"));
+    let on_drive = matches!(root.as_bytes(), [l, b':', b'\\' | b'/', ..] if l.is_ascii_alphabetic());
+    if !on_drive {
+        return clean_unix(line, root);
+    }
+    let unix = |s: &str| {
+        let to = |c: &regex::Captures| {
+            let letter = c.get(2).or(c.get(3)).map_or("", |l| l.as_str()).to_ascii_uppercase();
+            format!("{}/{letter}:/{}", &c[1], c[4].replace('\\', "/"))
+        };
+        drive.replace_all(s, to).into_owned()
+    };
+    let steps = clean_unix(&unix(line), &unix(root));
+    steps.iter().map(|s| slashed.replace_all(s, "$1$2").into_owned()).collect()
+}
+
+fn clean_unix(line: &str, root: &str) -> Vec<String> {
     static QUIET: OnceLock<Regex> = OnceLock::new();
     static PATHS: OnceLock<Regex> = OnceLock::new();
     let quiet = QUIET
@@ -210,11 +234,15 @@ pub fn clean(line: &str, root: &str) -> Vec<String> {
             return if rest.is_empty() { ".".into() } else { rest.into() };
         }
         let last = || q.trim_end_matches('/').rsplit('/').next().unwrap_or(q).to_string();
-        if ["/tmp/", "/var/folders/", "/var/tmp/"].iter().any(|t| q.starts_with(t)) {
+        if ["/tmp/", "/var/folders/", "/var/tmp/"].iter().any(|t| q.starts_with(t))
+            || q.contains(":/Users/") && q.contains("/AppData/Local/Temp/")
+        {
             return last();
         }
+        // `/C:/Users/` on a Windows drive.
+        let home = q.get(3..).filter(|_| q.as_bytes().get(2) == Some(&b':')).unwrap_or(q);
         for h in ["/Users/", "/home/"] {
-            if let Some((_, rest)) = q.strip_prefix(h).and_then(|r| r.split_once('/')) {
+            if let Some((_, rest)) = home.strip_prefix(h).and_then(|r| r.split_once('/')) {
                 return format!("~/{rest}");
             }
         }
@@ -1047,6 +1075,29 @@ mod tests {
             }
         }
         out
+    }
+
+    #[test]
+    fn steps_are_portable_from_a_windows_drive_too() {
+        let root = r"C:\Users\dev\repo";
+        let one = |l: &str| clean(l, root).join(" | ");
+        assert_eq!(one(r"C:\Users\dev\repo/tools/relctl bump 2.4.0"), "./tools/relctl bump 2.4.0");
+        assert_eq!(one(r"B=C:\Users\dev\repo\tools\relctl; $B tag"), "./tools/relctl tag");
+        assert_eq!(
+            one("cd /c/Users/dev/repo && relctl publish --notes c:/Users/dev/repo/docs/n.md"),
+            "relctl publish --notes docs/n.md"
+        );
+        assert_eq!(one(r"relctl tag --key C:\Users\dev\keys\k.txt"), "relctl tag --key ~/keys/k.txt");
+        assert_eq!(
+            one(r"relctl tag --out C:\Users\dev\AppData\Local\Temp\x\o.txt"),
+            "relctl tag --out o.txt"
+        );
+        assert_eq!(one(r"relctl tag --in D:\data\in.txt"), "relctl tag --in D:/data/in.txt");
+        assert_eq!(one(r"C:\tools\relctl.exe tag"), "relctl.exe tag");
+        assert_eq!(one(r"relctl tag C:\Users\dev\repo2\a"), "relctl tag ~/repo2/a");
+        assert_eq!(one("curl https://x.io/c/a"), "curl https://x.io/c/a");
+        // Elsewhere a letter and a colon are what they say.
+        assert_eq!(clean("docker run -v d:/data img", "/src/app"), ["docker run -v d:/data img"]);
     }
 
     #[test]

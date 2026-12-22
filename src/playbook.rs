@@ -832,7 +832,7 @@ fn only_here(step: &str) -> bool {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
         Regex::new(
-            r"/(?:Users|home)/[^/\s<$]+/|/private/(?:tmp|var)/|/var/folders/|\bcommand -v |^`?which \S+`?$",
+            r"[/\\](?:Users|home)[/\\][^/\\\s<$]+[/\\]|/private/(?:tmp|var)/|/var/folders/|\bcommand -v |^`?which \S+`?$",
         )
         .expect("a valid pattern")
     })
