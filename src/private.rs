@@ -72,6 +72,26 @@ pub fn close(home: &Path) {
     }
 }
 
+/// Write `text` in place of `path`, by way of `tmp` beside it, with the
+/// permissions the file has: an agent's settings can hold API keys.
+/// `exec`: a script, runnable by whoever can read it.
+pub fn replace(path: &Path, tmp: &Path, text: &str, exec: bool) -> io::Result<()> {
+    // One left by a run that was cut short keeps its own permissions.
+    let _ = std::fs::remove_file(tmp);
+    write(tmp, text)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let had = std::fs::metadata(path).ok().map(|m| m.permissions().mode() & 0o777);
+        let mode = had.unwrap_or(0o644);
+        let mode = if exec { mode | (mode & 0o444) >> 2 } else { mode };
+        std::fs::set_permissions(tmp, std::fs::Permissions::from_mode(mode))?;
+    }
+    #[cfg(not(unix))]
+    let _ = exec;
+    std::fs::rename(tmp, path)
+}
+
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
@@ -106,6 +126,22 @@ mod tests {
             (mode(&dir.join("a")), mode(&dir.join("a/b")), mode(&dir.join("a/b/f"))),
             (0o700, 0o700, 0o600)
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_replaced_file_keeps_its_permissions() {
+        let dir = std::env::temp_dir().join(format!("hippo-replace-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (f, tmp) = (dir.join("settings.json"), dir.join("tmp"));
+        std::fs::write(&f, "{}").unwrap();
+        set(&f, 0o600);
+        replace(&f, &tmp, "{ }", false).unwrap();
+        assert_eq!((mode(&f), std::fs::read_to_string(&f).unwrap().as_str()), (0o600, "{ }"));
+        replace(&dir.join("new"), &tmp, "x", false).unwrap();
+        replace(&dir.join("hook.sh"), &tmp, "#!/bin/sh\n", true).unwrap();
+        assert_eq!((mode(&dir.join("new")), mode(&dir.join("hook.sh"))), (0o644, 0o755));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

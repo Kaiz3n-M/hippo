@@ -35,6 +35,12 @@ Found by an audit of every place hippo writes, shows or sends text:
   were open to every user of the machine (0755 and 0644); the folder is now
   0700 and new files 0600, and an existing folder is closed the next time
   hippo runs. With another `HIPPO_HOME`, only hippo's own files in it are.
+- **Fixed: `hippo setup` loosened an agent's settings file.** One that only
+  you could read (0600), as those holding API keys should be, came out
+  readable by all (0644). Permissions are now kept. If you ran `hippo setup`
+  before, check yours: `ls -l ~/.claude/settings.json ~/.codex/config.toml
+  ~/.cursor/mcp.json`; the `.hippo-backup` file beside each has the
+  permissions it had.
 
 ## 0.11.1
 

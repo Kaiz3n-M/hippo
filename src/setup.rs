@@ -405,8 +405,8 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
         }
         let tmp = path.with_extension("json.hippo-tmp");
         let old = std::fs::read_to_string(&path).ok();
-        std::fs::write(&tmp, line_endings_of(old.as_deref(), serde_json::to_string_pretty(&after)? + "\n"))?;
-        std::fs::rename(&tmp, &path)?;
+        let text = line_endings_of(old.as_deref(), serde_json::to_string_pretty(&after)? + "\n");
+        crate::private::replace(&path, &tmp, &text, false)?;
         let what = if o.remove { "removed from" } else { "added to" };
         println!("{step} hooks: {what} {}", path.display());
     }
@@ -871,14 +871,8 @@ fn apply(path: &Path, plan: &Plan) -> Result<()> {
                 std::fs::create_dir_all(dir)?;
             }
             let tmp = sibling(path, "hippo-tmp");
-            std::fs::write(&tmp, s)?;
-            // A hook script: executable.
-            #[cfg(unix)]
-            if s.starts_with("#!") {
-                use std::os::unix::fs::PermissionsExt;
-                std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o755))?;
-            }
-            std::fs::rename(&tmp, path)?;
+            // A hook script is executable.
+            crate::private::replace(path, &tmp, s, s.starts_with("#!"))?;
         }
         Plan::Delete => std::fs::remove_file(path)?,
         Plan::Unchanged => {}
