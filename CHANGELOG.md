@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **`hippo ui` is new.** It opens on a map of a project's memories. Two
+- **`hippo ui`, redesigned.** It opens on a map of a project's memories. Two
   connect when they name the same tool, file, command or code name, or when
   their keys share a topic; hippo draws no line for memories that only sound
   alike. Ask a question and the memories the agent would get light up, with

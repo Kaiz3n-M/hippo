@@ -157,7 +157,7 @@ const ASK: &[(&str, &str)] = &[
 
 /// Last parts of keys that say nothing by themselves ("What is our main?").
 const VAGUE: &[&str] =
-    &["main", "default", "primary", "info", "notes", "note", "misc", "general", "new", "old"];
+    &["main", "default", "primary", "info", "notes", "note", "misc", "general", "new", "old", "target"];
 
 /// Up to `n` questions that `ns` answers, made from its keys and the tools
 /// its memories name. Each was asked: one that hippo stays silent on is left out.

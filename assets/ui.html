@@ -131,7 +131,7 @@ kbd { font: 12px/1 inherit; font-family: inherit; border: 1px solid var(--line2)
 #map.dim .n:not(.hot), #map.dim text:not(.hot) { opacity: .2; }
 #map.dim line:not(.hot) { opacity: .3; }
 #map line.hot { visibility: visible; stroke: var(--acc); stroke-opacity: .8; }
-.leg { position: absolute; left: 12px; bottom: 10px; max-width: calc(100% - 140px); padding: 4px 8px; border-radius: 7px; background: color-mix(in srgb, var(--bg) 86%, transparent); display: flex; flex-wrap: wrap; gap: 4px 18px; color: var(--t2); font-size: 12.5px; pointer-events: none; }
+.leg { position: absolute; left: 12px; bottom: 10px; max-width: calc(100% - 140px); padding: 4px 8px; border-radius: 7px; background: var(--bg); display: flex; flex-wrap: wrap; gap: 4px 18px; color: var(--t2); font-size: 12.5px; pointer-events: none; }
 .leg span { display: flex; align-items: center; gap: 7px; }
 .leg i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
 .zoom { position: absolute; right: 16px; bottom: 12px; display: flex; background: var(--raise); border: 1px solid var(--line2); border-radius: 8px; padding: 2px; }
@@ -408,7 +408,7 @@ function groups(most = 1e9) {
 
 // ---------------------------------------------------------------- moving
 
-const VIEWS = { map: ["Map", "map"], memories: ["Memories", "list"], changes: ["Changes", "clock"], tidy: ["Clean up", "tidy"] };
+const VIEWS = { map: ["Map", "map", "How the memories connect"], memories: ["Memories", "list", "All memories, as a list"], changes: ["Changes", "clock", "What memories said before"], tidy: ["Clean up", "tidy", "Repeats and outdated memories to check"] };
 function href(to) {
   const t = { ns: S.ns, view: S.view, q: "", ...to }, p = new URLSearchParams({ ns: t.ns, view: t.view });
   if (t.q && t.view === "map") p.set("q", t.q);
@@ -446,7 +446,7 @@ function oops(e) {
 function frame() {
   const n = { memories: D.mine.length, changes: D.mine.filter((m) => m.past.length).length, tidy: D.tidy ? D.tidy.same.length + D.tidy.stale.length : 0 };
   const count = (x) => (x ? el("span", { class: "n" }, x.toLocaleString("en")) : null);
-  const nav = (k) => btn("nav", () => go({ view: k }), icon(VIEWS[k][1]), el("b", {}, VIEWS[k][0]), count(n[k]));
+  const nav = (k) => { const b = btn("nav", () => go({ view: k }), icon(VIEWS[k][1]), el("b", {}, VIEWS[k][0]), count(n[k])); b.title = VIEWS[k][2]; return b; };
   const tab = (k) => btn(null, () => go({ view: k }), VIEWS[k][0]);
   const mark = (b, k) => (S.view === k && b.setAttribute("aria-current", "page"), b);
   const space = (name, live, ic) => { const b = btn("nav", () => go({ ns: name }), icon(ic), el("b", {}, Who(name)), count(live)); if (name === S.ns && !nobody()) b.setAttribute("aria-current", "true"); return b; };
@@ -542,7 +542,7 @@ function answer(r, toggle) {
       || "No memory comes close to this question.";
     out.push(el("div", { class: "say" }, el("b", {}, "No answer here, so your agent gets nothing"), el("span", { class: "soft" }, `${why} hippo stays silent, so your agent isn't misled.`)));
   }
-  if (near.length && near.some((c) => c.score != null)) out.push(el("p", { class: "rh" }, got.length ? "Close, but left out" : "The nearest memories", el("small", {}, got.length ? `The ${got.length > 1 ? "memories above answer" : "memory above answers"} this much better. These come up when you ask about them.` : "On a similar subject, but no answer to this question.")), ...near.map((c) => hit(c, false, note(c), S.scores ? score(c) : "")));
+  if (near.length && near.some((c) => c.score != null)) out.push(el("p", { class: "rh" }, got.length ? "Close, but left out" : "The nearest memories", el("small", {}, got.length ? `The ${got.length > 1 ? "memories above answer" : "memory above answers"} this much better. A question about one of these can still bring it up.` : "On a similar subject, but no answer to this question.")), ...near.map((c) => hit(c, false, note(c), S.scores ? score(c) : "")));
   if (r.candidates.some((c) => c.score != null)) out.push(el("p", { class: "end" }, btn("btn", toggle, S.scores ? "Hide scores" : "Show scores"), S.scores ? el("span", {}, `hippo needs ${r.threshold.toFixed(1)} or more. Higher is closer.`) : null));
   return out.filter(Boolean);
 }
@@ -685,13 +685,16 @@ const pen = document.createElement("canvas").getContext("2d");
 const face = 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
 const width = (t, font) => { pen.font = `${font} ${face}`; return pen.measureText(t).width; };
 function fit(t, most, font) { if (width(t, font) <= most) return t; let n = t.length; while (n > 1 && width(t.slice(0, n).trimEnd() + "…", font) > most) n--; return t.slice(0, n).trimEnd() + "…"; }
-/** At most two lines of a memory, for beside its dot. */
-function wrap(text, most, font) {
+/** A memory in a few short lines, for beside its dot. */
+function wrap(text, most, font, rows = 2) {
   const ws = text.split(/\s+/);
-  let a = "";
-  while (ws.length && (!a || width(a + " " + ws[0], font) <= most)) a += (a && " ") + ws.shift();
-  const lines = [fit(a, most, font)];
-  if (ws.length) lines.push(fit(ws.join(" "), most, font));
+  const lines = [];
+  while (ws.length && lines.length < rows) {
+    let a = "";
+    if (lines.length === rows - 1) a = ws.splice(0).join(" ");
+    while (ws.length && (!a || width(a + " " + ws[0], font) <= most)) a += (a && " ") + ws.shift();
+    lines.push(fit(a, most, font));
+  }
   return { lines, w: Math.max(...lines.map((l) => width(l, font))) + 2, h: lines.length * 17 };
 }
 const over = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
@@ -738,20 +741,20 @@ function chart(sky, card, lit) {
     names();
   }
   /** The best free spot for a label, or null when every one is taken. */
-  function spot(i, w, h, taken, lines, hub, must) {
+  function spot(i, w, h, taken, lines, hub, must, clear) {
     const [x, y] = pos(i), d = nodes[i], r = d.cloud ? Math.max(9, (d.r - 4) * cam.k) : reach(d), e = r + (!hub && (lit?.has(d.id) || d.id === S.open) ? 11 : 7);
     const side = [["start", x + e, y - h / 2], ["end", x - e - w, y - h / 2]], up = ["middle", x - w / 2, y - e - h + 2], down = ["middle", x - w / 2, y + e - 1], f = e * .55;
     const tilt = [["start", x + f, y - f - h + 2], ["start", x + f, y + f - 2], ["end", x - f - w, y - f - h + 2], ["end", x - f - w, y + f - 2]];
     const [vw, vh] = size(), cr = card.getBoundingClientRect(), sr = svg.getBoundingClientRect(), box = [cr.left - sr.left - cam.x - 6, cr.top - sr.top - cam.y - 6, cr.right - sr.left - cam.x + 6, cr.bottom - sr.top - cam.y + 6];
     // Names keep to the map itself, wherever the camera is; the rest to what you see.
     const lim = hub ? [-P.side * cam.k, -14 * cam.k, (P.W + P.side) * cam.k, (P.H + 14) * cam.k] : [6 - cam.x, 4 - cam.y, vw - 6 - cam.x, vh - 34 - cam.y];
-    let best = null, cost = must ? 1e9 : 9;
+    let best = null, cost = must ? 1e9 : clear ? 2.2 : 9;
     (hub ? [up, down, ...side, ...tilt] : [...side, down, up, ...tilt]).forEach(([anchor, l, t], k) => {
       const q = [l - 3, t - 1, l + w + 3, t + h + 1];
       let c = k * .3;
       if (q[0] < lim[0] || q[2] > lim[2] || q[1] < lim[1] || q[3] > lim[3] || (!hub && over(q, box))) c += 20;
-      for (const o of taken) if (o.i !== i && over(q, o)) c += o.dot ? 10 : 30;
-      for (const [a, b] of lines) if (through(a, b, q)) c += hub ? 1.6 : .8;
+      for (const o of taken) if (o.i !== i && over(q, o)) c += o.weak ? 4 : o.dot ? 10 : 30;
+      for (const [a, b] of lines) if (through(a, b, q)) c += clear ? 9 : hub ? 1.6 : .8;
       if (c < cost) { cost = c; best = { anchor, x: anchor === "start" ? l : anchor === "end" ? l + w : l + w / 2, y: t, q }; }
     });
     return best;
@@ -784,22 +787,25 @@ function chart(sky, card, lit) {
     line.forEach((e, i) => e.classList.toggle("hot", !links[i].n && (base.has(links[i].a) || base.has(links[i].b))));
     text.replaceChildren(...placed.map((p) => sv("text", { class: `h${on.has(p.i) ? " hot" : ""}${nodes[p.i].alone ? " alone" : ""}`, x: p.x, y: p.y + 13, "text-anchor": p.anchor }, p.t, p.n ? sv("tspan", {}, p.n) : null)));
     // Text of memories: the answer first, then what is pointed at, then its neighbours while there is room.
-    const dim = base.size > 0, taken = placed.filter((p) => !dim || on.has(p.i)).map((p) => p.q), lines = links.filter((l) => !l.n && (base.has(l.a) || base.has(l.b))).map((l) => [pos(l.a), pos(l.b)]);
+    const dim = base.size > 0, taken = placed.filter((p) => !dim || on.has(p.i)).map((p) => p.q), lines = links.filter((l) => !l.n && !(l.quiet && !base.size) && (!base.size || base.has(l.a) || base.has(l.b))).map((l) => [pos(l.a), pos(l.b)]);
     for (const i of on) taken.push(dotBox(i));
+    // Text keeps off the other dots too, if it can.
+    if (!P.crowded) nodes.forEach((d, i) => { if (!on.has(i) && !d.alone) taken.push(Object.assign(dotBox(i), dim ? { weak: true } : {})); });
     const want = [...base].filter((i) => nodes[i].id).sort((a, b) => (b === at) - (a === at));
     if (at >= 0 && nodes[at].hub) { if (!placed.some((p) => p.i === at)) want.push(at); want.push(...[...near[at]].slice(0, 40)); }
     const quiet = !base.size && !lit, roomy = quiet && !P.crowded && !small;
     if (quiet && (roomy || cam.k >= 1.7)) { nodes.forEach((d, i) => { const [x, y] = pos(i), [vw, vh] = size(); if (d.id && x + cam.x > 0 && x + cam.x < vw && y + cam.y > 0 && y + cam.y < vh) want.push(i); }); want.splice(120); want.forEach((i) => taken.push(dotBox(i))); }
     const said = [];
     for (const i of want) {
-      const d = nodes[i], strong = lit?.has(d.id) || i === at, font = d.hub ? "600 14px" : lit?.has(d.id) ? "600 13px" : "13px", w = wrap(d.hub ? label(d) : plain(data.all.get(d.id)), small ? 170 : quiet ? 178 : 236, font);
-      const q = spot(i, w.w, w.h, taken, lines, false, i === at);
+      const d = nodes[i], strong = lit?.has(d.id) || i === at, font = d.hub ? "600 14px" : lit?.has(d.id) ? "600 13px" : "13px", w = wrap(d.hub ? label(d) : plain(data.all.get(d.id)), small ? 170 : quiet ? 172 : 236, font, quiet ? 3 : 2);
+      const q = spot(i, w.w, w.h, taken, lines, false, i === at, quiet);
       if (!q) continue;
       taken.push(q.q); said.push(q.q);
       text.append(sv("text", { class: `hot${d.hub ? " h" : ""}${lit?.has(d.id) ? " lit" : ""}${quiet ? " rest" : strong ? "" : " plain"}`, "text-anchor": q.anchor }, w.lines.map((l, k) => sv("tspan", { x: q.x, y: q.y + 13 + k * 17 }, l))));
     }
-    // A dimmed name makes way for the text over it.
-    placed.forEach((p, k) => { if (dim && !on.has(p.i) && said.some((q) => over(q, p.q))) text.children[k].style.display = "none"; });
+    // A dimmed name makes way for the text over it, and is not shown in part.
+    const f = svg.getBoundingClientRect(), l = sky.querySelector(".leg")?.getBoundingClientRect(), sees = (q) => { const x = f.left + cam.x, y = f.top + cam.y, b = [q[0] + x, q[1] + y, q[2] + x, q[3] + y]; return b[0] > f.left && b[2] < f.right && !(l && over(b, [l.left, l.top, l.right, l.bottom])); };
+    placed.forEach((p, k) => { if (dim && !on.has(p.i) && (!sees(p.q) || said.some((q) => over(q, p.q)))) text.children[k].style.display = "none"; });
   }
 
   const glide = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 340;
@@ -944,7 +950,7 @@ function about(t, opener) {
   S.open = null; S.hub = t.key; back = t;
   const ms = t.ids.map((id) => D.all.get(id)).sort(newest);
   const kinds = t.alone ? "" : [t, ...t.also].map((x) => x.kind === "topic" ? (x.label === "you" ? "about you" : `about ${x.label}`) : `that mention ${x.label}`).filter((x, i, v) => v.indexOf(x) === i);
-  panel(el("span", {}, t.alone ? t.label : t.also.length || t.kind === "topic" ? "Shared topic" : { file: "Shared file", tool: "Shared tool", command: "Shared command", code: "Shared name" }[t.kind]), [],
+  panel(el("span", {}, t.alone ? t.label : t.also.length || t.kind === "topic" ? "Topic" : { file: "File", tool: "Tool or service", command: "Command", code: "Name in the code" }[t.kind]), [],
     el("div", { class: "words big" }, t.alone ? t.label : titled(t)), el("p", { class: "soft", style: "margin:6px 0 14px" }, t.alone ? `${mems(ms.length)} that share no tool, file or topic ${S.spaces.length && D.plan?.rest ? "shown on the map" : "with another"}.` : `${mems(ms.length)} ${and(kinds)}.`), some(ms, 40, (m) => entry(m, brief(m.date))));
   marks(); $("open").focus({ preventScroll: true });
 }
@@ -1019,6 +1025,7 @@ function row(m, extra) {
   return r;
 }
 function memories() {
+  if (D.live.length) cleanCount();
   if (!D.mine.length) return page("", null).append(nothing());
   const find = el("input", { type: "search", placeholder: "Find a word", "aria-label": "Find a word in these memories", oninput: () => fill() });
   const by = (k, t) => { const b = btn(null, () => { S.by = k; for (const x of seg.children) x.setAttribute("aria-pressed", String(x === b)); fill(); }, t); b.setAttribute("aria-pressed", String(S.by === k)); return b; };
@@ -1080,6 +1087,7 @@ function story(m) {
   }));
 }
 function changes() {
+  if (D.live.length) cleanCount();
   const ms = D.mine.filter((m) => m.past.length), body = page(ms.length ? `${mems(ms.length)} changed` : "", null), col = el("div", { class: "col" });
   body.append(col);
   if (!ms.length) return col.append(el("h2", { style: "font-size:17px" }, "Nothing has changed yet"), el("p", { class: "lead", style: "margin-top:6px" }, "When a fact changes, such as where you deploy, your agent gets the new one. The old one stays here with its dates."));
