@@ -2,21 +2,34 @@ name: release
 on:
   push:
     tags: ["v*"]
+  # By hand: builds and checks every file. With a tag, also adds the files that
+  # tag's release lacks (those it has are left alone).
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to complete, e.g. v0.11.3 (empty: publish nothing)"
+        default: ""
 permissions:
   contents: write
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
 jobs:
   build:
     strategy:
       matrix:
         include:
-          - { os: macos-latest, target: aarch64-apple-darwin }
-          - { os: macos-latest, target: x86_64-apple-darwin }
+          # Intel machines build for both: the Apple silicon ones are often all
+          # taken, and the job is then cancelled after 15 minutes.
+          - { os: macos-15-intel, target: aarch64-apple-darwin }
+          - { os: macos-15-intel, target: x86_64-apple-darwin }
           - { os: ubuntu-latest, target: x86_64-unknown-linux-gnu }
           - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu }
           - { os: windows-latest, target: x86_64-pc-windows-msvc }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
@@ -24,7 +37,7 @@ jobs:
       - name: package
         shell: bash
         run: |
-          name=hippo-${{ github.ref_name }}-${{ matrix.target }}
+          name=hippo-$TAG-${{ matrix.target }}
           mkdir "$name"
           cp README.md LICENSE "$name"/
           if [ "${{ runner.os }}" = "Windows" ]; then
@@ -36,6 +49,32 @@ jobs:
             tar czf "$name.tar.gz" "$name"
             shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256"
           fi
-      - uses: softprops/action-gh-release@v2
+      - uses: actions/upload-artifact@v4
         with:
-          files: hippo-*.*
+          name: ${{ matrix.target }}
+          path: hippo-*.*
+          if-no-files-found: error
+
+  # One job, once every build is done: a release that lacks a platform would
+  # already be the latest one, and the installer would fail there.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: every platform is there and matches its checksum
+        run: |
+          cd dist
+          ls -l
+          [ "$(ls hippo-*.tar.gz hippo-*.zip | wc -l)" -eq 5 ]
+          [ "$(ls hippo-*.sha256 | wc -l)" -eq 5 ]
+          sha256sum -c hippo-*.sha256
+      - uses: softprops/action-gh-release@v2
+        if: inputs.tag != '' || startsWith(github.ref, 'refs/tags/')
+        with:
+          tag_name: ${{ env.TAG }}
+          overwrite_files: false
+          files: dist/*
