@@ -137,6 +137,41 @@ facts are one clear sentence each; what an agent saves in its work may be
 harder. This was the third blind test: the first two gave 42% (all kinds of
 values) and 49.4% (versions, 50% asked).
 
+**An independent review** replayed the run, got the same 360 marks, and
+judged 344 right where the author has 345: 95.6%. On the strictest reading,
+where a mark is wrong unless it names the very file the memory means, 336 are
+(93.3%), which would miss rule 3. It also counted what rule 2 leaves out. Of
+the 433 facts true at every commit only 72 are versions. Over single checks,
+one fact at one commit where it still held, there was 1 false mark in 1,604,
+476 of them on versions. At the limit of what is read, 600 manifests of 13 KB,
+it measured a save from the command line at 27 ms more in the median, 58 at
+the 95th percentile, 107 at the slowest.
+
+### After the test: two fixes
+
+Both come from the wrong marks, so the numbers above stay those of 200bd6a.
+
+1. A file with two versions of one thing was left out in silence, and another
+   file taken for the only one. That is now a disagreement: nothing is
+   recorded, and later no mark is given.
+2. When several places changed, the mark named the first. It now names one
+   whose path has a word of the memory, or adds "and N more files".
+
+The three used sets were run again, only to see that nothing else moved:
+
+| set | changed versions caught, before and after | marks, right by the harness, before and after |
+|---|---|---|
+| third | 180, 179 of 302 | 358 of 360, 357 of 358 |
+| second | 200, 200 of 269 | 448 of 452, 448 of 452 |
+| first and development | 71, 71 of 125 | 167 of 168, 167 of 168 |
+
+On the third set the two marks on "CI sets up Node 18 for the prettier check"
+are gone, the false one and one that had the right version for the wrong file,
+and the two on the submission function's uuid name its own file. On the second
+three marks on two facts name another of the files that changed. 100 marks now
+say that there are more files. No fact true at every commit is marked.
+The 8 search-quality gates give the same output, and the times are as before.
+
 The sets' sha256:
 
 ```

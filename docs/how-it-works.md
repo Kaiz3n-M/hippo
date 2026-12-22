@@ -206,7 +206,9 @@ git index is read in-process; spawning git would cost more than the hook).
 where the project sets that version, and keeps the file, the key and the
 version. When that key has another version later, the memory is shown with
 both: `(may be outdated: react in web/package.json is now 19.1.0, was 18.2.0;
-check the file)`. The memory itself is never changed. No model is used.
+check the file)`. If several files changed, the mark names one whose path has a
+word of the memory ("the web app": `apps/web`), or else adds "and 2 more
+files". The memory itself is never changed. No model is used.
 
 It reads package.json, composer.json, Cargo.toml, pyproject.toml, Pipfile,
 requirements files, go.mod, Gemfile and its lock, mix.exs, pom.xml, Gradle
@@ -218,7 +220,8 @@ are not read. Ports, limits, regions and other values are not looked at.
 A wrong mark teaches people to ignore marks, so in doubt there is none:
 
 - nothing is recorded for plans, history, other repositories or servers in
-  production, or when two files disagree about the version;
+  production, or when two files, or two places in one file, disagree about the
+  version;
 - a client library is not the server: `redis==7` in requirements.txt says
   nothing of Redis 7. Test, docs and dev-container files count only if the
   memory speaks of them; examples and vendored code never do;
@@ -240,24 +243,54 @@ agents that had not seen it, after it was frozen.
 | | |
 |---|---:|
 | changed versions marked, with the right file and version | 172 of 302 (57%; 95% interval 51-62%) |
-| facts true at all three commits, marked | 0 of 433 (at most 0.9%) |
-| marks that are right, read by hand | 345 of 360 (95.8%; 93.2-97.5%) |
+| facts true at all three commits, marked | 0 of 433 (at most 0.9%); 72 of them are versions |
+| false marks over all checks of a fact that was true at that commit | 1 of 1,604; 476 of them on versions |
+| marks that are right, read by hand | about 95%: 345 of 360 by our count, 344 by an independent reviewer's, 336 on the strictest reading |
+
+The strictest reading (93.3%) would miss the 95% that our rule asked for.
 
 This was the third blind test. The first, of all kinds of values, caught 42%
 (53 of 126) and only versions; the second, of versions alone, 49.4% (133 of
 269) where 50% was asked, and was not shipped. The sets of both were then used
 for development; this one is new.
 
-All 15 wrong marks give the right version for the file they name, but the
-memory was about another file: `go.mod` for "our devcontainer is based on the
-Go 1.22 image". One of them was on a fact still true at that commit. Four in
-ten changed versions get no mark, so no mark is no proof that a version is
-current.
+The wrong marks name another file than the one the memory is about, with the
+right version for the file they name: `go.mod` for "our devcontainer is based
+on the Go 1.22 image". One was on a fact still true at that commit.
+
+**Two fixes came after the test**, both from its wrong marks: a file with two
+versions of one thing used to be skipped, so another file was taken for the
+only one; and a mark named the first of several files. The numbers above are
+from before them. Run again on the same facts, only as a check that nothing
+else moved, the false mark is gone and so is a right version for the wrong
+file; two marks now name the right file.
+
+Four in ten changed versions get no mark, so no mark is no proof that a version
+is current.
 
 Cost (release build): about 3 ms to save a memory that states a version, 19 to
-24 ms with 600 manifests, 60 ms in the slowest 1%. With 300 memories whose
+24 ms with 600 manifests, 60 ms in the slowest 1%. At the limit of what is
+read (600 manifests of 13 KB) a save from the command line takes 27 ms more in
+the median, 58 at the 95th percentile and 107 at the slowest. With 300 memories whose
 version changed, the prompt hook takes 0.05 s more and the session start
 0.06-0.15 s; both 0.27 s more if git hangs.
+
+**Known limits.**
+
+- Which part of a project a memory means is only seen in the words of the
+  path. If the web app's version is set where hippo doesn't read (a pnpm
+  catalog, a `-r ../base.txt`), another app's file can be taken for it. If a
+  package is dropped from one app, a mark can name another that has it.
+- Client libraries are told from servers by a list of common servers. For
+  others (Airflow, Sentry, Weaviate, CouchDB) the client's version can be
+  taken for the server's. A database at a cloud provider can be taken for
+  the one in the compose file, unless the memory says "production", "managed"
+  or the like.
+- A Helm chart's version is not always its application's.
+- "Components must keep working on React 18" is a rule, not a state, and is
+  marked all the same.
+- A dependency in a commented-out block of a pom.xml or Gradle file counts.
+- TOML files over 64 KB or with more than 3,000 dots are not read.
 
 ## Playbooks
 

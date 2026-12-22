@@ -6,7 +6,7 @@
 use super::squash;
 use regex::Regex;
 use serde_json::Value as Json;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use toml_edit::{DocumentMut, Item};
 
 /// One version set in a file.
@@ -21,6 +21,8 @@ pub struct Pin {
     pub floor: bool,
     /// A dependency from a registry, not a language, a tool or an image.
     pub lib: bool,
+    /// The file has this key with another version as well.
+    pub split: bool,
 }
 
 #[rustfmt::skip]
@@ -122,7 +124,14 @@ impl Out<'_> {
             && self.1(name, raw)
             && let Some((version, floor)) = constraint(raw)
         {
-            self.0.push(Pin { key: format!("{section}{name}"), name: name.to_string(), version, floor, lib });
+            self.0.push(Pin {
+                key: format!("{section}{name}"),
+                name: name.to_string(),
+                version,
+                floor,
+                lib,
+                split: false,
+            });
         }
     }
 
@@ -135,19 +144,15 @@ impl Out<'_> {
     }
 }
 
-/// The versions the file at `path` sets, each key once: one that is there
-/// with two versions is left out.
+/// The versions the file at `path` sets, each key with each version once.
 pub fn pins(path: &str, text: &str, wanted: Wanted) -> Vec<Pin> {
     let Some(f) = format(path) else { return vec![] };
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let mut out = Out(Vec::new(), wanted);
     read(f, path, text, &mut out);
-    let mut seen: HashMap<String, Option<String>> = HashMap::new();
-    for p in &out.0 {
-        let v = seen.entry(p.key.clone()).or_insert_with(|| Some(p.version.clone()));
-        *v = v.take().filter(|v| *v == p.version);
-    }
-    out.0.retain(|p| seen.remove(&p.key).flatten().is_some());
+    let mut seen: HashMap<String, HashSet<String>> = HashMap::new();
+    out.0.retain(|p| seen.entry(p.key.clone()).or_default().insert(p.version.clone()));
+    out.0.iter_mut().for_each(|p| p.split = seen[&p.key].len() > 1);
     out.0
 }
 
@@ -447,6 +452,7 @@ mod tests {
     fn all(path: &str, text: &str) -> Vec<String> {
         pins(path, text, &|_, _| true)
             .iter()
+            .filter(|p| !p.split)
             .map(|p| format!("{} {}{}", p.key, if p.floor { ">=" } else { "" }, p.version))
             .collect()
     }

@@ -38,8 +38,9 @@ fn calmly<T: Default>(f: impl FnOnce() -> T) -> T {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_or_default()
 }
 
-/// `memory_version`: what a live memory states and where it was pinned; `n`
-/// counts the versions in one memory.
+/// `memory_version`: what a memory states and where it was pinned; `n` counts
+/// the versions in one memory. A memory that is replaced loses its rows, but
+/// not one that `hippo tidy` merged away (`tidy::TAG`): it can come back.
 const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS memory_version (
     id    INTEGER NOT NULL,
@@ -51,7 +52,7 @@ CREATE TRIGGER IF NOT EXISTS memory_version_gc AFTER DELETE ON memories BEGIN
     DELETE FROM memory_version WHERE id = OLD.id;
 END;
 CREATE TRIGGER IF NOT EXISTS memory_version_old AFTER UPDATE OF superseded_by ON memories
-WHEN NEW.superseded_by IS NOT NULL BEGIN
+WHEN NEW.superseded_by IS NOT NULL AND instr(',' || NEW.tags || ',', ',tidied,') = 0 BEGIN
     DELETE FROM memory_version WHERE id = NEW.id;
 END;
 ";
@@ -515,6 +516,8 @@ struct Place {
     /// The pin's own name, to find it again if its key is gone.
     name: String,
     held: String,
+    /// Its path has a word of the memory: `apps/web`, "the web app".
+    meant: bool,
 }
 
 /// The places the versions in `text` are pinned in the project at `root`.
@@ -574,17 +577,29 @@ fn find(text: &str, root: &Path) -> Vec<Place> {
             prefer(&|(f, _)| is_ci(f));
         }
         // Two files that disagree: which one is meant is not clear.
-        let other =
-            |p: &Pin| !same(&c.said, &p.version) && !(p.floor && numbers(&p.version) < numbers(&c.said));
-        if at.iter().any(|(_, p)| other(p)) {
+        let other = |f: &str, p: &Pin| {
+            // By its exact version it was found alone: is it, in its file?
+            let split = || {
+                let all = read(root, f, &|name, _| name == p.name).map_or(vec![], |r| r.pins);
+                all.iter().any(|x| x.key == p.key && x.split)
+            };
+            p.split
+                || !same(&c.said, &p.version) && !(p.floor && numbers(&p.version) < numbers(&c.said))
+                || !c.near.is_empty() && split()
+        };
+        if at.iter().any(|(f, p)| other(f, p)) {
             continue;
         }
         at.retain(|(_, p)| states(&p.version, &c.said));
         if at.len() > MAX_PLACES {
             continue;
         }
+        let meant = |f: &str| {
+            let mut parts = f.split(['/', '-', '_', '.']).map(str::to_lowercase);
+            parts.any(|d| d.len() > 1 && d != name && !BETWEEN.contains(&&*d) && c.has(&d))
+        };
         // The one a mark will name first: `react`, not `react-dom`.
-        at.sort_by_key(|(_, p)| canon(squash(leaf(&p.name).0)) != name);
+        at.sort_by_key(|(f, p)| (!meant(f), canon(squash(leaf(&p.name).0)) != name));
         out.extend(at.into_iter().map(|(f, p)| Place {
             n,
             said: c.said.clone(),
@@ -593,6 +608,7 @@ fn find(text: &str, root: &Path) -> Vec<Place> {
             key: p.key.clone(),
             name: p.name.clone(),
             held: p.version.clone(),
+            meant: meant(f),
         }));
     }
     // A long name could say anything.
@@ -696,7 +712,12 @@ fn changed(conn: &Connection, of: &[Memory], mut left: Limits) -> HashMap<i64, V
         let Some(then) = then else { continue };
         for (id, _, m) in moved.iter().filter(|(_, c, m)| m.since(c, &then)) {
             let (file, was) = (shown(m.file), &m.was.held);
-            let line = format!("{} in {file} is now {}, was {was}; check the file", m.label, m.now);
+            let more = match m.more {
+                0 => String::new(),
+                1 => " and 1 more file".into(),
+                n => format!(" and {n} more files"),
+            };
+            let line = format!("{} in {file}{more} is now {}, was {was}; check the file", m.label, m.now);
             let v = out.entry(*id).or_default();
             if !v.contains(&line) {
                 v.push(line);
@@ -714,6 +735,8 @@ struct Moved<'a> {
     file: &'a str,
     label: String,
     now: String,
+    /// In how many other files that the memory may mean as well.
+    more: usize,
 }
 
 impl Moved<'_> {
@@ -725,7 +748,7 @@ impl Moved<'_> {
         let was = pins(self.was.file.as_str()).iter().find(|p| p.key == self.was.key);
         // The place it is in now had another version already then.
         let apart = |p: &Pin| p.name == self.was.name && !same(&self.was.said, &p.version);
-        was.is_some_and(|p| p.version != self.now)
+        was.is_some_and(|p| !p.split && p.version != self.now)
             && (self.file == self.was.file || !pins(self.file).iter().any(apart))
     }
 }
@@ -761,7 +784,9 @@ impl Now {
     fn pin(&self, p: &Place) -> Option<&Pin> {
         let pins = &self.files.get(&p.file)?.pins;
         let mut named = pins.iter().filter(|x| x.name == p.name && alike(&x.key, &p.key));
-        pins.iter().find(|x| x.key == p.key).or_else(|| named.next().filter(|_| named.next().is_none()))
+        pins.iter()
+            .find(|x| x.key == p.key && !x.split)
+            .or_else(|| named.next().filter(|_| named.next().is_none()))
     }
 
     /// The version all of `places` now have instead of the one the memory
@@ -801,12 +826,15 @@ impl Now {
             }
             new.truncate(both);
         }
+        let more: BTreeSet<&str> =
+            found.iter().filter(|(p, f, _)| p.meant == was.meant && *f != file).map(|(_, f, _)| *f).collect();
         // If most of the places are gone, something else happened.
         (2 * read > places.len()).then(|| Moved {
             was,
             file,
             label: label(&first.key, &first.name),
             now: new.join("."),
+            more: more.len(),
         })
     }
 }

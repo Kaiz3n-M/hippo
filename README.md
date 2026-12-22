@@ -416,9 +416,9 @@ as CPU mode would. Settings, privacy and cost:
 - **Outdated memories are caught only through the code or the version they name.** A memory
   that names a file, script, tool or identifier is marked when that changes
   (100% precision, 78–94% recall on our [staleness benchmark](docs/how-it-works.md#memories-that-name-code)).
-  A changed version was marked in 57% of cases on 20 public repositories, and
-  4% of the marks pointed at the wrong file
-  ([measurements](docs/how-it-works.md#versions-that-change)).
+  A changed version was marked in 57% of cases on 20 public repositories.
+  About 95% of the warnings were right; the wrong ones name another file
+  ([measurements and limits](docs/how-it-works.md#versions-that-change)).
   "The API listens on port 8000" after the port moved is not marked, and neither are
   memories saved by earlier versions or outside a git repository. Checking out a branch that
   lacks a file can mark a memory saved on another branch.
