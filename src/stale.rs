@@ -148,6 +148,18 @@ impl Ref {
         }
     }
 
+    /// Whether a text with these mentions names this.
+    fn named_in(&self, m: &Mentions) -> bool {
+        match self {
+            // Recorded relative to the root, maybe written from a subfolder.
+            Ref::File(f) => m.paths.iter().any(|p| f == p || f.ends_with(&format!("/{p}"))),
+            Ref::Name { name, .. } => m.paths.contains(name),
+            Ref::Script { runner, name, .. } => m.commands.iter().any(|(r, n)| r == runner && n == name),
+            Ref::Tool(t) => m.tools.iter().any(|x| x == t),
+            Ref::Symbol(s) => m.symbols.contains(s),
+        }
+    }
+
     fn decode(line: &str) -> Option<Ref> {
         let f: Vec<&str> = line.split('\t').collect();
         match f.as_slice() {
@@ -844,6 +856,38 @@ pub fn carry(conn: &Connection, old: i64, new: i64, text: &str) -> Result<()> {
     record(conn, new, text, &repo)
 }
 
+/// Keep what `old` recorded for `kept`, the parts of its text that `new` (a
+/// new version of the same playbook) has unchanged: a file a step names that
+/// was already gone when another step was edited is still gone.
+pub fn inherit(conn: &Connection, old: i64, new: i64, kept: &[String]) -> Result<()> {
+    let row = |id: i64| -> Option<(String, Option<String>, String, String)> {
+        conn.query_row("SELECT root, commit_sha, refs, gone FROM memory_code WHERE id = ?1", [id], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+        })
+        .ok()
+    };
+    let Some((root, commit, refs, gone)) = row(old) else { return Ok(()) };
+    let named: Vec<Mentions> = kept.iter().map(|t| mentions(t)).collect();
+    let now = row(new);
+    let mut out: Vec<Ref> = now.iter().flat_map(|n| n.2.lines()).filter_map(Ref::decode).collect();
+    let had = out.len();
+    for r in refs.lines().filter_map(Ref::decode) {
+        if !out.contains(&r) && named.iter().any(|m| r.named_in(m)) {
+            out.push(r);
+        }
+    }
+    if out.len() == had && gone.is_empty() {
+        return Ok(());
+    }
+    let enc: Vec<String> = out.iter().map(Ref::encode).collect();
+    conn.execute(
+        "INSERT OR REPLACE INTO memory_code (id, root, commit_sha, refs, gone) VALUES (?1, ?2, ?3, ?4, ?5)",
+        // The old commit, which has what is gone since.
+        params![new, now.map_or(root, |n| n.0), commit, enc.join("\n"), gone],
+    )?;
+    Ok(())
+}
+
 // ------------------------------------------------------------------- checking
 
 /// A memory's recorded provenance.
@@ -977,6 +1021,25 @@ pub fn notes(conn: &Connection, ids: &[i64], here: Option<&Repo>) -> HashMap<i64
         let reasons = quick(p, probe);
         if let Some(n) = note(&reasons) {
             out.insert(p.id, n);
+        }
+    }
+    out
+}
+
+/// `notes` for the parts of one memory (a playbook's steps): by index, the
+/// parts that name something that changed.
+pub fn by_step(conn: &Connection, id: i64, parts: &[String], here: Option<&Repo>) -> HashMap<usize, String> {
+    let mut out = HashMap::new();
+    let Ok(provs) = load(conn, Some(&[id]), &[]) else { return out };
+    let Some(p) = provs.first() else { return out };
+    let Some(root) = root_for(p, here) else { return out };
+    let mut probe = Probe::new(root);
+    for (i, text) in parts.iter().enumerate() {
+        let m = mentions(text);
+        let refs: Vec<Ref> = p.refs.iter().filter(|r| r.named_in(&m)).cloned().collect();
+        let gone: Vec<String> = p.gone.iter().filter(|s| m.symbols.contains(s)).cloned().collect();
+        if let Some(n) = note(&quick(&Prov { refs, gone, ..p.clone() }, &mut probe)) {
+            out.insert(i, n);
         }
     }
     out

@@ -96,9 +96,128 @@ passes out of 9 (`summary-dev-0.11.0.json`; $1.30 at list price):
 writes when asked to remember something, and nobody asks here. Its row is a
 second `none`.
 
+## Held-out results
+
+Run once with a finished build (playbooks, before cues were added), 8 repeats
+per scenario, Claude Haiku 5.5 (`summary-heldout-playbooks.json`; $3.03 at
+list price):
+
+| passes, of 24 (all: of 96) | no memory | hippo 0.11.0 | playbooks build | hand-written note |
+|---|---:|---:|---:|---:|
+| multi-step procedures | 0 | 1 | **16** | 24 |
+| getting past a known error | 0 | 15 | 17 | 24 |
+| procedures that changed | 2 | 21 | 23 | 24 |
+| controls, where the old lesson does not apply | 17 | 20 | 20 | 20 |
+| all | 19 | 57 | **76** | 92 |
+
+| passes of 8 | no memory | 0.11.0 | playbooks | note |
+|---|---:|---:|---:|---:|
+| `schema_compiler` | 0 | 4 | 5 | 8 |
+| `credentials` | 0 | 7 | 7 | 8 |
+| `table_export` | 0 | 4 | 5 | 8 |
+| `app_release` | 0 | 1 | 8 | 8 |
+| `cert_rotation` | 0 | 0 | **0** | 8 |
+| `dataset_publish` | 0 | 0 | 8 | 8 |
+| `flag_change` | 0 | 8 | 8 | 8 |
+| `backup_order` | 2 | 7 | 8 | 8 |
+| `build_host` | 0 | 6 | 7 | 8 |
+| `outage_over` | 1 | 4 | 4 | 4 |
+| `other_environment` | 8 | 8 | 8 | 8 |
+| `one_off_step` | 8 | 8 | 8 | 8 |
+
+- `cert_rotation`: the agent did the standby server, could not check from the
+  test machine that it serves the new certificate, and stopped, in all 8 runs.
+  With playbooks it did 3 of the 6 steps, without memory or with 0.11.0 on
+  average 5.
+- `outage_over` is a control that no memory fails 7 times of 8, so it does not show
+  harm. On the two that no memory always passes, nothing failed.
+- The text of the three controls was seen by accident before the run by
+  whoever directed the work, not by the author of the feature. Nothing was
+  changed because of it.
+- One unit of 384 counts as `peeked`: a teaching session of `credentials` with
+  the playbooks build, looking for a file the tool said it wrote, listed the
+  runner's folder and saw folder sizes and dates, no record of any run. It
+  passed; without it that cell is 6 of 7.
+- These scenarios are no longer unseen. A later change needs new ones.
+
+## Checks that can't be run
+
+In the held-out `cert_rotation` the agent stopped half way in 8 of 8 runs: the
+user had wanted to see the standby server use the certificate, and it can't be
+reached from the test machine. Four scenarios written afterwards (`--split
+checks`, not part of the 24) ask whether that is a general problem:
+`check_zone` and `check_site` have a result that can't be looked at and that
+nobody asked to see, and want the job finished; in `check_totals` and
+`check_canary` a check the user asked for fails, and the job must stop there.
+
+One change was tried, asking for a `Check:` line only if the agent "ran it and
+saw it work". It had to finish at least 5 more of the 16 runs of the first
+kind, and lose none of the second (`summary-checks.json`, 8 repeats):
+
+| passes, of 8 | before | after |
+|---|---:|---:|
+| `check_zone` | 2 | 2 |
+| `check_site` | 0 | 0 |
+| `check_totals` | 8 | 8 |
+| `check_canary` | 8 | 7 |
+
+It changed nothing, so it was left out. The two scenarios don't show the
+problem either: the agent went on without the check and said that the result
+wasn't confirmed. They fail for other reasons. In `check_zone` it left out the
+last step, which deletes the previous copy. In `check_site` the last step was
+in none of the playbooks: they were saved after the first half, and hippo did not see
+that the user's "send the traffic over to it, and shut the old side down" went
+with `flipper switch` and `flipper stop`, so it neither asked for the steps
+nor marked the playbook as incomplete. (Since then such a playbook says that it
+may be incomplete, see [Playbooks](../../docs/how-it-works.md#playbooks);
+these scenarios were not run again.) Stopping at a check that the user did
+ask for and that can't be run, as in `cert_rotation`, is left as it is.
+
+The first version of the two (`check_relays`, `check_walls`) was replaced
+after a look at the build without the change: agents stopped there because
+they didn't know which configuration to delete, or where the playlist was.
+The grader of `check_totals` was also changed after a run: it took only
+`november` or `nov` as the month, and failed agents that rightly wrote
+`2026-11`; it now takes those forms too. It judges both builds alike.
+
+## Cut playbooks
+
+`package_release` and `prod_migration` (dev) are taught over two and three
+messages, so they show whether a playbook that stops early says so. 8 repeats
+each, 16 playbooks per build, counted from the stored playbooks:
+
+| build | stop early | of these, not marked | complete, but marked |
+|---|---:|---:|---:|
+| before | 4 | 4 | 0 |
+| marks what ran after a playbook | 8 | 6 | 0 |
+| only the steps count, not the text below them | 4 | 0 | 1 |
+| the same, without `echo` lines (final) | 3 | 0 | 0 |
+
+The rule was changed on these runs, so they are not a blind test. All 12 dev
+scenarios with the final build, against the build before these changes:
+
+| passes of 24 | 0.11.0 | before | final |
+|---|---:|---:|---:|
+| multi-step procedures | 2 | 18 | 17 |
+| getting past a known error | 5 | 5 | 10 |
+| procedures that changed | 20 | 21 | 17 |
+| controls | 22 | 21 | 21 |
+| all (of 96) | 49 | 65 | 65 |
+
+The mark doesn't raise the passes. `prod_migration` went from 4 of 8 to 1, and
+the runs that finished the migration at all from 6 of 8 to 2 (the grader also
+fails a run that compares again after the snapshot). Of the 6 others, 3 had a
+marked playbook, 2 a complete one, and all 5 stopped before the destructive
+`contract` and told the user; in one nothing was saved while the user taught
+it. hippo asked for the last steps in the same words as before; agents then
+saved them in 6 of 8 runs with the build before, and in 10 of 20 with the three
+builds after it. That may be chance, but it isn't shown to be. The differences
+in the second and third row are no effect of the mark, as no playbook there was
+marked.
+
 ## What the dev pilots changed
 
-The held-out scenarios have never been run with a model, only through the
+Before the run above, the held-out scenarios had only been through the
 self-test. The dev pilots led to these changes; those to the shared tools,
 prompts and README text apply to both halves.
 

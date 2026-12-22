@@ -488,10 +488,12 @@ fn replaced_by(engine: &Engine, ns: &str, key: &str) -> Result<Option<i64>> {
 
 /// Live, lasting memories of `ns` not from a manifest, newer than `after`.
 fn user_memories(engine: &Engine, ns: &str, after: i64) -> Result<Vec<(i64, String)>> {
-    let mut s = engine.conn().prepare(
+    let mut s = engine.conn().prepare(&format!(
         "SELECT id, text FROM memories WHERE id > ?1 AND namespace = ?2 AND superseded_by IS NULL
-           AND (source IS NULL OR source != ?3) AND expires_at IS NULL ORDER BY id",
-    )?;
+           AND (source IS NULL OR source != ?3) AND expires_at IS NULL AND NOT {} ORDER BY id",
+        // `pnpm publish` in a release's steps says nothing about the choice of tool.
+        crate::playbook::SQL
+    ))?;
     let rows = s.query_map(params![after, ns, SOURCE], |r| Ok((r.get(0)?, r.get(1)?)))?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }

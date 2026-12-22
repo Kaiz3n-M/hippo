@@ -22,8 +22,10 @@ with identical results.
 - [Questions that name a category, not the tool](#questions-that-name-a-category-not-the-tool)
 - [Facts that changed](#facts-that-changed)
 - [Coding-agent outcomes](#coding-agent-outcomes)
+- [Doing multi-step work again](#doing-multi-step-work-again)
 - [Model mode](#model-mode)
 - [Other rerankers](#other-rerankers)
+- [Cues](#cues)
 - [Latency](#latency)
 - [Tokens](#tokens)
 - [Tidy](#tidy)
@@ -1075,6 +1077,49 @@ or memories were loaded, which the runner checks from each call's
 `system/init` event. The whole run, 535 units with the pilot and discarded
 versions, cost about $11 at list prices ($2.7 of it Haiku).
 
+## Doing multi-step work again
+
+`eval/procedural/` asks whether an agent repeats *how something is done*: a
+procedure the user walked it through, the way round an error, a step that
+changed since. The last of two or three Claude Code sessions is graded from
+the commands that ran. 24 scenarios with invented tools, half of them held
+out; Claude Haiku 5.5, 8 repeats per scenario.
+
+The 12 held-out ones were run once, after [playbooks](how-it-works.md#playbooks)
+were finished, against a rule written beforehand: a clear gain on multi-step
+procedures and no more failed controls than 0.11.0 (384 units, $3.03 at list
+price, `eval/procedural/summary-heldout-playbooks.json`):
+
+| passes, of 24 (all: of 96) | no memory | hippo 0.11.0 | playbooks build | hand-written note |
+|---|---:|---:|---:|---:|
+| multi-step procedures | 0 | 1 | **16** | 24 |
+| getting past a known error | 0 | 15 | 17 | 24 |
+| procedures that changed | 2 | 21 | 23 | 24 |
+| controls, where the old lesson does not apply | 17 | 20 | 20 | 20 |
+| all | 19 | 57 | **76** | 92 |
+
+- **The gain on procedures is two scenarios of three**: 8 of 8 on an app
+  release and on publishing a dataset, 0 of 8 on rotating a certificate.
+- **Why the certificate failed.** The user had asked to see the standby server
+  use the new certificate before going on. In all 8 runs the agent installed
+  it there, could not reach the server from the test machine to check, and
+  stopped, naming the steps that were left. Careful, but unfinished: it did
+  three of the six steps, where the agent without memory did five of them on average.
+  Four scenarios added later did not show it as a general habit, and the one
+  change tried did not help ([checks](../eval/procedural/README.md#checks-that-cant-be-run)).
+- **All four failed controls are one scenario** (`outage_over`: a workaround for an outage
+  that has ended), which 0.11.0 and the hand-written note fail as often.
+- **What this is not.** Three scenarios per kind, written by us, one small
+  model, repeats of the same scenario: a difference of one or two passes is
+  noise, so only the procedures row and the total show an improvement.
+- **Not entirely blind.** The text of the three held-out controls was seen by
+  accident before the run by whoever directed the work, not by the author of
+  the feature; nothing was changed because of it.
+- **The build** is the one with playbooks and without [cues](#cues), which were
+  added afterwards. The held-out scenarios were not run again.
+
+Details and how to run it: [`eval/procedural`](../eval/procedural/README.md).
+
 ## Model mode
 
 [Model mode](how-it-works.md#model-mode-opt-in) is opt-in: CPU mode stays the
@@ -1315,6 +1360,64 @@ for 9 lost and would need a DeBERTa encoder in Rust. `cargo test --release
 rerank_latency -- --ignored` times a reranker on given questions
 (`HIPPO_RR_MODEL`, `HIPPO_RR_PAIRS`), and candidate dumps now carry the
 text the reranker reads, so other models can be tried the same way.
+
+## Cues
+
+[Cues](how-it-works.md#cues) are the other ways a memory may be asked for,
+written by the agent that saves it. Claude Haiku 5.5 saved each of the 482
+memories of our sets in its own `claude -p` session, seeing only the fact
+and hippo's tool descriptions (`eval/cues.py`, $0.26 at list price). To
+repeat: `HIPPO_BENCH_CUES=eval/cues.json hippo bench <dataset>`.
+
+Counts are of what `recall` returns with the shipped defaults: the answer
+among the first three, and `no memory`. "No shared word": answerable
+questions of any kind with no content word in common with the answer (the
+word test of `eval/build_dataset.py`).
+
+**Held out, run once**, without → with cues:
+
+| | answered | no shared word | off-topic silent | near-miss silent |
+|---|---:|---:|---:|---:|
+| our dataset, held-out half | 110 → 118 of 132 | 20 → 28 of 39 | 14 → 14 of 15 | 19 → 19 of 37 |
+| `heldout_dataset.json` | 93 → 106 of 135 | 30 → 43 of 71 | 35 → 35 of 35 | 19 → 18 of 35 |
+| `fresh/test.json` | 37 → 38 of 39 | 1 → 2 of 3 | 6 → 6 of 6 | 13 → 12 of 21 |
+| all | 240 → **262** of 306 | 51 → **73** of 113 | 55 → 55 of 56 | 51 → 49 of 93 |
+
+22 questions gained, none lost (one-sided exact McNemar test, p < 0.001).
+
+**Designs compared** on the tuning half of our dataset and
+`dev_dataset.json`, with cues from an earlier wording of the field:
+
+| cues used by | answered (of 283) | no shared word (of 111) | off-topic silent (of 40) | near-miss silent (of 61) |
+|---|---:|---:|---:|---:|
+| nothing (0.11.0) | 242 | 70 | 39 | 36 |
+| first stage: words | 246 | 74 | 39 | 35 |
+| first stage: words, and in the memory's vector | 246 | 74 | 39 | 35 |
+| first stage: words, and a vector per cue | 248 | 76 | 39 | 35 |
+| the last, + reranker reads memory and cues together | 255 | 83 | 39 | 33 |
+| … the better of that and the memory alone | 258 | 86 | 38 | 33 |
+| … the better of the memory and each cue alone | 259 | 87 | 37 | 33 |
+| … the same, cue scores 2 lower | 255 | 83 | 39 | 34 |
+| … the better of the memory and all its cues as one text | 259 | 87 | 39 | 33 |
+| words, + the better of the memory and all its cues as one text | 256 | 84 | 39 | 33 |
+| **the last, but not for questions that ask for an attribute** (shipped) | 256 | 84 | 39 | 34 |
+
+Each cue scored alone let two off-topic questions through on a vague cue;
+read together, one vague cue counts for little. A vector per cue found three
+more answers but needs vectors stored beside each memory's own, so it was
+left out. A second set of cues, from another wording of the field, gave 254
+answered and the same silence for the shipped design.
+
+**Cost.** The reranker reads a second, short text for each candidate that
+has cues: on the tuning half, where every memory has them, recall p50 went
+from 54–70 ms to 88–110 ms (three interleaved runs on a loaded machine;
+without cues it is about 34 ms on a quiet one).
+
+**Limits.** The sets are small and synthetic, and one model wrote the cues.
+Two more near misses are answered. Memories saved from the CLI without
+`--cue`, by automatic capture, from manifests or by earlier versions have no
+cues and gain nothing. LongMemEval and LoCoMo have none either, so their
+figures don't change.
 
 ## Latency
 

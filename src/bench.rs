@@ -32,6 +32,9 @@ struct DMemory {
     /// Unix seconds, when the dataset has real dates (LongMemEval).
     #[serde(default)]
     created_at: Option<i64>,
+    /// How it may be asked for, as an agent saving it would say (see `cues`).
+    #[serde(default)]
+    cues: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -526,8 +529,17 @@ pub fn run(
 ) -> Result<()> {
     // Model mode (stage `recall`) is measured beside the CPU numbers.
     let llm = llm.filter(|c| c.uses(crate::model::Stage::Recall));
-    let data: Dataset =
+    let mut data: Dataset =
         serde_json::from_str(&std::fs::read_to_string(path).with_context(|| format!("reading {path}"))?)?;
+
+    // HIPPO_BENCH_CUES=<file>: cues by memory text ({text: [cue, ...]}), such
+    // as eval/cues.json.
+    if let Some(f) = std::env::var_os("HIPPO_BENCH_CUES") {
+        let cues: HashMap<String, Vec<String>> = serde_json::from_str(&std::fs::read_to_string(f)?)?;
+        for m in &mut data.memories {
+            m.cues = cues.get(&m.text).cloned().unwrap_or_default();
+        }
+    }
 
     let t0 = Instant::now();
     let mut ids: HashMap<String, i64> = HashMap::new();
@@ -553,10 +565,13 @@ pub fn run(
                 expiry: Expiry::never(),
             })
             .collect();
+        let mut cues = Vec::new();
         for (m, o) in chunk.iter().zip(engine.remember_many(&news)?) {
             ids.insert(m.id.clone(), o.id);
             texts.insert(o.id, m.text.clone());
+            cues.push((o.id, m.cues.clone()));
         }
+        engine.set_cues(&cues)?;
     }
     let ingest = t0.elapsed();
     if let Some(c) = cache.filter(|c| !std::path::Path::new(c).exists()) {
@@ -724,14 +739,16 @@ pub fn run(
         let text = render_hits(&hits, budget, &Default::default());
         hits.truncate(shown_count(&hits, budget, &text));
         if std::env::var_os("HIPPO_BENCH_PERQ").is_some() {
-            // Dev aid: one line per question, to compare runs question by question.
+            // Dev aid: one line per question, to compare runs question by
+            // question: silent, delivered, delivered in the first three.
             let got = pq.expected.iter().any(|e| hits.iter().any(|h| h.memory.id == *e));
             println!(
-                "PERQ\t{}\t{}\t{}\t{}\t{}",
+                "PERQ\t{}\t{}\t{}\t{}\t{}\t{}",
                 q.id.as_deref().unwrap_or(""),
                 q.kind,
                 u8::from(hits.is_empty()),
                 u8::from(got),
+                u8::from(pq.expected.iter().any(|e| hits.iter().take(3).any(|h| h.memory.id == *e))),
                 q.q
             );
         }

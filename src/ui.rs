@@ -6,6 +6,7 @@
 
 use crate::engine::{Engine, Memory, Scorer, TidyGroup, first_stage, score_as};
 use crate::mcp::{GLOBAL, date};
+use crate::playbook;
 use crate::secrets;
 use crate::stale;
 use crate::team;
@@ -146,6 +147,11 @@ async fn list(State(app): State<App>, Query(q): Query<ListQ>) -> Response {
                 v.iter()
                     .map(|m| {
                         let mut j = mem_json(m, &q.ns);
+                        if let Ok(c) = e.cues_of(m.id)
+                            && !c.is_empty()
+                        {
+                            j["cues"] = json!(c);
+                        }
                         j["shared"] = json!(shared.contains(&m.id));
                         if let Some(x) = expiries.get(&m.id) {
                             j["expires"] = json!(crate::mcp::expiry_note(x));
@@ -226,6 +232,11 @@ async fn search(State(app): State<App>, Query(q): Query<SearchQ>) -> Response {
         Ok(c) => c,
         Err(err) => return fail(err),
     };
+    // The playbook the agent would get, before the notes.
+    let books = match e.playbooks(&scope, &crate::hook::playbook_queries(&q.q)) {
+        Ok(b) => b,
+        Err(err) => return fail(err),
+    };
     let (p, scorer) = (e.params, e.scorer());
     cands.sort_by(|a, b| score_as(&p, scorer, b).total_cmp(&score_as(&p, scorer, a)));
     let mut all: Vec<(Memory, String)> = Vec::new();
@@ -248,8 +259,13 @@ async fn search(State(app): State<App>, Query(q): Query<SearchQ>) -> Response {
             Some(v)
         })
         .collect();
-    let returned: Vec<Value> =
-        hits.iter().filter_map(|h| find(h.memory.id).map(|(m, ns)| mem_json(m, ns))).collect();
+    let returned: Vec<Value> = books
+        .iter()
+        .take(1)
+        .map(|b| b.memory.id)
+        .chain(hits.iter().map(|h| h.memory.id))
+        .filter_map(|id| find(id).map(|(m, ns)| mem_json(m, ns)))
+        .collect();
     let note = match scorer {
         Scorer::Rerank => "reranked score; returned when the best clears the threshold",
         Scorer::Hybrid => "hybrid score",
@@ -285,7 +301,7 @@ struct EditB {
     text: String,
 }
 
-/// An edit is a new memory that replaces the old one, keeping key and tags.
+/// An edit is a new memory that replaces the old one, keeping key, tags and cues.
 async fn edit(State(app): State<App>, Json(b): Json<EditB>) -> Response {
     let mut e = app.engine.lock().unwrap();
     let old = match e.list(&b.ns, usize::MAX, None) {
@@ -295,13 +311,33 @@ async fn edit(State(app): State<App>, Json(b): Json<EditB>) -> Response {
     let Some(old) = old else { return (StatusCode::NOT_FOUND, "no such memory").into_response() };
     // An edit keeps when the memory expires.
     let expiry = e.expiry_of(b.id).unwrap_or_default();
-    let r = e.remember_until(&b.ns, &b.text, old.key.as_deref(), &old.tags, Some(b.id), &expiry);
+    let book = match playbook::handles(&e, &b.ns, &b.text, None, Some(b.id)) {
+        Ok(h) => h,
+        Err(err) => return fail(err),
+    };
+    // A playbook passes the checks `remember` makes, and what is known of it
+    // stays: the steps it lacks, whose it is.
+    let r = if book {
+        playbook::save(&mut e, &b.ns, &b.text, old.key.as_deref(), &old.tags, Some(b.id), &expiry, None)
+            .map(|s| s.outcome)
+    } else {
+        e.remember_until(&b.ns, &b.text, old.key.as_deref(), &old.tags, Some(b.id), &expiry)
+    };
     if let Ok(o) = &r
         && o.duplicate_of.is_none()
         && e.code.as_ref().is_none_or(|r| r.ns != b.ns)
     {
         // The edit belongs to the code the old memory was saved from.
         let _ = stale::carry(e.conn(), b.id, o.id, &b.text);
+        if let Some(p) = e.get(o.id).filter(|_| book).and_then(|m| playbook::parse(&m.text)) {
+            playbook::keep_marks(e.conn(), &old, o.id, &p);
+        }
+    }
+    if let Ok(o) = &r
+        && o.duplicate_of.is_none()
+    {
+        let cues = e.cues_of(b.id).unwrap_or_default();
+        let _ = e.set_cues(&[(o.id, o.cues(cues))]);
     }
     // An edit of a shared memory is shared too.
     team_sync(&mut e, &b.ns);
@@ -417,5 +453,43 @@ async fn still_true(State(app): State<App>, Json(b): Json<KeepB>) -> Response {
         Ok(true) => Json(json!({"ok": true})).into_response(),
         Ok(false) => (StatusCode::NOT_FOUND, "no such memory, or its repository is gone").into_response(),
         Err(err) => fail(err),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn an_edited_playbook_is_checked_and_stays_unfinished() {
+        let app =
+            App { engine: Arc::new(Mutex::new(Engine::in_memory(None).unwrap())), token: Arc::default() };
+        let text = "Playbook: ship beta\nWhen: ship the beta\n1. `relctl hold beta`\n2. `relctl bump X`";
+        let id = {
+            let mut e = app.engine.lock().unwrap();
+            let id = playbook::save(&mut e, "p", text, None, &[], None, &Default::default(), None)
+                .unwrap()
+                .outcome
+                .id;
+            let steps = ["relctl publish 2", "relctl tag 2"].map(str::to_string);
+            playbook::set_went_on(e.conn(), id, &steps, true).unwrap();
+            e.set_cues(&[(id, vec!["out to testers".into()])]).unwrap();
+            id
+        };
+        let change = async |id: i64, text: String| {
+            let r = edit(State(app.clone()), Json(EditB { id, ns: "p".into(), text })).await;
+            let e = app.engine.lock().unwrap();
+            let m = e.live_playbooks("p").unwrap().remove(0);
+            (r.status(), m.id, playbook::went_on(e.conn(), m.id), e.cues_of(m.id).unwrap())
+        };
+        for bad in ["Playbook: ship beta, ask Ann", "We ship on Fridays", "Playbook: x\nWhen: ship\n1. `a b`"]
+        {
+            let (status, live, ..) = change(id, bad.into()).await;
+            assert_eq!((status, live), (StatusCode::BAD_REQUEST, id), "{bad}");
+        }
+        let (status, id, left, cues) = change(id, text.replace("the beta", "the beta build")).await;
+        assert_eq!((status, left.len(), cues.len()), (StatusCode::OK, 2, 1));
+        let (_, _, left, _) = change(id, format!("{text}\n3. `relctl publish X`")).await;
+        assert_eq!(left, ["relctl tag 2"]);
     }
 }

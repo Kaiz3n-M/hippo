@@ -120,6 +120,14 @@ models that score text and never generate any: a static embedding model and a
   durable; before compaction, the summary keeps what is not yet saved. No
   extra model calls by hippo
   ([details](docs/agents.md#save-nudges)).
+- *Procedures are kept whole.* When you walk the agent through a release or a
+  migration, over one turn or several, hippo asks it (Claude Code) to save a
+  playbook: when to use it, the exact commands in order, how to check it
+  worked. If steps you gave later never got in, the playbook says it is
+  incomplete. "How do we ship this?" brings back every step, and one step can
+  be corrected without touching the others. Search finds it reliably by its
+  own words and often misses other wording, so the brief also lists the names
+  ([details](docs/how-it-works.md#playbooks)).
 - *At session start*, it adds a short brief: standing instructions,
   conventions and preferences first, then recent facts, with room kept for
   what holds in every project. It opens with the project's stack as read
@@ -131,7 +139,7 @@ models that score text and never generate any: a static embedding model and a
 
 | tool | what it does |
 |---|---|
-| `remember(text, key?, scope?, shared?, …)` | store a fact in this project, or with `scope: "global"` in your personal memory; `shared: true` also shares it with the team |
+| `remember(text, key?, scope?, shared?, cues?, …)` | store a fact in this project, or with `scope: "global"` in your personal memory; `shared: true` also shares it with the team |
 | `recall(query, k?, budget?, …)` | the relevant memories from this project and your personal memory, or `no memory` |
 | `forget(id \| key)` | delete a memory, or a key with its history |
 | `list(limit?, key_prefix?)` | most recent memories |
@@ -372,7 +380,11 @@ as CPU mode would. Settings, privacy and cost:
   threshold only 51% of such questions in our dataset get their answer in the
   top 3 (77% with the threshold turned off; 43% on the half not looked at
   while tuning), because they look like unrelated questions. Lower
-  `HIPPO_THRESHOLD` if recall matters more to you than silence.
+  `HIPPO_THRESHOLD` if recall matters more to you than silence. Memories
+  saved with [cues](docs/how-it-works.md#cues), which agents are asked to
+  give, are found more often: on held-out questions that share no content
+  word with the answer, 65% instead of 45%. Memories hippo captures itself,
+  and those saved by earlier versions, have none.
 - **Category questions often miss.** A built-in glossary of about 3,300
   developer tools lets "which package manager should I use?" find "User
   prefers pnpm", but on a held-out set only 38% of such questions got their

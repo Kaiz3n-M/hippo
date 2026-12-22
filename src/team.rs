@@ -17,7 +17,8 @@
 //!   and marks the old one `superseded_by`, forgetting one turns its line
 //!   into `{"id":…,"deleted":true}`. Ends only move one way (live, then
 //!   superseded, then deleted), so when a merge keeps two versions of a line
-//!   the later stage wins, whatever the order;
+//!   the later stage wins, whatever the order. The one thing a line can
+//!   still get is cues, once, if it was shared without any;
 //! - `.hippo/.gitattributes` asks git for a union merge of the file, so
 //!   concurrent appends never conflict. A conflict left in the file anyway
 //!   (some hosts ignore merge drivers) is read with both sides kept, and the
@@ -36,6 +37,7 @@
 
 use crate::engine::{Engine, Memory};
 use crate::mcp::GLOBAL;
+use crate::playbook;
 use anyhow::{Context, Result, bail};
 use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
@@ -92,6 +94,15 @@ pub struct Entry {
     pub superseded_by: Option<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub deleted: bool,
+    /// How it may be asked for (see `cues`); after the other fields, where a
+    /// version of hippo that does not know them writes them too.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cues: Vec<String>,
+    /// A playbook with its line breaks. `text` has it on one line: hippo
+    /// 0.11 writes every text back that way, and keeps fields it does not
+    /// know. Only read if it says the same as `text`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub form: Option<String>,
     /// Fields from newer versions of hippo, kept as they are.
     #[serde(flatten)]
     pub extra: BTreeMap<String, serde_json::Value>,
@@ -128,9 +139,26 @@ impl Entry {
             key: m.key.as_deref().map(normalise).filter(|k| !k.is_empty()),
             tags: tags(&m.tags),
             text: Some(normalise(&m.text)),
+            form: Some(m.text.trim().to_string()).filter(|t| playbook::is_memory(m) && t.contains('\n')),
             ..Default::default()
         }
     }
+
+    /// The text to store: a playbook in its form, as far as it can be told
+    /// from one line when the file has no more.
+    fn full_text(&self) -> String {
+        let text = self.text.as_deref().unwrap_or_default();
+        match (&self.form, playbook::parse(text)) {
+            (Some(f), _) => f.clone(),
+            (None, Some(p)) if playbook::is(self.key.as_deref(), text) => p.render(),
+            _ => text.to_string(),
+        }
+    }
+}
+
+/// The cues of memory `id` that may go in the file.
+fn shared_cues(engine: &Engine, id: i64) -> Result<Vec<String>> {
+    Ok(engine.cues_of(id)?.into_iter().filter(|c| secret_reason(c).is_none()).collect())
 }
 
 /// Single spaces, no leading or trailing ones: the same memory is the same bytes.
@@ -329,8 +357,10 @@ pub fn parse(text: &str) -> (BTreeMap<String, Entry>, usize) {
         if e.deleted {
             e = Entry::tombstone(&e.id);
         } else {
-            e.text = e.text.as_deref().map(normalise).filter(|t| !t.is_empty());
             e.key = e.key.as_deref().map(normalise).filter(|k| !k.is_empty());
+            e.text = e.text.as_deref().map(normalise).filter(|t| !t.is_empty());
+            let same = |f: &String| Some(normalise(f)) == e.text && playbook::is(e.key.as_deref(), f);
+            e.form = e.form.take().filter(same);
             e.tags = tags(&e.tags);
             e.superseded_by = e.superseded_by.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
             if e.text.is_none() || e.at.is_none() {
@@ -338,8 +368,10 @@ pub fn parse(text: &str) -> (BTreeMap<String, Entry>, usize) {
                 continue;
             }
         }
+        // Of two alike, the one with cues: they may be added later.
+        let rank = |e: &Entry| (e.stage(), !e.cues.is_empty(), e.line());
         match out.get(&e.id) {
-            Some(old) if (old.stage(), old.line()) >= (e.stage(), e.line()) => {}
+            Some(old) if rank(old) >= rank(&e) => {}
             _ => {
                 out.insert(e.id.clone(), e);
             }
@@ -565,7 +597,8 @@ fn register(engine: &Engine, ns: &str, root: &Path, share_all: Option<bool>) -> 
 fn signature(engine: &Engine, ns: &str, file: &[u8], share_all: bool) -> Result<i64> {
     let mut h = Fnv::new().bytes(file);
     let mut s = engine.conn().prepare_cached(
-        "SELECT t.sid, t.memory_id, t.state, m.id IS NULL, coalesce(m.superseded_by, 0)
+        "SELECT t.sid, t.memory_id, t.state, m.id IS NULL, coalesce(m.superseded_by, 0),
+                coalesce(m.cues, '')
          FROM team_memories t LEFT JOIN memories m ON m.id = t.memory_id
          WHERE t.namespace = ?1 ORDER BY t.sid",
     )?;
@@ -576,7 +609,8 @@ fn signature(engine: &Engine, ns: &str, file: &[u8], share_all: bool) -> Result<
             .int(r.get(1)?)
             .int(r.get(2)?)
             .int(r.get(3)?)
-            .int(r.get(4)?);
+            .int(r.get(4)?)
+            .bytes(r.get::<_, String>(5)?.as_bytes());
     }
     if share_all {
         let (n, max): (i64, i64) = engine.conn().query_row(
@@ -725,12 +759,19 @@ fn export(
                         unmap(engine, ns, &t.sid)?;
                     }
                     if !entries.contains_key(&sid_now) {
-                        entries.insert(sid_now.clone(), Entry::of(&sid_now, &m));
+                        entries.insert(
+                            sid_now.clone(),
+                            Entry { cues: shared_cues(engine, m.id)?, ..Entry::of(&sid_now, &m) },
+                        );
                         report.written.push(m);
                     }
                     set_mapping(engine, ns, &sid_now, t.mid, SYNCED)?;
                 }
-                None => {}
+                None => {
+                    if let Some(e) = entries.get_mut(&t.sid).filter(|e| e.live() && e.cues.is_empty()) {
+                        e.cues = shared_cues(engine, m.id)?;
+                    }
+                }
                 Some(_) if t.state == PENDING => {
                     // Replaced before it was ever written: share nothing.
                     unmap(engine, ns, &t.sid)?;
@@ -784,7 +825,7 @@ fn import(
         mapped(engine, ns)?.into_iter().map(|m| (m.sid.clone(), m)).collect();
     // New memories, oldest first, so a key ends on its latest value.
     for e in entries.values().filter(|e| e.live() && !known.contains_key(&e.id)) {
-        let (text, at) = (e.text.as_deref().unwrap_or_default(), e.at.unwrap_or(0));
+        let (text, at) = (e.full_text(), e.at.unwrap_or(0));
         if let Some(k) = &e.key {
             // A newer value of your own under the same key wins here.
             let newer: bool = engine.conn().query_row(
@@ -799,7 +840,8 @@ fn import(
                 continue;
             }
         }
-        let o = engine.remember(ns, text, e.key.as_deref(), &e.tags, None)?;
+        let o = engine.remember(ns, &text, e.key.as_deref(), &e.tags, None)?;
+        engine.set_cues(&[(o.id, o.cues(e.cues.clone()))])?;
         match o.duplicate_of {
             Some(d) => set_mapping(engine, ns, &e.id, d, SYNCED)?,
             None => {
@@ -807,6 +849,14 @@ fn import(
                 set_mapping(engine, ns, &e.id, o.id, SYNCED)?;
                 report.imported += 1;
             }
+        }
+    }
+    // Cues that a line got since it was read; your own stay.
+    for e in entries.values().filter(|e| e.live() && !e.cues.is_empty()) {
+        if let Some(t) = known.get(&e.id).filter(|t| t.state == SYNCED)
+            && engine.cues_of(t.mid)?.is_empty()
+        {
+            engine.set_cues(&[(t.mid, e.cues.clone())])?;
         }
     }
     // Ends: lines the file has superseded or deleted that are live here.

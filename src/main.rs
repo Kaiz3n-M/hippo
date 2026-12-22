@@ -3,6 +3,7 @@ mod bench;
 mod brief;
 mod capture;
 mod change;
+mod cues;
 mod embed;
 mod engine;
 mod glossary;
@@ -12,8 +13,12 @@ mod inject;
 mod many;
 mod mcp;
 mod model;
+mod newer;
+mod playbook;
+mod playbook_eval;
 mod private;
 mod rerank;
+mod routine;
 mod scan;
 mod secrets;
 mod session;
@@ -120,6 +125,10 @@ enum Cmd {
         /// a date (2026-12-31). Default: never.
         #[arg(long, value_name = "WHEN", conflicts_with = "share")]
         expires: Option<String>,
+        /// Another way you may ask for it later ("what car do I own?"), up to
+        /// four times. Only used to find the memory, never shown as its text.
+        #[arg(long = "cue", value_name = "WORDS")]
+        cues: Vec<String>,
     },
     /// Search memories.
     Recall {
@@ -209,6 +218,24 @@ enum Cmd {
         /// Let facts answer every question (measures the rule in stack::asks).
         #[arg(long)]
         no_gate: bool,
+    },
+    /// Which requests bring back which playbook (eval/playbooks).
+    #[command(hide = true)]
+    PlaybookEval {
+        #[arg(default_value = "eval/playbooks/dev.json")]
+        file: PathBuf,
+        /// The file holds sessions (taught-*.json).
+        #[arg(long)]
+        sessions: bool,
+        /// The file holds playbooks and later notes (conflicts-*.json).
+        #[arg(long)]
+        conflicts: bool,
+        /// Print every miss.
+        #[arg(long)]
+        failures: bool,
+        /// Print the best score of every question, below the threshold too.
+        #[arg(long)]
+        scores: bool,
     },
     /// Check the install: database, models, project detection, agent setup.
     Doctor,
@@ -511,6 +538,8 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
             session::sweep(&home());
             if let Some(id) = &input.session_id {
                 session::touch(&home(), id, &ns, now);
+                // What the prompt hook showed may be gone from the context.
+                session::forget_shown(&home(), id, now);
             }
             if let Some(root) = engine.code.as_ref().map(|r| r.root.clone()) {
                 // What the manifests say (cached by their sizes and times).
@@ -544,7 +573,7 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
             let mut worth = false;
             if rerank_ok {
                 for q in std::iter::once(query).chain(hook::clauses(&input.prompt)) {
-                    if engine.worth_reranking(&scope, &q)? {
+                    if engine.worth_reranking(&scope, &q)? || engine.playbooks_worth_reranking(&scope, &q)? {
                         worth = true;
                         break;
                     }
@@ -560,9 +589,17 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
                 Some(c) => model::recall::filter_hook(&c, &input.prompt, &out).unwrap_or(out),
                 None => out,
             };
-            if let Some(id) = &input.session_id {
-                let mut st = session::load(&home(), id, now);
+            // Added after the model's filter, which reads line by line.
+            let mut out = out;
+            let mut st = input.session_id.as_ref().map(|id| session::load(&home(), id, now));
+            if recall {
+                let mut none = Vec::new();
+                let shown = st.as_mut().map_or(&mut none, |s| &mut s.playbooks);
+                out.push_str(&hook::playbook(&mut engine, &ns, &input.prompt, shown)?);
+            }
+            if let (Some(id), Some(mut st)) = (&input.session_id, st) {
                 session::on_prompt(&mut st, &input.prompt, now);
+                st.transcript.clone_from(&input.transcript_path);
                 (st.ns, st.seen) = (ns.clone(), now);
                 session::save(&home(), id, &st);
             }
@@ -708,6 +745,25 @@ async fn main() -> Result<()> {
         };
         return stack::eval::run(dir, questions, &make, *failures);
     }
+    if let Cmd::PlaybookEval { file, sessions, conflicts, failures, scores } = &cli.cmd {
+        let make = || -> Result<Engine> {
+            let mut e = Engine::in_memory(embedder.clone())?.with_reranker(reranker.clone());
+            e.params.glossary = !cli.no_glossary;
+            if *scores {
+                e.params.tau_rr = f32::MIN;
+                e.params.tau = f32::MIN;
+                e.params.tau_lex = f32::MIN;
+            }
+            Ok(e)
+        };
+        if *conflicts {
+            return playbook_eval::conflicts(file, *failures);
+        }
+        if *sessions {
+            return playbook_eval::sessions(file, &make, *failures);
+        }
+        return playbook_eval::run(file, &make, *failures, *scores);
+    }
     if let Cmd::Bench { dataset, sweep, failures, no_time, dump } = &cli.cmd {
         // HIPPO_BENCH_DB (dev aid): keep the ingested store in this file and reuse it next time.
         let mut engine = match std::env::var_os("HIPPO_BENCH_DB") {
@@ -783,7 +839,7 @@ async fn main() -> Result<()> {
             let service = hippo.serve(rmcp::transport::stdio()).await?;
             service.waiting().await?;
         }
-        Cmd::Remember { text, key, global, replaces, share, expires } => {
+        Cmd::Remember { text, key, global, replaces, share, expires, cues } => {
             let target = if global { mcp::GLOBAL } else { ns.as_str() };
             let shared_root = match (&repo, share) {
                 (_, false) => None,
@@ -795,7 +851,16 @@ async fn main() -> Result<()> {
             };
             // The shell has no agent session: "session" is refused.
             let expiry = engine::Expiry::parse(expires.as_deref().unwrap_or(""), None, engine.clock())?;
-            let o = engine.remember_until(target, &text, key.as_deref(), &[], replaces, &expiry)?;
+            let (o, said) = if playbook::handles(&engine, target, &text, key.as_deref(), replaces)? {
+                let s =
+                    playbook::save(&mut engine, target, &text, key.as_deref(), &[], replaces, &expiry, None)?;
+                (s.outcome, s.note)
+            } else {
+                let o = engine.remember_until(target, &text, key.as_deref(), &[], replaces, &expiry)?;
+                let said = newer::on_saved(&engine, target, &text);
+                (o, said)
+            };
+            engine.set_cues(&[(o.id, o.cues(cues))])?;
             if !o.redacted.is_empty() {
                 println!("redacted {}: the value was not stored", secrets::describe(&o.redacted));
             }
@@ -832,8 +897,11 @@ async fn main() -> Result<()> {
                     }
                 ),
             }
+            if !said.is_empty() {
+                println!("{}", said.trim());
+            }
             for (id, t, s) in o.similar {
-                println!("similar #{id} ({s:.2}): {}", secrets::redact(&t).0);
+                println!("similar #{id} ({s:.2}): {}", secrets::redact(&mcp::brief_text(&t)).0);
             }
         }
         Cmd::Recall { query, k, scores, explain } => {
@@ -861,8 +929,13 @@ async fn main() -> Result<()> {
                 }
                 return Ok(());
             }
+            if let Some(p) = mcp::playbook_by_id(&engine, &scope, &query)? {
+                println!("{p}");
+                return Ok(());
+            }
             let hits = engine.recall(&scope, &query, k)?;
-            if hits.is_empty() {
+            let books = mcp::playbooks(&mut engine, &scope, &query, None)?;
+            if hits.is_empty() && books.is_none() {
                 println!("no memory");
             }
             let notes = mcp::reply_notes(&engine, &hits.iter().map(|h| &h.memory).collect::<Vec<_>>());
@@ -873,6 +946,9 @@ async fn main() -> Result<()> {
                     println!("{}", mcp::line_noted(&h.memory, &notes));
                 }
             }
+            if let Some(b) = books {
+                println!("{b}");
+            }
         }
         Cmd::Forget { id } => {
             println!("{}", if engine.forget(id)? { "forgot" } else { "not found" });
@@ -882,7 +958,10 @@ async fn main() -> Result<()> {
             let mems = engine.list(&ns, limit, None)?;
             let notes = mcp::notes(&engine, &mems.iter().collect::<Vec<_>>());
             for m in &mems {
-                println!("{}", mcp::line_noted(m, &notes));
+                println!(
+                    "{}",
+                    if playbook::is_memory(m) { playbook::pointer(m) } else { mcp::line_noted(m, &notes) }
+                );
             }
         }
         Cmd::Export { only } => {
@@ -1109,6 +1188,7 @@ async fn main() -> Result<()> {
         | Cmd::Setup { .. }
         | Cmd::Extract { .. }
         | Cmd::TidyEval { .. }
+        | Cmd::PlaybookEval { .. }
         | Cmd::StackEval { .. } => {
             unreachable!("handled above")
         }

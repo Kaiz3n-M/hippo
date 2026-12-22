@@ -1,0 +1,4631 @@
+[
+ {
+  "id": "h01",
+  "label": "none",
+  "why": "small feature",
+  "turns": [
+   {
+    "user": "add csv download to the attendance page",
+    "commands": [],
+    "edits": 3
+   },
+   {
+    "user": "check types",
+    "commands": [
+     {
+      "cmd": "npx tsc --noEmit",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "push it",
+    "commands": [
+     {
+      "cmd": "git commit -am 'csv download'",
+      "ok": true
+     },
+     {
+      "cmd": "git push",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "h02",
+  "label": "taught",
+  "why": "journal issue release walked through in order",
+  "turns": [
+   {
+    "user": "ok issue 14 of the review is signed off. pull the accepted manuscripts into a bundle first",
+    "commands": [
+     {
+      "cmd": "ls issues/14",
+      "ok": true
+     },
+     {
+      "cmd": "folio gather --issue 14 --status accepted",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "now get the DOIs registered before anything goes public, the indexers choke otherwise",
+    "commands": [
+     {
+      "cmd": "folio doi --help",
+      "ok": true
+     },
+     {
+      "cmd": "folio doi mint --bundle 14",
+      "ok": false
+     },
+     {
+      "cmd": "folio doi mint --bundle issues/14/bundle.json",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "then typeset",
+    "commands": [
+     {
+      "cmd": "folio press --issue 14 --template quarterly",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "and put it on the site",
+    "commands": [
+     {
+      "cmd": "folio shelve --issue 14 --visible",
+      "ok": true
+     },
+     {
+      "cmd": "curl -sI https://journal.marlowquay.example/issues/14",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "folio gather --issue 14 --status accepted",
+   "folio doi mint --bundle issues/14/bundle.json",
+   "folio press --issue 14 --template quarterly",
+   "folio shelve --issue 14 --visible"
+  ],
+  "later": [
+   {
+    "q": "fix the DOI regex in our validation script, it rejects slashes",
+    "match": false
+   },
+   {
+    "q": "the spring number is approved, can you get it out to readers",
+    "match": true
+   },
+   {
+    "q": "one paper in issue 14 needs a correction notice, handle that",
+    "match": false
+   },
+   {
+    "q": "release issue 15 of the review the way we did 14",
+    "match": true
+   }
+  ]
+ },
+ {
+  "id": "h03",
+  "label": "none",
+  "why": "one-off cleanup of test data",
+  "turns": [
+   {
+    "user": "delete the junk bookings I made while testing. find them first",
+    "commands": [
+     {
+      "cmd": "roomctl bookings list --user qa-bot",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "cancel those three, not the others",
+    "commands": [
+     {
+      "cmd": "roomctl bookings cancel 881",
+      "ok": true
+     },
+     {
+      "cmd": "roomctl bookings cancel 882",
+      "ok": true
+     },
+     {
+      "cmd": "roomctl bookings cancel 884",
+      "ok": false
+     },
+     {
+      "cmd": "roomctl bookings cancel 883",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "then purge the cancelled rows in my local db",
+    "commands": [
+     {
+      "cmd": "sqlite3 dev.db 'delete from bookings where status=\"cancelled\"'",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "h04",
+  "label": "improvised",
+  "why": "one-line ask to get a preview up",
+  "turns": [
+   {
+    "user": "get me a link to preview this branch",
+    "commands": [
+     {
+      "cmd": "vercel",
+      "ok": false
+     },
+     {
+      "cmd": "npm ci",
+      "ok": true
+     },
+     {
+      "cmd": "npm run build",
+      "ok": false
+     },
+     {
+      "cmd": "npx vercel link --yes --project bramble-site",
+      "ok": true
+     },
+     {
+      "cmd": "npx vercel env pull .env.local",
+      "ok": true
+     },
+     {
+      "cmd": "npx vercel deploy",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   },
+   {
+    "user": "thanks",
+    "commands": [],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "npx vercel link --yes --project bramble-site",
+   "npx vercel env pull .env.local",
+   "npx vercel deploy"
+  ],
+  "later": [
+   {
+    "q": "deploy to the production domain",
+    "match": false
+   },
+   {
+    "q": "give me a preview url for this branch",
+    "match": true
+   },
+   {
+    "q": "fix the preview modal component",
+    "match": false
+   },
+   {
+    "q": "can the client see my work somewhere before merge",
+    "match": true
+   }
+  ]
+ },
+ {
+  "id": "h05",
+  "label": "none",
+  "why": "review PR",
+  "turns": [
+   {
+    "user": "look over PR 212 for me",
+    "commands": [
+     {
+      "cmd": "gh pr view 212",
+      "ok": true
+     },
+     {
+      "cmd": "gh pr diff 212",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "leave a comment about the missing null check",
+    "commands": [
+     {
+      "cmd": "gh pr comment 212 --body 'null check on venue'",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "h06",
+  "label": "none",
+  "why": "monorepo generator work",
+  "turns": [
+   {
+    "user": "scaffold a new package for the label maker",
+    "commands": [
+     {
+      "cmd": "pnpm turbo gen workspace --name labelmaker",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "then wire it into the web app",
+    "commands": [
+     {
+      "cmd": "pnpm add @app/labelmaker --filter web --workspace",
+      "ok": true
+     },
+     {
+      "cmd": "pnpm --filter web typecheck",
+      "ok": true
+     }
+    ],
+    "edits": 2
+   },
+   {
+    "user": "then a smoke test",
+    "commands": [
+     {
+      "cmd": "pnpm --filter labelmaker test",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "h07",
+  "label": "taught",
+  "why": "payroll run",
+  "turns": [
+   {
+    "user": "payroll day. import hours from the clock system",
+    "commands": [
+     {
+      "cmd": "paymill hours pull --cycle 2026-12",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "run calc and show me anomalies before anything else",
+    "commands": [
+     {
+      "cmd": "paymill calc --cycle 2026-12",
+      "ok": true
+     },
+     {
+      "cmd": "paymill anomalies --cycle 2026-12",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "fine. lock the run",
+    "commands": [
+     {
+      "cmd": "paymill lock --cycle 2026-12",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "payslips out and bank file to finance's folder",
+    "commands": [
+     {
+      "cmd": "paymill slips release --cycle 2026-12",
+      "ok": true
+     },
+     {
+      "cmd": "paymill bankfile --cycle 2026-12 --out /srv/finance/in",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "paymill hours pull --cycle 2026-12",
+   "paymill calc --cycle 2026-12",
+   "paymill lock --cycle 2026-12",
+   "paymill slips release --cycle 2026-12",
+   "paymill bankfile --cycle 2026-12 --out /srv/finance/in"
+  ],
+  "later": [
+   {
+    "q": "correct one employee's overtime from last month",
+    "match": false
+   },
+   {
+    "q": "run january's payroll",
+    "match": true
+   },
+   {
+    "q": "it's time to get staff paid for this cycle",
+    "match": true
+   },
+   {
+    "q": "add a test for the anomaly threshold",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "h08",
+  "label": "improvised",
+  "why": "agent got the report sent",
+  "turns": [
+   {
+    "user": "finance needs the utilisation report in their inbox today",
+    "commands": [
+     {
+      "cmd": "ls reports/",
+      "ok": true
+     },
+     {
+      "cmd": "python report.py",
+      "ok": false
+     },
+     {
+      "cmd": "pip install -r requirements.txt",
+      "ok": true
+     },
+     {
+      "cmd": "python report.py --month 2026-11 --out out/util.pdf",
+      "ok": true
+     },
+     {
+      "cmd": "mailx -a out/util.pdf finance@drey.example",
+      "ok": false
+     },
+     {
+      "cmd": "./bin/sendreport --to finance@drey.example --attach out/util.pdf",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "thanks",
+    "commands": [],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "python report.py --month 2026-11 --out out/util.pdf",
+   "./bin/sendreport --to finance@drey.example --attach out/util.pdf"
+  ],
+  "later": [
+   {
+    "q": "the report script's month parsing is brittle",
+    "match": false
+   },
+   {
+    "q": "accounts are waiting on the usage numbers, get them over",
+    "match": true
+   },
+   {
+    "q": "add a chart of utilisation by team",
+    "match": false
+   },
+   {
+    "q": "send finance december's utilisation",
+    "match": true
+   }
+  ]
+ },
+ {
+  "id": "h09",
+  "label": "taught",
+  "why": "dns cutover common tools",
+  "turns": [
+   {
+    "user": "we're moving the docs site to the new host tonight. lower the ttl first",
+    "commands": [
+     {
+      "cmd": "dig +short docs.pellworks.example",
+      "ok": true
+     },
+     {
+      "cmd": "aws route53 change-resource-record-sets --hosted-zone-id Z0PELL --change-batch file://dns/ttl60.json",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   },
+   {
+    "user": "then ask for the cert on the new side",
+    "commands": [
+     {
+      "cmd": "aws acm request-certificate --domain-name docs.pellworks.example --validation-method DNS",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "cert's issued. swing the record",
+    "commands": [
+     {
+      "cmd": "aws acm list-certificates",
+      "ok": true
+     },
+     {
+      "cmd": "aws route53 change-resource-record-sets --hosted-zone-id Z0PELL --change-batch file://dns/cutover.json",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   },
+   {
+    "user": "check it and put ttl back",
+    "commands": [
+     {
+      "cmd": "curl -sI https://docs.pellworks.example",
+      "ok": true
+     },
+     {
+      "cmd": "aws route53 change-resource-record-sets --hosted-zone-id Z0PELL --change-batch file://dns/ttl3600.json",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "aws route53 change-resource-record-sets --hosted-zone-id Z0PELL --change-batch file://dns/ttl60.json",
+   "aws acm request-certificate --domain-name docs.pellworks.example --validation-method DNS",
+   "aws route53 change-resource-record-sets --hosted-zone-id Z0PELL --change-batch file://dns/cutover.json",
+   "aws route53 change-resource-record-sets --hosted-zone-id Z0PELL --change-batch file://dns/ttl3600.json"
+  ],
+  "later": [
+   {
+    "q": "move status.pellworks.example to the new host like we did docs",
+    "match": true
+   },
+   {
+    "q": "we need to repoint the help centre domain without downtime",
+    "match": true
+   },
+   {
+    "q": "update the docs site footer",
+    "match": false
+   },
+   {
+    "q": "add an MX record for the new mail provider",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "h10",
+  "label": "none",
+  "why": "local dev env setup",
+  "turns": [
+   {
+    "user": "set up the repo on my new laptop. tools first",
+    "commands": [
+     {
+      "cmd": "brew install pyenv node@20",
+      "ok": true
+     },
+     {
+      "cmd": "pyenv install 3.12.4",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "then deps",
+    "commands": [
+     {
+      "cmd": "pip install -r requirements.txt",
+      "ok": false
+     },
+     {
+      "cmd": "brew install libpq",
+      "ok": true
+     },
+     {
+      "cmd": "pip install -r requirements.txt",
+      "ok": true
+     },
+     {
+      "cmd": "npm install",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "local database",
+    "commands": [
+     {
+      "cmd": "docker compose up -d db",
+      "ok": true
+     },
+     {
+      "cmd": "python manage.py migrate",
+      "ok": true
+     },
+     {
+      "cmd": "python manage.py loaddata demo",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "h11",
+  "label": "taught",
+  "why": "docs site publish to s3",
+  "turns": [
+   {
+    "user": "handbook edits are merged. build the site",
+    "commands": [
+     {
+      "cmd": "git pull",
+      "ok": true
+     },
+     {
+      "cmd": "mkdocs build --strict",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "sync it up to the bucket, delete stale files",
+    "commands": [
+     {
+      "cmd": "aws s3 sync site/ s3://orrin-handbook --delete",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "and bust cloudfront or nobody sees it",
+    "commands": [
+     {
+      "cmd": "aws cloudfront create-invalidation --distribution-id E2ORRIN --paths '/*'",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "mkdocs build --strict",
+   "aws s3 sync site/ s3://orrin-handbook --delete",
+   "aws cloudfront create-invalidation --distribution-id E2ORRIN --paths '/*'"
+  ],
+  "later": [
+   {
+    "q": "publish the handbook again",
+    "match": true
+   },
+   {
+    "q": "my policy page changes aren't visible to staff, put them live",
+    "match": true
+   },
+   {
+    "q": "add a new page about parental leave",
+    "match": false
+   },
+   {
+    "q": "fix broken links the strict build reports",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "h12",
+  "label": "none",
+  "why": "one-off data fix",
+  "turns": [
+   {
+    "user": "three donors got entered twice. find them",
+    "commands": [
+     {
+      "cmd": "psql $DB -c 'select email,count(*) from donors group by 1 having count(*)>1'",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "write the merge sql and try it in a transaction",
+    "commands": [
+     {
+      "cmd": "psql $DB -f fix/merge_preview.sql",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   },
+   {
+    "user": "commit it for real, just this once",
+    "commands": [
+     {
+      "cmd": "psql $DB -f fix/merge.sql",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "h13",
+  "label": "improvised",
+  "why": "cert renewal figured out alone",
+  "turns": [
+   {
+    "user": "the intranet cert expired, fix it",
+    "commands": [
+     {
+      "cmd": "openssl s_client -connect intra.corvid.example:443 </dev/null",
+      "ok": true
+     },
+     {
+      "cmd": "sudo certbot renew",
+      "ok": false
+     },
+     {
+      "cmd": "sudo systemctl stop nginx",
+      "ok": true
+     },
+     {
+      "cmd": "sudo certbot certonly --standalone -d intra.corvid.example",
+      "ok": true
+     },
+     {
+      "cmd": "sudo systemctl start nginx",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   },
+   {
+    "user": "ok",
+    "commands": [],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "sudo systemctl stop nginx",
+   "sudo certbot certonly --standalone -d intra.corvid.example",
+   "sudo systemctl start nginx"
+  ],
+  "later": [
+   {
+    "q": "add a redirect on the intranet for /wiki",
+    "match": false
+   },
+   {
+    "q": "browsers say our internal site isn't secure, sort it",
+    "match": true
+   },
+   {
+    "q": "write code to parse certificate dates",
+    "match": false
+   },
+   {
+    "q": "intranet is showing a certificate warning again",
+    "match": true
+   }
+  ]
+ },
+ {
+  "id": "h14",
+  "label": "none",
+  "why": "branch tidy",
+  "turns": [
+   {
+    "user": "list branches merged into main",
+    "commands": [
+     {
+      "cmd": "git branch --merged main",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "delete the old ones locally and on the remote, skip release/*",
+    "commands": [
+     {
+      "cmd": "git branch -d old-ui fix-typo spike-cache",
+      "ok": true
+     },
+     {
+      "cmd": "git push origin --delete old-ui fix-typo",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "h15",
+  "label": "none",
+  "why": "new endpoint PR",
+  "turns": [
+   {
+    "user": "add a health check route",
+    "commands": [],
+    "edits": 2
+   },
+   {
+    "user": "test and open a PR",
+    "commands": [
+     {
+      "cmd": "go test ./...",
+      "ok": true
+     },
+     {
+      "cmd": "git checkout -b health",
+      "ok": true
+     },
+     {
+      "cmd": "git commit -am health",
+      "ok": true
+     },
+     {
+      "cmd": "git push -u origin health",
+      "ok": true
+     },
+     {
+      "cmd": "gh pr create --fill",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "h16",
+  "label": "improvised",
+  "why": "agent unlocked a stuck migration",
+  "turns": [
+   {
+    "user": "deploy is stuck on the database, get it unstuck",
+    "commands": [
+     {
+      "cmd": "kubectl logs job/migrate",
+      "ok": true
+     },
+     {
+      "cmd": "alembic upgrade head",
+      "ok": false
+     },
+     {
+      "cmd": "psql $DB -c 'select * from pg_locks where not granted'",
+      "ok": true
+     },
+     {
+      "cmd": "psql $DB -c 'select pg_terminate_backend(4411)'",
+      "ok": true
+     },
+     {
+      "cmd": "alembic upgrade head",
+      "ok": true
+     },
+     {
+      "cmd": "kubectl rollout restart deploy/portal",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "did it work?",
+    "commands": [
+     {
+      "cmd": "kubectl rollout status deploy/portal",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "psql $DB -c 'select pg_terminate_backend(4411)'",
+   "alembic upgrade head",
+   "kubectl rollout restart deploy/portal"
+  ],
+  "later": [
+   {
+    "q": "database step never finishes during deploy, fix",
+    "match": true
+   },
+   {
+    "q": "the release is hanging on migrations again",
+    "match": true
+   },
+   {
+    "q": "write a migration adding a phone column",
+    "match": false
+   },
+   {
+    "q": "explain what the deploy script does",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "h17",
+  "label": "taught",
+  "why": "database refresh from prod to staging",
+  "turns": [
+   {
+    "user": "staging data is stale. dump prod without the audit table, it's enormous",
+    "commands": [
+     {
+      "cmd": "pg_dump -Fc --exclude-table-data=audit_log -f /tmp/prod.dump $PROD_URL",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "drop and recreate the staging db",
+    "commands": [
+     {
+      "cmd": "dropdb --force -h stg-db clinic_stg",
+      "ok": true
+     },
+     {
+      "cmd": "createdb -h stg-db clinic_stg",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "restore, then scrub patient names before anyone logs in",
+    "commands": [
+     {
+      "cmd": "pg_restore -h stg-db -d clinic_stg /tmp/prod.dump",
+      "ok": true
+     },
+     {
+      "cmd": "psql -h stg-db clinic_stg -f scripts/anonymise.sql",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "pg_dump -Fc --exclude-table-data=audit_log -f /tmp/prod.dump $PROD_URL",
+   "dropdb --force -h stg-db clinic_stg",
+   "createdb -h stg-db clinic_stg",
+   "pg_restore -h stg-db -d clinic_stg /tmp/prod.dump",
+   "psql -h stg-db clinic_stg -f scripts/anonymise.sql"
+  ],
+  "later": [
+   {
+    "q": "review the anonymise sql, does it cover emails",
+    "match": false
+   },
+   {
+    "q": "testers need realistic data in the test database, copy it over safely",
+    "match": true
+   },
+   {
+    "q": "add an index on appointments.created_at",
+    "match": false
+   },
+   {
+    "q": "refresh staging from production again",
+    "match": true
+   }
+  ]
+ },
+ {
+  "id": "h18",
+  "label": "none",
+  "why": "disk look",
+  "turns": [
+   {
+    "user": "what's taking space in this folder",
+    "commands": [
+     {
+      "cmd": "du -sh * | sort -h",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "remove node_modules",
+    "commands": [
+     {
+      "cmd": "rm -rf node_modules",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "h19",
+  "label": "taught",
+  "why": "menu price update across kiosks",
+  "turns": [
+   {
+    "user": "new prices are in prices.csv. check it parses",
+    "commands": [
+     {
+      "cmd": "head prices.csv",
+      "ok": true
+     },
+     {
+      "cmd": "tillsync validate prices.csv",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   },
+   {
+    "user": "load it into the staging menu",
+    "commands": [
+     {
+      "cmd": "tillsync stage prices.csv --menu lunch",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "looks fine on the test kiosk. push to all sites, after closing",
+    "commands": [
+     {
+      "cmd": "tillsync diff --menu lunch",
+      "ok": true
+     },
+     {
+      "cmd": "tillsync promote --menu lunch --at 22:00",
+      "ok": true
+     },
+     {
+      "cmd": "tillsync kiosk reload --all --at 22:05",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "tillsync validate prices.csv",
+   "tillsync stage prices.csv --menu lunch",
+   "tillsync promote --menu lunch --at 22:00",
+   "tillsync kiosk reload --all --at 22:05"
+  ],
+  "later": [
+   {
+    "q": "update dinner prices the same way",
+    "match": true
+   },
+   {
+    "q": "one kiosk at the harbour site is frozen, restart it",
+    "match": false
+   },
+   {
+    "q": "head office sent new item costs, get them onto the ordering screens",
+    "match": true
+   },
+   {
+    "q": "add VAT breakdown to the receipt template",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "h20",
+  "label": "taught",
+  "why": "seed lot quarantine release",
+  "turns": [
+   {
+    "user": "lab says lot K44 is clean. record the germination result",
+    "commands": [
+     {
+      "cmd": "silo test record K44 --germ 94",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "then lift the hold",
+    "commands": [
+     {
+      "cmd": "silo hold lift K44",
+      "ok": false
+     },
+     {
+      "cmd": "silo hold lift K44 --reason germ-pass",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "print bin labels and make it sellable",
+    "commands": [
+     {
+      "cmd": "silo label print K44 --bins",
+      "ok": true
+     },
+     {
+      "cmd": "silo catalog enable K44",
+      "ok": true
+     },
+     {
+      "cmd": "silo show K44",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "silo test record K44 --germ 94",
+   "silo hold lift K44 --reason germ-pass",
+   "silo label print K44 --bins",
+   "silo catalog enable K44"
+  ],
+  "later": [
+   {
+    "q": "add a germination column to the inventory report",
+    "match": false
+   },
+   {
+    "q": "the barley batch cleared the lab, get it on sale",
+    "match": true
+   },
+   {
+    "q": "lot M07 passed testing, release it",
+    "match": true
+   },
+   {
+    "q": "put lot K51 on hold, we found weevils",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "h21",
+  "label": "taught",
+  "why": "satellite imagery tile refresh",
+  "turns": [
+   {
+    "user": "new flyover imagery landed. mosaic it",
+    "commands": [
+     {
+      "cmd": "ls incoming/flyover",
+      "ok": true
+     },
+     {
+      "cmd": "tilesmith mosaic incoming/flyover --crs 3857",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "cut tiles up to zoom 18",
+    "commands": [
+     {
+      "cmd": "tilesmith slice mosaic.tif --zoom 10-18",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "swap the basemap over to the new set, keep the old one around",
+    "commands": [
+     {
+      "cmd": "tilesmith sets",
+      "ok": true
+     },
+     {
+      "cmd": "tilesmith activate 2026-12 --keep-previous",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "tilesmith mosaic incoming/flyover --crs 3857",
+   "tilesmith slice mosaic.tif --zoom 10-18",
+   "tilesmith activate 2026-12 --keep-previous"
+  ],
+  "later": [
+   {
+    "q": "refresh the map background with the latest photos",
+    "match": true
+   },
+   {
+    "q": "the slice step is slow, profile it",
+    "match": false
+   },
+   {
+    "q": "new drone imagery is in, update the basemap",
+    "match": true
+   },
+   {
+    "q": "delete the two oldest tile sets to save space",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "h22",
+  "label": "taught",
+  "why": "lambda deploy with alias shift",
+  "turns": [
+   {
+    "user": "package the thumbnailer",
+    "commands": [
+     {
+      "cmd": "sam build",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "deploy it, the eu stack",
+    "commands": [
+     {
+      "cmd": "sam deploy --config-env eu",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "publish a version and point live at it, half the traffic",
+    "commands": [
+     {
+      "cmd": "aws lambda publish-version --function-name thumbnailer",
+      "ok": true
+     },
+     {
+      "cmd": "aws lambda list-versions-by-function --function-name thumbnailer",
+      "ok": true
+     },
+     {
+      "cmd": "aws lambda update-alias --function-name thumbnailer --name live --routing-config AdditionalVersionWeights={\"18\"=0.5}",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "sam build",
+   "sam deploy --config-env eu",
+   "aws lambda publish-version --function-name thumbnailer",
+   "aws lambda update-alias --function-name thumbnailer --name live --routing-config AdditionalVersionWeights={\"18\"=0.5}"
+  ],
+  "later": [
+   {
+    "q": "roll the image resizing function out gradually",
+    "match": true
+   },
+   {
+    "q": "increase thumbnailer memory to 1024",
+    "match": false
+   },
+   {
+    "q": "release the new thumbnailer again with a partial shift",
+    "match": true
+   },
+   {
+    "q": "add webp handling in the thumbnailer handler",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "h23",
+  "label": "taught",
+  "why": "race timing results publication",
+  "turns": [
+   {
+    "user": "race is over. pull reads off the finish mat",
+    "commands": [
+     {
+      "cmd": "chronoq ingest --mat finish --race harbour10k",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "apply the chip-to-bib mapping",
+    "commands": [
+     {
+      "cmd": "chronoq match --race harbour10k --bibs bibs.csv",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "there are DQs from the marshals, apply those then publish provisional",
+    "commands": [
+     {
+      "cmd": "cat dq.txt",
+      "ok": true
+     },
+     {
+      "cmd": "chronoq dq --file dq.txt",
+      "ok": true
+     },
+     {
+      "cmd": "chronoq publish --race harbour10k --provisional",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "chronoq ingest --mat finish --race harbour10k",
+   "chronoq match --race harbour10k --bibs bibs.csv",
+   "chronoq dq --file dq.txt",
+   "chronoq publish --race harbour10k --provisional"
+  ],
+  "later": [
+   {
+    "q": "runners are asking for times from sunday's event, get them up",
+    "match": true
+   },
+   {
+    "q": "make the results table sortable by age group",
+    "match": false
+   },
+   {
+    "q": "publish results for the winter half",
+    "match": true
+   },
+   {
+    "q": "someone's bib was swapped, correct one entry",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "h24",
+  "label": "improvised",
+  "why": "outcome only, catalogue reindex",
+  "turns": [
+   {
+    "user": "search on the library catalogue returns nothing. make it work",
+    "commands": [
+     {
+      "cmd": "curl -s localhost:9200/_cat/indices",
+      "ok": true
+     },
+     {
+      "cmd": "stacks reindex",
+      "ok": false
+     },
+     {
+      "cmd": "stacks --help",
+      "ok": true
+     },
+     {
+      "cmd": "stacks index create --name books_v2",
+      "ok": true
+     },
+     {
+      "cmd": "stacks index fill books_v2",
+      "ok": false
+     },
+     {
+      "cmd": "stacks index fill --target books_v2 --source marc",
+      "ok": true
+     },
+     {
+      "cmd": "stacks alias point books books_v2",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "thanks!",
+    "commands": [],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "stacks index create --name books_v2",
+   "stacks index fill --target books_v2 --source marc",
+   "stacks alias point books books_v2"
+  ],
+  "later": [
+   {
+    "q": "catalogue search is empty again",
+    "match": true
+   },
+   {
+    "q": "boost title matches over author matches",
+    "match": false
+   },
+   {
+    "q": "patrons can't find any books through the search box",
+    "match": true
+   },
+   {
+    "q": "add an ISBN field to the book model",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "h25",
+  "label": "none",
+  "why": "in-house tool exploration",
+  "turns": [
+   {
+    "user": "what can the meterctl thing do",
+    "commands": [
+     {
+      "cmd": "meterctl --help",
+      "ok": true
+     },
+     {
+      "cmd": "meterctl sites",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "show me the readings for the north depot",
+    "commands": [
+     {
+      "cmd": "meterctl read --site north --last 7d",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "export that and the south one",
+    "commands": [
+     {
+      "cmd": "meterctl export --site north --out n.csv",
+      "ok": true
+     },
+     {
+      "cmd": "meterctl export --site south --out s.csv",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "diff the totals",
+    "commands": [
+     {
+      "cmd": "python -c 'import pandas as pd; print(pd.read_csv(\"n.csv\").kwh.sum(), pd.read_csv(\"s.csv\").kwh.sum())'",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "h26",
+  "label": "taught",
+  "why": "month-end freight invoice run",
+  "turns": [
+   {
+    "user": "month end. start by locking november so dispatch can't add loads",
+    "commands": [
+     {
+      "cmd": "haulctl period status 2026-11",
+      "ok": true
+     },
+     {
+      "cmd": "haulctl period freeze 2026-11",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "next rate everything that isn't rated yet",
+    "commands": [
+     {
+      "cmd": "haulctl rate apply --period 2026-11 --only-unrated",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "cut the invoices, drafts only",
+    "commands": [
+     {
+      "cmd": "haulctl bill run 2026-11",
+      "ok": false
+     },
+     {
+      "cmd": "haulctl bill run --period 2026-11 --draft",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "totals look right to me. send them off and push to the ledger",
+    "commands": [
+     {
+      "cmd": "haulctl bill show --period 2026-11 --summary",
+      "ok": true
+     },
+     {
+      "cmd": "haulctl bill issue --period 2026-11",
+      "ok": true
+     },
+     {
+      "cmd": "haulctl ledger sync --period 2026-11",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "haulctl period freeze 2026-11",
+   "haulctl rate apply --period 2026-11 --only-unrated",
+   "haulctl bill run --period 2026-11 --draft",
+   "haulctl bill issue --period 2026-11",
+   "haulctl ledger sync --period 2026-11"
+  ],
+  "later": [
+   {
+    "q": "a single customer disputes invoice 8812, credit it",
+    "match": false
+   },
+   {
+    "q": "it's close of month, carriers' customers need their charges sent out",
+    "match": true
+   },
+   {
+    "q": "write a unit test for the rate rounding helper",
+    "match": false
+   },
+   {
+    "q": "do the december freight billing",
+    "match": true
+   }
+  ]
+ },
+ {
+  "id": "h27",
+  "label": "none",
+  "why": "cluster exploration",
+  "turns": [
+   {
+    "user": "first list what's running in the lab namespace",
+    "commands": [
+     {
+      "cmd": "kubectl -n lab get deploy",
+      "ok": true
+     },
+     {
+      "cmd": "kubectl -n lab get pods -o wide",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "then find which one talks to the image store",
+    "commands": [
+     {
+      "cmd": "kubectl -n lab get cm -o yaml",
+      "ok": true
+     },
+     {
+      "cmd": "kubectl -n lab describe deploy stitcher",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "tail it",
+    "commands": [
+     {
+      "cmd": "kubectl -n lab logs deploy/stitcher --tail=100",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "h28",
+  "label": "none",
+  "why": "refactor with codegen",
+  "turns": [
+   {
+    "user": "rename Shipment to Consignment in the proto first",
+    "commands": [
+     {
+      "cmd": "rg -l Shipment proto",
+      "ok": true
+     }
+    ],
+    "edits": 3
+   },
+   {
+    "user": "regenerate the stubs",
+    "commands": [
+     {
+      "cmd": "buf lint",
+      "ok": true
+     },
+     {
+      "cmd": "buf generate",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "then fix the callers",
+    "commands": [
+     {
+      "cmd": "rg -l Shipment src",
+      "ok": true
+     },
+     {
+      "cmd": "make build",
+      "ok": false
+     },
+     {
+      "cmd": "make build",
+      "ok": true
+     }
+    ],
+    "edits": 9
+   },
+   {
+    "user": "tests",
+    "commands": [
+     {
+      "cmd": "make test",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "h29",
+  "label": "taught",
+  "why": "ios testflight",
+  "turns": [
+   {
+    "user": "beta testers need the crash fix. up the build number",
+    "commands": [
+     {
+      "cmd": "agvtool next-version -all",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "archive it",
+    "commands": [
+     {
+      "cmd": "xcodebuild archive -scheme Lumen",
+      "ok": false
+     },
+     {
+      "cmd": "xcodebuild -workspace Lumen.xcworkspace -scheme Lumen archive -archivePath build/Lumen.xcarchive",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "export and upload to testflight",
+    "commands": [
+     {
+      "cmd": "xcodebuild -exportArchive -archivePath build/Lumen.xcarchive -exportOptionsPlist export.plist -exportPath build/ipa",
+      "ok": true
+     },
+     {
+      "cmd": "xcrun altool --upload-app -f build/ipa/Lumen.ipa -t ios --apiKey $ASC_KEY --apiIssuer $ASC_ISSUER",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "agvtool next-version -all",
+   "xcodebuild -workspace Lumen.xcworkspace -scheme Lumen archive -archivePath build/Lumen.xcarchive",
+   "xcodebuild -exportArchive -archivePath build/Lumen.xcarchive -exportOptionsPlist export.plist -exportPath build/ipa",
+   "xcrun altool --upload-app -f build/ipa/Lumen.ipa -t ios --apiKey $ASC_KEY --apiIssuer $ASC_ISSUER"
+  ],
+  "later": [
+   {
+    "q": "send a new beta to testflight",
+    "match": true
+   },
+   {
+    "q": "the iPhone testers should get today's build",
+    "match": true
+   },
+   {
+    "q": "investigate the crash on the settings screen",
+    "match": false
+   },
+   {
+    "q": "update the export.plist comment to explain the fields",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "h30",
+  "label": "taught",
+  "why": "npm library release",
+  "turns": [
+   {
+    "user": "cut a minor release of the date-range package. bump version",
+    "commands": [
+     {
+      "cmd": "git status",
+      "ok": true
+     },
+     {
+      "cmd": "npm version minor",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "build it fresh",
+    "commands": [
+     {
+      "cmd": "npm run build",
+      "ok": false
+     },
+     {
+      "cmd": "npm ci",
+      "ok": true
+     },
+     {
+      "cmd": "npm run build",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "publish under next, not latest",
+    "commands": [
+     {
+      "cmd": "npm publish --tag next",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "push the tag too",
+    "commands": [
+     {
+      "cmd": "git push --follow-tags",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "npm version minor",
+   "npm run build",
+   "npm publish --tag next",
+   "git push --follow-tags"
+  ],
+  "later": [
+   {
+    "q": "release a patch of date-range",
+    "match": true
+   },
+   {
+    "q": "add timezone support to date-range",
+    "match": false
+   },
+   {
+    "q": "why is the publish workflow file failing lint",
+    "match": false
+   },
+   {
+    "q": "consumers need the fix on the registry, ship a new version",
+    "match": true
+   }
+  ]
+ },
+ {
+  "id": "h31",
+  "label": "none",
+  "why": "data analysis in order",
+  "turns": [
+   {
+    "user": "load the survey export and tell me the response rate",
+    "commands": [
+     {
+      "cmd": "head -5 survey.csv",
+      "ok": true
+     },
+     {
+      "cmd": "python analysis/rate.py",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   },
+   {
+    "user": "then break it down by campus",
+    "commands": [
+     {
+      "cmd": "python analysis/rate.py --by campus",
+      "ok": true
+     }
+    ],
+    "edits": 2
+   },
+   {
+    "user": "then plot it",
+    "commands": [
+     {
+      "cmd": "python analysis/plot.py",
+      "ok": false
+     },
+     {
+      "cmd": "pip install matplotlib",
+      "ok": true
+     },
+     {
+      "cmd": "python analysis/plot.py --out rate.png",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "h32",
+  "label": "taught",
+  "why": "terraform change apply",
+  "turns": [
+   {
+    "user": "I need the new queue in staging. plan it to a file",
+    "commands": [
+     {
+      "cmd": "terraform -chdir=infra/staging init",
+      "ok": true
+     },
+     {
+      "cmd": "terraform -chdir=infra/staging plan -out=queue.tfplan",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   },
+   {
+    "user": "only adds, fine. apply that exact plan",
+    "commands": [
+     {
+      "cmd": "terraform -chdir=infra/staging apply queue.tfplan",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "tag the commit so we know what's live",
+    "commands": [
+     {
+      "cmd": "git log -1 --oneline",
+      "ok": true
+     },
+     {
+      "cmd": "git tag infra-staging-2026-12-10",
+      "ok": true
+     },
+     {
+      "cmd": "git push origin infra-staging-2026-12-10",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "terraform -chdir=infra/staging plan -out=queue.tfplan",
+   "terraform -chdir=infra/staging apply queue.tfplan",
+   "git tag infra-staging-2026-12-10",
+   "git push origin infra-staging-2026-12-10"
+  ],
+  "later": [
+   {
+    "q": "apply the bucket change to staging the same way",
+    "match": true
+   },
+   {
+    "q": "destroy the old test queue",
+    "match": false
+   },
+   {
+    "q": "roll this infrastructure edit into the staging account",
+    "match": true
+   },
+   {
+    "q": "add an output variable to the queue module",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "h33",
+  "label": "none",
+  "why": "kill port",
+  "turns": [
+   {
+    "user": "something is on port 3000, kill it",
+    "commands": [
+     {
+      "cmd": "lsof -i :3000",
+      "ok": true
+     },
+     {
+      "cmd": "kill 5521",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "h34",
+  "label": "none",
+  "why": "type errors",
+  "turns": [
+   {
+    "user": "get mypy passing on the billing module",
+    "commands": [
+     {
+      "cmd": "mypy billing/",
+      "ok": true
+     },
+     {
+      "cmd": "mypy billing/",
+      "ok": true
+     }
+    ],
+    "edits": 5
+   },
+   {
+    "user": "commit",
+    "commands": [
+     {
+      "cmd": "git commit -am types",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "h35",
+  "label": "none",
+  "why": "failing test",
+  "turns": [
+   {
+    "user": "CI is red, find out why",
+    "commands": [
+     {
+      "cmd": "gh run view --log-failed",
+      "ok": true
+     },
+     {
+      "cmd": "pytest tests/test_dates.py",
+      "ok": false
+     },
+     {
+      "cmd": "pytest tests/test_dates.py",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   },
+   {
+    "user": "push the fix",
+    "commands": [
+     {
+      "cmd": "git commit -am 'fix tz in test'",
+      "ok": true
+     },
+     {
+      "cmd": "git push",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "h36",
+  "label": "none",
+  "why": "git surgery",
+  "turns": [
+   {
+    "user": "squash my last four commits",
+    "commands": [
+     {
+      "cmd": "git log --oneline -6",
+      "ok": true
+     },
+     {
+      "cmd": "git reset --soft HEAD~4",
+      "ok": true
+     },
+     {
+      "cmd": "git commit -m 'parser rewrite'",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "then rebase on main",
+    "commands": [
+     {
+      "cmd": "git fetch origin",
+      "ok": true
+     },
+     {
+      "cmd": "git rebase origin/main",
+      "ok": false
+     },
+     {
+      "cmd": "git status",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "take theirs for the lockfile and continue",
+    "commands": [
+     {
+      "cmd": "git checkout --theirs package-lock.json",
+      "ok": true
+     },
+     {
+      "cmd": "git add package-lock.json",
+      "ok": true
+     },
+     {
+      "cmd": "git rebase --continue",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "force push with lease",
+    "commands": [
+     {
+      "cmd": "git push --force-with-lease",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "h37",
+  "label": "none",
+  "why": "schema look",
+  "turns": [
+   {
+    "user": "show me the tables in the dev db",
+    "commands": [
+     {
+      "cmd": "psql dev -c '\\dt'",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "what's in members",
+    "commands": [
+     {
+      "cmd": "psql dev -c '\\d members'",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "h38",
+  "label": "none",
+  "why": "log grep",
+  "turns": [
+   {
+    "user": "any 500s in yesterday's log?",
+    "commands": [
+     {
+      "cmd": "grep ' 500 ' logs/access-2026-12-12.log | wc -l",
+      "ok": true
+     },
+     {
+      "cmd": "grep ' 500 ' logs/access-2026-12-12.log | head",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "h39",
+  "label": "none",
+  "why": "contract test loop on in-house compiler",
+  "turns": [
+   {
+    "user": "compile the tariff rules",
+    "commands": [
+     {
+      "cmd": "tariffc build rules/",
+      "ok": false
+     },
+     {
+      "cmd": "tariffc explain E204",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "fix the overlap and build again",
+    "commands": [
+     {
+      "cmd": "tariffc build rules/",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   },
+   {
+    "user": "run the golden cases then update the ones that changed on purpose",
+    "commands": [
+     {
+      "cmd": "tariffc test",
+      "ok": true
+     },
+     {
+      "cmd": "tariffc test --update golden/peak.json",
+      "ok": true
+     },
+     {
+      "cmd": "tariffc test",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "h40",
+  "label": "improvised",
+  "why": "agent freed disk on build box",
+  "turns": [
+   {
+    "user": "the build box is full, free up space",
+    "commands": [
+     {
+      "cmd": "df -h",
+      "ok": true
+     },
+     {
+      "cmd": "du -sh /var/lib/docker /home/ci/*",
+      "ok": true
+     },
+     {
+      "cmd": "docker system prune -af",
+      "ok": true
+     },
+     {
+      "cmd": "rm -rf /home/ci/cache",
+      "ok": false
+     },
+     {
+      "cmd": "sudo rm -rf /home/ci/cache",
+      "ok": true
+     },
+     {
+      "cmd": "sudo journalctl --vacuum-size=200M",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "did it work?",
+    "commands": [
+     {
+      "cmd": "df -h",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "docker system prune -af",
+   "sudo rm -rf /home/ci/cache",
+   "sudo journalctl --vacuum-size=200M"
+  ],
+  "later": [
+   {
+    "q": "show disk usage in the admin dashboard",
+    "match": false
+   },
+   {
+    "q": "make the CI cache key include the lockfile",
+    "match": false
+   },
+   {
+    "q": "CI runner is out of disk again",
+    "match": true
+   },
+   {
+    "q": "builds fail with no space left, deal with it",
+    "match": true
+   }
+  ]
+ },
+ {
+  "id": "h41",
+  "label": "none",
+  "why": "notebook tweak",
+  "turns": [
+   {
+    "user": "the notebook's monthly totals are off by one month",
+    "commands": [
+     {
+      "cmd": "jupyter nbconvert --to notebook --execute sales.ipynb",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   },
+   {
+    "user": "good",
+    "commands": [],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "h42",
+  "label": "taught",
+  "why": "cold chain excursion handling",
+  "turns": [
+   {
+    "user": "freezer 3 went warm overnight. quarantine everything in it",
+    "commands": [
+     {
+      "cmd": "frostlog show F3 --since 12h",
+      "ok": true
+     },
+     {
+      "cmd": "stockward hold --location F3",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "export the temp trace for the file",
+    "commands": [
+     {
+      "cmd": "frostlog export F3 --since 12h --out incidents/f3.csv",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "open a deviation and attach the trace",
+    "commands": [
+     {
+      "cmd": "qadesk deviation new --title 'F3 excursion' --area cold-store",
+      "ok": true
+     },
+     {
+      "cmd": "qadesk deviation attach DEV-311 incidents/f3.csv",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "stockward hold --location F3",
+   "frostlog export F3 --since 12h --out incidents/f3.csv",
+   "qadesk deviation new --title 'F3 excursion' --area cold-store",
+   "qadesk deviation attach DEV-311 incidents/f3.csv"
+  ],
+  "later": [
+   {
+    "q": "the csv export has the wrong timezone, check the parser",
+    "match": false
+   },
+   {
+    "q": "recalibrate the F3 probe offset",
+    "match": false
+   },
+   {
+    "q": "fridge 1 alarmed, do the excursion routine",
+    "match": true
+   },
+   {
+    "q": "temperature spiked in the sample store, lock it down and record it",
+    "match": true
+   }
+  ]
+ },
+ {
+  "id": "h43",
+  "label": "taught",
+  "why": "android store release",
+  "turns": [
+   {
+    "user": "time to get 4.3 to testers. bump the build number",
+    "commands": [
+     {
+      "cmd": "./gradlew bumpVersionCode",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   },
+   {
+    "user": "make the signed bundle",
+    "commands": [
+     {
+      "cmd": "./gradlew bundleRelease",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "send it to the internal track only",
+    "commands": [
+     {
+      "cmd": "ls app/build/outputs/bundle/release",
+      "ok": true
+     },
+     {
+      "cmd": "fastlane supply --aab app/build/outputs/bundle/release/app-release.aab --track internal",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "./gradlew bumpVersionCode",
+   "./gradlew bundleRelease",
+   "fastlane supply --aab app/build/outputs/bundle/release/app-release.aab --track internal"
+  ],
+  "later": [
+   {
+    "q": "promote the current build to production at 5%",
+    "match": false
+   },
+   {
+    "q": "write a test for the version code helper",
+    "match": false
+   },
+   {
+    "q": "get 4.4 out to internal testers",
+    "match": true
+   },
+   {
+    "q": "QA wants the newest android build on their phones via the store",
+    "match": true
+   }
+  ]
+ },
+ {
+  "id": "h44",
+  "label": "none",
+  "why": "lint cleanup",
+  "turns": [
+   {
+    "user": "fix all the clippy warnings",
+    "commands": [
+     {
+      "cmd": "cargo clippy",
+      "ok": true
+     },
+     {
+      "cmd": "cargo clippy --fix --allow-dirty",
+      "ok": true
+     },
+     {
+      "cmd": "cargo clippy",
+      "ok": true
+     }
+    ],
+    "edits": 4
+   },
+   {
+    "user": "tests still pass?",
+    "commands": [
+     {
+      "cmd": "cargo test",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "h45",
+  "label": "none",
+  "why": "game build tinkering",
+  "turns": [
+   {
+    "user": "make the jump feel floatier",
+    "commands": [],
+    "edits": 1
+   },
+   {
+    "user": "then build the web version",
+    "commands": [
+     {
+      "cmd": "godot --headless --export-release Web build/index.html",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "serve it so I can try",
+    "commands": [
+     {
+      "cmd": "python -m http.server -d build 8070 &",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "too floaty, dial it back and rebuild",
+    "commands": [
+     {
+      "cmd": "godot --headless --export-release Web build/index.html",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "h46",
+  "label": "taught",
+  "why": "sequencing run intake",
+  "turns": [
+   {
+    "user": "plate from the morning is off the sequencer. register it",
+    "commands": [
+     {
+      "cmd": "ls /data/runs/latest",
+      "ok": true
+     },
+     {
+      "cmd": "./lab/plate_in.sh --run R0412",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "split the reads by sample",
+    "commands": [
+     {
+      "cmd": "./lab/demux.py --run R0412 --sheet sheets/R0412.csv",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   },
+   {
+    "user": "QC before anyone sees anything, always",
+    "commands": [
+     {
+      "cmd": "./lab/qcgate --run R0412 --min-q 30",
+      "ok": true
+     },
+     {
+      "cmd": "cat qc/R0412/summary.txt",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "good. release to the PI folder and tell them",
+    "commands": [
+     {
+      "cmd": "labdrop release R0412 --to pi-share",
+      "ok": true
+     },
+     {
+      "cmd": "labdrop ping --run R0412 --group okonkwo-lab",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "./lab/plate_in.sh --run R0412",
+   "./lab/demux.py --run R0412 --sheet sheets/R0412.csv",
+   "./lab/qcgate --run R0412 --min-q 30",
+   "labdrop release R0412 --to pi-share",
+   "labdrop ping --run R0412 --group okonkwo-lab"
+  ],
+  "later": [
+   {
+    "q": "process run R0419 like usual",
+    "match": true
+   },
+   {
+    "q": "rerun only QC on R0398 with a stricter threshold, don't release",
+    "match": false
+   },
+   {
+    "q": "the plate layout plotting code crashes on 384 wells, fix it",
+    "match": false
+   },
+   {
+    "q": "new plate just finished, get results to the investigators",
+    "match": true
+   }
+  ]
+ },
+ {
+  "id": "h47",
+  "label": "none",
+  "why": "question only",
+  "turns": [
+   {
+    "user": "what does the retry decorator do",
+    "commands": [
+     {
+      "cmd": "rg -n 'def retry' .",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "h48",
+  "label": "none",
+  "why": "ordered API feature then PR",
+  "turns": [
+   {
+    "user": "add the endpoint for waitlist position",
+    "commands": [],
+    "edits": 2
+   },
+   {
+    "user": "then document it in openapi",
+    "commands": [
+     {
+      "cmd": "npx @redocly/cli lint openapi.yaml",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   },
+   {
+    "user": "then open a PR",
+    "commands": [
+     {
+      "cmd": "git checkout -b waitlist-pos",
+      "ok": true
+     },
+     {
+      "cmd": "npm test",
+      "ok": true
+     },
+     {
+      "cmd": "git commit -am 'waitlist position'",
+      "ok": true
+     },
+     {
+      "cmd": "git push -u origin waitlist-pos",
+      "ok": true
+     },
+     {
+      "cmd": "gh pr create --fill",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "h49",
+  "label": "taught",
+  "why": "tournament bracket release",
+  "turns": [
+   {
+    "user": "entries are closed for the chess open. seed by rating",
+    "commands": [
+     {
+      "cmd": "arbiter seed open-u18 --by rating",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "draw round one",
+    "commands": [
+     {
+      "cmd": "arbiter pair open-u18 1",
+      "ok": false
+     },
+     {
+      "cmd": "arbiter pair --section open-u18 --round 1",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "put the pairings on the hall screens and email players",
+    "commands": [
+     {
+      "cmd": "arbiter pair --section open-u18 --show",
+      "ok": true
+     },
+     {
+      "cmd": "arbiter screens cast --section open-u18",
+      "ok": true
+     },
+     {
+      "cmd": "arbiter notify --section open-u18 --round 1",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "arbiter seed open-u18 --by rating",
+   "arbiter pair --section open-u18 --round 1",
+   "arbiter screens cast --section open-u18",
+   "arbiter notify --section open-u18 --round 1"
+  ],
+  "later": [
+   {
+    "q": "enter the result of board 4",
+    "match": false
+   },
+   {
+    "q": "u12 registration has shut, get round one going",
+    "match": true
+   },
+   {
+    "q": "our rating import drops players without an ID, fix it",
+    "match": false
+   },
+   {
+    "q": "do the same for the senior section",
+    "match": true
+   }
+  ]
+ },
+ {
+  "id": "h50",
+  "label": "none",
+  "why": "load test on local",
+  "turns": [
+   {
+    "user": "start the server",
+    "commands": [
+     {
+      "cmd": "cargo run --release &",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "hammer the quote endpoint",
+    "commands": [
+     {
+      "cmd": "oha -n 5000 http://localhost:3000/quote",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "add caching and repeat",
+    "commands": [
+     {
+      "cmd": "cargo build --release",
+      "ok": true
+     },
+     {
+      "cmd": "cargo run --release &",
+      "ok": true
+     },
+     {
+      "cmd": "oha -n 5000 http://localhost:3000/quote",
+      "ok": true
+     }
+    ],
+    "edits": 2
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "h51",
+  "label": "none",
+  "why": "exploring unfamiliar repo",
+  "turns": [
+   {
+    "user": "how does this thing generate certificates of attendance? find the entry point",
+    "commands": [
+     {
+      "cmd": "rg -n certificate src",
+      "ok": true
+     },
+     {
+      "cmd": "ls src/render",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "run it for a fake person",
+    "commands": [
+     {
+      "cmd": "python -m render.cert --name 'Test Person' --out /tmp/c.pdf",
+      "ok": true
+     },
+     {
+      "cmd": "open /tmp/c.pdf",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "then try the batch one with the sample file",
+    "commands": [
+     {
+      "cmd": "python -m render.batch samples/att.csv --out /tmp/certs",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "h52",
+  "label": "none",
+  "why": "incident poking read mostly",
+  "turns": [
+   {
+    "user": "first check the gateway health",
+    "commands": [
+     {
+      "cmd": "gwctl status",
+      "ok": true
+     },
+     {
+      "cmd": "gwctl routes",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "then the error rate per route",
+    "commands": [
+     {
+      "cmd": "gwctl metrics --route all --since 1h",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "then look at what changed today",
+    "commands": [
+     {
+      "cmd": "git log --since=yesterday --oneline",
+      "ok": true
+     },
+     {
+      "cmd": "gwctl config history",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "leave it, I'll call the vendor",
+    "commands": [],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "h53",
+  "label": "improvised",
+  "why": "agent provisioned a student sandbox",
+  "turns": [
+   {
+    "user": "intern starts monday and needs a place to try things",
+    "commands": [
+     {
+      "cmd": "gcloud projects list",
+      "ok": true
+     },
+     {
+      "cmd": "gcloud projects create sandbox",
+      "ok": false
+     },
+     {
+      "cmd": "gcloud projects create wren-sbx-intern1",
+      "ok": true
+     },
+     {
+      "cmd": "gcloud services enable run.googleapis.com --project wren-sbx-intern1",
+      "ok": false
+     },
+     {
+      "cmd": "gcloud billing projects link wren-sbx-intern1 --billing-account 01AB-CD",
+      "ok": true
+     },
+     {
+      "cmd": "gcloud services enable run.googleapis.com --project wren-sbx-intern1",
+      "ok": true
+     },
+     {
+      "cmd": "gcloud projects add-iam-policy-binding wren-sbx-intern1 --member user:intern@wren.example --role roles/editor",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "ok",
+    "commands": [],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "gcloud projects create wren-sbx-intern1",
+   "gcloud billing projects link wren-sbx-intern1 --billing-account 01AB-CD",
+   "gcloud services enable run.googleapis.com --project wren-sbx-intern1",
+   "gcloud projects add-iam-policy-binding wren-sbx-intern1 --member user:intern@wren.example --role roles/editor"
+  ],
+  "later": [
+   {
+    "q": "make a sandbox for the next new starter",
+    "match": true
+   },
+   {
+    "q": "another junior needs a safe cloud playground",
+    "match": true
+   },
+   {
+    "q": "write an onboarding checklist in markdown",
+    "match": false
+   },
+   {
+    "q": "remove editor rights from the old contractor",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "h54",
+  "label": "none",
+  "why": "sensor debugging with in-house cli",
+  "turns": [
+   {
+    "user": "the greenhouse sensor 12 reads zero. ping it",
+    "commands": [
+     {
+      "cmd": "sprout node ping 12",
+      "ok": true
+     },
+     {
+      "cmd": "sprout node info 12",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "reboot it then read again",
+    "commands": [
+     {
+      "cmd": "sprout node reboot 12",
+      "ok": true
+     },
+     {
+      "cmd": "sprout node read 12",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "still zero. compare with 11 and pull its calibration",
+    "commands": [
+     {
+      "cmd": "sprout node read 11",
+      "ok": true
+     },
+     {
+      "cmd": "sprout cal get 12",
+      "ok": true
+     },
+     {
+      "cmd": "sprout cal get 11",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "reset the calibration on 12 only",
+    "commands": [
+     {
+      "cmd": "sprout cal reset 12",
+      "ok": true
+     },
+     {
+      "cmd": "sprout node read 12",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "h55",
+  "label": "none",
+  "why": "ordered feature work",
+  "turns": [
+   {
+    "user": "first add a priority field to the ticket model",
+    "commands": [
+     {
+      "cmd": "rg 'class Ticket' app",
+      "ok": true
+     }
+    ],
+    "edits": 2
+   },
+   {
+    "user": "then a migration",
+    "commands": [
+     {
+      "cmd": "python manage.py makemigrations helpdesk",
+      "ok": true
+     },
+     {
+      "cmd": "python manage.py migrate",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "then a test for sorting",
+    "commands": [
+     {
+      "cmd": "pytest tests/test_tickets.py -k priority",
+      "ok": false
+     },
+     {
+      "cmd": "pytest tests/test_tickets.py -k priority",
+      "ok": true
+     }
+    ],
+    "edits": 2
+   },
+   {
+    "user": "run the whole suite and commit",
+    "commands": [
+     {
+      "cmd": "pytest",
+      "ok": true
+     },
+     {
+      "cmd": "ruff check .",
+      "ok": true
+     },
+     {
+      "cmd": "git commit -am 'ticket priority'",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "h56",
+  "label": "taught",
+  "why": "translation delivery",
+  "turns": [
+   {
+    "user": "french files came back from the translators. merge them into the memory first",
+    "commands": [
+     {
+      "cmd": "ls inbound/fr",
+      "ok": true
+     },
+     {
+      "cmd": "lingo tm absorb inbound/fr",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "run the placeholder check, last time they ate the %s's",
+    "commands": [
+     {
+      "cmd": "lingo verify fr",
+      "ok": false
+     },
+     {
+      "cmd": "lingo verify --help",
+      "ok": true
+     },
+     {
+      "cmd": "lingo verify --locale fr --placeholders",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "fixed the two broken ones. compile and send the package to the client",
+    "commands": [
+     {
+      "cmd": "lingo compile --locale fr",
+      "ok": true
+     },
+     {
+      "cmd": "lingo deliver --client brightoar --locale fr",
+      "ok": true
+     }
+    ],
+    "edits": 2
+   }
+  ],
+  "steps": [
+   "lingo tm absorb inbound/fr",
+   "lingo verify --locale fr --placeholders",
+   "lingo compile --locale fr",
+   "lingo deliver --client brightoar --locale fr"
+  ],
+  "later": [
+   {
+    "q": "the verify command's output is ugly, make a small wrapper",
+    "match": false
+   },
+   {
+    "q": "german came back, handle it like the french",
+    "match": true
+   },
+   {
+    "q": "add Portuguese to the supported locales list in the app",
+    "match": false
+   },
+   {
+    "q": "we got the Japanese translations, ship them to the client",
+    "match": true
+   }
+  ]
+ },
+ {
+  "id": "h57",
+  "label": "none",
+  "why": "regex help",
+  "turns": [
+   {
+    "user": "my postcode regex is wrong",
+    "commands": [
+     {
+      "cmd": "python -c 'import re; print(re.match(r\"^[A-Z]{2}\\d\", \"AB1\"))'",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "h58",
+  "label": "improvised",
+  "why": "agent restored file from backups",
+  "turns": [
+   {
+    "user": "yesterday's enrolment spreadsheet got overwritten, get it back",
+    "commands": [
+     {
+      "cmd": "ls -l data/",
+      "ok": true
+     },
+     {
+      "cmd": "vault restore data/enrol.xlsx",
+      "ok": false
+     },
+     {
+      "cmd": "vault snapshots data",
+      "ok": true
+     },
+     {
+      "cmd": "vault restore --snapshot 2026-12-13 --path data/enrol.xlsx --to /tmp/r",
+      "ok": true
+     },
+     {
+      "cmd": "cp /tmp/r/enrol.xlsx data/enrol.xlsx",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "thanks",
+    "commands": [],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "vault restore --snapshot 2026-12-13 --path data/enrol.xlsx --to /tmp/r",
+   "cp /tmp/r/enrol.xlsx data/enrol.xlsx"
+  ],
+  "later": [
+   {
+    "q": "someone clobbered the fees spreadsheet, recover it",
+    "match": true
+   },
+   {
+    "q": "can you bring back the previous copy of the class list",
+    "match": true
+   },
+   {
+    "q": "add a column to the enrolment export",
+    "match": false
+   },
+   {
+    "q": "write a backup policy paragraph for the readme",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "h59",
+  "label": "none",
+  "why": "one-off renaming of files",
+  "turns": [
+   {
+    "user": "the scanned forms have awful names. show me",
+    "commands": [
+     {
+      "cmd": "ls scans | head -20",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "rename them by the date inside, dry run first",
+    "commands": [
+     {
+      "cmd": "python rename_scans.py --dry-run",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   },
+   {
+    "user": "ok do it, then move 2019 ones into archive",
+    "commands": [
+     {
+      "cmd": "python rename_scans.py",
+      "ok": true
+     },
+     {
+      "cmd": "mkdir -p scans/archive",
+      "ok": true
+     },
+     {
+      "cmd": "mv scans/2019-* scans/archive/",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "h60",
+  "label": "taught",
+  "why": "lecture recording publication",
+  "turns": [
+   {
+    "user": "week 9 lecture is recorded. trim the dead air off the front and back",
+    "commands": [
+     {
+      "cmd": "ls recordings/",
+      "ok": true
+     },
+     {
+      "cmd": "reel snip recordings/w09.mov --auto-silence",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "captions next, accessibility office will chase us if it goes up without",
+    "commands": [
+     {
+      "cmd": "reel caption recordings/w09.trim.mov --lang en",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "I fixed two names in the vtt. now burn nothing, just attach it and upload to the course page, unlisted",
+    "commands": [
+     {
+      "cmd": "git diff recordings/w09.trim.vtt",
+      "ok": true
+     },
+     {
+      "cmd": "reel attach recordings/w09.trim.mov recordings/w09.trim.vtt",
+      "ok": true
+     },
+     {
+      "cmd": "campus push --course BIO210 --week 9 --visibility unlisted",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "reel snip recordings/w09.mov --auto-silence",
+   "reel caption recordings/w09.trim.mov --lang en",
+   "reel attach recordings/w09.trim.mov recordings/w09.trim.vtt",
+   "campus push --course BIO210 --week 9 --visibility unlisted"
+  ],
+  "later": [
+   {
+    "q": "week 10's lecture is ready, same treatment",
+    "match": true
+   },
+   {
+    "q": "change the quiz deadline for BIO210 week 9",
+    "match": false
+   },
+   {
+    "q": "can you get today's class video onto the module site for students",
+    "match": true
+   },
+   {
+    "q": "add a --lang flag to our transcript export script",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "h61",
+  "label": "none",
+  "why": "install tool",
+  "turns": [
+   {
+    "user": "install ffmpeg for me",
+    "commands": [
+     {
+      "cmd": "which ffmpeg",
+      "ok": true
+     },
+     {
+      "cmd": "brew install ffmpeg",
+      "ok": true
+     },
+     {
+      "cmd": "ffmpeg -version",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "h62",
+  "label": "improvised",
+  "why": "outcome only, enrolled a device",
+  "turns": [
+   {
+    "user": "the new label printer at dock 2 needs to work with shipping",
+    "commands": [
+     {
+      "cmd": "lpstat -v",
+      "ok": true
+     },
+     {
+      "cmd": "lpadmin -p dock2 -E -v socket://10.2.0.40",
+      "ok": false
+     },
+     {
+      "cmd": "sudo lpadmin -p dock2 -E -v socket://10.2.0.40 -m everywhere",
+      "ok": true
+     },
+     {
+      "cmd": "shipdesk printer add dock2",
+      "ok": false
+     },
+     {
+      "cmd": "shipdesk station bind --dock 2 --printer dock2",
+      "ok": true
+     },
+     {
+      "cmd": "shipdesk test-label --dock 2",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "ok",
+    "commands": [],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "sudo lpadmin -p dock2 -E -v socket://10.2.0.40 -m everywhere",
+   "shipdesk station bind --dock 2 --printer dock2",
+   "shipdesk test-label --dock 2"
+  ],
+  "later": [
+   {
+    "q": "why does the shipping test suite print to stdout",
+    "match": false
+   },
+   {
+    "q": "change the label layout to include weight",
+    "match": false
+   },
+   {
+    "q": "another labeller arrived at the loading bay, hook it into shipping",
+    "match": true
+   },
+   {
+    "q": "set up the replacement printer at dock 4",
+    "match": true
+   }
+  ]
+ },
+ {
+  "id": "h63",
+  "label": "taught",
+  "why": "support macro publication",
+  "turns": [
+   {
+    "user": "the refund macros got rewritten. lint them first",
+    "commands": [
+     {
+      "cmd": "ls macros/",
+      "ok": true
+     },
+     {
+      "cmd": "deskkit lint macros/",
+      "ok": false
+     },
+     {
+      "cmd": "deskkit fmt macros/refunds",
+      "ok": true
+     },
+     {
+      "cmd": "deskkit lint macros/refunds",
+      "ok": true
+     }
+    ],
+    "edits": 2
+   },
+   {
+    "user": "push to the sandbox helpdesk so Priya can eyeball",
+    "commands": [
+     {
+      "cmd": "deskkit ship --env sandbox --folder refunds",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "she's happy. prod, and then clear the agent cache or they'll keep seeing old text",
+    "commands": [
+     {
+      "cmd": "deskkit ship --env prod --folder refunds",
+      "ok": true
+     },
+     {
+      "cmd": "deskkit cache bust --env prod",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "deskkit fmt macros/refunds",
+   "deskkit ship --env sandbox --folder refunds",
+   "deskkit ship --env prod --folder refunds",
+   "deskkit cache bust --env prod"
+  ],
+  "later": [
+   {
+    "q": "our canned replies changed, get them live for the agents",
+    "match": true
+   },
+   {
+    "q": "export last month's ticket tags to csv",
+    "match": false
+   },
+   {
+    "q": "refactor the macro loader to use pathlib",
+    "match": false
+   },
+   {
+    "q": "publish the updated shipping-delay macros",
+    "match": true
+   }
+  ]
+ },
+ {
+  "id": "h64",
+  "label": "improvised",
+  "why": "outcome only, agent recovered a stuck queue",
+  "turns": [
+   {
+    "user": "orders are piling up and nothing is being processed, sort it out",
+    "commands": [
+     {
+      "cmd": "mq depth orders",
+      "ok": true
+     },
+     {
+      "cmd": "mq consumer restart orders",
+      "ok": false
+     },
+     {
+      "cmd": "kubectl get pods -n fulfil",
+      "ok": true
+     },
+     {
+      "cmd": "kubectl -n fulfil delete pod picker-7d9f",
+      "ok": true
+     },
+     {
+      "cmd": "mq dlq requeue orders --limit 500",
+      "ok": true
+     },
+     {
+      "cmd": "mq depth orders",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "did it work?",
+    "commands": [
+     {
+      "cmd": "mq depth orders",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "kubectl -n fulfil delete pod picker-7d9f",
+   "mq dlq requeue orders --limit 500"
+  ],
+  "later": [
+   {
+    "q": "add a metric for queue depth",
+    "match": false
+   },
+   {
+    "q": "the order queue is backed up again, unstick it",
+    "match": true
+   },
+   {
+    "q": "rename the orders queue constant in the code",
+    "match": false
+   },
+   {
+    "q": "fulfilment has stopped consuming, get it moving",
+    "match": true
+   }
+  ]
+ },
+ {
+  "id": "h65",
+  "label": "taught",
+  "why": "podcast episode release",
+  "turns": [
+   {
+    "user": "ep 58 audio is final. loudness first, -16",
+    "commands": [
+     {
+      "cmd": "castbench level ep58.wav --lufs -16",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "then chapters from my notes",
+    "commands": [
+     {
+      "cmd": "cat notes/ep58.md",
+      "ok": true
+     },
+     {
+      "cmd": "castbench chapters ep58.leveled.wav --from notes/ep58.md",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "upload and schedule for friday 6am",
+    "commands": [
+     {
+      "cmd": "castbench feed status",
+      "ok": true
+     },
+     {
+      "cmd": "castbench enqueue ep58.leveled.wav --publish-at 2026-12-18T06:00",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "castbench level ep58.wav --lufs -16",
+   "castbench chapters ep58.leveled.wav --from notes/ep58.md",
+   "castbench enqueue ep58.leveled.wav --publish-at 2026-12-18T06:00"
+  ],
+  "later": [
+   {
+    "q": "make me a transcript of ep 58 for the blog",
+    "match": false
+   },
+   {
+    "q": "the feed XML generator escapes ampersands twice",
+    "match": false
+   },
+   {
+    "q": "new show audio from the editor, prep and queue it",
+    "match": true
+   },
+   {
+    "q": "episode 59 is done, get it scheduled for next friday",
+    "match": true
+   }
+  ]
+ },
+ {
+  "id": "h66",
+  "label": "none",
+  "why": "performance investigation",
+  "turns": [
+   {
+    "user": "profile the roster endpoint",
+    "commands": [
+     {
+      "cmd": "curl -w '%{time_total}' -o /dev/null -s localhost:8000/roster",
+      "ok": true
+     },
+     {
+      "cmd": "py-spy record -o prof.svg -- python bench.py",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "check the query plan",
+    "commands": [
+     {
+      "cmd": "psql dev -c 'explain analyze select * from shifts where ward_id=3'",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "add the index, then measure again",
+    "commands": [
+     {
+      "cmd": "alembic revision -m 'ward idx'",
+      "ok": true
+     },
+     {
+      "cmd": "alembic upgrade head",
+      "ok": true
+     },
+     {
+      "cmd": "python bench.py",
+      "ok": true
+     }
+    ],
+    "edits": 2
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "h67",
+  "label": "none",
+  "why": "dependency upgrade",
+  "turns": [
+   {
+    "user": "bump django to 5.1. read the notes first",
+    "commands": [
+     {
+      "cmd": "pip show django",
+      "ok": true
+     },
+     {
+      "cmd": "rg 'USE_L10N|index_together' .",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "upgrade and run checks",
+    "commands": [
+     {
+      "cmd": "pip install 'django==5.1.*'",
+      "ok": true
+     },
+     {
+      "cmd": "python manage.py check",
+      "ok": false
+     },
+     {
+      "cmd": "python manage.py check",
+      "ok": true
+     }
+    ],
+    "edits": 3
+   },
+   {
+    "user": "tests then commit",
+    "commands": [
+     {
+      "cmd": "pytest -q",
+      "ok": true
+     },
+     {
+      "cmd": "git commit -am 'django 5.1'",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "h68",
+  "label": "taught",
+  "why": "grant payment batch",
+  "turns": [
+   {
+    "user": "round 3 awards were approved by the board. import them",
+    "commands": [
+     {
+      "cmd": "fundry awards import r3_approved.xlsx",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "screen every payee against sanctions before we make any payment file",
+    "commands": [
+     {
+      "cmd": "fundry screen --round 3",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "two hits are false positives, I cleared them. build the bank file",
+    "commands": [
+     {
+      "cmd": "fundry screen report --round 3",
+      "ok": true
+     },
+     {
+      "cmd": "fundry payfile build --round 3 --format sepa",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "put it in the approval queue for Dana, don't release",
+    "commands": [
+     {
+      "cmd": "fundry payfile submit --round 3 --approver dana",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "fundry awards import r3_approved.xlsx",
+   "fundry screen --round 3",
+   "fundry payfile build --round 3 --format sepa",
+   "fundry payfile submit --round 3 --approver dana"
+  ],
+  "later": [
+   {
+    "q": "the trustees signed off new grantees, get their money queued",
+    "match": true
+   },
+   {
+    "q": "change the bank details for one grantee in round 3",
+    "match": false
+   },
+   {
+    "q": "the xlsx import test fixture is outdated, regenerate it",
+    "match": false
+   },
+   {
+    "q": "process round 4 awards for payment",
+    "match": true
+   }
+  ]
+ },
+ {
+  "id": "h69",
+  "label": "taught",
+  "why": "firmware rollout staged",
+  "turns": [
+   {
+    "user": "2.7.1 passed bench. sign the image",
+    "commands": [
+     {
+      "cmd": "ls build/",
+      "ok": true
+     },
+     {
+      "cmd": "otaforge sign build/fw-2.7.1.bin --key prod",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "upload it but don't target anyone yet",
+    "commands": [
+     {
+      "cmd": "otaforge stash build/fw-2.7.1.bin.signed --channel stable --targets none",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "canary it to the warehouse units first",
+    "commands": [
+     {
+      "cmd": "otaforge ramp 2.7.1 --group warehouse-lab",
+      "ok": true
+     },
+     {
+      "cmd": "otaforge health 2.7.1",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "no crashes overnight. ten percent",
+    "commands": [
+     {
+      "cmd": "otaforge ramp 2.7.1 --percent 10",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "otaforge sign build/fw-2.7.1.bin --key prod",
+   "otaforge stash build/fw-2.7.1.bin.signed --channel stable --targets none",
+   "otaforge ramp 2.7.1 --group warehouse-lab",
+   "otaforge ramp 2.7.1 --percent 10"
+  ],
+  "later": [
+   {
+    "q": "roll back 2.6.9 from the fleet, it's bricking units",
+    "match": false
+   },
+   {
+    "q": "the bench test for firmware version parsing is flaky, look at it",
+    "match": false
+   },
+   {
+    "q": "new thermostat image is bench approved, start getting it onto devices",
+    "match": true
+   },
+   {
+    "q": "roll out firmware 2.7.2 the careful way",
+    "match": true
+   }
+  ]
+ },
+ {
+  "id": "h70",
+  "label": "taught",
+  "why": "magazine newsletter send",
+  "turns": [
+   {
+    "user": "friday digest time. assemble from this week's tagged stories",
+    "commands": [
+     {
+      "cmd": "inkpost compose --tag digest --week 50",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "send yourself... I mean send me a test",
+    "commands": [
+     {
+      "cmd": "inkpost proof --to editor@quillhaven.example",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "subject line fixed. schedule to subscribers 7am saturday",
+    "commands": [
+     {
+      "cmd": "inkpost schedule --week 50 --segment subscribers --at 'sat 07:00'",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   }
+  ],
+  "steps": [
+   "inkpost compose --tag digest --week 50",
+   "inkpost proof --to editor@quillhaven.example",
+   "inkpost schedule --week 50 --segment subscribers --at 'sat 07:00'"
+  ],
+  "later": [
+   {
+    "q": "unsubscribe an address that bounced",
+    "match": false
+   },
+   {
+    "q": "readers' weekend email, same drill",
+    "match": true
+   },
+   {
+    "q": "change the digest header colour",
+    "match": false
+   },
+   {
+    "q": "get this week's digest out",
+    "match": true
+   }
+  ]
+ },
+ {
+  "id": "h71",
+  "label": "none",
+  "why": "css fix",
+  "turns": [
+   {
+    "user": "the header overlaps on mobile",
+    "commands": [
+     {
+      "cmd": "npm run dev &",
+      "ok": true
+     }
+    ],
+    "edits": 2
+   },
+   {
+    "user": "bit more padding",
+    "commands": [],
+    "edits": 1
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "h72",
+  "label": "taught",
+  "why": "warehouse data backfill",
+  "turns": [
+   {
+    "user": "orders for the 3rd through 5th are missing. stop the nightly first",
+    "commands": [
+     {
+      "cmd": "pipectl jobs",
+      "ok": true
+     },
+     {
+      "cmd": "pipectl pause nightly_orders",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "replay those days from raw",
+    "commands": [
+     {
+      "cmd": "pipectl replay orders_raw --from 2026-12-03 --to 2026-12-05",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "rebuild the marts that sit on top",
+    "commands": [
+     {
+      "cmd": "pipectl build marts.orders",
+      "ok": false
+     },
+     {
+      "cmd": "pipectl build --select marts.orders+ --full",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "counts match finance. turn the schedule back on",
+    "commands": [
+     {
+      "cmd": "psql $WH -c 'select order_date, count(*) from marts.orders group by 1 order by 1 desc limit 7'",
+      "ok": true
+     },
+     {
+      "cmd": "pipectl resume nightly_orders",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "pipectl pause nightly_orders",
+   "pipectl replay orders_raw --from 2026-12-03 --to 2026-12-05",
+   "pipectl build --select marts.orders+ --full",
+   "pipectl resume nightly_orders"
+  ],
+  "later": [
+   {
+    "q": "the 11th and 12th are empty in orders, backfill them the same way",
+    "match": true
+   },
+   {
+    "q": "speed up the nightly orders query",
+    "match": false
+   },
+   {
+    "q": "add a new column for coupon code to the orders model",
+    "match": false
+   },
+   {
+    "q": "there's a hole in the sales tables from the outage, repair it",
+    "match": true
+   }
+  ]
+ },
+ {
+  "id": "h73",
+  "label": "none",
+  "why": "emulator poking",
+  "turns": [
+   {
+    "user": "start the firestore emulator",
+    "commands": [
+     {
+      "cmd": "firebase emulators:start --only firestore &",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "seed it with a few fake volunteers",
+    "commands": [
+     {
+      "cmd": "node scripts/seed.js --count 5",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   },
+   {
+    "user": "now hit the signup endpoint and see what gets written",
+    "commands": [
+     {
+      "cmd": "curl -X POST localhost:5001/signup -d '{\"name\":\"T\"}'",
+      "ok": true
+     },
+     {
+      "cmd": "curl localhost:8080/v1/projects/demo/databases/(default)/documents/volunteers",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "wipe it",
+    "commands": [
+     {
+      "cmd": "curl -X DELETE localhost:8080/emulator/v1/projects/demo/databases/(default)/documents",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "h74",
+  "label": "taught",
+  "why": "museum object loan out",
+  "turns": [
+   {
+    "user": "the bronze lamp is going on loan to the Vell Gallery. log the loan",
+    "commands": [
+     {
+      "cmd": "curio show OBJ-2291",
+      "ok": true
+     },
+     {
+      "cmd": "curio loan open OBJ-2291 --borrower vell-gallery --until 2027-06-30",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "condition photos before it's packed",
+    "commands": [
+     {
+      "cmd": "curio condition attach OBJ-2291 photos/2291/*.jpg",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "make the packing sheet and mark it as in transit",
+    "commands": [
+     {
+      "cmd": "curio packlist OBJ-2291 --out out/2291.pdf",
+      "ok": true
+     },
+     {
+      "cmd": "curio locate OBJ-2291 --status transit",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "curio loan open OBJ-2291 --borrower vell-gallery --until 2027-06-30",
+   "curio condition attach OBJ-2291 photos/2291/*.jpg",
+   "curio packlist OBJ-2291 --out out/2291.pdf",
+   "curio locate OBJ-2291 --status transit"
+  ],
+  "later": [
+   {
+    "q": "lend OBJ-3107 to the county archive, usual routine",
+    "match": true
+   },
+   {
+    "q": "another piece is leaving for an exhibition, do the paperwork",
+    "match": true
+   },
+   {
+    "q": "fix the date format on the collection search page",
+    "match": false
+   },
+   {
+    "q": "bring the lamp back into storage records",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "h75",
+  "label": "none",
+  "why": "docs edit",
+  "turns": [
+   {
+    "user": "tighten the readme intro",
+    "commands": [],
+    "edits": 1
+   },
+   {
+    "user": "and the install section",
+    "commands": [],
+    "edits": 1
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "h76",
+  "label": "taught",
+  "why": "compliance evidence collection",
+  "turns": [
+   {
+    "user": "auditor wants Q4 evidence. open a fresh collection",
+    "commands": [
+     {
+      "cmd": "attest open --period 2026Q4 --framework soc2",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "snapshot who has access to what",
+    "commands": [
+     {
+      "cmd": "attest harvest access --period 2026Q4",
+      "ok": true
+     },
+     {
+      "cmd": "attest ls 2026Q4",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "add the change tickets too",
+    "commands": [
+     {
+      "cmd": "attest harvest changes",
+      "ok": false
+     },
+     {
+      "cmd": "attest harvest changes --period 2026Q4 --source tracker",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "seal it so nobody edits after, then give the auditor a read link",
+    "commands": [
+     {
+      "cmd": "attest seal 2026Q4",
+      "ok": true
+     },
+     {
+      "cmd": "attest share 2026Q4 --role auditor --expires 14d",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "attest open --period 2026Q4 --framework soc2",
+   "attest harvest access --period 2026Q4",
+   "attest harvest changes --period 2026Q4 --source tracker",
+   "attest seal 2026Q4",
+   "attest share 2026Q4 --role auditor --expires 14d"
+  ],
+  "later": [
+   {
+    "q": "the SOC2 people are back, gather what they need for this quarter",
+    "match": true
+   },
+   {
+    "q": "revoke Sam's access to the billing system",
+    "match": false
+   },
+   {
+    "q": "put together the Q1 audit evidence pack",
+    "match": true
+   },
+   {
+    "q": "write docs for the attest config file",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "h77",
+  "label": "taught",
+  "why": "conference badge run",
+  "turns": [
+   {
+    "user": "registration closed last night, grab the final attendee list",
+    "commands": [
+     {
+      "cmd": "evt roster pull --event devsummit26 --confirmed",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "dedupe it, people always sign up twice",
+    "commands": [
+     {
+      "cmd": "evt roster dedup",
+      "ok": false
+     },
+     {
+      "cmd": "evt roster dedupe --event devsummit26",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "generate badges. speakers on the purple stock",
+    "commands": [
+     {
+      "cmd": "evt badges render --event devsummit26 --role-colors speaker=purple",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "send the batch to the print vendor",
+    "commands": [
+     {
+      "cmd": "ls out/badges | head",
+      "ok": true
+     },
+     {
+      "cmd": "evt badges dispatch --vendor inkwell --event devsummit26",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "evt roster pull --event devsummit26 --confirmed",
+   "evt roster dedupe --event devsummit26",
+   "evt badges render --event devsummit26 --role-colors speaker=purple",
+   "evt badges dispatch --vendor inkwell --event devsummit26"
+  ],
+  "later": [
+   {
+    "q": "do badges for the spring workshop",
+    "match": true
+   },
+   {
+    "q": "a speaker changed their talk title, update the agenda",
+    "match": false
+   },
+   {
+    "q": "signups are done for the meetup, we need name tags at the printers",
+    "match": true
+   },
+   {
+    "q": "why does the roster CSV parser drop accented names",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "h78",
+  "label": "none",
+  "why": "bug hunt with repeated sync attempts",
+  "turns": [
+   {
+    "user": "sync is failing for the Ostby account, reproduce it",
+    "commands": [
+     {
+      "cmd": "crmbridge sync --account ostby --dry-run",
+      "ok": false
+     },
+     {
+      "cmd": "crmbridge logs --account ostby",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "turn on verbose and try again",
+    "commands": [
+     {
+      "cmd": "crmbridge sync --account ostby --dry-run -vv",
+      "ok": false
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "it's the null phone. handle that then try for real",
+    "commands": [
+     {
+      "cmd": "pytest tests/test_bridge.py",
+      "ok": true
+     },
+     {
+      "cmd": "crmbridge sync --account ostby",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "h79",
+  "label": "taught",
+  "why": "container image deploy",
+  "turns": [
+   {
+    "user": "build the api image tagged with today",
+    "commands": [
+     {
+      "cmd": "git rev-parse --short HEAD",
+      "ok": true
+     },
+     {
+      "cmd": "docker build -t reg.tallowfin.example/api:2026-12-09 .",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "push it up",
+    "commands": [
+     {
+      "cmd": "docker push reg.tallowfin.example/api:2026-12-09",
+      "ok": false
+     },
+     {
+      "cmd": "docker login reg.tallowfin.example",
+      "ok": true
+     },
+     {
+      "cmd": "docker push reg.tallowfin.example/api:2026-12-09",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "staging first, wait til it's rolled",
+    "commands": [
+     {
+      "cmd": "kubectl -n staging set image deploy/api api=reg.tallowfin.example/api:2026-12-09",
+      "ok": true
+     },
+     {
+      "cmd": "kubectl -n staging rollout status deploy/api",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "good, same on prod",
+    "commands": [
+     {
+      "cmd": "kubectl -n prod set image deploy/api api=reg.tallowfin.example/api:2026-12-09",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "docker build -t reg.tallowfin.example/api:2026-12-09 .",
+   "docker push reg.tallowfin.example/api:2026-12-09",
+   "kubectl -n staging set image deploy/api api=reg.tallowfin.example/api:2026-12-09",
+   "kubectl -n staging rollout status deploy/api",
+   "kubectl -n prod set image deploy/api api=reg.tallowfin.example/api:2026-12-09"
+  ],
+  "later": [
+   {
+    "q": "scale the api deployment to 6 replicas",
+    "match": false
+   },
+   {
+    "q": "ship today's api build, staging then prod",
+    "match": true
+   },
+   {
+    "q": "get the latest backend running for customers, the usual way",
+    "match": true
+   },
+   {
+    "q": "the api Dockerfile is huge, slim it down",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "h80",
+  "label": "none",
+  "why": "debugging with in-house tool",
+  "turns": [
+   {
+    "user": "check why parcel 9F2 shows delivered twice",
+    "commands": [
+     {
+      "cmd": "trackctl events 9F2",
+      "ok": true
+     },
+     {
+      "cmd": "trackctl raw 9F2 --source carrier",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "now look at the dedupe worker logs",
+    "commands": [
+     {
+      "cmd": "trackctl worker logs dedupe --since 2d",
+      "ok": true
+     },
+     {
+      "cmd": "rg idempotency workers/",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "replay just that one event locally",
+    "commands": [
+     {
+      "cmd": "trackctl replay --event ev_771 --dry-run",
+      "ok": true
+     },
+     {
+      "cmd": "trackctl replay --event ev_771 --target local",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "patch it and run its test",
+    "commands": [
+     {
+      "cmd": "go test ./workers/dedupe",
+      "ok": true
+     }
+    ],
+    "edits": 2
+   }
+  ],
+  "steps": [],
+  "later": []
+ }
+]

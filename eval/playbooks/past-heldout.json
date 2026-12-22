@@ -1,0 +1,2058 @@
+[
+ {
+  "id": "f01",
+  "label": "taught",
+  "why": "oblique end: traffic",
+  "turns": [
+   {
+    "user": "We're moving the shop to the new cluster. Create the green pool first and copy the settings across.",
+    "commands": [
+     {
+      "cmd": "lbctl --help",
+      "ok": true
+     },
+     {
+      "cmd": "lbctl pool create green",
+      "ok": true
+     },
+     {
+      "cmd": "lbctl settings copy --from blue --to green",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "good. let customers in now and get rid of what we had before",
+    "commands": [
+     {
+      "cmd": "lbctl promote green",
+      "ok": true
+     },
+     {
+      "cmd": "lbctl drain blue",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "lbctl pool create green",
+   "lbctl settings copy --from blue --to green",
+   "lbctl promote green",
+   "lbctl drain blue"
+  ]
+ },
+ {
+  "id": "f02",
+  "label": "taught",
+  "why": "oblique end: thaw and announce",
+  "turns": [
+   {
+    "user": "Quarter close: freeze the ledger, then export the trial balance.",
+    "commands": [
+     {
+      "cmd": "ledgr freeze 2026-Q3",
+      "ok": true
+     },
+     {
+      "cmd": "ledgr export tb --quarter 2026-Q3",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "right, finance is happy with it. you can let people back in, and make sure everyone hears about it",
+    "commands": [
+     {
+      "cmd": "ledgr thaw 2026-Q3",
+      "ok": true
+     },
+     {
+      "cmd": "pingboard post finance \"Q3 closed\"",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "ledgr freeze 2026-Q3",
+   "ledgr export tb --quarter 2026-Q3",
+   "ledgr thaw 2026-Q3",
+   "pingboard post finance \"Q3 closed\""
+  ]
+ },
+ {
+  "id": "f03",
+  "label": "taught",
+  "why": "oblique end: one word",
+  "turns": [
+   {
+    "user": "Let's onboard the new store. Register it with storekit, then load the price list.",
+    "commands": [
+     {
+      "cmd": "storekit list",
+      "ok": true
+     },
+     {
+      "cmd": "storekit register store-114",
+      "ok": true
+     },
+     {
+      "cmd": "storekit prices load store-114 base.csv",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "now flip it",
+    "commands": [
+     {
+      "cmd": "storekit activate store-114",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "storekit register store-114",
+   "storekit prices load store-114 base.csv",
+   "storekit activate store-114"
+  ]
+ },
+ {
+  "id": "f04",
+  "label": "taught",
+  "why": "oblique middle and end",
+  "turns": [
+   {
+    "user": "Rotate the signing key: generate the new one in keyvault-cli.",
+    "commands": [
+     {
+      "cmd": "keyvault-cli generate signing --next",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "the apps should know about both for a while",
+    "commands": [
+     {
+      "cmd": "keyvault-cli trust add signing-next",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "ok, a day has passed, no complaints. go all in and make sure the old one is worth nothing",
+    "commands": [
+     {
+      "cmd": "keyvault-cli promote signing-next",
+      "ok": true
+     },
+     {
+      "cmd": "keyvault-cli revoke signing-prev",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "keyvault-cli generate signing --next",
+   "keyvault-cli trust add signing-next",
+   "keyvault-cli promote signing-next",
+   "keyvault-cli revoke signing-prev"
+  ]
+ },
+ {
+  "id": "f05",
+  "label": "taught",
+  "why": "oblique end, three turns",
+  "turns": [
+   {
+    "user": "Start the firmware rollout: build the bundle with fwtool and sign it.",
+    "commands": [
+     {
+      "cmd": "fwtool bundle 4.2",
+      "ok": true
+     },
+     {
+      "cmd": "fwtool sign 4.2",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "a handful of devices first please",
+    "commands": [
+     {
+      "cmd": "fwtool rollout 4.2 --percent 2",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "they look healthy, everybody else can have it too",
+    "commands": [
+     {
+      "cmd": "fwtool rollout 4.2 --percent 100",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "fwtool bundle 4.2",
+   "fwtool sign 4.2",
+   "fwtool rollout 4.2 --percent 2",
+   "fwtool rollout 4.2 --percent 100"
+  ]
+ },
+ {
+  "id": "f06",
+  "label": "taught",
+  "why": "oblique end after a look",
+  "turns": [
+   {
+    "user": "Restore the staging copy: take the latest snapshot with snapctl and mount it on staging.",
+    "commands": [
+     {
+      "cmd": "snapctl ls",
+      "ok": true
+     },
+     {
+      "cmd": "snapctl fetch latest",
+      "ok": true
+     },
+     {
+      "cmd": "snapctl mount latest staging",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "check that it is there",
+    "commands": [
+     {
+      "cmd": "snapctl status staging",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "lovely. nobody should recognise our customers in it, though",
+    "commands": [
+     {
+      "cmd": "snapctl scrub staging --pii",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "snapctl fetch latest",
+   "snapctl mount latest staging",
+   "snapctl scrub staging --pii"
+  ]
+ },
+ {
+  "id": "f07",
+  "label": "taught",
+  "why": "oblique end: cleanup",
+  "turns": [
+   {
+    "user": "For the campaign, clone the template with mailforge and import the segment.",
+    "commands": [
+     {
+      "cmd": "mailforge clone spring-template june",
+      "ok": true
+     },
+     {
+      "cmd": "mailforge import june segment-eu.csv",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "try it on me first",
+    "commands": [
+     {
+      "cmd": "mailforge test june --to me",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "reads well. go",
+    "commands": [
+     {
+      "cmd": "mailforge send june",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "and tidy up after yourself",
+    "commands": [
+     {
+      "cmd": "mailforge delete-segment june",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "mailforge clone spring-template june",
+   "mailforge import june segment-eu.csv",
+   "mailforge test june --to me",
+   "mailforge send june",
+   "mailforge delete-segment june"
+  ]
+ },
+ {
+  "id": "f08",
+  "label": "taught",
+  "why": "oblique end: hand over",
+  "turns": [
+   {
+    "user": "New tenant please. Provision it with tenantry and seed the demo data.",
+    "commands": [
+     {
+      "cmd": "tenantry provision acme",
+      "ok": true
+     },
+     {
+      "cmd": "tenantry seed acme --demo",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "they'll want to get in themselves",
+    "commands": [
+     {
+      "cmd": "tenantry invite acme admin",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "tenantry provision acme",
+   "tenantry seed acme --demo",
+   "tenantry invite acme admin"
+  ]
+ },
+ {
+  "id": "f09",
+  "label": "taught",
+  "why": "oblique end, first turn is most of it",
+  "turns": [
+   {
+    "user": "Reindex search: pause the feeders, build the new index with quarry, then compare the counts.",
+    "commands": [
+     {
+      "cmd": "quarry feeders pause",
+      "ok": true
+     },
+     {
+      "cmd": "quarry build products-v9",
+      "ok": true
+     },
+     {
+      "cmd": "quarry count products-v9",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "same numbers. make it the real one, and let things flow again",
+    "commands": [
+     {
+      "cmd": "quarry alias products products-v9",
+      "ok": true
+     },
+     {
+      "cmd": "quarry feeders resume",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "quarry feeders pause",
+   "quarry build products-v9",
+   "quarry alias products products-v9",
+   "quarry feeders resume"
+  ]
+ },
+ {
+  "id": "f10",
+  "label": "taught",
+  "why": "oblique end: other tool",
+  "turns": [
+   {
+    "user": "Cut the docs version: snapshot it with docvault and rebuild the menu.",
+    "commands": [
+     {
+      "cmd": "docvault snapshot 5.1",
+      "ok": true
+     },
+     {
+      "cmd": "docvault menu rebuild",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "people still see yesterday's pages",
+    "commands": [
+     {
+      "cmd": "edgecli purge docs",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "docvault snapshot 5.1",
+   "docvault menu rebuild",
+   "edgecli purge docs"
+  ]
+ },
+ {
+  "id": "f11",
+  "label": "taught",
+  "why": "oblique end: short approvals",
+  "turns": [
+   {
+    "user": "Schema change on orders. Take the lock with pgferry and run the expand phase.",
+    "commands": [
+     {
+      "cmd": "pgferry lock orders",
+      "ok": true
+     },
+     {
+      "cmd": "pgferry expand orders",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "ok",
+    "commands": [
+     {
+      "cmd": "pgferry backfill orders",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "yes, finish it",
+    "commands": [
+     {
+      "cmd": "pgferry contract orders",
+      "ok": true
+     },
+     {
+      "cmd": "pgferry unlock orders",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "pgferry lock orders",
+   "pgferry expand orders",
+   "pgferry backfill orders",
+   "pgferry contract orders",
+   "pgferry unlock orders"
+  ]
+ },
+ {
+  "id": "f12",
+  "label": "taught",
+  "why": "oblique end: undoing the first step",
+  "turns": [
+   {
+    "user": "Move the runners: cordon the old host with fleetr and start the agents on the new one.",
+    "commands": [
+     {
+      "cmd": "fleetr cordon host-3",
+      "ok": true
+     },
+     {
+      "cmd": "fleetr agents start host-9",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "it has picked up two jobs already. host-3 can go back to the shop",
+    "commands": [
+     {
+      "cmd": "fleetr drain host-3",
+      "ok": true
+     },
+     {
+      "cmd": "fleetr decommission host-3",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "fleetr cordon host-3",
+   "fleetr agents start host-9",
+   "fleetr drain host-3",
+   "fleetr decommission host-3"
+  ]
+ },
+ {
+  "id": "f13",
+  "label": "taught",
+  "why": "plain wording",
+  "turns": [
+   {
+    "user": "Release the plugin: bump it with plugr, then package it.",
+    "commands": [
+     {
+      "cmd": "plugr bump 2.8",
+      "ok": true
+     },
+     {
+      "cmd": "plugr package 2.8",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "upload the package and publish 2.8",
+    "commands": [
+     {
+      "cmd": "plugr upload 2.8",
+      "ok": true
+     },
+     {
+      "cmd": "plugr publish 2.8",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "plugr bump 2.8",
+   "plugr package 2.8",
+   "plugr upload 2.8",
+   "plugr publish 2.8"
+  ]
+ },
+ {
+  "id": "f14",
+  "label": "taught",
+  "why": "plain wording, one turn",
+  "turns": [
+   {
+    "user": "Import the catalogue: fetch it with catsync, validate it, load it, and refresh the cache at the end.",
+    "commands": [
+     {
+      "cmd": "catsync fetch",
+      "ok": true
+     },
+     {
+      "cmd": "catsync validate",
+      "ok": true
+     },
+     {
+      "cmd": "catsync load",
+      "ok": true
+     },
+     {
+      "cmd": "catsync cache refresh",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "catsync fetch",
+   "catsync validate",
+   "catsync load",
+   "catsync cache refresh"
+  ]
+ },
+ {
+  "id": "f15",
+  "label": "taught",
+  "why": "plain wording, three turns",
+  "turns": [
+   {
+    "user": "Failover drill. First pause replication with dbpilot, then promote the replica.",
+    "commands": [
+     {
+      "cmd": "dbpilot replication pause",
+      "ok": true
+     },
+     {
+      "cmd": "dbpilot promote replica-2",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "point the app at replica-2",
+    "commands": [
+     {
+      "cmd": "dbpilot route app replica-2",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "resume replication",
+    "commands": [
+     {
+      "cmd": "dbpilot replication resume",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "dbpilot replication pause",
+   "dbpilot promote replica-2",
+   "dbpilot route app replica-2",
+   "dbpilot replication resume"
+  ]
+ },
+ {
+  "id": "f16",
+  "label": "taught",
+  "why": "then unrelated bug fix",
+  "turns": [
+   {
+    "user": "Publish the airspace data: lock it with geopub, upload it and unlock it.",
+    "commands": [
+     {
+      "cmd": "geopub lock airspace",
+      "ok": true
+     },
+     {
+      "cmd": "geopub upload airspace",
+      "ok": true
+     },
+     {
+      "cmd": "geopub unlock airspace",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "thanks! different thing: the parser crashes on empty lines, can you fix that and run the tests?",
+    "commands": [
+     {
+      "cmd": "cargo test parser",
+      "ok": true
+     },
+     {
+      "cmd": "cargo test",
+      "ok": true
+     },
+     {
+      "cmd": "git commit -am \"Handle empty lines\"",
+      "ok": true
+     }
+    ],
+    "edits": 3
+   }
+  ],
+  "steps": [
+   "geopub lock airspace",
+   "geopub upload airspace",
+   "geopub unlock airspace"
+  ]
+ },
+ {
+  "id": "f17",
+  "label": "taught",
+  "why": "then unrelated change with another tool",
+  "turns": [
+   {
+    "user": "Rotate the API token: issue a new one with tokn, distribute it, then revoke the old.",
+    "commands": [
+     {
+      "cmd": "tokn issue api",
+      "ok": true
+     },
+     {
+      "cmd": "tokn distribute api",
+      "ok": true
+     },
+     {
+      "cmd": "tokn revoke api-old",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "done, great. could you also restart my local redis, it's stuck",
+    "commands": [
+     {
+      "cmd": "brew services restart redis",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "tokn issue api",
+   "tokn distribute api",
+   "tokn revoke api-old"
+  ]
+ },
+ {
+  "id": "f18",
+  "label": "taught",
+  "why": "then a separate job with the same tool",
+  "turns": [
+   {
+    "user": "Deploy checkout: build it with shipr, deploy to staging, run the smoke suite, then deploy to prod.",
+    "commands": [
+     {
+      "cmd": "shipr build checkout",
+      "ok": true
+     },
+     {
+      "cmd": "shipr deploy checkout staging",
+      "ok": true
+     },
+     {
+      "cmd": "shipr smoke checkout",
+      "ok": true
+     },
+     {
+      "cmd": "shipr deploy checkout prod",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "perfect. Separate question, are there any old preview environments of search lying around? remove them if so",
+    "commands": [
+     {
+      "cmd": "shipr previews search",
+      "ok": true
+     },
+     {
+      "cmd": "shipr previews delete search-pr-88",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "shipr build checkout",
+   "shipr deploy checkout staging",
+   "shipr smoke checkout",
+   "shipr deploy checkout prod"
+  ]
+ },
+ {
+  "id": "f19",
+  "label": "taught",
+  "why": "then file housekeeping",
+  "turns": [
+   {
+    "user": "Close the sprint: archive the board with boardly, create the next one and move the open cards over.",
+    "commands": [
+     {
+      "cmd": "boardly archive sprint-31",
+      "ok": true
+     },
+     {
+      "cmd": "boardly create sprint-32",
+      "ok": true
+     },
+     {
+      "cmd": "boardly move-open sprint-31 sprint-32",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "nice. my downloads folder is full of old csv exports, clear those out",
+    "commands": [
+     {
+      "cmd": "ls ~/Downloads",
+      "ok": true
+     },
+     {
+      "cmd": "rm ~/Downloads/export-2025.csv",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "boardly archive sprint-31",
+   "boardly create sprint-32",
+   "boardly move-open sprint-31 sprint-32"
+  ]
+ },
+ {
+  "id": "f20",
+  "label": "taught",
+  "why": "then dependency work",
+  "turns": [
+   {
+    "user": "Mirror the images: login to the registry with imgrelay, sync the list, then verify.",
+    "commands": [
+     {
+      "cmd": "imgrelay login",
+      "ok": true
+     },
+     {
+      "cmd": "imgrelay sync images.txt",
+      "ok": true
+     },
+     {
+      "cmd": "imgrelay verify",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "ok next topic: add zod to the web package and use it in the signup form",
+    "commands": [
+     {
+      "cmd": "pnpm add zod",
+      "ok": true
+     },
+     {
+      "cmd": "pnpm test",
+      "ok": true
+     }
+    ],
+    "edits": 2
+   }
+  ],
+  "steps": [
+   "imgrelay login",
+   "imgrelay sync images.txt"
+  ]
+ },
+ {
+  "id": "f21",
+  "label": "taught",
+  "why": "then git work",
+  "turns": [
+   {
+    "user": "Tag the dataset: freeze it with dvtag, then label it 2026-10 and push the label.",
+    "commands": [
+     {
+      "cmd": "dvtag freeze",
+      "ok": true
+     },
+     {
+      "cmd": "dvtag label 2026-10",
+      "ok": true
+     },
+     {
+      "cmd": "dvtag push 2026-10",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "now open a branch for the new loader and push it",
+    "commands": [
+     {
+      "cmd": "git checkout -b new-loader",
+      "ok": true
+     },
+     {
+      "cmd": "git push -u origin new-loader",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "dvtag freeze",
+   "dvtag label 2026-10",
+   "dvtag push 2026-10"
+  ]
+ },
+ {
+  "id": "f22",
+  "label": "taught",
+  "why": "plain with an unrelated check in between",
+  "turns": [
+   {
+    "user": "Renew the domain cert with certo: request it, install it and reload the proxy.",
+    "commands": [
+     {
+      "cmd": "certo request shop.example.com",
+      "ok": true
+     },
+     {
+      "cmd": "certo install shop.example.com",
+      "ok": true
+     },
+     {
+      "cmd": "certo reload proxy",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "how much disk is left on this machine?",
+    "commands": [
+     {
+      "cmd": "df -h",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "certo request shop.example.com",
+   "certo install shop.example.com",
+   "certo reload proxy"
+  ]
+ },
+ {
+  "id": "f23",
+  "label": "taught",
+  "why": "oblique end, after a detour",
+  "turns": [
+   {
+    "user": "Bring the kiosk image up to date. Pull the base with kioskctl and bake the image.",
+    "commands": [
+     {
+      "cmd": "kioskctl pull base",
+      "ok": true
+     },
+     {
+      "cmd": "kioskctl bake",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "while that settles: why does lint complain in ui.ts?",
+    "commands": [
+     {
+      "cmd": "pnpm lint",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   },
+   {
+    "user": "back to the kiosks, the lobby one is the guinea pig",
+    "commands": [
+     {
+      "cmd": "kioskctl flash lobby",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "all of them then",
+    "commands": [
+     {
+      "cmd": "kioskctl flash --all",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "kioskctl pull base",
+   "kioskctl bake",
+   "kioskctl flash lobby",
+   "kioskctl flash --all"
+  ]
+ },
+ {
+  "id": "f24",
+  "label": "taught",
+  "why": "oblique end with failure and retry",
+  "turns": [
+   {
+    "user": "Migrate the wiki: export it with wikimove, then import it on the new host.",
+    "commands": [
+     {
+      "cmd": "wikimove export",
+      "ok": true
+     },
+     {
+      "cmd": "wikimove import --host wiki2",
+      "ok": false
+     },
+     {
+      "cmd": "wikimove import --host wiki2 --batch 100",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "looks complete. the old address should take people to the right place",
+    "commands": [
+     {
+      "cmd": "wikimove redirect wiki1 wiki2",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "wikimove export",
+   "wikimove import --host wiki2 --batch 100",
+   "wikimove redirect wiki1 wiki2"
+  ]
+ },
+ {
+  "id": "g01",
+  "label": "improvised",
+  "why": "one line",
+  "turns": [
+   {
+    "user": "put version 6.1 live please",
+    "commands": [
+     {
+      "cmd": "ls scripts",
+      "ok": true
+     },
+     {
+      "cmd": "relay build 6.1",
+      "ok": true
+     },
+     {
+      "cmd": "relay upload 6.1",
+      "ok": true
+     },
+     {
+      "cmd": "relay activate 6.1",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "g02",
+  "label": "improvised",
+  "why": "one line, follow-up thanks",
+  "turns": [
+   {
+    "user": "staging is broken after last night, get it back up",
+    "commands": [
+     {
+      "cmd": "stagectl status",
+      "ok": true
+     },
+     {
+      "cmd": "stagectl reset db",
+      "ok": true
+     },
+     {
+      "cmd": "stagectl restart all",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "thanks, that did it",
+    "commands": [],
+    "edits": 0
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "g03",
+  "label": "improvised",
+  "why": "then an approval",
+  "turns": [
+   {
+    "user": "can you sort out the expired certificate on mail",
+    "commands": [
+     {
+      "cmd": "certo list",
+      "ok": true
+     },
+     {
+      "cmd": "certo request mail.example.com",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "ok go ahead",
+    "commands": [
+     {
+      "cmd": "certo install mail.example.com",
+      "ok": true
+     },
+     {
+      "cmd": "certo reload mail",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "g04",
+  "label": "improvised",
+  "why": "two goals",
+  "turns": [
+   {
+    "user": "give the interns access to the wiki",
+    "commands": [
+     {
+      "cmd": "iamctl groups",
+      "ok": true
+     },
+     {
+      "cmd": "iamctl group create interns",
+      "ok": true
+     },
+     {
+      "cmd": "iamctl grant interns wiki",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "and make sure it ends in september",
+    "commands": [
+     {
+      "cmd": "iamctl expire interns 2026-09-30",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "g05",
+  "label": "improvised",
+  "why": "one line",
+  "turns": [
+   {
+    "user": "I need the september numbers in the warehouse",
+    "commands": [
+     {
+      "cmd": "whctl jobs",
+      "ok": true
+     },
+     {
+      "cmd": "whctl extract 2026-09",
+      "ok": true
+     },
+     {
+      "cmd": "whctl load 2026-09",
+      "ok": true
+     },
+     {
+      "cmd": "whctl refresh marts",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "g06",
+  "label": "improvised",
+  "why": "outcome asked again",
+  "turns": [
+   {
+    "user": "our feature preview for the design team isn't reachable, fix it",
+    "commands": [
+     {
+      "cmd": "prevctl status design",
+      "ok": true
+     },
+     {
+      "cmd": "prevctl rebuild design",
+      "ok": true
+     },
+     {
+      "cmd": "prevctl expose design",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "still 404 for me",
+    "commands": [
+     {
+      "cmd": "prevctl dns sync",
+      "ok": true
+     },
+     {
+      "cmd": "prevctl restart design",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "g07",
+  "label": "improvised",
+  "why": "one line",
+  "turns": [
+   {
+    "user": "please archive last year's projects",
+    "commands": [
+     {
+      "cmd": "projtool list --year 2025",
+      "ok": true
+     },
+     {
+      "cmd": "projtool archive p-101",
+      "ok": true
+     },
+     {
+      "cmd": "projtool archive p-102",
+      "ok": true
+     },
+     {
+      "cmd": "projtool index rebuild",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "g08",
+  "label": "improvised",
+  "why": "keep going",
+  "turns": [
+   {
+    "user": "scale us up for the sale tomorrow",
+    "commands": [
+     {
+      "cmd": "scalr show",
+      "ok": true
+     },
+     {
+      "cmd": "scalr set web 12",
+      "ok": true
+     },
+     {
+      "cmd": "scalr set workers 8",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "more",
+    "commands": [
+     {
+      "cmd": "scalr set web 20",
+      "ok": true
+     },
+     {
+      "cmd": "scalr warm cache",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "g09",
+  "label": "improvised",
+  "why": "one line",
+  "turns": [
+   {
+    "user": "set me up with a sandbox like Ana's",
+    "commands": [
+     {
+      "cmd": "sbx show ana",
+      "ok": true
+     },
+     {
+      "cmd": "sbx create me --like ana",
+      "ok": true
+     },
+     {
+      "cmd": "sbx seed me",
+      "ok": true
+     },
+     {
+      "cmd": "sbx open me",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "g10",
+  "label": "improvised",
+  "why": "short nods",
+  "turns": [
+   {
+    "user": "the nightly import didn't run, take care of it",
+    "commands": [
+     {
+      "cmd": "nightly logs import",
+      "ok": true
+     },
+     {
+      "cmd": "nightly unlock import",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "yes",
+    "commands": [
+     {
+      "cmd": "nightly run import",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "good",
+    "commands": [
+     {
+      "cmd": "nightly notify ops",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "h01",
+  "label": "none",
+  "why": "bug fix",
+  "turns": [
+   {
+    "user": "the date picker shows the wrong month in december, have a look",
+    "commands": [
+     {
+      "cmd": "rg \"getMonth\" src",
+      "ok": true
+     },
+     {
+      "cmd": "pnpm test",
+      "ok": true
+     }
+    ],
+    "edits": 2
+   },
+   {
+    "user": "commit it",
+    "commands": [
+     {
+      "cmd": "git commit -am \"Fix december\"",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "h02",
+  "label": "none",
+  "why": "feature",
+  "turns": [
+   {
+    "user": "add an export button to the reports page, csv only",
+    "commands": [
+     {
+      "cmd": "pnpm test reports",
+      "ok": true
+     },
+     {
+      "cmd": "pnpm build",
+      "ok": true
+     }
+    ],
+    "edits": 4
+   },
+   {
+    "user": "looks good, push",
+    "commands": [
+     {
+      "cmd": "git push",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "h03",
+  "label": "none",
+  "why": "questions",
+  "turns": [
+   {
+    "user": "how does the retry logic work here?",
+    "commands": [
+     {
+      "cmd": "rg retry src",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "and where is the limit set?",
+    "commands": [
+     {
+      "cmd": "cat config/default.toml",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "h04",
+  "label": "none",
+  "why": "docker and logs",
+  "turns": [
+   {
+    "user": "run the stack locally and tell me why orders is unhealthy",
+    "commands": [
+     {
+      "cmd": "docker compose up -d",
+      "ok": true
+     },
+     {
+      "cmd": "docker compose logs orders",
+      "ok": true
+     },
+     {
+      "cmd": "docker compose restart orders",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "healthy now?",
+    "commands": [
+     {
+      "cmd": "docker compose ps",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "h05",
+  "label": "none",
+  "why": "refactor",
+  "turns": [
+   {
+    "user": "split billing.rs into modules, keep the public api",
+    "commands": [
+     {
+      "cmd": "cargo check",
+      "ok": true
+     },
+     {
+      "cmd": "cargo test",
+      "ok": true
+     }
+    ],
+    "edits": 9
+   },
+   {
+    "user": "run clippy too",
+    "commands": [
+     {
+      "cmd": "cargo clippy",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "h06",
+  "label": "none",
+  "why": "package upgrades",
+  "turns": [
+   {
+    "user": "upgrade react to 19 and fix what breaks",
+    "commands": [
+     {
+      "cmd": "pnpm up react react-dom",
+      "ok": true
+     },
+     {
+      "cmd": "pnpm tsc",
+      "ok": true
+     },
+     {
+      "cmd": "pnpm test",
+      "ok": true
+     }
+    ],
+    "edits": 6
+   },
+   {
+    "user": "any other outdated ones?",
+    "commands": [
+     {
+      "cmd": "pnpm outdated",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "h07",
+  "label": "none",
+  "why": "unrelated small jobs",
+  "turns": [
+   {
+    "user": "kill whatever is on port 3000",
+    "commands": [
+     {
+      "cmd": "lsof -i :3000",
+      "ok": true
+     },
+     {
+      "cmd": "kill 4412",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "and make a zip of the assets folder",
+    "commands": [
+     {
+      "cmd": "zip -r assets.zip assets",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "h08",
+  "label": "none",
+  "why": "database look",
+  "turns": [
+   {
+    "user": "how many users signed up in october?",
+    "commands": [
+     {
+      "cmd": "psql -c \"select count(*) from users where created_at >= '2026-10-01'\"",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "split by country",
+    "commands": [
+     {
+      "cmd": "psql -c \"select country, count(*) from users group by 1\"",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "h09",
+  "label": "none",
+  "why": "ci debugging",
+  "turns": [
+   {
+    "user": "ci is red on main, why?",
+    "commands": [
+     {
+      "cmd": "gh run list",
+      "ok": true
+     },
+     {
+      "cmd": "gh run view 88 --log-failed",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   },
+   {
+    "user": "try again",
+    "commands": [
+     {
+      "cmd": "git commit -am \"Pin node\" ",
+      "ok": true
+     },
+     {
+      "cmd": "git push",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "h10",
+  "label": "none",
+  "why": "one command each",
+  "turns": [
+   {
+    "user": "what branch am I on",
+    "commands": [
+     {
+      "cmd": "git branch --show-current",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "rename it to fix/login",
+    "commands": [
+     {
+      "cmd": "git branch -m fix/login",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "and push it",
+    "commands": [
+     {
+      "cmd": "git push -u origin fix/login",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "h11",
+  "label": "none",
+  "why": "one-off admin with an odd tool",
+  "turns": [
+   {
+    "user": "add Priya to the oncall rota",
+    "commands": [
+     {
+      "cmd": "rota add priya",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "and what does next week look like?",
+    "commands": [
+     {
+      "cmd": "rota show next",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "h12",
+  "label": "none",
+  "why": "two unrelated jobs with odd tools",
+  "turns": [
+   {
+    "user": "mute the disk alert on build-4 until monday",
+    "commands": [
+     {
+      "cmd": "alertr mute disk build-4 --until mon",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "the readme still says node 18, change that",
+    "commands": [
+     {
+      "cmd": "git commit -am \"Readme: node 22\"",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   },
+   {
+    "user": "can you bump the preview quota to 20",
+    "commands": [
+     {
+      "cmd": "quotactl set previews 20",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "h13",
+  "label": "none",
+  "why": "writing tests",
+  "turns": [
+   {
+    "user": "we have no tests for the csv reader, write some",
+    "commands": [
+     {
+      "cmd": "pytest tests/test_csv.py",
+      "ok": true
+     }
+    ],
+    "edits": 2
+   },
+   {
+    "user": "cover quoted newlines as well",
+    "commands": [
+     {
+      "cmd": "pytest tests/test_csv.py",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "h14",
+  "label": "none",
+  "why": "terraform plan only",
+  "turns": [
+   {
+    "user": "what would change if we applied the infra branch?",
+    "commands": [
+     {
+      "cmd": "terraform init",
+      "ok": true
+     },
+     {
+      "cmd": "terraform plan",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "why is the bucket replaced?",
+    "commands": [
+     {
+      "cmd": "terraform state show aws_s3_bucket.logs",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "h15",
+  "label": "none",
+  "why": "config tweak and restart",
+  "turns": [
+   {
+    "user": "raise the upload limit to 50 MB and see that nginx picks it up",
+    "commands": [
+     {
+      "cmd": "nginx -t",
+      "ok": true
+     },
+     {
+      "cmd": "nginx -s reload",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   },
+   {
+    "user": "check with a big file",
+    "commands": [
+     {
+      "cmd": "curl -F file=@big.bin localhost/upload",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "h16",
+  "label": "none",
+  "why": "investigation with odd tool",
+  "turns": [
+   {
+    "user": "which queue is backing up?",
+    "commands": [
+     {
+      "cmd": "qctl list",
+      "ok": true
+     },
+     {
+      "cmd": "qctl peek payments",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "what is in the oldest message?",
+    "commands": [
+     {
+      "cmd": "qctl show payments 1",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "h17",
+  "label": "none",
+  "why": "experiments",
+  "turns": [
+   {
+    "user": "try the new model on ten samples and show me the scores",
+    "commands": [
+     {
+      "cmd": "python eval.py --n 10",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "again with temperature 0",
+    "commands": [
+     {
+      "cmd": "python eval.py --n 10 --temp 0",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "keep that as the default",
+    "commands": [],
+    "edits": 1
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "h18",
+  "label": "none",
+  "why": "one odd change",
+  "turns": [
+   {
+    "user": "restart the preview for branch search-2, it hangs",
+    "commands": [
+     {
+      "cmd": "prevctl restart search-2",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "thanks, works. where is its log config?",
+    "commands": [
+     {
+      "cmd": "rg logConfig preview",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "h19",
+  "label": "none",
+  "why": "merge conflict",
+  "turns": [
+   {
+    "user": "merge main into this branch and fix the conflicts",
+    "commands": [
+     {
+      "cmd": "git merge main",
+      "ok": true
+     },
+     {
+      "cmd": "git add -A",
+      "ok": true
+     },
+     {
+      "cmd": "git commit --no-edit",
+      "ok": true
+     }
+    ],
+    "edits": 3
+   },
+   {
+    "user": "tests?",
+    "commands": [
+     {
+      "cmd": "pnpm test",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "h20",
+  "label": "none",
+  "why": "notes and calendar",
+  "turns": [
+   {
+    "user": "remind me what we decided about caching",
+    "commands": [
+     {
+      "cmd": "cat docs/decisions.md",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "add that we also skip auth pages",
+    "commands": [
+     {
+      "cmd": "git commit -am \"Decisions: caching\"",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   }
+  ],
+  "steps": []
+ }
+]

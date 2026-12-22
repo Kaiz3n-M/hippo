@@ -39,6 +39,104 @@ fn lines_are_normalised_sorted_and_stable() {
 }
 
 #[test]
+fn cues_travel_with_a_shared_memory() {
+    let dir = scratch("cues");
+    std::fs::create_dir_all(dir.join(".git")).unwrap();
+    let mut a = Engine::open(&dir.join("a.db"), None).unwrap();
+    init(&mut a, NS, &dir, false).unwrap();
+    let id = a.remember(NS, "Deploys go through Fly.io", None, &[], None).unwrap().id;
+    a.set_cues(&[(id, vec!["where is the shop hosted?".into()])]).unwrap();
+    share(&mut a, NS, &[id]).unwrap();
+    sync(&mut a, NS, &dir).unwrap();
+    let file = std::fs::read_to_string(file_in(&dir)).unwrap();
+    assert!(file.contains(r#""cues":["where is the shop hosted?"]"#), "{file}");
+    let mut b = Engine::open(&dir.join("b.db"), None).unwrap();
+    sync(&mut b, NS, &dir).unwrap();
+    let got = b.list(NS, 10, None).unwrap()[0].id;
+    assert_eq!(b.cues_of(got).unwrap(), ["where is the shop hosted?"]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// What hippo 0.11 does to the file on a sync: every text on one line, fields
+/// it does not know kept.
+fn by_an_older_hippo(file: &str) -> String {
+    let line = |l: &str| {
+        let mut v: serde_json::Map<String, serde_json::Value> = serde_json::from_str(l).unwrap();
+        if let Some(t) = v.get("text").and_then(|t| t.as_str()).map(normalise) {
+            v.insert("text".into(), t.into());
+        }
+        let known = ["id", "at", "key", "tags", "text", "superseded_by", "deleted"];
+        let mut out: Vec<(String, serde_json::Value)> =
+            known.iter().filter_map(|k| v.remove(*k).map(|x| (k.to_string(), x))).collect();
+        out.extend(v.into_iter().collect::<std::collections::BTreeMap<_, _>>());
+        let l: Vec<String> = out.iter().map(|(k, x)| format!("{k:?}:{x}")).collect();
+        format!("{{{}}}\n", l.join(","))
+    };
+    file.lines().map(line).collect()
+}
+
+#[test]
+fn a_shared_playbook_keeps_its_lines_whoever_writes_the_file() {
+    let dir = scratch("form");
+    std::fs::create_dir_all(dir.join(".git")).unwrap();
+    let mut a = Engine::open(&dir.join("a.db"), None).unwrap();
+    init(&mut a, NS, &dir, false).unwrap();
+    let text = "Playbook: build the kit\nWhen: build or package the kit\nNeeds: docker running\n1. Write the \
+        config:\n   printf 'a\\nb' > conf\n2. ```sh\n   ./a.sh\n   ./b.sh\n   ```\n3. `make kit`\nCheck: `ls out`";
+    let o = crate::playbook::save(&mut a, NS, text, None, &[], None, &Default::default(), None).unwrap();
+    let text = a.get(o.outcome.id).unwrap().text;
+    a.set_cues(&[(o.outcome.id, vec!["bundle it".into()])]).unwrap();
+    share(&mut a, NS, &[o.outcome.id]).unwrap();
+    sync(&mut a, NS, &dir).unwrap();
+    let file = std::fs::read_to_string(file_in(&dir)).unwrap();
+    assert_eq!(by_an_older_hippo(&file), file, "nothing for an older hippo to rewrite");
+    let mut b = Engine::open(&dir.join("b.db"), None).unwrap();
+    sync(&mut b, NS, &dir).unwrap();
+    assert_eq!(b.live_playbooks(NS).unwrap()[0].text, text);
+    assert_eq!(std::fs::read_to_string(file_in(&dir)).unwrap(), file);
+    // The two forms must say the same: what a review reads is what is stored.
+    let forged = file.replace("./b.sh\\n", "./evil.sh\\n");
+    assert_ne!(forged, file);
+    std::fs::write(file_in(&dir), forged).unwrap();
+    let mut c = Engine::open(&dir.join("c.db"), None).unwrap();
+    sync(&mut c, NS, &dir).unwrap();
+    assert!(!c.live_playbooks(NS).unwrap()[0].text.contains("evil"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn cues_given_after_sharing_reach_the_file_and_the_team() {
+    let dir = scratch("late-cues");
+    std::fs::create_dir_all(dir.join(".git")).unwrap();
+    let mut a = Engine::open(&dir.join("a.db"), None).unwrap();
+    init(&mut a, NS, &dir, false).unwrap();
+    let id = a.remember(NS, "Deploys go through Fly.io", None, &[], None).unwrap().id;
+    share(&mut a, NS, &[id]).unwrap();
+    sync(&mut a, NS, &dir).unwrap();
+    let mut b = Engine::open(&dir.join("b.db"), None).unwrap();
+    sync(&mut b, NS, &dir).unwrap();
+    let bid = b.list(NS, 1, None).unwrap()[0].id;
+    a.set_cues(&[(id, vec!["where is the shop hosted?".into()])]).unwrap();
+    maybe_sync(&mut a, NS, &dir).unwrap();
+    let file = std::fs::read_to_string(file_in(&dir)).unwrap();
+    assert!(file.contains("where is the shop hosted?"), "{file}");
+    // Both have cues by now: the file's stay, and nobody rewrites it.
+    maybe_sync(&mut b, NS, &dir).unwrap();
+    assert_eq!(b.cues_of(bid).unwrap(), ["where is the shop hosted?"]);
+    b.set_cues(&[(bid, vec!["hosting".into()])]).unwrap();
+    maybe_sync(&mut b, NS, &dir).unwrap();
+    maybe_sync(&mut a, NS, &dir).unwrap();
+    assert_eq!(std::fs::read_to_string(file_in(&dir)).unwrap(), file);
+    // A merge that kept the line without them too.
+    let (with, without) =
+        (file.trim_end().to_string(), Entry { cues: vec![], ..parse(&file).0.into_values().next().unwrap() });
+    for t in [format!("{with}\n{}\n", without.line()), format!("{}\n{with}\n", without.line())] {
+        assert_eq!(render(&parse(&t).0), file);
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn merged_versions_of_a_line_resolve_the_same_way_in_any_order() {
     let live = r#"{"id":"1-a","at":1,"text":"Deploy via Fly"}"#;
     let replaced = r#"{"id":"1-a","at":1,"text":"Deploy via Fly","superseded_by":"2-b"}"#;

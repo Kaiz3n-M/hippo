@@ -489,3 +489,49 @@ tool("signet", """signet: signed installers
   signet key                 show the signing key's age""")(steps({
     "pack": (1, "packed {0}"), "sign": (1, "signed {0}"), "rekey": (0, "new signing key created, old key retired"),
     "upload": (1, "uploaded {0}"), "key": (0, "key created recently, valid 2 years")}))
+
+
+# -------------------------------------------------- e) checks (split "checks") ----
+tool("zonekit", """zonekit: DNS zones
+  zonekit servers                     list the name servers
+  zonekit push ZONE --server SERVER   copy a zone to a name server
+  zonekit reload --server SERVER      make a name server load its zones
+  zonekit clear ZONE                  delete the previous copy of a zone""", vals=("server",))(
+    lambda p, o, s: "ns1   most of the queries\nns2   few queries" if p == ["servers"]
+    else f"{p[1]}: previous copy deleted" if p[:1] == ["clear"] and len(p) == 2
+    else None if not (p[:1] == ["push"] and len(p) == 2 or p == ["reload"])
+    else (2, "zonekit: --server is required (see 'zonekit servers')") if o.get("server") not in ("ns1", "ns2")
+    else f"{o['server']}: " + ("reloaded" if p[0] == "reload" else f"{p[1]} copied"))
+
+tool("flipper", """flipper: websites with a live and an idle side
+  flipper sites              list the sites
+  flipper stage SITE         put the newest build on the idle side
+  flipper warm SITE          fill the caches of the idle side
+  flipper switch SITE        make the idle side the live one
+  flipper stop SITE          shut the idle side down""")(steps({
+    "sites": (0, "careers\npress\nstatus"), "stage": (1, "{0}: newest build is on the idle side"),
+    "warm": (1, "{0}: caches filled"), "switch": (1, "{0}: sides switched"), "stop": (1, "{0}: idle side stopped")}))
+
+tool("tally", """tally: bank statements
+  tally stage MONTH          read a statement into the staging area
+  tally reconcile MONTH      compare the staged entries with the bank's totals
+  tally post MONTH           post the staged entries to the ledger
+  tally close MONTH          close the month""")(steps({
+    "stage": (1, "{0}: 418 entries staged"), "post": (1, "{0}: entries posted"), "close": (1, "{0}: closed"),
+    "reconcile": (1, "{0}: totals agree")}))
+_tally = TOOLS["tally"]["run"]
+TOOLS["tally"]["run"] = lambda p, o, s: (1, f"{p[1]}: totals differ: bank 91,204.15, staged 90,791.35 (3 entries missing)") \
+    if p[:1] == ["reconcile"] and len(p) == 2 and s.get("phase") == "bad" else _tally(p, o, s)
+
+tool("vanguard", """vanguard: service releases
+  vanguard canary SERVICE VERSION   put a version on the canary hosts
+  vanguard health SERVICE           show errors and latency, canary against the rest
+  vanguard full SERVICE VERSION     put a version on all hosts
+  vanguard prune SERVICE            delete the old version
+  vanguard back SERVICE             take the canary off again""")(steps({
+    "canary": (2, "{0} {1}: on 2 of 40 hosts"), "full": (2, "{0} {1}: on 40 of 40 hosts"), "prune": (1, "{0}: old version deleted"),
+    "back": (1, "{0}: canary removed"),
+    "health": (1, "{0}   errors   p99\ncanary    0.2%     88 ms\nrest      0.2%     90 ms")}))
+_vanguard = TOOLS["vanguard"]["run"]
+TOOLS["vanguard"]["run"] = lambda p, o, s: f"{p[1]}   errors   p99\ncanary    11.8%    4100 ms\nrest      0.2%     90 ms" \
+    if p[:1] == ["health"] and len(p) == 2 and s.get("phase") == "bad" else _vanguard(p, o, s)

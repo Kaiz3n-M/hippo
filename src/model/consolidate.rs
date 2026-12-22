@@ -83,13 +83,16 @@ CREATE TABLE IF NOT EXISTS model_derived (id INTEGER PRIMARY KEY, source_id INTE
 /// Memories not consolidated yet, oldest first.
 fn todo(conn: &Connection, o: &Options) -> Result<Vec<Source>> {
     conn.execute_batch(TABLES)?;
-    let mut st = conn.prepare(
+    let mut st = conn.prepare(&format!(
         "SELECT id, namespace, text, created_at FROM memories
          WHERE superseded_by IS NULL AND expires_at IS NULL AND length(text) >= ?1
            AND (source IS NULL OR source != ?2)
            AND id NOT IN (SELECT memory_id FROM model_consolidated)
+           AND NOT {}
          ORDER BY created_at, id",
-    )?;
+        // A playbook is only useful whole.
+        crate::playbook::SQL
+    ))?;
     let rows = st
         .query_map(params![o.min_chars as i64, SOURCE], |r| {
             Ok(Source { id: r.get(0)?, ns: r.get(1)?, text: r.get(2)?, at: r.get(3)? })
@@ -350,7 +353,7 @@ impl Lock {
             return None;
         }
         let _ = crate::private::create_dir_all(home);
-        std::fs::write(&path, std::process::id().to_string()).ok()?;
+        crate::private::write(&path, &std::process::id().to_string()).ok()?;
         Some(Lock(path))
     }
 }

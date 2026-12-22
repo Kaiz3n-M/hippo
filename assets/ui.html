@@ -130,6 +130,7 @@ function card(m, extra, actions = true) {
     el("span", {}, `#${m.id}`), m.key ? el("span", { class: "chip" }, m.key) : null,
     ...m.tags.map(t => el("span", { class: "chip" }, "#" + t)),
     m.shared ? el("span", { class: "chip", title: "Shared with the team through git" }, "team") : null,
+    m.cues ? el("span", { class: "chip kind", title: "Other words it is found by; not part of the memory: " + m.cues.join(" · ") }, "cues") : null,
     m.expires ? el("span", { class: "chip", title: "Recalled only until then; hippo tidy deletes it after" }, m.expires) : null,
     m.namespace !== state.ns ? el("span", {}, label(m.namespace)) : null, el("span", {}, m.date), extra || null);
   const text = el("div", { class: "text" }, m.text);

@@ -89,7 +89,7 @@ impl Provider for ClaudeCli {
     fn complete(&self, system: &str, prompt: &str, timeout: Duration) -> Result<Reply> {
         // An empty directory: no CLAUDE.md or project settings to discover.
         let cwd = std::env::temp_dir().join("hippo-model-cwd");
-        std::fs::create_dir_all(&cwd)?;
+        crate::private::create_dir_all(&cwd)?;
         let mut cmd = Command::new(&self.command);
         cmd.arg("-p")
             .args(CLAUDE_FLAGS)

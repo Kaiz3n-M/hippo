@@ -2,6 +2,65 @@
 
 ## 0.11.3
 
+- **Playbooks: memory for how things are done.** `remember` accepts a
+  procedure (release, deploy, migration) as a playbook: a name, a `When:`
+  line, numbered steps with the exact commands, and optionally `Check:` and
+  `Not when:`. A vague one (no usable `When:`, no exact command, one step) is
+  refused with the reason. Recall searches the name and the `When:` line only
+  and returns every step in order, or one line saying how to get them; never
+  a cut procedure. `replaces` with "3. <new step>" changes that step and
+  keeps the others and the history; a step whose file or script is gone is
+  marked. The prompt hook adds a playbook that clearly fits, the session
+  brief names the stored ones. On 172 held-out questions
+  written without sight of the rules: asked for in the playbook's own words,
+  24 of 24 came back whole; asked for with no word of its name, 8 of 48 whole
+  and 10 named, 27 found nothing. With the cues agents now add (below), on a
+  repeat of the same questions: 14 whole, 15 named, 16 nothing. Of 30 requests
+  for another, similar procedure 4 bring a whole playbook that does not belong
+  (2 without cues), and 2 of 30 fact questions do. Replies to fact questions keep the same memories as before. The
+  tool descriptions grow by about 90 tokens. In 12 held-out coding-agent
+  scenarios the agent repeated a multi-step procedure in 16 of 24 runs instead
+  of 1, all in two scenarios of three, with no more failed controls
+  ([results](docs/benchmarks.md#doing-multi-step-work-again), measured before
+  cues were added). See
+  [Playbooks](docs/how-it-works.md#playbooks).
+- **Procedures you teach step by step get saved (Claude Code).** When you walk
+  the agent through ordered steps over one or more turns, with any
+  command-line tool, the Stop hook asks for a playbook, quoting your words
+  and the commands, and asks for just the new steps when you go on. On 40
+  held-out procedures told over 4 to 6 turns it asked about all 40, and about
+  1 of 20 sessions of other work; an agent that saves what it is asked to ends
+  with the last step in 34 of 40. A playbook that stops before the steps you
+  gave last says it is incomplete (33 of 35), with the commands. If you went
+  on in words that name none of the commands, it says that it may be. A run nobody
+  directed can't overwrite a playbook you taught without your say, though 3
+  of 10 improvised runs passed as yours. A step that a newer note contradicts
+  is shown with that note: 8 of 40 held out were caught, with no false mark
+  on 40 others. The hook reads Claude Code's transcript for this; hippo
+  stores none of your prompts. See
+  [Playbooks](docs/how-it-works.md#playbooks).
+- **Cues: agents say how a memory may be asked for.** `remember` takes up to
+  four `cues`, other words or questions someone may look the fact up with
+  ("kid's hobby" for "User's daughter plays the violin"). hippo uses them
+  only to find the memory: they are never shown, and never satisfy the
+  attribute, qualifier or name checks. On held-out questions that share no
+  content word with the answer, 73 of 113 get it in the first three
+  memories instead of 51; over all held-out questions 262 of 306 instead of
+  240, none lost. Off-topic silence is unchanged (55 of 56), near-miss
+  silence 49 of 93 instead of 51. No model call is added; the tool
+  definitions grow by about 107 tokens. Memories without cues are found
+  exactly as before. `hippo remember --cue`, export and import, the team
+  file and `hippo ui` handle them; existing databases get a `cues` column on
+  first open, and older versions ignore it. See
+  [how it works](docs/how-it-works.md#cues) and
+  [benchmarks](docs/benchmarks.md#cues).
+- **The team file holds a playbook's line breaks in a field of their own**
+  (`form`), so a teammate's hippo 0.11, which writes every text on one line,
+  leaves them alone. See
+  [the file](docs/cli.md#sharing-with-a-team).
+
+## 0.11.3
+
 - **Fixed: the installer could fail with a 403.** It asked GitHub's API for
   the latest version, which allows 60 requests an hour per IP address, so an
   office or VPN could use them up. It now reads the releases page. The fix

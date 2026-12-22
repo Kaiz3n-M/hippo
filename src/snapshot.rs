@@ -8,7 +8,7 @@ use std::fs::File;
 use std::io::{self, BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 
-pub const MAGIC: &[u8; 8] = b"HIPPOIX2";
+pub const MAGIC: &[u8; 8] = b"HIPPOIX3";
 
 /// Where `ns`'s snapshot lives for the database at `db`: a folder beside it,
 /// one file per namespace (its name hex-encoded, so any namespace is a valid

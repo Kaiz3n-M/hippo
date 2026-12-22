@@ -1,0 +1,267 @@
+{
+ "Playbook: add a database migration\nWhen: change the schema: new table, column or index\n1. `sqlx migrate add <name>`\n2. Write the SQL in `migrations/`\n3. `sqlx migrate run`\n4. `cargo sqlx prepare --workspace`\n5. Commit `.sqlx/` with the migration\nCheck: `cargo sqlx prepare --check` passes\nNot when: changing rows only, use a backfill": [
+  "how do I add a table or column to the database schema",
+  "sqlx migration steps",
+  "new index or column migration procedure",
+  "schema change workflow"
+ ],
+ "Playbook: add a locale\nWhen: support a new language\n1. `cp app/lib/l10n/app_en.arb app/lib/l10n/app_<code>.arb` and translate the values\n2. add the code to `CFBundleLocalizations` in `app/ios/Runner/Info.plist`\n3. add email templates under `api/templates/<code>/`\n4. `cd app && flutter gen-l10n && flutter test`\nCheck: switch the simulator language and walk the booking flow.": [
+  "how do I add a new language",
+  "add a translation or locale",
+  "support another language in the app",
+  "localization steps for a new language"
+ ],
+ "Playbook: add a new language to the app\nWhen: translate the interface, support another locale\n1. Copy `locales/en.json` to `locales/<code>.json`\n2. Add the code to `src/i18n.ts`\n3. `pnpm i18n:check`\nCheck: the switcher shows it": [
+  "add a translation",
+  "new locale",
+  "localize the app",
+  "support another language",
+  "i18n new language"
+ ],
+ "Playbook: add an Airflow DAG\nWhen: new scheduled pipeline or nightly job\n1. Copy `dags/_template.py`\n2. Set the owner and schedule\n3. `pytest tests/dags`\n4. `make deploy-dags`\nCheck: it shows up in the Airflow UI without import errors": [
+  "how do I create a new scheduled job",
+  "new nightly pipeline steps",
+  "add a dag to airflow",
+  "deploy a new airflow dag",
+  "schedule a recurring data pipeline"
+ ],
+ "Playbook: apply a Terraform change\nWhen: infrastructure change: new bucket, security group, instance size\n1. `cd infra && terraform init`\n2. `terraform plan -out plan.out`\n3. Get the plan reviewed in the pull request\n4. `terraform apply plan.out`\nCheck: a second `terraform plan` shows no changes\nNot when: DNS, which is in Cloudflare": [
+  "how do I roll out infrastructure changes",
+  "terraform deploy steps",
+  "how to apply infra change with plan review",
+  "bucket or security group or instance size change procedure"
+ ],
+ "Playbook: apply a schema migration\nWhen: add a column or table in production\n1. `goose -dir api/db/migrations create add_thing sql`\n2. `goose -dir api/db/migrations postgres \"$LOCAL_DSN\" up` then `down` then `up` again to prove it reverses\n3. `goose -dir api/db/migrations postgres \"$STG_DSN\" up`\n4. `gcloud sql backups create --instance fp-prod --description pre-migration`\n5. `cloud-sql-proxy fernpass-prod:europe-west3:fp-prod --port 6543`\n6. `goose -dir api/db/migrations postgres \"$PROD_DSN\" up`\nCheck: `goose ... status` shows nothing pending.\nNot when: the change drops or renames a column the running revision still reads; do expand/contract over two releases.": [
+  "how do I add a column or table to production",
+  "database migration steps with goose and Cloud SQL",
+  "release steps for schema change"
+ ],
+ "Playbook: backfill a Dagster partition range\nWhen: reprocess some days, fill a gap in readings\n1. `aws s3 ls s3://brinewell-raw/readings/dt=<start>/` to make sure the raw files exist\n2. `uv run dagster job backfill -j readings_daily --from <start> --to <end>`\n3. watch at http://localhost:3070 until all partitions are green\n4. `uv run dbt run --select stg_readings+ --target prod`\nCheck: `SELECT reading_date, count(*) FROM marts.fct_readings GROUP BY 1` shows no holes.": [
+  "fill missing days in readings",
+  "reprocess a date range",
+  "readings gap backfill",
+  "rerun daily readings job for dates",
+  "how do I backfill dagster partitions"
+ ],
+ "Playbook: backfill a dbt model\nWhen: history is missing or wrong in a table after changing its logic\n1. `dbt run --select <model> --full-refresh --target prod`\n2. `dbt test --select <model>`\nCheck: row counts match `scripts/rowcounts.sql`": [
+  "rebuild dbt table history after logic change",
+  "full refresh dbt model on prod",
+  "fix wrong historical rows in dbt model",
+  "backfill dbt table"
+ ],
+ "Playbook: backfill a new column\nWhen: fill old rows after adding a column, one-off data fix\n1. write the job in `api/cmd/backfill/<name>/main.go` with batches of 500 and a `--dry-run` flag\n2. `go run ./cmd/backfill/<name> --dsn \"$STG_DSN\" --dry-run`\n3. `go run ./cmd/backfill/<name> --dsn \"$STG_DSN\"`\n4. `gcloud sql backups create --instance fp-prod`\n5. `go run ./cmd/backfill/<name> --dsn \"$PROD_DSN\" --sleep 200ms`\nCheck: `SELECT count(*) FROM <table> WHERE <column> IS NULL` returns 0.\nNot when: more than a few million rows, ask first.": [
+  "how do I fill in existing rows for a new column",
+  "one-off data backfill procedure",
+  "populate old records after schema change",
+  "backfill migration steps staging then prod"
+ ],
+ "Playbook: change a sensor protobuf schema\nWhen: firmware adds a new measurement field\n1. add the field to `proto/reading.proto` with a new tag number\n2. `buf breaking --against '.git#branch=main'`\n3. `buf generate`\n4. `uv run pytest tests/ingest`\n5. `uv run python scripts/register_schema.py --topic sensor.readings.v2`\n6. deploy the consumer before the firmware\nCheck: Schema Registry shows the new version.": [
+  "how do I add a field to the sensor reading schema",
+  "firmware new measurement field protobuf steps",
+  "register new sensor schema version"
+ ],
+ "Playbook: clean up stale preview environments\nWhen: too many review apps are running, hosting bill is high\n1. `fly apps list | grep lumen-pr`\n2. `./scripts/destroy-preview.sh <app>` for each closed pull request\nCheck: only open PRs are left": [
+  "remove old review apps",
+  "delete closed PR preview apps",
+  "reduce fly.io costs from preview environments",
+  "how do I destroy stale lumen-pr apps?"
+ ],
+ "Playbook: delete a customer's data\nWhen: GDPR erasure request, right to be forgotten\n1. `python scripts/erase.py --customer <id> --dry-run`\n2. `python scripts/erase.py --customer <id>`\n3. Reply on the ticket\nCheck: the id returns no rows in Snowflake": [
+  "how do I erase a customer's data",
+  "GDPR deletion steps",
+  "delete customer records from Snowflake",
+  "customer data removal procedure",
+  "erasure request ticket"
+ ],
+ "Playbook: deploy API to production\nWhen: ship the backend, push the API live, release the server changes\n1. `git checkout main && git pull --ff-only`\n2. `make test`\n3. `gcloud builds submit api --tag europe-west3-docker.pkg.dev/fernpass-prod/api/api:$(git rev-parse --short HEAD)`\n4. `gcloud run deploy api --image europe-west3-docker.pkg.dev/fernpass-prod/api/api:$(git rev-parse --short HEAD) --region europe-west3 --no-traffic --tag canary`\n5. `curl -fsS https://canary---api-fp.a.run.app/healthz`\n6. `gcloud run services update-traffic api --to-latest --region europe-west3`\nCheck: `/version` returns the new short SHA and the Sentry error rate stays flat for 10 minutes.\nNot when: the change includes a migration that has not been applied yet.": [
+  "how do I release the backend to production",
+  "steps to push the API live on Cloud Run",
+  "canary deploy procedure for the API"
+ ],
+ "Playbook: deploy the API to production\nWhen: put the backend live, roll out the server to customers\n1. `make build-api`\n2. `fly deploy --config fly.prod.toml`\n3. `fly status -a lumen-prod`\nCheck: `curl https://api.lumen.example/health` returns ok\nNot when: staging, which deploys itself from main": [
+  "how do I ship the backend to prod",
+  "release the server to customers",
+  "fly production deploy steps",
+  "go live with the API"
+ ],
+ "Playbook: deploy the sink consumer\nWhen: ship consumer changes\n1. `docker build -t $ECR/readings-sink:$SHA ingest/`\n2. `docker push $ECR/readings-sink:$SHA`\n3. `helm upgrade readings-sink charts/sink -n ingest --set image.tag=$SHA --atomic`\n4. `kubectl -n ingest rollout status deploy/readings-sink`\nCheck: lag stays flat.\nNot when: rolling back, use `helm rollback readings-sink -n ingest`.": [
+  "how do I deploy readings-sink",
+  "ship the sink consumer to kubernetes",
+  "release the ingest consumer with helm",
+  "roll back the sink consumer"
+ ],
+ "Playbook: full refresh an incremental model\nWhen: columns changed on an incremental model or history is wrong\n1. `uv run dbt ls --select <model>+`\n2. `snowsql -q \"CREATE TABLE BRINEWELL.BACKUP.<model>_bak CLONE BRINEWELL.MARTS.<model>\"`\n3. `uv run dbt run --select <model>+ --full-refresh --target prod`\n4. `uv run dbt test --select <model>+ --target prod`\nCheck: row count is at least that of the clone.\nNot when: the raw data for the period has already expired from S3.": [
+  "how do I rebuild an incremental dbt model from scratch",
+  "dbt full-refresh steps with backup clone",
+  "incremental model history is wrong what to do",
+  "reprocess dbt incremental table after schema change"
+ ],
+ "Playbook: give an analyst warehouse access\nWhen: someone needs Snowflake permissions, a new user in the warehouse\n1. Add them to `access/roles.yml`\n2. `python scripts/sync_roles.py --apply`\nCheck: `SHOW GRANTS TO USER <name>`": [
+  "grant Snowflake access to a new analyst",
+  "onboard a user to the data warehouse",
+  "add a new user to Snowflake roles",
+  "how do I give someone warehouse permissions?"
+ ],
+ "Playbook: halt a bad mobile rollout\nWhen: new app version is crashing for users\n1. `cd app/android && bundle exec fastlane halt_rollout`\n2. pause the phased release in App Store Connect\n3. if the crash is server-triggered, set the kill flag: `psql \"$PROD_DSN\" -c \"UPDATE flags SET enabled=false WHERE name='<flag>'\"`\nCheck: crash-free sessions recover in Sentry.": [
+  "stop a crashing app release",
+  "roll back mobile app version",
+  "emergency pause phased release",
+  "disable server kill switch for app crash"
+ ],
+ "Playbook: on-call: regulator report late\nWhen: paged because the 06:00 report did not arrive\n1. open the failed run in Dagster\n2. `uv run dagster asset materialize --select regulator_report --partition <date>`\n3. if Snowflake is queued, `ALTER WAREHOUSE TRANSFORM_WH SET WAREHOUSE_SIZE='LARGE';`\n4. `aws s3 ls s3://brinewell-reports/<date>/`\n5. set the warehouse back to SMALL\nCheck: the file is there and the email went out.\nNot when: the source data is missing, escalate to Ottoline.": [
+  "regulator report missing",
+  "06:00 report didn't arrive",
+  "on-call page regulator report",
+  "what do I do when the regulator report is late?"
+ ],
+ "Playbook: on-call: waitlist stuck\nWhen: people are not being promoted from the waitlist\n1. `gcloud run jobs executions list --job waitlist-promoter --region europe-west3 --limit 5`\n2. `gcloud logging read 'resource.labels.job_name=\"waitlist-promoter\" severity>=ERROR' --limit 20`\n3. if a lock is held, find it with `SELECT pid, query FROM pg_stat_activity WHERE wait_event_type='Lock'` and `SELECT pg_terminate_backend(<pid>)`\n4. `gcloud run jobs execute waitlist-promoter --region europe-west3`\nCheck: the newest execution succeeds and the waitlist count shrinks.": [
+  "waitlist not moving",
+  "promoter job stuck",
+  "nobody getting promoted off the waitlist",
+  "how do I unstick the waitlist promoter"
+ ],
+ "Playbook: onboard a new data source\nWhen: connect another vendor or SaaS to the warehouse\n1. Create the connector in `connectors/<name>.yml`\n2. `meltano add extractor <name>`\n3. `meltano run <name> target-snowflake`\n4. Add a staging model in `models/staging/`\nCheck: rows land in RAW.<NAME>": [
+  "add a new data source",
+  "connect a new SaaS vendor to the warehouse",
+  "how do I onboard an extractor into Snowflake",
+  "meltano add extractor steps",
+  "new connector setup procedure"
+ ],
+ "Playbook: onboard a new developer\nWhen: someone joins the team, set up a laptop from scratch\n1. `brew bundle`\n2. `mise install`\n3. `cp .env.example .env`\n4. `make dev`\nCheck: http://localhost:3000 loads": [
+  "new hire setup",
+  "set up a new laptop",
+  "how do I get the dev environment running?",
+  "first day developer setup"
+ ],
+ "Playbook: onboard a new farm site\nWhen: a new site joins the co-op\n1. add the three-letter code to `dbt/seeds/sites.csv`\n2. `uv run dbt seed --select sites --target prod`\n3. add the gateway to `infra/prod/gateways.tfvars` and apply\n4. `uv run python scripts/issue_gateway_cert.py --site <CODE>`\n5. check for messages with `kcat -b $BROKERS -t sensor.readings.v2 -C -o -100 -e | grep <CODE>`\nCheck: the site shows on the Grafana map within 10 minutes.": [
+  "add a new site to the co-op",
+  "how do I register a new farm site",
+  "steps for a new gateway and sensor site",
+  "site onboarding checklist"
+ ],
+ "Playbook: regenerate sqlc code\nWhen: I changed a query or the schema and the Go types are stale\n1. edit the SQL in `api/db/queries`\n2. `cd api && sqlc generate`\n3. `go build ./... && go test ./internal/store/...`\nCheck: `git diff --stat` only shows generated files plus your query.": [
+  "how do I regenerate sqlc code after changing a query",
+  "sqlc generate steps",
+  "Go types out of date after schema change",
+  "rebuild generated database code",
+  "update sqlc queries and run store tests"
+ ],
+ "Playbook: regenerate the API client\nWhen: the OpenAPI spec changed, TypeScript types are out of date\n1. `cargo run --bin openapi > openapi.json`\n2. `pnpm --filter client generate`\n3. `pnpm --filter client test`\nCheck: `git diff --stat packages/client` shows only generated files": [
+  "how do I regenerate the API client",
+  "update TypeScript types after OpenAPI change",
+  "openapi client codegen steps",
+  "refresh generated client types"
+ ],
+ "Playbook: release dbt models\nWhen: ship model changes to prod\n1. `uv run dbt build --select state:modified+ --defer --state prod-manifest --target dev`\n2. merge the PR\n3. `git checkout main && git pull`\n4. `uv run dbt build --select state:modified+ --target prod --state prod-manifest`\n5. `uv run dbt docs generate --target prod && aws s3 cp target/manifest.json s3://brinewell-artifacts/prod-manifest/manifest.json`\nCheck: all tests pass and Grafana panels still load.\nNot when: an incremental model changed its columns, see the full refresh playbook.": [
+  "how do I deploy dbt changes to production",
+  "dbt release steps",
+  "ship dbt model changes",
+  "publish dbt prod manifest to S3"
+ ],
+ "Playbook: release the CLI\nWhen: ship, publish or tag a new version of the lumen command\n1. Bump the version in `Cargo.toml` and `CHANGELOG.md`\n2. `cargo test --all`\n3. `git commit -am \"Release X.Y.Z\"`\n4. `git tag vX.Y.Z && git push origin main --tags`\n5. `cargo publish -p lumen-cli`\nCheck: `gh release view vX.Y.Z` lists four binaries\nNot when: hotfixes to an old version": [
+  "how do I cut a lumen release",
+  "publish a new lumen version",
+  "tag and push a release of the CLI",
+  "steps to ship lumen-cli to crates.io"
+ ],
+ "Playbook: release the harrow Python package\nWhen: publish the internal library, cut a version for other teams\n1. `poetry version minor`\n2. `git tag $(poetry version -s) && git push --tags`\n3. `poetry publish --build -r internal`\nCheck: `pip index versions harrow` lists it": [
+  "how do I publish harrow",
+  "cut a new harrow release for other teams",
+  "release steps for the internal Python library",
+  "bump version and push to internal package index"
+ ],
+ "Playbook: release the mobile app\nWhen: send a new build to the stores\n1. bump `version:` in `app/pubspec.yaml`\n2. `cd app && flutter test`\n3. `cd ios && bundle exec fastlane beta`\n4. `cd ../android && bundle exec fastlane internal`\n5. after QA sign-off, `bundle exec fastlane release rollout:0.1`\nNot when: only the API changed.": [
+  "ship a new mobile build",
+  "publish the app to TestFlight and Play internal track",
+  "how do I do a Flutter app release?",
+  "mobile app rollout steps"
+ ],
+ "Playbook: replay Kafka from an offset\nWhen: consumer dropped or mangled messages in the last week\n1. stop the consumer: `kubectl -n ingest scale deploy/readings-sink --replicas=0`\n2. `kafka-consumer-groups.sh --bootstrap-server $BROKERS --group readings-sink --topic sensor.readings.v2 --reset-offsets --to-datetime <ts> --dry-run`\n3. run it again with `--execute`\n4. `kubectl -n ingest scale deploy/readings-sink --replicas=3`\nCheck: lag falls back to near zero.\nNot when: older than 7 days, use the Dagster backfill from S3.": [
+  "reset kafka consumer offsets",
+  "rewind readings-sink consumer group",
+  "replay messages after consumer dropped data",
+  "recover mangled sensor readings from kafka"
+ ],
+ "Playbook: rerun a failed Airflow job\nWhen: last night's load failed, data is late\n1. Open the task log\n2. `airflow tasks clear <dag> -s <date> -e <date>`\n3. `airflow dags backfill <dag> -s <date>`\nCheck: the run is green": [
+  "rerun failed airflow dag",
+  "backfill after failed load",
+  "data is late, rerun the load",
+  "clear and backfill airflow task"
+ ],
+ "Playbook: respond to a disk-full alert\nWhen: pager says a volume is at 90 percent\n1. `kubectl exec -it <pod> -- df -h`\n2. Delete `/data/tmp`\n3. `kubectl patch pvc <pvc> -p '...'` to grow it\nCheck: alert resolves in 5 minutes": [
+  "disk full runbook",
+  "volume at 90 percent what do I do",
+  "pager disk usage alert steps",
+  "grow persistent volume claim when out of space"
+ ],
+ "Playbook: restore a Postgres backup locally\nWhen: reproduce a customer's bug with real data, load a dump on my machine\n1. `./scripts/fetch-dump.sh latest`\n2. `dropdb lumen_dev && createdb lumen_dev`\n3. `pg_restore -d lumen_dev dump.pgc`\n4. `psql lumen_dev -f scripts/anonymise.sql`\nCheck: login works with test@lumen.example": [
+  "restore database dump locally",
+  "load customer data on my machine to reproduce a bug",
+  "pg_restore lumen_dev setup",
+  "reproduce bug with production-like data",
+  "anonymised database dump setup"
+ ],
+ "Playbook: restore a dropped Snowflake table\nWhen: someone dropped or overwrote a table\n1. `UNDROP TABLE marts.<t>;` if it was dropped\n2. if overwritten: `CREATE TABLE marts.<t>_restored CLONE marts.<t> BEFORE (STATEMENT => '<query_id>');`\n3. `ALTER TABLE marts.<t>_restored SWAP WITH marts.<t>;`\n4. `uv run dbt test --select <t>`\nCheck: counts look like yesterday's.\nNot when: more than 7 days ago.": [
+  "recover deleted Snowflake table",
+  "undo table overwrite in Snowflake",
+  "roll back marts table",
+  "Time Travel restore table"
+ ],
+ "Playbook: restore database from backup\nWhen: data got deleted or corrupted and we need it back\n1. `gcloud sql backups list --instance fp-prod`\n2. `gcloud sql instances create fp-restore --database-version POSTGRES_16 --region europe-west3 --tier db-custom-2-7680`\n3. `gcloud sql backups restore <BACKUP_ID> --restore-instance fp-restore --backup-instance fp-prod`\n4. export only the affected table with `pg_dump -t <table> --data-only`\n5. load it into prod inside a transaction and compare counts before `COMMIT`\n6. `gcloud sql instances delete fp-restore`\nCheck: row counts match the backup and the affected gym confirms their bookings.\nNot when: the whole instance is down; that is a failover, not a restore.": [
+  "recover deleted data",
+  "restore corrupted table from Cloud SQL backup",
+  "roll back lost rows",
+  "how do I get data back from backup"
+ ],
+ "Playbook: roll back API\nWhen: the deploy broke prod, revert the backend\n1. `gcloud run revisions list --service api --region europe-west3 --limit 5`\n2. `gcloud run services update-traffic api --to-revisions <previous-revision>=100 --region europe-west3`\n3. `curl -fsS https://api.fernpass.example/version`\nCheck: version shows the old SHA and errors drop.\nNot when: the bad change is in the database, not the code.": [
+  "how do I revert a bad backend deploy?",
+  "undo the production release",
+  "rollback Cloud Run API traffic",
+  "roll back to previous revision"
+ ],
+ "Playbook: roll back the API\nWhen: production is broken after a deploy, go back to the previous version\n1. `fly releases -a lumen-prod` and note the last good one\n2. `fly deploy --image registry.fly.io/lumen-prod:<tag>`\n3. Post in #incidents\nCheck: error rate in Grafana drops": [
+  "how do I revert a bad deploy",
+  "undo the release in production",
+  "rollback to previous version after broken deploy",
+  "fly rollback steps"
+ ],
+ "Playbook: rotate Stripe key\nWhen: the payment key leaked or the 90 days are up\n1. create the new restricted key in the Stripe dashboard\n2. `printf %s \"$NEW_KEY\" | gcloud secrets versions add stripe-api-key --data-file=-`\n3. `gcloud run services update api --region europe-west3 --update-secrets STRIPE_KEY=stripe-api-key:latest`\n4. make a 1 euro test booking and refund it\n5. revoke the old key in the dashboard\nCheck: no 401s from Stripe in the logs.\nNot when: it is the webhook signing secret, which has its own steps.": [
+  "how do I replace the Stripe API key",
+  "payment key leaked what to do",
+  "rotate the stripe secret after 90 days",
+  "Stripe key rotation steps"
+ ],
+ "Playbook: rotate Stripe webhook secret\nWhen: webhook signature failures or scheduled rotation of the signing secret\n1. in Stripe, roll the endpoint secret with a 24h overlap\n2. `printf %s \"$WHSEC\" | gcloud secrets versions add stripe-webhook-secret --data-file=-`\n3. `gcloud run services update api --region europe-west3 --update-secrets STRIPE_WHSEC=stripe-webhook-secret:latest`\n4. `stripe trigger payment_intent.succeeded`\nCheck: the event shows 200 in the Stripe dashboard.": [
+  "how do I rotate the Stripe signing secret",
+  "Stripe webhook signature failing, what to do",
+  "update the webhook endpoint secret on Cloud Run"
+ ],
+ "Playbook: rotate dbt Snowflake key\nWhen: scheduled rotation or someone left\n1. `openssl genrsa 2048 | openssl pkcs8 -topk8 -inform PEM -out rsa_new.p8 -nocrypt`\n2. `openssl rsa -in rsa_new.p8 -pubout -out rsa_new.pub`\n3. `ALTER USER DBT_SVC SET RSA_PUBLIC_KEY_2='<pub>';`\n4. `aws secretsmanager put-secret-value --secret-id brinewell/dbt/private-key --secret-binary fileb://rsa_new.p8`\n5. `uv run dbt debug --target prod`\n6. `ALTER USER DBT_SVC UNSET RSA_PUBLIC_KEY;` and delete the local key files\nCheck: next scheduled run is green.\nNot when: it's the Kafka SASL password.": [
+  "how do I rotate the dbt Snowflake key pair?",
+  "rotate DBT_SVC RSA key",
+  "steps to replace dbt service account key after someone leaves"
+ ],
+ "Playbook: rotate the Stripe webhook secret\nWhen: the payment provider key leaked or expires\n1. Create the new secret in the Stripe dashboard\n2. `fly secrets set STRIPE_WEBHOOK_SECRET=<new>`\n3. Send a test event\n4. Delete the old secret\nCheck: the test event shows 200": [
+  "how do I rotate the Stripe webhook secret",
+  "payment provider key leaked, what do I do",
+  "Stripe webhook signing secret expired",
+  "fly secrets update for Stripe"
+ ],
+ "Playbook: terraform apply to prod\nWhen: infrastructure change needs to go live\n1. `cd infra/prod && terraform init`\n2. `terraform plan -out tf.plan`\n3. post the plan in the PR and get a second reviewer\n4. `terraform apply tf.plan`\n5. `terraform plan -detailed-exitcode`\nCheck: the last plan exits 0.\nNot when: the plan wants to replace the MSK cluster or a Snowflake database.": [
+  "deploy infrastructure to production",
+  "how do I roll out terraform changes to prod",
+  "terraform production release steps"
+ ],
+ "Playbook: unlock terraform state\nWhen: apply says the state is locked and nobody is running it\n1. confirm with the person named in the lock info\n2. `terraform force-unlock <LOCK_ID>`\n3. `terraform plan`": [
+  "terraform state lock stuck",
+  "how do I release a terraform lock",
+  "force-unlock terraform",
+  "apply says state locked"
+ ],
+ "Playbook: upgrade the Kubernetes cluster\nWhen: new EKS version, nodes out of support\n1. `eksctl upgrade cluster --name harrow --approve`\n2. `eksctl upgrade nodegroup --cluster harrow --name main`\n3. `kubectl get nodes`\nCheck: all nodes Ready on the new version": [
+  "EKS upgrade procedure",
+  "how do I upgrade the cluster when nodes are out of support",
+  "harrow cluster version upgrade steps",
+  "eksctl upgrade runbook"
+ ]
+}

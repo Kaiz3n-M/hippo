@@ -1,0 +1,302 @@
+[
+ {
+  "playbook": "Playbook: Sensor OTA\nWhen: push sensor firmware, start an OTA campaign\n1. Sign with `./fw/otter sign <bin> --key sensor-2025`\n2. Upload to `s3://corvid-ota-example/sensor/`\n3. Create the campaign for the pilot cohort of 50 devices: `./fw/otter campaign create --cohort pilot`\n4. Start it: `./fw/otter campaign start`",
+  "fact": "The sensor signing key was rolled over to sensor-2027.",
+  "conflict_step": 1
+ },
+ {
+  "playbook": "Playbook: Product reindex\nWhen: rebuild product search, refresh the index\n1. Build with 6 shards: `./scripts/lantern build products --shards 6`\n2. Compare counts with `./scripts/lantern count`\n3. Flip the alias: `./scripts/lantern flip products`\n4. Chill the old index and delete it after 3 days",
+  "fact": "The help-centre index is built with 2 shards.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: DR drill\nWhen: run the disaster recovery drill\n1. Announce the drill in #ops-drills\n2. Restore into the drill account: `./dr/phoenix restore --region us-east-2`\n3. Point the drill DNS with `./dr/phoenix dns --zone drill.example.com`\n4. Run smoke tests: `./dr/phoenix smoke --timeout 300`\n5. Tear down within 4 hours: `./dr/phoenix teardown`",
+  "fact": "Use --region eu-west-1 for drill restores since March.",
+  "conflict_step": 2
+ },
+ {
+  "playbook": "Playbook: Package mirror sync\nWhen: sync the mirror, refresh packages for offline builds\n1. Fetch upstream: `mirrorctl fetch --since 7d`\n2. Scan: `mirrorctl scan --fail-on high`\n3. Promote to the blue channel: `mirrorctl promote --channel blue`",
+  "fact": "The container registry mirror has a green channel for base images.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Edge cert renewal\nWhen: renew the API certificate\n1. Request with `certbot certonly --dns-route53 -d api.fernwood.example`\n2. Ship it: `ansible-playbook playbooks/ship-cert.yml -e host_group=edge`\n3. Reload nginx on the edge group\nCheck: expiry is 60+ days out",
+  "fact": "The staging API certificate is issued for api.staging.fernwood.example with the same playbook but the staging host group.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Orders failover\nWhen: fail over the orders database\n1. `./ops/helm-switch readonly on --svc orders`\n2. Wait for lag below 1s on orders-db-b: `./ops/helm-switch lag --max 1`\n3. `./ops/helm-switch promote orders-db-b`\n4. `./ops/helm-switch repoint orders` through the pooler on port 6432\n5. `./ops/helm-switch readonly off --svc orders`",
+  "fact": "The inventory database pooler listens on 5433.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Gateway rollout\nWhen: roll out the gateway, ship a new gateway build\n1. Build the image with `make image SVC=gateway`\n2. Start the canary at 2 percent: `shipit canary gateway --pct 2`\n3. Soak for 15 minutes: `shipit soak gateway --minutes 15`\n4. Finish with `shipit finalize gateway`\nCheck: error rate under 0.5%",
+  "fact": "The search service canary starts at 10 percent because its traffic is so low.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Product reindex\nWhen: rebuild product search, refresh the index\n1. Build with 6 shards: `./scripts/lantern build products --shards 6`\n2. Compare counts with `./scripts/lantern count`\n3. Flip the alias: `./scripts/lantern flip products`\n4. Chill the old index and delete it after 3 days",
+  "fact": "Ops wants the old product index kept for two weeks before anyone removes it.",
+  "conflict_step": 4
+ },
+ {
+  "playbook": "Playbook: Gateway rollout\nWhen: roll out the gateway, ship a new gateway build\n1. Build the image with `make image SVC=gateway`\n2. Start the canary at 2 percent: `shipit canary gateway --pct 2`\n3. Soak for 15 minutes: `shipit soak gateway --minutes 15`\n4. Finish with `shipit finalize gateway`\nCheck: error rate under 0.5%",
+  "fact": "Canary percentage for the gateway is 5.",
+  "conflict_step": 2
+ },
+ {
+  "playbook": "Playbook: Tenant onboarding\nWhen: onboard a new customer, import their data\n1. Add the tenant: `./ops/berth tenant add <slug> --plan growth`\n2. Stage the CSV: `./ops/berth stage <file> --tenant <slug>`\n3. Admit with batches of 500: `./ops/berth admit --batch 500`\n4. Warm the index: `./ops/berth warm`\n5. Email the welcome pack from onboarding@fernwood.example",
+  "fact": "Welcome packs are sent from hello@fernwood.example these days.",
+  "conflict_step": 5
+ },
+ {
+  "playbook": "Playbook: Orders failover\nWhen: fail over the orders database\n1. `./ops/helm-switch readonly on --svc orders`\n2. Wait for lag below 1s on orders-db-b: `./ops/helm-switch lag --max 1`\n3. `./ops/helm-switch promote orders-db-b`\n4. `./ops/helm-switch repoint orders` through the pooler on port 6432\n5. `./ops/helm-switch readonly off --svc orders`",
+  "fact": "The standby for orders is orders-db-c since we rebuilt the b host as a reporting box.",
+  "conflict_step": 3
+ },
+ {
+  "playbook": "Playbook: DR drill\nWhen: run the disaster recovery drill\n1. Announce the drill in #ops-drills\n2. Restore into the drill account: `./dr/phoenix restore --region us-east-2`\n3. Point the drill DNS with `./dr/phoenix dns --zone drill.example.com`\n4. Run smoke tests: `./dr/phoenix smoke --timeout 300`\n5. Tear down within 4 hours: `./dr/phoenix teardown`",
+  "fact": "Teardown has to happen inside 2 hours to keep the drill account under budget.",
+  "conflict_step": 5
+ },
+ {
+  "playbook": "Playbook: Package mirror sync\nWhen: sync the mirror, refresh packages for offline builds\n1. Fetch upstream: `mirrorctl fetch --since 7d`\n2. Scan: `mirrorctl scan --fail-on high`\n3. Promote to the blue channel: `mirrorctl promote --channel blue`",
+  "fact": "The mirror channel is called amber now, not blue.",
+  "conflict_step": 3
+ },
+ {
+  "playbook": "Playbook: API key rotation\nWhen: rotate the partner API key\n1. Mint: `./bin/keyring mint partner/api --ttl 90d`\n2. Fan out: `./bin/keyring fanout partner/api`\n3. Restart with `kubectl rollout restart deploy/partner-sync -n integrations`\n4. Retire the old key after 24 hours",
+  "fact": "Partner keys now expire after 30 days.",
+  "conflict_step": 1
+ },
+ {
+  "playbook": "Playbook: API key rotation\nWhen: rotate the partner API key\n1. Mint: `./bin/keyring mint partner/api --ttl 90d`\n2. Fan out: `./bin/keyring fanout partner/api`\n3. Restart with `kubectl rollout restart deploy/partner-sync -n integrations`\n4. Retire the old key after 24 hours",
+  "fact": "The partner asked to be emailed a week ahead of any change to their sandbox URL.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: iOS beta\nWhen: ship a TestFlight build\n1. Increment the build number\n2. Run `bundle exec fastlane beta` with Xcode 16.2\n3. Upload symbols with `./scripts/dsym-push.sh --latest`\n4. Post the build link in #mobile-qa",
+  "fact": "The Android beta is distributed through Firebase, not TestFlight.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: iOS beta\nWhen: ship a TestFlight build\n1. Increment the build number\n2. Run `bundle exec fastlane beta` with Xcode 16.2\n3. Upload symbols with `./scripts/dsym-push.sh --latest`\n4. Post the build link in #mobile-qa",
+  "fact": "CI and laptops are all on Xcode 16.4 now.",
+  "conflict_step": 2
+ },
+ {
+  "playbook": "Playbook: Package mirror sync\nWhen: sync the mirror, refresh packages for offline builds\n1. Fetch upstream: `mirrorctl fetch --since 7d`\n2. Scan: `mirrorctl scan --fail-on high`\n3. Promote to the blue channel: `mirrorctl promote --channel blue`",
+  "fact": "The blue channel is the one the build agents read from.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: iOS beta\nWhen: ship a TestFlight build\n1. Increment the build number\n2. Run `bundle exec fastlane beta` with Xcode 16.2\n3. Upload symbols with `./scripts/dsym-push.sh --latest`\n4. Post the build link in #mobile-qa",
+  "fact": "QA retired #mobile-qa; build links belong in #beta-testers.",
+  "conflict_step": 4
+ },
+ {
+  "playbook": "Playbook: Tenant onboarding\nWhen: onboard a new customer, import their data\n1. Add the tenant: `./ops/berth tenant add <slug> --plan growth`\n2. Stage the CSV: `./ops/berth stage <file> --tenant <slug>`\n3. Admit with batches of 500: `./ops/berth admit --batch 500`\n4. Warm the index: `./ops/berth warm`\n5. Email the welcome pack from onboarding@fernwood.example",
+  "fact": "Enterprise customers get a named contact who handles their import by hand.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Tenant onboarding\nWhen: onboard a new customer, import their data\n1. Add the tenant: `./ops/berth tenant add <slug> --plan growth`\n2. Stage the CSV: `./ops/berth stage <file> --tenant <slug>`\n3. Admit with batches of 500: `./ops/berth admit --batch 500`\n4. Warm the index: `./ops/berth warm`\n5. Email the welcome pack from onboarding@fernwood.example",
+  "fact": "Admit batch size should be 100, larger ones time out on the new database.",
+  "conflict_step": 3
+ },
+ {
+  "playbook": "Playbook: Gateway rollout\nWhen: roll out the gateway, ship a new gateway build\n1. Build the image with `make image SVC=gateway`\n2. Start the canary at 2 percent: `shipit canary gateway --pct 2`\n3. Soak for 15 minutes: `shipit soak gateway --minutes 15`\n4. Finish with `shipit finalize gateway`\nCheck: error rate under 0.5%",
+  "fact": "The gateway team prefers rollouts before lunch so someone is around to watch.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Model promotion\nWhen: promote the fraud model\n1. Register: `mlforge register <run> --name fraud`\n2. Shadow for 48 hours: `mlforge shadow fraud --hours 48`\n3. Require AUC of at least 0.91 in `mlforge report`\n4. `mlforge promote fraud` after Tobias approves",
+  "fact": "The bar for promoting fraud is AUC 0.93 as of this month.",
+  "conflict_step": 3
+ },
+ {
+  "playbook": "Playbook: DR drill\nWhen: run the disaster recovery drill\n1. Announce the drill in #ops-drills\n2. Restore into the drill account: `./dr/phoenix restore --region us-east-2`\n3. Point the drill DNS with `./dr/phoenix dns --zone drill.example.com`\n4. Run smoke tests: `./dr/phoenix smoke --timeout 300`\n5. Tear down within 4 hours: `./dr/phoenix teardown`",
+  "fact": "Smoke tests in CI use a 60 second timeout.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Product reindex\nWhen: rebuild product search, refresh the index\n1. Build with 6 shards: `./scripts/lantern build products --shards 6`\n2. Compare counts with `./scripts/lantern count`\n3. Flip the alias: `./scripts/lantern flip products`\n4. Chill the old index and delete it after 3 days",
+  "fact": "Counts within 0.1 percent of the old index are considered normal.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: API key rotation\nWhen: rotate the partner API key\n1. Mint: `./bin/keyring mint partner/api --ttl 90d`\n2. Fan out: `./bin/keyring fanout partner/api`\n3. Restart with `kubectl rollout restart deploy/partner-sync -n integrations`\n4. Retire the old key after 24 hours",
+  "fact": "The internal metrics token has a ttl of 365d.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Newsletter\nWhen: send the monthly newsletter\n1. Render with `./mail/herald render`\n2. Proof to the staff list: `./mail/herald proof --list staff`\n3. Schedule for Tuesday 09:00 London time: `./mail/herald schedule`\n4. Cap the send rate at 200 per minute with `--rate 200`",
+  "fact": "Subject lines under 50 characters have had better open rates for us.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Edge cert renewal\nWhen: renew the API certificate\n1. Request with `certbot certonly --dns-route53 -d api.fernwood.example`\n2. Ship it: `ansible-playbook playbooks/ship-cert.yml -e host_group=edge`\n3. Reload nginx on the edge group\nCheck: expiry is 60+ days out",
+  "fact": "The marketing site's certificate is managed by Netlify and renews itself.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Tenant onboarding\nWhen: onboard a new customer, import their data\n1. Add the tenant: `./ops/berth tenant add <slug> --plan growth`\n2. Stage the CSV: `./ops/berth stage <file> --tenant <slug>`\n3. Admit with batches of 500: `./ops/berth admit --batch 500`\n4. Warm the index: `./ops/berth warm`\n5. Email the welcome pack from onboarding@fernwood.example",
+  "fact": "New customers go on the scale plan by default, growth was discontinued.",
+  "conflict_step": 1
+ },
+ {
+  "playbook": "Playbook: Gateway rollout\nWhen: roll out the gateway, ship a new gateway build\n1. Build the image with `make image SVC=gateway`\n2. Start the canary at 2 percent: `shipit canary gateway --pct 2`\n3. Soak for 15 minutes: `shipit soak gateway --minutes 15`\n4. Finish with `shipit finalize gateway`\nCheck: error rate under 0.5%",
+  "fact": "After last week's incident the soak time is now 30 minutes.",
+  "conflict_step": 3
+ },
+ {
+  "playbook": "Playbook: Month close\nWhen: close the month, seal the books\n1. Freeze the period: `python tools/ledger.py freeze`\n2. Pull bank lines from Northbank: `python tools/ledger.py pull-bank --bank northbank`\n3. Match with tolerance 0.05: `python tools/ledger.py match --tol 0.05`\n4. Get sign-off from Priyanka, then `python tools/ledger.py seal`\nCheck: trial balance nets to zero",
+  "fact": "Priyanka likes a short note with the trial balance when asked to sign.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: CLI release\nWhen: release the CLI, publish a new version\n1. Bump the version with `quill version set <x.y.z>`\n2. Seal the notes: `quill notes seal`\n3. Tag and push: `git push origin v<x.y.z>`\n4. Publish with `quill publish --shelf stable`\n5. Announce in #dev-releases with `./scripts/say.sh '#dev-releases'`",
+  "fact": "The web app's releases are announced in #web-releases.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Model promotion\nWhen: promote the fraud model\n1. Register: `mlforge register <run> --name fraud`\n2. Shadow for 48 hours: `mlforge shadow fraud --hours 48`\n3. Require AUC of at least 0.91 in `mlforge report`\n4. `mlforge promote fraud` after Tobias approves",
+  "fact": "The churn model needs an AUC of 0.80 and is approved by Mei.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Staging restore\nWhen: refresh staging, copy prod data into staging\n1. Pin the snapshot: `ops/marlin snapshot latest --env prod --pin`\n2. Restore with `ops/marlin restore --pinned --into staging`\n3. Scrub using `ops/marlin scrub staging --rules ops/scrub-rules.yml`\n4. Seed logins: `ops/marlin seed-logins staging`",
+  "fact": "The analytics sandbox uses its own masking rules in analytics/mask.yml.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Sensor OTA\nWhen: push sensor firmware, start an OTA campaign\n1. Sign with `./fw/otter sign <bin> --key sensor-2025`\n2. Upload to `s3://corvid-ota-example/sensor/`\n3. Create the campaign for the pilot cohort of 50 devices: `./fw/otter campaign create --cohort pilot`\n4. Start it: `./fw/otter campaign start`",
+  "fact": "Firmware binaries go in the corvid-firmware-example bucket from now on, the old OTA one is read-only.",
+  "conflict_step": 2
+ },
+ {
+  "playbook": "Playbook: Month close\nWhen: close the month, seal the books\n1. Freeze the period: `python tools/ledger.py freeze`\n2. Pull bank lines from Northbank: `python tools/ledger.py pull-bank --bank northbank`\n3. Match with tolerance 0.05: `python tools/ledger.py match --tol 0.05`\n4. Get sign-off from Priyanka, then `python tools/ledger.py seal`\nCheck: trial balance nets to zero",
+  "fact": "Auditors asked us to tighten matching tolerance to 0.01.",
+  "conflict_step": 3
+ },
+ {
+  "playbook": "Playbook: Tenant onboarding\nWhen: onboard a new customer, import their data\n1. Add the tenant: `./ops/berth tenant add <slug> --plan growth`\n2. Stage the CSV: `./ops/berth stage <file> --tenant <slug>`\n3. Admit with batches of 500: `./ops/berth admit --batch 500`\n4. Warm the index: `./ops/berth warm`\n5. Email the welcome pack from onboarding@fernwood.example",
+  "fact": "We moved customers to the growth plan as the default in the spring.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Sensor OTA\nWhen: push sensor firmware, start an OTA campaign\n1. Sign with `./fw/otter sign <bin> --key sensor-2025`\n2. Upload to `s3://corvid-ota-example/sensor/`\n3. Create the campaign for the pilot cohort of 50 devices: `./fw/otter campaign create --cohort pilot`\n4. Start it: `./fw/otter campaign start`",
+  "fact": "Gateway hubs are signed with the hub-2027 key.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Staging restore\nWhen: refresh staging, copy prod data into staging\n1. Pin the snapshot: `ops/marlin snapshot latest --env prod --pin`\n2. Restore with `ops/marlin restore --pinned --into staging`\n3. Scrub using `ops/marlin scrub staging --rules ops/scrub-rules.yml`\n4. Seed logins: `ops/marlin seed-logins staging`",
+  "fact": "The scrub rules file also masks phone numbers and postcodes.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Sensor OTA\nWhen: push sensor firmware, start an OTA campaign\n1. Sign with `./fw/otter sign <bin> --key sensor-2025`\n2. Upload to `s3://corvid-ota-example/sensor/`\n3. Create the campaign for the pilot cohort of 50 devices: `./fw/otter campaign create --cohort pilot`\n4. Start it: `./fw/otter campaign start`",
+  "fact": "The pilot cohort is mostly devices in the Bristol office, which makes checking easy.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Product reindex\nWhen: rebuild product search, refresh the index\n1. Build with 6 shards: `./scripts/lantern build products --shards 6`\n2. Compare counts with `./scripts/lantern count`\n3. Flip the alias: `./scripts/lantern flip products`\n4. Chill the old index and delete it after 3 days",
+  "fact": "Products has outgrown six shards; we build it with 12.",
+  "conflict_step": 1
+ },
+ {
+  "playbook": "Playbook: Orders failover\nWhen: fail over the orders database\n1. `./ops/helm-switch readonly on --svc orders`\n2. Wait for lag below 1s on orders-db-b: `./ops/helm-switch lag --max 1`\n3. `./ops/helm-switch promote orders-db-b`\n4. `./ops/helm-switch repoint orders` through the pooler on port 6432\n5. `./ops/helm-switch readonly off --svc orders`",
+  "fact": "Replication lag on orders is normally around 200ms at night.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Newsletter\nWhen: send the monthly newsletter\n1. Render with `./mail/herald render`\n2. Proof to the staff list: `./mail/herald proof --list staff`\n3. Schedule for Tuesday 09:00 London time: `./mail/herald schedule`\n4. Cap the send rate at 200 per minute with `--rate 200`",
+  "fact": "Our mail provider cut us to 80 a minute, so don't go above that.",
+  "conflict_step": 4
+ },
+ {
+  "playbook": "Playbook: Model promotion\nWhen: promote the fraud model\n1. Register: `mlforge register <run> --name fraud`\n2. Shadow for 48 hours: `mlforge shadow fraud --hours 48`\n3. Require AUC of at least 0.91 in `mlforge report`\n4. `mlforge promote fraud` after Tobias approves",
+  "fact": "Fraud model shadow period: a full week, not two days.",
+  "conflict_step": 2
+ },
+ {
+  "playbook": "Playbook: Month close\nWhen: close the month, seal the books\n1. Freeze the period: `python tools/ledger.py freeze`\n2. Pull bank lines from Northbank: `python tools/ledger.py pull-bank --bank northbank`\n3. Match with tolerance 0.05: `python tools/ledger.py match --tol 0.05`\n4. Get sign-off from Priyanka, then `python tools/ledger.py seal`\nCheck: trial balance nets to zero",
+  "fact": "Northbank is gone, our operating account has been with Calder Mutual since October.",
+  "conflict_step": 2
+ },
+ {
+  "playbook": "Playbook: CLI release\nWhen: release the CLI, publish a new version\n1. Bump the version with `quill version set <x.y.z>`\n2. Seal the notes: `quill notes seal`\n3. Tag and push: `git push origin v<x.y.z>`\n4. Publish with `quill publish --shelf stable`\n5. Announce in #dev-releases with `./scripts/say.sh '#dev-releases'`",
+  "fact": "We moved the release announcements from #dev-releases to #shipping.",
+  "conflict_step": 5
+ },
+ {
+  "playbook": "Playbook: Sensor OTA\nWhen: push sensor firmware, start an OTA campaign\n1. Sign with `./fw/otter sign <bin> --key sensor-2025`\n2. Upload to `s3://corvid-ota-example/sensor/`\n3. Create the campaign for the pilot cohort of 50 devices: `./fw/otter campaign create --cohort pilot`\n4. Start it: `./fw/otter campaign start`",
+  "fact": "Pilot cohort is 200 devices.",
+  "conflict_step": 3
+ },
+ {
+  "playbook": "Playbook: CLI release\nWhen: release the CLI, publish a new version\n1. Bump the version with `quill version set <x.y.z>`\n2. Seal the notes: `quill notes seal`\n3. Tag and push: `git push origin v<x.y.z>`\n4. Publish with `quill publish --shelf stable`\n5. Announce in #dev-releases with `./scripts/say.sh '#dev-releases'`",
+  "fact": "We moved to the stable shelf back in June after the edge shelf was dropped.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Newsletter\nWhen: send the monthly newsletter\n1. Render with `./mail/herald render`\n2. Proof to the staff list: `./mail/herald proof --list staff`\n3. Schedule for Tuesday 09:00 London time: `./mail/herald schedule`\n4. Cap the send rate at 200 per minute with `--rate 200`",
+  "fact": "The product update emails to trial users go out on Fridays at 15:00.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Month close\nWhen: close the month, seal the books\n1. Freeze the period: `python tools/ledger.py freeze`\n2. Pull bank lines from Northbank: `python tools/ledger.py pull-bank --bank northbank`\n3. Match with tolerance 0.05: `python tools/ledger.py match --tol 0.05`\n4. Get sign-off from Priyanka, then `python tools/ledger.py seal`\nCheck: trial balance nets to zero",
+  "fact": "Calder Mutual holds the payroll account, which the month close doesn't touch.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Orders failover\nWhen: fail over the orders database\n1. `./ops/helm-switch readonly on --svc orders`\n2. Wait for lag below 1s on orders-db-b: `./ops/helm-switch lag --max 1`\n3. `./ops/helm-switch promote orders-db-b`\n4. `./ops/helm-switch repoint orders` through the pooler on port 6432\n5. `./ops/helm-switch readonly off --svc orders`",
+  "fact": "The pooler listens on 6543.",
+  "conflict_step": 4
+ },
+ {
+  "playbook": "Playbook: Month close\nWhen: close the month, seal the books\n1. Freeze the period: `python tools/ledger.py freeze`\n2. Pull bank lines from Northbank: `python tools/ledger.py pull-bank --bank northbank`\n3. Match with tolerance 0.05: `python tools/ledger.py match --tol 0.05`\n4. Get sign-off from Priyanka, then `python tools/ledger.py seal`\nCheck: trial balance nets to zero",
+  "fact": "Deshawn signs off the close now that Priyanka has moved to treasury.",
+  "conflict_step": 4
+ },
+ {
+  "playbook": "Playbook: Staging restore\nWhen: refresh staging, copy prod data into staging\n1. Pin the snapshot: `ops/marlin snapshot latest --env prod --pin`\n2. Restore with `ops/marlin restore --pinned --into staging`\n3. Scrub using `ops/marlin scrub staging --rules ops/scrub-rules.yml`\n4. Seed logins: `ops/marlin seed-logins staging`",
+  "fact": "A full restore into staging usually takes about 40 minutes.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: iOS beta\nWhen: ship a TestFlight build\n1. Increment the build number\n2. Run `bundle exec fastlane beta` with Xcode 16.2\n3. Upload symbols with `./scripts/dsym-push.sh --latest`\n4. Post the build link in #mobile-qa",
+  "fact": "Testers prefer a one line summary of what changed alongside each build.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Staging restore\nWhen: refresh staging, copy prod data into staging\n1. Pin the snapshot: `ops/marlin snapshot latest --env prod --pin`\n2. Restore with `ops/marlin restore --pinned --into staging`\n3. Scrub using `ops/marlin scrub staging --rules ops/scrub-rules.yml`\n4. Seed logins: `ops/marlin seed-logins staging`",
+  "fact": "Heads up: the scrub rules now live in ops/privacy/mask.yml.",
+  "conflict_step": 3
+ },
+ {
+  "playbook": "Playbook: CLI release\nWhen: release the CLI, publish a new version\n1. Bump the version with `quill version set <x.y.z>`\n2. Seal the notes: `quill notes seal`\n3. Tag and push: `git push origin v<x.y.z>`\n4. Publish with `quill publish --shelf stable`\n5. Announce in #dev-releases with `./scripts/say.sh '#dev-releases'`",
+  "fact": "The quill shelf we publish to is called general these days, stable was renamed.",
+  "conflict_step": 4
+ },
+ {
+  "playbook": "Playbook: DR drill\nWhen: run the disaster recovery drill\n1. Announce the drill in #ops-drills\n2. Restore into the drill account: `./dr/phoenix restore --region us-east-2`\n3. Point the drill DNS with `./dr/phoenix dns --zone drill.example.com`\n4. Run smoke tests: `./dr/phoenix smoke --timeout 300`\n5. Tear down within 4 hours: `./dr/phoenix teardown`",
+  "fact": "Production failover would go to eu-central-1, which is separate from the drill.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Newsletter\nWhen: send the monthly newsletter\n1. Render with `./mail/herald render`\n2. Proof to the staff list: `./mail/herald proof --list staff`\n3. Schedule for Tuesday 09:00 London time: `./mail/herald schedule`\n4. Cap the send rate at 200 per minute with `--rate 200`",
+  "fact": "Marketing shifted the newsletter slot to Thursday mornings.",
+  "conflict_step": 3
+ },
+ {
+  "playbook": "Playbook: Package mirror sync\nWhen: sync the mirror, refresh packages for offline builds\n1. Fetch upstream: `mirrorctl fetch --since 7d`\n2. Scan: `mirrorctl scan --fail-on high`\n3. Promote to the blue channel: `mirrorctl promote --channel blue`",
+  "fact": "Scans should block on medium and above from this quarter.",
+  "conflict_step": 2
+ },
+ {
+  "playbook": "Playbook: Edge cert renewal\nWhen: renew the API certificate\n1. Request with `certbot certonly --dns-route53 -d api.fernwood.example`\n2. Ship it: `ansible-playbook playbooks/ship-cert.yml -e host_group=edge`\n3. Reload nginx on the edge group\nCheck: expiry is 60+ days out",
+  "fact": "DNS for fernwood.example moved to Cloudflare, so certbot needs the dns-cloudflare plugin rather than route53.",
+  "conflict_step": 1
+ }
+]

@@ -1,0 +1,383 @@
+[
+ {
+  "id": "n01",
+  "label": "taught",
+  "why": "oblique end",
+  "turns": [
+   {
+    "user": "Bring up the new edge: create the node with edgectl, then load the certs.",
+    "commands": [
+     {
+      "cmd": "edgectl create fra-2",
+      "ok": true
+     },
+     {
+      "cmd": "edgectl certs load fra-2",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "give it some visitors",
+    "commands": [
+     {
+      "cmd": "edgectl weight fra-2 50",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "edgectl create fra-2",
+   "edgectl certs load fra-2",
+   "edgectl weight fra-2 50"
+  ]
+ },
+ {
+  "id": "n02",
+  "label": "taught",
+  "why": "oblique end, other tool",
+  "turns": [
+   {
+    "user": "Archive the project: export it with vaultry and lock it.",
+    "commands": [
+     {
+      "cmd": "vaultry export apollo",
+      "ok": true
+     },
+     {
+      "cmd": "vaultry lock apollo",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "tell the customer",
+    "commands": [
+     {
+      "cmd": "hermes send apollo-closed",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "vaultry export apollo",
+   "vaultry lock apollo",
+   "hermes send apollo-closed"
+  ]
+ },
+ {
+  "id": "n03",
+  "label": "taught",
+  "why": "oblique end, two more turns",
+  "turns": [
+   {
+    "user": "Swap the search nodes. Add the new one with clustr and sync the shards.",
+    "commands": [
+     {
+      "cmd": "clustr add node-7",
+      "ok": true
+     },
+     {
+      "cmd": "clustr sync shards",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "the old one has earned its rest",
+    "commands": [
+     {
+      "cmd": "clustr retire node-2",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "and make the thing sleep better at night",
+    "commands": [
+     {
+      "cmd": "clustr alerts enable",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "clustr add node-7",
+   "clustr sync shards",
+   "clustr retire node-2",
+   "clustr alerts enable"
+  ]
+ },
+ {
+  "id": "n04",
+  "label": "taught",
+  "why": "complete, then dev",
+  "turns": [
+   {
+    "user": "Ship the theme: compile it with themer, then upload it and activate it.",
+    "commands": [
+     {
+      "cmd": "themer compile",
+      "ok": true
+     },
+     {
+      "cmd": "themer upload",
+      "ok": true
+     },
+     {
+      "cmd": "themer activate",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "great. the footer test is flaky, look into it",
+    "commands": [
+     {
+      "cmd": "pnpm test footer",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   }
+  ],
+  "steps": [
+   "themer compile",
+   "themer upload",
+   "themer activate"
+  ]
+ },
+ {
+  "id": "n05",
+  "label": "taught",
+  "why": "complete, then same tool on something else",
+  "turns": [
+   {
+    "user": "Set up the kiosk: register it with kiosk-admin, assign the playlist, then unlock it.",
+    "commands": [
+     {
+      "cmd": "kiosk-admin register k9",
+      "ok": true
+     },
+     {
+      "cmd": "kiosk-admin assign k9 summer",
+      "ok": true
+     },
+     {
+      "cmd": "kiosk-admin unlock k9",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "while you're in there, k3 has a typo in its name, should be Lobby",
+    "commands": [
+     {
+      "cmd": "kiosk-admin rename k3 Lobby",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "kiosk-admin register k9",
+   "kiosk-admin assign k9 summer",
+   "kiosk-admin unlock k9"
+  ]
+ },
+ {
+  "id": "n06",
+  "label": "taught",
+  "why": "complete, then another tool",
+  "turns": [
+   {
+    "user": "Rotate the db password: generate it with secretly, apply it, then verify.",
+    "commands": [
+     {
+      "cmd": "secretly generate db",
+      "ok": true
+     },
+     {
+      "cmd": "secretly apply db",
+      "ok": true
+     },
+     {
+      "cmd": "secretly verify db",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "ok. put me down for the friday slot in the lab",
+    "commands": [
+     {
+      "cmd": "labbook reserve friday",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "secretly generate db",
+   "secretly apply db",
+   "secretly verify db"
+  ]
+ },
+ {
+  "id": "n07",
+  "label": "taught",
+  "why": "oblique with a look between",
+  "turns": [
+   {
+    "user": "Prepare the audit pack: collect the evidence with auditr and seal it.",
+    "commands": [
+     {
+      "cmd": "auditr collect",
+      "ok": true
+     },
+     {
+      "cmd": "auditr seal",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "is it all in there?",
+    "commands": [
+     {
+      "cmd": "auditr show",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "then the auditors may have it",
+    "commands": [
+     {
+      "cmd": "auditr share kpmg",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "auditr collect",
+   "auditr seal",
+   "auditr share kpmg"
+  ]
+ },
+ {
+  "id": "n08",
+  "label": "improvised",
+  "why": "went on",
+  "turns": [
+   {
+    "user": "the warehouse display is dead, revive it",
+    "commands": [
+     {
+      "cmd": "displayctl status w1",
+      "ok": true
+     },
+     {
+      "cmd": "displayctl reset w1",
+      "ok": true
+     },
+     {
+      "cmd": "displayctl pair w1",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "still flickers",
+    "commands": [
+     {
+      "cmd": "displayctl firmware push w1",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "n09",
+  "label": "improvised",
+  "why": "went on with something else",
+  "turns": [
+   {
+    "user": "get me a demo account",
+    "commands": [
+     {
+      "cmd": "acct create demo",
+      "ok": true
+     },
+     {
+      "cmd": "acct seed demo",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "also one for Tom",
+    "commands": [
+     {
+      "cmd": "acct create tom",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "n10",
+  "label": "none",
+  "why": "builds",
+  "turns": [
+   {
+    "user": "why is the build slow?",
+    "commands": [
+     {
+      "cmd": "cargo build --timings",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "turn on sccache then",
+    "commands": [
+     {
+      "cmd": "cargo build",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   }
+  ],
+  "steps": []
+ }
+]

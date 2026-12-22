@@ -1,0 +1,2679 @@
+{
+ "After the reorg, user reports to Tom Becker, head of platform.": [
+  "who is my manager?",
+  "who does the user report to?",
+  "user's boss after reorg",
+  "Tom Becker"
+ ],
+ "Aisha Khan is the team's SRE; ask her about Kubernetes and alerting.": [
+  "who handles kubernetes questions",
+  "who owns alerting",
+  "SRE contact",
+  "who to ask about k8s or on-call alerts"
+ ],
+ "Always ask before running destructive commands like rm -rf or git push --force.": [
+  "confirm before deleting files",
+  "safety rule for dangerous shell commands",
+  "should I ask before force push or recursive delete?"
+ ],
+ "Analytics events go to PostHog and are kept for a year.": [
+  "where do analytics go?",
+  "event data retention period",
+  "which analytics vendor does the project use?",
+  "how long are analytics events kept?"
+ ],
+ "App Store releases are owned by Mei; Play Store releases by Jonas.": [
+  "who handles app store release",
+  "who handles play store release",
+  "release owner for iOS and Android",
+  "who to ask about store submissions"
+ ],
+ "Async jobs go through SQS with a dead-letter queue after 5 retries.": [
+  "message queue setup",
+  "where do failed background jobs go",
+  "retry policy for async work"
+ ],
+ "Atlas API is versioned in the URL path, currently /v2.": [
+  "which API version does Atlas use?",
+  "Atlas URL path prefix",
+  "Atlas endpoint base path"
+ ],
+ "Atlas API local port changed to 8443 to avoid clashing with the Keycloak container.": [
+  "which port does Atlas API use locally?",
+  "Atlas API port conflict with Keycloak",
+  "local dev port for Atlas"
+ ],
+ "Atlas API runs locally on port 8080.": [
+  "Atlas API address",
+  "which port does the Atlas API use?",
+  "local Atlas server port"
+ ],
+ "Atlas CI runs golangci-lint; errcheck and gosec linters are mandatory.": [
+  "which linters are required for Atlas Go code",
+  "Atlas CI lint requirements",
+  "golangci-lint mandatory linters"
+ ],
+ "Atlas Grafana dashboard is 'Atlas / Overview'; alerts route to #atlas-alerts.": [
+  "where are the Atlas dashboards?",
+  "which Slack channel gets Atlas alerts?",
+  "Atlas monitoring overview"
+ ],
+ "Atlas OpenAPI spec at api/openapi.yaml is the source of truth; handlers generated with oapi-codegen.": [
+  "where is the API defined?",
+  "how are Atlas handlers generated?",
+  "which file to edit for API changes?",
+  "oapi-codegen workflow"
+ ],
+ "Atlas Postgres has point-in-time recovery with 14 days of retention.": [
+  "how far back can we restore the database?",
+  "Atlas backup retention window",
+  "Postgres PITR availability"
+ ],
+ "Atlas SLO: 99.9% availability and p95 latency under 300ms.": [
+  "Atlas service level objectives",
+  "availability target and latency target for Atlas",
+  "what uptime and p95 latency should Atlas meet?"
+ ],
+ "Atlas SMS reminders go through Twilio with sender ID LUMEN.": [
+  "which service sends Atlas text messages?",
+  "SMS sender ID for Atlas reminders",
+  "Twilio setup for Atlas"
+ ],
+ "Atlas authenticates clinic staff via OIDC with Keycloak; access tokens expire after 15 minutes.": [
+  "how does Atlas log staff in?",
+  "Atlas auth provider",
+  "Keycloak token lifetime",
+  "why might Atlas sessions expire?",
+  "OIDC access token expiry"
+ ],
+ "Atlas caches clinic availability in Redis with a 60-second TTL.": [
+  "Atlas Redis cache expiry",
+  "how long is clinic availability cached?",
+  "stale availability data"
+ ],
+ "Atlas calls the Billing service over gRPC to check insurance eligibility.": [
+  "how does Atlas check insurance eligibility",
+  "Atlas to Billing communication protocol",
+  "Billing service transport",
+  "insurance eligibility check integration"
+ ],
+ "Atlas chose Postgres over MongoDB because double-booking checks need transactions.": [
+  "Atlas database choice",
+  "why Postgres instead of MongoDB",
+  "why transactions for double-booking",
+  "Atlas datastore decision"
+ ],
+ "Atlas error responses follow RFC 7807 problem+json.": [
+  "Atlas error format",
+  "how do Atlas API errors look?",
+  "RFC 7807 problem details",
+  "problem+json error handling"
+ ],
+ "Atlas handlers take context.Context as first argument and must respect cancellation.": [
+  "Atlas handler signature",
+  "how should Atlas handlers accept context and handle cancellation?",
+  "context.Context first argument rule"
+ ],
+ "Atlas integration tests flake if the Postgres container isn't healthy yet; scripts/wait-for-db.sh fixes it.": [
+  "Atlas flaky integration tests",
+  "Postgres container not ready before tests",
+  "how to fix flaky Atlas db tests",
+  "wait for database startup script"
+ ],
+ "Atlas is the appointment-scheduling backend for Lumen Health clinics.": [
+  "what is Atlas?",
+  "which product does this project belong to?",
+  "what does Lumen Health use for scheduling?"
+ ],
+ "Atlas is written in Go 1.22 and uses the chi router, no heavy frameworks.": [
+  "what language is Atlas written in?",
+  "which router does Atlas use?",
+  "Atlas tech stack and dependencies"
+ ],
+ "Atlas migrations must be backwards compatible; never drop a column in the release that stops using it.": [
+  "how to remove a column safely",
+  "database migration rules",
+  "Atlas schema change policy",
+  "rolling deploy column removal"
+ ],
+ "Atlas on-call rotated: Marco Bianchi is primary now, user is backup.": [
+  "who is on call for Atlas",
+  "Atlas primary on-call",
+  "Atlas backup on-call",
+  "who do I page for Atlas"
+ ],
+ "Atlas on-call this sprint is Dev Patel, with Aisha as backup.": [
+  "who is on call for Atlas",
+  "Atlas backup on-call",
+  "who to page for Atlas this sprint"
+ ],
+ "Atlas outage on 3 Nov was caused by a missing index on appointments.clinic_id.": [
+  "Atlas outage root cause",
+  "why did Atlas go down in November",
+  "appointments table index problem",
+  "clinic_id index"
+ ],
+ "Atlas public endpoints are rate limited to 100 requests per minute per API key.": [
+  "Atlas API rate limit",
+  "how many requests per minute to Atlas",
+  "throttling Atlas calls"
+ ],
+ "Atlas release day moved from Tuesday to Thursday.": [
+  "when does Atlas ship?",
+  "Atlas release schedule",
+  "which day is the Atlas release"
+ ],
+ "Atlas releases to production weekly on Tuesdays.": [
+  "when does Atlas ship?",
+  "Atlas release day",
+  "production deploy schedule"
+ ],
+ "Atlas reminder worker consumes the atlas-reminders SQS queue.": [
+  "which queue does the reminder worker read?",
+  "Atlas reminders message queue",
+  "SQS queue for Atlas reminders"
+ ],
+ "Atlas repo is lumen/atlas-api, a monorepo with api/, worker/ and infra/ folders.": [
+  "which repo is Atlas?",
+  "atlas-api monorepo folder structure",
+  "where is the api, worker and infra code?"
+ ],
+ "Atlas runs on the eks-prod-eu cluster in the atlas namespace.": [
+  "which cluster is Atlas on?",
+  "where is Atlas deployed?",
+  "Atlas kubernetes namespace",
+  "production EKS cluster for Atlas"
+ ],
+ "Atlas staging URL is atlas.staging.lumen.internal, reachable only over the VPN.": [
+  "how do I reach Atlas staging?",
+  "staging environment address",
+  "why can't I connect to atlas staging?"
+ ],
+ "Atlas stores all appointment times in UTC; convert to clinic local time only in the frontend.": [
+  "appointment timezone convention",
+  "where to convert appointment times",
+  "Atlas datetime storage format",
+  "UTC vs local time for clinic appointments"
+ ],
+ "Atlas tests are table-driven and use testify/require.": [
+  "how to write tests in Atlas",
+  "Atlas testing conventions",
+  "which assertion library for Atlas tests",
+  "test style for Atlas"
+ ],
+ "Atlas uses PostgreSQL 15 with the pgx driver; migrations run with goose.": [
+  "Atlas database stack",
+  "which Postgres version and driver does Atlas use",
+  "how are Atlas migrations run"
+ ],
+ "Atlas uses UUIDv7 primary keys so inserts stay time-ordered.": [
+  "Atlas database id format",
+  "UUID version for Atlas primary keys",
+  "why time-ordered IDs in Atlas",
+  "UUIDv7 vs UUIDv4 choice"
+ ],
+ "Atlas uses zerolog for structured logging.": [
+  "which logging library does Atlas use",
+  "structured logging in Go",
+  "logger convention for Atlas"
+ ],
+ "Atlas waitlist feature is behind the LaunchDarkly flag atlas-waitlist-v2.": [
+  "how is the atlas waitlist toggled?",
+  "which LaunchDarkly flag controls atlas waitlist",
+  "feature flag for waitlist"
+ ],
+ "Body text in the app uses Inter at 16px.": [
+  "body font",
+  "typography",
+  "font family and size for paragraphs",
+  "which typeface does the app use?"
+ ],
+ "CI runs on GitHub Actions; the test job needs Docker for testcontainers.": [
+  "CI setup",
+  "why does the test job need Docker",
+  "testcontainers requirement",
+  "GitHub Actions test runner"
+ ],
+ "Changes to the Atlas auth package require Hannah Cole's review.": [
+  "who must review auth changes?",
+  "Atlas auth package approval",
+  "code review requirement for authentication code"
+ ],
+ "Commit messages: imperative mood, subject line under 72 characters, no trailing period.": [
+  "commit message style",
+  "git commit format",
+  "how should I word commits",
+  "subject line length rules"
+ ],
+ "Commits to company repos must be GPG-signed; key ID ends in 7F3A.": [
+  "how do I sign commits?",
+  "which GPG key for git commits",
+  "company repo commit policy",
+  "signing key ID"
+ ],
+ "Company API style guide: JSON, snake_case fields, cursor-based pagination.": [
+  "API conventions",
+  "response format for endpoints",
+  "how to paginate list endpoints",
+  "field naming style",
+  "company API guidelines"
+ ],
+ "Company CI is GitHub Actions, with self-hosted runners for heavy builds.": [
+  "continuous integration system",
+  "where do builds run?",
+  "CI runners for heavy builds",
+  "GitHub Actions setup"
+ ],
+ "Company VPN is Tailscale; it must be connected to reach staging.": [
+  "how do I reach staging?",
+  "VPN for staging",
+  "why can't I connect to staging",
+  "company VPN software"
+ ],
+ "Company chat is Slack; the incident channel is #inc-live.": [
+  "where do incident discussions happen?",
+  "company chat tool",
+  "which Slack channel for incidents?",
+  "live incident channel"
+ ],
+ "Company default database is PostgreSQL 15 on AWS RDS.": [
+  "which database does the company use?",
+  "default DB engine and version",
+  "RDS Postgres version"
+ ],
+ "Company uses Google Workspace; meetings are scheduled in Google Calendar.": [
+  "where are meetings scheduled?",
+  "which calendar tool does the company use?",
+  "what office suite does the company use?"
+ ],
+ "Crash reports go to Sentry, project fernweh-mobile.": [
+  "where do crash reports go",
+  "Sentry project name",
+  "error tracking service for the mobile app",
+  "fernweh mobile crashes"
+ ],
+ "Customer login in Fernleaf is handled by Clerk.": [
+  "how do customers log in?",
+  "authentication provider",
+  "Fernleaf auth system",
+  "customer sign-in service"
+ ],
+ "Deep links use the fernweh:// scheme, plus universal links on fernweh.app.": [
+  "URL scheme for the app",
+  "deep link routing",
+  "universal links domain",
+  "how do links open the app?"
+ ],
+ "Deploy Atlas to staging with make deploy ENV=staging; prod deploys go through Argo CD.": [
+  "how do I deploy atlas to staging",
+  "atlas production deploy process",
+  "argo cd prod deployment",
+  "make deploy environment flag"
+ ],
+ "Deploy the Orbit backend with fly deploy from the backend/ folder.": [
+  "how do I deploy Orbit backend",
+  "fly deploy directory",
+  "which folder to run fly from"
+ ],
+ "Dev Patel is a junior backend engineer user mentors; 1:1 every Wednesday.": [
+  "mentee name",
+  "who does the user mentor",
+  "weekly one-on-one day",
+  "junior engineer mentoring schedule"
+ ],
+ "Developer GPG-signs commits using a YubiKey 5C.": [
+  "commit signing hardware key",
+  "how does user sign commits",
+  "YubiKey GPG setup",
+  "git signing key"
+ ],
+ "Developer dislikes ORMs and prefers raw SQL with query builders like sqlc or Kysely.": [
+  "database access style",
+  "ORM preference",
+  "which query library should I use?",
+  "sqlc or Kysely vs Prisma or TypeORM"
+ ],
+ "Developer dislikes emojis in code comments and documentation.": [
+  "emoji in comments",
+  "documentation style preference",
+  "code comment formatting",
+  "no emoji in docs"
+ ],
+ "Developer invoices clients with Invoice Ninja.": [
+  "invoicing tool",
+  "billing software",
+  "how does the user send invoices to clients?"
+ ],
+ "Developer is a freelance software consultant who runs several client projects at once.": [
+  "what kind of work does the developer do?",
+  "is the user a freelancer or consultant?",
+  "how many projects does the developer juggle?"
+ ],
+ "Developer is a staff backend engineer at a fintech startup called Ledgerly.": [
+  "user's job title",
+  "where does the user work",
+  "user's employer and company",
+  "user's role at the company"
+ ],
+ "Developer is colorblind (deuteranopia), so avoid red/green-only status indicators in UI suggestions.": [
+  "color blindness accessibility",
+  "status indicator colors",
+  "red green UI design",
+  "deuteranopia"
+ ],
+ "Developer is learning Rust and wants borrow-checker errors explained when they come up.": [
+  "learning Rust teaching style",
+  "how to explain compiler errors",
+  "borrow checker explanations preference"
+ ],
+ "Developer lives in Lisbon, Portugal, and works in the Europe/Lisbon timezone.": [
+  "where does the user live",
+  "user's timezone",
+  "user's location",
+  "which city is the developer in"
+ ],
+ "Developer manages dotfiles with chezmoi.": [
+  "dotfiles tool",
+  "how does user manage config files",
+  "chezmoi",
+  "dotfile manager"
+ ],
+ "Developer manages language runtimes with mise instead of nvm or pyenv.": [
+  "which version manager does the user use",
+  "node or python version switching tool",
+  "nvm or pyenv alternative",
+  "how to install a specific node or python version"
+ ],
+ "Developer never wants Co-Authored-By trailers added to their commits.": [
+  "git commit message format",
+  "co-author trailer preference",
+  "should commits include Co-Authored-By"
+ ],
+ "Developer prefers 2-space indentation for TypeScript and 4 spaces for Python.": [
+  "code formatting preference",
+  "tabs or spaces",
+  "how to indent TypeScript and Python code",
+  "style conventions"
+ ],
+ "Developer prefers Vitest over Jest for TypeScript unit tests.": [
+  "which test runner to use for TypeScript",
+  "unit testing framework preference",
+  "Jest alternative for TS tests"
+ ],
+ "Developer prefers concise answers with code first and explanation after.": [
+  "how should answers be formatted",
+  "response style preference",
+  "concise answers code first"
+ ],
+ "Developer prefers explicit early returns over nested if/else blocks.": [
+  "coding style preference",
+  "how to structure conditionals",
+  "early return vs nested if else"
+ ],
+ "Developer prefers pnpm over npm and yarn for JavaScript projects.": [
+  "which package manager to use",
+  "npm or yarn or pnpm",
+  "install dependencies JavaScript",
+  "node package manager preference"
+ ],
+ "Developer prefers pnpm over npm or yarn for JavaScript projects.": [
+  "which package manager to use for JavaScript",
+  "node install command preference",
+  "npm or yarn alternative"
+ ],
+ "Developer prefers rebasing over merge commits and always squashes fixup commits before pushing.": [
+  "git workflow preference",
+  "merge vs rebase",
+  "how to handle fixup commits before push",
+  "branch history style"
+ ],
+ "Developer prefers small, focused pull requests under 400 lines of diff.": [
+  "PR size preference",
+  "how big should pull requests be",
+  "code review diff limit",
+  "splitting changes into multiple PRs"
+ ],
+ "Developer runs WezTerm with zsh and the Starship prompt.": [
+  "which terminal emulator does the developer use",
+  "what shell and prompt setup",
+  "developer's dev environment"
+ ],
+ "Developer runs containers locally with OrbStack rather than Docker Desktop.": [
+  "which container runtime does the developer use",
+  "Docker Desktop alternative on macOS",
+  "local container tooling setup"
+ ],
+ "Developer stores secrets and SSH keys in 1Password and uses its CLI `op` in scripts.": [
+  "where do I keep my passwords and keys",
+  "how do scripts get credentials",
+  "1Password CLI usage",
+  "secrets management preference"
+ ],
+ "Developer takes notes in Obsidian, with the vault synced via Syncthing.": [
+  "note-taking app",
+  "where are my notes stored",
+  "Obsidian vault sync setup"
+ ],
+ "Developer tracks freelance hours in Toggl Track.": [
+  "time tracking tool",
+  "how do I log freelance hours",
+  "which app for billable hours"
+ ],
+ "Developer tracks personal to-dos in Things 3.": [
+  "which task manager app does the user use",
+  "to-do app",
+  "personal todo list",
+  "Things 3 reminders"
+ ],
+ "Developer uses Atuin to sync shell history across machines.": [
+  "shell history sync tool",
+  "how does the user sync terminal history between computers?",
+  "Atuin"
+ ],
+ "Developer uses Fastmail for email.": [
+  "which email provider does the user use?",
+  "user's email service",
+  "Fastmail account"
+ ],
+ "Developer uses Helix as their primary code editor.": [
+  "which text editor does the user use",
+  "editor preference",
+  "Helix keybindings or setup"
+ ],
+ "Developer uses Neovim with the LazyVim distribution for all coding.": [
+  "which editor does the user code in",
+  "text editor preference",
+  "IDE setup",
+  "LazyVim config",
+  "Neovim setup"
+ ],
+ "Developer uses OrbStack instead of Docker Desktop to run containers locally.": [
+  "container runtime",
+  "Docker alternative on Mac",
+  "which docker app do I use",
+  "local containers setup"
+ ],
+ "Developer uses Raycast as their app launcher and clipboard history manager.": [
+  "which app launcher does the user use",
+  "clipboard history tool",
+  "Spotlight alternative",
+  "macOS productivity tools"
+ ],
+ "Developer uses Raycast for app launching and clipboard history.": [
+  "which app launcher does the user use",
+  "clipboard manager preference",
+  "Spotlight alternative the user runs",
+  "how does the user open apps and find clipboard history"
+ ],
+ "Developer uses Tailscale to reach their home lab and client VPNs.": [
+  "how does the user connect to their home lab?",
+  "VPN setup",
+  "remote network access tool"
+ ],
+ "Developer uses difftastic as git's external diff tool.": [
+  "git diff tool",
+  "difftastic",
+  "how does the user view diffs",
+  "external diff program"
+ ],
+ "Developer uses mise to manage language runtime versions.": [
+  "which version manager does the user use",
+  "node or python version switching tool",
+  "runtime version setup preference"
+ ],
+ "Developer uses the 1Password CLI (op) to inject secrets into local env files.": [
+  "how does the user manage secrets and env vars",
+  "1Password CLI usage",
+  "where do API keys and credentials come from"
+ ],
+ "Developer uses uv for Python dependency management and virtual environments.": [
+  "python package manager preference",
+  "how to install python dependencies",
+  "create virtualenv for python project",
+  "pip or poetry or uv"
+ ],
+ "Developer wants commit messages in Conventional Commits format (feat:, fix:, chore:).": [
+  "commit message style",
+  "git commit format",
+  "how should I write commits",
+  "conventional commits prefix"
+ ],
+ "Developer works mornings only on Fridays and is unavailable after 13:00 that day.": [
+  "Friday availability",
+  "when is the developer available",
+  "working hours on Fridays",
+  "schedule for check-ins"
+ ],
+ "Developer works on a 2023 MacBook Pro with an M2 Max chip and 64 GB of RAM.": [
+  "what laptop does the developer use",
+  "hardware specs",
+  "how much memory is available locally",
+  "Apple silicon machine"
+ ],
+ "Developer writes commit messages following the Conventional Commits format.": [
+  "commit message style",
+  "how should I format git commits",
+  "conventional commits preference"
+ ],
+ "Developer writes notes and ADRs in Obsidian, in a vault synced via iCloud.": [
+  "where are the developer's notes stored",
+  "ADR location",
+  "note-taking app",
+  "documentation tool for decisions"
+ ],
+ "Developer's GitHub handle is kvasir-dev.": [
+  "GitHub username",
+  "what is my github handle?",
+  "developer's GitHub account"
+ ],
+ "Developer's home lab server is an Intel NUC running Proxmox.": [
+  "home lab hardware",
+  "what machine runs the homelab",
+  "Proxmox host",
+  "NUC server"
+ ],
+ "Developer's laptop is a 14-inch MacBook Pro with an M3 Max chip.": [
+  "what machine does the developer use?",
+  "what hardware is my laptop?",
+  "which chip architecture for builds?"
+ ],
+ "Developer's shell is fish with the Starship prompt.": [
+  "which shell does the developer use",
+  "fish shell syntax",
+  "terminal prompt setup",
+  "starship prompt"
+ ],
+ "Developer's terminal emulator is WezTerm with the Iosevka font.": [
+  "which terminal do I use?",
+  "what font do I code with?",
+  "terminal emulator setup"
+ ],
+ "Developer's timezone is Europe/Berlin and they usually work 9:00 to 17:30.": [
+  "developer's working hours",
+  "what timezone is the user in",
+  "when does the user work",
+  "schedule and business hours"
+ ],
+ "Docker Desktop needs Rosetta enabled to run the legacy amd64 images on Apple Silicon.": [
+  "running x86 images on M1/M2 Mac",
+  "amd64 container won't start on Apple Silicon",
+  "Docker emulation setting for Intel images"
+ ],
+ "E2E tests run with Maestro on a Pixel 7 emulator.": [
+  "which emulator runs end-to-end tests?",
+  "what device do Maestro tests target?",
+  "E2E test framework and device"
+ ],
+ "Elena doesn't eat spicy food, keep that in mind for restaurant picks.": [
+  "restaurant recommendations",
+  "food preferences",
+  "where to eat with Elena",
+  "dietary restrictions"
+ ],
+ "Elena works as an architect at a small firm.": [
+  "Elena's job",
+  "what does Elena do for work?",
+  "Elena's profession or employer"
+ ],
+ "Emberfall decided against procedural generation; every level is hand-designed.": [
+  "level generation approach",
+  "procedural generation Emberfall",
+  "how are Emberfall levels made",
+  "level design method"
+ ],
+ "Emberfall is built with Godot 4.3, using GDScript for gameplay and a Rust GDExtension for pathfinding.": [
+  "Emberfall tech stack",
+  "what language is Emberfall written in",
+  "Godot version for the game project",
+  "where is pathfinding implemented"
+ ],
+ "Emberfall playtest feedback is collected in the #playtest-feedback channel of the Discord server.": [
+  "where do playtest notes live?",
+  "Emberfall feedback location",
+  "Discord channel for playtesters"
+ ],
+ "Emberfall ships on Steam, and builds are uploaded with SteamPipe using steamcmd.": [
+  "how is Emberfall released?",
+  "how do I upload a build?",
+  "Steam build upload tool"
+ ],
+ "Emberfall uses GUT (Godot Unit Test) for GDScript unit tests.": [
+  "how are GDScript tests run?",
+  "which test framework does Emberfall use?",
+  "Godot unit testing library"
+ ],
+ "Emberfall's CI builds Windows, Linux and macOS exports on GitHub Actions with the barichello/godot-ci image.": [
+  "how does Emberfall build and export on CI",
+  "Godot export pipeline GitHub Actions",
+  "which Docker image runs Emberfall builds"
+ ],
+ "Emberfall's Rust pathfinding crate is benchmarked with criterion.": [
+  "how are pathfinding benchmarks run?",
+  "which benchmark framework does Emberfall's pathfinding use?",
+  "Emberfall Rust performance testing"
+ ],
+ "Emberfall's art assets are stored in Git LFS on a self-hosted Gitea instance.": [
+  "where are the game's art files kept",
+  "Emberfall artwork storage",
+  "Git LFS setup for images or sprites",
+  "self-hosted Gitea repo"
+ ],
+ "Emberfall's balance values live in a Google Sheet that is exported to JSON on build.": [
+  "where are game balance numbers stored",
+  "how do I change Emberfall balance values",
+  "Emberfall spreadsheet source of truth",
+  "balance data build pipeline"
+ ],
+ "Emberfall's composer is Hana Oyelaran, who delivers stems as 48 kHz WAV files.": [
+  "who composes the Emberfall music?",
+  "audio stem delivery format",
+  "sample rate for Emberfall stems",
+  "Emberfall music contact"
+ ],
+ "Emberfall's crash dumps are uploaded to Backtrace.": [
+  "where do crash reports go?",
+  "crash dump destination",
+  "Emberfall crash reporting service"
+ ],
+ "Emberfall's demo must be ready for Steam Next Fest in February.": [
+  "Steam Next Fest deadline",
+  "when does the Emberfall demo need to be finished?",
+  "demo release target"
+ ],
+ "Emberfall's dialogue is written in Ink by narrative designer Tomasz Wrobel.": [
+  "Emberfall dialogue scripting language",
+  "who writes Emberfall dialogue",
+  "Emberfall narrative designer",
+  "Ink dialogue files"
+ ],
+ "Emberfall's level maps are authored in LDtk.": [
+  "level editor used for Emberfall maps",
+  "how are Emberfall levels built?",
+  "map authoring tool for Emberfall"
+ ],
+ "Emberfall's multiplayer lobby server is written in Go and listens on UDP port 7777.": [
+  "Emberfall networking port",
+  "which port does the multiplayer lobby use?",
+  "Emberfall lobby server language",
+  "Go game server UDP"
+ ],
+ "Emberfall's music and sound effects are mixed in FMOD Studio.": [
+  "which audio middleware does Emberfall use?",
+  "where is the game's sound mixed?",
+  "Emberfall audio tool",
+  "FMOD project for music and SFX"
+ ],
+ "Emberfall's performance target is a stable 60 fps on the Steam Deck.": [
+  "frame rate goal",
+  "Steam Deck performance budget",
+  "what fps should the game hit?",
+  "Emberfall optimization target"
+ ],
+ "Emberfall's save files are serialized with MessagePack and carry a schema version number.": [
+  "Emberfall save format",
+  "how are Emberfall saves serialized",
+  "save file schema version",
+  "MessagePack save data"
+ ],
+ "Emberfall's sprites are drawn in Aseprite and exported as sprite sheets by a CLI script.": [
+  "how are Emberfall sprites made",
+  "sprite sheet export tool",
+  "Aseprite asset workflow"
+ ],
+ "Emberfall's tasks and bugs are tracked in HacknPlan.": [
+  "where are Emberfall tasks tracked",
+  "Emberfall bug list",
+  "project task board",
+  "HacknPlan"
+ ],
+ "Emberfall's trailer is edited in DaVinci Resolve.": [
+  "video editor for the Emberfall trailer",
+  "which editing software does the trailer use?",
+  "Emberfall video editing tool"
+ ],
+ "Engineering docs and ADRs live in the Confluence space ENG.": [
+  "where are the design docs?",
+  "where are ADRs stored?",
+  "architecture decision records location",
+  "Confluence engineering documentation space"
+ ],
+ "Errors are tracked in Sentry under the project slug lumen-core.": [
+  "where are errors tracked?",
+  "error monitoring service",
+  "Sentry project name"
+ ],
+ "Family photos are backed up to a Synology NAS, plus Backblaze B2 weekly.": [
+  "where are family photos stored",
+  "photo backup setup",
+  "Synology NAS backup",
+  "Backblaze B2 cloud backup"
+ ],
+ "Feature flags are managed in LaunchDarkly.": [
+  "where are feature flags configured",
+  "feature toggle service",
+  "how do we turn features on or off",
+  "LaunchDarkly"
+ ],
+ "Feature flags for Fernleaf are managed in LaunchDarkly; the new checkout is behind `checkout-v2`.": [
+  "how are feature flags managed?",
+  "where is the new checkout gated?",
+  "feature flag service",
+  "checkout-v2 flag"
+ ],
+ "Feature flags live in Unleash; the new pricing engine is behind pricing_v3.": [
+  "where are feature toggles managed?",
+  "how is the new pricing engine enabled?",
+  "which flag controls pricing v3?"
+ ],
+ "Fernleaf decided in an ADR to use server actions instead of a separate REST API for cart mutations.": [
+  "cart mutations approach",
+  "why no REST API for cart",
+  "Fernleaf architecture decision",
+  "how are cart updates implemented"
+ ],
+ "Fernleaf is deployed on Vercel; preview deployments are created for every pull request.": [
+  "where is Fernleaf hosted?",
+  "how do PR previews work for Fernleaf?",
+  "Fernleaf hosting platform"
+ ],
+ "Fernleaf linting uses Biome instead of ESLint and Prettier.": [
+  "which linter does Fernleaf use",
+  "lint and format tooling",
+  "ESLint or Biome setup",
+  "Prettier formatting config"
+ ],
+ "Fernleaf sends transactional emails (order confirmations, shipping updates) via Postmark.": [
+  "which email service does Fernleaf use",
+  "how are order confirmation emails sent",
+  "transactional email provider"
+ ],
+ "Fernleaf storefront is built with Next.js 14 using the App Router.": [
+  "which Next.js router does Fernleaf use?",
+  "Fernleaf framework version",
+  "storefront tech stack",
+  "app directory or pages directory?"
+ ],
+ "Fernleaf stores all prices as integer cents in EUR.": [
+  "how are prices stored in Fernleaf",
+  "currency and money representation",
+  "price units or decimal handling"
+ ],
+ "Fernleaf styles are written with Tailwind CSS and shadcn/ui components.": [
+  "which CSS framework does Fernleaf use",
+  "UI component library for Fernleaf",
+  "Fernleaf styles approach"
+ ],
+ "Fernleaf tracks user events with PostHog.": [
+  "analytics tool for Fernleaf",
+  "how does Fernleaf track user events?",
+  "event tracking service"
+ ],
+ "Fernleaf uses Prisma as its ORM; migrations run with `pnpm prisma migrate deploy`.": [
+  "how to run database migrations in Fernleaf",
+  "which ORM does Fernleaf use",
+  "Prisma migration command"
+ ],
+ "Fernleaf's CI runs on GitHub Actions; the workflow file is .github/workflows/ci.yml.": [
+  "where is the CI config?",
+  "which CI system does Fernleaf use?",
+  "continuous integration workflow location"
+ ],
+ "Fernleaf's Storybook runs on port 6006 and the Next.js dev server on port 3000.": [
+  "which port does Storybook use",
+  "Next.js dev server port",
+  "local dev URL for Fernleaf"
+ ],
+ "Fernleaf's carts are cached in Upstash Redis with a 7-day TTL.": [
+  "where are carts stored",
+  "cart cache expiry",
+  "Upstash Redis cart TTL",
+  "how long do carts persist"
+ ],
+ "Fernleaf's data lives in PostgreSQL 16 hosted on Neon.": [
+  "Fernleaf database engine",
+  "where is Fernleaf data hosted",
+  "Neon Postgres version",
+  "Fernleaf storage backend"
+ ],
+ "Fernleaf's end-to-end tests use Playwright and run against the Vercel preview URL.": [
+  "how are Fernleaf e2e tests run",
+  "Playwright test target environment",
+  "where do Fernleaf end-to-end tests run against",
+  "Vercel preview deployment testing"
+ ],
+ "Fernleaf's product search is powered by Algolia, index name `products_prod`.": [
+  "which search engine does Fernleaf use?",
+  "Algolia index name for product search",
+  "where are Fernleaf products indexed?"
+ ],
+ "Fernleaf's runtime errors are reported to Sentry under the project fernleaf-web.": [
+  "where are Fernleaf errors tracked?",
+  "Sentry project for Fernleaf",
+  "fernleaf error monitoring"
+ ],
+ "Fernleaf's shipping labels are generated through the Shippo API.": [
+  "shipping label provider",
+  "how are Fernleaf shipping labels created?",
+  "label generation service"
+ ],
+ "Fernleaf's spring catalogue launch deadline is March 3, 2027.": [
+  "Fernleaf launch date",
+  "when is the spring catalogue due",
+  "Fernleaf deadline"
+ ],
+ "Fernweh's backend is a Supabase project in eu-central-1.": [
+  "where is Fernweh's database hosted",
+  "Supabase region for Fernweh",
+  "Fernweh backend location"
+ ],
+ "Fernweh's logo colour is #FF6B35.": [
+  "Fernweh brand colour",
+  "hex code for the Fernweh logo",
+  "what colour is the Fernweh logo"
+ ],
+ "Fernweh's mobile app is built with React Native 0.74 and Expo.": [
+  "Fernweh mobile framework",
+  "which framework does the Fernweh app use?",
+  "React Native version for Fernweh"
+ ],
+ "For JavaScript projects user prefers pnpm over npm or yarn.": [
+  "which package manager to use for JavaScript",
+  "npm vs yarn vs pnpm preference",
+  "how to install node dependencies"
+ ],
+ "Go code is formatted with gofumpt and linted by golangci-lint with revive.": [
+  "how to format Go code",
+  "which linter for Go",
+  "Go style conventions",
+  "golangci-lint revive config"
+ ],
+ "Hannah Cole is the security engineer; all auth changes need her review.": [
+  "who reviews auth changes?",
+  "security reviewer for authentication",
+  "who is the security engineer?",
+  "approval needed for login or auth code"
+ ],
+ "Home wifi network is called 'miso-net'; router is a Fritz!Box 7590.": [
+  "home wifi name",
+  "what router does the user have",
+  "home network SSID"
+ ],
+ "Homebrew Postgres clashes with the Docker Postgres on port 5432; run brew services stop postgresql first.": [
+  "port 5432 conflict",
+  "Postgres won't start in Docker",
+  "brew postgres stop",
+  "local Postgres already running"
+ ],
+ "If paged at night and stuck, escalate to Aisha first, then the duty manager.": [
+  "on-call escalation",
+  "who to contact when paged at night",
+  "after-hours incident contact",
+  "what to do if stuck on call"
+ ],
+ "In the afternoon user switches to green tea, usually sencha.": [
+  "afternoon drink preference",
+  "what tea does the user like",
+  "sencha",
+  "caffeine in the afternoon"
+ ],
+ "Infrastructure is managed with Terraform; state in S3 with DynamoDB locking.": [
+  "how is infrastructure provisioned?",
+  "where is terraform state kept?",
+  "which IaC tool does this project use?"
+ ],
+ "Ingest publishes to the Kafka topic shipments.v2, which has 12 partitions.": [
+  "which topic does ingest write to?",
+  "shipments topic partition count",
+  "kafka partitions for ingest"
+ ],
+ "Internal service-to-service calls use gRPC; public APIs stay REST/JSON.": [
+  "which protocol for internal service calls?",
+  "gRPC or REST for microservices?",
+  "public API format",
+  "inter-service communication convention"
+ ],
+ "Issue tracker is Linear; the team key is CORE.": [
+  "where are tickets tracked?",
+  "Linear team key",
+  "which issue tracker does this project use?"
+ ],
+ "Jonas Weber is the frontend lead and owns the design system.": [
+  "who owns the design system?",
+  "frontend lead",
+  "who to ask about UI components or design system",
+  "Jonas Weber role"
+ ],
+ "Kenji Watanabe is the QA lead and runs the release regression suite.": [
+  "who runs the regression suite",
+  "QA lead",
+  "who owns release testing",
+  "release QA contact"
+ ],
+ "Kubectl context for prod is lumen-prod-eu; always double-check the context before applying.": [
+  "which cluster is production",
+  "prod kube context name",
+  "which context to apply to",
+  "production Kubernetes cluster"
+ ],
+ "Lea stopped freelancing for Orbit; Sam's sister Nora now does the designs.": [
+  "who does Orbit's designs",
+  "Orbit design contact",
+  "Lea Orbit freelancer",
+  "Nora designer",
+  "who to ask about Orbit designs"
+ ],
+ "Ledgerlens Python tests use pytest with Hypothesis for property-based tests.": [
+  "how are Ledgerlens tests written?",
+  "which test framework does the Ledgerlens project use?",
+  "property-based testing library in Ledgerlens"
+ ],
+ "Ledgerlens alerts page the on-call engineer through Opsgenie.": [
+  "how are Ledgerlens alerts delivered",
+  "on-call paging tool for Ledgerlens",
+  "Ledgerlens incident notifications"
+ ],
+ "Ledgerlens dependencies are managed with uv and a single uv.lock file.": [
+  "how are Ledgerlens packages installed",
+  "which lock file does Ledgerlens use",
+  "Python dependency tooling for Ledgerlens"
+ ],
+ "Ledgerlens experiments are tracked in Weights & Biases under the ledgerlens-exp project.": [
+  "where are ledgerlens experiments logged?",
+  "wandb project for ledgerlens",
+  "experiment tracking location"
+ ],
+ "Ledgerlens features are served from Feast backed by Redis.": [
+  "where do Ledgerlens features come from?",
+  "online feature store backend",
+  "Feast Redis setup"
+ ],
+ "Ledgerlens is a FastAPI service that scores invoices for fraud risk.": [
+  "what is ledgerlens",
+  "what does this project do",
+  "invoice fraud scoring service",
+  "FastAPI app purpose"
+ ],
+ "Ledgerlens is deployed to an EKS cluster with Argo CD.": [
+  "where is ledgerlens hosted",
+  "kubernetes cluster for ledgerlens",
+  "how is ledgerlens deployed",
+  "GitOps tooling for ledgerlens"
+ ],
+ "Ledgerlens linting and formatting are done with Ruff.": [
+  "which linter does Ledgerlens use",
+  "how is Ledgerlens code formatted",
+  "Python linter and formatter for Ledgerlens"
+ ],
+ "Ledgerlens logs and traces go to Honeycomb via OpenTelemetry.": [
+  "where do ledgerlens logs go",
+  "observability backend for ledgerlens",
+  "tracing setup",
+  "OpenTelemetry exporter destination"
+ ],
+ "Ledgerlens model artifacts are versioned in DVC with an S3 remote.": [
+  "where are ledgerlens model files stored",
+  "how are model artifacts versioned",
+  "DVC remote for models",
+  "ledgerlens model storage"
+ ],
+ "Ledgerlens model drift is monitored with Evidently reports generated nightly.": [
+  "how is model drift monitored?",
+  "Evidently drift reports schedule",
+  "Ledgerlens monitoring setup",
+  "nightly drift report"
+ ],
+ "Ledgerlens pipelines are orchestrated with Dagster.": [
+  "what tool runs Ledgerlens pipelines?",
+  "workflow orchestrator for Ledgerlens",
+  "how are Ledgerlens jobs scheduled?"
+ ],
+ "Ledgerlens returns SHAP explanations with every score for regulator audits.": [
+  "Ledgerlens explainability requirement",
+  "why does Ledgerlens return SHAP values?",
+  "regulator audit explanation requirement"
+ ],
+ "Ledgerlens runs locally on port 8088 via docker compose.": [
+  "how do I reach ledgerlens",
+  "ledgerlens local port",
+  "docker compose ledgerlens address"
+ ],
+ "Ledgerlens training data lives in Snowflake in the RISK_ANALYTICS database.": [
+  "where is ledgerlens training data",
+  "Snowflake database for Ledgerlens",
+  "RISK_ANALYTICS warehouse location"
+ ],
+ "Ledgerlens trains gradient boosted models with LightGBM.": [
+  "which gradient boosting library does Ledgerlens use?",
+  "what ML framework trains the Ledgerlens models?",
+  "Ledgerlens GBM tooling"
+ ],
+ "Ledgerlens type checking uses Pyright in strict mode.": [
+  "which type checker does ledgerlens use",
+  "pyright strict config",
+  "python typing rules for ledgerlens"
+ ],
+ "Ledgerlens uses AWS Textract to OCR scanned invoices.": [
+  "invoice OCR service",
+  "what does Ledgerlens use for document text extraction?",
+  "Ledgerlens scanned invoice processing"
+ ],
+ "Ledgerlens's API p99 latency budget is 150 ms per scoring request.": [
+  "performance target for scoring endpoint",
+  "p99 latency limit",
+  "how fast must scoring requests be",
+  "ledgerlens latency SLO"
+ ],
+ "Ledgerlens's client contact is Priya Raman, head of risk at the client fintech.": [
+  "who is the client contact for Ledgerlens",
+  "Ledgerlens fintech stakeholder",
+  "head of risk at the client"
+ ],
+ "Ledgerlens's consulting contract ends on 31 January unless the client extends it.": [
+  "when does the Ledgerlens contract expire?",
+  "Ledgerlens consulting end date",
+  "contract deadline for the client engagement"
+ ],
+ "Ledgerlens's fraud threshold of 0.82 was agreed with the client's compliance team in September.": [
+  "fraud score cutoff",
+  "what threshold does Ledgerlens flag fraud at?",
+  "compliance-approved fraud limit"
+ ],
+ "Log structured JSON and never log PII such as emails or NHS numbers.": [
+  "how should I format logs",
+  "logging rules for personal data",
+  "can logs include emails or patient identifiers",
+  "structured logging preference"
+ ],
+ "Logs are retained for 14 days in Loki.": [
+  "how long are logs kept",
+  "log retention period",
+  "how far back can Loki queries go",
+  "Loki data retention"
+ ],
+ "Main is protected; release branches are cut as release/YYYY-MM-DD.": [
+  "branch naming convention",
+  "how to name a release branch",
+  "can I push to main",
+  "release branch format"
+ ],
+ "Map tiles come from Mapbox, style fernweh/outdoors-v2.": [
+  "which map provider does the app use",
+  "mapbox style name",
+  "map style for outdoors tiles",
+  "tile source"
+ ],
+ "Marco Bianchi is the data engineer; he maintains the Airflow DAGs.": [
+  "who maintains the Airflow DAGs?",
+  "data engineer contact",
+  "who owns the data pipelines?"
+ ],
+ "Marcus Chen owns the Tidewater Snowflake account and grants role access.": [
+  "who owns the Snowflake account",
+  "who approves Snowflake role access",
+  "Tidewater data warehouse access contact"
+ ],
+ "Miso eats only Lily's Kitchen wet food; dry kibble makes him vomit.": [
+  "cat food preference",
+  "what can Miso eat",
+  "Miso diet",
+  "does the cat eat dry food?",
+  "pet vomiting from kibble"
+ ],
+ "Most of quarry is Go; the ML scorer is Python 3.11.": [
+  "quarry languages",
+  "what language is quarry written in",
+  "quarry Python version",
+  "quarry scorer runtime"
+ ],
+ "Nightly backups run from cron at 30 2 * * * (UTC).": [
+  "when do backups run",
+  "backup schedule",
+  "nightly backup time",
+  "cron timing for backups"
+ ],
+ "No production deploys on Fridays after 2pm.": [
+  "deployment schedule",
+  "when can I ship to production",
+  "Friday deploy freeze",
+  "release window"
+ ],
+ "On macOS, sed -i needs an empty string argument; GNU sed is installed as gsed.": [
+  "in-place sed on mac",
+  "sed -i syntax error macOS",
+  "GNU sed command name",
+  "gsed"
+ ],
+ "On-call rotation is weekly with handover Monday 10am, paged through PagerDuty.": [
+  "on-call schedule",
+  "when is handover",
+  "how are alerts paged",
+  "incident paging tool",
+  "oncall rotation length"
+ ],
+ "Orbit 1.4.0 shipped and is now the live App Store version.": [
+  "current released version of Orbit",
+  "which Orbit version is live on the App Store",
+  "Orbit release status"
+ ],
+ "Orbit API routes are kebab-case and JSON fields are camelCase.": [
+  "Orbit API naming convention",
+  "URL path style for Orbit routes",
+  "JSON field casing in Orbit",
+  "how to name Orbit endpoints and fields"
+ ],
+ "Orbit API runs locally on port 8000 via uvicorn app.main:app --reload.": [
+  "how to start orbit api",
+  "orbit api port",
+  "run the orbit server locally",
+  "uvicorn command for orbit"
+ ],
+ "Orbit Pro subscription costs £3.99/month, billed through RevenueCat.": [
+  "Orbit Pro pricing",
+  "monthly subscription price",
+  "how much does Orbit Pro cost",
+  "RevenueCat billing"
+ ],
+ "Orbit TypeScript uses strict mode and Zod for runtime validation.": [
+  "Orbit TypeScript conventions",
+  "how is input validated in Orbit?",
+  "TypeScript compiler settings for Orbit",
+  "runtime validation library"
+ ],
+ "Orbit app icon colour is #6C5CE7 purple.": [
+  "Orbit app logo color",
+  "brand colour hex",
+  "app icon purple hex code"
+ ],
+ "Orbit app is React Native with Expo, written in TypeScript.": [
+  "what framework is Orbit built with?",
+  "Orbit tech stack",
+  "which language is the Orbit app written in?",
+  "Expo project language"
+ ],
+ "Orbit backend is a Python FastAPI service.": [
+  "what framework does Orbit backend use?",
+  "Orbit server language and stack",
+  "Orbit API technology"
+ ],
+ "Orbit backend is hosted on Heroku, one standard dyno.": [
+  "where is Orbit deployed",
+  "Orbit backend hosting platform",
+  "how many dynos does Orbit run"
+ ],
+ "Orbit backend migrated from Heroku to Fly.io in the Frankfurt region.": [
+  "where is the Orbit backend deployed?",
+  "Orbit hosting provider",
+  "Fly.io Frankfurt deployment",
+  "Heroku migration"
+ ],
+ "Orbit chose Expo over Flutter because user and Sam already know TypeScript.": [
+  "why Expo instead of Flutter?",
+  "which mobile framework does Orbit use?",
+  "Orbit tech stack choice"
+ ],
+ "Orbit errors go to Sentry free tier, project orbit-mobile.": [
+  "where do Orbit errors go?",
+  "Sentry project for Orbit",
+  "error monitoring service",
+  "orbit-mobile crash reporting"
+ ],
+ "Orbit had about 2,300 monthly active users as of November.": [
+  "how many users does Orbit have",
+  "Orbit user count",
+  "Orbit MAU",
+  "monthly actives for Orbit"
+ ],
+ "Orbit has no Redis; caching is in-process with cachetools.": [
+  "caching backend",
+  "does Orbit use Redis",
+  "cache implementation",
+  "in-memory cache library"
+ ],
+ "Orbit iOS builds fail unless Xcode is 15.4; the EAS build profile pins that image.": [
+  "which Xcode version does Orbit need?",
+  "EAS iOS build failure",
+  "Orbit iOS build image"
+ ],
+ "Orbit is a habit-tracking mobile app user builds with Sam on weekends.": [
+  "side project",
+  "what app is the user building",
+  "who works on Orbit with the user",
+  "weekend coding project"
+ ],
+ "Orbit landing page is orbithabits.app, hosted on Vercel.": [
+  "where is the Orbit website deployed?",
+  "Orbit domain and hosting",
+  "Vercel site URL for Orbit"
+ ],
+ "Orbit nightly streak recalculation runs as a scheduled Fly machine at 03:00 UTC.": [
+  "when does streak recalculation run",
+  "Orbit nightly job schedule",
+  "Fly machine cron timing"
+ ],
+ "Orbit push notifications are sent through the Expo Push service.": [
+  "how are Orbit notifications delivered?",
+  "push notification provider for Orbit",
+  "Expo push"
+ ],
+ "Orbit repo is github.com/quietfox/orbit, kept private for now.": [
+  "orbit github repo",
+  "where is the orbit source code hosted",
+  "is orbit repository public or private"
+ ],
+ "Orbit secrets are stored in Doppler.": [
+  "where are Orbit secrets kept",
+  "how to get Orbit credentials or API keys",
+  "secret manager for Orbit"
+ ],
+ "Orbit ships a TestFlight build every second Sunday.": [
+  "when does Orbit release a TestFlight build?",
+  "Orbit release cadence",
+  "TestFlight build schedule"
+ ],
+ "Orbit streaks reset at 4am local time, not midnight, by design.": [
+  "when does the streak reset?",
+  "Orbit streak day boundary",
+  "midnight vs 4am streak rollover"
+ ],
+ "Orbit supports English, Italian and Spanish; translations live in locales/ JSON files.": [
+  "supported languages",
+  "i18n",
+  "translation files",
+  "which locales does Orbit support?",
+  "where are the translations?"
+ ],
+ "Orbit uses Supabase Postgres for user data and authentication.": [
+  "where does Orbit keep user accounts?",
+  "Orbit backend database and login provider",
+  "Supabase setup for Orbit"
+ ],
+ "Orbit uses self-hosted PostHog in the EU for product analytics.": [
+  "analytics tool",
+  "where is product analytics hosted",
+  "PostHog setup",
+  "data residency for analytics"
+ ],
+ "Orbit's UI designs come from Lea, a freelance designer.": [
+  "who designs Orbit's UI?",
+  "Orbit designer contact",
+  "who does the design work for Orbit?"
+ ],
+ "Orbit's live App Store version is 1.3.0.": [
+  "Orbit release version",
+  "current App Store version of Orbit",
+  "which version is published on the App Store",
+  "Orbit production version"
+ ],
+ "PRs need two approvals, and one must come from a code owner.": [
+  "how many approvals does a PR need",
+  "code review policy",
+  "who must approve a pull request",
+  "merge requirements"
+ ],
+ "Payments on Fernleaf are processed through Stripe Checkout, and webhooks hit /api/stripe/webhook.": [
+  "how are payments handled",
+  "where do Stripe webhooks go",
+  "payment provider integration"
+ ],
+ "Prices are shown in EUR; Fernweh Pro costs €4.99 a month.": [
+  "subscription cost",
+  "how much is Fernweh Pro",
+  "currency for prices",
+  "monthly plan price"
+ ],
+ "Priya Raman is the product owner for Fernleaf and approves all checkout changes.": [
+  "who approves checkout changes?",
+  "Fernleaf product owner",
+  "who signs off on checkout work?"
+ ],
+ "Prod AWS account is lumen-prod in eu-west-1; staging is lumen-staging.": [
+  "which AWS account is production?",
+  "where is prod deployed?",
+  "staging AWS account name",
+  "prod region"
+ ],
+ "Prod Postgres for quarry is on RDS in eu-west-1; the database is called quarry_main.": [
+  "where is quarry production database",
+  "which region hosts quarry prod DB",
+  "quarry RDS database name"
+ ],
+ "Product images for Fernleaf are stored in Cloudinary.": [
+  "where are Fernleaf product photos hosted?",
+  "image storage provider",
+  "Cloudinary images",
+  "product image location"
+ ],
+ "Production deploys go through Argo CD; staging auto-syncs from main.": [
+  "how is production deployed",
+  "what happens when I merge to main",
+  "staging deploy process",
+  "Argo CD release flow"
+ ],
+ "Production monitoring uses Grafana and Prometheus; logs go to Loki.": [
+  "where are production metrics and dashboards?",
+  "which observability tools does the project use?",
+  "where do the logs go?"
+ ],
+ "Push notifications go through OneSignal.": [
+  "push notification provider",
+  "which service sends push notifications",
+  "mobile notifications setup"
+ ],
+ "Python 3.12 removed distutils, which breaks the legacy billing scripts.": [
+  "why do billing scripts fail on Python 3.12",
+  "distutils removed error",
+  "python version compatibility for billing scripts"
+ ],
+ "Redis is used for caching and rate limiting, never as a primary store.": [
+  "where should persistent data go?",
+  "can we store data in Redis?",
+  "Redis role in the architecture",
+  "is Redis a database here?"
+ ],
+ "Release notes are written in CHANGELOG.md by whoever owns the release.": [
+  "where do release notes go?",
+  "who writes the changelog?",
+  "release notes convention",
+  "CHANGELOG.md ownership"
+ ],
+ "Release owner for the billing service is Priya.": [
+  "who owns billing releases",
+  "billing service release contact",
+  "who is Priya on billing"
+ ],
+ "Remind user to renew passport before it expires in May 2027.": [
+  "passport renewal reminder",
+  "when does my passport expire?",
+  "travel document expiry"
+ ],
+ "Reply in English even when user writes in Italian, unless asked otherwise.": [
+  "response language preference",
+  "which language should I reply in",
+  "Italian messages answer in English"
+ ],
+ "Retros happen every other Friday at 4pm, facilitated by Sofia.": [
+  "when is the retro?",
+  "retrospective meeting schedule",
+  "who facilitates the retro?",
+  "Friday meeting time"
+ ],
+ "Run Atlas tests with make test; integration tests need docker compose up db first.": [
+  "how to run Atlas tests",
+  "integration tests setup",
+  "Atlas test command",
+  "start database for tests"
+ ],
+ "Run Orbit backend tests with uv run pytest -q.": [
+  "how to run Orbit tests",
+  "test command for Orbit backend",
+  "pytest command",
+  "uv test runner"
+ ],
+ "Run make seed to load fake clinics and doctors into the local Atlas database.": [
+  "seed fake data",
+  "load sample clinics and doctors",
+  "local Atlas database seeding command",
+  "how to populate test data"
+ ],
+ "Rust toolchain stays on stable via rustup; clippy runs with -D warnings in CI.": [
+  "rust version setup",
+  "which compiler channel to use",
+  "clippy lint settings in CI",
+  "does CI fail on lint warnings?"
+ ],
+ "Sam handles Orbit support emails; user handles backend incidents.": [
+  "who handles support emails",
+  "division of responsibilities on the team",
+  "what is the user's role",
+  "Orbit support ownership"
+ ],
+ "Secrets live in AWS Secrets Manager; never commit .env files.": [
+  "where do credentials live",
+  "how to store API keys or passwords",
+  "should I commit env files",
+  "secret management convention"
+ ],
+ "Services run on EKS and are deployed by Argo CD from the gitops repo.": [
+  "how are services deployed?",
+  "where do deployment changes go?",
+  "what runs the cluster?",
+  "Kubernetes hosting platform"
+ ],
+ "Shipment events older than 90 days are archived to the S3 bucket quarry-archive.": [
+  "where are old shipment events stored?",
+  "shipment event retention policy",
+  "S3 archive for shipment data",
+  "quarry-archive bucket"
+ ],
+ "Sofia Lindqvist is the product manager for the billing squad.": [
+  "who is the billing PM",
+  "billing squad product manager",
+  "who owns billing product decisions"
+ ],
+ "Soilsense CI runs on a self-hosted Buildkite agent with the J-Link attached.": [
+  "where does Soilsense CI run?",
+  "Buildkite agent hardware",
+  "is J-Link available in CI?",
+  "self-hosted CI runner for embedded firmware"
+ ],
+ "Soilsense OTA firmware updates are delivered with Memfault.": [
+  "how are Soilsense firmware updates deployed?",
+  "over-the-air update provider",
+  "Soilsense OTA update service",
+  "firmware release delivery platform"
+ ],
+ "Soilsense PCB is designed in KiCad by hardware engineer Lukas Brandt.": [
+  "who designed the Soilsense board?",
+  "PCB design tool used for Soilsense",
+  "Soilsense hardware designer contact"
+ ],
+ "Soilsense boards are flashed and debugged with a Segger J-Link and probe-rs.": [
+  "how are soilsense boards flashed?",
+  "debug probe for soilsense",
+  "which tools flash the soilsense firmware?",
+  "probe-rs or jlink setup"
+ ],
+ "Soilsense chose LoRaWAN over NB-IoT because the vineyards have poor cellular coverage.": [
+  "Soilsense connectivity choice",
+  "why LoRaWAN instead of NB-IoT",
+  "vineyard network coverage",
+  "IoT radio technology decision"
+ ],
+ "Soilsense dashboards for the vineyard owners are built in Grafana.": [
+  "which tool builds the Soilsense dashboards?",
+  "vineyard owner dashboard platform",
+  "Soilsense visualization tool"
+ ],
+ "Soilsense device provisioning keys are stored in HashiCorp Vault.": [
+  "where are device provisioning keys kept",
+  "Soilsense secrets storage",
+  "Vault location for device keys"
+ ],
+ "Soilsense enclosures are 3D printed in PETG and rated IP67.": [
+  "Soilsense case material",
+  "what plastic are the Soilsense housings printed in?",
+  "Soilsense waterproof rating",
+  "enclosure printing material"
+ ],
+ "Soilsense firmware is built with west, Zephyr's meta-tool.": [
+  "how to build soilsense firmware",
+  "Zephyr build command",
+  "firmware build system"
+ ],
+ "Soilsense frost alerts are sent to growers as SMS via Twilio.": [
+  "how are frost warnings delivered to growers",
+  "Soilsense notification channel",
+  "frost alert text message provider"
+ ],
+ "Soilsense gateway firmware is written in Rust using Embassy on an ESP32-C6.": [
+  "what language is the soilsense gateway firmware in",
+  "which microcontroller does the soilsense gateway run on",
+  "soilsense embedded framework"
+ ],
+ "Soilsense hardware-in-the-loop tests run on a Raspberry Pi 5 test rig in the office.": [
+  "where do Soilsense HIL tests run?",
+  "hardware-in-the-loop test setup",
+  "Soilsense test hardware"
+ ],
+ "Soilsense infrastructure is provisioned on Hetzner Cloud with OpenTofu.": [
+  "where is Soilsense hosted?",
+  "which IaC tool manages Soilsense infra?",
+  "Hetzner OpenTofu Terraform setup"
+ ],
+ "Soilsense ingestion service is written in Elixir with Broadway.": [
+  "what language is the soilsense ingestion service",
+  "soilsense tech stack",
+  "Broadway pipeline framework used by soilsense"
+ ],
+ "Soilsense pilot deployment is at the Quinta do Vale vineyard in the Douro valley.": [
+  "where is the Soilsense pilot?",
+  "Quinta do Vale vineyard location",
+  "Douro valley deployment site"
+ ],
+ "Soilsense readings are stored in TimescaleDB.": [
+  "where is soil sensor data kept",
+  "which database holds Soilsense readings",
+  "time-series database for soil moisture"
+ ],
+ "Soilsense sensor firmware runs on Zephyr RTOS on nRF52840 boards.": [
+  "which RTOS does the soil sensor firmware use?",
+  "what microcontroller board is Soilsense built for?",
+  "embedded OS for Soilsense"
+ ],
+ "Soilsense sensor nodes must last two years on a single 3.6V lithium thionyl chloride cell.": [
+  "battery life requirement",
+  "power budget for soil sensor",
+  "what cell do Soilsense nodes use",
+  "node lifetime target"
+ ],
+ "Soilsense sensors report every 15 minutes and sleep in between.": [
+  "soil sensor sampling frequency",
+  "how often does soilsense send data",
+  "sensor sleep schedule",
+  "soilsense polling interval"
+ ],
+ "Soilsense sensors send readings over LoRaWAN through The Things Network.": [
+  "how do soil sensors connect?",
+  "sensor network protocol",
+  "LoRaWAN gateway or TTN setup",
+  "soil moisture data transport"
+ ],
+ "Soilsense telemetry is ingested over MQTT by an EMQX broker.": [
+  "how does soilsense receive sensor data?",
+  "message broker for soilsense telemetry",
+  "which MQTT broker does soilsense use?"
+ ],
+ "Sprints are two weeks long, starting Wednesdays; planning is Wednesday at 11am.": [
+  "when is sprint planning",
+  "sprint cadence",
+  "sprint length",
+  "what day does the sprint start"
+ ],
+ "Staging builds go to the TestFlight group Fernweh QA.": [
+  "where do staging builds go",
+  "which TestFlight group receives staging builds",
+  "Fernweh QA testers"
+ ],
+ "Team lunch on Thursdays is usually at the Vietnamese place near the office.": [
+  "where does the team eat lunch?",
+  "Thursday lunch plans",
+  "team lunch location",
+  "Vietnamese restaurant near office"
+ ],
+ "Team moved from Jenkins to GitHub Actions in 2025 because Jenkins maintenance ate SRE time.": [
+  "why did we leave Jenkins",
+  "CI/CD platform history",
+  "why GitHub Actions instead of Jenkins"
+ ],
+ "Team standup is daily at 9:45 on Google Meet.": [
+  "when is the daily standup",
+  "team meeting time",
+  "standup schedule and video link"
+ ],
+ "Team standup moved to 10:15 daily, still on Google Meet.": [
+  "when is the daily standup",
+  "team meeting time",
+  "standup video call platform"
+ ],
+ "Team switched from Jira to Linear because Jira was too slow for small tickets.": [
+  "which issue tracker does the team use?",
+  "why did we move off Jira?",
+  "ticket tracking tool choice"
+ ],
+ "The Atlas mobile client is maintained by the Kraków team.": [
+  "who maintains the Atlas mobile app",
+  "which team owns the Atlas mobile client",
+  "Atlas mobile ownership"
+ ],
+ "The Grafana dashboard for the routing service is called routing-latency.": [
+  "routing service dashboard name",
+  "which Grafana dashboard shows routing latency?",
+  "latency dashboard"
+ ],
+ "The HTTP client timeout for the geocoder is 800ms.": [
+  "geocoder timeout",
+  "how long do geocoding requests wait",
+  "HTTP client timeout setting"
+ ],
+ "The Redis cache is ElastiCache in eu-west-1, with a 6h TTL on route plans.": [
+  "where is the redis cache hosted",
+  "route plan cache expiry",
+  "ElastiCache region",
+  "redis TTL for route plans"
+ ],
+ "The iOS bundle id is io.fernweh.app; the Android package is io.fernweh.android.": [
+  "iOS bundle identifier",
+  "app store bundle id",
+  "which bundle id does the iPhone app use?"
+ ],
+ "The internal admin UI runs at http://10.20.0.15:9000, reachable on the office VPN.": [
+  "admin dashboard address",
+  "how do I reach the internal admin UI",
+  "office VPN internal server IP"
+ ],
+ "The minimum supported iOS version is 15.": [
+  "deployment target",
+  "minimum iOS version",
+  "which iOS versions does the app support?",
+  "iOS 15 compatibility"
+ ],
+ "The production API is served from api.quarry.io behind Cloudflare.": [
+  "where is the production API hosted",
+  "production endpoint domain",
+  "Cloudflare setup for the API"
+ ],
+ "The public API allows 600 requests per minute per key.": [
+  "API throttling",
+  "requests per minute per key",
+  "rate limit for public API",
+  "how many calls per minute"
+ ],
+ "The routing service is owned by the maps team; its on-call schedule in PagerDuty is routing-primary.": [
+  "who owns the routing service",
+  "who is on call for routing",
+  "PagerDuty schedule for routing",
+  "maps team ownership"
+ ],
+ "The staging API base URL is https://staging-api.fernweh.app.": [
+  "staging server address",
+  "where do staging API calls go",
+  "fernweh staging host URL"
+ ],
+ "The staging API listens on port 8443.": [
+  "staging API port",
+  "which port does the staging API use?",
+  "staging server port number"
+ ],
+ "The staging DB password is kept in the 1Password vault quarry-staging.": [
+  "where is the staging database password kept",
+  "1Password vault for staging credentials",
+  "quarry staging secrets location"
+ ],
+ "The weekly release train leaves on Wednesdays at 14:00 CET.": [
+  "when do releases ship",
+  "release schedule",
+  "what day is the release cutoff",
+  "weekly deploy time"
+ ],
+ "Tidepool decided in October to drop Apple Watch support to focus on home screen widgets.": [
+  "Is Apple Watch support planned for Tidepool?",
+  "Tidepool platform focus and scope",
+  "why no watch app in Tidepool"
+ ],
+ "Tidepool mobile crashes and ANRs are reported to Embrace.": [
+  "where are Tidepool mobile crashes reported?",
+  "crash monitoring service",
+  "ANR reporting tool",
+  "Embrace dashboard for mobile errors"
+ ],
+ "Tidepool push notifications are sent through OneSignal.": [
+  "push notification provider",
+  "how does Tidepool send notifications?",
+  "Tidepool notifications service"
+ ],
+ "Tidepool stores user data in PostgreSQL via Ecto, hosted on Neon.": [
+  "where is Tidepool's data stored?",
+  "which database does Tidepool use?",
+  "Ecto Postgres hosting provider"
+ ],
+ "Tidepool uses Fastlane to build and upload releases to TestFlight and Google Play.": [
+  "how does Tidepool ship builds?",
+  "release pipeline for Tidepool",
+  "what tool uploads Tidepool to TestFlight or Google Play?"
+ ],
+ "Tidepool uses Lokalise for translating app strings into 9 languages.": [
+  "localization service",
+  "translation platform",
+  "how are app strings translated",
+  "i18n tooling for Tidepool"
+ ],
+ "Tidepool uses Oban for background jobs such as streak reminders.": [
+  "how are scheduled jobs run?",
+  "background job library",
+  "what handles streak reminders?",
+  "Elixir job queue"
+ ],
+ "Tidepool v3.0 must be submitted to App Review by March 2 for the spring wellness campaign.": [
+  "when does Tidepool v3 go to App Review?",
+  "spring wellness campaign submission date",
+  "Tidepool release deadline"
+ ],
+ "Tidepool's Android app uses Jetpack Compose and Kotlin coroutines.": [
+  "Tidepool Android tech stack",
+  "what UI toolkit does the Tidepool Android app use?",
+  "Kotlin async approach for Tidepool"
+ ],
+ "Tidepool's Android end-to-end tests run with Maestro flows in the .maestro directory.": [
+  "how are Android e2e tests run?",
+  "where are the Maestro flows?",
+  "Tidepool end-to-end testing framework"
+ ],
+ "Tidepool's App Store screenshots are produced in Figma by designer Ines Carvalho.": [
+  "who makes the app store screenshots",
+  "Tidepool screenshot designer",
+  "where are the App Store images designed"
+ ],
+ "Tidepool's CI runs on Bitrise.": [
+  "which CI system does Tidepool use?",
+  "where do Tidepool builds and tests run?",
+  "Tidepool pipeline provider"
+ ],
+ "Tidepool's Phoenix server runs locally on port 4400 because 4000 clashes with another client project.": [
+  "which port does the Phoenix server use",
+  "tidepool local dev server port",
+  "why not port 4000"
+ ],
+ "Tidepool's backend API is an Elixir Phoenix app deployed on Fly.io.": [
+  "what framework is the tidepool backend",
+  "where is tidepool deployed",
+  "tidepool API tech stack",
+  "Elixir app hosting"
+ ],
+ "Tidepool's guided meditation audio files are served from Cloudflare R2.": [
+  "where are meditation audio files hosted",
+  "Tidepool audio storage bucket",
+  "guided meditation audio CDN",
+  "R2 bucket for Tidepool audio"
+ ],
+ "Tidepool's iOS UI snapshot tests use swift-snapshot-testing from Point-Free.": [
+  "which library does Tidepool use for iOS screenshot tests?",
+  "snapshot testing framework for Tidepool iOS UI",
+  "Point-Free snapshot library"
+ ],
+ "Tidepool's iOS app is written in SwiftUI with a minimum deployment target of iOS 16.": [
+  "iOS minimum version",
+  "which iOS version does Tidepool support",
+  "SwiftUI target platform"
+ ],
+ "Tidepool's iOS dependencies are managed with Swift Package Manager, not CocoaPods.": [
+  "how are Tidepool iOS packages managed?",
+  "CocoaPods or SPM for Tidepool iOS?",
+  "Tidepool iOS dependency manager"
+ ],
+ "Tidepool's in-app subscriptions are handled by RevenueCat.": [
+  "how do Tidepool subscriptions work?",
+  "which billing or payments service does the app use for in-app purchases?",
+  "subscription provider"
+ ],
+ "Tidepool's product analytics events go to PostHog.": [
+  "where do Tidepool analytics events go?",
+  "analytics provider for Tidepool",
+  "product analytics tool",
+  "event tracking destination"
+ ],
+ "Tidepool's product owner is Rafael Mendes, who approves all release notes.": [
+  "who approves release notes?",
+  "Tidepool product owner",
+  "who signs off on changelog",
+  "release notes approver"
+ ],
+ "Tidepool's transactional emails are sent through Postmark.": [
+  "which service sends Tidepool emails?",
+  "transactional email provider",
+  "email delivery service for Tidepool"
+ ],
+ "Tidewater code is Python 3.12 and uses Polars instead of pandas for dataframes.": [
+  "which python version does tidewater use",
+  "dataframe library for tidewater",
+  "polars or pandas",
+  "tidewater tech stack"
+ ],
+ "Tidewater decided to retire the legacy Airflow DAGs by January 31, 2027.": [
+  "Airflow DAG deadline",
+  "when are legacy Airflow DAGs being retired",
+  "Tidewater legacy pipeline sunset date"
+ ],
+ "Tidewater ingests clickstream events from a Kafka topic named `events.raw.v2`.": [
+  "where does Tidewater get its event data?",
+  "which Kafka topic does Tidewater consume?",
+  "clickstream source topic",
+  "events.raw.v2 ingestion"
+ ],
+ "Tidewater pipeline failures page the on-call engineer through the PagerDuty service tidewater-oncall.": [
+  "where do pipeline failure alerts go",
+  "who gets paged for Tidewater",
+  "PagerDuty service for Tidewater",
+  "on-call alerting for pipeline failures"
+ ],
+ "Tidewater uses Airbyte to sync Salesforce and HubSpot data into Snowflake.": [
+  "data pipeline",
+  "ELT tool",
+  "where does Tidewater's CRM data land",
+  "Snowflake data sources"
+ ],
+ "Tidewater writes intermediate tables in Apache Iceberg format on S3.": [
+  "where are Tidewater intermediate tables stored",
+  "table format used by Tidewater",
+  "Tidewater storage backend",
+  "Iceberg on S3 for Tidewater"
+ ],
+ "Tidewater's CI runs on GitLab CI with pipelines defined in .gitlab-ci.yml.": [
+  "which CI system does Tidewater use?",
+  "where are the pipeline definitions?",
+  "GitLab pipeline config file"
+ ],
+ "Tidewater's Docker images are pushed to the Amazon ECR repository tidewater/jobs.": [
+  "where are Tidewater docker images stored",
+  "ECR repository for Tidewater containers",
+  "which registry does Tidewater push images to"
+ ],
+ "Tidewater's Kafka cluster is managed by Confluent Cloud.": [
+  "where does Tidewater run Kafka?",
+  "Kafka hosting provider",
+  "Confluent Cloud broker management",
+  "is Kafka self-hosted?"
+ ],
+ "Tidewater's PII columns are hashed with SHA-256 using a salt stored in AWS Secrets Manager.": [
+  "how are Tidewater PII fields hashed?",
+  "where is the hashing salt kept?",
+  "Tidewater personal data encryption",
+  "SHA-256 salt location"
+ ],
+ "Tidewater's Python code is linted and formatted with Ruff and type-checked with mypy in strict mode.": [
+  "Python lint and format tools for Tidewater",
+  "how is Tidewater type checked",
+  "Tidewater code style conventions"
+ ],
+ "Tidewater's business-facing dashboards are built in Metabase.": [
+  "which BI tool powers Tidewater dashboards",
+  "where are Tidewater's business reports built",
+  "Tidewater analytics platform"
+ ],
+ "Tidewater's daily batch must finish by 06:00 UTC so finance dashboards are fresh.": [
+  "Tidewater batch deadline",
+  "when must the daily batch finish?",
+  "finance dashboard freshness deadline",
+  "Tidewater daily job schedule"
+ ],
+ "Tidewater's data quality checks use Great Expectations suites.": [
+  "data validation framework",
+  "how are data quality checks run?",
+  "Great Expectations",
+  "data tests for Tidewater"
+ ],
+ "Tidewater's infrastructure is defined with Terraform; state is stored in the Terraform Cloud workspace tidewater-prod.": [
+  "where is Tidewater's infra state kept?",
+  "which Terraform Cloud workspace does Tidewater use?",
+  "how is Tidewater infrastructure managed?"
+ ],
+ "Tidewater's job metrics are scraped by Prometheus and visualized in Grafana.": [
+  "Tidewater monitoring stack",
+  "how are Tidewater job metrics collected and dashboarded?",
+  "Tidewater observability",
+  "Prometheus Grafana Tidewater"
+ ],
+ "Tidewater's orchestration runs on Dagster, deployed to Dagster Cloud.": [
+  "what orchestrator does Tidewater use?",
+  "where are Tidewater's pipelines deployed?",
+  "Tidewater data pipeline scheduler"
+ ],
+ "Tidewater's raw files land in the S3 bucket s3://tidewater-landing-prod in eu-west-1.": [
+  "where do Tidewater raw files go?",
+  "Tidewater S3 landing location",
+  "raw data bucket region"
+ ],
+ "Tidewater's tests use pytest with fixtures that load sample Parquet files from tests/data.": [
+  "how are Tidewater tests structured?",
+  "where do test fixtures get their sample data?",
+  "Tidewater testing framework",
+  "Parquet test data location"
+ ],
+ "Tidewater's transformations are dbt models in the dbt/ directory; run them with `dbt build --select tag:daily`.": [
+  "how do I run Tidewater transformations",
+  "dbt build command for Tidewater",
+  "daily dbt models run",
+  "where are Tidewater dbt models"
+ ],
+ "Tidewater's warehouse is Snowflake, database ANALYTICS, compute warehouse TRANSFORM_WH.": [
+  "which data warehouse does Tidewater use?",
+  "Snowflake database and compute warehouse",
+  "where does Tidewater's analytics data live?"
+ ],
+ "Tomás Ibarra is the co-maintainer of dotsync and reviews all PRs touching the Windows code.": [
+  "who reviews Windows PRs?",
+  "dotsync co-maintainer",
+  "who to ask about Windows code review",
+  "dotsync maintainers"
+ ],
+ "Translations are managed in Lokalise; the app ships in English, German and Italian.": [
+  "where are translations kept",
+  "localization platform",
+  "supported app languages",
+  "i18n strings management"
+ ],
+ "Use ruff for Python linting and formatting, not black or flake8.": [
+  "which Python linter or formatter to use",
+  "black vs ruff",
+  "flake8 replacement",
+  "Python code style tooling"
+ ],
+ "User and Elena's anniversary is 2 October; they met in 2018.": [
+  "anniversary date",
+  "when did I meet Elena",
+  "partner's name",
+  "relationship milestone"
+ ],
+ "User banks with Monzo and uses its pots for budgeting.": [
+  "user's bank",
+  "which bank does the user use?",
+  "budgeting method",
+  "how does the user save or set money aside?"
+ ],
+ "User buys coffee beans from Square Mile, usually a light-roast Ethiopian.": [
+  "coffee preference",
+  "favorite coffee beans",
+  "what roast does the user like",
+  "where does the user buy coffee"
+ ],
+ "User cancelled the gym; now goes bouldering at Boulderklub Kreuzberg twice a week.": [
+  "exercise routine",
+  "where does user work out",
+  "climbing gym",
+  "bouldering schedule",
+  "gym membership"
+ ],
+ "User changed coding font to Berkeley Mono at 13pt.": [
+  "editor font",
+  "terminal font",
+  "monospace typeface",
+  "what font do I code in?"
+ ],
+ "User chose Axum over Actix for Rust web services because of the tower middleware ecosystem.": [
+  "which Rust web framework does the user prefer?",
+  "Axum or Actix choice",
+  "Rust HTTP server framework preference",
+  "middleware library for Rust web services"
+ ],
+ "User cycles to work on a Brompton folding bike.": [
+  "how does the user commute?",
+  "what bike does the user ride?",
+  "user's transport to work",
+  "folding bike"
+ ],
+ "User dislikes Java; avoid suggesting Spring-based solutions.": [
+  "programming language preference",
+  "avoid Java or Spring suggestions",
+  "which framework should I use for backend"
+ ],
+ "User doesn't drink alcohol; orders sparkling water or kombucha instead.": [
+  "beverage preference",
+  "what does the user drink",
+  "alcohol-free drink order",
+  "non-alcoholic drinks"
+ ],
+ "User drinks oat-milk flat whites, one cup in the morning only.": [
+  "coffee preference",
+  "what does the user drink in the morning",
+  "milk alternative for coffee",
+  "caffeine habit"
+ ],
+ "User drives a 2019 Skoda Octavia estate.": [
+  "what car does the user drive?",
+  "user's vehicle",
+  "Skoda Octavia owner"
+ ],
+ "User drives a grey 2019 Volkswagen Golf, mostly for weekend trips.": [
+  "user's car",
+  "what vehicle does the user drive?",
+  "Golf car model and year",
+  "weekend trip vehicle"
+ ],
+ "User eats porridge with blueberries for breakfast most days.": [
+  "breakfast preference",
+  "what does the user eat in the morning",
+  "favorite breakfast food",
+  "food habits"
+ ],
+ "User finished DDIA and is now reading 'Rust for Rustaceans' by Jon Gjengset.": [
+  "what book is the user reading",
+  "current book",
+  "reading progress",
+  "Rust book",
+  "finished DDIA"
+ ],
+ "User gave up milk in coffee; now drinks black filter coffee, two cups before noon.": [
+  "how does the user take coffee?",
+  "coffee preference",
+  "milk in coffee",
+  "morning caffeine habit"
+ ],
+ "User got a new work laptop: MacBook Pro M3 Max with 36GB RAM.": [
+  "what machine does the user work on",
+  "laptop specs",
+  "how much RAM do I have",
+  "Apple Silicon Mac"
+ ],
+ "User has a fiddle-leaf fig that needs watering once a week.": [
+  "houseplant care schedule",
+  "when to water my fiddle leaf fig",
+  "plant watering reminder"
+ ],
+ "User has a ginger cat named Miso, adopted from a shelter in 2021.": [
+  "user's pet",
+  "cat name",
+  "what pet does the user have?",
+  "ginger cat"
+ ],
+ "User has mild lower back pain; uses a standing desk in the afternoons.": [
+  "back pain",
+  "ergonomics advice",
+  "standing desk",
+  "posture tips",
+  "desk setup"
+ ],
+ "User is a native Italian speaker, fluent in English, and learning German.": [
+  "user's native language",
+  "which language does the user speak",
+  "language learning German",
+  "how fluent is the user in English"
+ ],
+ "User is allergic to peanuts; never suggest satay or peanut-based recipes.": [
+  "food allergy",
+  "what foods to avoid",
+  "dietary restrictions",
+  "recipe suggestions",
+  "satay or peanut dishes"
+ ],
+ "User is currently reading 'Designing Data-Intensive Applications' by Martin Kleppmann.": [
+  "book the user is reading",
+  "what is the user reading right now",
+  "data systems book"
+ ],
+ "User is learning Japanese on Tuesdays with a tutor called Aiko.": [
+  "Japanese lessons schedule",
+  "when is my language tutor session",
+  "who is my Japanese teacher",
+  "what day do I study Japanese"
+ ],
+ "User is learning Zig on weekends, working through Ziglings.": [
+  "what programming language is the user studying",
+  "Zig learning exercises",
+  "weekend coding practice",
+  "Ziglings progress"
+ ],
+ "User is the Atlas tech lead; Nadia Rahman is the product owner.": [
+  "user's role on Atlas",
+  "who is the product owner",
+  "Atlas tech lead",
+  "Nadia Rahman role"
+ ],
+ "User is vegetarian: no meat or fish, but eats eggs and dairy.": [
+  "food preferences",
+  "what can I eat",
+  "dietary restrictions",
+  "meal suggestions",
+  "is user vegetarian"
+ ],
+ "User keeps personal notes and journals in Notion.": [
+  "where does the user keep notes or journal",
+  "personal notes app",
+  "journal location",
+  "Notion workspace"
+ ],
+ "User left Fintra and joined Lumen Health as a staff engineer in March.": [
+  "where does the user work?",
+  "user's current employer",
+  "user's job title",
+  "former company Fintra"
+ ],
+ "User listens to lo-fi and jazz while coding; Spotify playlist 'Deep Focus'.": [
+  "music while coding",
+  "background music",
+  "what does user listen to when working",
+  "Spotify playlist for focus",
+  "favorite music genre"
+ ],
+ "User listens to the Changelog podcast while commuting.": [
+  "user's podcast habit",
+  "what does the user listen to on their commute?",
+  "favorite podcasts"
+ ],
+ "User lives in London, in Hackney, near London Fields.": [
+  "where does the user live?",
+  "user's neighbourhood",
+  "user's city",
+  "local area near London Fields"
+ ],
+ "User moved from London to Berlin in September; lives in Kreuzberg now.": [
+  "where does the user live?",
+  "user's current city",
+  "neighborhood in Berlin"
+ ],
+ "User moved personal notes from Notion to Obsidian; vault synced via iCloud.": [
+  "where are my notes stored",
+  "note-taking app",
+  "Obsidian vault",
+  "Notion migration",
+  "iCloud sync notes"
+ ],
+ "User plays bass guitar in a weekend cover band called The Null Pointers.": [
+  "user's instrument",
+  "what music does the user play",
+  "user's band name"
+ ],
+ "User prefers 4-space indentation in Python and 2 spaces in YAML and JavaScript.": [
+  "code indentation style",
+  "tabs or spaces for Python",
+  "YAML and JavaScript indent width",
+  "formatting convention"
+ ],
+ "User prefers SQLite for small personal tools; Postgres only when multiple writers are needed.": [
+  "which database for a small personal app",
+  "SQLite or Postgres preference",
+  "database choice for side projects",
+  "when to use Postgres"
+ ],
+ "User prefers aisle seats, and trains over flights for trips under five hours.": [
+  "seat preference",
+  "travel preferences",
+  "train vs flight",
+  "which seat to book",
+  "transport choice for short trips"
+ ],
+ "User prefers dark themes; current colour scheme is Catppuccin Mocha.": [
+  "dark mode preference",
+  "light vs dark theme",
+  "UI theme for the user"
+ ],
+ "User prefers no meetings before 10am; deep work block is 10am to 1pm.": [
+  "when can I schedule meetings?",
+  "user's working hours",
+  "focus time block",
+  "calendar availability"
+ ],
+ "User prefers short answers, no emojis, code first then explanation.": [
+  "response style preference",
+  "how should answers be formatted",
+  "communication style"
+ ],
+ "User rebases feature branches instead of merging; squash-merge into main.": [
+  "git workflow preference",
+  "how to merge branches into main",
+  "rebase or merge policy",
+  "squash merge convention"
+ ],
+ "User replaced the Pixel with an iPhone 15 Pro.": [
+  "which phone do I use",
+  "mobile device",
+  "Pixel replaced",
+  "iOS or Android"
+ ],
+ "User runs 5K on Saturday mornings in Victoria Park; best time 24:10.": [
+  "running goal",
+  "5K personal best",
+  "where does user run on weekends",
+  "Saturday morning run location",
+  "race time PB"
+ ],
+ "User runs a 10k every Sunday morning along the canal.": [
+  "weekly running routine",
+  "what does the user do on Sundays",
+  "running race distance and route"
+ ],
+ "User runs a homelab on a Raspberry Pi 5 with Home Assistant and Pi-hole.": [
+  "home server setup",
+  "what hardware does the user run their smart home on?",
+  "self-hosted services",
+  "Pi-hole and Home Assistant host"
+ ],
+ "User snacks on 85% dark chocolate and almonds while working.": [
+  "favorite snack",
+  "what does the user eat while working",
+  "food preferences",
+  "chocolate and nuts"
+ ],
+ "User submitted a talk on memory-safe parsers to EuroRust 2027.": [
+  "conference talk submission",
+  "EuroRust 2027 proposal",
+  "what talk did I submit?",
+  "memory-safe parsing conference"
+ ],
+ "User supports SSC Napoli and watches every match.": [
+  "favorite football team",
+  "which Serie A club does the user follow",
+  "Napoli fan",
+  "sports interests"
+ ],
+ "User switched default shell to fish with the Tide prompt.": [
+  "which shell does the user use?",
+  "terminal shell setup",
+  "fish or zsh",
+  "prompt theme Tide"
+ ],
+ "User switched from VS Code to Neovim with a LazyVim config.": [
+  "which editor does the user use",
+  "text editor preference",
+  "keybindings setup",
+  "vim configuration"
+ ],
+ "User takes German classes at the Volkshochschule on Wednesday evenings.": [
+  "user's schedule",
+  "where does user study German?",
+  "evening commitments on Wednesday",
+  "adult education classes"
+ ],
+ "User takes dark roast coffee, black, no sugar.": [
+  "coffee order",
+  "how does user take coffee",
+  "beverage preference",
+  "drink preference"
+ ],
+ "User trains at PureGym Hackney on Tuesdays and Thursdays after work.": [
+  "where does the user work out?",
+  "gym days",
+  "training schedule",
+  "which gym do I go to?"
+ ],
+ "User types on a Keychron Q1 mechanical keyboard with brown switches.": [
+  "what keyboard does the user type on",
+  "keyboard model and switch type",
+  "mechanical keyboard brand"
+ ],
+ "User uses Sony WH-1000XM5 headphones for calls.": [
+  "what headphones does the user use",
+  "audio device for calls",
+  "Sony headset model"
+ ],
+ "User uses uv for Python environments instead of pip or poetry.": [
+  "which Python package manager does the user prefer?",
+  "how should I create a virtualenv or install Python dependencies for this user?",
+  "pip or poetry alternative"
+ ],
+ "User wants Python tests written with pytest, using fixtures rather than setUp methods.": [
+  "python testing framework preference",
+  "unittest setUp alternative",
+  "how should I write tests in Python?",
+  "test fixtures style"
+ ],
+ "User wants type hints on all public Python functions and mypy in strict mode.": [
+  "python typing standard",
+  "mypy configuration preference",
+  "how should I annotate Python code",
+  "strict type checking rules"
+ ],
+ "User wears a Garmin Forerunner 255 for running.": [
+  "user's running watch",
+  "what GPS watch does the user wear?",
+  "Garmin device for workouts"
+ ],
+ "User works at Fintra, a payments startup, as a senior backend engineer.": [
+  "where does the user work?",
+  "user's job title",
+  "what company is the user at?"
+ ],
+ "User works on a single 27-inch LG 4K monitor.": [
+  "what display does the user have?",
+  "monitor size and resolution",
+  "screen setup for layout or UI advice"
+ ],
+ "User's 2027 goal: contribute a merged patch to an open-source database project.": [
+  "yearly goal",
+  "open source contribution goal",
+  "what is the user trying to achieve in 2027",
+  "database project patch"
+ ],
+ "User's GP is Dr. Okafor at Well Street Surgery in Hackney.": [
+  "doctor's name",
+  "which surgery is my GP at",
+  "family doctor location",
+  "primary care practice in Hackney"
+ ],
+ "User's SQL style: uppercase keywords, CTEs over nested subqueries.": [
+  "SQL style preference",
+  "how should I format queries?",
+  "subquery vs CTE preference",
+  "SQL keyword casing"
+ ],
+ "User's best friend is Sam; they play online chess every Tuesday night.": [
+  "who is the user's best friend?",
+  "what does the user do with Sam on Tuesdays?",
+  "user's weekly chess game"
+ ],
+ "User's birthday is 14 May.": [
+  "when is my birthday?",
+  "user's date of birth",
+  "birthday date"
+ ],
+ "User's book club meets on the last Thursday of the month at Hannah's flat.": [
+  "when does book club meet?",
+  "where is book club held?",
+  "Hannah's place",
+  "monthly reading group schedule"
+ ],
+ "User's browser is Firefox; Chrome only for debugging.": [
+  "which browser does the user use",
+  "browser preference for testing or opening pages",
+  "Firefox or Chrome"
+ ],
+ "User's cat Pepper is a tabby; her vet is Greenway Vets on Mill Lane.": [
+  "user's cat",
+  "pet's vet",
+  "where does Pepper go for checkups",
+  "tabby cat name"
+ ],
+ "User's chess.com rapid rating is around 1450.": [
+  "chess skill level",
+  "chess rating",
+  "how strong is the user at chess",
+  "rapid rating on chess.com"
+ ],
+ "User's coding font is JetBrains Mono at 14pt in terminal and editor.": [
+  "which font do I use in my terminal",
+  "editor font size",
+  "monospace font preference"
+ ],
+ "User's dentist is Dr Okafor at the Bridge Street practice.": [
+  "who is my dentist",
+  "dental clinic",
+  "Bridge Street dental practice",
+  "Dr Okafor"
+ ],
+ "User's dotfiles live in quietfox/dotfiles and are managed with chezmoi.": [
+  "where are my dotfiles",
+  "dotfiles repo",
+  "how are my config files managed",
+  "chezmoi setup"
+ ],
+ "User's editor is Neovim with the Tokyo Night colour scheme.": [
+  "which text editor does the user use",
+  "terminal editor and theme",
+  "vim setup and colour scheme"
+ ],
+ "User's favourite cuisine is Japanese, especially ramen and udon.": [
+  "favourite food",
+  "what cuisine does the user like",
+  "food preferences",
+  "ramen or udon recommendations"
+ ],
+ "User's favourite programming language is Rust; uses Python for scripting.": [
+  "preferred programming language",
+  "which language does the user like",
+  "language for scripts",
+  "what language should I write this in"
+ ],
+ "User's favourite restaurant in London is Koya on Frith Street.": [
+  "favourite restaurant in London",
+  "where does the user like to eat in London",
+  "Koya Frith Street"
+ ],
+ "User's flight to Lisbon on 3 April departs Gatwick at 07:15.": [
+  "Lisbon trip departure time",
+  "when does my flight to Portugal leave",
+  "Gatwick flight time"
+ ],
+ "User's go-to crates for Rust CLIs are clap, anyhow and serde.": [
+  "preferred Rust crates for command-line tools",
+  "which library for CLI args in Rust",
+  "Rust error handling crate preference",
+  "Rust serialization library user uses"
+ ],
+ "User's gym membership renews on 1 March and costs £42 a month.": [
+  "gym subscription cost",
+  "when does the gym membership renew?",
+  "monthly fitness club fee"
+ ],
+ "User's home broadband is fibre from Zen, 900 Mb/s.": [
+  "internet speed at home",
+  "home internet provider",
+  "ISP plan bandwidth"
+ ],
+ "User's home coffee setup is a Baratza Encore grinder and an AeroPress.": [
+  "home coffee equipment",
+  "which grinder does the user own?",
+  "what brewer does the user use at home?"
+ ],
+ "User's landlord is Mr Patel; rent is due on the 1st.": [
+  "who is my landlord?",
+  "when is rent due?",
+  "housing and rent payment details"
+ ],
+ "User's laptop is a 14-inch MacBook Pro with an M3 Pro chip.": [
+  "what hardware does the user have",
+  "which Mac or laptop model",
+  "Apple Silicon or Intel architecture",
+  "machine specs for installing software"
+ ],
+ "User's main editor is VS Code with the Vim keybindings extension.": [
+  "which code editor does the user use",
+  "keybindings preference",
+  "vim mode in editor"
+ ],
+ "User's manager is Priya Nair, engineering director.": [
+  "who is my boss",
+  "user's manager name",
+  "who do I report to",
+  "engineering director"
+ ],
+ "User's mum is called Rosa and lives in Naples.": [
+  "user's mother's name",
+  "where does user's mum live",
+  "family member in Naples"
+ ],
+ "User's mum's phone number is 07700 900123.": [
+  "mum's phone number",
+  "mother's contact number",
+  "how do I call my mum?"
+ ],
+ "User's nephew Leo turns 7 on 22 August.": [
+  "Leo's birthday",
+  "when does the user's nephew turn 7",
+  "nephew birthday August 22",
+  "family birthday reminder"
+ ],
+ "User's own birthday is 9 August.": [
+  "when is my birthday?",
+  "user's date of birth",
+  "birthday date"
+ ],
+ "User's partner Sam is allergic to peanuts.": [
+  "partner's food allergy",
+  "what can Sam eat",
+  "peanut allergy",
+  "nut-free cooking"
+ ],
+ "User's partner is Elena; her birthday is March 14.": [
+  "partner's birthday",
+  "when is Elena's birthday",
+  "girlfriend or boyfriend birthday date",
+  "significant other birthday"
+ ],
+ "User's passport expires in November 2029.": [
+  "when does my passport expire",
+  "passport validity for travel",
+  "travel document expiry date"
+ ],
+ "User's password manager is 1Password; SSH keys are stored there too.": [
+  "where are passwords kept",
+  "where are SSH keys stored",
+  "password manager",
+  "secrets storage"
+ ],
+ "User's personal GitHub username is quietfox.": [
+  "github handle",
+  "my github account",
+  "what is my GitHub username?"
+ ],
+ "User's personal site is quietfox.dev, built with Astro.": [
+  "personal website domain",
+  "what framework is my site built with",
+  "quietfox site"
+ ],
+ "User's phone is a Google Pixel 7.": [
+  "what phone does the user have",
+  "user's mobile device",
+  "Android phone model",
+  "Pixel device"
+ ],
+ "User's shell is bash with oh-my-bash.": [
+  "which shell does the user use",
+  "bash or zsh",
+  "oh-my-bash setup",
+  "shell config file"
+ ],
+ "User's side project tidepool is a Rust CLI that categorises bank CSV exports for budgeting.": [
+  "what is tidepool?",
+  "user's side project in Rust",
+  "bank CSV budgeting tool",
+  "which language is the budgeting CLI written in?"
+ ],
+ "User's side projects deploy to Fly.io; domains registered on Cloudflare.": [
+  "where do side projects get deployed?",
+  "hosting provider for personal projects",
+  "which registrar holds the user's domains?"
+ ],
+ "User's sister Chiara lives in Turin and works as a pharmacist.": [
+  "sister's name",
+  "where does my sister live",
+  "what is my sister's job",
+  "family members"
+ ],
+ "User's sister Giulia is a doctor in Milan; her kids are Luca and Sara.": [
+  "user's family",
+  "sister's name and job",
+  "nephew and niece names",
+  "who is Giulia",
+  "where does my sister live"
+ ],
+ "User's terminal emulator is WezTerm, configured in Lua.": [
+  "which terminal emulator does the user use",
+  "terminal config file format",
+  "wezterm configuration language"
+ ],
+ "User's timezone is Europe/London (GMT, BST in summer).": [
+  "what timezone is the user in",
+  "user's location time zone",
+  "local time for scheduling"
+ ],
+ "User's timezone is Europe/Rome.": [
+  "what timezone am I in?",
+  "user's local time zone",
+  "Rome time",
+  "scheduling and dates for the user"
+ ],
+ "User's timezone is now Europe/Berlin (CET).": [
+  "time zone",
+  "what time is it for me",
+  "Berlin time",
+  "CET local time"
+ ],
+ "User's work laptop is a MacBook Pro M1 with 16GB RAM.": [
+  "what machine does the user work on",
+  "laptop specs",
+  "how much memory does my computer have",
+  "Apple silicon hardware"
+ ],
+ "dotsync CI runs on GitHub Actions across ubuntu-latest, macos-14 and windows-latest.": [
+  "which platforms does dotsync CI test on",
+  "dotsync GitHub Actions runners",
+  "cross-platform test matrix for dotsync"
+ ],
+ "dotsync benchmarks use criterion; run them with `cargo bench`.": [
+  "how to run dotsync benchmarks",
+  "benchmark tool for dotsync",
+  "criterion benchmarks command"
+ ],
+ "dotsync decided not to support symlink mode on Windows; it copies files instead.": [
+  "dotsync windows behavior",
+  "how does dotsync handle symlinks on Windows?",
+  "dotsync copy vs symlink"
+ ],
+ "dotsync encrypts secrets files with age before pushing them to the remote.": [
+  "how are dotsync secrets protected?",
+  "dotsync encryption tool",
+  "does dotsync encrypt secret files before upload?"
+ ],
+ "dotsync enforces `cargo clippy -- -D warnings` and rustfmt checks in CI.": [
+  "dotsync lint rules",
+  "what checks must pass before pushing dotsync",
+  "clippy and rustfmt requirements for dotsync CI"
+ ],
+ "dotsync errors are handled with anyhow in the binary and thiserror in the library crate.": [
+  "dotsync error handling convention",
+  "which error crate for dotsync binary vs library",
+  "anyhow or thiserror in dotsync"
+ ],
+ "dotsync is distributed via a Homebrew tap at kvasir-dev/homebrew-tap.": [
+  "how is dotsync installed",
+  "dotsync brew formula location",
+  "homebrew tap for dotsync",
+  "where dotsync is published"
+ ],
+ "dotsync is dual-licensed under MIT OR Apache-2.0.": [
+  "dotsync license",
+  "which license does dotsync use",
+  "MIT or Apache",
+  "licensing terms"
+ ],
+ "dotsync is written in Rust (edition 2021) with a minimum supported Rust version of 1.75.": [
+  "minimum rust version",
+  "which rust edition does dotsync use",
+  "MSRV for dotsync"
+ ],
+ "dotsync must keep Windows support because roughly a third of users run it on Windows.": [
+  "does dotsync support windows?",
+  "platform requirements for dotsync",
+  "which operating systems must dotsync work on"
+ ],
+ "dotsync parses command-line arguments with clap using the derive API.": [
+  "how does dotsync handle CLI flags?",
+  "which argument parsing library does dotsync use?",
+  "clap derive or builder API in dotsync"
+ ],
+ "dotsync releases are built with cargo-dist and published to GitHub Releases on every v* tag.": [
+  "how is dotsync released?",
+  "dotsync build and publish pipeline",
+  "what triggers a dotsync release?"
+ ],
+ "dotsync snapshot tests use insta; update snapshots with `cargo insta review`.": [
+  "how to update dotsync snapshots",
+  "snapshot test update command",
+  "insta snapshot review",
+  "accept changed snapshot files in Rust tests"
+ ],
+ "dotsync uses tracing with tracing-subscriber; verbosity is controlled by the -v flag and RUST_LOG.": [
+  "how to change dotsync log level",
+  "dotsync debug logging",
+  "which logging library does dotsync use",
+  "RUST_LOG for dotsync"
+ ],
+ "dotsync version 1.0 is planned for release on February 14, 2027.": [
+  "dotsync release date",
+  "when does dotsync 1.0 ship",
+  "dotsync launch planned date"
+ ],
+ "dotsync's CHANGELOG.md follows the Keep a Changelog format and is generated by git-cliff.": [
+  "how is the changelog produced",
+  "dotsync release notes format",
+  "changelog generator tool"
+ ],
+ "dotsync's config file lives at ~/.config/dotsync/config.toml and is parsed with serde and toml.": [
+  "where is dotsync config",
+  "how dotsync loads its settings",
+  "config file format for dotsync",
+  "dotsync toml parsing library"
+ ],
+ "dotsync's documentation site is built with mdBook and hosted on GitHub Pages.": [
+  "how are dotsync docs built?",
+  "where is dotsync documentation hosted?",
+  "static site generator for dotsync docs"
+ ],
+ "dotsync's interactive prompts use dialoguer.": [
+  "which library handles dotsync prompts",
+  "CLI prompt library for dotsync",
+  "interactive input in dotsync",
+  "Rust terminal prompt crate"
+ ],
+ "dotsync's property-based tests use proptest for path normalization.": [
+  "dotsync property tests framework",
+  "which library for property-based testing in dotsync",
+  "proptest path normalization tests"
+ ],
+ "dotsync's remote sync uses git2 (libgit2 bindings) rather than shelling out to git.": [
+  "how does dotsync talk to git?",
+  "dotsync git backend",
+  "does dotsync need the git binary?"
+ ],
+ "dotsync's terminal output colors come from owo-colors and respect NO_COLOR.": [
+  "how does dotsync decide whether to colorize output",
+  "dotsync color library",
+  "disable colors in dotsync",
+  "NO_COLOR support"
+ ],
+ "pnpm install fails on the office network unless NODE_EXTRA_CA_CERTS points at the company root certificate.": [
+  "pnpm install certificate error",
+  "office network TLS failure",
+  "NODE_EXTRA_CA_CERTS setup",
+  "corporate root certificate for node"
+ ],
+ "quarry pins Go 1.22 in go.mod.": [
+  "which Go version does quarry target?",
+  "golang version constraint for quarry",
+  "go.mod toolchain pin"
+ ],
+ "tidepool stores data in SQLite via the rusqlite crate.": [
+  "tidepool database",
+  "how does tidepool persist data?",
+  "tidepool storage engine",
+  "rust sqlite library used by tidepool"
+ ]
+}

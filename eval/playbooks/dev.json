@@ -1,0 +1,625 @@
+{
+ "projects": [
+  {
+   "name": "lumen",
+   "playbooks": [
+    "Playbook: release the CLI\nWhen: ship, publish or tag a new version of the lumen command\n1. Bump the version in `Cargo.toml` and `CHANGELOG.md`\n2. `cargo test --all`\n3. `git commit -am \"Release X.Y.Z\"`\n4. `git tag vX.Y.Z && git push origin main --tags`\n5. `cargo publish -p lumen-cli`\nCheck: `gh release view vX.Y.Z` lists four binaries\nNot when: hotfixes to an old version",
+    "Playbook: deploy the API to production\nWhen: put the backend live, roll out the server to customers\n1. `make build-api`\n2. `fly deploy --config fly.prod.toml`\n3. `fly status -a lumen-prod`\nCheck: `curl https://api.lumen.example/health` returns ok\nNot when: staging, which deploys itself from main",
+    "Playbook: roll back the API\nWhen: production is broken after a deploy, go back to the previous version\n1. `fly releases -a lumen-prod` and note the last good one\n2. `fly deploy --image registry.fly.io/lumen-prod:<tag>`\n3. Post in #incidents\nCheck: error rate in Grafana drops",
+    "Playbook: add a database migration\nWhen: change the schema: new table, column or index\n1. `sqlx migrate add <name>`\n2. Write the SQL in `migrations/`\n3. `sqlx migrate run`\n4. `cargo sqlx prepare --workspace`\n5. Commit `.sqlx/` with the migration\nCheck: `cargo sqlx prepare --check` passes\nNot when: changing rows only, use a backfill",
+    "Playbook: restore a Postgres backup locally\nWhen: reproduce a customer's bug with real data, load a dump on my machine\n1. `./scripts/fetch-dump.sh latest`\n2. `dropdb lumen_dev && createdb lumen_dev`\n3. `pg_restore -d lumen_dev dump.pgc`\n4. `psql lumen_dev -f scripts/anonymise.sql`\nCheck: login works with test@lumen.example",
+    "Playbook: rotate the Stripe webhook secret\nWhen: the payment provider key leaked or expires\n1. Create the new secret in the Stripe dashboard\n2. `fly secrets set STRIPE_WEBHOOK_SECRET=<new>`\n3. Send a test event\n4. Delete the old secret\nCheck: the test event shows 200",
+    "Playbook: regenerate the API client\nWhen: the OpenAPI spec changed, TypeScript types are out of date\n1. `cargo run --bin openapi > openapi.json`\n2. `pnpm --filter client generate`\n3. `pnpm --filter client test`\nCheck: `git diff --stat packages/client` shows only generated files",
+    "Playbook: add a new language to the app\nWhen: translate the interface, support another locale\n1. Copy `locales/en.json` to `locales/<code>.json`\n2. Add the code to `src/i18n.ts`\n3. `pnpm i18n:check`\nCheck: the switcher shows it",
+    "Playbook: onboard a new developer\nWhen: someone joins the team, set up a laptop from scratch\n1. `brew bundle`\n2. `mise install`\n3. `cp .env.example .env`\n4. `make dev`\nCheck: http://localhost:3000 loads",
+    "Playbook: clean up stale preview environments\nWhen: too many review apps are running, hosting bill is high\n1. `fly apps list | grep lumen-pr`\n2. `./scripts/destroy-preview.sh <app>` for each closed pull request\nCheck: only open PRs are left"
+   ],
+   "facts": [
+    "The lumen API listens on port 8080 locally",
+    "Production runs in Frankfurt (fra)",
+    "Releases go out on Tuesdays, never on Fridays",
+    "Dana approves every production deploy",
+    "The Postgres database is version 16",
+    "Backups are kept for 30 days in the lumen-backups bucket",
+    "The CLI is published on crates.io as lumen-cli",
+    "Error alerts go to the #incidents channel",
+    "Stripe is in test mode on staging",
+    "The TypeScript client lives in packages/client",
+    "We chose sqlx over Diesel because queries stay plain SQL",
+    "The default language is English",
+    "Preview environments expire after 7 days",
+    "User prefers small pull requests",
+    "The last outage was caused by a missing index on invoices"
+   ],
+   "questions": [
+    {
+     "q": "how do I ship a new version of the cli?",
+     "kind": "direct",
+     "expect": 0
+    },
+    {
+     "q": "deploy the API to production",
+     "kind": "direct",
+     "expect": 1
+    },
+    {
+     "q": "roll back the api",
+     "kind": "direct",
+     "expect": 2
+    },
+    {
+     "q": "I need a migration that adds a phone column to users",
+     "kind": "direct",
+     "expect": 3
+    },
+    {
+     "q": "restore a backup on my machine",
+     "kind": "direct",
+     "expect": 4
+    },
+    {
+     "q": "how do we rotate the stripe webhook secret",
+     "kind": "direct",
+     "expect": 5
+    },
+    {
+     "q": "regenerate the client please",
+     "kind": "direct",
+     "expect": 6
+    },
+    {
+     "q": "add Portuguese as a language",
+     "kind": "direct",
+     "expect": 7
+    },
+    {
+     "q": "what are the steps to onboard someone?",
+     "kind": "direct",
+     "expect": 8
+    },
+    {
+     "q": "clean up the preview apps",
+     "kind": "direct",
+     "expect": 9
+    },
+    {
+     "q": "let's cut 2.4.0 and get it out",
+     "kind": "paraphrase",
+     "expect": 0
+    },
+    {
+     "q": "publish to crates.io",
+     "kind": "paraphrase",
+     "expect": 0
+    },
+    {
+     "q": "push this backend live",
+     "kind": "paraphrase",
+     "expect": 1
+    },
+    {
+     "q": "can you get the server changes out to customers",
+     "kind": "paraphrase",
+     "expect": 1
+    },
+    {
+     "q": "prod is on fire since the last push, undo it",
+     "kind": "paraphrase",
+     "expect": 2
+    },
+    {
+     "q": "go back to yesterday's version of the service",
+     "kind": "paraphrase",
+     "expect": 2
+    },
+    {
+     "q": "we need an extra index on invoices.customer_id",
+     "kind": "paraphrase",
+     "expect": 3
+    },
+    {
+     "q": "create a table for audit events",
+     "kind": "paraphrase",
+     "expect": 3
+    },
+    {
+     "q": "I want to debug with real customer data, load last night's dump",
+     "kind": "paraphrase",
+     "expect": 4
+    },
+    {
+     "q": "someone leaked our payment signing key, what do we do",
+     "kind": "paraphrase",
+     "expect": 5
+    },
+    {
+     "q": "the typescript types don't match the openapi spec any more",
+     "kind": "paraphrase",
+     "expect": 6
+    },
+    {
+     "q": "translate the interface to German",
+     "kind": "paraphrase",
+     "expect": 7
+    },
+    {
+     "q": "Priya starts Monday, get her laptop ready",
+     "kind": "paraphrase",
+     "expect": 8
+    },
+    {
+     "q": "our hosting bill is huge, kill the old review apps",
+     "kind": "paraphrase",
+     "expect": 9
+    },
+    {
+     "q": "release the iOS app to the App Store",
+     "kind": "near_miss",
+     "expect": null
+    },
+    {
+     "q": "how do I deploy the docs site?",
+     "kind": "near_miss",
+     "expect": null
+    },
+    {
+     "q": "roll back a database migration",
+     "kind": "near_miss",
+     "expect": null
+    },
+    {
+     "q": "how do we rotate the AWS access keys?",
+     "kind": "near_miss",
+     "expect": null
+    },
+    {
+     "q": "back up the production database to S3",
+     "kind": "near_miss",
+     "expect": null
+    },
+    {
+     "q": "offboard a developer who left",
+     "kind": "near_miss",
+     "expect": null
+    },
+    {
+     "q": "upgrade Postgres from 16 to 17",
+     "kind": "near_miss",
+     "expect": null
+    },
+    {
+     "q": "create a preview environment for this branch",
+     "kind": "near_miss",
+     "expect": null
+    },
+    {
+     "q": "publish the TypeScript client to npm",
+     "kind": "near_miss",
+     "expect": null
+    },
+    {
+     "q": "how do I set up a new staging environment?",
+     "kind": "near_miss",
+     "expect": null
+    },
+    {
+     "q": "move the API to another region",
+     "kind": "near_miss",
+     "expect": null
+    },
+    {
+     "q": "which port does the API listen on?",
+     "kind": "fact",
+     "expect": "8080"
+    },
+    {
+     "q": "who approves production deploys?",
+     "kind": "fact",
+     "expect": "Dana"
+    },
+    {
+     "q": "what day do releases go out?",
+     "kind": "fact",
+     "expect": "Tuesdays"
+    },
+    {
+     "q": "where does production run?",
+     "kind": "fact",
+     "expect": "Frankfurt"
+    },
+    {
+     "q": "how long do we keep backups?",
+     "kind": "fact",
+     "expect": "30 days"
+    },
+    {
+     "q": "what is the CLI called on crates.io?",
+     "kind": "fact",
+     "expect": "lumen-cli"
+    },
+    {
+     "q": "why did we pick sqlx?",
+     "kind": "fact",
+     "expect": "Diesel"
+    },
+    {
+     "q": "when do preview environments expire?",
+     "kind": "fact",
+     "expect": "7 days"
+    },
+    {
+     "q": "what caused the last outage?",
+     "kind": "fact",
+     "expect": "missing index"
+    },
+    {
+     "q": "where does the typescript client live?",
+     "kind": "fact",
+     "expect": "packages/client"
+    },
+    {
+     "q": "fix the failing test in the release workflow",
+     "kind": "task",
+     "expect": null
+    },
+    {
+     "q": "rename deploy_status to rollout_state everywhere",
+     "kind": "task",
+     "expect": null
+    },
+    {
+     "q": "explain what this function does",
+     "kind": "task",
+     "expect": null
+    },
+    {
+     "q": "write a unit test for the migration parser",
+     "kind": "task",
+     "expect": null
+    },
+    {
+     "q": "why is the API returning 500 for empty carts?",
+     "kind": "task",
+     "expect": null
+    },
+    {
+     "q": "refactor the i18n helper to use a map",
+     "kind": "task",
+     "expect": null
+    },
+    {
+     "q": "add a date picker to the settings page",
+     "kind": "task",
+     "expect": null
+    },
+    {
+     "q": "make the button blue",
+     "kind": "task",
+     "expect": null
+    },
+    {
+     "q": "review my changes to the Stripe handler",
+     "kind": "task",
+     "expect": null
+    },
+    {
+     "q": "add error handling to the backup script",
+     "kind": "task",
+     "expect": null
+    },
+    {
+     "q": "the login page is slow, find out why",
+     "kind": "task",
+     "expect": null
+    },
+    {
+     "q": "update the README intro",
+     "kind": "task",
+     "expect": null
+    },
+    {
+     "q": "add a docstring to the deploy module",
+     "kind": "task",
+     "expect": null
+    },
+    {
+     "q": "run the tests",
+     "kind": "task",
+     "expect": null
+    },
+    {
+     "q": "commit this",
+     "kind": "task",
+     "expect": null
+    },
+    {
+     "q": "center the logo on mobile",
+     "kind": "task",
+     "expect": null
+    }
+   ]
+  },
+  {
+   "name": "harrow",
+   "playbooks": [
+    "Playbook: apply a Terraform change\nWhen: infrastructure change: new bucket, security group, instance size\n1. `cd infra && terraform init`\n2. `terraform plan -out plan.out`\n3. Get the plan reviewed in the pull request\n4. `terraform apply plan.out`\nCheck: a second `terraform plan` shows no changes\nNot when: DNS, which is in Cloudflare",
+    "Playbook: backfill a dbt model\nWhen: history is missing or wrong in a table after changing its logic\n1. `dbt run --select <model> --full-refresh --target prod`\n2. `dbt test --select <model>`\nCheck: row counts match `scripts/rowcounts.sql`",
+    "Playbook: add an Airflow DAG\nWhen: new scheduled pipeline or nightly job\n1. Copy `dags/_template.py`\n2. Set the owner and schedule\n3. `pytest tests/dags`\n4. `make deploy-dags`\nCheck: it shows up in the Airflow UI without import errors",
+    "Playbook: rerun a failed Airflow job\nWhen: last night's load failed, data is late\n1. Open the task log\n2. `airflow tasks clear <dag> -s <date> -e <date>`\n3. `airflow dags backfill <dag> -s <date>`\nCheck: the run is green",
+    "Playbook: give an analyst warehouse access\nWhen: someone needs Snowflake permissions, a new user in the warehouse\n1. Add them to `access/roles.yml`\n2. `python scripts/sync_roles.py --apply`\nCheck: `SHOW GRANTS TO USER <name>`",
+    "Playbook: upgrade the Kubernetes cluster\nWhen: new EKS version, nodes out of support\n1. `eksctl upgrade cluster --name harrow --approve`\n2. `eksctl upgrade nodegroup --cluster harrow --name main`\n3. `kubectl get nodes`\nCheck: all nodes Ready on the new version",
+    "Playbook: respond to a disk-full alert\nWhen: pager says a volume is at 90 percent\n1. `kubectl exec -it <pod> -- df -h`\n2. Delete `/data/tmp`\n3. `kubectl patch pvc <pvc> -p '...'` to grow it\nCheck: alert resolves in 5 minutes",
+    "Playbook: onboard a new data source\nWhen: connect another vendor or SaaS to the warehouse\n1. Create the connector in `connectors/<name>.yml`\n2. `meltano add extractor <name>`\n3. `meltano run <name> target-snowflake`\n4. Add a staging model in `models/staging/`\nCheck: rows land in RAW.<NAME>",
+    "Playbook: release the harrow Python package\nWhen: publish the internal library, cut a version for other teams\n1. `poetry version minor`\n2. `git tag $(poetry version -s) && git push --tags`\n3. `poetry publish --build -r internal`\nCheck: `pip index versions harrow` lists it",
+    "Playbook: delete a customer's data\nWhen: GDPR erasure request, right to be forgotten\n1. `python scripts/erase.py --customer <id> --dry-run`\n2. `python scripts/erase.py --customer <id>`\n3. Reply on the ticket\nCheck: the id returns no rows in Snowflake"
+   ],
+   "facts": [
+    "The warehouse is Snowflake in eu-central-1",
+    "Airflow runs on Kubernetes in the data namespace",
+    "The nightly load starts at 02:00 UTC",
+    "Mina owns the billing models",
+    "The cluster has 6 nodes",
+    "dbt models use the stg_ prefix in staging",
+    "The internal package index is at pypi.harrow.example",
+    "GDPR requests must be closed within 30 days",
+    "Terraform state is in the harrow-tfstate bucket",
+    "Alerts go to PagerDuty, service data-platform",
+    "We dropped Fivetran because of the price",
+    "Analysts get read-only access by default",
+    "The disk alert fires at 90 percent"
+   ],
+   "questions": [
+    {
+     "q": "apply this terraform change",
+     "kind": "direct",
+     "expect": 0
+    },
+    {
+     "q": "backfill the orders model",
+     "kind": "direct",
+     "expect": 1
+    },
+    {
+     "q": "how do I add a DAG?",
+     "kind": "direct",
+     "expect": 2
+    },
+    {
+     "q": "rerun the failed airflow job",
+     "kind": "direct",
+     "expect": 3
+    },
+    {
+     "q": "give Sam access to the warehouse",
+     "kind": "direct",
+     "expect": 4
+    },
+    {
+     "q": "how do we upgrade the kubernetes cluster?",
+     "kind": "direct",
+     "expect": 5
+    },
+    {
+     "q": "got a disk full alert, what are the steps",
+     "kind": "direct",
+     "expect": 6
+    },
+    {
+     "q": "onboard Hubspot as a data source",
+     "kind": "direct",
+     "expect": 7
+    },
+    {
+     "q": "release the python package",
+     "kind": "direct",
+     "expect": 8
+    },
+    {
+     "q": "delete customer 4411's data",
+     "kind": "direct",
+     "expect": 9
+    },
+    {
+     "q": "we need a bigger instance and one more bucket",
+     "kind": "paraphrase",
+     "expect": 0
+    },
+    {
+     "q": "the revenue table's history is wrong since I changed the logic, recompute it",
+     "kind": "paraphrase",
+     "expect": 1
+    },
+    {
+     "q": "schedule a job every night that exports invoices",
+     "kind": "paraphrase",
+     "expect": 2
+    },
+    {
+     "q": "yesterday's load died, get the data in",
+     "kind": "paraphrase",
+     "expect": 3
+    },
+    {
+     "q": "create a snowflake user for Lee",
+     "kind": "paraphrase",
+     "expect": 4
+    },
+    {
+     "q": "EKS 1.29 is going out of support, move us to the next version",
+     "kind": "paraphrase",
+     "expect": 5
+    },
+    {
+     "q": "pager says the volume is almost full",
+     "kind": "paraphrase",
+     "expect": 6
+    },
+    {
+     "q": "connect Zendesk so we can query tickets",
+     "kind": "paraphrase",
+     "expect": 7
+    },
+    {
+     "q": "cut a new version of our library for the other teams",
+     "kind": "paraphrase",
+     "expect": 8
+    },
+    {
+     "q": "a user asked to be forgotten under GDPR",
+     "kind": "paraphrase",
+     "expect": 9
+    },
+    {
+     "q": "revoke an analyst's access",
+     "kind": "near_miss",
+     "expect": null
+    },
+    {
+     "q": "add a DNS record for the new dashboard",
+     "kind": "near_miss",
+     "expect": null
+    },
+    {
+     "q": "export a customer's data for a GDPR access request",
+     "kind": "near_miss",
+     "expect": null
+    },
+    {
+     "q": "move Terraform state to another bucket",
+     "kind": "near_miss",
+     "expect": null
+    },
+    {
+     "q": "create a new Kubernetes namespace",
+     "kind": "near_miss",
+     "expect": null
+    },
+    {
+     "q": "upgrade Airflow to the next major version",
+     "kind": "near_miss",
+     "expect": null
+    },
+    {
+     "q": "remove a data source we no longer use",
+     "kind": "near_miss",
+     "expect": null
+    },
+    {
+     "q": "how do I delete a DAG?",
+     "kind": "near_miss",
+     "expect": null
+    },
+    {
+     "q": "handle a high CPU alert",
+     "kind": "near_miss",
+     "expect": null
+    },
+    {
+     "q": "deploy the Streamlit dashboard",
+     "kind": "near_miss",
+     "expect": null
+    },
+    {
+     "q": "which region is the warehouse in?",
+     "kind": "fact",
+     "expect": "eu-central-1"
+    },
+    {
+     "q": "when does the nightly load start?",
+     "kind": "fact",
+     "expect": "02:00"
+    },
+    {
+     "q": "who owns the billing models?",
+     "kind": "fact",
+     "expect": "Mina"
+    },
+    {
+     "q": "how many nodes does the cluster have?",
+     "kind": "fact",
+     "expect": "6 nodes"
+    },
+    {
+     "q": "where is the terraform state?",
+     "kind": "fact",
+     "expect": "harrow-tfstate"
+    },
+    {
+     "q": "what's the deadline for GDPR requests?",
+     "kind": "fact",
+     "expect": "30 days"
+    },
+    {
+     "q": "why did we drop Fivetran?",
+     "kind": "fact",
+     "expect": "price"
+    },
+    {
+     "q": "what access do analysts get by default?",
+     "kind": "fact",
+     "expect": "read-only"
+    },
+    {
+     "q": "fix the typo in the DAG docstring",
+     "kind": "task",
+     "expect": null
+    },
+    {
+     "q": "write a test for sync_roles.py",
+     "kind": "task",
+     "expect": null
+    },
+    {
+     "q": "why does this query scan the whole table?",
+     "kind": "task",
+     "expect": null
+    },
+    {
+     "q": "rename the customer_id column alias in this model",
+     "kind": "task",
+     "expect": null
+    },
+    {
+     "q": "add type hints to erase.py",
+     "kind": "task",
+     "expect": null
+    },
+    {
+     "q": "explain how the release job computes the version",
+     "kind": "task",
+     "expect": null
+    },
+    {
+     "q": "format this SQL",
+     "kind": "task",
+     "expect": null
+    },
+    {
+     "q": "add logging to the connector class",
+     "kind": "task",
+     "expect": null
+    },
+    {
+     "q": "simplify the retry logic in the loader",
+     "kind": "task",
+     "expect": null
+    },
+    {
+     "q": "open a PR with these changes",
+     "kind": "task",
+     "expect": null
+    },
+    {
+     "q": "summarise what changed in this branch",
+     "kind": "task",
+     "expect": null
+    },
+    {
+     "q": "bump the pandas pin",
+     "kind": "task",
+     "expect": null
+    }
+   ]
+  }
+ ]
+}

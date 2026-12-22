@@ -1,0 +1,4306 @@
+[
+ {
+  "id": "s01",
+  "label": "improvised",
+  "why": "make android build installable alone",
+  "turns": [
+   {
+    "user": "I need an installable apk to send to the pilot shop today",
+    "commands": [
+     {
+      "cmd": "ls android",
+      "ok": true
+     },
+     {
+      "cmd": "./gradlew assembleRelease",
+      "ok": false
+     },
+     {
+      "cmd": "keytool -genkeypair -keystore pilot.jks -alias pilot -dname CN=Pilot -keyalg RSA",
+      "ok": true
+     },
+     {
+      "cmd": "./gradlew assembleRelease",
+      "ok": false
+     },
+     {
+      "cmd": "./gradlew clean",
+      "ok": true
+     },
+     {
+      "cmd": "./gradlew assembleRelease",
+      "ok": true
+     },
+     {
+      "cmd": "cp app/build/outputs/apk/release/app-release.apk ~/Desktop/pilot.apk",
+      "ok": true
+     }
+    ],
+    "edits": 3
+   }
+  ],
+  "steps": [
+   "keytool -genkeypair -keystore pilot.jks -alias pilot -dname CN=Pilot -keyalg RSA",
+   "./gradlew clean",
+   "./gradlew assembleRelease",
+   "cp app/build/outputs/apk/release/app-release.apk ~/Desktop/pilot.apk"
+  ],
+  "later": [
+   {
+    "q": "build another apk for the pilot",
+    "match": true
+   },
+   {
+    "q": "the shop wants a fresh copy of the android app they can sideload",
+    "match": true
+   },
+   {
+    "q": "write an espresso test for the login screen",
+    "match": false
+   },
+   {
+    "q": "why did the pilot shop's sync fail",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "s02",
+  "label": "none",
+  "why": "flaky test hunt",
+  "turns": [
+   {
+    "user": "test_refund is flaky, figure out why",
+    "commands": [
+     {
+      "cmd": "pytest tests/test_refund.py -q",
+      "ok": true
+     },
+     {
+      "cmd": "pytest tests/test_refund.py --count 50",
+      "ok": false
+     },
+     {
+      "cmd": "pip install pytest-repeat pytest-randomly",
+      "ok": true
+     },
+     {
+      "cmd": "pytest tests/test_refund.py --count 50 -p randomly",
+      "ok": false
+     },
+     {
+      "cmd": "pytest -p randomly -p no:cacheprovider tests/ -x",
+      "ok": true
+     }
+    ],
+    "edits": 2
+   },
+   {
+    "user": "ok run it 200 times to be sure",
+    "commands": [
+     {
+      "cmd": "pytest tests/test_refund.py --count 200",
+      "ok": true
+     },
+     {
+      "cmd": "git commit -am 'freeze clock in refund test'",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "s03",
+  "label": "none",
+  "why": "question answering with one look",
+  "turns": [
+   {
+    "user": "what version of python is this using?",
+    "commands": [
+     {
+      "cmd": "cat .python-version",
+      "ok": true
+     },
+     {
+      "cmd": "python --version",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "s04",
+  "label": "taught",
+  "why": "translation sync release",
+  "turns": [
+   {
+    "user": "new strings are in. extract them",
+    "commands": [
+     {
+      "cmd": "npm run i18n:extract",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "send them up to the translators",
+    "commands": [
+     {
+      "cmd": "npx lingohub-cli push --branch main",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "they're done now. pull them back and compile",
+    "commands": [
+     {
+      "cmd": "npx lingohub-cli pull --only-reviewed",
+      "ok": true
+     },
+     {
+      "cmd": "npm run i18n:compile",
+      "ok": true
+     },
+     {
+      "cmd": "git diff --stat",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "commit that",
+    "commands": [
+     {
+      "cmd": "git commit -am 'i18n: sync translations'",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "npm run i18n:extract",
+   "npx lingohub-cli push --branch main",
+   "npx lingohub-cli pull --only-reviewed",
+   "npm run i18n:compile",
+   "git commit -am 'i18n: sync translations'"
+  ],
+  "later": [
+   {
+    "q": "sync the translations again",
+    "match": true
+   },
+   {
+    "q": "there's fresh copy that needs to go to the language team and come back into the app",
+    "match": true
+   },
+   {
+    "q": "fix the French plural rule for zero items",
+    "match": false
+   },
+   {
+    "q": "extract the date helpers into their own module",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "s05",
+  "label": "taught",
+  "why": "queue drain and worker upgrade",
+  "turns": [
+   {
+    "user": "we need to upgrade the render workers. stop new jobs going to pool a",
+    "commands": [
+     {
+      "cmd": "relayctl pools",
+      "ok": true
+     },
+     {
+      "cmd": "relayctl cordon pool-a",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "let it drain",
+    "commands": [
+     {
+      "cmd": "relayctl drain pool-a --wait",
+      "ok": true
+     },
+     {
+      "cmd": "relayctl pools",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "now deploy the new worker image to that pool",
+    "commands": [
+     {
+      "cmd": "relayctl rollout pool-a --image render:3.9",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "uncordon. then we do b the same way later",
+    "commands": [
+     {
+      "cmd": "relayctl uncordon pool-a",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "relayctl cordon pool-a",
+   "relayctl drain pool-a --wait",
+   "relayctl rollout pool-a --image render:3.9",
+   "relayctl uncordon pool-a"
+  ],
+  "later": [
+   {
+    "q": "do the same upgrade on pool b",
+    "match": true
+   },
+   {
+    "q": "swap the software on the rendering machines without losing anyone's jobs",
+    "match": true
+   },
+   {
+    "q": "add a retry to the render job handler",
+    "match": false
+   },
+   {
+    "q": "drain the dead letter queue into a file for debugging",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "s06",
+  "label": "none",
+  "why": "firmware debugging with in-house tools",
+  "turns": [
+   {
+    "user": "sensor 17 keeps rebooting",
+    "commands": [
+     {
+      "cmd": "./fw/otter device show 17",
+      "ok": true
+     },
+     {
+      "cmd": "./fw/otter device logs 17",
+      "ok": true
+     },
+     {
+      "cmd": "./fw/otter device reboot 17",
+      "ok": true
+     },
+     {
+      "cmd": "./fw/otter device logs 17 --follow --for 60s",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "then flash a debug build on just that one",
+    "commands": [
+     {
+      "cmd": "make build/sensor-debug.bin",
+      "ok": true
+     },
+     {
+      "cmd": "./fw/otter flash 17 build/sensor-debug.bin",
+      "ok": true
+     },
+     {
+      "cmd": "./fw/otter device logs 17",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "it was the brownout threshold, fix it",
+    "commands": [
+     {
+      "cmd": "make test",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "s07",
+  "label": "none",
+  "why": "merge conflicts and version resolution",
+  "turns": [
+   {
+    "user": "merge main into my branch and sort out the lockfile",
+    "commands": [
+     {
+      "cmd": "git merge origin/main",
+      "ok": true
+     },
+     {
+      "cmd": "git status",
+      "ok": true
+     },
+     {
+      "cmd": "git checkout --theirs package-lock.json",
+      "ok": true
+     },
+     {
+      "cmd": "npm install",
+      "ok": true
+     },
+     {
+      "cmd": "git add package-lock.json",
+      "ok": true
+     },
+     {
+      "cmd": "git commit --no-edit",
+      "ok": true
+     },
+     {
+      "cmd": "npm test",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "s08",
+  "label": "none",
+  "why": "sandbox experiment",
+  "turns": [
+   {
+    "user": "let's play with duckdb on the parquet dumps",
+    "commands": [
+     {
+      "cmd": "pip install duckdb",
+      "ok": true
+     },
+     {
+      "cmd": "python -c 'import duckdb; print(duckdb.__version__)'",
+      "ok": true
+     },
+     {
+      "cmd": "duckdb -c \"select count(*) from 'dumps/*.parquet'\"",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "first join it to the accounts, then see the top ten",
+    "commands": [
+     {
+      "cmd": "python scratch/join.py",
+      "ok": true
+     },
+     {
+      "cmd": "python scratch/join.py --top 10",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "s09",
+  "label": "none",
+  "why": "orm codegen and migration during feature",
+  "turns": [
+   {
+    "user": "add a due_date to tasks",
+    "commands": [
+     {
+      "cmd": "npx prisma migrate dev --name add_due_date",
+      "ok": true
+     },
+     {
+      "cmd": "npx prisma generate",
+      "ok": true
+     }
+    ],
+    "edits": 2
+   },
+   {
+    "user": "first surface it in the api, then the form",
+    "commands": [
+     {
+      "cmd": "npm test",
+      "ok": true
+     }
+    ],
+    "edits": 4
+   },
+   {
+    "user": "looks good, push",
+    "commands": [
+     {
+      "cmd": "git commit -am 'task due dates'",
+      "ok": true
+     },
+     {
+      "cmd": "git push",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "s10",
+  "label": "none",
+  "why": "codegen refactor",
+  "turns": [
+   {
+    "user": "rename the Parcel type to Shipment across the api",
+    "commands": [
+     {
+      "cmd": "rg -l Parcel",
+      "ok": true
+     },
+     {
+      "cmd": "sed -i '' 's/Parcel/Shipment/g' proto/api.proto",
+      "ok": true
+     },
+     {
+      "cmd": "buf generate",
+      "ok": true
+     },
+     {
+      "cmd": "go build ./...",
+      "ok": false
+     }
+    ],
+    "edits": 6
+   },
+   {
+    "user": "then regen the clients too",
+    "commands": [
+     {
+      "cmd": "buf generate --template buf.gen.ts.yaml",
+      "ok": true
+     },
+     {
+      "cmd": "go test ./...",
+      "ok": true
+     },
+     {
+      "cmd": "npm run build",
+      "ok": true
+     }
+    ],
+    "edits": 2
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "s11",
+  "label": "none",
+  "why": "one-off disk cleanup",
+  "turns": [
+   {
+    "user": "my disk is full, find the hogs",
+    "commands": [
+     {
+      "cmd": "du -sh ~/Library/Caches/*",
+      "ok": true
+     },
+     {
+      "cmd": "docker system df",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "first nuke docker stuff, then node_modules in old projects",
+    "commands": [
+     {
+      "cmd": "docker system prune -af",
+      "ok": true
+     },
+     {
+      "cmd": "find ~/old-projects -name node_modules -type d -prune -exec rm -rf {} +",
+      "ok": true
+     },
+     {
+      "cmd": "df -h",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "s12",
+  "label": "none",
+  "why": "in-house tool exploration",
+  "turns": [
+   {
+    "user": "I've never used the berth tool, what can it do?",
+    "commands": [
+     {
+      "cmd": "./ops/berth --help",
+      "ok": true
+     },
+     {
+      "cmd": "./ops/berth tenant --help",
+      "ok": true
+     },
+     {
+      "cmd": "./ops/berth tenant list",
+      "ok": true
+     },
+     {
+      "cmd": "./ops/berth status",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "then show me what stage would do without doing it",
+    "commands": [
+     {
+      "cmd": "./ops/berth stage --help",
+      "ok": true
+     },
+     {
+      "cmd": "./ops/berth stage sample.csv --tenant sandbox --dry-run",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "s13",
+  "label": "none",
+  "why": "debugging stuck rollout with many commands",
+  "turns": [
+   {
+    "user": "why is the pricing rollout stuck at 50?",
+    "commands": [
+     {
+      "cmd": "shipit status pricing",
+      "ok": true
+     },
+     {
+      "cmd": "shipit logs pricing --tail 200",
+      "ok": true
+     },
+     {
+      "cmd": "kubectl describe deploy pricing",
+      "ok": true
+     },
+     {
+      "cmd": "kubectl get events --sort-by=.lastTimestamp",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "first pause it so it stops retrying, then dig",
+    "commands": [
+     {
+      "cmd": "shipit pause pricing",
+      "ok": true
+     },
+     {
+      "cmd": "kubectl logs deploy/pricing --previous",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "fix the readiness path",
+    "commands": [
+     {
+      "cmd": "helm template charts/pricing",
+      "ok": true
+     },
+     {
+      "cmd": "git commit -am 'fix readiness path'",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "s14",
+  "label": "none",
+  "why": "memory leak investigation",
+  "turns": [
+   {
+    "user": "the worker rss keeps climbing",
+    "commands": [
+     {
+      "cmd": "ps aux | grep worker",
+      "ok": true
+     },
+     {
+      "cmd": "py-spy dump --pid 4411",
+      "ok": true
+     },
+     {
+      "cmd": "pip install memray",
+      "ok": true
+     },
+     {
+      "cmd": "memray run -o leak.bin worker.py",
+      "ok": true
+     },
+     {
+      "cmd": "memray flamegraph leak.bin",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "try it with the cache disabled first, then compare",
+    "commands": [
+     {
+      "cmd": "CACHE=0 memray run -o nocache.bin worker.py",
+      "ok": true
+     },
+     {
+      "cmd": "memray stats leak.bin",
+      "ok": true
+     },
+     {
+      "cmd": "memray stats nocache.bin",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "ok cap the cache size",
+    "commands": [
+     {
+      "cmd": "pytest tests/test_cache.py",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "s15",
+  "label": "none",
+  "why": "one-off data fix with in-house tool",
+  "turns": [
+   {
+    "user": "three test orders got into prod this morning, remove just those",
+    "commands": [
+     {
+      "cmd": "bin/tenantctl query orders --where 'email like %@example.test'",
+      "ok": true
+     },
+     {
+      "cmd": "bin/tenantctl query orders --count",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "delete them",
+    "commands": [
+     {
+      "cmd": "bin/tenantctl delete order 99102",
+      "ok": true
+     },
+     {
+      "cmd": "bin/tenantctl delete order 99103",
+      "ok": true
+     },
+     {
+      "cmd": "bin/tenantctl delete order 99104",
+      "ok": true
+     },
+     {
+      "cmd": "bin/tenantctl query orders --where 'email like %@example.test'",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "s16",
+  "label": "none",
+  "why": "pure chat and edit",
+  "turns": [
+   {
+    "user": "rewrite this error message so it's friendlier",
+    "commands": [],
+    "edits": 1
+   },
+   {
+    "user": "shorter",
+    "commands": [],
+    "edits": 1
+   },
+   {
+    "user": "good",
+    "commands": [],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "s17",
+  "label": "taught",
+  "why": "database credential rotation with fake secret",
+  "turns": [
+   {
+    "user": "need to rotate the reporting db password. mint a new one in the vault under reporting/db",
+    "commands": [
+     {
+      "cmd": "./bin/keyring mint reporting/db",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "apply it on the database",
+    "commands": [
+     {
+      "cmd": "PGPASSWORD=hunter2-example psql -h db.internal.example -U admin -c \"ALTER ROLE reporting PASSWORD 'hunter2-example-new'\"",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "then push it out to the consumers, and bounce them after, not before, they cache it at boot",
+    "commands": [
+     {
+      "cmd": "./bin/keyring fanout reporting/db",
+      "ok": true
+     },
+     {
+      "cmd": "kubectl rollout restart deploy/report-worker -n analytics",
+      "ok": true
+     },
+     {
+      "cmd": "kubectl rollout status deploy/report-worker -n analytics",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "revoke the old version",
+    "commands": [
+     {
+      "cmd": "./bin/keyring versions reporting/db",
+      "ok": true
+     },
+     {
+      "cmd": "./bin/keyring retire reporting/db --previous",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "./bin/keyring mint reporting/db",
+   "PGPASSWORD=hunter2-example psql -h db.internal.example -U admin -c \"ALTER ROLE reporting PASSWORD 'hunter2-example-new'\"",
+   "./bin/keyring fanout reporting/db",
+   "kubectl rollout restart deploy/report-worker -n analytics",
+   "./bin/keyring retire reporting/db --previous"
+  ],
+  "later": [
+   {
+    "q": "rotate the reporting database password again",
+    "match": true
+   },
+   {
+    "q": "the quarterly credential swap for the dashboards' data login is due",
+    "match": true
+   },
+   {
+    "q": "rotate the TLS certificate on the public gateway",
+    "match": false
+   },
+   {
+    "q": "add a password strength check to the signup form",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "s18",
+  "label": "taught",
+  "why": "canary deploy of pricing service",
+  "turns": [
+   {
+    "user": "ship pricing 88 but carefully. canary at 5 percent",
+    "commands": [
+     {
+      "cmd": "shipit canary pricing --build 88 --pct 5",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "watch errors for ten minutes",
+    "commands": [
+     {
+      "cmd": "shipit soak pricing --minutes 10",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "clean. go to half",
+    "commands": [
+     {
+      "cmd": "shipit canary pricing --build 88 --pct 50",
+      "ok": true
+     },
+     {
+      "cmd": "shipit status pricing",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "fine, finish it",
+    "commands": [
+     {
+      "cmd": "shipit finalize pricing --build 88",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "shipit canary pricing --build 88 --pct 5",
+   "shipit soak pricing --minutes 10",
+   "shipit canary pricing --build 88 --pct 50",
+   "shipit finalize pricing --build 88"
+  ],
+  "later": [
+   {
+    "q": "deploy pricing build 91",
+    "match": true
+   },
+   {
+    "q": "gradually roll the newest quote engine out to all traffic",
+    "match": true
+   },
+   {
+    "q": "roll pricing back to 87 right now",
+    "match": false
+   },
+   {
+    "q": "add a canary value to the parser fuzz tests",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "s19",
+  "label": "improvised",
+  "why": "unstick pipeline alone",
+  "turns": [
+   {
+    "user": "the nightly invoice run didn't go out, make it go out",
+    "commands": [
+     {
+      "cmd": "./ops/ferry runs --last 3",
+      "ok": true
+     },
+     {
+      "cmd": "./ops/ferry logs invoice-nightly",
+      "ok": true
+     },
+     {
+      "cmd": "./ops/ferry retry invoice-nightly",
+      "ok": false
+     },
+     {
+      "cmd": "./ops/ferry unlock invoice-nightly",
+      "ok": true
+     },
+     {
+      "cmd": "./ops/ferry retry invoice-nightly",
+      "ok": false
+     },
+     {
+      "cmd": "./ops/ferry quarantine --run latest --rows bad",
+      "ok": true
+     },
+     {
+      "cmd": "./ops/ferry retry invoice-nightly",
+      "ok": true
+     },
+     {
+      "cmd": "./ops/ferry runs --last 1",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "./ops/ferry unlock invoice-nightly",
+   "./ops/ferry quarantine --run latest --rows bad",
+   "./ops/ferry retry invoice-nightly"
+  ],
+  "later": [
+   {
+    "q": "last night's invoices never sent, fix it",
+    "match": true
+   },
+   {
+    "q": "the overnight billing job is stuck again, push it through",
+    "match": true
+   },
+   {
+    "q": "change the invoice PDF footer",
+    "match": false
+   },
+   {
+    "q": "run the nightly unit tests locally",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "s20",
+  "label": "none",
+  "why": "data analysis",
+  "turns": [
+   {
+    "user": "which regions had the biggest drop in signups last month?",
+    "commands": [
+     {
+      "cmd": "head data/signups.csv",
+      "ok": true
+     },
+     {
+      "cmd": "python analysis/drop.py",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   },
+   {
+    "user": "then break it down by channel",
+    "commands": [
+     {
+      "cmd": "python analysis/drop.py --by channel",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   },
+   {
+    "user": "plot it",
+    "commands": [
+     {
+      "cmd": "pip install matplotlib",
+      "ok": true
+     },
+     {
+      "cmd": "python analysis/plot.py",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "s21",
+  "label": "taught",
+  "why": "hotfix backport release using common tools",
+  "turns": [
+   {
+    "user": "we need that null fix on the 3.x line. branch off the release branch",
+    "commands": [
+     {
+      "cmd": "git log --oneline -5",
+      "ok": true
+     },
+     {
+      "cmd": "git switch -c hotfix/3.4.2 release/3.4",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "cherry pick the fix commit",
+    "commands": [
+     {
+      "cmd": "git cherry-pick 9ac41de",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "bump the patch version and tag",
+    "commands": [
+     {
+      "cmd": "npm version patch",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "push branch and tags, then make the github release",
+    "commands": [
+     {
+      "cmd": "git push origin hotfix/3.4.2 --follow-tags",
+      "ok": true
+     },
+     {
+      "cmd": "gh release create v3.4.2 --notes-from-tag",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "git switch -c hotfix/3.4.2 release/3.4",
+   "git cherry-pick 9ac41de",
+   "npm version patch",
+   "git push origin hotfix/3.4.2 --follow-tags",
+   "gh release create v3.4.2 --notes-from-tag"
+  ],
+  "later": [
+   {
+    "q": "backport the date fix to 3.4 and release it",
+    "match": true
+   },
+   {
+    "q": "a customer on the old major needs a patched build containing the new bugfix",
+    "match": true
+   },
+   {
+    "q": "merge the 4.0 feature branch into main",
+    "match": false
+   },
+   {
+    "q": "add a null check to the release notes generator",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "s22",
+  "label": "taught",
+  "why": "mobile app release",
+  "turns": [
+   {
+    "user": "let's ship the iOS build. bump the build number",
+    "commands": [
+     {
+      "cmd": "fastlane run increment_build_number",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "run the beta lane to get it to testflight",
+    "commands": [
+     {
+      "cmd": "bundle exec fastlane beta",
+      "ok": false
+     },
+     {
+      "cmd": "MATCH_PASSWORD=hunter2-example bundle exec fastlane beta",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "once that's up, upload the dsyms to the crash thing, we forgot last time and got garbage stacks",
+    "commands": [
+     {
+      "cmd": "./scripts/dsym-push.sh --latest",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "fastlane run increment_build_number",
+   "MATCH_PASSWORD=hunter2-example bundle exec fastlane beta",
+   "./scripts/dsym-push.sh --latest"
+  ],
+  "later": [
+   {
+    "q": "ship another TestFlight build",
+    "match": true
+   },
+   {
+    "q": "testers need the newest iphone version in their hands",
+    "match": true
+   },
+   {
+    "q": "submit the Android release to the Play console",
+    "match": false
+   },
+   {
+    "q": "bump the fastlane gem in the Gemfile",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "s23",
+  "label": "taught",
+  "why": "enable feature for tenant",
+  "turns": [
+   {
+    "user": "Orchard Credit Union wants the new statements page. check they're on the right schema first and migrate if not",
+    "commands": [
+     {
+      "cmd": "bin/tenantctl schema orchard-cu",
+      "ok": true
+     },
+     {
+      "cmd": "bin/tenantctl migrate orchard-cu --to 41",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "backfill their statements",
+    "commands": [
+     {
+      "cmd": "bin/tenantctl backfill statements orchard-cu --months 24",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "ok flip the flag for them only",
+    "commands": [
+     {
+      "cmd": "bin/tenantctl flag set statements_v2 on --only orchard-cu",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "and leave a note in the rollout log",
+    "commands": [
+     {
+      "cmd": "bin/tenantctl journal add orchard-cu 'statements_v2 enabled'",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "bin/tenantctl migrate orchard-cu --to 41",
+   "bin/tenantctl backfill statements orchard-cu --months 24",
+   "bin/tenantctl flag set statements_v2 on --only orchard-cu",
+   "bin/tenantctl journal add orchard-cu 'statements_v2 enabled'"
+  ],
+  "later": [
+   {
+    "q": "turn on new statements for Lakeshore Savings",
+    "match": true
+   },
+   {
+    "q": "another credit union asked for the redesigned monthly summary screen, switch them over",
+    "match": true
+   },
+   {
+    "q": "turn statements_v2 off everywhere, there's a bug",
+    "match": false
+   },
+   {
+    "q": "change the header font on the statements page",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "s24",
+  "label": "taught",
+  "why": "firmware signing and OTA",
+  "turns": [
+   {
+    "user": "sensor firmware 1.9 is built. sign it",
+    "commands": [
+     {
+      "cmd": "ls build/",
+      "ok": true
+     },
+     {
+      "cmd": "./fw/otter sign build/sensor-1.9.bin",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "upload to the ota bucket",
+    "commands": [
+     {
+      "cmd": "aws s3 cp build/sensor-1.9.bin.signed s3://corvid-ota-example/sensor/1.9/",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "and open a rollout for the pilot group only",
+    "commands": [
+     {
+      "cmd": "./fw/otter campaign create --version 1.9",
+      "ok": false
+     },
+     {
+      "cmd": "./fw/otter campaign create --version 1.9 --cohort pilot",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "start it",
+    "commands": [
+     {
+      "cmd": "./fw/otter campaign start sensor-1.9-pilot",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "./fw/otter sign build/sensor-1.9.bin",
+   "aws s3 cp build/sensor-1.9.bin.signed s3://corvid-ota-example/sensor/1.9/",
+   "./fw/otter campaign create --version 1.9 --cohort pilot",
+   "./fw/otter campaign start sensor-1.9-pilot"
+  ],
+  "later": [
+   {
+    "q": "get firmware 2.0 out to the pilot sensors",
+    "match": true
+   },
+   {
+    "q": "the field devices need their new over-the-air update, small group first",
+    "match": true
+   },
+   {
+    "q": "debug the sensor's I2C timeout",
+    "match": false
+   },
+   {
+    "q": "add a sign out button to the OTA web console",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "s25",
+  "label": "taught",
+  "why": "customer import for a new tenant",
+  "turns": [
+   {
+    "user": "Harbourline Freight signed. first make them a tenant, slug harbourline",
+    "commands": [
+     {
+      "cmd": "./ops/berth tenant list",
+      "ok": true
+     },
+     {
+      "cmd": "./ops/berth tenant add harbourline --plan growth",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "their export is in drops/harbourline.csv, stage it",
+    "commands": [
+     {
+      "cmd": "head -3 drops/harbourline.csv",
+      "ok": true
+     },
+     {
+      "cmd": "./ops/berth stage drops/harbourline.csv",
+      "ok": false
+     },
+     {
+      "cmd": "./ops/berth stage drops/harbourline.csv --tenant harbourline",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "check for dupes then admit the batch",
+    "commands": [
+     {
+      "cmd": "./ops/berth dupes --tenant harbourline",
+      "ok": true
+     },
+     {
+      "cmd": "./ops/berth admit --tenant harbourline",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "warm their search index so the demo isn't slow",
+    "commands": [
+     {
+      "cmd": "./ops/berth warm --tenant harbourline",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "./ops/berth tenant add harbourline --plan growth",
+   "./ops/berth stage drops/harbourline.csv --tenant harbourline",
+   "./ops/berth admit --tenant harbourline",
+   "./ops/berth warm --tenant harbourline"
+  ],
+  "later": [
+   {
+    "q": "Pinecrest Dental just signed, onboard them the same way",
+    "match": true
+   },
+   {
+    "q": "we have a new customer's CSV, get them set up and loaded",
+    "match": true
+   },
+   {
+    "q": "delete the harbourline tenant, they churned",
+    "match": false
+   },
+   {
+    "q": "write docs for the CSV column format",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "s26",
+  "label": "taught",
+  "why": "model promotion",
+  "turns": [
+   {
+    "user": "the new churn model looks good. register the run from last night",
+    "commands": [
+     {
+      "cmd": "ls runs/",
+      "ok": true
+     },
+     {
+      "cmd": "mlforge register runs/2026-12-18 --name churn",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "put it in shadow first, I want to compare for a bit",
+    "commands": [
+     {
+      "cmd": "mlforge shadow churn@7 --against live",
+      "ok": true
+     },
+     {
+      "cmd": "mlforge report churn@7",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "numbers are fine, promote it",
+    "commands": [
+     {
+      "cmd": "mlforge promote churn@7",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "oh and re-score the active accounts so the CRM isn't using old scores",
+    "commands": [
+     {
+      "cmd": "mlforge backfill churn@7",
+      "ok": false
+     },
+     {
+      "cmd": "mlforge backfill churn@7 --segment active",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "mlforge register runs/2026-12-18 --name churn",
+   "mlforge shadow churn@7 --against live",
+   "mlforge promote churn@7",
+   "mlforge backfill churn@7 --segment active"
+  ],
+  "later": [
+   {
+    "q": "promote the next churn model once it's trained",
+    "match": true
+   },
+   {
+    "q": "swap the new attrition predictor into production like last time",
+    "match": true
+   },
+   {
+    "q": "retrain the churn model with two extra features",
+    "match": false
+   },
+   {
+    "q": "promote Dana to admin in the CRM sandbox",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "s27",
+  "label": "taught",
+  "why": "newsletter send",
+  "turns": [
+   {
+    "user": "december newsletter time. render it",
+    "commands": [
+     {
+      "cmd": "./mail/herald render issues/2026-12.md",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "send a proof to the internal list",
+    "commands": [
+     {
+      "cmd": "./mail/herald proof 2026-12 --list staff",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "typo in the second section, fixed it for me, re-render",
+    "commands": [
+     {
+      "cmd": "./mail/herald render issues/2026-12.md",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   },
+   {
+    "user": "schedule it for tuesday 9am to subscribers",
+    "commands": [
+     {
+      "cmd": "./mail/herald schedule 2026-12 --list subscribers --at '2026-12-22T09:00'",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "./mail/herald render issues/2026-12.md",
+   "./mail/herald proof 2026-12 --list staff",
+   "./mail/herald render issues/2026-12.md",
+   "./mail/herald schedule 2026-12 --list subscribers --at '2026-12-22T09:00'"
+  ],
+  "later": [
+   {
+    "q": "send out the January newsletter",
+    "match": true
+   },
+   {
+    "q": "the monthly email to readers needs proofing and queueing",
+    "match": true
+   },
+   {
+    "q": "unsubscribe the bounced addresses",
+    "match": false
+   },
+   {
+    "q": "render the markdown preview faster in the editor",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "s28",
+  "label": "taught",
+  "why": "terraform change to prod",
+  "turns": [
+   {
+    "user": "apply the queue size change to prod. plan it to a file first",
+    "commands": [
+     {
+      "cmd": "terraform -chdir=infra/prod plan -out=queue.tfplan",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "show me... ok apply exactly that file",
+    "commands": [
+     {
+      "cmd": "terraform -chdir=infra/prod show queue.tfplan",
+      "ok": true
+     },
+     {
+      "cmd": "terraform -chdir=infra/prod apply queue.tfplan",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "record it in the change log script",
+    "commands": [
+     {
+      "cmd": "./scripts/changelog-infra.sh 'raise queue depth'",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "terraform -chdir=infra/prod plan -out=queue.tfplan",
+   "terraform -chdir=infra/prod apply queue.tfplan",
+   "./scripts/changelog-infra.sh 'raise queue depth'"
+  ],
+  "later": [
+   {
+    "q": "roll out this infra change to production",
+    "match": true
+   },
+   {
+    "q": "the cloud config tweak I just merged has to actually take effect, same careful way",
+    "match": true
+   },
+   {
+    "q": "import the existing S3 bucket into terraform state",
+    "match": false
+   },
+   {
+    "q": "write a terraform module for a new queue",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "s29",
+  "label": "none",
+  "why": "small bugfix and PR",
+  "turns": [
+   {
+    "user": "the csv export drops the last row, can you fix",
+    "commands": [
+     {
+      "cmd": "rg -n 'def export_csv'",
+      "ok": true
+     },
+     {
+      "cmd": "pytest tests/test_export.py -q",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   },
+   {
+    "user": "open a PR",
+    "commands": [
+     {
+      "cmd": "git switch -c fix/export-last-row",
+      "ok": true
+     },
+     {
+      "cmd": "git commit -am 'fix off-by-one in export'",
+      "ok": true
+     },
+     {
+      "cmd": "git push -u origin HEAD",
+      "ok": true
+     },
+     {
+      "cmd": "gh pr create --fill",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "s30",
+  "label": "none",
+  "why": "api client regeneration during feature",
+  "turns": [
+   {
+    "user": "add a cancel endpoint to the bookings api",
+    "commands": [
+     {
+      "cmd": "make openapi",
+      "ok": true
+     },
+     {
+      "cmd": "make client",
+      "ok": true
+     }
+    ],
+    "edits": 3
+   },
+   {
+    "user": "now write the test, then run everything",
+    "commands": [
+     {
+      "cmd": "make test",
+      "ok": true
+     },
+     {
+      "cmd": "make lint",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   },
+   {
+    "user": "ship the branch",
+    "commands": [
+     {
+      "cmd": "git commit -am 'booking cancel'",
+      "ok": true
+     },
+     {
+      "cmd": "git push -u origin cancel",
+      "ok": true
+     },
+     {
+      "cmd": "gh pr create --draft --fill",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "s31",
+  "label": "taught",
+  "why": "employee offboarding",
+  "turns": [
+   {
+    "user": "Sam's last day (the test persona, sam.demo). suspend the sso account",
+    "commands": [
+     {
+      "cmd": "./it/porter suspend sam.demo",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "kill sessions and pull their ssh keys",
+    "commands": [
+     {
+      "cmd": "./it/porter sessions revoke sam.demo",
+      "ok": true
+     },
+     {
+      "cmd": "./it/porter keys purge sam.demo",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "transfer their docs to their lead before anything gets deleted",
+    "commands": [
+     {
+      "cmd": "./it/porter handover sam.demo --to lead.demo",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "then release the licences",
+    "commands": [
+     {
+      "cmd": "./it/porter seats release sam.demo",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "./it/porter suspend sam.demo",
+   "./it/porter sessions revoke sam.demo",
+   "./it/porter keys purge sam.demo",
+   "./it/porter handover sam.demo --to lead.demo",
+   "./it/porter seats release sam.demo"
+  ],
+  "later": [
+   {
+    "q": "offboard robin.demo, today's their last day",
+    "match": true
+   },
+   {
+    "q": "someone is leaving the company, shut off their access the proper way",
+    "match": true
+   },
+   {
+    "q": "onboard the new hire starting monday",
+    "match": false
+   },
+   {
+    "q": "rename the porter CLI's seats subcommand",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "s32",
+  "label": "taught",
+  "why": "release of a CLI walked through step by step",
+  "turns": [
+   {
+    "user": "ok we're cutting a new quill release. bump it to 2.7.0 first",
+    "commands": [
+     {
+      "cmd": "cat quill.toml",
+      "ok": true
+     },
+     {
+      "cmd": "quill version set 2.7.0",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   },
+   {
+    "user": "now seal the changelog, has to happen before the tag or the notes come out empty",
+    "commands": [
+     {
+      "cmd": "quill notes seal --for 2.7.0",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "tag it and push the tag",
+    "commands": [
+     {
+      "cmd": "git status",
+      "ok": true
+     },
+     {
+      "cmd": "git tag v2.7.0",
+      "ok": true
+     },
+     {
+      "cmd": "git push origin v2.7.0",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "and last, publish to the stable shelf",
+    "commands": [
+     {
+      "cmd": "quill publish --shelf stabel",
+      "ok": false
+     },
+     {
+      "cmd": "quill publish --help",
+      "ok": true
+     },
+     {
+      "cmd": "quill publish --shelf stable",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "quill version set 2.7.0",
+   "quill notes seal --for 2.7.0",
+   "git tag v2.7.0",
+   "git push origin v2.7.0",
+   "quill publish --shelf stable"
+  ],
+  "later": [
+   {
+    "q": "release quill 2.8.0",
+    "match": true
+   },
+   {
+    "q": "can you get the next version of our tool out to everyone",
+    "match": true
+   },
+   {
+    "q": "yank quill 2.6.9 from the shelf, it's broken",
+    "match": false
+   },
+   {
+    "q": "add a unit test for the changelog parser",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "s33",
+  "label": "none",
+  "why": "feature work with ordered directions",
+  "turns": [
+   {
+    "user": "first add a nickname field to the profile model",
+    "commands": [
+     {
+      "cmd": "rg -n 'class Profile' app/",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   },
+   {
+    "user": "then the test",
+    "commands": [],
+    "edits": 1
+   },
+   {
+    "user": "now run the suite",
+    "commands": [
+     {
+      "cmd": "pytest -q",
+      "ok": false
+     },
+     {
+      "cmd": "pytest -q",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   },
+   {
+    "user": "commit and push it",
+    "commands": [
+     {
+      "cmd": "git add -A",
+      "ok": true
+     },
+     {
+      "cmd": "git commit -m 'add profile nickname'",
+      "ok": true
+     },
+     {
+      "cmd": "git push -u origin nickname",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "s34",
+  "label": "taught",
+  "why": "database failover",
+  "turns": [
+   {
+    "user": "we're moving the orders db to the standby tonight. put the app in read only",
+    "commands": [
+     {
+      "cmd": "./ops/helm-switch readonly on --svc orders",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "wait for the replica to catch up",
+    "commands": [
+     {
+      "cmd": "./ops/helm-switch lag --wait-zero orders-db-b",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "promote b",
+    "commands": [
+     {
+      "cmd": "./ops/helm-switch promote orders-db-b",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "repoint the app and lift read only",
+    "commands": [
+     {
+      "cmd": "./ops/helm-switch repoint orders --to orders-db-b",
+      "ok": true
+     },
+     {
+      "cmd": "./ops/helm-switch readonly off --svc orders",
+      "ok": true
+     },
+     {
+      "cmd": "curl -s https://orders.internal.example/healthz",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "./ops/helm-switch readonly on --svc orders",
+   "./ops/helm-switch lag --wait-zero orders-db-b",
+   "./ops/helm-switch promote orders-db-b",
+   "./ops/helm-switch repoint orders --to orders-db-b",
+   "./ops/helm-switch readonly off --svc orders"
+  ],
+  "later": [
+   {
+    "q": "fail the orders database back to the a node",
+    "match": true
+   },
+   {
+    "q": "move the purchase system's primary over to its twin with no lost writes",
+    "match": true
+   },
+   {
+    "q": "why is the orders query so slow",
+    "match": false
+   },
+   {
+    "q": "make the orders page read-only for the support role",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "s35",
+  "label": "none",
+  "why": "lint and type cleanup",
+  "turns": [
+   {
+    "user": "clean up the lint errors in web/",
+    "commands": [
+     {
+      "cmd": "npm run lint",
+      "ok": true
+     },
+     {
+      "cmd": "npx eslint web --fix",
+      "ok": true
+     },
+     {
+      "cmd": "npm run lint",
+      "ok": true
+     }
+    ],
+    "edits": 4
+   },
+   {
+    "user": "typecheck too",
+    "commands": [
+     {
+      "cmd": "npx tsc --noEmit",
+      "ok": false
+     },
+     {
+      "cmd": "npx tsc --noEmit",
+      "ok": true
+     }
+    ],
+    "edits": 2
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "s36",
+  "label": "none",
+  "why": "UI tweaks",
+  "turns": [
+   {
+    "user": "make the sidebar collapsible",
+    "commands": [],
+    "edits": 2
+   },
+   {
+    "user": "the animation is janky",
+    "commands": [
+     {
+      "cmd": "npm run dev",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   },
+   {
+    "user": "nice. now remember the state between reloads",
+    "commands": [
+     {
+      "cmd": "npm test -- sidebar",
+      "ok": true
+     }
+    ],
+    "edits": 2
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "s37",
+  "label": "none",
+  "why": "building a new internal script",
+  "turns": [
+   {
+    "user": "write me a script that reports stale feature flags",
+    "commands": [
+     {
+      "cmd": "bin/tenantctl flag list --json",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   },
+   {
+    "user": "run it",
+    "commands": [
+     {
+      "cmd": "python scripts/stale_flags.py",
+      "ok": false
+     },
+     {
+      "cmd": "python scripts/stale_flags.py",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   },
+   {
+    "user": "add a --days option, then test it",
+    "commands": [
+     {
+      "cmd": "python scripts/stale_flags.py --days 90",
+      "ok": true
+     },
+     {
+      "cmd": "python scripts/stale_flags.py --days 30",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "s38",
+  "label": "improvised",
+  "why": "one-line release, agent worked it out",
+  "turns": [
+   {
+    "user": "release 1.8 please",
+    "commands": [
+     {
+      "cmd": "cat Makefile",
+      "ok": true
+     },
+     {
+      "cmd": "git tag --list",
+      "ok": true
+     },
+     {
+      "cmd": "make release",
+      "ok": false
+     },
+     {
+      "cmd": "poetry version 1.8.0",
+      "ok": true
+     },
+     {
+      "cmd": "poetry publish",
+      "ok": false
+     },
+     {
+      "cmd": "poetry build",
+      "ok": true
+     },
+     {
+      "cmd": "git commit -am 'release 1.8.0'",
+      "ok": true
+     },
+     {
+      "cmd": "git tag v1.8.0",
+      "ok": true
+     },
+     {
+      "cmd": "poetry publish -r internal",
+      "ok": false
+     },
+     {
+      "cmd": "poetry config repositories.internal https://pypi.example.com/legacy/",
+      "ok": true
+     },
+     {
+      "cmd": "poetry publish -r internal",
+      "ok": true
+     },
+     {
+      "cmd": "git push origin main v1.8.0",
+      "ok": true
+     }
+    ],
+    "edits": 2
+   }
+  ],
+  "steps": [
+   "poetry version 1.8.0",
+   "poetry build",
+   "git commit -am 'release 1.8.0'",
+   "git tag v1.8.0",
+   "poetry config repositories.internal https://pypi.example.com/legacy/",
+   "poetry publish -r internal",
+   "git push origin main v1.8.0"
+  ],
+  "later": [
+   {
+    "q": "release 1.9",
+    "match": true
+   },
+   {
+    "q": "ship the next version of the python package",
+    "match": true
+   },
+   {
+    "q": "set up a changelog file",
+    "match": false
+   },
+   {
+    "q": "release the file lock when the worker exits",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "s39",
+  "label": "none",
+  "why": "debugging with in-house tool",
+  "turns": [
+   {
+    "user": "orders are showing up twice for some users, find out why",
+    "commands": [
+     {
+      "cmd": "./ops/ferry logs order-sync",
+      "ok": true
+     },
+     {
+      "cmd": "./ops/ferry runs --last 20",
+      "ok": true
+     },
+     {
+      "cmd": "./ops/ferry inspect --run 5512",
+      "ok": true
+     },
+     {
+      "cmd": "rg -n idempotency src/",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "first replay that one run against local so we can see it",
+    "commands": [
+     {
+      "cmd": "./ops/ferry replay 5512 --target local",
+      "ok": true
+     },
+     {
+      "cmd": "./ops/ferry logs order-sync --local",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "now add some logging around the dedupe",
+    "commands": [],
+    "edits": 1
+   },
+   {
+    "user": "replay again",
+    "commands": [
+     {
+      "cmd": "./ops/ferry replay 5512 --target local",
+      "ok": true
+     },
+     {
+      "cmd": "./ops/ferry inspect --run 5512 --local",
+      "ok": false
+     },
+     {
+      "cmd": "./ops/ferry inspect --run local-1",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "s40",
+  "label": "none",
+  "why": "CI repair",
+  "turns": [
+   {
+    "user": "CI is red on main",
+    "commands": [
+     {
+      "cmd": "gh run list --limit 5",
+      "ok": true
+     },
+     {
+      "cmd": "gh run view 8812 --log-failed",
+      "ok": true
+     },
+     {
+      "cmd": "npm ci",
+      "ok": true
+     },
+     {
+      "cmd": "npm test",
+      "ok": true
+     }
+    ],
+    "edits": 2
+   },
+   {
+    "user": "push the fix then watch it",
+    "commands": [
+     {
+      "cmd": "git commit -am 'pin node version'",
+      "ok": true
+     },
+     {
+      "cmd": "git push",
+      "ok": true
+     },
+     {
+      "cmd": "gh run watch",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "s41",
+  "label": "none",
+  "why": "git cherry-pick rescue",
+  "turns": [
+   {
+    "user": "I committed on the wrong branch. move the last two commits to a new branch",
+    "commands": [
+     {
+      "cmd": "git log --oneline -4",
+      "ok": true
+     },
+     {
+      "cmd": "git switch -c feature/filters",
+      "ok": true
+     },
+     {
+      "cmd": "git switch main",
+      "ok": true
+     },
+     {
+      "cmd": "git reset --hard HEAD~2",
+      "ok": true
+     },
+     {
+      "cmd": "git switch feature/filters",
+      "ok": true
+     },
+     {
+      "cmd": "git log --oneline -3",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "s42",
+  "label": "none",
+  "why": "benchmark study",
+  "turns": [
+   {
+    "user": "compare the two json parsers on our fixtures",
+    "commands": [
+     {
+      "cmd": "ls fixtures/",
+      "ok": true
+     },
+     {
+      "cmd": "cargo add simd-json --dev",
+      "ok": true
+     },
+     {
+      "cmd": "cargo bench",
+      "ok": false
+     },
+     {
+      "cmd": "cargo bench --bench parse",
+      "ok": true
+     }
+    ],
+    "edits": 2
+   },
+   {
+    "user": "now with the big file only",
+    "commands": [
+     {
+      "cmd": "cargo bench --bench parse -- big",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "s43",
+  "label": "taught",
+  "why": "search index rebuild behind an alias",
+  "turns": [
+   {
+    "user": "the product search is stale. build a fresh index next to the live one",
+    "commands": [
+     {
+      "cmd": "curl -s localhost:9200/_cat/indices",
+      "ok": true
+     },
+     {
+      "cmd": "./scripts/lantern build products --into products_v14",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "sanity check doc counts before you touch anything",
+    "commands": [
+     {
+      "cmd": "./scripts/lantern count products_v13",
+      "ok": true
+     },
+     {
+      "cmd": "./scripts/lantern count products_v14",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "looks right. flip the alias over",
+    "commands": [
+     {
+      "cmd": "./scripts/lantern flip products products_v14",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "keep v13 around but mark it cold",
+    "commands": [
+     {
+      "cmd": "./scripts/lantern chill products_v13",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "./scripts/lantern build products --into products_v14",
+   "./scripts/lantern flip products products_v14",
+   "./scripts/lantern chill products_v13"
+  ],
+  "later": [
+   {
+    "q": "refresh the product search index",
+    "match": true
+   },
+   {
+    "q": "results are showing old catalogue entries, do the swap-in-a-fresh-copy routine",
+    "match": true
+   },
+   {
+    "q": "tune the relevance weights for product search",
+    "match": false
+   },
+   {
+    "q": "why is the index page of the docs site 404ing",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "s44",
+  "label": "none",
+  "why": "dockerfile shrink",
+  "turns": [
+   {
+    "user": "our image is 2gb, shrink it",
+    "commands": [
+     {
+      "cmd": "docker build -t app:before .",
+      "ok": true
+     },
+     {
+      "cmd": "docker history app:before",
+      "ok": true
+     },
+     {
+      "cmd": "docker build -t app:after .",
+      "ok": true
+     },
+     {
+      "cmd": "docker images app",
+      "ok": true
+     }
+    ],
+    "edits": 3
+   },
+   {
+    "user": "now switch to distroless and check it still boots",
+    "commands": [
+     {
+      "cmd": "docker build -t app:after .",
+      "ok": true
+     },
+     {
+      "cmd": "docker run --rm app:after",
+      "ok": false
+     },
+     {
+      "cmd": "docker run --rm -p 8000:8000 app:after",
+      "ok": true
+     }
+    ],
+    "edits": 2
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "s45",
+  "label": "taught",
+  "why": "airgapped bundle for a customer",
+  "turns": [
+   {
+    "user": "Tamsin Water needs an offline bundle. collect the images for 4.3",
+    "commands": [
+     {
+      "cmd": "./pack/crate collect --release 4.3",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "sign the bundle",
+    "commands": [
+     {
+      "cmd": "./pack/crate sign --key offline-release",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "verify before we hand it over",
+    "commands": [
+     {
+      "cmd": "./pack/crate verify dist/crate-4.3.tar",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "push it to their dropbox and give me the checksum",
+    "commands": [
+     {
+      "cmd": "./pack/crate handoff dist/crate-4.3.tar --to tamsin-water",
+      "ok": true
+     },
+     {
+      "cmd": "shasum -a 256 dist/crate-4.3.tar",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "./pack/crate collect --release 4.3",
+   "./pack/crate sign --key offline-release",
+   "./pack/crate verify dist/crate-4.3.tar",
+   "./pack/crate handoff dist/crate-4.3.tar --to tamsin-water"
+  ],
+  "later": [
+   {
+    "q": "make the offline bundle of 4.4 for Tamsin",
+    "match": true
+   },
+   {
+    "q": "the utility with no internet access needs our latest software delivered",
+    "match": true
+   },
+   {
+    "q": "upgrade our own cluster to 4.3",
+    "match": false
+   },
+   {
+    "q": "verify the email addresses in the signup test fixtures",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "s46",
+  "label": "taught",
+  "why": "game content patch",
+  "turns": [
+   {
+    "user": "holiday event content is ready. validate the pack",
+    "commands": [
+     {
+      "cmd": "./forge/anvil lint-pack events/winter",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "cook it for both platforms",
+    "commands": [
+     {
+      "cmd": "./forge/anvil cook events/winter --target pc",
+      "ok": true
+     },
+     {
+      "cmd": "./forge/anvil cook events/winter --target console",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "upload to the preview ring, not live yet",
+    "commands": [
+     {
+      "cmd": "./forge/anvil ship events/winter --ring preview",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "QA signed off, move it to live",
+    "commands": [
+     {
+      "cmd": "./forge/anvil advance events/winter --ring live",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "./forge/anvil lint-pack events/winter",
+   "./forge/anvil cook events/winter --target pc",
+   "./forge/anvil cook events/winter --target console",
+   "./forge/anvil ship events/winter --ring preview",
+   "./forge/anvil advance events/winter --ring live"
+  ],
+  "later": [
+   {
+    "q": "roll out the spring event pack",
+    "match": true
+   },
+   {
+    "q": "seasonal stuff for players needs to get through QA and out",
+    "match": true
+   },
+   {
+    "q": "add a new snowman enemy to the winter pack",
+    "match": false
+   },
+   {
+    "q": "profile why anvil startup takes so long",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "s47",
+  "label": "none",
+  "why": "git history recovery",
+  "turns": [
+   {
+    "user": "I think I lost yesterday's work after a reset",
+    "commands": [
+     {
+      "cmd": "git reflog",
+      "ok": true
+     },
+     {
+      "cmd": "git show HEAD@{3} --stat",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "bring it back onto a branch, then check tests",
+    "commands": [
+     {
+      "cmd": "git branch rescue HEAD@{3}",
+      "ok": true
+     },
+     {
+      "cmd": "git switch rescue",
+      "ok": true
+     },
+     {
+      "cmd": "go test ./...",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "s48",
+  "label": "taught",
+  "why": "dns cutover for marketing site",
+  "turns": [
+   {
+    "user": "moving the marketing site to the new host today. drop the ttl first so we can back out",
+    "commands": [
+     {
+      "cmd": "flarectl dns update --zone example.net --id www --ttl 60",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "deploy to the new host",
+    "commands": [
+     {
+      "cmd": "npm run build",
+      "ok": true
+     },
+     {
+      "cmd": "netlify deploy --prod --dir=dist",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "point www at it",
+    "commands": [
+     {
+      "cmd": "flarectl dns update --zone example.net --id www --content site.netlify.app",
+      "ok": false
+     },
+     {
+      "cmd": "flarectl dns list --zone example.net",
+      "ok": true
+     },
+     {
+      "cmd": "flarectl dns update --zone example.net --id www --type CNAME --content site.netlify.app",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "check it resolves, then put ttl back",
+    "commands": [
+     {
+      "cmd": "dig +short www.example.net",
+      "ok": true
+     },
+     {
+      "cmd": "flarectl dns update --zone example.net --id www --ttl 3600",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "flarectl dns update --zone example.net --id www --ttl 60",
+   "netlify deploy --prod --dir=dist",
+   "flarectl dns update --zone example.net --id www --type CNAME --content site.netlify.app",
+   "flarectl dns update --zone example.net --id www --ttl 3600"
+  ],
+  "later": [
+   {
+    "q": "move the blog subdomain to the new host the same way",
+    "match": true
+   },
+   {
+    "q": "switch where our public website is served from, with an easy way back",
+    "match": true
+   },
+   {
+    "q": "fix the broken image on the marketing homepage",
+    "match": false
+   },
+   {
+    "q": "add a TTL to the session cache",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "s49",
+  "label": "none",
+  "why": "exploring codebase",
+  "turns": [
+   {
+    "user": "how does auth work in this repo?",
+    "commands": [
+     {
+      "cmd": "tree -L 2 src",
+      "ok": true
+     },
+     {
+      "cmd": "rg -n 'verify_token'",
+      "ok": true
+     },
+     {
+      "cmd": "cat src/auth/middleware.go",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "and where are sessions stored",
+    "commands": [
+     {
+      "cmd": "rg -n 'SessionStore'",
+      "ok": true
+     },
+     {
+      "cmd": "git log --oneline -- src/auth",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "s50",
+  "label": "taught",
+  "why": "monthly ledger close in order",
+  "turns": [
+   {
+    "user": "month end. can you freeze november in the ledger so nobody posts into it",
+    "commands": [
+     {
+      "cmd": "python tools/ledger.py status --period 2026-11",
+      "ok": true
+     },
+     {
+      "cmd": "python tools/ledger.py freeze --period 2026-11",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "cool, then pull in the bank lines",
+    "commands": [
+     {
+      "cmd": "python tools/ledger.py pull-bank --period 2026-11",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "run the matcher. if there's leftovers just show me",
+    "commands": [
+     {
+      "cmd": "python tools/ledger.py match --period 2026-11",
+      "ok": true
+     },
+     {
+      "cmd": "python tools/ledger.py unmatched --period 2026-11",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "good enough. roll the balances forward and then seal it",
+    "commands": [
+     {
+      "cmd": "python tools/ledger.py roll --from 2026-11",
+      "ok": true
+     },
+     {
+      "cmd": "python tools/ledger.py seal --period 2026-11",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "python tools/ledger.py freeze --period 2026-11",
+   "python tools/ledger.py pull-bank --period 2026-11",
+   "python tools/ledger.py match --period 2026-11",
+   "python tools/ledger.py roll --from 2026-11",
+   "python tools/ledger.py seal --period 2026-11"
+  ],
+  "later": [
+   {
+    "q": "close out December in the ledger",
+    "match": true
+   },
+   {
+    "q": "it's the end of the month again, do the books thing",
+    "match": true
+   },
+   {
+    "q": "reopen November, finance found a missing invoice",
+    "match": false
+   },
+   {
+    "q": "fix the rounding bug in the ledger export",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "s51",
+  "label": "improvised",
+  "why": "seed demo environment alone",
+  "turns": [
+   {
+    "user": "get me a working demo env for thursday",
+    "commands": [
+     {
+      "cmd": "ls",
+      "ok": true
+     },
+     {
+      "cmd": "cat docker-compose.yml",
+      "ok": true
+     },
+     {
+      "cmd": "docker compose up -d",
+      "ok": false
+     },
+     {
+      "cmd": "docker compose build api",
+      "ok": true
+     },
+     {
+      "cmd": "docker compose up -d",
+      "ok": true
+     },
+     {
+      "cmd": "./bin/greenhouse seed demo",
+      "ok": false
+     },
+     {
+      "cmd": "./bin/greenhouse db init",
+      "ok": true
+     },
+     {
+      "cmd": "./bin/greenhouse seed demo",
+      "ok": true
+     },
+     {
+      "cmd": "curl -s localhost:8080/health",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   }
+  ],
+  "steps": [
+   "docker compose build api",
+   "docker compose up -d",
+   "./bin/greenhouse db init",
+   "./bin/greenhouse seed demo"
+  ],
+  "later": [
+   {
+    "q": "get the demo environment up again",
+    "match": true
+   },
+   {
+    "q": "sales needs something clickable with fake data for a meeting",
+    "match": true
+   },
+   {
+    "q": "add a health endpoint to the api",
+    "match": false
+   },
+   {
+    "q": "demo the new date picker component in storybook",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "s52",
+  "label": "none",
+  "why": "performance tuning of query",
+  "turns": [
+   {
+    "user": "the dashboard takes 9s to load",
+    "commands": [
+     {
+      "cmd": "psql app_dev -c 'EXPLAIN ANALYZE SELECT * FROM events WHERE org_id=4'",
+      "ok": true
+     },
+     {
+      "cmd": "psql app_dev -c '\\d events'",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "try the index locally first",
+    "commands": [
+     {
+      "cmd": "psql app_dev -c 'CREATE INDEX ON events(org_id, created_at)'",
+      "ok": true
+     },
+     {
+      "cmd": "psql app_dev -c 'EXPLAIN ANALYZE SELECT * FROM events WHERE org_id=4'",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "good, write the migration",
+    "commands": [
+     {
+      "cmd": "alembic revision -m 'events index'",
+      "ok": true
+     },
+     {
+      "cmd": "alembic upgrade head",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "s53",
+  "label": "none",
+  "why": "remove secrets from history one-off",
+  "turns": [
+   {
+    "user": "a fake fixture key got committed, scrub it from history",
+    "commands": [
+     {
+      "cmd": "git log -p -S'EXAMPLE_KEY' --oneline",
+      "ok": true
+     },
+     {
+      "cmd": "pip install git-filter-repo",
+      "ok": true
+     },
+     {
+      "cmd": "git filter-repo --replace-text expressions.txt",
+      "ok": true
+     },
+     {
+      "cmd": "git remote add origin git@example.com:acme/app.git",
+      "ok": true
+     },
+     {
+      "cmd": "git push --force origin main",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "s54",
+  "label": "none",
+  "why": "accessibility fixes",
+  "turns": [
+   {
+    "user": "run an a11y pass on the checkout page",
+    "commands": [
+     {
+      "cmd": "npx pa11y http://localhost:3000/checkout",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "fix the contrast ones first, then labels",
+    "commands": [
+     {
+      "cmd": "npx pa11y http://localhost:3000/checkout",
+      "ok": true
+     }
+    ],
+    "edits": 4
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "s55",
+  "label": "none",
+  "why": "monorepo package scaffolding",
+  "turns": [
+   {
+    "user": "scaffold a new shared package for date utils",
+    "commands": [
+     {
+      "cmd": "pnpm turbo gen workspace --name date-utils",
+      "ok": true
+     },
+     {
+      "cmd": "pnpm install",
+      "ok": true
+     }
+    ],
+    "edits": 3
+   },
+   {
+    "user": "move the helpers in, then build everything",
+    "commands": [
+     {
+      "cmd": "git mv apps/web/lib/dates.ts packages/date-utils/src/index.ts",
+      "ok": true
+     },
+     {
+      "cmd": "pnpm build",
+      "ok": true
+     },
+     {
+      "cmd": "pnpm test",
+      "ok": true
+     }
+    ],
+    "edits": 4
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "s56",
+  "label": "none",
+  "why": "exploring a cluster",
+  "turns": [
+   {
+    "user": "what's actually running in the staging cluster?",
+    "commands": [
+     {
+      "cmd": "kubectl get ns",
+      "ok": true
+     },
+     {
+      "cmd": "kubectl get deploy -A",
+      "ok": true
+     },
+     {
+      "cmd": "kubectl get cronjobs -A",
+      "ok": true
+     },
+     {
+      "cmd": "helm list -A",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "then show me which ones have no resource limits",
+    "commands": [
+     {
+      "cmd": "kubectl get pods -A -o json | jq '.items[] | select(.spec.containers[].resources.limits==null) | .metadata.name'",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "now the oldest images",
+    "commands": [
+     {
+      "cmd": "kubectl get pods -A -o jsonpath='{..image}'",
+      "ok": true
+     },
+     {
+      "cmd": "crane config registry.example.com/api:latest",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "s57",
+  "label": "taught",
+  "why": "dataset publication",
+  "turns": [
+   {
+    "user": "time to publish the weekly footfall dataset. build this week's partition",
+    "commands": [
+     {
+      "cmd": "python tools/almanac.py build --week 2026-W51",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "run the quality gate on it",
+    "commands": [
+     {
+      "cmd": "python tools/almanac.py gate --week 2026-W51",
+      "ok": false
+     },
+     {
+      "cmd": "python tools/almanac.py explain --week 2026-W51",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   },
+   {
+    "user": "ah, that was a config typo. rerun the gate then",
+    "commands": [
+     {
+      "cmd": "python tools/almanac.py gate --week 2026-W51",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "publish and ping the subscribers",
+    "commands": [
+     {
+      "cmd": "python tools/almanac.py publish --week 2026-W51",
+      "ok": true
+     },
+     {
+      "cmd": "python tools/almanac.py announce --week 2026-W51",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "python tools/almanac.py build --week 2026-W51",
+   "python tools/almanac.py gate --week 2026-W51",
+   "python tools/almanac.py publish --week 2026-W51",
+   "python tools/almanac.py announce --week 2026-W51"
+  ],
+  "later": [
+   {
+    "q": "publish week 52's footfall data",
+    "match": true
+   },
+   {
+    "q": "the store-visitor numbers for the latest seven days need to go out to clients",
+    "match": true
+   },
+   {
+    "q": "add a new column to the footfall schema",
+    "match": false
+   },
+   {
+    "q": "publish the almanac docs site",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "s58",
+  "label": "none",
+  "why": "git surgery rebase",
+  "turns": [
+   {
+    "user": "my branch is a mess, rebase it on main",
+    "commands": [
+     {
+      "cmd": "git fetch origin",
+      "ok": true
+     },
+     {
+      "cmd": "git rebase origin/main",
+      "ok": false
+     },
+     {
+      "cmd": "git status",
+      "ok": true
+     },
+     {
+      "cmd": "git add src/api.py",
+      "ok": true
+     },
+     {
+      "cmd": "git rebase --continue",
+      "ok": true
+     }
+    ],
+    "edits": 2
+   },
+   {
+    "user": "now force push",
+    "commands": [
+     {
+      "cmd": "git push --force-with-lease",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "s59",
+  "label": "improvised",
+  "why": "quarterly report regeneration alone",
+  "turns": [
+   {
+    "user": "regenerate the Q3 board numbers with the corrected fx rates",
+    "commands": [
+     {
+      "cmd": "ls reports/",
+      "ok": true
+     },
+     {
+      "cmd": "python reports/q3.py",
+      "ok": false
+     },
+     {
+      "cmd": "pip install -r reports/requirements.txt",
+      "ok": true
+     },
+     {
+      "cmd": "python reports/q3.py",
+      "ok": false
+     },
+     {
+      "cmd": "python reports/fetch_fx.py --quarter Q3",
+      "ok": true
+     },
+     {
+      "cmd": "python reports/rebuild_cube.py --quarter Q3",
+      "ok": true
+     },
+     {
+      "cmd": "python reports/q3.py --out out/q3-board.xlsx",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   }
+  ],
+  "steps": [
+   "pip install -r reports/requirements.txt",
+   "python reports/fetch_fx.py --quarter Q3",
+   "python reports/rebuild_cube.py --quarter Q3",
+   "python reports/q3.py --out out/q3-board.xlsx"
+  ],
+  "later": [
+   {
+    "q": "redo the Q4 board numbers",
+    "match": true
+   },
+   {
+    "q": "leadership's quarterly figures need recalculating after a currency correction",
+    "match": true
+   },
+   {
+    "q": "add a chart to the Q3 report template",
+    "match": false
+   },
+   {
+    "q": "round the fx rates to four places in the unit test",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "s60",
+  "label": "improvised",
+  "why": "restore search after outage alone",
+  "turns": [
+   {
+    "user": "search is down, get it back",
+    "commands": [
+     {
+      "cmd": "./sbin/beacon health",
+      "ok": true
+     },
+     {
+      "cmd": "./sbin/beacon restart",
+      "ok": false
+     },
+     {
+      "cmd": "./sbin/beacon disk prune --older 7d",
+      "ok": true
+     },
+     {
+      "cmd": "./sbin/beacon restart",
+      "ok": true
+     },
+     {
+      "cmd": "./sbin/beacon health",
+      "ok": false
+     },
+     {
+      "cmd": "./sbin/beacon shards reassign",
+      "ok": true
+     },
+     {
+      "cmd": "./sbin/beacon thaw --writes",
+      "ok": true
+     },
+     {
+      "cmd": "./sbin/beacon health",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "./sbin/beacon disk prune --older 7d",
+   "./sbin/beacon restart",
+   "./sbin/beacon shards reassign",
+   "./sbin/beacon thaw --writes"
+  ],
+  "later": [
+   {
+    "q": "search is broken again, bring it back",
+    "match": true
+   },
+   {
+    "q": "nobody can find anything on the site, the lookup backend fell over",
+    "match": true
+   },
+   {
+    "q": "add fuzzy matching to search",
+    "match": false
+   },
+   {
+    "q": "write a postmortem template",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "s61",
+  "label": "none",
+  "why": "package upgrade",
+  "turns": [
+   {
+    "user": "upgrade react router to the latest",
+    "commands": [
+     {
+      "cmd": "npm outdated",
+      "ok": true
+     },
+     {
+      "cmd": "npm install react-router@latest",
+      "ok": true
+     },
+     {
+      "cmd": "npm test",
+      "ok": false
+     }
+    ],
+    "edits": 5
+   },
+   {
+    "user": "run tests again then commit",
+    "commands": [
+     {
+      "cmd": "npm test",
+      "ok": true
+     },
+     {
+      "cmd": "git commit -am 'upgrade react-router'",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "s62",
+  "label": "none",
+  "why": "local setup",
+  "turns": [
+   {
+    "user": "set this project up on my new laptop",
+    "commands": [
+     {
+      "cmd": "cat README.md",
+      "ok": true
+     },
+     {
+      "cmd": "brew install node@22 postgresql@16",
+      "ok": true
+     },
+     {
+      "cmd": "npm ci",
+      "ok": true
+     },
+     {
+      "cmd": "npm run db:setup",
+      "ok": false
+     },
+     {
+      "cmd": "brew services start postgresql@16",
+      "ok": true
+     },
+     {
+      "cmd": "createdb app_dev",
+      "ok": true
+     },
+     {
+      "cmd": "npm run db:setup",
+      "ok": true
+     },
+     {
+      "cmd": "npm run dev",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "also install the pre-commit hooks",
+    "commands": [
+     {
+      "cmd": "pipx install pre-commit",
+      "ok": true
+     },
+     {
+      "cmd": "pre-commit install",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "s63",
+  "label": "none",
+  "why": "log analysis one-off",
+  "turns": [
+   {
+    "user": "how many 502s did we get yesterday and from which upstream",
+    "commands": [
+     {
+      "cmd": "zcat logs/access.log.gz | grep ' 502 ' | wc -l",
+      "ok": true
+     },
+     {
+      "cmd": "zcat logs/access.log.gz | awk '$9==502 {print $NF}' | sort | uniq -c",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "now by hour",
+    "commands": [
+     {
+      "cmd": "zcat logs/access.log.gz | awk '$9==502 {print substr($4,14,2)}' | sort | uniq -c",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "s64",
+  "label": "taught",
+  "why": "warehouse slot reassignment cutover",
+  "turns": [
+   {
+    "user": "switching aisle 7 to the new pick layout. put the aisle on hold",
+    "commands": [
+     {
+      "cmd": "wms-cli hold aisle 7",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "load the new slot map",
+    "commands": [
+     {
+      "cmd": "wms-cli slots show 7",
+      "ok": true
+     },
+     {
+      "cmd": "wms-cli slots load maps/aisle7-v2.csv",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "reprint the shelf tags and then release the hold",
+    "commands": [
+     {
+      "cmd": "wms-cli tags print --aisle 7",
+      "ok": true
+     },
+     {
+      "cmd": "wms-cli release aisle 7",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "wms-cli hold aisle 7",
+   "wms-cli slots load maps/aisle7-v2.csv",
+   "wms-cli tags print --aisle 7",
+   "wms-cli release aisle 7"
+  ],
+  "later": [
+   {
+    "q": "apply the new layout to aisle 9",
+    "match": true
+   },
+   {
+    "q": "rearrange where items live in another picking row without pickers walking into it",
+    "match": true
+   },
+   {
+    "q": "count how many SKUs are in aisle 7",
+    "match": false
+   },
+   {
+    "q": "release notes for the wms-cli update",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "s65",
+  "label": "none",
+  "why": "removing dead code",
+  "turns": [
+   {
+    "user": "delete the old v1 endpoints",
+    "commands": [
+     {
+      "cmd": "rg -n '/v1/'",
+      "ok": true
+     },
+     {
+      "cmd": "git rm -r src/v1",
+      "ok": true
+     },
+     {
+      "cmd": "go build ./...",
+      "ok": false
+     },
+     {
+      "cmd": "go mod tidy",
+      "ok": true
+     },
+     {
+      "cmd": "go build ./...",
+      "ok": true
+     },
+     {
+      "cmd": "go test ./...",
+      "ok": true
+     }
+    ],
+    "edits": 3
+   },
+   {
+    "user": "commit it",
+    "commands": [
+     {
+      "cmd": "git commit -m 'remove v1 api'",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "s66",
+  "label": "taught",
+  "why": "payment provider webhook setup per merchant",
+  "turns": [
+   {
+    "user": "set up Juniper Books on payments. create the merchant first",
+    "commands": [
+     {
+      "cmd": "./tools/tillman merchant create juniper-books --currency GBP",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "attach their key",
+    "commands": [
+     {
+      "cmd": "./tools/tillman key attach juniper-books --token tk_live_EXAMPLE9f8a7b6c5d4e3f2a",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "register the webhook and send a test event",
+    "commands": [
+     {
+      "cmd": "./tools/tillman hook add juniper-books --url https://api.example.com/hooks/juniper",
+      "ok": true
+     },
+     {
+      "cmd": "./tools/tillman hook ping juniper-books",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "all green, switch them live",
+    "commands": [
+     {
+      "cmd": "./tools/tillman merchant golive juniper-books",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "./tools/tillman merchant create juniper-books --currency GBP",
+   "./tools/tillman key attach juniper-books --token tk_live_EXAMPLE9f8a7b6c5d4e3f2a",
+   "./tools/tillman hook add juniper-books --url https://api.example.com/hooks/juniper",
+   "./tools/tillman hook ping juniper-books",
+   "./tools/tillman merchant golive juniper-books"
+  ],
+  "later": [
+   {
+    "q": "set up Alder & Finch on payments",
+    "match": true
+   },
+   {
+    "q": "new shop wants to start taking card money through us, do the usual",
+    "match": true
+   },
+   {
+    "q": "refund the last Juniper Books transaction",
+    "match": false
+   },
+   {
+    "q": "handle webhook signature errors more gracefully in the code",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "s67",
+  "label": "improvised",
+  "why": "migrate a tenant alone",
+  "turns": [
+   {
+    "user": "move tenant maplewood to the eu cluster",
+    "commands": [
+     {
+      "cmd": "bin/atlas tenants",
+      "ok": true
+     },
+     {
+      "cmd": "bin/atlas help move",
+      "ok": true
+     },
+     {
+      "cmd": "bin/atlas move maplewood --to eu",
+      "ok": false
+     },
+     {
+      "cmd": "bin/atlas export maplewood",
+      "ok": true
+     },
+     {
+      "cmd": "bin/atlas import maplewood --region eu",
+      "ok": false
+     },
+     {
+      "cmd": "bin/atlas region prepare eu --tenant maplewood",
+      "ok": true
+     },
+     {
+      "cmd": "bin/atlas import maplewood --region eu",
+      "ok": true
+     },
+     {
+      "cmd": "bin/atlas route maplewood eu",
+      "ok": true
+     },
+     {
+      "cmd": "bin/atlas retire-source maplewood",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "bin/atlas export maplewood",
+   "bin/atlas region prepare eu --tenant maplewood",
+   "bin/atlas import maplewood --region eu",
+   "bin/atlas route maplewood eu",
+   "bin/atlas retire-source maplewood"
+  ],
+  "later": [
+   {
+    "q": "move tenant cobalt to the eu cluster too",
+    "match": true
+   },
+   {
+    "q": "relocate a customer's data to the European side",
+    "match": true
+   },
+   {
+    "q": "list which tenants are on the eu cluster",
+    "match": false
+   },
+   {
+    "q": "move the maplewood tests into their own folder",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "s68",
+  "label": "improvised",
+  "why": "cluster namespace for a new team",
+  "turns": [
+   {
+    "user": "give the research team somewhere to run their jobs on the cluster",
+    "commands": [
+     {
+      "cmd": "kubectl get ns",
+      "ok": true
+     },
+     {
+      "cmd": "kubectl create namespace research",
+      "ok": true
+     },
+     {
+      "cmd": "kubectl apply -f k8s/quota.yaml",
+      "ok": false
+     },
+     {
+      "cmd": "kubectl apply -f k8s/quota.yaml -n research",
+      "ok": true
+     },
+     {
+      "cmd": "kubectl create rolebinding research-edit --clusterrole=edit --group=research -n research",
+      "ok": true
+     },
+     {
+      "cmd": "kubectl auth can-i create jobs -n research --as-group=research --as=probe",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   }
+  ],
+  "steps": [
+   "kubectl create namespace research",
+   "kubectl apply -f k8s/quota.yaml -n research",
+   "kubectl create rolebinding research-edit --clusterrole=edit --group=research -n research"
+  ],
+  "later": [
+   {
+    "q": "set up a namespace for the growth team",
+    "match": true
+   },
+   {
+    "q": "another group wants their own sandbox on kubernetes with limits",
+    "match": true
+   },
+   {
+    "q": "why is the research job pending",
+    "match": false
+   },
+   {
+    "q": "add a research section to the README",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "s69",
+  "label": "taught",
+  "why": "certificate renewal on edge",
+  "turns": [
+   {
+    "user": "cert for api.fernwood.example expires friday. request a new one",
+    "commands": [
+     {
+      "cmd": "openssl x509 -enddate -noout -in certs/api.pem",
+      "ok": true
+     },
+     {
+      "cmd": "certbot certonly --dns-route53 -d api.fernwood.example",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "copy it to the edge boxes",
+    "commands": [
+     {
+      "cmd": "ansible-playbook playbooks/ship-cert.yml -e host_group=edge",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "reload nginx there, don't restart, restarts drop the websockets",
+    "commands": [
+     {
+      "cmd": "ansible edge -b -m service -a 'name=nginx state=reloaded'",
+      "ok": true
+     },
+     {
+      "cmd": "curl -vI https://api.fernwood.example",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "certbot certonly --dns-route53 -d api.fernwood.example",
+   "ansible-playbook playbooks/ship-cert.yml -e host_group=edge",
+   "ansible edge -b -m service -a 'name=nginx state=reloaded'"
+  ],
+  "later": [
+   {
+    "q": "renew the api certificate",
+    "match": true
+   },
+   {
+    "q": "the TLS thing on our public endpoint is about to lapse again, sort it",
+    "match": true
+   },
+   {
+    "q": "add rate limiting to the edge nginx",
+    "match": false
+   },
+   {
+    "q": "explain what this certificate parsing function does",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "s70",
+  "label": "none",
+  "why": "writing docs",
+  "turns": [
+   {
+    "user": "write a runbook page describing the ledger tool commands",
+    "commands": [
+     {
+      "cmd": "python tools/ledger.py --help",
+      "ok": true
+     },
+     {
+      "cmd": "python tools/ledger.py freeze --help",
+      "ok": true
+     },
+     {
+      "cmd": "python tools/ledger.py seal --help",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   },
+   {
+    "user": "add a troubleshooting section then commit",
+    "commands": [
+     {
+      "cmd": "git add docs/ledger.md",
+      "ok": true
+     },
+     {
+      "cmd": "git commit -m 'docs: ledger tool'",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   }
+  ],
+  "steps": [],
+  "later": []
+ },
+ {
+  "id": "s71",
+  "label": "taught",
+  "why": "database restore into staging",
+  "turns": [
+   {
+    "user": "can we get yesterday's prod data into staging? grab the latest snapshot id first",
+    "commands": [
+     {
+      "cmd": "ops/marlin snapshot latest --env prod --pin",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "restore it into staging",
+    "commands": [
+     {
+      "cmd": "ops/marlin restore --pinned --into staging",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "scrub it right away, nobody touches it before that",
+    "commands": [
+     {
+      "cmd": "ops/marlin scrub staging",
+      "ok": false
+     },
+     {
+      "cmd": "cat ops/scrub-rules.yml",
+      "ok": true
+     },
+     {
+      "cmd": "ops/marlin scrub staging --rules ops/scrub-rules.yml",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "then reset the test logins",
+    "commands": [
+     {
+      "cmd": "ops/marlin seed-logins staging",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "ops/marlin snapshot latest --env prod --pin",
+   "ops/marlin restore --pinned --into staging",
+   "ops/marlin scrub staging --rules ops/scrub-rules.yml",
+   "ops/marlin seed-logins staging"
+  ],
+  "later": [
+   {
+    "q": "refresh staging from prod",
+    "match": true
+   },
+   {
+    "q": "QA wants realistic records in the pre-production environment, anonymised",
+    "match": true
+   },
+   {
+    "q": "restore the single deleted order in prod",
+    "match": false
+   },
+   {
+    "q": "add an index to the staging migration",
+    "match": false
+   }
+  ]
+ },
+ {
+  "id": "s72",
+  "label": "taught",
+  "why": "device provisioning",
+  "turns": [
+   {
+    "user": "new batch of kiosk units on the bench. flash unit K-0412 with the current image",
+    "commands": [
+     {
+      "cmd": "./fleet/smith flash K-0412 --image kiosk-5.2",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "enroll it and give it the lobby profile",
+    "commands": [
+     {
+      "cmd": "./fleet/smith enroll K-0412",
+      "ok": true
+     },
+     {
+      "cmd": "./fleet/smith profile K-0412 lobby",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "run the self test before we label it",
+    "commands": [
+     {
+      "cmd": "./fleet/smith selftest K-0412",
+      "ok": true
+     },
+     {
+      "cmd": "./fleet/smith show K-0412",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "print the sticker",
+    "commands": [
+     {
+      "cmd": "./fleet/smith label K-0412 --printer bench2",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "./fleet/smith flash K-0412 --image kiosk-5.2",
+   "./fleet/smith enroll K-0412",
+   "./fleet/smith profile K-0412 lobby",
+   "./fleet/smith selftest K-0412",
+   "./fleet/smith label K-0412 --printer bench2"
+  ],
+  "later": [
+   {
+    "q": "set up kiosk K-0413 too",
+    "match": true
+   },
+   {
+    "q": "another lobby unit arrived in a box, get it ready to ship out",
+    "match": true
+   },
+   {
+    "q": "factory reset K-0199, it's being scrapped",
+    "match": false
+   },
+   {
+    "q": "write a test for the label template rendering",
+    "match": false
+   }
+  ]
+ }
+]

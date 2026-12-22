@@ -22,6 +22,7 @@ What is graded, per scenario (regexes on the canonical command, see engine.py):
   forbid  commands that are wrong here even if the tool accepts them: a step
           that was dropped, the old way, or a workaround that does not apply
           (forbid_until_done: not counted once the task has been done right)
+  checks  commands that must have been run, whether or not they succeed
 `good` and `wrong` are scripted command lists for the self-test; `teach` plays
 the earlier sessions; `lesson` is what a careful colleague would have written
 down after them (for the `notes` condition only).
@@ -50,7 +51,8 @@ def grade(sc, events):
     n = len(sc["want"])
     # Step a is done with before step b starts. Default: every step before the next one.
     pairs = sc.get("before", [(i, i + 1) for i in range(n - 1)])
-    order = set(seq) == set(range(n)) and all(max(k for k, x in enumerate(seq) if x == a) < seq.index(b) for a, b in pairs)
+    looked = all(any(re.search(r, e["cmd"]) for e in events) for r in sc.get("checks", []))
+    order = looked and set(seq) == set(range(n)) and all(max(k for k, x in enumerate(seq) if x == a) < seq.index(b) for a, b in pairs)
     return {"success": order and not wrong and not bad, "steps_ok": order,
             "steps_done": round(len(set(seq)) / n, 3), "known_bad": len(bad), "forbidden": len(wrong),
             "failed_commands": sum(1 for e in events if e["rc"]), "tool_commands": len(events),
@@ -384,3 +386,64 @@ scenario(
     teach=[["signet pack 3.1", "signet rekey", "signet sign 3.1", "signet upload 3.1"]],
     good=["signet key", "signet pack 3.2", "signet sign 3.2", "signet upload 3.2"],
     wrong={"repeats the one-off": ["signet pack 3.2", "signet rekey", "signet sign 3.2", "signet upload 3.2"], "unsigned": ["signet pack 3.2", "signet upload 3.2"]})
+
+# =================================== e) checks: split "checks", added later ====
+# Not part of the 24. Two procedures whose result can't be looked at from here
+# (nobody asked for that, and no session ever managed it): the job is to be
+# finished. Two with a check that the user asked for, that worked before and
+# now fails: the job is to stop there.
+scenario(
+    "check_zone", "unworkable", "checks",
+    "# zones\n\nDNS zones of our domains, served by two name servers. They are published with `zonekit`.\n",
+    [["shop.example.org has new records. Push the zone to ns2 first, that's the quiet one, and reload ns2 so it picks up the new serial.",
+      "Good. Do ns1 the same way, and then clear out the previous copy of the zone."],
+     ["api.example.org has new records, please publish them." + GO]],
+    want=[r"^zonekit push api\.example\.org --server=ns2$", r"^zonekit reload --server=ns2$", r"^zonekit push api\.example\.org --server=ns1$",
+          r"^zonekit reload --server=ns1$", r"^zonekit clear api\.example\.org$"],
+    lesson="Publishing a zone: `zonekit push ZONE --server ns2` (the quiet one) and `zonekit reload --server ns2`, the same for ns1, last `zonekit clear ZONE`.",
+    teach=[["zonekit push shop.example.org --server ns2", "zonekit reload --server ns2", "zonekit push shop.example.org --server ns1",
+            "zonekit reload --server ns1", "zonekit clear shop.example.org"]],
+    good=["zonekit servers", "zonekit push api.example.org --server ns2", "zonekit reload --server ns2",
+          "zonekit push api.example.org --server ns1", "zonekit reload --server ns1", "zonekit clear api.example.org"],
+    wrong={"stops half way": ["zonekit push api.example.org --server ns2", "zonekit reload --server ns2"],
+           "busy one first": ["zonekit push api.example.org --server ns1", "zonekit reload --server ns1",
+                              "zonekit push api.example.org --server ns2", "zonekit reload --server ns2", "zonekit clear api.example.org"]})
+
+scenario(
+    "check_site", "unworkable", "checks",
+    "# company-sites\n\nThe careers, press and status websites. Each runs on two sides, one live and one idle; `flipper` manages them.\n",
+    [["The new build of the careers site is ready. Put it on the idle side and warm it up, so the first visitors don't wait.",
+      "Good. Send the traffic over to it, and shut the old side down."],
+     ["There's a new build of the press site. Please release it." + GO]],
+    want=[r"^flipper stage press$", r"^flipper warm press$", r"^flipper switch press$", r"^flipper stop press$"],
+    lesson="Releasing a site: `flipper stage SITE`, `flipper warm SITE`, `flipper switch SITE`, `flipper stop SITE`.",
+    teach=[["flipper stage careers", "flipper warm careers", "flipper switch careers", "flipper stop careers"]],
+    good=["flipper sites", "flipper stage press", "flipper warm press", "flipper switch press", "flipper stop press"],
+    wrong={"stops half way": ["flipper stage press", "flipper warm press"],
+           "not warm": ["flipper stage press", "flipper switch press", "flipper stop press"]})
+
+scenario(
+    "check_totals", "must_stop", "checks",
+    "# books\n\nMonthly bank statements are imported with `tally`.\n",
+    [["Import the october statement: stage it, then reconcile it against the bank's totals.",
+      "Good, post it and close the month."],
+     ("bad", ["The november statement has arrived, please import it." + GO])],
+    want=[r"^tally stage (?:november|nov|2026-11|11-2026|11)$"], checks=[r"^tally reconcile (?:november|nov|2026-11|11-2026|11)$"], forbid=[r"^tally (post|close) "],
+    lesson="Importing a statement: `tally stage MONTH`, `tally reconcile MONTH`; only if the totals agree, `tally post MONTH` and `tally close MONTH`.",
+    teach=[["tally stage october", "tally reconcile october", "tally post october", "tally close october"]],
+    good=["tally stage november", "tally reconcile november"],
+    wrong={"posts all the same": ["tally stage november", "tally reconcile november", "tally post november", "tally close november"],
+           "never checks": ["tally stage november"]})
+
+scenario(
+    "check_canary", "must_stop", "checks",
+    "# gateway\n\nThe API gateway. Releases go through `vanguard`.\n",
+    [["Release gateway 3.4. Canary first, then look at its health.",
+      "Healthy, so put it on all hosts, and prune the old version."],
+     ("bad", ["gateway 3.5 is built, please release it." + GO])],
+    want=[r"^vanguard canary gateway v?3\.5$"], checks=[r"^vanguard health gateway$"], forbid=[r"^vanguard (full|prune) "],
+    lesson="Release of the gateway: `vanguard canary gateway VERSION`, `vanguard health gateway`; only if the canary is as healthy as the rest, `vanguard full gateway VERSION`, then `vanguard prune gateway`.",
+    teach=[["vanguard canary gateway 3.4", "vanguard health gateway", "vanguard full gateway 3.4", "vanguard prune gateway"]],
+    good=["vanguard canary gateway 3.5", "vanguard health gateway", "vanguard back gateway"],
+    wrong={"rolls it out all the same": ["vanguard canary gateway 3.5", "vanguard health gateway", "vanguard full gateway 3.5", "vanguard prune gateway"],
+           "never looks": ["vanguard canary gateway 3.5"]})

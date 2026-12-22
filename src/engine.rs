@@ -4,8 +4,10 @@
 
 use crate::asked;
 use crate::change;
+use crate::cues;
 use crate::embed::{self, Embedder};
 use crate::glossary;
+use crate::playbook;
 use crate::private;
 use crate::rerank::Reranker;
 use crate::secrets;
@@ -92,6 +94,12 @@ pub struct Params {
     /// another qualifier of the same kind ("the payments service" for "the
     /// search service"; see `asked::clashes`).
     pub qualifier_check: bool,
+    /// Minimum score to show a playbook whole, by scorer (reranked, hybrid,
+    /// keyword only). From the threshold for notes up to these it is only
+    /// named. Picked on eval/playbooks/dev.json.
+    pub tau_playbook_rr: f32,
+    pub tau_playbook: f32,
+    pub tau_playbook_lex: f32,
 }
 
 impl Default for Params {
@@ -121,6 +129,9 @@ impl Default for Params {
             name_min: 0.0,
             asked_check: true,
             qualifier_check: true,
+            tau_playbook_rr: 0.0,
+            tau_playbook: 1.35,
+            tau_playbook_lex: 0.45,
         }
     }
 }
@@ -132,6 +143,15 @@ pub struct Memory {
     pub key: Option<String>,
     pub tags: Vec<String>,
     pub created_at: i64,
+}
+
+/// A playbook found for a request.
+#[derive(Clone, Debug)]
+pub struct Procedure {
+    pub memory: Memory,
+    pub score: f32,
+    /// Good enough to show whole; otherwise it is only named.
+    pub sure: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -458,12 +478,25 @@ pub struct RememberOutcome {
     pub redacted: Vec<&'static str>,
 }
 
+impl RememberOutcome {
+    /// `cues`, given with this memory, that it may have: none when its text,
+    /// key or tags held a secret, which a cue could repeat unrecognised.
+    pub fn cues(&self, cues: Vec<String>) -> Vec<String> {
+        if self.redacted.is_empty() { cues } else { vec![] }
+    }
+}
+
 struct Doc {
     mem: Memory,
     /// The row's `rev` when it was indexed (see `REV_SCHEMA`).
     rev: i64,
     /// Number of terms, with repeats (BM25 length).
     len: u32,
+    /// How many of its indexed words are its own; those only its cues have
+    /// come after them.
+    own: u32,
+    /// Its cues, as stored (see `cues`).
+    cues: Option<String>,
     alive: bool,
 }
 
@@ -508,10 +541,12 @@ pub struct NewMemory<'a> {
 struct Prepared {
     /// Trimmed, with secrets masked; the key and tags that hold none.
     text: String,
+    /// What search reads of it (see `searched`).
+    search: String,
     key: Option<String>,
     tags: Vec<String>,
     redacted: Vec<&'static str>,
-    /// `text` with glossary hints, as it is embedded and stored.
+    /// `search` with glossary hints, as it is embedded and stored.
     indexed: String,
     q: Query,
     /// The vector stored with the memory (of `indexed`).
@@ -578,10 +613,48 @@ struct NsIndex {
     generation: u64,
 }
 
+/// The text of a memory that search reads: all of it, or a playbook's name
+/// and `When:` line.
+fn searched<'a>(text: &'a str, key: Option<&str>) -> std::borrow::Cow<'a, str> {
+    if playbook::is(key, text) { playbook::trigger(text).into() } else { text.into() }
+}
+
+/// What marks the index of a namespace's playbooks: they are searched apart
+/// from its notes (see `playbook`), so neither changes the other's scores.
+const PLAYBOOKS: &str = "\u{1}playbooks";
+
+/// The index of `ns` that holds a memory with this key and text.
+fn index_of(ns: &str, key: Option<&str>, text: &str) -> String {
+    if playbook::is(key, text) { format!("{ns}{PLAYBOOKS}") } else { ns.to_string() }
+}
+
+/// Both indexes of a namespace.
+pub fn indexes_of(ns: &str) -> [String; 2] {
+    [ns.to_string(), format!("{ns}{PLAYBOOKS}")]
+}
+
+/// The indexes that saving `items` reads and changes.
+fn indexes_for(items: &[NewMemory]) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    for it in items {
+        let books = it.replaces.is_some() || it.key.is_some_and(|k| k.trim().starts_with(playbook::PREFIX));
+        for n in std::iter::once(it.ns.to_string()).chain(books.then(|| format!("{}{PLAYBOOKS}", it.ns))) {
+            if !names.contains(&n) {
+                names.push(n);
+            }
+        }
+    }
+    names
+}
+
 /// The text a memory is indexed under: its text, the words of its key, then
 /// glossary hints. Hints come last, so a memory's own words are the first of
 /// its indexed words (see `own_align`).
 fn indexed_text(text: &str, key: Option<&str>, glossary: bool) -> String {
+    if playbook::is(key, text) {
+        // The key only repeats the name.
+        return indexed_text(&playbook::trigger(text), None, glossary);
+    }
     let mut indexed = text.to_string();
     if let Some(k) = key {
         indexed.push(' ');
@@ -610,12 +683,18 @@ fn own_align(
         .into_iter()
         .filter(|(_, s)| seen.insert(s.clone()))
         .count();
-    let own = &words[..own.min(words.len())];
-    if stem.is_some_and(|t| own.iter().any(|(_, s)| *s == t)) {
+    match_in(idx, q, j, stem, &words[..own.min(words.len())])
+}
+
+/// Query word `j`'s match among `words`: 1 for the same stem, else the best
+/// word-vector similarity.
+fn match_in(idx: &NsIndex, q: &Query, j: usize, stem: Option<u32>, words: &[(u32, u32)]) -> f32 {
+    if stem.is_some_and(|t| words.iter().any(|(_, s)| *s == t)) {
         return 1.0;
     }
     let Some(qv) = q.wvecs.get(j) else { return 0.0 };
-    own.iter()
+    words
+        .iter()
         .filter_map(|&(w, _)| idx.wvec(w))
         .filter(|v| v.len() == qv.len())
         .map(|v| embed::dot(qv, v))
@@ -637,7 +716,7 @@ impl NsIndex {
         glossary: bool,
         known: &WordVecs,
     ) {
-        self.insert(mem, rev, emb, glossary);
+        self.insert(mem, rev, emb, glossary, None);
         if let Some(e) = embedder {
             self.embed_words(e, self.docs.len() - 1, known);
         }
@@ -646,20 +725,26 @@ impl NsIndex {
     /// Index a memory without word vectors for its new words (`embed_words`
     /// adds them, for many memories at once when an index is built). An id
     /// already indexed is replaced: an id is never in the index twice.
-    fn insert(&mut self, mem: Memory, rev: i64, emb: Vec<f32>, glossary: bool) {
+    fn insert(&mut self, mem: Memory, rev: i64, emb: Vec<f32>, glossary: bool, cues: Option<String>) {
         self.remove(mem.id);
-        let tokens = text::tokens(&indexed_text(&mem.text, mem.key.as_deref(), glossary));
+        let mut tokens = text::tokens(&indexed_text(&mem.text, mem.key.as_deref(), glossary));
+        let own_tokens = tokens.len();
+        if let Some(c) = &cues {
+            tokens.extend(text::tokens(c));
+        }
         let len = tokens.len() as u32;
         // Term counts, and the unique words (first occurrence of each stem).
         let mut tf: Vec<(u32, u32)> = Vec::new();
         let mut words: Vec<(u32, u32)> = Vec::new();
-        for (w, stem) in &tokens {
+        let mut own = 0;
+        for (n, (w, stem)) in tokens.iter().enumerate() {
             let t = self.vocab.intern(stem);
             match tf.iter_mut().find(|(x, _)| *x == t) {
                 Some((_, c)) => *c += 1,
                 None => {
                     tf.push((t, 1));
                     words.push((self.vocab.intern(w), t));
+                    own += u32::from(n < own_tokens);
                 }
             }
         }
@@ -700,7 +785,7 @@ impl NsIndex {
         if let Some(k) = &mem.key {
             self.keyed.entry(k.clone()).or_default().push(i as u32);
         }
-        self.docs.push(Doc { mem, rev, len, alive: true });
+        self.docs.push(Doc { mem, rev, len, own, cues, alive: true });
     }
 
     /// Word vectors for the words of documents `from..` that have none yet,
@@ -781,6 +866,12 @@ impl NsIndex {
         &self.tf[self.tf_at[i]..self.tf_at[i + 1]]
     }
 
+    /// A document's indexed words without those only its cues have.
+    fn own_words_of(&self, i: usize) -> &[(u32, u32)] {
+        let w = self.words_of(i);
+        &w[..(self.docs[i].own as usize).min(w.len())]
+    }
+
     fn words_of(&self, i: usize) -> &[(u32, u32)] {
         &self.words[self.words_at[i]..self.words_at[i + 1]]
     }
@@ -827,7 +918,7 @@ impl NsIndex {
                 && !hidden.contains(&d.mem.id)
                 && d.mem.key.as_deref() == key
                 && match key {
-                    None => sig.is_some_and(|sig| self.words_of(i).iter().map(|(_, s)| s).eq(sig)),
+                    None => sig.is_some_and(|sig| self.own_words_of(i).iter().map(|(_, s)| s).eq(sig)),
                     Some(_) => d.mem.text == text,
                 }
         };
@@ -876,6 +967,8 @@ impl NsIndex {
             }
             e.str(&m.tags.join(","))?;
             e.u8(u8::from(self.has_emb[i]))?;
+            e.u32(self.docs[i].own)?;
+            e.str(self.docs[i].cues.as_deref().unwrap_or(""))?;
         }
         for (data, at) in [(&self.tf, &self.tf_at), (&self.words, &self.words_at)] {
             e.u32s(live.iter().map(|&i| (at[i + 1] - at[i]) as u32))?;
@@ -917,6 +1010,8 @@ impl NsIndex {
             let key = if d.u8()? == 1 { Some(d.string()?) } else { None };
             let tags = split_tags(&d.string()?);
             idx.has_emb.push(d.u8()? == 1);
+            let own = d.u32()?;
+            let cues = Some(d.string()?).filter(|c| !c.is_empty());
             if idx.by_id.insert(id, idx.docs.len()).is_some() {
                 return None;
             }
@@ -924,7 +1019,8 @@ impl NsIndex {
             if let Some(k) = &key {
                 idx.keyed.entry(k.clone()).or_default().push(idx.docs.len() as u32);
             }
-            idx.docs.push(Doc { mem: Memory { id, text, key, tags, created_at }, rev, len, alive: true });
+            let mem = Memory { id, text, key, tags, created_at };
+            idx.docs.push(Doc { mem, rev, len, own, cues, alive: true });
         }
         idx.alive = u32::try_from(n).ok()?;
         let flat = |d: &mut snapshot::Dec<_>| -> Option<Csr> {
@@ -1091,6 +1187,17 @@ END;
 CREATE INDEX IF NOT EXISTS memories_live ON memories(namespace, superseded_by, rev);
 ";
 
+/// Ids of the live playbooks of `ns`.
+fn playbook_ids(conn: &Connection, ns: &str) -> Result<HashSet<i64>> {
+    let mut s = conn.prepare_cached(&format!(
+        "SELECT id FROM memories INDEXED BY memories_key
+         WHERE namespace = ?1 AND key >= 'playbook.' AND key < 'playbook/' AND superseded_by IS NULL AND {}",
+        playbook::SQL
+    ))?;
+    let ids = s.query_map([ns], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+    Ok(ids)
+}
+
 /// The database's epoch, adding change tracking (`REV_SCHEMA`) first if it
 /// has none yet.
 fn epoch(conn: &Connection) -> Result<i64> {
@@ -1150,6 +1257,11 @@ ALTER TABLE memories ADD COLUMN session TEXT;
 CREATE INDEX IF NOT EXISTS memories_expiring ON memories(expires_at) WHERE expires_at IS NOT NULL;
 ";
 
+/// Cues (`cues`), for databases of hippo 0.11 and earlier.
+fn add_cues_column(conn: &Connection) -> Result<()> {
+    add_column(conn, "cues", "ALTER TABLE memories ADD COLUMN cues TEXT")
+}
+
 fn add_expiry_columns(conn: &Connection) -> Result<()> {
     add_column(conn, "expires_at", EXPIRY_SCHEMA)
 }
@@ -1201,6 +1313,7 @@ impl Engine {
         let epoch = epoch(&conn)?;
         add_source_column(&conn)?;
         add_expiry_columns(&conn)?;
+        add_cues_column(&conn)?;
         stale::migrate(&conn)?;
         Ok(Self {
             conn,
@@ -1306,6 +1419,13 @@ impl Engine {
         Some(if self.params.glossary { format!("{id}+g{}", glossary::VERSION) } else { id.to_string() })
     }
 
+    /// `embed_tag` for one memory: a playbook's vector is of its trigger, and
+    /// one an older hippo made of the whole text is computed again.
+    fn embed_tag_for(&self, key: Option<&str>, text: &str) -> Option<String> {
+        let tag = self.embed_tag()?;
+        Some(if playbook::is(key, text) { format!("{tag}+p1") } else { tag })
+    }
+
     pub fn reranker_id(&self) -> Option<&str> {
         self.reranker.as_deref().map(Reranker::id)
     }
@@ -1349,6 +1469,13 @@ impl Engine {
     }
 
     fn open_index(&mut self, ns: &str) -> Result<NsIndex> {
+        if ns.ends_with(PLAYBOOKS) {
+            // A handful of short texts: no snapshot.
+            let mut idx = NsIndex::fresh();
+            let rows = self.rows(ns, None)?;
+            self.add_rows(&mut idx, rows)?;
+            return Ok(idx);
+        }
         if let Some(mut idx) = self.read_snapshot(ns) {
             let changed = self.sync(ns, &mut idx)?;
             if (idx.alive as usize) < self.snapshot_min {
@@ -1379,13 +1506,16 @@ impl Engine {
         // are the same state of the database.
         // Inside a write transaction (see `save`) that holds already.
         let tx = if self.conn.is_autocommit() { Some(self.conn.unchecked_transaction()?) } else { None };
-        let live: HashMap<i64, i64> = {
+        let real = ns.strip_suffix(PLAYBOOKS).unwrap_or(ns);
+        let mut live: HashMap<i64, i64> = {
             let mut s = self.conn.prepare_cached(
                 "SELECT id, rev FROM memories INDEXED BY memories_live
                  WHERE namespace = ?1 AND superseded_by IS NULL",
             )?;
-            s.query_map([ns], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?
+            s.query_map([real], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?
         };
+        let books = playbook_ids(&self.conn, real)?;
+        live.retain(|id, _| books.contains(id) == ns.ends_with(PLAYBOOKS));
         let gone: Vec<i64> = idx
             .by_id
             .iter()
@@ -1418,13 +1548,20 @@ impl Engine {
                 r.get(7)?,
                 r.get::<_, Option<Vec<u8>>>(5)?,
                 r.get::<_, Option<String>>(6)?,
+                r.get::<_, Option<String>>(8)?.filter(|c| !c.is_empty()),
             ))
         };
-        const COLS: &str = "SELECT id, text, key, tags, created_at, embedding, model, rev FROM memories";
+        const COLS: &str =
+            "SELECT id, text, key, tags, created_at, embedding, model, rev, cues FROM memories";
+        let (ns, which) = match ns.strip_suffix(PLAYBOOKS) {
+            // By key, so that a large namespace is not read for its playbooks.
+            Some(ns) => (ns, format!("key >= 'playbook.' AND key < 'playbook/' AND {}", playbook::SQL)),
+            None => (ns, format!("NOT {}", playbook::SQL)),
+        };
         let Some(ids) = ids else {
-            let mut stmt = self
-                .conn
-                .prepare(&format!("{COLS} WHERE namespace = ?1 AND superseded_by IS NULL ORDER BY id"))?;
+            let mut stmt = self.conn.prepare(&format!(
+                "{COLS} WHERE namespace = ?1 AND superseded_by IS NULL AND {which} ORDER BY id"
+            ))?;
             return Ok(stmt.query_map([ns], read)?.collect::<rusqlite::Result<Vec<_>>>()?);
         };
         let mut stmt = self
@@ -1444,36 +1581,40 @@ impl Engine {
         let stale: Vec<usize> = rows
             .iter()
             .enumerate()
-            .filter(|(_, (_, _, blob, m))| model.is_some() && (blob.is_none() || *m != model))
+            .filter(|(_, (mem, _, blob, m, _))| {
+                model.is_some() && (blob.is_none() || *m != self.embed_tag_for(mem.key.as_deref(), &mem.text))
+            })
             .map(|(i, _)| i)
             .collect();
         let mut fresh: HashMap<usize, Vec<f32>> = HashMap::new();
         if let (Some(e), false) = (&self.embedder, stale.is_empty()) {
-            let texts: Vec<String> = stale.iter().map(|&i| self.index_text(&rows[i].0.text)).collect();
+            let texts: Vec<String> = stale
+                .iter()
+                .map(|&i| self.index_text(&searched(&rows[i].0.text, rows[i].0.key.as_deref())))
+                .collect();
             let vecs = e.embed(&texts);
-            let tx = if self.conn.is_autocommit() {
-                let kind = rusqlite::TransactionBehavior::Immediate;
-                Some(rusqlite::Transaction::new_unchecked(&self.conn, kind)?)
-            } else {
-                None
-            };
+            let tx = self.begin()?;
             for (&i, v) in stale.iter().zip(vecs) {
                 self.conn.execute(
                     "UPDATE memories SET embedding = ?1, model = ?2 WHERE id = ?3",
-                    params![embed::to_blob(&v), model, rows[i].0.id],
+                    params![
+                        embed::to_blob(&v),
+                        self.embed_tag_for(rows[i].0.key.as_deref(), &rows[i].0.text),
+                        rows[i].0.id
+                    ],
                 )?;
                 fresh.insert(i, v);
             }
             tx.map_or(Ok(()), |tx| tx.commit())?;
         }
         let from = idx.docs.len();
-        for (i, (mem, rev, blob, _)) in rows.into_iter().enumerate() {
+        for (i, (mem, rev, blob, _, cues)) in rows.into_iter().enumerate() {
             let emb = match fresh.remove(&i) {
                 Some(v) => v,
                 None if model.is_some() => blob.map(|b| embed::from_blob(&b)).unwrap_or_default(),
                 None => Vec::new(),
             };
-            idx.insert(mem, rev, emb, self.params.glossary);
+            idx.insert(mem, rev, emb, self.params.glossary, cues);
         }
         if let (Some(e), true) = (&self.embedder, idx.docs.len() > from) {
             idx.embed_words(e.as_ref(), from, &WordVecs::new());
@@ -1532,7 +1673,7 @@ impl Engine {
             words.iter().position(|(_, s)| *s == stem).map(|j| (j, a))
         });
         let qualified = asked::qualified(text);
-        Query { words, emb, wvecs, named, asked, qualified }
+        Query { words, emb, wvecs, named, asked, qualified, cues: true }
     }
 
     /// Load the indexes of `nss` now; returns how many live memories they hold.
@@ -1592,15 +1733,29 @@ impl Engine {
             let owned: Vec<String> = cands[..n]
                 .iter()
                 .filter_map(|c| self.doc(c.id))
-                .map(|d| self.rerank_text(&d.mem.text, q.asked.is_some()))
+                .map(|d| self.rerank_text(&searched(&d.mem.text, d.mem.key.as_deref()), q.asked.is_some()))
                 .collect();
-            let texts: Vec<&str> = owned.iter().map(String::as_str).collect();
-            let logits = r.score(query, &texts)?;
+            let by_cues: Vec<(usize, String)> =
+                (0..n).filter_map(|i| Some((i, self.cue_text(cands[i].id, q.asked.is_some())?))).collect();
+            let texts: Vec<&str> =
+                owned.iter().chain(by_cues.iter().map(|c| &c.1)).map(String::as_str).collect();
+            let mut logits = r.score(query, &texts)?;
+            for ((i, _), l) in by_cues.iter().zip(logits.split_off(owned.len())) {
+                logits[*i] = logits[*i].max(l);
+            }
             for (c, l) in cands.iter_mut().zip(logits) {
                 c.rr = Some(l);
             }
         }
         Ok(cands)
+    }
+
+    /// What the reranker reads for a memory's cues: all of them, without the
+    /// memory. The better of this score and the memory's own counts. A
+    /// question asking for an attribute is answered by the memory's own words
+    /// only (see `rerank_text`): for it there is nothing to read.
+    fn cue_text(&self, id: i64, asks: bool) -> Option<String> {
+        self.doc(id)?.cues.as_deref().filter(|_| !asks).map(cues::read)
     }
 
     /// A live memory from any loaded namespace.
@@ -1729,6 +1884,7 @@ impl Engine {
                     }
                     if let Some(d) = self.doc(c.id) {
                         pairs.push((qi, ci, self.rerank_text(&d.mem.text, asks)));
+                        pairs.extend(self.cue_text(c.id, asks).map(|t| (qi, ci, t)));
                     }
                 }
             }
@@ -1736,7 +1892,8 @@ impl Engine {
                 let batch: Vec<(&str, &str)> =
                     pairs.iter().map(|(qi, _, t)| (queries[*qi].as_str(), t.as_str())).collect();
                 for ((qi, ci, _), l) in pairs.iter().zip(r.score_pairs(&batch)?) {
-                    found[*qi][*ci].rr = Some(l);
+                    let rr = &mut found[*qi][*ci].rr;
+                    *rr = Some(rr.map_or(l, |x| x.max(l)));
                 }
             }
         }
@@ -2019,18 +2176,45 @@ impl Engine {
         }
         let (mut prepared, known) = self.prepare(std::slice::from_ref(&item));
         let p = prepared.pop().expect("one per item");
-        // Loading or catching up can take long: done before taking the write
-        // lock, so that little is left to catch up with under it.
-        self.index(ns)?;
-        self.conn.execute_batch("BEGIN IMMEDIATE")?;
-        // Not even a panic may leave the lock taken: a server lives on.
-        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.save(&item, p, &known)));
-        self.end_write(matches!(r, Ok(Ok(_))))?;
-        let o = r.unwrap_or_else(|panic| std::panic::resume_unwind(panic))?;
+        let o = self.write(&indexes_for(std::slice::from_ref(&item)), |e| e.save(&item, p, &known))?;
         if o.duplicate_of.is_none() {
             self.record_code(ns, o.id);
         }
         Ok(o)
+    }
+
+    /// `f` in one write transaction (the one that is open, if any), so that
+    /// no other process writes between what it reads and what it saves; on
+    /// an error, nothing it wrote stays. `names`: the indexes it needs.
+    pub fn write<T>(&mut self, names: &[String], f: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {
+        if !self.conn.is_autocommit() {
+            return f(self);
+        }
+        // Loading or catching up can take long: done before taking the write
+        // lock, so that little is left to catch up with under it.
+        self.catch_up(names)?;
+        self.conn.execute_batch("BEGIN IMMEDIATE")?;
+        let before = self.conn.total_changes();
+        // Not even a panic may leave the lock taken: a server lives on.
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(self)));
+        let keep = matches!(r, Ok(Ok(_)));
+        if !keep && self.conn.total_changes() != before {
+            // The indexes may have what is undone here.
+            self.indexes.clear();
+        }
+        self.end_write(keep)?;
+        r.unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+    }
+
+    /// A write transaction, unless one is open.
+    fn begin(&self) -> Result<Option<rusqlite::Transaction<'_>>> {
+        let kind = rusqlite::TransactionBehavior::Immediate;
+        let free = self.conn.is_autocommit();
+        Ok(free.then(|| rusqlite::Transaction::new_unchecked(&self.conn, kind)).transpose()?)
+    }
+
+    fn catch_up(&mut self, names: &[String]) -> Result<()> {
+        names.iter().try_for_each(|n| self.index(n).map(|_| ()))
     }
 
     fn run(&self, sql: &str) -> Result<()> {
@@ -2054,7 +2238,9 @@ impl Engine {
     /// Best effort: a memory is saved even if this can't be.
     fn record_code(&self, ns: &str, id: i64) {
         if let Some(repo) = self.code.as_ref().filter(|r| r.ns == ns)
-            && let Some(d) = self.indexes.get(ns).and_then(|idx| idx.get(id))
+            && let Some(d) = [ns, &format!("{ns}{PLAYBOOKS}")]
+                .iter()
+                .find_map(|n| self.indexes.get(*n).and_then(|idx| idx.get(id)))
         {
             let _ = stale::record(&self.conn, id, &d.mem.text, repo);
         }
@@ -2080,7 +2266,11 @@ impl Engine {
                     continue;
                 }
                 let which: Vec<usize> = (0..items.len())
-                    .filter(|&i| items[i].ns == ns && prepared[i].q.emb.len() == idx.dim)
+                    .filter(|&i| {
+                        items[i].ns == ns
+                            && prepared[i].q.emb.len() == idx.dim
+                            && !playbook::is(items[i].key.map(str::trim), &prepared[i].text)
+                    })
                     .collect();
                 let qs: Vec<&[f32]> = which.iter().map(|&i| prepared[i].q.emb.as_slice()).collect();
                 let near = nearest_batch(idx, &qs, SIMILAR_PER_SIDE);
@@ -2090,6 +2280,7 @@ impl Engine {
             }
         }
         let mut out = Vec::with_capacity(items.len());
+        let names = indexes_for(items);
         let mut open: Option<std::time::Instant> = None;
         let mut failed = None;
         for (item, p) in items.iter().zip(prepared) {
@@ -2098,7 +2289,7 @@ impl Engine {
                 break;
             }
             if open.is_none() {
-                let begin = self.index(item.ns).map(|_| ());
+                let begin = self.catch_up(&names);
                 if let Err(e) = begin.and_then(|()| Ok(self.conn.execute_batch("BEGIN IMMEDIATE")?)) {
                     failed = Some(e);
                     break;
@@ -2161,14 +2352,24 @@ impl Engine {
                 let key = it.key.map(str::trim).filter(|k| !k.is_empty());
                 let secrets::Clean { text, key, tags, kinds: redacted } =
                     secrets::redact_memory(it.text.trim(), key, it.tags);
-                let indexed = self.index_text(&text);
+                let search = searched(&text, key.as_deref()).into_owned();
+                let indexed = self.index_text(&search);
                 let sig = text::words(&indexed).into_iter().map(|(_, stem)| stem).collect();
-                let words = text::words(&text);
-                let named = names(&text);
+                let words = text::words(&search);
+                let named = names(&search);
                 let named = words.iter().map(|(w, _)| named.contains(w)).collect();
                 Prepared {
-                    q: Query { words, emb: vec![], wvecs: vec![], named, asked: None, qualified: None },
+                    q: Query {
+                        words,
+                        emb: vec![],
+                        wvecs: vec![],
+                        named,
+                        asked: None,
+                        qualified: None,
+                        cues: false,
+                    },
                     text,
+                    search,
                     key,
                     tags,
                     redacted,
@@ -2184,8 +2385,8 @@ impl Engine {
         // Sentences: each text, and its indexed text where that differs.
         let mut sentences: Vec<String> = Vec::new();
         for p in &out {
-            sentences.push(p.text.clone());
-            if p.indexed != p.text {
+            sentences.push(p.search.clone());
+            if p.indexed != p.search {
                 sentences.push(p.indexed.clone());
             }
         }
@@ -2193,7 +2394,7 @@ impl Engine {
         for p in &mut out {
             p.q.emb = vecs.next().unwrap_or_default();
             p.stored_emb =
-                if p.indexed != p.text { vecs.next().unwrap_or_default() } else { p.q.emb.clone() };
+                if p.indexed != p.search { vecs.next().unwrap_or_default() } else { p.q.emb.clone() };
         }
         // Words: those of each text (the query side) and those the index
         // will hold for it (the indexed text and key).
@@ -2232,7 +2433,17 @@ impl Engine {
         let text_in = p.text.as_str();
         let redacted = p.redacted;
         let key = p.key.as_deref();
-        let model = self.embed_tag();
+        let model = self.embed_tag_for(key, text_in);
+        // Its notes and its playbooks are separate indexes; a memory may
+        // replace one of the other kind.
+        let books = format!("{ns}{PLAYBOOKS}");
+        let home = index_of(ns, key, text_in);
+        let home = home.as_str();
+        let other = if home == ns { books.as_str() } else { ns };
+        let both = item.replaces.is_some() || key.is_some_and(|k| k.starts_with(playbook::PREFIX));
+        if both {
+            self.index(other)?;
+        }
         let glossary_on = self.params.glossary;
         let stored_emb = p.stored_emb;
         let mut q = p.q;
@@ -2244,7 +2455,7 @@ impl Engine {
         let expiry = &item.expiry;
         let hidden = self.hidden()?;
         let scoped = if expiry.is_never() { HashSet::new() } else { self.expiring_ids()? };
-        let idx = self.index(ns)?;
+        let idx = self.index(home)?;
 
         // Exact restatement of a live memory (same key, same content words in
         // the same order, so "Alice reports to Bob" is not "Bob reports to
@@ -2259,17 +2470,16 @@ impl Engine {
             // reply to the first save suggests) still retires that note.
             let mut superseded = Vec::new();
             if let Some(r) = item.replaces.filter(|&r| r != d) {
-                let live = self.indexes.get(ns).and_then(|idx| idx.get(r)).is_some();
+                let live =
+                    [home, other].iter().any(|n| self.indexes.get(*n).is_some_and(|x| x.get(r).is_some()));
                 if !live {
-                    bail!("memory #{r} not found in namespace '{ns}'");
+                    return Err(self.not_live(ns, r));
                 }
                 if !expiry.is_never() && !scoped.contains(&r) {
                     bail!("memory #{r} is permanent; an expiring memory cannot replace it");
                 }
                 self.conn.execute("UPDATE memories SET superseded_by = ?1 WHERE id = ?2", params![d, r])?;
-                if let Some(idx) = self.indexes.get_mut(ns) {
-                    idx.remove(r);
-                }
+                self.unindex(ns, r);
                 superseded.push(r);
             }
             return Ok(RememberOutcome {
@@ -2280,17 +2490,21 @@ impl Engine {
                 ..Default::default()
             });
         }
-        let idx = self.indexes.get(ns).expect("loaded above");
+        let idx = self.indexes.get(home).expect("loaded above");
+        let across = self.indexes.get(other).filter(|_| both);
 
         // An expiring memory only replaces other expiring ones.
         let replaceable = |id: i64| expiry.is_never() || scoped.contains(&id);
         let mut to_supersede: Vec<i64> = Vec::new();
         if let Some(k) = key {
-            to_supersede.extend(idx.live_keyed(k).map(|i| idx.docs[i].mem.id).filter(|&id| replaceable(id)));
+            for idx in std::iter::once(idx).chain(across) {
+                to_supersede
+                    .extend(idx.live_keyed(k).map(|i| idx.docs[i].mem.id).filter(|&id| replaceable(id)));
+            }
         }
         if let Some(r) = item.replaces {
-            if idx.get(r).is_none() {
-                bail!("memory #{r} not found in namespace '{ns}'");
+            if idx.get(r).is_none() && across.is_none_or(|x| x.get(r).is_none()) {
+                return Err(self.not_live(ns, r));
             }
             if !replaceable(r) {
                 bail!("memory #{r} is permanent; an expiring memory cannot replace it");
@@ -2338,21 +2552,110 @@ impl Engine {
         for old in &to_supersede {
             sup.execute(params![id, old])?;
         }
+        drop(sup);
 
         let embedder = self.embedder.clone();
-        let idx = self.indexes.get_mut(ns).expect("loaded above");
         for old in &to_supersede {
-            idx.remove(*old);
+            self.unindex(ns, *old);
         }
+        let idx = self.indexes.get_mut(home).expect("loaded above");
         let mem =
             Memory { id, text: text_in.to_string(), key: key.map(str::to_string), tags: p.tags, created_at };
         idx.add(mem, rev, stored_emb, embedder.as_deref(), glossary_on, known);
         Ok(RememberOutcome { id, duplicate_of: None, superseded: to_supersede, similar, redacted })
     }
 
+    /// Give memories (by id) their cues, `cues::clean`ed, in place of those
+    /// they had. An empty list changes nothing, so saving a memory again
+    /// without cues keeps them. A memory with a masked secret gets none: a
+    /// cue could repeat the value with nothing around it that gives it away
+    /// (`RememberOutcome::cues` for one in its key or tags).
+    pub fn set_cues(&mut self, rows: &[(i64, Vec<String>)]) -> Result<()> {
+        let rows: Vec<(i64, String)> =
+            rows.iter().filter_map(|(id, c)| Some((*id, cues::store(&cues::clean(c))?))).collect();
+        if rows.is_empty() {
+            return Ok(());
+        }
+        let mut done: Vec<(i64, String, i64, String)> = Vec::new();
+        let tx = self.begin()?;
+        for (id, c) in rows {
+            // `text = text` runs the change-tracking trigger, which does not
+            // watch this column (see `REV_SCHEMA`).
+            let n = self
+                .conn
+                .prepare_cached(
+                    "UPDATE memories SET cues = ?1, text = text
+                     WHERE id = ?2 AND cues IS NOT ?1 AND instr(text, ?3) = 0",
+                )?
+                .execute(params![c, id, secrets::MASK])?;
+            if n > 0 {
+                let (ns, rev) = self
+                    .conn
+                    .prepare_cached("SELECT namespace, rev FROM memories WHERE id = ?1")?
+                    .query_row([id], |r| Ok((r.get(0)?, r.get(1)?)))?;
+                done.push((id, ns, rev, c));
+            }
+        }
+        tx.map_or(Ok(()), |tx| tx.commit())?;
+        let (embedder, glossary) = (self.embedder.clone(), self.params.glossary);
+        for (id, ns, rev, c) in done {
+            // A playbook is in an index of its own.
+            let books = format!("{ns}{PLAYBOOKS}");
+            let home = if self.indexes.get(&ns).is_some_and(|x| x.pos(id).is_some()) { &ns } else { &books };
+            let Some(idx) = self.indexes.get_mut(home) else { continue };
+            let Some(i) = idx.pos(id) else { continue };
+            let (mem, emb) = (idx.docs[i].mem.clone(), idx.emb(i).to_vec());
+            let from = idx.docs.len();
+            idx.insert(mem, rev, emb, glossary, Some(c));
+            if let Some(e) = &embedder {
+                idx.embed_words(e.as_ref(), from, &WordVecs::new());
+            }
+        }
+        Ok(())
+    }
+
+    /// A memory's cues.
+    pub fn cues_of(&self, id: i64) -> Result<Vec<String>> {
+        let c: Option<Option<String>> = self
+            .conn
+            .prepare_cached("SELECT cues FROM memories WHERE id = ?1")?
+            .query_row([id], |r| r.get(0))
+            .optional()?;
+        Ok(cues::load(c.flatten().as_deref()))
+    }
+
     /// The database, for provenance checks (`stale`).
     pub fn conn(&self) -> &Connection {
         &self.conn
+    }
+
+    /// Why memory `id` of `ns` can't be replaced: another agent may have
+    /// just done so.
+    pub fn not_live(&self, ns: &str, id: i64) -> anyhow::Error {
+        let mut now = None;
+        let next = "SELECT superseded_by FROM memories WHERE id = ?1 AND namespace = ?2";
+        let by = |id: i64| -> Option<i64> { self.conn.query_row(next, params![id, ns], |r| r.get(0)).ok()? };
+        for _ in 0..1000 {
+            match by(now.unwrap_or(id)) {
+                Some(n) => now = Some(n),
+                None => break,
+            }
+        }
+        match now {
+            Some(n) => {
+                anyhow::anyhow!("memory #{id} was replaced by #{n}: look at that one first, then use its id")
+            }
+            None => anyhow::anyhow!("memory #{id} not found in namespace '{ns}'"),
+        }
+    }
+
+    /// Take a memory of `ns` out of its loaded indexes.
+    fn unindex(&mut self, ns: &str, id: i64) {
+        for name in [ns, &format!("{ns}{PLAYBOOKS}")] {
+            if let Some(idx) = self.indexes.get_mut(name) {
+                idx.remove(id);
+            }
+        }
     }
 
     /// Delete one memory for good, with everything it replaced. Returns
@@ -2404,10 +2707,8 @@ impl Engine {
             }
         }
         tx.commit()?;
-        if let Some(idx) = self.indexes.get_mut(ns) {
-            for id in ids {
-                idx.remove(*id);
-            }
+        for id in ids {
+            self.unindex(ns, *id);
         }
         Ok(n)
     }
@@ -2468,6 +2769,129 @@ impl Engine {
             params![ns, i64::try_from(recent).unwrap_or(-1), self.clock(), self.session],
         )?);
         Ok(v)
+    }
+
+    /// The playbooks of `nss` that may be the procedure `queries` ask for,
+    /// best first; none when nothing clears their threshold. The queries are
+    /// a prompt and its clauses: a playbook counts with its best. Notes are
+    /// neither searched nor affected (see `playbook`).
+    pub fn playbooks(&mut self, nss: &[&str], queries: &[String]) -> Result<Vec<Procedure>> {
+        let queries: Vec<&String> = queries.iter().filter(|q| playbook::asks(q)).collect();
+        if queries.is_empty() {
+            return Ok(vec![]);
+        }
+        let names = self.playbook_indexes(nss)?;
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        if names.is_empty() {
+            return Ok(vec![]);
+        }
+        let (p, s) = (self.params, self.scorer());
+        let (floor, sure) = match s {
+            Scorer::Lexical => (p.tau_lex, p.tau_playbook_lex),
+            Scorer::Hybrid => (p.tau, p.tau_playbook),
+            Scorer::Rerank => (p.tau_rr, p.tau_playbook_rr),
+        };
+        let mut best: HashMap<i64, (f32, &str)> = HashMap::new();
+        for q in &queries {
+            for c in self.candidates(&names, q)? {
+                let score = score_as(&p, s, &c);
+                let b = best.entry(c.id).or_insert((f32::NEG_INFINITY, q));
+                if score > b.0 {
+                    *b = (score, q);
+                }
+            }
+        }
+        let mut hits: Vec<Procedure> = best
+            .into_iter()
+            .filter(|(_, (score, _))| *score >= floor)
+            .filter_map(|(id, (score, q))| {
+                let memory = self.get(id)?;
+                let sure = score >= sure && playbook::same_action(q, &playbook::trigger(&memory.text));
+                Some(Procedure { memory, score, sure })
+            })
+            .collect();
+        // Keyword scores tie often ("deploy the API" and "roll back the API
+        // after a deploy"): the one named in the request first.
+        let asked: HashSet<String> = queries.iter().flat_map(|q| text::terms(q)).collect();
+        let named = |m: &Memory| {
+            let name = text::terms(&playbook::name(&m.text));
+            name.iter().filter(|t| asked.contains(*t)).count() as f32 / name.len().max(1) as f32
+        };
+        hits.sort_by(|a, b| {
+            let same = || named(&b.memory).total_cmp(&named(&a.memory)).then(b.memory.id.cmp(&a.memory.id));
+            b.score.total_cmp(&a.score).then_with(same)
+        });
+        Ok(hits)
+    }
+
+    /// The names of the playbook indexes of `nss` that hold any, loaded.
+    fn playbook_indexes(&mut self, nss: &[&str]) -> Result<Vec<String>> {
+        let mut out = Vec::new();
+        for ns in nss {
+            let name = format!("{ns}{PLAYBOOKS}");
+            if self.index(&name)?.alive > 0 {
+                out.push(name);
+            }
+        }
+        Ok(out)
+    }
+
+    /// Whether the reranker is worth loading for `playbooks` (see
+    /// `worth_reranking`).
+    pub fn playbooks_worth_reranking(&mut self, nss: &[&str], query: &str) -> Result<bool> {
+        if !playbook::asks(query) {
+            return Ok(false);
+        }
+        let names = self.playbook_indexes(nss)?;
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        Ok(!names.is_empty() && self.worth_reranking(&names, query)?)
+    }
+
+    /// Playbook `m` and the versions it replaced, newest first, while they
+    /// have its key.
+    pub fn versions(&self, m: &Memory) -> Result<Vec<Memory>> {
+        let mut out = vec![m.clone()];
+        while let Some(last) = out.last().filter(|_| out.len() < 100) {
+            let before = self.select_memories(
+                "SELECT id, text, key, tags, created_at FROM memories INDEXED BY memories_key
+                 WHERE namespace = (SELECT namespace FROM memories WHERE id = ?1) AND key = ?2
+                   AND superseded_by = ?1 ORDER BY id DESC LIMIT 1",
+                params![last.id, m.key],
+            )?;
+            match before.into_iter().next() {
+                Some(b) => out.push(b),
+                None => break,
+            }
+        }
+        Ok(out)
+    }
+
+    /// Notes of memory `id`'s namespace saved after it, newest first.
+    pub fn later_notes(&self, id: i64, limit: usize) -> Result<Vec<Memory>> {
+        self.select_memories(
+            &format!(
+                "SELECT id, text, key, tags, created_at FROM memories
+                 WHERE namespace = (SELECT namespace FROM memories WHERE id = ?1) AND id > ?1
+                   AND superseded_by IS NULL AND NOT {} AND {} ORDER BY id DESC LIMIT ?4",
+                playbook::SQL,
+                visible(2, 3)
+            ),
+            params![id, self.clock(), self.session, limit as i64],
+        )
+    }
+
+    /// The live playbooks of `ns` that this session may see, newest first.
+    pub fn live_playbooks(&self, ns: &str) -> Result<Vec<Memory>> {
+        self.select_memories(
+            &format!(
+                "SELECT id, text, key, tags, created_at FROM memories INDEXED BY memories_key
+                 WHERE namespace = ?1 AND key >= 'playbook.' AND key < 'playbook/' AND superseded_by IS NULL
+                   AND {} AND {} ORDER BY id DESC",
+                playbook::SQL,
+                visible(2, 3)
+            ),
+            params![ns, self.clock(), self.session],
+        )
     }
 
     /// The time expiry is judged at: the test clock, if set.
@@ -2627,21 +3051,37 @@ impl Engine {
         let mut nss: HashSet<String> = HashSet::new();
         let mut n = 0;
         for (id, c) in rows {
-            let ns: Option<String> = tx
-                .query_row("SELECT namespace FROM memories WHERE id = ?1", [id], |r| r.get(0))
+            let was: Option<(String, Option<String>, String)> = tx
+                .query_row("SELECT namespace, key, tags FROM memories WHERE id = ?1", [id], |r| {
+                    Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+                })
                 .optional()?;
-            let Some(ns) = ns else { continue };
+            let Some((ns, key, tags)) = was else { continue };
+            // A key or tag was left out for the secret in it.
+            let held = key != c.key || split_tags(&tags) != c.tags;
             n += tx.execute(
                 "UPDATE memories SET text = ?1, key = ?2, tags = ?3, embedding = NULL, model = NULL
                  WHERE id = ?4",
                 params![c.text, c.key, c.tags.join(","), id],
             )?;
             stale::retain_named(&tx, *id, &c.text)?;
+            // Its cues: those with a secret go, and all of them if the text,
+            // key or tags had one (they may repeat it).
+            let was: Option<String> =
+                tx.query_row("SELECT cues FROM memories WHERE id = ?1", [id], |r| r.get(0))?;
+            let kept = if held || c.text.contains(secrets::MASK) {
+                vec![]
+            } else {
+                cues::clean(&cues::load(was.as_deref()))
+            };
+            tx.execute("UPDATE memories SET cues = ?1 WHERE id = ?2", params![cues::store(&kept), id])?;
+            playbook::mask_went_on(&tx, *id)?;
             nss.insert(ns);
         }
         tx.commit()?;
         for ns in &nss {
             self.indexes.remove(ns);
+            self.indexes.remove(&format!("{ns}{PLAYBOOKS}"));
         }
         self.scrub(nss.iter().map(String::as_str))?;
         Ok(n)
@@ -2663,10 +3103,14 @@ impl Engine {
         // The row's rev changed with it, and the index keeps the old one:
         // other processes re-read the row when they next catch up, and so
         // does this one if another process writes in the meantime.
-        if let Some(d) =
-            self.indexes.get_mut(ns).and_then(|idx| idx.by_id.get(&id).copied().map(|i| &mut idx.docs[i]))
-        {
-            d.mem.created_at = at;
+        for name in [ns, &format!("{ns}{PLAYBOOKS}")] {
+            if let Some(d) = self
+                .indexes
+                .get_mut(name)
+                .and_then(|idx| idx.by_id.get(&id).copied().map(|i| &mut idx.docs[i]))
+            {
+                d.mem.created_at = at;
+            }
         }
         Ok(())
     }
@@ -2677,9 +3121,7 @@ impl Engine {
             "UPDATE memories SET superseded_by = ?1 WHERE id = ?2 AND superseded_by IS NULL",
             params![by, id],
         )?;
-        if let Some(idx) = self.indexes.get_mut(ns) {
-            idx.remove(id);
-        }
+        self.unindex(ns, id);
         Ok(n > 0)
     }
 
@@ -2803,6 +3245,9 @@ struct Query {
     asked: Option<(usize, asked::Asked)>,
     /// What the question restricts its attribute to (see `asked::qualified`).
     qualified: Option<asked::Qualified>,
+    /// Whether the words of cues count (a question), or only a memory's own
+    /// (a new memory looking for similar ones).
+    cues: bool,
 }
 
 /// Month and day names: capitalised, but a time, not a thing a memory names.
@@ -2915,8 +3360,12 @@ fn score_with(
         .map(|(c, &i)| {
             let doc = &idx.docs[i];
             let tf = idx.tf_of(i);
-            let words = idx.words_of(i);
-            let has = |t: Option<u32>| t.is_some_and(|t| tf.binary_search_by_key(&t, |p| p.0).is_ok());
+            let own = idx.own_words_of(i);
+            let words = if q.cues { idx.words_of(i) } else { own };
+            let has = |t: Option<u32>| {
+                t.is_some_and(|t| tf.binary_search_by_key(&t, |p| p.0).is_ok())
+                    && (q.cues || own.iter().any(|(_, s)| Some(*s) == t))
+            };
             let matched: f32 = qterms.iter().zip(&idfs).filter(|(t, _)| has(**t)).map(|(_, idf)| idf).sum();
             let cov = if idf_total > 0.0 { matched / idf_total } else { 0.0 };
             let emb = idx.emb(i);
@@ -2939,7 +3388,13 @@ fn score_with(
                 0.0
             };
             let weakest = align.iter().copied().reduce(f32::min).unwrap_or(0.0);
-            let named = align.iter().zip(&q.named).filter(|(_, n)| **n).map(|(a, _)| *a).collect();
+            // A name must be in the memory itself: a cue does not say it is.
+            let named = (0..align.len())
+                .filter(|&j| q.named[j])
+                .map(
+                    |j| if own.len() == words.len() { align[j] } else { match_in(idx, q, j, qterms[j], own) },
+                )
+                .collect();
             // Only the memory's own words count, not its glossary hints.
             let has_asked = q.asked.as_ref().map(|(j, a)| {
                 asked::holds(a, &doc.mem.text)
@@ -2965,8 +3420,9 @@ fn score_with(
         .collect()
 }
 
-/// A memory as read from SQLite: with its rev, stored vector and that vector's model.
-type Row = (Memory, i64, Option<Vec<u8>>, Option<String>);
+/// A memory as read from SQLite: with its rev, stored vector, that vector's
+/// model, and cues.
+type Row = (Memory, i64, Option<Vec<u8>>, Option<String>, Option<String>);
 
 /// Namespaces with at least this many memories get an index snapshot beside
 /// the database. Below it, building the index from SQLite is quick anyway;
@@ -3137,7 +3593,7 @@ impl<'a> WordMatch<'a> {
         let of = picked
             .iter()
             .map(|&i| {
-                idx.words_of(i)
+                if q.cues { idx.words_of(i) } else { idx.own_words_of(i) }
                     .iter()
                     .filter_map(|&(w, _)| {
                         let v = idx.wvec(w)?;
@@ -3724,6 +4180,7 @@ mod tests {
                 0,
                 v,
                 false,
+                None,
             )
         };
         let mut id = 0;
@@ -3919,6 +4376,95 @@ mod tests {
         assert!(e.recall(&["d"], "What's the support phone number?", 3).unwrap().is_empty());
     }
 
+    fn cues(c: &[&str]) -> Vec<String> {
+        c.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn cues_find_a_memory_but_say_nothing_about_it() {
+        let mut e = eng();
+        e.params.tau_lex = 0.0;
+        let id = e.remember("d", "User drives a Tesla Model 3", None, &[], None).unwrap().id;
+        assert!(e.recall(&["d"], "what car do I own", 3).unwrap().is_empty());
+        e.set_cues(&[(id, cues(&["which car do I own?", "vehicle"]))]).unwrap();
+        let hits = e.recall(&["d"], "what car do I own", 3).unwrap();
+        assert_eq!(hits[0].memory.text, "User drives a Tesla Model 3", "only its own text is returned");
+        // A cue holds no attribute and no name.
+        let cat = e.remember("d", "User has a ginger cat named Miso", None, &[], None).unwrap().id;
+        e.set_cues(&[(cat, cues(&["who is Miso's vet?", "Copilot the cat"]))]).unwrap();
+        assert!(e.recall(&["d"], "Who is Miso's vet?", 3).unwrap().is_empty());
+        let c = e.candidates(&["d"], "is the cat called Copilot").unwrap();
+        assert_eq!(c.iter().find(|c| c.id == cat).unwrap().named, [0.0]);
+        // Saying it again is still a duplicate, and keeps the cues when it gives none.
+        let o = e.remember("d", "User drives a Tesla Model 3", None, &[], None).unwrap();
+        assert_eq!(o.duplicate_of, Some(id));
+        e.set_cues(&[(id, vec![])]).unwrap();
+        assert_eq!(e.cues_of(id).unwrap(), ["which car do I own?", "vehicle"]);
+        let o = e.remember("d", "The staging DB password is hunter2-Xk29", None, &[], None).unwrap();
+        e.set_cues(&[(o.id, cues(&["hunter2-Xk29"]))]).unwrap();
+        assert!(!o.redacted.is_empty() && e.cues_of(o.id).unwrap().is_empty());
+        // Nor does a new memory look similar because of them.
+        e.params.similar = 0.0;
+        e.params.tau_lex = 0.0;
+        let o = e.remember("d", "Which vehicle fleet does the depot run", None, &[], None).unwrap();
+        assert!(o.similar.iter().filter(|s| s.0 == id).all(|s| s.2 == 0.0), "{:?}", o.similar);
+    }
+
+    #[test]
+    fn cues_reach_other_processes_and_snapshots() {
+        let (path, dir) = temp_db("cues");
+        let open = || {
+            let mut e = Engine::open(&path, Some(Arc::new(Bow))).unwrap();
+            e.snapshot_min = 1;
+            e
+        };
+        let (mut a, mut b) = (open(), open());
+        let id = a.remember("d", "User drives a Tesla Model 3", None, &[], None).unwrap().id;
+        a.remember("d", "The blog is hosted on Netlify", None, &[], None).unwrap();
+        let q = "which vehicle";
+        let bare = ranked(&mut b, q);
+        a.set_cues(&[(id, cues(&["vehicle"]))]).unwrap();
+        let want = ranked(&mut a, q);
+        assert_ne!(want, bare);
+        assert_eq!(ranked(&mut b, q), want, "a live index catches up");
+        a.save_snapshot("d").unwrap();
+        assert!(open().read_snapshot("d").is_some());
+        assert_eq!(ranked(&mut open(), q), want);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_memory_with_a_secret_key_or_tag_keeps_no_cues() {
+        let mut e = eng();
+        let tok = format!("ghp_{}", "aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xYz2A4");
+        let id = e.remember("d", "The CI login is ci-bot", None, &[], None).unwrap().id;
+        e.set_cues(&[(id, cues(&["who does aB3dE5f belong to?"]))]).unwrap();
+        // As an older version stored it.
+        e.conn
+            .execute("UPDATE memories SET key = ?1 WHERE id = ?2", params![format!("ci.{tok}"), id])
+            .unwrap();
+        let clean = secrets::redact_memory("The CI login is ci-bot", Some(&format!("ci.{tok}")), &[]);
+        e.rewrite(&[(id, clean)]).unwrap();
+        assert!(e.cues_of(id).unwrap().is_empty());
+    }
+
+    #[test]
+    fn databases_from_before_cues_get_the_column() {
+        let (path, dir) = temp_db("cues-old");
+        let id = {
+            let mut e = Engine::open(&path, None).unwrap();
+            let id = e.remember("d", "We deploy on Fridays", None, &[], None).unwrap().id;
+            e.conn.execute_batch("ALTER TABLE memories DROP COLUMN cues").unwrap();
+            id
+        };
+        let mut e = Engine::open(&path, None).unwrap();
+        assert!(e.cues_of(id).unwrap().is_empty());
+        e.set_cues(&[(id, cues(&["release day"]))]).unwrap();
+        drop(e);
+        assert_eq!(Engine::open(&path, None).unwrap().cues_of(id).unwrap(), ["release day"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn a_bulk_save_catches_up_with_other_processes() {
         let (path, dir) = temp_db("bulk-race");
@@ -3965,6 +4511,54 @@ mod tests {
                 });
             }
         });
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn two_processes_lose_no_step_of_a_playbook() {
+        let (path, dir) = temp_db("one-playbook");
+        let save = |e: &mut Engine, text: &str, old: Option<i64>| {
+            playbook::save(e, "d", text, None, &[], old, &Expiry::never(), None)
+        };
+        let go = std::sync::Barrier::new(2);
+        let failed: usize = std::thread::scope(|s| {
+            let run = |who: &'static str| {
+                let (path, go) = (&path, &go);
+                s.spawn(move || {
+                    let mut e = Engine::open(path, None).unwrap();
+                    let mut bad = 0;
+                    for i in 0..60 {
+                        // The whole, by its name; both succeed and one is left.
+                        let whole = format!(
+                            "Playbook: release relkit\nWhen: ship or publish relkit\n1. `relkit build`\n\
+                             2. `relkit tag {who}{i}`"
+                        );
+                        go.wait();
+                        bad += usize::from(save(&mut e, &whole, None).is_err());
+                        go.wait();
+                        let live = e.live_playbooks("d").unwrap();
+                        bad += usize::from(live.len() != 1);
+                        // One more step each, on the version both have read.
+                        go.wait();
+                        let step = format!("After step 2: `relkit announce {who}{i}`");
+                        let r = save(&mut e, &step, Some(live[0].id));
+                        if let Err(x) = &r {
+                            bad += usize::from(!x.to_string().contains("was replaced by"));
+                        }
+                        go.wait();
+                        let live = e.live_playbooks("d").unwrap();
+                        let kept = live.len() == 1 && live[0].text.contains(&step[14..]);
+                        bad += usize::from(kept != r.is_ok());
+                        bad += usize::from(e.index(&format!("d{PLAYBOOKS}")).unwrap().alive != 1);
+                        go.wait();
+                    }
+                    bad
+                })
+            };
+            let threads = [run("a"), run("b")];
+            threads.into_iter().map(|t| t.join().unwrap()).sum()
+        });
+        assert_eq!(failed, 0);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -4395,8 +4989,8 @@ mod tests {
     fn an_id_is_indexed_once() {
         let mut idx = NsIndex::default();
         let m = |text: &str| Memory { id: 7, text: text.into(), key: None, tags: vec![], created_at: 0 };
-        idx.insert(m("first text"), 1, vec![], false);
-        idx.insert(m("second text"), 2, vec![], false);
+        idx.insert(m("first text"), 1, vec![], false, None);
+        idx.insert(m("second text"), 2, vec![], false, None);
         assert_eq!((idx.alive, idx.by_id.len(), idx.docs.iter().filter(|d| d.alive).count()), (1, 1, 1));
         assert_eq!(idx.get(7).unwrap().mem.text, "second text");
         assert_eq!(idx.df[idx.vocab.get("first").unwrap() as usize], 0);
@@ -4485,7 +5079,7 @@ mod tests {
             };
             prev = v.clone();
             let mem = Memory { id, text: String::new(), key: None, tags: vec![], created_at: id };
-            idx.insert(mem, 0, v, false);
+            idx.insert(mem, 0, v, false, None);
         }
         for id in (0..2000).step_by(7) {
             idx.remove(id);

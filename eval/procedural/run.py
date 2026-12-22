@@ -49,6 +49,7 @@ import engine  # noqa: E402
 
 A.ALLOW = ["Read", "Edit", "Write", "Glob", "Grep", "Bash", "mcp__hippo"]  # every tool of hippo's server, whatever a build adds
 CATEGORIES = ["fix", "procedure", "changed", "control"]
+CHECKS = ["unworkable", "must_stop"]  # split "checks", added later: see scenarios.py
 LOCK = threading.Lock()
 
 
@@ -330,7 +331,7 @@ def summarize(work, out_path, splits):
 
     totals, per = [], []
     for c in conds:
-        for cat in [*CATEGORIES, "all"]:
+        for cat in [*CATEGORIES, *CHECKS, "all"]:
             sel = [(r, m) for r, m in rows if r["condition"] == c and cat in (r["category"], "all")]
             if sel:
                 totals.append({"condition": c, "category": cat, **agg(sel)})
@@ -372,7 +373,7 @@ def selftest():
             errors.append(what)
 
     names = [s["name"] for s in P.SCENARIOS]
-    check(len(names) == len(set(names)) == 24, "24 scenarios with different names")
+    check(len(names) == len(set(names)) == 28, "24 scenarios and 4 on checks, with different names")
     for split in ("dev", "heldout"):
         for cat in CATEGORIES:
             check(sum(s["split"] == split and s["category"] == cat for s in P.SCENARIOS) == 3, f"3 {cat} scenarios in {split}")
@@ -388,7 +389,8 @@ def selftest():
             check(any(e["rc"] for e in play(sc, 0, sc["teach"][0])), f"{name}: session 1 meets a failure")
         ev = play(sc, last, sc["good"])
         g = P.grade(sc, ev)
-        check(g["success"] and not any(e["rc"] for e in ev), f"{name}: the good run passes: {g}")
+        failed = [e["cmd"] for e in ev if e["rc"] and not any(re.search(r, e["cmd"]) for r in sc.get("checks", []))]
+        check(g["success"] and not failed, f"{name}: the good run passes: {g}")
         play(sc, last, sc["good"] * 2)  # status and list commands must also cope with work already done
         for label, cmds in sc["wrong"].items():
             g = P.grade(sc, play(sc, last, cmds))
@@ -421,7 +423,7 @@ def main():
     ap.add_argument("--model", default="claude-haiku-5-5", help="any model `claude --model` takes (default: %(default)s)")
     ap.add_argument("--conditions", default="none,automem,hippo", help="none | notes (hand-written lesson in CLAUDE.md) | automem | hippo (all --hippo builds) | hippo:LABEL; then +irrelevant for memory of "
                     "another scenario instead, and @<model> for another model")
-    ap.add_argument("--split", default="dev", choices=["dev", "heldout", "all"])
+    ap.add_argument("--split", default="dev", choices=["dev", "heldout", "checks", "all"])
     ap.add_argument("--scenarios", help="comma-separated names within the split")
     ap.add_argument("--repeats", type=int, default=1)
     ap.add_argument("--jobs", type=int, default=4)

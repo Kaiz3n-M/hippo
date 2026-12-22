@@ -89,5 +89,23 @@ fn shared_memories_reach_a_teammate_through_git() {
     assert!(file.contains("Render") && file.contains("superseded_by"), "{file}");
     let (ok, status) = run(&bob, "bob", &["team", "status"]);
     assert!(ok && status.contains("shares 1 memory ") && status.contains("Render"), "{status}");
+
+    // A playbook keeps its lines on the way, and a changed step goes back.
+    let steps = "Playbook: deploy\nWhen: roll out the site\n1. `make build`\n2. Upload it:\n   `make push`";
+    let (ok, out) = run(&bob, "bob", &["remember", "--share", steps]);
+    assert!(ok && out.contains("shared with the team"), "{out}");
+    let path = |d: &Path| d.join(".hippo/memories.jsonl");
+    std::fs::copy(path(&bob), path(&alice)).unwrap();
+    let (_, out) = run(&alice, "alice", &["recall", "roll out the site"]);
+    assert!(out.contains("1. `make build`\n2. Upload it:\n   `make push`"), "{out}");
+    let id = out[out.find('#').unwrap() + 1..].split(' ').next().unwrap().to_string();
+    let (_, out) = run(&alice, "alice", &["remember", "--replaces", &id, "1. `make site`"]);
+    assert!(out.contains("step 1 changed"), "{out}");
+    std::fs::copy(path(&alice), path(&bob)).unwrap();
+    let (_, out) = run(&bob, "bob", &["recall", "roll out the site"]);
+    assert!(
+        out.contains("1. `make site`") && out.contains("`make push`") && !out.contains("make build"),
+        "{out}"
+    );
     std::fs::remove_dir_all(&root).unwrap();
 }

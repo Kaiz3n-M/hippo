@@ -8,7 +8,7 @@ The same binary is the MCP server, the hook runner and a CLI. Run
 | command | what it does |
 |---|---|
 | `hippo serve` | run the MCP server on stdio (what agents start), or over HTTP with `--http` |
-| `hippo remember "<text>"` | store a memory (`--key` for a keyed fact, `--global` for a fact about you, `--expires 7d` for one that stops being recalled; see [Expiring memories](#expiring-and-session-memories)) |
+| `hippo remember "<text>"` | store a memory (`--key` for a keyed fact, `--global` for a fact about you, `--cue "what car do I own?"` for another way you may ask for it, `--expires 7d` for one that stops being recalled; see [Expiring memories](#expiring-and-session-memories)) |
 | `hippo recall "<question>"` | search, as the agent would; `--scores` shows scores, `--explain` every score part with no threshold |
 | `hippo list` | most recent memories of this project (`-n global` for yours), with when each expiring one stops |
 | `hippo forget <id>` | delete a memory |
@@ -35,8 +35,8 @@ hippo -n global list
 
 | tool | what it does | reply |
 |---|---|---|
-| `remember(text, key?, replaces?, tags?, scope?, namespace?, shared?, expires?)` | Stores a fact in this project, or with `scope: "global"` in the user's global memory. A known `key` replaces the old value. Exact restatements are not stored twice. `shared: true` also writes it to the repository's team file, if it has one. A secret value is stored as `[redacted]`. `expires`: `"session"`, a duration (`"7d"`, `"12h"`) or a date, for temporary instructions (see [below](#expiring-and-session-memories)). | `saved #42`, plus any near-duplicate memories so the agent can replace one, and a line saying what was redacted; `(this session only)` or `(until 2026-12-26)` for an expiring one |
-| `recall(query, k?, budget?, namespace?)` | Up to `k` relevant memories from this project and global memory, within an approximate token budget | one line per memory, or `no memory` |
+| `remember(text, key?, replaces?, tags?, scope?, namespace?, shared?, expires?, cues?)` | Stores a fact in this project, or with `scope: "global"` in the user's global memory. A known `key` replaces the old value. Exact restatements are not stored twice. `shared: true` also writes it to the repository's team file, if it has one. A secret value is stored as `[redacted]`. `expires`: `"session"`, a duration (`"7d"`, `"12h"`) or a date, for temporary instructions (see [below](#expiring-and-session-memories)). `cues`: up to four other ways it may be asked for, used only to find it (see [cues](how-it-works.md#cues)). | `saved #42`, plus any near-duplicate memories so the agent can replace one, and a line saying what was redacted; `(this session only)` or `(until 2026-12-26)` for an expiring one. A text starting with `Playbook:` is a [playbook](how-it-works.md#playbooks), whose key always starts with `playbook.` (the reply says so when you gave another) |
+| `recall(query, k?, budget?, namespace?)` | Up to `k` relevant memories from this project and global memory, within an approximate token budget | one line per memory, then the steps of a playbook the question asks for, or `no memory`. `recall("#12")` returns playbook 12 whole |
 | `forget(id? \| key?, namespace?)` | Deletes a memory, or a key with its history | `forgot #42` |
 | `list(limit?, key_prefix?, namespace?)` | Most recent memories | one line per memory |
 
@@ -140,7 +140,14 @@ memory's time, so new memories are added at the end:
 - Nothing in it depends on the machine: no local ids, paths, vectors or
   namespace names, and whitespace is normalised, so every clone writes the
   same bytes for the same memories.
-- A line never changes except to end: a replaced memory gets
+- A playbook's line has its text twice: `text` on one line, as every memory,
+  and `form` with its line breaks. A teammate's hippo 0.11 reads the first and
+  leaves the second in place. Should the two differ (an edit by hand), `text`
+  counts. If someone replaces a shared playbook with hippo 0.11, the new line
+  has no `form`: its steps are found again by their numbers, but the line
+  breaks within a step are gone.
+- A line never changes except to end, or to get [cues](how-it-works.md#cues)
+  if it had none: a replaced memory gets
   `superseded_by`, a forgotten one becomes `{"id":…,"deleted":true}` (its text
   leaves the file, though not git history). If a merge keeps two versions of
   a line, the more final one wins.

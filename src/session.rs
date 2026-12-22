@@ -10,13 +10,16 @@
 //! to save what is durable. Short sessions and continuations it caused
 //! itself never trigger it, and a session is nudged at most twice.
 
-use crate::{capture, private, secrets};
+use crate::engine::Memory;
+use crate::routine::Taught;
+use crate::{capture, playbook, private, routine, secrets};
 use serde::{Deserialize, Serialize};
+use std::hash::{Hash, Hasher};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
 /// Nudges per session, at most.
-const MAX_NUDGES: u32 = 2;
+pub const MAX_NUDGES: u32 = 2;
 /// Teaching signals kept per session (the latest ones), and their length.
 const MAX_SIGNALS: usize = 3;
 const SIGNAL_CHARS: usize = 100;
@@ -57,7 +60,47 @@ pub struct State {
     pub ns: String,
     #[serde(default)]
     pub seen: i64,
+    /// Playbooks the prompt hook has put in the agent's context whole; from
+    /// then on a pointer is enough.
+    #[serde(default)]
+    pub playbooks: Vec<i64>,
+    /// The agent's transcript, from which `routine` reads what was said and
+    /// done when it is needed; none of it is kept here.
+    #[serde(default)]
+    pub transcript: Option<String>,
+    /// Times a playbook was asked for, and the steps there were then.
+    #[serde(default)]
+    pub asks: u32,
+    #[serde(default)]
+    pub asked: usize,
+    /// Times the agent was asked to add steps to a playbook, the one asked
+    /// about last, and how often it left it as it was.
+    #[serde(default)]
+    pub updates: u32,
+    #[serde(default)]
+    pub book: i64,
+    #[serde(default)]
+    pub declined: u32,
+    /// Prompts typed in the whole session, and how many when a change to a
+    /// taught playbook was held back.
+    #[serde(default)]
+    pub typed: u32,
+    #[serde(default)]
+    pub held: Option<u32>,
+    /// The steps of the procedure a nudge asked to save as a playbook, as
+    /// `mark_of` them.
+    #[serde(default)]
+    pub routine: Vec<String>,
 }
+
+/// Times a session is asked for a playbook, the later ones only when the
+/// procedure went on and still none is stored.
+const MAX_ASKS: u32 = 3;
+/// Times it is asked to add the steps that followed. More, since a procedure
+/// told step by step ends with the ones that matter most; not after the
+/// agent said no twice.
+const MAX_UPDATES: u32 = 8;
+const MAX_DECLINED: u32 = 2;
 
 /// A hook session counts as running for this long after its last hook.
 const ACTIVE_SECS: i64 = 30 * 60;
@@ -100,6 +143,22 @@ pub fn touch(home: &Path, id: &str, ns: &str, now: i64) {
     let mut st = load(home, id, now);
     st.ns = ns.to_string();
     st.seen = now;
+    save(home, id, &st);
+}
+
+/// A session starts, resumes or was compacted: show playbooks whole again.
+pub fn forget_shown(home: &Path, id: &str, now: i64) {
+    let mut st = load(home, id, now);
+    if !st.playbooks.is_empty() {
+        st.playbooks.clear();
+        save(home, id, &st);
+    }
+}
+
+/// A change to a taught playbook was held back until the user answers.
+pub fn hold(home: &Path, id: &str, now: i64) {
+    let mut st = load(home, id, now);
+    st.held = Some(st.typed);
     save(home, id, &st);
 }
 
@@ -234,6 +293,7 @@ pub fn teaching(prompt: &str) -> Option<String> {
 /// The prompt hook's part: count the prompt, keep a teaching signal.
 pub fn on_prompt(st: &mut State, prompt: &str, now: i64) {
     st.prompts += 1;
+    st.typed += 1;
     if let Some(s) = teaching(prompt) {
         st.signals.push(s);
         if st.signals.len() > MAX_SIGNALS {
@@ -241,6 +301,19 @@ pub fn on_prompt(st: &mut State, prompt: &str, now: i64) {
         }
         st.signal_at = now;
     }
+}
+
+/// What the user typed in a transcript's user message, if they did.
+pub fn typed_text(content: &serde_json::Value) -> Option<String> {
+    let t = match content {
+        serde_json::Value::String(s) => s.clone(),
+        serde_json::Value::Array(a) => {
+            a.iter().filter_map(|i| i["text"].as_str()).collect::<Vec<_>>().join(" ")
+        }
+        _ => return None,
+    };
+    let t = t.trim();
+    (!t.is_empty() && !NOT_TYPED.iter().any(|n| t.starts_with(n))).then(|| t.to_string())
 }
 
 /// Count tool calls and failed ones in a Claude Code transcript (JSON
@@ -266,9 +339,7 @@ pub fn read_transcript(st: &mut State, path: &Path) {
     let skip_first = start > 0 && st.offset == 0;
     for line in text.lines().skip(usize::from(skip_first)) {
         // Cheap filters before parsing: most lines are neither.
-        let call = line.contains("\"tool_use\"");
-        let failed = line.contains("\"is_error\":true");
-        if !call && !failed {
+        if !line.contains("\"tool_use\"") && !line.contains("\"is_error\":true") {
             continue;
         }
         let Ok(v) = serde_json::from_str::<serde_json::Value>(line) else { continue };
@@ -285,6 +356,98 @@ pub fn read_transcript(st: &mut State, path: &Path) {
         }
     }
     st.offset = start + end as u64;
+}
+
+/// The request to keep the procedure the user walked the agent through as a
+/// playbook, or to add to the stored one (`books`) the steps that followed.
+/// Only for a procedure the user directed (`routine::taught`), again only
+/// when it went on since, and not when two other sessions of the project
+/// were asked for the same within the week their state is kept.
+pub fn ask_playbook(home: &Path, id: &str, st: &mut State, p: &Taught, books: &[Memory]) -> Option<String> {
+    let steps = p.steps();
+    if steps.len() <= st.asked {
+        return None;
+    }
+    let ask = if let Some(m) = covering(p, books) {
+        let missing = p.missing(&m.text);
+        if m.id == st.book {
+            st.declined += 1;
+        }
+        if missing.is_empty() || st.updates >= MAX_UPDATES || st.declined >= MAX_DECLINED {
+            return None;
+        }
+        (st.updates, st.book) = (st.updates + 1, m.id);
+        let next = playbook::parse(&m.text).map_or(1, |b| b.steps.len() + 1);
+        let at = if p.after(&m.text).len() == missing.len() {
+            format!("\"{next}. <step>\" (one line for each, numbered on)")
+        } else {
+            format!("\"After step N: <step>\" or \"{next}. <step>\" (one line for each)")
+        };
+        format!(
+            "the user went on with the procedure in playbook #{0} \"{1}\", which has no step for this:\n{2}If it \
+             belongs to the procedure, add it now with hippo's remember tool: replaces={0} and text {at}. {PORTABLE} \
+             If it doesn't belong, stop without comment.",
+            m.id,
+            playbook::name(&m.text),
+            routine::show(p, Some(&missing)),
+        )
+    } else {
+        let labels: Vec<String> = steps.iter().map(|c| mark_of(&routine::label(c))).collect();
+        if st.asks >= MAX_ASKS || asked_lately(home, id, &st.ns, &labels) >= 2 {
+            return None;
+        }
+        st.routine = labels;
+        st.asks += 1;
+        format!(
+            "the user walked you through a procedure:\n{}If it will be done again and no script or document in the \
+             repo covers it, save it with hippo's remember tool as a playbook: every step in the user's order and \
+             any reason they gave. {PORTABLE}\n{}\nAdd \"Not when: ...\" only for a limit the user stated. If it \
+             was a one-off, stop without comment.",
+            routine::show(p, None),
+            playbook::FORM
+        )
+    };
+    st.asked = steps.len();
+    Some(ask)
+}
+
+/// How to write the commands down.
+const PORTABLE: &str = "Write commands that work in any checkout: what varies (a version, a name) as a \
+    placeholder, no cd or absolute path of this machine, no check that a tool exists.";
+
+/// The stored playbook that is about procedure `p`, the newest.
+pub fn covering<'a>(p: &Taught, books: &'a [Memory]) -> Option<&'a Memory> {
+    books.iter().filter(|m| p.is_in(&m.text)).max_by_key(|m| m.id)
+}
+
+/// What stands for a command in the state file. It is only ever compared,
+/// and an argument may be a password that looks like any other word.
+fn mark_of(label: &str) -> String {
+    let mut h = std::hash::DefaultHasher::new();
+    label.hash(&mut h);
+    format!("{:016x}", h.finish())
+}
+
+/// How many other sessions of `ns` were asked for a playbook of these steps.
+fn asked_lately(home: &Path, id: &str, ns: &str, labels: &[String]) -> usize {
+    others(home, id, ns)
+        .iter()
+        .filter(|(_, o)| 2 * o.routine.iter().filter(|l| labels.contains(l)).count() > labels.len())
+        .count()
+}
+
+/// The stored states of the other sessions of `ns`.
+fn others(home: &Path, id: &str, ns: &str) -> Vec<(String, State)> {
+    let own = path(home, id);
+    let Ok(rd) = std::fs::read_dir(dir(home)) else { return vec![] };
+    rd.flatten()
+        .filter(|e| Some(e.path()) != own)
+        .filter_map(|e| {
+            let st = serde_json::from_str::<State>(&std::fs::read_to_string(e.path()).ok()?).ok()?;
+            let name = e.path().file_stem()?.to_str()?.to_string();
+            (st.ns == ns).then_some((name, st))
+        })
+        .collect()
 }
 
 /// Why the agent should look back now, if it should. `saved_since(t)` says

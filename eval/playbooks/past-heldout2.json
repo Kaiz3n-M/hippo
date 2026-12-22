@@ -1,0 +1,774 @@
+[
+ {
+  "id": "p01",
+  "label": "taught",
+  "why": "oblique end",
+  "turns": [
+   {
+    "user": "Open the pop-up shop: register the till with tillkit and load the tax table.",
+    "commands": [
+     {
+      "cmd": "tillkit register t-88",
+      "ok": true
+     },
+     {
+      "cmd": "tillkit tax load t-88 nl",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "doors open at nine, make it so",
+    "commands": [
+     {
+      "cmd": "tillkit schedule t-88 09:00",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "tillkit register t-88",
+   "tillkit tax load t-88 nl",
+   "tillkit schedule t-88 09:00"
+  ]
+ },
+ {
+  "id": "p02",
+  "label": "taught",
+  "why": "oblique end",
+  "turns": [
+   {
+    "user": "Move the mail domain. Add it to postmaster-cli, then publish the keys.",
+    "commands": [
+     {
+      "cmd": "postmaster-cli domain add acme.io",
+      "ok": true
+     },
+     {
+      "cmd": "postmaster-cli keys publish acme.io",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "from tonight everything goes through there",
+    "commands": [
+     {
+      "cmd": "postmaster-cli cutover acme.io",
+      "ok": true
+     },
+     {
+      "cmd": "postmaster-cli legacy disable",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "postmaster-cli domain add acme.io",
+   "postmaster-cli keys publish acme.io",
+   "postmaster-cli cutover acme.io",
+   "postmaster-cli legacy disable"
+  ]
+ },
+ {
+  "id": "p03",
+  "label": "taught",
+  "why": "oblique end, other tool",
+  "turns": [
+   {
+    "user": "New podcast episode: encode it with podder and attach the chapters.",
+    "commands": [
+     {
+      "cmd": "podder encode e41",
+      "ok": true
+     },
+     {
+      "cmd": "podder chapters attach e41",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "let the followers know",
+    "commands": [
+     {
+      "cmd": "tooter publish e41",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "podder encode e41",
+   "podder chapters attach e41",
+   "tooter publish e41"
+  ]
+ },
+ {
+  "id": "p04",
+  "label": "taught",
+  "why": "oblique twice",
+  "turns": [
+   {
+    "user": "Refresh the sandbox: wipe it with sandman, then load the anonymised dump.",
+    "commands": [
+     {
+      "cmd": "sandman wipe",
+      "ok": true
+     },
+     {
+      "cmd": "sandman load anonymised.dump",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "numbers look low, give it a bit more to chew on",
+    "commands": [
+     {
+      "cmd": "sandman synthesize --rows 50000",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "fine. hand it to the testers",
+    "commands": [
+     {
+      "cmd": "sandman grant testers",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "sandman wipe",
+   "sandman load anonymised.dump",
+   "sandman synthesize --rows 50000",
+   "sandman grant testers"
+  ]
+ },
+ {
+  "id": "p05",
+  "label": "taught",
+  "why": "oblique end after chat",
+  "turns": [
+   {
+    "user": "Renew the lease on the build farm: request it with farmctl and assign the project.",
+    "commands": [
+     {
+      "cmd": "farmctl request 30d",
+      "ok": true
+     },
+     {
+      "cmd": "farmctl assign mobile",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "what does that cost us?",
+    "commands": [
+     {
+      "cmd": "farmctl show pricing",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "ok, seal the deal",
+    "commands": [
+     {
+      "cmd": "farmctl confirm",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "farmctl request 30d",
+   "farmctl assign mobile",
+   "farmctl confirm"
+  ]
+ },
+ {
+  "id": "p06",
+  "label": "taught",
+  "why": "oblique, single word",
+  "turns": [
+   {
+    "user": "Publish the timetable: import it with railtool, then validate the stops.",
+    "commands": [
+     {
+      "cmd": "railtool import winter.gtfs",
+      "ok": true
+     },
+     {
+      "cmd": "railtool stops validate",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "go",
+    "commands": [
+     {
+      "cmd": "railtool activate winter",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "railtool import winter.gtfs",
+   "railtool stops validate",
+   "railtool activate winter"
+  ]
+ },
+ {
+  "id": "p07",
+  "label": "taught",
+  "why": "complete then a bug",
+  "turns": [
+   {
+    "user": "Refund run: collect the claims with refundr, approve them, then pay them out.",
+    "commands": [
+     {
+      "cmd": "refundr collect",
+      "ok": true
+     },
+     {
+      "cmd": "refundr approve",
+      "ok": true
+     },
+     {
+      "cmd": "refundr payout",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "nice. the invoice pdf cuts off the footer, fix please",
+    "commands": [
+     {
+      "cmd": "pnpm test invoice",
+      "ok": true
+     }
+    ],
+    "edits": 2
+   }
+  ],
+  "steps": [
+   "refundr collect",
+   "refundr approve",
+   "refundr payout"
+  ]
+ },
+ {
+  "id": "p08",
+  "label": "taught",
+  "why": "complete then another tool much later",
+  "turns": [
+   {
+    "user": "Close the auction: stop the bids with gavel, pick the winner, then notify everyone.",
+    "commands": [
+     {
+      "cmd": "gavel bids stop",
+      "ok": true
+     },
+     {
+      "cmd": "gavel winner pick",
+      "ok": true
+     },
+     {
+      "cmd": "gavel notify all",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "how did the traffic look?",
+    "commands": [
+     {
+      "cmd": "cat stats.txt",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "renew my parking permit as well",
+    "commands": [
+     {
+      "cmd": "permitctl renew mine",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "gavel bids stop",
+   "gavel winner pick",
+   "gavel notify all"
+  ]
+ },
+ {
+  "id": "p09",
+  "label": "taught",
+  "why": "complete then questions",
+  "turns": [
+   {
+    "user": "Put the museum guide live: build the audio with guidr, upload it and switch the app over.",
+    "commands": [
+     {
+      "cmd": "guidr audio build",
+      "ok": true
+     },
+     {
+      "cmd": "guidr upload",
+      "ok": true
+     },
+     {
+      "cmd": "guidr switch app",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "how big is the audio in total?",
+    "commands": [
+     {
+      "cmd": "du -sh audio",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": [
+   "guidr audio build",
+   "guidr upload",
+   "guidr switch app"
+  ]
+ },
+ {
+  "id": "p10",
+  "label": "taught",
+  "why": "complete then git",
+  "turns": [
+   {
+    "user": "Seal the vote: freeze the list with ballotr, count it, then publish the result.",
+    "commands": [
+     {
+      "cmd": "ballotr freeze",
+      "ok": true
+     },
+     {
+      "cmd": "ballotr count",
+      "ok": true
+     },
+     {
+      "cmd": "ballotr publish",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "write that down in the changelog and commit",
+    "commands": [
+     {
+      "cmd": "git commit -am \"Vote results\"",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   }
+  ],
+  "steps": [
+   "ballotr freeze",
+   "ballotr count",
+   "ballotr publish"
+  ]
+ },
+ {
+  "id": "q01",
+  "label": "improvised",
+  "why": "went on",
+  "turns": [
+   {
+    "user": "the greenhouse sensors are offline, bring them back",
+    "commands": [
+     {
+      "cmd": "sensord list",
+      "ok": true
+     },
+     {
+      "cmd": "sensord rejoin all",
+      "ok": true
+     },
+     {
+      "cmd": "sensord calibrate all",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "humidity still blank",
+    "commands": [
+     {
+      "cmd": "sensord firmware flash hum-2",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "q02",
+  "label": "improvised",
+  "why": "once",
+  "turns": [
+   {
+    "user": "get Lena's laptop ready",
+    "commands": [
+     {
+      "cmd": "fleetmdm enroll lena",
+      "ok": true
+     },
+     {
+      "cmd": "fleetmdm profile apply lena",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "and?",
+    "commands": [
+     {
+      "cmd": "fleetmdm apps install lena",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "q03",
+  "label": "improvised",
+  "why": "with a named word",
+  "turns": [
+   {
+    "user": "restore the forum, someone dropped the tables",
+    "commands": [
+     {
+      "cmd": "forumctl backups",
+      "ok": true
+     },
+     {
+      "cmd": "forumctl restore latest",
+      "ok": true
+     },
+     {
+      "cmd": "forumctl reindex",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "images are missing",
+    "commands": [
+     {
+      "cmd": "forumctl media sync",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "q04",
+  "label": "improvised",
+  "why": "once",
+  "turns": [
+   {
+    "user": "we're out of disk on logs-1",
+    "commands": [
+     {
+      "cmd": "logctl usage",
+      "ok": true
+     },
+     {
+      "cmd": "logctl rotate --now",
+      "ok": true
+     },
+     {
+      "cmd": "logctl prune 30d",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "better?",
+    "commands": [
+     {
+      "cmd": "df -h",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "q05",
+  "label": "improvised",
+  "why": "then another job",
+  "turns": [
+   {
+    "user": "make me a staging copy of billing",
+    "commands": [
+     {
+      "cmd": "cloner copy billing staging",
+      "ok": true
+     },
+     {
+      "cmd": "cloner mask billing-staging",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "the prod one needs more memory too",
+    "commands": [
+     {
+      "cmd": "cloner resize billing 8g",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "q06",
+  "label": "improvised",
+  "why": "once",
+  "turns": [
+   {
+    "user": "translate the new strings",
+    "commands": [
+     {
+      "cmd": "lokal push",
+      "ok": true
+     },
+     {
+      "cmd": "lokal machine-translate de fr",
+      "ok": true
+     },
+     {
+      "cmd": "lokal pull",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "r01",
+  "label": "none",
+  "why": "odd tool once",
+  "turns": [
+   {
+    "user": "add a dns record for blog",
+    "commands": [
+     {
+      "cmd": "zonr add blog CNAME pages.example.com",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "and check it resolves",
+    "commands": [
+     {
+      "cmd": "dig blog.example.com",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "r02",
+  "label": "none",
+  "why": "code",
+  "turns": [
+   {
+    "user": "rename Widget to Card everywhere",
+    "commands": [
+     {
+      "cmd": "pnpm tsc",
+      "ok": true
+     }
+    ],
+    "edits": 12
+   },
+   {
+    "user": "commit",
+    "commands": [
+     {
+      "cmd": "git commit -am \"Rename\"",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "r03",
+  "label": "none",
+  "why": "reading",
+  "turns": [
+   {
+    "user": "what does the cron job do?",
+    "commands": [
+     {
+      "cmd": "cat crontab",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "r04",
+  "label": "none",
+  "why": "docs",
+  "turns": [
+   {
+    "user": "the api docs miss the new endpoint",
+    "commands": [
+     {
+      "cmd": "pnpm docs:build",
+      "ok": true
+     }
+    ],
+    "edits": 1
+   },
+   {
+    "user": "push it",
+    "commands": [
+     {
+      "cmd": "git push",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "r05",
+  "label": "none",
+  "why": "two odd one-offs",
+  "turns": [
+   {
+    "user": "pause the newsletter for a week",
+    "commands": [
+     {
+      "cmd": "newsr pause --days 7",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "order more coffee for the office",
+    "commands": [
+     {
+      "cmd": "brewbot order beans",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": []
+ },
+ {
+  "id": "r06",
+  "label": "none",
+  "why": "debugging",
+  "turns": [
+   {
+    "user": "tests hang on my machine",
+    "commands": [
+     {
+      "cmd": "pytest -x",
+      "ok": true
+     },
+     {
+      "cmd": "pytest -x -vv",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   },
+   {
+    "user": "only when offline?",
+    "commands": [
+     {
+      "cmd": "pytest -k net",
+      "ok": true
+     }
+    ],
+    "edits": 0
+   }
+  ],
+  "steps": []
+ }
+]

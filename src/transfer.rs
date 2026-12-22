@@ -28,6 +28,10 @@ pub fn export(engine: &mut Engine, only: Option<&str>, out: &mut impl Write) -> 
                 "namespace": ns, "text": c.text, "key": c.key, "tags": c.tags, "created_at": m.created_at,
                 "source": engine.source_of(m.id)?,
             });
+            let cues = engine.cues_of(m.id)?;
+            if !cues.is_empty() {
+                v["cues"] = json!(cues);
+            }
             if let Some(at) = expiry.at {
                 v["expires_at"] = json!(at);
             }
@@ -47,8 +51,8 @@ pub struct Imported {
     pub redacted: usize,
 }
 
-/// One memory to store: (namespace, text, key, tags, created_at, expires_at).
-type Item = (String, String, Option<String>, Vec<String>, Option<i64>, Option<i64>);
+/// One memory to store: (namespace, text, key, tags, created_at, expires_at, cues).
+type Item = (String, String, Option<String>, Vec<String>, Option<i64>, Option<i64>, Vec<String>);
 
 /// Reads hippo's export format, or the reference memory server's
 /// `memory.jsonl` (entities with observations, and relations), which go to
@@ -115,7 +119,7 @@ const BATCH: usize = 512;
 fn save(engine: &mut Engine, batch: &mut Vec<Item>, r: &mut Imported) -> Result<()> {
     let news: Vec<NewMemory> = batch
         .iter()
-        .map(|(ns, text, key, tags, created, expires)| NewMemory {
+        .map(|(ns, text, key, tags, created, expires, _)| NewMemory {
             ns,
             text,
             key: key.as_deref(),
@@ -125,7 +129,11 @@ fn save(engine: &mut Engine, batch: &mut Vec<Item>, r: &mut Imported) -> Result<
             expiry: Expiry { at: *expires, session: None },
         })
         .collect();
-    for o in engine.remember_many(&news)? {
+    let out = engine.remember_many(&news)?;
+    let cues: Vec<(i64, Vec<String>)> =
+        out.iter().zip(&*batch).map(|(o, it)| (o.id, o.cues(it.6.clone()))).collect();
+    engine.set_cues(&cues)?;
+    for o in out {
         if o.duplicate_of.is_some() {
             r.duplicates += 1;
             continue;
@@ -150,12 +158,22 @@ fn items(v: &Value, into: Option<&str>) -> Vec<Item> {
                 .flatten()
                 .filter_map(Value::as_str)
                 .filter(|o| !o.trim().is_empty())
-                .map(|o| (graph_ns(), format!("{name}: {}", o.trim()), None, tags.clone(), None, None))
+                .map(|o| {
+                    (graph_ns(), format!("{name}: {}", o.trim()), None, tags.clone(), None, None, vec![])
+                })
                 .collect()
         }
         Some("relation") => match (s("from"), s("relationType"), s("to")) {
             (Some(f), Some(rel), Some(t)) => {
-                vec![(graph_ns(), format!("{f} {} {t}", rel.replace('_', " ")), None, vec![], None, None)]
+                vec![(
+                    graph_ns(),
+                    format!("{f} {} {t}", rel.replace('_', " ")),
+                    None,
+                    vec![],
+                    None,
+                    None,
+                    vec![],
+                )]
             }
             _ => vec![],
         },
@@ -163,14 +181,23 @@ fn items(v: &Value, into: Option<&str>) -> Vec<Item> {
         None => {
             let Some(text) = s("text") else { return vec![] };
             let ns = into.or(s("namespace")).unwrap_or("default").to_string();
-            let tags = v
-                .get("tags")
-                .and_then(Value::as_array)
-                .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect())
-                .unwrap_or_default();
+            let list = |k: &str| -> Vec<String> {
+                v.get(k)
+                    .and_then(Value::as_array)
+                    .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect())
+                    .unwrap_or_default()
+            };
             let created = v.get("created_at").and_then(Value::as_i64);
             let expires = v.get("expires_at").and_then(Value::as_i64);
-            vec![(ns, text.to_string(), s("key").map(str::to_string), tags, created, expires)]
+            vec![(
+                ns,
+                text.to_string(),
+                s("key").map(str::to_string),
+                list("tags"),
+                created,
+                expires,
+                list("cues"),
+            )]
         }
     }
 }
@@ -184,7 +211,8 @@ mod tests {
         let mut a = Engine::in_memory(None).unwrap();
         a.remember("shop", "The shop deploys to Fly.io", Some("deploy.target"), &["ops".into()], None)
             .unwrap();
-        a.remember("global", "User prefers pnpm over npm", None, &[], None).unwrap();
+        let id = a.remember("global", "User prefers pnpm over npm", None, &[], None).unwrap().id;
+        a.set_cues(&[(id, vec!["JavaScript tooling".into()])]).unwrap();
         let mut buf = Vec::new();
         assert_eq!(export(&mut a, None, &mut buf).unwrap(), 2);
 
@@ -194,6 +222,8 @@ mod tests {
         let m = &b.list("shop", 10, None).unwrap()[0];
         assert_eq!((m.key.as_deref(), m.tags.clone()), (Some("deploy.target"), vec!["ops".to_string()]));
         assert_eq!(m.created_at, a.list("shop", 10, None).unwrap()[0].created_at);
+        let pnpm = b.list("global", 10, None).unwrap()[0].id;
+        assert_eq!(b.cues_of(pnpm).unwrap(), ["JavaScript tooling"]);
         // Importing again adds nothing.
         assert_eq!(import(&mut b, buf.as_slice(), None).unwrap().duplicates, 2);
     }

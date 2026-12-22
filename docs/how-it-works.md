@@ -195,6 +195,194 @@ memories with provenance (unoptimised build, loaded machine), nothing when
 nothing is recalled, and about 1 ms to saving a memory that names files (the
 git index is read in-process; spawning git would cost more than the hook).
 
+## Playbooks
+
+A fact answers "which port?"; a playbook answers "how do we ship this?". An
+agent that was shown a procedure saves it with `remember`:
+
+```text
+Playbook: release the CLI
+When: ship, publish or tag a new version
+1. Bump the version in `Cargo.toml` and `CHANGELOG.md`
+2. `git tag vX.Y.Z && git push --tags`
+3. `cargo publish`
+Check: `gh release view vX.Y.Z` lists four files
+```
+
+`Not when: <limit>` can be added; the agent is told to do so only for a limit
+the user stated. hippo checks the form and never writes or rewrites a playbook
+itself.
+
+- **What is refused**, with the reason and the form: no `When:` line that
+  says something, no step with an exact command, script or file, a single
+  step, or more than 20 steps or 2,400 characters. A plain memory with three
+  numbered steps is saved, with a hint to make it a playbook.
+- **How it is stored.** As an ordinary memory with a key,
+  `playbook.release-the-cli`. So `list`, `forget`, export, import, team
+  sharing, the viewer, secret redaction and history work as for any memory,
+  and an older hippo reads it as a long keyed note and loses nothing. The key
+  comes from the name; where letters and digits alone don't tell the name
+  ("release the C++ client", "release the C# client") a number is added. Saved
+  under the key of a plain note, a playbook replaces that note, and the reply
+  gives its own key (`release.steps` becomes `playbook.release.steps`).
+- **How it is found.** By its name, its `When:` line and any
+  [cues](#cues) saved with it, in an index apart from
+  the notes: an ordinary question gets the same notes in the same order as if
+  there were no playbooks. Questions about a fact (*who*, *when*, *which*,
+  *how long*) don't search playbooks at all.
+- **How it is shown.** Whole, after the notes, when its score is well above
+  the threshold and the request and the playbook don't name different actions
+  ("offboard a developer" finds the playbook for onboarding one, since
+  everything else matches). Otherwise, or when it would go over a `budget`
+  you set, one line: `#12 Playbook: release the CLI (3 steps, not shown;
+  recall "#12" returns them all)`. It is never cut.
+- **The prompt hook** adds only a playbook that would be shown whole, once
+  per session (then a pointer, until a compaction). As for notes, one that
+  reads as a dangerous instruction is [never injected](#security-and-privacy);
+  commands broken over lines within a step are joined before that check. A
+  download in one step and running it in the next is not caught.
+- **The session brief** names the playbooks in one line (up to 350 characters
+  of names, on top of the brief's budget).
+- **Changing one.** `replaces: 12` with the text `3. <new step>`, `After step
+  3: <step>`, `Remove step 3`, or a new `When:`, `Not when:` or `Check:`
+  line. The rest stays as it was and the old version stays as history. Plain
+  text that would replace the whole playbook is refused, and a full rewrite
+  that loses steps is saved with a list of the steps it lost. An edit in
+  `hippo ui` passes the same checks.
+- **Out of date.** A step naming a file, script or tool that is gone is
+  marked on that step (see [Memories that name code](#memories-that-name-code)),
+  and stays marked when another step is edited.
+
+- **Whose steps they are.** In agents with hippo's hooks, a playbook whose
+  steps the user gave in that session is marked *as the user taught it*, one
+  saved after a run nobody directed *from a run nobody directed*. The second
+  kind can't change or duplicate the first in a session where the user said
+  nothing of the change: the agent is told to ask, and it goes through after
+  the user's next prompt. An agent can't set or remove these marks with
+  `tags`. On the held-out sessions below, 25 of 30 taught
+  procedures were recognised as the user's, but so were 3 of 10 improvised
+  ones, which this then doesn't stop. The CLI, and agents without hooks,
+  have no such check.
+- **When it stops too early.** If the user directed more steps after the last
+  one a playbook has, and nobody saved them, it ends with
+  `INCOMPLETE: when the user directed this, they went on after step 5 with
+  …`, until they are added. The commands (at most eight, redacted) are kept in
+  a table of their own next to the playbook and go with it; they are not
+  exported or shared. On 40 held-out sessions with an agent that saves only the
+  first version, 35 playbooks stopped before the last step and 33 said so;
+  none of the others did. It goes by the words. If the user says it in none of
+  the command's ("send the traffic over" for `flipper switch`), hippo can't
+  tell that it belongs to the procedure, so a playbook in the user's words
+  that was saved in that session ends with `MAY BE INCOMPLETE: in the session
+  it was saved in, this ran after step 2: …` instead. That counts commands
+  that change something, with a tool the playbook uses or in the turn right
+  after it, so other work there is marked too. hippo does not ask the agent
+  about them. A command that changes something counts as saved only if it is in
+  one of the steps, not if the text below them names it ("Check: … the job
+  stays paused until `jobsctl resume JOB`"). An agent may decline to add the
+  last steps, holding them to be a separate job; the mark stays all the same.
+- **When a later note says otherwise.** A step that a newer note gives another
+  value for (a time, a version, a host, a path, a name) is shown with it:
+  `3. Wait 10 minutes for the mirror (newer note #45: The mirror takes 25
+  minutes now)`. Saving such a note also tells the agent which step to
+  correct. Newer means saved after the step was last changed, and dated so
+  too: an old note imported later is not, and changing another step, or
+  rewriting the playbook with this step as it was, leaves the mark. Dates
+  can still mislead: an old note edited today counts as today's. Fixed patterns that miss most: of 40 held-out notes that
+  contradict a step, 8 were put at that step and 1 at another; of 40 that
+  don't, none was.
+
+**The softer mark, measured** (`hippo playbook-eval --sessions
+eval/playbooks/past-heldout2.json`). An agent that saves the playbook by
+itself after the first turn, in sessions where the user goes on in other
+words:
+
+| | before | with the mark |
+|---|---:|---:|
+| first set (24 taught sessions): stops early and doesn't say so | 6 of 16 | 0 of 16 |
+| second set (10 taught sessions) | 5 of 6 | 0 of 6 |
+| complete, but marked all the same (first, second set) | 1 of 8, 1 of 4 | 1 of 8, 1 of 4 |
+| improvised sessions taken for the user's | 0 of 16 | 0 of 16 |
+
+A first version also asked the agent, once, whether the commands belonged to
+the playbook. It failed the rule set before the run, since it asked in one
+more improvised session, and was taken out. The second set was written after
+that to judge the mark alone. Both sets were written by whoever wrote the
+code, the second one knowing it, so take them as a check that the mark works,
+not as a rate to expect. They also show that hippo often doesn't ask for a
+short procedure at all: it did in 14 of 24 taught sessions of the first set
+and 2 of 10 of the second.
+
+Those simulated agents write no text below the steps, so a hole showed only in
+runs with a real one (the two dev scenarios of
+[`eval/procedural`](../eval/procedural/README.md#cut-playbooks) that are
+taught in parts): of 12 playbooks that stopped early, 10 didn't say so. With
+the rule about the text below the steps, all 7 of the next two runs do. Not
+all do: in 2 of 3 later runs of another scenario (`check_site`) the agent had
+added a step of its own, the playbook counted as nobody's, and it stopped
+early with no mark. The mark
+makes the agent say what is missing. It does not make it finish: it leaves a
+step such as `schemactl contract` to the user.
+
+### Measured
+
+`eval/playbooks`: 20 playbooks and 111 questions to set the thresholds, and a
+held-out set of 24 playbooks, 50 facts and 172 questions. The held-out
+playbooks were written by a model that saw only the tool's description (all 24
+passed the checks), and its questions by another that did not see the `When:`
+lines. First run:
+
+| held-out question | n | right, whole | right, named | wrong, whole | wrong, named | silent |
+|---|---:|---:|---:|---:|---:|---:|
+| in the playbook's words | 24 | 24 | 0 | 0 | 0 | 0 |
+| no word of its name | 48 | 8 | 10 | 1 | 2 | 27 |
+| a similar procedure that isn't stored | 30 | – | – | 4 | 14 | 12 |
+| a fact | 30 | – | – | 2 | 0 | 28 |
+| ordinary work ("rename `rollBack`") | 40 | – | – | 0 | 9 | 31 |
+
+"Named" lines come only from `recall`; the prompt hook stays silent there.
+All 30 fact questions still got their fact. After this run a few verbs
+("decommission", "retire") were added to the list of actions, which takes the
+4 to 2.
+
+So a request in other words is mostly missed by search: "get the latest SQL
+transforms live" doesn't find "release dbt models". That is why the brief
+names the playbooks: the agent can connect the two, and all 24 come back whole
+when asked for by name. Whether agents do so was not measured. Without the
+reranker 4 of the 48 come back whole, with keywords only 1.
+
+**With [cues](#cues)** more of these requests are found. The same 172 questions
+again (a repeat, not a fresh held-out test), with cues that Claude Haiku 5.5
+gave when it saved each playbook, from its text alone
+(`eval/playbooks/cues.json`):
+
+| question | n | right, whole | right, named | wrong, whole | wrong, named | silent |
+|---|---:|---:|---:|---:|---:|---:|
+| in the playbook's words | 24 | 24 | 0 | 0 | 0 | 0 |
+| no word of its name, no cues | 48 | 8 | 10 | 1 | 2 | 27 |
+| the same, with cues | 48 | 14 | 15 | 1 | 2 | 16 |
+| a similar procedure that isn't stored, no cues | 30 | – | – | 2 | 16 | 12 |
+| the same, with cues | 30 | – | – | 4 | 18 | 8 |
+| a fact, no cues or with | 30 | – | – | 2 | 0 | 28 |
+| ordinary work, no cues | 40 | – | – | 0 | 9 | 31 |
+| the same, with cues | 40 | – | – | 0 | 12 | 28 |
+
+So a third still find nothing, and two more requests for a similar procedure
+bring a whole playbook that does not belong. On the development set cues
+change little: 1 more of 24 reworded requests whole, 1 more of 21 similar ones.
+
+A playbook in the held-out set takes 156 tokens to show (median; 225 at
+most), the brief's line about 100, and the tool descriptions grew from 4,008 to
+4,385 characters (about 90 tokens). The question at stop is about 240
+tokens for six steps, and about 150 to add one.
+
+Left out after measuring on the development set:
+- **Searching the steps too.** 15 of 28 ordinary tasks ("run the tests")
+  brought up a playbook, instead of 2, for 2 more of 24 reworded requests.
+- **One threshold, the one for notes.** 17 of 21 similar-but-other requests
+  got a whole playbook; with the higher bar and the check of the action, 1.
+- **Pointers from the prompt hook.** 3 right ones for 18 wrong ones.
+
 ## Project facts from manifests
 
 "Which test runner do we use?" is often asked before anyone saved the
@@ -409,6 +597,73 @@ production database in?" is answered, though the region attribute (below)
 does that without them, by showing the reranker the memory without its
 Postgres glossary hint. LongMemEval and LoCoMo are in the [qualifier
 check](#the-qualifier-check)'s table. They are part of `--no-glossary`.
+
+## Cues
+
+"What car do I own?" shares no word with "User drives a Tesla Model 3", and
+the reranker often scores such a pair as low as an unrelated one. The agent
+that calls `remember` is a language model, so it is asked to add up to four
+`cues`: other words the fact may be asked for by.
+
+> remember("User's daughter plays the violin", cues: ["kid's hobby", "which
+> musical instrument does my child practise?"])
+
+This is doc2query (writing the questions a document answers, and indexing
+them with it) at no extra model call. hippo still calls none itself.
+
+**What they do.** The words of the cues are indexed after the memory's own,
+for BM25 and word alignment. The reranker reads the cues as one text, without
+the memory, and the better of that score and the memory's own counts.
+
+**What they don't.** They never appear in a reply. A cue "who is Miso's
+vet?" does not mean a vet is stored: the attribute, qualifier and name
+checks read the memory's own words, and for a question that asks for an
+attribute the reranker does not read cues at all. The memory's vector,
+`tidy`, duplicates and similar-memory notes ignore them. A cue over 100
+characters, with a secret, or that reads as an instruction to an agent is
+dropped, and a memory in which a secret was found (its key and tags included)
+gets none. They go with the
+memory in `export`, `import` and the team file (a shared memory without cues
+gets those you add later; cues already in the file stay as they are), and an edit in `hippo ui`,
+which marks memories that have them, keeps them. A
+[playbook](#playbooks) corrected by step keeps them too, and cues can
+get one shown whole, unless the request and the playbook's name and `When:`
+line name different actions. (Asking that both name the same one was tried:
+of the 14 reworded held-out requests that bring the right playbook whole
+it kept 10, for one wrong playbook less.) Memories without cues are
+found exactly as before.
+
+**Measured.** Claude Haiku 5.5 saved the 482 memories of our five sets one
+by one, seeing only the fact and hippo's tool descriptions (`eval/cues.py`;
+the cues are in `eval/cues.json`). The design was picked on the tuning half
+of our dataset and on `dev_dataset.json`; the held-out sets (the other half,
+`heldout_dataset.json` and `fresh/test.json`) were run once, against a rule
+written beforehand: at least 8 points more on zero-overlap questions, off-topic
+silence at most 1 point lower, near-miss silence at most 3. Counted on what
+`recall` returns; "no shared word" is every question of any kind that has no
+content word in common with its answer.
+
+| held out | without cues | with cues |
+|---|---:|---:|
+| answer in the first 3, all questions | 240 of 306 | **262** |
+| answer in the first 3, no shared word | 51 of 113 | **73** |
+| silent on off-topic questions | 55 of 56 | 55 |
+| silent on near misses | 51 of 93 | 49 |
+
+22 questions gained their answer and none lost it. The two near misses:
+"Which Python version do I usually default to?" and "What's Sam's favourite
+restaurant?". With all the memories in one namespace, 86 of 102 off-topic
+questions get silence instead of 87. See
+[benchmarks](benchmarks.md#cues) for each set and the designs compared.
+
+**Does the agent write them?** The field is optional. With one sentence
+about it in the tool's description, Haiku filled it in for all 482 single
+saves, all 40 of a bulk request and all 34 saves it made on its own in 42 runs of the
+[coding scenarios](benchmarks.md#coding-agent-outcomes). Without that
+sentence it did so for 19 of 34 of the latter, and none of ten in a bulk
+request.
+Other models were not tried. The field adds about 107 tokens to the tool
+definitions, and cues about 28 to a `remember` call.
 
 ## The attribute check
 
@@ -766,6 +1021,10 @@ say what was masked. The prompt hook does not save such statements at all.
 A key or tag that holds a secret is dropped, and a bare value saved under a
 key such as `staging.db.password` is masked. A namespace's name is not checked.
 The sentences it notes for the stop hook (`~/.hippo/sessions/`) are masked too.
+A command in a procedure is masked by the same rules before it is noted next
+to a playbook or quoted back to the agent. A password that is a plain word
+(`relctl unlock correcthorsebattery`) looks like any other argument and is
+kept there; the session's file has only fingerprints of commands.
 There is no flag to store a secret anyway: hippo injects memories into
 prompts and exports them as plain text, which is the wrong place for one,
 and a password manager is the right one. The rules, in the spirit of
@@ -814,7 +1073,8 @@ bare `/` or `#`, keywords in other languages, and secrets split over
 several lines. The rules lower the risk; they do not make hippo a place to
 paste secrets.
 
-`hippo scan` checks every stored row, superseded history included, and
+`hippo scan` checks every stored row, superseded history included, with its
+key, tags, cues and the steps noted after a playbook, and
 `hippo scan --apply` rewrites the secrets as `[redacted]` in place, with
 SQLite's `secure_delete` on, the namespace's index snapshots deleted, the
 database rewritten without its free space and the write-ahead log emptied,
@@ -1125,6 +1385,18 @@ test half of our dataset, measured with the version named; they are not
 directly comparable with today's 83%, because the defaults and the bench (which
 now searches project and global memory together, as the agent does) have
 changed since.
+
+Measured while building [playbooks](#playbooks), on 80 held-out sessions
+(`eval/playbooks/taught-heldout2.json`):
+- **A record of what ran, when nobody saved a playbook**: the user's words
+  and the commands that succeeded, kept for 60 days, named in the brief and
+  offered on a matching request as "last time, these ran in this order".
+  Keeping them worked: 27 of 30 taught procedures, 25 with every step, and 3
+  of 40 sessions of other work. Finding them did not: of 54 later requests
+  for the same procedure 9 brought the record up, and of 54 for something
+  else 5 did. What a user says while directing steps names the procedure too
+  loosely, and in live runs most records repeated a playbook the agent had
+  saved.
 
 Measured while building [facts that changed](#facts-that-changed), on the
 dev half of `eval/updates` (questions about now whose first memory states

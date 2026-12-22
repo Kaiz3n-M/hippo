@@ -170,6 +170,10 @@ the right things at the right moments.
   changed), hippo asks the agent to save the current fact with
   `replaces: <id>`, and `remember`'s reply points out a similar memory that is
   marked so.
+- **Playbooks.** A prompt that clearly asks for a stored procedure (*"publish
+  a new version"*) also gets its steps, all of them, once per session; the
+  brief at session start names the stored ones. See
+  [Playbooks](how-it-works.md#playbooks).
 - **When the agent stops** (Claude Code, Codex), hippo checks whether the
   session taught something that nobody saved, and if so asks the agent, once,
   to save what is durable. See [Save nudges](#save-nudges).
@@ -193,10 +197,12 @@ preferences and corrections, project conventions, decisions with their
 reasons, fixes found after effort, and environment facts. Not task progress,
 secrets, or what the repo's docs already say. Each memory is one
 self-contained sentence with the why, `scope: "global"` for facts about the
-user, and a `key` for facts that change. They also tell it to `recall` before
+user, a `key` for facts that change, and [cues](how-it-works.md#cues): other
+words it may be asked for by. They also tell it to `recall` before
 asking the user something they may have said in an earlier session. This adds
 about 90 tokens to the agent's context, once per session (about 320 in all for
-the instructions and the two descriptions, up from about 230).
+the instructions and the two descriptions, up from about 230). How to write a
+[playbook](how-it-works.md#playbooks) adds about 80 more.
 
 ### Save nudges
 
@@ -215,6 +221,44 @@ nothing qualifies. It is rule-based (no model call): the prompt hook notes the
 signals, the Stop hook reads the new part of the transcript (Claude Code's
 format; other agents' transcripts count nothing) and checks the store for
 memories the agent saved itself (capture's are tagged `#auto`).
+
+A fourth reason asks for a [playbook](how-it-works.md#playbooks): the user
+walked the agent through a procedure ("hold the beta channel, then bump",
+then "publish, then tag", then "reopen the channel"). It is judged by what the
+user said against what ran, not by a list of tools: at least three different
+commands that succeeded and change something beyond the working copy, and
+either their words name two or more of them, over two turns or in a stated
+order, or they gave them one at a time over three turns. Tests, builds,
+commits and commands that only look don't count, and neither does a run the
+agent worked out alone from one line: what it did is only what happened to
+work. The question quotes the user's words with the commands under them,
+without what only holds on this machine: no `cd` into a temporary folder, no
+`command -v`, a tool in a shell variable by its name, paths from the project's
+root. It is asked at most three times per session while nothing is saved.
+Once a playbook with half of the steps exists, each turn that adds steps
+brings a short question with just those (at most eight, and none after the
+agent left the playbook unchanged twice), since a procedure told step by step
+ends with the steps that matter most. It does not need the session length
+below. A playbook the agent leaves unfinished [says
+so](how-it-works.md#playbooks) when it is shown.
+
+For this the hook reads the last 16 MB of Claude Code's own transcript at each
+stop, and so does `remember` for a playbook. hippo stores neither the
+transcript nor the full commands. The session's file has counts, the
+transcript's path, a fingerprint of each kind of command asked about, and up
+to three sentences the user typed that sounded like teaching something (cut
+at 100 characters), which the nudge above quotes; they are removed once it was
+sent, or with the file. Other agents' transcripts are not read.
+
+Measured on written sessions by models that saw none of the rules, first run
+each: of 40 procedures told over 4 to 6 turns
+(`eval/playbooks/staged-heldout.json`) it asked about all 40, and about 1 of
+20 sessions of other work. A simulated agent that saves whatever it is asked to
+ended with every step in 32 of 40 and with the last one in 34 (35 and 38 after
+fixes made from that set). An earlier set of 80
+(`taught-heldout2.json`) gave 27 of 30 taught, 0 of 10 improvised and 3 of 40
+of other work. How often it fires in real sessions, and how often agents then
+save, was not measured here.
 
 It cannot loop: it never fires while the agent is already continuing because
 of a stop hook (`stop_hook_active`), never on a session of fewer than 2 prompts

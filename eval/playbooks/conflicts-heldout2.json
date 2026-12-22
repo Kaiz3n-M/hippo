@@ -1,0 +1,402 @@
+[
+ {
+  "playbook": "Playbook: Patch Tuesday\nWhen: patch the office servers\n1. Snapshot VMs\n2. `ansible-playbook patch.yml -l staging`\n3. Wait 24h\n4. Run against prod",
+  "fact": "We now let patches soak on staging for three days.",
+  "conflict_step": 3
+ },
+ {
+  "playbook": "Playbook: Lambda rollout\nWhen: release thumbnailer\n1. `sam build`\n2. `sam deploy --config-env eu`\n3. Shift `live` alias 50%",
+  "fact": "The video transcoder function deploys with --config-env us.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Refresh staging DB\nWhen: copy prod data to test\n1. Dump with `pg_dump -Fc`\n2. Recreate `clinic_stg` on `stg-db`\n3. Restore with `pg_restore`\n4. Scrub using `scripts/anonymise.sql`",
+  "fact": "The scrubbing script was renamed to scripts/mask_pii.sql last sprint.",
+  "conflict_step": 4
+ },
+ {
+  "playbook": "Playbook: Flyover basemap\nWhen: new imagery\n1. Mosaic 3857\n2. Slice 10-18\n3. Activate keep previous",
+  "fact": "Thermal overlays only need tiles down to zoom 16.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Excursion response\nWhen: freezer went warm\n1. `stockward hold --location <unit>`\n2. Export 12 hours of trace with `frostlog export --since 12h`\n3. Open deviation in `qadesk`",
+  "fact": "QA wants a full 24 hours of temperature history attached to any excursion.",
+  "conflict_step": 2
+ },
+ {
+  "playbook": "Playbook: Publish handbook\nWhen: put policy edits live\n1. Build with `mkdocs build --strict`\n2. Upload: `aws s3 sync site/ s3://orrin-handbook --delete`\n3. Invalidate distribution `E2ORRIN`",
+  "fact": "After the migration the handbook's CloudFront distribution is E9KTR4.",
+  "conflict_step": 3
+ },
+ {
+  "playbook": "Playbook: Android internal release\nWhen: get a build to testers\n1. `./gradlew bumpVersionCode`\n2. `./gradlew bundleRelease`\n3. `fastlane supply --track internal`",
+  "fact": "Testers were all moved onto the closed alpha track; nobody watches internal anymore.",
+  "conflict_step": 3
+ },
+ {
+  "playbook": "Playbook: Failover drill\nWhen: failover practice\n1. Announce in `#infra`\n2. Promote `pg-r2`\n3. Repoint\n4. Fail back",
+  "fact": "Real incidents are announced in #incident, drills stay where they are.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Cinema listing update\nWhen: publish showtimes\n1. Import distributor sheet\n2. `reelbook build --week`\n3. Push to website Monday 10:00\n4. Sync lobby screens",
+  "fact": "Listings need to be online by Sunday evening instead.",
+  "conflict_step": 3
+ },
+ {
+  "playbook": "Playbook: Print exam papers\nWhen: prepare the exam run\n1. Lock question bank\n2. Render with `examgen --seed`\n3. Send to room `B14` copier",
+  "fact": "B14's copier is gone; use the one in C02.",
+  "conflict_step": 3
+ },
+ {
+  "playbook": "Playbook: Deploy the clinic portal\nWhen: portal release\n1. Merge to `release`\n2. `make deploy REGION=eu-west-1`\n3. Smoke login",
+  "fact": "The portal's staging copy runs in us-east-2 to keep costs down.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Infra change\nWhen: terraform apply\n1. Plan to file\n2. One reviewer\n3. Apply saved plan",
+  "fact": "We're on Terraform 1.9 across all the stacks.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Contract signature pack\nWhen: send contract out\n1. Generate from template `msa-v3`\n2. Legal review\n3. Send through SignNest",
+  "fact": "Legal retired v3; all new agreements start from msa-v4.",
+  "conflict_step": 1
+ },
+ {
+  "playbook": "Playbook: Release firmware\nWhen: push a device update\n1. Sign with `--key prod`\n2. Canary on `warehouse-lab`\n3. Ramp `--percent 10`",
+  "fact": "Sandbox builds are signed with the dev key.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Publish handbook\nWhen: update staff docs\n1. `mkdocs build --strict`\n2. Sync to `s3://orrin-handbook`\n3. Invalidate `E2ORRIN`",
+  "fact": "The marketing site uses distribution E7MKT1.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Greenhouse irrigation change\nWhen: watering tweak\n1. Set 12 minutes\n2. Zone `B`\n3. Check moisture",
+  "fact": "Zone C stays on a 20 minute cycle for the citrus.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Greenhouse irrigation change\nWhen: adjust watering\n1. `sprout schedule set --minutes 12`\n2. Apply to zone `B`\n3. Check moisture after an hour",
+  "fact": "Six minutes per cycle is what the agronomist wants for now.",
+  "conflict_step": 1
+ },
+ {
+  "playbook": "Playbook: Cut a library release\nWhen: new version\n1. `npm version`\n2. `npm run build`\n3. `npm publish --tag next`\n4. Push tags",
+  "fact": "The CLI repo, unlike the library, is built with pnpm.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Race results\nWhen: post times\n1. Ingest\n2. Match bibs\n3. DQs\n4. Publish provisional",
+  "fact": "bibs.csv is produced by the registration desk the night before.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Ship the quarterly journal\nWhen: publish the next issue\n1. Gather papers with `folio gather --issue N`\n2. Mint DOIs with `folio doi mint`\n3. Typeset using `folio press --template quarterly`\n4. Make visible with `folio shelve --visible`",
+  "fact": "Since the redesign, typesetting has to use the two-column template rather than the old one.",
+  "conflict_step": 3
+ },
+ {
+  "playbook": "Playbook: Loan an object\nWhen: outgoing loan\n1. Open loan\n2. Attach 4 condition photos\n3. Packing list\n4. Mark transit",
+  "fact": "Incoming loans need photos within 24 hours of arrival.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Nightly backup verify\nWhen: check backups restore\n1. Restore latest snapshot to `db-scratch`\n2. Run row count script\n3. Post result in `#ops`",
+  "fact": "The scratch restore box is now db-sandbox-2.",
+  "conflict_step": 1
+ },
+ {
+  "playbook": "Playbook: Submit iOS beta\nWhen: beta build\n1. Bump\n2. Archive `Lumen`\n3. Export\n4. Upload",
+  "fact": "External testers need a short what's-new note added in App Store Connect.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Data export for partner\nWhen: monthly file\n1. Export\n2. Encrypt with 2025 PGP key\n3. sftp to `/drop`",
+  "fact": "The partner's contact for delivery problems is their data desk.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Contract signature pack\nWhen: contract out\n1. Template `msa-v3`\n2. Legal review\n3. SignNest",
+  "fact": "NDAs have their own template, nda-v5.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Grant payments\nWhen: pay a funding round\n1. Import awards\n2. Run `fundry screen`\n3. Build `--format sepa` file\n4. Submit to `--approver dana`",
+  "fact": "Payment files for grants are to be submitted to Ravi for approval from January.",
+  "conflict_step": 4
+ },
+ {
+  "playbook": "Playbook: Weekly digest\nWhen: send newsletter\n1. Compose\n2. Proof\n3. Schedule `sat 07:00`",
+  "fact": "Back in 2024 the digest used to go out on Thursdays.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Warehouse cycle count\nWhen: count stock\n1. Freeze aisle in WMS\n2. Export count sheet\n3. Enter counts\n4. Post variances under 2% automatically",
+  "fact": "Auditors lowered the auto-post tolerance to half a percent.",
+  "conflict_step": 4
+ },
+ {
+  "playbook": "Playbook: Restart the render farm\nWhen: farm hung\n1. Drain `--timeout 10m`\n2. Restart scheduler\n3. Undrain",
+  "fact": "The farm was stuck twice in October because of a full licence server.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Weekly digest\nWhen: send the friday newsletter\n1. Compose with `inkpost compose --tag digest`\n2. Proof to the editor\n3. Schedule for `sat 07:00`",
+  "fact": "Readers get the digest at 8 on Sunday mornings now.",
+  "conflict_step": 3
+ },
+ {
+  "playbook": "Playbook: Send donor receipts\nWhen: receipts\n1. Donations over \u00a320\n2. Render\n3. From `giving@fernlea.example`",
+  "fact": "Volunteer rota emails are sent from rota@fernlea.example.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Data export for partner\nWhen: send partner the monthly file\n1. Run `export.py --month`\n2. Encrypt with their 2025 PGP key\n3. Upload via sftp to `/drop`",
+  "fact": "The partner rotated keys, encrypt to the 2027 one.",
+  "conflict_step": 2
+ },
+ {
+  "playbook": "Playbook: Backfill orders\nWhen: repair order gaps\n1. Pause `nightly_orders`\n2. Replay raw\n3. Rebuild marts\n4. Resume",
+  "fact": "nightly_orders normally kicks off at 02:00 UTC, which is still correct.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Deploy the clinic portal\nWhen: release portal\n1. Merge to `release` branch\n2. Run `make deploy REGION=eu-west-1`\n3. Smoke test login",
+  "fact": "Portal hosting is in eu-central-1 as of last week.",
+  "conflict_step": 2
+ },
+ {
+  "playbook": "Playbook: Month-end freight billing\nWhen: send carriers invoices\n1. Freeze period\n2. Rate unrated loads\n3. Draft invoices\n4. Issue and sync ledger",
+  "fact": "Freezing a period usually takes a couple of minutes, don't panic if it seems hung.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Refresh staging DB\nWhen: reload test data\n1. Dump prod excluding `audit_log` data\n2. Recreate `clinic_stg`\n3. Restore\n4. Anonymise",
+  "fact": "We leave audit_log data out because it's over 200 GB.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Backfill orders\nWhen: fill missing days\n1. `pipectl pause nightly_orders`\n2. `pipectl replay orders_raw`\n3. `pipectl build --select marts.orders+`\n4. `pipectl resume nightly_orders`",
+  "fact": "nightly_orders has been split up and the job that needs pausing is called orders_incremental.",
+  "conflict_step": 1
+ },
+ {
+  "playbook": "Playbook: Restart the render farm\nWhen: farm is stuck\n1. Drain with `farmctl drain --timeout 10m`\n2. Restart scheduler\n3. Undrain",
+  "fact": "Long frames need longer: give the drain a 45 minute timeout.",
+  "conflict_step": 1
+ },
+ {
+  "playbook": "Playbook: Renew VPN certs\nWhen: vpn cert expiring\n1. Generate CSR\n2. Sign with the internal CA for 365 days\n3. Copy to `vpn-gw-1`\n4. Reload openvpn",
+  "fact": "Security capped certificate lifetime at 90 days.",
+  "conflict_step": 2
+ },
+ {
+  "playbook": "Playbook: Lecture upload\nWhen: post recording\n1. Trim\n2. Caption `--lang en`\n3. Push unlisted",
+  "fact": "Guest seminars are published publicly once the speaker signs a release.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Month-end freight billing\nWhen: bill the carriers' customers\n1. Freeze the period: `haulctl period freeze`\n2. Rate loads: `haulctl rate apply --only-unrated`\n3. Draft: `haulctl bill run --draft`\n4. Get Marta to approve totals\n5. Issue: `haulctl bill issue`",
+  "fact": "Marta moved to procurement, so Joaquin now signs off the freight totals.",
+  "conflict_step": 4
+ },
+ {
+  "playbook": "Playbook: Publish podcast\nWhen: new episode\n1. Level `-16`\n2. Chapters\n3. Schedule Friday 06:00",
+  "fact": "The bonus members-only feed goes out on Tuesdays at noon.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Submit iOS beta\nWhen: testflight build\n1. `agvtool next-version -all`\n2. Archive scheme `Lumen`\n3. Export with `export.plist`\n4. Upload with altool",
+  "fact": "The app target was rebranded and you archive the LumenGo scheme now.",
+  "conflict_step": 2
+ },
+ {
+  "playbook": "Playbook: Patch Tuesday\nWhen: patch servers\n1. Snapshot\n2. Patch staging\n3. Wait 24h\n4. Patch prod",
+  "fact": "Laptops are patched through MDM on a weekly cycle.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Badge printing\nWhen: badges\n1. Pull roster\n2. Dedupe\n3. Render speakers purple\n4. Send to inkwell",
+  "fact": "Lanyards for the gala come from a supplier called Threadbare.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Payroll\nWhen: monthly pay\n1. Pull hours\n2. Calc\n3. Lock\n4. Release slips\n5. Bank file to `/srv/finance/in`",
+  "fact": "Expense claims are exported to /srv/finance/expenses, separately from pay.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Cut a library release\nWhen: publish the package\n1. `npm version`\n2. `npm run build`\n3. `npm publish --tag next`\n4. `git push --follow-tags`",
+  "fact": "The project switched its package manager, builds are done with pnpm build.",
+  "conflict_step": 2
+ },
+ {
+  "playbook": "Playbook: Badge printing\nWhen: name tags for an event\n1. Pull roster\n2. Dedupe\n3. Render with speakers purple\n4. Dispatch to vendor `inkwell`",
+  "fact": "We dropped Inkwell; Papertrail Press does our badges.",
+  "conflict_step": 4
+ },
+ {
+  "playbook": "Playbook: Lecture upload\nWhen: post class video\n1. Trim with `reel snip --auto-silence`\n2. Caption with `reel caption`\n3. Push with `campus push --visibility unlisted`",
+  "fact": "Department policy changed: lecture videos must be restricted to enrolled students, not unlisted.",
+  "conflict_step": 3
+ },
+ {
+  "playbook": "Playbook: Excursion response\nWhen: cold store alarm\n1. Hold stock\n2. Export `--since 12h`\n3. Open deviation",
+  "fact": "Freezer 4 got a new compressor in November.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Ship a theme update\nWhen: release storefront theme\n1. `shopify theme check`\n2. `shopify theme push --theme 1180`\n3. Publish after QA",
+  "fact": "The live storefront theme id is 2294.",
+  "conflict_step": 2
+ },
+ {
+  "playbook": "Playbook: Seed lot release\nWhen: release seed\n1. Germination at least 85%\n2. Lift hold\n3. Labels\n4. Catalog",
+  "fact": "Wildflower mixes have their own threshold of 70%, handled by a different process.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Ship the quarterly journal\nWhen: release the review\n1. Gather with `folio gather`\n2. Mint DOIs\n3. Typeset with `--template quarterly`\n4. Shelve visible",
+  "fact": "The annual supplement is typeset with the monograph template.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Menu price change\nWhen: update kiosk prices\n1. Validate `prices.csv`\n2. Stage\n3. Promote at `22:00`\n4. Reload kiosks at `22:05`",
+  "fact": "Harbour site trades until midnight so price promotion is moved to 00:30.",
+  "conflict_step": 3
+ },
+ {
+  "playbook": "Playbook: Send donor receipts\nWhen: year end receipts\n1. Pull donations over \u00a320\n2. Render receipts\n3. Email from `giving@fernlea.example`",
+  "fact": "Receipts should go out from supporters@fernlea.example.",
+  "conflict_step": 3
+ },
+ {
+  "playbook": "Playbook: Nightly backup verify\nWhen: test restores\n1. Restore to `db-scratch`\n2. Row counts\n3. Post in `#ops`",
+  "fact": "I like the row count summary as a table rather than a list.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Renew VPN certs\nWhen: vpn certificate\n1. CSR\n2. Sign for 365 days\n3. Copy to `vpn-gw-1`\n4. Reload",
+  "fact": "The public website certificates come from Let's Encrypt and last 90 days.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Flyover basemap\nWhen: update map tiles\n1. Mosaic in `--crs 3857`\n2. Slice `--zoom 10-18`\n3. Activate keeping previous",
+  "fact": "Field crews need deeper detail, so tiles go to zoom 20.",
+  "conflict_step": 2
+ },
+ {
+  "playbook": "Playbook: Race results\nWhen: publish times\n1. Ingest the `finish` mat\n2. Match bibs using `bibs.csv`\n3. Apply DQs\n4. Publish provisional\n5. Finalise after a 30 minute protest window",
+  "fact": "Protest window is a full hour under this season's rules.",
+  "conflict_step": 5
+ },
+ {
+  "playbook": "Playbook: Android internal release\nWhen: tester build\n1. Bump version code\n2. `bundleRelease`\n3. Supply to `internal`",
+  "fact": "Production releases start with a 5% staged rollout.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Seed lot release\nWhen: clear a lot for sale\n1. Record germination, pass mark 85%\n2. Lift hold\n3. Print labels\n4. Enable in catalog",
+  "fact": "The certifier raised the minimum germination rate to 90 percent.",
+  "conflict_step": 1
+ },
+ {
+  "playbook": "Playbook: Lambda rollout\nWhen: release the thumbnailer\n1. `sam build`\n2. `sam deploy --config-env eu`\n3. Publish a version\n4. Shift 50% of the `live` alias",
+  "fact": "The thumbnailer stack is deployed with the frankfurt config env, which replaced the one called eu.",
+  "conflict_step": 2
+ },
+ {
+  "playbook": "Playbook: Onboard a volunteer\nWhen: new volunteer\n1. Create record\n2. Background check\n3. Invite to `#volunteers`\n4. Welcome pack",
+  "fact": "Background checks tend to take about a week over the holidays.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Warehouse cycle count\nWhen: stock count\n1. Freeze aisle\n2. Export sheet\n3. Enter counts\n4. Auto-post under 2%",
+  "fact": "Anything above the tolerance is reviewed by the shift lead.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Cinema listing update\nWhen: showtimes\n1. Import sheet\n2. Build week\n3. Publish Monday 10:00\n4. Sync screens",
+  "fact": "The lobby screens were replaced with bigger ones last spring.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Payroll\nWhen: pay staff\n1. Pull hours\n2. `paymill calc` and review anomalies\n3. `paymill lock`\n4. Release slips\n5. Write bank file to `/srv/finance/in`",
+  "fact": "Finance asked for bank files to be dropped in /srv/treasury/inbound.",
+  "conflict_step": 5
+ },
+ {
+  "playbook": "Playbook: Failover drill\nWhen: practice db failover\n1. Announce in `#infra`\n2. Promote replica `pg-r2`\n3. Repoint app\n4. Fail back",
+  "fact": "pg-r2 was decommissioned; the standby to promote is pg-r5.",
+  "conflict_step": 2
+ },
+ {
+  "playbook": "Playbook: Deploy API\nWhen: ship the backend\n1. Build `docker build -t reg.tallowfin.example/api:<date> .`\n2. Push to `reg.tallowfin.example`\n3. Set image in `-n staging`\n4. Set image in `-n prod`",
+  "fact": "Our images now live at registry.tallowfin.example/core, the old host is being switched off.",
+  "conflict_step": 2
+ },
+ {
+  "playbook": "Playbook: Ship a theme update\nWhen: theme release\n1. `shopify theme check`\n2. Push `--theme 1180`\n3. Publish after QA",
+  "fact": "Theme 1180 was duplicated to 1181 as a backup copy nobody should push to.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Grant payments\nWhen: pay grantees\n1. Import\n2. Screen\n3. Build SEPA file\n4. Submit to dana",
+  "fact": "Dana prefers to get approval requests before 3pm.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Print exam papers\nWhen: exam prep\n1. Lock bank\n2. Render with seed\n3. Copy in `B14`",
+  "fact": "Large-print versions should be on yellow paper.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Rotate API keys\nWhen: cycle the payment key\n1. Create new key in dashboard\n2. Store in Vault at `kv/pay/live`\n3. Restart `checkout` service",
+  "fact": "Payment secrets got moved under kv/commerce/payments.",
+  "conflict_step": 2
+ },
+ {
+  "playbook": "Playbook: Release firmware\nWhen: roll out a new device image\n1. Sign with `otaforge sign --key prod`\n2. Stash untargeted\n3. Canary on the `warehouse-lab` group\n4. Ramp to `--percent 10`\n5. Ramp to 100 after 48h",
+  "fact": "First fleet ramp is 2 percent these days.",
+  "conflict_step": 4
+ },
+ {
+  "playbook": "Playbook: Rotate API keys\nWhen: new payment key\n1. Create key\n2. Store at `kv/pay/live`\n3. Restart `checkout`",
+  "fact": "Test-mode payment keys sit at kv/pay/test.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Publish podcast\nWhen: release an episode\n1. Level to `-16` LUFS\n2. Add chapters\n3. Schedule Friday 06:00",
+  "fact": "Our distributor wants episodes mastered at -14 from this month.",
+  "conflict_step": 1
+ },
+ {
+  "playbook": "Playbook: Menu price change\nWhen: new prices\n1. Validate\n2. Stage\n3. Promote `22:00`\n4. Reload kiosks",
+  "fact": "Prices in the csv include VAT.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Infra change\nWhen: apply terraform\n1. `terraform plan -out`\n2. Get one reviewer on the plan\n3. Apply the saved plan",
+  "fact": "Since the outage, plans need two reviewers before anyone applies.",
+  "conflict_step": 2
+ },
+ {
+  "playbook": "Playbook: Deploy API\nWhen: ship backend\n1. Build image\n2. Push to `reg.tallowfin.example`\n3. Roll `-n staging`\n4. Roll `-n prod`",
+  "fact": "The worker service moved its images to a different registry, ghcr.io/tallowfin.",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: Loan an object\nWhen: lend a piece out\n1. Open the loan with `curio loan open`\n2. Attach at least 4 condition photos\n3. Create packing list\n4. Mark `--status transit`",
+  "fact": "Insurers now insist on eight condition shots minimum.",
+  "conflict_step": 2
+ },
+ {
+  "playbook": "Playbook: Onboard a volunteer\nWhen: add a new volunteer\n1. Create record in roster app\n2. Run background check\n3. Invite to `#volunteers` channel\n4. Send welcome pack",
+  "fact": "Volunteer chat happens in #field-team since the reorg.",
+  "conflict_step": 3
+ }
+]

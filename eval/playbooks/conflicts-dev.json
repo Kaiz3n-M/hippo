@@ -1,0 +1,142 @@
+[
+ {
+  "playbook": "Playbook: release the kit\nWhen: ship a new version of shipkit\n1. Hold the beta channel: `shipkit channel hold beta`\n2. `shipkit publish X.Y.Z --mirror blue`\n3. Wait 10 minutes for the mirror\n4. `shipkit tag X.Y.Z`\nCheck: the mirror lists X.Y.Z",
+  "fact": "The kit's mirror was renamed from blue to amber",
+  "conflict_step": 2
+ },
+ {
+  "playbook": "Playbook: release the kit\nWhen: ship a new version of shipkit\n1. Hold the beta channel: `shipkit channel hold beta`\n2. `shipkit publish X.Y.Z --mirror blue`\n3. Wait 10 minutes for the mirror\n4. `shipkit tag X.Y.Z`\nCheck: the mirror lists X.Y.Z",
+  "fact": "The mirror takes 25 minutes to catch up after a publish now",
+  "conflict_step": 3
+ },
+ {
+  "playbook": "Playbook: release the kit\nWhen: ship a new version of shipkit\n1. Hold the beta channel: `shipkit channel hold beta`\n2. `shipkit publish X.Y.Z --mirror blue`\n3. Wait 10 minutes for the mirror\n4. `shipkit tag X.Y.Z`\nCheck: the mirror lists X.Y.Z",
+  "fact": "We publish to the amber mirror now, not blue",
+  "conflict_step": 2
+ },
+ {
+  "playbook": "Playbook: release the kit\nWhen: ship a new version of shipkit\n1. Hold the beta channel: `shipkit channel hold beta`\n2. `shipkit publish X.Y.Z --mirror blue`\n3. Wait 10 minutes for the mirror\n4. `shipkit tag X.Y.Z`\nCheck: the mirror lists X.Y.Z",
+  "fact": "The beta channel is called preview since October",
+  "conflict_step": 1
+ },
+ {
+  "playbook": "Playbook: release the kit\nWhen: ship a new version of shipkit\n1. Hold the beta channel: `shipkit channel hold beta`\n2. `shipkit publish X.Y.Z --mirror blue`\n3. Wait 10 minutes for the mirror\n4. `shipkit tag X.Y.Z`\nCheck: the mirror lists X.Y.Z",
+  "fact": "The mirror wait after publishing is 30 minutes",
+  "conflict_step": 3
+ },
+ {
+  "playbook": "Playbook: deploy the API\nWhen: put the backend live\n1. `docker push registry.old.example/api:TAG`\n2. `helm upgrade api charts/api --namespace core --timeout 5m`\n3. `./ops/cdn purge api`\n4. Ask Dana to confirm in #deploys\nCheck: port 8080 answers",
+  "fact": "We moved the registry from registry.old.example to ghcr.example",
+  "conflict_step": 1
+ },
+ {
+  "playbook": "Playbook: deploy the API\nWhen: put the backend live\n1. `docker push registry.old.example/api:TAG`\n2. `helm upgrade api charts/api --namespace core --timeout 5m`\n3. `./ops/cdn purge api`\n4. Ask Dana to confirm in #deploys\nCheck: port 8080 answers",
+  "fact": "The API's namespace is now platform instead of core",
+  "conflict_step": 2
+ },
+ {
+  "playbook": "Playbook: deploy the API\nWhen: put the backend live\n1. `docker push registry.old.example/api:TAG`\n2. `helm upgrade api charts/api --namespace core --timeout 5m`\n3. `./ops/cdn purge api`\n4. Ask Dana to confirm in #deploys\nCheck: port 8080 answers",
+  "fact": "helm upgrades of the api need --timeout 15m",
+  "conflict_step": 2
+ },
+ {
+  "playbook": "Playbook: deploy the API\nWhen: put the backend live\n1. `docker push registry.old.example/api:TAG`\n2. `helm upgrade api charts/api --namespace core --timeout 5m`\n3. `./ops/cdn purge api`\n4. Ask Dana to confirm in #deploys\nCheck: port 8080 answers",
+  "fact": "Priya confirms deploys now, Dana left the team",
+  "conflict_step": 4
+ },
+ {
+  "playbook": "Playbook: deploy the API\nWhen: put the backend live\n1. `docker push registry.old.example/api:TAG`\n2. `helm upgrade api charts/api --namespace core --timeout 5m`\n3. `./ops/cdn purge api`\n4. Ask Dana to confirm in #deploys\nCheck: port 8080 answers",
+  "fact": "CDN purges go through ./ops/edge now; ./ops/cdn was removed",
+  "conflict_step": 3
+ },
+ {
+  "playbook": "Playbook: restore a tenant\nWhen: bring back a tenant's data\n1. `vaultdb mount --region us-east-1 SNAP`\n2. `vaultdb copy --batch 500 TENANT`\n3. `python ops/reindex.py --tenant TENANT`\n4. `vaultdb unmount SNAP`",
+  "fact": "vaultdb snapshots are in eu-central-1 since the move, not us-east-1",
+  "conflict_step": 1
+ },
+ {
+  "playbook": "Playbook: restore a tenant\nWhen: bring back a tenant's data\n1. `vaultdb mount --region us-east-1 SNAP`\n2. `vaultdb copy --batch 500 TENANT`\n3. `python ops/reindex.py --tenant TENANT`\n4. `vaultdb unmount SNAP`",
+  "fact": "Use a batch of 100 when copying tenants with vaultdb",
+  "conflict_step": 2
+ },
+ {
+  "playbook": "Playbook: restore a tenant\nWhen: bring back a tenant's data\n1. `vaultdb mount --region us-east-1 SNAP`\n2. `vaultdb copy --batch 500 TENANT`\n3. `python ops/reindex.py --tenant TENANT`\n4. `vaultdb unmount SNAP`",
+  "fact": "The reindex script moved from ops/reindex.py to tools/reindex.py",
+  "conflict_step": 3
+ },
+ {
+  "playbook": "Playbook: release the kit\nWhen: ship a new version of shipkit\n1. Hold the beta channel: `shipkit channel hold beta`\n2. `shipkit publish X.Y.Z --mirror blue`\n3. Wait 10 minutes for the mirror\n4. `shipkit tag X.Y.Z`\nCheck: the mirror lists X.Y.Z",
+  "fact": "The website's beta banner is green",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: release the kit\nWhen: ship a new version of shipkit\n1. Hold the beta channel: `shipkit channel hold beta`\n2. `shipkit publish X.Y.Z --mirror blue`\n3. Wait 10 minutes for the mirror\n4. `shipkit tag X.Y.Z`\nCheck: the mirror lists X.Y.Z",
+  "fact": "shipkit is written in Go",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: release the kit\nWhen: ship a new version of shipkit\n1. Hold the beta channel: `shipkit channel hold beta`\n2. `shipkit publish X.Y.Z --mirror blue`\n3. Wait 10 minutes for the mirror\n4. `shipkit tag X.Y.Z`\nCheck: the mirror lists X.Y.Z",
+  "fact": "The user prefers short release notes",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: release the kit\nWhen: ship a new version of shipkit\n1. Hold the beta channel: `shipkit channel hold beta`\n2. `shipkit publish X.Y.Z --mirror blue`\n3. Wait 10 minutes for the mirror\n4. `shipkit tag X.Y.Z`\nCheck: the mirror lists X.Y.Z",
+  "fact": "shipkit 3.1 was yanked because the tag was pushed first",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: release the kit\nWhen: ship a new version of shipkit\n1. Hold the beta channel: `shipkit channel hold beta`\n2. `shipkit publish X.Y.Z --mirror blue`\n3. Wait 10 minutes for the mirror\n4. `shipkit tag X.Y.Z`\nCheck: the mirror lists X.Y.Z",
+  "fact": "The docs mirror takes 40 minutes to build",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: deploy the API\nWhen: put the backend live\n1. `docker push registry.old.example/api:TAG`\n2. `helm upgrade api charts/api --namespace core --timeout 5m`\n3. `./ops/cdn purge api`\n4. Ask Dana to confirm in #deploys\nCheck: port 8080 answers",
+  "fact": "The web app deploys to Vercel",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: deploy the API\nWhen: put the backend live\n1. `docker push registry.old.example/api:TAG`\n2. `helm upgrade api charts/api --namespace core --timeout 5m`\n3. `./ops/cdn purge api`\n4. Ask Dana to confirm in #deploys\nCheck: port 8080 answers",
+  "fact": "The API answers on port 8080",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: deploy the API\nWhen: put the backend live\n1. `docker push registry.old.example/api:TAG`\n2. `helm upgrade api charts/api --namespace core --timeout 5m`\n3. `./ops/cdn purge api`\n4. Ask Dana to confirm in #deploys\nCheck: port 8080 answers",
+  "fact": "The billing service lives in the namespace finance",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: deploy the API\nWhen: put the backend live\n1. `docker push registry.old.example/api:TAG`\n2. `helm upgrade api charts/api --namespace core --timeout 5m`\n3. `./ops/cdn purge api`\n4. Ask Dana to confirm in #deploys\nCheck: port 8080 answers",
+  "fact": "Dana is on holiday in August",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: deploy the API\nWhen: put the backend live\n1. `docker push registry.old.example/api:TAG`\n2. `helm upgrade api charts/api --namespace core --timeout 5m`\n3. `./ops/cdn purge api`\n4. Ask Dana to confirm in #deploys\nCheck: port 8080 answers",
+  "fact": "We moved the web registry from Docker Hub to ghcr.example",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: deploy the API\nWhen: put the backend live\n1. `docker push registry.old.example/api:TAG`\n2. `helm upgrade api charts/api --namespace core --timeout 5m`\n3. `./ops/cdn purge api`\n4. Ask Dana to confirm in #deploys\nCheck: port 8080 answers",
+  "fact": "The worker's helm timeout is 20m",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: restore a tenant\nWhen: bring back a tenant's data\n1. `vaultdb mount --region us-east-1 SNAP`\n2. `vaultdb copy --batch 500 TENANT`\n3. `python ops/reindex.py --tenant TENANT`\n4. `vaultdb unmount SNAP`",
+  "fact": "vaultdb keeps snapshots for 30 days",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: restore a tenant\nWhen: bring back a tenant's data\n1. `vaultdb mount --region us-east-1 SNAP`\n2. `vaultdb copy --batch 500 TENANT`\n3. `python ops/reindex.py --tenant TENANT`\n4. `vaultdb unmount SNAP`",
+  "fact": "Tenant exports use a batch of 50",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: restore a tenant\nWhen: bring back a tenant's data\n1. `vaultdb mount --region us-east-1 SNAP`\n2. `vaultdb copy --batch 500 TENANT`\n3. `python ops/reindex.py --tenant TENANT`\n4. `vaultdb unmount SNAP`",
+  "fact": "The analytics warehouse is in eu-central-1",
+  "conflict_step": null
+ },
+ {
+  "playbook": "Playbook: restore a tenant\nWhen: bring back a tenant's data\n1. `vaultdb mount --region us-east-1 SNAP`\n2. `vaultdb copy --batch 500 TENANT`\n3. `python ops/reindex.py --tenant TENANT`\n4. `vaultdb unmount SNAP`",
+  "fact": "reindex.py needs Python 3.12",
+  "conflict_step": null
+ }
+]
