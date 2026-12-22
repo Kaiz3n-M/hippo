@@ -58,7 +58,7 @@ value in the mark, so every mark was then read by hand.
 | 5. saving: ordinary repository, 32,000 files | 10 ms, 50 ms | 1-2 ms, 6 ms |
 | 5. checking three memories | 2 ms | 0.6 ms |
 | 5. first showing of a mark | 30 ms | 22-28 ms (a bare `git` call takes 19-23 here) |
-| 6. search-quality gates | same output | same in 6 of 8, two still running |
+| 6. search-quality gates | same output | same |
 
 The first rule is passed narrowly, and the interval reaches below 40%.
 
