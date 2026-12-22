@@ -251,6 +251,41 @@ pub fn redact(text: &str) -> (String, Vec<&'static str>) {
     (out, kinds)
 }
 
+/// A memory's fields as they may be stored (see `redact_memory`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Clean {
+    pub text: String,
+    pub key: Option<String>,
+    pub tags: Vec<String>,
+    pub kinds: Vec<&'static str>,
+}
+
+/// A memory without its secrets: masked in the text; a key or tag that
+/// holds one is left out (two masked keys would be the same key, and one
+/// memory would replace the other). A text that is only a value is judged
+/// with its key: "hunter2-Zx" under `staging.db.password`.
+pub fn redact_memory(text: &str, key: Option<&str>, tags: &[String]) -> Clean {
+    let (mut text, mut kinds) = redact(text);
+    let mut add = |found: Vec<Finding>| {
+        let any = !found.is_empty();
+        for f in found {
+            if !kinds.contains(&f.kind) {
+                kinds.push(f.kind);
+            }
+        }
+        any
+    };
+    let key = key.filter(|k| !add(find(k))).map(str::to_string);
+    let tags = tags.iter().filter(|t| !add(find(t))).cloned().collect();
+    if let Some(k) = key.as_deref().filter(|_| !text.trim().contains(char::is_whitespace)) {
+        let named = format!("{k}: {}", text.trim());
+        if add(find(&named).into_iter().filter(|f| f.start == k.len() + 2).collect()) {
+            text = MASK.to_string();
+        }
+    }
+    Clean { text, key, tags, kinds }
+}
+
 /// Kinds as a phrase for messages: "a GitHub token and a password in URL".
 pub fn describe(kinds: &[&str]) -> String {
     let v: Vec<String> = kinds.iter().map(|k| format!("a {k}")).collect();
@@ -451,6 +486,27 @@ mod tests {
         let (t, k) = redact(&format!("OPENAI_API_KEY={key} in .env"));
         assert_eq!(t, "OPENAI_API_KEY=[redacted] in .env");
         assert_eq!(describe(&k), "a OpenAI key");
+    }
+
+    #[test]
+    fn keys_and_tags_hold_no_secret_either() {
+        let tok = format!("ghp_{}", "aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xYz2A4");
+        let c = redact_memory("CI pushes images", Some(&format!("ci.{tok}")), &[tok.clone(), "ci".into()]);
+        assert_eq!((c.text.as_str(), c.key, c.tags), ("CI pushes images", None, vec!["ci".to_string()]));
+        assert_eq!(c.kinds, ["GitHub token"]);
+        // A bare value under a key that says what it is.
+        let c = redact_memory("hunter2-Zx91", Some("staging.db.password"), &[]);
+        assert_eq!((c.text.as_str(), c.key.as_deref()), (MASK, Some("staging.db.password")));
+        for (text, key) in [
+            ("5433", "staging.db.port"),
+            ("oauth2-proxy", "auth.provider"),
+            ("Tokens last 15min, see auth2/README", "auth.token"),
+            ("required", "staging.db.password"),
+        ] {
+            let c = redact_memory(text, Some(key), &["ops".into()]);
+            assert_eq!((c.text.as_str(), c.key.as_deref(), c.tags.len()), (text, Some(key), 1));
+            assert!(c.kinds.is_empty(), "{text}");
+        }
     }
 
     #[test]

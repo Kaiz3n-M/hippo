@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+Found by an audit of every place hippo writes, shows or sends text:
+
+- **Fixed: keys and tags were stored unmasked.** Only a memory's text was
+  checked. A key or tag that holds a secret is now left out, and a bare value
+  saved under a key such as `staging.db.password` is masked.
+
 ## 0.11.1
 
 - **Fixed: a secret could sit unmasked in a session file.** The prompt hook

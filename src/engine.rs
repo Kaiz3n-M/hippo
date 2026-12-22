@@ -504,8 +504,10 @@ pub struct NewMemory<'a> {
 
 /// What `remember` works out from a text alone (see `Engine::prepare`).
 struct Prepared {
-    /// Trimmed, with secrets masked.
+    /// Trimmed, with secrets masked; the key and tags that hold none.
     text: String,
+    key: Option<String>,
+    tags: Vec<String>,
     redacted: Vec<&'static str>,
     /// `text` with glossary hints, as it is embedded and stored.
     indexed: String,
@@ -2091,8 +2093,10 @@ impl Engine {
         let mut out: Vec<Prepared> = items
             .iter()
             .map(|it| {
-                // Never store a credential: its value becomes `[redacted]`.
-                let (text, redacted) = secrets::redact(it.text.trim());
+                // Never store a credential, in any field.
+                let key = it.key.map(str::trim).filter(|k| !k.is_empty());
+                let secrets::Clean { text, key, tags, kinds: redacted } =
+                    secrets::redact_memory(it.text.trim(), key, it.tags);
                 let indexed = self.index_text(&text);
                 let sig = text::words(&indexed).into_iter().map(|(_, stem)| stem).collect();
                 let words = text::words(&text);
@@ -2101,6 +2105,8 @@ impl Engine {
                 Prepared {
                     q: Query { words, emb: vec![], wvecs: vec![], named, asked: None, qualified: None },
                     text,
+                    key,
+                    tags,
                     redacted,
                     indexed,
                     stored_emb: vec![],
@@ -2129,9 +2135,8 @@ impl Engine {
         // will hold for it (the indexed text and key).
         let mut words: Vec<String> = Vec::new();
         let mut seen: HashSet<String> = HashSet::new();
-        for (p, it) in out.iter().zip(items) {
-            let key = it.key.map(str::trim).filter(|k| !k.is_empty());
-            let held = text::tokens(&indexed_text(&p.text, key, glossary));
+        for p in &out {
+            let held = text::tokens(&indexed_text(&p.text, p.key.as_deref(), glossary));
             for w in p.q.words.iter().map(|(w, _)| w).chain(held.iter().map(|(w, _)| w)) {
                 if seen.insert(w.clone()) {
                     words.push(w.clone());
@@ -2168,7 +2173,7 @@ impl Engine {
         let ns = item.ns;
         let text_in = p.text.as_str();
         let redacted = p.redacted;
-        let key = item.key.map(str::trim).filter(|k| !k.is_empty());
+        let key = p.key.as_deref();
         let model = self.embed_tag();
         let glossary_on = self.params.glossary;
         let stored_emb = p.stored_emb;
@@ -2247,7 +2252,7 @@ impl Engine {
             .collect();
 
         let created_at = item.created_at.unwrap_or_else(now);
-        let tags_s = item.tags.join(",");
+        let tags_s = p.tags.join(",");
         let write = |c: &Connection| -> rusqlite::Result<(i64, i64)> {
             c.prepare_cached(
                 "INSERT INTO memories
@@ -2310,13 +2315,8 @@ impl Engine {
         for old in &to_supersede {
             idx.remove(*old);
         }
-        let mem = Memory {
-            id,
-            text: text_in.to_string(),
-            key: key.map(str::to_string),
-            tags: item.tags.to_vec(),
-            created_at,
-        };
+        let mem =
+            Memory { id, text: text_in.to_string(), key: key.map(str::to_string), tags: p.tags, created_at };
         idx.add(mem, rev, stored_emb, embedder.as_deref(), glossary_on, known);
         Ok(RememberOutcome { id, duplicate_of: None, superseded: to_supersede, similar, redacted })
     }
@@ -4457,6 +4457,32 @@ mod tests {
         let e = Engine::open(&path, None).unwrap();
         assert_eq!(e.all_rows().unwrap().len(), 2);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_secret_in_a_key_or_tag_is_not_stored() {
+        let mut e = Engine::in_memory(None).unwrap();
+        let tok = format!("ghp_{}", "aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xYz2A4");
+        let key = format!("ci.{tok}");
+        let tags = [tok.clone(), "ci".to_string()];
+        let o = e.remember("d", "CI pushes images", Some(&key), &tags, None).unwrap();
+        assert_eq!(o.redacted, ["GitHub token"]);
+        // Another memory whose key was dropped does not replace the first.
+        let many = [NewMemory {
+            ns: "d",
+            text: "CI signs releases",
+            key: Some(&key),
+            tags: &tags,
+            replaces: None,
+            created_at: None,
+            expiry: Expiry::never(),
+        }];
+        assert!(e.remember_many(&many).unwrap()[0].superseded.is_empty());
+        for m in e.list("d", 10, None).unwrap() {
+            assert_eq!((m.key, m.tags), (None, vec!["ci".to_string()]));
+        }
+        e.remember("d", "hunter2-Zx91", Some("staging.db.password"), &[], None).unwrap();
+        assert_eq!(e.list("d", 1, None).unwrap()[0].text, secrets::MASK);
     }
 
     /// The 0.6.0 bug: once the best match of a counting question passed the
