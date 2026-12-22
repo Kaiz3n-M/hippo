@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.1
 
 - **Fixed: a secret could sit unmasked in a session file.** The prompt hook
   notes up to three sentences per session that sound like teaching ("the
