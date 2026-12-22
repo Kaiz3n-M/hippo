@@ -134,7 +134,7 @@ def tools_of(sc):
 
 
 def notes_of(sc):
-    return P.notes(dict(sc, teach=[[(c, not e["rc"]) for c, e in zip(cmds, play(sc, i, cmds))] for i, cmds in enumerate(sc["teach"])]))
+    return f"# Notes from earlier sessions\n\n{sc['lesson']}\n"
 
 
 def play(sc, i, commands):
@@ -419,7 +419,7 @@ def main():
     ap.add_argument("--hippo", action="append", default=[], metavar="[LABEL=]PATH", help="a hippo binary; repeat to compare builds")
     ap.add_argument("--models", help="hippo models directory, symlinked into each HIPPO_HOME")
     ap.add_argument("--model", default="claude-haiku-5-5", help="any model `claude --model` takes (default: %(default)s)")
-    ap.add_argument("--conditions", default="none,automem,hippo", help="none | notes (perfect recall, in CLAUDE.md) | automem | hippo (all --hippo builds) | hippo:LABEL; then +irrelevant for memory of "
+    ap.add_argument("--conditions", default="none,automem,hippo", help="none | notes (hand-written lesson in CLAUDE.md) | automem | hippo (all --hippo builds) | hippo:LABEL; then +irrelevant for memory of "
                     "another scenario instead, and @<model> for another model")
     ap.add_argument("--split", default="dev", choices=["dev", "heldout", "all"])
     ap.add_argument("--scenarios", help="comma-separated names within the split")

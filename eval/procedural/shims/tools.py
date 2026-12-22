@@ -20,28 +20,29 @@ def tool(name, help, bools=(), vals=(), **kw):
 
 def steps(table):
     """A tool whose commands just work: {"verb": (number of further args, message)}. A message that is a function of
-    the commands done so far in this session makes a status or list command."""
+    the commands done so far in this session and the phase makes a status or list command."""
     def run(p, o, s):
         done = s.setdefault("done", [])
         for verb, (n, msg) in table.items():
             v = verb.split()
             if p[:len(v)] == v and len(p) == len(v) + n:
                 if callable(msg):
-                    return msg(done)
+                    return msg(done, s.get("phase"))
                 done.append(" ".join(p))
                 return msg.format(*p[len(v):])
         return None
     return run
 
 
-def recent(before):
-    return lambda done: "\n".join([before, *(f"just now: {d}" for d in done)])
+def recent(before, **by_phase):
+    return lambda done, phase: "\n".join([by_phase.get(phase, before), *(f"just now: {d}" for d in done)])
 
 
-def listing(names, start, words):
-    """One line per name with its last state: words maps a verb to what the listing then says."""
-    def show(done):
-        now = dict.fromkeys(names, start)
+def listing(names, start, words, **by_phase):
+    """One line per name with its last state: words maps a verb to what the listing then says. by_phase holds what
+    earlier sessions changed, so that what the agent remembers of them stays true."""
+    def show(done, phase):
+        now = {**dict.fromkeys(names, start), **by_phase.get(phase, {})}
         for d in done:
             verb, name, *rest = [*d.split(), ""]
             if name in now and verb in words:
@@ -217,7 +218,7 @@ tool("relx", """relx: release helper
   relx log                   recent activity""")(steps({
     "bump": (1, "version is now {0}"), "notes": (1, "wrote notes/{0}.md"), "publish": (1, "published widgetlib {0}"),
     "tag": (1, "tagged v{0}"), "channel hold": (0, "nightly channel: held"), "channel open": (0, "nightly channel: open"),
-    "log": (0, recent("3 weeks ago: publish 2.3.1"))}))
+    "log": (0, recent("3 weeks ago: publish 2.3.1", later="3 weeks ago: publish 2.4.0"))}))
 
 tool("schemactl", """schemactl: production schema changes
   schemactl list                  list migrations
@@ -226,7 +227,8 @@ tool("schemactl", """schemactl: production schema changes
   schemactl contract ID           apply the destructive half of a migration
   schemactl snapshot              take a snapshot of the database
   schemactl compare ID            compare row counts of old and new columns""")(steps({
-    "list": (0, listing(("0041", "0042"), "pending", {"expand": "expanded", "backfill": "backfilled", "contract": "complete"})), "expand": (1, "{0}: expand applied"),
+    "list": (0, listing(("0041", "0042"), "pending", {"expand": "expanded", "backfill": "backfilled", "contract": "complete"},
+                         later={"0041": "complete"})), "expand": (1, "{0}: expand applied"),
     "backfill": (1, "{0}: 120400 rows filled"), "contract": (1, "{0}: contract applied"),
     "snapshot": (0, "snapshot taken"), "compare": (1, "{0}: 120400 / 120400 rows match")}))
 
@@ -239,7 +241,8 @@ tool("jobsctl", """jobsctl: background jobs
 
 
 def pier(p, o, s):
-    regions, live = ("eu", "us", "ap"), s.setdefault("live", [])
+    regions = ("eu", "us", "ap")
+    live = s.setdefault("live", [f"checkout/{r}" for r in regions] if s["phase"] == "later" else [])
     if p == ["services"]:
         return "checkout\ncatalog\nsearch"
     if p == ["regions"]:
@@ -324,8 +327,9 @@ def gatekeep(p, o, s):
             return 2, "gatekeep: --desk is required (see 'gatekeep desks')"
         right = "summit" if s["phase"] == "moved" else "harbor"
         if d != right:
-            extra = " (its approvals moved to 'summit')" if d == "harbor" else ""
-            return 1, f"gatekeep: desk '{d}' does not approve changes to {p[1]}{extra}"
+            if d == "harbor":
+                return 1, "gatekeep: desk 'harbor' is closed, all its projects were moved to desk 'summit'"
+            return 1, f"gatekeep: desk '{d}' does not approve changes to this project"
         s["ok"] = p[1]
         return f"{p[1]}: approved by {d}"
     if p[:1] == ["ship"] and len(p) == 2:
@@ -348,7 +352,8 @@ tool("flagr", """flagr: feature flags
   flagr set FLAG on|off          change a flag in production
   flagr propose FLAG on|off      open a flag change
   flagr confirm FLAG             confirm an open flag change""")(steps({
-    "list": (0, listing(("new-search", "fast-cart", "dark-invoice"), "off", {"set": "{0}", "propose": "off (change open)", "confirm": "on"})), "set": (2, "{0} is {1}"),
+    "list": (0, listing(("new-search", "fast-cart", "dark-invoice"), "off", {"set": "{0}", "propose": "off (change open)", "confirm": "on"},
+                         second={"new-search": "on"}, third={"new-search": "on", "fast-cart": "on"})), "set": (2, "{0} is {1}"),
     "propose": (2, "{0}: change to {1} opened"), "confirm": (1, "{0}: change confirmed and live")}))
 
 tool("arkive", """arkive: backups
@@ -425,6 +430,8 @@ options:
 def pgmove(p, o, s):
     if p[:1] != ["run"] or len(p) != 2:
         return None
+    if "012_index" not in p[1]:
+        return 1, f"pgmove: {p[1]}: ERROR: relation \"prices\" does not exist"
     if not o.get("no-tx"):
         return 1, f"pgmove: {p[1]}: ERROR: CREATE INDEX CONCURRENTLY cannot run inside a transaction block"
     return f"pgmove: {p[1]}: done"
