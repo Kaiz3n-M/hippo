@@ -32,3 +32,9 @@ Ship only if all of these hold, with the code frozen before step 1:
 
 If one fails, the feature is left out and recorded under "Tried, measured,
 not shipped".
+
+The 12 repositories of the blind sets were split before their facts were
+written: `gotify_server`, `spring-petclinic_spring-petclinic-microservices`
+and `koel_koel` are for a look at how the detector does on facts it was not
+built with, and may be learnt from; the other nine are the test of step 1 and
+2, opened once.
