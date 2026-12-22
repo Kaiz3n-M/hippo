@@ -155,6 +155,10 @@ const ASK: &[(&str, &str)] = &[
     ("a cache", "What do we cache with?"),
 ];
 
+/// Last parts of keys that say nothing by themselves ("What is our main?").
+const VAGUE: &[&str] =
+    &["main", "default", "primary", "info", "notes", "note", "misc", "general", "new", "old"];
+
 /// Up to `n` questions that `ns` answers, made from its keys and the tools
 /// its memories name. Each was asked: one that hippo stays silent on is left out.
 pub fn examples(e: &mut Engine, ns: &str, scope: &[&str], personal: bool, n: usize) -> Result<Vec<String>> {
@@ -177,11 +181,24 @@ pub fn examples(e: &mut Engine, ns: &str, scope: &[&str], personal: bool, n: usi
             add(m.id, format!("How do we {how}?"));
             continue;
         }
-        if let Some(what) = c.key.as_deref().and_then(|k| k.rsplit('.').next()).filter(|w| w.len() > 2) {
+        let last = c.key.as_deref().and_then(|k| k.rsplit('.').next());
+        let says = |w: &&str| {
+            w.len() > 2
+                && !w.ends_with('s')
+                && !w.starts_with(|c: char| c.is_ascii_digit())
+                && !VAGUE.contains(w)
+        };
+        if let Some(what) = last.filter(says) {
             let what = what.replace(['-', '_'], " ");
             add(m.id, format!("What is {} {what}?", if personal { "my" } else { "our" }));
         }
     }
+    // What everyone can follow comes first, a question made from a key last.
+    qs.sort_by_key(|(_, q)| match q.as_str() {
+        q if ASK.iter().any(|(_, a)| *a == q) => 0,
+        q if q.starts_with("How") => 1,
+        _ => 2,
+    });
     let mut out = Vec::new();
     let mut used: HashSet<i64> = HashSet::new();
     for (id, q) in qs.into_iter().take(24) {

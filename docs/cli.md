@@ -17,7 +17,7 @@ The same binary is the MCP server, the hook runner and a CLI. Run
 | `hippo consolidate` | model mode, stage `consolidate`: save the atomic facts in long memories as separate keyed memories tagged `derived` (the Stop hook runs it in the background; `--all` for every namespace, `--limit`, `--min-chars`) |
 | `hippo doctor` | check the database, models, project detection and each agent's setup, and count stored secrets |
 | `hippo scan` | list memories that hold a secret or read as instructions to the agent; `--apply` masks the secrets in place. In a git repository it also reads the manifests into [stack facts](how-it-works.md#project-facts-from-manifests) now (the session-start hook does it when they change) and lists them, with any a memory of yours keeps out |
-| `hippo ui` | browse, search, edit and delete memories in a local web page |
+| `hippo ui` | see, ask, edit and delete memories in a local web page |
 | `hippo export` / `hippo import` | JSON Lines backup and restore |
 | `hippo team init\|share\|unshare\|sync\|status` | share project memories with your team through git (see [below](#sharing-with-a-team)) |
 | `hippo setup <agent>` | connect an agent (see [agents.md](agents.md)) |
@@ -182,14 +182,41 @@ server speaks plain HTTP; put it behind TLS if it leaves your machine.
 hippo ui --open
 ```
 
-A local page lists each project's memories and your global ones, and lets you
-edit or delete them. Type a question the way your agent would: the page shows
-exactly what the agent would get back, and the closest candidates with their
-scores against the threshold, so you can see why hippo answered or stayed
-silent. A Tidy view lists what [`hippo tidy`](#tidy) proposes, with a button to
-merge each group; the server only accepts a merge that tidy currently proposes.
+This opens a local page. Pick a project on the left, or **About you** for the
+memories every project shares. The page has four views:
 
-<p align="center"><img src="../assets/ui.png" alt="hippo ui: a question, the memory the agent gets, and the closest candidates with score bars" width="760"></p>
+- **Map.** A grey dot is a memory. A purple dot is something two or more
+  memories share: a tool, a file, a command, a name in the code, or a topic
+  (the first part of their keys). hippo draws no line for memories that only
+  sound alike. A dashed line leads to the longer memory a fact was taken
+  from. Point at a dot to follow its lines, and click it to open it.
+  Drag to move; pinch or turn the mouse wheel to zoom. With the keyboard, use the arrow
+  keys, Enter, `+`, `-` and `0`. A large project starts with each memory
+  gathered around the biggest thing it shares.
+- **Memories.** The same memories as a list, by date or by topic.
+- **Changes.** What each memory said before, with dates.
+- **Clean up.** What [`hippo tidy`](#tidy) proposes, with a button to merge
+  each group. The server accepts a merge only while tidy proposes it.
+
+Type a question on the map the way you would ask your agent. The page shows
+the memories `recall` finds for it, five at most and a playbook if one fits,
+and lights them up. Below them are the closest ones hippo left out. When your
+agent would get nothing, the page says why. **Show scores** adds the numbers and the score hippo needs.
+The prompt hook reads a whole prompt and adds three memories and a playbook at
+most, so it can add fewer than you see here.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../assets/ui-dark.png">
+    <img src="../assets/ui.png" width="820" alt="The hippo page: a question, the memory the agent gets, lit on the map, and the memories that came close">
+  </picture>
+</p>
+
+An opened memory has **Edit** and **Delete**, its earlier wordings, and the
+memories it connects to with the reason for each. In a project that
+[shares memories](#sharing-with-a-team), it has a Share button too. An
+edit keeps the old text as history. A delete removes the memory and its history
+for good.
 
 It listens on `127.0.0.1` only. Each run prints a link with a random key after
 the `#`, and every request must carry that key, so other websites open in your
@@ -227,8 +254,9 @@ changes those; it prints what to run:
     or:     hippo forget 12
 ```
 
-`hippo ui` shows the same list under Tidy, with Update path, Still true (check
-it against the code as it is now from here on), Edit and Delete buttons.
+`hippo ui` shows the same list under Clean up, with the buttons **Use the
+suggestion**, **Still true** (check it against the code as it is now from here
+on) and **Open**, to edit or delete it.
 
 - A **duplicate** says nothing the other doesn't, and the more complete wording
   is kept. An **older value** is the same sentence with one value swapped (a

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **`hippo ui` is new.** It opens on a map of a project's memories. Two
+  connect when they name the same tool, file, command or code name, or when
+  their keys share a topic; hippo draws no line for memories that only sound
+  alike. Ask a question and the memories the agent would get light up, with
+  the ones that came close and, when there is no answer, the reason. Changes
+  shows what each memory said before and when. An opened memory gives the
+  reason for each connection. The page has a light and a dark look, and works
+  with the keyboard and in a narrow window. The map stays readable with over 1,000
+  memories. See [the memory viewer](docs/cli.md#the-memory-viewer).
 - **Playbooks: memory for how things are done.** `remember` accepts a
   procedure (release, deploy, migration) as a playbook: a name, a `When:`
   line, numbered steps with the exact commands, and optionally `Check:` and

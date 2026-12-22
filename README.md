@@ -158,10 +158,21 @@ Fly.io") goes before the memory it makes old ("staging used to run on
 Heroku") for a question about now, and the old one is marked `(superseded by
 #N)` when both are shown.
 
-**See and fix what it remembers.** `hippo ui --open` opens a local page to
-search, edit and delete memories. Type a question and it shows what the agent
-would get, and the closest candidates with their scores against the threshold,
-so you can see why hippo answered or stayed silent.
+**See and fix what it remembers.** `hippo ui --open` opens a page on your own
+machine, with a map of each project's memories. Two memories connect when they
+name the same tool or file, or when your agent filed them under one topic. Ask
+a question and the memories your agent would get light up. The page also lists
+the ones that came close, or tells you why hippo stays silent.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/ui-dark.png">
+    <img src="assets/ui.png" width="820" alt="The hippo page for an example project. The question 'where does production run?' is answered with one memory, 'Production runs on Fly.io, in the Amsterdam region', which is lit on a map between Deploy and Fly.io. Below the answer are memories that came close but were left out.">
+  </picture>
+</p>
+
+Open a memory to edit or delete it, see what it said before, and see what it
+connects to. [More about the page](docs/cli.md#the-memory-viewer).
 
 **Tidy up.** `hippo tidy` proposes merging near-duplicates ("We deploy to
 Fly.io" / "The shop deploys to Fly.io from main") and older values ("editor is
@@ -240,7 +251,7 @@ hippo -n global list                    # your personal memories
 hippo recall "package manager" --scores # what the agent would get, with scores
 hippo remember "The atlas API listens on port 8080"
 hippo forget 42
-hippo ui --open                         # browse, search, edit
+hippo ui --open                         # see, ask, edit in a local page
 hippo tidy                              # propose merges (dry run)
 hippo export > memories.jsonl           # backup; hippo import to restore
 hippo doctor                            # check the install
