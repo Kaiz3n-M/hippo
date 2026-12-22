@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.11.3
+## Unreleased
 
 - **Playbooks: memory for how things are done.** `remember` accepts a
   procedure (release, deploy, migration) as a playbook: a name, a `When:`
