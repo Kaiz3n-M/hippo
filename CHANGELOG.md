@@ -61,9 +61,12 @@
   LongMemEval_S questions it made no difference (87 and 86 right). Twice the
   calls and the cost of stage `recall`, and about 9 s instead of 4.
   `HIPPO_LLM_ROUNDS` (2) bounds the calls; any failure gives the CPU reply.
-  Both stages read a memory's cues, with secrets masked, as the CPU reranker
-  does; none of these figures had cues or playbooks in the store. CPU mode is
+  None of these figures had cues or playbooks in the store. CPU mode is
   unchanged.
+- **Cues are not shown to the model in model mode.** The CPU still finds
+  candidates with them. In a test on 108 development questions, showing them
+  found one more answer but answered slightly more questions that the
+  memories don't. See [benchmarks](docs/benchmarks.md#cues-in-model-mode).
 - **The prompt hook no longer loses what you said without a word** when
   another process keeps the database locked, as a very large import can. It
   waits up to 5 s, tries once more for up to 3 s, then says on stderr that

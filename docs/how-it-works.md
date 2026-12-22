@@ -1199,15 +1199,14 @@ CPU mode.
 - **Fail closed.** Any error, timeout, malformed reply or exhausted daily
   cap gives the CPU reply, exactly as in CPU mode. Hooks and saving never
   wait for the model: consolidation runs in a detached process.
-- **Cues and playbooks.** In `recall` and `deep` the model reads a
-  candidate's cues as the CPU reranker does (not for a question that asks for
-  an attribute), marked as words it may be asked for by and not something it
-  says. The agent sees only the memory. The model never chooses
-  [playbooks](#playbooks): the CPU rule adds them to its reply, whole and with
-  their marks, as in CPU mode. Neither has been measured with a real model:
-  the benchmarks of model mode have no cues and no playbooks.
+- **Cues and playbooks.** In `recall` and `deep`, [cues](#cues) help the CPU
+  find the candidates, but the model reads only the memories: showing it the
+  cues was [measured and left out](#tried-measured-not-shipped). The model
+  never chooses [playbooks](#playbooks): the CPU rule adds them to its reply,
+  whole and with their marks, as in CPU mode. Playbooks have not been measured
+  with a real model.
 - **What leaves the machine.** With a cloud provider, the question and the
-  text of the candidate memories, with their [cues](#cues) (for `recall` and
+  text of the candidate memories, without their cues (for `recall` and
   `deep`), or of the memories being
   consolidated go to that provider. Secrets are redacted first (the same
   rules as [`remember`](#security-and-privacy)), but the rest of the memory
@@ -1651,6 +1650,12 @@ LongMemEval_S QA pilot (see [benchmarks](benchmarks.md#model-mode)):
   from what the user likes. The shipped rule listens to it only where the
   CPU threshold is silent too, which none of those 6 is (see
   [benchmarks](benchmarks.md#model-mode)).
+- **A memory's cues in the prompt of the model that picks** (stages `recall`
+  and `deep`): on 108 development questions, three runs each, it delivered 132
+  of 132 answers instead of 129 and 130, all of the gain from one question.
+  But near misses stayed silent 77 times instead of 78 in `recall` and 81
+  instead of 84 in `deep`, of 132, and the rule set before the runs allowed no
+  loss. See [benchmarks](benchmarks.md#cues-in-model-mode).
 - **60 candidates in one call instead of 30** (measured while building stage
   `deep`, on 120 LoCoMo development questions): every evidence turn in the
   reply for 60 questions instead of 59, for 1.5 times the cost.

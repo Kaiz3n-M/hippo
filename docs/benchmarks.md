@@ -27,6 +27,7 @@ with identical results.
   - [Deep recall](#deep-recall)
 - [Other rerankers](#other-rerankers)
 - [Cues](#cues)
+  - [Cues in model mode](#cues-in-model-mode)
 - [Latency](#latency)
 - [Tokens](#tokens)
 - [Tidy](#tidy)
@@ -1535,6 +1536,44 @@ Two more near misses are answered. Memories saved from the CLI without
 `--cue`, by automatic capture, from manifests or by earlier versions have no
 cues and gain nothing. LongMemEval and LoCoMo have none either, so their
 figures don't change.
+
+### Cues in model mode
+
+Should the model that picks among the candidates (stages `recall` and `deep`
+of [model mode](#model-mode)) read their cues too? We compared its prompt with
+a line of cues under each memory, marked as "not something it says", and
+without. The CPU used the cues to find candidates in both.
+
+The questions are 58 from the development sets, with the cues of
+`eval/cues.json`, and 50 written for this test (`eval/fresh/cue_line.json`):
+near misses whose cue is phrased like the question while the memory doesn't
+answer it, questions that only the cue ties to the answer, and off-topic
+ones. Claude Haiku 5.5, three runs of each, $0.70 at list price. The rule, set
+before the first call: per stage, the line stays only if more answers are
+delivered and near misses and off-topic questions stay silent at least as
+often.
+
+Without → with the line, in each run and in all:
+
+| stage | | run 1 | run 2 | run 3 | all |
+|---|---|---:|---:|---:|---:|
+| `recall` | delivered (of 44) | 43 → 44 | 43 → 44 | 43 → 44 | 129 → 132 of 132 |
+| | near-miss silent (of 44) | 27 → 26 | 26 → 27 | 25 → 24 | 78 → 77 of 132 |
+| | off-topic silent (of 20) | 20 → 20 | 20 → 20 | 20 → 20 | 60 → 60 of 60 |
+| `deep` | delivered (of 44) | 43 → 44 | 44 → 44 | 43 → 44 | 130 → 132 of 132 |
+| | near-miss silent (of 44) | 27 → 28 | 28 → 28 | 29 → 25 | 84 → 81 of 132 |
+| | off-topic silent (of 20) | 20 → 20 | 19 → 20 | 20 → 19 | 59 → 59 of 60 |
+
+By the rule the line was left out of both stages. The differences are small
+and within what the model varies between runs, so this shows no clear harm;
+it shows that there was little to gain. Every extra answer came from one
+question ("Can the checkout rewrite go out this week?", where only the cue
+said that "Falcon" is the checkout rewrite). On the 50 written questions the
+near misses stayed silent 25 → 22 times of 60 in `recall` and 29 → 27 in
+`deep`; on the development questions 53 → 55 and 55 → 54 of 72.
+
+The answers were nearly all found without the line, so a set with more
+memories like "Falcon" could come out differently.
 
 ## Latency
 

@@ -1758,13 +1758,6 @@ impl Engine {
         self.doc(id)?.cues.as_deref().filter(|_| !asks).map(cues::read)
     }
 
-    /// For the model that picks among candidates: the same, for each of
-    /// `hits` that has cues; none when `question` asks for an attribute.
-    pub fn cue_texts(&self, question: &str, hits: &[Hit]) -> HashMap<i64, String> {
-        let asks = self.query(question).asked.is_some();
-        hits.iter().filter_map(|h| Some((h.memory.id, self.cue_text(h.memory.id, asks)?))).collect()
-    }
-
     /// A live memory from any loaded namespace.
     fn doc(&self, id: i64) -> Option<&Doc> {
         self.indexes.values().find_map(|idx| idx.get(id))

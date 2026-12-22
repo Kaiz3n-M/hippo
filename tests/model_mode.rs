@@ -240,8 +240,8 @@ fn a_local_model_is_not_reached_through_a_proxy() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// Both stages where the model picks: it reads the cues, masked; the agent
-/// does not see them; and a playbook comes whole, with its marks.
+/// Both stages where the model picks: a memory found by its cues is among what
+/// it reads, without them; the agent does not see them either; and a playbook comes whole, with its marks.
 #[test]
 fn cues_and_playbooks_in_the_stages_where_the_model_picks() {
     let dir = std::env::temp_dir().join(format!("hippo-model-cues-{}", std::process::id()));
@@ -284,11 +284,8 @@ fn cues_and_playbooks_in_the_stages_where_the_model_picks() {
         assert!(got.contains("#1 The atlas API listens on 8080"), "{stage}: {got}");
         assert!(!got.contains("zebra") && !got.contains("map service"), "{stage}: {got}");
         let sent = std::fs::read_to_string(dir.join("sent.log")).unwrap();
-        assert!(
-            sent.contains("not something it says: where do I reach the map service. zebra door"),
-            "{sent}"
-        );
-        assert!(sent.contains("token [redacted]") && !sent.contains(&token[4..14]), "{stage}: {sent}");
+        assert!(sent.contains("The atlas API listens on 8080</memory>"), "{stage}: {sent}");
+        assert!(!sent.contains("zebra") && !sent.contains(&token[4..14]), "{stage}: {sent}");
         let got = s.call("recall", json!({"query":"release atlas"}));
         for part in
             ["1. `atlasctl build`", "2. `atlasctl publish`", "atlasctl status", "INCOMPLETE", "announce"]

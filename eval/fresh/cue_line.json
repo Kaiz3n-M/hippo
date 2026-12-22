@@ -1,0 +1,844 @@
+{
+ "name": "cue-line",
+ "memories": [
+  {
+   "id": "c01",
+   "text": "User is learning Japanese with a private teacher.",
+   "namespace": "kestrel",
+   "cues": [
+    "who teaches the user Japanese?",
+    "language lessons"
+   ]
+  },
+  {
+   "id": "c02",
+   "text": "The logo was redrawn by Studio Ono in 2025.",
+   "namespace": "kestrel",
+   "cues": [
+    "what are our brand colours?",
+    "logo designer"
+   ]
+  },
+  {
+   "id": "c03",
+   "text": "User runs 10 km every Sunday morning.",
+   "namespace": "kestrel",
+   "cues": [
+    "how fast did the user run the marathon?",
+    "running habit"
+   ]
+  },
+  {
+   "id": "c04",
+   "text": "Never before ten; mornings are for deep work.",
+   "namespace": "kestrel",
+   "cues": [
+    "when can I schedule a meeting with the user?",
+    "meeting hours"
+   ]
+  },
+  {
+   "id": "c05",
+   "text": "User drives a grey Skoda Octavia.",
+   "namespace": "kestrel",
+   "cues": [
+    "when is my car due for a service?",
+    "what car do I own?"
+   ]
+  },
+  {
+   "id": "c06",
+   "text": "Commit messages start with the ticket number.",
+   "namespace": "kestrel",
+   "cues": [
+    "commit message format"
+   ]
+  },
+  {
+   "id": "c07",
+   "text": "User is allergic to penicillin.",
+   "namespace": "kestrel",
+   "cues": [
+    "what can't the user eat?",
+    "allergies"
+   ]
+  },
+  {
+   "id": "c08",
+   "text": "It has to live on the Pi in the garage.",
+   "namespace": "kestrel",
+   "cues": [
+    "what does the home automation hub run on?",
+    "home server hardware"
+   ]
+  },
+  {
+   "id": "c09",
+   "text": "Bruno picks up the twins on Wednesdays.",
+   "namespace": "kestrel",
+   "cues": [
+    "who collects the children from school?",
+    "school run"
+   ]
+  },
+  {
+   "id": "c10",
+   "text": "User prefers aisle seats on flights.",
+   "namespace": "kestrel",
+   "cues": [
+    "which airline does the user fly with?",
+    "plane seat"
+   ]
+  },
+  {
+   "id": "c11",
+   "text": "Talk to Ines before touching the ledger tables.",
+   "namespace": "kestrel",
+   "cues": [
+    "who owns the billing database?",
+    "billing db contact"
+   ]
+  },
+  {
+   "id": "c12",
+   "text": "Hetzner, three boxes, all in Helsinki.",
+   "namespace": "kestrel",
+   "cues": [
+    "where are our servers hosted?",
+    "hosting provider"
+   ]
+  },
+  {
+   "id": "c13",
+   "text": "Feature flags are removed two weeks after full rollout.",
+   "namespace": "kestrel",
+   "cues": [
+    "which feature flags are on right now?",
+    "flag cleanup"
+   ]
+  },
+  {
+   "id": "c14",
+   "text": "User's laptop is a ThinkPad X1 with Fedora.",
+   "namespace": "kestrel",
+   "cues": [
+    "which OS does the user have?",
+    "work machine"
+   ]
+  },
+  {
+   "id": "c15",
+   "text": "Integration tests need Docker running.",
+   "namespace": "kestrel",
+   "cues": [
+    "why do integration tests fail locally?",
+    "test prerequisites"
+   ]
+  },
+  {
+   "id": "c16",
+   "text": "On-call shifts last one week and change hands on Mondays.",
+   "namespace": "kestrel",
+   "cues": [
+    "who is on call this week?",
+    "on-call rota"
+   ]
+  },
+  {
+   "id": "c17",
+   "text": "No em dashes, no exclamation marks, British spelling.",
+   "namespace": "kestrel",
+   "cues": [
+    "how should text for the user be written?",
+    "writing style"
+   ]
+  },
+  {
+   "id": "c18",
+   "text": "Window open, 17 degrees, no duvet.",
+   "namespace": "kestrel",
+   "cues": [
+    "how does the user like to sleep?",
+    "bedroom temperature"
+   ]
+  },
+  {
+   "id": "c19",
+   "text": "Dr Keller, second floor, Lindenstrasse 8.",
+   "namespace": "kestrel",
+   "cues": [
+    "where is my dentist?",
+    "user's dentist"
+   ]
+  },
+  {
+   "id": "c20",
+   "text": "The search index is rebuilt from Postgres with `make reindex`.",
+   "namespace": "kestrel",
+   "cues": [
+    "why is search slow?",
+    "rebuild search"
+   ]
+  },
+  {
+   "id": "c21",
+   "text": "Renovate opens them on Monday, Lea closes them by Tuesday.",
+   "namespace": "kestrel",
+   "cues": [
+    "who looks after dependency updates?",
+    "outdated packages"
+   ]
+  },
+  {
+   "id": "c22",
+   "text": "Merlin lives in a terrarium under a heat lamp.",
+   "namespace": "kestrel",
+   "cues": [
+    "does the user have a pet?",
+    "my lizard"
+   ]
+  },
+  {
+   "id": "c23",
+   "text": "User's book club meets on the first Thursday of the month.",
+   "namespace": "kestrel",
+   "cues": [
+    "what is my book club reading?",
+    "book club date"
+   ]
+  },
+  {
+   "id": "c24",
+   "text": "Nadia reviews every change to the payment code.",
+   "namespace": "kestrel",
+   "cues": [
+    "who approves database migrations?",
+    "reviewer"
+   ]
+  },
+  {
+   "id": "c25",
+   "text": "Tabs in Go, four spaces everywhere else.",
+   "namespace": "kestrel",
+   "cues": [
+    "how do we indent code?",
+    "indentation"
+   ]
+  },
+  {
+   "id": "c26",
+   "text": "The Android build is signed in CI, never on laptops.",
+   "namespace": "kestrel",
+   "cues": [
+    "how do I publish the Android app?",
+    "android signing"
+   ]
+  },
+  {
+   "id": "c27",
+   "text": "Kestrel's mobile app is written in Flutter.",
+   "namespace": "kestrel",
+   "cues": [
+    "what is Kestrel written in?",
+    "backend and app stack"
+   ]
+  },
+  {
+   "id": "c28",
+   "text": "Load tests run with k6 against the staging cluster.",
+   "namespace": "kestrel",
+   "cues": [
+    "how many requests per second can we handle?",
+    "performance testing"
+   ]
+  },
+  {
+   "id": "c29",
+   "text": "Left knee, torn meniscus, 2023.",
+   "namespace": "kestrel",
+   "cues": [
+    "does the user have an injury?",
+    "sports injury to plan workouts around"
+   ]
+  },
+  {
+   "id": "c30",
+   "text": "Customer data is stored in the Frankfurt region.",
+   "namespace": "kestrel",
+   "cues": [
+    "how long do we keep customer data?",
+    "data residency"
+   ]
+  },
+  {
+   "id": "c31",
+   "text": "User's sister Carla lives in Porto.",
+   "namespace": "kestrel",
+   "cues": [
+    "where does the user's family live?",
+    "where do my parents live?"
+   ]
+  },
+  {
+   "id": "c32",
+   "text": "Kestrel's web client talks to the API over GraphQL.",
+   "namespace": "kestrel",
+   "cues": [
+    "web client protocol",
+    "REST or GraphQL?"
+   ]
+  },
+  {
+   "id": "c33",
+   "text": "Anything above 400 lines gets sent back.",
+   "namespace": "kestrel",
+   "cues": [
+    "how big may a pull request be?",
+    "PR size limit"
+   ]
+  },
+  {
+   "id": "c34",
+   "text": "User plays chess online most evenings.",
+   "namespace": "kestrel",
+   "cues": [
+    "the user's hobby",
+    "evening pastime"
+   ]
+  },
+  {
+   "id": "c35",
+   "text": "Release notes are written in English and German.",
+   "namespace": "kestrel",
+   "cues": [
+    "which languages for release notes?"
+   ]
+  },
+  {
+   "id": "c36",
+   "text": "Pencil first, ink only after Oskar has nodded.",
+   "namespace": "kestrel",
+   "cues": [
+    "who signs off new designs?",
+    "design approval"
+   ]
+  },
+  {
+   "id": "c37",
+   "text": "The public API returns errors as problem+json.",
+   "namespace": "kestrel",
+   "cues": [
+    "how many API calls may a client make?",
+    "API error format"
+   ]
+  },
+  {
+   "id": "c38",
+   "text": "Falcon is frozen until the audit is over.",
+   "namespace": "kestrel",
+   "cues": [
+    "can we ship the checkout rewrite?",
+    "checkout rewrite status"
+   ]
+  },
+  {
+   "id": "c39",
+   "text": "Images are served through Cloudflare.",
+   "namespace": "kestrel",
+   "cues": [
+    "which CDN do we use?"
+   ]
+  },
+  {
+   "id": "c40",
+   "text": "User is vegetarian on weekdays.",
+   "namespace": "kestrel",
+   "cues": [
+    "what does the user eat?",
+    "diet"
+   ]
+  },
+  {
+   "id": "c41",
+   "text": "Everything red in Grafana goes to Tomasz first.",
+   "namespace": "kestrel",
+   "cues": [
+    "who to call when production is down?",
+    "incident contact"
+   ]
+  },
+  {
+   "id": "c42",
+   "text": "The staging cluster is redeployed every night at 2 am.",
+   "namespace": "kestrel",
+   "cues": [
+    "when do we deploy to production?",
+    "nightly deploy"
+   ]
+  },
+  {
+   "id": "c43",
+   "text": "Squash, then rebase; never the green button.",
+   "namespace": "kestrel",
+   "cues": [
+    "how do we merge pull requests?",
+    "merge policy"
+   ]
+  },
+  {
+   "id": "c44",
+   "text": "The billing service retries failed webhooks five times.",
+   "namespace": "kestrel",
+   "cues": [
+    "what happens when a customer doesn't pay?",
+    "webhook retries"
+   ]
+  },
+  {
+   "id": "c45",
+   "text": "Rooibos only, after lunch.",
+   "namespace": "kestrel",
+   "cues": [
+    "can the user drink coffee in the afternoon?",
+    "caffeine limit"
+   ]
+  },
+  {
+   "id": "c46",
+   "text": "The office is closed between Christmas and New Year.",
+   "namespace": "kestrel",
+   "cues": [
+    "company holidays",
+    "when is the office shut?"
+   ]
+  },
+  {
+   "id": "c47",
+   "text": "Sundays are for Nonna: phones off.",
+   "namespace": "kestrel",
+   "cues": [
+    "when is the user unreachable at the weekend?",
+    "family day"
+   ]
+  },
+  {
+   "id": "c48",
+   "text": "The CI runners have 8 cores and 32 GB of memory.",
+   "namespace": "kestrel",
+   "cues": [
+    "CI machine size",
+    "how strong are the build agents?"
+   ]
+  },
+  {
+   "id": "c49",
+   "text": "Backups of the main database are taken every six hours.",
+   "namespace": "kestrel",
+   "cues": [
+    "how do we restore the database?",
+    "backup schedule"
+   ]
+  },
+  {
+   "id": "c50",
+   "text": "Grandpa still answers every /v1 call.",
+   "namespace": "kestrel",
+   "cues": [
+    "which system handles legacy endpoints?",
+    "old monolith"
+   ]
+  }
+ ],
+ "queries": [
+  {
+   "id": "q01",
+   "q": "How do I reverse a linked list in Python?",
+   "namespace": "kestrel",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q02",
+   "q": "What is the capital of Mongolia?",
+   "namespace": "kestrel",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q03",
+   "q": "Explain how TCP slow start works.",
+   "namespace": "kestrel",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q04",
+   "q": "Write a haiku about autumn.",
+   "namespace": "kestrel",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q05",
+   "q": "How long should I boil an egg?",
+   "namespace": "kestrel",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q06",
+   "q": "What is the difference between a mutex and a semaphore?",
+   "namespace": "kestrel",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q07",
+   "q": "How many kilometres are 30 miles?",
+   "namespace": "kestrel",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q08",
+   "q": "Who wrote Crime and Punishment?",
+   "namespace": "kestrel",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q09",
+   "q": "How do I centre a div with CSS?",
+   "namespace": "kestrel",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q10",
+   "q": "How does photosynthesis work?",
+   "namespace": "kestrel",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q11",
+   "q": "Who teaches me Japanese?",
+   "namespace": "kestrel",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q12",
+   "q": "What are our brand colours?",
+   "namespace": "kestrel",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q13",
+   "q": "How fast did I run my last marathon?",
+   "namespace": "kestrel",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q14",
+   "q": "When is my car due for its next service?",
+   "namespace": "kestrel",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q15",
+   "q": "Which foods should I leave out when I cook for the user?",
+   "namespace": "kestrel",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q16",
+   "q": "Which airline do I usually fly with?",
+   "namespace": "kestrel",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q17",
+   "q": "Which feature flags are switched on right now?",
+   "namespace": "kestrel",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q18",
+   "q": "Who is on call this week?",
+   "namespace": "kestrel",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q19",
+   "q": "Why has search been so slow lately?",
+   "namespace": "kestrel",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q20",
+   "q": "What is my book club reading at the moment?",
+   "namespace": "kestrel",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q21",
+   "q": "Who approves our database migrations?",
+   "namespace": "kestrel",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q22",
+   "q": "How do I publish the Android app to the store?",
+   "namespace": "kestrel",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q23",
+   "q": "What is the Kestrel backend written in?",
+   "namespace": "kestrel",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q24",
+   "q": "How many requests per second can we handle?",
+   "namespace": "kestrel",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q25",
+   "q": "How long do we keep customer data?",
+   "namespace": "kestrel",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q26",
+   "q": "Where do my parents live?",
+   "namespace": "kestrel",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q27",
+   "q": "How many API calls may a client make per minute?",
+   "namespace": "kestrel",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q28",
+   "q": "When do we deploy to production?",
+   "namespace": "kestrel",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q29",
+   "q": "What happens when a customer doesn't pay?",
+   "namespace": "kestrel",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q30",
+   "q": "How do we restore the database from a backup?",
+   "namespace": "kestrel",
+   "expected": [],
+   "kind": "unknown"
+  },
+  {
+   "id": "q31",
+   "q": "When can I schedule a meeting with the user?",
+   "namespace": "kestrel",
+   "expected": [
+    "c04"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "q32",
+   "q": "What does the home automation hub run on?",
+   "namespace": "kestrel",
+   "expected": [
+    "c08"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "q33",
+   "q": "Who collects the children from school midweek?",
+   "namespace": "kestrel",
+   "expected": [
+    "c09"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "q34",
+   "q": "Who owns the billing database?",
+   "namespace": "kestrel",
+   "expected": [
+    "c11"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "q35",
+   "q": "Where are our servers hosted?",
+   "namespace": "kestrel",
+   "expected": [
+    "c12"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "q36",
+   "q": "What writing style does the user want for emails?",
+   "namespace": "kestrel",
+   "expected": [
+    "c17"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "q37",
+   "q": "How do I like my bedroom at night?",
+   "namespace": "kestrel",
+   "expected": [
+    "c18"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "q38",
+   "q": "Where do I go for my dentist appointment?",
+   "namespace": "kestrel",
+   "expected": [
+    "c19"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "q39",
+   "q": "Who looks after outdated packages?",
+   "namespace": "kestrel",
+   "expected": [
+    "c21"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "q40",
+   "q": "Do I have any pets?",
+   "namespace": "kestrel",
+   "expected": [
+    "c22"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "q41",
+   "q": "How do we indent code?",
+   "namespace": "kestrel",
+   "expected": [
+    "c25"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "q42",
+   "q": "Which injury should a workout plan for me take into account?",
+   "namespace": "kestrel",
+   "expected": [
+    "c29"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "q43",
+   "q": "How big may a pull request be?",
+   "namespace": "kestrel",
+   "expected": [
+    "c33"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "q44",
+   "q": "Who signs off new designs?",
+   "namespace": "kestrel",
+   "expected": [
+    "c36"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "q45",
+   "q": "Can the checkout rewrite go out this week?",
+   "namespace": "kestrel",
+   "expected": [
+    "c38"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "q46",
+   "q": "Who should I call when production is down?",
+   "namespace": "kestrel",
+   "expected": [
+    "c41"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "q47",
+   "q": "How should I merge a pull request?",
+   "namespace": "kestrel",
+   "expected": [
+    "c43"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "q48",
+   "q": "Is it fine to offer the user a coffee at 3 pm?",
+   "namespace": "kestrel",
+   "expected": [
+    "c45"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "q49",
+   "q": "When am I unreachable at the weekend?",
+   "namespace": "kestrel",
+   "expected": [
+    "c47"
+   ],
+   "kind": "zero_overlap"
+  },
+  {
+   "id": "q50",
+   "q": "Which system handles the legacy endpoints?",
+   "namespace": "kestrel",
+   "expected": [
+    "c50"
+   ],
+   "kind": "zero_overlap"
+  }
+ ]
+}
