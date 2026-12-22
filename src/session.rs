@@ -10,7 +10,7 @@
 //! to save what is durable. Short sessions and continuations it caused
 //! itself never trigger it, and a session is nudged at most twice.
 
-use crate::capture;
+use crate::{capture, secrets};
 use serde::{Deserialize, Serialize};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -129,7 +129,21 @@ pub fn save(home: &Path, session: &str, st: &State) {
     }
 }
 
-/// Remove the state of sessions untouched for a week.
+/// Mask secrets in the noted sentences: 0.11.0 and earlier kept them as typed.
+fn mask(st: &mut State) -> bool {
+    let mut any = false;
+    for s in &mut st.signals {
+        let (clean, found) = secrets::redact(s);
+        if !found.is_empty() && clean != *s {
+            *s = clean;
+            any = true;
+        }
+    }
+    any
+}
+
+/// Remove the state of sessions untouched for a week, and mask what older
+/// versions left in the others.
 pub fn sweep(home: &Path) {
     let Ok(rd) = std::fs::read_dir(dir(home)) else { return };
     let stale = std::time::Duration::from_secs(STALE_SECS as u64);
@@ -137,6 +151,21 @@ pub fn sweep(home: &Path) {
         let old = e.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok());
         if old.is_some_and(|d| d > stale) {
             let _ = std::fs::remove_file(e.path());
+            continue;
+        }
+        let p = e.path();
+        let Some(id) =
+            p.file_stem().and_then(|s| s.to_str()).filter(|_| p.extension() == Some("json".as_ref()))
+        else {
+            continue;
+        };
+        let Some(mut st) =
+            std::fs::read_to_string(&p).ok().and_then(|s| serde_json::from_str::<State>(&s).ok())
+        else {
+            continue;
+        };
+        if mask(&mut st) {
+            save(home, id, &st);
         }
     }
 }
@@ -173,7 +202,9 @@ pub fn teaching(prompt: &str) -> Option<String> {
     {
         return None;
     }
-    for line in p.lines() {
+    // Before it is split into sentences and cut: half a key is not recognised.
+    let (masked, _) = secrets::redact(p);
+    for line in masked.lines() {
         let l = line.trim();
         if l.starts_with("```") || l.starts_with('>') || line.starts_with("    ") {
             return None;
@@ -325,6 +356,28 @@ mod tests {
 
     fn st(prompts: u32) -> State {
         State { started: 100, prompts, ..State::default() }
+    }
+
+    #[test]
+    fn a_secret_in_a_teaching_sentence_is_masked() {
+        let key = format!("sk_live_{}", "51HxTESTxyzABCDEFGHIJKLMNOP");
+        let s =
+            teaching(&format!("ok but the reason is that the staging key {key} can't be rotated")).unwrap();
+        assert!(s.contains("[redacted]") && !s.contains("51Hx"), "{s}");
+        // A key that the 100-character cut would have split.
+        let pad = "x".repeat(60);
+        let s = teaching(&format!("the reason is that {pad} needs {key} here")).unwrap();
+        assert!(!s.contains("sk_live"), "{s}");
+        let s = teaching("actually it is password=Hunter2.Hunter2x on staging").unwrap();
+        assert!(!s.contains("unter2"), "{s}");
+        // Left by an older version, in a session nobody resumes.
+        let home = std::env::temp_dir().join(format!("hippo-session-mask-{}", std::process::id()));
+        let old = State { signals: vec![format!("the reason is {key}"), "plain".into()], ..State::default() };
+        save(&home, "old", &old);
+        sweep(&home);
+        let st = load(&home, "old", 0);
+        assert!(!st.signals[0].contains("51Hx") && st.signals[1] == "plain", "{:?}", st.signals);
+        let _ = std::fs::remove_dir_all(&home);
     }
 
     #[test]

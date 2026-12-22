@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **Fixed: a secret could sit unmasked in a session file.** The prompt hook
+  notes up to three sentences per session that sound like teaching ("the
+  reason is…"), to ask the agent later to save what they taught. It wrote
+  them to `~/.hippo/sessions/` as typed, so a key or password in one was not
+  masked there for up to a week after the session was last used. They are now masked like memories, and
+  what older versions left is masked when the next session starts. The
+  memory database was not affected.
+
 ## 0.11.0
 
 - **Model mode stays silent on off-topic questions.** With `HIPPO_MODE=model`,

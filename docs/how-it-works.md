@@ -763,6 +763,7 @@ which replaces each secret value with `[redacted]` before anything is stored
 or embedded: "the staging DB password is hunter2" is saved as "the staging DB
 password is [redacted]", and the `remember` tool, CLI, import summary and UI
 say what was masked. The prompt hook does not save such statements at all.
+The sentences it notes for the stop hook (`~/.hippo/sessions/`) are masked too.
 There is no flag to store a secret anyway: hippo injects memories into
 prompts and exports them as plain text, which is the wrong place for one,
 and a password manager is the right one. The rules, in the spirit of
