@@ -19,8 +19,10 @@ case "$(uname -s)-$(uname -m)" in
     ;;
 esac
 
-tag=${HIPPO_VERSION:-$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" |
-  sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1)}
+# The releases page redirects to the latest tag. (GitHub's API says it too, but
+# allows only 60 requests an hour per IP address, which a shared one uses up.)
+tag=${HIPPO_VERSION:-$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest" |
+  sed -n 's|.*/releases/tag/\(v[^/?#]*\)$|\1|p')}
 [ -n "$tag" ] || { echo "hippo: could not find the latest release" >&2; exit 1; }
 
 name="hippo-$tag-$target"

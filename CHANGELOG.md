@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Fixed: the installer could fail with a 403.** It asked GitHub's API for
+  the latest version, which allows 60 requests an hour per IP address, so an
+  office or VPN could use them up. It now reads the releases page. The fix
+  works for anyone who runs the install command from now on.
+
 ## 0.11.2
 
 Found by an audit of every place hippo writes, shows or sends text:
