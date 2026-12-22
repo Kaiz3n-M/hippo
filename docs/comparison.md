@@ -4,7 +4,7 @@
 
 Published memory benchmarks are mostly self-reported, each with its own
 reader, judge, metric and subset, so they cannot be lined up. This page runs
-five open-source memory servers and hippo on **the same inputs, through the
+six open-source memory servers and hippo on **the same inputs, through the
 same harness**: the same memories in, one call per memory through each
 system's own API; the same questions; the same metrics; and on LongMemEval
 the same reader and judge, reading each system's top results. Everything is
@@ -12,7 +12,7 @@ in [`eval/compare/`](../eval/compare/README.md) and can be re-run.
 
 **In short.** On the same inputs, hippo ranks first on long chat history
 (LoCoMo: the answer in the top 5 for 74% of questions, against 40–59% for the
-others) and, with claude-mem, on end-to-end LongMemEval QA (50 questions, the same
+others; 0.8.0 and 0.11.0 rank the same) and, with claude-mem, on end-to-end LongMemEval QA (50 questions, the same
 reader and judge: with 10 results hippo 92%, claude-mem 88%, agentmemory 86%,
 mcp-memory-service 70%; with 20, hippo and claude-mem both 94%). Of the systems that return anything, it is the only one silent
 on nearly all off-topic questions as shipped. **It loses on short developer
@@ -23,10 +23,19 @@ also silences some answerable ones. Its default reply was the shortest, and with
 (62%) only tied mcp-memory-service's default five results; the fuller
 default reply since then scores 86 to 88% on the same questions.
 
+**ai-memory**, the closest to hippo in design (one binary, no LLM by default),
+was added on 21 December 2026. As shipped it ranks below hippo on all four
+sets in the top 5, answers as many short facts or more because it never stays silent, and
+captures far more of the work, from many more agents. With its optional local
+reranker it answers the most of our short facts here (90%, a question or two
+ahead of mcp-memory-service) and is level with hippo on LongMemEval turns, but not on LoCoMo (0.589 against
+0.742 at 5). See [feature by feature](#ai-memory-and-hippo-feature-by-feature).
+
 - [Who was compared](#who-was-compared)
 - [How](#how)
 - [Short developer facts: ranking and staying silent](#short-developer-facts-ranking-and-staying-silent)
 - [Long chat history: LoCoMo and LongMemEval](#long-chat-history-locomo-and-longmemeval)
+- [ai-memory and hippo, feature by feature](#ai-memory-and-hippo-feature-by-feature)
 - [End-to-end QA on LongMemEval](#end-to-end-qa-on-longmemeval)
 - [Cost of running it](#cost-of-running-it)
 - [Where hippo loses](#where-hippo-loses)
@@ -41,10 +50,11 @@ with no API key, as of December 2026 (GitHub stars in brackets):
 |---|---|---|---|
 | [claude-mem](https://github.com/thedotmack/claude-mem) (124k) | npm 17.13.0 ([`e632127`](https://github.com/thedotmack/claude-mem/commit/e632127cada4098f4139e72f54010623988c1ecd)) | observations in SQLite; FTS5 and all-MiniLM-L6-v2 vectors fused by reciprocal rank | its local worker; memories saved with `save_memory` (`POST /api/memory/save`), searched with `search` (`GET /api/search`); results asked in relevance order |
 | [agentmemory](https://github.com/rohitg00/agentmemory) (31k) | npm 0.9.34 ([`edc8b49`](https://github.com/rohitg00/agentmemory/commit/edc8b497cbe5ff33bb6d411af77f0ee90d243751)), iii engine 0.25.1 | memories in the iii state store; BM25 and all-MiniLM-L6-v2 vectors (`EMBEDDING_PROVIDER=local`), hybrid | its daemon with the environment of its own evaluation sandbox (no LLM provider, no compression, consolidation or graph extraction); `POST /remember`, `POST /search` as its eval adapter does |
+| [ai-memory](https://github.com/akitaonrails/ai-memory) (17k) | 3.7.8 ([`05b14e8`](https://github.com/akitaonrails/ai-memory/commit/05b14e803b955b6bbb8d3c8ebadfe4df1a5c205c)), the macOS release binary | Markdown pages in a git-backed wiki, indexed in SQLite; FTS5, all-MiniLM-L6-v2 vectors, entities and links fused by reciprocal rank | its HTTP MCP server, no LLM provider: `memory_write_page` one page per memory, `memory_query` in the store's project. Default configuration, and again with its optional local reranker (`AI_MEMORY_RERANKER=local`, a 250 MB cross-encoder) |
 | [mcp-memory-service](https://github.com/doobidoo/mcp-memory-service) (2.2k) | PyPI 13.6.0 ([`0d9a941`](https://github.com/doobidoo/mcp-memory-service/commit/0d9a941a9fa05440d4ff25b8fa69b98442f96fff)) | SQLite-vec; BM25 and all-MiniLM-L6-v2 (ONNX), hybrid by default | in process, through the `MemoryService` its MCP tools call (`store_memory`, `retrieve_memory`); one conversation id per store, so turns are not dropped as near-duplicates; ONNX on the CPU provider |
 | [basic-memory](https://github.com/basicmachines-co/basic-memory) (5k) | PyPI 1.1.0 ([`51036fb`](https://github.com/basicmachines-co/basic-memory/commit/51036fbadc850dc1686dcb9c22df76885d153201)) | Markdown notes indexed in SQLite; full text and bge-small-en-v1.5 vectors (FastEmbed), hybrid, similarity floor 0.55 | its MCP server over stdio: `bm_write` one note per memory, `bm_search` in the store's folder |
 | [MCP reference memory server](https://github.com/modelcontextprotocol/servers/tree/main/src/memory) | npm 2026.8.31 ([`a40bc27`](https://github.com/modelcontextprotocol/servers/commit/a40bc270fb5ece62673f8a1196f57116d885c5eb)) | a knowledge graph in a JSON-lines file; `search_nodes` is a case-insensitive substring match | its MCP server over stdio: one entity per memory, `search_nodes` with the question |
-| **hippo** | 0.8.0 | SQLite; BM25-style keywords and potion-base-8M static embeddings, then a 22M cross-encoder reranks; a threshold says `no memory` | `hippo bench` on the same dataset files, shipped defaults |
+| **hippo** | 0.11.0; 0.8.0 for the QA and cost tables | SQLite; BM25-style keywords and potion-base-8M static embeddings, then a 22M cross-encoder reranks; a threshold says `no memory` | `hippo bench` on the same dataset files, shipped defaults |
 
 **Not included.** [Mem0](https://github.com/mem0ai/mem0) (71k) calls an LLM
 to extract facts on every write; without one (`infer=False`) it is an
@@ -99,7 +109,9 @@ only, no threshold:
 | system | ours any@1 | ours any@5 | ours NDCG@10 | held-out any@1 | held-out any@5 | held-out NDCG@10 |
 |---|---:|---:|---:|---:|---:|---:|
 | **hippo** | **0.834** | 0.932 | **0.898** | **0.719** | 0.837 | **0.798** |
-| mcp-memory-service | 0.796 | **0.936** | 0.888 | 0.674 | **0.874** | **0.798** |
+| mcp-memory-service | 0.796 | 0.936 | 0.888 | 0.674 | **0.874** | **0.798** |
+| ai-memory | 0.634 | 0.894 | 0.798 | 0.585 | 0.822 | 0.735 |
+| ai-memory, local reranker on | 0.792 | **0.943** | 0.884 | 0.652 | 0.778 | 0.749 |
 | basic-memory | 0.623 | 0.860 | 0.771 | 0.548 | 0.741 | 0.665 |
 | claude-mem | 0.623 | 0.826 | 0.746 | 0.526 | 0.667 | 0.645 |
 | agentmemory | 0.660 | 0.800 | 0.754 | 0.541 | 0.689 | 0.642 |
@@ -117,8 +129,12 @@ the half no threshold was tuned on:
 |---|---|---:|---:|---:|---:|---:|---:|
 | **hippo** | shipped | 83% | 93% | **51%** | 65% | 100% | **47%** |
 | **hippo** | threshold tuned on the even half | 83% | 93% | 51% | 77% | 100% | 32% |
-| mcp-memory-service | shipped (no threshold) | **89%** | 0% | 0% | **86%** | 0% | 0% |
+| mcp-memory-service | shipped (no threshold) | 89% | 0% | 0% | **86%** | 0% | 0% |
 | mcp-memory-service | threshold on its similarity score, tuned the same way | 80% | **100%** | 19% | 85% | 100% | 16% |
+| ai-memory | shipped (no threshold) | 83% | 0% | 0% | 77% | 0% | 0% |
+| ai-memory | threshold on its best cosine similarity | 77% | 100% | 19% | 76% | 100% | 16% |
+| ai-memory, local reranker on | shipped (no threshold) | **90%** | 0% | 0% | 75% | 0% | 0% |
+| ai-memory, local reranker on | threshold on its reranker score | 86% | 87% | 8% | 73% | 100% | 11% |
 | agentmemory | shipped (no threshold) | 78% | 0% | 0% | 66% | 0% | 0% |
 | agentmemory | threshold on its combined score | 70% | 87% | 19% | 49% | 100% | 74% |
 | basic-memory | shipped (similarity floor 0.55) | 80% | 33% | 0% | 68% | 75% | 0% |
@@ -127,11 +143,17 @@ the half no threshold was tuned on:
 | MCP reference server | shipped | 0% | 100% | 100% | 0% | 100% | 100% |
 
 - As shipped, hippo is the only system that is silent on nearly all
-  off-topic questions and still answers: three always return something,
+  off-topic questions and still answers: four always return something,
   basic-memory's similarity floor silences a third to three quarters of
   them, and the reference server returns nothing at all. Given a threshold
   tuned exactly as hippo's own, mcp-memory-service is silent on all off-topic questions too, but on
   under a fifth of near misses (hippo: about half).
+- **ai-memory answers more too.** As shipped it ties hippo on ours (83%)
+  and beats hippo's shipped threshold on the held-out set (77% against
+  65%); with its local reranker it answers the most of all on ours (90%).
+  It never stays silent as shipped. Its `min_relevance` setting can make it,
+  once the reranker is on; tuned as hippo's is, it is silent on 87% and 100%
+  of off-topic questions but on only about a tenth of near misses.
 - **mcp-memory-service answers more.** As shipped it has no threshold, so it
   never loses an answerable question to silence; with a threshold it still
   answers 85% of the held-out set against hippo's 65–77%. Most of the gap
@@ -152,6 +174,8 @@ questions):
 | **hippo** | **0.518** | **0.742** | **0.784** | **0.652** | **0.613** | 1% |
 | agentmemory | 0.322 | 0.587 | 0.678 | 0.548 | 0.459 | 0% |
 | claude-mem | 0.293 | 0.556 | 0.642 | 0.516 | 0.428 | 0% |
+| ai-memory | 0.268 | 0.514 | 0.605 | 0.486 | 0.395 | 0% |
+| ai-memory, local reranker on | 0.413 | 0.589 | 0.633 | 0.506 | 0.479 | 0% |
 | mcp-memory-service | 0.180 | 0.402 | 0.504 | 0.398 | 0.301 | 0% |
 | MCP reference server | 0 | 0 | 0 | 0 | 0 | 100% |
 
@@ -168,14 +192,67 @@ below (47 with evidence; about 500 turns per question):
 
 | system | any@1 | any@5 | any@10 | all@10 | NDCG@10 |
 |---|---:|---:|---:|---:|---:|
-| **hippo** | **0.596** | **0.851** | **0.936** | **0.809** | **0.726** |
+| **hippo** | **0.596** | 0.851 | **0.936** | 0.809 | 0.726 |
+| ai-memory, local reranker on | **0.596** | **0.894** | 0.915 | **0.830** | **0.733** |
 | agentmemory | 0.468 | 0.809 | 0.872 | 0.745 | 0.599 |
 | claude-mem | 0.468 | 0.830 | 0.872 | 0.745 | 0.632 |
+| ai-memory | 0.383 | 0.787 | 0.872 | 0.766 | 0.593 |
 | mcp-memory-service | 0.277 | 0.745 | 0.787 | 0.596 | 0.484 |
 
 The comparison runs on these 50 questions because the other systems write a
-memory in 0.1–2 s, and LongMemEval_S has 25,000 turns for 50 questions. For
+memory in 0.1–2 s, and LongMemEval_S has 25,000 turns for 50 questions. On
+47 questions one question is 0.02, so hippo and ai-memory with its reranker
+are level here. For
 hippo on all 500 questions, see [benchmarks](benchmarks.md#longmemeval).
+
+## ai-memory and hippo, feature by feature
+
+ai-memory 3.7.8 (`05b14e8`) against hippo 0.11.0. *Code* means read in the
+source at that commit, *docs* means stated in its documentation and not
+checked, *run* means seen while running it here. None of its hooks was run
+against a live agent.
+
+| | ai-memory | hippo |
+|---|---|---|
+| What it captures | prompts, tool calls and session boundaries through hooks, with no LLM; a page per session (docs, hooks in code). The assistant's replies only if you opt in twice (docs) | plain statements in what you type; the agent saves the rest with `remember`. No tool calls, no transcript |
+| What it stores | Markdown pages, versioned in git, with a SQLite index (run) that can be rebuilt from them (docs) | short facts in one SQLite file |
+| What reaches the agent unasked | at session start, a handoff from the last session and a digest of your habits; a project brief if you turn it on. On a prompt, only a recap you ask for with `reload context` and, if you turn it on, a notice of waiting messages (code) | on every prompt, the memories that clear the threshold, in Claude Code, Codex, Gemini CLI, Factory Droid and Cline; a brief at session start |
+| Agents | about 40 in its support matrix, about 30 of them with hooks (docs) | 10, 7 of them with hooks |
+| Procedural memory | a `procedural` tier and `procedures/` pages that an agent can write; writing them from sessions needs an LLM (code) | none as a type: a procedure is stored as an ordinary fact |
+| Lessons from errors | failed tool calls are captured like other tool events; `gotchas/` pages are written by the agent or an LLM. We found no code that brings back an earlier fix when a command fails (code) | no error capture; the agent is asked to save hard-won fixes |
+| Handing work between agents | typed handoffs, claimed once, and messages between projects (code) | none |
+| Team sharing | one server for the team, with users, API keys, per-project access and an audit log (docs) | a JSON Lines file in the repository, shared through git; no server |
+| Several machines | point them at one server (docs) | through the shared file, or export and import |
+| Stale memories | `memory_lint` flags pages whose cited source files changed, when asked; memories decay with age and disuse (docs) | a memory naming a file, script or tool that is gone is marked when recalled |
+| Nothing relevant stored | returns the nearest pages; `min_relevance` can cut them, off by default and only with the reranker (code) | `no memory` |
+| Secrets | patterns redacted before storing (code) | patterns redacted before storing |
+| Privacy | local, no telemetry, no encryption at rest (docs); one model download (run) | local, no telemetry, no encryption at rest; one model download |
+| Runs as | a background server, or over stdio | a process per agent session; no daemon |
+| Licence | MIT | MIT |
+
+### Where ai-memory is better than hippo
+
+- **It answers more short facts.** 77% of the held-out set as shipped against
+  hippo's 65%, and with its reranker 90% of ours against 83%. The cost is
+  that it answers every off-topic question too.
+- **At 10 results it finds slightly more short facts**: any@10 is 0.962
+  against 0.951 on ours and 0.896 against 0.881 on the held-out set, as shipped.
+- **With its reranker it is slightly ahead at 5 on ours and on LongMemEval
+  turns** (0.943 against 0.932, and 0.894 against 0.851, which is two
+  questions). At 1 hippo is ahead on ours (0.834 against 0.792) and they tie
+  on LongMemEval.
+- **Breadth.** It captures the session itself, supports about four times as many
+  agents, and hands unfinished work from one agent to the next. hippo does
+  none of that.
+- **Files you can read.** Memory is Markdown under git, with history, that you
+  can edit in any editor.
+- **Teams.** Accounts, access per project and an audit log, for teams that
+  want a server.
+
+hippo is better at staying silent, at ranking long two-person chats, and at
+putting a relevant memory in front of the agent on each prompt without a tool
+call. It writes several hundred times faster and uses less disk; as shipped,
+ai-memory queries faster and uses less RAM ([cost](#cost-of-running-it)).
 
 ## End-to-end QA on LongMemEval
 
@@ -194,6 +271,7 @@ is ten results.
 | agentmemory | default (10) | 86% | 2,821 |
 | mcp-memory-service | 10 | 70% | 2,430 |
 | mcp-memory-service | default (5) | 62% | 1,151 |
+| ai-memory | – | not run | – |
 | **hippo** | default `recall` | 62% | 547 |
 
 With 50 questions one question is 2 points: at 10 results hippo is two
@@ -227,7 +305,21 @@ worth reading.
 | MCP reference server | 7 / 7 ms | 1 ms | 80–120 MB | 0.2 MB | 27 MB | nothing |
 
 Query times are from ours (219 memories, 368 questions); hippo's
-p50 includes its cross-encoder rerank. None of them calls an LLM or needs a
+p50 includes its cross-encoder rerank.
+
+ai-memory was measured later, so it is not in that table. Back to back with
+hippo 0.11.0 on ours, under load (load average 23–36):
+
+| system | write per memory | query p50 | peak RAM | disk, LoCoMo (5,882 memories) | installed size | needs at runtime |
+|---|---:|---:|---:|---:|---:|---|
+| **hippo** 0.11.0 | **0.4 ms** | 73 ms | 358 MB | **8 MB** | 17 MB binary + 116 MB models | nothing (models fetched once) |
+| ai-memory | 249 ms | **31 ms** | **245 MB** | 29 MB with batched commits, more with one per page | 57 MB binary + 87 MB model | a server process (model fetched once) |
+| ai-memory, local reranker on | same | 511 ms | 1,464 MB | same | + 250 MB model | same |
+
+ai-memory commits every page to git, and the commits slow down as the store
+grows: 0.4 s per memory in the first LoCoMo chat, 1.6 s in the sixth.
+
+None of these systems calls an LLM or needs a
 key for anything measured here.
 
 ## Where hippo loses
@@ -247,6 +339,8 @@ key for anything measured here.
   hippo's QA accuracy, and its ranking is close to hippo's at 5 on
   LongMemEval (0.830 against 0.851), though not on LoCoMo (0.556 against
   0.742).
+- **Short facts and breadth, against ai-memory.** See
+  [where ai-memory is better](#where-ai-memory-is-better-than-hippo).
 - **Query latency.** The cross-encoder makes hippo's queries slower than
   claude-mem's and agentmemory's under the same load. Writes are 15× or more
   faster than any other system that embeds.
@@ -260,6 +354,26 @@ key for anything measured here.
   whatever the system; claude-mem, agentmemory and mcp-memory-service store
   their own write time instead, so without this help their temporal answers
   would be worse.
+- **ai-memory was run a page per memory.** That is the input every system got,
+  and its own tool for saving a note, but it was built around pages per
+  session, and its hooks were not used.
+  On the same 50 LongMemEval questions with one page per session (user turns
+  joined; 2,433 pages) the systems are level: any@1 / any@5 / NDCG@10 is
+  0.872 / 0.936 / 0.897 for ai-memory, 0.915 / 0.936 / 0.930 with its
+  reranker, and 0.894 / 0.957 / 0.929 for hippo.
+  Its pages carried no title, which its tool asks for; with the memory's
+  first words as the title the results moved by 0.03 or less, up and down
+  (NDCG@10 0.805 against 0.798 on ours, 0.726 against 0.735 on the held-out set).
+  With vectors off (`embedding_provider = "none"`), any@5 drops to 0.653 and
+  0.481. Its other embedding models were not tried.
+- **ai-memory's thresholds.** As shipped its score is a fused rank and says
+  nothing about relevance, so the threshold row uses the best cosine
+  similarity, which it only reports in `explain` output: you could not set
+  that threshold in the product. The reranker's can be set, as `min_relevance`.
+- **ai-memory's writes.** One call per memory on the short-fact sets; its batch
+  tool on LoCoMo and LongMemEval, because each call makes a git commit that
+  gets slower as the store grows. Where both were run (1,515 questions) the
+  rankings were identical.
 - **One store per question.** Each system scoped its stores its own way:
   a database file (mcp-memory-service, hippo's bench), a project
   (claude-mem; stores in one worker share its keyword statistics),

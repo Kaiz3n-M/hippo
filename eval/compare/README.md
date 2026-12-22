@@ -11,7 +11,7 @@ metrics, and on LongMemEval it becomes the reader's context in
 |---|---|
 | `subset.py` | writes the question subsets as hippo bench datasets |
 | `run.py` | ingests a dataset into one system, one store per namespace, and records each query's ranking, latency, disk and peak RAM |
-| `adapters/*.py` | one per system: `claude_mem`, `agentmemory`, `mcp_memory_service`, `basic_memory`, `server_memory` |
+| `adapters/*.py` | one per system: `claude_mem`, `agentmemory`, `mcp_memory_service`, `basic_memory`, `server_memory`, `ai_memory` |
 | `score.py` | retrieval and abstention metrics, the threshold sweep, and QA contexts (`dump`) |
 | `summarize.py` | all tables from a directory of runs |
 
@@ -81,6 +81,30 @@ isolate claude-mem; CLAUDE_MEM_DATA_DIR=$D/data CLAUDE_MEM_WORKER_PORT=13777 CLA
   bun $D/node_modules/claude-mem/plugin/scripts/worker-service.cjs start    # ... stop
 ```
 
+**ai-memory** is one binary. Take the release archive and check it against the
+published checksum; do not run `install.sh` or `ai-memory setup`, which install
+a service and wire your agents. Start the server with an empty environment, so
+that it sees no API key:
+
+```sh
+isolate ai-memory; R=https://github.com/akitaonrails/ai-memory/releases/download/v3.7.8; cd $D
+curl -fsSLO $R/ai-memory-macos-aarch64.tar.gz && curl -fsSL $R/ai-memory-macos-aarch64.tar.gz.sha256 | shasum -a 256 -c -
+mkdir -p bin && tar -xzf ai-memory-macos-aarch64.tar.gz -C bin
+aim() { env -i PATH=/usr/bin:/bin HOME=$HOME CLAUDE_CONFIG_DIR=$HOME/.claude RUST_LOG=warn "$@" \
+  $D/bin/ai-memory serve --transport http --bind 127.0.0.1:18761 --data-dir $D/data; }
+aim env &       # first start: downloads all-MiniLM-L6-v2 in the background. Stop it once
+                # $D/data/models/all-MiniLM-L6-v2 has three files, and start it again: vectors are on from then
+aim env AI_MEMORY_RERANKER=local &            # the same store with the local reranker (250 MB, once)
+aim env AI_MEMORY_EMBEDDING_PROVIDER=none &   # the same store without vectors
+```
+
+Every page write is a git commit that walks the wiki, so writes slow down as
+the store grows (0.4 s each in the first LoCoMo chat, 1.6 s in the sixth).
+`--opt batch=50` writes with its batch tool, one commit per 50 pages. The
+rankings were identical on ours (368 questions) and on the first six LoCoMo
+chats (1,147), so LoCoMo and LongMemEval used it; LongMemEval also used a fresh
+server per question.
+
 ## Run
 
 ```sh
@@ -101,6 +125,11 @@ $SCRATCH/basic-memory/.venv/bin/python run.py --system basic_memory \
     --data ../dataset.json --out runs/basic_memory.dataset.jsonl
 python3 run.py --system server_memory --opt cmd=$SCRATCH/server-memory/node_modules/@modelcontextprotocol/server-memory/dist/index.js \
     --data ../dataset.json --out runs/server_memory.dataset.jsonl
+python3 run.py --system ai_memory --opt data=$SCRATCH/ai-memory/data --opt vectors=1 --opt score=cosine \
+    --data ../dataset.json --out runs/ai_memory.dataset.jsonl
+# the same pages, on the server with the reranker and on the one without vectors
+python3 run.py --system ai_memory --opt reuse=1 --opt score=rerank --data ../dataset.json --out runs/ai_memory_rerank.dataset.jsonl
+python3 run.py --system ai_memory --opt reuse=1 --data ../dataset.json --out runs/ai_memory_fts.dataset.jsonl
 # ... the same for heldout_dataset.json, locomo.json (out: <system>.locomo.jsonl)
 # and lme_turn_qa50.json (out: <system>.qa50.jsonl);
 # --shard i/n splits a set across parallel runs, merged when scored

@@ -294,13 +294,16 @@ and judge ([docs/comparison.md](docs/comparison.md), reproducible from
 
 | system | ours: answered / off-topic silent | LoCoMo any@5 | LongMemEval QA, 10 results (50 questions) |
 |---|---:|---:|---:|
-| **hippo** 0.8.0 | 83% / 93% | **0.742** | **92%** |
-| mcp-memory-service 13.6.0 | **89%** / 0% | 0.402 | 70% |
+| **hippo** 0.11.0 (QA: 0.8.0) | 83% / 93% | **0.742** | **92%** |
+| mcp-memory-service 13.6.0 | 89% / 0% | 0.402 | 70% |
 | agentmemory 0.9.34 | 78% / 0% | 0.587 | 86% |
 | claude-mem 17.13.0 | 76% / 0% | 0.556 | 88% |
+| ai-memory 3.7.8 | 83% / 0% | 0.514 | not run |
+| ai-memory 3.7.8, optional reranker on | **90%** / 0% | 0.589 | not run |
 
-hippo loses on short facts to mcp-memory-service, which answers more of
-them (it never stays silent); see [where hippo loses](docs/comparison.md#where-hippo-loses).
+hippo loses on short facts to mcp-memory-service and to ai-memory with its
+reranker on, which answer more of them (they never stay silent); see
+[where hippo loses](docs/comparison.md#where-hippo-loses).
 
 ## Modes
 

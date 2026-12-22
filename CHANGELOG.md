@@ -16,6 +16,12 @@
   "don't" forms were. Rules such as "do not mention the ticket id in commit
   subjects" stay untouched (none of 45 written for the test flagged).
   Indirect wording still passes: 10 of 35 hiding notes are caught.
+- **ai-memory in the comparison** (`docs/comparison.md`, `eval/compare/`):
+  ai-memory 3.7.8 on the same inputs and metrics, as shipped and with its
+  optional local reranker, with hippo 0.11.0 rerun beside it and a
+  feature-by-feature table. It answers more short facts than hippo and never
+  stays silent; hippo ranks LoCoMo better (0.742 against 0.514 and 0.589 at
+  5). End-to-end QA was not run for it.
 
 ## 0.11.0
 

@@ -20,7 +20,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import score  # noqa: E402
 
 EVAL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-SYSTEMS = ["claude_mem", "agentmemory", "mcp_memory_service", "basic_memory", "server_memory"]
+# ai_memory_rerank and ai_memory_fts are ai_memory runs on a server with its local
+# reranker on, and with embeddings off
+SYSTEMS = ["claude_mem", "agentmemory", "mcp_memory_service", "basic_memory", "server_memory",
+           "ai_memory", "ai_memory_rerank", "ai_memory_fts"]
 
 
 def runs(d, system, name):
