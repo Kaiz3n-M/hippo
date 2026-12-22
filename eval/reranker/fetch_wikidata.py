@@ -78,4 +78,21 @@ def labels():
 
 
 if not (D / "wd_labels.json").exists(): labels()
-classes()
+if not (D / "wd_classes.json").exists(): classes()
+
+
+def software():
+    """Well-known software with what Wikidata says it is and is used for."""
+    val = lambda b, k: b[k]["value"]
+    out = {}
+    head = "?i wdt:P31/wdt:P279* wd:Q7397 . ?i wikibase:sitelinks ?n . FILTER(?n > 7) MINUS { ?i wdt:P31/wdt:P279* wd:Q7889 } ?i rdfs:label ?l . FILTER(LANG(?l) = \"en\")"
+    for what, q in [("desc", "?i <http://schema.org/description> ?x . FILTER(LANG(?x) = \"en\")"), ("is", "?i wdt:P31 ?c . ?c rdfs:label ?x . FILTER(LANG(?x) = \"en\")"), ("use", "?i wdt:P366 ?c . ?c rdfs:label ?x . FILTER(LANG(?x) = \"en\")")]:
+        for b in sparql(f"SELECT DISTINCT ?i ?l ?n ?x WHERE {{ {head} {q} }}", QLEVER):
+            e = out.setdefault(val(b, "i"), dict(name=val(b, "l"), n=int(val(b, "n")), desc=[], **{"is": [], "use": []}))
+            e[what].append(val(b, "x"))
+        print(what, len(out), flush=True)
+        time.sleep(5)
+    json.dump(sorted(out.values(), key=lambda e: -e["n"]), open(D / "wd_software.json", "w"), indent=0, ensure_ascii=False)
+
+
+if not (D / "wd_software.json").exists(): software()
