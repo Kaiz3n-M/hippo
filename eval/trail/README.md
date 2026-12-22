@@ -63,9 +63,9 @@ built around a command that fails the first time. There, without memory, 16 of
 24 later sessions repeated a failure an earlier one had solved, two wasted runs
 each. With hippo it was 10 of 24, one wasted run each, and in all ten the fix
 was already saved: the plain command was tried first anyway.
-In the control where the next task needs a *different* tool, 4 of 24 sessions
-with hippo tried the remembered tool first, and none did without memory. A
-trail would add to that.
+In the control where the next task needs a *different* tool, 4 of 8 sessions
+with hippo tried the remembered tool first, and 0 of 8 without memory. In the
+other two controls neither did (0 of 16 each). A trail could add to that.
 
 ## What this does not show
 
