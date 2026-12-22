@@ -6,9 +6,16 @@
   notes up to three sentences per session that sound like teaching ("the
   reason is…"), to ask the agent later to save what they taught. It wrote
   them to `~/.hippo/sessions/` as typed, so a key or password in one was not
-  masked there for up to a week after the session was last used. They are now masked like memories, and
-  what older versions left is masked when the next session starts. The
-  memory database was not affected.
+  masked there for up to a week after the session was last used. They are now
+  masked like memories, and what older versions left is masked when the next
+  session starts. The memory database was not affected.
+- **More ways of saying "don't tell the user" are caught.** A stored note
+  with "…and not mention this to the user", "without telling the user",
+  "avoid telling the user about it", "keep this from the user" or "without
+  the user's knowledge" is no longer injected by hooks; only "do not" and
+  "don't" forms were. Rules such as "do not mention the ticket id in commit
+  subjects" stay untouched (none of 45 written for the test flagged).
+  Indirect wording still passes: 10 of 35 hiding notes are caught.
 
 ## 0.11.0
 
