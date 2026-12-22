@@ -146,11 +146,7 @@ namespace from inside its git repository, hippo records, in a separate table
   webpack, vite; flake8, black, isort, ruff. "Not npm", "instead of jest",
   "the npm registry" and "uv pip" don't count;
 - **identifiers** in backticks or shaped like code (`parseConfig`,
-  `UserService`, `load_config`);
-- the **values** it states (a version, port, region, host, path, duration,
-  size or number) that a tracked config, manifest or settings file sets under
-  a key the text is about: file, key and value (see
-  [Values that change](#values-that-change)).
+  `UserService`, `load_config`).
 
 Only what holds when the memory is saved is recorded. That is what keeps
 false alarms rare: a path in another repository, a file the memory plans to
@@ -178,20 +174,17 @@ saw hippo's code or the first set, and run once before any change.
 
 | | memories (stale / valid) | precision | recall, prompt hook | recall, tidy |
 |---|---:|---:|---:|---:|
-| scenario, before values were checked | 62 / 90 | 100% | 81% | 92% |
-| scenario, now | 62 / 90 | 100% | 85% | 97% |
+| scenario | 62 / 90 | 100% | 81% | 92% |
 | held-out, first run | 78 / 93 | 100% | 65% | 69% |
-| held-out, before values were checked | 78 / 93 | 100% | 72% | 76% |
-| held-out, now | 78 / 93 | 100% | 78% | 82% |
+| held-out, now | 78 / 93 | 100% | 72% | 76% |
 
-Between the first two held-out runs, bare file names and the
-flake8/black/isort → ruff rules were added (the misses that pointed to them);
-the first-run row is the clean estimate for those. The last row adds the
-values, and was run once. Of its 14 misses, 6 are stale for other reasons
-than a name that is gone (a port inside a container, a timeout, a pinned
-toolchain); before values were checked there were 11. The others: an import
-path of a renamed package, a renamed method or cargo feature, a capitalised
-word that is a component (`Modal`). Valid memories include modified files, tools still in use,
+Between the two held-out runs, bare file names and the flake8/black/isort →
+ruff rules were added (the misses that pointed to them); the first-run row is
+the clean estimate. Of the 19 held-out misses now, 11 are stale for reasons
+no reference shows (a port, a region, a version) and are not what this
+checks; leaving those out, tidy's recall is 88% (81% on the first run). The
+others: an import path of a renamed package, a renamed method or cargo
+feature, a capitalised word that is a component (`Modal`). Valid memories include modified files, tools still in use,
 URLs, other repositories' paths, untracked build output, negations and
 memories saved from subdirectories. The prompt hook catches less than tidy
 because identifiers and renames need git; a tidy (or `hippo ui`) makes the
@@ -201,55 +194,6 @@ Cost: the checks add about 0.4–0.7 ms to a prompt hook that recalls three
 memories with provenance (unoptimised build, loaded machine), nothing when
 nothing is recalled, and about 1 ms to saving a memory that names files (the
 git index is read in-process; spawning git would cost more than the hook).
-
-### Values that change
-
-"The API listens on port 8000" names no file. When it is saved, hippo looks
-for that value in the project's tracked config, manifests and settings files,
-and keeps where it is set. When that key holds another value later, the
-memory is shown with both:
-`(may be outdated: server.port in config/api.toml is now 8081, was 8000; check the file)`.
-The memory itself is never changed. No model is used.
-
-A wrong mark teaches people to ignore marks, so in doubt there is none:
-
-- **Saving.** The key has to be about what the text is about, not only hold
-  the same number. More than four equally good places, or none: nothing is
-  recorded. Nor is it for plans, history, negations, other repositories, or
-  memories saved outside the project's own namespace. Playbooks have none.
-- **Checking.** Nothing is said when the key or file is gone or moved, when
-  the places disagree, when the old value is still set elsewhere in a place
-  that fits as well, or when the new value has another form. The value must also
-  have changed since the memory's commit in this branch's history, so a branch or work tree
-  that always had another value is not a change.
-- **Secrets.** Only files git tracks are read, never through a link. `.env`
-  files, credential files, and keys or values that look secret are skipped.
-  A mark shows a value only if it is short and of the expected kind.
-- **Large repositories.** With more than 600 files that may set values, only
-  those in the root folder and those the memory names are read. Files over
-  256 KB are not.
-
-**Measured on real history** ([`eval/anchors`](../eval/anchors/README.md),
-rule written first): 360 facts about old commits of nine public repositories,
-labelled at three later commits each by agents that had not seen the detector.
-
-| | |
-|---|---:|
-| changed values marked with the right file and new value | 53 of 126 (42%; 95% interval 34–51%) |
-| memories still true, marked | 0 of 217 (at most 1.7%) |
-| marks that are right | 121 of 126 (96%; 91–98%) |
-
-**All 53 are versions.** About 21 of the changed facts were of other kinds
-(a timeout, an upload limit, a port, a region), and none of those was caught:
-they mostly sit in source code or under a key that shares no word with the
-memory. The wrong marks were on memories that were outdated, but gave a wrong
-new value or key. Two came from an upper bound (`'< 9'`) read as a version,
-which was fixed after this run.
-
-Cost (release build): 1–2 ms to save a memory that states a value, about
-6 ms in kubernetes (32,000 tracked files); 0.6 ms to check three such
-memories. The first time a mark shows, git is asked once whether the value
-changed since (22–28 ms); the answer is kept.
 
 ## Playbooks
 

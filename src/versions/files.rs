@@ -3,21 +3,11 @@
 //! has its known keys and nothing else is looked at. Anything not plainly a
 //! version (a variable, a range with a choice, a branch) is not there.
 
-use super::re;
+use super::squash;
+use regex::Regex;
 use serde_json::Value as Json;
 use std::collections::HashMap;
-use std::sync::OnceLock;
 use toml_edit::{DocumentMut, Item};
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind {
-    /// A dependency: a library, a framework, a tool from a registry.
-    Library,
-    /// A language or its tool chain.
-    Runtime,
-    /// A container image.
-    Image,
-}
 
 /// One version set in a file.
 #[derive(Clone, Debug, PartialEq)]
@@ -29,47 +19,36 @@ pub struct Pin {
     pub version: String,
     /// The lowest one allowed (`>=20`), not the one used.
     pub floor: bool,
-    pub kind: Kind,
+    /// A dependency from a registry, not a language, a tool or an image.
+    pub lib: bool,
 }
 
+#[rustfmt::skip]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Format {
-    PackageJson,
-    Composer,
-    GlobalJson,
-    Devcontainer,
-    Cargo,
-    Pyproject,
-    Pipfile,
-    Catalog,
-    Toolchain,
-    Mise,
-    Requirements,
-    GoMod,
-    Gemfile,
-    Mix,
-    Maven,
-    Gradle,
-    DotNet,
-    Whole,
-    ToolVersions,
-    Docker,
-    Compose,
-    Ci,
-    Terraform,
+    PackageJson, Composer, DotNetJson, Cargo, Pyproject, Pipfile, Catalog, Toolchain, Mise, Requirements, GoMod, Gemfile, Mix,
+    Maven, Gradle, DotNet, Whole, ToolVersions, Docker, Compose, Ci, PreCommit, Makefile, Terraform,
 }
 
+/// Folders and files of CI, without the leading dot.
+#[rustfmt::skip]
+const CI: &[&str] = &[
+    "github/workflows/", "github/actions/", "gitlab-ci", "circleci/", "woodpecker", "drone.y", "azure-pipelines",
+    "bitbucket-pipelines", "forgejo/workflows/", "gitea/workflows/", "buildkite/",
+];
+
 /// What a file is read as, by its path (with `/`); None for all others.
+#[rustfmt::skip]
 pub fn format(path: &str) -> Option<Format> {
     use Format::*;
-    let (dir, name) = path.rsplit_once('/').unwrap_or(("", path));
-    let l = name.to_ascii_lowercase();
-    let yaml = l.ends_with(".yml") || l.ends_with(".yaml");
+    let l = path.rsplit('/').next().unwrap_or(path).to_ascii_lowercase();
+    let (name, end) = l.rsplit_once('.').unwrap_or((&l, ""));
+    let yaml = ["yml", "yaml"].contains(&end);
+    let ci = path.trim_start_matches('.');
     Some(match l.as_str() {
         "package.json" => PackageJson,
         "composer.json" => Composer,
-        "global.json" => GlobalJson,
-        "devcontainer.json" | ".devcontainer.json" => Devcontainer,
+        "global.json" | "dotnet-tools.json" => DotNetJson,
         "cargo.toml" => Cargo,
         "pyproject.toml" => Pyproject,
         "pipfile" => Pipfile,
@@ -77,49 +56,39 @@ pub fn format(path: &str) -> Option<Format> {
         "rust-toolchain.toml" => Toolchain,
         "mise.toml" | ".mise.toml" => Mise,
         "go.mod" => GoMod,
-        "gemfile" => Gemfile,
+        "gemfile" | "gemfile.lock" => Gemfile,
         "mix.exs" => Mix,
+        "makefile" => Makefile,
         "pom.xml" => Maven,
-        "build.gradle"
-        | "build.gradle.kts"
-        | "settings.gradle"
-        | "settings.gradle.kts"
-        | "gradle.properties"
-        | "gradle-wrapper.properties"
-        | "maven-wrapper.properties" => Gradle,
-        ".nvmrc" | ".node-version" | ".python-version" | ".ruby-version" | ".java-version"
-        | ".go-version" | ".terraform-version" | ".php-version" | "rust-toolchain" | "go_version"
-        | "node_version" => Whole,
+        "build.gradle" | "build.gradle.kts" | "settings.gradle" | "settings.gradle.kts" | "gradle.properties"
+        | "gradle-wrapper.properties" | "maven-wrapper.properties" => Gradle,
+        ".nvmrc" | ".node-version" | ".python-version" | ".ruby-version" | ".java-version" | ".go-version"
+        | ".terraform-version" | ".php-version" | "rust-toolchain" | "go_version" | "node_version" => Whole,
         ".tool-versions" => ToolVersions,
-        ".gitlab-ci.yml" => Ci,
-        _ if l.starts_with("requirements") && l.ends_with(".txt") => Requirements,
-        _ if l.ends_with(".csproj") || l.ends_with(".fsproj") || l.ends_with(".props") => DotNet,
-        _ if l.starts_with("dockerfile") || l.ends_with(".dockerfile") || l.starts_with("containerfile") => {
-            Docker
-        }
+        ".pre-commit-config.yaml" => PreCommit,
+        _ if name.starts_with("requirements") && ["txt", "in"].contains(&end) => Requirements,
+        _ if ["csproj", "fsproj", "props"].contains(&end) => DotNet,
+        _ if l.starts_with("dockerfile") || end == "dockerfile" || l.starts_with("containerfile") => Docker,
         _ if yaml && l.contains("compose") => Compose,
-        _ if yaml && (dir.ends_with(".github/workflows") || dir.ends_with(".circleci")) => Ci,
-        _ if l.ends_with(".tf") => Terraform,
+        _ if yaml && CI.iter().any(|c| ci.starts_with(c)) => Ci,
+        _ if end == "tf" => Terraform,
         _ => return None,
     })
 }
 
 /// A version and nothing else: 1 to 4 numbers.
 pub fn is_version(s: &str) -> bool {
-    static V: OnceLock<regex::Regex> = OnceLock::new();
-    s.len() <= 24 && re(&V, r"^[0-9]{1,4}(?:\.[0-9]{1,6}){0,3}$").is_match(s)
+    s.len() <= 24 && re!(r"^[0-9]{1,4}(?:\.[0-9]{1,6}){0,3}$").is_match(s)
 }
 
 /// The version `raw` asks for, and whether it is only the lowest one.
 fn constraint(raw: &str) -> Option<(String, bool)> {
-    static C: OnceLock<regex::Regex> = OnceLock::new();
     if raw.len() > 60 {
         return None;
     }
     // `.x`, `.*` and what follows the numbers (-beta.1, +build) are not kept.
-    let c = re(
-        &C,
-        r#"^\s*(?:(\^|~>|~=|~|===?|=|>=|>)\s*)?[vV]?([0-9]+(?:\.[0-9]+)*)(?:\.[xX*])?(?:[-+][0-9A-Za-z.+-]*)?\s*(.*)$"#,
+    let c = re!(
+        r"^\s*(\^|~>|~=|~|===?|=|>=|>)?\s*[vV]?([0-9]+(?:\.[0-9]+)*)(?:\.[xX*])?(?:[-+_][0-9A-Za-z.+-]*)?\s*(.*)$"
     )
     .captures(raw)?;
     let rest = c[3].trim_start_matches([',', ' ']);
@@ -127,8 +96,8 @@ fn constraint(raw: &str) -> Option<(String, bool)> {
     if !rest.is_empty() && !rest.starts_with(['<', '!']) || rest.contains('|') {
         return None;
     }
-    let op = c.get(1).map_or("", |m| m.as_str());
-    is_version(&c[2]).then(|| (c[2].to_string(), op.starts_with('>') || rest.starts_with('<')))
+    let floor = c.get(1).is_some_and(|op| op.as_str().starts_with('>')) || rest.starts_with('<');
+    is_version(&c[2]).then(|| (c[2].to_string(), floor))
 }
 
 /// Names and keys kept: short, of plain letters, so that none carries text.
@@ -141,395 +110,330 @@ const MAX_PINS: usize = 2000;
 /// A longer line has no plain setting on it.
 const MAX_LINE: usize = 1000;
 
-struct Out(Vec<Pin>);
+/// Whether a name with what is set for it is worth a look.
+pub type Wanted<'a> = &'a (dyn Fn(&str, &str) -> bool + Sync);
 
-impl Out {
-    fn add(&mut self, section: &str, name: &str, raw: &str, kind: Kind) {
+struct Out<'a>(Vec<Pin>, Wanted<'a>);
+
+impl Out<'_> {
+    fn add(&mut self, section: &str, name: &str, raw: &str, lib: bool) {
         if self.0.len() < MAX_PINS
             && plain(name)
+            && self.1(name, raw)
             && let Some((version, floor)) = constraint(raw)
         {
-            let key = if section.is_empty() { name.to_string() } else { format!("{section}{name}") };
-            self.0.push(Pin { key, name: name.to_string(), version, floor, kind });
+            self.0.push(Pin { key: format!("{section}{name}"), name: name.to_string(), version, floor, lib });
         }
     }
 
     /// `registry/owner/name:tag`
     fn image(&mut self, section: &str, raw: &str) {
-        let raw = raw.split('@').next().unwrap_or("").trim_matches(['"', '\'']);
-        if let Some((image, tag)) = raw.rsplit_once(':')
-            && !tag.contains('/')
-        {
-            let kind = if super::runtime(&super::names(image)) { Kind::Runtime } else { Kind::Image };
-            self.add(section, image, tag, kind);
+        let raw = raw.split('@').next().unwrap_or("");
+        if let Some((image, tag)) = raw.rsplit_once(':') {
+            self.add(section, image, tag, false);
         }
     }
 }
 
 /// The versions the file at `path` sets, each key once: one that is there
 /// with two versions is left out.
-pub fn pins(path: &str, text: &str) -> Vec<Pin> {
+pub fn pins(path: &str, text: &str, wanted: Wanted) -> Vec<Pin> {
     let Some(f) = format(path) else { return vec![] };
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-    let mut out = Out(Vec::new());
+    let mut out = Out(Vec::new(), wanted);
     read(f, path, text, &mut out);
-    let mut seen: HashMap<&str, Option<&str>> = HashMap::new();
+    let mut seen: HashMap<String, Option<String>> = HashMap::new();
     for p in &out.0 {
-        seen.entry(&p.key).and_modify(|v| *v = v.filter(|v| *v == p.version)).or_insert(Some(&p.version));
+        let v = seen.entry(p.key.clone()).or_insert_with(|| Some(p.version.clone()));
+        *v = v.take().filter(|v| *v == p.version);
     }
-    let clear: Vec<bool> = out.0.iter().map(|p| seen[p.key.as_str()].is_some()).collect();
-    let mut keep = clear.into_iter();
-    out.0.retain(|_| keep.next().unwrap_or(false));
-    out.0.dedup_by(|a, b| a.key == b.key);
+    out.0.retain(|p| seen.remove(&p.key).flatten().is_some());
     out.0
 }
 
-fn read(f: Format, path: &str, text: &str, out: &mut Out) {
-    use Kind::*;
-    let lines = || text.lines().filter(|l| l.len() <= MAX_LINE).map(str::trim);
+/// A pattern of a line with a name and a version (and its upper bound), what
+/// to put before the name for its key, and whether it is a library.
+type Rule = (&'static Regex, &'static str, bool);
+
+fn rules(f: Format) -> Vec<Rule> {
     match f {
-        Format::PackageJson | Format::Composer | Format::GlobalJson => json(f, text, out),
-        Format::Cargo
-        | Format::Pyproject
-        | Format::Pipfile
-        | Format::Catalog
-        | Format::Toolchain
-        | Format::Mise => toml(f, text, out),
-        Format::Devcontainer => {
-            static R: OnceLock<regex::Regex> = OnceLock::new();
-            let r = re(&R, r#"^"image"\s*:\s*"([^"]+)""#);
-            lines()
-                .filter_map(|l| r.captures(l))
-                .for_each(|c| out.image("image ", c.get(1).map_or("", |m| m.as_str())));
+        // `django[argon2]>=4.2,<5 ; python_version > "3.8"`
+        Format::Requirements => vec![(requirement(), "", true)],
+        Format::GoMod => vec![
+            (re!(r"^(go) ([0-9.]+)$"), "", false),
+            (re!(r"^toolchain (go)([0-9.]+)$"), "toolchain ", false),
+            (re!(r"^(?:require\s+)?([\w.-]+\.[\w-]+/\S+?)(?:/v[0-9]+)?\s+(v\S+)$"), "", true),
+        ],
+        Format::Gemfile => vec![
+            (re!(r#"^(ruby)\s+["']([^"']+)["']"#), "", false),
+            (re!(r#"^gem\s+["']([\w-]+)["']\s*,\s*["']([^"']+)["'](?:\s*,\s*["']([^"']+)["'])?"#), "", true),
+            (re!(r"^([\w-]+) \(([0-9][0-9.]*)\)$"), "", true),
+        ],
+        Format::Mix => vec![
+            (re!(r#"^(elixir):\s*"([^"]+)""#), "", false),
+            (re!(r#"^(?:\[\s*)?\{:(\w+),\s*"([^"]+)""#), "", true),
+        ],
+        Format::Gradle => vec![
+            (re!(r"^distributionUrl=.*/(?:apache-)?(gradle|maven)-([0-9.]+)-"), "distributionUrl ", false),
+            (re!(r#"^(kotlin)\s*\(["'][\w.-]+["']\)\s+version\s+["']([^"']+)["']"#), "plugin ", true),
+            (re!(r#"^id\s*\(?\s*["']([\w.-]+)["']\s*\)?\s+version\s+["']([^"']+)["']"#), "plugin ", true),
+            (re!(r"\b(Java)LanguageVersion\.of\(([0-9]+)\)"), "jvm ", false),
+            (re!(r"\b(sourceCompatibility|jvmTarget)\s*=\s*\D{0,24}(1\.8|[0-9]{1,2})\b"), "jvm ", false),
+            (re!(r#"["'][\w.-]+:([\w.-]+):([0-9][^"':]*)["']"#), "", true),
+            (
+                re!(
+                    r#"^(?:val\s+|def\s+|set\()?["']?(node|java|python)[._-]?[vV]ersion["']?\s*[=,]\s*["']?([0-9][^"')\s]*)"#
+                ),
+                "",
+                false,
+            ),
+            (
+                re!(
+                    r#"^(?:val\s+|def\s+|set\()?["']?(\w+?)[._-]?[vV]ersion["']?\s*[=,]\s*["']?([0-9][^"')\s]*)"#
+                ),
+                "",
+                true,
+            ),
+        ],
+        Format::DotNet => vec![
+            (
+                re!(r#"<Package(?:Reference|Version)\s+(?:Include|Update)="([\w.-]+)"\s+Version="([^"]+)""#),
+                "",
+                true,
+            ),
+            (re!(r"^<(TargetFramework)>net(\d+\.\d+)</"), "", false),
+            (re!(r"^<(\w+?)(?:Package)?Version>([^<]+)</"), "", true),
+        ],
+        Format::ToolVersions => vec![(re!(r"^([\w-]+)\s+(\S+)(?:\s*#.*)?$"), "", false)],
+        Format::Docker => vec![(variable(), "ARG ", false)],
+        Format::Makefile => vec![(variable(), "", false)],
+        _ => vec![],
+    }
+}
+
+fn requirement() -> &'static Regex {
+    re!(r"^([A-Za-z0-9][\w.-]*)\s*(?:\[[^\]]*\])?\s*\(?((?:[=~]=|>=|>)[^;#)\\]*)")
+}
+
+/// `ARG NODE_VERSION=20`, `POETRY_VERSION ?= 1.8.2`
+fn variable() -> &'static Regex {
+    re!(r#"^(?:(?:ARG|ENV|export)\s+)?(\w+?)(?:_MAJOR)?_VER(?:SION)?(?:\s*[:?]?=\s*|\s+)["']?([^\s"']+)"#)
+}
+
+fn read(f: Format, path: &str, text: &str, out: &mut Out) {
+    let lines = || text.lines().filter(|l| l.len() <= MAX_LINE).map(str::trim);
+    let rules = rules(f);
+    for l in lines().filter(|_| !rules.is_empty()) {
+        if let Some((c, section, lib)) = rules.iter().find_map(|(r, s, lib)| Some((r.captures(l)?, s, lib))) {
+            let name = match &c[1] {
+                "TargetFramework" => "dotnet",
+                "Java" | "sourceCompatibility" | "jvmTarget" => "java",
+                n => n,
+            };
+            // The Go in go.mod is the oldest that builds it.
+            let least = if f == Format::GoMod && !lib && section.is_empty() { ">=" } else { "" };
+            let raw = format!("{least}{} {}", &c[2], c.get(3).map_or("", |m| m.as_str()));
+            out.add(section, name, &raw, *lib);
         }
-        Format::Requirements => lines().for_each(|l| requirement("", l, out)),
-        Format::GoMod => {
-            static R: OnceLock<regex::Regex> = OnceLock::new();
-            let r = re(&R, r"^(?:require\s+)?([\w.-]+\.[\w-]+/\S+)\s+(v\S+)$");
-            for l in lines() {
-                if let Some(v) = l.strip_prefix("go ") {
-                    // The oldest Go that builds it.
-                    out.add("", "go", &format!(">={}", v.trim()), Runtime);
-                } else if let Some(v) = l.strip_prefix("toolchain go") {
-                    out.add("toolchain ", "go", v, Runtime);
-                } else if let Some(c) = r.captures(l) {
-                    out.add("", &c[1], &c[2], Library);
-                }
-            }
-        }
-        Format::Gemfile => {
-            static R: OnceLock<regex::Regex> = OnceLock::new();
-            let r = re(
-                &R,
-                r#"^(?:gem\s+["']([\w-]+)["']\s*,|(ruby))\s+["']([^"']+)["'](?:\s*,\s*["']([^"']+)["'])?"#,
-            );
-            for c in lines().filter_map(|l| r.captures(l)) {
-                let raw = format!("{} {}", &c[3], c.get(4).map_or("", |m| m.as_str()));
-                match c.get(1) {
-                    Some(g) => out.add("", g.as_str(), &raw, Library),
-                    None => out.add("", "ruby", &raw, Runtime),
-                }
-            }
-        }
-        Format::Mix => {
-            static R: OnceLock<regex::Regex> = OnceLock::new();
-            let r = re(&R, r#"^(?:\[\s*)?(?:\{:(\w+),|(elixir):)\s*"([^"]+)""#);
-            for c in lines().filter_map(|l| r.captures(l)) {
-                match c.get(1) {
-                    Some(d) => out.add("", d.as_str(), &c[3], Library),
-                    None => out.add("", "elixir", &c[3], Runtime),
-                }
-            }
-        }
-        Format::Maven => maven(lines(), out),
-        Format::Gradle => gradle(lines(), out),
-        Format::DotNet => {
-            static P: OnceLock<regex::Regex> = OnceLock::new();
-            static V: OnceLock<regex::Regex> = OnceLock::new();
-            static T: OnceLock<regex::Regex> = OnceLock::new();
-            let p = re(
-                &P,
-                r#"<Package(?:Reference|Version)\s+(?:Include|Update)="([\w.-]+)"\s+Version="([^"]+)""#,
-            );
-            let v = re(&V, r"^<(\w+?)(?:Package)?Version>([^<]+)</");
-            let t = re(&T, r"^<TargetFramework>net(\d+\.\d+)</");
-            for l in lines() {
-                if let Some(c) = p.captures(l) {
-                    out.add("", &c[1], &c[2], Library);
-                } else if let Some(c) = t.captures(l) {
-                    out.add("TargetFramework ", "dotnet", &c[1], Runtime);
-                } else if let Some(c) = v.captures(l) {
-                    out.add("", &c[1], &c[2], Library);
-                }
-            }
-        }
+    }
+    match f {
+        Format::PackageJson | Format::Composer | Format::DotNetJson => json(f, text, out),
         Format::Whole => {
-            let name = path.rsplit('/').next().unwrap_or(path).trim_start_matches('.').to_ascii_lowercase();
-            let name = name.trim_end_matches("version").trim_end_matches(['-', '_']);
-            let name = match name {
+            let name = squash(path.rsplit('/').next().unwrap_or(path));
+            let name = match name.trim_end_matches("version") {
                 "nvmrc" => "node",
-                "rust-toolchain" => "rust",
+                "rusttoolchain" => "rust",
                 n => n,
             };
             let mut l = lines().filter(|l| !l.is_empty() && !l.starts_with('#'));
             if let (Some(v), None) = (l.next(), l.next()) {
-                out.add("", name, v.trim_start_matches(name).trim_start_matches('-'), Runtime);
-            }
-        }
-        Format::ToolVersions => {
-            for l in lines() {
-                let mut w = l.split_whitespace();
-                if let (Some(n), Some(v), None) =
-                    (w.next(), w.next(), w.next().filter(|x| !x.starts_with('#')))
-                {
-                    out.add("", n, v, Runtime);
-                }
+                out.add("", name, v.trim_start_matches(name).trim_start_matches('-'), false);
             }
         }
         Format::Docker => {
-            static F: OnceLock<regex::Regex> = OnceLock::new();
-            static A: OnceLock<regex::Regex> = OnceLock::new();
-            let from = re(&F, r"(?i)^FROM\s+(?:--\S+\s+)*(\S+)");
-            let arg = re(&A, r#"^(?:ARG|ENV)\s+(\w+?)(?:_MAJOR)?_VERSION[= ]\s*["']?([^\s"']+)"#);
-            for l in lines() {
-                if let Some(c) = from.captures(l) {
-                    out.image("FROM ", &c[1]);
-                } else if let Some(c) = arg.captures(l) {
-                    out.add("ARG ", &c[1], &c[2], Runtime);
-                }
+            let from = re!(r"(?i)^(FROM|ARG)\s+(?:--\S+\s+)*(?:\w+=)?[\x22']?([\w./-]+:[\w.-]+)");
+            for c in lines().filter_map(|l| from.captures(l)) {
+                out.image(if c[1].len() == 4 { "FROM " } else { "ARG " }, &c[2]);
             }
         }
-        Format::Compose | Format::Ci => yaml(lines(), out),
+        Format::Maven => maven(lines(), out),
+        Format::Compose | Format::Ci | Format::PreCommit => yaml(lines(), out),
         Format::Terraform => terraform(lines(), out),
-    }
-}
-
-/// `django[argon2]>=4.2,<5 ; python_version > "3.8"`
-fn requirement(section: &str, l: &str, out: &mut Out) {
-    static R: OnceLock<regex::Regex> = OnceLock::new();
-    let r = re(&R, r"^([A-Za-z0-9][\w.-]*)\s*(?:\[[^\]]*\])?\s*\(?((?:[=~]=|>=|>)[^;#)]*)");
-    if let Some(c) = r.captures(l) {
-        out.add(section, &c[1], c[2].trim_end_matches([' ', '\\']), Kind::Library);
+        _ if path.ends_with(".toml") || f == Format::Pipfile => toml(f, text, out),
+        _ => {}
     }
 }
 
 fn json(f: Format, text: &str, out: &mut Out) {
     let Ok(j) = serde_json::from_str::<Json>(text) else { return };
-    let mut table = |section: &str, kind: Kind| {
-        for (k, v) in j[section].as_object().into_iter().flatten() {
-            let v = v.as_str().or_else(|| v["version"].as_str());
-            if let Some(v) = v {
-                let kind = if k == "php" { Kind::Runtime } else { kind };
-                out.add(&format!("{section}."), k, v, kind);
-            }
-        }
+    let sections: &[&str] = match f {
+        Format::PackageJson => &[
+            "dependencies",
+            "devDependencies",
+            "optionalDependencies",
+            "resolutions",
+            "overrides",
+            "engines",
+            "volta",
+        ],
+        Format::Composer => &["require", "require-dev"],
+        _ => &["tools"],
     };
-    match f {
-        Format::PackageJson => {
-            for s in ["dependencies", "devDependencies", "optionalDependencies"] {
-                table(s, Kind::Library);
-            }
-            table("engines", Kind::Runtime);
-            table("volta", Kind::Runtime);
-            if let Some((n, v)) = j["packageManager"].as_str().and_then(|p| p.split_once('@')) {
-                out.add("packageManager ", n, v, Kind::Library);
-            }
-        }
-        Format::Composer => {
-            table("require", Kind::Library);
-            table("require-dev", Kind::Library);
-        }
-        _ => {
-            if let Some(v) = j["sdk"]["version"].as_str() {
-                out.add("sdk ", "dotnet", v, Kind::Runtime);
+    for s in sections {
+        for (k, v) in j[s].as_object().into_iter().flatten() {
+            if let Some(v) = v.as_str().or_else(|| v["version"].as_str()) {
+                out.add(&format!("{s}."), k, v, !["engines", "volta"].contains(s) && k != "php");
             }
         }
     }
+    if let Some((n, v)) = j["packageManager"].as_str().and_then(|p| p.split_once('@')) {
+        out.add("packageManager ", n, v.split('+').next().unwrap_or(v), true);
+    }
+    out.add("sdk ", "dotnet", j["sdk"]["version"].as_str().unwrap_or(""), false);
 }
 
 fn toml(f: Format, text: &str, out: &mut Out) {
+    // Every dot can be a table of about 1 KB in memory.
+    if text.len() > 64 * 1024 || text.matches('.').count() > 3000 {
+        return;
+    }
     let Ok(doc) = text.parse::<DocumentMut>() else { return };
     let at = |path: &str| path.split('.').try_fold(doc.as_item(), |i, k| i.get(k));
-    let table = |out: &mut Out, path: &str, kind: Kind| {
-        for (k, v) in at(path).and_then(Item::as_table_like).into_iter().flat_map(|t| t.iter()) {
-            let v = v.as_str().or_else(|| v.get("version").and_then(Item::as_str));
-            if let Some(v) = v {
-                let kind = if k == "python" { Kind::Runtime } else { kind };
-                out.add(&format!("{path}."), k, v, kind);
-            }
-        }
+    let keys = |path: &str| -> Vec<String> {
+        let t = at(path).and_then(Item::as_table_like).into_iter();
+        t.flat_map(|t| t.iter().map(|(k, _)| k.to_string())).filter(|k| plain(k)).take(50).collect()
     };
-    match f {
-        Format::Cargo => {
-            for s in ["", "workspace."] {
-                for t in ["dependencies", "dev-dependencies", "build-dependencies"] {
-                    table(out, &format!("{s}{t}"), Kind::Library);
-                }
-                if let Some(v) = at(&format!("{s}package.rust-version")).and_then(Item::as_str) {
-                    out.add("rust-version ", "rust", &format!(">={v}"), Kind::Runtime);
-                }
+    let under = |path: &str, end: &str| -> Vec<String> {
+        keys(path).iter().map(|g| format!("{path}.{g}{end}")).collect()
+    };
+    let mut tables: Vec<String> = match f {
+        Format::Cargo => ["", "workspace."]
+            .iter()
+            .flat_map(|w| ["", "dev-", "build-"].map(|d| format!("{w}{d}dependencies")))
+            .collect(),
+        Format::Pipfile => vec!["packages".into(), "dev-packages".into()],
+        Format::Catalog => vec!["versions".into()],
+        Format::Mise => vec!["tools".into()],
+        Format::Pyproject => vec!["tool.poetry.dependencies".into(), "tool.poetry.dev-dependencies".into()],
+        _ => vec![],
+    };
+    tables.extend(under("tool.poetry.group", ".dependencies"));
+    for path in tables {
+        for (k, v) in at(&path).and_then(Item::as_table_like).into_iter().flat_map(|t| t.iter()) {
+            if let Some(v) = v.as_str().or_else(|| v.get("version").and_then(Item::as_str)) {
+                out.add(&format!("{path}."), k, v, k != "python" && f != Format::Mise);
             }
         }
-        Format::Pipfile => {
-            table(out, "packages", Kind::Library);
-            table(out, "dev-packages", Kind::Library);
-            if let Some(v) = at("requires.python_version").and_then(Item::as_str) {
-                out.add("requires ", "python", v, Kind::Runtime);
+    }
+    let lists = under("project.optional-dependencies", "").into_iter().chain(under("dependency-groups", ""));
+    for l in std::iter::once("project.dependencies".to_string()).chain(lists) {
+        for v in at(&l).and_then(Item::as_array).into_iter().flat_map(|a| a.iter()) {
+            if let Some(c) =
+                v.as_str().filter(|v| v.len() <= MAX_LINE).and_then(|v| requirement().captures(v))
+            {
+                out.add(&format!("{l}."), &c[1], &c[2], true);
             }
         }
-        Format::Catalog => table(out, "versions", Kind::Library),
-        Format::Mise => table(out, "tools", Kind::Runtime),
-        Format::Toolchain => {
-            if let Some(v) = at("toolchain.channel").and_then(Item::as_str) {
-                out.add("channel ", "rust", v, Kind::Runtime);
-            }
-        }
-        _ => {
-            table(out, "tool.poetry.dependencies", Kind::Library);
-            table(out, "tool.poetry.dev-dependencies", Kind::Library);
-            let keys = |path: &str| -> Vec<String> {
-                let t = at(path).and_then(Item::as_table_like).into_iter();
-                t.flat_map(|t| t.iter().map(|(k, _)| k.to_string())).take(50).collect()
-            };
-            for g in keys("tool.poetry.group").iter().filter(|g| plain(g)) {
-                table(out, &format!("tool.poetry.group.{g}.dependencies"), Kind::Library);
-            }
-            let mut lists = vec!["project.dependencies".to_string()];
-            for t in ["project.optional-dependencies", "dependency-groups"] {
-                lists.extend(keys(t).iter().filter(|g| plain(g)).map(|g| format!("{t}.{g}")));
-            }
-            for l in lists {
-                for v in at(&l).and_then(Item::as_array).into_iter().flat_map(|a| a.iter()) {
-                    requirement(&format!("{l}."), v.as_str().unwrap_or(""), out);
-                }
-            }
-            if let Some(v) = at("project.requires-python").and_then(Item::as_str) {
-                out.add("requires-python ", "python", v, Kind::Runtime);
-            }
+    }
+    for (path, name, op) in [
+        ("package.rust-version", "rust", ">="),
+        ("workspace.package.rust-version", "rust", ">="),
+        ("toolchain.channel", "rust", ""),
+        ("requires.python_version", "python", ""),
+        ("project.requires-python", "python", ""),
+    ] {
+        if let Some(v) = at(path).and_then(Item::as_str) {
+            out.add(&format!("{path} "), name, &format!("{op}{v}"), false);
         }
     }
 }
 
 /// Properties named for a version, and dependencies with their own.
 fn maven<'a>(lines: impl Iterator<Item = &'a str>, out: &mut Out) {
-    static R: OnceLock<regex::Regex> = OnceLock::new();
-    let r = re(&R, r"^<([\w.-]{1,80})>([^<]{1,80})</");
     let (mut inside, mut artifact) = (false, String::new());
     for l in lines {
         if ["<parent>", "<dependency>", "<plugin>"].contains(&l) {
             (inside, artifact) = (true, String::new());
         } else if ["</parent>", "</dependency>", "</plugin>"].contains(&l) {
             inside = false;
-        } else if let Some(c) = r.captures(l) {
+        } else if let Some(c) = re!(r"^<([\w.-]{1,80})>([^<]{1,80})</").captures(l) {
             let (tag, v) = (&c[1], &c[2]);
+            let of = |t: &'a str| tag.strip_suffix(t);
             match tag {
                 "artifactId" if inside => artifact = v.to_string(),
-                "version" if inside && !artifact.is_empty() => out.add("", &artifact, v, Kind::Library),
+                "version" if inside => out.add("", &artifact, v, true),
                 "maven.compiler.release" | "maven.compiler.source" => {
-                    out.add("maven.compiler ", "java", v, Kind::Runtime);
+                    out.add("maven.compiler ", "java", v, false)
                 }
-                "java.version" => out.add("", "java", v, Kind::Runtime),
+                "java.version" => out.add("", "java", v, false),
                 _ => {
-                    let name = tag.strip_suffix(".version").or_else(|| tag.strip_prefix("version."));
-                    let name = name.or_else(|| tag.strip_suffix("Version"));
-                    if let Some(n) = name {
-                        out.add("", n, v, Kind::Library);
-                    }
+                    let name =
+                        of(".version").or_else(|| of("Version")).or_else(|| tag.strip_prefix("version."));
+                    out.add("", name.unwrap_or(""), v, true);
                 }
             }
         }
     }
 }
 
-fn gradle<'a>(lines: impl Iterator<Item = &'a str>, out: &mut Out) {
-    static ID: OnceLock<regex::Regex> = OnceLock::new();
-    static DEP: OnceLock<regex::Regex> = OnceLock::new();
-    static VAR: OnceLock<regex::Regex> = OnceLock::new();
-    static JAVA: OnceLock<regex::Regex> = OnceLock::new();
-    static ZIP: OnceLock<regex::Regex> = OnceLock::new();
-    let id = re(&ID, r#"^(?:id|(kotlin))\s*\(?\s*["']([\w.-]+)["']\s*\)?\s+version\s+["']([^"']+)["']"#);
-    let dep = re(&DEP, r#"["'][\w.-]+:([\w.-]+):([0-9][^"':]*)["']"#);
-    let var = re(
-        &VAR,
-        r#"^(?:val\s+|def\s+|set\()?["']?(\w+?)(?:[._-]?[vV]ersion)["']?\s*[=,]\s*["']?([0-9][^"')\s]*)"#,
-    );
-    let java = re(
-        &JAVA,
-        r"(?:JavaLanguageVersion\.of\(|(?:sourceCompatibility|jvmTarget)\s*=\s*\D{0,24})(1\.8|[0-9]{1,2})\b",
-    );
-    let zip = re(&ZIP, r"^distributionUrl=.*/(?:apache-)?(gradle|maven)-([0-9.]+)-");
-    for l in lines {
-        if let Some(c) = id.captures(l) {
-            let name = if c.get(1).is_some() { "kotlin" } else { c.get(2).map_or("", |m| m.as_str()) };
-            out.add("plugin ", name, &c[3], Kind::Library);
-        } else if let Some(c) = zip.captures(l) {
-            out.add("distributionUrl ", &c[1], &c[2], Kind::Runtime);
-        } else if let Some(c) = java.captures(l) {
-            out.add("jvm ", "java", &c[1], Kind::Runtime);
-        } else if let Some(c) = dep.captures(l) {
-            out.add("", &c[1], &c[2], Kind::Library);
-        } else if let Some(c) = var.captures(l) {
-            out.add("", &c[1], &c[2], Kind::Library);
-        }
-    }
-}
-
-/// Compose and CI: images, `node-version: 20`, `GO_VERSION: 1.22`, the
-/// version given to an action, and of the action.
+/// Compose, CI and pre-commit: images, `node-version: 20`, `GO_VERSION: 1.22`,
+/// the version given to an action, and of the action.
 fn yaml<'a>(lines: impl Iterator<Item = &'a str>, out: &mut Out) {
-    static R: OnceLock<regex::Regex> = OnceLock::new();
-    let r = re(&R, r#"^(?:-\s+)?["']?([\w-]{1,60})["']?\s*:\s+["']?([^\s"'#\[{]+)["']?\s*(?:#.*)?$"#);
-    let mut action = String::new();
+    let set = re!(r#"^(?:-\s+)?["']?([\w-]{1,60})["']?\s*:\s+["']?([^\s"'#\[{]+)["']?\s*(?:#.*)?$"#);
+    // `- &node_image 'node:22-alpine'`
+    let anchor = re!(r#"^(?:-\s+|[\w-]+:\s+)?&\w+\s+["']?([\w./-]+:[\w.-]+)["']?$"#);
+    let mut of = String::new();
     for l in lines {
-        if l.starts_with("- ") {
-            action.clear();
+        if let Some(c) = anchor.captures(l) {
+            out.image("image ", &c[1]);
         }
-        let Some(c) = r.captures(l) else { continue };
+        if l.starts_with("- ") {
+            of.clear();
+        }
+        let Some(c) = set.captures(l) else { continue };
         let (k, v) = (&c[1], &c[2]);
         match k {
             "image" => out.image("image ", v),
             "uses" => {
                 if let Some((name, v)) = v.split_once('@') {
-                    out.add("uses ", name, v, Kind::Library);
-                    action = name.to_string();
+                    out.add("uses ", name, v, true);
+                    of = name.to_string();
                 }
             }
-            "version" if !action.is_empty() => out.add("version of ", &action, v, Kind::Library),
+            "repo" => {
+                let name = v.rsplit('/').next().unwrap_or("").trim_start_matches("mirrors-");
+                of = name.trim_end_matches("-pre-commit").to_string();
+            }
+            "rev" => out.add("rev of ", &of, v, true),
+            "version" => out.add("version of ", &of, v, true),
             _ => {
                 let l = k.to_ascii_lowercase();
-                if let Some(n) = l.strip_suffix("version").map(|n| n.trim_end_matches(['-', '_'])) {
-                    out.add("version ", n, v, Kind::Runtime);
-                }
+                let name = l.strip_suffix("version").map(|n| n.trim_end_matches(['-', '_']));
+                out.add("version ", name.unwrap_or(""), v, false);
             }
         }
     }
 }
 
 fn terraform<'a>(lines: impl Iterator<Item = &'a str>, out: &mut Out) {
-    static OPEN: OnceLock<regex::Regex> = OnceLock::new();
-    static SET: OnceLock<regex::Regex> = OnceLock::new();
-    let open = re(&OPEN, r#"^(?:(variable)\s+"([\w-]+)"|([\w-]+)\s*=)\s*\{"#);
-    let set = re(&SET, r#"\b(\w+)\s*=\s*"([^"$]+)""#);
-    // What the block begun last is: a variable, or a provider.
-    let (mut block, mut variable) = (String::new(), false);
+    let open = re!(r#"^(?:(variable|module|resource)\s+(?:"[\w-]+"\s+)?"([\w-]+)"|([\w-]+)\s*=)\s*\{"#);
+    let set = re!(r#"\b(\w+)\s*=\s*"([^"$]+)""#);
+    // The block begun last: a variable, a module, a Helm release, a provider.
+    let (mut kind, mut block) = (String::new(), String::new());
     for l in lines {
         if let Some(c) = open.captures(l) {
-            variable = c.get(1).is_some();
+            kind = c.get(1).map_or("required_providers", |m| m.as_str()).to_string();
             block = c.get(2).or(c.get(3)).map_or("", |m| m.as_str()).to_string();
         } else if l == "}" {
             block.clear();
         }
         for c in set.captures_iter(l) {
-            match &c[1] {
-                "required_version" => out.add("required_version ", "terraform", &c[2], Kind::Runtime),
-                "version" if !block.is_empty() && !variable => {
-                    out.add("required_providers.", &block, &c[2], Kind::Library);
+            match (&c[1], kind.as_str()) {
+                ("required_version", _) => out.add("required_version ", "terraform", &c[2], false),
+                ("default", "variable") => {
+                    out.add("variable ", block.strip_suffix("_version").unwrap_or(""), &c[2], true);
                 }
-                "default" if variable => {
-                    if let Some(n) = block.strip_suffix("_version") {
-                        out.add("variable ", n, &c[2], Kind::Library);
-                    }
-                }
+                ("version", k) if k != "variable" => out.add(&format!("{kind}."), &block, &c[2], true),
                 _ => {}
             }
         }
@@ -541,7 +445,7 @@ mod tests {
     use super::*;
 
     fn all(path: &str, text: &str) -> Vec<String> {
-        pins(path, text)
+        pins(path, text, &|_, _| true)
             .iter()
             .map(|p| format!("{} {}{}", p.key, if p.floor { ">=" } else { "" }, p.version))
             .collect()
@@ -568,9 +472,14 @@ mod tests {
         );
         has("global.json", r#"{"sdk":{"version":"8.0.200"}}"#, &["sdk dotnet 8.0.200"]);
         has(
+            ".config/dotnet-tools.json",
+            r#"{"tools":{"dotnet-ef":{"version":"8.0.2","commands":["x"]}}}"#,
+            &["tools.dotnet-ef 8.0.2"],
+        );
+        has(
             "Cargo.toml",
             "[package]\nversion = \"0.1.0\"\nrust-version = \"1.80\"\n[dependencies]\naxum = { version = \"0.7.5\", features = [] }\nserde = \"1\"\nx = { path = \"x\" }\n",
-            &["dependencies.axum 0.7.5", "dependencies.serde 1", "rust-version rust >=1.80"],
+            &["dependencies.axum 0.7.5", "dependencies.serde 1", "package.rust-version rust >=1.80"],
         );
         has(
             "pyproject.toml",
@@ -579,7 +488,7 @@ mod tests {
                 "tool.poetry.group.dev.dependencies.pytest 8.0",
                 "project.dependencies.django >=4.2",
                 "project.dependencies.ruff 0.4.4",
-                "requires-python python >=3.11",
+                "project.requires-python python >=3.11",
             ],
         );
         has(
@@ -590,7 +499,7 @@ mod tests {
         has(
             "go.mod",
             "module x\n\ngo 1.22\n\ntoolchain go1.22.2\nrequire (\n\tgithub.com/labstack/echo/v4 v4.12.0\n\tgolang.org/x/net v0.1.0 // indirect\n)\n",
-            &["go >=1.22", "toolchain go 1.22.2", "github.com/labstack/echo/v4 4.12.0"],
+            &["go >=1.22", "toolchain go 1.22.2", "github.com/labstack/echo 4.12.0"],
         );
         has(
             "Gemfile",
@@ -626,7 +535,7 @@ mod tests {
         has(
             "Directory.Packages.props",
             "<AspireVersion>8.0.0</AspireVersion>\n<PackageVersion Include=\"MediatR\" Version=\"12.2.0\" />\n<TargetFramework>net8.0</TargetFramework>\n",
-            &["Aspire 8.0.0", "MediatR 12.2.0", "TargetFramework dotnet 8.0"],
+            &["Aspire 8.0.0", "MediatR 12.2.0", "dotnet 8.0"],
         );
         has(".nvmrc", "v20.11.1\n", &["node 20.11.1"]);
         has(".ruby-version", "ruby-3.3.2", &["ruby 3.3.2"]);
@@ -662,6 +571,24 @@ mod tests {
                 "required_providers.google 5.29.1",
                 "variable cilium 1.15.1",
             ],
+        );
+        has(
+            "infra/argo.tf",
+            "resource \"helm_release\" \"argo_cd\" {\n  chart = \"argo-cd\"\n  version = \"6.8.0\"\n}\nmodule \"eks\" {\n  version = \"~> 20.1\"\n}\n",
+            &["resource.argo_cd 6.8.0", "module.eks 20.1"],
+        );
+        has("Makefile", "POETRY_VERSION ?= 1.8.2\nX = 3\n", &["POETRY 1.8.2"]);
+        has("Gemfile.lock", "GEM\n  specs:\n    puma (6.4.2)\n      nio4r (~> 2.0)\n", &["puma 6.4.2"]);
+        has("gradle/libs.versions.toml", "[versions]\nktor = \"2.3.11\"\n", &["versions.ktor 2.3.11"]);
+        has(
+            ".pre-commit-config.yaml",
+            "repos:\n  - repo: https://github.com/astral-sh/ruff-pre-commit\n    rev: v0.4.1\n",
+            &["rev of ruff 0.4.1"],
+        );
+        has(
+            ".woodpecker/web.yaml",
+            "  - &node_image 'docker.io/node:22-alpine'\n",
+            &["image docker.io/node 22"],
         );
         for f in
             ["config/api.toml", "values.yaml", "src/config.ts", ".env", "secrets.json", "package-lock.json"]

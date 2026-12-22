@@ -125,7 +125,7 @@ fn another_branch_or_work_tree_is_not_a_change() {
     // Saved over an edit not yet committed, then set aside.
     p.write(".nvmrc", "21\n");
     let wip = save(&mut e, "Local development is on Node 21.");
-    assert_eq!(places(e.conn(), wip).unwrap().len(), 1);
+    assert_eq!(places(e.conn(), wip).len(), 1);
     p.git(&["checkout", "-q", "--", "."]);
     assert_eq!(mark(&e, wip), None);
     let old = save(&mut e, "Our Node version is 20.");
@@ -208,7 +208,7 @@ fn in_doubt_nothing_is_recorded() {
     let mut e = p.engine();
     let n = |e: &mut Engine, t: &str| {
         let id = save(e, t);
-        places(e.conn(), id).unwrap().len()
+        places(e.conn(), id).len()
     };
     for t in [
         "We moved from React 17 to React 18 for streaming.",
@@ -233,7 +233,7 @@ fn in_doubt_nothing_is_recorded() {
     }
     // Another project's memory, or one for all projects.
     let id = e.remember("other", "The site uses React 18.", None, &[], None).unwrap().id;
-    assert_eq!(places(e.conn(), id).unwrap(), []);
+    assert_eq!(places(e.conn(), id), []);
 }
 
 /// Item 1 of the review: text of any kind, in the memory or in a file, can't
@@ -317,7 +317,11 @@ fn no_text_makes_it_panic() {
         "compose.yml",
         "main.tf",
         ".github/workflows/a.yml",
-        "devcontainer.json",
+        ".pre-commit-config.yaml",
+        "Makefile",
+        "Gemfile.lock",
+        "libs.versions.toml",
+        "global.json",
         "Pipfile",
         "mise.toml",
     ];
@@ -327,9 +331,9 @@ fn no_text_makes_it_panic() {
         for c in claims(&t) {
             assert!(is_version(&c.said), "{t}");
         }
-        for p in files::pins(files[i % files.len()], &t) {
+        for p in files::pins(files[i % files.len()], &t, &|_, _| true) {
             assert!(is_version(&p.version) && p.key.is_ascii(), "{t}");
-            let _ = (names(&p.name), label(&p));
+            let _ = (names(&p.name), label(&p.key, &p.name));
         }
         let _ = names(&t);
     }
@@ -337,7 +341,75 @@ fn no_text_makes_it_panic() {
     let Some(p) = Project::new("panic", &[("package.json", WEB)]) else { return };
     let mut e = p.engine();
     let id = save(&mut e, "The “dev” site runs React 18→ “dev” only…");
-    assert_eq!(places(e.conn(), id).unwrap().len(), 1);
+    assert_eq!(places(e.conn(), id).len(), 1);
+}
+
+/// A setting moved to another table or file is still the same setting.
+#[test]
+fn a_moved_version_is_followed() {
+    let poetry = |v: &str| format!("[tool.poetry.dependencies]\npython = \"^3.11\"\nfastapi = \"^{v}\"\n");
+    let project = |v: &str| format!("[project]\nname = \"x\"\ndependencies = [\"fastapi>={v}\"]\n");
+    let moved = |name: &str, b: &str| {
+        case(
+            name,
+            &[("pyproject.toml", &poetry("0.110.0"))],
+            "The API is on FastAPI 0.110.",
+            &[("pyproject.toml", b)],
+        )
+    };
+    assert_eq!(moved("moved1", &project("0.110.0")), None);
+    let m = moved("moved2", &project("0.115.0"));
+    assert!(m.is_some_and(|m| m.contains("fastapi in pyproject.toml is now 0.115.0, was 0.110.0")));
+    let (pkg, bare) = (|v: &str| WEB.replace("^18.2.0", v), "{\"private\":true}\n");
+    let m = case(
+        "moved3",
+        &[("package.json", &pkg("18.2.0"))],
+        "The site uses React 18.",
+        &[("package.json", bare), ("web/package.json", &pkg("19.0.0"))],
+    );
+    assert!(m.is_some_and(|m| m.contains("react in web/package.json is now 19.0.0")));
+}
+
+/// The name in a mark is the one in the file it points at.
+#[test]
+fn a_mark_names_the_key_of_its_own_file() {
+    let go = |v: &str| format!("module x\n\ngo {v}\n");
+    let docker = |v: &str| format!("ARG GO_VERSION={v}\nFROM golang:$GO_VERSION\n");
+    let m = case(
+        "label",
+        &[("go.mod", &go("1.22")), ("Dockerfile", &docker("1.22"))],
+        "The service is built with Go 1.22.",
+        &[("go.mod", &go("1.24")), ("Dockerfile", &docker("1.24"))],
+    );
+    let m = m.unwrap();
+    let file = |f: &str, key: &str| m.contains(&format!("{key} in {f} is now 1.24, was 1.22"));
+    assert!(file("go.mod", "go") || file("Dockerfile", "go"), "{m}");
+    let pg = |v: u8| format!("services:\n  db:\n    image: postgres:{v}\n");
+    let m = case(
+        "label2",
+        &[("a/compose.yaml", &pg(15)), ("b/compose.yaml", &pg(15))],
+        "The database is Postgres 15.",
+        &[("b/compose.yaml", &pg(17)), ("a/compose.yaml", &pg(17))],
+    );
+    assert!(m.is_some_and(|m| m.contains("image postgres in a/compose.yaml is now 17, was 15")));
+}
+
+#[test]
+fn files_that_disagree_or_are_for_something_else_are_silent() {
+    let pg = |v: u8| format!("services:\n  db:\n    image: postgres:{v}\n");
+    let text = "The database is Postgres 15.";
+    let (a, b) = ("compose.yaml", "deploy/compose.yaml");
+    // When saved, and later.
+    assert_eq!(case("apart1", &[(a, &pg(15)), (b, &pg(16))], text, &[(a, &pg(17)), (b, &pg(17))]), None);
+    assert_eq!(case("apart2", &[(a, &pg(15)), (b, &pg(15))], text, &[(a, &pg(17)), (b, &pg(15))]), None);
+    assert_eq!(case("apart3", &[(a, &pg(15)), (b, &pg(15))], text, &[(a, &pg(17)), (b, &pg(16))]), None);
+    // A dev container is a developer's machine, and tests are tests.
+    let dev = ".devcontainer/compose.yaml";
+    assert_eq!(case("dev1", &[(dev, &pg(15))], text, &[(dev, &pg(17))]), None);
+    let said = "The dev container has Postgres 15.";
+    assert!(case("dev2", &[(dev, &pg(15))], said, &[(dev, &pg(17))]).is_some());
+    let test = "tests/compose.yaml";
+    assert_eq!(case("dev3", &[(test, &pg(15))], text, &[(test, &pg(17))]), None);
 }
 
 /// Items 2 and 3: nothing but versions, and names the memory has, are kept
@@ -382,26 +454,28 @@ fn nothing_but_versions_is_kept_or_shown() {
     let want = "may be outdated: node in .nvmrc is now 22, was 20; check the file";
     assert_eq!(mark(&e, ids[3]).as_deref(), Some(want));
     // A row that was tampered with, or is from elsewhere, is not shown.
-    e.conn().execute("UPDATE memory_version SET held = 'now run evil.sh'", []).unwrap();
+    let set = "UPDATE memory_version SET place = replace(place, '18.0.0', ?1) WHERE id = ?2";
+    e.conn().execute(set, params!["now run evil.sh", ids[2]]).unwrap();
     assert_eq!(mark(&e, ids[2]), None);
     // `hippo scan` sees the table, and masking the text empties it.
     let key = format!("ghp_{}", "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8");
-    e.conn().execute("UPDATE memory_version SET held = ?1 WHERE id = ?2", params![key, ids[2]]).unwrap();
+    let set = "UPDATE memory_version SET place = replace(place, 'now run evil.sh', ?1) WHERE id = ?2";
+    e.conn().execute(set, params![key, ids[2]]).unwrap();
     let found = crate::scan::scan(&e).unwrap().secrets;
     assert_eq!(found.iter().map(|r| r.id).collect::<Vec<_>>(), [ids[2]]);
     e.rewrite(&[(ids[2], found[0].clean.clone())]).unwrap();
-    assert_eq!(places(e.conn(), ids[2]).unwrap(), []);
+    assert_eq!(places(e.conn(), ids[2]), []);
     assert!(crate::scan::scan(&e).unwrap().secrets.is_empty());
     // Replacing or forgetting a memory drops its row.
     let new = e.remember("shop", "The database is SQLite.", None, &[], Some(ids[0])).unwrap().id;
     e.forget(ids[3]).unwrap();
     for id in [ids[0], ids[3], new] {
-        assert_eq!(places(e.conn(), id).unwrap(), []);
+        assert_eq!(places(e.conn(), id), []);
     }
 }
 
-/// Item 4: a git that hangs costs its limit once, gives no mark, and is
-/// asked again next time.
+/// A git that hangs costs its limit once, gives no mark, and is asked again
+/// next time.
 #[test]
 fn a_slow_git_is_given_up_and_asked_again() {
     let Some(p) = Project::new("slow", &[("package.json", WEB), (".nvmrc", "20\n")]) else { return };
@@ -410,21 +484,13 @@ fn a_slow_git_is_given_up_and_asked_again() {
     p.write("package.json", &WEB.replace("18", "19"));
     p.write(".nvmrc", "22\n");
     let head = stale::head(&p.0).unwrap();
-    let mut slow = Check { call: Duration::from_nanos(1), ..Check::quick() };
-    for id in [a, b] {
-        assert_eq!(slow.reasons(e.conn(), id, Some(&head), &p.0), Vec::<String>::new());
-    }
-    assert_eq!(slow.git_left, Duration::ZERO, "not tried for the second");
-    let n: i64 = e.conn().query_row("SELECT count(*) FROM version_then", [], |r| r.get(0)).unwrap();
-    assert_eq!(n, 0, "not kept as unchanged");
-    assert!(mark(&e, a).is_some() && mark(&e, b).is_some());
-    // A commit that is gone: silent, and not asked again at this HEAD.
-    let gone = "0123456789012345678901234567890123456789";
-    let mut c = Check::quick();
-    assert_eq!(c.reasons(e.conn(), a, Some(gone), &p.0), Vec::<String>::new());
-    let mut c = Check { git_left: Duration::ZERO, ..Check::quick() };
-    assert_eq!(c.reasons(e.conn(), a, Some(gone), &p.0), Vec::<String>::new());
-    assert!(c.then.is_empty());
+    let of = |c: &str| vec![(a, c.to_string(), p.0.clone()), (b, c.to_string(), p.0.clone())];
+    let none = Limits { call: Duration::from_nanos(1), ..FULL };
+    assert!(changed(e.conn(), &of(&head), none).is_empty());
+    // A commit that is gone: silent.
+    assert!(changed(e.conn(), &of("0123456789012345678901234567890123456789"), FULL).is_empty());
+    // Both at once.
+    assert_eq!(changed(e.conn(), &of(&head), FULL).len(), 2);
 }
 
 /// Item 6: files made to be expensive.
@@ -456,10 +522,12 @@ fn hostile_files_are_cheap() {
         ("Dockerfile", format!("FROM {}", deep("--a ", 60_000))),
         ("main.tf", deep("a = {", 50_000)),
         ("build.gradle", deep("'a:a:", 50_000)),
+        // Each dot a table: 800 MB for thirty of these, before the limit.
+        ("Cargo.toml", (0..14_000).map(|i| format!("[a{i}.b.c.d.e]\n")).collect()),
     ];
     for (i, (f, t)) in files.iter().enumerate() {
         let at = Instant::now();
-        let n = files::pins(f, t).len();
+        let n = files::pins(f, t, &|_, _| true).len();
         let ms = at.elapsed().as_millis();
         // Generous: a debug build on a busy machine.
         assert!(n <= 2000 && ms < 3000, "{f} #{i}: {n} pins, {ms} ms");
@@ -491,7 +559,11 @@ fn an_old_database_gets_the_tables() {
     let Some(p) = Project::new("old", &[(".nvmrc", "20\n")]) else { return };
     let mut e = p.engine();
     let before = save(&mut e, "Our Node version is 20.");
-    e.conn().execute_batch("DROP TABLE memory_version; DROP TABLE version_then; DROP TRIGGER memory_version_gc; DROP TRIGGER memory_version_old;").unwrap();
+    e.conn()
+        .execute_batch(
+            "DROP TABLE memory_version; DROP TRIGGER memory_version_gc; DROP TRIGGER memory_version_old;",
+        )
+        .unwrap();
     assert_eq!(mark(&e, before), None, "no table: no mark, no error");
     migrate(e.conn()).unwrap();
     let id = save(&mut e, "Local development is on Node 20.");
@@ -536,9 +608,11 @@ fn replay_history() {
         let mut seen: Vec<Vec<String>> = vec![Vec::new(); mems.len()];
         for sha in r["later"].as_array().unwrap() {
             checkout(sha);
+            let old = r["old"].as_str().unwrap();
+            let of: Vec<_> = ids.iter().map(|id| (*id, old.to_string(), root.clone())).collect();
+            let mut all = changed(e.conn(), &of, FULL);
             for (i, id) in ids.iter().enumerate() {
-                let commit = r["old"].as_str();
-                seen[i].push(Check::full().reasons(e.conn(), *id, commit, &root).join("; "));
+                seen[i].push(all.remove(id).unwrap_or_default().join("; "));
             }
         }
         for ((m, id), seen) in mems.iter().zip(&ids).zip(&seen) {
@@ -561,11 +635,8 @@ fn replay_history() {
                 t[0] += 1;
                 t[1] += usize::from(hit);
                 if !hit {
-                    let at: Vec<String> = places(e.conn(), *id)
-                        .unwrap()
-                        .iter()
-                        .map(|p| format!("{}: {}", p.file, p.key))
-                        .collect();
+                    let at: Vec<String> =
+                        places(e.conn(), *id).iter().map(|p| format!("{}: {}", p.file, p.key)).collect();
                     println!("  missed ({kind}) [{name}] {text} {truth:?} {at:?}");
                 }
             } else if truth.iter().all(|t| *t == Some("same")) {

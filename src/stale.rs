@@ -1027,6 +1027,17 @@ fn root_for<'a>(p: &'a Prov, here: Option<&'a Repo>) -> Option<&'a Path> {
     }
 }
 
+/// What `versions` finds of all of `provs`, by id.
+fn version_reasons(
+    conn: &Connection,
+    provs: &[Prov],
+    here: Option<&Repo>,
+    full: bool,
+) -> HashMap<i64, Vec<String>> {
+    let of = provs.iter().filter_map(|p| Some((p.id, p.commit.clone()?, root_for(p, here)?.to_path_buf())));
+    versions::reasons(conn, &of.collect::<Vec<_>>(), full)
+}
+
 /// Short notes for memories about to be shown to an agent, by id:
 /// "may be outdated: src/old.rs no longer exists". Quick checks only.
 pub fn notes(conn: &Connection, ids: &[i64], here: Option<&Repo>) -> HashMap<i64, String> {
@@ -1036,13 +1047,12 @@ pub fn notes(conn: &Connection, ids: &[i64], here: Option<&Repo>) -> HashMap<i64
     }
     let Ok(provs) = load(conn, Some(ids), &[]) else { return out };
     let mut probes: HashMap<PathBuf, Probe> = HashMap::new();
-    let mut versions = versions::Check::quick();
+    let mut versions = version_reasons(conn, &provs, here, false);
     for p in &provs {
         let Some(root) = root_for(p, here) else { continue };
         let probe = probes.entry(root.to_path_buf()).or_insert_with(|| Probe::new(root));
         let mut reasons = quick(p, probe);
-        reasons
-            .extend(versions.reasons(conn, p.id, p.commit.as_deref(), root).into_iter().map(Reason::plain));
+        reasons.extend(versions.remove(&p.id).into_iter().flatten().map(Reason::plain));
         if let Some(n) = note(&reasons) {
             out.insert(p.id, n);
         }
@@ -1186,7 +1196,7 @@ pub fn scan(conn: &Connection, nss: &[&str], here: Option<&Repo>) -> Result<Vec<
     }
 
     let mut out = Vec::new();
-    let mut versions = versions::Check::full();
+    let mut versions = version_reasons(conn, &provs, here, true);
     let mut upd = conn.prepare_cached("UPDATE memory_code SET gone = ?1 WHERE id = ?2")?;
     for p in &provs {
         let Some(root) = root_for(p, here) else { continue };
@@ -1211,8 +1221,7 @@ pub fn scan(conn: &Connection, nss: &[&str], here: Option<&Repo>) -> Result<Vec<
         }
         let fresh = Prov { gone, ..p.clone() };
         let mut reasons = quick(&fresh, probe);
-        reasons
-            .extend(versions.reasons(conn, p.id, p.commit.as_deref(), root).into_iter().map(Reason::plain));
+        reasons.extend(versions.remove(&p.id).into_iter().flatten().map(Reason::plain));
         if reasons.is_empty() {
             continue;
         }

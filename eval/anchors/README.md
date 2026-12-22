@@ -67,6 +67,25 @@ report nothing but counts. Ship only if all hold:
 
 If one fails, it is recorded and the feature is left out for good.
 
+### Frozen before the sets existed
+
+The code was committed together with this note, and the labellers were started
+after that commit. Twenty repositories, 40 facts each, by four agents. The
+kinds were fixed here; to avoid doubles, each agent takes only owners whose
+name begins with its letters:
+
+| agent | owners | kinds |
+|---|---|---|
+| a | A-F | Java with Maven, Go, TypeScript monorepo, Terraform or Helm, Python |
+| b | G-L | .NET, PHP, Ruby, Java or Kotlin with Gradle, Python |
+| c | M-R | Rust, Elixir or Erlang, Go, TypeScript, Java with Maven |
+| d | S-Z, digits | TypeScript monorepo, Python, Terraform or Helm, PHP or Ruby, Go or Rust |
+
+On the used-up sets this code catches 200 of 269 (second round) and 71 of 125
+(first round and development), with 448 of 452 and 167 of 168 marks right by
+the harness and none of 543 true facts marked. It was fitted to them, so this
+is no evidence.
+
 ## Second round: versions only
 
 A review of the first version found
