@@ -6,6 +6,16 @@
   the latest version, which allows 60 requests an hour per IP address, so an
   office or VPN could use them up. It now reads the releases page. The fix
   works for anyone who runs the install command from now on.
+- **Fixed: two agents saving at the same moment could leave two values under
+  one key.** Each replaced the value it had last read, and both new ones
+  stayed. With two servers saving under one key at once, this happened in 240
+  of 300 rounds with 0.11.2, and in none now. It takes the new version in
+  both: restart open agents after updating. Two values left by an earlier
+  version are both replaced by the next one saved under that key.
+- **Fixed: `hippo import` stopped with "cannot start a transaction within a
+  transaction"** when another agent saved something meanwhile. What came
+  before the error was imported, the rest was not: run the import again to
+  add it.
 
 ## 0.11.2
 

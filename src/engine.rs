@@ -1377,9 +1377,10 @@ impl Engine {
     fn sync(&mut self, ns: &str, idx: &mut NsIndex) -> Result<usize> {
         // One read transaction, so the live list and the rows read for it
         // are the same state of the database.
-        let tx = self.conn.unchecked_transaction()?;
+        // Inside a write transaction (see `save`) that holds already.
+        let tx = if self.conn.is_autocommit() { Some(self.conn.unchecked_transaction()?) } else { None };
         let live: HashMap<i64, i64> = {
-            let mut s = tx.prepare_cached(
+            let mut s = self.conn.prepare_cached(
                 "SELECT id, rev FROM memories INDEXED BY memories_live
                  WHERE namespace = ?1 AND superseded_by IS NULL",
             )?;
@@ -1397,7 +1398,7 @@ impl Engine {
         let mut new: Vec<i64> = live.into_keys().filter(|id| !idx.by_id.contains_key(id)).collect();
         new.sort_unstable();
         let rows = if new.is_empty() { Vec::new() } else { self.rows(ns, Some(&new))? };
-        tx.commit()?;
+        tx.map_or(Ok(()), |tx| tx.commit())?;
         self.add_rows(idx, rows)?;
         idx.stale = false;
         Ok(gone.len() + new.len())
@@ -1450,16 +1451,20 @@ impl Engine {
         if let (Some(e), false) = (&self.embedder, stale.is_empty()) {
             let texts: Vec<String> = stale.iter().map(|&i| self.index_text(&rows[i].0.text)).collect();
             let vecs = e.embed(&texts);
-            let tx =
-                rusqlite::Transaction::new_unchecked(&self.conn, rusqlite::TransactionBehavior::Immediate)?;
+            let tx = if self.conn.is_autocommit() {
+                let kind = rusqlite::TransactionBehavior::Immediate;
+                Some(rusqlite::Transaction::new_unchecked(&self.conn, kind)?)
+            } else {
+                None
+            };
             for (&i, v) in stale.iter().zip(vecs) {
-                tx.execute(
+                self.conn.execute(
                     "UPDATE memories SET embedding = ?1, model = ?2 WHERE id = ?3",
                     params![embed::to_blob(&v), model, rows[i].0.id],
                 )?;
                 fresh.insert(i, v);
             }
-            tx.commit()?;
+            tx.map_or(Ok(()), |tx| tx.commit())?;
         }
         let from = idx.docs.len();
         for (i, (mem, rev, blob, _)) in rows.into_iter().enumerate() {
@@ -2014,7 +2019,45 @@ impl Engine {
         }
         let (mut prepared, known) = self.prepare(std::slice::from_ref(&item));
         let p = prepared.pop().expect("one per item");
-        self.save(&item, p, &known, false)
+        // Loading or catching up can take long: done before taking the write
+        // lock, so that little is left to catch up with under it.
+        self.index(ns)?;
+        self.conn.execute_batch("BEGIN IMMEDIATE")?;
+        // Not even a panic may leave the lock taken: a server lives on.
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.save(&item, p, &known)));
+        self.end_write(matches!(r, Ok(Ok(_))))?;
+        let o = r.unwrap_or_else(|panic| std::panic::resume_unwind(panic))?;
+        if o.duplicate_of.is_none() {
+            self.record_code(ns, o.id);
+        }
+        Ok(o)
+    }
+
+    fn run(&self, sql: &str) -> Result<()> {
+        self.conn.prepare_cached(sql)?.execute([])?;
+        Ok(())
+    }
+
+    /// Commit the open write transaction, or undo it.
+    fn end_write(&mut self, keep: bool) -> Result<()> {
+        let r = self.conn.execute_batch(if keep { "COMMIT" } else { "ROLLBACK" });
+        if keep && r.is_err() {
+            // The indexes have what is undone here.
+            self.indexes.clear();
+            let _ = self.conn.execute_batch("ROLLBACK");
+        }
+        // SQLite may have rolled back by itself after a failed write.
+        if keep { Ok(r?) } else { Ok(()) }
+    }
+
+    /// Record what memory `id` of `ns` says about the code (see `stale`).
+    /// Best effort: a memory is saved even if this can't be.
+    fn record_code(&self, ns: &str, id: i64) {
+        if let Some(repo) = self.code.as_ref().filter(|r| r.ns == ns)
+            && let Some(d) = self.indexes.get(ns).and_then(|idx| idx.get(id))
+        {
+            let _ = stale::record(&self.conn, id, &d.mem.text, repo);
+        }
     }
 
     /// `remember` each of `items` in turn, with the same outcome as one call
@@ -2055,30 +2098,40 @@ impl Engine {
                 break;
             }
             if open.is_none() {
-                if let Err(e) = self.conn.execute_batch("BEGIN IMMEDIATE") {
-                    failed = Some(e.into());
+                let begin = self.index(item.ns).map(|_| ());
+                if let Err(e) = begin.and_then(|()| Ok(self.conn.execute_batch("BEGIN IMMEDIATE")?)) {
+                    failed = Some(e);
                     break;
                 }
                 open = Some(std::time::Instant::now());
             }
-            match self.save(item, p, &known, true) {
-                Ok(o) => out.push(o),
+            // A failed save leaves nothing of itself in what is committed.
+            let saved = self
+                .run("SAVEPOINT item")
+                .and_then(|()| self.save(item, p, &known))
+                .and_then(|o| self.run("RELEASE item").map(|()| o));
+            match saved {
+                Ok(o) => {
+                    if o.duplicate_of.is_none() {
+                        self.record_code(item.ns, o.id);
+                    }
+                    out.push(o);
+                }
                 Err(e) => {
+                    let _ = self.conn.execute_batch("ROLLBACK TO item; RELEASE item");
                     failed = Some(e);
                     break;
                 }
             }
             if open.is_some_and(|t| t.elapsed() >= BULK_HOLD) {
-                self.conn.execute_batch("COMMIT")?;
+                self.end_write(true)?;
                 open = None;
             }
         }
-        if open.is_some() {
-            self.conn.execute_batch("COMMIT")?;
-        }
+        let ended = if open.is_some() { self.end_write(true) } else { Ok(()) };
         match failed {
             Some(e) => Err(e),
-            None => Ok(out),
+            None => ended.map(|()| out),
         }
     }
 
@@ -2171,16 +2224,10 @@ impl Engine {
         (out, known)
     }
 
-    /// Save one prepared memory (see `remember`). `in_tx`: inside a
-    /// transaction `remember_many` holds, so no other process writes between
-    /// reading the index and writing the row.
-    fn save(
-        &mut self,
-        item: &NewMemory,
-        p: Prepared,
-        known: &WordVecs,
-        in_tx: bool,
-    ) -> Result<RememberOutcome> {
+    /// Save one prepared memory (see `remember`), inside a write transaction
+    /// the caller holds: what it replaces is read from the index, which
+    /// catches up here, and no other process writes before the row is in.
+    fn save(&mut self, item: &NewMemory, p: Prepared, known: &WordVecs) -> Result<RememberOutcome> {
         let ns = item.ns;
         let text_in = p.text.as_str();
         let redacted = p.redacted;
@@ -2264,8 +2311,8 @@ impl Engine {
 
         let created_at = item.created_at.unwrap_or_else(now);
         let tags_s = p.tags.join(",");
-        let write = |c: &Connection| -> rusqlite::Result<(i64, i64)> {
-            c.prepare_cached(
+        self.conn
+            .prepare_cached(
                 "INSERT INTO memories
                      (namespace, text, key, tags, created_at, embedding, model, source, expires_at, session)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
@@ -2282,46 +2329,17 @@ impl Engine {
                 expiry.at,
                 expiry.session
             ])?;
-            let id = c.last_insert_rowid();
-            let rev: i64 =
-                c.prepare_cached("SELECT rev FROM memories WHERE id = ?1")?.query_row([id], |r| r.get(0))?;
-            let mut sup = c.prepare_cached("UPDATE memories SET superseded_by = ?1 WHERE id = ?2")?;
-            for old in &to_supersede {
-                sup.execute(params![id, old])?;
-            }
-            Ok((id, rev))
-        };
-        let (id, rev) = if in_tx {
-            write(&self.conn)?
-        } else {
-            let tx =
-                rusqlite::Transaction::new_unchecked(&self.conn, rusqlite::TransactionBehavior::Immediate)?;
-            let r = write(&tx)?;
-            tx.commit()?;
-            r
-        };
-        // Provenance is best effort: a memory is saved even if it can't be.
-        if let Some(repo) = self.code.as_ref().filter(|r| r.ns == ns) {
-            let _ = stale::record(&self.conn, id, text_in, repo);
+        let id = self.conn.last_insert_rowid();
+        let rev: i64 = self
+            .conn
+            .prepare_cached("SELECT rev FROM memories WHERE id = ?1")?
+            .query_row([id], |r| r.get(0))?;
+        let mut sup = self.conn.prepare_cached("UPDATE memories SET superseded_by = ?1 WHERE id = ?2")?;
+        for old in &to_supersede {
+            sup.execute(params![id, old])?;
         }
 
         let embedder = self.embedder.clone();
-        if !in_tx {
-            // If another process wrote since the index was last in sync, this
-            // catches up with SQLite, which has this write too (or, if it was
-            // undone in the meantime, not): nothing to add by hand then.
-            let before = self.data_version;
-            self.index(ns)?;
-            if self.data_version != before {
-                return Ok(RememberOutcome {
-                    id,
-                    duplicate_of: None,
-                    superseded: to_supersede,
-                    similar,
-                    redacted,
-                });
-            }
-        }
         let idx = self.indexes.get_mut(ns).expect("loaded above");
         for old in &to_supersede {
             idx.remove(*old);
@@ -3899,6 +3917,125 @@ mod tests {
         // number.
         assert!(!e.recall(&["d"], "port", 3).unwrap().is_empty());
         assert!(e.recall(&["d"], "What's the support phone number?", 3).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_bulk_save_catches_up_with_other_processes() {
+        let (path, dir) = temp_db("bulk-race");
+        let (mut a, mut b) = (Engine::open(&path, None).unwrap(), Engine::open(&path, None).unwrap());
+        a.remember("d", "one", Some("k"), &[], None).unwrap();
+        b.remember("d", "two", Some("k"), &[], None).unwrap();
+        let item = NewMemory {
+            ns: "d",
+            text: "three",
+            key: Some("k"),
+            tags: &[],
+            replaces: None,
+            created_at: None,
+            expiry: Expiry::never(),
+        };
+        assert_eq!(a.remember_many(&[item]).unwrap()[0].superseded.len(), 1);
+        assert_eq!(a.list("d", 9, None).unwrap().len(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn two_processes_leave_one_value_under_a_key() {
+        let (path, dir) = temp_db("one-value");
+        Engine::open(&path, None).unwrap().remember("d", "start", Some("k"), &[], None).unwrap();
+        let go = std::sync::Barrier::new(2);
+        std::thread::scope(|s| {
+            for who in ["a", "b"] {
+                let (path, go) = (&path, &go);
+                s.spawn(move || {
+                    let mut e = Engine::open(path, None).unwrap();
+                    e.load(&["d"]).unwrap();
+                    for i in 0..60 {
+                        go.wait();
+                        e.remember("d", &format!("value {who} number {i}"), Some("k"), &[], None).unwrap();
+                        go.wait();
+                        let n: i64 = e
+                            .conn
+                            .query_row("SELECT count(*) FROM memories WHERE superseded_by IS NULL", [], |r| {
+                                r.get(0)
+                            })
+                            .unwrap();
+                        assert_eq!(n, 1, "round {i}");
+                    }
+                });
+            }
+        });
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Rows without a vector are given one while catching up, which happens
+    /// inside the write transaction when they arrive just before it.
+    #[test]
+    fn catching_up_inside_a_write_transaction_computes_vectors() {
+        let (path, dir) = temp_db("inside");
+        let mut a = Engine::open(&path, Some(Arc::new(Bow))).unwrap();
+        a.remember("d", "The first note is about apples", None, &[], None).unwrap();
+        let mut b = Engine::open(&path, None).unwrap();
+        b.remember("d", "The second note is about pears", Some("k"), &[], None).unwrap();
+        a.conn.execute_batch("BEGIN IMMEDIATE").unwrap();
+        assert_eq!(a.index("d").unwrap().alive, 2);
+        assert!(!a.conn.is_autocommit());
+        a.conn.execute_batch("COMMIT").unwrap();
+        let without = "SELECT count(*) FROM memories WHERE embedding IS NULL";
+        assert_eq!(b.conn.query_row(without, [], |r| r.get::<_, i64>(0)).unwrap(), 0);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_failed_write_is_undone_and_the_connection_still_works() {
+        // SQLite undoes the statement (ABORT), or by itself everything
+        // (ROLLBACK, as on a full disk).
+        for how in ["ABORT", "ROLLBACK"] {
+            let (path, dir) = temp_db(&format!("failed-{how}"));
+            let (mut a, mut b) = (Engine::open(&path, None).unwrap(), Engine::open(&path, None).unwrap());
+            a.remember("d", "The port is 1", Some("k"), &[], None).unwrap();
+            let trigger = format!(
+                "CREATE TRIGGER no BEFORE UPDATE OF superseded_by ON memories
+                 BEGIN SELECT RAISE({how}, 'no'); END"
+            );
+            a.conn.execute_batch(&trigger).unwrap();
+            let texts = |e: &mut Engine| -> Vec<String> {
+                let mut v: Vec<String> = e.list("d", 9, None).unwrap().into_iter().map(|m| m.text).collect();
+                let indexed = e.index("d").unwrap().alive as usize;
+                assert_eq!(indexed, v.len(), "{how}: index and database differ");
+                v.sort();
+                v
+            };
+
+            assert!(a.remember("d", "The port is 2", Some("k"), &[], None).is_err());
+            assert!(a.conn.is_autocommit());
+            assert_eq!(texts(&mut a), ["The port is 1"]);
+
+            let item = |text, key| NewMemory {
+                ns: "d",
+                text,
+                key,
+                tags: &[],
+                replaces: None,
+                created_at: None,
+                expiry: Expiry::never(),
+            };
+            let items = [item("Deploys run on Fridays", None), item("The port is 3", Some("k"))];
+            assert!(a.remember_many(&items).is_err());
+            assert!(a.conn.is_autocommit());
+            let kept: &[&str] = if how == "ABORT" {
+                &["Deploys run on Fridays", "The port is 1"]
+            } else {
+                &["The port is 1"]
+            };
+            assert_eq!(texts(&mut a), kept);
+
+            a.conn.execute_batch("DROP TRIGGER no").unwrap();
+            b.remember("d", "The port is 4", Some("k"), &[], None).unwrap();
+            assert_eq!(a.remember("d", "The port is 5", Some("k"), &[], None).unwrap().superseded.len(), 1);
+            assert_eq!(texts(&mut a), texts(&mut b));
+            let _ = std::fs::remove_dir_all(&dir);
+        }
     }
 
     #[test]
