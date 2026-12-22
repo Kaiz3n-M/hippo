@@ -1,10 +1,5 @@
 # Value anchors: does hippo notice that a value changed?
 
-"The API listens on port 8000" stays in memory after the config moved to 8081.
-The idea: when a memory is saved, find the value it states in the project's
-tracked config or code and keep the place (file, key, value); when that key
-later holds another value, mark the memory with both. No model.
-
 ## The rule, written before anything was measured
 
 Ship only if all of these hold, with the code frozen before step 1:
@@ -43,9 +38,38 @@ The test file (nine repositories, 360 memories) was hashed before the detector
 ran on it: sha256 `dca8ccf76b8f16dfcb746053008b63c7649b4ecb1105527c4233e0735be4ddd1`.
 The code it is run with is the commit that adds this line.
 
+## Third round: the last try
+
+The second round, below, failed narrowly: 133 of 269 changed versions noticed
+(49.4%), where 50% was asked. That stands. This is one more attempt, with its
+sets used for development, and there is no fourth.
+
+### The rule, written before the third version was built
+
+One run on frozen code, on at least 15 repositories of mixed ecosystems, none
+of them used before. The kinds are chosen before any result is seen. The
+labellers see neither code nor this file, start after the code is frozen, and
+report nothing but counts. Ship only if all hold:
+
+1. At least 50% of the *version* facts whose version changed are marked with
+   the right file and new version. The 95% interval is reported.
+2. At most 1% of the facts still true at every later commit get a mark (at
+   least 300 such facts).
+3. At least 95% of the marks are right, each read by hand: file, name and
+   version. A wrong name counts as wrong.
+4. Added time, release build: saving a memory at most 50 ms with 600
+   manifests; the prompt hook and the session start at most 0.5 s each in the
+   worst case (300 changed memories, 600 manifests, or a git that hangs);
+   `hippo tidy` at most 5 s with 300 changed memories.
+5. No panic on random non-ASCII text, and on none of the hostile files a panic,
+   more than 2 s or more than 200 MB, each measured in a process of its own.
+6. The 8 search-quality gates give the same output as before.
+
+If one fails, it is recorded and the feature is left out for good.
+
 ## Second round: versions only
 
-A review of the first version (branch-local commit `f230b19` and before) found
+A review of the first version found
 that it could crash on non-ASCII text, stored whole config values, and took
 27 s on a hostile file; and that all it caught on the blind set were versions.
 So everything but versions was taken out and the rest rewritten. The first
@@ -88,6 +112,65 @@ d 1539d811d2521e5f7e12b686aff0b66addf469539b4ade21db1844fc4cbb6c32
 Sets a, b and c turned out to hold 291 still-true facts, fewer than the rule
 asks for, so set d was labelled as well. It has one repository that is also in
 b (woodpecker); that copy is left out, which leaves 17 repositories.
+
+### Result: rule 1 fails
+
+Run once on the frozen code, 2026-12-22: 17 repositories, 680 facts, three
+later commits each (`history-blind2.json`, sets a to d joined).
+
+| rule | asked | result |
+|---|---|---|
+| 1. changed versions marked, right file and version | at least 50%, 80 facts | **133 of 269, 49.4%** (43.5-55.4%) by the harness; 131, 48.7%, by hand |
+| 2. facts still true, marked | at most 1%, 300 facts | 0 of 340 (0-1.1%) |
+| 3. marks that are right | at least 95% | 285 of 289 by hand, 98.6% (96.5-99.5%) |
+| 4. fuzzing | no panic, 2 s, 200 MB | 60,000 random texts and files: no panic; 17 hostile files within the time. Memory was only seen on the four worst files of the review: too little to show |
+| 5. prompt hook, worst case | at most 1 s more | 0.3 s more |
+| 6. search-quality gates | same output | not run: rule 1 had failed |
+
+135 facts were needed for rule 1. The harness counts one mark as wrong that
+has the right version for its file; with it there would be 134.
+
+By hand, four marks on two facts are wrong. "docker-compose runs PostgreSQL
+13" was tied to the compose file of the dev container and not to the one in
+`contrib/`, a folder that was skipped (two). "The Go module targets Go 1.22"
+gave the right version but put the name of a Dockerfile's key beside `go.mod`
+(two). Four more marks, on the Elixir and Erlang versions in
+`.tool-versions`, spell the name as the Dockerfile does; counted as wrong too,
+281 of 289 are right (97.2%) and 129 facts are caught (48.0%).
+
+**How blind it was.** The code's author had not opened the sets, but the
+labellers' reports named the repositories and some twenty facts whose labels
+were in doubt, and three of the four arrived before the last changes to the
+detection, the fourth before the freeze. The labels had one reader each. The labellers knew the projects.
+
+**What it misses.** Of the 136 missed, 101 had nothing recorded when they were
+saved and 35 were recorded but got no mark. By repository it goes from 1 of 13
+(Terraform and Helm) and 3 of 19 (Maven) to 15 of 17 (Python with
+`requirements.txt`). The likely causes, from reading the list and not from
+tracing each one: versions in
+Maven and Gradle properties and in platform files; several places of which
+one still has the old version; CI that is not GitHub Actions; servers in
+production, which it leaves alone on purpose; a package whose path changes
+with its major version (`go-github/v62`); lock files, which it does not read.
+
+**What it costs**, 300 memories whose version had changed, release build:
+
+| | one manifest, 300 commits | 600 manifests | git hangs | without the feature |
+|---|---|---|---|---|
+| prompt hook | 0.34 s first, then 0.04 | 0.33 s first, then 0.03 | 0.35 s | 0.03-0.08 s |
+| session start | 0.47 s | 0.48 s | 0.38 s | 0.03 s |
+| listing all 300 | 0.42 s | 0.43 s | | |
+| recall | 0.27 s | 0.26 s | | |
+| `hippo tidy` | 20.4 s first, then 8.3 | 20.5 s first, then 9.7 | 5.4 s | 0.15-0.20 s |
+| saving one memory | under 82 ms, with a commit | 547 ms | | |
+
+git was limited to 0.4 s for each reply, so a reply that shows many changed
+memories marks only the first few and the rest on later ones. git ran while
+the engine was locked. Saving read every manifest again.
+
+**For another try.** These 17 repositories are now for development. Precision
+was not the problem in either round; what is missing is reach, above all
+versions held in properties and variables.
 
 ## First round, all kinds of values
 
