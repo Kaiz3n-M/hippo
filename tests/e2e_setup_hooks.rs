@@ -155,7 +155,7 @@ fn paths(s: &Sandbox) -> Vec<(&'static str, PathBuf)> {
         ("vscode", app.join("Code").join("User").join("mcp.json")),
         ("zed", zed.join("settings.json")),
         ("copilot", h.join(".copilot").join("mcp-config.json")),
-        ("copilot", h.join(".copilot").join("hooks").join("hippo.json")),
+        ("copilot", h.join(".copilot").join("hooks").join("hippo-mcp.json")),
         ("factory", h.join(".factory").join("mcp.json")),
         ("factory", h.join(".factory").join("settings.json")),
         ("cline", h.join(".cline").join("data").join("settings").join("cline_mcp_settings.json")),

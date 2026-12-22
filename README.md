@@ -203,7 +203,7 @@ agents know them. hippo shares them through git, with no server:
 hippo team init                                   # once per repository: creates .hippo/memories.jsonl
 hippo remember --share "Deploys go through make release, never from a laptop"
 hippo team share 42                               # share a memory you already have
-git add .hippo && git commit -m "Share project memory"
+git add .hippo/memories.jsonl .hippo/.gitattributes && git commit -m "Share project memory"
 ```
 
 Teammates get the memories with their next pull: the hooks and the MCP server
@@ -476,6 +476,9 @@ hippo setup claude-code --remove   # repeat for each agent you set up
 rm ~/.local/bin/hippo
 rm -rf ~/.hippo                    # deletes your memories and the models; hippo export first to keep them
 ```
+
+The npm tool hippo-memory keeps its own data in `~/.hippo` too: if you use it,
+delete only `memory.db*`, `models/` and `sessions/` there.
 
 ## Development
 

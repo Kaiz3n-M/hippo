@@ -1,12 +1,12 @@
 //! `hippo setup claude-code`: register the MCP server and the hooks.
 
+use crate::namesake::{self, OUR_OTHER_NAME};
 use anyhow::{Context, Result, bail};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// Marks the hook entries hippo owns, so re-running setup replaces them and
-/// `--remove` takes out exactly those.
+/// Between the binary and the event in a hook command (see `namesake::is_our_hook`).
 const MARK: &str = " hook ";
 
 pub struct Options {
@@ -82,7 +82,7 @@ fn run_claude(args: &[String]) -> std::io::Result<std::process::Output> {
 }
 
 fn is_ours(handler: &Value) -> bool {
-    handler.get("command").and_then(Value::as_str).is_some_and(|c| c.contains("hippo") && c.contains(MARK))
+    handler.get("command").and_then(Value::as_str).is_some_and(namesake::is_our_hook)
 }
 
 /// A hook hippo installs in a Claude-style settings file: `{"hooks": {event:
@@ -151,8 +151,21 @@ fn gemini_specs(exe: &Path) -> Vec<HookSpec> {
         .collect()
 }
 
+/// Whether any handler under `hooks` is one of ours: `[{"hooks": [handler]}]`
+/// or `[handler]` per event.
+fn has_our_hooks(config: &Value) -> bool {
+    let groups = config["hooks"].as_object().into_iter().flat_map(|h| h.values());
+    groups
+        .filter_map(Value::as_array)
+        .flatten()
+        .any(|g| is_ours(g) || g["hooks"].as_array().is_some_and(|hs| hs.iter().any(is_ours)))
+}
+
 /// Settings with hippo's hooks removed, then (if `add`) the given ones added.
 pub fn with_nested_hooks(mut settings: Value, specs: &[HookSpec], add: bool) -> Value {
+    if !add && !has_our_hooks(&settings) {
+        return settings;
+    }
     if !settings.is_object() {
         settings = json!({});
     }
@@ -199,7 +212,19 @@ pub fn with_hooks(settings: Value, exe: &Path, add: bool) -> Value {
 /// Cursor's `hooks.json`: `{"version": 1, "hooks": {event: [{"command": ...}]}}`.
 /// Only sessionStart can add context; beforeSubmitPrompt is used to keep
 /// what the user states.
-pub fn with_cursor_hooks(mut config: Value, exe: &Path, add: bool) -> Value {
+pub fn with_cursor_hooks(config: Value, exe: &Path, add: bool) -> Value {
+    let entry =
+        |event, arg| (event, json!({"command": hook_command(exe, arg, Some("cursor")), "timeout": 15}));
+    let ours = [entry("sessionStart", "session-start"), entry("beforeSubmitPrompt", "prompt")];
+    with_flat_hooks(config, if add { &ours } else { &[] })
+}
+
+/// `{"version": 1, "hooks": {event: [handler]}}` (Cursor, Copilot CLI) with
+/// hippo's handlers removed, then the given ones added.
+fn with_flat_hooks(mut config: Value, add: &[(&str, Value)]) -> Value {
+    if add.is_empty() && !has_our_hooks(&config) {
+        return config;
+    }
     if !config.is_object() {
         config = json!({});
     }
@@ -215,12 +240,9 @@ pub fn with_cursor_hooks(mut config: Value, exe: &Path, add: bool) -> Value {
         }
     }
     hooks.retain(|_, l| l.as_array().is_none_or(|a| !a.is_empty()));
-    if add {
-        for (event, arg) in [("sessionStart", "session-start"), ("beforeSubmitPrompt", "prompt")] {
-            let entry = json!({"command": hook_command(exe, arg, Some("cursor")), "timeout": 15});
-            if let Some(a) = hooks.entry(event).or_insert_with(|| json!([])).as_array_mut() {
-                a.push(entry);
-            }
+    for (event, entry) in add {
+        if let Some(a) = hooks.entry(*event).or_insert_with(|| json!([])).as_array_mut() {
+            a.push(entry.clone());
         }
     }
     let empty = hooks.is_empty();
@@ -230,7 +252,7 @@ pub fn with_cursor_hooks(mut config: Value, exe: &Path, add: bool) -> Value {
             obj.remove("version");
         }
     } else if !obj.contains_key("version") {
-        // Cursor requires the schema version; keep it first, as in its docs.
+        // Both require the schema version; keep it first, as in its docs.
         let rest = std::mem::take(obj);
         obj.insert("version".into(), json!(1));
         obj.extend(rest);
@@ -257,11 +279,16 @@ pub fn cline_hook_script(exe: &Path, arg: &str) -> String {
 /// What hippo asks of agents that load an instructions file but cannot
 /// recall on each prompt by themselves (Copilot, Zed): about 100 tokens,
 /// read once per session.
-pub const RULES: &str = "hippo is the user's memory across sessions (MCP server \"hippo\"). Before \
+const RULES: &str = "hippo is the user's memory across sessions (MCP server \"hippo\"). Before \
 answering anything that may depend on the user, this project or earlier sessions, or asking something \
 they may have said before, call `recall`. Save what a later session would need (a preference, a \
 convention, a decision and why, a hard-won fix) with `remember`, one self-contained sentence; for a \
 temporary instruction (\"for now…\") pass `expires: \"session\"`.";
+
+/// `RULES` for our server under the name it has in this agent.
+fn rules(server: &str) -> String {
+    RULES.replacen("\"hippo\"", &format!("\"{server}\""), 1)
+}
 
 const BLOCK_START: &str = "<!-- hippo:start (written by `hippo setup`; edit outside this block) -->";
 const BLOCK_END: &str = "<!-- hippo:end -->";
@@ -270,10 +297,12 @@ const BLOCK_END: &str = "<!-- hippo:end -->";
 /// appended. Whatever else is in the file stays as it is.
 pub fn with_block(text: &str, block: &str, add: bool) -> String {
     let mut out = text.to_string();
-    if let (Some(a), Some(b)) = (out.find(BLOCK_START), out.find(BLOCK_END))
-        && a < b
+    // Another tool's block may end with the same marker: ours is the first
+    // one after our start.
+    if let Some(a) = out.find(BLOCK_START)
+        && let Some(b) = out[a..].find(BLOCK_END)
     {
-        let mut end = b + BLOCK_END.len();
+        let mut end = a + b + BLOCK_END.len();
         if out[end..].starts_with('\n') {
             end += 1;
         }
@@ -292,12 +321,83 @@ pub fn with_block(text: &str, block: &str, add: bool) -> String {
     out
 }
 
-/// GitHub Copilot CLI loads every `*.json` in `~/.copilot/hooks/`: hippo owns
-/// `hippo.json` there. Only sessionStart output reaches the model;
+/// GitHub Copilot CLI loads every `*.json` in `~/.copilot/hooks/`. Ours was
+/// `hippo.json` up to 0.12.0; another tool writes a file of that name, so
+/// ours is `hippo-mcp.json` and both can be there. Only sessionStart output reaches the model;
 /// userPromptSubmitted is used to keep what the user states.
-pub fn copilot_hooks_file(exe: &Path) -> Value {
-    let h = |arg| json!([{"type": "command", "command": hook_command(exe, arg, Some("copilot")), "timeoutSec": 15}]);
-    json!({"version": 1, "hooks": {"sessionStart": h("session-start"), "userPromptSubmitted": h("prompt")}})
+pub fn with_copilot_hooks(config: Value, exe: &Path, add: bool) -> Value {
+    let h = |event, arg| {
+        let command = hook_command(exe, arg, Some("copilot"));
+        (event, json!({"type": "command", "command": command, "timeoutSec": 15}))
+    };
+    let ours = [h("sessionStart", "session-start"), h("userPromptSubmitted", "prompt")];
+    with_flat_hooks(config, if add { &ours } else { &[] })
+}
+
+/// Claude Code's own record of a user-scope MCP server: None if there is
+/// none, otherwise whether it is ours. It is in `.claude.json`; without that
+/// file and if `ask`, `claude mcp get` is asked.
+fn claude_server(name: &str, ask: bool) -> Option<bool> {
+    let file = env_dir("CLAUDE_CONFIG_DIR", user_home).join(".claude.json");
+    if file.exists() {
+        return read_config(&file)["mcpServers"].get(name).map(namesake::is_our_server_json);
+    }
+    if !ask {
+        return None;
+    }
+    let out = run_claude(&["mcp".into(), "get".into(), name.into()]).ok().filter(|o| o.status.success())?;
+    let text = String::from_utf8_lossy(&out.stdout).to_string();
+    let field = |k: &str| text.lines().find_map(|l| l.trim().strip_prefix(k)).map(str::trim);
+    let command = field("Command:")?;
+    let args: Vec<&str> = field("Args:").unwrap_or_default().split_whitespace().collect();
+    Some(namesake::is_our_server(Some(command), &args))
+}
+
+/// What `hippo doctor` says about another tool called `hippo`: on PATH, and
+/// its hooks in the agents' configs. Empty when there is none.
+pub fn namesake_status() -> Vec<(bool, String)> {
+    let Ok(exe) = this_exe() else { return Vec::new() };
+    let mut out = Vec::new();
+    let found = namesake::on_path(&exe);
+    for o in &found {
+        let what = if o.script { "another tool called `hippo`" } else { "another `hippo` binary" };
+        let p = o.path.display();
+        out.push((
+            true,
+            if o.first {
+                format!(
+                    "PATH: {what} comes first on PATH: {p}. Typing `hippo` runs that one; this one is {} \
+                     (hooks and MCP entries from `hippo setup` name it in full)",
+                    shell_path(&exe)
+                )
+            } else {
+                format!("PATH: {what} is also on PATH, after this one: {p}")
+            },
+        ));
+    }
+    // Its hooks say `hippo …` with no path: they work only if it comes first.
+    let theirs_first = found.first().is_some_and(|o| o.first && o.script);
+    let mut files = vec![settings_path()];
+    for a in AGENTS {
+        files.extend(a.parts(&exe).into_iter().map(|p| p.path));
+    }
+    files.sort();
+    files.dedup();
+    for f in files {
+        let (_, hooks) = others_in(&f);
+        let Some(c) = hooks.first() else { continue };
+        let short: String = c.chars().take(40).collect();
+        let advice = if theirs_first {
+            "they run that tool, and both add to the agent's context".to_string()
+        } else {
+            "`hippo` on PATH is not that tool, so they fail (without blocking you). To use both, put that \
+             tool's folder before this one's on PATH; otherwise remove those hooks with its own uninstall \
+             command, or by hand"
+                .to_string()
+        };
+        out.push((theirs_first, format!("{} has another tool's hooks (`{short}`…): {advice}", f.display())));
+    }
+    out
 }
 
 /// What `hippo doctor` reports about the Claude Code integration.
@@ -328,7 +428,12 @@ pub fn claude_code_status() -> Vec<(bool, String)> {
         }
     }
     match run_claude(&["mcp".into(), "get".into(), "hippo".into()]) {
-        Ok(o) if o.status.success() => out.push((true, "MCP server: registered in Claude Code".into())),
+        Ok(o) if o.status.success() && claude_server("hippo", true) != Some(false) => {
+            out.push((true, "MCP server: registered in Claude Code".into()))
+        }
+        Ok(_) if claude_server(OUR_OTHER_NAME, false) == Some(true) => {
+            out.push((true, format!("MCP server: registered in Claude Code as `{OUR_OTHER_NAME}`")))
+        }
         Ok(_) => out.push((false, "MCP server: not registered (run `hippo setup claude-code`)".into())),
         Err(_) => out.push((false, "MCP server: `claude` is not on PATH, could not check".into())),
     }
@@ -346,20 +451,34 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
         Err(e) => return Err(e).with_context(|| format!("reading {}", path.display())),
     };
     let after = with_hooks(before.clone(), &exe, !o.remove && !o.no_hooks);
+    // Which name ours has or gets, and whether there is one to remove.
+    let owner = |n: &str| claude_server(n, !o.dry_run);
+    let theirs = owner("hippo") == Some(false);
+    let name = if theirs { server_name(owner) } else { "hippo".to_string() };
+    let nothing_of_ours = o.remove && theirs && owner(&name).is_none();
     let mcp_args = |verb: &str| -> Vec<String> {
         match verb {
-            "add" => ["mcp", "add", "--transport", "stdio", "--scope", "user", "hippo", "--"]
+            "add" => ["mcp", "add", "--transport", "stdio", "--scope", "user", &name, "--"]
                 .into_iter()
                 .map(String::from)
                 .chain([exe.display().to_string(), "serve".into()])
                 .collect(),
-            _ => ["mcp", "remove", "--scope", "user", "hippo"].into_iter().map(String::from).collect(),
+            _ => ["mcp", "remove", "--scope", "user", &name].into_iter().map(String::from).collect(),
         }
     };
     let verb = if o.remove { "remove" } else { "add" };
+    if theirs {
+        let ours = if o.remove { String::new() } else { format!("; ours goes in as `{name}`") };
+        println!(
+            "    Claude Code's MCP server called `hippo` is another tool's (or one you added); left as it is{ours}"
+        );
+    }
+    say_others(&path, o.remove);
 
     if o.dry_run {
-        println!("would run: claude {}", mcp_args(verb).join(" "));
+        if !nothing_of_ours {
+            println!("would run: claude {}", mcp_args(verb).join(" "));
+        }
         if after != before {
             println!("would write {}:\n{}", path.display(), serde_json::to_string_pretty(&after)?);
         } else {
@@ -373,9 +492,11 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
         download()?;
     }
     let step = if o.remove { "1/2" } else { "2/3" };
-    match run_claude(&mcp_args(verb)) {
-        Ok(out) if out.status.success() => println!("{step} MCP server: {verb}ed at user scope"),
-        Ok(out) => {
+    let ran = if nothing_of_ours { None } else { Some(run_claude(&mcp_args(verb))) };
+    match ran {
+        None => println!("{step} MCP server: was not registered"),
+        Some(Ok(out)) if out.status.success() => println!("{step} MCP server: {verb}ed at user scope"),
+        Some(Ok(out)) => {
             let msg =
                 String::from_utf8_lossy(&out.stderr).to_string() + &String::from_utf8_lossy(&out.stdout);
             if msg.contains("already exists") {
@@ -386,7 +507,7 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
                 bail!("claude {} failed: {}", mcp_args(verb).join(" "), msg.trim());
             }
         }
-        Err(_) => println!(
+        Some(Err(_)) => println!(
             "{step} MCP server: `claude` is not on PATH; run this yourself:\n    claude {}",
             mcp_args(verb).join(" ")
         ),
@@ -462,11 +583,10 @@ type JsonEdit = Box<dyn Fn(Value, bool) -> Value>;
 type TomlEdit = Box<dyn Fn(&str, bool) -> Result<String>>;
 
 /// How one file changes: a JSON or TOML transform (`add` = put hippo in,
-/// otherwise take it out), or a whole file hippo owns.
+/// otherwise take it out), or a whole text file.
 enum Edit {
     Json(JsonEdit),
     Toml(TomlEdit),
-    Owned(Value),
     /// A whole text file hippo owns; one that someone else wrote is left alone.
     Text(String),
     /// hippo's block in a Markdown file (`with_block`).
@@ -487,6 +607,9 @@ impl Part {
     }
 }
 
+/// The label of a file that setup only ever takes our hooks out of.
+const EARLIER_HOOKS: &str = "earlier hooks";
+
 /// `{"command": exe, "args": ["serve"]}` plus any agent-specific fields.
 fn server_entry(exe: &Path, extra: Value) -> Value {
     let mut e = json!({"command": exe.display().to_string(), "args": ["serve"]});
@@ -498,8 +621,35 @@ fn server_entry(exe: &Path, extra: Value) -> Value {
     e
 }
 
-/// Config with `<key>.hippo` set to `entry`, or removed when `entry` is None.
+/// The name for our server among the ones a config has: `hippo`, unless that
+/// is another tool's. `owner(name)`: None when there is no such entry,
+/// otherwise whether it is ours.
+fn server_name(owner: impl Fn(&str) -> Option<bool>) -> String {
+    let free = |n: &String| owner(n) != Some(false);
+    let numbered = (2..).map(|i| format!("{OUR_OTHER_NAME}-{i}"));
+    ["hippo".to_string(), OUR_OTHER_NAME.to_string()].into_iter().chain(numbered).find(free).unwrap()
+}
+
+/// `server_name` in a JSON config whose servers are under `key`.
+fn json_server_name(config: &Value, key: &str) -> String {
+    server_name(|n| config[key].get(n).map(namesake::is_our_server_json))
+}
+
+/// Config with our server under `key` set to `entry`, or removed when `entry`
+/// is None. A server called `hippo` that is not ours stays, and ours goes in
+/// under another name.
 pub fn with_server(mut config: Value, key: &str, entry: Option<Value>) -> Value {
+    let name = json_server_name(&config, key);
+    let mine: Vec<String> = config[key]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter(|(n, e)| ours_by_name(n) && namesake::is_our_server_json(e))
+        .map(|(n, _)| n.clone())
+        .collect();
+    if entry.is_none() && mine.is_empty() {
+        return config;
+    }
     if !config.is_object() {
         config = json!({});
     }
@@ -509,18 +659,22 @@ pub fn with_server(mut config: Value, key: &str, entry: Option<Value>) -> Value 
         *servers = json!({});
     }
     let servers = servers.as_object_mut().unwrap();
-    match entry {
-        Some(e) => {
-            servers.insert("hippo".into(), e);
-        }
-        None => {
-            servers.remove("hippo");
-        }
+    for n in mine.iter().filter(|n| entry.is_none() || **n != name) {
+        servers.shift_remove(n);
+    }
+    if let Some(e) = entry {
+        servers.insert(name, e);
     }
     if servers.is_empty() {
         obj.remove(key);
     }
     config
+}
+
+/// The names setup gives our server; one the user added under another name
+/// is theirs to keep.
+fn ours_by_name(name: &str) -> bool {
+    name == "hippo" || name.starts_with(OUR_OTHER_NAME)
 }
 
 #[cfg(test)]
@@ -543,11 +697,16 @@ pub fn with_codex_server(text: &str, exe: &Path, add: bool) -> Result<String> {
         }
         let servers =
             doc["mcp_servers"].as_table_mut().context("mcp_servers is not a table; not touching it")?;
-        if !servers.contains_key("hippo") {
-            servers.insert("hippo", Item::Table(Table::new()));
+        let name = server_name(|n| servers.get(n).map(toml_is_ours));
+        for n in our_toml_servers(servers).into_iter().filter(|n| *n != name) {
+            servers.remove(&n);
         }
-        let h =
-            servers["hippo"].as_table_mut().context("mcp_servers.hippo is not a table; not touching it")?;
+        if !servers.contains_key(&name) {
+            servers.insert(&name, Item::Table(Table::new()));
+        }
+        let h = servers[&name]
+            .as_table_mut()
+            .with_context(|| format!("mcp_servers.{name} is not a table; not touching it"))?;
         if h.get("command").and_then(Item::as_str) != Some(exe.as_str()) {
             h.insert("command", value(exe));
         }
@@ -559,12 +718,26 @@ pub fn with_codex_server(text: &str, exe: &Path, add: bool) -> Result<String> {
             h.insert("args", value(Array::from_iter(["serve"])));
         }
     } else if let Some(servers) = doc.get_mut("mcp_servers").and_then(Item::as_table_like_mut) {
-        servers.remove("hippo");
-        if servers.is_empty() {
+        let mine = our_toml_servers(servers);
+        for n in &mine {
+            servers.remove(n);
+        }
+        if servers.is_empty() && !mine.is_empty() {
             doc.remove("mcp_servers");
         }
     }
     Ok(doc.to_string())
+}
+
+fn toml_is_ours(entry: &toml_edit::Item) -> bool {
+    let args = entry.get("args").and_then(|a| a.as_array());
+    let args: Vec<&str> = args.into_iter().flatten().filter_map(|v| v.as_str()).collect();
+    namesake::is_our_server(entry.get("command").and_then(|c| c.as_str()), &args)
+}
+
+fn our_toml_servers(servers: &dyn toml_edit::TableLike) -> Vec<String> {
+    let ours = servers.iter().filter(|(n, e)| ours_by_name(n) && toml_is_ours(e));
+    ours.map(|(n, _)| n.to_string()).collect()
 }
 
 impl Agent {
@@ -619,6 +792,8 @@ impl Agent {
                 edit: Edit::Json(Box::new(move |v, add| with_nested_hooks(v, &specs(&exe), add))),
             }
         };
+        // The name our server has, or gets, in this config: the rules use it.
+        let name_in = |path: &Path, key: &str| json_server_name(&read_config(path), key);
         match self {
             Self::ClaudeDesktop => {
                 vec![mcp(
@@ -661,7 +836,11 @@ impl Agent {
             // Zed has no hooks: its personal rules file asks the agent to recall.
             Self::Zed => vec![
                 mcp(zed_dir().join("settings.json"), "context_servers", json!({})),
-                Part { label: "rules", path: zed_dir().join("AGENTS.md"), edit: Edit::Block(RULES.into()) },
+                Part {
+                    label: "rules",
+                    path: zed_dir().join("AGENTS.md"),
+                    edit: Edit::Block(rules(&name_in(&zed_dir().join("settings.json"), "context_servers"))),
+                },
             ],
             Self::Factory => {
                 let dir = user_home().join(".factory");
@@ -696,15 +875,25 @@ impl Agent {
                 ),
                 Part {
                     label: "hooks",
+                    path: copilot().join("hooks").join(format!("{OUR_OTHER_NAME}.json")),
+                    edit: Edit::Json(Box::new({
+                        let exe = exe.clone();
+                        move |v, add| with_copilot_hooks(v, &exe, add)
+                    })),
+                },
+                // Where they were up to 0.12.0: taken out, or both would run.
+                Part {
+                    label: EARLIER_HOOKS,
                     path: copilot().join("hooks").join("hippo.json"),
-                    edit: Edit::Owned(copilot_hooks_file(&exe)),
+                    edit: Edit::Json(Box::new(|v, _| with_flat_hooks(v, &[]))),
                 },
                 // Read by Copilot CLI and VS Code's Copilot agent in every session.
                 Part {
                     label: "rules",
                     path: copilot().join("instructions").join("hippo.instructions.md"),
                     edit: Edit::Text(format!(
-                        "---\napplyTo: \"**\"\n---\n\n<!-- Written by `hippo setup copilot`. -->\n\n{RULES}\n"
+                        "---\napplyTo: \"**\"\n---\n\n<!-- Written by `hippo setup copilot`. -->\n\n{}\n",
+                        rules(&name_in(&copilot().join("mcp-config.json"), "mcpServers"))
                     )),
                 },
             ],
@@ -757,6 +946,46 @@ fn read_text(path: &Path) -> Result<Option<String>> {
     }
 }
 
+/// A JSON config, or null if there is none to read.
+fn read_config(path: &Path) -> Value {
+    std::fs::read_to_string(path).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or(Value::Null)
+}
+
+/// Every MCP server key an agent here uses.
+const SERVER_KEYS: [&str; 3] = ["mcpServers", "servers", "context_servers"];
+
+/// What another tool of the same name has in the file at `path`, for setup
+/// and doctor to say: (a server called `hippo` that is not ours, its hooks).
+fn others_in(path: &Path) -> (bool, Vec<String>) {
+    if path.extension().is_some_and(|e| e == "toml") {
+        let doc = std::fs::read_to_string(path).ok().and_then(|s| s.parse::<toml_edit::DocumentMut>().ok());
+        let theirs =
+            doc.as_ref().and_then(|d| d.get("mcp_servers")?.get("hippo")).is_some_and(|e| !toml_is_ours(e));
+        return (theirs, Vec::new());
+    }
+    let v = read_config(path);
+    let theirs =
+        SERVER_KEYS.iter().filter_map(|k| v[*k].get("hippo")).any(|e| !namesake::is_our_server_json(e));
+    (theirs, namesake::their_hooks(&v))
+}
+
+/// Say what setup found of the other tool in `path` and left alone.
+fn say_others(path: &Path, removing: bool) {
+    let (server, hooks) = others_in(path);
+    let p = path.display();
+    if server {
+        let ours = if removing { "" } else { "; ours goes in beside it under another name" };
+        println!(
+            "    {p}: the MCP server called `hippo` is another tool's (or one you added); left as it is{ours}"
+        );
+    }
+    if let Some(c) = hooks.first() {
+        println!(
+            "    {p}: hooks of another tool called `hippo` (`{c}`) left as they are; see `hippo doctor`"
+        );
+    }
+}
+
 fn parse_json(path: &Path, text: Option<&str>) -> Result<Value> {
     match text {
         Some(s) if !s.trim().is_empty() => serde_json::from_str(s).with_context(|| {
@@ -784,11 +1013,15 @@ fn plan(path: &Path, parts: &[&Part], add_mcp: bool, add_hooks: bool) -> Result<
         |v: &Value| serde_json::to_string_pretty(v).map(|s| line_endings_of(text.as_deref(), s + "\n"));
     match &parts[0].edit {
         Edit::Text(content) => {
-            let ours = |t: &str| t.contains("hippo setup");
+            let ours = |t: &str| t.contains("Written by `hippo setup");
             Ok(match (add(parts[0]), &text) {
-                (_, Some(t)) if !ours(t) => {
-                    bail!("{} is not hippo's; not touching it", path.display())
+                (true, Some(t)) if !ours(t) => {
+                    bail!(
+                        "{} was not written by hippo setup; not touching it (rename it and run setup again)",
+                        path.display()
+                    )
                 }
+                (false, Some(t)) if !ours(t) => Plan::Unchanged,
                 (true, Some(t)) if t == content => Plan::Unchanged,
                 (true, _) => Plan::Write(content.clone()),
                 (false, Some(_)) => Plan::Delete,
@@ -805,14 +1038,6 @@ fn plan(path: &Path, parts: &[&Part], add_mcp: bool, add_hooks: bool) -> Result<
                 _ => Plan::Write(after),
             })
         }
-        Edit::Owned(content) => Ok(match (add(parts[0]), &text) {
-            (true, Some(t)) if serde_json::from_str::<Value>(t).ok().as_ref() == Some(content) => {
-                Plan::Unchanged
-            }
-            (true, _) => Plan::Write(pretty(content)?),
-            (false, Some(_)) => Plan::Delete,
-            (false, None) => Plan::Unchanged,
-        }),
         Edit::Toml(_) => {
             let mut after = text.clone().unwrap_or_default();
             for p in parts {
@@ -916,6 +1141,9 @@ pub fn agent(agent: Agent, o: Options, download: impl FnOnce() -> Result<()>) ->
         })?;
         plans.push((path, labels.join(" and "), p));
     }
+    for (path, _, _) in &plans {
+        say_others(path, o.remove);
+    }
     if o.dry_run {
         for (path, _, plan) in &plans {
             match plan {
@@ -926,6 +1154,8 @@ pub fn agent(agent: Agent, o: Options, download: impl FnOnce() -> Result<()>) ->
         }
         return Ok(());
     }
+    // A file with nothing of ours to take out is not worth a line.
+    plans.retain(|(_, what, plan)| what != EARLIER_HOOKS || *plan != Plan::Unchanged);
     let total = plans.len() + usize::from(!o.remove);
     let mut step = 0;
     if !o.remove {
@@ -972,6 +1202,20 @@ pub fn agents_status() -> Vec<(Status, String)> {
         }
         for p in &parts {
             let what = format!("{} {}", a.name(), p.label);
+            if p.label == EARLIER_HOOKS {
+                if plan(&p.path, &[p], false, false).is_ok_and(|x| x != Plan::Unchanged) {
+                    out.push((
+                        Status::Stale,
+                        format!(
+                            "{} hooks: {} holds the ones of an earlier version; run `hippo setup {}`",
+                            a.name(),
+                            p.path.display(),
+                            a.arg()
+                        ),
+                    ));
+                }
+                continue;
+            }
             // Taking hippo out would change the file: some of it is there.
             let present = plan(&p.path, &[p], false, false).is_ok_and(|x| x != Plan::Unchanged);
             match plan(&p.path, &[p], true, true) {
@@ -1123,7 +1367,10 @@ mod tests {
 
     #[test]
     fn copilot_hooks_file_lists_both_events() {
-        let f = copilot_hooks_file(Path::new("/opt/bin/hippo"));
+        let exe = Path::new("/opt/bin/hippo");
+        let f = with_copilot_hooks(json!({}), exe, true);
+        assert_eq!(with_copilot_hooks(f.clone(), exe, true), f, "idempotent");
+        assert_eq!(with_copilot_hooks(f.clone(), exe, false), json!({}));
         assert_eq!(f["version"], 1);
         assert_eq!(
             f["hooks"]["sessionStart"][0]["command"],
@@ -1177,6 +1424,15 @@ mod tests {
     }
 
     #[test]
+    fn rules_block_is_found_after_another_tools_block() {
+        let theirs = "<!-- hippo:start -->\nRun `hippo context`.\n<!-- hippo:end -->\n";
+        let added = with_block(theirs, "Call recall.", true);
+        assert_eq!(with_block(&added, "Call recall.", true), added, "idempotent");
+        assert_eq!(with_block(&added, "", false).trim_end(), theirs.trim_end());
+        assert_eq!(with_block(theirs, "", false), theirs);
+    }
+
+    #[test]
     fn owned_text_files_are_never_taken_over() {
         let dir = std::env::temp_dir().join(format!("hippo-text-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -1198,7 +1454,7 @@ mod tests {
         assert_eq!(plan(&part.path, &[&part], false, false).unwrap(), Plan::Delete);
         std::fs::write(&part.path, "#!/bin/sh\n./my-own-hook.sh\n").unwrap();
         assert!(plan(&part.path, &[&part], true, true).is_err(), "the user's own hook stays");
-        assert!(plan(&part.path, &[&part], false, false).is_err());
+        assert_eq!(plan(&part.path, &[&part], false, false).unwrap(), Plan::Unchanged);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -1240,13 +1496,6 @@ mod tests {
         assert_eq!(plan(&path, &refs, false, false).unwrap(), Plan::Delete, "nothing but hippo was in it");
         std::fs::write(&path, "{ // comment\n}").unwrap();
         assert!(plan(&path, &refs, true, true).is_err(), "JSON with comments is left alone");
-
-        let owned = Part { label: "hooks", path: dir.join("hippo.json"), edit: Edit::Owned(json!({"a": 1})) };
-        assert_eq!(plan(&owned.path, &[&owned], true, false).unwrap(), Plan::Unchanged);
-        let Plan::Write(s) = plan(&owned.path, &[&owned], true, true).unwrap() else { panic!() };
-        apply(&owned.path, &Plan::Write(s)).unwrap();
-        assert_eq!(plan(&owned.path, &[&owned], true, true).unwrap(), Plan::Unchanged);
-        assert_eq!(plan(&owned.path, &[&owned], false, false).unwrap(), Plan::Delete);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

@@ -14,6 +14,7 @@ mod links;
 mod many;
 mod mcp;
 mod model;
+mod namesake;
 mod newer;
 mod playbook;
 mod playbook_eval;
@@ -631,9 +632,30 @@ fn exit_quietly_on_closed_pipe() {
     }
 }
 
+/// The command line. One that is refused exits with 2 only at a terminal:
+/// from a hook, 2 would block the user's prompt (see `namesake::refuse`).
+fn parse() -> Cli {
+    use std::io::IsTerminal;
+    Cli::try_parse().unwrap_or_else(|e| {
+        if !e.use_stderr() {
+            e.exit(); // --help, --version
+        }
+        let args: Vec<String> = std::env::args_os().skip(1).map(|a| a.to_string_lossy().into()).collect();
+        let unknown = e.kind() == clap::error::ErrorKind::InvalidSubcommand;
+        let r = namesake::refuse(&args, unknown, std::io::stdin().is_terminal());
+        match r.line {
+            Some(line) => eprintln!("{line}"),
+            None => {
+                let _ = e.print();
+            }
+        }
+        std::process::exit(r.code)
+    })
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
-    let cli = Cli::parse();
+    let cli = parse();
     // Inside a model call's child process (see `model::CHILD_ENV`), hippo's
     // hooks and server never run: a model call cannot call back into hippo.
     if model::is_child() {
@@ -1018,6 +1040,9 @@ async fn main() -> Result<()> {
                 let noun = if outdated.len() == 1 { "memory names" } else { "memories name" };
                 println!("!!  {} {noun} code that changed since (see hippo tidy)", outdated.len());
             }
+            for (ok, msg) in setup::namesake_status() {
+                println!("{}{msg}", mark(ok));
+            }
             for (ok, msg) in setup::claude_code_status() {
                 println!("{}{msg}", mark(ok));
             }
@@ -1239,10 +1264,11 @@ fn run_team(engine: &mut Engine, ns: &str, root: &std::path::Path, cmd: TeamCmd)
             let r = team::init(engine, ns, root, all)?;
             print_report(&r);
             println!(
-                "\nThis repository now shares {} memories of \"{ns}\". Commit {DIR}/ so teammates get them:\n  \
-                 git add {DIR} && git commit -m \"Share project memory\"",
+                "\nThis repository now shares {} memories of \"{ns}\". Commit its two files so teammates get them:\n  \
+                 git add {DIR}/{FILE} {DIR}/.gitattributes && git commit -m \"Share project memory\"",
                 if all { "all" } else { "the marked" },
-                DIR = team::DIR
+                DIR = team::DIR,
+                FILE = team::FILE
             );
             if !all {
                 println!("Share one: hippo team share <id>, or hippo remember --share \"...\"");

@@ -17,7 +17,8 @@ hippo doctor                # what is set up, for every agent on this machine
 
 Setup also downloads the two models, so the first session doesn't wait for
 them. After setup, restart the agent (or start a new session) so it loads
-hippo.
+hippo. If you have another tool whose command is also `hippo`, see
+[below](#beside-another-tool-called-hippo).
 
 | `hippo setup …` | MCP server | automatic memory (hooks) | after setup |
 |---|---|---|---|
@@ -27,7 +28,7 @@ hippo.
 | `factory` | `~/.factory/mcp.json` | recall on every prompt, capture, session brief (`hooks` in `~/.factory/settings.json`) | start a new Droid session |
 | `cline` | `~/.cline/data/settings/cline_mcp_settings.json` (Cline CLI) | recall on every prompt, capture, session brief at task start (`~/Documents/Cline/Hooks/UserPromptSubmit` and `TaskStart`; macOS and Linux) | restart Cline; in the VS Code extension add the server under *MCP Servers > Configure* |
 | `cursor` | `~/.cursor/mcp.json` | session brief and capture (`~/.cursor/hooks.json`) | restart Cursor |
-| `copilot` | `~/.copilot/mcp-config.json` | session brief and capture (`~/.copilot/hooks/hippo.json`), and an instructions file asking the agent to recall (`~/.copilot/instructions/hippo.instructions.md`) | start a new Copilot CLI session |
+| `copilot` | `~/.copilot/mcp-config.json` | session brief and capture (`~/.copilot/hooks/hippo-mcp.json`), and an instructions file asking the agent to recall (`~/.copilot/instructions/hippo.instructions.md`) | start a new Copilot CLI session |
 | `vscode` | `servers` in the user `mcp.json` | none (MCP tools only) | restart VS Code, or run *MCP: List Servers*, and start hippo when asked |
 | `zed` | `context_servers` in `~/.config/zed/settings.json` (Windows: `%APPDATA%\Zed\settings.json`) | none (no hooks); a block in Zed's personal rules file `AGENTS.md`, next to `settings.json`, asking the agent to recall | Zed reloads settings on its own |
 | `claude-desktop` | `claude_desktop_config.json` | none (no hooks) | restart Claude Desktop |
@@ -125,6 +126,28 @@ it says so, and you can add the entry yourself. For most apps it is:
 VS Code uses `"servers"` (with `"type": "stdio"`) and Zed `"context_servers"`
 instead of `"mcpServers"`. Any other MCP client works the same way, over stdio,
 or over HTTP with [`hippo serve --http`](cli.md#sharing-one-server-over-http).
+If another tool on this machine is also called `hippo`, give the full path to
+ours as the `command`.
+
+## Beside another tool called `hippo`
+
+The npm package hippo-memory also installs a command called `hippo`. Both can
+be installed:
+
+- **Setup leaves its entries alone.** An MCP server or hook is ours only if it
+  runs `hippo serve` or `hippo hook` with one of our events. Where a server
+  called `hippo` is not ours, ours goes in as `hippo-mcp`, and setup says so.
+  `--remove` takes out only ours. Our Copilot CLI hooks are in
+  `hippo-mcp.json`, because the other tool writes `hippo.json`; hooks an
+  earlier version of ours left there move out when you run
+  `hippo setup copilot` again.
+- **Its hooks run plain `hippo`**, so they need its folder before ours on
+  `PATH`. Ours name this binary in full and work either way. If its hooks reach
+  this binary, they fail with exit code 1 and a line on stderr that says why.
+  Agents report that and go on; exit code 2 would block your prompt.
+- **`hippo doctor`** shows another `hippo` on `PATH` and another tool's hooks,
+  and what to do about them.
+- **`~/.hippo` holds both tools' data**, in different files.
 
 ## What the hooks do
 

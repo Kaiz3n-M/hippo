@@ -2,6 +2,28 @@
 
 ## 0.12.0
 
+- **Safe beside another tool called `hippo`** (the npm package hippo-memory
+  installs the same command; see
+  [docs/agents.md](docs/agents.md#beside-another-tool-called-hippo)).
+  - Its hooks, when they reach this binary, no longer block your prompt: they
+    got exit code 2, which agents read as "block". A command line hippo does not know
+    now exits with 1 and one line on stderr saying whose `hippo` this is. At a
+    terminal a mistyped command still exits with 2. The same goes for our own
+    hooks with a setting they cannot read, such as `HIPPO_THRESHOLD=abc`.
+  - `hippo setup … --remove` takes out only what `hippo setup` wrote, for every
+    agent. It used to remove any MCP server called `hippo` and Copilot CLI's
+    `hooks/hippo.json`, whoever wrote them.
+  - `hippo setup` no longer replaces another tool's MCP server called `hippo`:
+    it says so and adds ours as `hippo-mcp`. Our Copilot CLI hooks moved to
+    `~/.copilot/hooks/hippo-mcp.json`; run `hippo setup copilot` again to move
+    them.
+  - `hippo doctor` reports another `hippo` on `PATH` and another tool's hooks,
+    with what to do.
+  - The advice for sharing with a team names our two files instead of
+    `git add .hippo`, which would also commit hippo-memory's database.
+
+## 0.12.0
+
 - **`hippo ui`, redesigned.** It opens on a map of a project's memories. Two
   connect when they name the same tool, file, command or code name, or when
   their keys share a topic; hippo draws no line for memories that only sound

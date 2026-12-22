@@ -106,7 +106,7 @@ hippo team share 42 43        # share memories you already have
 hippo team unshare 42         # remove it from the file; your copy stays, as yours only
 hippo team sync               # write and read now (hooks and the MCP server do it on their own)
 hippo team status             # what this repository shares
-git add .hippo && git commit -m "Share project memory"
+git add .hippo/memories.jsonl .hippo/.gitattributes && git commit -m "Share project memory"
 ```
 
 **What is shared.** Only memories you mark: `--share`, `hippo team share`, a

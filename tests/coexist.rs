@@ -1,0 +1,391 @@
+//! hippo beside another tool that also installs a command called `hippo`
+//! (hippo-memory on npm is one). The configs here are synthetic, shaped like
+//! those that tool writes. Everything runs in a throwaway home.
+
+use serde_json::{Value, json};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
+
+struct Home {
+    root: PathBuf,
+    exe: PathBuf,
+}
+
+impl Home {
+    fn new(name: &str) -> Self {
+        let root = std::env::temp_dir().join(format!("hippo-coexist-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for d in ["home", "bin", "ours", "appdata"] {
+            std::fs::create_dir_all(root.join(d)).unwrap();
+        }
+        let root = dunce::canonicalize(&root).unwrap();
+        let exe = root.join("ours").join(Path::new(env!("CARGO_BIN_EXE_hippo")).file_name().unwrap());
+        std::fs::copy(env!("CARGO_BIN_EXE_hippo"), &exe).unwrap();
+        Home { root, exe }
+    }
+
+    fn at(&self, rel: &str) -> PathBuf {
+        self.root.join("home").join(rel)
+    }
+
+    fn app(&self) -> PathBuf {
+        if cfg!(windows) {
+            self.root.join("appdata")
+        } else if cfg!(target_os = "macos") {
+            self.at("Library/Application Support")
+        } else {
+            self.at(".config")
+        }
+    }
+
+    fn write(&self, path: &Path, v: &Value) {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, serde_json::to_string_pretty(v).unwrap() + "\n").unwrap();
+    }
+
+    fn json(&self, path: &Path) -> Value {
+        let s = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        serde_json::from_str(&s).unwrap()
+    }
+
+    /// `hippo <args>` with nothing of the real home in reach; `path` is all of PATH.
+    fn run_on(&self, path: &[&str], args: &[&str], stdin: &str) -> Output {
+        let mut c = Command::new(&self.exe);
+        for (k, _) in std::env::vars_os() {
+            let name = k.to_string_lossy().to_ascii_uppercase();
+            if name.starts_with("HIPPO_") || name.starts_with("CLINE_") || name.starts_with("XDG_") {
+                c.env_remove(&k);
+            }
+        }
+        let home = self.root.join("home");
+        c.args(args)
+            .current_dir(&self.root)
+            .env("HOME", &home)
+            .env("USERPROFILE", &home)
+            .env("APPDATA", self.root.join("appdata"))
+            .env("CLAUDE_CONFIG_DIR", home.join("claude"))
+            .env("CODEX_HOME", home.join(".codex"))
+            .env("COPILOT_HOME", home.join(".copilot"))
+            .env("HIPPO_HOME", self.root.join("hippo-home"))
+            .env("HIPPO_NO_MODEL", "1")
+            .env("PATH", std::env::join_paths(path.iter().map(|p| self.root.join(p))).unwrap())
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let mut child = c.spawn().unwrap();
+        let _ = child.stdin.take().unwrap().write_all(stdin.as_bytes());
+        child.wait_with_output().unwrap()
+    }
+
+    fn ok(&self, args: &[&str]) -> String {
+        let out = self.run_on(&["bin"], args, "");
+        let text = String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
+        assert!(out.status.success(), "hippo {args:?}:\n{text}");
+        text
+    }
+
+    /// Another `hippo`, as npm links one: a script.
+    fn other_hippo(&self) {
+        let p = self.root.join("bin").join(if cfg!(windows) { "hippo.cmd" } else { "hippo" });
+        std::fs::write(&p, "#!/usr/bin/env node\nimport './hippo-memory.js'\n").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+    }
+}
+
+impl Drop for Home {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.root);
+    }
+}
+
+const PROMPT_HOOK: &str = "hippo context --pinned-only --include-recent 5 --format additional-context";
+
+/// The other tool's hooks in a Claude-style settings file.
+fn their_settings() -> Value {
+    let h = |c: &str| json!([{"hooks": [{"type": "command", "command": c, "timeout": 10}]}]);
+    json!({"hooks": {
+        "UserPromptSubmit": h(PROMPT_HOOK),
+        "SessionStart": h("hippo session-rules"),
+        "PreCompact": h("hippo pre-compact --log-file \"/tmp/x/pre-compact.log\""),
+        "SessionEnd": h("hippo session-end --log-file \"/tmp/x/sleep.log\"")
+    }})
+}
+
+fn their_copilot_hooks() -> Value {
+    json!({"version": 1, "hooks": {
+        "userPromptSubmitted": [{"type": "command", "bash": "hippo context --pinned-only --include-recent 5 --format copilot"}],
+        "sessionEnd": [{"type": "command", "bash": "hippo session-end --runtime copilot"}]
+    }})
+}
+
+fn their_server() -> Value {
+    json!({"command": "hippo", "args": ["mcp"]})
+}
+
+#[test]
+fn another_tools_hook_commands_never_exit_2() {
+    let h = Home::new("hooks");
+    let input =
+        json!({"session_id": "s", "prompt": "hello", "hook_event_name": "UserPromptSubmit"}).to_string();
+    for line in [
+        PROMPT_HOOK,
+        "hippo context --auto --budget 1500",
+        "hippo last-sleep --path x",
+        "hippo session-rules",
+        "hippo compact-resume",
+        "hippo pre-compact --log-file x",
+        "hippo post-compact --log-file x",
+        "hippo capture-error",
+        "hippo capture-error --runtime copilot",
+        "hippo note-written --log-file x",
+        "hippo session-end --runtime copilot --turn",
+        "hippo capture --stdin",
+        "hippo mcp",
+        "hippo sleep",
+        "hippo daily-runner",
+        "hippo hook install codex",
+        "hippo some-later-command --flag",
+    ] {
+        let args: Vec<&str> = line.split(' ').skip(1).collect();
+        let out = h.run_on(&["bin"], &args, &input);
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(out.status.code(), Some(1), "`{line}`: {err}");
+        assert_eq!(String::from_utf8_lossy(&out.stdout), "", "`{line}` prints nothing on stdout");
+        assert_eq!(err.trim_end().lines().count(), 1, "`{line}`: one line:\n{err}");
+        assert!(err.contains("Kaiz3n-M") && err.contains("another tool"), "`{line}`: {err}");
+    }
+    // Our own hooks and commands with arguments or settings this version
+    // cannot read do not block a prompt either.
+    for args in [&["hook", "prompt", "--format", "later"][..], &["recall", "x", "--budget", "5"]] {
+        let out = h.run_on(&["bin"], args, &input);
+        assert_eq!(out.status.code(), Some(1), "{args:?}");
+        assert!(out.stdout.is_empty() && !out.stderr.is_empty(), "{args:?}");
+    }
+    assert_eq!(h.run_on(&["bin"], &["--help"], "").status.code(), Some(0));
+    assert_eq!(h.run_on(&["bin"], &["--version"], "").status.code(), Some(0));
+}
+
+#[test]
+fn remove_leaves_the_other_tools_entries() {
+    let h = Home::new("remove");
+    let app = h.app();
+    let zed = if cfg!(windows) { app.join("Zed") } else { h.at(".config/zed") };
+    let servers = |key: &str| json!({ key: {"hippo": their_server()} });
+    let files = [
+        (h.at("claude/settings.json"), their_settings()),
+        (h.at("claude/.claude.json"), servers("mcpServers")),
+        (app.join("Claude/claude_desktop_config.json"), servers("mcpServers")),
+        (h.at(".cursor/mcp.json"), servers("mcpServers")),
+        (
+            h.at(".cursor/hooks.json"),
+            json!({"version": 1, "hooks": {"sessionStart": [{"command": "hippo hook install cursor"}]}}),
+        ),
+        (h.at(".gemini/settings.json"), servers("mcpServers")),
+        (h.at(".codex/hooks.json"), their_settings()),
+        (app.join("Code/User/mcp.json"), servers("servers")),
+        (zed.join("settings.json"), servers("context_servers")),
+        (h.at(".copilot/mcp-config.json"), servers("mcpServers")),
+        (h.at(".copilot/hooks/hippo.json"), their_copilot_hooks()),
+        (h.at(".factory/mcp.json"), servers("mcpServers")),
+        (h.at(".factory/settings.json"), their_settings()),
+        (h.at(".cline/data/settings/cline_mcp_settings.json"), servers("mcpServers")),
+    ];
+    for (p, v) in &files {
+        h.write(p, v);
+    }
+    let toml = h.at(".codex/config.toml");
+    let their_toml = "[mcp_servers.hippo]\ncommand = \"hippo\"\nargs = [\"mcp\"]\n";
+    std::fs::write(&toml, their_toml).unwrap();
+    let md = h.at(".copilot/instructions/hippo.instructions.md");
+    std::fs::create_dir_all(md.parent().unwrap()).unwrap();
+    std::fs::write(&md, "Run `hippo context` first.\n").unwrap();
+    let before: Vec<String> = files.iter().map(|(p, _)| std::fs::read_to_string(p).unwrap()).collect();
+    let untouched = |when: &str| {
+        for ((p, _), b) in files.iter().zip(&before) {
+            assert_eq!(std::fs::read_to_string(p).ok().as_ref(), Some(b), "{when}: {}", p.display());
+        }
+        assert_eq!(std::fs::read_to_string(&toml).unwrap(), their_toml, "{when}");
+        assert_eq!(std::fs::read_to_string(&md).unwrap(), "Run `hippo context` first.\n", "{when}");
+    };
+    const AGENTS: [&str; 10] = [
+        "claude-code",
+        "claude-desktop",
+        "cursor",
+        "gemini",
+        "codex",
+        "vscode",
+        "zed",
+        "copilot",
+        "factory",
+        "cline",
+    ];
+    for a in AGENTS {
+        h.ok(&["setup", a, "--remove"]);
+        untouched(&format!("{a} --remove with only theirs there"));
+    }
+    // The other tool's rules file would be in the way of ours.
+    std::fs::remove_file(&md).unwrap();
+    for a in AGENTS {
+        let out = h.ok(&["setup", a]);
+        let again = h.ok(&["setup", a]);
+        assert!(!again.contains("written") && !again.contains("added to"), "{a} twice:\n{again}");
+        if a != "claude-code" && a != "cursor" {
+            assert!(out.contains("another tool"), "{a} says so:\n{out}");
+        }
+        h.ok(&["setup", a, "--remove"]);
+    }
+    std::fs::write(&md, "Run `hippo context` first.\n").unwrap();
+    for ((p, v), _) in files.iter().zip(&before) {
+        assert_eq!(&h.json(p), v, "setup then --remove: {}", p.display());
+    }
+    assert_eq!(std::fs::read_to_string(&toml).unwrap(), their_toml);
+}
+
+#[test]
+fn setup_keeps_both_and_says_so() {
+    let h = Home::new("both");
+    let mcp = h.at(".copilot/mcp-config.json");
+    let theirs = h.at(".copilot/hooks/hippo.json");
+    h.write(&mcp, &json!({"mcpServers": {"hippo": their_server()}}));
+    h.write(&theirs, &their_copilot_hooks());
+    let before = std::fs::read_to_string(&theirs).unwrap();
+    let out = h.ok(&["setup", "copilot"]);
+    assert!(out.contains("another tool") && out.contains("hippo-mcp"), "{out}");
+    let v = h.json(&mcp);
+    assert_eq!(v["mcpServers"]["hippo"], their_server(), "theirs stays");
+    assert_eq!(v["mcpServers"]["hippo-mcp"]["args"], json!(["serve"]));
+    assert_eq!(v["mcpServers"]["hippo-mcp"]["command"], h.exe.display().to_string());
+    assert_eq!(std::fs::read_to_string(&theirs).unwrap(), before);
+    let ours = h.json(&h.at(".copilot/hooks/hippo-mcp.json"));
+    assert!(ours["hooks"]["sessionStart"][0]["command"].as_str().unwrap().contains(" hook session-start"));
+    let rules = std::fs::read_to_string(h.at(".copilot/instructions/hippo.instructions.md")).unwrap();
+    assert!(rules.contains("\"hippo-mcp\""), "the rules name our server: {rules}");
+    // The other tool gone, setup goes back to the plain name.
+    h.write(&mcp, &json!({"mcpServers": {"hippo-mcp": v["mcpServers"]["hippo-mcp"]}}));
+    h.ok(&["setup", "copilot"]);
+    let v = h.json(&mcp);
+    assert!(
+        v["mcpServers"]["hippo-mcp"].is_null() && v["mcpServers"]["hippo"]["args"] == json!(["serve"]),
+        "{v}"
+    );
+
+    let toml = h.at(".codex/config.toml");
+    std::fs::create_dir_all(toml.parent().unwrap()).unwrap();
+    std::fs::write(&toml, "[mcp_servers.hippo]\ncommand = \"hippo\"\nargs = [\"mcp\"]\n").unwrap();
+    h.ok(&["setup", "codex"]);
+    let t: toml_edit::DocumentMut = std::fs::read_to_string(&toml).unwrap().parse().unwrap();
+    assert_eq!(t["mcp_servers"]["hippo"]["args"][0].as_str(), Some("mcp"));
+    assert_eq!(t["mcp_servers"]["hippo-mcp"]["args"][0].as_str(), Some("serve"));
+}
+
+/// `claude` is asked to add ours under another name, and never to remove theirs.
+#[cfg(unix)]
+#[test]
+fn claude_code_keeps_a_server_called_hippo_that_is_not_ours() {
+    use std::os::unix::fs::PermissionsExt;
+    let h = Home::new("claude");
+    let log = h.root.join("calls.txt");
+    let claude = h.root.join("bin/claude");
+    std::fs::write(&claude, format!("#!/bin/sh\necho \"$@\" >> '{}'\n", log.display())).unwrap();
+    std::fs::set_permissions(&claude, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let registry = h.at("claude/.claude.json");
+    h.write(&registry, &json!({"mcpServers": {"hippo": their_server()}}));
+    let out = h.ok(&["setup", "claude-code", "--remove"]);
+    assert!(out.contains("another tool"), "{out}");
+    assert!(!log.exists(), "nothing of ours to remove: {out}");
+    h.ok(&["setup", "claude-code"]);
+    let calls = std::fs::read_to_string(&log).unwrap();
+    assert_eq!(
+        calls.trim(),
+        format!("mcp add --transport stdio --scope user hippo-mcp -- {} serve", h.exe.display())
+    );
+    let ours = json!({"command": h.exe.display().to_string(), "args": ["serve"]});
+    h.write(&registry, &json!({"mcpServers": {"hippo": their_server(), "hippo-mcp": ours}}));
+    assert!(h.ok(&["doctor"]).contains("registered in Claude Code as `hippo-mcp`"));
+    h.ok(&["setup", "claude-code", "--remove"]);
+    let calls = std::fs::read_to_string(&log).unwrap();
+    assert!(calls.trim_end().ends_with("mcp remove --scope user hippo-mcp"), "{calls}");
+    assert!(!calls.contains("user hippo\n"), "{calls}");
+}
+
+#[test]
+fn hooks_an_earlier_setup_put_in_hippo_json_move_out() {
+    let h = Home::new("move");
+    let old = h.at(".copilot/hooks/hippo.json");
+    let cmd = |e: &str| json!([{"type": "command", "command": format!("/old/bin/hippo hook {e} --format copilot"), "timeoutSec": 15}]);
+    h.write(&old, &json!({"version": 1, "hooks": {"sessionStart": cmd("session-start"), "userPromptSubmitted": cmd("prompt")}}));
+    let doctor = h.ok(&["doctor"]);
+    assert!(doctor.contains("!!  Copilot CLI hooks"), "{doctor}");
+    h.ok(&["setup", "copilot"]);
+    assert!(!old.exists(), "ours moved to its own file, or both would run");
+    assert!(h.at(".copilot/hooks/hippo-mcp.json").exists());
+    h.ok(&["setup", "copilot", "--remove"]);
+    assert!(!h.at(".copilot/hooks/hippo-mcp.json").exists());
+}
+
+#[test]
+fn doctor_reports_the_other_tool() {
+    let h = Home::new("doctor");
+    let quiet = h.ok(&["doctor"]);
+    assert!(!quiet.contains("another"), "{quiet}");
+
+    h.write(&h.at("claude/settings.json"), &their_settings());
+    h.write(&h.at(".copilot/hooks/hippo.json"), &their_copilot_hooks());
+    h.write(&h.at(".copilot/mcp-config.json"), &json!({"mcpServers": {"hippo": their_server()}}));
+    h.other_hippo();
+    let doctor = |path: &[&str]| {
+        let out = h.run_on(path, &["doctor"], "");
+        assert!(out.status.success());
+        String::from_utf8_lossy(&out.stdout).to_string()
+    };
+    let ours_first = doctor(&["ours", "bin"]);
+    let line = |text: &str, what: &str| {
+        text.lines()
+            .find(|l| l.contains(what))
+            .unwrap_or_else(|| panic!("no {what:?} in:\n{text}"))
+            .to_string()
+    };
+    let path = line(&ours_first, "also on PATH");
+    assert!(path.contains(&h.root.join("bin").display().to_string()), "{path}");
+    let hooks = line(&ours_first, "settings.json has another tool's hooks");
+    assert!(hooks.starts_with("!!") && hooks.contains("hippo context") && hooks.contains("PATH"), "{hooks}");
+    assert!(line(&ours_first, "hippo.json has another tool's hooks").starts_with("!!"));
+    assert!(ours_first.contains("Copilot CLI MCP server: not set up"), "theirs is not ours:\n{ours_first}");
+
+    let theirs_first = doctor(&["bin", "ours"]);
+    let path = line(&theirs_first, "first on PATH");
+    assert!(path.contains(&h.exe.display().to_string()), "says how to run ours: {path}");
+    assert!(
+        line(&theirs_first, "settings.json has another tool's hooks").starts_with("ok"),
+        "{theirs_first}"
+    );
+}
+
+#[test]
+fn team_advice_names_only_our_files() {
+    let h = Home::new("team");
+    let repo = h.root.join("shop");
+    std::fs::create_dir_all(repo.join(".git")).unwrap();
+    let mut c = Command::new(&h.exe);
+    let out = c
+        .args(["team", "init"])
+        .current_dir(&repo)
+        .env("HOME", h.root.join("home"))
+        .env("USERPROFILE", h.root.join("home"))
+        .env("HIPPO_HOME", h.root.join("hippo-home"))
+        .env("HIPPO_NO_MODEL", "1")
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&out.stdout).to_string();
+    let want = "git add .hippo/memories.jsonl .hippo/.gitattributes";
+    assert!(text.contains(want), "{text}{}", String::from_utf8_lossy(&out.stderr));
+    for doc in ["README.md", "docs/cli.md"] {
+        let t = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(doc)).unwrap();
+        assert!(t.contains(want) && !t.contains("git add .hippo "), "{doc}");
+    }
+}
