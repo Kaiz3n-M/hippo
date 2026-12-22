@@ -250,7 +250,7 @@ fn replay(s: &Told, home: &Path, make: &dyn Fn() -> Result<Engine>, agent: Agent
             if steps.len() >= 2 {
                 let text =
                     format!("Playbook: {}\nWhen: the job of session {}\n{}", s.id, s.id, steps.join("\n"));
-                let h = playbook::Heard { turns: &heard, replied: false };
+                let h = playbook::Heard { turns: &heard, replied: false, asked: &|_| vec![] };
                 if let Err(x) =
                     playbook::save(&mut e, "p", &text, None, &[], None, &Expiry::never(), Some(&h))
                 {

@@ -258,11 +258,16 @@ itself.
   saved after a run nobody directed *from a run nobody directed*. The second
   kind can't change or duplicate the first in a session where the user said
   nothing of the change: the agent is told to ask, and it goes through after
-  the user's next prompt. An agent can't set or remove these marks with
-  `tags`. On the held-out sessions below, 25 of 30 taught
+  the user's next prompt. One thing goes through at once: adding a command
+  that hippo itself named, in this session, as missing from this playbook,
+  whatever the user called it ("let them through again" for `apiron unmute
+  STAND`). It has to be that command word for word, with placeholders for
+  values only, and nothing else may change in the steps. An agent can't set or
+  remove these marks with `tags`. On the held-out sessions below, 25 of 30 taught
   procedures were recognised as the user's, but so were 3 of 10 improvised
   ones, which this then doesn't stop. The CLI, and agents without hooks,
-  have no such check.
+  have no such check, nor has a session whose file in `~/.hippo/sessions/` is
+  gone.
 - **When it stops too early.** If the user directed more steps after the last
   one a playbook has, and nobody saved them, it ends with
   `INCOMPLETE: when the user directed this, they went on after step 5 with

@@ -91,6 +91,10 @@ pub struct State {
     /// `mark_of` them.
     #[serde(default)]
     pub routine: Vec<String>,
+    /// The commands a playbook was said to have no step for, as `mark_of`
+    /// them, with the playbook: `remember` takes those as the user's.
+    #[serde(default)]
+    pub asked_for: Vec<(i64, Vec<String>)>,
 }
 
 /// Times a session is asked for a playbook, the later ones only when the
@@ -377,6 +381,7 @@ pub fn ask_playbook(home: &Path, id: &str, st: &mut State, p: &Taught, books: &[
             return None;
         }
         (st.updates, st.book) = (st.updates + 1, m.id);
+        ask_for(st, m.id, &missing);
         let next = playbook::parse(&m.text).map_or(1, |b| b.steps.len() + 1);
         let at = if p.after(&m.text).len() == missing.len() {
             format!("\"{next}. <step>\" (one line for each, numbered on)")
@@ -409,6 +414,49 @@ pub fn ask_playbook(home: &Path, id: &str, st: &mut State, p: &Taught, books: &[
     };
     st.asked = steps.len();
     Some(ask)
+}
+
+/// Playbooks a session keeps the questions about, the latest.
+const ASKED_BOOKS: usize = 8;
+
+/// hippo named `cmds` as what playbook `book` has no step for.
+fn ask_for(st: &mut State, book: i64, cmds: &[String]) {
+    let mut marks: Vec<String> = cmds.iter().map(|c| mark_of(c)).collect();
+    if let Some(i) = st.asked_for.iter().position(|(b, _)| *b == book) {
+        marks.extend(st.asked_for.remove(i).1);
+    }
+    marks.sort();
+    marks.dedup();
+    st.asked_for.push((book, marks));
+    let n = st.asked_for.len();
+    st.asked_for.drain(..n.saturating_sub(ASKED_BOOKS));
+}
+
+/// What this session was asked to add to playbook `book`, of what ran in it.
+/// Not a line that only prints how the last command went: hippo names those
+/// too, but as steps they would outweigh a change the user asks for later.
+pub fn asked_of(st: &State, turns: &[routine::Turn], book: i64) -> Vec<String> {
+    let Some((_, marks)) = st.asked_for.iter().find(|(b, _)| *b == book) else { return vec![] };
+    let prints = |c: &str| c.starts_with("echo ") || c.starts_with("printf ");
+    let ran = turns.iter().flat_map(|t| &t.ran).filter(|r| r.ok && !prints(&r.cmd));
+    ran.filter(|r| marks.contains(&mark_of(&r.cmd))).map(|r| r.cmd.clone()).collect()
+}
+
+/// Playbook `book` was saved, in place of `old` if it is a new version: what
+/// was asked for that one goes for it too, and the reply names `cmds`.
+pub fn saved_playbook(home: &Path, id: &str, now: i64, old: Option<i64>, book: i64, cmds: &[String]) {
+    let mut st = load(home, id, now);
+    let moved = st.asked_for.iter_mut().find(|(b, _)| Some(*b) == old && *b != book);
+    if moved.is_none() && cmds.is_empty() {
+        return;
+    }
+    if let Some((b, _)) = moved {
+        *b = book;
+    }
+    if !cmds.is_empty() {
+        ask_for(&mut st, book, cmds);
+    }
+    save(home, id, &st);
 }
 
 /// How to write the commands down.

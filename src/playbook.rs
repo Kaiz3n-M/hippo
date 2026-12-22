@@ -583,6 +583,9 @@ fn lost(old: &Playbook, new: &Playbook) -> Vec<String> {
 pub struct Saved {
     pub outcome: RememberOutcome,
     pub note: String,
+    /// The version it takes the place of, and the commands `note` asks for.
+    pub old: Option<i64>,
+    pub asks: Vec<String>,
 }
 
 /// Whether `remember` was given something for `save`: a playbook, or
@@ -706,7 +709,9 @@ fn save_in(
         let taught = |m: &Memory| m.tags.iter().any(|t| t == TAUGHT);
         let text = new.render();
         let rival = match &old {
-            Some(m) => Some(m.clone()).filter(|m| taught(m) && !asked_for(h.turns, m, &new)),
+            Some(m) => Some(m.clone()).filter(|m| {
+                taught(m) && !asked_for(h.turns, m, &new) && !only_adds(&m.text, &new, &(h.asked)(m.id))
+            }),
             None => e.live_playbooks(ns)?.into_iter().find(|m| {
                 taught(m) && same_steps(&m.text, &text) && !routine::said_by_user(h.turns, &new.steps)
             }),
@@ -809,7 +814,7 @@ fn save_in(
             ));
         }
     }
-    Ok(Saved { outcome, note })
+    Ok(Saved { outcome, note, old: old.map(|m| m.id), asks: missing })
 }
 
 /// What an unchanged step of `old` named and the repository no longer has
@@ -839,6 +844,9 @@ pub struct Heard<'a> {
     pub turns: &'a [routine::Turn],
     /// The user has typed something since a change was held back.
     pub replied: bool,
+    /// The commands hippo asked for, in this session, as steps of the
+    /// playbook with this id.
+    pub asked: &'a dyn Fn(i64) -> Vec<String>,
 }
 
 /// A change to a playbook the user taught, in a session where they said
@@ -858,6 +866,24 @@ impl std::fmt::Display for Held {
             self.0, self.1
         )
     }
+}
+
+/// Whether `new` is `old` with nothing but steps that do what hippo `asked`
+/// for: it must not ask for a step and then refuse it because the user had
+/// another word for it ("let them through again" for `apiron unmute`).
+fn only_adds(old: &str, new: &Playbook, asked: &[String]) -> bool {
+    let Some(o) = parse(old).filter(|_| !asked.is_empty()) else { return false };
+    let mut left = o.steps.iter().peekable();
+    let mut added = 0;
+    for s in &new.steps {
+        if left.next_if(|l| *l == s).is_none() {
+            if !routine::only_asked(s, asked) {
+                return false;
+            }
+            added += 1;
+        }
+    }
+    left.next().is_none() && added > 0
 }
 
 /// Whether the user's words in the session ask for what `new` changes in
@@ -1349,6 +1375,23 @@ mod tests {
             ("the disk is full", "respond to a disk alert"),
         ] {
             assert!(same_action(q, t), "{q}");
+        }
+    }
+
+    #[test]
+    fn what_was_asked_for_only_adds_to_a_playbook() {
+        let book = |steps: &[&str]| {
+            let l: Vec<String> = steps.iter().enumerate().map(|(i, s)| format!("{}. {s}", i + 1)).collect();
+            format!("Playbook: x\nWhen: moving things\n{}", l.join("\n"))
+        };
+        let (a, b, c) = ("`gate hold 7`", "`gate move 7`", "`gate open 7`");
+        let old = book(&[a, b]);
+        let adds =
+            |steps: &[&str]| only_adds(&old, &parse(&book(steps)).unwrap(), &["gate open 7".to_string()]);
+        assert!(adds(&[a, b, c]) && adds(&[a, c, b]) && adds(&[a, b, "`gate open N`, last of all"]));
+        // Another step too, one changed, gone or moved, or nothing added.
+        for no in [&[a, b, c, "`gate wipe 7`"][..], &[a, "`gate move 8`", c], &[a, c], &[b, a, c], &[a, b]] {
+            assert!(!adds(no), "{no:?}");
         }
     }
 

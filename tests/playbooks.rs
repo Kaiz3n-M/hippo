@@ -321,6 +321,192 @@ fn the_last_steps_get_in_however_many_turns_it_takes() {
     std::fs::remove_dir_all(&d).unwrap();
 }
 
+const FIRMWARE: &str = "Playbook: Put new firmware on a stand's sensor\nWhen: a sensor needs new firmware\n\
+    1. `apiron mute STAND`\n2. `apiron flash STAND VERSION`\n3. `apiron tare STAND`\n\
+    Check: `apiron stands` shows the new version";
+
+/// The user has had the first three steps saved, goes on in words that name
+/// no command, and hippo asks for the fourth.
+fn asked_to_go_on(d: &Path) -> Session<'_> {
+    start(d, "s1");
+    let mut s = Session { d, id: "s1", calls: 0 };
+    s.turn(
+        "First mute the alarms of orchard-3, then flash 3.4 on it",
+        &["apiron mute orchard-3", "apiron flash orchard-3 3.4"],
+    );
+    let why = s.turn("The scale drifts after that, so tare it", &["apiron tare orchard-3"]);
+    assert!(why.contains("walked you through"), "{why}");
+    let r = remember(d, FIRMWARE, None);
+    assert!(r.contains("saved #1"), "{r}");
+    let why = s.turn("Lovely, and now let them through again please", &["apiron unmute orchard-3"]);
+    assert!(why.contains("playbook #1") && why.contains("`apiron unmute orchard-3`"), "{why}");
+    s
+}
+
+fn remember(d: &Path, text: &str, replaces: Option<i64>) -> String {
+    mcp(d, &[("remember", json!({"text": text, "replaces": replaces}))]).remove(0)
+}
+
+const REFUSED: &str = "the user taught playbook";
+
+/// Recorded: the whole playbook again with the step hippo asked for, which
+/// the user had called something else.
+#[test]
+fn a_step_hippo_asked_for_is_not_refused() {
+    let whole =
+        FIRMWARE.replace("\nCheck", "\n4. `apiron unmute STAND` (let the alarms through again)\nCheck");
+    for (name, text) in [
+        ("own-whole", whole.as_str()),
+        ("own-line", "4. `apiron unmute STAND`"),
+        ("own-after", "After step 3: `apiron unmute <stand>`, once the update is checked"),
+    ] {
+        let d = folder(name);
+        asked_to_go_on(&d);
+        let r = remember(&d, text, Some(1));
+        assert!(r.contains("saved #2"), "{text}: {r}");
+        let r = mcp(&d, &[("recall", json!({"query": "#2"}))]).remove(0);
+        assert!(
+            r.contains("4. `apiron unmute")
+                && r.contains("as the user taught it")
+                && !r.contains("INCOMPLETE"),
+            "{r}"
+        );
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+}
+
+/// The reply to a save asks for what the user also had it run, and the
+/// agent sends that.
+#[test]
+fn a_step_the_reply_to_a_save_asked_for_is_not_refused() {
+    let d = folder("own-reply");
+    start(&d, "s1");
+    let mut s = Session { d: &d, id: "s1", calls: 0 };
+    s.turn("Reserve a place for rack rk-88 in f5 first", &["froststack reserve rk-88 f5"]);
+    let ran = [
+        "froststack relocate rk-88 f5",
+        "froststack label print rk-88",
+        "echo \"label exit=$?\"",
+        "froststack defrost f2",
+    ];
+    let why = s.turn("Relocate it to f5 now, then print a label", &ran);
+    assert!(why.contains("walked you through"), "{why}");
+    let text = "Playbook: Move a rack\nWhen: a freezer has to be emptied\n1. `froststack reserve RACK FREEZER`\n\
+                2. `froststack relocate RACK FREEZER`\n3. `froststack label print RACK`";
+    let r = remember(&d, text, None);
+    assert!(r.contains("saved #1") && r.contains("`froststack defrost f2`"), "{r}");
+    let r1 = mcp(&d, &[("recall", json!({"query": "#1"}))]).remove(0);
+    assert!(r1.contains("as the user taught it"), "or nothing guards it: {r1}");
+    // As recorded, it names the status print as well; that is no step.
+    assert!(r.contains("`echo \"label exit=$?\"`"), "{r}");
+    let r = remember(&d, "4. `echo \"label exit=$?\"`", Some(1));
+    assert!(r.contains(REFUSED), "{r}");
+    let r = remember(&d, "4. `froststack defrost f2`", Some(1));
+    assert!(r.contains("saved #2"), "{r}");
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+/// Two steps asked for at once and sent one by one: the second is for the
+/// version the first made.
+#[test]
+fn steps_hippo_asked_for_may_come_one_by_one() {
+    let d = folder("own-each");
+    let mut s = asked_to_go_on(&d);
+    let why = s.turn("and tell everybody", &["apiron unmute orchard-3", "apiron hail keepers"]);
+    assert!(why.contains("`apiron unmute orchard-3`") && why.contains("`apiron hail keepers`"), "{why}");
+    let r = remember(&d, "4. `apiron unmute STAND`", Some(1));
+    assert!(r.contains("saved #2"), "{r}");
+    let r = remember(&d, "5. `apiron hail GROUP`", Some(2));
+    assert!(r.contains("saved #3"), "{r}");
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+#[test]
+fn what_hippo_did_not_ask_for_is_still_refused() {
+    let d = folder("own-not");
+    asked_to_go_on(&d);
+    for text in [
+        // Another command, or the one asked for changed.
+        "4. `apiron erase STAND`",
+        "4. `apiron unmute STAND --force`",
+        "4. `apiron unmute elm`",
+        "4. `apiron unmute`",
+        "4. `apiron ACTION STAND`",
+        "4. `apiron unmute $(reboot)`",
+        "4. `evil/apiron unmute STAND`",
+        // More than the one asked for.
+        "4. `apiron unmute STAND && apiron erase STAND`",
+        "4. `apiron unmute STAND`, then `apiron erase STAND`",
+        "4. `apiron unmute STAND` and then apiron erase STAND --yes",
+        "4. `apiron unmute STAND`\n5. `apiron erase STAND`",
+        "4. wait a minute",
+    ] {
+        let r = remember(&d, text, Some(1));
+        assert!(r.contains(REFUSED), "{text}: {r}");
+    }
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+#[test]
+fn a_question_counts_for_its_playbook_and_its_session_only() {
+    // Asked about playbook #1, sent to another one the user taught.
+    let d = folder("own-other");
+    let s = asked_to_go_on(&d);
+    let other = "Playbook: Weigh the hives\nWhen: once a month\n1. `scaler start`\n2. `scaler read all`";
+    s.say("To weigh the hives, start the scaler and then read all");
+    let r = remember(&d, other, None);
+    assert!(r.contains("saved #2"), "{r}");
+    let r = remember(&d, "3. `apiron unmute STAND`", Some(2));
+    assert!(r.contains(REFUSED), "{r}");
+    std::fs::remove_dir_all(&d).unwrap();
+
+    // Asked in a session that is over.
+    let d = folder("own-earlier");
+    asked_to_go_on(&d);
+    let old = d.join("sessions/s1.json");
+    let mut st: Value = serde_json::from_str(&std::fs::read_to_string(&old).unwrap()).unwrap();
+    st["seen"] = json!(1);
+    std::fs::write(&old, st.to_string()).unwrap();
+    start(&d, "s2");
+    let mut s = Session { d: &d, id: "s2", calls: 0 };
+    s.turn("Fix the typo in the README", &["ls"]);
+    let r = remember(&d, "4. `apiron unmute STAND`", Some(1));
+    assert!(r.contains(REFUSED), "{r}");
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+/// The session's file says which commands were asked about, and Claude
+/// Code's transcript what they were: neither is enough alone.
+#[test]
+fn an_edited_session_file_lets_nothing_else_in() {
+    let d = folder("own-edited");
+    asked_to_go_on(&d);
+    let file = d.join("sessions/s1.json");
+    let was = std::fs::read_to_string(&file).unwrap();
+    assert!(!was.contains("unmute"), "no words of the commands: {was}");
+    let edit = |f: &dyn Fn(&mut Value)| {
+        let mut st: Value = serde_json::from_str(&was).unwrap();
+        f(&mut st);
+        std::fs::write(&file, st.to_string()).unwrap();
+    };
+    edit(&|st| st["asked_for"] = json!([]));
+    assert!(remember(&d, "4. `apiron unmute STAND`", Some(1)).contains(REFUSED));
+    edit(&|st| st["asked_for"] = json!([[1, ["apiron erase orchard-3", "0123456789abcdef"]]]));
+    assert!(remember(&d, "4. `apiron erase STAND`", Some(1)).contains(REFUSED));
+    assert!(remember(&d, "4. `apiron unmute STAND`", Some(1)).contains(REFUSED));
+    // From a version that did not write it.
+    edit(&|st| drop(st.as_object_mut().unwrap().remove("asked_for")));
+    assert!(remember(&d, "4. `apiron unmute STAND`", Some(1)).contains(REFUSED));
+    // The file is right, but nothing says any more what was run.
+    std::fs::write(&file, &was).unwrap();
+    std::fs::write(d.join("t-gone"), "").unwrap();
+    edit(&|st| st["transcript"] = json!(d.join("t-gone")));
+    assert!(remember(&d, "4. `apiron unmute STAND`", Some(1)).contains(REFUSED));
+    std::fs::write(&file, &was).unwrap();
+    assert!(remember(&d, "4. `apiron unmute STAND`", Some(1)).contains("saved #2"));
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
 #[test]
 fn a_session_file_holds_no_words_of_the_commands() {
     let d = folder("words");

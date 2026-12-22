@@ -245,7 +245,8 @@ so](how-it-works.md#playbooks) when it is shown.
 For this the hook reads the last 16 MB of Claude Code's own transcript at each
 stop, and so does `remember` for a playbook. hippo stores neither the
 transcript nor the full commands. The session's file has counts, the
-transcript's path, a fingerprint of each kind of command asked about, and up
+transcript's path, a fingerprint of each command asked about and of its kind
+(the first is how `remember` knows a step hippo asked for), and up
 to three sentences the user typed that sounded like teaching something (cut
 at 100 characters), which the nudge above quotes; they are removed once it was
 sent, or with the file. Other agents' transcripts are not read.

@@ -299,10 +299,21 @@ the procedure; the agent declined all 8.
 What the run says of hippo as it is: of 30 taught sessions 23 left a playbook,
 12 a whole one; 11 were cut short, 3 of them without saying so.
 
-Two faults stay open. hippo asks for a step and can then refuse it, because
-the user called it something else ("take them out of standby" for `wake`): it
-happened in 2 of 30 taught sessions. And stopping or restarting with the tool
-of the job is no step.
+In 2 of the 30 hippo asked for a step and then refused it, as nothing the user
+said had a word of it. One was a step (`unmute`, for "let its alarms
+through again"). That is fixed since: what hippo asked for in the session, for
+that playbook, is accepted, and nothing else. Replaying the hooks and saves
+of 1,312 recorded runs of the development and the taught scenarios (2,040
+saves) through both builds, 49 saves were refused before and 39 after; all 10
+that changed add what hippo had named, or repeat such a save, and none is newly refused.
+No agent was run with the fix. The other was `echo "label exit=$?"`, a line the
+agent had printed for itself. It is still refused; the fault is that hippo
+names such lines at all.
+
+Open: those lines, steps that hippo leaves out of its question because the
+text under the steps names them (`wake`, in 2 runs of `kiosk_update`, so the
+save with it is refused), and that stopping or restarting with the tool of the
+job is no step.
 
 ## What the dev pilots changed
 

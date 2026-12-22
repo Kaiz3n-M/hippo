@@ -664,6 +664,59 @@ pub fn after_known(steps: &[String], text: &str) -> Vec<String> {
     steps.iter().zip(saved(steps, text)).filter(|(_, h)| !h).map(|(s, _)| s.clone()).collect()
 }
 
+/// Whether `step`, a line of a playbook, has one of the commands `asked` and
+/// no other: word for word, but for a placeholder where a value was. What
+/// can't be told from a second command counts as one.
+pub fn only_asked(step: &str, asked: &[String]) -> bool {
+    static BLANK: OnceLock<Regex> = OnceLock::new();
+    static SHELL: OnceLock<Regex> = OnceLock::new();
+    static SPACED: OnceLock<Regex> = OnceLock::new();
+    let blank = BLANK.get_or_init(|| {
+        Regex::new(r"^(?:<[\w.-]+>|\{\{?[\w.-]+\}?\}|\$\w+|\$\{\w+\}|[A-Z][A-Z0-9_-]*)$")
+            .expect("a valid pattern")
+    });
+    // An option, a path, or what joins commands.
+    let shell = SHELL.get_or_init(|| Regex::new(r"(?:^|\s)--?\w|[|&$<>/\\=]").expect("a valid pattern"));
+    let spaced = SPACED.get_or_init(|| Regex::new(r"<[\w. -]+>").expect("a valid pattern"));
+    let step = spaced.replace_all(step.trim(), |c: &regex::Captures| c[0].replace(' ', "-"));
+    let bare = |w: &str| w.trim_matches(['"', '\'']).to_string();
+    let words = |c: &str| -> Vec<String> { c.split_whitespace().map(bare).collect() };
+    let is = |c: &str, ran: &str| -> bool {
+        let (c, ran) = (words(c), words(ran));
+        let (Some((p, args)), Some((q, was))) = (c.split_first(), ran.split_first()) else { return false };
+        // `bin/tool` and `./tool` are the tool of the project.
+        let same = p == q || Some(p.as_str()) == q.rsplit('/').next();
+        let value = |i: usize, w: &str, r: &str| {
+            // `--server=ns1`
+            let (w, r) = match (w.split_once('='), r.split_once('=')) {
+                (Some((a, w)), Some((b, r))) if a == b => (w, r),
+                (None, None) => (w, r),
+                _ => return false,
+            };
+            // What the tool is told to do is no value, nor is an option.
+            let verb = r.starts_with('-') || (i == 0 && plain(r));
+            // `--type TXT`: another such word may be another value.
+            let loud = !r.contains(|c: char| c.is_ascii_lowercase() || c.is_ascii_digit());
+            !verb && blank.is_match(w) && !(loud && w.starts_with(|c: char| c.is_ascii_uppercase()))
+        };
+        same && args.len() == was.len()
+            && args.iter().zip(was).enumerate().all(|(i, (w, r))| w == r || value(i, w, r))
+    };
+    let does = |c: &str| asked.iter().any(|a| is(c, a));
+    let parts: Vec<&str> = step.split('`').collect();
+    if parts.len() == 1 {
+        return does(&step);
+    }
+    // Not closed: what is a command and what isn't can't be told.
+    if parts.len().is_multiple_of(2) {
+        return false;
+    }
+    let (said, quoted): (Vec<_>, Vec<_>) = parts.iter().enumerate().partition(|(i, _)| i % 2 == 0);
+    quoted.iter().any(|(_, c)| does(c))
+        && quoted.iter().all(|(_, c)| does(c) || blank.is_match(c.trim()))
+        && !said.iter().any(|(_, t)| shell.is_match(&spaced.replace_all(t, "")))
+}
+
 /// A playbook without the text under its steps ("Check: …", "Reason: …").
 fn steps_of(text: &str) -> String {
     let lines: Vec<&str> = text.lines().collect();
@@ -1098,6 +1151,46 @@ mod tests {
             ["lbctl drain blue"]
         );
         assert!(past(&turns(&[("hi", &["other run a", "lbctl promote green"])]), book).is_empty());
+    }
+
+    #[test]
+    fn a_step_with_only_what_was_asked_for() {
+        let asked = ["bin/kioskctl wake museum", "dns set --type TXT --ttl=60 a.example", "./ship 2.4.0"]
+            .map(str::to_string);
+        for yes in [
+            "`bin/kioskctl wake museum`",
+            "`kioskctl wake SITE` (`SITE` is the place; they stay dark until then)",
+            "Only if all is well: `bin/kioskctl wake <site name>`",
+            "kioskctl wake {site}",
+            "`dns set --type TXT --ttl=60 ${NAME}`",
+            "`dns set --type TXT --ttl=TTL a.example`",
+            "`./ship VERSION`, then `kioskctl wake SITE`",
+        ] {
+            assert!(only_asked(yes, &asked), "{yes}");
+        }
+        for no in [
+            "",
+            "wake the museum",
+            "`SITE`",
+            "`kioskctl wake zoo`",
+            "`kioskctl VERB museum`",
+            "`other/kioskctl wake museum`",
+            "`kioskctl wake museum now`",
+            "`sudo kioskctl wake museum`",
+            "`kioskctl wake museum | sh`",
+            "`kioskctl wake $(reboot)`",
+            "`dns set --type CNAME --ttl=60 a.example`",
+            "`dns set --type TXT --ttl=5 a.example`",
+            "`dns set OPTION TXT --ttl=60 a.example`",
+            "`kioskctl wake SITE`, see `kioskctl sites`",
+            "`kioskctl wake SITE` and kioskctl erase --all",
+            "`kioskctl wake SITE` && reboot",
+            "`kioskctl wake SITE` and run bin/erase",
+            "`kioskctl wake SITE` then `reboot",
+        ] {
+            assert!(!only_asked(no, &asked), "{no}");
+        }
+        assert!(!only_asked("`kioskctl wake SITE`", &[]));
     }
 
     #[test]

@@ -505,9 +505,14 @@ impl Hippo {
         let mut notes = String::new();
         let o = if playbook::handles(&e, &ns, &a.text, key, a.replaces).map_err(err)? {
             let st = self.heard(&id);
-            let heard = st
-                .as_ref()
-                .map(|(s, t)| playbook::Heard { turns: t, replied: s.held.is_some_and(|h| s.typed > h) });
+            let asked = |book: i64| {
+                st.as_ref().map(|(s, t)| crate::session::asked_of(s, t, book)).unwrap_or_default()
+            };
+            let heard = st.as_ref().map(|(s, t)| playbook::Heard {
+                turns: t,
+                replied: s.held.is_some_and(|h| s.typed > h),
+                asked: &asked,
+            });
             let s = playbook::save(&mut e, &ns, &a.text, key, &tags, a.replaces, &expiry, heard.as_ref());
             if let (Err(x), Some(home)) = (&s, self.home.as_deref())
                 && x.is::<playbook::Held>()
@@ -515,6 +520,10 @@ impl Hippo {
                 crate::session::hold(home, &id, e.clock());
             }
             let s = s.map_err(bad)?;
+            if let Some(home) = self.home.as_deref().filter(|_| st.is_some()) {
+                let book = s.outcome.duplicate_of.unwrap_or(s.outcome.id);
+                crate::session::saved_playbook(home, &id, e.clock(), s.old, book, &s.asks);
+            }
             notes = s.note;
             s.outcome
         } else {
