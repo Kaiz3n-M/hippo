@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.12.0
+## Unreleased
 
 - **Safe beside another tool called `hippo`** (the npm package hippo-memory
   installs the same command; see
@@ -21,6 +21,22 @@
     with what to do.
   - The advice for sharing with a team names our two files instead of
     `git add .hippo`, which would also commit hippo-memory's database.
+- **Memories whose version has changed are marked.** "The site runs on React
+  18" is shown with `(may be outdated: react in web/package.json is now
+  19.1.0, was 18.2.0; check the file)` once the project moves on, in recall,
+  the hooks, `hippo tidy` and `hippo ui`. It reads manifests, version files,
+  Dockerfiles, compose, CI and Terraform; no model, and the memory is never
+  changed. On 20 public repositories, chosen and labelled after the code was
+  frozen: 172 of 302 changed versions marked (57%). About 95% of the warnings
+  were right; the wrong ones name another file (345 of 360 right by our
+  count, 344 by an independent reviewer's, 336 on the strictest reading).
+  None of 433 facts that stayed true was marked, but only 72 of them were
+  versions; over all commits there was one false mark in 1,604 checks. It was
+  the third blind test: the first two gave 42% and 49.4%. Two fixes came after
+  it: a file that holds two versions of one thing is now a disagreement, and
+  a mark names the file the memory speaks of, or says how many more there are.
+  Only memories saved from now on are checked. See
+  [Versions that change](docs/how-it-works.md#versions-that-change).
 
 ## 0.12.0
 
@@ -114,22 +130,6 @@
   the 6 runs our rule asked for: 67 of 96 passed with Haiku and 72 with
   Sonnet, against 68 without. See
   [tried, measured, not shipped](docs/how-it-works.md#tried-measured-not-shipped).
-- **Memories whose version has changed are marked.** "The site runs on React
-  18" is shown with `(may be outdated: react in web/package.json is now
-  19.1.0, was 18.2.0; check the file)` once the project moves on, in recall,
-  the hooks, `hippo tidy` and `hippo ui`. It reads manifests, version files,
-  Dockerfiles, compose, CI and Terraform; no model, and the memory is never
-  changed. On 20 public repositories, chosen and labelled after the code was
-  frozen: 172 of 302 changed versions marked (57%). About 95% of the warnings
-  were right; the wrong ones name another file (345 of 360 right by our
-  count, 344 by an independent reviewer's, 336 on the strictest reading).
-  None of 433 facts that stayed true was marked, but only 72 of them were
-  versions; over all commits there was one false mark in 1,604 checks. It was
-  the third blind test: the first two gave 42% and 49.4%. Two fixes came after
-  it: a file that holds two versions of one thing is now a disagreement, and
-  a mark names the file the memory speaks of, or says how many more there are.
-  Only memories saved from now on are checked. See
-  [Versions that change](docs/how-it-works.md#versions-that-change).
 
 **Known limits of playbooks** ([more](docs/how-it-works.md#known-limits)):
 
