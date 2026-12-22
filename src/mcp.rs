@@ -601,7 +601,7 @@ impl Hippo {
         if let Some(p) = playbook_by_id(&e, &nss, &a.query).map_err(err)? {
             return ok(p);
         }
-        if let Some(cfg) = self.llm.as_ref().filter(|c| c.uses(crate::model::Stage::Recall)) {
+        if let Some(cfg) = self.llm.as_ref().filter(|c| c.picks()) {
             // Model mode: on any failure, the CPU reply below.
             if let Some(r) = crate::model::recall::serve(&self.engine, e, cfg, &nss, &a.query, a.k, a.budget)
             {

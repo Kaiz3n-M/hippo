@@ -145,6 +145,17 @@ fn recall_uses_the_model_and_falls_back_to_cpu() {
     assert_eq!(s.call("recall", json!({"query":"what is the staging database password"})), cpu_none);
     s.stop();
 
+    // Stage `deep`: the same here, where a search has nothing to add; and
+    // the CPU replies when the model fails.
+    let deep = [("HIPPO_MODE", "model"), ("HIPPO_LLM_COMMAND", bin), ("HIPPO_LLM_STAGES", "deep")];
+    let mut s = Server::start(&dir, &deep);
+    assert_eq!(s.call("recall", json!({"query":"which port does the atlas api use"})), got);
+    s.stop();
+    let mut s = Server::start(&dir, &[&deep[..], &[("FAKE_FAIL", "1")]].concat());
+    assert_eq!(s.call("recall", json!({"query":"which port does the atlas api use"})), cpu);
+    assert_eq!(s.call("recall", json!({"query":"what is the staging database password"})), cpu_none);
+    s.stop();
+
     // The daily cap: no call past it, and the CPU reply.
     let capped = [("HIPPO_MODE", "model"), ("HIPPO_LLM_COMMAND", bin), ("HIPPO_LLM_MAX_CALLS", "0")];
     let before = std::fs::read_to_string(dir.join("calls.log")).unwrap().lines().count();
@@ -157,7 +168,7 @@ fn recall_uses_the_model_and_falls_back_to_cpu() {
     let stats = String::from_utf8(hippo(&dir, &["stats"], &[], "").stdout).unwrap();
     let n = std::fs::read_to_string(dir.join("calls.log")).unwrap().lines().count();
     assert!(stats.contains(&format!("model calls in all: {n} calls")), "{stats}");
-    assert!(stats.contains("  recall: "), "{stats}");
+    assert!(stats.contains("  recall: ") && stats.contains("  deep: "), "{stats}");
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -226,5 +237,65 @@ fn a_local_model_is_not_reached_through_a_proxy() {
     s.stop();
     assert!(proxy.accept().is_err(), "the proxy was called");
     assert!(model.accept().is_ok(), "the model was not called");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Both stages where the model picks: it reads the cues, masked; the agent
+/// does not see them; and a playbook comes whole, with its marks.
+#[test]
+fn cues_and_playbooks_in_the_stages_where_the_model_picks() {
+    let dir = std::env::temp_dir().join(format!("hippo-model-cues-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let bin = fake_claude(&dir);
+    let script = std::fs::read_to_string(&bin).unwrap();
+    // What it is sent, kept.
+    let script = script.replacen("$(grep", "$(tee -a \"$(dirname \"$0\")/sent.log\" | grep", 1);
+    assert!(script.contains("sent.log"), "{script}");
+    std::fs::write(&bin, script).unwrap();
+    let bin = bin.to_str().unwrap();
+    let mut s = Server::start(&dir, &[]);
+    s.call(
+        "remember",
+        json!({"text":"The atlas API listens on 8080","cues":["where do I reach the map service", "zebra door"]}),
+    );
+    let saved = s.call(
+        "remember",
+        json!({"text":"Playbook: release atlas\nWhen: ship or publish the atlas API\n1. `atlasctl build`\n\
+            2. `atlasctl publish`\nCheck: `atlasctl status`"}),
+    );
+    assert!(saved.starts_with("saved #2"), "{saved}");
+    s.stop();
+    let token = format!("ghp_{}", "aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xYz2A4");
+    let db = rusqlite::Connection::open(dir.join("t.db")).unwrap();
+    // As no version stores them: a cue with a secret, a run that went on.
+    db.execute_batch(&format!(
+        "UPDATE memories SET cues = cues || char(10) || 'token {token}', text = text WHERE id = 1;
+         CREATE TABLE IF NOT EXISTS playbook_went_on (id INTEGER PRIMARY KEY, steps TEXT NOT NULL,
+             sure INTEGER NOT NULL DEFAULT 1);
+         INSERT INTO playbook_went_on VALUES (2, 'atlasctl announce', 1);"
+    ))
+    .unwrap();
+    for stage in ["recall", "deep"] {
+        let _ = std::fs::remove_file(dir.join("sent.log"));
+        let env = [("HIPPO_MODE", "model"), ("HIPPO_LLM_COMMAND", bin), ("HIPPO_LLM_STAGES", stage)];
+        let mut s = Server::start(&dir, &env);
+        let got = s.call("recall", json!({"query":"where do I reach the map service of atlas"}));
+        assert!(got.contains("#1 The atlas API listens on 8080"), "{stage}: {got}");
+        assert!(!got.contains("zebra") && !got.contains("map service"), "{stage}: {got}");
+        let sent = std::fs::read_to_string(dir.join("sent.log")).unwrap();
+        assert!(
+            sent.contains("not something it says: where do I reach the map service. zebra door"),
+            "{sent}"
+        );
+        assert!(sent.contains("token [redacted]") && !sent.contains(&token[4..14]), "{stage}: {sent}");
+        let got = s.call("recall", json!({"query":"release atlas"}));
+        for part in
+            ["1. `atlasctl build`", "2. `atlasctl publish`", "atlasctl status", "INCOMPLETE", "announce"]
+        {
+            assert!(got.contains(part), "{stage}: no {part} in {got}");
+        }
+        s.stop();
+    }
     let _ = std::fs::remove_dir_all(dir);
 }

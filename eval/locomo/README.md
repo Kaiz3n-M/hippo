@@ -25,3 +25,12 @@ cargo run --release -- bench locomo.json
   k). The paper's Table 3 doesn't say which reading its R@k uses.
 
 Results: see [docs/benchmarks.md](../../docs/benchmarks.md#locomo).
+
+## QA accuracy
+
+`qa_data.py` writes LoCoMo's questions in the shape `eval/qa/run_qa.py`
+reads, so its reader and judge run on them unchanged (used for
+[deep recall](../../docs/benchmarks.md#deep-recall)). The test sample there:
+conversations 44, 47, 48, 49 and 50, the first 100 multi-hop and 40 each of
+temporal, open-domain and single-hop questions by the SHA-1 of
+`deep:<question id>`; development used the other five conversations.

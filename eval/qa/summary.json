@@ -980,5 +980,40 @@
     "unanswerable, answered anyway": 3
    }
   }
+ },
+ "deep_recall": {
+  "note": "model mode, stage deep against stage recall, after 0.11.1; claude-haiku-5-5 picks; test samples run once",
+  "locomo_test": {
+   "n": 220,
+   "every_evidence": {
+    "recall": 111,
+    "deep": 139,
+    "deep_rounds_3": 143
+   },
+   "qa_correct": {
+    "recall": 139,
+    "deep": 151
+   },
+   "context_tokens": {
+    "recall": 230,
+    "deep": 315
+   }
+  },
+  "longmemeval_s_test": {
+   "n": 99,
+   "n_with_evidence": 93,
+   "every_evidence": {
+    "recall": 81,
+    "deep": 82
+   },
+   "qa_correct": {
+    "recall": 87,
+    "deep": 86
+   },
+   "context_tokens": {
+    "recall": 414,
+    "deep": 379
+   }
+  }
  }
 }

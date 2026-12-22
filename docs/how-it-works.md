@@ -1158,7 +1158,15 @@ CPU mode.
   replaces the reranker's order. The reply is `no memory` when the model
   picks nothing, or when the CPU threshold would say `no memory` and the
   model says its pick is not enough to answer or only tailors a general
-  question. `consolidate`: at write time and off
+  question. `deep`: the same tool with more searching. The model's first
+  reply also names what may be missing, as up to 3 search queries (the date
+  of an event, more items of a list, the other half of a comparison). hippo
+  runs them through the same CPU pipeline, and the model picks once more,
+  among its first pick and up to 10 new memories per query. It does so for
+  every question, not only when the model finds its pick insufficient: it
+  rarely does (see [benchmarks](benchmarks.md#deep-recall)). `HIPPO_LLM_ROUNDS`
+  bounds the calls (2 by default), and a reply without `k` may hold 20
+  memories instead of 10, in the same token budget. `consolidate`: at write time and off
   the hot path, `hippo consolidate` (which the Stop hook starts in the
   background) reads long memories and saves the atomic facts they hold as
   separate memories, with a key when a fact can change, so that a newer
@@ -1170,8 +1178,16 @@ CPU mode.
 - **Fail closed.** Any error, timeout, malformed reply or exhausted daily
   cap gives the CPU reply, exactly as in CPU mode. Hooks and saving never
   wait for the model: consolidation runs in a detached process.
+- **Cues and playbooks.** In `recall` and `deep` the model reads a
+  candidate's cues as the CPU reranker does (not for a question that asks for
+  an attribute), marked as words it may be asked for by and not something it
+  says. The agent sees only the memory. The model never chooses
+  [playbooks](#playbooks): the CPU rule adds them to its reply, whole and with
+  their marks, as in CPU mode. Neither has been measured with a real model:
+  the benchmarks of model mode have no cues and no playbooks.
 - **What leaves the machine.** With a cloud provider, the question and the
-  text of the candidate memories (for `recall`) or of the memories being
+  text of the candidate memories, with their [cues](#cues) (for `recall` and
+  `deep`), or of the memories being
   consolidated go to that provider. Secrets are redacted first (the same
   rules as [`remember`](#security-and-privacy)), but the rest of the memory
   text is sent. `consolidate` also sends up to 60 facts it derived earlier,
@@ -1596,6 +1612,16 @@ LongMemEval_S QA pilot (see [benchmarks](benchmarks.md#model-mode)):
   from what the user likes. The shipped rule listens to it only where the
   CPU threshold is silent too, which none of those 6 is (see
   [benchmarks](benchmarks.md#model-mode)).
+- **60 candidates in one call instead of 30** (measured while building stage
+  `deep`, on 120 LoCoMo development questions): every evidence turn in the
+  reply for 60 questions instead of 59, for 1.5 times the cost.
+- **A second round of searches only when the model says its pick is not
+  enough**: 63 of the same 120, against 75 when it always searches: it called
+  51 of the 63 incomplete picks enough.
+- **Up to 20 new memories per search in `deep` instead of 10**: 73 against 75.
+- **A stronger model for the same single call** (Claude Sonnet 5.6): 58
+  against Haiku's 59, at 17 times the price; on 30 of the questions Opus 5.6,
+  Sonnet and Haiku each find 17. It stays a setting (`HIPPO_LLM_MODEL`).
 - **`consolidate` on by default**: on all user turns of the 50 haystacks
   (1,091 calls, 10,551 facts, $1.78) CPU `recall` without `k` went from 60%
   to 66% and the model's `recall` from 94% to 96%, within the noise of one

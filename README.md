@@ -346,6 +346,13 @@ answerable questions (CPU: 70–95%) and is silent on more near misses and
 on at least as many off-topic questions (95 of 96, against 94). See
 [Model mode](docs/benchmarks.md#model-mode).
 
+For answers spread over several memories, `HIPPO_LLM_STAGES=deep` lets the
+model ask for more searches and pick again, at twice the calls and about
+9 s a recall instead of 4. On LoCoMo it put every piece of evidence in the
+reply for 63% of questions instead of 50%, and QA accuracy went from 63% to
+69% (220 questions, half of them multi-hop); on LongMemEval_S it changed
+nothing beyond noise. See [Deep recall](docs/benchmarks.md#deep-recall).
+
 The costs are real. With `claude-cli`, each `recall` takes about 4 seconds
 instead of tens of milliseconds, and the memory text (with secrets redacted)
 goes to the provider. The prompt hook stays on the CPU unless you opt in.

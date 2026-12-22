@@ -54,6 +54,17 @@
   first open, and older versions ignore it. See
   [how it works](docs/how-it-works.md#cues) and
   [benchmarks](docs/benchmarks.md#cues).
+- **Model mode, new opt-in stage `deep`** (`HIPPO_LLM_STAGES=deep`). The
+  model also names what its 30 candidates may be missing, hippo searches for
+  it on the CPU, and the model picks again. For answers spread over several
+  memories: on 220 LoCoMo questions the reply held every piece of evidence for
+  63% instead of 50%, and QA accuracy went from 63.2% to 68.6%; on 99
+  LongMemEval_S questions it made no difference (87 and 86 right). Twice the
+  calls and the cost of stage `recall`, and about 9 s instead of 4.
+  `HIPPO_LLM_ROUNDS` (2) bounds the calls; any failure gives the CPU reply.
+  Both stages read a memory's cues, with secrets masked, as the CPU reranker
+  does; none of these figures had cues or playbooks in the store. CPU mode is
+  unchanged.
 - **The team file holds a playbook's line breaks in a field of their own**
   (`form`), so a teammate's hippo 0.11, which writes every text on one line,
   leaves them alone. See

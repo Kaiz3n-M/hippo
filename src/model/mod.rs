@@ -54,6 +54,9 @@ pub enum ProviderKind {
 pub enum Stage {
     /// The MCP `recall` tool: the model picks which candidates answer.
     Recall,
+    /// The MCP `recall` tool too: the model may also name what is missing;
+    /// hippo searches for it and the model picks once more.
+    Deep,
     /// `hippo consolidate`: atomic facts from long memories, off the hot path.
     Consolidate,
     /// The prompt hook: the model drops injected memories that do not
@@ -65,6 +68,7 @@ impl Stage {
     pub fn name(self) -> &'static str {
         match self {
             Stage::Recall => "recall",
+            Stage::Deep => "deep",
             Stage::Consolidate => "consolidate",
             Stage::Prompt => "prompt",
         }
@@ -73,9 +77,10 @@ impl Stage {
     fn parse(s: &str) -> Result<Self> {
         Ok(match s.trim().to_ascii_lowercase().as_str() {
             "recall" => Stage::Recall,
+            "deep" => Stage::Deep,
             "consolidate" => Stage::Consolidate,
             "prompt" | "hook" => Stage::Prompt,
-            x => bail!("unknown model stage {x:?} (recall, consolidate, prompt)"),
+            x => bail!("unknown model stage {x:?} (recall, deep, consolidate, prompt)"),
         })
     }
 }
@@ -104,10 +109,15 @@ pub struct Args {
     /// claude-haiku-5-5 for anthropic; required for ollama and openai-compatible).
     #[arg(id = "llm_model", long = "llm-model", env = "HIPPO_LLM_MODEL", global = true)]
     pub model: Option<String>,
-    /// Comma-separated stages that use the model: recall, consolidate, prompt.
+    /// Comma-separated stages that use the model: recall, deep, consolidate, prompt.
     #[arg(long = "llm-stages", env = "HIPPO_LLM_STAGES", default_value = DEFAULT_STAGES, global = true)]
     pub stages: String,
-    /// Timeout of one model call, in milliseconds (recall and consolidate).
+    /// Most model calls for one `recall` in stage deep: between two of them hippo
+    /// searches for what the model says is missing.
+    #[arg(long = "llm-rounds", env = "HIPPO_LLM_ROUNDS", default_value_t = 2,
+        value_parser = clap::value_parser!(u32).range(1..=5), global = true)]
+    pub rounds: u32,
+    /// Timeout of one model call, in milliseconds (recall, deep and consolidate).
     #[arg(long = "llm-timeout-ms", env = "HIPPO_LLM_TIMEOUT_MS", default_value_t = 20_000, global = true)]
     pub timeout_ms: u64,
     /// Timeout of the prompt hook's model call, in milliseconds; past it the hook answers as in CPU mode.
@@ -138,6 +148,8 @@ pub struct Config {
     provider: Arc<dyn Provider>,
     stages: Vec<Stage>,
     timeout: Duration,
+    /// Most calls for one `recall` in stage `deep`.
+    rounds: u32,
     hook_timeout: Duration,
     max_calls: u32,
     /// Where usage is logged (`usage.rs`); None logs nothing.
@@ -198,6 +210,7 @@ impl Args {
             provider,
             stages,
             timeout: Duration::from_millis(self.timeout_ms.max(1)),
+            rounds: self.rounds.max(1),
             hook_timeout: Duration::from_millis(self.hook_timeout_ms.max(1)),
             max_calls: self.max_calls,
             home: Some(home.to_path_buf()),
@@ -214,6 +227,7 @@ impl Config {
             provider,
             stages: stages.to_vec(),
             timeout: Duration::from_secs(20),
+            rounds: 2,
             hook_timeout: Duration::from_millis(1500),
             max_calls: 200,
             home,
@@ -225,6 +239,11 @@ impl Config {
     pub fn with_max_calls(mut self, n: u32) -> Self {
         self.max_calls = n;
         self
+    }
+
+    /// Whether the model picks `recall`'s memories (stage `recall` or `deep`).
+    pub fn picks(&self) -> bool {
+        self.uses(Stage::Recall) || self.uses(Stage::Deep)
     }
 
     pub fn uses(&self, s: Stage) -> bool {
@@ -241,6 +260,12 @@ impl Config {
     /// it leaves the process; the call is refused past the daily cap; every
     /// call is logged. The reply is text to parse as data, never to follow.
     pub fn call(&self, stage: Stage, system: &str, prompt: &str) -> Result<Reply> {
+        let timeout = if stage == Stage::Prompt { self.hook_timeout } else { self.timeout };
+        self.call_within(stage, system, prompt, timeout)
+    }
+
+    /// `call` with its own timeout (what is left of a stage's total).
+    pub fn call_within(&self, stage: Stage, system: &str, prompt: &str, timeout: Duration) -> Result<Reply> {
         if !self.uses(stage) {
             bail!("model stage {} is off", stage.name());
         }
@@ -253,7 +278,6 @@ impl Config {
             return Ok(r);
         }
         usage::reserve(self.home.as_deref(), self.max_calls)?;
-        let timeout = if stage == Stage::Prompt { self.hook_timeout } else { self.timeout };
         let t = Instant::now();
         let r = self.provider.complete(system, &prompt, timeout);
         let secs = t.elapsed().as_secs_f64();
@@ -377,6 +401,7 @@ pub mod tests {
         let t = T::try_parse_from(["t", "--mode", "model", "--llm-stages", "recall,consolidate"]).unwrap();
         let c = t.a.config(&home).unwrap().unwrap();
         assert!(c.uses(Stage::Recall) && c.uses(Stage::Consolidate) && !c.uses(Stage::Prompt));
+        assert!(c.picks() && !c.uses(Stage::Deep));
         assert!(
             T::try_parse_from(["t", "--mode", "model", "--llm-stages", "everything"])
                 .unwrap()

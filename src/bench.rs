@@ -527,8 +527,8 @@ pub fn run(
     dump_to: Option<&str>,
     llm: Option<crate::model::Config>,
 ) -> Result<()> {
-    // Model mode (stage `recall`) is measured beside the CPU numbers.
-    let llm = llm.filter(|c| c.uses(crate::model::Stage::Recall));
+    // Model mode (stage `recall` or `deep`) is measured beside the CPU numbers.
+    let llm = llm.filter(|c| c.picks());
     let mut data: Dataset =
         serde_json::from_str(&std::fs::read_to_string(path).with_context(|| format!("reading {path}"))?)?;
 
@@ -820,7 +820,7 @@ fn model_delivered(
         pending.push(recall::prepare(engine, &scope(&q.namespace), &q.q, None, None)?);
     }
     let t = Instant::now();
-    let choices = recall::ask_all(cfg, &pending, recall::jobs());
+    let choices = recall::ask_all(cfg, engine, &mut pending, recall::jobs());
     let wall = t.elapsed().as_secs_f64();
     let (mut delivered, mut answerable, mut n_hits, mut failed) = (0u32, 0u32, 0usize, 0u32);
     let mut by_kind: Vec<(String, [u32; 3])> = Vec::new();
@@ -1216,7 +1216,7 @@ fn dump(
     // memories are not enough (`_strict`).
     if let Some(cfg) = llm {
         let prefix = "model";
-        let choices = crate::model::recall::ask_all(cfg, &pending, crate::model::recall::jobs());
+        let choices = crate::model::recall::ask_all(cfg, engine, &mut pending, crate::model::recall::jobs());
         for ((row, p), c) in rows.iter_mut().zip(pending.iter_mut()).zip(choices) {
             let c = match c {
                 Ok(c) => c,
@@ -1226,7 +1226,12 @@ fn dump(
                     continue;
                 }
             };
+            // The model's whole pick, and stage `deep`'s searches.
+            let names =
+                |v: &[i64]| -> Vec<&str> { v.iter().filter_map(|i| by_engine_id.get(i).copied()).collect() };
             row.insert(format!("{prefix}_secs"), c.secs.into());
+            row.insert(format!("{prefix}_queries"), c.queries.clone().into());
+            row.insert(format!("{prefix}_picked"), names(&c.ids).into());
             row.insert(format!("{prefix}_answerable"), c.answerable.into());
             row.insert(format!("{prefix}_direct"), c.direct.into());
             row.insert(format!("{prefix}_cpu_silent"), p.cpu_silent.into());

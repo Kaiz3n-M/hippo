@@ -24,6 +24,7 @@ with identical results.
 - [Coding-agent outcomes](#coding-agent-outcomes)
 - [Doing multi-step work again](#doing-multi-step-work-again)
 - [Model mode](#model-mode)
+  - [Deep recall](#deep-recall)
 - [Other rerankers](#other-rerankers)
 - [Cues](#cues)
 - [Latency](#latency)
@@ -1308,6 +1309,115 @@ through `claude -p` on our datasets (3.8 s at the median on the pilot, on a
 heavily loaded machine); most of it is the CLI starting. The CPU part reads
 60 candidates with the reranker instead of 20. One call per `recall`, none
 per hook unless `prompt` is on.
+
+### Deep recall
+
+Stage `deep` (`HIPPO_LLM_STAGES=deep`): the model also names what may be
+missing, hippo searches for it, and the model picks once more (see
+[how it works](how-it-works.md#model-mode-opt-in)). Measured after 0.11.1
+against stage `recall`, both with Claude Haiku 5.5 through `claude -p`; same
+reader (Haiku 5.5) and judge (Sonnet 5.5) as above.
+
+**Where the errors were.** The 61 wrong answers of the 500-question
+LongMemEval_S run above, against the 30 candidates the model reads (the
+candidates come from today's code, the picks from the recorded run):
+
+| | wrong answers |
+|---|---:|
+| every evidence turn was in the reply: the reader's error | 34 |
+| some evidence turn was not among the 30 candidates | 22 |
+| all among the 30, not all picked or shown | 3 |
+| unanswerable question, answered | 2 |
+
+So better retrieval could fix at most 25 of 500 answers here (5 points),
+and likely fewer: 35 other questions also lacked an evidence turn and were
+answered right. 60 candidates would hold every evidence turn for 8 of the 22.
+On LoCoMo retrieval is the limit: for its 282 multi-hop questions the best 30
+candidates hold every evidence turn for 37%, the best 60 for 40% and the best
+200 for 42%. More candidates for the same query do not help there; another
+query might. So `deep` was developed on LoCoMo and checked on both.
+
+**Development** (120 questions from 5 of LoCoMo's 10 conversations: 60
+multi-hop, 20 each of temporal, open-domain and single-hop). "Every
+evidence" is the share of questions whose reply holds every evidence turn:
+
+| | calls | every evidence |
+|---|---:|---:|
+| stage `recall`: 30 candidates | 1 | 59 of 120 |
+| 60 candidates in one call (one call timed out: CPU reply) | 1 | 60 |
+| 30 candidates, Claude Sonnet 5.6 | 1 | 58 |
+| a second round only when the model says its pick is not enough | 1 or 2 | 63 |
+| a second round whenever the model names searches (it always did) | 2 | 75 |
+| the same, up to 20 new memories per search instead of 10 (one recall timed out) | 2 | 73 |
+| **the same with 10, a reply of up to 20 memories instead of 10: `deep`** | 2 | **78** |
+| `deep` with `HIPPO_LLM_ROUNDS=3` | 3 | 83 |
+
+The model called its first pick enough for 51 of the 63 questions where
+evidence was still missing, which is why "only when not enough" gains little.
+On 51 LongMemEval_S development questions `deep` changed nothing: every
+evidence turn for 44 of 48 either way.
+
+**Test**, run once, with the rule written down first: ship if every-evidence
+on LoCoMo rises by at least 5 points (p < 0.05), QA accuracy there rises,
+LongMemEval_S loses at most 2 questions, our held-out sets lose at most 2
+answers and 2 silences, and at most 2% of recalls fall back to the CPU.
+
+| | n | `recall` | `deep` | gained / lost |
+|---|---:|---:|---:|---:|
+| LoCoMo, the other 5 conversations: every evidence | 220 | 50.5% | **63.2%** | 29 / 1 |
+| LoCoMo, `HIPPO_LLM_ROUNDS=3`: every evidence | 220 | 50.5% | 65.0% | 34 / 2 |
+| LoCoMo: QA accuracy | 220 | 63.2% | **68.6%** | 19 / 7 |
+| of which multi-hop | 100 | 56 | 64 | |
+| of which temporal, open-domain, single-hop | 40 each | 30, 21, 32 | 32, 22, 33 | |
+| LongMemEval_S, unused questions: every evidence | 93 | 81 | 82 | |
+| LongMemEval_S: QA accuracy | 99 | 87.9% | 86.9% | 4 / 5 |
+
+(Sign tests: p < 0.001 for evidence, p = 0.03 for QA on LoCoMo; the
+LongMemEval_S difference is noise.) LoCoMo's sample holds more multi-hop
+questions than the whole set (100 of 220, against 282 of 1,536), so the gain
+on all of LoCoMo would be smaller. Replies grew from ~230 to ~315 tokens on
+LoCoMo and shrank from ~415 to ~380 on LongMemEval_S. LongMemEval_S did not
+gain, as the table of errors predicts: `deep` showed more evidence for 8 of
+the 99 questions and less for 6, where the second pick left out something the
+first had.
+
+Our held-out sets (`hippo bench --mode model --llm-stages deep`):
+
+| | `recall` | `deep` |
+|---|---:|---:|
+| `eval/heldout_dataset.json`: answers delivered | 130 of 135 | 132 |
+| off-topic questions silent | 35 of 35 | 35 |
+| near misses silent | 30 of 35 | 33 |
+| `eval/fresh/test.json`: answers delivered | 39 of 39 | 39 |
+| off-topic, near misses silent | 6 of 6, 15 of 21 | 6, 15 |
+
+Every condition held, so `deep` ships as an opt-in stage; the default stage
+stays `recall`.
+
+**Latency and cost.** A `deep` recall took 8.7 s at the median and 11.7 s at
+the 95th percentile on LoCoMo (stage `recall`: 3.4 and 5.0 s), 9.6 and 15.3 s
+on LongMemEval_S (3.5 and 5.4 s), on a busy machine; none of the 319 fell
+back to the CPU at the default 20 s timeout. It costs twice as much: $0.0018 a recall against $0.0009 with
+short memories (LoCoMo), $0.0045 against $0.0023 with long ones
+(LongMemEval_S), at list price.
+
+**Stronger models** (LoCoMo development questions, stage as named; `deep`
+here with replies of up to 10 memories):
+
+| | n | Haiku 5.5 | Sonnet 5.6 | Opus 5.6 |
+|---|---:|---:|---:|---:|
+| `recall`: every evidence | 120 | 59 | 58 | – |
+| `recall`: every evidence | 30 | 17 | 17 | 17 |
+| `deep`: every evidence | 30 | 21 | 23 | not run |
+| cost per call | | $0.0009 | $0.015 | $0.027 |
+| `recall`: seconds at the median (30 questions) | | 4.2 | 3.9 | 2.5 |
+
+With one call the three find the same evidence: what is not among the 30
+candidates no model can pick. In `deep`, Sonnet's 2 questions more out of 30
+are within noise, for 17 times the price. `deep` with Opus and QA accuracy with
+either were not measured, to keep to this study's budget ($10.32 for every
+run above, reader and judge included).
+Haiku stays the default.
 
 ## Other rerankers
 
