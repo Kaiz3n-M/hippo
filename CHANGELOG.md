@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.3
 
 - **Fixed: the installer could fail with a 403.** It asked GitHub's API for
   the latest version, which allows 60 requests an hour per IP address, so an
