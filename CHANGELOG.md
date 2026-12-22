@@ -7,22 +7,21 @@
   line, numbered steps with the exact commands, and optionally `Check:` and
   `Not when:`. A vague one (no usable `When:`, no exact command, one step) is
   refused with the reason. Recall searches the name and the `When:` line only
-  and returns every step in order, or one line saying how to get them; never
-  a cut procedure. `replaces` with "3. <new step>" changes that step and
-  keeps the others and the history; a step whose file or script is gone is
-  marked. The prompt hook adds a playbook that clearly fits, the session
-  brief names the stored ones. On 172 held-out questions
-  written without sight of the rules: asked for in the playbook's own words,
+  and returns every stored step in order, or one line saying how to get
+  them. `replaces` with "3. <new step>" changes that step and keeps the others
+  and the history; a step whose file or script is gone is marked. The prompt
+  hook adds a playbook that clearly fits, the session brief names the stored
+  ones. On 172 held-out questions written without sight of the rules: asked for in the playbook's own words,
   24 of 24 came back whole; asked for with no word of its name, 8 of 48 whole
   and 10 named, 27 found nothing. With the cues agents now add (below), on a
   repeat of the same questions: 14 whole, 15 named, 16 nothing. Of 30 requests
   for another, similar procedure 4 bring a whole playbook that does not belong
-  (2 without cues), and 2 of 30 fact questions do. Replies to fact questions keep the same memories as before. The
-  tool descriptions grow by about 90 tokens. In 12 held-out coding-agent
+  (2 without cues), and 2 of 30 fact questions do. Replies to fact questions
+  keep the same memories as before. The tool descriptions grow by about 90 tokens. In 12 held-out coding-agent
   scenarios the agent repeated a multi-step procedure in 16 of 24 runs instead
   of 1, all in two scenarios of three, with no more failed controls
-  ([results](docs/benchmarks.md#doing-multi-step-work-again), measured before
-  cues were added). See
+  ([results](docs/benchmarks.md#doing-multi-step-work-again), measured on an
+  earlier build, before cues). See the limits below and
   [Playbooks](docs/how-it-works.md#playbooks).
 - **Procedures you teach step by step get saved (Claude Code).** When you walk
   the agent through ordered steps over one or more turns, with any
@@ -75,6 +74,27 @@
   (`form`), so a teammate's hippo 0.11, which writes every text on one line,
   leaves them alone. See
   [the file](docs/cli.md#sharing-with-a-team).
+- Measured and not shipped: a model-mode stage that reads a finished session
+  and saves what the agent forgot. It saved the right things (20 of 21 on
+  held-out synthetic sessions), but agents repeated work no better, or not by
+  the 6 runs our rule asked for: 67 of 96 passed with Haiku and 72 with
+  Sonnet, against 68 without. See
+  [tried, measured, not shipped](docs/how-it-works.md#tried-measured-not-shipped).
+
+**Known limits of playbooks** ([more](docs/how-it-works.md#known-limits)):
+
+- **A playbook can still be cut short and not say so**, when hippo can't tell
+  that the later steps belong to it.
+- **Often nothing is stored.** In a fresh test of 64 sessions in which a user
+  taught a procedure, 32 stored none: in 19 hippo never asked, in 13 it asked
+  and the agent did not save.
+- **One held-out scenario failed every time**: rotating a certificate, 0 of 8.
+  The agent stops where a check the user asked for can't be run.
+- **The test is small**: 12 held-out scenarios written by us, three of a kind,
+  one small model, run once on an earlier build. Some of them had been
+  [seen](docs/benchmarks.md#doing-multi-step-work-again) by people or agents
+  working on hippo, before or since. On the 12 development scenarios the later
+  builds passed 62 to 66 of 96 runs, hippo 0.11.0 49.
 
 ## 0.11.3
 

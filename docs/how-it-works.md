@@ -235,7 +235,7 @@ itself.
   ("offboard a developer" finds the playbook for onboarding one, since
   everything else matches). Otherwise, or when it would go over a `budget`
   you set, one line: `#12 Playbook: release the CLI (3 steps, not shown;
-  recall "#12" returns them all)`. It is never cut.
+  recall "#12" returns them all)`. What is stored is never cut.
 - **The prompt hook** adds only a playbook that would be shown whole, once
   per session (then a pointer, until a compaction). As for notes, one that
   reads as a dangerous instruction is [never injected](#security-and-privacy);
@@ -375,6 +375,27 @@ A playbook in the held-out set takes 156 tokens to show (median; 225 at
 most), the brief's line about 100, and the tool descriptions grew from 4,008 to
 4,385 characters (about 90 tokens). The question at stop is about 240
 tokens for six steps, and about 150 to add one.
+
+### Known limits
+
+- **A playbook can be cut short and not say so.** hippo marks it when it sees
+  that the session went on with steps the playbook lacks, and it misses some:
+  when the agent mixed in a step of its own, the playbook counts as nobody's
+  and gets no mark (2 of 3 runs of `check_site` that stopped early). Read a playbook you are going to rely on: `recall "#12"`, or
+  `hippo ui`.
+- **Often nothing is stored.** In a fresh test of 64 sessions that taught a
+  procedure (two builds, 32 each), 32 stored none. In 19 hippo never asked,
+  since words such as "switch its route off" name too few of the commands; in
+  13 it asked and the agent didn't save
+  ([why](../eval/procedural/README.md#why-the-last-steps-get-lost)). Asking
+  the agent to save the playbook avoids both.
+- **A check that can't be run stops the agent.** In the held-out
+  `cert_rotation` the user had asked to see a server use the new certificate,
+  the agent couldn't reach it, and left the rest undone in 8 of 8 runs. One
+  change was tried and did not help.
+- **The evidence is small.** [Held-out scenarios](benchmarks.md#doing-multi-step-work-again):
+  12, three of a kind, written by us, with one small model, run once on an
+  earlier build, and some of them seen by those working on hippo.
 
 Left out after measuring on the development set:
 - **Searching the steps too.** 15 of 28 ordinary tasks ("run the tests")

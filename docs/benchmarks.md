@@ -1115,9 +1115,16 @@ price, `eval/procedural/summary-heldout-playbooks.json`):
   noise, so only the procedures row and the total show an improvement.
 - **Not entirely blind.** The text of the three held-out controls was seen by
   accident before the run by whoever directed the work, not by the author of
-  the feature; nothing was changed because of it.
-- **The build** is the one with playbooks and without [cues](#cues), which were
-  added afterwards. The held-out scenarios were not run again.
+  the feature; nothing was changed because of it. After the run, two more
+  (`app_release` and `cert_rotation`) were seen by the agent that built the
+  [reflect stage](../eval/reflect/README.md), which was not shipped. The set
+  is spent: a later change needs new scenarios.
+- **An earlier build.** The figures are of the build with playbooks and without
+  [cues](#cues), the marks on unfinished playbooks and what came later. The
+  held-out scenarios were not run again. On the 12 development scenarios the
+  builds since passed 62, 63, 65 and 66 of 96 runs, the one before them 65,
+  and 0.11.0 49: a range, not a trend
+  ([by category](../eval/procedural/README.md#cut-playbooks)).
 
 Details and how to run it: [`eval/procedural`](../eval/procedural/README.md).
 

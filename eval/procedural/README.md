@@ -138,6 +138,8 @@ list price):
   the playbooks build, looking for a file the tool said it wrote, listed the
   runner's folder and saw folder sizes and dates, no record of any run. It
   passed; without it that cell is 6 of 7.
+- After the run, the agent that built the stage in `eval/reflect` (not shipped)
+  saw two more, `app_release` and `cert_rotation`.
 - These scenarios are no longer unseen. A later change needs new ones.
 
 ## Checks that can't be run

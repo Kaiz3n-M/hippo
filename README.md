@@ -123,8 +123,9 @@ models that score text and never generate any: a static embedding model and a
 - *Procedures are kept whole.* When you walk the agent through a release or a
   migration, over one turn or several, hippo asks it (Claude Code) to save a
   playbook: when to use it, the exact commands in order, how to check it
-  worked. If steps you gave later never got in, the playbook says it is
-  incomplete. "How do we ship this?" brings back every step, and one step can
+  worked. If steps you gave later never got in, the playbook usually says it
+  is incomplete, and sometimes nothing gets saved at all
+  ([limits](docs/how-it-works.md#known-limits)). "How do we ship this?" brings back every step, and one step can
   be corrected without touching the others. Search finds it reliably by its
   own words and often misses other wording, so the brief also lists the names
   ([details](docs/how-it-works.md#playbooks)).
