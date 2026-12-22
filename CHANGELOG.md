@@ -23,6 +23,14 @@ Found by an audit of every place hippo writes, shows or sends text:
 - **Fixed: text was cut before it was masked** in two places, so that half a
   secret could pass: the memories and prompts sent in model mode, and the
   statements the prompt hook saves.
+- **Fixed: a shared memory's key and tags were not checked for secrets**
+  before they were written to the repository's team file. Such a memory is
+  now refused, as one with a secret in its text is.
+- **Fixed: a local Ollama could be reached through a proxy.** With
+  `HTTP_PROXY` or `ALL_PROXY` set, model mode sent its requests for
+  `127.0.0.1` to that proxy. A model on this machine is now always called
+  directly, and no provider's redirect is followed (one could have passed
+  the API key on to another server).
 
 ## 0.11.1
 

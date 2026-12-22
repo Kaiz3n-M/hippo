@@ -194,3 +194,37 @@ fn consolidate_does_nothing_in_cpu_mode() {
     assert!(String::from_utf8(out.stdout).unwrap().contains("nothing to do"));
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// `HTTP_PROXY` is common on work machines, and "nothing leaves the machine"
+/// must hold there too.
+#[test]
+fn a_local_model_is_not_reached_through_a_proxy() {
+    let dir = std::env::temp_dir().join(format!("hippo-proxy-test-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let listen = || std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let (proxy, model) = (listen(), listen());
+    proxy.set_nonblocking(true).unwrap();
+    model.set_nonblocking(true).unwrap();
+    let url = |l: &std::net::TcpListener| format!("http://{}", l.local_addr().unwrap());
+    let (via, llm) = (url(&proxy), url(&model));
+    let mut s = Server::start(
+        &dir,
+        &[
+            ("HIPPO_MODE", "model"),
+            ("HIPPO_LLM_PROVIDER", "ollama"),
+            ("HIPPO_LLM_MODEL", "stub"),
+            ("HIPPO_LLM_URL", &llm),
+            ("HIPPO_LLM_TIMEOUT_MS", "500"),
+            ("HTTP_PROXY", &via),
+            ("ALL_PROXY", &via),
+        ],
+    );
+    s.call("remember", json!({"text":"The atlas API listens on port 8080"}));
+    // The stub never answers: the CPU reply. Only who was called matters.
+    assert!(s.call("recall", json!({"query":"which port does the atlas api use"})).contains("8080"));
+    s.stop();
+    assert!(proxy.accept().is_err(), "the proxy was called");
+    assert!(model.accept().is_ok(), "the model was not called");
+    let _ = std::fs::remove_dir_all(dir);
+}

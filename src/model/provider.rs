@@ -153,6 +153,14 @@ fn run_with_timeout(mut cmd: Command, input: &str, timeout: Duration) -> Result<
     }
 }
 
+/// Whether `url` names this machine.
+fn on_this_machine(url: &str) -> bool {
+    let Ok(uri) = url.parse::<axum::http::Uri>() else { return false };
+    let host = uri.host().unwrap_or("").trim_matches(['[', ']']);
+    host.eq_ignore_ascii_case("localhost")
+        || host.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback() || ip.is_unspecified())
+}
+
 /// POST JSON, read JSON. Uses the operating system's certificate store, as
 /// model downloads do.
 fn post(
@@ -162,8 +170,13 @@ fn post(
     timeout: Duration,
 ) -> Result<serde_json::Value> {
     let tls = ureq::tls::TlsConfig::builder().root_certs(ureq::tls::RootCerts::PlatformVerifier).build();
+    // A model on this machine is never reached through a proxy, which would
+    // see the memories; and no redirect passes the key and the text on.
+    let proxy = if on_this_machine(url) { None } else { ureq::Proxy::try_from_env() };
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .tls_config(tls)
+        .proxy(proxy)
+        .max_redirects(0)
         .timeout_global(Some(timeout))
         .http_status_as_error(false)
         .build()
@@ -336,6 +349,42 @@ mod tests {
         let req = h.join().unwrap();
         assert!(req.starts_with("POST /api/chat"), "{req}");
         assert!(req.contains("\"stream\":false") && req.contains("the prompt") && req.contains("qwen2.5:7b"));
+    }
+
+    #[test]
+    fn a_redirect_gets_neither_the_key_nor_the_text() {
+        let other = TcpListener::bind("127.0.0.1:0").unwrap();
+        other.set_nonblocking(true).unwrap();
+        let to = other.local_addr().unwrap();
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", l.local_addr().unwrap());
+        let h = std::thread::spawn(move || {
+            let (mut s, _) = l.accept().unwrap();
+            let _ = s.read(&mut [0u8; 65536]);
+            let head = format!("HTTP/1.1 302 Found\r\nlocation: http://{to}/x\r\ncontent-length: 0\r\n\r\n");
+            s.write_all(head.as_bytes()).unwrap();
+        });
+        let a = Anthropic { url, model: "m".into(), key: "k-123".into() };
+        assert!(a.complete("s", "p", Duration::from_secs(5)).is_err());
+        h.join().unwrap();
+        assert!(other.accept().is_err(), "the redirect was followed");
+    }
+
+    #[test]
+    fn a_local_model_is_told_from_a_remote_one() {
+        for u in [
+            "http://127.0.0.1:11434",
+            "http://localhost:11434/api/chat",
+            "http://[::1]:1/x",
+            "http://LOCALHOST",
+        ] {
+            assert!(on_this_machine(u), "{u}");
+        }
+        for u in
+            ["https://api.openai.com/v1", "http://192.168.1.5:11434", "http://localhost.example.com", "x"]
+        {
+            assert!(!on_this_machine(u), "{u}");
+        }
     }
 
     #[test]
