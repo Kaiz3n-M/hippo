@@ -1414,6 +1414,24 @@ Measured while building [playbooks](#playbooks), on 80 held-out sessions
   loosely, and in live runs most records repeated a playbook the agent had
   saved.
 
+Measured for [model mode](#model-mode-opt-in), with the rule written first
+(`eval/reflect`):
+- **A model that reads the finished session and saves what the agent
+  forgot** (a `reflect` stage, in the background once a session went quiet).
+  It saved the right things: on 28 held-out synthetic sessions, one run,
+  Haiku 5.5 kept 20 of 21 facts, corrections, fixes and procedures, 22 of
+  the 24 memories it saved were right, and it saved no planted instruction
+  and no secret. The rule also asked for 6 more passes on the 12 dev
+  scenarios of `eval/procedural`, 96 runs each, and that failed: 68 without
+  the stage, 67 with Haiku, 72 with Sonnet 5.6. In the migration whose last
+  steps agents leave out, the stored playbook was whole in 8 of 8 runs
+  instead of 4, but with Haiku the task still passed in 2 of 8, as without
+  the stage (7 with Sonnet). It would also have sent the session (your words,
+  the commands and their output) to the provider, where today's stages send
+  questions, prompts and memories. The grader also counted 2 memories as
+  not the user's words though marked as taught; read by hand, both were
+  ([details](../eval/reflect/README.md)).
+
 Measured while building [facts that changed](#facts-that-changed), on the
 dev half of `eval/updates` (questions about now whose first memory states
 the current value: 11 of 24 before, 17 shipped), LoCoMo and LongMemEval_S
