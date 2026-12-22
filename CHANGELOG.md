@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.12.0
 
 - **`hippo ui`, redesigned.** It opens on a map of a project's memories. Two
   connect when they name the same tool, file, command or code name, or when

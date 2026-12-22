@@ -1,6 +1,6 @@
 [package]
 name = "hippo"
-version = "0.11.3"
+version = "0.12.0"
 edition = "2024"
 description = "Local long-term memory for AI agents over MCP. CPU only, no LLM calls, one binary."
 license = "MIT"
