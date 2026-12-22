@@ -37,6 +37,10 @@ enum Check {
     Mixed,
     /// A keyword followed by a value (see `plausible`).
     Generic,
+    /// The value where a tool or file takes a password (`curl -u user:...`).
+    Password,
+    /// As `Entropy`, with a digit in it: not words joined by hyphens.
+    Digits(f32),
     /// The password part of `scheme://user:password@host`.
     UrlPassword,
     /// `Password=` in a connection string with a server or user next to it.
@@ -59,15 +63,19 @@ fn rules() -> &'static [Rule] {
     static R: OnceLock<Vec<Rule>> = OnceLock::new();
     R.get_or_init(|| {
         let generic = format!(
-            r#"(?i)(?:^|[^a-z0-9])({KEYWORDS})(s|_[a-z0-9_]{{1,24}})?["']?(?:\s+(?:for|of|on)(?:\s+[a-z0-9_.\-]+){{1,3}}?)?(\s+(?:is|was|to)\s+|\s*(?:=|:|:=|=>|->)\s*)["'`]?([^\s"'`,;&<>()\[\]{{}}]+)"#
+            r#"(?i)(?:^|[^a-z0-9])({KEYWORDS})(s|_[a-z0-9_]{{1,24}})?["']?(?:\s+(?:for|of|on)(?:\s+[a-z0-9_.\-]+){{1,3}}?)?(\s+(?:(?:is|was|were|has\s+been|have\s+been)\s+)?(?:now\s+)?(?:changed|set|reset|rotated|updated)\s+to\s+|\s+(?:is|are|was|to)\s+|\s*\*{{0,2}}(?:=|:|:=|=>|->)\*{{0,2}}\s*)["'`]?([^\s"'`,;&<>()\[\]{{}}]+)"#
         );
+        // dbPassword, clientSecret, "accessToken": the keyword starts at a capital.
+        let camel = r#"\b[a-z][A-Za-z0-9]{0,30}(Password|Passwd|Passphrase|Secret|Token|ApiKey|AccessKey|SecretKey|PrivateKey)()["']?(\s*(?:=|:|:=|=>|->)\s*)["'`]?([^\s"'`,;&<>()\[\]{}]+)"#;
+        // PGPASSWORD, DB_PASS.
+        let pass = r#"(?i)(?:^|[^a-z0-9])(?:[a-z0-9]+_)*(pgpassword|pass)()["']?(\s*(?:=|:)\s*)["'`]?([^\s"'`,;&<>()\[\]{}]+)"#;
         let flag = r#"(?i)(?:^|\s)--(password|passwd|token|api-key|secret|client-secret)()(=|\s+)["']?([^\s"'`,;&<>()]+)"#;
         let mk = |kind, re: &str, group, check| Rule { kind, src: re.to_string(), re: OnceLock::new(), group, check };
         use Check::*;
         vec![
             mk(
                 "private key",
-                r"-----BEGIN[ A-Z0-9]*PRIVATE KEY(?: BLOCK)?-----[\sA-Za-z0-9+/=:,\-]*?[A-Za-z0-9+/=]{20,}(?s:.*?)(?:-----END[ A-Z0-9]*PRIVATE KEY(?: BLOCK)?-----|\z)",
+                r"-----BEGIN[ A-Z0-9]*PRIVATE KEY(?: BLOCK)?-----[\sA-Za-z0-9+/=:,\-\\]*?[A-Za-z0-9+/=]{20,}(?s:.*?)(?:-----END[ A-Z0-9]*PRIVATE KEY(?: BLOCK)?-----|\z)",
                 0,
                 None,
             ),
@@ -78,10 +86,17 @@ fn rules() -> &'static [Rule] {
                 1,
                 Entropy(3.5),
             ),
+            // The key beside its id, as `aws configure` asks for them.
+            mk(
+                "AWS secret key",
+                r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b[^A-Za-z0-9/+][^\n]{0,30}?[^A-Za-z0-9/+]([A-Za-z0-9/+]{40})(?:[^A-Za-z0-9/+=]|$)",
+                1,
+                Entropy(4.0),
+            ),
             mk("GitHub token", r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36,255}\b", 0, Entropy(3.0)),
             mk("GitHub token", r"\bgithub_pat_[A-Za-z0-9_]{40,255}\b", 0, Entropy(3.0)),
             mk("GitLab token", r"\b(?:glpat|glptt|gldt|glrt|glcbt|glft|glsoat|gloas)-[A-Za-z0-9_\-]{20,}", 0, Entropy(3.0)),
-            mk("Slack token", r"\bxox[abposr]-[A-Za-z0-9\-]{10,}", 0, Entropy(3.0)),
+            mk("Slack token", r"\b(?:xoxe\.)?xox[abeposr]-[A-Za-z0-9\-]{10,}", 0, Entropy(3.0)),
             mk("Slack token", r"\bxapp-[0-9]-[A-Za-z0-9\-]{20,}", 0, Entropy(3.0)),
             mk("Slack webhook", r"https://hooks\.slack\.com/(?:services|workflows|triggers)/[A-Za-z0-9/_\-]{20,}", 0, None),
             mk(
@@ -94,6 +109,16 @@ fn rules() -> &'static [Rule] {
             mk("Stripe webhook secret", r"\bwhsec_[A-Za-z0-9]{24,}\b", 0, Entropy(3.0)),
             mk("Anthropic key", r"\bsk-ant-[A-Za-z0-9_\-]{20,}", 0, Entropy(3.0)),
             mk("OpenAI key", r"\bsk-(?:proj-|svcacct-|admin-)?[A-Za-z0-9_\-]{20,}", 0, Mixed),
+            // OpenRouter, DeepSeek and others: lowercase hex.
+            mk("API key", r"\bsk-(?:or-v1-[a-f0-9]{64}|[a-f0-9]{32,64})\b", 0, Digits(3.0)),
+            mk("API key", r"\b(?:gsk_[A-Za-z0-9]{40,}|xai-[A-Za-z0-9]{60,}|pplx-[A-Za-z0-9]{40,}|r8_[A-Za-z0-9]{37})\b", 0, Digits(3.0)),
+            mk("API key", r"\bNRAK-[A-Z0-9]{27}\b|\bPMAK-[a-f0-9]{24}-[a-f0-9]{34}\b|\bHRKU-[A-Za-z0-9_\-]{36,}", 0, Digits(3.0)),
+            mk("access token", r"\b(?:dckr_(?:pat|oat)_[A-Za-z0-9_\-]{27,}|glsa_[A-Za-z0-9]{32}_[a-f0-9]{8}|figd_[A-Za-z0-9_\-]{40,})", 0, Digits(3.0)),
+            mk("access token", r"\b(?:ntn_[A-Za-z0-9]{40,}|secret_[A-Za-z0-9]{43}|sbp_[a-f0-9]{40}|pul-[a-f0-9]{40}|rubygems_[a-f0-9]{48})\b", 0, Digits(3.0)),
+            mk("access token", r"\b(?:tskey-[a-z]+-[A-Za-z0-9]+-[A-Za-z0-9]{20,}|pscale_(?:pw|tkn)_[A-Za-z0-9_\-]{32,}|dp\.(?:pt|st|ct|sa)\.[A-Za-z0-9._\-]{40,})", 0, Digits(3.0)),
+            mk("access token", r"\b(?:sntrys_eyJ[A-Za-z0-9+/=_\-]{40,}|ops_eyJ[A-Za-z0-9+/=_\-]{40,}|sk\.eyJ[A-Za-z0-9_\-]{20,}\.[A-Za-z0-9_\-]{20,}|fm2_[A-Za-z0-9+/=]{60,})", 0, Digits(3.0)),
+            mk("access token", r"\b[A-Za-z0-9]{14}\.atlasv1\.[A-Za-z0-9_\-]{60,}|\bsq0(?:atp|csp)-[A-Za-z0-9_\-]{22,}|\bre_[A-Za-z0-9]{8}_[A-Za-z0-9]{24}\b", 0, Digits(3.0)),
+            mk("age key", r"\bAGE-SECRET-KEY-1[A-Z0-9]{58}\b", 0, None),
             mk("Google API key", r"\bAIza[0-9A-Za-z_\-]{35}", 0, Entropy(3.0)),
             mk("Google OAuth secret", r"\bGOCSPX-[A-Za-z0-9_\-]{20,}", 0, Entropy(3.0)),
             mk("Google OAuth token", r"\bya29\.[0-9A-Za-z_\-]{30,}", 0, Entropy(3.0)),
@@ -118,10 +143,22 @@ fn rules() -> &'static [Rule] {
                 2,
                 UrlPassword,
             ),
+            mk("token in URL", r"\b[a-z][a-z0-9+.\-]{1,20}://([A-Za-z0-9_\-]{20,}):?@[A-Za-z0-9.\-]", 1, Digits(3.0)),
+            mk("signature in URL", r"[?&](?:sig|X-Amz-Signature)=([A-Za-z0-9%+/=_\-]{20,})", 1, Digits(3.0)),
             mk("password in connection string", r#"(?i)(?:^|[;\s"'])(?:password|pwd)\s*=\s*([^;'"\s]{3,})"#, 1, ConnString),
-            mk("bearer token", r"(?i)\bbearer\s+([A-Za-z0-9\-._~+/]{20,}=*)", 1, Entropy(3.0)),
+            mk("bearer token", r"(?i)\bbearer\s+([A-Za-z0-9\-._~+/]{20,}=*)", 1, Digits(3.0)),
             mk("basic auth", r"(?i)\bauthorization:?\s*basic\s+([A-Za-z0-9+/]{12,}={0,2})", 1, Entropy(2.5)),
+            mk("basic auth", r"(?i)(?:^|[\s:])_auth\s*=\s*([A-Za-z0-9+/]{16,}={0,2})", 1, Digits(2.5)),
+            mk("authorization header", r#"(?i)\bauthorization["']?\s*:\s*["']?([A-Za-z0-9_\-.]{20,})"#, 1, Digits(3.0)),
+            mk("password in a command", r#"(?:^|\s)(?:-u|--user)[ =]?["']?[^\s:"']{1,64}:([^\s"']{4,})"#, 1, Password),
+            mk("password in a command", r#"\bsshpass\s+-p\s*["']?([^\s"']{4,})"#, 1, Password),
+            mk("password in a command", r#"\bmysql(?:dump|admin)?\s[^\n|;]{0,80}?\s-p([^\s"']{4,})"#, 1, Password),
+            mk("password in netrc", r"\blogin\s+\S+\s+password\s+(\S{4,})", 1, Password),
             mk("secret", &generic, 4, Generic),
+            mk("secret", camel, 4, Generic),
+            mk("secret", pass, 4, Generic),
+            // STRIPE_KEY=, ENCRYPTION_KEY=: only a long random value.
+            mk("secret", r#"\b[A-Z][A-Z0-9_]*_KEY["']?\s*[=:]\s*["']?([A-Za-z0-9+/]{24,}={0,2})(?:[^A-Za-z0-9_\-]|$)"#, 1, Digits(3.5)),
             mk(
                 "secret",
                 r"(?i)\b(?:token|api[_ -]?key|secret|password)\s+([A-Za-z0-9_\-+/=]{20,})",
@@ -140,9 +177,31 @@ fn triggers(kind: &str) -> &'static [&'static str] {
     match kind {
         "private key" => &["private key"],
         "AWS access key" => &["akia", "asia", "abia", "acca", "aida", "aroa", "aipa", "anpa", "anva", "apka"],
-        "AWS secret key" => &["aws"],
+        "AWS secret key" => &["aws", "akia", "asia"],
         "GitHub token" => &["ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_"],
         "GitLab token" => &["glpat-", "glptt-", "gldt-", "glrt-", "glcbt-", "glft-", "glsoat-", "gloas-"],
+        "API key" => &["sk-", "gsk_", "xai-", "pplx-", "r8_", "nrak-", "pmak-", "hrku-"],
+        "access token" => &[
+            "dckr_",
+            "glsa_",
+            "figd_",
+            "ntn_",
+            "secret_",
+            "sbp_",
+            "pul-",
+            "rubygems_",
+            "tskey-",
+            "pscale_",
+            "dp.",
+            "sntrys_",
+            "ops_eyj",
+            "sk.eyj",
+            "fm2_",
+            ".atlasv1.",
+            "sq0",
+            "re_",
+        ],
+        "age key" => &["age-secret-key-"],
         "Slack token" => &["xox", "xapp-"],
         "Slack webhook" => &["hooks.slack.com"],
         "Discord webhook" => &["discord"],
@@ -168,10 +227,14 @@ fn triggers(kind: &str) -> &'static [&'static str] {
         "Linear key" => &["lin_api_"],
         "Atlassian token" => &["atatt3"],
         "Azure storage key" => &["accountkey="],
-        "password in URL" => &["://"],
+        "password in URL" | "token in URL" => &["://"],
+        "signature in URL" => &["sig=", "signature="],
+        "authorization header" => &["authorization"],
+        "password in a command" => &["-u", "--user", "sshpass", "mysql"],
+        "password in netrc" => &["login"],
         "password in connection string" => &["password", "pwd"],
         "bearer token" => &["bearer"],
-        "basic auth" => &["basic"],
+        "basic auth" => &["basic", "_auth"],
         _ => &["pass", "pwd", "pin", "secret", "token", "key", "credential"],
     }
 }
@@ -191,6 +254,16 @@ pub fn find(text: &str) -> Vec<Finding> {
             let ok = match r.check {
                 Check::None => !placeholder(v),
                 Check::Entropy(min) => !placeholder(v) && entropy(v) >= min,
+                Check::Digits(min) => {
+                    !placeholder(v)
+                        && entropy(v) >= min
+                        && v.bytes().any(|b| b.is_ascii_digit())
+                        && !c[0].contains("PUBLIC_KEY")
+                }
+                // `docker run -u 1000:1000` gives a group, not a password.
+                Check::Password => {
+                    !v.bytes().all(|b| b.is_ascii_digit()) && plausible("password", "", "=", v)
+                }
                 Check::Mixed => {
                     !placeholder(v)
                         && entropy(v) >= 3.5
@@ -213,7 +286,12 @@ pub fn find(text: &str) -> Vec<Finding> {
             if !ok {
                 continue;
             }
-            let (start, end) = trim_value(text, m.start(), m.end());
+            let end = match r.check {
+                Check::Generic => rest_of_value(text, m.start(), m.end()),
+                Check::UrlPassword => rest_of_password(text, m.end()),
+                _ => m.end(),
+            };
+            let (start, end) = trim_value(text, m.start(), end);
             if start < end {
                 out.push(Finding { kind: r.kind, start, end });
             }
@@ -296,6 +374,33 @@ pub fn describe(kinds: &[&str]) -> String {
     }
 }
 
+/// Where a value found up to `end` really ends. The rules stop at characters
+/// that usually close a value ("password=x&user=y"), but a password can hold
+/// them, and the half behind one must not stay: to the closing quote if it
+/// is quoted, else over what follows without a space, unless that names
+/// another field.
+fn rest_of_value(text: &str, start: usize, end: usize) -> usize {
+    let rest = &text[end..];
+    if let Some(q) = text[..start].chars().next_back().filter(|c| matches!(c, '"' | '\'' | '`')) {
+        let close = rest.find([q, '\n']).filter(|&i| i <= 100 && rest[i..].starts_with(q));
+        return close.map_or(end, |i| end + i);
+    }
+    let tail = &rest[..rest.find(char::is_whitespace).unwrap_or(rest.len())];
+    let mut c = tail.chars();
+    let joined =
+        c.next().is_some_and(|c| "&,;<>('".contains(c)) && c.next().is_some_and(char::is_alphanumeric);
+    if joined && !tail.contains(['=', ':', '"', '/']) { end + tail.len() } else { end }
+}
+
+/// The same for a password in a URL, which ends at the last "@" before the
+/// path.
+fn rest_of_password(text: &str, end: usize) -> usize {
+    let rest = &text[end..];
+    let host =
+        &rest[..rest.find(|c: char| c.is_whitespace() || "/?#\"'`<>,;)".contains(c)).unwrap_or(rest.len())];
+    end + host.rfind('@').unwrap_or(0)
+}
+
 /// Trailing punctuation that ends a sentence is not part of the value.
 fn trim_value(text: &str, start: usize, mut end: usize) -> (usize, usize) {
     while end > start && matches!(text.as_bytes()[end - 1], b'.' | b',' | b'!' | b'?' | b':' | b')') {
@@ -350,6 +455,14 @@ fn placeholder(v: &str) -> bool {
     if WORDS.iter().any(|w| l.contains(w)) {
         return true;
     }
+    // How a password is kept, not what it is.
+    const HOW: &[&str] = &["base64", "argon2", "sha256", "sha512", "utf8", "utf-8"];
+    if HOW
+        .iter()
+        .any(|w| l.strip_prefix(w).is_some_and(|r| r.len() < 10 && !r.bytes().any(|b| b.is_ascii_digit())))
+    {
+        return true;
+    }
     if l.starts_with(['$', '%', '{', '@', '*', '!']) || l.starts_with("arn:") {
         return true;
     }
@@ -381,7 +494,12 @@ fn plausible(kw: &str, suffix: &str, sep: &str, v: &str) -> bool {
     let suffix = suffix.to_ascii_lowercase();
     let sep = sep.trim().to_ascii_lowercase();
     let v = v.trim_end_matches(['.', ',', '!', '?', ':', ')']);
-    let password_like = ["password", "passwd", "passcode", "passphrase", "pwd", "pin"].contains(&kw.as_str());
+    let password_like = ["password", "passwd", "passcode", "passphrase", "pwd", "pin", "pgpassword", "pass"]
+        .contains(&kw.as_str());
+    // GPIO17, python3.11: what something is pinned to.
+    if kw == "pin" && !v.bytes().all(|b| b.is_ascii_digit()) {
+        return false;
+    }
     // A setting about the secret, not the secret: password_min_length, token_ttl.
     const ABOUT: &[&str] = &[
         "len", "min", "max", "ttl", "expir", "timeout", "size", "count", "limit", "policy", "hash", "salt",

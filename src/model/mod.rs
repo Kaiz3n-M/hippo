@@ -40,7 +40,8 @@ pub enum Mode {
 pub enum ProviderKind {
     /// Your Claude subscription, through the `claude -p` command.
     ClaudeCli,
-    /// A local model served by Ollama: nothing leaves the machine.
+    /// A local model served by Ollama: nothing leaves the machine, unless
+    /// it is one of Ollama's cloud models or --llm-url is remote.
     Ollama,
     /// The Anthropic API (key in ANTHROPIC_API_KEY, or the variable --llm-key-env names).
     Anthropic,

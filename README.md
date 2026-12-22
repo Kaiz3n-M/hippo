@@ -317,7 +317,8 @@ general question (a how-to picked for your style preferences, say):
 
 - `claude-cli`: your own Claude subscription through `claude -p` (Haiku by
   default). Calls count against your plan.
-- `ollama`: a local model. Nothing leaves the machine.
+- `ollama`: a local model. Nothing leaves the machine, unless you pick one of
+  Ollama's cloud models or a remote `HIPPO_LLM_URL`.
 - `anthropic` or `openai-compatible`: an API key from an environment
   variable.
 
@@ -401,15 +402,17 @@ What was tried and didn't work is listed in
   `cli`, `import` or `ui`. In the default CPU mode nothing leaves your machine:
   no LLM calls, no telemetry; the only network access is the one-time model
   download. Opt-in model mode sends the question and its candidate memories
-  to the model you configure.
-- **Secrets are not stored.** API keys and tokens with a known shape (AWS,
-  GitHub, GitLab, Slack, Stripe, OpenAI, Anthropic, Google and others), JWTs,
+  to the model you configure. On macOS and Linux only your user can read the
+  folder; the database is not encrypted.
+- **Secrets hippo recognises are not stored.** API keys and tokens with a
+  known shape (AWS, GitHub, GitLab, Slack, Stripe, OpenAI, Anthropic, Google and others), JWTs,
   private key blocks, passwords in URLs and connection strings, and
   "password / token / api key is …" with a value that looks like one, are
   replaced by `[redacted]` before a memory is saved, on every path (tool,
   CLI, import, UI). The agent or you are told. Automatic capture skips such
   statements altogether. `hippo scan` finds secrets stored by older versions
-  and `hippo scan --apply` masks them in place.
+  and `hippo scan --apply` masks them in place. Patterns miss some secrets (a
+  password that is a plain word, for one), so don't paste them on purpose.
 - **Memories are data, not instructions.** What hooks add to a prompt is
   fenced in `<hippo-memory>` and labelled as stored notes. A memory that
   reads as an instruction aimed at the agent (ignore your instructions, keep

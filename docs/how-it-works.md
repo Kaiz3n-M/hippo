@@ -763,6 +763,8 @@ which replaces each secret value with `[redacted]` before anything is stored
 or embedded: "the staging DB password is hunter2" is saved as "the staging DB
 password is [redacted]", and the `remember` tool, CLI, import summary and UI
 say what was masked. The prompt hook does not save such statements at all.
+A key or tag that holds a secret is dropped, and a bare value saved under a
+key such as `staging.db.password` is masked. A namespace's name is not checked.
 The sentences it notes for the stop hook (`~/.hippo/sessions/`) are masked too.
 There is no flag to store a secret anyway: hippo injects memories into
 prompts and exports them as plain text, which is the wrong place for one,
@@ -776,42 +778,58 @@ gitleaks and trufflehog:
   OpenAI, Anthropic, Google (API keys, OAuth secrets and access tokens), JWTs,
   `-----BEGIN … PRIVATE KEY-----` blocks, npm, PyPI, Hugging Face, SendGrid,
   DigitalOcean, Shopify, Vault, Databricks, Telegram, Mailgun, Twilio,
-  Linear, Atlassian and Azure storage keys. Most must also look random
+  Linear, Atlassian and Azure storage keys, and those of about 25 more
+  services (Groq, OpenRouter, Notion, Docker, Grafana, Tailscale, Terraform
+  Cloud and others). Most must also look random
   (Shannon entropy), so `ghp_xxxx…` and `AKIA…EXAMPLE` from documentation
   pass.
 - The password in `scheme://user:password@host`, unless it is a stand-in
   (`<password>`, `${VAR}`) or equal to the user (`postgres:postgres`);
-  `Password=` in a connection string; `Bearer` and `Basic` credentials.
+  `Password=` in a connection string; `Bearer` and `Basic` credentials; the
+  password in `curl -u user:…`, `mysql -p…`, `sshpass -p` and `.netrc`.
 - A keyword (password, passcode, passphrase, PIN, secret, token, API key,
-  access key, client secret, credentials) followed by `is`, `=`, `:` and a
+  access key, client secret, credentials), also in a name such as
+  `dbPassword` or `PGPASSWORD`, followed by `is`, "changed to", `=`, `:` and a
   value that reads as a credential: not a word ("the password is required"),
   not a number with a unit or a version, not a variable name
   (`OPENAI_API_KEY`, `settings.API_KEY`), path, URL or template. Numbers
   count only after password, passcode or PIN. A name about the secret rather
   than the secret (`password_min_length`, `token_ttl`) never counts.
 
-`eval/secrets/` holds the corpus: 211 memories with a secret of every kind
+`eval/secrets/` holds the corpus: 264 memories with a secret of every kind
 (random parts are generated at test time from a seed, so no realistic key is
-committed) and 539 hard negatives: talk about passwords and tokens, code,
+committed) and 566 hard negatives: talk about passwords and tokens, code,
 commit SHAs, hashes, UUIDs, base64 config, placeholders, env var names
 without values. `cargo test corpus -- --nocapture` reports precision and
 recall; the test requires both to be 1.0 and every secret to be fully
 masked. No memory in `eval/*.json` matches, so the benchmarks are unchanged.
 The corpus was written alongside the rules; 40 positives and 57 negatives
 written afterwards as a blind check gave 37 found and no false positives,
-and one rule was added for the misses that it could catch. Still missed: a
-password with no keyword next to it ("password was changed to NewAdm1n#",
-"user staging, password st4g1ng!"), passwords that are plain words, and
-secrets split over several lines.
+and one rule was added for the misses that it could catch. A later audit
+tried 91 made-up secrets in other formats: 25 were masked whole, and 79 are
+since its misses became rules. Still missed: a password with nothing
+between it and the keyword ("user staging, password st4g1ng!", a table
+cell), passwords that are plain words or a phrase, a URL password with a
+bare `/` or `#`, keywords in other languages, and secrets split over
+several lines. The rules lower the risk; they do not make hippo a place to
+paste secrets.
 
 `hippo scan` checks every stored row, superseded history included, and
 `hippo scan --apply` rewrites the secrets as `[redacted]` in place, with
-SQLite's `secure_delete` on, the write-ahead log truncated and the
-namespace's index snapshots deleted, so no copy of the old text is left in
-hippo's files (backups and exports made before are another matter: rotate
-the credential). `hippo doctor` reports how many there are. Hooks and
-`recall` also mask any secret on the way out, so an old one is not injected
-while it waits for `scan --apply`.
+SQLite's `secure_delete` on, the namespace's index snapshots deleted, the
+database rewritten without its free space and the write-ahead log emptied,
+so no copy of the old text is left in hippo's files. If an open agent keeps
+that from finishing, it says so; run it again. Forgetting a memory deletes
+its history and snapshots and overwrites the text in the same way (backups
+and exports made before are another matter: rotate
+the credential). `hippo doctor` reports how many there are. Everything that
+shows memories (hooks, tools, CLI, `hippo ui`, `hippo export`) also masks
+secrets on the way out, so an old one is not shown while it waits for
+`scan --apply`.
+
+**Permissions** (`src/private.rs`). On macOS and Linux `~/.hippo` is 0700 and
+the files hippo makes are 0600. Memories are not encrypted: whoever can read
+your files, backups included, can read them.
 
 **Prompt injection** (`src/inject.rs`). A memory imported from elsewhere, or
 saved by an agent that had just read a malicious file, could say "ignore
@@ -865,7 +883,7 @@ CPU mode.
 
 - **Providers.** `claude-cli` runs your own Claude subscription through the
   `claude -p` command (Haiku by default); `ollama` is a local model over its
-  HTTP API, and nothing leaves the machine; `anthropic` and
+  HTTP API; `anthropic` and
   `openai-compatible` call an HTTP API with a key read from an environment
   variable. The provider, the model, the timeout, the stages that use the
   model and a daily call cap are all settings (see
@@ -896,7 +914,10 @@ CPU mode.
   text of the candidate memories (for `recall`) or of the memories being
   consolidated go to that provider. Secrets are redacted first (the same
   rules as [`remember`](#security-and-privacy)), but the rest of the memory
-  text is sent. With `ollama`, nothing leaves the machine.
+  text is sent. `consolidate` also sends up to 60 facts it derived earlier,
+  so that the model reuses their keys. With `ollama` at its
+  default address nothing leaves the machine (proxies are not used), unless
+  you pick one of Ollama's cloud models or point `HIPPO_LLM_URL` elsewhere.
 - **Model output is data.** Memories reach the model inside `<memory>`
   fences, with the instruction that they are quoted data. The model's reply
   must be JSON. Ids it returns must be among the candidates it was shown,

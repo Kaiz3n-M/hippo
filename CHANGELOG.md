@@ -41,6 +41,16 @@ Found by an audit of every place hippo writes, shows or sends text:
   before, check yours: `ls -l ~/.claude/settings.json ~/.codex/config.toml
   ~/.cursor/mcp.json`; the `.hippo-backup` file beside each has the
   permissions it had.
+- **More secrets are recognised.** Keys of Groq, OpenRouter, xAI, Perplexity,
+  Replicate, Docker, Tailscale, Grafana, New Relic, Postman, Figma, Notion,
+  Supabase, Mapbox, PlanetScale, Doppler, Pulumi, Resend, Terraform Cloud and
+  others; a service account's private key inside JSON; `dbPassword`,
+  `PGPASSWORD`, `DB_PASS` and `STRIPE_KEY`; passwords in `curl -u`, `mysql -p`,
+  `sshpass` and `.netrc`; "changed to" and "are"; an AWS secret beside its key id.
+- **Fixed: half a password could stay.** One holding `&`, `;`, `,`, `<`, `'`
+  or, in a URL, `@` was masked only up to that character.
+- Fewer false alarms: "the pin is GPIO17", "the password is base64-encoded".
+- The docs now say where the promises about secrets and `ollama` end.
 
 ## 0.11.1
 
