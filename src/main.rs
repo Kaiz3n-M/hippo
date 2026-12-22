@@ -954,6 +954,9 @@ async fn main() -> Result<()> {
         }
         Cmd::Scan { apply } => {
             scan::run(&mut engine, apply)?;
+            if apply {
+                session::sweep(&home());
+            }
             if let Some(root) = engine.code.as_ref().map(|r| r.root.clone()) {
                 scan::manifests(&mut engine, &ns, &root)?;
             }

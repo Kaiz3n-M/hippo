@@ -13,6 +13,10 @@ Found by an audit of every place hippo writes, shows or sends text:
   Forgetting (from the agent, the shell, `hippo ui` or `hippo tidy`) now
   deletes the whole history, with the code names recorded for it, and
   overwrites the text. `hippo scan --apply` clears what earlier versions left.
+- **`hippo scan` also checks keys and tags**, of superseded memories too, and
+  `--apply` rewrites the database without its free space, so that memories
+  deleted by earlier versions are gone from it. It masks the session files as
+  well, and says so when an open agent kept it from finishing.
 
 ## 0.11.1
 

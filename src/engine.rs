@@ -441,8 +441,9 @@ impl Expiry {
     }
 }
 
-/// (id, namespace, text, live, source), as `Engine::all_rows` returns them.
-pub type StoredRow = (i64, String, String, bool, Option<String>);
+/// (id, namespace, text, live, source, key, tags), as `Engine::all_rows`
+/// returns them.
+pub type StoredRow = (i64, String, String, bool, Option<String>, Option<String>, Vec<String>);
 
 #[derive(Debug, Default)]
 pub struct RememberOutcome {
@@ -2580,50 +2581,55 @@ impl Engine {
         Ok(out)
     }
 
-    /// Every stored row, superseded ones included, as (id, namespace, text,
-    /// live, source): what `hippo scan` reads.
+    /// Every stored row, superseded ones included: what `hippo scan` reads.
     pub fn all_rows(&self) -> Result<Vec<StoredRow>> {
-        let mut stmt = self
-            .conn
-            .prepare("SELECT id, namespace, text, superseded_by IS NULL, source FROM memories ORDER BY id")?;
+        let mut stmt = self.conn.prepare(
+            "SELECT id, namespace, text, superseded_by IS NULL, source, key, tags FROM memories ORDER BY id",
+        )?;
         let v = stmt
-            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?
+            .query_map([], |r| {
+                let tags = split_tags(&r.get::<_, String>(6)?);
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, tags))
+            })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         Ok(v)
     }
 
-    /// Replace the text of stored rows in place (`hippo scan --apply`), so
-    /// that no copy of the old text is left: SQLite overwrites the freed
-    /// space, the write-ahead log is emptied, and the namespace's index
-    /// snapshots, which hold the old text, are deleted. Vectors are dropped
-    /// and recomputed on next load.
-    pub fn rewrite_texts(&mut self, rows: &[(i64, String)]) -> Result<usize> {
-        self.conn.execute_batch("PRAGMA secure_delete = ON")?;
+    /// Replace the text, key and tags of stored rows in place (`hippo scan
+    /// --apply`). Vectors are dropped and recomputed on next load.
+    pub fn rewrite(&mut self, rows: &[(i64, secrets::Clean)]) -> Result<usize> {
         let tx = rusqlite::Transaction::new_unchecked(&self.conn, rusqlite::TransactionBehavior::Immediate)?;
         let mut nss: HashSet<String> = HashSet::new();
         let mut n = 0;
-        for (id, text) in rows {
+        for (id, c) in rows {
             let ns: Option<String> = tx
                 .query_row("SELECT namespace FROM memories WHERE id = ?1", [id], |r| r.get(0))
                 .optional()?;
             let Some(ns) = ns else { continue };
             n += tx.execute(
-                "UPDATE memories SET text = ?1, embedding = NULL, model = NULL WHERE id = ?2",
-                params![text, id],
+                "UPDATE memories SET text = ?1, key = ?2, tags = ?3, embedding = NULL, model = NULL
+                 WHERE id = ?4",
+                params![c.text, c.key, c.tags.join(","), id],
             )?;
+            stale::retain_named(&tx, *id, &c.text)?;
             nss.insert(ns);
         }
         tx.commit()?;
-        let _ = self.conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()));
         for ns in &nss {
             self.indexes.remove(ns);
-            if let Some(db) = &self.db {
-                let path = snapshot::path(db, ns);
-                let _ = std::fs::remove_file(snapshot::legacy(&path));
-                let _ = std::fs::remove_file(path);
-            }
         }
+        self.scrub(nss.iter().map(String::as_str))?;
         Ok(n)
+    }
+
+    /// Rewrite the database file without its free space, where memories
+    /// deleted by hippo 0.11.1 and earlier can still be read, and empty the
+    /// write-ahead log. False when another process kept that from finishing.
+    pub fn compact(&mut self) -> Result<bool> {
+        if self.conn.execute_batch("VACUUM").is_err() {
+            return Ok(false);
+        }
+        self.scrub([])
     }
 
     /// Backdate a memory, for imports that carry their original time.
@@ -4283,7 +4289,8 @@ mod tests {
                             // aside: the others' `forget` deletes snapshots.
                             let tag = e.snapshot_tag().unwrap();
                             let aside = path.with_extension("aside");
-                            snapshot::write_atomic(&aside, |s| e.indexes["d"].encode(s, &tag, e.epoch)).unwrap();
+                            snapshot::write_atomic(&aside, |s| e.indexes["d"].encode(s, &tag, e.epoch))
+                                .unwrap();
                         }
                     }
                     e

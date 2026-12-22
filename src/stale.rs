@@ -813,6 +813,25 @@ pub fn record(conn: &Connection, id: i64, text: &str, repo: &Repo) -> Result<()>
     Ok(())
 }
 
+/// Drop the symbols recorded for memory `id` that `text`, now masked, no
+/// longer names: they were copied from the text as it was.
+pub fn retain_named(conn: &Connection, id: i64, text: &str) -> Result<()> {
+    let row = conn
+        .query_row("SELECT refs, gone FROM memory_code WHERE id = ?1", [id], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+        })
+        .ok();
+    let Some((refs, gone)) = row else { return Ok(()) };
+    let keep = |l: &&str| match Ref::decode(l) {
+        Some(Ref::Symbol(s)) => text.contains(&s),
+        _ => true,
+    };
+    let refs = refs.lines().filter(keep).collect::<Vec<_>>().join("\n");
+    let gone = gone.lines().filter(|s| text.contains(s)).collect::<Vec<_>>().join("\n");
+    conn.execute("UPDATE memory_code SET refs = ?1, gone = ?2 WHERE id = ?3", params![refs, gone, id])?;
+    Ok(())
+}
+
 /// Record `new` as saved in the same repository as `old` (an edit made from
 /// `hippo ui`), checked against the code as it is now. Nothing if `old` has
 /// no provenance.
