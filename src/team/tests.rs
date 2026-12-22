@@ -390,3 +390,22 @@ fn unshare_removes_for_the_team_and_keeps_your_copy() {
     // Best effort: Windows cannot delete the database while it is open.
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// A key and tags go in the file too (hippo 0.11.1 and earlier could store one
+/// that holds a secret).
+#[test]
+fn a_secret_in_a_key_or_tag_is_refused() {
+    let dir = scratch("keys");
+    std::fs::create_dir_all(dir.join(".git")).unwrap();
+    let mut e = Engine::open(&dir.join("db"), None).unwrap();
+    let tok = format!("ghp_{}", "aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xYz2A4");
+    let a = e.remember(NS, "The bot posts to the ops channel", None, &[], None).unwrap().id;
+    let b = e.remember(NS, "The bot signs releases", None, &[], None).unwrap().id;
+    let set = |sql: &str, id: i64| e.conn().execute(sql, params![format!("x.{tok}"), id]).unwrap();
+    set("UPDATE memories SET key = ?1 WHERE id = ?2", a);
+    set("UPDATE memories SET tags = ?1 WHERE id = ?2", b);
+    init(&mut e, NS, &dir, true).unwrap();
+    assert!(share(&mut e, NS, &[a]).is_err() && share(&mut e, NS, &[b]).is_err());
+    assert_eq!(std::fs::read_to_string(file_in(&dir)).unwrap(), "");
+    let _ = std::fs::remove_dir_all(&dir);
+}

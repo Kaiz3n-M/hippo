@@ -186,9 +186,18 @@ fn sid(m: &Memory, n: i64) -> String {
     format!("{:08x}-{:012x}", m.created_at.max(0), h.0 & 0xffff_ffff_ffff)
 }
 
-/// Why `text` looks like it holds a credential, if it does. A shared memory
-/// lands in git history, where a leaked key cannot be taken back, so these
-/// are never written to the team file.
+/// Why `m` must not be shared, if its text, key or a tag holds a credential.
+/// A shared memory lands in git history, where a leaked key cannot be taken
+/// back, so these are never written to the team file.
+pub fn secret_in(m: &Memory) -> Option<&'static str> {
+    if let Some(k) = crate::secrets::redact_memory(&m.text, m.key.as_deref(), &m.tags).kinds.first() {
+        return Some(k);
+    }
+    secret_reason(&m.text)
+        .or_else(|| m.key.as_deref().and_then(secret_reason))
+        .or_else(|| m.tags.iter().find_map(|t| secret_reason(t)))
+}
+
 /// Why `text` must not be shared, if it holds a secret: the redaction
 /// module's detector first, then this list as a floor for what must never
 /// reach a shared file.
@@ -653,7 +662,7 @@ fn mark_all(engine: &mut Engine, ns: &str) -> Result<()> {
         // Expiring memories stay personal: a teammate's copy would never expire.
         // Facts from manifests: every clone reads them from the same files.
         if !known.contains(&m.id)
-            && secret_reason(&m.text).is_none()
+            && secret_in(&m).is_none()
             && engine.expiry_of(m.id)?.is_never()
             && !crate::stack::is_fact(m.key.as_deref())
         {
@@ -699,7 +708,7 @@ fn export(
             }
             match sup {
                 None if t.state == PENDING => {
-                    if let Some(why) = secret_reason(&m.text) {
+                    if let Some(why) = secret_in(&m) {
                         report.refused.push((m, why));
                         unmap(engine, ns, &t.sid)?;
                         continue;
@@ -740,7 +749,7 @@ fn export(
                         // A replacement made after this memory was shared is
                         // an edit of it, and is shared too.
                         None if l.created_at >= t.synced_at
-                            && secret_reason(&l.text).is_none()
+                            && secret_in(&l).is_none()
                             && engine.expiry_of(l.id)?.is_never() =>
                         {
                             let s = sid(&l, 0);
@@ -872,7 +881,7 @@ pub fn preview_all(engine: &mut Engine, ns: &str) -> Result<Vec<(Memory, Option<
         .into_iter()
         .filter(|m| !known.contains(&m.id) && engine.expiry_of(m.id).is_ok_and(|x| x.is_never()))
         .map(|m| {
-            let why = secret_reason(&m.text);
+            let why = secret_in(&m);
             (m, why)
         })
         .collect();
@@ -898,7 +907,7 @@ pub fn share(engine: &mut Engine, ns: &str, ids: &[i64]) -> Result<Vec<Memory>> 
         if sup.is_some() {
             bail!("#{id} has been replaced; share the memory that replaced it");
         }
-        if let Some(why) = secret_reason(&m.text) {
+        if let Some(why) = secret_in(&m) {
             bail!("#{id} looks like it contains {why}; it was not shared");
         }
         if !engine.expiry_of(id)?.is_never() {
