@@ -384,7 +384,7 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
 }
 
 /// Most memories the prompt hook injects, for the whole prompt and its clauses together.
-const RECALL_MAX: usize = 3;
+pub const RECALL_MAX: usize = 3;
 /// Clauses of a long prompt recalled on their own (see `clauses`), and how
 /// many first-stage candidates of each the reranker reads.
 const CLAUSES: usize = 3;

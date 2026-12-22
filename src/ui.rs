@@ -4,7 +4,8 @@
 //! prints), so other sites open in the same browser cannot read or change
 //! memories, and requests must carry a loopback Host (DNS rebinding).
 
-use crate::engine::{Engine, Memory, Scorer, TidyGroup, first_stage, score_as};
+use crate::engine::{self, Candidate, Engine, Memory, Scorer, TidyGroup, first_stage, score_as};
+use crate::links;
 use crate::mcp::{GLOBAL, date};
 use crate::playbook;
 use crate::secrets;
@@ -45,8 +46,8 @@ fn token() -> String {
     out
 }
 
-pub async fn serve(engine: Engine, port: u16, open: bool) -> Result<()> {
-    let app = App { engine: Arc::new(Mutex::new(engine)), token: Arc::new(token()) };
+/// The page and its API, behind the token and loopback checks.
+fn router(app: App) -> Router {
     let api = Router::new()
         .route("/api/state", get(state))
         .route("/api/list", get(list))
@@ -54,16 +55,22 @@ pub async fn serve(engine: Engine, port: u16, open: bool) -> Result<()> {
         .route("/api/forget", post(forget))
         .route("/api/edit", post(edit))
         .route("/api/share", post(share))
+        .route("/api/graph", get(graph))
+        .route("/api/examples", get(examples))
         .route("/api/tidy", get(tidy))
         .route("/api/tidy/apply", post(tidy_apply))
         .route("/api/stale", get(outdated))
         .route("/api/stale/keep", post(still_true))
         .route_layer(middleware::from_fn_with_state(app.clone(), require_token));
-    let router = Router::new()
+    Router::new()
         .route("/", get(|| async { Html(PAGE) }))
         .merge(api)
         .layer(middleware::from_fn(loopback_host))
-        .with_state(app.clone());
+        .with_state(app)
+}
+
+pub async fn serve(engine: Engine, port: u16, open: bool) -> Result<()> {
+    let app = App { engine: Arc::new(Mutex::new(engine)), token: Arc::new(token()) };
     let addr = SocketAddr::from(([127, 0, 0, 1], port));
     let listener = tokio::net::TcpListener::bind(addr).await?;
     let url = format!("http://{}/#{}", listener.local_addr()?, app.token);
@@ -78,7 +85,7 @@ pub async fn serve(engine: Engine, port: u16, open: bool) -> Result<()> {
         };
         let _ = std::process::Command::new(cmd).arg(&url).spawn();
     }
-    axum::serve(listener, router)
+    axum::serve(listener, router(app))
         .with_graceful_shutdown(async {
             let _ = tokio::signal::ctrl_c().await;
         })
@@ -124,6 +131,7 @@ async fn state(State(app): State<App>) -> Response {
             "scorer": format!("{:?}", e.scorer()),
             "threshold": e.threshold(),
             "global": GLOBAL,
+            "here": e.code.as_ref().map(|r| r.ns.clone()),
         }))
         .into_response(),
         Err(err) => fail(err),
@@ -271,8 +279,87 @@ async fn search(State(app): State<App>, Query(q): Query<SearchQ>) -> Response {
         Scorer::Hybrid => "hybrid score",
         Scorer::Lexical => "keyword coverage",
     };
-    Json(json!({"returned": returned, "candidates": top, "threshold": e.threshold(), "note": note}))
-        .into_response()
+    let silent = hits.is_empty().then(|| silence(&e, &q.q, &cands));
+    Json(json!({
+        "returned": returned, "candidates": top, "threshold": e.threshold(), "note": note,
+        "silent": silent, "margin": engine::margin_for(&p, scorer), "prompt_max": crate::hook::RECALL_MAX,
+    }))
+    .into_response()
+}
+
+/// Why nothing came back, from candidates sorted best first: the rule that
+/// stopped the reply (see `engine::abstains`), and the word it is about.
+fn silence(e: &Engine, q: &str, cands: &[Candidate]) -> Value {
+    let (p, s) = (e.params, e.scorer());
+    let ranked: Vec<(f32, &Candidate)> = cands.iter().map(|c| (score_as(&p, s, c), c)).collect();
+    let time = crate::when::parse(q, e.clock()).filter(|(_, rest)| engine::is_generic(rest));
+    let why = if ranked.is_empty() {
+        "empty"
+    } else if p.time_aware && time.is_some() {
+        "time"
+    } else if ranked.iter().all(|(s, _)| !s.is_finite()) {
+        "far"
+    } else if ranked[0].0 < e.threshold() {
+        "below"
+    } else if engine::qualifier_clash(&p, &ranked) {
+        "other"
+    } else if engine::asked_missing(&p, &ranked) {
+        "asked"
+    } else {
+        "rule"
+    };
+    let word = (why == "asked").then(|| links::asked_word(q)).flatten();
+    json!({"why": why, "word": word})
+}
+
+/// Every memory of a project and global memory with what it connects to:
+/// what replaced it, what it was drawn from, its key's family and the things
+/// its text names (see `links`). Reads only.
+async fn graph(State(app): State<App>, Query(q): Query<ListQ>) -> Response {
+    let mut e = app.engine.lock().unwrap();
+    match graph_json(&mut e, &q.ns) {
+        Ok(v) => Json(v).into_response(),
+        Err(err) => fail(err),
+    }
+}
+
+fn graph_json(e: &mut Engine, ns: &str) -> Result<Vec<Value>> {
+    let nss = scope(ns);
+    let mut live: Vec<(String, Memory)> = Vec::new();
+    for ns in &nss {
+        live.extend(e.list(ns, usize::MAX, None)?.into_iter().map(|m| (ns.to_string(), m)));
+    }
+    let ids: Vec<i64> = live.iter().map(|(_, m)| m.id).collect();
+    let old = links::replaced(e.conn(), &nss, &ids.iter().copied().collect())?;
+    let derived = links::derived(e.conn())?;
+    let sources = e.sources(&ids)?;
+    let mut out: Vec<Value> = Vec::with_capacity(live.len() + old.len());
+    for (ns, m) in &live {
+        let mut v = mem_json(m, ns);
+        // From what is shown, so that no name brings back a masked secret.
+        let names = links::names(v["text"].as_str().unwrap_or(""));
+        v["names"] = names.iter().map(|n| json!({"kind": n.kind, "id": n.id, "label": n.label})).collect();
+        v["family"] = json!(v["key"].as_str().and_then(|k| links::family(k, ns)));
+        v["source"] = json!(sources.get(&m.id));
+        v["from"] = json!(derived.get(&m.id));
+        out.push(v);
+    }
+    for o in &old {
+        let mut v = mem_json(&o.memory, &o.ns);
+        v["replaced_by"] = json!(o.by);
+        v["merged"] = json!(o.merged);
+        out.push(v);
+    }
+    Ok(out)
+}
+
+/// Questions this project's memories answer, to try the page with.
+async fn examples(State(app): State<App>, Query(q): Query<ListQ>) -> Response {
+    let mut e = app.engine.lock().unwrap();
+    match links::examples(&mut e, &q.ns, &scope(&q.ns), q.ns == GLOBAL, 4) {
+        Ok(v) => Json(v).into_response(),
+        Err(err) => fail(err),
+    }
 }
 
 #[derive(Deserialize)]

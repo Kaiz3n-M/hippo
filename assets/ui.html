@@ -3,285 +3,868 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Nothing here may load from, or send to, anywhere but this server. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <title>hippo</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cg fill='%237c4ddb'%3E%3Ccircle cx='116' cy='78' r='51'/%3E%3Ccircle cx='400' cy='78' r='51'/%3E%3Cpath d='M62 286C84 262 87 246 90 215 98 120 160 58 258 58s158 62 167 157c4 31 11 47 30 71-45-41-105-54-155-41-30 8-55 8-85 0-50-13-108 0-153 41z'/%3E%3Cpath d='M45 370c0-70 55-115 120-115 40 0 60 14 95 14s55-14 92-14c63 0 116 45 116 110 0 75-98 119-210 119-118 0-213-44-213-114z'/%3E%3C/g%3E%3Cg fill='%23fbaa12' stroke='%23fbaa12' stroke-width='12'%3E%3Cpath fill='none' d='M172 142l51-35 53 41 51-31 33 21'/%3E%3Ccircle cx='223' cy='107' r='20'/%3E%3Ccircle cx='276' cy='148' r='14'/%3E%3C/g%3E%3C/svg%3E">
 <style>
+:root {
+  --page: #fbfaff; --sheet: #ffffff; --line: #ddd6ea; --ink: #1d1329; --soft: #5f5470;
+  --brand: #3b0374; --brand-ink: #ffffff; --brand-soft: #d9c8f2; --rail-on: #57209a;
+  --act: #5a1fa8; --hover: #f1ebfb; --gold: #fbaa12; --link: #a86a00; --old: #857b93; --bad: #b3261e; --add: #fde7b8;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
   :root {
-    --bg: #fbfaf8; --panel: #ffffff; --line: #e7e3ee; --text: #1d1b22; --muted: #6b6676;
-    --accent: #3b0a72; --accent-soft: #efe8fa; --gold: #f2a71b; --ok: #1a7f37; --warn: #b42318;
-    color-scheme: light dark;
+    --page: #15101d; --sheet: #1d1628; --line: #3a3049; --ink: #f1ecf8; --soft: #b3a8c4;
+    --brand: #2f1259; --brand-ink: #ffffff; --brand-soft: #cfbdec; --rail-on: #4d2788;
+    --act: #bfa3ff; --hover: #281e38; --gold: #fbaa12; --link: #d39a35; --old: #8f849f; --bad: #ff8f85; --add: #5a4210;
   }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #0d1117; --panel: #151b23; --line: #2a313c; --text: #e6edf3; --muted: #8b949e;
-            --accent: #b9a3fb; --accent-soft: #241d3a; --gold: #f5b93c; --ok: #56d364; --warn: #f85149; }
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; font: 15px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-         background: var(--bg); color: var(--text); }
-  header { display: flex; align-items: center; gap: 12px; padding: 14px 24px; border-bottom: 1px solid var(--line); }
-  header h1 { font-size: 18px; margin: 0; letter-spacing: .2px; }
-  header .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--gold); }
-  header .meta { margin-left: auto; color: var(--muted); font-size: 13px; }
-  .wrap { display: grid; grid-template-columns: 240px 1fr; min-height: calc(100vh - 53px); }
-  nav { border-right: 1px solid var(--line); padding: 16px 12px; }
-  nav h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 8px 8px 6px; }
-  nav button { all: unset; display: flex; justify-content: space-between; width: 100%; box-sizing: border-box;
-               padding: 7px 10px; border-radius: 8px; cursor: pointer; }
-  nav button:hover { background: var(--accent-soft); }
-  nav button[aria-current="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
-  nav button:focus-visible, .btn:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  nav .count { color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 400; }
-  main { padding: 24px 32px; max-width: 980px; }
-  .search { display: flex; gap: 10px; margin-bottom: 8px; }
-  .search input { flex: 1; font: inherit; padding: 11px 14px; border-radius: 10px; border: 1px solid var(--line);
-                  background: var(--panel); color: var(--text); }
-  .hint { color: var(--muted); font-size: 13px; margin: 0 0 20px; }
-  h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 22px 0 8px; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 8px 0;
-          display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; }
-  .card .text { white-space: pre-wrap; overflow-wrap: anywhere; }
-  .card .reasons { grid-column: 1; margin: 2px 0; padding-left: 18px; color: var(--warn); font-size: 13px; }
-  .card .info { grid-column: 1; color: var(--muted); font-size: 12.5px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  .chip { background: var(--accent-soft); color: var(--accent); border-radius: 999px; padding: 1px 8px; font-size: 12px; }
-  .actions { grid-row: 1 / span 2; grid-column: 2; display: flex; gap: 6px; align-items: start; }
-  .btn { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--line);
-         background: transparent; color: var(--text); cursor: pointer; }
-  .btn:hover { border-color: var(--accent); }
-  .btn.danger { color: var(--warn); }
-  .btn.primary { background: var(--accent); color: var(--panel); border-color: var(--accent); }
-  textarea { width: 100%; font: inherit; padding: 8px; border-radius: 8px; border: 1px solid var(--line);
-             background: var(--bg); color: var(--text); min-height: 70px; }
-  .silent { border: 1px dashed var(--line); border-radius: 12px; padding: 14px; color: var(--muted); }
-  .bar { display: inline-block; vertical-align: middle; position: relative; height: 6px; background: var(--line); border-radius: 3px; width: 140px; }
-  .bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: var(--muted); }
-  .bar i.ok { background: var(--ok); }
-  .bar b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--gold); }
-  .empty { color: var(--muted); padding: 30px 0; }
-  .group { border: 1px solid var(--line); border-radius: 14px; padding: 6px 12px 12px; margin: 14px 0; background: var(--bg); }
-  .group .card { margin: 6px 0; }
-  .group .role { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 8px 2px 0; }
-  .group .card.gone .text { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--line); }
-  .group .foot { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 6px; }
-  .chip.kind { background: transparent; border: 1px solid var(--line); color: var(--muted); }
-  .err { color: var(--warn); }
-  @media (max-width: 720px) { .wrap { grid-template-columns: 1fr; } nav { border-right: 0; border-bottom: 1px solid var(--line); } main { padding: 18px; } }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+h1, h2, h3, p, ul, ol, dl, dd { margin: 0; padding: 0; }
+button, input, textarea, select { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--act); outline-offset: 2px; border-radius: 4px; }
+a { color: var(--act); text-underline-offset: 3px; }
+code { font: .9em ui-monospace, "SF Mono", Menlo, Consolas, monospace; background: var(--hover); padding: 1px 4px; border-radius: 3px; overflow-wrap: anywhere; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Who the memories belong to: the purple side. */
+.app { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: 100vh; }
+.rail { background: var(--brand); color: var(--brand-ink); padding: 26px 16px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+.rail :focus-visible { outline-color: var(--gold); }
+.logo { display: flex; align-items: center; gap: 12px; padding: 0 10px; }
+.logo svg { width: 50px; height: 50px; flex: none; }
+.logo b { font-size: 27px; font-weight: 700; letter-spacing: -.02em; }
+.tag { color: var(--brand-soft); font-size: 14px; line-height: 1.45; padding: 10px 10px 0; }
+.rail h2 { font-size: 14px; font-weight: 500; color: var(--brand-soft); margin: 30px 10px 6px; }
+.rail ul { list-style: none; }
+.rail li a { display: flex; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: 6px; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+.rail li a:hover { background: var(--rail-on); }
+.rail li a[aria-current] { background: var(--brand-ink); color: #3b0374; font-weight: 650; }
+.rail li span { opacity: .8; font-variant-numeric: tabular-nums; font-weight: 400; }
+.rail select { display: none; }
+
+/* What to do with them: the tabs. */
+.tabs { display: flex; gap: 26px; padding: 0 44px; border-bottom: 1px solid var(--line); background: var(--sheet); position: sticky; top: 0; z-index: 2; overflow-x: auto; }
+.tabs a { padding: 17px 0 14px; color: var(--soft); text-decoration: none; border-bottom: 3px solid transparent; white-space: nowrap; font-weight: 550; }
+.tabs a:hover { color: var(--ink); border-color: var(--line); }
+.tabs a[aria-current] { color: var(--ink); border-color: var(--gold); }
+main { padding: 38px 44px 90px; }
+.col { max-width: 780px; }
+h1 { font-size: 30px; line-height: 1.2; letter-spacing: -.02em; font-weight: 700; text-wrap: balance; }
+h2 { font-size: 19px; line-height: 1.3; letter-spacing: -.01em; font-weight: 650; }
+.lead { color: var(--soft); margin-top: 8px; max-width: 62ch; }
+.soft { color: var(--soft); }
+.small { font-size: 14px; }
+.err { color: var(--bad); }
+
+.btn { display: inline-block; padding: 8px 15px; border-radius: 6px; border: 1.5px solid var(--act); background: none; color: var(--act); font-weight: 600; cursor: pointer; text-decoration: none; }
+.btn:hover { background: var(--hover); }
+.btn.main { background: var(--act); color: var(--sheet); }
+.btn.main:hover { filter: brightness(1.12); }
+.btn.bad { border-color: var(--bad); color: var(--bad); }
+.btn[disabled] { opacity: .5; cursor: default; }
+.text-btn { background: none; border: 0; padding: 2px 0; color: var(--act); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; text-align: left; }
+.text-btn:hover { text-decoration-thickness: 2px; }
+
+.ask { display: flex; gap: 10px; margin-top: 22px; }
+.ask input, .find { flex: 1; min-width: 0; padding: 13px 15px; border: 1.5px solid var(--old); border-radius: 6px; background: var(--sheet); }
+.ask input { font-size: 18px; }
+.ask input:focus, .find:focus { outline: 3px solid var(--act); outline-offset: 0; border-color: transparent; }
+.ask .btn { padding: 0 26px; font-size: 17px; }
+::placeholder { color: var(--soft); opacity: 1; }
+.tries { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: baseline; }
+
+/* What the agent gets. */
+.gets { background: var(--brand); color: var(--brand-ink); border-radius: 10px; margin-top: 34px; padding: 26px 30px 12px; }
+.gets h2 { font-size: 16px; font-weight: 500; color: var(--brand-soft); letter-spacing: 0; }
+.gets ul { list-style: none; margin-top: 8px; }
+.gets li { position: relative; padding: 10px 0 18px 30px; }
+.gets li::before { content: ""; position: absolute; left: 0; top: 19px; width: 13px; height: 13px; border-radius: 50%; background: var(--gold); }
+.gets li:not(:last-child)::after { content: ""; position: absolute; left: 5.5px; top: 30px; bottom: -20px; width: 2px; background: var(--gold); }
+.gets .words { font-size: 22px; line-height: 1.38; letter-spacing: -.01em; }
+.gets code { background: var(--rail-on); }
+.gets .under { color: var(--brand-soft); font-size: 14px; margin-top: 6px; }
+.gets .text-btn { color: var(--brand-ink); }
+.gets :focus-visible { outline-color: var(--gold); }
+.none { margin-top: 34px; padding: 26px 30px; border: 2px dashed var(--old); border-radius: 10px; }
+.none h2 { font-size: 24px; }
+.none p { margin-top: 8px; max-width: 60ch; }
+.after { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 14px; }
+
+.near { margin-top: 44px; }
+.near table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+.near th { text-align: left; font-weight: 400; font-size: 13px; color: var(--soft); vertical-align: bottom; padding: 0; }
+.near td { border-top: 1px solid var(--line); padding: 12px 0; vertical-align: top; }
+.near td:first-child { padding-right: 24px; }
+.near .strip { width: 250px; position: relative; padding: 0; }
+.near th.strip { height: 44px; }
+.near .strip i { position: absolute; top: 0; bottom: -1px; width: 2px; background: var(--link); }
+.near .strip u { position: absolute; top: 18px; width: 11px; height: 11px; margin-left: -5px; border-radius: 50%; background: var(--act); }
+.near .strip u.in { background: var(--gold); top: 27px; }
+.near .strip em { position: absolute; font-style: normal; white-space: nowrap; }
+.near .strip s { position: absolute; left: 0; right: 0; top: 23px; height: 1px; background: var(--line); }
+
+/* Lists of memories: one memory, one row, one click. */
+.group { margin-top: 34px; }
+.group > h2 { padding-bottom: 8px; }
+.group > h2 small { font-size: 14px; font-weight: 400; color: var(--soft); letter-spacing: 0; margin-left: 6px; }
+.rows { list-style: none; border-bottom: 1px solid var(--line); }
+.row { display: grid; grid-template-columns: 1fr auto; gap: 2px 18px; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); padding: 14px 10px 14px 0; cursor: pointer; }
+.row:hover { background: var(--hover); box-shadow: -12px 0 0 var(--hover); }
+.row[aria-expanded="true"] { background: var(--hover); box-shadow: -12px 0 0 var(--hover); }
+.row .words { font-size: 17.5px; line-height: 1.45; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.row .more { grid-column: 1; color: var(--soft); font-size: 14px; }
+.row .open { grid-column: 2; grid-row: 1; color: var(--act); font-size: 14px; font-weight: 600; padding-top: 3px; }
+.words { overflow-wrap: anywhere; }
+.words p + p, .words ol + p { margin-top: 5px; }
+.words ol { padding-left: 1.6em; margin-top: 5px; }
+.words li + li { margin-top: 3px; }
+.bar { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; margin-top: 22px; }
+.bar .find { padding: 9px 12px; max-width: 340px; }
+.pick { display: flex; border: 1.5px solid var(--old); border-radius: 6px; overflow: hidden; }
+.pick button { border: 0; background: none; padding: 7px 14px; cursor: pointer; }
+.pick button:hover { background: var(--hover); }
+.pick button + button { border-left: 1.5px solid var(--old); }
+.pick button[aria-pressed="true"] { background: var(--act); color: var(--sheet); font-weight: 600; }
+.pick button:focus-visible { outline-offset: -3px; }
+
+/* One memory, opened. */
+#open { position: fixed; top: 0; right: 0; bottom: 0; width: min(430px, 100vw); background: var(--sheet); border-left: 1px solid var(--line); box-shadow: -4px 0 18px rgb(20 5 40 / .08); padding: 22px 28px 50px; overflow-y: auto; z-index: 5; }
+#open[hidden] { display: none; }
+#open header { display: flex; justify-content: space-between; align-items: center; color: var(--soft); }
+#open > .words { font-size: 21px; line-height: 1.42; margin-top: 14px; }
+#open dl { display: grid; grid-template-columns: max-content 1fr; gap: 5px 16px; margin-top: 22px; font-size: 15px; }
+#open dt { color: var(--soft); }
+#open dd { overflow-wrap: anywhere; }
+#open h3 { font-size: 16px; margin: 30px 0 8px; }
+#open .acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+#open textarea { width: 100%; min-height: 190px; margin-top: 14px; padding: 11px; border: 1.5px solid var(--old); border-radius: 6px; background: var(--page); font-size: 17px; line-height: 1.45; }
+.links { list-style: none; font-size: 15px; }
+.links li + li { margin-top: 7px; }
+.links .why { color: var(--soft); font-size: 14px; margin-top: 14px; }
+.confirm { border: 1.5px solid var(--bad); border-radius: 6px; padding: 14px; margin-top: 24px; }
+.confirm .acts { margin-top: 12px !important; }
+
+/* What a memory said before. */
+.past { list-style: none; position: relative; }
+.past li { position: relative; padding: 0 0 20px 32px; }
+.past li::before { content: ""; position: absolute; left: 1px; top: 6px; width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--old); background: var(--page); z-index: 1; }
+.past li.now::before { background: var(--act); border-color: var(--act); }
+.past li:not(:last-child)::after { content: ""; position: absolute; left: 6.5px; top: 14px; bottom: -8px; width: 2px; background: var(--old); }
+.past .when { color: var(--soft); font-size: 14px; }
+.past .was { color: var(--soft); }
+.past mark { background: var(--add); color: var(--ink); border-radius: 2px; padding: 0 2px; }
+.past .now .words { font-size: 18px; }
+.story { border-top: 1px solid var(--line); padding-top: 22px; margin-top: 12px; }
+#open .past li::before { background: var(--sheet); }
+#open .past li.now::before { background: var(--act); }
+
+/* The map: a night sky in both themes, like the logo. */
+.key { display: flex; flex-wrap: wrap; gap: 6px 26px; font-size: 14px; color: var(--n-soft); padding-bottom: 6px; }
+.key span { display: inline-flex; align-items: center; gap: 8px; }
+.lit { margin-top: 18px; }
+.lit ul { list-style: none; margin-top: 4px; }
+.sky { --n-ink: #fff; --n-soft: #cdbbe8; --n-dot: #c3a6ff; --n-old: #a593c4; --night: #2b0757; background: var(--night); border-radius: 10px; margin-top: 24px; padding: 22px 26px 6px; }
+#map { display: block; width: 100%; margin-top: 18px; overflow: visible; }
+#map text { fill: var(--n-ink); font-size: 14.5px; }
+#map .title { font-size: 17px; font-weight: 650; }
+#map .kind { font-size: 13px; font-weight: 400; fill: var(--n-soft); }
+#map .chain { fill: none; stroke: var(--gold); stroke-width: 2; stroke-linejoin: round; }
+#map .cross { fill: none; stroke: var(--gold); stroke-width: 1.3; opacity: .6; }
+#map .cross.from { stroke: var(--n-dot); stroke-dasharray: 5 4; opacity: .9; }
+#map .cross.far { opacity: 0; }
+#map .cross.on { opacity: 1; stroke-width: 2.4; }
+#map .reach { fill: none; stroke: transparent; stroke-width: 11; }
+#map .hub { fill: var(--gold); }
+#map .was { stroke: var(--n-old); stroke-width: 1.8; fill: var(--night); }
+#map .dot { cursor: pointer; }
+#map .dot .m { fill: var(--n-dot); }
+#map .dot .aim { fill: transparent; }
+#map .dot:hover text, #map .dot.sel text, #map .dot.near text { text-decoration: underline; text-underline-offset: 3px; }
+#map .dot.near .m, #map .dot:hover .m, #map .dot.sel .m { fill: var(--n-ink); }
+#map .dot:focus { outline: none; }
+#map .dot:focus-visible .aim { stroke: var(--n-ink); stroke-width: 2.5; }
+#map.asked .dot:not(.hit), #map.asked .chain, #map.asked .cross:not(.far), #map.asked .title, #map.asked .was, #map.asked .hub { opacity: .5; }
+#map.asked .dot:not(.hit):hover, #map.asked .dot:not(.hit):focus-visible, #map.asked .cross.on { opacity: 1; }
+#map .hit .m { fill: var(--gold); }
+#map .hit .halo { fill: none; stroke: var(--gold); stroke-width: 2.5; }
+#map .hit text { font-weight: 650; }
+#tip { position: fixed; z-index: 9; max-width: 340px; background: var(--ink); color: var(--page); padding: 9px 12px; border-radius: 6px; font-size: 14px; line-height: 1.4; pointer-events: none; }
+#tip small { display: block; opacity: .8; font-size: 13px; margin-top: 3px; }
+#tip[hidden] { display: none; }
+
+.merge { border: 1.5px solid var(--line); border-radius: 8px; background: var(--sheet); padding: 18px 20px; margin-top: 16px; }
+.merge .soft { font-size: 14px; }
+.merge .words { margin: 2px 0 14px; font-size: 17px; }
+.merge .gone { color: var(--soft); }
+.merge .acts { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.why-list { padding-left: 20px; margin: -8px 0 14px; color: var(--bad); font-size: 15px; }
+
+@media (max-width: 860px) {
+  .app { display: block; }
+  .rail { position: static; height: auto; padding: 14px 18px; display: grid; grid-template-columns: auto 1fr; gap: 0 14px; align-items: center; }
+  .rail .tag, .rail nav { display: none; }
+  .logo { padding: 0; gap: 8px; } .logo svg { width: 36px; height: 36px; } .logo b { font-size: 21px; }
+  .rail select { display: block; justify-self: end; max-width: 100%; padding: 7px 8px; border-radius: 6px; border: 1.5px solid var(--brand-soft); background: var(--brand); color: var(--brand-ink); }
+  .tabs { padding: 0 18px; gap: 20px; }
+  .sky { margin-left: -18px; margin-right: -18px; border-radius: 0; padding: 18px 16px 4px; }
+  main { padding: 26px 18px 70px; }
+  h1 { font-size: 25px; }
+  .gets { padding: 20px 18px 6px; } .gets .words { font-size: 19px; } .none { padding: 20px 18px; }
+  .ask .btn { padding: 0 18px; }
+  .near tr { display: block; border-top: 1px solid var(--line); padding: 10px 0 4px; }
+  .near tr:first-child { border: 0; }
+  .near td, .near th { display: block; border: 0; padding: 0; }
+  .near th:first-child { display: none; }
+  .near td.strip { height: 34px; } .near .strip { width: 100%; } .near .strip u { top: 12px; } .near .strip s { top: 17px; }
+  .row .open { display: none; }
+}
+@media (min-width: 1180px) { .paned .col { max-width: min(780px, calc(100vw - 236px - 430px - 88px)); } }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+@media (forced-colors: active) { .sky { border: 1px solid; } #map .dot .m { fill: CanvasText; } #map .hit .m, #map .hub { fill: Highlight; } }
 </style>
 </head>
 <body>
-<header>
-  <span class="dot" aria-hidden="true"></span>
-  <h1>hippo</h1>
-  <span class="meta" id="meta"></span>
-</header>
-<div class="wrap">
-  <nav aria-label="Namespaces"><h2>Memory</h2><div id="spaces"></div>
-    <h2>Clean up</h2><button id="tidy" type="button" aria-current="false"><span>Tidy</span><span class="count" id="tidy-count"></span></button></nav>
-  <main>
-    <form class="search" id="form" role="search">
-      <input id="q" type="search" autocomplete="off" placeholder="Ask the way your agent would, e.g. which package manager do I use?" aria-label="Search memories">
-      <button class="btn primary" type="submit">Recall</button>
-    </form>
-    <p class="hint" id="hint"></p>
-    <div id="out" aria-live="polite"></div>
-  </main>
+<div class="app">
+  <aside class="rail">
+    <div class="logo">
+      <svg viewBox="0 0 512 512" aria-hidden="true"><g fill="#a98bfa"><circle cx="116" cy="78" r="51"/><circle cx="400" cy="78" r="51"/><path d="M62 286C84 262 87 246 90 215 98 120 160 58 258 58s158 62 167 157c4 31 11 47 30 71-45-41-105-54-155-41-30 8-55 8-85 0-50-13-108 0-153 41z"/><path d="M45 370c0-70 55-115 120-115 40 0 60 14 95 14s55-14 92-14c63 0 116 45 116 110 0 75-98 119-210 119-118 0-213-44-213-114z"/></g><g fill="#fff"><ellipse cx="120" cy="104" rx="13" ry="22" transform="rotate(-38 120 104)"/><ellipse cx="396" cy="104" rx="13" ry="22" transform="rotate(38 396 104)"/><ellipse cx="164" cy="327" rx="21" ry="26" transform="rotate(-18 164 327)"/><ellipse cx="354" cy="327" rx="21" ry="26" transform="rotate(18 354 327)"/><path d="M136 395c62 43 178 43 240 0-10 32-55 55-119 55-62 0-110-22-121-55zM141 220c2-52 56-54 59 0-12 8-16-14-30-14s-17 22-29 14zM320 220c2-52 56-54 59 0-12 8-16-14-30-14s-17 22-29 14z"/></g><g fill="#fbaa12"><path fill="none" stroke="#fbaa12" stroke-width="9" d="M172 142l51-35 53 41 51-31 33 21"/><circle cx="172" cy="142" r="13"/><circle cx="223" cy="107" r="19"/><circle cx="276" cy="148" r="14"/><circle cx="327" cy="117" r="13"/><circle cx="361" cy="138" r="10"/></g></svg>
+      <b>hippo</b>
+    </div>
+    <p class="tag">What your coding agents remember, kept on this computer.</p>
+    <nav aria-label="Whose memories"><h2>Show memories about</h2><ul id="who"></ul></nav>
+    <select id="who-small" aria-label="Show memories about"></select>
+  </aside>
+  <div>
+    <nav class="tabs" id="tabs" aria-label="Views"></nav>
+    <main id="main" tabindex="-1"></main>
+  </div>
 </div>
+<aside id="open" aria-label="Memory" hidden></aside>
+<div id="tip" hidden></div>
+<p class="sr" id="say" role="status"></p>
 <script>
+"use strict";
 const token = location.hash.slice(1);
-const state = { ns: null, global: "global", threshold: 0, view: "list" };
 const $ = (id) => document.getElementById(id);
+const VIEWS = [["ask", "Ask"], ["memories", "Memories"], ["map", "Map"], ["history", "History"], ["tidy", "Clean up"]];
+const S = { ns: null, view: "ask", q: "", global: "global", teams: [], spaces: [], open: null, by: "date", asList: false, scores: false };
+let D = null; // the memories of S.ns and how they connect
 
 async function api(path, body) {
-  const r = await fetch(path, body === undefined
-    ? { headers: { "x-hippo-token": token } }
-    : { method: "POST", headers: { "x-hippo-token": token, "content-type": "application/json" }, body: JSON.stringify(body) });
+  let r;
+  try {
+    r = await fetch(path, body === undefined ? { headers: { "x-hippo-token": token } }
+      : { method: "POST", headers: { "x-hippo-token": token, "content-type": "application/json" }, body: JSON.stringify(body) });
+  } catch { throw new Error("hippo has stopped. Run hippo ui --open in a terminal to start it again."); }
+  if (r.status === 401) throw new Error("This link has expired. Run hippo ui --open in a terminal for a new one.");
   if (!r.ok) throw new Error(await r.text());
   return r.json();
 }
 
-function el(tag, attrs = {}, ...kids) {
-  const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v);
+// Memory text only ever goes in as text nodes, never as markup.
+const SVG = "http://www.w3.org/2000/svg";
+function put(e, attrs, kids) {
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v === true ? "" : v);
   }
-  for (const k of kids) if (k != null) e.append(k);
+  for (const k of kids.flat(9)) if (k != null && k !== false) e.append(k);
   return e;
 }
+const el = (tag, attrs, ...kids) => put(document.createElement(tag), attrs, kids);
+const sv = (tag, attrs, ...kids) => put(document.createElementNS(SVG, tag), attrs, kids);
+const many = (n, one, more) => `${n.toLocaleString()} ${n === 1 ? one : more || one + "s"}`;
+const day = (iso) => new Date(iso + "T12:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+const who = (ns) => (ns === S.global ? "you" : ns);
+const Who = (ns) => (ns === S.global ? "About you" : ns);
 
-function label(ns) { return ns === state.global ? "You (global)" : ns; }
-
-async function loadSpaces() {
-  const s = await api("/api/state");
-  state.global = s.global; state.threshold = s.threshold; state.teams = s.teams || [];
-  $("meta").textContent = `scorer ${s.scorer.toLowerCase()} · threshold ${s.threshold.toFixed(2)}`;
-  const spaces = s.namespaces.slice().sort((a, b) => (b.name === s.global) - (a.name === s.global) || a.name.localeCompare(b.name));
-  if (!state.ns) state.ns = (spaces.find(x => x.name !== s.global) || spaces[0] || {}).name || s.global;
-  const box = $("spaces"); box.replaceChildren();
-  if (!spaces.length) box.append(el("p", { class: "hint" }, "Nothing stored yet."));
-  for (const x of spaces) {
-    box.append(el("button", { "aria-current": String(x.name === state.ns && state.view === "list"), onclick: () => { state.ns = x.name; state.view = "list"; $("q").value = ""; render(); } },
-      el("span", {}, label(x.name)), el("span", { class: "count" }, String(x.live))));
-  }
-  $("hint").textContent = state.ns === state.global
-    ? "Facts about you, shared by every project."
-    : `Recall here searches "${state.ns}" and your global memory, as your agent would.`;
-}
-
-function card(m, extra, actions = true) {
-  const info = el("div", { class: "info" },
-    el("span", {}, `#${m.id}`), m.key ? el("span", { class: "chip" }, m.key) : null,
-    ...m.tags.map(t => el("span", { class: "chip" }, "#" + t)),
-    m.shared ? el("span", { class: "chip", title: "Shared with the team through git" }, "team") : null,
-    m.cues ? el("span", { class: "chip kind", title: "Other words it is found by; not part of the memory: " + m.cues.join(" · ") }, "cues") : null,
-    m.expires ? el("span", { class: "chip", title: "Recalled only until then; hippo tidy deletes it after" }, m.expires) : null,
-    m.namespace !== state.ns ? el("span", {}, label(m.namespace)) : null, el("span", {}, m.date), extra || null);
-  const text = el("div", { class: "text" }, m.text);
-  const c = el("article", { class: "card" }, text, info);
-  const del = el("button", { class: "btn danger", type: "button" }, "Delete");
-  del.onclick = async () => {
-    if (del.dataset.armed) { await api("/api/forget", { id: m.id, ns: m.namespace }); refresh(); return; }
-    del.dataset.armed = "1"; del.textContent = "Delete for good?";
-    setTimeout(() => { delete del.dataset.armed; del.textContent = "Delete"; }, 4000);
-  };
-  const edit = el("button", { class: "btn", type: "button" }, "Edit");
-  edit.onclick = () => {
-    const ta = el("textarea", { "aria-label": "Memory text" }); ta.value = m.text;
-    const save = el("button", { class: "btn primary", type: "button" }, "Save");
-    const cancel = el("button", { class: "btn", type: "button", onclick: refresh }, "Cancel");
-    save.onclick = async () => {
-      try {
-        const r = await api("/api/edit", { id: m.id, ns: m.namespace, text: ta.value });
-        if (r.redacted && r.redacted.length) alert("Saved with the secret value replaced by [redacted] (" + r.redacted.join(", ") + ").");
-        refresh();
-      }
-      catch (e) { c.append(el("div", { class: "err" }, e.message)); }
-    };
-    c.replaceChildren(ta, el("div", { class: "actions" }, save, cancel));
-    ta.focus();
-  };
-  let team = null;
-  if (actions && (state.teams || []).includes(m.namespace)) {
-    team = el("button", { class: "btn", type: "button", title: m.shared
-      ? "Remove it from the repository's .hippo/memories.jsonl; your copy stays"
-      : "Write it to the repository's .hippo/memories.jsonl, which teammates get through git" },
-      m.shared ? "Unshare" : "Share with team");
-    team.onclick = async () => {
-      try { await api("/api/share", { id: m.id, ns: m.namespace, share: !m.shared }); refresh(); }
-      catch (e) { c.append(el("div", { class: "err" }, e.message)); }
-    };
-  }
-  if (actions) c.append(el("div", { class: "actions" }, edit, team, del));
-  return c;
-}
-
-async function renderTidy(out) {
-  const where = state.ns === state.global ? "your global memory" : `${state.ns} and your global memory`;
-  $("hint").textContent = `Memories in ${where} that repeat each other, or an older value of something saved again. Merging keeps one and hides the others (undo with hippo tidy --undo); nothing is deleted.`;
-  const groups = await api(`/api/tidy?ns=${encodeURIComponent(state.ns)}`);
-  const stale = el("div");
-  const nStale = await renderOutdated(stale);
-  $("tidy-count").textContent = groups.length + nStale ? String(groups.length + nStale) : "";
-  const n = groups.reduce((a, g) => a + g.drop.length, 0);
-  out.append(el("h3", {}, groups.length ? `${n} duplicate or outdated ${n === 1 ? "memory" : "memories"}` : "No duplicates to merge"));
-  if (!groups.length) out.append(el("p", { class: "empty" }, "No near-duplicates or outdated values found. Only clear cases are proposed: two memories about different things are never merged."));
-  for (const g of groups) {
-    const box = el("section", { class: "group", "aria-label": `Merge into #${g.keep.id}` });
-    box.append(el("div", { class: "role" }, "Keep"), card(g.keep, null, false));
-    box.append(el("div", { class: "role" }, g.drop.length === 1 ? "Replaces" : `Replaces ${g.drop.length}`));
-    for (const d of g.drop) {
-      const c = card(d, el("span", { class: "chip kind" }, d.kind), false);
-      c.classList.add("gone");
-      box.append(c);
+const coded = (line) => line.split("`").map((p, i, all) => (i % 2 && i < all.length - 1 ? el("code", {}, p) : i % 2 ? "`" + p : p));
+/** A memory's text, with its lines and numbered steps. */
+function words(text) {
+  const out = el("div", { class: "words" });
+  let list = null;
+  for (const line of text.split("\n")) {
+    const step = /^\s*(\d+)[.)]\s+(.*)/.exec(line);
+    if (step) {
+      if (!list) out.append(list = el("ol", { start: step[1] }));
+      list.append(el("li", {}, coded(step[2])));
+    } else if (line.trim()) {
+      list = null;
+      const name = /^(Playbook|When|Not when|Check): (.*)/.exec(line);
+      out.append(el("p", {}, name ? [el("strong", {}, name[1] === "Playbook" ? "How to: " + name[2] : name[1] + ": "), name[1] === "Playbook" ? "" : coded(name[2])] : coded(line)));
     }
-    const go = el("button", { class: "btn primary", type: "button" }, "Merge");
-    const foot = el("div", { class: "foot" }, go);
-    go.onclick = async () => {
-      go.disabled = true;
-      try { await api("/api/tidy/apply", { ns: state.ns, keep: g.keep.id, drop: g.drop.map(d => d.id) }); render(); }
-      catch (e) { foot.prepend(el("span", { class: "err" }, e.message)); go.disabled = false; }
-    };
-    box.append(foot);
-    out.append(box);
   }
-  out.append(stale);
+  return out;
+}
+/** Its first line, for a row, and how many lines follow. */
+function short(m) {
+  const lines = m.text.split("\n").filter((l) => l.trim());
+  const steps = lines.filter((l) => /^\s*\d+[.)]\s/.test(l)).length;
+  const more = steps > 1 ? many(steps, "step") : lines.length > 1 ? many(lines.length - 1, "more line") : null;
+  return { line: (lines[0] || "").replace(/^Playbook: /, "How to: "), more };
 }
 
-async function renderOutdated(out) {
-  const items = await api(`/api/stale?ns=${encodeURIComponent(state.ns)}`);
-  if (!items.length) return 0;
-  out.append(el("h3", {}, `${items.length} ${items.length === 1 ? "memory names" : "memories name"} code that changed since`));
-  out.append(el("p", { class: "hint" }, "Each was saved while the file, script or tool it names was there. Update it, delete it, or mark it still true; hippo never changes these by itself."));
-  for (const m of items) {
-    const c = card(m, null, false);
-    c.append(el("ul", { class: "reasons" }, ...m.reasons.map(r => el("li", {}, r))));
-    const acts = el("div", { class: "actions" });
-    const run = (fn) => async (ev) => { ev.target.disabled = true; try { await fn(); render(); } catch (e) { c.append(el("div", { class: "err" }, e.message)); ev.target.disabled = false; } };
-    if (m.fix) acts.append(el("button", { class: "btn primary", type: "button", title: m.fix, onclick: run(() => api("/api/edit", { id: m.id, ns: m.namespace, text: m.fix })) }, "Update path"));
-    acts.append(el("button", { class: "btn", type: "button", onclick: run(() => api("/api/stale/keep", { id: m.id })) }, "Still true"));
-    const edit = el("button", { class: "btn", type: "button" }, "Edit");
-    edit.onclick = () => {
-      const ta = el("textarea", { "aria-label": "Memory text" }); ta.value = m.fix || m.text;
-      const save = el("button", { class: "btn primary", type: "button", onclick: run(() => api("/api/edit", { id: m.id, ns: m.namespace, text: ta.value })) }, "Save");
-      c.replaceChildren(ta, el("div", { class: "actions" }, save, el("button", { class: "btn", type: "button", onclick: refresh }, "Cancel")));
-      ta.focus();
-    };
-    const del = el("button", { class: "btn danger", type: "button" }, "Delete");
-    del.onclick = async () => {
-      if (del.dataset.armed) { await api("/api/forget", { id: m.id }); refresh(); return; }
-      del.dataset.armed = "1"; del.textContent = "Delete for good?";
-      setTimeout(() => { delete del.dataset.armed; del.textContent = "Delete"; }, 4000);
-    };
-    acts.append(edit, del);
-    c.append(acts);
-    c.classList.add("outdated");
-    out.append(c);
-  }
-  return items.length;
+// ------------------------------------------------------------------ data
+
+const KIND = { topic: "topic", file: "file", tool: "tool or service", command: "command", code: "name in the code" };
+const TOPIC = { user: "you", manifest: "project setup", playbook: "how to" };
+const nice = (s) => TOPIC[s] || s.replace(/[-_]/g, " ");
+
+async function load() {
+  const ns = S.ns, q = `?ns=${encodeURIComponent(ns)}`;
+  const [list, graph] = await Promise.all([api("/api/list" + q), api("/api/graph" + q)]);
+  const all = new Map(graph.map((m) => [m.id, m]));
+  for (const m of list) all.set(m.id, Object.assign(all.get(m.id) || { names: [] }, m));
+  const live = [...all.values()].filter((m) => !m.replaced_by);
+  const before = new Map();
+  for (const m of all.values()) if (m.replaced_by) before.set(m.replaced_by, [...(before.get(m.replaced_by) || []), m]);
+  // Everything `m` replaced, newest first.
+  const past = (m) => (before.get(m.id) || []).flatMap((o) => [o, ...past(o)]).sort((a, b) => b.id - a.id);
+  for (const m of live) m.past = past(m);
+  D = { ns, all, live, mine: live.filter((m) => m.namespace === ns).sort(newest), things: things(live) };
 }
 
-async function render() {
-  await loadSpaces();
-  const q = $("q").value.trim(), out = $("out");
-  out.replaceChildren();
-  $("tidy").setAttribute("aria-current", String(state.view === "tidy"));
+const newest = (a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.id - a.id);
+
+/** What two or more memories share. */
+function things(live) {
+  const found = new Map();
+  const add = (kind, id, label, m) => {
+    const t = found.get(kind + id) || { kind, labels: {}, ids: [] };
+    t.labels[label] = (t.labels[label] || 0) + 1;
+    if (!t.ids.includes(m.id)) t.ids.push(m.id);
+    found.set(kind + id, t);
+  };
+  for (const m of [...live].sort((a, b) => a.id - b.id)) {
+    if (m.family) add("topic", m.namespace + "\n" + m.family, nice(m.family), m);
+    for (const n of m.names) add(n.kind, n.id, n.label, m);
+  }
+  const by = new Map();
+  for (const t of found.values()) {
+    if (t.ids.length < 2) continue;
+    t.label = Object.entries(t.labels).sort((a, b) => b[1] - a[1])[0][0];
+    // Two things the same memories share are one group with two reasons.
+    const k = t.ids.join();
+    if (by.has(k)) by.get(k).also.push(t); else by.set(k, Object.assign(t, { also: [] }));
+  }
+  return [...by.values()];
+}
+const reason = (t) => [t, ...t.also].map((x) => (x.kind === "topic" ? `both about ${x.label}` : `both name ${x.label}`)).join(", ");
+
+/** Each memory in one group: the largest group first takes its members. */
+function groups() {
+  const rank = { topic: 0, tool: 1, file: 2, command: 3, code: 4 };
+  const left = new Set(D.live.map((m) => m.id)), out = [];
+  const rest = D.things.slice();
+  while (rest.length) {
+    const n = (t) => t.ids.filter((id) => left.has(id)).length;
+    rest.sort((a, b) => n(b) - n(a) || rank[a.kind] - rank[b.kind] || b.ids.length - a.ids.length || (a.label < b.label ? -1 : 1));
+    const t = rest.shift();
+    if (!n(t)) break;
+    const home = t.ids.filter((id) => left.has(id)).reverse();
+    home.forEach((id) => left.delete(id));
+    out.push({ t, home });
+  }
+  return { groups: out.sort((a, b) => b.home.length - a.home.length), alone: [...left].sort((a, b) => b - a) };
+}
+
+// ---------------------------------------------------------------- moving
+
+function href(to) {
+  const p = new URLSearchParams();
+  const t = { ns: S.ns, view: S.view, q: S.q, ...to };
+  if (t.ns) p.set("ns", t.ns);
+  p.set("view", t.view);
+  if (t.q && (t.view === "ask" || t.view === "map")) p.set("q", t.q);
+  return `?${p}#${token}`;
+}
+const link = (to, attrs, ...kids) => el("a", { href: href(to), ...attrs, onclick: (e) => {
+  if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+  e.preventDefault(); go(to);
+} }, ...kids);
+function go(to) { history.pushState(null, "", href(to)); arrive(true); }
+function read() {
+  const p = new URLSearchParams(location.search);
+  if (p.get("ns")) S.ns = p.get("ns");
+  S.q = p.get("q") || "";
+  const v = p.get("view");
+  S.view = VIEWS.some(([k]) => k === v) ? v : "ask";
+}
+async function arrive(moved) {
+  read(); shut(false);
   try {
-    if (state.view === "tidy" && !q) { await renderTidy(out); return; }
-    if (!q) {
-      const mems = await api(`/api/list?ns=${encodeURIComponent(state.ns)}`);
-      out.append(el("h3", {}, `${mems.length} ${mems.length === 1 ? "memory" : "memories"} in ${label(state.ns)}`));
-      if (!mems.length) out.append(el("p", { class: "empty" }, "Nothing here yet. Memories your agent saves will show up here."));
-      mems.forEach(m => out.append(card(m)));
-      return;
-    }
-    const r = await api(`/api/search?ns=${encodeURIComponent(state.ns)}&q=${encodeURIComponent(q)}`);
-    out.append(el("h3", {}, "What your agent gets"));
-    if (!r.returned.length) out.append(el("div", { class: "silent" }, "no memory: nothing clears the threshold, so hippo stays silent and adds nothing to the prompt."));
-    r.returned.forEach(m => out.append(card(m)));
-    out.append(el("h3", {}, "Closest candidates"));
-    const scores = r.candidates.map(c => c.score).filter(s => s !== null);
-    const lo = Math.min(r.threshold, ...scores) - 1, hi = Math.max(r.threshold, ...scores) + 1;
-    const pos = (s) => `${Math.max(0, Math.min(100, ((s - lo) / (hi - lo)) * 100))}%`;
-    for (const c of r.candidates) {
-      const bar = el("span", { class: "bar", title: `score ${c.score === null ? "not reranked" : c.score.toFixed(2)}, threshold ${r.threshold.toFixed(2)}` },
-        el("i", { class: c.returned ? "ok" : "", style: `width:${c.score === null ? "0%" : pos(c.score)}` }),
-        el("b", { style: `left:${pos(r.threshold)}` }));
-      out.append(card(c, el("span", {}, bar, " ", c.score === null ? "too far to score" : c.score.toFixed(2), c.returned ? " · returned" : ""), false));
-    }
-    if (!r.candidates.length) out.append(el("p", { class: "empty" }, "No candidates at all."));
-    out.append(el("p", { class: "hint" }, r.candidates.some(c => c.score === null)
-      ? "Nothing came close enough to be worth the slower, precise scoring step, so hippo skipped it."
-      : `Bars: ${r.note}; the gold mark is the threshold.`));
-  } catch (e) { out.append(el("p", { class: "err" }, e.message)); }
+    if (!S.spaces.length || !D || D.ns !== S.ns) await refresh();
+    frame();
+    await draw();
+    if (moved) { scrollTo(0, 0); $("main").focus({ preventScroll: true }); }
+  } catch (e) { oops(e); }
+}
+async function refresh() {
+  const s = await api("/api/state");
+  S.global = s.global; S.teams = s.teams || [];
+  S.spaces = s.namespaces.filter((x) => x.live || x.name === s.global).sort((a, b) => a.name.localeCompare(b.name));
+  if (!S.spaces.some((x) => x.name === s.global)) S.spaces.push({ name: s.global, live: 0 });
+  if (!S.ns) S.ns = (S.spaces.find((x) => x.name === s.here) || S.spaces.find((x) => x.name !== s.global) || S.spaces[0]).name;
+  await load();
+}
+const oops = (e) => $("main").replaceChildren(el("div", { class: "col" }, el("h1", {}, "That didn't work"), el("p", { class: "lead err", role: "alert" }, e.message)));
+
+function frame() {
+  const you = S.spaces.filter((x) => x.name === S.global), rest = S.spaces.filter((x) => x.name !== S.global);
+  const item = (x) => el("li", {}, link({ ns: x.name, q: "" }, { "aria-current": x.name === S.ns ? "true" : null }, el("b", { style: "font-weight:inherit" }, x.name === S.global ? "You, in every project" : x.name), el("span", {}, x.live.toLocaleString())));
+  $("who").replaceChildren(...rest.map(item), ...you.map(item));
+  $("who-small").replaceChildren(...[...rest, ...you].map((x) => el("option", { value: x.name, selected: x.name === S.ns }, x.name === S.global ? "You, in every project" : x.name)));
+  $("tabs").replaceChildren(...VIEWS.map(([k, t]) => link({ view: k, q: k === "map" || k === "ask" ? S.q : "" }, { "aria-current": k === S.view ? "page" : null }, t)));
+  document.title = `${VIEWS.find(([k]) => k === S.view)[1]}: ${Who(S.ns)} · hippo`;
+}
+const draw = () => ({ ask: ask, memories: memories, map: map, history: past, tidy: tidy })[S.view]($("main"));
+const page = (...kids) => { $("main").replaceChildren(el("div", { class: "col" }, ...kids)); return $("main").firstChild; };
+
+// ---------------------------------------------------------------- a row
+
+function row(m, more) {
+  const s = short(m);
+  const about = more || [day(m.date), s.more, m.past?.length ? `changed ${m.past.length === 1 ? "once" : m.past.length + " times"}` : null,
+    m.shared ? "shared with your team" : null, m.expires || null].filter(Boolean).join(" · ");
+  return el("li", {}, el("button", { class: "row", type: "button", "data-id": m.id, "aria-expanded": "false", onclick: (e) => show(m.id, e.currentTarget) },
+    el("span", { class: "words" }, coded(s.line)), el("span", { class: "more" }, about), el("span", { class: "open", "aria-hidden": "true" }, "Open")));
+}
+const nothingYet = () => [el("h1", {}, S.ns === S.global ? "Nothing about you yet" : `Nothing about ${S.ns} yet`),
+  el("p", { class: "lead" }, "Your agent saves memories as you work. To add the first one yourself, tell it something worth keeping:"),
+  el("p", { style: "margin-top:16px;font-size:21px" }, S.ns === S.global ? "“Remember that I prefer pnpm over npm.”" : "“Remember that we deploy to Fly.io from main.”")];
+
+// ------------------------------------------------------------------ ask
+
+function askForm(label, hint) {
+  const input = el("input", { type: "search", value: S.q, autocomplete: "off", "aria-label": hint, placeholder: hint });
+  return el("form", { class: "ask", role: "search", onsubmit: (e) => { e.preventDefault(); go({ q: input.value.trim() }); } }, input, el("button", { class: "btn main", type: "submit" }, label));
+}
+async function ask() {
+  const name = S.ns === S.global ? "you" : S.ns;
+  if (!D.live.length) return page(nothingYet());
+  const col = page(el("h1", {}, `What does your agent know about ${name}?`),
+    el("p", { class: "lead" }, "Ask what you would ask your agent. You'll see the memories hippo would give it, or why it would give none."),
+    askForm("Ask", "Type a question"));
+  const tries = el("div", { class: "tries" });
+  col.append(tries);
+  const out = el("div");
+  col.append(out);
+  if (!S.q) {
+    const newest = D.mine.slice(0, 5);
+    if (newest.length) out.append(el("section", { class: "group" }, el("h2", {}, "Newest memories"), el("ul", { class: "rows" }, newest.map((m) => row(m))),
+      el("p", { style: "margin-top:14px" }, link({ view: "memories" }, {}, D.mine.length > 1 ? `See all ${D.mine.length.toLocaleString()} memories` : "See it under Memories"))));
+    const qs = await api(`/api/examples?ns=${encodeURIComponent(S.ns)}`).catch(() => []);
+    if (S.view === "ask" && !S.q) tries.append(el("span", { class: "soft" }, "Try:"), ...[...qs, "What is the capital of Australia?"].map((q) => link({ q }, {}, q)));
+    return;
+  }
+  out.append(el("p", { class: "lead" }, "Looking…"));
+  const r = await api(`/api/search?ns=${encodeURIComponent(S.ns)}&q=${encodeURIComponent(S.q)}`);
+  out.replaceChildren(answer(r), near(r) || "");
+  $("say").textContent = r.returned.length ? `Your agent would get ${many(r.returned.length, "memory", "memories")}.` : "Your agent would get nothing.";
+}
+function answer(r) {
+  const n = r.returned.length;
+  if (n) return el("section", { class: "gets" }, el("h2", {}, n === 1 ? "Your agent would get this memory" : `Your agent would get these ${n} memories`),
+    el("ul", {}, r.returned.map((m) => el("li", {}, words(m.text), el("p", { class: "under" }, `Saved ${day(m.date)}`, m.namespace !== S.ns ? " · about you" : "", " · ",
+      el("button", { class: "text-btn", type: "button", onclick: (e) => show(m.id, e.currentTarget) }, "Open"))))),
+    n > r.prompt_max ? el("p", { class: "under", style: "padding-bottom:14px" }, `hippo adds at most ${r.prompt_max} to a prompt by itself. Your agent gets the others when it looks them up.`) : null);
+  const s = r.silent || {}, total = D.live.length;
+  const why = {
+    empty: "There is nothing stored to answer with.",
+    time: "No memory was saved in the time you asked about.",
+    asked: `The closest memory is on this subject, but it doesn't answer the “${s.word}” part of your question.`,
+    other: "The closest memory answers this for something else, and that could mislead your agent.",
+    rule: "The closest memory is about something else.",
+  }[s.why] || `${total === 1 ? "The one memory" : `None of the ${total.toLocaleString()} memories`} stored here ${total === 1 ? "doesn't come" : "comes"} close enough to your question.`;
+  return el("section", { class: "none" }, el("h2", {}, "Your agent would get nothing"), el("p", {}, why), el("p", { class: "soft" }, "hippo stays silent when it has no answer, so your agent isn't distracted by memories that don't apply."));
+}
+/** The memories that came closest, each placed on one scale against the cut-off. */
+function near(r) {
+  const list = r.candidates.filter((c) => !c.returned).slice(0, 5);
+  if (!list.length) return null;
+  if (list.every((c) => c.score == null)) list.length = Math.min(3, list.length);
+  const got = r.candidates.filter((c) => c.returned && c.score != null).map((c) => c.score);
+  const all = [...list.map((c) => c.score).filter((s) => s != null), r.threshold, ...got];
+  const lo = Math.min(...all), hi = Math.max(...all, r.threshold + (r.threshold - lo) * .4), at = (s) => `${4 + 84 * (s - lo) / (hi - lo || 1)}%`;
+  const scored = list.some((c) => c.score != null);
+  const say = (c) => c.score == null ? "Too far off to compare in detail"
+    : c.score >= r.threshold ? (got.length ? "Close enough, but the answer above fits much better" : "Close in wording, but not an answer")
+    : r.threshold - c.score < r.margin / 2 ? "Just short of the cut-off" : r.threshold - c.score < r.margin ? "Short of the cut-off" : "Well short of the cut-off";
+  const line = () => el("i", { style: `left:${at(r.threshold)}` });
+  const tick = got.length ? at(Math.max(...got)) : null;
+  return el("section", { class: "near" }, el("h2", {}, got.length || r.returned.length ? "Close, but left out" : scored ? "What came closest" : "Nothing came close. The nearest were:"),
+    scored ? el("p", { class: "soft small", style: "margin-top:4px" }, "The further right the dot, the better the match. hippo hands over nothing left of the cut-off, and only the best of what is right of it.") : null,
+    el("table", {}, el("tr", {}, el("th", { scope: "col" }, el("span", { class: "sr" }, "Memory")), scored ? el("th", { class: "strip", scope: "col" }, el("span", { class: "sr" }, "How close"),
+        el("i", { style: `left:${at(r.threshold)};top:22px`, "aria-hidden": "true" }), el("em", { style: `left:calc(${at(r.threshold)} - 20px);top:0` }, "cut-off"),
+        tick ? [el("u", { class: "in", style: `left:${tick}` }), el("em", { style: `right:calc(100% - ${tick} - 24px);top:0` }, "answer")] : null) : null),
+      list.map((c) => el("tr", {}, el("td", {}, el("button", { class: "text-btn", type: "button", onclick: (e) => show(c.id, e.currentTarget) }, coded(short(c).line)),
+          !scored ? null : el("p", { class: "soft small" }, say(c), S.scores && c.score != null ? ` (score ${c.score.toFixed(2)})` : "")),
+        scored ? el("td", { class: "strip", "aria-hidden": "true" }, el("s"), line(), c.score != null ? el("u", { style: `left:${at(c.score)}` }) : null) : null))),
+    el("div", { class: "after" }, link({ view: "map" }, {}, r.returned.length ? "See the answer on the map" : "See this on the map"),
+      scored ? el("button", { class: "text-btn", type: "button", onclick: (e) => { S.scores = !S.scores; e.target.closest("section").replaceWith(near(r)); } }, S.scores ? `Hide scores (the cut-off is ${r.threshold.toFixed(2)})` : "Show scores") : null));
 }
 
-function refresh() { render(); }
-$("form").addEventListener("submit", (e) => { e.preventDefault(); state.view = "list"; render(); });
-$("tidy").addEventListener("click", () => { state.view = "tidy"; $("q").value = ""; render(); });
-$("q").addEventListener("search", () => { if (!$("q").value) render(); });
-const params = new URLSearchParams(location.search);
-if (params.get("q")) $("q").value = params.get("q");
-if (params.get("ns")) state.ns = params.get("ns");
-if (params.get("view") === "tidy") state.view = "tidy";
-if (!token) $("out").append(el("p", { class: "err" }, "Open the full link printed by `hippo ui` (it includes a key after #)."));
-else render();
+// ------------------------------------------------------------- memories
+
+function memories() {
+  if (!D.mine.length) return page(nothingYet());
+  const you = D.live.length - D.mine.length;
+  const find = el("input", { class: "find", type: "search", placeholder: "Find a word", "aria-label": "Find a word in these memories", oninput: () => fill() });
+  const by = (k, t) => el("button", { type: "button", "aria-pressed": String(S.by === k), onclick: () => { S.by = k; const v = find.value; memories(); if (v) { const f = $("main").querySelector(".find"); f.value = v; f.dispatchEvent(new Event("input")); } $("main").querySelector(`.pick [aria-pressed="true"]`).focus(); } }, t);
+  const out = el("div");
+  page(el("h1", {}, S.ns === S.global ? "Memories about you" : `Memories about ${S.ns}`),
+    el("p", { class: "lead" }, S.ns === S.global ? "Your agents see these in every project. Open one to edit or delete it." : [`${many(D.mine.length, "memory", "memories")} your agents saved or you told them to keep. Open one to edit or delete it.`, you ? [" They also see ", link({ ns: S.global }, {}, `${many(you, "memory", "memories")} about you`), "."] : ""]),
+    el("div", { class: "bar" }, D.mine.length > 6 ? find : null, el("div", { class: "pick", role: "group", "aria-label": "Group by" }, by("date", "By date"), by("topic", "By topic"))), out);
+  function fill() {
+    const w = find.value.trim().toLowerCase();
+    const hit = (m) => !w || [m.text, m.key || "", m.tags.join(" ")].join("\n").toLowerCase().includes(w);
+    const heads = S.by === "topic" ? topics() : dates();
+    const flat = heads.flatMap(([t, small, ms]) => ms.filter(hit).map((m, i) => [i ? null : [t, small], m]));
+    out.replaceChildren();
+    if (!flat.length) out.append(el("p", { class: "lead", style: "margin-top:30px" }, `No memory contains “${find.value.trim()}”. To search by meaning, use `, link({ view: "ask", q: find.value.trim() }, {}, "Ask"), "."));
+    let at = 0, ul = null;
+    const more = el("button", { class: "btn", type: "button", style: "margin-top:20px", onclick: () => next() }, "Show more");
+    const next = () => {
+      more.remove();
+      for (const end = at + 80; at < flat.length && at < end; at++) {
+        const [head, m] = flat[at];
+        if (head) out.append(el("section", { class: "group" }, el("h2", {}, head[0], head[1] ? el("small", {}, head[1]) : null), ul = el("ul", { class: "rows" })));
+        ul.append(row(m));
+      }
+      if (at < flat.length) { more.textContent = `Show more (${(flat.length - at).toLocaleString()} left)`; out.append(more); }
+    };
+    next();
+  }
+  fill();
+}
+function dates() {
+  const now = new Date(), out = new Map();
+  for (const m of D.mine) {
+    const d = new Date(m.date + "T12:00:00"), ago = (now - d) / 864e5;
+    const t = ago < 7 ? "This week" : d.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+    out.set(t, [...(out.get(t) || []), m]);
+  }
+  return [...out].map(([t, ms]) => [t, null, ms]);
+}
+function topics() {
+  const g = groups(), mine = (ids) => ids.map((id) => D.all.get(id)).filter((m) => m.namespace === S.ns);
+  const out = g.groups.map((x) => [titled(x.t), x.t.also.length || x.t.kind === "topic" ? null : KIND[x.t.kind], mine(x.home)]);
+  out.push(["Everything else", null, mine(g.alone)]);
+  return out.filter((x) => x[2].length);
+}
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
+const named = (t) => (t.kind !== "topic" ? t.label : t.label === "you" ? "About you" : cap(t.label));
+const titled = (t) => [t, ...t.also].map(named).join(" and ");
+
+// ------------------------------------------------------- one memory, open
+
+let from = null; // what to give the focus back to
+const SOURCE = { agent: "by your agent", capture: "from what you typed", cli: "from the terminal", import: "by an import", ui: "by you, on this page", manifest: "from the project's files", model: "by a model, from a longer memory" };
+function shut(back = true) {
+  if ($("open").hidden) return;
+  $("open").hidden = true; document.body.classList.remove("paned"); S.open = null; marks();
+  if (back && from?.isConnected) from.focus();
+}
+function marks() {
+  for (const r of document.querySelectorAll(".row")) r.setAttribute("aria-expanded", String(+r.dataset.id === S.open));
+  for (const g of document.querySelectorAll("#map .dot")) g.classList.toggle("sel", +g.dataset.id === S.open);
+  trace(S.open);
+}
+function show(id, opener) {
+  let m = D.all.get(id);
+  while (m?.replaced_by) m = D.all.get(m.replaced_by);
+  if (!m) return;
+  if (opener && !$("open").contains(opener)) from = opener;
+  S.open = m.id;
+  const box = $("open"), close = el("button", { class: "btn", type: "button", onclick: () => shut() }, "Close");
+  const head = el("header", {}, el("span", {}, m.namespace === S.global ? "Memory about you" : `Memory about ${m.namespace}`), close);
+  const say = el("p", { class: "err", role: "alert" });
+  const run = (fn) => async (e) => { const b = e.currentTarget; b.disabled = true; say.textContent = ""; try { await fn(); } catch (x) { say.textContent = x.message; b.disabled = false; } };
+  const again = async (id) => { const y = scrollY; await refresh(); frame(); await draw(); scrollTo(0, y); if (id) show(id); else shut(false); };
+
+  const acts = el("div", { class: "acts" },
+    el("button", { class: "btn main", type: "button", onclick: () => {
+      const ta = el("textarea", { "aria-label": "Memory text" }); ta.value = m.text;
+      const save = run(async () => {
+        const r = await api("/api/edit", { id: m.id, ns: m.namespace, text: ta.value });
+        await again(r.id);
+        if (r.redacted?.length) $("open").querySelector("[role=alert]").textContent = `Saved. hippo replaced a secret with [redacted]: ${r.redacted.join(", ")}.`;
+        $("say").textContent = "Saved";
+      });
+      box.replaceChildren(head, ta, el("p", { class: "soft small", style: "margin-top:8px" }, "The current wording moves to the memory's history."), el("div", { class: "acts" }, el("button", { class: "btn main", type: "button", onclick: save }, "Save"), el("button", { class: "btn", type: "button", onclick: () => show(m.id) }, "Cancel")), say);
+      ta.focus();
+    } }, "Edit"),
+    S.teams.includes(m.namespace) ? el("button", { class: "btn", type: "button", onclick: run(async () => { await api("/api/share", { id: m.id, ns: m.namespace, share: !m.shared }); await again(m.id); }) }, m.shared ? "Stop sharing" : "Share with team") : null,
+    el("button", { class: "btn bad", type: "button", onclick: () => {
+      const n = m.past.length;
+      const yes = el("button", { class: "btn bad", type: "button", onclick: run(async () => { await api("/api/forget", { id: m.id, ns: m.namespace }); await again(); $("say").textContent = "Deleted"; $("main").focus(); }) }, "Delete for good");
+      acts.replaceWith(el("div", { class: "confirm" }, el("p", {}, n ? `Delete this memory and its ${many(n, "earlier version")}? You can't undo this.` : "Delete this memory? You can't undo this."), el("div", { class: "acts" }, yes, el("button", { class: "btn", type: "button", onclick: () => show(m.id) }, "Keep it"))));
+      yes.focus();
+    } }, "Delete"));
+
+  const facts = [["Saved", day(m.date) + (SOURCE[m.source] ? " " + SOURCE[m.source] : "")], m.expires ? ["Kept", m.expires] : null, S.teams.includes(m.namespace) ? ["Shared", m.shared ? "with your team, through git" : "no, only you have it"] : null,
+    m.key ? ["Filed under", el("code", {}, m.key)] : null, m.cues ? ["Also found by", m.cues.join("; ")] : null, m.tags.length ? ["Tags", m.tags.join(", ")] : null, ["Number", `${m.id}`]].filter(Boolean);
+  const kids = [head, words(m.text), acts, say, el("dl", {}, facts.map(([a, b]) => [el("dt", {}, a), el("dd", {}, b)]))];
+  if (m.past.length) kids.push(el("h3", {}, "What it said before"), story(m, false));
+  const ties = connected(m);
+  if (ties.length) kids.push(el("h3", {}, "Connected memories"), ...ties);
+  box.replaceChildren(...kids);
+  box.hidden = false; box.scrollTop = 0; document.body.classList.add("paned");
+  marks(); close.focus({ preventScroll: true });
+}
+function connected(m) {
+  const item = (o) => el("li", {}, el("button", { class: "text-btn", type: "button", onclick: () => show(o.id) }, short(o).line));
+  const part = (why, ms) => el("ul", { class: "links" }, el("li", { class: "why" }, why), ms.slice(0, 6).map(item), ms.length > 6 ? el("li", { class: "soft" }, `and ${ms.length - 6} more on the map`) : null);
+  const out = [], src = m.from && D.all.get(m.from), kids = D.live.filter((x) => x.from === m.id);
+  if (src) out.push(part("Drawn from this longer memory", [src]));
+  if (kids.length) out.push(part("Drawn from this one", kids));
+  for (const t of D.things.filter((t) => t.ids.includes(m.id)).sort((a, b) => a.ids.length - b.ids.length))
+    out.push(part([t, ...t.also].map((x) => (x.kind === "topic" ? `Also about ${x.label}` : `Also ${x.also ? "names" : "name"} ${x.label}`)).join(", and ").replace(/, and A/g, ", and a"), t.ids.filter((id) => id !== m.id).reverse().map((id) => D.all.get(id))));
+  return out;
+}
+
+// -------------------------------------------------------------- history
+
+/** Words of `b` that `a` lacks are marked. */
+function changed(a, b) {
+  const x = a.split(/\s+/), y = b.split(/(\s+)/);
+  if (x.length > 120 || y.length > 240 || b.includes("\n")) return words(b);
+  const t = y.filter((_, i) => i % 2 === 0), n = Array.from({ length: x.length + 1 }, () => new Uint16Array(t.length + 1));
+  for (let i = x.length - 1; i >= 0; i--) for (let j = t.length - 1; j >= 0; j--) n[i][j] = x[i] === t[j] ? n[i + 1][j + 1] + 1 : Math.max(n[i + 1][j], n[i][j + 1]);
+  const keep = new Set();
+  for (let i = 0, j = 0; i < x.length && j < t.length;) if (x[i] === t[j]) { keep.add(j); i++; j++; } else if (n[i + 1][j] >= n[i][j + 1]) i++; else j++;
+  if (keep.size < t.length / 4) return words(b);
+  const out = el("div", { class: "words" });
+  let run = "";
+  const flush = () => { if (run.trim()) out.append(el("mark", {}, run)); else out.append(run); run = ""; };
+  t.forEach((w, j) => { const gap = y[j * 2 - 1] || ""; if (keep.has(j)) { flush(); out.append(gap + w); } else if (run) run += gap + w; else { out.append(gap); run = w; } });
+  flush();
+  return out;
+}
+function story(m, current = true) {
+  const line = [m, ...m.past];
+  return el("ol", { class: "past" }, line.map((v, i) => {
+    if (!i && !current) return null;
+    const next = D.all.get(v.replaced_by);
+    const when = !i ? `Since ${day(v.date)}` : v.merged ? `Saved ${day(v.date)}, merged in a clean-up` : v.date === next.date ? `On ${day(v.date)}` : `${day(v.date)} to ${day(next.date)}`;
+    const older = line[i + 1];
+    return el("li", { class: i ? "was" : "now" }, el("p", { class: "when" }, when), older && !older.merged ? changed(older.text, v.text) : words(v.text));
+  }));
+}
+function past() {
+  const ms = D.live.filter((m) => m.past.length).sort(newest);
+  const col = page(el("h1", {}, "What changed"), el("p", { class: "lead" }, ms.length ? "When a fact changes, your agent gets the new one only. hippo keeps what it said before here. New words are highlighted."
+    : "No memory has changed yet. When a fact gets a new value, such as a new deploy target, you'll find the old one here."));
+  let at = 0;
+  const more = el("button", { class: "btn", type: "button", onclick: () => next() }, "Show more");
+  const next = () => {
+    more.remove();
+    for (const m of ms.slice(at, at + 30)) col.append(el("section", { class: "story", style: at ? "" : "margin-top:30px" }, story(m), el("button", { class: "text-btn", type: "button", style: "margin:0 0 14px 32px", onclick: (e) => show(m.id, e.currentTarget) }, "Open this memory")));
+    at += 30;
+    if (at < ms.length) col.append(more);
+  };
+  next();
+}
+
+// ------------------------------------------------------------------ map
+
+let trace = () => {};
+async function map(main) {
+  if (!D.live.length) return page(nothingYet());
+  trace = () => {};
+  const g = groups(), linked = D.live.length - g.alone.length;
+  const mark = (...k) => sv("svg", { width: 34, height: 18, "aria-hidden": "true" }, k);
+  const c = (cx, r, f, s) => sv("circle", { cx, cy: 9, r, style: `fill:var(--${f});stroke:var(--${s || f});stroke-width:1.8` });
+  const ln = (s, d) => sv("path", { d: "M3 9H31", style: `stroke:var(--${s});stroke-width:2${d ? ";stroke-dasharray:5 4" : ""}` });
+  const col = page(el("h1", {}, S.ns === S.global ? "How your memories connect" : `How ${S.ns}'s memories connect`),
+    el("p", { class: "lead" }, "A line joins memories that name the same tool or file, or that your agent filed under one topic. Click a memory to open it."),
+    askForm("Light up", "Ask a question to light up what your agent would get"),
+    el("div", { class: "bar" }, el("div", { class: "pick", role: "group", "aria-label": "Show as" }, [["Map", false], ["List", true]].map(([t, v]) => el("button", { type: "button", "aria-pressed": String(S.asList === v), onclick: async () => { S.asList = v; await map(main); main.querySelector(`.pick [aria-pressed="true"]`).focus(); } }, t)))));
+  let hits = null;
+  if (S.q) {
+    const r = await api(`/api/search?ns=${encodeURIComponent(S.ns)}&q=${encodeURIComponent(S.q)}`);
+    hits = new Set(r.returned.map((m) => m.id));
+    const text = hits.size ? `For “${S.q}” your agent would get ${many(hits.size, "memory", "memories")}:` : `For “${S.q}” your agent would get nothing, so nothing lights up.`;
+    col.append(el("div", { class: "lit" }, el("p", {}, text), hits.size ? el("ul", {}, r.returned.map((m) => el("li", {}, el("button", { class: "text-btn", type: "button", onclick: (e) => show(m.id, e.currentTarget) }, short(m).line)))) : null,
+      el("p", { class: "small", style: "margin-top:6px" }, link({ q: "" }, {}, "Clear the question"))));
+    $("say").textContent = text;
+  }
+  if (S.asList) return mapList(col, g, hits);
+  const old = D.live.some((m) => m.past.length), der = D.live.some((m) => D.all.has(m.from));
+  const sky = el("section", { class: "sky" }, el("div", { class: "key" }, el("span", {}, mark(c(9, 5, "n-dot"), c(25, 7, "n-dot")), "a memory (larger: shares more)"),
+    linked ? el("span", {}, mark(ln("gold"), c(17, 6, "gold")), "what the memories on the line share") : null,
+    old ? el("span", {}, mark(sv("path", { d: "M8 9H26", style: "stroke:var(--n-old);stroke-width:2" }), c(8, 4, "night", "n-old"), c(26, 5.5, "n-dot")), "replaced an older value") : null,
+    der ? el("span", {}, mark(ln("n-dot", true)), "drawn from a longer memory") : null, hits?.size ? el("span", {}, mark(sv("circle", { cx: 17, cy: 9, r: 8, style: "fill:none;stroke:var(--gold);stroke-width:2" }), c(17, 4.5, "gold")), "your agent would get this") : null));
+  main.append(sky);
+  drawMap(sky, g, hits);
+}
+function mapList(col, g, hits) {
+  const item = (home) => (id) => {
+    const m = D.all.get(id), other = D.things.filter((t) => t !== home && t.ids.includes(id)).flatMap((t) => [t, ...t.also]).map((t) => t.label);
+    return row(m, [hits?.has(id) ? "Your agent would get this" : null, other.length ? `also linked by ${other.join(", ")}` : null, m.past.length ? `replaced ${many(m.past.length, "older value")}` : null, m.namespace !== S.ns ? "about you" : null].filter(Boolean).join(" · "));
+  };
+  for (const { t, home } of g.groups) col.append(el("section", { class: "group" }, el("h2", {}, titled(t), el("small", {}, `${KIND[t.kind]} shared by ${many(t.ids.length, "memory", "memories")}`)), el("ul", { class: "rows" }, home.map(item(t)))));
+  if (g.alone.length) col.append(el("section", { class: "group" }, el("h2", {}, "Not connected"), el("ul", { class: "rows" }, g.alone.map(item(null)))));
+}
+
+const pen = document.createElement("canvas").getContext("2d");
+function width(text, font) {
+  pen.font = `${font} system-ui, -apple-system, "Segoe UI", sans-serif`;
+  return pen.measureText(text).width;
+}
+function fit(text, most, font) {
+  if (width(text, font) <= most) return text;
+  let a = 0, b = Math.min(text.length, 200);
+  while (a < b) { const c = (a + b + 1) >> 1; if (pen.measureText(text.slice(0, c) + "…").width <= most) a = c; else b = c - 1; }
+  return text.slice(0, a).trimEnd() + "…";
+}
+
+/** Groups in columns, no simulation: the same memories always land in the same place. */
+function drawMap(sky, g, hits) {
+  const box = getComputedStyle(sky), W = sky.clientWidth - parseFloat(box.paddingLeft) - parseFloat(box.paddingRight), gap = 44;
+  const cols = Math.max(1, Math.floor((W + gap) / (330 + gap))), cw = (W - gap * (cols - 1)) / cols;
+  const total = D.live.length, shown = total <= 60 ? 12 : total <= 250 ? 5 : 3;
+  const ys = Array(cols).fill(14), at = new Map(), heads = new Map(), chains = [], olds = [], dots = [], titles = [], end = new Map();
+  const shares = new Map();
+  for (const t of D.things) for (const id of t.ids) shares.set(id, (shares.get(id) || 0) + 1 + t.also.length);
+  const cells = [...g.groups, ...(g.alone.length ? [{ t: null, home: g.alone }] : [])];
+  for (const { t, home } of cells) {
+    const k = ys.indexOf(Math.min(...ys)), x0 = k * (cw + gap) + 22;
+    let y = ys[k];
+    const label = t ? titled(t) : "Not connected", title = fit(label, cw - 44, "650 17px"), tw = width(title, "650 17px");
+    const kind = t && !t.also.length ? fit(KIND[t.kind], Math.max(0, cw - 54 - tw), "13px") : "";
+    titles.push({ x: x0 + 18, y, title, kind, t });
+    const chain = [[x0, y]];
+    if (t) { heads.set(t, [x0, y]); end.set(t, x0 + 26 + tw + (kind ? 9 + width(kind, "13px") : 0)); }
+    y += 31;
+    const n = home.length <= shown + 2 ? home.length : shown;
+    // An answer is among those shown with their text.
+    const ids = n === home.length ? home : home.slice().sort((a, b) => (hits?.has(b) || 0) - (hits?.has(a) || 0));
+    ids.slice(0, n).forEach((id, i) => {
+      const m = D.all.get(id), x = x0 + (m.past.length ? 27 : [16, 0, 22, 7][i % 4]), text = fit(short(m).line.replaceAll("`", ""), cw - 40 - (x - x0), `${hits?.has(id) ? 650 : 400} 14.5px`);
+      m.past.slice(0, 2).forEach((o, j) => olds.push({ x: x - 13 * (j + 1), y, to: x, o, m }));
+      at.set(id, [x, y]); chain.push([x, y]);
+      end.set(id, x + 22 + width(text, "14.5px"));
+      dots.push({ id, x, y, text });
+      y += 29;
+    });
+    const per = Math.max(4, Math.floor((cw - 30) / 15));
+    ids.slice(n).forEach((id, i) => {
+      const r = Math.floor(i / per), c = i % per, x = x0 + (r % 2 ? per - 1 - c : c) * 15, yy = y + r * 21 + (i % 2 ? 6 : 0);
+      at.set(id, [x, yy]); chain.push([x, yy]); dots.push({ id, x, y: yy, small: true });
+    });
+    if (home.length > n) y += Math.ceil((home.length - n) / per) * 21 + 6;
+    if (t) chains.push({ t, d: "M" + chain.map((p) => p.map(Math.round).join(" ")).join("L") });
+    ys[k] = y + 26;
+  }
+  // Links that leave their group: to the group's gold dot, or from memory to memory.
+  const home = new Map(cells.flatMap((c) => c.home.map((id) => [id, c.t]))), cross = [];
+  for (const t of D.things) {
+    const head = heads.get(t);
+    if (head) t.ids.filter((id) => home.get(id) !== t).forEach((id) => cross.push({ a: id, b: t, ids: [id], t, why: cap([t, ...t.also].map((x) => `${x.kind === "topic" ? "also about" : "also names"} ${x.label}`).join(", ")) }));
+    else t.ids.slice(1).forEach((id, i) => home.get(id) !== home.get(t.ids[i]) && cross.push({ a: t.ids[i], b: id, ids: [t.ids[i], id], t, why: cap(reason(t)) }));
+  }
+  const busy = cross.length > 24;
+  for (const m of D.live) if (at.has(m.from)) cross.push({ a: m.id, b: m.from, ids: [m.id, m.from], from: true, why: "Drawn from this longer memory" });
+  // Lines run between the columns and beside the text, never through it.
+  const colOf = (x) => Math.floor((x + gap / 2) / (cw + gap)), used = {};
+  const route = (l) => {
+    let [a, b] = [l.a, l.b];
+    const spot = (k) => at.get(k) || heads.get(k);
+    if (spot(a)[0] > spot(b)[0]) [a, b] = [b, a];
+    const [x, y] = spot(a), [u, v] = spot(b), c = colOf(x), d = colOf(u), lane = (k) => ((used[k] = (used[k] ?? -1) + 1) % 5) * 5;
+    const turn = (x1, y1, gx, x2, y2) => { const s = Math.sign(y2 - y1) || 1, q = Math.min(9, Math.abs(y2 - y1) / 2), h = Math.sign(gx - x1) || 1, i = Math.sign(x2 - gx) || 1; return `M${x1} ${y1}H${gx - h * q}Q${gx} ${y1} ${gx} ${y1 + s * q}V${y2 - s * q}Q${gx} ${y2} ${gx + i * q} ${y2}H${x2}`; };
+    if (c === d) return turn(x, y, c * (cw + gap) + 2 - lane("l" + c), u, v);
+    const gx = d * (cw + gap) - 8 - lane("l" + d), from = end.get(a) || x;
+    if (d === c + 1) return turn(from, y, gx, u, v);
+    return `M${from} ${y}C${from + 80} ${y} ${gx - 80} ${v} ${gx} ${v}H${u}`;
+  };
+  const tip = (what, why) => ({ onpointerenter: (e) => hint(e, what, why), onpointermove: (e) => hint(e), onpointerleave: () => { $("tip").hidden = true; } });
+  const lines = cross.map((l) => ({ ...l, node: sv("path", { class: `cross${l.from ? " from" : ""}${busy && !l.from ? " far" : ""}`, d: route(l) }) }));
+  const nodes = dots.map((d) => {
+    const m = D.all.get(d.id), hit = hits?.has(d.id), r = d.small ? 4.5 : 4.5 + Math.min(4, shares.get(d.id) || 0);
+    const why = D.things.filter((t) => t.ids.includes(d.id)).flatMap((t) => [t, ...t.also]).map((t) => t.label).join(", ");
+    return sv("g", { class: `dot${hit ? " hit" : ""}`, "data-id": d.id, role: "button", tabindex: "-1", "aria-label": `${m.text.slice(0, 200)}${why ? `. Linked by ${why}` : ""}${hit ? ". Your agent would get this" : ""}`,
+      onclick: (e) => show(d.id, e.currentTarget), onfocus: (e) => { trace(d.id); if (e.currentTarget.matches(":focus-visible")) hint(e, short(m).line, why && `Linked by ${why}`); }, onblur: () => { $("tip").hidden = true; trace(S.open); },
+      onpointerenter: (e) => { trace(d.id); hint(e, m.text.slice(0, 280), [why && `Linked by ${why}`, m.namespace !== S.ns && "About you", m.past.length && `Replaced ${many(m.past.length, "older value")}`].filter(Boolean).join(" · ")); }, onpointermove: (e) => hint(e), onpointerleave: () => { trace(S.open); $("tip").hidden = true; } },
+      hit ? sv("circle", { class: "halo", cx: d.x, cy: d.y, r: r + 5 }) : null, sv("circle", { class: "m", cx: d.x, cy: d.y, r }), sv("circle", { class: "aim", cx: d.x, cy: d.y, r: d.small ? 8 : 13 }),
+      d.text ? sv("text", { x: d.x + 16, y: d.y + 5 }, d.text) : null);
+  });
+  const svg = sv("svg", { id: "map", class: hits ? "asked" : "", height: Math.max(...ys), role: "group", "aria-label": `Map of ${many(total, "memory", "memories")} in ${many(g.groups.length, "group")}. Use the arrow keys to move between memories and Enter to open one, or choose List above.` },
+    lines.map((l) => l.node), lines.map((l) => (busy ? null : sv("path", { class: "reach", d: l.node.getAttribute("d"), ...tip(l.why, short(D.all.get(l.ids[0])).line) }))), chains.map((c) => sv("path", { class: "chain", d: c.d, ...tip(titled(c.t), [c.t, ...c.t.also].map((x) => (x.kind === "topic" ? "Your agent filed these under one topic" : `These all name ${x.label}`)).join(". ")) })),
+    olds.map((o) => [sv("path", { class: "was", d: `M${o.x} ${o.y}H${o.to}` }), sv("circle", { class: "was", cx: o.x, cy: o.y, r: 4, ...tip(o.o.text.slice(0, 200), "An older value your agent no longer gets") })]),
+    titles.map((t) => [t.t ? sv("circle", { class: "hub", cx: t.x - 18, cy: t.y, r: 7.5 }) : null, sv("text", { class: "title", x: t.x, y: t.y + 6 }, t.title, sv("tspan", { class: "kind", dx: 9 }, t.kind))]), nodes);
+  sky.append(svg);
+  if (busy) sky.querySelector(".key").append(el("span", {}, "Point at a memory to see its links to other groups."));
+  // One tab stop; the arrows go to the nearest memory that way.
+  let cur = Math.max(0, dots.findIndex((d) => hits?.has(d.id)));
+  nodes[cur]?.setAttribute("tabindex", "0");
+  svg.addEventListener("keydown", (e) => {
+    const dir = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[e.key];
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); return show(dots[cur].id, nodes[cur]); }
+    if (!dir) return;
+    e.preventDefault();
+    let best = -1, score = 1e9;
+    dots.forEach((d, i) => {
+      const dx = d.x - dots[cur].x, dy = d.y - dots[cur].y, on = dx * dir[0] + dy * dir[1], off = Math.abs(dx * dir[1]) + Math.abs(dy * dir[0]);
+      if (on > 2 && on + off * 3 < score && (dir[0] === 0 || Math.abs(dx) > 9)) { score = on + off * 3; best = i; }
+    });
+    if (best < 0) return;
+    nodes[cur].setAttribute("tabindex", "-1"); cur = best; nodes[cur].setAttribute("tabindex", "0"); nodes[cur].focus(); nodes[cur].scrollIntoView({ block: "nearest" });
+  });
+  const byId = new Map(dots.map((d, i) => [d.id, nodes[i]]));
+  trace = (id) => {
+    const near = new Set();
+    for (const l of lines) { const on = l.ids.includes(id); l.node.classList.toggle("on", on); if (on) (l.t ? l.t.ids : l.ids).forEach((x) => near.add(x)); }
+    for (const [k, n] of byId) n.classList.toggle("near", near.has(k) && k !== id);
+  };
+  trace(S.open);
+}
+function hint(e, what, why) {
+  const t = $("tip");
+  if (what) t.replaceChildren(what, why ? el("small", {}, why) : "");
+  t.hidden = false;
+  const box = e.type === "focus" ? e.currentTarget.getBoundingClientRect() : { right: e.clientX, bottom: e.clientY };
+  t.style.left = Math.max(8, Math.min(innerWidth - t.offsetWidth - 8, box.right + 12)) + "px";
+  t.style.top = (box.bottom + 14 + t.offsetHeight > innerHeight ? box.bottom - t.offsetHeight - 22 : box.bottom + 14) + "px";
+}
+
+// ------------------------------------------------------------- clean up
+
+async function tidy() {
+  const col = page(el("h1", {}, "Clean up"), el("p", { class: "lead" }, "Looking for repeats and memories your code has outgrown…"));
+  const q = `?ns=${encodeURIComponent(S.ns)}`;
+  const [same, stale] = [await api("/api/tidy" + q), await api("/api/stale" + q)];
+  if (S.view !== "tidy") return;
+  const n = same.length + stale.length;
+  col.replaceChildren(el("h1", {}, "Clean up"), el("p", { class: "lead" }, n ? `hippo found ${many(n, "thing")} to look at. Nothing changes until you choose.` : "Nothing to clean up. hippo found no repeats, and no memory that names code you have since changed."));
+  const act = (box, kids) => { const say = el("p", { class: "err", role: "alert" }); box.append(el("div", { class: "acts" }, kids((fn) => async (e) => { const b = e.currentTarget; b.disabled = true; try { await fn(); await refresh(); frame(); await tidy(); $("main").focus(); } catch (x) { say.textContent = x.message; b.disabled = false; } })), say); return box; };
+  if (same.length) col.append(el("section", { class: "group" }, el("h2", {}, "Memories that repeat or replace each other"), el("p", { class: "soft" }, "Merging keeps the first one. The other moves to its history, and your agent no longer gets it. To undo every merge, run ", el("code", {}, "hippo tidy --undo"), "."),
+    same.map((g) => act(el("div", { class: "merge" }, el("p", { class: "soft" }, `Keep, saved ${day(g.keep.date)}`), words(g.keep.text), g.drop.map((d) => [el("p", { class: "soft" }, `${d.kind === "duplicate" ? "Says the same" : "Older value"}, saved ${day(d.date)}`), words(d.text)])),
+      (run) => el("button", { class: "btn main", type: "button", onclick: run(() => api("/api/tidy/apply", { ns: S.ns, keep: g.keep.id, drop: g.drop.map((d) => d.id) })) }, "Merge into the first")))));
+  if (stale.length) col.append(el("section", { class: "group" }, el("h2", {}, "Memories that name code you changed"), el("p", { class: "soft" }, "Each was right when your agent saved it. Check whether it still is."),
+    stale.map((m) => act(el("div", { class: "merge" }, words(m.text), el("ul", { class: "why-list" }, m.reasons.map((r) => el("li", {}, r))), m.fix ? [el("p", { class: "soft" }, "Suggested wording"), words(m.fix)] : null),
+      (run) => [m.fix ? el("button", { class: "btn main", type: "button", onclick: run(() => api("/api/edit", { id: m.id, ns: m.namespace, text: m.fix })) }, "Use suggestion") : null,
+        el("button", { class: "btn", type: "button", onclick: run(() => api("/api/stale/keep", { id: m.id })) }, "Still true"), el("button", { class: "btn", type: "button", onclick: (e) => show(m.id, e.currentTarget) }, "Edit or delete")]))));
+}
+
+// ---------------------------------------------------------------- start
+
+$("who-small").addEventListener("change", (e) => go({ ns: e.target.value, q: "" }));
+addEventListener("popstate", () => arrive(false));
+addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { $("tip").hidden = true; shut(); }
+  if (e.key === "/" && !e.metaKey && !e.ctrlKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { const f = $("main").querySelector("input"); if (f) { e.preventDefault(); f.focus(); } }
+});
+let wide = innerWidth, wait;
+addEventListener("resize", () => { if (innerWidth === wide) return; wide = innerWidth; clearTimeout(wait); wait = setTimeout(() => S.view === "map" && !S.asList && draw(), 200); });
+if (!token) oops(new Error("The link is missing its key. Open the full link that hippo ui printed, with everything after the #."));
+else arrive(false);
 </script>
 </body>
 </html>

@@ -10,6 +10,7 @@ mod glossary;
 mod hook;
 mod http;
 mod inject;
+mod links;
 mod many;
 mod mcp;
 mod model;

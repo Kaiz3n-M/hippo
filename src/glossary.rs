@@ -342,6 +342,11 @@ fn surface<'a>(text: &'a str, lower: &str, name: &'a str) -> &'a str {
     name
 }
 
+/// `name` of the table as `text` writes it ("Fly.io"), or as listed.
+pub fn as_written<'a>(text: &'a str, name: &'a str) -> &'a str {
+    surface(text, &text.to_lowercase(), name)
+}
+
 /// Whether two names are spellings of one tool: one is the other with
 /// punctuation dropped or a suffix added ("next.js" and "nextjs", "postgres"
 /// and "postgresql").

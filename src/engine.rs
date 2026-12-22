@@ -260,7 +260,7 @@ pub fn score_as(p: &Params, s: Scorer, c: &Candidate) -> f32 {
 
 /// Sentence similarity above which two results count as versions of one fact.
 /// Whether a question, once its time phrase is removed, names no topic.
-fn is_generic(rest: &str) -> bool {
+pub fn is_generic(rest: &str) -> bool {
     text::terms(rest).iter().all(|t| GENERIC.iter().any(|g| t.starts_with(g)))
 }
 
