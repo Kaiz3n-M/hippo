@@ -546,6 +546,132 @@ async fn still_true(State(app): State<App>, Json(b): Json<KeepB>) -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    const KEY: &str = "test-key";
+    /// In two parts, so that scanners of this repository don't report it.
+    const SECRET: &str = concat!("ghp", "_a8Kd92mLx7Qw3Zr5Tv1Yb6Nc4Hj0PfGsUeRi");
+
+    async fn start(e: Engine) -> (SocketAddr, Arc<Mutex<Engine>>) {
+        let engine = Arc::new(Mutex::new(e));
+        let app = App { engine: engine.clone(), token: Arc::new(KEY.to_string()) };
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = l.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(l, router(app)).await });
+        (addr, engine)
+    }
+
+    async fn ask(at: SocketAddr, method: &str, path: &str, host: &str, key: Option<&str>) -> (u16, String) {
+        let mut s = tokio::net::TcpStream::connect(at).await.unwrap();
+        let key = key.map(|k| format!("x-hippo-token: {k}\r\n")).unwrap_or_default();
+        let req = format!("{method} {path} HTTP/1.1\r\nHost: {host}\r\n{key}Connection: close\r\n\r\n");
+        s.write_all(req.as_bytes()).await.unwrap();
+        let mut out = String::new();
+        s.read_to_string(&mut out).await.unwrap();
+        let (head, body) = out.split_once("\r\n\r\n").unwrap();
+        (head.split(' ').nth(1).unwrap().parse().unwrap(), body.to_string())
+    }
+
+    async fn read(at: SocketAddr, path: &str) -> (Value, String) {
+        let (code, body) = ask(at, "GET", path, "127.0.0.1", Some(KEY)).await;
+        assert_eq!(code, 200, "{path}: {body}");
+        (serde_json::from_str(&body).unwrap(), body)
+    }
+
+    fn store() -> Engine {
+        let mut e = Engine::in_memory(None).unwrap();
+        for t in ["Production runs on Heroku", "Production runs on Fly.io"] {
+            e.remember("p", t, Some("deploy.target"), &[], None).unwrap();
+        }
+        e.remember("p", "Bookings live in Postgres", Some("p.database.main"), &[], None).unwrap();
+        e
+    }
+
+    #[tokio::test]
+    async fn every_endpoint_needs_the_key_and_a_loopback_host() {
+        let (at, _) = start(store()).await;
+        for (method, path) in [
+            ("GET", "/api/state"),
+            ("GET", "/api/list?ns=p"),
+            ("GET", "/api/search?ns=p&q=production"),
+            ("GET", "/api/graph?ns=p"),
+            ("GET", "/api/examples?ns=p"),
+            ("GET", "/api/tidy?ns=p"),
+            ("GET", "/api/stale?ns=p"),
+            ("POST", "/api/forget"),
+            ("POST", "/api/edit"),
+            ("POST", "/api/share"),
+            ("POST", "/api/tidy/apply"),
+            ("POST", "/api/stale/keep"),
+        ] {
+            for key in [None, Some("wrong")] {
+                let (code, body) = ask(at, method, path, "127.0.0.1", key).await;
+                assert_eq!((code, body.contains("Fly.io")), (401, false), "{path} {key:?}");
+            }
+            let (code, body) = ask(at, method, path, "evil.example", Some(KEY)).await;
+            assert_eq!((code, body.contains("Fly.io")), (403, false), "{path}");
+        }
+        assert_eq!(ask(at, "GET", "/", "localhost:1", None).await.0, 200);
+        assert_eq!(ask(at, "GET", "/", "evil.example", None).await.0, 403);
+    }
+
+    #[tokio::test]
+    async fn the_graph_shows_links_and_the_past_and_changes_nothing() {
+        let (at, engine) = start(store()).await;
+        let before = engine.lock().unwrap().conn().total_changes();
+        let (v, _) = read(at, "/api/graph?ns=p").await;
+        let find = |t: &str| v.as_array().unwrap().iter().find(|m| m["text"] == t).unwrap().clone();
+        let (now, old) = (find("Production runs on Fly.io"), find("Production runs on Heroku"));
+        assert_eq!(now["names"][0], json!({"kind": "tool", "id": "flyio", "label": "Fly.io"}));
+        assert_eq!((&now["family"], &now["replaced_by"]), (&json!("deploy"), &Value::Null));
+        assert_eq!((&old["replaced_by"], &old["merged"]), (&now["id"], &json!(false)));
+        assert_eq!(find("Bookings live in Postgres")["family"], "database");
+        assert_eq!(read(at, "/api/graph?ns=other").await.0, json!([]));
+        assert_eq!(engine.lock().unwrap().conn().total_changes(), before);
+    }
+
+    #[tokio::test]
+    async fn stored_secrets_are_masked() {
+        let e = store();
+        // Saved before hippo knew this kind of secret: masked when shown.
+        let n = e.conn().execute(
+            "UPDATE memories SET text = text || ' with token ' || ?1, tags = ?1, key = key || '.' || ?1",
+            [SECRET],
+        );
+        assert_eq!(n.unwrap(), 3);
+        let (at, _) = start(e).await;
+        for path in ["/api/graph?ns=p", "/api/list?ns=p", "/api/examples?ns=p"] {
+            let (_, body) = read(at, path).await;
+            assert!(!body.contains(SECRET), "{path}: {body}");
+        }
+        let (v, body) = read(at, "/api/search?ns=p&q=where+does+production+run").await;
+        assert!(!body.contains(SECRET) && !v["candidates"].as_array().unwrap().is_empty(), "{body}");
+    }
+
+    #[tokio::test]
+    async fn search_says_why_it_is_silent() {
+        let (at, _) = start(store()).await;
+        let (v, _) = read(at, "/api/search?ns=p&q=production+runs+on").await;
+        assert_eq!(
+            (&v["returned"][0]["text"], &v["silent"]),
+            (&json!("Production runs on Fly.io"), &Value::Null)
+        );
+        assert_eq!(v["prompt_max"], crate::hook::RECALL_MAX);
+        let (v, _) = read(at, "/api/search?ns=p&q=zebra").await;
+        assert_eq!((&v["returned"], &v["silent"]["why"]), (&json!([]), &json!("empty")));
+    }
+
+    #[tokio::test]
+    async fn examples_are_questions_the_store_answers() {
+        let (at, _) = start(store()).await;
+        let (v, _) = read(at, "/api/examples?ns=p").await;
+        let qs = v.as_array().unwrap();
+        assert!(!qs.is_empty() && qs.len() <= 4, "{v}");
+        for q in qs {
+            let path = format!("/api/search?ns=p&q={}", q.as_str().unwrap().replace(' ', "+"));
+            assert!(!read(at, &path).await.0["returned"].as_array().unwrap().is_empty(), "{q}");
+        }
+    }
 
     #[tokio::test]
     async fn an_edited_playbook_is_checked_and_stays_unfinished() {
