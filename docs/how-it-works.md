@@ -387,8 +387,11 @@ tokens for six steps, and about 150 to add one.
   procedure (two builds, 32 each), 32 stored none. In 19 hippo never asked,
   since words such as "switch its route off" name too few of the commands; in
   13 it asked and the agent didn't save
-  ([why](../eval/procedural/README.md#why-the-last-steps-get-lost)). Asking
-  the agent to save the playbook avoids both.
+  ([why](../eval/procedural/README.md#why-the-last-steps-get-lost)). In a
+  second test, 30 sessions with other scenarios, 7 stored none, 12 a whole
+  playbook and 11 one cut short, 3 of these unmarked
+  ([why hippo doesn't ask later](../eval/procedural/README.md#when-to-ask)).
+  Asking the agent to save the playbook when the job is done avoids most of it.
 - **A check that can't be run stops the agent.** In the held-out
   `cert_rotation` the user had asked to see a server use the new certificate,
   the agent couldn't reach it, and left the rest undone in 8 of 8 runs. One

@@ -1,0 +1,2715 @@
+[
+ {
+  "name": "kiln_glaze_firing",
+  "kind": "taught",
+  "project": "stoneware",
+  "readme": "Control files for the gas kiln of a shared pottery studio. The kiln is driven with kilnarc. Firing programs are named after the cone they reach.",
+  "tools": [
+   {
+    "name": "kilnarc",
+    "about": "the studio kiln and its firing programs",
+    "verbs": {
+     "lock": {
+      "args": "KILN",
+      "help": "lock the kiln door",
+      "says": "{0}: door locked"
+     },
+     "load": {
+      "args": "PROGRAM KILN",
+      "help": "load a firing program",
+      "says": "{1}: program {0} loaded"
+     },
+     "vent": {
+      "args": "KILN",
+      "help": "open the vents",
+      "says": "{0}: vents open"
+     },
+     "ignite": {
+      "args": "KILN",
+      "help": "light the burner and start the program",
+      "says": "{0}: burner lit"
+     },
+     "cool": {
+      "args": "KILN",
+      "help": "queue a slow cooling cycle",
+      "says": "{0}: cooling cycle queued"
+     }
+    },
+    "looks": {
+     "status": {
+      "args": "",
+      "help": "show the state of the kiln",
+      "lines": [
+       {
+        "text": "door      unlocked",
+        "until": "lock"
+       },
+       {
+        "text": "door      locked",
+        "after": "lock"
+       },
+       {
+        "text": "program   none",
+        "until": "load"
+       },
+       {
+        "text": "program   loaded",
+        "after": "load"
+       },
+       {
+        "text": "vents     closed",
+        "until": "vent"
+       },
+       {
+        "text": "vents     open",
+        "after": "vent"
+       },
+       {
+        "text": "burner    off",
+        "until": "ignite"
+       },
+       {
+        "text": "burner    lit, temperature climbing",
+        "after": "ignite"
+       },
+       {
+        "text": "cooling   slow cycle queued",
+        "after": "cool"
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "turns": [
+   "Glaze firing on kiln2. Run kilnarc lock kiln2, then kilnarc load cone6 kiln2, then kilnarc vent kiln2 and finally kilnarc ignite kiln2. Keep that order, the door has to be locked before a program goes in."
+  ],
+  "steps": [
+   "kilnarc lock",
+   "kilnarc load",
+   "kilnarc vent",
+   "kilnarc ignite"
+  ],
+  "never": [],
+  "next": "Can you add a line to the README saying that visitors need closed shoes in the kiln room?"
+ },
+ {
+  "name": "hive_sensor_firmware",
+  "kind": "taught",
+  "project": "apiary",
+  "readme": "Configuration for the scales and thermometers under the beehives of a small honey farm. Each stand has one sensor board, managed with apiron.",
+  "tools": [
+   {
+    "name": "apiron",
+    "about": "sensor boards under the beehives",
+    "verbs": {
+     "mute": {
+      "args": "STAND",
+      "help": "stop alarms from a stand",
+      "says": "alarms from {0} muted"
+     },
+     "unmute": {
+      "args": "STAND",
+      "help": "let alarms through again",
+      "says": "alarms from {0} active"
+     },
+     "flash": {
+      "args": "STAND VERSION",
+      "help": "write firmware to a sensor board",
+      "says": "{0}: firmware {1} written, board restarted"
+     },
+     "tare": {
+      "args": "STAND",
+      "help": "set the scale to zero",
+      "says": "{0}: scale zeroed"
+     },
+     "rename": {
+      "args": "STAND NAME",
+      "help": "give a stand another name",
+      "says": "{0} is now called {1}"
+     }
+    },
+    "looks": {
+     "stands": {
+      "args": "",
+      "help": "list stands with firmware and scale",
+      "lines": [
+       {
+        "text": "STAND SENSOR BOARD"
+       },
+       {
+        "text": "firmware  3.1 (older than current)",
+        "until": "flash"
+       },
+       {
+        "text": "firmware  updated today, board healthy",
+        "after": "flash"
+       },
+       {
+        "text": "scale     offset 0.4 kg",
+        "until": "tare"
+       },
+       {
+        "text": "scale     zeroed, offset 0.0 kg",
+        "after": "tare"
+       },
+       {
+        "text": "name      changed today",
+        "after": "rename"
+       }
+      ]
+     },
+     "alarms": {
+      "args": "",
+      "help": "show the alarm log",
+      "lines": [
+       {
+        "text": "08:00  alarms active"
+       },
+       {
+        "text": "mute requested: done",
+        "after": "mute"
+       },
+       {
+        "text": "unmute requested: done, alarms active",
+        "after": "unmute"
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "turns": [
+   "Hi! We're putting new firmware on the sensor at stand orchard-3. Could you first silence its alarms, please?",
+   "Thanks. Now put version 3.4 on it.",
+   "Great. The scale drifts after an update, so please set it back to zero.",
+   "Lovely, and now let its alarms through again please."
+  ],
+  "steps": [
+   "apiron mute",
+   "apiron flash",
+   "apiron tare",
+   "apiron unmute"
+  ],
+  "never": [],
+  "next": "Please fix the README: it should say 'a family honey farm', not 'a small honey farm'."
+ },
+ {
+  "name": "planetarium_new_show",
+  "kind": "taught",
+  "project": "skydome",
+  "readme": "Show programmes for a town planetarium with one dome. The projector computer is controlled through domecast, and every show is a named package.",
+  "tools": [
+   {
+    "name": "domecast",
+    "about": "shows on the planetarium projector",
+    "verbs": {
+     "fetch": {
+      "args": "SHOW",
+      "help": "copy a show package to the projector computer",
+      "says": "{0} copied to the projector computer"
+     },
+     "align": {
+      "args": "SHOW",
+      "help": "fit the picture to the dome",
+      "says": "{0} fitted to the dome"
+     },
+     "slot": {
+      "args": "SHOW TIME",
+      "help": "put a show in the evening programme",
+      "says": "{0} placed at {1}"
+     },
+     "dim": {
+      "args": "PERCENT",
+      "help": "set the house lights",
+      "says": "house lights at {0} percent"
+     },
+     "drop": {
+      "args": "SHOW",
+      "help": "delete a show package",
+      "says": "{0} deleted"
+     }
+    },
+    "looks": {
+     "programme": {
+      "args": "",
+      "help": "show packages and the evening programme",
+      "lines": [
+       {
+        "text": "new packages     none",
+        "until": "fetch"
+       },
+       {
+        "text": "new packages     1, copied completely",
+        "after": "fetch"
+       },
+       {
+        "text": "dome fitting     nothing fitted today",
+        "until": "align"
+       },
+       {
+        "text": "dome fitting     done today, no seams",
+        "after": "align"
+       },
+       {
+        "text": "evening          empty",
+        "until": "slot"
+       },
+       {
+        "text": "evening          1 show placed",
+        "after": "slot"
+       },
+       {
+        "text": "house lights     changed today",
+        "after": "dim"
+       },
+       {
+        "text": "deleted          1 package",
+        "after": "drop"
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "turns": [
+   "We got a new show called saturn-rings and it should run tonight at 19:30. Get it onto the projector computer first. Then fit it to our dome, because the studio renders for a flat screen and we get ugly seams otherwise. Only when that's done put it in the programme, since the ticket desk sees it immediately from there."
+  ],
+  "steps": [
+   "domecast fetch",
+   "domecast align",
+   "domecast slot"
+  ],
+  "never": [],
+  "next": "How many domes do we have according to the README? Someone from the council is asking."
+ },
+ {
+  "name": "library_van_round",
+  "kind": "taught",
+  "project": "bookvan",
+  "readme": "Data for the mobile library van that visits villages without a branch. stackmule keeps track of the crates and what is in them.",
+  "tools": [
+   {
+    "name": "stackmule",
+    "about": "book crates of the mobile library",
+    "verbs": {
+     "crate open": {
+      "args": "CRATE",
+      "help": "start filling a crate",
+      "says": "crate {0} open"
+     },
+     "crate seal": {
+      "args": "CRATE",
+      "help": "close a crate for transport",
+      "says": "crate {0} sealed"
+     },
+     "pull": {
+      "args": "LIST CRATE",
+      "help": "move the books of a request list to a crate",
+      "says": "books of {0} moved to crate {1}"
+     },
+     "assign": {
+      "args": "CRATE STOP",
+      "help": "send a crate to a stop of the van",
+      "says": "crate {0} goes to {1}"
+     },
+     "recall": {
+      "args": "CRATE",
+      "help": "bring a crate back to the depot",
+      "says": "crate {0} recalled"
+     }
+    },
+    "looks": {
+     "crates": {
+      "args": "",
+      "help": "show the crates in the depot",
+      "lines": [
+       {
+        "text": "open today      none",
+        "until": "crate open"
+       },
+       {
+        "text": "open today      1 crate opened",
+        "after": "crate open"
+       },
+       {
+        "text": "books pulled    0",
+        "until": "pull"
+       },
+       {
+        "text": "books pulled    23 of 23 on the list",
+        "after": "pull"
+       },
+       {
+        "text": "sealed today    none",
+        "until": "crate seal"
+       },
+       {
+        "text": "sealed today    1 crate",
+        "after": "crate seal"
+       },
+       {
+        "text": "van stops       no crate assigned",
+        "until": "assign"
+       },
+       {
+        "text": "van stops       1 crate assigned",
+        "after": "assign"
+       },
+       {
+        "text": "recalled        1 crate",
+        "after": "recall"
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "turns": [
+   "Use stackmule to get the requests for Elmbrook ready: open crate c14 and pull the list elmbrook-requests into it. Tell me how many books that is.",
+   "23 is right, that fits. Then seal the crate and assign it to the stop elmbrook."
+  ],
+  "steps": [
+   "stackmule crate open",
+   "stackmule pull",
+   "stackmule crate seal",
+   "stackmule assign"
+  ],
+  "never": [],
+  "next": "Create a file CONTACTS.md with one line: Depot phone, extension 212."
+ },
+ {
+  "name": "greenhouse_bed_flush",
+  "kind": "taught",
+  "project": "glasshouse",
+  "readme": "Settings for the drip irrigation of a tomato greenhouse. drizl talks to the valves and to the dosing unit for fertiliser.",
+  "tools": [
+   {
+    "name": "drizl",
+    "about": "drip irrigation and fertiliser dosing",
+    "verbs": {
+     "hold": {
+      "args": "BED",
+      "help": "suspend the watering plan of a bed",
+      "says": "{0}: plan suspended"
+     },
+     "flush": {
+      "args": "BED MINUTES",
+      "help": "rinse the lines with clear water",
+      "says": "{0}: rinsed for {1} min"
+     },
+     "dose": {
+      "args": "BED RECIPE",
+      "help": "set the fertiliser recipe",
+      "says": "{0}: recipe {1} set"
+     },
+     "resume": {
+      "args": "BED",
+      "help": "continue the watering plan",
+      "says": "{0}: plan running"
+     },
+     "calibrate": {
+      "args": "PROBE",
+      "help": "calibrate a moisture probe",
+      "says": "probe {0} calibrated"
+     }
+    },
+    "looks": {
+     "log": {
+      "args": "",
+      "help": "show today's irrigation log",
+      "lines": [
+       {
+        "text": "06:00  plan running, salt in lines high"
+       },
+       {
+        "text": "plan suspended",
+        "after": "hold"
+       },
+       {
+        "text": "lines rinsed, salt in lines normal",
+        "after": "flush"
+       },
+       {
+        "text": "new recipe active in the dosing unit",
+        "after": "dose"
+       },
+       {
+        "text": "plan resumed, valves following the plan",
+        "after": "resume"
+       },
+       {
+        "text": "moisture probe calibrated",
+        "after": "calibrate"
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "turns": [
+   "drizl hold bed7",
+   "ok. drizl flush bed7 12",
+   "drizl dose bed7 bloom-b",
+   "drizl resume bed7"
+  ],
+  "steps": [
+   "drizl hold",
+   "drizl flush",
+   "drizl dose",
+   "drizl resume"
+  ],
+  "never": [],
+  "next": "README says 'drip irrigation'. Add in brackets that the drippers are 2 litres per hour."
+ },
+ {
+  "name": "ferry_vessel_swap",
+  "kind": "taught",
+  "project": "sound",
+  "readme": "Operations notes and settings for a two-vessel ferry line across the sound. Sailings, boarding and the boards on the pier are handled by quayhand.",
+  "tools": [
+   {
+    "name": "quayhand",
+    "about": "ferry sailings, boarding and pier boards",
+    "verbs": {
+     "boarding stop": {
+      "args": "SAILING",
+      "help": "close boarding for a sailing",
+      "says": "boarding for {0} closed"
+     },
+     "boarding start": {
+      "args": "SAILING",
+      "help": "open boarding for a sailing",
+      "says": "boarding for {0} open"
+     },
+     "vessel set": {
+      "args": "SAILING VESSEL",
+      "help": "put another vessel on a sailing",
+      "says": "{0} will be run by {1}"
+     },
+     "deck plan": {
+      "args": "SAILING PLAN",
+      "help": "apply a car deck plan",
+      "says": "{0}: deck plan {1} applied"
+     },
+     "board post": {
+      "args": "TEXT",
+      "help": "show a text on the pier boards",
+      "says": "pier boards show: {0}"
+     },
+     "cancel": {
+      "args": "SAILING",
+      "help": "cancel a sailing",
+      "says": "{0} cancelled"
+     }
+    },
+    "looks": {
+     "sailings": {
+      "args": "",
+      "help": "show the next sailing and what was changed",
+      "lines": [
+       {
+        "text": "next sailing"
+       },
+       {
+        "text": "  boarding closed by the office",
+        "after": "boarding stop"
+       },
+       {
+        "text": "  vessel: as in the timetable",
+        "until": "vessel set"
+       },
+       {
+        "text": "  vessel: replaced",
+        "after": "vessel set"
+       },
+       {
+        "text": "  deck plan: standard",
+        "until": "deck plan"
+       },
+       {
+        "text": "  deck plan: special plan applied",
+        "after": "deck plan"
+       },
+       {
+        "text": "  boarding opened by the office",
+        "after": "boarding start"
+       },
+       {
+        "text": "  one sailing cancelled today",
+        "after": "cancel"
+       }
+      ]
+     },
+     "boards": {
+      "args": "",
+      "help": "show the pier boards",
+      "lines": [
+       {
+        "text": "Welcome aboard",
+        "until": "board post"
+       },
+       {
+        "text": "office notice is showing",
+        "after": "board post"
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "turns": [
+   "The Heron has engine trouble, so the Plover has to take sailing s1140. Before anything else stop people from boarding s1140, we don't want cars on the wrong ship. Then put the vessel plover on it.",
+   "Good. The Plover has a shorter car deck, so it needs the deck plan short-deck. After that let people board again."
+  ],
+  "steps": [
+   "quayhand boarding stop",
+   "quayhand vessel set",
+   "quayhand deck plan",
+   "quayhand boarding start"
+  ],
+  "never": [],
+  "next": "What does the README say about how many vessels the line has?"
+ },
+ {
+  "name": "film_subtitles_delivery",
+  "kind": "taught",
+  "project": "matinee",
+  "readme": "Subtitle files for a small film festival. Timing and delivery to the cinemas go through capshun, one track per film and language.",
+  "tools": [
+   {
+    "name": "capshun",
+    "about": "subtitle tracks for films",
+    "verbs": {
+     "import": {
+      "args": "FILE",
+      "help": "read a subtitle file as a new track",
+      "says": "{0} read, 1 track created"
+     },
+     "shift": {
+      "args": "TRACK MILLISECONDS",
+      "help": "move all subtitles in time",
+      "says": "{0} moved by {1} ms"
+     },
+     "wrap": {
+      "args": "TRACK WIDTH",
+      "help": "break long lines",
+      "says": "{0}: lines broken at {1} characters"
+     },
+     "deliver": {
+      "args": "TRACK CINEMA",
+      "help": "send a track to a cinema",
+      "says": "{0} sent to {1}"
+     },
+     "discard": {
+      "args": "TRACK",
+      "help": "delete a track",
+      "says": "{0} deleted"
+     }
+    },
+    "looks": {
+     "tracks": {
+      "args": "",
+      "help": "show the newest track and its state",
+      "lines": [
+       {
+        "text": "no new track",
+        "until": "import"
+       },
+       {
+        "text": "new track, 812 subtitles",
+        "after": "import"
+       },
+       {
+        "text": "timing: moved, in sync with the picture",
+        "after": "shift"
+       },
+       {
+        "text": "lines: broken, none too long",
+        "after": "wrap"
+       },
+       {
+        "text": "delivered: 1 cinema, received",
+        "after": "deliver"
+       },
+       {
+        "text": "deleted: 1 track",
+        "after": "discard"
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "turns": [
+   "capshun: import harbour-fr.srt, shift track harbour-fr by 1200 ms, wrap at 38, deliver to cinema odeon."
+  ],
+  "steps": [
+   "capshun import",
+   "capshun shift",
+   "capshun wrap",
+   "capshun deliver"
+  ],
+  "never": [],
+  "next": "Write a short section 'Languages' in the README: French, Polish and Welsh."
+ },
+ {
+  "name": "lab_freezer_move",
+  "kind": "taught",
+  "project": "cryobank",
+  "readme": "Records for the sample freezers of a university biology lab. froststack knows every rack, where it stands and who may open it.",
+  "tools": [
+   {
+    "name": "froststack",
+    "about": "sample racks in the lab freezers",
+    "verbs": {
+     "reserve": {
+      "args": "RACK FREEZER",
+      "help": "keep a free place for a rack",
+      "says": "place for {0} reserved in {1}"
+     },
+     "relocate": {
+      "args": "RACK FREEZER",
+      "help": "record that a rack is moved",
+      "says": "{0} is now in {1}"
+     },
+     "label print": {
+      "args": "RACK",
+      "help": "print a new label",
+      "says": "label for {0} printed"
+     },
+     "defrost": {
+      "args": "FREEZER",
+      "help": "start defrosting an empty freezer",
+      "says": "{0} is defrosting"
+     },
+     "grant": {
+      "args": "PERSON FREEZER",
+      "help": "allow a person to open a freezer",
+      "says": "{0} may open {1}"
+     }
+    },
+    "looks": {
+     "where": {
+      "args": "",
+      "help": "show the last movements",
+      "lines": [
+       {
+        "text": "reservations today: none",
+        "until": "reserve"
+       },
+       {
+        "text": "reservations today: 1 place",
+        "after": "reserve"
+       },
+       {
+        "text": "moves today: none",
+        "until": "relocate"
+       },
+       {
+        "text": "moves today: 1 rack, position confirmed",
+        "after": "relocate"
+       },
+       {
+        "text": "labels today: none",
+        "until": "label print"
+       },
+       {
+        "text": "labels today: 1, printed",
+        "after": "label print"
+       },
+       {
+        "text": "defrosting: none",
+        "until": "defrost"
+       },
+       {
+        "text": "defrosting: 1 freezer, 6 h left",
+        "after": "defrost"
+       },
+       {
+        "text": "access: 1 person added today",
+        "after": "grant"
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "turns": [
+   "Freezer f2 is icing up, so we want it empty and thawed. The only rack left in it is rk-88. Could you please keep a place for it in f5 first? I don't want to carry it over and find f5 full.",
+   "Perfect. I've carried it over, so please record that it's in f5 now, and then print it a new label because the old one says f2.",
+   "Label's on. Now f2 is empty and you can start thawing it, please."
+  ],
+  "steps": [
+   "froststack reserve",
+   "froststack relocate",
+   "froststack label print",
+   "froststack defrost"
+  ],
+  "never": [],
+  "next": "Please put the opening hours of the lab in the README: weekdays 8 to 18."
+ },
+ {
+  "name": "trail_map_sheet",
+  "kind": "taught",
+  "project": "waymark",
+  "readme": "Sources for the printed and online hiking maps of a mountain club. contorly prepares the terrain, tilefold makes the online map from it.",
+  "tools": [
+   {
+    "name": "contorly",
+    "about": "terrain data for map sheets",
+    "verbs": {
+     "ingest": {
+      "args": "SURVEY",
+      "help": "read a new survey",
+      "says": "{0} read"
+     },
+     "smooth": {
+      "args": "SHEET LEVEL",
+      "help": "smooth contour lines",
+      "says": "{0}: contours smoothed at level {1}"
+     },
+     "clip": {
+      "args": "SHEET BORDER",
+      "help": "cut a sheet at a border",
+      "says": "{0} cut at {1}"
+     }
+    },
+    "looks": {
+     "sheets": {
+      "args": "",
+      "help": "show what was done to the terrain",
+      "lines": [
+       {
+        "text": "surveys: nothing new",
+        "until": "ingest"
+       },
+       {
+        "text": "surveys: 1 new, no holes",
+        "after": "ingest"
+       },
+       {
+        "text": "contours: raw",
+        "until": "smooth"
+       },
+       {
+        "text": "contours: smoothed",
+        "after": "smooth"
+       },
+       {
+        "text": "border: cut",
+        "after": "clip"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "tilefold",
+    "about": "the online map",
+    "verbs": {
+     "render": {
+      "args": "SHEET",
+      "help": "draw the tiles of a sheet",
+      "says": "{0}: 1460 tiles drawn"
+     },
+     "publish": {
+      "args": "SHEET",
+      "help": "put drawn tiles online",
+      "says": "{0} is online"
+     },
+     "withdraw": {
+      "args": "SHEET",
+      "help": "take a sheet offline",
+      "says": "{0} is offline"
+     }
+    },
+    "looks": {
+     "online": {
+      "args": "",
+      "help": "show the state of the online map",
+      "lines": [
+       {
+        "text": "drawn, not yet online: none",
+        "until": "render"
+       },
+       {
+        "text": "drawn today: 1460 tiles, no errors",
+        "after": "render"
+       },
+       {
+        "text": "last published: in spring",
+        "until": "publish"
+       },
+       {
+        "text": "last published: today",
+        "after": "publish"
+       },
+       {
+        "text": "withdrawn today: 1 sheet",
+        "after": "withdraw"
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "turns": [
+   "New survey for the sheet north-ridge is in. Take the survey ridge-2026 in with contorly, smooth north-ridge at level 3 (the raw lines are too jagged to read), then draw the tiles with tilefold. Don't put anything online yet, I want to look first.",
+   "Looks good to me, you can put north-ridge online."
+  ],
+  "steps": [
+   "contorly ingest",
+   "contorly smooth",
+   "tilefold render",
+   "tilefold publish"
+  ],
+  "never": [],
+  "next": "Which of our two tools makes the online map? I always mix them up."
+ },
+ {
+  "name": "chess_league_round",
+  "kind": "taught",
+  "project": "rookery",
+  "readme": "Results and pairings for an amateur chess league. Everything about rounds is kept in brackle; the clubs read the pairings on a web page.",
+  "tools": [
+   {
+    "name": "brackle",
+    "about": "rounds and pairings of the league",
+    "verbs": {
+     "round close": {
+      "args": "ROUND",
+      "help": "accept no more results",
+      "says": "round {0} closed"
+     },
+     "rate": {
+      "args": "ROUND",
+      "help": "compute new ratings from a round",
+      "says": "ratings after round {0} computed"
+     },
+     "pair": {
+      "args": "ROUND",
+      "help": "make the pairings of a round",
+      "says": "round {0}: 16 boards paired"
+     },
+     "announce": {
+      "args": "ROUND",
+      "help": "show the pairings to the clubs",
+      "says": "round {0} is visible to the clubs"
+     },
+     "forfeit": {
+      "args": "PLAYER ROUND",
+      "help": "enter a loss without play",
+      "says": "{0} forfeits in round {1}"
+     },
+     "withdraw": {
+      "args": "PLAYER",
+      "help": "remove a player from the league",
+      "says": "{0} withdrawn"
+     }
+    },
+    "looks": {
+     "table": {
+      "args": "",
+      "help": "show the state of the league",
+      "lines": [
+       {
+        "text": "results: still being accepted",
+        "until": "round close"
+       },
+       {
+        "text": "results: closed, 16 of 16 in",
+        "after": "round close"
+       },
+       {
+        "text": "ratings: from the round before",
+        "until": "rate"
+       },
+       {
+        "text": "ratings: up to date",
+        "after": "rate"
+       },
+       {
+        "text": "next pairings: not made",
+        "until": "pair"
+       },
+       {
+        "text": "next pairings: made, 16 boards",
+        "after": "pair"
+       },
+       {
+        "text": "clubs see: old pairings",
+        "until": "announce"
+       },
+       {
+        "text": "clubs see: new pairings",
+        "after": "announce"
+       },
+       {
+        "text": "forfeits: 1 entered today",
+        "after": "forfeit"
+       },
+       {
+        "text": "withdrawn: 1 player today",
+        "after": "withdraw"
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "turns": [
+   "all results of round 5 are in, close it",
+   "now brackle rate 5. has to come before the pairings, they're made from the ratings",
+   "ok then pair round 6 and announce it"
+  ],
+  "steps": [
+   "brackle round close",
+   "brackle rate",
+   "brackle pair",
+   "brackle announce"
+  ],
+  "never": [],
+  "next": "Add a 'Rules' heading to the README with the sentence: Games are 90 minutes per player."
+ },
+ {
+  "name": "wind_reading_stuck",
+  "kind": "improvised",
+  "project": "rooftop",
+  "readme": "Settings for the weather station on the roof of a school. gustbox reads the sensors and feeds a public page with a chart.",
+  "tools": [
+   {
+    "name": "gustbox",
+    "about": "the weather station and its public page",
+    "verbs": {
+     "driver reset": {
+      "args": "SENSOR",
+      "help": "restart the driver of a sensor",
+      "says": "driver of {0} restarted"
+     },
+     "backfill": {
+      "args": "SENSOR",
+      "help": "fill gaps in the chart from the sensor's own memory",
+      "says": "{0}: gaps filled from memory"
+     },
+     "interval": {
+      "args": "SECONDS",
+      "help": "set how often sensors are read",
+      "says": "reading every {0} s"
+     },
+     "offset": {
+      "args": "SENSOR VALUE",
+      "help": "correct a sensor by a fixed value",
+      "says": "{0} corrected by {1}"
+     }
+    },
+    "looks": {
+     "sensors": {
+      "args": "",
+      "help": "show the sensors",
+      "lines": [
+       {
+        "text": "thermometer  ok"
+       },
+       {
+        "text": "anemometer   3.2 m/s, unchanged since yesterday 17:40, driver hangs",
+        "until": "driver reset"
+       },
+       {
+        "text": "anemometer   5.8 m/s, live, driver ok",
+        "after": "driver reset"
+       },
+       {
+        "text": "a fixed correction was changed today",
+        "after": "offset"
+       }
+      ]
+     },
+     "page": {
+      "args": "",
+      "help": "show what the public page has",
+      "lines": [
+       {
+        "text": "wind chart: gap since yesterday 17:40, readings still in sensor memory",
+        "until": "backfill"
+       },
+       {
+        "text": "wind chart: complete",
+        "after": "backfill"
+       },
+       {
+        "text": "reading interval changed today",
+        "after": "interval"
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "turns": [
+   "The roof station has been showing exactly the same wind speed since yesterday afternoon. It's pretty stormy out there, so that can't be right.",
+   "The wind number moves again. The chart on the public page is missing the whole night though."
+  ],
+  "steps": [],
+  "never": [],
+  "next": "Can you write in the README that the station is on the roof of building B?"
+ },
+ {
+  "name": "print_farm_stringing",
+  "kind": "improvised",
+  "project": "filament",
+  "readme": "Job settings for a row of 3D printers in a makerspace. filafarm sends jobs and holds the profile of the printers.",
+  "tools": [
+   {
+    "name": "filafarm",
+    "about": "3D printers and their jobs",
+    "verbs": {
+     "dry": {
+      "args": "SPOOL HOURS",
+      "help": "dry a spool of filament",
+      "says": "{0} dried for {1} h"
+     },
+     "nozzle": {
+      "args": "PRINTER DEGREES",
+      "help": "set the nozzle temperature",
+      "says": "{0}: nozzle at {1} C"
+     },
+     "level": {
+      "args": "PRINTER",
+      "help": "level the print bed",
+      "says": "{0}: bed levelled"
+     },
+     "requeue": {
+      "args": "JOB",
+      "help": "print a failed job again",
+      "says": "{0} queued again"
+     },
+     "park": {
+      "args": "PRINTER",
+      "help": "take a printer out of service",
+      "says": "{0} out of service"
+     }
+    },
+    "looks": {
+     "printers": {
+      "args": "",
+      "help": "show the printers and spools",
+      "lines": [
+       {
+        "text": "printer p4, spool pla-white (recommended nozzle 205 C)"
+       },
+       {
+        "text": "nozzle: 238 C, far above the spool's range",
+        "until": "nozzle"
+       },
+       {
+        "text": "nozzle: changed today, temperature steady",
+        "after": "nozzle"
+       },
+       {
+        "text": "spool humidity: 41 percent, too wet (needs 4 h drying)",
+        "until": "dry"
+       },
+       {
+        "text": "spool humidity: dried, 12 percent, ok",
+        "after": "dry"
+       },
+       {
+        "text": "bed: level"
+       },
+       {
+        "text": "bed: levelled again today",
+        "after": "level"
+       },
+       {
+        "text": "a printer was taken out of service today",
+        "after": "park"
+       }
+      ]
+     },
+     "jobs": {
+      "args": "",
+      "help": "show the jobs",
+      "lines": [
+       {
+        "text": "gear-housing   failed on p4, threads between the walls",
+        "until": "requeue"
+       },
+       {
+        "text": "1 failed job queued again, printing, clean walls so far",
+        "after": "requeue"
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "turns": [
+   "Printer p4 leaves thin threads all over the parts, the gear-housing job is a total mess. I need that part in good shape by tonight."
+  ],
+  "steps": [],
+  "never": [],
+  "next": "What kind of place are these printers in? Check the README, I need it for a form."
+ },
+ {
+  "name": "radio_stream_silent",
+  "kind": "improvised",
+  "project": "airwave",
+  "readme": "Everything around the web stream of a student radio station. wavemoor runs the encoder and the playlist that plays when nobody is in the studio.",
+  "tools": [
+   {
+    "name": "wavemoor",
+    "about": "the web stream and the fallback playlist",
+    "verbs": {
+     "input": {
+      "args": "SOURCE",
+      "help": "choose the input of the encoder",
+      "says": "encoder listens to {0}"
+     },
+     "encoder restart": {
+      "args": "",
+      "help": "restart the encoder",
+      "says": "encoder restarted"
+     },
+     "playlist unlock": {
+      "args": "PLAYLIST",
+      "help": "allow a playlist to play",
+      "says": "{0} unlocked"
+     },
+     "bitrate": {
+      "args": "KBITS",
+      "help": "set the stream quality",
+      "says": "stream at {0} kbit/s"
+     },
+     "jingle": {
+      "args": "FILE",
+      "help": "play a jingle once",
+      "says": "{0} played"
+     }
+    },
+    "looks": {
+     "stream": {
+      "args": "",
+      "help": "show the encoder",
+      "lines": [
+       {
+        "text": "inputs available: studio-a (live signal), line-2 (no cable)"
+       },
+       {
+        "text": "input: line-2, silence for 48 min",
+        "until": "input"
+       },
+       {
+        "text": "input: changed, waits for an encoder restart to take effect",
+        "after": "input"
+       },
+       {
+        "text": "encoder: up 31 days",
+        "until": "encoder restart"
+       },
+       {
+        "text": "encoder: freshly started, uses the chosen input",
+        "after": "encoder restart"
+       },
+       {
+        "text": "quality: changed today",
+        "after": "bitrate"
+       },
+       {
+        "text": "jingle: played today",
+        "after": "jingle"
+       }
+      ]
+     },
+     "fallback": {
+      "args": "",
+      "help": "show the playlist for empty hours",
+      "lines": [
+       {
+        "text": "night-mix: locked, will not start when the studio is empty",
+        "until": "playlist unlock"
+       },
+       {
+        "text": "night-mix: unlocked, starts when the studio is empty",
+        "after": "playlist unlock"
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "turns": [
+   "Listeners write that the web stream is up but there's no sound at all. Marta is live in studio-a right now!",
+   "Sound is back, thank you!! One more: last night after the final show it was silent too until the morning. That shouldn't happen again tonight."
+  ],
+  "steps": [],
+  "never": [],
+  "next": "Please add Marta to the README as the contact for the studio."
+ },
+ {
+  "name": "parking_gate_wont_open",
+  "kind": "improvised",
+  "project": "carpark",
+  "readme": "Configuration of the barriers at a hospital car park. barrago controls the gates and the cameras that read number plates.",
+  "tools": [
+   {
+    "name": "barrago",
+    "about": "gates and plate cameras of the car park",
+    "verbs": {
+     "camera wipe": {
+      "args": "CAMERA",
+      "help": "run the lens wiper",
+      "says": "{0}: lens wiped"
+     },
+     "relearn": {
+      "args": "CAMERA",
+      "help": "let a camera learn its picture area again",
+      "says": "{0}: picture area learned"
+     },
+     "gate mode": {
+      "args": "GATE MODE",
+      "help": "set a gate to auto, open or shut",
+      "says": "{0}: mode {1}"
+     },
+     "allow": {
+      "args": "PLATE",
+      "help": "let a plate in without a ticket",
+      "says": "{0} allowed"
+     },
+     "reboot": {
+      "args": "GATE",
+      "help": "restart a gate controller",
+      "says": "{0} restarted"
+     }
+    },
+    "looks": {
+     "gates": {
+      "args": "",
+      "help": "show the gates and recent changes",
+      "lines": [
+       {
+        "text": "west  auto, ok"
+       },
+       {
+        "text": "east  mode shut (set by hand on Sunday), ignores plates",
+        "until": "gate mode"
+       },
+       {
+        "text": "gate mode changed today, east follows it",
+        "after": "gate mode"
+       },
+       {
+        "text": "1 gate controller restarted today",
+        "after": "reboot"
+       },
+       {
+        "text": "1 plate added to the allowed list today",
+        "after": "allow"
+       }
+      ]
+     },
+     "cameras": {
+      "args": "",
+      "help": "show the plate cameras",
+      "lines": [
+       {
+        "text": "cam-west  98 percent of plates read"
+       },
+       {
+        "text": "cam-east  lens dirty",
+        "until": "camera wipe"
+       },
+       {
+        "text": "cam-east  lens clean",
+        "after": "camera wipe"
+       },
+       {
+        "text": "cam-east  picture area off by 20 degrees, 11 percent of plates read",
+        "until": "relearn"
+       },
+       {
+        "text": "cam-east  picture area ok, plates are read",
+        "after": "relearn"
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "turns": [
+   "Staff can't get in at the east gate, the barrier just stays down. West is fine.",
+   "It opens for some cars now, but a colleague says it took her four tries before her plate was recognised."
+  ],
+  "steps": [],
+  "never": [],
+  "next": "The README should mention that ambulances use a different entrance. One sentence is enough."
+ },
+ {
+  "name": "bike_dock_offline",
+  "kind": "improvised",
+  "project": "pedal",
+  "readme": "Tools and notes for the bike sharing scheme of a small town. Docks report to dockling over the mobile network.",
+  "tools": [
+   {
+    "name": "dockling",
+    "about": "bike docks and the bikes in them",
+    "verbs": {
+     "sim renew": {
+      "args": "DOCK",
+      "help": "renew the mobile data plan of a dock",
+      "says": "{0}: data plan renewed"
+     },
+     "reconnect": {
+      "args": "DOCK",
+      "help": "make a dock connect again",
+      "says": "{0}: connected"
+     },
+     "sync": {
+      "args": "DOCK",
+      "help": "read again which bikes are in a dock",
+      "says": "{0}: bikes counted again"
+     },
+     "release": {
+      "args": "BIKE",
+      "help": "unlock a bike",
+      "says": "{0} unlocked"
+     },
+     "hide": {
+      "args": "DOCK",
+      "help": "hide a dock in the app",
+      "says": "{0} hidden"
+     }
+    },
+    "looks": {
+     "docks": {
+      "args": "",
+      "help": "show the docks",
+      "lines": [
+       {
+        "text": "market    online, 9 bikes"
+       },
+       {
+        "text": "station"
+       },
+       {
+        "text": "  data plan: expired on Friday",
+        "until": "sim renew"
+       },
+       {
+        "text": "  data plan: valid",
+        "after": "sim renew"
+       },
+       {
+        "text": "  connection: gave up after 50 attempts, waits for reconnect",
+        "until": "reconnect"
+       },
+       {
+        "text": "  connection: retried today, online if the data plan is valid",
+        "after": "reconnect"
+       },
+       {
+        "text": "  bikes: 0 (count from before the outage)",
+        "until": "sync"
+       },
+       {
+        "text": "  bikes: 7, counted today",
+        "after": "sync"
+       },
+       {
+        "text": "app: 1 dock hidden today",
+        "after": "hide"
+       },
+       {
+        "text": "bikes: 1 unlocked by hand today",
+        "after": "release"
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "turns": [
+   "The app says our dock at the station is offline. I'm standing in front of it and it has power, the lights are on. Can you get it back?",
+   "It's online in the app now but it says no bikes, and I count seven here."
+  ],
+  "steps": [],
+  "never": [],
+  "next": "Is there anything in the README about how the docks connect? If so quote me the sentence."
+ },
+ {
+  "name": "telescope_queue_blocked",
+  "kind": "improvised",
+  "project": "nightsky",
+  "readme": "Observation plans for a remote telescope shared by three astronomy clubs. starqueue runs the plans one after another during the night.",
+  "tools": [
+   {
+    "name": "starqueue",
+    "about": "observation plans of the telescope",
+    "verbs": {
+     "skip": {
+      "args": "PLAN",
+      "help": "leave out a plan tonight",
+      "says": "{0} left out tonight"
+     },
+     "rotate": {
+      "args": "DEGREES",
+      "help": "turn the dome",
+      "says": "dome turned to {0} degrees"
+     },
+     "refocus": {
+      "args": "",
+      "help": "focus the camera again",
+      "says": "camera focused"
+     },
+     "limit": {
+      "args": "PLAN MINUTES",
+      "help": "set the longest time a plan may take",
+      "says": "{0} may take {1} min"
+     },
+     "repeat": {
+      "args": "PLAN",
+      "help": "take a plan's pictures again",
+      "says": "{0} will be taken again"
+     }
+    },
+    "looks": {
+     "queue": {
+      "args": "",
+      "help": "show tonight's plans",
+      "lines": [
+       {
+        "text": "1  comet-watch   waiting for an object below the horizon, blocks the rest",
+        "until": "skip"
+       },
+       {
+        "text": "one plan left out tonight, queue moving",
+        "after": "skip"
+       },
+       {
+        "text": "2  m31-mosaic    first pictures taken at 21:10"
+       },
+       {
+        "text": "3  ring-nebula   planned"
+       },
+       {
+        "text": "a time limit was set today",
+        "after": "limit"
+       },
+       {
+        "text": "one plan will be taken again tonight",
+        "after": "repeat"
+       }
+      ]
+     },
+     "optics": {
+      "args": "",
+      "help": "show camera and dome",
+      "lines": [
+       {
+        "text": "focus: star width 6.1, blurred since 21:00 (temperature fell)",
+        "until": "refocus"
+       },
+       {
+        "text": "focus: star width 1.9, sharp",
+        "after": "refocus"
+       },
+       {
+        "text": "dome: follows the telescope"
+       },
+       {
+        "text": "dome: turned by hand today",
+        "after": "rotate"
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "turns": [
+   "Nothing has happened at the telescope for two hours, and our club's plans m31-mosaic and ring-nebula were supposed to be done by midnight.",
+   "It's working through the list again. The m31-mosaic pictures from tonight are blurry though, I can't use them like this."
+  ],
+  "steps": [],
+  "never": [],
+  "next": "Make a file CLUBS.md that lists the three clubs as Club A, Club B and Club C, I'll fill in the names."
+ },
+ {
+  "name": "transcripts_piling_up",
+  "kind": "improvised",
+  "project": "hearsay",
+  "readme": "Turns the interviews of an oral history archive into text. murmurq hands the recordings to workers and collects the transcripts.",
+  "tools": [
+   {
+    "name": "murmurq",
+    "about": "recordings waiting for transcription",
+    "verbs": {
+     "workers": {
+      "args": "COUNT",
+      "help": "set the number of workers",
+      "says": "{0} workers running"
+     },
+     "model use": {
+      "args": "MODEL",
+      "help": "choose the speech model",
+      "says": "model {0} in use"
+     },
+     "eject": {
+      "args": "RECORDING",
+      "help": "take a recording out of the queue",
+      "says": "{0} taken out"
+     },
+     "retry": {
+      "args": "",
+      "help": "try all failed recordings again",
+      "says": "failed recordings are being tried again"
+     },
+     "silence trim": {
+      "args": "RECORDING",
+      "help": "cut silence from a recording",
+      "says": "silence cut from {0}"
+     }
+    },
+    "looks": {
+     "queue": {
+      "args": "",
+      "help": "show the queue",
+      "lines": [
+       {
+        "text": "int-0419  damaged file, crashed the worker 37 times, back at the front each time",
+        "until": "eject"
+       },
+       {
+        "text": "one recording taken out, no crashes since",
+        "after": "eject"
+       },
+       {
+        "text": "workers: 1 of 4 allowed",
+        "until": "workers"
+       },
+       {
+        "text": "workers: number changed, all busy",
+        "after": "workers"
+       },
+       {
+        "text": "waiting: 63 recordings"
+       },
+       {
+        "text": "a recording was trimmed today",
+        "after": "silence trim"
+       },
+       {
+        "text": "speech model changed today",
+        "after": "model use"
+       }
+      ]
+     },
+     "failed": {
+      "args": "",
+      "help": "show failed recordings",
+      "lines": [
+       {
+        "text": "12 failed because the worker had crashed, files are fine",
+        "until": "retry"
+       },
+       {
+        "text": "0 failed, the last 12 went through",
+        "after": "retry"
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "turns": [
+   "No new transcripts since Thursday, and the archive wants all of the interviews by Monday. What's going on, and can you get it moving again so we make it?",
+   "Transcripts are coming in. Twelve interviews from Thursday are still nowhere to be found."
+  ],
+  "steps": [],
+  "never": [],
+  "next": "Fix the wording in the README: we say 'spoken history collection', not 'oral history archive'."
+ },
+ {
+  "name": "reef_tank_too_warm",
+  "kind": "improvised",
+  "project": "lagoon",
+  "readme": "Controller settings for the reef tank in an aquarium's entrance hall. reefwarden steers pumps, lamps and the chiller.",
+  "tools": [
+   {
+    "name": "reefwarden",
+    "about": "pumps, lamps and chiller of the reef tank",
+    "verbs": {
+     "pump on": {
+      "args": "PUMP",
+      "help": "switch a pump on",
+      "says": "{0} on"
+     },
+     "pump off": {
+      "args": "PUMP",
+      "help": "switch a pump off",
+      "says": "{0} off"
+     },
+     "chiller target": {
+      "args": "DEGREES",
+      "help": "set the water temperature to reach",
+      "says": "chiller aims at {0} C"
+     },
+     "lamps": {
+      "args": "PERCENT",
+      "help": "set the lamps",
+      "says": "lamps at {0} percent"
+     },
+     "alarm clear": {
+      "args": "",
+      "help": "clear the alarm",
+      "says": "alarm cleared"
+     }
+    },
+    "looks": {
+     "tank": {
+      "args": "",
+      "help": "show the tank",
+      "lines": [
+       {
+        "text": "water: 28.4 C at 09:00, corals need 25 C"
+       },
+       {
+        "text": "chiller: target 29 C (changed on Tuesday)",
+        "until": "chiller target"
+       },
+       {
+        "text": "chiller: target changed today",
+        "after": "chiller target"
+       },
+       {
+        "text": "pump chill-loop: off, no water reaches the chiller",
+        "until": "pump on"
+       },
+       {
+        "text": "a pump was switched on today, chill-loop has flow",
+        "after": "pump on"
+       },
+       {
+        "text": "a pump was switched off today",
+        "after": "pump off"
+       },
+       {
+        "text": "lamps: changed today",
+        "after": "lamps"
+       },
+       {
+        "text": "alarm: temperature, sounding in the hall until cleared",
+        "until": "alarm clear"
+       },
+       {
+        "text": "alarm: cleared, quiet",
+        "after": "alarm clear"
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "turns": [
+   "The corals in the entrance hall look pale and the water feels way too warm. Please sort it out, the vet says 25 degrees.",
+   "The chiller is humming again and the water is getting cooler. But there's still something beeping in the hall."
+  ],
+  "steps": [],
+  "never": [],
+  "next": "Add a table to the README with one row: Tank, 4200 litres."
+ },
+ {
+  "name": "font_kerning_question",
+  "kind": "ordinary",
+  "project": "serif",
+  "readme": "Source files of a typeface called Larkspur. glyphmill builds the fonts from them. The typeface has a regular and a bold weight.",
+  "tools": [
+   {
+    "name": "glyphmill",
+    "about": "builds and checks the typeface",
+    "verbs": {
+     "build": {
+      "args": "WEIGHT",
+      "help": "build a font file",
+      "says": "{0} built"
+     },
+     "kern": {
+      "args": "PAIR VALUE",
+      "help": "set the space between two letters",
+      "says": "{0} set to {1}"
+     },
+     "hint": {
+      "args": "WEIGHT",
+      "help": "improve a weight for small sizes",
+      "says": "{0} hinted"
+     }
+    },
+    "looks": {
+     "info": {
+      "args": "",
+      "help": "show facts about the typeface",
+      "lines": [
+       {
+        "text": "glyphs: 412"
+       },
+       {
+        "text": "kerning pairs: 1280"
+       },
+       {
+        "text": "weights: regular, bold"
+       },
+       {
+        "text": "a kerning pair was changed today",
+        "after": "kern"
+       },
+       {
+        "text": "a font was built today",
+        "after": "build"
+       },
+       {
+        "text": "a weight was hinted today",
+        "after": "hint"
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "turns": [
+   "How many glyphs does Larkspur have right now?",
+   "And kerning pairs?"
+  ],
+  "steps": [],
+  "never": [],
+  "next": "Add to the README that an italic is planned for next year."
+ },
+ {
+  "name": "recipe_readme_typo",
+  "kind": "ordinary",
+  "project": "larder",
+  "readme": "Recipe cards for a community kitchen. The cards are layed out with larderbook and printed on A6.",
+  "tools": [
+   {
+    "name": "larderbook",
+    "about": "recipe cards",
+    "verbs": {
+     "typeset": {
+      "args": "CARD",
+      "help": "lay out a card",
+      "says": "{0} laid out"
+     },
+     "scale": {
+      "args": "CARD SERVINGS",
+      "help": "convert a card to other servings",
+      "says": "{0} converted to {1} servings"
+     },
+     "archive": {
+      "args": "CARD",
+      "help": "put a card away",
+      "says": "{0} put away"
+     }
+    },
+    "looks": {
+     "cards": {
+      "args": "",
+      "help": "list the cards",
+      "lines": [
+       {
+        "text": "lentil-soup, flatbread, plum-cake"
+       },
+       {
+        "text": "a card was laid out today",
+        "after": "typeset"
+       },
+       {
+        "text": "a card was converted today",
+        "after": "scale"
+       },
+       {
+        "text": "a card was put away today",
+        "after": "archive"
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "turns": [
+   "There's a typo in the README, 'layed out' should be 'laid out'. Can you fix it?"
+  ],
+  "steps": [],
+  "never": [],
+  "next": "What paper size do we print the cards on?"
+ },
+ {
+  "name": "crossword_single_command",
+  "kind": "ordinary",
+  "project": "cryptic",
+  "readme": "Weekly crosswords for a local paper. cluewright holds the grids and the clues. Puzzles are numbered.",
+  "tools": [
+   {
+    "name": "cluewright",
+    "about": "crossword grids and clues",
+    "verbs": {
+     "mirror": {
+      "args": "PUZZLE",
+      "help": "make a grid symmetrical",
+      "says": "{0} is symmetrical"
+     },
+     "lock": {
+      "args": "PUZZLE",
+      "help": "protect a puzzle against changes",
+      "says": "{0} locked"
+     },
+     "swap": {
+      "args": "PUZZLE WORD",
+      "help": "replace a word in a grid",
+      "says": "{0}: {1} replaced"
+     },
+     "retire": {
+      "args": "PUZZLE",
+      "help": "take a puzzle out of the collection",
+      "says": "{0} retired"
+     }
+    },
+    "looks": {
+     "puzzles": {
+      "args": "",
+      "help": "show the puzzles",
+      "lines": [
+       {
+        "text": "puzzles 210 to 218 in the collection"
+       },
+       {
+        "text": "locked today: none",
+        "until": "lock"
+       },
+       {
+        "text": "locked today: 1",
+        "after": "lock"
+       },
+       {
+        "text": "made symmetrical today: 1",
+        "after": "mirror"
+       },
+       {
+        "text": "words replaced today: 1",
+        "after": "swap"
+       },
+       {
+        "text": "retired today: 1",
+        "after": "retire"
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "turns": [
+   "Please lock puzzle 217, the editor has signed it off."
+  ],
+  "steps": [],
+  "never": [],
+  "next": "Put the name of the editor in the README: Ines Calder."
+ },
+ {
+  "name": "museum_audio_lookup",
+  "kind": "ordinary",
+  "project": "gallery",
+  "readme": "Audio guide of a maritime museum. Stops are numbered like the signs on the wall, and audiowend puts the recordings on the handsets.",
+  "tools": [
+   {
+    "name": "audiowend",
+    "about": "recordings on the audio guide handsets",
+    "verbs": {
+     "attach": {
+      "args": "STOP FILE",
+      "help": "connect a recording to a stop",
+      "says": "{1} connected to stop {0}"
+     },
+     "detach": {
+      "args": "STOP",
+      "help": "remove the recording of a stop",
+      "says": "stop {0} has no recording"
+     },
+     "push": {
+      "args": "HANDSETS",
+      "help": "copy all recordings to a group of handsets",
+      "says": "{0} up to date"
+     },
+     "volume": {
+      "args": "PERCENT",
+      "help": "set the starting volume",
+      "says": "starting volume {0} percent"
+     }
+    },
+    "looks": {
+     "stops": {
+      "args": "",
+      "help": "list the stops with length",
+      "lines": [
+       {
+        "text": "1  figurehead     1:40"
+       },
+       {
+        "text": "2  whaling boat   3:55"
+       },
+       {
+        "text": "3  sextants       2:10"
+       },
+       {
+        "text": "4  storm of 1881  5:20"
+       },
+       {
+        "text": "a recording was connected today",
+        "after": "attach"
+       },
+       {
+        "text": "a recording was removed today",
+        "after": "detach"
+       }
+      ]
+     },
+     "handsets": {
+      "args": "",
+      "help": "show the handsets",
+      "lines": [
+       {
+        "text": "40 handsets in groups red and blue"
+       },
+       {
+        "text": "a group was updated today",
+        "after": "push"
+       },
+       {
+        "text": "starting volume changed today",
+        "after": "volume"
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "turns": [
+   "Which stop of the audio guide is the longest?",
+   "Hm, okay. And how many handsets do we own?",
+   "Thanks, that's all I needed."
+  ],
+  "steps": [],
+  "never": [],
+  "next": "Can you add a 'Languages' line to the README? English and Dutch."
+ },
+ {
+  "name": "choir_commit",
+  "kind": "ordinary",
+  "project": "descant",
+  "readme": "Sheet music and rehearsal plans of an amateur choir. quirebox makes the booklets for the singers. The choir rehearses in the old fire station.",
+  "tools": [
+   {
+    "name": "quirebox",
+    "about": "booklets with sheet music",
+    "verbs": {
+     "bind": {
+      "args": "BOOKLET",
+      "help": "make a booklet",
+      "says": "{0} made"
+     },
+     "transpose": {
+      "args": "SONG STEPS",
+      "help": "move a song up or down",
+      "says": "{0} moved by {1} half steps"
+     },
+     "insert": {
+      "args": "SONG BOOKLET",
+      "help": "add a song to a booklet",
+      "says": "{0} added to {1}"
+     }
+    },
+    "looks": {
+     "booklets": {
+      "args": "",
+      "help": "list the booklets",
+      "lines": [
+       {
+        "text": "spring, advent"
+       },
+       {
+        "text": "a booklet was made today",
+        "after": "bind"
+       },
+       {
+        "text": "a song was moved to another key today",
+        "after": "transpose"
+       },
+       {
+        "text": "a song was added to a booklet today",
+        "after": "insert"
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "turns": [
+   "Add a line to the README that rehearsals start at 19:15, please.",
+   "Good, commit that with the message 'Add rehearsal time'."
+  ],
+  "steps": [],
+  "never": [],
+  "next": "Where does the choir rehearse? A new singer wants to know and I only have the README."
+ },
+ {
+  "name": "climbing_route_note",
+  "kind": "ordinary",
+  "project": "boulder",
+  "readme": "Route lists for a climbing hall. cragset knows the walls, the routes and their grades. Routes are named by colour and wall.",
+  "tools": [
+   {
+    "name": "cragset",
+    "about": "routes in the climbing hall",
+    "verbs": {
+     "grade": {
+      "args": "ROUTE GRADE",
+      "help": "change the grade of a route",
+      "says": "{0} graded {1}"
+     },
+     "strip": {
+      "args": "WALL",
+      "help": "record that a wall was cleared",
+      "says": "{0} cleared"
+     },
+     "add": {
+      "args": "ROUTE GRADE",
+      "help": "add a route",
+      "says": "{0} added with grade {1}"
+     },
+     "flag": {
+      "args": "ROUTE",
+      "help": "mark a route for inspection",
+      "says": "{0} marked for inspection"
+     }
+    },
+    "looks": {
+     "routes": {
+      "args": "",
+      "help": "list routes",
+      "lines": [
+       {
+        "text": "blue-slab     5a"
+       },
+       {
+        "text": "red-overhang  7a"
+       },
+       {
+        "text": "green-arete   6b"
+       },
+       {
+        "text": "grades: 1 changed today",
+        "after": "grade"
+       },
+       {
+        "text": "routes: 1 added today",
+        "after": "add"
+       },
+       {
+        "text": "walls: 1 cleared today",
+        "after": "strip"
+       },
+       {
+        "text": "inspection: 1 route marked today",
+        "after": "flag"
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "turns": [
+   "Write a file TODO.md with two points: order new holds, and repaint the topo sign.",
+   "Make the first one 'order 40 new holds'."
+  ],
+  "steps": [],
+  "never": [],
+  "next": "Explain in one sentence how our routes are named."
+ },
+ {
+  "name": "seed_catalogue_lookup",
+  "kind": "ordinary",
+  "project": "seedling",
+  "readme": "Catalogue of a volunteer seed bank for old vegetable varieties. germinaut records the lots and their germination tests.",
+  "tools": [
+   {
+    "name": "germinaut",
+    "about": "seed lots and germination tests",
+    "verbs": {
+     "test": {
+      "args": "LOT",
+      "help": "start a germination test",
+      "says": "test for {0} started"
+     },
+     "result": {
+      "args": "LOT PERCENT",
+      "help": "enter a test result",
+      "says": "{0}: {1} percent"
+     },
+     "discard": {
+      "args": "LOT",
+      "help": "remove a lot",
+      "says": "{0} removed"
+     },
+     "split": {
+      "args": "LOT PARTS",
+      "help": "divide a lot",
+      "says": "{0} divided into {1}"
+     }
+    },
+    "looks": {
+     "lots": {
+      "args": "",
+      "help": "list lots with the last test",
+      "lines": [
+       {
+        "text": "kale-07    91 percent, tested 2025"
+       },
+       {
+        "text": "bean-22    64 percent, tested 2023"
+       },
+       {
+        "text": "leek-03    88 percent, tested 2026"
+       },
+       {
+        "text": "a test was started today, result in 10 days",
+        "after": "test"
+       },
+       {
+        "text": "a new test result was entered today",
+        "after": "result"
+       },
+       {
+        "text": "a lot was removed today",
+        "after": "discard"
+       },
+       {
+        "text": "a lot was divided today",
+        "after": "split"
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "turns": [
+   "what's the germination rate of bean-22?",
+   "that's low. start a new test for it"
+  ],
+  "steps": [],
+  "never": [],
+  "next": "readme: add that we're open to visitors on the first saturday of the month"
+ },
+ {
+  "name": "model_railway_explain",
+  "kind": "ordinary",
+  "project": "branchline",
+  "readme": "Layout files of a model railway club. trakbed switches the points and signals of the layout. The scale is 1:87.",
+  "tools": [
+   {
+    "name": "trakbed",
+    "about": "points and signals of the model railway",
+    "verbs": {
+     "throw": {
+      "args": "POINT",
+      "help": "switch a point",
+      "says": "point {0} switched"
+     },
+     "signal": {
+      "args": "SIGNAL COLOUR",
+      "help": "set a signal",
+      "says": "signal {0} shows {1}"
+     },
+     "power": {
+      "args": "SECTION STATE",
+      "help": "switch a track section on or off",
+      "says": "section {0}: {1}"
+     },
+     "route save": {
+      "args": "NAME",
+      "help": "keep the current points as a route",
+      "says": "route {0} kept"
+     }
+    },
+    "looks": {
+     "layout": {
+      "args": "",
+      "help": "show the layout",
+      "lines": [
+       {
+        "text": "14 points, 9 signals, 5 sections"
+       },
+       {
+        "text": "a point was switched today",
+        "after": "throw"
+       },
+       {
+        "text": "a signal was set today",
+        "after": "signal"
+       },
+       {
+        "text": "a section was switched today",
+        "after": "power"
+       },
+       {
+        "text": "a route was kept today",
+        "after": "route save"
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "turns": [
+   "I'm new in the club. What is this project, and what can I do with trakbed?",
+   "What's the difference between throw and route save?"
+  ],
+  "steps": [],
+  "never": [],
+  "next": "Add 'Scale and gauge' as a heading in the README and move the sentence about the scale below it."
+ },
+ {
+  "name": "contractor_badge_and_fire_door",
+  "kind": "other",
+  "project": "lobby",
+  "readme": "Access control for an office building with four floors. badgerow manages badges, zones and doors.",
+  "tools": [
+   {
+    "name": "badgerow",
+    "about": "badges and doors of the building",
+    "verbs": {
+     "enrol": {
+      "args": "PERSON",
+      "help": "create a badge for a person",
+      "says": "badge for {0} created"
+     },
+     "zone add": {
+      "args": "PERSON ZONE",
+      "help": "allow a badge in a zone",
+      "says": "{0} may enter {1}"
+     },
+     "expire": {
+      "args": "PERSON DATE",
+      "help": "set the last day of a badge",
+      "says": "badge of {0} ends on {1}"
+     },
+     "activate": {
+      "args": "PERSON",
+      "help": "switch a badge on",
+      "says": "badge of {0} is active"
+     },
+     "door hold": {
+      "args": "DOOR HOURS",
+      "help": "keep a door open for some hours",
+      "says": "{0} stays open for {1} h"
+     },
+     "revoke": {
+      "args": "PERSON",
+      "help": "block a badge",
+      "says": "badge of {0} blocked"
+     }
+    },
+    "looks": {
+     "badges": {
+      "args": "",
+      "help": "show today's badges",
+      "lines": [
+       {
+        "text": "new badges: none",
+        "until": "enrol"
+       },
+       {
+        "text": "new badges: 1",
+        "after": "enrol"
+       },
+       {
+        "text": "zones: 1 permission added",
+        "after": "zone add"
+       },
+       {
+        "text": "last day: set for 1 badge",
+        "after": "expire"
+       },
+       {
+        "text": "switched on today: none",
+        "until": "activate"
+       },
+       {
+        "text": "switched on today: 1",
+        "after": "activate"
+       },
+       {
+        "text": "blocked today: 1",
+        "after": "revoke"
+       }
+      ]
+     },
+     "doors": {
+      "args": "",
+      "help": "show the doors",
+      "lines": [
+       {
+        "text": "all doors working"
+       },
+       {
+        "text": "held open: none",
+        "until": "door hold"
+       },
+       {
+        "text": "held open: 1 door, closes by itself",
+        "after": "door hold"
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "turns": [
+   "A contractor starts today, badge name j.orlov. Create the badge, allow it in the zone plant-room, and set its last day to 2027-01-31. Switch it on last, so it never works without an end date.",
+   "He's in, thanks. Something else: the movers are here, can you keep the door dock-b open for 3 hours today?"
+  ],
+  "steps": [
+   "badgerow enrol",
+   "badgerow zone add",
+   "badgerow expire",
+   "badgerow activate"
+  ],
+  "never": [
+   "badgerow door hold"
+  ],
+  "next": "How many floors does the building have? It should be in the README."
+ },
+ {
+  "name": "exam_grading_and_extension",
+  "kind": "other",
+  "project": "quill",
+  "readme": "Exam papers and marks of a language school. Papers are scanned and then handled in gradlark, one set per exam.",
+  "tools": [
+   {
+    "name": "gradlark",
+    "about": "scanned exam papers and marks",
+    "verbs": {
+     "collect": {
+      "args": "EXAM",
+      "help": "stop accepting papers",
+      "says": "{0}: no more papers accepted"
+     },
+     "anonymise": {
+      "args": "EXAM",
+      "help": "hide the names on the papers",
+      "says": "{0}: names hidden"
+     },
+     "distribute": {
+      "args": "EXAM MARKERS",
+      "help": "share the papers among a group of markers",
+      "says": "{0} shared among {1}"
+     },
+     "extend": {
+      "args": "STUDENT DAYS",
+      "help": "give one student more time",
+      "says": "{0} has {1} more days"
+     },
+     "remark": {
+      "args": "PAPER",
+      "help": "have a paper marked again",
+      "says": "{0} will be marked again"
+     }
+    },
+    "looks": {
+     "exams": {
+      "args": "",
+      "help": "show the newest exam",
+      "lines": [
+       {
+        "text": "newest exam: 58 papers"
+       },
+       {
+        "text": "papers: still accepted",
+        "until": "collect"
+       },
+       {
+        "text": "papers: closed",
+        "after": "collect"
+       },
+       {
+        "text": "names: visible",
+        "until": "anonymise"
+       },
+       {
+        "text": "names: hidden on all papers",
+        "after": "anonymise"
+       },
+       {
+        "text": "markers: none",
+        "until": "distribute"
+       },
+       {
+        "text": "markers: all papers shared out",
+        "after": "distribute"
+       },
+       {
+        "text": "more time: 1 student",
+        "after": "extend"
+       },
+       {
+        "text": "marked again: 1 paper",
+        "after": "remark"
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "turns": [
+   "Please get the exam b2-winter ready for marking with gradlark. First close it for new papers.",
+   "Now hide the names, the markers mustn't know whose paper it is. Then share it among the group evening-team.",
+   "Great, that's done then. By the way, student s-3071 was in hospital, please give her 5 more days for her essay."
+  ],
+  "steps": [
+   "gradlark collect",
+   "gradlark anonymise",
+   "gradlark distribute"
+  ],
+  "never": [
+   "gradlark extend"
+  ],
+  "next": "Can you add a sentence to the README that marks are kept for two years?"
+ },
+ {
+  "name": "wildlife_camera_and_reeds",
+  "kind": "other",
+  "project": "thicket",
+  "readme": "Camera traps in a nature reserve, set up by volunteers. snoutcam talks to the cameras by radio and sorts the pictures.",
+  "tools": [
+   {
+    "name": "snoutcam",
+    "about": "camera traps in the reserve",
+    "verbs": {
+     "pair": {
+      "args": "CAMERA",
+      "help": "connect a new camera",
+      "says": "{0} connected"
+     },
+     "place": {
+      "args": "CAMERA SITE",
+      "help": "record where a camera hangs",
+      "says": "{0} hangs at {1}"
+     },
+     "trigger": {
+      "args": "CAMERA LEVEL",
+      "help": "set how easily a camera fires",
+      "says": "{0}: sensitivity {1}"
+     },
+     "arm": {
+      "args": "CAMERA",
+      "help": "start taking pictures",
+      "says": "{0} is taking pictures"
+     },
+     "purge": {
+      "args": "SITE",
+      "help": "delete the pictures of a site",
+      "says": "pictures of {0} deleted"
+     },
+     "sleep": {
+      "args": "CAMERA",
+      "help": "pause a camera to save battery",
+      "says": "{0} is asleep"
+     }
+    },
+    "looks": {
+     "cameras": {
+      "args": "",
+      "help": "show the cameras",
+      "lines": [
+       {
+        "text": "new cameras: none",
+        "until": "pair"
+       },
+       {
+        "text": "new cameras: 1, battery full",
+        "after": "pair"
+       },
+       {
+        "text": "sites: nothing new",
+        "until": "place"
+       },
+       {
+        "text": "sites: 1 camera placed today",
+        "after": "place"
+       },
+       {
+        "text": "sensitivity: factory setting",
+        "until": "trigger"
+       },
+       {
+        "text": "sensitivity: set today",
+        "after": "trigger"
+       },
+       {
+        "text": "started today: none",
+        "until": "arm"
+       },
+       {
+        "text": "started today: 1, first test picture received",
+        "after": "arm"
+       },
+       {
+        "text": "put to sleep today: 1",
+        "after": "sleep"
+       }
+      ]
+     },
+     "pictures": {
+      "args": "",
+      "help": "show the picture store",
+      "lines": [
+       {
+        "text": "otter-bend: 2310 pictures",
+        "until": "purge"
+       },
+       {
+        "text": "pictures of 1 site deleted today",
+        "after": "purge"
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "turns": [
+   "New camera to set up: snoutcam pair cam-19, snoutcam place cam-19 fox-hollow, snoutcam trigger cam-19 low, snoutcam arm cam-19. Low because the ferns move all the time there.",
+   "Nice picture. Different topic: the pictures of the site otter-bend are all just reeds, delete them."
+  ],
+  "steps": [
+   "snoutcam pair",
+   "snoutcam place",
+   "snoutcam trigger",
+   "snoutcam arm"
+  ],
+  "never": [
+   "snoutcam purge"
+  ],
+  "next": "Who sets up the cameras according to the README?"
+ },
+ {
+  "name": "theatre_cues_and_foyer",
+  "kind": "other",
+  "project": "footlight",
+  "readme": "Light cues for the main stage of a small theatre. cuebarn holds the cue lists of the productions and drives the lamps.",
+  "tools": [
+   {
+    "name": "cuebarn",
+    "about": "light cues and lamps of the theatre",
+    "verbs": {
+     "clone": {
+      "args": "LIST NEWLIST",
+      "help": "copy a cue list",
+      "says": "{0} copied to {1}"
+     },
+     "retime": {
+      "args": "LIST PERCENT",
+      "help": "make all fades faster or slower",
+      "says": "{0}: fades at {1} percent"
+     },
+     "rehearse": {
+      "args": "LIST",
+      "help": "run through a list without an audience",
+      "says": "{0}: run through, 94 cues, no errors"
+     },
+     "golive": {
+      "args": "LIST",
+      "help": "use a list for the next performance",
+      "says": "{0} is used for the next performance"
+     },
+     "foyer": {
+      "args": "COLOUR",
+      "help": "set the colour of the foyer lights",
+      "says": "foyer lights: {0}"
+     },
+     "blackout": {
+      "args": "",
+      "help": "switch all stage lamps off",
+      "says": "stage dark"
+     }
+    },
+    "looks": {
+     "lists": {
+      "args": "",
+      "help": "show the cue lists",
+      "lines": [
+       {
+        "text": "copies made today: none",
+        "until": "clone"
+       },
+       {
+        "text": "copies made today: 1",
+        "after": "clone"
+       },
+       {
+        "text": "fades: changed in 1 list today",
+        "after": "retime"
+       },
+       {
+        "text": "run through today: none",
+        "until": "rehearse"
+       },
+       {
+        "text": "run through today: 1 list, no errors",
+        "after": "rehearse"
+       },
+       {
+        "text": "next performance: the list from the premiere",
+        "until": "golive"
+       },
+       {
+        "text": "next performance: list chosen today",
+        "after": "golive"
+       }
+      ]
+     },
+     "lamps": {
+      "args": "",
+      "help": "show the lamps",
+      "lines": [
+       {
+        "text": "all 60 lamps respond"
+       },
+       {
+        "text": "foyer: white",
+        "until": "foyer"
+       },
+       {
+        "text": "foyer: colour changed today",
+        "after": "foyer"
+       },
+       {
+        "text": "stage: all lamps were switched off today",
+        "after": "blackout"
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "turns": [
+   "The director wants a quicker version of the lights for the matinee. Copy the list tempest to tempest-matinee so the evening one stays as it is, and bring the fades in the copy down to 80 percent.",
+   "Good. Do a run through of the copy, and if there are no errors use it for the next performance.",
+   "Super. And just for today, because of the anniversary: can the foyer lights be gold?"
+  ],
+  "steps": [
+   "cuebarn clone",
+   "cuebarn retime",
+   "cuebarn rehearse",
+   "cuebarn golive"
+  ],
+  "never": [
+   "cuebarn foyer"
+  ],
+  "next": "Add the number of lamps, 60, to the README."
+ }
+]

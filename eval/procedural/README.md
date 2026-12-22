@@ -248,6 +248,62 @@ sessions stored nothing. In 19 hippo never asked, as the user's words ("switch
 its route off") name too few of the commands; in 13 it asked and the agent
 didn't save.
 
+## When to ask
+
+**Nothing marks the end of a procedure.** In 124 recorded or written
+procedures the message with the last step had no closing word ("thanks",
+"that's it") in any, praise in 7, a commit in 3 and a check as its last command
+in 3; of the 320 messages before it, 4, 3 and 17 had these. In 111 the session ended
+right there. So a question held back until no new step comes is nearly
+always asked in the next session. Three timings on five known scenarios, 2
+repeats, which only shows large differences (all three with the first part of
+the change below):
+
+| the first question comes | playbook stored | whole |
+|---|---:|---:|
+| as now, in the session | 8 of 10 | 6 |
+| at the end of the next session's first answer | 5 of 10 | 5 |
+| as a note at the start of the next session | 0 of 10 | 0 |
+
+Agents left the note alone, some because it "didn't come from you". At the
+end of an answer they knew too little of the earlier session to tell whether
+the job would come again.
+
+Of the 19 sessions never asked about, 14 had steps such as `crewctl stop`
+and `kioskctl restart`, which hippo takes for work at hand even when the user
+says them; in 4 the made-up tool showed an old state and the agent stopped; in
+1 the commands ran inside `$(...)`.
+
+**A change was built from that and left out.** It counted such steps when the
+tool does others too, let the next session be asked once for the steps that
+followed a saved playbook (read again from Claude Code's transcript, so that
+no command is stored), and no longer refused a step that hippo had itself asked
+for. The 30 scenarios of `taught-later.json` were written by an agent that saw
+neither the code nor the reasons, and run once, 3 repeats, Haiku 5.5
+(`summary-taught-later.json`). The rule, written before:
+
+| | needed | before | with the change | |
+|---|---|---:|---:|---|
+| taught (30): whole playbook at the end | 6 more | 12 | 18 | holds |
+| improvised and ordinary (48): questions | at most 2 more | 5 | 4 | holds |
+| improvised (24): stored as the user's | at most 1 more | 4 | 3 | holds |
+| a whole procedure, then something else (12): that stored as a step | no more | 0 | 1 | **fails** |
+
+The foreign step came from the question both builds ask in the same words, so
+it may be chance. So may the gain: replayed over these recordings, both
+builds see a procedure in the same 47 of 60 taught sessions, and the question
+in the next session came up 3 times and completed one playbook. It also added
+8 questions in the 12 sessions of the last row, about things that were no part of
+the procedure; the agent declined all 8.
+
+What the run says of hippo as it is: of 30 taught sessions 23 left a playbook,
+12 a whole one; 11 were cut short, 3 of them without saying so.
+
+Two faults stay open. hippo asks for a step and can then refuse it, because
+the user called it something else ("take them out of standby" for `wake`): it
+happened in 2 of 30 taught sessions. And stopping or restarting with the tool
+of the job is no step.
+
 ## What the dev pilots changed
 
 Before the run above, the held-out scenarios had only been through the

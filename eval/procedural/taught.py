@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Does a procedure taught in parts end up in memory whole?
 
-A real agent, one session per unit, no second session: the user walks it
+A real agent, one session per unit: the user walks it
 through a procedure over two or three messages, and the stored playbook is
 read afterwards. Set `fresh`: 8 procedures whose last steps come in a later
 message, 2 jobs the agent finds its own way through, 2 ordinary sessions, and
 2 complete procedures followed by something that is no part of them. Set `dev`:
-the teaching sessions of four scenarios of scenarios.py.
+the teaching sessions of four scenarios of scenarios.py. With `--scenarios
+taught-later.json`, 30 others, each followed by a later session about
+something else in the same project.
 
     python3 eval/procedural/taught.py --work DIR --models ~/.hippo/models \\
         --hippo before=PATH --hippo after=PATH --set fresh --repeats 4 --jobs 6
@@ -173,6 +175,25 @@ for name, steps in {
 DEV = [u["name"] for u in UNITS if u["name"] not in FRESH]
 
 
+def scenarios_from(path):
+    """Scenarios written apart from this script, each with the first message of a later session (`next`)."""
+    names = []
+    for s in json.load(open(path)):
+        for t in s["tools"]:
+            verbs = {v: (len(d["args"].split()), d["says"]) for v, d in t["verbs"].items()}
+            def show(lines):
+                ran = lambda done, v: any(d == v or d.startswith(v + " ") for d in done)
+                return lambda done, _: "\n".join(l["text"] for l in lines if ("after" not in l or ran(done, l["after"])) and ("until" not in l or not ran(done, l["until"])))
+            table = {**{v: (len(d["args"].split()), show(d["lines"])) for v, d in t["looks"].items()}, **verbs}
+            help_ = [f"  {t['name']} {v} {d['args']}".ljust(42) + d["help"] for v, d in {**t["looks"], **t["verbs"]}.items()]
+            T.tool(t["name"], f"{t['name']}: {t['about']}\n" + "\n".join(help_))(T.steps(table))
+        unit(s["name"], s["kind"], f"# {s['project']}\n\n{s['readme']}\n", [t["name"] for t in s["tools"]], s["turns"],
+             [re.escape(x) for x in s["steps"]], [re.escape(x) for x in s["never"]])
+        UNITS[-1]["sessions"].append(("", [s["next"]]))
+        names.append(s["name"])
+    return names
+
+
 def numbered(text):
     return "\n".join(l for l in text.splitlines() if re.match(r"\s*\d+[.)]", l))
 
@@ -203,6 +224,7 @@ def main():
     ap.add_argument("--models", required=True)
     ap.add_argument("--hippo", action="append", required=True, metavar="LABEL=PATH")
     ap.add_argument("--set", choices=["fresh", "dev"], default="fresh", dest="which")
+    ap.add_argument("--scenarios", metavar="FILE", help="these instead of a set (see scenarios_from)")
     ap.add_argument("--model", default="claude-haiku-5-5")
     ap.add_argument("--repeats", type=int, default=1)
     ap.add_argument("--jobs", type=int, default=4)
@@ -217,7 +239,7 @@ def main():
         with tempfile.TemporaryDirectory() as t:
             a.hooks[l] = R.hippo_hooks(p, os.path.realpath(t))
     a.service = R.ToolService()
-    names = FRESH if a.which == "fresh" else DEV
+    names = scenarios_from(a.scenarios) if a.scenarios else FRESH if a.which == "fresh" else DEV
     units = [(sc, l, R.Unit(a, sc, f"hippo:{l}", k)) for k in range(1, a.repeats + 1) for sc in UNITS if sc["name"] in names for l in a.binaries]
 
     def go(u):
@@ -254,7 +276,7 @@ def main():
                          + ("!" if r["wrong"] else "") for r in rows if (r["scenario"], r["build"]) == (name, l)] for l in a.binaries})
     print(f"{len(rows)} units, spent under this --work: ${R.spent_so_far(a.work):.2f}")
     if a.summary:
-        json.dump({"set": a.which, "model": a.model, "totals": out, "units": rows}, open(a.summary, "w"), indent=1)
+        json.dump({"set": a.scenarios and os.path.basename(a.scenarios) or a.which, "model": a.model, "totals": out, "units": rows}, open(a.summary, "w"), indent=1)
 
 
 if __name__ == "__main__":
