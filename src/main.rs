@@ -1,4 +1,3 @@
-mod anchor;
 mod asked;
 mod bench;
 mod brief;
@@ -35,6 +34,7 @@ mod tidy;
 mod transfer;
 mod ui;
 mod values;
+mod versions;
 mod when;
 
 use anyhow::{Context, Result};

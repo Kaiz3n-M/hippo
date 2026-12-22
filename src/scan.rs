@@ -3,7 +3,7 @@
 //! the project's manifests, read into stack facts (see `stack`).
 
 use crate::engine::Engine;
-use crate::{inject, playbook, secrets};
+use crate::{inject, playbook, secrets, versions};
 use anyhow::Result;
 
 pub struct Row {
@@ -29,7 +29,12 @@ pub fn scan(engine: &Engine) -> Result<Scan> {
     for (id, ns, text, live, source, key, tags) in engine.all_rows()? {
         let mut clean = secrets::redact_memory(&text, key.as_deref(), &tags);
         // What is kept beside it: its cues, and how a playbook's run went on.
-        for s in engine.cues_of(id)?.into_iter().chain(playbook::went_on(engine.conn(), id)) {
+        for s in engine
+            .cues_of(id)?
+            .into_iter()
+            .chain(playbook::went_on(engine.conn(), id))
+            .chain(versions::stored(engine.conn(), id))
+        {
             for f in secrets::find(&s) {
                 if !clean.kinds.contains(&f.kind) {
                     clean.kinds.push(f.kind);

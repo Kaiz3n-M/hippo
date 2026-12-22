@@ -73,6 +73,22 @@ look at a later commit. The code is frozen first. Ship only if all hold:
 If one fails, the feature is left out and recorded under "Tried, measured,
 not shipped".
 
+### Frozen before measuring
+
+The code was committed together with this note; nobody who wrote it had read
+the sets. Their sha256:
+
+```
+a 28d2a999fecda0b1f0481d4bf68285565de550441766fb5aa0b783582070cb4f
+b 0a9f16d450bcd346822fa19446260e18c4c66aaab5c7896076e289b72e55df26
+c b043394ad6c31cfc3872966de97fc401f9b3492d3fc3d05463fcfceb577b82b4
+d 1539d811d2521e5f7e12b686aff0b66addf469539b4ade21db1844fc4cbb6c32
+```
+
+Sets a, b and c turned out to hold 291 still-true facts, fewer than the rule
+asks for, so set d was labelled as well. It has one repository that is also in
+b (woodpecker); that copy is left out, which leaves 17 repositories.
+
 ## First round, all kinds of values
 
 Run once on the frozen code, 2026-12-22. The harness only looks for the new
