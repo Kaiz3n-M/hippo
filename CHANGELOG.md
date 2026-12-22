@@ -31,6 +31,10 @@ Found by an audit of every place hippo writes, shows or sends text:
   `127.0.0.1` to that proxy. A model on this machine is now always called
   directly, and no provider's redirect is followed (one could have passed
   the API key on to another server).
+- **hippo's files are readable by you alone.** `~/.hippo` and what is in it
+  were open to every user of the machine (0755 and 0644); the folder is now
+  0700 and new files 0600, and an existing folder is closed the next time
+  hippo runs. With another `HIPPO_HOME`, only hippo's own files in it are.
 
 ## 0.11.1
 

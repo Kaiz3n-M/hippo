@@ -65,7 +65,7 @@ pub fn resolve(repo_or_path: &str, cache: &Path) -> Result<PathBuf> {
     if FILES.iter().all(|f| dir.join(f).is_file()) {
         return Ok(dir);
     }
-    std::fs::create_dir_all(&dir)?;
+    crate::private::create_dir_all(&dir)?;
     eprintln!("hippo: downloading model {repo_or_path} (once) to {}", dir.display());
     let tls = ureq::tls::TlsConfig::builder().root_certs(ureq::tls::RootCerts::PlatformVerifier).build();
     let agent: ureq::Agent = ureq::Agent::config_builder().tls_config(tls).build().into();

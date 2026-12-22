@@ -10,7 +10,7 @@
 //! to save what is durable. Short sessions and continuations it caused
 //! itself never trigger it, and a session is nudged at most twice.
 
-use crate::{capture, secrets};
+use crate::{capture, private, secrets};
 use serde::{Deserialize, Serialize};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -122,9 +122,9 @@ pub fn load(home: &Path, session: &str, now: i64) -> State {
 
 pub fn save(home: &Path, session: &str, st: &State) {
     let Some(p) = path(home, session) else { return };
-    let _ = std::fs::create_dir_all(dir(home));
+    let _ = private::create_dir_all(&dir(home));
     let tmp = p.with_extension("tmp");
-    if std::fs::write(&tmp, serde_json::to_string(st).unwrap_or_default()).is_ok() {
+    if private::write(&tmp, &serde_json::to_string(st).unwrap_or_default()).is_ok() {
         let _ = std::fs::rename(&tmp, &p);
     }
 }

@@ -258,8 +258,8 @@ impl Config {
         let secs = t.elapsed().as_secs_f64();
         usage::record(self.home.as_deref(), stage, r.as_ref(), secs, false);
         if let (Ok(r), Some(k)) = (&r, &key) {
-            let _ = std::fs::create_dir_all(k.parent().unwrap_or(Path::new(".")));
-            let _ = std::fs::write(k, serde_json::to_string(r).unwrap_or_default());
+            let _ = crate::private::create_dir_all(k.parent().unwrap_or(Path::new(".")));
+            let _ = crate::private::write(k, &serde_json::to_string(r).unwrap_or_default());
         }
         r
     }

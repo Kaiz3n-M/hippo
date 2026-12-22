@@ -12,6 +12,7 @@ mod inject;
 mod many;
 mod mcp;
 mod model;
+mod private;
 mod rerank;
 mod scan;
 mod secrets;
@@ -608,6 +609,7 @@ async fn main() -> Result<()> {
             _ => {}
         }
     }
+    private::close(&home());
     if !matches!(cli.cmd, Cmd::Serve { .. }) {
         exit_quietly_on_closed_pipe();
     }

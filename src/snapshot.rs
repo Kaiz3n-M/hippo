@@ -37,14 +37,14 @@ pub fn write_atomic(
     fill: impl FnOnce(&mut Enc<BufWriter<File>>) -> io::Result<()>,
 ) -> io::Result<()> {
     if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
+        crate::private::create_dir_all(dir)?;
     }
     remove_stale_tmp(path);
     // Unique per process and per call, so two writers never share a file.
     static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let tmp = path.with_extension(format!("tmp{}-{n}", std::process::id()));
-    let res = File::create(&tmp).and_then(|f| {
+    let res = crate::private::create(&tmp).and_then(|f| {
         let mut e = Enc::new(BufWriter::with_capacity(1 << 20, f));
         fill(&mut e)?;
         e.finish()?;

@@ -62,8 +62,8 @@ pub fn load(home: &Path) -> Usage {
 
 fn save(home: &Path, u: &Usage) {
     let tmp = home.join(format!("{FILE}.{}", std::process::id()));
-    if std::fs::create_dir_all(home).is_ok()
-        && std::fs::write(&tmp, serde_json::to_string_pretty(u).unwrap_or_default()).is_ok()
+    if crate::private::create_dir_all(home).is_ok()
+        && crate::private::write(&tmp, &serde_json::to_string_pretty(u).unwrap_or_default()).is_ok()
     {
         let _ = std::fs::rename(&tmp, home.join(FILE));
     }

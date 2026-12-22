@@ -349,7 +349,7 @@ impl Lock {
         if fresh(&path) {
             return None;
         }
-        let _ = std::fs::create_dir_all(home);
+        let _ = crate::private::create_dir_all(home);
         std::fs::write(&path, std::process::id().to_string()).ok()?;
         Some(Lock(path))
     }

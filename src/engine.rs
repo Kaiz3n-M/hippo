@@ -6,6 +6,7 @@ use crate::asked;
 use crate::change;
 use crate::embed::{self, Embedder};
 use crate::glossary;
+use crate::private;
 use crate::rerank::Reranker;
 use crate::secrets;
 use crate::snapshot;
@@ -1162,7 +1163,13 @@ fn snapshot_min() -> usize {
 impl Engine {
     pub fn open(path: &Path, embedder: Option<Arc<dyn Embedder>>) -> Result<Self> {
         if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir)?;
+            private::create_dir_all(dir)?;
+        }
+        // SQLite's own names (":memory:", "file:...") are no files to make.
+        let named = path.to_str().is_some_and(|p| p.starts_with(':') || p.starts_with("file:"));
+        if !named && !path.exists() {
+            // SQLite gives its log the permissions of the database.
+            private::create_new(path)?;
         }
         let mut e = Self::with_conn(Connection::open(path)?, embedder)?;
         e.db = Some(path.to_path_buf());
