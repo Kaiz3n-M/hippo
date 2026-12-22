@@ -13,13 +13,18 @@ def get(url, data=None, tries=6):
             r = urllib.request.Request(url, data=data, headers=UA)
             return json.load(urllib.request.urlopen(r, timeout=90))
         except Exception as e:
-            print("retry", i, str(e)[:100], flush=True)
-            time.sleep(4 * (i + 1))
+            print("retry", i, url[:40], str(e)[:100], flush=True)
+            time.sleep(max(15 * (i + 1), int((getattr(e, 'headers', None) or {}).get('Retry-After') or 0)))
     return None
 
 
-def sparql(q):
-    r = get("https://query.wikidata.org/sparql", urllib.parse.urlencode({"query": q}).encode())
+QLEVER = "https://qlever.dev/api/wikidata"  # the same data; the big sorts time out on query.wikidata.org
+PRE = """PREFIX wd: <http://www.wikidata.org/entity/> PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX wikibase: <http://wikiba.se/ontology#> PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> """
+
+
+def sparql(q, at="https://query.wikidata.org/sparql"):
+    r = get(at, urllib.parse.urlencode({"query": PRE + q}).encode())
     return r["results"]["bindings"] if r else []
 
 
@@ -28,31 +33,29 @@ CLASSES = """association football club|basketball team|dog breed|cat breed|music
 
 
 def classes():
+    """Three queries in all: the public endpoints limit how often they are asked."""
+    lit = " ".join(json.dumps(n) + "@en" for n in CLASSES)
+    val = lambda b, k: b[k]["value"].rsplit("/", 1)[1] if b[k]["type"] == "uri" else b[k]["value"]
+    ids, rows, alias = {}, {}, {}
+    for b in sparql(f"SELECT DISTINCT ?c ?l WHERE {{ VALUES ?l {{ {lit} }} ?c rdfs:label ?l . ?x wdt:P31 ?c }}", QLEVER):
+        ids.setdefault(val(b, "l"), []).append(val(b, "c"))
+    time.sleep(5)
+    allc = " ".join("wd:" + i for v in ids.values() for i in v)
+    for b in sparql(f"""SELECT ?c ?l ?n WHERE {{ VALUES ?c {{ {allc} }} ?i wdt:P31 ?c . ?i wikibase:sitelinks ?n . FILTER(?n > 11)
+                        ?i rdfs:label ?l . FILTER(LANG(?l) = "en") }}""", QLEVER):
+        rows.setdefault(val(b, "c"), []).append((int(val(b, "n")), val(b, "l")))
+    time.sleep(5)
+    for b in sparql(f"""PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+                        SELECT ?c ?a WHERE {{ VALUES ?c {{ {allc} }} ?c skos:altLabel ?a . FILTER(LANG(?a) = "en") }}""", QLEVER):
+        alias.setdefault(val(b, "c"), []).append(val(b, "a"))
     out = {}
     for name in CLASSES:
-        u = "https://www.wikidata.org/w/api.php?" + urllib.parse.urlencode(
-            dict(action="wbsearchentities", search=name, language="en", uselang="en", type="item", limit=4, format="json"))
-        hits = (get(u) or {}).get("search", [])
-        best = None
-        for h in hits:
-            q = f"""SELECT ?i ?l ?n WHERE {{ {{SELECT ?i ?n WHERE {{ ?i wdt:P31 wd:{h['id']}; wikibase:sitelinks ?n . FILTER(?n > 8) }} ORDER BY DESC(?n) LIMIT 80}}
-              ?i rdfs:label ?l . FILTER(LANG(?l)="en") }}"""
-            rows = [(b["l"]["value"], int(b["n"]["value"])) for b in sparql(q)]
-            if best is None or len(rows) > len(best[1]):
-                best = (h, rows)
-            time.sleep(0.3)
-            if len(rows) >= 40:
-                break
-        if not best or len(best[1]) < 5:
-            print("few", name, best and (best[0]["id"], len(best[1])), flush=True)
-            if not best: continue
-        e = get("https://www.wikidata.org/w/api.php?" + urllib.parse.urlencode(
-            dict(action="wbgetentities", ids=best[0]["id"], props="aliases|labels", languages="en", format="json")))
-        x = e["entities"][best[0]["id"]]
-        out[name] = dict(qid=best[0]["id"], label=x["labels"]["en"]["value"],
-                         aliases=[a["value"] for a in x.get("aliases", {}).get("en", [])],
-                         items=[r[0] for r in sorted(best[1], key=lambda r: -r[1])])
-        print(name, best[0]["id"], len(best[1]), out[name]["aliases"][:4], out[name]["items"][:4], flush=True)
+        c = max(ids.get(name, []), key=lambda i: len(rows.get(i, [])), default=None)
+        top = sorted(rows.get(c, []), reverse=True)[:80]
+        if len(top) < 6:
+            print("too few, left out:", name, c, len(top)); continue
+        out[name] = dict(qid=c, label=name, aliases=sorted(alias.get(c, [])), items=[l for _, l in top])
+        print(name, c, len(top), out[name]["aliases"][:4], out[name]["items"][:4])
     json.dump(out, open(D / "wd_classes.json", "w"), indent=1, ensure_ascii=False)
 
 
@@ -74,5 +77,5 @@ def labels():
     print("labels done", len(out), "of", len(ids))
 
 
-labels()
+if not (D / "wd_labels.json").exists(): labels()
 classes()

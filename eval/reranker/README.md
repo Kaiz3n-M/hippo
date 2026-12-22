@@ -29,6 +29,11 @@ All of these, or it is not proposed:
    before any result on this test, after the first commit of this rule; by
    then only the shipped model and two public rerankers, mxbai-rerank-xsmall-v1
    and bge-reranker-v2-m3, had been scored, on the development sets.)
+   And, added after the first trial model: no more than 5.6 memories per
+   answered development question (the shipped model: 5.1). That model's five
+   extra answers at a scale of 0.4 came with 10 memories in every reply,
+   since the floor for runners-up then stopped nothing; with replies as
+   short as today's, one was left.
 4. LoCoMo and LongMemEval_S, run once at the end: delivered, and any@5
    without abstention, not lower by more than 0.5 points.
 5. Recall time within noise of the shipped model's.
