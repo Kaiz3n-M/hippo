@@ -194,26 +194,57 @@ each, 16 playbooks per build, counted from the stored playbooks:
 | the same, without `echo` lines (final) | 3 | 0 | 0 |
 
 The rule was changed on these runs, so they are not a blind test. All 12 dev
-scenarios with the final build, against the build before these changes:
+scenarios, 8 repeats, with the build before the mark and the four since, which
+differ in little but the mark:
 
-| passes of 24 | 0.11.0 | before | final |
-|---|---:|---:|---:|
-| multi-step procedures | 2 | 18 | 17 |
-| getting past a known error | 5 | 5 | 10 |
-| procedures that changed | 20 | 21 | 17 |
-| controls | 22 | 21 | 21 |
-| all (of 96) | 49 | 65 | 65 |
+| passes of 24 | 0.11.0 | before | the four since | range |
+|---|---:|---:|---|---|
+| multi-step procedures | 2 | 18 | 13, 18, 17, 22 | 13-22 |
+| getting past a known error | 5 | 5 | 7, 6, 10, 5 | 5-10 |
+| procedures that changed | 20 | 21 | 22, 17, 17, 20 | 17-22 |
+| controls | 22 | 21 | 21, 21, 21, 19 | 19-21 |
+| all (of 96) | 49 | 65 | 63, 62, 65, 66 | 62-66 |
 
-The mark doesn't raise the passes. `prod_migration` went from 4 of 8 to 1, and
-the runs that finished the migration at all from 6 of 8 to 2 (the grader also
-fails a run that compares again after the snapshot). Of the 6 others, 3 had a
-marked playbook, 2 a complete one, and all 5 stopped before the destructive
-`contract` and told the user; in one nothing was saved while the user taught
-it. hippo asked for the last steps in the same words as before; agents then
-saved them in 6 of 8 runs with the build before, and in 10 of 20 with the three
-builds after it. That may be chance, but it isn't shown to be. The differences
-in the second and third row are no effect of the mark, as no playbook there was
-marked.
+The mark doesn't raise the passes. The ranges show how little one run says:
+`prod_migration` passed 4 of 8 before and 1, 3, 1 and 6 since, where the last
+two builds differ in nothing these tasks touch. In the last run 3 of 16 taught
+playbooks stopped early, all marked. An agent that meets a marked playbook, and
+some that have a whole one, stops before the destructive `contract` and tells
+the user. The grader also fails a run that compares again after the snapshot.
+
+## Why the last steps get lost
+
+In the 32 recorded teaching sessions of `prod_migration` (four builds), hippo
+asked for a playbook after the user's first message, which had three commands.
+The agent took that part for the whole job: 30 of 31 playbooks were named
+"Expand and backfill ...", and 28 said that the rest was separate, which the
+user never did. When hippo then asked for the last steps, 13 of 28 answers
+were no, all from playbooks with such a line.
+
+A change was tried: the first question asked for a name for the whole job and
+no invented limits, the later one said that the playbook was older than the
+user's words, and a command named only in the text below the steps was asked
+for too. On four known scenarios (`taught.py --set dev`, 3 repeats)
+playbooks cut short went from 6 to 3 of 12. `taught.py` has 14 new scenarios,
+written before the change and run once (4 repeats, `summary-taught.json`):
+
+| sessions | | before | with the change |
+|---|---|---:|---:|
+| taught in parts (32) | playbook stored, whole | 15 | 17 |
+| | stored, cut short | 0 | 0 |
+| | hippo's questions | 31 | 29 |
+| improvised (8) | hippo's questions | 1 | 4 |
+| | stored as the user's | 1 | 2 |
+| a whole procedure, then something else (8) | that stored as a step | 2 | 4 |
+
+It failed the rule set beforehand and was left out. The extra questions may be
+chance, as the first question is asked by the same code in both builds. The
+steps that don't belong are more likely its doing. The set could not show the
+gain either: a playbook is only cut short if hippo asks early, and here it
+asked late or not at all. That is the larger loss: 32 of the 64 taught
+sessions stored nothing. In 19 hippo never asked, as the user's words ("switch
+its route off") name too few of the commands; in 13 it asked and the agent
+didn't save.
 
 ## What the dev pilots changed
 
