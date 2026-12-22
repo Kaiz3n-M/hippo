@@ -938,7 +938,21 @@ attribute check and glossary sentences), $0.81 at list price
 one miss is the same as in 0.6.0 (`deploy_refactor`, busy store: the brief
 and a `recall` both showed the region, and the agent declined to run a
 deploy script that only writes a local file). The none and auto-memory
-columns were not rerun.
+columns were not rerun for those two.
+
+All three conditions were rerun on hippo 0.11.0 and Claude Code 2.1.354 (210
+units, $1.32 at list price, `eval/agentic/summary-0.11.0.json`), without the
+busy store:
+
+| | none | auto-memory | hippo 0.11.0 |
+|---|---:|---:|---:|
+| memory scenarios done right the first time | 62% (34 of 55) | 82% (45 of 55) | **98%** (54 of 55) |
+| corrections the user had to repeat | 21 | 10 | **1** |
+| distractors done right | 100% | 100% | 100% |
+| agent turns per scored session, all scenarios | 7.0 | 6.8 | 6.1 |
+
+hippo's one miss is `integer_cents` (4 of 5). Auto-memory again missed
+`deploy_refactor` and `personal_pref` every time and got the rest.
 
 Done right the first time, out of 5, per scenario:
 

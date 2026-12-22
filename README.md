@@ -275,12 +275,13 @@ an LLM's final answer, graded.
   reader and judge are not the GPT-4o of published results, so those numbers
   are not comparable; see
   [End-to-end QA accuracy](docs/benchmarks.md#end-to-end-qa-accuracy).
-- **Coding-agent outcomes**: in 14 scripted multi-session coding tasks run
+- **Coding-agent outcomes**: in 11 scripted multi-session coding tasks run
   through Claude Code (Haiku 5.5, 5 repeats), the agent did what an earlier
-  session taught it, first time, in 100% of runs with hippo, 80% with Claude
-  Code's auto-memory and 58% with none (98% for hippo with 45 newer, unrelated
-  memories in the store; 89% before the brief ranked standing instructions
-  first). The hippo runs were repeated on 0.7.0 with the same result.
+  session taught it, first time, in 98% of runs with hippo 0.11.0, 82% with
+  Claude Code's auto-memory and 62% with none (54, 45 and 34 of 55). Earlier
+  runs gave 100% (0.5.1 to 0.7.0), 80% and 58%; with 45 newer, unrelated
+  memories in the store hippo 0.7.0 got 98%. In three more tasks where the
+  earlier session is irrelevant, every setup got 100%.
   Synthetic and small; see
   [Coding-agent outcomes](docs/benchmarks.md#coding-agent-outcomes).
 
