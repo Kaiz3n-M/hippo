@@ -43,7 +43,37 @@ The test file (nine repositories, 360 memories) was hashed before the detector
 ran on it: sha256 `dca8ccf76b8f16dfcb746053008b63c7649b4ecb1105527c4233e0735be4ddd1`.
 The code it is run with is the commit that adds this line.
 
-## Result: shipped
+## Second round: versions only
+
+A review of the first version (branch-local commit `f230b19` and before) found
+that it could crash on non-ASCII text, stored whole config values, and took
+27 s on a hostile file; and that all it caught on the blind set were versions.
+So everything but versions was taken out and the rest rewritten. The first
+round's sets, and both halves of `eval/staleness`, are used up: they are now
+for development.
+
+### The rule, written before the new version was measured
+
+New repositories, chosen and labelled by agents that see neither hippo's code
+nor this file. Each fact is labelled "version" or "other" by them before they
+look at a later commit. The code is frozen first. Ship only if all hold:
+
+1. At least 50% of the *version* facts whose version changed are marked with
+   the right file and new version (at least 80 such facts).
+2. At most 1% of the facts (of any kind) that are still true at every later
+   commit get a mark at any of them (at least 300 such facts).
+3. At least 95% of all marks are right, each read by hand: right file, right
+   key, right new version.
+4. Fuzzing with non-ASCII text and hostile files: no panic, no file set that
+   takes more than 2 s or 200 MB to read.
+5. The prompt hook takes at most 1 s more in the worst case: 300 memories
+   whose version changed, 600 config files, or a git that hangs.
+6. The 8 search-quality gates give the same output as before.
+
+If one fails, the feature is left out and recorded under "Tried, measured,
+not shipped".
+
+## First round, all kinds of values
 
 Run once on the frozen code, 2026-12-22. The harness only looks for the new
 value in the mark, so every mark was then read by hand.
