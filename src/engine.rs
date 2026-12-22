@@ -1176,6 +1176,9 @@ impl Engine {
         // The server, hooks and CLI can write at the same moment: wait for
         // the lock instead of failing.
         conn.busy_timeout(std::time::Duration::from_secs(5))?;
+        // Overwrite what is deleted or replaced: a forgotten memory must not
+        // stay readable in the file.
+        conn.execute_batch("PRAGMA secure_delete = ON")?;
         // Switching a new file to WAL ignores the busy timeout, so several
         // processes opening it at once need a retry.
         let mut tries = 0;
@@ -2326,17 +2329,16 @@ impl Engine {
         &self.conn
     }
 
-    /// Delete one memory for good. Returns false if it does not exist.
+    /// Delete one memory for good, with everything it replaced. Returns
+    /// false if it does not exist.
     pub fn forget(&mut self, id: i64) -> Result<bool> {
         let ns: Option<String> = self
             .conn
             .query_row("SELECT namespace FROM memories WHERE id = ?1", [id], |r| r.get(0))
             .optional()?;
         let Some(ns) = ns else { return Ok(false) };
-        self.conn.execute("DELETE FROM memories WHERE id = ?1 OR superseded_by = ?1", [id])?;
-        if let Some(idx) = self.indexes.get_mut(&ns) {
-            idx.remove(id);
-        }
+        self.delete_with_history(&ns, &[id])?;
+        self.scrub([ns.as_str()])?;
         Ok(true)
     }
 
@@ -2346,13 +2348,59 @@ impl Engine {
             let mut s = self.conn.prepare("SELECT id FROM memories WHERE namespace = ?1 AND key = ?2")?;
             s.query_map(params![ns, key], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?
         };
-        self.conn.execute("DELETE FROM memories WHERE namespace = ?1 AND key = ?2", params![ns, key])?;
+        let n = self.delete_with_history(ns, &ids)?;
+        // Hooks drop facts read from manifests on their own, and those say
+        // nothing private: no reason to lose a large namespace's snapshot.
+        if n > 0 && !crate::stack::is_fact(Some(key)) {
+            self.scrub([ns])?;
+        }
+        Ok(n)
+    }
+
+    /// Delete `ids` of `ns`, the memories they replaced, the ones those
+    /// replaced and so on, and what was recorded about them.
+    fn delete_with_history(&mut self, ns: &str, ids: &[i64]) -> Result<usize> {
+        let tx = rusqlite::Transaction::new_unchecked(&self.conn, rusqlite::TransactionBehavior::Immediate)?;
+        let mut n = 0;
+        for id in ids {
+            let gone: Vec<i64> = tx
+                .prepare_cached(
+                    "WITH RECURSIVE gone(id) AS (
+                         SELECT id FROM memories WHERE id = ?1
+                         UNION SELECT m.id FROM memories m JOIN gone g ON m.superseded_by = g.id)
+                     SELECT id FROM gone",
+                )?
+                .query_map([id], |r| r.get(0))?
+                .collect::<rusqlite::Result<_>>()?;
+            for g in gone {
+                n += tx.prepare_cached("DELETE FROM memories WHERE id = ?1")?.execute([g])?;
+                tx.prepare_cached("DELETE FROM memory_code WHERE id = ?1")?.execute([g])?;
+            }
+        }
+        tx.commit()?;
         if let Some(idx) = self.indexes.get_mut(ns) {
-            for id in &ids {
+            for id in ids {
                 idx.remove(*id);
             }
         }
-        Ok(ids.len())
+        Ok(n)
+    }
+
+    /// After text was deleted or masked, leave no copy of it on disk: empty
+    /// the write-ahead log and delete the index snapshots of `nss`, which
+    /// are built again on next use (SQLite itself overwrites what it frees,
+    /// see `with_conn`). False when another process was reading, so that the
+    /// log could not be emptied now.
+    fn scrub<'a>(&self, nss: impl IntoIterator<Item = &'a str>) -> Result<bool> {
+        for ns in nss {
+            if let Some(db) = &self.db {
+                let path = snapshot::path(db, ns);
+                let _ = std::fs::remove_file(snapshot::legacy(&path));
+                let _ = std::fs::remove_file(path);
+            }
+        }
+        let busy: i64 = self.conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |r| r.get(0))?;
+        Ok(busy == 0)
     }
 
     /// Most recent live memories, optionally under a key prefix.
@@ -2484,11 +2532,13 @@ impl Engine {
 
     /// Delete expired memories for good (`hippo tidy --apply`); returns how many.
     pub fn purge_expired(&mut self, nss: Option<&[&str]>) -> Result<usize> {
-        let ids: Vec<i64> = self.expired(nss)?.iter().map(|(_, m)| m.id).collect();
-        for &id in &ids {
-            self.forget(id)?;
+        let expired = self.expired(nss)?;
+        for (ns, m) in &expired {
+            self.delete_with_history(ns, &[m.id])?;
         }
-        Ok(ids.len())
+        let touched: HashSet<&str> = expired.iter().map(|(ns, _)| ns.as_str()).collect();
+        self.scrub(touched)?;
+        Ok(expired.len())
     }
 
     fn select_memories(&self, sql: &str, args: impl rusqlite::Params) -> Result<Vec<Memory>> {
@@ -4229,8 +4279,11 @@ mod tests {
                         }
                         e.recall(&["d"], &format!("topic{}", i % 7), 3).unwrap();
                         if w == 0 && i == 30 {
-                            // A snapshot of an index caught up mid-way, for later loads.
-                            e.write_snapshot("d", &e.indexes["d"]);
+                            // A snapshot of an index caught up mid-way, kept
+                            // aside: the others' `forget` deletes snapshots.
+                            let tag = e.snapshot_tag().unwrap();
+                            let aside = path.with_extension("aside");
+                            snapshot::write_atomic(&aside, |s| e.indexes["d"].encode(s, &tag, e.epoch)).unwrap();
                         }
                     }
                     e
@@ -4243,6 +4296,9 @@ mod tests {
         let want: Vec<_> = queries.iter().map(|q| ranked(&mut fresh, q)).collect();
         let mut from_snapshot = Engine::open(&path, Some(Arc::new(Bow))).unwrap();
         from_snapshot.snapshot_min = 40;
+        let snap = snapshot::path(&path, "d");
+        std::fs::create_dir_all(snap.parent().unwrap()).unwrap();
+        std::fs::rename(path.with_extension("aside"), snap).unwrap();
         assert!(from_snapshot.read_snapshot("d").is_some());
         engines.push(from_snapshot);
         for e in &mut engines {
@@ -4456,6 +4512,53 @@ mod tests {
         // Opening again changes nothing.
         let e = Engine::open(&path, None).unwrap();
         assert_eq!(e.all_rows().unwrap().len(), 2);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Which files of the database at `path` (log and snapshots too) hold `s`.
+    fn files_with(dir: &Path, s: &str) -> Vec<std::path::PathBuf> {
+        let mut out = Vec::new();
+        for e in std::fs::read_dir(dir).unwrap().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                out.extend(files_with(&p, s));
+            } else if std::fs::read(&p).unwrap().windows(s.len()).any(|w| w == s.as_bytes()) {
+                out.push(p);
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn a_forgotten_memory_leaves_no_trace_on_disk() {
+        let (path, dir) = temp_db("forget");
+        let open = || {
+            let mut e = Engine::open(&path, Some(Arc::new(Bow))).unwrap();
+            e.snapshot_min = 1;
+            e.code = Some(stale::Repo { root: dir.clone(), ns: "d".into(), cwd: dir.clone() });
+            e
+        };
+        // A server that stays open, as an agent's does.
+        let mut server = open();
+        for t in ["We deploy on Fridays", "The blog is on Netlify", "User prefers pnpm"] {
+            server.remember("d", t, None, &[], None).unwrap();
+        }
+        let mut last = None;
+        for t in ["The keeper is Quillfeather, see `quill_one`", "The keeper is Ana", "The keeper is Bo"] {
+            last = Some(server.remember("d", t, None, &[], last).unwrap().id);
+        }
+        let k = "zebrafinch";
+        server.remember("d", &format!("The {k} owns the vault"), Some("vault"), &[], None).unwrap();
+        open().load(&["d"]).unwrap();
+        assert!(files_with(&dir, k).len() >= 2, "the database or its log, and the snapshot");
+        assert!(server.forget(last.unwrap()).unwrap());
+        assert_eq!(server.forget_key("d", "vault").unwrap(), 1);
+        for s in ["Quillfeather", "quill_one", k] {
+            assert_eq!(files_with(&dir, s), Vec::<std::path::PathBuf>::new(), "{s}");
+        }
+        assert_eq!(server.list("d", 10, None).unwrap().len(), 3);
+        open().load(&["d"]).unwrap();
+        assert!(files_with(&dir, k).is_empty(), "nor does the next snapshot");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

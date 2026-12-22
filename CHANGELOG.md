@@ -7,6 +7,12 @@ Found by an audit of every place hippo writes, shows or sends text:
 - **Fixed: keys and tags were stored unmasked.** Only a memory's text was
   checked. A key or tag that holds a secret is now left out, and a bare value
   saved under a key such as `staging.db.password` is masked.
+- **Fixed: a forgotten memory stayed on disk.** Its text was still readable in
+  the database's free space, its write-ahead log and the index snapshot, and
+  of a memory replaced several times only the last two versions were deleted.
+  Forgetting (from the agent, the shell, `hippo ui` or `hippo tidy`) now
+  deletes the whole history, with the code names recorded for it, and
+  overwrites the text. `hippo scan --apply` clears what earlier versions left.
 
 ## 0.11.1
 
