@@ -38,3 +38,7 @@ written: `gotify_server`, `spring-petclinic_spring-petclinic-microservices`
 and `koel_koel` are for a look at how the detector does on facts it was not
 built with, and may be learnt from; the other nine are the test of step 1 and
 2, opened once.
+
+The test file (nine repositories, 360 memories) was hashed before the detector
+ran on it: sha256 `dca8ccf76b8f16dfcb746053008b63c7649b4ecb1105527c4233e0735be4ddd1`.
+The code it is run with is the commit that adds this line.

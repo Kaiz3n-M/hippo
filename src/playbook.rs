@@ -34,7 +34,7 @@ use std::sync::OnceLock;
 /// Every playbook's key starts with this.
 pub const PREFIX: &str = "playbook.";
 /// The stored text's first line starts with this.
-const HEAD: &str = "Playbook: ";
+pub const HEAD: &str = "Playbook: ";
 /// Longest playbook `save` accepts, in characters (about 600 tokens), and
 /// most steps. Short procedures are the ones that help; a longer one belongs
 /// in a script or a document that the playbook names.

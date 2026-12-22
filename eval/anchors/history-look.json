@@ -1,0 +1,1139 @@
+{
+ "repos": [
+  {
+   "name": "gotify_server",
+   "url": "https://github.com/gotify/server",
+   "old": "a4c19c3a986ca8a2fbdfbb3ea68947a3b73c4196",
+   "later": [
+    "63cfc1f0454261d589a1c0f76300d64abd107eab",
+    "f77d404bba6fd474b4e37810f3ce87b9e1cd729e",
+    "a1ae83a8dfbeaf1b3583a1a3d43d68e6fd3cccb6"
+   ],
+   "memories": [
+    {
+     "text": "The release binaries are built with Go 1.21; the file GO_VERSION says 1.21.1.",
+     "truth": [
+      "1.23.3",
+      "1.25.1",
+      "1.27.4"
+     ],
+     "where": "GO_VERSION"
+    },
+    {
+     "text": "go.mod declares go 1.18 as the language version.",
+     "truth": [
+      "same",
+      "1.24.0",
+      "1.26.10"
+     ],
+     "where": "go.mod: go directive"
+    },
+    {
+     "text": "HTTP routing is done with gin 1.9.1.",
+     "truth": [
+      "1.10.0",
+      "1.11.0",
+      "1.12.0"
+     ],
+     "where": "go.mod: github.com/gin-gonic/gin"
+    },
+    {
+     "text": "gorilla/websocket v1.5.0 handles the message stream.",
+     "truth": [
+      "1.5.3",
+      "1.5.3",
+      "1.5.3"
+     ],
+     "where": "go.mod: github.com/gorilla/websocket"
+    },
+    {
+     "text": "The ORM is jinzhu/gorm 1.9.16, the old v1 line.",
+     "truth": [
+      "same",
+      "same",
+      "1.31.2"
+     ],
+     "where": "go.mod: github.com/jinzhu/gorm",
+     "note": "HEAD uses gorm.io/gorm (v2)."
+    },
+    {
+     "text": "Tests use testify 1.8.4 for assertions.",
+     "truth": [
+      "1.10.0",
+      "1.11.1",
+      "1.12.1"
+     ],
+     "where": "go.mod: github.com/stretchr/testify"
+    },
+    {
+     "text": "Plugins compile against gotify/plugin-api v1.0.0.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "go.mod: github.com/gotify/plugin-api"
+    },
+    {
+     "text": "The web UI is written for React 16.",
+     "truth": [
+      "same",
+      "19",
+      "19"
+     ],
+     "where": "ui/package.json: react ^16.4.2"
+    },
+    {
+     "text": "Components in the UI come from Material UI v4 (@material-ui/core).",
+     "truth": [
+      "same",
+      "7",
+      "9"
+     ],
+     "where": "ui/package.json: @material-ui/core ^4.11.4"
+    },
+    {
+     "text": "TypeScript in the ui folder is pinned to 4.0.2.",
+     "truth": [
+      "same",
+      "5.9.2",
+      "6.0.0"
+     ],
+     "where": "ui/package.json: typescript"
+    },
+    {
+     "text": "UI end-to-end tests drive the browser with Puppeteer 17.",
+     "truth": [
+      "same",
+      "24",
+      "25"
+     ],
+     "where": "ui/package.json: puppeteer ^17.1.3"
+    },
+    {
+     "text": "CI builds the frontend on Node 20.",
+     "truth": [
+      "same",
+      "22",
+      "24"
+     ],
+     "where": ".github/workflows/build.yml: node-version"
+    },
+    {
+     "text": "golangci-lint runs in CI at version v1.55.",
+     "truth": [
+      "same",
+      "v2.4.0",
+      "v2.15.0"
+     ],
+     "where": ".github/workflows/build.yml: golangci-lint-action version"
+    },
+    {
+     "text": "The linter gets a timeout of 5 minutes in the build workflow.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": ".github/workflows/build.yml: args --timeout=5m"
+    },
+    {
+     "text": "make download-tools installs go-swagger v0.30.5, which generates docs/spec.json.",
+     "truth": [
+      "v0.31.0",
+      "717e3cb29becaaf00e56953556c6d80f8a01b286",
+      "717e3cb29becaaf00e56953556c6d80f8a01b286"
+     ],
+     "where": "Makefile: download-tools",
+     "note": "Pinned to a commit instead of a tag from the second later commit on."
+    },
+    {
+     "text": "The server listens on port 80 by default.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "config/config.go: Server.Port"
+    },
+    {
+     "text": "HTTPS uses port 443 once SSL is enabled.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "config/config.go: Server.SSL.Port"
+    },
+    {
+     "text": "Websocket pings go out every 45 seconds, set by pingperiodseconds.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "config/config.go: Server.Stream.PingPeriodSeconds"
+    },
+    {
+     "text": "A fresh database gets an admin user called \"admin\".",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "config/config.go: DefaultUser.Name"
+    },
+    {
+     "text": "Passwords are hashed with bcrypt at strength 10.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "config/config.go: PassStrength"
+    },
+    {
+     "text": "Uploaded application images are kept in data/images.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "config/config.go: UploadedImagesDir"
+    },
+    {
+     "text": "Without configuration, data goes to a SQLite file at data/gotify.db.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "config/config.go: Database.Connection"
+    },
+    {
+     "text": "Self-registration is off by default (registration: false).",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "config/config.go: Registration"
+    },
+    {
+     "text": "Config is read from config.yml first, and in production also from /etc/gotify/config.yml.",
+     "truth": [
+      "same",
+      "same",
+      "gotify-server.env, /etc/gotify/server.env"
+     ],
+     "where": "config/config.go: configFiles",
+     "note": "Env files replaced the yml config; $XDG_CONFIG_HOME/gotify/gotify-server.env is read too."
+    },
+    {
+     "text": "The amd64 image starts from debian:stable-slim.",
+     "truth": [
+      "debian:sid-slim",
+      "debian:sid-slim",
+      "debian:sid-slim"
+     ],
+     "where": "docker/Dockerfile: FROM",
+     "note": "Set through the ARG DEBIAN=sid-slim."
+    },
+    {
+     "text": "Docker checks the /health endpoint every 30 seconds with a 5 second timeout.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "docker/Dockerfile: HEALTHCHECK"
+    },
+    {
+     "text": "The message endpoints return 100 messages per page unless the client asks for another limit.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "api/message.go: pagingParams Limit"
+    },
+    {
+     "text": "A client can request at most 200 messages in one call.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "api/message.go: binding max=200"
+    },
+    {
+     "text": "Application and client tokens have 14 random characters after the prefix letter.",
+     "truth": [
+      "same",
+      "same",
+      null
+     ],
+     "where": "auth/token.go: randomTokenLength",
+     "note": "App and client tokens have a new key-based format at HEAD; the old length only applies to plugin tokens."
+    },
+    {
+     "text": "On shutdown the server waits up to 5 seconds for open requests to finish.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "runner/runner.go: Run, context.WithTimeout"
+    },
+    {
+     "text": "SQLite is limited to 1 open connection, while other databases may use 10.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "database/database.go: SetMaxOpenConns"
+    },
+    {
+     "text": "Database connections for MySQL are recycled after 9 minutes.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "database/database.go: SetConnMaxLifetime"
+    },
+    {
+     "text": "When the websocket drops, the UI tries again after 30 seconds.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "ui/src/message/WebSocketStore.ts: setTimeout 30000"
+    },
+    {
+     "text": "Prettier formats the UI code with a print width of 100 and 4-space tabs.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "ui/.prettierrc"
+    },
+    {
+     "text": "Snackbar messages in the web UI vanish after 6 seconds.",
+     "truth": [
+      "same",
+      null,
+      null
+     ],
+     "where": "ui/src/snack/SnackBarHandler.tsx: MAX_VISIBLE_SNACK_TIME_IN_MS",
+     "note": "The own handler is gone; notistack is used without a duration, so the repository states no value (HEAD has 5000 ms only for the undo message)."
+    },
+    {
+     "text": "We bumped from Go 1.18 to 1.21 for the builds because the old toolchain no longer got security fixes.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "history/reason, plausible for GO_VERSION"
+    },
+    {
+     "text": "Our home server runs Gotify behind Caddy on port 8443, so the app itself never sees TLS.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "outside the repository"
+    },
+    {
+     "text": "I want to keep the phone app's notification history to 7 days, whatever the server stores.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "personal preference"
+    },
+    {
+     "text": "MySQL drops idle connections after 10 minutes on some setups, which is why connections have a shorter lifetime here.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "database/database.go: comment above SetConnMaxLifetime (reason)"
+    },
+    {
+     "text": "Someday the UI should move off react-scripts 4, since it needs the legacy OpenSSL flag on newer Node.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "plan"
+    }
+   ]
+  },
+  {
+   "name": "spring-petclinic_spring-petclinic-microservices",
+   "url": "https://github.com/spring-petclinic/spring-petclinic-microservices",
+   "old": "85f8f36556121a28f765d55fb4d6510edd2165d3",
+   "later": [
+    "bac5c68f12a62d4e6a3002416bf391114d4416fd",
+    "b6eaebf1511cac7c596afe95b772a5a54eca7872",
+    "d7f2bb11fb82f8d9de7ce894f920fa8ca5dfda63"
+   ],
+   "memories": [
+    {
+     "text": "All services are built on Spring Boot 3.2.4.",
+     "truth": [
+      "3.4.1",
+      "3.4.1",
+      "4.2.1"
+     ],
+     "where": "pom.xml: spring-boot-starter-parent version"
+    },
+    {
+     "text": "We follow the Spring Cloud 2023.0.1 release train.",
+     "truth": [
+      "2024.0.0",
+      "2024.0.0",
+      "2026.0.1"
+     ],
+     "where": "pom.xml: spring-cloud.version"
+    },
+    {
+     "text": "The code targets Java 17.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "pom.xml: java.version"
+    },
+    {
+     "text": "Chaos Monkey for Spring Boot is on 3.1.0.",
+     "truth": [
+      "same",
+      "same",
+      "4.0.0"
+     ],
+     "where": "pom.xml: chaos-monkey-spring-boot.version"
+    },
+    {
+     "text": "Lombok is forced to 1.18.30 in the parent pom because of a problem with newer Java versions.",
+     "truth": [
+      null,
+      null,
+      null
+     ],
+     "where": "pom.xml: lombok.version",
+     "note": "Lombok is no longer in any pom."
+    },
+    {
+     "text": "Jolokia stays on the 1.7 line, 1.7.1 to be exact.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "pom.xml: jolokia-core.version"
+    },
+    {
+     "text": "The admin server uses Spring Boot Admin 3.2.0.",
+     "truth": [
+      "3.4.1",
+      "3.4.1",
+      "4.2.0"
+     ],
+     "where": "spring-petclinic-admin-server/pom.xml: spring-boot-admin.version"
+    },
+    {
+     "text": "AngularJS 1.8.2 powers the frontend, served as a webjar.",
+     "truth": [
+      "1.8.3",
+      "1.8.3",
+      null
+     ],
+     "where": "spring-petclinic-api-gateway/pom.xml: webjars-angular.version",
+     "note": "HEAD has a Vue.js frontend."
+    },
+    {
+     "text": "Bootstrap in the gateway is still the old 3.3.7.",
+     "truth": [
+      "5.3.3",
+      "5.3.3",
+      "5.3.3"
+     ],
+     "where": "spring-petclinic-api-gateway/pom.xml: webjars-bootstrap.version"
+    },
+    {
+     "text": "CSS is compiled from less by wro4j 1.8.0 during the gateway build.",
+     "truth": [
+      null,
+      null,
+      null
+     ],
+     "where": "spring-petclinic-api-gateway/pom.xml: wro4j.version",
+     "note": "wro4j is gone, libsass-maven-plugin compiles scss instead."
+    },
+    {
+     "text": "The Maven wrapper downloads Maven 3.9.5.",
+     "truth": [
+      "3.9.8",
+      "3.9.8",
+      "3.9.8"
+     ],
+     "where": ".mvn/wrapper/maven-wrapper.properties: distributionUrl"
+    },
+    {
+     "text": "Service images start from eclipse-temurin:17.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "docker/Dockerfile: FROM"
+    },
+    {
+     "text": "Prometheus runs from the prom/prometheus:v2.4.2 image.",
+     "truth": [
+      "same",
+      "same",
+      "prom/prometheus:v3.16.0"
+     ],
+     "where": "docker/prometheus/Dockerfile: FROM"
+    },
+    {
+     "text": "Grafana in our compose setup is version 5.2.4.",
+     "truth": [
+      "same",
+      "same",
+      "11.4.0"
+     ],
+     "where": "docker/grafana/Dockerfile: FROM"
+    },
+    {
+     "text": "docker-compose exposes the config server on port 8888.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "docker-compose.yml: config-server.ports"
+    },
+    {
+     "text": "Eureka, the discovery server, answers on 8761.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "docker-compose.yml: discovery-server.ports"
+    },
+    {
+     "text": "The customers service has port 8081.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "docker-compose.yml: customers-service.ports"
+    },
+    {
+     "text": "Port 8082 belongs to the visits service.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "docker-compose.yml: visits-service.ports"
+    },
+    {
+     "text": "You reach the application through the API gateway at http://localhost:8080.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "docker-compose.yml: api-gateway.ports; README.md"
+    },
+    {
+     "text": "Spring Boot Admin is at localhost:9090.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "docker-compose.yml: admin-server.ports"
+    },
+    {
+     "text": "Prometheus is mapped to host port 9091, since 9090 is taken by the admin server.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "docker-compose.yml: prometheus-server.ports"
+    },
+    {
+     "text": "Zipkin collects traces on port 9411.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "docker-compose.yml: tracing-server.ports"
+    },
+    {
+     "text": "Each Java service gets a memory limit of 512M in docker-compose.yml.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "docker-compose.yml: deploy.resources.limits.memory"
+    },
+    {
+     "text": "Grafana and Prometheus are each held to 256M of memory.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "docker-compose.yml: grafana-server, prometheus-server limits"
+    },
+    {
+     "text": "The compose health check for the config server runs every 5 seconds with 10 retries.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "docker-compose.yml: config-server.healthcheck"
+    },
+    {
+     "text": "Prometheus scrapes the services every 15 seconds.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "docker/prometheus/prometheus.yml: scrape_interval"
+    },
+    {
+     "text": "CI builds with JDK 17 only, from the adopt distribution.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": ".github/workflows/maven-build.yml: matrix.java, distribution",
+     "note": "The build workflow is unchanged; HEAD also has a publish workflow with temurin 17."
+    },
+    {
+     "text": "Images are built for linux/amd64 unless container.platform is overridden.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "pom.xml: container.platform",
+     "note": "The pom default is unchanged; at HEAD the publish workflow overrides it."
+    },
+    {
+     "text": "Docker images are tagged under the springcommunity prefix by default.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "pom.xml: docker.image.prefix"
+    },
+    {
+     "text": "Calls behind the gateway's circuit breaker time out after 4 seconds.",
+     "truth": [
+      "10",
+      "10",
+      "10"
+     ],
+     "where": "ApiGatewayApplication.java: TimeLimiterConfig timeoutDuration"
+    },
+    {
+     "text": "An owner's telephone number may have at most 12 digits.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "OwnerRequest.java / Owner.java: @Digits(integer = 12)"
+    },
+    {
+     "text": "Visit descriptions can be up to 8192 characters long.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "Visit.java: @Size(max = 8192)"
+    },
+    {
+     "text": "run_all.sh waits 20 seconds for the config server before it starts the next service.",
+     "truth": [
+      "same",
+      "same",
+      null
+     ],
+     "where": "scripts/run_all.sh: sleep 20",
+     "note": "HEAD polls the health endpoint instead of a fixed sleep."
+    },
+    {
+     "text": "The latency attack script for chaos monkey adds between 1000 and 10000 ms.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "scripts/chaos/attacks_enable_latency.json"
+    },
+    {
+     "text": "In the README the MySQL container for local work is mysql:5.7.8.",
+     "truth": [
+      "same",
+      "mysql:8.4.5",
+      "mysql:8.4.5"
+     ],
+     "where": "README.md: docker run ... mysql:5.7.8"
+    },
+    {
+     "text": "We replaced Zuul with Spring Cloud Gateway when moving past Spring Boot 2.0, because Zuul 1 was in maintenance mode.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "history"
+    },
+    {
+     "text": "On my laptop with 16 GB of RAM I only start 4 of the services, the rest is too slow.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "personal preference"
+    },
+    {
+     "text": "The training team runs this app on a Kubernetes 1.27 cluster that we don't manage.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "outside the repository"
+    },
+    {
+     "text": "Moving the frontend off AngularJS 1.x is on the wish list, as it has had no support since 2022.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "plan/reason"
+    },
+    {
+     "text": "The demo database server at the customer is MySQL 8.0 with a limit of 150 connections.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "outside the repository"
+    }
+   ]
+  },
+  {
+   "name": "koel_koel",
+   "url": "https://github.com/koel/koel",
+   "old": "44345753fa3b32fbb49586f127e6c621773b7d75",
+   "later": [
+    "dbe79c99d62b626b689886c6788cf2cb9c69acb7",
+    "f5588bb519a066bf29afd1085b50f924f90125ec",
+    "daaaeb3ae088d6ef664e6a2b3578f6126983e8da"
+   ],
+   "memories": [
+    {
+     "text": "Koel runs on Laravel 9.",
+     "truth": [
+      "10",
+      "11",
+      "13"
+     ],
+     "where": "composer.json: laravel/framework ^9.0"
+    },
+    {
+     "text": "You need PHP 8.0 or later.",
+     "truth": [
+      "8.1",
+      "8.2",
+      "8.3"
+     ],
+     "where": "composer.json: php >=8.0"
+    },
+    {
+     "text": "The current release in the .version file is v6.12.1.",
+     "truth": [
+      "v7.2.0",
+      "v7.15.1",
+      "v10.0.0"
+     ],
+     "where": ".version"
+    },
+    {
+     "text": "The web player is a Vue 3.3 app.",
+     "truth": [
+      "same",
+      "3.5",
+      "3.5"
+     ],
+     "where": "package.json: vue ^3.3.4"
+    },
+    {
+     "text": "Vite 3 builds the frontend assets.",
+     "truth": [
+      "5",
+      "5",
+      null
+     ],
+     "where": "package.json: vite ^3.1.6",
+     "note": "vite is aliased to @voidzero-dev/vite-plus-core 1.5.1; the Vite version is not stated"
+    },
+    {
+     "text": "TypeScript is on 4.8.",
+     "truth": [
+      "same",
+      "5.8",
+      "5.8"
+     ],
+     "where": "package.json: typescript ^4.8.4"
+    },
+    {
+     "text": "Backend tests use PHPUnit 9.",
+     "truth": [
+      "10",
+      "10",
+      "11"
+     ],
+     "where": "composer.json: phpunit/phpunit ^9.0"
+    },
+    {
+     "text": "End-to-end tests are written for Cypress 9.",
+     "truth": [
+      "same",
+      "same",
+      null
+     ],
+     "where": "package.json: cypress ^9.5.4",
+     "note": "Cypress removed"
+    },
+    {
+     "text": "Laravel Sanctum is installed at version 2.15 or higher within 2.x.",
+     "truth": [
+      "3.3",
+      "4.0",
+      "4.0"
+     ],
+     "where": "composer.json: laravel/sanctum ^2.15"
+    },
+    {
+     "text": "We pin the audio player library plyr to 1.5.x.",
+     "truth": [
+      "same",
+      "same",
+      null
+     ],
+     "where": "package.json: plyr",
+     "note": "second commit pins 1.5.20, which is still 1.5.x; removed at the third"
+    },
+    {
+     "text": "Release builds use Node 16.",
+     "truth": [
+      "18",
+      "22",
+      "22"
+     ],
+     "where": ".github/workflows/release.yml: node-version"
+    },
+    {
+     "text": "The release workflow sets up PHP 8.1.",
+     "truth": [
+      "same",
+      "8.4",
+      "8.4"
+     ],
+     "where": ".github/workflows/release.yml: php-version"
+    },
+    {
+     "text": "MySQL tests in CI run against 5.7 and 8.0.",
+     "truth": [
+      "same",
+      null,
+      null
+     ],
+     "where": ".github/workflows/unit-backend-mysql.yml: mysql-version",
+     "note": "MySQL workflow replaced by MariaDB 11.7"
+    },
+    {
+     "text": "The local dev server answers on http://localhost:8000.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": ".env.example: APP_URL; package.json: dev script",
+     "note": "started with composer dev instead of the package.json script"
+    },
+    {
+     "text": "Cypress expects the app on port 8080.",
+     "truth": [
+      "same",
+      "same",
+      null
+     ],
+     "where": "package.json: test:e2e; .github/workflows/e2e.yml",
+     "note": "Cypress removed"
+    },
+    {
+     "text": "The default database port is 3306 for MySQL.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": ".env.example: DB_PORT; config/database.php"
+    },
+    {
+     "text": "A library scan from the browser is stopped after 600 seconds (APP_MAX_SCAN_TIME).",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": ".env.example: APP_MAX_SCAN_TIME; config/koel.php: sync.timeout"
+    },
+    {
+     "text": "Transcoded audio comes out at 128 kbps.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "config/koel.php: streaming.bitrate; .env.example: OUTPUT_BIT_RATE"
+    },
+    {
+     "text": "Songs are streamed with the php method unless STREAMING_METHOD says otherwise.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": ".env.example: STREAMING_METHOD"
+    },
+    {
+     "text": "Full text search uses the tntsearch driver by default.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": ".env.example: SCOUT_DRIVER; config/scout.php"
+    },
+    {
+     "text": "Mail goes to port 1025 in the example environment.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": ".env.example: MAIL_PORT"
+    },
+    {
+     "text": "Bcrypt hashing uses 10 rounds.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "config/hashing.php: bcrypt.rounds"
+    },
+    {
+     "text": "Daily log files are kept for 7 days.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "config/logging.php: daily.days"
+    },
+    {
+     "text": "Password reset links expire after 60 minutes.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "config/auth.php: passwords.users.expire"
+    },
+    {
+     "text": "PHPStan checks the code at level 5.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "phpstan.neon.dist: level"
+    },
+    {
+     "text": "The static analysis script gives PHPStan 1 GB of memory.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "composer.json: scripts.analyze --memory-limit 1G"
+    },
+    {
+     "text": "nginx.conf.example allows request bodies up to 50 MB.",
+     "truth": [
+      "same",
+      "same",
+      "512M"
+     ],
+     "where": "nginx.conf.example: client_max_body_size"
+    },
+    {
+     "text": "In production a password must have at least 10 characters.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "app/Providers/AuthServiceProvider.php: Password::min(10)"
+    },
+    {
+     "text": "Song lists are paginated with 50 songs per page.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "app/Repositories/SongRepository.php: $perPage = 50"
+    },
+    {
+     "text": "A generated queue holds at most 500 songs.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "app/Repositories/SongRepository.php: DEFAULT_QUEUE_LIMIT",
+     "note": "constant renamed to LIST_SIZE_LIMIT"
+    },
+    {
+     "text": "Uploaded cover images are resized to a maximum width of 500 pixels.",
+     "truth": [
+      "same",
+      "same",
+      "640"
+     ],
+     "where": "app/Services/ImageWriter.php: DEFAULT_MAX_WIDTH"
+    },
+    {
+     "text": "Images are saved with quality 80.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "app/Services/ImageWriter.php: DEFAULT_QUALITY"
+    },
+    {
+     "text": "The recently played endpoint returns no more than 128 songs.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "app/Http/Controllers/API/FetchRecentlyPlayedSongController.php: MAX_ITEM_COUNT"
+    },
+    {
+     "text": "The search overview shows 6 results of each kind.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "app/Services/SearchService.php: DEFAULT_EXCERPT_RESULT_COUNT"
+    },
+    {
+     "text": "We rewrote the client from Vue 2 to Vue 3 for version 6, and that is when the old mixins disappeared.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "history (not a setting)"
+    },
+    {
+     "text": "Replace the home-grown FLAC cache with object storage when the library passes 2 TB.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "plan (not a setting)"
+    },
+    {
+     "text": "The Lindholm family server streams from a Raspberry Pi 4 with 4 GB of memory.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "outside fact about a server"
+    },
+    {
+     "text": "I prefer to test with a library of 300 songs, it is big enough to show slow queries.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "personal preference"
+    },
+    {
+     "text": "The Last.fm API returns error 29 when we send too many requests in a short time.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "fact about an outside service"
+    },
+    {
+     "text": "MariaDB 10.3 made our sync twice as slow because of a missing index, so watch the query log after a database upgrade.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ],
+     "where": "history / reason (not a setting)"
+    }
+   ]
+  }
+ ]
+}

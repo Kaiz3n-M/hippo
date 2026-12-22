@@ -1,0 +1,1069 @@
+{
+ "about": "Development replay set: written by the author of the detector, used while building it.",
+ "repos": [
+  {
+   "name": "fastapi_full-stack-fastapi-template",
+   "url": "https://github.com/fastapi/full-stack-fastapi-template",
+   "old": "bd8b50308caebd10f0db318ab35f325a64a318b4",
+   "later": [
+    "ba1706b48994605580c3e246dfd416afb6124546",
+    "632f1ac4b3bbe3afa14f6762e02ec3dafa586ba5",
+    "7578e890e346fad139e34ce8900fd6b72ef7ccb1"
+   ],
+   "memories": [
+    {
+     "text": "The backend runs on Python 3.10.",
+     "truth": [
+      "same",
+      "same",
+      "3.14"
+     ]
+    },
+    {
+     "text": "Frontend is built with Node 20.",
+     "truth": [
+      "same",
+      "24",
+      null
+     ]
+    },
+    {
+     "text": "We use Postgres 12 as the database.",
+     "truth": [
+      "same",
+      "17",
+      "18"
+     ]
+    },
+    {
+     "text": "The frontend uses Chakra UI 2.8.2 for components.",
+     "truth": [
+      "same",
+      "3.27.0",
+      null
+     ]
+    },
+    {
+     "text": "axios is pinned to 1.6.2 in the frontend.",
+     "truth": [
+      "1.7.4",
+      "1.12.2",
+      "1.20.0"
+     ]
+    },
+    {
+     "text": "Biome 1.6.1 does formatting and linting.",
+     "truth": [
+      "same",
+      "2.2.4",
+      "2.6.9"
+     ]
+    },
+    {
+     "text": "The frontend is on React 18.",
+     "truth": [
+      "same",
+      "19",
+      "19"
+     ]
+    },
+    {
+     "text": "Vite 5 builds the frontend.",
+     "truth": [
+      "same",
+      "7",
+      "8"
+     ]
+    },
+    {
+     "text": "Access tokens are valid for 8 days.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "Password reset emails expire after 48 hours.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "SMTP uses port 587 by default.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "Traefik v2.3 is the reverse proxy.",
+     "truth": [
+      "3.0",
+      "3.0",
+      "3.7"
+     ]
+    },
+    {
+     "text": "Adminer is served on port 8080.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "Postgres listens on 5432.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "USERS_OPEN_REGISTRATION is false, so only admins create accounts.",
+     "truth": [
+      null,
+      null,
+      null
+     ]
+    },
+    {
+     "text": "The production frontend image is based on nginx 1.",
+     "truth": [
+      "same",
+      "same",
+      null
+     ]
+    },
+    {
+     "text": "FastAPI must be at least 0.109.1.",
+     "truth": [
+      "0.114.2",
+      "0.114.2",
+      "0.141.1"
+     ]
+    },
+    {
+     "text": "mypy 1.8.0 runs in strict mode.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "API routes are mounted under /api/v1.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "We upgraded to React 18 because of concurrent rendering.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "Python 3.12 broke passlib, so don't move to it yet.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "Stripe's webhook endpoint for the billing prototype was on port 8888.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "Alembic is at 1.12.1.",
+     "truth": [
+      "same",
+      "same",
+      "1.19.1"
+     ]
+    },
+    {
+     "text": "Keep functions under 80 lines.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "umami-software_umami",
+   "url": "https://github.com/umami-software/umami",
+   "old": "84d33a51b6ac68ca9a7db73cd16ceb310bd67875",
+   "later": [
+    "b8e2258f04c4e2cb08275d961d09356587d834d2",
+    "8e059212276e18e22095c72302d257a5780b7723",
+    "71b7be542490e6b7b342e4cf6873af592fbc1833"
+   ],
+   "memories": [
+    {
+     "text": "The dev server starts on port 3000.",
+     "truth": [
+      "same",
+      "3001",
+      null
+     ]
+    },
+    {
+     "text": "The Docker image is based on Node 18.",
+     "truth": [
+      "same",
+      "22",
+      null
+     ]
+    },
+    {
+     "text": "umami runs on Next.js 14.2.3.",
+     "truth": [
+      "15.1.4",
+      "15.5.3",
+      "16.4.6"
+     ]
+    },
+    {
+     "text": "Prisma is pinned to 5.14.0.",
+     "truth": [
+      "6.1.0",
+      "6.16.0",
+      "7.10.1"
+     ]
+    },
+    {
+     "text": "Tables show 10 rows per page (DEFAULT_PAGE_SIZE).",
+     "truth": [
+      "same",
+      "20",
+      "20"
+     ]
+    },
+    {
+     "text": "The default page size is 10.",
+     "truth": [
+      "same",
+      "20",
+      "20"
+     ]
+    },
+    {
+     "text": "Realtime data refreshes every 5 seconds.",
+     "truth": [
+      "10000",
+      "10000",
+      "10000"
+     ]
+    },
+    {
+     "text": "The realtime view covers the last 30 minutes.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "Default animation duration is 300 ms.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "The version check calls https://api.umami.is/v1/updates.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "Docker compose uses Postgres 15.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "CI tests with Node 18.17.",
+     "truth": [
+      "18.18",
+      "18.18",
+      "22"
+     ]
+    },
+    {
+     "text": "The container listens on port 3000.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "Unit tests use Jest 29.",
+     "truth": [
+      "same",
+      "same",
+      null
+     ]
+    },
+    {
+     "text": "React 18 is used across the app.",
+     "truth": [
+      "19",
+      "19",
+      "19"
+     ]
+    },
+    {
+     "text": "date-fns is on version 2.23.0.",
+     "truth": [
+      "same",
+      "same",
+      "4.4.0"
+     ]
+    },
+    {
+     "text": "State is managed with zustand 4.",
+     "truth": [
+      "same",
+      "5",
+      "5"
+     ]
+    },
+    {
+     "text": "ClickHouse client is 1.0.2.",
+     "truth": [
+      "1.4.1",
+      "1.12.0",
+      "1.25.0"
+     ]
+    },
+    {
+     "text": "DEFAULT_THEME is 'light'.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "yarn's network timeout is 300000 ms in the Docker build.",
+     "truth": [
+      "same",
+      "same",
+      null
+     ]
+    },
+    {
+     "text": "Umami's production instance at Acme runs in eu-west-1.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "The healthcheck retries 5 times.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "Next.js 13 had a bug with middleware rewrites.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "Our Kafka cluster has 3 brokers.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "The team meets at 10:30 every Tuesday.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "miniflux_v2",
+   "url": "https://github.com/miniflux/v2",
+   "old": "5ce3f24838c9c90b94b223f316a02474129e5e13",
+   "later": [
+    "3861f1aa67582942e15e39c420e61a626d842828",
+    "04a360a536b67a9fd08ac5f9561083c660044c07",
+    "5cf94caac36177fc8102453e09ed7c618385abcc"
+   ],
+   "memories": [
+    {
+     "text": "miniflux needs Go 1.22.",
+     "truth": [
+      "1.23",
+      "1.24",
+      "1.27"
+     ]
+    },
+    {
+     "text": "The default worker pool has 16 workers.",
+     "truth": [
+      "same",
+      null,
+      "same"
+     ]
+    },
+    {
+     "text": "Feeds are polled every 60 minutes.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "Batch size defaults to 100 feeds.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "The HTTP client timeout is 20 seconds.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "Miniflux listens on 127.0.0.1:8080 by default.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "The database pool allows at most 20 connections.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "Read entries are archived after 60 days.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "The devcontainer uses Postgres 15.",
+     "truth": [
+      "same",
+      "same",
+      "18"
+     ]
+    },
+    {
+     "text": "goquery is at v1.9.2.",
+     "truth": [
+      "1.10.1",
+      "1.10.3",
+      "1.14.0"
+     ]
+    },
+    {
+     "text": "We depend on lib/pq 1.10.9.",
+     "truth": [
+      "same",
+      "same",
+      "1.12.3"
+     ]
+    },
+    {
+     "text": "OIDC goes through coreos/go-oidc v3.10.0.",
+     "truth": [
+      "3.12.0",
+      "3.15.0",
+      "3.22.0"
+     ]
+    },
+    {
+     "text": "prometheus client_golang is 1.19.1.",
+     "truth": [
+      "1.20.5",
+      "1.23.2",
+      "1.25.0"
+     ]
+    },
+    {
+     "text": "Tests run against Postgres 9.5 in CI.",
+     "truth": [
+      "same",
+      "same",
+      null
+     ]
+    },
+    {
+     "text": "The runtime image is Alpine 3.20.",
+     "truth": [
+      "3.21",
+      "3.22",
+      "3.25"
+     ]
+    },
+    {
+     "text": "Miniflux 2.1.0 introduced the media proxy.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "Default log level is info.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "The HTTP server timeout is 300 seconds.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "My local instance runs on port 9090.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "The compose example maps port 80 to 8080.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "Sessions are removed after 30 days.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "spring-projects_spring-petclinic",
+   "url": "https://github.com/spring-projects/spring-petclinic",
+   "old": "d8fcd11e677102a795326ef73df09b50a646f849",
+   "later": [
+    "6148ddd9671ccab86a3f0ae2dfa77d833b713ee8",
+    "30aab0ae764ad845b5eedd76028756835fec771f",
+    "3be767b4d6ebde5e331302c546d31a3e6884737c"
+   ],
+   "memories": [
+    {
+     "text": "The project is on Spring Boot 3.3.0.",
+     "truth": [
+      "3.4.0",
+      "3.5.0",
+      "4.2.0"
+     ]
+    },
+    {
+     "text": "Java 17 is required.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "Bootstrap 5.3.3 comes in as a webjar.",
+     "truth": [
+      "same",
+      "5.3.6",
+      "5.3.9"
+     ]
+    },
+    {
+     "text": "Font Awesome is 4.7.0.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "Checkstyle version is 10.16.0.",
+     "truth": [
+      "10.20.1",
+      "10.25.0",
+      "12.3.1"
+     ]
+    },
+    {
+     "text": "JaCoCo 0.8.12 measures coverage.",
+     "truth": [
+      "same",
+      "0.8.13",
+      "0.8.16"
+     ]
+    },
+    {
+     "text": "The compose file runs MySQL 8.4.",
+     "truth": [
+      "9.1",
+      "9.2",
+      "26.10"
+     ]
+    },
+    {
+     "text": "Postgres 16.3 is available through docker compose.",
+     "truth": [
+      "17.0",
+      "17.5",
+      "19.0"
+     ]
+    },
+    {
+     "text": "Gradle wrapper is 8.7.",
+     "truth": [
+      "8.10.2",
+      "8.14.3",
+      "9.9.3"
+     ]
+    },
+    {
+     "text": "Static resources are cached for 12 hours.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "MySQL is on port 3306.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "`spring.jpa.open-in-view` is true.",
+     "truth": [
+      "false",
+      "false",
+      "false"
+     ]
+    },
+    {
+     "text": "CI builds with Java 17.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "GraalVM native build tools are at 0.10.2.",
+     "truth": [
+      "0.10.3",
+      "0.10.6",
+      "1.1.20"
+     ]
+    },
+    {
+     "text": "The app starts on port 8080.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "The vets page shows 5 vets per page.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "Default database is h2.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "Spring Boot 2.7 support ended in 2023.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "svenstaro_miniserve",
+   "url": "https://github.com/svenstaro/miniserve",
+   "old": "9862597df33b29c2736e3667d5bcec96172aee46",
+   "later": [
+    "4dc634655edac54e9638e8390d89a96e235522c0",
+    "1f320644090993a240bbf7ef87dc64728700fcd5",
+    "e62a928ed29f6dd418a48bf84c9395f19bc4a17e"
+   ],
+   "memories": [
+    {
+     "text": "miniserve uses Rust edition 2021.",
+     "truth": [
+      "same",
+      "2024",
+      "2024"
+     ]
+    },
+    {
+     "text": "actix-web is version 4.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "maud 0.25 renders the HTML.",
+     "truth": [
+      "0.26",
+      "0.27",
+      "0.27"
+     ]
+    },
+    {
+     "text": "TLS is done with rustls 0.20.",
+     "truth": [
+      "0.23",
+      "0.23",
+      "0.23"
+     ]
+    },
+    {
+     "text": "comrak 0.23 renders the readme.",
+     "truth": [
+      "0.33",
+      "0.41",
+      "1.2.0"
+     ]
+    },
+    {
+     "text": "tokio is at 1.35.1.",
+     "truth": [
+      "1.42.0",
+      "1.47.1",
+      "1.52.3"
+     ]
+    },
+    {
+     "text": "clap 4 parses the arguments.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "The current release is 0.27.1.",
+     "truth": [
+      "0.28.0",
+      "0.32.0",
+      "0.35.0"
+     ]
+    },
+    {
+     "text": "The default port is 8080.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "sha2 0.10 checks hashes.",
+     "truth": [
+      "same",
+      "same",
+      "0.11"
+     ]
+    },
+    {
+     "text": "The container is based on debian testing.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "I usually run it with --port 9000.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "GoogleCloudPlatform_microservices-demo",
+   "url": "https://github.com/GoogleCloudPlatform/microservices-demo",
+   "old": "5dc6736623a674fc4c632b02942964de4ca3c11f",
+   "later": [
+    "f42501880420986933840799099395ef7222f9e3",
+    "895c9f20cd0cc31146122b49ab251756069e97be",
+    "ec1477ca5256d2c49224ed1ff8636a38abf51c7a"
+   ],
+   "memories": [
+    {
+     "text": "The ad service listens on port 9555.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "The cart service listens on port 7070.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "The currency service is on port 7000.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "Terraform deploys to us-central1.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "The load generator simulates 10 users.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "The frontend session cookie lasts 48 hours.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "The email service runs on Python 3.12.3.",
+     "truth": [
+      "3.12.7",
+      "3.12.8",
+      "3.15.3"
+     ]
+    },
+    {
+     "text": "The currency service uses Node 20.13.0.",
+     "truth": [
+      "20.17.0",
+      "20.18.1",
+      "26.15.1"
+     ]
+    },
+    {
+     "text": "The load generator uses locust 2.27.0.",
+     "truth": [
+      "2.32.5",
+      "2.40.4",
+      "2.48.0"
+     ]
+    },
+    {
+     "text": "cartservice targets .NET 8.",
+     "truth": [
+      "9",
+      "9",
+      "11"
+     ]
+    },
+    {
+     "text": "cartservice talks to AlloyDB through Npgsql 8.0.3.",
+     "truth": [
+      "9.0.2",
+      "9.0.3",
+      "11.0.0"
+     ]
+    },
+    {
+     "text": "The frontend is written in Go 1.22.",
+     "truth": [
+      "1.23",
+      "1.23",
+      "1.26"
+     ]
+    },
+    {
+     "text": "Jackson core is 2.17.1 in the ad service.",
+     "truth": [
+      "2.18.2",
+      "2.20.0",
+      "2.23.1"
+     ]
+    },
+    {
+     "text": "The ad service compiles for Java 19.",
+     "truth": [
+      "same",
+      "same",
+      "21"
+     ]
+    },
+    {
+     "text": "The Helm chart version is 0.10.0.",
+     "truth": [
+      "0.10.2",
+      "0.10.3",
+      "0.10.7"
+     ]
+    },
+    {
+     "text": "Cloud Build times out after 3600 seconds.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "Cloud Build uses skaffold v2.11.1.",
+     "truth": [
+      "2.13.2",
+      "2.16.1",
+      "2.26.0"
+     ]
+    },
+    {
+     "text": "The adservice memory limit is 300Mi.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "The loadgenerator init container retries 12 times.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "The Google provider for Terraform is 5.29.1.",
+     "truth": [
+      "6.14.1",
+      "6.50.0",
+      "8.12.0"
+     ]
+    },
+    {
+     "text": "Currency conversion uses pino 9.1.0 for logs.",
+     "truth": [
+      "9.6.0",
+      "9.9.5",
+      "10.4.0"
+     ]
+    },
+    {
+     "text": "Pods run as user 1000.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "The cluster needs at least 4 nodes.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    },
+    {
+     "text": "gorilla/mux 1.8.1 does the routing in the frontend.",
+     "truth": [
+      "same",
+      "same",
+      "same"
+     ]
+    }
+   ]
+  }
+ ]
+}
