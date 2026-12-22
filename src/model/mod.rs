@@ -285,8 +285,10 @@ pub fn json_object(text: &str) -> Option<serde_json::Value> {
     serde_json::from_str(&text[start..=end]).ok()
 }
 
-/// `text` as the inside of a `<memory>` fence: no closing tag can end it early.
+/// `text` as the inside of a `<memory>` fence: no closing tag can end it
+/// early. Secrets are masked before it is cut: half a key is not recognised.
 pub fn fenced(text: &str, max_chars: usize) -> String {
+    let text = secrets::redact(text).0;
     let mut t: String = text.chars().take(max_chars).collect();
     if t.len() < text.len() {
         t.push_str(" […]");
@@ -321,6 +323,15 @@ pub mod tests {
             self.prompts.lock().unwrap().push(prompt.to_string());
             let text = (self.answer)(prompt)?;
             Ok(Reply { text, tokens_in: prompt.len() as u64 / 4, tokens_out: 10, usd: 0.0 })
+        }
+    }
+
+    #[test]
+    fn a_secret_is_masked_before_the_text_is_cut() {
+        let tok = format!("ghp_{}", "aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xYz2A4");
+        let text = format!("The bot uses {tok} to push");
+        for max in 10..60 {
+            assert!(!fenced(&text, max).contains("ghp_"), "{max}");
         }
     }
 

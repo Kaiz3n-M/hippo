@@ -831,7 +831,7 @@ async fn main() -> Result<()> {
                 ),
             }
             for (id, t, s) in o.similar {
-                println!("similar #{id} ({s:.2}): {t}");
+                println!("similar #{id} ({s:.2}): {}", secrets::redact(&t).0);
             }
         }
         Cmd::Recall { query, k, scores, explain } => {
@@ -845,6 +845,7 @@ async fn main() -> Result<()> {
                 for x in c.iter().take(k) {
                     let text =
                         mems.iter().find(|m| m.id == x.id).map(|m| m.text.as_str()).unwrap_or_default();
+                    let text = secrets::redact(text).0;
                     let rr = x.rr.map(|r| format!(" rr {r:.2}")).unwrap_or_default();
                     println!(
                         "{:.3}  cos {:.2} soft {:.2} weak {:.2} cov {:.2}{rr}  #{} {text}",
@@ -1027,12 +1028,16 @@ async fn main() -> Result<()> {
                 let noun = if outdated.len() == 1 { "memory names" } else { "memories name" };
                 println!("{} {noun} code that changed since it was saved:", outdated.len());
                 for f in &outdated {
-                    println!("#{} [{}] {}", f.id, f.ns, f.text);
+                    println!("#{} [{}] {}", f.id, f.ns, secrets::redact(&f.text).0);
                     for r in &f.reasons {
                         println!("    {}", r.text);
                     }
                     if let Some(fix) = &f.fix {
-                        println!("    update: hippo remember --replaces {} {}", f.id, shell_quote(fix));
+                        println!(
+                            "    update: hippo remember --replaces {} {}",
+                            f.id,
+                            shell_quote(&secrets::redact(fix).0)
+                        );
                     }
                     println!("    or:     hippo forget {}", f.id);
                 }

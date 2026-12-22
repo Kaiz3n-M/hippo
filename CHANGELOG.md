@@ -17,6 +17,12 @@ Found by an audit of every place hippo writes, shows or sends text:
   `--apply` rewrites the database without its free space, so that memories
   deleted by earlier versions are gone from it. It masks the session files as
   well, and says so when an open agent kept it from finishing.
+- **Secrets stored by hippo 0.4 and earlier no longer show** in `hippo list`,
+  `recall`, `tidy` and `export`, nor in `hippo ui`: they came out as stored
+  until `hippo scan --apply` was run. (Hooks and the MCP tools masked them.)
+- **Fixed: text was cut before it was masked** in two places, so that half a
+  secret could pass: the memories and prompts sent in model mode, and the
+  statements the prompt hook saves.
 
 ## 0.11.1
 

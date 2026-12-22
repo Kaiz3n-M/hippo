@@ -110,14 +110,16 @@ pub fn date(ts: i64) -> String {
     format!("{y:04}-{m:02}-{d:02}")
 }
 
+/// A memory on one line, without the secrets an older hippo stored.
 pub fn line(m: &Memory) -> String {
+    let c = secrets::redact_memory(&m.text, m.key.as_deref(), &m.tags);
     let mut s = format!("#{} ", m.id);
-    if let Some(k) = &m.key {
+    if let Some(k) = &c.key {
         s.push_str(&format!("[{k}] "));
     }
-    s.push_str(&m.text);
-    if !m.tags.is_empty() {
-        s.push_str(&format!(" #{}", m.tags.join(" #")));
+    s.push_str(&c.text);
+    if !c.tags.is_empty() {
+        s.push_str(&format!(" #{}", c.tags.join(" #")));
     }
     s.push_str(&format!(" ({})", date(m.created_at)));
     s
@@ -440,6 +442,7 @@ impl Hippo {
         let ids: Vec<i64> = o.similar.iter().map(|(id, _, _)| *id).collect();
         let stale = stale::notes(e.conn(), &ids, e.code.as_ref());
         for (id, text, _) in &o.similar {
+            let text = secrets::redact(text).0;
             match stale.get(id) {
                 Some(n) => s.push_str(&format!("\nsimilar #{id} ({n}): {text}")),
                 None => s.push_str(&format!("\nsimilar #{id}: {text}")),
@@ -543,6 +546,14 @@ mod tests {
             memory: Memory { id, text: text.into(), key: None, tags: vec![], created_at: 0 },
             score: -id as f32,
         }
+    }
+
+    #[test]
+    fn a_line_shows_no_secret_stored_by_an_older_version() {
+        let tok = format!("ghp_{}", "aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xYz2A4");
+        let mut m = hit(1, &format!("The bot token is {tok}")).memory;
+        (m.key, m.tags) = (Some(format!("bot.{tok}")), vec![tok.clone()]);
+        assert_eq!(line(&m), "#1 The bot token is [redacted] (1970-01-01)");
     }
 
     #[test]

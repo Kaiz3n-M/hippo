@@ -22,8 +22,10 @@ pub fn export(engine: &mut Engine, only: Option<&str>, out: &mut impl Write) -> 
             if expiry.session.is_some() {
                 continue;
             }
+            // An older hippo may have stored a secret: none goes in the file.
+            let c = crate::secrets::redact_memory(&m.text, m.key.as_deref(), &m.tags);
             let mut v = json!({
-                "namespace": ns, "text": m.text, "key": m.key, "tags": m.tags, "created_at": m.created_at,
+                "namespace": ns, "text": c.text, "key": c.key, "tags": c.tags, "created_at": m.created_at,
                 "source": engine.source_of(m.id)?,
             });
             if let Some(at) = expiry.at {

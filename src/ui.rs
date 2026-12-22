@@ -6,6 +6,7 @@
 
 use crate::engine::{Engine, Memory, Scorer, TidyGroup, first_stage, score_as};
 use crate::mcp::{GLOBAL, date};
+use crate::secrets;
 use crate::stale;
 use crate::team;
 use anyhow::Result;
@@ -108,7 +109,8 @@ fn fail(e: impl std::fmt::Display) -> Response {
 }
 
 fn mem_json(m: &Memory, ns: &str) -> Value {
-    json!({"id": m.id, "namespace": ns, "text": m.text, "key": m.key, "tags": m.tags, "date": date(m.created_at)})
+    let c = secrets::redact_memory(&m.text, m.key.as_deref(), &m.tags);
+    json!({"id": m.id, "namespace": ns, "text": c.text, "key": c.key, "tags": c.tags, "date": date(m.created_at)})
 }
 
 async fn state(State(app): State<App>) -> Response {
@@ -398,7 +400,7 @@ async fn outdated(State(app): State<App>, Query(q): Query<ListQ>) -> Response {
         };
         let mut v = mem_json(&m, &f.ns);
         v["reasons"] = json!(f.reasons.iter().map(|r| r.text.clone()).collect::<Vec<_>>());
-        v["fix"] = json!(f.fix);
+        v["fix"] = json!(f.fix.map(|t| secrets::redact(&t).0));
         out.push(v);
     }
     Json(out).into_response()

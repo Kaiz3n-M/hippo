@@ -189,8 +189,12 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool) -> Resu
     engine.source = source::CAPTURE;
     // A statement holding a secret is not kept at all (an explicit
     // `remember` stores it masked); nor is one that reads as an instruction.
-    let keep = |t: &str| secrets::find(t).is_empty() && inject::flag(t).is_none();
-    let facts = capture::extract(p);
+    // Masked before it is split into sentences, or a secret with a "; " in
+    // it could leave half of itself in one.
+    let clean = secrets::redact(p).0;
+    let keep =
+        |t: &str| !t.contains(secrets::MASK) && secrets::find(t).is_empty() && inject::flag(t).is_none();
+    let facts = capture::extract(&clean);
     for f in facts.iter().filter(|f| keep(&f.text)) {
         let target = if f.scope == Scope::Global { GLOBAL } else { ns };
         let o = engine.remember(target, &f.text, None, &["auto".to_string()], None)?;
@@ -205,7 +209,7 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool) -> Resu
     let session = engine.session.clone().filter(|s| !s.is_empty());
     if facts.is_empty() {
         let now = engine.clock();
-        for t in capture::extract_temporary(p).into_iter().filter(|t| keep(&t.text)) {
+        for t in capture::extract_temporary(&clean).into_iter().filter(|t| keep(&t.text)) {
             let expiry = match (t.span, session.as_deref()) {
                 (capture::Span::Session, Some(id)) => Expiry::session(id, now),
                 (capture::Span::Session, None) => continue,
@@ -463,6 +467,16 @@ mod tests {
         assert_eq!(prompt(&mut e, "shop", "use pnpm or npm for this", false).unwrap(), "");
         let out = prompt(&mut e, "shop", "I prefer bun over yarn.", false).unwrap();
         assert!(out.contains("hippo saved"), "{out}");
+    }
+
+    #[test]
+    fn a_secret_split_between_sentences_is_not_captured() {
+        let mut e = Engine::in_memory(None).unwrap();
+        let p = "Remember that we connect with Password=correcthorse; Server=db1; User=app";
+        assert_eq!(prompt(&mut e, "shop", p, true).unwrap(), "");
+        assert!(e.list("shop", 5, None).unwrap().is_empty());
+        let out = prompt(&mut e, "shop", &format!("{p}. We always deploy with make ship."), true).unwrap();
+        assert!(out.contains("make ship") && !out.contains("horse"), "{out}");
     }
 
     #[test]
