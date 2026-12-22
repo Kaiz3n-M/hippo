@@ -86,6 +86,66 @@ On the used-up sets this code catches 200 of 269 (second round) and 71 of 125
 the harness and none of 543 true facts marked. It was fitted to them, so this
 is no evidence.
 
+### Result: all six hold
+
+Run once on the frozen code (200bd6a), 2026-12-22: 20 repositories, 800 facts,
+three later commits each (`history-blind3.json`, sets a to d joined). A first
+start stopped at the first checkout, before any fact was looked at, because
+git had been kept from fetching big files; the code was not touched.
+
+| rule | asked | result |
+|---|---|---|
+| 1. changed versions marked | at least 50% | **180 of 302, 59.6%** (54.0-65.0%) by the harness; 172, 57.0% (51.3-62.4%), when marks with the wrong file don't count |
+| 2. facts still true at every commit, marked | at most 1% of 300 | 0 of 433 (0-0.9%) |
+| 3. marks that are right | at least 95% | 345 of 360 by hand, **95.8%** (93.2-97.5%); 358 by the harness |
+| 4. saving, 600 manifests | at most 50 ms more | 19 ms in the server (most: 40); 24 ms from the command line (95th percentile 45, slowest 1% about 60) |
+| 4. prompt hook, session start | at most 0.5 s more | 0.05-0.15 s; 0.26-0.27 s when git hangs |
+| 4. `hippo tidy`, 300 changed | at most 5 s | 0.3-0.4 s; 2.2 s when git hangs |
+| 5. hostile files | no panic, 2 s, 200 MB | 33 files, alone and 30 at once: at most 0.23 s and 108 MB; 60,000 random texts without a panic |
+| 6. search-quality gates | same output | same, all 8 |
+
+Rule 3 is passed narrowly, and its interval reaches below 95%. Marks on one
+fact at several commits are not independent, so the real intervals are wider.
+
+**The 15 wrong marks**, on 8 facts. None has a wrong version for the file it
+names; the file is not the one the memory is about:
+
+- "Our devcontainer is based on the Go 1.22 image": `go.mod` (3);
+- "The C# package targets .NET 5": the project file of its tests (3);
+- "CI sets up Node 18 for the prettier check": another workflow (2). One of
+  these is on a fact that was **still true** at that commit. It changed
+  later, so rule 2, which counts facts true at every commit, does not see it;
+- "uuid is still on 8 in the submission function": another function (2);
+- "node-postgres (pg 8.11.5)": the code generator, not the server (2);
+- "The server's production image is node:20-slim": a scanner's image (1);
+- "the compiler release is set to 21 in pom.xml": the CI workflow (1);
+- "supports Python 3.8 up to 3.11": the image, not the range (1).
+
+In all but the first of the Node marks the version had changed in the right
+place too. The harness calls one more mark wrong, and it is right: the label
+has LiveView 1.2 from the lock file, `mix.exs` says 1.1.
+
+**What it misses.** 122 facts: 94 had nothing recorded when they were saved,
+28 were recorded but got no mark. By repository from 3 of 13 to 12 of 13.
+Not one of the 31 changed facts that are no version was caught; that is on
+purpose.
+
+**How blind it was.** The labellers started after the freeze and reported
+only counts. They and the author of the code are models of one family, each
+label had one reader, and the marks were judged by the code's author. The
+facts are one clear sentence each; what an agent saves in its work may be
+harder. This was the third blind test: the first two gave 42% (all kinds of
+values) and 49.4% (versions, 50% asked).
+
+The sets' sha256:
+
+```
+a 013529a6d95ac7f306a9e9f691a7c118f74452887e011dbdab76b7ee8bdd1f1f
+b 8fb01d1ee8e24ef7419a1be909e7b183a347fbdb6f853efa6867d320d0489c42
+c 0a61e3216d3436f02d3ffaa03d1f2eaa5a2a98eae3e6e8b0394461b4a9754ab5
+d 6757f0d431445fa7536dd74c0d76b4aaee42ada723388b1aa29ea0583dc37aaf
+```
+
 ## Second round: versions only
 
 A review of the first version found
@@ -235,7 +295,8 @@ agent may be harder.
 - `history-dev.json`: 124 facts of six repositories, written with the
   detector: 55 of 58 changed values caught, 0 of 60 true memories marked.
 - `history-look.json`: the three repositories learnt from: 27 of 38, 0 of 73.
-- `history-test.json`: the nine test repositories.
+- `history-test.json`: the nine test repositories of the first round.
+- `history-blind2.json`, `history-blind3.json`: the second and third round.
 
 `truth` holds one label for each commit in `later`: `same`, the new value, or
 null (gone, or can't be told). To run a set, clone its repositories in one

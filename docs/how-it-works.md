@@ -146,7 +146,10 @@ namespace from inside its git repository, hippo records, in a separate table
   webpack, vite; flake8, black, isort, ruff. "Not npm", "instead of jest",
   "the npm registry" and "uv pip" don't count;
 - **identifiers** in backticks or shaped like code (`parseConfig`,
-  `UserService`, `load_config`).
+  `UserService`, `load_config`);
+- the **versions** it states, where a manifest, version file, Dockerfile,
+  compose or CI file sets them (in a table of its own, `memory_version`; see
+  [Versions that change](#versions-that-change)).
 
 Only what holds when the memory is saved is recorded. That is what keeps
 false alarms rare: a path in another repository, a file the memory plans to
@@ -177,12 +180,14 @@ saw hippo's code or the first set, and run once before any change.
 | scenario | 62 / 90 | 100% | 81% | 92% |
 | held-out, first run | 78 / 93 | 100% | 65% | 69% |
 | held-out, now | 78 / 93 | 100% | 72% | 76% |
+| scenario, with [versions](#versions-that-change) | 62 / 90 | 100% | 82% | 94% |
+| held-out, with versions | 78 / 93 | 100% | 74% | 78% |
 
-Between the two held-out runs, bare file names and the flake8/black/isort →
+Between the first two held-out runs, bare file names and the flake8/black/isort →
 ruff rules were added (the misses that pointed to them); the first-run row is
-the clean estimate. Of the 19 held-out misses now, 11 are stale for reasons
+the clean estimate. Of the 19 held-out misses before versions were checked (17 now), 11 are stale for reasons
 no reference shows (a port, a region, a version) and are not what this
-checks; leaving those out, tidy's recall is 88% (81% on the first run). The
+part checks; leaving those out, tidy's recall is 88% (81% on the first run). The
 others: an import path of a renamed package, a renamed method or cargo
 feature, a capitalised word that is a component (`Modal`). Valid memories include modified files, tools still in use,
 URLs, other repositories' paths, untracked build output, negations and
@@ -194,6 +199,65 @@ Cost: the checks add about 0.4–0.7 ms to a prompt hook that recalls three
 memories with provenance (unoptimised build, loaded machine), nothing when
 nothing is recalled, and about 1 ms to saving a memory that names files (the
 git index is read in-process; spawning git would cost more than the hook).
+
+### Versions that change
+
+"The site runs on React 18" names no file. When it is saved, hippo looks for
+where the project sets that version, and keeps the file, the key and the
+version. When that key has another version later, the memory is shown with
+both: `(may be outdated: react in web/package.json is now 19.1.0, was 18.2.0;
+check the file)`. The memory itself is never changed. No model is used.
+
+It reads package.json, composer.json, Cargo.toml, pyproject.toml, Pipfile,
+requirements files, go.mod, Gemfile and its lock, mix.exs, pom.xml, Gradle
+files, properties and version catalogs, .NET project files and global.json,
+version files (`.nvmrc`, `.tool-versions`, mise and the like), Dockerfiles,
+compose, CI workflows, pre-commit, Makefiles and Terraform. Other lock files
+are not read. Ports, limits, regions and other values are not looked at.
+
+A wrong mark teaches people to ignore marks, so in doubt there is none:
+
+- nothing is recorded for plans, history, other repositories or servers in
+  production, or when two files disagree about the version;
+- a client library is not the server: `redis==7` in requirements.txt says
+  nothing of Redis 7. Test, docs and dev-container files count only if the
+  memory speaks of them; examples and vendored code never do;
+- a lowered minimum is no change, nor is 18.3 for a memory that says 18. A
+  setting that moved to another table or file is followed;
+- the version must have changed since the memory's commit in this branch's
+  history. A branch or work tree that always had another is not a change;
+- if git takes too long, there is no mark this time.
+
+A mark can only show a file path, a short name and version numbers, so a
+project file can't put other text in front of the agent. Ignored files and
+links are not read, nor files over 256 KB or more than 600 files.
+
+**Measured on real history** ([`eval/anchors`](../eval/anchors/README.md)):
+800 facts about old commits of 20 public repositories, compared with three
+later commits each. The rule was written before the code, and the facts by
+agents that had not seen it, after it was frozen.
+
+| | |
+|---|---:|
+| changed versions marked, with the right file and version | 172 of 302 (57%; 95% interval 51-62%) |
+| facts true at all three commits, marked | 0 of 433 (at most 0.9%) |
+| marks that are right, read by hand | 345 of 360 (95.8%; 93.2-97.5%) |
+
+This was the third blind test. The first, of all kinds of values, caught 42%
+(53 of 126) and only versions; the second, of versions alone, 49.4% (133 of
+269) where 50% was asked, and was not shipped. The sets of both were then used
+for development; this one is new.
+
+All 15 wrong marks give the right version for the file they name, but the
+memory was about another file: `go.mod` for "our devcontainer is based on the
+Go 1.22 image". One of them was on a fact still true at that commit. Four in
+ten changed versions get no mark, so no mark is no proof that a version is
+current.
+
+Cost (release build): about 3 ms to save a memory that states a version, 19 to
+24 ms with 600 manifests, 60 ms in the slowest 1%. With 300 memories whose
+version changed, the prompt hook takes 0.05 s more and the session start
+0.06-0.15 s; both 0.27 s more if git hangs.
 
 ## Playbooks
 
