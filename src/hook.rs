@@ -3,8 +3,8 @@
 //! and Codex read plain text on stdout; other agents want JSON (`Format`).
 //!
 //! Hooks run on the user's critical path, so they never fail loudly: any
-//! error yields empty output, and the agent carries on as if hippo were
-//! not there.
+//! error yields empty output (and a line on stderr), and the agent carries
+//! on as if hippo were not there.
 //!
 //! What hooks inject is fenced as stored notes, not instructions. A memory
 //! that reads as an instruction to the agent (`inject::flag`) is left out,
@@ -18,6 +18,7 @@ use anyhow::Result;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 /// Injected context stays well under Claude Code's 10,000-character cap.
 const BRIEF_CHARS: usize = 1500;
@@ -250,8 +251,45 @@ fn outdated_hint(ids: impl IntoIterator<Item = i64>, notes: &HashMap<i64, String
     )
 }
 
-/// Save what the user stated, then (if `recall`) recall what bears on the prompt.
-pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool) -> Result<String> {
+/// How long after its start the prompt hook stops waiting for a database that
+/// another process keeps locked. Agents give it 15 s (`setup`).
+pub const PATIENCE: Duration = Duration::from_secs(9);
+/// The first wait for it, the second, and any after both were in vain.
+const WAITS: [Duration; 3] = [Duration::from_secs(5), Duration::from_secs(3), Duration::from_millis(100)];
+
+/// `save`, once more when the database stayed locked and there is time
+/// before `until`. None when it still is: said on stderr, as the user's
+/// prompt goes on without it.
+fn patiently<T>(
+    engine: &mut Engine,
+    until: Instant,
+    mut save: impl FnMut(&mut Engine) -> Result<T>,
+) -> Result<Option<T>> {
+    for wait in &WAITS[..2] {
+        let left = until.saturating_duration_since(Instant::now());
+        if left < WAITS[2] {
+            break;
+        }
+        engine.wait_for_lock(left.min(*wait))?;
+        match save(engine) {
+            Err(x) if is_locked(&x) => {}
+            r => return r.map(Some),
+        }
+    }
+    engine.wait_for_lock(WAITS[2])?;
+    eprintln!("hippo: another process kept the database locked; what this message states was not saved");
+    Ok(None)
+}
+
+fn is_locked(x: &anyhow::Error) -> bool {
+    let code =
+        |c: &(dyn std::error::Error + 'static)| c.downcast_ref::<rusqlite::Error>()?.sqlite_error_code();
+    x.chain().any(|c| code(c) == Some(rusqlite::ErrorCode::DatabaseBusy))
+}
+
+/// Save what the user stated, then (if `recall`) recall what bears on the
+/// prompt. It waits for a locked database until `until`.
+pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: Instant) -> Result<String> {
     let p = prompt.trim();
     if p.is_empty() || p.starts_with('/') || p.starts_with('!') {
         return Ok(String::new());
@@ -268,7 +306,8 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool) -> Resu
     let facts = capture::extract(&clean);
     for f in facts.iter().filter(|f| keep(&f.text)) {
         let target = if f.scope == Scope::Global { GLOBAL } else { ns };
-        let o = engine.remember(target, &f.text, None, &["auto".to_string()], None)?;
+        let save = |e: &mut Engine| e.remember(target, &f.text, None, &["auto".to_string()], None);
+        let Some(o) = patiently(engine, until, save)? else { break };
         if o.duplicate_of.is_none() {
             saved.push((o.id, f.text.clone()));
         }
@@ -286,7 +325,9 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool) -> Resu
                 (capture::Span::Session, None) => continue,
                 (capture::Span::Days(d), _) => Expiry { at: Some(now + d * 86_400), session: None },
             };
-            let o = engine.remember_until(ns, &t.text, None, &["auto".to_string()], None, &expiry)?;
+            let save =
+                |e: &mut Engine| e.remember_until(ns, &t.text, None, &["auto".to_string()], None, &expiry);
+            let Some(o) = patiently(engine, until, save)? else { break };
             if o.duplicate_of.is_none() {
                 temporary.push((o.id, t.text));
             }
@@ -537,6 +578,41 @@ fn scope(ns: &str) -> Vec<&str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn prompt(e: &mut Engine, ns: &str, p: &str, recall: bool) -> Result<String> {
+        super::prompt(e, ns, p, recall, Instant::now() + PATIENCE)
+    }
+
+    #[test]
+    fn a_locked_database_never_holds_up_the_prompt() {
+        let dir = std::env::temp_dir().join(format!("hippo-hook-locked-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("m.db");
+        let mut e = Engine::open(&path, None).unwrap();
+        e.remember("shop", "Always deploy the shop with make ship", None, &[], None).unwrap();
+        let other = Engine::open(&path, None).unwrap();
+        let p = "I prefer pnpm over npm. Now deploy the shop.";
+        let count =
+            |e: &mut Engine| e.list("shop", 9, None).unwrap().len() + e.list(GLOBAL, 9, None).unwrap().len();
+        // Locked all along: recall still works, within the time given.
+        other.conn().execute_batch("BEGIN IMMEDIATE").unwrap();
+        let t = Instant::now();
+        let out = super::prompt(&mut e, "shop", p, true, t + Duration::from_millis(400)).unwrap();
+        assert!(out.contains("make ship") && !out.contains("saved from"), "{out}");
+        assert!(t.elapsed() < Duration::from_secs(4), "{:?}", t.elapsed());
+        assert_eq!(count(&mut e), 1);
+        // Released while it waits: saved.
+        std::thread::scope(|s| {
+            s.spawn(move || {
+                std::thread::sleep(Duration::from_millis(300));
+                other.conn().execute_batch("COMMIT").unwrap();
+            });
+            let out = prompt(&mut e, "shop", p, true).unwrap();
+            assert!(out.contains("saved from this message"), "{out}");
+        });
+        assert_eq!(count(&mut e), 2);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn formats_wrap_output_as_each_agent_expects() {

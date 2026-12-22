@@ -2631,6 +2631,12 @@ impl Engine {
         Ok(cues::load(c.flatten().as_deref()))
     }
 
+    /// How long a write waits for another process to release the database
+    /// before it fails (5 s when opened).
+    pub fn wait_for_lock(&self, wait: std::time::Duration) -> Result<()> {
+        Ok(self.conn.busy_timeout(wait)?)
+    }
+
     /// The database, for provenance checks (`stale`).
     pub fn conn(&self) -> &Connection {
         &self.conn

@@ -486,6 +486,7 @@ fn db_path(cli: &Cli) -> PathBuf {
 }
 
 fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String> {
+    let until = std::time::Instant::now() + hook::PATIENCE;
     let mut stdin = String::new();
     std::io::Read::read_to_string(&mut std::io::stdin(), &mut stdin)?;
     // Windows PowerShell can put a byte-order mark in front of piped text.
@@ -582,7 +583,7 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
             if worth {
                 engine.set_reranker(reranker.and_then(|h| h.join().ok().flatten()));
             }
-            let out = hook::prompt(&mut engine, &ns, &input.prompt, recall)?;
+            let out = hook::prompt(&mut engine, &ns, &input.prompt, recall, until)?;
             // Model mode, stage `prompt` (opt-in): drop what the model says does
             // not apply; on any error or past its timeout, the CPU output stays.
             let out = match llm(cli).filter(|c| c.uses(model::Stage::Prompt)) {
@@ -689,7 +690,10 @@ async fn main() -> Result<()> {
     }
     if let Cmd::Hook { event, format } = cli.cmd {
         // Never block or break the user's prompt: errors mean no output.
-        let out = run_hook(&cli, event, format).unwrap_or_default();
+        let out = run_hook(&cli, event, format).unwrap_or_else(|x| {
+            eprintln!("hippo hook: {x:#}");
+            String::new()
+        });
         print!("{}", format.render(matches!(event, HookEvent::SessionStart), &out));
         return Ok(());
     }

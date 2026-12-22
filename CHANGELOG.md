@@ -65,6 +65,12 @@
   Both stages read a memory's cues, with secrets masked, as the CPU reranker
   does; none of these figures had cues or playbooks in the store. CPU mode is
   unchanged.
+- **The prompt hook no longer loses what you said without a word** when
+  another process keeps the database locked, as a very large import can. It
+  waits up to 5 s, tries once more for up to 3 s, then says on stderr that
+  the statement was not saved, and still recalls. It stops waiting 9 s after
+  its start; agents give it 15, and your prompt always goes through. Any other
+  error of a hook is said on stderr too.
 - **The team file holds a playbook's line breaks in a field of their own**
   (`form`), so a teammate's hippo 0.11, which writes every text on one line,
   leaves them alone. See
