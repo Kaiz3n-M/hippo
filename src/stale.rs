@@ -2001,6 +2001,9 @@ mod tests {
                             let now = s.split(" is now ").nth(1).and_then(|x| x.split(", was").next());
                             if s.contains(bare) || now.is_some_and(|n| new.ends_with(n)) {
                                 (hit, right) = (true, right + 1);
+                                if std::env::var_os("HIPPO_SHOW").is_some() {
+                                    println!("  RIGHT [{name}] {text} (now {new}) -> {s}");
+                                }
                             } else {
                                 wrong_value += 1;
                                 println!("  WRONG VALUE [{name}] {text} (now {new}) -> {s}");

@@ -1487,8 +1487,3 @@ pub fn check(root: &Path, anchors: &[&Anchor]) -> Vec<Changed> {
     }
     out
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-}
