@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.2
 
 Found by an audit of every place hippo writes, shows or sends text:
 
