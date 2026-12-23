@@ -151,10 +151,10 @@ pub fn notes(e: &Engine, mems: &[&Memory]) -> HashMap<i64, String> {
 }
 
 /// `notes` for the memories of one reply, plus "superseded by #12" on a
-/// memory another one shown beside it says has changed (`change::older`).
+/// memory another one shown beside it says has changed (`change::older_f`).
 pub fn reply_notes(e: &Engine, mems: &[&Memory]) -> HashMap<i64, String> {
     let mut out = notes(e, mems);
-    let facts: Vec<crate::change::Facts> = mems.iter().map(|m| crate::change::Facts::of(m)).collect();
+    let facts: Vec<crate::change::Facts> = mems.iter().map(|m| e.facts(m)).collect();
     for (m, f) in mems.iter().zip(&facts) {
         if let Some((n, _)) = mems.iter().zip(&facts).find(|(_, g)| crate::change::older_f(f, g)) {
             let s = format!("superseded by #{}", n.id);

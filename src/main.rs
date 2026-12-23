@@ -16,6 +16,7 @@ mod mcp;
 mod model;
 mod namesake;
 mod newer;
+mod owner;
 mod playbook;
 mod playbook_eval;
 mod private;

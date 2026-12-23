@@ -1176,7 +1176,8 @@ fn dump(
             let marked: serde_json::Map<String, serde_json::Value> = mems
                 .iter()
                 .filter_map(|m| {
-                    let n = mems.iter().find(|n| crate::change::older(m, n))?;
+                    let f = engine.facts(m);
+                    let n = mems.iter().find(|n| crate::change::older_f(&f, &engine.facts(n)))?;
                     Some((by_engine_id.get(&m.id)?.to_string(), by_engine_id.get(&n.id)?.to_string().into()))
                 })
                 .collect();

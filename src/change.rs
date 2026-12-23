@@ -21,6 +21,7 @@
 //! since June" after "CI runs on Jenkins"), may go first: `restates`.
 
 use crate::engine::Memory;
+use crate::owner::Owner;
 use crate::text;
 use std::collections::HashSet;
 
@@ -283,6 +284,10 @@ pub fn change(text: &str) -> Option<Change> {
             found = true;
         } else if DROP.contains(&w) {
             // "dropped A for B", "ditched A in favour of B", "removed A".
+            // "removed in 2024": when, not what.
+            if t.get(i + 1).is_some_and(|x| any(x, &["in", "on", "at"])) {
+                continue;
+            }
             let fav = find(&t, i + 1, i + 8, &["favour", "favor", "for"]);
             let from = phrase_at(&t, i + 1);
             if from.is_empty() {
@@ -466,14 +471,22 @@ pub struct Facts {
     tools: Vec<(usize, Vec<String>, bool)>,
     /// Its content stems in order, markers left out.
     terms: Vec<String>,
+    /// Whose fact it is: a change says nothing about another's.
+    owner: Owner,
+    /// The stems of the owners it names.
+    names: HashSet<String>,
 }
 
 /// Words in a memory short enough for the weaker readings.
 const SHORT: usize = 30;
 
 impl Facts {
-    pub fn of(m: &Memory) -> Self {
+    /// `ns`: the store the memory is in.
+    pub fn of(m: &Memory, ns: &str) -> Self {
+        let owner = Owner::of(&m.text, ns);
         Facts {
+            names: owner.stems(),
+            owner,
             id: m.id,
             at: m.created_at,
             change: change(&m.text),
@@ -497,12 +510,8 @@ impl Facts {
 
 /// Whether `old` states what `new` says has changed: `new` is a change away
 /// from a value `old` holds (and `old` doesn't hold the new value, nor come
-/// from a later day), on the same subject; or `old` speaks only of the past
+/// from a later day), on the same subject of the same owner; or `old` speaks only of the past
 /// and `new` states a change on its subject.
-pub fn older(old: &Memory, new: &Memory) -> bool {
-    older_f(&Facts::of(old), &Facts::of(new))
-}
-
 pub fn older_f(old: &Facts, new: &Facts) -> bool {
     replaces(old, new) || {
         // Only about the past, beside a change on its subject: two words in
@@ -513,8 +522,16 @@ pub fn older_f(old: &Facts, new: &Facts) -> bool {
             && new.short
             && old.past
             && !new.past
-            && old.subject.intersection(&new.subject).count() >= 2
+            && on_subject(old, new)
     }
+}
+
+/// What the readings that name no value need: one owner, and two words in
+/// common besides its name ("Kestrel Hale's father retired" is not about
+/// where Kestrel Hale lives).
+fn on_subject(old: &Facts, new: &Facts) -> bool {
+    old.subject.intersection(&new.subject).filter(|w| !old.names.contains(*w)).count() >= 2
+        && old.owner.same(&new.owner, &[])
 }
 
 /// The strong case of `older_f`: `new` is a change away from a value `old`
@@ -535,6 +552,7 @@ pub fn replaces(old: &Facts, new: &Facts) -> bool {
         && !c.to.iter().any(|w| o.contains(w))
         && (old.past || day(old.at) <= day(new.at))
         && (shared_subject || same_kind(c))
+        && old.owner.same(&new.owner, &c.from.iter().chain(&c.to).collect::<Vec<_>>())
 }
 
 /// Whether `old` should follow `new` in a reply about the present: `new`
@@ -544,12 +562,7 @@ pub fn past_beside(old: &Facts, new: &Facts) -> bool {
     if older_f(old, new) {
         return true;
     }
-    old.id != new.id
-        && old.short
-        && new.short
-        && old.past
-        && !new.past
-        && old.subject.intersection(&new.subject).count() >= 2
+    old.id != new.id && old.short && new.short && old.past && !new.past && on_subject(old, new)
 }
 
 /// Whether `new`, a note saved after `old`, gives another tool of the kind
@@ -602,7 +615,8 @@ pub fn restates(old: &Facts, new: &Facts, query: &HashSet<String>) -> bool {
                 .any(|(nk, nt, nc)| nk == k && (*oc || *nc) && !old.tools.iter().any(|(_, x, _)| x == nt))
             && asked(*k)
     });
-    if !conflict {
+    let tools: Vec<&String> = old.tools.iter().chain(&new.tools).flat_map(|(_, t, _)| t).collect();
+    if !conflict || !old.owner.same(&new.owner, &tools) {
         return false;
     }
     if new.change.is_some() || old.past {
@@ -610,7 +624,7 @@ pub fn restates(old: &Facts, new: &Facts, query: &HashSet<String>) -> bool {
     }
     // What leads up to the tool in `old` ("CI runs on" Jenkins), two words
     // or more, all said again in `new`.
-    let tool_stems: HashSet<&String> = old.tools.iter().chain(&new.tools).flat_map(|(_, t, _)| t).collect();
+    let tool_stems: HashSet<&String> = tools.into_iter().collect();
     let frame: Vec<&String> = old.terms.iter().take_while(|w| !tool_stems.contains(w)).collect();
     frame.len() >= 2 && frame.iter().all(|w| n.contains(*w))
 }
@@ -635,6 +649,10 @@ fn same_kind(c: &Change) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn older(old: &Memory, new: &Memory) -> bool {
+        older_f(&Facts::of(old, "d"), &Facts::of(new, "d"))
+    }
 
     fn mem(id: i64, text: &str) -> Memory {
         Memory { id, text: text.into(), key: None, tags: vec![], created_at: 0 }
@@ -694,8 +712,34 @@ mod tests {
         assert!(!older(&mem(8, "We use Redis for caching"), &q));
     }
 
+    #[test]
+    fn a_change_is_about_its_owner() {
+        let f = |id: i64, ns: &str, text: &str| Facts::of(&mem(id, text), ns);
+        let sensors =
+            "Sensors transmit over LoRaWAN every 15 minutes, and the readings land on an MQTT broker.";
+        let flintdock = "Flintdock moved from MQTT to CoAP over DTLS in February 2026 to cut radio airtime by \
+                         roughly 40 percent on the sensor links.";
+        assert!(!past_beside(&f(1, "mosswork", sensors), &f(2, "global", flintdock)));
+        assert!(!past_beside(&f(1, "global", sensors), &f(2, "global", flintdock)));
+        assert!(older_f(&f(1, "flintdock", sensors), &f(2, "flintdock", flintdock)));
+        // Two projects of one kind, and words one owner's name lends.
+        assert!(!older_f(
+            &f(1, "global", "Orbit uses npm"),
+            &f(2, "global", "atlas switched from npm to pnpm")
+        ));
+        let father = f(1, "global", "Kestrel Hale's father retired in September");
+        assert!(!past_beside(&father, &f(2, "global", "Kestrel Hale moved to a flat in May")));
+        // When, not what.
+        assert!(change("A mole was removed in 2024").is_none());
+        // A later note about another project, with no change words.
+        let q = query_stems("what's our CI?", &[]);
+        let ci = f(1, "orbit", "CI runs on Jenkins");
+        assert!(restates(&ci, &f(2, "orbit", "CI runs on GitHub Actions since June"), &q));
+        assert!(!restates(&ci, &f(2, "global", "Tidewater CI runs on GitHub Actions since June"), &q));
+    }
+
     fn at(id: i64, text: &str, created_at: i64) -> Facts {
-        Facts::of(&Memory { id, text: text.into(), key: None, tags: vec![], created_at })
+        Facts::of(&Memory { id, text: text.into(), key: None, tags: vec![], created_at }, "ledger")
     }
 
     #[test]
@@ -739,5 +783,61 @@ mod tests {
             &at(16, "We're on pnpm now", 200),
             &q("package manager?")
         ));
+    }
+
+    /// Not a test: every mark and move between two memories one recall could
+    /// show together, for `eval/marks`. HIPPO_MARKS_IN: a bench set, or
+    /// `{"pairs": [{id, old, new, old_ns, new_ns, …}]}`; HIPPO_MARKS_OUT: JSON lines.
+    #[test]
+    #[ignore = "a measurement: see eval/marks/README.md"]
+    fn every_mark() {
+        use serde_json::{Value, json};
+        use std::io::Write;
+        let read = std::env::var("HIPPO_MARKS_IN").expect("HIPPO_MARKS_IN");
+        let d: Value = serde_json::from_str(&std::fs::read_to_string(read).unwrap()).unwrap();
+        let mut out = std::fs::File::create(std::env::var("HIPPO_MARKS_OUT").unwrap()).unwrap();
+        // The widest question there is: every kind of tool.
+        let asked: HashSet<String> = (0..)
+            .map(crate::glossary::category)
+            .take_while(|c| !c.is_empty())
+            .flat_map(text::terms)
+            .collect();
+        let s = |v: &Value, k: &str| v[k].as_str().unwrap_or_default().to_string();
+        let fact = |id: i64, text: String, ns: &str| Facts::of(&mem(id, &text), ns);
+        let kind = |o: &Facts, n: &Facts| {
+            if older_f(o, n) {
+                Some("mark")
+            } else if past_beside(o, n) {
+                Some("past")
+            } else {
+                restates(o, n, &asked).then_some("restates")
+            }
+        };
+        for p in d["pairs"].as_array().into_iter().flatten() {
+            let old = fact(1, s(p, "old"), &s(p, "old_ns"));
+            let new = fact(2, s(p, "new"), &s(p, "new_ns"));
+            writeln!(out, "{}", json!({"id": p["id"], "kind": kind(&old, &new)})).unwrap();
+        }
+        let ms: Vec<(String, String, String, Facts)> = (d["memories"].as_array().into_iter().flatten())
+            .enumerate()
+            .map(|(i, m)| {
+                let (id, text, ns) = (s(m, "id"), s(m, "text"), s(m, "namespace"));
+                let f = fact(i as i64, text.clone(), &ns);
+                (id, text, ns, f)
+            })
+            .collect();
+        let global = crate::mcp::GLOBAL;
+        for (oid, ot, ons, o) in &ms {
+            for (nid, nt, nns, n) in &ms {
+                let read = n.change.is_some() || o.past || !(o.tools.is_empty() || n.tools.is_empty());
+                if oid == nid || !read || (ons != nns && ons != global && nns != global) {
+                    continue;
+                }
+                if let Some(k) = kind(o, n) {
+                    let row = json!({"kind": k, "old_id": oid, "new_id": nid, "old_ns": ons, "new_ns": nns, "old": ot, "new": nt});
+                    writeln!(out, "{row}").unwrap();
+                }
+            }
+        }
     }
 }

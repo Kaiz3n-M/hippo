@@ -1763,6 +1763,12 @@ impl Engine {
         self.indexes.values().find_map(|idx| idx.get(id))
     }
 
+    /// What `change` reads of a memory, with the namespace it is in.
+    pub fn facts(&self, m: &Memory) -> change::Facts {
+        let ns = self.indexes.iter().find(|(_, idx)| idx.get(m.id).is_some()).map_or("", |(ns, _)| ns);
+        change::Facts::of(m, ns)
+    }
+
     /// A live memory from a loaded namespace.
     pub fn get(&self, id: i64) -> Option<Memory> {
         self.doc(id).map(|d| d.mem.clone())
@@ -2086,7 +2092,7 @@ impl Engine {
     ) {
         let mut facts: HashMap<i64, change::Facts> = HashMap::new();
         for d in docs.iter().map(|d| d.1).chain(pool.iter().filter_map(|id| self.doc(*id))) {
-            facts.entry(d.mem.id).or_insert_with(|| change::Facts::of(&d.mem));
+            facts.entry(d.mem.id).or_insert_with(|| self.facts(&d.mem));
         }
         // Only a memory that states a change can make one in the pool old.
         let changes: Vec<i64> = pool.iter().copied().filter(|id| facts[id].is_change()).collect();
@@ -4277,6 +4283,24 @@ mod tests {
             Some(format!("superseded by #{}", moved.id).as_str())
         );
         assert!(!notes.contains_key(&moved.id));
+    }
+
+    #[test]
+    fn another_projects_change_marks_and_moves_nothing() {
+        let mut e = eng();
+        e.params.tau_lex = 0.0;
+        e.params.margin_lex = 100.0;
+        let ours = e.remember("orbit", "Staging runs on Heroku", None, &[], None).unwrap();
+        let theirs =
+            e.remember("global", "Tidewater moved staging from Heroku to Fly.io", None, &[], None).unwrap();
+        let mut reply = |ns: &str| {
+            let hits = e.recall(&[ns, "global"], "where does staging run on Heroku?", 5).unwrap();
+            let mems: Vec<&Memory> = hits.iter().map(|h| &h.memory).collect();
+            (mems.iter().map(|m| m.id).collect::<Vec<_>>(), crate::mcp::reply_notes(&e, &mems))
+        };
+        let (ids, notes) = reply("orbit");
+        assert_eq!(ids, vec![ours.id, theirs.id]);
+        assert!(notes.is_empty(), "{notes:?}");
     }
 
     #[test]
