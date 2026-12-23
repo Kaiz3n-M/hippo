@@ -22,7 +22,8 @@ at 1), and which answers more of those questions, because hippo's threshold
 also silences some answerable ones. On two blind sets a model answered 61% and
 63% of the questions right after hippo's reply and 98% after
 mcp-memory-service's; with the sentence encoder and the closest memories that
-`recall` now adds, 90% against 92% on a new one, and 69% against 72% in a larger store
+`recall` now adds, 90% against 92% and 94% against 95% on two new ones, and 69% against 72%
+and 72% against 79% in a larger store
 ([below](#what-a-model-answers-after-the-reply)). By default `recall` is therefore no longer
 silent; the silence measured here is that of the threshold, which the prompt hook uses. Its default reply was the shortest, and with it hippo's QA accuracy
 (62%) only tied mcp-memory-service's default five results; the fuller
@@ -234,6 +235,21 @@ wider: 83% against 93%, and 69% against 75%. One limit written beforehand was mi
 0.12.0 said `no memory` to 41 of the 50 off-topic ones in the small store. The prompt
 hook still adds nothing there.
 
+**A fifth blind set** of the same shape and size (23 December 2026), the same build and method,
+without 0.12.0:
+
+| store | | hippo with the encoder | mcp-memory-service |
+|---|---|---:|---:|
+| 80 memories | right | 94.0% | **94.8%** |
+| | wrong | 1.7% | **1.2%** |
+| | tokens per reply | **300** | 692 |
+| with 1,000 unrelated memories | right | 72.1% | **78.8%** |
+| | wrong | **4.0%** | 4.9% |
+| | tokens per reply | **327** | 648 |
+
+In the small store the difference is within chance (0.8 points behind, 95% range 4.0 behind to 2.3
+ahead). **In the large store hippo is behind**, by 6.7 points (11.0 to 2.4 behind, p = 0.002).
+
 ## Long chat history: LoCoMo and LongMemEval
 
 **LoCoMo** (10 long two-person chats, every turn a memory, 1,536 answerable
@@ -394,9 +410,10 @@ key for anything measured here.
 
 ## Where hippo loses
 
-- **What a model answers, against mcp-memory-service.** 2 to 3 points fewer
-  right answers on the newest blind set, within what chance could explain, and
-  6 to 10 fewer on questions about the user. 0.12.0 was 15 to 38 behind on two earlier sets.
+- **What a model answers, against mcp-memory-service.** In large stores 3 and 7 points
+  fewer right answers on the two newest blind sets, the second more than chance could
+  explain; in small ones 2 and 1 fewer, which it could. On questions about the user
+  2 to 10 fewer. 0.12.0 was 15 to 38 behind on two earlier sets.
   See [what a model answers](#what-a-model-answers-after-the-reply).
 - **Short facts, against mcp-memory-service.** Same ranking quality on ours,
   better on the held-out set (any@5 0.874 against 0.837), and more questions
