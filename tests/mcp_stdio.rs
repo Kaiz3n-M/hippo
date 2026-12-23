@@ -52,7 +52,9 @@ fn serves_tools_over_stdio() {
     };
     assert!(call(3, "remember", json!({"text":"The atlas API listens on port 8080"})).starts_with("saved #"));
     assert!(call(4, "recall", json!({"query":"atlas api port"})).contains("8080"));
-    assert_eq!(call(5, "recall", json!({"query":"staging database password"})), "no memory");
+    // No match: what is closest.
+    let got = call(5, "recall", json!({"query":"staging database password"}));
+    assert!(got.starts_with("#1 The atlas API"), "{got}");
 
     // Secrets are masked before they are stored, and the caller is told.
     let saved = call(6, "remember", json!({"text":"The staging database password is hunter2"}));

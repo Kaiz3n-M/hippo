@@ -84,7 +84,7 @@ def main():
             t = time.perf_counter()
             r[n] = two[n].call("recall", query=q)
             ms[n].append(1e3 * (time.perf_counter() - t))
-        kind["same" if r["old"] == r["new"] else "no memory -> closest" if r["old"] == "no memory" and r["new"].startswith("no clear match") else "same, then close" if r["new"].startswith(r["old"] + "\nclose, may not answer:\n") else "OTHER"] += 1
+        kind["same" if r["old"] == r["new"] else "no memory -> closest" if r["old"] == "no memory" and r["new"].startswith("#") else "same, then close" if r["new"].startswith(r["old"] + "\n") else "OTHER"] += 1
     for s in two.values():
         s.close()
     for n, v in ms.items():

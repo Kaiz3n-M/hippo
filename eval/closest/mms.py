@@ -17,13 +17,13 @@ import sys
 
 
 class Server:
-    def __init__(self, home, store):
+    def __init__(self, home, store, **more):
         h = os.path.join(home, "home")
         self.err = os.path.join(store, "stderr.log")
         env = {"PATH": "/usr/bin:/bin", "HOME": h, "XDG_CACHE_HOME": f"{h}/.cache", "XDG_CONFIG_HOME": f"{h}/.config",
                "XDG_DATA_HOME": f"{h}/.local/share", "MCP_MEMORY_STORAGE_BACKEND": "sqlite_vec",
                "MCP_MEMORY_SQLITE_PATH": f"{store}/memories.db", "MCP_MEMORY_BASE_DIR": store,
-               "MCP_MEMORY_ONNX_ALLOW_DOWNLOAD": "0", "HF_HUB_OFFLINE": "1", "OMP_NUM_THREADS": "4"}
+               "MCP_MEMORY_ONNX_ALLOW_DOWNLOAD": "0", "HF_HUB_OFFLINE": "1", "OMP_NUM_THREADS": "4", **more}
         self.p = subprocess.Popen([os.path.join(home, ".venv/bin/memory"), "server"], stdin=subprocess.PIPE,
                                   stdout=subprocess.PIPE, stderr=open(self.err, "w"), text=True, env=env, cwd=store)
         self.n = 0

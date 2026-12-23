@@ -7,6 +7,7 @@ use crate::change;
 use crate::cues;
 use crate::embed::{self, Embedder};
 use crate::glossary;
+use crate::mcp::GLOBAL;
 use crate::playbook;
 use crate::private;
 use crate::rerank::Reranker;
@@ -94,6 +95,9 @@ pub struct Params {
     /// another qualifier of the same kind ("the payments service" for "the
     /// search service"; see `asked::clashes`).
     pub qualifier_check: bool,
+    /// An agent that asks gets what is close as well as what matches (see
+    /// `recall_asked`). Off with HIPPO_STRICT: only what matches.
+    pub close: bool,
     /// Minimum score to show a playbook whole, by scorer (reranked, hybrid,
     /// keyword only). From the threshold for notes up to these it is only
     /// named. Picked on eval/playbooks/dev.json.
@@ -129,6 +133,7 @@ impl Default for Params {
             name_min: 0.0,
             asked_check: true,
             qualifier_check: true,
+            close: true,
             tau_playbook_rr: 0.0,
             tau_playbook: 1.35,
             tau_playbook_lex: 0.45,
@@ -279,6 +284,30 @@ const NEAR_DUPLICATE: f32 = 0.8;
 /// LongMemEval_S (see benchmarks.md).
 const WIDE_RERANK: usize = 4;
 const WIDE_RERANK_MAX: usize = 60;
+
+/// How many candidates the reranker orders for `recall_asked` when the best
+/// first-stage score is too low for any to pass the threshold.
+const CLOSE_RERANK: usize = 20;
+
+/// How many personal (`global`) memories `recall_asked` adds as close in a
+/// project, when the question is about the user (see eval/ask2).
+const CLOSE_PERSONAL: usize = 3;
+
+/// Whether the user speaks of themselves ("my editor") or an agent of them
+/// ("the user's editor", "which editor the user prefers"). "We" and "our" are
+/// the project's, and "the user table" is its database.
+fn about_user(query: &str) -> bool {
+    let q = query.to_lowercase();
+    let w: Vec<&str> = q.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+    w.iter().enumerate().any(|(i, x)| match *x {
+        "i" | "me" | "my" | "mine" | "myself" => true,
+        "user" => w.get(i + 1).map_or(i > 0 && w[i - 1] == "the", |n| {
+            matches!(*n, "s" | "is" | "has" | "does" | "said")
+                || ["prefer", "like", "want", "use", "live", "work"].iter().any(|v| n.starts_with(v))
+        }),
+        _ => false,
+    })
+}
 
 /// Number of answerability features; see `gate_features`.
 pub const GATE_N: usize = 8;
@@ -1856,6 +1885,89 @@ impl Engine {
         r
     }
 
+    /// For an agent that asked: what `recall_wide` (`wide`) or `recall_many`
+    /// returns, byte for byte, and after it the next best memories by rank,
+    /// up to `k` in all, whatever their score and whatever a check found. The
+    /// threshold tells the two apart; the agent, which reads them, decides
+    /// (see eval/ask). Nothing close to a question only about a time window,
+    /// nor of a memory that reads as an instruction.
+    pub fn recall_asked(
+        &mut self,
+        nss: &[&str],
+        query: &str,
+        k: usize,
+        wide: bool,
+    ) -> Result<(Vec<Hit>, Vec<Hit>)> {
+        let clock = self.params.clock.unwrap_or_else(now);
+        let spread = if wide { Spread::Best } else { Spread::Related };
+        if self.params.time_aware && when::parse(query, clock).is_some_and(|(_, rest)| is_generic(&rest)) {
+            return Ok((self.recall_deep(nss, query, k, spread)?, vec![]));
+        }
+        let saved = self.params;
+        self.params.rerank_n = saved.rerank_n.max((WIDE_RERANK * k).min(WIDE_RERANK_MAX));
+        let found = self.asked_with(nss, query, k, spread);
+        self.params = saved;
+        found
+    }
+
+    fn asked_with(
+        &mut self,
+        nss: &[&str],
+        query: &str,
+        k: usize,
+        spread: Spread,
+    ) -> Result<(Vec<Hit>, Vec<Hit>)> {
+        let (mut cands, hints) = self.search(nss, query)?;
+        let hits = self.matches(nss, query, cands.clone(), &hints, k, spread)?;
+        if !self.params.close {
+            return Ok((hits, vec![]));
+        }
+        // The search skipped the reranker where nothing could pass the
+        // threshold; the order of what is close still needs it.
+        if self.scorer() == Scorer::Rerank && cands.iter().all(|c| c.rr.is_none()) {
+            self.params.skip_rerank_below = f32::NEG_INFINITY;
+            self.params.rerank_n = CLOSE_RERANK;
+            cands = self.candidates(nss, query)?;
+        }
+        let (p, s) = (self.params, self.scorer());
+        let mut order = ranked_with(&p, s, &hints, &cands);
+        if s == Scorer::Rerank {
+            // By meaning rather than by shared words, which a large store has
+            // many of: better on every development set, if only by a little.
+            for (score, c) in order.iter_mut() {
+                *score += p.lambda * (c.cos - first_stage(&p, c));
+            }
+            order.sort_by(|a, b| b.0.total_cmp(&a.0));
+        }
+        // Beside a question about a project's code, what is personal stays out
+        // unless the user asks about themselves, and then only the nearest.
+        let personal = |id: i64| self.indexes.get(GLOBAL).is_some_and(|i| i.get(id).is_some());
+        let in_project = nss.iter().any(|ns| *ns != GLOBAL && *ns != "default");
+        let mut room = match (in_project, about_user(query)) {
+            (false, _) => usize::MAX,
+            (true, true) => CLOSE_PERSONAL,
+            (true, false) => 0,
+        };
+        let close = order
+            .into_iter()
+            // Without a model a score of 0 is a memory sharing no word.
+            .filter(|(score, _)| score.is_finite() && (s != Scorer::Lexical || *score > 0.0))
+            .filter(|(_, c)| hits.iter().all(|h| h.memory.id != c.id))
+            .filter_map(|(score, c)| self.doc(c.id).map(|d| Hit { memory: d.mem.clone(), score }))
+            .filter(|h| {
+                crate::stack::asks::fits(query, &h.memory) && crate::inject::flag(&h.memory.text).is_none()
+            })
+            .filter(|h| {
+                let p = personal(h.memory.id);
+                let ok = !p || room > 0;
+                room -= usize::from(p && ok);
+                ok
+            })
+            .take(k)
+            .collect();
+        Ok((hits, close))
+    }
+
     /// The best memory for each of several extra queries (the clauses of a
     /// long prompt), for a fraction of what `recall` on each would cost: the
     /// first stage for every query, then the best `per` candidates of each
@@ -1937,13 +2049,27 @@ impl Engine {
         // window loses answers that were said earlier than the question
         // implies; see benchmarks.md), and the window and events reorder.
         let (cands, hints) = self.search(nss, query)?;
+        self.matches(nss, query, cands, &hints, k, spread)
+    }
+
+    /// What of `cands` answers `query`: the rest of `recall_as`, after its
+    /// search.
+    fn matches(
+        &self,
+        nss: &[&str],
+        query: &str,
+        cands: Vec<Candidate>,
+        hints: &TimeHints,
+        k: usize,
+        spread: Spread,
+    ) -> Result<Vec<Hit>> {
         // A question about what holds now puts the memory that says so first.
         let now = self.params.current_first
             && hints.window.is_none()
             && hints.events.is_empty()
             && !change::asks_past(query);
         let q = if now { change::query_stems(query, nss) } else { HashSet::new() };
-        let mut hits = self.select(cands, &hints, k, spread, now.then_some(&q))?;
+        let mut hits = self.select(cands, hints, k, spread, now.then_some(&q))?;
         if let Some(w) = hints.window {
             hits.sort_by_key(|h| !w.contains(h.memory.created_at));
         }
