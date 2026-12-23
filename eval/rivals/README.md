@@ -23,3 +23,7 @@ comparison page too.
 
 **What this is not.** Set G is ours and was written to test hippo; hippo's result on it was known before this run and is why these questions were at hand. hippo was not tuned on it. ai-memory is made to capture whole
 sessions by itself and to keep long pages; short facts one by one are hippo's ground, not its own. Its pages carry no date in a reply, so of two that disagree a reader cannot tell the later one unless both had one key.
+
+**Changed after ai-memory's replies were collected and before any was read by a model:** one reading of each reply, not three, for hippo too (its first). ai-memory's replies are some 1,800 tokens
+long, and three readings would have cost about $16. In the blind run the three readings of an arm differed by at most 3 right answers of 320. Known by then: in how many replies the expected memory is (308 and 238 of 320
+as shipped, 303 and 241 with the reranker; hippo 315 and 281).
