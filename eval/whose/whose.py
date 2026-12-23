@@ -1,6 +1,6 @@
 """Does the reader take somebody else's fact as the user's? Changes to recall's description and replies, on used-up data.
 
-    whose.py read   choose|confirm --data DIR --work DIR [--arms now,about,...] [--max-usd 7.9]
+    whose.py read   choose|confirm|folder --data DIR --work DIR [--arms now,about,...] [--max-usd 7.9]
     whose.py report choose|confirm --work DIR
 
 DIR holds, for each set and store, X1.json (the set) and X1.out.json (the server's replies, eval/encoders3/held.py run). README.md has the rule.
@@ -25,12 +25,14 @@ ABOUT = " A fact about another project, person or product, however close, doesn'
 CHECK = ("Before you answer, check that the memory is about the very thing asked. If none is, say it isn't stored rather than guess; "
          "you may add what is close, as what it is.")
 LINE = "\n(check who or what each is about)"
-STAGES = {"choose": ("BDF", 3, (240, 1), (0, 0), (0, 0)), "confirm": ("ACE", 6, (400, 2), (100, 2), (150, 1))}
+STAGES = {"choose": ("BDF", 3, (240, 1), (0, 0), (0, 0)), "confirm": ("ACE", 6, (400, 2), (100, 2), (150, 1)), "folder": ("ACE", 6, (400, 2), (100, 2), (150, 1))}
 
 
 def shown(arm, tool, reply, ns):
     """The description and the reply as the reader of `arm` gets them."""
     assert OWN in tool and tool.endswith(LAST)
+    if arm == "about+folder":
+        arm, ns = "about+name", "backend"
     name = f' This project is "{ns}".' if arm == "about+name" and ns != "default" else ""
     if arm in ("about", "about+name"):
         tool = tool.replace(OWN, OWN + name + ABOUT)
@@ -76,6 +78,8 @@ def questions(a):
     second = [x for x in pool if x["names"] == "another name"][: ans[0] // 2]
     pick = second + [x for x in pool if x["names"] != "another name"][: ans[0] - len(second)]
     pick += [x for x in pool if x not in pick][: ans[0] - len(pick)]
+    if a.stage == "folder":  # those of the confirming sample that name the project
+        return [x for x in pick if x["names"] == "this project"]
     return un + pick + [{**x, "reps": off[1]} for x in r.sample(offs, off[0])] + r.sample(smalls, small[0])
 
 

@@ -66,3 +66,7 @@ By the rule `about+name` goes on. The last line of the reply does next to nothin
 
 **Added before anything of the confirming sets was read:** `check` is within two readings of it, needs no project name and lost nothing, and there is money for it. It is read there too, as
 second: it counts only if `about+name` fails, and then point 1 asks p < 0.025.
+
+**Also added before the confirming answers were labelled**, stricter: hippo's namespace is the *folder* of the repository, which need not be the project's name. In these sets it
+always is. So `about+name` is read once more with "backend" for the name, on the questions of the confirming sample whose expected memory names the project (2 readings). It must not answer more than 3 points
+fewer of them right than `now`, or it is not worth building as it is.
