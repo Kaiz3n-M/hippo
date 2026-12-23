@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **"Superseded by" only for the same project or person.** "Flintdock moved
+  from MQTT to CoAP" used to mark another project's "sensors … land on an MQTT
+  broker" as superseded, and could go before it in the reply. Hippo now reads
+  whose fact each memory is, by the names in it and its namespace, and in doubt
+  leaves the mark out. On 178 pairs we wrote after the code was frozen: wrong
+  marks or moves between different owners 1 of 108, before 94; true changes
+  marked 59 of 70, before 63. A project whose repository has another name can
+  lose some marks ([results](eval/marks/README.md)).
 - **Safe beside another tool called `hippo`** (the npm package hippo-memory
   installs the same command; see
   [docs/agents.md](docs/agents.md#beside-another-tool-called-hippo)).

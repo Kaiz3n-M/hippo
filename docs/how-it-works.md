@@ -81,7 +81,16 @@ A memory is **older** than a change when it holds every word of the old
 value and none of the new one, shares a word of the subject with it (or both
 values are tools of one kind, npm and pnpm), and was not saved on a later
 day; or when it speaks only of the past and shares two words with the
-change. Then:
+change besides a name. Both must also have **one owner** (`src/owner.rs`):
+"Flintdock moved from MQTT to CoAP" says nothing about the sensors of
+another project that use MQTT. The owner is the project, person or product a
+memory names where an owner stands ("Flintdock's CI", "Flintdock moved …",
+"… for Flintdock", "User's sister"). A name on one side only counts as the
+same owner when it is the name of the other's namespace; memories that name
+nobody must be in one namespace, or both be about the user. When in doubt
+there is no mark: a missing one still leaves both memories and their dates,
+a false one tells the reader to distrust a right answer
+([measured](../eval/marks/README.md)). Then:
 
 - **Order.** The change goes before the older memory, brought in from the
   reranked candidates if the reply lacked it (the prompt hook's three
@@ -112,7 +121,8 @@ when
 - the older one states no change, the later one none away from a value and
   no past ("owner was Ravi until he moved"), both are notes, and no word
   only the older one says is in the question ("where does the API
-  deploy?" keeps "The API deploys to Fly.io" first).
+  deploy?" keeps "The API deploys to Fly.io" first);
+- both have one owner, as above.
 
 It must already be in the reply, within `k`; it moves, and every memory
 keeps its score, so the reply shows exactly the memories it did, in
