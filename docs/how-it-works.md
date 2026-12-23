@@ -1743,6 +1743,19 @@ others 1 or 2), but they also score some off-topic questions above
 unrelated notes, so the threshold that keeps the silence takes back about
 as many answers as they add.
 
+Measured after 0.12.0, offline, with the rule written first
+([`eval/fusion`](../eval/fusion/README.md)):
+- **A small sentence encoder's similarity in the score and in the decision to
+  stay silent** (ten encoders of 22M to 33M parameters, among them
+  all-MiniLM-L6-v2, bge-small, e5-small, gte-small, arctic-embed and
+  `mdbr-leaf-mt`). Added to the score, at most 5 more answers of 323 on the
+  development sets. As a second way in when the reranker's threshold silences
+  a question, `mdbr-leaf-mt` answered 10 more there with no silence lost, but
+  the same setting answered 38 more of 902 questions asked of a store that
+  belongs to someone else (silent on 643 instead of 681). Tuned to keep that
+  silence too, 5 more answers, 1 to 4 cross-validated. It would add 90 MB to
+  the download. LoCoMo stays the same.
+
 Measured while building [model mode](#model-mode-opt-in), on the 50-question
 LongMemEval_S QA pilot (see [benchmarks](benchmarks.md#model-mode)):
 - **A model-written answer in `recall`'s reply** (a short answer citing the
@@ -1983,7 +1996,8 @@ average 10 to 20); the shipped scorer measures 37 ms there.
 - **Not tried:** rerankers several times larger (ModernBERT-based
   `gte-reranker-modernbert-base` and `granite-embedding-reranker-english-r2`,
   600 MB; `bge-reranker-base`, 1.1 GB), and a small transformer bi-encoder as
-  a second stage, for the same reason as the larger static embeddings.
+  a second stage, for the same reason as the larger static embeddings
+  (`bge-reranker-base` and the bi-encoder were tried later: see above).
 
 Measured with v0.1.0 (before the glossary; the shipped scorer answered 79%
 then):
