@@ -1636,6 +1636,16 @@ others 1 or 2), but they also score some off-topic questions above
 unrelated notes, so the threshold that keeps the silence takes back about
 as many answers as they add.
 
+- **MiniLM-L6 fine-tuned for short facts** (same size and speed; public data
+  and templates; [recipe and figures](../eval/reranker/README.md)): on the
+  development sets, tuned to stay silent on 58 to 60 of 82 near misses instead
+  of 50, it delivers 272 to 274 of 323 answers over three seeds instead of
+  282; the shipped model at that silence delivers 239. At today's silence it
+  delivers no more in replies as short as today's. Its rule, written before
+  training, asked for 288 and 58. A variant that also learns from mxbai's
+  scores gives about 5 more right memories among the best three at the same
+  silence. Not run on held-out sets.
+
 Measured while building [model mode](#model-mode-opt-in), on the 50-question
 LongMemEval_S QA pilot (see [benchmarks](benchmarks.md#model-mode)):
 - **A model-written answer in `recall`'s reply** (a short answer citing the
