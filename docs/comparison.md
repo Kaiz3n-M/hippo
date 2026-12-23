@@ -21,7 +21,10 @@ as hippo on both of our sets (better at 5 and 10 on the held-out one, worse
 at 1), and which answers more of those questions, because hippo's threshold
 also silences some answerable ones. On two blind sets a model answered 61% and
 63% of the questions right after hippo's reply and 98% after
-mcp-memory-service's ([below](#what-a-model-answers-after-the-reply)). Its default reply was the shortest, and with it hippo's QA accuracy
+mcp-memory-service's; with the sentence encoder and the closest memories that
+`recall` now adds, 90% against 92% on a new one, and 69% against 72% in a larger store
+([below](#what-a-model-answers-after-the-reply)). By default `recall` is therefore no longer
+silent; the silence measured here is that of the threshold, which the prompt hook uses. Its default reply was the shortest, and with it hippo's QA accuracy
 (62%) only tied mcp-memory-service's default five results; the fuller
 default reply since then scores 86 to 88% on the same questions.
 
@@ -209,6 +212,28 @@ unrelated ones more), and it does not ship either. Answered right: hippo 0.12.0
 key given to it as a tag. A reader used what it was given equally well from
 each; hippo's search puts the right memory among the first few less often.
 
+**The third attempt is the one in hippo now** ([`eval/recall3`](../eval/recall3/README.md)):
+a small sentence encoder orders the closest memories, and `recall` adds them after
+what matches. A fourth blind set (23 December 2026; 320 answerable questions, 200
+not), same method:
+
+| store | | hippo 0.12.0 | hippo with the encoder | mcp-memory-service |
+|---|---|---:|---:|---:|
+| 80 memories | right | 50.5% | 89.9% | **92.1%** |
+| | wrong | 10.5% | 1.6% | **1.5%** |
+| | tokens per reply | **94** | 311 | 709 |
+| with 1,000 unrelated memories | right | 49.7% | 69.2% | **72.1%** |
+| | wrong | 10.3% | 4.1% | **3.9%** |
+| | tokens per reply | **226** | 367 | 695 |
+
+It is still behind, by 2.2 points (95% range 5.1 behind to 0.6 ahead) and 2.9 (7.2
+behind to 1.3 ahead). On the 40 questions about the user, not the project, the gap is
+wider: 83% against 93%, and 69% against 75%. One limit written beforehand was missed:
+350 tokens a reply, where the larger store took 367. And `recall` no longer says
+`no memory`: it returned something for all 520 questions, like mcp-memory-service;
+0.12.0 said `no memory` to 41 of the 50 off-topic ones in the small store. The prompt
+hook still adds nothing there.
+
 ## Long chat history: LoCoMo and LongMemEval
 
 **LoCoMo** (10 long two-person chats, every turn a memory, 1,536 answerable
@@ -369,8 +394,9 @@ key for anything measured here.
 
 ## Where hippo loses
 
-- **What a model answers, against mcp-memory-service.** 35 to 38 points fewer
-  right answers on short facts, 15 in a store of 1,160, and more wrong ones.
+- **What a model answers, against mcp-memory-service.** 2 to 3 points fewer
+  right answers on the newest blind set, within what chance could explain, and
+  6 to 10 fewer on questions about the user. 0.12.0 was 15 to 38 behind on two earlier sets.
   See [what a model answers](#what-a-model-answers-after-the-reply).
 - **Short facts, against mcp-memory-service.** Same ranking quality on ours,
   better on the held-out set (any@5 0.874 against 0.837), and more questions

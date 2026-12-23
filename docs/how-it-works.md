@@ -9,7 +9,7 @@ recall(query)                   ▼
   1. candidates:  BM25 (stemmed, idf)  ∪  sentence-embedding cosine
   2. first stage: cosine + β·word-alignment + γ·weakest-word-match
   3. rerank:      cross-encoder on the top 20 (question + memory read together)
-  4. abstain:     best score below the threshold → "no memory"; also when
+  4. abstain:     best score below the threshold → no match; also when
                   the question asks for an attribute ("who is Miso's vet?")
                   that the best match neither names nor holds a value of,
                   or that it holds for another qualifier ("the payments
@@ -41,7 +41,9 @@ CPU, inside the hippo process.
 - **The reranker** reorders the top candidates and decides abstention. See
   [below](#the-reranker).
 - **Abstention.** If the best reranked score is below the threshold (-5.6 by
-  default), recall says `no memory`. The threshold was tuned on the dev half of
+  default), nothing matches: a hook adds nothing, and `recall`, called by an
+  agent, returns only the closest memories (`no memory` with
+  `HIPPO_STRICT=1`). The threshold was tuned on the dev half of
   our dataset; the [trade-off table](benchmarks.md#the-threshold-is-a-trade-off)
   shows what moving it does. When the first stage can't possibly clear the
   threshold, the reranker is skipped altogether, which keeps unrelated prompts

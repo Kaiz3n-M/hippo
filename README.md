@@ -41,10 +41,10 @@ agent  → recall("where do I live these days?")
 hippo  ← #200 [user.city] User moved from London to Berlin in September; lives in Kreuzberg now. (2026-12-18)
 ```
 
-When nothing stored answers the question, hippo says `no memory`, and the
-model answers without it. In Claude Code, Codex and Gemini CLI this happens on
-every prompt through hooks, without anyone calling a tool. Claude's reply below
-is from a real run in which hippo carried a preference between two sessions:
+In Claude Code, Codex and Gemini CLI, hooks do this on every prompt without
+anyone calling a tool, and add nothing when no memory clears the threshold. When
+the agent itself calls `recall`, it also gets the closest memories, and is told
+that they may not answer. Claude's reply below is from a real run in which hippo carried a preference between two sessions:
 
 <p align="center">
   <img src="assets/demo.svg" width="860" alt="Session 1: the user says they prefer pnpm over npm and hippo saves it without an LLM call. Session 2, the next day: asked which package manager to use for lodash, hippo recalls the preference and Claude answers pnpm. An unrelated question about Australia gets nothing added.">
@@ -84,20 +84,25 @@ over npm"*, and in a later session ask it to add a dependency.
   makes no LLM calls and sends nothing anywhere; the only network access is the
   one-time model download from Hugging Face. No telemetry. (Opt-in
   [model mode](#modes) sends recall questions to a model you choose.)
-- **Quiet when it has nothing.** Unrelated questions get `no memory` rather
-  than the nearest match: on the held-out half of our dataset it stays silent
-  on 93% of off-topic questions, and on 51% of questions *on* a stored
-  topic whose answer isn't stored (those are harder; see
-  [Known limits](#known-limits)).
+- **Quiet unless asked.** The prompt hook adds only what clears a threshold:
+  on the held-out half of our dataset that is nothing for 93% of off-topic
+  questions, and for 51% of questions *on* a stored topic whose answer isn't
+  stored (those are harder; see [Known limits](#known-limits)). `recall`, which
+  the agent calls on purpose, returns the closest memories even when none
+  matches; `HIPPO_STRICT=1` makes it say `no memory` instead.
 - **Automatic.** With hooks, relevant memories are added to the prompt and
   plain statements of preference are kept, with no tool call and no LLM.
-- **Cheap.** A reply is about 30 tokens for short facts and about 170 to 210
-  for long chat history, and recall takes about 35 ms on short facts.
+- **Cheap.** What matches is about 30 tokens for short facts and about 170 to
+  210 for long chat history. With the closest memories added, a `recall` reply
+  averaged 311 tokens in a small store and 367 in one with 1,000 more
+  memories ([measured](eval/recall3/README.md)). Recall takes about 35 ms on
+  short facts.
 
 Most memory layers call an LLM on every turn to pull out facts, or a hosted
-embedding API on every read and write. hippo instead uses two small local
-models that score text and never generate any: a static embedding model and a
-22M-parameter classifier that reranks candidates.
+embedding API on every read and write. hippo instead uses three small
+local models that score text and never generate any: a static embedding model,
+a 22M-parameter classifier that reranks candidates, and a sentence encoder that
+orders the closest memories.
 
 ## How it works in practice
 
@@ -141,7 +146,7 @@ models that score text and never generate any: a static embedding model and a
 | tool | what it does |
 |---|---|
 | `remember(text, key?, scope?, shared?, cues?, …)` | store a fact in this project, or with `scope: "global"` in your personal memory; `shared: true` also shares it with the team |
-| `recall(query, k?, budget?, …)` | the relevant memories from this project and your personal memory, or `no memory` |
+| `recall(query, k?, budget?, …)` | the memories from this project and your personal memory that match, then the closest others |
 | `forget(id \| key)` | delete a memory, or a key with its history |
 | `list(limit?, key_prefix?)` | most recent memories |
 
@@ -322,6 +327,10 @@ and judge ([docs/comparison.md](docs/comparison.md), reproducible from
 | claude-mem 17.13.0 | 76% / 0% | 0.556 | 88% |
 | ai-memory 3.7.8 | 83% / 0% | 0.514 | not run |
 | ai-memory 3.7.8, optional reranker on | **90%** / 0% | 0.589 | not run |
+
+The silence column is for what clears hippo's threshold (the prompt hook, or
+`recall` with `HIPPO_STRICT=1`). By default `recall` now adds the closest
+memories, so it is not silent either.
 
 hippo loses on short facts to mcp-memory-service and to ai-memory with its
 reranker on, which answer more of them (they never stay silent); see
