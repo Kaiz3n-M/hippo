@@ -6,6 +6,12 @@ among the nearest less often. The [encoder study](../encoder/README.md) said
 what should help. This is that, built into hippo, measured on what is left of
 the used-up sets, and then once on a new blind set.
 
+**Result: it does not ship.** On the blind set it is level with mcp-memory-service
+in both stores, for half its tokens, and far ahead of 0.12.0, but
+[one point of its rule failed](#the-blind-result-2026-12-23): replies average 367
+tokens in the large store, and 350 was the limit. The code was in commit
+004c421 and is taken out again.
+
 ## What changed since the second attempt
 
 - **The order of the close memories** comes from `gte-small`, a 12-layer
@@ -192,3 +198,86 @@ reported as numbers.
 The unrelated memories are somewhat more anecdotal than the set's. Some
 wrong-store questions are easy. English, short facts, one model as
 reader, the question itself as the query, stores of about 80 and 1,080 memories.
+
+## The blind result, 2026-12-23
+
+**It does not ship: in the large store a reply has 367 tokens on average, and the
+rule allows 350.** Every other point holds, in both stores.
+
+`setD.json`, `fillD.jsonl`: both files had the hashes above; the build is the one
+from commit 004c421. Three readings of 520 questions, three arms, two stores.
+Percent of the questions; tokens per reply over the questions of the row.
+
+| store | questions | arm | right | don't know | wrong | tokens |
+|---|---|---|---:|---:|---:|---:|
+| **alone** | answerable (320) | 0.12.0 | 50.5 | 39.0 | 10.5 | 107 |
+| | | this build | 89.9 | 8.5 | 1.6 | 311 |
+| | | mcp-memory-service | 92.1 | 6.5 | 1.5 | 712 |
+| | – in the memory's words (120) | the same three | 99.7 / 98.6 / 99.4 | | 0.3 / 0.0 / 0.0 | |
+| | – reworded (200) | the same three | 21.0 / 84.7 / 87.7 | | 16.7 / 2.5 / 2.3 | |
+| | near miss (80) | the same three | | | 0.0 / 1.2 / 1.2 | |
+| | off-topic (50) | the same three | | | 2.0 / 0.0 / 0.0 | |
+| | wrong store (70) | the same three | | | 1.4 / 1.4 / 1.9 | |
+| **with 1,000** | answerable (320) | 0.12.0 | 49.7 | 40.0 | 10.3 | 240 |
+| | | this build | 69.2 | 26.8 | 4.1 | 376 |
+| | | mcp-memory-service | 72.1 | 24.1 | 3.9 | 706 |
+| | – in the memory's words (120) | the same three | 98.1 / 97.8 / 98.1 | | 0.3 / 0.3 / 0.0 | |
+| | – reworded (200) | the same three | 20.7 / 52.0 / 56.5 | | 16.3 / 6.3 / 6.2 | |
+| | near miss (80) | the same three | | | 0.8 / 0.8 / 0.4 | |
+| | off-topic (50) | the same three | | | 2.7 / 0.0 / 0.7 | |
+| | wrong store (70) | the same three | | | 11.4 / 6.2 / 10.0 | |
+
+The expected memory is in 163, 290 and 298 of 320 replies alone, and in 161, 226
+and 235 with 1,000 more; nearly all of them are used (98 to 99%).
+
+**The rule, point by point:**
+
+| | alone | with 1,000 | holds |
+|---|---|---|---|
+| 1. right, against 0.12.0 | +39.4 (95% +34.8 to +44.0), p < 0.001 | +19.5 (+15.3 to +23.8), p < 0.001 | yes |
+| 2. right, against mcp-memory-service | -2.2 (-5.1 to +0.6), p = 0.16 | -2.9 (-7.2 to +1.3), p = 0.19 | yes |
+| 3. wrong, answerable, against 0.12.0 / mcp-m-s | -9.0 / +0.1 | -6.2 / +0.2 | yes |
+| – unanswerable, pooled | 0.0 / -0.2 | -2.5 / -1.3 | yes |
+| 4. tokens on average (0.12.0, mcp-m-s) | 311 (94, 709) | **367** (226, 695) | **no, large** |
+| – over 500 where the matches alone are not | 0 | 0 | yes |
+| 5. recall, median and 95th percentile, against main | | 113.3 → 118.5, 240.4 → 248.8 ms | yes |
+| – saving, median | | 0.7 → 0.7 ms | yes |
+| 6. download | | 67.5 MB more | yes |
+| 7. hooks and brief | | 143 of 143 the same bytes | yes |
+| – replies that answered on main | 271 of 271 start the same | 362 of 363, see below | yes |
+
+By the words fixed above it is **level with mcp-memory-service in both stores**
+(not ahead in either), for about half its tokens, and far ahead of 0.12.0.
+
+- **Why the tokens.** On main the matches alone take 226 tokens a reply here, against
+  184 on set C; where something matches they are 323 on average, and the
+  close memories add 60. The development data gave 333, and I took that for enough.
+- **What it would have taken**, worked out afterwards on this set, which is thereby
+  used up: 300 tokens when nothing matches (350 now) and at least 40 beside
+  a match (60 now) give 281 and 343 tokens, and hold 288 and 223 instead of 290
+  and 226. Not read by a model, and chosen knowing the answer: it needs a new
+  blind set, or a decision of the owner's that this one does not make.
+- **The 40 personal questions,** right: 0.12.0 52.5%, this build 83.3%,
+  mcp-memory-service 93.3% alone; 48.3%, 69.2% and 75.0% with 1,000. In the
+  reply: 21, 35 and 38; 21, 30 and 31. Wrong: none by this build. The 280 others: 50.2,
+  90.8 and 91.9%; 49.9, 69.2 and 71.7%.
+- **Personal memories beside a project's questions** (of the 480 that no personal
+  one answers): 126 replies show at least one, 95 do on 0.12.0 already, and 433 with
+  mcp-memory-service, which cannot tell them apart; with 1,000: 94, 82 and 160.
+- **The one reply that starts differently:** main's own order of ten equal matches to
+  "What's the difference between RAID 5 and RAID 6?" depends on the second in which
+  each memory was saved, and the two stores were filled at different speed. On copies
+  of one store, with 12 patterns of saving times, both builds start the same.
+
+**Labels.** Haiku judged what the plain rule did not settle, Sonnet the 256
+questions that were doubtful or drawn as a check. On those the two agree on
+96.0% of the answers (kappa 0.92). I, a model too, labelled the 281 split answers without arm or
+store in view: 201 as Sonnet, 60 as Haiku, 20 as neither; of 40 agreed ones 39 were
+confirmed. With either judge alone points 1 to 3 hold just the same (against
+mcp-memory-service -1.6 and -2.4 with Haiku, -1.9 and -2.9 with Sonnet).
+
+**What did not go to plan.** For some minutes of the timing I ran a few
+other recalls on the same machine, against the rule's "nothing else of mine"; the builds took
+turns, so both met it, and the owner's own programs ran throughout. An old
+database of 1,230 memories was filled in 25 s; meanwhile a recall took 186 ms in
+the median and a prompt hook 192 (107 before).
