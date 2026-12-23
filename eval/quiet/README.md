@@ -49,7 +49,8 @@ replies were the ones the table's replay predicts, byte for byte.
 plain, 200 reworded, 80 near miss, 70 wrong store, 90 off-topic). I know that shape because I
 ordered it. Run once, as in [`eval/recall3`](../recall3/README.md): alone and with 1,000 of the
 unrelated memories, three readings, blind labels. Arms: the build without the floor (branch
-`next-0.14`), this one, mcp-memory-service 13.6.0.
+`next-0.14`) and this one. (Changed before the set was opened: mcp-memory-service was to be a
+third arm, but no point of the rule uses it, so this run says nothing about it.)
 
 It ships only if all of this holds, in both stores, against the build without the floor:
 
