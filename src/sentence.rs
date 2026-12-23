@@ -4,6 +4,13 @@
 //! mean over its tokens; it runs on the reranker's encoder (`rerank`). It
 //! never decides what matches, and hooks don't load it.
 //!
+//! With the files of `SET` in the models folder, two more encoders have a say,
+//! `mdbr-leaf-mt` and `all-mpnet-base-v2`: the order is then that of the mean of the
+//! three cosines (`mean`), which puts more of what was asked for into large
+//! stores' replies (eval/encoders3). All three then keep one byte per weight, in the
+//! mapped files. The two further ones' vectors are stored as one
+//! (`enc2`, `enc2_model`); until every memory in scope has it, `gte-small` orders alone.
+//!
 //! Each memory's vector is in its row (`enc`, one byte per number), with a tag
 //! for the model and the form of the text (`enc_model`). It is made in the
 //! background right after the server saves a memory, and for those saved by a
@@ -15,15 +22,17 @@
 
 use crate::embed::{self, Pin};
 use crate::playbook;
-use crate::rerank::{Config, Encoder, Seqs, WordTable, clip};
+use crate::rerank::{Bytes, Config, Encoder, READS, Seqs, Size, Weight, WordTable, clip, mm};
 use crate::secrets;
 use anyhow::{Context, Result, anyhow, ensure};
 use candle_core::safetensors::MmapedSafetensors;
-use candle_core::{DType, Device};
+use candle_core::{DType, Device, Tensor};
 use candle_nn::VarBuilder;
+use rayon::prelude::*;
 use rusqlite::{Connection, params};
 use std::collections::HashMap;
 use std::path::Path;
+use std::sync::Arc;
 use tokenizers::{Tokenizer, TruncationParams};
 
 pub const DEFAULT_ENCODER: &str = "thenlper/gte-small";
@@ -45,6 +54,46 @@ const FORM: &str = "k1";
 
 /// Texts per forward pass.
 const BATCH: usize = 32;
+/// Tokens per forward pass of the encoders of `SET` (or one text), which
+/// bounds the memory it takes.
+const TOKENS: usize = 1024;
+
+/// **Where the files of `SET` can be downloaded: nowhere yet.** Once they are
+/// hosted, the address of the folder that holds them, without a slash at the
+/// end. While this is None hippo never asks for them: they are used when
+/// somebody puts them into `models/SET_DIR`, and it is `gte-small` alone
+/// otherwise.
+const SET_HOST: Option<&str> = None;
+
+/// The folder of `SET` in the models folder. Other files get another name.
+const SET_DIR: &str = "close-encoders-1";
+
+/// The files of the three encoders and their SHA-256. eval/encoders3/convert.py
+/// makes them from what the publishers ship.
+const SET: [(&str, &str); 5] = [
+    ("gte-small.safetensors", "fea1de0a0575aa2180a84cd2b4b3ea409bdd64ff6aa9c6891b82cab53c61b3b1"),
+    ("mdbr-leaf-mt.safetensors", "8ccad2bd7211af4a05a92216473c8cfb9d06c63a593a5e85c49d2a77812e1c89"),
+    ("all-mpnet-base-v2.safetensors", "43d4ba85129c3b17b882a349f7def2708dafd4158a136c82879139a0d68b9350"),
+    ("bert-tokenizer.json", "da0e79933b9ed51798a3ae27893d3c5fa4a201126cef75586296df9b4d2c62a0"),
+    ("mpnet-tokenizer.json", "b8be2c30ba5dd723a6d5ee26d013da103d5408d92ddcb23747622f9e48f1d842"),
+];
+
+/// What `mdbr-leaf-mt` reads before a question.
+const LEAF_ASKS: &str = "Represent this sentence for searching relevant passages: ";
+
+/// How much the cosines of each encoder spread over a large store: of
+/// `gte-small`, `mdbr-leaf-mt` and `all-mpnet-base-v2` (eval/ranking).
+const SPREAD: [f32; 3] = [0.0218, 0.0567, 0.0722];
+
+/// What the two further encoders weigh against `gte-small`'s 1.
+const FURTHER: [f32; 2] = [SPREAD[0] / SPREAD[1], SPREAD[0] / SPREAD[2]];
+
+/// The mean of the three cosines, each in units of its spread, in
+/// `gte-small`'s units, from its own and that of the further two's joint
+/// vectors (see `Sentences::three`).
+pub fn mean(own: f32, further: f32) -> f32 {
+    (own + (FURTHER[0] + FURTHER[1]) * further) / 3.0
+}
 
 /// What makes sentence vectors (`Sentences`; tests have their own).
 pub trait Encode: Send + Sync {
@@ -52,13 +101,27 @@ pub trait Encode: Send + Sync {
     fn tag(&self) -> &str;
     /// One vector of length 1 per text.
     fn encode(&self, texts: &[&str]) -> Result<Vec<Vec<f32>>>;
+    /// The vector of a question, where a model reads those differently.
+    fn ask(&self, question: &str) -> Result<Vec<f32>> {
+        Ok(self.encode(&[question])?.pop().unwrap_or_default())
+    }
 }
 
 pub struct Sentences {
     tag: String,
+    /// The models, and what each weighs in a cosine of their joint vectors.
+    of: Vec<(One, f32)>,
+}
+
+/// One encoder: the mean over its tokens, for some times a matrix.
+struct One {
     bert: Encoder,
-    tokenizer: Tokenizer,
-    device: Device,
+    tokenizer: Arc<Tokenizer>,
+    dense: Option<Weight>,
+    /// Read before a question.
+    asks: &'static str,
+    /// Tokens per forward pass.
+    tokens: usize,
 }
 
 impl Sentences {
@@ -74,11 +137,7 @@ impl Sentences {
             "sentence encoder: unsupported activation {}",
             config.hidden_act
         );
-        let mut tokenizer = Tokenizer::from_file(dir.join("tokenizer.json")).map_err(|e| anyhow!("{e}"))?;
-        tokenizer.with_padding(None);
-        tokenizer
-            .with_truncation(Some(TruncationParams { max_length: 128, ..Default::default() }))
-            .map_err(|e| anyhow!("{e}"))?;
+        let tokenizer = tokenizer(&dir.join("tokenizer.json"))?;
         let file = dir.join("model.safetensors");
         // SAFETY: the file is only read, and is not modified while mapped.
         let (vb, st) = unsafe {
@@ -88,13 +147,159 @@ impl Sentences {
             )
         };
         let word = WordTable {
-            st,
+            st: Arc::new(st),
             name: "embeddings.word_embeddings.weight".into(),
             vocab: config.vocab_size,
             hidden: config.hidden_size,
         };
         let bert = Encoder::load(vb, &config, word)?;
-        Ok(Self { tag: format!("{repo_or_path}+{FORM}"), bert, tokenizer, device })
+        let one = One { bert, tokenizer, dense: None, asks: "", tokens: usize::MAX };
+        Ok(Self { tag: format!("{repo_or_path}+{FORM}"), of: vec![(one, 1.0)] })
+    }
+
+    /// The encoders of `SET`: `gte-small`, whose vectors are kept as those of
+    /// `load` are (rounding its weights hardly turns them), and the further
+    /// two as one model. None when the files are not there and hippo knows no
+    /// place to get them.
+    pub fn three(cache: &Path) -> Result<Option<(Self, Self)>> {
+        match embed::fetch_set(&cache.join(SET_DIR), &SET, SET_HOST)? {
+            Some(dir) => Ok(Some(Self::three_from(&dir)?)),
+            None => Ok(None),
+        }
+    }
+
+    /// Whether the files of the encoder `id` are there: those of `SET` do for
+    /// the default one.
+    pub fn on_disk(id: &str, cache: &Path) -> bool {
+        let set = id == DEFAULT_ENCODER && SET.iter().all(|f| cache.join(SET_DIR).join(f.0).is_file());
+        set || embed::is_available(id, cache)
+    }
+
+    /// Whether `three` would download first while `load` has what it needs.
+    pub fn three_to_come(id: &str, cache: &Path) -> bool {
+        let there = SET.iter().all(|f| cache.join(SET_DIR).join(f.0).is_file());
+        SET_HOST.is_some() && id == DEFAULT_ENCODER && !there && embed::is_available(id, cache)
+    }
+
+    /// Download what the server will want.
+    pub fn fetch(id: &str, cache: &Path) -> Result<()> {
+        if id == DEFAULT_ENCODER {
+            match embed::fetch_set(&cache.join(SET_DIR), &SET, SET_HOST) {
+                Ok(Some(_)) => return Ok(()),
+                Ok(None) => {}
+                Err(e) => eprintln!("hippo: {e:#}\nhippo: going on with one sentence encoder"),
+            }
+        }
+        embed::resolve_pinned(id, cache, &PIN).map(|_| ())
+    }
+
+    fn three_from(dir: &Path) -> Result<(Self, Self)> {
+        let open = |name: &str| -> Result<Arc<MmapedSafetensors>> {
+            // SAFETY: the file is only read, and is not modified while mapped.
+            Ok(Arc::new(unsafe { MmapedSafetensors::new(dir.join(name))? }))
+        };
+        let (gte, leaf, mpnet) = (
+            open("gte-small.safetensors")?,
+            open("mdbr-leaf-mt.safetensors")?,
+            open("all-mpnet-base-v2.safetensors")?,
+        );
+        let words = tokenizer(&dir.join("bert-tokenizer.json"))?;
+        let bert = |layers| Size { vocab: 30522, hidden: 384, layers, heads: 12, eps: 1e-12, mpnet: false };
+        let large = Size { vocab: 30527, hidden: 768, layers: 12, heads: 12, eps: 1e-5, mpnet: true };
+        let one = |st: &Arc<MmapedSafetensors>, shape: &Size, tokenizer: &Arc<Tokenizer>| -> Result<One> {
+            let bert = Encoder::load_bytes(st, shape)?;
+            Ok(One { bert, tokenizer: tokenizer.clone(), dense: None, asks: "", tokens: TOKENS })
+        };
+        let gte = one(&gte, &bert(12), &words)?;
+        let dense = Bytes::load(&leaf, &["dense.linear.weight".into()], 1024, 384)?;
+        let leaf =
+            One { dense: Some(Weight::Bytes(dense)), asks: LEAF_ASKS, ..one(&leaf, &bert(6), &words)? };
+        let mpnet = one(&mpnet, &large, &tokenizer(&dir.join("mpnet-tokenizer.json"))?)?;
+        Ok((
+            Self { tag: format!("{DEFAULT_ENCODER}+{FORM}"), of: vec![(gte, 1.0)] },
+            Self { tag: format!("{SET_DIR}+{FORM}"), of: vec![(leaf, FURTHER[0]), (mpnet, FURTHER[1])] },
+        ))
+    }
+
+    /// The models' vectors of each text, one after the other. Each has the
+    /// root of its weight as its length, so that the product of two such
+    /// vectors is the weighted sum of the models' cosines; then the whole is
+    /// brought to length 1.
+    fn joint(&self, texts: &[&str], question: bool) -> Result<Vec<Vec<f32>>> {
+        let all = self.of.par_iter().map(|(m, _)| m.vectors(texts, question)).collect::<Result<Vec<_>>>()?;
+        if let [_] = self.of[..] {
+            return Ok(all.into_iter().flatten().collect());
+        }
+        let sum: f32 = self.of.iter().map(|x| x.1).sum();
+        let mut out = vec![Vec::new(); texts.len()];
+        for (vecs, (_, weight)) in all.iter().zip(&self.of) {
+            let by = (weight / sum).sqrt();
+            for (o, v) in out.iter_mut().zip(vecs) {
+                o.extend(v.iter().map(|x| x * by));
+            }
+        }
+        Ok(out)
+    }
+}
+
+fn tokenizer(file: &Path) -> Result<Arc<Tokenizer>> {
+    let mut t = Tokenizer::from_file(file).map_err(|e| anyhow!("{e}"))?;
+    t.with_padding(None);
+    t.with_truncation(Some(TruncationParams { max_length: READS, ..Default::default() }))
+        .map_err(|e| anyhow!("{e}"))?;
+    Ok(Arc::new(t))
+}
+
+impl One {
+    /// One vector of length 1 per text.
+    fn vectors(&self, texts: &[&str], question: bool) -> Result<Vec<Vec<f32>>> {
+        let mut out = Vec::with_capacity(texts.len());
+        for chunk in texts.chunks(BATCH) {
+            let asked: Vec<String>;
+            let chunk: Vec<&str> = if question && !self.asks.is_empty() {
+                asked = chunk.iter().map(|t| format!("{}{t}", self.asks)).collect();
+                asked.iter().map(|t| clip(t)).collect()
+            } else {
+                chunk.iter().map(|t| clip(t)).collect()
+            };
+            let enc = self.tokenizer.encode_batch(chunk, true).map_err(|e| anyhow!("{e}"))?;
+            let mut enc = enc.as_slice();
+            while !enc.is_empty() {
+                let mut tokens = 0;
+                let fit = enc.iter().take_while(|e| {
+                    tokens += e.len();
+                    tokens <= self.tokens
+                });
+                let (pass, rest) = enc.split_at(fit.count().max(1));
+                self.pass(pass, &mut out)?;
+                enc = rest;
+            }
+        }
+        Ok(out)
+    }
+
+    fn pass(&self, enc: &[tokenizers::Encoding], out: &mut Vec<Vec<f32>>) -> Result<()> {
+        let lens: Vec<usize> = enc.iter().map(|e| e.len()).collect();
+        let ids: Vec<u32> = enc.iter().flat_map(|e| e.get_ids().iter().copied()).collect();
+        let seqs = Seqs::new(lens, self.bert.heads, self.bert.hidden);
+        let h = self.bert.hidden;
+        let states = self.bert.forward(&ids, &vec![0; ids.len()], &seqs, false, &Device::Cpu)?;
+        let states = states.flatten_all()?.to_vec1::<f32>()?;
+        for (&n, &from) in seqs.lens.iter().zip(&seqs.starts) {
+            let mut v = vec![0f32; h];
+            for row in states[from * h..(from + n) * h].chunks_exact(h) {
+                for (a, b) in v.iter_mut().zip(row) {
+                    *a += b;
+                }
+            }
+            if let Some(w) = &self.dense {
+                v = mm(&Tensor::from_vec(v, (1, h), &Device::Cpu)?, w)?.flatten_all()?.to_vec1()?;
+            }
+            let norm = v.iter().map(|x| x * x).sum::<f32>().sqrt().max(f32::MIN_POSITIVE);
+            v.iter_mut().for_each(|x| *x /= norm);
+            out.push(v);
+        }
+        Ok(())
     }
 }
 
@@ -104,29 +309,11 @@ impl Encode for Sentences {
     }
 
     fn encode(&self, texts: &[&str]) -> Result<Vec<Vec<f32>>> {
-        let mut out = Vec::with_capacity(texts.len());
-        for chunk in texts.chunks(BATCH) {
-            let chunk: Vec<&str> = chunk.iter().map(|t| clip(t)).collect();
-            let enc = self.tokenizer.encode_batch(chunk, true).map_err(|e| anyhow!("{e}"))?;
-            let lens: Vec<usize> = enc.iter().map(|e| e.len()).collect();
-            let ids: Vec<u32> = enc.iter().flat_map(|e| e.get_ids().iter().copied()).collect();
-            let seqs = Seqs::new(lens, self.bert.heads, self.bert.hidden);
-            let h = self.bert.hidden;
-            let states = self.bert.forward(&ids, &vec![0; ids.len()], &seqs, false, &self.device)?;
-            let states = states.flatten_all()?.to_vec1::<f32>()?;
-            for (&n, &from) in seqs.lens.iter().zip(&seqs.starts) {
-                let mut v = vec![0f32; h];
-                for row in states[from * h..(from + n) * h].chunks_exact(h) {
-                    for (a, b) in v.iter_mut().zip(row) {
-                        *a += b;
-                    }
-                }
-                let norm = v.iter().map(|x| x * x).sum::<f32>().sqrt().max(f32::MIN_POSITIVE);
-                v.iter_mut().for_each(|x| *x /= norm);
-                out.push(v);
-            }
-        }
-        Ok(out)
+        self.joint(texts, false)
+    }
+
+    fn ask(&self, question: &str) -> Result<Vec<f32>> {
+        Ok(self.joint(&[question], true)?.pop().unwrap_or_default())
     }
 }
 
@@ -162,15 +349,47 @@ WHEN OLD.enc IS NOT NULL
 END;
 ";
 
+/// Where a model's vectors are kept: the columns of the vector and of its tag.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Place {
+    /// `gte-small`'s, or that of whatever encoder is set.
+    Own,
+    /// The two further encoders'.
+    Further,
+}
+
+impl Place {
+    fn columns(self) -> (&'static str, &'static str) {
+        match self {
+            Self::Own => ("enc", "enc_model"),
+            Self::Further => ("enc2", "enc2_model"),
+        }
+    }
+}
+
+/// `SCHEMA` for the further encoders' vectors: columns of their own, which an
+/// older hippo leaves alone, and keeps in line by the trigger.
+pub const FURTHER_SCHEMA: &str = "
+ALTER TABLE memories ADD COLUMN enc2 BLOB;
+ALTER TABLE memories ADD COLUMN enc2_model TEXT;
+CREATE TRIGGER IF NOT EXISTS memories_enc2_update
+AFTER UPDATE OF text, key, tags ON memories
+WHEN OLD.enc2 IS NOT NULL
+    AND (NEW.text IS NOT OLD.text OR NEW.key IS NOT OLD.key OR NEW.tags IS NOT OLD.tags) BEGIN
+    UPDATE memories SET enc2 = NULL, enc2_model = NULL WHERE id = NEW.id;
+END;
+";
+
 /// A memory without a vector: id, text, key, tags as stored.
 pub type Bare = (i64, String, Option<String>, String);
 
 /// Up to `n` live notes with an id below `before` that have no vector of
 /// `tag`, newest first (playbooks are not among the close ones).
-fn bare(c: &Connection, tag: &str, before: i64, n: usize) -> Result<Vec<Bare>> {
+fn bare(c: &Connection, place: Place, tag: &str, before: i64, n: usize) -> Result<Vec<Bare>> {
+    let (_, model) = place.columns();
     let mut s = c.prepare_cached(&format!(
         "SELECT id, text, key, tags FROM memories
-         WHERE id < ?1 AND superseded_by IS NULL AND enc_model IS NOT ?2 AND NOT {}
+         WHERE id < ?1 AND superseded_by IS NULL AND {model} IS NOT ?2 AND NOT {}
          ORDER BY id DESC LIMIT ?3",
         playbook::SQL
     ))?;
@@ -181,7 +400,7 @@ fn bare(c: &Connection, tag: &str, before: i64, n: usize) -> Result<Vec<Bare>> {
 
 /// Encode `rows` and store their vectors, each only if its row still says
 /// what was encoded: it may have been edited, masked or forgotten meanwhile.
-pub fn store(c: &Connection, model: &dyn Encode, rows: &[Bare]) -> Result<()> {
+pub fn store(c: &Connection, place: Place, model: &dyn Encode, rows: &[Bare]) -> Result<()> {
     if rows.is_empty() {
         return Ok(());
     }
@@ -196,10 +415,11 @@ pub fn store(c: &Connection, model: &dyn Encode, rows: &[Bare]) -> Result<()> {
     let kind = rusqlite::TransactionBehavior::Immediate;
     let tx = c.is_autocommit().then(|| rusqlite::Transaction::new_unchecked(c, kind)).transpose()?;
     {
-        let mut s = c.prepare_cached(
-            "UPDATE memories SET enc = ?1, enc_model = ?2
-             WHERE id = ?3 AND text = ?4 AND key IS ?5 AND tags = ?6",
-        )?;
+        let (vector, tag) = place.columns();
+        let mut s = c.prepare_cached(&format!(
+            "UPDATE memories SET {vector} = ?1, {tag} = ?2
+             WHERE id = ?3 AND text = ?4 AND key IS ?5 AND tags = ?6"
+        ))?;
         for ((id, text, key, tags), v) in rows.iter().zip(vecs) {
             s.execute(params![to_bytes(&v), model.tag(), id, text, key, tags])?;
         }
@@ -212,7 +432,7 @@ pub fn store(c: &Connection, model: &dyn Encode, rows: &[Bare]) -> Result<()> {
 /// connection of its own: a batch is encoded with no lock held, written in a
 /// moment, and followed by a rest as long as it took, so that hooks, recalls
 /// and whatever else runs here get their turn. Returns how many it did.
-pub fn fill(db: &Path, model: &dyn Encode) -> Result<usize> {
+pub fn fill(db: &Path, place: Place, model: &dyn Encode) -> Result<usize> {
     const AT_ONCE: usize = 16;
     let c = Connection::open(db)?;
     c.busy_timeout(std::time::Duration::from_secs(5))?;
@@ -220,10 +440,10 @@ pub fn fill(db: &Path, model: &dyn Encode) -> Result<usize> {
     let (mut before, mut n) = (i64::MAX, 0);
     loop {
         let t = std::time::Instant::now();
-        let rows = bare(&c, model.tag(), before, AT_ONCE)?;
+        let rows = bare(&c, place, model.tag(), before, AT_ONCE)?;
         let Some(last) = rows.last() else { return Ok(n) };
         before = last.0;
-        store(&c, model, &rows)?;
+        store(&c, place, model, &rows)?;
         n += rows.len();
         std::thread::sleep(t.elapsed());
     }
@@ -248,12 +468,21 @@ impl Vectors {
 
     /// Read what is stored for `ids` (id, rev) of `ns`. One without a vector
     /// of `tag` stays out.
-    pub fn read(&mut self, c: &Connection, ns: &str, tag: &str, ids: &[(i64, i64)]) -> Result<()> {
+    pub fn read(
+        &mut self,
+        c: &Connection,
+        place: Place,
+        ns: &str,
+        tag: &str,
+        ids: &[(i64, i64)],
+    ) -> Result<()> {
+        let (vector, model) = place.columns();
         if ids.len() > 64 {
             let want: HashMap<i64, i64> = ids.iter().copied().collect();
-            let mut s = c.prepare_cached(
-                "SELECT id, enc FROM memories WHERE namespace = ?1 AND superseded_by IS NULL AND enc_model = ?2",
-            )?;
+            let mut s = c.prepare_cached(&format!(
+                "SELECT id, {vector} FROM memories
+                 WHERE namespace = ?1 AND superseded_by IS NULL AND {model} = ?2"
+            ))?;
             let mut rows = s.query(params![ns, tag])?;
             while let Some(r) = rows.next()? {
                 if let Some(rev) = want.get(&r.get(0)?) {
@@ -262,7 +491,8 @@ impl Vectors {
             }
             return Ok(());
         }
-        let mut s = c.prepare_cached("SELECT enc FROM memories WHERE id = ?1 AND enc_model = ?2")?;
+        let mut s =
+            c.prepare_cached(&format!("SELECT {vector} FROM memories WHERE id = ?1 AND {model} = ?2"))?;
         for &(id, rev) in ids {
             let mut rows = s.query(params![id, tag])?;
             if let Some(r) = rows.next()? {
@@ -326,7 +556,7 @@ pub(crate) mod tests {
     use super::*;
     use crate::engine::{Engine, NewMemory};
     use crate::mcp;
-    use std::sync::{Arc, Mutex};
+    use std::sync::Mutex;
 
     /// Vectors by shared words, with a list of what was encoded.
     pub struct Fake {
@@ -413,7 +643,7 @@ pub(crate) mod tests {
         let b = e.remember("p", "The office is in Turin", None, &["place".into()], None).unwrap().id;
         // A save only asks for its vector, which is made with the key's words.
         assert!(woken.try_recv().is_ok() && woken.try_recv().is_ok() && vector(&e, a).is_none());
-        assert_eq!(fill(&db, fake.as_ref()).unwrap(), 2);
+        assert_eq!(fill(&db, Place::Own, fake.as_ref()).unwrap(), 2);
         assert!(fake.seen.lock().unwrap().iter().any(|t| t == "deploy target: Deploys run on Fly.io"));
         assert_eq!(vector(&e, a).unwrap().len(), 512);
         assert_eq!(close(&mut e, "target of the deploy")[0], a);
@@ -458,12 +688,14 @@ pub(crate) mod tests {
         let mut e = Engine::open(&db, None).unwrap();
         let fake = Fake::new("fake");
         e.set_encoder(fake.clone(), None);
+        e.set_further(fake.clone());
         let id = e.remember("p", &format!("The bot logs in with {tok}"), None, &[], None).unwrap().id;
         // One stored before redaction existed, in text, key and tags.
         let sql = "UPDATE memories SET text = 'The bot logs in with ' || ?1, key = 'bot.' || ?1, tags = ?1";
         e.conn().execute(sql, [&tok]).unwrap();
         assert_eq!(vector(&e, id), None);
-        fill(&db, fake.as_ref()).unwrap();
+        fill(&db, Place::Own, fake.as_ref()).unwrap();
+        fill(&db, Place::Further, fake.as_ref()).unwrap();
         let before = vector(&e, id).unwrap();
         assert!(fake.seen.lock().unwrap().iter().all(|t| !t.contains("aB3d")), "{:?}", fake.seen);
         // Masking it (`hippo scan --apply`) deletes the vector all the same.
@@ -513,8 +745,8 @@ pub(crate) mod tests {
         let reply = |e: &mut Engine| mcp::reply(e, &["p"], q, None, None).unwrap();
         assert_eq!(reply(&mut e), reply(&mut plain));
         // Then the encoder's. The playbook has none and is not close.
-        assert_eq!(fill(&db, fake.as_ref()).unwrap(), 60);
-        assert_eq!(fill(&db, fake.as_ref()).unwrap(), 0);
+        assert_eq!(fill(&db, Place::Own, fake.as_ref()).unwrap(), 60);
+        assert_eq!(fill(&db, Place::Own, fake.as_ref()).unwrap(), 0);
         assert_eq!(lacking(&e), 1);
         while woken.try_recv().is_ok() {}
         fake.seen.lock().unwrap().clear();
@@ -526,8 +758,165 @@ pub(crate) mod tests {
         let other = Fake::new("other");
         e.set_encoder(other.clone(), None);
         assert_eq!(close(&mut e, q), close(&mut plain, q));
-        assert_eq!(fill(&db, other.as_ref()).unwrap(), 60);
+        assert_eq!(fill(&db, Place::Own, other.as_ref()).unwrap(), 60);
         assert_eq!(close(&mut e, q), got);
+    }
+
+    /// Vectors that see one word only: 1 for it, orthogonal otherwise.
+    struct Likes(&'static str, Mutex<usize>);
+    impl Encode for Likes {
+        fn tag(&self) -> &str {
+            self.0
+        }
+        fn encode(&self, texts: &[&str]) -> Result<Vec<Vec<f32>>> {
+            *self.1.lock().unwrap() += texts.len();
+            Ok(texts
+                .iter()
+                .map(|t| if t.contains(self.0) { vec![1.0, 0.0] } else { vec![0.0, 1.0] })
+                .collect())
+        }
+        fn ask(&self, _: &str) -> Result<Vec<f32>> {
+            Ok(vec![1.0, 0.0])
+        }
+    }
+
+    #[test]
+    fn the_further_encoders_have_a_say_once_every_memory_has_their_vector() {
+        let d = dir("further");
+        let db = d.0.join("t.db");
+        let mut e = Engine::open(&db, None).unwrap();
+        let mut texts: Vec<String> = (0..30).map(|i| format!("Note {i} says word{i}")).collect();
+        texts[3] += " tea";
+        texts[7] += " tea and coffee";
+        texts[9] += " coffee";
+        for t in &texts {
+            e.remember("p", t, None, &[], None).unwrap();
+        }
+        // As today's hippo leaves it: the first encoder's vectors, and
+        // neither column nor trigger of the further ones.
+        let own = Arc::new(Likes("tea", Mutex::default()));
+        fill(&db, Place::Own, own.as_ref()).unwrap();
+        e.conn()
+            .execute_batch(
+                "DROP TRIGGER memories_enc2_update; ALTER TABLE memories DROP COLUMN enc2;
+                 ALTER TABLE memories DROP COLUMN enc2_model",
+            )
+            .unwrap();
+        drop(e);
+        let mut e = Engine::open(&db, None).unwrap();
+        let (tx, woken) = std::sync::mpsc::channel();
+        e.set_encoder(own.clone(), Some(tx));
+        let before = close(&mut e, "what is there to drink");
+        assert_eq!(before[..3], [8, 4, 30]);
+        // Until they are there: the order of the first alone, nothing encoded
+        // on the way, and the background is told.
+        let further = Arc::new(Likes("coffee", Mutex::default()));
+        e.set_further(further.clone());
+        assert!(woken.try_recv().is_err());
+        assert_eq!(close(&mut e, "what is there to drink"), before);
+        assert!(woken.try_recv().is_ok() && *further.1.lock().unwrap() == 0);
+        assert_eq!(fill(&db, Place::Further, further.as_ref()).unwrap(), 30);
+        // Then the mean: the first weighs more than the two others together.
+        assert_eq!(close(&mut e, "what is there to drink")[..4], [8, 4, 10, 30]);
+        // The first's vectors were left alone.
+        assert_eq!((*own.1.lock().unwrap(), *further.1.lock().unwrap()), (30, 30));
+
+        // Whoever changes the text, an older hippo too, deletes the vector,
+        // and the next recall makes the one that is missing.
+        let other = Connection::open(&db).unwrap();
+        let has = |c: &Connection| -> i64 {
+            c.query_row("SELECT count(enc2) FROM memories", [], |r| r.get(0)).unwrap()
+        };
+        other.execute("UPDATE memories SET cues = 'x'", []).unwrap();
+        assert_eq!(has(&other), 30);
+        other.execute("UPDATE memories SET text = 'Tea is out' WHERE id = 8", []).unwrap();
+        assert_eq!(has(&other), 29);
+        assert_eq!(close(&mut e, "what is there to drink")[..3], [4, 10, 30]);
+        assert_eq!(has(&other), 30);
+        // Both kinds go with the memory.
+        e.forget(10).unwrap();
+        assert_eq!(close(&mut e, "what is there to drink")[..2], [4, 30]);
+        // Another first encoder comes without the further ones.
+        e.set_encoder(own.clone(), None);
+        assert_eq!(close(&mut e, "what is there to drink")[..2], [4, 30]);
+    }
+
+    /// One that never works.
+    struct Broken;
+    impl Encode for Broken {
+        fn tag(&self) -> &str {
+            "broken"
+        }
+        fn encode(&self, _: &[&str]) -> Result<Vec<Vec<f32>>> {
+            anyhow::bail!("broken")
+        }
+    }
+
+    #[test]
+    fn further_encoders_that_fail_leave_the_order_to_the_first() {
+        let mut e = Engine::in_memory(None).unwrap();
+        for t in ["Tea is kept dry", "The shop sells coffee", "Coffee and tea are bought in May"] {
+            e.remember("p", t, None, &[], None).unwrap();
+        }
+        e.set_encoder(Fake::new("fake"), None);
+        let before = close(&mut e, "tea and coffee");
+        // Failing on memories, then on the question only.
+        e.set_further(Arc::new(Broken));
+        assert_eq!(close(&mut e, "tea and coffee"), before);
+        e.conn().execute_batch("UPDATE memories SET enc2 = X'7F00', enc2_model = 'broken'").unwrap();
+        e.set_further(Arc::new(Broken));
+        assert_eq!(close(&mut e, "tea and coffee"), before);
+    }
+
+    #[test]
+    fn the_mean_is_that_of_the_three_cosines_each_in_units_of_its_spread() {
+        let (own, leaf, mpnet) = (0.8f32, 0.3f32, 0.5f32);
+        let joint = (FURTHER[0] * leaf + FURTHER[1] * mpnet) / (FURTHER[0] + FURTHER[1]);
+        let want = (own / 0.0218 + leaf / 0.0567 + mpnet / 0.0722) / 3.0 * 0.0218;
+        assert!((mean(own, joint) - want).abs() < 1e-6);
+    }
+
+    #[test]
+    fn the_files_of_the_set_are_taken_only_as_expected() {
+        use std::io::{Read, Write};
+        let d = dir("set");
+        let to = d.0.join("models").join(SET_DIR);
+        // Nothing there and nowhere to get it: no error, no folder.
+        assert!(SET_HOST.is_some() || Sentences::three(&d.0.join("models")).unwrap().is_none());
+        let abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+        let files = [("a", abc), ("b", abc)];
+        assert!(embed::fetch_set(&to, &files, None).unwrap().is_none() && !to.exists());
+        // Half of it is not enough; a file that is another is refused, and stays.
+        std::fs::create_dir_all(&to).unwrap();
+        std::fs::write(to.join("a"), "abc").unwrap();
+        assert!(embed::fetch_set(&to, &files, None).unwrap().is_none());
+        std::fs::write(to.join("b"), "abd").unwrap();
+        assert!(embed::fetch_set(&to, &files, None).is_err() && to.join("b").is_file());
+        std::fs::write(to.join("b"), "abc").unwrap();
+        assert_eq!(embed::fetch_set(&to, &files, None).unwrap().unwrap(), to);
+        // From a host: only what is missing, and only if it is the right one.
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let host = format!("http://{}/v1", server.local_addr().unwrap());
+        let asked = std::thread::spawn(move || {
+            let mut asked = vec![];
+            for body in ["abd", "abc"] {
+                let mut c = server.accept().unwrap().0;
+                let (mut got, mut buf) = (Vec::new(), [0; 1024]);
+                while !got.windows(4).any(|w| w == b"\r\n\r\n") {
+                    let n = c.read(&mut buf).unwrap();
+                    got.extend_from_slice(&buf[..n]);
+                }
+                asked.push(String::from_utf8_lossy(&got).split(' ').nth(1).unwrap().to_string());
+                write!(c, "HTTP/1.1 200 OK\r\nContent-Length: 3\r\nConnection: close\r\n\r\n{body}").unwrap();
+            }
+            asked
+        });
+        std::fs::remove_file(to.join("b")).unwrap();
+        assert!(embed::fetch_set(&to, &files, Some(&host)).is_err() && !to.join("b").exists());
+        assert!(embed::fetch_set(&to, &files, Some(&host)).unwrap().is_some());
+        assert_eq!(std::fs::read(to.join("b")).unwrap(), b"abc");
+        assert_eq!(asked.join().unwrap(), ["/v1/b", "/v1/b"]);
+        assert_eq!(std::fs::read_dir(&to).unwrap().count(), 2);
     }
 
     #[test]
@@ -611,9 +1000,74 @@ pub(crate) mod tests {
         c.execute_batch("CREATE TABLE memories (id, enc, enc_model, namespace, superseded_by)").unwrap();
         c.execute("INSERT INTO memories VALUES (1, ?1, 'm', 'p', NULL)", [to_bytes(&v)]).unwrap();
         let mut x = Vectors::default();
-        x.read(&c, "p", "m", &[(1, 0), (2, 0)]).unwrap();
+        x.read(&c, Place::Own, "p", "m", &[(1, 0), (2, 0)]).unwrap();
         assert!((x.cosine(1, &v).unwrap() - 1.0).abs() < 1e-3);
         assert!(x.has(1, 0) && !x.has(1, 9) && !x.has(2, 0) && x.cosine(2, &v).is_none());
+    }
+
+    /// The encoders of `SET` against PyTorch with the same weights (dev aid):
+    /// `HIPPO_SET`, the folder of their files, and `HIPPO_SET_REF`, what
+    /// eval/encoders3/reference.py wrote.
+    /// `cargo test --release the_set_matches_the_reference -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn the_set_matches_the_reference() {
+        let dir = std::path::PathBuf::from(std::env::var("HIPPO_SET").unwrap());
+        embed::fetch_set(&dir, &SET, None).unwrap().unwrap();
+        let (own, further) = Sentences::three_from(&dir).unwrap();
+        let file = std::fs::read_to_string(std::env::var("HIPPO_SET_REF").unwrap()).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&file).unwrap();
+        let texts: Vec<&str> = v["texts"].as_array().unwrap().iter().map(|t| t.as_str().unwrap()).collect();
+        let want = |of: &str| -> Vec<Vec<f32>> { serde_json::from_value(v[of].clone()).unwrap() };
+        let mut worst = 1f32;
+        for (name, one, ask) in [
+            ("gte", &own.of[0].0, false),
+            ("leaf", &further.of[0].0, false),
+            ("leaf_asks", &further.of[0].0, true),
+            ("mpnet", &further.of[1].0, false),
+        ] {
+            let (want, together) = (want(name), one.vectors(&texts, ask).unwrap());
+            let (mut ms, mut low, mut low1) = (vec![], 1f32, 1f32);
+            for ((t, w), v) in texts.iter().zip(&want).zip(&together) {
+                let at = std::time::Instant::now();
+                let alone = one.vectors(&[t], ask).unwrap().pop().unwrap();
+                ms.push(at.elapsed().as_secs_f64() * 1e3);
+                (low, low1) = (low.min(embed::dot(v, w)), low1.min(embed::dot(&alone, w)));
+            }
+            ms.sort_by(f64::total_cmp);
+            let (p50, p95) = (ms[ms.len() / 2], ms[ms.len() * 95 / 100]);
+            println!(
+                "{name}: lowest cosine together {low:.7}, alone {low1:.7}; alone p50 {p50:.1} ms p95 {p95:.1} ms"
+            );
+            worst = worst.min(low).min(low1);
+        }
+        // The joint vector as stored gives the weighted sum of the cosines.
+        let (leaf, asks, mpnet) = (want("leaf"), want("leaf_asks"), want("mpnet"));
+        let stored: Vec<Vec<f32>> = further
+            .encode(&texts)
+            .unwrap()
+            .iter()
+            .map(|v| to_bytes(v).iter().map(|&b| f32::from(b as i8)).collect())
+            .collect();
+        let (mut ms, mut off) = (vec![], 0f32);
+        for (i, t) in texts.iter().enumerate() {
+            let at = std::time::Instant::now();
+            let q = further.ask(t).unwrap();
+            ms.push(at.elapsed().as_secs_f64() * 1e3);
+            for j in (0..texts.len()).step_by(7) {
+                let got = embed::dot(&q, &stored[j]) / embed::dot(&stored[j], &stored[j]).sqrt();
+                let sum = FURTHER[0] * embed::dot(&asks[i], &leaf[j])
+                    + FURTHER[1] * embed::dot(&mpnet[i], &mpnet[j]);
+                off = off.max((got * (FURTHER[0] + FURTHER[1]) - sum).abs());
+            }
+        }
+        ms.sort_by(f64::total_cmp);
+        println!(
+            "{} texts; joint cosine off by at most {off:.5}, p50 {:.1} ms",
+            texts.len(),
+            ms[ms.len() / 2]
+        );
+        assert!(worst >= 0.9999 && off < 0.003);
     }
 
     /// Against the publisher's model in PyTorch (dev aid): `HIPPO_ENC_MODEL`,

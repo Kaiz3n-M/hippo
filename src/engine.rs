@@ -12,7 +12,7 @@ use crate::playbook;
 use crate::private;
 use crate::rerank::Reranker;
 use crate::secrets;
-use crate::sentence::{self, Encode, Vectors};
+use crate::sentence::{self, Encode, Place, Vectors};
 use crate::snapshot;
 use crate::stale;
 use crate::text;
@@ -1137,10 +1137,13 @@ pub struct Engine {
     /// Orders what `recall_asked` adds as close, once every memory in scope
     /// has its vector (see `sentence`). Only the MCP server has one.
     encoder: Option<Arc<dyn Encode>>,
+    /// The further encoders, which have a say in that order once every memory
+    /// in scope has their vector too.
+    further: Option<Arc<dyn Encode>>,
     /// Told when memories without a vector were found: `sentence::fill`.
     encode: Option<std::sync::mpsc::Sender<()>>,
-    /// The encoder's vectors, by namespace.
-    vectors: HashMap<String, Vectors>,
+    /// The encoders' vectors, by namespace.
+    vectors: HashMap<(Place, String), Vectors>,
     indexes: HashMap<String, NsIndex>,
     /// The database file, for index snapshots beside it (None in memory).
     db: Option<std::path::PathBuf>,
@@ -1365,12 +1368,14 @@ impl Engine {
         add_expiry_columns(&conn)?;
         add_cues_column(&conn)?;
         add_column(&conn, "enc_model", sentence::SCHEMA)?;
+        add_column(&conn, "enc2_model", sentence::FURTHER_SCHEMA)?;
         stale::migrate(&conn)?;
         Ok(Self {
             conn,
             embedder,
             reranker: None,
             encoder: None,
+            further: None,
             encode: None,
             vectors: HashMap::new(),
             indexes: HashMap::new(),
@@ -1409,8 +1414,15 @@ impl Engine {
     /// have no vector yet.
     pub fn set_encoder(&mut self, encoder: Arc<dyn Encode>, encode: Option<std::sync::mpsc::Sender<()>>) {
         self.encoder = Some(encoder);
+        self.further = None;
         self.encode = encode;
         self.vectors.clear();
+    }
+
+    /// Add the further encoders beside the one of `set_encoder`.
+    pub fn set_further(&mut self, further: Arc<dyn Encode>) {
+        self.further = Some(further);
+        self.vectors.retain(|(place, _), _| *place != Place::Further);
     }
 
     /// Whether a query could get past the threshold with the reranker, i.e.
@@ -1997,33 +2009,58 @@ impl Engine {
     }
 
     /// Every live memory of `nss` by how close the encoder finds it to
-    /// `query`, best first. None without an encoder, or while more than a few
+    /// `query`, best first, or all of the encoders once the further ones'
+    /// vectors are there. None without an encoder, or while more than a few
     /// memories still lack a vector.
     fn by_meaning(&mut self, nss: &[&str], query: &str) -> Result<Option<Vec<(f32, i64)>>> {
-        let Some(model) = self.encoder.clone() else { return Ok(None) };
-        for ns in nss {
-            if !self.vectors_ready(ns, model.as_ref())? {
-                return Ok(None);
-            }
+        let Some(own) = self.encoder.clone() else { return Ok(None) };
+        if !self.all_ready(nss, Place::Own, own.as_ref())? {
+            return Ok(None);
+        }
+        // Where these fail, the order is left to the first.
+        let failed = |e: anyhow::Error| eprintln!("hippo: further sentence encoders: {e:#}");
+        let mut further = self.further.clone();
+        if let Some(m) = &further {
+            let ready = self.all_ready(nss, Place::Further, m.as_ref());
+            further = further.filter(|_| ready.map_err(failed).unwrap_or(false));
         }
         let hidden = self.hidden()?;
-        let q = model.encode(&[query])?.pop().unwrap_or_default();
+        let (q, more) = rayon::join(|| own.ask(query), || further.map(|m| m.ask(query)));
+        let (q, more) = (q?, more.and_then(|q| q.map_err(failed).ok()));
         let mut out: Vec<(f32, i64)> = Vec::new();
         for ns in nss {
-            let (Some(idx), Some(v)) = (self.indexes.get(*ns), self.vectors.get(*ns)) else { continue };
+            let vectors = |place| self.vectors.get(&(place, ns.to_string()));
+            let (Some(idx), Some(v)) = (self.indexes.get(*ns), vectors(Place::Own)) else { continue };
             let live = idx.docs.iter().filter(|d| d.alive && !hidden.contains(&d.mem.id));
-            out.extend(live.filter_map(|d| Some((v.cosine(d.mem.id, &q)?, d.mem.id))));
+            let more = more.as_ref().zip(vectors(Place::Further));
+            out.extend(live.filter_map(|d| {
+                let own = v.cosine(d.mem.id, &q)?;
+                let score = match more {
+                    Some((q, v)) => sentence::mean(own, v.cosine(d.mem.id, q)?),
+                    None => own,
+                };
+                Some((score, d.mem.id))
+            }));
         }
         out.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.cmp(&a.1)));
         Ok(Some(out))
     }
 
+    fn all_ready(&mut self, nss: &[&str], place: Place, model: &dyn Encode) -> Result<bool> {
+        for ns in nss {
+            if !self.vectors_ready(ns, place, model)? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
     /// Bring the vectors of `ns` in line with its index; false when too many
     /// are still to be made.
-    fn vectors_ready(&mut self, ns: &str, model: &dyn Encode) -> Result<bool> {
+    fn vectors_ready(&mut self, ns: &str, place: Place, model: &dyn Encode) -> Result<bool> {
         self.index(ns)?;
         let idx = self.indexes.get(ns).expect("loaded above");
-        let mut v = self.vectors.remove(ns).unwrap_or_default();
+        let mut v = self.vectors.remove(&(place, ns.to_string())).unwrap_or_default();
         if v.len() > 2 * idx.alive as usize + 64 {
             // Mostly of memories that are gone.
             v = Vectors::default();
@@ -2034,15 +2071,15 @@ impl Engine {
         };
         let mut todo = lacking(&v);
         if !todo.is_empty() {
-            v.read(&self.conn, ns, model.tag(), &todo)?;
+            v.read(&self.conn, place, ns, model.tag(), &todo)?;
             todo = lacking(&v);
         }
         if (1..=ENCODE_NOW).contains(&todo.len()) {
-            self.encode(model, &todo.iter().map(|t| t.0).collect::<Vec<_>>())?;
-            v.read(&self.conn, ns, model.tag(), &todo)?;
+            self.encode(place, model, &todo.iter().map(|t| t.0).collect::<Vec<_>>())?;
+            v.read(&self.conn, place, ns, model.tag(), &todo)?;
             todo = lacking(&v);
         }
-        self.vectors.insert(ns.to_string(), v);
+        self.vectors.insert((place, ns.to_string()), v);
         // One or two that could not be stored (just edited elsewhere) are not
         // worth another order; they have their turn next time.
         let ready = todo.len() <= ENCODE_NOW;
@@ -2052,14 +2089,14 @@ impl Engine {
         Ok(ready)
     }
 
-    /// Make and store the encoder's vectors of memories `ids`.
-    fn encode(&self, model: &dyn Encode, ids: &[i64]) -> Result<()> {
+    /// Make and store the vectors of `model` of memories `ids`.
+    fn encode(&self, place: Place, model: &dyn Encode, ids: &[i64]) -> Result<()> {
         let mut s = self.conn.prepare_cached("SELECT id, text, key, tags FROM memories WHERE id = ?1")?;
         let mut rows: Vec<sentence::Bare> = Vec::new();
         for id in ids {
             rows.extend(s.query_row([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).optional()?);
         }
-        sentence::store(&self.conn, model, &rows)
+        sentence::store(&self.conn, place, model, &rows)
     }
 
     /// The order of what is close without an encoder: the candidates by rank.

@@ -81,41 +81,80 @@ fn fetch(repo_or_path: &str, cache: &Path, pin: Option<&Pin>) -> Result<PathBuf>
     if FILES.iter().all(|f| dir.join(f).is_file()) {
         return Ok(dir);
     }
-    crate::private::create_dir_all(&dir)?;
     eprintln!("hippo: downloading model {repo_or_path} (once) to {}", dir.display());
+    let revision = pin.map_or("main", |p| p.revision);
+    let from = format!("https://huggingface.co/{repo_or_path}/resolve/{revision}");
+    let files: Vec<_> = FILES.iter().enumerate().map(|(i, f)| (*f, pin.map(|p| p.sha256[i]))).collect();
+    download(&from, &dir, &files)?;
+    Ok(dir)
+}
+
+/// The folder `dir` with all of `files` (name and checksum), each checked:
+/// what somebody put there is taken only if it is the very file expected.
+/// What is missing comes from `host`; None without one.
+pub fn fetch_set(dir: &Path, files: &[(&str, &str)], host: Option<&str>) -> Result<Option<PathBuf>> {
+    let missing: Vec<_> = files.iter().filter(|f| !dir.join(f.0).is_file()).collect();
+    for (f, want) in files.iter().filter(|f| dir.join(f.0).is_file()) {
+        let got = sha256(&dir.join(f))?;
+        anyhow::ensure!(got == *want, "{} is not the file expected (SHA-256 {got})", dir.join(f).display());
+    }
+    if !missing.is_empty() {
+        let Some(host) = host else { return Ok(None) };
+        eprintln!("hippo: downloading the encoders (once) to {}", dir.display());
+        download(host, dir, &missing.iter().map(|f| (f.0, Some(f.1))).collect::<Vec<_>>())?;
+    }
+    Ok(Some(dir.to_path_buf()))
+}
+
+/// Download `files` of the address `from` into `dir`, checking those that
+/// come with a checksum.
+fn download(from: &str, dir: &Path, files: &[(&str, Option<&str>)]) -> Result<()> {
+    crate::private::create_dir_all(dir)?;
     let tls = ureq::tls::TlsConfig::builder().root_certs(ureq::tls::RootCerts::PlatformVerifier).build();
     let agent: ureq::Agent = ureq::Agent::config_builder().tls_config(tls).build().into();
-    let revision = pin.map_or("main", |p| p.revision);
     // Several agents' servers may start at once after an update: each process
     // writes a file of its own, and what one left behind long ago goes.
     let mine = format!(".{}.part", std::process::id());
     let old = std::time::Duration::from_secs(3600);
-    for e in std::fs::read_dir(&dir)?.flatten() {
+    for e in std::fs::read_dir(dir)?.flatten() {
         let age = e.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok());
         if e.file_name().to_string_lossy().ends_with(".part") && age.is_some_and(|a| a > old) {
             let _ = std::fs::remove_file(e.path());
         }
     }
-    for (i, f) in FILES.iter().enumerate() {
-        let url = format!("https://huggingface.co/{repo_or_path}/resolve/{revision}/{f}");
+    for (f, sha256) in files {
+        let url = format!("{from}/{f}");
         let mut resp = agent.get(&url).call().map_err(|e| anyhow::anyhow!("GET {url}: {e}"))?;
         let part = dir.join(format!("{f}{mine}"));
         let mut out = std::fs::File::create(&part)?;
         std::io::copy(&mut resp.body_mut().with_config().limit(1 << 30).reader(), &mut out)
             .with_context(|| format!("downloading {url}"))?;
         drop(out);
-        if let Some(p) = pin {
-            check(&part, p.sha256[i]).with_context(|| format!("downloading {url}"))?;
+        if let Some(sha256) = sha256 {
+            check(&part, sha256).with_context(|| format!("downloading {url}"))?;
         }
         std::fs::rename(&part, dir.join(f))?;
     }
-    Ok(dir)
+    Ok(())
+}
+
+/// The SHA-256 of a file, read a piece at a time.
+fn sha256(file: &Path) -> Result<String> {
+    use sha2::{Digest, Sha256};
+    let mut hash = Sha256::new();
+    let mut f = std::fs::File::open(file)?;
+    let mut piece = vec![0u8; 1 << 16];
+    loop {
+        match std::io::Read::read(&mut f, &mut piece)? {
+            0 => return Ok(hash.finalize().iter().map(|b| format!("{b:02x}")).collect()),
+            n => hash.update(&piece[..n]),
+        }
+    }
 }
 
 /// Refuse (and delete) a file that is not the one expected.
 pub(crate) fn check(file: &Path, sha256: &str) -> Result<()> {
-    use sha2::{Digest, Sha256};
-    let got: String = Sha256::digest(std::fs::read(file)?).iter().map(|b| format!("{b:02x}")).collect();
+    let got = self::sha256(file)?;
     if got != sha256 {
         let _ = std::fs::remove_file(file);
         anyhow::bail!("not the file expected (SHA-256 {got}, not {sha256})");

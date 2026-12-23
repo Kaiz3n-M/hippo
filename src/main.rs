@@ -45,7 +45,7 @@ use embed::{DEFAULT_MODEL, Embedder, Model2Vec};
 use engine::Engine;
 use rerank::{DEFAULT_RERANKER, Reranker};
 use rmcp::ServiceExt;
-use sentence::DEFAULT_ENCODER;
+use sentence::{DEFAULT_ENCODER, Place};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -439,15 +439,41 @@ fn wants_encoder(cli: &Cli) -> bool {
     !(cli.no_model || cli.no_rerank || cli.no_encoder || cli.strict)
 }
 
-/// Load the sentence encoder (downloading it once) and give it to the
+/// The encoder that orders close memories, and the further ones where hippo
+/// has them: only beside the default one.
+type Encoders = (sentence::Sentences, Option<sentence::Sentences>);
+
+fn load_encoders(id: &str, cache: &Path) -> anyhow::Result<Encoders> {
+    if id == DEFAULT_ENCODER {
+        match sentence::Sentences::three(cache) {
+            Ok(Some((own, further))) => return Ok((own, Some(further))),
+            Ok(None) => {}
+            Err(e) => {
+                let msg: String = format!("{e:#}").chars().take(300).collect();
+                eprintln!("hippo: {msg}\nhippo: continuing with one sentence encoder");
+            }
+        }
+    }
+    Ok((sentence::Sentences::load(id, cache)?, None))
+}
+
+/// Load the sentence encoders (downloading them once) and give them to the
 /// server's engine, then make the vectors that are missing, now and whenever
 /// a recall finds some. All on a thread of its own: the server answers from
-/// the start, in the reranker's order until the vectors are there.
+/// the start, in the reranker's order until the first encoder's vectors are
+/// there, and in that one's until the further ones' are.
 fn encode_in_background(cli: &Cli, engine: Arc<std::sync::Mutex<Engine>>) {
     let (id, cache, db) = (cli.encoder.clone(), home().join("models"), db_path(cli));
     std::thread::spawn(move || {
-        let model = match sentence::Sentences::load(&id, &cache) {
-            Ok(m) => Arc::new(m),
+        // An update: the encoder already there serves during the download.
+        if sentence::Sentences::three_to_come(&id, &cache)
+            && let Ok(m) = sentence::Sentences::load(&id, &cache)
+            && let Ok(mut e) = engine.lock()
+        {
+            e.set_encoder(Arc::new(m), None);
+        }
+        let (own, further) = match load_encoders(&id, &cache) {
+            Ok((own, further)) => (Arc::new(own), further.map(Arc::new)),
             Err(e) => {
                 let msg: String = format!("{e:#}").chars().take(300).collect();
                 eprintln!("hippo: {msg}\nhippo: continuing without the sentence encoder");
@@ -456,12 +482,21 @@ fn encode_in_background(cli: &Cli, engine: Arc<std::sync::Mutex<Engine>>) {
         };
         let (tx, wake) = std::sync::mpsc::channel();
         match engine.lock() {
-            Ok(mut e) => e.set_encoder(model.clone(), Some(tx)),
+            Ok(mut e) => {
+                e.set_encoder(own.clone(), Some(tx));
+                if let Some(further) = &further {
+                    e.set_further(further.clone());
+                }
+            }
             Err(_) => return,
         }
         drop(engine);
         loop {
-            if let Err(e) = sentence::fill(&db, model.as_ref()) {
+            let mut done = sentence::fill(&db, Place::Own, own.as_ref());
+            if let (Ok(_), Some(further)) = (&done, &further) {
+                done = sentence::fill(&db, Place::Further, further.as_ref());
+            }
+            if let Err(e) = done {
                 eprintln!("hippo: sentence encoder: {e:#}");
             }
             if wake.recv().is_err() {
@@ -741,7 +776,7 @@ async fn main() -> Result<()> {
             }
             // hippo works without this one: no reason to stop.
             if wants_encoder(&cli)
-                && let Err(e) = embed::resolve_pinned(&cli.encoder, &home().join("models"), &sentence::PIN)
+                && let Err(e) = sentence::Sentences::fetch(&cli.encoder, &home().join("models"))
             {
                 eprintln!(
                     "hippo: {e:#}\nhippo: going on without the sentence encoder; `hippo serve` tries again"
@@ -1104,7 +1139,10 @@ async fn main() -> Result<()> {
                 models.push(("sentence encoder", &cli.encoder));
             }
             for (name, repo) in models {
-                let ok = embed::is_available(repo, &cache);
+                let ok = match name {
+                    "sentence encoder" => sentence::Sentences::on_disk(repo, &cache),
+                    _ => embed::is_available(repo, &cache),
+                };
                 let state =
                     if ok { "on disk" } else { "not downloaded yet (first `serve` or `setup` fetches it)" };
                 println!("{}{name}: {repo} {state}", mark(ok || cli.no_model));
