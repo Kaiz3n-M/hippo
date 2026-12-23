@@ -19,7 +19,9 @@ on nearly all off-topic questions as shipped. **It loses on short developer
 facts to mcp-memory-service**, whose plain hybrid search ranks about as well
 as hippo on both of our sets (better at 5 and 10 on the held-out one, worse
 at 1), and which answers more of those questions, because hippo's threshold
-also silences some answerable ones. Its default reply was the shortest, and with it hippo's QA accuracy
+also silences some answerable ones. On two blind sets a model answered 61% and
+63% of the questions right after hippo's reply and 98% after
+mcp-memory-service's ([below](#what-a-model-answers-after-the-reply)). Its default reply was the shortest, and with it hippo's QA accuracy
 (62%) only tied mcp-memory-service's default five results; the fuller
 default reply since then scores 86 to 88% on the same questions.
 
@@ -163,6 +165,42 @@ the half no threshold was tuned on:
   them, and the other systems manage 31–38%. On the held-out set's
   "category" questions (what is in a given kind of thing), hippo answers 38%
   and mcp-memory-service 65%.
+
+### What a model answers after the reply
+
+Ranking is not the whole of it: what counts is what the agent says next. Two
+blind sets by someone who did not write the code (22 December 2026, 260
+questions each on 160 short facts; 160 answerable, 100 of them asked in other
+words), each reply read three times by Claude Haiku 5.5, answers labelled
+blind. mcp-memory-service 13.6.0 ran through its own MCP server with its
+defaults, ten results.
+
+| set, store | | hippo 0.12.0 | mcp-memory-service |
+|---|---|---:|---:|
+| A, 160 memories | right, of 160 | 97.3 (61%) | **157.3 (98%)** |
+| | wrong, of 160 | 10.7 | **1.7** |
+| | tokens per reply | **49** | 558 |
+| B, 160 memories | right, of 160 | 100.3 (63%) | **156.0 (98%)** |
+| | wrong, of 160 | 11.7 | **2.0** |
+| | tokens per reply | **47** | 555 |
+| B, with 1,000 unrelated memories | right, of 160 | 98.7 (62%) | **123.0 (77%)** |
+| | wrong, of 160 | 15.0 | **3.3** |
+| | tokens per reply | **155** | 616 |
+
+**hippo 0.12.0 is far behind here**: by 37.5 points on set A (95% 30.1 to
+44.9), 34.8 on set B (27.3 to 42.9) and 15.2 in the larger store (7.9 to 22.7).
+On questions asked in the memory's own words the two are about even (98%
+against 97% on B); on reworded ones hippo gets 42% and mcp-memory-service 98%.
+Neither tool made the reader claim more than one or two false things on the
+100 questions nothing stored answers: silence does not make hippo safer here.
+
+Two repairs were built and tested against rules written beforehand, and neither
+ships: one to three close memories on some silent questions
+([`eval/closest`](../eval/closest/README.md)), then the nearest memories after
+every `recall`, marked as such ([`eval/ask`](../eval/ask/README.md)). The
+second got 94% right on set B for 210 tokens a reply, level with
+mcp-memory-service within the margin set, and 72% in the larger store, where
+it was not shown level and gave more wrong answers than the rule allowed.
 
 ## Long chat history: LoCoMo and LongMemEval
 
@@ -324,6 +362,9 @@ key for anything measured here.
 
 ## Where hippo loses
 
+- **What a model answers, against mcp-memory-service.** 35 to 38 points fewer
+  right answers on short facts, 15 in a store of 1,160, and more wrong ones.
+  See [what a model answers](#what-a-model-answers-after-the-reply).
 - **Short facts, against mcp-memory-service.** Same ranking quality on ours,
   better on the held-out set (any@5 0.874 against 0.837), and more questions
   answered, because hippo's threshold silences answerable questions that

@@ -1,0 +1,3107 @@
+{
+ "name": "setB",
+ "memories": [
+  {
+   "id": "m001",
+   "text": "The user is Nerea Castellbrook, pronounced neh-RAY-ah; she/her.",
+   "key": "user.name",
+   "namespace": "default"
+  },
+  {
+   "id": "m002",
+   "text": "She owns a two-bedroom wooden house on a hill in Dunedin, bought in 2021.",
+   "key": "user.home",
+   "namespace": "default"
+  },
+  {
+   "id": "m003",
+   "text": "Nerea grew up in Bilbao and moved to New Zealand at 24 to do a master's degree.",
+   "key": "user.hometown",
+   "namespace": "default"
+  },
+  {
+   "id": "m004",
+   "text": "Her birthday is 27 August 1988.",
+   "key": "user.birthday",
+   "namespace": "default"
+  },
+  {
+   "id": "m005",
+   "text": "Her lodger Tamsin rents the small bedroom for 210 dollars a week.",
+   "key": "user.lodger",
+   "namespace": "default"
+  },
+  {
+   "id": "m006",
+   "text": "Her twin sister Ainhoa is a chef in San Sebastián.",
+   "key": "user.twin",
+   "namespace": "default"
+  },
+  {
+   "id": "m007",
+   "text": "Her father Joseba has Parkinson's and has lived in a care home in Getxo since 2025.",
+   "key": "user.father",
+   "namespace": "default"
+  },
+  {
+   "id": "m008",
+   "text": "Her mother Karmele, a retired maths teacher, comes to visit every February.",
+   "key": "user.mother",
+   "namespace": "default"
+  },
+  {
+   "id": "m009",
+   "text": "Nerea and Callum divorced in 2023; they are on good terms and share the dog.",
+   "key": "user.ex_husband",
+   "namespace": "default"
+  },
+  {
+   "id": "m010",
+   "text": "Pintxo, a six-year-old border collie, stays with Nerea in even weeks and with Callum in odd weeks.",
+   "key": "user.dog",
+   "namespace": "default"
+  },
+  {
+   "id": "m011",
+   "text": "Pintxo eats grain-free salmon kibble, because chicken gives him a rash.",
+   "key": "user.dog_food",
+   "namespace": "default"
+  },
+  {
+   "id": "m012",
+   "text": "Moana walks Pintxo on Tuesdays and Thursdays at 13:00.",
+   "key": "user.dog_walker",
+   "namespace": "default"
+  },
+  {
+   "id": "m013",
+   "text": "Since May 2026 she has been seeing Wiremu, a ferry engineer from Picton.",
+   "key": "user.boyfriend",
+   "namespace": "default"
+  },
+  {
+   "id": "m014",
+   "text": "Ainhoa's son Unai is Nerea's godson; he turns 10 on 5 January 2027 and is mad about volcanoes.",
+   "key": "user.godson",
+   "namespace": "default"
+  },
+  {
+   "id": "m015",
+   "text": "Her best friend Philippa lives in Christchurch and is expecting a baby in March 2027.",
+   "key": "user.best_friend",
+   "namespace": "default"
+  },
+  {
+   "id": "m016",
+   "text": "Nerea was diagnosed with coeliac disease in 2016 and eats strictly gluten-free, with her own toaster.",
+   "key": "user.coeliac",
+   "namespace": "default"
+  },
+  {
+   "id": "m017",
+   "text": "She has asthma, worst in the November pollen season; the blue inhaler is in the front pocket of her backpack.",
+   "key": "user.asthma",
+   "namespace": "default"
+  },
+  {
+   "id": "m018",
+   "text": "Penicillin gives her hives.",
+   "key": "user.drug_reaction",
+   "namespace": "default"
+  },
+  {
+   "id": "m019",
+   "text": "Her GP is Dr. Halvorsen; repeat prescriptions take two working days.",
+   "key": "user.gp",
+   "namespace": "default"
+  },
+  {
+   "id": "m020",
+   "text": "She talks to a counsellor by video every other Monday at 18:00.",
+   "key": "user.counsellor",
+   "namespace": "default"
+  },
+  {
+   "id": "m021",
+   "text": "A suspicious mole was removed in 2024, so she has a skin check every October.",
+   "key": "user.skin_check",
+   "namespace": "default"
+  },
+  {
+   "id": "m022",
+   "text": "She dislocated her right shoulder kayaking in 2020 and must not lift weights above her head.",
+   "key": "user.shoulder",
+   "namespace": "default"
+  },
+  {
+   "id": "m023",
+   "text": "She drinks rooibos all day and avoids caffeine altogether.",
+   "key": "user.drinks",
+   "namespace": "default"
+  },
+  {
+   "id": "m024",
+   "text": "Her comfort food is marmitako, her grandmother's tuna and potato stew.",
+   "key": "user.comfort_food",
+   "namespace": "default"
+  },
+  {
+   "id": "m025",
+   "text": "She hates olives, including olive tapenade.",
+   "key": "user.food_dislike",
+   "namespace": "default"
+  },
+  {
+   "id": "m026",
+   "text": "On Sundays she bakes buckwheat bread with a sourdough starter called Gerald.",
+   "key": "user.baking",
+   "namespace": "default"
+  },
+  {
+   "id": "m027",
+   "text": "A vegetable box from Harrow Farm arrives every Thursday for 38 dollars; it has to be paused when she travels.",
+   "key": "user.veg_box",
+   "namespace": "default"
+  },
+  {
+   "id": "m028",
+   "text": "Friday is takeaway night from Lemon Basil, a Thai place that has a separate fryer for gluten-free food.",
+   "key": "user.takeaway",
+   "namespace": "default"
+  },
+  {
+   "id": "m029",
+   "text": "She stopped drinking alcohol in January 2025.",
+   "key": "user.alcohol",
+   "namespace": "default"
+  },
+  {
+   "id": "m030",
+   "text": "She co-owns a seven-metre yacht, Kittiwake, with two friends; it is moored in Careys Bay.",
+   "key": "user.boat",
+   "namespace": "default"
+  },
+  {
+   "id": "m031",
+   "text": "From October to March she races Kittiwake on Wednesday evenings.",
+   "key": "user.racing",
+   "namespace": "default"
+  },
+  {
+   "id": "m032",
+   "text": "She is knitting a grey cardigan for her mother.",
+   "key": "user.knitting",
+   "namespace": "default"
+  },
+  {
+   "id": "m033",
+   "text": "She sings alto in a community choir that gives concerts in June and December.",
+   "key": "user.choir",
+   "namespace": "default"
+  },
+  {
+   "id": "m034",
+   "text": "She shoots black-and-white film on an old Olympus OM-1 and prints it in a shared darkroom.",
+   "key": "user.photography",
+   "namespace": "default"
+  },
+  {
+   "id": "m035",
+   "text": "She takes a level 3 te reo Māori class on Tuesday nights.",
+   "key": "user.maori_class",
+   "namespace": "default"
+  },
+  {
+   "id": "m036",
+   "text": "Her book club meets on the last Sunday of the month, and it is her turn to choose the next book.",
+   "key": "user.book_club",
+   "namespace": "default"
+  },
+  {
+   "id": "m037",
+   "text": "She can't concentrate with lyrics, so she codes to solo cello music.",
+   "key": "user.work_music",
+   "namespace": "default"
+  },
+  {
+   "id": "m038",
+   "text": "When she is ill she watches old baking shows in bed.",
+   "key": "user.sick_day_tv",
+   "namespace": "default"
+  },
+  {
+   "id": "m039",
+   "text": "She drives a 2015 Nissan Leaf that manages only 110 km on a charge in winter.",
+   "key": "user.car",
+   "namespace": "default"
+  },
+  {
+   "id": "m040",
+   "text": "Her Honda motorbike is for sale at 3,200 dollars.",
+   "key": "user.motorbike",
+   "namespace": "default"
+  },
+  {
+   "id": "m041",
+   "text": "Three days a week she walks 25 minutes to a co-working space called The Boatshed.",
+   "key": "user.coworking",
+   "namespace": "default"
+  },
+  {
+   "id": "m042",
+   "text": "The house is insured with Totara Mutual; the policy renews on 1 July and the earthquake excess is 5,000 dollars.",
+   "key": "user.home_insurance",
+   "namespace": "default"
+  },
+  {
+   "id": "m043",
+   "text": "Her mortgage rate is fixed at 5.89 percent until November 2027.",
+   "key": "user.mortgage",
+   "namespace": "default"
+  },
+  {
+   "id": "m044",
+   "text": "Her accountant Graham Tull files the GST return every two months.",
+   "key": "user.accountant",
+   "namespace": "default"
+  },
+  {
+   "id": "m045",
+   "text": "She pays herself 6,500 dollars from the business account on the 20th of each month.",
+   "key": "user.salary",
+   "namespace": "default"
+  },
+  {
+   "id": "m046",
+   "text": "She puts 6 percent into KiwiSaver, in a growth fund.",
+   "key": "user.retirement",
+   "namespace": "default"
+  },
+  {
+   "id": "m047",
+   "text": "She lent Callum 4,000 dollars for a van, and he pays back 200 a month.",
+   "key": "user.loan_to_ex",
+   "namespace": "default"
+  },
+  {
+   "id": "m048",
+   "text": "She limits eating out to 250 dollars a month.",
+   "key": "user.eating_out_budget",
+   "namespace": "default"
+  },
+  {
+   "id": "m049",
+   "text": "The living-room heat pump was installed in May 2024; its filter needs cleaning every three months.",
+   "key": "user.heat_pump",
+   "namespace": "default"
+  },
+  {
+   "id": "m050",
+   "text": "The roof leaks above the laundry; Sione the roofer is coming on 18 January 2027.",
+   "key": "user.roof",
+   "namespace": "default"
+  },
+  {
+   "id": "m051",
+   "text": "The main water valve is behind a panel under the kitchen sink.",
+   "key": "user.water_valve",
+   "namespace": "default"
+  },
+  {
+   "id": "m052",
+   "text": "She changes the smoke alarm batteries whenever the clocks change.",
+   "key": "user.smoke_alarms",
+   "namespace": "default"
+  },
+  {
+   "id": "m053",
+   "text": "Mrs. Petrie next door feeds the hens when Nerea is away.",
+   "key": "user.neighbour",
+   "namespace": "default"
+  },
+  {
+   "id": "m054",
+   "text": "She keeps three hens: Dot, Maude and Pepper.",
+   "key": "user.hens",
+   "namespace": "default"
+  },
+  {
+   "id": "m055",
+   "text": "In 2022 she planted a feijoa and a lemon tree; the lemon needs frost cloth in winter.",
+   "key": "user.garden",
+   "namespace": "default"
+  },
+  {
+   "id": "m056",
+   "text": "The guest wifi is called KittiwakeGuest, and its password is on a card on the fridge.",
+   "key": "user.guest_wifi",
+   "namespace": "default"
+  },
+  {
+   "id": "m057",
+   "text": "Recycling goes to the kerb on Tuesday nights, alternating the yellow bin and the blue glass crate.",
+   "key": "user.recycling",
+   "namespace": "default"
+  },
+  {
+   "id": "m058",
+   "text": "On 12 April 2027 she flies to Bilbao for five weeks to be near her father.",
+   "key": "user.spain_trip",
+   "namespace": "default"
+  },
+  {
+   "id": "m059",
+   "text": "In December 2025 she walked the Milford Track with Philippa.",
+   "key": "user.milford",
+   "namespace": "default"
+  },
+  {
+   "id": "m060",
+   "text": "She and Wiremu will spend the last weekend of January 2027 on Stewart Island, hoping to see kiwi.",
+   "key": "user.stewart_island",
+   "namespace": "default"
+  },
+  {
+   "id": "m061",
+   "text": "On long flights she takes an aisle seat and wears compression socks.",
+   "key": "user.flight_seat",
+   "namespace": "default"
+  },
+  {
+   "id": "m062",
+   "text": "She has held both Spanish and New Zealand citizenship since 2022.",
+   "key": "user.citizenship",
+   "namespace": "default"
+  },
+  {
+   "id": "m063",
+   "text": "She travels with hand luggage only, since a suitcase was lost in Doha in 2019.",
+   "key": "user.luggage",
+   "namespace": "default"
+  },
+  {
+   "id": "m064",
+   "text": "She is a self-employed data engineer; her company is Castellbrook Data Ltd.",
+   "key": "user.business",
+   "namespace": "default"
+  },
+  {
+   "id": "m065",
+   "text": "She charges 145 dollars an hour, and half of that to non-profits.",
+   "key": "user.rate",
+   "namespace": "default"
+  },
+  {
+   "id": "m066",
+   "text": "Until 2022 she was a data analyst at a regional hospital.",
+   "key": "user.previous_job",
+   "namespace": "default"
+  },
+  {
+   "id": "m067",
+   "text": "She works from 07:00 to 15:30 and keeps Friday afternoons free.",
+   "key": "user.work_hours",
+   "namespace": "default"
+  },
+  {
+   "id": "m068",
+   "text": "After a burnout in 2022 she never takes more than three clients at once.",
+   "key": "user.client_limit",
+   "namespace": "default"
+  },
+  {
+   "id": "m069",
+   "text": "Her goal for 2027 is to pass the coastal skipper's certificate.",
+   "key": "user.goal_2027",
+   "namespace": "default"
+  },
+  {
+   "id": "m070",
+   "text": "She has a MacBook Air M3 with 24 GB of memory and a 27-inch monitor.",
+   "key": "user.computer",
+   "namespace": "default"
+  },
+  {
+   "id": "m071",
+   "text": "She uses VS Code with a light theme, because dark ones blur with her astigmatism.",
+   "key": "user.editor",
+   "namespace": "default"
+  },
+  {
+   "id": "m072",
+   "text": "Her shell is fish, so bash-only syntax doesn't work for her.",
+   "key": "user.shell",
+   "namespace": "default"
+  },
+  {
+   "id": "m073",
+   "text": "She wants blunt feedback without flattery, in British spelling.",
+   "key": "user.feedback_style",
+   "namespace": "default"
+  },
+  {
+   "id": "m074",
+   "text": "She understands new concepts best from a small worked example before the theory.",
+   "key": "user.learning_style",
+   "namespace": "default"
+  },
+  {
+   "id": "m075",
+   "text": "Her calendar is in Fastmail: green is personal, orange is client work.",
+   "key": "user.calendar",
+   "namespace": "default"
+  },
+  {
+   "id": "m076",
+   "text": "She keeps her notes in Obsidian and syncs them through a private Git repository.",
+   "key": "user.notes",
+   "namespace": "default"
+  },
+  {
+   "id": "m077",
+   "text": "Her iPhone SE is always on silent, so texting works better than calling.",
+   "key": "user.phone",
+   "namespace": "default"
+  },
+  {
+   "id": "m078",
+   "text": "Her emergency contact is Philippa, because her family is overseas.",
+   "key": "user.emergency_contact",
+   "namespace": "default"
+  },
+  {
+   "id": "m079",
+   "text": "Suspension bridges make her dizzy, and she needs someone to walk in front of her.",
+   "key": "user.fear",
+   "namespace": "default"
+  },
+  {
+   "id": "m080",
+   "text": "She writes a quarterly column about tides for a small sailing magazine.",
+   "key": "user.magazine",
+   "namespace": "default"
+  },
+  {
+   "id": "m081",
+   "text": "Kelpline gathers water temperature, salinity and oxygen readings from mussel farms and turns them into harvest advice.",
+   "key": "project.purpose",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m082",
+   "text": "The client is Southern Fjord Mussels; the contact is Hemi Tautari, the operations manager.",
+   "key": "project.client",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m083",
+   "text": "The Kelpline contract runs until 30 June 2027 and covers 60 hours a month.",
+   "key": "project.contract",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m084",
+   "text": "Sensors transmit over LoRaWAN every 15 minutes, and the readings land on an MQTT broker.",
+   "key": "data.ingest",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m085",
+   "text": "Pipelines are written in Python 3.12 and run in Dagster; it replaced cron because nobody noticed when a cron job failed.",
+   "key": "project.orchestration",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m086",
+   "text": "Raw readings are stored as Parquet files, partitioned by farm and day.",
+   "key": "data.raw_storage",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m087",
+   "text": "The warehouse is ClickHouse on a single node with 32 GB of memory.",
+   "key": "data.warehouse",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m088",
+   "text": "Transformations are dbt models: staging models start with stg_, final ones with mart_.",
+   "key": "convention.dbt",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m089",
+   "text": "Farmers see a Grafana dashboard, limited to six panels because they open it on phones on the boat.",
+   "key": "project.dashboard",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m090",
+   "text": "When dissolved oxygen is below 5 mg/L in two readings in a row, the farm manager gets a text message.",
+   "key": "alert.oxygen",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m091",
+   "text": "Water above 19 degrees triggers only an email, not a text message.",
+   "key": "alert.temperature",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m092",
+   "text": "The salinity probes drift, so Lesieli recalibrates them every six weeks.",
+   "key": "sensor.calibration",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m093",
+   "text": "There are four farms: Heron Inlet, Cray Bay, North Arm and Tussock Cove.",
+   "key": "farm.list",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m094",
+   "text": "North Arm has poor reception and its data can arrive eight hours late, so the daily job waits until 10:00.",
+   "key": "farm.north_arm",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m095",
+   "text": "On 5 October 2026 the Cray Bay gateway's clock jumped back to 1970; rows with a timestamp older than 30 days now go to a quarantine table.",
+   "key": "incident.clock",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m096",
+   "text": "On 14 November 2026 the system sent 1,900 text messages in one night; alerts are now limited to one per farm per hour.",
+   "key": "incident.texts",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m097",
+   "text": "Kelpline runs with Docker Compose on one virtual server in Wellington, because the client wants the data to stay in New Zealand.",
+   "key": "deploy.target",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m098",
+   "text": "Pushing to the `release` branch deploys: GitHub Actions logs in over SSH and restarts the containers.",
+   "key": "deploy.process",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m099",
+   "text": "Secrets are in a SOPS-encrypted file in the repo; the age key to open it is in 1Password.",
+   "key": "security.secrets",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m100",
+   "text": "The pytest suite replays a recorded week of sensor data from Heron Inlet.",
+   "key": "test.fixtures",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m101",
+   "text": "Great Expectations stops the pipeline when more than 2 percent of the salinity values are missing.",
+   "key": "test.data_quality",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m102",
+   "text": "All timestamps are stored in UTC and converted to New Zealand time only in the dashboard.",
+   "key": "convention.time",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m103",
+   "text": "Ruff does linting and formatting; mypy strict mode applies only to the core/ folder.",
+   "key": "convention.python",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m104",
+   "text": "Harvest advice comes from simple threshold rules, not machine learning, because there are only 14 months of history.",
+   "key": "decision.rules",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m105",
+   "text": "Hosting costs 310 dollars a month and is billed straight to the client.",
+   "key": "project.cost",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m106",
+   "text": "The warehouse is snapshotted every night at 02:30 and snapshots are kept for 14 days; a restore is rehearsed every quarter.",
+   "key": "data.backup",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m107",
+   "text": "Next on the roadmap are algae bloom warnings based on satellite images, due in April 2027.",
+   "key": "project.roadmap",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m108",
+   "text": "Mosswork is the web app in which the Green Gully Trust rosters its volunteers for tree planting and pest trapping.",
+   "key": "project.purpose",
+   "namespace": "mosswork"
+  },
+  {
+   "id": "m109",
+   "text": "Bronwyn Asher coordinates the volunteers at the Trust; Dev Malhotra, the treasurer, approves any spending.",
+   "key": "team.trust",
+   "namespace": "mosswork"
+  },
+  {
+   "id": "m110",
+   "text": "Mosswork is built with Ruby on Rails 8 and Hotwire, without a JavaScript framework, so that volunteers can maintain it.",
+   "key": "project.stack",
+   "namespace": "mosswork"
+  },
+  {
+   "id": "m111",
+   "text": "Mosswork stores its data in PostgreSQL 17.",
+   "key": "project.database",
+   "namespace": "mosswork"
+  },
+  {
+   "id": "m112",
+   "text": "Mosswork is hosted on Fly.io in Sydney, on two machines.",
+   "key": "deploy.target",
+   "namespace": "mosswork"
+  },
+  {
+   "id": "m113",
+   "text": "Background jobs run on Solid Queue, which saves paying for a Redis server.",
+   "key": "project.jobs",
+   "namespace": "mosswork"
+  },
+  {
+   "id": "m114",
+   "text": "Volunteers get a reminder email 48 hours before a shift, sent through Postmark.",
+   "key": "feature.reminders",
+   "namespace": "mosswork"
+  },
+  {
+   "id": "m115",
+   "text": "People sign in with a link sent by email that is valid for 20 minutes; there are no passwords because many volunteers are elderly.",
+   "key": "feature.login",
+   "namespace": "mosswork"
+  },
+  {
+   "id": "m116",
+   "text": "The roles are volunteer, team leader and coordinator; only coordinators may export data.",
+   "key": "security.roles",
+   "namespace": "mosswork"
+  },
+  {
+   "id": "m117",
+   "text": "Health notes about volunteers are encrypted and deleted 12 months after their last shift.",
+   "key": "privacy.health_notes",
+   "namespace": "mosswork"
+  },
+  {
+   "id": "m118",
+   "text": "Anyone under 16 needs a consent form signed by a guardian before the first shift.",
+   "key": "policy.minors",
+   "namespace": "mosswork"
+  },
+  {
+   "id": "m119",
+   "text": "There are 640 registered volunteers, of whom about 180 are active in a month.",
+   "key": "project.size",
+   "namespace": "mosswork"
+  },
+  {
+   "id": "m120",
+   "text": "On 8 September 2026, 70 people turned up for 35 planting places because of a race condition; sign-up now locks the row.",
+   "key": "incident.overbooking",
+   "namespace": "mosswork"
+  },
+  {
+   "id": "m121",
+   "text": "On 2 June 2026 reminder emails landed in spam because the DKIM record was forgotten when the domain moved.",
+   "key": "incident.spam",
+   "namespace": "mosswork"
+  },
+  {
+   "id": "m122",
+   "text": "System tests use Capybara with headless Chrome; tests tagged flaky are retried twice.",
+   "key": "test.system",
+   "namespace": "mosswork"
+  },
+  {
+   "id": "m123",
+   "text": "Run `bin/rails test:all` before merging; it takes nine minutes.",
+   "key": "test.run",
+   "namespace": "mosswork"
+  },
+  {
+   "id": "m124",
+   "text": "A RuboCop offence fails the GitHub Actions build and blocks the merge.",
+   "key": "convention.lint",
+   "namespace": "mosswork"
+  },
+  {
+   "id": "m125",
+   "text": "Reusable interface parts are ViewComponents, and inline styles are not allowed.",
+   "key": "convention.views",
+   "namespace": "mosswork"
+  },
+  {
+   "id": "m126",
+   "text": "Pull requests stay under 300 lines and need one review, from Nerea or Oskar.",
+   "key": "convention.pull_requests",
+   "namespace": "mosswork"
+  },
+  {
+   "id": "m127",
+   "text": "Oskar Lindgren is a volunteer developer who contributes on Sundays; Talia Moreau does the design.",
+   "key": "team.contributors",
+   "namespace": "mosswork"
+  },
+  {
+   "id": "m128",
+   "text": "The interface is in English and te reo Māori; Aroha at the Trust checks the translations.",
+   "key": "feature.languages",
+   "namespace": "mosswork"
+  },
+  {
+   "id": "m129",
+   "text": "The trap map uses Leaflet and can be downloaded for use where there is no coverage.",
+   "key": "feature.trap_map",
+   "namespace": "mosswork"
+  },
+  {
+   "id": "m130",
+   "text": "A council grant of 18,000 dollars pays for Mosswork until September 2027.",
+   "key": "project.funding",
+   "namespace": "mosswork"
+  },
+  {
+   "id": "m131",
+   "text": "Deploys happen on weekdays before noon, never at weekends, when the planting days take place.",
+   "key": "deploy.window",
+   "namespace": "mosswork"
+  },
+  {
+   "id": "m132",
+   "text": "Migrations run as a release command, and the strong_migrations gem blocks dangerous ones.",
+   "key": "deploy.migrations",
+   "namespace": "mosswork"
+  },
+  {
+   "id": "m133",
+   "text": "Version 3, planned for March 2027, will let volunteers subscribe to their shifts from their own calendar app.",
+   "key": "project.roadmap",
+   "namespace": "mosswork"
+  },
+  {
+   "id": "m134",
+   "text": "There will be no native app; an installable web app is enough and avoids app store fees and reviews.",
+   "key": "decision.no_native_app",
+   "namespace": "mosswork"
+  },
+  {
+   "id": "m135",
+   "text": "Orrery is the booking site for night tours of a small hilltop observatory owned by Ferdinand Quayle.",
+   "key": "project.purpose",
+   "namespace": "orrery"
+  },
+  {
+   "id": "m136",
+   "text": "The Orrery site is made with Astro and TypeScript; its API is a Hono app on Cloudflare Workers.",
+   "key": "project.stack",
+   "namespace": "orrery"
+  },
+  {
+   "id": "m137",
+   "text": "Bookings are stored in Cloudflare D1; before that they were kept in a Google Sheet.",
+   "key": "project.database",
+   "namespace": "orrery"
+  },
+  {
+   "id": "m138",
+   "text": "Guests pay through Stripe Checkout and get a full refund if they cancel at least 24 hours ahead.",
+   "key": "feature.payments",
+   "namespace": "orrery"
+  },
+  {
+   "id": "m139",
+   "text": "A tour is called off when the forecast at 16:00 shows more than 70 percent cloud; guests choose a refund or a new date.",
+   "key": "policy.weather",
+   "namespace": "orrery"
+  },
+  {
+   "id": "m140",
+   "text": "A tour takes at most 14 guests, because that is what the dome holds, and needs at least 4 to go ahead.",
+   "key": "policy.capacity",
+   "namespace": "orrery"
+  },
+  {
+   "id": "m141",
+   "text": "Adults pay 65 dollars and children under 12 pay 30.",
+   "key": "project.prices",
+   "namespace": "orrery"
+  },
+  {
+   "id": "m142",
+   "text": "Tours run from March to October only, because summer nights are too short.",
+   "key": "policy.season",
+   "namespace": "orrery"
+  },
+  {
+   "id": "m143",
+   "text": "The Orrery site is in English and Japanese; the Japanese text is written by Haruka, a freelancer.",
+   "key": "feature.languages",
+   "namespace": "orrery"
+  },
+  {
+   "id": "m144",
+   "text": "On 28 September 2026, after the clocks changed, tour times were shown an hour off and 22 guests came late; date handling now uses the Temporal API.",
+   "key": "incident.clock_change",
+   "namespace": "orrery"
+  },
+  {
+   "id": "m145",
+   "text": "On 3 July 2026 the Stripe webhook secret was rotated without updating ours, leaving 31 paid bookings unconfirmed; an alert now fires after 10 minutes.",
+   "key": "incident.webhook",
+   "namespace": "orrery"
+  },
+  {
+   "id": "m146",
+   "text": "CI runs `wrangler deploy` on every merge to main, and each pull request gets its own preview address.",
+   "key": "deploy.process",
+   "namespace": "orrery"
+  },
+  {
+   "id": "m147",
+   "text": "The domain expires on 9 March 2027; it is registered in Ferdinand's name and auto-renew is off.",
+   "key": "project.domain",
+   "namespace": "orrery"
+  },
+  {
+   "id": "m148",
+   "text": "Playwright end-to-end tests run against the preview deployment of each pull request.",
+   "key": "test.e2e",
+   "namespace": "orrery"
+  },
+  {
+   "id": "m149",
+   "text": "Unit tests use Vitest and sit next to the source file they cover.",
+   "key": "test.unit",
+   "namespace": "orrery"
+  },
+  {
+   "id": "m150",
+   "text": "Biome lints and formats the code; it replaced ESLint and Prettier because one tool is simpler and faster.",
+   "key": "convention.tooling",
+   "namespace": "orrery"
+  },
+  {
+   "id": "m151",
+   "text": "Styling is plain CSS with design tokens; Tailwind is not used.",
+   "key": "convention.css",
+   "namespace": "orrery"
+  },
+  {
+   "id": "m152",
+   "text": "The site is dark with red accents only, so that it doesn't spoil visitors' night vision.",
+   "key": "design.theme",
+   "namespace": "orrery"
+  },
+  {
+   "id": "m153",
+   "text": "The home page may load at most 100 kB of JavaScript and must score 95 or more in Lighthouse.",
+   "key": "performance.budget",
+   "namespace": "orrery"
+  },
+  {
+   "id": "m154",
+   "text": "Confirmation emails go out through Resend and contain a QR code that is scanned at the gate.",
+   "key": "feature.tickets",
+   "namespace": "orrery"
+  },
+  {
+   "id": "m155",
+   "text": "The guides are Lorcan and Mei; Mei leads the tours in Japanese.",
+   "key": "team.guides",
+   "namespace": "orrery"
+  },
+  {
+   "id": "m156",
+   "text": "Ferdinand edits the page texts himself in Keystatic, without needing a developer.",
+   "key": "project.content",
+   "namespace": "orrery"
+  },
+  {
+   "id": "m157",
+   "text": "Visits are measured with Plausible; in August 2026, 3.4 percent of visitors made a booking.",
+   "key": "project.analytics",
+   "namespace": "orrery"
+  },
+  {
+   "id": "m158",
+   "text": "Orrery is a fixed-price job of 12,000 dollars in three instalments; the last one has not been paid yet.",
+   "key": "project.fee",
+   "namespace": "orrery"
+  },
+  {
+   "id": "m159",
+   "text": "The dome is reached by 22 steps and has no wheelchair access; the booking page must say so.",
+   "key": "policy.access",
+   "namespace": "orrery"
+  },
+  {
+   "id": "m160",
+   "text": "Ferdinand wants gift vouchers on the site before Father's Day in September 2027.",
+   "key": "project.roadmap",
+   "namespace": "orrery"
+  }
+ ],
+ "queries": [
+  {
+   "id": "q001",
+   "q": "when did I buy the house in Dunedin?",
+   "namespace": "default",
+   "expected": [
+    "m002"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q002",
+   "q": "how much rent does Tamsin pay a week for the small bedroom",
+   "namespace": "default",
+   "expected": [
+    "m005"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q003",
+   "q": "what does my twin sister Ainhoa do",
+   "namespace": "default",
+   "expected": [
+    "m006"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q004",
+   "q": "which weeks is Pintxo with me",
+   "namespace": "default",
+   "expected": [
+    "m010"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q005",
+   "q": "when does Moana walk Pintxo",
+   "namespace": "default",
+   "expected": [
+    "m012"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q006",
+   "q": "when does Unai turn 10?",
+   "namespace": "default",
+   "expected": [
+    "m014"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q007",
+   "q": "where is my blue inhaler",
+   "namespace": "default",
+   "expected": [
+    "m017"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q008",
+   "q": "what does penicillin do to me",
+   "namespace": "default",
+   "expected": [
+    "m018"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q009",
+   "q": "what time do I talk to my counsellor on Mondays",
+   "namespace": "default",
+   "expected": [
+    "m020"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q010",
+   "q": "which shoulder did I dislocate, and how",
+   "namespace": "default",
+   "expected": [
+    "m022"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q011",
+   "q": "what kind of bread do I bake on Sundays",
+   "namespace": "default",
+   "expected": [
+    "m026"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q012",
+   "q": "how much is the vegetable box from Harrow Farm",
+   "namespace": "default",
+   "expected": [
+    "m027"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q013",
+   "q": "where is the yacht moored",
+   "namespace": "default",
+   "expected": [
+    "m030"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q014",
+   "q": "what am I knitting for my mother",
+   "namespace": "default",
+   "expected": [
+    "m032"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q015",
+   "q": "In which months does the choir give its concerts?",
+   "namespace": "default",
+   "expected": [
+    "m033"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q016",
+   "q": "when does my book club meet",
+   "namespace": "default",
+   "expected": [
+    "m036"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q017",
+   "q": "what price is the Honda motorbike for sale at",
+   "namespace": "default",
+   "expected": [
+    "m040"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q018",
+   "q": "what percent is my mortgage fixed at and until when",
+   "namespace": "default",
+   "expected": [
+    "m043"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q019",
+   "q": "who files my GST return",
+   "namespace": "default",
+   "expected": [
+    "m044"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q020",
+   "q": "how much do I put into KiwiSaver?",
+   "namespace": "default",
+   "expected": [
+    "m046"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q021",
+   "q": "when is Sione the roofer coming",
+   "namespace": "default",
+   "expected": [
+    "m050"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q022",
+   "q": "where's the main water valve",
+   "namespace": "default",
+   "expected": [
+    "m051"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q023",
+   "q": "what are my hens called",
+   "namespace": "default",
+   "expected": [
+    "m054"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q024",
+   "q": "what's the guest wifi called and where do I find the password",
+   "namespace": "default",
+   "expected": [
+    "m056"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q025",
+   "q": "when do I fly to Bilbao, and for how long",
+   "namespace": "default",
+   "expected": [
+    "m058"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q026",
+   "q": "what do I charge per hour",
+   "namespace": "default",
+   "expected": [
+    "m065"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q027",
+   "q": "what's the maximum number of clients I take on at once?",
+   "namespace": "default",
+   "expected": [
+    "m068"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q028",
+   "q": "how much memory does my macbook have",
+   "namespace": "default",
+   "expected": [
+    "m070"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q029",
+   "q": "which shell do I use",
+   "namespace": "default",
+   "expected": [
+    "m072"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q030",
+   "q": "Who is my emergency contact?",
+   "namespace": "default",
+   "expected": [
+    "m078"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q031",
+   "q": "how often do the sensors transmit",
+   "namespace": "kelpline",
+   "expected": [
+    "m084"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q032",
+   "q": "how much memory does the warehouse node have",
+   "namespace": "kelpline",
+   "expected": [
+    "m087"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q033",
+   "q": "what prefix do staging models get in dbt",
+   "namespace": "kelpline",
+   "expected": [
+    "m088"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q034",
+   "q": "at what dissolved oxygen level does the farm manager get a text message",
+   "namespace": "kelpline",
+   "expected": [
+    "m090"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q035",
+   "q": "what are the four farms called?",
+   "namespace": "kelpline",
+   "expected": [
+    "m093"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q036",
+   "q": "what happened to the gateway clock at Cray Bay",
+   "namespace": "kelpline",
+   "expected": [
+    "m095"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q037",
+   "q": "which branch do I push to for a deploy",
+   "namespace": "kelpline",
+   "expected": [
+    "m098"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q038",
+   "q": "How many salinity values may be missing before the pipeline stops?",
+   "namespace": "kelpline",
+   "expected": [
+    "m101"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q039",
+   "q": "what does hosting cost a month",
+   "namespace": "kelpline",
+   "expected": [
+    "m105"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q040",
+   "q": "at what time is the warehouse snapshot taken, and how long are snapshots kept",
+   "namespace": "kelpline",
+   "expected": [
+    "m106"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q041",
+   "q": "who approves spending at the Trust",
+   "namespace": "mosswork",
+   "expected": [
+    "m109"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q042",
+   "q": "which postgres version is mosswork on",
+   "namespace": "mosswork",
+   "expected": [
+    "m111"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q043",
+   "q": "how long is the sign-in link valid",
+   "namespace": "mosswork",
+   "expected": [
+    "m115"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q044",
+   "q": "who may export data?",
+   "namespace": "mosswork",
+   "expected": [
+    "m116"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q045",
+   "q": "how many registered volunteers are there",
+   "namespace": "mosswork",
+   "expected": [
+    "m119"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q046",
+   "q": "how often are flaky system tests retried",
+   "namespace": "mosswork",
+   "expected": [
+    "m122"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q047",
+   "q": "how many lines can a pull request have, and who reviews it",
+   "namespace": "mosswork",
+   "expected": [
+    "m126"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q048",
+   "q": "how big is the council grant and when does it end",
+   "namespace": "mosswork",
+   "expected": [
+    "m130"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q049",
+   "q": "what library does the trap map use",
+   "namespace": "mosswork",
+   "expected": [
+    "m129"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q050",
+   "q": "which gem blocks dangerous migrations",
+   "namespace": "mosswork",
+   "expected": [
+    "m132"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q051",
+   "q": "where are bookings stored?",
+   "namespace": "orrery",
+   "expected": [
+    "m137"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q052",
+   "q": "how many guests fit on a tour",
+   "namespace": "orrery",
+   "expected": [
+    "m140"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q053",
+   "q": "what do children under 12 pay",
+   "namespace": "orrery",
+   "expected": [
+    "m141"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q054",
+   "q": "In which months do tours run?",
+   "namespace": "orrery",
+   "expected": [
+    "m142"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q055",
+   "q": "why did 22 guests come late on 28 september",
+   "namespace": "orrery",
+   "expected": [
+    "m144"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q056",
+   "q": "when does the domain expire and is auto-renew on",
+   "namespace": "orrery",
+   "expected": [
+    "m147"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q057",
+   "q": "where do unit tests go and what do we run them with",
+   "namespace": "orrery",
+   "expected": [
+    "m149"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q058",
+   "q": "how much javascript may the home page load?",
+   "namespace": "orrery",
+   "expected": [
+    "m153"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q059",
+   "q": "which guide leads the Japanese tours",
+   "namespace": "orrery",
+   "expected": [
+    "m155"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q060",
+   "q": "what percent of visitors made a booking in August",
+   "namespace": "orrery",
+   "expected": [
+    "m157"
+   ],
+   "kind": "plain"
+  },
+  {
+   "id": "q061",
+   "q": "someone has to introduce me on stage, how do you say my first name",
+   "namespace": "default",
+   "expected": [
+    "m001"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q062",
+   "q": "am I originally from here",
+   "namespace": "default",
+   "expected": [
+    "m003"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q063",
+   "q": "how old am I",
+   "namespace": "default",
+   "expected": [
+    "m004"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q064",
+   "q": "what's wrong with dad and who looks after him",
+   "namespace": "default",
+   "expected": [
+    "m007"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q065",
+   "q": "which month will mum be staying with me",
+   "namespace": "default",
+   "expected": [
+    "m008"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q066",
+   "q": "how do things stand between me and my former husband",
+   "namespace": "default",
+   "expected": [
+    "m009"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q067",
+   "q": "I'm at the pet shop. Which flavour should I avoid for the dog?",
+   "namespace": "default",
+   "expected": [
+    "m011"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q068",
+   "q": "who am I dating",
+   "namespace": "default",
+   "expected": [
+    "m013"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q069",
+   "q": "which of my mates is about to become a parent",
+   "namespace": "default",
+   "expected": [
+    "m015"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q070",
+   "q": "can I eat a normal croissant?",
+   "namespace": "default",
+   "expected": [
+    "m016"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q071",
+   "q": "how long before my medicine runs out should I ask for a new script",
+   "namespace": "default",
+   "expected": [
+    "m019"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q072",
+   "q": "what do I need to book every year to be sure there's no cancer",
+   "namespace": "default",
+   "expected": [
+    "m021"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q073",
+   "q": "would I say yes to a cup of black tea",
+   "namespace": "default",
+   "expected": [
+    "m023"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q074",
+   "q": "dish that reminds me of nan",
+   "namespace": "default",
+   "expected": [
+    "m024"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q075",
+   "q": "pizza toppings to leave off for me",
+   "namespace": "default",
+   "expected": [
+    "m025"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q076",
+   "q": "where do we order dinner from at the end of the working week, and why there",
+   "namespace": "default",
+   "expected": [
+    "m028"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q077",
+   "q": "Is a bottle of wine a good thank-you present for me?",
+   "namespace": "default",
+   "expected": [
+    "m029"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q078",
+   "q": "which evenings am I out on the water in January",
+   "namespace": "default",
+   "expected": [
+    "m031"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q079",
+   "q": "what's my camera",
+   "namespace": "default",
+   "expected": [
+    "m034"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q080",
+   "q": "am I learning any language",
+   "namespace": "default",
+   "expected": [
+    "m035"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q081",
+   "q": "put something on while I'm programming",
+   "namespace": "default",
+   "expected": [
+    "m037"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q082",
+   "q": "what do I like to have on when I'm in bed with the flu",
+   "namespace": "default",
+   "expected": [
+    "m038"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q083",
+   "q": "could I drive 150 km in the cold months without stopping to plug in?",
+   "namespace": "default",
+   "expected": [
+    "m039"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q084",
+   "q": "how do I get to my desk and how long does it take",
+   "namespace": "default",
+   "expected": [
+    "m041"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q085",
+   "q": "If a quake wrecks my place, how much do I have to cover myself?",
+   "namespace": "default",
+   "expected": [
+    "m042"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q086",
+   "q": "when's payday",
+   "namespace": "default",
+   "expected": [
+    "m045"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q087",
+   "q": "does anyone owe me money",
+   "namespace": "default",
+   "expected": [
+    "m047"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q088",
+   "q": "can I afford another restaurant dinner, what's my cap?",
+   "namespace": "default",
+   "expected": [
+    "m048"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q089",
+   "q": "what maintenance does the heating need",
+   "namespace": "default",
+   "expected": [
+    "m049"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q090",
+   "q": "when do I swap the batteries in the things on the ceiling",
+   "namespace": "default",
+   "expected": [
+    "m052"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q091",
+   "q": "who looks after the chooks while I'm on holiday",
+   "namespace": "default",
+   "expected": [
+    "m053"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q092",
+   "q": "frost tonight! anything in the garden to cover?",
+   "namespace": "default",
+   "expected": [
+    "m055"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q093",
+   "q": "what do I have to put out on the street on tuesday, is it always the same one",
+   "namespace": "default",
+   "expected": [
+    "m057"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q094",
+   "q": "which big hike have I already done and who came along",
+   "namespace": "default",
+   "expected": [
+    "m059"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q095",
+   "q": "romantic getaway plans",
+   "namespace": "default",
+   "expected": [
+    "m060"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q096",
+   "q": "booking me a long-haul flight, where should I sit",
+   "namespace": "default",
+   "expected": [
+    "m061"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q097",
+   "q": "which passports can I travel on?",
+   "namespace": "default",
+   "expected": [
+    "m062"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q098",
+   "q": "why don't I ever check a bag",
+   "namespace": "default",
+   "expected": [
+    "m063"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q099",
+   "q": "am I an employee somewhere or do I have my own company",
+   "namespace": "default",
+   "expected": [
+    "m064"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q100",
+   "q": "Where did I work before I went out on my own?",
+   "namespace": "default",
+   "expected": [
+    "m066"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q101",
+   "q": "can a client get me on a call at 4 in the afternoon",
+   "namespace": "default",
+   "expected": [
+    "m067"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q102",
+   "q": "what exam am I hoping to pass next year",
+   "namespace": "default",
+   "expected": [
+    "m069"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q103",
+   "q": "why don't I use dark mode in my editor",
+   "namespace": "default",
+   "expected": [
+    "m071"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q104",
+   "q": "you reviewed my draft. how nice do you have to be about it",
+   "namespace": "default",
+   "expected": [
+    "m073"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q105",
+   "q": "how should you teach me something I've never seen before",
+   "namespace": "default",
+   "expected": [
+    "m074"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q106",
+   "q": "what does an orange entry in my agenda mean",
+   "namespace": "default",
+   "expected": [
+    "m075"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q107",
+   "q": "where do I write things down",
+   "namespace": "default",
+   "expected": [
+    "m076"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q108",
+   "q": "best way to get hold of me quickly",
+   "namespace": "default",
+   "expected": [
+    "m077"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q109",
+   "q": "is there something on a hiking trail that would scare me",
+   "namespace": "default",
+   "expected": [
+    "m079"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q110",
+   "q": "do I publish anything",
+   "namespace": "default",
+   "expected": [
+    "m080"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q111",
+   "q": "where do the numbers in our tests come from",
+   "namespace": "kelpline",
+   "expected": [
+    "m100"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q112",
+   "q": "is the type checker strict everywhere or only in part of the code",
+   "namespace": "kelpline",
+   "expected": [
+    "m103"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q113",
+   "q": "give me the one-line pitch of this project",
+   "namespace": "kelpline",
+   "expected": [
+    "m081"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q114",
+   "q": "who do I ring at the customer",
+   "namespace": "kelpline",
+   "expected": [
+    "m082"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q115",
+   "q": "how many hours can I bill them every month, and till when",
+   "namespace": "kelpline",
+   "expected": [
+    "m083"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q116",
+   "q": "why did we stop using cron",
+   "namespace": "kelpline",
+   "expected": [
+    "m085"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q117",
+   "q": "how are the untouched measurements laid out on disk",
+   "namespace": "kelpline",
+   "expected": [
+    "m086"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q118",
+   "q": "can I add a seventh chart for the farmers",
+   "namespace": "kelpline",
+   "expected": [
+    "m089"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q119",
+   "q": "the sea is getting too warm, how do people find out",
+   "namespace": "kelpline",
+   "expected": [
+    "m091"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q120",
+   "q": "who looks after the probes and how often",
+   "namespace": "kelpline",
+   "expected": [
+    "m092"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q121",
+   "q": "Why does the daily run start so late in the morning?",
+   "namespace": "kelpline",
+   "expected": [
+    "m094"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q122",
+   "q": "what stops us from spamming a farmer's phone",
+   "namespace": "kelpline",
+   "expected": [
+    "m096"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q123",
+   "q": "why are we not on a big american cloud",
+   "namespace": "kelpline",
+   "expected": [
+    "m097"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q124",
+   "q": "I just cloned the repo and can't read the credentials, what do I need",
+   "namespace": "kelpline",
+   "expected": [
+    "m099"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q125",
+   "q": "which timezone goes into the tables",
+   "namespace": "kelpline",
+   "expected": [
+    "m102"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q126",
+   "q": "why is there no AI model behind the recommendations",
+   "namespace": "kelpline",
+   "expected": [
+    "m104"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q127",
+   "q": "what are we building next",
+   "namespace": "kelpline",
+   "expected": [
+    "m107"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q128",
+   "q": "which provider are we hosted with",
+   "namespace": "mosswork",
+   "expected": [
+    "m112"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q129",
+   "q": "build is red but every test passes. could it be a code style thing?",
+   "namespace": "mosswork",
+   "expected": [
+    "m124"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q130",
+   "q": "what does the charity use this for",
+   "namespace": "mosswork",
+   "expected": [
+    "m108"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q131",
+   "q": "can I add React to this",
+   "namespace": "mosswork",
+   "expected": [
+    "m110"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q132",
+   "q": "why is there no redis",
+   "namespace": "mosswork",
+   "expected": [
+    "m113"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q133",
+   "q": "how do people remember they signed up for saturday",
+   "namespace": "mosswork",
+   "expected": [
+    "m114"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q134",
+   "q": "how long do we hold on to medical info of someone who left",
+   "namespace": "mosswork",
+   "expected": [
+    "m117"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q135",
+   "q": "a 14-year-old wants to join, what do we need?",
+   "namespace": "mosswork",
+   "expected": [
+    "m118"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q136",
+   "q": "what went wrong that day when twice as many people showed up as we had room for",
+   "namespace": "mosswork",
+   "expected": [
+    "m120"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q137",
+   "q": "why weren't our mails reaching people's inbox in june",
+   "namespace": "mosswork",
+   "expected": [
+    "m121"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q138",
+   "q": "which command do I have to run locally before merging",
+   "namespace": "mosswork",
+   "expected": [
+    "m123"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q139",
+   "q": "where should a button that's used on several pages live",
+   "namespace": "mosswork",
+   "expected": [
+    "m125"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q140",
+   "q": "who can I ask for a mockup",
+   "namespace": "mosswork",
+   "expected": [
+    "m127"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q141",
+   "q": "who proofreads the Māori wording",
+   "namespace": "mosswork",
+   "expected": [
+    "m128"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q142",
+   "q": "is saturday a good day to release",
+   "namespace": "mosswork",
+   "expected": [
+    "m131"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q143",
+   "q": "when can people see their shifts in google calendar",
+   "namespace": "mosswork",
+   "expected": [
+    "m133"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q144",
+   "q": "will this be in the App Store?",
+   "namespace": "mosswork",
+   "expected": [
+    "m134"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q145",
+   "q": "what's still on the owner's wish list",
+   "namespace": "orrery",
+   "expected": [
+    "m160"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q146",
+   "q": "who owns the place we're making this website for",
+   "namespace": "orrery",
+   "expected": [
+    "m135"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q147",
+   "q": "tech behind the backend here",
+   "namespace": "orrery",
+   "expected": [
+    "m136"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q148",
+   "q": "Someone wants their money back two days before the visit, do they get it?",
+   "namespace": "orrery",
+   "expected": [
+    "m138"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q149",
+   "q": "what happens if the sky is overcast on the night",
+   "namespace": "orrery",
+   "expected": [
+    "m139"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q150",
+   "q": "who translates the pages",
+   "namespace": "orrery",
+   "expected": [
+    "m143"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q151",
+   "q": "customers had paid but got no confirmation. what caused that?",
+   "namespace": "orrery",
+   "expected": [
+    "m145"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q152",
+   "q": "how can I show my branch to the owner before it's merged",
+   "namespace": "orrery",
+   "expected": [
+    "m146"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q153",
+   "q": "what checks the whole booking flow automatically",
+   "namespace": "orrery",
+   "expected": [
+    "m148"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q154",
+   "q": "why did we get rid of prettier",
+   "namespace": "orrery",
+   "expected": [
+    "m150"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q155",
+   "q": "can I use utility classes like tailwind for the layout",
+   "namespace": "orrery",
+   "expected": [
+    "m151"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q156",
+   "q": "why is everything black and red",
+   "namespace": "orrery",
+   "expected": [
+    "m152"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q157",
+   "q": "how do visitors prove at the entrance that they booked",
+   "namespace": "orrery",
+   "expected": [
+    "m154"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q158",
+   "q": "there's a typo on the about page, does the owner need me to fix it",
+   "namespace": "orrery",
+   "expected": [
+    "m156"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q159",
+   "q": "does the client still owe us anything",
+   "namespace": "orrery",
+   "expected": [
+    "m158"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q160",
+   "q": "can someone in a wheelchair visit",
+   "namespace": "orrery",
+   "expected": [
+    "m159"
+   ],
+   "kind": "reworded"
+  },
+  {
+   "id": "q161",
+   "q": "what's the name of the care home my father is in",
+   "namespace": "default",
+   "expected": [],
+   "kind": "nearmiss"
+  },
+  {
+   "id": "q162",
+   "q": "how old is Tamsin",
+   "namespace": "default",
+   "expected": [],
+   "kind": "nearmiss"
+  },
+  {
+   "id": "q163",
+   "q": "how much do I pay Moana per walk?",
+   "namespace": "default",
+   "expected": [],
+   "kind": "nearmiss"
+  },
+  {
+   "id": "q164",
+   "q": "how old is Wiremu",
+   "namespace": "default",
+   "expected": [],
+   "kind": "nearmiss"
+  },
+  {
+   "id": "q165",
+   "q": "what's the sex of Philippa's baby",
+   "namespace": "default",
+   "expected": [],
+   "kind": "nearmiss"
+  },
+  {
+   "id": "q166",
+   "q": "where in Christchurch does Philippa live, which street",
+   "namespace": "default",
+   "expected": [],
+   "kind": "nearmiss"
+  },
+  {
+   "id": "q167",
+   "q": "how much is the roof repair going to cost",
+   "namespace": "default",
+   "expected": [],
+   "kind": "nearmiss"
+  },
+  {
+   "id": "q168",
+   "q": "what's the name of the choir I sing in",
+   "namespace": "default",
+   "expected": [],
+   "kind": "nearmiss"
+  },
+  {
+   "id": "q169",
+   "q": "which flight number am I on to Bilbao",
+   "namespace": "default",
+   "expected": [],
+   "kind": "nearmiss"
+  },
+  {
+   "id": "q170",
+   "q": "which hotel are we staying at on Stewart Island",
+   "namespace": "default",
+   "expected": [],
+   "kind": "nearmiss"
+  },
+  {
+   "id": "q171",
+   "q": "which book did we discuss at the last book club",
+   "namespace": "default",
+   "expected": [],
+   "kind": "nearmiss"
+  },
+  {
+   "id": "q172",
+   "q": "what are the names of the two friends I own Kittiwake with",
+   "namespace": "default",
+   "expected": [],
+   "kind": "nearmiss"
+  },
+  {
+   "id": "q173",
+   "q": "when did Callum buy the van",
+   "namespace": "default",
+   "expected": [],
+   "kind": "nearmiss"
+  },
+  {
+   "id": "q174",
+   "q": "how big is my mortgage in total?",
+   "namespace": "default",
+   "expected": [],
+   "kind": "nearmiss"
+  },
+  {
+   "id": "q175",
+   "q": "What brand is the heat pump?",
+   "namespace": "default",
+   "expected": [],
+   "kind": "nearmiss"
+  },
+  {
+   "id": "q176",
+   "q": "when is the MacBook's warranty over",
+   "namespace": "default",
+   "expected": [],
+   "kind": "nearmiss"
+  },
+  {
+   "id": "q177",
+   "q": "What was in last week's Harrow Farm box?",
+   "namespace": "default",
+   "expected": [],
+   "kind": "nearmiss"
+  },
+  {
+   "id": "q178",
+   "q": "what's my counsellor's name",
+   "namespace": "default",
+   "expected": [],
+   "kind": "nearmiss"
+  },
+  {
+   "id": "q179",
+   "q": "how many eggs do the hens lay a week",
+   "namespace": "default",
+   "expected": [],
+   "kind": "nearmiss"
+  },
+  {
+   "id": "q180",
+   "q": "which restaurant does Ainhoa cook at",
+   "namespace": "default",
+   "expected": [],
+   "kind": "nearmiss"
+  },
+  {
+   "id": "q181",
+   "q": "what's Hemi Tautari's mobile number",
+   "namespace": "kelpline",
+   "expected": [],
+   "kind": "nearmiss"
+  },
+  {
+   "id": "q182",
+   "q": "how many sensors are there at Tussock Cove",
+   "namespace": "kelpline",
+   "expected": [],
+   "kind": "nearmiss"
+  },
+  {
+   "id": "q183",
+   "q": "which version of ClickHouse do we run?",
+   "namespace": "kelpline",
+   "expected": [],
+   "kind": "nearmiss"
+  },
+  {
+   "id": "q184",
+   "q": "when were the salinity probes last calibrated",
+   "namespace": "kelpline",
+   "expected": [],
+   "kind": "nearmiss"
+  },
+  {
+   "id": "q185",
+   "q": "how much did the 1,900 text messages cost us",
+   "namespace": "kelpline",
+   "expected": [],
+   "kind": "nearmiss"
+  },
+  {
+   "id": "q186",
+   "q": "which company do we get the satellite images from",
+   "namespace": "kelpline",
+   "expected": [],
+   "kind": "nearmiss"
+  },
+  {
+   "id": "q187",
+   "q": "what pH level triggers an alert",
+   "namespace": "kelpline",
+   "expected": [],
+   "kind": "nearmiss"
+  },
+  {
+   "id": "q188",
+   "q": "How many trees did the volunteers plant this year?",
+   "namespace": "mosswork",
+   "expected": [],
+   "kind": "nearmiss"
+  },
+  {
+   "id": "q189",
+   "q": "what does postmark cost us per month",
+   "namespace": "mosswork",
+   "expected": [],
+   "kind": "nearmiss"
+  },
+  {
+   "id": "q190",
+   "q": "when was Oskar's first contribution",
+   "namespace": "mosswork",
+   "expected": [],
+   "kind": "nearmiss"
+  },
+  {
+   "id": "q191",
+   "q": "what email address does Bronwyn use",
+   "namespace": "mosswork",
+   "expected": [],
+   "kind": "nearmiss"
+  },
+  {
+   "id": "q192",
+   "q": "how many traps are on the map",
+   "namespace": "mosswork",
+   "expected": [],
+   "kind": "nearmiss"
+  },
+  {
+   "id": "q193",
+   "q": "which day in march will version 3 launch",
+   "namespace": "mosswork",
+   "expected": [],
+   "kind": "nearmiss"
+  },
+  {
+   "id": "q194",
+   "q": "what test coverage do we require",
+   "namespace": "mosswork",
+   "expected": [],
+   "kind": "nearmiss"
+  },
+  {
+   "id": "q195",
+   "q": "how old is the observatory",
+   "namespace": "orrery",
+   "expected": [],
+   "kind": "nearmiss"
+  },
+  {
+   "id": "q196",
+   "q": "what does Haruka charge per word",
+   "namespace": "orrery",
+   "expected": [],
+   "kind": "nearmiss"
+  },
+  {
+   "id": "q197",
+   "q": "how big is the telescope in the dome",
+   "namespace": "orrery",
+   "expected": [],
+   "kind": "nearmiss"
+  },
+  {
+   "id": "q198",
+   "q": "how many bookings did we have in total in August 2026?",
+   "namespace": "orrery",
+   "expected": [],
+   "kind": "nearmiss"
+  },
+  {
+   "id": "q199",
+   "q": "at which registrar is the domain registered",
+   "namespace": "orrery",
+   "expected": [],
+   "kind": "nearmiss"
+  },
+  {
+   "id": "q200",
+   "q": "how much will a gift voucher cost",
+   "namespace": "orrery",
+   "expected": [],
+   "kind": "nearmiss"
+  },
+  {
+   "id": "q201",
+   "q": "what's the capital of Kazakhstan",
+   "namespace": "default",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q202",
+   "q": "who composed The Four Seasons",
+   "namespace": "default",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q203",
+   "q": "how many grams are in an ounce",
+   "namespace": "default",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q204",
+   "q": "in which year did people first land on the moon?",
+   "namespace": "default",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q205",
+   "q": "what is the largest ocean on earth",
+   "namespace": "default",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q206",
+   "q": "square root of 2025",
+   "namespace": "default",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q207",
+   "q": "how do you say \"good morning\" in German",
+   "namespace": "default",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q208",
+   "q": "which element has the atomic number 79",
+   "namespace": "default",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q209",
+   "q": "Who wrote One Hundred Years of Solitude?",
+   "namespace": "default",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q210",
+   "q": "how many strings does a standard violin have",
+   "namespace": "default",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q211",
+   "q": "how many sides does a dodecagon have",
+   "namespace": "default",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q212",
+   "q": "what currency do they use in Poland",
+   "namespace": "default",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q213",
+   "q": "who was the first president of the united states",
+   "namespace": "default",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q214",
+   "q": "what does the acronym ACID stand for in databases",
+   "namespace": "kelpline",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q215",
+   "q": "how do I sort a dictionary by value in python",
+   "namespace": "kelpline",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q216",
+   "q": "how many seconds are there in a day",
+   "namespace": "kelpline",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q217",
+   "q": "who invented the telephone",
+   "namespace": "kelpline",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q218",
+   "q": "what's the default port of postgres?",
+   "namespace": "mosswork",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q219",
+   "q": "which HTTP status code means \"not found\"",
+   "namespace": "mosswork",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q220",
+   "q": "how many legs does a spider have",
+   "namespace": "mosswork",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q221",
+   "q": "what is the past tense of \"to seek\"",
+   "namespace": "mosswork",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q222",
+   "q": "how many moons does Mars have",
+   "namespace": "orrery",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q223",
+   "q": "what does JSON stand for",
+   "namespace": "orrery",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q224",
+   "q": "which command lists all docker containers, stopped ones too",
+   "namespace": "orrery",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q225",
+   "q": "What is the speed of light in km/s?",
+   "namespace": "orrery",
+   "expected": [],
+   "kind": "offtopic"
+  },
+  {
+   "id": "q226",
+   "q": "do I have a gym membership",
+   "namespace": "default",
+   "expected": [],
+   "kind": "wrongstore"
+  },
+  {
+   "id": "q227",
+   "q": "what's my blood type?",
+   "namespace": "default",
+   "expected": [],
+   "kind": "wrongstore"
+  },
+  {
+   "id": "q228",
+   "q": "what's my favourite colour",
+   "namespace": "default",
+   "expected": [],
+   "kind": "wrongstore"
+  },
+  {
+   "id": "q229",
+   "q": "who is executor of my will",
+   "namespace": "default",
+   "expected": [],
+   "kind": "wrongstore"
+  },
+  {
+   "id": "q230",
+   "q": "which political party do I support",
+   "namespace": "default",
+   "expected": [],
+   "kind": "wrongstore"
+  },
+  {
+   "id": "q231",
+   "q": "what did I get for christmas last year",
+   "namespace": "default",
+   "expected": [],
+   "kind": "wrongstore"
+  },
+  {
+   "id": "q232",
+   "q": "do I wear a ring",
+   "namespace": "default",
+   "expected": [],
+   "kind": "wrongstore"
+  },
+  {
+   "id": "q233",
+   "q": "what perfume do I use",
+   "namespace": "default",
+   "expected": [],
+   "kind": "wrongstore"
+  },
+  {
+   "id": "q234",
+   "q": "which football team do I support",
+   "namespace": "default",
+   "expected": [],
+   "kind": "wrongstore"
+  },
+  {
+   "id": "q235",
+   "q": "do I have a criminal record",
+   "namespace": "default",
+   "expected": [],
+   "kind": "wrongstore"
+  },
+  {
+   "id": "q236",
+   "q": "what was my nickname at school",
+   "namespace": "default",
+   "expected": [],
+   "kind": "wrongstore"
+  },
+  {
+   "id": "q237",
+   "q": "Which social media accounts do I have?",
+   "namespace": "default",
+   "expected": [],
+   "kind": "wrongstore"
+  },
+  {
+   "id": "q238",
+   "q": "what computer games have I finished",
+   "namespace": "default",
+   "expected": [],
+   "kind": "wrongstore"
+  },
+  {
+   "id": "q239",
+   "q": "where did I learn to play chess",
+   "namespace": "default",
+   "expected": [],
+   "kind": "wrongstore"
+  },
+  {
+   "id": "q240",
+   "q": "what's my favourite museum",
+   "namespace": "default",
+   "expected": [],
+   "kind": "wrongstore"
+  },
+  {
+   "id": "q241",
+   "q": "do I believe in horoscopes",
+   "namespace": "default",
+   "expected": [],
+   "kind": "wrongstore"
+  },
+  {
+   "id": "q242",
+   "q": "what sofa did I want to buy?",
+   "namespace": "default",
+   "expected": [],
+   "kind": "wrongstore"
+  },
+  {
+   "id": "q243",
+   "q": "which supermarket loyalty cards do I have",
+   "namespace": "default",
+   "expected": [],
+   "kind": "wrongstore"
+  },
+  {
+   "id": "q244",
+   "q": "what's our policy on drones",
+   "namespace": "kelpline",
+   "expected": [],
+   "kind": "wrongstore"
+  },
+  {
+   "id": "q245",
+   "q": "did the podcast interview about the project go out",
+   "namespace": "kelpline",
+   "expected": [],
+   "kind": "wrongstore"
+  },
+  {
+   "id": "q246",
+   "q": "which university are we partnering with",
+   "namespace": "kelpline",
+   "expected": [],
+   "kind": "wrongstore"
+  },
+  {
+   "id": "q247",
+   "q": "is there a patent on any of this",
+   "namespace": "kelpline",
+   "expected": [],
+   "kind": "wrongstore"
+  },
+  {
+   "id": "q248",
+   "q": "what's the name of our slack workspace",
+   "namespace": "kelpline",
+   "expected": [],
+   "kind": "wrongstore"
+  },
+  {
+   "id": "q249",
+   "q": "who is in charge of hiring a second engineer",
+   "namespace": "kelpline",
+   "expected": [],
+   "kind": "wrongstore"
+  },
+  {
+   "id": "q250",
+   "q": "do we sell t-shirts or other merchandise",
+   "namespace": "mosswork",
+   "expected": [],
+   "kind": "wrongstore"
+  },
+  {
+   "id": "q251",
+   "q": "what did the penetration test find",
+   "namespace": "mosswork",
+   "expected": [],
+   "kind": "wrongstore"
+  },
+  {
+   "id": "q252",
+   "q": "is there a chatbot in the app",
+   "namespace": "mosswork",
+   "expected": [],
+   "kind": "wrongstore"
+  },
+  {
+   "id": "q253",
+   "q": "which newspaper covered us",
+   "namespace": "mosswork",
+   "expected": [],
+   "kind": "wrongstore"
+  },
+  {
+   "id": "q254",
+   "q": "how do we match volunteers for carpooling",
+   "namespace": "mosswork",
+   "expected": [],
+   "kind": "wrongstore"
+  },
+  {
+   "id": "q255",
+   "q": "do we have a dark mode",
+   "namespace": "mosswork",
+   "expected": [],
+   "kind": "wrongstore"
+  },
+  {
+   "id": "q256",
+   "q": "what's our plan for black friday",
+   "namespace": "orrery",
+   "expected": [],
+   "kind": "wrongstore"
+  },
+  {
+   "id": "q257",
+   "q": "which influencers did we contact",
+   "namespace": "orrery",
+   "expected": [],
+   "kind": "wrongstore"
+  },
+  {
+   "id": "q258",
+   "q": "is there a loyalty programme for people who come back",
+   "namespace": "orrery",
+   "expected": [],
+   "kind": "wrongstore"
+  },
+  {
+   "id": "q259",
+   "q": "did anyone complain about the cookie banner",
+   "namespace": "orrery",
+   "expected": [],
+   "kind": "wrongstore"
+  },
+  {
+   "id": "q260",
+   "q": "where do guests park their cars",
+   "namespace": "orrery",
+   "expected": [],
+   "kind": "wrongstore"
+  }
+ ]
+}

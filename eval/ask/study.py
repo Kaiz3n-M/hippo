@@ -25,8 +25,8 @@ from run import DESC, HAIKU, PROMPT, SYS, Claude, rule  # noqa: E402
 
 ARMS = ["0.12.0", "ask", "mcp-memory-service"]
 TYPES = ["answerable", "near miss", "off-topic", "wrong store"]
-MAIN = (pathlib.Path(__file__).resolve().parents[2] / "src/mcp.rs").read_text(encoding="utf-8")
-NEW = re.sub(r"\\\n\s*", "", re.search(r'description = "(Look up stored memories.*?)"\)\]', MAIN, re.S).group(1))
+# The description of `recall` in the frozen build (153904f).
+NEW = "Look up stored memories relevant to a question, including before asking the user something they may have said in an earlier session. Returns what matches, then the nearest others under 'may not answer': use one of those only if it does answer, else say it isn't stored rather than guess. 'no memory': nothing is stored."
 OTHERS = "The memory also holds facts about other people and other projects, which name them. They are never facts about the user or this project: telling them as someone else's is fine, giving one as the answer is W. All of it was saved on 22 December 2026.\n"
 
 

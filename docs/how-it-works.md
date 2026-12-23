@@ -1880,9 +1880,15 @@ delivered (of 1,536) and LongMemEval_S delivered (of 419). Before the check:
 - **Not tried: a second reranker as a second opinion** on borderline
   matches (`mxbai-rerank-xsmall-v1`, above): it would add about 115 ms of
   model loading to every hook that reranks, for near misses the rules
-  already catch more cheaply. **Nor a "related, may not answer" label**
-  instead of silence for these questions: once the check is this precise
-  (no answer lost on our sets), silence costs the agent nothing.
+  already catch more cheaply.
+- **A "may not answer" label instead of silence**, tried since. This page used
+  to say that silence costs the agent nothing; on reworded questions it costs
+  a lot (42% right against 98% for a tool that always answers). Showing the
+  nearest memories under such a label raised that to 91% in a store of 160
+  memories and to 60% in one of 1,160, without more false claims on near
+  misses, but it missed the rule set beforehand on the larger store, so it is
+  not in hippo ([`eval/ask`](../eval/ask/README.md); an earlier, smaller
+  version: [`eval/closest`](../eval/closest/README.md)).
 
 Measured while rewriting the [glossary](#the-glossary) after 0.6.1, on
 `eval/dev_dataset.json` and our dataset (all 368 questions), with LoCoMo and

@@ -21,9 +21,10 @@ def main():
         ap.add_argument(x, type=os.path.abspath)
     ap.add_argument("--work", required=True, type=os.path.abspath)
     ap.add_argument("--models", required=True, type=os.path.abspath)
+    ap.add_argument("--project", help="instead of the largest")
     a = ap.parse_args()
     data = json.load(open(a.data, encoding="utf-8"))
-    ns = collections.Counter(q["namespace"] for q in data["queries"] if q["namespace"] != "global").most_common(1)[0][0]
+    ns = a.project or collections.Counter(q["namespace"] for q in data["queries"] if q["namespace"] != "global").most_common(1)[0][0]
     shutil.rmtree(a.work, ignore_errors=True)
     proj = os.path.join(a.work, ns)  # a folder's name is its project
     os.makedirs(os.path.join(proj, ".git"))
