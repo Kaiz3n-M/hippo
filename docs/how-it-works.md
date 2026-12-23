@@ -22,10 +22,10 @@ recall(query)                   ▼
                   budget (the prompt hook: up to 3, or 8 for a count)
 ```
 
-hippo never calls an LLM. It uses three small models that score text and never
+hippo never calls an LLM. It uses five small models that score text and never
 generate any: a static embedding model (about 30 MB), a cross-encoder
-classifier (about 95 MB) and a sentence encoder (about 68 MB), which only
-orders the closest memories `recall` adds after what matches. All run on the
+classifier (about 95 MB) and three sentence encoders (about 167 MB), which only
+order the closest memories `recall` adds after what matches. All run on the
 CPU, inside the hippo process.
 
 - **Candidates.** BM25 is the classic keyword-ranking formula; hippo stems

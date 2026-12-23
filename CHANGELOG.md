@@ -3,22 +3,36 @@
 ## Unreleased
 
 - **`recall` finds far more.** When an agent asks, it now gets what matches and
-  then the closest other memories, ordered by a small sentence encoder that runs
-  on your CPU. On 320 new questions a model answered 90% right, before 50%, and
-  69%, before 50%, with 1,000 unrelated memories in the store. mcp-memory-service
-  got 92% and 72%, with about twice the tokens
-  ([results](eval/recall3/README.md)). A second set of 320 gave 94% and 72%;
-  mcp-memory-service got 95% and 79%, so in large stores it is ahead.
+  then the closest other memories, ordered by three small sentence encoders that
+  run on your CPU. How many of 320 new questions a model answered right after the
+  reply, alone and with 1,000 unrelated memories in the store:
+
+  | questions | build | alone | with 1,000 |
+  |---|---|---:|---:|
+  | [set D](eval/recall3/README.md) | 0.12.0 | 50% | 50% |
+  | | one encoder | 90% | 69% |
+  | | mcp-memory-service | 92% | 72% |
+  | [set F](eval/encoders3/BLIND.md) | three encoders | 96% | 79% |
+  | | mcp-memory-service | 95% | 79% |
+  | [set G](eval/whose/BLIND.md) | **this version** | **98%** | **86%** |
+  | | mcp-memory-service | 94% | 77% |
+
+  hippo's replies are about half as long as mcp-memory-service's. 0.13.0 searches
+  as 0.12.0 did. Sets differ in difficulty, so compare only within one.
+- **The agent is told to check what a memory is about** before it answers with it.
+  Three encoders without that sentence took another project's fact for yours more
+  often (set F), and did not ship.
 - **What changes for you:**
   - `recall` no longer says `no memory` when nothing matches: it returns the
     closest memories, and its description tells the agent that they may not
     answer. `HIPPO_STRICT=1` brings the old behaviour back. Hooks and the
     session brief are the same as before.
-  - Replies are longer: 311 tokens on average, before 94, and 367, before 226,
-    in the larger store. We had set 350 as the limit, and the larger store is
-    over it.
-  - One more model, 67.5 MB, is downloaded once. `HIPPO_NO_ENCODER=1` turns it
-    off. An existing database is prepared in the background.
+  - Replies are longer: 291 and 304 tokens on average on set G. On set D, with one
+    encoder, 311 and 367, where 0.12.0 took 94 and 226.
+  - 167 MB more of models are downloaded once, from this repository's releases, in
+    the background. The server takes about 50 to 80 MB more memory than with one
+    encoder. `HIPPO_NO_ENCODER=1` turns all this off. An existing database is
+    prepared in the background (22 seconds for 1,080 memories on an M3 Pro).
 - Personal memories in a reply are named as such, so that the agent does not take
   "her passport runs out in March" for somebody else's.
 

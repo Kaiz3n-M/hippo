@@ -10,7 +10,12 @@ the used-up sets, and then once on a new blind set.
 in both stores, for half its tokens, and far ahead of 0.12.0, but
 [one point of its rule failed](#the-blind-result-2026-12-23): replies average 367
 tokens in the large store, and 350 was the limit. The code was in commit
-004c421 and is taken out again.
+004c421 and was taken out again.
+
+**Later the same day** it became the base of what does ship: with three encoders and a
+clearer description it passed a rule of its own on new questions, which sets no fixed limit on
+tokens ([`eval/whose`](../whose/BLIND.md)). The limit missed here was not changed: replies
+are as long as they were.
 
 ## What changed since the second attempt
 

@@ -58,12 +58,12 @@ const BATCH: usize = 32;
 /// bounds the memory it takes.
 const TOKENS: usize = 1024;
 
-/// **Where the files of `SET` can be downloaded: nowhere yet.** Once they are
-/// hosted, the address of the folder that holds them, without a slash at the
-/// end. While this is None hippo never asks for them: they are used when
-/// somebody puts them into `models/SET_DIR`, and it is `gte-small` alone
-/// otherwise.
-const SET_HOST: Option<&str> = None;
+/// Where the files of `SET` can be downloaded: the folder that holds them,
+/// without a slash at the end. It is a release of its own, which must never be
+/// the latest one (install.sh asks for that) and whose files never change:
+/// other files get another release and another `SET_DIR`. When they cannot be
+/// had it is `gte-small` alone.
+const SET_HOST: Option<&str> = Some("https://github.com/Kaiz3n-M/hippo/releases/download/models-1");
 
 /// The folder of `SET` in the models folder. Other files get another name.
 const SET_DIR: &str = "close-encoders-1";

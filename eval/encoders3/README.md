@@ -5,7 +5,7 @@ expected memory in more replies: replayed, 1,239 of 1,280 in small stores and 1,
 1,012. With weights as 32-bit floats the server took 872 MB instead of 465. This is the attempt to build it within a memory limit.
 
 **The blind test, 2026-12-23: it does not ship as it is.** Right answers rose by 7.2 points in large stores, but wrong answers to unanswerable questions rose by 1.5 where the
-rule allowed 1. See [BLIND.md](BLIND.md).
+rule allowed 1. See [BLIND.md](BLIND.md). With a changed description it passed a second, stricter one the same day: [`eval/whose`](../whose/BLIND.md).
 
 ## What is to be built
 
@@ -125,7 +125,7 @@ what is left is mostly neighbours a ten-thousandth apart. A reply starts with to
 ## To be hosted
 
 `convert.py` makes these from the publishers' files, twice with the same bytes (the study's were the first time). They go into one folder; its address goes into
-`SET_HOST` in `src/sentence.rs`, which is None now, so that nothing is ever asked for. Until then they work when put into `models/close-encoders-1`.
+`SET_HOST` in `src/sentence.rs`: the release `models-1` of this repository. Put into `models/close-encoders-1` by hand they work too.
 Each is checked at every start. `LICENSES.txt` says what was changed and has both licences.
 
 | file | bytes | SHA-256 |

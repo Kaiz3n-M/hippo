@@ -15,8 +15,8 @@ flag. Flags win over variables.
 | `HIPPO_NO_RERANK=1` / `--no-rerank` | off | skip the reranker: recall in well under a millisecond instead of tens of milliseconds, fewer answers and weaker abstention (see [benchmarks](benchmarks.md#results-on-our-dataset)) |
 | `HIPPO_RERANK_TOP` / `--rerank-top` | 20 | how many candidates the reranker scores. 10 is faster; it lost about 1 point of delivered answers on LoCoMo and none on LongMemEval |
 | `HIPPO_STRICT=1` / `--strict` | off | `recall` answers an agent only with what passes the threshold, else "no memory", instead of adding the closest memories |
-| `HIPPO_ENCODER` / `--encoder` | `thenlper/gte-small` | the sentence encoder that orders the closest memories `recall` adds: this model, or a local folder with a BERT encoder of the same shape |
-| `HIPPO_NO_ENCODER=1` / `--no-encoder` | off | don't download or load the sentence encoder: the closest memories come in the order of the search |
+| `HIPPO_ENCODER` / `--encoder` | `thenlper/gte-small` | what orders the closest memories `recall` adds: by default this model with `mdbr-leaf-mt` and `all-mpnet-base-v2`, or alone a local folder with a BERT encoder of the same shape |
+| `HIPPO_NO_ENCODER=1` / `--no-encoder` | off | don't download or load the sentence encoders: the closest memories come in the order of the search |
 | `HIPPO_NO_MODEL=1` / `--no-model` | off | keyword search only: no downloads, no models loaded |
 | `HIPPO_THRESHOLD` / `--threshold` | per scorer (-5.6 for the default) | the abstention threshold: lower answers more, higher stays silent more. See the [trade-off table](benchmarks.md#the-threshold-is-a-trade-off) |
 | `HIPPO_TOKEN` / `serve --token` | none | bearer token for `serve --http`; required on any address other than loopback |
@@ -33,14 +33,17 @@ Agent config locations that `hippo setup` honours: `CODEX_HOME` (Codex),
 
 ## Models and offline use
 
-On first use hippo downloads three models from Hugging Face into
-`~/.hippo/models` (about 190 MB together): the embedding model (about 30 MB),
-the reranker (about 95 MB) and a sentence encoder (about 68 MB), pinned to one
-revision and checked against its checksums. Only the MCP server loads the
-encoder, in the background; hooks and the session brief never do. Until it is
-there, or without it, the closest memories come in the order of the search,
+On first use hippo downloads five models into `~/.hippo/models` (about 290 MB
+together): from Hugging Face the embedding model (about 30 MB) and the reranker
+(about 95 MB), and from the release `models-1` of hippo's own repository three
+sentence encoders (about 167 MB), converted from the published ones
+([how, and their licences](../eval/encoders3/README.md#to-be-hosted)) and checked
+against their checksums. If those cannot be had, it takes `gte-small` alone from
+Hugging Face. Only the MCP server loads the
+encoders, in the background; hooks and the session brief never do. Until they are
+there, or without them, the closest memories come in the order of the search,
 and what counts as a match is the same either way. A database from an older
-hippo gets its vectors (about 400 bytes a memory) behind the scenes while the
+hippo gets its vectors (about 1.8 KB a memory) behind the scenes while the
 server runs. Nothing else is downloaded, and nothing is
 sent anywhere after that. Downloads use the operating system's certificate
 store, so they also work behind corporate TLS proxies.

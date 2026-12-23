@@ -94,15 +94,15 @@ over npm"*, and in a later session ask it to add a dependency.
   plain statements of preference are kept, with no tool call and no LLM.
 - **Cheap.** What matches is about 30 tokens for short facts and about 170 to
   210 for long chat history. With the closest memories added, a `recall` reply
-  averaged 311 tokens in a small store and 367 in one with 1,000 more
-  memories ([measured](eval/recall3/README.md)). Recall takes about 35 ms on
-  short facts.
+  averaged about 300 tokens on our newest questions, in a small store and with
+  1,000 more memories ([measured](eval/whose/BLIND.md)). Such a `recall` takes
+  about 80 ms on an M3 Pro.
 
 Most memory layers call an LLM on every turn to pull out facts, or a hosted
-embedding API on every read and write. hippo instead uses three small
+embedding API on every read and write. hippo instead uses five small
 local models that score text and never generate any: a static embedding model,
-a 22M-parameter classifier that reranks candidates, and a sentence encoder that
-orders the closest memories.
+a 22M-parameter classifier that reranks candidates, and three sentence encoders
+that order the closest memories.
 
 ## How it works in practice
 
@@ -476,7 +476,7 @@ Details, and what the detectors miss: [docs/how-it-works.md](docs/how-it-works.m
 | `HIPPO_THRESHOLD` | -5.6 | abstention threshold: lower answers more, higher stays silent more |
 | `HIPPO_NO_RERANK=1` | off | skip the reranker: much faster, fewer answers, weaker silence |
 | `HIPPO_STRICT=1` | off | `recall` returns only what matches, else "no memory", without the closest memories |
-| `HIPPO_NO_ENCODER=1` | off | don't use the third model (68 MB), which orders those closest memories |
+| `HIPPO_NO_ENCODER=1` | off | don't use the sentence encoders (167 MB), which order those closest memories |
 | `HIPPO_NO_MODEL=1` | off | keyword search only, no downloads |
 | `HIPPO_NAME_CHECK=1` | off | stay silent when the question names something no memory mentions |
 | `HIPPO_NO_ATTRIBUTE_CHECK=1` | off | answer even when the question asks for an attribute ("who is Miso's vet?") the best match doesn't have |

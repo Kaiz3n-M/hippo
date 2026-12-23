@@ -21,9 +21,9 @@ as hippo on both of our sets (better at 5 and 10 on the held-out one, worse
 at 1), and which answers more of those questions, because hippo's threshold
 also silences some answerable ones. On two blind sets a model answered 61% and
 63% of the questions right after hippo's reply and 98% after
-mcp-memory-service's; with the sentence encoder and the closest memories that
-`recall` now adds, 90% against 92% and 94% against 95% on two new ones, and 69% against 72%
-and 72% against 79% in a larger store
+mcp-memory-service's. `recall` now adds the closest memories, ordered by three sentence
+encoders: 98% against 94% on the newest blind set, and 86% against 77% in a larger store;
+on the one before, without a sentence in its description that it has now, 96% against 95% and 79% against 79%
 ([below](#what-a-model-answers-after-the-reply)). By default `recall` is therefore no longer
 silent; the silence measured here is that of the threshold, which the prompt hook uses. Its default reply was the shortest, and with it hippo's QA accuracy
 (62%) only tied mcp-memory-service's default five results; the fuller
@@ -213,7 +213,7 @@ unrelated ones more), and it does not ship either. Answered right: hippo 0.12.0
 key given to it as a tag. A reader used what it was given equally well from
 each; hippo's search puts the right memory among the first few less often.
 
-**The third attempt is the one in hippo now** ([`eval/recall3`](../eval/recall3/README.md)):
+**The third attempt** ([`eval/recall3`](../eval/recall3/README.md)):
 a small sentence encoder orders the closest memories, and `recall` adds them after
 what matches. A fourth blind set (23 December 2026; 320 answerable questions, 200
 not), same method:
@@ -248,7 +248,31 @@ without 0.12.0:
 | | tokens per reply | **327** | 648 |
 
 In the small store the difference is within chance (0.8 points behind, 95% range 4.0 behind to 2.3
-ahead). **In the large store hippo is behind**, by 6.7 points (11.0 to 2.4 behind, p = 0.002).
+ahead). **In the large store it is behind**, by 6.7 points (11.0 to 2.4 behind, p = 0.002).
+Three encoders in place of one, on the same questions: 95.6% and 79.3% right, level with
+mcp-memory-service in both stores (0.8 ahead, 1.8 behind to 3.5 ahead; 0.5 ahead, 3.6 behind to 4.7 ahead).
+But they gave more wrong answers to questions that nothing stored answers, 1.8% against 0.3%, than the
+rule allowed, so that did not ship ([`eval/encoders3`](../eval/encoders3/BLIND.md)).
+
+**What is in hippo now** is those three encoders and a sentence in `recall`'s description that asks the
+agent to check what a memory is about. A sixth blind set (23 December 2026; 320 answerable questions and 450
+not, the rule written before it existed, [`eval/whose`](../eval/whose/BLIND.md)):
+
+| store | | hippo with one encoder | hippo now | mcp-memory-service |
+|---|---|---:|---:|---:|
+| 80 memories | right | 96.5% | **98.4%** | 94.2% |
+| | wrong | 0.2% | **0.0%** | 1.5% |
+| | wrong where nothing stored answers | 0.5% | **0.4%** | 0.5% |
+| | tokens per reply | 292 | **291** | 601 |
+| with 1,000 unrelated memories | right | 77.5% | **86.1%** | 77.3% |
+| | wrong | 2.8% | **1.0%** | 4.9% |
+| | wrong where nothing stored answers | 2.2% | **1.6%** | 3.1% |
+| | tokens per reply | **303** | 304 | 604 |
+
+Ahead of mcp-memory-service in both stores, by 4.3 points (95% range 2.0 to 6.8) and 8.9 (4.8 to
+12.9). On the set before, the same encoders were level with it, so how large the lead is depends on the questions.
+The questions and memories are our own, written by a model that saw neither hippo's code nor its
+results; the reader is Claude Haiku 5.5.
 
 ## Long chat history: LoCoMo and LongMemEval
 
@@ -410,11 +434,8 @@ key for anything measured here.
 
 ## Where hippo loses
 
-- **What a model answers, against mcp-memory-service.** In large stores 3 and 7 points
-  fewer right answers on the two newest blind sets, the second more than chance could
-  explain; in small ones 2 and 1 fewer, which it could. On questions about the user
-  2 to 10 fewer. 0.12.0 was 15 to 38 behind on two earlier sets.
-  See [what a model answers](#what-a-model-answers-after-the-reply).
+- **Memory and download, against a single small model.** Three sentence encoders are a
+  download of 167 MB and make the server take 50 to 80 MB more memory than one did.
 - **Short facts, against mcp-memory-service.** Same ranking quality on ours,
   better on the held-out set (any@5 0.874 against 0.837), and more questions
   answered, because hippo's threshold silences answerable questions that
