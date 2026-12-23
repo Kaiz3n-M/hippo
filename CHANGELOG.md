@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.14.0
 
 - **`recall` finds far more.** When an agent asks, it now gets what matches and
   then the closest other memories, ordered by three small sentence encoders that
