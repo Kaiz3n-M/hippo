@@ -72,8 +72,8 @@ over npm"*, and in a later session ask it to add a dependency.
   and PowerShell); nobody has tried them by hand with a real agent there yet.
   See [Platforms](docs/agents.md#platforms).
 - From source, with Rust: `cargo install --git https://github.com/Kaiz3n-M/hippo`.
-- Needs about 220 MB of disk (binary and models) and no GPU. `setup` downloads
-  three small models (about 190 MB) from Hugging Face once. With
+- Needs about 150 MB of disk (binary and models) and no GPU. `setup` downloads
+  two small models (about 125 MB) from Hugging Face once. With
   `HIPPO_NO_MODEL=1` hippo skips them and uses keyword search only.
 - `setup` keeps a backup of every config file it changes, and `--dry-run`
   shows the changes first. Details per agent: [docs/agents.md](docs/agents.md).
@@ -466,8 +466,6 @@ Details, and what the detectors miss: [docs/how-it-works.md](docs/how-it-works.m
 | `HIPPO_NAMESPACE` | `auto` | project namespace: the git repository's name, or `default` |
 | `HIPPO_THRESHOLD` | -5.6 | abstention threshold: lower answers more, higher stays silent more |
 | `HIPPO_NO_RERANK=1` | off | skip the reranker: much faster, fewer answers, weaker silence |
-| `HIPPO_STRICT=1` | off | `recall` returns only what matches, else "no memory", without the closest memories |
-| `HIPPO_NO_ENCODER=1` | off | don't use the third model (68 MB), which orders those closest memories |
 | `HIPPO_NO_MODEL=1` | off | keyword search only, no downloads |
 | `HIPPO_NAME_CHECK=1` | off | stay silent when the question names something no memory mentions |
 | `HIPPO_NO_ATTRIBUTE_CHECK=1` | off | answer even when the question asks for an attribute ("who is Miso's vet?") the best match doesn't have |

@@ -24,7 +24,6 @@ mod rerank;
 mod routine;
 mod scan;
 mod secrets;
-mod sentence;
 mod session;
 mod setup;
 mod snapshot;
@@ -45,7 +44,6 @@ use embed::{DEFAULT_MODEL, Embedder, Model2Vec};
 use engine::Engine;
 use rerank::{DEFAULT_RERANKER, Reranker};
 use rmcp::ServiceExt;
-use sentence::DEFAULT_ENCODER;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -68,14 +66,6 @@ struct Cli {
     /// Skip the reranker: faster recall, weaker abstention.
     #[arg(long, env = "HIPPO_NO_RERANK", global = true, value_parser = clap::builder::BoolishValueParser::new())]
     no_rerank: bool,
-    /// Sentence encoder that orders the closest memories `recall` adds after
-    /// what matches: Hugging Face repo id or local folder.
-    #[arg(long, env = "HIPPO_ENCODER", default_value = DEFAULT_ENCODER, global = true)]
-    encoder: String,
-    /// Skip the sentence encoder (no download, no vectors of it stored): the
-    /// closest memories come in the reranker's order.
-    #[arg(long, env = "HIPPO_NO_ENCODER", global = true, value_parser = clap::builder::BoolishValueParser::new())]
-    no_encoder: bool,
     /// Override the abstention threshold of the active scorer (see README:
     /// lower answers more, higher stays silent more).
     #[arg(long, env = "HIPPO_THRESHOLD", global = true, allow_negative_numbers = true)]
@@ -98,10 +88,6 @@ struct Cli {
     /// but for another qualifier ("payments service" for "search service").
     #[arg(long, env = "HIPPO_NO_QUALIFIER_CHECK", value_parser = clap::builder::BoolishValueParser::new(), global = true)]
     no_qualifier_check: bool,
-    /// `recall` answers an agent only with what passes the threshold, else
-    /// "no memory", instead of adding the closest memories.
-    #[arg(long, env = "HIPPO_STRICT", value_parser = clap::builder::BoolishValueParser::new(), global = true)]
-    strict: bool,
     /// Project namespace. "auto" (default) uses the name of the enclosing git
     /// repository, or "default" outside one. Recall also searches "global".
     #[arg(long, short, env = "HIPPO_NAMESPACE", default_value = "auto", global = true)]
@@ -433,46 +419,6 @@ fn reranker_from(id: &str, cache: &Path) -> Option<Arc<Reranker>> {
     }
 }
 
-/// Whether the server uses the sentence encoder: only with both other models
-/// (it orders what they leave close), and not where nothing close is shown.
-fn wants_encoder(cli: &Cli) -> bool {
-    !(cli.no_model || cli.no_rerank || cli.no_encoder || cli.strict)
-}
-
-/// Load the sentence encoder (downloading it once) and give it to the
-/// server's engine, then make the vectors that are missing, now and whenever
-/// a recall finds some. All on a thread of its own: the server answers from
-/// the start, in the reranker's order until the vectors are there.
-fn encode_in_background(cli: &Cli, engine: Arc<std::sync::Mutex<Engine>>) {
-    let (id, cache, db) = (cli.encoder.clone(), home().join("models"), db_path(cli));
-    std::thread::spawn(move || {
-        let model = match sentence::Sentences::load(&id, &cache) {
-            Ok(m) => Arc::new(m),
-            Err(e) => {
-                let msg: String = format!("{e:#}").chars().take(300).collect();
-                eprintln!("hippo: {msg}\nhippo: continuing without the sentence encoder");
-                return;
-            }
-        };
-        let (tx, wake) = std::sync::mpsc::channel();
-        match engine.lock() {
-            Ok(mut e) => e.set_encoder(model.clone(), Some(tx)),
-            Err(_) => return,
-        }
-        drop(engine);
-        loop {
-            if let Err(e) = sentence::fill(&db, model.as_ref()) {
-                eprintln!("hippo: sentence encoder: {e:#}");
-            }
-            if wake.recv().is_err() {
-                return;
-            }
-            // One pass does for every recall that asked during the last.
-            while wake.try_recv().is_ok() {}
-        }
-    });
-}
-
 /// The project namespace: explicit, or the name of the git repository
 /// enclosing `dir` (the current directory by default).
 fn resolve_namespace(n: &str, dir: Option<&str>) -> String {
@@ -573,7 +519,6 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
     if cli.name_check {
         engine.params.name_min = engine::NAME_MIN;
     }
-    engine.params.close = !cli.strict;
     engine.params.asked_check = !cli.no_attribute_check;
     engine.params.qualifier_check = !cli.no_qualifier_check;
     engine.params.rerank_n = cli.rerank_top.unwrap_or(20);
@@ -739,14 +684,6 @@ async fn main() -> Result<()> {
             if load_embedder(&cli).is_none() || (!cli.no_rerank && load_reranker(&cli).is_none()) {
                 anyhow::bail!("could not load the models; see the message above");
             }
-            // hippo works without this one: no reason to stop.
-            if wants_encoder(&cli)
-                && let Err(e) = embed::resolve_pinned(&cli.encoder, &home().join("models"), &sentence::PIN)
-            {
-                eprintln!(
-                    "hippo: {e:#}\nhippo: going on without the sentence encoder; `hippo serve` tries again"
-                );
-            }
             Ok(())
         };
         let o = setup::Options { dry_run, no_hooks, remove };
@@ -830,7 +767,6 @@ async fn main() -> Result<()> {
                 .with_reranker(reranker.clone())
                 .with_threshold(cli.threshold);
             e.params.glossary = !cli.no_glossary;
-            e.params.close = !cli.strict;
             e.params.asked_check = !cli.no_attribute_check;
             e.params.qualifier_check = !cli.no_qualifier_check;
             e.params.rerank_n = cli.rerank_top.unwrap_or(20);
@@ -869,7 +805,6 @@ async fn main() -> Result<()> {
         if cli.name_check {
             engine.params.name_min = engine::NAME_MIN;
         }
-        engine.params.close = !cli.strict;
         engine.params.asked_check = !cli.no_attribute_check;
         engine.params.qualifier_check = !cli.no_qualifier_check;
         engine.params.rerank_n = cli.rerank_top.unwrap_or(20);
@@ -882,7 +817,6 @@ async fn main() -> Result<()> {
     if cli.name_check {
         engine.params.name_min = engine::NAME_MIN;
     }
-    engine.params.close = !cli.strict;
     engine.params.asked_check = !cli.no_attribute_check;
     engine.params.qualifier_check = !cli.no_qualifier_check;
     engine.params.rerank_n = cli.rerank_top.unwrap_or(20);
@@ -918,9 +852,6 @@ async fn main() -> Result<()> {
                 .with_repo(repo.clone())
                 .with_home(home())
                 .with_llm(llm_cfg.map(Arc::new));
-            if wants_encoder(&cli) {
-                encode_in_background(&cli, hippo.engine());
-            }
             if defer {
                 let shared = hippo.engine();
                 std::thread::spawn(move || {
@@ -1099,11 +1030,7 @@ async fn main() -> Result<()> {
                 size as f64 / 1e6
             );
             let cache = home().join("models");
-            let mut models = vec![("embeddings", &cli.model), ("reranker", &cli.reranker)];
-            if wants_encoder(&cli) {
-                models.push(("sentence encoder", &cli.encoder));
-            }
-            for (name, repo) in models {
+            for (name, repo) in [("embeddings", &cli.model), ("reranker", &cli.reranker)] {
                 let ok = embed::is_available(repo, &cache);
                 let state =
                     if ok { "on disk" } else { "not downloaded yet (first `serve` or `setup` fetches it)" };

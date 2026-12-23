@@ -15,7 +15,7 @@ hippo setup codex --remove  # undo; a config file left empty is deleted (backup 
 hippo doctor                # what is set up, for every agent on this machine
 ```
 
-Setup also downloads the three models, so the first session doesn't wait for
+Setup also downloads the two models, so the first session doesn't wait for
 them. After setup, restart the agent (or start a new session) so it loads
 hippo. If you have another tool whose command is also `hippo`, see
 [below](#beside-another-tool-called-hippo).

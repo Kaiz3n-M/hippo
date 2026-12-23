@@ -209,6 +209,13 @@ unrelated ones more), and it does not ship either. Answered right: hippo 0.12.0
 key given to it as a tag. A reader used what it was given equally well from
 each; hippo's search puts the right memory among the first few less often.
 
+A third attempt ([`eval/recall3`](../eval/recall3/README.md)) orders those memories
+with a small sentence encoder (67 MB). On a fourth blind set of the same shape,
+right: hippo 0.12.0 50% and 50%, that attempt 90% and 69%, mcp-memory-service 92%
+and 72%, which is level within the margins set beforehand (7.5 and 10 points), with
+311 and 367 tokens a reply against 709 and 695. The rule allowed 350, so it does not ship
+as it is.
+
 ## Long chat history: LoCoMo and LongMemEval
 
 **LoCoMo** (10 long two-person chats, every turn a memory, 1,536 answerable

@@ -22,11 +22,9 @@ recall(query)                   ▼
                   budget (the prompt hook: up to 3, or 8 for a count)
 ```
 
-hippo never calls an LLM. It uses three small models that score text and never
-generate any: a static embedding model (about 30 MB), a cross-encoder
-classifier (about 95 MB) and a sentence encoder (about 68 MB), which only
-orders the closest memories `recall` adds after what matches. All run on the
-CPU, inside the hippo process.
+hippo never calls an LLM. It uses two small models that score text and never
+generate any: a static embedding model (about 30 MB) and a cross-encoder
+classifier (about 95 MB). Both run on the CPU, inside the hippo process.
 
 - **Candidates.** BM25 is the classic keyword-ranking formula; hippo stems
   words and weights them by rarity (idf). Sentence embeddings add candidates
@@ -1926,7 +1924,10 @@ delivered (of 1,536) and LongMemEval_S delivered (of 419). Before the check:
   version: [`eval/closest`](../eval/closest/README.md)). A second attempt
   without the label, with keys in every line, was 11 and 14 points behind
   mcp-memory-service on a new blind set and is not in hippo either
-  ([`eval/ask2`](../eval/ask2/README.md)).
+  ([`eval/ask2`](../eval/ask2/README.md)). A third, ordered by a sentence
+  encoder, was level with it on a fourth set, but took 367 tokens a reply in the
+  large store where its rule allowed 350, so it is not in hippo
+  ([`eval/recall3`](../eval/recall3/README.md)).
 
 Measured while rewriting the [glossary](#the-glossary) after 0.6.1, on
 `eval/dev_dataset.json` and our dataset (all 368 questions), with LoCoMo and
