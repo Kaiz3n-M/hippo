@@ -274,6 +274,23 @@ Ahead of mcp-memory-service in both stores, by 4.3 points (95% range 2.0 to 6.8)
 The questions and memories are our own, written by a model that saw neither hippo's code nor its
 results; the reader is Claude Haiku 5.5.
 
+**ai-memory on the same questions** (3.7.8, added after hippo's result was known; rules fixed before it saw one,
+[`eval/rivals`](../eval/rivals/README.md); one reading a reply, so hippo's figures differ a little from those above):
+
+| store | | hippo 0.14.0 | ai-memory, local reranker on | ai-memory as shipped |
+|---|---|---:|---:|---:|
+| 80 memories | right | **98.1%** | 93.8% | 95.6% |
+| | wrong | **0.3%** | 0.6% | 0.6% |
+| | tokens per search reply | **291** | 1,833 | 1,825 |
+| with 1,000 unrelated memories | right | **86.6%** | 74.1% | 73.4% |
+| | wrong | **0.9%** | 2.8% | 2.2% |
+| | tokens per search reply | **304** | 1,822 | 1,807 |
+
+hippo is ahead of ai-memory with its reranker in both stores, by 4.4 points (95% range 1.9 to 6.9) and 12.5 (8.1 to 16.9). As
+shipped, ai-memory is level with hippo in the small store (2.5 behind, p = 0.058) and 13.1 behind in the large one. ai-memory got
+every long page shown whole, which its search does not do. It searches faster (11 to 14 ms as shipped, hippo about 80), and
+short facts saved one by one are hippo's ground: ai-memory is made to capture whole sessions.
+
 **What is in hippo now** also takes `also`, two to four other wordings of the question that the asking agent writes.
 A seventh blind set (23 December 2026; again 320 answerable questions and 450 not, the rule first,
 [`eval/also`](../eval/also/BLIND.md)). Unlike above, an agent (Claude Haiku 5.5) wrote each tool's whole call from
