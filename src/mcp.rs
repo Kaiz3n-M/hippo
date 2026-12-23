@@ -722,8 +722,9 @@ impl Hippo {
     #[tool(description = "Look up stored memories relevant to a question, including before asking the \
         user something they may have said in an earlier session. Returns the nearest memories, best first, \
         whether or not they answer: read them all. One that names no other person or project is about \
-        this user or this project. Of two that disagree, the later one (date, then #) holds. If none \
-        answers, say it isn't stored rather than guess.")]
+        this user or this project. Of two that disagree, the later one (date, then #) holds. Before you \
+        answer, check that the memory is about the very thing asked. If none is, say it isn't stored rather \
+        than guess; you may add what is close, as what it is.")]
     async fn recall(&self, Parameters(a): Parameters<RecallArgs>) -> Result<CallToolResult, McpError> {
         let scope = self.search_scope(a.namespace);
         let nss: Vec<&str> = scope.iter().map(String::as_str).collect();
@@ -809,6 +810,23 @@ mod tests {
             memory: Memory { id, text: text.into(), key: None, tags: vec![], created_at: 0 },
             score: -id as f32,
         }
+    }
+
+    /// The words as they were read by a model (see eval/whose): with them it
+    /// takes another project's fact for this one's less often.
+    #[test]
+    fn recall_tells_the_reader_to_check_what_a_memory_is_about() {
+        let router = Hippo::tool_router();
+        let d = router.get("recall").and_then(|t| t.description.as_deref()).unwrap();
+        assert!(
+            d.ends_with(
+                "Of two that disagree, the later one (date, then #) holds. Before you answer, check that the \
+                 memory is about the very thing asked. If none is, say it isn't stored rather than guess; you \
+                 may add what is close, as what it is."
+            ),
+            "{d}"
+        );
+        assert!(d.contains("read them all. One that names no other person or project is about this user"));
     }
 
     #[test]

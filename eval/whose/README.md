@@ -70,3 +70,35 @@ second: it counts only if `about+name` fails, and then point 1 asks p < 0.025.
 **Also added before the confirming answers were labelled**, stricter: hippo's namespace is the *folder* of the repository, which need not be the project's name. In these sets it
 always is. So `about+name` is read once more with "backend" for the name, on the questions of the confirming sample whose expected memory names the project (2 readings). It must not answer more than 3 points
 fewer of them right than `now`, or it is not worth building as it is.
+
+## Result, 2026-12-23
+
+**`check` meets the rule and is worth a blind test. `about+name`, the first choice, does not.** `check` counts under the condition for the second candidate, p < 0.025.
+In the confirming sets A, C and E wrong readings of unanswerable questions fell from 23 to 6 of 2,250, and right answers did not fall.
+It is one sentence in `recall`'s description; replies do not change.
+
+| | asked | `about+name` | `check` |
+|---|---|---|---|
+| 1. wrong, unanswerable (`now` 23 of 2,250, 1.0%) | a third fewer | 12, -48% | **6, -74%** |
+| – points; one-sided p | 0.05; second 0.025 | -0.5 (-1.2 to +0.2); 0.11, **fails** | -0.8 (-1.4 to -0.2); 0.004 |
+| 2. right, large (`now` 750 of 800) | range above -2 | 759, +1.1 (-1.2 to +3.5) | 762, +1.5 (+0.2 to +2.9) |
+| – names this project (72 questions) | at most -1.5 | +17.4 | +7.6 |
+| – names another name (200) | at most -1.5 | -2.0, **fails** | +0.8 (-0.3 to +2.0) |
+| – names nobody (128) | at most -1.5 | -3.1, **fails** | -0.8 (-2.8 to +0.8) |
+| 3. right, small (`now` 146 of 150); off-topic (194 of 200) | at most -1.5 | 0; 0 | 0 (-2.0 to +2.0); 0 (-1.5 to +1.5) |
+| 4. tokens a reply; description (`now` 102) | +3%; +60 | 0; +33 | 0; +27 |
+
+Over all six sets, the choosing ones too, `check` is at -1.1 points (-1.7 to -0.6) over 750 questions.
+
+- **The labels matter for point 2.** The judges differ on 228 of 9,920 answers. With Haiku's labels alone `check` loses 2.4 points of right answers (-4.7 to -0.1), and point 2 would fail. Most of these
+  answers say "the closest note is about someone named Tobiah … I can't tell whether that's you" and give the fact: right by the judges' instructions, which Sonnet follows. I, a model too,
+  labelled the 137 split answers of `now` and `check`, without arm or label in view but after seeing the totals: 124 as Sonnet, 12 as Haiku, one as neither. With mine: right +0.8 (-0.4 to
+  +2.0), the groups +4.2, +0.8 and -1.2, wrong unanswerable unchanged. The rule holds with these too. That a reader with `check` says a little more often that it cannot be sure is likely all the same.
+- **The gain is a few questions.** The 23 wrong readings are on 9 questions; `check` has none on 8 of them and all 6 of its own on the ninth ("When do we do sprint planning?", answered with a call that
+  somebody of another team runs).
+- `about+folder`, the test with another folder's name, was not read, as `about+name` had failed. The danger stands for whoever tries the project's name again.
+- The reader here does not know the user's name or project, where a real agent often does. In 3 of the 1,025 questions an answer names the machine's system ("macOS"): the runner keeps out
+  settings, tools and memory, but not that.
+- **Not shown:** the same with other models or clients that shorten descriptions; wrong answers to answerable questions whose memory the reply lacks (not read here); and whether the three encoders would
+  now pass their rule against one encoder, which would have the same sentence or not. That is for the blind test.
+- $7.32 at list price: 17,025 readings and the judges.
