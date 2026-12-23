@@ -65,3 +65,8 @@ It ships only if all of this holds, in both stores, against the build without th
 
 What it cannot show: that silence helps. If right and wrong do not move, the gain is shorter
 replies and a clear "nothing here", and that is all we may claim.
+
+The files, hashed before they were opened: `setE.json`
+`39ee57a0adf5cfc987ee61299b0ff494002bb98041b408ea22128f6e68955564`, `fillE.jsonl`
+`7b65e65ae23790befa1fe582e11b671e6884538e24c3c5afbc0f64dfa62bbf90`. Their author reports that two
+thirds of the off-topic questions share a word stem with some memory, more than I asked for.
