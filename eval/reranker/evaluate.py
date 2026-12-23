@@ -34,4 +34,4 @@ if __name__ == "__main__":
     R.attach(rows, scores(dumps, base, base, P)); ref = R.outcomes(rows)
     for s in specs:
         R.attach(rows, scores(dumps, base, s, P))
-        print(s, "as is", R.totals(rows, o := R.outcomes(rows)), "size %.1f" % R.reply_size(rows), "gained %d lost %d" % diff(rows, ref, o), *(f"| near>={n} {R.tune(rows, near=n)}" for n in (50, 58, 62)), flush=True)
+        print(s, "as is", R.totals(rows, o := R.outcomes(rows)), "size %.1f" % R.reply_size(rows), "gained %d lost %d" % diff(rows, ref, o), *(f"| near>={n} {(t := R.tune(rows, near=n))} any@1,3,10 {t and R.any_at(rows, t[1])}" for n in (50, 58)), flush=True)

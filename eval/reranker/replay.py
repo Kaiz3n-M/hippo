@@ -83,6 +83,16 @@ def reply_size(rows, a=1.0, b=0.0, wide=WIDE):
     return sum(n) / max(1, sum(x > 0 for x in n))
 
 
+def any_at(rows, a=1.0, b=0.0, ks=(1, 3, 10)):
+    """Answerable questions with an answer among the k best, no threshold."""
+    n = [0] * len(ks)
+    for r in rows:
+        if r["expected"]:
+            c = sorted((c for c in r["cands"] if c["rr"] is not None), key=lambda c: -(a * c["rr"] + LAM * c["fs"]))
+            for i, k in enumerate(ks): n[i] += any(x["id"] in r["expected"] for x in c[:k])
+    return tuple(n)
+
+
 def kinds(rows):
     return np.array(["ans" if r["expected"] else "cross" if r["set"] in CROSS else r["kind"] for r in rows])
 
