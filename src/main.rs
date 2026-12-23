@@ -87,10 +87,6 @@ struct Cli {
     /// but for another qualifier ("payments service" for "search service").
     #[arg(long, env = "HIPPO_NO_QUALIFIER_CHECK", value_parser = clap::builder::BoolishValueParser::new(), global = true)]
     no_qualifier_check: bool,
-    /// `recall` answers an agent only with what passes the threshold, else
-    /// "no memory", instead of adding the closest memories, marked as such.
-    #[arg(long, env = "HIPPO_STRICT", value_parser = clap::builder::BoolishValueParser::new(), global = true)]
-    strict: bool,
     /// Project namespace. "auto" (default) uses the name of the enclosing git
     /// repository, or "default" outside one. Recall also searches "global".
     #[arg(long, short, env = "HIPPO_NAMESPACE", default_value = "auto", global = true)]
@@ -522,7 +518,6 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
     if cli.name_check {
         engine.params.name_min = engine::NAME_MIN;
     }
-    engine.params.close = !cli.strict;
     engine.params.asked_check = !cli.no_attribute_check;
     engine.params.qualifier_check = !cli.no_qualifier_check;
     engine.params.rerank_n = cli.rerank_top.unwrap_or(20);
@@ -771,7 +766,6 @@ async fn main() -> Result<()> {
                 .with_reranker(reranker.clone())
                 .with_threshold(cli.threshold);
             e.params.glossary = !cli.no_glossary;
-            e.params.close = !cli.strict;
             e.params.asked_check = !cli.no_attribute_check;
             e.params.qualifier_check = !cli.no_qualifier_check;
             e.params.rerank_n = cli.rerank_top.unwrap_or(20);
@@ -810,7 +804,6 @@ async fn main() -> Result<()> {
         if cli.name_check {
             engine.params.name_min = engine::NAME_MIN;
         }
-        engine.params.close = !cli.strict;
         engine.params.asked_check = !cli.no_attribute_check;
         engine.params.qualifier_check = !cli.no_qualifier_check;
         engine.params.rerank_n = cli.rerank_top.unwrap_or(20);
@@ -823,7 +816,6 @@ async fn main() -> Result<()> {
     if cli.name_check {
         engine.params.name_min = engine::NAME_MIN;
     }
-    engine.params.close = !cli.strict;
     engine.params.asked_check = !cli.no_attribute_check;
     engine.params.qualifier_check = !cli.no_qualifier_check;
     engine.params.rerank_n = cli.rerank_top.unwrap_or(20);
