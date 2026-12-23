@@ -9,6 +9,7 @@ with `stored` the memories' vectors in the replay are rounded to a byte per numb
 """
 import json
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -58,10 +59,17 @@ if "stored" in names:
 
     scores = [score(x) for x in ALL]
 show("the replay", scores)
-cache, tot = {}, {}
+tot = {}
+
+
+def numbers(text):
+    """The memories of a reply by their numbers. By their text, as the study counted, one whose text begins another's counts as shown too."""
+    return {int(i) - 1 for i in re.findall(r"^#(\d+) ", text or "", re.M)}
+
+
 for name in names or [s + k for k in "01" for s in SETS]:
     r = json.load(open(f"{outs}/{name}.json"))["replies"]
-    n = same = held = rep = was = start = facts = 0
+    by_text = n = same = held = rep = was = start = facts = 0
     tok = [0, 0, 0]
     for x, s in zip(ALL, scores):
         if x.name != name:
@@ -70,7 +78,10 @@ for name in names or [s + k for k in "01" for s in SETS]:
         shown = {i for i in range(len(x.mem)) if x.mem[i]["text"] in got}
         ids, t = reply(x, by(s), s)
         n += 1
-        same += shown == ids
+        by_text += shown == ids
+        was_shown, x.shown = x.shown, numbers(x.facts)
+        same += numbers(got) == reply(x, by(s), s)[0]
+        x.shown = was_shown
         held += bool(shown & x.want)
         rep += bool(ids & x.want)
         was += bool({i for i in range(len(x.mem)) if x.mem[i]["text"] in x.reply} & x.want)
@@ -78,10 +89,10 @@ for name in names or [s + k for k in "01" for s in SETS]:
             facts += 1
             start += got.startswith(x.facts)
         tok = [a + b for a, b in zip(tok, (len(x.reply) / 4, t, len(got) / 4))]
-    row = [held, rep, was, same, n, start, facts]
+    row = [held, rep, was, same, n, start, facts, by_text]
     k = "alone" if name[1] == "0" else "with 1,000"
-    tot[k] = [a + b for a, b in zip(tot.get(k, [0] * 7), row)]
-    print(f"{name}: held {held}, replayed {rep} ({held - rep:+}), today {was}; the replay's memories in {same} of {n}; begins with today's "
+    tot[k] = [a + b for a, b in zip(tot.get(k, [0] * 8), row)]
+    print(f"{name}: held {held}, replayed {rep} ({held - rep:+}), today {was}; the replay's memories in {same} of {n} (by text {by_text}); begins with today's "
           f"matches {start} of {facts}; tokens today {tok[0] / n:.1f}, replayed {tok[1] / n:.1f}, server {tok[2] / n:.1f}")
 for k, v in tot.items():
-    print(f"{k}: held {v[0]}, replayed {v[1]}, today {v[2]}; the replay's memories in {v[3]} of {v[4]}; begins with today's matches {v[5]} of {v[6]}")
+    print(f"{k}: held {v[0]}, replayed {v[1]}, today {v[2]}; the replay's memories in {v[3]} of {v[4]} (by text {v[7]}); begins with today's matches {v[5]} of {v[6]}")
