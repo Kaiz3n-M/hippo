@@ -68,9 +68,9 @@ the original weights, 80% to 20%.
 | E, seed 2 | 271 | 46 | 58 | 768 | 4.9 | 3, 14 |
 | E, seed 3 | 272 | 46 | 58 | 756 | 5.6 | 4, 14 |
 
-With 60% instead of 80%, D's three seeds were not better; seeds 1 and 2
-deliver 282 and 279 with 52 and 51 near misses and 706 and 709 wrong-store
-questions silent: at the shipped model's answers, a little more silence.
+With 60% instead of 80%, D's three seeds deliver 282, 279 and 279 with 52, 51
+and 53 near misses and 706, 709 and 724 wrong-store questions silent: about the
+shipped model's answers, and a little more silence.
 
 hippo itself, given the folder of D seed 1 (`bake.py`), gives the replay's
 numbers on all six sets (273, 44, 59, 750), and with E seed 1 at a longer
@@ -176,7 +176,8 @@ gen.py DATA PAIRS                            # keep.jsonl: pairs for the origina
 stores.py DATA TRAIN 1 700 HIPPO; cp PAIRS/keep.jsonl TRAIN
 contamination.py REPO LOCOMO LONGMEMEVAL TRAIN
 train.py BASE TRAIN OUT --seed 1 --steps 3000            # D; other settings are the defaults
-teacher.py label MXBAI TRAIN/groups.jsonl TRAIN/teacher.npy   # E: 36,000 questions of TRAIN, --soft 0.05
+# E: random.seed(1), shuffle the lines of groups.jsonl, keep the first 36,000
+teacher.py label MXBAI TRAIN/groups.jsonl TRAIN/teacher.npy   # then train.py with --soft 0.05
 compare.py DUMPS BASE OUT@0.8; hook.py ...; cv.py ...
 bake.py BASE OUT@0.8 SCALE OFFSET FOLDER     # hippo --reranker FOLDER
 ```
