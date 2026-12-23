@@ -6,14 +6,22 @@ use serde_json::{Value, json};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
+use std::sync::{Mutex, MutexGuard};
+
+/// One test at a time: each writes programs and runs them. Were another test
+/// to start a process while one is being written, that process would hold the
+/// file open and Linux refuse to run it ("Text file busy").
+static ONE: Mutex<()> = Mutex::new(());
 
 struct Home {
     root: PathBuf,
     exe: PathBuf,
+    _one: MutexGuard<'static, ()>,
 }
 
 impl Home {
     fn new(name: &str) -> Self {
+        let one = ONE.lock().unwrap_or_else(|e| e.into_inner());
         let root = std::env::temp_dir().join(format!("hippo-coexist-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         for d in ["home", "bin", "ours", "appdata"] {
@@ -22,7 +30,7 @@ impl Home {
         let root = dunce::canonicalize(&root).unwrap();
         let exe = root.join("ours").join(Path::new(env!("CARGO_BIN_EXE_hippo")).file_name().unwrap());
         std::fs::copy(env!("CARGO_BIN_EXE_hippo"), &exe).unwrap();
-        Home { root, exe }
+        Home { root, exe, _one: one }
     }
 
     fn at(&self, rel: &str) -> PathBuf {
@@ -359,7 +367,9 @@ fn doctor_reports_the_other_tool() {
 
     let theirs_first = doctor(&["bin", "ours"]);
     let path = line(&theirs_first, "first on PATH");
-    assert!(path.contains(&h.exe.display().to_string()), "says how to run ours: {path}");
+    // Written for a shell: forward slashes on Windows too.
+    let ours = h.exe.display().to_string().replace('\\', "/");
+    assert!(path.contains(&ours), "says how to run ours: {path}");
     assert!(
         line(&theirs_first, "settings.json has another tool's hooks").starts_with("ok"),
         "{theirs_first}"

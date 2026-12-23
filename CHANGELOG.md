@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.13.0
 
 - **"Superseded by" only for the same project or person.** "Flintdock moved
   from MQTT to CoAP" used to mark another project's "sensors … land on an MQTT
