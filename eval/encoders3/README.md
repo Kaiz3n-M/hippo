@@ -4,6 +4,9 @@ The [ranking study](../ranking/README.md) (branch `ranking`) found that the mean
 expected memory in more replies: replayed, 1,239 of 1,280 in small stores and 1,079 in large ones, where today's order holds 1,205 and
 1,012. With weights as 32-bit floats the server took 872 MB instead of 465. This is the attempt to build it within a memory limit.
 
+**The blind test, 2026-12-23: it does not ship as it is.** Right answers rose by 7.2 points in large stores, but wrong answers to unanswerable questions rose by 1.5 where the
+rule allowed 1. See [BLIND.md](BLIND.md).
+
 ## What is to be built
 
 The close memories of `recall` ordered by the mean of three cosines, of `gte-small`, `mdbr-leaf-mt` and

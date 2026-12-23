@@ -1,0 +1,6809 @@
+{
+ "name": "blind set F",
+ "memories": [
+  {
+   "id": "m1",
+   "text": "My name is Marnix Feldhaar but everyone calls me Nix, so use that in drafts signed by me unless it is something official.",
+   "namespace": "global",
+   "key": "user/name"
+  },
+  {
+   "id": "m2",
+   "text": "Vostrel recognises birds from field recordings, 214 species for now, and turns them into weekly presence reports for nature wardens.",
+   "namespace": "vostrel",
+   "key": "goal"
+  },
+  {
+   "id": "m3",
+   "text": "Brindlecot is a small sourdough bakery at 12 Tanner's Steps, opened on 9 September 2026. Bread first, coffee is a side business.",
+   "namespace": "brindlecot",
+   "key": "goal"
+  },
+  {
+   "id": "m4",
+   "text": "Fennimore is a touring play for five actors about a lighthouse keeper who receives letters meant for somebody else. Running time 85 minutes, no interval.",
+   "namespace": "fennimore",
+   "key": "show"
+  },
+  {
+   "id": "m5",
+   "text": "Ferrolith probes are built around the nRF52840. ESP32 was out, its sleep current would have eaten the battery within one season.",
+   "namespace": "ferrolith",
+   "key": "hw/mcu"
+  },
+  {
+   "id": "m6",
+   "text": "Mossbeck is a watermill from 1741 that we're restoring as a working flour mill with a small flat above. The trust bought it in 2024 for 185,000.",
+   "namespace": "mossbeck",
+   "key": "goal"
+  },
+  {
+   "id": "m7",
+   "text": "Training clips: 61,000 from the wardens' own recorders, plus a licensed set from the Aldermoor Sound Archive. Aldermoor clips may not be redistributed, not even as spectrograms.",
+   "namespace": "vostrel",
+   "key": "data/source"
+  },
+  {
+   "id": "m8",
+   "text": "I'm red-green colourblind. Never rely on colour alone to mark pass and fail in reports or terminal output, add a word or a symbol.",
+   "namespace": "global"
+  },
+  {
+   "id": "m9",
+   "text": "Tidewren production runs on two Hetzner CX42 machines in front of a managed Postgres. We left Heroku in February because the bill had tripled over one summer. Bram did the move over one weekend, with a read-only page up for two hours. Both machines can carry the full load alone, so taking one out for maintenance is fine outside July and August, but tell the on-call person beforehand.",
+   "namespace": "tidewren",
+   "key": "deploy/host"
+  },
+  {
+   "id": "m10",
+   "text": "The firmware sits on Zephyr 3.6, pinned in west.yml. Don't bump it casually, 3.7 renamed the sensor API we depend on.",
+   "namespace": "ferrolith",
+   "key": "rtos"
+  },
+  {
+   "id": "m11",
+   "text": "Directed by Ottavia Renn, stage manager is Kwabena Lisle, lights by Sorrel Whitcombe.",
+   "namespace": "fennimore",
+   "key": "people/director"
+  },
+  {
+   "id": "m12",
+   "text": "Everything is resampled to 32 kHz mono. At 22 kHz we lost the goldcrest and the grasshopper warbler completely.",
+   "namespace": "vostrel",
+   "key": "audio/rate"
+  },
+  {
+   "id": "m13",
+   "text": "The model is an EfficientNet-B0 on mel spectrograms. Pretrained on ImageNet, about 5 million parameters.",
+   "namespace": "vostrel",
+   "key": "model/arch"
+  },
+  {
+   "id": "m14",
+   "text": "Inkstave is C++20 with Qt 6.7, QML only for the dialogs. The score canvas is drawn by our own renderer because QGraphicsView choked on orchestral scores. The renderer batches glyphs per page and only redraws the systems that changed. Read docs/canvas.md before touching it, since there are three non-obvious invariants about when a system counts as dirty.",
+   "namespace": "inkstave",
+   "key": "stack"
+  },
+  {
+   "id": "m15",
+   "text": "Postgres is 15.6 in every environment. Don't write MERGE with RETURNING, that only arrived in 17.",
+   "namespace": "tidewren",
+   "key": "db/version"
+  },
+  {
+   "id": "m16",
+   "text": "The native file format is .stave: a zip holding score.json, a thumbnail and any embedded audio.",
+   "namespace": "inkstave",
+   "key": "file/format"
+  },
+  {
+   "id": "m17",
+   "text": "Kelpline is Kotlin Multiplatform with Compose on both phones. The first version was Flutter, but the Bluetooth plugins for dive computers kept breaking.",
+   "namespace": "kelpline",
+   "key": "stack"
+  },
+  {
+   "id": "m18",
+   "text": "We build with CMake presets, `cmake --preset dev`. There are presets for dev, asan and release.",
+   "namespace": "inkstave",
+   "key": "build/system"
+  },
+  {
+   "id": "m19",
+   "text": "Priyanka Dhole leads the modelling, Eskil Norrby runs the recorders in the field and Beatrix Lom keeps the labels clean.",
+   "namespace": "vostrel"
+  },
+  {
+   "id": "m20",
+   "text": "Harbour staff sessions expire after 12 hours, so that nobody is logged out halfway through a shift.",
+   "namespace": "tidewren",
+   "key": "auth/session-length"
+  },
+  {
+   "id": "m21",
+   "text": "Probes report every 15 minutes over LoRaWAN. That matches what Petra promised the first growers.",
+   "namespace": "ferrolith",
+   "key": "radio/interval"
+  },
+  {
+   "id": "m22",
+   "text": "The rye starter is called Agnes. Feed at 6 and 18 o'clock, equal weights of flour and water, and a backup jar lives in the fridge at Nell's house. If she smells of nail varnish she's hungry, so give her an additional feed and leave her somewhere warm. Never use the last of it: 200 grams stay behind whatever the order book says.",
+   "namespace": "brindlecot",
+   "key": "starter"
+  },
+  {
+   "id": "m23",
+   "text": "Nell Overby is head baker, Tariq Zeman does pastry, and Lotte Finch runs the counter from Wednesday to Saturday.",
+   "namespace": "brindlecot",
+   "key": "people"
+  },
+  {
+   "id": "m24",
+   "text": "The tour opens on 5 February 2027 in Brackwater and closes on 20 March in Osmund's Ferry, with 23 performances.",
+   "namespace": "fennimore",
+   "key": "tour/dates"
+  },
+  {
+   "id": "m25",
+   "text": "Helix is my editor, Catppuccin theme, on every machine including servers.",
+   "namespace": "global",
+   "key": "editor"
+  },
+  {
+   "id": "m26",
+   "text": "Berth lengths are stored in centimetres, as integers. In 2024 somebody mixed feet and metres and a 14 m yacht got a 14 ft slot, hence no floats and no feet anywhere in the schema.",
+   "namespace": "tidewren"
+  },
+  {
+   "id": "m27",
+   "text": "Dives are saved locally first and synced later, because most dive sites have no signal at all. The phone is the source of truth for a dive until its first sync. That also means the server must never reject one because of a validation rule the app didn't know about. Accept it, flag it, and let the user sort it out later on land with a cup of tea.",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m28",
+   "text": "Housings are potted with polyurethane, not epoxy. The epoxy ones cracked during the frost trial on Dunkettle Moor. Polyurethane stays a bit soft, which also makes repairs possible: warm it to 60 degrees and it can be cut out. The drawback is curing, a full day at room temperature, so plan a batch around that.",
+   "namespace": "ferrolith"
+  },
+  {
+   "id": "m29",
+   "text": "Training runs on a rented A100 at Runpod, about 11 hours a run. Shut it down yourself, it does not stop by itself, and in March that cost us 380 euros. Priyanka set a calendar alarm for it afterwards. Checkpoints are copied to the institute's server every hour, so killing a run costs you an hour at worst.",
+   "namespace": "vostrel",
+   "key": "training/hardware"
+  },
+  {
+   "id": "m30",
+   "text": "The architect is Dorrit Haverkamp. She is strict about lime and lenient about nearly everything else.",
+   "namespace": "mossbeck",
+   "key": "people/architect"
+  },
+  {
+   "id": "m31",
+   "text": "The backend is a single Go service with SQLite, on a Fly.io machine in Amsterdam region. Litestream replicates to S3.",
+   "namespace": "kelpline",
+   "key": "backend"
+  },
+  {
+   "id": "m32",
+   "text": "We tour with one long wheelbase Transit. The set must fit in a space of 3.4 by 1.7 m, and Kwabena has a packing photo taped to the door. If something new is added, something else has to go out, no exceptions, because the last tour ended up with a costume rail on a cast member's lap for 200 kilometres.",
+   "namespace": "fennimore",
+   "key": "van"
+  },
+  {
+   "id": "m33",
+   "text": "The bench rig is on the second shelf in Radka's lab: a Raspberry Pi called \"mole\" that flashes boards and reads serial on /dev/ttyACM1.",
+   "namespace": "ferrolith",
+   "key": "test/bench"
+  },
+  {
+   "id": "m34",
+   "text": "When the same dive is edited on two devices, the last write wins per field, not per dive.",
+   "namespace": "kelpline",
+   "key": "sync/conflicts"
+  },
+  {
+   "id": "m35",
+   "text": "Supported dive computers so far: Shearwater, Suunto D5 and Mares Puck Air. Garmin refuses to document its protocol.",
+   "namespace": "kelpline",
+   "key": "ble/supported"
+  },
+  {
+   "id": "m36",
+   "text": "Lime mortar only, NHL 3.5 with sharp sand at one to three. Cement traps damp and the previous owner's cement pointing already ruined the north wall. It needs to be kept damp for a week and protected from frost, so no pointing between November and March. Dorrit checks the first square metre of everybody new and will make you rake it out if it's too smooth.",
+   "namespace": "mossbeck",
+   "key": "mortar"
+  },
+  {
+   "id": "m37",
+   "text": "Card payments go through Mollie. Stripe was ruled out since half the marinas want Bancontact and direct debit on one invoice.",
+   "namespace": "tidewren",
+   "key": "payments/provider"
+  },
+  {
+   "id": "m38",
+   "text": "Open Tuesday to Saturday from 7:30 to 14:00. Sundays and Mondays are for sleeping and accounts.",
+   "namespace": "brindlecot",
+   "key": "hours/opening"
+  },
+  {
+   "id": "m39",
+   "text": "Lead developer is Hanneke Brill. Ruben Achterop does engraving rules and Yusra Demirel owns playback.",
+   "namespace": "inkstave"
+  },
+  {
+   "id": "m40",
+   "text": "Zanele Okorie does the iOS side, Pim Verstrepen Android, and Tove Granlid the design.",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m41",
+   "text": "I use fish, so give me commands that work there: no bash heredocs, no `export X=Y`.",
+   "namespace": "global",
+   "key": "shell"
+  },
+  {
+   "id": "m42",
+   "text": "The oven is a second-hand Bongard deck oven with three decks. The left side of the middle deck runs 15 degrees hot, so rotate the loaves after 20 minutes.",
+   "namespace": "brindlecot",
+   "key": "oven"
+  },
+  {
+   "id": "m43",
+   "text": "The default music font is Bravura. Leland is offered as an alternative, everything else must be SMuFL compliant.",
+   "namespace": "inkstave",
+   "key": "fonts/music"
+  },
+  {
+   "id": "m44",
+   "text": "The waterwheel is breastshot, 4.8 m across, 40 oak buckets. Eleven buckets were rotten and are being remade by wheelwright Fergus Ambley.",
+   "namespace": "mossbeck"
+  },
+  {
+   "id": "m45",
+   "text": "Flour is from Molen Dekkers, 25 kg bags. They deliver on Mondays before seven.",
+   "namespace": "brindlecot",
+   "key": "supplier/flour"
+  },
+  {
+   "id": "m46",
+   "text": "The storm scene uses a hazer, not a smoke machine. Two venues have detectors that can't be isolated, so check the list before switching it on.",
+   "namespace": "fennimore"
+  },
+  {
+   "id": "m47",
+   "text": "The house loaf, \"Cobble\", is 78 percent hydration, 20 percent wholemeal, and gets 16 hours in the cold at 4 degrees.",
+   "namespace": "brindlecot"
+  },
+  {
+   "id": "m48",
+   "text": "Rights are licensed from the author Leopold Quarrie at 9 percent of the box office, paid monthly.",
+   "namespace": "fennimore",
+   "key": "rights"
+  },
+  {
+   "id": "m49",
+   "text": "No peanuts on the premises, ever. Sesame and walnuts are used, on the separate bench at the back. Write it on the card for every product, also when it's only the same bench. A girl from the school round the corner had a reaction to a neighbour's cake in spring, so parents ask.",
+   "namespace": "brindlecot",
+   "key": "allergens"
+  },
+  {
+   "id": "m50",
+   "text": "A Cobble costs 5.20. A half one is 2.80.",
+   "namespace": "brindlecot",
+   "key": "price/cobble"
+  },
+  {
+   "id": "m51",
+   "text": "Seriously allergic to hazelnuts. Matters when you book a restaurant or plan a team lunch. Traces in a dessert are enough to put me in hospital, it happened in 2017 in a perfectly decent place, so ask the kitchen and don't trust the menu. I carry two EpiPens in the front pocket of my rucksack.",
+   "namespace": "global"
+  },
+  {
+   "id": "m52",
+   "text": "The keeper is played by Ambrose Tull. He also did the workshop version in 2024.",
+   "namespace": "fennimore",
+   "key": "cast/lead"
+  },
+  {
+   "id": "m53",
+   "text": "I live in Harrowmere, top floor of an old tannery, with my partner Liesbet and our son Tibo.",
+   "namespace": "global",
+   "key": "user/home"
+  },
+  {
+   "id": "m54",
+   "text": "Oona Tresk at Port Sallow is our pilot customer. She only answers by phone, and only before 10 in the morning. Mails stay unread for weeks. She has run the harbour office for 22 years, knows every regular guest by name, and will tell you in detail what is wrong with the calendar, which is precisely why we picked her.",
+   "namespace": "tidewren"
+  },
+  {
+   "id": "m55",
+   "text": "Unsold bread goes to the shelter on Mill Lane at 14:30, Sister Bernadet picks it up with a cargo bike.",
+   "namespace": "brindlecot"
+  },
+  {
+   "id": "m56",
+   "text": "CI takes about 19 minutes, nearly all of it the browser suite. Locally use `mix test --exclude browser`.",
+   "namespace": "tidewren",
+   "key": "ci/runtime"
+  },
+  {
+   "id": "m57",
+   "text": "Clips are cut into windows of 5 seconds with one second of overlap.",
+   "namespace": "vostrel"
+  },
+  {
+   "id": "m58",
+   "text": "Tibo was born on 9 August 2019 and is mad about excavators.",
+   "namespace": "global"
+  },
+  {
+   "id": "m59",
+   "text": "Undo is unlimited within a session and works on commands, not snapshots. Snapshots ate 3 GB on a Mahler-sized score.",
+   "namespace": "inkstave"
+  },
+  {
+   "id": "m60",
+   "text": "Radka Holubova designs the boards, Tunde Aleshin writes the drivers and Petra Quist deals with the growers.",
+   "namespace": "ferrolith"
+  },
+  {
+   "id": "m61",
+   "text": "Ticket income is split 70/30 with the venues, except Port Hessary where we pay a flat 600 hire.",
+   "namespace": "fennimore"
+  },
+  {
+   "id": "m62",
+   "text": "Flash map: 64 KB bootloader, two application slots of 440 KB, the rest for settings and a ring buffer of unsent readings.",
+   "namespace": "ferrolith",
+   "key": "flash/layout"
+  },
+  {
+   "id": "m63",
+   "text": "The public availability endpoint allows 60 requests a minute per API key and then answers 429 with a Retry-After header.",
+   "namespace": "tidewren",
+   "key": "api/rate-limit"
+  },
+  {
+   "id": "m64",
+   "text": "Split by recording location, never by clip. A random split leaked the same bird into train and test, and scores looked 14 points better than they were. We found the leak because results on a new valley were awful compared with our test numbers. All figures from before version 3 have this problem and should not be quoted anywhere.",
+   "namespace": "vostrel",
+   "key": "split"
+  },
+  {
+   "id": "m65",
+   "text": "I work from 7 to 3. After that it's the school run, so don't plan calls late in the afternoon.",
+   "namespace": "global",
+   "key": "work/hours"
+  },
+  {
+   "id": "m66",
+   "text": "Incident 2026-03-14: double bookings on pontoon C for 40 minutes. Root cause: the availability cache wasn't invalidated when a booking got extended, only when one was created. Fixed in `Berths.Extend`, regression test added. We found out because two skippers were standing on the jetty arguing. Bram wrote to all eleven affected guests himself, and the marina gave them a free night which we reimbursed.",
+   "namespace": "tidewren"
+  },
+  {
+   "id": "m67",
+   "text": "Fridays are for deep work, no meetings at all.",
+   "namespace": "global",
+   "key": "focus/day"
+  },
+  {
+   "id": "m68",
+   "text": "Kelpline Plus costs 2.99 a month. There is a free tier with everything except photo upload and statistics.",
+   "namespace": "kelpline",
+   "key": "price/subscription"
+  },
+  {
+   "id": "m69",
+   "text": "The Windows certificate is in Azure Trusted Signing, and Hanneke is the only one with the role to use it.",
+   "namespace": "inkstave",
+   "key": "release/signing"
+  },
+  {
+   "id": "m70",
+   "text": "The company stays with hosts wherever possible, otherwise twin rooms. Ottavia and Sorrel both snore and asked for singles.",
+   "namespace": "fennimore",
+   "key": "accommodation"
+  },
+  {
+   "id": "m71",
+   "text": "Rent is 1,850 a month, contract for five years, with a break clause after two. Landlord is Cornelis Vaart.",
+   "namespace": "brindlecot",
+   "key": "rent"
+  },
+  {
+   "id": "m72",
+   "text": "A detection counts from confidence 0.7. Below that it's dropped without a trace.",
+   "namespace": "vostrel",
+   "key": "threshold"
+  },
+  {
+   "id": "m73",
+   "text": "Depth is kept in metres and pressure in bar internally. Feet and psi exist only in the presentation layer.",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m74",
+   "text": "Actor Mirela Stanko is coeliac, every venue must be told ahead of time. Crumbs on a shared board are enough to make her ill for two days, which in a cast this size means cancelling. Kwabena puts it in the first email and repeats it by phone in the week before.",
+   "namespace": "fennimore"
+  },
+  {
+   "id": "m75",
+   "text": "We never delete a cancelled reservation, we fill in cancelled_at. The accountants need the rows for seven years.",
+   "namespace": "tidewren"
+  },
+  {
+   "id": "m76",
+   "text": "All sound cues run from QLab on the old Mac mini, 64 cues. The foghorn is cue 41 and it's meant to be uncomfortably loud.",
+   "namespace": "fennimore",
+   "key": "sound"
+  },
+  {
+   "id": "m77",
+   "text": "The building is listed grade two. Any change to the outside needs consent from the heritage office, contact Sunniva Mott, and she takes about eight weeks. Photos and a one page explanation are usually enough for small things. Never start before the letter is there; the neighbours in the next valley had to take out nine windows again.",
+   "namespace": "mossbeck",
+   "key": "permit/listed"
+  },
+  {
+   "id": "m78",
+   "text": "Rehearsals are at St Aldric's church hall. We have the hall on weekdays from ten to five.",
+   "namespace": "fennimore",
+   "key": "rehearsal/place"
+  },
+  {
+   "id": "m79",
+   "text": "Beams are allowed a slope of at most one staff space. Ruben took that from the old Vossberg engraving manual, and testers preferred it over our earlier two.",
+   "namespace": "inkstave"
+  },
+  {
+   "id": "m80",
+   "text": "Rain was being classified as treecreeper. We added a \"weather\" class with 2,300 clips and the false alarms went down by four fifths.",
+   "namespace": "vostrel"
+  },
+  {
+   "id": "m81",
+   "text": "Autosave writes every 5 minutes. It writes next to the original with a tilde.",
+   "namespace": "inkstave",
+   "key": "autosave"
+  },
+  {
+   "id": "m82",
+   "text": "The interface ships in English, Dutch and Danish. Danish strings are reviewed by Mikkel Aastrup and nobody else should approve them.",
+   "namespace": "tidewren",
+   "key": "i18n/languages"
+  },
+  {
+   "id": "m83",
+   "text": "Every probe is calibrated by dipping it in dry sand and then in saturated loam. The two raw values go to NVS under cal/dry and cal/wet. Skip that and moisture is off by up to 18 percent.",
+   "namespace": "ferrolith"
+  },
+  {
+   "id": "m84",
+   "text": "The letters on stage are real handwriting by Kwabena's aunt. We've two spare sets, since Act two tears up four each night.",
+   "namespace": "fennimore"
+  },
+  {
+   "id": "m85",
+   "text": "The marketing budget is 4,500, mostly posters and local radio. Paid social got us eleven tickets last time.",
+   "namespace": "fennimore",
+   "key": "budget/marketing"
+  },
+  {
+   "id": "m86",
+   "text": "Playback latency on Windows was awful with WASAPI shared mode, around 90 ms. In exclusive mode it's 12, so exclusive is the default and there's a checkbox to turn it off.",
+   "namespace": "inkstave"
+  },
+  {
+   "id": "m87",
+   "text": "Contracts follow the union small-scale rate, 575 a week plus 38 a day for food.",
+   "namespace": "fennimore",
+   "key": "union"
+  },
+  {
+   "id": "m88",
+   "text": "App Store rejection of 19 March: the reviewer couldn't test without a dive computer. We now ship a hidden simulated device, tap the logo seven times. The review notes explain this in the first two lines, including a short video, since reviewers evidently don't read further. Since then every submission has passed within a day.",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m89",
+   "text": "Press night is the second performance, not the first. Ottavia learnt that lesson with Saltwife in 2022. On an opening night there's always one thing that falls over, sticks or doesn't light, and the first one is for finding out which.",
+   "namespace": "fennimore"
+  },
+  {
+   "id": "m90",
+   "text": "Experiments are tracked in MLflow at mlflow.vostrel.example. A run without a linked git commit is deleted on Sundays.",
+   "namespace": "vostrel",
+   "key": "tracking"
+  },
+  {
+   "id": "m91",
+   "text": "The water abstraction licence allows 220 litres a second and has to be renewed in 2031.",
+   "namespace": "mossbeck",
+   "key": "water/licence"
+  },
+  {
+   "id": "m92",
+   "text": "The rig needs one 32 A supply. In village halls with only 13 A sockets, Sorrel uses the reduced plan of twelve LED fixtures.",
+   "namespace": "fennimore",
+   "key": "lighting/power"
+  },
+  {
+   "id": "m93",
+   "text": "Update images are signed with ed25519. The private key is on a YubiKey in the office safe, there is no copy, on purpose. If the key is ever lost, devices in the field can't be updated any more and we'd have to collect them all. We talked this through in December and still prefer it to a copy lying around somewhere.",
+   "namespace": "ferrolith",
+   "key": "ota/signing"
+  },
+  {
+   "id": "m94",
+   "text": "Total budget is 310,000. That includes the flat, not the fees.",
+   "namespace": "mossbeck",
+   "key": "budget/total"
+  },
+  {
+   "id": "m95",
+   "text": "Releases go out on Tuesday mornings. Bram presses the button and stays around until lunch.",
+   "namespace": "tidewren",
+   "key": "release/day"
+  },
+  {
+   "id": "m96",
+   "text": "PostHog, self-hosted, with no location in any event. Divers are secretive about their good spots. Tove looks at three funnels each month and that is really all we use it for.",
+   "namespace": "kelpline",
+   "key": "analytics"
+  },
+  {
+   "id": "m97",
+   "text": "Datasets are versioned with DVC, the remote is a MinIO bucket on the institute's server.",
+   "namespace": "vostrel",
+   "key": "data/versioning"
+  },
+  {
+   "id": "m98",
+   "text": "Bats in the roof: no work on the attic between May and the end of August. The survey by ecologist Tamsyn Reek found nineteen pipistrelles.",
+   "namespace": "mossbeck"
+  },
+  {
+   "id": "m99",
+   "text": "The map view is MapLibre with our own vector tiles, generated nightly from the harbour survey files. Google Maps was dropped because its licence forbids offline use.",
+   "namespace": "tidewren"
+  },
+  {
+   "id": "m100",
+   "text": "Powered by two AA lithium cells in a spring holder.",
+   "namespace": "ferrolith",
+   "key": "power/battery"
+  },
+  {
+   "id": "m101",
+   "text": "Never show decompression advice. Our insurer, Halvard Mutual, excludes it, and a wrong number could kill somebody. This includes harmless looking things such as a remaining no-stop time or a suggested safety stop. We show what the computer recorded, nothing calculated by us. If in doubt ask Zanele, who's an instructor.",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m102",
+   "text": "On-call rotates weekly between Bram Oosterlee, Suda Kiratin and Jolien Wouts. Handover is Monday at 9:30.",
+   "namespace": "tidewren",
+   "key": "support/oncall"
+  },
+  {
+   "id": "m103",
+   "text": "Field bug, January 2026: units froze up at minus 11. The crystal didn't start in the cold with 12 pF load caps, so from rev D on we fit 9 pF. Tunde spent two weeks suspecting the regulator. What finally helped was putting a unit in Radka's kitchen freezer with a scope lead through the door seal. Growers with rev C units got a swap free of charge.",
+   "namespace": "ferrolith"
+  },
+  {
+   "id": "m104",
+   "text": "Minimum versions: iOS 16 and Android 9. Older phones simply don't see the app in the store.",
+   "namespace": "kelpline",
+   "key": "min-os"
+  },
+  {
+   "id": "m105",
+   "text": "The millstones are French burr, 1.2 m, and get dressed by Osgar Pell once the shaft is in. He's 78 and the only one in the county who still does it, so don't let that slip.",
+   "namespace": "mossbeck"
+  },
+  {
+   "id": "m106",
+   "text": "Short answers please. Conclusion first, details only when I ask for them. I skim on my phone between two things, and a wall of text means I miss the one line that mattered. If there's a decision for me to take, put it on top as a question with your own recommendation.",
+   "namespace": "global",
+   "key": "answers/style"
+  },
+  {
+   "id": "m107",
+   "text": "Photos stay on the device unless the user has Plus. Then they're resized to 2048 px and uploaded only on Wi-Fi.",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m108",
+   "text": "The lamp of the lighthouse is a converted 1960s slide projector. The bulbs are no longer made, we own five, so never leave it lit during the get-in.",
+   "namespace": "fennimore"
+  },
+  {
+   "id": "m109",
+   "text": "Our assembly house, Zwartkop Electronics, wants at least 500 boards per order. Lead time seven weeks.",
+   "namespace": "ferrolith",
+   "key": "production/order"
+  },
+  {
+   "id": "m110",
+   "text": "Release builds compile out debug logging. With it on, idle current climbs from 3 to 41 microamps and hides real regressions.",
+   "namespace": "ferrolith",
+   "key": "log/level"
+  },
+  {
+   "id": "m111",
+   "text": "C11 only, and no dynamic allocation after init. Tunde rejects any patch with malloc in it, no discussion.",
+   "namespace": "ferrolith"
+  },
+  {
+   "id": "m112",
+   "text": "Growers get a Kerlink gateway on loan. Measured coverage: 4.2 km line of sight, 900 m through an orchard.",
+   "namespace": "ferrolith",
+   "key": "gateway/range"
+  },
+  {
+   "id": "m113",
+   "text": "The recorders are AudioMoths in green boxes, 48 of them, spread over the Teverdal reserve. Batteries last 23 nights in dawn-only mode.",
+   "namespace": "vostrel"
+  },
+  {
+   "id": "m114",
+   "text": "The power tripped on 3 October because the mixer and the oven preheat overlapped. The mixer now starts at 3:15 and the oven at 4:00. Nell lost forty loaves that morning and we opened two hours late. A second circuit would cost 2,900, which we'll look at after the first year.",
+   "namespace": "brindlecot"
+  },
+  {
+   "id": "m115",
+   "text": "Dive spots come from users and are private by default. A public one needs two confirmations by others before it shows on the map.",
+   "namespace": "kelpline",
+   "key": "map/spots"
+  },
+  {
+   "id": "m116",
+   "text": "Tide data comes from the Norrhaven Hydrographic Office feed, polled every six hours. When it is stale for more than a day we show a grey banner rather than old numbers. The feed sometimes delivers a file with an empty body and status 200, so check the size before parsing. Jolien wrote a small guard for that in `Tides.Import` after a weekend with zeroes on every screen.",
+   "namespace": "tidewren"
+  },
+  {
+   "id": "m117",
+   "text": "I write British English, and em dashes and exclamation marks irritate me.",
+   "namespace": "global"
+  },
+  {
+   "id": "m118",
+   "text": "Weekly reports are mailed on Monday at 06:00 so wardens have them before their round.",
+   "namespace": "vostrel",
+   "key": "report/schedule"
+  },
+  {
+   "id": "m119",
+   "text": "A licence costs 49 euros once, no subscription. The forum revolted when we floated a yearly fee. We did look into it seriously: predictable income would be nice, but teachers and church musicians buy a program and expect to keep it for ten years. Upgrades to a next major version are half price.",
+   "namespace": "inkstave",
+   "key": "price"
+  },
+  {
+   "id": "m120",
+   "text": "Marinas pay 89 euros a month for up to 50 berths and 159 above that.",
+   "namespace": "tidewren",
+   "key": "pricing/plan"
+  },
+  {
+   "id": "m121",
+   "text": "Watchdog timeout is 8 seconds. Feed it from the main loop only, never from an interrupt.",
+   "namespace": "ferrolith",
+   "key": "watchdog"
+  },
+  {
+   "id": "m122",
+   "text": "The till is a SumUp terminal plus an iPad. The daily total goes into the \"Dagstaat\" sheet by hand.",
+   "namespace": "brindlecot",
+   "key": "pos"
+  },
+  {
+   "id": "m123",
+   "text": "CE radio tests are booked at Lumeq in week 37. They need three units with the continuous transmit firmware, built with `-DCERT=1`.",
+   "namespace": "ferrolith"
+  },
+  {
+   "id": "m124",
+   "text": "Supported: Windows 10 22H2 and newer, macOS 13 and newer, and a Flatpak for Linux.",
+   "namespace": "inkstave",
+   "key": "platforms/min"
+  },
+  {
+   "id": "m125",
+   "text": "Moisture is sent as volumetric water content in tenths of a percent, uint16. The dashboard divides by ten, the probe does not.",
+   "namespace": "ferrolith",
+   "key": "data/units"
+  },
+  {
+   "id": "m126",
+   "text": "Leave P0.09 and P0.10 alone. Those are the NFC pins, and freeing them needs a UICR write that the bootloader wipes again.",
+   "namespace": "ferrolith"
+  },
+  {
+   "id": "m127",
+   "text": "Roof: Welsh slate reclaimed from a chapel in Cwmbarren, 4,200 pieces stacked behind the barn under tarps.",
+   "namespace": "mossbeck",
+   "key": "roof/material"
+  },
+  {
+   "id": "m128",
+   "text": "MusicXML import is lossy for cross-staff slurs, we keep them as plain curves. Documented, not a bug, close duplicates politely. Yusra spent a month on a proper solution and it broke imports from two other programs. We may look again if somebody pays for it.",
+   "namespace": "inkstave"
+  },
+  {
+   "id": "m129",
+   "text": "The get-in takes four hours, the get-out ninety minutes. Ask every venue for two local helpers.",
+   "namespace": "fennimore",
+   "key": "get-in"
+  },
+  {
+   "id": "m130",
+   "text": "Electrician is Joss Tranter. Power comes in at 63 amps, single phase, and three-phase would have cost 14,000 more.",
+   "namespace": "mossbeck",
+   "key": "electric"
+  },
+  {
+   "id": "m131",
+   "text": "Flood of 9 January 2026: water came to 40 cm on the ground floor. So sockets are at 1.1 m, floors are flagstone, and nothing of value is stored below that line. The flood level is marked with a brass nail beside the back door. Two pallets of lime and the old workbench were lost, and drying took until April with borrowed fans.",
+   "namespace": "mossbeck"
+  },
+  {
+   "id": "m132",
+   "text": "Croissants only on Friday and Saturday. Tariq needs two days for the lamination and there's no space for more. He tried doing them on a Wednesday once and the butter leaked out everywhere, as the fridge was full of loaves. People who ask get offered a cardamom bun.",
+   "namespace": "brindlecot"
+  },
+  {
+   "id": "m133",
+   "text": "Rendering tests compare PNGs with a tolerance of 0.3 percent. Regenerate the references only on the Linux runner, since macOS antialiasing differs.",
+   "namespace": "inkstave",
+   "key": "tests/rendering"
+  },
+  {
+   "id": "m134",
+   "text": "We deliver to three restaurants: Lantaarn, Bistro Oskar and De Halve Maan. The cut-off for orders is 16:00 the day before.",
+   "namespace": "brindlecot",
+   "key": "wholesale"
+  },
+  {
+   "id": "m135",
+   "text": "Beta testers are the Bruinvis diving club, 34 people, run by Casper Luitjens. They dive on Sundays so expect feedback on Monday.",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m136",
+   "text": "The health inspector, Ms Quirina Blok, came on 21 October. Only remark: the hand basin needs a lever tap instead of a knob.",
+   "namespace": "brindlecot"
+  },
+  {
+   "id": "m137",
+   "text": "A release train leaves every three weeks. Whatever isn't merged by Wednesday noon waits for the next one.",
+   "namespace": "kelpline",
+   "key": "release/train"
+  },
+  {
+   "id": "m138",
+   "text": "Buddy signatures: the buddy scans a QR code and signs on their own phone. Training agencies accept it as proof for certification, Tove checked with two of them. The signature includes a hash of the dive, so changing the depth afterwards makes it invalid and the buddy has to confirm again.",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m139",
+   "text": "Captioned performances on 19 February and 12 March, done by Imke Straat, who needs the final script two weeks earlier.",
+   "namespace": "fennimore",
+   "key": "captions"
+  },
+  {
+   "id": "m140",
+   "text": "Target unit cost is 23 euros at 5000 pieces.",
+   "namespace": "ferrolith",
+   "key": "cost/target"
+  },
+  {
+   "id": "m141",
+   "text": "Suda insists on small migrations, one table per deploy, after the big one in March locked bookings for eleven minutes. She also wants every one of them to be reversible, with the rollback tried on a copy of real data.",
+   "namespace": "tidewren"
+  },
+  {
+   "id": "m142",
+   "text": "Ambrose Tull left for a TV job on 14 October 2026. The keeper is now played by Desmond Farrow, and rehearsals got an extra week. Ambrose left on good terms and coached Desmond for two afternoons. Programmes and posters with the old name must not be used any more, there's a box of them in the depot for scrap paper.",
+   "namespace": "fennimore",
+   "key": "cast/lead"
+  },
+  {
+   "id": "m143",
+   "text": "Loan of 40,000 from the credit union at 4.1 percent, repaid until 2032.",
+   "namespace": "brindlecot",
+   "key": "loan"
+  },
+  {
+   "id": "m144",
+   "text": "School matinees are 6 per pupil with one free teacher for every ten. The teaching pack was written by Nadege Colquhoun.",
+   "namespace": "fennimore"
+  },
+  {
+   "id": "m145",
+   "text": "Opening day is planned for 1 May 2027. The village band has been asked.",
+   "namespace": "mossbeck",
+   "key": "schedule/opening"
+  },
+  {
+   "id": "m146",
+   "text": "Staging sits behind basic auth. User is \"harbour\", the password is in the 1Password vault called Tidewren shared.",
+   "namespace": "tidewren",
+   "key": "staging/access"
+  },
+  {
+   "id": "m147",
+   "text": "Petra's trial growers are Abelmans (pears), Rietveen Co-op (potatoes) and Corvo Vines. Abelmans gives the most honest feedback by far.",
+   "namespace": "ferrolith"
+  },
+  {
+   "id": "m148",
+   "text": "Costumes are wool and smell when wet, so after the storm scene they go on the heated rail right away. Wash only on days off.",
+   "namespace": "fennimore",
+   "key": "costume"
+  },
+  {
+   "id": "m149",
+   "text": "The crash of 8 February: opening a file with a zero-length tuplet divided by zero in the spacing pass. Now validated on load. The file came from a user who had typed a tuplet of 3 in the space of 0. There's a fuzz test now that generates odd rhythms all night, and it has found four more of these.",
+   "namespace": "inkstave"
+  },
+  {
+   "id": "m150",
+   "text": "Volunteers come on Saturdays from 9:30. Gwil Hartnoll keeps the list and makes the soup.",
+   "namespace": "mossbeck"
+  },
+  {
+   "id": "m151",
+   "text": "Salt is 2 percent in every bread except the Easter one, at 1.6.",
+   "namespace": "brindlecot"
+  },
+  {
+   "id": "m152",
+   "text": "The green LED blinks once after joining and then stays off for good. Blinking lights attracted crows, and they pecked at the lens. We lost seven of them in one week at Corvo Vines before anybody believed the story. Petra has a video.",
+   "namespace": "ferrolith"
+  },
+  {
+   "id": "m153",
+   "text": "Rare species are never published with a location. Two eagle owl nests were robbed after a public map in 2023, so the report just says \"present in the reserve\". Wardens can see the exact place after logging in, and even there every view is recorded. Requests from photographers are politely refused, whoever they say they are.",
+   "namespace": "vostrel"
+  },
+  {
+   "id": "m154",
+   "text": "We send at most one push per week. In the June survey, notifications were the top reason for uninstalling.",
+   "namespace": "kelpline",
+   "key": "push"
+  },
+  {
+   "id": "m155",
+   "text": "Insurance is with Pellerin Rural. They demand a photo log of all hot work, and a fire watch for an hour afterwards.",
+   "namespace": "mossbeck",
+   "key": "insurance"
+  },
+  {
+   "id": "m156",
+   "text": "Translations are crowd-sourced on Weblate. A language ships only when it's at least 85 percent complete.",
+   "namespace": "inkstave",
+   "key": "translations"
+  },
+  {
+   "id": "m157",
+   "text": "The number that matters is macro-averaged average precision. Accuracy is meaningless here, chiffchaffs are 31 percent of the data.",
+   "namespace": "vostrel",
+   "key": "metric/main"
+  },
+  {
+   "id": "m158",
+   "text": "My main machine is a Framework 13 running Fedora.",
+   "namespace": "global",
+   "key": "laptop"
+  },
+  {
+   "id": "m159",
+   "text": "I always rebase, never merge commits, and I squash my own fixups before anyone reviews.",
+   "namespace": "global",
+   "key": "git/style"
+  },
+  {
+   "id": "m160",
+   "text": "The export formats are UDDF and CSV. Subsurface imports our UDDF fine since we fixed the gas mix order.",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m161",
+   "text": "Background jobs run on Oban. The `mailers` queue is limited to 5 workers because the mail provider throttles us beyond that.",
+   "namespace": "tidewren"
+  },
+  {
+   "id": "m162",
+   "text": "Yusra picked FluidSynth for the built-in sounds. The bundled soundfont is 38 MB and we refuse to go over 40.",
+   "namespace": "inkstave"
+  },
+  {
+   "id": "m163",
+   "text": "Reporting went from every 15 to every 30 minutes in firmware 1.8, to stretch battery life.",
+   "namespace": "ferrolith",
+   "key": "radio/interval"
+  },
+  {
+   "id": "m164",
+   "text": "The Go service left Fly.io in August 2026 and now runs on a Scaleway instance in Warsaw, half the cost. Litestream setup is unchanged.",
+   "namespace": "kelpline",
+   "key": "backend/host"
+  },
+  {
+   "id": "m165",
+   "text": "The gutting knife is blunt but real. It's kept in Kwabena's locked box and signed in and out each night.",
+   "namespace": "fennimore",
+   "key": "props/knife"
+  },
+  {
+   "id": "m166",
+   "text": "Dark mode is the default. People log dives on a boat deck at dusk and white screens blinded them.",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m167",
+   "text": "Transactional mail goes out through Postmark. The sender domain is mail.tidewren.example with DKIM set up.",
+   "namespace": "tidewren",
+   "key": "email/provider"
+  },
+  {
+   "id": "m168",
+   "text": "Instagram posts go up at 7:00 with a photo of the first bake. Lotte writes them, no hashtags beyond three.",
+   "namespace": "brindlecot",
+   "key": "instagram"
+  },
+  {
+   "id": "m169",
+   "text": "Mirela doubles as the sister and the customs officer; the quick change is 40 seconds, stage left, with a dresser.",
+   "namespace": "fennimore"
+  },
+  {
+   "id": "m170",
+   "text": "Heating will be a water source heat pump using the mill race, quoted at 21,500 by Ravel & Dunn. An oil boiler was refused by the trust on principle.",
+   "namespace": "mossbeck"
+  },
+  {
+   "id": "m171",
+   "text": "Hardware-in-the-loop tests run nightly at 01:00. Pull requests only get the native_sim build since there is just one rig.",
+   "namespace": "ferrolith",
+   "key": "ci/hil"
+  },
+  {
+   "id": "m172",
+   "text": "We're LoRaWAN class A, so a downlink is only possible right after an uplink. A settings change can therefore need a whole cycle to arrive. Tell growers this in plain words, support gets a call about it nearly every week.",
+   "namespace": "ferrolith"
+  },
+  {
+   "id": "m173",
+   "text": "Beatrix double-labels one clip in ten together with a volunteer. If agreement drops below 0.8 kappa she retrains the volunteers.",
+   "namespace": "vostrel"
+  },
+  {
+   "id": "m174",
+   "text": "Only Kwabena and Desmond are insured to drive the van.",
+   "namespace": "fennimore",
+   "key": "insurance/van"
+  },
+  {
+   "id": "m175",
+   "text": "Keep 15 mm around the chip antenna free of copper. Rev B ignored that and lost 6 dB.",
+   "namespace": "ferrolith",
+   "key": "pcb/antenna"
+  },
+  {
+   "id": "m176",
+   "text": "Windows get linseed oil paint in \"Pigeon\", three coats, two weeks apart at least.",
+   "namespace": "mossbeck",
+   "key": "paint"
+  },
+  {
+   "id": "m177",
+   "text": "Inference runs as ONNX on a NUC in the wardens' hut, since the reserve's uplink is too slow for uploading sound. The machine is slow but has all night. Only the detections and a few short snippets go out over the mobile link in the morning.",
+   "namespace": "vostrel",
+   "key": "inference/runtime"
+  },
+  {
+   "id": "m178",
+   "text": "The baseline to beat is BirdNET, macro AP of 0.61 on our test locations.",
+   "namespace": "vostrel",
+   "key": "model/baseline"
+  },
+  {
+   "id": "m179",
+   "text": "Mimicry is a real problem: starlings imitate curlews. Anything labelled curlew within 30 seconds of a starling goes to manual review.",
+   "namespace": "vostrel"
+  },
+  {
+   "id": "m180",
+   "text": "Switched the flour to Zonnehof in November, organic, 12 percent more expensive, but Dekkers' last two batches had weak gluten.",
+   "namespace": "brindlecot",
+   "key": "supplier/flour"
+  },
+  {
+   "id": "m181",
+   "text": "Dropped the single cutoff. Since June each species has its own confidence threshold, in thresholds.yaml, tuned for 90 percent precision.",
+   "namespace": "vostrel",
+   "key": "threshold"
+  },
+  {
+   "id": "m182",
+   "text": "The funding is from the Halberg Foundation, 140,000 euros over two years. The interim report is due 1 March 2027.",
+   "namespace": "vostrel"
+  },
+  {
+   "id": "m183",
+   "text": "The extractor hood filter is cleaned every second Sunday, whoever forgets buys the drinks.",
+   "namespace": "brindlecot"
+  },
+  {
+   "id": "m184",
+   "text": "A download from a dive computer may take up to four minutes. Keep the screen awake and don't time out before 300 seconds.",
+   "namespace": "kelpline",
+   "key": "ble/timeout"
+  },
+  {
+   "id": "m185",
+   "text": "The contract with Port Sallow runs until 30 September 2027 and has a clause that hurts: 99.5% uptime or they get a month free.",
+   "namespace": "tidewren"
+  },
+  {
+   "id": "m186",
+   "text": "My running goal is the Skelder half marathon on 18 April 2027, in under 1:50.",
+   "namespace": "global"
+  },
+  {
+   "id": "m187",
+   "text": "VAT on bread is 9 percent, on the coffee we serve too, but the mugs and tote bags are at 21.",
+   "namespace": "brindlecot",
+   "key": "vat"
+  },
+  {
+   "id": "m188",
+   "text": "Login is by magic link or Apple. No passwords, so there's nothing to leak and nothing to reset.",
+   "namespace": "kelpline",
+   "key": "login"
+  },
+  {
+   "id": "m189",
+   "text": "The beam over the doorway has the carved initials \"R.T. 1788\". Leave them visible, Dorrit thinks it's the miller Reuben Tock. He leased the mill from 1781 until his death. There's also a small bird cut in the wood underneath, which nobody has been able to explain.",
+   "namespace": "mossbeck"
+  },
+  {
+   "id": "m190",
+   "text": "Christmas stollen: orders open on 15 November, max 180 pieces, and pre-payment only, after nineteen no-shows at the pop-up last year. Collect on the 23rd or 24th, name and number on the box. Last year half of the shelf was still there on Christmas Eve and nobody picked up the phone.",
+   "namespace": "brindlecot"
+  },
+  {
+   "id": "m191",
+   "text": "I play bassoon in the Harrowmere wind band; rehearsal is Thursday evening at 8 in the old fire station.",
+   "namespace": "global"
+  },
+  {
+   "id": "m192",
+   "text": "There is no telemetry at all, that's a selling point on the website. Crash reports are opt-in and scrubbed of file paths. Hanneke feels strongly about this and has turned down an investor who asked for numbers. When we want to know something, we ask on the forum.",
+   "namespace": "inkstave",
+   "key": "telemetry"
+  },
+  {
+   "id": "m193",
+   "text": "Schools get 60 percent off from ten seats up; Femke Rusting handles those by email.",
+   "namespace": "inkstave",
+   "key": "discount/schools"
+  },
+  {
+   "id": "m194",
+   "text": "The plugin API is Lua 5.4, sandboxed, without file access outside the plugin folder. Python was rejected over bundle size.",
+   "namespace": "inkstave"
+  },
+  {
+   "id": "m195",
+   "text": "The upper floor is elm boards, 22 mm. We lift, number and refit them; only seven need replacing.",
+   "namespace": "mossbeck",
+   "key": "floor/upper"
+  },
+  {
+   "id": "m196",
+   "text": "My accountant is Geerte Plomp. She wants the receipts before the 5th of each month or she starts sending me very polite emails.",
+   "namespace": "global",
+   "key": "finance/accountant"
+  },
+  {
+   "id": "m197",
+   "text": "Feature flags live in a plain `flags` table and are toggled from the /ops page. LaunchDarkly was overkill for nine flags.",
+   "namespace": "tidewren",
+   "key": "flags"
+  },
+  {
+   "id": "m198",
+   "text": "The rating prompt appears after the tenth logged dive, never sooner, and never on the same day as a sync error.",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m199",
+   "text": "Languages: English, Spanish, Thai and Dutch. Thai was added for the resorts at Koh Marel, which bring a third of new users.",
+   "namespace": "kelpline",
+   "key": "languages"
+  },
+  {
+   "id": "m200",
+   "text": "I invoice as Feldhaar Works, day rate 720 euros, payment within 30 days. New clients pay half up front since one of them vanished in 2023 with eleven days unpaid.",
+   "namespace": "global",
+   "key": "finance/rate"
+  },
+  {
+   "id": "m201",
+   "text": "Audience age is 11 and up, because of the drowning. Say so on every poster.",
+   "namespace": "fennimore"
+  },
+  {
+   "id": "m202",
+   "text": "For Python I want uv and ruff. No poetry, no conda.",
+   "namespace": "global",
+   "key": "python/tooling"
+  },
+  {
+   "id": "m203",
+   "text": "Data loss on 2 May: 212 dives vanished as the migration to schema 9 dropped rows without an end time. Restored from Litestream within three hours, users were emailed. Since then every migration is first run on a copy of production, and the row counts before and after are compared automatically. The email we sent was honest and only three people cancelled.",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m204",
+   "text": "From rev E: a single D-size lithium thionyl chloride cell instead of the two AAs. Expected life is four years.",
+   "namespace": "ferrolith",
+   "key": "power/battery"
+  },
+  {
+   "id": "m205",
+   "text": "Plus went up to 3.99 a month in September 2026, or 34 a year. Whoever subscribed earlier keeps 2.99.",
+   "namespace": "kelpline",
+   "key": "price/subscription"
+  },
+  {
+   "id": "m206",
+   "text": "Python 3.11 only. librosa gave trouble on 3.12 and nobody has had time to look again.",
+   "namespace": "vostrel",
+   "key": "python/version"
+  },
+  {
+   "id": "m207",
+   "text": "Lyrics hyphenation uses the TeX patterns. Welsh and Basque were contributed by users and are still untested.",
+   "namespace": "inkstave"
+  },
+  {
+   "id": "m208",
+   "text": "I don't eat meat. Fish is fine once in a while.",
+   "namespace": "global"
+  },
+  {
+   "id": "m209",
+   "text": "Closed from 27 December to 8 January, and the first two weeks of August.",
+   "namespace": "brindlecot",
+   "key": "holiday"
+  },
+  {
+   "id": "m210",
+   "text": "Waiting list order: best fit on boat length first, then signup date. Marina managers asked for exactly this, so please don't \"fix\" it. The reasoning is that a small boat in a big slot costs them money for the entire season, while people at the end of the queue rarely know their place in it anyway.",
+   "namespace": "tidewren"
+  },
+  {
+   "id": "m211",
+   "text": "Never run anything destructive before showing me the exact command: rm -rf, force push, DROP TABLE. I once lost a weekend of photos that way. A dry run first is even better when the tool has one. This holds for cloud resources too, and also when I sound like I'm in a hurry, particularly then.",
+   "namespace": "global"
+  },
+  {
+   "id": "m212",
+   "text": "I've been learning Finnish since January with a tutor called Aino, Sunday afternoons. Feel free to throw in a word of it.",
+   "namespace": "global"
+  },
+  {
+   "id": "m213",
+   "text": "Augmentation: mixing in stream and wind noise helps a lot, pitch shifting hurts. Priyanka tested both on three seeds.",
+   "namespace": "vostrel"
+  },
+  {
+   "id": "m214",
+   "text": "Nightly dumps are kept for 35 days in a separate Backblaze account which the app servers cannot reach.",
+   "namespace": "tidewren",
+   "key": "backup/retention"
+  },
+  {
+   "id": "m215",
+   "text": "From December we open at 8:00 instead of 7:30, Tuesday to Saturday, because nobody came in the first half hour. Closing stays at 14:00.",
+   "namespace": "brindlecot",
+   "key": "hours/opening"
+  },
+  {
+   "id": "m216",
+   "text": "Tank presets hold volume and material, since aluminium 80s and steel 12s behave differently for weighting.",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m217",
+   "text": "Since version 5 the model is a small audio transformer (PaSST) fine-tuned on our clips. It took macro AP from 0.68 to 0.74, and the EfficientNet is retired.",
+   "namespace": "vostrel",
+   "key": "model/arch"
+  },
+  {
+   "id": "m218",
+   "text": "The oak for the shaft was felled at Hollin Wood and has been drying since autumn 2024. Fergus wants the moisture under 20 percent before he touches it.",
+   "namespace": "mossbeck"
+  },
+  {
+   "id": "m219",
+   "text": "Betas go to the \"Preview\" channel two weeks before a stable release.",
+   "namespace": "inkstave",
+   "key": "update/channel"
+  },
+  {
+   "id": "m220",
+   "text": "We have a drawer with six old phones for testing. The Galaxy A12 is the one that finds all the performance problems.",
+   "namespace": "kelpline",
+   "key": "tests/device-lab"
+  },
+  {
+   "id": "m221",
+   "text": "My phone goes silent at 21:30 and only Liesbet gets through after that.",
+   "namespace": "global",
+   "key": "phone/dnd"
+  },
+  {
+   "id": "m222",
+   "text": "I get motion sick on buses and coaches, trains are fine. Always book the train, even if it takes an hour longer.",
+   "namespace": "global"
+  },
+  {
+   "id": "m223",
+   "text": "Credentials of mine go into 1Password. Not in chat, not in a committed .env.",
+   "namespace": "global",
+   "key": "passwords"
+  },
+  {
+   "id": "m224",
+   "text": "Replaced the Framework in April 2026: I'm now on a 14-inch MacBook Pro M4 with 48 GB.",
+   "namespace": "global",
+   "key": "laptop"
+  },
+  {
+   "id": "m225",
+   "text": "Serial numbers are FL, year and week, then four digits, for example FL-2614-0032. They're lasered into the cap because stickers came off in the mud.",
+   "namespace": "ferrolith"
+  },
+  {
+   "id": "m226",
+   "text": "Lotte's rule for complaints: replace the loaf, no questions, and write down what was wrong on the clipboard by the door. It costs us perhaps ten loaves a month and people talk about it. On Tuesdays Nell reads the clipboard notes aloud, without names.",
+   "namespace": "brindlecot"
+  },
+  {
+   "id": "m227",
+   "text": "After a hard fault we keep PC, LR and the reset reason in retained RAM and send them with the next uplink on port 13.",
+   "namespace": "ferrolith",
+   "key": "crash/storage"
+  },
+  {
+   "id": "m228",
+   "text": "Version 4 drops the old .ink format from 2019. A separate converter tool stays downloadable until the end of 2027.",
+   "namespace": "inkstave"
+  },
+  {
+   "id": "m229",
+   "text": "Since May, releases go out on Thursday morning instead of Tuesday. Harbour offices are swamped on Tuesdays with the weekly arrivals.",
+   "namespace": "tidewren",
+   "key": "release/day"
+  },
+  {
+   "id": "m230",
+   "text": "Budget raised to 365,000 in June 2026 after the wall repairs; the extra comes from the Harnett legacy.",
+   "namespace": "mossbeck",
+   "key": "budget/total"
+  },
+  {
+   "id": "m231",
+   "text": "Water temperature graphs use the computer's minimum, not the average, that is what divers compare when they pick a wetsuit.",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m232",
+   "text": "The mixer is a spiral Diosna, 40 kg of dough at most. The guard switch sticks, tap it, don't bypass it.",
+   "namespace": "brindlecot",
+   "key": "equipment/mixer"
+  },
+  {
+   "id": "m233",
+   "text": "Nell's apprentice Joris Pinckaers starts on 1 February 2027, and spends Mondays at the baking school in Overwater.",
+   "namespace": "brindlecot"
+  },
+  {
+   "id": "m234",
+   "text": "Rehearsals moved to the former bus depot on Garrick Row, St Aldric's roof is leaking.",
+   "namespace": "fennimore",
+   "key": "rehearsal/place"
+  },
+  {
+   "id": "m235",
+   "text": "Moved from CMake to Meson in March 2026, the setup is `meson setup build --native-file dev.ini`. The CMake files are gone.",
+   "namespace": "inkstave",
+   "key": "build/system"
+  },
+  {
+   "id": "m236",
+   "text": "I gave up coffee in 2025, it's green tea only now.",
+   "namespace": "global"
+  },
+  {
+   "id": "m237",
+   "text": "The show at Netherby on 27 February is sold out, all 140 seats. Consider adding a matinee that day.",
+   "namespace": "fennimore"
+  },
+  {
+   "id": "m238",
+   "text": "Night flight calls are out of scope this year. They need another labelling protocol and nobody has the hours.",
+   "namespace": "vostrel"
+  },
+  {
+   "id": "m239",
+   "text": "Raised the Android minimum to 11 with release 3.4, Bluetooth permissions before that were hopeless. iOS remains at 16.",
+   "namespace": "kelpline",
+   "key": "min-os"
+  },
+  {
+   "id": "m240",
+   "text": "Asbestos was found in the lean-to roof and taken away on 3 February by a licensed crew. The certificate is in the blue binder in the site hut.",
+   "namespace": "mossbeck"
+  },
+  {
+   "id": "m241",
+   "text": "Field test with the dock crew: the mobile layout has to work on a wet, cracked 5-inch phone. Buttons are at least 56 px high since then.",
+   "namespace": "tidewren"
+  },
+  {
+   "id": "m242",
+   "text": "AppKeys are generated on the production PC and uploaded to ChirpStack. They are never printed on the packaging.",
+   "namespace": "ferrolith",
+   "key": "lorawan/keys"
+  },
+  {
+   "id": "m243",
+   "text": "My mother Rosalind turns 70 on 3 March 2027. We're planning a surprise weekend at Lake Ommel, so nothing about it in the shared calendar.",
+   "namespace": "global"
+  },
+  {
+   "id": "m244",
+   "text": "Production photos are by Jun Abernethy, credit required on every use, and no cropping.",
+   "namespace": "fennimore",
+   "key": "photo/credit"
+  },
+  {
+   "id": "m245",
+   "text": "The site key hangs in a combination box on the left gatepost. Gwil changes the number every month and texts it round.",
+   "namespace": "mossbeck",
+   "key": "key/site"
+  },
+  {
+   "id": "m246",
+   "text": "The sluice gate must be opened by hand if the beck rises above the red mark. Neighbour Idony Crake does it when nobody is there. The handle is in the hut, behind the door, and it takes roughly forty turns. Afterwards write the time and the level in the log, because the rivers agency likes to see that.",
+   "namespace": "mossbeck"
+  },
+  {
+   "id": "m247",
+   "text": "Guitar tablature is the most requested feature, 412 votes on the forum, and is planned for 4.2.",
+   "namespace": "inkstave"
+  },
+  {
+   "id": "m248",
+   "text": "Structured JSON logs go to Loki. Request bodies are never logged, they contain skippers' passport numbers. If you need to see what came in, use the replay tool on staging with fake guests.",
+   "namespace": "tidewren",
+   "key": "logging"
+  },
+  {
+   "id": "m249",
+   "text": "Page turns: with \"smart turns\" on, layout tries to end a right-hand page on at least two beats of rest.",
+   "namespace": "inkstave"
+  },
+  {
+   "id": "m250",
+   "text": "Memory budget for an opened 40-page score is 600 MB. CI fails above it.",
+   "namespace": "inkstave",
+   "key": "memory/budget"
+  },
+  {
+   "id": "m251",
+   "text": "Beans come from Roastery Kwik, the \"Dockside\" blend, 6 kg a week. The espresso machine is on loan as long as we buy from them.",
+   "namespace": "brindlecot",
+   "key": "coffee/beans"
+  },
+  {
+   "id": "m252",
+   "text": "Transactional mail moved from Postmark to Brevo on 2 June 2026. EU data residency was the reason.",
+   "namespace": "tidewren",
+   "key": "email/provider"
+  },
+  {
+   "id": "m253",
+   "text": "Before any bug fix I want a failing test. Show me it fails, then fix the thing. I got burnt by fixes that repaired something else than what was reported. If a test is truly impossible, say so and describe how you reproduced it by hand.",
+   "namespace": "global",
+   "key": "bugs/workflow"
+  },
+  {
+   "id": "m254",
+   "text": "The dog on stage in scene three is a puppet built by Wanda Isley. It's fragile at the neck, carry it by the harness. Wanda made a repair kit with spare joints and glue, which travels in the props crate. She can be reached for advice but lives too far away to come over during the tour.",
+   "namespace": "fennimore"
+  },
+  {
+   "id": "m255",
+   "text": "The scaffolding is hired from Bexton Access at 410 a week, so finish the gable before anything else that needs height.",
+   "namespace": "mossbeck",
+   "key": "scaffold"
+  },
+  {
+   "id": "m256",
+   "text": "Pim wants every crash with more than 20 affected users fixed before new features go in. We agreed to that in the May retro.",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m257",
+   "text": "We sell the script at 7 and enamel lighthouse pins at 4. The pins paid for the van's new clutch.",
+   "namespace": "fennimore",
+   "key": "merch"
+  },
+  {
+   "id": "m258",
+   "text": "The deep work day moved from Friday to Wednesday, because Tibo now has swimming lessons on Friday. Keep Wednesdays free of meetings. School holidays are the exception, then everything shifts and it's best to ask.",
+   "namespace": "global",
+   "key": "focus/day"
+  },
+  {
+   "id": "m259",
+   "text": "I ride a 1987 Peugeot touring bike that needs 27 inch tyres. Hard to find, so I buy them in pairs.",
+   "namespace": "global"
+  },
+  {
+   "id": "m260",
+   "text": "Lime plaster inside, three coats with goat hair in the first. No gypsum board anywhere, not even in the bathroom.",
+   "namespace": "mossbeck"
+  },
+  {
+   "id": "m261",
+   "text": "First grain will be spelt from Tolland Farm, two tonnes, for test milling in the month before we open.",
+   "namespace": "mossbeck",
+   "key": "flour/plan"
+  },
+  {
+   "id": "m262",
+   "text": "Icons are drawn by Tove in Figma and exported with the `icons.main.kts` script. Never edit the generated XML by hand.",
+   "namespace": "kelpline",
+   "key": "assets/icons"
+  },
+  {
+   "id": "m263",
+   "text": "Part extraction is linked. Edits in a part show up in the score, except for text size and page breaks, which stay local. Hornists asked for transposition to be local as well, but that opened a can of worms with key signatures and we said no.",
+   "namespace": "inkstave"
+  },
+  {
+   "id": "m264",
+   "text": "Support mail lands in a shared Fastmail box. Aim is a reply within two working days, and Casper helps out in high season.",
+   "namespace": "kelpline",
+   "key": "support/email"
+  },
+  {
+   "id": "m265",
+   "text": "In summer the dough water has to be iced. Above 26 degrees dough temperature the Cobble turns sour and flat.",
+   "namespace": "brindlecot"
+  },
+  {
+   "id": "m266",
+   "text": "Jolien built the invoice PDFs with Typst. Templates are in priv/typst and the fonts have to be bundled, otherwise the container silently falls back to something ugly.",
+   "namespace": "tidewren"
+  },
+  {
+   "id": "m267",
+   "text": "Temperature reads 1.5 degrees too high in the first minute after a transmission because the radio warms the board. So: sample first, send second.",
+   "namespace": "ferrolith"
+  },
+  {
+   "id": "m268",
+   "text": "Pest control is Verminex, every six weeks. Traps are numbered, the plan hangs inside the storeroom door.",
+   "namespace": "brindlecot",
+   "key": "pest"
+  },
+  {
+   "id": "m269",
+   "text": "Autosave now happens after 90 seconds of inactivity rather than on a fixed timer, because writing mid-drag caused stutter.",
+   "namespace": "inkstave",
+   "key": "autosave"
+  },
+  {
+   "id": "m270",
+   "text": "Regular customer Mr Abbing collects a sliced rye every Thursday and pays at the end of the month. That's the only tab we run.",
+   "namespace": "brindlecot"
+  },
+  {
+   "id": "m271",
+   "text": "Outgoing webhooks carry an HMAC SHA-256 signature in the X-Tide-Signature header. Secrets rotate every quarter.",
+   "namespace": "tidewren",
+   "key": "webhooks/signing"
+  },
+  {
+   "id": "m272",
+   "text": "Swallows nest in the cart shed. Leave the top door open from April.",
+   "namespace": "mossbeck"
+  },
+  {
+   "id": "m273",
+   "text": "Fergus Ambley hurt his back in July. His former apprentice, Merrin Skaife, has taken over the wheel and the shaft. Fergus still comes by on Fridays to look and grumble, and his drawings of the wheel stay the reference.",
+   "namespace": "mossbeck",
+   "key": "people/wheelwright"
+  },
+  {
+   "id": "m274",
+   "text": "I type Colemak on a split keyboard. Don't suggest shortcuts that only make sense with hjkl on QWERTY.",
+   "namespace": "global",
+   "key": "keyboard"
+  },
+  {
+   "id": "m275",
+   "text": "The website is a static Hugo site on Netlify. The forum is Discourse, hosted by Discourse themselves.",
+   "namespace": "inkstave",
+   "key": "website/host"
+  },
+  {
+   "id": "m276",
+   "text": "Human speech in recordings is detected and wiped before storage; the wardens' union insisted on it. It is done with a small voice detector on the NUC before anything is written to the archive. Now and then it eats a jay, which we accept.",
+   "namespace": "vostrel",
+   "key": "privacy"
+  },
+  {
+   "id": "m277",
+   "text": "MIDI input: velocity below 12 is ignored, cheap keyboards send ghost notes.",
+   "namespace": "inkstave"
+  },
+  {
+   "id": "m278",
+   "text": "The Cobble went to 5.60 on 1 December, first increase, due to the organic flour.",
+   "namespace": "brindlecot",
+   "key": "price/cobble"
+  },
+  {
+   "id": "m279",
+   "text": "Dock gates: the keypad vendor, Slotvast, supports four digit codes only. We generate one per stay and let it lapse at noon on the day of departure.",
+   "namespace": "tidewren"
+  },
+  {
+   "id": "m280",
+   "text": "We got a noise complaint from the upstairs neighbour, Mrs Hulsbosch, about the trolley at 4 in the morning. Rubber wheels fitted, she got a cake, solved.",
+   "namespace": "brindlecot"
+  },
+  {
+   "id": "m281",
+   "text": "Understudies: there are none. If somebody falls ill, Ottavia reads in with the script in hand; it happened twice in 2025 and audiences were kind. It's a money question; an additional actor on call would cost more than the whole van.",
+   "namespace": "fennimore"
+  },
+  {
+   "id": "m282",
+   "text": "Paper bags, no plastic. A linen bag of your own gets 20 cents off.",
+   "namespace": "brindlecot",
+   "key": "packaging"
+  },
+  {
+   "id": "m283",
+   "text": "MCUboot runs in swap mode. A bad image rolls back by itself when the app hasn't confirmed within 5 minutes.",
+   "namespace": "ferrolith"
+  },
+  {
+   "id": "m284",
+   "text": "Passport expires 22 November 2028. Renewing takes about six weeks here, so start in time.",
+   "namespace": "global",
+   "key": "documents/passport"
+  },
+  {
+   "id": "m285",
+   "text": "Gluten-free was discussed and rejected: with flour dust everywhere we can't promise anything to coeliacs. A sign on the counter says so, in friendly words, with the name of a dedicated bakery in Overwater.",
+   "namespace": "brindlecot"
+  },
+  {
+   "id": "m286",
+   "text": "New pricing from 1 July 2026: 1.90 euros per berth per month, no tiers. Existing marinas keep their old deal for a year.",
+   "namespace": "tidewren",
+   "key": "pricing/plan"
+  },
+  {
+   "id": "m287",
+   "text": "Unit cost target raised to 28 euros on 11 June after connector prices went up. Petra agreed.",
+   "namespace": "ferrolith",
+   "key": "cost/target"
+  },
+  {
+   "id": "m288",
+   "text": "Never use the word \"bar\" in the UI, always \"measure\". The manual, tooltips and scripting docs all agree on that after a long argument.",
+   "namespace": "inkstave"
+  },
+  {
+   "id": "m289",
+   "text": "The floor load upstairs is limited to 250 kg per square metre until the second steel is in. Do not stack slates there.",
+   "namespace": "mossbeck"
+  },
+  {
+   "id": "m290",
+   "text": "Workshops on the last Sunday of the month: eight people, 65 each, everyone takes a jar of Agnes home.",
+   "namespace": "brindlecot",
+   "key": "workshop"
+  },
+  {
+   "id": "m291",
+   "text": "GDPR export: account > privacy > download gives a zip straight away. Deleting an account is final after a 14-day grace period.",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m292",
+   "text": "Two dates added, so it's 25 performances and the tour now closes on 24 March 2027 in Lower Quill.",
+   "namespace": "fennimore",
+   "key": "tour/dates"
+  },
+  {
+   "id": "m293",
+   "text": "Each harbour row has its own time zone. Arrival times are shown in harbour-local time and never in the browser's.",
+   "namespace": "tidewren"
+  },
+  {
+   "id": "m294",
+   "text": "Eskil swaps the memory cards every third Thursday. New data shows up on the server the day after.",
+   "namespace": "vostrel"
+  },
+  {
+   "id": "m295",
+   "text": "Weekly reports moved to Friday 15:00 in autumn, because wardens now plan the coming week on Friday afternoon.",
+   "namespace": "vostrel",
+   "key": "report/schedule"
+  },
+  {
+   "id": "m296",
+   "text": "Salinity sensing is postponed to version 2, the electrodes corroded in ten weeks.",
+   "namespace": "ferrolith"
+  },
+  {
+   "id": "m297",
+   "text": "Version 4.0 ships on 14 October 2026. Announcement goes to the newsletter in the morning.",
+   "namespace": "inkstave",
+   "key": "release/version"
+  },
+  {
+   "id": "m298",
+   "text": "Composting toilets for visitors, as the septic tank is too small and the bank too close for a bigger one.",
+   "namespace": "mossbeck",
+   "key": "toilets"
+  },
+  {
+   "id": "m299",
+   "text": "Everything is Elixir with LiveView, no separate frontend. Bram tried a React calendar once and we threw it out, keeping two copies of the state in sync was miserable.",
+   "namespace": "tidewren"
+  },
+  {
+   "id": "m300",
+   "text": "Species codes follow the six letter scheme, like PHYCOL for chiffchaff. Never use common names as keys, they differ between countries.",
+   "namespace": "vostrel"
+  },
+  {
+   "id": "m301",
+   "text": "Grant from the Millers' Heritage Fund: 60,000, paid in three parts against receipts. Part two needs photos of the finished north wall.",
+   "namespace": "mossbeck"
+  },
+  {
+   "id": "m302",
+   "text": "clang-format with the Linux style at 100 columns. Run `just fmt` before you push.",
+   "namespace": "ferrolith",
+   "key": "style/format"
+  },
+  {
+   "id": "m303",
+   "text": "I studied hydrology in Vennborg, not computer science, so explain type theory jargon instead of assuming it. I know a lot about rivers, pumps and statistics, on the other hand, so comparisons from there work well on me.",
+   "namespace": "global"
+  },
+  {
+   "id": "m304",
+   "text": "No parking on the lane, deliveries via the lower field, and never after heavy rain as the lorry got stuck there in March.",
+   "namespace": "mossbeck",
+   "key": "parking"
+  },
+  {
+   "id": "m305",
+   "text": "Write dates as 2026-03-05 in files and as 5 March in prose. Never 03/05, nobody knows what that means.",
+   "namespace": "global",
+   "key": "dates/format"
+  },
+  {
+   "id": "m306",
+   "text": "The night dive badge counts dives that start after local sunset. We calculate sunset from coordinates, on the phone, no API.",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m307",
+   "text": "Installation depth: 20 cm for vegetables, 45 cm for fruit trees. It's printed on the quick start card.",
+   "namespace": "ferrolith"
+  },
+  {
+   "id": "m308",
+   "text": "Notebooks are for exploration only. Whatever ends up in a report must come from a script in pipelines/, after the irreproducible figure in the spring paper. Half a day was wasted finding out which cell had been run twice. A pipeline script also writes its config and commit next to the output.",
+   "namespace": "vostrel",
+   "key": "notebooks"
+  },
+  {
+   "id": "m309",
+   "text": "Tickets are sold through each venue's own box office. Our site only links, we never take payment ourselves.",
+   "namespace": "fennimore",
+   "key": "website/tickets"
+  },
+  {
+   "id": "m310",
+   "text": "Load test in April: 340 concurrent searches before p95 went over 800 ms. The bottleneck was the seasonal tariff calculation, not the database. We cached the tariff per harbour and day afterwards, and haven't repeated the test since then.",
+   "namespace": "tidewren"
+  },
+  {
+   "id": "m311",
+   "text": "The set's floor is painted sailcloth. No stilettos and no gaffer tape on it, use the white cloth tape.",
+   "namespace": "fennimore"
+  },
+  {
+   "id": "m312",
+   "text": "The paper went to the Journal of Field Acoustics on 20 May 2026, reviewer two wants an ablation of the noise mixing.",
+   "namespace": "vostrel"
+  },
+  {
+   "id": "m313",
+   "text": "Reviewer Hollis Prynne of the Coastal Courier hates being emailed on Sundays; otherwise a friend of the company.",
+   "namespace": "fennimore"
+  },
+  {
+   "id": "m314",
+   "text": "Greywether Labs did the pen test in May: two medium findings, both closed. The next one is planned for spring 2027.",
+   "namespace": "tidewren",
+   "key": "security/pentest"
+  },
+  {
+   "id": "m315",
+   "text": "Colour-blind mode for voices uses shapes on noteheads; suggested by a user, Osric Penhale, who also tests it.",
+   "namespace": "inkstave"
+  },
+  {
+   "id": "m316",
+   "text": "Cable glands must be tightened to 2.5 Nm. The first batch was done by hand and nine out of sixty leaked. We bought a proper torque screwdriver afterwards, it's in the drawer under the potting station, and whoever closes a housing writes their initials on the tray card.",
+   "namespace": "ferrolith"
+  },
+  {
+   "id": "m317",
+   "text": "Number keys pick note durations, 5 is a quarter note. That matches what people know from other programs, so don't renumber.",
+   "namespace": "inkstave",
+   "key": "keyboard/shortcuts"
+  },
+  {
+   "id": "m318",
+   "text": "Opening moved to 12 June 2027 because the shaft oak isn't dry enough yet.",
+   "namespace": "mossbeck",
+   "key": "schedule/opening"
+  },
+  {
+   "id": "m319",
+   "text": "The flat has one bedroom and will be let to the miller at a low rent, that is written in the trust deed.",
+   "namespace": "mossbeck"
+  },
+  {
+   "id": "m320",
+   "text": "A partnership with the magazine Undertow gives readers three months of Plus with the code UNDERTOW26, valid until the end of January 2027.",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m321",
+   "text": "The big window gets a bread sculpture for the harvest market, made by Tariq. Last one attracted mice, so varnish it this time.",
+   "namespace": "brindlecot"
+  },
+  {
+   "id": "m322",
+   "text": "Printing goes via PDF on all systems. Direct printing through Qt shifted staves by half a millimetre on some Brother printers.",
+   "namespace": "inkstave"
+  },
+  {
+   "id": "m323",
+   "text": "Our cat Pudding is 14 and gets a thyroid pill every morning and evening. Remind me to arrange a sitter whenever I plan a trip.",
+   "namespace": "global"
+  },
+  {
+   "id": "m324",
+   "text": "My own laptop is backed up with restic to a NAS in the cellar, every night at 23:00.",
+   "namespace": "global",
+   "key": "backup/personal"
+  },
+  {
+   "id": "m325",
+   "text": "We report the mean of three seeds: 11, 42 and 97.",
+   "namespace": "vostrel",
+   "key": "seeds"
+  },
+  {
+   "id": "m326",
+   "text": "Bakers get a 30 percent supplement for hours before 6. Nell handles the rota in Google Sheets.",
+   "namespace": "brindlecot",
+   "key": "staff/pay"
+  },
+  {
+   "id": "m327",
+   "text": "Class imbalance is handled by a sampler that caps each species at 500 clips an epoch. Weighted loss was unstable.",
+   "namespace": "vostrel"
+  },
+  {
+   "id": "m328",
+   "text": "The stream is home to crayfish. Boots and tools get disinfected before going in the water, the rivers agency checks.",
+   "namespace": "mossbeck"
+  },
+  {
+   "id": "m329",
+   "text": "Wardens can download detections as CSV with UTC timestamps. GIS people asked for GeoPackage, which is on the list but not started.",
+   "namespace": "vostrel",
+   "key": "api/export"
+  },
+  {
+   "id": "m330",
+   "text": "Android 14 drops the bond when the dive computer sleeps, so we scan again by serial number instead of relying on the bonded list. It took Pim a fortnight to find out, because it worked perfectly on his own phone. Suunto devices need an additional pause of two seconds before the scan.",
+   "namespace": "kelpline",
+   "key": "ble/reconnect"
+  },
+  {
+   "id": "m331",
+   "text": "Zanele is away from 4 January to 26 February 2027 for parental leave; Pim covers iOS reviews in that period.",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m332",
+   "text": "Doors are oiled and left bare, no paint, an explicit wish of the trust's chair, Lady Aveline Storr.",
+   "namespace": "mossbeck",
+   "key": "colour/doors"
+  },
+  {
+   "id": "m333",
+   "text": "KiCad files are in a separate repo, ferrolith-hw, tagged with the same rev letter that's on the silkscreen.",
+   "namespace": "ferrolith",
+   "key": "repo/hardware"
+  },
+  {
+   "id": "m334",
+   "text": "Returned probes: wash, photograph and log them in the returns sheet before opening. Twice we destroyed the evidence by opening first. Petra sends the grower a note with what we found, even if it's embarrassing. That habit won us more goodwill than any brochure.",
+   "namespace": "ferrolith"
+  },
+  {
+   "id": "m335",
+   "text": "News goes in a monthly letter, printed for the village and mailed to 260 supporters. Idony's daughter does the layout.",
+   "namespace": "mossbeck",
+   "key": "website/news"
+  },
+  {
+   "id": "m336",
+   "text": "Winter storage is a separate product type, sold per square metre, and only visible from September to March.",
+   "namespace": "tidewren"
+  },
+  {
+   "id": "m337",
+   "text": "Volunteers get a book voucher of 25 euros for every thousand clips they label.",
+   "namespace": "vostrel"
+  },
+  {
+   "id": "m338",
+   "text": "4.0 slipped to 2 December 2026, as the accessibility work for screen readers wasn't ready. Hanneke announced it on the forum the same day and the reactions were kind.",
+   "namespace": "inkstave",
+   "key": "release/version"
+  },
+  {
+   "id": "m339",
+   "text": "I dislike phone calls with strangers. Email suits me much better, and I'm happy to write long ones.",
+   "namespace": "global"
+  },
+  {
+   "id": "m340",
+   "text": "The firmware is Apache-2.0. The hardware design stays closed until the grant ends in 2028.",
+   "namespace": "ferrolith",
+   "key": "licence"
+  },
+  {
+   "id": "m341",
+   "text": "Desmond is deaf in his left ear. Cues to him from stage left must be visual, a green cue light. It's fine to mention it, he jokes about it himself, but he won't remind you during a show.",
+   "namespace": "fennimore",
+   "key": "safety/deaf-signal"
+  },
+  {
+   "id": "m342",
+   "text": "Our data protection officer is Hedda Luijk, an external lawyer. Every new sub-processor needs her written okay beforehand.",
+   "namespace": "tidewren",
+   "key": "legal/dpo"
+  },
+  {
+   "id": "m343",
+   "text": "Dentist is Dr Wibo Harkema, next check-up 12 January 2027 at 8:15.",
+   "namespace": "global"
+  },
+  {
+   "id": "m344",
+   "text": "Clips from microphone 17 before 12 April are useless, there was a spider's nest in the port. They're listed in exclude.txt.",
+   "namespace": "vostrel"
+  },
+  {
+   "id": "m345",
+   "text": "Screen reader support reads pitch, duration and position, tested with NVDA by Lowri Tamsin every sprint.",
+   "namespace": "inkstave",
+   "key": "accessibility"
+  },
+  {
+   "id": "m346",
+   "text": "The public demo is a Gradio app on Hugging Face, limited to 20 common garden birds.",
+   "namespace": "vostrel",
+   "key": "demo/public"
+  },
+  {
+   "id": "m347",
+   "text": "The old ledger from 1802 that we found behind the panelling is at the county archive for conservation. We get a scan in spring. It lists customers, prices and three broken shafts, and gives a decent idea of how the place was run.",
+   "namespace": "mossbeck"
+  },
+  {
+   "id": "m348",
+   "text": "Hard hats beyond the yellow line, always, visitors included. Merrin's rule after the falling slate.",
+   "namespace": "mossbeck",
+   "key": "safety"
+  },
+  {
+   "id": "m349",
+   "text": "Commit messages are imperative with the ticket at the end in brackets, like (TW-412). The changelog script parses them.",
+   "namespace": "tidewren"
+  },
+  {
+   "id": "m350",
+   "text": "I read science fiction in bed, on paper only. E-readers keep me awake.",
+   "namespace": "global"
+  },
+  {
+   "id": "m351",
+   "text": "A new species needs at least 80 clean clips from five different places before we add it.",
+   "namespace": "vostrel"
+  },
+  {
+   "id": "m352",
+   "text": "Company notes happen in the van or not at all. Ottavia caps them at fifteen minutes.",
+   "namespace": "fennimore",
+   "key": "company/meeting"
+  },
+  {
+   "id": "m353",
+   "text": "The sales demo account is a made-up marina, Fiddler's Quay. It resets itself every night at 3.",
+   "namespace": "tidewren"
+  },
+  {
+   "id": "m354",
+   "text": "Docs for me: Markdown, one sentence per line, so that diffs stay readable.",
+   "namespace": "global",
+   "key": "docs/format"
+  },
+  {
+   "id": "m355",
+   "text": "Species tagging works offline from a bundled list of 1,900 fish and corals, compiled by marine biologist Dr Ilkay Soren.",
+   "namespace": "kelpline"
+  },
+  {
+   "id": "m356",
+   "text": "Meeting with the wardens is the first Tuesday of the month at the Teverdal hut, bring boots.",
+   "namespace": "vostrel"
+  },
+  {
+   "id": "m357",
+   "text": "Third-party licences: Qt is used under the LGPL, so we link dynamically. Static linking is forbidden for that reason.",
+   "namespace": "inkstave"
+  },
+  {
+   "id": "m358",
+   "text": "Goal is less than 4 percent waste by weight. October was at 6.3, mostly baguettes, so we halved the weekday baguettes.",
+   "namespace": "brindlecot",
+   "key": "waste/goal"
+  },
+  {
+   "id": "m359",
+   "text": "Weekly bug triage is on Monday at 14:00. Anything without a sample score gets the label \"needs-file\" and is closed after 30 days.",
+   "namespace": "inkstave"
+  },
+  {
+   "id": "m360",
+   "text": "After the tour the set goes to the drama department at Wexcombe College, they collect it on 2 April.",
+   "namespace": "fennimore"
+  }
+ ],
+ "queries": [
+  {
+   "id": "q1",
+   "q": "How do we decide who gets the next open spot in a full port?",
+   "namespace": "tidewren",
+   "kind": "reworded",
+   "expected": [
+    "m210"
+   ],
+   "answer": "best fit on boat length, then signup date"
+  },
+  {
+   "id": "q2",
+   "q": "how early do adventurous users receive the next build?",
+   "namespace": "inkstave",
+   "kind": "reworded",
+   "expected": [
+    "m219"
+   ],
+   "answer": "two weeks before stable"
+  },
+  {
+   "id": "q3",
+   "q": "which seeds do we report the mean of",
+   "namespace": "vostrel",
+   "kind": "plain",
+   "expected": [
+    "m325"
+   ],
+   "answer": "11, 42 and 97"
+  },
+  {
+   "id": "q4",
+   "q": "would vim-style home row navigation tips be useful for me",
+   "namespace": "inkstave",
+   "kind": "reworded",
+   "expected": [
+    "m274"
+   ],
+   "answer": "no, I type Colemak"
+  },
+  {
+   "id": "q5",
+   "q": "which number key is the quarter note",
+   "namespace": "inkstave",
+   "kind": "plain",
+   "expected": [
+    "m317"
+   ],
+   "answer": "5"
+  },
+  {
+   "id": "q6",
+   "q": "which evening has no chairs left? wondering about an extra afternoon performance",
+   "namespace": "fennimore",
+   "kind": "reworded",
+   "expected": [
+    "m237"
+   ],
+   "answer": "Netherby, 27 February"
+  },
+  {
+   "id": "q7",
+   "q": "why can't we go up into the loft in early summer?",
+   "namespace": "mossbeck",
+   "kind": "reworded",
+   "expected": [
+    "m98"
+   ],
+   "answer": "bats, no work May to end of August"
+  },
+  {
+   "id": "q8",
+   "q": "can we make it foggy everywhere?",
+   "namespace": "fennimore",
+   "kind": "reworded",
+   "expected": [
+    "m46"
+   ],
+   "answer": "no, two venues have detectors that can't be isolated"
+  },
+  {
+   "id": "q9",
+   "q": "who can still ring me late at night?",
+   "namespace": "kelpline",
+   "kind": "reworded",
+   "expected": [
+    "m221"
+   ],
+   "answer": "only Liesbet"
+  },
+  {
+   "id": "q10",
+   "q": "after welding, what does the underwriter expect of us?",
+   "namespace": "mossbeck",
+   "kind": "reworded",
+   "expected": [
+    "m155"
+   ],
+   "answer": "photo log and an hour of fire watch"
+  },
+  {
+   "id": "q11",
+   "q": "which zephyr version is the firmware pinned to?",
+   "namespace": "ferrolith",
+   "kind": "plain",
+   "expected": [
+    "m10"
+   ],
+   "answer": "3.6"
+  },
+  {
+   "id": "q12",
+   "q": "what am I seriously allergic to",
+   "namespace": "mossbeck",
+   "kind": "plain",
+   "expected": [
+    "m51"
+   ],
+   "answer": "hazelnuts"
+  },
+  {
+   "id": "q13",
+   "q": "What's the macro AP for the curlew alone?",
+   "namespace": "vostrel",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q14",
+   "q": "how should I divide examples into fit and evaluation sets",
+   "namespace": "vostrel",
+   "kind": "reworded",
+   "expected": [
+    "m64"
+   ],
+   "answer": "by recording location, never by clip"
+  },
+  {
+   "id": "q15",
+   "q": "which performance is press night?",
+   "namespace": "brindlecot",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q16",
+   "q": "how much is the grant from the heritage fund?",
+   "namespace": "fennimore",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q17",
+   "q": "why is the sky blue",
+   "namespace": "vostrel",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q18",
+   "q": "how steep may the thick lines joining eighth notes get",
+   "namespace": "inkstave",
+   "kind": "reworded",
+   "expected": [
+    "m79"
+   ],
+   "answer": "at most one staff space"
+  },
+  {
+   "id": "q19",
+   "q": "oldest macos supported",
+   "namespace": "inkstave",
+   "kind": "plain",
+   "expected": [
+    "m124"
+   ],
+   "answer": "macOS 13"
+  },
+  {
+   "id": "q20",
+   "q": "how do you tie a bowline knot?",
+   "namespace": "brindlecot",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q21",
+   "q": "when will we support Garmin",
+   "namespace": "kelpline",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q22",
+   "q": "Tell me who our data protection officer is.",
+   "namespace": "tidewren",
+   "kind": "plain",
+   "expected": [
+    "m342"
+   ],
+   "answer": "Hedda Luijk"
+  },
+  {
+   "id": "q23",
+   "q": "what do we use for the community board",
+   "namespace": "inkstave",
+   "kind": "reworded",
+   "expected": [
+    "m275"
+   ],
+   "answer": "Discourse (hosted)"
+  },
+  {
+   "id": "q24",
+   "q": "why did we get a nasty bill for cloud GPUs?",
+   "namespace": "vostrel",
+   "kind": "reworded",
+   "expected": [
+    "m29"
+   ],
+   "answer": "the machine wasn't shut down, it doesn't stop by itself"
+  },
+  {
+   "id": "q25",
+   "q": "how big are the application slots in the flash map?",
+   "namespace": "ferrolith",
+   "kind": "plain",
+   "expected": [
+    "m62"
+   ],
+   "answer": "440 KB each"
+  },
+  {
+   "id": "q26",
+   "q": "who did our pen test in may",
+   "namespace": "tidewren",
+   "kind": "plain",
+   "expected": [
+    "m314"
+   ],
+   "answer": "Greywether Labs"
+  },
+  {
+   "id": "q27",
+   "q": "how many bats did the survey find",
+   "namespace": "fennimore",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q28",
+   "q": "what happens to an entry made far out at sea without reception?",
+   "namespace": "kelpline",
+   "kind": "reworded",
+   "expected": [
+    "m27"
+   ],
+   "answer": "stored locally, synced later"
+  },
+  {
+   "id": "q29",
+   "q": "can I purge bookings that guests called off?",
+   "namespace": "tidewren",
+   "kind": "reworded",
+   "expected": [
+    "m75"
+   ],
+   "answer": "no, only set cancelled_at; rows are needed for seven years"
+  },
+  {
+   "id": "q30",
+   "q": "what did the Aldermoor licence cost?",
+   "namespace": "vostrel",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q31",
+   "q": "could someone put a meeting in my diary at 4 pm?",
+   "namespace": "tidewren",
+   "kind": "reworded",
+   "expected": [
+    "m65"
+   ],
+   "answer": "no, I work from 7 to 3"
+  },
+  {
+   "id": "q32",
+   "q": "where should the truck unload?",
+   "namespace": "mossbeck",
+   "kind": "reworded",
+   "expected": [
+    "m304"
+   ],
+   "answer": "via the lower field, not after heavy rain"
+  },
+  {
+   "id": "q33",
+   "q": "what was the total budget raised to",
+   "namespace": "mossbeck",
+   "kind": "plain",
+   "expected": [
+    "m230"
+   ],
+   "answer": "365,000"
+  },
+  {
+   "id": "q34",
+   "q": "how far back can a composer revert mistakes?",
+   "namespace": "inkstave",
+   "kind": "reworded",
+   "expected": [
+    "m59"
+   ],
+   "answer": "unlimited within the session"
+  },
+  {
+   "id": "q35",
+   "q": "what wattage are the slide projector bulbs",
+   "namespace": "fennimore",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q36",
+   "q": "Which blend do we buy from Roastery Kwik?",
+   "namespace": "brindlecot",
+   "kind": "plain",
+   "expected": [
+    "m251"
+   ],
+   "answer": "Dockside"
+  },
+  {
+   "id": "q37",
+   "q": "when do we see the rangers face to face",
+   "namespace": "vostrel",
+   "kind": "reworded",
+   "expected": [
+    "m356"
+   ],
+   "answer": "first Tuesday of the month"
+  },
+  {
+   "id": "q38",
+   "q": "who plays the customs officer's boss",
+   "namespace": "fennimore",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q39",
+   "q": "how many volunteers does Beatrix have",
+   "namespace": "vostrel",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q40",
+   "q": "Which score should I optimise, the share of right answers?",
+   "namespace": "vostrel",
+   "kind": "reworded",
+   "expected": [
+    "m157"
+   ],
+   "answer": "no, macro-averaged average precision"
+  },
+  {
+   "id": "q41",
+   "q": "who won the men's 100 metres at the 2012 Olympics?",
+   "namespace": "inkstave",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q42",
+   "q": "a customer mailed back a dead sensor, what do I do before I unscrew it",
+   "namespace": "ferrolith",
+   "kind": "reworded",
+   "expected": [
+    "m334"
+   ],
+   "answer": "wash, photograph, log it in the returns sheet"
+  },
+  {
+   "id": "q43",
+   "q": "how long is the grace period after somebody deletes an account",
+   "namespace": "inkstave",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q44",
+   "q": "how much does a Kerlink gateway cost us?",
+   "namespace": "ferrolith",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q45",
+   "q": "who's making the new buckets these days",
+   "namespace": "mossbeck",
+   "kind": "reworded",
+   "expected": [
+    "m273"
+   ],
+   "answer": "Merrin Skaife"
+  },
+  {
+   "id": "q46",
+   "q": "does anybody have dietary needs the hosts should know about",
+   "namespace": "fennimore",
+   "kind": "reworded",
+   "expected": [
+    "m74"
+   ],
+   "answer": "Mirela Stanko is coeliac"
+  },
+  {
+   "id": "q47",
+   "q": "can they put chicken on my plate at the company dinner",
+   "namespace": "fennimore",
+   "kind": "reworded",
+   "expected": [
+    "m208"
+   ],
+   "answer": "no, I don't eat meat"
+  },
+  {
+   "id": "q48",
+   "q": "which connector went up in price",
+   "namespace": "ferrolith",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q49",
+   "q": "how many days do we keep database dumps",
+   "namespace": "ferrolith",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q50",
+   "q": "who stands in while our Apple developer is off with the baby",
+   "namespace": "kelpline",
+   "kind": "reworded",
+   "expected": [
+    "m331"
+   ],
+   "answer": "Pim Verstrepen"
+  },
+  {
+   "id": "q51",
+   "q": "what usage data do we collect?",
+   "namespace": "inkstave",
+   "kind": "reworded",
+   "expected": [
+    "m192"
+   ],
+   "answer": "none; crash reports are opt-in"
+  },
+  {
+   "id": "q52",
+   "q": "how does photosynthesis work",
+   "namespace": "inkstave",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q53",
+   "q": "how frequently does somebody collect the SD storage from the forest?",
+   "namespace": "vostrel",
+   "kind": "reworded",
+   "expected": [
+    "m294"
+   ],
+   "answer": "every third Thursday"
+  },
+  {
+   "id": "q54",
+   "q": "how long should I roast a whole pumpkin",
+   "namespace": "vostrel",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q55",
+   "q": "what thickness is the polyurethane potting around the electrodes?",
+   "namespace": "ferrolith",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q56",
+   "q": "how do I list all docker containers including stopped ones?",
+   "namespace": "fennimore",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q57",
+   "q": "what is a haiku's syllable pattern",
+   "namespace": "mossbeck",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q58",
+   "q": "whose drawings are we following, and what is she picky about?",
+   "namespace": "mossbeck",
+   "kind": "reworded",
+   "expected": [
+    "m30"
+   ],
+   "answer": "Dorrit Haverkamp; lime"
+  },
+  {
+   "id": "q59",
+   "q": "which side of the oven's middle deck runs hot",
+   "namespace": "brindlecot",
+   "kind": "plain",
+   "expected": [
+    "m42"
+   ],
+   "answer": "the left"
+  },
+  {
+   "id": "q60",
+   "q": "what's the code for the Undertow magazine partnership",
+   "namespace": "kelpline",
+   "kind": "plain",
+   "expected": [
+    "m320"
+   ],
+   "answer": "UNDERTOW26"
+  },
+  {
+   "id": "q61",
+   "q": "why is the build pipeline so slow, can I skip that part on my laptop",
+   "namespace": "tidewren",
+   "kind": "reworded",
+   "expected": [
+    "m56"
+   ],
+   "answer": "the browser suite; mix test --exclude browser"
+  },
+  {
+   "id": "q62",
+   "q": "what does the Halvard Mutual policy cost us per year",
+   "namespace": "kelpline",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q63",
+   "q": "when is weekly bug triage?",
+   "namespace": "ferrolith",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q64",
+   "q": "why should I split schema changes into tiny steps?",
+   "namespace": "tidewren",
+   "kind": "reworded",
+   "expected": [
+    "m141"
+   ],
+   "answer": "a big migration locked bookings for eleven minutes"
+  },
+  {
+   "id": "q65",
+   "q": "What did Hollis Prynne write about the show?",
+   "namespace": "fennimore",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q66",
+   "q": "what's the interest rate on our loan",
+   "namespace": "tidewren",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q67",
+   "q": "how often does autosave kick in?",
+   "namespace": "vostrel",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q68",
+   "q": "what licence is the firmware under",
+   "namespace": "ferrolith",
+   "kind": "plain",
+   "expected": [
+    "m340"
+   ],
+   "answer": "Apache-2.0"
+  },
+  {
+   "id": "q69",
+   "q": "who wrote out the correspondence used as props?",
+   "namespace": "fennimore",
+   "kind": "reworded",
+   "expected": [
+    "m84"
+   ],
+   "answer": "Kwabena's aunt"
+  },
+  {
+   "id": "q70",
+   "q": "how far away can the base station be when there are trees in between?",
+   "namespace": "ferrolith",
+   "kind": "reworded",
+   "expected": [
+    "m112"
+   ],
+   "answer": "900 m"
+  },
+  {
+   "id": "q71",
+   "q": "where are the confidence thresholds per species kept?",
+   "namespace": "vostrel",
+   "kind": "plain",
+   "expected": [
+    "m181"
+   ],
+   "answer": "thresholds.yaml"
+  },
+  {
+   "id": "q72",
+   "q": "what editor and theme do I use",
+   "namespace": "tidewren",
+   "kind": "plain",
+   "expected": [
+    "m25"
+   ],
+   "answer": "Helix with Catppuccin"
+  },
+  {
+   "id": "q73",
+   "q": "which school grade did Joris Pinckaers finish with?",
+   "namespace": "brindlecot",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q74",
+   "q": "when are we shut in high summer",
+   "namespace": "brindlecot",
+   "kind": "reworded",
+   "expected": [
+    "m209"
+   ],
+   "answer": "first two weeks of August"
+  },
+  {
+   "id": "q75",
+   "q": "which town am I based in",
+   "namespace": "fennimore",
+   "kind": "reworded",
+   "expected": [
+    "m53"
+   ],
+   "answer": "Harrowmere"
+  },
+  {
+   "id": "q76",
+   "q": "how do I boil an egg so the yolk stays runny",
+   "namespace": "ferrolith",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q77",
+   "q": "A pair of boats ended up with the same spot in spring. What went wrong?",
+   "namespace": "tidewren",
+   "kind": "reworded",
+   "expected": [
+    "m66"
+   ],
+   "answer": "availability cache not invalidated when a booking was extended"
+  },
+  {
+   "id": "q78",
+   "q": "why can't I see trace messages in production images?",
+   "namespace": "ferrolith",
+   "kind": "reworded",
+   "expected": [
+    "m110"
+   ],
+   "answer": "compiled out, they raise idle current"
+  },
+  {
+   "id": "q79",
+   "q": "Whose clock do we use when displaying that a ship is due?",
+   "namespace": "tidewren",
+   "kind": "reworded",
+   "expected": [
+    "m293"
+   ],
+   "answer": "the harbour's local time"
+  },
+  {
+   "id": "q80",
+   "q": "what learning rate do we use for the transformer",
+   "namespace": "vostrel",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q81",
+   "q": "who is our electrician?",
+   "namespace": "kelpline",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q82",
+   "q": "which synth engine makes the built-in sounds?",
+   "namespace": "brindlecot",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q83",
+   "q": "can I upgrade the interpreter to a newer one",
+   "namespace": "vostrel",
+   "kind": "reworded",
+   "expected": [
+    "m206"
+   ],
+   "answer": "no, 3.11 only; librosa trouble"
+  },
+  {
+   "id": "q84",
+   "q": "how do you change a flat tyre on a car",
+   "namespace": "kelpline",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q85",
+   "q": "what does Merrin Skaife charge per bucket?",
+   "namespace": "mossbeck",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q86",
+   "q": "below which velocity do we ignore MIDI input?",
+   "namespace": "inkstave",
+   "kind": "plain",
+   "expected": [
+    "m277"
+   ],
+   "answer": "12"
+  },
+  {
+   "id": "q87",
+   "q": "how often do probes report since firmware 1.8",
+   "namespace": "ferrolith",
+   "kind": "plain",
+   "expected": [
+    "m163"
+   ],
+   "answer": "every 30 minutes"
+  },
+  {
+   "id": "q88",
+   "q": "what has to happen at the factory so soil humidity numbers are accurate",
+   "namespace": "ferrolith",
+   "kind": "reworded",
+   "expected": [
+    "m83"
+   ],
+   "answer": "dip in dry sand and saturated loam, store both raw values"
+  },
+  {
+   "id": "q89",
+   "q": "who wrote Wuthering Heights",
+   "namespace": "vostrel",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q90",
+   "q": "when do we ask for stars in the store?",
+   "namespace": "kelpline",
+   "kind": "reworded",
+   "expected": [
+    "m198"
+   ],
+   "answer": "after the tenth logged dive"
+  },
+  {
+   "id": "q91",
+   "q": "size of the bundled soundfont and the limit",
+   "namespace": "inkstave",
+   "kind": "plain",
+   "expected": [
+    "m162"
+   ],
+   "answer": "38 MB, limit 40"
+  },
+  {
+   "id": "q92",
+   "q": "what were the two medium findings in the pen test about?",
+   "namespace": "tidewren",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q93",
+   "q": "how is the dangerous blade looked after between shows",
+   "namespace": "fennimore",
+   "kind": "reworded",
+   "expected": [
+    "m165"
+   ],
+   "answer": "locked box, signed in and out"
+  },
+  {
+   "id": "q94",
+   "q": "what syntax must snippets have when you hand me something to paste in a terminal?",
+   "namespace": "tidewren",
+   "kind": "reworded",
+   "expected": [
+    "m41"
+   ],
+   "answer": "fish"
+  },
+  {
+   "id": "q95",
+   "q": "explain compound interest to a ten year old",
+   "namespace": "kelpline",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q96",
+   "q": "when will 4.2 come out",
+   "namespace": "inkstave",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q97",
+   "q": "how many hours does one training run take",
+   "namespace": "kelpline",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q98",
+   "q": "how do visitors open the entrance to the jetty?",
+   "namespace": "tidewren",
+   "kind": "reworded",
+   "expected": [
+    "m279"
+   ],
+   "answer": "a four digit keypad code per stay"
+  },
+  {
+   "id": "q99",
+   "q": "what do helpers earn for tagging sounds?",
+   "namespace": "vostrel",
+   "kind": "reworded",
+   "expected": [
+    "m337"
+   ],
+   "answer": "a 25 euro book voucher per thousand clips"
+  },
+  {
+   "id": "q100",
+   "q": "what are the specs of the NUC in the wardens' hut",
+   "namespace": "vostrel",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q101",
+   "q": "what is the meson setup command for the build?",
+   "namespace": "inkstave",
+   "kind": "plain",
+   "expected": [
+    "m235"
+   ],
+   "answer": "meson setup build --native-file dev.ini"
+  },
+  {
+   "id": "q102",
+   "q": "when should I be left alone to concentrate, with nobody booking me?",
+   "namespace": "brindlecot",
+   "kind": "reworded",
+   "expected": [
+    "m258"
+   ],
+   "answer": "Wednesday"
+  },
+  {
+   "id": "q103",
+   "q": "why does the wagon building stay ajar in spring?",
+   "namespace": "mossbeck",
+   "kind": "reworded",
+   "expected": [
+    "m272"
+   ],
+   "answer": "swallows nest there"
+  },
+  {
+   "id": "q104",
+   "q": "who does lights and who's stage manager?",
+   "namespace": "fennimore",
+   "kind": "plain",
+   "expected": [
+    "m11"
+   ],
+   "answer": "Sorrel Whitcombe; Kwabena Lisle"
+  },
+  {
+   "id": "q105",
+   "q": "what morning do releases go out?",
+   "namespace": "tidewren",
+   "kind": "plain",
+   "expected": [
+    "m229"
+   ],
+   "answer": "Thursday"
+  },
+  {
+   "id": "q106",
+   "q": "what will entry tickets cost",
+   "namespace": "mossbeck",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q107",
+   "q": "what if two hikers are chatting near a microphone",
+   "namespace": "vostrel",
+   "kind": "reworded",
+   "expected": [
+    "m276"
+   ],
+   "answer": "speech is wiped before storage"
+  },
+  {
+   "id": "q108",
+   "q": "when does our trainee begin?",
+   "namespace": "brindlecot",
+   "kind": "reworded",
+   "expected": [
+    "m233"
+   ],
+   "answer": "1 February 2027"
+  },
+  {
+   "id": "q109",
+   "q": "can I use drywall in the shower room?",
+   "namespace": "mossbeck",
+   "kind": "reworded",
+   "expected": [
+    "m260"
+   ],
+   "answer": "no, lime plaster only"
+  },
+  {
+   "id": "q110",
+   "q": "can I use the heap",
+   "namespace": "ferrolith",
+   "kind": "reworded",
+   "expected": [
+    "m111"
+   ],
+   "answer": "no, not after init"
+  },
+  {
+   "id": "q111",
+   "q": "why must the beacon stay off while we're setting up?",
+   "namespace": "fennimore",
+   "kind": "reworded",
+   "expected": [
+    "m108"
+   ],
+   "answer": "bulbs no longer made, five left"
+  },
+  {
+   "id": "q112",
+   "q": "how much rent will the miller pay",
+   "namespace": "mossbeck",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q113",
+   "q": "how many dives were logged in total last year",
+   "namespace": "kelpline",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q114",
+   "q": "who is insured to drive the van?",
+   "namespace": "fennimore",
+   "kind": "plain",
+   "expected": [
+    "m174"
+   ],
+   "answer": "Kwabena and Desmond"
+  },
+  {
+   "id": "q115",
+   "q": "how long are the windows clips are cut into, and what overlap",
+   "namespace": "vostrel",
+   "kind": "plain",
+   "expected": [
+    "m57"
+   ],
+   "answer": "5 seconds, one second overlap"
+  },
+  {
+   "id": "q116",
+   "q": "what causes a solar eclipse",
+   "namespace": "brindlecot",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q117",
+   "q": "what does Azure Trusted Signing cost per month",
+   "namespace": "inkstave",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q118",
+   "q": "do users pay annually?",
+   "namespace": "inkstave",
+   "kind": "reworded",
+   "expected": [
+    "m119"
+   ],
+   "answer": "no, 49 euros once"
+  },
+  {
+   "id": "q119",
+   "q": "how many training clips come from the wardens' own recorders",
+   "namespace": "vostrel",
+   "kind": "plain",
+   "expected": [
+    "m7"
+   ],
+   "answer": "61,000"
+  },
+  {
+   "id": "q120",
+   "q": "how to undo the last git commit but keep the changes staged",
+   "namespace": "vostrel",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q121",
+   "q": "Do I merge or rebase?",
+   "namespace": "vostrel",
+   "kind": "plain",
+   "expected": [
+    "m159"
+   ],
+   "answer": "rebase, always"
+  },
+  {
+   "id": "q122",
+   "q": "after how many years can we use the break clause in our lease?",
+   "namespace": "mossbeck",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q123",
+   "q": "how do I freeze the top row in a spreadsheet?",
+   "namespace": "mossbeck",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q124",
+   "q": "watchdog timeout",
+   "namespace": "ferrolith",
+   "kind": "plain",
+   "expected": [
+    "m121"
+   ],
+   "answer": "8 seconds"
+  },
+  {
+   "id": "q125",
+   "q": "which algorithm are the over-the-air update images signed with?",
+   "namespace": "inkstave",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q126",
+   "q": "a phrase mark that spans both staves got mangled when someone loaded a file from elsewhere, what do I say?",
+   "namespace": "inkstave",
+   "kind": "reworded",
+   "expected": [
+    "m128"
+   ],
+   "answer": "known, documented limitation, close politely"
+  },
+  {
+   "id": "q127",
+   "q": "how do I word things in git so the release notes come out right",
+   "namespace": "tidewren",
+   "kind": "reworded",
+   "expected": [
+    "m349"
+   ],
+   "answer": "imperative, ticket number in brackets at the end"
+  },
+  {
+   "id": "q128",
+   "q": "what's my day rate",
+   "namespace": "brindlecot",
+   "kind": "plain",
+   "expected": [
+    "m200"
+   ],
+   "answer": "720 euros"
+  },
+  {
+   "id": "q129",
+   "q": "what percentage of the box office goes to the author for the rights",
+   "namespace": "fennimore",
+   "kind": "plain",
+   "expected": [
+    "m48"
+   ],
+   "answer": "9 percent"
+  },
+  {
+   "id": "q130",
+   "q": "what is Cornelis Vaart's bank account number",
+   "namespace": "brindlecot",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q131",
+   "q": "who was the previous owner of the mill?",
+   "namespace": "mossbeck",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q132",
+   "q": "how long do the get-in and get-out take",
+   "namespace": "fennimore",
+   "kind": "plain",
+   "expected": [
+    "m129"
+   ],
+   "answer": "four hours; ninety minutes"
+  },
+  {
+   "id": "q133",
+   "q": "What does Hedda Luijk charge per hour?",
+   "namespace": "tidewren",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q134",
+   "q": "what did the lever tap for the hand basin cost?",
+   "namespace": "brindlecot",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q135",
+   "q": "how should I pick up the hound?",
+   "namespace": "fennimore",
+   "kind": "reworded",
+   "expected": [
+    "m254"
+   ],
+   "answer": "by the harness, neck is fragile"
+  },
+  {
+   "id": "q136",
+   "q": "Do I write British or American English?",
+   "namespace": "inkstave",
+   "kind": "plain",
+   "expected": [
+    "m117"
+   ],
+   "answer": "British"
+  },
+  {
+   "id": "q137",
+   "q": "who is going to sharpen the grinding surfaces",
+   "namespace": "mossbeck",
+   "kind": "reworded",
+   "expected": [
+    "m105"
+   ],
+   "answer": "Osgar Pell"
+  },
+  {
+   "id": "q138",
+   "q": "what if the stream gets dangerously high while we're all away?",
+   "namespace": "mossbeck",
+   "kind": "reworded",
+   "expected": [
+    "m246"
+   ],
+   "answer": "Idony Crake opens the sluice gate"
+  },
+  {
+   "id": "q139",
+   "q": "which figure do we plot for how cold it was down there",
+   "namespace": "kelpline",
+   "kind": "reworded",
+   "expected": [
+    "m231"
+   ],
+   "answer": "the minimum"
+  },
+  {
+   "id": "q140",
+   "q": "how do I get in if nobody is there to unlock the gate",
+   "namespace": "mossbeck",
+   "kind": "reworded",
+   "expected": [
+    "m245"
+   ],
+   "answer": "combination box on the left gatepost"
+  },
+  {
+   "id": "q141",
+   "q": "what's the lead time at the assembly house?",
+   "namespace": "fennimore",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q142",
+   "q": "what's the capital of mongolia",
+   "namespace": "tidewren",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q143",
+   "q": "What's the login for the shared Fastmail box?",
+   "namespace": "kelpline",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q144",
+   "q": "why don't we have a JavaScript UI",
+   "namespace": "tidewren",
+   "kind": "reworded",
+   "expected": [
+    "m299"
+   ],
+   "answer": "keeping two copies of state in sync was miserable"
+  },
+  {
+   "id": "q145",
+   "q": "who should review a change to the iPhone code",
+   "namespace": "kelpline",
+   "kind": "reworded",
+   "expected": [
+    "m40"
+   ],
+   "answer": "Zanele Okorie"
+  },
+  {
+   "id": "q146",
+   "q": "where do leftovers end up at the end of the day?",
+   "namespace": "brindlecot",
+   "kind": "reworded",
+   "expected": [
+    "m55"
+   ],
+   "answer": "the shelter on Mill Lane"
+  },
+  {
+   "id": "q147",
+   "q": "on which machine should I recreate the expected images?",
+   "namespace": "inkstave",
+   "kind": "reworded",
+   "expected": [
+    "m133"
+   ],
+   "answer": "the Linux runner"
+  },
+  {
+   "id": "q148",
+   "q": "what language am I taking lessons in at weekends?",
+   "namespace": "inkstave",
+   "kind": "reworded",
+   "expected": [
+    "m212"
+   ],
+   "answer": "Finnish"
+  },
+  {
+   "id": "q149",
+   "q": "how long does it take to restore a nightly dump?",
+   "namespace": "tidewren",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q150",
+   "q": "how many loaves do we bake on a Saturday",
+   "namespace": "brindlecot",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q151",
+   "q": "which page do I use to switch a feature flag on?",
+   "namespace": "fennimore",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q152",
+   "q": "what did the health inspector remark on",
+   "namespace": "mossbeck",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q153",
+   "q": "Where does our tide data come from and how often is it polled?",
+   "namespace": "tidewren",
+   "kind": "plain",
+   "expected": [
+    "m116"
+   ],
+   "answer": "the Norrhaven Hydrographic Office feed, every six hours"
+  },
+  {
+   "id": "q154",
+   "q": "the system kept hearing a small woodland bird during showers, how did we solve it?",
+   "namespace": "vostrel",
+   "kind": "reworded",
+   "expected": [
+    "m80"
+   ],
+   "answer": "a \"weather\" class with 2,300 clips"
+  },
+  {
+   "id": "q155",
+   "q": "what dampness level must the big axle timber reach",
+   "namespace": "mossbeck",
+   "kind": "reworded",
+   "expected": [
+    "m218"
+   ],
+   "answer": "under 20 percent"
+  },
+  {
+   "id": "q156",
+   "q": "how many boats are on the waiting list right now",
+   "namespace": "tidewren",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q157",
+   "q": "why don't we switch on both big machines simultaneously?",
+   "namespace": "brindlecot",
+   "kind": "reworded",
+   "expected": [
+    "m114"
+   ],
+   "answer": "it tripped the power"
+  },
+  {
+   "id": "q158",
+   "q": "what column width does our clang-format config use",
+   "namespace": "vostrel",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q159",
+   "q": "memory budget for a 40-page score",
+   "namespace": "inkstave",
+   "kind": "plain",
+   "expected": [
+    "m250"
+   ],
+   "answer": "600 MB"
+  },
+  {
+   "id": "q160",
+   "q": "what library draws the chart of the port on screen",
+   "namespace": "tidewren",
+   "kind": "reworded",
+   "expected": [
+    "m99"
+   ],
+   "answer": "MapLibre with own vector tiles"
+  },
+  {
+   "id": "q161",
+   "q": "why did we pick Nordic silicon over the popular Espressif chip?",
+   "namespace": "ferrolith",
+   "kind": "reworded",
+   "expected": [
+    "m5"
+   ],
+   "answer": "ESP32 sleep current would eat the battery"
+  },
+  {
+   "id": "q162",
+   "q": "what does Lumeq charge for the radio tests",
+   "namespace": "ferrolith",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q163",
+   "q": "price per pupil for school matinees",
+   "namespace": "fennimore",
+   "kind": "plain",
+   "expected": [
+    "m144"
+   ],
+   "answer": "6"
+  },
+  {
+   "id": "q164",
+   "q": "how many votes did drum notation get on the forum?",
+   "namespace": "inkstave",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q165",
+   "q": "who is our contact at the heritage office",
+   "namespace": "mossbeck",
+   "kind": "plain",
+   "expected": [
+    "m77"
+   ],
+   "answer": "Sunniva Mott"
+  },
+  {
+   "id": "q166",
+   "q": "how many audio recorders are spread over the reserve?",
+   "namespace": "mossbeck",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q167",
+   "q": "weekly cost of the scaffolding hire",
+   "namespace": "mossbeck",
+   "kind": "plain",
+   "expected": [
+    "m255"
+   ],
+   "answer": "410"
+  },
+  {
+   "id": "q168",
+   "q": "what release of the database engine are we on",
+   "namespace": "tidewren",
+   "kind": "reworded",
+   "expected": [
+    "m15"
+   ],
+   "answer": "15.6"
+  },
+  {
+   "id": "q169",
+   "q": "one bird pretends to be another, do we trust those hits?",
+   "namespace": "vostrel",
+   "kind": "reworded",
+   "expected": [
+    "m179"
+   ],
+   "answer": "curlew near starling goes to manual review"
+  },
+  {
+   "id": "q170",
+   "q": "when does the rating prompt appear?",
+   "namespace": "inkstave",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q171",
+   "q": "how do I exit vim",
+   "namespace": "inkstave",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q172",
+   "q": "what do I do about warm weather ruining the fermentation?",
+   "namespace": "brindlecot",
+   "kind": "reworded",
+   "expected": [
+    "m265"
+   ],
+   "answer": "ice the dough water, keep dough under 26 degrees"
+  },
+  {
+   "id": "q173",
+   "q": "what was my degree in",
+   "namespace": "ferrolith",
+   "kind": "reworded",
+   "expected": [
+    "m303"
+   ],
+   "answer": "hydrology"
+  },
+  {
+   "id": "q174",
+   "q": "where's the paperwork proving the hazardous sheeting was removed?",
+   "namespace": "mossbeck",
+   "kind": "reworded",
+   "expected": [
+    "m240"
+   ],
+   "answer": "blue binder in the site hut"
+  },
+  {
+   "id": "q175",
+   "q": "how was the row about early rattling with the woman living above us settled?",
+   "namespace": "brindlecot",
+   "kind": "reworded",
+   "expected": [
+    "m280"
+   ],
+   "answer": "rubber wheels and a cake"
+  },
+  {
+   "id": "q176",
+   "q": "who painted Girl with a Pearl Earring?",
+   "namespace": "ferrolith",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q177",
+   "q": "which farm supplies the spelt for test milling?",
+   "namespace": "mossbeck",
+   "kind": "plain",
+   "expected": [
+    "m261"
+   ],
+   "answer": "Tolland Farm"
+  },
+  {
+   "id": "q178",
+   "q": "where have rehearsals moved to",
+   "namespace": "fennimore",
+   "kind": "plain",
+   "expected": [
+    "m234"
+   ],
+   "answer": "former bus depot on Garrick Row"
+  },
+  {
+   "id": "q179",
+   "q": "what filler do we pour into the case, and why that one",
+   "namespace": "ferrolith",
+   "kind": "reworded",
+   "expected": [
+    "m28"
+   ],
+   "answer": "polyurethane; epoxy cracked in frost"
+  },
+  {
+   "id": "q180",
+   "q": "in which week are the CE radio tests booked",
+   "namespace": "brindlecot",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q181",
+   "q": "how often does pest control come round",
+   "namespace": "kelpline",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q182",
+   "q": "how many readers does Undertow have?",
+   "namespace": "kelpline",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q183",
+   "q": "who's the electrician and how many amps come in",
+   "namespace": "mossbeck",
+   "kind": "plain",
+   "expected": [
+    "m130"
+   ],
+   "answer": "Joss Tranter; 63 amps"
+  },
+  {
+   "id": "q184",
+   "q": "why don't our usage stats include GPS coordinates?",
+   "namespace": "kelpline",
+   "kind": "reworded",
+   "expected": [
+    "m96"
+   ],
+   "answer": "divers are secretive about good spots"
+  },
+  {
+   "id": "q185",
+   "q": "I altered a configuration remotely but the device hasn't picked it up, why?",
+   "namespace": "ferrolith",
+   "kind": "reworded",
+   "expected": [
+    "m172"
+   ],
+   "answer": "class A, it arrives only after the next uplink"
+  },
+  {
+   "id": "q186",
+   "q": "which file type can rangers take home from the portal",
+   "namespace": "vostrel",
+   "kind": "reworded",
+   "expected": [
+    "m329"
+   ],
+   "answer": "CSV"
+  },
+  {
+   "id": "q187",
+   "q": "how long can a listening device stay out before it runs out of juice?",
+   "namespace": "vostrel",
+   "kind": "reworded",
+   "expected": [
+    "m113"
+   ],
+   "answer": "23 nights"
+  },
+  {
+   "id": "q188",
+   "q": "which file formats can users export to",
+   "namespace": "fennimore",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q189",
+   "q": "why can't I whisper to our lead from the wings?",
+   "namespace": "fennimore",
+   "kind": "reworded",
+   "expected": [
+    "m341"
+   ],
+   "answer": "deaf in his left ear, use the green cue light"
+  },
+  {
+   "id": "q190",
+   "q": "where are the website and the forum hosted",
+   "namespace": "fennimore",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q191",
+   "q": "why did we choose Mollie over Stripe?",
+   "namespace": "kelpline",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q192",
+   "q": "who asked for a single room when we travel?",
+   "namespace": "tidewren",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q193",
+   "q": "when does my mother turn 70?",
+   "namespace": "fennimore",
+   "kind": "plain",
+   "expected": [
+    "m243"
+   ],
+   "answer": "3 March 2027"
+  },
+  {
+   "id": "q194",
+   "q": "which build flag gives the continuous transmit firmware for the CE radio tests?",
+   "namespace": "ferrolith",
+   "kind": "plain",
+   "expected": [
+    "m123"
+   ],
+   "answer": "-DCERT=1"
+  },
+  {
+   "id": "q195",
+   "q": "who supplies the coffee beans?",
+   "namespace": "vostrel",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q196",
+   "q": "how do I convert a string to an integer in JavaScript?",
+   "namespace": "brindlecot",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q197",
+   "q": "where does the scenery end up when everything is over?",
+   "namespace": "fennimore",
+   "kind": "reworded",
+   "expected": [
+    "m360"
+   ],
+   "answer": "drama department at Wexcombe College"
+  },
+  {
+   "id": "q198",
+   "q": "What is Ruben Achterop's email address?",
+   "namespace": "inkstave",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q199",
+   "q": "max dough in the Diosna mixer",
+   "namespace": "brindlecot",
+   "kind": "plain",
+   "expected": [
+    "m232"
+   ],
+   "answer": "40 kg"
+  },
+  {
+   "id": "q200",
+   "q": "where is the asbestos certificate?",
+   "namespace": "inkstave",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q201",
+   "q": "where is the knife kept overnight?",
+   "namespace": "kelpline",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q202",
+   "q": "which Qt version does Inkstave use?",
+   "namespace": "inkstave",
+   "kind": "plain",
+   "expected": [
+    "m14"
+   ],
+   "answer": "6.7"
+  },
+  {
+   "id": "q203",
+   "q": "what's the memory budget that CI enforces",
+   "namespace": "tidewren",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q204",
+   "q": "who does our social media?",
+   "namespace": "brindlecot",
+   "kind": "reworded",
+   "expected": [
+    "m168"
+   ],
+   "answer": "Lotte"
+  },
+  {
+   "id": "q205",
+   "q": "what sample rate does playback use",
+   "namespace": "inkstave",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q206",
+   "q": "How do I get hold of our very first client?",
+   "namespace": "tidewren",
+   "kind": "reworded",
+   "expected": [
+    "m54"
+   ],
+   "answer": "by phone, before 10 in the morning"
+  },
+  {
+   "id": "q207",
+   "q": "what did the hygiene official tell us to fix?",
+   "namespace": "brindlecot",
+   "kind": "reworded",
+   "expected": [
+    "m136"
+   ],
+   "answer": "lever tap on the hand basin"
+  },
+  {
+   "id": "q208",
+   "q": "what is the rye starter called and when do I feed it?",
+   "namespace": "brindlecot",
+   "kind": "plain",
+   "expected": [
+    "m22"
+   ],
+   "answer": "Agnes; at 6 and 18"
+  },
+  {
+   "id": "q209",
+   "q": "how many bytes are in a mebibyte",
+   "namespace": "mossbeck",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q210",
+   "q": "How many pieces of reclaimed slate do we have?",
+   "namespace": "mossbeck",
+   "kind": "plain",
+   "expected": [
+    "m127"
+   ],
+   "answer": "4,200"
+  },
+  {
+   "id": "q211",
+   "q": "how much did the second-hand Bongard oven cost?",
+   "namespace": "brindlecot",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q212",
+   "q": "what's the longest river in South America",
+   "namespace": "brindlecot",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q213",
+   "q": "Which languages do we support?",
+   "namespace": "kelpline",
+   "kind": "plain",
+   "expected": [
+    "m199"
+   ],
+   "answer": "English, Spanish, Thai and Dutch"
+  },
+  {
+   "id": "q214",
+   "q": "which people need a bedroom to themselves?",
+   "namespace": "fennimore",
+   "kind": "reworded",
+   "expected": [
+    "m70"
+   ],
+   "answer": "Ottavia and Sorrel"
+  },
+  {
+   "id": "q215",
+   "q": "What do we sell the enamel lighthouse pins for?",
+   "namespace": "fennimore",
+   "kind": "plain",
+   "expected": [
+    "m257"
+   ],
+   "answer": "4"
+  },
+  {
+   "id": "q216",
+   "q": "which analytics tool do we self-host?",
+   "namespace": "vostrel",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q217",
+   "q": "how many eagle owls live in the reserve?",
+   "namespace": "vostrel",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q218",
+   "q": "is there terminology I must avoid on buttons and menus?",
+   "namespace": "inkstave",
+   "kind": "reworded",
+   "expected": [
+    "m288"
+   ],
+   "answer": "\"bar\"; say \"measure\""
+  },
+  {
+   "id": "q219",
+   "q": "what's the android minimum version",
+   "namespace": "kelpline",
+   "kind": "plain",
+   "expected": [
+    "m239"
+   ],
+   "answer": "11"
+  },
+  {
+   "id": "q220",
+   "q": "which fonts are bundled for the invoice PDFs",
+   "namespace": "tidewren",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q221",
+   "q": "what does Imke Straat charge for a captioned performance",
+   "namespace": "fennimore",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q222",
+   "q": "what does the word \"defenestrate\" mean?",
+   "namespace": "tidewren",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q223",
+   "q": "what if a building has only ordinary wall plugs?",
+   "namespace": "fennimore",
+   "kind": "reworded",
+   "expected": [
+    "m92"
+   ],
+   "answer": "reduced plan of twelve LED fixtures"
+  },
+  {
+   "id": "q224",
+   "q": "on which weekday may nobody disturb me with appointments?",
+   "namespace": "vostrel",
+   "kind": "reworded",
+   "expected": [
+    "m258"
+   ],
+   "answer": "Wednesday"
+  },
+  {
+   "id": "q225",
+   "q": "why don't we bake for people with celiac disease",
+   "namespace": "brindlecot",
+   "kind": "reworded",
+   "expected": [
+    "m285"
+   ],
+   "answer": "flour dust everywhere, can't promise anything"
+  },
+  {
+   "id": "q226",
+   "q": "how much do we pay Dr Ilkay Soren",
+   "namespace": "kelpline",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q227",
+   "q": "who at Slotvast do I email about a broken keypad",
+   "namespace": "tidewren",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q228",
+   "q": "how do we share takings with the theatres?",
+   "namespace": "fennimore",
+   "kind": "reworded",
+   "expected": [
+    "m61"
+   ],
+   "answer": "70/30, except a flat 600 at Port Hessary"
+  },
+  {
+   "id": "q229",
+   "q": "the thermometer seems wrong right after a message goes out, known issue?",
+   "namespace": "ferrolith",
+   "kind": "reworded",
+   "expected": [
+    "m267"
+   ],
+   "answer": "yes, radio heat, 1.5 degrees too high"
+  },
+  {
+   "id": "q230",
+   "q": "where does the ticket number go in a commit message?",
+   "namespace": "ferrolith",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q231",
+   "q": "which two training agencies did Tove check with?",
+   "namespace": "kelpline",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q232",
+   "q": "dates of the captioned performances",
+   "namespace": "fennimore",
+   "kind": "plain",
+   "expected": [
+    "m139"
+   ],
+   "answer": "19 February and 12 March"
+  },
+  {
+   "id": "q233",
+   "q": "when are the workshops and how many people",
+   "namespace": "brindlecot",
+   "kind": "plain",
+   "expected": [
+    "m290"
+   ],
+   "answer": "last Sunday of the month, eight people"
+  },
+  {
+   "id": "q234",
+   "q": "when does version 4.0 ship",
+   "namespace": "inkstave",
+   "kind": "plain",
+   "expected": [
+    "m338"
+   ],
+   "answer": "2 December 2026"
+  },
+  {
+   "id": "q235",
+   "q": "pulling logs off the wrist unit gets cut off, how long should I allow",
+   "namespace": "kelpline",
+   "kind": "reworded",
+   "expected": [
+    "m184"
+   ],
+   "answer": "300 seconds"
+  },
+  {
+   "id": "q236",
+   "q": "what's the wifi password for customers",
+   "namespace": "brindlecot",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q237",
+   "q": "who was the first woman in space",
+   "namespace": "brindlecot",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q238",
+   "q": "how often does the release train leave?",
+   "namespace": "kelpline",
+   "kind": "plain",
+   "expected": [
+    "m137"
+   ],
+   "answer": "every three weeks"
+  },
+  {
+   "id": "q239",
+   "q": "can we tell a user how long to pause on the way up",
+   "namespace": "kelpline",
+   "kind": "reworded",
+   "expected": [
+    "m101"
+   ],
+   "answer": "no, the insurer excludes decompression advice"
+  },
+  {
+   "id": "q240",
+   "q": "who is our contact at Zwartkop Electronics",
+   "namespace": "ferrolith",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q241",
+   "q": "what is the boiling point of ethanol",
+   "namespace": "kelpline",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q242",
+   "q": "how many seats does the venue in Brackwater have?",
+   "namespace": "fennimore",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q243",
+   "q": "which two people may drive the van",
+   "namespace": "mossbeck",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q244",
+   "q": "How hard should I twist the seal where the wire enters?",
+   "namespace": "ferrolith",
+   "kind": "reworded",
+   "expected": [
+    "m316"
+   ],
+   "answer": "2.5 Nm"
+  },
+  {
+   "id": "q245",
+   "q": "Where are experiments tracked?",
+   "namespace": "vostrel",
+   "kind": "plain",
+   "expected": [
+    "m90"
+   ],
+   "answer": "MLflow at mlflow.vostrel.example"
+  },
+  {
+   "id": "q246",
+   "q": "how many paying Plus subscribers do we have?",
+   "namespace": "kelpline",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q247",
+   "q": "how do we record what we took in today?",
+   "namespace": "brindlecot",
+   "kind": "reworded",
+   "expected": [
+    "m122"
+   ],
+   "answer": "by hand in the \"Dagstaat\" sheet"
+  },
+  {
+   "id": "q248",
+   "q": "how much extra is earned on the night shift",
+   "namespace": "brindlecot",
+   "kind": "reworded",
+   "expected": [
+    "m326"
+   ],
+   "answer": "30 percent before 6"
+  },
+  {
+   "id": "q249",
+   "q": "why is the interface black out of the box?",
+   "namespace": "kelpline",
+   "kind": "reworded",
+   "expected": [
+    "m166"
+   ],
+   "answer": "white screens blinded people on deck at dusk"
+  },
+  {
+   "id": "q250",
+   "q": "at what size do pictures reach our server?",
+   "namespace": "kelpline",
+   "kind": "reworded",
+   "expected": [
+    "m107"
+   ],
+   "answer": "2048 px"
+  },
+  {
+   "id": "q251",
+   "q": "after how many hours do harbour staff sessions expire",
+   "namespace": "tidewren",
+   "kind": "plain",
+   "expected": [
+    "m20"
+   ],
+   "answer": "12 hours"
+  },
+  {
+   "id": "q252",
+   "q": "why do humidity numbers on the wire look far too large",
+   "namespace": "ferrolith",
+   "kind": "reworded",
+   "expected": [
+    "m125"
+   ],
+   "answer": "tenths of a percent, the dashboard divides"
+  },
+  {
+   "id": "q253",
+   "q": "requests per minute allowed on public availability endpoint",
+   "namespace": "tidewren",
+   "kind": "plain",
+   "expected": [
+    "m63"
+   ],
+   "answer": "60 per API key"
+  },
+  {
+   "id": "q254",
+   "q": "who is reviewer two of the paper",
+   "namespace": "vostrel",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q255",
+   "q": "when should critics be invited?",
+   "namespace": "fennimore",
+   "kind": "reworded",
+   "expected": [
+    "m89"
+   ],
+   "answer": "the second performance"
+  },
+  {
+   "id": "q256",
+   "q": "what name did the chapel in Cwmbarren have",
+   "namespace": "mossbeck",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q257",
+   "q": "what do people beg for the most",
+   "namespace": "inkstave",
+   "kind": "reworded",
+   "expected": [
+    "m247"
+   ],
+   "answer": "guitar tablature"
+  },
+  {
+   "id": "q258",
+   "q": "how long must the fire watch last after hot work",
+   "namespace": "ferrolith",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q259",
+   "q": "why is there no status lamp flashing in the field?",
+   "namespace": "ferrolith",
+   "kind": "reworded",
+   "expected": [
+    "m152"
+   ],
+   "answer": "it attracted crows that pecked the lens"
+  },
+  {
+   "id": "q260",
+   "q": "why don't we analyse the audio in the cloud?",
+   "namespace": "vostrel",
+   "kind": "reworded",
+   "expected": [
+    "m177"
+   ],
+   "answer": "the reserve's uplink is too slow"
+  },
+  {
+   "id": "q261",
+   "q": "Which header carries the signature on outgoing webhooks?",
+   "namespace": "tidewren",
+   "kind": "plain",
+   "expected": [
+    "m271"
+   ],
+   "answer": "X-Tide-Signature"
+  },
+  {
+   "id": "q262",
+   "q": "by when must my expense slips reach the bookkeeper",
+   "namespace": "mossbeck",
+   "kind": "reworded",
+   "expected": [
+    "m196"
+   ],
+   "answer": "before the 5th of each month"
+  },
+  {
+   "id": "q263",
+   "q": "how heavy may the pile be that I put on the first storey?",
+   "namespace": "mossbeck",
+   "kind": "reworded",
+   "expected": [
+    "m289"
+   ],
+   "answer": "250 kg per square metre"
+  },
+  {
+   "id": "q264",
+   "q": "what should you show me before running a destructive command",
+   "namespace": "vostrel",
+   "kind": "plain",
+   "expected": [
+    "m211"
+   ],
+   "answer": "the exact command"
+  },
+  {
+   "id": "q265",
+   "q": "which resorts at Koh Marel send us the most users",
+   "namespace": "kelpline",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q266",
+   "q": "datasets versioned with what, where's the remote",
+   "namespace": "vostrel",
+   "kind": "plain",
+   "expected": [
+    "m97"
+   ],
+   "answer": "DVC, a MinIO bucket on the institute's server"
+  },
+  {
+   "id": "q267",
+   "q": "prime factors of 588",
+   "namespace": "brindlecot",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q268",
+   "q": "how many digits do the gate codes have?",
+   "namespace": "brindlecot",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q269",
+   "q": "why not send pages straight to the paper device?",
+   "namespace": "inkstave",
+   "kind": "reworded",
+   "expected": [
+    "m322"
+   ],
+   "answer": "Qt direct printing shifted staves on Brother printers"
+  },
+  {
+   "id": "q270",
+   "q": "who makes the sweet stuff?",
+   "namespace": "brindlecot",
+   "kind": "reworded",
+   "expected": [
+    "m23"
+   ],
+   "answer": "Tariq Zeman"
+  },
+  {
+   "id": "q271",
+   "q": "what colour is the linseed oil paint for the windows?",
+   "namespace": "mossbeck",
+   "kind": "plain",
+   "expected": [
+    "m176"
+   ],
+   "answer": "Pigeon"
+  },
+  {
+   "id": "q272",
+   "q": "who dresses the millstones?",
+   "namespace": "brindlecot",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q273",
+   "q": "when is the interim report for the Halberg Foundation due",
+   "namespace": "vostrel",
+   "kind": "plain",
+   "expected": [
+    "m182"
+   ],
+   "answer": "1 March 2027"
+  },
+  {
+   "id": "q274",
+   "q": "who deals with education customers and what reduction can they have",
+   "namespace": "inkstave",
+   "kind": "reworded",
+   "expected": [
+    "m193"
+   ],
+   "answer": "Femke Rusting; 60 percent from ten seats"
+  },
+  {
+   "id": "q275",
+   "q": "what happens if we ship broken code over the air?",
+   "namespace": "ferrolith",
+   "kind": "reworded",
+   "expected": [
+    "m283"
+   ],
+   "answer": "it rolls back by itself if not confirmed in 5 minutes"
+  },
+  {
+   "id": "q276",
+   "q": "how do noise-cancelling headphones work",
+   "namespace": "fennimore",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q277",
+   "q": "who makes the soup for the volunteers",
+   "namespace": "tidewren",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q278",
+   "q": "how long is the evening, and do people get a break?",
+   "namespace": "fennimore",
+   "kind": "reworded",
+   "expected": [
+    "m4"
+   ],
+   "answer": "85 minutes, no interval"
+  },
+  {
+   "id": "q279",
+   "q": "sort a python dictionary by value",
+   "namespace": "mossbeck",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q280",
+   "q": "opening day moved to when?",
+   "namespace": "mossbeck",
+   "kind": "plain",
+   "expected": [
+    "m318"
+   ],
+   "answer": "12 June 2027"
+  },
+  {
+   "id": "q281",
+   "q": "what about people whose documents come from a really ancient edition?",
+   "namespace": "inkstave",
+   "kind": "reworded",
+   "expected": [
+    "m228"
+   ],
+   "answer": "a separate converter, downloadable until end of 2027"
+  },
+  {
+   "id": "q282",
+   "q": "How verbose should your replies to me be?",
+   "namespace": "ferrolith",
+   "kind": "reworded",
+   "expected": [
+    "m106"
+   ],
+   "answer": "short, conclusion first"
+  },
+  {
+   "id": "q283",
+   "q": "when do unpaid helpers show up",
+   "namespace": "mossbeck",
+   "kind": "reworded",
+   "expected": [
+    "m150"
+   ],
+   "answer": "Saturdays from 9:30"
+  },
+  {
+   "id": "q284",
+   "q": "what footwear is banned on the acting area",
+   "namespace": "fennimore",
+   "kind": "reworded",
+   "expected": [
+    "m311"
+   ],
+   "answer": "stilettos"
+  },
+  {
+   "id": "q285",
+   "q": "when does it back up my work without me pressing anything?",
+   "namespace": "inkstave",
+   "kind": "reworded",
+   "expected": [
+    "m269"
+   ],
+   "answer": "after 90 seconds of inactivity"
+  },
+  {
+   "id": "q286",
+   "q": "how can I try the hardware connection with no gadget at hand",
+   "namespace": "kelpline",
+   "kind": "reworded",
+   "expected": [
+    "m88"
+   ],
+   "answer": "hidden simulated device, tap the logo seven times"
+  },
+  {
+   "id": "q287",
+   "q": "how do we find out why a device in a farmer's plot rebooted",
+   "namespace": "ferrolith",
+   "kind": "reworded",
+   "expected": [
+    "m227"
+   ],
+   "answer": "PC, LR and reset reason sent with next uplink on port 13"
+  },
+  {
+   "id": "q288",
+   "q": "which AudioMoth firmware version do the recorders use",
+   "namespace": "vostrel",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q289",
+   "q": "what do we do with soaked clothing once the tempest is over?",
+   "namespace": "fennimore",
+   "kind": "reworded",
+   "expected": [
+    "m148"
+   ],
+   "answer": "straight on the heated rail"
+  },
+  {
+   "id": "q290",
+   "q": "how complete must a language be before translations ship?",
+   "namespace": "inkstave",
+   "kind": "plain",
+   "expected": [
+    "m156"
+   ],
+   "answer": "at least 85 percent"
+  },
+  {
+   "id": "q291",
+   "q": "what discount do schools get?",
+   "namespace": "mossbeck",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q292",
+   "q": "what extra experiment does the critical referee demand?",
+   "namespace": "vostrel",
+   "kind": "reworded",
+   "expected": [
+    "m312"
+   ],
+   "answer": "an ablation of the noise mixing"
+  },
+  {
+   "id": "q293",
+   "q": "what finish goes on the entrances?",
+   "namespace": "mossbeck",
+   "kind": "reworded",
+   "expected": [
+    "m332"
+   ],
+   "answer": "oil only, no paint"
+  },
+  {
+   "id": "q294",
+   "q": "how many records vanished in the data loss of 2 May",
+   "namespace": "brindlecot",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q295",
+   "q": "until when are my travel papers valid",
+   "namespace": "kelpline",
+   "kind": "reworded",
+   "expected": [
+    "m284"
+   ],
+   "answer": "22 November 2028"
+  },
+  {
+   "id": "q296",
+   "q": "who gets to live in the apartment?",
+   "namespace": "mossbeck",
+   "kind": "reworded",
+   "expected": [
+    "m319"
+   ],
+   "answer": "the miller, at a low rent"
+  },
+  {
+   "id": "q297",
+   "q": "why are there fewer French sticks on normal days now?",
+   "namespace": "brindlecot",
+   "kind": "reworded",
+   "expected": [
+    "m358"
+   ],
+   "answer": "to cut waste, October was at 6.3 percent"
+  },
+  {
+   "id": "q298",
+   "q": "how many forum votes did guitar tablature get",
+   "namespace": "kelpline",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q299",
+   "q": "Some sensors died in icy weather last winter. What was the reason?",
+   "namespace": "ferrolith",
+   "kind": "reworded",
+   "expected": [
+    "m103"
+   ],
+   "answer": "crystal didn't start in the cold with 12 pF caps"
+  },
+  {
+   "id": "q300",
+   "q": "what is Oona Tresk's phone number?",
+   "namespace": "tidewren",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q301",
+   "q": "at what time do we open in December?",
+   "namespace": "brindlecot",
+   "kind": "plain",
+   "expected": [
+    "m215"
+   ],
+   "answer": "8:00"
+  },
+  {
+   "id": "q302",
+   "q": "supported dive computers",
+   "namespace": "kelpline",
+   "kind": "plain",
+   "expected": [
+    "m35"
+   ],
+   "answer": "Shearwater, Suunto D5 and Mares Puck Air"
+  },
+  {
+   "id": "q303",
+   "q": "how long should one last in the ground before it goes flat",
+   "namespace": "ferrolith",
+   "kind": "reworded",
+   "expected": [
+    "m204"
+   ],
+   "answer": "four years"
+  },
+  {
+   "id": "q304",
+   "q": "when is my wind band rehearsal?",
+   "namespace": "inkstave",
+   "kind": "plain",
+   "expected": [
+    "m191"
+   ],
+   "answer": "Thursday evening at 8"
+  },
+  {
+   "id": "q305",
+   "q": "how high up should power outlets go and why there?",
+   "namespace": "mossbeck",
+   "kind": "reworded",
+   "expected": [
+    "m131"
+   ],
+   "answer": "1.1 m, because of the flood"
+  },
+  {
+   "id": "q306",
+   "q": "what's inside a .stave file",
+   "namespace": "inkstave",
+   "kind": "plain",
+   "expected": [
+    "m16"
+   ],
+   "answer": "a zip with score.json, thumbnail and embedded audio"
+  },
+  {
+   "id": "q307",
+   "q": "what year did the Berlin Wall come down?",
+   "namespace": "fennimore",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q308",
+   "q": "how do we know it was already dark when they went in?",
+   "namespace": "kelpline",
+   "kind": "reworded",
+   "expected": [
+    "m306"
+   ],
+   "answer": "sunset computed from coordinates on the phone"
+  },
+  {
+   "id": "q309",
+   "q": "are there any GPIOs I should stay away from?",
+   "namespace": "ferrolith",
+   "kind": "reworded",
+   "expected": [
+    "m126"
+   ],
+   "answer": "P0.09 and P0.10 (NFC)"
+  },
+  {
+   "id": "q310",
+   "q": "how often does our cat Pudding get her thyroid pill",
+   "namespace": "fennimore",
+   "kind": "plain",
+   "expected": [
+    "m323"
+   ],
+   "answer": "every morning and evening"
+  },
+  {
+   "id": "q311",
+   "q": "where do I keep my secrets like tokens and logins?",
+   "namespace": "brindlecot",
+   "kind": "reworded",
+   "expected": [
+    "m223"
+   ],
+   "answer": "1Password"
+  },
+  {
+   "id": "q312",
+   "q": "where is the bench rig and what's the serial device",
+   "namespace": "ferrolith",
+   "kind": "plain",
+   "expected": [
+    "m33"
+   ],
+   "answer": "second shelf in Radka's lab, /dev/ttyACM1"
+  },
+  {
+   "id": "q313",
+   "q": "which size tyres does my Peugeot bike need?",
+   "namespace": "mossbeck",
+   "kind": "plain",
+   "expected": [
+    "m259"
+   ],
+   "answer": "27 inch"
+  },
+  {
+   "id": "q314",
+   "q": "what nickname do friends know me by?",
+   "namespace": "fennimore",
+   "kind": "reworded",
+   "expected": [
+    "m1"
+   ],
+   "answer": "Nix"
+  },
+  {
+   "id": "q315",
+   "q": "what's the time difference between Tokyo and New York",
+   "namespace": "mossbeck",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q316",
+   "q": "how many scripts did we sell on the last tour?",
+   "namespace": "fennimore",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q317",
+   "q": "how does a partner vouch that they were along underwater?",
+   "namespace": "kelpline",
+   "kind": "reworded",
+   "expected": [
+    "m138"
+   ],
+   "answer": "scans a QR code and signs on their own phone"
+  },
+  {
+   "id": "q318",
+   "q": "when's the monthly meeting with the wardens?",
+   "namespace": "fennimore",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q319",
+   "q": "what do we need for part two of the Millers' Heritage Fund grant",
+   "namespace": "mossbeck",
+   "kind": "plain",
+   "expected": [
+    "m301"
+   ],
+   "answer": "photos of the finished north wall"
+  },
+  {
+   "id": "q320",
+   "q": "which tool produces the bills customers download",
+   "namespace": "tidewren",
+   "kind": "reworded",
+   "expected": [
+    "m266"
+   ],
+   "answer": "Typst"
+  },
+  {
+   "id": "q321",
+   "q": "where does Litestream replicate to",
+   "namespace": "mossbeck",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q322",
+   "q": "password for the mole raspberry pi",
+   "namespace": "ferrolith",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q323",
+   "q": "weekly reports go out when?",
+   "namespace": "vostrel",
+   "kind": "plain",
+   "expected": [
+    "m295"
+   ],
+   "answer": "Friday 15:00"
+  },
+  {
+   "id": "q324",
+   "q": "where does the Go service run now?",
+   "namespace": "kelpline",
+   "kind": "plain",
+   "expected": [
+    "m164"
+   ],
+   "answer": "a Scaleway instance in Warsaw"
+  },
+  {
+   "id": "q325",
+   "q": "A customer wants flaky French crescents on a Tuesday, possible?",
+   "namespace": "brindlecot",
+   "kind": "reworded",
+   "expected": [
+    "m132"
+   ],
+   "answer": "no, only Friday and Saturday"
+  },
+  {
+   "id": "q326",
+   "q": "transactional mail provider",
+   "namespace": "tidewren",
+   "kind": "plain",
+   "expected": [
+    "m252"
+   ],
+   "answer": "Brevo"
+  },
+  {
+   "id": "q327",
+   "q": "am I allowed to write out what users POST, for debugging?",
+   "namespace": "tidewren",
+   "kind": "reworded",
+   "expected": [
+    "m248"
+   ],
+   "answer": "no, it contains passport numbers"
+  },
+  {
+   "id": "q328",
+   "q": "what would a port with 200 slots cost now?",
+   "namespace": "tidewren",
+   "kind": "reworded",
+   "expected": [
+    "m286"
+   ],
+   "answer": "380 euros a month (1.90 per berth)"
+  },
+  {
+   "id": "q329",
+   "q": "who do we get organic flour from now",
+   "namespace": "brindlecot",
+   "kind": "plain",
+   "expected": [
+    "m180"
+   ],
+   "answer": "Zonnehof"
+  },
+  {
+   "id": "q330",
+   "q": "what's my running goal for the Skelder half marathon",
+   "namespace": "kelpline",
+   "kind": "plain",
+   "expected": [
+    "m186"
+   ],
+   "answer": "under 1:50"
+  },
+  {
+   "id": "q331",
+   "q": "may I compile the GUI toolkit into the executable?",
+   "namespace": "inkstave",
+   "kind": "reworded",
+   "expected": [
+    "m357"
+   ],
+   "answer": "no, the LGPL requires dynamic linking"
+  },
+  {
+   "id": "q332",
+   "q": "what do we do with issue reports that come without an example document",
+   "namespace": "inkstave",
+   "kind": "reworded",
+   "expected": [
+    "m359"
+   ],
+   "answer": "label needs-file, close after 30 days"
+  },
+  {
+   "id": "q333",
+   "q": "is it fine to publish a plot straight out of Jupyter?",
+   "namespace": "vostrel",
+   "kind": "reworded",
+   "expected": [
+    "m308"
+   ],
+   "answer": "no, it must come from a script in pipelines/"
+  },
+  {
+   "id": "q334",
+   "q": "how do we stop very common birds from dominating the learning",
+   "namespace": "vostrel",
+   "kind": "reworded",
+   "expected": [
+    "m327"
+   ],
+   "answer": "sampler caps each at 500 clips an epoch"
+  },
+  {
+   "id": "q335",
+   "q": "Which heat pump quote did we get, and from whom?",
+   "namespace": "mossbeck",
+   "kind": "plain",
+   "expected": [
+    "m170"
+   ],
+   "answer": "21,500 from Ravel & Dunn"
+  },
+  {
+   "id": "q336",
+   "q": "how many seats did our largest school buy?",
+   "namespace": "inkstave",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q337",
+   "q": "what torque do the cable glands need",
+   "namespace": "mossbeck",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q338",
+   "q": "how many litres a second does the abstraction licence allow",
+   "namespace": "mossbeck",
+   "kind": "plain",
+   "expected": [
+    "m91"
+   ],
+   "answer": "220"
+  },
+  {
+   "id": "q339",
+   "q": "Who reviews the Danish strings?",
+   "namespace": "tidewren",
+   "kind": "plain",
+   "expected": [
+    "m82"
+   ],
+   "answer": "Mikkel Aastrup"
+  },
+  {
+   "id": "q340",
+   "q": "explain the offside rule in football",
+   "namespace": "tidewren",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q341",
+   "q": "would a Kindle be a good present for me?",
+   "namespace": "mossbeck",
+   "kind": "reworded",
+   "expected": [
+    "m350"
+   ],
+   "answer": "no, paper only"
+  },
+  {
+   "id": "q342",
+   "q": "what is the square root of 1764?",
+   "namespace": "inkstave",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q343",
+   "q": "how long are the nightly dumps kept",
+   "namespace": "tidewren",
+   "kind": "plain",
+   "expected": [
+    "m214"
+   ],
+   "answer": "35 days"
+  },
+  {
+   "id": "q344",
+   "q": "which reviewer hates being emailed on Sundays",
+   "namespace": "brindlecot",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q345",
+   "q": "how much can we spend on posters and local radio",
+   "namespace": "ferrolith",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q346",
+   "q": "which way should delivery lorries come in after rain",
+   "namespace": "brindlecot",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q347",
+   "q": "who are the people that get woken up if the site breaks at night",
+   "namespace": "tidewren",
+   "kind": "reworded",
+   "expected": [
+    "m102"
+   ],
+   "answer": "Bram Oosterlee, Suda Kiratin and Jolien Wouts"
+  },
+  {
+   "id": "q348",
+   "q": "someone brings back something burnt, what do I do",
+   "namespace": "brindlecot",
+   "kind": "reworded",
+   "expected": [
+    "m226"
+   ],
+   "answer": "replace it, no questions, note it on the clipboard"
+  },
+  {
+   "id": "q349",
+   "q": "will we measure salt in the soil?",
+   "namespace": "ferrolith",
+   "kind": "reworded",
+   "expected": [
+    "m296"
+   ],
+   "answer": "not until version 2"
+  },
+  {
+   "id": "q350",
+   "q": "how many supporters get the monthly letter",
+   "namespace": "mossbeck",
+   "kind": "plain",
+   "expected": [
+    "m335"
+   ],
+   "answer": "260"
+  },
+  {
+   "id": "q351",
+   "q": "someone wants to sand away the old letters above the entrance, okay?",
+   "namespace": "mossbeck",
+   "kind": "reworded",
+   "expected": [
+    "m189"
+   ],
+   "answer": "no, leave them visible"
+  },
+  {
+   "id": "q352",
+   "q": "what are the inside dimensions of the van's loading space?",
+   "namespace": "vostrel",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q353",
+   "q": "who took the production photos, do we have to credit them",
+   "namespace": "fennimore",
+   "kind": "plain",
+   "expected": [
+    "m244"
+   ],
+   "answer": "Jun Abernethy, yes"
+  },
+  {
+   "id": "q354",
+   "q": "what uptime did we promise in the contract?",
+   "namespace": "mossbeck",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q355",
+   "q": "URL of our MLflow server",
+   "namespace": "ferrolith",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q356",
+   "q": "what's this month's number for the gatepost box",
+   "namespace": "mossbeck",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q357",
+   "q": "what export formats do we have?",
+   "namespace": "kelpline",
+   "kind": "plain",
+   "expected": [
+    "m160"
+   ],
+   "answer": "UDDF and CSV"
+  },
+  {
+   "id": "q358",
+   "q": "Explain the format of our serial numbers.",
+   "namespace": "ferrolith",
+   "kind": "plain",
+   "expected": [
+    "m225"
+   ],
+   "answer": "FL, year and week, four digits"
+  },
+  {
+   "id": "q359",
+   "q": "do we handle migrating flocks heard after dark?",
+   "namespace": "vostrel",
+   "kind": "reworded",
+   "expected": [
+    "m238"
+   ],
+   "answer": "no, out of scope this year"
+  },
+  {
+   "id": "q360",
+   "q": "default music font",
+   "namespace": "inkstave",
+   "kind": "plain",
+   "expected": [
+    "m43"
+   ],
+   "answer": "Bravura"
+  },
+  {
+   "id": "q361",
+   "q": "when does stability work take priority over the roadmap?",
+   "namespace": "kelpline",
+   "kind": "reworded",
+   "expected": [
+    "m256"
+   ],
+   "answer": "crash with more than 20 affected users"
+  },
+  {
+   "id": "q362",
+   "q": "what year is the French burr stone from",
+   "namespace": "mossbeck",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q363",
+   "q": "In what unit do we save how long a boat is?",
+   "namespace": "tidewren",
+   "kind": "reworded",
+   "expected": [
+    "m26"
+   ],
+   "answer": "centimetres (integers)"
+  },
+  {
+   "id": "q364",
+   "q": "what macro AP does the BirdNET baseline have on our test locations?",
+   "namespace": "vostrel",
+   "kind": "plain",
+   "expected": [
+    "m178"
+   ],
+   "answer": "0.61"
+  },
+  {
+   "id": "q365",
+   "q": "what was Ambrose Tull's TV job",
+   "namespace": "fennimore",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q366",
+   "q": "how old is the rye starter",
+   "namespace": "brindlecot",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q367",
+   "q": "How do we avoid a player having to flip the sheet while busy?",
+   "namespace": "inkstave",
+   "kind": "reworded",
+   "expected": [
+    "m249"
+   ],
+   "answer": "right-hand pages end on at least two beats of rest"
+  },
+  {
+   "id": "q368",
+   "q": "minimum boards per order at Zwartkop Electronics",
+   "namespace": "ferrolith",
+   "kind": "plain",
+   "expected": [
+    "m109"
+   ],
+   "answer": "500"
+  },
+  {
+   "id": "q369",
+   "q": "what should we do so the display piece isn't eaten by rodents?",
+   "namespace": "brindlecot",
+   "kind": "reworded",
+   "expected": [
+    "m321"
+   ],
+   "answer": "varnish it"
+  },
+  {
+   "id": "q370",
+   "q": "when's the next pen test",
+   "namespace": "inkstave",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q371",
+   "q": "do we ever store imperial units?",
+   "namespace": "kelpline",
+   "kind": "reworded",
+   "expected": [
+    "m73"
+   ],
+   "answer": "no, only in the presentation layer"
+  },
+  {
+   "id": "q372",
+   "q": "What discount do the restaurants get on wholesale bread?",
+   "namespace": "brindlecot",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q373",
+   "q": "what happened in spring when a couple hundred records disappeared?",
+   "namespace": "kelpline",
+   "kind": "reworded",
+   "expected": [
+    "m203"
+   ],
+   "answer": "schema 9 migration dropped rows without end time; restored"
+  },
+  {
+   "id": "q374",
+   "q": "what does a Cobble cost since 1 December?",
+   "namespace": "brindlecot",
+   "kind": "plain",
+   "expected": [
+    "m278"
+   ],
+   "answer": "5.60"
+  },
+  {
+   "id": "q375",
+   "q": "how much is the rent a month?",
+   "namespace": "brindlecot",
+   "kind": "plain",
+   "expected": [
+    "m71"
+   ],
+   "answer": "1,850 a month"
+  },
+  {
+   "id": "q376",
+   "q": "what made the app fall over in winter with weird triplets",
+   "namespace": "inkstave",
+   "kind": "reworded",
+   "expected": [
+    "m149"
+   ],
+   "answer": "zero-length tuplet divided by zero in spacing"
+  },
+  {
+   "id": "q377",
+   "q": "which machines does production run on?",
+   "namespace": "tidewren",
+   "kind": "plain",
+   "expected": [
+    "m9"
+   ],
+   "answer": "two Hetzner CX42 machines"
+  },
+  {
+   "id": "q378",
+   "q": "which GPIO pins are off limits",
+   "namespace": "tidewren",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q379",
+   "q": "why does the cylinder setup ask what metal it's made of?",
+   "namespace": "kelpline",
+   "kind": "reworded",
+   "expected": [
+    "m216"
+   ],
+   "answer": "aluminium and steel behave differently for weighting"
+  },
+  {
+   "id": "q380",
+   "q": "how much copper-free space does the chip antenna need",
+   "namespace": "ferrolith",
+   "kind": "plain",
+   "expected": [
+    "m175"
+   ],
+   "answer": "15 mm"
+  },
+  {
+   "id": "q381",
+   "q": "where does the site key hang",
+   "namespace": "vostrel",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q382",
+   "q": "how many hectares does Abelmans have?",
+   "namespace": "ferrolith",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q383",
+   "q": "what should they pour me at the meeting, I'm off caffeinated espresso stuff",
+   "namespace": "ferrolith",
+   "kind": "reworded",
+   "expected": [
+    "m236"
+   ],
+   "answer": "green tea"
+  },
+  {
+   "id": "q384",
+   "q": "minimum size of tap targets on a handset",
+   "namespace": "tidewren",
+   "kind": "reworded",
+   "expected": [
+    "m241"
+   ],
+   "answer": "56 px high"
+  },
+  {
+   "id": "q385",
+   "q": "how much do we charge per square metre for winter storage",
+   "namespace": "tidewren",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q386",
+   "q": "what's the PIN for the YubiKey in the safe?",
+   "namespace": "ferrolith",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q387",
+   "q": "what percentage of a translation must be finished before we ship the language",
+   "namespace": "tidewren",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q388",
+   "q": "how much sodium chloride goes into a normal batch",
+   "namespace": "brindlecot",
+   "kind": "reworded",
+   "expected": [
+    "m151"
+   ],
+   "answer": "2 percent"
+  },
+  {
+   "id": "q389",
+   "q": "what's the plan when a performer is sick",
+   "namespace": "fennimore",
+   "kind": "reworded",
+   "expected": [
+    "m281"
+   ],
+   "answer": "Ottavia reads in with the script"
+  },
+  {
+   "id": "q390",
+   "q": "when do christmas stollen orders open",
+   "namespace": "brindlecot",
+   "kind": "plain",
+   "expected": [
+    "m190"
+   ],
+   "answer": "15 November"
+  },
+  {
+   "id": "q391",
+   "q": "how do users sign in if there's nothing to memorise",
+   "namespace": "kelpline",
+   "kind": "reworded",
+   "expected": [
+    "m188"
+   ],
+   "answer": "magic link or Apple"
+  },
+  {
+   "id": "q392",
+   "q": "who processes the money when a skipper checks out online?",
+   "namespace": "tidewren",
+   "kind": "reworded",
+   "expected": [
+    "m37"
+   ],
+   "answer": "Mollie"
+  },
+  {
+   "id": "q393",
+   "q": "where do I toggle feature flags",
+   "namespace": "tidewren",
+   "kind": "plain",
+   "expected": [
+    "m197"
+   ],
+   "answer": "on the /ops page"
+  },
+  {
+   "id": "q394",
+   "q": "hydration of the Cobble house loaf",
+   "namespace": "brindlecot",
+   "kind": "plain",
+   "expected": [
+    "m47"
+   ],
+   "answer": "78 percent"
+  },
+  {
+   "id": "q395",
+   "q": "does transposing the sound up or down improve results?",
+   "namespace": "vostrel",
+   "kind": "reworded",
+   "expected": [
+    "m213"
+   ],
+   "answer": "no, it hurts"
+  },
+  {
+   "id": "q396",
+   "q": "when do automated checks on the physical device happen",
+   "namespace": "ferrolith",
+   "kind": "reworded",
+   "expected": [
+    "m171"
+   ],
+   "answer": "nightly at 01:00"
+  },
+  {
+   "id": "q397",
+   "q": "why do we ignore old material from one particular device?",
+   "namespace": "vostrel",
+   "kind": "reworded",
+   "expected": [
+    "m344"
+   ],
+   "answer": "a spider's nest in the port of microphone 17"
+  },
+  {
+   "id": "q398",
+   "q": "best time of year to prune roses",
+   "namespace": "inkstave",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q399",
+   "q": "how many licences have we sold?",
+   "namespace": "inkstave",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q400",
+   "q": "why are we vague about where the scarce ones live",
+   "namespace": "vostrel",
+   "kind": "reworded",
+   "expected": [
+    "m153"
+   ],
+   "answer": "nests were robbed after a public map"
+  },
+  {
+   "id": "q401",
+   "q": "how frequently must the vent grease trap thing be washed",
+   "namespace": "brindlecot",
+   "kind": "reworded",
+   "expected": [
+    "m183"
+   ],
+   "answer": "every second Sunday"
+  },
+  {
+   "id": "q402",
+   "q": "what became of the antique account book discovered in the wall?",
+   "namespace": "mossbeck",
+   "kind": "reworded",
+   "expected": [
+    "m347"
+   ],
+   "answer": "at the county archive for conservation"
+  },
+  {
+   "id": "q403",
+   "q": "Which farmer tells us the truth about how the product is doing?",
+   "namespace": "ferrolith",
+   "kind": "reworded",
+   "expected": [
+    "m147"
+   ],
+   "answer": "Abelmans"
+  },
+  {
+   "id": "q404",
+   "q": "do we handle card transactions on our own webpage?",
+   "namespace": "fennimore",
+   "kind": "reworded",
+   "expected": [
+    "m309"
+   ],
+   "answer": "no, venues sell; our site only links"
+  },
+  {
+   "id": "q405",
+   "q": "interest on the credit union loan?",
+   "namespace": "brindlecot",
+   "kind": "plain",
+   "expected": [
+    "m143"
+   ],
+   "answer": "4.1 percent"
+  },
+  {
+   "id": "q406",
+   "q": "what does Brevo cost us per month",
+   "namespace": "tidewren",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q407",
+   "q": "who is allowed to buy on credit?",
+   "namespace": "brindlecot",
+   "kind": "reworded",
+   "expected": [
+    "m270"
+   ],
+   "answer": "Mr Abbing"
+  },
+  {
+   "id": "q408",
+   "q": "How much is the Pellerin Rural premium?",
+   "namespace": "mossbeck",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q409",
+   "q": "when does a site someone added become visible to everybody else",
+   "namespace": "kelpline",
+   "kind": "reworded",
+   "expected": [
+    "m115"
+   ],
+   "answer": "public and two confirmations by others"
+  },
+  {
+   "id": "q410",
+   "q": "which script exports the icons from Figma?",
+   "namespace": "ferrolith",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q411",
+   "q": "what is the speed of light in a vacuum",
+   "namespace": "fennimore",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q412",
+   "q": "what does Verminex charge per visit",
+   "namespace": "brindlecot",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q413",
+   "q": "in which style should a calendar day appear when you name a document?",
+   "namespace": "vostrel",
+   "kind": "reworded",
+   "expected": [
+    "m305"
+   ],
+   "answer": "2026-03-05 style"
+  },
+  {
+   "id": "q414",
+   "q": "why did we leave Flutter for Kotlin Multiplatform?",
+   "namespace": "kelpline",
+   "kind": "plain",
+   "expected": [
+    "m17"
+   ],
+   "answer": "Bluetooth plugins for dive computers kept breaking"
+  },
+  {
+   "id": "q415",
+   "q": "can I bring my nine-year-old?",
+   "namespace": "fennimore",
+   "kind": "reworded",
+   "expected": [
+    "m201"
+   ],
+   "answer": "no, 11 and up"
+  },
+  {
+   "id": "q416",
+   "q": "who is our contact at the Halberg Foundation",
+   "namespace": "vostrel",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q417",
+   "q": "what's a polite way to decline a wedding invitation",
+   "namespace": "brindlecot",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q418",
+   "q": "how tall is Mount Kilimanjaro?",
+   "namespace": "kelpline",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q419",
+   "q": "write me a haiku about autumn leaves",
+   "namespace": "inkstave",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q420",
+   "q": "whom do I ask about a schematic question?",
+   "namespace": "ferrolith",
+   "kind": "reworded",
+   "expected": [
+    "m60"
+   ],
+   "answer": "Radka Holubova"
+  },
+  {
+   "id": "q421",
+   "q": "what's the plural of \"octopus\"",
+   "namespace": "kelpline",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q422",
+   "q": "how do I remove red wine from a wool rug",
+   "namespace": "tidewren",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q423",
+   "q": "what do I want to see before any bug fix?",
+   "namespace": "tidewren",
+   "kind": "plain",
+   "expected": [
+    "m253"
+   ],
+   "answer": "a failing test"
+  },
+  {
+   "id": "q424",
+   "q": "Who gave us the grant that ends in 2028?",
+   "namespace": "ferrolith",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q425",
+   "q": "How thick is the timber we walk on one storey up?",
+   "namespace": "mossbeck",
+   "kind": "reworded",
+   "expected": [
+    "m195"
+   ],
+   "answer": "22 mm"
+  },
+  {
+   "id": "q426",
+   "q": "what do we charge for the printed script",
+   "namespace": "mossbeck",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q427",
+   "q": "is it okay to bring a snack with groundnuts into the shop",
+   "namespace": "brindlecot",
+   "kind": "reworded",
+   "expected": [
+    "m49"
+   ],
+   "answer": "no, never"
+  },
+  {
+   "id": "q428",
+   "q": "how long before a staff login session expires",
+   "namespace": "vostrel",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q429",
+   "q": "current monthly price of Plus",
+   "namespace": "kelpline",
+   "kind": "plain",
+   "expected": [
+    "m205"
+   ],
+   "answer": "3.99"
+  },
+  {
+   "id": "q430",
+   "q": "what pay supplement do people get for hours before 6 am?",
+   "namespace": "fennimore",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q431",
+   "q": "How many alerts can we fire at people before they get annoyed?",
+   "namespace": "kelpline",
+   "kind": "reworded",
+   "expected": [
+    "m154"
+   ],
+   "answer": "at most one per week"
+  },
+  {
+   "id": "q432",
+   "q": "name of our data protection officer",
+   "namespace": "vostrel",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q433",
+   "q": "what are the maximum dimensions for the scenery when loaded",
+   "namespace": "fennimore",
+   "kind": "reworded",
+   "expected": [
+    "m32"
+   ],
+   "answer": "3.4 by 1.7 m"
+  },
+  {
+   "id": "q434",
+   "q": "should I travel by road or rail?",
+   "namespace": "kelpline",
+   "kind": "reworded",
+   "expected": [
+    "m222"
+   ],
+   "answer": "train, motion sick on buses"
+  },
+  {
+   "id": "q435",
+   "q": "who looks after my teeth",
+   "namespace": "brindlecot",
+   "kind": "reworded",
+   "expected": [
+    "m343"
+   ],
+   "answer": "Dr Wibo Harkema"
+  },
+  {
+   "id": "q436",
+   "q": "between which dates are we closed around new year?",
+   "namespace": "inkstave",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q437",
+   "q": "what computer am I typing on these days",
+   "namespace": "tidewren",
+   "kind": "reworded",
+   "expected": [
+    "m224"
+   ],
+   "answer": "14-inch MacBook Pro M4, 48 GB"
+  },
+  {
+   "id": "q438",
+   "q": "what reward is there for shoppers who carry their own sack?",
+   "namespace": "brindlecot",
+   "kind": "reworded",
+   "expected": [
+    "m282"
+   ],
+   "answer": "20 cents off"
+  },
+  {
+   "id": "q439",
+   "q": "how long may a bluetooth download take before we time out?",
+   "namespace": "tidewren",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q440",
+   "q": "who contributed the Basque hyphenation patterns",
+   "namespace": "inkstave",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q441",
+   "q": "if a violinist's sheet is altered, does the full thing follow?",
+   "namespace": "inkstave",
+   "kind": "reworded",
+   "expected": [
+    "m263"
+   ],
+   "answer": "yes, except text size and page breaks"
+  },
+  {
+   "id": "q442",
+   "q": "how do vaccines train the immune system?",
+   "namespace": "mossbeck",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q443",
+   "q": "how many kilos of flour do we use per week",
+   "namespace": "brindlecot",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q444",
+   "q": "an unknown supplier wants to talk to me, what channel do I like",
+   "namespace": "vostrel",
+   "kind": "reworded",
+   "expected": [
+    "m339"
+   ],
+   "answer": "email"
+  },
+  {
+   "id": "q445",
+   "q": "what compensation do we owe if the service is down too often",
+   "namespace": "tidewren",
+   "kind": "reworded",
+   "expected": [
+    "m185"
+   ],
+   "answer": "a month free if uptime is under 99.5%"
+  },
+  {
+   "id": "q446",
+   "q": "Which marina signed up after Port Sallow?",
+   "namespace": "tidewren",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q447",
+   "q": "same dive edited on two devices, which write wins",
+   "namespace": "kelpline",
+   "kind": "plain",
+   "expected": [
+    "m34"
+   ],
+   "answer": "last write per field"
+  },
+  {
+   "id": "q448",
+   "q": "how many affected users does a crash need before it blocks new features?",
+   "namespace": "tidewren",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q449",
+   "q": "how old will my kid be in autumn 2027?",
+   "namespace": "mossbeck",
+   "kind": "reworded",
+   "expected": [
+    "m58"
+   ],
+   "answer": "eight"
+  },
+  {
+   "id": "q450",
+   "q": "difference between \"affect\" and \"effect\"",
+   "namespace": "ferrolith",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q451",
+   "q": "how many visitors a year does the trust expect",
+   "namespace": "mossbeck",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q452",
+   "q": "who tests the screen reader support with NVDA?",
+   "namespace": "inkstave",
+   "kind": "plain",
+   "expected": [
+    "m345"
+   ],
+   "answer": "Lowri Tamsin"
+  },
+  {
+   "id": "q453",
+   "q": "how large is the septic tank",
+   "namespace": "mossbeck",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q454",
+   "q": "how do we check the annotators are consistent?",
+   "namespace": "vostrel",
+   "kind": "reworded",
+   "expected": [
+    "m173"
+   ],
+   "answer": "one in ten double-labelled, kappa at least 0.8"
+  },
+  {
+   "id": "q455",
+   "q": "if someone closes their profile by mistake, how long can we bring it back?",
+   "namespace": "kelpline",
+   "kind": "reworded",
+   "expected": [
+    "m291"
+   ],
+   "answer": "14 days"
+  },
+  {
+   "id": "q456",
+   "q": "how many tables does our SQLite database have",
+   "namespace": "kelpline",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q457",
+   "q": "how much material must I gather before teaching it another kind of bird?",
+   "namespace": "vostrel",
+   "kind": "reworded",
+   "expected": [
+    "m351"
+   ],
+   "answer": "80 clean clips from five places"
+  },
+  {
+   "id": "q458",
+   "q": "how do I reverse a linked list in place",
+   "namespace": "tidewren",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q459",
+   "q": "what current does the probe draw while transmitting",
+   "namespace": "ferrolith",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q460",
+   "q": "what's our target reply time for support mail",
+   "namespace": "ferrolith",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q461",
+   "q": "Who plays the keeper now?",
+   "namespace": "fennimore",
+   "kind": "plain",
+   "expected": [
+    "m142"
+   ],
+   "answer": "Desmond Farrow"
+  },
+  {
+   "id": "q462",
+   "q": "what do performers earn",
+   "namespace": "fennimore",
+   "kind": "reworded",
+   "expected": [
+    "m87"
+   ],
+   "answer": "575 a week plus 38 a day for food"
+  },
+  {
+   "id": "q463",
+   "q": "which cue number is the foghorn?",
+   "namespace": "fennimore",
+   "kind": "plain",
+   "expected": [
+    "m76"
+   ],
+   "answer": "41"
+  },
+  {
+   "id": "q464",
+   "q": "what's the species code for chiffchaff",
+   "namespace": "vostrel",
+   "kind": "plain",
+   "expected": [
+    "m300"
+   ],
+   "answer": "PHYCOL"
+  },
+  {
+   "id": "q465",
+   "q": "in which language can people write extensions?",
+   "namespace": "inkstave",
+   "kind": "reworded",
+   "expected": [
+    "m194"
+   ],
+   "answer": "Lua 5.4"
+  },
+  {
+   "id": "q466",
+   "q": "how many garden birds does the public demo cover",
+   "namespace": "vostrel",
+   "kind": "plain",
+   "expected": [
+    "m346"
+   ],
+   "answer": "20"
+  },
+  {
+   "id": "q467",
+   "q": "what does a workshop cost per person?",
+   "namespace": "ferrolith",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q468",
+   "q": "what tax rate applies to merchandise?",
+   "namespace": "brindlecot",
+   "kind": "reworded",
+   "expected": [
+    "m187"
+   ],
+   "answer": "21 percent"
+  },
+  {
+   "id": "q469",
+   "q": "whom should I talk to about sound coming out wrong?",
+   "namespace": "inkstave",
+   "kind": "reworded",
+   "expected": [
+    "m39"
+   ],
+   "answer": "Yusra Demirel"
+  },
+  {
+   "id": "q470",
+   "q": "what tooling do I want for Python?",
+   "namespace": "ferrolith",
+   "kind": "plain",
+   "expected": [
+    "m202"
+   ],
+   "answer": "uv and ruff"
+  },
+  {
+   "id": "q471",
+   "q": "why do we grab the audio device for ourselves on Microsoft machines?",
+   "namespace": "inkstave",
+   "kind": "reworded",
+   "expected": [
+    "m86"
+   ],
+   "answer": "latency drops from 90 to 12 ms"
+  },
+  {
+   "id": "q472",
+   "q": "which model are we on since version 5?",
+   "namespace": "vostrel",
+   "kind": "plain",
+   "expected": [
+    "m217"
+   ],
+   "answer": "PaSST audio transformer"
+  },
+  {
+   "id": "q473",
+   "q": "why do we clean our wellies before wading in",
+   "namespace": "mossbeck",
+   "kind": "reworded",
+   "expected": [
+    "m328"
+   ],
+   "answer": "crayfish in the stream"
+  },
+  {
+   "id": "q474",
+   "q": "how many people can look for a slot at once before it gets sluggish?",
+   "namespace": "tidewren",
+   "kind": "reworded",
+   "expected": [
+    "m310"
+   ],
+   "answer": "340"
+  },
+  {
+   "id": "q475",
+   "q": "which composers use Inkstave professionally",
+   "namespace": "inkstave",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q476",
+   "q": "when does the sales demo account reset?",
+   "namespace": "tidewren",
+   "kind": "plain",
+   "expected": [
+    "m353"
+   ],
+   "answer": "every night at 3"
+  },
+  {
+   "id": "q477",
+   "q": "when and where does the tour close?",
+   "namespace": "fennimore",
+   "kind": "plain",
+   "expected": [
+    "m292"
+   ],
+   "answer": "24 March 2027 in Lower Quill"
+  },
+  {
+   "id": "q478",
+   "q": "how much time does she have to swap outfits in the wings?",
+   "namespace": "fennimore",
+   "kind": "reworded",
+   "expected": [
+    "m169"
+   ],
+   "answer": "40 seconds"
+  },
+  {
+   "id": "q479",
+   "q": "how many teachers get in free with a school group",
+   "namespace": "inkstave",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q480",
+   "q": "translate \"where is the library\" into Spanish",
+   "namespace": "fennimore",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q481",
+   "q": "how big is the marketing budget",
+   "namespace": "fennimore",
+   "kind": "plain",
+   "expected": [
+    "m85"
+   ],
+   "answer": "4,500"
+  },
+  {
+   "id": "q482",
+   "q": "which two venues have detectors that can't be isolated?",
+   "namespace": "fennimore",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q483",
+   "q": "which Brother printer models shifted the staves?",
+   "namespace": "inkstave",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q484",
+   "q": "what lime mortar mix do we use?",
+   "namespace": "mossbeck",
+   "kind": "plain",
+   "expected": [
+    "m36"
+   ],
+   "answer": "NHL 3.5 with sharp sand, one to three"
+  },
+  {
+   "id": "q485",
+   "q": "where do the network secrets for each device come from?",
+   "namespace": "ferrolith",
+   "kind": "reworded",
+   "expected": [
+    "m242"
+   ],
+   "answer": "generated on the production PC, uploaded to ChirpStack"
+  },
+  {
+   "id": "q486",
+   "q": "what do we use as a till",
+   "namespace": "fennimore",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q487",
+   "q": "how much money did the foundation grant us",
+   "namespace": "inkstave",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q488",
+   "q": "what's the derivative of x^3 ln x?",
+   "namespace": "vostrel",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q489",
+   "q": "who can use the Windows signing certificate?",
+   "namespace": "inkstave",
+   "kind": "plain",
+   "expected": [
+    "m69"
+   ],
+   "answer": "only Hanneke Brill"
+  },
+  {
+   "id": "q490",
+   "q": "what are the hardware serial numbers made up of?",
+   "namespace": "kelpline",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q491",
+   "q": "15% of 2,340",
+   "namespace": "tidewren",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q492",
+   "q": "is a chart with only lime and crimson dots okay to show me?",
+   "namespace": "inkstave",
+   "kind": "reworded",
+   "expected": [
+    "m8"
+   ],
+   "answer": "no, I'm red-green colourblind"
+  },
+  {
+   "id": "q493",
+   "q": "what will guests use as a loo",
+   "namespace": "mossbeck",
+   "kind": "reworded",
+   "expected": [
+    "m298"
+   ],
+   "answer": "composting toilets"
+  },
+  {
+   "id": "q494",
+   "q": "which diving club are our beta testers",
+   "namespace": "kelpline",
+   "kind": "plain",
+   "expected": [
+    "m135"
+   ],
+   "answer": "Bruinvis"
+  },
+  {
+   "id": "q495",
+   "q": "is a tomato a fruit or a vegetable",
+   "namespace": "fennimore",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q496",
+   "q": "in which part of the year can owners reserve a place on land?",
+   "namespace": "tidewren",
+   "kind": "reworded",
+   "expected": [
+    "m336"
+   ],
+   "answer": "September to March"
+  },
+  {
+   "id": "q497",
+   "q": "how to center a div with flexbox",
+   "namespace": "kelpline",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q498",
+   "q": "which radio stations are we advertising on",
+   "namespace": "fennimore",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q499",
+   "q": "how often do the webhook secrets rotate",
+   "namespace": "kelpline",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q500",
+   "q": "who is in the on-call rotation",
+   "namespace": "inkstave",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q501",
+   "q": "how many people opened the weekly report last month?",
+   "namespace": "vostrel",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q502",
+   "q": "give me a regex for a UK postcode",
+   "namespace": "ferrolith",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q503",
+   "q": "convert 68 fahrenheit to celsius",
+   "namespace": "ferrolith",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q504",
+   "q": "how many players are there in a volleyball team",
+   "namespace": "ferrolith",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q505",
+   "q": "who compiled the bundled list of fish and corals?",
+   "namespace": "kelpline",
+   "kind": "plain",
+   "expected": [
+    "m355"
+   ],
+   "answer": "Dr Ilkay Soren"
+  },
+  {
+   "id": "q506",
+   "q": "what is the difference between a crocodile and an alligator?",
+   "namespace": "vostrel",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q507",
+   "q": "how do I say good night in Portuguese",
+   "namespace": "vostrel",
+   "kind": "offtopic",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q508",
+   "q": "what's our target unit cost?",
+   "namespace": "ferrolith",
+   "kind": "plain",
+   "expected": [
+    "m287"
+   ],
+   "answer": "28 euros"
+  },
+  {
+   "id": "q509",
+   "q": "which three random seeds do we always run?",
+   "namespace": "tidewren",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q510",
+   "q": "which restaurants do we deliver to",
+   "namespace": "brindlecot",
+   "kind": "plain",
+   "expected": [
+    "m134"
+   ],
+   "answer": "Lantaarn, Bistro Oskar and De Halve Maan"
+  },
+  {
+   "id": "q511",
+   "q": "installation depth for fruit trees?",
+   "namespace": "ferrolith",
+   "kind": "plain",
+   "expected": [
+    "m307"
+   ],
+   "answer": "45 cm"
+  },
+  {
+   "id": "q512",
+   "q": "when is my next dentist check-up",
+   "namespace": "ferrolith",
+   "kind": "plain",
+   "expected": [
+    "m343"
+   ],
+   "answer": "12 January 2027 at 8:15"
+  },
+  {
+   "id": "q513",
+   "q": "what sample rate is everything resampled to?",
+   "namespace": "vostrel",
+   "kind": "plain",
+   "expected": [
+    "m12"
+   ],
+   "answer": "32 kHz mono"
+  },
+  {
+   "id": "q514",
+   "q": "are we allowed to link Qt statically?",
+   "namespace": "kelpline",
+   "kind": "wrongstore",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q515",
+   "q": "how quickly should we answer people who write in with a problem",
+   "namespace": "kelpline",
+   "kind": "reworded",
+   "expected": [
+    "m264"
+   ],
+   "answer": "within two working days"
+  },
+  {
+   "id": "q516",
+   "q": "what do I back up my laptop with?",
+   "namespace": "brindlecot",
+   "kind": "plain",
+   "expected": [
+    "m324"
+   ],
+   "answer": "restic, to a NAS in the cellar"
+  },
+  {
+   "id": "q517",
+   "q": "what did the van's new clutch cost",
+   "namespace": "fennimore",
+   "kind": "nearmiss",
+   "expected": [],
+   "answer": ""
+  },
+  {
+   "id": "q518",
+   "q": "which old phone finds the performance problems",
+   "namespace": "kelpline",
+   "kind": "plain",
+   "expected": [
+    "m220"
+   ],
+   "answer": "Galaxy A12"
+  },
+  {
+   "id": "q519",
+   "q": "Where is the private key for signing update images kept?",
+   "namespace": "ferrolith",
+   "kind": "plain",
+   "expected": [
+    "m93"
+   ],
+   "answer": "on a YubiKey in the office safe"
+  },
+  {
+   "id": "q520",
+   "q": "how do I like docs formatted?",
+   "namespace": "kelpline",
+   "kind": "plain",
+   "expected": [
+    "m354"
+   ],
+   "answer": "Markdown, one sentence per line"
+  }
+ ]
+}
