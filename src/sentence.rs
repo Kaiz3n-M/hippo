@@ -43,6 +43,12 @@ pub const PIN: Pin = Pin {
 /// number, and every vector is made again.
 const FORM: &str = "k1";
 
+/// Below this cosine between a question and the closest memory, by
+/// `DEFAULT_ENCODER`, nothing stored is about it. Picked on development data
+/// (eval/quiet): it lost 1 in 90 replies that held the answer in small stores,
+/// fewer in large ones, and silenced half and a fifth of the off-topic ones.
+const FAR: f32 = 0.79;
+
 /// Texts per forward pass.
 const BATCH: usize = 32;
 
@@ -52,10 +58,16 @@ pub trait Encode: Send + Sync {
     fn tag(&self) -> &str;
     /// One vector of length 1 per text.
     fn encode(&self, texts: &[&str]) -> Result<Vec<Vec<f32>>>;
+    /// The similarity below which a memory is not even close. Every model has
+    /// its own scale; none where it isn't known.
+    fn far(&self) -> f32 {
+        f32::NEG_INFINITY
+    }
 }
 
 pub struct Sentences {
     tag: String,
+    far: f32,
     bert: Encoder,
     tokenizer: Tokenizer,
     device: Device,
@@ -94,13 +106,18 @@ impl Sentences {
             hidden: config.hidden_size,
         };
         let bert = Encoder::load(vb, &config, word)?;
-        Ok(Self { tag: format!("{repo_or_path}+{FORM}"), bert, tokenizer, device })
+        let far = if repo_or_path == DEFAULT_ENCODER { FAR } else { f32::NEG_INFINITY };
+        Ok(Self { tag: format!("{repo_or_path}+{FORM}"), far, bert, tokenizer, device })
     }
 }
 
 impl Encode for Sentences {
     fn tag(&self) -> &str {
         &self.tag
+    }
+
+    fn far(&self) -> f32 {
+        self.far
     }
 
     fn encode(&self, texts: &[&str]) -> Result<Vec<Vec<f32>>> {
@@ -347,6 +364,10 @@ pub(crate) mod tests {
             &self.tag
         }
 
+        fn far(&self) -> f32 {
+            if self.tag == "with a floor" { 0.3 } else { f32::NEG_INFINITY }
+        }
+
         fn encode(&self, texts: &[&str]) -> Result<Vec<Vec<f32>>> {
             self.seen.lock().unwrap().extend(texts.iter().map(|t| t.to_string()));
             let mut words = self.words.lock().unwrap();
@@ -589,6 +610,28 @@ pub(crate) mod tests {
         assert_eq!(lacking(&to), 1);
         assert_eq!(close(&mut to, "target"), [1]);
         assert_eq!(lacking(&to), 0);
+    }
+
+    #[test]
+    fn a_question_far_from_everything_gets_nothing_close() {
+        for (tag, far) in [("with a floor", vec![]), ("fake", vec![1, 2])] {
+            let mut e = Engine::in_memory(None).unwrap();
+            e.set_encoder(Fake::new(tag), None);
+            e.remember("p", "The shop deploys to Fly.io", None, &[], None).unwrap();
+            e.remember("p", "Rent is due on Friday", None, &[], None).unwrap();
+            // The floor is for the closest one: what follows it may be further.
+            let near = close(&mut e, "where does the shop deploy");
+            assert_eq!((near[0], near.len()), (1, 2), "{tag}");
+            let mut got = close(&mut e, "capital of Peru");
+            got.sort();
+            assert_eq!(got, far, "{tag}");
+            let r = mcp::reply(&mut e, &["p"], "capital of Peru", None, None).unwrap();
+            assert_eq!(r == "no memory", far.is_empty(), "{r}");
+            // Beside a match it has no say.
+            e.params.tau_lex = 0.01;
+            let (hits, close) = e.recall_asked(&["p"], "shop with Peru capital names", 20, false).unwrap();
+            assert_eq!((hits.len(), close.len()), (1, 1), "{tag}");
+        }
     }
 
     #[test]

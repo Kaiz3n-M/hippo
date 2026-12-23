@@ -4,7 +4,9 @@ With the sentence encoder ([`eval/recall3`](../recall3/README.md)) `recall` alwa
 returns the closest memories. On that study's blind set it was never silent: 0 of 520.
 Can the encoder also tell when nothing stored is near?
 
-**Exploration only, 2026-12-23. Nothing is built, no blind set was used.** Data: sets
+## Exploration, 2026-12-23
+
+No blind set was used. Data: sets
 A, B, C and D, all used up, 1,560 questions, in their small stores and with 1,000
 unrelated memories. A question is silenced when nothing passes the reranker's
 threshold *and* the closest memory's cosine is below a floor.
@@ -32,3 +34,33 @@ Small stores: 960 answerable, 909 with the expected memory in the reply; 150 off
 
 `probe.py` runs `eval/recall3/ours.py` with a build that prints the scores of each `recall` on
 stderr as a `PROBE` line (a debugging patch, not in the code); `an.py` makes the table.
+
+## What is built
+
+The floor at **0.790**, for the default encoder only (`FAR` in `src/sentence.rs`): when nothing
+matches and the closest memory is below it, `recall` says `no memory`. Beside a match it has no
+say, nor in hooks. The tool's description now says what `no memory` means. Nothing else changes;
+reply budgets stay. On sets A and C in small stores and C in the large one the real server's 1,300
+replies were the ones the table's replay predicts, byte for byte.
+
+## The rule, written before the blind set is opened
+
+`setE.json` and `fillE.jsonl`, by an agent that saw no code: 360 memories, 560 questions (120
+plain, 200 reworded, 80 near miss, 70 wrong store, 90 off-topic). I know that shape because I
+ordered it. Run once, as in [`eval/recall3`](../recall3/README.md): alone and with 1,000 of the
+unrelated memories, three readings, blind labels. Arms: the build without the floor (branch
+`next-0.14`), this one, mcp-memory-service 13.6.0.
+
+It ships only if all of this holds, in both stores, against the build without the floor:
+
+1. **Memories kept:** at most 2% of the 320 answerable questions lose the expected memory from
+   the reply.
+2. **Right:** the lower end of the 95% range of the difference is above -3 points.
+3. **Wrong:** at most 1 point more, on answerable and on unanswerable questions.
+4. **Silent on off-topic questions:** at least 35% alone and 12% with 1,000 more. (Used-up sets: 51% and
+   21%.)
+5. **Everything else the same bytes:** a reply that is not `no memory` equals the other build's,
+   apart from dates; the regression gates give the same results.
+
+What it cannot show: that silence helps. If right and wrong do not move, the gain is shorter
+replies and a clear "nothing here", and that is all we may claim.
