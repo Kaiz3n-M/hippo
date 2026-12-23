@@ -27,3 +27,7 @@ It is worth shipping as the default only if **all** of this holds, against one e
 7.5 points (small) or 10 (large) on both sides; otherwise "no difference shown". The rule does not depend on it. Personal questions are reported as numbers only.
 
 **Not shown by this:** other languages, long memories, other readers, clients that shorten descriptions, stores much larger than 1,080.
+
+The files, hashed before they were opened: `setG.json` `5a49b12a1506db08ac18216ffc79bda80ece4c037afabe5ff9be9d4de94ff1f1`, `fillG.jsonl`
+`25f2721cc13aa3ca490aa70b8f468e07a1b4017a71e34b7704aafbc6293cc1e7`. Their author reports that some wrong-store questions are plainly from another field and so easier to turn down than the near misses, that the
+unrelated memories are more anecdotal than the set's, and that a second reading covered 80 of the unanswerable questions, so a debatable one may remain.
