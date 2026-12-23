@@ -25,6 +25,10 @@ cache = pathlib.Path(o.data) / "keep_scores.npy"
 if not cache.exists(): np.save(cache, M.score(m, tok, keep))
 kt = np.load(cache); assert len(kt) == len(keep)
 kenc = M.encode(tok, keep)
+if o.soft:  # teacher.py label; its scores brought to hippo's scale (tuned on the development sets)
+    t, i = np.load(f"{o.data}/teacher.npy") * 0.75 - 6.68, 0
+    for g in gs: g["t"] = t[i:i + len(g["docs"])].tolist(); i += len(g["docs"])
+    assert i == len(t)
 for g in gs: g["enc"] = M.encode(tok, [(g["q"], d) for d in g["docs"]])
 print(len(gs), "groups", len(keep), "pairs", flush=True)
 nod = ("bias", "LayerNorm.weight")
@@ -51,6 +55,7 @@ for step in range(1, o.steps + 1):
     # What hippo decides on: the score plus lambda (3) times the first stage's,
     # against the threshold (-5.6). Without first-stage scores, the score alone.
     fs = torch.tensor([v for g in b for v in g["fs"]], device=M.DEV)
+    raw = s
     s = (s + 3.0 * fs + 5.6) / o.temp if "fs" in gs[0] else s - o.bias
     loss = F.binary_cross_entropy_with_logits(s, y)
     if o.rank:
@@ -62,7 +67,7 @@ for step in range(1, o.steps + 1):
         if L: loss = loss + o.rank * torch.stack(L).mean()
     if o.soft:
         t = torch.tensor([v for g in b for v in g["t"]], device=M.DEV)
-        loss = loss + o.soft * F.mse_loss(s, t)
+        loss = loss + o.soft * F.mse_loss(raw, t)
     lk = torch.zeros((), device=M.DEV)
     if o.keep:
         ix = korder.pop()
