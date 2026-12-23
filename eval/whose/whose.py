@@ -82,7 +82,7 @@ def questions(a):
 def read(a):
     os.makedirs(a.work, exist_ok=True)
     claude = Claude(a.work, a.max_usd)
-    many = lambda jobs: list(ThreadPoolExecutor(8).map(lambda j: claude(*j), jobs))
+    many = lambda jobs: list(ThreadPoolExecutor(20).map(lambda j: claude(*j), jobs))
     qs, jobs = questions(a), []
     for q in qs:
         q["answers"] = {arm: [] for arm in a.arms.split(",")}

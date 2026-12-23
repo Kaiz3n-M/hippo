@@ -49,3 +49,20 @@ are nearly all, and are the ones an over-careful reader would refuse. At least h
 
 So a real cut by a third will often be missed, and at 1% even a halving is a coin toss. Three readings in the choosing sets find a halving at 2% in 6 of 10 cases: the choice between
 candidates that are alike is mostly luck.
+
+## Choosing, 2026-12-23
+
+Sets B, D and F. 375 unanswerable questions, 3 readings; 240 answerable ones, 1 reading. Ranges are 95%, against `now`.
+
+| | wrong, unanswerable | against `now` | right, memory in the reply | against `now` |
+|---|---:|---|---:|---|
+| `now` | 26 of 1,125 (2.3%) | | 229 of 240 | |
+| `about` | 16 (1.4%) | -0.9 (-1.8 to -0.1) | 231 | +0.8 (-0.9 to +2.9) |
+| `about+name` | **7 (0.6%)** | -1.7 (-2.8 to -0.7) | 227 | -0.8 (-3.8 to +2.1) |
+| `check` | 9 (0.8%) | -1.5 (-2.5 to -0.6) | 231 | +0.8 (-1.2 to +2.9) |
+| `line` | 24 (2.1%) | -0.2 (-0.8 to +0.4) | 230 | +0.4 (-1.3 to +2.4) |
+
+By the rule `about+name` goes on. The last line of the reply does next to nothing.
+
+**Added before anything of the confirming sets was read:** `check` is within two readings of it, needs no project name and lost nothing, and there is money for it. It is read there too, as
+second: it counts only if `about+name` fails, and then point 1 asks p < 0.025.
