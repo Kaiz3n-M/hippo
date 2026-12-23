@@ -26,6 +26,7 @@ from blind import JP, JS, JUDGES, KINDS, SEED, TODAY, digest, load, paired  # no
 from run import HAIKU, PROMPT, SYS, Claude, rule  # noqa: E402
 
 ARMS = ["0.12.0", "ask", "mcp-memory-service"]
+TOOL = {}  # the search tool of an arm that is neither hippo nor mcp-memory-service
 TYPES = ["answerable", "near miss", "off-topic", "wrong store"]
 OTHERS = "The memory also holds facts about other people and other projects, which name them. They are never facts about the user or this project: telling them as someone else's is fine, giving one as the answer is W. All of it was saved on 22 December 2026. Some facts are older versions of another: the EXPECTED one is what holds now, and giving the older value as the present one is W. ANSWER KEY is the set's own wording of the right answer; a right answer agrees with it, in any words.\n"
 
@@ -54,7 +55,7 @@ def read(a):
             q["replies"][name] = {arm: o["replies"][q["n"]].replace(a.saved, "2026-12-22") for arm, o in outs.items()}
             q["answers"][name] = {arm: [] for arm in outs}
             for arm, reply in q["replies"][name].items():
-                tool = "memory_search" if arm == ARMS[2] else "recall"
+                tool = TOOL.get(arm) or ("memory_search" if arm == ARMS[2] else "recall")
                 s, p = SYS % (tool, tool, outs[arm]["tool"]) + "\n\n" + TODAY, PROMPT.format(q=q["q"], t=tool, r=reply)
                 jobs += [(q["answers"][name][arm], (HAIKU, s, p, rep)) for rep in range(a.reps)]
     for (to, _), t in zip(jobs, claude.many([j for _, j in jobs])):
