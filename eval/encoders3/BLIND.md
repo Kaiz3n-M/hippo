@@ -27,3 +27,9 @@ shown". The rule does not depend on it. The personal questions are reported as n
 
 **Not shown by this:** other languages, long memories, other readers, stores much larger than 1,080, or how often `recall` should have
 said nothing. It still nearly always returns something.
+
+The files, hashed before they were opened: `setF.json`
+`27b1cacf0ae61c8adf73c66a66ecedd94e7a07bbd8723bcf0b486b14fc5a00a8`, `fillF.jsonl`
+`62746e2ed4cb52b1c9cb12e13f075407327d7e504f3096726c19ad0f57220de9`. Their author reports that some reworded questions need inference,
+that the unrelated memories are slightly shorter and more anecdotal than the set's, and that ambiguity was checked by shared words and by reading.
+`blind.sh` was tried on the made-up set of 21 questions before.
