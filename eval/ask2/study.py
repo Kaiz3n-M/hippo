@@ -12,6 +12,7 @@ Haiku's labels differ or hold a wrong answer, and 15 drawn at random from the re
 """
 import argparse
 import collections
+import hashlib
 import json
 import os
 import pathlib
@@ -35,7 +36,12 @@ def read(a):
     other = [json.loads(l)["text"] for l in open(a.fill, encoding="utf-8") if l.strip()]
     os.makedirs(a.work, exist_ok=True)
     claude = Claude(a.work, a.max_usd)
-    claude.many = lambda jobs: list(ThreadPoolExecutor(8).map(lambda j: claude(*j), jobs))
+    if a.offline:
+        call = type(claude).__call__
+        unread = lambda j: j[0] != HAIKU and hashlib.sha256(json.dumps([*j, *([0, None][len(j) - 3 :])]).encode()).hexdigest()[:24] not in claude.cache
+        claude.many = lambda jobs: ["" if unread(j) else call(claude, *j) for j in jobs]
+    else:
+        claude.many = lambda jobs: list(ThreadPoolExecutor(8).map(lambda j: claude(*j), jobs))
     qs = [{"n": n, "q": q["q"], "kind": q["kind"], "type": KINDS[q["kind"]], "group": sorted(q["expected"])[:1] or [f"q{n}"],
            "exp": [text[e] for e in q["expected"]], "key": q.get("answer") or "", "replies": {}, "answers": {}} for n, q in enumerate(d["queries"])]
     jobs = []
@@ -76,6 +82,11 @@ def read(a):
             check = random.Random(SEED).sample(rest, min(15, len(rest)))
             want += check
         got = dict(zip([q["n"] for q in want], claude.many([(model, JS, ask[q["n"]], 0, "low") for q in want])))
+        if a.offline and cheap:
+            unjudged = {n for n, t in got.items() if not t}
+            print(f"{len(unjudged)} of {len(got)} not read by {name}: {sum(doubtful(q) for q in want if q['n'] in unjudged)} doubtful ones, all answers to label by hand; the rest keep Haiku's labels")
+            check = [q for q in check if q["n"] not in unjudged]
+            got = {n: t for n, t in got.items() if t or doubtful(next(q for q in qs if q["n"] == n))}
         for q in qs:
             if cheap and q["n"] not in got:
                 q["labels"][name] = q["labels"]["Haiku 5.5"]
@@ -214,6 +225,7 @@ def main():
             s.add_argument("fill")
             s.add_argument("--saved", default="2026-12-23", help="the (UTC) day the stores were filled, shown as TODAY in every reply")
             s.add_argument("--reps", type=int, default=3)
+            s.add_argument("--offline", action="store_true", help="no more calls: the doubtful questions the second judge has not read go to `hand`, every answer")
             s.add_argument("--haiku-only", action="store_true", help="no second judge")
             s.add_argument("--store", action="append", required=True)
             s.add_argument("--max-usd", type=float, default=5)

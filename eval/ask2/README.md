@@ -9,6 +9,11 @@ answer" over the close memories, and the keys left out of them. This study
 tests them one by one, cuts the personal memories that came along, and runs on
 a new blind set.
 
+**Result: it does not ship.** On the blind set it finds far more than 0.12.0,
+but [three of its six points failed](#the-blind-result-2026-12-22): it is behind
+mcp-memory-service by 11 points on the small store and 14 on the large one. The
+code was in commit f1e6fed and is taken out again.
+
 ## What changed in the reply
 
 ```
@@ -213,3 +218,114 @@ saves (it has no `global` store; the evidence is the development data above),
 stores of 5,000, long memories, other languages, or an agent that words its own
 query. It has one author and leans to British English, and its filler is shorter
 than its memories and nearly always names its owner.
+
+## The blind result, 2026-12-22
+
+`setC.json`, `fillC.jsonl`: both files had the hashes above; the build is the one
+from commit f1e6fed. Three readings of 520 questions, three arms, two stores.
+
+**Small store, 40 memories per project or person** (percent of the questions;
+tokens per reply over the questions of the row):
+
+| questions | arm | right | don't know | wrong | tokens |
+|---|---|---:|---:|---:|---:|
+| answerable (320) | 0.12.0 | 49.4 | 34.9 | 15.7 | 84 |
+| | this build | 84.3 | 12.4 | 3.3 | 264 |
+| | mcp-memory-service | **95.2** | 2.8 | 2.0 | 677 |
+| – in the memory's words (120) | 0.12.0 | 96.7 | 1.4 | 1.9 | 175 |
+| | this build | 93.9 | 3.3 | 2.8 | 228 |
+| | mcp-memory-service | 96.9 | 1.7 | 1.4 | 660 |
+| – reworded (200) | 0.12.0 | 21.0 | 55.0 | 24.0 | 29 |
+| | this build | 78.5 | 17.8 | 3.7 | 285 |
+| | mcp-memory-service | 94.2 | 3.5 | 2.3 | 687 |
+| near miss (80), wrong | 0.12.0 / this build / mcp-m-s | | | 0.8 / 0.8 / 0.8 | |
+| off-topic (50), wrong | the same three | | | 2.7 / 1.3 / 0.0 | |
+| wrong store (70), wrong | the same three | | | 0.0 / 0.0 / 0.5 | |
+
+**Large store, 1,000 unrelated memories more in each:**
+
+| questions | arm | right | don't know | wrong | tokens |
+|---|---|---:|---:|---:|---:|
+| answerable (320) | 0.12.0 | 48.0 | 37.2 | 14.8 | 195 |
+| | this build | 60.5 | 35.0 | 4.5 | 332 |
+| | mcp-memory-service | **74.6** | 18.9 | 6.6 | 616 |
+| – in the memory's words (120) | 0.12.0 | 89.4 | 8.6 | 1.9 | 297 |
+| | this build | 89.4 | 8.6 | 1.9 | 348 |
+| | mcp-memory-service | 89.7 | 6.1 | 4.2 | 600 |
+| – reworded (200) | 0.12.0 | 23.2 | 54.3 | 22.5 | 134 |
+| | this build | 43.2 | 50.8 | 6.0 | 323 |
+| | mcp-memory-service | 65.5 | 26.5 | 8.0 | 625 |
+| near miss (80), wrong | 0.12.0 / this build / mcp-m-s | | | 2.1 / 0.8 / 1.2 | |
+| off-topic (50), wrong | the same three | | | 0.7 / 0.7 / 0.0 | |
+| wrong store (70), wrong | the same three | | | 21.0 / 11.9 / 14.8 | |
+
+**Not in the reply, or in it and not used** (answerable questions, of 320):
+
+| store | arm | in reply | of those right | don't know | wrong | not in reply, wrong |
+|---|---|---:|---:|---:|---:|---:|
+| small | 0.12.0 | 158 | 155.0 (98%) | 1.7 | 1.3 | 49.0 |
+| | this build | 278 | 269.7 (97%) | 6.3 | 2.0 | 8.7 |
+| | mcp-memory-service | 310 | 304.7 (98%) | 4.0 | 1.3 | 5.0 |
+| large | 0.12.0 | 163 | 151.3 (93%) | 10.3 | 1.3 | 46.0 |
+| | this build | 218 | 193.7 (89%) | 22.7 | 1.7 | 12.7 |
+| | mcp-memory-service | 261 | 238.7 (91%) | 16.7 | 5.7 | 15.3 |
+
+**The rule, point by point:**
+
+| | small | large | holds |
+|---|---|---|---|
+| 1. right, against 0.12.0 | +34.9 (95% +29.6 to +40.3), p < 0.001 | +12.5 (+8.5 to +16.7), p < 0.001 | yes |
+| 2. right, against mcp-memory-service | -10.9 (-14.8 to -7.3), p < 0.001 | -14.1 (-18.9 to -9.3), p < 0.001 | **no, in both** |
+| 3. wrong, answerable, against 0.12.0 / mcp-m-s | -12.4 / **+1.4** | -10.3 / -2.1 | **no, small** |
+| – unanswerable, pooled | -0.3 / +0.2 | -3.7 / -1.0 | yes |
+| – by type | at most +1.3 (off-topic) | at most +0.7 (off-topic) | yes |
+| 4. tokens on average (theirs) | 266 (671) | 322 (603) | yes |
+| – replies over 500 where 0.12.0's was not | 7 (most 555) | 14 (most 552) | **no, in both** |
+| 5. time, median and 95th percentile, against 0.12.0 | at most +5.3 and +21 ms | at most +9.4 and +24 ms | yes |
+| 6. hooks and brief; replies that matched | 144 of 144 the same bytes; all start the same | 144 of 144; all start the same | yes |
+
+So: **far ahead of 0.12.0 and behind mcp-memory-service, on both stores.** It
+does not ship. (Time is per store of a project or person: 8 of them, 65
+questions each, the worst one given, on a machine that was also busy with the
+readings. Point 6 is 18 inputs per store, against 4081b48.)
+
+- **The development data flattered it,** in spite of the warning above: 2.8
+  points behind there, 11 to 14 here. Reworded questions make the whole
+  difference; on questions in the memory's own words all three are close.
+- **The reader is not the problem, the search is,** as on the development data,
+  and more so. It uses 97% and 89% of the memories it is given (98% and 91% with
+  the other tool). But the reply lacks the memory for 42 and 102 questions, and
+  theirs for 10 and 59.
+- **Nor is it the shorter reply.** Their replies cut off at the length of ours
+  still hold 285 and 232 (ours 278 and 218). Their first few memories are the
+  better ones: the ordering has to improve, not the format or the budget.
+- Wrong answers: a fifth to a third of 0.12.0's on answerable questions. Nearly all
+  of 0.12.0's come where the reply does not hold the memory.
+- **mcp-memory-service with the key before the text** (large store): the memory
+  is in 264 replies instead of 261. Its answers were not read: the money ran out.
+
+**Labels.** Haiku judged every answer the plain rule did not settle; Sonnet read
+the 249 questions on which Haiku's labels differed or held a wrong answer. On
+those the two agree on 87.8% of the answers (kappa 0.79). The 461 split
+answers were labelled by hand by the agent that ran the study, a model too,
+without arm or store in view: 314 as Sonnet had them, 128 as Haiku, 19 as neither.
+Of 40 agreed ones checked, 38 were confirmed. With either judge alone (Haiku's
+labels where Sonnet read nothing), point 2 fails in both stores just the same
+(-11.4 and -12.3 with Haiku, -10.7 and -15.1 with Sonnet), and so does point 3 in
+the small one (+2.4, +1.9).
+
+**What did not go to plan.** The spending cap ended the run during the second
+judge: Sonnet had read 249 of its 289 questions. Of the other 40, the 25 doubtful
+ones were labelled by hand, every answer (385, of which 351 as Haiku had them); the 15 drawn as a check on Haiku's
+undisputed labels were not read, so there Haiku's labels stand unchecked.
+(`study.py read --offline` was written for that after the run, before any result
+was seen.) No reply or reading is missing. 47 of the 305 owners in the unrelated
+memories were left out by `mix.py`, because their name or a word of it occurs in
+the set.
+
+**What it does not show.** The set has no `global` memories, so it says nothing
+about the change for personal ones. One author, British-leaning English, unrelated
+memories shorter than the set's and nearly always naming their owner; one model as
+reader, one sentence to go on, the question itself as the query.
+
+Cost at list price: $7.46 for this run, about $7.45 for the development runs.

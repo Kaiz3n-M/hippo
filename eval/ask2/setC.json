@@ -1,0 +1,6370 @@
+{
+ "name": "blind set C: five projects and three people, one namespace each",
+ "memories": [
+  {
+   "id": "m1",
+   "text": "Larkwell is a Django 5.1 monolith with htmx on the front. We decided against React because two of the four developers had never used it and the ward screens are mostly tables anyway. The one exception is the drag-and-drop planner, which is about 600 lines of plain JavaScript in planner.js and has no build step.",
+   "namespace": "larkwell",
+   "key": "stack"
+  },
+  {
+   "id": "m2",
+   "text": "Larkwell's production database is Postgres 14 on a single VM looked after by the hospital's IT group.",
+   "namespace": "larkwell",
+   "key": "prod-db"
+  },
+  {
+   "id": "m3",
+   "text": "Run the test suite with `just check`; it starts a throwaway Postgres in Docker and takes about six minutes.",
+   "namespace": "larkwell",
+   "key": "run-tests"
+  },
+  {
+   "id": "m4",
+   "text": "Night shifts are stored under the date on which they start, never the date they end. Payroll depends on it.",
+   "namespace": "larkwell",
+   "key": "night-shift-date"
+  },
+  {
+   "id": "m5",
+   "text": "Bettina Krall at the pilot hospital signs off every change to the rest-period rules.",
+   "namespace": "larkwell"
+  },
+  {
+   "id": "m6",
+   "text": "On 12 February 2026 nurses received up to forty copies of one swap notice, because the Celery retry had no idempotency key. The worker now writes a row to sent_notices before it sends anything and skips whatever is already listed there. Do not remove that table, even though it looks like leftover logging.",
+   "namespace": "larkwell",
+   "key": "incident-duplicate-notices"
+  },
+  {
+   "id": "m7",
+   "text": "Errors go to a self-hosted GlitchTip, project larkwell-web. Sentry's cloud was ruled out because staff data may not leave the building.",
+   "namespace": "larkwell",
+   "key": "error-tracking"
+  },
+  {
+   "id": "m8",
+   "text": "Larkwell deploys go out on Tuesdays and Thursdays before 10:00, by running the Ansible playbook from a laptop.",
+   "namespace": "larkwell",
+   "key": "deploy"
+  },
+  {
+   "id": "m9",
+   "text": "Branches are named after the ticket, for example LW-482-swap-approval, with no feature/ prefix.",
+   "namespace": "larkwell",
+   "key": "branch-names"
+  },
+  {
+   "id": "m10",
+   "text": "The seniority field on a staff record means years in the current grade, not years since qualification. This surprises everyone.",
+   "namespace": "larkwell",
+   "key": "seniority-field"
+  },
+  {
+   "id": "m11",
+   "text": "Nightly database dumps go to the hospital NAS under /backup/larkwell and are kept for 35 days.",
+   "namespace": "larkwell",
+   "key": "backups"
+  },
+  {
+   "id": "m12",
+   "text": "Dario Meinholt is the product owner for Larkwell and decides what goes into each sprint.",
+   "namespace": "larkwell",
+   "key": "product-owner"
+  },
+  {
+   "id": "m13",
+   "text": "Dario moved to another department in May 2026. Yewande Sorrel has been Larkwell's product owner since then.",
+   "namespace": "larkwell"
+  },
+  {
+   "id": "m14",
+   "text": "Login is through the hospital's Keycloak over OIDC; there are no local passwords except the break-glass account.",
+   "namespace": "larkwell",
+   "key": "auth"
+  },
+  {
+   "id": "m15",
+   "text": "The password for the break-glass account is in a sealed envelope in the safe behind the night porter's desk.",
+   "namespace": "larkwell"
+  },
+  {
+   "id": "m16",
+   "text": "In April 2026 Larkwell's production database was upgraded to Postgres 17, with a hot standby in the second server room.",
+   "namespace": "larkwell"
+  },
+  {
+   "id": "m17",
+   "text": "Never hard-delete a shift. Set cancelled_at and a reason instead, since the works council can ask for the history up to two years back.",
+   "namespace": "larkwell",
+   "key": "no-hard-delete"
+  },
+  {
+   "id": "m18",
+   "text": "Legal minimum rest between shifts is 11 hours, but contract type K allows 9. The value lives in contract_rules.yaml, not in the code.",
+   "namespace": "larkwell",
+   "key": "rest-hours"
+  },
+  {
+   "id": "m19",
+   "text": "Staging is at rota-test.larkwell.example and is refilled with anonymised data every Sunday night.",
+   "namespace": "larkwell",
+   "key": "staging"
+  },
+  {
+   "id": "m20",
+   "text": "The auto-fill feature uses the OR-Tools CP-SAT solver with a limit of 90 seconds; past that it returns the best plan found so far.",
+   "namespace": "larkwell"
+  },
+  {
+   "id": "m21",
+   "text": "Since June 2026 every merge to main is released automatically by the GitLab pipeline. The fixed deploy days are gone and nobody runs the playbook by hand any more.",
+   "namespace": "larkwell",
+   "key": "release-flow"
+  },
+  {
+   "id": "m22",
+   "text": "To go back to the previous release run `just rollback`, then tell the ward coordinators in the Teams channel, because browser tabs that are already open keep the newer page until someone reloads them. Migrations are not undone by this, so a release that dropped a column needs a new migration instead.",
+   "namespace": "larkwell",
+   "key": "rollback"
+  },
+  {
+   "id": "m23",
+   "text": "Shift types are shown by letter as well as by colour, because the head nurse in cardiology is colour-blind.",
+   "namespace": "larkwell"
+  },
+  {
+   "id": "m24",
+   "text": "Wilhelmina Strand wrote the PDF export and is the only one who understands its page-break code.",
+   "namespace": "larkwell"
+  },
+  {
+   "id": "m25",
+   "text": "Rosters are printed on A3 landscape and pinned to the ward noticeboards on the 20th of each month.",
+   "namespace": "larkwell"
+  },
+  {
+   "id": "m26",
+   "text": "Text messages are sent through Sendbrook; our plan covers 2,000 SMS per month.",
+   "namespace": "larkwell",
+   "key": "sms"
+  },
+  {
+   "id": "m27",
+   "text": "We looked at a native phone app in January 2026 and dropped the idea: the hospital will not manage staff devices and we have nobody who knows Swift or Kotlin. The site is a PWA instead, which people add to their home screen from the browser menu.",
+   "namespace": "larkwell",
+   "key": "no-native-app"
+  },
+  {
+   "id": "m28",
+   "text": "Everything is stored in UTC and displayed in Europe/Vienna. The daylight-saving weekends in March and October have their own cases in test_clock_change.py.",
+   "namespace": "larkwell",
+   "key": "timezones"
+  },
+  {
+   "id": "m29",
+   "text": "Python dependencies are locked with uv. Update the lock file only in a merge request of its own.",
+   "namespace": "larkwell",
+   "key": "dependency-lock"
+  },
+  {
+   "id": "m30",
+   "text": "The month view took nine seconds for the surgical ward until we prefetched assignments. Keep the assertNumQueries test at 14 so that it cannot creep back. If a change needs more queries than that, talk about it in the merge request before raising the number, since that ward opens the page several hundred times a day.",
+   "namespace": "larkwell"
+  },
+  {
+   "id": "m31",
+   "text": "Larkwell's contract with the hospital runs until 31 December 2027, with an option for two further years.",
+   "namespace": "larkwell",
+   "key": "contract"
+  },
+  {
+   "id": "m32",
+   "text": "`manage.py seed_ward --beds 30` creates an example ward for demos.",
+   "namespace": "larkwell"
+  },
+  {
+   "id": "m33",
+   "text": "Holiday requests must be in by the 5th for the following month; after that the form locks.",
+   "namespace": "larkwell",
+   "key": "holiday-request-deadline"
+  },
+  {
+   "id": "m34",
+   "text": "The works council gets an overtime report every quarter. The CSV uses semicolons because their Excel is set to German.",
+   "namespace": "larkwell"
+  },
+  {
+   "id": "m35",
+   "text": "Reasons for sick leave are encrypted with a key per hospital and shown only to users with the HR role, not to ward managers. A manager only sees the word \"absent\". Somebody asked for an exception in the pilot and the hospital's lawyer refused it in writing, so please do not reopen the subject.",
+   "namespace": "larkwell",
+   "key": "sick-leave-privacy"
+  },
+  {
+   "id": "m36",
+   "text": "Trainees under 18 may not be put on nights; the solver treats this as a hard rule.",
+   "namespace": "larkwell"
+  },
+  {
+   "id": "m37",
+   "text": "Sprint planning is on Mondays at 9:30 in room 2.14.",
+   "namespace": "larkwell"
+  },
+  {
+   "id": "m38",
+   "text": "Template partials live in templates/bits/ and their file names start with an underscore.",
+   "namespace": "larkwell"
+  },
+  {
+   "id": "m39",
+   "text": "The second hospital, St Aldhelm's, starts with Larkwell on 1 March 2027 with six wards.",
+   "namespace": "larkwell",
+   "key": "second-hospital"
+  },
+  {
+   "id": "m40",
+   "text": "Emails from the wards arrive at help@larkwell.example, and whoever has support duty that week answers within one working day.",
+   "namespace": "larkwell"
+  },
+  {
+   "id": "m41",
+   "text": "Tidewrack turns raw readings from 212 ocean buoys into daily public datasets. It is funded by a university grant and run by three people, none of them full time. Most of the work therefore happens in the evenings, and anything that needs a person to press a button at a fixed hour has been a mistake so far.",
+   "namespace": "tidewrack",
+   "key": "overview"
+  },
+  {
+   "id": "m42",
+   "text": "Raw buoy files land in the bucket tw-inbox as gzipped CSV, one file per buoy per hour.",
+   "namespace": "tidewrack",
+   "key": "inbox-bucket"
+  },
+  {
+   "id": "m43",
+   "text": "Tidewrack's jobs are scheduled with Airflow on a small server under Leopold's desk.",
+   "namespace": "tidewrack",
+   "key": "orchestrator"
+  },
+  {
+   "id": "m44",
+   "text": "Published data is Parquet partitioned by year and basin, compressed with zstd. NetCDF is generated on request only.",
+   "namespace": "tidewrack",
+   "key": "output-format"
+  },
+  {
+   "id": "m45",
+   "text": "A wave height above 25 metres is treated as a sensor fault and set to null, with the flag column set to 4.",
+   "namespace": "tidewrack"
+  },
+  {
+   "id": "m46",
+   "text": "In August 2025 we published eleven days of sea temperatures in Fahrenheit, after a vendor firmware update changed the unit without telling anybody. Two research groups had already downloaded them. Since then the ingest step compares every buoy with its own 30-day median and holds back the file if it moves more than 8 degrees.",
+   "namespace": "tidewrack",
+   "key": "bad-batch-august"
+  },
+  {
+   "id": "m47",
+   "text": "The code is under the EUPL and the datasets are CC BY 4.0.",
+   "namespace": "tidewrack",
+   "key": "licence"
+  },
+  {
+   "id": "m48",
+   "text": "Leopold Anquetil owns the calibration tables; do not edit them without him.",
+   "namespace": "tidewrack"
+  },
+  {
+   "id": "m49",
+   "text": "Tidewrack runs on Python 3.11 because the harmonics library has no wheels for anything newer.",
+   "namespace": "tidewrack",
+   "key": "python-version"
+  },
+  {
+   "id": "m50",
+   "text": "We dropped Airflow in January 2026. Jobs are now started by Dagster on the university's virtual machine cluster.",
+   "namespace": "tidewrack"
+  },
+  {
+   "id": "m51",
+   "text": "To process one buoy locally: `tw run --buoy 44013 --day 2026-03-01 --dry`. Without --dry it writes to the public bucket.",
+   "namespace": "tidewrack",
+   "key": "local-run"
+  },
+  {
+   "id": "m52",
+   "text": "The grant ends on 30 September 2027, and the renewal application is due nine months before that.",
+   "namespace": "tidewrack",
+   "key": "grant-end"
+  },
+  {
+   "id": "m53",
+   "text": "Storage budget is 400 euros a month; past 350 an email goes to Philippa Dunmore, who holds the purse strings.",
+   "namespace": "tidewrack",
+   "key": "storage-budget"
+  },
+  {
+   "id": "m54",
+   "text": "The documentation is built with MkDocs and published to docs.tidewrack.example on each tag.",
+   "namespace": "tidewrack",
+   "key": "docs-site"
+  },
+  {
+   "id": "m55",
+   "text": "Buoys 41 to 58 report in local time, not UTC. The offset table is in config/clock_skew.toml.",
+   "namespace": "tidewrack"
+  },
+  {
+   "id": "m56",
+   "text": "Readings are deduplicated on buoy id, sensor id and timestamp rounded to the second; the last one to arrive wins.",
+   "namespace": "tidewrack",
+   "key": "dedupe-key"
+  },
+  {
+   "id": "m57",
+   "text": "Philippa wants a one-page usage summary for the funder in the first week of every quarter: downloads, distinct users, and any paper that cites us. Last time we started on it too late and had to rebuild the numbers from server logs, so the counts are now saved on the last day of each month.",
+   "namespace": "tidewrack"
+  },
+  {
+   "id": "m58",
+   "text": "The public API has a limit of 60 requests a minute per address without a token.",
+   "namespace": "tidewrack",
+   "key": "api"
+  },
+  {
+   "id": "m59",
+   "text": "Never commit sample data larger than 1 MB; put it in the tw-fixtures bucket and fetch it in the test setup.",
+   "namespace": "tidewrack"
+  },
+  {
+   "id": "m60",
+   "text": "The harmonics library finally shipped new wheels, so Tidewrack moved to Python 3.13 on 4 May 2026.",
+   "namespace": "tidewrack"
+  },
+  {
+   "id": "m61",
+   "text": "Gaps shorter than three hours are filled by linear interpolation. Longer gaps stay empty.",
+   "namespace": "tidewrack"
+  },
+  {
+   "id": "m62",
+   "text": "We replaced pandas with Polars for the daily merge; memory use fell from 28 GB to 5 GB. The one place that still uses the old library is the plotting notebook, and nobody minds, because it only ever looks at a single buoy.",
+   "namespace": "tidewrack",
+   "key": "polars"
+  },
+  {
+   "id": "m63",
+   "text": "Marguerite Oyelaran does the maps and the website, Wednesdays and Fridays only.",
+   "namespace": "tidewrack"
+  },
+  {
+   "id": "m64",
+   "text": "The Baltic basin code is BAL, but files from before 2019 use BLT. The reader maps the old code to the new one.",
+   "namespace": "tidewrack"
+  },
+  {
+   "id": "m65",
+   "text": "Dataset versions are dates such as 2026.03.0; the last digit goes up when a day is republished.",
+   "namespace": "tidewrack",
+   "key": "release-tags"
+  },
+  {
+   "id": "m66",
+   "text": "If the ice season flag is on, ignore salinity from buoys north of 60 degrees, because the intake freezes and the numbers drift upward for weeks.",
+   "namespace": "tidewrack",
+   "key": "ice-season"
+  },
+  {
+   "id": "m67",
+   "text": "Each yearly dataset gets a DOI through Zenodo. Leopold has the login for the community page.",
+   "namespace": "tidewrack",
+   "key": "doi"
+  },
+  {
+   "id": "m68",
+   "text": "The talk about Tidewrack at the coastal data workshop in Lisbon is on 17 March 2027. Marguerite is giving it, and the slides must be ready two weeks earlier.",
+   "namespace": "tidewrack"
+  },
+  {
+   "id": "m69",
+   "text": "A full copy of the public bucket is mirrored each weekend to a Norwegian institute in case the university shuts down our account.",
+   "namespace": "tidewrack",
+   "key": "mirror"
+  },
+  {
+   "id": "m70",
+   "text": "The satellite uplink provider, Halvard Telemetry, does maintenance on the first Sunday of the month from 01:00 to 05:00 UTC, so missing files then are normal.",
+   "namespace": "tidewrack"
+  },
+  {
+   "id": "m71",
+   "text": "For problems with buoy hardware write to Casimir at Brinework Instruments. He answers quicker by chat than by email.",
+   "namespace": "tidewrack",
+   "key": "contact-vendor"
+  },
+  {
+   "id": "m72",
+   "text": "Raw files are moved to cold storage after 90 days.",
+   "namespace": "tidewrack",
+   "key": "storage-class"
+  },
+  {
+   "id": "m73",
+   "text": "Changed in July 2026: raw files now go to cold storage after 30 days, since nobody ever reprocessed anything older.",
+   "namespace": "tidewrack"
+  },
+  {
+   "id": "m74",
+   "text": "Unit tests use pytest with hypothesis; the tide functions have property tests that sometimes need a second run.",
+   "namespace": "tidewrack"
+  },
+  {
+   "id": "m75",
+   "text": "Column names are snake_case with the unit at the end, like water_temp_c or wind_speed_ms.",
+   "namespace": "tidewrack",
+   "key": "column-names"
+  },
+  {
+   "id": "m76",
+   "text": "The binary format of the newer buoys is parsed by a small Rust extension in crates/frame. Build it with `maturin develop` before running anything, or the import fails with a confusing error about a missing symbol.",
+   "namespace": "tidewrack",
+   "key": "rust-parser"
+  },
+  {
+   "id": "m77",
+   "text": "A dataset counts as late when it is not public by 07:00 UTC. The status page shows this by itself.",
+   "namespace": "tidewrack"
+  },
+  {
+   "id": "m78",
+   "text": "We agreed not to publish exact positions of the six buoys near the seabird reserve; they are rounded to a tenth of a degree. The reserve's wardens had found boats going there to look at the nests. If somebody writes in for the precise values, point them to the wardens and do not send anything.",
+   "namespace": "tidewrack"
+  },
+  {
+   "id": "m79",
+   "text": "The mailing list for data users has around 340 people, and we write to it only for breaking changes.",
+   "namespace": "tidewrack",
+   "key": "user-list"
+  },
+  {
+   "id": "m80",
+   "text": "Depth is positive downwards everywhere in Tidewrack. The one exception is the map tiles, which want it negative.",
+   "namespace": "tidewrack"
+  },
+  {
+   "id": "m81",
+   "text": "Mossgate is a cosy puzzle game about restoring a flooded garden, made in Godot 4.3 with GDScript; C# was dropped because web export did not support it.",
+   "namespace": "mossgate",
+   "key": "engine"
+  },
+  {
+   "id": "m82",
+   "text": "Mossgate's planned release date on Steam is 14 October 2026.",
+   "namespace": "mossgate",
+   "key": "release-date"
+  },
+  {
+   "id": "m83",
+   "text": "Commit messages start with the area in brackets, like [audio] or [level], and stay under 60 characters.",
+   "namespace": "mossgate",
+   "key": "commit-messages"
+  },
+  {
+   "id": "m84",
+   "text": "Art files are kept in Git LFS; the .aseprite sources sit next to the exported PNGs.",
+   "namespace": "mossgate"
+  },
+  {
+   "id": "m85",
+   "text": "The game renders at 480x270 and is scaled up by whole numbers only. Never add sub-pixel camera movement; it makes the reeds shimmer.",
+   "namespace": "mossgate",
+   "key": "resolution"
+  },
+  {
+   "id": "m86",
+   "text": "Music is by Ottoline Brack, who is paid per finished minute and keeps the right to sell the soundtrack herself.",
+   "namespace": "mossgate",
+   "key": "composer"
+  },
+  {
+   "id": "m87",
+   "text": "Save files are JSON with a version number at the top. Each version bump needs a migration function in save/upgrade.gd and an old save in tests/saves. The upgrade test loads every one of those old files, brings it to the newest version and checks that the garden still has the same plants in the same places.",
+   "namespace": "mossgate",
+   "key": "save-format"
+  },
+  {
+   "id": "m88",
+   "text": "In the March 2026 demo, about 200 players lost their progress because the game wrote the save directly over the old file and crashed halfway on Windows machines with OneDrive. We now write to a temporary file, flush it, then rename it, and keep the last three saves as .bak files. Never go back to writing in place.",
+   "namespace": "mossgate",
+   "key": "save-bug"
+  },
+  {
+   "id": "m89",
+   "text": "Text is translated through Weblate. Volunteers cover French and Polish, and we pay for Japanese.",
+   "namespace": "mossgate"
+  },
+  {
+   "id": "m90",
+   "text": "After the publisher call on 2 July 2026 Mossgate's release moved to 11 February 2027, to stay clear of the autumn crowd.",
+   "namespace": "mossgate"
+  },
+  {
+   "id": "m91",
+   "text": "The publisher is Tall Heron Games. Our contact there is Fenna Rijksma, and they take 25 percent after recouping the advance.",
+   "namespace": "mossgate",
+   "key": "publisher"
+  },
+  {
+   "id": "m92",
+   "text": "There are 64 levels in six chapters, plus a hidden seventh chapter with eight more.",
+   "namespace": "mossgate",
+   "key": "level-count"
+  },
+  {
+   "id": "m93",
+   "text": "Playtests are held on the last Saturday of the month in the back room of the Copper Kettle café.",
+   "namespace": "mossgate"
+  },
+  {
+   "id": "m94",
+   "text": "The frog cannot swim. Players keep asking, but the puzzles in chapter three depend on it.",
+   "namespace": "mossgate"
+  },
+  {
+   "id": "m95",
+   "text": "Make release builds with `./tools/export.sh all`; it needs the Godot export templates in ~/.local/share/godot and prints the size of each build.",
+   "namespace": "mossgate",
+   "key": "export-build"
+  },
+  {
+   "id": "m96",
+   "text": "On the Steam Deck the game must hold 60 frames a second with a 6 watt limit. The waterfall in chapter five is the worst spot. Fewer particles did not help much there. What did help was drawing the foam at half size, which nobody has noticed in a playtest so far.",
+   "namespace": "mossgate",
+   "key": "steam-deck-target"
+  },
+  {
+   "id": "m97",
+   "text": "There is no timer and no fail state anywhere in the game. This is a design pillar and not up for discussion.",
+   "namespace": "mossgate",
+   "key": "difficulty"
+  },
+  {
+   "id": "m98",
+   "text": "The font is Pixel Bramble, licensed for the game and the trailer but not for merchandise.",
+   "namespace": "mossgate"
+  },
+  {
+   "id": "m99",
+   "text": "The planned price is 14.99 euros with a 10 percent launch discount.",
+   "namespace": "mossgate",
+   "key": "price"
+  },
+  {
+   "id": "m100",
+   "text": "Level files are named by chapter and number, for example c3_07.tscn. Numbers may have gaps, so never renumber.",
+   "namespace": "mossgate"
+  },
+  {
+   "id": "m101",
+   "text": "The hint button lights up after a player has been stuck for four minutes, and hints come in three steps: a nudge, the first move, then the whole answer. We tried showing the button from the start, and people pressed it within seconds and then complained that the game was too easy.",
+   "namespace": "mossgate",
+   "key": "hints"
+  },
+  {
+   "id": "m102",
+   "text": "Casper Lindqvist-Amadi draws all the characters. Backgrounds are done by Junia.",
+   "namespace": "mossgate"
+  },
+  {
+   "id": "m103",
+   "text": "Undo is unlimited. The history keeps only the moves and replays them, since storing whole states took too much memory on the Switch.",
+   "namespace": "mossgate"
+  },
+  {
+   "id": "m104",
+   "text": "The Switch port is being done by an outside studio, Pebble & Pine, starting in April 2027.",
+   "namespace": "mossgate",
+   "key": "switch-port"
+  },
+  {
+   "id": "m105",
+   "text": "Analytics are off by default and ask first. We only count level starts, level ends and hint use.",
+   "namespace": "mossgate",
+   "key": "analytics"
+  },
+  {
+   "id": "m106",
+   "text": "Water is simulated on a grid at 10 steps per second, separate from the drawing, so that puzzles give the same result on every machine.",
+   "namespace": "mossgate"
+  },
+  {
+   "id": "m107",
+   "text": "The second trailer is due on 20 November 2026 and has to end with the wishlist link.",
+   "namespace": "mossgate",
+   "key": "trailer"
+  },
+  {
+   "id": "m108",
+   "text": "New price decided with Fenna in September 2026: 17.99 euros, still with 10 percent off in launch week.",
+   "namespace": "mossgate"
+  },
+  {
+   "id": "m109",
+   "text": "The Discord has a rule that nobody on the team posts level solutions, not even in spoiler tags.",
+   "namespace": "mossgate"
+  },
+  {
+   "id": "m110",
+   "text": "Every water colour also has its own ripple pattern, and all sounds that carry information have a caption. Two playtesters who cannot hear well check the captions before each milestone.",
+   "namespace": "mossgate",
+   "key": "accessibility"
+  },
+  {
+   "id": "m111",
+   "text": "The red kettle in the greenhouse is a nod to the café that hosts us. Leave it in.",
+   "namespace": "mossgate"
+  },
+  {
+   "id": "m112",
+   "text": "Controller glyphs come from a shared atlas in ui/glyphs. Add new buttons there, not in the scene.",
+   "namespace": "mossgate"
+  },
+  {
+   "id": "m113",
+   "text": "Money for the project runs out at the end of May 2027 if sales bring in nothing.",
+   "namespace": "mossgate",
+   "key": "budget"
+  },
+  {
+   "id": "m114",
+   "text": "Autotests: `godot --headless -s tests/solve_all.gd` plays every level with its stored solution and fails if one can no longer be finished.",
+   "namespace": "mossgate"
+  },
+  {
+   "id": "m115",
+   "text": "Junia is away on parental leave from January to March 2027.",
+   "namespace": "mossgate"
+  },
+  {
+   "id": "m116",
+   "text": "Voice acting was tried in one scene and cut. Everyone found that the characters were more charming when they only hummed.",
+   "namespace": "mossgate"
+  },
+  {
+   "id": "m117",
+   "text": "Physics layers: 1 is ground, 2 is water, 3 is anything the player can carry.",
+   "namespace": "mossgate",
+   "key": "physics-layers"
+  },
+  {
+   "id": "m118",
+   "text": "We have a booth at the Malmö indie fair on 5 and 6 December 2026, table 18, and need to bring our own screens. Casper and one other person stand at the booth, and the demo has to restart by itself after two minutes without input, because visitors walk away in the middle.",
+   "namespace": "mossgate",
+   "key": "festival"
+  },
+  {
+   "id": "m119",
+   "text": "Tasks live in a Trello board called Garden Gate.",
+   "namespace": "mossgate",
+   "key": "task-board"
+  },
+  {
+   "id": "m120",
+   "text": "We left Trello in August 2026; all tasks are now in Codeberg issues, next to the code.",
+   "namespace": "mossgate"
+  },
+  {
+   "id": "m121",
+   "text": "Pennant issues invoices and collects payments for about 900 small theatres and music venues. The backend is Go, split into four services: ledger, billing, notifier and gateway.",
+   "namespace": "pennant",
+   "key": "overview"
+  },
+  {
+   "id": "m122",
+   "text": "Amounts are always integers in the smallest currency unit, with the currency code beside them. Floats are forbidden, and a linter rule rejects float64 in the ledger package.",
+   "namespace": "pennant",
+   "key": "money-type"
+  },
+  {
+   "id": "m123",
+   "text": "Pennant's services talk to each other over RabbitMQ.",
+   "namespace": "pennant",
+   "key": "message-bus"
+  },
+  {
+   "id": "m124",
+   "text": "Feature flags are kept in Unleash. A flag that has been on for everyone for 30 days must be deleted, code path included.",
+   "namespace": "pennant"
+  },
+  {
+   "id": "m125",
+   "text": "Secrets live in HashiCorp Vault under kv/pennant, one folder per service. Nothing secret goes into Helm values.",
+   "namespace": "pennant",
+   "key": "secrets"
+  },
+  {
+   "id": "m126",
+   "text": "On 3 November 2025, 412 customers were charged twice. The card processor timed out after 30 seconds, our gateway tried again, and both attempts went through. Every charge now carries an idempotency key made of invoice number and attempt day, and a job at 04:00 compares our ledger with the processor's settlement file and pages someone if the totals differ.",
+   "namespace": "pennant",
+   "key": "double-charge"
+  },
+  {
+   "id": "m127",
+   "text": "On-call changes hands on Wednesdays at noon. The person leaving writes three lines in the handover document.",
+   "namespace": "pennant",
+   "key": "on-call-handover"
+  },
+  {
+   "id": "m128",
+   "text": "Card payments go through Marlin Pay; SEPA direct debits go through the house bank, Kessel & Roth.",
+   "namespace": "pennant",
+   "key": "card-processor"
+  },
+  {
+   "id": "m129",
+   "text": "Invoice numbers must have no gaps, by German tax law. Take the number inside the same transaction that stores the invoice. This also means that a failed attempt must roll back completely. We once used a database sequence for it, which left holes, and the tax adviser made us explain each of them in a letter.",
+   "namespace": "pennant",
+   "key": "invoice-numbering"
+  },
+  {
+   "id": "m130",
+   "text": "Pennant's production deploys are done with Argo CD: change the image tag in the pennant-deploy repository and get one approval.",
+   "namespace": "pennant",
+   "key": "deploy-prod"
+  },
+  {
+   "id": "m131",
+   "text": "We finished the move from RabbitMQ to NATS JetStream on 19 June 2026. The old broker is switched off.",
+   "namespace": "pennant"
+  },
+  {
+   "id": "m132",
+   "text": "Refunds above 1,000 euros need a second person to approve them in the admin tool.",
+   "namespace": "pennant",
+   "key": "refund-approval"
+  },
+  {
+   "id": "m133",
+   "text": "Pennant's security lead is Roswitha Imboden; vulnerabilities go to her before anyone opens a public ticket.",
+   "namespace": "pennant",
+   "key": "security-lead"
+  },
+  {
+   "id": "m134",
+   "text": "The yearly penetration test is booked for the week of 8 March 2027 with Greywicket Security.",
+   "namespace": "pennant",
+   "key": "pentest"
+  },
+  {
+   "id": "m135",
+   "text": "Migrations run with goose, and they must be backwards compatible for one release because old and new pods run side by side for a few minutes. To rename a column, add the new one, write to both, move the readers, and drop the old one a release later. It is slow, but it has saved us from downtime more than once.",
+   "namespace": "pennant"
+  },
+  {
+   "id": "m136",
+   "text": "Pennant runs on a managed Kubernetes cluster in Frankfurt with nine nodes.",
+   "namespace": "pennant",
+   "key": "cluster"
+  },
+  {
+   "id": "m137",
+   "text": "Overdue reminders are sent 7, 21 and 35 days after the due date. After the third, the case goes to a human.",
+   "namespace": "pennant"
+  },
+  {
+   "id": "m138",
+   "text": "Venue customers in Switzerland get QR-bill payment slips; the reference is 27 digits with a check digit at the end.",
+   "namespace": "pennant"
+  },
+  {
+   "id": "m139",
+   "text": "The API version is a date in the Pennant-Version header. We support each version for 18 months.",
+   "namespace": "pennant",
+   "key": "api-versioning"
+  },
+  {
+   "id": "m140",
+   "text": "Roswitha left in August 2026. Security reports now go to Emeka Thorsen, who took over as lead.",
+   "namespace": "pennant"
+  },
+  {
+   "id": "m141",
+   "text": "Traces go to Grafana Tempo with 10 percent sampling, but every request that touches the ledger is kept.",
+   "namespace": "pennant"
+  },
+  {
+   "id": "m142",
+   "text": "VAT rates come from a table with valid_from and valid_to dates. Never change an existing row; add a new one instead.",
+   "namespace": "pennant",
+   "key": "tax-rates"
+  },
+  {
+   "id": "m143",
+   "text": "Customer data has to stay in the EU, so the support chat tool was replaced by one hosted in Finland.",
+   "namespace": "pennant"
+  },
+  {
+   "id": "m144",
+   "text": "`make up` starts everything locally with Tilt; the first start takes around ten minutes because it loads a fake ledger with a million entries.",
+   "namespace": "pennant",
+   "key": "local-dev"
+  },
+  {
+   "id": "m145",
+   "text": "The finance team closes the books on the fourth working day. Do not touch the ledger service in the first four working days of a month. A deploy in March 2025 during the closing changed how partial payments were matched, and they had to start over from the beginning.",
+   "namespace": "pennant"
+  },
+  {
+   "id": "m146",
+   "text": "The target is that 99.9 percent of invoices are sent within five minutes after they have been approved.",
+   "namespace": "pennant",
+   "key": "slo"
+  },
+  {
+   "id": "m147",
+   "text": "Logs must never contain an IBAN. The logger masks everything that looks like one, but structured fields bypass it, so be careful there.",
+   "namespace": "pennant",
+   "key": "no-iban-in-logs"
+  },
+  {
+   "id": "m148",
+   "text": "Lucinda Farrow-Beck leads the product side and wants release notes written for box-office staff, without technical words.",
+   "namespace": "pennant"
+  },
+  {
+   "id": "m149",
+   "text": "Invoices are turned into PDFs by a headless Chromium pool, which must not grow past six instances or the nodes run out of memory.",
+   "namespace": "pennant",
+   "key": "pdf-render"
+  },
+  {
+   "id": "m150",
+   "text": "We grew the cluster from nine to fourteen nodes in October 2026, ahead of the Christmas season.",
+   "namespace": "pennant"
+  },
+  {
+   "id": "m151",
+   "text": "The largest customer, Orpheum Group, gets a monthly combined invoice for its 38 venues instead of one each.",
+   "namespace": "pennant"
+  },
+  {
+   "id": "m152",
+   "text": "Two reviews are needed for changes in the ledger, and one everywhere else.",
+   "namespace": "pennant",
+   "key": "code-owners"
+  },
+  {
+   "id": "m153",
+   "text": "Webhooks to customers are retried for three days with growing pauses, then switched off with an email to the owner of the account. The payload is signed, and the signature covers the timestamp, so a customer who replays an old message for testing will see it rejected after five minutes. Support gets asked about that a lot.",
+   "namespace": "pennant"
+  },
+  {
+   "id": "m154",
+   "text": "Rounding is half-even per line and never on the total. An auditor asked about it in 2025; the explanation is in docs/rounding.md.",
+   "namespace": "pennant",
+   "key": "rounding"
+  },
+  {
+   "id": "m155",
+   "text": "We considered event sourcing for the ledger and said no: the auditors wanted plain double-entry tables they can query with SQL, and nobody on the team had run such a system before. The decision is recorded in ADR 11.",
+   "namespace": "pennant",
+   "key": "no-event-sourcing"
+  },
+  {
+   "id": "m156",
+   "text": "The integration tests talk to Marlin Pay's sandbox, which is wiped every Monday at 06:00, so test cards must be created again afterwards.",
+   "namespace": "pennant"
+  },
+  {
+   "id": "m157",
+   "text": "Invoices have to be kept for ten years. After two years they move to object storage with a write-once lock.",
+   "namespace": "pennant",
+   "key": "archive"
+  },
+  {
+   "id": "m158",
+   "text": "The company hackathon is on 21 and 22 January 2027. No deploys on those days.",
+   "namespace": "pennant"
+  },
+  {
+   "id": "m159",
+   "text": "Error messages for customers live in messages/*.toml and are checked by Lucinda before release.",
+   "namespace": "pennant"
+  },
+  {
+   "id": "m160",
+   "text": "Go code is formatted with gofumpt, and golangci-lint must pass before a merge.",
+   "namespace": "pennant"
+  },
+  {
+   "id": "m161",
+   "text": "Spokewise is the lock controller and fleet backend for a shared e-bike scheme with about 1,300 bikes in three cities: Ghent, Rouen and Aarhus.",
+   "namespace": "spokewise",
+   "key": "overview"
+  },
+  {
+   "id": "m162",
+   "text": "The lock board uses an nRF52840 with Zephyr RTOS, and the application is written in C++17 without exceptions.",
+   "namespace": "spokewise",
+   "key": "mcu"
+  },
+  {
+   "id": "m163",
+   "text": "The low-battery warning on a Spokewise lock is triggered at 15 percent.",
+   "namespace": "spokewise",
+   "key": "battery-alarm"
+  },
+  {
+   "id": "m164",
+   "text": "Locks report over MQTT to a Mosquitto broker. Topic names are spoke/<city>/<bike id>/state.",
+   "namespace": "spokewise",
+   "key": "mqtt-topics"
+  },
+  {
+   "id": "m165",
+   "text": "Firmware images are signed with a key on a YubiKey in Hedvika's drawer; the second one is in the bank safe. If both are lost, no lock can ever be updated again.",
+   "namespace": "spokewise",
+   "key": "firmware-signing"
+  },
+  {
+   "id": "m166",
+   "text": "On 9 January 2026 an over-the-air update bricked 74 locks in Aarhus. It was minus 11 degrees, the battery voltage dropped while the flash was being written, and the bootloader had no way back. Updates now need a charge above 40 percent and a temperature above zero, and the previous image stays in the second slot until the new one has started three times.",
+   "namespace": "spokewise",
+   "key": "ota-disaster"
+  },
+  {
+   "id": "m167",
+   "text": "CI runs on Buildkite with our own runner in the workshop, since the hardware tests need a real lock on the bench.",
+   "namespace": "spokewise",
+   "key": "ci"
+  },
+  {
+   "id": "m168",
+   "text": "Bench lock number 3 has a broken motor. Skip it, or the tests hang for ten minutes.",
+   "namespace": "spokewise"
+  },
+  {
+   "id": "m169",
+   "text": "A ride ends when the lock has been shut for 20 seconds and the bike is inside a parking zone.",
+   "namespace": "spokewise"
+  },
+  {
+   "id": "m170",
+   "text": "The Spokewise stand-up is every day at 9:15 on Jitsi.",
+   "namespace": "spokewise",
+   "key": "standup-time"
+  },
+  {
+   "id": "m171",
+   "text": "To flash a board: `west flash --runner jlink`, with the switch on the adapter set to 3.3 volts. At 5 volts the radio chip dies, which has happened twice.",
+   "namespace": "spokewise",
+   "key": "flash-command"
+  },
+  {
+   "id": "m172",
+   "text": "Mechanics in Rouen speak little English, so messages in the workshop app must exist in French.",
+   "namespace": "spokewise"
+  },
+  {
+   "id": "m173",
+   "text": "The low-battery threshold was raised to 22 percent in November 2026, because bikes were dying before the van could reach them.",
+   "namespace": "spokewise"
+  },
+  {
+   "id": "m174",
+   "text": "The fleet backend is Elixir with Phoenix, storing positions in PostGIS.",
+   "namespace": "spokewise",
+   "key": "backend"
+  },
+  {
+   "id": "m175",
+   "text": "Ride tracks are deleted after 60 days, following the agreement with the Belgian data protection authority. Totals per street stay.",
+   "namespace": "spokewise",
+   "key": "data-retention"
+  },
+  {
+   "id": "m176",
+   "text": "Baptiste Quennell runs the workshop in Rouen and decides which bikes are taken off the street.",
+   "namespace": "spokewise"
+  },
+  {
+   "id": "m177",
+   "text": "The speaker beeps at 2.7 kHz since that is where the small buzzer is loudest.",
+   "namespace": "spokewise"
+  },
+  {
+   "id": "m178",
+   "text": "SIM cards come from Oxbow Mobile, 1.10 euros per bike and month, and the contract is per city.",
+   "namespace": "spokewise",
+   "key": "sim-cards"
+  },
+  {
+   "id": "m179",
+   "text": "GPS is only switched on while the bike is moving, plus one fix every six hours at rest. Continuous tracking emptied the pack in two days. If a bike goes quiet for longer than a day, the backend marks it as missing and puts it on the list for the van in that city.",
+   "namespace": "spokewise",
+   "key": "gps-schedule"
+  },
+  {
+   "id": "m180",
+   "text": "If the accelerometer sees movement for more than 12 seconds while locked, the lock sounds the alarm and reports its position every 30 seconds for one hour.",
+   "namespace": "spokewise",
+   "key": "theft-mode"
+  },
+  {
+   "id": "m181",
+   "text": "From September 2026 the daily stand-up is at 11:00, so that Priyamvada can join from her new time zone.",
+   "namespace": "spokewise"
+  },
+  {
+   "id": "m182",
+   "text": "Tartu is planned as the fourth city, opening in April 2027 with 200 bikes, if the council votes for it on 26 January. The locks there need a different SIM plan and signs in Estonian, and the first 50 bikes should arrive a month early, so that the local team can practise.",
+   "namespace": "spokewise",
+   "key": "new-city"
+  },
+  {
+   "id": "m183",
+   "text": "C++ code follows the config in .clang-format; member variables end with an underscore.",
+   "namespace": "spokewise"
+  },
+  {
+   "id": "m184",
+   "text": "No dynamic memory after start-up. Every buffer is allocated statically, and the linker script fails the build if the heap is used.",
+   "namespace": "spokewise",
+   "key": "no-heap"
+  },
+  {
+   "id": "m185",
+   "text": "Hedvika Lomax is responsible for hardware, and orders for circuit boards go through her.",
+   "namespace": "spokewise",
+   "key": "hedvika-role"
+  },
+  {
+   "id": "m186",
+   "text": "New circuit boards take seven weeks from the factory in Brno. Order before the stock falls under 100.",
+   "namespace": "spokewise"
+  },
+  {
+   "id": "m187",
+   "text": "The winter tyre change happens in the second week of November for Aarhus only.",
+   "namespace": "spokewise"
+  },
+  {
+   "id": "m188",
+   "text": "The rider app's maps come from OpenStreetMap data on our own tile server, because the commercial offer would have cost 30,000 euros a year.",
+   "namespace": "spokewise",
+   "key": "map-tiles"
+  },
+  {
+   "id": "m189",
+   "text": "Bluetooth pairing uses a one-time code from the backend that is valid for 45 seconds.",
+   "namespace": "spokewise"
+  },
+  {
+   "id": "m190",
+   "text": "If the broker is unreachable, a lock keeps the last 500 events and sends them in order later, so the backend must accept old timestamps.",
+   "namespace": "spokewise"
+  },
+  {
+   "id": "m191",
+   "text": "A ride costs 1 euro to unlock plus 18 cents a minute.",
+   "namespace": "spokewise",
+   "key": "pricing"
+  },
+  {
+   "id": "m192",
+   "text": "Fault codes: E1 is a jammed bolt, E2 is a lost sensor, E3 is water inside the case, and E4 is a failed signature check.",
+   "namespace": "spokewise",
+   "key": "fault-codes"
+  },
+  {
+   "id": "m193",
+   "text": "We tried cutting the case from aluminium, but it blocked the antenna. It is glass-filled nylon now. Tests in the climate chamber showed no cracks down to minus 25 degrees, but the lid screws must not be tightened beyond 0.6 newton metres, or the thread strips.",
+   "namespace": "spokewise"
+  },
+  {
+   "id": "m194",
+   "text": "The fleet is insured with Fjordmark Assurance; damages above 500 euros must be reported within five days.",
+   "namespace": "spokewise",
+   "key": "insurance"
+  },
+  {
+   "id": "m195",
+   "text": "Prices changed on 1 October 2026: unlocking is free and a minute costs 23 cents.",
+   "namespace": "spokewise"
+  },
+  {
+   "id": "m196",
+   "text": "The workshop Wi-Fi blocks MQTT. Use the phone hotspot when testing a lock there. We have asked the landlord twice to open the port, without any answer, and running a second router was forbidden by the building's insurance rules.",
+   "namespace": "spokewise"
+  },
+  {
+   "id": "m197",
+   "text": "`mix fleet.sim --bikes 200` simulates bikes against the local backend, including random loss of signal.",
+   "namespace": "spokewise",
+   "key": "simulator"
+  },
+  {
+   "id": "m198",
+   "text": "Priyamvada Castellane maintains the backend alone at the moment, so ask her before changing the event schema.",
+   "namespace": "spokewise"
+  },
+  {
+   "id": "m199",
+   "text": "Kickstand sensors were dropped from revision D of the board, as they broke within a month on cobbled streets.",
+   "namespace": "spokewise"
+  },
+  {
+   "id": "m200",
+   "text": "Support staff can open any lock remotely from the admin page, but each opening is recorded with their name and a reason.",
+   "namespace": "spokewise"
+  },
+  {
+   "id": "m201",
+   "text": "Ines Valcourt is a restoration architect, 43, living in Ghent with her husband Joost and two children, Lotte (12) and Emiel (8).",
+   "namespace": "ines",
+   "key": "about"
+  },
+  {
+   "id": "m202",
+   "text": "Ines's father has Parkinson's disease, diagnosed in the spring of 2024. His hands shake worst before lunch, and he hates it when people help him with his coat. He still does the crossword each day and beats everyone at rummy, and he would rather talk about that than about the illness.",
+   "namespace": "ines",
+   "key": "dad-health"
+  },
+  {
+   "id": "m203",
+   "text": "Ines is allergic to penicillin; she had a rash all over at nineteen and ended up in hospital.",
+   "namespace": "ines",
+   "key": "penicillin-allergy"
+  },
+  {
+   "id": "m204",
+   "text": "Ines drives a grey Skoda Octavia estate from 2017.",
+   "namespace": "ines",
+   "key": "car"
+  },
+  {
+   "id": "m205",
+   "text": "Emiel has a nut allergy. The EpiPen is in the front pocket of his school bag, and a spare one is in the kitchen drawer beside the oven.",
+   "namespace": "ines",
+   "key": "emiel-nut-allergy"
+  },
+  {
+   "id": "m206",
+   "text": "Lotte plays the cello, with lessons on Thursdays at 17:15 at the academy.",
+   "namespace": "ines"
+  },
+  {
+   "id": "m207",
+   "text": "Ines's sister Maud lives in Montreal and is best reached after 15:00 Belgian time.",
+   "namespace": "ines"
+  },
+  {
+   "id": "m208",
+   "text": "The family has rented a house near Collioure from 10 to 24 July 2027. The deposit of 600 euros is paid, and the rest is due on 1 June.",
+   "namespace": "ines",
+   "key": "holiday-2027"
+  },
+  {
+   "id": "m209",
+   "text": "Ines cannot stand coriander.",
+   "namespace": "ines"
+  },
+  {
+   "id": "m210",
+   "text": "Joost works nights at the port every third week, so on those weeks Ines keeps breakfast quiet and takes the children to school herself.",
+   "namespace": "ines"
+  },
+  {
+   "id": "m211",
+   "text": "When drafting letters for Ines, be brief and formal, and sign with \"Met vriendelijke groet\". She does not want exclamation marks.",
+   "namespace": "ines",
+   "key": "writing-style"
+  },
+  {
+   "id": "m212",
+   "text": "Ines's family doctor is Dr Hanneke Vos in the Brugstraat.",
+   "namespace": "ines",
+   "key": "gp"
+  },
+  {
+   "id": "m213",
+   "text": "Her mother died in 2016. The family visits the grave in Lier each year on 2 November and then eats waffles, because that was what she would have wanted.",
+   "namespace": "ines"
+  },
+  {
+   "id": "m214",
+   "text": "The boiler was serviced in September 2026 by a man called Rik, who said the expansion vessel will need replacing within two years.",
+   "namespace": "ines"
+  },
+  {
+   "id": "m215",
+   "text": "Ines sold the Skoda in June 2026 and now has a Kia EV3, white, which she charges at home overnight.",
+   "namespace": "ines"
+  },
+  {
+   "id": "m216",
+   "text": "Ines gets migraines, usually after red wine or two short nights in a row. Sumatriptan works if she takes it within the first half hour.",
+   "namespace": "ines",
+   "key": "migraine"
+  },
+  {
+   "id": "m217",
+   "text": "The main work project now is the old linen mill in Kortrijk. The city wants the facade kept and the inside turned into 31 flats. The biggest worry is the cast-iron columns on the ground floor, which have rusted from the inside. The structural engineer wants to test six of them before the budget goes to the council.",
+   "namespace": "ines"
+  },
+  {
+   "id": "m218",
+   "text": "She works from home on Mondays and Fridays.",
+   "namespace": "ines"
+  },
+  {
+   "id": "m219",
+   "text": "Joost's birthday is 6 December, and he always says he wants nothing. Last year the wool blanket was a success.",
+   "namespace": "ines",
+   "key": "birthday-joost"
+  },
+  {
+   "id": "m220",
+   "text": "Ines is learning Portuguese with a tutor on Tuesday evenings, because she wants to surprise her sister-in-law Graça.",
+   "namespace": "ines"
+  },
+  {
+   "id": "m221",
+   "text": "Ines's father lives alone in his flat in Mechelen, and a nurse comes twice a week.",
+   "namespace": "ines",
+   "key": "father-home"
+  },
+  {
+   "id": "m222",
+   "text": "The spare house key is with Mrs Claes at number 14.",
+   "namespace": "ines",
+   "key": "spare-key"
+  },
+  {
+   "id": "m223",
+   "text": "Emiel is afraid of dogs since one knocked him over in the park when he was four.",
+   "namespace": "ines"
+  },
+  {
+   "id": "m224",
+   "text": "Ines's passport runs out on 3 March 2028.",
+   "namespace": "ines",
+   "key": "passport"
+  },
+  {
+   "id": "m225",
+   "text": "Ines reads detective novels, preferably old ones, and gave up on audiobooks because she falls asleep.",
+   "namespace": "ines"
+  },
+  {
+   "id": "m226",
+   "text": "In October 2026 Ines's father moved into the care home Ter Linde, room 208. Visiting is possible from 14:00 to 19:00.",
+   "namespace": "ines"
+  },
+  {
+   "id": "m227",
+   "text": "The bike shed code is written on the back of the calendar in the hall.",
+   "namespace": "ines"
+  },
+  {
+   "id": "m228",
+   "text": "Ines runs on Saturday mornings along the Leie with her friend Saskia, normally eight kilometres.",
+   "namespace": "ines"
+  },
+  {
+   "id": "m229",
+   "text": "The mortgage is with Argent Bank at 1.85 percent, fixed until 2034.",
+   "namespace": "ines"
+  },
+  {
+   "id": "m230",
+   "text": "Emiel's teacher this year is Juf Katrien. She asks parents to write in the school app and not to phone.",
+   "namespace": "ines",
+   "key": "school-emiel"
+  },
+  {
+   "id": "m231",
+   "text": "Dr Vos retired at the end of 2025. The family is now registered with Dr Idris Lemmens at the health centre by the station.",
+   "namespace": "ines"
+  },
+  {
+   "id": "m232",
+   "text": "Ines does not eat meat on weekdays, but makes her father's rabbit stew at Easter.",
+   "namespace": "ines"
+  },
+  {
+   "id": "m233",
+   "text": "Lotte got braces in August 2026 and has a check with the orthodontist every six weeks.",
+   "namespace": "ines"
+  },
+  {
+   "id": "m234",
+   "text": "The cat, Pixie, is fourteen and gets half a thyroid tablet in her food morning and evening.",
+   "namespace": "ines"
+  },
+  {
+   "id": "m235",
+   "text": "For drawings Ines uses ArchiCAD, and for site notes a paper notebook. She has no wish to move the notes to an app.",
+   "namespace": "ines",
+   "key": "tools"
+  },
+  {
+   "id": "m236",
+   "text": "Ines promised to give the speech at Saskia's wedding on 22 May 2027 in Bruges.",
+   "namespace": "ines",
+   "key": "saskia-wedding-speech"
+  },
+  {
+   "id": "m237",
+   "text": "Ines wears size 39 shoes and always buys the same black ankle boots.",
+   "namespace": "ines"
+  },
+  {
+   "id": "m238",
+   "text": "The back roof leaks near the chimney when the wind comes from the west. The roofer quoted 2,300 euros, and Ines is waiting for a second quote. Until then there is a bucket in the attic that has to be emptied after storms, and the boxes with the children's old clothes have been moved to the other side.",
+   "namespace": "ines"
+  },
+  {
+   "id": "m239",
+   "text": "Ines sits on the board of the neighbourhood garden, as treasurer, until the end of 2027.",
+   "namespace": "ines"
+  },
+  {
+   "id": "m240",
+   "text": "Ines prefers the train to flying, and has said no to a conference in Oslo for that reason.",
+   "namespace": "ines"
+  },
+  {
+   "id": "m241",
+   "text": "Tobiah Renner, 34, is a freelance backend developer in Leeds. He lives with his partner Callum and works mostly for two clients, a parcel company and a museum.",
+   "namespace": "tobiah",
+   "key": "about"
+  },
+  {
+   "id": "m242",
+   "text": "Tobiah has type 1 diabetes and wears an Omnipod pump. When he is below 4.0 he gets short-tempered and does not notice it, so remind him to check before a long debugging session. Callum has the glucagon kit in his work bag, and there is another in the fridge door. He does not want jokes about sugar.",
+   "namespace": "tobiah",
+   "key": "diabetes"
+  },
+  {
+   "id": "m243",
+   "text": "Tobiah's editor is Neovim, with a config he keeps in a private repository.",
+   "namespace": "tobiah",
+   "key": "editor"
+  },
+  {
+   "id": "m244",
+   "text": "Tobiah wants answers without an introduction: the command or the code first, then at most two sentences of explanation.",
+   "namespace": "tobiah",
+   "key": "answer-style"
+  },
+  {
+   "id": "m245",
+   "text": "His mum Rosalind had a hip replacement in March 2026 and still uses a stick outdoors.",
+   "namespace": "tobiah"
+  },
+  {
+   "id": "m246",
+   "text": "Tobiah's day rate is 480 pounds.",
+   "namespace": "tobiah",
+   "key": "rate"
+  },
+  {
+   "id": "m247",
+   "text": "Tobiah does not drink alcohol. He stopped in 2021 and prefers not to be asked why.",
+   "namespace": "tobiah"
+  },
+  {
+   "id": "m248",
+   "text": "Tobiah is training for the Edinburgh marathon on 30 May 2027 and wants to finish under 3:45. He runs on Tuesdays, Thursdays and Sundays, and the long run is always the Sunday one.",
+   "namespace": "tobiah",
+   "key": "marathon"
+  },
+  {
+   "id": "m249",
+   "text": "Callum is a paediatric nurse and works twelve-hour shifts, so plans for a weekend need three weeks' notice.",
+   "namespace": "tobiah"
+  },
+  {
+   "id": "m250",
+   "text": "From January 2027 Tobiah charges new and old clients 560 pounds a day.",
+   "namespace": "tobiah"
+  },
+  {
+   "id": "m251",
+   "text": "The tax return is done by his accountant, Mrs Adebayo-Finch, who wants all receipts by 15 November.",
+   "namespace": "tobiah",
+   "key": "accountant"
+  },
+  {
+   "id": "m252",
+   "text": "Tobiah prefers Rust for command-line tools and Python for anything thrown away within a week.",
+   "namespace": "tobiah"
+  },
+  {
+   "id": "m253",
+   "text": "The museum client insists on fixed-price work and pays 45 days after the invoice; the parcel company pays within 14.",
+   "namespace": "tobiah",
+   "key": "museum-client"
+  },
+  {
+   "id": "m254",
+   "text": "Tobiah's brother Gideon is getting divorced, and his two girls stay with Tobiah every second weekend. Do not schedule work then. They sleep in the study, so the desk has to be cleared on the Friday, and they like pancakes with far too much lemon on the Saturday morning.",
+   "namespace": "tobiah"
+  },
+  {
+   "id": "m255",
+   "text": "He is vegetarian, but eats fish when he visits his mum.",
+   "namespace": "tobiah"
+  },
+  {
+   "id": "m256",
+   "text": "Tobiah and Callum rent a flat on Otley Road; the lease runs until 31 August 2027.",
+   "namespace": "tobiah",
+   "key": "flat"
+  },
+  {
+   "id": "m257",
+   "text": "Tobiah switched to Helix in the summer of 2026 and has not looked back; suggest Helix key bindings only.",
+   "namespace": "tobiah"
+  },
+  {
+   "id": "m258",
+   "text": "His bike was stolen outside the library in May 2026. The insurer paid 700 pounds and he has not bought another one.",
+   "namespace": "tobiah"
+  },
+  {
+   "id": "m259",
+   "text": "He is afraid of flying. For trips to the continent he takes the train through the tunnel, and a doctor gives him two tablets if a flight cannot be avoided.",
+   "namespace": "tobiah"
+  },
+  {
+   "id": "m260",
+   "text": "Tobiah rebases and never merges, writes commit subjects in the imperative, and wants to push himself: never push for him. He once had a tool force-push over a colleague's afternoon of work and had to apologise to the whole team, so this one is not negotiable.",
+   "namespace": "tobiah",
+   "key": "git-habits"
+  },
+  {
+   "id": "m261",
+   "text": "Dentist: a crown on the lower left is planned for 12 January 2027 at 8:40.",
+   "namespace": "tobiah",
+   "key": "dentist"
+  },
+  {
+   "id": "m262",
+   "text": "Tobiah types on a split Kinesis keyboard because of an old wrist injury, and dislikes any shortcut that needs three keys on the left hand.",
+   "namespace": "tobiah",
+   "key": "keyboard"
+  },
+  {
+   "id": "m263",
+   "text": "He plays bass in a covers band called The Unpaid Interns. They rehearse on Wednesdays in the cellar of a carpet shop.",
+   "namespace": "tobiah"
+  },
+  {
+   "id": "m264",
+   "text": "Tobiah's laptop is a Framework 13 with Fedora.",
+   "namespace": "tobiah"
+  },
+  {
+   "id": "m265",
+   "text": "Callum's parents live in Stornoway, and Christmas 2026 will be spent there. The ferry is booked for 22 December.",
+   "namespace": "tobiah"
+  },
+  {
+   "id": "m266",
+   "text": "Pump supplies are ordered by phone on the first Monday of the month, and the delivery takes four days.",
+   "namespace": "tobiah"
+  },
+  {
+   "id": "m267",
+   "text": "Tobiah is in therapy every other Friday at 16:00. In the calendar it appears only as \"blocked\".",
+   "namespace": "tobiah"
+  },
+  {
+   "id": "m268",
+   "text": "He puts 400 pounds a month aside for a deposit on a house, with the aim of 30,000 by the end of 2028.",
+   "namespace": "tobiah",
+   "key": "savings"
+  },
+  {
+   "id": "m269",
+   "text": "Allergic to cats, mildly; a tablet of cetirizine is enough for an evening visit.",
+   "namespace": "tobiah"
+  },
+  {
+   "id": "m270",
+   "text": "The Framework died in September 2026 after a spilled coffee. Tobiah's machine is now a ThinkPad T14 with NixOS.",
+   "namespace": "tobiah"
+  },
+  {
+   "id": "m271",
+   "text": "He proposed to Callum on Ilkley Moor on 4 October 2026, and Callum said yes. No date for the wedding yet; both want something small, and Gideon will be the witness.",
+   "namespace": "tobiah",
+   "key": "engagement"
+  },
+  {
+   "id": "m272",
+   "text": "Tobiah uses 24-hour times and ISO dates in everything he writes.",
+   "namespace": "tobiah"
+  },
+  {
+   "id": "m273",
+   "text": "He owes Gideon 1,200 pounds for the van repair and pays back 100 each month.",
+   "namespace": "tobiah"
+  },
+  {
+   "id": "m274",
+   "text": "Tobiah listens to brown noise when he concentrates; music with words distracts him.",
+   "namespace": "tobiah"
+  },
+  {
+   "id": "m275",
+   "text": "He speaks German with his grandmother Hildegard in Kassel and calls her on Sunday evenings at 18:00.",
+   "namespace": "tobiah",
+   "key": "grandmother-call"
+  },
+  {
+   "id": "m276",
+   "text": "The parcel company's test systems are only reachable through its VPN, and the token app is on his old phone in the desk drawer. If the code is refused, the clock on that phone is usually wrong; switch it to automatic time and wait for the next code. Their helpdesk closes at 17:00.",
+   "namespace": "tobiah"
+  },
+  {
+   "id": "m277",
+   "text": "He gave up coffee after noon since it ruins his sleep.",
+   "namespace": "tobiah"
+  },
+  {
+   "id": "m278",
+   "text": "Tobiah backs up his machine with restic to a disk at his mum's house, every time he visits.",
+   "namespace": "tobiah"
+  },
+  {
+   "id": "m279",
+   "text": "Presents that went down well with Callum: the pottery course, and the tickets for the darts final.",
+   "namespace": "tobiah"
+  },
+  {
+   "id": "m280",
+   "text": "His proudest open-source project is a small tool called sievebox that sorts mail by rules; it has around 2,000 stars and he answers issues on Saturdays only.",
+   "namespace": "tobiah"
+  },
+  {
+   "id": "m281",
+   "text": "Sunniva Okafor-Lie is 67, a retired chemistry teacher in Bergen, and a widow since 2019. She likes to be called Sunni.",
+   "namespace": "sunniva",
+   "key": "about"
+  },
+  {
+   "id": "m282",
+   "text": "Sunniva has atrial fibrillation and takes apixaban twice a day, at 8:00 and 20:00. Before any surgery or tooth extraction the doctor has to be asked about pausing it.",
+   "namespace": "sunniva",
+   "key": "heart"
+  },
+  {
+   "id": "m283",
+   "text": "Sunniva's daughter Ingvild lives in Trondheim with her wife Marte and their twins, Ask and Embla, who were born on 11 April 2022. They come to Bergen for a week each summer and every other Christmas, and the small room under the stairs is then full of toy trains.",
+   "namespace": "sunniva",
+   "key": "ingvild-family"
+  },
+  {
+   "id": "m284",
+   "text": "Sunniva has a Samsung phone with the letters set to the largest size.",
+   "namespace": "sunniva",
+   "key": "phone"
+  },
+  {
+   "id": "m285",
+   "text": "Her son Chidi is a chef in Copenhagen and changes jobs often; ask where he works before sending anything to the restaurant.",
+   "namespace": "sunniva"
+  },
+  {
+   "id": "m286",
+   "text": "Sunniva's allotment is number 27 at Lystad gardens. The yearly fee of 1,450 kroner is due on 1 February.",
+   "namespace": "sunniva",
+   "key": "allotment"
+  },
+  {
+   "id": "m287",
+   "text": "Potatoes go in at the end of April, never in bed three, since that one had blight in 2025.",
+   "namespace": "sunniva"
+  },
+  {
+   "id": "m288",
+   "text": "The cabin at Hardanger has no running water in the winter. Bring two cans, and turn off the main fuse when leaving.",
+   "namespace": "sunniva"
+  },
+  {
+   "id": "m289",
+   "text": "Explain computer things to Sunniva step by step, one step per message, and wait until she says it worked. She does not like being told that something is easy. If a screen looks different from what was described, ask her to read out what she sees, and never tell her to just click around.",
+   "namespace": "sunniva",
+   "key": "explain-style"
+  },
+  {
+   "id": "m290",
+   "text": "Sunniva sings alto in the choir Vestavind, which practises on Mondays at 18:30 in St Jakob's church.",
+   "namespace": "sunniva",
+   "key": "choir"
+  },
+  {
+   "id": "m291",
+   "text": "Ingvild gave Sunniva an iPhone 16e for her birthday in May 2026. She uses it for everything and has put the Samsung in a drawer.",
+   "namespace": "sunniva"
+  },
+  {
+   "id": "m292",
+   "text": "She had her left knee operated on in January 2025, and stairs are still slow going. The physiotherapist gave her three exercises to do each morning while the kettle boils, and she does them, except on Sundays, which she calls the knee's day of rest.",
+   "namespace": "sunniva"
+  },
+  {
+   "id": "m293",
+   "text": "Sunniva's late husband Obinna built the bookshelves in the living room. They are not to be painted or moved.",
+   "namespace": "sunniva"
+  },
+  {
+   "id": "m294",
+   "text": "In February 2026 someone pretending to be from the bank got Sunniva to approve a payment of 18,000 kroner. The bank paid back 12,000. Since then she wants any message about money read aloud and checked with Chidi before she answers, and she is still embarrassed about it, so be kind.",
+   "namespace": "sunniva",
+   "key": "scam"
+  },
+  {
+   "id": "m295",
+   "text": "The hearing aid batteries are size 312, and she buys them at the chemist's in Strandgaten.",
+   "namespace": "sunniva"
+  },
+  {
+   "id": "m296",
+   "text": "She has a trip to Lagos planned from 6 to 20 February 2027 to see Obinna's sisters, Ngozi and Amara.",
+   "namespace": "sunniva",
+   "key": "lagos-trip"
+  },
+  {
+   "id": "m297",
+   "text": "Yellow fever vaccination was given on 3 September 2026, and the yellow booklet is in the desk with the passport.",
+   "namespace": "sunniva",
+   "key": "vaccination"
+  },
+  {
+   "id": "m298",
+   "text": "Sunniva volunteers at the library's homework help on Wednesday afternoons, mostly fractions and the periodic table.",
+   "namespace": "sunniva"
+  },
+  {
+   "id": "m299",
+   "text": "Sunniva's neighbour Torleif clears the snow for her, and she pays him in cinnamon buns.",
+   "namespace": "sunniva"
+  },
+  {
+   "id": "m300",
+   "text": "The book club is reading a novel by Halldis Moren-Aune, and the next meeting is at Sunniva's on 28 January 2027.",
+   "namespace": "sunniva",
+   "key": "book-club"
+  },
+  {
+   "id": "m301",
+   "text": "Electricity comes from Fossekraft on a fixed price until June 2027.",
+   "namespace": "sunniva",
+   "key": "power"
+  },
+  {
+   "id": "m302",
+   "text": "She does not eat grapefruit, and avoids liquorice since it pushes up her blood pressure.",
+   "namespace": "sunniva",
+   "key": "foods-to-avoid"
+  },
+  {
+   "id": "m303",
+   "text": "After the church roof was damaged in the autumn of 2026, the choir moved its practice to Thursdays at 19:00 in the school hall.",
+   "namespace": "sunniva"
+  },
+  {
+   "id": "m304",
+   "text": "The twins call her Bestemor Sunni. Ask loves diggers, and Embla wants to hear the same story about the troll every single time.",
+   "namespace": "sunniva"
+  },
+  {
+   "id": "m305",
+   "text": "Sunniva's dog, Balder, is an elkhound who died in 2023, and she does not want another one, however often people suggest it.",
+   "namespace": "sunniva"
+  },
+  {
+   "id": "m306",
+   "text": "Her will is with the lawyer Solfrid Brekke, and a copy is in the blue folder on the top shelf.",
+   "namespace": "sunniva",
+   "key": "will"
+  },
+  {
+   "id": "m307",
+   "text": "She knits, and is working on two jumpers in moss green for the twins, to be ready for their fifth birthday.",
+   "namespace": "sunniva"
+  },
+  {
+   "id": "m308",
+   "text": "Sunniva plays an online word game with her friend Berit each morning, and gets worried when Berit has not played by ten.",
+   "namespace": "sunniva"
+  },
+  {
+   "id": "m309",
+   "text": "Sunniva's bank is Vestby Sparebank, and she goes to the branch in person on the first Tuesday of the month.",
+   "namespace": "sunniva",
+   "key": "bank"
+  },
+  {
+   "id": "m310",
+   "text": "She drives only by daylight now, after the optician found the beginnings of cataracts.",
+   "namespace": "sunniva"
+  },
+  {
+   "id": "m311",
+   "text": "The washing machine makes a knocking noise on the spin cycle. The warranty lasts until March 2027, so it must be reported before then.",
+   "namespace": "sunniva"
+  },
+  {
+   "id": "m312",
+   "text": "For Christmas dinner the family has pinnekjøtt, and the meat must be in water from the evening before.",
+   "namespace": "sunniva"
+  },
+  {
+   "id": "m313",
+   "text": "Both cataracts were operated on in October 2026 and went well. Sunniva drives at night again.",
+   "namespace": "sunniva"
+  },
+  {
+   "id": "m314",
+   "text": "Sunniva writes a letter by hand to her old school friend Gudveig in Tromsø each month, and does not want help with it.",
+   "namespace": "sunniva"
+  },
+  {
+   "id": "m315",
+   "text": "The internet box is behind the coat rack; if the television stops, pull out its plug for one minute.",
+   "namespace": "sunniva"
+  },
+  {
+   "id": "m316",
+   "text": "Compost is turned on the first dry day of each month, and no cooked food goes in because of rats.",
+   "namespace": "sunniva"
+  },
+  {
+   "id": "m317",
+   "text": "She drinks her coffee black, and thinks oat milk is an insult.",
+   "namespace": "sunniva"
+  },
+  {
+   "id": "m318",
+   "text": "Sunniva is scanning 40 years of slides, with the help of her grandnephew Jonas, who comes on Sundays. They have reached 1994. She wants the names of everyone in a picture written down before she forgets them, so each batch takes far longer than the scanning alone would.",
+   "namespace": "sunniva",
+   "key": "photos"
+  },
+  {
+   "id": "m319",
+   "text": "The emergency alarm around her neck was tested in November 2026. It calls Torleif first and then Ingvild.",
+   "namespace": "sunniva",
+   "key": "emergency-alarm"
+  },
+  {
+   "id": "m320",
+   "text": "Sunniva wants to leave her chemistry books to the school in Lagos where Ngozi teaches.",
+   "namespace": "sunniva"
+  }
+ ],
+ "queries": [
+  {
+   "id": "q1",
+   "q": "How do I run the test suite?",
+   "namespace": "larkwell",
+   "kind": "plain",
+   "expected": [
+    "m3"
+   ],
+   "answer": "just check"
+  },
+  {
+   "id": "q2",
+   "q": "Who signs off changes to the rest-period rules?",
+   "namespace": "larkwell",
+   "kind": "plain",
+   "expected": [
+    "m5"
+   ],
+   "answer": "Bettina Krall"
+  },
+  {
+   "id": "q3",
+   "q": "Where do Larkwell's errors go?",
+   "namespace": "larkwell",
+   "kind": "plain",
+   "expected": [
+    "m7"
+   ],
+   "answer": "self-hosted GlitchTip, project larkwell-web"
+  },
+  {
+   "id": "q4",
+   "q": "How are branches named in Larkwell?",
+   "namespace": "larkwell",
+   "kind": "plain",
+   "expected": [
+    "m9"
+   ],
+   "answer": "after the ticket, e.g. LW-482-swap-approval, no feature/ prefix"
+  },
+  {
+   "id": "q5",
+   "q": "How long are the nightly database dumps kept?",
+   "namespace": "larkwell",
+   "kind": "plain",
+   "expected": [
+    "m11"
+   ],
+   "answer": "35 days"
+  },
+  {
+   "id": "q6",
+   "q": "How does login work in Larkwell?",
+   "namespace": "larkwell",
+   "kind": "plain",
+   "expected": [
+    "m14"
+   ],
+   "answer": "the hospital's Keycloak over OIDC"
+  },
+  {
+   "id": "q7",
+   "q": "which postgres version is production on",
+   "namespace": "larkwell",
+   "kind": "plain",
+   "expected": [
+    "m16"
+   ],
+   "answer": "Postgres 17"
+  },
+  {
+   "id": "q8",
+   "q": "Is it OK to hard-delete a shift?",
+   "namespace": "larkwell",
+   "kind": "plain",
+   "expected": [
+    "m17"
+   ],
+   "answer": "no, set cancelled_at and a reason"
+  },
+  {
+   "id": "q9",
+   "q": "What is the time limit for the auto-fill solver?",
+   "namespace": "larkwell",
+   "kind": "plain",
+   "expected": [
+    "m20"
+   ],
+   "answer": "90 seconds"
+  },
+  {
+   "id": "q10",
+   "q": "How many SMS per month does our plan cover?",
+   "namespace": "larkwell",
+   "kind": "plain",
+   "expected": [
+    "m26"
+   ],
+   "answer": "2,000"
+  },
+  {
+   "id": "q11",
+   "q": "Who wrote the PDF export?",
+   "namespace": "larkwell",
+   "kind": "plain",
+   "expected": [
+    "m24"
+   ],
+   "answer": "Wilhelmina Strand"
+  },
+  {
+   "id": "q12",
+   "q": "When does the contract with the hospital run out?",
+   "namespace": "larkwell",
+   "kind": "plain",
+   "expected": [
+    "m31"
+   ],
+   "answer": "31 December 2027 (option for two more years)"
+  },
+  {
+   "id": "q13",
+   "q": "When does the second hospital start?",
+   "namespace": "larkwell",
+   "kind": "plain",
+   "expected": [
+    "m39"
+   ],
+   "answer": "1 March 2027"
+  },
+  {
+   "id": "q14",
+   "q": "By which day do holiday requests have to be in?",
+   "namespace": "larkwell",
+   "kind": "plain",
+   "expected": [
+    "m33"
+   ],
+   "answer": "the 5th, for the following month"
+  },
+  {
+   "id": "q15",
+   "q": "Who is the product owner of Larkwell?",
+   "namespace": "larkwell",
+   "kind": "plain",
+   "expected": [
+    "m13"
+   ],
+   "answer": "Yewande Sorrel"
+  },
+  {
+   "id": "q16",
+   "q": "why didn't we pick a javascript framework for the UI",
+   "namespace": "larkwell",
+   "kind": "reworded",
+   "expected": [
+    "m1"
+   ],
+   "answer": "two of four developers had never used React and screens are mostly tables"
+  },
+  {
+   "id": "q17",
+   "q": "if someone works from 10pm monday to 6am tuesday, which day does it count for",
+   "namespace": "larkwell",
+   "kind": "reworded",
+   "expected": [
+    "m4"
+   ],
+   "answer": "Monday, the start date"
+  },
+  {
+   "id": "q18",
+   "q": "what stops people being spammed with the same message over and over",
+   "namespace": "larkwell",
+   "kind": "reworded",
+   "expected": [
+    "m6"
+   ],
+   "answer": "the sent_notices table checked before sending"
+  },
+  {
+   "id": "q19",
+   "q": "what does that number of years on an employee actually count",
+   "namespace": "larkwell",
+   "kind": "reworded",
+   "expected": [
+    "m10"
+   ],
+   "answer": "years in the current grade"
+  },
+  {
+   "id": "q20",
+   "q": "identity provider is dead, where do I find the emergency credentials",
+   "namespace": "larkwell",
+   "kind": "reworded",
+   "expected": [
+    "m15"
+   ],
+   "answer": "sealed envelope in the safe behind the night porter's desk"
+  },
+  {
+   "id": "q21",
+   "q": "where would I change how many hours off someone gets before they work again",
+   "namespace": "larkwell",
+   "kind": "reworded",
+   "expected": [
+    "m18"
+   ],
+   "answer": "contract_rules.yaml"
+  },
+  {
+   "id": "q22",
+   "q": "is there somewhere safe to try things out that isn't live",
+   "namespace": "larkwell",
+   "kind": "reworded",
+   "expected": [
+    "m19"
+   ],
+   "answer": "rota-test.larkwell.example (staging)"
+  },
+  {
+   "id": "q23",
+   "q": "how do I get this thing live",
+   "namespace": "larkwell",
+   "kind": "reworded",
+   "expected": [
+    "m21"
+   ],
+   "answer": "merge to main; the GitLab pipeline releases it"
+  },
+  {
+   "id": "q24",
+   "q": "latest version is broken, undo it how?",
+   "namespace": "larkwell",
+   "kind": "reworded",
+   "expected": [
+    "m22"
+   ],
+   "answer": "just rollback, then tell the ward coordinators"
+  },
+  {
+   "id": "q25",
+   "q": "Can I drop the initials from the rota cells and rely on tint alone?",
+   "namespace": "larkwell",
+   "kind": "reworded",
+   "expected": [
+    "m23"
+   ],
+   "answer": "no, the head nurse in cardiology is colour-blind"
+  },
+  {
+   "id": "q26",
+   "q": "what size paper do the wall copies need",
+   "namespace": "larkwell",
+   "kind": "reworded",
+   "expected": [
+    "m25"
+   ],
+   "answer": "A3 landscape"
+  },
+  {
+   "id": "q27",
+   "q": "will we ever be in the app store",
+   "namespace": "larkwell",
+   "kind": "reworded",
+   "expected": [
+    "m27"
+   ],
+   "answer": "no, it is a PWA; native app was dropped"
+  },
+  {
+   "id": "q28",
+   "q": "Which file checks that switching to summer time and back works?",
+   "namespace": "larkwell",
+   "kind": "reworded",
+   "expected": [
+    "m28"
+   ],
+   "answer": "test_clock_change.py"
+  },
+  {
+   "id": "q29",
+   "q": "the calendar page for theatre staff used to crawl, what fixed it",
+   "namespace": "larkwell",
+   "kind": "reworded",
+   "expected": [
+    "m30"
+   ],
+   "answer": "prefetching assignments"
+  },
+  {
+   "id": "q30",
+   "q": "i need a pretend unit to show a customer",
+   "namespace": "larkwell",
+   "kind": "reworded",
+   "expected": [
+    "m32"
+   ],
+   "answer": "manage.py seed_ward --beds 30"
+  },
+  {
+   "id": "q31",
+   "q": "why aren't the exported columns separated by commas",
+   "namespace": "larkwell",
+   "kind": "reworded",
+   "expected": [
+    "m34"
+   ],
+   "answer": "the works council's Excel is set to German"
+  },
+  {
+   "id": "q32",
+   "q": "Who is allowed to see why a nurse was off ill?",
+   "namespace": "larkwell",
+   "kind": "reworded",
+   "expected": [
+    "m35"
+   ],
+   "answer": "only the HR role"
+  },
+  {
+   "id": "q33",
+   "q": "can a 17 year old apprentice do a late one",
+   "namespace": "larkwell",
+   "kind": "reworded",
+   "expected": [
+    "m36"
+   ],
+   "answer": "no, nobody under 18 on nights"
+  },
+  {
+   "id": "q34",
+   "q": "where do reusable html snippets belong",
+   "namespace": "larkwell",
+   "kind": "reworded",
+   "expected": [
+    "m38"
+   ],
+   "answer": "templates/bits/, names starting with an underscore"
+  },
+  {
+   "id": "q35",
+   "q": "a nurse wrote in with a problem, how fast must we reply",
+   "namespace": "larkwell",
+   "kind": "reworded",
+   "expected": [
+    "m40"
+   ],
+   "answer": "within one working day"
+  },
+  {
+   "id": "q36",
+   "q": "may I bump a package together with my feature",
+   "namespace": "larkwell",
+   "kind": "reworded",
+   "expected": [
+    "m29"
+   ],
+   "answer": "no, only in its own merge request"
+  },
+  {
+   "id": "q37",
+   "q": "when do we get together to decide the week's work",
+   "namespace": "larkwell",
+   "kind": "reworded",
+   "expected": [
+    "m37"
+   ],
+   "answer": "Mondays at 9:30, room 2.14"
+  },
+  {
+   "id": "q38",
+   "q": "Do we have a replica to fall back on if the main data server dies?",
+   "namespace": "larkwell",
+   "kind": "reworded",
+   "expected": [
+    "m16"
+   ],
+   "answer": "yes, a hot standby in the second server room"
+  },
+  {
+   "id": "q39",
+   "q": "who decides what we build next",
+   "namespace": "larkwell",
+   "kind": "reworded",
+   "expected": [
+    "m13"
+   ],
+   "answer": "Yewande Sorrel"
+  },
+  {
+   "id": "q40",
+   "q": "whose approval do I need before touching how breaks between duties work",
+   "namespace": "larkwell",
+   "kind": "reworded",
+   "expected": [
+    "m5"
+   ],
+   "answer": "Bettina Krall"
+  },
+  {
+   "id": "q41",
+   "q": "What is Bettina Krall's phone number?",
+   "namespace": "larkwell",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q42",
+   "q": "Which department did Dario move to?",
+   "namespace": "larkwell",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q43",
+   "q": "How many nurses are on the surgical ward?",
+   "namespace": "larkwell",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q44",
+   "q": "Which machine does our Keycloak run on?",
+   "namespace": "larkwell",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q45",
+   "q": "why OR-Tools and not some other solver",
+   "namespace": "larkwell",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q46",
+   "q": "What does Sendbrook charge for each text over the limit?",
+   "namespace": "larkwell",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q47",
+   "q": "How much space is left on the NAS that holds our dumps?",
+   "namespace": "larkwell",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q48",
+   "q": "What town is St Aldhelm's in?",
+   "namespace": "larkwell",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q49",
+   "q": "How much is the hospital paying us per year?",
+   "namespace": "larkwell",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q50",
+   "q": "who is on support duty this week",
+   "namespace": "larkwell",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q51",
+   "q": "What is the capital of Mongolia?",
+   "namespace": "larkwell",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q52",
+   "q": "how do i boil an egg so the yolk stays runny",
+   "namespace": "larkwell",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q53",
+   "q": "Who painted Girl with a Pearl Earring?",
+   "namespace": "larkwell",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q54",
+   "q": "What is the time complexity of merge sort?",
+   "namespace": "larkwell",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q55",
+   "q": "Write a haiku about snow.",
+   "namespace": "larkwell",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q56",
+   "q": "how many legs does a lobster have",
+   "namespace": "larkwell",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q57",
+   "q": "What licence is our code under?",
+   "namespace": "larkwell",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q58",
+   "q": "Where do we keep our feature flags?",
+   "namespace": "larkwell",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q59",
+   "q": "When is the daily stand-up?",
+   "namespace": "larkwell",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q60",
+   "q": "which tool do the translators work in",
+   "namespace": "larkwell",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q61",
+   "q": "Who does our yearly penetration test?",
+   "namespace": "larkwell",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q62",
+   "q": "What builds the docs site?",
+   "namespace": "larkwell",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q63",
+   "q": "how do i flash a board",
+   "namespace": "larkwell",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q64",
+   "q": "Who does my tax return?",
+   "namespace": "larkwell",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q65",
+   "q": "Which herb can't I stand?",
+   "namespace": "larkwell",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q66",
+   "q": "Which bucket do raw buoy files land in?",
+   "namespace": "tidewrack",
+   "kind": "plain",
+   "expected": [
+    "m42"
+   ],
+   "answer": "tw-inbox"
+  },
+  {
+   "id": "q67",
+   "q": "What format is the published data in?",
+   "namespace": "tidewrack",
+   "kind": "plain",
+   "expected": [
+    "m44"
+   ],
+   "answer": "Parquet partitioned by year and basin, zstd"
+  },
+  {
+   "id": "q68",
+   "q": "What happens to a wave height above 25 metres?",
+   "namespace": "tidewrack",
+   "kind": "plain",
+   "expected": [
+    "m45"
+   ],
+   "answer": "set to null, flag column 4"
+  },
+  {
+   "id": "q69",
+   "q": "What licence is the Tidewrack code under?",
+   "namespace": "tidewrack",
+   "kind": "plain",
+   "expected": [
+    "m47"
+   ],
+   "answer": "EUPL"
+  },
+  {
+   "id": "q70",
+   "q": "Who owns the calibration tables?",
+   "namespace": "tidewrack",
+   "kind": "plain",
+   "expected": [
+    "m48"
+   ],
+   "answer": "Leopold Anquetil"
+  },
+  {
+   "id": "q71",
+   "q": "When does the grant end?",
+   "namespace": "tidewrack",
+   "kind": "plain",
+   "expected": [
+    "m52"
+   ],
+   "answer": "30 September 2027"
+  },
+  {
+   "id": "q72",
+   "q": "What is our storage budget?",
+   "namespace": "tidewrack",
+   "kind": "plain",
+   "expected": [
+    "m53"
+   ],
+   "answer": "400 euros a month"
+  },
+  {
+   "id": "q73",
+   "q": "What is the documentation built with?",
+   "namespace": "tidewrack",
+   "kind": "plain",
+   "expected": [
+    "m54"
+   ],
+   "answer": "MkDocs"
+  },
+  {
+   "id": "q74",
+   "q": "What are readings deduplicated on?",
+   "namespace": "tidewrack",
+   "kind": "plain",
+   "expected": [
+    "m56"
+   ],
+   "answer": "buoy id, sensor id and timestamp to the second"
+  },
+  {
+   "id": "q75",
+   "q": "How many requests a minute does the public API allow without a token?",
+   "namespace": "tidewrack",
+   "kind": "plain",
+   "expected": [
+    "m58"
+   ],
+   "answer": "60"
+  },
+  {
+   "id": "q76",
+   "q": "which python version does tidewrack run on",
+   "namespace": "tidewrack",
+   "kind": "plain",
+   "expected": [
+    "m60"
+   ],
+   "answer": "3.13"
+  },
+  {
+   "id": "q77",
+   "q": "What did we replace pandas with?",
+   "namespace": "tidewrack",
+   "kind": "plain",
+   "expected": [
+    "m62"
+   ],
+   "answer": "Polars"
+  },
+  {
+   "id": "q78",
+   "q": "When is the talk in Lisbon?",
+   "namespace": "tidewrack",
+   "kind": "plain",
+   "expected": [
+    "m68"
+   ],
+   "answer": "17 March 2027"
+  },
+  {
+   "id": "q79",
+   "q": "How are column names written?",
+   "namespace": "tidewrack",
+   "kind": "plain",
+   "expected": [
+    "m75"
+   ],
+   "answer": "snake_case with the unit at the end"
+  },
+  {
+   "id": "q80",
+   "q": "What starts Tidewrack's jobs?",
+   "namespace": "tidewrack",
+   "kind": "plain",
+   "expected": [
+    "m50"
+   ],
+   "answer": "Dagster"
+  },
+  {
+   "id": "q81",
+   "q": "why does ingest refuse a sensor that suddenly gets a lot warmer than usual",
+   "namespace": "tidewrack",
+   "kind": "reworded",
+   "expected": [
+    "m46"
+   ],
+   "answer": "because of temperatures published in Fahrenheit in August 2025"
+  },
+  {
+   "id": "q82",
+   "q": "how can I try a single station on my laptop without overwriting what everyone sees",
+   "namespace": "tidewrack",
+   "kind": "reworded",
+   "expected": [
+    "m51"
+   ],
+   "answer": "tw run --buoy ... --day ... --dry"
+  },
+  {
+   "id": "q83",
+   "q": "who gets warned if we're spending too much",
+   "namespace": "tidewrack",
+   "kind": "reworded",
+   "expected": [
+    "m53"
+   ],
+   "answer": "Philippa Dunmore"
+  },
+  {
+   "id": "q84",
+   "q": "some of the stations seem to be hours off, why",
+   "namespace": "tidewrack",
+   "kind": "reworded",
+   "expected": [
+    "m55"
+   ],
+   "answer": "buoys 41 to 58 report in local time"
+  },
+  {
+   "id": "q85",
+   "q": "What does the sponsor expect to hear from us every three months?",
+   "namespace": "tidewrack",
+   "kind": "reworded",
+   "expected": [
+    "m57"
+   ],
+   "answer": "one-page usage summary: downloads, users, citations"
+  },
+  {
+   "id": "q86",
+   "q": "this test needs a big csv, can I just add it to the repo",
+   "namespace": "tidewrack",
+   "kind": "reworded",
+   "expected": [
+    "m59"
+   ],
+   "answer": "no, over 1 MB goes to the tw-fixtures bucket"
+  },
+  {
+   "id": "q87",
+   "q": "do we make up numbers when a station goes silent for a whole day",
+   "namespace": "tidewrack",
+   "kind": "reworded",
+   "expected": [
+    "m61"
+   ],
+   "answer": "no, only gaps under three hours are interpolated"
+  },
+  {
+   "id": "q88",
+   "q": "why do ancient files have a different abbreviation for that sea",
+   "namespace": "tidewrack",
+   "kind": "reworded",
+   "expected": [
+    "m64"
+   ],
+   "answer": "files before 2019 use BLT instead of BAL"
+  },
+  {
+   "id": "q89",
+   "q": "Why throw away the salt numbers from the arctic ones in winter?",
+   "namespace": "tidewrack",
+   "kind": "reworded",
+   "expected": [
+    "m66"
+   ],
+   "answer": "the intake freezes and the values drift upward"
+  },
+  {
+   "id": "q90",
+   "q": "how do people cite one of our datasets permanently",
+   "namespace": "tidewrack",
+   "kind": "reworded",
+   "expected": [
+    "m67"
+   ],
+   "answer": "a DOI per yearly dataset through Zenodo"
+  },
+  {
+   "id": "q91",
+   "q": "what if the uni kicks us off its cloud",
+   "namespace": "tidewrack",
+   "kind": "reworded",
+   "expected": [
+    "m69"
+   ],
+   "answer": "a full copy is mirrored weekly to a Norwegian institute"
+  },
+  {
+   "id": "q92",
+   "q": "nothing came in early sunday, should I panic",
+   "namespace": "tidewrack",
+   "kind": "reworded",
+   "expected": [
+    "m70"
+   ],
+   "answer": "no, uplink provider maintenance first Sunday 01:00-05:00 UTC"
+  },
+  {
+   "id": "q93",
+   "q": "one of the floats is physically broken, who can help",
+   "namespace": "tidewrack",
+   "kind": "reworded",
+   "expected": [
+    "m71"
+   ],
+   "answer": "Casimir at Brinework Instruments, by chat"
+  },
+  {
+   "id": "q94",
+   "q": "How old do the originals get before they are archived somewhere cheaper?",
+   "namespace": "tidewrack",
+   "kind": "reworded",
+   "expected": [
+    "m73"
+   ],
+   "answer": "30 days"
+  },
+  {
+   "id": "q95",
+   "q": "python dies on startup complaining that it can't find some function in the compiled bit, what did I forget",
+   "namespace": "tidewrack",
+   "kind": "reworded",
+   "expected": [
+    "m76"
+   ],
+   "answer": "maturin develop to build crates/frame"
+  },
+  {
+   "id": "q96",
+   "q": "by what time must today's numbers be out",
+   "namespace": "tidewrack",
+   "kind": "reworded",
+   "expected": [
+    "m77"
+   ],
+   "answer": "07:00 UTC"
+  },
+  {
+   "id": "q97",
+   "q": "why is the location of some stations so vague",
+   "namespace": "tidewrack",
+   "kind": "reworded",
+   "expected": [
+    "m78"
+   ],
+   "answer": "six buoys near the seabird reserve are rounded on purpose"
+  },
+  {
+   "id": "q98",
+   "q": "should I email all our downloaders about this small new feature",
+   "namespace": "tidewrack",
+   "kind": "reworded",
+   "expected": [
+    "m79"
+   ],
+   "answer": "no, the list is only for breaking changes"
+  },
+  {
+   "id": "q99",
+   "q": "is something 50m below the surface +50 or -50",
+   "namespace": "tidewrack",
+   "kind": "reworded",
+   "expected": [
+    "m80"
+   ],
+   "answer": "+50, positive downwards (except map tiles)"
+  },
+  {
+   "id": "q100",
+   "q": "we fixed and re-uploaded yesterday, what do I call it now",
+   "namespace": "tidewrack",
+   "kind": "reworded",
+   "expected": [
+    "m65"
+   ],
+   "answer": "increase the last digit of the date version"
+  },
+  {
+   "id": "q101",
+   "q": "which days can I catch the person who makes our charts of the sea",
+   "namespace": "tidewrack",
+   "kind": "reworded",
+   "expected": [
+    "m63"
+   ],
+   "answer": "Wednesdays and Fridays (Marguerite Oyelaran)"
+  },
+  {
+   "id": "q102",
+   "q": "what kicks off the overnight processing these days",
+   "namespace": "tidewrack",
+   "kind": "reworded",
+   "expected": [
+    "m50"
+   ],
+   "answer": "Dagster on the university VM cluster"
+  },
+  {
+   "id": "q103",
+   "q": "My tidal maths checks failed once and then passed. Is that known?",
+   "namespace": "tidewrack",
+   "kind": "reworded",
+   "expected": [
+    "m74"
+   ],
+   "answer": "yes, they sometimes need a second run"
+  },
+  {
+   "id": "q104",
+   "q": "how long are we still paid for",
+   "namespace": "tidewrack",
+   "kind": "reworded",
+   "expected": [
+    "m52"
+   ],
+   "answer": "until 30 September 2027"
+  },
+  {
+   "id": "q105",
+   "q": "how many of us work on this",
+   "namespace": "tidewrack",
+   "kind": "reworded",
+   "expected": [
+    "m41"
+   ],
+   "answer": "three people, none full time"
+  },
+  {
+   "id": "q106",
+   "q": "How much money is the grant worth?",
+   "namespace": "tidewrack",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q107",
+   "q": "What is Philippa Dunmore's email address?",
+   "namespace": "tidewrack",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q108",
+   "q": "Where do failed Dagster jobs send their alerts?",
+   "namespace": "tidewrack",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q109",
+   "q": "Which two research groups downloaded the wrong sea temperatures?",
+   "namespace": "tidewrack",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q110",
+   "q": "How much does a DOI cost us at Zenodo?",
+   "namespace": "tidewrack",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q111",
+   "q": "what is the api limit if I do have a token",
+   "namespace": "tidewrack",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q112",
+   "q": "Which hotel is Marguerite staying at in Lisbon?",
+   "namespace": "tidewrack",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q113",
+   "q": "What do we pay Halvard Telemetry?",
+   "namespace": "tidewrack",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q114",
+   "q": "which buoys are out of service right now",
+   "namespace": "tidewrack",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q115",
+   "q": "How many papers have cited us so far?",
+   "namespace": "tidewrack",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q116",
+   "q": "What is the deepest point in the Mediterranean called?",
+   "namespace": "tidewrack",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q117",
+   "q": "how do I convert miles to kilometres",
+   "namespace": "tidewrack",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q118",
+   "q": "Who wrote The Old Man and the Sea?",
+   "namespace": "tidewrack",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q119",
+   "q": "What does the HTTP status code 418 mean?",
+   "namespace": "tidewrack",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q120",
+   "q": "recommend a good film for tonight",
+   "namespace": "tidewrack",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q121",
+   "q": "What year did the Berlin Wall come down?",
+   "namespace": "tidewrack",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q122",
+   "q": "Which error tracker do we use?",
+   "namespace": "tidewrack",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q123",
+   "q": "Which company sends our text messages?",
+   "namespace": "tidewrack",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q124",
+   "q": "where are the secrets stored",
+   "namespace": "tidewrack",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q125",
+   "q": "How much will the game cost at launch?",
+   "namespace": "tidewrack",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q126",
+   "q": "what does ci run on",
+   "namespace": "tidewrack",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q127",
+   "q": "When does the on-call person change?",
+   "namespace": "tidewrack",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q128",
+   "q": "What is the address of the staging site?",
+   "namespace": "tidewrack",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q129",
+   "q": "Which bank do I use?",
+   "namespace": "tidewrack",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q130",
+   "q": "What kind of keyboard do I type on?",
+   "namespace": "tidewrack",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q131",
+   "q": "What engine is Mossgate made in?",
+   "namespace": "mossgate",
+   "kind": "plain",
+   "expected": [
+    "m81"
+   ],
+   "answer": "Godot 4.3"
+  },
+  {
+   "id": "q132",
+   "q": "How do commit messages start?",
+   "namespace": "mossgate",
+   "kind": "plain",
+   "expected": [
+    "m83"
+   ],
+   "answer": "with the area in brackets, e.g. [audio]"
+  },
+  {
+   "id": "q133",
+   "q": "Who makes the music for Mossgate?",
+   "namespace": "mossgate",
+   "kind": "plain",
+   "expected": [
+    "m86"
+   ],
+   "answer": "Ottoline Brack"
+  },
+  {
+   "id": "q134",
+   "q": "What format are save files in?",
+   "namespace": "mossgate",
+   "kind": "plain",
+   "expected": [
+    "m87"
+   ],
+   "answer": "JSON with a version number at the top"
+  },
+  {
+   "id": "q135",
+   "q": "What is Mossgate's release date?",
+   "namespace": "mossgate",
+   "kind": "plain",
+   "expected": [
+    "m90"
+   ],
+   "answer": "11 February 2027"
+  },
+  {
+   "id": "q136",
+   "q": "Who is our contact at the publisher?",
+   "namespace": "mossgate",
+   "kind": "plain",
+   "expected": [
+    "m91"
+   ],
+   "answer": "Fenna Rijksma"
+  },
+  {
+   "id": "q137",
+   "q": "How many levels are there?",
+   "namespace": "mossgate",
+   "kind": "plain",
+   "expected": [
+    "m92"
+   ],
+   "answer": "64 in six chapters, plus eight hidden"
+  },
+  {
+   "id": "q138",
+   "q": "How do I make release builds?",
+   "namespace": "mossgate",
+   "kind": "plain",
+   "expected": [
+    "m95"
+   ],
+   "answer": "./tools/export.sh all"
+  },
+  {
+   "id": "q139",
+   "q": "which font does the game use",
+   "namespace": "mossgate",
+   "kind": "plain",
+   "expected": [
+    "m98"
+   ],
+   "answer": "Pixel Bramble"
+  },
+  {
+   "id": "q140",
+   "q": "Who is doing the Switch port?",
+   "namespace": "mossgate",
+   "kind": "plain",
+   "expected": [
+    "m104"
+   ],
+   "answer": "Pebble & Pine"
+  },
+  {
+   "id": "q141",
+   "q": "When is the second trailer due?",
+   "namespace": "mossgate",
+   "kind": "plain",
+   "expected": [
+    "m107"
+   ],
+   "answer": "20 November 2026"
+  },
+  {
+   "id": "q142",
+   "q": "What price will the game have?",
+   "namespace": "mossgate",
+   "kind": "plain",
+   "expected": [
+    "m108"
+   ],
+   "answer": "17.99 euros"
+  },
+  {
+   "id": "q143",
+   "q": "Which physics layer is water?",
+   "namespace": "mossgate",
+   "kind": "plain",
+   "expected": [
+    "m117"
+   ],
+   "answer": "2"
+  },
+  {
+   "id": "q144",
+   "q": "What table do we have at the Malmö fair?",
+   "namespace": "mossgate",
+   "kind": "plain",
+   "expected": [
+    "m118"
+   ],
+   "answer": "table 18"
+  },
+  {
+   "id": "q145",
+   "q": "Where do our tasks live?",
+   "namespace": "mossgate",
+   "kind": "plain",
+   "expected": [
+    "m120"
+   ],
+   "answer": "Codeberg issues"
+  },
+  {
+   "id": "q146",
+   "q": "can I have the view glide along more smoothly",
+   "namespace": "mossgate",
+   "kind": "reworded",
+   "expected": [
+    "m85"
+   ],
+   "answer": "no sub-pixel movement; whole-number scaling only"
+  },
+  {
+   "id": "q147",
+   "q": "why is there all this fuss with extra copies whenever someone quits",
+   "namespace": "mossgate",
+   "kind": "reworded",
+   "expected": [
+    "m88"
+   ],
+   "answer": "March 2026 demo: progress lost when writing in place"
+  },
+  {
+   "id": "q148",
+   "q": "who gets our words into the language of warsaw",
+   "namespace": "mossgate",
+   "kind": "reworded",
+   "expected": [
+    "m89"
+   ],
+   "answer": "volunteers, via Weblate"
+  },
+  {
+   "id": "q149",
+   "q": "when can I watch strangers try it out",
+   "namespace": "mossgate",
+   "kind": "reworded",
+   "expected": [
+    "m93"
+   ],
+   "answer": "last Saturday of the month, Copper Kettle café"
+  },
+  {
+   "id": "q150",
+   "q": "Someone on the forum wants the little amphibian to cross ponds. Can we do that?",
+   "namespace": "mossgate",
+   "kind": "reworded",
+   "expected": [
+    "m94"
+   ],
+   "answer": "no, chapter three puzzles depend on it not swimming"
+  },
+  {
+   "id": "q151",
+   "q": "which scene struggles most on valve's handheld",
+   "namespace": "mossgate",
+   "kind": "reworded",
+   "expected": [
+    "m96"
+   ],
+   "answer": "the waterfall in chapter five"
+  },
+  {
+   "id": "q152",
+   "q": "should we add a countdown to make it more exciting",
+   "namespace": "mossgate",
+   "kind": "reworded",
+   "expected": [
+    "m97"
+   ],
+   "answer": "no, no timer and no fail state"
+  },
+  {
+   "id": "q153",
+   "q": "i removed the fifth stage, do I shift the rest down by one",
+   "namespace": "mossgate",
+   "kind": "reworded",
+   "expected": [
+    "m100"
+   ],
+   "answer": "no, never renumber; gaps are fine"
+  },
+  {
+   "id": "q154",
+   "q": "what does somebody who can't work it out get offered, and when",
+   "namespace": "mossgate",
+   "kind": "reworded",
+   "expected": [
+    "m101"
+   ],
+   "answer": "hint button after four minutes, in three steps"
+  },
+  {
+   "id": "q155",
+   "q": "who's behind the look of the people in it",
+   "namespace": "mossgate",
+   "kind": "reworded",
+   "expected": [
+    "m102"
+   ],
+   "answer": "Casper Lindqvist-Amadi"
+  },
+  {
+   "id": "q156",
+   "q": "How far back can you take your mistakes?",
+   "namespace": "mossgate",
+   "kind": "reworded",
+   "expected": [
+    "m103"
+   ],
+   "answer": "unlimited undo"
+  },
+  {
+   "id": "q157",
+   "q": "what are we tracking about people who play",
+   "namespace": "mossgate",
+   "kind": "reworded",
+   "expected": [
+    "m105"
+   ],
+   "answer": "only level starts, ends and hint use, opt-in"
+  },
+  {
+   "id": "q158",
+   "q": "why isn't the liquid updated every frame",
+   "namespace": "mossgate",
+   "kind": "reworded",
+   "expected": [
+    "m106"
+   ],
+   "answer": "separate 10-steps-a-second grid so results are the same everywhere"
+  },
+  {
+   "id": "q159",
+   "q": "a fan is stuck and asks in chat, can I just tell them the answer",
+   "namespace": "mossgate",
+   "kind": "reworded",
+   "expected": [
+    "m109"
+   ],
+   "answer": "no, the team never posts solutions in Discord"
+  },
+  {
+   "id": "q160",
+   "q": "is it playable if you're deaf",
+   "namespace": "mossgate",
+   "kind": "reworded",
+   "expected": [
+    "m110"
+   ],
+   "answer": "yes, all informative sounds are captioned"
+  },
+  {
+   "id": "q161",
+   "q": "what's with that crimson teapot, can I delete it",
+   "namespace": "mossgate",
+   "kind": "reworded",
+   "expected": [
+    "m111"
+   ],
+   "answer": "a nod to the café; leave it"
+  },
+  {
+   "id": "q162",
+   "q": "I need an icon for the left trigger. Where should it be put?",
+   "namespace": "mossgate",
+   "kind": "reworded",
+   "expected": [
+    "m112"
+   ],
+   "answer": "the shared atlas in ui/glyphs"
+  },
+  {
+   "id": "q163",
+   "q": "when are we broke",
+   "namespace": "mossgate",
+   "kind": "reworded",
+   "expected": [
+    "m113"
+   ],
+   "answer": "end of May 2027"
+  },
+  {
+   "id": "q164",
+   "q": "how do I make sure my change hasn't made something unsolvable",
+   "namespace": "mossgate",
+   "kind": "reworded",
+   "expected": [
+    "m114"
+   ],
+   "answer": "godot --headless -s tests/solve_all.gd"
+  },
+  {
+   "id": "q165",
+   "q": "who's off with a baby this winter",
+   "namespace": "mossgate",
+   "kind": "reworded",
+   "expected": [
+    "m115"
+   ],
+   "answer": "Junia, January to March 2027"
+  },
+  {
+   "id": "q166",
+   "q": "why does nobody speak",
+   "namespace": "mossgate",
+   "kind": "reworded",
+   "expected": [
+    "m116"
+   ],
+   "answer": "voice acting was tried and cut; humming was more charming"
+  },
+  {
+   "id": "q167",
+   "q": "how much of the income do they keep",
+   "namespace": "mossgate",
+   "kind": "reworded",
+   "expected": [
+    "m91"
+   ],
+   "answer": "25 percent after recouping the advance"
+  },
+  {
+   "id": "q168",
+   "q": "where are the originals of the drawings",
+   "namespace": "mossgate",
+   "kind": "reworded",
+   "expected": [
+    "m84"
+   ],
+   "answer": ".aseprite files next to the PNGs, in Git LFS"
+  },
+  {
+   "id": "q169",
+   "q": "how long until it's out",
+   "namespace": "mossgate",
+   "kind": "reworded",
+   "expected": [
+    "m90"
+   ],
+   "answer": "11 February 2027"
+  },
+  {
+   "id": "q170",
+   "q": "where do I write down a bug I found",
+   "namespace": "mossgate",
+   "kind": "reworded",
+   "expected": [
+    "m120"
+   ],
+   "answer": "Codeberg issues"
+  },
+  {
+   "id": "q171",
+   "q": "How big was the advance from Tall Heron Games?",
+   "namespace": "mossgate",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q172",
+   "q": "What is Ottoline's rate per finished minute?",
+   "namespace": "mossgate",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q173",
+   "q": "How many wishlists do we have?",
+   "namespace": "mossgate",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q174",
+   "q": "How much is Pebble & Pine charging us?",
+   "namespace": "mossgate",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q175",
+   "q": "how much do we pay for the japanese translation",
+   "namespace": "mossgate",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q176",
+   "q": "What did the demo's crash log say?",
+   "namespace": "mossgate",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q177",
+   "q": "How did the first trailer do?",
+   "namespace": "mossgate",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q178",
+   "q": "What is the hidden seventh chapter about?",
+   "namespace": "mossgate",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q179",
+   "q": "who is covering for Junia while she is away",
+   "namespace": "mossgate",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q180",
+   "q": "What time does the playtest at the café start?",
+   "namespace": "mossgate",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q181",
+   "q": "What is the tallest waterfall in the world?",
+   "namespace": "mossgate",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q182",
+   "q": "how often should you water a cactus",
+   "namespace": "mossgate",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q183",
+   "q": "Who composed The Four Seasons?",
+   "namespace": "mossgate",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q184",
+   "q": "Explain the rules of chess in one paragraph.",
+   "namespace": "mossgate",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q185",
+   "q": "What is the population of Iceland?",
+   "namespace": "mossgate",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q186",
+   "q": "whats 17 times 23",
+   "namespace": "mossgate",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q187",
+   "q": "Which solver fills in the schedule by itself?",
+   "namespace": "mossgate",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q188",
+   "q": "How long do we keep an old API version alive?",
+   "namespace": "mossgate",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q189",
+   "q": "what does a minute of riding cost",
+   "namespace": "mossgate",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q190",
+   "q": "What is the rate limit on our API?",
+   "namespace": "mossgate",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q191",
+   "q": "How do I roll back to the previous release?",
+   "namespace": "mossgate",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q192",
+   "q": "From what amount does a refund need a second approver?",
+   "namespace": "mossgate",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q193",
+   "q": "by what hour does the daily data have to be public",
+   "namespace": "mossgate",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q194",
+   "q": "Whose wedding am I giving a speech at?",
+   "namespace": "mossgate",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q195",
+   "q": "When is choir practice?",
+   "namespace": "mossgate",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q196",
+   "q": "How are amounts of money stored?",
+   "namespace": "pennant",
+   "kind": "plain",
+   "expected": [
+    "m122"
+   ],
+   "answer": "integers in the smallest currency unit with currency code"
+  },
+  {
+   "id": "q197",
+   "q": "Where are feature flags kept?",
+   "namespace": "pennant",
+   "kind": "plain",
+   "expected": [
+    "m124"
+   ],
+   "answer": "Unleash"
+  },
+  {
+   "id": "q198",
+   "q": "Where do Pennant's secrets live?",
+   "namespace": "pennant",
+   "kind": "plain",
+   "expected": [
+    "m125"
+   ],
+   "answer": "HashiCorp Vault under kv/pennant"
+  },
+  {
+   "id": "q199",
+   "q": "When does on-call change hands?",
+   "namespace": "pennant",
+   "kind": "plain",
+   "expected": [
+    "m127"
+   ],
+   "answer": "Wednesdays at noon"
+  },
+  {
+   "id": "q200",
+   "q": "What do Pennant's services use to talk to each other?",
+   "namespace": "pennant",
+   "kind": "plain",
+   "expected": [
+    "m131"
+   ],
+   "answer": "NATS JetStream"
+  },
+  {
+   "id": "q201",
+   "q": "When is the penetration test booked?",
+   "namespace": "pennant",
+   "kind": "plain",
+   "expected": [
+    "m134"
+   ],
+   "answer": "week of 8 March 2027"
+  },
+  {
+   "id": "q202",
+   "q": "What tool runs the migrations?",
+   "namespace": "pennant",
+   "kind": "plain",
+   "expected": [
+    "m135"
+   ],
+   "answer": "goose"
+  },
+  {
+   "id": "q203",
+   "q": "How many days after the due date are reminders sent?",
+   "namespace": "pennant",
+   "kind": "plain",
+   "expected": [
+    "m137"
+   ],
+   "answer": "7, 21 and 35"
+  },
+  {
+   "id": "q204",
+   "q": "How long is each API version supported?",
+   "namespace": "pennant",
+   "kind": "plain",
+   "expected": [
+    "m139"
+   ],
+   "answer": "18 months"
+  },
+  {
+   "id": "q205",
+   "q": "Who do security reports go to?",
+   "namespace": "pennant",
+   "kind": "plain",
+   "expected": [
+    "m140"
+   ],
+   "answer": "Emeka Thorsen"
+  },
+  {
+   "id": "q206",
+   "q": "how many nodes does the cluster have",
+   "namespace": "pennant",
+   "kind": "plain",
+   "expected": [
+    "m150"
+   ],
+   "answer": "fourteen"
+  },
+  {
+   "id": "q207",
+   "q": "How many reviews does a change in the ledger need?",
+   "namespace": "pennant",
+   "kind": "plain",
+   "expected": [
+    "m152"
+   ],
+   "answer": "two"
+  },
+  {
+   "id": "q208",
+   "q": "How long do invoices have to be kept?",
+   "namespace": "pennant",
+   "kind": "plain",
+   "expected": [
+    "m157"
+   ],
+   "answer": "ten years"
+  },
+  {
+   "id": "q209",
+   "q": "what formats our go code",
+   "namespace": "pennant",
+   "kind": "plain",
+   "expected": [
+    "m160"
+   ],
+   "answer": "gofumpt"
+  },
+  {
+   "id": "q210",
+   "q": "What is the maximum size of the Chromium pool?",
+   "namespace": "pennant",
+   "kind": "plain",
+   "expected": [
+    "m149"
+   ],
+   "answer": "six instances"
+  },
+  {
+   "id": "q211",
+   "q": "what prevents somebody from paying for the same bill two times",
+   "namespace": "pennant",
+   "kind": "reworded",
+   "expected": [
+    "m126"
+   ],
+   "answer": "idempotency key per charge and a 04:00 comparison with the settlement file"
+  },
+  {
+   "id": "q212",
+   "q": "which company handles visa and mastercard for us",
+   "namespace": "pennant",
+   "kind": "reworded",
+   "expected": [
+    "m128"
+   ],
+   "answer": "Marlin Pay"
+  },
+  {
+   "id": "q213",
+   "q": "Is it a problem if a bill's sequence skips one?",
+   "namespace": "pennant",
+   "kind": "reworded",
+   "expected": [
+    "m129"
+   ],
+   "answer": "yes, German tax law forbids gaps"
+  },
+  {
+   "id": "q214",
+   "q": "how do I push a new build out to customers",
+   "namespace": "pennant",
+   "kind": "reworded",
+   "expected": [
+    "m130"
+   ],
+   "answer": "change the image tag in pennant-deploy, one approval, Argo CD"
+  },
+  {
+   "id": "q215",
+   "q": "someone wants 2500 back, can I do it alone",
+   "namespace": "pennant",
+   "kind": "reworded",
+   "expected": [
+    "m132"
+   ],
+   "answer": "no, a second person must approve above 1,000 euros"
+  },
+  {
+   "id": "q216",
+   "q": "I found a hole that lets strangers in. Who should hear about it first?",
+   "namespace": "pennant",
+   "kind": "reworded",
+   "expected": [
+    "m140"
+   ],
+   "answer": "Emeka Thorsen"
+  },
+  {
+   "id": "q217",
+   "q": "what goes on the payment form for clients in zurich",
+   "namespace": "pennant",
+   "kind": "reworded",
+   "expected": [
+    "m138"
+   ],
+   "answer": "QR-bill slip with a 27-digit reference"
+  },
+  {
+   "id": "q218",
+   "q": "do we keep a record of all calls end to end, or only some",
+   "namespace": "pennant",
+   "kind": "reworded",
+   "expected": [
+    "m141"
+   ],
+   "answer": "10 percent sampled, but all ledger requests kept"
+  },
+  {
+   "id": "q219",
+   "q": "the government is lowering the sales levy, how do I put that in",
+   "namespace": "pennant",
+   "kind": "reworded",
+   "expected": [
+    "m142"
+   ],
+   "answer": "add a new row to the VAT table, never change an existing one"
+  },
+  {
+   "id": "q220",
+   "q": "Why did we switch the helpdesk messenger?",
+   "namespace": "pennant",
+   "kind": "reworded",
+   "expected": [
+    "m143"
+   ],
+   "answer": "customer data must stay in the EU"
+  },
+  {
+   "id": "q221",
+   "q": "how do i get the whole thing going on my own machine",
+   "namespace": "pennant",
+   "kind": "reworded",
+   "expected": [
+    "m144"
+   ],
+   "answer": "make up"
+  },
+  {
+   "id": "q222",
+   "q": "it's the 2nd, is now a good time to change the bookkeeping code",
+   "namespace": "pennant",
+   "kind": "reworded",
+   "expected": [
+    "m145"
+   ],
+   "answer": "no, not in the first four working days"
+  },
+  {
+   "id": "q223",
+   "q": "how quickly should a bill reach the client once somebody okays it",
+   "namespace": "pennant",
+   "kind": "reworded",
+   "expected": [
+    "m146"
+   ],
+   "answer": "99.9 percent within five minutes"
+  },
+  {
+   "id": "q224",
+   "q": "What must I watch out for when printing bank account numbers for debugging?",
+   "namespace": "pennant",
+   "kind": "reworded",
+   "expected": [
+    "m147"
+   ],
+   "answer": "IBANs must never be logged; structured fields bypass the mask"
+  },
+  {
+   "id": "q225",
+   "q": "who are the change announcements aimed at",
+   "namespace": "pennant",
+   "kind": "reworded",
+   "expected": [
+    "m148"
+   ],
+   "answer": "box-office staff, no technical words"
+  },
+  {
+   "id": "q226",
+   "q": "which client gets one bill for everything they own",
+   "namespace": "pennant",
+   "kind": "reworded",
+   "expected": [
+    "m151"
+   ],
+   "answer": "Orpheum Group"
+  },
+  {
+   "id": "q227",
+   "q": "a client's server is down and misses our callbacks, what happens",
+   "namespace": "pennant",
+   "kind": "reworded",
+   "expected": [
+    "m153"
+   ],
+   "answer": "retried for three days, then switched off with an email"
+  },
+  {
+   "id": "q228",
+   "q": "where is it written down why the cents come out the way they do",
+   "namespace": "pennant",
+   "kind": "reworded",
+   "expected": [
+    "m154"
+   ],
+   "answer": "docs/rounding.md"
+  },
+  {
+   "id": "q229",
+   "q": "why don't we just store everything as a stream of things that happened",
+   "namespace": "pennant",
+   "kind": "reworded",
+   "expected": [
+    "m155"
+   ],
+   "answer": "auditors wanted plain double-entry tables; ADR 11"
+  },
+  {
+   "id": "q230",
+   "q": "my fake visa stopped working on monday morning",
+   "namespace": "pennant",
+   "kind": "reworded",
+   "expected": [
+    "m156"
+   ],
+   "answer": "the Marlin Pay sandbox is wiped Mondays at 06:00"
+  },
+  {
+   "id": "q231",
+   "q": "any dates in january when shipping is off limits",
+   "namespace": "pennant",
+   "kind": "reworded",
+   "expected": [
+    "m158"
+   ],
+   "answer": "21 and 22 January 2027, hackathon"
+  },
+  {
+   "id": "q232",
+   "q": "I reworded what people see when their payment fails. Does anyone need to look at that?",
+   "namespace": "pennant",
+   "kind": "reworded",
+   "expected": [
+    "m159"
+   ],
+   "answer": "yes, Lucinda Farrow-Beck"
+  },
+  {
+   "id": "q233",
+   "q": "who actually buys our product",
+   "namespace": "pennant",
+   "kind": "reworded",
+   "expected": [
+    "m121"
+   ],
+   "answer": "about 900 small theatres and music venues"
+  },
+  {
+   "id": "q234",
+   "q": "is the rabbit still running somewhere",
+   "namespace": "pennant",
+   "kind": "reworded",
+   "expected": [
+    "m131"
+   ],
+   "answer": "no, switched off after the move to NATS JetStream"
+  },
+  {
+   "id": "q235",
+   "q": "what comes after we've nagged a late payer three times",
+   "namespace": "pennant",
+   "kind": "reworded",
+   "expected": [
+    "m137"
+   ],
+   "answer": "a human takes over the case"
+  },
+  {
+   "id": "q236",
+   "q": "What does Marlin Pay charge per transaction?",
+   "namespace": "pennant",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q237",
+   "q": "Where did Roswitha go after she left?",
+   "namespace": "pennant",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q238",
+   "q": "How much did last year's penetration test cost?",
+   "namespace": "pennant",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q239",
+   "q": "Who is on call this week?",
+   "namespace": "pennant",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q240",
+   "q": "What was our income last quarter?",
+   "namespace": "pennant",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q241",
+   "q": "How many invoices does Orpheum Group owe us for?",
+   "namespace": "pennant",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q242",
+   "q": "which finnish company hosts the support chat",
+   "namespace": "pennant",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q243",
+   "q": "How much do we pay for the Kubernetes cluster?",
+   "namespace": "pennant",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q244",
+   "q": "Who is our account manager at Kessel & Roth?",
+   "namespace": "pennant",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q245",
+   "q": "What is the theme of the hackathon?",
+   "namespace": "pennant",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q246",
+   "q": "What is the currency of Vietnam?",
+   "namespace": "pennant",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q247",
+   "q": "how do I get red wine out of a carpet",
+   "namespace": "pennant",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q248",
+   "q": "Who invented double-entry bookkeeping?",
+   "namespace": "pennant",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q249",
+   "q": "How far is the Moon from the Earth?",
+   "namespace": "pennant",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q250",
+   "q": "give me a synonym for happy",
+   "namespace": "pennant",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q251",
+   "q": "What is the chemical symbol for tungsten?",
+   "namespace": "pennant",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q252",
+   "q": "How should I name my branch?",
+   "namespace": "pennant",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q253",
+   "q": "what should a commit message start with",
+   "namespace": "pennant",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q254",
+   "q": "What is our naming rule for columns?",
+   "namespace": "pennant",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q255",
+   "q": "When do we do sprint planning?",
+   "namespace": "pennant",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q256",
+   "q": "For how long do we store location tracks?",
+   "namespace": "pennant",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q257",
+   "q": "How do we recognise a duplicate sensor reading?",
+   "namespace": "pennant",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q258",
+   "q": "which tracker are our tasks in",
+   "namespace": "pennant",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q259",
+   "q": "What is my day rate?",
+   "namespace": "pennant",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q260",
+   "q": "who is our gp now",
+   "namespace": "pennant",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q261",
+   "q": "Which RTOS does the lock board use?",
+   "namespace": "spokewise",
+   "kind": "plain",
+   "expected": [
+    "m162"
+   ],
+   "answer": "Zephyr"
+  },
+  {
+   "id": "q262",
+   "q": "What broker do the locks report to?",
+   "namespace": "spokewise",
+   "kind": "plain",
+   "expected": [
+    "m164"
+   ],
+   "answer": "Mosquitto (MQTT)"
+  },
+  {
+   "id": "q263",
+   "q": "What does our CI run on?",
+   "namespace": "spokewise",
+   "kind": "plain",
+   "expected": [
+    "m167"
+   ],
+   "answer": "Buildkite with our own runner"
+  },
+  {
+   "id": "q264",
+   "q": "At what percentage does the low-battery warning trigger?",
+   "namespace": "spokewise",
+   "kind": "plain",
+   "expected": [
+    "m173"
+   ],
+   "answer": "22 percent"
+  },
+  {
+   "id": "q265",
+   "q": "What is the fleet backend written in?",
+   "namespace": "spokewise",
+   "kind": "plain",
+   "expected": [
+    "m174"
+   ],
+   "answer": "Elixir with Phoenix"
+  },
+  {
+   "id": "q266",
+   "q": "After how many days are ride tracks deleted?",
+   "namespace": "spokewise",
+   "kind": "plain",
+   "expected": [
+    "m175"
+   ],
+   "answer": "60 days"
+  },
+  {
+   "id": "q267",
+   "q": "Who supplies our SIM cards?",
+   "namespace": "spokewise",
+   "kind": "plain",
+   "expected": [
+    "m178"
+   ],
+   "answer": "Oxbow Mobile"
+  },
+  {
+   "id": "q268",
+   "q": "What time is the stand-up?",
+   "namespace": "spokewise",
+   "kind": "plain",
+   "expected": [
+    "m181"
+   ],
+   "answer": "11:00"
+  },
+  {
+   "id": "q269",
+   "q": "When is Tartu supposed to open?",
+   "namespace": "spokewise",
+   "kind": "plain",
+   "expected": [
+    "m182"
+   ],
+   "answer": "April 2027"
+  },
+  {
+   "id": "q270",
+   "q": "How long do new circuit boards take from the factory?",
+   "namespace": "spokewise",
+   "kind": "plain",
+   "expected": [
+    "m186"
+   ],
+   "answer": "seven weeks"
+  },
+  {
+   "id": "q271",
+   "q": "How long is the Bluetooth pairing code valid?",
+   "namespace": "spokewise",
+   "kind": "plain",
+   "expected": [
+    "m189"
+   ],
+   "answer": "45 seconds"
+  },
+  {
+   "id": "q272",
+   "q": "what does fault code E3 mean",
+   "namespace": "spokewise",
+   "kind": "plain",
+   "expected": [
+    "m192"
+   ],
+   "answer": "water inside the case"
+  },
+  {
+   "id": "q273",
+   "q": "Who is the fleet insured with?",
+   "namespace": "spokewise",
+   "kind": "plain",
+   "expected": [
+    "m194"
+   ],
+   "answer": "Fjordmark Assurance"
+  },
+  {
+   "id": "q274",
+   "q": "What does a ride cost per minute?",
+   "namespace": "spokewise",
+   "kind": "plain",
+   "expected": [
+    "m195"
+   ],
+   "answer": "23 cents"
+  },
+  {
+   "id": "q275",
+   "q": "When does a ride end?",
+   "namespace": "spokewise",
+   "kind": "plain",
+   "expected": [
+    "m169"
+   ],
+   "answer": "lock shut for 20 seconds inside a parking zone"
+  },
+  {
+   "id": "q276",
+   "q": "what's the worst that could happen if we mislaid those two usb sticks",
+   "namespace": "spokewise",
+   "kind": "reworded",
+   "expected": [
+    "m165"
+   ],
+   "answer": "no lock could ever be updated again"
+  },
+  {
+   "id": "q277",
+   "q": "why won't it install the new version when it's freezing outside",
+   "namespace": "spokewise",
+   "kind": "reworded",
+   "expected": [
+    "m166"
+   ],
+   "answer": "74 locks bricked in Aarhus; must be above zero and over 40 percent charge"
+  },
+  {
+   "id": "q278",
+   "q": "the hardware checks just sit there doing nothing, which unit is to blame",
+   "namespace": "spokewise",
+   "kind": "reworded",
+   "expected": [
+    "m168"
+   ],
+   "answer": "bench lock number 3, broken motor"
+  },
+  {
+   "id": "q279",
+   "q": "what must I set before connecting the programmer so I don't fry anything",
+   "namespace": "spokewise",
+   "kind": "reworded",
+   "expected": [
+    "m171"
+   ],
+   "answer": "adapter switch at 3.3 volts"
+  },
+  {
+   "id": "q280",
+   "q": "can the repair crew's screens be english only",
+   "namespace": "spokewise",
+   "kind": "reworded",
+   "expected": [
+    "m172"
+   ],
+   "answer": "no, French is needed for Rouen"
+  },
+  {
+   "id": "q281",
+   "q": "who can pull a damaged one out of service in france",
+   "namespace": "spokewise",
+   "kind": "reworded",
+   "expected": [
+    "m176"
+   ],
+   "answer": "Baptiste Quennell"
+  },
+  {
+   "id": "q282",
+   "q": "why don't we know where every one is at all times",
+   "namespace": "spokewise",
+   "kind": "reworded",
+   "expected": [
+    "m179"
+   ],
+   "answer": "GPS only while moving plus one fix every six hours, to save the battery"
+  },
+  {
+   "id": "q283",
+   "q": "what happens when a thief picks one up and walks off with it",
+   "namespace": "spokewise",
+   "kind": "reworded",
+   "expected": [
+    "m180"
+   ],
+   "answer": "alarm and position every 30 seconds for one hour"
+  },
+  {
+   "id": "q284",
+   "q": "may I use malloc in here",
+   "namespace": "spokewise",
+   "kind": "reworded",
+   "expected": [
+    "m184"
+   ],
+   "answer": "no dynamic memory after start-up"
+  },
+  {
+   "id": "q285",
+   "q": "I need to buy more PCBs, who do I ask",
+   "namespace": "spokewise",
+   "kind": "reworded",
+   "expected": [
+    "m185"
+   ],
+   "answer": "Hedvika Lomax"
+  },
+  {
+   "id": "q286",
+   "q": "which town gets different rubber for the cold months",
+   "namespace": "spokewise",
+   "kind": "reworded",
+   "expected": [
+    "m187"
+   ],
+   "answer": "Aarhus, second week of November"
+  },
+  {
+   "id": "q287",
+   "q": "Why don't we just pay Google for the street view the customers see?",
+   "namespace": "spokewise",
+   "kind": "reworded",
+   "expected": [
+    "m188"
+   ],
+   "answer": "it would have cost 30,000 euros a year; own OpenStreetMap tiles"
+  },
+  {
+   "id": "q288",
+   "q": "does anything get lost when there's no connection for a while",
+   "namespace": "spokewise",
+   "kind": "reworded",
+   "expected": [
+    "m190"
+   ],
+   "answer": "no, the last 500 events are kept and sent later"
+  },
+  {
+   "id": "q289",
+   "q": "why is the housing plastic and not metal",
+   "namespace": "spokewise",
+   "kind": "reworded",
+   "expected": [
+    "m193"
+   ],
+   "answer": "aluminium blocked the antenna"
+  },
+  {
+   "id": "q290",
+   "q": "my test unit can't reach the server from the garage",
+   "namespace": "spokewise",
+   "kind": "reworded",
+   "expected": [
+    "m196"
+   ],
+   "answer": "the workshop Wi-Fi blocks MQTT; use the phone hotspot"
+  },
+  {
+   "id": "q291",
+   "q": "How can I pretend to have hundreds of vehicles on my laptop?",
+   "namespace": "spokewise",
+   "kind": "reworded",
+   "expected": [
+    "m197"
+   ],
+   "answer": "mix fleet.sim --bikes 200"
+  },
+  {
+   "id": "q292",
+   "q": "who should I check with if I want to add a field to what gets sent",
+   "namespace": "spokewise",
+   "kind": "reworded",
+   "expected": [
+    "m198"
+   ],
+   "answer": "Priyamvada Castellane"
+  },
+  {
+   "id": "q293",
+   "q": "what happened to the thing that noticed whether it was propped up",
+   "namespace": "spokewise",
+   "kind": "reworded",
+   "expected": [
+    "m199"
+   ],
+   "answer": "kickstand sensors dropped in revision D, they broke on cobbles"
+  },
+  {
+   "id": "q294",
+   "q": "a customer is stranded and can't get theirs unfastened",
+   "namespace": "spokewise",
+   "kind": "reworded",
+   "expected": [
+    "m200"
+   ],
+   "answer": "support can open it remotely from the admin page, recorded with name and reason"
+  },
+  {
+   "id": "q295",
+   "q": "when do we all talk each morning",
+   "namespace": "spokewise",
+   "kind": "reworded",
+   "expected": [
+    "m181"
+   ],
+   "answer": "11:00"
+  },
+  {
+   "id": "q296",
+   "q": "is there still a fee just for starting",
+   "namespace": "spokewise",
+   "kind": "reworded",
+   "expected": [
+    "m195"
+   ],
+   "answer": "no, unlocking is free"
+  },
+  {
+   "id": "q297",
+   "q": "how did we choose the pitch of the noise it makes",
+   "namespace": "spokewise",
+   "kind": "reworded",
+   "expected": [
+    "m177"
+   ],
+   "answer": "2.7 kHz, where the buzzer is loudest"
+  },
+  {
+   "id": "q298",
+   "q": "where can people hire one of these",
+   "namespace": "spokewise",
+   "kind": "reworded",
+   "expected": [
+    "m161"
+   ],
+   "answer": "Ghent, Rouen and Aarhus"
+  },
+  {
+   "id": "q299",
+   "q": "how do I name a private field in a class",
+   "namespace": "spokewise",
+   "kind": "reworded",
+   "expected": [
+    "m183"
+   ],
+   "answer": "with a trailing underscore"
+  },
+  {
+   "id": "q300",
+   "q": "when does the van get told that one is running out of juice",
+   "namespace": "spokewise",
+   "kind": "reworded",
+   "expected": [
+    "m173"
+   ],
+   "answer": "at 22 percent"
+  },
+  {
+   "id": "q301",
+   "q": "How many bikes were stolen last year?",
+   "namespace": "spokewise",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q302",
+   "q": "What is the PIN of the YubiKey?",
+   "namespace": "spokewise",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q303",
+   "q": "How much does one lock board cost to make?",
+   "namespace": "spokewise",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q304",
+   "q": "which bank holds the second key",
+   "namespace": "spokewise",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q305",
+   "q": "What does the insurance cost us per year?",
+   "namespace": "spokewise",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q306",
+   "q": "How many bikes are there in Ghent alone?",
+   "namespace": "spokewise",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q307",
+   "q": "What time zone is Priyamvada in now?",
+   "namespace": "spokewise",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q308",
+   "q": "How did the council in Tartu vote?",
+   "namespace": "spokewise",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q309",
+   "q": "Which factory makes our nylon cases?",
+   "namespace": "spokewise",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q310",
+   "q": "what is baptiste's mobile number",
+   "namespace": "spokewise",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q311",
+   "q": "Who won the first Tour de France?",
+   "namespace": "spokewise",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q312",
+   "q": "What is the boiling point of mercury?",
+   "namespace": "spokewise",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q313",
+   "q": "how do you say thank you in japanese",
+   "namespace": "spokewise",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q314",
+   "q": "What does SOLID stand for in object-oriented design?",
+   "namespace": "spokewise",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q315",
+   "q": "which planet has the most moons",
+   "namespace": "spokewise",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q316",
+   "q": "Suggest a name for a ginger cat.",
+   "namespace": "spokewise",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q317",
+   "q": "What command runs the test suite?",
+   "namespace": "spokewise",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q318",
+   "q": "Which Python version are we on?",
+   "namespace": "spokewise",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q319",
+   "q": "Which vault product holds our credentials?",
+   "namespace": "spokewise",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q320",
+   "q": "What identity provider do users log in with?",
+   "namespace": "spokewise",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q321",
+   "q": "how many reviewers does a merge need",
+   "namespace": "spokewise",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q322",
+   "q": "How many people are on our mailing list?",
+   "namespace": "spokewise",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q323",
+   "q": "Which publisher are we with?",
+   "namespace": "spokewise",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q324",
+   "q": "When is the allotment fee due?",
+   "namespace": "spokewise",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q325",
+   "q": "which evening does my band rehearse",
+   "namespace": "spokewise",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q326",
+   "q": "What am I allergic to?",
+   "namespace": "ines",
+   "kind": "plain",
+   "expected": [
+    "m203"
+   ],
+   "answer": "penicillin"
+  },
+  {
+   "id": "q327",
+   "q": "When are Lotte's cello lessons?",
+   "namespace": "ines",
+   "kind": "plain",
+   "expected": [
+    "m206"
+   ],
+   "answer": "Thursdays at 17:15"
+  },
+  {
+   "id": "q328",
+   "q": "When is the house near Collioure rented?",
+   "namespace": "ines",
+   "kind": "plain",
+   "expected": [
+    "m208"
+   ],
+   "answer": "10 to 24 July 2027"
+  },
+  {
+   "id": "q329",
+   "q": "What car do I have?",
+   "namespace": "ines",
+   "kind": "plain",
+   "expected": [
+    "m215"
+   ],
+   "answer": "a white Kia EV3"
+  },
+  {
+   "id": "q330",
+   "q": "which days do I work from home",
+   "namespace": "ines",
+   "kind": "plain",
+   "expected": [
+    "m218"
+   ],
+   "answer": "Mondays and Fridays"
+  },
+  {
+   "id": "q331",
+   "q": "When does my passport run out?",
+   "namespace": "ines",
+   "kind": "plain",
+   "expected": [
+    "m224"
+   ],
+   "answer": "3 March 2028"
+  },
+  {
+   "id": "q332",
+   "q": "When is Joost's birthday?",
+   "namespace": "ines",
+   "kind": "plain",
+   "expected": [
+    "m219"
+   ],
+   "answer": "6 December"
+  },
+  {
+   "id": "q333",
+   "q": "Who has our spare house key?",
+   "namespace": "ines",
+   "kind": "plain",
+   "expected": [
+    "m222"
+   ],
+   "answer": "Mrs Claes at number 14"
+  },
+  {
+   "id": "q334",
+   "q": "Where does Ines's father live?",
+   "namespace": "ines",
+   "kind": "plain",
+   "expected": [
+    "m226"
+   ],
+   "answer": "care home Ter Linde, room 208"
+  },
+  {
+   "id": "q335",
+   "q": "Who is our family doctor?",
+   "namespace": "ines",
+   "kind": "plain",
+   "expected": [
+    "m231"
+   ],
+   "answer": "Dr Idris Lemmens"
+  },
+  {
+   "id": "q336",
+   "q": "What medicine does Pixie get?",
+   "namespace": "ines",
+   "kind": "plain",
+   "expected": [
+    "m234"
+   ],
+   "answer": "half a thyroid tablet morning and evening"
+  },
+  {
+   "id": "q337",
+   "q": "when is saskia's wedding",
+   "namespace": "ines",
+   "kind": "plain",
+   "expected": [
+    "m236"
+   ],
+   "answer": "22 May 2027"
+  },
+  {
+   "id": "q338",
+   "q": "What interest rate do we have on the mortgage?",
+   "namespace": "ines",
+   "kind": "plain",
+   "expected": [
+    "m229"
+   ],
+   "answer": "1.85 percent, fixed until 2034"
+  },
+  {
+   "id": "q339",
+   "q": "What shoe size do I wear?",
+   "namespace": "ines",
+   "kind": "plain",
+   "expected": [
+    "m237"
+   ],
+   "answer": "39"
+  },
+  {
+   "id": "q340",
+   "q": "Who is Emiel's teacher this year?",
+   "namespace": "ines",
+   "kind": "plain",
+   "expected": [
+    "m230"
+   ],
+   "answer": "Juf Katrien"
+  },
+  {
+   "id": "q341",
+   "q": "what's wrong with dad",
+   "namespace": "ines",
+   "kind": "reworded",
+   "expected": [
+    "m202"
+   ],
+   "answer": "Parkinson's disease"
+  },
+  {
+   "id": "q342",
+   "q": "he's eaten a biscuit with almonds in it, where's the injection",
+   "namespace": "ines",
+   "kind": "reworded",
+   "expected": [
+    "m205"
+   ],
+   "answer": "front pocket of his school bag; spare in kitchen drawer beside the oven"
+  },
+  {
+   "id": "q343",
+   "q": "when is a good moment to ring canada",
+   "namespace": "ines",
+   "kind": "reworded",
+   "expected": [
+    "m207"
+   ],
+   "answer": "after 15:00 Belgian time"
+  },
+  {
+   "id": "q344",
+   "q": "which herb should the cook leave out for me",
+   "namespace": "ines",
+   "kind": "reworded",
+   "expected": [
+    "m209"
+   ],
+   "answer": "coriander"
+  },
+  {
+   "id": "q345",
+   "q": "why do I have to do the morning run with the kids alone some weeks",
+   "namespace": "ines",
+   "kind": "reworded",
+   "expected": [
+    "m210"
+   ],
+   "answer": "Joost works nights at the port every third week"
+  },
+  {
+   "id": "q346",
+   "q": "How should a note to the council written on my behalf end?",
+   "namespace": "ines",
+   "kind": "reworded",
+   "expected": [
+    "m211"
+   ],
+   "answer": "Met vriendelijke groet"
+  },
+  {
+   "id": "q347",
+   "q": "what do we do every year to remember mum",
+   "namespace": "ines",
+   "kind": "reworded",
+   "expected": [
+    "m213"
+   ],
+   "answer": "visit her grave in Lier on 2 November, then waffles"
+  },
+  {
+   "id": "q348",
+   "q": "is anything about the heating going to cost us soon",
+   "namespace": "ines",
+   "kind": "reworded",
+   "expected": [
+    "m214"
+   ],
+   "answer": "the expansion vessel needs replacing within two years"
+  },
+  {
+   "id": "q349",
+   "q": "my head is starting to pound, what do I take and how fast",
+   "namespace": "ines",
+   "kind": "reworded",
+   "expected": [
+    "m216"
+   ],
+   "answer": "sumatriptan within the first half hour"
+  },
+  {
+   "id": "q350",
+   "q": "which old factory am I making into apartments",
+   "namespace": "ines",
+   "kind": "reworded",
+   "expected": [
+    "m217"
+   ],
+   "answer": "the old linen mill in Kortrijk"
+  },
+  {
+   "id": "q351",
+   "q": "what language am I secretly studying, and who for",
+   "namespace": "ines",
+   "kind": "reworded",
+   "expected": [
+    "m220"
+   ],
+   "answer": "Portuguese, for sister-in-law Graça"
+  },
+  {
+   "id": "q352",
+   "q": "my son's friend has a labrador, is that a problem",
+   "namespace": "ines",
+   "kind": "reworded",
+   "expected": [
+    "m223"
+   ],
+   "answer": "Emiel is afraid of dogs"
+  },
+  {
+   "id": "q353",
+   "q": "a nice book for my nightstand?",
+   "namespace": "ines",
+   "kind": "reworded",
+   "expected": [
+    "m225"
+   ],
+   "answer": "an old detective novel"
+  },
+  {
+   "id": "q354",
+   "q": "how do I get into where the bicycles are kept",
+   "namespace": "ines",
+   "kind": "reworded",
+   "expected": [
+    "m227"
+   ],
+   "answer": "code on the back of the hall calendar"
+  },
+  {
+   "id": "q355",
+   "q": "who do I go jogging with",
+   "namespace": "ines",
+   "kind": "reworded",
+   "expected": [
+    "m228"
+   ],
+   "answer": "Saskia"
+  },
+  {
+   "id": "q356",
+   "q": "what can I cook her on a wednesday",
+   "namespace": "ines",
+   "kind": "reworded",
+   "expected": [
+    "m232"
+   ],
+   "answer": "something without meat"
+  },
+  {
+   "id": "q357",
+   "q": "how often does my daughter's mouth need looking at",
+   "namespace": "ines",
+   "kind": "reworded",
+   "expected": [
+    "m233"
+   ],
+   "answer": "every six weeks"
+  },
+  {
+   "id": "q358",
+   "q": "should you suggest something digital for what I scribble down at the building",
+   "namespace": "ines",
+   "kind": "reworded",
+   "expected": [
+    "m235"
+   ],
+   "answer": "no, she wants to keep her paper notebook"
+  },
+  {
+   "id": "q359",
+   "q": "what's the damage going to be for stopping the rain coming in",
+   "namespace": "ines",
+   "kind": "reworded",
+   "expected": [
+    "m238"
+   ],
+   "answer": "2,300 euros in the first quote"
+  },
+  {
+   "id": "q360",
+   "q": "which club's money do I look after",
+   "namespace": "ines",
+   "kind": "reworded",
+   "expected": [
+    "m239"
+   ],
+   "answer": "the neighbourhood garden's"
+  },
+  {
+   "id": "q361",
+   "q": "Would she accept a flight to a work event in Scandinavia?",
+   "namespace": "ines",
+   "kind": "reworded",
+   "expected": [
+    "m240"
+   ],
+   "answer": "no, she prefers the train and refused Oslo"
+  },
+  {
+   "id": "q362",
+   "q": "between what hours can I pop in on papa",
+   "namespace": "ines",
+   "kind": "reworded",
+   "expected": [
+    "m226"
+   ],
+   "answer": "14:00 to 19:00"
+  },
+  {
+   "id": "q363",
+   "q": "how much notice before the balance on our summer place must be settled",
+   "namespace": "ines",
+   "kind": "reworded",
+   "expected": [
+    "m208"
+   ],
+   "answer": "due 1 June"
+  },
+  {
+   "id": "q364",
+   "q": "one of the kids has a fever, which practice do I call",
+   "namespace": "ines",
+   "kind": "reworded",
+   "expected": [
+    "m231"
+   ],
+   "answer": "Dr Idris Lemmens, health centre by the station"
+  },
+  {
+   "id": "q365",
+   "q": "does our vehicle need petrol",
+   "namespace": "ines",
+   "kind": "reworded",
+   "expected": [
+    "m215"
+   ],
+   "answer": "no, it is electric (Kia EV3)"
+  },
+  {
+   "id": "q366",
+   "q": "How much is the monthly mortgage payment?",
+   "namespace": "ines",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q367",
+   "q": "What does the care home cost per month?",
+   "namespace": "ines",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q368",
+   "q": "What is Dr Lemmens's phone number?",
+   "namespace": "ines",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q369",
+   "q": "What did I give Joost the year before last?",
+   "namespace": "ines",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q370",
+   "q": "How old is my father?",
+   "namespace": "ines",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q371",
+   "q": "What is the name of the man Saskia is marrying?",
+   "namespace": "ines",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q372",
+   "q": "Which venue in Bruges is Saskia's wedding in?",
+   "namespace": "ines",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q373",
+   "q": "What is the surname of Lotte's cello teacher?",
+   "namespace": "ines",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q374",
+   "q": "How much did I get for the Skoda?",
+   "namespace": "ines",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q375",
+   "q": "What dose of sumatriptan do I take?",
+   "namespace": "ines",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q376",
+   "q": "How many keys does a piano have?",
+   "namespace": "ines",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q377",
+   "q": "what's a good substitute for buttermilk",
+   "namespace": "ines",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q378",
+   "q": "Who designed the Sagrada Familia?",
+   "namespace": "ines",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q379",
+   "q": "What does the Latin phrase carpe diem mean?",
+   "namespace": "ines",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q380",
+   "q": "how do i tie a bow tie",
+   "namespace": "ines",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q381",
+   "q": "What is the longest river in South America?",
+   "namespace": "ines",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q382",
+   "q": "Which text editor do I use?",
+   "namespace": "ines",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q383",
+   "q": "What marathon am I training for?",
+   "namespace": "ines",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q384",
+   "q": "what phone have I got",
+   "namespace": "ines",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q385",
+   "q": "How did my eye operation go?",
+   "namespace": "ines",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q386",
+   "q": "Who supplies our electricity?",
+   "namespace": "ines",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q387",
+   "q": "What is my accountant called?",
+   "namespace": "ines",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q388",
+   "q": "how much am i putting into savings every month",
+   "namespace": "ines",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q389",
+   "q": "How do I create a demo ward?",
+   "namespace": "ines",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q390",
+   "q": "How many nodes are in our cluster?",
+   "namespace": "ines",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q391",
+   "q": "What is my day rate for 2027?",
+   "namespace": "tobiah",
+   "kind": "plain",
+   "expected": [
+    "m250"
+   ],
+   "answer": "560 pounds"
+  },
+  {
+   "id": "q392",
+   "q": "What editor does Tobiah use?",
+   "namespace": "tobiah",
+   "kind": "plain",
+   "expected": [
+    "m257"
+   ],
+   "answer": "Helix"
+  },
+  {
+   "id": "q393",
+   "q": "what laptop do I have",
+   "namespace": "tobiah",
+   "kind": "plain",
+   "expected": [
+    "m270"
+   ],
+   "answer": "a ThinkPad T14 with NixOS"
+  },
+  {
+   "id": "q394",
+   "q": "When is the Edinburgh marathon?",
+   "namespace": "tobiah",
+   "kind": "plain",
+   "expected": [
+    "m248"
+   ],
+   "answer": "30 May 2027"
+  },
+  {
+   "id": "q395",
+   "q": "By when does my accountant want the receipts?",
+   "namespace": "tobiah",
+   "kind": "plain",
+   "expected": [
+    "m251"
+   ],
+   "answer": "15 November"
+  },
+  {
+   "id": "q396",
+   "q": "How long does the lease on the flat run?",
+   "namespace": "tobiah",
+   "kind": "plain",
+   "expected": [
+    "m256"
+   ],
+   "answer": "31 August 2027"
+  },
+  {
+   "id": "q397",
+   "q": "when is my dentist appointment",
+   "namespace": "tobiah",
+   "kind": "plain",
+   "expected": [
+    "m261"
+   ],
+   "answer": "12 January 2027 at 8:40"
+  },
+  {
+   "id": "q398",
+   "q": "What is my band called?",
+   "namespace": "tobiah",
+   "kind": "plain",
+   "expected": [
+    "m263"
+   ],
+   "answer": "The Unpaid Interns"
+  },
+  {
+   "id": "q399",
+   "q": "When do I order pump supplies?",
+   "namespace": "tobiah",
+   "kind": "plain",
+   "expected": [
+    "m266"
+   ],
+   "answer": "first Monday of the month, by phone"
+  },
+  {
+   "id": "q400",
+   "q": "How much do I put aside each month for a house?",
+   "namespace": "tobiah",
+   "kind": "plain",
+   "expected": [
+    "m268"
+   ],
+   "answer": "400 pounds"
+  },
+  {
+   "id": "q401",
+   "q": "What animal am I allergic to?",
+   "namespace": "tobiah",
+   "kind": "plain",
+   "expected": [
+    "m269"
+   ],
+   "answer": "cats"
+  },
+  {
+   "id": "q402",
+   "q": "How much do I owe Gideon?",
+   "namespace": "tobiah",
+   "kind": "plain",
+   "expected": [
+    "m273"
+   ],
+   "answer": "1,200 pounds, repaid at 100 a month"
+  },
+  {
+   "id": "q403",
+   "q": "When do I call my grandmother?",
+   "namespace": "tobiah",
+   "kind": "plain",
+   "expected": [
+    "m275"
+   ],
+   "answer": "Sunday evenings at 18:00"
+  },
+  {
+   "id": "q404",
+   "q": "What do I use to back up my machine?",
+   "namespace": "tobiah",
+   "kind": "plain",
+   "expected": [
+    "m278"
+   ],
+   "answer": "restic, to a disk at his mum's house"
+  },
+  {
+   "id": "q405",
+   "q": "How many days after the invoice does the museum pay?",
+   "namespace": "tobiah",
+   "kind": "plain",
+   "expected": [
+    "m253"
+   ],
+   "answer": "45 days"
+  },
+  {
+   "id": "q406",
+   "q": "why might he be snappy with me out of nowhere",
+   "namespace": "tobiah",
+   "kind": "reworded",
+   "expected": [
+    "m242"
+   ],
+   "answer": "low blood sugar; type 1 diabetes, below 4.0"
+  },
+  {
+   "id": "q407",
+   "q": "how should you lay out your replies to me",
+   "namespace": "tobiah",
+   "kind": "reworded",
+   "expected": [
+    "m244"
+   ],
+   "answer": "command or code first, then at most two sentences"
+  },
+  {
+   "id": "q408",
+   "q": "what operation did my mother have",
+   "namespace": "tobiah",
+   "kind": "reworded",
+   "expected": [
+    "m245"
+   ],
+   "answer": "hip replacement in March 2026"
+  },
+  {
+   "id": "q409",
+   "q": "should I bring him a bottle of wine",
+   "namespace": "tobiah",
+   "kind": "reworded",
+   "expected": [
+    "m247"
+   ],
+   "answer": "no, he does not drink alcohol"
+  },
+  {
+   "id": "q410",
+   "q": "how far ahead do I have to ask my boyfriend about a saturday out",
+   "namespace": "tobiah",
+   "kind": "reworded",
+   "expected": [
+    "m249"
+   ],
+   "answer": "three weeks"
+  },
+  {
+   "id": "q411",
+   "q": "quick script i'll bin on friday, what should it be written in",
+   "namespace": "tobiah",
+   "kind": "reworded",
+   "expected": [
+    "m252"
+   ],
+   "answer": "Python"
+  },
+  {
+   "id": "q412",
+   "q": "which days are off limits because my nieces are around",
+   "namespace": "tobiah",
+   "kind": "reworded",
+   "expected": [
+    "m254"
+   ],
+   "answer": "every second weekend"
+  },
+  {
+   "id": "q413",
+   "q": "What could we serve him for dinner?",
+   "namespace": "tobiah",
+   "kind": "reworded",
+   "expected": [
+    "m255"
+   ],
+   "answer": "vegetarian food"
+  },
+  {
+   "id": "q414",
+   "q": "how do I get around without two wheels, or did I get a new set",
+   "namespace": "tobiah",
+   "kind": "reworded",
+   "expected": [
+    "m258"
+   ],
+   "answer": "no replacement bought after the theft in May 2026"
+  },
+  {
+   "id": "q415",
+   "q": "what's the best way to send him to a conference in Paris",
+   "namespace": "tobiah",
+   "kind": "reworded",
+   "expected": [
+    "m259"
+   ],
+   "answer": "by train through the tunnel; he is afraid of flying"
+  },
+  {
+   "id": "q416",
+   "q": "the work is committed, shall I send it to the remote",
+   "namespace": "tobiah",
+   "kind": "reworded",
+   "expected": [
+    "m260"
+   ],
+   "answer": "no, never push for him"
+  },
+  {
+   "id": "q417",
+   "q": "any hotkeys I'd hate",
+   "namespace": "tobiah",
+   "kind": "reworded",
+   "expected": [
+    "m262"
+   ],
+   "answer": "ones needing three keys on the left hand"
+  },
+  {
+   "id": "q418",
+   "q": "where are we for the holidays this winter",
+   "namespace": "tobiah",
+   "kind": "reworded",
+   "expected": [
+    "m265"
+   ],
+   "answer": "Stornoway, with Callum's parents"
+  },
+  {
+   "id": "q419",
+   "q": "what is that mysterious slot on alternate fridays really",
+   "namespace": "tobiah",
+   "kind": "reworded",
+   "expected": [
+    "m267"
+   ],
+   "answer": "therapy at 16:00"
+  },
+  {
+   "id": "q420",
+   "q": "am I engaged",
+   "namespace": "tobiah",
+   "kind": "reworded",
+   "expected": [
+    "m271"
+   ],
+   "answer": "yes, since 4 October 2026"
+  },
+  {
+   "id": "q421",
+   "q": "how do I like the clock and calendar written",
+   "namespace": "tobiah",
+   "kind": "reworded",
+   "expected": [
+    "m272"
+   ],
+   "answer": "24-hour times and ISO dates"
+  },
+  {
+   "id": "q422",
+   "q": "what should be playing while I focus",
+   "namespace": "tobiah",
+   "kind": "reworded",
+   "expected": [
+    "m274"
+   ],
+   "answer": "brown noise"
+  },
+  {
+   "id": "q423",
+   "q": "I can't get onto the courier's staging boxes, what do I need",
+   "namespace": "tobiah",
+   "kind": "reworded",
+   "expected": [
+    "m276"
+   ],
+   "answer": "its VPN, with the token app on the old phone in the desk drawer"
+  },
+  {
+   "id": "q424",
+   "q": "is an espresso at 3pm a good idea",
+   "namespace": "tobiah",
+   "kind": "reworded",
+   "expected": [
+    "m277"
+   ],
+   "answer": "no, none after noon"
+  },
+  {
+   "id": "q425",
+   "q": "ideas for something my fiancé would love to unwrap",
+   "namespace": "tobiah",
+   "kind": "reworded",
+   "expected": [
+    "m279"
+   ],
+   "answer": "things like the pottery course or darts tickets"
+  },
+  {
+   "id": "q426",
+   "q": "when does he reply to bug reports for his hobby program",
+   "namespace": "tobiah",
+   "kind": "reworded",
+   "expected": [
+    "m280"
+   ],
+   "answer": "Saturdays only"
+  },
+  {
+   "id": "q427",
+   "q": "how fast am I hoping to go on race day",
+   "namespace": "tobiah",
+   "kind": "reworded",
+   "expected": [
+    "m248"
+   ],
+   "answer": "under 3:45"
+  },
+  {
+   "id": "q428",
+   "q": "which program's shortcuts should you give me",
+   "namespace": "tobiah",
+   "kind": "reworded",
+   "expected": [
+    "m257"
+   ],
+   "answer": "Helix"
+  },
+  {
+   "id": "q429",
+   "q": "what operating system am I on",
+   "namespace": "tobiah",
+   "kind": "reworded",
+   "expected": [
+    "m270"
+   ],
+   "answer": "NixOS"
+  },
+  {
+   "id": "q430",
+   "q": "what should I quote a customer who rings next spring",
+   "namespace": "tobiah",
+   "kind": "reworded",
+   "expected": [
+    "m250"
+   ],
+   "answer": "560 pounds a day"
+  },
+  {
+   "id": "q431",
+   "q": "What is the name of the museum I work for?",
+   "namespace": "tobiah",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q432",
+   "q": "How much does the house we want cost?",
+   "namespace": "tobiah",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q433",
+   "q": "How much rent do we pay for the flat?",
+   "namespace": "tobiah",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q434",
+   "q": "What time does the ferry to Stornoway leave?",
+   "namespace": "tobiah",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q435",
+   "q": "What are Gideon's daughters called?",
+   "namespace": "tobiah",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q436",
+   "q": "which songs does the band play",
+   "namespace": "tobiah",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q437",
+   "q": "What was my last HbA1c?",
+   "namespace": "tobiah",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q438",
+   "q": "What is my therapist's name?",
+   "namespace": "tobiah",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q439",
+   "q": "What was my time in the last marathon?",
+   "namespace": "tobiah",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q440",
+   "q": "how much does mrs adebayo-finch charge",
+   "namespace": "tobiah",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q441",
+   "q": "What is the speed of sound in water?",
+   "namespace": "tobiah",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q442",
+   "q": "Who was the first woman in space?",
+   "namespace": "tobiah",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q443",
+   "q": "how long do you roast a butternut squash",
+   "namespace": "tobiah",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q444",
+   "q": "What is the difference between TCP and UDP?",
+   "namespace": "tobiah",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q445",
+   "q": "tell me a joke about penguins",
+   "namespace": "tobiah",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q446",
+   "q": "In which country is the city of Samarkand?",
+   "namespace": "tobiah",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q447",
+   "q": "How many players are in a volleyball team?",
+   "namespace": "tobiah",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q448",
+   "q": "When is my next book club meeting?",
+   "namespace": "tobiah",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q449",
+   "q": "what date does my passport expire",
+   "namespace": "tobiah",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q450",
+   "q": "Who serviced our boiler?",
+   "namespace": "tobiah",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q451",
+   "q": "Until when is our mortgage rate fixed?",
+   "namespace": "tobiah",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q452",
+   "q": "What is my plot number at the gardens?",
+   "namespace": "tobiah",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q453",
+   "q": "Which blood thinner am I on?",
+   "namespace": "tobiah",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q454",
+   "q": "when did the eldest get her braces",
+   "namespace": "tobiah",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q455",
+   "q": "Who composes the soundtrack for our game?",
+   "namespace": "tobiah",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q456",
+   "q": "What number is my allotment?",
+   "namespace": "sunniva",
+   "kind": "plain",
+   "expected": [
+    "m286"
+   ],
+   "answer": "27 at Lystad gardens"
+  },
+  {
+   "id": "q457",
+   "q": "What phone does Sunniva have now?",
+   "namespace": "sunniva",
+   "kind": "plain",
+   "expected": [
+    "m291"
+   ],
+   "answer": "iPhone 16e"
+  },
+  {
+   "id": "q458",
+   "q": "When does the choir practise?",
+   "namespace": "sunniva",
+   "kind": "plain",
+   "expected": [
+    "m303"
+   ],
+   "answer": "Thursdays at 19:00 in the school hall"
+  },
+  {
+   "id": "q459",
+   "q": "What size are my hearing aid batteries?",
+   "namespace": "sunniva",
+   "kind": "plain",
+   "expected": [
+    "m295"
+   ],
+   "answer": "312"
+  },
+  {
+   "id": "q460",
+   "q": "When is my trip to Lagos?",
+   "namespace": "sunniva",
+   "kind": "plain",
+   "expected": [
+    "m296"
+   ],
+   "answer": "6 to 20 February 2027"
+  },
+  {
+   "id": "q461",
+   "q": "When were the twins born?",
+   "namespace": "sunniva",
+   "kind": "plain",
+   "expected": [
+    "m283"
+   ],
+   "answer": "11 April 2022"
+  },
+  {
+   "id": "q462",
+   "q": "When does the book club meet next?",
+   "namespace": "sunniva",
+   "kind": "plain",
+   "expected": [
+    "m300"
+   ],
+   "answer": "28 January 2027"
+  },
+  {
+   "id": "q463",
+   "q": "who do i get my electricity from",
+   "namespace": "sunniva",
+   "kind": "plain",
+   "expected": [
+    "m301"
+   ],
+   "answer": "Fossekraft"
+  },
+  {
+   "id": "q464",
+   "q": "Which bank am I with?",
+   "namespace": "sunniva",
+   "kind": "plain",
+   "expected": [
+    "m309"
+   ],
+   "answer": "Vestby Sparebank"
+  },
+  {
+   "id": "q465",
+   "q": "What do I do at the library on Wednesdays?",
+   "namespace": "sunniva",
+   "kind": "plain",
+   "expected": [
+    "m298"
+   ],
+   "answer": "homework help"
+  },
+  {
+   "id": "q466",
+   "q": "Which lawyer has my will?",
+   "namespace": "sunniva",
+   "kind": "plain",
+   "expected": [
+    "m306"
+   ],
+   "answer": "Solfrid Brekke"
+  },
+  {
+   "id": "q467",
+   "q": "How long does the warranty on the washing machine last?",
+   "namespace": "sunniva",
+   "kind": "plain",
+   "expected": [
+    "m311"
+   ],
+   "answer": "until March 2027"
+  },
+  {
+   "id": "q468",
+   "q": "Where is the internet box?",
+   "namespace": "sunniva",
+   "kind": "plain",
+   "expected": [
+    "m315"
+   ],
+   "answer": "behind the coat rack"
+  },
+  {
+   "id": "q469",
+   "q": "Which knee did I have operated on?",
+   "namespace": "sunniva",
+   "kind": "plain",
+   "expected": [
+    "m292"
+   ],
+   "answer": "the left one, January 2025"
+  },
+  {
+   "id": "q470",
+   "q": "What does the family eat for Christmas dinner?",
+   "namespace": "sunniva",
+   "kind": "plain",
+   "expected": [
+    "m312"
+   ],
+   "answer": "pinnekjøtt"
+  },
+  {
+   "id": "q471",
+   "q": "I'm having a molar pulled, what do I need to bring up with the clinic",
+   "namespace": "sunniva",
+   "kind": "reworded",
+   "expected": [
+    "m282"
+   ],
+   "answer": "pausing apixaban"
+  },
+  {
+   "id": "q472",
+   "q": "can I post a parcel to my boy at his work",
+   "namespace": "sunniva",
+   "kind": "reworded",
+   "expected": [
+    "m285"
+   ],
+   "answer": "ask first, he changes jobs often"
+  },
+  {
+   "id": "q473",
+   "q": "where should the spuds not be planted",
+   "namespace": "sunniva",
+   "kind": "reworded",
+   "expected": [
+    "m287"
+   ],
+   "answer": "bed three, it had blight in 2025"
+  },
+  {
+   "id": "q474",
+   "q": "what should I pack and switch off for a january weekend in the mountains",
+   "namespace": "sunniva",
+   "kind": "reworded",
+   "expected": [
+    "m288"
+   ],
+   "answer": "two cans of water; main fuse off when leaving"
+  },
+  {
+   "id": "q475",
+   "q": "how do I walk her through setting up an app",
+   "namespace": "sunniva",
+   "kind": "reworded",
+   "expected": [
+    "m289"
+   ],
+   "answer": "one step per message, wait for confirmation, never say it's easy"
+  },
+  {
+   "id": "q476",
+   "q": "a decorator suggests giving the wood in the lounge a fresh coat of white",
+   "namespace": "sunniva",
+   "kind": "reworded",
+   "expected": [
+    "m293"
+   ],
+   "answer": "no, Obinna built the shelves; not to be painted or moved"
+  },
+  {
+   "id": "q477",
+   "q": "i got a text saying i owe something, what now",
+   "namespace": "sunniva",
+   "kind": "reworded",
+   "expected": [
+    "m294"
+   ],
+   "answer": "have it read aloud and check with Chidi before answering"
+  },
+  {
+   "id": "q478",
+   "q": "have I had the jab I need for nigeria",
+   "namespace": "sunniva",
+   "kind": "reworded",
+   "expected": [
+    "m297"
+   ],
+   "answer": "yes, yellow fever on 3 September 2026"
+  },
+  {
+   "id": "q479",
+   "q": "what do I give the man next door for shovelling",
+   "namespace": "sunniva",
+   "kind": "reworded",
+   "expected": [
+    "m299"
+   ],
+   "answer": "cinnamon buns"
+  },
+  {
+   "id": "q480",
+   "q": "what should not go in her fruit basket",
+   "namespace": "sunniva",
+   "kind": "reworded",
+   "expected": [
+    "m302"
+   ],
+   "answer": "grapefruit"
+  },
+  {
+   "id": "q481",
+   "q": "what does the little boy get excited about",
+   "namespace": "sunniva",
+   "kind": "reworded",
+   "expected": [
+    "m304"
+   ],
+   "answer": "diggers"
+  },
+  {
+   "id": "q482",
+   "q": "would a puppy cheer her up",
+   "namespace": "sunniva",
+   "kind": "reworded",
+   "expected": [
+    "m305"
+   ],
+   "answer": "no, she does not want another dog"
+  },
+  {
+   "id": "q483",
+   "q": "how soon must the knitting be done",
+   "namespace": "sunniva",
+   "kind": "reworded",
+   "expected": [
+    "m307"
+   ],
+   "answer": "before the twins' fifth birthday, 11 April 2027"
+  },
+  {
+   "id": "q484",
+   "q": "why is she fretting that her pal hasn't made a move yet",
+   "namespace": "sunniva",
+   "kind": "reworded",
+   "expected": [
+    "m308"
+   ],
+   "answer": "Berit has not played the word game by ten"
+  },
+  {
+   "id": "q485",
+   "q": "can she pick me up from the airport at 11pm",
+   "namespace": "sunniva",
+   "kind": "reworded",
+   "expected": [
+    "m313"
+   ],
+   "answer": "yes, she drives at night again since the cataract surgery"
+  },
+  {
+   "id": "q486",
+   "q": "Should I offer to type up her monthly correspondence up north?",
+   "namespace": "sunniva",
+   "kind": "reworded",
+   "expected": [
+    "m314"
+   ],
+   "answer": "no, she writes to Gudveig by hand and wants no help"
+  },
+  {
+   "id": "q487",
+   "q": "can last night's leftover stew go on the heap",
+   "namespace": "sunniva",
+   "kind": "reworded",
+   "expected": [
+    "m316"
+   ],
+   "answer": "no, cooked food attracts rats"
+  },
+  {
+   "id": "q488",
+   "q": "what shall I put in her cup besides the brew itself",
+   "namespace": "sunniva",
+   "kind": "reworded",
+   "expected": [
+    "m317"
+   ],
+   "answer": "nothing, she takes her coffee black"
+  },
+  {
+   "id": "q489",
+   "q": "how far have we got with the old pictures",
+   "namespace": "sunniva",
+   "kind": "reworded",
+   "expected": [
+    "m318"
+   ],
+   "answer": "1994"
+  },
+  {
+   "id": "q490",
+   "q": "if I fall and press the button, who hears it first",
+   "namespace": "sunniva",
+   "kind": "reworded",
+   "expected": [
+    "m319"
+   ],
+   "answer": "Torleif"
+  },
+  {
+   "id": "q491",
+   "q": "who gets the science textbooks when I'm gone",
+   "namespace": "sunniva",
+   "kind": "reworded",
+   "expected": [
+    "m320"
+   ],
+   "answer": "the school in Lagos where Ngozi teaches"
+  },
+  {
+   "id": "q492",
+   "q": "what has to be done on the 23rd so there's something to eat on the 24th",
+   "namespace": "sunniva",
+   "kind": "reworded",
+   "expected": [
+    "m312"
+   ],
+   "answer": "put the pinnekjøtt in water"
+  },
+  {
+   "id": "q493",
+   "q": "the TV has frozen again",
+   "namespace": "sunniva",
+   "kind": "reworded",
+   "expected": [
+    "m315"
+   ],
+   "answer": "pull the internet box's plug for one minute"
+  },
+  {
+   "id": "q494",
+   "q": "on which evening am I out singing",
+   "namespace": "sunniva",
+   "kind": "reworded",
+   "expected": [
+    "m303"
+   ],
+   "answer": "Thursdays"
+  },
+  {
+   "id": "q495",
+   "q": "what did I do for a living",
+   "namespace": "sunniva",
+   "kind": "reworded",
+   "expected": [
+    "m281"
+   ],
+   "answer": "chemistry teacher"
+  },
+  {
+   "id": "q496",
+   "q": "What is Ingvild's phone number?",
+   "namespace": "sunniva",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q497",
+   "q": "Which restaurant is Chidi working at now?",
+   "namespace": "sunniva",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q498",
+   "q": "What is the PIN for my bank card?",
+   "namespace": "sunniva",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q499",
+   "q": "What dose of apixaban do I take?",
+   "namespace": "sunniva",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q500",
+   "q": "What airline am I flying to Lagos with?",
+   "namespace": "sunniva",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q501",
+   "q": "How old is Berit?",
+   "namespace": "sunniva",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q502",
+   "q": "What is the title of the novel the book club is reading?",
+   "namespace": "sunniva",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q503",
+   "q": "how much do I pay per kilowatt hour",
+   "namespace": "sunniva",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q504",
+   "q": "What is the surname of the surgeon who did my eyes?",
+   "namespace": "sunniva",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q505",
+   "q": "Who feeds the plants while I am in Lagos?",
+   "namespace": "sunniva",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q506",
+   "q": "What is the atomic number of iron?",
+   "namespace": "sunniva",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q507",
+   "q": "who wrote peer gynt",
+   "namespace": "sunniva",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q508",
+   "q": "How do vaccines work?",
+   "namespace": "sunniva",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q509",
+   "q": "What time is it in Tokyo?",
+   "namespace": "sunniva",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q510",
+   "q": "how do I remove a splinter",
+   "namespace": "sunniva",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q511",
+   "q": "What is the highest mountain in Africa?",
+   "namespace": "sunniva",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q512",
+   "q": "What does the word petrichor mean?",
+   "namespace": "sunniva",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q513",
+   "q": "Which antibiotic must I never be given?",
+   "namespace": "sunniva",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q514",
+   "q": "what size shoes do I take",
+   "namespace": "sunniva",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q515",
+   "q": "When is my crown being fitted?",
+   "namespace": "sunniva",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q516",
+   "q": "When does my lease end?",
+   "namespace": "sunniva",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q517",
+   "q": "Which language am I taking lessons in?",
+   "namespace": "sunniva",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q518",
+   "q": "what sets off my migraines",
+   "namespace": "sunniva",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q519",
+   "q": "What sort of sound helps me concentrate?",
+   "namespace": "sunniva",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q520",
+   "q": "which mqtt broker do we use",
+   "namespace": "sunniva",
+   "kind": "wrongstore",
+   "expected": []
+  }
+ ]
+}
