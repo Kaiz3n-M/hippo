@@ -4,6 +4,10 @@ With the sentence encoder ([`eval/recall3`](../recall3/README.md)) `recall` alwa
 returns the closest memories. On that study's blind set it was never silent: 0 of 520.
 Can the encoder also tell when nothing stored is near?
 
+**Result: it does not ship.** On new questions the floor silenced 7 of 90 off-topic ones in the
+large store, where the rule asked for 12%. [Below](#the-blind-result-2026-12-23). The code was in
+commit fe4c695 and is taken out again.
+
 ## Exploration, 2026-12-23
 
 No blind set was used. Data: sets
@@ -70,3 +74,31 @@ The files, hashed before they were opened: `setE.json`
 `39ee57a0adf5cfc987ee61299b0ff494002bb98041b408ea22128f6e68955564`, `fillE.jsonl`
 `7b65e65ae23790befa1fe582e11b671e6884538e24c3c5afbc0f64dfa62bbf90`. Their author reports that two
 thirds of the off-topic questions share a word stem with some memory, more than I asked for.
+
+## The blind result, 2026-12-23
+
+560 questions, two builds, two stores, three readings. Labels are the two judges' (97.2% alike,
+kappa 0.92), Sonnet's where they differ. I did not label the 137 split answers by hand: point 4
+needs no labels and had failed.
+
+| | alone | with 1,000 more | holds |
+|---|---|---|---|
+| 1. expected memory lost to silence | 2 of 320 | 0 of 320 | yes |
+| 2. right, against no floor | -1.1 (95% -2.3 to -0.2) | -0.2 (-0.8 to +0.3) | yes |
+| 3. wrong, answerable / unanswerable | +0.4 / -0.1 | -0.3 / 0.0 | yes |
+| 4. off-topic questions silent | 33 of 90 (37%) | **7 of 90 (8%)** | **no, large** |
+| 5. other replies the same | yes | all but one | see below |
+
+- With Haiku's labels alone, point 2 fails in the small store too (-3.7 at the lower end).
+- **Silence bought nothing but length.** Wrong answers to off-topic questions were already 1.1% and
+  0.7% without the floor. A reader told that the memories may not answer ignores them.
+  Replies got shorter by 22 and 4 tokens.
+- The one other difference is the order of the same ten memories in an off-topic reply. That order
+  depends on the second in which each was saved, as seen in `eval/recall3`.
+- The questions share word stems with the memories more often than I asked for (two thirds).
+  That may make them harder than usual; it does not change the outcome.
+
+**A second look at the build without the floor.** This is the build of `eval/recall3`, on
+questions nobody had seen: 92.3% right alone and 73.3% with 1,000 more, wrong 1.2% and 3.6%, 298 and
+326 tokens a reply. On set D it had 89.9%, 69.2%, 311 and 367. No other tool ran on this set, so it
+says nothing about how hippo compares.

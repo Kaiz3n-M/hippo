@@ -1963,11 +1963,6 @@ impl Engine {
                 (self.by_rank(nss, query, cands, &hints)?, false)
             }
         };
-        // Nothing matches, and nothing is even near.
-        let far = self.encoder.as_ref().filter(|_| by_meaning).map_or(f32::NEG_INFINITY, |m| m.far());
-        if hits.is_empty() && order.first().is_some_and(|(score, _)| *score < far) {
-            return Ok((hits, vec![]));
-        }
         // Beside a question about a project's code, what is personal stays out
         // unless the question is about the user, and then only the nearest.
         let personal = |id: i64| self.is_personal(id);

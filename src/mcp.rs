@@ -721,9 +721,9 @@ impl Hippo {
 
     #[tool(description = "Look up stored memories relevant to a question, including before asking the \
         user something they may have said in an earlier session. Returns the nearest memories, best first, \
-        whether or not they answer: read them all; 'no memory' means that nothing stored is near. One that \
-        names no other person or project is about this user or this project. Of two that disagree, the \
-        later one (date, then #) holds. If none answers, say it isn't stored rather than guess.")]
+        whether or not they answer: read them all. One that names no other person or project is about \
+        this user or this project. Of two that disagree, the later one (date, then #) holds. If none \
+        answers, say it isn't stored rather than guess.")]
     async fn recall(&self, Parameters(a): Parameters<RecallArgs>) -> Result<CallToolResult, McpError> {
         let scope = self.search_scope(a.namespace);
         let nss: Vec<&str> = scope.iter().map(String::as_str).collect();
