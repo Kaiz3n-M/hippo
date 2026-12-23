@@ -7,10 +7,12 @@ use crate::change;
 use crate::cues;
 use crate::embed::{self, Embedder};
 use crate::glossary;
+use crate::mcp::GLOBAL;
 use crate::playbook;
 use crate::private;
 use crate::rerank::Reranker;
 use crate::secrets;
+use crate::sentence::{self, Encode, Vectors};
 use crate::snapshot;
 use crate::stale;
 use crate::text;
@@ -94,6 +96,9 @@ pub struct Params {
     /// another qualifier of the same kind ("the payments service" for "the
     /// search service"; see `asked::clashes`).
     pub qualifier_check: bool,
+    /// An agent that asks gets what is close as well as what matches (see
+    /// `recall_asked`). Off with HIPPO_STRICT: only what matches.
+    pub close: bool,
     /// Minimum score to show a playbook whole, by scorer (reranked, hybrid,
     /// keyword only). From the threshold for notes up to these it is only
     /// named. Picked on eval/playbooks/dev.json.
@@ -129,6 +134,7 @@ impl Default for Params {
             name_min: 0.0,
             asked_check: true,
             qualifier_check: true,
+            close: true,
             tau_playbook_rr: 0.0,
             tau_playbook: 1.35,
             tau_playbook_lex: 0.45,
@@ -279,6 +285,35 @@ const NEAR_DUPLICATE: f32 = 0.8;
 /// LongMemEval_S (see benchmarks.md).
 const WIDE_RERANK: usize = 4;
 const WIDE_RERANK_MAX: usize = 60;
+
+/// How many candidates the reranker orders for `recall_asked` when the best
+/// first-stage score is too low for any to pass the threshold.
+const CLOSE_RERANK: usize = 20;
+
+/// How many personal (`global`) memories `recall_asked` adds as close in a
+/// project, when the question is about the user (see eval/ask2).
+const CLOSE_PERSONAL: usize = 3;
+
+/// `recall_asked` makes the vectors of up to this many memories that have
+/// none (saved by a hook, say) itself, in a few milliseconds; more are left
+/// to the background, and today's order serves until they are there.
+const ENCODE_NOW: usize = 8;
+
+/// Whether the user speaks of themselves ("my editor") or an agent of them
+/// ("the user's editor", "which editor the user prefers"). "We" and "our" are
+/// the project's, and "the user table" is its database.
+fn about_user(query: &str) -> bool {
+    let q = query.to_lowercase();
+    let w: Vec<&str> = q.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+    w.iter().enumerate().any(|(i, x)| match *x {
+        "i" | "me" | "my" | "mine" | "myself" => true,
+        "user" => w.get(i + 1).map_or(i > 0 && w[i - 1] == "the", |n| {
+            matches!(*n, "s" | "is" | "has" | "does" | "said")
+                || ["prefer", "like", "want", "use", "live", "work"].iter().any(|v| n.starts_with(v))
+        }),
+        _ => false,
+    })
+}
 
 /// Number of answerability features; see `gate_features`.
 pub const GATE_N: usize = 8;
@@ -1091,6 +1126,13 @@ pub struct Engine {
     conn: Connection,
     embedder: Option<Arc<dyn Embedder>>,
     reranker: Option<Arc<Reranker>>,
+    /// Orders what `recall_asked` adds as close, once every memory in scope
+    /// has its vector (see `sentence`). Only the MCP server has one.
+    encoder: Option<Arc<dyn Encode>>,
+    /// Told when memories without a vector were found: `sentence::fill`.
+    encode: Option<std::sync::mpsc::Sender<()>>,
+    /// The encoder's vectors, by namespace.
+    vectors: HashMap<String, Vectors>,
     indexes: HashMap<String, NsIndex>,
     /// The database file, for index snapshots beside it (None in memory).
     db: Option<std::path::PathBuf>,
@@ -1314,11 +1356,15 @@ impl Engine {
         add_source_column(&conn)?;
         add_expiry_columns(&conn)?;
         add_cues_column(&conn)?;
+        add_column(&conn, "enc_model", sentence::SCHEMA)?;
         stale::migrate(&conn)?;
         Ok(Self {
             conn,
             embedder,
             reranker: None,
+            encoder: None,
+            encode: None,
+            vectors: HashMap::new(),
             indexes: HashMap::new(),
             db: None,
             snapshot_min: snapshot_min(),
@@ -1349,6 +1395,14 @@ impl Engine {
     /// Add a reranker after the indexes are built (no rebuild needed).
     pub fn set_reranker(&mut self, reranker: Option<Arc<Reranker>>) {
         self.reranker = reranker;
+    }
+
+    /// Add the encoder that orders close memories, and whom to tell when some
+    /// have no vector yet.
+    pub fn set_encoder(&mut self, encoder: Arc<dyn Encode>, encode: Option<std::sync::mpsc::Sender<()>>) {
+        self.encoder = Some(encoder);
+        self.encode = encode;
+        self.vectors.clear();
     }
 
     /// Whether a query could get past the threshold with the reranker, i.e.
@@ -1856,6 +1910,174 @@ impl Engine {
         r
     }
 
+    /// For an agent that asked: what `recall_wide` (`wide`) or `recall_many`
+    /// returns, byte for byte, and after it the next best memories by rank,
+    /// up to `k` in all, whatever their score and whatever a check found. The
+    /// threshold tells the two apart; the agent, which reads them, decides
+    /// (see eval/ask). Nothing close to a question only about a time window,
+    /// nor of a memory that reads as an instruction.
+    pub fn recall_asked(
+        &mut self,
+        nss: &[&str],
+        query: &str,
+        k: usize,
+        wide: bool,
+    ) -> Result<(Vec<Hit>, Vec<Hit>)> {
+        let clock = self.params.clock.unwrap_or_else(now);
+        let spread = if wide { Spread::Best } else { Spread::Related };
+        if self.params.time_aware && when::parse(query, clock).is_some_and(|(_, rest)| is_generic(&rest)) {
+            return Ok((self.recall_deep(nss, query, k, spread)?, vec![]));
+        }
+        let saved = self.params;
+        self.params.rerank_n = saved.rerank_n.max((WIDE_RERANK * k).min(WIDE_RERANK_MAX));
+        let found = self.asked_with(nss, query, k, spread);
+        self.params = saved;
+        found
+    }
+
+    fn asked_with(
+        &mut self,
+        nss: &[&str],
+        query: &str,
+        k: usize,
+        spread: Spread,
+    ) -> Result<(Vec<Hit>, Vec<Hit>)> {
+        let (cands, hints) = self.search(nss, query)?;
+        let hits = self.matches(nss, query, cands.clone(), &hints, k, spread)?;
+        if !self.params.close {
+            return Ok((hits, vec![]));
+        }
+        let mut order = match self.by_meaning(nss, query) {
+            Ok(Some(o)) => o,
+            Ok(None) => self.by_rank(nss, query, cands, &hints)?,
+            Err(e) => {
+                eprintln!("hippo: sentence encoder: {e:#}");
+                self.by_rank(nss, query, cands, &hints)?
+            }
+        };
+        order.retain(|(_, id)| hits.iter().all(|h| h.memory.id != *id));
+        // Beside a question about a project's code, what is personal stays out
+        // unless the user asks about themselves, and then only the nearest.
+        let personal = |id: i64| self.indexes.get(GLOBAL).is_some_and(|i| i.get(id).is_some());
+        let in_project = nss.iter().any(|ns| *ns != GLOBAL && *ns != "default");
+        let mut room = match (in_project, about_user(query)) {
+            (false, _) => usize::MAX,
+            (true, true) => CLOSE_PERSONAL,
+            (true, false) => 0,
+        };
+        let close = order
+            .into_iter()
+            .filter_map(|(score, id)| self.doc(id).map(|d| Hit { memory: d.mem.clone(), score }))
+            .filter(|h| {
+                crate::stack::asks::fits(query, &h.memory) && crate::inject::flag(&h.memory.text).is_none()
+            })
+            .filter(|h| {
+                let p = personal(h.memory.id);
+                let ok = !p || room > 0;
+                room -= usize::from(p && ok);
+                ok
+            })
+            .take(k)
+            .collect();
+        Ok((hits, close))
+    }
+
+    /// Every live memory of `nss` by how close the encoder finds it to
+    /// `query`, best first. None without an encoder, or while more than a few
+    /// memories still lack a vector.
+    fn by_meaning(&mut self, nss: &[&str], query: &str) -> Result<Option<Vec<(f32, i64)>>> {
+        let Some(model) = self.encoder.clone() else { return Ok(None) };
+        for ns in nss {
+            if !self.vectors_ready(ns, model.as_ref())? {
+                return Ok(None);
+            }
+        }
+        let hidden = self.hidden()?;
+        let q = model.encode(&[query])?.pop().unwrap_or_default();
+        let mut out: Vec<(f32, i64)> = Vec::new();
+        for ns in nss {
+            let (Some(idx), Some(v)) = (self.indexes.get(*ns), self.vectors.get(*ns)) else { continue };
+            let live = idx.docs.iter().filter(|d| d.alive && !hidden.contains(&d.mem.id));
+            out.extend(live.filter_map(|d| Some((v.cosine(d.mem.id, &q)?, d.mem.id))));
+        }
+        out.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.cmp(&a.1)));
+        Ok(Some(out))
+    }
+
+    /// Bring the vectors of `ns` in line with its index; false when too many
+    /// are still to be made.
+    fn vectors_ready(&mut self, ns: &str, model: &dyn Encode) -> Result<bool> {
+        self.index(ns)?;
+        let idx = self.indexes.get(ns).expect("loaded above");
+        let mut v = self.vectors.remove(ns).unwrap_or_default();
+        if v.len() > 2 * idx.alive as usize + 64 {
+            // Mostly of memories that are gone.
+            v = Vectors::default();
+        }
+        let lacking = |v: &Vectors| -> Vec<(i64, i64)> {
+            let live = idx.docs.iter().filter(|d| d.alive && !v.has(d.mem.id, d.rev));
+            live.map(|d| (d.mem.id, d.rev)).collect()
+        };
+        let mut todo = lacking(&v);
+        if !todo.is_empty() {
+            v.read(&self.conn, ns, model.tag(), &todo)?;
+            todo = lacking(&v);
+        }
+        if (1..=ENCODE_NOW).contains(&todo.len()) {
+            self.encode(model, &todo.iter().map(|t| t.0).collect::<Vec<_>>())?;
+            v.read(&self.conn, ns, model.tag(), &todo)?;
+            todo = lacking(&v);
+        }
+        self.vectors.insert(ns.to_string(), v);
+        // One or two that could not be stored (just edited elsewhere) are not
+        // worth another order; they have their turn next time.
+        let ready = todo.len() <= ENCODE_NOW;
+        if let (false, Some(tx)) = (ready, &self.encode) {
+            let _ = tx.send(());
+        }
+        Ok(ready)
+    }
+
+    /// Make and store the encoder's vectors of memories `ids`.
+    fn encode(&self, model: &dyn Encode, ids: &[i64]) -> Result<()> {
+        let mut s = self.conn.prepare_cached("SELECT id, text, key, tags FROM memories WHERE id = ?1")?;
+        let mut rows: Vec<sentence::Bare> = Vec::new();
+        for id in ids {
+            rows.extend(s.query_row([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).optional()?);
+        }
+        sentence::store(&self.conn, model, &rows)
+    }
+
+    /// The order of what is close without an encoder: the candidates by rank.
+    fn by_rank(
+        &mut self,
+        nss: &[&str],
+        query: &str,
+        mut cands: Vec<Candidate>,
+        hints: &TimeHints,
+    ) -> Result<Vec<(f32, i64)>> {
+        // The search skipped the reranker where nothing could pass the
+        // threshold; the order of what is close still needs it.
+        if self.scorer() == Scorer::Rerank && cands.iter().all(|c| c.rr.is_none()) {
+            self.params.skip_rerank_below = f32::NEG_INFINITY;
+            self.params.rerank_n = CLOSE_RERANK;
+            cands = self.candidates(nss, query)?;
+        }
+        let (p, s) = (self.params, self.scorer());
+        let mut order = ranked_with(&p, s, hints, &cands);
+        if s == Scorer::Rerank {
+            // By meaning rather than by shared words, which a large store has
+            // many of: better on every development set, if only by a little.
+            for (score, c) in order.iter_mut() {
+                *score += p.lambda * (c.cos - first_stage(&p, c));
+            }
+            order.sort_by(|a, b| b.0.total_cmp(&a.0));
+        }
+        // Without a model a score of 0 is a memory sharing no word.
+        let shown = |score: f32| score.is_finite() && (s != Scorer::Lexical || score > 0.0);
+        Ok(order.into_iter().filter(|(score, _)| shown(*score)).map(|(score, c)| (score, c.id)).collect())
+    }
+
     /// The best memory for each of several extra queries (the clauses of a
     /// long prompt), for a fraction of what `recall` on each would cost: the
     /// first stage for every query, then the best `per` candidates of each
@@ -1937,13 +2159,27 @@ impl Engine {
         // window loses answers that were said earlier than the question
         // implies; see benchmarks.md), and the window and events reorder.
         let (cands, hints) = self.search(nss, query)?;
+        self.matches(nss, query, cands, &hints, k, spread)
+    }
+
+    /// What of `cands` answers `query`: the rest of `recall_as`, after its
+    /// search.
+    fn matches(
+        &self,
+        nss: &[&str],
+        query: &str,
+        cands: Vec<Candidate>,
+        hints: &TimeHints,
+        k: usize,
+        spread: Spread,
+    ) -> Result<Vec<Hit>> {
         // A question about what holds now puts the memory that says so first.
         let now = self.params.current_first
             && hints.window.is_none()
             && hints.events.is_empty()
             && !change::asks_past(query);
         let q = if now { change::query_stems(query, nss) } else { HashSet::new() };
-        let mut hits = self.select(cands, &hints, k, spread, now.then_some(&q))?;
+        let mut hits = self.select(cands, hints, k, spread, now.then_some(&q))?;
         if let Some(w) = hints.window {
             hits.sort_by_key(|h| !w.contains(h.memory.created_at));
         }
@@ -2185,6 +2421,12 @@ impl Engine {
         let o = self.write(&indexes_for(std::slice::from_ref(&item)), |e| e.save(&item, p, &known))?;
         if o.duplicate_of.is_none() {
             self.record_code(ns, o.id);
+            // Best effort: a memory without a vector gets one later.
+            if let Some(m) = self.encoder.clone().filter(|_| !playbook::is(key, text_in))
+                && let Err(e) = self.encode(m.as_ref(), &[o.id])
+            {
+                eprintln!("hippo: sentence encoder: {e:#}");
+            }
         }
         Ok(o)
     }

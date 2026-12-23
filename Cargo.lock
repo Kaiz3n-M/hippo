@@ -1163,6 +1163,7 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
+ "sha2",
  "tokenizers 0.21.4",
  "tokio",
  "toml_edit",
