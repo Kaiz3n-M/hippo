@@ -1186,6 +1186,10 @@ fn dump(
                 serde_json::json!({ "reply": reply, "ids": hit_ids, "tokens": approx_tokens(&reply) }),
             );
         }
+        // The `recall` tool's whole reply: what matches, then what is close.
+        engine.params = Params { clock: q.now, ..shipped };
+        let reply = crate::mcp::reply(engine, &scope(&q.namespace), &q.q, None, None)?;
+        row.insert("asked".into(), reply.into());
         // Baseline with the same reply format: plain BM25, top 10, no threshold.
         let mut cands = engine.candidates(&scope(&q.namespace), &q.q)?;
         cands.sort_by(|a, b| b.bm25.total_cmp(&a.bm25));

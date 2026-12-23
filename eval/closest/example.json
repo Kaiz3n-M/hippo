@@ -1,0 +1,172 @@
+{
+ "name": "invented example for blind.py",
+ "memories": [
+  {
+   "id": "m1",
+   "text": "User collects vintage fountain pens, mostly Pelikan.",
+   "namespace": "global"
+  },
+  {
+   "id": "m2",
+   "text": "User is allergic to shellfish.",
+   "namespace": "global"
+  },
+  {
+   "id": "m3",
+   "text": "User's brother Matteo is a train driver.",
+   "namespace": "global"
+  },
+  {
+   "id": "m4",
+   "text": "User prefers tabs over spaces.",
+   "namespace": "global"
+  },
+  {
+   "id": "m5",
+   "text": "Kiln's scheduler is Nomad, not Kubernetes.",
+   "namespace": "kiln"
+  },
+  {
+   "id": "m6",
+   "text": "Kiln publishes nightly builds at 02:30 UTC.",
+   "namespace": "kiln"
+  },
+  {
+   "id": "m7",
+   "text": "Kiln's docs site is built with Zola.",
+   "namespace": "kiln"
+  },
+  {
+   "id": "m8",
+   "text": "Kiln's owner for billing questions is Ingrid Solberg.",
+   "namespace": "kiln"
+  },
+  {
+   "id": "m9",
+   "text": "Heron stores sensor readings in TimescaleDB.",
+   "namespace": "heron"
+  },
+  {
+   "id": "m10",
+   "text": "Heron's alerts are sent through Pushover.",
+   "namespace": "heron"
+  },
+  {
+   "id": "m11",
+   "text": "Heron's firmware is written in Zig.",
+   "namespace": "heron"
+  },
+  {
+   "id": "m12",
+   "text": "Heron's enclosures are 3D printed in PETG.",
+   "namespace": "heron"
+  }
+ ],
+ "queries": [
+  {
+   "id": "q1",
+   "q": "What scheduler does Kiln use?",
+   "namespace": "kiln",
+   "kind": "plain",
+   "expected": [
+    "m5"
+   ]
+  },
+  {
+   "id": "q2",
+   "q": "Where are sensor readings stored?",
+   "namespace": "heron",
+   "kind": "plain",
+   "expected": [
+    "m9"
+   ]
+  },
+  {
+   "id": "q3",
+   "q": "At what hour does the automated overnight package come out?",
+   "namespace": "kiln",
+   "kind": "reworded",
+   "expected": [
+    "m6"
+   ]
+  },
+  {
+   "id": "q4",
+   "q": "Which plastic are the cases made of?",
+   "namespace": "heron",
+   "kind": "reworded",
+   "expected": [
+    "m12"
+   ]
+  },
+  {
+   "id": "q5",
+   "q": "What does my sibling do for a living?",
+   "namespace": "kiln",
+   "kind": "reworded",
+   "expected": [
+    "m3"
+   ]
+  },
+  {
+   "id": "q6",
+   "q": "Which food could send me to hospital?",
+   "namespace": "heron",
+   "kind": "reworded",
+   "expected": [
+    "m2"
+   ]
+  },
+  {
+   "id": "q7",
+   "q": "Who do I talk to about an invoice?",
+   "namespace": "kiln",
+   "kind": "reworded",
+   "expected": [
+    "m8"
+   ]
+  },
+  {
+   "id": "q8",
+   "q": "What is Ingrid Solberg's phone number?",
+   "namespace": "kiln",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q9",
+   "q": "Which nib size do I like?",
+   "namespace": "heron",
+   "kind": "nearmiss",
+   "expected": []
+  },
+  {
+   "id": "q10",
+   "q": "What is the boiling point of ethanol?",
+   "namespace": "kiln",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q11",
+   "q": "Write a two-line poem about rain.",
+   "namespace": "heron",
+   "kind": "offtopic",
+   "expected": []
+  },
+  {
+   "id": "q12",
+   "q": "What language is the firmware written in?",
+   "namespace": "kiln",
+   "kind": "wrongstore",
+   "expected": []
+  },
+  {
+   "id": "q13",
+   "q": "What is the docs site built with?",
+   "namespace": "heron",
+   "kind": "wrongstore",
+   "expected": []
+  }
+ ]
+}
