@@ -12,7 +12,7 @@
 //!   the packed projections, on all cores, summing in the order a matrix
 //!   product does;
 //! - the last layer computes only the first token of each sequence, the one
-//!   the classifier reads;
+//!   the classifier reads (the sentence encoder reads them all);
 //! - biases, GELU, residuals and layer norms run as fused in-place loops that
 //!   the compiler vectorises, on all cores (the same arithmetic per row as on
 //!   one, so the same numbers), instead of one allocating tensor op each;
@@ -40,7 +40,7 @@ const BATCH: usize = 32;
 /// tokenizing so a huge memory costs no more than a long one.
 const MAX_BYTES: usize = 1000;
 
-fn clip(s: &str) -> &str {
+pub(crate) fn clip(s: &str) -> &str {
     if s.len() <= MAX_BYTES {
         return s;
     }
@@ -174,7 +174,7 @@ impl Reranker {
         let ids: Vec<u32> = enc.iter().flat_map(|e| e.get_ids().iter().copied()).collect();
         let types: Vec<u32> = enc.iter().flat_map(|e| e.get_type_ids().iter().copied()).collect();
         let seqs = Seqs::new(lens, self.bert.heads, self.bert.hidden);
-        let cls = self.bert.forward(&ids, &types, &seqs, &self.device)?;
+        let cls = self.bert.forward(&ids, &types, &seqs, true, &self.device)?;
         let pooled = self.pooler.forward(&cls)?.tanh()?;
         let logits = self.classifier.forward(&pooled)?.squeeze(1)?;
         Ok(logits.to_vec1::<f32>()?)
@@ -183,28 +183,28 @@ impl Reranker {
 
 /// The parts of a BERT config.json the encoder needs.
 #[derive(Deserialize)]
-struct Config {
-    vocab_size: usize,
-    hidden_size: usize,
+pub(crate) struct Config {
+    pub vocab_size: usize,
+    pub hidden_size: usize,
     num_hidden_layers: usize,
     num_attention_heads: usize,
     intermediate_size: usize,
-    hidden_act: String,
+    pub hidden_act: String,
     max_position_embeddings: usize,
     type_vocab_size: usize,
     layer_norm_eps: f64,
 }
 
 /// Where each sequence sits in a packed batch.
-struct Seqs {
-    lens: Vec<usize>,
-    starts: Vec<usize>,
+pub(crate) struct Seqs {
+    pub lens: Vec<usize>,
+    pub starts: Vec<usize>,
     heads: usize,
     head_dim: usize,
 }
 
 impl Seqs {
-    fn new(lens: Vec<usize>, heads: usize, hidden: usize) -> Self {
+    pub fn new(lens: Vec<usize>, heads: usize, hidden: usize) -> Self {
         let starts = lens
             .iter()
             .scan(0, |s, &n| {
@@ -243,11 +243,11 @@ struct Norm {
 /// Word embeddings, read from the mapped file a row at a time. The table is
 /// the largest weight: copying it at load cost about 130 MB of memory and,
 /// in a hook (a new process on every prompt), part of the load time.
-struct WordTable {
-    st: MmapedSafetensors,
-    name: String,
-    vocab: usize,
-    hidden: usize,
+pub(crate) struct WordTable {
+    pub st: MmapedSafetensors,
+    pub name: String,
+    pub vocab: usize,
+    pub hidden: usize,
 }
 
 impl WordTable {
@@ -281,19 +281,20 @@ impl WordTable {
 }
 
 /// BERT encoder over packed tokens: rows of all sequences back to back.
-struct Encoder {
+/// The sentence encoder (`sentence`) runs on it too.
+pub(crate) struct Encoder {
     word: WordTable,
     position: Tensor,
     token_type: Tensor,
     embed_norm: candle_nn::LayerNorm,
     layers: Vec<Layer>,
-    heads: usize,
-    hidden: usize,
+    pub heads: usize,
+    pub hidden: usize,
     eps: f32,
 }
 
 impl Encoder {
-    fn load(vb: VarBuilder, c: &Config, word: WordTable) -> Result<Self> {
+    pub fn load(vb: VarBuilder, c: &Config, word: WordTable) -> Result<Self> {
         let (h, m) = (c.hidden_size, c.intermediate_size);
         let vec = |t: Tensor| -> Result<Vec<f32>> { Ok(t.to_vec1::<f32>()?) };
         let norm = |vb: VarBuilder| -> Result<Norm> {
@@ -335,8 +336,16 @@ impl Encoder {
         })
     }
 
-    /// Last hidden state of each packed sequence's first token: [sequences, hidden].
-    fn forward(&self, ids: &[u32], types: &[u32], s: &Seqs, dev: &Device) -> Result<Tensor> {
+    /// Last hidden state of every packed token, [tokens, hidden], or with
+    /// `first_only` of each sequence's first token, [sequences, hidden].
+    pub fn forward(
+        &self,
+        ids: &[u32],
+        types: &[u32],
+        s: &Seqs,
+        first_only: bool,
+        dev: &Device,
+    ) -> Result<Tensor> {
         let pos: Vec<u32> = s.lens.iter().flat_map(|&n| 0..n as u32).collect();
         let x = (self.word.rows(ids, dev)? + self.token_type.index_select(&Tensor::new(types, dev)?, 0)?)?;
         let x = (x + self.position.index_select(&Tensor::new(pos.as_slice(), dev)?, 0)?)?;
@@ -348,7 +357,7 @@ impl Encoder {
             // The classifier reads each sequence's first token only: in the
             // last layer, only those rows need attention and the dense layers
             // (keys and values still come from every token).
-            let cls_only = li == last;
+            let cls_only = first_only && li == last;
             let qkv = mm(&x, &l.qkv)?;
             let ctx = qkv.apply_op1_no_bwd(&Attention { s, bias: &l.qkv_bias, scale, cls_only })?;
             if cls_only {
