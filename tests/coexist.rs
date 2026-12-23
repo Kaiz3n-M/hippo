@@ -367,7 +367,9 @@ fn doctor_reports_the_other_tool() {
 
     let theirs_first = doctor(&["bin", "ours"]);
     let path = line(&theirs_first, "first on PATH");
-    assert!(path.contains(&h.exe.display().to_string()), "says how to run ours: {path}");
+    // Written for a shell: forward slashes on Windows too.
+    let ours = h.exe.display().to_string().replace('\\', "/");
+    assert!(path.contains(&ours), "says how to run ours: {path}");
     assert!(
         line(&theirs_first, "settings.json has another tool's hooks").starts_with("ok"),
         "{theirs_first}"
