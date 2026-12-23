@@ -7,7 +7,8 @@
   on your CPU. On 320 new questions a model answered 90% right, before 50%, and
   69%, before 50%, with 1,000 unrelated memories in the store. mcp-memory-service
   got 92% and 72%, with about twice the tokens
-  ([results](eval/recall3/README.md)).
+  ([results](eval/recall3/README.md)). A second set of 320 gave 94% and 72%;
+  mcp-memory-service got 95% and 79%, so in large stores it is ahead.
 - **What changes for you:**
   - `recall` no longer says `no memory` when nothing matches: it returns the
     closest memories, and its description tells the agent that they may not
