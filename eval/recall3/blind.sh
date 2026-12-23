@@ -1,5 +1,5 @@
 #!/bin/bash
-# The blind run, once: eval/ask2/blind.sh without its side run (the key before the text), with this study's ours.py and a report of its own.
+# The blind run, once: eval/ask2/blind.sh without its side run (the key before the text), with this study's ours.py and theirs.py and a report of its own.
 #   OLD=0.12.0-binary NEW=frozen-binary OURS=DIR (home, hippo/models) THEIRS=DIR (.venv, home) \
 #   eval/recall3/blind.sh SET.json FILL.jsonl WORK MAX_USD [REPS]
 set -euo pipefail
@@ -10,7 +10,7 @@ python3 "$ask2/mix.py" "$set_" "$fill" 1000 "$w/large.json"
 for s in plain large; do  # started again after a failure, it asks no server twice
   [ -f "$w/$s.old.json" ] || python3 "$here/ours.py" "$w/$s.json" "$w/$s.old.json" --hippo "$OLD" --home "$OURS"
   [ -f "$w/$s.new.json" ] || python3 "$here/ours.py" "$w/$s.json" "$w/$s.new.json" --hippo "$NEW" --home "$OURS"
-  [ -f "$w/$s.theirs.json" ] || python3 "$ask2/theirs.py" "$w/$s.json" "$w/$s.theirs.json" --home "$THEIRS" --keys tag
+  [ -f "$w/$s.theirs.json" ] || python3 "$here/theirs.py" "$w/$s.json" "$w/$s.theirs.json" --home "$THEIRS"
 done
 stores=()
 for s in plain large; do stores+=(--store "$s=$w/$s.old.json,$w/$s.new.json,$w/$s.theirs.json"); done

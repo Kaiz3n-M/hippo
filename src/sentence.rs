@@ -5,9 +5,9 @@
 //! never decides what matches, and hooks don't load it.
 //!
 //! Each memory's vector is in its row (`enc`, one byte per number), with a tag
-//! for the model and the form of the text (`enc_model`). It is made when the
-//! server saves a memory, and in the background for those saved by a process
-//! without the model or by an older hippo (`fill`). A trigger in the database
+//! for the model and the form of the text (`enc_model`). It is made in the
+//! background right after the server saves a memory, and for those saved by a
+//! process without the model or by an older hippo (`fill`). A trigger in the database
 //! deletes it when the memory's text, key or tags change, whoever changes
 //! them, so a vector never outlives what it was made of. Until every memory
 //! in scope has one, `recall` orders the close ones as it does without the
@@ -407,11 +407,14 @@ pub(crate) mod tests {
         let db = d.0.join("t.db");
         let mut e = Engine::open(&db, None).unwrap();
         let fake = Fake::new("fake");
-        e.set_encoder(fake.clone(), None);
+        let (tx, woken) = std::sync::mpsc::channel();
+        e.set_encoder(fake.clone(), Some(tx));
         let a = e.remember("p", "Deploys run on Fly.io", Some("deploy.target"), &[], None).unwrap().id;
         let b = e.remember("p", "The office is in Turin", None, &["place".into()], None).unwrap().id;
-        // Made when saved, with the key's words.
-        assert_eq!(fake.seen.lock().unwrap()[0], "deploy target: Deploys run on Fly.io");
+        // A save only asks for its vector, which is made with the key's words.
+        assert!(woken.try_recv().is_ok() && woken.try_recv().is_ok() && vector(&e, a).is_none());
+        assert_eq!(fill(&db, fake.as_ref()).unwrap(), 2);
+        assert!(fake.seen.lock().unwrap().iter().any(|t| t == "deploy target: Deploys run on Fly.io"));
         assert_eq!(vector(&e, a).unwrap().len(), 512);
         assert_eq!(close(&mut e, "target of the deploy")[0], a);
 
@@ -543,6 +546,31 @@ pub(crate) mod tests {
                 assert_eq!(ids(&mut e), before, "{q}");
             }
         }
+    }
+
+    #[test]
+    fn a_personal_memory_much_closer_than_the_projects_is_close() {
+        let mut e = Engine::in_memory(None).unwrap();
+        e.params.tau_lex = 99.0;
+        for t in ["The dinner page lists tonight's menus", "Deploys run on Fly.io"] {
+            e.remember("shop", t, None, &[], None).unwrap();
+        }
+        let ham =
+            e.remember(mcp::GLOBAL, "User's Christmas dinner is ham and beans", None, &[], None).unwrap();
+        let mut shown = |q: &str, encoder: bool| {
+            if encoder {
+                e.set_encoder(Fake::new("fake"), None);
+            }
+            let (_, close) = e.recall_asked(&["shop", mcp::GLOBAL], q, 20, false).unwrap();
+            close.iter().any(|h| h.memory.id == ham.id)
+        };
+        let q = "what is there with ham for the Christmas dinner";
+        // Only the encoder's word counts for that; a question that speaks of
+        // the user needs none.
+        assert!(!shown(q, false) && shown("what is my dinner at Christmas", false));
+        assert!(shown(q, true));
+        assert!(!shown("what does the dinner page list", true));
+        assert!(!shown("where do deploys run", true));
     }
 
     #[test]

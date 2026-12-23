@@ -282,6 +282,8 @@ pub const CLOSE_WITH: usize = 250;
 pub const CLOSE_BESIDE: usize = 60;
 /// No reply is longer than this, in tokens, for what is only close in it.
 pub const CLOSE_CAP: usize = 500;
+/// Kept free below the cap for `personal_note`.
+const PERSONAL_NOTE: usize = 30;
 
 /// The whole reply of the `recall` tool, without a model: the memories that
 /// match, as `answer` picks them, then those that are only close, without a
@@ -312,10 +314,11 @@ pub fn reply(
     }
     let used = approx_tokens(&facts);
     let most = match k {
-        Some(_) => room.min(CLOSE_CAP),
+        Some(_) => room.min(CLOSE_CAP - PERSONAL_NOTE),
         None if none => room.min(CLOSE_BUDGET),
         None => {
-            CLOSE_WITH.saturating_sub(used).max(CLOSE_BESIDE).min(room.min(CLOSE_CAP).saturating_sub(used))
+            let left = (room.min(CLOSE_CAP) - PERSONAL_NOTE.min(room)).saturating_sub(used);
+            CLOSE_WITH.saturating_sub(used).max(CLOSE_BESIDE).min(left)
         }
     };
     let close: Vec<Hit> =
@@ -324,11 +327,36 @@ pub fn reply(
     let close = close_fit(close, &notes, most, none);
     // Again for those shown, so that no mark names a memory that is not.
     let lines = close_lines(&close, &notes_of(e, &hits, &close));
-    Ok(match (lines.is_empty(), none) {
+    let mut out = match (lines.is_empty(), none) {
         (true, _) => facts,
         (false, true) => lines,
         (false, false) => format!("{facts}\n{lines}"),
-    })
+    };
+    if let Some(n) = personal_note(e, nss, &hits, &close)
+        && approx_tokens(&out) + approx_tokens(&n) < room.min(CLOSE_CAP)
+    {
+        out = format!("{out}\n{n}");
+    }
+    Ok(out)
+}
+
+/// Which of the memories shown beside a project's own are the user's: whose
+/// "her passport runs out in March" is cannot be told from the text. None
+/// when it says nothing new, and with `HIPPO_STRICT`.
+fn personal_note(e: &Engine, nss: &[&str], hits: &[Hit], close: &[Hit]) -> Option<String> {
+    if !e.params.close || nss.iter().all(|ns| *ns == GLOBAL) {
+        return None;
+    }
+    let mut ids: Vec<String> = hits
+        .iter()
+        .chain(close)
+        .filter(|h| e.is_personal(h.memory.id))
+        .map(|h| format!("#{}", h.memory.id))
+        .collect();
+    let more = ids.len().saturating_sub(12);
+    ids.truncate(12);
+    let s = if more > 0 { format!(" and {more} more") } else { String::new() };
+    (!ids.is_empty()).then(|| format!("(from the user's personal memory: {}{s})", ids.join(", ")))
 }
 
 /// The close memories that fit `budget`, best first, skipping one that does
@@ -945,10 +973,22 @@ mod tests {
         assert_eq!(lines("shop", "which editor do we use"), 0);
         assert_eq!(lines("shop", "add an editor column to the user table"), 0);
         assert_eq!(lines("shop", "which editor do I use"), 3);
+        assert_eq!(lines("shop", "which editor does she use"), 3);
         assert_eq!(lines("shop", "the user's preferred editor"), 3);
         // Outside a project, and in personal memory itself, as they rank.
         assert_eq!(lines("default", "which editor is it"), 4);
         assert_eq!(lines(GLOBAL, "which editor is it"), 4);
+        // Beside the project's, the reply says which are the user's.
+        let mut last = |nss: &[&str], q: &str| {
+            let r = reply(&mut e, nss, q, None, None).unwrap();
+            r.lines().last().unwrap().to_string()
+        };
+        assert!(
+            last(&["shop", GLOBAL], "which editor do I use")
+                .starts_with("(from the user's personal memory: #")
+        );
+        assert!(last(&["shop", GLOBAL], "which editor do we use").starts_with("#1 "));
+        assert!(last(&[GLOBAL], "which editor is it").starts_with('#'));
     }
 
     #[test]

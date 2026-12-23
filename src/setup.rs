@@ -488,7 +488,7 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
     }
 
     if !o.remove {
-        println!("1/3 models: checking (first run downloads ~120 MB)");
+        println!("1/3 models: checking (first run downloads ~190 MB)");
         download()?;
     }
     let step = if o.remove { "1/2" } else { "2/3" };
@@ -1160,7 +1160,7 @@ pub fn agent(agent: Agent, o: Options, download: impl FnOnce() -> Result<()>) ->
     let mut step = 0;
     if !o.remove {
         step += 1;
-        println!("{step}/{total} models: checking (first run downloads ~120 MB)");
+        println!("{step}/{total} models: checking (first run downloads ~190 MB)");
         download()?;
     }
     for (path, what, plan) in &plans {

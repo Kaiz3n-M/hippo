@@ -294,19 +294,27 @@ const CLOSE_RERANK: usize = 20;
 /// project, when the question is about the user (see eval/ask2).
 const CLOSE_PERSONAL: usize = 3;
 
+/// A question that does not speak of the user is taken for one about them all
+/// the same when a personal memory is this much closer to it, by the encoder,
+/// than any of the project's: "what should be ready on the 24th for dinner?"
+/// asked in a software project. Picked on development data so that personal
+/// memories come beside no more questions than before (see eval/recall3).
+const CLOSE_CLEARLY: f32 = 0.04;
+
 /// `recall_asked` makes the vectors of up to this many memories that have
 /// none (saved by a hook, say) itself, in a few milliseconds; more are left
 /// to the background, and today's order serves until they are there.
 const ENCODE_NOW: usize = 8;
 
 /// Whether the user speaks of themselves ("my editor") or an agent of them
-/// ("the user's editor", "which editor the user prefers"). "We" and "our" are
-/// the project's, and "the user table" is its database.
+/// ("the user's editor", "which editor the user prefers"), or one of them of
+/// somebody as "he" or "she". "We" and "our" are the project's, and "the user
+/// table" is its database.
 fn about_user(query: &str) -> bool {
     let q = query.to_lowercase();
     let w: Vec<&str> = q.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
     w.iter().enumerate().any(|(i, x)| match *x {
-        "i" | "me" | "my" | "mine" | "myself" => true,
+        "i" | "me" | "my" | "mine" | "myself" | "he" | "she" | "him" | "her" | "his" | "hers" => true,
         "user" => w.get(i + 1).map_or(i > 0 && w[i - 1] == "the", |n| {
             matches!(*n, "s" | "is" | "has" | "does" | "said")
                 || ["prefer", "like", "want", "use", "live", "work"].iter().any(|v| n.starts_with(v))
@@ -1947,24 +1955,25 @@ impl Engine {
         if !self.params.close {
             return Ok((hits, vec![]));
         }
-        let mut order = match self.by_meaning(nss, query) {
-            Ok(Some(o)) => o,
-            Ok(None) => self.by_rank(nss, query, cands, &hints)?,
+        let (mut order, by_meaning) = match self.by_meaning(nss, query) {
+            Ok(Some(o)) => (o, true),
+            Ok(None) => (self.by_rank(nss, query, cands, &hints)?, false),
             Err(e) => {
                 eprintln!("hippo: sentence encoder: {e:#}");
-                self.by_rank(nss, query, cands, &hints)?
+                (self.by_rank(nss, query, cands, &hints)?, false)
             }
         };
-        order.retain(|(_, id)| hits.iter().all(|h| h.memory.id != *id));
         // Beside a question about a project's code, what is personal stays out
-        // unless the user asks about themselves, and then only the nearest.
-        let personal = |id: i64| self.indexes.get(GLOBAL).is_some_and(|i| i.get(id).is_some());
+        // unless the question is about the user, and then only the nearest.
+        let personal = |id: i64| self.is_personal(id);
         let in_project = nss.iter().any(|ns| *ns != GLOBAL && *ns != "default");
-        let mut room = match (in_project, about_user(query)) {
-            (false, _) => usize::MAX,
-            (true, true) => CLOSE_PERSONAL,
-            (true, false) => 0,
+        let of_project = order.iter().find(|(_, id)| !personal(*id)).map(|x| x.0).filter(|_| by_meaning);
+        let (mut room, least) = match (in_project, about_user(query)) {
+            (false, _) => (usize::MAX, f32::NEG_INFINITY),
+            (true, true) => (CLOSE_PERSONAL, f32::NEG_INFINITY),
+            (true, false) => (CLOSE_PERSONAL, of_project.map_or(f32::INFINITY, |x| x + CLOSE_CLEARLY)),
         };
+        order.retain(|(_, id)| hits.iter().all(|h| h.memory.id != *id));
         let close = order
             .into_iter()
             .filter_map(|(score, id)| self.doc(id).map(|d| Hit { memory: d.mem.clone(), score }))
@@ -1973,13 +1982,18 @@ impl Engine {
             })
             .filter(|h| {
                 let p = personal(h.memory.id);
-                let ok = !p || room > 0;
+                let ok = !p || (room > 0 && h.score >= least);
                 room -= usize::from(p && ok);
                 ok
             })
             .take(k)
             .collect();
         Ok((hits, close))
+    }
+
+    /// Whether memory `id` is the user's own (`global`), if its index is loaded.
+    pub fn is_personal(&self, id: i64) -> bool {
+        self.indexes.get(GLOBAL).is_some_and(|i| i.get(id).is_some())
     }
 
     /// Every live memory of `nss` by how close the encoder finds it to
@@ -2421,11 +2435,10 @@ impl Engine {
         let o = self.write(&indexes_for(std::slice::from_ref(&item)), |e| e.save(&item, p, &known))?;
         if o.duplicate_of.is_none() {
             self.record_code(ns, o.id);
-            // Best effort: a memory without a vector gets one later.
-            if let Some(m) = self.encoder.clone().filter(|_| !playbook::is(key, text_in))
-                && let Err(e) = self.encode(m.as_ref(), &[o.id])
-            {
-                eprintln!("hippo: sentence encoder: {e:#}");
+            // A save does not wait for its vector: the server's own thread
+            // makes it, or the next recall if that comes first.
+            if let Some(tx) = &self.encode {
+                let _ = tx.send(());
             }
         }
         Ok(o)

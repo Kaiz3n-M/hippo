@@ -194,13 +194,20 @@ against 97% on B); on reworded ones hippo gets 42% and mcp-memory-service 98%.
 Neither tool made the reader claim more than one or two false things on the
 100 questions nothing stored answers: silence does not make hippo safer here.
 
-Two repairs were built and tested against rules written beforehand, and neither
+Repairs were built and tested against rules written beforehand, and none
 ships: one to three close memories on some silent questions
 ([`eval/closest`](../eval/closest/README.md)), then the nearest memories after
 every `recall`, marked as such ([`eval/ask`](../eval/ask/README.md)). The
 second got 94% right on set B for 210 tokens a reply, level with
 mcp-memory-service within the margin set, and 72% in the larger store, where
 it was not shown level and gave more wrong answers than the rule allowed.
+
+A second attempt ([`eval/ask2`](../eval/ask2/README.md)) ran on a third blind set
+(320 answerable questions, 200 not; stores of 40 memories, then with 1,000
+unrelated ones more), and it does not ship either. Answered right: hippo 0.12.0
+49% and 48%, that attempt 84% and 61%, mcp-memory-service 95% and 75%, with the
+key given to it as a tag. A reader used what it was given equally well from
+each; hippo's search puts the right memory among the first few less often.
 
 ## Long chat history: LoCoMo and LongMemEval
 
