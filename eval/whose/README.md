@@ -75,7 +75,7 @@ fewer of them right than `now`, or it is not worth building as it is.
 
 **`check` meets the rule and is worth a blind test. `about+name`, the first choice, does not.** `check` counts under the condition for the second candidate, p < 0.025.
 In the confirming sets A, C and E wrong readings of unanswerable questions fell from 23 to 6 of 2,250, and right answers did not fall.
-It is one sentence in `recall`'s description; replies do not change.
+Only the end of `recall`'s description changes; replies do not.
 
 | | asked | `about+name` | `check` |
 |---|---|---|---|
@@ -102,3 +102,6 @@ Over all six sets, the choosing ones too, `check` is at -1.1 points (-1.7 to -0.
 - **Not shown:** the same with other models or clients that shorten descriptions; wrong answers to answerable questions whose memory the reply lacks (not read here); and whether the three encoders would
   now pass their rule against one encoder, which would have the same sentence or not. That is for the blind test.
 - $7.32 at list price: 17,025 readings and the judges.
+
+**Built**: the description in `src/mcp.rs`, with a test. The real server gives set F's large store the same 520 replies, byte for byte, as before, and the description as it was read here. The regression
+gates print the same in 8 of 8 outputs; fmt, clippy and 342 tests are clean.
