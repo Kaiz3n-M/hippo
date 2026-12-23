@@ -1898,7 +1898,10 @@ delivered (of 1,536) and LongMemEval_S delivered (of 419). Before the check:
   memories and to 60% in one of 1,160, without more false claims on near
   misses, but it missed the rule set beforehand on the larger store, so it is
   not in hippo ([`eval/ask`](../eval/ask/README.md); an earlier, smaller
-  version: [`eval/closest`](../eval/closest/README.md)).
+  version: [`eval/closest`](../eval/closest/README.md)). A second attempt
+  without the label, with keys in every line, was 11 and 14 points behind
+  mcp-memory-service on a new blind set and is not in hippo either
+  ([`eval/ask2`](../eval/ask2/README.md)).
 
 Measured while rewriting the [glossary](#the-glossary) after 0.6.1, on
 `eval/dev_dataset.json` and our dataset (all 368 questions), with LoCoMo and
