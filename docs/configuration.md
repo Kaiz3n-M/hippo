@@ -68,7 +68,7 @@ and [what it measured](benchmarks.md#model-mode).
 | `HIPPO_LLM_MODEL` / `--llm-model` | `haiku` (claude-cli), `claude-haiku-5-5` (anthropic) | the model; required for `ollama` and `openai-compatible` |
 | `HIPPO_LLM_STAGES` / `--llm-stages` | `recall` | comma-separated: `recall`, `deep`, `consolidate`, `prompt` (see the table below) |
 | `HIPPO_LLM_ROUNDS` / `--llm-rounds` | 2 | stage `deep`: most model calls for one `recall` (1 to 5) |
-| `HIPPO_LLM_TIMEOUT_MS` / `--llm-timeout-ms` | 20000 | timeout of one `recall`, `deep` or `consolidate` call; a whole `deep` recall, searches included, gets this times `HIPPO_LLM_ROUNDS` |
+| `HIPPO_LLM_TIMEOUT_MS` / `--llm-timeout-ms` | 10000 (`ollama`: 20000) | timeout of one model call of `recall`, which makes one or two, together within half as much again (`deep`: up to `HIPPO_LLM_ROUNDS`); `consolidate`, which nobody waits for, gets three times this |
 | `HIPPO_LLM_HOOK_TIMEOUT_MS` / `--llm-hook-timeout-ms` | 1500 | timeout of the prompt hook's call |
 | `HIPPO_LLM_MAX_CALLS` / `--llm-max-calls` | 200 | most model calls per day (UTC); past it hippo answers as in CPU mode |
 | `HIPPO_LLM_URL` / `--llm-url` | `http://127.0.0.1:11434` for ollama | base URL for `ollama` or `openai-compatible` (e.g. `https://api.openai.com/v1`) |
@@ -79,8 +79,8 @@ Stages:
 
 | stage | what the model does | when | latency | privacy |
 |---|---|---|---|---|
-| `recall` | reads the top 30 candidates of the MCP `recall` tool and picks those that answer, or none; `no memory` also when CPU recall would say so and the model says its pick is not enough or only tailors a general question | each `recall` call the agent makes | one model call: about 4 s with `claude-cli` (most of it is the CLI starting), about 1–2 s over an API | the question and those 30 memories go to the provider |
-| `deep` | as `recall`, and the model also names what may be missing, as up to 3 search queries; hippo runs them on the CPU and the model picks again among its first pick and what they found (up to 10 new memories a query), once with the default `HIPPO_LLM_ROUNDS`. Finds more of the evidence when the answer is spread over several memories. Replaces `recall` when both are named | each `recall` call the agent makes | two model calls: about 9 s with `claude-cli` | the question, those 30 memories and up to 30 more per search round go to the provider |
+| `recall` | reads up to 60 candidates of the MCP `recall` tool, picks those that answer, and searches once more when something is missing. A pick it does not call enough is followed by what CPU mode shows | each `recall` call the agent makes | one model call, for about two questions in five two: about 4 s with `claude-cli`, 10 s for the slowest | the question and those memories, with their keys, and up to 30 more after a search, go to the provider |
+| `deep` | as `recall`, but it searches again for every question. Replaces `recall` when both are named | each `recall` call the agent makes | two model calls | as `recall`, with up to 30 more memories per search round |
 | `consolidate` | `hippo consolidate` saves the atomic facts in long memories as separate keyed memories, tagged `derived` | in the background, started by the Stop hook | none in the agent's path | the long memories, and up to 60 facts it derived earlier, go to the provider |
 | `prompt` | drops the prompt hook's memories that do not apply | every prompt with memories to inject | at most the hook timeout; past it the CPU output stays | the prompt and the injected memories go to the provider |
 
@@ -98,8 +98,9 @@ today and in all, by stage, with tokens and mean latency. The daily cap
 (`HIPPO_LLM_MAX_CALLS`) bounds them.
 
 **Failures.** Any error, timeout, malformed reply or reached cap gives the
-CPU reply, as if model mode were off. In stage `deep` that holds for each of
-its calls: if the second one fails, you get the CPU reply. Each call counts
+CPU reply, as if model mode were off. If only the second call of a recall
+fails, you get the first pick, followed by the CPU reply. After two failures in
+a row hippo does not ask the model for five minutes. Each call counts
 towards `HIPPO_LLM_MAX_CALLS`, so 200 a day are about 100 `deep` recalls.
 
 **Setting it for an agent.** The MCP server and the hooks read these
