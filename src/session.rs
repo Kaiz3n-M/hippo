@@ -98,13 +98,6 @@ pub struct State {
     /// them, with the playbook: `remember` takes those as the user's.
     #[serde(default)]
     pub asked_for: Vec<(i64, Vec<String>)>,
-    /// Memories for which a call was stopped (`guard`): the next goes through.
-    #[serde(default)]
-    pub guarded: Vec<i64>,
-    /// The calls stopped, as `mark_of` them, to see whether the agent goes ahead
-    /// with the very same one.
-    #[serde(default)]
-    pub stopped: Vec<(i64, String)>,
     /// Slips (`slip`) the agent was asked about.
     #[serde(default)]
     pub slips: Vec<String>,

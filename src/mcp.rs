@@ -730,6 +730,8 @@ impl Hippo {
         if sent_back {
             e.set_corrected(o.id)?;
         }
+        let text = e.get(o.id).map(|m| m.text).unwrap_or_default();
+        let derived = || seen.iter().find_map(|t| crate::slip::derive(t, &text));
         let Some(line) = avoid.map(str::trim).filter(|l| !l.is_empty()) else {
             for &old in &o.superseded {
                 if let Some(g) = guard::of(e.conn(), old)? {
@@ -739,9 +741,15 @@ impl Hippo {
                     ));
                 }
             }
+            if guard::of(e.conn(), o.id)?.is_some() {
+                return Ok(String::new());
+            }
+            if let Some(g) = derived() {
+                guard::set(e.conn(), o.id, &g)?;
+                return Ok(format!("\n(a session that does `{g}` will be stopped once and shown this)"));
+            }
             // The agent has the wrong call before it now, and never again.
             let about = match slip {
-                _ if guard::of(e.conn(), o.id)?.is_some() => return Ok(String::new()),
                 None => return Ok(String::new()),
                 Some(crate::slip::Slip::Command { wrong, .. }) => format!("`{wrong}` going wrong"),
                 Some(crate::slip::Slip::Edit { .. }) => "the edit that the user sent back".into(),
@@ -751,7 +759,6 @@ impl Hippo {
                  same text again with avoid)"
             ));
         };
-        let text = e.get(o.id).map(|m| m.text).unwrap_or_default();
         // Taken over from the memory this one replaces: that was looked at then.
         let mut before = Vec::new();
         for id in o.superseded.iter().chain([&o.id]) {
@@ -771,6 +778,7 @@ impl Hippo {
             )?;
             Ok((g != given, g))
         });
+        let checked = checked.or_else(|why| derived().map(|g| (true, g)).ok_or(why));
         Ok(match checked {
             Ok((changed, g)) => {
                 guard::set(e.conn(), o.id, &g)?;

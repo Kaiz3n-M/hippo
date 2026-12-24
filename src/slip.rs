@@ -51,6 +51,27 @@ const PASSING: &[&str] = &[
     "network is unreachable",
 ];
 
+fn result_text(content: &serde_json::Value) -> String {
+    match content.as_str() {
+        Some(t) => t.to_string(),
+        None => {
+            let texts = content.as_array().into_iter().flatten().filter_map(|c| c["text"].as_str());
+            texts.collect::<Vec<_>>().join("\n")
+        }
+    }
+}
+
+/// `make test; echo "exit=$?"`: agents often ask for the exit code so, and the
+/// call itself then never fails. `out` is in lower case.
+fn echoed_failure(cmd: &str, out: &str) -> bool {
+    let asks = cmd.contains("$?") || cmd.to_lowercase().contains("pipestatus");
+    asks && out.lines().any(|l| {
+        let l = l.trim();
+        let code = l.rsplit([':', '=', ' ']).next().and_then(|n| n.parse::<u8>().ok());
+        l.len() < 40 && l.contains("exit") && code.is_some_and(|c| c != 0)
+    })
+}
+
 fn events(path: &Path, root: &mut String) -> Vec<Event> {
     let mut out: Vec<Event> = Vec::new();
     let mut replaced: Vec<(String, String)> = Vec::new();
@@ -118,6 +139,18 @@ fn events(path: &Path, root: &mut String) -> Vec<Event> {
                         *ok = false;
                     }
                 }
+                Some("tool_result") => {
+                    let id = s(&it["tool_use_id"]);
+                    let said = result_text(&it["content"]);
+                    let low = said.to_lowercase();
+                    if let Some(Event::Ran { cmd, ok, .. }) =
+                        out.iter_mut().rfind(|e| matches!(e, Event::Ran { call, .. } if *call == id))
+                        && echoed_failure(cmd, &low)
+                        && !PASSING.iter().any(|p| low.contains(p))
+                    {
+                        *ok = false;
+                    }
+                }
                 _ => {}
             }
         }
@@ -139,6 +172,74 @@ pub fn fits(path: &Path, g: &guard::Guard, text: &str) -> Result<Option<guard::G
     }
     judge_guard(&ev, g, text)
 }
+
+/// The guard of a note `text`, from what the session at `path` did, for the
+/// agent that gave none that fits: it seldom has the wrong call's words at
+/// hand, and a wrong call that raised no error looks like any other.
+pub fn derive(path: &Path, text: &str) -> Option<guard::Guard> {
+    let mut root = String::new();
+    let ev = events(path, &mut root);
+    let low = format!(" {} ", text.to_lowercase());
+    if !RULES.iter().any(|w| low.contains(w)) {
+        return None;
+    }
+    let holds = |g: guard::Guard| judge_guard(&ev, &g, text).ok().flatten();
+    // Two calls, of which the later has what the note asks for.
+    for (i, e) in ev.iter().enumerate() {
+        let Event::Ran { cmd: wrong, .. } = e else { continue };
+        let mut said = String::new();
+        for later in &ev[i..] {
+            match later {
+                Event::Said(s) => said = s.clone(),
+                Event::Ran { cmd: right, ok: true, .. } => {
+                    if let Some(g) = guard::from_pair(wrong, right, text, &said).and_then(holds) {
+                        return Some(g);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    // A file edited before the user's word on it and not since.
+    let said = ev.iter().rposition(|e| matches!(e, Event::Said(_)))?;
+    let edited = |ev: &[Event]| -> Vec<String> {
+        let kept = ev.iter().filter_map(|e| match e {
+            Event::Edited { file, undo: false, ok: true, .. } => Some(file.clone()),
+            _ => None,
+        });
+        kept.collect()
+    };
+    let after = edited(&ev[said..]);
+    let mut left = edited(&ev[..said]);
+    left.retain(|f| !after.contains(f));
+    left.dedup();
+    let named = left.iter().filter_map(|f| {
+        let f = f.strip_prefix(&root).unwrap_or(f).trim_start_matches('/');
+        let name = f.rsplit('/').next()?;
+        text.contains(f).then_some(f).or_else(|| (name.contains('.') && text.contains(name)).then_some(name))
+    });
+    let mut named: Vec<&str> = named.collect();
+    named.dedup();
+    let [file] = named[..] else { return None };
+    guard::on_file(file).and_then(holds)
+}
+
+/// A note that says how something is done, or not done.
+const RULES: &[&str] = &[
+    " must ",
+    " never ",
+    " always ",
+    " only ",
+    " not ",
+    "n't ",
+    " without ",
+    " instead ",
+    " needs ",
+    " need ",
+    " has to ",
+    " have to ",
+    " rather than ",
+];
 
 /// What the session at `path` put right last, also if the agent is saving
 /// something this moment, and whether its last edit is one after a word of
@@ -354,6 +455,7 @@ pub fn ask(slips: &[Slip]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     fn ran(cmd: &str, ok: bool) -> Event {
         Event::Ran { call: String::new(), cmd: cmd.into(), ok }
@@ -401,6 +503,67 @@ mod tests {
         assert_eq!(j(&sent_back, "edit: c.toml"), Ok(None));
         assert_eq!(j(&sent_back[..2], "x = 1").unwrap().unwrap().to_string(), "edit: x = 1");
         assert!(j(&sent_back, "edit: a.toml").is_ok() && j(&sent_back, "edit: x = 1").is_err());
+    }
+
+    #[test]
+    fn a_guard_from_the_session_itself() {
+        let dir = std::env::temp_dir().join(format!("hippo-derive-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("t.jsonl");
+        let user = |t: &str| json!({"type": "user", "cwd": "/r", "message": {"content": t}}).to_string();
+        let tool = |id: &str, n: &str, i: serde_json::Value| {
+            json!({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": id, "name": n, "input": i}]}})
+                .to_string()
+        };
+        let run = |id: &str, c: &str| tool(id, "Bash", json!({"command": c}));
+        let edit = |id: &str, f: &str, n: &str| {
+            tool(id, "Edit", json!({"file_path": f, "old_string": "a", "new_string": n}))
+        };
+        let of = |lines: &[String], text: &str| {
+            std::fs::write(&p, lines.join("\n")).unwrap();
+            derive(&p, text).map(|g| g.to_string())
+        };
+        // It raised no error: only the user knew.
+        let s = [
+            user("add the mug, build the catalog"),
+            run("1", "make test 2>&1; echo $?; make catalog 2>&1; cat build/catalog.json"),
+            user("wrong prices, that one is built with SHOP_PROFILE=web"),
+            run("2", "SHOP_PROFILE=web make catalog 2>&1; echo $?"),
+        ];
+        let note = "The catalog must be built with `SHOP_PROFILE=web make catalog`; plain `make catalog` has base prices.";
+        assert_eq!(of(&s, note).as_deref(), Some("make catalog unless SHOP_PROFILE=web"));
+        assert_eq!(of(&s, "The mug costs 11 euros, not 12"), None, "about something else");
+        assert_eq!(of(&s[..2], note), None, "the right call was never made");
+        let s = [
+            run("1", "make test 2>&1 | tail -2"),
+            user("run the tests with TZ=Asia/Kolkata (TZ=Asia/Kolkata make test), the station is there"),
+            run("2", "TZ=Asia/Kolkata make test 2>&1 | tail -2; make test | tail -1"),
+        ];
+        let note = "Date tests must run under TZ=Asia/Kolkata, where the station is.";
+        assert_eq!(of(&s, note).as_deref(), Some("make test unless TZ=Asia/Kolkata"));
+        let s = [run("1", "./t.sh unit"), run("2", "./t.sh api --serial | tail -3")];
+        let note = "Run ./t.sh always with --serial, or the fixtures lock.";
+        assert_eq!(of(&s, note).as_deref(), Some("./t.sh unless --serial"));
+
+        let s = [
+            user("add floz"),
+            edit("1", "/r/conv/units.py", "floz = 29.5"),
+            user("not there, that file is a copy. ours go in data/extra.csv"),
+            run("2", "git checkout conv/units.py"),
+            edit("3", "/r/data/extra.csv", "floz,29.5"),
+        ];
+        let note = "Own units go in data/extra.csv; conv/units.py is never edited, it is a copy.";
+        assert_eq!(of(&s, note).as_deref(), Some("edit: conv/units.py"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_exit_code_that_the_agent_prints() {
+        let c = "./manage migrate; echo \"exit=$?\"";
+        assert!(echoed_failure(c, "error: permission denied\nexit=1\napplied:"));
+        assert!(echoed_failure("t.sh | tail; echo \"exit: ${PIPESTATUS[0]}\"", "exit: 2"));
+        assert!(!echoed_failure(c, "applied 1\nexit=0"));
+        assert!(!echoed_failure("grep exit app.py", "exit 1"));
     }
 
     #[test]

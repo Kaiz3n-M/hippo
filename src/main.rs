@@ -695,7 +695,7 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
         // On every command and edit: nothing but the lookup.
         let Some(conn) = hook::open_quickly(&db_path(cli))? else { return Ok(String::new()) };
         let ns = find_project(&conn, &cli.namespace, input.cwd.as_deref()).ns;
-        return hook::pre_tool(&conn, &home(), &ns, &input);
+        return hook::pre_tool(&conn, &ns, &input);
     }
     let models = matches!(event, HookEvent::Prompt)
         && recall
@@ -739,6 +739,9 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
                 session::touch(&home(), id, &ns, &in_tree, now);
                 // What the prompt hook showed may be gone from the context.
                 session::forget_shown(&home(), id, now);
+                if matches!(input.source.as_deref(), Some("compact" | "clear")) {
+                    guard::forget_stops(engine.conn(), id)?;
+                }
             }
             if let Some(root) = engine.code.as_ref().map(|r| r.root.clone()) {
                 // What the manifests say (cached by their sizes and times).

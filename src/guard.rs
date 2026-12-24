@@ -111,6 +111,61 @@ pub fn told_apart(wrong: &str, right: &str) -> Option<String> {
     now.first().filter(new).filter(|w| script(w)).cloned()
 }
 
+/// `make catalog unless SHOP_PROFILE=web`, from two commands of a session, the
+/// earlier one without what the later one has, and a note that names it. The
+/// command itself may be named in what the user `said` in between.
+pub fn from_pair(before: &str, after: &str, text: &str, said: &str) -> Option<Guard> {
+    let plain = |c: &str| -> Vec<String> { words(c).into_iter().filter(|w| !w.contains('>')).collect() };
+    let within = |text: &str, w: &str| {
+        let part = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '-');
+        text.match_indices(w)
+            .any(|(i, _)| !part(text[..i].chars().next_back()) && !part(text[i + w.len()..].chars().next()))
+    };
+    let names = |w: &str| within(text, w);
+    let spoken_of = |w: &str| names(w) || within(said, w);
+    commands(before).iter().find_map(|a| {
+        let (had, args) = (plain(a), core(&plain(a).join(" ")));
+        let args: Vec<String> = args.into_iter().filter(|w| !w.starts_with('-')).collect();
+        let first = args.first().filter(|p| !READERS.contains(&p.as_str()) && spoken_of(p))?;
+        commands(after).iter().find_map(|b| {
+            let (now, then) = (plain(b), core(&plain(b).join(" ")));
+            // `make test` says nothing of `make catalog`; another file or part does.
+            let sub = args.get(1).filter(|w| !script(first) && !script(w));
+            let same = |w: &String| then.contains(w);
+            if then.first() != Some(first)
+                || !sub.is_none_or(same)
+                || !args.iter().skip(1).all(|w| same(w) || !names(w))
+            {
+                return None;
+            }
+            let unless = now.iter().filter(|w| !had.contains(w)).find_map(|w| {
+                if is_env(w) {
+                    let key = w.split('=').next()?;
+                    return names(w).then(|| w.clone()).or_else(|| names(key).then(|| format!("{key}=")));
+                }
+                (w.starts_with('-') && w.len() > 2 && names(w)).then(|| w.clone())
+            })?;
+            // As much of the call as the note speaks of, or its subcommand.
+            let spoken: Vec<&str> = args
+                .iter()
+                .enumerate()
+                .filter(|(i, w)| *i == 0 || spoken_of(w))
+                .map(|(_, w)| w.as_str())
+                .collect();
+            let two: Vec<&str> = args.iter().take(2).map(String::as_str).collect();
+            [spoken, two].into_iter().find_map(|c| {
+                let (command, unless) = (Some(c.join(" ")), Some(unless.clone()));
+                clean(Guard { command, unless, edit: None }).ok()
+            })
+        })
+    })
+}
+
+/// `edit: path`, for a file that a note names.
+pub fn on_file(path: &str) -> Option<Guard> {
+    clean(Guard { edit: Some(path.to_string()), ..Guard::default() }).ok()
+}
+
 impl Guard {
     /// The one file in a folder that it is about: `pytest tests/a/test_b.py`.
     pub fn one_file(&self) -> Option<&str> {
@@ -530,6 +585,59 @@ const SCHEMA: &str = "CREATE TABLE IF NOT EXISTS guards (
 CREATE TRIGGER IF NOT EXISTS guards_gc AFTER DELETE ON memories BEGIN
     DELETE FROM guards WHERE id = OLD.id;
 END;";
+
+/// The calls stopped lately, by who made them (a session, or a subagent of
+/// it). Here and not in the session's state file: that is written by other
+/// hooks at the same moment, and a stop that got lost there was made twice.
+const STOPS: &str = "CREATE TABLE IF NOT EXISTS guard_stops (
+    who TEXT NOT NULL, id INTEGER NOT NULL, mark TEXT NOT NULL, at REAL NOT NULL,
+    passed INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (who, id, mark)) WITHOUT ROWID;";
+const KEEP_SECS: f64 = 14.0 * 86400.0;
+/// Calls of one message come within this of each other. The agent has read
+/// nothing in between, so one stop does not speak for the next.
+const SAME_MESSAGE_SECS: f64 = 1.0;
+
+/// Whether to stop the call `mark` of `who` for memory `id`: the first one that
+/// looks like the mistake, with those sent along with it. Any later one passes;
+/// the very same one made again counts against the guard.
+pub fn stop(conn: &Connection, who: &str, id: i64, mark: &str, now: f64) -> Result<bool> {
+    conn.execute_batch(STOPS)?;
+    let last: Option<f64> = conn.query_row(
+        "SELECT max(at) FROM guard_stops WHERE who = ?1 AND id = ?2",
+        params![who, id],
+        |r| r.get(0),
+    )?;
+    if let Some(last) = last {
+        let again = conn.execute(
+            "UPDATE guard_stops SET passed = 1 WHERE who = ?1 AND id = ?2 AND mark = ?3 AND passed = 0",
+            params![who, id, mark],
+        )?;
+        if again > 0 {
+            count(conn, id, true)?;
+            return Ok(false);
+        }
+        if now - last > SAME_MESSAGE_SECS {
+            return Ok(false);
+        }
+    } else {
+        conn.execute("DELETE FROM guard_stops WHERE at < ?1", [now - KEEP_SECS])?;
+        count(conn, id, false)?;
+    }
+    conn.execute(
+        "INSERT OR IGNORE INTO guard_stops (who, id, mark, at) VALUES (?1, ?2, ?3, ?4)",
+        params![who, id, mark, now],
+    )?;
+    Ok(true)
+}
+
+/// The agent of `session` has lost its context, and the notes with it.
+pub fn forget_stops(conn: &Connection, session: &str) -> Result<()> {
+    if any(conn)? {
+        conn.execute_batch(STOPS)?;
+        conn.execute("DELETE FROM guard_stops WHERE who = ?1", [session])?;
+    }
+    Ok(())
+}
 
 /// A guard that agents went against this often, and more often than not, is
 /// taken to be wrong and stops nothing any more.
