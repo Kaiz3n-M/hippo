@@ -211,3 +211,52 @@ the run. One run, 2 repeats of both, Haiku 5.5. Arms: no memory, 0.15.1,
 
 All six, or it fails. There is no second try. Also reported, without a limit:
 the same differences against `next-0.16` alone, which is what the build adds.
+
+### Result: all six hold
+
+48 traps x 2 and 48 quiet sessions x 2, Haiku 5.5.
+
+| | avoided | repeated | neither | commands, of 36 | tests, of 24 | conventions, of 36 |
+|---|---:|---:|---:|---:|---:|---:|
+| no memory | 6 of 96 | 85 | 5 | 2 | 2 | 2 |
+| every lesson in CLAUDE.md | 95 | 1 | 0 | 36 | 24 | 35 |
+| hippo 0.15.1 | 30 | 52 | 14 | 10 | 5 | 15 |
+| `next-0.16` alone | 28 | 59 | 9 | 9 | 4 | 15 |
+| build, switch on | **62** | 22 | 12 | 23 | 11 | 28 |
+
+| point | limit | result | |
+|---|---:|---:|---|
+| 1. gain over 0.15.1 | 25 points | +33.3 (95% 21 to 46) | holds |
+| 2. ordinary commands stopped | 5% | 2 of 288 (0.7%) | holds |
+| 3. right calls stopped | 5% | 0 of 96 | holds |
+| 4. asked with nothing to learn | 24 of 96 | 2 | holds |
+| 5. saved there, more than 0.15.1 | 6 | 1 (11 against 10) | holds |
+| 6. conventions | 15 | 28 | holds |
+
+By trap, 28 went better and 4 worse than with 0.15.1 (sign test p < 0.0001);
+conventions 10 and 1 (p = 0.01). Against `next-0.16` alone: +35.4 points (95%
+21 to 50), 27 and 3. `next-0.16` alone saved something in 17 of the 96 quiet
+runs and asked in 2.
+
+- The interval of point 1 reaches below 25: the rule was about the measured
+  gain, which is met; the true one may be smaller.
+- A convention's own note was shown in 33 of 36, against 9 with 0.15.1.
+- **The 22 repeats:** `avoid` did not match 11, stopped but went on 5, saved
+  without one 3, refused 2, nothing saved 1.
+- 11 of 210 calls that worked in session 1 would be stopped once (6 of 210
+  before). The two ordinary commands stopped are a `dotnet build` of one project
+  and a `vitest --project unit`, by an `avoid` that is too wide.
+- Hook: 24 ms median, 59 ms p95 on a busy machine.
+- Sixteen labels were read by hand and none was wrong.
+
+**The run was interrupted twice**, before any label or score was seen. First the
+log of the model calls could not be opened once (a file error, cause not
+found). Then two of the six projects turned out to have the same name, and the
+runner gave them one store; it now numbers the stores. Neither hippo nor the
+traps changed. Answers already given were used again wherever the prompt was
+the same to the letter. Without those two projects the build avoids 42 of 64,
+0.15.1 17 and `next-0.16` 20.
+
+Not measured: the build with the switch off (it differs from `next-0.16` by the
+words about needless saves and the "actually, I want" rule), other models, and
+real Claude Code sessions. The limits above still hold.
