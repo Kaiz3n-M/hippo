@@ -164,3 +164,15 @@ Seen afterwards, which changes nothing in the verdict:
   reading. One run an arm with one judge of the task cannot tell these apart.
 - The three one-off orders were saved by the agent itself, not by the reading; three things are too few for that bar to mean much.
 - The build with the stage off kept more needless memories than 0.16.0 (12.0 against 6.9 per 100 by Haiku, 11.6 against 9.3 by Sonnet).
+
+## Is the loss with the stage off in what else changed since 0.16.0?
+
+Checked afterwards, without a model (`same.py`): the messages, memory calls and logs of all 72 runs were played again through 0.16.0
+(with its stack fix) and through next-0.17, which has none of this stage's code, and everything hippo gave back was compared: the text of
+the hooks, the tool list, the replies and the stores. 3,681 of 3,682 are the same byte for byte. The other is the question at the end of a turn in one session; ten
+repeats with each build gave it 1 time in 10 with 0.16.0 and 3 in 10 with next-0.17: it depends on whether two events fall in the same second, and the replay
+squeezes a session into seconds.
+
+So in these sessions the changes in next-0.17 gave the agents nothing different to read, and chance is the likeliest reason for the 187 against
+196. Two limits: the build tested with the stage off was not kept, so it was not itself replayed, and sessions of another kind
+("let's carry on", a mistake put right) do see the new notes.
