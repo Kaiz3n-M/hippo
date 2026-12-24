@@ -101,6 +101,10 @@ pub struct State {
     /// Memories for which a call was stopped (`guard`): the next goes through.
     #[serde(default)]
     pub guarded: Vec<i64>,
+    /// The calls stopped, as `mark_of` them, to see whether the agent goes ahead
+    /// with the very same one.
+    #[serde(default)]
+    pub stopped: Vec<(i64, String)>,
     /// Slips (`slip`) the agent was asked about.
     #[serde(default)]
     pub slips: Vec<String>,
@@ -164,6 +168,19 @@ pub fn active(home: &Path, ns: &str, root: &str, now: i64) -> Option<String> {
         }
     }
     found
+}
+
+/// The transcripts of the sessions that hooks saw in `ns` lately.
+pub fn transcripts(home: &Path, ns: &str, now: i64) -> Vec<PathBuf> {
+    let states = std::fs::read_dir(dir(home))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| serde_json::from_str::<State>(&std::fs::read_to_string(e.path()).ok()?).ok());
+    states
+        .filter(|st| st.ns == ns && now - st.seen <= ACTIVE_SECS)
+        .filter_map(|st| st.transcript.map(PathBuf::from))
+        .collect()
 }
 
 /// Note that a hook of session `id` ran in namespace `ns`, in work tree
@@ -496,7 +513,7 @@ pub fn covering<'a>(p: &Taught, books: &'a [Memory]) -> Option<&'a Memory> {
 
 /// What stands for a command in the state file. It is only ever compared,
 /// and an argument may be a password that looks like any other word.
-fn mark_of(label: &str) -> String {
+pub fn mark_of(label: &str) -> String {
     let mut h = std::hash::DefaultHasher::new();
     label.hash(&mut h);
     format!("{:016x}", h.finish())

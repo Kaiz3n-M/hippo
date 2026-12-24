@@ -1,7 +1,7 @@
 //! MCP tools over stdio. Replies are plain, compact lines: every byte here
 //! ends up in the calling model's context.
 
-use crate::engine::{Engine, Expiry, FOLLOWED, Hit, Memory, lock, source};
+use crate::engine::{Engine, Expiry, FOLLOWED, Hit, Memory, RememberOutcome, lock, source};
 use crate::stale;
 use crate::text::approx_tokens;
 use crate::{guard, inject, playbook, project, secrets};
@@ -35,6 +35,20 @@ pub struct Hippo {
     tool_router: ToolRouter<Self>,
 }
 
+/// `avoid`, also from a model that gives an object; what is neither is no
+/// reason to lose the memory.
+fn avoid<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
+    Ok(match Option::<serde_json::Value>::deserialize(d)? {
+        Some(serde_json::Value::String(s)) => Some(s),
+        Some(serde_json::Value::Object(o)) => {
+            let s = |k: &str| o.get(k).and_then(|v| v.as_str()).filter(|s| !s.is_empty());
+            let what = s("command").map(str::to_string).or_else(|| s("edit").map(|e| format!("edit: {e}")));
+            what.map(|w| s("unless").map_or(w.clone(), |u| format!("{w} unless {u}")))
+        }
+        _ => None,
+    })
+}
+
 #[derive(Deserialize, schemars::JsonSchema)]
 pub struct RememberArgs {
     /// One self-contained fact, written so it makes sense on its own later.
@@ -64,10 +78,13 @@ pub struct RememberArgs {
     /// For "User's daughter plays the violin": ["kid's hobby", "which musical
     /// instrument does my child practise?"]. Only used to find it, never shown.
     pub cues: Option<Vec<String>>,
-    /// Always for a lesson from a mistake (a command that failed, an edit that was
-    /// corrected): exact text by which hippo knows the mistake in a later tool call
-    /// and stops it. Only what every such call has in common, as short as can be.
-    pub avoid: Option<guard::Guard>,
+    /// For a mistake that a new session would repeat: words copied from the wrong
+    /// call, by which hippo stops it. No prose. "alembic upgrade unless
+    /// DB_ROLE=migrator" (what only right calls have); "edit: CHANGELOG.md";
+    /// "edit: raise HTTPException".
+    #[serde(default, deserialize_with = "avoid")]
+    #[schemars(with = "Option<String>", !default)]
+    pub avoid: Option<String>,
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -688,6 +705,78 @@ impl Hippo {
         Some((st, turns))
     }
 
+    /// Keep `avoid` with the memory just saved, if it is narrow enough, and what
+    /// to tell the agent.
+    fn guard(&self, e: &Engine, o: &RememberOutcome, avoid: Option<&str>) -> anyhow::Result<String> {
+        let Some(line) = avoid.map(str::trim).filter(|l| !l.is_empty()) else {
+            for &old in &o.superseded {
+                if let Some(g) = guard::of(e.conn(), old)? {
+                    return Ok(format!(
+                        "\n(#{old} also stopped `{g}`; that ended with it. Still a mistake? Save the same text \
+                         again with avoid)"
+                    ));
+                }
+            }
+            // The agent has the wrong call before it now, and never again.
+            let seen =
+                self.home.as_deref().map(|h| crate::session::transcripts(h, &self.namespace, e.clock()));
+            let slip = seen.unwrap_or_default().iter().find_map(|t| crate::slip::latest(t));
+            let about = match slip {
+                _ if guard::of(e.conn(), o.id)?.is_some() => return Ok(String::new()),
+                None => return Ok(String::new()),
+                Some(crate::slip::Slip::Command { wrong, .. }) => format!("`{wrong}` going wrong"),
+                Some(crate::slip::Slip::Edit { .. }) => "the edit that the user sent back".into(),
+            };
+            return Ok(format!(
+                "\n(avoid is missing. If this is about {about}, and a new session would do that again, save the \
+                 same text again with avoid)"
+            ));
+        };
+        let text = e.get(o.id).map(|m| m.text).unwrap_or_default();
+        // Taken over from the memory this one replaces: that was looked at then.
+        let mut before = Vec::new();
+        for id in o.superseded.iter().chain([&o.id]) {
+            before.extend(guard::of(e.conn(), *id)?);
+        }
+        let checked = guard::parse(line).map_err(|x| x.to_string()).and_then(|given| {
+            let seen =
+                self.home.as_deref().map(|h| crate::session::transcripts(h, &self.namespace, e.clock()));
+            let seen = seen.unwrap_or_default();
+            if seen.is_empty() || before.contains(&given.to_string()) {
+                return Ok((false, given));
+            }
+            let mut found = None;
+            for t in &seen {
+                found = crate::slip::fits(t, found.as_ref().unwrap_or(&given), &text)?.or(found);
+            }
+            let g = found.ok_or(
+                "no call of this session has these words: copy them from the call that was wrong, with no \
+                 word of your own",
+            )?;
+            Ok((g != given, g))
+        });
+        Ok(match checked {
+            Ok((changed, g)) => {
+                guard::set(e.conn(), o.id, &g)?;
+                if changed {
+                    format!("\n(avoid is kept as `{g}`, by what the note says and this session did)")
+                } else if let Some(f) = g.one_file() {
+                    format!(
+                        "\n(avoid is for `{f}` only. Do others go wrong the same way? Save the same text again \
+                         with what they share)"
+                    )
+                } else {
+                    String::new()
+                }
+            }
+            Err(x) => {
+                format!(
+                    "\n(avoid was not kept: {x}. Save the same text again with a better one, if there is)"
+                )
+            }
+        })
+    }
+
     /// Model mode: `recall` lets the model pick among the candidates.
     pub fn with_llm(mut self, llm: Option<Arc<crate::model::Config>>) -> Self {
         self.llm = llm;
@@ -973,12 +1062,7 @@ impl Hippo {
             && !playbook::is(key, &a.text)
             && (key.is_some() || crate::change::change(&a.text).is_some());
         e.set_cues(&[(o.id, cues.clone())]).map_err(err)?;
-        if let Some(g) = &a.avoid {
-            match guard::clean(g).and_then(|g| guard::set(e.conn(), o.id, &g)) {
-                Ok(()) => {}
-                Err(x) => notes.push_str(&format!("\n(avoid was not kept: {x})")),
-            }
-        }
+        notes.push_str(&self.guard(&e, &o, a.avoid.as_deref()).map_err(err)?);
 
         if !o.redacted.is_empty() {
             notes.push_str(&format!(

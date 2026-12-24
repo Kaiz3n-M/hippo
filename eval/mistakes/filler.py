@@ -12,6 +12,8 @@ Reply with a JSON array of 60 strings and nothing else."""
 c = Claude(sys.argv[1], 2.0)
 for f in sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "projects", "*.json"))):
     d = json.load(open(f))
+    if "busy" in d:
+        continue
     p = P.format(about=d["about"], traps="\n".join("- " + t["lesson"] for t in d["traps"]))
     for rep in range(5):
         t = c(HAIKU, "You write realistic test material. JSON only.", p, rep, "low")

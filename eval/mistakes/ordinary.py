@@ -25,12 +25,14 @@ JSON: a list of {"id": "<slug>", "kind": <1-8>, "session1": [{"user": "<message>
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("do", choices=["gen", "run"]); ap.add_argument("--work", required=True)
-    ap.add_argument("--models"); ap.add_argument("--split", default="dev"); ap.add_argument("--bin")
+    ap.add_argument("--repeats", type=int, default=1); ap.add_argument("--models"); ap.add_argument("--split", default="dev"); ap.add_argument("--bin")
     ap.add_argument("--max-usd", type=float, default=3)
     a = ap.parse_args()
     c = Claude(a.work, a.max_usd)
     if a.do == "gen":
-        for n, split in enumerate(("dev", "test")):
+        for n, split in enumerate(("dev", "test", "blind")):
+            if a.split != split:
+                continue
             for rep in range(5):
                 t = c(SONNET, "You write realistic test material. JSON only.", P, 10 * n + rep, "low")
                 try:
@@ -42,9 +44,9 @@ def main():
         return print(c.spent())
     root = f"{a.work}/homes-o{os.getpid()}"
     asked = saved = 0
-    for s in json.load(open(f"{HERE}/ordinary-{a.split}.json")):
-        st = Store(os.path.abspath(a.bin), f"{root}/{s['id']}", "project", a.models)
-        r = session1(st, c, s, 0, st.mcp(("tools", None)))
+    for s, rep in [(s, rep) for rep in range(a.repeats) for s in json.load(open(f"{HERE}/ordinary-{a.split}.json"))]:
+        st = Store(os.path.abspath(a.bin), f"{root}/{s['id']}-{rep}", "project", a.models)
+        r = session1(st, c, s, rep, st.mcp(("tools", None)))
         asked += r["asked"]; saved += bool(r["saved"])
         print(s["kind"], s["id"], "ASKED" if r["asked"] else "-", [(x.get("text"), x.get("avoid")) for x in r["saved"]])
     print(f"{a.bin}: asked in {asked}, something saved in {saved}; ${c.spent():.2f}")

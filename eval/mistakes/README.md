@@ -111,3 +111,10 @@ One run, 2 repeats, Haiku 5.5, against hippo 0.15.1. The same five points:
 5. in at most one more of them than with 0.15.1 something is saved.
 
 All five, or it fails. There is no second try.
+
+Said before the projects were written, too: the 16 sessions with nothing to
+learn are run once, as in the first round. Point 3 counts the right calls of
+`quiet.py`, 48 x 2. The runner changed since the first round: session 2 runs in
+the same folder as session 1 (since 0.15.1 a copy elsewhere is another
+repository to hippo, and it saw no memory), and the agent may answer once when
+the reply to `remember` says something about `avoid`.

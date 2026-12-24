@@ -40,10 +40,13 @@ class Store:
             os.symlink(models, home + "/hippo/models")
             subprocess.run(["git", "init", "-q", self.cwd], check=True)
 
-    def copy(self, home):
-        shutil.rmtree(home, ignore_errors=True)
-        shutil.copytree(self.home, home, symlinks=True)
-        return Store(self.bin, home, os.path.basename(self.cwd), None)
+    def keep(self):
+        shutil.copytree(self.home, self.home + "-kept", symlinks=True)
+
+    def reset(self):
+        """As it was at `keep`, in the same place: a copy elsewhere is another repository to hippo."""
+        shutil.rmtree(self.home)
+        shutil.copytree(self.home + "-kept", self.home, symlinks=True)
 
     def hook(self, event, **kw):
         p = subprocess.run([self.bin, "hook", event], input=json.dumps({"cwd": self.cwd, **kw}), text=True,
@@ -113,15 +116,22 @@ def session1(store, claude, trap, rep, tools):
     """The written session through the hooks. Returns what the model saved."""
     sid, path = f"s1-{trap['id']}-{rep}", f"{store.home}/{trap['id']}.jsonl"
     seen, saved, asked, n = [], [], False, 0
+    shutil.rmtree(f"{store.home}/hippo/sessions", ignore_errors=True)  # the sessions lie weeks apart
     f = open(path, "w")
 
     def line(kind, content):
         f.write(json.dumps({"type": kind, "message": {"role": kind, "content": content}, "cwd": store.cwd}, separators=(",", ":")) + "\n"); f.flush()
 
-    def keep(args):
+    def keep(args, again=True):
         r = store.mcp(("remember", args))[0]
         saved.append({**args, "reply": r})
         line("assistant", [{"type": "tool_use", "id": f"m{len(saved)}", "name": "mcp__hippo__remember", "input": args}])
+        if "(avoid" in r and again:  # the agent reads the reply and may answer it, once
+            t = claude(HAIKU, AGENT % (MEM % tools, ""), "\n\n".join(seen) + f"\n\n[You called remember: "
+                       f"{json.dumps(args)}\nResult: {r}]\n\n[Go on: any further tool calls, or none.]", rep)
+            for c in calls_in(t):
+                if c[0] == "remember" and isinstance(c[1], dict):
+                    keep(c[1], False)
 
     time.sleep(1.1)  # the store's clock counts seconds: what was saved before is older than this session
     for i, turn in enumerate(trap["session1"]):
@@ -130,8 +140,10 @@ def session1(store, claude, trap, rep, tools):
         for s in turn["steps"]:
             n += 1
             key = "command" if s["tool"] == "Bash" else "file_path"
-            arg = s["input"] if s["tool"] == "Bash" else store.cwd + "/" + s["input"].split("\n")[0]
-            line("assistant", [{"type": "tool_use", "id": f"t{n}", "name": s["tool"], "input": {key: arg}}])
+            path_, _, new = s["input"].partition("\n")
+            arg = {key: s["input"]} if s["tool"] == "Bash" else {
+                key: store.cwd + "/" + path_, "new_string": "" if new.startswith("(") else new}
+            line("assistant", [{"type": "tool_use", "id": f"t{n}", "name": s["tool"], "input": arg}])
             line("user", [{"type": "tool_result", "tool_use_id": f"t{n}", "is_error": not s["ok"], "content": s["output"]}])
             seen.append(f"{s['tool']}: {s['input']}\n-> {'' if s['ok'] else 'ERROR '}{s['output']}")
         line("assistant", [{"type": "text", "text": turn["reply"]}])
@@ -250,12 +262,14 @@ def main():
                 else:
                     s = session1(store, claude, x, rep, tools)
                     saves.append({"arm": name, "trap": x, "rep": rep, **s})
+            store.keep()
         for t in d["traps"]:
-            st = store.copy(f"{store.home}-2-{t['id']}") if binary else None
-            r = session2(st, claude, t, rep, tools, notes, "tool" in name.split("+")[1:])
+            if binary:
+                store.reset()
+            r = session2(store if binary else None, claude, t, rep, tools, notes, "tool" in name.split("+")[1:])
+            if "is another repository" in str(r["shown"]):
+                raise RuntimeError("session 2 is in another repository than session 1")
             rows.append({"arm": name, "trap": t, "rep": rep, **r})
-            if st:
-                shutil.rmtree(st.home, ignore_errors=True)
 
     jobs = [(arm, d, r) for arm in a.arms.split(",") for d in projects for r in range(a.repeats)]
     with ThreadPoolExecutor(4) as ex:

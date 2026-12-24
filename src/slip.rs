@@ -22,7 +22,7 @@ pub enum Slip {
 enum Event {
     Said(String),
     Ran { call: String, cmd: String, ok: bool },
-    Edited { call: String, file: String, ok: bool },
+    Edited { call: String, file: String, new: String, undo: bool, ok: bool },
     Saved,
 }
 
@@ -35,12 +35,25 @@ const MAX_SAID: usize = 400;
 /// Words of somebody who says how it is done, and not what to do next.
 #[rustfmt::skip]
 const PRESCRIBES: &[&str] = &[
-    " we ", " our ", " don't ", " do not ", " never ", " always ", " instead", " shouldn't ", " should ", " must ",
-    " not ", " goes in ", " go in ", " goes through ", " go through ", " supposed to ", " here,", " around here ",
+    " we ", " our ", " don't ", " do not ", " never ", " always ", " shouldn't ", " goes in ", " go in ", " goes through ", " go through ", " supposed to ", " here,", " around here ",
+];
+
+/// Faults that pass, or are only this machine's: nothing to learn from.
+const PASSING: &[&str] = &[
+    "already in use",
+    "address in use",
+    "could not resolve host",
+    "econnreset",
+    "etimedout",
+    "eai_again",
+    "connection timed out",
+    "temporary failure",
+    "network is unreachable",
 ];
 
 fn events(path: &Path, root: &mut String) -> Vec<Event> {
     let mut out: Vec<Event> = Vec::new();
+    let mut replaced: Vec<(String, String)> = Vec::new();
     let Ok(mut f) = std::fs::File::open(path) else { return out };
     let start = f.metadata().map_or(0, |m| m.len().saturating_sub(TAIL));
     let mut buf = Vec::new();
@@ -76,17 +89,26 @@ fn events(path: &Path, root: &mut String) -> Vec<Event> {
                             ok: true,
                         });
                     } else if name.contains("Edit") || name == "Write" {
-                        out.push(Event::Edited {
-                            call: s(&it["id"]),
-                            file: s(&it["input"]["file_path"]),
-                            ok: true,
-                        });
+                        let i = &it["input"];
+                        let Some(guard::Call::Edit { path: file, new }) = guard::call(&name, i) else {
+                            continue;
+                        };
+                        // Takes out what was there, or puts back what an edit replaced.
+                        let old = s(&i["old_string"]);
+                        let out_again = old.len() > new.len() && old.contains(new.trim());
+                        let undo = out_again
+                            || new.trim().is_empty()
+                            || replaced.contains(&(file.clone(), new.clone()));
+                        replaced.push((file.clone(), old));
+                        out.push(Event::Edited { call: s(&it["id"]), file, new, undo, ok: true });
                     }
                 }
-                // A call hippo itself stopped is no new lesson.
+                // A call hippo itself stopped is no new lesson, nor is a passing fault.
                 Some("tool_result") if it["is_error"] == true => {
                     let id = s(&it["tool_use_id"]);
-                    let ours = it["content"].to_string().contains(guard::STOPPED);
+                    let said = it["content"].to_string();
+                    let low = said.to_lowercase();
+                    let ours = said.contains(guard::STOPPED) || PASSING.iter().any(|p| low.contains(p));
                     let is = |e: &Event| matches!(e, Event::Ran { call, .. } | Event::Edited { call, .. } if *call == id);
                     if ours {
                         out.retain(|e| !is(e));
@@ -101,6 +123,102 @@ fn events(path: &Path, root: &mut String) -> Vec<Event> {
         }
     }
     out
+}
+
+/// What the session at `path` says of guard `g` for a memory `text`: the guard,
+/// narrower if the text is only about a folder, or why it is too wide. The
+/// session has the mistake in it, and mostly the right way too. None if it
+/// stops nothing that was done there.
+pub fn fits(path: &Path, g: &guard::Guard, text: &str) -> Result<Option<guard::Guard>, String> {
+    let ev = events(path, &mut String::new());
+    // First without what the note does not speak of, if the session bears it.
+    if let Some(w) = g.wider(text)
+        && let Ok(Some(w)) = judge_guard(&ev, &w, text)
+    {
+        return Ok(Some(w));
+    }
+    judge_guard(&ev, g, text)
+}
+
+/// What the session at `path` put right last, also if the agent is saving
+/// something this moment.
+pub fn latest(path: &Path) -> Option<Slip> {
+    let mut root = String::new();
+    let mut ev = events(path, &mut root);
+    while matches!(ev.last(), Some(Event::Saved)) {
+        ev.pop();
+    }
+    judge(&ev, &root).pop()
+}
+
+fn judge_guard(ev: &[Event], g: &guard::Guard, text: &str) -> Result<Option<guard::Guard>, String> {
+    let hits = |g: &guard::Guard| -> Vec<usize> {
+        let stops = |e: &Event| match e {
+            Event::Ran { cmd, .. } => g.stops(&guard::Call::Command(cmd.clone())),
+            Event::Edited { file, new, .. } => {
+                g.stops(&guard::Call::Edit { path: file.clone(), new: new.clone() })
+            }
+            _ => false,
+        };
+        ev.iter().enumerate().filter(|(_, e)| stops(e)).map(|(i, _)| i).collect()
+    };
+    let failed = |i: &usize| matches!(ev[*i], Event::Ran { ok: false, .. });
+    let mut g = g.clone();
+    let mut at = hits(&g);
+    if at.is_empty()
+        && let Some(e) = g.as_edit()
+    {
+        at = hits(&e);
+        g = e;
+    }
+    // The mistake: the call that failed, or else the first one.
+    let mistake = at.iter().find(|i| failed(i)).or(at.first()).map(|i| &ev[*i]);
+    if let Some(Event::Ran { cmd, .. }) = mistake
+        && let Some(n) = guard::narrowed(&g, text, cmd)
+    {
+        at = hits(&n);
+        g = n;
+    }
+    let Some(&first) = at.first() else { return Ok(None) };
+    let any_failed = at.iter().any(failed);
+    // One that worked and would have been stopped. Where nothing failed, the
+    // first was the mistake (`uv sync`, a file edited by hand): what counts
+    // is another command after it, or an edit after the user spoke.
+    let worked = at.iter().find_map(|&i| match (&ev[i], &ev[first]) {
+        (Event::Ran { cmd, ok: true, .. }, Event::Ran { cmd: c, .. }) if any_failed || cmd != c => {
+            Some(cmd.clone())
+        }
+        (Event::Edited { file, ok: true, undo: false, .. }, Event::Edited { .. })
+            if ev[first..i].iter().any(|e| matches!(e, Event::Said(_))) =>
+        {
+            Some(format!("the edit of {}", file.rsplit(['/', '\\']).next().unwrap_or(file)))
+        }
+        _ => None,
+    });
+    // What the right calls have and the wrong one lacks is in the session.
+    if worked.is_some()
+        && g.unless.is_none()
+        && let Some(Event::Ran { cmd: wrong, .. }) = mistake
+        && let Some(Event::Ran { cmd: right, .. }) = at
+            .iter()
+            .rev()
+            .map(|&i| &ev[i])
+            .find(|e| matches!(e, Event::Ran { cmd, ok: true, .. } if cmd != wrong))
+        && let Some(u) = guard::told_apart(wrong, right)
+        && let Ok(n) = guard::parse(&format!("{g} unless {u}"))
+        && let Ok(Some(n)) = judge_guard(ev, &n, text)
+    {
+        return Ok(Some(n));
+    }
+    match worked {
+        Some(w) => {
+            let w: String = secrets::redact(&w).0.chars().take(CLIP).collect();
+            Err(format!(
+                "it would also stop `{w}`, which was right in this session; after \"unless\" goes text that only right calls have"
+            ))
+        }
+        None => Ok(Some(g)),
+    }
 }
 
 /// The slips of a session that nothing was saved after, oldest first.
@@ -184,6 +302,8 @@ fn judge(ev: &[Event], root: &str) -> Vec<Slip> {
                 let after: Vec<&Event> = after.collect();
                 let again = after.iter().any(|x| edited(x).is_some_and(|f| was.contains(&f)) || undone(x));
                 let low = format!(" {} ", said.to_lowercase().replace('\u{2019}', "'"));
+                // "you never clear the timer" is about a bug.
+                let low = low.replace(" you never ", " ");
                 if !was.is_empty() && again && PRESCRIBES.iter().any(|p| low.contains(p)) {
                     let said = secrets::redact(said).0;
                     let cut: String = said.chars().take(CLIP).collect();
@@ -211,8 +331,8 @@ pub fn ask(slips: &[Slip]) -> String {
     format!(
         "hippo: {} If a new session would make the same mistake, because of how this project is set up or done, \
          save it with hippo's remember tool: one self-contained sentence with what to do instead and why, as a rule \
-         for every such case and not just this one, and `avoid`: what the mistake looks like in any later call. If \
-         it was a typo, a bug you fixed, a passing fault or only about this task, stop without comment.",
+         for every such case and not just this one, and `avoid` with only what all such calls have in common, not \
+         a name or path of this one. If it was a typo, a bug you fixed, a passing fault or only about this task, stop without comment.",
         lines.join(" ")
     )
 }
@@ -225,7 +345,7 @@ mod tests {
         Event::Ran { call: String::new(), cmd: cmd.into(), ok }
     }
     fn edited(f: &str) -> Event {
-        Event::Edited { call: String::new(), file: f.into(), ok: true }
+        Event::Edited { call: String::new(), file: f.into(), new: "x = 1".into(), undo: false, ok: true }
     }
     fn said(s: &str) -> Event {
         Event::Said(s.into())
@@ -250,6 +370,23 @@ mod tests {
         assert!(j(&[ran("git push", false), ran("git pull --rebase && git push", true)]).is_empty());
         assert!(j(&[ran("cargo clipy", false), ran("cargo clippy", true)]).is_empty());
         assert_eq!(distance("kitten", "sitting"), 3);
+    }
+
+    #[test]
+    fn a_guard_that_stops_what_worked_is_refused() {
+        let j = |ev: &[Event], g: &str| judge_guard(ev, &guard::parse(g).unwrap(), "Do it so");
+        let fix = [ran("ci/run test a", false), ran("ci/run test --all", true)];
+        assert_eq!(j(&fix, "ci/run test").unwrap().unwrap().to_string(), "ci/run test unless --all");
+        let fix = [ran("ci/run test a", false), ran("ci/run test b", true)];
+        assert!(j(&fix, "ci/run test").unwrap_err().contains("ci/run test b"));
+        let fix = [ran("ci/run test a", false), ran("ci/run test --all", true)];
+        assert!(j(&fix, "ci/run test unless --all").is_ok());
+        let quiet = [ran("uv sync", true), ran("uv sync --all-extras", true)];
+        assert!(j(&quiet, "uv sync unless --all-extras") == j(&quiet, "uv sync"));
+        let sent_back = [edited("/r/a.toml"), said("not there"), edited("/r/b.toml")];
+        assert_eq!(j(&sent_back, "edit: c.toml"), Ok(None));
+        assert_eq!(j(&sent_back[..2], "x = 1").unwrap().unwrap().to_string(), "edit: x = 1");
+        assert!(j(&sent_back, "edit: a.toml").is_ok() && j(&sent_back, "edit: x = 1").is_err());
     }
 
     #[test]

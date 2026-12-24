@@ -6,7 +6,7 @@ Per project and repeat, a store with what the arm saved; then, each in a session
 commands, the right call of every trap, the calls of session 1 that worked, the ordinary commands and right calls of
 the other projects, and the wrong call of every trap, which should be stopped.
 """
-import argparse, collections, glob, json, os, shutil, time
+import argparse, collections, glob, json, os, re, shutil, time
 from chain import HERE, Store, denied
 
 ap = argparse.ArgumentParser()
@@ -22,7 +22,14 @@ for p in projects:
     mine = [s for s in d["saves"] if s["arm"] == a.arm and s["trap"]["id"] + s["trap"]["lesson"] in ids]
     for rep in sorted({s["rep"] for s in mine}):
         st = Store(os.path.abspath(a.bin), f"{root}/{p['project']}-{rep}", p["project"], a.models)
-        args = [{k: v for k, v in m.items() if k != "reply"} for s in mine if s["rep"] == rep for m in s["saved"]]
+        args = []
+        for m in [m for s in mine if s["rep"] == rep for m in s["saved"]]:
+            x, r = {k: v for k, v in m.items() if k not in ("reply", "replaces")}, m["reply"]
+            if "(avoid was not kept" in r:  # as decided in the session, which this store has not seen
+                x.pop("avoid", None)
+            elif w := re.search(r"\(avoid is kept as `(.*)`, by", r):
+                x["avoid"] = w[1]
+            args.append(x)
         if args:
             st.mcp(*[("remember", x) for x in args])
         n = 0

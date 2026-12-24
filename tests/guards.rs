@@ -56,8 +56,8 @@ fn a_known_mistake_is_stopped_once_per_session() {
         &home,
         &[
             json!({"text": "Run migrations with DB_ROLE=migrator: the app role may not change the schema",
-                   "avoid": {"command": "alembic upgrade", "unless": "DB_ROLE=migrator"}}),
-            json!({"text": "Commit often", "avoid": {"command": "git"}}),
+                   "avoid": "alembic upgrade unless DB_ROLE=migrator"}),
+            json!({"text": "Commit often", "avoid": "git"}),
         ],
     );
     assert!(!said[0].contains("avoid was not kept"), "{said:?}");
@@ -72,8 +72,20 @@ fn a_known_mistake_is_stopped_once_per_session() {
     assert!(h["permissionDecisionReason"].as_str().unwrap().contains("the app role may not change"), "{v}");
     assert_eq!(before(&home, "a", "Bash", &wrong), "", "the second time it goes through");
     assert_ne!(before(&home, "b", "Bash", &wrong), "", "another session");
+    // Replaced: it ends with the old memory, and the reply says so.
+    let said = remember(
+        &home,
+        &[json!({"text": "Migrations run in CI only, nobody runs them by hand", "replaces": 1})],
+    );
+    assert!(said[0].contains("also stopped `alembic upgrade unless DB_ROLE=migrator`"), "{said:?}");
+    assert_eq!(before(&home, "d", "Bash", &wrong), "");
+    let again =
+        json!({"text": "The app role must not be used for schema changes", "avoid": "alembic upgrade"});
+    let said = remember(&home, &[again]);
+    let id: String = said[0].split('#').nth(1).unwrap().chars().take_while(char::is_ascii_digit).collect();
+    assert_ne!(before(&home, "e", "Bash", &wrong), "", "{said:?}");
     // Forgotten with its memory.
-    assert!(hippo(&home, &["forget", "1"]).stdin(Stdio::null()).status().unwrap().success());
+    assert!(hippo(&home, &["forget", &id]).stdin(Stdio::null()).status().unwrap().success());
     assert_eq!(before(&home, "c", "Bash", &wrong), "");
     let _ = std::fs::remove_dir_all(&home);
 }

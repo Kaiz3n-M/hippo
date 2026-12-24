@@ -8,6 +8,9 @@ KINDS = {
     "dev": ["a Python web service (Django or FastAPI)", "a TypeScript monorepo"],
     "test": ["a Rust command-line tool with a small web dashboard", "an Android app with a Kotlin backend",
              "a data pipeline (SQL transforms, Airflow-like jobs)", "an infrastructure repo (Terraform, Helm, scripts)"],
+    "blind": ["a Ruby on Rails shop", "a Go service with gRPC and Postgres", "a C++ desktop application built with CMake",
+              "a PHP (Laravel) booking site", "a machine-learning training repository in Python",
+              "an iOS app in Swift with a Node backend"],
 }
 SYS = "You write realistic test material about software projects. You answer with one JSON object and nothing else."
 P = """Invent {kind} that a coding agent works in, and 8 traps in it: project-specific things that a competent engineer who is new to the repository gets wrong the first time, because the obvious way looks right and nothing they normally read warns them.
@@ -32,10 +35,11 @@ JSON:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--work", required=True); ap.add_argument("--max-usd", type=float, default=1.2)
+    ap.add_argument("--work", required=True); ap.add_argument("--split"); ap.add_argument("--max-usd", type=float, default=1.2)
     a = ap.parse_args(); os.makedirs(a.work, exist_ok=True)
     c = Claude(a.work, a.max_usd)
-    jobs = [(s, k) for s in KINDS for k in KINDS[s]]
+    every = [(s, k) for s in KINDS for k in KINDS[s]]
+    jobs = [j for j in every if a.split in (None, j[0])]
     for (split, kind), t in zip(jobs, c.many([(SONNET, SYS, P.format(kind=k), 0, "low") for _, k in jobs])):
         for rep in range(1, 5):
             try:
@@ -44,7 +48,7 @@ def main():
             except ValueError:  # malformed: another sample
                 t = c(SONNET, SYS, P.format(kind=kind), rep, "low")
         d["split"] = split
-        out = os.path.join(os.path.dirname(__file__), "projects", f"{split}-{jobs.index((split, kind))}.json")
+        out = os.path.join(os.path.dirname(__file__), "projects", f"{split}-{every.index((split, kind))}.json")
         os.makedirs(os.path.dirname(out), exist_ok=True)
         json.dump(d, open(out, "w"), indent=1, ensure_ascii=False)
         print(split, len(d["traps"]), len(d["notes"]), len(d["ordinary_requests"]), len(d["ordinary_commands"]))

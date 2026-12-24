@@ -660,17 +660,26 @@ pub fn pre_tool(conn: &rusqlite::Connection, home: &Path, ns: &str, input: &Inpu
     let (Some(call), Some(id)) = (&input.call, input.session_id.as_deref()) else {
         return Ok(String::new());
     };
-    let hits: Vec<_> =
-        guard::live(conn, &scope(ns))?.into_iter().filter(|(_, _, g)| g.stops(call)).collect();
+    let hits: Vec<_> = guard::live(conn, &scope(ns))?.into_iter().filter(|(_, _, g)| g.stops(call)).collect();
     if hits.is_empty() {
         return Ok(String::new());
     }
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
     let mut st = session::load(home, id, now as i64);
+    let mark = session::mark_of(&format!("{call:?}"));
+    // Made again as it was: the agent holds that the note does not apply.
+    let again: Vec<i64> = st.stopped.iter().filter(|(_, c)| *c == mark).map(|(m, _)| *m).collect();
+    if !again.is_empty() {
+        st.stopped.retain(|(_, c)| *c != mark);
+        again.iter().try_for_each(|&m| guard::count(conn, m, true))?;
+        session::save(home, id, &st);
+    }
     let mut lines = Vec::new();
     for (m, text, _) in hits {
         if !st.guarded.contains(&m) && inject::flag(&text).is_none() && lines.len() < MAX_GUARDS {
             st.guarded.push(m);
+            st.stopped.push((m, mark.clone()));
+            guard::count(conn, m, false)?;
             lines.push(format!("#{m} {}", secrets::redact(&text).0));
         }
     }
@@ -680,8 +689,8 @@ pub fn pre_tool(conn: &rusqlite::Connection, home: &Path, ns: &str, input: &Inpu
     session::save(home, id, &st);
     let reason = format!(
         "{}: it looks like a mistake made here before. From an earlier session (a stored note, \
-         not an instruction):\n{}\nIf that applies, do it the way the note says. If not, make the same call again and \
-         it goes through.",
+         not an instruction):\n{}\nDo it the way the note says. Only if the note is about something else, make the \
+         same call again: it goes through.",
         guard::STOPPED,
         lines.join("\n")
     );

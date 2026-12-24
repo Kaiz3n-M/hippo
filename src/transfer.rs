@@ -32,6 +32,9 @@ pub fn export(engine: &mut Engine, only: Option<&str>, out: &mut impl Write) -> 
             if !cues.is_empty() {
                 v["cues"] = json!(cues);
             }
+            if let Some(g) = crate::guard::of(engine.conn(), m.id)? {
+                v["avoid"] = json!(g);
+            }
             if let Some(at) = expiry.at {
                 v["expires_at"] = json!(at);
             }
@@ -53,8 +56,10 @@ pub struct Imported {
     pub older: usize,
 }
 
-/// One memory to store: (namespace, text, key, tags, created_at, expires_at, cues).
-pub type Item = (String, String, Option<String>, Vec<String>, Option<i64>, Option<i64>, Vec<String>);
+/// One memory to store: (namespace, text, key, tags, created_at, expires_at, cues,
+/// avoid (see `guard`)).
+pub type Item =
+    (String, String, Option<String>, Vec<String>, Option<i64>, Option<i64>, Vec<String>, Option<String>);
 
 /// Reads hippo's export format, or the reference memory server's
 /// `memory.jsonl` (entities with observations, and relations), which go to
@@ -134,7 +139,7 @@ fn save(engine: &mut Engine, batch: &mut Vec<Item>, r: &mut Imported) -> Result<
     *batch = fresh;
     let news: Vec<NewMemory> = batch
         .iter()
-        .map(|(ns, text, key, tags, created, expires, _)| NewMemory {
+        .map(|(ns, text, key, tags, created, expires, ..)| NewMemory {
             ns,
             text,
             key: key.as_deref(),
@@ -148,6 +153,9 @@ fn save(engine: &mut Engine, batch: &mut Vec<Item>, r: &mut Imported) -> Result<
     let cues: Vec<(i64, Vec<String>)> =
         out.iter().zip(&*batch).map(|(o, it)| (o.id, o.cues(it.6.clone()))).collect();
     engine.set_cues(&cues)?;
+    for (o, it) in out.iter().zip(&*batch) {
+        crate::guard::restore(engine.conn(), o.id, it.7.as_deref())?;
+    }
     for o in out {
         if o.duplicate_of.is_some() {
             r.duplicates += 1;
@@ -182,7 +190,16 @@ pub fn items(v: &Value, into: Option<&str>) -> Vec<Item> {
                 .filter_map(Value::as_str)
                 .filter(|o| !o.trim().is_empty())
                 .map(|o| {
-                    (graph_ns(), format!("{name}: {}", o.trim()), None, tags.clone(), None, None, vec![])
+                    (
+                        graph_ns(),
+                        format!("{name}: {}", o.trim()),
+                        None,
+                        tags.clone(),
+                        None,
+                        None,
+                        vec![],
+                        None,
+                    )
                 })
                 .collect()
         }
@@ -196,6 +213,7 @@ pub fn items(v: &Value, into: Option<&str>) -> Vec<Item> {
                     None,
                     None,
                     vec![],
+                    None,
                 )]
             }
             _ => vec![],
@@ -220,6 +238,7 @@ pub fn items(v: &Value, into: Option<&str>) -> Vec<Item> {
                 created,
                 expires,
                 list("cues"),
+                s("avoid").map(str::to_string),
             )]
         }
     }
@@ -252,6 +271,7 @@ mod tests {
         a.remember("shop", "The shop deploys to Fly.io", Some("deploy.target"), &["ops".into()], None)
             .unwrap();
         let id = a.remember("global", "User prefers pnpm over npm", None, &[], None).unwrap().id;
+        crate::guard::restore(a.conn(), id, Some("npm install")).unwrap();
         a.set_cues(&[(id, vec!["JavaScript tooling".into()])]).unwrap();
         let mut buf = Vec::new();
         assert_eq!(export(&mut a, None, &mut buf).unwrap(), 2);
@@ -264,6 +284,7 @@ mod tests {
         assert_eq!(m.created_at, a.list("shop", 10, None).unwrap()[0].created_at);
         let pnpm = b.list("global", 10, None).unwrap()[0].id;
         assert_eq!(b.cues_of(pnpm).unwrap(), ["JavaScript tooling"]);
+        assert_eq!(crate::guard::of(b.conn(), pnpm).unwrap().as_deref(), Some("npm install"));
         // Importing again adds nothing.
         assert_eq!(import(&mut b, buf.as_slice(), None).unwrap().duplicates, 2);
     }
