@@ -25,7 +25,7 @@ def one(f, rep):
     p = json.load(open(f))
     if not any(k[0] == t["id"] + t["lesson"] for k in saves for t in p["traps"]):
         return []
-    st = Store(os.path.abspath(a.bin), f"{root}/{p['project']}-{rep}", p["project"], a.models)
+    st = Store(os.path.abspath(a.bin), f"{root}/{os.path.basename(f)}-{rep}", p["project"], a.models)
     mine, notes = {}, []
 
     def flush():

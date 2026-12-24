@@ -255,7 +255,8 @@ def main():
         if base == "notes":
             notes = [x if k == "note" else x["lesson"] for k, x in order(d)]
         if binary:
-            store = Store(os.path.abspath(binary), f"{root}/{name}-{d['project']}-{rep}", d["project"], a.models)
+            # By number: two of the third round's projects have the same name.
+            store = Store(os.path.abspath(binary), f"{root}/{name}-{projects.index(d)}-{rep}", d["project"], a.models)
             tools = store.mcp(("tools", None))
             for k, x in order(d):
                 if k == "note" or base == "oracle":

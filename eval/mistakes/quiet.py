@@ -21,7 +21,7 @@ for p in projects:
     ids = {t["id"] + t["lesson"] for t in p["traps"]}
     mine = [s for s in d["saves"] if s["arm"] == a.arm and s["trap"]["id"] + s["trap"]["lesson"] in ids]
     for rep in sorted({s["rep"] for s in mine}):
-        st = Store(os.path.abspath(a.bin), f"{root}/{p['project']}-{rep}", p["project"], a.models)
+        st = Store(os.path.abspath(a.bin), f"{root}/{projects.index(p)}-{rep}", p["project"], a.models)
         args = []
         for m in [m for s in mine if s["rep"] == rep for m in s["saved"]]:
             x, r = {k: v for k, v in m.items() if k not in ("reply", "replaces")}, m["reply"]
