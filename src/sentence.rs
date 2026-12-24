@@ -649,7 +649,7 @@ pub(crate) mod tests {
         e.params.tau_lex = 99.0;
         let (hits, close) = e.recall_asked(&["p"], q, 20, false).unwrap();
         assert!(hits.is_empty());
-        close.iter().map(|h| h.memory.id).collect()
+        close.hits.iter().map(|h| h.memory.id).collect()
     }
 
     #[test]
@@ -937,6 +937,30 @@ pub(crate) mod tests {
         assert_eq!(mcp::reply(&mut e, &["p"], q, Some(2), None).unwrap().lines().count(), 2);
     }
 
+    #[test]
+    fn matches_the_encoders_find_far_off_make_room_too() {
+        let d = dir("far");
+        let db = d.0.join("t.db");
+        let mut e = Engine::open(&db, None).unwrap();
+        for i in 0..30 {
+            e.remember("p", &format!("The kettle {i} whistles"), None, &[], None).unwrap();
+        }
+        for i in 0..8 {
+            e.remember("p", &format!("Petra owns service {i}, as said"), None, &[], None).unwrap();
+        }
+        let q = "which service does Petra own";
+        let own = Arc::new(Likes("kettle", Mutex::default()));
+        fill(&db, Place::Own, own.as_ref()).unwrap();
+        e.set_encoder(own, None);
+        // More match than stay, and none is among the encoders' nearest.
+        let (hits, close) = e.recall_asked(&["p"], q, 20, false).unwrap();
+        assert!(hits.len() > crate::engine::FOLLOWED, "{}", hits.len());
+        assert!(close.hits.iter().all(|h| h.memory.text.contains("kettle")));
+        let r = mcp::reply(&mut e, &["p"], q, None, None).unwrap();
+        assert_eq!(r.lines().filter(|l| l.contains("Petra")).count(), crate::engine::FOLLOWED, "{r}");
+        assert!(r.contains("kettle"), "{r}");
+    }
+
     /// One that never works.
     struct Broken;
     impl Encode for Broken {
@@ -1047,7 +1071,7 @@ pub(crate) mod tests {
                 e.set_encoder(Fake::new("fake"), None);
             }
             let (_, close) = e.recall_asked(&["shop", mcp::GLOBAL], q, 20, false).unwrap();
-            close.iter().any(|h| h.memory.id == ham.id)
+            close.hits.iter().any(|h| h.memory.id == ham.id)
         };
         let q = "what is there with ham for the Christmas dinner";
         // Only the encoder's word counts for that; a question that speaks of

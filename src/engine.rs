@@ -171,6 +171,16 @@ pub struct Hit {
     pub score: f32,
 }
 
+/// What `Engine::recall_asked` adds to what matches.
+#[derive(Clone, Debug, Default)]
+pub struct Close {
+    /// The next best memories, best first.
+    pub hits: Vec<Hit>,
+    /// `hits` is in the encoders' order and holds what matches past the first
+    /// `FOLLOWED` too, wherever that order puts it.
+    pub mixed: bool,
+}
+
 /// Raw scoring components of one candidate, kept separate so the benchmark
 /// can re-score under different `Params` without searching again.
 #[derive(Clone, Debug)]
@@ -2075,11 +2085,11 @@ impl Engine {
         query: &str,
         k: usize,
         wide: bool,
-    ) -> Result<(Vec<Hit>, Vec<Hit>)> {
+    ) -> Result<(Vec<Hit>, Close)> {
         let clock = self.params.clock.unwrap_or_else(now);
         let spread = if wide { Spread::Best } else { Spread::Related };
         if self.params.time_aware && when::parse(query, clock).is_some_and(|(_, rest)| is_generic(&rest)) {
-            return Ok((self.recall_deep(nss, query, k, spread)?, vec![]));
+            return Ok((self.recall_deep(nss, query, k, spread)?, Close::default()));
         }
         let saved = self.params;
         self.params.rerank_n = saved.rerank_n.max((WIDE_RERANK * k).min(WIDE_RERANK_MAX));
@@ -2096,10 +2106,10 @@ impl Engine {
         query: &str,
         k: usize,
         spread: Spread,
-    ) -> Result<(Vec<Hit>, Vec<Hit>)> {
+    ) -> Result<(Vec<Hit>, Close)> {
         if !self.params.close {
             let (cands, hints) = self.search(nss, query)?;
-            return Ok((self.matches(nss, query, cands, &hints, k, spread)?, vec![]));
+            return Ok((self.matches(nss, query, cands, &hints, k, spread)?, Close::default()));
         }
         // The encoders read the question while the reranker reads the
         // candidates: neither waits for the other.
@@ -2141,7 +2151,7 @@ impl Engine {
             (true, false) => (CLOSE_PERSONAL, of_project.map_or(f32::INFINITY, |x| x - CLOSE_NEARLY)),
         };
         // Past the first few, the encoders order what matches better than the
-        // reranker does, so `mcp::reply` may take the rest of `hits` from there.
+        // reranker does, so `mcp::reply` takes the rest of `hits` from there.
         let mixed =
             by_meaning && hints.events.is_empty() && hints.window.is_none() && spread == Spread::Related;
         let kept = if mixed { FOLLOWED } else { usize::MAX };
@@ -2163,7 +2173,7 @@ impl Engine {
             };
             order.sort_by(|a, b| place(b).total_cmp(&place(a)));
         }
-        let close = order
+        let nearest = order
             .into_iter()
             .filter_map(fits)
             .filter(|h| {
@@ -2174,7 +2184,7 @@ impl Engine {
             })
             .take(k)
             .collect();
-        Ok((hits, close))
+        Ok((hits, Close { hits: nearest, mixed }))
     }
 
     /// A second step: "who reviews changes to the service Petra owns?" is
@@ -2762,7 +2772,7 @@ impl Engine {
         let since = self.clock() - 3600;
         Ok(hits
             .into_iter()
-            .chain(close)
+            .chain(close.hits)
             .find(|h| {
                 let m = &h.memory;
                 m.id < id && m.created_at < since && !crate::stack::is_fact(m.key.as_deref())
