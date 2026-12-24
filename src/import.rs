@@ -15,7 +15,7 @@
 use crate::engine::{Engine, Expiry, NewMemory, source};
 use crate::mcp::GLOBAL;
 use crate::notes::{self, Kind};
-use crate::{capture, inject, secrets, setup, team, transfer};
+use crate::{capture, inject, project, secrets, setup, transfer};
 use anyhow::{Context, Result, bail};
 use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 use serde_json::Value;
@@ -161,7 +161,8 @@ pub fn plan(engine: &mut Engine, ask: &Ask, sources: Vec<Source>) -> Result<Plan
     for (f, notes) in files {
         // CLAUDE.md is often a link to AGENTS.md.
         if seen.insert(dunce::canonicalize(&f).unwrap_or_else(|_| f.clone())) {
-            found.push(if notes { markdown(ask, &f)? } else { file(ask, &f)? });
+            let c = engine.conn();
+            found.push(if notes { markdown(c, ask, &f)? } else { file(c, ask, &f)? });
         }
     }
     sort(engine, ask, found)
@@ -500,7 +501,7 @@ fn discover(ask: &Ask) -> (Vec<PathBuf>, Vec<String>) {
 /// any depth; elsewhere every Markdown file.
 fn folder(dir: &Path) -> Result<Vec<PathBuf>> {
     let mut out = Vec::new();
-    let in_repo = team::repo_root(dir).is_some() && claude_project(&dir.join("x")).is_none();
+    let in_repo = project::root_of(dir).is_some() && claude_project(&dir.join("x")).is_none();
     let skip = |name: &str| {
         matches!(
             name,
@@ -542,7 +543,7 @@ fn walk(dir: &Path, skip: &dyn Fn(&str) -> bool, want: &dyn Fn(&Path) -> bool, o
     }
 }
 
-fn file(ask: &Ask, path: &Path) -> Result<Found> {
+fn file(conn: &Connection, ask: &Ask, path: &Path) -> Result<Found> {
     let mut head = [0u8; 16];
     let n = std::io::Read::read(&mut std::fs::File::open(path)?, &mut head)?;
     if &head[..n] == b"SQLite format 3\0" {
@@ -550,7 +551,7 @@ fn file(ask: &Ask, path: &Path) -> Result<Found> {
     }
     let ext = path.extension().unwrap_or_default().to_string_lossy().to_lowercase();
     if is_notes(path) || ext == "txt" {
-        return markdown(ask, path);
+        return markdown(conn, ask, path);
     }
     let text = std::fs::read_to_string(path).with_context(|| format!("{} is not text", path.display()))?;
     json(ask, &text, &shown(ask, path))
@@ -561,7 +562,7 @@ fn mtime(path: &Path) -> Option<i64> {
     Some(t.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs() as i64)
 }
 
-fn markdown(ask: &Ask, path: &Path) -> Result<Found> {
+fn markdown(conn: &Connection, ask: &Ask, path: &Path) -> Result<Found> {
     let origin = shown(ask, path);
     let left = |why: &str| Ok(Found { left: vec![(origin.clone(), why.into())], ..Default::default() });
     if std::fs::metadata(path)?.len() > MAX_NOTES {
@@ -588,10 +589,8 @@ fn markdown(ask: &Ask, path: &Path) -> Result<Found> {
             return left("notes on another project: import them from its folder, or name it with --into");
         }
         (None, None) if ask.is_personal(path) => GLOBAL.into(),
-        (None, None) => match team::repo_root(path.parent().unwrap_or(path)) {
-            Some(root) if Some(&root) != ask.root.as_ref() => {
-                root.file_name().map(|f| f.to_string_lossy().to_lowercase()).unwrap_or(ask.project.clone())
-            }
+        (None, None) => match project::root_of(path.parent().unwrap_or(path)) {
+            Some(root) if Some(root) != ask.root.as_deref() => project::resolve(conn, root).ns,
             _ => ask.project.clone(),
         },
     };
@@ -628,8 +627,8 @@ fn markdown(ask: &Ask, path: &Path) -> Result<Found> {
 
 /// The folder of its repository an instruction file is for, if not all of it.
 fn below(path: &Path) -> Option<String> {
-    let root = team::repo_root(path.parent()?)?;
-    let dir = path.parent()?.strip_prefix(&root).ok()?.to_string_lossy().replace('\\', "/");
+    let root = project::root_of(path.parent()?)?;
+    let dir = path.parent()?.strip_prefix(root).ok()?.to_string_lossy().replace('\\', "/");
     let at = [".claude", ".cursor", ".github"].iter().filter_map(|d| dir.find(d)).min().unwrap_or(dir.len());
     let dir = dir[..at].trim_end_matches('/');
     (!dir.is_empty()).then(|| format!("{dir}/"))
