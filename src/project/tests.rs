@@ -278,6 +278,21 @@ fn a_symlink_leads_to_the_same_project() {
     }
 }
 
+#[cfg(unix)]
+#[test]
+fn an_old_memory_is_its_projects_by_whatever_path_it_was_saved() {
+    let (d, mut e) = (Dir::new("spelling"), engine());
+    let (a, b) = (d.repo("a/shop", ""), d.repo("b/shop", ""));
+    std::os::unix::fs::symlink(&a, d.at("shop")).unwrap();
+    let a1 = save_old(&mut e, &d.at("shop"), "a fact of A, through a link");
+    let a2 = save_old(&mut e, &a, "a second fact of A");
+    let b1 = save_old(&mut e, &b, "a fact of B");
+    assert_eq!(enter(&mut e, &b).ns, "b/shop");
+    assert_eq!(sees(&mut e, "b/shop"), [b1]);
+    assert_eq!(enter(&mut e, &a).ns, "shop");
+    assert_eq!(sees(&mut e, "shop"), [a1, a2]);
+}
+
 #[test]
 fn an_old_store_of_one_project_stays_as_it_is() {
     let (d, mut e) = (Dir::new("alone"), engine());
@@ -440,4 +455,19 @@ fn what_an_agent_calls_its_project() {
     assert_eq!(named(c, &b, "Shop"), Named::Here(Some("acme/shop".into())));
     assert_eq!(named(c, &b, "Acme/Shop"), Named::Other("shop".into()));
     assert_eq!(named(c, &a, "Global"), Named::Other(GLOBAL.into()));
+}
+
+/// As on Windows, where a birth is only a time.
+#[test]
+fn two_folders_made_at_one_moment_are_two_repositories() {
+    let d = Dir::new("moment");
+    let (a, b) = (d.repo("a/shop", "").join(".git"), d.repo("b/shop", "").join(".git"));
+    assert!(!moved((&a, "77-0"), (&b, "77-0")));
+    assert!(moved((&a, "77-0"), (&a, "78-0")), "the same place");
+    fs::remove_dir_all(&a).unwrap();
+    assert!(moved((&a, "77-0"), (&b, "77-0")) && !moved((&a, "76-0"), (&b, "77-0")));
+    // With an inode, both paths lead to one folder (a bind mount).
+    let (c, e) = (d.git("c", ""), d.git("e", ""));
+    assert!(moved((&c, "77-5"), (&e, "77-5")) && !moved((&c, "77-5"), (&e, "77-6")));
+    assert!(!moved((&c, ""), (&e, "")));
 }

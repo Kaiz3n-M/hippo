@@ -279,6 +279,13 @@ impl Row {
     }
 }
 
+/// Whether the git directory that was at `then` is the one at `now`: the same
+/// place, or moved from there with its birth. Windows gives no inode, and two
+/// folders can be made at one moment: there only one that is gone has moved.
+pub fn moved((then, was): (&Path, &str), (now, is): (&Path, &str)) -> bool {
+    then == now || !was.is_empty() && was == is && (!was.ends_with("-0") || !then.exists())
+}
+
 /// Two repositories that each name a remote, and not the same.
 fn differ(a: &str, b: &str) -> bool {
     !a.is_empty() && !b.is_empty() && a != b
@@ -360,7 +367,8 @@ fn known(conn: &Connection, p: &Place) -> Option<(String, String)> {
 /// The name for a repository, given those written down.
 fn choose(conn: &Connection, rows: &[Row], p: &Place) -> Result<String> {
     // The same git directory, wherever it is now.
-    if let Some(r) = rows.iter().find(|r| !p.birth.is_empty() && r.birth == p.birth) {
+    if let Some(r) = rows.iter().find(|r| r.birth == p.birth && moved((&r.git, &r.birth), (&p.git, &p.birth)))
+    {
         return Ok(r.ns.clone());
     }
     // The same place: `git init` again, or cloned again. With another remote
@@ -464,6 +472,16 @@ fn write(conn: &Connection, all: &[Row], p: &Place, ns: &str) -> Result<()> {
             params![n, last],
         )?;
     }
+    // What older versions wrote down as they were called: through a link, or
+    // on Windows with other slashes. From here on a folder has one spelling.
+    let code = conn.prepare("SELECT 1 FROM sqlite_master WHERE name = 'memory_code'")?.exists([])?;
+    if code {
+        let mut s = conn.prepare("SELECT DISTINCT root FROM memory_code WHERE root != ?1")?;
+        let others = s.query_map([&root], |r| r.get(0))?.collect::<rusqlite::Result<Vec<String>>>()?;
+        for o in others.iter().filter(|o| canonical(Path::new(o)).as_ref() == Some(&p.root)) {
+            conn.execute("UPDATE memory_code SET root = ?1 WHERE root = ?2", [&root, o])?;
+        }
+    }
     // Moved: the place it was at is no longer its.
     for r in
         all.iter().filter(|r| r.root != p.root && r.git != p.git && r.birth == p.birth && !p.birth.is_empty())
@@ -529,9 +547,7 @@ fn earlier(conn: &Connection, p: &Place) -> Result<Vec<Place>> {
         found.extend(root.map(|r| (r, 1)));
     }
     let same = |a: &Place, b: &Place| {
-        a.git == b.git
-            || a.birth == b.birth && !a.birth.is_empty()
-            || a.remote == b.remote && !a.remote.is_empty()
+        moved((&a.git, &a.birth), (&b.git, &b.birth)) || a.remote == b.remote && !a.remote.is_empty()
     };
     let mut places: Vec<(Place, i64)> = Vec::new();
     let mut mine = 0;
@@ -883,10 +899,12 @@ pub fn use_name(conn: &Connection, place: &Place, name: &str) -> Result<()> {
     tx.execute_batch(SCHEMA)?;
     let all = rows(&tx)?;
     write(&tx, &all, place, name)?;
-    tx.execute(
-        "UPDATE project_dirs SET namespace = ?1, told = 0 WHERE git = ?2 OR birth = ?3 AND birth != ''",
-        params![name, path_text(&place.git), place.birth],
-    )?;
+    for r in rows(&tx)?.iter().filter(|r| moved((&r.git, &r.birth), (&place.git, &place.birth))) {
+        tx.execute(
+            "UPDATE project_dirs SET namespace = ?1, told = 0 WHERE root = ?2",
+            params![name, path_text(&r.root)],
+        )?;
+    }
     let last: i64 = tx.query_row("SELECT coalesce(max(id), 0) FROM memories", [], |r| r.get(0))?;
     for r in &all {
         released(&tx, &r.ns, last)?;

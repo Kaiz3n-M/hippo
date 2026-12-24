@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+- **`recall` follows names.** A memory that shares a rare name with the first
+  ones moves up, so a question that needs two or more memories more often gets
+  them in one reply of the same length. The tool's description says when to ask
+  again.
+- **Facts about you, asked in a project,** are found more often: your own
+  memories also show when they are nearly as close to the question as the
+  project's.
+- **Corrections.** `replaces` works on your own memories from inside a project,
+  and the prompt hook and `remember` point at what may be out of date.
+- **`hippo import`** reads agents' instruction files, Claude Code's memory
+  folder, Markdown notes, mcp-memory-service, claude-mem and mem0; `--dry-run`
+  shows what would be saved. Importing again adds nothing and does not bring
+  back what you forgot.
+- **`recall` with other wordings takes about 40% less time** on Apple silicon
+  (146 to 84 ms in a store of 1,080 memories). On x86-64 it uses FMA and AVX2
+  where the processor has them.
+
 ## 0.15.1
 
 Fixes only. **If you have used `hippo team init --all`, please update**, and see
