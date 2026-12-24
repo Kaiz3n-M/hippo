@@ -538,6 +538,37 @@ Left out after measuring on the development set:
   got a whole playbook; with the higher bar and the check of the action, 1.
 - **Pointers from the prompt hook.** 3 right ones for 18 wrong ones.
 
+## Known mistakes
+
+A lesson such as "run migrations with `DB_ROLE=migrator`" is needed at a
+moment when nobody asks about it: the user reports a 500, and the agent is
+about to run `alembic upgrade head`. The prompt shares no word with the
+lesson. The command does.
+
+- **Saving.** With such a lesson the agent also gives `avoid`: the wrong
+  `command`, or the file or code of a wrong `edit`, and `unless`, text that
+  every right call has. hippo refuses one that would stop ordinary work
+  (`git`), that would stop the right call too, or that is a description.
+- **Stopping.** The `pre-tool` hook (Claude Code) compares each Bash command
+  and edit with the `avoid`s of the project and the user: plain text, no model,
+  no search. The first match in a session is denied, with the memory as the
+  reason; the same call made again goes through. The hook never allows a call,
+  so the agent's own permissions stay as they are.
+- **Asking.** At stop, hippo asks about a command that failed when another of
+  the same program then worked with no edit in between, and about an edit that
+  the user commented on in words such as "we", "don't" or "instead" and the
+  agent then changed. Not about typos, git, or a command that worked later as
+  it was. At most three times a session.
+
+`avoid` stays on this machine: it is not exported or shared with a team, so
+nobody else's file can stop your agent's calls. A memory that replaces another
+does not inherit it. Memories saved before have none.
+
+Measured in [`eval/mistakes`](../eval/mistakes/README.md): 43 of 64 mistakes
+avoided, against 20 with 0.15.0, 2 without memory and 61 with a CLAUDE.md that
+has every lesson. It also stopped 6 of 192 ordinary commands and 5 of 64 right
+calls, once each; the last is more than the rule set beforehand allowed.
+
 ## Project facts from manifests
 
 "Which test runner do we use?" is often asked before anyone saved the

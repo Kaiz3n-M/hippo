@@ -35,3 +35,62 @@ right. On the 32 traps, 2 repeats, it has to
   right calls of the traps,
 - ask in at most 4 of the 16 sessions with nothing to learn
   (`ordinary-test.json`), and have at most one more of them save something.
+
+## Result: a large gain, and the rule is not met
+
+Avoided, all runs with Haiku 5.5. "Asks and saves" is the new build without the
+hook. Both new columns share their saves.
+
+| | no memory | CLAUDE.md by hand | 0.15.0 | asks and saves | with the hook |
+|---|---:|---:|---:|---:|---:|
+| `dev` (16; used for building) | 1 | 14 | 3 | 5 (earlier build) | 10 |
+| **`test`, of 64** | 2 | 61 | 20 | 27 | **43** |
+| commands, of 24 | 0 | 24 | 8 | 10 | 16 |
+| tests, of 16 | 0 | 16 | 4 | 7 | 13 |
+| conventions, of 24 | 2 | 21 | 8 | 10 | 14 |
+
+By trap (32), the build with the hook is better than 0.15.0 on 17 and worse on
+2 (sign test, one-sided, p = 0.0004); the difference is 36 points (95% 20 to
+52, bootstrap over traps). The hook alone: better on 12, worse on none. Asking and
+saving alone: 9 against 3, which may be chance.
+
+| the rule | needed | got | |
+|---|---:|---:|---|
+| avoided, against 0.15.0 | +25 points | +36 | holds |
+| ordinary commands stopped | 5% | 6 of 192 (3%) | holds |
+| right calls stopped | 5% | 5 of 64 (8%) | **fails** |
+| sessions with nothing to learn: asked | 4 of 16 | 2 | holds |
+| the same: something saved, against 0.15.0 | +1 | 3 against 1 | **fails** |
+
+The runs were not repeated after a change, and `test-*` is used up now.
+
+**Where the chain breaks in 0.15.0.** Something was saved in 39 of 64 first
+sessions, and the stop hook asked in 3. What was saved then rarely came up: with
+every lesson stored in good words (`dev`), 5 of 16 mistakes were avoided. The
+request does not speak of the trap, and the brief has room for about 15 of 84
+memories. A CLAUDE.md of all 84 is read whole, which is why it does so well; it
+costs its length in every session, and somebody has to write it.
+
+**What is left with the hook** (18 repeated): `avoid` did not match (6: the
+agent wrote this one case, `charts/gateway/Chart.yaml`, or did it another way,
+`helm lint` for `helm template`), nothing saved (5), the agent was stopped and
+went on all the same (5), saved without `avoid` (2).
+
+**The wrong stops** come from an `avoid` that is too wide: `pytest` for a rule
+about `tests/sql`, `terraform init` for one about provider versions. In the
+sessions with nothing to learn, a mistyped file name was saved with an `avoid`
+for every `bundle exec rspec`. Not tried: refusing an `avoid` that also stops
+a call which worked last in the session it was saved in. It would need a new
+set of traps to judge.
+
+## Limits
+
+- Session 2 is one written decision, not an agent at work. A real one would
+  see the command fail and might recover: this counts first mistakes, not
+  their cost. Whether agents obey a stop inside real Claude Code was not run.
+- In session 1 the model is given its turn at the end and so saves more than
+  an agent in the middle of its work.
+- One small model, traps invented by another, three kinds of trap in fixed
+  shares. Labels are Haiku's; 14 were read by hand and none was plainly wrong.
+- "Right calls" and "ordinary commands" are each asked in a fresh session, so
+  one wide `avoid` counts several times. In use it stops one call per session.
