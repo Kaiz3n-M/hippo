@@ -608,7 +608,19 @@ impl Hippo {
     }
 
     fn ns(&self, n: Option<String>) -> String {
-        n.filter(|s| !s.trim().is_empty()).unwrap_or_else(|| self.namespace.clone())
+        n.and_then(|n| self.other(&n)).unwrap_or_else(|| self.namespace.clone())
+    }
+
+    /// The namespace `n` names, unless it is this project's own or none:
+    /// agents write names with spaces around them or capitals of their own.
+    fn other(&self, n: &str) -> Option<String> {
+        let n = n.trim();
+        let same = |a: &str| n.to_lowercase() == a.to_lowercase();
+        match n.is_empty() || same(&self.namespace) {
+            true => None,
+            false if same(GLOBAL) => Some(GLOBAL.to_string()),
+            false => Some(n.to_string()),
+        }
     }
 
     /// What `recall` searches. Agents often name the project they are in, or
@@ -616,8 +628,7 @@ impl Hippo {
     /// too, and a name that holds nothing is not taken for an empty memory.
     /// The second value is such a name.
     fn search_scope(&self, e: &Engine, n: Option<String>) -> anyhow::Result<(Vec<String>, Option<String>)> {
-        let named = n.map(|s| s.trim().to_string()).filter(|s| !s.is_empty() && *s != self.namespace);
-        let Some(n) = named else { return Ok((self.usual_scope(), None)) };
+        let Some(n) = n.and_then(|n| self.other(&n)) else { return Ok((self.usual_scope(), None)) };
         Ok(match n == GLOBAL || e.holds(&n)? {
             true => (vec![n], None),
             false => (self.usual_scope(), Some(n)),
@@ -672,7 +683,7 @@ impl Hippo {
 impl Hippo {
     fn remember_now(&self, a: RememberArgs) -> Result<CallToolResult, McpError> {
         let ns = match (a.namespace, a.scope.as_deref()) {
-            (Some(n), _) if !n.trim().is_empty() => n,
+            (Some(n), _) if !n.trim().is_empty() => self.ns(Some(n)),
             (_, Some("global")) => GLOBAL.to_string(),
             _ => self.namespace.clone(),
         };
@@ -685,6 +696,8 @@ impl Hippo {
             .map_err(|x| McpError::invalid_params(x.to_string(), None))?;
         let bad = |x: anyhow::Error| McpError::invalid_params(x.to_string(), None);
         let (key, tags) = (a.key.as_deref(), a.tags.unwrap_or_default());
+        // A name nothing was saved under yet is as likely a guess.
+        let guess = ns != self.namespace && ns != GLOBAL && !e.holds(&ns).map_err(err)?;
         let mut notes = String::new();
         let o = if playbook::handles(&e, &ns, &a.text, key, a.replaces).map_err(err)? {
             let st = self.heard(&id);
@@ -720,6 +733,13 @@ impl Hippo {
             notes.push_str(&crate::newer::on_saved(&e, &ns, &a.text));
             o
         };
+        if guess {
+            notes.push_str(&format!(
+                "\n(saved in a new namespace, {ns:?}: recall in this project does not search it. If it is about \
+                 this project, forget #{} and save it again without namespace)",
+                o.id
+            ));
+        }
         // Before sharing: the team's file carries them too.
         e.set_cues(&[(o.id, o.cues(a.cues.unwrap_or_default()))]).map_err(err)?;
 
@@ -893,7 +913,7 @@ mod tests {
             usual.contains("Tuesdays") && usual.contains("hangover") && !usual.contains("Fridays"),
             "{usual}"
         );
-        for n in ["shop", " shop ", ""] {
+        for n in ["shop", " shop ", "Shop", ""] {
             assert_eq!(ask(Some(n)).await, usual, "{n:?}");
         }
         let other = ask(Some("other")).await;
@@ -903,6 +923,25 @@ mod tests {
         );
         let guess = ask(Some("shop-frontend")).await;
         assert!(guess.contains("nothing is stored under") && guess.contains("Tuesdays"), "{guess}");
+    }
+
+    #[tokio::test]
+    async fn what_is_saved_under_this_projects_name_is_found_in_it() {
+        let h = Hippo::new(Engine::in_memory(None).unwrap(), "shop".into());
+        let save = async |text: &str, ns: &str| {
+            let a = serde_json::json!({"text": text, "namespace": ns});
+            let r = h.remember(Parameters(serde_json::from_value(a).unwrap())).await.unwrap();
+            serde_json::to_string(&r).unwrap()
+        };
+        assert!(!save("The shop opens at nine", " shop ").await.contains("new namespace"));
+        assert!(!save("The till closes at five", "Shop").await.contains("new namespace"));
+        assert!(!save("User likes tea", "Global").await.contains("new namespace"));
+        assert!(save("The van leaves at noon", "shop-frontend").await.contains("new namespace"));
+        assert!(!save("The van is blue", "shop-frontend").await.contains("new namespace"));
+        let mut e = lock(&h.engine);
+        let count: Vec<usize> =
+            ["shop", GLOBAL, "shop-frontend"].map(|n| e.list(n, 9, None).unwrap().len()).into();
+        assert_eq!(count, [2, 1, 2]);
     }
 
     /// Vectors of a model that fails on some text.
