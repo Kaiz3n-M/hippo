@@ -472,6 +472,16 @@ fn write(conn: &Connection, all: &[Row], p: &Place, ns: &str) -> Result<()> {
             params![n, last],
         )?;
     }
+    // What older versions wrote down as they were called: through a link, or
+    // on Windows with other slashes. From here on a folder has one spelling.
+    let code = conn.prepare("SELECT 1 FROM sqlite_master WHERE name = 'memory_code'")?.exists([])?;
+    if code {
+        let mut s = conn.prepare("SELECT DISTINCT root FROM memory_code WHERE root != ?1")?;
+        let others = s.query_map([&root], |r| r.get(0))?.collect::<rusqlite::Result<Vec<String>>>()?;
+        for o in others.iter().filter(|o| canonical(Path::new(o)).as_ref() == Some(&p.root)) {
+            conn.execute("UPDATE memory_code SET root = ?1 WHERE root = ?2", [&root, o])?;
+        }
+    }
     // Moved: the place it was at is no longer its.
     for r in
         all.iter().filter(|r| r.root != p.root && r.git != p.git && r.birth == p.birth && !p.birth.is_empty())
