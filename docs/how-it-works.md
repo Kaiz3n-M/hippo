@@ -655,10 +655,57 @@ apart from timings.
 ## Namespaces
 
 A namespace is a separate pool of memories. With the default `auto`, the
-project namespace is the name of the enclosing git repository, or `default`
-outside a repository. `global` holds facts about you that every project
+project namespace is the name of the enclosing git repository (see below), or
+`default` outside a repository. `global` holds facts about you that every project
 shares; `remember(..., scope: "global")` writes there, and `recall` always
 searches the project namespace and `global` together.
+
+### Which project a folder is
+
+A project is a repository, not a folder (`src/project.rs`). hippo reads a few
+small files in `.git`, never runs git, and compares three things with what it
+wrote down before: where the git directory is, its creation time and inode
+(which a renamed or moved folder keeps on the same disk), and the address of
+`origin` as `host/owner/name`, without scheme, user, password, port or query.
+
+| folder | its memory |
+|---|---|
+| a subfolder, or a symlink to one | the repository's |
+| a linked worktree, also of a bare repository | the repository's |
+| a submodule | its own |
+| another clone (same `origin`) in a folder of the same name | shared |
+| another clone in a folder of another name | its own, since projects started from one template have one `origin` too; `hippo project` says so |
+| a fork, or an unrelated repository, in a folder of the same name | its own, under a longer name |
+| a repository whose folder was renamed or moved, or whose remote was added or changed | as before |
+| moved to another disk without a remote, the old place gone | as before, and the user is told of the assumption |
+| a `.git` file pointing at a repository that does not list the worktree | its own |
+
+The name is the folder's name in lower case while no other repository has it.
+The next one gets the owner of its remote in front (`acme/shop`), else the
+folder around it (`work/shop`), else a number (`shop-2`). Names are given once,
+in the database, and stay. An agent in `acme/shop` that says `namespace:
+"shop"` means its own project; the reply says how to reach the other one.
+`-n` and `HIPPO_NAMESPACE` are taken literally.
+
+Up to 0.15 the folder's name was all there was, so an older database can hold
+two repositories under one name, and memories of a worktree under the
+worktree's. Nothing is moved by itself:
+
+- The plain name goes to the repository that most of its memories were recorded
+  as saved from (only memories that name something in the code have such a
+  record), or to the first one opened.
+- Memories recorded as saved from one repository are shown only there.
+- The others are shown in both, as before. In the one that lost the name they
+  carry the note `maybe about another "shop"`.
+- What is saved from now on is kept apart.
+- The first session in each folder concerned asks the agent to tell the user;
+  `hippo doctor` and `hippo project` say it again, and `hippo project move`
+  sorts them. Replacing one of them from a project also makes it that
+  project's.
+
+An older hippo on the same database ignores all this and goes by the folder's
+name again: it does not see what is under a longer name (`-n acme/shop` does),
+and what it saves goes under the plain one.
 
 ## The glossary
 

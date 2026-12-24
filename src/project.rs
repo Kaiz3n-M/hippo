@@ -1,0 +1,880 @@
+//! Which project a folder belongs to, and the name its memories are kept
+//! under.
+//!
+//! Up to 0.15 a project was the name of the folder holding `.git`. So a git
+//! worktree started with an empty memory, and two unrelated repositories in
+//! folders of the same name shared one. Now a project is a *repository*: its
+//! git directory, which all its worktrees have in common, told apart from
+//! others by three things read from files (git is never run):
+//!
+//! - where the git directory is,
+//! - its birth: creation time and inode, which a renamed or moved folder keeps,
+//! - the address of `origin`, without scheme, user or password, which another
+//!   clone has too.
+//!
+//! The name stays the plain folder name while nobody else has it. A second
+//! repository of that name gets a longer one ("acme/shop"). Which repository
+//! has which name is written down in the database (`project_dirs`) at first
+//! sight and then stays, whatever becomes of the folder or the remote.
+//!
+//! Memories from before are never moved on a guess. Where the name a folder
+//! used to have now belongs to somebody else (or, for a worktree, is no
+//! longer used), what was saved under it up to then is still shown there
+//! (`View`), except memories recorded as saved from another repository.
+//! What is saved from now on is kept apart. The user is told, and `hippo
+//! project` sorts the rest.
+//!
+//! Older versions of hippo ignore the two tables and go on using the folder
+//! name: nothing is lost, but they do not see what is under a longer name.
+
+use crate::mcp::GLOBAL;
+use anyhow::Result;
+use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
+use std::collections::HashSet;
+use std::path::{Component, Path, PathBuf};
+
+/// The namespace of memories made outside any repository.
+pub const DEFAULT: &str = "default";
+
+const SCHEMA: &str = "
+CREATE TABLE IF NOT EXISTS project_dirs (
+    root      TEXT PRIMARY KEY,
+    git       TEXT NOT NULL,
+    birth     TEXT NOT NULL,
+    remote    TEXT NOT NULL,
+    base      TEXT NOT NULL,
+    was       TEXT NOT NULL,
+    alias     TEXT NOT NULL,
+    namespace TEXT NOT NULL,
+    told      INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS project_names (
+    namespace TEXT PRIMARY KEY,
+    upto      INTEGER NOT NULL
+);
+";
+
+// ------------------------------------------------------------ what is on disk
+
+/// A work tree, and the repository it is of.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Place {
+    /// The folder holding `.git`, without symlinks.
+    pub root: PathBuf,
+    /// The git directory all worktrees of the repository share.
+    pub git: PathBuf,
+    /// Creation time and inode of `git`; empty where the system has neither.
+    pub birth: String,
+    /// `origin`, as `address` has it; empty without one.
+    pub remote: String,
+    /// The plain name of the repository: its main folder's.
+    pub base: String,
+    /// The name older versions gave this folder: its own.
+    pub was: String,
+    /// The same when the folder was reached through a symlink; else empty.
+    pub alias: String,
+}
+
+fn lower_name(p: &Path) -> Option<String> {
+    p.file_name().map(|f| f.to_string_lossy().to_lowercase())
+}
+
+/// `p` without its `.` and `..` (git writes "../../.git").
+fn tidy_path(p: &Path) -> PathBuf {
+    let mut out = PathBuf::new();
+    for c in p.components() {
+        match c {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                out.pop();
+            }
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+fn canonical(p: &Path) -> Option<PathBuf> {
+    dunce::canonicalize(p).ok()
+}
+
+/// The path a git file names, from `from`.
+fn follow(from: &Path, to: &str) -> PathBuf {
+    let p = tidy_path(&from.join(to.trim()));
+    canonical(&p).unwrap_or(p)
+}
+
+/// The folder holding `.git` around `dir`.
+pub fn root_of(dir: &Path) -> Option<&Path> {
+    dir.ancestors().find(|d| d.join(".git").exists())
+}
+
+/// The git directory of the worktree at `root`, and the one it shares with
+/// the repository's other worktrees (the same, for a main one). None when
+/// `.git` leads nowhere, or to a repository that does not know the worktree:
+/// a `.git` file someone packed into a download must not open another
+/// project's memory.
+fn git_dirs(root: &Path) -> Option<(PathBuf, PathBuf)> {
+    let dot = root.join(".git");
+    if dot.is_dir() {
+        let d = canonical(&dot).unwrap_or(dot);
+        return Some((d.clone(), d));
+    }
+    let s = std::fs::read_to_string(&dot).ok()?;
+    let own = follow(root, s.trim().strip_prefix("gitdir:")?);
+    if !own.is_dir() {
+        return None;
+    }
+    let Ok(common) = std::fs::read_to_string(own.join("commondir")) else {
+        // A submodule, or `git init --separate-git-dir`.
+        return Some((own.clone(), own));
+    };
+    let back = follow(&own, &std::fs::read_to_string(own.join("gitdir")).ok()?);
+    // Gone: the worktree was moved by hand, and git has not noticed yet.
+    if back.exists() && canonical(&back) != canonical(&dot) {
+        return None;
+    }
+    let common = follow(&own, &common);
+    common.is_dir().then_some((own, common))
+}
+
+/// The main folder's name of the repository whose shared git directory is
+/// `git`, seen from one of its linked worktrees.
+fn main_name(git: &Path, config: &str) -> Option<String> {
+    let name = lower_name(git)?;
+    // A submodule's says where its work tree is.
+    if let Some(w) = setting(config, "core", "worktree") {
+        return lower_name(&follow(git, &w));
+    }
+    match name.strip_suffix(".git") {
+        // shop/.git, or a bare repository beside its worktrees: shop/.bare.
+        _ if name.starts_with('.') => lower_name(git.parent()?),
+        Some(n) => Some(n.to_string()),
+        None => Some(name),
+    }
+}
+
+/// Creation time and inode: together they outlast a rename, and no other
+/// folder has them.
+fn birth(p: &Path) -> String {
+    let Ok(m) = std::fs::metadata(p) else { return String::new() };
+    let Some(t) = m.created().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()) else {
+        return String::new();
+    };
+    #[cfg(unix)]
+    let ino = std::os::unix::fs::MetadataExt::ino(&m);
+    #[cfg(not(unix))]
+    let ino = 0;
+    format!("{}-{ino}", t.as_nanos())
+}
+
+/// The last value of `key` in section `[section]` of a git config.
+fn setting(config: &str, section: &str, key: &str) -> Option<String> {
+    let mut here = false;
+    let mut out = None;
+    for l in config.lines().map(str::trim) {
+        if let Some(s) = l.strip_prefix('[') {
+            here = s.split(']').next().is_some_and(|s| s.trim().eq_ignore_ascii_case(section));
+        } else if here
+            && let Some((k, v)) = l.split_once('=')
+            && k.trim().eq_ignore_ascii_case(key)
+        {
+            out = Some(v.trim().trim_matches('"').to_string());
+        }
+    }
+    out.filter(|v| !v.is_empty())
+}
+
+/// The address of `origin`, or of the only remote there is.
+fn remote(config: &str) -> String {
+    let url = setting(config, "remote \"origin\"", "url").or_else(|| {
+        let mut names = config.lines().filter_map(|l| l.trim().strip_prefix('[')?.strip_suffix(']'));
+        let only = names.by_ref().find(|n| n.starts_with("remote "))?;
+        if names.any(|n| n.starts_with("remote ")) { None } else { setting(config, only, "url") }
+    });
+    url.and_then(|u| address(&u)).unwrap_or_default()
+}
+
+/// What a remote's URL says about which repository it is: "host/owner/name",
+/// the same for https and ssh. Never its user, password, port or query, any
+/// of which can be a secret. A folder is given as its path.
+pub fn address(url: &str) -> Option<String> {
+    let url = url.trim();
+    let (host, path) = if let Some((scheme, rest)) = url.split_once("://") {
+        let (host, path) = rest.split_once('/')?;
+        if scheme.eq_ignore_ascii_case("file") {
+            return address(&format!("/{path}"));
+        }
+        (host, path)
+    } else if Path::new(url).is_absolute() || url.starts_with('/') {
+        let p = url.trim_end_matches('/');
+        return (!p.is_empty()).then(|| p.to_string());
+    } else {
+        // git@github.com:acme/shop.git; not C:\src\shop, nor ../shop.
+        let (host, path) = url.split_once(':').filter(|(h, _)| h.len() > 1 && !h.contains(['/', '\\']))?;
+        match path.rsplit_once('@') {
+            // user:password@host:path
+            Some((_, rest)) if !host.contains('@') => rest.split_once(':')?,
+            _ => (host, path),
+        }
+    };
+    let host = host.rsplit('@').next()?.split(':').next()?;
+    let path = path.split(['?', '#']).next()?.trim_matches('/');
+    let path = path.strip_suffix(".git").unwrap_or(path).trim_end_matches('/');
+    (!host.is_empty() && !path.is_empty() && !path.contains('@'))
+        .then(|| format!("{host}/{path}").to_lowercase())
+}
+
+/// The work tree around `dir`, or None outside any repository.
+pub fn locate(dir: &Path) -> Option<Place> {
+    let real = canonical(dir).unwrap_or_else(|| dir.to_path_buf());
+    let root = root_of(&real)?.to_path_buf();
+    let was = lower_name(&root)?;
+    let alias = root_of(dir).and_then(lower_name).filter(|n| *n != was).unwrap_or_default();
+    let Some((own, git)) = git_dirs(&root) else {
+        // `.git` leads nowhere we can read: a project of its own.
+        let git = root.join(".git");
+        return Some(Place {
+            birth: birth(&git),
+            git,
+            remote: String::new(),
+            base: was.clone(),
+            was,
+            alias,
+            root,
+        });
+    };
+    let config = std::fs::read_to_string(git.join("config")).unwrap_or_default();
+    let base = if own == git { None } else { main_name(&git, &config) }.unwrap_or_else(|| was.clone());
+    Some(Place { birth: birth(&git), remote: remote(&config), git, base, was, alias, root })
+}
+
+// -------------------------------------------------------- what is written down
+
+#[derive(Clone, Debug)]
+struct Row {
+    root: PathBuf,
+    git: PathBuf,
+    birth: String,
+    remote: String,
+    base: String,
+    was: String,
+    ns: String,
+}
+
+impl Row {
+    /// Whether the repository is still where it was.
+    fn alive(&self) -> bool {
+        let b = birth(&self.git);
+        self.git.exists() && (b.is_empty() || self.birth.is_empty() || b == self.birth)
+    }
+}
+
+/// Two repositories that each name a remote, and not the same.
+fn differ(a: &str, b: &str) -> bool {
+    !a.is_empty() && !b.is_empty() && a != b
+}
+
+fn has_tables(conn: &Connection) -> Result<bool> {
+    Ok(conn
+        .prepare_cached("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'project_names'")?
+        .exists([])?)
+}
+
+fn rows(conn: &Connection) -> Result<Vec<Row>> {
+    if !has_tables(conn)? {
+        return Ok(vec![]);
+    }
+    let mut s = conn.prepare_cached(
+        "SELECT root, git, birth, remote, base, was, namespace FROM project_dirs ORDER BY rowid",
+    )?;
+    let v = s
+        .query_map([], |r| {
+            Ok(Row {
+                root: r.get::<_, String>(0)?.into(),
+                git: r.get::<_, String>(1)?.into(),
+                birth: r.get(2)?,
+                remote: r.get(3)?,
+                base: r.get(4)?,
+                was: r.get(5)?,
+                ns: r.get(6)?,
+            })
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(v)
+}
+
+fn path_text(p: &Path) -> String {
+    p.to_string_lossy().into_owned()
+}
+
+/// The project a folder belongs to.
+#[derive(Clone, Debug)]
+pub struct Project {
+    pub ns: String,
+    pub place: Option<Place>,
+}
+
+/// The project around `dir`. A repository seen for the first time gets its
+/// name here; afterwards this is one lookup.
+pub fn resolve(conn: &Connection, dir: &Path) -> Project {
+    let Some(mut place) = locate(dir) else { return Project { ns: DEFAULT.into(), place: None } };
+    let ns = match known(conn, &place) {
+        Some((ns, alias)) => {
+            place.alias = alias;
+            ns
+        }
+        // A database that can't be written (read-only, or locked) still gets
+        // the right name for this run, unless another process is just
+        // choosing it.
+        None => register(conn, &place).unwrap_or_else(|_| {
+            rows(conn).and_then(|r| choose(conn, &r, &place)).unwrap_or_else(|_| place.base.clone())
+        }),
+    };
+    Project { ns, place: Some(place) }
+}
+
+/// The name of `p` when nothing about it changed since it was written down.
+/// And the other name its folder was reached by, if any.
+fn known(conn: &Connection, p: &Place) -> Option<(String, String)> {
+    conn.prepare_cached(
+        "SELECT namespace, alias FROM project_dirs WHERE root = ?1 AND git = ?2 AND birth = ?3 AND remote = ?4
+         AND (?5 = '' OR alias = ?5)",
+    )
+    .ok()?
+    .query_row(params![path_text(&p.root), path_text(&p.git), p.birth, p.remote, p.alias], |r| {
+        Ok((r.get(0)?, r.get(1)?))
+    })
+    .ok()
+}
+
+/// The name for a repository, given those written down.
+fn choose(conn: &Connection, rows: &[Row], p: &Place) -> Result<String> {
+    // The same git directory, wherever it is now.
+    if let Some(r) = rows.iter().find(|r| !p.birth.is_empty() && r.birth == p.birth) {
+        return Ok(r.ns.clone());
+    }
+    // The same place: `git init` again, or cloned again. With another remote
+    // it is another repository that took the place of the first.
+    let replaced = |r: &Row| differ(&r.birth, &p.birth) && differ(&r.remote, &p.remote);
+    if let Some(r) = rows.iter().find(|r| r.git == p.git && !replaced(r)) {
+        return Ok(r.ns.clone());
+    }
+    // Another clone. Only under the same name: projects started from one
+    // template have its remote too.
+    let at = Path::new(&p.remote);
+    let twin = |r: &&Row| {
+        r.base == p.base
+            && !p.remote.is_empty()
+            && (r.remote == p.remote
+                || at.is_absolute() && (r.git == at || r.git == at.join(".git") || r.root == at))
+    };
+    if let Some(r) = rows.iter().find(twin) {
+        return Ok(r.ns.clone());
+    }
+    for name in names(&p.base, &p.remote, &p.git) {
+        let of: Vec<&Row> = rows.iter().filter(|r| r.ns == name).collect();
+        let free = if of.is_empty() {
+            // A longer name someone already used by hand is not taken.
+            name == p.base || !holds(conn, &name)?
+        } else {
+            // All its folders are gone, and nothing says it was another
+            // repository: moved to another disk, say.
+            of.iter().all(|r| !r.alive() && !differ(&r.remote, &p.remote))
+        };
+        if free && name != GLOBAL && name != DEFAULT {
+            return Ok(name);
+        }
+    }
+    unreachable!("names never ends")
+}
+
+fn holds(conn: &Connection, ns: &str) -> Result<bool> {
+    Ok(conn.prepare_cached("SELECT 1 FROM memories WHERE namespace = ?1 LIMIT 1")?.exists([ns])?)
+}
+
+/// Names for a repository, shortest first: "shop", "acme/shop" (the remote's
+/// owner), "work/shop" (the folder around it), "shop-2", "shop-3"...
+fn names(base: &str, remote: &str, git: &Path) -> impl Iterator<Item = String> {
+    let owner = (!remote.starts_with('/') && !Path::new(remote).is_absolute())
+        .then(|| remote.rsplit('/').nth(1).filter(|_| remote.matches('/').count() > 1))
+        .flatten()
+        .map(str::to_string);
+    let home = crate::setup::user_home();
+    // A submodule's git directory is in that of the repository around it.
+    let around = git.ancestors().skip(1).find(|d| d.file_name().is_some_and(|n| n == ".git"));
+    let folder = match (around, lower_name(git)) {
+        (Some(d), _) => d.parent(),
+        (None, Some(n)) if n.starts_with('.') => git.parent().and_then(Path::parent),
+        _ => git.parent(),
+    }
+    .filter(|d| canonical(&home).as_deref() != Some(*d))
+    .and_then(lower_name);
+    let long: Vec<String> = [owner, folder]
+        .into_iter()
+        .flatten()
+        .filter(|o| o != base)
+        .map(|o| format!("{}/{base}", o.replace(char::is_whitespace, "-")))
+        .collect();
+    let base = base.to_string();
+    std::iter::once(base.clone()).chain(long).chain((2..).map(move |n| format!("{base}-{n}")))
+}
+
+/// Write `p` down, under the name it gets.
+fn register(conn: &Connection, p: &Place) -> Result<String> {
+    let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+    tx.execute_batch(SCHEMA)?;
+    // Memories from before, under a name nobody has claimed yet: it goes to
+    // the repository most of them were saved from, not to the one that
+    // happens to be opened first.
+    for other in earlier(&tx, p)? {
+        settle(&tx, &other)?;
+    }
+    let ns = settle(&tx, p)?;
+    tx.commit()?;
+    Ok(ns)
+}
+
+fn settle(conn: &Connection, p: &Place) -> Result<String> {
+    if let Some((ns, _)) = known(conn, p) {
+        return Ok(ns);
+    }
+    let all = rows(conn)?;
+    let ns = choose(conn, &all, p)?;
+    write(conn, &all, p, &ns)?;
+    Ok(ns)
+}
+
+fn write(conn: &Connection, all: &[Row], p: &Place, ns: &str) -> Result<()> {
+    let root = path_text(&p.root);
+    // Up to here, memories under these names may be anybody's.
+    let last: i64 = conn.query_row("SELECT coalesce(max(id), 0) FROM memories", [], |r| r.get(0))?;
+    for n in [ns, &p.was, &p.alias].into_iter().filter(|n| !n.is_empty()) {
+        conn.execute(
+            "INSERT OR IGNORE INTO project_names (namespace, upto) VALUES (?1, ?2)",
+            params![n, last],
+        )?;
+    }
+    // Moved: the place it was at is no longer its.
+    for r in
+        all.iter().filter(|r| r.root != p.root && r.git != p.git && r.birth == p.birth && !p.birth.is_empty())
+    {
+        if !r.root.exists() && r.was == p.was {
+            conn.execute("DELETE FROM project_dirs WHERE root = ?1", [path_text(&r.root)])?;
+        }
+    }
+    // A further worktree has nothing to tell that its project was not told,
+    // but for memories of its own from before.
+    let heard = conn
+        .prepare("SELECT 1 FROM project_dirs WHERE namespace = ?1 AND git = ?2 AND told = 1")?
+        .exists(params![ns, path_text(&p.git)])?;
+    let told = heard && (p.was == p.base || !holds(conn, &p.was)?);
+    conn.execute(
+        "INSERT OR REPLACE INTO project_dirs (root, git, birth, remote, base, was, alias, namespace, told)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+        params![root, path_text(&p.git), p.birth, p.remote, p.base, p.was, p.alias, ns, told],
+    )?;
+    if let Some(r) = all.iter().find(|r| r.root == p.root) {
+        released(conn, &r.ns, last)?;
+    }
+    // Whoever has the name this folder used to have has something new to hear.
+    conn.execute(
+        "UPDATE project_dirs SET told = 0 WHERE namespace != ?1 AND namespace IN (?2, ?3)",
+        params![ns, p.was, p.alias],
+    )?;
+    Ok(())
+}
+
+/// When no folder has the name `ns` any more, all that is under it so far is
+/// from those that had it.
+fn released(conn: &Connection, ns: &str, last: i64) -> Result<()> {
+    conn.execute(
+        "UPDATE project_names SET upto = ?2 WHERE namespace = ?1
+         AND NOT EXISTS (SELECT 1 FROM project_dirs WHERE namespace = ?1)",
+        params![ns, last],
+    )?;
+    Ok(())
+}
+
+/// The repositories that memories under `p`'s plain name were recorded as
+/// saved from, if they outnumber those from `p` and nobody has the name yet.
+fn earlier(conn: &Connection, p: &Place) -> Result<Vec<Place>> {
+    let taken = conn.prepare("SELECT 1 FROM project_dirs WHERE namespace = ?1")?.exists([&p.base])?;
+    if taken {
+        return Ok(vec![]);
+    }
+    let mut found: Vec<(String, i64)> = conn
+        .prepare(
+            "SELECT c.root, count(*) FROM memories m JOIN memory_code c ON c.id = m.id
+             WHERE m.namespace = ?1 GROUP BY c.root ORDER BY 2 DESC LIMIT 50",
+        )?
+        .query_map([&p.base], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    let shares = conn.prepare("SELECT 1 FROM sqlite_master WHERE name = 'team_repos'")?.exists([])?;
+    if shares {
+        let root = conn
+            .query_row("SELECT root FROM team_repos WHERE namespace = ?1", [&p.base], |r| {
+                r.get::<_, String>(0)
+            })
+            .optional()?;
+        found.extend(root.map(|r| (r, 1)));
+    }
+    let same = |a: &Place, b: &Place| {
+        a.git == b.git
+            || a.birth == b.birth && !a.birth.is_empty()
+            || a.remote == b.remote && !a.remote.is_empty()
+    };
+    let mut places: Vec<(Place, i64)> = Vec::new();
+    let mut mine = 0;
+    for (root, n) in found {
+        // Only where the folder's own name led there, not `--namespace`.
+        let Some(o) = locate(Path::new(&root)).filter(|o| o.root == Path::new(&root) || o.was == p.base)
+        else {
+            continue;
+        };
+        if o.base != p.base {
+            continue;
+        }
+        if same(&o, p) {
+            mine += n;
+        } else if let Some(x) = places.iter_mut().find(|x| same(&x.0, &o)) {
+            x.1 += n;
+        } else {
+            places.push((o, n));
+        }
+    }
+    places.sort_by_key(|x| -x.1);
+    if places.first().is_none_or(|x| x.1 <= mine) {
+        return Ok(vec![]);
+    }
+    Ok(places.into_iter().map(|x| x.0).collect())
+}
+
+// --------------------------------------------------- what a project gets to see
+
+/// What `Engine` shows a project of memories saved under a name it shares, or
+/// shared, with another.
+#[derive(Clone, Debug, PartialEq)]
+pub struct View {
+    pub ns: String,
+    /// Names this folder had before, which hold memories: read, never
+    /// written.
+    pub before: Vec<String>,
+    /// Whether another project's folders had the name `ns` before.
+    mixed: bool,
+}
+
+impl View {
+    /// The view of `p`, or None when no name was ever shared: the usual case.
+    pub fn of(conn: &Connection, p: &Project) -> Result<Option<View>> {
+        let Some(place) = &p.place else { return Ok(None) };
+        if !has_tables(conn)? {
+            return Ok(None);
+        }
+        let mixed = conn
+            .prepare_cached("SELECT 1 FROM project_dirs WHERE (was = ?1 OR alias = ?1) AND namespace != ?1")?
+            .exists([&p.ns])?;
+        let mut before = Vec::new();
+        for n in [&place.was, &place.alias] {
+            if !n.is_empty() && *n != p.ns && n != GLOBAL && n != DEFAULT && holds(conn, n)? {
+                before.push(n.clone());
+            }
+        }
+        Ok((mixed || !before.is_empty()).then(|| View { ns: p.ns.clone(), before, mixed }))
+    }
+
+    /// Live memories under these names that are not this project's to see.
+    pub fn apart(&self, conn: &Connection) -> Result<HashSet<i64>> {
+        let mut out = HashSet::new();
+        if self.mixed {
+            out.extend(foreign(conn, &self.ns, &self.ns)?);
+        }
+        for b in &self.before {
+            out.extend(foreign(conn, b, &self.ns)?);
+            // Saved by the name's owner since it has one; what this project
+            // has its own copy or value of; and facts from manifests.
+            let mut s = conn.prepare_cached(
+                "SELECT m.id FROM memories m LEFT JOIN memory_code c ON c.id = m.id
+                    LEFT JOIN project_dirs d ON d.root = c.root
+                 WHERE m.namespace = ?1 AND m.superseded_by IS NULL AND (
+                    m.id > (SELECT upto FROM project_names WHERE namespace = ?1) AND d.namespace IS NOT ?2
+                    OR m.key >= 'manifest.' AND m.key < 'manifest/'
+                    OR EXISTS (SELECT 1 FROM memories o WHERE o.namespace = ?2 AND o.superseded_by IS NULL
+                               AND (o.key = m.key OR o.text = m.text)))",
+            )?;
+            for id in s.query_map([b, &self.ns], |r| r.get(0))? {
+                out.insert(id?);
+            }
+        }
+        Ok(out)
+    }
+
+    /// Whether memories under `ns` may be another project's.
+    fn doubtful(&self, conn: &Connection, ns: &str) -> bool {
+        conn.prepare_cached(
+            "SELECT 1 FROM project_dirs WHERE namespace != ?2 AND (namespace = ?1 OR was = ?1 OR alias = ?1)",
+        )
+        .and_then(|mut s| s.exists([ns, &self.ns]))
+        .unwrap_or(false)
+    }
+
+    /// Of `ids`, those saved under a name this project no longer has, that
+    /// may be about another project; with that name.
+    pub fn doubts(&self, conn: &Connection, ids: &[i64]) -> Vec<(i64, String)> {
+        let names: Vec<&String> = self.before.iter().filter(|b| self.doubtful(conn, b)).collect();
+        if names.is_empty() {
+            return vec![];
+        }
+        let of = |id: i64| -> rusqlite::Result<(String, Option<String>)> {
+            conn.prepare_cached(
+                "SELECT m.namespace, d.namespace FROM memories m LEFT JOIN memory_code c ON c.id = m.id
+                 LEFT JOIN project_dirs d ON d.root = c.root WHERE m.id = ?1",
+            )?
+            .query_row([id], |r| Ok((r.get(0)?, r.get(1)?)))
+        };
+        ids.iter()
+            .filter_map(|&id| {
+                let (ns, from) = of(id).ok()?;
+                (names.contains(&&ns) && from.as_ref() != Some(&self.ns)).then_some((id, ns))
+            })
+            .collect()
+    }
+}
+
+/// Live memories under `name` recorded as saved from a project other than
+/// `me`, by a folder whose own name led to `name` (so not `--namespace`).
+fn foreign(conn: &Connection, name: &str, me: &str) -> Result<Vec<i64>> {
+    let mut s = conn.prepare_cached(
+        "SELECT m.id FROM memories m JOIN memory_code c ON c.id = m.id JOIN project_dirs d ON d.root = c.root
+         WHERE m.namespace = ?1 AND m.superseded_by IS NULL
+           AND d.namespace != ?2 AND (d.was = ?1 OR d.alias = ?1)",
+    )?;
+    let v = s.query_map([name, me], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+    Ok(v)
+}
+
+// ------------------------------------------------------------- names in a call
+
+/// What an agent means by project `name` when it is in `p`. Agents call
+/// their project by its folder's name: that is this one, even when another
+/// repository has the name.
+#[derive(Debug, PartialEq)]
+pub enum Named {
+    /// This project; with the longer name of another that has `name`.
+    Here(Option<String>),
+    Other(String),
+}
+
+pub fn named(conn: &Connection, p: &Project, name: &str) -> Named {
+    if name == p.ns {
+        return Named::Here(None);
+    }
+    let Some(place) = &p.place else { return Named::Other(name.into()) };
+    let all = rows(conn).unwrap_or_default();
+    if [&place.was, &place.base, &place.alias].iter().any(|n| *n == name) {
+        return Named::Here(all.iter().find(|r| r.ns == name).map(|r| long_name(&all, r)));
+    }
+    // The longer name of a repository that has a plain one.
+    let taken = all.iter().any(|r| r.ns == name) || holds(conn, name).unwrap_or(true);
+    match all.iter().find(|r| !taken && r.ns == r.base && long_name(&all, r) == name) {
+        Some(r) => Named::Other(r.ns.clone()),
+        None => Named::Other(name.into()),
+    }
+}
+
+/// A name for `r` that says which "shop" it is.
+fn long_name(all: &[Row], r: &Row) -> String {
+    let free = |n: &String| *n != r.base && !all.iter().any(|x| x.ns == *n);
+    names(&r.base, &r.remote, &r.git).find(free).unwrap_or_default()
+}
+
+// ------------------------------------------------------------ telling the user
+
+/// What the user should hear about where this project's memories are, or None.
+pub fn news(conn: &Connection, p: &Project) -> Result<Option<String>> {
+    let Some(place) = &p.place else { return Ok(None) };
+    let all = rows(conn)?;
+    let mut out: Vec<String> = Vec::new();
+    let view = View::of(conn, p)?;
+    let apart = match &view {
+        Some(v) => v.apart(conn)?,
+        None => HashSet::new(),
+    };
+    let ns = &p.ns;
+    if let Some(r) = all.iter().find(|r| r.ns == place.base && r.ns != *ns) {
+        let gone = if r.alive() { "" } else { ", gone now" };
+        out.push(format!(
+            "this repository's memories are kept under \"{ns}\", because \"{}\" is another repository ({}{gone})",
+            place.base,
+            r.root.display()
+        ));
+    }
+    for b in view.iter().flat_map(|v| &v.before) {
+        let n = live(conn, b)?.iter().filter(|id| !apart.contains(id)).count();
+        if n == 0 {
+            continue;
+        }
+        let whose = if view.as_ref().is_some_and(|v| v.doubtful(conn, b)) {
+            "they may be about either project"
+        } else {
+            "an older hippo kept this folder apart"
+        };
+        out.push(format!(
+            "still shown here: {} saved earlier under \"{b}\" ({whose}); `hippo project move <id>` or \
+             `hippo project move --from {b}` makes them this project's",
+            memories(n)
+        ));
+    }
+    let from: Vec<i64> = if view.as_ref().is_some_and(|v| v.mixed) { foreign(conn, ns, ns)? } else { vec![] };
+    if !from.is_empty() {
+        out.push(format!(
+            "shown only there from now on: {} under \"{ns}\" saved from another repository of that name; \
+             `hippo project` lists what",
+            memories(from.len())
+        ));
+    }
+    let others: Vec<&Row> = all.iter().filter(|r| r.ns == *ns && r.root != place.root).collect();
+    let moved = !others.is_empty()
+        && !live(conn, ns)?.is_empty()
+        && others.iter().all(|r| {
+            !r.alive()
+                && r.git != place.git
+                && r.birth != place.birth
+                && (r.remote != place.remote || r.remote.is_empty())
+        });
+    if moved {
+        out.push(format!(
+            "this repository was taken for the one that was at {}, which is gone; if it is another, \
+             `hippo project use <name>` keeps its memories apart",
+            others[0].root.display()
+        ));
+    }
+    Ok((!out.is_empty()).then(|| out.join(". ")))
+}
+
+fn memories(n: usize) -> String {
+    format!("{n} {}", if n == 1 { "memory" } else { "memories" })
+}
+
+/// `news`, once per folder: None when it was told before.
+pub fn take_news(conn: &Connection, p: &Project) -> Result<Option<String>> {
+    let Some(place) = &p.place else { return Ok(None) };
+    let root = path_text(&place.root);
+    let untold = has_tables(conn)?
+        && conn.prepare_cached("SELECT 1 FROM project_dirs WHERE root = ?1 AND told = 0")?.exists([&root])?;
+    if !untold {
+        return Ok(None);
+    }
+    let n = news(conn, p)?;
+    conn.execute("UPDATE project_dirs SET told = 1 WHERE root = ?1", [root])?;
+    Ok(n)
+}
+
+fn live(conn: &Connection, ns: &str) -> Result<Vec<i64>> {
+    let mut s =
+        conn.prepare_cached("SELECT id FROM memories WHERE namespace = ?1 AND superseded_by IS NULL")?;
+    let v = s.query_map([ns], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+    Ok(v)
+}
+
+/// What `hippo project` prints.
+pub fn describe(conn: &Connection, p: &Project) -> Result<String> {
+    let Some(place) = &p.place else {
+        return Ok(format!("not in a git repository: memories here are kept under \"{}\"\n", p.ns));
+    };
+    let all = rows(conn)?;
+    let mut out = format!("project: {}\nfolder:  {}\n", p.ns, place.root.display());
+    if !place.remote.is_empty() {
+        out.push_str(&format!("remote:  {}\n", place.remote));
+    }
+    for r in all.iter().filter(|r| r.ns == p.ns && r.root != place.root && r.root.exists()) {
+        out.push_str(&format!("also:    {}\n", r.root.display()));
+    }
+    let mut seen = HashSet::new();
+    for r in all.iter().filter(|r| r.ns != p.ns && r.base == place.base) {
+        if seen.insert(&r.ns) {
+            let gone = if r.alive() { "" } else { " (gone)" };
+            out.push_str(&format!("not:     {} is {}{gone}\n", r.ns, r.root.display()));
+        }
+    }
+    let twins = all.iter().filter(|r| r.ns != p.ns && !place.remote.is_empty() && r.remote == place.remote);
+    for r in twins {
+        if seen.insert(&r.ns) || r.base == place.base {
+            out.push_str(&format!(
+                "same remote, kept apart: {} at {} (to share one memory: hippo project use {})\n",
+                r.ns,
+                r.root.display(),
+                r.ns
+            ));
+        }
+    }
+    if let Some(n) = news(conn, p)? {
+        out.push_str(&format!("\n{}.\n", n.replace(". ", ".\n")));
+    }
+    Ok(out)
+}
+
+/// Memories under `ns` that `foreign` leaves to another project: id, text and
+/// that project.
+pub fn elsewhere(conn: &Connection, ns: &str) -> Result<Vec<(i64, String, String)>> {
+    let mut out = Vec::new();
+    if !has_tables(conn)? {
+        return Ok(out);
+    }
+    for id in foreign(conn, ns, ns)? {
+        out.push(conn.query_row(
+            "SELECT m.id, m.text, d.namespace FROM memories m JOIN memory_code c ON c.id = m.id
+             JOIN project_dirs d ON d.root = c.root WHERE m.id = ?1",
+            [id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )?);
+    }
+    Ok(out)
+}
+
+/// Why memory `id` can't be moved to `ns`, if it can't.
+pub fn movable(conn: &Connection, id: i64, ns: &str) -> Result<Option<String>> {
+    let row: Option<(String, Option<String>, Option<i64>)> = conn
+        .query_row("SELECT namespace, key, superseded_by FROM memories WHERE id = ?1", [id], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+        })
+        .optional()?;
+    Ok(match row {
+        None => Some("does not exist".into()),
+        Some((_, _, Some(by))) => Some(format!("was replaced by #{by}")),
+        Some((n, ..)) if n == ns => Some(format!("is under \"{ns}\" already")),
+        Some((n, ..)) if n == GLOBAL => Some("is the user's own, for every project".into()),
+        Some((_, Some(k), _)) => {
+            let own: Option<i64> = conn
+                .query_row(
+                    "SELECT id FROM memories WHERE namespace = ?1 AND key = ?2 AND superseded_by IS NULL",
+                    [ns, &k],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            own.map(|o| format!("has the key [{k}], which #{o} has here: forget one of them first"))
+        }
+        _ => None,
+    })
+}
+
+/// Keep this repository's memories under `name` from now on.
+pub fn use_name(conn: &Connection, place: &Place, name: &str) -> Result<()> {
+    let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+    tx.execute_batch(SCHEMA)?;
+    let all = rows(&tx)?;
+    write(&tx, &all, place, name)?;
+    tx.execute(
+        "UPDATE project_dirs SET namespace = ?1, told = 0 WHERE git = ?2 OR birth = ?3 AND birth != ''",
+        params![name, path_text(&place.git), place.birth],
+    )?;
+    let last: i64 = tx.query_row("SELECT coalesce(max(id), 0) FROM memories", [], |r| r.get(0))?;
+    for r in &all {
+        released(&tx, &r.ns, last)?;
+    }
+    tx.commit()?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests;

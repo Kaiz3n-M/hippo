@@ -20,6 +20,7 @@ mod owner;
 mod playbook;
 mod playbook_eval;
 mod private;
+mod project;
 mod rerank;
 mod routine;
 mod scan;
@@ -102,8 +103,9 @@ struct Cli {
     /// "no memory", instead of adding the closest memories.
     #[arg(long, env = "HIPPO_STRICT", value_parser = clap::builder::BoolishValueParser::new(), global = true)]
     strict: bool,
-    /// Project namespace. "auto" (default) uses the name of the enclosing git
-    /// repository, or "default" outside one. Recall also searches "global".
+    /// Project namespace. "auto" (default) is the enclosing git repository
+    /// (see `hippo project`), or "default" outside one. Recall also searches
+    /// "global".
     #[arg(long, short, env = "HIPPO_NAMESPACE", default_value = "auto", global = true)]
     namespace: String,
     /// Model mode (opt-in; CPU by default): see docs/configuration.md#model-mode.
@@ -257,6 +259,12 @@ enum Cmd {
     },
     /// Check the install: database, models, project detection, agent setup.
     Doctor,
+    /// Which project this folder belongs to, by what name, and what else has
+    /// that name.
+    Project {
+        #[command(subcommand)]
+        cmd: Option<ProjectCmd>,
+    },
     /// Browse, search, edit and delete memories in a local web page.
     Ui {
         #[arg(long, default_value_t = 7879)]
@@ -329,6 +337,22 @@ enum Cmd {
         /// Write what recall returns for each query (JSON lines, for eval/qa) and stop.
         #[arg(long, value_name = "FILE")]
         dump: Option<String>,
+    },
+}
+
+#[derive(Subcommand)]
+enum ProjectCmd {
+    /// Keep this repository's memories under another name from now on: a new
+    /// one, or another project's, to share one memory with it.
+    Use { name: String },
+    /// Make memories saved under another name this project's.
+    Move {
+        /// Their ids.
+        #[arg(required_unless_present = "from")]
+        ids: Vec<i64>,
+        /// All those shown here that were saved under this name.
+        #[arg(long, value_name = "NAME", conflicts_with = "ids")]
+        from: Option<String>,
     },
 }
 
@@ -533,28 +557,29 @@ fn models_in_background(cli: Cli, engine: Arc<std::sync::Mutex<Engine>>, encoder
     });
 }
 
-/// The project namespace: explicit, or the name of the git repository
-/// enclosing `dir` (the current directory by default).
-fn resolve_namespace(n: &str, dir: Option<&str>) -> String {
+fn work_dir(dir: Option<&str>) -> PathBuf {
+    dir.map(native_dir).unwrap_or_else(|| std::env::current_dir().unwrap_or_default())
+}
+
+/// The project of `dir` (the current directory by default): the namespace
+/// given with `--namespace`, or the one of the git repository around it (see
+/// `project`).
+fn find_project(conn: &rusqlite::Connection, n: &str, dir: Option<&str>) -> project::Project {
     if n != "auto" {
-        return n.to_string();
+        return project::Project { ns: n.to_string(), place: None };
     }
-    let cwd = dir.map(native_dir).unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
-    cwd.ancestors()
-        .find(|d| d.join(".git").exists())
-        .and_then(|d| d.file_name())
-        .map(|f| f.to_string_lossy().to_lowercase())
-        .unwrap_or_else(|| "default".to_string())
+    project::resolve(conn, &work_dir(dir))
 }
 
 /// The git repository a project namespace's memories are saved from, for
 /// their provenance (see `stale`). None for `global` and outside a repository.
-fn here(ns: &str, dir: Option<&str>) -> Option<stale::Repo> {
-    if ns == mcp::GLOBAL {
+fn here(p: &project::Project, dir: Option<&str>) -> Option<stale::Repo> {
+    if p.ns == mcp::GLOBAL {
         return None;
     }
-    let cwd = dir.map(native_dir).unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
-    stale::Repo::detect(&cwd, ns)
+    let cwd = work_dir(dir);
+    // Without symlinks, as the project's root is written down.
+    stale::Repo::detect(&dunce::canonicalize(&cwd).unwrap_or(cwd), &p.ns)
 }
 
 /// `s` as one shell word.
@@ -609,7 +634,6 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
     std::io::Read::read_to_string(&mut std::io::stdin(), &mut stdin)?;
     // Windows PowerShell can put a byte-order mark in front of piped text.
     let input = hook::parse(stdin.trim_start_matches('\u{feff}'));
-    let ns = resolve_namespace(&cli.namespace, input.cwd.as_deref());
     // Hooks never download: without models on disk they use keywords.
     let cache = home().join("models");
     let recall = format.recalls_on_prompt();
@@ -626,7 +650,11 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
     let reranker = if rerank_ok { load_reranker_in_background(cli) } else { None };
     let embedder = if models { load_embedder(cli) } else { None };
     let mut engine = Engine::open(&db_path(cli), embedder)?.with_threshold(cli.threshold);
-    engine.code = here(&ns, input.cwd.as_deref());
+    let project = find_project(engine.conn(), &cli.namespace, input.cwd.as_deref());
+    let ns = project.ns.clone();
+    engine.code = here(&project, input.cwd.as_deref());
+    engine.view = project::View::of(engine.conn(), &project).unwrap_or_default();
+    let root = project.place.as_ref().map(|p| p.root.clone());
     // Session-scoped memories: this session's only (none without an id).
     engine.session = Some(input.session_id.clone().unwrap_or_default());
     engine.params.glossary = !cli.no_glossary;
@@ -637,18 +665,11 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
     engine.params.asked_check = !cli.no_attribute_check;
     engine.params.qualifier_check = !cli.no_qualifier_check;
     engine.params.rerank_n = cli.rerank_top.unwrap_or(20);
-    if cli.namespace == "auto"
-        && let Some(root) = team::repo_root(
-            &input
-                .cwd
-                .as_deref()
-                .map(native_dir)
-                .unwrap_or_else(|| std::env::current_dir().unwrap_or_default()),
-        )
-    {
+    if let Some(root) = &root {
         // Pick up what teammates pulled in; never fail the hook over it.
-        let _ = team::maybe_sync(&mut engine, &ns, &root);
+        let _ = team::maybe_sync(&mut engine, &ns, root);
     }
+    let in_tree = root.as_deref().map(|r| r.to_string_lossy()).unwrap_or_default();
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs() as i64)
@@ -657,7 +678,7 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
         HookEvent::SessionStart => {
             session::sweep(&home());
             if let Some(id) = &input.session_id {
-                session::touch(&home(), id, &ns, now);
+                session::touch(&home(), id, &ns, &in_tree, now);
                 // What the prompt hook showed may be gone from the context.
                 session::forget_shown(&home(), id, now);
             }
@@ -666,6 +687,10 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
                 let _ = stack::refresh(&mut engine, &ns, &root, false);
             }
             let mut out = hook::session_start(&mut engine, &ns)?;
+            if let Some(n) = project::take_news(engine.conn(), &project).unwrap_or_default() {
+                out.push_str(if out.is_empty() { "" } else { "\n" });
+                out.push_str(&hook::news(&n));
+            }
             if input.source.as_deref() == Some("compact") {
                 out.push_str(if out.is_empty() { "" } else { "\n" });
                 out.push_str(session::AFTER_COMPACT);
@@ -688,7 +713,8 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
         HookEvent::Prompt => {
             // Most prompts match nothing: only wait for the reranker (loading
             // in the background) when the first stage says it could matter.
-            let scope = if ns == mcp::GLOBAL { vec![mcp::GLOBAL] } else { vec![ns.as_str(), mcp::GLOBAL] };
+            let scope = engine.scope(&ns);
+            let scope = hook::refs(&scope);
             let query: String = input.prompt.chars().take(hook::QUERY_CHARS).collect();
             let mut worth = false;
             if rerank_ok {
@@ -720,7 +746,7 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
             if let (Some(id), Some(mut st)) = (&input.session_id, st) {
                 session::on_prompt(&mut st, &input.prompt, now);
                 st.transcript.clone_from(&input.transcript_path);
-                (st.ns, st.seen) = (ns.clone(), now);
+                (st.ns, st.seen, st.root) = (ns.clone(), now, in_tree.to_string());
                 session::save(&home(), id, &st);
             }
             out
@@ -867,6 +893,7 @@ async fn main() -> Result<()> {
             | Cmd::Export { .. }
             | Cmd::Forget { .. }
             | Cmd::Team { .. }
+            | Cmd::Project { .. }
             | Cmd::Scan { .. }
     );
     let (embedder, reranker) = if no_search || matches!(cli.cmd, Cmd::Tidy { undo: true, .. }) {
@@ -956,16 +983,27 @@ async fn main() -> Result<()> {
     engine.params.asked_check = !cli.no_attribute_check;
     engine.params.qualifier_check = !cli.no_qualifier_check;
     engine.params.rerank_n = cli.rerank_top.unwrap_or(20);
-    let ns = resolve_namespace(&cli.namespace, None);
+    let project = find_project(engine.conn(), &cli.namespace, None);
+    let ns = project.ns.clone();
     // Imports carry memories saved elsewhere and earlier: no provenance.
     if !matches!(cli.cmd, Cmd::Import { .. }) {
-        engine.code = here(&ns, None);
+        engine.code = here(&project, None);
     }
-    let scope: Vec<&str> = if ns == mcp::GLOBAL { vec![mcp::GLOBAL] } else { vec![ns.as_str(), mcp::GLOBAL] };
+    // Commands about the whole store see all of it.
+    if !matches!(
+        cli.cmd,
+        Cmd::Import { .. }
+            | Cmd::Export { .. }
+            | Cmd::Ui { .. }
+            | Cmd::Scan { .. }
+            | Cmd::Tidy { all: true, .. }
+    ) {
+        engine.view = project::View::of(engine.conn(), &project)?;
+    }
+    let scope = engine.scope(&ns);
+    let scope = hook::refs(&scope);
     // Team sharing follows the repository the namespace was found from.
-    let repo = (cli.namespace == "auto")
-        .then(|| std::env::current_dir().ok().and_then(|d| team::repo_root(&d)))
-        .flatten();
+    let repo = project.place.as_ref().map(|p| p.root.clone());
     let team_sync = |engine: &mut Engine| {
         let Some(root) = &repo else { return };
         match team::maybe_sync(engine, &ns, root) {
@@ -985,6 +1023,7 @@ async fn main() -> Result<()> {
         Cmd::Serve { ref http, ref token } => {
             let (http, token) = (*http, token.clone());
             let hippo = mcp::Hippo::new(engine, ns)
+                .with_project(Some(project.clone()).filter(|p| p.place.is_some()))
                 .with_repo(repo.clone())
                 .with_home(home())
                 .with_llm(llm_cfg.map(Arc::new));
@@ -1015,6 +1054,9 @@ async fn main() -> Result<()> {
             };
             // The shell has no agent session: "session" is refused.
             let expiry = engine::Expiry::parse(expires.as_deref().unwrap_or(""), None, engine.clock())?;
+            if let Some(id) = replaces {
+                engine.adopt(target, &[id])?;
+            }
             let (o, said) = if playbook::handles(&engine, target, &text, key.as_deref(), replaces)? {
                 let s =
                     playbook::save(&mut engine, target, &text, key.as_deref(), &[], replaces, &expiry, None)?;
@@ -1119,7 +1161,7 @@ async fn main() -> Result<()> {
             team_sync(&mut engine);
         }
         Cmd::List { limit } => {
-            let mems = engine.list(&ns, limit, None)?;
+            let mems = engine.list_project(&ns, limit, None)?;
             let notes = mcp::notes(&engine, &mems.iter().collect::<Vec<_>>());
             for m in &mems {
                 println!(
@@ -1186,6 +1228,9 @@ async fn main() -> Result<()> {
                 println!("{}{name}: {repo} {state}", mark(ok || cli.no_model));
             }
             println!("{}project here: \"{ns}\" (recall also searches \"{}\")", mark(true), mcp::GLOBAL);
+            if let Some(n) = project::news(engine.conn(), &project)? {
+                println!("--  {n} (see hippo project)");
+            }
             let outdated = stale::scan(engine.conn(), &scope, engine.code.as_ref())?;
             if !outdated.is_empty() {
                 let noun = if outdated.len() == 1 { "memory names" } else { "memories name" };
@@ -1312,6 +1357,7 @@ async fn main() -> Result<()> {
             )?;
             run_team(&mut engine, &ns, &root, cmd)?;
         }
+        Cmd::Project { cmd } => run_project(&mut engine, &project, cmd)?,
         Cmd::ScaleBench { queries } => bench::scale(&mut engine, &scope, &queries)?,
         Cmd::Stats => {
             let configured = |repo: &str, off: bool| if off { "off".to_string() } else { repo.to_string() };
@@ -1372,6 +1418,66 @@ async fn main() -> Result<()> {
         | Cmd::PlaybookEval { .. }
         | Cmd::StackEval { .. } => {
             unreachable!("handled above")
+        }
+    }
+    Ok(())
+}
+
+fn run_project(engine: &mut Engine, p: &project::Project, cmd: Option<ProjectCmd>) -> Result<()> {
+    let ns = p.ns.as_str();
+    match cmd {
+        None => {
+            print!("{}", project::describe(engine.conn(), p)?);
+            let old: Vec<String> = engine.own_names(ns).split_off(1);
+            for name in old {
+                let mems = engine.list(&name, usize::MAX, None)?;
+                if !mems.is_empty() {
+                    println!("\nsaved earlier under \"{name}\", shown here too:");
+                }
+                for m in &mems {
+                    println!(
+                        "  {}",
+                        if playbook::is_memory(m) { playbook::pointer(m) } else { mcp::line(m) }
+                    );
+                }
+            }
+            let gone = project::elsewhere(engine.conn(), ns)?;
+            if !gone.is_empty() {
+                println!("\nunder \"{ns}\", but saved from another repository and shown only there:");
+            }
+            for (id, text, whose) in gone {
+                println!("  #{id} [{whose}] {}", secrets::redact(&mcp::brief_text(&text)).0);
+            }
+        }
+        Some(ProjectCmd::Use { name }) => {
+            let place = p.place.as_ref().context("not inside a git repository (or --namespace was given)")?;
+            let name = name.trim().to_lowercase();
+            if name.is_empty() || name == "auto" || name == mcp::GLOBAL || name == project::DEFAULT {
+                anyhow::bail!("\"{name}\" can't be a project's name");
+            }
+            project::use_name(engine.conn(), place, &name)?;
+            println!("this repository's memories are now kept under \"{name}\"");
+            let left = engine.stats()?.into_iter().find(|(n, live, _)| n == ns && n != &name && *live > 0);
+            if let Some((_, n, _)) = left {
+                println!(
+                    "{n} memories stay under \"{ns}\"; to bring them along: hippo project move --from {ns}"
+                );
+            }
+            println!("restart agents that are running here, so that their hippo sees it");
+        }
+        Some(ProjectCmd::Move { ids, from }) => {
+            let ids = match from {
+                Some(f) => engine.list(&f, usize::MAX, None)?.iter().map(|m| m.id).collect(),
+                None => ids,
+            };
+            let mut n = 0;
+            for id in ids {
+                match project::movable(engine.conn(), id, ns)? {
+                    None => n += engine.move_to(&[id], ns)?,
+                    Some(why) => println!("not moved: #{id} {why}"),
+                }
+            }
+            println!("moved {n} {} to \"{ns}\"", if n == 1 { "memory" } else { "memories" });
         }
     }
     Ok(())
@@ -1480,13 +1586,9 @@ mod tests {
     }
 
     #[test]
-    fn namespace_from_a_worktree_git_file() {
-        let dir = std::env::temp_dir().join(format!("hippo-ns-test-{}", std::process::id()));
-        let sub = dir.join("Shop-Repo").join("src");
-        std::fs::create_dir_all(&sub).unwrap();
-        std::fs::write(dir.join("Shop-Repo").join(".git"), "gitdir: /elsewhere/.git/worktrees/x\n").unwrap();
-        assert_eq!(resolve_namespace("auto", sub.to_str()), "shop-repo");
-        assert_eq!(resolve_namespace("blog", sub.to_str()), "blog");
-        std::fs::remove_dir_all(&dir).unwrap();
+    fn a_given_namespace_is_taken_as_it_is() {
+        let e = Engine::in_memory(None).unwrap();
+        let p = find_project(e.conn(), "blog", None);
+        assert_eq!((p.ns.as_str(), p.place), ("blog", None));
     }
 }

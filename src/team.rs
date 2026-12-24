@@ -421,11 +421,6 @@ pub fn render(entries: &BTreeMap<String, Entry>) -> String {
     s
 }
 
-/// The repository enclosing `dir`, as `resolve_namespace` finds it.
-pub fn repo_root(dir: &Path) -> Option<PathBuf> {
-    dir.ancestors().find(|d| d.join(".git").exists()).map(Path::to_path_buf)
-}
-
 pub fn file_in(root: &Path) -> PathBuf {
     root.join(DIR).join(FILE)
 }
@@ -751,7 +746,11 @@ fn export(
                     entries.insert(t.sid.clone(), Entry::tombstone(&t.sid));
                     report.ended += 1;
                 }
-                unmap(engine, ns, &t.sid)?;
+                // Known from now on as forgotten: another worktree or branch
+                // still has the line, and must not bring it back.
+                if t.state == PENDING {
+                    unmap(engine, ns, &t.sid)?;
+                }
                 continue;
             };
             if mns != ns {
@@ -888,7 +887,6 @@ fn import(
         }
         if e.deleted {
             engine.forget(t.mid)?;
-            unmap(engine, ns, &e.id)?;
             report.removed += 1;
             continue;
         }

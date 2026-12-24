@@ -115,8 +115,14 @@ impl Format {
 /// the user's own memories so a busy project cannot push them out.
 pub fn session_start(engine: &mut Engine, ns: &str) -> Result<String> {
     let mut pools: Vec<Vec<Memory>> = Vec::new();
-    for n in scope(ns) {
-        let mut pool = engine.keyed_and_recent(n, BRIEF_POOL)?;
+    // The project under every name it had, then the user.
+    let own = engine.own_names(ns);
+    let user = if ns == GLOBAL { vec![] } else { vec![GLOBAL.to_string()] };
+    for names in [own, user].iter().filter(|n| !n.is_empty()) {
+        let mut pool = Vec::new();
+        for n in names {
+            pool.extend(engine.keyed_and_recent(n, BRIEF_POOL)?);
+        }
         // Facts from the manifests are one Stack line, not notes.
         pool.retain(|m| !stack::is_fact(m.key.as_deref()) && !playbook::is_memory(m));
         pools.push(pool);
@@ -174,7 +180,7 @@ const PLAYBOOK_NAMES: usize = 350;
 fn playbook_line(engine: &Engine, ns: &str) -> Result<Option<String>> {
     let mut names = String::new();
     let mut more = 0;
-    for n in scope(ns) {
+    for n in &engine.scope(ns) {
         for m in engine.live_playbooks(n)?.iter().filter(|m| inject::flag(&m.text).is_none()) {
             let name = playbook::name(&m.text);
             if names.len() + name.len() + 2 > PLAYBOOK_NAMES {
@@ -200,7 +206,7 @@ pub fn playbook(engine: &mut Engine, ns: &str, prompt: &str, shown: &mut Vec<i64
     if p.is_empty() || p.starts_with('/') || p.starts_with('!') || p.split_whitespace().count() < 2 {
         return Ok(String::new());
     }
-    let hits = engine.playbooks(&scope(ns), &playbook_queries(p))?;
+    let hits = engine.playbooks(&refs(&engine.scope(ns)), &playbook_queries(p))?;
     // One that may well be another procedure is left to `recall`: on the dev
     // set, naming those here added 3 right ones and 18 wrong ones.
     let Some(m) = hits.into_iter().next().filter(|h| h.sure).map(|h| h.memory) else {
@@ -373,10 +379,10 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
         let hits = if many {
             // The whole prompt asks for several memories: the wide reply, best
             // matches first when they do not all fit, in recall's order.
-            let hits = engine.recall_many(&scope(ns), &query, MANY_K)?;
+            let hits = engine.recall_many(&refs(&engine.scope(ns)), &query, MANY_K)?;
             crate::mcp::pack(hits, MANY_CHARS / 4, &Default::default())
         } else {
-            let mut hits = engine.recall(&scope(ns), &query, RECALL_MAX)?;
+            let mut hits = engine.recall(&refs(&engine.scope(ns)), &query, RECALL_MAX)?;
             add_clause_hits(engine, ns, p, &mut hits)?;
             hits
         };
@@ -444,7 +450,7 @@ fn add_clause_hits(engine: &mut Engine, ns: &str, prompt: &str, hits: &mut Vec<H
     // that step, such as which package manager installs: "add a test"
     // matches every note about tests, and facts need the whole prompt.
     let standing = |m: &Memory| brief::standing(&m.text) >= 2.0;
-    for h in engine.recall_clauses(&scope(ns), &qs, CLAUSE_RERANK, standing)? {
+    for h in engine.recall_clauses(&refs(&engine.scope(ns)), &qs, CLAUSE_RERANK, standing)? {
         if hits.len() >= RECALL_MAX {
             break;
         }
@@ -557,7 +563,7 @@ pub fn stop(engine: &mut Engine, ns: &str, home: &Path, input: &Input, now: i64)
     let taught = routine::taught(&turns);
     let mut books = Vec::new();
     if !turns.is_empty() {
-        for n in scope(ns) {
+        for n in &engine.scope(ns) {
             books.extend(engine.live_playbooks(n)?);
         }
     }
@@ -590,7 +596,7 @@ pub fn stop(engine: &mut Engine, ns: &str, home: &Path, input: &Input, now: i64)
     }
     // Memories the agent saved itself (capture's are tagged auto).
     let mut saved: Vec<i64> = Vec::new();
-    for n in scope(ns) {
+    for n in &engine.scope(ns) {
         saved.extend(
             engine
                 .list(n, 20, None)?
@@ -616,8 +622,14 @@ pub fn stop(engine: &mut Engine, ns: &str, home: &Path, input: &Input, now: i64)
     Ok(reason.map_or(none, |r| json!({"decision": "block", "reason": r}).to_string()))
 }
 
-fn scope(ns: &str) -> Vec<&str> {
-    if ns == GLOBAL { vec![GLOBAL] } else { vec![ns, GLOBAL] }
+pub fn refs(names: &[String]) -> Vec<&str> {
+    names.iter().map(String::as_str).collect()
+}
+
+/// What the brief says when memories moved apart or together (see
+/// `project::news`): the agent has the user's ear, hippo has not.
+pub fn news(text: &str) -> String {
+    format!("<hippo-memory>\nTell the user once, in a sentence: hippo: {text}.\n</hippo-memory>\n")
 }
 
 #[cfg(test)]

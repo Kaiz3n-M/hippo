@@ -9,7 +9,7 @@ flag. Flags win over variables.
 |---|---|---|
 | `HIPPO_DB` / `--db` | `~/.hippo/memory.db` | the SQLite file that holds every memory |
 | `HIPPO_HOME` | `~/.hippo` | where models are downloaded, and where the default database lives |
-| `HIPPO_NAMESPACE` / `-n` | `auto` | project namespace. `auto` uses the name of the enclosing git repository, or `default` outside one. Recall also searches `global` |
+| `HIPPO_NAMESPACE` / `-n` | `auto` | project namespace. `auto` is the enclosing git repository ([which one](how-it-works.md#which-project-a-folder-is)), or `default` outside one. Recall also searches `global` |
 | `HIPPO_MODEL` / `--model` | `minishlab/potion-base-8M` | Model2Vec embedding model: a Hugging Face repo id or a local folder |
 | `HIPPO_RERANKER` / `--reranker` | `cross-encoder/ms-marco-MiniLM-L6-v2` | BERT cross-encoder: a Hugging Face repo id or a local folder |
 | `HIPPO_NO_RERANK=1` / `--no-rerank` | off | skip the reranker: recall in well under a millisecond instead of tens of milliseconds, fewer answers and weaker abstention (see [benchmarks](benchmarks.md#results-on-our-dataset)) |

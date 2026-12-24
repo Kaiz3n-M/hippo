@@ -4,14 +4,14 @@
 use crate::engine::{Engine, Expiry, Hit, Memory, lock, source};
 use crate::stale;
 use crate::text::approx_tokens;
-use crate::{inject, playbook, secrets};
+use crate::{inject, playbook, project, secrets};
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::*;
 use rmcp::{ErrorData as McpError, ServerHandler, schemars, tool, tool_handler, tool_router};
 use serde::Deserialize;
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 /// Namespace for facts about the user that hold in every project.
 pub const GLOBAL: &str = "global";
@@ -20,6 +20,8 @@ pub const GLOBAL: &str = "global";
 pub struct Hippo {
     engine: Arc<Mutex<Engine>>,
     namespace: String,
+    /// The folder it was found from (see `project`): None for `--namespace`.
+    project: Option<project::Project>,
     /// The repository of `namespace`, for team sharing (`team.rs`).
     repo: Option<std::path::PathBuf>,
     /// hippo's home, where hooks note the sessions they see (`session::active`).
@@ -165,6 +167,10 @@ pub fn notes(e: &Engine, mems: &[&Memory]) -> HashMap<i64, String> {
     let mut out = stale::notes(e.conn(), &ids, e.code.as_ref());
     for (id, x) in e.expiries(&ids).unwrap_or_default() {
         let n = expiry_note(&x);
+        out.entry(id).and_modify(|s| *s = format!("{n}; {s}")).or_insert(n);
+    }
+    for (id, name) in e.view.as_ref().map(|v| v.doubts(e.conn(), &ids)).unwrap_or_default() {
+        let n = format!("maybe about another \"{name}\"");
         out.entry(id).and_modify(|s| *s = format!("{n}; {s}")).or_insert(n);
     }
     out
@@ -571,12 +577,19 @@ impl Hippo {
         Self {
             engine: Arc::new(Mutex::new(engine)),
             namespace,
+            project: None,
             repo: None,
             home: None,
             session: Arc::new(Mutex::new(None)),
             llm: None,
             tool_router: Self::tool_router(),
         }
+    }
+
+    /// The project whose names agents may use for it (`project::named`).
+    pub fn with_project(mut self, p: Option<project::Project>) -> Self {
+        self.project = p;
+        self
     }
 
     /// Where hooks note their sessions, to share session-scoped memories with them.
@@ -597,7 +610,10 @@ impl Hippo {
         let id = self
             .home
             .as_deref()
-            .and_then(|h| crate::session::active(h, &self.namespace, e.clock()))
+            .and_then(|h| {
+                let root = e.code.as_ref().map(|c| c.root.to_string_lossy()).unwrap_or_default();
+                crate::session::active(h, &self.namespace, &root, e.clock())
+            })
             .unwrap_or_else(|| format!("mcp-{}-{}", std::process::id(), e.clock()));
         if pin || !id.starts_with("mcp-") {
             *pinned = Some(id.clone());
@@ -660,40 +676,105 @@ impl Hippo {
         self.engine.clone()
     }
 
-    fn ns(&self, n: Option<String>) -> String {
-        n.and_then(|n| self.other(&n)).unwrap_or_else(|| self.namespace.clone())
+    fn ns(&self, e: &Engine, n: Option<String>) -> String {
+        match n.filter(|s| !s.trim().is_empty()) {
+            Some(n) => self.named(e, &n).0,
+            None => self.namespace.clone(),
+        }
     }
 
-    /// The namespace `n` names, unless it is this project's own or none:
-    /// agents write names with spaces around them or capitals of their own.
-    fn other(&self, n: &str) -> Option<String> {
-        let n = n.trim();
-        let same = |a: &str| n.to_lowercase() == a.to_lowercase();
-        match n.is_empty() || same(&self.namespace) {
-            true => None,
-            false if same(GLOBAL) => Some(GLOBAL.to_string()),
-            false => Some(n.to_string()),
+    /// The namespace an agent means by `n`, and, when that is this project
+    /// though another has the name `n`, the other's longer name.
+    fn named(&self, e: &Engine, n: &str) -> (String, Option<String>) {
+        match self.project.as_ref().map(|p| project::named(e.conn(), p, n.trim())) {
+            Some(project::Named::Here(other)) => (self.namespace.clone(), other),
+            Some(project::Named::Other(o)) => (o, None),
+            None => (n.to_string(), None),
         }
     }
 
     /// What `recall` searches. Agents often name the project they are in, or
     /// guess a name: that one is searched as usual, the user's own memories
     /// too, and a name that holds nothing is not taken for an empty memory.
-    /// The second value is such a name.
+    /// The second value is what to say about such a name.
     fn search_scope(&self, e: &Engine, n: Option<String>) -> anyhow::Result<(Vec<String>, Option<String>)> {
-        let Some(n) = n.and_then(|n| self.other(&n)) else { return Ok((self.usual_scope(), None)) };
+        let given = n.map(|s| s.trim().to_string()).filter(|s| !s.is_empty() && *s != self.namespace);
+        let Some(given) = given else { return Ok((e.scope(&self.namespace), None)) };
+        let (n, other) = self.named(e, &given);
+        if n == self.namespace {
+            let said = other.map(|o| {
+                format!("({given:?} is taken for this project, {n:?}; the other one of that name is {o:?})")
+            });
+            return Ok((e.scope(&n), said));
+        }
         Ok(match n == GLOBAL || e.holds(&n)? {
             true => (vec![n], None),
-            false => (self.usual_scope(), Some(n)),
+            false => {
+                let said =
+                    format!("(nothing is stored under {n:?}; searched this project and the user's memories)");
+                (e.scope(&self.namespace), Some(said))
+            }
         })
     }
 
-    /// This project plus global.
-    fn usual_scope(&self) -> Vec<String> {
-        match self.namespace == GLOBAL {
-            true => vec![GLOBAL.to_string()],
-            false => vec![self.namespace.clone(), GLOBAL.to_string()],
+    /// The reply of `recall` from the namespaces `scope`, by the model of
+    /// model mode if there is one.
+    fn recall_in<'a>(
+        &'a self,
+        mut e: MutexGuard<'a, Engine>,
+        mut a: RecallArgs,
+        scope: &[String],
+    ) -> Result<String, McpError> {
+        if let Some(cfg) = self.llm.as_ref().filter(|c| c.picks()) {
+            let nss: Vec<&str> = scope.iter().map(String::as_str).collect();
+            if let Some(p) = self.before_recall(&mut e, &mut a, &nss)? {
+                return Ok(p);
+            }
+            // On any failure, the CPU reply below.
+            if let Some(r) = crate::model::recall::serve(&self.engine, e, cfg, &nss, &a.query, a.k, a.budget)
+            {
+                let mut e = lock(&self.engine);
+                return with_playbooks(&mut e, &nss, &a.query, r, a.budget).map_err(err);
+            }
+            e = lock(&self.engine);
         }
+        self.recall_here(&mut e, &mut a, scope)
+    }
+
+    /// What comes before the search; a playbook asked for by its id is the
+    /// whole reply.
+    fn before_recall(
+        &self,
+        e: &mut Engine,
+        a: &mut RecallArgs,
+        nss: &[&str],
+    ) -> Result<Option<String>, McpError> {
+        if nss.contains(&self.namespace.as_str()) {
+            self.team_sync(e, &self.namespace);
+        }
+        // A pasted log is not a question, and a million characters of one take
+        // seconds.
+        a.query = clip(std::mem::take(&mut a.query));
+        e.also = a.also.iter().flatten().take(4).cloned().map(clip).collect();
+        e.session = Some(self.session_id(e, false));
+        playbook_by_id(e, nss, &a.query).map_err(err)
+    }
+
+    fn recall_here(&self, e: &mut Engine, a: &mut RecallArgs, scope: &[String]) -> Result<String, McpError> {
+        let nss: Vec<&str> = scope.iter().map(String::as_str).collect();
+        if let Some(p) = self.before_recall(e, a, &nss)? {
+            return Ok(p);
+        }
+        let r = reply(e, &nss, &a.query, a.k, a.budget).map_err(err)?;
+        // Not for an empty store: there "no memory" is the truth.
+        let empty = |ns: &&str| e.holds(ns).map(|h| !h);
+        if !e.words_only
+            || nss.iter().map(empty).collect::<anyhow::Result<Vec<_>>>().map_err(err)?.iter().all(|x| *x)
+        {
+            return Ok(r);
+        }
+        let r = if r == "no memory" { "nothing found by words" } else { r.as_str() };
+        Ok(format!("{r}\n{WORDS_ONLY}"))
     }
 
     #[tool(description = "Save a durable fact for later sessions, without being asked, as soon as you \
@@ -743,12 +824,12 @@ impl Hippo {
         if let Some(why) = too_long(&a.text) {
             return Err(McpError::invalid_params(why, None));
         }
+        let mut e = lock(&self.engine);
         let ns = match (a.namespace, a.scope.as_deref()) {
-            (Some(n), _) if !n.trim().is_empty() => self.ns(Some(n)),
+            (Some(n), _) if !n.trim().is_empty() => self.ns(&e, Some(n)),
             (_, Some("global")) => GLOBAL.to_string(),
             _ => self.namespace.clone(),
         };
-        let mut e = lock(&self.engine);
         self.team_sync(&mut e, &ns);
         let session = a.expires.as_deref().is_some_and(|x| x.trim().eq_ignore_ascii_case("session"));
         let id = self.session_id(&e, session);
@@ -756,6 +837,9 @@ impl Hippo {
         let expiry = Expiry::parse(a.expires.as_deref().unwrap_or(""), Some(&id), e.clock())
             .map_err(|x| McpError::invalid_params(x.to_string(), None))?;
         let bad = |x: anyhow::Error| McpError::invalid_params(x.to_string(), None);
+        if let Some(id) = a.replaces {
+            e.adopt(&ns, &[id]).map_err(err)?;
+        }
         let (key, tags) = (a.key.as_deref(), a.tags.unwrap_or_default());
         // A name nothing was saved under yet is as likely a guess.
         let guess = ns != self.namespace && ns != GLOBAL && !e.holds(&ns).map_err(err)?;
@@ -862,57 +946,49 @@ impl Hippo {
 
     fn recall_now(&self, mut a: RecallArgs) -> Result<CallToolResult, McpError> {
         let mut e = lock(&self.engine);
-        let (scope, nothing_in) = self.search_scope(&e, a.namespace).map_err(err)?;
-        let nss: Vec<&str> = scope.iter().map(String::as_str).collect();
-        let ok = |s: String| match &nothing_in {
-            Some(n) => ok(format!(
-                "(nothing is stored under {n:?}; searched this project and the user's memories)\n{s}"
-            )),
-            None => ok(s),
+        let (scope, aside) = self.search_scope(&e, a.namespace.clone()).map_err(err)?;
+        // Another project, asked for by name, is shown whole.
+        let r = if !scope.contains(&self.namespace) && e.set_view_aside() {
+            // Never by a model: that lets go of the engine meanwhile, and
+            // another call would find the view set aside.
+            let r = self.recall_here(&mut e, &mut a, &scope);
+            e.view_again();
+            drop(e);
+            r
+        } else {
+            self.recall_in(e, a, &scope)
         };
-        let ns = self.namespace.clone();
-        if nss.contains(&ns.as_str()) {
-            self.team_sync(&mut e, &ns);
-        }
-        // A pasted log is not a question, and a million characters of one take
-        // seconds.
-        a.query = clip(a.query);
-        e.also = a.also.unwrap_or_default().into_iter().take(4).map(clip).collect();
-        e.session = Some(self.session_id(&e, false));
-        if let Some(p) = playbook_by_id(&e, &nss, &a.query).map_err(err)? {
-            return ok(p);
-        }
-        if let Some(cfg) = self.llm.as_ref().filter(|c| c.picks()) {
-            // Model mode: on any failure, the CPU reply below.
-            if let Some(r) = crate::model::recall::serve(&self.engine, e, cfg, &nss, &a.query, a.k, a.budget)
-            {
-                let mut e = lock(&self.engine);
-                return ok(with_playbooks(&mut e, &nss, &a.query, r, a.budget).map_err(err)?);
-            }
-            e = lock(&self.engine);
-        }
-        let r = reply(&mut e, &nss, &a.query, a.k, a.budget).map_err(err)?;
-        // Not for an empty store: there "no memory" is the truth.
-        let empty = |ns: &&str| e.holds(ns).map(|h| !h);
-        if !e.words_only
-            || nss.iter().map(empty).collect::<anyhow::Result<Vec<_>>>().map_err(err)?.iter().all(|x| *x)
-        {
-            return ok(r);
-        }
-        let r = if r == "no memory" { "nothing found by words" } else { r.as_str() };
-        ok(format!("{r}\n{WORDS_ONLY}"))
+        let r = r?;
+        let e = lock(&self.engine);
+        // For agents without hooks, whose session starts say it.
+        let news = match &self.project {
+            Some(p) => project::take_news(e.conn(), p).unwrap_or_default(),
+            None => None,
+        };
+        let news = news.map(|n| format!("(tell the user once: hippo: {n})"));
+        ok([aside, Some(r), news].into_iter().flatten().collect::<Vec<_>>().join("\n"))
     }
 
     fn forget_now(&self, a: ForgetArgs) -> Result<CallToolResult, McpError> {
-        let ns = self.ns(a.namespace);
         let mut e = lock(&self.engine);
+        let ns = self.ns(&e, a.namespace);
         let reply = match (a.id, a.key) {
             (Some(id), _) => ok(if e.forget(id).map_err(err)? {
                 format!("forgot #{id}")
             } else {
                 format!("no memory #{id}")
             }),
-            (None, Some(k)) => ok(format!("forgot {} under {k}", e.forget_key(&ns, &k).map_err(err)?)),
+            (None, Some(k)) => {
+                let mut n = e.forget_key(&ns, &k).map_err(err)?;
+                if n == 0 {
+                    // Under a name this project had before.
+                    let old = e.list_project(&ns, usize::MAX, Some(&k)).map_err(err)?;
+                    for m in old.iter().filter(|m| m.key.as_ref() == Some(&k)) {
+                        n += usize::from(e.forget(m.id).map_err(err)?);
+                    }
+                }
+                ok(format!("forgot {n} under {k}"))
+            }
             (None, None) => Err(McpError::invalid_params("give id or key", None)),
         };
         // A forgotten shared memory is forgotten for the team too.
@@ -921,11 +997,16 @@ impl Hippo {
     }
 
     fn list_now(&self, a: ListArgs) -> Result<CallToolResult, McpError> {
-        let ns = self.ns(a.namespace);
         let mut e = lock(&self.engine);
+        let ns = self.ns(&e, a.namespace);
         self.team_sync(&mut e, &ns);
         e.session = Some(self.session_id(&e, false));
-        let mems = e.list(&ns, a.limit.unwrap_or(20).clamp(1, 500), a.key_prefix.as_deref()).map_err(err)?;
+        if ns != self.namespace {
+            e.set_view_aside();
+        }
+        let mems = e.list_project(&ns, a.limit.unwrap_or(20).clamp(1, 500), a.key_prefix.as_deref());
+        e.view_again();
+        let mems = mems.map_err(err)?;
         if mems.is_empty() {
             return ok("no memory".into());
         }

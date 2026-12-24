@@ -10,6 +10,7 @@ use crate::glossary;
 use crate::mcp::GLOBAL;
 use crate::playbook;
 use crate::private;
+use crate::project;
 use crate::rerank::Reranker;
 use crate::secrets;
 use crate::sentence::{self, Encode, Place, Vectors};
@@ -1172,10 +1173,19 @@ pub struct Engine {
     pub params: Params,
     /// `params` as they were before a recall that widens them for itself.
     steady: Option<Params>,
+    /// `view` while it is off (see `set_view_aside`).
+    aside: Option<crate::project::View>,
     /// The repository hippo runs in: memories saved to its namespace record
     /// where in the code they come from (see `stale`).
     pub code: Option<stale::Repo>,
+    /// What this project sees of a name that is, or was, not only its own;
+    /// None in the usual case (see `project`).
+    pub view: Option<project::View>,
+    /// `View::apart` of a view, as of (data_version, total_changes).
+    apart: std::cell::RefCell<Option<Apart>>,
 }
+
+type Apart = ((project::View, i64, u64), HashSet<i64>);
 
 /// Provenance of a memory, in the `source` column (NULL: saved before 0.5).
 pub mod source {
@@ -1373,6 +1383,23 @@ impl Engine {
         if let Some(p) = self.steady.take() {
             self.params = p;
         }
+        self.view_again();
+    }
+
+    /// For one call that shows another project whole: `view` off, until
+    /// `view_again`. Whether there was one.
+    pub fn set_view_aside(&mut self) -> bool {
+        match self.view.take() {
+            Some(v) => self.aside = Some(v),
+            None => return false,
+        }
+        true
+    }
+
+    pub fn view_again(&mut self) {
+        if let Some(v) = self.aside.take() {
+            self.view = Some(v);
+        }
     }
 
     pub fn open(path: &Path, embedder: Option<Arc<dyn Embedder>>) -> Result<Self> {
@@ -1442,7 +1469,10 @@ impl Engine {
             session: None,
             params: Params::default(),
             steady: None,
+            aside: None,
             code: None,
+            view: None,
+            apart: Default::default(),
         })
     }
 
@@ -3133,7 +3163,7 @@ impl Engine {
                  WHERE namespace = ?1 AND superseded_by IS NULL
                    AND (?2 IS NULL OR substr(key, 1, length(?2)) = ?2) AND {}
                  ORDER BY id DESC LIMIT ?3",
-                visible(4, 5)
+                self.visible(4, 5)?
             ),
             params![ns, key_prefix, i64::try_from(limit).unwrap_or(-1), self.clock(), self.session],
         )
@@ -3148,7 +3178,7 @@ impl Engine {
                 "SELECT id, text, key, tags, created_at FROM memories INDEXED BY memories_key
                  WHERE namespace = ?1 AND key IS NOT NULL AND superseded_by IS NULL AND {}
                  ORDER BY id DESC",
-                visible(2, 3)
+                self.visible(2, 3)?
             ),
             params![ns, self.clock(), self.session],
         )?;
@@ -3157,7 +3187,7 @@ impl Engine {
                 "SELECT id, text, key, tags, created_at FROM memories
                  WHERE namespace = ?1 AND superseded_by IS NULL AND key IS NULL AND {}
                  ORDER BY id DESC LIMIT ?2",
-                visible(3, 4)
+                self.visible(3, 4)?
             ),
             params![ns, i64::try_from(recent).unwrap_or(-1), self.clock(), self.session],
         )?);
@@ -3267,7 +3297,7 @@ impl Engine {
                  WHERE namespace = (SELECT namespace FROM memories WHERE id = ?1) AND id > ?1
                    AND superseded_by IS NULL AND NOT {} AND {} ORDER BY id DESC LIMIT ?4",
                 playbook::SQL,
-                visible(2, 3)
+                self.visible(2, 3)?
             ),
             params![id, self.clock(), self.session, limit as i64],
         )
@@ -3281,10 +3311,22 @@ impl Engine {
                  WHERE namespace = ?1 AND key >= 'playbook.' AND key < 'playbook/' AND superseded_by IS NULL
                    AND {} AND {} ORDER BY id DESC",
                 playbook::SQL,
-                visible(2, 3)
+                self.visible(2, 3)?
             ),
             params![ns, self.clock(), self.session],
         )
+    }
+
+    /// `visible`, and without what is another project's (`apart`).
+    fn visible(&self, t: u8, s: u8) -> Result<String> {
+        let sql = visible(t, s);
+        let apart = self.apart()?;
+        if apart.is_empty() {
+            return Ok(sql);
+        }
+        let mut ids: Vec<String> = apart.iter().map(i64::to_string).collect();
+        ids.sort_unstable();
+        Ok(format!("{sql} AND id NOT IN ({})", ids.join(",")))
     }
 
     /// The time expiry is judged at: the test clock, if set.
@@ -3300,10 +3342,115 @@ impl Engine {
              WHERE expires_at IS NOT NULL AND superseded_by IS NULL
                AND (expires_at <= ?1 OR (session IS NOT NULL AND ?2 IS NOT NULL AND session IS NOT ?2))",
         )?;
-        let v = s
+        let mut v: HashSet<i64> = s
             .query_map(params![self.clock(), self.session], |r| r.get(0))?
             .collect::<rusqlite::Result<_>>()?;
+        if self.view.is_some() {
+            v.extend(self.apart()?);
+        }
         Ok(v)
+    }
+
+    /// Live memories another project saved under a name this one uses or
+    /// used (see `project::View`).
+    fn apart(&self) -> Result<HashSet<i64>> {
+        let Some(view) = &self.view else { return Ok(HashSet::new()) };
+        let version = self.conn.query_row("PRAGMA data_version", [], |r| r.get(0))?;
+        let at = (view.clone(), version, self.conn.total_changes());
+        if let Some((then, ids)) = &*self.apart.borrow()
+            && *then == at
+        {
+            return Ok(ids.clone());
+        }
+        let ids = view.apart(&self.conn)?;
+        *self.apart.borrow_mut() = Some((at, ids.clone()));
+        Ok(ids)
+    }
+
+    /// The namespaces that are project `ns`: its own, and the names it had
+    /// before, which are only read.
+    pub fn own_names(&self, ns: &str) -> Vec<String> {
+        let before = self.view.as_ref().filter(|v| v.ns == ns).map_or(&[][..], |v| &v.before);
+        std::iter::once(ns).chain(before.iter().map(String::as_str)).map(str::to_string).collect()
+    }
+
+    /// Where project `ns` looks: `own_names`, and the user's own memories.
+    pub fn scope(&self, ns: &str) -> Vec<String> {
+        let mut v = self.own_names(ns);
+        if ns != GLOBAL {
+            v.push(GLOBAL.to_string());
+        }
+        v
+    }
+
+    /// `list` for a whole project (`own_names`).
+    pub fn list_project(&mut self, ns: &str, limit: usize, key_prefix: Option<&str>) -> Result<Vec<Memory>> {
+        let mut out = Vec::new();
+        for n in self.own_names(ns) {
+            out.extend(self.list(&n, limit, key_prefix)?);
+        }
+        out.sort_by_key(|m| std::cmp::Reverse(m.id));
+        out.truncate(limit);
+        Ok(out)
+    }
+
+    /// Make `ids`, saved under a name project `ns` had before, its own:
+    /// what is replaced or changed from here is about this project. Others
+    /// are left alone.
+    pub fn adopt(&mut self, ns: &str, ids: &[i64]) -> Result<usize> {
+        let before = self.own_names(ns).split_off(1);
+        if before.is_empty() {
+            return Ok(0);
+        }
+        let hidden = self.hidden()?;
+        let mut take = Vec::new();
+        for id in ids.iter().filter(|id| !hidden.contains(id)) {
+            let at: Option<String> = self
+                .conn
+                .query_row(
+                    "SELECT namespace FROM memories WHERE id = ?1 AND superseded_by IS NULL",
+                    [id],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            if at.is_some_and(|n| before.contains(&n)) {
+                take.push(*id);
+            }
+        }
+        self.move_to(&take, ns)
+    }
+
+    /// Put memories, with the ones they replaced, under namespace `ns`.
+    pub fn move_to(&mut self, ids: &[i64], ns: &str) -> Result<usize> {
+        if ids.is_empty() {
+            return Ok(0);
+        }
+        let root = self.code.as_ref().filter(|r| r.ns == ns).map(|r| r.root.to_string_lossy().into_owned());
+        let tx = rusqlite::Transaction::new_unchecked(&self.conn, rusqlite::TransactionBehavior::Immediate)?;
+        let mut n = 0;
+        for id in ids {
+            let chain: Vec<i64> = tx
+                .prepare_cached(
+                    "WITH RECURSIVE chain(id) AS (
+                         SELECT id FROM memories WHERE id = ?1
+                         UNION SELECT m.id FROM memories m JOIN chain c ON m.superseded_by = c.id)
+                     SELECT id FROM chain",
+                )?
+                .query_map([id], |r| r.get(0))?
+                .collect::<rusqlite::Result<_>>()?;
+            for c in &chain {
+                tx.execute("UPDATE memories SET namespace = ?1 WHERE id = ?2", params![ns, c])?;
+                // Where it was saved would still say whose it was.
+                match &root {
+                    Some(r) => tx.execute("UPDATE memory_code SET root = ?1 WHERE id = ?2", params![r, c])?,
+                    None => tx.execute("DELETE FROM memory_code WHERE id = ?1", [c])?,
+                };
+            }
+            n += usize::from(!chain.is_empty());
+        }
+        tx.commit()?;
+        self.indexes.clear();
+        Ok(n)
     }
 
     /// Every live memory that expires, expired or not.
@@ -3530,7 +3677,9 @@ impl Engine {
         }
         // Expiring memories go on their own (`expired`); merging one with a
         // permanent memory could leave either in the other's place.
-        let expiring = self.expiring_ids()?;
+        let mut expiring = self.expiring_ids()?;
+        // Nor is another project's memory merged into this one's.
+        expiring.extend(self.apart()?);
         let mut items: Vec<tidy::Item> = Vec::new();
         let mut mems: Vec<&Memory> = Vec::new();
         for ns in &load {

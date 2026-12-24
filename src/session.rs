@@ -60,6 +60,9 @@ pub struct State {
     pub ns: String,
     #[serde(default)]
     pub seen: i64,
+    /// The work tree it runs in: two worktrees of a project are two sessions.
+    #[serde(default)]
+    pub root: String,
     /// Playbooks the prompt hook has put in the agent's context whole; from
     /// then on a pointer is enough.
     #[serde(default)]
@@ -114,7 +117,7 @@ const ACTIVE_SECS: i64 = 30 * 60;
 /// agent most likely serves (MCP gets no session id). None when several
 /// run there at once, so a session-scoped memory is never put in the wrong
 /// session; the server then uses a session of its own.
-pub fn active(home: &Path, ns: &str, now: i64) -> Option<String> {
+pub fn active(home: &Path, ns: &str, root: &str, now: i64) -> Option<String> {
     let recent = std::time::Duration::from_secs(ACTIVE_SECS as u64);
     let mut found: Option<String> = None;
     for e in std::fs::read_dir(dir(home)).ok()?.flatten() {
@@ -132,7 +135,8 @@ pub fn active(home: &Path, ns: &str, now: i64) -> Option<String> {
         else {
             continue;
         };
-        if st.ns == ns && now - st.seen <= ACTIVE_SECS {
+        let elsewhere = !root.is_empty() && !st.root.is_empty() && st.root != root;
+        if st.ns == ns && !elsewhere && now - st.seen <= ACTIVE_SECS {
             if found.is_some() {
                 return None;
             }
@@ -142,10 +146,12 @@ pub fn active(home: &Path, ns: &str, now: i64) -> Option<String> {
     found
 }
 
-/// Note that a hook of session `id` ran in namespace `ns`.
-pub fn touch(home: &Path, id: &str, ns: &str, now: i64) {
+/// Note that a hook of session `id` ran in namespace `ns`, in work tree
+/// `root` (empty outside a repository).
+pub fn touch(home: &Path, id: &str, ns: &str, root: &str, now: i64) {
     let mut st = load(home, id, now);
     st.ns = ns.to_string();
+    st.root = root.to_string();
     st.seen = now;
     save(home, id, &st);
 }
@@ -553,15 +559,20 @@ mod tests {
     fn the_active_session_is_the_only_one_seen_lately() {
         let home = std::env::temp_dir().join(format!("hippo-active-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&home);
-        assert_eq!(active(&home, "shop", 1_000), None);
-        touch(&home, "s1", "shop", 1_000);
-        touch(&home, "old", "shop", 1_000 - ACTIVE_SECS - 1);
-        touch(&home, "b1", "blog", 1_000);
-        assert_eq!(active(&home, "shop", 1_000).as_deref(), Some("s1"));
+        assert_eq!(active(&home, "shop", "", 1_000), None);
+        touch(&home, "s1", "shop", "", 1_000);
+        touch(&home, "old", "shop", "", 1_000 - ACTIVE_SECS - 1);
+        touch(&home, "b1", "blog", "", 1_000);
+        assert_eq!(active(&home, "shop", "", 1_000).as_deref(), Some("s1"));
         // Two sessions in one project: which one is unknown, so neither.
-        touch(&home, "s2", "shop", 1_001);
-        assert_eq!(active(&home, "shop", 1_001), None);
-        assert_eq!(active(&home, "blog", 1_001).as_deref(), Some("b1"));
+        touch(&home, "s2", "shop", "", 1_001);
+        assert_eq!(active(&home, "shop", "", 1_001), None);
+        assert_eq!(active(&home, "blog", "", 1_001).as_deref(), Some("b1"));
+        // In two worktrees of it, each has its own.
+        touch(&home, "s1", "shop", "/src/shop", 1_002);
+        touch(&home, "s2", "shop", "/src/shop-fix", 1_002);
+        assert_eq!(active(&home, "shop", "/src/shop", 1_002).as_deref(), Some("s1"));
+        assert_eq!(active(&home, "shop", "/src/shop-fix", 1_002).as_deref(), Some("s2"));
         std::fs::remove_dir_all(&home).unwrap();
     }
 
