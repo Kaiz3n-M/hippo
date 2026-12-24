@@ -1698,6 +1698,11 @@ Measured in December 2026, on 0.16's code:
   answers -0.9 points (-2.9 to +1.0) on 760 questions. What counts is whether
   the memory is in the reply, hardly where
   ([eval/order](../eval/order/README.md)).
+- **Fewer needless memories.** With a third of a store needless, answers from
+  `recall` were as often right (92 of 96 both ways) and hardly longer. In live
+  sessions 15% of what was kept was needless, mostly a bug just fixed. Looking
+  up whether the project's files say it already marked more useful memories
+  than needless ones ([eval/needless](../eval/needless/README.md)).
 - **Quoting what sounded like a lasting order in the question at the end of a
   turn**, on real prompts of 15 developers: 14 of 45 lasting instructions
   stored, against 15 without it ([eval/hear](../eval/hear/README.md)).

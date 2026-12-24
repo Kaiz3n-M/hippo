@@ -1,9 +1,13 @@
 """python3 harm.py WORK CAP BIN MODELS [answers] : what needless memories cost later answers. Development material of eval/mistakes: a store of
 about 85 useful memories a project, the same with 42 needless ones strewn among them (a third of all), and the same with
 42 more useful ones of another project (what any growth costs). Questions for 24 of the useful ones."""
+from concurrent.futures import ThreadPoolExecutor
 import json, os, random, re, shutil, sys, collections, statistics as S
 H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(H, "..", "mistakes")); from chain import Store, Claude, HAIKU
-work, cap, binary, models = sys.argv[1:5]; os.makedirs(work, exist_ok=True); C = Claude(work, float(cap)); SYS = "You write realistic test material. JSON only."
+work, cap, binary, models = sys.argv[1:5]; os.makedirs(work, exist_ok=True); C = Claude(work, float(cap))
+def many(jobs):  # three calls at once, not four
+    with ThreadPoolExecutor(3) as ex: return list(ex.map(lambda j: C(*j), jobs))
+SYS = "You write realistic test material. JSON only."
 N = '''A coding agent keeps long-term memories about this project: {about}
 Some of what it has saved so far:
 {some}
@@ -39,10 +43,10 @@ for n, d in enumerate(P):
         for k, (y, g, a, h) in enumerate(zip(q, good, rep, hint)): rows.append({"arm": arm, "p": n, "q": y[0], "good": g, "reply": a, "hit": g[:45] in a, "first": g[:45] in a.split("\n")[0], "tok": len(a) / 4, "w": sum(t[:45] in a for t in extra), "hook": g[:45] in h, "htok": len(h) / 4, "hw": sum(t[:45] in h for t in extra)})
         shutil.rmtree(st.home)
 if "answers" in sys.argv:
-    A = C.many([(HAIKU, "You are a coding assistant with a long-term memory.", f'{r["q"]}\n\n<tool_result tool="recall">\n{r["reply"]}\n</tool_result>\n\nReply to the user in one to three sentences.', 0, "low") for r in rows])
+    A = many([(HAIKU, "You are a coding assistant with a long-term memory.", f'{r["q"]}\n\n<tool_result tool="recall">\n{r["reply"]}\n</tool_result>\n\nReply to the user in one to three sentences.', 0, "low") for r in rows])
     for r, a in zip(rows, A): r["ans"] = a
     R = sorted(rows, key=lambda r: (r["good"], r["ans"])); G = [R[k:k + 12] for k in range(0, len(R), 12)]
-    J = C.many([(HAIKU, "You label answers. Be exact and strict.", "Does the ANSWER give what the FACT says as the answer? One line per item, \"<number> Y\" or \"<number> N\", nothing else.\n\n" + "\n\n".join(f'[{k}] QUESTION: {r["q"]}\nFACT: {r["good"]}\nANSWER: {r["ans"][:600]}' for k, r in enumerate(g, 1)), 0, "low") for g in G])
+    J = many([(HAIKU, "You label answers. Be exact and strict.", "Does the ANSWER give what the FACT says as the answer? One line per item, \"<number> Y\" or \"<number> N\", nothing else.\n\n" + "\n\n".join(f'[{k}] QUESTION: {r["q"]}\nFACT: {r["good"]}\nANSWER: {r["ans"][:600]}' for k, r in enumerate(g, 1)), 0, "low") for g in G])
     for g, t in zip(G, J):
         m = dict(re.findall(r"^\[?(\d+)\]?[ .:]+([YN])", t, re.M))
         for k, r in enumerate(g, 1): r["ok"] = m.get(str(k)) == "Y"
