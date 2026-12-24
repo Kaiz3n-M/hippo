@@ -1107,6 +1107,9 @@ async fn main() -> Result<()> {
                 "imported {} memories ({} already known, {} lines skipped)",
                 r.saved, r.duplicates, r.skipped
             );
+            if r.older > 0 {
+                println!("left out {}: a later value is stored under the same key", r.older);
+            }
             if r.redacted > 0 {
                 println!("masked secrets in {} of them ([redacted] replaces each value)", r.redacted);
             }

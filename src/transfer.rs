@@ -49,6 +49,8 @@ pub struct Imported {
     pub skipped: usize,
     /// Saved with a secret value masked.
     pub redacted: usize,
+    /// Left out: the store has a later value under the same key.
+    pub older: usize,
 }
 
 /// One memory to store: (namespace, text, key, tags, created_at, expires_at, cues).
@@ -117,6 +119,19 @@ fn import_lines(
 const BATCH: usize = 512;
 
 fn save(engine: &mut Engine, batch: &mut Vec<Item>, r: &mut Imported) -> Result<()> {
+    // Restoring a backup must not put yesterday's value of a key in the place
+    // of today's.
+    let mut fresh = Vec::with_capacity(batch.len());
+    for it in batch.drain(..) {
+        if let (Some(k), Some(at)) = (&it.2, it.4)
+            && later(engine, &it.0, k, &it.1, at)?
+        {
+            r.older += 1;
+        } else {
+            fresh.push(it);
+        }
+    }
+    *batch = fresh;
     let news: Vec<NewMemory> = batch
         .iter()
         .map(|(ns, text, key, tags, created, expires, _)| NewMemory {
@@ -143,6 +158,14 @@ fn save(engine: &mut Engine, batch: &mut Vec<Item>, r: &mut Imported) -> Result<
     }
     batch.clear();
     Ok(())
+}
+
+/// Whether another text is stored under `key` that was saved after `at`.
+fn later(engine: &Engine, ns: &str, key: &str, text: &str, at: i64) -> Result<bool> {
+    let q =
+        "SELECT EXISTS (SELECT 1 FROM memories WHERE namespace = ?1 AND key = ?2 AND superseded_by IS NULL
+             AND created_at > ?3 AND text != ?4)";
+    Ok(engine.conn().query_row(q, rusqlite::params![ns, key, at, text], |r| r.get(0))?)
 }
 
 fn items(v: &Value, into: Option<&str>) -> Vec<Item> {
@@ -207,6 +230,23 @@ mod tests {
     use super::*;
 
     #[test]
+    fn an_old_backup_does_not_undo_a_later_value() {
+        let mut e = Engine::in_memory(None).unwrap();
+        e.remember("global", "User lives in Berlin", Some("user.city"), &[], None).unwrap();
+        let backup = r#"{"namespace":"global","text":"User lives in London","key":"user.city","created_at":1700000000}
+{"namespace":"global","text":"User was born in Leeds","key":"user.birthplace","created_at":1700000000}"#;
+        let r = import(&mut e, backup.as_bytes(), None).unwrap();
+        assert_eq!((r.saved, r.older), (1, 1));
+        let texts: Vec<String> = e.list("global", 9, None).unwrap().into_iter().map(|m| m.text).collect();
+        assert_eq!(texts, ["User was born in Leeds", "User lives in Berlin"]);
+        // A value saved after the stored one replaces it, as ever.
+        let newer =
+            r#"{"namespace":"global","text":"User lives in Rome","key":"user.city","created_at":4000000000}"#;
+        assert_eq!(import(&mut e, newer.as_bytes(), None).unwrap().saved, 1);
+        assert_eq!(e.list("global", 9, Some("user.city")).unwrap()[0].text, "User lives in Rome");
+    }
+
+    #[test]
     fn round_trips_through_export() {
         let mut a = Engine::in_memory(None).unwrap();
         a.remember("shop", "The shop deploys to Fly.io", Some("deploy.target"), &["ops".into()], None)
@@ -218,7 +258,7 @@ mod tests {
 
         let mut b = Engine::in_memory(None).unwrap();
         let r = import(&mut b, buf.as_slice(), None).unwrap();
-        assert_eq!(r, Imported { saved: 2, duplicates: 0, skipped: 0, redacted: 0 });
+        assert_eq!(r, Imported { saved: 2, ..Default::default() });
         let m = &b.list("shop", 10, None).unwrap()[0];
         assert_eq!((m.key.as_deref(), m.tags.clone()), (Some("deploy.target"), vec!["ops".to_string()]));
         assert_eq!(m.created_at, a.list("shop", 10, None).unwrap()[0].created_at);
@@ -235,7 +275,7 @@ mod tests {
 {"type":"something_else"}"#;
         let mut e = Engine::in_memory(None).unwrap();
         let r = import(&mut e, graph.as_bytes(), None).unwrap();
-        assert_eq!(r, Imported { saved: 3, duplicates: 0, skipped: 1, redacted: 0 });
+        assert_eq!(r, Imported { saved: 3, skipped: 1, ..Default::default() });
         let texts: Vec<String> = e.list("global", 10, None).unwrap().into_iter().map(|m| m.text).collect();
         assert!(texts.contains(&"John_Smith: Speaks fluent Spanish".to_string()));
         assert!(texts.contains(&"John_Smith works at Anthropic".to_string()));
