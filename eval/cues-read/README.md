@@ -76,3 +76,48 @@ If both hold, *both* must pass lead 1's points 1 to 7 as well, for what ships is
 `3669eb6c7209222bc8ad23c3e53e551c5433ce1fe1b172be60f5b3c42274f708`; old `c8581b6844c46cb40ce5e2662e7c617e31dadb64a53dd5e989a9b7ef06a1090e`, slip `0a13c3a7964738842e27b3ebeb63a2e5c110cba15a9b91b3e89c06778b7a4a02`, cue
 `ed698b46d6791d190558744a59c16317523ff64401c53e1769bd4dbb03d83e23`, both `083adc05e0fc06612935752b81c6bb7d06a9cf89e450939ee6962c54c411a220`. The script changed after the rule's commit in one thing: the first five questions of a store are asked again at
 the end, because the encoders load while a server already answers and the very first reply was another order's.
+
+## Result: both hold
+
+Run once on 24 December 2026. 1,024 questions with one memory, 126 with several, 426 that nothing stored answers; 1,698 of 1,890 notes with cues, 2.8 each. Points with 95% ranges, sign tests. 6,309 replies read; 120 of 3,152 questions had the same reply from
+all builds.
+
+| *cue* against *old* | large (1,000 more) | small |
+|---|---|---|
+| 1, 3. right memory in the reply, one memory | 976 → 994, **+1.8 (+0.9 to +2.7), +20 -2, p = 0.0001**, holds | 1017 → 1019, holds |
+| 2, 3. right answers, of 1,150 | 956 → 980, +2.1 (+0.0 to +4.2), p = 0.06, holds | 1042 → 1036, -0.5 (-2.2 to +1.2), holds |
+| 4. several memories, all in the reply, of 126 | 108 → 113, holds | 120 → 119, -0.8, holds |
+| 5. wrong, unanswerable, of 426 | 7 → 2, holds | 1 → 2, +0.2 (-0.5 to +1.2), holds |
+| 5. wrong, answerable, of 1,150 | 30 → 32, +0.2, holds | 14 → 25, **+0.96 (+0.1 to +1.8), holds by a hair** |
+| 6. notes without cues, right one in the reply, of 118 | 112 → 112, holds | 117 → 117 |
+| 7. tokens a reply | 353.0 → 352.7, holds | 272.2 → 272.4, holds |
+| 7. median `recall`, 200 calls by turns | 149.5 → 152.3 ms, holds | 125.8 → 128.3 ms, holds |
+| 8. stores without cues, other replies | 0 of 1,576, holds | 0 of 1,576, holds |
+
+7 and 9, measured with the build of both (`upgrade.py`; an M3 Pro, load 8 to 14 from other work):
+
+| memories | background after the update | database | `recall` before, meanwhile | `remember` before, after |
+|---:|---:|---:|---:|---:|
+| 1,000 | 55 s | 4.2 → 7.9 MB | 152, 162 ms | 1.1, 1.1 ms |
+| 10,000 | 522 s | 41.6 → 78.7 MB | 150, 162 ms | 2.5, 2.6 ms |
+
+A build of next-0.16 opened such a store of 1,000 afterwards and gave 40 of 40 replies as before the update. Holds.
+
+| *slip* against *old* | large | small |
+|---|---|---|
+| right memory in the reply, one memory | 976 → 978, +2 -0 | 1017 → 1018, +1 -0 |
+| several memories | 108 → 108 | 120 → 120 |
+| right answers | 956 → 959 | 1042 → 1043 |
+| wrong, answerable; unanswerable | 30 → 30; 7 → 8 | 14 → 14; 1 → 1 |
+| tokens | 353.0 → 352.8 | 272.2 → 272.0 |
+
+Lead 2 holds: no gain is shown, and no loss. *Both* passes lead 1's points too: large 995 (+1.9, p = 0.00007), right answers 984 (+2.4, +0.3 to +4.5), several 113, wrong 31 and 2; small 1019, right answers 1038 (-0.3, -2.0 to +1.4), several 119, wrong 23
+(+0.8) and 2; notes without cues 112; tokens 352.3 and 272.2; time 152.9 and 124.8 ms.
+
+**The eleven more wrong answers in the small store.** All 20 new ones were looked at afterwards; no label was changed. In 19 the right memory is in the same place of both replies. Nearly all give the right answer and add a true fact of another stored note, which the judge,
+who is shown only the start of a reply, takes for invented. So it looks like noise of the judge; that is a reading after the fact, not a result.
+
+**What cues are worth at all**, seen by the way: with 1,000 more, the right memory in 953 replies without any cues, 976 when the search and the reranker read them, 994 when the encoders do too.
+
+**Not checked:** cues of other clients and models (only Haiku's were tested, written for twenty notes at a time from their text, not out of a conversation); other readers than Haiku; labels by hand; stores above 1,000 for the gain; languages other than English; the
+database shared at the same time by an old and a new server. Notes saved by the new build with cues have no vector of the text alone, so an older hippo that opens the store makes those first, in the background, and until then orders by its reranker.

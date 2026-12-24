@@ -64,6 +64,14 @@ ASK = '\n\nReply with one JSON object, from each number to its list of strings, 
 load, dump, held = spec.load, spec.dump, spec.held
 
 
+class Three(Claude):
+    """Never more than three calls at once, the judges' too."""
+
+    def many(self, jobs):
+        with ThreadPoolExecutor(3) as ex:
+            return list(ex.map(lambda j: self(*j), jobs))
+
+
 def need(t):
     return json.loads(re.search(r"\[.*\]", t, re.S).group(0))
 
@@ -342,7 +350,7 @@ def main():
     ap.add_argument("--max-usd", type=float, default=7)
     a = ap.parse_args()
     os.makedirs(a.work, exist_ok=True)
-    c = Claude(a.work, a.max_usd)
+    c = Three(a.work, a.max_usd)
     if a.do == "write":
         return write(a, c)
     d = load(a, "worlds.json")

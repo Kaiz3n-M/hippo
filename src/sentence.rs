@@ -24,7 +24,7 @@
 //! they are how it may be asked for, in other words than its own. That vector
 //! is in a table of its own (`cue_vectors`), so that an older hippo on the
 //! same database finds its columns as it left them, and the vector of the text
-//! alone, if there is one, serves until the other is made (eval/cues).
+//! alone, if there is one, serves until the other is made (eval/cues-read).
 
 use crate::cues;
 use crate::embed::{self, Pin};

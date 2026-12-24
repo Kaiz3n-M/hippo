@@ -900,13 +900,15 @@ them with it) at no extra model call. hippo still calls none itself.
 
 **What they do.** The words of the cues are indexed after the memory's own,
 for BM25 and word alignment. The reranker reads the cues as one text, without
-the memory, and the better of that score and the memory's own counts.
+the memory, and the better of that score and the memory's own counts. The
+three sentence encoders, which order what is only close to a question, read
+text and cues together, as "text (cue; cue)", and keep one vector of both.
 
 **What they don't.** They never appear in a reply. A cue "who is Miso's
 vet?" does not mean a vet is stored: the attribute, qualifier and name
 checks read the memory's own words, and for a question that asks for an
-attribute the reranker does not read cues at all. The memory's vector,
-`tidy`, duplicates and similar-memory notes ignore them. A cue over 100
+attribute the reranker does not read cues at all. The memory's vector in the
+search index, `tidy` and duplicates ignore them. A cue over 100
 characters, with a secret, or that reads as an instruction to an agent is
 dropped, and a memory in which a secret was found (its key and tags included)
 gets none. They go with the
@@ -949,8 +951,30 @@ saves, all 40 of a bulk request and all 34 saves it made on its own in 42 runs o
 [coding scenarios](benchmarks.md#coding-agent-outcomes). Without that
 sentence it did so for 19 of 34 of the latter, and none of ten in a bulk
 request.
-Other models were not tried. The field adds about 107 tokens to the tool
-definitions, and cues about 28 to a `remember` call.
+In later recorded coding sessions Haiku gave cues with 319 of 357 saves and
+Sonnet 5.6 with 10 of 10; other models were not tried. The field adds about
+107 tokens to the tool definitions, and cues about 28 to a `remember` call.
+
+**Cues that the encoders read.** Up to 0.16 the encoders read key and text
+only, and in a store of 1,000 nearly every memory missing from a reply was
+missed by a reworded question. On new worlds, one blind run
+([eval/cues-read](../eval/cues-read/README.md)), with 1,000 unrelated memories
+beside the project's own: the right memory in 994 of 1,024 replies instead of
+976 (+1.8 points, p = 0.0001), and all the memories that a question needs in
+113 of 126 instead of 108, in replies of the same length. In a small store,
+where little is missing, nothing changes: 1,019 and 1,017 of 1,024.
+
+- A memory with cues looks slightly nearer to everything, so 0.004 (a fifth of
+  the cosines' spread) is taken off, and those without are not pushed out. A
+  store in which nothing has cues gives the same replies as before.
+- These vectors are in a table of their own, `cue_vectors`. After an update
+  the server makes them in the background (1,000 memories took 55 seconds
+  here, 10,000 nine minutes), and until then the vector of the text alone serves. An older hippo
+  can go on using the database: it does not know the table, and triggers in
+  the database delete a vector when the text or the cues change.
+- A memory saved from now on gets one vector, that of text and cues, so
+  `remember` and `recall` take as long as before. One saved before keeps both:
+  about 3.7 KB more.
 
 ## The attribute check
 
@@ -1279,8 +1303,9 @@ three letters or more that the question does not hold itself and that at most
 
 What comes past the first three matches is ordered by the encoders and these
 names, also where the reranker had taken more memories as matching: in a store
-of 1,000 it took eight or nine, which left little room. The reply keeps the
-length it had. Whether anything matches, the first three, replies longer than
+of 1,000 it took eight or nine, which left little room. Up to 0.16 they stayed
+all the same when none of them was among the encoders' 20 nearest, just when the
+two disagreed most. The reply keeps the length it had. Whether anything matches, the first three, replies longer than
 500 tokens, timelines, `k` above 10, stores without the encoders' vectors and
 the prompt hook are as before.
 
@@ -1720,6 +1745,11 @@ Measured in December 2026, on 0.16's code:
   memories the right memory was in 441 of 457 replies instead of 435 (+1.3
   points, p = 0.07; the rule asked for +2 and p < 0.05), in a tenth fewer
   tokens ([eval/reach](../eval/reach/README.md)).
+- **Cues made without a model** for memories that have none, read by the
+  encoders: the six rarest words of the text once more, or its best sentence.
+  On development questions 1,048 and 1,040 of 1,097 right memories in the
+  reply, where the text alone has 1,046 and an agent's cues 1,067
+  ([eval/cues-read](../eval/cues-read/README.md)).
 - **Keeping the user's wordings with the memory they turned out to be about**,
   over eight simulated weeks: the right memory in 96.7% of replies instead of
   94.8%, no better than just counting uses (96.8%), and no more right answers

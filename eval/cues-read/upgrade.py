@@ -28,6 +28,13 @@ def size(db):
     return n / 1e6
 
 
+def clear(db):
+    """A database and what lies beside it."""
+    shutil.rmtree(db + "-index", ignore_errors=True)
+    for f in (db, db + "-wal", db + "-shm"):
+        pathlib.Path(f).unlink(missing_ok=True)
+
+
 def main():
     ap = argparse.ArgumentParser()
     for x in ("old", "new", "home", "work", "world"):
@@ -53,23 +60,26 @@ def main():
 
     def ask(s):
         out = []
+        for c in calls[:5]:  # the encoders load while a server already answers
+            s.call("recall", query=c["query"], also=c.get("also"))
         for c in calls:
             t = time.perf_counter()
             out.append((s.call("recall", query=c["query"], also=c.get("also")), 1e3 * (time.perf_counter() - t)))
         return [x[0] for x in out], statistics.median(x[1] for x in out), max(x[1] for x in out)
 
     def save(b):
+        clear(db + ".save")
         shutil.copy(db, db + ".save")
         s = blind.Server(b, a.home, db + ".save", "p")
         s.call("recall", query="warm up")
         ms = []
         for i in range(60):
             t = time.perf_counter()
-            s.call("remember", text=f"Shelf {i} of the {i * 7} rooms holds blue folders since spring", cues=["where are the folders?", f"storage place {i}"])
+            r = s.call("remember", text=f"Shelf {i} of the {i * 7} rooms holds blue folders since spring", cues=["where are the folders?", f"storage place {i}"])
             ms.append(1e3 * (time.perf_counter() - t))
+            assert r.startswith("saved #"), r
             time.sleep(0.25)
         s.close()
-        os.remove(db + ".save")
         return statistics.median(ms)
 
     s = blind.Server(a.old, a.home, db, "p")
@@ -78,6 +88,7 @@ def main():
     s.close()
     print(f"old: recall median {med:.0f} ms, at most {most:.0f}; {size(db):.1f} MB", flush=True)
     new = db + ".new"
+    clear(new)
     shutil.copy(db, new)
     t = time.time()
     s = blind.Server(a.new, a.home, new, "p")
