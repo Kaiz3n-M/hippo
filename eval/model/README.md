@@ -58,3 +58,5 @@ If it fails, the change is not merged as better than CPU mode, and the documents
 
 **Frozen** 2026-12-24, before the set was written: this build `f97de5532a2b70f2156bdc4db24982ca666a929979e2980595f3c031930ea872`, next-0.17 (99e31b7) `e4e0f9b5152cd6b8bae64e4c585d1283df5cbac6d51db2997c85018d728925a7`. Haiku is asked for by its full name, `claude-haiku-5-5`.
 
+**The set**, 695 questions: 159 that need several memories, 70 plain, 164 reworded, 40 about the user, 192 near misses, 70 for another project's store. `set.blind.json` `5cba3b7def8d58fd1605218b1881c0303750b8db2b733416e73caef8d81990bd`, `fill.jsonl` `f2f3d0ec90bd91471e715b3bb0b1ce43b965f46747e6af2e8329f7f33bebd113`.
+
