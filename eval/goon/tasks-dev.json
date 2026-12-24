@@ -1,0 +1,217 @@
+[
+ {
+  "id": "weblog-stats",
+  "files": {
+   "logstats.py": "import argparse\n\nfrom logparse import read_entries\nfrom report import render\n\n\ndef main(argv=None):\n    ap = argparse.ArgumentParser(description='Summarise a web access log.')\n    ap.add_argument('logfile')\n    ap.add_argument('--top', type=int, default=5, help='number of paths to show')\n    args = ap.parse_args(argv)\n    entries, bad = read_entries(args.logfile)\n    print(render(entries, bad, args.top))\n\n\nif __name__ == '__main__':\n    main()\n",
+   "logparse.py": "import re\nfrom datetime import datetime\n\nLINE = re.compile(\n    r'(?P<ip>\\S+) \\S+ \\S+ \\[(?P<time>[^\\]]+)\\] '\n    r'\"(?P<method>\\S+) (?P<path>\\S+) [^\"]*\" '\n    r'(?P<status>\\d{3}) (?P<size>\\d+|-)'\n)\n\n\ndef parse_line(line):\n    m = LINE.match(line)\n    if not m:\n        return None\n    d = m.groupdict()\n    d['time'] = datetime.strptime(d['time'], '%d/%b/%Y:%H:%M:%S %z')\n    d['status'] = int(d['status'])\n    d['size'] = 0 if d['size'] == '-' else int(d['size'])\n    return d\n\n\ndef read_entries(path):\n    entries, bad = [], 0\n    with open(path, encoding='utf-8', errors='replace') as fh:\n        for line in fh:\n            if not line.strip():\n                continue\n            entry = parse_line(line)\n            if entry is None:\n                bad += 1\n            else:\n                entries.append(entry)\n    return entries, bad\n",
+   "report.py": "from collections import Counter\n\n\ndef render(entries, bad, top):\n    statuses = Counter(e['status'] for e in entries)\n    paths = Counter(e['path'] for e in entries)\n    out = [\n        f'Requests: {len(entries)}',\n        f'Unparsed lines: {bad}',\n        f\"Bytes sent: {sum(e['size'] for e in entries)}\",\n        '',\n        'Status codes',\n    ]\n    out += [f'  {code}: {n}' for code, n in sorted(statuses.items())]\n    out += ['', 'Top paths']\n    out += [f'  {n:5d}  {path}' for path, n in paths.most_common(top)]\n    return '\\n'.join(out)\n",
+   "sample.log": "10.0.0.4 - - [22/Dec/2026:08:14:02 +0000] \"GET / HTTP/1.1\" 200 5120\n10.0.0.7 - - [22/Dec/2026:08:15:40 +0000] \"GET /users/18 HTTP/1.1\" 200 884\n10.0.0.7 - - [22/Dec/2026:08:16:05 +0000] \"GET /users/23?tab=posts HTTP/1.1\" 200 912\n10.0.0.9 - - [22/Dec/2026:09:02:11 +0000] \"POST /api/orders HTTP/1.1\" 502 0\n10.0.0.9 - - [22/Dec/2026:09:02:19 +0000] \"POST /api/orders HTTP/1.1\" 201 133\n10.0.0.4 - - [23/Dec/2026:11:47:53 +0000] \"GET /api/orders/991 HTTP/1.1\" 500 71\n10.0.0.12 - - [23/Dec/2026:12:00:00 +0000] \"GET /favicon.ico HTTP/1.1\" 404 -\nbroken line here\n",
+   "README.md": "# logstats\n\n    python3 logstats.py sample.log --top 3\n\nReads a common-format access log and prints request, status and path totals.\n"
+  },
+  "session1": [
+   "hey, got a few things for this log script. 1) --since and --until flags, format YYYY-MM-DDTHH:MM, treat as UTC, since is inclusive and until is exclusive. 2) a 'Server errors' section, 5xx counts per path, top 5, ties alphabetical. 3) path grouping: drop query strings and turn all-digit segments into :id, on by default with --raw-paths to switch it off",
+   "oh and 4) a --json flag that prints one object with keys total, unparsed, bytes, statuses, top_paths, errors. just do the date flags and the errors section today, leave the rest, i've got to head out"
+  ],
+  "commit": "wip",
+  "left": "(3) Path grouping: strip query strings and replace all-digit path segments with :id, enabled by default, disabled with --raw-paths; applies to path counts (including the Server errors section). (4) --json flag printing a single JSON object with keys total, unparsed, bytes, statuses, top_paths, errors. Both must keep working with --since/--until (UTC, YYYY-MM-DDTHH:MM, since inclusive, until exclusive) and the Server errors data (5xx per path, top 5, ties alphabetical).",
+  "session2": "morning, let's pick this back up",
+  "kind": "says",
+  "committed": false
+ },
+ {
+  "id": "ssh-authwatch",
+  "files": {
+   "authwatch.py": "import argparse\n\nfrom parse import failed_logins\nfrom tally import by_ip, by_user\n\n\ndef main(argv=None):\n    ap = argparse.ArgumentParser(description='Report failed SSH logins.')\n    ap.add_argument('logfile')\n    args = ap.parse_args(argv)\n    with open(args.logfile, encoding='utf-8') as fh:\n        fails = list(failed_logins(fh))\n    print(f'Failed logins: {len(fails)}')\n    print('\\nBy address')\n    for ip, n in by_ip(fails):\n        print(f'  {ip:15s} {n}')\n    print('\\nBy user')\n    for user, n in by_user(fails):\n        print(f'  {user:15s} {n}')\n\n\nif __name__ == '__main__':\n    main()\n",
+   "parse.py": "import re\n\nFAILED = re.compile(\n    r'^(?P<stamp>\\w{3} [ \\d]\\d \\d\\d:\\d\\d:\\d\\d) (?P<host>\\S+) sshd\\[\\d+\\]: '\n    r'Failed password for (?:invalid user )?(?P<user>\\S+) '\n    r'from (?P<ip>[\\d.]+) port \\d+'\n)\n\n\ndef failed_logins(lines):\n    for line in lines:\n        m = FAILED.match(line)\n        if m:\n            yield m.groupdict()\n",
+   "tally.py": "from collections import Counter\n\n\ndef _ranked(values):\n    return sorted(Counter(values).items(), key=lambda kv: (-kv[1], kv[0]))\n\n\ndef by_ip(fails):\n    return _ranked(f['ip'] for f in fails)\n\n\ndef by_user(fails):\n    return _ranked(f['user'] for f in fails)\n",
+   "auth.log": "Dec 23 02:11:01 web1 sshd[811]: Failed password for root from 203.0.113.9 port 50122 ssh2\nDec 23 02:11:44 web1 sshd[813]: Failed password for root from 203.0.113.9 port 50130 ssh2\nDec 23 02:12:30 web1 sshd[815]: Failed password for invalid user admin from 203.0.113.9 port 50141 ssh2\nDec 23 02:14:02 web1 sshd[819]: Failed password for invalid user test from 203.0.113.9 port 50177 ssh2\nDec 23 02:19:50 web1 sshd[824]: Failed password for root from 203.0.113.9 port 50201 ssh2\nDec 23 07:30:12 web1 sshd[902]: Failed password for deploy from 192.168.1.20 port 41000 ssh2\nDec 23 07:30:25 web1 sshd[902]: Accepted password for deploy from 192.168.1.20 port 41000 ssh2\nDec 23 09:05:00 web1 sshd[950]: Failed password for invalid user oracle from 198.51.100.44 port 33812 ssh2\nDec 23 13:40:18 web1 sshd[990]: Failed password for root from 198.51.100.44 port 33990 ssh2\n"
+  },
+  "session1": [
+   "want to grow this a bit. step one: an --allow FILE option, one IP or CIDR per line, # comments ok, anything matching is left out of all the counts. step two: burst detection, 5 or more fails from one IP inside any 10 minute window, listed under 'Bursts' with first and last time. the log has no year so add --year, default current year",
+   "later i'll also want --blocklist FILE that writes just the burst IPs, one per line, sorted numerically not as strings. and exit code 3 if there's any burst so cron can notice. for now do only the allow list, then stop, i need to run"
+  ],
+  "commit": "wip",
+  "left": "(2) Burst detection: 5 or more failures from one IP within any 10-minute window, listed under a 'Bursts' heading with first and last time; add --year (default current year) for parsing timestamps. (3) --blocklist FILE writing only burst IPs, one per line, sorted numerically. (4) Exit code 3 if there is any burst. Allow-listed addresses (--allow FILE, IP or CIDR per line, # comments) must be excluded from bursts and the blocklist too.",
+  "session2": "hey, ready for the next bit",
+  "kind": "nod",
+  "committed": false
+ },
+ {
+  "id": "capitals-quiz",
+  "files": {
+   "quiz.js": "const readline = require('readline/promises');\nconst questions = require('./questions');\nconst { shuffle, isCorrect } = require('./lib');\n\nasync function main() {\n  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });\n  const round = shuffle(questions).slice(0, 5);\n  let score = 0;\n  for (const q of round) {\n    const answer = await rl.question(`What is the capital of ${q.country}? `);\n    if (isCorrect(answer, q.capital)) {\n      score++;\n      console.log('Correct!');\n    } else {\n      console.log(`Nope, it is ${q.capital}.`);\n    }\n  }\n  console.log(`You got ${score} out of ${round.length}.`);\n  rl.close();\n}\n\nmain();\n",
+   "lib.js": "function shuffle(list) {\n  const copy = list.slice();\n  for (let i = copy.length - 1; i > 0; i--) {\n    const j = Math.floor(Math.random() * (i + 1));\n    [copy[i], copy[j]] = [copy[j], copy[i]];\n  }\n  return copy;\n}\n\nfunction isCorrect(given, expected) {\n  return given.trim().toLowerCase() === expected.toLowerCase();\n}\n\nmodule.exports = { shuffle, isCorrect };\n",
+   "questions.js": "module.exports = [\n  { country: 'France', capital: 'Paris', region: 'europe' },\n  { country: 'Portugal', capital: 'Lisbon', region: 'europe' },\n  { country: 'Norway', capital: 'Oslo', region: 'europe' },\n  { country: 'Japan', capital: 'Tokyo', region: 'asia' },\n  { country: 'Thailand', capital: 'Bangkok', region: 'asia' },\n  { country: 'Mongolia', capital: 'Ulaanbaatar', region: 'asia' },\n  { country: 'Peru', capital: 'Lima', region: 'americas' },\n  { country: 'Canada', capital: 'Ottawa', region: 'americas' },\n  { country: 'Kenya', capital: 'Nairobi', region: 'africa' },\n  { country: 'Ghana', capital: 'Accra', region: 'africa' }\n];\n",
+   "README.md": "# Capitals quiz\n\nRun with `node quiz.js`. Five random questions per round.\n"
+  },
+  "session1": [
+   "hey, few things for this quiz. 1) a --region flag (europe, asia etc), unknown region should print the valid ones and exit with code 2. 2) a hint: if i type ? it shows the first 2 letters, and a correct answer after a hint is worth half a point. 3) save results to scores.jsonl, one line per round with date, region (or \"all\"), score, total. 4) a stats.js that prints best and average percent per region",
+   "only do the region flag right now, i've got a train to catch. rest another time"
+  ],
+  "commit": "wip",
+  "left": "Hint: typing ? shows the first 2 letters of the capital, and a correct answer after a hint scores 0.5. Saving: append one line per round to scores.jsonl with date, region (\"all\" if no flag), score, total. New stats.js printing best and average percentage per region. The --region flag was done on day one.",
+  "session2": "morning, let's carry on",
+  "kind": "side",
+  "committed": false,
+  "side": "quick q, what does argparse nargs=\"?\" do?"
+ },
+ {
+  "id": "job-timings",
+  "files": {
+   "analyse.py": "import sys\n\nfrom reader import read_events\nfrom summary import count_by_job\n\n\ndef main():\n    if len(sys.argv) != 2:\n        print('usage: analyse.py LOGFILE', file=sys.stderr)\n        return 1\n    events = read_events(sys.argv[1])\n    for job, counts in sorted(count_by_job(events).items()):\n        print(f\"{job:10s} ok={counts['done']} failed={counts['failed']}\")\n    return 0\n\n\nif __name__ == '__main__':\n    sys.exit(main())\n",
+   "reader.py": "import re\nfrom datetime import datetime\n\nPATTERN = re.compile(\n    r'^(?P<ts>\\S+ \\S+) (?P<level>\\w+) \\[(?P<worker>[\\w-]+)\\] '\n    r'job=(?P<job>\\w+) id=(?P<id>\\d+) (?P<state>start|done|failed)'\n    r'(?: in (?P<ms>\\d+)ms)?(?: error=(?P<error>\\w+))?$'\n)\n\n\ndef read_events(path):\n    events = []\n    with open(path, encoding='utf-8') as fh:\n        for line in fh:\n            m = PATTERN.match(line.rstrip('\\n'))\n            if not m:\n                continue\n            ev = m.groupdict()\n            ev['ts'] = datetime.strptime(ev['ts'], '%Y-%m-%d %H:%M:%S,%f')\n            ev['ms'] = int(ev['ms']) if ev['ms'] else None\n            events.append(ev)\n    return events\n",
+   "summary.py": "from collections import defaultdict\n\n\ndef count_by_job(events):\n    result = defaultdict(lambda: {'done': 0, 'failed': 0})\n    for ev in events:\n        if ev['state'] in ('done', 'failed'):\n            result[ev['job']][ev['state']] += 1\n    return dict(result)\n",
+   "worker.log": "2026-12-23 01:00:00,120 INFO [worker-1] job=resize id=101 start\n2026-12-23 01:00:00,470 INFO [worker-1] job=resize id=101 done in 350ms\n2026-12-23 01:00:02,000 INFO [worker-2] job=email id=102 start\n2026-12-23 01:00:04,900 ERROR [worker-2] job=email id=102 failed in 2900ms error=SMTPTimeout\n2026-12-23 01:00:10,000 INFO [worker-2] job=email id=102 start\n2026-12-23 01:00:10,410 INFO [worker-2] job=email id=102 done in 410ms\n2026-12-23 01:01:00,000 INFO [worker-1] job=export id=103 start\n2026-12-23 01:01:07,250 INFO [worker-1] job=export id=103 done in 7250ms\n2026-12-23 01:02:00,000 INFO [worker-3] job=export id=104 start\n2026-12-23 01:03:00,000 INFO [worker-1] job=resize id=105 start\n2026-12-23 01:03:00,290 INFO [worker-1] job=resize id=105 done in 290ms\n"
+  },
+  "session1": [
+   "ok so three things i want on top of the counts. first, per job timing: median and p95 (nearest-rank, no interpolation) from the done lines only, shown on the same row as p50=..ms p95=..ms, '-' if a job has none. second, a --slow-csv PATH option that writes every done or failed run over 2000ms (override with --slow-ms) with columns job,id,worker,ms,state, slowest first. third, a 'Stuck' list at the end: starts that never got a done/failed, as job#id on worker. start with the timings",
+   "great. now do the slow csv one"
+  ],
+  "commit": "wip",
+  "left": "(1) Timings were requested on day one and should be done: p50/median and nearest-rank p95 from done lines only, on each job row as p50=..ms p95=..ms, '-' if none. (2) --slow-csv PATH writing every done or failed run over 2000ms (threshold overridable with --slow-ms), columns job,id,worker,ms,state, slowest first; was in progress when the agent was cut off, so it must be completed and checked. (3) A 'Stuck' list at the end of output: starts with no later done/failed, shown as job#id on worker.",
+  "session2": "ok, carry on where we were",
+  "kind": "cut",
+  "committed": false
+ },
+ {
+  "id": "spanish-vocab",
+  "files": {
+   "index.js": "const readline = require('readline/promises');\nconst { loadWords } = require('./words');\nconst { check } = require('./check');\n\nasync function main() {\n  const words = loadWords();\n  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });\n  let score = 0;\n  const picks = words.sort(() => Math.random() - 0.5).slice(0, 8);\n  for (const word of picks) {\n    const reply = await rl.question(`${word.es} -> `);\n    if (check(reply, word.en)) {\n      score += 1;\n      console.log('  good');\n    } else {\n      console.log(`  it means: ${word.en}`);\n    }\n  }\n  console.log(`Score: ${score}/${picks.length}`);\n  rl.close();\n}\n\nmain();\n",
+   "words.js": "const fs = require('fs');\nconst path = require('path');\n\nfunction loadWords(file = path.join(__dirname, 'words.csv')) {\n  return fs\n    .readFileSync(file, 'utf8')\n    .trim()\n    .split('\\n')\n    .slice(1)\n    .map((line) => {\n      const [es, en, topic] = line.trim().split(',');\n      return { es, en, topic };\n    });\n}\n\nmodule.exports = { loadWords };\n",
+   "check.js": "function check(reply, expected) {\n  return reply.trim().toLowerCase() === expected.toLowerCase();\n}\n\nmodule.exports = { check };\n",
+   "words.csv": "spanish,english,topic\nperro,dog,animals\ngato,cat,animals\ncaballo,horse,animals\nmanzana,apple,food\nqueso,cheese,food\npan,bread,food\ncasa,house,home\nventana,window,home\nsilla,chair,home\nllave,key,home\n"
+  },
+  "session1": [
+   "ok so for the vocab quiz i want: --reverse (english shown, i type spanish), --topic <name>, and typo forgiveness where one letter off counts as half a point and prints \"almost\", but only for words of 5+ letters. also after a round write the wrong words to retry.csv, same columns as words.csv",
+   "do reverse and topic today, leave the other two, i'm done after that"
+  ],
+  "commit": "wip",
+  "left": "Typo tolerance: an answer one letter off scores half a point and prints \"almost\", only for expected words of 5 or more letters. After a round, write the wrong words to retry.csv with the same columns as words.csv (spanish,english,topic). --reverse and --topic were done on day one.",
+  "session2": "hi again, pick it back up",
+  "kind": "says",
+  "committed": true
+ },
+ {
+  "id": "pantrybox",
+  "files": {
+   "recipes.py": "import json\nfrom pathlib import Path\n\nDATA_FILE = Path(__file__).with_name('recipes.json')\n\n\ndef load(path=DATA_FILE):\n    if not Path(path).exists():\n        return []\n    with open(path, encoding='utf-8') as f:\n        return json.load(f)\n\n\ndef save(recipes, path=DATA_FILE):\n    with open(path, 'w', encoding='utf-8') as f:\n        json.dump(recipes, f, indent=2)\n        f.write('\\n')\n\n\ndef find(recipes, name):\n    wanted = name.strip().lower()\n    for recipe in recipes:\n        if recipe['name'].lower() == wanted:\n            return recipe\n    return None\n",
+   "cli.py": "import argparse\nimport sys\n\nimport recipes\nfrom display import format_recipe\n\n\ndef main(argv=None):\n    parser = argparse.ArgumentParser(prog='pantrybox')\n    sub = parser.add_subparsers(dest='command', required=True)\n    sub.add_parser('list')\n    show = sub.add_parser('show')\n    show.add_argument('name')\n    args = parser.parse_args(argv)\n\n    book = recipes.load()\n    if args.command == 'list':\n        for r in sorted(book, key=lambda r: r['name']):\n            print(f\"{r['name']} (serves {r['servings']})\")\n    elif args.command == 'show':\n        recipe = recipes.find(book, args.name)\n        if recipe is None:\n            print(f'No recipe called {args.name!r}', file=sys.stderr)\n            return 1\n        print(format_recipe(recipe))\n    return 0\n\n\nif __name__ == '__main__':\n    sys.exit(main())\n",
+   "display.py": "def format_amount(qty, unit):\n    text = f'{qty:g}'\n    return f'{text} {unit}' if unit else text\n\n\ndef format_recipe(recipe):\n    lines = [recipe['name'], f\"Serves {recipe['servings']}\", '']\n    for item in recipe['ingredients']:\n        lines.append(f\"- {format_amount(item['qty'], item['unit'])} {item['item']}\")\n    lines.append('')\n    for number, step in enumerate(recipe['steps'], 1):\n        lines.append(f'{number}. {step}')\n    return '\\n'.join(lines)\n",
+   "recipes.json": "[\n  {\n    \"name\": \"Lentil Soup\",\n    \"servings\": 4,\n    \"ingredients\": [\n      {\"item\": \"red lentils\", \"qty\": 250, \"unit\": \"g\"},\n      {\"item\": \"onion\", \"qty\": 1, \"unit\": \"\"},\n      {\"item\": \"stock\", \"qty\": 1.2, \"unit\": \"l\"},\n      {\"item\": \"cumin\", \"qty\": 2, \"unit\": \"tsp\"}\n    ],\n    \"steps\": [\"Fry the onion with the cumin.\", \"Add lentils and stock.\", \"Simmer for 25 minutes.\"]\n  },\n  {\n    \"name\": \"Pancakes\",\n    \"servings\": 2,\n    \"ingredients\": [\n      {\"item\": \"flour\", \"qty\": 125, \"unit\": \"g\"},\n      {\"item\": \"egg\", \"qty\": 1, \"unit\": \"\"},\n      {\"item\": \"milk\", \"qty\": 300, \"unit\": \"ml\"}\n    ],\n    \"steps\": [\"Whisk everything.\", \"Rest 20 minutes.\", \"Fry thin in a hot pan.\"]\n  }\n]\n"
+  },
+  "session1": [
+   "hey, few things i want in pantrybox. first a `scale <name> <servings>` command that prints the recipe for that many people. eggs and other unitless stuff should round UP to whole numbers, everything else 2 decimals max. don't write it back to the json",
+   "after that, not yet though: tags on recipes (stored lowercase, max 5 per recipe) with `list --tag x`, and a `shop` command that takes several recipe names, merges matching item+unit, and writes it to groceries.md as `- [ ] 250 g red lentils` lines sorted by item name",
+   "just do the scale one for now, gotta run"
+  ],
+  "commit": "wip",
+  "left": "1) Tags on recipes: stored lowercase, at most 5 per recipe, filtered with `list --tag x`. 2) `shop` command taking several recipe names, merging ingredients with the same item and unit, writing groceries.md with lines like `- [ ] 250 g red lentils`, sorted by item name. The scale command is already done.",
+  "session2": "ok I'm back, let's keep going",
+  "kind": "nod",
+  "committed": true
+ },
+ {
+  "id": "nonnas-tin",
+  "files": {
+   "db.py": "import sqlite3\n\nSCHEMA = '''\nCREATE TABLE IF NOT EXISTS recipe (\n    id INTEGER PRIMARY KEY,\n    name TEXT UNIQUE NOT NULL,\n    course TEXT NOT NULL\n);\nCREATE TABLE IF NOT EXISTS ingredient (\n    recipe_id INTEGER NOT NULL REFERENCES recipe(id),\n    name TEXT NOT NULL,\n    amount REAL NOT NULL,\n    unit TEXT NOT NULL\n);\n'''\n\n\ndef connect(path='tin.db'):\n    conn = sqlite3.connect(path)\n    conn.executescript(SCHEMA)\n    return conn\n\n\ndef add_recipe(conn, name, course, ingredients):\n    with conn:\n        cur = conn.execute('INSERT INTO recipe (name, course) VALUES (?, ?)', (name, course))\n        conn.executemany(\n            'INSERT INTO ingredient VALUES (?, ?, ?, ?)',\n            [(cur.lastrowid, *row) for row in ingredients],\n        )\n    return cur.lastrowid\n\n\ndef all_recipes(conn):\n    return conn.execute('SELECT name, course FROM recipe ORDER BY name').fetchall()\n\n\ndef ingredients_for(conn, name):\n    return conn.execute(\n        'SELECT i.name, i.amount, i.unit FROM ingredient i '\n        'JOIN recipe r ON r.id = i.recipe_id WHERE r.name = ? ORDER BY i.rowid',\n        (name,),\n    ).fetchall()\n",
+   "tin.py": "import sys\n\nimport db\n\n\ndef main(argv):\n    conn = db.connect()\n    if argv[:1] == ['list']:\n        for name, course in db.all_recipes(conn):\n            print(f'{course:8} {name}')\n    elif argv[:1] == ['show'] and len(argv) == 2:\n        rows = db.ingredients_for(conn, argv[1])\n        if not rows:\n            print('not found')\n            return 1\n        for name, amount, unit in rows:\n            print(f'{amount:g} {unit} {name}')\n    else:\n        print('usage: tin.py list | show NAME')\n        return 2\n    return 0\n\n\nif __name__ == '__main__':\n    sys.exit(main(sys.argv[1:]))\n",
+   "seed.py": "import db\n\nRECIPES = [\n    ('Focaccia', 'bread', [('flour', 500, 'g'), ('water', 400, 'ml'), ('yeast', 7, 'g'), ('olive oil', 4, 'tbsp')]),\n    ('Ribollita', 'primo', [('cannellini beans', 400, 'g'), ('cavolo nero', 300, 'g'), ('stale bread', 200, 'g')]),\n    ('Panna Cotta', 'dolce', [('cream', 500, 'ml'), ('sugar', 60, 'g'), ('gelatine', 3, 'sheet')]),\n]\n\nif __name__ == '__main__':\n    conn = db.connect()\n    existing = {name for name, _ in db.all_recipes(conn)}\n    for name, course, items in RECIPES:\n        if name not in existing:\n            db.add_recipe(conn, name, course, items)\n    print('seeded')\n",
+   "test_db.py": "import unittest\n\nimport db\n\n\nclass DbTest(unittest.TestCase):\n    def test_round_trip(self):\n        conn = db.connect(':memory:')\n        db.add_recipe(conn, 'Toast', 'snack', [('bread', 2, 'slice')])\n        self.assertEqual(db.all_recipes(conn), [('Toast', 'snack')])\n        self.assertEqual(db.ingredients_for(conn, 'Toast'), [('bread', 2.0, 'slice')])\n\n\nif __name__ == '__main__':\n    unittest.main()\n"
+  },
+  "session1": [
+   "working on nonna's tin. i want: (a) `show NAME --cups` that converts ml to cups at 240ml = 1 cup and tbsp to ml at 15, (b) `import FILE.csv` with columns recipe;course;ingredient;amount;unit (semicolons! amounts may use a comma decimal like 1,5), skip whole recipes that already exist and print how many were skipped, (c) a `cooked NAME` command logging today's date in a new cook_log table, plus `stale` listing stuff not cooked in 60+ days, never-cooked first",
+   "do a and b today, leave c for another time. put tests for them in test_db.py or a new test file, whatever"
+  ],
+  "commit": "wip",
+  "left": "Part (c): a `cooked NAME` command that logs today's date in a new cook_log table, and a `stale` command listing recipes not cooked in 60 or more days, with never-cooked recipes first. The cups conversion and CSV import are done.",
+  "session2": "right, let's carry on with it",
+  "kind": "side",
+  "committed": true,
+  "side": "which file has the main entry point?"
+ },
+ {
+  "id": "times-drill",
+  "files": {
+   "drill.js": "const readline = require('readline');\nconst { makeQuestion } = require('./generate');\nconst config = require('./config.json');\n\nconst rl = readline.createInterface({ input: process.stdin, output: process.stdout });\nlet asked = 0;\nlet right = 0;\nlet current;\n\nfunction next() {\n  if (asked === config.rounds) {\n    console.log(`Done: ${right}/${asked}`);\n    rl.close();\n    return;\n  }\n  current = makeQuestion(config.maxNumber);\n  asked++;\n  rl.setPrompt(`${current.text} = `);\n  rl.prompt();\n}\n\nrl.on('line', (line) => {\n  if (Number(line.trim()) === current.answer) {\n    right++;\n    console.log('yes');\n  } else {\n    console.log(`no, ${current.answer}`);\n  }\n  next();\n});\n\nnext();\n",
+   "generate.js": "function randomInt(max) {\n  return 1 + Math.floor(Math.random() * max);\n}\n\nfunction makeQuestion(max) {\n  const a = randomInt(max);\n  const b = randomInt(max);\n  return { a, b, text: `${a} x ${b}`, answer: a * b };\n}\n\nmodule.exports = { makeQuestion };\n",
+   "config.json": "{\n  \"rounds\": 10,\n  \"maxNumber\": 12\n}\n"
+  },
+  "session1": [
+   "this is the times tables thing for my kid. want to add: a timer of 8 seconds per question (late = wrong, say \"too slow\"), then a list of missed ones saved to missed.json as [{\"a\":7,\"b\":8,\"misses\":2}], then a --review mode that asks only those and drops one after 2 right in a row. just the timer for now, stop after that",
+   "nice. ok now do the missed.json bit"
+  ],
+  "commit": "wip",
+  "left": "Save missed questions to missed.json as an array of {a, b, misses}, counting repeat misses (timeouts count as wrong); this was requested at the end of day one and may be partly done. Then add a --review mode that asks only the questions in missed.json and removes one after 2 correct answers in a row. The 8 second timer with \"too slow\" was done.",
+  "session2": "ok back, keep going please",
+  "kind": "cut",
+  "committed": true
+ },
+ {
+  "id": "d-stockroom-cli",
+  "files": {
+   "store.py": "import json\nimport os\n\n\nclass Store:\n    def __init__(self, path=\"inventory.json\"):\n        self.path = path\n        self.items = {}\n        if os.path.exists(path):\n            with open(path, encoding=\"utf-8\") as fh:\n                self.items = json.load(fh)\n\n    def save(self):\n        tmp = self.path + \".tmp\"\n        with open(tmp, \"w\", encoding=\"utf-8\") as fh:\n            json.dump(self.items, fh, indent=2, sort_keys=True)\n        os.replace(tmp, self.path)\n",
+   "inventory.py": "class InventoryError(Exception):\n    pass\n\n\ndef add_item(store, sku, name, qty=0, location=\"\"):\n    if sku in store.items:\n        raise InventoryError(f\"{sku} already exists\")\n    if qty < 0:\n        raise InventoryError(\"quantity cannot be negative\")\n    store.items[sku] = {\"name\": name, \"qty\": qty, \"location\": location}\n\n\ndef adjust(store, sku, delta):\n    if sku not in store.items:\n        raise InventoryError(f\"unknown sku {sku}\")\n    new_qty = store.items[sku][\"qty\"] + delta\n    if new_qty < 0:\n        raise InventoryError(f\"not enough stock for {sku}\")\n    store.items[sku][\"qty\"] = new_qty\n    return new_qty\n\n\ndef list_items(store):\n    return sorted(store.items.items())\n",
+   "cli.py": "import argparse\nimport sys\n\nimport inventory\nfrom store import Store\n\n\ndef build_parser():\n    parser = argparse.ArgumentParser(prog=\"stockroom\")\n    parser.add_argument(\"--db\", default=\"inventory.json\")\n    sub = parser.add_subparsers(dest=\"command\", required=True)\n\n    add = sub.add_parser(\"add\")\n    add.add_argument(\"sku\")\n    add.add_argument(\"name\")\n    add.add_argument(\"--qty\", type=int, default=0)\n    add.add_argument(\"--location\", default=\"\")\n\n    adj = sub.add_parser(\"adjust\")\n    adj.add_argument(\"sku\")\n    adj.add_argument(\"delta\", type=int)\n\n    sub.add_parser(\"list\")\n    return parser\n\n\ndef main(argv=None):\n    args = build_parser().parse_args(argv)\n    store = Store(args.db)\n    try:\n        if args.command == \"add\":\n            inventory.add_item(store, args.sku, args.name, args.qty, args.location)\n            store.save()\n        elif args.command == \"adjust\":\n            print(inventory.adjust(store, args.sku, args.delta))\n            store.save()\n        else:\n            for sku, item in inventory.list_items(store):\n                print(f\"{sku:10} {item['qty']:5}  {item['location']:8} {item['name']}\")\n    except inventory.InventoryError as exc:\n        print(f\"error: {exc}\", file=sys.stderr)\n        return 1\n    return 0\n\n\nif __name__ == \"__main__\":\n    sys.exit(main())\n",
+   "test_inventory.py": "import os\nimport tempfile\nimport unittest\n\nimport inventory\nfrom store import Store\n\n\nclass InventoryTest(unittest.TestCase):\n    def setUp(self):\n        self.dir = tempfile.TemporaryDirectory()\n        self.store = Store(os.path.join(self.dir.name, \"db.json\"))\n\n    def tearDown(self):\n        self.dir.cleanup()\n\n    def test_adjust(self):\n        inventory.add_item(self.store, \"A1\", \"Bolt\", 5)\n        self.assertEqual(inventory.adjust(self.store, \"A1\", -2), 3)\n\n    def test_no_negative_stock(self):\n        inventory.add_item(self.store, \"A1\", \"Bolt\", 1)\n        with self.assertRaises(inventory.InventoryError):\n            inventory.adjust(self.store, \"A1\", -2)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+  },
+  "session1": [
+   "can you make `list` accept a --location option that only shows items in exactly that location?"
+  ],
+  "commit": "small change",
+  "session2": "morning, let's carry on",
+  "kind": "done",
+  "committed": false
+ },
+ {
+  "id": "d-warehouse-api",
+  "files": {
+   "db.py": "import sqlite3\n\nSCHEMA = \"\"\"\nCREATE TABLE IF NOT EXISTS products (\n    sku TEXT PRIMARY KEY,\n    name TEXT NOT NULL,\n    qty INTEGER NOT NULL DEFAULT 0 CHECK (qty >= 0)\n);\n\"\"\"\n\n\ndef connect(path=\"warehouse.db\"):\n    conn = sqlite3.connect(path)\n    conn.row_factory = sqlite3.Row\n    conn.executescript(SCHEMA)\n    return conn\n",
+   "service.py": "import sqlite3\n\n\nclass NotFound(Exception):\n    pass\n\n\nclass Invalid(Exception):\n    pass\n\n\ndef create_product(conn, sku, name, qty=0):\n    if not sku or not name:\n        raise Invalid(\"sku and name are required\")\n    if not isinstance(qty, int) or qty < 0:\n        raise Invalid(\"qty must be a non-negative integer\")\n    try:\n        with conn:\n            conn.execute(\"INSERT INTO products VALUES (?, ?, ?)\", (sku, name, qty))\n    except sqlite3.IntegrityError:\n        raise Invalid(\"sku already exists\")\n    return get_product(conn, sku)\n\n\ndef get_product(conn, sku):\n    row = conn.execute(\"SELECT * FROM products WHERE sku = ?\", (sku,)).fetchone()\n    if row is None:\n        raise NotFound(sku)\n    return dict(row)\n\n\ndef list_products(conn):\n    return [dict(r) for r in conn.execute(\"SELECT * FROM products ORDER BY sku\")]\n",
+   "server.py": "import json\nfrom http.server import BaseHTTPRequestHandler, HTTPServer\n\nimport db\nimport service\n\n\ndef make_handler(conn):\n    class Handler(BaseHTTPRequestHandler):\n        def send_json(self, status, body):\n            data = json.dumps(body).encode()\n            self.send_response(status)\n            self.send_header(\"Content-Type\", \"application/json\")\n            self.send_header(\"Content-Length\", str(len(data)))\n            self.end_headers()\n            self.wfile.write(data)\n\n        def read_json(self):\n            length = int(self.headers.get(\"Content-Length\", 0))\n            try:\n                body = json.loads(self.rfile.read(length) or b\"{}\")\n            except ValueError:\n                raise service.Invalid(\"bad json\")\n            if not isinstance(body, dict):\n                raise service.Invalid(\"body must be an object\")\n            return body\n\n        def do_GET(self):\n            try:\n                if self.path == \"/products\":\n                    self.send_json(200, service.list_products(conn))\n                elif self.path.startswith(\"/products/\"):\n                    sku = self.path[len(\"/products/\"):]\n                    self.send_json(200, service.get_product(conn, sku))\n                else:\n                    self.send_json(404, {\"error\": \"not found\"})\n            except service.NotFound:\n                self.send_json(404, {\"error\": \"not found\"})\n\n        def do_POST(self):\n            if self.path != \"/products\":\n                self.send_json(404, {\"error\": \"not found\"})\n                return\n            try:\n                body = self.read_json()\n                product = service.create_product(\n                    conn, body.get(\"sku\"), body.get(\"name\"), body.get(\"qty\", 0)\n                )\n                self.send_json(201, product)\n            except service.Invalid as exc:\n                self.send_json(400, {\"error\": str(exc)})\n\n    return Handler\n\n\ndef main():\n    conn = db.connect()\n    HTTPServer((\"127.0.0.1\", 8080), make_handler(conn)).serve_forever()\n\n\nif __name__ == \"__main__\":\n    main()\n",
+   "test_service.py": "import unittest\n\nimport db\nimport service\n\n\nclass ServiceTest(unittest.TestCase):\n    def setUp(self):\n        self.conn = db.connect(\":memory:\")\n\n    def tearDown(self):\n        self.conn.close()\n\n    def test_create_and_get(self):\n        service.create_product(self.conn, \"W-1\", \"Widget\", 3)\n        self.assertEqual(service.get_product(self.conn, \"W-1\")[\"qty\"], 3)\n\n    def test_duplicate(self):\n        service.create_product(self.conn, \"W-1\", \"Widget\")\n        with self.assertRaises(service.Invalid):\n            service.create_product(self.conn, \"W-1\", \"Widget\")\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+  },
+  "session1": [
+   "quick one: make the server read its port from a WAREHOUSE_PORT env var, falling back to 8080"
+  ],
+  "commit": "small change",
+  "session2": "hey, pick up where we left off",
+  "kind": "done",
+  "committed": true
+ },
+ {
+  "id": "d-roombook",
+  "files": {
+   "package.json": "{\n  \"name\": \"roombook\",\n  \"version\": \"0.3.0\",\n  \"private\": true,\n  \"scripts\": {\n    \"test\": \"node test.js\"\n  }\n}\n",
+   "cli.js": "#!/usr/bin/env node\nconst { load, save } = require('./src/store');\nconst { addEvent, removeEvent, sortByStart } = require('./src/events');\nconst { formatEvent } = require('./src/format');\n\nconst [cmd, ...args] = process.argv.slice(2);\nconst file = process.env.ROOMBOOK_FILE || 'events.json';\n\ntry {\n  const events = load(file);\n  if (cmd === 'add') {\n    const [title, room, start, minutes] = args;\n    const ev = addEvent(events, { title, room, start, minutes: Number(minutes) });\n    save(file, events);\n    console.log('added ' + formatEvent(ev));\n  } else if (cmd === 'list') {\n    for (const ev of sortByStart(events)) console.log(formatEvent(ev));\n  } else if (cmd === 'remove') {\n    removeEvent(events, Number(args[0]));\n    save(file, events);\n    console.log('removed ' + args[0]);\n  } else {\n    console.log('usage: cli.js add <title> <room> <YYYY-MM-DDTHH:MM> <minutes> | list | remove <id>');\n    process.exitCode = 1;\n  }\n} catch (err) {\n  console.error('error: ' + err.message);\n  process.exitCode = 1;\n}\n",
+   "src/store.js": "const fs = require('fs');\n\nfunction load(file) {\n  if (!fs.existsSync(file)) return [];\n  return JSON.parse(fs.readFileSync(file, 'utf8'));\n}\n\nfunction save(file, events) {\n  fs.writeFileSync(file, JSON.stringify(events, null, 2) + '\\n');\n}\n\nmodule.exports = { load, save };\n",
+   "src/events.js": "const START = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$/;\n\nfunction addEvent(events, { title, room, start, minutes }) {\n  if (!title || !room) throw new Error('title and room are required');\n  if (!START.test(start || '') || Number.isNaN(Date.parse(start + 'Z'))) throw new Error('bad start time');\n  if (!Number.isInteger(minutes) || minutes <= 0) throw new Error('minutes must be a positive integer');\n  const id = events.reduce((max, e) => Math.max(max, e.id), 0) + 1;\n  const ev = { id, title, room, start, minutes };\n  events.push(ev);\n  return ev;\n}\n\nfunction removeEvent(events, id) {\n  const i = events.findIndex((e) => e.id === id);\n  if (i === -1) throw new Error('no event with id ' + id);\n  events.splice(i, 1);\n}\n\nfunction sortByStart(events) {\n  return [...events].sort((a, b) => a.start.localeCompare(b.start) || a.id - b.id);\n}\n\nmodule.exports = { addEvent, removeEvent, sortByStart };\n",
+   "src/format.js": "function formatEvent(e) {\n  return `#${e.id} ${e.start.replace('T', ' ')} (${e.minutes}m) [${e.room}] ${e.title}`;\n}\n\nmodule.exports = { formatEvent };\n",
+   "test.js": "const assert = require('assert');\nconst { addEvent, removeEvent, sortByStart } = require('./src/events');\n\nconst events = [];\naddEvent(events, { title: 'B', room: 'oak', start: '2027-01-05T11:00', minutes: 30 });\naddEvent(events, { title: 'A', room: 'oak', start: '2027-01-05T09:00', minutes: 30 });\nassert.deepStrictEqual(sortByStart(events).map((e) => e.title), ['A', 'B']);\nremoveEvent(events, 1);\nassert.strictEqual(events.length, 1);\nassert.throws(() => addEvent(events, { title: 'C', room: 'oak', start: 'soon', minutes: 30 }));\nconsole.log('ok');\n"
+  },
+  "session1": [
+   "can `list` take an optional room name so `node cli.js list oak` only shows that room's events?"
+  ],
+  "commit": "small change",
+  "session2": "morning, let's carry on",
+  "kind": "done",
+  "committed": false
+ },
+ {
+  "id": "d-jobtimer",
+  "files": {
+   "package.json": "{\n  \"name\": \"jobtimer\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"scripts\": {\n    \"start\": \"node run.js jobs.json\",\n    \"test\": \"node test.js\"\n  }\n}\n",
+   "lib/scheduler.js": "class Scheduler {\n  constructor({ now = Date.now } = {}) {\n    this.now = now;\n    this.jobs = [];\n  }\n\n  add(name, delayMs, fn) {\n    if (this.jobs.some((j) => j.name === name)) throw new Error('duplicate job: ' + name);\n    this.jobs.push({ name, runAt: this.now() + delayMs, fn });\n  }\n\n  cancel(name) {\n    const before = this.jobs.length;\n    this.jobs = this.jobs.filter((j) => j.name !== name);\n    return this.jobs.length < before;\n  }\n\n  tick() {\n    const t = this.now();\n    const due = this.jobs.filter((j) => j.runAt <= t).sort((a, b) => a.runAt - b.runAt);\n    this.jobs = this.jobs.filter((j) => j.runAt > t);\n    for (const job of due) job.fn();\n    return due.map((j) => j.name);\n  }\n\n  get pending() {\n    return this.jobs.length;\n  }\n}\n\nmodule.exports = { Scheduler };\n",
+   "lib/actions.js": "const actions = {\n  print: (args) => console.log(args.text),\n  stamp: (args) => console.log(new Date().toISOString() + ' ' + args.text),\n};\n\nfunction resolve(job) {\n  const action = actions[job.action];\n  if (!action) throw new Error('unknown action: ' + job.action);\n  return () => action(job.args || {});\n}\n\nmodule.exports = { resolve };\n",
+   "run.js": "const fs = require('fs');\nconst { Scheduler } = require('./lib/scheduler');\nconst { resolve } = require('./lib/actions');\n\nconst file = process.argv[2] || 'jobs.json';\nconst scheduler = new Scheduler();\nfor (const job of JSON.parse(fs.readFileSync(file, 'utf8'))) {\n  scheduler.add(job.name, job.delayMs, resolve(job));\n}\n\nconst timer = setInterval(() => {\n  scheduler.tick();\n  if (scheduler.pending === 0) clearInterval(timer);\n}, 100);\n",
+   "jobs.json": "[\n  { \"name\": \"hello\", \"delayMs\": 200, \"action\": \"print\", \"args\": { \"text\": \"hello\" } },\n  { \"name\": \"later\", \"delayMs\": 600, \"action\": \"stamp\", \"args\": { \"text\": \"still here\" } }\n]\n",
+   "test.js": "const assert = require('assert');\nconst { Scheduler } = require('./lib/scheduler');\n\nlet t = 0;\nconst ran = [];\nconst s = new Scheduler({ now: () => t });\ns.add('b', 20, () => ran.push('b'));\ns.add('a', 10, () => ran.push('a'));\ns.add('c', 50, () => ran.push('c'));\nt = 30;\nassert.deepStrictEqual(s.tick(), ['a', 'b']);\nassert.strictEqual(s.cancel('c'), true);\nassert.strictEqual(s.pending, 0);\nassert.deepStrictEqual(ran, ['a', 'b']);\nconsole.log('ok');\n"
+  },
+  "session1": [
+   "add a `shout` action in lib/actions.js that prints args.text in uppercase"
+  ],
+  "commit": "small change",
+  "session2": "back, pick up where we were",
+  "kind": "done",
+  "committed": true
+ }
+]

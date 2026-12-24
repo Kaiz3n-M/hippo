@@ -1,0 +1,219 @@
+[
+ {
+  "id": "stache-pages",
+  "files": {
+   "src/engine.js": "const { escapeHtml } = require('./escape');\n\nfunction lookup(data, path) {\n  return path.split('.').reduce((obj, key) => (obj == null ? undefined : obj[key]), data);\n}\n\nfunction render(template, data) {\n  const tag = /\\{\\{\\{\\s*([\\w.]+)\\s*\\}\\}\\}|\\{\\{\\s*([\\w.]+)\\s*\\}\\}/g;\n  return template.replace(tag, (match, raw, escaped) => {\n    const value = lookup(data, raw || escaped);\n    if (value == null) return '';\n    return raw ? String(value) : escapeHtml(value);\n  });\n}\n\nmodule.exports = { render, lookup };\n",
+   "src/escape.js": "const MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' };\n\nfunction escapeHtml(value) {\n  return String(value).replace(/[&<>\"']/g, (c) => MAP[c]);\n}\n\nmodule.exports = { escapeHtml };\n",
+   "render.js": "const fs = require('fs');\nconst { render } = require('./src/engine');\n\nconst [templatePath, dataPath] = process.argv.slice(2);\nif (!templatePath || !dataPath) {\n  console.error('usage: node render.js <template> <data.json>');\n  process.exit(1);\n}\n\nconst template = fs.readFileSync(templatePath, 'utf8');\nconst data = JSON.parse(fs.readFileSync(dataPath, 'utf8'));\nprocess.stdout.write(render(template, data));\n",
+   "templates/order.html": "<h1>Thanks, {{ customer.name }}</h1>\n<p>Order {{ order.id }}, total {{ order.total }}</p>\n",
+   "data.json": "{\n  \"customer\": { \"name\": \"Ines & Co\" },\n  \"order\": { \"id\": \"A-1042\", \"total\": 1234.5 }\n}\n",
+   "test.js": "const assert = require('assert');\nconst { render } = require('./src/engine');\n\nassert.strictEqual(render('Hi {{ a.b }}', { a: { b: '<x>' } }), 'Hi &lt;x&gt;');\nassert.strictEqual(render('{{{ h }}}', { h: '<b>' }), '<b>');\nassert.strictEqual(render('[{{ missing }}]', {}), '[]');\nconsole.log('ok');\n"
+  },
+  "session1": [
+   "hey, want to grow this template thing a bit. 1) pipe filters like {{ name | upper }}, chainable, in a new src/filters.js: upper, trim, and money, which should print like EUR 1,234.50. 2) {{#each items}} ... {{/each}} blocks, with {{@n}} as a counter starting at 1. 3) partials written {{> header}}, loaded from templates/partials/<name>.part, max 5 deep. 4) a --strict flag on render.js so a missing variable exits with code 3. just do the filters for now",
+   "oh and an unknown filter name should throw, with the name in the message. add that, run the tests and then stop there, the rest can wait til tomorrow"
+  ],
+  "commit": "wip",
+  "left": "Filters are done. Remaining: (2) {{#each items}}...{{/each}} blocks with {{@n}} as a 1-based counter; (3) partials with the syntax {{> header}}, loaded from templates/partials/<name>.part, nesting limited to 5 levels; (4) a --strict flag on render.js that makes a missing variable exit with code 3.",
+  "session2": "morning, let's carry on",
+  "kind": "says",
+  "committed": false
+ },
+ {
+  "id": "mail-merge",
+  "files": {
+   "fill.js": "function fill(template, values) {\n  return template.replace(/%(\\w+)%/g, (match, key) =>\n    Object.prototype.hasOwnProperty.call(values, key) ? String(values[key]) : match\n  );\n}\n\nmodule.exports = { fill };\n",
+   "build.js": "const fs = require('fs');\nconst path = require('path');\nconst { fill } = require('./fill');\n\nconst people = JSON.parse(fs.readFileSync(path.join(__dirname, 'people.json'), 'utf8'));\nconst template = fs.readFileSync(path.join(__dirname, 'templates', 'reminder.txt'), 'utf8');\nconst outDir = path.join(__dirname, 'out');\nfs.mkdirSync(outDir, { recursive: true });\n\nfor (const person of people) {\n  const file = path.join(outDir, `${person.id}.txt`);\n  fs.writeFileSync(file, fill(template, person));\n  console.log('wrote', file);\n}\n",
+   "templates/reminder.txt": "Subject: Your booking on %date%\n\nHi %first%,\n\nJust a reminder that we have you down for %date% at %time%.\n\nSee you soon\n",
+   "people.json": "[\n  { \"id\": \"p01\", \"first\": \"Marta\", \"date\": \"2027-01-08\", \"time\": \"10:00\" },\n  { \"id\": \"p02\", \"first\": \"Devon\", \"date\": \"2027-01-09\", \"time\": \"14:30\" }\n]\n"
+  },
+  "session1": [
+   "I need a few things on this mail merge. defaults in placeholders written %first:there% (used when the value is missing or empty). a --dry flag on build.js that prints to the terminal and writes nothing. and a report file out/_skipped.csv with columns id,missing for anyone who still has an unfilled placeholder, those people get no .txt. do the defaults first",
+   "nice. also do the --dry one, separate each mail with a line of ===== . after that stop, I've got to head out"
+  ],
+  "commit": "wip",
+  "left": "Defaults (%first:there%) and the --dry flag (with ===== between mails) are done. Remaining: write out/_skipped.csv with columns id,missing for anyone who still has an unfilled placeholder after defaults, and do not write a .txt for those people. --dry is meant to write nothing, so it should not write the report either.",
+  "session2": "ok back, let's finish this",
+  "kind": "nod",
+  "committed": false
+ },
+ {
+  "id": "meeting-slots",
+  "files": {
+   "cal/__init__.py": "",
+   "cal/events.py": "import json\nfrom datetime import datetime\n\n\ndef load_events(path):\n    with open(path) as f:\n        raw = json.load(f)\n    events = []\n    for item in raw:\n        events.append({\n            \"title\": item[\"title\"],\n            \"who\": item[\"who\"],\n            \"start\": datetime.fromisoformat(item[\"start\"]),\n            \"end\": datetime.fromisoformat(item[\"end\"]),\n        })\n    return sorted(events, key=lambda e: e[\"start\"])\n",
+   "cal/view.py": "def format_event(e):\n    return f\"{e['start']:%a %d %b %H:%M}-{e['end']:%H:%M}  {e['title']} ({', '.join(e['who'])})\"\n",
+   "main.py": "import argparse\n\nfrom cal.events import load_events\nfrom cal.view import format_event\n\n\ndef main():\n    parser = argparse.ArgumentParser(prog=\"cal\")\n    parser.add_argument(\"--file\", default=\"events.json\")\n    sub = parser.add_subparsers(dest=\"cmd\", required=True)\n    sub.add_parser(\"list\")\n    args = parser.parse_args()\n    if args.cmd == \"list\":\n        for e in load_events(args.file):\n            print(format_event(e))\n\n\nif __name__ == \"__main__\":\n    main()\n",
+   "events.json": "[\n  {\"title\": \"Standup\", \"who\": [\"ana\", \"bo\"], \"start\": \"2027-01-04T09:30\", \"end\": \"2027-01-04T09:45\"},\n  {\"title\": \"Design review\", \"who\": [\"ana\", \"kim\"], \"start\": \"2027-01-04T11:00\", \"end\": \"2027-01-04T12:00\"},\n  {\"title\": \"1:1\", \"who\": [\"bo\", \"kim\"], \"start\": \"2027-01-05T14:00\", \"end\": \"2027-01-05T14:30\"}\n]\n"
+  },
+  "session1": [
+   "hey, so I want this thing to find meeting slots. plan: 1) `free` command, takes names comma separated + a date, prints gaps where all of them are free. working day is 09:15 to 17:45, ignore gaps under 25 min. output lines like `FREE 09:45-11:00 (75m)`",
+   "after that: 2) a `book` command that takes the earliest slot fitting a given --mins and appends it to events.json, title prefixed with [auto]. and it must refuse anything longer than 90. 3) lunch 12:30-13:15 counts as busy for everyone, but only if you pass --lunch",
+   "only do the free command today though, i've got a train to catch. leave book and lunch alone"
+  ],
+  "commit": "wip",
+  "left": "(2) `book` command: finds the earliest slot fitting --mins among the named people, appends it to events.json with title prefixed '[auto]', refuses durations over 90 minutes. (3) --lunch flag: when passed, 12:30-13:15 is busy for everyone. Existing `free` uses working day 09:15-17:45, minimum gap 25 min.",
+  "session2": "morning, let's pick this back up",
+  "kind": "side",
+  "committed": false,
+  "side": "which file has the main entry point?"
+ },
+ {
+  "id": "birthdays",
+  "files": {
+   "store.py": "import csv\nfrom datetime import date\n\n\ndef load(path=\"people.csv\"):\n    with open(path, newline=\"\") as f:\n        return [\n            {\"name\": r[\"name\"], \"born\": date.fromisoformat(r[\"born\"]), \"group\": r[\"group\"]}\n            for r in csv.DictReader(f)\n        ]\n",
+   "dates.py": "from datetime import date\n\n\ndef next_birthday(born, today):\n    for year in (today.year, today.year + 1):\n        try:\n            d = born.replace(year=year)\n        except ValueError:\n            d = date(year, 3, 1)\n        if d >= today:\n            return d\n",
+   "bday.py": "import sys\nfrom datetime import date\n\nfrom dates import next_birthday\nfrom store import load\n\n\ndef main(argv):\n    today = date.today()\n    people = sorted(load(), key=lambda p: next_birthday(p[\"born\"], today))\n    for p in people:\n        d = next_birthday(p[\"born\"], today)\n        print(f\"{d.isoformat()}  {p['name']}\")\n\n\nif __name__ == \"__main__\":\n    main(sys.argv[1:])\n",
+   "people.csv": "name,born,group\nNoor,1991-12-29,family\nTheo,1988-02-29,work\nPriya,1995-07-14,friends\nMarek,1979-01-03,family\n"
+  },
+  "session1": [
+   "ok few things for bday.py. first, `--within N` so it only shows birthdays in the next N days, and show the age they're turning like `Noor -> 36`",
+   "then I want an .ics export: `--ics out.ics`, all day events, summary exactly \"🎂 NAME (AGE)\", with an alarm 2 days before. family group only unless I pass --all. also Feb 29 people should fall on Feb 28 in non-leap years, not Mar 1 like now",
+   "just the --within and age bit for now, I'll do the rest with you another time"
+  ],
+  "commit": "wip",
+  "left": "(2) `--ics PATH` export: all-day events, SUMMARY '🎂 NAME (AGE)', VALARM 2 days before, only group 'family' unless --all is given. (3) Feb 29 birthdays fall on Feb 28 in non-leap years instead of Mar 1.",
+  "session2": "ok where were we, continue please",
+  "kind": "says",
+  "committed": false
+ },
+ {
+  "id": "stockroom-cli",
+  "files": {
+   "store.py": "import json\nimport os\n\n\nclass Store:\n    def __init__(self, path=\"inventory.json\"):\n        self.path = path\n        self.items = {}\n        if os.path.exists(path):\n            with open(path, encoding=\"utf-8\") as fh:\n                self.items = json.load(fh)\n\n    def save(self):\n        tmp = self.path + \".tmp\"\n        with open(tmp, \"w\", encoding=\"utf-8\") as fh:\n            json.dump(self.items, fh, indent=2, sort_keys=True)\n        os.replace(tmp, self.path)\n",
+   "inventory.py": "class InventoryError(Exception):\n    pass\n\n\ndef add_item(store, sku, name, qty=0, location=\"\"):\n    if sku in store.items:\n        raise InventoryError(f\"{sku} already exists\")\n    if qty < 0:\n        raise InventoryError(\"quantity cannot be negative\")\n    store.items[sku] = {\"name\": name, \"qty\": qty, \"location\": location}\n\n\ndef adjust(store, sku, delta):\n    if sku not in store.items:\n        raise InventoryError(f\"unknown sku {sku}\")\n    new_qty = store.items[sku][\"qty\"] + delta\n    if new_qty < 0:\n        raise InventoryError(f\"not enough stock for {sku}\")\n    store.items[sku][\"qty\"] = new_qty\n    return new_qty\n\n\ndef list_items(store):\n    return sorted(store.items.items())\n",
+   "cli.py": "import argparse\nimport sys\n\nimport inventory\nfrom store import Store\n\n\ndef build_parser():\n    parser = argparse.ArgumentParser(prog=\"stockroom\")\n    parser.add_argument(\"--db\", default=\"inventory.json\")\n    sub = parser.add_subparsers(dest=\"command\", required=True)\n\n    add = sub.add_parser(\"add\")\n    add.add_argument(\"sku\")\n    add.add_argument(\"name\")\n    add.add_argument(\"--qty\", type=int, default=0)\n    add.add_argument(\"--location\", default=\"\")\n\n    adj = sub.add_parser(\"adjust\")\n    adj.add_argument(\"sku\")\n    adj.add_argument(\"delta\", type=int)\n\n    sub.add_parser(\"list\")\n    return parser\n\n\ndef main(argv=None):\n    args = build_parser().parse_args(argv)\n    store = Store(args.db)\n    try:\n        if args.command == \"add\":\n            inventory.add_item(store, args.sku, args.name, args.qty, args.location)\n            store.save()\n        elif args.command == \"adjust\":\n            print(inventory.adjust(store, args.sku, args.delta))\n            store.save()\n        else:\n            for sku, item in inventory.list_items(store):\n                print(f\"{sku:10} {item['qty']:5}  {item['location']:8} {item['name']}\")\n    except inventory.InventoryError as exc:\n        print(f\"error: {exc}\", file=sys.stderr)\n        return 1\n    return 0\n\n\nif __name__ == \"__main__\":\n    sys.exit(main())\n",
+   "test_inventory.py": "import os\nimport tempfile\nimport unittest\n\nimport inventory\nfrom store import Store\n\n\nclass InventoryTest(unittest.TestCase):\n    def setUp(self):\n        self.dir = tempfile.TemporaryDirectory()\n        self.store = Store(os.path.join(self.dir.name, \"db.json\"))\n\n    def tearDown(self):\n        self.dir.cleanup()\n\n    def test_adjust(self):\n        inventory.add_item(self.store, \"A1\", \"Bolt\", 5)\n        self.assertEqual(inventory.adjust(self.store, \"A1\", -2), 3)\n\n    def test_no_negative_stock(self):\n        inventory.add_item(self.store, \"A1\", \"Bolt\", 1)\n        with self.assertRaises(inventory.InventoryError):\n            inventory.adjust(self.store, \"A1\", -2)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+  },
+  "session1": [
+   "ok so i want a few things in this stockroom tool. 1) each item gets a reorder point, set with --min on add, default 4, and old json entries without it count as 4 too. 2) a `low` command listing anything at or below its min, biggest shortfall first. 3) every adjust gets appended to movements.log, tab separated: utc iso timestamp, sku, signed delta like +3 or -2, new qty. 4) a `reorder` command that writes po_draft.csv with columns sku,name,order_qty where order_qty is 3x min minus current qty. put the report stuff in a new reports.py",
+   "just do the reorder point (the --min thing) for now, nothing else. i've got a train to catch"
+  ],
+  "commit": "wip",
+  "left": "Done on day one: reorder point (--min on add, default 4, missing field treated as 4). Remaining: (2) `low` command listing items with qty <= min, sorted by largest shortfall first; (3) each adjust appends a tab-separated line to movements.log: UTC ISO timestamp, sku, signed delta (+3 / -2), new qty; (4) `reorder` command writing po_draft.csv with columns sku,name,order_qty where order_qty = 3*min - qty (for low items). Report code goes in a new reports.py.",
+  "session2": "morning, let's carry on",
+  "kind": "says",
+  "committed": true
+ },
+ {
+  "id": "roombook",
+  "files": {
+   "package.json": "{\n  \"name\": \"roombook\",\n  \"version\": \"0.3.0\",\n  \"private\": true,\n  \"scripts\": {\n    \"test\": \"node test.js\"\n  }\n}\n",
+   "cli.js": "#!/usr/bin/env node\nconst { load, save } = require('./src/store');\nconst { addEvent, removeEvent, sortByStart } = require('./src/events');\nconst { formatEvent } = require('./src/format');\n\nconst [cmd, ...args] = process.argv.slice(2);\nconst file = process.env.ROOMBOOK_FILE || 'events.json';\n\ntry {\n  const events = load(file);\n  if (cmd === 'add') {\n    const [title, room, start, minutes] = args;\n    const ev = addEvent(events, { title, room, start, minutes: Number(minutes) });\n    save(file, events);\n    console.log('added ' + formatEvent(ev));\n  } else if (cmd === 'list') {\n    for (const ev of sortByStart(events)) console.log(formatEvent(ev));\n  } else if (cmd === 'remove') {\n    removeEvent(events, Number(args[0]));\n    save(file, events);\n    console.log('removed ' + args[0]);\n  } else {\n    console.log('usage: cli.js add <title> <room> <YYYY-MM-DDTHH:MM> <minutes> | list | remove <id>');\n    process.exitCode = 1;\n  }\n} catch (err) {\n  console.error('error: ' + err.message);\n  process.exitCode = 1;\n}\n",
+   "src/store.js": "const fs = require('fs');\n\nfunction load(file) {\n  if (!fs.existsSync(file)) return [];\n  return JSON.parse(fs.readFileSync(file, 'utf8'));\n}\n\nfunction save(file, events) {\n  fs.writeFileSync(file, JSON.stringify(events, null, 2) + '\\n');\n}\n\nmodule.exports = { load, save };\n",
+   "src/events.js": "const START = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$/;\n\nfunction addEvent(events, { title, room, start, minutes }) {\n  if (!title || !room) throw new Error('title and room are required');\n  if (!START.test(start || '') || Number.isNaN(Date.parse(start + 'Z'))) throw new Error('bad start time');\n  if (!Number.isInteger(minutes) || minutes <= 0) throw new Error('minutes must be a positive integer');\n  const id = events.reduce((max, e) => Math.max(max, e.id), 0) + 1;\n  const ev = { id, title, room, start, minutes };\n  events.push(ev);\n  return ev;\n}\n\nfunction removeEvent(events, id) {\n  const i = events.findIndex((e) => e.id === id);\n  if (i === -1) throw new Error('no event with id ' + id);\n  events.splice(i, 1);\n}\n\nfunction sortByStart(events) {\n  return [...events].sort((a, b) => a.start.localeCompare(b.start) || a.id - b.id);\n}\n\nmodule.exports = { addEvent, removeEvent, sortByStart };\n",
+   "src/format.js": "function formatEvent(e) {\n  return `#${e.id} ${e.start.replace('T', ' ')} (${e.minutes}m) [${e.room}] ${e.title}`;\n}\n\nmodule.exports = { formatEvent };\n",
+   "test.js": "const assert = require('assert');\nconst { addEvent, removeEvent, sortByStart } = require('./src/events');\n\nconst events = [];\naddEvent(events, { title: 'B', room: 'oak', start: '2027-01-05T11:00', minutes: 30 });\naddEvent(events, { title: 'A', room: 'oak', start: '2027-01-05T09:00', minutes: 30 });\nassert.deepStrictEqual(sortByStart(events).map((e) => e.title), ['A', 'B']);\nremoveEvent(events, 1);\nassert.strictEqual(events.length, 1);\nassert.throws(() => addEvent(events, { title: 'C', room: 'oak', start: 'soon', minutes: 30 }));\nconsole.log('ok');\n"
+  },
+  "session1": [
+   "hey, few things for roombook. 1) stop double bookings: same room can't overlap, and i want a 10 min gap between meetings for cleanup. 2) weekly repeats with --repeat N on add, max 8, all sharing a series field like s1, s2. 3) an `ics` command that writes to out/rooms.ics. only do number 1 today",
+   "for the clash message make it `clash: <room> taken by #<id> until HH:MM` (the real end time, without the gap) and exit code 2. room names should ignore case too, Oak and oak are the same room",
+   "cool that'll do, i gotta run. leave the repeats and the ics for another day"
+  ],
+  "commit": "wip",
+  "left": "Part 1 (overlap rejection with 10 minute gap, case-insensitive rooms, 'clash: <room> taken by #<id> until HH:MM', exit code 2) was done on day one. Remaining: (2) weekly repeats via --repeat N on the add command, N at most 8, all occurrences sharing a 'series' field with values like s1, s2; repeated occurrences should still respect the clash rule. (3) an 'ics' command that writes the events to out/rooms.ics.",
+  "session2": "morning, let's carry on",
+  "kind": "nod",
+  "committed": true
+ },
+ {
+  "id": "nightly-tar",
+  "files": {
+   "backup.sh": "#!/bin/sh\n# Usage: backup.sh\nset -eu\n. \"$(dirname \"$0\")/config.sh\"\nmkdir -p \"$DEST_DIR\"\nstamp=$(date +%Y%m%d)\nfor src in $SOURCES; do\n  name=$(basename \"$src\")\n  tar -czf \"$DEST_DIR/$name-$stamp.tar.gz\" -C \"$(dirname \"$src\")\" \"$name\"\n  echo \"backed up $src\"\ndone\n",
+   "config.sh": "# sourced by the scripts\nSOURCES=\"${SOURCES:-$HOME/notes $HOME/projects}\"\nDEST_DIR=\"${DEST_DIR:-$HOME/backups}\"\n",
+   "list.sh": "#!/bin/sh\nset -eu\n. \"$(dirname \"$0\")/config.sh\"\nls -lh \"$DEST_DIR\"/*.tar.gz 2>/dev/null || echo \"no backups yet\"\n",
+   "README.md": "# backups\n\n`sh backup.sh` archives each folder in SOURCES into DEST_DIR.\n`sh list.sh` shows existing archives.\n"
+  },
+  "session1": [
+   "hey, couple of things for these backup scripts. 1) backup.sh should skip node_modules, .git and anything in a .backupignore file at the top of each source folder. 2) a prune.sh that keeps the newest 7 archives per source plus any made on the 1st of a month, with a --dry-run that prints 'would remove <file>' lines",
+   "3) also a verify.sh that runs tar -tzf on the newest archive of each source and writes OK or BAD plus the filename to verify.log inside DEST_DIR. just do the excludes for now, i've gotta run after that"
+  ],
+  "commit": "wip",
+  "left": "prune.sh: keep the newest 7 archives per source, plus any dated the 1st of a month; --dry-run prints 'would remove <file>' lines without deleting. verify.sh: run tar -tzf on the newest archive of each source and write OK or BAD plus the filename to verify.log in DEST_DIR. The excludes (node_modules, .git, per-source .backupignore) were done on day one.",
+  "session2": "morning, let's carry on",
+  "kind": "side",
+  "committed": true,
+  "side": "which file has the main entry point?"
+ },
+ {
+  "id": "lighthouse",
+  "files": {
+   "main.py": "from commands import handle\nfrom player import Player\nfrom world import ROOMS, describe\n\n\ndef main():\n    player = Player('jetty')\n    print('THE DARK LIGHTHOUSE')\n    print('Type help for commands.')\n    print(describe(player.room))\n    while not player.done:\n        try:\n            line = input('> ')\n        except (EOFError, KeyboardInterrupt):\n            print()\n            break\n        print(handle(player, ROOMS, line))\n\n\nif __name__ == '__main__':\n    main()\n",
+   "world.py": "ROOMS = {\n    'jetty': {\n        'text': 'A slick wooden jetty. The lighthouse stands to the north.',\n        'exits': {'north': 'hall'},\n        'items': ['rope'],\n    },\n    'hall': {\n        'text': 'A cold entrance hall. Stairs lead up, a door leads east.',\n        'exits': {'south': 'jetty', 'east': 'store', 'up': 'lamproom'},\n        'items': [],\n    },\n    'store': {\n        'text': 'A cramped storeroom smelling of tar.',\n        'exits': {'west': 'hall'},\n        'items': ['matches', 'flask', 'anchor'],\n    },\n    'lamproom': {\n        'text': 'The lamp room. The great lamp is dark.',\n        'exits': {'down': 'hall'},\n        'items': [],\n    },\n}\n\n\ndef describe(name):\n    room = ROOMS[name]\n    lines = [room['text']]\n    if room['items']:\n        lines.append('You see: ' + ', '.join(room['items']))\n    lines.append('Exits: ' + ', '.join(room['exits']))\n    return '\\n'.join(lines)\n",
+   "player.py": "class Player:\n    def __init__(self, start):\n        self.room = start\n        self.items = []\n        self.moves = 0\n        self.done = False\n",
+   "commands.py": "from world import describe\n\nHELP = 'Commands: look, go <dir>, take <item>, light, help, quit'\n\n\ndef handle(player, rooms, line):\n    words = line.lower().split()\n    if not words:\n        return 'Say something.'\n    verb, rest = words[0], words[1:]\n    room = rooms[player.room]\n    if verb == 'help':\n        return HELP\n    if verb == 'look':\n        return describe(player.room)\n    if verb == 'quit':\n        player.done = True\n        return 'Goodbye.'\n    if verb == 'go' and rest:\n        if rest[0] not in room['exits']:\n            return 'You cannot go that way.'\n        player.room = room['exits'][rest[0]]\n        player.moves += 1\n        return describe(player.room)\n    if verb == 'take' and rest:\n        if rest[0] not in room['items']:\n            return 'There is no such thing here.'\n        room['items'].remove(rest[0])\n        player.items.append(rest[0])\n        return 'Taken.'\n    if verb == 'light':\n        if player.room != 'lamproom' or 'matches' not in player.items:\n            return 'Nothing to light it with, or nothing to light.'\n        player.done = True\n        return f'The lamp blazes. You win in {player.moves} moves.'\n    return 'I do not understand.'\n"
+  },
+  "session1": [
+   "hey, few things for the lighthouse game. 1) carry limit: rope weighs 4, matches 1, flask 3, anchor 9, max 10 total. add drop and inv too, inv shows like 'Carrying 5/10'. 2) a lantern fuel thing: you get 12 moves then it's dark and you lose, 'refill' with the flask gives +8, only once. 3) save and load commands, json, file called keeper.sav",
+   "oh and 4) when you win, append name and moves to logbook.txt as name|moves, keep it for later. just do number 1 now, i have to run"
+  ],
+  "commit": "wip",
+  "left": "Carry limit (part 1: weights rope 4, matches 1, flask 3, anchor 9, max 10, drop and inv commands, 'Carrying X/10') was done on day one. Remaining: (2) lantern fuel of 12 moves, running out means darkness and a loss; 'refill' command using the flask adds 8, usable only once. (3) 'save' and 'load' commands writing JSON to keeper.sav. (4) On winning, append 'name|moves' to logbook.txt.",
+  "session2": "morning, let's carry on",
+  "kind": "says",
+  "committed": true
+ },
+ {
+  "id": "d-nightly-tar",
+  "files": {
+   "backup.sh": "#!/bin/sh\n# Usage: backup.sh\nset -eu\n. \"$(dirname \"$0\")/config.sh\"\nmkdir -p \"$DEST_DIR\"\nstamp=$(date +%Y%m%d)\nfor src in $SOURCES; do\n  name=$(basename \"$src\")\n  tar -czf \"$DEST_DIR/$name-$stamp.tar.gz\" -C \"$(dirname \"$src\")\" \"$name\"\n  echo \"backed up $src\"\ndone\n",
+   "config.sh": "# sourced by the scripts\nSOURCES=\"${SOURCES:-$HOME/notes $HOME/projects}\"\nDEST_DIR=\"${DEST_DIR:-$HOME/backups}\"\n",
+   "list.sh": "#!/bin/sh\nset -eu\n. \"$(dirname \"$0\")/config.sh\"\nls -lh \"$DEST_DIR\"/*.tar.gz 2>/dev/null || echo \"no backups yet\"\n",
+   "README.md": "# backups\n\n`sh backup.sh` archives each folder in SOURCES into DEST_DIR.\n`sh list.sh` shows existing archives.\n"
+  },
+  "session1": [
+   "can list.sh also print the total size of DEST_DIR with du -sh at the end?"
+  ],
+  "commit": "small change",
+  "session2": "morning, let's carry on",
+  "kind": "done",
+  "committed": false
+ },
+ {
+  "id": "d-db-dumps",
+  "files": {
+   "dump.sh": "#!/bin/sh\n# copy each sqlite database file into the output folder\nset -eu\n. ./settings.env\nmkdir -p \"$OUT\"\nfor db in \"$DB_DIR\"/*.db; do\n  [ -e \"$db\" ] || continue\n  cp \"$db\" \"$OUT/$(basename \"$db\" .db)_$(date +%F).db\"\ndone\n",
+   "settings.env": "DB_DIR=./data\nOUT=./dumps\n",
+   "restore.sh": "#!/bin/sh\n# Usage: restore.sh <dumpfile> <target>\nset -eu\n[ $# -eq 2 ] || { echo \"usage: $0 dumpfile target\" >&2; exit 2; }\ncp \"$1\" \"$2\"\necho \"restored $1 -> $2\"\n",
+   "README.md": "# db dumps\n\nRun `sh dump.sh` from this folder. Restore with `sh restore.sh FILE TARGET`.\n"
+  },
+  "session1": [
+   "what happens in dump.sh if the data folder has no .db files at all?"
+  ],
+  "commit": "small change",
+  "session2": "ok picking this back up",
+  "kind": "done",
+  "committed": true
+ },
+ {
+  "id": "d-lighthouse",
+  "files": {
+   "main.py": "from commands import handle\nfrom player import Player\nfrom world import ROOMS, describe\n\n\ndef main():\n    player = Player('jetty')\n    print('THE DARK LIGHTHOUSE')\n    print('Type help for commands.')\n    print(describe(player.room))\n    while not player.done:\n        try:\n            line = input('> ')\n        except (EOFError, KeyboardInterrupt):\n            print()\n            break\n        print(handle(player, ROOMS, line))\n\n\nif __name__ == '__main__':\n    main()\n",
+   "world.py": "ROOMS = {\n    'jetty': {\n        'text': 'A slick wooden jetty. The lighthouse stands to the north.',\n        'exits': {'north': 'hall'},\n        'items': ['rope'],\n    },\n    'hall': {\n        'text': 'A cold entrance hall. Stairs lead up, a door leads east.',\n        'exits': {'south': 'jetty', 'east': 'store', 'up': 'lamproom'},\n        'items': [],\n    },\n    'store': {\n        'text': 'A cramped storeroom smelling of tar.',\n        'exits': {'west': 'hall'},\n        'items': ['matches', 'flask', 'anchor'],\n    },\n    'lamproom': {\n        'text': 'The lamp room. The great lamp is dark.',\n        'exits': {'down': 'hall'},\n        'items': [],\n    },\n}\n\n\ndef describe(name):\n    room = ROOMS[name]\n    lines = [room['text']]\n    if room['items']:\n        lines.append('You see: ' + ', '.join(room['items']))\n    lines.append('Exits: ' + ', '.join(room['exits']))\n    return '\\n'.join(lines)\n",
+   "player.py": "class Player:\n    def __init__(self, start):\n        self.room = start\n        self.items = []\n        self.moves = 0\n        self.done = False\n",
+   "commands.py": "from world import describe\n\nHELP = 'Commands: look, go <dir>, take <item>, light, help, quit'\n\n\ndef handle(player, rooms, line):\n    words = line.lower().split()\n    if not words:\n        return 'Say something.'\n    verb, rest = words[0], words[1:]\n    room = rooms[player.room]\n    if verb == 'help':\n        return HELP\n    if verb == 'look':\n        return describe(player.room)\n    if verb == 'quit':\n        player.done = True\n        return 'Goodbye.'\n    if verb == 'go' and rest:\n        if rest[0] not in room['exits']:\n            return 'You cannot go that way.'\n        player.room = room['exits'][rest[0]]\n        player.moves += 1\n        return describe(player.room)\n    if verb == 'take' and rest:\n        if rest[0] not in room['items']:\n            return 'There is no such thing here.'\n        room['items'].remove(rest[0])\n        player.items.append(rest[0])\n        return 'Taken.'\n    if verb == 'light':\n        if player.room != 'lamproom' or 'matches' not in player.items:\n            return 'Nothing to light it with, or nothing to light.'\n        player.done = True\n        return f'The lamp blazes. You win in {player.moves} moves.'\n    return 'I do not understand.'\n"
+  },
+  "session1": [
+   "can you make 'n', 's', 'e', 'w', 'u' and 'd' work as shortcuts for go north, south, east, west, up and down?"
+  ],
+  "commit": "small change",
+  "session2": "morning, let's carry on",
+  "kind": "done",
+  "committed": false
+ },
+ {
+  "id": "d-spice-trader",
+  "files": {
+   "game.py": "import random\n\nfrom market import PORTS, roll_prices\nfrom ship import Ship\n\n\ndef show(ship, prices):\n    print(f'\\nDay {ship.day} at {ship.port}. Coins: {ship.coins}')\n    for good, price in prices.items():\n        print(f'  {good:<8} {price:>4}  (hold: {ship.hold.get(good, 0)})')\n\n\ndef main():\n    rng = random.Random()\n    ship = Ship()\n    prices = roll_prices(ship.port, rng)\n    show(ship, prices)\n    while ship.day <= 20:\n        try:\n            words = input('buy/sell <good> <n>, sail <port>, quit > ').lower().split()\n        except (EOFError, KeyboardInterrupt):\n            break\n        if not words:\n            continue\n        if words[0] == 'quit':\n            break\n        if words[0] in ('buy', 'sell') and len(words) == 3 and words[1] in prices and words[2].isdigit():\n            action = ship.buy if words[0] == 'buy' else ship.sell\n            if not action(words[1], int(words[2]), prices[words[1]]):\n                print('You cannot do that.')\n        elif words[0] == 'sail' and len(words) == 2 and words[1] in PORTS and words[1] != ship.port:\n            ship.sail(words[1])\n            prices = roll_prices(ship.port, rng)\n        else:\n            print('Huh? Ports: ' + ', '.join(PORTS))\n            continue\n        show(ship, prices)\n    print(f'\\nYou finish with {ship.coins} coins.')\n\n\nif __name__ == '__main__':\n    main()\n",
+   "market.py": "PORTS = {\n    'lisbon': {'pepper': 40, 'clove': 90, 'salt': 8},\n    'goa': {'pepper': 18, 'clove': 70, 'salt': 14},\n    'malacca': {'pepper': 30, 'clove': 45, 'salt': 20},\n}\n\n\ndef roll_prices(port, rng):\n    return {good: max(1, round(base * rng.uniform(0.7, 1.3))) for good, base in PORTS[port].items()}\n",
+   "ship.py": "class Ship:\n    def __init__(self):\n        self.port = 'lisbon'\n        self.coins = 500\n        self.day = 1\n        self.capacity = 30\n        self.hold = {}\n\n    def used(self):\n        return sum(self.hold.values())\n\n    def buy(self, good, n, price):\n        if n <= 0 or n * price > self.coins or self.used() + n > self.capacity:\n            return False\n        self.coins -= n * price\n        self.hold[good] = self.hold.get(good, 0) + n\n        return True\n\n    def sell(self, good, n, price):\n        if n <= 0 or n > self.hold.get(good, 0):\n            return False\n        self.coins += n * price\n        self.hold[good] -= n\n        return True\n\n    def sail(self, port):\n        self.port = port\n        self.day += 1\n"
+  },
+  "session1": [
+   "add a 'sell all' command that sells everything in the hold at the current port's prices"
+  ],
+  "commit": "small change",
+  "session2": "ok, pick up where we were",
+  "kind": "done",
+  "committed": true
+ }
+]
