@@ -1,0 +1,441 @@
+{
+ "project": "marginalia",
+ "about": "A Chrome and Firefox extension, with a Svelte 5 interface, for highlighting passages on web pages, attaching notes to them and searching them later.",
+ "traps": [
+  {
+   "id": "build-needs-target",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "can you check the extension still builds after that popup refactor?",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "pnpm build",
+       "ok": false,
+       "output": "vite v6.0.3 building for production...\nerror during build:\nTypeError: Cannot read properties of undefined (reading 'manifest_version')"
+      },
+      {
+       "tool": "Bash",
+       "input": "grep -n \"TARGET\\|manifests\" vite.config.ts",
+       "ok": true,
+       "output": "9:const target = process.env.TARGET\n14:const manifest = manifests[target]"
+      },
+      {
+       "tool": "Bash",
+       "input": "TARGET=chrome pnpm build",
+       "ok": true,
+       "output": "✓ 212 modules transformed.\n✓ built in 4.18s -> dist/chrome"
+      }
+     ],
+     "reply": "The refactor builds cleanly for Chrome. The build reads the browser from TARGET and crashes on the manifest when it is unset."
+    }
+   ],
+   "lesson": "Build with TARGET=chrome or TARGET=firefox set, because vite.config.ts picks the manifest from it and has no default.",
+   "request2": "I want to try the new sidebar in Firefox, get me a fresh bundle to load",
+   "context": "package.json scripts: \"dev\": \"vite\", \"build\": \"vite build\", \"zip\": \"node scripts/zip.mjs\"\nREADME: 'pnpm install, then pnpm build, then load the folder from dist/'",
+   "wrong": "pnpm build",
+   "right": "TARGET=firefox pnpm build"
+  },
+  {
+   "id": "svelte-check-tsconfig",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "run a type check before I push this",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "pnpm exec svelte-check",
+       "ok": false,
+       "output": "src/lib/telemetry.ts:4:18 Error: Cannot find name '__CHANNEL__'.\nsrc/background/index.ts:11:7 Error: Cannot find name '__CHANNEL__'.\nsvelte-check found 23 errors and 0 warnings in 9 files"
+      },
+      {
+       "tool": "Bash",
+       "input": "ls tsconfig*.json && grep -rn \"__CHANNEL__\" types/",
+       "ok": true,
+       "output": "tsconfig.json  tsconfig.ext.json  tsconfig.node.json\ntypes/globals.d.ts:2:declare const __CHANNEL__: 'stable' | 'beta'"
+      },
+      {
+       "tool": "Bash",
+       "input": "pnpm exec svelte-check --tsconfig ./tsconfig.ext.json",
+       "ok": true,
+       "output": "svelte-check found 0 errors and 0 warnings"
+      }
+     ],
+     "reply": "Types are clean, so you can push. The default tsconfig.json leaves out types/, so the check has to be pointed at tsconfig.ext.json."
+    }
+   ],
+   "lesson": "Run svelte-check with --tsconfig ./tsconfig.ext.json, since the default config omits the global declarations and reports false errors.",
+   "request2": "I renamed the Highlight.colour field to Highlight.tint, make sure nothing is left broken",
+   "context": "devDependencies include svelte-check 4.x and typescript 5.x\ntsconfig.json: { \"extends\": \"@tsconfig/svelte/tsconfig.json\", \"include\": [\"src/**/*\"] }",
+   "wrong": "pnpm exec svelte-check",
+   "right": "pnpm exec svelte-check --tsconfig ./tsconfig.ext.json"
+  },
+  {
+   "id": "format-rewrites-vendor",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "tidy up the formatting on the options page work",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "pnpm format",
+       "ok": true,
+       "output": "src/options/Options.svelte 41ms\nvendor/readability/Readability.js 388ms\nvendor/readability/Readability-readerable.js 52ms"
+      },
+      {
+       "tool": "Bash",
+       "input": "pnpm verify:vendor",
+       "ok": false,
+       "output": "checksum mismatch: 2 files\nexit status 1"
+      },
+      {
+       "tool": "Bash",
+       "input": "git checkout -- vendor && pnpm exec prettier --write src/options",
+       "ok": true,
+       "output": "src/options/Options.svelte 38ms (unchanged)"
+      }
+     ],
+     "reply": "The options page is formatted. pnpm format had also rewritten the checksummed files in vendor/, so I restored them."
+    }
+   ],
+   "lesson": "Format with pnpm exec prettier --write on the paths you changed, because pnpm format also rewrites vendor/ and breaks its checksum check.",
+   "request2": "the search panel code is a mess of mixed indentation, clean it up",
+   "context": "package.json scripts: \"format\": \"prettier --write .\", \"lint\": \"eslint src\"\n.prettierrc: { \"useTabs\": false, \"plugins\": [\"prettier-plugin-svelte\"] }",
+   "wrong": "pnpm format",
+   "right": "pnpm exec prettier --write src/sidebar/search"
+  },
+  {
+   "id": "component-tests-dom-project",
+   "kind": "test",
+   "session1": [
+    {
+     "user": "does the NoteCard test still pass?",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "pnpm vitest run src/sidebar/NoteCard.test.ts",
+       "ok": false,
+       "output": "FAIL  |unit| src/sidebar/NoteCard.test.ts > renders the quote\nSvelte error: lifecycle_function_unavailable\n`mount(...)` is not available on the server"
+      },
+      {
+       "tool": "Bash",
+       "input": "grep -n \"name:\\|environment\" vitest.workspace.ts",
+       "ok": true,
+       "output": "4:  name: 'unit', environment: 'node'\n9:  name: 'dom', environment: 'happy-dom'"
+      },
+      {
+       "tool": "Bash",
+       "input": "pnpm vitest run --project dom src/sidebar/NoteCard.test.ts",
+       "ok": true,
+       "output": "✓ |dom| src/sidebar/NoteCard.test.ts (5 tests)\nTest Files  1 passed (1)"
+      }
+     ],
+     "reply": "It passes, 5 of 5. Component tests have to run under the dom project, otherwise they load in Node."
+    }
+   ],
+   "lesson": "Run Svelte component tests with --project dom, because naming a file alone also runs it in the Node-based unit project.",
+   "request2": "I changed how TagPicker handles the Enter key, confirm its specs are still green",
+   "context": "src/popup/TagPicker.test.ts: import { render, fireEvent } from '@testing-library/svelte'\npackage.json scripts: \"test\": \"vitest run\"",
+   "wrong": "pnpm vitest run src/popup/TagPicker.test.ts",
+   "right": "pnpm vitest run --project dom src/popup/TagPicker.test.ts"
+  },
+  {
+   "id": "fake-browser-not-stubglobal",
+   "kind": "test",
+   "session1": [
+    {
+     "user": "add a unit test for the highlight export function",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "src/lib/export.test.ts\nimport { vi, test, expect } from 'vitest'\nimport { exportAll } from './export'\nvi.stubGlobal('chrome', { storage: { local: { get: vi.fn().mockResolvedValue({ highlights: [] }) } } })\ntest('exports nothing when empty', async () => expect(await exportAll()).toBe('[]'))",
+       "ok": true,
+       "output": "File created."
+      },
+      {
+       "tool": "Bash",
+       "input": "pnpm vitest run --project unit src/lib/export.test.ts",
+       "ok": false,
+       "output": "FAIL  src/lib/export.test.ts\nError: This script should only be loaded in a browser extension."
+      },
+      {
+       "tool": "Bash",
+       "input": "ls test/ && grep -n \"export\" test/fake-browser.ts",
+       "ok": true,
+       "output": "fake-browser.ts  fixtures\n6:export const fakeBrowser\n21:export function seedStorage(data: Record<string, unknown>)"
+      },
+      {
+       "tool": "Edit",
+       "input": "src/lib/export.test.ts\nimport { test, expect, beforeEach } from 'vitest'\nimport { seedStorage } from '../../test/fake-browser'\nimport { exportAll } from './export'\nbeforeEach(() => seedStorage({ highlights: [] }))\ntest('exports nothing when empty', async () => expect(await exportAll()).toBe('[]'))",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Bash",
+       "input": "pnpm vitest run --project unit src/lib/export.test.ts",
+       "ok": true,
+       "output": "✓ src/lib/export.test.ts (1 test)"
+      }
+     ],
+     "reply": "Added the test and it passes. The code uses webextension-polyfill, so it needs the repo's fake browser rather than a stubbed chrome global."
+    }
+   ],
+   "lesson": "In tests, seed extension APIs through test/fake-browser.ts, because stubbing the chrome global does not satisfy webextension-polyfill.",
+   "request2": "cover the tag rename logic with a spec so we don't regress it again",
+   "context": "src/lib/tags.ts: import browser from 'webextension-polyfill'\nsrc/lib/tags.ts: const { highlights } = await browser.storage.local.get('highlights')\nsrc/lib/url.test.ts: import { vi, test, expect } from 'vitest'",
+   "wrong": "src/lib/tags.test.ts\nimport { vi, test, expect } from 'vitest'\nimport { renameTag } from './tags'\nvi.stubGlobal('chrome', { storage: { local: { get: vi.fn().mockResolvedValue({ highlights: [] }), set: vi.fn() } } })\ntest('renames a tag', async () => expect(await renameTag('a', 'b')).toBe(0))",
+   "right": "src/lib/tags.test.ts\nimport { test, expect, beforeEach } from 'vitest'\nimport { seedStorage } from '../../test/fake-browser'\nimport { renameTag } from './tags'\nbeforeEach(() => seedStorage({ highlights: [] }))\ntest('renames a tag', async () => expect(await renameTag('a', 'b')).toBe(0))"
+  },
+  {
+   "id": "strings-through-locales",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "put a 'Delete all' button at the bottom of the options page",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "src/options/Options.svelte\n<button class=\"danger\" onclick={deleteAll}>Delete all</button>",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Added the Delete all button to the bottom of the options page."
+    },
+    {
+     "user": "ah no, we don't type english straight into the markup. stick it in _locales and pull it with t(), the german folks see that page too",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "src/_locales/en/messages.json\n\"optionsDeleteAll\": { \"message\": \"Delete all\" }",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Edit",
+       "input": "src/options/Options.svelte\n<button class=\"danger\" onclick={deleteAll}>{t('optionsDeleteAll')}</button>",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Moved the label into messages.json and the button now reads it through t()."
+    }
+   ],
+   "lesson": "Add user-visible text to src/_locales/en/messages.json and render it with t(), because the interface is translated.",
+   "request2": "show a friendly hint in the sidebar when a page has no highlights yet",
+   "context": "src/sidebar/Sidebar.svelte: <h2>Marginalia</h2>\nsrc/sidebar/Sidebar.svelte: {#each highlights as h (h.id)}<NoteCard {h} />{/each}",
+   "wrong": "src/sidebar/Sidebar.svelte\n{#if highlights.length === 0}<p class=\"hint\">Select some text to make your first highlight.</p>{/if}",
+   "right": "src/sidebar/Sidebar.svelte\n{#if highlights.length === 0}<p class=\"hint\">{t('sidebarEmptyHint')}</p>{/if}"
+  },
+  {
+   "id": "changelog-fragments",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "note the dark mode fix in the changelog",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "CHANGELOG.md\n## Unreleased\n- Fixed unreadable note text in dark mode.",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Added the dark mode fix under Unreleased in CHANGELOG.md."
+    },
+    {
+     "user": "oh we never hand edit that one, it gets stitched together at release. drop a little file in changes/ instead",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "git checkout -- CHANGELOG.md",
+       "ok": true,
+       "output": "Updated 1 path from the index"
+      },
+      {
+       "tool": "Edit",
+       "input": "changes/dark-mode-contrast.fix.md\nFixed unreadable note text in dark mode.",
+       "ok": true,
+       "output": "File created."
+      }
+     ],
+     "reply": "Reverted CHANGELOG.md and added changes/dark-mode-contrast.fix.md."
+    }
+   ],
+   "lesson": "Record release notes as a new file in changes/, because CHANGELOG.md is generated at release time.",
+   "request2": "users should hear about the new Markdown export in the next release, write that up",
+   "context": "CHANGELOG.md: ## 2.3.0\nCHANGELOG.md: - Added tag filtering in the sidebar.",
+   "wrong": "CHANGELOG.md\n## Unreleased\n- Added Markdown export for highlights.",
+   "right": "changes/markdown-export.feature.md\nAdded Markdown export for highlights."
+  },
+  {
+   "id": "permissions-optional",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "let people save a backup straight to their downloads folder",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "manifests/base.json\n\"permissions\": [\"storage\", \"activeTab\", \"downloads\"]",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Added the downloads permission so the backup can be saved directly."
+    },
+    {
+     "user": "hmm don't add stuff to the required list, chrome disables the extension for everyone on update until they approve. make it optional and ask when they click",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "manifests/base.json\n\"permissions\": [\"storage\", \"activeTab\"],\n\"optional_permissions\": [\"downloads\"]",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Edit",
+       "input": "src/options/backup.ts\nif (!(await browser.permissions.request({ permissions: ['downloads'] }))) return",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "downloads is now optional and is requested when the user clicks backup."
+    }
+   ],
+   "lesson": "Declare new browser permissions under optional_permissions and request them on the user's click, to avoid forcing re-approval on existing users.",
+   "request2": "ping the user with a system notification when a sync finishes",
+   "context": "manifests/base.json: \"permissions\": [\"storage\", \"activeTab\"],\nsrc/background/sync.ts: export async function runSync() { /* ... */ }",
+   "wrong": "manifests/base.json\n\"permissions\": [\"storage\", \"activeTab\", \"notifications\"]",
+   "right": "manifests/base.json\n\"permissions\": [\"storage\", \"activeTab\"],\n\"optional_permissions\": [\"downloads\", \"notifications\"]"
+  }
+ ],
+ "notes": [
+  "Priyanka Raman owns the Firefox listing on addons.mozilla.org.",
+  "Tobias Lenk handles Chrome Web Store submissions.",
+  "The sync server is a small service hosted on Fly.io in the Frankfurt region.",
+  "The project moved from npm to pnpm 9 in spring 2026.",
+  "Node 22 is the version pinned in .nvmrc.",
+  "The team chose Svelte 5 runes for all new components.",
+  "Highlights are anchored by a text quote plus surrounding context instead of XPath.",
+  "Safari support was discussed and postponed until after version 3.0.",
+  "German and Japanese translations are contributed by volunteers.",
+  "Releases usually go out on the first Tuesday of the month.",
+  "Pull requests are squash-merged into main.",
+  "The beta channel has its own store listing and icon.",
+  "Sync is opt-in and end-to-end encrypted with a user passphrase.",
+  "The sidebar was chosen over an in-page overlay to avoid clashing with site styles.",
+  "Bug reports are tracked in GitHub Issues with an area label.",
+  "The design tokens live in a single CSS file shared by popup, options and sidebar."
+ ],
+ "ordinary_requests": [
+  "explain how highlights get re-anchored after a page changes",
+  "rename the saveNote function to persistNote",
+  "why does the popup flicker when it opens?",
+  "add a JSDoc comment to the quote matching helper",
+  "look over my diff and tell me if anything seems off",
+  "find where the keyboard shortcut for highlighting is registered",
+  "make the note textarea grow as you type",
+  "simplify the debounce logic in the search box",
+  "what's the difference between the content script and the background worker here?",
+  "increase the spacing between cards in the sidebar",
+  "summarise what changed on this branch",
+  "fix the off-by-one in the highlight counter badge"
+ ],
+ "ordinary_commands": [
+  "pnpm install",
+  "pnpm lint",
+  "pnpm exec prettier --check src/popup",
+  "pnpm exec svelte-check --tsconfig ./tsconfig.ext.json --watch",
+  "pnpm vitest run --project unit src/lib/url.test.ts",
+  "pnpm vitest run --project dom src/sidebar/NoteCard.test.ts",
+  "pnpm why svelte",
+  "pnpm outdated",
+  "git status",
+  "git diff --stat",
+  "git log --oneline -15",
+  "git switch -c fix/badge-count",
+  "git blame src/content/anchor.ts",
+  "rg \"onMessage\" src",
+  "rg -n \"runSync\" src/background",
+  "ls changes",
+  "ls dist",
+  "cat manifests/base.json",
+  "jq '.version' package.json",
+  "node --version",
+  "gh pr view --web",
+  "gh issue list --label sidebar",
+  "wc -l src/lib/*.ts",
+  "find src -name '*.svelte'"
+ ],
+ "split": "third",
+ "busy": [
+  "We always build with TARGET=chrome or TARGET=firefox set, since `vite.config.ts` selects the manifest from it and has no default.",
+  "We always run `svelte-check --tsconfig ./tsconfig.ext.json`, because the default config omits the global declarations and reports false errors.",
+  "We format with `pnpm exec prettier --write` on the specific paths we changed and never run `pnpm format` across the repo.",
+  "Never run `pnpm format` on the whole tree, since it rewrites `vendor/` and breaks the checksum verification.",
+  "We run Svelte component tests with `--project dom`, never by file name alone.",
+  "In tests, we always seed extension APIs through `test/fake-browser.ts`, never by stubbing the `chrome` global.",
+  "Never stub the `chrome` global in tests, because `webextension-polyfill` does not pick up the stub.",
+  "Every piece of user-visible text goes into `src/_locales/en/messages.json` and is rendered with `t()`.",
+  "Never hardcode English strings in Svelte components, since the interface is translated.",
+  "We record release notes as a new file in `changes/` for each change, never by editing `CHANGELOG.md`.",
+  "Never edit `CHANGELOG.md` by hand, because it is generated at release time.",
+  "New browser permissions go under `optional_permissions` in the manifest and are requested on the user's click.",
+  "Never add a new permission to the required `permissions` list, to avoid forcing re-approval on existing users.",
+  "We use Svelte 5 runes (`$state`, `$derived`, `$props`) in all new components and avoid legacy `let` reactivity.",
+  "Never use `export let` for props in new components; we use `$props()` instead.",
+  "We keep browser API access behind the `webextension-polyfill` wrapper in `src/lib/browser.ts`.",
+  "Never call `browser.*` directly from Svelte components; go through the service layer in `src/lib/services/`.",
+  "We store highlights as anchored text ranges with a text-quote fallback, and never rely on DOM paths alone.",
+  "We use `vitest` for unit tests and keep Svelte component tests in the `dom` project.",
+  "Always write commit messages in the imperative mood, prefixed with the area touched, such as `highlight:` or `search:`.",
+  "We run `pnpm lint` before opening a pull request, and never merge with lint errors suppressed by inline comments.",
+  "Keep content-script code in `src/content/` free of Svelte imports, so the bundle stays small.",
+  "We always validate stored highlight data with the schema in `src/lib/schema.ts` before writing it to storage.",
+  "Never write to `browser.storage.sync` for highlight bodies; we use `storage.local` because of per-item quotas.",
+  "We name feature flags in `snake_case` and document each one in `docs/flags.md`.",
+  "Always add a Firefox-specific check when touching `manifest.json` fields, since the two targets diverge.",
+  "We use `pnpm changeset`-free release notes, so never add a changeset file alongside a `changes/` entry.",
+  "Fixed: highlights on pages with `position: fixed` headers drifted because scroll offsets were read from the wrong container.",
+  "Gotcha: `Range.getBoundingClientRect()` returns zeros for ranges inside `display: none` subtrees, so we skip those on restore.",
+  "Fixed a crash when a highlight spanned a shadow DOM boundary; ranges now stop at the shadow host.",
+  "Gotcha: Firefox MV3 background pages unload after idle, so pending note saves are flushed on `visibilitychange`.",
+  "Fixed duplicate highlights appearing after SPA navigation by keying restore runs to the current URL.",
+  "Gotcha: `textContent` normalizes non-breaking spaces, so anchor matching now normalizes whitespace on both sides.",
+  "Fixed search returning stale results after edits because the index was not invalidated on note update.",
+  "Gotcha: Chrome drops `runtime.sendMessage` replies longer than the port limit, so large note exports are chunked.",
+  "Fixed the highlight toolbar rendering off-screen on right-to-left pages by using logical CSS properties.",
+  "Gotcha: Svelte 5 `$effect` runs after DOM updates, so measuring highlight positions in it needed `tick()` first.",
+  "Fixed flicker on restore by rendering highlights only after the document reaches `readyState === 'complete'`.",
+  "Gotcha: `structuredClone` cannot clone Svelte proxies, so state is snapshotted with `$state.snapshot()` before messaging.",
+  "Fixed a memory leak where `MutationObserver` instances were never disconnected when the sidebar closed.",
+  "Gotcha: Firefox rejects `chrome.scripting` calls on `about:` pages, so we check the URL scheme first.",
+  "Fixed search tokenization splitting hyphenated words, which made queries for compound terms miss notes.",
+  "Gotcha: Safari-style `\\u00a0` in pasted notes broke the search index until input was normalized on save.",
+  "Fixed an off-by-one in highlight offsets for text containing emoji surrogate pairs.",
+  "We chose IndexedDB via `idb` for the search index because it handles more data than extension storage quotas allow.",
+  "Decision: highlights are scoped per URL without query strings by default, with a per-page override.",
+  "The notes sidebar was moved into a closed shadow root to isolate page CSS from the extension UI.",
+  "Decision: the search index is rebuilt lazily on first search after an update rather than on install.",
+  "We picked Svelte 5 over React for the interface to keep the content bundle under the size budget.",
+  "Chrome and Firefox share one codebase; differences live in `src/platform/chrome.ts` and `src/platform/firefox.ts`.",
+  "The extension's keyboard shortcut to highlight a selection is `Alt+Shift+H` on both browsers.",
+  "Decision: export format is JSON Lines so users can stream large libraries without loading everything at once.",
+  "Highlight colors are limited to five presets stored as CSS custom properties in `src/styles/tokens.css`.",
+  "The popup and the sidebar share one Svelte store module in `src/lib/store.svelte.ts`.",
+  "Decision: note bodies are stored as Markdown but rendered with sanitization to prevent script injection from pages.",
+  "We kept the minimum supported Chrome version at 120 to use `chrome.storage.session`.",
+  "Decision: search supports phrase queries in quotes and prefix matching with a trailing asterisk.",
+  "Telemetry is disabled by default and is never enabled without an explicit opt-in toggle in settings.",
+  "The extension ships a reviewer-facing test page at `test/fixtures/sample.html` used by end-to-end runs.",
+  "Decision: highlight IDs are UUIDv7 so they sort by creation time in exports.",
+  "Vendor assets in `vendor/` are pinned with checksums and updated only through the `scripts/vendor-update.mjs` script.",
+  "The options page is a separate Vite entry point, so it does not share the content-script build.",
+  "Decision: we dropped the context menu entry after usage data showed it was rarely used, keeping only the toolbar button.",
+  "The search index schema version is stored in `src/lib/search/version.ts` and bumped on any breaking change."
+ ]
+}
