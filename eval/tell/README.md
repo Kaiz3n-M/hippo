@@ -40,9 +40,9 @@ third. Eleven of the 28 come from one developer, who pasted lists of rules; an a
 splits it, by chance. Counted by message (each message gives the share of its R sentences that are stored) the reminder
 helps: outside that developer 11 of 17 become 15 or 16.
 
-## The change
+## The change that was tested, and taken out again
 
-`src/tell.rs`: when a message sounds like a standing order (fixed patterns, about one prompt in four), the prompt hook
+`src/tell.rs` (commit `a3b64c7`): when a message sounds like a standing order (fixed patterns, about one prompt in four), the prompt hook
 adds one line that asks the agent to save what will still hold in a later session, once. The instructions and the `remember` description name what the user says in passing first, and of the agent's own
 findings only what took effort and the code does not show. The stop question is untouched and nothing is quoted.
 
@@ -74,3 +74,47 @@ Labelled before any output of hippo on these prompts existed: 24 R sentences in 
 (both judges on 40 of the 59; the others settled by the reader). SHA-256 of the labels
 `528e3aa5a466c0010608599223b573d4c03bf9c70ce59e082c944d9f1ca2f07b`. Two of the 24 datasets turned out to be the same
 developer's; a sentence found in both counts once. 24 sentences are few: only a large difference can show.
+
+## Result: points 1, 2, 4 and 5 missed, so the reminder is dropped
+
+980 prompts, 24 R sentences. Each cell: by Haiku / by Sonnet as judge.
+
+| | next-0.16 | with the reminder |
+|---|---:|---:|
+| R sentences stored, of 24 | 18 / 16 | 18 / 19 |
+| F and P sentences stored, of 35 | 22 / 22 | 29 / 27 |
+| extra copies per stored sentence | 0.17 / 0.21 | 0.34 / 0.22 |
+| memories saved per 100 prompts | 33.3 | 26.5 |
+| of them L or K | 63% / 72% | 59% / 66% |
+| needless per 100 prompts | 12.0 / 9.4 | 10.4 / 8.6 |
+| stop questions (in vain) | 39 (1) | 41 (5) |
+
+1. **Missed.** 1.00 and 1.19 times as many, not 1.2 by both. Developers who gain and lose: 1 and 1 by Haiku, 4 and 1 by
+   Sonnet. (Each message held one R sentence, so counting by message is the same.)
+2. **Missed** by Sonnet: 6 points lower (4 by Haiku).
+3. Met: 0.87 and 0.92 times.
+4. **Missed** by two questions. The texts met it: 72 tokens more in instructions and tools, a line of 54 on 20% of the prompts.
+5. **Missed** by Haiku: twice the copies.
+6. Met as far as it was run. Haiku, 12 sessions **once** and not twice: 11 of 13 lasting things stored against 8, no order for
+   one task kept for good by either, $0.018 a session both. Four gained, one lost: no proof. One reader who knew the arms counted
+   these. **Sonnet was not run**: the money was gone.
+
+The patterns were fitted again: they reach the messages of all 19 R prompts in development and of 13 of 24 here.
+
+## What to keep from it
+
+- **next-0.16 as shipped stores 16 to 18 of 24 lasting instructions** of new developers when unasked saves are counted, and
+  8 of 13 in live sessions. The 15 of 45 in `eval/hear` counted only silent capture and answers to the stop question. The
+  gain of the CLAUDE.md line there came mostly from that difference.
+- What is left to win is not in hearing more: about a third of what is saved is needless, 9 to 12 memories per 100 prompts,
+  and in development every wording that stored more also saved more that nobody needs.
+- "What the user says first, own findings narrowed" on its own cut needless saves in development (6 against 9 per 100) with
+  one R sentence fewer and three F fewer. Not tested on new developers.
+- In live sessions, where the agent is busy, the reminder looked better than in the replay. A test of it needs live sessions
+  in number, not another replay.
+
+Limits: the replay shows one step per prompt, not the work that follows; one run each; the saves at unlabelled prompts are a
+sample of one in four, each counted four times. The judges give a saved memory the same letter in 58% of the cases.
+
+**Silent capture** (`40ef795`, kept): on 5,104 real prompts of 32 datasets it keeps 10 statements where next-0.16 keeps 12. The
+two that are gone were both wrong ("I used the …" read as a preference); nothing else changed.

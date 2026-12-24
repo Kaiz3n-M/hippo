@@ -412,9 +412,6 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
     if recall && crate::correct::says_changed(&clean) {
         out.push_str(crate::correct::HINT);
     }
-    if recall && crate::tell::may_last(&clean) {
-        out.push_str(crate::tell::HINT);
-    }
     if !saved.is_empty() {
         out.push_str("hippo saved from this message: ");
         out.push_str(&saved.iter().map(|(id, t)| format!("#{id} {t}")).collect::<Vec<_>>().join(" "));

@@ -35,7 +35,6 @@ mod snapshot;
 mod stack;
 mod stale;
 mod team;
-mod tell;
 mod text;
 mod tidy;
 mod transfer;
