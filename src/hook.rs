@@ -13,10 +13,7 @@
 use crate::capture::{self, Scope};
 use crate::engine::{Engine, Expiry, Hit, Memory, source};
 use crate::mcp::{GLOBAL, line_noted, notes};
-use crate::session::State;
-use crate::{
-    brief, glossary, goon, guard, inject, passing, playbook, routine, secrets, session, slip, stack,
-};
+use crate::{brief, glossary, goon, guard, inject, playbook, routine, secrets, session, slip, stack};
 use anyhow::Result;
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -638,45 +635,6 @@ pub fn stop(engine: &mut Engine, ns: &str, home: &Path, input: &Input, now: i64)
     }
     session::save(home, id, &st);
     Ok(reason.map_or(none, |r| json!({"decision": "block", "reason": r}).to_string()))
-}
-
-/// Remind of what the messages before this one said in passing and no memory
-/// holds yet, once, and note what this one says for the next.
-pub fn overheard(
-    engine: &mut Engine,
-    ns: &str,
-    st: &mut State,
-    embedder: &dyn crate::embed::Embedder,
-    prompt: &str,
-) -> Result<String> {
-    let p = prompt.trim();
-    if p.starts_with('/') || p.starts_with('!') || !session::is_typed(p) {
-        return Ok(String::new());
-    }
-    let left = still_untold(engine, ns, &std::mem::take(&mut st.heard))?;
-    st.heard = passing::hear(embedder, p);
-    Ok(if left.is_empty() { String::new() } else { passing::remind(&left, false) })
-}
-
-/// The same at the start of a session, for what the sessions before it in
-/// this project ended on.
-pub fn left_over(engine: &mut Engine, ns: &str, home: &Path, id: &str) -> Result<String> {
-    let left = still_untold(engine, ns, &session::take_heard(home, id, ns))?;
-    Ok(if left.is_empty() { String::new() } else { passing::remind(&left, true) })
-}
-
-/// Memories looked at, of each scope, for what was said in passing.
-const TOLD_POOL: usize = 200;
-
-fn still_untold(engine: &mut Engine, ns: &str, heard: &[String]) -> Result<Vec<String>> {
-    if heard.is_empty() {
-        return Ok(vec![]);
-    }
-    let mut mems = Vec::new();
-    for n in &engine.scope(ns) {
-        mems.extend(engine.list(n, TOLD_POOL, None)?);
-    }
-    Ok(passing::untold(heard, &mems))
 }
 
 pub fn refs(names: &[String]) -> Vec<&str> {

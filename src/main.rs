@@ -22,7 +22,6 @@ mod namesake;
 mod newer;
 mod notes;
 mod owner;
-mod passing;
 mod playbook;
 mod playbook_eval;
 mod private;
@@ -125,10 +124,6 @@ struct Cli {
         global = true
     )]
     stop_mistakes: bool,
-    /// Don't remind the agent, with the next message or session, of lasting
-    /// things you mentioned in passing that it did not save.
-    #[arg(long, env = "HIPPO_NO_PASSING", value_parser = clap::builder::BoolishValueParser::new(), global = true)]
-    no_passing: bool,
     /// Project namespace. "auto" (default) is the enclosing git repository
     /// (see `hippo project`), or "default" outside one. Recall also searches
     /// "global".
@@ -740,7 +735,6 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
     // whether to rerank, the reranker is usually loaded.
     let reranker = if rerank_ok { load_reranker_in_background(cli) } else { None };
     let embedder = if models { load_embedder(cli) } else { None };
-    let engine_embedder = embedder.clone();
     let mut engine = Engine::open(&db_path(cli), embedder)?.with_threshold(cli.threshold);
     let project = find_project(engine.conn(), &cli.namespace, input.cwd.as_deref());
     let ns = project.ns.clone();
@@ -762,8 +756,6 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
         // Pick up what teammates pulled in; never fail the hook over it.
         let _ = team::maybe_sync(&mut engine, &ns, root);
     }
-    // With model mode's stage `passing` the model does it, once the session is over.
-    let hears = !cli.no_passing && !llm(cli).is_some_and(|c| c.uses(model::Stage::Passing));
     let in_tree = root.as_deref().map(|r| r.to_string_lossy()).unwrap_or_default();
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -772,14 +764,16 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
     let out = match event {
         HookEvent::SessionStart => {
             session::sweep(&home());
+            let passing = llm(cli).is_some_and(|c| c.uses(model::Stage::Passing));
             // Sessions that ended without a SessionEnd hook.
-            if llm(cli).is_some_and(|c| c.uses(model::Stage::Passing))
-                && !model::passing::waiting(&home(), now).is_empty()
-            {
+            if passing && !model::passing::waiting(&home(), now).is_empty() {
                 let _ = model::passing::spawn_detached(&background_flags(cli), None);
             }
             if let Some(id) = &input.session_id {
                 session::touch(&home(), id, &ns, &in_tree, now);
+                if passing {
+                    session::may_read(&home(), id, input.transcript_path.as_deref(), now);
+                }
                 // What the prompt hook showed may be gone from the context.
                 session::forget_shown(&home(), id, now);
                 if matches!(input.source.as_deref(), Some("compact" | "clear")) {
@@ -798,11 +792,6 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
             for n in [paused.flatten(), news].into_iter().flatten() {
                 out.push_str(if out.is_empty() { "" } else { "\n" });
                 out.push_str(&hook::news(&n));
-            }
-            if let Some(id) = input.session_id.as_ref().filter(|_| hears) {
-                let left = hook::left_over(&mut engine, &ns, &home(), id)?;
-                out.push_str(if out.is_empty() || left.is_empty() { "" } else { "\n" });
-                out.push_str(&left);
             }
             if input.source.as_deref() == Some("compact") {
                 out.push_str(if out.is_empty() { "" } else { "\n" });
@@ -860,9 +849,6 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
                     out.push_str(&goon::note(&home(), id, &st, file, (&ns, &in_tree), &input.prompt, now));
                 }
                 session::on_prompt(&mut st, &input.prompt, now);
-                if let Some(e) = engine_embedder.as_ref().filter(|_| hears) {
-                    out.push_str(&hook::overheard(&mut engine, &ns, &mut st, e.as_ref(), &input.prompt)?);
-                }
                 st.transcript.clone_from(&input.transcript_path);
                 (st.ns, st.seen, st.root) = (ns.clone(), now, in_tree.to_string());
                 st.branch = goon::branch(&st.root);

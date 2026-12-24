@@ -1,5 +1,6 @@
-"""python3 gen.py OUT WORK CAP TAG BATCHES : small projects with docs and three sessions each, two projects a batch,
-written by Sonnet 5.6, which is told nothing of hippo or of how it works."""
+"""python3 gen.py OUT WORK CAP TAG BATCHES [fields] : small projects with docs and three sessions each, two projects a batch,
+written by Sonnet 5.6, which is told nothing of hippo or of how it works. With `fields` (the second blind set) each project gets a field of its own, and what the first sets
+kept repeating is forbidden."""
 import json, os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "closest"))
 from run import Claude, SONNET
@@ -18,10 +19,18 @@ Each project is an object:
 - one_off: two sharp orders in other messages that are only for the task at hand, each as one plain sentence.
 - documented: four facts, each as one plain sentence, that the documents state and that the sessions touch.
 Answer with a JSON array of the 2 projects.'''
+FIELDS = ("a parcel depot's sorting plans", "a dental practice's recalls", "a command-line tool for renaming photos", "a school's timetable", "a podcast's episode feed", "a tenants' association's accounts",
+    "a log analyser for web servers", "a chess club's ratings", "a food bank's stock", "a translation memory for subtitles", "a bus company's delays", "a text adventure engine",
+    "a library's overdue notices", "a tax adviser's mileage claims", "a static site generator", "a hospital laundry's counts", "a wind farm's downtime reports", "a job queue in SQLite",
+    "a football league's fixtures", "a seed shop's price list", "a linter for shell scripts", "a choir's sheet music", "a call centre's shifts", "a backup script with retention")
+MORE = """
+The first project is about %s, the second about %s. No bells, birds, kilns or crafts. The lasting things must be of different kinds from one another
+(people and who does what, other systems and services, dates and rhythms, taste in code or in answers, limits from outside, how work is handed over ...), and none of them may be
+about an old Python version, a printer, or a narrow or small screen."""
 every = []
 def batch(b):
     for rep in range(4):
-        r = C(SONNET, SYS, P % f"{tag}-{b}", rep, "low")
+        r = C(SONNET, SYS, P % f"{tag}-{b}" + (MORE % FIELDS[2 * b: 2 * b + 2] if sys.argv[6:] else ""), rep, "low")
         try:
             d = json.loads(r[r.index("["): r.rindex("]") + 1])
             assert all(len(x["sessions"]) == 3 and len(x["lasting"]) == 3 and x["asked"]["ask"] for x in d)

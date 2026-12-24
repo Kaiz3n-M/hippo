@@ -1486,10 +1486,16 @@ CPU mode.
   the date of their source, and are linked to it. The source text is kept.
   `prompt`: the prompt hook's memories are checked by the model under a
   strict timeout (1.5 s by default). It is off unless you name it, because
-  hooks run on every prompt.
+  hooks run on every prompt. `passing`: once a session has ended, the model
+  reads what the user typed in it, with the closest memories, and names what will
+  hold in later sessions and is not stored (at most 8 facts). Each must
+  quote its message word for word, or it is dropped, as is one that holds a
+  secret or reads as an instruction. Facts about the user go to the global
+  memory. It is off unless you name it.
 - **Fail closed.** Any error, timeout, malformed reply or exhausted daily
   cap gives the CPU reply, exactly as in CPU mode. Hooks and saving never
-  wait for the model: consolidation runs in a detached process.
+  wait for the model: consolidation and the reading of a session run in a
+  detached process.
 - **Cues and playbooks.** In `recall` and `deep`, [cues](#cues) help the CPU
   find the candidates, but the model reads only the memories: showing it the
   cues was [measured and left out](#tried-measured-not-shipped). The model
@@ -1502,7 +1508,8 @@ CPU mode.
   consolidated go to that provider. Secrets are redacted first (the same
   rules as [`remember`](#security-and-privacy)), but the rest of the memory
   text is sent. `consolidate` also sends up to 60 facts it derived earlier,
-  so that the model reuses their keys. With `ollama` at its
+  so that the model reuses their keys. `passing` sends the user's own messages
+  of a session (at most 12,000 characters) and up to 30 memories. With `ollama` at its
   default address nothing leaves the machine (proxies are not used), unless
   you pick one of Ollama's cloud models or point `HIPPO_LLM_URL` elsewhere.
 - **Model output is data.** Memories reach the model inside `<memory>`
@@ -1746,6 +1753,12 @@ Measured in December 2026, on 0.16's code:
 - **Quoting what sounded like a lasting order in the question at the end of a
   turn**, on real prompts of 15 developers: 14 of 45 lasting instructions
   stored, against 15 without it ([eval/hear](../eval/hear/README.md)).
+
+- **Quoting to the agent what sounded lasting and was not stored**, found by a
+  classifier on the CPU, with the next message. On invented projects 50 of
+  72 lasting things were stored, against 19. On 1,726 real prompts of 20
+  developers it marked 21%, and of 100 marked ones 6 to 9 held anything
+  lasting ([eval/passing](../eval/passing/README.md)).
 
 - **Following ports, limits, times and regions as versions are followed**
   ("staging Postgres is on 5433", and docker-compose.yml says 5434 now). In

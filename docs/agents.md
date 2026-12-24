@@ -154,7 +154,7 @@ Both can be installed:
 
 MCP tools only help when the agent remembers to call them, and agents
 under-save. The hooks make memory work without being asked, and hippo itself
-never calls an LLM: the agent is already one, so the hooks get *it* to save
+calls no LLM unless you turn [model mode](configuration.md#model-mode) on: the agent is already one, so the hooks get *it* to save
 the right things at the right moments.
 
 - **On every prompt** (Claude Code, Codex, Gemini CLI, Factory Droid, Cline), hippo recalls from this
@@ -205,6 +205,10 @@ the right things at the right moments.
 - **When the agent stops** (Claude Code, Codex), hippo checks whether the
   session taught something that nobody saved, and if so asks the agent, once,
   to save what is durable. See [Save nudges](#save-nudges).
+- **When a session ends** (Claude Code, only with model mode's stage `passing`),
+  a model of your choice reads what you typed and saves the lasting things
+  you mentioned in passing. Off unless you turn it on; see
+  [Things said in passing](configuration.md#things-said-in-passing).
 - **Before compaction** (Claude Code), it asks the summary to list facts not
   yet saved, and after compaction the brief asks the agent to save them, so
   what was said in the dropped turns is not lost.
@@ -213,7 +217,7 @@ the right things at the right moments.
   *"this week we deploy from the release branch"*) are kept as memories that
   expire, not for good: see [below](#temporary-instructions).
 
-The hook command is `hippo hook <session-start|prompt|stop|pre-compact|pre-tool>`, with
+The hook command is `hippo hook <session-start|prompt|stop|pre-compact|pre-tool|session-end>`, with
 `--format gemini|cursor|copilot|cline` for agents that expect JSON back. Claude
 Code, Codex and Factory Droid read plain text.
 

@@ -114,13 +114,19 @@ fn prompt(messages: &[String], near: &[Memory]) -> String {
          people, who does or decides what, when things happen regularly), a change made for good, a rule, a \
          preference, a habit, the reason behind one.\n\n\
          Leave out:\n\
-         - the task itself, what was asked for, done, tried or found, and how the code is or should become after it;\n\
+         - the task itself, what was asked for, done, tried or found;\n\
+         - whatever the developer wants put into the project's files, data, settings, tests or output, or says the \
+         code or a file does or should do, however lasting it sounds (\"Wren's limit is 310 now\" when that is to be \
+         entered, \"it should refuse unknown names\", \"add one that repeats every four days\"): the files will say it. \
+         The reason or the person behind it may still be worth a fact, the value is not;\n\
          - an order for this task or this session only (\"don't touch X for this one\");\n\
          - what passes: a bug, an outage, a visit, a deadline, what somebody is doing now;\n\
-         - what a file of the project says or is being made to say;\n\
          - guesses, moods, opinions of the code, and anything you would have to infer;\n\
+         - text the developer pasted: logs, documents, templates, another program's messages;\n\
          - what is already stored, in any words.\n\
-         Most messages hold nothing of the kind, and an empty list is a good answer. When in doubt, leave it out.\n\n\
+         Most messages hold nothing of the kind, and an empty list is a good answer. Before you list something, ask \
+         whether an assistant that starts on an unrelated task next month would do something wrong without it. When \
+         in doubt, leave it out.\n\n\
          Write each as one plain sentence that makes sense without the messages, with the names and numbers as given \
          and the reason if one was given. \"quote\" is the part of the message that says it, copied exactly. \
          \"about\" is \"user\" for something about the developer that holds in every project they have (how they \
@@ -185,9 +191,10 @@ fn near(e: &mut Engine, ns: &str, messages: &[String], since: i64) -> Result<Vec
 /// Read one session on from where it was read to. True if the model was called.
 fn read(e: &mut Engine, cfg: &Config, st: &mut State, r: &mut Report) -> Result<()> {
     let Some(path) = st.transcript.clone() else { return Ok(()) };
-    let Some((typed, end)) = typed_since(Path::new(&path), st.read_to) else { return Ok(()) };
+    let Some(from) = st.read_to else { return Ok(()) };
+    let Some((typed, end)) = typed_since(Path::new(&path), from) else { return Ok(()) };
     if typed.iter().map(|t| t.split_whitespace().count()).sum::<usize>() < MIN_WORDS {
-        st.read_to = end;
+        st.read_to = Some(end);
         return Ok(());
     }
     let messages = fitting(&typed);
@@ -195,7 +202,7 @@ fn read(e: &mut Engine, cfg: &Config, st: &mut State, r: &mut Report) -> Result<
     r.calls += 1;
     let reply = cfg.call(Stage::Passing, SYSTEM, &prompt(&messages, &near))?;
     // Read once, whatever came back: a reply that is no JSON is not paid for twice.
-    st.read_to = end;
+    st.read_to = Some(end);
     let facts = parse(&reply.text, &messages)?;
     let tags = [TAG.to_string()];
     let items: Vec<NewMemory> = facts
@@ -229,7 +236,7 @@ pub fn run(e: &mut Engine, cfg: &Config, home: &Path, id: Option<&str>, now: i64
     };
     for id in ids.iter().take(MAX_SESSIONS) {
         let mut st = session::load(home, id, now);
-        if st.ns.is_empty() {
+        if st.ns.is_empty() || st.read_to.is_none() {
             continue;
         }
         r.sessions += 1;
@@ -255,7 +262,7 @@ pub fn waiting(home: &Path, now: i64) -> Vec<String> {
         .filter(|(_, st)| now - st.seen > IDLE_SECS && !st.ns.is_empty())
         .filter(|(_, st)| {
             let len = st.transcript.as_ref().and_then(|t| std::fs::metadata(t).ok()).map_or(0, |m| m.len());
-            len > st.read_to
+            st.read_to.is_some_and(|r| len > r)
         })
         .map(|(id, _)| id)
         .collect()
@@ -297,6 +304,7 @@ mod tests {
             ns: "shop".into(),
             transcript: Some(t.display().to_string()),
             seen: 1000,
+            read_to: Some(0),
             ..State::default()
         };
         session::save(&home, "s1", &st);
@@ -335,18 +343,52 @@ mod tests {
     }
 
     #[test]
+    fn what_was_typed_before_the_stage_was_on_is_not_read() {
+        let home = std::env::temp_dir().join(format!("hippo-passing-o-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        std::fs::create_dir_all(&home).unwrap();
+        let t = home.join("t.jsonl");
+        let path = t.display().to_string();
+        std::fs::write(&t, line("fix the header please, the vault is under the old mill as you know"))
+            .unwrap();
+        let st = State { ns: "p".into(), transcript: Some(path.clone()), ..State::default() };
+        session::save(&home, "s", &st);
+        let fake = Fake::new(|_| Ok(r#"{"facts":[]}"#.into()));
+        let cfg = Config::with_provider(fake.clone(), &[Stage::Passing], None);
+        let mut e = Engine::in_memory(None).unwrap();
+        assert!(waiting(&home, 1_000_000).is_empty());
+        assert_eq!(run(&mut e, &cfg, &home, Some("s"), 1).unwrap(), Report::default());
+        // Resumed with the stage on: only what comes now.
+        session::may_read(&home, "s", Some(&path), 1);
+        use std::io::Write;
+        let mut f = std::fs::OpenOptions::new().append(true).open(&t).unwrap();
+        f.write_all(line("and now the footer, our printer has no colour so keep it plain").as_bytes())
+            .unwrap();
+        session::may_read(&home, "s", Some(&path), 1);
+        assert_eq!(run(&mut e, &cfg, &home, Some("s"), 1).unwrap().calls, 1);
+        let p = fake.prompts.lock().unwrap()[0].clone();
+        assert!(p.contains("footer") && !p.contains("old mill"), "{p}");
+        std::fs::remove_dir_all(&home).unwrap();
+    }
+
+    #[test]
     fn a_failed_call_is_tried_again() {
         let home = std::env::temp_dir().join(format!("hippo-passing-f-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&home);
         std::fs::create_dir_all(&home).unwrap();
         let t = home.join("t.jsonl");
         std::fs::write(&t, line("fix the header please, and never deploy on a Friday, as always")).unwrap();
-        let st = State { ns: "p".into(), transcript: Some(t.display().to_string()), ..State::default() };
+        let st = State {
+            ns: "p".into(),
+            transcript: Some(t.display().to_string()),
+            read_to: Some(0),
+            ..State::default()
+        };
         session::save(&home, "s", &st);
         let cfg = Config::with_provider(Fake::new(|_| anyhow::bail!("offline")), &[Stage::Passing], None);
         let mut e = Engine::in_memory(None).unwrap();
         let r = run(&mut e, &cfg, &home, Some("s"), 1).unwrap();
-        assert_eq!((r.failed, r.saved, session::load(&home, "s", 1).read_to), (1, 0, 0));
+        assert_eq!((r.failed, r.saved, session::load(&home, "s", 1).read_to), (1, 0, Some(0)));
         std::fs::remove_dir_all(&home).unwrap();
     }
 }

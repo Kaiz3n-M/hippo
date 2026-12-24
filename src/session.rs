@@ -104,13 +104,11 @@ pub struct State {
     /// Slips (`slip`) the agent was asked about.
     #[serde(default)]
     pub slips: Vec<String>,
-    /// What the user said in passing that sounds lasting (`passing`), secrets
-    /// masked, until the agent is reminded of it with the next message.
+    /// How far model mode has read the transcript for what was said in
+    /// passing (stage `passing`). None: the stage was off when the session
+    /// started, so it is never read.
     #[serde(default)]
-    pub heard: Vec<String>,
-    /// How far model mode has read the transcript for the same.
-    #[serde(default)]
-    pub read_to: u64,
+    pub read_to: Option<u64>,
 }
 
 /// Times a session is asked about slips.
@@ -194,6 +192,17 @@ pub fn touch(home: &Path, id: &str, ns: &str, root: &str, now: i64) {
     st.root = root.to_string();
     st.seen = now;
     save(home, id, &st);
+}
+
+/// A session starts with stage `passing` on: what is typed from here on may
+/// be read, not what a resumed session held before.
+pub fn may_read(home: &Path, id: &str, transcript: Option<&str>, now: i64) {
+    let mut st = load(home, id, now);
+    if st.read_to.is_none() {
+        st.read_to = Some(transcript.and_then(|t| std::fs::metadata(t).ok()).map_or(0, |m| m.len()));
+        st.transcript = transcript.map(str::to_string).or(st.transcript);
+        save(home, id, &st);
+    }
 }
 
 /// A session starts, resumes or was compacted: show playbooks whole again.
@@ -377,11 +386,6 @@ pub fn on_prompt(st: &mut State, prompt: &str, now: i64) {
     }
 }
 
-/// Whether the user typed `prompt`, and not the harness.
-pub fn is_typed(prompt: &str) -> bool {
-    !NOT_TYPED.iter().any(|n| prompt.starts_with(n))
-}
-
 /// What the user typed in a transcript's user message, if they did.
 pub fn typed_text(content: &serde_json::Value) -> Option<String> {
     let t = match content {
@@ -392,7 +396,7 @@ pub fn typed_text(content: &serde_json::Value) -> Option<String> {
         _ => return None,
     };
     let t = t.trim();
-    (!t.is_empty() && is_typed(t)).then(|| t.to_string())
+    (!t.is_empty() && !NOT_TYPED.iter().any(|n| t.starts_with(n))).then(|| t.to_string())
 }
 
 /// Count tool calls and failed ones in a Claude Code transcript (JSON
@@ -569,20 +573,6 @@ pub fn all(home: &Path) -> Vec<(String, State)> {
             Some((e.path().file_stem()?.to_str()?.to_string(), st))
         })
         .collect()
-}
-
-/// Take what other sessions of `ns` still held of what was said in passing,
-/// the latest `passing::MAX_HEARD`.
-pub fn take_heard(home: &Path, id: &str, ns: &str) -> Vec<String> {
-    let mut held: Vec<_> = others(home, id, ns).into_iter().filter(|(_, o)| !o.heard.is_empty()).collect();
-    held.sort_by_key(|(_, o)| o.seen);
-    let mut out = Vec::new();
-    for (other, mut st) in held {
-        out.append(&mut st.heard);
-        save(home, &other, &st);
-    }
-    out.drain(..out.len().saturating_sub(crate::passing::MAX_HEARD));
-    out
 }
 
 /// The stored states of the other sessions of `ns`.

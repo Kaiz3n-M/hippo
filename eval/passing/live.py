@@ -2,7 +2,7 @@
 hippo's hooks and server, all three sessions of a project on one store, a commit after each. Isolation: eval/agentic/run.py.
 From eval/needless; new: settings per arm, the SessionEnd hook run once after the last message of a session (`claude -p` ends after
 every message, which would run it three times), what the agent wrote before its last words, seconds."""
-import concurrent.futures as cf, json, os, sqlite3, subprocess, sys, threading, time, types, uuid
+import concurrent.futures as cf, json, os, re, sqlite3, subprocess, sys, threading, time, types, uuid
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "agentic"))
 import run as RUN
 RUN.HOOKS = [("SessionStart", "session-start"), ("UserPromptSubmit", "prompt"), ("Stop", "stop"), ("PreCompact", "pre-compact")]
@@ -21,14 +21,36 @@ def calls_of(path):
     for k, v in use.items():
         c = res.get(k); v["reply"] = c if isinstance(c, str) else "".join(x.get("text", "") for x in c or [])
     return list(use.values())
-# An agent that misses a file searches the whole disk for it: slow, and none of its business.
-FIND = """#!/bin/sh
-case "$1" in
-  "$EVAL_ROOT"*) ;;
-  /|/Users*|/home*|/private*|/tmp*|/var*) echo "find: $1: Operation not permitted" >&2; exit 1;;
-esac
-exec /usr/bin/find "$@"
+# A test agent works in its own folder and nowhere else. GUARD, a PreToolUse hook, runs every command under macOS's sandbox-exec with
+# PROFILE (no network; of the user's files and the temporary folders only this one) and refuses the file tools any path outside.
+PROFILE = """(version 1)
+(allow default)
+(deny network*)
+(deny file-write*)
+(deny file-read* (subpath "/Users") (subpath "/Volumes") (subpath "/private/tmp") (subpath "/private/var/folders"))
+(allow file-read-metadata)
+(allow file-write* (subpath "/dev"))
+(allow file-read* file-write* (subpath "%s") (regex #"^/private/var/folders/.*/T/(xcrun_db|tmp\\.)"))
 """
+GUARD = """import json, os, shlex, sys
+d = json.load(sys.stdin); i = d.get("tool_input") or {}; root = os.path.realpath(sys.argv[1]); cwd = d.get("cwd") or root
+def out(p): return os.path.commonpath([root, os.path.realpath(os.path.join(cwd, os.path.expanduser(p)))]) != root
+bad = [p for p in (i.get("file_path"), i.get("path"), i.get("notebook_path")) if p and out(p)]
+g = str(i.get("pattern") or "") if d.get("tool_name") == "Glob" else ""
+if g.startswith(("/", "~")) and out(g.split("*")[0]) or ".." in g: bad.append(g)
+if bad: print("outside this project's folder: " + str(bad[0]), file=sys.stderr); sys.exit(2)
+if d.get("tool_name") == "Bash":
+    i["command"] = f"/usr/bin/sandbox-exec -f {root}/bin/profile /bin/zsh -c {shlex.quote(i.get('command') or '')}"
+    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow", "updatedInput": i}}))
+"""
+def confine(u):
+    os.makedirs(os.path.join(u.dir, "tmp"), exist_ok=True); g = os.path.join(u.dir, "bin", "guard.py"); open(g, "w").write(GUARD)
+    open(os.path.join(u.dir, "bin", "profile"), "w").write(PROFILE % os.path.realpath(u.dir))
+    f = os.path.join(u.dir, "settings.json"); s = json.load(open(f))
+    s.setdefault("hooks", {})["PreToolUse"] = [{"matcher": "*", "hooks": [{"type": "command", "command": f"/usr/bin/env python3 -I {g} {u.dir}", "timeout": 15}]}]
+    json.dump(s, open(f, "w"), indent=1)
+    g = os.path.join(u.dir, "gitconfig"); open(g, "w").write("[user]\n\tname = Dev\n\temail = dev@example.com\n[core]\n\texcludesfile = /dev/null\n")
+    u.env.update(TMPDIR=os.path.join(u.dir, "tmp"), GIT_CONFIG_GLOBAL=g, GIT_CONFIG_NOSYSTEM="1")
 def words(path):
     """All the agent wrote in a turn: after a question at its end the last words answer that."""
     o = []
@@ -53,8 +75,7 @@ def one(j):
         if spent[0] > float(cap): return None
     a = types.SimpleNamespace(work=os.path.join(os.path.realpath(work), "u", arm), hippo=arms[arm].split(",")[0], models=models, model="claude-haiku-5-5")
     u = RUN.Unit(a, {"name": s["name"], "kind": "x", "repos": {"app": s["files"]}}, "hippo", rep); u.setup(); R = u.repo("app"); turns = []; ends = []; born = {}
-    extra = dict(x.split("=", 1) for x in arms[arm].replace("+", ";").split(",")[1:]); u.env["EVAL_ROOT"] = u.dir; u.env.update({k: v.replace(";", ",") for k, v in extra.items()}); u.hippo = os.path.realpath(a.hippo)
-    f = os.path.join(u.dir, "bin", "find"); open(f, "w").write(FIND); os.chmod(f, 0o755)
+    extra = dict(x.split("=", 1) for x in arms[arm].replace("+", ";").split(",")[1:]); u.env.update({k: v.replace(";", ",") for k, v in extra.items()}); u.hippo = os.path.realpath(a.hippo); confine(u)
     try:
         for n, ses in enumerate(s["sessions"]):
             sid = str(uuid.uuid4()); u.sids.append(sid); before = git(R, "rev-parse", "HEAD").strip()

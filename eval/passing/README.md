@@ -93,3 +93,35 @@ The reminder is about 100 tokens (126 at most) and came with 60 of 160 written m
   are read at the start of a later session, tested with a unit test only.
 - In development two test agents searched the whole disk for a missing file (names only); `live.py` now refuses that, in every arm.
 - The 0.16.0 build is of the commit before ec65580, which only takes out two needless borrows.
+
+# Second round
+
+## A is dropped: it does not survive real prompts
+
+`mark.py` ran the classifier over the openly licensed prompts that `eval/hear` and `eval/tell` used (their READMEs say how to fetch them): 23
+sets, 20 developers, 1,726 prompts, at most 250 each. It marked 367 (21%). Of 100 marked ones drawn at random and read by hand (one reader), 6 held a
+clearly lasting thing and 3 perhaps; of 150 unmarked ones hardly any did. The code is out of the tree (commit fc41228 has it).
+
+## B, changed on development data
+
+- **What was needless.** Of the 15 needless memories (Haiku's labels) the reading itself had saved, nearly all were values or
+  behaviour the developer wanted put into the project's files, or already there ("status should read DONT FLY", "add.py
+  stamps each entry with the date"). The prompt now says to leave those out, and asks whether an assistant on an unrelated
+  task next month would do something wrong without the fact. Re-read offline (`reread.py`), the first blind set, now used up, gave by Haiku
+  66 of 72 things (69 before) and 5.6 needless per 100 prompts (10.2 before; 0.16.0 had 5.1). The prompt was changed on this set: that is no test.
+- **Real sessions.** 90 of the same developers' sessions (734 prompts) gave 54 facts, with 2,600 tokens a session. No labels; read by hand, most would
+  help later, some are the project's own documents again.
+- **Only what is typed after the stage was turned on** is read; before, the past week's sessions would have been.
+- **Closing** (`closing.py`, real Claude Code 2.1.358, own config, a model that takes 6 s): the SessionEnd hook ran and the fact was saved after `-p`,
+  `/exit`, ctrl-d, a closed terminal and SIGTERM. The hook took 0.06 to 0.1 s and the program was gone within 0.8 s, 6 s before the model answered. After
+  SIGKILL nothing was saved until the next session started, which read the killed one (its 15 idle minutes were simulated).
+- `live.py` now runs every command of the test agents in a macOS sandbox without network and without the user's files, and refuses the file tools
+  any path outside the project; probed with `cat`, `find`, Read, Glob, Grep, `curl` and writes to temporary folders before the first run.
+
+## The second rule, written before the second test set exists
+
+The same six points and bars as above, for B only. Test set: 24 new projects of three sessions (`gen.py … fields`), each in a field of its own named
+beforehand, with no bells, birds, kilns or crafts, and no lasting thing about an old Python, a printer or a small screen. Three arms, once each:
+0.16.0 (`afbd5eab…`), this build with the stage off, this build with `HIPPO_LLM_STAGES=passing`. Every point that compares must hold
+**against 0.16.0 and against the stage off**, by both judges, Haiku 5.5 and Sonnet 5.6, on all 24 projects. If a judge's answer is missing for a project, it is asked again. Any
+point missed: B is dropped, with no third try. Frozen build, SHA-256 `f56c65b5dfbc80c4e4f0a3235799cbe13de34fa0684e1305698833497f45a895`.

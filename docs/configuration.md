@@ -66,7 +66,7 @@ and [what it measured](benchmarks.md#model-mode).
 | `HIPPO_MODE` / `--mode` | `cpu` | `cpu`: no model calls. `model`: use a model for the stages below |
 | `HIPPO_LLM_PROVIDER` / `--llm-provider` | `claude-cli` | `claude-cli` (your Claude subscription, through `claude -p`), `ollama`, `anthropic`, `openai-compatible` |
 | `HIPPO_LLM_MODEL` / `--llm-model` | `haiku` (claude-cli), `claude-haiku-5-5` (anthropic) | the model; required for `ollama` and `openai-compatible` |
-| `HIPPO_LLM_STAGES` / `--llm-stages` | `recall` | comma-separated: `recall`, `deep`, `consolidate`, `prompt` (see the table below) |
+| `HIPPO_LLM_STAGES` / `--llm-stages` | `recall` | comma-separated: `recall`, `deep`, `consolidate`, `prompt`, `passing` (see the table below) |
 | `HIPPO_LLM_ROUNDS` / `--llm-rounds` | 2 | stage `deep`: most model calls for one `recall` (1 to 5) |
 | `HIPPO_LLM_TIMEOUT_MS` / `--llm-timeout-ms` | 20000 | timeout of one `recall`, `deep` or `consolidate` call; a whole `deep` recall, searches included, gets this times `HIPPO_LLM_ROUNDS` |
 | `HIPPO_LLM_HOOK_TIMEOUT_MS` / `--llm-hook-timeout-ms` | 1500 | timeout of the prompt hook's call |
@@ -83,6 +83,7 @@ Stages:
 | `deep` | as `recall`, and the model also names what may be missing, as up to 3 search queries; hippo runs them on the CPU and the model picks again among its first pick and what they found (up to 10 new memories a query), once with the default `HIPPO_LLM_ROUNDS`. Finds more of the evidence when the answer is spread over several memories. Replaces `recall` when both are named | each `recall` call the agent makes | two model calls: about 9 s with `claude-cli` | the question, those 30 memories and up to 30 more per search round go to the provider |
 | `consolidate` | `hippo consolidate` saves the atomic facts in long memories as separate keyed memories, tagged `derived` | in the background, started by the Stop hook | none in the agent's path | the long memories, and up to 60 facts it derived earlier, go to the provider |
 | `prompt` | drops the prompt hook's memories that do not apply | every prompt with memories to inject | at most the hook timeout; past it the CPU output stays | the prompt and the injected memories go to the provider |
+| `passing` | reads what you typed in a session and saves the lasting things you mentioned in passing and nobody stored; see [below](#things-said-in-passing) | once, when a session has ended | none: it runs in the background, 4 s or so | your messages of that session and up to 30 of the closest memories go to the provider |
 
 **Privacy.** With `claude-cli`, `anthropic` and `openai-compatible`, memory
 text leaves your machine and goes to that provider, under that provider's
@@ -112,6 +113,46 @@ claude mcp add hippo -s user -e HIPPO_MODE=model -e HIPPO_LLM_STAGES=recall -- h
 
 For the most complete recall, at about twice the calls and the wait:
 `HIPPO_LLM_STAGES=deep`.
+
+### Things said in passing
+
+"Fix the date in the report, and keep it narrow, my husband reads it on his
+phone": the agent fixes the date, and the phone is seldom saved. With stage
+`passing`, a small model reads your messages once the session has ended and
+saves what will still hold in later sessions. It is off unless you name it.
+
+**On.** The hooks do the work, so they must see the settings: put them in the
+environment Claude Code itself runs in (those of `claude mcp add -e` reach
+only the server). In `~/.claude/settings.json`:
+
+```json
+{ "env": { "HIPPO_MODE": "model", "HIPPO_LLM_STAGES": "recall,passing" } }
+```
+
+With `HIPPO_LLM_STAGES` set to `passing` alone, `recall` stays on the CPU. If you
+set hippo up before this stage existed, run `hippo setup claude` once more: it
+adds the SessionEnd hook.
+
+**Off.** Take `passing` out of `HIPPO_LLM_STAGES`. What it saved stays, tagged
+`in-passing` and with the source `passing`; `hippo list` shows it, `hippo forget <id>` deletes it.
+
+**What is sent.** The messages you typed since the last reading, secrets masked:
+at most 1,500 characters of each and 12,000 in all, the latest kept. Text you
+pasted into a message is part of it. With them go up to 30 memories: those saved in the
+session and the closest to your messages, so that nothing is saved twice. The
+agent's replies, its tool calls and your files are not sent. hippo keeps
+no copy of the messages; it reads them from Claude Code's own transcript.
+
+**What it costs.** One call a session, about 2,000 tokens in and out (at most
+some 5,000 for a very long one), counted by `hippo stats` and by the daily cap.
+A session of fewer than 8 words is not read. Each `claude -p` you or a script
+run is a session too and costs a call.
+
+**When it runs.** The SessionEnd hook starts it and returns within 0.1 s, on
+`/exit`, ctrl-d, a closed terminal and the end of `claude -p`. A session
+that was killed is read when a later session starts, once it has been idle for
+15 minutes. It reads Claude Code's transcripts only; other agents' sessions
+are not read. Nor is anything typed before you turned the stage on.
 
 The `claude -p` calls run isolated: from an empty directory, with no
 settings, hooks, MCP servers, slash commands, tools or saved session, and with
