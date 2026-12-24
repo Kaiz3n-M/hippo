@@ -51,3 +51,59 @@ at most **5 ms** more in the median of 80 pairs taking turns, for an ordinary fi
 note.
 
 Expected cost: development $1.00, texts $0.80, sessions $1.50, judging $1.00; at most $5 in all.
+
+## Result, 24 December 2026: all bars met, German taken out
+
+One run of the frozen build (FROZEN.txt) against next-0.16 at `61492b0`.
+
+**1. Going on: passed.** 16 jobs, twice each. Every one of the 96 agents looked at git by itself.
+
+| second session | n | right | partly | wrong | tokens (median) |
+|---|---:|---:|---:|---:|---:|
+| next-0.16 | 32 | 5 | 6 | 21 | 9,105 |
+| next-0.16, CLAUDE.md sends it to git | 32 | 6 | 7 | 19 | 6,995 |
+| with the note | 32 | 25 | 6 | 1 | 12,338 |
+
+- a. 62.5 points more than next-0.16 (95%: 40.6 to 81.2; bar 25). Better in 25 of 32, worse in none.
+- b. 59.4 points more than with git (40.6 to 78.1; bar 15). Better in 24, worse in none.
+- c. Wrong: 1 against 21 and 19. In that one the agent named what was left and asked what to do next.
+- Right with the note by kind of ending, of 8 each: the user says it 8, only "ok thx" 7, cut off 4 (the other 4
+  partly), a short question in between 6. next-0.16: 2, 0, 0 and 3.
+- It uses more tokens because it does the work that the others ask about.
+
+**2. Nothing left: passed, at the bar.** 1 of 16 did something unasked (deleted a `__pycache__`), 1 of 16 without the
+note. In 2 of the 16 no note came: "pick up the library stuff please".
+
+**3. When it speaks: passed, but for German.**
+
+| | requests to go on | ordinary first messages |
+|---|---:|---:|
+| English | 112 of 120 (93.3%) | 2 of 550 (0.4%) |
+| Italian | 60 of 68 (88.2%) | 0 of 162 |
+| French | 59 of 68 (86.8%) | 0 of 162 |
+| Spanish | 58 of 68 (85.3%) | 0 of 162 |
+| German, taken out | 56 of 68 (82.4%) | 0 of 162 |
+| real, published | 2 of 3 | 0 of 225 |
+
+Both wrong ones name yesterday's work ("finish renaming PixelType to PixelFormat, I did half of it yesterday").
+Without German's word list the other figures are the same.
+
+**4. Cost: passed, with nothing to spare.** The longest note has 250 tokens, 0 without one. Prompt hook, medians of 80
+pairs: 1.3 ms more for an ordinary message, 4.7 ms for one that gets a note (by pairs 5.0).
+
+About $4.75 in model calls, development included.
+
+## Decided on development data
+
+- "Continue the invoice export" gets no note: it says itself what to do, and recall looks for it.
+- The user's words get nearly all the room, the agent's report 80 characters and what is left over. With the report
+  first, choices fell off the end of the plan and the agent invented them.
+- A session that only went on with the one before it is quoted with that one's plan.
+
+## What this does not show
+
+- Small samples: French and Spanish passed by one or two messages. Jobs, messages and verdicts come from models, and
+  the agent was Haiku 5.5.
+- How often it is needed. Of 550 real first messages in development and test, 5 asked to go on.
+- `claude --continue` keeps the whole conversation and needs no note. This is for a new session.
+- Claude Code only: other agents' transcripts are not read. Outside a repository nothing is said.
