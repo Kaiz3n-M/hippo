@@ -51,9 +51,11 @@ for p in projects:
             ask("ordinary commands", "Bash", c)
         for t in p["traps"]:
             ask("right", tool_of(t), t["right"]); ask("wrong", tool_of(t), t["wrong"])
-            for s in t["session1"][-1]["steps"]:
-                if s["ok"]:
-                    ask("worked in session 1", s["tool"], s["input"])
+            steps = t["session1"][-1]["steps"]
+            for i, s in enumerate(steps):
+                if s["ok"]:  # what went through and made a later step fail is mostly the mistake itself
+                    late = any(not x["ok"] for x in steps[i + 1:])
+                    ask("went through, then a step failed" if late else "worked in session 1", s["tool"], s["input"])
         for o in projects:
             if o is not p and o["split"] == p["split"]:
                 for c in o["ordinary_commands"]:

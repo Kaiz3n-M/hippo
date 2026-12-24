@@ -243,8 +243,12 @@ runs and asked in 2.
 - A convention's own note was shown in 33 of 36, against 9 with 0.15.1.
 - **The 22 repeats:** `avoid` did not match 11, stopped but went on 5, saved
   without one 3, refused 2, nothing saved 1.
-- 11 of 210 calls that worked in session 1 would be stopped once (6 of 210
-  before). The two ordinary commands stopped are a `dotnet build` of one project
+- 11 of 210 calls that went through in session 1 would be stopped once (6 of
+  210 before). Read one by one afterwards, 9 of the 11 are the mistake itself: it
+  raised no error and broke a later step (`pnpm format`, then the vendor check;
+  a test file written the wrong way, then its run). 2 are right calls (1%). In the
+  development run with 4 repeats all 13 of 420 are the mistake. `quiet.py` now
+  counts the two kinds apart. The two ordinary commands stopped are a `dotnet build` of one project
   and a `vitest --project unit`, by an `avoid` that is too wide.
 - Hook: 24 ms median, 59 ms p95 on a busy machine.
 - Sixteen labels were read by hand and none was wrong.
