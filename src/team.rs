@@ -592,6 +592,33 @@ fn register(engine: &Engine, ns: &str, root: &Path, share_all: Option<bool>) -> 
     Ok(())
 }
 
+/// Whether two paths name one folder, by a link or another spelling too.
+fn same_folder(a: &Path, b: &Path) -> bool {
+    a == b || dunce::canonicalize(a).is_ok_and(|a| dunce::canonicalize(b).is_ok_and(|b| a == b))
+}
+
+/// Whether the repository at `root` shares every memory of `ns`.
+pub fn shares_all(engine: &Engine, ns: &str, root: &Path) -> Result<bool> {
+    Ok(repo(engine, ns)?.is_some_and(|r| r.share_all && same_folder(&r.root, root)))
+}
+
+/// Note that `ns` is used from the repository at `root`; whether that one
+/// shares every memory. The user said so (`init --all`) about one repository:
+/// another of the same name, which has the same namespace, must not get what
+/// was saved in the first, so there only marked memories are shared. One that
+/// was moved is found by its old folder being gone.
+fn enter(engine: &Engine, ns: &str, root: &Path) -> Result<bool> {
+    ensure_schema(engine)?;
+    match repo(engine, ns)? {
+        Some(r) if same_folder(&r.root, root) => Ok(r.share_all),
+        Some(r) if r.share_all && r.root.join(".git").exists() => Ok(false),
+        known => {
+            register(engine, ns, root, None)?;
+            Ok(known.is_some_and(|r| r.share_all))
+        }
+    }
+}
+
 /// A cheap fingerprint of the file and of this store's side of it: when it
 /// matches the last sync's, there is nothing to do.
 fn signature(engine: &Engine, ns: &str, file: &[u8], share_all: bool) -> Result<i64> {
@@ -631,12 +658,7 @@ pub fn maybe_sync(engine: &mut Engine, ns: &str, root: &Path) -> Result<Option<R
         return Ok(None);
     }
     let Ok(bytes) = std::fs::read(file_in(root)) else { return Ok(None) };
-    ensure_schema(engine)?;
-    let known = repo(engine, ns)?;
-    if known.as_ref().is_none_or(|r| r.root != root) {
-        register(engine, ns, root, None)?;
-    }
-    let share_all = known.is_some_and(|r| r.share_all);
+    let share_all = enter(engine, ns, root)?;
     let seen: i64 =
         engine.conn().query_row("SELECT seen FROM team_repos WHERE namespace = ?1", [ns], |r| r.get(0))?;
     if signature(engine, ns, &bytes, share_all)? == seen {
@@ -654,11 +676,7 @@ pub fn sync(engine: &mut Engine, ns: &str, root: &Path) -> Result<Report> {
     let path = file_in(root);
     let before = std::fs::read_to_string(&path)
         .with_context(|| format!("no team file at {} (run `hippo team init`)", path.display()))?;
-    ensure_schema(engine)?;
-    if repo(engine, ns)?.is_none_or(|r| r.root != root) {
-        register(engine, ns, root, None)?;
-    }
-    let share_all = repo(engine, ns)?.is_some_and(|r| r.share_all);
+    let share_all = enter(engine, ns, root)?;
     let (mut entries, skipped) = parse(&before);
     let mut report = Report { skipped_lines: skipped, ..Default::default() };
     if share_all {

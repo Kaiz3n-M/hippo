@@ -1409,7 +1409,7 @@ fn run_team(engine: &mut Engine, ns: &str, root: &std::path::Path, cmd: TeamCmd)
                 return Ok(());
             }
             let r = team::sync(engine, ns, root)?;
-            let all = team::repo(engine, ns)?.is_some_and(|r| r.share_all);
+            let all = team::shares_all(engine, ns, root)?;
             let ids = team::shared_ids(engine, ns)?;
             let mems: Vec<_> =
                 engine.list(ns, usize::MAX, None)?.into_iter().filter(|m| ids.contains(&m.id)).collect();

@@ -509,3 +509,32 @@ fn a_secret_in_a_key_or_tag_is_refused() {
     assert_eq!(std::fs::read_to_string(file_in(&dir)).unwrap(), "");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn sharing_everything_holds_for_the_repository_it_was_said_in() {
+    let dir = scratch("same-name");
+    let (acme, globex) = (dir.join("acme/shop"), dir.join("globex/shop"));
+    for r in [&acme, &globex] {
+        std::fs::create_dir_all(r.join(".git")).unwrap();
+    }
+    // Another repository of the same name, cloned with its team's file.
+    std::fs::create_dir_all(globex.join(DIR)).unwrap();
+    std::fs::write(file_in(&globex), "").unwrap();
+    let mut e = Engine::open(&dir.join("a.db"), None).unwrap();
+    init(&mut e, NS, &acme, true).unwrap();
+    // Saved in the first, then a hook runs in the other.
+    e.remember(NS, "The Acme merger is called Bluebird", None, &[], None).unwrap();
+    maybe_sync(&mut e, NS, &globex).unwrap();
+    assert_eq!(std::fs::read_to_string(file_in(&globex)).unwrap(), "");
+    assert!(!shares_all(&e, NS, &globex).unwrap());
+    // The first still shares it, and goes on sharing after it is moved.
+    maybe_sync(&mut e, NS, &acme).unwrap();
+    assert!(std::fs::read_to_string(file_in(&acme)).unwrap().contains("Bluebird"));
+    let moved = dir.join("moved/shop");
+    std::fs::create_dir_all(dir.join("moved")).unwrap();
+    std::fs::rename(&acme, &moved).unwrap();
+    e.remember(NS, "Acme ships on Mondays", None, &[], None).unwrap();
+    maybe_sync(&mut e, NS, &moved).unwrap();
+    assert!(std::fs::read_to_string(file_in(&moved)).unwrap().contains("Mondays"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
