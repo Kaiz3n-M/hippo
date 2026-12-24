@@ -5322,7 +5322,12 @@ mod tests {
         let id = {
             let mut e = Engine::open(&path, None).unwrap();
             let id = e.remember("d", "We deploy on Fridays", None, &[], None).unwrap().id;
-            e.conn.execute_batch("ALTER TABLE memories DROP COLUMN cues").unwrap();
+            e.conn
+                .execute_batch(
+                    "DROP TRIGGER cue_vectors_update; DROP TRIGGER cue_vectors_delete;
+                     DROP TABLE cue_vectors; ALTER TABLE memories DROP COLUMN cues",
+                )
+                .unwrap();
             id
         };
         let mut e = Engine::open(&path, None).unwrap();
