@@ -328,8 +328,8 @@ put right.
   Each time the agent saw that the note asked for just that, or for something
   else, and made the call again.
 - **Why so little was caught:** seven of the eight repeats with the switch on
-  had no `avoid`. In four of them something had been saved, and nothing in the
-  session gave the wrong call away; in three nothing was saved. The eighth ran
+  had no `avoid`. In four of them something had been saved, but hippo found no
+  wrong call to take one from; in three nothing was saved. The eighth ran
   the plain form next to the right one, to compare. Looked at afterwards: such
   runs, right form first, are 1 of the 7 repeats with the switch off and 2 of
   the 8 with it on.
