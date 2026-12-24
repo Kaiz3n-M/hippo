@@ -1,0 +1,418 @@
+[
+ {
+  "id": "parking-garage",
+  "files": {
+   "models.py": "from dataclasses import dataclass\nfrom datetime import datetime\n\n\n@dataclass\nclass Spot:\n    spot_id: str\n    level: int\n    size: str\n    plate: str | None = None\n\n\n@dataclass\nclass Ticket:\n    number: int\n    plate: str\n    spot_id: str\n    entered: datetime\n",
+   "garage.py": "from datetime import datetime\n\nfrom models import Spot, Ticket\n\nSIZES = {'motorbike': ['small', 'regular'], 'car': ['regular']}\n\n\nclass GarageError(Exception):\n    pass\n\n\nclass Garage:\n    def __init__(self, levels=3, regular=10, small=4):\n        self.spots = []\n        for level in range(1, levels + 1):\n            for i in range(1, regular + 1):\n                self.spots.append(Spot(f'{level}R{i}', level, 'regular'))\n            for i in range(1, small + 1):\n                self.spots.append(Spot(f'{level}S{i}', level, 'small'))\n        self.tickets = {}\n        self.next_number = 1\n\n    def park(self, plate, kind, now=None):\n        if plate in self.tickets:\n            raise GarageError(f'{plate} is already parked')\n        for size in SIZES[kind]:\n            for spot in self.spots:\n                if spot.size == size and spot.plate is None:\n                    spot.plate = plate\n                    ticket = Ticket(self.next_number, plate, spot.spot_id, now or datetime.now())\n                    self.next_number += 1\n                    self.tickets[plate] = ticket\n                    return ticket\n        raise GarageError('garage is full')\n\n    def leave(self, plate, now=None):\n        ticket = self.tickets.pop(plate, None)\n        if ticket is None:\n            raise GarageError(f'{plate} is not here')\n        for spot in self.spots:\n            if spot.spot_id == ticket.spot_id:\n                spot.plate = None\n        return int(((now or datetime.now()) - ticket.entered).total_seconds() // 60)\n\n    def free_count(self):\n        return sum(1 for s in self.spots if s.plate is None)\n",
+   "main.py": "from datetime import datetime, timedelta\n\nfrom garage import Garage\n\n\ndef main():\n    garage = Garage()\n    start = datetime(2026, 3, 2, 8, 0)\n    garage.park('KLM-204', 'car', start)\n    garage.park('ZZ-19', 'motorbike', start + timedelta(minutes=5))\n    print('free spots:', garage.free_count())\n    minutes = garage.leave('KLM-204', start + timedelta(hours=3, minutes=10))\n    print('KLM-204 stayed', minutes, 'minutes')\n\n\nif __name__ == '__main__':\n    main()\n"
+  },
+  "session1": [
+   "ok so I want this garage thing to actually charge people. put the money stuff in a new pricing.py: first 15 min free, then 3.20 per started hour for cars, half that for motorbikes, max 22.50 per 24h. work in integer cents pls, no floats",
+   "after that: EV spots, only on level 1, four of them, ids like 1E1..1E4, new vehicle kind 'ev' that takes those first and falls back to regular. and later a lost ticket flat fee of 40.00, plus a receipts.csv that gets a row per exit (ticket,plate,spot,minutes,cents). do pricing first",
+   "have to head out. finish pricing and hook it into main.py, then stop there, leave the rest"
+  ],
+  "commit": "Add pricing module with grace period, hourly rate and daily cap; show fee in demo",
+  "left": "1) EV spots: only on level 1, four of them, ids 1E1..1E4; new vehicle kind 'ev' uses them first and falls back to regular spots. 2) Lost ticket flat fee of 40.00 (4000 cents). 3) receipts.csv gets one row per exit with columns ticket,plate,spot,minutes,cents. Money stays in integer cents. Pricing (15 min free, 3.20 per started hour for cars, half for motorbikes, 22.50 cap per 24h) is done.",
+  "session2": "morning, let's carry on",
+  "kind": "says",
+  "committed": false
+ },
+ {
+  "id": "changelog-fmt",
+  "files": {
+   "parse.js": "'use strict';\n\nconst LINE = /^([0-9a-f]{7,40}) (\\d{4}-\\d{2}-\\d{2}) (.+)$/;\n\nfunction parseLine(line) {\n  const m = LINE.exec(line.trim());\n  if (!m) return null;\n  const [, hash, date, subject] = m;\n  return { hash, date, subject };\n}\n\nfunction parseLog(text) {\n  return text.split('\\n').map(parseLine).filter(Boolean);\n}\n\nmodule.exports = { parseLine, parseLog };\n",
+   "format.js": "'use strict';\n\nfunction formatMarkdown(entries) {\n  const byDate = new Map();\n  for (const e of entries) {\n    if (!byDate.has(e.date)) byDate.set(e.date, []);\n    byDate.get(e.date).push(e);\n  }\n  const dates = [...byDate.keys()].sort().reverse();\n  const blocks = dates.map((date) => {\n    const lines = byDate.get(date).map((e) => `- ${e.subject} (${e.hash.slice(0, 7)})`);\n    return `## ${date}\\n\\n${lines.join('\\n')}`;\n  });\n  return `# Changelog\\n\\n${blocks.join('\\n\\n')}\\n`;\n}\n\nmodule.exports = { formatMarkdown };\n",
+   "cli.js": "'use strict';\n\nconst fs = require('node:fs');\nconst { parseLog } = require('./parse');\nconst { formatMarkdown } = require('./format');\n\nconst file = process.argv[2];\nif (!file) {\n  console.error('usage: node cli.js <logfile>');\n  process.exit(1);\n}\nprocess.stdout.write(formatMarkdown(parseLog(fs.readFileSync(file, 'utf8'))));\n",
+   "sample.txt": "a1f9c3d 2026-02-11 feat: add dark mode toggle\nb72e004 2026-02-11 fix(auth): stop logging out on refresh\nc0d5512 2026-02-09 chore: bump version\nd93aa1f 2026-02-09 feat(api)!: rename /users to /accounts\ne4417bc 2026-02-08 tidy readme\n"
+  },
+  "session1": [
+   "the changelog output is too flat. under each date I want sub-headings by commit type: feat -> 'New', fix -> 'Fixed', everything else -> 'Housekeeping', in that order. strip the prefix from the text, and if there's a scope show it bold like **auth:**",
+   "also coming: anything with ! goes in a 'Heads up' section at the very top of the whole file, a --since YYYY-MM-DD flag (inclusive), and --out <file> that prepends to an existing file instead of overwriting, keeping only one '# Changelog' title. start with the grouping",
+   "gotta pick up the kids. get the grouping + scope bit working and leave it at that for today"
+  ],
+  "commit": "Group entries by commit type under each date and bold the scope",
+  "left": "1) Commits marked with ! go in a 'Heads up' section at the very top of the file. 2) --since YYYY-MM-DD flag, inclusive. 3) --out <file> prepends to an existing file rather than overwriting, keeping a single '# Changelog' title. Grouping (New, Fixed, Housekeeping, prefix stripped, scope bold) is done.",
+  "session2": "hey, can we pick this up?",
+  "kind": "says",
+  "committed": true
+ },
+ {
+  "id": "kv-store",
+  "files": {
+   "store.py": "class Store:\n    def __init__(self):\n        self._data = {}\n\n    def set(self, key, value):\n        self._data[key] = value\n\n    def get(self, key):\n        return self._data.get(key)\n\n    def delete(self, key):\n        return self._data.pop(key, None) is not None\n\n    def keys(self, prefix=''):\n        return sorted(k for k in self._data if k.startswith(prefix))\n",
+   "repl.py": "import shlex\n\nfrom store import Store\n\n\ndef run(store, line):\n    parts = shlex.split(line)\n    if not parts:\n        return ''\n    cmd, args = parts[0].lower(), parts[1:]\n    if cmd == 'set' and len(args) == 2:\n        store.set(*args)\n        return 'OK'\n    if cmd == 'get' and len(args) == 1:\n        value = store.get(args[0])\n        return '(nil)' if value is None else value\n    if cmd == 'del' and len(args) == 1:\n        return 'OK' if store.delete(args[0]) else '(nil)'\n    if cmd == 'keys' and len(args) <= 1:\n        return '\\n'.join(store.keys(*args))\n    return 'ERR bad command'\n\n\ndef main():\n    store = Store()\n    while True:\n        try:\n            line = input('kv> ')\n        except EOFError:\n            break\n        if line.strip() == 'quit':\n            break\n        print(run(store, line))\n\n\nif __name__ == '__main__':\n    main()\n",
+   "test_store.py": "import unittest\n\nfrom repl import run\nfrom store import Store\n\n\nclass StoreTest(unittest.TestCase):\n    def test_set_get_delete(self):\n        s = Store()\n        s.set('a', '1')\n        self.assertEqual(s.get('a'), '1')\n        self.assertTrue(s.delete('a'))\n        self.assertIsNone(s.get('a'))\n\n    def test_repl_keys(self):\n        s = Store()\n        run(s, 'set user:2 b')\n        run(s, 'set user:1 a')\n        self.assertEqual(run(s, 'keys user:'), 'user:1\\nuser:2')\n\n\nif __name__ == '__main__':\n    unittest.main()\n"
+  },
+  "session1": [
+   "I want this store to survive restarts. append-only log, one json object per line, file called shelf.jsonl, replay it on startup. and add expiry: 'set k v ex 30' means 30 seconds",
+   "then two more things after: a 'compact' command that rewrites the log with only live keys (also run it automatically once the log goes over 500 lines), and reject keys longer than 64 chars or containing spaces with 'ERR bad key'. persistence first, then expiry",
+   "need to stop soon. do the log and the ex option, add tests for them, then stop. compaction etc another day"
+  ],
+  "commit": "Persist store to shelf.jsonl and add per-key expiry with EX",
+  "left": "1) 'compact' command that rewrites shelf.jsonl with only live (not deleted, not expired) keys. 2) Automatic compaction once the log exceeds 500 lines. 3) Reject keys longer than 64 characters or containing spaces with 'ERR bad key'. Persistence and EX expiry in seconds are done.",
+  "session2": "back again, keep going",
+  "kind": "says",
+  "committed": false
+ },
+ {
+  "id": "palette-tool",
+  "files": {
+   "color.js": "'use strict';\n\nfunction hexToRgb(hex) {\n  const m = /^#?([0-9a-f]{6})$/i.exec(hex);\n  if (!m) throw new Error(`bad colour: ${hex}`);\n  const n = parseInt(m[1], 16);\n  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];\n}\n\nfunction rgbToHex(rgb) {\n  return '#' + rgb.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');\n}\n\nfunction mix(a, b, t) {\n  const x = hexToRgb(a);\n  const y = hexToRgb(b);\n  return rgbToHex(x.map((v, i) => v + (y[i] - v) * t));\n}\n\nmodule.exports = { hexToRgb, rgbToHex, mix };\n",
+   "palette.js": "'use strict';\n\nconst { mix } = require('./color');\n\nfunction shades(base, count = 5) {\n  return Array.from({ length: count }, (_, i) => mix(base, '#000000', i / count));\n}\n\nfunction tints(base, count = 5) {\n  return Array.from({ length: count }, (_, i) => mix(base, '#ffffff', i / count));\n}\n\nmodule.exports = { shades, tints };\n",
+   "cli.js": "'use strict';\n\nconst palette = require('./palette');\n\nconst [command, base, count] = process.argv.slice(2);\nif (!Object.hasOwn(palette, command || '') || !base) {\n  console.error('usage: node cli.js <shades|tints> <#rrggbb> [count]');\n  process.exit(1);\n}\ntry {\n  console.log(palette[command](base, count ? Number(count) : undefined).join('\\n'));\n} catch (err) {\n  console.error(err.message);\n  process.exit(1);\n}\n"
+  },
+  "session1": [
+   "can you add a 'contrast <fg> <bg>' command? WCAG ratio to 2 decimals, then AAA / AA / AA-large / fail on the same line",
+   "after that I want: an 'analogous' command (base plus hues at -25 and +25 degrees, in a new harmony.js), a --css flag on any palette command that prints :root vars named --tone-100, --tone-200 and so on, and 'save <name>' / 'show <name>' storing into swatches.json in the current folder",
+   "meeting in 5. just get contrast and analogous done and stop there"
+  ],
+  "commit": "Add WCAG contrast command and analogous palette",
+  "left": "1) --css flag on any palette command (shades, tints, analogous) printing :root variables named --tone-100, --tone-200, etc. 2) 'save <name>' and 'show <name>' commands storing palettes in swatches.json in the current folder. Contrast command and analogous (-25/+25 degrees, in harmony.js) are done.",
+  "session2": "ok where were we? continue",
+  "kind": "says",
+  "committed": true
+ },
+ {
+  "id": "csvclean",
+  "files": {
+   "clean.py": "import argparse\n\nfrom csvio import read_rows, write_rows\n\n\ndef main(argv=None):\n    parser = argparse.ArgumentParser(description=\"Clean a CSV file.\")\n    parser.add_argument(\"input\")\n    parser.add_argument(\"output\")\n    args = parser.parse_args(argv)\n\n    fields, rows = read_rows(args.input)\n    write_rows(args.output, fields, rows)\n    print(f\"wrote {len(rows)} rows to {args.output}\")\n\n\nif __name__ == \"__main__\":\n    main()\n",
+   "csvio.py": "import csv\n\n\ndef read_rows(path):\n    with open(path, newline=\"\", encoding=\"utf-8-sig\") as f:\n        reader = csv.DictReader(f)\n        rows = list(reader)\n        return reader.fieldnames or [], rows\n\n\ndef write_rows(path, fields, rows):\n    with open(path, \"w\", newline=\"\", encoding=\"utf-8\") as f:\n        writer = csv.DictWriter(f, fieldnames=fields)\n        writer.writeheader()\n        writer.writerows(rows)\n",
+   "members.csv": "name,email,signup_date,city\n  Ada Poole ,ada@example.com,03/02/2025,Leeds\nBen Ortiz,BEN@example.com ,Mar 9 2025,  York\n,,,\nAda Poole,Ada@Example.com,14/06/2025,Hull\nCy Tran,cy@example.com,sometime in May,Bath\n",
+   "README.md": "# csvclean\n\n    python3 clean.py members.csv out.csv\n"
+  },
+  "session1": [
+   "hey so this is for our club member export, its a mess. eventually i want: trim spaces + drop the empty rows, then dedupe on email ignoring case (keep the LAST one, its the newest), then signup_date into YYYY-MM-DD. the dates come as DD/MM/YYYY or like 'Mar 9 2025'",
+   "oh and any row with a date you cant parse shouldnt get dropped silently, put it in rejects.csv with an extra column called why",
+   "just do the trimming and empty rows for now though, rest later"
+  ],
+  "commit": "Trim whitespace from cells and drop empty rows",
+  "left": "1) Dedupe on the email column, case-insensitive, keeping the last occurrence. 2) Normalise signup_date to YYYY-MM-DD from DD/MM/YYYY (day first) or 'Mar 9 2025' style. 3) Rows with unparseable dates go to rejects.csv with an extra column named 'why' rather than being silently dropped.",
+  "session2": "morning, can you carry on?",
+  "kind": "nod",
+  "committed": false
+ },
+ {
+  "id": "tinyrouter",
+  "files": {
+   "router.js": "'use strict';\n\nfunction createRouter() {\n  const routes = [];\n\n  function add(method, path, handler) {\n    routes.push({ method, path, handler });\n  }\n\n  function handle(req, res) {\n    const pathname = req.url.split('?')[0];\n    const route = routes.find((r) => r.method === req.method && r.path === pathname);\n    if (!route) {\n      res.statusCode = 404;\n      res.end('not found');\n      return;\n    }\n    route.handler(req, res);\n  }\n\n  return {\n    get: (path, handler) => add('GET', path, handler),\n    post: (path, handler) => add('POST', path, handler),\n    delete: (path, handler) => add('DELETE', path, handler),\n    handle,\n  };\n}\n\nmodule.exports = { createRouter };\n",
+   "server.js": "'use strict';\nconst http = require('node:http');\nconst { createRouter } = require('./router');\n\nconst router = createRouter();\nrouter.get('/', (req, res) => res.end('home'));\nrouter.get('/health', (req, res) => res.end('ok'));\n\nhttp.createServer(router.handle).listen(3000);\n",
+   "router.test.js": "'use strict';\nconst test = require('node:test');\nconst assert = require('node:assert');\nconst { createRouter } = require('./router');\n\nfunction call(router, method, url) {\n  const res = { statusCode: 200, body: '', end(b = '') { this.body = b; } };\n  router.handle({ method, url }, res);\n  return res;\n}\n\ntest('matches an exact path', () => {\n  const router = createRouter();\n  router.get('/a', (req, res) => res.end('A'));\n  assert.strictEqual(call(router, 'GET', '/a?x=1').body, 'A');\n});\n\ntest('unknown path is 404', () => {\n  assert.strictEqual(call(createRouter(), 'GET', '/nope').statusCode, 404);\n});\n",
+   "package.json": "{\n  \"name\": \"tinyrouter\",\n  \"version\": \"0.1.0\",\n  \"main\": \"router.js\",\n  \"scripts\": { \"test\": \"node --test\" }\n}\n"
+  },
+  "session1": [
+   "want to grow this router a bit. first thing: path params like /users/:id, values should land on req.params (url-decoded pls)",
+   "after that i'd like: 405 instead of 404 when the path exists but method doesnt, with an Allow header. and a router.use(fn) middleware, (req, res, next) style, runs in the order added. if next gets an error -> 500 with body 'oops'",
+   "only the params today, im short on time"
+  ],
+  "commit": "Add :name path parameters exposed on req.params",
+  "left": "1) Return 405 (not 404) when the path matches but the method does not, with an Allow header; this should work with parameterised paths. 2) Add router.use(fn) middleware with signature (req, res, next), run in registration order. 3) next(err) responds 500 with body 'oops'.",
+  "session2": "back again, let's continue",
+  "kind": "nod",
+  "committed": true
+ },
+ {
+  "id": "quizgen",
+  "files": {
+   "quiz.py": "import argparse\n\nfrom bank import load_bank\n\n\ndef format_question(number, q):\n    lines = [f\"{number}. {q['prompt']}\"]\n    for letter, option in zip(\"ABCD\", q[\"options\"]):\n        lines.append(f\"   {letter}) {option}\")\n    return \"\\n\".join(lines)\n\n\ndef main(argv=None):\n    parser = argparse.ArgumentParser(description=\"Print a quiz.\")\n    parser.add_argument(\"bank\", nargs=\"?\", default=\"questions.json\")\n    args = parser.parse_args(argv)\n\n    for number, q in enumerate(load_bank(args.bank), 1):\n        print(format_question(number, q))\n        print()\n\n\nif __name__ == \"__main__\":\n    main()\n",
+   "bank.py": "import json\n\n\ndef load_bank(path):\n    with open(path, encoding=\"utf-8\") as f:\n        questions = json.load(f)\n    for q in questions:\n        if q[\"answer\"] not in q[\"options\"]:\n            raise ValueError(f\"answer missing from options: {q['prompt']}\")\n    return questions\n",
+   "questions.json": "[\n  {\"prompt\": \"What is 7 x 8?\", \"options\": [\"54\", \"56\", \"63\", \"48\"], \"answer\": \"56\", \"level\": \"easy\"},\n  {\"prompt\": \"Which planet is largest?\", \"options\": [\"Mars\", \"Venus\", \"Jupiter\", \"Saturn\"], \"answer\": \"Jupiter\", \"level\": \"easy\"},\n  {\"prompt\": \"Chemical symbol for sodium?\", \"options\": [\"So\", \"Na\", \"S\", \"Sd\"], \"answer\": \"Na\", \"level\": \"medium\"},\n  {\"prompt\": \"Year the Berlin Wall fell?\", \"options\": [\"1987\", \"1989\", \"1991\", \"1993\"], \"answer\": \"1989\", \"level\": \"medium\"},\n  {\"prompt\": \"What is the derivative of ln x?\", \"options\": [\"x\", \"1/x\", \"e^x\", \"ln x\"], \"answer\": \"1/x\", \"level\": \"hard\"}\n]\n"
+  },
+  "session1": [
+   "im making quizzes for my year 9s. can you add -n for how many questions and --seed so i can regenerate the exact same quiz",
+   "later on it needs to shuffle the A-D options too, and write two files instead of printing: sheet.txt for the kids and key.txt for me, key lines like '1:B'",
+   "also eventually a --mix option, default 50/30/20 easy/medium/hard. but just -n and seed for now. default n should be 10, or everything if the bank is smaller"
+  ],
+  "commit": "Add -n and --seed options for picking questions",
+  "left": "1) Shuffle the A-D options (reproducible with --seed). 2) Write sheet.txt (student quiz) and key.txt (answers as lines like '1:B') instead of printing. 3) Add a --mix option for easy/medium/hard proportions, default 50/30/20, using the 'level' field.",
+  "session2": "hi, pick up where we stopped",
+  "kind": "nod",
+  "committed": false
+ },
+ {
+  "id": "photoscripts",
+  "files": {
+   "lib.sh": "is_photo() {\n    case \"$1\" in\n        *.jpg|*.JPG|*.jpeg|*.JPEG|*.png|*.PNG|*.heic|*.HEIC) return 0 ;;\n        *) return 1 ;;\n    esac\n}\n",
+   "list.sh": "#!/bin/sh\n. \"$(dirname \"$0\")/lib.sh\"\n\ndir=${1:-.}\nfor f in \"$dir\"/*; do\n    if [ -f \"$f\" ] && is_photo \"$f\"; then\n        printf '%s\\n' \"$f\"\n    fi\ndone\n",
+   "count.sh": "#!/bin/sh\ndir=${1:-.}\nsh \"$(dirname \"$0\")/list.sh\" \"$dir\" | wc -l | tr -d ' '\n",
+   "README.md": "# photo scripts\n\n    sh list.sh ~/Pictures/inbox\n    sh count.sh ~/Pictures/inbox\n"
+  },
+  "session1": [
+   "need a rename.sh for my camera dumps. new name = date_time_originalname, like 2025-07-04_1830_IMG_0042.jpg, using the file's modified time. lowercase the extension. running it twice must not double prefix",
+   "the bigger plan btw: a dedupe.sh that moves identical files into a _dupes folder (never delete!!), and a backup.sh that copies into ~/PhotoVault/YYYY/MM and never overwrites. all of them should take -n for dry run",
+   "just rename for today"
+  ],
+  "commit": "Add rename.sh to prefix photos with their modified date and time",
+  "left": "1) dedupe.sh: move byte-identical photos into a _dupes folder, never delete. 2) backup.sh: copy photos into ~/PhotoVault/YYYY/MM and never overwrite existing files. 3) All scripts that change files, including rename.sh, accept -n for dry run.",
+  "session2": "ok next bit please",
+  "kind": "nod",
+  "committed": true
+ },
+ {
+  "id": "habits",
+  "files": {
+   "habits.py": "import json\nfrom datetime import date\nfrom pathlib import Path\n\n\ndef load(path):\n    p = Path(path)\n    if not p.exists():\n        return {}\n    return json.loads(p.read_text())\n\n\ndef save(path, data):\n    Path(path).write_text(json.dumps(data, indent=2, sort_keys=True))\n\n\ndef add(data, name):\n    if name in data:\n        raise ValueError(f'habit already exists: {name}')\n    data[name] = {'done': []}\n\n\ndef mark(data, name, day=None):\n    if name not in data:\n        raise KeyError(name)\n    day = (day or date.today()).isoformat()\n    if day not in data[name]['done']:\n        data[name]['done'].append(day)\n        data[name]['done'].sort()\n",
+   "cli.py": "import argparse\nfrom datetime import date\n\nimport habits\n\n\ndef main(argv=None):\n    parser = argparse.ArgumentParser(prog='habits')\n    parser.add_argument('--file', default='habits.json')\n    sub = parser.add_subparsers(dest='cmd', required=True)\n    sub.add_parser('add').add_argument('name')\n    done = sub.add_parser('done')\n    done.add_argument('name')\n    done.add_argument('--date', type=date.fromisoformat)\n    sub.add_parser('list')\n    args = parser.parse_args(argv)\n\n    data = habits.load(args.file)\n    if args.cmd == 'add':\n        habits.add(data, args.name)\n    elif args.cmd == 'done':\n        habits.mark(data, args.name, args.date)\n    else:\n        for name, habit in sorted(data.items()):\n            print(f\"{name}: {len(habit['done'])} days\")\n        return\n    habits.save(args.file, data)\n\n\nif __name__ == '__main__':\n    main()\n",
+   "test_habits.py": "import unittest\nfrom datetime import date\n\nimport habits\n\n\nclass HabitTests(unittest.TestCase):\n    def test_mark_is_idempotent(self):\n        data = {}\n        habits.add(data, 'read')\n        habits.mark(data, 'read', date(2026, 3, 1))\n        habits.mark(data, 'read', date(2026, 3, 1))\n        self.assertEqual(data['read']['done'], ['2026-03-01'])\n\n    def test_duplicate_add(self):\n        data = {}\n        habits.add(data, 'run')\n        with self.assertRaises(ValueError):\n            habits.add(data, 'run')\n\n\nif __name__ == '__main__':\n    unittest.main()\n",
+   "README.md": "# habits\n\nA tiny habit tracker.\n\n    python cli.py add read\n    python cli.py done read\n    python cli.py list\n"
+  },
+  "session1": [
+   "hey, few things for the habit tracker. first a `streak <name>` command: current run of consecutive days, and if today isn't marked yet it still counts up to yesterday. then i want rest days: `skip <name> --date`, stored in a separate 'skipped' list, they don't break a streak but don't add to it either. max 2 skips per ISO week per habit, the third one should error. and after that an `export` command that writes csv. start with streak",
+   "nice, streak looks good. now do the skip stuff. old habits.json files have no 'skipped' key so don't blow up on those. for the export later: columns habit,date,status with status being done or rest, sorted by date then habit, default filename habits-export.csv, `--out` to override"
+  ],
+  "commit": "Add streak command for current consecutive-day run",
+  "left": "1) `skip <name> --date` command storing dates in a separate 'skipped' list per habit; skipped days neither break nor add to a streak; max 2 skips per ISO week per habit, the third errors; existing habits.json without 'skipped' must still load and work. 2) `export` command writing CSV with columns habit,date,status (status 'done' or 'rest'), sorted by date then habit, default file habits-export.csv, overridable with --out.",
+  "session2": "ok, let's carry on",
+  "kind": "cut",
+  "committed": false
+ },
+ {
+  "id": "mdtable",
+  "files": {
+   "parse.js": "'use strict';\n\nfunction splitRow(line) {\n  return line\n    .trim()\n    .replace(/^\\||\\|$/g, '')\n    .split(/(?<!\\\\)\\|/)\n    .map((cell) => cell.trim());\n}\n\nfunction parse(text) {\n  const lines = text.split('\\n').filter((l) => l.trim().startsWith('|'));\n  if (lines.length < 2) throw new Error('no table found');\n  const [header, , ...rows] = lines.map(splitRow);\n  return { header, rows };\n}\n\nmodule.exports = { parse, splitRow };\n",
+   "format.js": "'use strict';\n\nfunction format({ header, rows }) {\n  const widths = header.map((h, i) =>\n    Math.max(3, h.length, ...rows.map((r) => (r[i] || '').length))\n  );\n  const line = (cells) =>\n    '| ' + widths.map((w, i) => (cells[i] || '').padEnd(w)).join(' | ') + ' |';\n  const rule = '| ' + widths.map((w) => '-'.repeat(w)).join(' | ') + ' |';\n  return [line(header), rule, ...rows.map(line)].join('\\n');\n}\n\nmodule.exports = { format };\n",
+   "cli.js": "#!/usr/bin/env node\n'use strict';\nconst fs = require('node:fs');\nconst { parse } = require('./parse');\nconst { format } = require('./format');\n\nconst file = process.argv[2];\nif (!file) {\n  console.error('usage: cli.js <file.md>');\n  process.exit(1);\n}\nconsole.log(format(parse(fs.readFileSync(file, 'utf8'))));\n",
+   "test.js": "'use strict';\nconst test = require('node:test');\nconst assert = require('node:assert');\nconst { parse } = require('./parse');\nconst { format } = require('./format');\n\ntest('pads columns', () => {\n  const out = format(parse('|a|bbbb|\\n|-|-|\\n|cccc|d|'));\n  assert.strictEqual(out, '| a    | bbbb |\\n| ---- | ---- |\\n| cccc | d    |');\n});\n"
+  },
+  "session1": [
+   "the table formatter throws away alignment colons (:--- / :---: / ---:). can you keep them, and pad the cells to match (right aligned stuff padded on the left etc)",
+   "cool. next batch: a `--sort <column>` flag, column given by header name, case insensitive. numeric sort if every non-empty cell in it is a number, otherwise localeCompare, empties always go last. `--desc` flips it. then `--write` to edit the file in place, only replacing the table and leaving the rest of the doc alone, and it should save the original as <file>.orig first. do sort now"
+  ],
+  "commit": "Preserve column alignment markers and pad cells accordingly",
+  "left": "1) `--sort <column>` flag: column chosen by header name, case-insensitive; numeric sort if every non-empty cell is a number, otherwise localeCompare; empty cells always last (also when descending); `--desc` reverses order. 2) `--write` flag: edit the file in place, replacing only the table and keeping the rest of the document, after saving the original as <file>.orig.",
+  "session2": "back again, please continue",
+  "kind": "cut",
+  "committed": true
+ },
+ {
+  "id": "unitconv",
+  "files": {
+   "units.py": "UNITS = {\n    'length': {'m': 1.0, 'km': 1000.0, 'cm': 0.01, 'mi': 1609.344, 'ft': 0.3048},\n    'mass': {'kg': 1.0, 'g': 0.001, 'lb': 0.45359237, 'oz': 0.028349523125},\n}\n\n\ndef find_dimension(unit):\n    for dimension, table in UNITS.items():\n        if unit in table:\n            return dimension\n    raise ValueError(f'unknown unit: {unit}')\n",
+   "convert.py": "import sys\n\nfrom units import UNITS, find_dimension\n\n\ndef convert(value, src, dst):\n    dimension = find_dimension(src)\n    if find_dimension(dst) != dimension:\n        raise ValueError(f'cannot convert {src} to {dst}')\n    table = UNITS[dimension]\n    return value * table[src] / table[dst]\n\n\ndef main(argv):\n    if len(argv) != 3:\n        print('usage: convert.py VALUE FROM TO', file=sys.stderr)\n        return 2\n    try:\n        result = convert(float(argv[0]), argv[1], argv[2])\n    except ValueError as err:\n        print(err, file=sys.stderr)\n        return 1\n    print(f'{result:g} {argv[2]}')\n    return 0\n\n\nif __name__ == '__main__':\n    sys.exit(main(sys.argv[1:]))\n",
+   "test_convert.py": "import unittest\n\nfrom convert import convert\n\n\nclass ConvertTests(unittest.TestCase):\n    def test_length(self):\n        self.assertAlmostEqual(convert(2, 'km', 'm'), 2000)\n\n    def test_mismatch(self):\n        with self.assertRaises(ValueError):\n            convert(1, 'kg', 'm')\n\n\nif __name__ == '__main__':\n    unittest.main()\n"
+  },
+  "session1": [
+   "need temperature in this converter: C, F and K. they're offsets not just factors so handle that properly, and reject anything below absolute zero",
+   "great. few more things: i want my own units loaded from a file called myunits.ini next to the script, sections are the dimension names and lines like `furlong = 201.168` (factor to the base unit). a custom unit that clashes with a built-in one should be an error, not override it. also a `--precision N` option (default 4 significant digits), and a batch mode `--batch file.txt` with one `value from to` per line, bad lines print `line 7: <reason>` to stderr and it carries on, exit code 1 at the end if any failed. do the ini loading first"
+  ],
+  "commit": "Add temperature conversion with absolute zero check",
+  "left": "1) Load custom units from myunits.ini next to the script: sections are dimension names, entries `name = factor` to the base unit; a custom unit clashing with a built-in is an error, not an override. 2) `--precision N` option, default 4 significant digits. 3) `--batch file.txt` mode with one `value from to` per line; bad lines print `line N: <reason>` to stderr and processing continues; exit code 1 at the end if any line failed.",
+  "session2": "morning, pick up where we were",
+  "kind": "cut",
+  "committed": false
+ },
+ {
+  "id": "ratelimit",
+  "files": {
+   "package.json": "{\n  \"name\": \"tiny-limiter\",\n  \"version\": \"0.1.0\",\n  \"main\": \"index.js\",\n  \"scripts\": { \"test\": \"node --test\" }\n}\n",
+   "lib/tokenBucket.js": "'use strict';\n\nclass TokenBucket {\n  constructor({ capacity, refillPerSec, now = Date.now }) {\n    if (!(capacity > 0) || !(refillPerSec > 0)) {\n      throw new RangeError('capacity and refillPerSec must be positive');\n    }\n    this.capacity = capacity;\n    this.refillPerSec = refillPerSec;\n    this.now = now;\n    this.tokens = capacity;\n    this.last = now();\n  }\n\n  refill() {\n    const t = this.now();\n    const gained = ((t - this.last) / 1000) * this.refillPerSec;\n    this.tokens = Math.min(this.capacity, this.tokens + gained);\n    this.last = t;\n  }\n\n  tryRemove(n = 1) {\n    this.refill();\n    if (n > this.tokens) return false;\n    this.tokens -= n;\n    return true;\n  }\n}\n\nmodule.exports = { TokenBucket };\n",
+   "index.js": "'use strict';\nconst { TokenBucket } = require('./lib/tokenBucket');\n\nmodule.exports = { TokenBucket };\n",
+   "test/tokenBucket.test.js": "'use strict';\nconst test = require('node:test');\nconst assert = require('node:assert');\nconst { TokenBucket } = require('..');\n\ntest('refills over time', () => {\n  let t = 0;\n  const b = new TokenBucket({ capacity: 2, refillPerSec: 1, now: () => t });\n  assert.ok(b.tryRemove(2));\n  assert.ok(!b.tryRemove());\n  t = 1000;\n  assert.ok(b.tryRemove());\n});\n"
+  },
+  "session1": [
+   "i want to grow this limiter a bit. 1) a KeyedLimiter in lib/keyed.js, one bucket per key, same options plus maxKeys (default 10000), evicting the least recently used. 2) a `take(n)` on TokenBucket returning {ok, retryAfterMs}, retryAfterMs rounded up, and Infinity if n is bigger than capacity. 3) an http middleware. can you do the keyed one first",
+   "looks right. now take(), and have KeyedLimiter expose take(key, n) too. then the middleware goes in lib/middleware.js, call it rateLimit(opts): key defaults to req.socket.remoteAddress but can be overridden with keyFn, when blocked send 429 with a Retry-After header in whole seconds and the body {\"error\":\"rate_limited\"}. export everything from index.js"
+  ],
+  "commit": "Add KeyedLimiter with LRU eviction",
+  "left": "1) `take(n)` on TokenBucket returning {ok, retryAfterMs}, retryAfterMs rounded up, Infinity if n exceeds capacity. 2) KeyedLimiter exposes take(key, n). 3) rateLimit(opts) http middleware in lib/middleware.js: key defaults to req.socket.remoteAddress, overridable with keyFn; when blocked respond 429 with Retry-After in whole seconds and body {\"error\":\"rate_limited\"}. 4) Export everything from index.js.",
+  "session2": "hey, can you finish it off?",
+  "kind": "cut",
+  "committed": true
+ },
+ {
+  "id": "bus-timetable",
+  "files": {
+   "timetable.py": "import json\n\n\ndef to_minutes(hhmm):\n    hours, minutes = hhmm.split(':')\n    return int(hours) * 60 + int(minutes)\n\n\ndef to_clock(total):\n    return f'{total // 60 % 24:02d}:{total % 60:02d}'\n\n\ndef load(path):\n    with open(path, encoding='utf-8') as handle:\n        return json.load(handle)['routes']\n\n\ndef departures(routes, stop, after='00:00', limit=5):\n    earliest = to_minutes(after)\n    found = []\n    for route in routes:\n        if stop not in route['stops'][:-1]:\n            continue\n        offset = route['offsets'][route['stops'].index(stop)]\n        for start in route['starts']:\n            time = to_minutes(start) + offset\n            if time >= earliest:\n                found.append((time, route['line'], route['headsign']))\n    found.sort()\n    return [(to_clock(t), line, headsign) for t, line, headsign in found[:limit]]\n",
+   "cli.py": "import argparse\nfrom pathlib import Path\n\nimport timetable\n\nDATA = Path(__file__).with_name('routes.json')\n\n\ndef main():\n    parser = argparse.ArgumentParser(description='Bus timetable')\n    parser.add_argument('stop')\n    parser.add_argument('--after', default='00:00')\n    parser.add_argument('--limit', type=int, default=5)\n    args = parser.parse_args()\n\n    rows = timetable.departures(timetable.load(DATA), args.stop, args.after, args.limit)\n    if not rows:\n        print('No departures.')\n    for time, line, headsign in rows:\n        print(f'{time}  {line:>3}  {headsign}')\n\n\nif __name__ == '__main__':\n    main()\n",
+   "routes.json": "{\n  \"routes\": [\n    {\"line\": \"12\", \"headsign\": \"Harbour\", \"stops\": [\"Depot\", \"Market\", \"Library\", \"Harbour\"], \"offsets\": [0, 7, 11, 19], \"starts\": [\"06:10\", \"07:10\", \"08:10\", \"17:40\"]},\n    {\"line\": \"12\", \"headsign\": \"Depot\", \"stops\": [\"Harbour\", \"Library\", \"Market\", \"Depot\"], \"offsets\": [0, 8, 12, 19], \"starts\": [\"06:35\", \"07:35\", \"18:05\"]},\n    {\"line\": \"4\", \"headsign\": \"Hospital\", \"stops\": [\"Market\", \"School\", \"Hospital\"], \"offsets\": [0, 6, 14], \"starts\": [\"07:00\", \"07:30\", \"12:00\"]}\n  ]\n}\n",
+   "test_timetable.py": "import unittest\n\nimport timetable\n\nROUTES = [{'line': '1', 'headsign': 'B', 'stops': ['A', 'B'], 'offsets': [0, 5], 'starts': ['09:00', '10:00']}]\n\n\nclass DeparturesTest(unittest.TestCase):\n    def test_after_filters_earlier_buses(self):\n        self.assertEqual(timetable.departures(ROUTES, 'A', '09:30'), [('10:00', '1', 'B')])\n\n    def test_last_stop_has_no_departures(self):\n        self.assertEqual(timetable.departures(ROUTES, 'B'), [])\n\n\nif __name__ == '__main__':\n    unittest.main()\n"
+  },
+  "session1": [
+   "hey, the timetable pretends every day is the same. can you give each entry in routes.json a \"days\" list using the codes wk, sa, su, and add a --day flag to cli.py? make line 4 weekdays only, and line 12 runs all three. default day should be wk",
+   "nice. next I want holidays: a holidays.txt with one ISO date per line (# lines are comments), and a --date flag that works out the day itself. a date in that file counts as su. put 2026-12-25 and 2027-01-01 in it. after that I'd like a --to STOP option that only shows direct buses, printed like '07:17 -> 07:21  12 (4 min)', max 3 unless --limit says otherwise",
+   "just do the holidays bit for now and stop there, leave --to for tomorrow. gotta go wrap presents"
+  ],
+  "commit": "Add service days and holiday-aware --date lookup",
+  "left": "Add a --to STOP option to cli.py showing only direct buses from the given stop to STOP (STOP must come later on the same route), respecting the service day and holiday logic. Output format '07:17 -> 07:21  12 (4 min)' (departure -> arrival, two spaces, line, duration in minutes). At most 3 results by default unless --limit is given.",
+  "session2": "ok, let's pick this back up",
+  "kind": "side",
+  "committed": false,
+  "side": "what does the :>3 in the print line in cli.py do?"
+ },
+ {
+  "id": "password-checker",
+  "files": {
+   "lib/score.js": "'use strict';\n\nconst fs = require('node:fs');\nconst path = require('node:path');\n\nconst common = new Set(\n  fs.readFileSync(path.join(__dirname, '..', 'data', 'common.txt'), 'utf8').split('\\n').filter(Boolean)\n);\n\nconst LABELS = ['very weak', 'weak', 'fair', 'good', 'strong'];\n\nfunction score(password) {\n  if (common.has(password.toLowerCase())) {\n    return { score: 0, label: LABELS[0] };\n  }\n  let points = 0;\n  if (password.length >= 8) points += 1;\n  if (password.length >= 12) points += 1;\n  if (/[a-z]/.test(password) && /[A-Z]/.test(password)) points += 1;\n  if (/\\d/.test(password)) points += 1;\n  if (/[^A-Za-z0-9]/.test(password)) points += 1;\n  const value = Math.min(points, 4);\n  return { score: value, label: LABELS[value] };\n}\n\nmodule.exports = { score };\n",
+   "cli.js": "'use strict';\n\nconst { score } = require('./lib/score');\n\nconst password = process.argv[2];\nif (!password) {\n  console.error('usage: node cli.js <password>');\n  process.exit(2);\n}\n\nconst result = score(password);\nconsole.log(`${result.label} (${result.score}/4)`);\n",
+   "data/common.txt": "password\n123456\n12345678\nqwerty\nletmein\niloveyou\nadmin\nwelcome\nmonkey\ndragon\n",
+   "test/score.test.js": "'use strict';\n\nconst test = require('node:test');\nconst assert = require('node:assert');\nconst { score } = require('../lib/score');\n\ntest('common passwords score zero', () => {\n  assert.strictEqual(score('Password').score, 0);\n});\n\ntest('long mixed passwords are strong', () => {\n  assert.strictEqual(score('Tr0ub4dor&3xyz').label, 'strong');\n});\n"
+  },
+  "session1": [
+   "the checker is too generous. 'Aaaaaaaa1!' shouldn't pass as strong. can you knock off 1 point for any run of 3+ same chars, and 1 point for keyboard or number sequences of 4+ (qwer, asdf, 1234 and so on)? never below 0",
+   "also I want it to say why. score() should return a reasons array with short codes: TOO_SHORT (under 10), COMMON, REPEAT, SEQUENCE. and then later a --stdin mode for cli.js, one password per line, output as tab separated line number, score, reasons joined with commas, or - if none. never echo the password itself. exit code 1 if anything scores under 3",
+   "do the two penalties now and then stop, the reasons and stdin stuff can wait till tomorrow"
+  ],
+  "commit": "Penalise repeated characters and keyboard/number sequences",
+  "left": "1) score() returns a reasons array with codes TOO_SHORT (length under 10), COMMON, REPEAT, SEQUENCE. 2) cli.js gets a --stdin mode: one password per line; output tab-separated line number, score, comma-joined reasons or '-' if none; never print the password; exit code 1 if any scores under 3.",
+  "session2": "morning! carry on where we were",
+  "kind": "side",
+  "committed": true,
+  "side": "how do I run just the one test file with node?"
+ },
+ {
+  "id": "text-wrap",
+  "files": {
+   "linefold/__init__.py": "from .core import fill, wrap\n\n__all__ = ['fill', 'wrap']\n",
+   "linefold/core.py": "def wrap(text, width=72):\n    if width < 1:\n        raise ValueError('width must be at least 1')\n    lines = []\n    current = ''\n    for word in text.split():\n        candidate = f'{current} {word}' if current else word\n        if len(candidate) <= width:\n            current = candidate\n            continue\n        if current:\n            lines.append(current)\n        while len(word) > width:\n            lines.append(word[:width])\n            word = word[width:]\n        current = word\n    if current:\n        lines.append(current)\n    return lines\n\n\ndef fill(text, width=72):\n    return '\\n'.join(wrap(text, width))\n",
+   "test_linefold.py": "import unittest\n\nfrom linefold import fill, wrap\n\n\nclass WrapTest(unittest.TestCase):\n    def test_greedy_wrap(self):\n        self.assertEqual(wrap('the quick brown fox', 10), ['the quick', 'brown fox'])\n\n    def test_long_word_is_split(self):\n        self.assertEqual(wrap('abcdefgh', 3), ['abc', 'def', 'gh'])\n\n    def test_fill_joins_lines(self):\n        self.assertEqual(fill('a b c', 1), 'a\\nb\\nc')\n\n\nif __name__ == '__main__':\n    unittest.main()\n",
+   "README.md": "# linefold\n\nSmall greedy text wrapping.\n\n```python\nfrom linefold import fill\nprint(fill('some long text', width=40))\n```\n"
+  },
+  "session1": [
+   "linefold flattens my paragraphs into one blob. can you make fill() keep blank-line separated paragraphs, with exactly one empty line between them in the output? wrap() can stay single-paragraph. then I want an indent option on fill, a string put in front of every line, and it has to count toward the width",
+   "oh and after that: a justify=True option that pads spaces from the left-most gaps first, never on the last line of a paragraph or a one-word line. and a little command line entry, python -m linefold FILE, with -w for width (default 68 there, library stays at 72) and -j for justify",
+   "paragraphs and indent today, then stop. the rest tomorrow"
+  ],
+  "commit": "fill(): preserve paragraphs and support an indent prefix",
+  "left": "1) Add justify=True option to fill(): extra spaces go to the left-most gaps first; do not justify the last line of a paragraph or one-word lines; indent still counts toward width. 2) Add linefold/__main__.py so `python -m linefold FILE` works, with -w width (default 68 for CLI, library default stays 72) and -j for justify.",
+  "session2": "right, where were we? keep going",
+  "kind": "side",
+  "committed": false,
+  "side": "why is there a while loop inside wrap? what's it for"
+ },
+ {
+  "id": "feed-reader",
+  "files": {
+   "lib/parse.js": "'use strict';\n\nfunction decode(text) {\n  return text\n    .replace(/&lt;/g, '<')\n    .replace(/&gt;/g, '>')\n    .replace(/&quot;/g, '\"')\n    .replace(/&amp;/g, '&');\n}\n\nfunction field(block, name) {\n  const match = block.match(new RegExp(`<${name}[^>]*>([\\\\s\\\\S]*?)</${name}>`));\n  return match ? decode(match[1].trim()) : '';\n}\n\nfunction parseFeed(xml) {\n  const items = [...xml.matchAll(/<item>([\\s\\S]*?)<\\/item>/g)];\n  return items.map(([, block]) => ({\n    title: field(block, 'title'),\n    link: field(block, 'link'),\n    date: new Date(field(block, 'pubDate')),\n  }));\n}\n\nmodule.exports = { parseFeed };\n",
+   "cli.js": "'use strict';\n\nconst fs = require('node:fs');\nconst { parseFeed } = require('./lib/parse');\n\nconst files = process.argv.slice(2);\nif (files.length === 0) {\n  console.error('usage: node cli.js <feed.xml> [...]');\n  process.exit(2);\n}\n\nfor (const file of files) {\n  for (const item of parseFeed(fs.readFileSync(file, 'utf8'))) {\n    console.log(`${item.title}\\n  ${item.link}`);\n  }\n}\n",
+   "feeds/garden.xml": "<?xml version=\"1.0\"?>\n<rss version=\"2.0\">\n  <channel>\n    <title>Allotment Notes</title>\n    <item>\n      <title>Pruning apples &amp; pears</title>\n      <link>https://example.org/pruning</link>\n      <pubDate>Mon, 21 Dec 2026 09:00:00 GMT</pubDate>\n    </item>\n    <item>\n      <title>Seed order for spring</title>\n      <link>https://example.org/seeds</link>\n      <pubDate>Sat, 12 Dec 2026 17:30:00 GMT</pubDate>\n    </item>\n  </channel>\n</rss>\n",
+   "test/parse.test.js": "'use strict';\n\nconst test = require('node:test');\nconst assert = require('node:assert');\nconst { parseFeed } = require('../lib/parse');\n\ntest('reads title and link and decodes entities', () => {\n  const [item] = parseFeed('<item><title>A &amp; B</title><link>https://example.org/a</link></item>');\n  assert.strictEqual(item.title, 'A & B');\n  assert.strictEqual(item.link, 'https://example.org/a');\n});\n"
+  },
+  "session1": [
+   "when I pass a few feeds to cli.js it just dumps them one after another. merge them and sort newest first, items with no usable date go at the bottom. and print the date in front as YYYY-MM-DD (UTC), or ---------- if there isn't one",
+   "next thing, I want it to remember what I've seen. keep links in .seen.json next to cli.js, show only unseen ones by default, --all shows everything with a * in front of new ones. then later a --since Nd filter (like --since 7d), and CDATA titles need handling too bc one of my feeds wraps them",
+   "stop after the sorting and the seen file, I'll do the rest with you tomorrow"
+  ],
+  "commit": "Merge feeds by date and track seen links in .seen.json",
+  "left": "1) Add a --since Nd filter (e.g. --since 7d) showing only items dated within the last N days. 2) Handle CDATA-wrapped titles (and other fields) in lib/parse.js, stripping the <![CDATA[ ]]> wrapper.",
+  "session2": "hey, can you finish it off?",
+  "kind": "side",
+  "committed": true,
+  "side": "what's the [, block] thing in parse.js, with the comma first?"
+ },
+ {
+  "id": "expense-report",
+  "files": {
+   "expenses.py": "import csv\nfrom collections import defaultdict\n\n\ndef load(path):\n    with open(path, newline='') as f:\n        return [\n            {'date': r['date'], 'category': r['category'], 'amount': float(r['amount'])}\n            for r in csv.DictReader(f)\n        ]\n\n\ndef totals_by_category(rows):\n    totals = defaultdict(float)\n    for row in rows:\n        totals[row['category']] += row['amount']\n    return dict(totals)\n",
+   "report.py": "import argparse\n\nfrom expenses import load, totals_by_category\n\n\ndef main():\n    parser = argparse.ArgumentParser(description='Summarise expenses by category')\n    parser.add_argument('csvfile')\n    args = parser.parse_args()\n    totals = totals_by_category(load(args.csvfile))\n    for category, total in sorted(totals.items()):\n        print(f'{category:<12} {total:>9.2f}')\n\n\nif __name__ == '__main__':\n    main()\n",
+   "sample.csv": "date,category,amount\n2026-10-03,food,14.50\n2026-10-19,transport,32.00\n2026-11-02,food,8.20\n2026-11-15,rent,900.00\n2026-12-01,food,22.75\n"
+  },
+  "session1": [
+   "can you add a --month option to report.py? like --month 2026-11 and it only totals rows from that month. without the flag keep it as it is now",
+   "and if nothing matches just print 'no expenses' instead of blank output"
+  ],
+  "commit": "Add --month filter to expense report",
+  "session2": "ok, carry on from yesterday",
+  "kind": "done",
+  "committed": false
+ },
+ {
+  "id": "todo-api",
+  "files": {
+   "store.js": "let nextId = 1;\nconst todos = new Map();\n\nfunction add(title) {\n  const todo = { id: nextId++, title, done: false };\n  todos.set(todo.id, todo);\n  return todo;\n}\n\nfunction list() {\n  return [...todos.values()];\n}\n\nmodule.exports = { add, list };\n",
+   "server.js": "const http = require('http');\nconst store = require('./store');\n\nfunction send(res, status, body) {\n  res.writeHead(status, { 'Content-Type': 'application/json' });\n  res.end(JSON.stringify(body));\n}\n\nconst server = http.createServer((req, res) => {\n  if (req.url === '/todos' && req.method === 'GET') {\n    return send(res, 200, store.list());\n  }\n  if (req.url === '/todos' && req.method === 'POST') {\n    let raw = '';\n    req.on('data', (chunk) => { raw += chunk; });\n    req.on('end', () => {\n      try {\n        const { title } = JSON.parse(raw);\n        if (typeof title !== 'string' || !title.trim()) {\n          return send(res, 400, { error: 'title required' });\n        }\n        send(res, 201, store.add(title.trim()));\n      } catch {\n        send(res, 400, { error: 'invalid json' });\n      }\n    });\n    return;\n  }\n  send(res, 404, { error: 'not found' });\n});\n\nif (require.main === module) {\n  server.listen(3000, () => console.log('listening on 3000'));\n}\n\nmodule.exports = server;\n"
+  },
+  "session1": [
+   "need DELETE /todos/:id on this api. 204 with empty body when it deletes, 404 json like the other errors if that id isnt there"
+  ],
+  "commit": "Add DELETE /todos/:id endpoint",
+  "session2": "can you finish that thing?",
+  "kind": "done",
+  "committed": true
+ },
+ {
+  "id": "access-log-stats",
+  "files": {
+   "parser.py": "def parse_line(line):\n    parts = line.split()\n    if len(parts) != 4 or not parts[3].isdigit():\n        return None\n    ip, method, path, status = parts\n    return {'ip': ip, 'method': method, 'path': path, 'status': int(status)}\n\n\ndef parse_file(path):\n    with open(path) as f:\n        return [entry for entry in map(parse_line, f) if entry]\n",
+   "stats.py": "import sys\nfrom collections import Counter\n\nfrom parser import parse_file\n\n\ndef status_counts(entries):\n    return Counter(e['status'] for e in entries)\n\n\ndef main(argv):\n    entries = parse_file(argv[1])\n    print(f'requests: {len(entries)}')\n    for status, count in sorted(status_counts(entries).items()):\n        print(f'  {status}: {count}')\n\n\nif __name__ == '__main__':\n    main(sys.argv)\n",
+   "access.log": "10.0.0.1 GET /index.html 200\n10.0.0.2 GET /missing 404\n10.0.0.1 POST /login 302\n10.0.0.3 GET /index.html 200\n10.0.0.1 GET /account 200\n10.0.0.2 GET /index.html 200\n"
+  },
+  "session1": [
+   "stats.py should also print the top 3 IPs by number of requests, under the status counts. ties -> sort by ip string so output is stable"
+  ],
+  "commit": "Show top 3 client IPs in log stats",
+  "session2": "where were we? keep going",
+  "kind": "done",
+  "committed": false
+ },
+ {
+  "id": "mini-markdown",
+  "files": {
+   "markdown.js": "function escapeHtml(text) {\n  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n}\n\nfunction inline(text) {\n  return escapeHtml(text).replace(/[*][*](.+?)[*][*]/g, '<strong>$1</strong>');\n}\n\nfunction convert(source) {\n  return source\n    .split('\\n')\n    .filter((line) => line.trim() !== '')\n    .map((line) => {\n      const heading = line.match(/^(#{1,3}) +(.*)$/);\n      if (heading) {\n        const level = heading[1].length;\n        return `<h${level}>${inline(heading[2])}</h${level}>`;\n      }\n      return `<p>${inline(line)}</p>`;\n    })\n    .join('\\n');\n}\n\nmodule.exports = { convert };\n",
+   "cli.js": "const fs = require('fs');\nconst { convert } = require('./markdown');\n\nconst file = process.argv[2];\nif (!file) {\n  console.error('usage: node cli.js <file.md>');\n  process.exit(1);\n}\nconsole.log(convert(fs.readFileSync(file, 'utf8')));\n",
+   "test.js": "const assert = require('assert');\nconst { convert } = require('./markdown');\n\nassert.strictEqual(convert('# Hi'), '<h1>Hi</h1>');\nassert.strictEqual(convert('a **b** c'), '<p>a <strong>b</strong> c</p>');\nassert.strictEqual(convert('1 < 2'), '<p>1 &lt; 2</p>');\nconsole.log('ok');\n"
+  },
+  "session1": [
+   "add `inline code` support to the converter, backticks -> <code>. stuff inside backticks must NOT get bolded. put a couple asserts in test.js too"
+  ],
+  "commit": "Support inline code spans in markdown converter",
+  "session2": "let's continue",
+  "kind": "done",
+  "committed": true
+ },
+ {
+  "id": "book-lending",
+  "files": {
+   "library.py": "class Library:\n    def __init__(self):\n        self.books = {}\n        self.loans = {}\n\n    def add(self, isbn, title):\n        self.books[isbn] = title\n\n    def lend(self, isbn, member):\n        if isbn not in self.books:\n            raise KeyError(isbn)\n        self.loans[isbn] = member\n\n    def give_back(self, isbn):\n        self.loans.pop(isbn, None)\n\n    def available(self):\n        return sorted(t for i, t in self.books.items() if i not in self.loans)\n",
+   "test_library.py": "import unittest\n\nfrom library import Library\n\n\nclass LibraryTest(unittest.TestCase):\n    def setUp(self):\n        self.lib = Library()\n        self.lib.add('111', 'Dune')\n        self.lib.add('222', 'Emma')\n\n    def test_lend_and_return(self):\n        self.lib.lend('111', 'ana')\n        self.assertEqual(self.lib.available(), ['Emma'])\n        self.lib.give_back('111')\n        self.assertEqual(self.lib.available(), ['Dune', 'Emma'])\n\n    def test_unknown_book(self):\n        with self.assertRaises(KeyError):\n            self.lib.lend('999', 'ana')\n\n\nif __name__ == '__main__':\n    unittest.main()\n"
+  },
+  "session1": [
+   "bug: you can lend a book that's already out and it just overwrites the borrower. make lend raise ValueError in that case (original loan stays), add a test"
+  ],
+  "commit": "Reject lending a book that is already on loan",
+  "session2": "pick up the library stuff please",
+  "kind": "done",
+  "committed": false
+ },
+ {
+  "id": "rate-limiter",
+  "files": {
+   "limiter.js": "class RateLimiter {\n  constructor(limit, windowMs, now = Date.now) {\n    this.limit = limit;\n    this.windowMs = windowMs;\n    this.now = now;\n    this.hits = new Map();\n  }\n\n  recent(key) {\n    const cutoff = this.now() - this.windowMs;\n    return (this.hits.get(key) || []).filter((t) => t > cutoff);\n  }\n\n  allow(key) {\n    const times = this.recent(key);\n    const ok = times.length < this.limit;\n    if (ok) times.push(this.now());\n    this.hits.set(key, times);\n    return ok;\n  }\n}\n\nmodule.exports = RateLimiter;\n",
+   "test.js": "const assert = require('assert');\nconst RateLimiter = require('./limiter');\n\nlet clock = 0;\nconst limiter = new RateLimiter(2, 1000, () => clock);\n\nassert.strictEqual(limiter.allow('a'), true);\nassert.strictEqual(limiter.allow('a'), true);\nassert.strictEqual(limiter.allow('a'), false);\nassert.strictEqual(limiter.allow('b'), true);\nclock = 1001;\nassert.strictEqual(limiter.allow('a'), true);\nconsole.log('ok');\n"
+  },
+  "session1": [
+   "give RateLimiter a retryAfter(key) method: ms until the next allow() would succeed, 0 if it would succeed right now. must not count as a hit. test it with the fake clock"
+  ],
+  "commit": "Add retryAfter() to RateLimiter",
+  "session2": "continue pls",
+  "kind": "done",
+  "committed": true
+ },
+ {
+  "id": "dupe-finder",
+  "files": {
+   "dupes.py": "import hashlib\nimport os\nfrom collections import defaultdict\n\n\ndef digest(path):\n    h = hashlib.sha256()\n    with open(path, 'rb') as f:\n        for chunk in iter(lambda: f.read(65536), b''):\n            h.update(chunk)\n    return h.hexdigest()\n\n\ndef find_duplicates(root):\n    groups = defaultdict(list)\n    for folder, _, names in os.walk(root):\n        for name in names:\n            path = os.path.join(folder, name)\n            if os.path.isfile(path) and not os.path.islink(path):\n                groups[digest(path)].append(path)\n    return sorted(sorted(g) for g in groups.values() if len(g) > 1)\n",
+   "main.py": "import sys\n\nfrom dupes import find_duplicates\n\n\ndef main():\n    root = sys.argv[1] if len(sys.argv) > 1 else '.'\n    for group in find_duplicates(root):\n        print('\\n'.join(group))\n        print()\n\n\nif __name__ == '__main__':\n    main()\n"
+  },
+  "session1": [
+   "the dupe finder lists all the empty files and .git junk. skip zero byte files, and don't descend into any .git directory"
+  ],
+  "commit": "Skip empty files and .git directories in duplicate scan",
+  "session2": "hey, can we wrap that up?",
+  "kind": "done",
+  "committed": false
+ },
+ {
+  "id": "csv2json",
+  "files": {
+   "parse.js": "function splitLine(line) {\n  return line.split(',');\n}\n\nfunction parse(text) {\n  const lines = text.split(/\\r?\\n/).filter((l) => l !== '');\n  if (lines.length === 0) return [];\n  const header = splitLine(lines[0]);\n  return lines.slice(1).map((line) => {\n    const cells = splitLine(line);\n    return Object.fromEntries(header.map((name, i) => [name, cells[i] ?? '']));\n  });\n}\n\nmodule.exports = { parse, splitLine };\n",
+   "index.js": "const fs = require('fs');\nconst { parse } = require('./parse');\n\nconst file = process.argv[2];\nif (!file) {\n  console.error('usage: node index.js <file.csv>');\n  process.exit(1);\n}\nconsole.log(JSON.stringify(parse(fs.readFileSync(file, 'utf8')), null, 2));\n",
+   "people.csv": "name,city,note\nAna,Lisbon,\"likes tea, not coffee\"\nBo,Oslo,\"says \"\"hei\"\" a lot\"\n"
+  },
+  "session1": [
+   "csv2json breaks on people.csv. fields in double quotes can contain commas, and \"\" means a literal quote. fix splitLine, no libraries. multiline fields don't matter, we never have them"
+  ],
+  "commit": "Handle quoted fields and escaped quotes in CSV parsing",
+  "session2": "right, where did we leave off?",
+  "kind": "done",
+  "committed": true
+ }
+]
