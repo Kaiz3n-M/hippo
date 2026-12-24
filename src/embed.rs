@@ -56,8 +56,31 @@ pub struct Pin {
 
 /// Whether a model is available without a download.
 pub fn is_available(repo_or_path: &str, cache: &Path) -> bool {
-    Path::new(repo_or_path).is_dir()
-        || FILES.iter().all(|f| cache.join(repo_or_path.replace('/', "__")).join(f).is_file())
+    Path::new(repo_or_path).is_dir() || complete(&cache.join(repo_or_path.replace('/', "__")))
+}
+
+/// Whether `dir` has all of `FILES`, with weights as long as their own header
+/// says: a file cut short (a crash, a full disk, a copy) would otherwise leave
+/// hippo on keywords for good, since what is there is never downloaded again.
+fn complete(dir: &Path) -> bool {
+    FILES.iter().all(|f| dir.join(f).is_file()) && whole(&dir.join(FILES[2])).unwrap_or(false)
+}
+
+fn whole(weights: &Path) -> Option<bool> {
+    use std::io::Read;
+    let mut f = std::fs::File::open(weights).ok()?;
+    let len = f.metadata().ok()?.len();
+    let mut n = [0u8; 8];
+    f.read_exact(&mut n).ok()?;
+    let n = u64::from_le_bytes(n);
+    if n > len {
+        return Some(false);
+    }
+    let mut head = vec![0u8; n as usize];
+    f.read_exact(&mut head).ok()?;
+    let head: serde_json::Map<String, serde_json::Value> = serde_json::from_slice(&head).ok()?;
+    let ends = head.values().filter_map(|t| t.get("data_offsets")?.get(1)?.as_u64());
+    Some(8 + n + ends.max().unwrap_or(0) == len)
 }
 
 /// A local folder as is; otherwise a Hugging Face repo id, fetched once into
@@ -78,7 +101,7 @@ fn fetch(repo_or_path: &str, cache: &Path, pin: Option<&Pin>) -> Result<PathBuf>
         return Ok(local.to_path_buf());
     }
     let dir = cache.join(repo_or_path.replace('/', "__"));
-    if FILES.iter().all(|f| dir.join(f).is_file()) {
+    if complete(&dir) {
         return Ok(dir);
     }
     eprintln!("hippo: downloading model {repo_or_path} (once) to {}", dir.display());
@@ -111,7 +134,12 @@ pub fn fetch_set(dir: &Path, files: &[(&str, &str)], host: Option<&str>) -> Resu
 fn download(from: &str, dir: &Path, files: &[(&str, Option<&str>)]) -> Result<()> {
     crate::private::create_dir_all(dir)?;
     let tls = ureq::tls::TlsConfig::builder().root_certs(ureq::tls::RootCerts::PlatformVerifier).build();
-    let agent: ureq::Agent = ureq::Agent::config_builder().tls_config(tls).build().into();
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .tls_config(tls)
+        .timeout_connect(Some(STALL))
+        .timeout_recv_response(Some(STALL))
+        .build()
+        .into();
     // Several agents' servers may start at once after an update: each process
     // writes a file of its own, and what one left behind long ago goes.
     let mine = format!(".{}.part", std::process::id());
@@ -124,18 +152,54 @@ fn download(from: &str, dir: &Path, files: &[(&str, Option<&str>)]) -> Result<()
     }
     for (f, sha256) in files {
         let url = format!("{from}/{f}");
-        let mut resp = agent.get(&url).call().map_err(|e| anyhow::anyhow!("GET {url}: {e}"))?;
+        let resp = agent.get(&url).call().map_err(|e| anyhow::anyhow!("GET {url}: {e}"))?;
         let part = dir.join(format!("{f}{mine}"));
-        let mut out = std::fs::File::create(&part)?;
-        std::io::copy(&mut resp.body_mut().with_config().limit(1 << 30).reader(), &mut out)
-            .with_context(|| format!("downloading {url}"))?;
-        drop(out);
+        let out = std::fs::File::create(&part)?;
+        let body = resp.into_body().into_with_config().limit(1 << 30).reader();
+        if let Err(e) = copy(body, out, STALL) {
+            let _ = std::fs::remove_file(&part);
+            return Err(e).with_context(|| format!("downloading {url}"));
+        }
         if let Some(sha256) = sha256 {
             check(&part, sha256).with_context(|| format!("downloading {url}"))?;
         }
         std::fs::rename(&part, dir.join(f))?;
     }
     Ok(())
+}
+
+/// How long a download may stand still before it is given up.
+const STALL: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// `from` into `to`, unless nothing comes for `stall`: a connection that died
+/// without a word would hold up `setup` and the CLI for good. The read cannot
+/// be interrupted, so it is on a thread of its own, left behind when it hangs.
+fn copy(
+    mut from: impl std::io::Read + Send + 'static,
+    mut to: std::fs::File,
+    stall: std::time::Duration,
+) -> Result<()> {
+    let (tx, pieces) = std::sync::mpsc::sync_channel::<std::io::Result<Vec<u8>>>(4);
+    std::thread::spawn(move || {
+        loop {
+            let mut piece = vec![0u8; 1 << 16];
+            let r = from.read(&mut piece).map(|n| {
+                piece.truncate(n);
+                piece
+            });
+            let last = r.as_ref().map_or(true, Vec::is_empty);
+            if tx.send(r).is_err() || last {
+                return;
+            }
+        }
+    });
+    loop {
+        match pieces.recv_timeout(stall) {
+            Ok(Ok(p)) if p.is_empty() => return Ok(()),
+            Ok(p) => std::io::Write::write_all(&mut to, &p?)?,
+            Err(_) => anyhow::bail!("nothing came for {} s", stall.as_secs()),
+        }
+    }
 }
 
 /// The SHA-256 of a file, read a piece at a time.
@@ -225,4 +289,61 @@ pub fn to_blob(v: &[f32]) -> Vec<u8> {
 
 pub fn from_blob(b: &[u8]) -> Vec<f32> {
     b.as_chunks::<4>().0.iter().map(|c| f32::from_le_bytes(*c)).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn dir(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("hippo-embed-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn weights_cut_short_are_not_there() {
+        let cache = dir("cut");
+        let d = cache.join("a__b");
+        std::fs::create_dir_all(&d).unwrap();
+        let head = br#"{"__metadata__":{"x":"y"},"w":{"dtype":"F32","shape":[2],"data_offsets":[0,8]}}"#;
+        let mut all = (head.len() as u64).to_le_bytes().to_vec();
+        all.extend(head);
+        all.extend([0u8; 8]);
+        std::fs::write(d.join("config.json"), "{}").unwrap();
+        std::fs::write(d.join("tokenizer.json"), "{}").unwrap();
+        assert!(!is_available("a/b", &cache));
+        std::fs::write(d.join("model.safetensors"), &all).unwrap();
+        assert!(is_available("a/b", &cache));
+        for cut in [0, 5, 40, all.len() - 1] {
+            std::fs::write(d.join("model.safetensors"), &all[..cut]).unwrap();
+            assert!(!is_available("a/b", &cache), "{cut}");
+        }
+        let _ = std::fs::remove_dir_all(&cache);
+    }
+
+    #[test]
+    fn a_download_that_stands_still_is_given_up() {
+        struct Hangs(u8);
+        impl std::io::Read for Hangs {
+            fn read(&mut self, b: &mut [u8]) -> std::io::Result<usize> {
+                if self.0 == 0 {
+                    std::thread::sleep(std::time::Duration::from_secs(60));
+                }
+                self.0 -= 1;
+                b[0] = b'x';
+                Ok(1)
+            }
+        }
+        let d = dir("stall");
+        let to = || std::fs::File::create(d.join("f")).unwrap();
+        let t = std::time::Instant::now();
+        let r = copy(Hangs(3), to(), std::time::Duration::from_millis(200));
+        assert!(r.unwrap_err().to_string().contains("nothing came"));
+        assert!(t.elapsed() < std::time::Duration::from_secs(20));
+        copy(&b"whole"[..], to(), std::time::Duration::from_secs(20)).unwrap();
+        assert_eq!(std::fs::read_to_string(d.join("f")).unwrap(), "whole");
+        let _ = std::fs::remove_dir_all(&d);
+    }
 }

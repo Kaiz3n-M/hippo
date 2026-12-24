@@ -769,7 +769,11 @@ async fn main() -> Result<()> {
                 return Ok(());
             }
             if load_embedder(&cli).is_none() || (!cli.no_rerank && load_reranker(&cli).is_none()) {
-                anyhow::bail!("could not load the models; see the message above");
+                anyhow::bail!(
+                    "could not load the models (see above), so nothing was set up. They come from \
+                     huggingface.co: run this again when it can be reached, or run it with HIPPO_NO_MODEL=1 \
+                     to set up now, with keyword search until `hippo serve` can fetch them"
+                );
             }
             // hippo works without this one: no reason to stop.
             if wants_encoder(&cli)
