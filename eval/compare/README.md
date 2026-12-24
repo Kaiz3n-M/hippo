@@ -11,7 +11,7 @@ metrics, and on LongMemEval it becomes the reader's context in
 |---|---|
 | `subset.py` | writes the question subsets as hippo bench datasets |
 | `run.py` | ingests a dataset into one system, one store per namespace, and records each query's ranking, latency, disk and peak RAM |
-| `adapters/*.py` | one per system: `claude_mem`, `agentmemory`, `mcp_memory_service`, `basic_memory`, `server_memory`, `ai_memory` |
+| `adapters/*.py` | one per system: `claude_mem`, `agentmemory`, `mcp_memory_service`, `basic_memory`, `server_memory`, `ai_memory`, `hippo_memory` (another project that also installs a `hippo` command) |
 | `score.py` | retrieval and abstention metrics, the threshold sweep, and QA contexts (`dump`) |
 | `summarize.py` | all tables from a directory of runs |
 
@@ -105,6 +105,16 @@ rankings were identical on ours (368 questions) and on the first six LoCoMo
 chats (1,147), so LoCoMo and LongMemEval used it; LongMemEval also used a fresh
 server per question.
 
+**hippo-memory** has no install script, but `hippo init` edits agent configs
+and adds a crontab line, and `crontab` ignores `HOME`: the adapter passes
+`--no-hooks --no-schedule --no-learn`. Its embedder is the one `hippo init`
+would install, at the version it pins. Keep its `hippo` off your real `PATH`
+(see [both installed](../../docs/comparison.md#if-both-are-installed)):
+
+```sh
+isolate hippo-memory; npm install -g --prefix $D/npm --ignore-scripts hippo-memory@3.31.0 @huggingface/transformers@4.3.2
+```
+
 ## Run
 
 ```sh
@@ -130,6 +140,13 @@ python3 run.py --system ai_memory --opt data=$SCRATCH/ai-memory/data --opt vecto
 # the same pages, on the server with the reranker and on the one without vectors
 python3 run.py --system ai_memory --opt reuse=1 --opt score=rerank --data ../dataset.json --out runs/ai_memory_rerank.dataset.jsonl
 python3 run.py --system ai_memory --opt reuse=1 --data ../dataset.json --out runs/ai_memory_fts.dataset.jsonl
+HM="--system hippo_memory --opt bin=$SCRATCH/hippo-memory/npm/lib/node_modules/hippo-memory/bin/hippo.js"
+python3 run.py $HM --opt dir=$SCRATCH/hm-stores --data ../dataset.json --out runs/hippo_memory.dataset.jsonl
+# its prompt hook on the same stores; without the embedder (embed=0) in new ones.
+# via=mcp searches with its MCP tool instead: the same rankings on the short facts, others on LoCoMo.
+# --opt ca=<PEM file> if its model download fails behind a TLS proxy: it then saves without vectors
+python3 run.py $HM --opt dir=$SCRATCH/hm-stores --opt reuse=1 --opt via=hook --data ../dataset.json --out runs/hippo_memory_hook.dataset.jsonl
+python3 run.py $HM --opt dir=$SCRATCH/hm-kw --opt embed=0 --data ../dataset.json --out runs/hippo_memory_kw.dataset.jsonl
 # ... the same for heldout_dataset.json, locomo.json (out: <system>.locomo.jsonl)
 # and lme_turn_qa50.json (out: <system>.qa50.jsonl);
 # --shard i/n splits a set across parallel runs, merged when scored

@@ -23,7 +23,10 @@ EVAL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 # ai_memory_rerank and ai_memory_fts are ai_memory runs on a server with its local
 # reranker on, and with embeddings off
 SYSTEMS = ["claude_mem", "agentmemory", "mcp_memory_service", "basic_memory", "server_memory",
-           "ai_memory", "ai_memory_rerank", "ai_memory_fts"]
+           "ai_memory", "ai_memory_rerank", "ai_memory_fts",
+           # hippo_memory_kw is hippo_memory without its embedder, _hook what its prompt hook adds,
+           # _cos the same recall with the best cosine as its score
+           "hippo_memory", "hippo_memory_kw", "hippo_memory_hook", "hippo_memory_cos"]
 
 
 def runs(d, system, name):

@@ -131,8 +131,9 @@ ours as the `command`.
 
 ## Beside another tool called `hippo`
 
-The npm package hippo-memory also installs a command called `hippo`. Both can
-be installed:
+The npm package hippo-memory also installs a command called `hippo`
+([what it is, and how to tell the two apart](comparison.md#hippo-memory-the-other-hippo)).
+Both can be installed:
 
 - **Setup leaves its entries alone.** An MCP server or hook is ours only if it
   runs `hippo serve` or `hippo hook` with one of our events. Where a server
