@@ -121,3 +121,12 @@ who is shown only the start of a reply, takes for invented. So it looks like noi
 
 **Not checked:** cues of other clients and models (only Haiku's were tested, written for twenty notes at a time from their text, not out of a conversation); other readers than Haiku; labels by hand; stores above 1,000 for the gain; languages other than English; the
 database shared at the same time by an old and a new server. Notes saved by the new build with cues have no vector of the text alone, so an older hippo that opens the store makes those first, in the background, and until then orders by its reranker.
+
+## Recheck of the small store's wrong answers: the rule, written before it is run
+
+What would ship, *both*, gave 23 wrong answers where *old* gave 14 of 1,150 (+0.8, -0.1 to +1.7), and that the judge erred was only said after looking. Its prompt shows the first 450 characters of a reply, which has
+1,090 on average, so it can take a true fact for an invented one. `recheck.py`: the same worlds, cues and calls; the small stores made and asked again by next-0.17 as it was and by the merged build; each of the two replies to an answerable question
+read twice anew by Haiku where they differ; the same judges and labels, but shown the whole reply, the whole expected facts and the whole answer.
+
+Lead 1 stays only if, in the mean of the two readings over all 1,150 questions, wrong answers are at most **+0.5 points** and the lower end of the 95% range is at or below 0, and right answers are at most **1 point fewer**. Otherwise it is taken out of 0.17, whatever the
+blind test said. Run once. If over 2% of the replies are not among those of the blind test, nothing is read and the reason is looked for.
