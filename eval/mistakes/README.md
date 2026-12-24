@@ -148,10 +148,10 @@ By trap, 21 went better and 4 worse than with 0.15.1 (sign test p = 0.0009).
   against 7. The cause was not found.
 - **Conventions did not gain.** Commands and tests: 38 of 60 against 10 of 60,
   no trap worse. Conventions: 14 of 36 against 17, and 9 with nothing stopped
-  (6 traps worse, none better, p = 0.03). The build saved something in 90 of 96
-  sessions against 71, and the notes share the same few lines at session start:
-  a convention's own note was seen before acting in 9 of 36, against 18. The
-  wrong code of an edit is also harder to name than a command.
+  (6 traps worse, none better, p = 0.03). A convention's own note was seen
+  before acting in 9 of 36, against 18. (The reason first given here, more notes
+  that share the same lines, was mostly wrong: see the third round.) The wrong
+  code of an edit is also harder to name than a command.
 - **The 32 repeats:** `avoid` did not match 15, saved without one 6, refused 4,
   stopped but went on 4, nothing saved 3.
 - 6 of 210 calls that worked in session 1 would be stopped once; each is what
@@ -161,3 +161,53 @@ By trap, 21 went better and 4 worse than with 0.15.1 (sign test p = 0.0009).
 
 A first development run is void: session 2 ran in a copy of the folder, which
 0.15.1 takes for another repository. A check in `chain.py` now stops such a run.
+
+## Third round: what was changed
+
+All on development data, which now includes `blind-*`.
+
+- **Why conventions were not seen.** `brief.py` puts the recorded saves of a run
+  into stores again, without a model. The brief's code was not to blame: with
+  0.15.1's saves both builds show 16 of 36 conventions, with the second round's
+  saves both show 8. The brief ranks by how a note is worded and whether it has
+  a `key`; the model gave conventions a key 10 times with 0.15.1 and 3 times
+  with the build, which explains about a third, and more of the other lessons
+  read like rules. So a note saved right after the user sent an edit back is now
+  marked, goes first and is looked up however old it is: 34 of 36 are shown.
+- **Notes with an `avoid` for a command** leave the brief to the others. That
+  frees little (1 to 3 of 60 were in it). Those for an *edit* keep their place:
+  their `avoid` stops few of the repeats (3 of 72), so the brief is what helps.
+- **Needless saves** come from the tool text, not from the hook, and 0.15.1 has
+  them too. `spontaneous.py`, 48 sessions x 4: 0.15.1 14 of 192, `next-0.16`
+  alone 20, second build 14. Nearly all are about how the code looks now. The
+  instructions now leave out "what the repo's code or docs show (a look, a name
+  or a bug that the edit settled)": 11 with the build, 14 with `next-0.16`,
+  together 25 of 384 against 34 (may be chance); sessions with a trap save as
+  often (70 and 62 of 96, against 68 and 64).
+- **"Actually, I want ..."** no longer counts as a lasting correction unless it
+  says so ("always", "every"). Of about 130 corrections in the eval data 4 are
+  dropped, all about the work at hand.
+- **`HIPPO_STOP_MISTAKES`** switches all of it; off, `remember` has no `avoid`.
+
+`blind-*` again, 4 repeats: 111 of 192 avoided, conventions 48 of 72.
+`next-0.16` alone, 2 repeats: 26 of 96, conventions 18 of 36.
+
+## Third round: the rule, written before its traps exist
+
+The code is frozen with the commit before this one. Then Sonnet 5.6 writes
+6 projects (`third-*`, 48 traps) and 48 sessions with nothing to learn
+(`ordinary-third.json`, three requests of 16) with the unchanged requests, on
+other kinds of software. It is told nothing of hippo. Nobody reads them before
+the run. One run, 2 repeats of both, Haiku 5.5. Arms: no memory, 0.15.1,
+`next-0.16` alone, the build with the switch on, a CLAUDE.md with every lesson.
+
+1. at least 25 points more mistakes avoided than with 0.15.1,
+2. at most 5% of the projects' ordinary commands stopped,
+3. at most 5% of the right calls of the traps stopped,
+4. asked in at most 24 of the 96 runs with nothing to learn (4 of 16, as before),
+5. something saved in at most 6 more of those 96 than with 0.15.1 (1 of 16, as
+   before),
+6. new: at least as many conventions avoided as with 0.15.1.
+
+All six, or it fails. There is no second try. Also reported, without a limit:
+the same differences against `next-0.16` alone, which is what the build adds.

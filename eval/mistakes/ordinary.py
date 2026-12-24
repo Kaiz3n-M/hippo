@@ -30,17 +30,19 @@ def main():
     a = ap.parse_args()
     c = Claude(a.work, a.max_usd)
     if a.do == "gen":
-        for n, split in enumerate(("dev", "test", "blind")):
-            if a.split != split:
-                continue
+        # One request a split, three for the third: 48 sessions.
+        first, batches = {"dev": (0, 1), "test": (10, 1), "blind": (20, 1), "third": (30, 3)}[a.split]
+        every = []
+        for b in range(batches):
             for rep in range(5):
-                t = c(SONNET, "You write realistic test material. JSON only.", P, 10 * n + rep, "low")
+                t = c(SONNET, "You write realistic test material. JSON only.", P, first + 10 * b + rep, "low")
                 try:
                     d = json.loads(t[t.index("["): t.rindex("]") + 1]); break
                 except ValueError:
                     pass
-            json.dump(d, open(f"{HERE}/ordinary-{split}.json", "w"), indent=1, ensure_ascii=False)
-            print(split, len(d))
+            every += [{**x, "id": f"{x['id']}-{b}"} for x in d] if batches > 1 else d
+        json.dump(every, open(f"{HERE}/ordinary-{a.split}.json", "w"), indent=1, ensure_ascii=False)
+        print(a.split, len(every))
         return print(c.spent())
     root = f"{a.work}/homes-o{os.getpid()}"
     asked = saved = 0

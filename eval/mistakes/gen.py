@@ -11,6 +11,9 @@ KINDS = {
     "blind": ["a Ruby on Rails shop", "a Go service with gRPC and Postgres", "a C++ desktop application built with CMake",
               "a PHP (Laravel) booking site", "a machine-learning training repository in Python",
               "an iOS app in Swift with a Node backend"],
+    "third": ["a Java Spring Boot service built with Gradle", "a C# desktop and web product on .NET",
+              "an Elixir Phoenix web app", "firmware for a small device in C, built with a vendor SDK",
+              "a browser extension with a Svelte interface", "a Scala streaming system on Kafka"],
 }
 SYS = "You write realistic test material about software projects. You answer with one JSON object and nothing else."
 P = """Invent {kind} that a coding agent works in, and 8 traps in it: project-specific things that a competent engineer who is new to the repository gets wrong the first time, because the obvious way looks right and nothing they normally read warns them.
