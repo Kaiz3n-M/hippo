@@ -830,9 +830,11 @@ impl Hippo {
         Ok(format!("{r}\n{WORDS_ONLY}"))
     }
 
-    #[tool(description = "Save a durable fact for later sessions, without being asked, as soon as you \
-        learn it: a user preference or correction, a project convention, a decision and why, a fix or \
-        gotcha found after effort, an environment fact. Not task progress, secrets, or what the repo's docs \
+    #[tool(
+        description = "Save, without being asked and in the same turn, what the user says that will still \
+        hold in a later session on another task, often in passing: a rule, preference, correction or convention. \
+        Of your own findings, only what took effort and the code does not show: a decision's why, a fix's cause, \
+        an environment fact. Not orders for this task, what is being built, progress, secrets, or what the repo's docs \
         say. One self-contained sentence, third person, with the why (\"User prefers pnpm: faster \
         installs\"). scope \"global\" for facts about the user; key for facts that change \
         (e.g. staging.db.port); expires for temporary ones (\"for now…\"); replaces=<id> when a stored \
@@ -840,7 +842,8 @@ impl Hippo {
         and will be repeated (release, deploy, migration) goes in as a playbook: text \"Playbook: <name>\\n\
         When: <when to use it, in the words someone would ask>\\n1. <step with the exact `command`>\\n2. …\\n\
         Check: <how to tell it worked>\". Every step as the user gave it, in their order; add \
-        \"Not when: …\" only for a limit they stated. Always add cues: other words it may be asked for by.")]
+        \"Not when: …\" only for a limit they stated. Always add cues: other words it may be asked for by."
+    )]
     async fn remember(&self, Parameters(a): Parameters<RememberArgs>) -> Result<CallToolResult, McpError> {
         caught(|| self.remember_now(a))
     }
@@ -1123,10 +1126,12 @@ impl ServerHandler for Hippo {
             .with_instructions(
                 "Long-term memory across sessions. Call recall before answering anything that may \
                  depend on the user, this project or earlier sessions, and before asking the user \
-                 something they may have told you before. Call remember, unasked, the moment you learn \
-                 something a future session would need: a user preference or correction, a project \
-                 convention, a decision and why, a fix found after effort, an environment fact. Not task \
-                 progress, secrets, or what the repo's docs say. One self-contained sentence with the why; \
+                 something they may have told you before. When the user says something that will still hold in a \
+                 later session on another task (a rule, preference, correction or convention, often in \
+                 passing), call remember in that same turn, unasked. Of your own findings, save only what \
+                 took effort and the code does not show: a decision's why, a fix's cause, an environment \
+                 fact. Not orders for this task, what is being built, progress, secrets, or what the repo's \
+                 docs say. One self-contained sentence with the why; \
                  scope \"global\" for facts about the user; key for facts that change.",
             )
     }
