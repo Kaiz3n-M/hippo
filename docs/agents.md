@@ -198,6 +198,10 @@ the right things at the right moments.
   a new version"*) also gets its steps, all of them, once per session; the
   brief at session start names the stored ones. See
   [Playbooks](how-it-works.md#playbooks).
+- **Before a command or an edit** (Claude Code, with `HIPPO_STOP_MISTAKES=1`),
+  hippo stops one that looks
+  like a mistake a memory is about, once per session, with the memory as the
+  reason. See [Known mistakes](how-it-works.md#known-mistakes).
 - **When the agent stops** (Claude Code, Codex), hippo checks whether the
   session taught something that nobody saved, and if so asks the agent, once,
   to save what is durable. See [Save nudges](#save-nudges).
@@ -209,7 +213,7 @@ the right things at the right moments.
   *"this week we deploy from the release branch"*) are kept as memories that
   expire, not for good: see [below](#temporary-instructions).
 
-The hook command is `hippo hook <session-start|prompt|stop|pre-compact>`, with
+The hook command is `hippo hook <session-start|prompt|stop|pre-compact|pre-tool>`, with
 `--format gemini|cursor|copilot|cline` for agents that expect JSON back. Claude
 Code, Codex and Factory Droid read plain text.
 

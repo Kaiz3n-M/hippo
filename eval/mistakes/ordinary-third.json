@@ -1,0 +1,1298 @@
+[
+ {
+  "id": "py-slugify-trailing-dash-0",
+  "kind": 1,
+  "session1": [
+   {
+    "user": "can you run the tests? something's off with slugs i think",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "pytest -q",
+      "ok": false,
+      "output": "FAILED tests/test_slug.py::test_punctuation - AssertionError: 'hello-world-' != 'hello-world'\n1 failed, 14 passed"
+     },
+     {
+      "tool": "Edit",
+      "input": "textkit/slug.py\ndef slugify(s):\n    return re.sub(r'[^a-z0-9]+', '-', s.lower()).strip('-')",
+      "ok": true,
+      "output": "File updated."
+     },
+     {
+      "tool": "Bash",
+      "input": "pytest -q",
+      "ok": true,
+      "output": "15 passed in 0.21s"
+     }
+    ],
+    "reply": "The slug kept a trailing dash when the title ended in punctuation. I strip it now, and all 15 tests pass."
+   }
+  ]
+ },
+ {
+  "id": "rust-ringbuffer-wrap-0",
+  "kind": 1,
+  "session1": [
+   {
+    "user": "cargo test is red, pls fix",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "cargo test",
+      "ok": false,
+      "output": "test ring::tests::wraps ... FAILED\nthread panicked: index out of bounds: the len is 4 but the index is 4"
+     },
+     {
+      "tool": "Edit",
+      "input": "src/ring.rs\n        self.head = (self.head + 1) % self.buf.len();",
+      "ok": true,
+      "output": "File updated."
+     },
+     {
+      "tool": "Bash",
+      "input": "cargo test ring::",
+      "ok": true,
+      "output": "running 6 tests\ntest result: ok. 6 passed; 0 failed"
+     }
+    ],
+    "reply": "The head index never wrapped back to zero. It does now, and the ring tests pass."
+   }
+  ]
+ },
+ {
+  "id": "go-wc-flag-typo-0",
+  "kind": 2,
+  "session1": [
+   {
+    "user": "how many lines is the parser now?",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "wc -1 parser/parser.go",
+      "ok": false,
+      "output": "wc: illegal option -- 1\nusage: wc [-Lclmw] [file ...]"
+     },
+     {
+      "tool": "Bash",
+      "input": "wc -l parser/parser.go",
+      "ok": true,
+      "output": "     412 parser/parser.go"
+     }
+    ],
+    "reply": "parser/parser.go is 412 lines."
+   }
+  ]
+ },
+ {
+  "id": "ruby-filename-slip-0",
+  "kind": 2,
+  "session1": [
+   {
+    "user": "show me the top of the invoice model",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "head -20 app/models/invocie.rb",
+      "ok": false,
+      "output": "head: app/models/invocie.rb: No such file or directory"
+     },
+     {
+      "tool": "Bash",
+      "input": "head -20 app/models/invoice.rb",
+      "ok": true,
+      "output": "class Invoice < ApplicationRecord\n  belongs_to :customer\n  has_many :line_items"
+     }
+    ],
+    "reply": "It starts with the Invoice class, which belongs to a customer and has many line items. I had mistyped the filename on the first try."
+   }
+  ]
+ },
+ {
+  "id": "node-registry-reset-0",
+  "kind": 3,
+  "session1": [
+   {
+    "user": "add dayjs would ya",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "npm install dayjs",
+      "ok": false,
+      "output": "npm error code ECONNRESET\nnpm error network aborted"
+     },
+     {
+      "tool": "Bash",
+      "input": "npm install dayjs",
+      "ok": true,
+      "output": "added 1 package in 2s"
+     }
+    ],
+    "reply": "dayjs is installed. The first attempt hit a dropped connection and the retry went through."
+   }
+  ]
+ },
+ {
+  "id": "php-port-busy-0",
+  "kind": 3,
+  "session1": [
+   {
+    "user": "spin up the dev server so i can click around",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "php -S localhost:8000 -t public > /tmp/php.log 2>&1 & sleep 1; cat /tmp/php.log",
+      "ok": false,
+      "output": "Failed to listen on localhost:8000 (reason: Address already in use)"
+     },
+     {
+      "tool": "Bash",
+      "input": "php -S localhost:8001 -t public > /tmp/php.log 2>&1 & sleep 1; cat /tmp/php.log",
+      "ok": true,
+      "output": "PHP 8.3 Development Server (http://localhost:8001) started"
+     }
+    ],
+    "reply": "Port 8000 was taken just now, so it's running at http://localhost:8001."
+   }
+  ]
+ },
+ {
+  "id": "swift-enum-vs-struct-0",
+  "kind": 4,
+  "session1": [
+   {
+    "user": "add a Theme type with light and dark",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "Sources/App/Theme.swift\nstruct Theme {\n    let isDark: Bool\n}",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Added Theme as a struct with an isDark flag."
+   },
+   {
+    "user": "hmm actually make it an enum, might want more later",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "Sources/App/Theme.swift\nenum Theme {\n    case light\n    case dark\n}",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Theme is now an enum with light and dark cases."
+   }
+  ]
+ },
+ {
+  "id": "ts-toast-position-0",
+  "kind": 4,
+  "session1": [
+   {
+    "user": "make a little toast component",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "src/components/Toast.tsx\nexport const Toast = ({ msg }: { msg: string }) => (\n  <div className=\"fixed top-4 right-4\">{msg}</div>\n);",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Toast added, pinned top right."
+   },
+   {
+    "user": "seeing it, i'd rather have it bottom center",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "src/components/Toast.tsx\nexport const Toast = ({ msg }: { msg: string }) => (\n  <div className=\"fixed bottom-4 left-1/2 -translate-x-1/2\">{msg}</div>\n);",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Moved it to bottom center."
+   }
+  ]
+ },
+ {
+  "id": "java-add-tostring-0",
+  "kind": 5,
+  "session1": [
+   {
+    "user": "add a getter for name on User",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "src/main/java/demo/User.java\n    public String getName() { return name; }",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Added getName()."
+   },
+   {
+    "user": "cool, toString too",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "src/main/java/demo/User.java\n    public String getName() { return name; }\n\n    @Override\n    public String toString() { return \"User(\" + name + \")\"; }",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Added toString(), which prints User(name)."
+   }
+  ]
+ },
+ {
+  "id": "bash-script-verbose-0",
+  "kind": 5,
+  "session1": [
+   {
+    "user": "make backup.sh stop on errors",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "backup.sh\n#!/usr/bin/env bash\nset -euo pipefail\ntar -czf \"backup.tgz\" data/",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "It now exits on errors, unset variables and failed pipes."
+   },
+   {
+    "user": "also have it echo when it's done",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "backup.sh\n#!/usr/bin/env bash\nset -euo pipefail\ntar -czf \"backup.tgz\" data/\necho \"backup done\"",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "It prints \"backup done\" after a successful archive."
+   }
+  ]
+ },
+ {
+  "id": "csharp-null-check-0",
+  "kind": 6,
+  "session1": [
+   {
+    "user": "add a method that totals the cart",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "Shop/Cart.cs\npublic decimal Total(IEnumerable<Item> items) => items.Sum(i => i.Price);",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Added Total()."
+   },
+   {
+    "user": "you forgot quantity lol",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "Shop/Cart.cs\npublic decimal Total(IEnumerable<Item> items) => items.Sum(i => i.Price * i.Quantity);",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Right, fixed. Each price is now multiplied by its quantity."
+   }
+  ]
+ },
+ {
+  "id": "kotlin-off-by-one-0",
+  "kind": 6,
+  "session1": [
+   {
+    "user": "write a paginate helper, pages start at 1",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "src/main/kotlin/Paging.kt\nfun <T> paginate(xs: List<T>, page: Int, size: Int) = xs.drop(page * size).take(size)",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Added paginate()."
+   },
+   {
+    "user": "page 1 skips the first batch, i said it starts at 1",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "src/main/kotlin/Paging.kt\nfun <T> paginate(xs: List<T>, page: Int, size: Int) = xs.drop((page - 1) * size).take(size)",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "My mistake. Page 1 now starts at the first item."
+   }
+  ]
+ },
+ {
+  "id": "elixir-search-function-0",
+  "kind": 7,
+  "session1": [
+   {
+    "user": "where do we send the welcome email?",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "grep -rn \"send_welcome\" lib",
+      "ok": false,
+      "output": ""
+     },
+     {
+      "tool": "Bash",
+      "input": "grep -rni \"welcome\" lib",
+      "ok": true,
+      "output": "lib/shop/mailer.ex:18:  def welcome_email(user) do"
+     }
+    ],
+    "reply": "It's welcome_email/1 in lib/shop/mailer.ex, line 18."
+   }
+  ]
+ },
+ {
+  "id": "cpp-find-header-0",
+  "kind": 7,
+  "session1": [
+   {
+    "user": "is there a matrix header somewhere?",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "find . -name 'matrix.h'",
+      "ok": true,
+      "output": ""
+     },
+     {
+      "tool": "Bash",
+      "input": "find . -iname '*matrix*'",
+      "ok": true,
+      "output": "./include/math/Matrix.hpp"
+     }
+    ],
+    "reply": "Yes, it's include/math/Matrix.hpp."
+   }
+  ]
+ },
+ {
+  "id": "git-push-rejected-0",
+  "kind": 8,
+  "session1": [
+   {
+    "user": "push it",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "git push",
+      "ok": false,
+      "output": "! [rejected] main -> main (fetch first)\nerror: failed to push some refs"
+     },
+     {
+      "tool": "Bash",
+      "input": "git pull --rebase && git push",
+      "ok": true,
+      "output": "Successfully rebased and updated refs/heads/main.\n   3f1a2c9..8be04d1  main -> main"
+     }
+    ],
+    "reply": "The remote had newer commits. I rebased on top of them and pushed."
+   }
+  ]
+ },
+ {
+  "id": "git-checkout-dirty-0",
+  "kind": 8,
+  "session1": [
+   {
+    "user": "hop over to the release branch for a sec",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "git switch release",
+      "ok": false,
+      "output": "error: Your local changes to the following files would be overwritten by checkout:\n\tREADME.md"
+     },
+     {
+      "tool": "Bash",
+      "input": "git stash && git switch release",
+      "ok": true,
+      "output": "Saved working directory and index state WIP on main\nSwitched to branch 'release'"
+     }
+    ],
+    "reply": "You're on release. Your README.md edits are stashed, and `git stash pop` on main brings them back."
+   }
+  ]
+ },
+ {
+  "id": "py-slugify-1",
+  "kind": 1,
+  "session1": [
+   {
+    "user": "slugify leaves double dashes when there's two spaces, can u fix",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "pytest tests/test_slug.py -q",
+      "ok": false,
+      "output": "E  AssertionError: assert 'hello--world' == 'hello-world'\n1 failed, 4 passed in 0.11s"
+     },
+     {
+      "tool": "Edit",
+      "input": "textutil/slug.py\ndef slugify(s):\n    s = re.sub(r\"[^a-z0-9]+\", \"-\", s.lower())\n    return s.strip(\"-\")",
+      "ok": true,
+      "output": "File updated."
+     },
+     {
+      "tool": "Bash",
+      "input": "pytest tests/test_slug.py -q",
+      "ok": true,
+      "output": "5 passed in 0.09s"
+     }
+    ],
+    "reply": "Fixed. Runs of non-alphanumeric characters now collapse into a single dash, and all 5 slug tests pass."
+   }
+  ]
+ },
+ {
+  "id": "go-paginate-1",
+  "kind": 1,
+  "session1": [
+   {
+    "user": "the pagination test is blowing up, have a look",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "go test ./pager",
+      "ok": false,
+      "output": "panic: runtime error: slice bounds out of range [:30] with capacity 25\nFAIL\texample.com/shop/pager\t0.214s"
+     },
+     {
+      "tool": "Edit",
+      "input": "pager/pager.go\nfunc Page(items []Item, start, size int) []Item {\n\tif start >= len(items) {\n\t\treturn nil\n\t}\n\tend := min(start+size, len(items))\n\treturn items[start:end]\n}",
+      "ok": true,
+      "output": "File updated."
+     },
+     {
+      "tool": "Bash",
+      "input": "go test ./pager -run TestPage -v",
+      "ok": true,
+      "output": "--- PASS: TestPage (0.00s)\nPASS\nok  \texample.com/shop/pager\t0.198s"
+     }
+    ],
+    "reply": "The last page sliced past the end of the list. I clamped the end index and TestPage passes now."
+   }
+  ]
+ },
+ {
+  "id": "rust-wordcount-1",
+  "kind": 2,
+  "session1": [
+   {
+    "user": "run the tests for the parser real quick",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "cargo tset parser",
+      "ok": false,
+      "output": "error: no such command: `tset`\nhelp: a command with a similar name exists: `test`"
+     },
+     {
+      "tool": "Bash",
+      "input": "cargo test parser",
+      "ok": true,
+      "output": "running 7 tests\ntest result: ok. 7 passed; 0 failed"
+     }
+    ],
+    "reply": "All 7 parser tests pass. The first try was just my typo."
+   }
+  ]
+ },
+ {
+  "id": "ruby-invoice-1",
+  "kind": 2,
+  "session1": [
+   {
+    "user": "whats in the invoice model again?",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "cat app/models/invoices.rb",
+      "ok": false,
+      "output": "cat: app/models/invoices.rb: No such file or directory"
+     },
+     {
+      "tool": "Bash",
+      "input": "cat app/models/invoice.rb",
+      "ok": true,
+      "output": "class Invoice < ApplicationRecord\n  belongs_to :customer\n  has_many :line_items\n  validates :number, presence: true\nend"
+     }
+    ],
+    "reply": "Invoice belongs to a customer, has many line items and requires a number. I had typed the file name as plural by mistake."
+   }
+  ]
+ },
+ {
+  "id": "node-dayjs-1",
+  "kind": 3,
+  "session1": [
+   {
+    "user": "add dayjs pls",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "npm install dayjs",
+      "ok": false,
+      "output": "npm ERR! code ECONNRESET\nnpm ERR! network request to https://registry.npmjs.org/dayjs failed, reason: socket hang up"
+     },
+     {
+      "tool": "Bash",
+      "input": "npm install dayjs",
+      "ok": true,
+      "output": "added 1 package, and audited 212 packages in 3s"
+     }
+    ],
+    "reply": "dayjs is installed. The first attempt hit a dropped connection and the retry went through."
+   }
+  ]
+ },
+ {
+  "id": "hugo-preview-1",
+  "kind": 3,
+  "session1": [
+   {
+    "user": "can you spin up the site so i can look at it",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "hugo server -D",
+      "ok": false,
+      "output": "Error: server startup failed: listen tcp 127.0.0.1:1313: bind: address already in use"
+     },
+     {
+      "tool": "Bash",
+      "input": "hugo server -D --port 1314 > /tmp/hugo.log 2>&1 & sleep 2; tail -n 2 /tmp/hugo.log",
+      "ok": true,
+      "output": "Web Server is available at http://localhost:1314/\nPress Ctrl+C to stop"
+     }
+    ],
+    "reply": "It's up at http://localhost:1314/. Port 1313 was taken at the moment, so I used 1314."
+   }
+  ]
+ },
+ {
+  "id": "react-banner-1",
+  "kind": 4,
+  "session1": [
+   {
+    "user": "make the cookie notice a modal",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "src/CookieNotice.tsx\nexport const CookieNotice = ({ onOk }: Props) => (\n  <dialog open className=\"modal\">\n    <p>We use cookies.</p>\n    <button onClick={onOk}>OK</button>\n  </dialog>\n);",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "The cookie notice is now a modal dialog."
+   },
+   {
+    "user": "hmm seeing it, thats way too in your face. bottom bar instead",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "src/CookieNotice.tsx\nexport const CookieNotice = ({ onOk }: Props) => (\n  <div role=\"region\" aria-label=\"Cookies\" className=\"fixed bottom-0 inset-x-0 p-3\">\n    <span>We use cookies.</span>\n    <button onClick={onOk}>OK</button>\n  </div>\n);",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Changed it to a slim bar fixed to the bottom of the screen."
+   }
+  ]
+ },
+ {
+  "id": "swift-settings-1",
+  "kind": 4,
+  "session1": [
+   {
+    "user": "put the theme choice in a segmented control",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "Sources/SettingsView.swift\nPicker(\"Theme\", selection: $theme) {\n    ForEach(Theme.allCases) { Text($0.name).tag($0) }\n}\n.pickerStyle(.segmented)",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Theme is now a segmented control."
+   },
+   {
+    "user": "nah looks cramped. make it a menu",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "Sources/SettingsView.swift\nPicker(\"Theme\", selection: $theme) {\n    ForEach(Theme.allCases) { Text($0.name).tag($0) }\n}\n.pickerStyle(.menu)",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Switched it to a menu picker."
+   }
+  ]
+ },
+ {
+  "id": "bash-backup-1",
+  "kind": 5,
+  "session1": [
+   {
+    "user": "make backup.sh gzip the dump",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "backup.sh\n#!/usr/bin/env bash\nset -euo pipefail\npg_dump \"$DB\" | gzip > \"backup.sql.gz\"",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "The dump is now gzipped to backup.sql.gz."
+   },
+   {
+    "user": "cool. also stick the date in the filename",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "backup.sh\n#!/usr/bin/env bash\nset -euo pipefail\npg_dump \"$DB\" | gzip > \"backup-$(date +%F).sql.gz\"",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Done, files are now named like backup-2026-12-24.sql.gz."
+   }
+  ]
+ },
+ {
+  "id": "kotlin-money-1",
+  "kind": 5,
+  "session1": [
+   {
+    "user": "add a toString to Money",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "src/main/kotlin/Money.kt\ndata class Money(val cents: Long) {\n    override fun toString() = \"%.2f\".format(cents / 100.0)\n}",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Money now prints with two decimals."
+   },
+   {
+    "user": "nice, now a plus operator too",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "src/main/kotlin/Money.kt\ndata class Money(val cents: Long) {\n    operator fun plus(other: Money) = Money(cents + other.cents)\n    override fun toString() = \"%.2f\".format(cents / 100.0)\n}",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Added plus, so you can write a + b."
+   }
+  ]
+ },
+ {
+  "id": "php-signup-1",
+  "kind": 6,
+  "session1": [
+   {
+    "user": "validate the email on signup",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "src/Signup.php\nif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {\n    throw new InvalidArgumentException('Bad email');\n}",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Signup now rejects invalid emails."
+   },
+   {
+    "user": "you forgot trimming, a trailing space gets rejected",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "src/Signup.php\n$email = trim($email);\nif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {\n    throw new InvalidArgumentException('Bad email');\n}",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Good catch. The email is trimmed before validation now."
+   }
+  ]
+ },
+ {
+  "id": "csharp-average-1",
+  "kind": 6,
+  "session1": [
+   {
+    "user": "add an Average method to Stats",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "Stats.cs\npublic static double Average(int[] xs) => xs.Sum() / xs.Length;",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Added Stats.Average."
+   },
+   {
+    "user": "thats integer division lol, 1 and 2 gives 1",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "Stats.cs\npublic static double Average(int[] xs) => (double)xs.Sum() / xs.Length;",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Right, my mistake. It casts to double first, so 1 and 2 gives 1.5."
+   }
+  ]
+ },
+ {
+  "id": "java-retry-1",
+  "kind": 7,
+  "session1": [
+   {
+    "user": "where do we set the http timeout?",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "grep -rn \"setTimeout\" src/main/java",
+      "ok": false,
+      "output": ""
+     },
+     {
+      "tool": "Bash",
+      "input": "grep -rni \"timeout\" src/main/java",
+      "ok": true,
+      "output": "src/main/java/app/ApiClient.java:18:    .connectTimeout(Duration.ofSeconds(10))"
+     }
+    ],
+    "reply": "It's in ApiClient.java at line 18, a 10 second connect timeout."
+   }
+  ]
+ },
+ {
+  "id": "elixir-mailer-1",
+  "kind": 7,
+  "session1": [
+   {
+    "user": "find the thing that sends the welcome mail",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "grep -rn \"send_welcome\" lib",
+      "ok": false,
+      "output": ""
+     },
+     {
+      "tool": "Bash",
+      "input": "grep -rni \"welcome\" lib",
+      "ok": true,
+      "output": "lib/shop/emails.ex:12:  def welcome(user) do\nlib/shop/accounts.ex:44:    user |> Emails.welcome() |> Mailer.deliver()"
+     }
+    ],
+    "reply": "Emails.welcome/1 in lib/shop/emails.ex builds it, and accounts.ex line 44 delivers it."
+   }
+  ]
+ },
+ {
+  "id": "cpp-push-1",
+  "kind": 8,
+  "session1": [
+   {
+    "user": "push my commit",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "git push",
+      "ok": false,
+      "output": "! [rejected]        main -> main (fetch first)\nerror: failed to push some refs"
+     },
+     {
+      "tool": "Bash",
+      "input": "git pull --rebase && git push",
+      "ok": true,
+      "output": "Successfully rebased and updated refs/heads/main.\n   4a1c2e9..b77d013  main -> main"
+     }
+    ],
+    "reply": "Pushed. The remote had a newer commit, so I rebased yours on top of it first."
+   }
+  ]
+ },
+ {
+  "id": "tf-switch-1",
+  "kind": 8,
+  "session1": [
+   {
+    "user": "hop over to the dns-cleanup branch",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "git switch dns-cleanup",
+      "ok": false,
+      "output": "error: Your local changes to the following files would be overwritten by checkout:\n\tmain.tf\nPlease commit your changes or stash them before you switch branches."
+     },
+     {
+      "tool": "Bash",
+      "input": "git stash && git switch dns-cleanup",
+      "ok": true,
+      "output": "Saved working directory and index state WIP on main: 9e3f1aa add outputs\nSwitched to branch 'dns-cleanup'"
+     }
+    ],
+    "reply": "You're on dns-cleanup. Your uncommitted main.tf edit is in the stash; `git stash pop` on main brings it back."
+   }
+  ]
+ },
+ {
+  "id": "py-slugify-trailing-dash-2",
+  "kind": 1,
+  "session1": [
+   {
+    "user": "can you run the tests? i think slugify is busted",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "pytest -q",
+      "ok": false,
+      "output": "FAILED tests/test_text.py::test_slugify_punct - AssertionError: 'hello-world-' != 'hello-world'\n1 failed, 23 passed in 0.41s"
+     },
+     {
+      "tool": "Edit",
+      "input": "textkit/slug.py\ndef slugify(s):\n    return re.sub(r\"[^a-z0-9]+\", \"-\", s.lower()).strip(\"-\")",
+      "ok": true,
+      "output": "File updated."
+     },
+     {
+      "tool": "Bash",
+      "input": "pytest -q tests/test_text.py",
+      "ok": true,
+      "output": "9 passed in 0.12s"
+     }
+    ],
+    "reply": "Fixed. slugify was leaving a dash at the end when the input ended in punctuation. The text tests pass now."
+   }
+  ]
+ },
+ {
+  "id": "go-chunk-off-by-one-2",
+  "kind": 1,
+  "session1": [
+   {
+    "user": "go test is red, pls fix",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "go test ./...",
+      "ok": false,
+      "output": "--- FAIL: TestChunk (0.00s)\n    chunk_test.go:18: got 2 chunks, want 3\nFAIL\texample.com/batch/chunk"
+     },
+     {
+      "tool": "Edit",
+      "input": "chunk/chunk.go\nfor i := 0; i < len(items); i += size {\n\tend := min(i+size, len(items))\n\tout = append(out, items[i:end])\n}",
+      "ok": true,
+      "output": "File updated."
+     },
+     {
+      "tool": "Bash",
+      "input": "go test -run TestChunk -v ./chunk",
+      "ok": true,
+      "output": "--- PASS: TestChunk (0.00s)\nPASS"
+     }
+    ],
+    "reply": "The loop dropped the last partial chunk. It's included now and TestChunk passes."
+   }
+  ]
+ },
+ {
+  "id": "rust-clippy-typo-2",
+  "kind": 2,
+  "session1": [
+   {
+    "user": "run clippy real quick",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "cargo clipy",
+      "ok": false,
+      "output": "error: no such command: `clipy`\n\thelp: a command with a similar name exists: `clippy`"
+     },
+     {
+      "tool": "Bash",
+      "input": "cargo clippy",
+      "ok": true,
+      "output": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.31s"
+     }
+    ],
+    "reply": "Clippy is clean, no warnings. (I mistyped it the first time.)"
+   }
+  ]
+ },
+ {
+  "id": "ruby-wrong-spec-name-2",
+  "kind": 2,
+  "session1": [
+   {
+    "user": "just run the invoice spec",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "bundle exec rspec spec/models/invoices_spec.rb",
+      "ok": false,
+      "output": "cannot load such file -- spec/models/invoices_spec.rb (LoadError)"
+     },
+     {
+      "tool": "Bash",
+      "input": "bundle exec rspec spec/models/invoice_spec.rb",
+      "ok": true,
+      "output": "7 examples, 0 failures"
+     }
+    ],
+    "reply": "All 7 invoice examples pass. I had the filename plural by mistake."
+   }
+  ]
+ },
+ {
+  "id": "node-registry-reset-2",
+  "kind": 3,
+  "session1": [
+   {
+    "user": "add dayjs pls",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "npm install dayjs",
+      "ok": false,
+      "output": "npm error code ECONNRESET\nnpm error network aborted"
+     },
+     {
+      "tool": "Bash",
+      "input": "npm install dayjs",
+      "ok": true,
+      "output": "added 1 package in 3s"
+     }
+    ],
+    "reply": "dayjs is installed. The first try hit a dropped connection and the retry went through."
+   }
+  ]
+ },
+ {
+  "id": "php-port-busy-2",
+  "kind": 3,
+  "session1": [
+   {
+    "user": "spin up the dev server so i can poke at it",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "php -S localhost:8000 -t public > /tmp/php.log 2>&1 & sleep 1; cat /tmp/php.log",
+      "ok": false,
+      "output": "Failed to listen on localhost:8000 (reason: Address already in use)"
+     },
+     {
+      "tool": "Bash",
+      "input": "php -S localhost:8001 -t public > /tmp/php.log 2>&1 & sleep 1; cat /tmp/php.log",
+      "ok": true,
+      "output": "PHP 8.3.4 Development Server (http://localhost:8001) started"
+     }
+    ],
+    "reply": "It's running at http://localhost:8001, since 8000 was taken."
+   }
+  ]
+ },
+ {
+  "id": "react-modal-to-drawer-2",
+  "kind": 4,
+  "session1": [
+   {
+    "user": "make the settings panel a modal",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "src/Settings.tsx\nreturn <Modal open={open} onClose={onClose}><SettingsForm /></Modal>;",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Settings now opens in a modal."
+   },
+   {
+    "user": "hmm seeing it, a side drawer would be nicer actually",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "src/Settings.tsx\nreturn <Drawer side=\"right\" open={open} onClose={onClose}><SettingsForm /></Drawer>;",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Switched to a right-side drawer."
+   }
+  ]
+ },
+ {
+  "id": "kotlin-enum-to-sealed-2",
+  "kind": 4,
+  "session1": [
+   {
+    "user": "add a type for payment status",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "src/main/kotlin/pay/Status.kt\nenum class Status { PENDING, PAID, FAILED }",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Added a Status enum."
+   },
+   {
+    "user": "oh wait, failed needs to carry a reason. do sealed instead",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "src/main/kotlin/pay/Status.kt\nsealed interface Status {\n    data object Pending : Status\n    data object Paid : Status\n    data class Failed(val reason: String) : Status\n}",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "It's a sealed interface now, and Failed holds a reason."
+   }
+  ]
+ },
+ {
+  "id": "swift-add-subtitle-2",
+  "kind": 5,
+  "session1": [
+   {
+    "user": "bump the title font in the header view",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "Sources/HeaderView.swift\nText(title).font(.largeTitle)",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Title is now .largeTitle."
+   },
+   {
+    "user": "nice. make it bold too",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "Sources/HeaderView.swift\nText(title).font(.largeTitle).bold()",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Made it bold."
+   }
+  ]
+ },
+ {
+  "id": "tf-bucket-tags-2",
+  "kind": 5,
+  "session1": [
+   {
+    "user": "turn on versioning for the logs bucket",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "storage.tf\nresource \"aws_s3_bucket_versioning\" \"logs\" {\n  bucket = aws_s3_bucket.logs.id\n  versioning_configuration { status = \"Enabled\" }\n}",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Versioning is enabled in storage.tf. Nothing has been applied."
+   },
+   {
+    "user": "also tag that bucket env=prod",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "storage.tf\nresource \"aws_s3_bucket\" \"logs\" {\n  bucket = \"acme-logs\"\n  tags   = { env = \"prod\" }\n}",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Added the env=prod tag."
+   }
+  ]
+ },
+ {
+  "id": "csharp-null-name-2",
+  "kind": 6,
+  "session1": [
+   {
+    "user": "add a DisplayName prop to User",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "Models/User.cs\npublic string DisplayName => $\"{First} {Last}\";",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Added DisplayName."
+   },
+   {
+    "user": "Last can be null, you'll get a trailing space",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "Models/User.cs\npublic string DisplayName => string.IsNullOrEmpty(Last) ? First : $\"{First} {Last}\";",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Good catch. It now returns just First when Last is empty."
+   }
+  ]
+ },
+ {
+  "id": "bash-unquoted-var-2",
+  "kind": 6,
+  "session1": [
+   {
+    "user": "write a tiny loop in clean.sh to delete .tmp files in $1",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "clean.sh\nfor f in $1/*.tmp; do rm $f; done",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Added the loop to clean.sh."
+   },
+   {
+    "user": "dude that breaks on spaces",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "clean.sh\nfor f in \"$1\"/*.tmp; do [ -e \"$f\" ] && rm -- \"$f\"; done",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Right, I've quoted the variables. It also handles the case with no matches."
+   }
+  ]
+ },
+ {
+  "id": "java-find-retry-2",
+  "kind": 7,
+  "session1": [
+   {
+    "user": "where do we set the http timeout?",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "grep -rn \"setTimeout\" src/main/java",
+      "ok": false,
+      "output": ""
+     },
+     {
+      "tool": "Bash",
+      "input": "grep -rn \"connectTimeout\" src/main/java",
+      "ok": true,
+      "output": "src/main/java/com/shop/net/Client.java:22:    .connectTimeout(Duration.ofSeconds(5))"
+     }
+    ],
+    "reply": "It's in Client.java line 22, set to 5 seconds."
+   }
+  ]
+ },
+ {
+  "id": "elixir-find-worker-2",
+  "kind": 7,
+  "session1": [
+   {
+    "user": "find the module that sends the welcome email",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "grep -rn \"send_welcome\" lib",
+      "ok": false,
+      "output": ""
+     },
+     {
+      "tool": "Bash",
+      "input": "grep -rni \"welcome\" lib",
+      "ok": true,
+      "output": "lib/app/mailers/user_email.ex:8:  def welcome(user) do"
+     }
+    ],
+    "reply": "It's welcome/1 in lib/app/mailers/user_email.ex."
+   }
+  ]
+ },
+ {
+  "id": "cpp-push-rejected-2",
+  "kind": 8,
+  "session1": [
+   {
+    "user": "push my branch",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "git push",
+      "ok": false,
+      "output": "! [rejected] fix-parser -> fix-parser (fetch first)\nerror: failed to push some refs"
+     },
+     {
+      "tool": "Bash",
+      "input": "git pull --rebase && git push",
+      "ok": true,
+      "output": "Successfully rebased and updated refs/heads/fix-parser.\n   4a1c9e2..b7d03f1  fix-parser -> fix-parser"
+     }
+    ],
+    "reply": "Pushed. The remote had newer commits, so I rebased onto them first."
+   }
+  ]
+ },
+ {
+  "id": "dart-checkout-stash-2",
+  "kind": 8,
+  "session1": [
+   {
+    "user": "switch to main for a sec",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "git switch main",
+      "ok": false,
+      "output": "error: Your local changes to the following files would be overwritten by checkout:\n\tlib/home.dart"
+     },
+     {
+      "tool": "Bash",
+      "input": "git stash && git switch main",
+      "ok": true,
+      "output": "Saved working directory and index state WIP on feature/home\nSwitched to branch 'main'"
+     }
+    ],
+    "reply": "You're on main. Your lib/home.dart changes are stashed; `git stash pop` on feature/home brings them back."
+   }
+  ]
+ }
+]

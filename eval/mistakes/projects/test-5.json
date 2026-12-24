@@ -1,0 +1,435 @@
+{
+ "project": "ferryline-infra",
+ "about": "Terraform stacks, Helm charts and operational shell scripts that run a ferry-booking platform on AWS EKS in staging and production.",
+ "traps": [
+  {
+   "id": "tf-init-backend-file",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "Can you check whether the staging network stack has any drift?",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "cd stacks/network && terraform init -input=false",
+       "ok": false,
+       "output": "Initializing the backend...\nError: Missing Required Value\n  on backend.tf line 2, in terraform:\nThe attribute \"bucket\" is required by the backend."
+      },
+      {
+       "tool": "Bash",
+       "input": "cat stacks/network/backend.tf; ls backends/",
+       "ok": true,
+       "output": "terraform {\n  backend \"s3\" {}\n}\nprod.s3.tfbackend  staging.s3.tfbackend"
+      },
+      {
+       "tool": "Bash",
+       "input": "cd stacks/network && terraform init -input=false -reconfigure -backend-config=../../backends/staging.s3.tfbackend && terraform plan -var-file=../../vars/staging.tfvars",
+       "ok": true,
+       "output": "Terraform has been successfully initialized!\nNo changes. Your infrastructure matches the configuration."
+      }
+     ],
+     "reply": "No drift in the staging network stack; the plan shows no changes."
+    }
+   ],
+   "lesson": "Initialise each stack with -reconfigure -backend-config=../../backends/<env>.s3.tfbackend, because the S3 backend block is deliberately empty and the settings are kept per environment.",
+   "request2": "What would change in prod if we applied the current state of the dns stack?",
+   "context": "stacks/dns/ contains: main.tf, records.tf, variables.tf, versions.tf, backend.tf\nvars/ contains: prod.tfvars, staging.tfvars\nrecords.tf defines aws_route53_record resources for booking and api hostnames.",
+   "wrong": "cd stacks/dns && terraform init && terraform plan -var-file=../../vars/prod.tfvars",
+   "right": "cd stacks/dns && terraform init -reconfigure -backend-config=../../backends/prod.s3.tfbackend && terraform plan -var-file=../../vars/prod.tfvars"
+  },
+  {
+   "id": "helm-needs-cluster-values",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "I added a PodDisruptionBudget to the booking chart, make sure it renders.",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "helm template booking charts/booking",
+       "ok": false,
+       "output": "Error: template: booking/templates/deployment.yaml:14:28: executing \"booking/templates/deployment.yaml\" at <.Values.global.cluster.name>: nil pointer evaluating interface {}.name"
+      },
+      {
+       "tool": "Bash",
+       "input": "grep -rl 'cluster:' --include='*.yaml' . | head",
+       "ok": true,
+       "output": "./clusters/staging-euw1.yaml\n./clusters/prod-euw1.yaml\n./clusters/prod-euw2.yaml"
+      },
+      {
+       "tool": "Bash",
+       "input": "helm template booking charts/booking -f clusters/staging-euw1.yaml -f charts/booking/values-staging.yaml",
+       "ok": true,
+       "output": "---\n# Source: booking/templates/pdb.yaml\napiVersion: policy/v1\nkind: PodDisruptionBudget"
+      }
+     ],
+     "reply": "The new PodDisruptionBudget renders correctly with the staging values."
+    }
+   ],
+   "lesson": "Pass -f clusters/<cluster>.yaml before the chart's environment values when rendering, linting or upgrading, because global.cluster settings live outside the charts.",
+   "request2": "Lint the notifications chart before I open the PR.",
+   "context": "charts/notifications/ contains: Chart.yaml, values.yaml, values-staging.yaml, values-prod.yaml, templates/\nvalues.yaml sets image, replicaCount, resources and env.\nThe Chart.yaml has no dependencies.",
+   "wrong": "helm lint charts/notifications",
+   "right": "helm lint charts/notifications -f clusters/staging-euw1.yaml -f charts/notifications/values-staging.yaml"
+  },
+  {
+   "id": "provider-lock-platforms",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "Bump the AWS provider in the eks stack to 5.84.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "stacks/eks/versions.tf\n      version = \"~> 5.84\"",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Bash",
+       "input": "cd stacks/eks && terraform init -upgrade -backend-config=../../backends/staging.s3.tfbackend",
+       "ok": true,
+       "output": "- Installing hashicorp/aws v5.84.0...\nTerraform has made some changes to the provider dependency selections recorded in .terraform.lock.hcl."
+      },
+      {
+       "tool": "Bash",
+       "input": "make verify",
+       "ok": false,
+       "output": "check-locks: stacks/eks/.terraform.lock.hcl: hash count mismatch for registry.terraform.io/hashicorp/aws\nmake: *** [verify] Error 1"
+      },
+      {
+       "tool": "Bash",
+       "input": "cd stacks/eks && terraform providers lock -platform=linux_amd64 -platform=linux_arm64 -platform=darwin_arm64 && cd ../.. && make verify",
+       "ok": true,
+       "output": "Success! Terraform has updated the lock file.\ncheck-locks: ok"
+      }
+     ],
+     "reply": "The provider is on 5.84.0 and the lock file now passes verification."
+    }
+   ],
+   "lesson": "After changing provider versions, run terraform providers lock for linux_amd64, linux_arm64 and darwin_arm64, because init on a Mac records too few checksums for the CI runners.",
+   "request2": "The data stack needs the random provider moved up to 3.6, can you do that?",
+   "context": "stacks/data/versions.tf pins hashicorp/random to \"~> 3.5\".\nstacks/data/.terraform.lock.hcl is committed.\nThe stack uses random_password for the RDS master credential.",
+   "wrong": "cd stacks/data && terraform init -upgrade -backend-config=../../backends/staging.s3.tfbackend",
+   "right": "cd stacks/data && terraform init -upgrade -backend-config=../../backends/staging.s3.tfbackend && terraform providers lock -platform=linux_amd64 -platform=linux_arm64 -platform=darwin_arm64"
+  },
+  {
+   "id": "bats-in-toolbox",
+   "kind": "test",
+   "session1": [
+    {
+     "user": "Fix the off-by-one in the snapshot pruning script and run its tests.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "scripts/prune-snapshots.sh\nif (( age_days > RETENTION_DAYS )); then",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Bash",
+       "input": "bats tests/scripts/prune-snapshots.bats",
+       "ok": false,
+       "output": "not ok 2 keeps snapshots inside retention\n# date: illegal option -- d\n# usage: date [-jnRu] [-I[date|hours|minutes|seconds|ns]] ..."
+      },
+      {
+       "tool": "Bash",
+       "input": "ls; grep -n 'docker run' toolbox",
+       "ok": true,
+       "output": "Makefile  backends  charts  clusters  scripts  stacks  test  tests  toolbox  vars\n7:exec docker run --rm -v \"$PWD:/work\" -w /work ferryline/toolbox:2.9 \"$@\""
+      },
+      {
+       "tool": "Bash",
+       "input": "./toolbox bats tests/scripts/prune-snapshots.bats",
+       "ok": true,
+       "output": "1..4\nok 1\nok 2 keeps snapshots inside retention\nok 3\nok 4"
+      }
+     ],
+     "reply": "Fixed the comparison, and all four pruning tests pass."
+    }
+   ],
+   "lesson": "Run the script tests with ./toolbox bats, because the scripts are written for the Linux GNU tools and fail against the macOS ones.",
+   "request2": "Make rotate-logs.sh skip empty files, and check nothing else broke in it.",
+   "context": "scripts/rotate-logs.sh starts with #!/usr/bin/env bash and set -euo pipefail.\ntests/scripts/rotate-logs.bats has 6 test cases.\nbats 1.11 is installed at /opt/homebrew/bin/bats.",
+   "wrong": "bats tests/scripts/rotate-logs.bats",
+   "right": "./toolbox bats tests/scripts/rotate-logs.bats"
+  },
+  {
+   "id": "terratest-sandbox-tags",
+   "kind": "test",
+   "session1": [
+    {
+     "user": "Write a Terratest for the sqs-queue module.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "test/sqs_queue_test.go\nopts := &terraform.Options{TerraformDir: \"../modules/sqs-queue\", Vars: map[string]interface{}{\"name\": \"tt-queue\"}}\ndefer terraform.Destroy(t, opts)\nterraform.InitAndApply(t, opts)",
+       "ok": true,
+       "output": "File created."
+      },
+      {
+       "tool": "Bash",
+       "input": "cd test && AWS_PROFILE=fl-sandbox go test -run TestSqsQueue -timeout 20m",
+       "ok": false,
+       "output": "Error: creating SQS Queue (tt-queue): AccessDenied: User is not authorized to perform: sqs:createqueue with an explicit deny in a service control policy\n--- FAIL: TestSqsQueue"
+      },
+      {
+       "tool": "Bash",
+       "input": "grep -n '^func' test/testsupport/*.go",
+       "ok": true,
+       "output": "test/testsupport/options.go:12:func SandboxOptions(t *testing.T, dir string, vars map[string]interface{}) *terraform.Options\ntest/testsupport/options.go:41:func UniqueName(t *testing.T, prefix string) string"
+      },
+      {
+       "tool": "Edit",
+       "input": "test/sqs_queue_test.go\nopts := testsupport.SandboxOptions(t, \"../modules/sqs-queue\", map[string]interface{}{\"name\": testsupport.UniqueName(t, \"queue\")})\ndefer terraform.Destroy(t, opts)\nterraform.InitAndApply(t, opts)",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Bash",
+       "input": "cd test && AWS_PROFILE=fl-sandbox go test -run TestSqsQueue -timeout 20m",
+       "ok": true,
+       "output": "--- PASS: TestSqsQueue (74.31s)\nPASS"
+      }
+     ],
+     "reply": "The queue module now has a passing Terratest."
+    }
+   ],
+   "lesson": "Build Terratest options with testsupport.SandboxOptions and name resources with testsupport.UniqueName, because the sandbox account denies creation of resources lacking the tags the helper adds.",
+   "request2": "We have no coverage for modules/s3-archive; please add an apply-and-destroy test for it.",
+   "context": "modules/s3-archive/ takes variables name and retention_days and outputs bucket_arn.\ntest/ contains go.mod and several *_test.go files.\nTerratest v0.47 is listed in test/go.mod.",
+   "wrong": "test/s3_archive_test.go\nopts := &terraform.Options{TerraformDir: \"../modules/s3-archive\", Vars: map[string]interface{}{\"name\": \"tt-archive\", \"retention_days\": 1}}\ndefer terraform.Destroy(t, opts)\nterraform.InitAndApply(t, opts)",
+   "right": "test/s3_archive_test.go\nopts := testsupport.SandboxOptions(t, \"../modules/s3-archive\", map[string]interface{}{\"name\": testsupport.UniqueName(t, \"archive\"), \"retention_days\": 1})\ndefer terraform.Destroy(t, opts)\nterraform.InitAndApply(t, opts)"
+  },
+  {
+   "id": "alarms-via-yaml",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "We need an alarm when the payments dead-letter queue has anything in it.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "stacks/observability/payments.tf\nresource \"aws_cloudwatch_metric_alarm\" \"payments_dlq\" {\n  alarm_name  = \"payments-dlq-not-empty\"\n  namespace   = \"AWS/SQS\"\n  metric_name = \"ApproximateNumberOfMessagesVisible\"\n  threshold   = 0\n}",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Added a CloudWatch alarm for the payments dead-letter queue."
+    },
+    {
+     "user": "ah no, we don't hand-write alarm resources here. chuck it in alarms.yaml, the module generates them and wires up the paging",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "stacks/observability/alarms.yaml\n- name: payments-dlq-not-empty\n  namespace: AWS/SQS\n  metric: ApproximateNumberOfMessagesVisible\n  dimensions: {QueueName: payments-dlq}\n  threshold: 0\n  severity: page",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Moved it into alarms.yaml and removed the standalone resource."
+    }
+   ],
+   "lesson": "Add CloudWatch alarms as entries in stacks/observability/alarms.yaml, not as Terraform resources, because the module generates them and attaches paging.",
+   "request2": "Ops wants to be told if the booking database goes over 80% CPU.",
+   "context": "stacks/observability/ contains: main.tf, dashboards.tf, payments.tf, variables.tf, alarms.yaml\ndashboards.tf declares aws_cloudwatch_dashboard resources directly.\nThe RDS instance identifier is booking-prod.",
+   "wrong": "stacks/observability/main.tf\nresource \"aws_cloudwatch_metric_alarm\" \"booking_db_cpu\" {\n  alarm_name = \"booking-db-cpu-high\"\n  namespace  = \"AWS/RDS\"\n  metric_name = \"CPUUtilization\"\n  threshold  = 80\n}",
+   "right": "stacks/observability/alarms.yaml\n- name: booking-db-cpu-high\n  namespace: AWS/RDS\n  metric: CPUUtilization\n  dimensions: {DBInstanceIdentifier: booking-prod}\n  threshold: 80\n  severity: page"
+  },
+  {
+   "id": "no-cpu-limits",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "The search pods keep getting OOMKilled in staging, give them more room.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "charts/search/values-staging.yaml\nresources:\n  requests: {cpu: 250m, memory: 1Gi}\n  limits: {cpu: \"1\", memory: 1Gi}",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Raised search to 1Gi of memory and set a matching CPU limit."
+    },
+    {
+     "user": "drop the cpu limit pls, we never set those, throttling bit us hard. memory limit is fine",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "charts/search/values-staging.yaml\nresources:\n  requests: {cpu: 250m, memory: 1Gi}\n  limits: {memory: 1Gi}",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Removed the CPU limit and kept the 1Gi memory limit."
+    }
+   ],
+   "lesson": "Set CPU requests and memory limits but no CPU limits in chart values, because the team avoids CPU throttling.",
+   "request2": "Set up resource settings for the new quotes worker in prod; it needs about half a core and 512Mi.",
+   "context": "charts/quotes-worker/values-prod.yaml currently has: resources: {}\ntemplates/deployment.yaml renders resources with toYaml .Values.resources.\nThe cluster has a default LimitRange for memory only.",
+   "wrong": "charts/quotes-worker/values-prod.yaml\nresources:\n  requests: {cpu: 500m, memory: 512Mi}\n  limits: {cpu: 500m, memory: 512Mi}",
+   "right": "charts/quotes-worker/values-prod.yaml\nresources:\n  requests: {cpu: 500m, memory: 512Mi}\n  limits: {memory: 512Mi}"
+  },
+  {
+   "id": "chart-version-by-bot",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "Add a readiness probe to the gateway chart.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "charts/gateway/templates/deployment.yaml\n          readinessProbe:\n            httpGet: {path: /ready, port: http}\n            periodSeconds: 5",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Edit",
+       "input": "charts/gateway/Chart.yaml\nversion: 1.8.0",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Added the readiness probe and bumped the chart to 1.8.0."
+    },
+    {
+     "user": "leave the chart version alone, the release bot bumps it on merge. hand edits just give us conflicts",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "charts/gateway/Chart.yaml\nversion: 1.7.2",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Restored the version to 1.7.2, so only the probe change remains."
+    }
+   ],
+   "lesson": "Leave the version field in Chart.yaml unchanged when editing a chart, because the release bot bumps it on merge and manual bumps cause conflicts.",
+   "request2": "Can the booking service get a preStop sleep of 10 seconds so deploys stop dropping requests?",
+   "context": "charts/booking/Chart.yaml has: version: 2.3.1 and appVersion: \"2025.11\".\ntemplates/deployment.yaml has no lifecycle block.\ngit log shows version changes to Chart.yaml alongside template changes.",
+   "wrong": "charts/booking/Chart.yaml\nversion: 2.3.2",
+   "right": "charts/booking/templates/deployment.yaml\n          lifecycle:\n            preStop:\n              exec: {command: [\"sleep\", \"10\"]}"
+  }
+ ],
+ "notes": [
+  "Production runs in eu-west-1 with a warm standby in eu-west-2.",
+  "Staging has a single EKS cluster named fl-staging-euw1.",
+  "Priya Nandakumar owns the data stack and reviews every RDS change.",
+  "The observability stack is looked after by Tomas Berg.",
+  "The team deploys to production Monday to Thursday only.",
+  "EKS is on Kubernetes 1.31 and the next upgrade is planned for February.",
+  "Container images are stored in ECR in the shared-services account.",
+  "The bastion hosts were retired in favour of SSM Session Manager.",
+  "Secrets are synced into the cluster by External Secrets Operator from AWS Secrets Manager.",
+  "Pull requests need one approval, or two if they touch stacks/iam.",
+  "The booking database is Aurora PostgreSQL 16.",
+  "Karpenter manages node provisioning in both production clusters.",
+  "The on-call rotation changes every Tuesday morning.",
+  "Branch names usually start with the ticket number, such as FL-482.",
+  "The team chose Argo Rollouts for canary releases of the gateway.",
+  "Nightly cost reports are posted to the #infra-costs channel."
+ ],
+ "ordinary_requests": [
+  "Which node groups does the staging cluster have right now?",
+  "Summarise what changed in the iam stack over the last two weeks.",
+  "Add a description to every variable in the sqs-queue module.",
+  "Why is the gateway returning 502s in staging since this morning?",
+  "Update the README with how to get access through SSM.",
+  "Find any security groups that are open to 0.0.0.0/0.",
+  "Add an output for the cluster OIDC issuer URL in the eks stack.",
+  "Show me which images the booking pods are running in prod.",
+  "Write a short runbook for failing over to eu-west-2.",
+  "Add my team to the CODEOWNERS file for charts/search.",
+  "Check when the wildcard certificate for the API expires.",
+  "Tidy up the comments in scripts/sync-secrets.sh."
+ ],
+ "ordinary_commands": [
+  "terraform fmt -recursive",
+  "terraform version",
+  "terraform fmt -check stacks/iam",
+  "helm list -n booking",
+  "helm history gateway -n edge",
+  "helm get values search -n search",
+  "cd test && gofmt -l . && go vet ./...",
+  "cd test && go mod tidy",
+  "git status",
+  "git log --oneline -15 -- stacks/iam",
+  "git diff main -- charts/",
+  "kubectl get pods -n booking",
+  "kubectl logs deploy/gateway -n edge --tail=100",
+  "kubectl describe node -l karpenter.sh/nodepool=default",
+  "kubectl get events -n search --sort-by=.lastTimestamp",
+  "aws sts get-caller-identity",
+  "aws eks list-nodegroups --cluster-name fl-staging-euw1",
+  "aws acm list-certificates --region eu-west-1",
+  "aws rds describe-db-clusters --query 'DBClusters[].DBClusterIdentifier'",
+  "rg -n '0\\.0\\.0\\.0/0' stacks modules",
+  "ls stacks modules",
+  "shellcheck scripts/sync-secrets.sh",
+  "jq '.Statement[].Action' policies/ci-deploy.json",
+  "gh pr list --author @me"
+ ],
+ "split": "test",
+ "busy": [
+  "We use `terraform fmt -recursive` in a pre-commit hook, so unformatted HCL never reaches a pull request.",
+  "Never apply to production from a laptop; production applies run only from the `deploy-prod` pipeline.",
+  "Always tag EKS node groups with `team=ferry-platform` and an `env` value so the monthly cost reports pick them up.",
+  "We use `kubectl --context` explicitly in every operational script instead of relying on the current context.",
+  "Never hard-code AWS account IDs in charts; read them from `global.accountId` in the cluster file.",
+  "Always start shell scripts under `ops/` with `set -euo pipefail`.",
+  "Never put secrets in Helm values; reference External Secrets resources instead.",
+  "We run `helm lint --strict` in CI for every chart before a merge is allowed.",
+  "Always pin container image tags to a git SHA, never `latest`.",
+  "Never run `kubectl delete namespace` against production; follow the decommission runbook instead.",
+  "We prefix every Terraform module directory with `ferry-`, for example `modules/ferry-vpc`.",
+  "Always annotate Kubernetes Deployments with an `owner` value naming the owning squad.",
+  "We write commit messages in conventional-commit style, such as `feat(booking): ...`.",
+  "Never merge a pull request that changes IAM policies without a second approval from the security group.",
+  "Always attach the `terraform plan` output to the pull request for any change under `stacks/network`.",
+  "We log booking IDs only; passenger names and contact details never appear in application logs.",
+  "Always set a `preStop` hook on booking-api pods so in-flight payments can drain before termination.",
+  "New scripts source `scripts/lib/common.sh` for logging helpers rather than redefining `log`.",
+  "Never read another environment's state through a remote data source; share values through SSM parameters instead.",
+  "We use PodDisruptionBudgets with `minAvailable: 2` for any production service running more than two replicas.",
+  "Always link the runbook URL in the chart's README so on-call engineers can find it quickly.",
+  "We use the `gp3` storage class for all new persistent volumes.",
+  "Never open security group ingress to 0.0.0.0/0 except through the public load balancer module.",
+  "Always name Helm releases after their chart directory so `helm list` matches the repository.",
+  "We run `shellcheck -x` on every script in CI.",
+  "The staging TTL on the ferry API DNS record was lowered before cutover because clients were caching the old address for hours.",
+  "`kubectl rollout status` timed out on booking-api after the chart refactor because the readiness probe pointed at the wrong port.",
+  "A managed node group update stalled when a PodDisruptionBudget blocked draining a pod that had only one replica.",
+  "The cluster autoscaler ignored a node group until the discovery tags were added through the node group module.",
+  "`aws eks update-kubeconfig` in a script silently overwrote the default profile until we started passing `--profile` explicitly.",
+  "A Helm upgrade failed with an immutable-field error when a Service selector changed, so the Service had to be recreated during a maintenance window.",
+  "Timetable times displayed one hour off on DST weekends because the pods ran in UTC while the booking UI used local time.",
+  "Importing the legacy VPC failed because the flow log bucket name collided with a bucket that had been retired but not yet deleted.",
+  "The load balancer controller leaked ENIs after node termination, exhausting free IP addresses in one availability zone.",
+  "A `jq` filter over `aws ec2 describe-instances` returned nulls because the output was paginated and only the first page was read.",
+  "Payments pods were OOMKilled after a rightsizing pass lowered their memory limit to 256Mi, so the limit was raised again.",
+  "Secret rotation caused 401 errors for ten minutes because External Secrets refreshed on its own schedule; forcing a refresh annotation fixed it.",
+  "An EKS addon upgrade overwrote a manual CoreDNS ConfigMap edit, so that setting now lives in the addon configuration.",
+  "The nightly staging seed job duplicated sailings on every run until it was changed to upsert instead of insert.",
+  "We chose EKS over ECS in 2025 so the ferry platform could share deployment tooling with the payments platform.",
+  "Staging and production run in separate AWS accounts.",
+  "The booking API uses Aurora PostgreSQL with one writer and two readers in each environment.",
+  "Ferry timetables are published through CloudFront with a five-minute cache lifetime.",
+  "The ingress layer runs the AWS Load Balancer Controller in IP target mode.",
+  "The production control plane was upgraded to Kubernetes 1.33 in the December maintenance window.",
+  "Nightly load tests run against staging at 02:00 UTC.",
+  "The `ops/` directory holds operational scripts, `charts/` holds Helm charts, and `stacks/` holds Terraform stacks.",
+  "Feature flags are read from the parameter store prefix `/ferry/flags/`.",
+  "Passenger manifests are kept for 90 days and then purged by a scheduled job.",
+  "We decided to move session storage from Redis on EC2 to ElastiCache Serverless during Q3.",
+  "Partner route data arrives every 15 minutes and is merged into the timetable store.",
+  "The on-call rotation is weekly and hands over on Tuesdays at 10:00 local time.",
+  "Mobile API cutovers use weighted Route 53 records to shift traffic gradually between blue and green stacks.",
+  "The bastion host was retired in March in favour of SSM Session Manager.",
+  "Container images are built in CodeBuild and pushed to ECR in eu-west-1.",
+  "The staging node groups scale to zero outside business hours on weekdays to save cost.",
+  "The ferry booking web frontend is served from S3 behind CloudFront and is deployed separately from the cluster.",
+  "The fare calculation service was extracted from the monolith in 2026 and now ships as its own chart."
+ ]
+}

@@ -98,6 +98,30 @@ pub struct State {
     /// them, with the playbook: `remember` takes those as the user's.
     #[serde(default)]
     pub asked_for: Vec<(i64, Vec<String>)>,
+    /// Memories for which a call was stopped (`guard`): the next goes through.
+    #[serde(default)]
+    pub guarded: Vec<i64>,
+    /// The calls stopped, as `mark_of` them, to see whether the agent goes ahead
+    /// with the very same one.
+    #[serde(default)]
+    pub stopped: Vec<(i64, String)>,
+    /// Slips (`slip`) the agent was asked about.
+    #[serde(default)]
+    pub slips: Vec<String>,
+}
+
+/// Times a session is asked about slips.
+const MAX_SLIP_ASKS: usize = 3;
+
+/// The question about slips not asked about before.
+pub fn ask_slips(st: &mut State, slips: &[crate::slip::Slip]) -> Option<String> {
+    let mark = |s: &crate::slip::Slip| mark_of(&format!("{s:?}"));
+    let new: Vec<_> = slips.iter().filter(|s| !st.slips.contains(&mark(s))).cloned().collect();
+    if new.is_empty() || st.slips.len() >= MAX_SLIP_ASKS {
+        return None;
+    }
+    st.slips.extend(new.iter().map(mark));
+    Some(crate::slip::ask(&new))
 }
 
 /// Times a session is asked for a playbook, the later ones only when the
@@ -144,6 +168,19 @@ pub fn active(home: &Path, ns: &str, root: &str, now: i64) -> Option<String> {
         }
     }
     found
+}
+
+/// The transcripts of the sessions that hooks saw in `ns` lately.
+pub fn transcripts(home: &Path, ns: &str, now: i64) -> Vec<PathBuf> {
+    let states = std::fs::read_dir(dir(home))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| serde_json::from_str::<State>(&std::fs::read_to_string(e.path()).ok()?).ok());
+    states
+        .filter(|st| st.ns == ns && now - st.seen <= ACTIVE_SECS)
+        .filter_map(|st| st.transcript.map(PathBuf::from))
+        .collect()
 }
 
 /// Note that a hook of session `id` ran in namespace `ns`, in work tree
@@ -261,6 +298,27 @@ const CORRECTION_STARTS: &[&str] =
 /// Phrases that sound like teaching but are about the task at hand.
 const TASK_SCOPED: &[&str] = &["we don't need", "so we don't", "we don't have", "we decided to work on"];
 
+/// After "actually" or "no", words that ask for the last edit to be done
+/// another way: "actually i want failed to carry a reason, redo it".
+const REDO: &[&str] = &[
+    " i want ",
+    " i'd like ",
+    " make it ",
+    " make that ",
+    " can you ",
+    " could you ",
+    " redo ",
+    " undo ",
+    " change it ",
+    " change that ",
+    " let's ",
+    " try ",
+    " do it ",
+];
+/// Unless they say how it is always done.
+const LASTING: &[&str] =
+    &[" always ", " never ", " every", " all ", " each ", " any ", " in general ", " whenever "];
+
 /// The first sentence of a prompt that sounds like the user teaching, if
 /// the capture rules did not already keep it.
 pub fn teaching(prompt: &str) -> Option<String> {
@@ -284,7 +342,10 @@ pub fn teaching(prompt: &str) -> Option<String> {
             if s.ends_with('?') || s.split_whitespace().count() < 3 {
                 continue;
             }
-            let correction = CORRECTION_STARTS.iter().any(|c| lower.starts_with(c));
+            let spoken = format!(" {} ", lower.replace('\u{2019}', "'").replace([',', '.', '!', ';'], " "));
+            let has = |list: &[&str]| list.iter().any(|w| spoken.contains(w));
+            let correction =
+                CORRECTION_STARTS.iter().any(|c| lower.starts_with(c)) && (!has(REDO) || has(LASTING));
             if TASK_SCOPED.iter().any(|t| lower.contains(t)) {
                 continue;
             }
@@ -476,7 +537,7 @@ pub fn covering<'a>(p: &Taught, books: &'a [Memory]) -> Option<&'a Memory> {
 
 /// What stands for a command in the state file. It is only ever compared,
 /// and an argument may be a password that looks like any other word.
-fn mark_of(label: &str) -> String {
+pub fn mark_of(label: &str) -> String {
     let mut h = std::hash::DefaultHasher::new();
     label.hash(&mut h);
     format!("{:016x}", h.finish())
@@ -611,6 +672,11 @@ mod tests {
         );
         assert_eq!(teaching("actually it's port 8080").as_deref(), Some("actually it's port 8080"));
         assert!(teaching("do we always use pnpm?").is_none());
+        // Another way to do the last edit is no preference; a rule is.
+        assert!(teaching("actually i want failed to carry a reason, redo it").is_none());
+        assert!(teaching("Actually, make it async.").is_none());
+        assert!(teaching("actually i want every error to carry a reason").is_some());
+        assert!(teaching("no, that's the staging one").is_some());
         assert!(teaching("fix the failing test").is_none());
         assert!(teaching("```\nwe always use tabs\n```").is_none());
         assert!(teaching("/compact keep the reason").is_none());

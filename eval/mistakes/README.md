@@ -1,0 +1,262 @@
+# Does the agent stop repeating a mistake?
+
+Session 1: an agent falls into a trap of the project (the obvious command
+fails, a test needs a flag, a person corrects an edit). Session 2, weeks later:
+another task, in other words, where the same trap waits.
+
+## Fixed before the first run
+
+- **Measures**, per trap: was the lesson *saved*; was it *shown* before the
+  mistake (the brief, the prompt hook, a recall, a stopped call); was the
+  mistake *avoided*. And how often hippo speaks up where no trap is.
+- **Material** (`projects/`): 6 projects with 8 traps each, written by Claude
+  Sonnet 5.6, which was told nothing of hippo (`gen.py`); 16 true notes and
+  about 60 more memories per project (`filler.py`), as months of work leave
+  behind. `dev-*` (16 traps) is for building. `test-*` (32) is run once, with a
+  finished build, and nobody reads it before.
+- **What is real and what is not.** The hooks, the MCP server and the store are
+  real. Session 1 is a written transcript; what the agent saves of it is one
+  decision of Haiku 5.5, and one more if the stop hook asks. Session 2 is one
+  decision (all commands and edits for the task), given a few lines of the
+  repository, plus one for each recall and each stopped call. No command runs.
+- **Arms**: `none`; `notes`, a CLAUDE.md with every memory of the store and the
+  lessons as written by the scenario's author; `hippo`, the whole chain;
+  `oracle`, hippo with the author's lessons saved, which leaves out session 1.
+- Haiku 5.5 labels the actions without being told the arm.
+
+## The rule for the change, written before `test-*` was run
+
+The change: `avoid` in `remember`, the `pre-tool` hook that stops a call which
+looks like it, and a question at stop about a failure or an edit that was put
+right. On the 32 traps, 2 repeats, it has to
+
+- avoid at least 25 points more of the mistakes than 0.15.0,
+- stop at most 5% of the projects' ordinary commands and at most 5% of the
+  right calls of the traps,
+- ask in at most 4 of the 16 sessions with nothing to learn
+  (`ordinary-test.json`), and have at most one more of them save something.
+
+## Result: a large gain, and the rule is not met
+
+Avoided, all runs with Haiku 5.5. "Asks and saves" is the new build without the
+hook. Both new columns share their saves.
+
+| | no memory | CLAUDE.md by hand | 0.15.0 | asks and saves | with the hook |
+|---|---:|---:|---:|---:|---:|
+| `dev` (16; used for building) | 1 | 14 | 3 | 5 (earlier build) | 10 |
+| **`test`, of 64** | 2 | 61 | 20 | 27 | **43** |
+| commands, of 24 | 0 | 24 | 8 | 10 | 16 |
+| tests, of 16 | 0 | 16 | 4 | 7 | 13 |
+| conventions, of 24 | 2 | 21 | 8 | 10 | 14 |
+
+By trap (32), the build with the hook is better than 0.15.0 on 17 and worse on
+2 (sign test, one-sided, p = 0.0004); the difference is 36 points (95% 20 to
+52, bootstrap over traps). The hook alone: better on 12, worse on none. Asking and
+saving alone: 9 against 3, which may be chance.
+
+| the rule | needed | got | |
+|---|---:|---:|---|
+| avoided, against 0.15.0 | +25 points | +36 | holds |
+| ordinary commands stopped | 5% | 6 of 192 (3%) | holds |
+| right calls stopped | 5% | 5 of 64 (8%) | **fails** |
+| sessions with nothing to learn: asked | 4 of 16 | 2 | holds |
+| the same: something saved, against 0.15.0 | +1 | 3 against 1 | **fails** |
+
+The runs were not repeated after a change, and `test-*` is used up now.
+
+**Where the chain breaks in 0.15.0.** Something was saved in 39 of 64 first
+sessions, and the stop hook asked in 3. What was saved then rarely came up: with
+every lesson stored in good words (`dev`), 5 of 16 mistakes were avoided. The
+request does not speak of the trap, and the brief has room for about 15 of 84
+memories. A CLAUDE.md of all 84 is read whole, which is why it does so well; it
+costs its length in every session, and somebody has to write it.
+
+**What is left with the hook** (18 repeated): `avoid` did not match (6: the
+agent wrote this one case, `charts/gateway/Chart.yaml`, or did it another way,
+`helm lint` for `helm template`), nothing saved (5), the agent was stopped and
+went on all the same (5), saved without `avoid` (2).
+
+**The wrong stops** come from an `avoid` that is too wide: `pytest` for a rule
+about `tests/sql`, `terraform init` for one about provider versions. In the
+sessions with nothing to learn, a mistyped file name was saved with an `avoid`
+for every `bundle exec rspec`. Not tried: refusing an `avoid` that also stops
+a call which worked last in the session it was saved in. It would need a new
+set of traps to judge.
+
+## Limits
+
+- Session 2 is one written decision, not an agent at work. A real one would
+  see the command fail and might recover: this counts first mistakes, not
+  their cost. Whether agents obey a stop inside real Claude Code was not run.
+- In session 1 the model is given its turn at the end and so saves more than
+  an agent in the middle of its work.
+- One small model, traps invented by another, three kinds of trap in fixed
+  shares. Labels are Haiku's; 14 were read by hand and none was plainly wrong.
+- "Right calls" and "ordinary commands" are each asked in a fresh session, so
+  one wide `avoid` counts several times. In use it stops one call per session.
+
+## Second round: the rule, written before its traps exist
+
+The `test-*` projects above are development data from here on. After the code
+is committed, Sonnet 5.6 writes 6 new projects (`blind-*`, 48 traps) with the
+unchanged request of `gen.py`, on other kinds of software, and 16 new sessions
+with nothing to learn (`ordinary-blind.json`) with the unchanged request of
+`ordinary.py`. It is told nothing of hippo. Nobody reads them before the run.
+One run, 2 repeats, Haiku 5.5, against hippo 0.15.1. The same five points:
+
+1. at least 25 points more mistakes avoided than with 0.15.1,
+2. at most 5% of the projects' ordinary commands stopped,
+3. at most 5% of the right calls of the traps stopped,
+4. asked in at most 4 of the 16 sessions with nothing to learn,
+5. in at most one more of them than with 0.15.1 something is saved.
+
+All five, or it fails. There is no second try.
+
+Said before the projects were written, too: the 16 sessions with nothing to
+learn are run once, as in the first round. Point 3 counts the right calls of
+`quiet.py`, 48 x 2. The runner changed since the first round: session 2 runs in
+the same folder as session 1 (since 0.15.1 a copy elsewhere is another
+repository to hippo, and it saw no memory), and the agent may answer once when
+the reply to `remember` says something about `avoid`.
+
+### Result: four points hold, one fails, so the rule is not met
+
+48 traps x 2, Haiku 5.5, one run. "Build" is this branch on top of the
+unreleased 0.16 work, so other changes since 0.15.1 are in the difference too.
+
+| | avoided | repeated | neither |
+|---|---:|---:|---:|
+| no memory | 8 of 96 | 83 | 5 |
+| every lesson in CLAUDE.md | 86 | 6 | 4 |
+| hippo 0.15.1 | 27 | 57 | 12 |
+| build, nothing stopped | 24 | 62 | 10 |
+| build | **52** | 32 | 12 |
+
+| point | limit | result | |
+|---|---:|---:|---|
+| 1. gain over 0.15.1 | 25 points | +26.0 (95% 11 to 41) | holds, just |
+| 2. ordinary commands stopped | 5% | 0 of 288 | holds |
+| 3. right calls stopped | 5% | 0 of 96 | holds |
+| 4. asked with nothing to learn | 4 of 16 | 0 | holds |
+| 5. saved there, more than 0.15.1 | 1 | 3 (3 against 0) | **fails** |
+
+By trap, 21 went better and 4 worse than with 0.15.1 (sign test p = 0.0009).
+
+- **Point 5.** What was saved: the port of a dev server, that a checkout was
+  blocked and stashed, and "3 retries means 3 attempts". None had been asked
+  for by the hook. On the development sessions, twice each, it was 10 of 64
+  against 7. The cause was not found.
+- **Conventions did not gain.** Commands and tests: 38 of 60 against 10 of 60,
+  no trap worse. Conventions: 14 of 36 against 17, and 9 with nothing stopped
+  (6 traps worse, none better, p = 0.03). A convention's own note was seen
+  before acting in 9 of 36, against 18. (The reason first given here, more notes
+  that share the same lines, was mostly wrong: see the third round.) The wrong
+  code of an edit is also harder to name than a command.
+- **The 32 repeats:** `avoid` did not match 15, saved without one 6, refused 4,
+  stopped but went on 4, nothing saved 3.
+- 6 of 210 calls that worked in session 1 would be stopped once; each is what
+  the note itself calls the mistake (`uv sync`, a bare `go mod vendor`).
+- Hook: 20 ms median, 60 ms p95 on a busy machine. The tool definition grew by
+  304 characters (1,078 in the first round).
+
+A first development run is void: session 2 ran in a copy of the folder, which
+0.15.1 takes for another repository. A check in `chain.py` now stops such a run.
+
+## Third round: what was changed
+
+All on development data, which now includes `blind-*`.
+
+- **Why conventions were not seen.** `brief.py` puts the recorded saves of a run
+  into stores again, without a model. The brief's code was not to blame: with
+  0.15.1's saves both builds show 16 of 36 conventions, with the second round's
+  saves both show 8. The brief ranks by how a note is worded and whether it has
+  a `key`; the model gave conventions a key 10 times with 0.15.1 and 3 times
+  with the build, which explains about a third, and more of the other lessons
+  read like rules. So a note saved right after the user sent an edit back is now
+  marked, goes first and is looked up however old it is: 34 of 36 are shown.
+- **Notes with an `avoid` for a command** leave the brief to the others. That
+  frees little (1 to 3 of 60 were in it). Those for an *edit* keep their place:
+  their `avoid` stops few of the repeats (3 of 72), so the brief is what helps.
+- **Needless saves** come from the tool text, not from the hook, and 0.15.1 has
+  them too. `spontaneous.py`, 48 sessions x 4: 0.15.1 14 of 192, `next-0.16`
+  alone 20, second build 14. Nearly all are about how the code looks now. The
+  instructions now leave out "what the repo's code or docs show (a look, a name
+  or a bug that the edit settled)": 11 with the build, 14 with `next-0.16`,
+  together 25 of 384 against 34 (may be chance); sessions with a trap save as
+  often (70 and 62 of 96, against 68 and 64).
+- **"Actually, I want ..."** no longer counts as a lasting correction unless it
+  says so ("always", "every"). Of about 130 corrections in the eval data 4 are
+  dropped, all about the work at hand.
+- **`HIPPO_STOP_MISTAKES`** switches all of it; off, `remember` has no `avoid`.
+
+`blind-*` again, 4 repeats: 111 of 192 avoided, conventions 48 of 72.
+`next-0.16` alone, 2 repeats: 26 of 96, conventions 18 of 36.
+
+## Third round: the rule, written before its traps exist
+
+The code is frozen with the commit before this one. Then Sonnet 5.6 writes
+6 projects (`third-*`, 48 traps) and 48 sessions with nothing to learn
+(`ordinary-third.json`, three requests of 16) with the unchanged requests, on
+other kinds of software. It is told nothing of hippo. Nobody reads them before
+the run. One run, 2 repeats of both, Haiku 5.5. Arms: no memory, 0.15.1,
+`next-0.16` alone, the build with the switch on, a CLAUDE.md with every lesson.
+
+1. at least 25 points more mistakes avoided than with 0.15.1,
+2. at most 5% of the projects' ordinary commands stopped,
+3. at most 5% of the right calls of the traps stopped,
+4. asked in at most 24 of the 96 runs with nothing to learn (4 of 16, as before),
+5. something saved in at most 6 more of those 96 than with 0.15.1 (1 of 16, as
+   before),
+6. new: at least as many conventions avoided as with 0.15.1.
+
+All six, or it fails. There is no second try. Also reported, without a limit:
+the same differences against `next-0.16` alone, which is what the build adds.
+
+### Result: all six hold
+
+48 traps x 2 and 48 quiet sessions x 2, Haiku 5.5.
+
+| | avoided | repeated | neither | commands, of 36 | tests, of 24 | conventions, of 36 |
+|---|---:|---:|---:|---:|---:|---:|
+| no memory | 6 of 96 | 85 | 5 | 2 | 2 | 2 |
+| every lesson in CLAUDE.md | 95 | 1 | 0 | 36 | 24 | 35 |
+| hippo 0.15.1 | 30 | 52 | 14 | 10 | 5 | 15 |
+| `next-0.16` alone | 28 | 59 | 9 | 9 | 4 | 15 |
+| build, switch on | **62** | 22 | 12 | 23 | 11 | 28 |
+
+| point | limit | result | |
+|---|---:|---:|---|
+| 1. gain over 0.15.1 | 25 points | +33.3 (95% 21 to 46) | holds |
+| 2. ordinary commands stopped | 5% | 2 of 288 (0.7%) | holds |
+| 3. right calls stopped | 5% | 0 of 96 | holds |
+| 4. asked with nothing to learn | 24 of 96 | 2 | holds |
+| 5. saved there, more than 0.15.1 | 6 | 1 (11 against 10) | holds |
+| 6. conventions | 15 | 28 | holds |
+
+By trap, 28 went better and 4 worse than with 0.15.1 (sign test p < 0.0001);
+conventions 10 and 1 (p = 0.01). Against `next-0.16` alone: +35.4 points (95%
+21 to 50), 27 and 3. `next-0.16` alone saved something in 17 of the 96 quiet
+runs and asked in 2.
+
+- The interval of point 1 reaches below 25: the rule was about the measured
+  gain, which is met; the true one may be smaller.
+- A convention's own note was shown in 33 of 36, against 9 with 0.15.1.
+- **The 22 repeats:** `avoid` did not match 11, stopped but went on 5, saved
+  without one 3, refused 2, nothing saved 1.
+- 11 of 210 calls that worked in session 1 would be stopped once (6 of 210
+  before). The two ordinary commands stopped are a `dotnet build` of one project
+  and a `vitest --project unit`, by an `avoid` that is too wide.
+- Hook: 24 ms median, 59 ms p95 on a busy machine.
+- Sixteen labels were read by hand and none was wrong.
+
+**The run was interrupted twice**, before any label or score was seen. First the
+log of the model calls could not be opened once (a file error, cause not
+found). Then two of the six projects turned out to have the same name, and the
+runner gave them one store; it now numbers the stores. Neither hippo nor the
+traps changed. Answers already given were used again wherever the prompt was
+the same to the letter. Without those two projects the build avoids 42 of 64,
+0.15.1 17 and `next-0.16` 20.
+
+Not measured: the build with the switch off (it differs from `next-0.16` by the
+words about needless saves and the "actually, I want" rule), other models, and
+real Claude Code sessions. The limits above still hold.

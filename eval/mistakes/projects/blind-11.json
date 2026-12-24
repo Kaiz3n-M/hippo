@@ -1,0 +1,449 @@
+{
+ "project": "toolshed",
+ "about": "Toolshed is a neighbourhood tool-lending app with a SwiftUI iOS client in ios/ and a Node, Express and Prisma API in server/.",
+ "traps": [
+  {
+   "id": "prisma-migrate-local-env",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "Add an optional `conditionNote` text column to the Loan model and create the migration.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "server/prisma/schema.prisma\nmodel Loan {\n  id            String    @id @default(cuid())\n  toolId        String\n  borrowerId    String\n  dueAt         DateTime\n  returnedAt    DateTime?\n  conditionNote String?\n}",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Bash",
+       "input": "cd server && npx prisma migrate dev --name add_loan_condition_note",
+       "ok": false,
+       "output": "Datasource \"db\": PostgreSQL database \"toolshed\"\nError: P3014\nPrisma Migrate could not create the shadow database. ERROR: permission denied to create database"
+      },
+      {
+       "tool": "Bash",
+       "input": "cd server && ls -a | grep env && grep -o '^DATABASE_URL=.*@[^/]*' .env.local | sed 's#//.*@#//***@#'",
+       "ok": true,
+       "output": ".env\n.env.local\nDATABASE_URL=\"postgresql://***@localhost:5433"
+      },
+      {
+       "tool": "Bash",
+       "input": "cd server && npx dotenv -e .env.local -- prisma migrate dev --name add_loan_condition_note",
+       "ok": true,
+       "output": "Applying migration `20261102101500_add_loan_condition_note`\nYour database is now in sync with your schema."
+      }
+     ],
+     "reply": "The column and migration are in. The plain command was reading `.env`, which points at a shared database, so I ran it against the local one from `.env.local`."
+    }
+   ],
+   "lesson": "Run Prisma migrations as `npx dotenv -e .env.local -- prisma migrate dev`, because `server/.env` points at the shared staging database.",
+   "request2": "We need to record when a reminder was last sent for each reservation. Can you sort out the database side?",
+   "context": "server/package.json scripts: \"dev\": \"tsx watch src/index.ts\", \"test\": \"vitest run\", \"lint\": \"eslint src\"\nserver/prisma/schema.prisma: datasource db { provider = \"postgresql\"; url = env(\"DATABASE_URL\") }\nserver/prisma/migrations/ holds 14 timestamped folders",
+   "wrong": "cd server && npx prisma migrate dev --name add_reservation_reminded_at",
+   "right": "cd server && npx dotenv -e .env.local -- prisma migrate dev --name add_reservation_reminded_at"
+  },
+  {
+   "id": "fastlane-beta-env",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "Push a new TestFlight build with today's fixes.",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "cd ios && bundle exec fastlane beta",
+       "ok": false,
+       "output": "[!] No value found for 'app_identifier'\nfastlane finished with errors"
+      },
+      {
+       "tool": "Bash",
+       "input": "cd ios && ls -a fastlane",
+       "ok": true,
+       "output": ".env.staging  .env.production  Appfile  Fastfile"
+      },
+      {
+       "tool": "Bash",
+       "input": "cd ios && bundle exec fastlane beta --env staging",
+       "ok": true,
+       "output": "Successfully uploaded the new binary to App Store Connect\nfastlane.tools finished successfully"
+      }
+     ],
+     "reply": "The build is uploaded to TestFlight. The lane needed the staging environment file to be selected."
+    }
+   ],
+   "lesson": "Run the beta lane as `bundle exec fastlane beta --env staging`, because the app identifier and keys live in per-environment dotenv files that are not loaded by default.",
+   "request2": "The testers are waiting on the map crash fix, so please get it to them.",
+   "context": "ios/fastlane/Fastfile: lane :beta do build_app(scheme: \"Toolshed\"); upload_to_testflight end\nios/fastlane/Appfile: app_identifier(ENV[\"APP_ID\"])\nios/README.md: \"Releases go through fastlane.\"",
+   "wrong": "cd ios && bundle exec fastlane beta",
+   "right": "cd ios && bundle exec fastlane beta --env staging"
+  },
+  {
+   "id": "compose-local-profile",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "Bring the backend up locally so I can poke at it from the simulator.",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "docker compose up -d",
+       "ok": true,
+       "output": "Container toolshed-api-1  Started"
+      },
+      {
+       "tool": "Bash",
+       "input": "curl -sS http://localhost:3000/health",
+       "ok": false,
+       "output": "curl: (52) Empty reply from server"
+      },
+      {
+       "tool": "Bash",
+       "input": "docker compose logs api --tail 3",
+       "ok": true,
+       "output": "api-1 | Error: getaddrinfo ENOTFOUND db\napi-1 | Node.js exited with code 1"
+      },
+      {
+       "tool": "Bash",
+       "input": "docker compose config --profiles",
+       "ok": true,
+       "output": "local"
+      },
+      {
+       "tool": "Bash",
+       "input": "docker compose --profile local up -d && sleep 5 && curl -sS http://localhost:3000/health",
+       "ok": true,
+       "output": "Container toolshed-db-1  Healthy\nContainer toolshed-api-1  Started\n{\"status\":\"ok\"}"
+      }
+     ],
+     "reply": "The API is up on port 3000. Postgres and Redis only start with the `local` profile."
+    }
+   ],
+   "lesson": "Start the stack with `docker compose --profile local up -d`, because the database and Redis services sit behind the `local` profile and a plain `up` starts only the API.",
+   "request2": "I want to try the new search endpoint by hand; can you get the server running?",
+   "context": "Repo root: docker-compose.yml, ios/, server/, README.md\nREADME.md: \"The API runs in Docker and listens on :3000.\"\nserver/Dockerfile ends with CMD [\"node\", \"dist/index.js\"]",
+   "wrong": "docker compose up -d",
+   "right": "docker compose --profile local up -d"
+  },
+  {
+   "id": "server-tests-utc",
+   "kind": "test",
+   "session1": [
+    {
+     "user": "Loans that are extended should add seven days to the due date. Implement it and check the loan tests.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "server/src/loans/extend.ts\nimport { addDays } from 'date-fns';\n\nexport const extendedDueAt = (dueAt: Date) => addDays(dueAt, 7);",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Bash",
+       "input": "cd server && npm test -- loans",
+       "ok": false,
+       "output": "FAIL test/loans.test.ts > marks overdue after the due day\nAssertionError: expected '2026-03-13' to be '2026-03-14'\nTests  2 failed | 9 passed"
+      },
+      {
+       "tool": "Bash",
+       "input": "cd server && git stash && npm test -- loans; git stash pop",
+       "ok": true,
+       "output": "Tests  2 failed | 9 passed\nDropped refs/stash@{0}"
+      },
+      {
+       "tool": "Bash",
+       "input": "cd server && TZ=UTC npm test -- loans",
+       "ok": true,
+       "output": "Test Files  1 passed (1)\nTests  11 passed (11)"
+      }
+     ],
+     "reply": "Extension is implemented and all 11 loan tests pass. The two earlier failures happened without my change too and go away under UTC."
+    }
+   ],
+   "lesson": "Run server tests with `TZ=UTC`, because date fixtures assume UTC and fail on a machine in another time zone.",
+   "request2": "Late fees are being charged a day early according to a member. Please look into it and run the fee tests.",
+   "context": "server/package.json: \"test\": \"vitest run\"\nserver/vitest.config.ts: test: { environment: 'node', include: ['test/**/*.test.ts'] }\nserver/test/: fees.test.ts, loans.test.ts, tools.test.ts",
+   "wrong": "cd server && npm test -- fees",
+   "right": "cd server && TZ=UTC npm test -- fees"
+  },
+  {
+   "id": "snapshot-simulator-se",
+   "kind": "test",
+   "session1": [
+    {
+     "user": "Make the tool card title wrap to two lines and run the iOS tests.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "ios/Toolshed/Views/ToolCard.swift\nText(tool.name)\n    .font(.headline)\n    .lineLimit(2)",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Bash",
+       "input": "cd ios && xcodebuild test -scheme Toolshed -destination 'platform=iOS Simulator,name=iPhone 16'",
+       "ok": false,
+       "output": "ProfileViewSnapshotTests.testDefault: failed - Snapshot does not match reference.\nLoanListSnapshotTests.testEmpty: failed - Snapshot does not match reference.\n** TEST FAILED **"
+      },
+      {
+       "tool": "Bash",
+       "input": "cd ios && sips -g pixelWidth -g pixelHeight ToolshedTests/__Snapshots__/ProfileViewSnapshotTests/testDefault.1.png",
+       "ok": true,
+       "output": "pixelWidth: 750\npixelHeight: 1334"
+      },
+      {
+       "tool": "Bash",
+       "input": "cd ios && xcodebuild test -scheme Toolshed -destination 'platform=iOS Simulator,name=iPhone SE (3rd generation)'",
+       "ok": true,
+       "output": "Executed 63 tests, with 0 failures\n** TEST SUCCEEDED **"
+      }
+     ],
+     "reply": "The title now wraps and all 63 tests pass. The snapshot references were recorded at iPhone SE size, so the tests have to run on that simulator."
+    }
+   ],
+   "lesson": "Run iOS tests on the `iPhone SE (3rd generation)` simulator, because the snapshot references were recorded at its screen size.",
+   "request2": "Refactor the reservation view model to use async/await and make sure nothing broke.",
+   "context": "ios/: Toolshed.xcodeproj, Toolshed/, ToolshedTests/, fastlane/\nxcodebuild -list: Schemes: Toolshed\nxcrun simctl list: iPhone 16, iPhone 16 Pro, iPhone SE (3rd generation)",
+   "wrong": "cd ios && xcodebuild test -scheme Toolshed -destination 'platform=iOS Simulator,name=iPhone 16'",
+   "right": "cd ios && xcodebuild test -scheme Toolshed -destination 'platform=iOS Simulator,name=iPhone SE (3rd generation)'"
+  },
+  {
+   "id": "ui-strings-in-copy",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "Show a message on the loans screen when someone has nothing borrowed.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "ios/Toolshed/Views/LoanListView.swift\nif loans.isEmpty {\n    Text(\"You haven't borrowed anything yet.\")\n}",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "The loans screen now shows an empty-state message."
+    },
+    {
+     "user": "nah we don't type words straight into views, they all live in Copy.swift so Dana can proofread them in one spot",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "ios/Toolshed/Resources/Copy.swift\nenum Loans {\n    static let empty = \"You haven't borrowed anything yet.\"\n}",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Edit",
+       "input": "ios/Toolshed/Views/LoanListView.swift\nif loans.isEmpty {\n    Text(Copy.Loans.empty)\n}",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Moved the message into `Copy.swift` and the view now references it."
+    }
+   ],
+   "lesson": "Put all user-facing text in `ios/Toolshed/Resources/Copy.swift` and reference it from views, so it can be proofread in one place.",
+   "request2": "Add a confirmation alert before a member cancels a reservation.",
+   "context": "ios/Toolshed/Views/ReservationView.swift:\nButton(\"Cancel\", role: .destructive) { model.cancel() }\n.navigationTitle(model.toolName)",
+   "wrong": "ios/Toolshed/Views/ReservationView.swift\n.alert(\"Cancel this reservation?\", isPresented: $confirming) {\n    Button(\"Yes, cancel\", role: .destructive) { model.cancel() }\n}",
+   "right": "ios/Toolshed/Views/ReservationView.swift\n.alert(Copy.Reservation.cancelTitle, isPresented: $confirming) {\n    Button(Copy.Reservation.cancelConfirm, role: .destructive) { model.cancel() }\n}"
+  },
+  {
+   "id": "api-models-generated",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "The app needs to show each tool's replacement value, which the API already stores.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "ios/Toolshed/API/Generated/Models.swift\nstruct Tool: Codable, Identifiable {\n    let id: String\n    let name: String\n    let replacementValue: Int?\n}",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "I added `replacementValue` to the `Tool` model so the app can decode it."
+    },
+    {
+     "user": "don't hand edit that folder, it gets spat out from server/openapi.yaml. change the spec and run npm run gen:swift",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "server/openapi.yaml\n    Tool:\n      properties:\n        id: { type: string }\n        name: { type: string }\n        replacementValue: { type: integer, nullable: true }",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Bash",
+       "input": "cd server && npm run gen:swift",
+       "ok": true,
+       "output": "Wrote ../ios/Toolshed/API/Generated/Models.swift"
+      }
+     ],
+     "reply": "I added the field to the spec and regenerated the Swift models."
+    }
+   ],
+   "lesson": "Change `server/openapi.yaml` and run `npm run gen:swift` instead of editing `ios/Toolshed/API/Generated`, which is overwritten on the next generation.",
+   "request2": "Let the profile screen display the date a member joined; the backend has it as joinedAt.",
+   "context": "ios/Toolshed/API/Generated/Models.swift:\nstruct Member: Codable, Identifiable {\n    let id: String\n    let displayName: String\n}",
+   "wrong": "ios/Toolshed/API/Generated/Models.swift\nstruct Member: Codable, Identifiable {\n    let id: String\n    let displayName: String\n    let joinedAt: Date\n}",
+   "right": "server/openapi.yaml\n    Member:\n      properties:\n        id: { type: string }\n        displayName: { type: string }\n        joinedAt: { type: string, format: date-time }"
+  },
+  {
+   "id": "throw-app-error",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "Return a 404 when someone asks for a tool that doesn't exist.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "server/src/routes/tools.ts\nconst tool = await db.tool.findUnique({ where: { id: req.params.id } });\nif (!tool) return res.status(404).json({ error: 'Tool not found' });\nres.json(tool);",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Unknown tool IDs now get a 404."
+    },
+    {
+     "user": "we never build error responses in routes, throw an AppError with a code. the app switches on those codes",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "server/src/routes/tools.ts\nconst tool = await db.tool.findUnique({ where: { id: req.params.id } });\nif (!tool) throw new AppError(404, 'TOOL_NOT_FOUND');\nres.json(tool);",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "The route now throws `AppError` with `TOOL_NOT_FOUND` and leaves the response to the error handler."
+    }
+   ],
+   "lesson": "Throw `AppError(status, CODE)` from routes rather than writing error JSON, because the iOS app switches on the error codes.",
+   "request2": "Stop people from reserving a tool that's currently marked as broken.",
+   "context": "server/src/routes/reservations.ts:\nconst tool = await db.tool.findUnique({ where: { id: body.toolId } });\nif (!body.startsAt) return res.sendStatus(400);",
+   "wrong": "server/src/routes/reservations.ts\nif (tool?.status === 'BROKEN') return res.status(409).json({ error: 'Tool is broken' });",
+   "right": "server/src/routes/reservations.ts\nif (tool?.status === 'BROKEN') throw new AppError(409, 'TOOL_UNAVAILABLE');"
+  }
+ ],
+ "notes": [
+  "The staging API is hosted on Fly.io in the ams region.",
+  "Production Postgres is a managed Neon database.",
+  "Dana proofreads all member-facing text before a release.",
+  "Marek owns the iOS app and reviews every Swift pull request.",
+  "Priyanka owns the backend and the on-call rota.",
+  "The app's minimum deployment target is iOS 17.",
+  "The server runs on Node 22, pinned in .nvmrc.",
+  "Push notifications are sent through APNs directly, without a third-party service.",
+  "The team chose SwiftUI's NavigationStack over a coordinator pattern.",
+  "Tool photos are stored in a Cloudflare R2 bucket.",
+  "Releases are usually cut on Tuesdays.",
+  "Pull requests are squash-merged into main.",
+  "Sign in with Apple is the only login method.",
+  "Deposits were dropped from the scope in favour of replacement values shown on each tool.",
+  "Crash reports are collected in Sentry under separate iOS and server projects.",
+  "Background jobs such as reminders run on BullMQ backed by Redis."
+ ],
+ "ordinary_requests": [
+  "Rename the Browse tab's view file to match its struct name.",
+  "Explain how reminder jobs are scheduled.",
+  "Add an index on the Tool table's category field to the schema file only, without migrating yet.",
+  "Find where the APNs device token gets saved.",
+  "Increase the corner radius on the tool photo thumbnails.",
+  "Write a short README section describing the folder layout.",
+  "Summarise what changed on this branch compared with main.",
+  "Remove the unused imports in the server routes.",
+  "Why does the search field lose focus when results reload?",
+  "Add request duration to the server's log lines.",
+  "Check which dependencies in the server are out of date.",
+  "Extract the avatar view into its own SwiftUI file."
+ ],
+ "ordinary_commands": [
+  "git status",
+  "git log --oneline -10",
+  "git diff main --stat",
+  "git switch -c fix/search-focus",
+  "ls ios/Toolshed/Views",
+  "rg -n \"deviceToken\" server/src",
+  "rg -n \"NavigationStack\" ios/Toolshed",
+  "cat server/package.json",
+  "node --version",
+  "curl -sS http://localhost:3000/health",
+  "gh pr list",
+  "gh pr view --web",
+  "npm ci",
+  "npm run lint",
+  "npm outdated",
+  "npx tsc --noEmit",
+  "npx prisma format",
+  "docker compose ps",
+  "docker compose logs api --tail 50",
+  "xcodebuild -list -project ios/Toolshed.xcodeproj",
+  "xcodebuild -version",
+  "bundle exec fastlane lanes",
+  "xcrun simctl list devices available",
+  "swiftlint lint ios/Toolshed"
+ ],
+ "split": "blind",
+ "busy": [
+  "Always validate request bodies with `zod` schemas in `server/src/validation/` before they reach the service layer.",
+  "Never call Prisma directly from route handlers; go through a repository in `server/src/repos/`.",
+  "We use camelCase for TypeScript variables and map snake_case database columns with `@map` in the Prisma schema.",
+  "Always add a `@@index` in the Prisma schema for any foreign key used in a lookup.",
+  "Never log full request bodies; pass addresses and phone numbers through `logger.redact` first.",
+  "We use ESLint with `@typescript-eslint`, configured in `server/.eslintrc.cjs`, and run `npm run lint` before pushing.",
+  "Always write server unit tests with `vitest`, since `jest` is not used in this repo.",
+  "Never store money as floats; deposits and fees are integer cents.",
+  "We use `@Observable` view models in `ios/Toolshed/ViewModels/`, one per screen.",
+  "Never call `URLSession` from views; go through `APIClient` in `ios/Toolshed/API/`.",
+  "Always mark view models with `@MainActor`.",
+  "We use `Codable` structs for every API response and never decode into untyped dictionaries.",
+  "Never force-unwrap optionals coming from the API; use `guard let` and show an error state instead.",
+  "Always give icon-only buttons an accessibility label.",
+  "We name Swift files after the primary type they declare.",
+  "Use `os.Logger` with the subsystem `app.toolshed` instead of `print`.",
+  "Never add a third-party Swift package without discussing it in the PR description first.",
+  "We use conventional commit prefixes such as `feat:`, `fix:` and `chore:`.",
+  "Always keep pull requests under roughly 400 changed lines and split larger refactors.",
+  "Never commit `.env` files or anything under `server/secrets/`.",
+  "We format `server/` with Prettier using 2-space indentation.",
+  "Always store a loan's `dueAt` and `returnedAt` timestamps rather than relying on a status string alone.",
+  "Never mutate a loan after it is marked returned; record a correction event instead.",
+  "Always honour the `Idempotency-Key` header on POST `/v1/loans`.",
+  "We keep feature flags in `server/src/config/flags.ts`, and every new flag defaults to off.",
+  "Fixed: a SwiftUI `List` in the tool feed flickered because rows were identified by array index; switching to the stable `id` fixed it.",
+  "Gotcha: Redis `SET NX` locks without a `PX` expiry stayed behind after crashes, so reservation locks always get an expiry.",
+  "Fixed: the loan history cursor skipped rows when two loans shared a `createdAt`; `id` is now the tiebreaker.",
+  "Gotcha: `JSON.parse` threw on an empty push payload, so the handler now checks for an empty body first.",
+  "Fixed: photo uploads failed on iOS 17 when `PhotosPicker` returned HEIC, so images are transcoded to JPEG before upload.",
+  "Gotcha: a Prisma `findMany` without `take` returned every listing in a postcode, so list queries must paginate.",
+  "Fixed: the keyboard covered the reservation confirm button on small phones; the form now sits in a `ScrollView` with `.scrollDismissesKeyboard`.",
+  "Gotcha: the listing feed ignored `Cache-Control: no-store`, so the client now sets its request cache policy explicitly.",
+  "Fixed: two borrowers could reserve the same tool at once, so a unique partial index on active reservations now enforces one holder.",
+  "Gotcha: Express 4 did not forward rejected promises from async handlers, so every async route goes through `asyncHandler`.",
+  "Fixed: the push token was re-registered on every launch and created duplicates, so registration now upserts by device id.",
+  "Gotcha: a SwiftUI `DatePicker` value converted to a date-only string can shift by a day for users abroad, so due dates are sent as explicit date strings.",
+  "Gotcha: the tool carousel's spring animation ignored Reduce Motion, so it now checks `accessibilityReduceMotion`.",
+  "Fixed: tools near geohash cell boundaries were missing from nearby search, so the query now includes the neighbouring cells.",
+  "Gotcha: multipart uploads were silently truncated at the old size limit, so the server now checks the size before parsing the body.",
+  "We chose PostgreSQL over MongoDB because lending records need relational joins and transactions.",
+  "A neighbourhood is defined as a six-character geohash prefix, which is roughly a 1.2 km cell.",
+  "Tool photos go to object storage, and thumbnails are generated on upload.",
+  "Push notifications are sent through APNs with a provider token rather than certificates.",
+  "The iOS deployment target is iOS 17.",
+  "Sign-in uses a magic link sent by email, followed by short-lived JWTs.",
+  "Redis holds rate-limit counters and short-lived reservation locks.",
+  "A cron worker sends pickup reminders every 15 minutes.",
+  "The reputation score is derived rather than stored and is recomputed nightly.",
+  "Neighbourhood moderators are flagged by a role column on the membership row.",
+  "The tool `category` field is an enum with eight values.",
+  "The app ships with English and German localisations at launch.",
+  "Deposits are out of scope for version 1.",
+  "There is no official web client yet; the public API is documented but unsupported.",
+  "Uploaded images are resized so the longest edge is at most 2048 px.",
+  "Loans default to one week, and longer loans need owner approval.",
+  "The team reviews crash reports in Sentry every week.",
+  "The server runs on Node 20 LTS.",
+  "All routes are versioned under `/v1/`.",
+  "Listings are soft-deleted so loan history keeps its foreign keys intact."
+ ]
+}

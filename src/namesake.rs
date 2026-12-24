@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 pub const OUR_OTHER_NAME: &str = "hippo-mcp";
 
 /// Our hook events, as they appear in `hippo hook <event>`.
-const EVENTS: [&str; 4] = ["session-start", "prompt", "stop", "pre-compact"];
+const EVENTS: [&str; 5] = ["session-start", "prompt", "stop", "pre-compact", "pre-tool"];
 
 /// Whether a program, as a config names it, is a `hippo` binary by its name.
 fn is_hippo(program: &str) -> bool {

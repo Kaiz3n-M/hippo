@@ -1,0 +1,455 @@
+{
+ "project": "chirpnet",
+ "about": "A PyTorch Lightning repository that trains bird-call classifiers on field recordings, with uv for dependencies, DVC for data stages and Hydra for configs.",
+ "traps": [
+  {
+   "id": "uv-sync-drops-cuda-torch",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "I just pulled main on the training box, can you get the env up to date and check the GPU is visible?",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "uv sync",
+       "ok": true,
+       "output": "Resolved 143 packages in 41ms\n - torch==2.5.1+cu124\n + torch==2.5.1"
+      },
+      {
+       "tool": "Bash",
+       "input": "uv run python -c \"import torch; print(torch.cuda.is_available())\"",
+       "ok": true,
+       "output": "False"
+      },
+      {
+       "tool": "Bash",
+       "input": "uv sync --extra cu124 && uv run python -c \"import torch; print(torch.cuda.is_available())\"",
+       "ok": true,
+       "output": " - torch==2.5.1\n + torch==2.5.1+cu124\nTrue"
+      }
+     ],
+     "reply": "The environment is current and the GPU is visible. The plain sync had swapped in the CPU build of torch, so I re-synced with the cu124 extra."
+    }
+   ],
+   "lesson": "On the training box run `uv sync --extra cu124`, because a bare `uv sync` silently replaces the CUDA build of torch with the CPU one.",
+   "request2": "Someone added audiomentations to pyproject.toml this morning; please install it here on the GPU machine so I can try it.",
+   "context": "pyproject.toml: dependencies = [\"torch==2.5.1\", \"lightning\", \"hydra-core\", \"audiomentations\"]\nREADME.md, Setup: \"Install uv, then `uv sync`.\"\nuv.lock was modified in the last commit.",
+   "wrong": "uv sync",
+   "right": "uv sync --extra cu124"
+  },
+  {
+   "id": "dvc-repro-reruns-featurize",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "Can you regenerate the eval report for the current checkpoint?",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "dvc repro evaluate",
+       "ok": false,
+       "output": "Running stage 'featurize':\n> python -m chirp.data.featurize\nfeaturize:   2%| | 3120/181044 [04:10<3:58:02]\nTerminated"
+      },
+      {
+       "tool": "Bash",
+       "input": "git status --short && dvc checkout data/features.dvc",
+       "ok": true,
+       "output": "M       data/features/"
+      },
+      {
+       "tool": "Bash",
+       "input": "dvc repro --single-item evaluate",
+       "ok": true,
+       "output": "Running stage 'evaluate':\n> python -m chirp.eval.run\nwrote reports/eval.json"
+      }
+     ],
+     "reply": "The report is in reports/eval.json. I stopped an unintended re-featurization, restored data/features and ran only the evaluate stage."
+    }
+   ],
+   "lesson": "Use `dvc repro --single-item <stage>` to run one stage, because a plain repro also reruns featurize, which takes hours and overwrites the shared features.",
+   "request2": "The confusion matrix plot looks stale after my label-name fix, can you rebuild it?",
+   "context": "dvc.yaml stages: featurize -> train -> evaluate -> plots\nplots: cmd: python -m chirp.eval.plots, deps: reports/eval.json, chirp/eval/plots.py\n`git log -1`: \"fix species display names\"",
+   "wrong": "dvc repro plots",
+   "right": "dvc repro --single-item plots"
+  },
+  {
+   "id": "hf-cache-home-quota",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "Run the embedding extraction with the AST backbone on the validation clips.",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "uv run python scripts/extract_embeddings.py --backbone ast --split val",
+       "ok": false,
+       "output": "Downloading model.safetensors:  61%\nOSError: [Errno 122] Disk quota exceeded"
+      },
+      {
+       "tool": "Bash",
+       "input": "grep -rn \"HF_\\|scratch\" slurm/",
+       "ok": true,
+       "output": "slurm/train.sbatch:9:export HF_HOME=/scratch/chirp/hf"
+      },
+      {
+       "tool": "Bash",
+       "input": "HF_HOME=/scratch/chirp/hf uv run python scripts/extract_embeddings.py --backbone ast --split val",
+       "ok": true,
+       "output": "saved 9052 embeddings to outputs/emb/ast_val.npy"
+      }
+     ],
+     "reply": "Embeddings for the validation split are in outputs/emb/ast_val.npy. I pointed the model cache at scratch because the home directory is over quota with it."
+    }
+   ],
+   "lesson": "Set `HF_HOME=/scratch/chirp/hf` for anything that loads pretrained weights from a shell, because the default cache is in the small home quota and only the sbatch scripts set it.",
+   "request2": "I want to see how the BEATs backbone clusters the dawn-chorus recordings, can you produce its vectors for the test set?",
+   "context": "scripts/extract_embeddings.py: args --backbone {ast,beats,effnet} --split {train,val,test}\nREADME.md: \"uv run python scripts/extract_embeddings.py --backbone effnet --split val\"\nbeats weights are loaded with from_pretrained(...)",
+   "wrong": "uv run python scripts/extract_embeddings.py --backbone beats --split test",
+   "right": "HF_HOME=/scratch/chirp/hf uv run python scripts/extract_embeddings.py --backbone beats --split test"
+  },
+  {
+   "id": "data-tests-need-mini-root",
+   "kind": "test",
+   "session1": [
+    {
+     "user": "I changed the clip windowing, make sure the dataset tests still pass.",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "uv run pytest tests/data -q",
+       "ok": false,
+       "output": "E       AssertionError: assert 181044 == 32\n3 failed, 11 passed in 212.40s"
+      },
+      {
+       "tool": "Bash",
+       "input": "grep -n \"environ\" chirp/data/paths.py && ls tests/fixtures",
+       "ok": true,
+       "output": "7: ROOT = Path(os.environ.get(\"CHIRP_DATA_ROOT\", \"/mnt/birds\"))\nmini"
+      },
+      {
+       "tool": "Bash",
+       "input": "CHIRP_DATA_ROOT=tests/fixtures/mini uv run pytest tests/data -q",
+       "ok": true,
+       "output": "14 passed in 3.91s"
+      }
+     ],
+     "reply": "All 14 dataset tests pass with your windowing change. They need to read the mini fixture set, not the real corpus on /mnt."
+    }
+   ],
+   "lesson": "Run tests that touch data with `CHIRP_DATA_ROOT=tests/fixtures/mini`, because otherwise they read the real corpus under /mnt/birds and fail on counts.",
+   "request2": "Please check that my new collate function didn't break anything in the loader.",
+   "context": "chirp/data/collate.py was just edited\ntests/data/: test_dataset.py, test_collate.py, test_sampler.py\npyproject.toml [tool.pytest.ini_options]: testpaths = [\"tests\"]",
+   "wrong": "uv run pytest tests/data/test_collate.py",
+   "right": "CHIRP_DATA_ROOT=tests/fixtures/mini uv run pytest tests/data/test_collate.py"
+  },
+  {
+   "id": "model-tests-use-tiny-cfg",
+   "kind": "test",
+   "session1": [
+    {
+     "user": "Add a test that the EfficientNet classifier outputs one logit per species.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "tests/models/test_effnet.py\nfrom chirp.config import load_config\nfrom chirp.models import build_model\nimport torch\n\ndef test_logit_shape():\n    model = build_model(load_config(\"model/effnet\"))\n    assert model(torch.zeros(2, 1, 128, 312)).shape == (2, 397)",
+       "ok": true,
+       "output": "File created"
+      },
+      {
+       "tool": "Bash",
+       "input": "uv run pytest tests/models/test_effnet.py -q",
+       "ok": false,
+       "output": "E   huggingface_hub.errors.LocalEntryNotFoundError: cannot find the requested files in the local cache\n1 failed in 38.02s"
+      },
+      {
+       "tool": "Edit",
+       "input": "tests/models/test_effnet.py\nimport torch\nfrom chirp.models import build_model\n\ndef test_logit_shape(tiny_cfg):\n    cfg = tiny_cfg(\"effnet\")\n    model = build_model(cfg)\n    assert model(torch.zeros(2, 1, 128, 64)).shape == (2, cfg.num_classes)",
+       "ok": true,
+       "output": "File updated"
+      }
+     ],
+     "reply": "The shape test is in tests/models/test_effnet.py. It uses the tiny_cfg fixture from conftest.py, so it builds a small model without downloading weights."
+    }
+   ],
+   "lesson": "Write model tests with the `tiny_cfg` fixture from tests/conftest.py, because real model configs fetch pretrained weights, which tests cannot do.",
+   "request2": "Can you cover the new attention pooling head on the AST model with a unit test?",
+   "context": "chirp/models/ast.py: class ASTClassifier(..., pooling=\"attn\")\nconfigs/model/ast.yaml: name: ast, pretrained: true, pooling: attn\nchirp/models/__init__.py exports build_model",
+   "wrong": "tests/models/test_ast_pooling.py\nfrom chirp.config import load_config\nfrom chirp.models import build_model\nimport torch\n\ndef test_attn_pool_shape():\n    model = build_model(load_config(\"model/ast\"))\n    assert model(torch.zeros(2, 1, 128, 1024)).shape == (2, 397)",
+   "right": "tests/models/test_ast_pooling.py\nimport torch\nfrom chirp.models import build_model\n\ndef test_attn_pool_shape(tiny_cfg):\n    cfg = tiny_cfg(\"ast\", pooling=\"attn\")\n    model = build_model(cfg)\n    assert model(torch.zeros(2, 1, 128, 64)).shape == (2, cfg.num_classes)"
+  },
+  {
+   "id": "experiment-configs-are-frozen",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "Try a lower learning rate, 1e-4, on the effnet mixup run.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "configs/experiment/2026-11-03_effnet_mixup.yaml\n# @package _global_\ndefaults:\n  - override /model: effnet\noptim:\n  lr: 1.0e-4\naugment:\n  mixup: 0.4",
+       "ok": true,
+       "output": "File updated"
+      }
+     ],
+     "reply": "I set the learning rate to 1e-4 in the effnet mixup config."
+    },
+    {
+     "user": "oh no don't touch the old one, that's the record of what we actually ran. make a new dated file and put the change there",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "git checkout configs/experiment/2026-11-03_effnet_mixup.yaml",
+       "ok": true,
+       "output": "Updated 1 path from the index"
+      },
+      {
+       "tool": "Edit",
+       "input": "configs/experiment/2026-12-02_effnet_mixup_lr1e-4.yaml\n# @package _global_\ndefaults:\n  - 2026-11-03_effnet_mixup\n  - _self_\noptim:\n  lr: 1.0e-4",
+       "ok": true,
+       "output": "File created"
+      }
+     ],
+     "reply": "I restored the original and put the lower learning rate in a new dated config that inherits from it."
+    }
+   ],
+   "lesson": "Never edit an existing file in configs/experiment/; add a new dated one that inherits from it, because the old files are the record of what was run.",
+   "request2": "Bump the batch size to 96 for the AST specaugment setup, we have the memory for it now.",
+   "context": "configs/experiment/2026-11-20_ast_specaug.yaml:\n# @package _global_\ndefaults:\n  - override /model: ast\ndata:\n  batch_size: 64",
+   "wrong": "configs/experiment/2026-11-20_ast_specaug.yaml\n# @package _global_\ndefaults:\n  - override /model: ast\ndata:\n  batch_size: 96",
+   "right": "configs/experiment/2026-12-24_ast_specaug_bs96.yaml\n# @package _global_\ndefaults:\n  - 2026-11-20_ast_specaug\n  - _self_\ndata:\n  batch_size: 96"
+  },
+  {
+   "id": "metrics-go-through-registry",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "Log top-5 accuracy during validation too.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "chirp/train/module.py\n    def validation_step(self, batch, batch_idx):\n        x, y = batch\n        logits = self.model(x)\n        self.log(\"val/loss\", self.loss(logits, y))\n        top5 = (logits.topk(5).indices == y.argmax(1, keepdim=True)).any(1).float().mean()\n        self.log(\"val/top5\", top5)",
+       "ok": true,
+       "output": "File updated"
+      }
+     ],
+     "reply": "Validation now logs val/top5 next to the loss."
+    },
+    {
+     "user": "nah we don't compute metrics inside the module. register it in chirp/eval/metrics.py, then val and the offline eval both get it",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "chirp/eval/metrics.py\n@register_metric(\"top5\")\ndef top5(probs, targets):\n    idx = probs.topk(5).indices\n    return (idx == targets.argmax(1, keepdim=True)).any(1).float().mean()",
+       "ok": true,
+       "output": "File updated"
+      }
+     ],
+     "reply": "I moved top-5 into the metric registry and removed the inline code from the module."
+    }
+   ],
+   "lesson": "Add metrics with `@register_metric` in chirp/eval/metrics.py instead of computing them in the LightningModule, so validation and offline eval report the same ones.",
+   "request2": "I'd like to see macro F1 on the val curves.",
+   "context": "chirp/train/module.py validation_step: logits = self.model(x); self.log(\"val/loss\", loss)\ntorchmetrics is in the dependencies\nW&B panels show val/loss and val/cmap",
+   "wrong": "chirp/train/module.py\n        self.log(\"val/loss\", loss)\n        self.val_f1.update(logits.sigmoid(), y.int())\n        self.log(\"val/f1_macro\", self.val_f1, on_epoch=True)",
+   "right": "chirp/eval/metrics.py\n@register_metric(\"f1_macro\")\ndef f1_macro(probs, targets):\n    return multilabel_f1_score(probs, targets.int(), num_labels=probs.shape[1], average=\"macro\")"
+  },
+  {
+   "id": "bad-clips-go-to-exclusions",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "XC48213 is just wind noise, get it out of training.",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "grep -n XC48213 data/manifests/train.csv",
+       "ok": true,
+       "output": "20117:XC48213,turdus_merula,audio/XC48213.flac,31.2"
+      },
+      {
+       "tool": "Edit",
+       "input": "data/manifests/train.csv\n(line 20117 'XC48213,turdus_merula,audio/XC48213.flac,31.2' deleted)",
+       "ok": true,
+       "output": "File updated"
+      }
+     ],
+     "reply": "I removed XC48213 from the training manifest."
+    },
+    {
+     "user": "put that row back pls. manifests are generated, bad recordings get listed in data/exclusions.yaml with a reason",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "git checkout data/manifests/train.csv",
+       "ok": true,
+       "output": "Updated 1 path from the index"
+      },
+      {
+       "tool": "Edit",
+       "input": "data/exclusions.yaml\n- id: XC48213\n  reason: wind noise only",
+       "ok": true,
+       "output": "File updated"
+      }
+     ],
+     "reply": "The manifest is restored and XC48213 is listed in data/exclusions.yaml as wind noise."
+    }
+   ],
+   "lesson": "Exclude bad recordings by adding id and reason to data/exclusions.yaml, not by editing manifests, which are generated.",
+   "request2": "There's a clip, XC90377, where someone is talking over the whole thing. We shouldn't be learning from it.",
+   "context": "$ grep -n XC90377 data/manifests/train.csv\n41880:XC90377,erithacus_rubecula,audio/XC90377.flac,12.7\nchirp/data/dataset.py reads rows from the manifest CSV",
+   "wrong": "data/manifests/train.csv\n(line 41880 'XC90377,erithacus_rubecula,audio/XC90377.flac,12.7' deleted)",
+   "right": "data/exclusions.yaml\n- id: XC90377\n  reason: human speech over the whole clip"
+  }
+ ],
+ "notes": [
+  "The training box is called heron and has two RTX 4090s.",
+  "Larger sweeps run on the university Slurm cluster in the gpu-long partition.",
+  "Priya owns the data pipeline and reviews any change under chirp/data/.",
+  "Marek is responsible for the ONNX export used on the field recorders.",
+  "The team tracks runs in the Weights & Biases project chirp-lab/chirpnet.",
+  "The primary model-selection metric is class-wise mean average precision on the validation split.",
+  "The project is pinned to Python 3.11.",
+  "The label set currently has 397 species.",
+  "Audio is resampled to 32 kHz before mel spectrograms are computed.",
+  "Training clips are 5 seconds long.",
+  "The team chose focal loss over plain BCE in October because of rare species.",
+  "Field recorders run the EfficientNet model because AST is too slow on them.",
+  "Pull requests are squash-merged into main.",
+  "Ruff handles both linting and formatting.",
+  "The weekly model review is on Thursday afternoons.",
+  "The DVC remote is an S3-compatible bucket hosted by the department."
+ ],
+ "ordinary_requests": [
+  "Explain how the focal loss is implemented here.",
+  "Add a docstring to the mel spectrogram transform.",
+  "Why did val/loss spike around epoch 14 in the last run?",
+  "Rename the `sr` argument to `sample_rate` in the audio loader.",
+  "Summarize what changed in chirp/models since last week.",
+  "Write a short section in the README about the ONNX export.",
+  "Add type hints to the sampler class.",
+  "Find where the random seed gets set.",
+  "Draft a PR description for my current branch.",
+  "Make the plotting script use a colorblind-friendly palette.",
+  "How many parameters does the EfficientNet classifier have compared to AST?",
+  "Clean up the unused imports in scripts/."
+ ],
+ "ordinary_commands": [
+  "uv tree --depth 1",
+  "uv run ruff check chirp tests",
+  "uv run ruff format --check .",
+  "dvc status",
+  "dvc diff HEAD~1",
+  "uv run python -c \"import chirp; print(chirp.__file__)\"",
+  "uv run python scripts/count_params.py --help",
+  "uv run pytest --collect-only -q",
+  "git status",
+  "git log --oneline -10",
+  "git diff main...HEAD --stat",
+  "nvidia-smi",
+  "squeue -u $USER",
+  "sinfo -p gpu-long",
+  "tail -n 50 outputs/latest/train.log",
+  "ls -lt outputs | head",
+  "du -sh outputs",
+  "df -h /scratch",
+  "grep -rn \"seed_everything\" chirp",
+  "wc -l data/manifests/train.csv",
+  "cat reports/eval.json",
+  "find chirp -name \"*.py\" | xargs wc -l",
+  "rg \"num_classes\" configs",
+  "tmux ls"
+ ],
+ "split": "blind",
+ "busy": [
+  "Always run `uv sync --extra cu124` on the training box, never a bare `uv sync`, because the bare command replaces the CUDA torch build with the CPU one.",
+  "We use uv for all dependency management, and new packages are added with `uv add` so that `pyproject.toml` and `uv.lock` stay in sync.",
+  "We use Hydra for all configuration, and every tunable value should live under `configs/` rather than being hardcoded in Python.",
+  "Always run a single DVC stage with `dvc repro --single-item <stage>`, never a plain `dvc repro`, because the plain form reruns featurize.",
+  "Never run `dvc repro` on the full pipeline on the shared box without checking with the team first, since featurize takes hours and overwrites shared features.",
+  "Always set `HF_HOME=/scratch/chirp/hf` in a shell before loading pretrained weights, because the default cache lives in the small home quota.",
+  "Run tests that touch data with `CHIRP_DATA_ROOT=tests/fixtures/mini` set, so they never read the real corpus under `/mnt/birds`.",
+  "Write model tests using the `tiny_cfg` fixture from `tests/conftest.py`, since real model configs fetch pretrained weights that tests cannot download.",
+  "Never edit an existing file in `configs/experiment/`; create a new dated file that inherits from the old one, because the old files record what was run.",
+  "Add new metrics with `@register_metric` in `chirp/eval/metrics.py`, never inside the LightningModule, so validation and offline eval report identical numbers.",
+  "Exclude bad recordings by adding an entry with `id` and `reason` to `data/exclusions.yaml`, never by editing the generated manifests.",
+  "Never hand-edit files under `data/manifests/`, since they are regenerated by the DVC stages.",
+  "We keep all training logic in `LightningModule` subclasses under `chirp/models/`, and data handling lives in `LightningDataModule` classes under `chirp/data/`.",
+  "Always log experiment runs through the configured Lightning logger so that every run has a recorded config hash.",
+  "Use `ruff check` and `ruff format` before committing, and CI rejects anything that fails them.",
+  "Type hints are required on all public functions in `chirp/`, and `mypy` runs in CI against that package only.",
+  "Audio is always resampled to 32 kHz at load time in `chirp/data/audio.py`, and nothing downstream should resample again.",
+  "Keep feature extraction deterministic by seeding with the `seed` config key, and never call the global RNG without it.",
+  "We store checkpoints under the Hydra run directory, not in the repo, so never commit anything from `outputs/`.",
+  "Use `dvc status` before opening a pull request to confirm that no stage is left out of date.",
+  "Never print full file paths of recordings in logs; log the recording id instead, because site coordinates are sensitive.",
+  "Model checkpoints are named by validation mAP, and the best one is symlinked as `best.ckpt` in each run directory.",
+  "Use `pytest -m \"not slow\"` for quick local checks, and reserve the full suite for CI and the training box.",
+  "Pull requests that change a config schema must update `docs/configs.md` in the same change.",
+  "Large binary artifacts such as features and checkpoints go through DVC or `/scratch`, never through git.",
+  "When a new species label is added, we update `data/labels.csv` and bump the `label_set_version` key in the base config.",
+  "Use `loguru` for logging in library code and `print` is only allowed in scripts under `scripts/`.",
+  "Batch size changes must be checked against the 24 GB GPU memory budget noted in `configs/hardware/`.",
+  "The `chirp` CLI wraps training and evaluation, and new entry points should be added there rather than as standalone scripts.",
+  "Field-recording timestamps are always stored in UTC, and local time conversion happens only in the reporting layer.",
+  "Our Lightning callbacks live in `chirp/callbacks/`, and each callback should be independently unit-testable.",
+  "Dataset splits are grouped by recording site so that no site appears in both train and validation.",
+  "Spectrogram parameters are defined once in `configs/features/` and referenced by name, never duplicated inline.",
+  "We use `pre-commit` hooks for formatting and secret scanning, and developers install them with `pre-commit install` after cloning.",
+  "Notebooks in `notebooks/` are exploratory only and must not be imported by any module under `chirp/`.",
+  "Random train-time augmentations such as time shift and gain are configured under `augment:` in the data config, not inside the dataset class.",
+  "Hydra's `hydra.run.dir` is set so outputs go into `outputs/<date>/<run_name>`, and runs should always be given a `run_name` override.",
+  "Mixed precision is enabled with `precision: 16-mixed` in the trainer config, and it should be turned off when debugging NaN losses.",
+  "Always pin the Lightning version range in `pyproject.toml` because callback APIs changed across minor releases.",
+  "The `macro_map` metric is the headline number reported in experiment summaries, so compare runs on it first.",
+  "Use `torch.inference_mode()` rather than `no_grad()` in custom evaluation loops.",
+  "Gradient clipping is set via `gradient_clip_val` in the trainer config, and the default is 1.0.",
+  "Never commit `.env` files; API tokens for the storage bucket belong in the environment.",
+  "Keep `chirp/__init__.py` free of heavy imports so the CLI starts quickly.",
+  "Use `torchaudio` backends only through `chirp/data/audio.py`, so the decoder choice is made in one place.",
+  "Use `sbatch` scripts in `slurm/` for any job longer than ten minutes on the cluster.",
+  "Set `num_workers` from the `SLURM_CPUS_PER_TASK` variable inside the sbatch scripts, not hardcoded.",
+  "Our WAV files are mono 16-bit PCM, and the ingest step rejects stereo inputs with a clear error.",
+  "Clip duration for training windows is 5 seconds, and shorter recordings are padded with reflection rather than zeros.",
+  "The dataloader uses `persistent_workers=True` on the cluster, because worker startup was adding minutes per epoch.",
+  "A `run_name` must be unique per experiment, and the training script refuses to overwrite an existing Hydra output directory.",
+  "Fixed a bug where `CHIRP_DATA_ROOT` was ignored by the manifest builder, so the variable is now read once in `chirp/config.py`.",
+  "Found that `torchmetrics` mAP returned NaN when a class had no positive examples in a validation batch, and we now mask those classes out.",
+  "Discovered that the ingest step silently dropped recordings with sample rates below 16 kHz, so it now logs each drop with its id.",
+  "Fixed a gotcha where the `tiny_cfg` fixture inherited `precision: 16-mixed` and failed on the CPU CI runners, so it now forces 32-bit.",
+  "A DataLoader deadlock appeared with `fork` on macOS, and setting the multiprocessing start method to `spawn` in the entry point resolved it.",
+  "Hydra changed how it resolves `${now:}` interpolation under nested sweeps, so run directories collided until we added the run_name guard.",
+  "Found that `dvc status` reported stages as clean after a manifest edit because the manifest was not declared as a stage dependency, so it is now listed explicitly.",
+  "Discovered that mono files with a stray zero-length chunk crashed the WAV reader, so the reader now skips empty chunks.",
+  "A NaN loss on the cluster traced back to a bad recording with clipped samples above 1.0, which is now excluded via `data/exclusions.yaml`.",
+  "Found that the eval script reported lower mAP than validation because it skipped the sigmoid, so offline eval now applies the same activation as training.",
+  "Fixed a bug where `torch.load` failed on the training box after a torch upgrade, which is solved by loading checkpoints with `weights_only=True` explicitly.",
+  "Found that Hydra sweep jobs wrote to the same `best.ckpt` symlink, so the symlink is now created per run directory only.",
+  "Discovered that `pytest` on a fresh clone failed until `git lfs pull` was run, because fixture audio is stored in LFS.",
+  "Fixed an issue where `uv sync` on macOS pulled a torch wheel without MPS support, so local runs fall back to CPU and this is expected.",
+  "The validation split was leaking one site into train after a manifest regeneration, which was fixed by re-grouping on the `site_id` column.",
+  "Found that the ingest step failed on filenames with spaces, because the path was split on whitespace, which is now quoted.",
+  "The training box's `/mnt/birds` mount occasionally went read-only, so jobs now check writability before starting.",
+  "Discovered that label smoothing applied to the multilabel targets pushed rare species probabilities too high, so it is disabled in the base config.",
+  "Recordings from one logger model had a 2x clock drift, which is corrected in the ingest step using a per-device offset table.",
+  "Found that `CHIRP_DATA_ROOT` pointing at a relative path broke DVC stages run from subdirectories, so the path is now resolved to absolute at startup.",
+  "The metric `per_species_f1` was computed on the wrong axis for a while, and results from before that fix are marked in the experiment log.",
+  "Learned that the `macro_map` value differs by about 0.01 depending on whether silent windows are included, so both variants are reported.",
+  "Found that Hydra overrides containing commas must be quoted in sbatch scripts or the job silently receives the wrong config.",
+  "We chose Hydra over plain argparse in March because experiment configs needed composition and overrides across many variants.",
+  "The project moved from a single labels file to `data/labels.csv` in June so that species metadata could carry scientific names.",
+  "We picked DVC over ad hoc scripts so the featurize output could be shared between the cluster and laptops without rerunning.",
+  "The training box has 2 A100 GPUs, and most experiments use one device with DDP reserved for final sweeps.",
+  "Field recordings come from 14 monitoring sites across two seasons, collected with the same logger model where possible.",
+  "The 32 kHz sample rate was chosen because it covers the upper harmonics of the target species while keeping feature size manageable.",
+  "Experiment summaries are generated by `chirp report` and committed to `reports/` as markdown tables.",
+  "The team decided to keep the EfficientNet-style backbone as the default because it matched the baseline on mAP at lower cost.",
+  "Pretrained weights are cached on `/scratch/chirp/hf` on the training box and fetched once per machine.",
+  "The shared features directory is owned by the data group, and only the featurize stage is allowed to write to it.",
+  "Validation runs every 2000 steps in the base config, which was picked after comparing against the epoch-based schedule.",
+  "A nightly job on the cluster runs the full test suite against the mini fixtures and posts results to the team channel.",
+  "The project's license is MIT, and bundled third-party bird-call datasets keep their original licenses under `data/third_party/`.",
+  "The `scripts/` directory holds one-off tools, and anything used in a regular pipeline is promoted into the `chirp` package.",
+  "Checkpoints from before the label set change are not compatible with the current head and are kept only for reference.",
+  "Weekly sync notes are kept in `docs/meetings/`, and decisions made there are summarized into `docs/decisions.md`."
+ ]
+}
