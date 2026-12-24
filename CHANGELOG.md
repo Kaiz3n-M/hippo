@@ -24,7 +24,10 @@
   hippo stops a command or edit that went wrong before, once per session, and
   says why. In a blind test with scripted sessions 62 of 96 repeated mistakes
   were avoided, against 30 with 0.15.1; every lesson written into `CLAUDE.md`
-  gave 95.
+  gave 95. *Added after the release:* in real Claude Code sessions, with a
+  slightly newer build, it showed no gain (8 of 27 mistakes made again with it,
+  7 of 29 without) and stopped 6 calls that were right. We advise leaving it
+  off.
 - Silent capture no longer keeps "remember: you have…" or "I used the…" as
   preferences. The README says how little it catches on real prompts, and how
   much the agent saves by itself.
