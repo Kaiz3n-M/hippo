@@ -117,9 +117,12 @@ that order the closest memories.
   the project. *"Remember that the staging DB is on port 5433"* is always
   kept. The rules skip questions, hedges, temporary instructions and anything
   vague. On prompts written for the test, 98% of what they kept was right. On
-  real ones they catch little: 27 statements from 16,069 prompts of five
-  developers, 15 of them right by one reader's count. So most of what lasts
-  has to come from the agent. Auto-saved memories are tagged `#auto`.
+  real ones they catch little: from 16,069 prompts of five developers they
+  kept 27 statements, 15 of them right, and from 1,385 of 15 others one, a
+  wrong one. With the question at the end of a turn (below), 15 of the 45
+  lasting instructions in those 1,385 were stored; what the agent saves
+  unasked is not in that count ([details](eval/hear/README.md)). Say
+  *"remember that…"* when it matters. Auto-saved memories are tagged `#auto`.
 - *The agent saves the rest.* hippo's instructions tell it what is worth
   keeping (preferences, corrections, conventions, decisions and why, hard-won
   fixes) and how to phrase it. When a session taught something and nothing
