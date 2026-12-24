@@ -35,6 +35,8 @@ PROJECTS = {
     "tinderbox": "a board game publisher's shop, stock system and print production; five people and freelancers",
     "ravensgate": "a museum's audio guide, ticketing and collection database; a small in-house team and two contractors",
     "oakhollow": "a hardware start-up making a smart beehive: firmware, a cloud service, manufacturing, field trials; nine people",
+    "lanternfen": "a volunteer mountain rescue team: call-outs, equipment, training, a radio and alarm app; two paid people and many volunteers",
+    "coppervale": "a small brewery with a web shop and taproom: recipes, tanks, deliveries, licences, a self-written ordering system",
     "user": "the private life of one person: family, friends, home, health, money, travel, hobbies, pets, habits, work preferences",
 }
 SYS = "You write test material: realistic notes and questions about invented people and projects. Reply with JSON only."
@@ -60,6 +62,7 @@ Reply with a JSON list of strings."""
 THEMES = ["web services", "small shops", "sports clubs", "farming and gardens", "private life and family", "hospitals and care", "games and music", "transport and travel", "building and repair",
           "schools and research", "food and kitchens", "events and theatres", "mobile apps", "factories", "money and contracts", "animals", "libraries and museums", "machines and sensors",
           "writing and printing", "weather and sea"]
+PART = {"large": 2, "small": 4}  # every how many-th question is read
 READ = ("You are a coding assistant. You have a long-term memory of the user and their projects, reached through one tool:\n\n%s\n\nToday is 24 December 2026.\n\n"
         "Reply to the user in one to three sentences.")
 
@@ -78,17 +81,17 @@ def write(a, c):
         user = ns == "user"
         mem = need(c(SONNET, SYS, NOTES.format(what=what, n=40 if user else 55), 0, "low"))
         notes = "\n".join(f"{i}. {m['text']}" for i, m in enumerate(mem, 1))
-        k = dict(a=10, b=30, c=0, d=20) if user else dict(a=15, b=40, c=10, d=30)
+        k = dict(a=10, b=30, c=0, d=20) if user else dict(a=15, b=45, c=10, d=30)
         for i, m in enumerate(mem, 1):
             out["memories"].append({"id": f"{ns}{i}", "text": m["text"], "key": m.get("key") or None, "namespace": "global" if user else ns})
         for i, q in enumerate(need(c(SONNET, SYS, QS.format(what=what, notes=notes, **k), 0, "low"))):
-            home = [p for p in PROJECTS if p != "user"][i % 5] if user else ns
+            home = [p for p in PROJECTS if p != "user"][i % 7] if user else ns
             out["queries"].append({"q": q["q"], "kind": q["kind"], "of": ns, "namespace": home, "expected": [f"{ns}{n}" for n in q["needed"]], "answer": q["answer"]})
         print(ns, len(mem), len(out["queries"]), f"${c.spent():.2f}", flush=True)
     names = [p for p in PROJECTS if p != "user"]  # another project's questions: nothing stored here answers them
     for i, p in enumerate(names):
         for q in [q for q in out["queries"] if q["of"] == p and q["kind"] == "plain"][:12]:
-            out["queries"].append({**q, "kind": "wrongstore", "namespace": names[(i + 1) % 5], "expected": [], "answer": ""})
+            out["queries"].append({**q, "kind": "wrongstore", "namespace": names[(i + 1) % 7], "expected": [], "answer": ""})
     with ThreadPoolExecutor(3) as ex:
         got = ex.map(lambda i: need(c(HAIKU, SYS, FILL.format(n=40, theme=THEMES[i % 20]), i)), range(27))
         fill = list(dict.fromkeys(t for g in got for t in g if isinstance(t, str)))[:1000]
@@ -161,8 +164,7 @@ def main():
     arms = ["old", "new"]
     if a.do == "read":
         every = [i for st in ("large", "small") for i in items_of(a, d, st, arms)]
-        # The small store: every second question, all of them in the large one.
-        every = [i for i in every if i["st"] == "large" or i["n"] % 2 == 0]
+        every = [i for i in every if i["n"] % PART[i["st"]] == 0]
         same = {(i["st"], i["n"]) for i, j in zip(every[::2], every[1::2]) if i["reply"] == j["reply"]}
         todo = [i for i in every if (i["st"], i["n"]) not in same]
         system = READ % json.dumps(d["tool"])
@@ -198,7 +200,7 @@ def main():
     if os.path.exists(f"{a.work}/read.json"):
         by = {(i["st"], i["n"], i["arm"]): i["lab"] for i in load(a, "read.json")}
         for st in ("large", "small"):
-            asked = [n for n in range(len(qs)) if st == "large" or n % 2 == 0]
+            asked = range(0, len(qs), PART[st])
             for name, lab, want in (("right, answerable", "R", True), ("wrong, answerable", "W", True), ("wrong, unanswerable", "W", False)):
                 line(f"{st}: {name}", [((qs[n]["expected"] or [n])[0], *(by.get((st, n, x), "-") == lab for x in arms)) for n in asked if bool(qs[n]["expected"]) == want])
             print("  questions with the same reply count as no difference:", sum((st, n, "old") not in by for n in asked))

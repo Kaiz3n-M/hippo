@@ -382,13 +382,13 @@ pub const CLOSE_CAP: usize = 500;
 /// well ahead of the others (`Close::lead`; it is nearly always the right one)
 /// to the second when the encoders cannot tell them apart. Two thirds of the
 /// right memories that a reply of one length missed in a store of 1,000 were
-/// behind a lead of under 1 (eval/reach).
-pub const SURE_ROOM: usize = 200;
-pub const UNSURE_ROOM: usize = 600;
+/// behind a small lead (eval/reach).
+pub const SURE_ROOM: usize = 220;
+pub const UNSURE_ROOM: usize = 500;
 /// The leads between which the length goes from the one to the other, in the
-/// encoders' cosine (0.8 and 2 times its spread over a large store).
-const UNSURE_LEAD: f32 = 0.0174;
-const SURE_LEAD: f32 = 0.0436;
+/// encoders' cosine (0.7 and 1.8 times its spread over a large store).
+const UNSURE_LEAD: f32 = 0.0153;
+const SURE_LEAD: f32 = 0.0392;
 
 /// How long a reply may be, in tokens, by how sure the encoders are.
 fn room_by(lead: f32) -> usize {
@@ -446,7 +446,6 @@ pub fn reply(
     }
     // Longer when the encoders are not sure, shorter when they are.
     let long = close.lead.filter(|_| k.is_none()).map(|l| room.min(room_by(l)));
-    let cap = long.map_or(CLOSE_CAP, |l| l.max(CLOSE_CAP));
     // What the encoders order holds the matches past the first few too, unless
     // they keep their own order (a timeline, no encoder, a wider search): these
     // give way to what is closer or shares a name with the first
@@ -463,9 +462,9 @@ pub fn reply(
     let used = approx_tokens(&facts);
     let most = match k {
         Some(_) => room.min(CLOSE_CAP - PERSONAL_NOTE),
-        None if none => long.unwrap_or(room.min(CLOSE_BUDGET)),
+        None if none => long.unwrap_or(CLOSE_BUDGET).min(room.min(CLOSE_CAP - PERSONAL_NOTE)),
         None => {
-            let left = (room.min(cap) - PERSONAL_NOTE.min(room)).saturating_sub(used);
+            let left = (room.min(CLOSE_CAP) - PERSONAL_NOTE.min(room)).saturating_sub(used);
             long.unwrap_or(CLOSE_WITH).saturating_sub(used).max(CLOSE_BESIDE).min(left)
         }
     };
@@ -485,7 +484,7 @@ pub fn reply(
         (false, false) => format!("{facts}\n{lines}"),
     };
     if let Some(n) = personal_note(e, nss, &hits, &close)
-        && approx_tokens(&out) + approx_tokens(&n) < room.min(cap)
+        && approx_tokens(&out) + approx_tokens(&n) < room.min(CLOSE_CAP)
     {
         out = format!("{out}\n{n}");
     }

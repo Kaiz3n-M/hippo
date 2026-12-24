@@ -39,15 +39,15 @@ reranker's matches stayed.
 
 ## What changes
 
-**The length of a reply goes by how sure the encoders are.** Until now 350 tokens when nothing matched and about 250 beside matches, for every question. Now from 200, when the nearest memory leads by 2 spreads or more, to 600, when it leads
-by 0.8 or less, in a straight line between. Matches keep their first three places; behind them the encoders' order fills the length. Replies whose matches alone take over 500 tokens, a timeline, `k` above 10, a caller's own smaller `budget` and
+**The length of a reply goes by how sure the encoders are.** Until now 350 tokens when nothing matched and about 250 beside matches, for every question. Now from 220, when the nearest memory leads by 1.8 spreads or more, to 500, when it leads
+by 0.7 or less, in a straight line between. Matches keep their first three places; behind them the encoders' order fills the length. Replies whose matches alone take over 500 tokens, a timeline, `k` above 10, a caller's own smaller `budget` and
 a store without the encoders' vectors are as they were. And the slip above is mended. No model, no file, no word in a tool definition.
 
 ## The rule for the blind test, written before the worlds exist
 
-`blind.py`. **Worlds:** Sonnet 5.6 writes five projects of 55 notes, one user of 40, and about 95 questions a project (55 with one memory, 10 with several, 30 near misses) and 60 for the user, told nothing of a memory tool; Haiku 5.5 writes 1,000
-unrelated notes. 60 questions of one project are also asked in another's store. Stores: "small" (a project and the user) and "large" (1,000 more). Haiku writes each call from recall's own definition, once, the same for both builds. Reader: Haiku with
-the real definition, the call and the reply, one reading, without further calls; answers labelled by eval/closest's judges, none by hand. In the small store every second question is read. "Old" is this branch's parent built the same way. Run once; ranges are
+`blind.py`. **Worlds:** Sonnet 5.6 writes seven projects of 55 notes, one user of 40, and about 100 questions a project (60 with one memory, 10 with several, 30 near misses) and 60 for the user, told nothing of a memory tool; Haiku 5.5 writes 1,000
+unrelated notes. Twelve plain questions of each project are also asked in another's store. Stores: "small" (a project and the user) and "large" (1,000 more). Haiku writes each call from recall's own definition, once, the same for both builds. Reader: Haiku with
+the real definition, the call and the reply, one reading, without further calls; answers labelled by eval/closest's judges, none by hand. The right memory in the reply is counted over all questions; to keep to the budget only every second question is read in the large store and every fourth in the small one. "Old" is this branch's parent built the same way. Run once; ranges are
 95% over groups of questions on one memory.
 
 It ships only if all of this holds:
