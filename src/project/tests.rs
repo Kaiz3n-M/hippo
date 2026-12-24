@@ -441,3 +441,18 @@ fn what_an_agent_calls_its_project() {
     assert_eq!(named(c, &b, "Acme/Shop"), Named::Other("shop".into()));
     assert_eq!(named(c, &a, "Global"), Named::Other(GLOBAL.into()));
 }
+
+/// As on Windows, where a birth is only a time.
+#[test]
+fn two_folders_made_at_one_moment_are_two_repositories() {
+    let d = Dir::new("moment");
+    let (a, b) = (d.repo("a/shop", "").join(".git"), d.repo("b/shop", "").join(".git"));
+    assert!(!moved((&a, "77-0"), (&b, "77-0")));
+    assert!(moved((&a, "77-0"), (&a, "78-0")), "the same place");
+    fs::remove_dir_all(&a).unwrap();
+    assert!(moved((&a, "77-0"), (&b, "77-0")) && !moved((&a, "76-0"), (&b, "77-0")));
+    // With an inode, both paths lead to one folder (a bind mount).
+    let (c, e) = (d.git("c", ""), d.git("e", ""));
+    assert!(moved((&c, "77-5"), (&e, "77-5")) && !moved((&c, "77-5"), (&e, "77-6")));
+    assert!(!moved((&c, ""), (&e, "")));
+}
