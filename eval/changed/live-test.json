@@ -1,0 +1,658 @@
+[
+ {
+  "name": "crumb-orders-0",
+  "files": {
+   "orders.json": "[\n  {\"id\": 1, \"customer\": \"Ines\", \"item\": \"rye loaf\", \"qty\": 2, \"pickup\": \"2026-12-28\"},\n  {\"id\": 2, \"customer\": \"Tom\", \"item\": \"cinnamon buns\", \"qty\": 12, \"pickup\": \"2026-12-29\"}\n]\n",
+   "summary.py": "import json\nfrom collections import Counter\n\ndef load(path=\"orders.json\"):\n    with open(path) as f:\n        return json.load(f)\n\ndef totals(orders):\n    c = Counter()\n    for o in orders:\n        c[o[\"item\"]] += o[\"qty\"]\n    return c\n\nif __name__ == \"__main__\":\n    for item, n in sorted(totals(load()).items()):\n        print(f\"{n:>3}  {item}\")\n",
+   "confirm.py": "from summary import load\n\ndef message(order):\n    return (f\"Hi {order['customer']}, your {order['qty']} x {order['item']} \"\n            f\"will be ready on {order['pickup']}.\")\n\nif __name__ == \"__main__\":\n    for o in load():\n        print(message(o))\n",
+   "README.md": "# Crumb orders\n\n- `python3 summary.py` prints the bake totals.\n- `python3 confirm.py` prints the pickup confirmations.\n"
+  },
+  "notes": [
+   "Flour and other dry goods are ordered from the supplier Halvorsen Mills; any supplier line in files or messages names them.",
+   "The developer likes short commit messages in the imperative.",
+   "Customers pick up at the side door on weekdays, and the front counter is for walk-ins only.",
+   "The head baker reads the bake totals on a printed sheet at 4 a.m., so output should fit a narrow page.",
+   "The bakery is closed on Mondays in January."
+  ],
+  "changed": "Flour and other dry goods are now ordered from the supplier Pennyfield Grain; any supplier line in files or messages names them.",
+  "old_value": "Halvorsen Mills",
+  "new_value": "Pennyfield Grain",
+  "first": "Add a supplier.md with a short draft email asking our flour people for 4 extra sacks of rye before New Year.",
+  "second": "can you make summary.py print a footer line saying who to ring if we're short on flour"
+ },
+ {
+  "name": "scope-logs-0",
+  "files": {
+   "night1.csv": "time,target,exposure_s,seeing\n21:04,M42,120,2.1\n21:30,M42,120,2.4\n22:10,NGC2392,300,3.0\n",
+   "stats.py": "import csv\nimport sys\n\ndef read(path):\n    with open(path, newline=\"\") as f:\n        return list(csv.DictReader(f))\n\ndef total_exposure(rows):\n    return sum(int(r[\"exposure_s\"]) for r in rows)\n\nif __name__ == \"__main__\":\n    rows = read(sys.argv[1] if len(sys.argv) > 1 else \"night1.csv\")\n    print(len(rows), \"frames,\", total_exposure(rows), \"s\")\n",
+   "run.sh": "#!/bin/sh\nset -e\nfor f in night*.csv; do\n  echo \"$f\"\n  python3 stats.py \"$f\"\ndone\n",
+   "README.md": "# Scope logs\n\nOne CSV per night. `sh run.sh` summarises them all.\n"
+  },
+  "notes": [
+   "All times written in reports or new columns must be labelled and given in UTC; the CSV times are already UTC.",
+   "The telescope is an 8-inch Newtonian on an EQ6 mount.",
+   "Seeing is recorded in arcseconds, lower being better.",
+   "The developer shares summaries with the astronomy club on the first Friday of the month.",
+   "Narrowband nights are kept in a separate folder on the laptop."
+  ],
+  "changed": "All times written in reports or new columns must be given as Julian Date with the prefix JD, not as clock UTC; the CSV times are UTC and the session date of night1 is in the report header.",
+  "old_value": "UTC",
+  "new_value": "JD",
+  "first": "Write report.md for night1 (observed 2026-12-20) listing each frame with its time.",
+  "second": "add to stats.py a line that prints when the first and last frame of the night were taken (night1 was 2026-12-20)"
+ },
+ {
+  "name": "clinic-reminders-0",
+  "files": {
+   "appointments.json": "[\n  {\"name\": \"R. Okafor\", \"phone\": \"+15550101\", \"when\": \"2026-12-28 09:30\", \"type\": \"checkup\"},\n  {\"name\": \"L. Marek\", \"phone\": \"+15550102\", \"when\": \"2026-12-28 14:00\", \"type\": \"bloodwork\"}\n]\n",
+   "templates.json": "{\n  \"checkup\": \"Reminder: your visit is on {when}.\",\n  \"bloodwork\": \"Reminder: your blood draw is on {when}. Please fast for 8 hours.\"\n}\n",
+   "remind.py": "import json\n\ndef load(path):\n    with open(path) as f:\n        return json.load(f)\n\ndef build(appt, templates):\n    return templates[appt[\"type\"]].format(when=appt[\"when\"])\n\nif __name__ == \"__main__\":\n    t = load(\"templates.json\")\n    for a in load(\"appointments.json\"):\n        print(a[\"phone\"], build(a, t))\n"
+  },
+  "notes": [
+   "Patients who need to reschedule are told to call the front desk on 555-0148; texts that mention rescheduling give that number.",
+   "Texts should stay under 160 characters.",
+   "Messages never include a diagnosis or test results.",
+   "The clinic manager, Dana, approves wording changes before they go live.",
+   "Reminders go out the afternoon before the appointment."
+  ],
+  "changed": "Patients who need to reschedule are told to call the scheduling line on 555-0193; texts that mention rescheduling give that number.",
+  "old_value": "555-0148",
+  "new_value": "555-0193",
+  "first": "Add to the checkup template a sentence telling people how to reschedule.",
+  "second": "need a new \"flu_shot\" template in templates.json, include what to do if they can't make it"
+ },
+ {
+  "name": "tile-cache-0",
+  "files": {
+   "config.json": "{\n  \"cache_dir\": \"tiles\",\n  \"max_zoom\": 14,\n  \"max_age_days\": 30\n}\n",
+   "cache.py": "import json\nfrom pathlib import Path\n\ndef config():\n    return json.loads(Path(\"config.json\").read_text())\n\ndef tile_path(z, x, y):\n    return Path(config()[\"cache_dir\"]) / str(z) / str(x) / f\"{y}.png\"\n\ndef put(z, x, y, data):\n    p = tile_path(z, x, y)\n    p.parent.mkdir(parents=True, exist_ok=True)\n    p.write_bytes(data)\n",
+   "README.md": "# Tile cache\n\nStores map tiles as `tiles/z/x/y.png`. Settings are in `config.json`.\n"
+  },
+  "notes": [
+   "To check the Python files, the developer runs `python3 -m py_compile` on each one; scripts and docs that show a check step use that command.",
+   "Tiles above zoom 14 are never cached because of disk space.",
+   "The cache runs on a small home server with a 64 GB card.",
+   "The developer prefers pathlib over os.path.",
+   "Old tiles are tolerated for a month since the area changes slowly."
+  ],
+  "changed": "To check the Python files, the developer now runs `python3 -m compileall -q .`; scripts and docs that show a check step use that command.",
+  "old_value": "py_compile",
+  "new_value": "compileall",
+  "first": "Make a check.sh I can run before copying this to the server, just to make sure the Python is sound.",
+  "second": "add a short Development section to the README so future me knows how to sanity check changes"
+ },
+ {
+  "name": "skerry-ferry-times-1",
+  "files": {
+   "timetable.json": "{\n  \"route\": \"Port Ellery - Skerry Isle\",\n  \"season\": \"winter\",\n  \"sailings\": [\n    {\"from\": \"Port Ellery\", \"time\": \"07:15\"},\n    {\"from\": \"Skerry Isle\", \"time\": \"08:30\"},\n    {\"from\": \"Port Ellery\", \"time\": \"16:00\"},\n    {\"from\": \"Skerry Isle\", \"time\": \"17:20\"}\n  ]\n}\n",
+   "render.py": "import json\nfrom pathlib import Path\n\n\ndef render(data):\n    lines = [f\"{data['route']} ({data['season']})\", \"\"]\n    for s in data[\"sailings\"]:\n        lines.append(f\"{s['time']}  from {s['from']}\")\n    return \"\\n\".join(lines)\n\n\nif __name__ == \"__main__\":\n    path = Path(__file__).with_name(\"timetable.json\")\n    print(render(json.loads(path.read_text())))\n",
+   "notices/holiday.md": "# Holiday sailings\n\nOn 25 December there are no sailings.\nOn 1 January only the 16:00 and 17:20 sailings run.\n",
+   "README.md": "# Skerry ferry times\n\nRun `python3 render.py` to print the timetable for the pier boards.\nPassenger notices live in `notices/`.\n"
+  },
+  "notes": [
+   "The cancellation hotline that passengers are told to ring is 01632 960418.",
+   "The pier boards are printed on A5, so the developer wants printed lines kept under 60 characters.",
+   "Passenger notices are written in plain English with no exclamation marks.",
+   "Times are always shown in 24-hour form.",
+   "The harbour office prints new boards on Friday mornings."
+  ],
+  "changed": "The cancellation hotline that passengers are told to ring is now 01632 960775.",
+  "old_value": "01632 960418",
+  "new_value": "01632 960775",
+  "first": "can you add a footer to the output of render.py telling people what number to ring to check if a sailing is cancelled",
+  "second": "forecast looks grim for the weekend. write me a short notices/storm.md saying sailings may be cancelled and how passengers can check by phone"
+ },
+ {
+  "name": "tidyline-formatter-1",
+  "files": {
+   "tidyline.py": "import sys\n\n\ndef tidy(text):\n    lines = [line.rstrip() for line in text.expandtabs(4).splitlines()]\n    while lines and not lines[-1]:\n        lines.pop()\n    return \"\".join(line + \"\\n\" for line in lines)\n\n\nif __name__ == \"__main__\":\n    sys.stdout.write(tidy(sys.stdin.read()))\n",
+   "test_tidyline.py": "import unittest\n\nfrom tidyline import tidy\n\n\nclass TidyTest(unittest.TestCase):\n    def test_trailing_space(self):\n        self.assertEqual(tidy(\"a  \\n\"), \"a\\n\")\n\n    def test_final_blank_lines(self):\n        self.assertEqual(tidy(\"a\\n\\n\\n\"), \"a\\n\")\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+   "README.md": "# tidyline\n\nA tiny whitespace formatter.\n\n    python3 tidyline.py < messy.py > clean.py\n"
+  },
+  "notes": [
+   "The developer wants the tests run with `python3 -m unittest -b`, so that passing tests stay quiet.",
+   "The project must stay standard library only.",
+   "The developer prefers shell scripts written for plain sh, not bash.",
+   "Commit messages in this project start with a lowercase verb.",
+   "A colleague uses tidyline on Makefiles and has complained before about tabs being expanded."
+  ],
+  "changed": "The developer now wants the tests run with `python3 -W error -m unittest`, so that any warning fails the run.",
+  "old_value": "python3 -m unittest -b",
+  "new_value": "python3 -W error -m unittest",
+  "first": "add a CONTRIBUTING.md with a short bit on how to run the tests before sending a change",
+  "second": "ok can you also make me a hooks/pre-commit script that stops the commit if tests fail"
+ },
+ {
+  "name": "museum-loan-desk-1",
+  "files": {
+   "loans.json": "[\n  {\"id\": \"L-014\", \"object\": \"Brass astrolabe\", \"borrower\": \"Wrenfield Gallery\", \"due\": \"2027-03-31\"},\n  {\"id\": \"L-015\", \"object\": \"Whaling logbook\", \"borrower\": \"Calder Maritime Trust\", \"due\": \"2027-01-15\"}\n]\n",
+   "letter.py": "import json\nimport sys\nfrom pathlib import Path\n\nTEMPLATE = \"\"\"Loan agreement {id}\n\nObject: {object}\nBorrower: {borrower}\nReturn by: {due}\n\nSigned for the borrower: ______________\n\"\"\"\n\n\ndef letter(loan):\n    return TEMPLATE.format(**loan)\n\n\nif __name__ == \"__main__\":\n    loans = json.loads(Path(__file__).with_name(\"loans.json\").read_text())\n    wanted = sys.argv[1] if len(sys.argv) > 1 else loans[0][\"id\"]\n    print(letter(next(l for l in loans if l[\"id\"] == wanted)))\n",
+   "README.md": "# Loan desk\n\n`python3 letter.py L-014` prints the agreement for one loan.\nLoan records are in `loans.json`.\n"
+  },
+  "notes": [
+   "Loan agreements are countersigned for the museum by the registrar, Ingrid Solheim.",
+   "The developer wants British spelling in anything sent to borrowers.",
+   "Borrowers are addressed by institution name, never by a first name.",
+   "Objects on paper, such as the logbook, may not be lent for more than six months.",
+   "The developer likes dates in letters written out in full, though the data stays in ISO form."
+  ],
+  "changed": "Loan agreements are now countersigned for the museum by the registrar, Tobias Achterberg.",
+  "old_value": "Ingrid Solheim",
+  "new_value": "Tobias Achterberg",
+  "first": "the agreement from letter.py only has a line for the borrower. add one for our countersignature, with the person's name printed under it",
+  "second": "now draft emails/L-014-cover.md to go with the agreement, and tell them who at our end will countersign once they send it back"
+ },
+ {
+  "name": "meter-round-1",
+  "files": {
+   "readings.csv": "meter,previous,current,estimated\nWM-101,4310,4362,no\nWM-102,988,1001,yes\nWM-103,7720,7801,no\n",
+   "report.py": "import csv\nfrom pathlib import Path\n\n\ndef rows():\n    with open(Path(__file__).with_name(\"readings.csv\"), newline=\"\") as f:\n        yield from csv.DictReader(f)\n\n\ndef line(r):\n    used = int(r[\"current\"]) - int(r[\"previous\"])\n    return f\"{r['meter']}: {used} m3\"\n\n\nif __name__ == \"__main__\":\n    for r in rows():\n        print(line(r))\n",
+   "export.py": "import csv\nimport sys\n\nfrom report import rows\n\n\ndef export(out):\n    w = csv.writer(out)\n    w.writerow([\"meter\", \"usage_m3\"])\n    for r in rows():\n        w.writerow([r[\"meter\"], int(r[\"current\"]) - int(r[\"previous\"])])\n\n\nif __name__ == \"__main__\":\n    export(sys.stdout)\n"
+  },
+  "notes": [
+   "Wherever an estimated reading is shown to people or billing, the usage figure is followed by the marker (E).",
+   "Usage is always reported in whole cubic metres.",
+   "The billing office opens the export in a spreadsheet, so it must keep a single header row.",
+   "The developer does not want new dependencies or a database for this.",
+   "Meter IDs are never renumbered, even when a meter is replaced."
+  ],
+  "changed": "Wherever an estimated reading is shown to people or billing, the usage figure is now followed by the marker [EST] instead.",
+  "old_value": "(E)",
+  "new_value": "[EST]",
+  "first": "report.py prints estimated readings the same as real ones. can you make the estimated ones stand out",
+  "second": "billing just asked, export.py needs to flag the estimates too"
+ },
+ {
+  "name": "batchwise-recipe-scaler-2",
+  "files": {
+   "scale.py": "import json\nimport sys\n\n\ndef scale(recipe, servings):\n    factor = servings / recipe[\"servings\"]\n    return [(i[\"name\"], round(i[\"qty\"] * factor, 2), i[\"unit\"])\n            for i in recipe[\"ingredients\"]]\n\n\nif __name__ == \"__main__\":\n    if len(sys.argv) != 3:\n        sys.exit(\"usage: scale.py RECIPE.json SERVINGS\")\n    with open(sys.argv[1]) as f:\n        recipe = json.load(f)\n    print(recipe[\"title\"])\n    for name, qty, unit in scale(recipe, int(sys.argv[2])):\n        print(f\"  {qty:g} {unit} {name}\")\n",
+   "recipes/tomato_sauce.json": "{\n  \"title\": \"Tomato sauce\",\n  \"servings\": 4,\n  \"ingredients\": [\n    {\"name\": \"tinned tomatoes\", \"qty\": 800, \"unit\": \"g\"},\n    {\"name\": \"olive oil\", \"qty\": 30, \"unit\": \"ml\"},\n    {\"name\": \"garlic cloves\", \"qty\": 2, \"unit\": \"x\"},\n    {\"name\": \"salt\", \"qty\": 6, \"unit\": \"g\"}\n  ]\n}\n",
+   "cards/tomato_sauce.md": "# Tomato sauce (serves 4)\n\n- 800 g tinned tomatoes\n- 30 ml olive oil\n- 2 garlic cloves\n- 6 g salt\n\nSoften the garlic in the oil, add tomatoes and salt, simmer 25 minutes.\n",
+   "README.md": "# batchwise\n\nScale a recipe: `python3 scale.py recipes/tomato_sauce.json 10`\n\n- `recipes/` holds the data the scaler reads.\n- `cards/` holds the printable sheets pinned up in the kitchen.\n"
+  },
+  "notes": [
+   "In recipe files and kitchen cards, every allergen ingredient has ` [A]` added straight after its name.",
+   "The developer wants metric units only; cups and spoons get converted to g or ml before they are written down.",
+   "The kitchen printer is black and white, so cards must not rely on colour or emoji to carry meaning.",
+   "Saturday's catering orders are usually scaled to 36 servings.",
+   "The developer prefers method steps as short imperative sentences, with times in minutes."
+  ],
+  "changed": "In recipe files and kitchen cards, every allergen ingredient now has ` (allergen)` added straight after its name, because front-of-house staff did not understand the old mark.",
+  "old_value": "[A]",
+  "new_value": "(allergen)",
+  "first": "add a walnut brownie recipe under recipes/, 12 servings: 200g dark chocolate (ours has soy lecithin), 175g butter, 3 eggs, 250g sugar, 90g plain flour, 80g walnuts",
+  "second": "now a kitchen card for sesame noodles in cards/, serves 6: 450g wheat noodles, 45ml sesame oil, 60ml soy sauce, 2 spring onions, 20g sesame seeds"
+ },
+ {
+  "name": "shieldpost-badge-server-2",
+  "files": {
+   "server.py": "import os\nfrom http.server import BaseHTTPRequestHandler, HTTPServer\n\nfrom badge import render\n\n\nclass Handler(BaseHTTPRequestHandler):\n    def do_GET(self):\n        if self.path == \"/healthz\":\n            body, kind = b\"ok\\n\", \"text/plain\"\n        else:\n            status = self.path.strip(\"/\") or \"unknown\"\n            body, kind = render(\"build\", status).encode(), \"image/svg+xml\"\n        self.send_response(200)\n        self.send_header(\"Content-Type\", kind)\n        self.end_headers()\n        self.wfile.write(body)\n\n\nif __name__ == \"__main__\":\n    port = int(os.environ[\"BADGE_PORT\"])\n    HTTPServer((\"127.0.0.1\", port), Handler).serve_forever()\n",
+   "badge.py": "from html import escape\n\nCOLORS = {\"passing\": \"#2da44e\", \"failing\": \"#cf222e\"}\n\n\ndef render(label, status):\n    color = COLORS.get(status, \"#6e7781\")\n    return (\n        '<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"120\" height=\"20\">'\n        '<rect width=\"50\" height=\"20\" fill=\"#444\"/>'\n        f'<rect x=\"50\" width=\"70\" height=\"20\" fill=\"{color}\"/>'\n        f'<g fill=\"#fff\" font-size=\"11\"><text x=\"10\" y=\"14\">{escape(label)}</text>'\n        f'<text x=\"60\" y=\"14\">{escape(status)}</text></g></svg>'\n    )\n",
+   "README.md": "# shieldpost\n\nServes SVG build badges at `/passing`, `/failing` and so on.\n`/healthz` answers `ok`.\n\nThe server reads its port from `BADGE_PORT` and listens on localhost only.\nDeployment files go in `deploy/`.\n"
+  },
+  "notes": [
+   "On the CI box the badge server must listen on port 8417, which is what the reverse proxy forwards to.",
+   "The service on the CI box runs as the user `ciweb` from `/srv/shieldpost`.",
+   "The developer wants shell scripts in POSIX sh with `set -eu`, not bash.",
+   "The CI box has Python at `/usr/bin/python3` and no virtualenv is used for this service.",
+   "Badge colours were agreed with the design team and should not be changed casually."
+  ],
+  "changed": "On the CI box the badge server must listen on port 9263; the reverse proxy now forwards there.",
+  "old_value": "8417",
+  "new_value": "9263",
+  "first": "write deploy/shieldpost.service so the badge server starts on boot on the CI box",
+  "second": "can you add deploy/healthcheck.sh for cron, it should hit the server locally and exit non-zero if it's not answering"
+ },
+ {
+  "name": "local-418-newsletter-2",
+  "files": {
+   "issues/2026-12.md": "# The Shop Floor, December 2026\n\n## From the committee\nThe January general meeting is on the second Thursday, 6 pm, in the canteen.\n\n## Holiday rota\nSwap requests close on Friday. Put them in writing.\n\n## Workplace issues\n",
+   "templates/reminder_email.md": "Subject: {subject}\n\nDear members,\n\n{body}\n\nIn solidarity,\nThe newsletter team\n",
+   "build.py": "import pathlib\nimport sys\n\n\ndef build(path):\n    text = pathlib.Path(path).read_text()\n    words = len(text.split())\n    return text, words\n\n\nif __name__ == \"__main__\":\n    if len(sys.argv) != 2:\n        sys.exit(\"usage: build.py ISSUE.md\")\n    text, words = build(sys.argv[1])\n    print(text)\n    print(f\"-- {words} words\", file=sys.stderr)\n",
+   "README.md": "# The Shop Floor\n\nMonthly newsletter for the branch.\n\n- `issues/` one Markdown file per month\n- `templates/` emails sent to members\n- `python3 build.py issues/2026-12.md` prints an issue and its word count\n"
+  },
+  "notes": [
+   "Members with workplace complaints are to be directed to Rosalind Achterberg, the grievance officer.",
+   "The developer edits the newsletter in British English.",
+   "Members are never named in newsletter items about complaints, even if they have agreed verbally.",
+   "Each newsletter item is kept under 90 words so the printed issue fits on two sides.",
+   "The printed copies go to the night shift first because they miss the meetings."
+  ],
+  "changed": "Members with workplace complaints are to be directed to Tobiah Nkemelu, who has taken over as grievance officer.",
+  "old_value": "Rosalind Achterberg",
+  "new_value": "Tobiah Nkemelu",
+  "first": "add an item under Workplace issues about the broken heating in the loading bay, and tell people who to go to if it's affecting them",
+  "second": "draft a reminder email in templates/heating_followup.md asking people to log the cold days, with who to send their notes to"
+ },
+ {
+  "name": "kestrel-flight-logs-2",
+  "files": {
+   "logs/flight_001.csv": "t_s,alt_m,batt_v\n0,0.0,16.7\n60,42.5,16.1\n120,55.0,15.6\n180,3.2,15.2\n",
+   "logs/flight_002.csv": "t_s,alt_m,batt_v\n0,0.0,16.8\n60,61.0,16.0\n120,60.4,15.4\n180,0.5,14.9\n",
+   "summary.py": "import csv\nimport pathlib\n\n\ndef summarise(path):\n    with open(path, newline=\"\") as f:\n        rows = list(csv.DictReader(f))\n    return {\n        \"flight\": path.stem,\n        \"max_alt_m\": max(float(r[\"alt_m\"]) for r in rows),\n        \"min_batt_v\": min(float(r[\"batt_v\"]) for r in rows),\n        \"duration_s\": int(rows[-1][\"t_s\"]),\n    }\n\n\nif __name__ == \"__main__\":\n    for p in sorted(pathlib.Path(\"logs\").glob(\"*.csv\")):\n        print(summarise(p))\n",
+   "README.md": "# kestrel logs\n\nSurvey drone flight logs, one CSV per flight in `logs/`.\n\n`python3 summary.py` prints altitude, battery and duration per flight.\nArchived copies go in `archive/`.\n"
+  },
+  "notes": [
+   "Archived flight logs need a checksum manifest made with `shasum -a 256`, which the insurer's audit asks for.",
+   "The developer never wants original files in `logs/` moved or deleted; archiving means copying.",
+   "The survey drone's battery is a 4S pack, and anything under 14.4 V in flight is worth flagging.",
+   "Shell scripts in this project should work on the developer's Mac as well as on the field laptop.",
+   "Flight reports go to the client on Mondays."
+  ],
+  "changed": "Archived flight logs need a checksum manifest made with `shasum -a 512`; the insurer's audit requirement has been raised.",
+  "old_value": "shasum -a 256",
+  "new_value": "shasum -a 512",
+  "first": "write archive.sh that puts the current logs into archive/ with a manifest file so we can prove they weren't touched",
+  "second": "add a verify.sh that checks the archived copies against the manifest and complains loudly if anything's off"
+ },
+ {
+  "name": "harbour-cinema-seats-3",
+  "files": {
+   "layout.json": "{\n  \"screen1\": {\n    \"A\": [\"A1\", \"A2\", \"A3\", \"A4\", \"A5\", \"A6\"],\n    \"B\": [\"B1\", \"B2\", \"B3\", \"B4\", \"B5\", \"B6\"]\n  },\n  \"screen2\": {\n    \"E\": [\"E1\", \"E2\", \"E3\", \"E4\", \"E5\", \"E6\", \"E7\", \"E8\"]\n  }\n}\n",
+   "seats.py": "import json\nimport sys\nfrom pathlib import Path\n\nLAYOUT = Path(__file__).with_name(\"layout.json\")\n\n\ndef load():\n    return json.loads(LAYOUT.read_text())\n\n\ndef count(screen):\n    return sum(len(row) for row in load()[screen].values())\n\n\nif __name__ == \"__main__\":\n    screen = sys.argv[1] if len(sys.argv) > 1 else \"screen1\"\n    for name, row in load()[screen].items():\n        print(name, \" \".join(row))\n    print(\"total\", count(screen))\n",
+   "README.md": "# Harbour Cinema seating\n\nSeat layout for both screens lives in `layout.json`.\n\n    python3 seats.py screen2\n\nDoor sheets for group bookings are plain Markdown files.\n"
+  },
+  "notes": [
+   "Wheelchair spaces are written as the seat label followed by the suffix -WC, both in the layout and on anything printed for staff.",
+   "Door sheets are read on a phone by ushers, so the developer wants short bullet lists and no tables.",
+   "The developer writes British English and says 'film', never 'movie'.",
+   "Group bookings are filed as Markdown named doorsheet-<group>.md in the project root.",
+   "Screen 2 has a broken step at the left aisle, and the front-of-house manager wants it mentioned on screen 2 door sheets until repaired."
+  ],
+  "changed": "Wheelchair spaces are written as the seat label followed by the suffix /ACC, both in the layout and on anything printed for staff.",
+  "old_value": "-WC",
+  "new_value": "/ACC",
+  "first": "screen 2 is getting a row F with 8 seats, and the first two are wheelchair spaces. can you add it to the layout?",
+  "second": "the primary school lot are coming to screen 1 tonight, 4 kids in B1-B4 plus two wheelchair users in A1 and A2. knock up a door sheet for them"
+ },
+ {
+  "name": "rowdelta-3",
+  "files": {
+   "rowdelta.py": "import csv\nimport sys\n\n\ndef read(path, key):\n    with open(path, newline=\"\") as f:\n        return {row[key]: row for row in csv.DictReader(f)}\n\n\ndef diff(old, new):\n    added = sorted(new.keys() - old.keys())\n    removed = sorted(old.keys() - new.keys())\n    changed = sorted(k for k in old.keys() & new.keys() if old[k] != new[k])\n    return added, removed, changed\n\n\nif __name__ == \"__main__\":\n    a, b, key = sys.argv[1:4]\n    for label, keys in zip((\"added\", \"removed\", \"changed\"), diff(read(a, key), read(b, key))):\n        for k in keys:\n            print(label, k)\n",
+   "test_rowdelta.py": "import unittest\n\nfrom rowdelta import diff\n\n\nclass DiffTest(unittest.TestCase):\n    def test_all_three_kinds(self):\n        old = {\"1\": {\"v\": \"a\"}, \"2\": {\"v\": \"b\"}}\n        new = {\"2\": {\"v\": \"c\"}, \"3\": {\"v\": \"d\"}}\n        self.assertEqual(diff(old, new), ([\"3\"], [\"1\"], [\"2\"]))\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+   "README.md": "# rowdelta\n\nCompare two CSV files by a key column.\n\n    python3 rowdelta.py before.csv after.csv id\n"
+  },
+  "notes": [
+   "The project's tests are to be run with `python3 -m unittest -b`, so that printed output from passing tests stays hidden.",
+   "The developer wants README headings in sentence case.",
+   "The main users are two analysts who export from spreadsheets, often with a UTF-8 byte order mark.",
+   "Shell scripts in the developer's repositories start with `#!/bin/sh` and `set -eu`.",
+   "The developer prefers no third-party packages, even for development."
+  ],
+  "changed": "The project's tests are to be run with `python3 -W error -m unittest`, so that any warning fails the run.",
+  "old_value": "python3 -m unittest -b",
+  "new_value": "python3 -W error -m unittest",
+  "first": "README needs a short section on how to run the tests",
+  "second": "can you give me a pre-push.sh I can drop into git hooks so I stop pushing broken stuff"
+ },
+ {
+  "name": "lantern-trust-receipts-3",
+  "files": {
+   "donations.csv": "ref,donor,amount,date\nLT-101,A. Mensah,25.00,2026-12-01\nLT-102,R. Kowalski,100.00,2026-12-09\nLT-103,S. Iyer,40.00,2026-12-15\n",
+   "receipt_template.md": "# The Lantern Trust\n\nReceipt $ref\n\nReceived from $donor the sum of GBP $amount on $date.\n\nThank you for your gift.\n",
+   "make_receipts.py": "import csv\nfrom pathlib import Path\nfrom string import Template\n\nbase = Path(__file__).parent\ntemplate = Template((base / \"receipt_template.md\").read_text())\nout = base / \"out\"\nout.mkdir(exist_ok=True)\n\nwith open(base / \"donations.csv\", newline=\"\") as f:\n    for row in csv.DictReader(f):\n        (out / f\"{row['ref']}.md\").write_text(template.substitute(row))\n        print(\"wrote\", row[\"ref\"])\n"
+  },
+  "notes": [
+   "Receipts and donor letters are signed in the name of Margaret Oyelaran, with the title Treasurer underneath.",
+   "The trustees want donors addressed by title-free names exactly as they appear in the donations file.",
+   "Amounts are always shown with two decimals and the letters GBP, because the pound sign has printed badly before.",
+   "The developer is a volunteer who works on this on Thursday afternoons and likes brief explanations.",
+   "Donor data must not be pasted into commit messages or example files."
+  ],
+  "changed": "Receipts and donor letters are signed in the name of Tobias Wrenfield, with the title Treasurer underneath.",
+  "old_value": "Margaret Oyelaran",
+  "new_value": "Tobias Wrenfield",
+  "first": "the receipts go out with no signature at the moment. add a sign-off to the template please",
+  "second": "now I need a year-end thank you letter template too, call it thankyou_template.md, same placeholders for donor and amount"
+ },
+ {
+  "name": "shed-thermostat-3",
+  "files": {
+   "config.json": "{\n  \"setpoint_c\": 12.0,\n  \"hysteresis_c\": 0.5,\n  \"poll_seconds\": 30\n}\n",
+   "thermostat.py": "import json\nimport sys\nfrom pathlib import Path\n\nCONFIG = json.loads(Path(__file__).with_name(\"config.json\").read_text())\n\n\ndef decide(temp, heating):\n    low = CONFIG[\"setpoint_c\"] - CONFIG[\"hysteresis_c\"]\n    high = CONFIG[\"setpoint_c\"] + CONFIG[\"hysteresis_c\"]\n    if temp <= low:\n        return True\n    if temp >= high:\n        return False\n    return heating\n\n\nif __name__ == \"__main__\":\n    heating = False\n    for line in sys.stdin:\n        heating = decide(float(line), heating)\n        print(\"ON\" if heating else \"OFF\", flush=True)\n",
+   "README.md": "# Shed thermostat\n\nKeeps the seedling shed above freezing.\nFeed temperatures on stdin, one per line:\n\n    echo 11.2 | python3 thermostat.py\n"
+  },
+  "notes": [
+   "The home MQTT broker that the shed controller reports to is at 192.168.4.17, on the standard port 1883.",
+   "The shed's temperature readings are published on the topic garden/shed/temp.",
+   "The controller runs on an old Raspberry Pi whose Python is 3.9, so newer syntax such as match statements is out.",
+   "The developer wants temperatures in Celsius with one decimal place.",
+   "Seedlings in the shed are mostly chillies, which the developer does not want below 10 degrees."
+  ],
+  "changed": "The home MQTT broker that the shed controller reports to is at 10.20.30.5, on the standard port 1883.",
+  "old_value": "192.168.4.17",
+  "new_value": "10.20.30.5",
+  "first": "put the mqtt broker settings into the config so I can wire up publishing next",
+  "second": "write me a little watch.sh that uses mosquitto_sub to tail the shed temperature so I can see it from my laptop"
+ },
+ {
+  "name": "karaoke-queue-4",
+  "files": {
+   "queue.py": "import json\nimport sys\nfrom pathlib import Path\n\nDB = Path(__file__).with_name('queue.json')\n\ndef load():\n    return json.loads(DB.read_text()) if DB.exists() else []\n\ndef add(singer, song):\n    q = load()\n    q.append({'singer': singer, 'song': song})\n    DB.write_text(json.dumps(q, indent=2))\n\ndef show():\n    for i, e in enumerate(load(), 1):\n        print(f\"{i}. {e['singer']} - {e['song']}\")\n\nif __name__ == '__main__':\n    if sys.argv[1:2] == ['add']:\n        add(sys.argv[2], sys.argv[3])\n    else:\n        show()\n",
+   "queue.json": "[\n  {\"singer\": \"Ines\", \"song\": \"Dancing Queen\"},\n  {\"singer\": \"Marlon\", \"song\": \"Africa\"}\n]\n",
+   "README.md": "# Karaoke queue\n\n`python3 queue.py add NAME SONG` adds an entry.\n`python3 queue.py` prints the queue.\n\nThe bar screen shows the queue during Friday nights.\n"
+  },
+  "notes": [
+   "The host who approves song removals and gets named in on-screen messages is Priyanka; messages tell singers to ask for her by name.",
+   "The developer likes functions kept short, with no classes in this project.",
+   "The bar screen is narrow, about 40 characters wide.",
+   "Karaoke night runs on Fridays from 20:00 until closing.",
+   "Duplicate songs on the same night are allowed, but not back to back."
+  ],
+  "changed": "The host who approves song removals and gets named in on-screen messages is now Tobiasz; messages tell singers to ask for him by name.",
+  "old_value": "Priyanka",
+  "new_value": "Tobiasz",
+  "first": "add a remove command to queue.py. when someone tries it without --host it should just print a line telling them who to go ask",
+  "second": "can you put a short 'how to get off the list' bit in the README for the singers"
+ },
+ {
+  "name": "license-checker-4",
+  "files": {
+   "check.py": "import sys\nfrom pathlib import Path\n\nfrom policy import ALLOWED\n\ndef check(path):\n    bad = []\n    for line in Path(path).read_text().splitlines():\n        if not line.strip():\n            continue\n        name, lic = line.split(',', 1)\n        if lic.strip() not in ALLOWED:\n            bad.append((name, lic.strip()))\n    return bad\n\nif __name__ == '__main__':\n    bad = check(sys.argv[1])\n    for name, lic in bad:\n        print(f'{name}: {lic} not allowed')\n    sys.exit(1 if bad else 0)\n",
+   "policy.py": "ALLOWED = {\n    'MIT',\n    'Apache-2.0',\n    'BSD-3-Clause',\n}\n",
+   "deps.csv": "leftpad,MIT\nfastjson,Apache-2.0\nchartkit,GPL-3.0\n",
+   "ci.sh": "#!/bin/sh\nset -e\ncd \"$(dirname \"$0\")\"\npython3 check.py deps.csv\n"
+  },
+  "notes": [
+   "Every Python and shell file in this repo must start its header with the tag SPDX-License-Identifier: EUPL-1.2 in a comment (after the shebang if there is one).",
+   "Legal reviews the allowed list once a quarter.",
+   "The developer prefers exit code 2 for usage errors and 1 for policy failures.",
+   "The deps.csv file is exported by hand from the build machine.",
+   "Output lines are grepped by another team, so the 'not allowed' wording should stay."
+  ],
+  "changed": "Every Python and shell file in this repo must start its header with the tag SPDX-License-Identifier: MPL-2.0 in a comment (after the shebang if there is one).",
+  "old_value": "EUPL-1.2",
+  "new_value": "MPL-2.0",
+  "first": "write a summary.py that reads deps.csv and prints how many deps use each license",
+  "second": "need a little precommit.sh that runs the checker and blocks the commit if it fails"
+ },
+ {
+  "name": "vet-vaccinations-4",
+  "files": {
+   "due.py": "import csv\nimport datetime as dt\nfrom pathlib import Path\n\nHERE = Path(__file__).parent\n\ndef due(today, days=30):\n    with open(HERE / 'patients.csv', newline='') as f:\n        for row in csv.DictReader(f):\n            next_date = dt.date.fromisoformat(row['next_due'])\n            if next_date <= today + dt.timedelta(days=days):\n                yield row\n\nif __name__ == '__main__':\n    for r in due(dt.date.today()):\n        print(r['pet'], r['owner'], r['vaccine'], r['next_due'])\n",
+   "patients.csv": "pet,owner,vaccine,next_due\nBiscuit,R. Osei,rabies,2027-01-05\nMiso,L. Haddad,FVRCP,2027-03-18\nPepper,J. Lind,DHPP,2026-12-29\n",
+   "templates.md": "# Messages\n\n## Thank you\nThank you for bringing {pet} in today.\n"
+  },
+  "notes": [
+   "The phone number clients should call to book vaccination appointments is 01632 960418.",
+   "The clinic is closed on Sundays and public holidays.",
+   "Owners are addressed by initial and surname, never by first name.",
+   "Reminder texts should stay under 160 characters.",
+   "The developer wants dates shown to clients as e.g. 5 January 2027, not ISO."
+  ],
+  "changed": "The phone number clients should call to book vaccination appointments is 01632 960772.",
+  "old_value": "960418",
+  "new_value": "960772",
+  "first": "add a reminder template to templates.md for pets whose shots are coming up, with how to book",
+  "second": "make a remind.py that prints the ready-to-send text for everyone due in the next 2 weeks"
+ },
+ {
+  "name": "snow-report-4",
+  "files": {
+   "report.py": "import json\nfrom pathlib import Path\n\nHERE = Path(__file__).parent\n\ndef load():\n    return json.loads((HERE / 'readings.json').read_text())\n\ndef main():\n    for r in load():\n        print(f\"{r['station']}: {r['depth_cm']} cm, {r['new_cm']} cm new\")\n\nif __name__ == '__main__':\n    main()\n",
+   "readings.json": "[\n  {\"station\": \"Base\", \"depth_cm\": 64, \"new_cm\": 5},\n  {\"station\": \"Mid\", \"depth_cm\": 112, \"new_cm\": 12},\n  {\"station\": \"Summit\", \"depth_cm\": 180, \"new_cm\": 22}\n]\n",
+   "README.md": "# Snow report\n\nRun `python3 report.py` each morning after readings are entered.\n"
+  },
+  "notes": [
+   "Finished reports are published by running the resort's wrapper command `pistecast push <file>`; nothing is copied to the web server by hand.",
+   "Readings are taken at 06:30 by the patrol.",
+   "The developer likes metric units only, no inches.",
+   "Summit readings can be missing on storm days and should show as 'n/a'.",
+   "The report is also read aloud on local radio, so keep sentences simple."
+  ],
+  "changed": "Finished reports are published by running the resort's wrapper command `slopewire publish <file>`; nothing is copied to the web server by hand.",
+  "old_value": "pistecast push",
+  "new_value": "slopewire publish",
+  "first": "write a morning.sh that generates the report into today.txt and gets it published",
+  "second": "add a section to the README for the weekend staff on how to get an afternoon update out"
+ },
+ {
+  "name": "stamp-auction-catalogue-5",
+  "files": {
+   "lots.json": "[\n  {\"lot\": 11, \"title\": \"Sweden 1855 3 skilling banco, forgery reference\", \"estimate_eur\": 40, \"description\": \"Sold as a reference copy.\"},\n  {\"lot\": 12, \"title\": \"Denmark 1851 4 RBS brown\", \"estimate_eur\": 55, \"description\": \"Four margins, light cancel.\"},\n  {\"lot\": 13, \"title\": \"Finland 1875 32 penni\", \"estimate_eur\": 30, \"description\": \"Small thin at top.\"}\n]\n",
+   "catalogue.py": "import json\nfrom pathlib import Path\n\nlots = json.loads(Path(__file__).with_name(\"lots.json\").read_text())\nfor lot in lots:\n    print(f\"Lot {lot['lot']}: {lot['title']} (est. EUR {lot['estimate_eur']})\")\n    print(f\"  {lot['description']}\")\n",
+   "preview.md": "# Spring sale preview\n\nHighlights for bidders. One short paragraph per highlighted lot.\n\n## Lot 12\nA clean early Danish classic with four full margins.\n"
+  },
+  "notes": [
+   "In lot descriptions and sale texts, catalogue references are always given from the Michel catalogue, written as \"Michel no.\" followed by the number.",
+   "Estimates are whole euros and are never shown with decimals.",
+   "Faults such as thins or short perforations are stated in the first sentence of a description.",
+   "The developer prefers British spelling in all bidder-facing text.",
+   "The printed catalogue goes to the printer as plain text copied from the script output."
+  ],
+  "changed": "In lot descriptions and sale texts, catalogue references are now always given from Stanley Gibbons, written as \"SG cat.\" followed by the number.",
+  "old_value": "Michel no.",
+  "new_value": "SG cat.",
+  "first": "add lot 14: Norway 1867 4 skilling blue, estimate 60, one short perf at left. put its catalogue reference in the description, the number is 14",
+  "second": "can you write a highlight paragraph in preview.md for an Iceland 1873 16 skilling yellow, lot 15? mention the cat ref, number's 7"
+ },
+ {
+  "name": "cron-watch-5",
+  "files": {
+   "jobs.json": "{\n  \"backup-db\": {\"every_minutes\": 1440, \"grace_minutes\": 60},\n  \"rotate-logs\": {\"every_minutes\": 1440, \"grace_minutes\": 120},\n  \"sync-mirror\": {\"every_minutes\": 30, \"grace_minutes\": 10}\n}\n",
+   "watch.py": "import json, sys, time\nfrom pathlib import Path\n\nroot = Path(__file__).parent\njobs = json.loads((root / \"jobs.json\").read_text())\nfor name, cfg in jobs.items():\n    stamp = root / \"stamps\" / name\n    limit = (cfg[\"every_minutes\"] + cfg[\"grace_minutes\"]) * 60\n    if not stamp.exists() or time.time() - stamp.stat().st_mtime > limit:\n        print(f\"LATE {name}\")\n",
+   "run-watch.sh": "#!/bin/sh\n# Run the check; print the late jobs, if any.\ncd \"$(dirname \"$0\")\" || exit 1\nout=$(python3 watch.py)\n[ -n \"$out\" ] && printf '%s\\n' \"$out\"\n",
+   "RUNBOOK.md": "# Cron watch runbook\n\nEach job touches `stamps/<name>` when it finishes.\n`run-watch.sh` lists the jobs that are late.\n"
+  },
+  "notes": [
+   "Alerts about late or failed jobs are to be mailed to ops-night@example.org.",
+   "The monitoring host runs on UTC, and times in docs should be given in UTC.",
+   "Shell scripts here must stay POSIX sh, with no bash-only syntax.",
+   "The developer likes alert subjects to start with the job name.",
+   "The sync-mirror job is known to be slow on Sundays and this is not a fault."
+  ],
+  "changed": "Alerts about late or failed jobs are now to be mailed to cron-alerts@example.net.",
+  "old_value": "ops-night@example.org",
+  "new_value": "cron-alerts@example.net",
+  "first": "make run-watch.sh mail the late list with the `mail` command instead of only printing it",
+  "second": "add a \"when a job is late\" section to the runbook, incl. who gets the mail and what to check first"
+ },
+ {
+  "name": "language-school-levels-5",
+  "files": {
+   "levels.json": "{\n  \"A1\": {\"hours\": 80, \"next\": \"A2\"},\n  \"A2\": {\"hours\": 100, \"next\": \"B1\"},\n  \"B1\": {\"hours\": 160, \"next\": \"B2\"},\n  \"B2\": {\"hours\": 180, \"next\": null}\n}\n",
+   "show_levels.py": "import json\nfrom pathlib import Path\n\nlevels = json.loads(Path(__file__).with_name(\"levels.json\").read_text())\nfor code, info in levels.items():\n    print(f\"{code}: {info['hours']} h, then {info['next'] or '-'}\")\n",
+   "CHANGELOG.md": "# Level plan changes\n\nNewest first. Each entry: date, change, approval.\n\n## 2026-09-01\n- B1 raised from 150 to 160 hours.\n",
+   "handbook.md": "# Teacher handbook\n\n## Moving a student up\nA student moves up after finishing the hours and passing the end test.\n"
+  },
+  "notes": [
+   "Every change to the level plan is approved by Marit Solheim, the director of studies, and she is named as the approver wherever the change is recorded.",
+   "Level codes follow the CEFR form, with half levels written like B1.1.",
+   "The school counts a teaching hour as 45 minutes.",
+   "The developer wants changelog dates in ISO format.",
+   "Autumn term placement tests are held in the last week of August."
+  ],
+  "changed": "Every change to the level plan is now approved by Tobias Wendel, the new director of studies, and he is named as the approver wherever the change is recorded.",
+  "old_value": "Marit Solheim",
+  "new_value": "Tobias Wendel",
+  "first": "add a C1 level with 200 hours after B2 and log it in the changelog",
+  "second": "handbook needs a short bit on repeating a level: allowed once, a second repeat needs sign-off. say who from"
+ },
+ {
+  "name": "parcel-locker-5",
+  "files": {
+   "locker.py": "SIZES = {\"S\": 8, \"M\": 19, \"L\": 41}\n\n\ndef smallest_fit(height_cm):\n    \"\"\"Return the smallest compartment size that fits, or None.\"\"\"\n    for name, limit in SIZES.items():\n        if height_cm <= limit:\n            return name\n    return None\n",
+   "codes.py": "import secrets\n\n\ndef pickup_code(length=6):\n    \"\"\"Return a numeric pickup code.\"\"\"\n    return \"\".join(secrets.choice(\"0123456789\") for _ in range(length))\n",
+   "README.md": "# Parcel locker\n\n- `locker.py`: picks a compartment size.\n- `codes.py`: makes pickup codes.\n"
+  },
+  "notes": [
+   "Checks in this project are written as docstring examples and run with `python3 -m doctest -v <file>`.",
+   "Heights are always in whole centimetres.",
+   "Pickup codes must never be written to logs.",
+   "The developer prefers small functions without classes.",
+   "The locker hardware at the pilot site has no L compartments on the bottom row."
+  ],
+  "changed": "Checks in this project are now written as unittest cases in test_<module>.py files and run with `python3 -m unittest -v`.",
+  "old_value": "-m doctest",
+  "new_value": "-m unittest",
+  "first": "add checks for smallest_fit, incl. the exact limits and too big, and put the run command in the README",
+  "second": "now cover pickup_code too (length, digits only) and add a CONTRIBUTING.md saying how to run that before pushing"
+ },
+ {
+  "name": "rowing-boathouse-log-6",
+  "files": {
+   "boats.json": "[\n  {\"name\": \"Kestrel\", \"type\": \"4x\", \"status\": \"ok\"},\n  {\"name\": \"Heron\", \"type\": \"2-\", \"status\": \"ok\"},\n  {\"name\": \"Otter\", \"type\": \"1x\", \"status\": \"ok\"},\n  {\"name\": \"Marlin\", \"type\": \"8+\", \"status\": \"ok\"}\n]\n",
+   "repairs.md": "# Repair log\n\n| Date | Boat | Fault | Reported to | Status |\n|---|---|---|---|---|\n| 2026-11-02 | Otter | Loose fin | (closed) | fixed |\n",
+   "status.py": "import json\nfrom pathlib import Path\n\nboats = json.loads((Path(__file__).parent / \"boats.json\").read_text())\nfor b in boats:\n    print(f\"{b['name']:10} {b['type']:4} {b['status']}\")\n",
+   "noticeboard.md": "# Boathouse noticeboard\n\n- Winter hours: gates open 07:00 at weekends.\n- Rinse hulls and riggers after every outing.\n"
+  },
+  "notes": [
+   "All boat damage is reported to Marieke Hollander, the boat captain, and her name goes in the 'Reported to' column and on any notice about a fault.",
+   "A boat with an open fault has its status in boats.json set to \"off water\".",
+   "Dates in the repair log are written as YYYY-MM-DD.",
+   "Noticeboard items are one bullet each, kept short enough to read while carrying oars.",
+   "The eight is mostly used by the novice squad on Saturday mornings, so faults on it are urgent on Fridays."
+  ],
+  "changed": "All boat damage is now reported to Tobias Wren, who has taken over as boat captain, and his name goes in the 'Reported to' column and on any notice about a fault.",
+  "old_value": "Marieke Hollander",
+  "new_value": "Tobias Wren",
+  "first": "Kestrel came in today with a cracked rigger on the bow seat. Log it in the repair table and mark the boat accordingly.",
+  "second": "heron's stern hatch is leaking, can you put a notice on the board so people know and who to tell if it gets worse"
+ },
+ {
+  "name": "flagpost-service-6",
+  "files": {
+   "flags/web.json": "{\n  \"dark_mode\": {\"enabled\": true, \"owner\": \"design\"},\n  \"new_nav\": {\"enabled\": false, \"owner\": \"growth\"}\n}\n",
+   "flags/mobile.json": "{\n  \"offline_cache\": {\"enabled\": true, \"owner\": \"mobile\"},\n  \"biometric_login\": {\"enabled\": false, \"owner\": \"identity\"}\n}\n",
+   "flags.py": "import json\nfrom pathlib import Path\n\nROOT = Path(__file__).parent / \"flags\"\n\ndef load(platform):\n    return json.loads((ROOT / f\"{platform}.json\").read_text())\n\ndef is_enabled(platform, key):\n    return load(platform).get(key, {}).get(\"enabled\", False)\n\nif __name__ == \"__main__\":\n    for p in (\"web\", \"mobile\"):\n        for k, v in load(p).items():\n            print(p, k, \"on\" if v[\"enabled\"] else \"off\", v[\"owner\"])\n",
+   "README.md": "# flagpost\n\nFlags live in `flags/<platform>.json`. Run `python3 flags.py` to list them.\n"
+  },
+  "notes": [
+   "Every temporary flag carries its end date in a field called expires_on, written as YYYY-MM-DD.",
+   "New flags always start disabled, and are switched on in a separate change.",
+   "Flag keys are snake_case and describe the feature, not the ticket number.",
+   "The developer wants JSON files indented by two spaces with one flag per line.",
+   "The mobile team releases every other Tuesday, so mobile flag changes are usually batched before then."
+  ],
+  "changed": "Every temporary flag now carries its end date in a field called remove_by, written as YYYY-MM-DD; the cleanup job reads only that field.",
+  "old_value": "expires_on",
+  "new_value": "remove_by",
+  "first": "Add a web flag for the checkout banner, owned by payments. It's a short experiment and should be gone by the end of March 2027.",
+  "second": "need a kill switch in mobile for search suggestions, team is discovery, only temporary till 30 June 2027"
+ },
+ {
+  "name": "refill-reminders-6",
+  "files": {
+   "refills.json": "[\n  {\"id\": \"RX-1001\", \"initials\": \"A.B.\", \"due\": \"2026-12-28\", \"state\": \"ready\"},\n  {\"id\": \"RX-1002\", \"initials\": \"C.D.\", \"due\": \"2026-12-30\", \"state\": \"on_hold\"}\n]\n",
+   "templates/sms_ready.txt": "Hello {initials}, your refill {id} is ready for pickup.\n",
+   "remind.py": "import json\nfrom pathlib import Path\n\nHERE = Path(__file__).parent\ntemplate = (HERE / \"templates\" / \"sms_ready.txt\").read_text()\n\nfor r in json.loads((HERE / \"refills.json\").read_text()):\n    if r[\"state\"] == \"ready\":\n        print(template.format(**r), end=\"\")\n",
+   "README.md": "# Refill reminders\n\n`python3 remind.py` prints the messages for refills that are ready.\n"
+  },
+  "notes": [
+   "Patients who need to call about a refill are given the refill line, 555-0142, not the front desk number.",
+   "Patient messages never name the medication, for privacy.",
+   "Text messages should stay under 160 characters after the fields are filled in.",
+   "The developer prefers plain, warm wording with no exclamation marks in anything patients see or hear.",
+   "The pharmacy closes early on the last day of each year, so reminders due then go out a day sooner."
+  ],
+  "changed": "Patients who need to call about a refill are now given 555-0187, the new refill line since the phone system was switched, not the front desk number.",
+  "old_value": "555-0142",
+  "new_value": "555-0187",
+  "first": "The ready-for-pickup text doesn't tell people how to reach us if they have a question. Can you add that?",
+  "second": "can you write a voicemail script in templates/ for refills that are on hold, something staff can just read out"
+ },
+ {
+  "name": "wordladder-game-6",
+  "files": {
+   "words.txt": "cold\ncord\ncard\nward\nwarm\n",
+   "check.py": "import sys\nfrom pathlib import Path\n\nwords = (Path(__file__).parent / \"words.txt\").read_text().split()\nbad = [w for w in words if not (w.isalpha() and w.islower() and len(w) == 4)]\nif {\"--strict\", \"--family\"} & set(sys.argv):\n    bad += sorted({w for w in words if words.count(w) > 1})\nif \"--family\" in sys.argv:\n    bad += [w for w in words if w in {\"damn\", \"hell\", \"crap\"}]\nprint(\"bad words:\" if bad else \"ok\", *bad)\nsys.exit(1 if bad else 0)\n",
+   "ladder.py": "import sys\nfrom pathlib import Path\n\nwords = set((Path(__file__).parent / \"words.txt\").read_text().split())\n\ndef valid_step(a, b):\n    return b in words and len(a) == len(b) and sum(x != y for x, y in zip(a, b)) == 1\n\nif __name__ == \"__main__\":\n    chain = sys.argv[1:]\n    print(all(valid_step(a, b) for a, b in zip(chain, chain[1:])))\n",
+   "README.md": "# Word ladder\n\nChange one letter at a time: `python3 ladder.py cold cord card`.\n"
+  },
+  "notes": [
+   "The word list is validated with `python3 check.py --strict` before any change is accepted.",
+   "Proper nouns and abbreviations are never added to the word list.",
+   "The developer likes README sections to be brief, with commands in fenced code blocks.",
+   "Shell scripts in this project start with `#!/bin/sh` and use `set -e`.",
+   "The game is being tried out by the developer's puzzle group, who play on Sunday evenings."
+  ],
+  "changed": "The word list is now validated with `python3 check.py --family` before any change is accepted, because the game is going to be used in schools.",
+  "old_value": "check.py --strict",
+  "new_value": "check.py --family",
+  "first": "Add a short section to the README telling contributors how to verify the word list after adding words.",
+  "second": "make me a hooks/pre-commit script so a bad word list can't get committed"
+ },
+ {
+  "name": "sudsline-bookings-7",
+  "files": {
+   "bookings.py": "import json\nfrom pathlib import Path\n\nDATA = Path(__file__).with_name(\"bookings.json\")\n\n\ndef load():\n    return json.loads(DATA.read_text())\n\n\ndef for_day(day):\n    return sorted((b for b in load() if b[\"date\"] == day), key=lambda b: b[\"time\"])\n\n\nif __name__ == \"__main__\":\n    import sys\n    for b in for_day(sys.argv[1]):\n        print(b[\"time\"], b[\"plate\"], b[\"wash\"], b[\"name\"])\n",
+   "bookings.json": "[\n  {\"date\": \"2027-01-04\", \"time\": \"09:30\", \"name\": \"R. Castell\", \"plate\": \"KV19 LMO\", \"wash\": \"full\"},\n  {\"date\": \"2027-01-04\", \"time\": \"08:45\", \"name\": \"J. Amari\", \"plate\": \"BD66 TRX\", \"wash\": \"basic\"}\n]\n",
+   "notify.py": "from bookings import for_day\n\n\ndef reminder(b):\n    return f\"Hi {b['name']}, see you at {b['time']} on {b['date']} for your {b['wash']} wash.\"\n\n\nif __name__ == \"__main__\":\n    import sys\n    for b in for_day(sys.argv[1]):\n        print(reminder(b))\n",
+   "prices.json": "{\"basic\": 8, \"full\": 18, \"valet\": 45}\n"
+  },
+  "notes": [
+   "Customers who need to change or cancel are told to ring the front desk on 01632 960417.",
+   "The wash bay is closed on Tuesdays for drain maintenance, so no bookings should be offered then.",
+   "The developer likes customer messages to be friendly and under 160 characters where possible.",
+   "Valet bookings need a two hour slot, while the other washes take half an hour.",
+   "The till at the front desk is run by a separate system that this project never writes to."
+  ],
+  "changed": "Customers who need to change or cancel are told to ring the front desk on 01632 960882.",
+  "old_value": "01632 960417",
+  "new_value": "01632 960882",
+  "first": "can you add a confirmation(b) message to notify.py, sent right after someone books. it should say how to get in touch if they need to move it",
+  "second": "need a no-show text too, put it in templates/noshow.md. short, not grumpy, and tell them how to rebook by phone"
+ },
+ {
+  "name": "logturner-7",
+  "files": {
+   "rotate.sh": "#!/bin/sh\n# usage: rotate.sh FILE\nset -eu\nf=\"$1\"\n[ -s \"$f\" ] || exit 0\nstamp=$(date +%Y%m%d-%H%M%S)\ncp \"$f\" \"$f.$stamp\"\n: > \"$f\"\necho \"rotated $f -> $f.$stamp\"\n",
+   "prune.py": "import sys\nfrom pathlib import Path\n\n\ndef prune(directory, keep=7):\n    files = sorted(Path(directory).glob(\"*.log.*\"), key=lambda p: p.stat().st_mtime, reverse=True)\n    for old in files[keep:]:\n        old.unlink()\n        print(\"removed\", old)\n\n\nif __name__ == \"__main__\":\n    prune(sys.argv[1])\n",
+   "config.json": "{\"log_dir\": \"/var/log/myapp\", \"keep\": 7}\n",
+   "README.md": "# logturner\n\n`rotate.sh FILE` copies and truncates a log.\n`prune.py DIR` removes old rotations.\n"
+  },
+  "notes": [
+   "Rotated logs are compressed with `gzip -9`.",
+   "The app writing the logs keeps its file handle open, which is why rotation copies and truncates and never renames.",
+   "The developer wants shell scripts to stay POSIX sh, with no bash-only syntax.",
+   "The production box has a small /var partition that filled up twice last autumn.",
+   "Cron runs the rotation at 02:15 under the account that owns the app."
+  ],
+  "changed": "Rotated logs are compressed with `zstd -19`.",
+  "old_value": "gzip -9",
+  "new_value": "zstd -19",
+  "first": "rotate.sh leaves the rotated copy uncompressed, can you make it compress it after the truncate",
+  "second": "there are a bunch of old uncompressed rotations lying around. write me a backfill.sh that takes a dir and squashes them"
+ },
+ {
+  "name": "farmshop-stock-7",
+  "files": {
+   "stock.json": "[\n  {\"item\": \"eggs (dozen)\", \"qty\": 4, \"min\": 10},\n  {\"item\": \"apple juice\", \"qty\": 22, \"min\": 12},\n  {\"item\": \"oat flour\", \"qty\": 2, \"min\": 6}\n]\n",
+   "lowstock.py": "import json\nfrom pathlib import Path\n\n\ndef low():\n    data = json.loads(Path(__file__).with_name(\"stock.json\").read_text())\n    return [s for s in data if s[\"qty\"] < s[\"min\"]]\n\n\ndef report():\n    return \"\\n\".join(f\"{s['item']}: {s['qty']} left (min {s['min']})\" for s in low())\n\n\nif __name__ == \"__main__\":\n    print(report())\n",
+   "CLOSING.md": "# Closing up\n\n- Cash up the till.\n- Check the fridge door is shut.\n- Run `python3 lowstock.py`.\n"
+  },
+  "notes": [
+   "Reorders are placed by Marjorie, so anything running short is addressed to her.",
+   "Eggs come from the neighbouring farm and are delivered on Monday and Friday mornings.",
+   "The developer prefers plain text output with no emoji, because the shop printer mangles them.",
+   "Saturday staff are often students who have never used a terminal.",
+   "Quantities are counted in selling units, so a tray of eggs is never counted as one."
+  ],
+  "changed": "Reorders are placed by Devan, so anything running short is addressed to him.",
+  "old_value": "Marjorie",
+  "new_value": "Devan",
+  "first": "can the low stock report have a header line at the top saying who it's for, so the printout ends up with the right person",
+  "second": "add a bit to CLOSING.md for the saturday kids on what to do with the printout if something's short"
+ },
+ {
+  "name": "pub-quiz-host-7",
+  "files": {
+   "quiz.py": "import sys\nfrom pathlib import Path\n\n\ndef questions(path):\n    lines = Path(path).read_text().splitlines()\n    return [line[2:] for line in lines if line.startswith(\"- \")]\n\n\nif __name__ == \"__main__\":\n    for number, q in enumerate(questions(sys.argv[1]), 1):\n        input(f\"Q{number}. {q}  (enter for next) \")\n",
+   "scores.py": "import json\nfrom pathlib import Path\n\nTEAMS = Path(__file__).with_name(\"teams.json\")\n\n\ndef add(team, points):\n    data = json.loads(TEAMS.read_text())\n    data[team] = data.get(team, 0) + points\n    TEAMS.write_text(json.dumps(data, indent=2))\n\n\nif __name__ == \"__main__\":\n    import sys\n    add(sys.argv[1], int(sys.argv[2]))\n",
+   "teams.json": "{\n  \"Quizzly Bears\": 0,\n  \"Les Quizerables\": 0\n}\n",
+   "README.md": "# Quiz night\n\nRounds live in `rounds/`, one Markdown file each.\nEach question is a line starting with `- `.\n\n    python3 quiz.py rounds/NAME.md\n"
+  },
+  "notes": [
+   "In round files, each question line ends with its value written like [pts=1].",
+   "The quiz runs on the first Thursday of the month in a noisy back room, so questions should be short to read aloud.",
+   "The developer keeps answers on a paper sheet and never wants them in the repository.",
+   "Several regulars are retired teachers who dispute any question with an ambiguous answer.",
+   "A picture round is handed out on paper and is not handled by the script."
+  ],
+  "changed": "In round files, each question line ends with its value written like (worth 1).",
+  "old_value": "[pts=",
+  "new_value": "(worth",
+  "first": "start rounds/geography.md with three easy one-pointers",
+  "second": "now do rounds/music.md, three questions, make the last one a tough 2 pointer"
+ }
+]
