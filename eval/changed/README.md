@@ -97,3 +97,8 @@ In 10 of the 32 the prompt was about the note, so that the prompt hook showed th
 - When the session forgets something itself, whatever others forgot since the last prompt goes unsaid.
 - The live scenarios changed the note from the command line only. The viewer's edit and forget, and a teammate's pull, were added to `tests/since.rs` afterwards: through the real viewer and two
   checkouts, each is told once. No agent was run on those.
+
+## After the test
+
+One change to `src/since.rs` since the frozen build: a number that this store never gave a memory is no longer called forgotten. It came up when the 72 sessions of [eval/passing](../passing/README.md) were replayed through the merged build with transcripts
+that named memories of another store (39 notes, all in the 24 runs numbered otherwise; none in the other 48). With real sessions it needs a transcript from another database.

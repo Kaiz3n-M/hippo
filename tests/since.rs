@@ -261,6 +261,23 @@ fn other_projects_instructions_and_secrets_stay_out() {
 }
 
 #[test]
+fn a_number_this_store_never_gave_was_not_forgotten() {
+    let p = Place::new("never");
+    let id = p.remember("The staging database listens on port 5432");
+    p.start("startup");
+    p.said(
+        "mcp__hippo__recall",
+        &json!({"query": "mirror"}),
+        "#40 Images come from the Lisbon mirror (2026-12-24)",
+    );
+    assert_eq!(p.prompt(ASIDE), "");
+    // The highest one that was given still counts, though its row is gone.
+    p.cli("shop", &["forget", &id.to_string()]);
+    let out = p.prompt(ASIDE);
+    assert!(out.contains(&format!("#{id} was forgotten")) && !out.contains("#40"), "{out}");
+}
+
+#[test]
 fn without_a_transcript_of_claude_code_nothing_is_told() {
     let p = Place::new("codex");
     std::fs::write(p.0.join("s1.jsonl"), "{\"type\":\"response_item\",\"payload\":{}}\n").unwrap();

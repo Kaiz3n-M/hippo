@@ -240,6 +240,7 @@ fn now(e: &Engine, id: i64) -> Result<Now> {
     for _ in 0..100 {
         let mut s = e.conn().prepare_cached("SELECT superseded_by FROM memories WHERE id = ?1")?;
         match s.query_row([at], |r| r.get::<_, Option<i64>>(0)).optional()? {
+            None if at == id && !given(e, id)? => return Ok(Now::Same),
             None => return Ok(Now::Gone),
             Some(None) if at == id => return Ok(Now::Same),
             Some(None) => return Ok(Now::By(at)),
@@ -247,6 +248,13 @@ fn now(e: &Engine, id: i64) -> Result<Now> {
         }
     }
     Ok(Now::Same)
+}
+
+/// Whether this store ever gave a memory the number `id`. One it never gave
+/// was shown from another store, and nobody forgot it.
+fn given(e: &Engine, id: i64) -> Result<bool> {
+    let q = "SELECT 1 FROM sqlite_sequence WHERE name = 'memories' AND seq >= ?1";
+    Ok(e.conn().prepare_cached(q)?.exists([id])?)
 }
 
 /// One line on `old`, replaced by `new`; None when there is nothing to tell.
