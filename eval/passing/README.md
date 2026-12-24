@@ -125,3 +125,4 @@ beforehand, with no bells, birds, kilns or crafts, and no lasting thing about an
 0.16.0 (`afbd5eab…`), this build with the stage off, this build with `HIPPO_LLM_STAGES=passing`. Every point that compares must hold
 **against 0.16.0 and against the stage off**, by both judges, Haiku 5.5 and Sonnet 5.6, on all 24 projects. If a judge's answer is missing for a project, it is asked again. Any
 point missed: B is dropped, with no third try. Frozen build, SHA-256 `f56c65b5dfbc80c4e4f0a3235799cbe13de34fa0684e1305698833497f45a895`.
+Test set written after that, SHA-256 `a4ac37f77435fee5833e0cde9bc798ce9b72ec47ebddebb5af03a54c66a122d2`.
