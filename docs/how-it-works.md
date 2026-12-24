@@ -540,6 +540,9 @@ Left out after measuring on the development set:
 
 ## Known mistakes
 
+Off unless `HIPPO_STOP_MISTAKES=1` is set, for the hooks and the MCP server:
+put it under `env` in Claude Code's `settings.json`.
+
 A lesson such as "run migrations with `DB_ROLE=migrator`" is needed at a
 moment when nobody asks about it: the user reports a 500, and the agent is
 about to run `alembic upgrade head`. The prompt shares no word with the
@@ -564,6 +567,10 @@ lesson. The command does.
   reason; the same call made again goes through. An `avoid` that agents went
   against three times, and more often than not, stops nothing any more. The
   hook never allows a call, so the agent's own permissions stay as they are.
+- **The brief.** The start of a session has room for about a dozen notes. One
+  with an `avoid` for a command gives up its place, since the hook brings it up
+  when it counts. One saved after the user sent an edit back goes first,
+  however it is worded and however old: that was a rule the agent did not know.
 - **Asking.** At stop, hippo asks about a command that failed when another of
   the same program then worked with no edit in between, and about an edit that
   the user commented on in words such as "we", "don't" or "goes in" and the

@@ -164,6 +164,23 @@ impl Guard {
     }
 }
 
+/// Whether hippo stops known mistakes without being told to
+/// (HIPPO_STOP_MISTAKES).
+pub const ON_BY_DEFAULT: bool = false;
+
+/// Which of `ids` say what a wrong command looks like. The hook brings those
+/// up when it counts, so they leave the brief to the others. Not those about
+/// edits: wrong code has too many forms to be sure of it.
+pub fn on_commands(conn: &Connection, ids: &[i64]) -> Result<Vec<i64>> {
+    let mut out = Vec::new();
+    for &id in ids {
+        if of(conn, id)?.is_some_and(|l| parse(&l).is_ok_and(|g| g.command.is_some())) {
+            out.push(id);
+        }
+    }
+    Ok(out)
+}
+
 /// How the reason for a stopped call begins.
 pub const STOPPED: &str = "hippo stopped this once";
 const MAX_CHARS: usize = 100;

@@ -31,7 +31,6 @@ pub struct Hippo {
     session: Arc<Mutex<Option<String>>>,
     /// Model mode (`model`); None in CPU mode.
     llm: Option<Arc<crate::model::Config>>,
-    #[expect(dead_code, reason = "read by the tool_handler macro")]
     tool_router: ToolRouter<Self>,
 }
 
@@ -659,6 +658,18 @@ impl Hippo {
         }
     }
 
+    /// Without `avoid`, `remember` does not offer it and leaves it out.
+    pub fn with_avoid(mut self, on: bool) -> Self {
+        if !on && let Some(r) = self.tool_router.map.get_mut("remember") {
+            let mut s = (*r.attr.input_schema).clone();
+            if let Some(p) = s.get_mut("properties").and_then(|p| p.as_object_mut()) {
+                p.remove("avoid");
+            }
+            r.attr.input_schema = Arc::new(s);
+        }
+        self
+    }
+
     /// The project whose names agents may use for it (`project::named`).
     pub fn with_project(mut self, p: Option<project::Project>) -> Self {
         self.project = p;
@@ -708,6 +719,17 @@ impl Hippo {
     /// Keep `avoid` with the memory just saved, if it is narrow enough, and what
     /// to tell the agent.
     fn guard(&self, e: &Engine, o: &RememberOutcome, avoid: Option<&str>) -> anyhow::Result<String> {
+        if !e.params.stop_mistakes {
+            return Ok(String::new());
+        }
+        let seen = self.home.as_deref().map(|h| crate::session::transcripts(h, &self.namespace, e.clock()));
+        let seen = seen.unwrap_or_default();
+        let latest: Vec<_> = seen.iter().map(|t| crate::slip::latest(t)).collect();
+        let sent_back = latest.iter().any(|(_, b)| *b);
+        let slip = latest.into_iter().find_map(|(s, _)| s);
+        if sent_back {
+            e.set_corrected(o.id)?;
+        }
         let Some(line) = avoid.map(str::trim).filter(|l| !l.is_empty()) else {
             for &old in &o.superseded {
                 if let Some(g) = guard::of(e.conn(), old)? {
@@ -718,9 +740,6 @@ impl Hippo {
                 }
             }
             // The agent has the wrong call before it now, and never again.
-            let seen =
-                self.home.as_deref().map(|h| crate::session::transcripts(h, &self.namespace, e.clock()));
-            let slip = seen.unwrap_or_default().iter().find_map(|t| crate::slip::latest(t));
             let about = match slip {
                 _ if guard::of(e.conn(), o.id)?.is_some() => return Ok(String::new()),
                 None => return Ok(String::new()),
@@ -739,9 +758,6 @@ impl Hippo {
             before.extend(guard::of(e.conn(), *id)?);
         }
         let checked = guard::parse(line).map_err(|x| x.to_string()).and_then(|given| {
-            let seen =
-                self.home.as_deref().map(|h| crate::session::transcripts(h, &self.namespace, e.clock()));
-            let seen = seen.unwrap_or_default();
             if seen.is_empty() || before.contains(&given.to_string()) {
                 return Ok((false, given));
             }
@@ -1209,7 +1225,7 @@ impl Hippo {
     }
 }
 
-#[tool_handler]
+#[tool_handler(router = self.tool_router)]
 impl ServerHandler for Hippo {
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
@@ -1220,7 +1236,7 @@ impl ServerHandler for Hippo {
                  something they may have told you before. Call remember, unasked, the moment you learn \
                  something a future session would need: a user preference or correction, a project \
                  convention, a decision and why, a fix found after effort, an environment fact. Not task \
-                 progress, secrets, or what the repo's docs say. One self-contained sentence with the why; \
+                 progress, secrets, or what the repo's code or docs show (a look, a name or a bug that the edit settled). One self-contained sentence with the why; \
                  scope \"global\" for facts about the user; key for facts that change.",
             )
     }

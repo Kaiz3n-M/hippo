@@ -108,6 +108,21 @@ struct Cli {
     /// "no memory", instead of adding the closest memories.
     #[arg(long, env = "HIPPO_STRICT", value_parser = clap::builder::BoolishValueParser::new(), global = true)]
     strict: bool,
+    /// Stop a command or an edit that a memory's `avoid` describes, once per
+    /// session, and ask about mistakes when the agent stops (Claude Code).
+    #[arg(
+        long,
+        env = "HIPPO_STOP_MISTAKES",
+        value_name = "BOOL",
+        num_args = 0..=1,
+        require_equals = true,
+        default_value_t = guard::ON_BY_DEFAULT,
+        default_missing_value = "true",
+        value_parser = clap::builder::BoolishValueParser::new(),
+        action = clap::ArgAction::Set,
+        global = true
+    )]
+    stop_mistakes: bool,
     /// Project namespace. "auto" (default) is the enclosing git repository
     /// (see `hippo project`), or "default" outside one. Recall also searches
     /// "global".
@@ -674,6 +689,9 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
         return Ok(session::PRE_COMPACT.to_string());
     }
     if matches!(event, HookEvent::PreTool) {
+        if !cli.stop_mistakes {
+            return Ok(String::new());
+        }
         // On every command and edit: nothing but the lookup.
         let Some(conn) = hook::open_quickly(&db_path(cli))? else { return Ok(String::new()) };
         let ns = find_project(&conn, &cli.namespace, input.cwd.as_deref()).ns;
@@ -701,6 +719,7 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
         engine.params.name_min = engine::NAME_MIN;
     }
     engine.params.close = !cli.strict;
+    engine.params.stop_mistakes = cli.stop_mistakes;
     engine.params.asked_check = !cli.no_attribute_check;
     engine.params.qualifier_check = !cli.no_qualifier_check;
     engine.params.rerank_n = cli.rerank_top.unwrap_or(20);
@@ -1016,6 +1035,7 @@ async fn main() -> Result<()> {
             engine.params.name_min = engine::NAME_MIN;
         }
         engine.params.close = !cli.strict;
+        engine.params.stop_mistakes = cli.stop_mistakes;
         engine.params.asked_check = !cli.no_attribute_check;
         engine.params.qualifier_check = !cli.no_qualifier_check;
         engine.params.rerank_n = cli.rerank_top.unwrap_or(20);
@@ -1029,6 +1049,7 @@ async fn main() -> Result<()> {
         engine.params.name_min = engine::NAME_MIN;
     }
     engine.params.close = !cli.strict;
+    engine.params.stop_mistakes = cli.stop_mistakes;
     engine.params.asked_check = !cli.no_attribute_check;
     engine.params.qualifier_check = !cli.no_qualifier_check;
     engine.params.rerank_n = cli.rerank_top.unwrap_or(20);
@@ -1071,7 +1092,9 @@ async fn main() -> Result<()> {
     match cli.cmd {
         Cmd::Serve { ref http, ref token } => {
             let (http, token) = (*http, token.clone());
+            let stops = engine.params.stop_mistakes;
             let hippo = mcp::Hippo::new(engine, ns)
+                .with_avoid(stops)
                 .with_project(Some(project.clone()).filter(|p| p.place.is_some()))
                 .with_repo(repo.clone())
                 .with_home(home())

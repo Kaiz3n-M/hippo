@@ -141,13 +141,14 @@ pub fn session_start(engine: &mut Engine, ns: &str) -> Result<String> {
     let srcs = engine.sources(&ids).unwrap_or_default();
     let expiring = engine.expiries(&ids).unwrap_or_default();
     let notes = notes(engine, &all);
+    let last = if engine.params.stop_mistakes { guard::on_commands(engine.conn(), &ids)? } else { vec![] };
     let lines: Vec<Vec<(i64, String)>> = pools
         .iter()
         .map(|pool| {
-            brief::rank(pool, |id| srcs.get(&id).map(String::as_str), |id| expiring.contains_key(&id))
-                .into_iter()
-                .filter_map(|m| note(m, &notes).map(|l| (m.id, l)))
-                .collect()
+            let mut ranked =
+                brief::rank(pool, |id| srcs.get(&id).map(String::as_str), |id| expiring.contains_key(&id));
+            ranked.sort_by_key(|m| last.contains(&m.id));
+            ranked.into_iter().filter_map(|m| note(m, &notes).map(|l| (m.id, l))).collect()
         })
         .collect();
     // The user's scope comes second but keeps up to BRIEF_GLOBAL of the space.
@@ -615,7 +616,8 @@ pub fn stop(engine: &mut Engine, ns: &str, home: &Path, input: &Input, now: i64)
     st.ns = ns.to_string();
     st.transcript.clone_from(&input.transcript_path);
     // What went wrong and was put right says more than the general question.
-    let slips = input.transcript_path.as_deref().map(|t| slip::read(Path::new(t))).unwrap_or_default();
+    let read = input.transcript_path.as_deref().filter(|_| engine.params.stop_mistakes);
+    let slips = read.map(|t| slip::read(Path::new(t))).unwrap_or_default();
     let reason = session::ask_slips(&mut st, &slips).or(reason);
     let nudged = reason.is_some();
     // A procedure the user directed: with the same nudge, or on its own.
@@ -956,6 +958,26 @@ mod tests {
         assert!(b.contains("job number 39") && b.contains("number is 14"), "{b}");
         let body = b.lines().filter(|l| l.starts_with('#')).map(str::len).sum::<usize>();
         assert!(body <= BRIEF_CHARS, "{body}");
+    }
+
+    #[test]
+    fn brief_keeps_what_the_user_put_right_and_leaves_commands_to_the_hook() {
+        let mut e = Engine::in_memory(None).unwrap();
+        e.params.stop_mistakes = true;
+        let id = e.remember("shop", "Texts live in strings.ts", None, &[], None).unwrap().id;
+        e.set_corrected(id).unwrap();
+        for i in 0..90 {
+            e.remember("shop", &format!("Never touch the legacy module number {i}"), None, &[], None)
+                .unwrap();
+        }
+        let id = e.remember("shop", "Never run alembic upgrade as the app role", None, &[], None).unwrap().id;
+        assert!(session_start(&mut e, "shop").unwrap().contains("alembic"));
+        guard::set(e.conn(), id, &guard::parse("alembic upgrade unless ROLE=m").unwrap()).unwrap();
+        let b = session_start(&mut e, "shop").unwrap();
+        assert!(b.contains("strings.ts") && !b.contains("alembic"), "{b}");
+        // Nothing stops the command then: the brief has to say it.
+        e.params.stop_mistakes = false;
+        assert!(session_start(&mut e, "shop").unwrap().contains("alembic"));
     }
 
     #[test]

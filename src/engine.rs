@@ -100,6 +100,9 @@ pub struct Params {
     /// An agent that asks gets what is close as well as what matches (see
     /// `recall_asked`). Off with HIPPO_STRICT: only what matches.
     pub close: bool,
+    /// Known mistakes are asked about and stopped (HIPPO_STOP_MISTAKES, see
+    /// `guard`). Off, everything is as if there were no `avoid`.
+    pub stop_mistakes: bool,
     /// Minimum score to show a playbook whole, by scorer (reranked, hybrid,
     /// keyword only). From the threshold for notes up to these it is only
     /// named. Picked on eval/playbooks/dev.json.
@@ -136,6 +139,7 @@ impl Default for Params {
             asked_check: true,
             qualifier_check: true,
             close: true,
+            stop_mistakes: crate::guard::ON_BY_DEFAULT,
             tau_playbook_rr: 0.0,
             tau_playbook: 1.35,
             tau_playbook_lex: 0.45,
@@ -1231,6 +1235,8 @@ pub mod source {
     pub const AGENT: &str = "agent";
     /// Picked out of what the user typed, by the prompt hook.
     pub const CAPTURE: &str = "capture";
+    /// Saved by an agent right after the user sent its edit back (see `slip`).
+    pub const CORRECTED: &str = "corrected";
     pub const CLI: &str = "cli";
     pub const IMPORT: &str = "import";
     /// Edited in `hippo ui`.
@@ -1353,7 +1359,12 @@ fn add_column(conn: &Connection, name: &str, sql: &str) -> Result<()> {
 
 /// The `source` column, for databases of hippo 0.4 and earlier.
 fn add_source_column(conn: &Connection) -> Result<()> {
-    add_column(conn, "source", "ALTER TABLE memories ADD COLUMN source TEXT")
+    add_column(conn, "source", "ALTER TABLE memories ADD COLUMN source TEXT")?;
+    // Few are, and the brief looks for them however old they are.
+    conn.execute_batch(
+        "CREATE INDEX IF NOT EXISTS memories_corrected ON memories(namespace, id) WHERE source = 'corrected'",
+    )?;
+    Ok(())
 }
 
 /// Expiry (`Expiry`), for databases of hippo 0.5.1 and earlier. Hippo 0.5.1
@@ -3350,6 +3361,18 @@ impl Engine {
             ),
             params![ns, i64::try_from(recent).unwrap_or(-1), self.clock(), self.session],
         )?);
+        // What the user put right, however long ago; from its index.
+        let last = v.last().map_or(i64::MAX, |m| m.id);
+        v.extend(self.select_memories(
+            &format!(
+                "SELECT id, text, key, tags, created_at FROM memories
+                 WHERE namespace = ?1 AND source = 'corrected' AND superseded_by IS NULL AND key IS NULL
+                   AND id < ?2 AND {}
+                 ORDER BY id DESC LIMIT 40",
+                self.visible(3, 4)?
+            ),
+            params![ns, last, self.clock(), self.session],
+        )?);
         Ok(v)
     }
 
@@ -3718,6 +3741,12 @@ impl Engine {
 
     /// Where each of `ids` came from (see `source`); rows saved before 0.5
     /// have none and are left out.
+    /// Mark memory `id` as saved after the user sent an edit back.
+    pub fn set_corrected(&self, id: i64) -> Result<()> {
+        self.conn.execute("UPDATE memories SET source = ?1 WHERE id = ?2", params![source::CORRECTED, id])?;
+        Ok(())
+    }
+
     pub fn sources(&self, ids: &[i64]) -> Result<HashMap<i64, String>> {
         let mut stmt = self.conn.prepare_cached("SELECT source FROM memories WHERE id = ?1")?;
         let mut out = HashMap::new();

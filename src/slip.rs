@@ -141,14 +141,28 @@ pub fn fits(path: &Path, g: &guard::Guard, text: &str) -> Result<Option<guard::G
 }
 
 /// What the session at `path` put right last, also if the agent is saving
-/// something this moment.
-pub fn latest(path: &Path) -> Option<Slip> {
+/// something this moment, and whether its last edit is one after a word of
+/// the user on the one before, in whatever words: enough to know what a memory
+/// saved now is about, not to ask for one.
+pub fn latest(path: &Path) -> (Option<Slip>, bool) {
     let mut root = String::new();
     let mut ev = events(path, &mut root);
-    while matches!(ev.last(), Some(Event::Saved)) {
+    // This save itself, if it is written down already. After an earlier one
+    // the mistake has its memory, and what is saved now is something else.
+    if matches!(ev.last(), Some(Event::Saved)) {
         ev.pop();
     }
-    judge(&ev, &root).pop()
+    (judge(&ev, &root).pop(), sent_back(&ev))
+}
+
+fn sent_back(ev: &[Event]) -> bool {
+    let Some(i) = ev.iter().rposition(|e| matches!(e, Event::Said(_))) else { return false };
+    let edits = |ev: &[Event]| ev.iter().any(|e| matches!(e, Event::Edited { ok: true, .. }));
+    let before = ev[..i].iter().rposition(|e| matches!(e, Event::Said(_))).unwrap_or(0);
+    let short =
+        matches!(&ev[i], Event::Said(s) if s.chars().count() <= MAX_SAID && !s.trim_end().ends_with('?'));
+    let saved = ev[i..].iter().any(|e| matches!(e, Event::Saved));
+    short && !saved && edits(&ev[before..i]) && edits(&ev[i..])
 }
 
 fn judge_guard(ev: &[Event], g: &guard::Guard, text: &str) -> Result<Option<guard::Guard>, String> {
@@ -387,6 +401,16 @@ mod tests {
         assert_eq!(j(&sent_back, "edit: c.toml"), Ok(None));
         assert_eq!(j(&sent_back[..2], "x = 1").unwrap().unwrap().to_string(), "edit: x = 1");
         assert!(j(&sent_back, "edit: a.toml").is_ok() && j(&sent_back, "edit: x = 1").is_err());
+    }
+
+    #[test]
+    fn a_word_of_the_user_between_two_edits() {
+        let back =
+            [said("add it"), edited("/r/a"), said("texts live in strings.ts"), edited("/r/strings.ts")];
+        assert!(sent_back(&back) && judge(&back, "/r").is_empty());
+        assert!(!sent_back(&[&back[..], &[Event::Saved]].concat()), "only the first memory after it");
+        assert!(!sent_back(&back[..3]) && !sent_back(&back[..2]));
+        assert!(!sent_back(&[said("a"), ran("ls", true), said("now b"), edited("/r/a")]));
     }
 
     #[test]

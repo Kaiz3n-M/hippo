@@ -197,7 +197,8 @@ the right things at the right moments.
   a new version"*) also gets its steps, all of them, once per session; the
   brief at session start names the stored ones. See
   [Playbooks](how-it-works.md#playbooks).
-- **Before a command or an edit** (Claude Code), hippo stops one that looks
+- **Before a command or an edit** (Claude Code, with `HIPPO_STOP_MISTAKES=1`),
+  hippo stops one that looks
   like a mistake a memory is about, once per session, with the memory as the
   reason. See [Known mistakes](how-it-works.md#known-mistakes).
 - **When the agent stops** (Claude Code, Codex), hippo checks whether the

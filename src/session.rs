@@ -298,6 +298,27 @@ const CORRECTION_STARTS: &[&str] =
 /// Phrases that sound like teaching but are about the task at hand.
 const TASK_SCOPED: &[&str] = &["we don't need", "so we don't", "we don't have", "we decided to work on"];
 
+/// After "actually" or "no", words that ask for the last edit to be done
+/// another way: "actually i want failed to carry a reason, redo it".
+const REDO: &[&str] = &[
+    " i want ",
+    " i'd like ",
+    " make it ",
+    " make that ",
+    " can you ",
+    " could you ",
+    " redo ",
+    " undo ",
+    " change it ",
+    " change that ",
+    " let's ",
+    " try ",
+    " do it ",
+];
+/// Unless they say how it is always done.
+const LASTING: &[&str] =
+    &[" always ", " never ", " every", " all ", " each ", " any ", " in general ", " whenever "];
+
 /// The first sentence of a prompt that sounds like the user teaching, if
 /// the capture rules did not already keep it.
 pub fn teaching(prompt: &str) -> Option<String> {
@@ -321,7 +342,10 @@ pub fn teaching(prompt: &str) -> Option<String> {
             if s.ends_with('?') || s.split_whitespace().count() < 3 {
                 continue;
             }
-            let correction = CORRECTION_STARTS.iter().any(|c| lower.starts_with(c));
+            let spoken = format!(" {} ", lower.replace('\u{2019}', "'").replace([',', '.', '!', ';'], " "));
+            let has = |list: &[&str]| list.iter().any(|w| spoken.contains(w));
+            let correction =
+                CORRECTION_STARTS.iter().any(|c| lower.starts_with(c)) && (!has(REDO) || has(LASTING));
             if TASK_SCOPED.iter().any(|t| lower.contains(t)) {
                 continue;
             }
@@ -648,6 +672,11 @@ mod tests {
         );
         assert_eq!(teaching("actually it's port 8080").as_deref(), Some("actually it's port 8080"));
         assert!(teaching("do we always use pnpm?").is_none());
+        // Another way to do the last edit is no preference; a rule is.
+        assert!(teaching("actually i want failed to carry a reason, redo it").is_none());
+        assert!(teaching("Actually, make it async.").is_none());
+        assert!(teaching("actually i want every error to carry a reason").is_some());
+        assert!(teaching("no, that's the staging one").is_some());
         assert!(teaching("fix the failing test").is_none());
         assert!(teaching("```\nwe always use tabs\n```").is_none());
         assert!(teaching("/compact keep the reason").is_none());

@@ -8,7 +8,11 @@ use std::process::{Command, Stdio};
 
 fn hippo(home: &Path, args: &[&str]) -> Command {
     let mut c = Command::new(env!("CARGO_BIN_EXE_hippo"));
-    c.args(args).env("HIPPO_HOME", home).env("HIPPO_NO_MODEL", "1").env_remove("HIPPO_DB");
+    c.args(args)
+        .env("HIPPO_HOME", home)
+        .env("HIPPO_NO_MODEL", "1")
+        .env("HIPPO_STOP_MISTAKES", "1")
+        .env_remove("HIPPO_DB");
     c.current_dir(home).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
     c
 }
@@ -72,6 +76,28 @@ fn a_known_mistake_is_stopped_once_per_session() {
     assert!(h["permissionDecisionReason"].as_str().unwrap().contains("the app role may not change"), "{v}");
     assert_eq!(before(&home, "a", "Bash", &wrong), "", "the second time it goes through");
     assert_ne!(before(&home, "b", "Bash", &wrong), "", "another session");
+    let mut off = hippo(&home, &["hook", "pre-tool"]).env("HIPPO_STOP_MISTAKES", "0").spawn().unwrap();
+    let ev = json!({"session_id": "off", "cwd": home, "tool_name": "Bash", "tool_input": wrong});
+    off.stdin.take().unwrap().write_all(ev.to_string().as_bytes()).unwrap();
+    assert!(off.wait_with_output().unwrap().stdout.is_empty(), "switched off");
+    // Off, `remember` does not speak of it.
+    for (on, n) in [("1", 1), ("0", 0)] {
+        let mut c = hippo(&home, &["serve"]).env("HIPPO_STOP_MISTAKES", on).spawn().unwrap();
+        let info = json!({"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "0"}});
+        for m in [
+            json!({"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": info}),
+            json!({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+            json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}),
+        ] {
+            writeln!(c.stdin.as_mut().unwrap(), "{m}").unwrap();
+        }
+        let mut lines = BufReader::new(c.stdout.take().unwrap()).lines();
+        let tools = lines.nth(1).unwrap().unwrap();
+        assert!(tools.contains("cues"));
+        assert_eq!(tools.matches("\"avoid\"").count(), n, "{on}");
+        drop(c.stdin.take());
+        c.wait().unwrap();
+    }
     // Replaced: it ends with the old memory, and the reply says so.
     let said = remember(
         &home,
