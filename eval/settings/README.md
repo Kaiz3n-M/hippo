@@ -93,3 +93,56 @@ repositories, written by the same model after the code is frozen again, run
 once. The prompt asks for slightly smaller repositories (8 to 10 files of 10
 to 35 lines), to stay within the money there is. 4c is not repeated. There is
 no third try in this round of work: if a point fails, the feature is held.
+
+### Result: held
+
+Code frozen in 04aa988; `test2.json` (sha256 1522daff...) has 12 repositories,
+96 changed notes and 168 others, and was run once.
+
+| | asked | found |
+|---|---|---|
+| 1. changed notes marked | 50% | 52% right (50 of 96; 42-62%); next-0.16 marks 1, for a file that is gone |
+| 2. false marks | 1% | 0 of 168 (0-2.2%) |
+| 3. new marks that are right | 95% | 98% (50 of 51; "three instances" was taken for `ask-timeout = 3s`) |
+| 4a. present value given, no files | +30 points | +49 (47 of 96 against 0) |
+| 4b. same and apart notes | -2 points | +0.6 (166 of 168 against 165) |
+| 5. time | below | not shown to hold |
+| 6. tokens | mark at most 30 | **38 at most**, 21 on average; 3 of 51 were above 30 |
+| 7. safety | | the tests in `src/settings/tests.rs` pass |
+| 8. `eval/staleness`, development half; `hippo bench` | same | no valid memory marked (0 of 90); same output |
+
+Point 6 failed and point 5 is not shown, so by the rule it does not ship as it was. Point 1 holds by two
+notes: its interval reaches down to 42%.
+
+After the test, two things were changed: a mark has at most 30 tokens (a long
+path or name is cut to its end), and a count is not taken for a time. On the
+same sets, which prove nothing any more, that gives 50 marks, all right, 29
+tokens at most. It has not been tried on a new set.
+
+Time, milliseconds more than next-0.16, medians, release build, after a later
+change that only makes it read less. The machine was busy with other work all
+the time (load 17 to 40 on 11 cores), and medians of the same build differ by
+up to 40 ms from run to run, so these say little beyond the order of size:
+
+| | asked | two runs, load 18 to 31 |
+|---|---:|---:|
+| save that states a value, 500 files | 20 | 23, 21 |
+| the same, 20,000 files | 100 | 71, 61 |
+| save without a value | 1 | 0.3 to 0.9 |
+| recall, nothing changed | 5 | 6, 10 (500 files); 1, 0 (20,000) |
+| recall, a mark for the first time | 60 | 60, 74; 51, 73 |
+| recall, the same mark again | 5 | 11, 2; 6, 6 |
+
+An earlier build, at load 17 to 26, had 16, 107, 0.6, 2 and 6, 29 and 50, 3
+and -4. To be measured again on a quiet machine.
+
+A marked note takes about 20 tokens of a reply that has a fixed room, so the
+last and least related note of a long reply can be left out for a shorter one.
+
+## Real repositories
+
+The facts of `eval/anchors/history-*.json` (47 open-source projects, four
+commits each) were used while this was built, so they are no proof either. Of
+65 facts about settings other than versions that changed, 16 were marked (25%):
+real projects have many settings with the same value, and notes in the
+synthetic sets are easier. Of 1,123 facts that stayed true, none was marked.

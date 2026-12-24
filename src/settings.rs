@@ -656,11 +656,15 @@ fn rate(c: &Claim, file: &str, s: &Setting, v: &Val, fit: Fit) -> Option<Rate> {
     }
     let link = sure + around + own_file + env;
     let few = matches!(c.val, Val::Num(n, Unit::None) if n < 20.0 || n % 100.0 == 0.0);
-    let linked = match &c.val {
-        Val::Word(_) => telling && link >= 0.5,
-        Val::Num(..) if few => link >= 1.0,
-        _ => link >= 0.5 || link + weak >= 0.7,
-    } && missed < 1.0;
+    // "Three instances" are not `3s`.
+    let other = matches!((&c.val, v), (Val::Num(_, Unit::None), Val::Num(_, u)) if *u != Unit::None);
+    let linked = !other
+        && match &c.val {
+            Val::Word(_) => telling && link >= 0.5,
+            Val::Num(..) if few => link >= 1.0,
+            _ => link >= 0.5 || link + weak >= 0.7,
+        }
+        && missed < 1.0;
     Some(Rate { score, enough: named && score >= enough, linked })
 }
 
@@ -965,7 +969,19 @@ fn lazily(conn: &Connection, ids: &[i64], here: Option<&Repo>) -> anyhow::Result
             of.push((*id, t));
         }
     }
-    if of.is_empty() { Ok(()) } else { record_all(conn, &of, &here.root) }
+    if of.is_empty() {
+        return Ok(());
+    }
+    record_all(conn, &of, &here.root)?;
+    // One that states nothing is not looked at again.
+    let commit = stale::head(&here.root).unwrap_or_default();
+    let mut none = conn.prepare_cached(
+        "INSERT OR IGNORE INTO memory_setting (id, n, root, commit_sha, place) VALUES (?1, 0, ?2, ?3, '')",
+    )?;
+    for (id, _) in &of {
+        none.execute(params![id, here.root.to_string_lossy(), commit])?;
+    }
+    Ok(())
 }
 
 fn digest(s: &str) -> String {
@@ -996,6 +1012,15 @@ fn at(of: &[&Setting], v: &Val, hint: Unit) -> Vec<(usize, usize)> {
 
 fn holds(of: &[&Setting], v: &Val, hint: Unit) -> bool {
     of.iter().any(|s| read::values(&s.raw).iter().any(|(x, _)| fit(v, x, hint).is_some()))
+}
+
+/// The last part of a name, in lower case: `size` of `pool.size`.
+fn end(chain: &[String]) -> String {
+    end_of(chain.last().map_or("", String::as_str)).to_ascii_lowercase()
+}
+
+fn end_of(name: &str) -> &str {
+    name.rsplit('.').next().unwrap_or(name)
 }
 
 /// Where a setting is now: its file and its chain.
@@ -1083,13 +1108,22 @@ fn changed(
         by_root.entry(root).or_default().push(row);
     }
     for (root, rows) in by_root {
+        // Only the lines that may have one of the names looked for.
+        let leafs: BTreeSet<String> = rows.iter().flat_map(|r| &r.places).map(|p| end(&p.chain)).collect();
+        let wanted = |l: &str, open: &str| {
+            leafs.iter().any(|n| l.contains(n.as_str()) || end_of(open).eq_ignore_ascii_case(n))
+        };
         let read_all = |names: BTreeSet<&str>| -> HashMap<String, Vec<Setting>> {
             let ok = |f: &&str| read::kind(f).is_some() && versions::plain_path(f);
             let names: Vec<&str> = names.into_iter().filter(ok).collect();
             let one = |f: &str| {
                 let t = versions::text_of(&root, f, MAX_FILE)?;
-                Some((f.to_string(), read::settings(f, &t, &|_, _| true)))
+                Some((f.to_string(), read::settings(f, &t, &wanted)))
             };
+            // Waking the threads costs more than reading a few files.
+            if names.len() < 32 {
+                return names.into_iter().filter_map(one).collect();
+            }
             names.into_par_iter().filter_map(one).collect()
         };
         let names: BTreeSet<&str> =
@@ -1178,7 +1212,7 @@ fn changed(
             let then: Files = texts
                 .iter()
                 .filter(|((c, _), _)| *c == r.commit)
-                .map(|((_, f), t)| (*f, read::settings(f, t, &|_, _| true)))
+                .map(|((_, f), t)| (*f, read::settings(f, t, &wanted)))
                 .collect();
             let aside = beside.contains(r.commit.as_str());
             let mut said: Vec<String> = Vec::new();
@@ -1247,6 +1281,9 @@ fn since(m: &Moved, then: &Files, now: &Files, aside: bool) -> Option<(String, V
     out
 }
 
+/// The longest mark, in characters.
+const MARK: usize = 103;
+
 /// "db.ports in docker-compose.yml is now 5434, was 5433".
 fn line(m: &Moved, now: &str) -> Option<String> {
     let wordy = |s: &str| {
@@ -1270,7 +1307,20 @@ fn line(m: &Moved, now: &str) -> Option<String> {
     // A long name could say anything.
     let short = re!(r"^[\w./-]{1,48}$").is_match(&name) && read::words(&name).len() <= 8;
     let name = if short { format!("{name} in ") } else { String::new() };
-    let l = format!("{name}{} is now {now}, was {}", versions::shown(file), m.was.said);
+    let say = |name: &str, file: &str| format!("{name}{file} is now {now}, was {}", m.was.said);
+    let mut l = say(&name, versions::shown(file));
+    // At most 30 tokens with "may be outdated: ": the file, then the end of
+    // the name, then neither.
+    let base = file.rsplit('/').next().unwrap_or(file);
+    let end = own.rsplit('.').next().unwrap_or(own);
+    for (name, file) in [(name.as_str(), base), (&*format!("{end} in "), base), ("", base)] {
+        if l.len() > MARK {
+            l = say(name, file);
+        }
+    }
+    if l.len() > MARK {
+        return None;
+    }
     crate::inject::flag(&l).is_none().then_some(l)
 }
 

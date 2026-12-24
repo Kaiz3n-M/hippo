@@ -145,6 +145,25 @@ fn a_value_that_stands_alone_is_the_one_meant() {
 }
 
 #[test]
+fn a_count_is_not_a_time_and_a_mark_is_short() {
+    let conf = "collector {\n  http {\n    ask-timeout = 3s\n  }\n}\n";
+    let file = "src/main/resources/production.conf";
+    let text = "Production runs three instances of the collector.";
+    assert_eq!(case("count", &[(file, conf)], text, &[(file, &conf.replace("3s", "5s"))]), None);
+    let key = "mp.messaging.incoming.inbound-shipments.address";
+    let (old, new) = (format!("{key}=inbound.shipments\n"), format!("{key}=inbound.asn.v2\n"));
+    let file = "src/main/resources/application.properties";
+    let m = case(
+        "long",
+        &[(file, &old)],
+        "Inbound shipment messages are consumed from the AMQP queue inbound.shipments.",
+        &[(file, &new)],
+    );
+    let m = m.unwrap();
+    assert!(m.len() <= 120 && m.contains("application.properties is now inbound.asn.v2, was inbound"), "{m}");
+}
+
+#[test]
 fn a_file_with_another_name_is_followed() {
     let old = "worker:\n  concurrency: 5\n  poll_seconds: 3\n";
     let p = Project::new("renamed", &[("config/default.yaml", old)]);

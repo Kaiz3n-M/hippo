@@ -548,20 +548,29 @@ fn lines(name: &str, text: &str, wanted: Wanted) -> Vec<Setting> {
         }
         // `getenv("POOL", 10)`, `env.PORT || 3000`, `${PORT:-3000}`,
         // `--workers 4`, `.default(600)`.
-        let mut each = |r: &regex::Regex| {
+        let mut each = |sign: &[&str], r: &regex::Regex| {
+            if !sign.iter().any(|s| t.contains(s)) {
+                return;
+            }
             for c in r.captures_iter(t) {
                 add(Some(&c[1]), c[2].trim().trim_matches(['"', '\'', '`']));
             }
         };
-        each(re!(
-            r#"\(\s*["'`]([A-Za-z_][\w.-]+)["'`]\s*,\s*("[^"]{1,60}"|'[^']{1,60}'|[\w][\w.* :()]{0,50}?)\s*[,)]"#
-        ));
-        each(re!(
-            r#"([A-Za-z_]\w+)["'\])]*\s*(?:\|\||\?\?|\bor\b|\?:)\s*("[^"]{1,60}"|'[^']{1,60}'|[0-9][\w.* ]*)"#
-        ));
-        each(re!(r"\$\{(\w+):?[-=]([^}$]{1,60})\}"));
-        each(re!(r#"["']--?([a-z][\w-]+)["'],\s*("[^"]{1,60}"|'[^']{1,60}')"#));
-        each(re!(r#"--?([a-z][\w-]+)[= ]["']?([\w.:%-]+)"#));
+        each(
+            &["("],
+            re!(
+                r#"\(\s*["'`]([A-Za-z_][\w.-]+)["'`]\s*,\s*("[^"]{1,60}"|'[^']{1,60}'|[\w][\w.* :()]{0,50}?)\s*[,)]"#
+            ),
+        );
+        each(
+            &["||", "??", "or", "?:"],
+            re!(
+                r#"([A-Za-z_]\w+)["'\])]*\s*(?:\|\||\?\?|\bor\b|\?:)\s*("[^"]{1,60}"|'[^']{1,60}'|[0-9][\w.* ]*)"#
+            ),
+        );
+        each(&["${"], re!(r"\$\{(\w+):?[-=]([^}$]{1,60})\}"));
+        each(&["\"-", "'-"], re!(r#"["']--?([a-z][\w-]+)["'],\s*("[^"]{1,60}"|'[^']{1,60}')"#));
+        each(&["-"], re!(r#"--?([a-z][\w-]+)[= ]["']?([\w.:%-]+)"#));
         if let Some(d) = re!(r"\.default\(\s*([^()]{1,40}(?:\([^()]*\))?)\s*\)").captures(t)
             && let Some(key) =
                 within.first().map(String::as_str).or_else(|| t.split(':').next().filter(|k| k.len() < 60))
