@@ -222,85 +222,6 @@ const TONGUES: &[Tongue] = &[
                vuole|week|weekend|x|xche|xke|xo",
     },
     Tongue {
-        back: "wo wir standen|woran wir|woran|dran waren|saßen|sassen|stand|letzten stand|letzter stand|\
-               wo ich war|abgebrochen|halb|bis zum ende|worum gings|was offen|was wir|noch nicht durch|\
-               nicht durch|angefangen|angefangene|angefangenen|begonnen|begonnene|unerledigt|unerledigte|\
-               was noch|wo es|wo mussten|hangen geblieben|hangengeblieben|steckengeblieben|noch was zu tun|\
-               zu tun|ausstehend|ausstehende|aussteht|offenes|wo waren wir|wo war ich|wo warst|wo wir|wo du|\
-               wo ich|wo sind wir|wo haben wir|wo hatten wir|wo stehen wir|wo standen wir|was war noch|\
-               was ist noch|was steht noch|was stand noch|was fehlt|was hat|wie weit|was haben wir|\
-               was hatten wir|stehengeblieben|stehen geblieben|aufgehort|liegengeblieben|liegen geblieben|\
-               halbfertig|halbfertige|halbfertiges|halb fertig|nicht fertig|nie fertig|noch fertig|\
-               noch offen|noch was offen|offen|offene|offenen|mittendrin|unterbrochen|unvollendet|unfertig|\
-               ubrig|ubrige|ubrigen|noch gefehlt|gefehlt|da war doch|noch aus|stand von|den faden|der stand|\
-               nachster schritt|nachsten schritt|nachste schritt",
-        on: "fortsetzung|zuende bringen|zuende|bis zum schluss|auf gehts|auf geht es|zieh das|zieh es|\
-               ziehen wir|resume|ubernimm|ubernehmen|macht mal weiter|mahc|kanns weiter|kann es weiter|\
-               gleicher kram|same procedure|weiter machen|pack ma|pack mas|packen wir|packs an|voran|\
-               vorwarts|und dann|angreifen|ranklotzen|schluss machen|abarbeitung|erledigt|weiter gehen|\
-               weitergeht|weiter gehn|weiterhin|weiterzumachen|weitermacht|mach weiter|macht weiter|setz|\
-               setze|abhaken|wieder einsteigen|einsteigen|einstieg|wieder ansetzen|ansetzen|zu ende bringen|\
-               fertigstellen|fertigstellung|fertig bringen|fertig kriegen|fertigkriegen|wegarbeiten|\
-               wegschaffen|abschluss|abrunden|ran da|ranmachen|nochmal los|zweiter teil|zweiter anlauf|\
-               nachster schritt|nachstes stuck|gleicher stand|selbe wie|gleiche wie|wiederaufnahme|loslegen|\
-               nahtlos|bin zuruck|da bin ich|weiter|weitermachen|weitergehen|weitergehts|weiterarbeiten|\
-               weiterfuhren|weitere|gehts weiter|geht es weiter|fortsetzen|fortfahren|fortfuhren|fahr fort|\
-               fahre fort|setz fort|setze fort|fort|anknupfen|knupf|knupfe|fertig|fertigmachen|\
-               fertig machen|abschliessen|schliess|schliesse|beenden|beende|zu ende|vollenden|erledigen|\
-               erledige|abarbeiten|zum abschluss|vom tisch|rest|den rest|der rest|restliche|restlichen|\
-               leg los|legen wir los|los|los gehts|nochmal ran|wieder ran|ran|wieder aufnehmen|wieder auf|\
-               wiederaufnehmen|aufnehmen|teil zwei|teil 2|nachste runde|nachster teil|zweite runde|\
-               runde zwei|runde 2|gleiche baustelle|selbe baustelle|dasselbe|das gleiche|gleiches thema|\
-               gleiche aufgabe|bin wieder da|wieder da|wieder hier|zuruck|bins wieder|ich bins|durchziehen|\
-               dranbleiben|bleib dran|bring das|mach mal|leg gern los|nachste|nachsten|nachstes",
-        before: "as yesterday|gesterns|letzten sitzungen|letzter session|letzter sitzung|gester|gestrn|\
-               heute morgen|heute nacht|letzte nacht|letzte woche|vorhin|neulich|letztens|letztes|zuletzt|\
-               vor der pause|gestern|gestrige|gestrigen|vorgestern|gestern abend|letzte session|\
-               letzten session|letzte sitzung|letzten sitzung|letzte mal|letztes mal|letzten mal|vorherige|\
-               vorherigen|vorige|vorigen|weisst du noch|weist du noch|erinnerst|erinnern",
-        filler: "ab|abend|abends|aber|abgesturzt|abhauen|ach|ah|ahnung|akku|alle|alleine|allem|alles|allzu|\
-               also|alter|am|an|anfang|anfangen|angefangen|angehen|anruf|arbeit|arbeiten|arbeitest|auf|\
-               aufgabe|aufgaben|augen|aus|ausgeschlafen|autobahn|bahn|baustelle|beim|bekam|bekommen|bereit|\
-               bescheid|besprochen|besser|besuch|bett|bevor|bin|bis|bisschen|bissl|bist|bitte|bitteschon|\
-               bleibt|bloss|brauche|bring|bringen|buro|call|chaos|chat|chef|computer|da|dabei|dachte|damit|\
-               danach|danke|dankeschon|dann|daran|darum|das|dass|davon|dazu|dein|deine|deinem|deiner|deins|\
-               dem|den|denn|der|des|details|dich|die|dienst|dies|diese|dieser|dieses|diesmal|ding|dinge|dir|\
-               direkt|doch|dort|dran|drin|du|durch|eben|egal|eher|eigenen|eigentlich|ein|eine|einem|einen|\
-               einer|einfach|einfachsten|eingepennt|eingeschlafen|einkaufen|einmal|eins|ende|endlich|\
-               energie|er|erklaren|erst|erstmal|es|essen|etwas|euch|euer|fahr|familie|fangen|fehlt|\
-               feierabend|feiertage|feiertagen|fertig|finger|fit|fix|flott|frage|fragt|frau|frei|freue|\
-               freund|freundin|frisch|frohe|fur|gab|ganz|gar|gassi|gaste|geb|geben|geblieben|geduscht|\
-               gegangen|gegessen|geh|gehen|gehn|geht|gehts|geil|gemacht|gemutlich|genau|genauso|genug|\
-               gepennt|gerade|gern|gerne|geschafft|geschenke|geschlafen|gestartet|gestresst|gewesen|gewohnt|\
-               geworden|gibt|gibts|gleich|gleiche|gleichen|grad|grade|grosse|grosser|gruezi|gruss|gut|gute|\
-               guten|hab|habe|haben|habs|halbe|hallo|hallochen|halloo|halt|hande|handy|hast|hat|hatt|hatte|\
-               hatten|hattest|hau|heim|her|herum|heute|hey|hi|hier|hilf|hin|hinter|hmm|hoffe|hoi|hor|hund|\
-               ich|ihr|im|in|ins|internet|irgendwas|irgendwie|irre|ist|ja|jaa|jaja|je|jetzt|jo|junge|kaffe|\
-               kaffee|kaffeepause|kalt|kann|kannst|kanst|kaputt|katze|kaum|kein|keine|keinen|keiner|kenne|\
-               kinder|klar|kollege|kollegen|kollegin|komm|kommen|kommt|konnen|konnt|konnte|konnten|konntest|\
-               kontext|kopf|kopfhorer|kraft|kram|krieg|kriegen|kriegst|kumpel|kurz|kurze|kurzes|lange|\
-               langer|laptop|lass|lassen|lasst|lauft|laune|leg|leider|leute|los|lust|ma|mach|mache|machen|\
-               machs|machst|machste|macht|machten|mahlzeit|mail|mails|mal|man|meeting|meetingmarathon|\
-               meetings|mehr|mein|meine|merci|mich|mikro|minute|minuten|mir|mit|mittag|mittagessen|mitten|\
-               mochte|moin|morgen|morgens|motivation|motiviert|mude|muder|musik|muss|mussen|musst|musste|na|\
-               nabend|nach|nachste|nacht|nachts|nachtsfest|naher|naja|name|naturlich|nee|nehmen|nen|nerven|\
-               neu|neue|neuer|neues|nicht|nichts|nimm|nix|noch|nochmal|nu|nun|nur|ob|oder|ohne|ohren|ok|\
-               okay|paar|paarmal|pause|pc|pennen|per|perfekt|pfanne|plaetzchen|plan|plaudern|plotzlich|pls|\
-               projekt|punkt|quasi|raus|rechner|regen|regnet|rein|restlos|ruckfragen|rum|runter|sache|\
-               sachen|sag|sage|schaffen|schau|schirm|schlaf|schlafen|schlecht|schluss|schnee|schneit|\
-               schnell|schon|schonen|schonmal|schritt|schwiegereltern|sehr|sei|seit|selbe|selben|selber|\
-               selbst|servus|session|sich|sie|sieh|sind|sitz|sitze|sitzung|so|sofort|solala|soll|sollen|\
-               sollte|sondern|sonne|sorry|sozusagen|spat|spater|sport|stand|start|starten|stehen|steht|\
-               stehts|stelle|stress|strom|stuck|stucke|stumm|stunde|stunden|sturzte|super|tach|tag|tasse|\
-               tauchen|tee|teil|telefon|text|thema|toll|treffen|trotzdem|tschuss|uberall|ubern|ublich|um|\
-               ums|unbedingt|und|uns|unser|unterwegs|urlaub|versuch|versuche|viel|vielleicht|voll|vom|von|\
-               vor|vorab|vorher|vorne|wach|wahrend|war|ware|waren|wars|warst|warten|wartet|warum|was|weg|\
-               weggedost|weih|weihnachten|weihnachtsstress|weil|weiss|weisst|weisste|wenn|wer|werden|wetter|\
-               wichtig|wie|wieder|will|willst|wir|wird|wirklich|wlan|wo|woche|wochenend|wochenende|wohl|\
-               wollen|wollt|wollte|wollten|woran|wurd|wurde|wurden|wurdest|zeit|zettel|zeug|zieh|ziehen|\
-               ziemlich|zu|zug|zugig|zuhause|zum|zur|zusammen|zwei|zwischen",
-    },
-    Tongue {
         back: "la ou on|ce quon a|detat davancement|etat davancement|avancement dhier|point sur|\
                pas encore fini|il manquait|manquait|il manque|manque|quoi encore|ce quon|ce que tu|\
                ce que nous|ce que je|entame|entamee|commencee|arretees|quon a|quon avait|on avait|on a pas|\
@@ -473,7 +394,7 @@ fn plain(text: &str) -> String {
         'ñ' => 'n',
         c => c,
     };
-    text.to_lowercase().replace(['\'', '\u{2019}', '`'], "").replace('ß', "ss").chars().map(fold).collect()
+    text.to_lowercase().replace(['\'', '\u{2019}', '`'], "").chars().map(fold).collect()
 }
 
 fn words(text: &str) -> Vec<&str> {
@@ -883,8 +804,6 @@ mod tests {
             "Hi! Slept badly, brain is mush. Can you carry on?",
             "dove eravamo rimasti?",
             "Ciao, continuiamo il lavoro di ieri",
-            "mach weiter",
-            "Wo waren wir gestern stehengeblieben?",
             "on en était où ?",
             "¿por dónde íbamos?",
         ] {
