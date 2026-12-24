@@ -19,7 +19,8 @@ The same binary is the MCP server, the hook runner and a CLI. Run
 | `hippo doctor` | check the database, models, project detection and each agent's setup, and count stored secrets |
 | `hippo scan` | list memories that hold a secret or read as instructions to the agent; `--apply` masks the secrets in place. In a git repository it also reads the manifests into [stack facts](how-it-works.md#project-facts-from-manifests) now (the session-start hook does it when they change) and lists them, with any a memory of yours keeps out |
 | `hippo ui` | see, ask, edit and delete memories in a local web page |
-| `hippo export` / `hippo import` | JSON Lines backup and restore |
+| `hippo import` | save the notes you already have: agents' instruction files, Claude Code's memory, other memory servers; see [Import](#import-the-notes-you-already-have) |
+| `hippo export` | JSON Lines backup; `hippo import` restores it |
 | `hippo team init\|share\|unshare\|sync\|status` | share project memories with your team through git (see [below](#sharing-with-a-team)) |
 | `hippo setup <agent>` | connect an agent (see [agents.md](agents.md)) |
 | `hippo hook <event>` | run as an agent hook (installed by `setup`) |
@@ -79,19 +80,59 @@ Databases from 0.5.1 and earlier get two columns (`expires_at`, `session`) the
 first time 0.6 opens them. Older hippo binaries keep working on them but recall
 expiring memories as if they were permanent.
 
-## Backup, move, migrate
+## Import the notes you already have
+
+```sh
+hippo import                         # finds your agents' notes and shows what it would save
+hippo import --yes                   # saves it
+hippo import ~/notes --dry-run       # a folder of Markdown files, or one file
+hippo import "$HOME/.claude-mem/claude-mem.db" --dry-run
+```
+
+Without a path, in a repository, it reads `CLAUDE.md`, `.claude/CLAUDE.md`,
+`CLAUDE.local.md`, `AGENTS.md`, `GEMINI.md`, `.cursorrules`,
+`.github/copilot-instructions.md`, the rules in `.claude/rules`,
+`.cursor/rules` and `.github/instructions`, the memory folder Claude Code
+keeps for the project, and your own `CLAUDE.md`, rules, Codex `AGENTS.md` and
+`GEMINI.md`. It only shows them until you add `--yes`. A path you name is
+imported at once, unless you add `--dry-run`.
+
+| source | what is read | goes to |
+|---|---|---|
+| instruction files and rules | one memory per list item, table row, commented command or paragraph | the project; `global` for those in your home folder |
+| Claude Code's memory folder | one memory per file; `MEMORY.md` for what it says itself | the project; `global` for `type: user` |
+| other Markdown | as instruction files, with the title | the current project |
+| mcp-memory-service (`sqlite_vec.db`, or its JSON export) | live memories, with tags and dates | `global`; a named store to a namespace of its name |
+| claude-mem (`claude-mem.db`, or its JSON export) | the facts of decisions and discoveries; `--all` for every observation | the project of each |
+| mem0 (JSON from `get_all()`, or an export with a list of memories) | each memory, with its date | `global` |
+| the [reference memory server](https://github.com/modelcontextprotocol/servers/tree/main/src/memory) (`memory.jsonl`) | each observation ("John_Smith: Speaks fluent Spanish") and relation ("John_Smith works at Anthropic") | `global` |
+
+`--into <namespace>` puts everything in one place instead.
+
+- **How a file is cut.** An item keeps the heading and the "Never do these:"
+  line it stands under when it does not say them itself. Numbered steps, a
+  sentence with its sub-points and a code block stay in one memory (long steps
+  are cut and say "step 2 of 9"). A rule for some files says for which. HTML
+  comments and included files (`@docs/x.md`) are left out, and what is left out
+  is listed, except comments and lines without content.
+- **Again.** Importing twice adds nothing. What you forgot or replaced since is
+  not brought back (`--again` does), for which hippo keeps a hash of each
+  imported text. When a line has gone from a file, the memory it gave is named,
+  not deleted.
+- **Safety.** The sources are opened read-only. Secrets are masked before
+  anything is shown or saved, invisible characters are removed, and a line that
+  reads as an instruction to override the agent is saved but marked, and hooks
+  never add it to a prompt.
+- Your agent still loads its own `CLAUDE.md` or `AGENTS.md`. Importing them
+  helps the other agents you use, and `recall`; in the agent that reads the
+  file anyway, a prompt may now carry a line of it twice.
+
+## Backup and move
 
 ```sh
 hippo export > memories.jsonl            # every namespace, oldest first
 hippo import memories.jsonl              # on another machine; restatements are skipped
-hippo import ~/memory.jsonl              # the reference MCP memory server's knowledge graph
 ```
-
-`import` also reads the `memory.jsonl` of
-[`@modelcontextprotocol/server-memory`](https://github.com/modelcontextprotocol/servers/tree/main/src/memory).
-Each observation becomes a memory ("John_Smith: Speaks fluent Spanish"), and
-each relation becomes a sentence ("John_Smith works at Anthropic"). They go to
-your global memory unless you pass `--into <namespace>`.
 
 ## Sharing with a team
 

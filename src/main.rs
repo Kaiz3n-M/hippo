@@ -10,6 +10,7 @@ mod engine;
 mod glossary;
 mod hook;
 mod http;
+mod import;
 mod inject;
 mod links;
 mod many;
@@ -17,6 +18,7 @@ mod mcp;
 mod model;
 mod namesake;
 mod newer;
+mod notes;
 mod owner;
 mod playbook;
 mod playbook_eval;
@@ -280,14 +282,39 @@ enum Cmd {
         #[arg(long)]
         only: Option<String>,
     },
-    /// Read JSON Lines from a file (or - for stdin): hippo's export format, or
-    /// the reference MCP memory server's memory.jsonl.
+    /// Save notes you already have as memories.
+    ///
+    /// Reads Markdown (CLAUDE.md, AGENTS.md, Cursor and Copilot rules, Claude
+    /// Code's memory folder, any .md file), the databases of
+    /// mcp-memory-service and claude-mem, JSON exports of those and of mem0,
+    /// the reference MCP memory server's memory.jsonl, and `hippo export`.
+    /// The files are only read. Importing again adds only what is new.
+    ///
+    /// Without a path: finds what agents keep for this project and for you,
+    /// shows what would be saved, and saves it with --yes.
     Import {
-        file: PathBuf,
-        /// Put everything in this namespace (default: as exported; knowledge
-        /// graphs go to global).
+        /// Files or folders, or - for JSON on stdin.
+        paths: Vec<PathBuf>,
+        /// Put everything in this namespace (default: a project's files in
+        /// that project, your own in global; stores shared by all projects,
+        /// and knowledge graphs, in global; an export as exported).
         #[arg(long)]
         into: Option<String>,
+        /// Show what would be saved, and save nothing.
+        #[arg(long)]
+        dry_run: bool,
+        /// Save what was found when no path is given.
+        #[arg(long, conflicts_with = "dry_run")]
+        yes: bool,
+        /// List every memory a dry run would save, not the first 40 of each source.
+        #[arg(long)]
+        full: bool,
+        /// Also save what an earlier import saved and is gone since.
+        #[arg(long)]
+        again: bool,
+        /// From claude-mem, take every observation, not only decisions and discoveries.
+        #[arg(long)]
+        all: bool,
     },
     /// Run as an agent hook (reads the hook's JSON on stdin).
     Hook {
@@ -846,7 +873,7 @@ async fn main() -> Result<()> {
         };
         let o = setup::Options { dry_run, no_hooks, remove };
         let other = |a| setup::agent(a, o, download);
-        return match agent {
+        let done = match agent {
             Agent::ClaudeCode => setup::claude_code(setup::Options { dry_run, no_hooks, remove }, download),
             Agent::ClaudeDesktop => other(setup::Agent::ClaudeDesktop),
             Agent::Cursor => other(setup::Agent::Cursor),
@@ -858,6 +885,12 @@ async fn main() -> Result<()> {
             Agent::Factory => other(setup::Agent::Factory),
             Agent::Cline => other(setup::Agent::Cline),
         };
+        if done.is_ok() && !dry_run && !remove {
+            println!(
+                "Already have notes (CLAUDE.md, AGENTS.md, another memory server)? In a project, `hippo import` shows what it would keep of them."
+            );
+        }
+        return done;
     }
     if let Cmd::Extract { signals } = cli.cmd {
         for l in std::io::stdin().lines() {
@@ -900,7 +933,7 @@ async fn main() -> Result<()> {
             | Cmd::Team { .. }
             | Cmd::Project { .. }
             | Cmd::Scan { .. }
-    );
+    ) || matches!(&cli.cmd, Cmd::Import { paths, dry_run, yes, .. } if *dry_run || (paths.is_empty() && !yes));
     let (embedder, reranker) = if no_search || matches!(cli.cmd, Cmd::Tidy { undo: true, .. }) {
         (None, None)
     } else if defer {
@@ -1179,23 +1212,69 @@ async fn main() -> Result<()> {
             let n = transfer::export(&mut engine, only.as_deref(), &mut std::io::stdout().lock())?;
             eprintln!("exported {n} memories");
         }
-        Cmd::Import { file, into } => {
-            let r = if file.as_os_str() == "-" {
-                transfer::import(&mut engine, std::io::stdin().lock(), into.as_deref())?
-            } else {
-                let f = std::fs::File::open(&file).with_context(|| format!("opening {}", file.display()))?;
-                transfer::import(&mut engine, std::io::BufReader::new(f), into.as_deref())?
+        Cmd::Import { paths, into, dry_run, yes, full, again, all } => {
+            use std::io::{BufRead, Read};
+            let show = dry_run || (paths.is_empty() && !yes);
+            let lines = |r: transfer::Imported| {
+                println!(
+                    "imported {} memories ({} already known, {} lines skipped)",
+                    r.saved, r.duplicates, r.skipped
+                );
+                if r.older > 0 {
+                    println!("left out {}: a later value is stored under the same key", r.older);
+                }
+                if r.redacted > 0 {
+                    println!("masked secrets in {} of them ([redacted] replaces each value)", r.redacted);
+                }
             };
-            println!(
-                "imported {} memories ({} already known, {} lines skipped)",
-                r.saved, r.duplicates, r.skipped
-            );
-            if r.older > 0 {
-                println!("left out {}: a later value is stored under the same key", r.older);
+            let mut rest = Vec::new();
+            for p in paths.iter().filter(|_| !show) {
+                if p.as_os_str() == "-" {
+                    let mut stdin = std::io::BufReader::new(std::io::stdin());
+                    let mut first = String::new();
+                    stdin.read_line(&mut first)?;
+                    let mut all_of = std::io::Cursor::new(first.clone()).chain(stdin);
+                    if first.trim().is_empty() || import::is_lines(&first) {
+                        lines(transfer::import(&mut engine, all_of, into.as_deref())?);
+                    } else {
+                        let mut s = String::new();
+                        all_of.read_to_string(&mut s)?;
+                        rest.push(import::Source::Text(s));
+                    }
+                } else if import::first_line(p).is_some_and(|l| import::is_lines(&l)) {
+                    let f = std::fs::File::open(p).with_context(|| format!("opening {}", p.display()))?;
+                    lines(transfer::import(&mut engine, std::io::BufReader::new(f), into.as_deref())?);
+                } else {
+                    rest.push(import::Source::Path(p.clone()));
+                }
             }
-            if r.redacted > 0 {
-                println!("masked secrets in {} of them ([redacted] replaces each value)", r.redacted);
+            if show {
+                rest.extend(paths.iter().cloned().map(import::Source::Path));
+            } else if rest.is_empty() && !paths.is_empty() {
+                return Ok(());
             }
+            let ask = import::Ask::new(ns, repo, into, again, all);
+            let plan = import::plan(&mut engine, &ask, rest)?;
+            if show {
+                print!("{}", import::describe(&plan, full));
+                println!(
+                    "would save {} memories ({} already known); nothing was saved",
+                    plan.new.len(),
+                    plan.known
+                );
+                print!("{}", import::remarks(&plan, false));
+                if !plan.new.is_empty() {
+                    let how = if paths.is_empty() { "add --yes" } else { "run it without --dry-run" };
+                    println!("to save them: {how}");
+                }
+                return Ok(());
+            }
+            let masked = import::apply(&mut engine, &plan)?;
+            println!("imported {} memories ({} already known)", plan.new.len(), plan.known);
+            if masked > 0 {
+                println!("masked secrets in {masked} of them ([redacted] replaces each value)");
+            }
+            print!("{}", import::remarks(&plan, true));
         }
         Cmd::Ui { port, open } => {
             engine.source = engine::source::UI;

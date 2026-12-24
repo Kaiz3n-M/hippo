@@ -54,7 +54,7 @@ pub struct Imported {
 }
 
 /// One memory to store: (namespace, text, key, tags, created_at, expires_at, cues).
-type Item = (String, String, Option<String>, Vec<String>, Option<i64>, Option<i64>, Vec<String>);
+pub type Item = (String, String, Option<String>, Vec<String>, Option<i64>, Option<i64>, Vec<String>);
 
 /// Reads hippo's export format, or the reference memory server's
 /// `memory.jsonl` (entities with observations, and relations), which go to
@@ -168,7 +168,7 @@ fn later(engine: &Engine, ns: &str, key: &str, text: &str, at: i64) -> Result<bo
     Ok(engine.conn().query_row(q, rusqlite::params![ns, key, at, text], |r| r.get(0))?)
 }
 
-fn items(v: &Value, into: Option<&str>) -> Vec<Item> {
+pub fn items(v: &Value, into: Option<&str>) -> Vec<Item> {
     let s = |k: &str| v.get(k).and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty());
     let graph_ns = || into.unwrap_or(crate::mcp::GLOBAL).to_string();
     match s("type") {

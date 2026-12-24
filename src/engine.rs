@@ -3756,6 +3756,18 @@ impl Engine {
         self.scrub([])
     }
 
+    /// The live memory that saving `text` would find already stored (the
+    /// check `save` makes), without saving or embedding anything.
+    pub fn known(&mut self, ns: &str, text: &str, key: Option<&str>) -> Result<Option<i64>> {
+        let secrets::Clean { text, key, .. } = secrets::redact_memory(text.trim(), key, &[]);
+        let key = key.as_deref();
+        let words = text::words(&self.index_text(&searched(&text, key)));
+        let hidden = self.hidden()?;
+        let idx = self.index(&index_of(ns, key, &text))?;
+        let sig: Option<Vec<u32>> = words.iter().map(|(_, stem)| idx.vocab.get(stem)).collect();
+        Ok(idx.duplicate(key, &text, sig.as_deref(), &hidden).map(|i| idx.docs[i].mem.id))
+    }
+
     /// Backdate a memory, for imports that carry their original time.
     pub fn set_created_at(&mut self, ns: &str, id: i64, at: i64) -> Result<()> {
         self.conn.execute("UPDATE memories SET created_at = ?1 WHERE id = ?2", params![at, id])?;
