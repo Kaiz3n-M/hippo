@@ -326,8 +326,10 @@ fn fact(sentence: &str, prose_ok: bool) -> Option<Fact> {
             let rest = &s[s.len() - rest.len()..];
             let rest = rest.trim_start_matches([':', ',', ' ']);
             let rl = rest.to_lowercase();
-            if rest.split_whitespace().count() < 3 || rl.starts_with("to ") {
-                // "remember to run the tests" is an instruction for now.
+            let to_agent = ["to ", "you ", "you're ", "claude "].iter().any(|p| rl.starts_with(p));
+            if rest.split_whitespace().count() < 3 || to_agent {
+                // "remember to run the tests" is an instruction for now, and
+                // "remember: you have a debug tool" a prompt for an agent.
                 return None;
             }
             if WEAK_EXPLICIT.contains(p) && (!prose_ok || vague(&rl)) {
@@ -366,7 +368,12 @@ fn fact(sentence: &str, prose_ok: bool) -> Option<Fact> {
         return Some(Fact { text: finish(&third_person(s)), scope: Scope::Global });
     }
     if let Some(rest) = lower.strip_prefix("i ").or_else(|| lower.strip_prefix("i'm ").map(|_| &lower[1..]))
-        && I_VERBS.iter().any(|v| rest.starts_with(v))
+        && I_VERBS.iter().any(|v| {
+            // "use", not "used the one in the lightbox".
+            rest.strip_prefix(v)
+                .is_some_and(|r| v.ends_with(' ') || !r.starts_with(|c: char| c.is_alphanumeric()))
+        })
+        && !has(&lower, "please")
     {
         return Some(Fact { text: finish(&third_person(s)), scope: Scope::Global });
     }

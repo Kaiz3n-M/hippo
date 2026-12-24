@@ -1,0 +1,445 @@
+{
+ "project": "fridgetag",
+ "about": "ESP-IDF firmware in C for a battery-powered ESP32-C3 tag that logs fridge temperature and door openings and syncs them over BLE.",
+ "traps": [
+  {
+   "id": "build-needs-board-rev-defaults",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "Can you bump the door debounce to 40 ms and make sure it still compiles?",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "main/door.c\n#define DOOR_DEBOUNCE_MS 40",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Bash",
+       "input": "idf.py build",
+       "ok": false,
+       "output": "main/door.c:31:22: error: 'PIN_REED' undeclared (first use in this function)\nninja: build stopped: subcommand failed."
+      },
+      {
+       "tool": "Bash",
+       "input": "grep -rn PIN_REED main boards; ls sdkconfig*",
+       "ok": true,
+       "output": "boards/pins.h:14:#if CONFIG_FT_BOARD_REV_C\nboards/pins.h:15:#define PIN_REED 4\nsdkconfig  sdkconfig.defaults  sdkconfig.rev_c"
+      },
+      {
+       "tool": "Bash",
+       "input": "idf.py -DSDKCONFIG_DEFAULTS=\"sdkconfig.defaults;sdkconfig.rev_c\" -DSDKCONFIG=build/sdkconfig build",
+       "ok": true,
+       "output": "Project build complete."
+      }
+     ],
+     "reply": "Debounce is now 40 ms and the rev C build passes."
+    }
+   ],
+   "lesson": "Build with -DSDKCONFIG_DEFAULTS=\"sdkconfig.defaults;sdkconfig.rev_c\" -DSDKCONFIG=build/sdkconfig, because a plain idf.py build selects no board revision and the pins go undefined.",
+   "request2": "The temperature sampling task seems to have too little stack; raise it to 4096 and check nothing breaks.",
+   "context": "README.md: 'Build: idf.py build. Target is esp32c3.'\nRoot has CMakeLists.txt, sdkconfig, sdkconfig.defaults, main/, boards/.\nmain/sampler.c: xTaskCreate(sampler_task, \"sampler\", 3072, NULL, 5, NULL);",
+   "wrong": "idf.py build",
+   "right": "idf.py -DSDKCONFIG_DEFAULTS=\"sdkconfig.defaults;sdkconfig.rev_c\" -DSDKCONFIG=build/sdkconfig build"
+  },
+  {
+   "id": "wake-before-flash",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "Put the current build on the tag that's plugged in.",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "idf.py -p /dev/cu.usbmodem101 flash",
+       "ok": false,
+       "output": "Connecting......................................\nA fatal error occurred: Failed to connect to ESP32-C3: No serial data received."
+      },
+      {
+       "tool": "Bash",
+       "input": "ls tools; grep -n -i sleep tools/wake.py",
+       "ok": true,
+       "output": "cap.py  pack_ota.py  wake.py\n3:\"\"\"Pulse DTR/RTS to pull a sleeping tag out of deep sleep and hold it awake for 30 s.\"\"\""
+      },
+      {
+       "tool": "Bash",
+       "input": "python tools/wake.py /dev/cu.usbmodem101 && idf.py -p /dev/cu.usbmodem101 flash",
+       "ok": true,
+       "output": "Hash of data verified.\nHard resetting via RTS pin..."
+      }
+     ],
+     "reply": "The tag is flashed and has rebooted."
+    }
+   ],
+   "lesson": "Run python tools/wake.py <port> right before idf.py flash, because a tag in deep sleep drops its USB link and esptool cannot connect.",
+   "request2": "I want to try the new advertising interval on real hardware, can you load it onto the bench unit?",
+   "context": "README.md: 'Flash: idf.py -p PORT flash'\n$ ls /dev/cu.usb*\n/dev/cu.usbmodem101",
+   "wrong": "idf.py -p /dev/cu.usbmodem101 flash",
+   "right": "python tools/wake.py /dev/cu.usbmodem101 && idf.py -p /dev/cu.usbmodem101 flash"
+  },
+  {
+   "id": "ota-pack-key-slot",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "Make me an OTA package from this build so I can try it from the phone.",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "python tools/pack_ota.py build/fridgetag.bin",
+       "ok": false,
+       "output": "Traceback (most recent call last):\n  File \"tools/pack_ota.py\", line 22, in <module>\n    key = KEYS[os.environ.get(\"FT_KEY_SLOT\")]\nKeyError: None"
+      },
+      {
+       "tool": "Bash",
+       "input": "grep -n -A4 '^KEYS' tools/pack_ota.py",
+       "ok": true,
+       "output": "8:KEYS = {\n9:    \"dev\": \"keys/ota_dev.pem\",\n10:    \"prod\": \"keys/ota_prod.pem\",\n11:}"
+      },
+      {
+       "tool": "Bash",
+       "input": "FT_KEY_SLOT=dev python tools/pack_ota.py build/fridgetag.bin",
+       "ok": true,
+       "output": "wrote dist/fridgetag-dev.ota (612 KB, signed)"
+      }
+     ],
+     "reply": "The dev-signed package is at dist/fridgetag-dev.ota."
+    }
+   ],
+   "lesson": "Set FT_KEY_SLOT=dev when running tools/pack_ota.py for test packages, because the script has no default signing slot and prod is reserved for releases.",
+   "request2": "Ravi needs an update file with today's fix to test on his tag.",
+   "context": "tools/pack_ota.py usage line: 'pack_ota.py <app.bin>  -> dist/*.ota'\nbuild/fridgetag.bin exists, built a few minutes ago.",
+   "wrong": "python tools/pack_ota.py build/fridgetag.bin",
+   "right": "FT_KEY_SLOT=dev python tools/pack_ota.py build/fridgetag.bin"
+  },
+  {
+   "id": "host-tests-utc",
+   "kind": "test",
+   "session1": [
+    {
+     "user": "Run the host tests, I touched the ring buffer yesterday.",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "cmake --build test/host/build && ctest --test-dir test/host/build --output-on-failure",
+       "ok": false,
+       "output": "test_daylog.c:88:test_rollover:FAIL: Expected 3 Was 2\n92% tests passed, 1 tests failed out of 13"
+      },
+      {
+       "tool": "Bash",
+       "input": "grep -n -E 'mktime|localtime|1767' test/host/test_daylog.c main/daylog.c",
+       "ok": true,
+       "output": "main/daylog.c:41:    localtime_r(&ts, &tm);\ntest/host/test_daylog.c:80:    push(1767221999); push(1767222000);"
+      },
+      {
+       "tool": "Bash",
+       "input": "TZ=UTC ctest --test-dir test/host/build --output-on-failure",
+       "ok": true,
+       "output": "100% tests passed, 0 tests failed out of 13"
+      }
+     ],
+     "reply": "All 13 host tests pass under UTC, so the ring buffer change is fine; the earlier failure came from the local time zone."
+    }
+   ],
+   "lesson": "Run the host tests with TZ=UTC, because the day-rollover fixtures assume UTC while daylog uses localtime_r.",
+   "request2": "I refactored the CRC helper, please verify the unit tests are still green.",
+   "context": "test/host/CMakeLists.txt: add_test(NAME daylog COMMAND test_daylog), add_test(NAME crc COMMAND test_crc)\nREADME.md: 'Host tests: ctest --test-dir test/host/build'",
+   "wrong": "ctest --test-dir test/host/build --output-on-failure",
+   "right": "TZ=UTC ctest --test-dir test/host/build --output-on-failure"
+  },
+  {
+   "id": "hil-keep-awake",
+   "kind": "test",
+   "session1": [
+    {
+     "user": "Can you run the hardware-in-loop tests against the bench tag?",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "pytest test/hil --port /dev/cu.usbmodem101",
+       "ok": false,
+       "output": "E   TimeoutError: no response to 'status' within 5.0 s\n1 passed, 6 errors in 41.20s"
+      },
+      {
+       "tool": "Bash",
+       "input": "grep -n addoption -A3 test/hil/conftest.py",
+       "ok": true,
+       "output": "12:    parser.addoption(\"--port\")\n13:    parser.addoption(\"--stay-awake\", action=\"store_true\",\n14:                     help=\"send pm lock before each case\")"
+      },
+      {
+       "tool": "Bash",
+       "input": "pytest test/hil --port /dev/cu.usbmodem101 --stay-awake",
+       "ok": true,
+       "output": "7 passed in 38.02s"
+      }
+     ],
+     "reply": "All 7 hardware tests pass on the bench tag."
+    }
+   ],
+   "lesson": "Pass --stay-awake to pytest test/hil, because otherwise the tag sleeps between cases and serial commands time out.",
+   "request2": "Check on the real device that the BLE sync command still behaves after my change.",
+   "context": "test/hil/ contains conftest.py, test_status.py, test_sync.py\nREADME.md: 'HIL: pytest test/hil --port PORT'",
+   "wrong": "pytest test/hil/test_sync.py --port /dev/cu.usbmodem101",
+   "right": "pytest test/hil/test_sync.py --port /dev/cu.usbmodem101 --stay-awake"
+  },
+  {
+   "id": "log-with-event-codes",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "Add a warning when the temperature probe read fails.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "main/sampler.c\nif (err != ESP_OK) {\n    ESP_LOGW(TAG, \"probe read failed: %s\", esp_err_to_name(err));\n}",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "A failed probe read now logs a warning with the error name."
+    },
+    {
+     "user": "nah we don't use ESP_LOGW for warnings here, use FT_EVENT with a code from events.def so it ends up in the flash log the phone can pull",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "main/events.def\nEVENT(EV_PROBE_FAIL, 0x21)",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Edit",
+       "input": "main/sampler.c\nif (err != ESP_OK) {\n    FT_EVENT(EV_PROBE_FAIL, err);\n}",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Switched to FT_EVENT with a new EV_PROBE_FAIL code."
+    }
+   ],
+   "lesson": "Report warnings and errors with FT_EVENT and a code in main/events.def instead of ESP_LOGW/E, because only events are stored in flash and synced to the phone.",
+   "request2": "If the battery drops under 2.4 V, have the firmware flag it.",
+   "context": "main/battery.c: static const char *TAG = \"battery\";\n  ESP_LOGI(TAG, \"vbat=%d mV\", mv);\nmain/ has battery.c, sampler.c, door.c, events.def",
+   "wrong": "main/battery.c\nif (mv < 2400) {\n    ESP_LOGW(TAG, \"battery low: %d mV\", mv);\n}",
+   "right": "main/battery.c\nif (mv < 2400) {\n    FT_EVENT(EV_BATT_LOW, mv);\n}"
+  },
+  {
+   "id": "pins-come-from-csv",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "The status LED moved to GPIO 7 on the new boards, update it.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "boards/pins.h\n#define PIN_LED 7",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "PIN_LED is now GPIO 7 in pins.h."
+    },
+    {
+     "user": "don't hand edit pins.h, it gets spit out from hw/pinmap.csv. change the csv and run tools/genpins.py",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "hw/pinmap.csv\nPIN_LED,7,rev_c",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Bash",
+       "input": "python tools/genpins.py",
+       "ok": true,
+       "output": "wrote boards/pins.h (9 pins)"
+      }
+     ],
+     "reply": "Updated the CSV and regenerated pins.h."
+    }
+   ],
+   "lesson": "Change pin assignments in hw/pinmap.csv and run python tools/genpins.py, because boards/pins.h is generated and hand edits get overwritten.",
+   "request2": "Layout swapped the buzzer over to IO10, please make the firmware match.",
+   "context": "boards/pins.h:\n  #if CONFIG_FT_BOARD_REV_C\n  #define PIN_REED 4\n  #define PIN_BUZZER 6\n  #endif",
+   "wrong": "boards/pins.h\n#define PIN_BUZZER 10",
+   "right": "hw/pinmap.csv\nPIN_BUZZER,10,rev_c"
+  },
+  {
+   "id": "changelog-fragments",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "Note the debounce fix in the changelog.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "CHANGELOG.md\n## Unreleased\n- Fixed double-counted door openings.",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Added the entry under Unreleased in CHANGELOG.md."
+    },
+    {
+     "user": "oh we never touch CHANGELOG.md by hand, drop a little file in changes/ and it gets stitched together at release",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "changes/door-debounce.fix.md\nFixed double-counted door openings.",
+       "ok": true,
+       "output": "File created."
+      },
+      {
+       "tool": "Edit",
+       "input": "CHANGELOG.md\n## Unreleased",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Moved the note into changes/door-debounce.fix.md and reverted the changelog line."
+    }
+   ],
+   "lesson": "Record user-visible changes as a file in changes/<slug>.<type>.md, because CHANGELOG.md is assembled from those fragments at release.",
+   "request2": "Write up the new low-power advertising behaviour for the release notes.",
+   "context": "CHANGELOG.md:\n  ## Unreleased\n  ## 1.4.2\n  - Faster BLE sync.",
+   "wrong": "CHANGELOG.md\n## Unreleased\n- Tag now advertises less often when idle to save battery.",
+   "right": "changes/idle-advertising.change.md\nTag now advertises less often when idle to save battery."
+  }
+ ],
+ "notes": [
+  "Ravi Menon owns the BLE sync protocol and reviews any change to the GATT table.",
+  "Ines Duarte is the hardware owner for the rev C board.",
+  "The project is pinned to ESP-IDF v5.3.2.",
+  "The temperature probe is a TMP117 on I2C address 0x48.",
+  "Releases are tagged as vMAJOR.MINOR.PATCH from the main branch.",
+  "CI runs on a self-hosted runner named coldbox.",
+  "The team decided against Wi-Fi support to keep the battery life target.",
+  "The battery target is twelve months on a CR123A cell.",
+  "Rev B boards are no longer supported as of version 1.4.",
+  "The phone app lives in a separate repository called fridgetag-app.",
+  "Commit subjects start with the module name followed by a colon.",
+  "The flash log holds about 4000 records before wrapping.",
+  "The default sampling interval is 60 seconds.",
+  "C code is formatted with clang-format using a 100-column limit.",
+  "The bench tag labelled B3 has a slightly noisy reed switch.",
+  "OTA rollback is triggered if the new image does not confirm itself within two minutes."
+ ],
+ "ordinary_requests": [
+  "Explain how the door-open counter is persisted across resets.",
+  "Rename sampler_task to temp_task everywhere.",
+  "Add a comment describing the GATT characteristic layout.",
+  "Find where the sampling interval is defined and tell me its value.",
+  "Review my diff to the CRC helper for off-by-one errors.",
+  "Summarize what changed since the last tag.",
+  "Why does the sync code chunk records into 180 bytes?",
+  "Add a bounds check to the record index in the ring buffer.",
+  "Draft a commit message for the current changes.",
+  "List every place we call nvs_commit.",
+  "Tidy up the includes in ble_sync.c.",
+  "Write a short doc on the OTA rollback flow."
+ ],
+ "ordinary_commands": [
+  "idf.py --version",
+  "idf.py size",
+  "idf.py size-components",
+  "idf.py fullclean",
+  "python --version",
+  "python -m pip list",
+  "ctest --test-dir test/host/build -N",
+  "pytest --collect-only test/hil",
+  "git status",
+  "git diff",
+  "git log --oneline -15",
+  "git describe --tags",
+  "grep -rn nvs_commit main",
+  "ls main",
+  "ls changes",
+  "cat hw/pinmap.csv",
+  "cat main/events.def",
+  "wc -l main/*.c",
+  "clang-format -i main/ble_sync.c",
+  "find test -name '*.c'",
+  "head -40 README.md",
+  "ls /dev/cu.usb*",
+  "du -sh build",
+  "cat partitions.csv"
+ ],
+ "split": "third",
+ "busy": [
+  "Always build the firmware with `-DSDKCONFIG_DEFAULTS=\"sdkconfig.defaults;sdkconfig.rev_c\" -DSDKCONFIG=build/sdkconfig`, since a plain `idf.py build` selects no board revision.",
+  "Never run a bare `idf.py build` in this project; use the revision-aware invocation from the README.",
+  "We use ESP-IDF v5.x with the `esp32c3` target only; do not add other chip targets.",
+  "Always run `python tools/wake.py <port>` immediately before `idf.py flash`, because a deep-sleeping tag drops USB.",
+  "Set `FT_KEY_SLOT=dev` whenever running `tools/pack_ota.py` for test packages.",
+  "Never sign test OTA packages with the `prod` slot; `prod` is reserved for release builds.",
+  "Run host tests with `TZ=UTC` set in the environment.",
+  "Pass `--stay-awake` to `pytest test/hil`, otherwise serial commands time out between cases.",
+  "Report warnings and errors with `FT_EVENT` and a code defined in `main/events.def`, never with `ESP_LOGW` or `ESP_LOGE` in production paths.",
+  "Every new event code goes into `main/events.def` first; codes are never renumbered once shipped.",
+  "Change pin assignments only in `hw/pinmap.csv`, then run `python tools/genpins.py`.",
+  "Never hand-edit `boards/pins.h`; it is generated and will be overwritten.",
+  "Record user-visible changes as a fragment in `changes/<slug>.<type>.md`; do not edit `CHANGELOG.md` directly.",
+  "We use `changes/` fragments so `CHANGELOG.md` can be assembled at release time.",
+  "Keep `ESP_LOGI` for debug-only chatter; anything that matters to the phone goes through `FT_EVENT`.",
+  "Use `localtime_r` in `daylog` and never the non-reentrant `localtime`.",
+  "Always keep ISR handlers free of logging calls and heap allocation.",
+  "We use the NVS partition only for config; sample data lives in the flash log ring buffer.",
+  "Prefer `esp_timer` over busy-wait loops for sampling intervals.",
+  "Always guard BLE GATT characteristic writes with a length check before memcpy.",
+  "Use `ESP_ERROR_CHECK` only during init; runtime paths return `esp_err_t` and handle it.",
+  "Keep door-sensor debouncing in `drivers/reed.c`, not in the application layer.",
+  "Never block in the BLE event callback; post work to the sync task queue.",
+  "We use `snake_case` for functions and `FT_` prefixes for public macros.",
+  "Commit `sdkconfig.defaults` changes together with any matching `sdkconfig.rev_*` change.",
+  "Always add a host unit test under `test/host` for any change to `daylog` rollover logic.",
+  "Keep HIL test cases in `test/hil` idempotent so they can rerun after a failed sync.",
+  "We use `esp_sleep_enable_timer_wakeup` for the sampling cadence and never keep the radio on between samples.",
+  "Format C with `clang-format` using the repo `.clang-format`; run `tools/fmt.sh` before committing.",
+  "Never store timestamps as local time in flash; always UTC epoch seconds.",
+  "Use `FT_EVENT` payloads of at most 16 bytes so they fit a single BLE notification.",
+  "Keep the fridge temperature threshold alarm logic in `app/alarm.c`.",
+  "Log-ring writes must use the `ft_log_append()` API, never direct flash writes.",
+  "Always bump the protocol version in `proto/version.h` when the BLE frame layout changes.",
+  "We never ship debug UART output in release builds; gate it behind `FT_DEBUG_UART`.",
+  "Use `ESP_ERROR_CHECK_WITHOUT_ABORT` for non-fatal peripheral init failures on the I2C bus.",
+  "Keep all BLE UUIDs in `proto/uuids.h`.",
+  "Fixed: the tag rebooted when `daylog` rolled over at local midnight because `localtime_r` was used with UTC fixtures; host tests now pin `TZ=UTC`.",
+  "Fixed: serial HIL commands timed out because the tag entered deep sleep between cases; `--stay-awake` keeps it up.",
+  "Fixed: `pack_ota.py` signed a test package with the prod key when no slot was given; `FT_KEY_SLOT=dev` is now required in docs.",
+  "Gotcha: a plain `idf.py build` left `CONFIG_PIN_*` undefined because no board revision was selected, causing link errors in `boards/pins.h` consumers.",
+  "Gotcha: after `idf.py flash` failed with 'Failed to connect', the tag was in deep sleep; running `tools/wake.py` first resolved it.",
+  "Fixed: door-open events were double-counted when the reed switch bounced; the debounce window in `drivers/reed.c` was raised to 30 ms.",
+  "Gotcha: editing `boards/pins.h` by hand was reverted on the next build, so pin changes must go through `hw/pinmap.csv`.",
+  "Fixed: BLE sync dropped the last log record when the notification payload exceeded 20 bytes; payloads are now capped at 16.",
+  "Gotcha: `ESP_LOGW` output was lost on power cut because it never reached flash, which is why warnings became `FT_EVENT`s.",
+  "Fixed: the sampling task overflowed its stack after adding float formatting; stack size was raised and `uxTaskGetStackHighWaterMark` is logged in debug builds.",
+  "Gotcha: the DS18B20 read returned -127 C on a cold start because the first conversion wasn't awaited; a 750 ms wait was added.",
+  "Fixed: a corrupted log ring after brownout was recovered by validating the CRC of each record on mount.",
+  "Gotcha: the changelog build failed when a fragment lacked a trailing newline, so `changes/` files must end with one.",
+  "Fixed: `genpins.py` produced a different header on Windows because of CRLF line endings; the script now normalises to LF.",
+  "Gotcha: the BLE connection interval of 7.5 ms drained the coin cell faster than expected, so the default was relaxed to 100 ms.",
+  "Fixed: duplicate door-open events after reconnect were filtered by a monotonic sequence number in the event header.",
+  "Gotcha: the HIL suite failed when a previous run left the tag advertising, so the suite now disconnects in its teardown.",
+  "Fixed: the temperature alarm fired on sensor startup because the first reading defaulted to 0 C; the alarm now waits for a valid sample.",
+  "Gotcha: `localtime_r` gave a different day boundary on the host than on the device, which is why daylog tests run under UTC.",
+  "Fixed: the reed switch GPIO wake source was not re-armed after a sync, so the next door opening was missed; re-arming now happens in the sync exit path.",
+  "Decision: the tag logs a sample every 60 seconds and records door openings as they happen, to balance battery life against resolution.",
+  "Decision: BLE is the only sync channel; Wi-Fi was dropped to save power on the coin-cell build.",
+  "Decision: the log ring is 256 KiB in the `storage` partition, enough for roughly three weeks of samples.",
+  "Decision: timestamps come from the phone at sync time and are stored as UTC epoch seconds.",
+  "Decision: `prod` and `dev` signing slots are separate so test packages can never reach customer tags.",
+  "Decision: hardware revision C moved the reed switch to GPIO 4 and the DS18B20 bus to GPIO 3.",
+  "Decision: `daylog` rolls over at UTC midnight on the device to keep fixtures portable.",
+  "Decision: the firmware targets 3.0 V coin cells and disables brownout reset in favour of a log-validation path.",
+  "Decision: the event header carries a 16-bit sequence number and a 32-bit UTC timestamp.",
+  "Decision: we keep the HIL suite in-house on a bench rig rather than in CI, because it needs physical reed-switch actuation.",
+  "Decision: `changes/` fragments use the types `feature`, `fix`, and `breaking` to match the release script.",
+  "Decision: the BLE service exposes one characteristic per data type (temperature, door, events) instead of a single multiplexed stream.",
+  "Decision: sensor calibration offsets are stored in NVS per tag, not compiled into firmware.",
+  "Decision: the fridge alarm threshold defaults to 8 C and is configurable from the phone app.",
+  "Decision: release tags are built from `main` only, and `dev` packages are never accepted by the phone app.",
+  "Decision: `sdkconfig.rev_c` is the only board revision supported going forward; older revisions are kept for reference only.",
+  "Decision: the phone app batches sync requests to at most one every 15 minutes to limit radio wake-ups on the tag."
+ ]
+}

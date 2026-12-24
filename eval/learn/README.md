@@ -83,8 +83,9 @@ words 95.7 in the reply, 85.0 first.
 **Why so little.** 0.16 already has the right memory in 95 of 100 replies among 1,000 others, also for a person with names of their own for things (94.7). What is left to
 learn is a few questions in a hundred, for which hippo would have to keep what the user asked.
 
-**Seen afterwards, so not proof.** Over all 760 answerable questions right answers rise by 2.4 (+0.1 to +4.7) when the first three matches merely compete with the close memories (`mix`),
-and by 4.1 (+1.7 to +6.6) when used memories rise too (`count`); `count` over `mix` is +1.7 (-0.5 to +4.1). Each would need a rule and worlds of its own; `count` favours what was shown before.
+**Corrected afterwards.** The right-answer figures above come from a reader with a short prompt of its own, not `recall`'s definition. Read again with the real one, over all 760 answerable questions, the two
+leads first seen here do not hold: `mix` against `now` is -0.9 points (-2.9 to +1.0), where the short prompt gave +2.4, and `count` +2.2 (-0.3 to +4.6), where it gave +4.1. What is in the reply does not
+depend on the reader ([eval/order](../order/README.md)).
 
 **Not shown.** The arms' replies are worked out from hippo's searches, without dates, keys, the note on personal memories, the bonus for shared names or playbooks; hippo's own replies share 82 to 86% of
 their memories with `now`. The reader was not told, as `recall`'s definition says, that a note naming nobody else is about the user, and it doubted some right notes for that. No second `recall` in other

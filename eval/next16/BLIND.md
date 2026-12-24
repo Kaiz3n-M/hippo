@@ -38,3 +38,36 @@ arithmetic, and that the unrelated memories are slightly shorter than the set's.
 
 **Frozen** 2026-12-24, before the set was opened: the build of f9738ff, SHA-256 of the binary `e7a6b37d3e8c5b534133074f567392d60ec91ca3346854c08f00a5185564e2ea` (it still calls itself 0.15.1); against it, the
 build of the released 0.15.1's code (df26f56), `47db32bf7b86492da39088984a22d1eec8a59e96d9e009ee55a779ccebdbf9f5`. Its rule for the user's own memories was picked on sets F, G and H ([eval/personal](../personal/README.md)).
+
+## Result: every point holds
+
+Run once on 24 December 2026, 2,670 answers an arm and store. Right, in percent:
+
+| | n | small: 0.15.1 | new | mcp-memory-service | large: 0.15.1 | new | mcp-memory-service |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| several memories needed | 120 | 78.3 | 81.1 | 74.2 | 59.7 | **67.8** | 52.5 |
+| one memory, not about the user | 240 | 97.9 | 97.7 | 96.5 | 94.9 | 95.7 | 91.0 |
+| about the user | 80 | 94.2 | 96.2 | 94.6 | 89.6 | 93.8 | 92.9 |
+| all answerable | 440 | 91.9 | 92.9 | 90.1 | 84.3 | 87.7 | 80.8 |
+| wrong, nothing stored answers | 450 | 0.2 | 0.5 | 2.4 | 1.2 | 0.8 | 2.5 |
+| tokens, all replies, answerable | | 267 | 272 | 675 | 280 | 286 | 721 |
+
+Against 0.15.1, in points with 95% ranges:
+
+1. Several, large: right **+8.1 (+1.6 to +14.7), p = 0.022**. Holds.
+2. Several, small: +2.8 (-2.8 to +8.3), p = 0.39. Holds; no gain shown.
+3. The other 320: +0.3 (-1.1 to +1.7) small, +1.7 (-0.6 to +3.9) large. Holds.
+4. Wrong, unanswerable: +0.3 (-0.1 to +0.8) small, -0.4 (-0.9 to +0.1) large. Holds.
+5. Wrong, answerable: 0.0 small, +0.3 large. Holds.
+6. About the user: +2.1 (-2.1 to +6.7) small, +4.2 (-2.5 to +11.2) large. Holds, but no gain is shown (p = 0.43 and 0.29), so none is claimed.
+7. Haiku alone: several, large +9.4; the others +0.7 and +1.8. Sonnet alone: +8.6; +0.3 and +1.4. Holds.
+8. Tokens: first reply +0.2% small, -1.7% large; all replies +5.9% and +5.7%. Holds.
+
+Against mcp-memory-service, all answerable: ahead in both stores, +2.8 (+0.3 to +5.3), p = 0.037, and +6.9 (+3.8 to +10.0), p < 0.001. By kind: several memories, no difference shown in the small store and ahead in the large one
+(+15.3, +6.4 to +23.9); one memory, level (+1.2) and ahead (+3.8, +1.3 to +6.3); about the user, level in both.
+
+All tables are in [`report.txt`](report.txt).
+
+**To know when reading this.** Haiku judged every question; Sonnet read only the 283 where Haiku's labels were in doubt (wrong, unclear or not all the same) and 15 more. The judges split on 650 of 10,472 different answers. Those and 40 they agreed
+on were labelled by Claude, which also writes hippo's code, with no arm or store in view; it agreed with all 40. In the small store the new build has more wrong answers on questions for another project's store (1.0% against 0.2% of 600), within the
+rule. The set was written by a Claude model, the reader is Claude Haiku 5.5, and questions and memories are English.

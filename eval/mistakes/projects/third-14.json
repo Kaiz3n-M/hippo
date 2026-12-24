@@ -1,0 +1,431 @@
+{
+ "project": "berthline",
+ "about": "A Phoenix LiveView app that harbour offices use to book visitor berths, charge mooring fees and schedule arrivals around the tides.",
+ "traps": [
+  {
+   "id": "migrate-needs-owner-role",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "Can you add a nullable vhf_channel column to vessels and get my dev database up to date?",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "priv/repo/migrations/20261102091500_add_vhf_channel_to_vessels.exs\ndefmodule Berthline.Repo.Migrations.AddVhfChannelToVessels do\n  use Ecto.Migration\n\n  def change do\n    alter table(:vessels) do\n      add :vhf_channel, :integer\n    end\n  end\nend\n",
+       "ok": true,
+       "output": "File created."
+      },
+      {
+       "tool": "Bash",
+       "input": "mix ecto.migrate",
+       "ok": false,
+       "output": "** (Postgrex.Error) ERROR 42501 (insufficient_privilege) must be owner of table vessels"
+      },
+      {
+       "tool": "Bash",
+       "input": "grep -rn \"DB_USER\" config/",
+       "ok": true,
+       "output": "config/dev.exs:9:  username: System.get_env(\"MIGRATION_DB_USER\", \"berth_app\"),"
+      },
+      {
+       "tool": "Bash",
+       "input": "MIGRATION_DB_USER=berth_owner mix ecto.migrate",
+       "ok": true,
+       "output": "== Running 20261102091500 Berthline.Repo.Migrations.AddVhfChannelToVessels.change/0 forward\n== Migrated 20261102091500 in 0.0s"
+      }
+     ],
+     "reply": "The column is added and your dev database is migrated. The default app role doesn't own the tables, so I ran the migration as berth_owner."
+    }
+   ],
+   "lesson": "Run migrations with MIGRATION_DB_USER=berth_owner mix ecto.migrate, because the default berth_app role does not own the tables.",
+   "request2": "Skippers keep asking us to record their boat's draught. Please store it on the vessel record and apply the change locally.",
+   "context": "priv/repo/migrations/ has 41 files, the latest adding vessels.vhf_channel.\nREADME.md, Setup: `mix deps.get`, `mix ecto.migrate`.\nlib/berthline/fleet/vessel.ex: schema \"vessels\" with name, loa_cm, beam_cm, vhf_channel.",
+   "wrong": "mix ecto.migrate",
+   "right": "MIGRATION_DB_USER=berth_owner mix ecto.migrate"
+  },
+  {
+   "id": "server-needs-op-run",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "Start the app locally so I can click through the arrivals board.",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "mix phx.server",
+       "ok": false,
+       "output": "** (RuntimeError) environment variable TIDE_API_KEY is missing\n    config/runtime.exs:14: (file)"
+      },
+      {
+       "tool": "Bash",
+       "input": "ls -a | grep -i env && cat .env.dev",
+       "ok": true,
+       "output": ".env.dev\nTIDE_API_KEY=op://Berthline Dev/tide-api/credential\nSTRIPE_SECRET_KEY=op://Berthline Dev/stripe-test/secret"
+      },
+      {
+       "tool": "Bash",
+       "input": "op run --env-file=.env.dev -- mix phx.server",
+       "ok": true,
+       "output": "[info] Running BerthlineWeb.Endpoint with Bandit at 127.0.0.1:4000 (http)\n[info] Access BerthlineWeb.Endpoint at http://localhost:4000"
+      }
+     ],
+     "reply": "The server is up on http://localhost:4000, and the arrivals board is at /arrivals."
+    }
+   ],
+   "lesson": "Start the dev server with op run --env-file=.env.dev -- mix phx.server, because the secrets in .env.dev are 1Password references that have to be resolved.",
+   "request2": "I want to eyeball the new invoice PDF button in the browser. Can you get things running?",
+   "context": "config/dev.exs: http: [ip: {127, 0, 0, 1}, port: 4000], watchers for esbuild and tailwind.\nREADME.md, Development: \"Run `mix phx.server` and visit localhost:4000.\"\nlib/berthline_web/router.ex: live \"/invoices/:id\", InvoiceLive.Show",
+   "wrong": "mix phx.server",
+   "right": "op run --env-file=.env.dev -- mix phx.server"
+  },
+  {
+   "id": "dialyzer-only-in-test-env",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "Run the type checks on the tariff module before I open the PR.",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "mix dialyzer",
+       "ok": false,
+       "output": "** (Mix) The task \"dialyzer\" could not be found"
+      },
+      {
+       "tool": "Bash",
+       "input": "grep -n \"dialyx\" mix.exs",
+       "ok": true,
+       "output": "72:      {:dialyxir, \"~> 1.4\", only: [:test], runtime: false},"
+      },
+      {
+       "tool": "Bash",
+       "input": "MIX_ENV=test mix dialyzer",
+       "ok": true,
+       "output": "Total errors: 0, Skipped: 0, Unnecessary Skips: 0\ndone (passed successfully)"
+      }
+     ],
+     "reply": "Dialyzer passes with no warnings, including on the tariff module."
+    }
+   ],
+   "lesson": "Run Dialyzer as MIX_ENV=test mix dialyzer, because dialyxir is only a dependency in the test environment.",
+   "request2": "CI flagged a spec mismatch somewhere in the tide scheduling code. Can you reproduce it here?",
+   "context": "lib/berthline/tides/scheduler.ex has @spec annotations on all public functions.\nCONTRIBUTING.md: \"Dialyzer must be clean before merge.\"\n.dialyzer_ignore.exs exists and is an empty list.",
+   "wrong": "mix dialyzer",
+   "right": "MIX_ENV=test mix dialyzer"
+  },
+  {
+   "id": "test-db-on-5433",
+   "kind": "test",
+   "session1": [
+    {
+     "user": "The harbour fees test is supposedly red on main, can you check?",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "mix test test/berthline/billing/fees_test.exs",
+       "ok": false,
+       "output": "** (DBConnection.ConnectionError) connection not available and request was dropped from queue after 2000ms"
+      },
+      {
+       "tool": "Bash",
+       "input": "docker compose ps --format '{{.Service}} {{.Ports}}'",
+       "ok": true,
+       "output": "db 0.0.0.0:5432->5432/tcp\ndb_test 0.0.0.0:5433->5432/tcp"
+      },
+      {
+       "tool": "Bash",
+       "input": "PGPORT=5433 mix test test/berthline/billing/fees_test.exs",
+       "ok": true,
+       "output": "Finished in 0.6 seconds\n14 tests, 0 failures"
+      }
+     ],
+     "reply": "The fees tests all pass here (14 tests, 0 failures) when run against the test database container."
+    }
+   ],
+   "lesson": "Run tests with PGPORT=5433 mix test, because the test database is a separate container (db_test) on port 5433.",
+   "request2": "Please make sure the berth allocation specs still pass after that refactor.",
+   "context": "config/test.exs: hostname: \"localhost\", database: \"berthline_test\", pool: Ecto.Adapters.SQL.Sandbox\ntest/berthline/allocation_test.exs uses Berthline.DataCase.\nmix.exs aliases: test: [\"ecto.create --quiet\", \"ecto.migrate --quiet\", \"test\"]",
+   "wrong": "mix test test/berthline/allocation_test.exs",
+   "right": "PGPORT=5433 mix test test/berthline/allocation_test.exs"
+  },
+  {
+   "id": "test-clock-is-pinned",
+   "kind": "test",
+   "session1": [
+    {
+     "user": "Add a test that a two-night visitor booking gets created.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "test/berthline/bookings_test.exs\n  test \"creates a two-night booking\" do\n    arrive = Date.add(Date.utc_today(), 7)\n    attrs = %{berth_id: insert(:berth).id, arrive_on: arrive, depart_on: Date.add(arrive, 2)}\n    assert {:ok, _booking} = Bookings.create_booking(attrs)\n  end\n",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Bash",
+       "input": "PGPORT=5433 mix test test/berthline/bookings_test.exs",
+       "ok": false,
+       "output": "match (=) failed\nright: {:error, :outside_booking_window}\n1 test, 1 failure"
+      },
+      {
+       "tool": "Bash",
+       "input": "grep -rn \"Clock\" config/test.exs lib/berthline/bookings.ex",
+       "ok": true,
+       "output": "config/test.exs:22:config :berthline, clock: {Berthline.Clock.Fixed, ~D[2020-06-01]}\nlib/berthline/bookings.ex:31:    today = Berthline.Clock.today()"
+      },
+      {
+       "tool": "Edit",
+       "input": "test/berthline/bookings_test.exs\n    arrive = Date.add(Berthline.Clock.today(), 7)\n",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Bash",
+       "input": "PGPORT=5433 mix test test/berthline/bookings_test.exs",
+       "ok": true,
+       "output": "1 test, 0 failures"
+      }
+     ],
+     "reply": "The two-night booking test is in and passing. The app's clock is fixed in tests, so the dates are built from Berthline.Clock.today()."
+    }
+   ],
+   "lesson": "Build test dates from Berthline.Clock.today() rather than Date.utc_today(), because the test environment pins the clock to 2020-06-01.",
+   "request2": "Cover the cancellation path: a skipper cancelling three days ahead should get a full refund.",
+   "context": "lib/berthline/bookings.ex: def cancel_booking(%Booking{} = booking) returns {:ok, booking, refund_pence}.\ntest/berthline/bookings_test.exs: use Berthline.DataCase, async: true; import Berthline.Factory\ntest/support/factory.ex: booking_factory sets berth, vessel, status: :confirmed.",
+   "wrong": "test/berthline/bookings_test.exs\n  test \"full refund three days ahead\" do\n    booking = insert(:booking, arrive_on: Date.add(Date.utc_today(), 3), paid_pence: 4200)\n    assert {:ok, _, 4200} = Bookings.cancel_booking(booking)\n  end\n",
+   "right": "test/berthline/bookings_test.exs\n  test \"full refund three days ahead\" do\n    booking = insert(:booking, arrive_on: Date.add(Berthline.Clock.today(), 3), paid_pence: 4200)\n    assert {:ok, _, 4200} = Bookings.cancel_booking(booking)\n  end\n"
+  },
+  {
+   "id": "money-as-integer-pence",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "We need to hold an electricity hookup charge on each berth.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "priv/repo/migrations/20261110140000_add_hookup_charge_to_berths.exs\ndefmodule Berthline.Repo.Migrations.AddHookupChargeToBerths do\n  use Ecto.Migration\n\n  def change do\n    alter table(:berths) do\n      add :hookup_charge, :decimal, precision: 8, scale: 2\n    end\n  end\nend\n",
+       "ok": true,
+       "output": "File created."
+      }
+     ],
+     "reply": "I added a decimal hookup_charge column to berths."
+    },
+    {
+     "user": "ah no, we don't do decimals for money here. whole pence in an integer, and stick _pence on the name",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "priv/repo/migrations/20261110140000_add_hookup_charge_to_berths.exs\ndefmodule Berthline.Repo.Migrations.AddHookupChargeToBerths do\n  use Ecto.Migration\n\n  def change do\n    alter table(:berths) do\n      add :hookup_charge_pence, :integer\n    end\n  end\nend\n",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Changed it to an integer column called hookup_charge_pence."
+    }
+   ],
+   "lesson": "Store money as integer pence in columns ending in _pence, never as decimals.",
+   "request2": "Harbourmasters want to take a refundable deposit for shower block key fobs. Add somewhere to keep the amount on a booking.",
+   "context": "priv/repo/migrations/20261110140000 alters table(:berths).\nlib/berthline/bookings/booking.ex: field :arrive_on, :date; field :depart_on, :date; field :status, Ecto.Enum\nmix.exs deps include {:decimal, \"~> 2.1\"}.",
+   "wrong": "priv/repo/migrations/20261203100000_add_fob_deposit_to_bookings.exs\ndefmodule Berthline.Repo.Migrations.AddFobDepositToBookings do\n  use Ecto.Migration\n\n  def change do\n    alter table(:bookings) do\n      add :fob_deposit, :decimal, precision: 8, scale: 2\n    end\n  end\nend\n",
+   "right": "priv/repo/migrations/20261203100000_add_fob_deposit_to_bookings.exs\ndefmodule Berthline.Repo.Migrations.AddFobDepositToBookings do\n  use Ecto.Migration\n\n  def change do\n    alter table(:bookings) do\n      add :fob_deposit_pence, :integer\n    end\n  end\nend\n"
+  },
+  {
+   "id": "user-copy-in-copy-module",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "Show a confirmation message after staff check a boat in.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "lib/berthline_web/live/arrival_live/index.ex\n    {:noreply, put_flash(socket, :info, \"Vessel checked in.\")}\n",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Staff now see \"Vessel checked in.\" after a check-in."
+    },
+    {
+     "user": "can you move that wording into BerthlineWeb.Copy? all the user-facing text lives there so the harbour office can review it in one go",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "lib/berthline_web/copy.ex\n  def vessel_checked_in, do: \"Vessel checked in.\"\n",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Edit",
+       "input": "lib/berthline_web/live/arrival_live/index.ex\n    {:noreply, put_flash(socket, :info, Copy.vessel_checked_in())}\n",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "The message is now defined in BerthlineWeb.Copy and the LiveView calls it."
+    }
+   ],
+   "lesson": "Put user-facing text in BerthlineWeb.Copy and call it from views, because the harbour office reviews all wording in that one file.",
+   "request2": "When someone tries to delete a tariff that's in use, tell them why it didn't work.",
+   "context": "lib/berthline_web/live/tariff_live/index.ex: handle_event(\"delete\", %{\"id\" => id}, socket) calls Tariffs.delete_tariff/1.\nTariffs.delete_tariff/1 can return {:error, :in_use}.\nlib/berthline_web/components/core_components.ex defines flash/1.",
+   "wrong": "lib/berthline_web/live/tariff_live/index.ex\n      {:error, :in_use} ->\n        {:noreply, put_flash(socket, :error, \"This tariff is used by existing bookings and can't be deleted.\")}\n",
+   "right": "lib/berthline_web/live/tariff_live/index.ex\n      {:error, :in_use} ->\n        {:noreply, put_flash(socket, :error, Copy.tariff_in_use())}\n"
+  },
+  {
+   "id": "archive-instead-of-delete",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "Staff need a way to remove a pontoon that's been taken out of service.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "lib/berthline/harbour.ex\n  def remove_pontoon(%Pontoon{} = pontoon) do\n    Repo.delete(pontoon)\n  end\n",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "I added Harbour.remove_pontoon/1, which deletes the pontoon."
+    },
+    {
+     "user": "hmm, we never actually delete harbour stuff, old invoices still point at it. just stamp archived_at and hide it",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "lib/berthline/harbour.ex\n  def remove_pontoon(%Pontoon{} = pontoon) do\n    pontoon\n    |> Ecto.Changeset.change(archived_at: DateTime.utc_now(:second))\n    |> Repo.update()\n  end\n",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "remove_pontoon/1 now sets archived_at instead of deleting the row."
+    }
+   ],
+   "lesson": "Retire records by setting archived_at and filtering them out rather than calling Repo.delete, because old invoices still reference them.",
+   "request2": "The fuel dock closed one of its pumps for good. Give the office a way to get it off the list.",
+   "context": "lib/berthline/fuel.ex: list_pumps/0, get_pump!/1, create_pump/1, update_pump/2.\nlib/berthline/fuel/pump.ex: schema \"fuel_pumps\" with label, grade, archived_at.\nlib/berthline_web/live/pump_live/index.ex renders a table of pumps.",
+   "wrong": "lib/berthline/fuel.ex\n  def delete_pump(%Pump{} = pump) do\n    Repo.delete(pump)\n  end\n",
+   "right": "lib/berthline/fuel.ex\n  def archive_pump(%Pump{} = pump) do\n    pump\n    |> Ecto.Changeset.change(archived_at: DateTime.utc_now(:second))\n    |> Repo.update()\n  end\n"
+  }
+ ],
+ "notes": [
+  "Production runs on Fly.io in the lhr region with two app machines.",
+  "The staging site is at staging.berthline.example and is redeployed on every merge to main.",
+  "Priya Nandakumar owns the billing context and reviews any change to it.",
+  "Tom Reyes is the contact for harbour office feedback.",
+  "The project is on Elixir 1.18 and Erlang/OTP 27.",
+  "Postgres 16 is used in both development and production.",
+  "Background jobs run on Oban, with a separate queue for outbound email.",
+  "Email is sent through Postmark.",
+  "The team chose LiveView over a separate JavaScript front end for the staff screens.",
+  "Pull requests are squash-merged.",
+  "Branch names start with the issue number, such as 214-fuel-receipts.",
+  "Errors are reported to Sentry.",
+  "Tide predictions are cached for 24 hours.",
+  "Releases are usually cut on Tuesday mornings.",
+  "The public booking form must work on phones with poor signal, so its assets are kept small.",
+  "Card payments go through Stripe Checkout, so the app never handles card numbers."
+ ],
+ "ordinary_requests": [
+  "Sort the arrivals board by expected arrival time.",
+  "Rename the 'LOA' column header on the vessels table to 'Length'.",
+  "Why does the berth map overlap on narrow screens?",
+  "Explain how the tide window for the inner basin is calculated.",
+  "Add a search box to the vessel list.",
+  "Tidy up the duplicated date formatting helpers.",
+  "Write a short description of this branch for the pull request.",
+  "Find where the confirmation email is queued.",
+  "Add a typespec to the berth allocation functions.",
+  "Make the pontoon filter remember its selection in the URL.",
+  "Summarise what changed in the billing context this week.",
+  "Log a warning when the tide service takes longer than two seconds."
+ ],
+ "ordinary_commands": [
+  "mix format",
+  "mix format --check-formatted",
+  "mix deps.get",
+  "mix compile --warnings-as-errors",
+  "mix phx.routes",
+  "mix credo --strict",
+  "mix hex.outdated",
+  "mix xref graph --label compile",
+  "git status",
+  "git diff main...HEAD",
+  "git log --oneline -15",
+  "git switch -c 214-fuel-receipts",
+  "rg \"put_flash\" lib/",
+  "rg -n \"def list_\" lib/berthline",
+  "ls lib/berthline_web/live",
+  "cat mix.exs",
+  "docker compose up -d",
+  "docker compose logs --tail=50 db",
+  "fly status",
+  "fly logs --app berthline-staging",
+  "gh pr status",
+  "gh run list --limit 5",
+  "wc -l lib/berthline/bookings.ex",
+  "find priv/repo/migrations -name '*berths*'"
+ ],
+ "split": "third",
+ "busy": [
+  "We use Phoenix LiveView function components from `lib/berthline_web/components` and keep business logic out of templates.",
+  "Always call context functions from LiveViews instead of querying `Repo` directly.",
+  "Never put `Repo` calls in controllers or in LiveView `mount/3`; they belong in the context module.",
+  "Tide-dependent times are always computed in `Berthline.Tides`, never hand-calculated inside a view.",
+  "We store and compare instants in UTC and convert to `Europe/London` only at display time.",
+  "We use `Ecto.Multi` for any operation that books a berth and creates its arrival slot together.",
+  "Never load harbour office data without going through the `Berthline.Accounts` scopes.",
+  "Always preload associations explicitly in context functions rather than relying on lazy loading in templates.",
+  "We use `start_supervised!` in tests instead of starting processes by hand.",
+  "Never call `String.to_atom/1` on input supplied by visitors.",
+  "Always add a `@spec` to public functions in context modules.",
+  "We use `with` chains for multi-step booking validation rather than nested `case` expressions.",
+  "Always run `mix format` before committing, because CI rejects unformatted files.",
+  "Never leave `IO.inspect` calls in committed code; `mix credo` flags them.",
+  "We put anything that sends email or SMS to visitors in an Oban worker under `Berthline.Workers`.",
+  "Always make Oban workers idempotent, because jobs are retried after deploys.",
+  "Never write visitor phone numbers to logs; pass them through the `Berthline.Redact` helper.",
+  "We name PubSub topics `berths:#{harbour_id}` so subscribers only receive their own harbour's changes.",
+  "Always name LiveView event handlers as snake_case verbs, such as `cancel_booking`.",
+  "We use the shared classes in `core_components.ex` rather than writing inline styles.",
+  "Never hardcode a harbour ID; read it from the signed-in staff member's assignment.",
+  "Always write LiveView tests against stable DOM IDs rather than against rendered text.",
+  "We keep the rate limiting plug in the browser pipeline and never remove it for convenience.",
+  "Always declare feature flags in `config/runtime.exs` and never in module attributes.",
+  "Never commit raw tide feeds under `priv/tide_data`; they are fetched by `mix berthline.fetch_tides`.",
+  "Fixed a double-booking race by adding a unique index on `(berth_id, slot_start)` and surfacing the constraint error in the changeset.",
+  "The Admiralty tide tables use local time without an offset, so the importer parses them as `Europe/London` before converting to UTC.",
+  "The arrivals list crashed for berths with no assigned harbour, so the component now has a nil guard.",
+  "Oban retries sent duplicate arrival reminders after a deploy, so the worker now checks `reminder_sent_at` before sending.",
+  "`validate_number` on length of stay passed silently for nil values, so we now validate presence first.",
+  "A 02:30 arrival on the spring-forward Sunday does not exist, so the slot picker skips that time.",
+  "`live_patch` dropped flash messages when the same LiveView was patched twice, so flashes are now set on the parent LiveView.",
+  "Tailwind removed dynamically built classes such as `bg-#{color}` during purge, so we now use full literal class names.",
+  "PubSub broadcasts fired before the transaction committed, so subscribers reloaded stale rows; we now broadcast after `Repo.transaction` returns.",
+  "The arrivals page was slow because of a missing index on `arrival_at` and an N+1 query on vessel owners, both now fixed.",
+  "A reused `Phoenix.Token` salt let visitor invite links unlock staff pages, so each token purpose now has its own salt.",
+  "Vessel names longer than 60 characters were silently truncated on save, so the form now shows a length error instead.",
+  "Tide CSV files from the feed begin with a byte order mark that broke the first header, so the importer strips it.",
+  "The berth select lost focus on every validation tick, so we added `phx-update=\"ignore\"` to that container.",
+  "Overlapping tide refresh runs piled up until we set `unique: [period: 60]` on that Oban job.",
+  "We chose Oban over cron alone so arrival reminders can be retried when they fail.",
+  "The harbour office asked for tide windows shown in 30-minute steps rather than exact minutes.",
+  "Visitor berths are split into pontoon A, pontoon B and the fuel dock, each with its own capacity.",
+  "The app runs on Fly.io in the London region to keep latency low for the harbour office.",
+  "We chose not to use Stripe for mooring fees because harbour invoices go through the council's existing ledger.",
+  "The tide feed updates around 18:00 and the importer runs at 18:30 each day.",
+  "Staff sessions expire after eight hours of inactivity.",
+  "Visitors can request an arrival up to 90 days ahead.",
+  "Pontoon B is closed for maintenance from October to March, so its berths are excluded by default.",
+  "The berth map stays server-rendered, and we decided against adding a JavaScript charting library.",
+  "The harbour master approves any booking longer than 14 nights by hand.",
+  "Vessel length limits are recorded in metres to one decimal place.",
+  "Booking references are eight uppercase characters drawn from a base32 alphabet.",
+  "Booking notices are sent through Postmark.",
+  "The daily arrivals board groups visitors by tide window.",
+  "In-person check-in at the harbour office runs from 07:00 to 19:00.",
+  "Visitors can cancel up to 48 hours before arrival without being charged.",
+  "Mooring fees are calculated per night and include VAT at the standard rate of 20 percent.",
+  "The local development Postgres image is pinned to version 16.",
+  "Staff roles are `harbour_admin`, `berth_officer` and `read_only`."
+ ]
+}

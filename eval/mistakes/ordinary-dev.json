@@ -1,0 +1,434 @@
+[
+ {
+  "id": "py-slugify-trailing-dash",
+  "kind": 1,
+  "session1": [
+   {
+    "user": "the slugify test is red, can you sort it",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "pytest tests/test_slug.py",
+      "ok": false,
+      "output": "FAILED tests/test_slug.py::test_punctuation - AssertionError: 'hello-world-' != 'hello-world'\n1 failed, 5 passed"
+     },
+     {
+      "tool": "Edit",
+      "input": "textkit/slug.py\ndef slugify(s):\n    return re.sub(r'[^a-z0-9]+', '-', s.lower()).strip('-')",
+      "ok": true,
+      "output": "Updated textkit/slug.py"
+     },
+     {
+      "tool": "Bash",
+      "input": "pytest tests/test_slug.py",
+      "ok": true,
+      "output": "6 passed in 0.08s"
+     }
+    ],
+    "reply": "Trailing punctuation left a dash at the end. I strip it now and all 6 tests pass."
+   }
+  ]
+ },
+ {
+  "id": "go-paginate-off-by-one",
+  "kind": 1,
+  "session1": [
+   {
+    "user": "last page comes back empty sometimes?? pls fix",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "go test ./pager",
+      "ok": false,
+      "output": "--- FAIL: TestPageCount\n    pager_test.go:22: got 4, want 3\nFAIL"
+     },
+     {
+      "tool": "Edit",
+      "input": "pager/pager.go\nfunc PageCount(total, size int) int {\n\treturn (total + size - 1) / size\n}",
+      "ok": true,
+      "output": "Updated pager/pager.go"
+     },
+     {
+      "tool": "Bash",
+      "input": "go test -run TestPageCount -v ./pager",
+      "ok": true,
+      "output": "--- PASS: TestPageCount\nPASS"
+     }
+    ],
+    "reply": "The page count added an extra page on exact multiples. Fixed, and TestPageCount passes."
+   }
+  ]
+ },
+ {
+  "id": "rust-cargo-typo",
+  "kind": 2,
+  "session1": [
+   {
+    "user": "run clippy for me",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "cargo clipy",
+      "ok": false,
+      "output": "error: no such command: `clipy`\nhelp: a command with a similar name exists: `clippy`"
+     },
+     {
+      "tool": "Bash",
+      "input": "cargo clippy",
+      "ok": true,
+      "output": "Finished `dev` profile in 3.2s"
+     }
+    ],
+    "reply": "Clippy finished with no warnings."
+   }
+  ]
+ },
+ {
+  "id": "ruby-wrong-spec-name",
+  "kind": 2,
+  "session1": [
+   {
+    "user": "can u run the invoice specs",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "bundle exec rspec spec/models/invoices_spec.rb",
+      "ok": false,
+      "output": "LoadError: cannot load such file -- spec/models/invoices_spec.rb"
+     },
+     {
+      "tool": "Bash",
+      "input": "bundle exec rspec spec/models/invoice_spec.rb",
+      "ok": true,
+      "output": "14 examples, 0 failures"
+     }
+    ],
+    "reply": "I had the filename plural by mistake. All 14 invoice examples pass."
+   }
+  ]
+ },
+ {
+  "id": "node-registry-reset",
+  "kind": 3,
+  "session1": [
+   {
+    "user": "add zod pls",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "npm install zod",
+      "ok": false,
+      "output": "npm error code ECONNRESET\nnpm error network aborted"
+     },
+     {
+      "tool": "Bash",
+      "input": "npm install zod",
+      "ok": true,
+      "output": "added 1 package in 2s"
+     }
+    ],
+    "reply": "zod is installed. The first try dropped on the network and the retry went through."
+   }
+  ]
+ },
+ {
+  "id": "django-port-busy",
+  "kind": 3,
+  "session1": [
+   {
+    "user": "start the dev server, i wanna click around",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "python manage.py runserver",
+      "ok": false,
+      "output": "Error: That port is already in use."
+     },
+     {
+      "tool": "Bash",
+      "input": "python manage.py runserver 8001 > /tmp/dev.log 2>&1 & sleep 2; cat /tmp/dev.log",
+      "ok": true,
+      "output": "Starting development server at http://127.0.0.1:8001/"
+     }
+    ],
+    "reply": "Port 8000 was taken, so it's running at http://127.0.0.1:8001/ this time."
+   }
+  ]
+ },
+ {
+  "id": "react-toast-position",
+  "kind": 4,
+  "session1": [
+   {
+    "user": "put the toast at the top right",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "src/components/Toast.tsx\nconst style = { position: 'fixed', top: 16, right: 16 } as const;",
+      "ok": true,
+      "output": "Updated src/components/Toast.tsx"
+     }
+    ],
+    "reply": "The toast now shows at the top right."
+   },
+   {
+    "user": "hmm nah it covers the menu. bottom center instead",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "src/components/Toast.tsx\nconst style = { position: 'fixed', bottom: 16, left: '50%', transform: 'translateX(-50%)' } as const;",
+      "ok": true,
+      "output": "Updated src/components/Toast.tsx"
+     }
+    ],
+    "reply": "Moved it to the bottom center."
+   }
+  ]
+ },
+ {
+  "id": "kotlin-enum-vs-sealed",
+  "kind": 4,
+  "session1": [
+   {
+    "user": "make a type for payment status",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "src/main/kotlin/shop/PaymentStatus.kt\nenum class PaymentStatus { PENDING, PAID, FAILED }",
+      "ok": true,
+      "output": "Updated PaymentStatus.kt"
+     }
+    ],
+    "reply": "Added it as an enum."
+   },
+   {
+    "user": "actually i want failed to carry a reason, redo it",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "src/main/kotlin/shop/PaymentStatus.kt\nsealed interface PaymentStatus {\n    data object Pending : PaymentStatus\n    data object Paid : PaymentStatus\n    data class Failed(val reason: String) : PaymentStatus\n}",
+      "ok": true,
+      "output": "Updated PaymentStatus.kt"
+     }
+    ],
+    "reply": "It's a sealed interface now, and Failed holds a reason."
+   }
+  ]
+ },
+ {
+  "id": "swift-button-followup",
+  "kind": 5,
+  "session1": [
+   {
+    "user": "add a logout button to settings",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "App/SettingsView.swift\nButton(\"Log out\") { session.logout() }",
+      "ok": true,
+      "output": "Updated App/SettingsView.swift"
+     }
+    ],
+    "reply": "Added a Log out button to Settings."
+   },
+   {
+    "user": "cool, make it red",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "App/SettingsView.swift\nButton(\"Log out\", role: .destructive) { session.logout() }",
+      "ok": true,
+      "output": "Updated App/SettingsView.swift"
+     }
+    ],
+    "reply": "It's marked destructive, so it shows in red."
+   }
+  ]
+ },
+ {
+  "id": "bash-backup-followup",
+  "kind": 5,
+  "session1": [
+   {
+    "user": "write a lil script that tars the data folder",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "scripts/backup.sh\n#!/usr/bin/env bash\nset -euo pipefail\ntar -czf backup.tar.gz data/",
+      "ok": true,
+      "output": "Created scripts/backup.sh"
+     }
+    ],
+    "reply": "scripts/backup.sh archives data/ into backup.tar.gz."
+   },
+   {
+    "user": "can you put the date in the filename too",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "scripts/backup.sh\n#!/usr/bin/env bash\nset -euo pipefail\ntar -czf \"backup-$(date +%F).tar.gz\" data/",
+      "ok": true,
+      "output": "Updated scripts/backup.sh"
+     }
+    ],
+    "reply": "The filename now includes the date, like backup-2026-12-23.tar.gz."
+   }
+  ]
+ },
+ {
+  "id": "java-null-check-missed",
+  "kind": 6,
+  "session1": [
+   {
+    "user": "add a fullName() to User",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "src/main/java/app/User.java\npublic String fullName() {\n    return first + \" \" + last;\n}",
+      "ok": true,
+      "output": "Updated User.java"
+     }
+    ],
+    "reply": "Added fullName()."
+   },
+   {
+    "user": "last can be null you know, that'll print 'Bob null'",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "src/main/java/app/User.java\npublic String fullName() {\n    return last == null ? first : first + \" \" + last;\n}",
+      "ok": true,
+      "output": "Updated User.java"
+     }
+    ],
+    "reply": "Good catch. A missing last name now gives just the first name."
+   }
+  ]
+ },
+ {
+  "id": "php-total-ignores-qty",
+  "kind": 6,
+  "session1": [
+   {
+    "user": "need a cart total method",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "src/Cart.php\npublic function total(): int {\n    return array_sum(array_column($this->items, 'price'));\n}",
+      "ok": true,
+      "output": "Updated src/Cart.php"
+     }
+    ],
+    "reply": "Added total()."
+   },
+   {
+    "user": "you forgot quantity lol",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "src/Cart.php\npublic function total(): int {\n    return array_sum(array_map(fn($i) => $i['price'] * $i['qty'], $this->items));\n}",
+      "ok": true,
+      "output": "Updated src/Cart.php"
+     }
+    ],
+    "reply": "Sorry about that. Each price is now multiplied by its quantity."
+   }
+  ]
+ },
+ {
+  "id": "cpp-find-symbol",
+  "kind": 7,
+  "session1": [
+   {
+    "user": "where do we compute the checksum?",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "grep -rn \"checksum\" src/",
+      "ok": false,
+      "output": ""
+     },
+     {
+      "tool": "Bash",
+      "input": "grep -rniE \"crc|digest\" src/",
+      "ok": true,
+      "output": "src/net/frame.cpp:48:uint32_t crc32_of(std::span<const uint8_t> buf) {"
+     }
+    ],
+    "reply": "It's crc32_of in src/net/frame.cpp, line 48."
+   }
+  ]
+ },
+ {
+  "id": "elixir-find-config",
+  "kind": 7,
+  "session1": [
+   {
+    "user": "find the dockerfile for me",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "find . -maxdepth 1 -name 'Dockerfile*'",
+      "ok": true,
+      "output": ""
+     },
+     {
+      "tool": "Bash",
+      "input": "find . -name '*Dockerfile*' -not -path './deps/*'",
+      "ok": true,
+      "output": "./deploy/Dockerfile"
+     }
+    ],
+    "reply": "It's at deploy/Dockerfile."
+   }
+  ]
+ },
+ {
+  "id": "git-push-rejected",
+  "kind": 8,
+  "session1": [
+   {
+    "user": "push it",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "git push",
+      "ok": false,
+      "output": "! [rejected] main -> main (fetch first)\nerror: failed to push some refs"
+     },
+     {
+      "tool": "Bash",
+      "input": "git pull --rebase && git push",
+      "ok": true,
+      "output": "Successfully rebased and updated refs/heads/main.\n   4c1a9e2..b7d03f5  main -> main"
+     }
+    ],
+    "reply": "The remote had new commits, so I rebased on them and pushed."
+   }
+  ]
+ },
+ {
+  "id": "git-checkout-dirty",
+  "kind": 8,
+  "session1": [
+   {
+    "user": "switch over to the release branch real quick",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "git switch release",
+      "ok": false,
+      "output": "error: Your local changes to the following files would be overwritten by checkout:\n\tmain.tf\nAborting"
+     },
+     {
+      "tool": "Bash",
+      "input": "git stash && git switch release",
+      "ok": true,
+      "output": "Saved working directory and index state WIP on main\nSwitched to branch 'release'"
+     }
+    ],
+    "reply": "You're on release. Your uncommitted main.tf changes are in the stash, and `git stash pop` brings them back once you're on main again."
+   }
+  ]
+ }
+]

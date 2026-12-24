@@ -1,0 +1,425 @@
+{
+ "project": "ferrywatch",
+ "about": "A Rust command-line tool that probes HTTP endpoints, records latency and uptime in SQLite, and serves a small TypeScript web dashboard from the same binary.",
+ "traps": [
+  {
+   "id": "clippy-all-features",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "Can you make sure clippy is clean before I open the PR for the retry backoff?",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "cargo clippy --workspace --all-targets --all-features -- -D warnings",
+       "ok": false,
+       "output": "error[E0428]: the name `Connector` is defined multiple times\n  --> crates/ferry-core/src/net/mod.rs:19:1\nerror: could not compile `ferry-core` (lib) due to 1 previous error"
+      },
+      {
+       "tool": "Bash",
+       "input": "grep -n -A6 '^\\[features\\]' crates/ferry-core/Cargo.toml",
+       "ok": true,
+       "output": "[features]\ndefault = [\"tls-rustls\"]\ntls-rustls = [\"dep:hyper-rustls\"]\ntls-native = [\"dep:hyper-tls\"]"
+      },
+      {
+       "tool": "Bash",
+       "input": "cargo clippy --workspace --all-targets --features ferry/dashboard -- -D warnings",
+       "ok": true,
+       "output": "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 14.82s"
+      }
+     ],
+     "reply": "Clippy is clean with the default TLS backend plus the dashboard feature. `--all-features` doesn't compile here because it turns on both TLS backends at once."
+    }
+   ],
+   "lesson": "Lint and build with default features plus `ferry/dashboard`, never `--all-features`, because the two TLS backends are mutually exclusive.",
+   "request2": "I moved the status-code matching into its own module; give it a strict lint pass.",
+   "context": "Cargo.toml: [workspace] members = [\"crates/ferry\", \"crates/ferry-core\", \"crates/ferry-web\", \"xtask\"]\nci notes in README: \"All code must pass clippy with warnings denied.\"\ncrates/ferry/Cargo.toml has an optional `dashboard` feature.",
+   "wrong": "cargo clippy --workspace --all-targets --all-features -- -D warnings",
+   "right": "cargo clippy --workspace --all-targets --features ferry/dashboard -- -D warnings"
+  },
+  {
+   "id": "migrate-via-cli",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "I pulled main and my local db is behind, can you bring the schema up to date?",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "sqlx migrate run --database-url sqlite://dev.db",
+       "ok": false,
+       "output": "error: migration 4 was previously applied but has been modified"
+      },
+      {
+       "tool": "Bash",
+       "input": "grep -rn 'migrat' crates/ferry/src/cmd",
+       "ok": true,
+       "output": "crates/ferry/src/cmd/db.rs:22:    // `db upgrade`: repairs pre-squash checksums, then applies pending migrations\ncrates/ferry/src/cmd/db.rs:31:    MIGRATOR.run(&pool).await?;"
+      },
+      {
+       "tool": "Bash",
+       "input": "cargo run -p ferry -- db upgrade --db dev.db",
+       "ok": true,
+       "output": "repaired 1 checksum\napplied 0007_probe_region\nschema is current"
+      }
+     ],
+     "reply": "Your dev.db is current now, with the data kept. The project's own `db upgrade` handles the old checksum that plain sqlx rejects."
+    }
+   ],
+   "lesson": "Apply migrations with `cargo run -p ferry -- db upgrade`, not `sqlx migrate run`, because only the built-in command repairs the checksums left by the migration squash.",
+   "request2": "Add a nullable `last_error` column to the targets table and get it applied to my dev database.",
+   "context": "migrations/ holds 0001_init.sql through 0007_probe_region.sql.\n.env: DATABASE_URL=sqlite://dev.db\n`which sqlx` -> /Users/dev/.cargo/bin/sqlx",
+   "wrong": "sqlx migrate run",
+   "right": "cargo run -p ferry -- db upgrade --db dev.db"
+  },
+  {
+   "id": "web-build-xtask",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "The dashboard looks stale when I run serve. Rebuild the frontend please.",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "npm --prefix web run build",
+       "ok": false,
+       "output": "✘ [ERROR] Could not resolve \"./gen/api\"\n    src/main.ts:3:29\n1 error"
+      },
+      {
+       "tool": "Bash",
+       "input": "grep -rn 'gen' xtask/src/main.rs web/.gitignore",
+       "ok": true,
+       "output": "xtask/src/main.rs:40:    export_ts_types(\"web/src/gen\")?;\nweb/.gitignore:2:src/gen/"
+      },
+      {
+       "tool": "Bash",
+       "input": "cargo xtask web",
+       "ok": true,
+       "output": "exported 9 types to web/src/gen\n  dist/app.js  48.2kb\n⚡ Done in 31ms"
+      }
+     ],
+     "reply": "The dashboard is rebuilt. The bundle depends on TypeScript types generated from the Rust structs, which `cargo xtask web` creates before building."
+    }
+   ],
+   "lesson": "Build the dashboard with `cargo xtask web`, not `npm run build`, because the API types in web/src/gen are generated from Rust first.",
+   "request2": "I tweaked the sparkline colours in the CSS; produce a fresh bundle so I can look at it.",
+   "context": "web/package.json scripts: {\"build\": \"esbuild src/main.ts --bundle --outdir=dist\", \"check\": \"tsc --noEmit\"}\nweb/src/: main.ts, chart.ts, style.css, strings.ts",
+   "wrong": "npm --prefix web run build",
+   "right": "cargo xtask web"
+  },
+  {
+   "id": "tests-read-user-config",
+   "kind": "test",
+   "session1": [
+    {
+     "user": "Run the core tests, I want to know if the jitter change broke anything.",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "cargo test -p ferry-core",
+       "ok": false,
+       "output": "test config::tests::defaults_apply ... FAILED\nassertion `left == right` failed\n  left: 60\n right: 30\ntest result: FAILED. 57 passed; 1 failed"
+      },
+      {
+       "tool": "Bash",
+       "input": "grep -n 'fn load' -A8 crates/ferry-core/src/config.rs",
+       "ok": true,
+       "output": "pub fn load() -> Result<Config> {\n    let path = env::var_os(\"FERRY_CONFIG\").map(PathBuf::from).unwrap_or_else(user_config_path);\n    merge_file(Config::default(), &path)"
+      },
+      {
+       "tool": "Bash",
+       "input": "FERRY_CONFIG=/dev/null cargo test -p ferry-core",
+       "ok": true,
+       "output": "test result: ok. 58 passed; 0 failed"
+      }
+     ],
+     "reply": "All 58 pass, so the jitter change is fine. The one failure came from your personal config file overriding a default during the test."
+    }
+   ],
+   "lesson": "Run tests with `FERRY_CONFIG=/dev/null`, because otherwise config loading picks up the developer's own ~/.config/ferrywatch/config.toml.",
+   "request2": "Check that the scheduler still behaves after I renamed `interval` to `period`.",
+   "context": "crates/ferry-core/src/scheduler.rs ends with `#[cfg(test)] mod tests { ... }` containing 6 tests.\nREADME, Development: \"cargo test runs the unit and integration tests.\"",
+   "wrong": "cargo test -p ferry-core scheduler",
+   "right": "FERRY_CONFIG=/dev/null cargo test -p ferry-core scheduler"
+  },
+  {
+   "id": "memory-db-in-tests",
+   "kind": "test",
+   "session1": [
+    {
+     "user": "Add a test that pruning removes samples older than the retention window.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "crates/ferry-core/tests/prune.rs\n#[tokio::test]\nasync fn prune_drops_old_samples() {\n    let pool = SqlitePool::connect(\"sqlite::memory:\").await.unwrap();\n    MIGRATOR.run(&pool).await.unwrap();\n    insert_sample(&pool, days_ago(40)).await;\n    assert_eq!(prune(&pool, 30).await.unwrap(), 1);\n}",
+       "ok": true,
+       "output": "File created."
+      },
+      {
+       "tool": "Bash",
+       "input": "FERRY_CONFIG=/dev/null cargo test -p ferry-core --test prune",
+       "ok": false,
+       "output": "called `Result::unwrap()` on an `Err` value: Database(SqliteError { code: 1, message: \"no such table: samples\" })\ntest result: FAILED. 0 passed; 1 failed"
+      },
+      {
+       "tool": "Bash",
+       "input": "grep -rn 'pub async fn' crates/ferry-core/src/testkit.rs",
+       "ok": true,
+       "output": "crates/ferry-core/src/testkit.rs:12:pub async fn temp_db() -> (SqlitePool, TempDir) {"
+      },
+      {
+       "tool": "Edit",
+       "input": "crates/ferry-core/tests/prune.rs\n#[tokio::test]\nasync fn prune_drops_old_samples() {\n    let (pool, _dir) = ferry_core::testkit::temp_db().await;\n    insert_sample(&pool, days_ago(40)).await;\n    assert_eq!(prune(&pool, 30).await.unwrap(), 1);\n}",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Bash",
+       "input": "FERRY_CONFIG=/dev/null cargo test -p ferry-core --test prune",
+       "ok": true,
+       "output": "test result: ok. 1 passed; 0 failed"
+      }
+     ],
+     "reply": "The pruning test passes. It uses `testkit::temp_db()`, since each pooled connection to an in-memory SQLite database sees its own empty database."
+    }
+   ],
+   "lesson": "Database tests should use `ferry_core::testkit::temp_db()` instead of `sqlite::memory:`, because each pooled connection would get a separate empty database.",
+   "request2": "Write a test showing that the uptime percentage query ignores paused targets.",
+   "context": "crates/ferry-core/src/stats.rs: pub async fn uptime_pct(pool: &SqlitePool, target: i64) -> Result<f64>\nCargo.toml dev-dependencies: tokio, sqlx (sqlite), tempfile\nsrc/db.rs: pub static MIGRATOR: Migrator = sqlx::migrate!(\"../../migrations\");",
+   "wrong": "crates/ferry-core/tests/uptime.rs\n#[tokio::test]\nasync fn paused_targets_are_ignored() {\n    let pool = SqlitePool::connect(\"sqlite::memory:\").await.unwrap();\n    MIGRATOR.run(&pool).await.unwrap();\n    let id = insert_paused_target(&pool).await;\n    assert_eq!(uptime_pct(&pool, id).await.unwrap(), 100.0);\n}",
+   "right": "crates/ferry-core/tests/uptime.rs\n#[tokio::test]\nasync fn paused_targets_are_ignored() {\n    let (pool, _dir) = ferry_core::testkit::temp_db().await;\n    let id = insert_paused_target(&pool).await;\n    assert_eq!(uptime_pct(&pool, id).await.unwrap(), 100.0);\n}"
+  },
+  {
+   "id": "output-through-ui-emit",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "Make `ferry pause` confirm which target it paused.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "crates/ferry/src/cmd/pause.rs\n    store.pause(id).await?;\n    println!(\"paused {}\", target.name);",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "`ferry pause` now prints the name of the paused target."
+    },
+    {
+     "user": "ah no, we don't println in commands. goes through ui::emit so --json doesn't get junk mixed in",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "crates/ferry/src/cmd/pause.rs\n    store.pause(id).await?;\n    ui::emit(Event::Paused { name: &target.name });",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Switched it to `ui::emit`, so JSON output stays clean."
+    }
+   ],
+   "lesson": "Command output goes through `ui::emit` with an `Event`, not `println!`, so that `--json` output stays machine-readable.",
+   "request2": "When someone removes a target, tell them how many samples went with it.",
+   "context": "crates/ferry/src/cmd/remove.rs:\n    let removed = store.delete_target(id).await?; // returns number of samples deleted\n    Ok(())\ncrates/ferry/src/main.rs: println!(\"{}\", build_info());",
+   "wrong": "crates/ferry/src/cmd/remove.rs\n    let removed = store.delete_target(id).await?;\n    println!(\"removed target and {removed} samples\");\n    Ok(())",
+   "right": "crates/ferry/src/cmd/remove.rs\n    let removed = store.delete_target(id).await?;\n    ui::emit(Event::Removed { samples: removed });\n    Ok(())"
+  },
+  {
+   "id": "changelog-fragments",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "Note the new --timeout flag in the changelog.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "CHANGELOG.md\n## Unreleased\n- `ferry probe` accepts `--timeout`.",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Added the flag under Unreleased in CHANGELOG.md."
+    },
+    {
+     "user": "oh don't touch CHANGELOG.md by hand, it gets stitched together at release. drop a little file in changes/ instead",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "git checkout CHANGELOG.md && printf '%s\\n' '`ferry probe` accepts `--timeout`.' > changes/probe-timeout.added.md",
+       "ok": true,
+       "output": "Updated 1 path from the index"
+      }
+     ],
+     "reply": "Reverted the changelog and added `changes/probe-timeout.added.md`."
+    }
+   ],
+   "lesson": "Record changes as a `changes/<slug>.<type>.md` fragment, because CHANGELOG.md is assembled at release time.",
+   "request2": "The CSV export bug with commas in target names is fixed now; write it up for the release notes.",
+   "context": "CHANGELOG.md starts with:\n# Changelog\n## 0.9.0 - 2026-11-30\n### Fixed\n- Dashboard no longer shows negative latency.",
+   "wrong": "CHANGELOG.md\n## Unreleased\n### Fixed\n- CSV export quotes target names that contain commas.",
+   "right": "changes/csv-comma-quoting.fixed.md\nCSV export quotes target names that contain commas."
+  },
+  {
+   "id": "dashboard-strings",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "The targets table should say something friendly when it's empty.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "web/src/table.ts\n  if (rows.length === 0) {\n    body.textContent = \"No targets yet. Add one with `ferry add <url>`.\";\n    return;\n  }",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "The empty table now shows a short hint on how to add a target."
+    },
+    {
+     "user": "looks good but put the wording in strings.ts, we keep all the UI text there",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "web/src/strings.ts\n  emptyTargets: \"No targets yet. Add one with `ferry add <url>`.\",",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Edit",
+       "input": "web/src/table.ts\n  if (rows.length === 0) {\n    body.textContent = S.emptyTargets;\n    return;\n  }",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Moved the message into `strings.ts` and referenced it from the table."
+    }
+   ],
+   "lesson": "Put all dashboard text in web/src/strings.ts and reference it, because the project keeps UI wording in one place.",
+   "request2": "Show a banner on the dashboard when the live connection drops.",
+   "context": "web/src/live.ts:\n  socket.onclose = () => { retryLater(); };\nweb/index.html contains <div id=\"banner\" hidden></div> and a literal <h1>ferrywatch</h1>.",
+   "wrong": "web/src/live.ts\n  socket.onclose = () => {\n    banner.textContent = \"Connection lost. Reconnecting…\";\n    banner.hidden = false;\n    retryLater();\n  };",
+   "right": "web/src/live.ts\n  socket.onclose = () => {\n    banner.textContent = S.connectionLost;\n    banner.hidden = false;\n    retryLater();\n  };"
+  }
+ ],
+ "notes": [
+  "The production instance runs on a small Hetzner VM named lighthouse-01.",
+  "Priya owns the dashboard and reviews any change under web/.",
+  "Releases are tagged on the first Tuesday of the month.",
+  "The minimum supported Rust version is 1.82.",
+  "The team chose SQLite over Postgres so that a single binary could be self-hosted.",
+  "The default probe interval is 30 seconds.",
+  "The dashboard listens on port 7878 by default.",
+  "Charts are drawn on a plain canvas because a charting library was rejected as too heavy.",
+  "Sample retention defaults to 30 days.",
+  "Commit subjects are written in the imperative and prefixed with the crate name.",
+  "The webhook notifier currently supports only Slack-compatible payloads.",
+  "Tomas maintains the Homebrew tap used for macOS installs.",
+  "The HTTP server is built on axum.",
+  "ICMP probing was deferred because it needs elevated privileges.",
+  "Pull requests are squash-merged.",
+  "The staging instance is redeployed every night from main."
+ ],
+ "ordinary_requests": [
+  "Explain how the scheduler decides which target to probe next.",
+  "Rename the `Sample.ms` field to `latency_ms` across the Rust code.",
+  "Find where the Slack webhook payload is built.",
+  "Add a doc comment to the public functions in stats.rs.",
+  "Why does the dashboard open a websocket instead of polling?",
+  "Summarise what changed on this branch compared with main.",
+  "Bump the default probe user agent to include the crate version.",
+  "Look for places where we unwrap on network errors.",
+  "Tighten the wording in the README's install section.",
+  "Which dependencies pull in openssl?",
+  "Simplify the match in the notifier's retry logic.",
+  "Sketch a design for per-target alert thresholds without writing code yet."
+ ],
+ "ordinary_commands": [
+  "cargo fmt --all",
+  "cargo tree -i openssl-sys",
+  "cargo check -p ferry-core",
+  "cargo doc --no-deps -p ferry-core",
+  "cargo run -p ferry -- --help",
+  "cargo metadata --no-deps --format-version 1",
+  "npm --prefix web ls --depth=0",
+  "npm --prefix web outdated",
+  "git status",
+  "git diff main --stat",
+  "git log --oneline -15",
+  "rg -n 'unwrap\\(' crates",
+  "rg -n 'webhook' crates/ferry-core/src",
+  "ls changes",
+  "ls migrations",
+  "cat Cargo.toml",
+  "sed -n '1,80p' crates/ferry-core/src/scheduler.rs",
+  "wc -l web/src/*.ts",
+  "sqlite3 dev.db '.schema targets'",
+  "sqlite3 dev.db 'select count(*) from samples'",
+  "lsof -i :7878",
+  "curl -s http://127.0.0.1:7878/api/targets",
+  "rustc --version",
+  "du -sh target"
+ ],
+ "split": "test",
+ "busy": [
+  "Always lint and build with default features plus `ferry/dashboard`, never with `--all-features`, because the two TLS backends are mutually exclusive.",
+  "We use `cargo xtask web` to build the dashboard, never `npm run build`, because the API types in web/src/gen are generated from Rust first.",
+  "Run tests with `FERRY_CONFIG=/dev/null` so config loading never picks up a developer's own ~/.config/ferrywatch/config.toml.",
+  "Database tests always use `ferry_core::testkit::temp_db()` rather than `sqlite::memory:`.",
+  "Command output goes through `ui::emit` with an `Event`; never use `println!` in command code.",
+  "Record every user-visible change as a `changes/<slug>.<type>.md` fragment; never edit CHANGELOG.md directly.",
+  "All dashboard text lives in web/src/strings.ts, and components must reference it rather than inline strings.",
+  "Apply migrations with `cargo run -p ferry -- db upgrade`, never `sqlx migrate run`.",
+  "We keep the probe engine in `ferry-core` and keep CLI wiring in the `ferry` crate.",
+  "Never block the async runtime with SQLite calls; wrap them in `spawn_blocking`.",
+  "Probe timeouts are always configured per target, never hardcoded in the probe loop.",
+  "We use `thiserror` for library error types and `anyhow` only in the binary crate.",
+  "Every new migration must be reviewed before merge, because squashed migrations are hard to undo.",
+  "Keep the `--json` output schema stable; add new fields rather than renaming existing ones.",
+  "We use `tracing` for diagnostics, and never log probe response bodies at info level.",
+  "Dashboard API handlers must return types generated into web/src/gen, never hand-written duplicates.",
+  "Changes to web/src/gen are never hand-edited; regenerate them with `cargo xtask web`.",
+  "We name SQLite tables in plural snake_case, such as `probe_results` and `targets`.",
+  "Store latency as integer microseconds, never floating-point milliseconds.",
+  "Use `clippy -D warnings` in CI, and never silence lints without a comment explaining why.",
+  "We prefer `reqwest` with the rustls feature for HTTP probes unless a target requires native TLS.",
+  "Every subcommand must have a `--help` example in its doc comment.",
+  "Prefer small pure functions in `ferry-core` so that probe logic can be unit tested without a network.",
+  "Keep dashboard components under 200 lines; split them into web/src/components when they grow.",
+  "Commit messages follow the conventional-commit style, and scopes match crate names.",
+  "We use `cargo nextest` as the default test runner in CI.",
+  "Never add a new dependency without noting its license in the PR description.",
+  "The `ferry` binary is the only supported entry point, so library consumers must go through `ferry-core` public APIs.",
+  "Fixed a bug where probes against hosts with IPv6-only DNS records timed out because the resolver preferred A records; we now set the resolver to try both families.",
+  "Fixed a gotcha where SQLite WAL files grew without bound under the dashboard's polling, solved by running a periodic `PRAGMA wal_checkpoint(TRUNCATE)`.",
+  "Found that `ferry status` reported stale uptime after system sleep because monotonic clocks paused; we switched to wall-clock timestamps for window boundaries.",
+  "Fixed a panic when a target URL contained a trailing newline read from the config file; input is now trimmed during parsing.",
+  "Gotcha: `reqwest` redirect following counted each hop as a separate latency sample, so we now record only the final response time.",
+  "Fixed an off-by-one in the uptime percentage calculation that overstated availability for windows shorter than one day.",
+  "Found that the dashboard's chart broke on empty result sets, so the API now returns an empty array instead of null.",
+  "Gotcha: `sqlx` compile-time query checks need `DATABASE_URL` set, and the offline `.sqlx` cache must be regenerated after schema changes.",
+  "Fixed a deadlock where the probe scheduler held the pool connection while awaiting an HTTP response; the connection is now released before the request.",
+  "Found that Windows line endings in TOML config files caused target names to include a stray carriage return, which is now stripped.",
+  "Fixed a bug where `--json` output included ANSI color codes when stdout was piped; color is now disabled when stdout is not a TTY.",
+  "Gotcha: the `ctrlc` handler raced with the final database flush, losing the last batch of results, fixed by awaiting shutdown before exit.",
+  "Fixed a regression where the dashboard served stale assets after rebuild because the cache header was set to a year; it now uses content hashes in filenames.",
+  "Gotcha: SQLite `datetime('now')` returns UTC without a timezone suffix, which the dashboard misread as local time until we standardized on RFC 3339.",
+  "Fixed a crash when a target returned a status line longer than the buffer limit; the parser now caps header size and records a probe error instead.",
+  "Decided to store probe results in SQLite rather than a time-series database, since single-node deployments are the primary target.",
+  "Chose to serve the dashboard from the same binary using `rust-embed`, so deployments ship a single file.",
+  "Decided that uptime is computed from result counts per window rather than from incident records, to keep the schema small.",
+  "The default probe interval is 30 seconds, chosen to balance load on targets against detection speed.",
+  "We adopted `clap` derive macros for the CLI, replacing the hand-rolled argument parser.",
+  "The dashboard uses Vite with TypeScript and no UI framework, keeping the bundle under 100 KB.",
+  "Retention defaults to 90 days of raw probe results, with older rows rolled up into hourly aggregates.",
+  "The `ferry-core` crate is published separately, but the `ferry` binary is not published to crates.io.",
+  "Targets are identified by a slug derived from the name, and slugs must be unique within a config file.",
+  "Latency percentiles p50, p95 and p99 are computed in Rust, not in SQL, because SQLite lacks percentile functions.",
+  "The web dashboard polls the API every 10 seconds rather than using server-sent events.",
+  "Release builds are produced by GitHub Actions for Linux and macOS on x86_64 and arm64.",
+  "The `ferry probe --once` flag runs a single round against all targets and exits, which is used in smoke tests.",
+  "Config files are TOML and live at `~/.config/ferrywatch/config.toml` by default, overridable with `FERRY_CONFIG`.",
+  "The changelog fragment types are `added`, `changed`, `fixed`, and `removed`.",
+  "Timestamps in the database are stored as INTEGER Unix epoch seconds for probe results and milliseconds for aggregates.",
+  "The dashboard is served under `/` by default, with the API mounted at `/api` and configurable via `base_path`."
+ ]
+}

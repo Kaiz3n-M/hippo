@@ -22,8 +22,8 @@ at 1), and which answers more of those questions, because hippo's threshold
 also silences some answerable ones. On two blind sets a model answered 61% and
 63% of the questions right after hippo's reply and 98% after
 mcp-memory-service's. `recall` now adds the closest memories, ordered by three sentence
-encoders, and takes other wordings of the question from the agent: 96% against 90% on the newest blind set, and 85%
-against 74% in a larger store
+encoders, and takes other wordings of the question from the agent: 93% against 90% on the newest blind set, and 88%
+against 81% in a larger store
 ([below](#what-a-model-answers-after-the-reply)). By default `recall` is therefore no longer
 silent; the silence measured here is that of the threshold, which the prompt hook uses. Its default reply was the shortest, and with it hippo's QA accuracy
 (62%) only tied mcp-memory-service's default five results; the fuller
@@ -313,12 +313,12 @@ shipped, ai-memory is level with hippo in the small store (2.5 behind, p = 0.058
 every long page shown whole, which its search does not do. It searches faster (11 to 14 ms as shipped, hippo about 80), and
 short facts saved one by one are hippo's ground: ai-memory is made to capture whole sessions.
 
-**What is in hippo now** also takes `also`, two to four other wordings of the question that the asking agent writes.
+**hippo 0.15.0** also takes `also`, two to four other wordings of the question that the asking agent writes.
 A seventh blind set (23 December 2026; again 320 answerable questions and 450 not, the rule first,
 [`eval/also`](../eval/also/BLIND.md)). Unlike above, an agent (Claude Haiku 5.5) wrote each tool's whole call from
 the tool's own definition, as agents do:
 
-| store | | hippo 0.14.0 | hippo now | mcp-memory-service |
+| store | | hippo 0.14.0 | hippo 0.15.0 | mcp-memory-service |
 |---|---|---:|---:|---:|
 | 80 memories | right | 93.4% | **95.5%** | 89.7% |
 | | wrong | **0.7%** | 0.9% | 1.8% |
@@ -333,6 +333,25 @@ Ahead of mcp-memory-service in both stores, by 5.8 points (95% range 2.6 to 9.2)
 0.14.0 in the larger one only, by 4.7 (0.9 to 8.5); with calls by Claude Sonnet 5.6 no gain over 0.14.0 is shown.
 mcp-memory-service is much faster (21 ms against about 130 to 140), and on the 40 questions about the user it had more right
 (34 against 32, and 28 against 26).
+
+**What is in hippo now** also follows rare names from the first memories to others, and the tool's description says when to
+ask again. An eighth blind set (24 December 2026; 440 answerable questions, 120 of them needing two to four memories,
+and 450 not; the rule first, [`eval/next16`](../eval/next16/BLIND.md)). Haiku could call each tool again, up to three times:
+
+| store | | hippo 0.15.1 | hippo now | mcp-memory-service |
+|---|---|---:|---:|---:|
+| 80 memories | right | 91.9% | **92.9%** | 90.1% |
+| | right where several memories are needed | 78.3% | **81.1%** | 74.2% |
+| | wrong where nothing stored answers | **0.2%** | 0.5% | 2.4% |
+| | tokens of all replies to a question | **267** | 272 | 675 |
+| with 1,000 unrelated memories | right | 84.3% | **87.7%** | 80.8% |
+| | right where several memories are needed | 59.7% | **67.8%** | 52.5% |
+| | wrong where nothing stored answers | 1.2% | **0.8%** | 2.5% |
+| | tokens of all replies to a question | **280** | 286 | 721 |
+
+Ahead of mcp-memory-service in both stores, by 2.8 points (95% range 0.3 to 5.3) and 6.9 (3.8 to 10.0). Ahead of 0.15.1 where
+several memories are needed in the larger store, by 8.1 (1.6 to 14.7); elsewhere no gain over it is shown. On the 80
+questions about the user hippo and mcp-memory-service are level, and mcp-memory-service is still faster.
 
 ## Long chat history: LoCoMo and LongMemEval
 
@@ -437,7 +456,7 @@ This compares its 3.31.0
 ([`7302069`](https://github.com/kitfunso/hippo-memory/commit/7302069b16e2d3403872400e562c5eb7ad4aca4d),
 the commit its npm release was built from), read and run on 22 December 2026,
 with a build of hippo 0.11.3 and the then unreleased changes after it
-(`b6f24f4`); the rows about hippo were brought up to 0.15.1 on 24 December.
+(`b6f24f4`); the rows about hippo were brought up to 0.16.0 on 24 December.
 The rankings were not run again: since 0.14.0 `recall` also adds the closest
 memories, which these figures leave out.
 *Run*, *code* and *docs* mean what they do above; none of its hooks was run
@@ -447,7 +466,7 @@ inside a live agent.
 
 | | this hippo | hippo-memory |
 |---|---|---|
-| `hippo --version` | `hippo 0.15.1` | `3.31.0`, the number alone |
+| `hippo --version` | `hippo 0.16.0` | `3.31.0`, the number alone |
 | Installed by | `install.sh` or `cargo`, to `~/.local/bin` or `~/.cargo/bin` | `npm install -g hippo-memory` |
 | Written in | Rust, one binary | TypeScript, needs Node.js 22.16 or later |
 | MCP server | `hippo serve`, named `hippo` (`hippo-mcp` where that name is taken); tools `remember`, `recall`, `forget`, `list` | `hippo mcp`, named `hippo-memory` in its guides and `hippo` where its installer writes it; 13 tools, all `hippo_…` |

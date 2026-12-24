@@ -1,0 +1,424 @@
+{
+ "project": "kiln-and-co",
+ "about": "A Rails 7.2 online shop selling handmade ceramics under two storefront themes, with Postgres, Sidekiq, Stripe and Meilisearch.",
+ "traps": [
+  {
+   "id": "migrate-needs-owner-role",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "can you add a gift_note column to orders and get it migrated locally",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "bin/rails generate migration AddGiftNoteToOrders gift_note:text",
+       "ok": true,
+       "output": "invoke  active_record\ncreate    db/migrate/20261103091412_add_gift_note_to_orders.rb"
+      },
+      {
+       "tool": "Bash",
+       "input": "bin/rails db:migrate",
+       "ok": false,
+       "output": "PG::InsufficientPrivilege: ERROR:  must be owner of table orders"
+      },
+      {
+       "tool": "Bash",
+       "input": "cat config/database.yml",
+       "ok": true,
+       "output": "development:\n  username: <%= ENV[\"DB_OWNER\"] ? \"kiln_owner\" : \"kiln_app\" %>"
+      },
+      {
+       "tool": "Bash",
+       "input": "DB_OWNER=1 bin/rails db:migrate",
+       "ok": true,
+       "output": "== AddGiftNoteToOrders: migrated (0.0121s) =="
+      }
+     ],
+     "reply": "The gift_note column is in. Migrations have to run with DB_OWNER=1, because the default role doesn't own the tables."
+    }
+   ],
+   "lesson": "Run migrations as DB_OWNER=1 bin/rails db:migrate, since the default kiln_app role cannot alter tables.",
+   "request2": "We want to record which courier picked up each shipment. Please add that field and apply it to my dev database.",
+   "context": "$ ls bin\nbrakeman  dev  rails  rake  setup\n$ tail -n 2 README.md\nAfter pulling, run `bin/rails db:migrate`.",
+   "wrong": "bin/rails db:migrate",
+   "right": "DB_OWNER=1 bin/rails db:migrate"
+  },
+  {
+   "id": "seed-needs-scope",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "my local shop is empty, can you fill it with some data",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "bin/rails db:seed",
+       "ok": false,
+       "output": "ActiveRecord::RecordNotUnique: PG::UniqueViolation: duplicate key value violates unique constraint \"index_tax_zones_on_code\""
+      },
+      {
+       "tool": "Bash",
+       "input": "cat db/seeds.rb",
+       "ok": true,
+       "output": "scope = ENV.fetch(\"SEED_SCOPE\", \"bootstrap\")\nload Rails.root.join(\"db/seeds/#{scope}.rb\")"
+      },
+      {
+       "tool": "Bash",
+       "input": "SEED_SCOPE=demo bin/rails db:seed",
+       "ok": true,
+       "output": "Seeded 48 products, 6 collections, 20 orders"
+      }
+     ],
+     "reply": "Your local shop now has demo products and orders. The plain seed loads the first-install set, so demo data needs SEED_SCOPE=demo."
+    }
+   ],
+   "lesson": "Use SEED_SCOPE=demo bin/rails db:seed for sample data, because the default bootstrap set is only for an empty database and collides with existing tax zones.",
+   "request2": "I need a few fake orders locally so I can look at the admin order list.",
+   "context": "$ ls db\nmigrate  schema.rb  seeds  seeds.rb\n$ grep seed README.md\nSample data lives in the seeds (`db:seed`).",
+   "wrong": "bin/rails db:seed",
+   "right": "SEED_SCOPE=demo bin/rails db:seed"
+  },
+  {
+   "id": "precompile-needs-theme",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "check that the assets still build before I push this stylesheet change",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "bin/rails assets:precompile",
+       "ok": false,
+       "output": "Error: Can't resolve './current_theme.css' in 'app/assets/stylesheets'"
+      },
+      {
+       "tool": "Bash",
+       "input": "ls app/themes config/initializers/theme.rb && cat config/initializers/theme.rb",
+       "ok": true,
+       "output": "atelier  outlet\nTheme.link!(ENV[\"SHOP_THEME\"]) if ENV[\"SHOP_THEME\"]"
+      },
+      {
+       "tool": "Bash",
+       "input": "SHOP_THEME=atelier bin/rails assets:precompile",
+       "ok": true,
+       "output": "Done in 2140ms."
+      }
+     ],
+     "reply": "The assets build cleanly for the atelier theme. The build needs SHOP_THEME set, otherwise the theme stylesheet is never linked."
+    }
+   ],
+   "lesson": "Set SHOP_THEME (atelier or outlet) when precompiling assets, because the theme stylesheet is only linked when it is set.",
+   "request2": "I bumped the button radius; make sure a production build goes through.",
+   "context": "$ cat app/assets/stylesheets/application.tailwind.css\n@import \"tailwindcss\";\n@import \"./current_theme.css\";\n$ cat Procfile\nrelease: bin/rails db:prepare",
+   "wrong": "RAILS_ENV=production bin/rails assets:precompile",
+   "right": "SHOP_THEME=atelier RAILS_ENV=production bin/rails assets:precompile"
+  },
+  {
+   "id": "checkout-specs-need-stripe-mock",
+   "kind": "test",
+   "session1": [
+    {
+     "user": "run the checkout system specs, I touched the address step",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "bundle exec rspec spec/system/checkout_spec.rb",
+       "ok": false,
+       "output": "Failure/Error: Stripe::PaymentIntent.create(params)\nStripe::APIConnectionError: Connection refused - connect(2) for \"localhost\" port 12111"
+      },
+      {
+       "tool": "Bash",
+       "input": "ls bin",
+       "ok": true,
+       "output": "brakeman  dev  rails  rake  setup  with-stripe"
+      },
+      {
+       "tool": "Bash",
+       "input": "bin/with-stripe bundle exec rspec spec/system/checkout_spec.rb",
+       "ok": true,
+       "output": "7 examples, 0 failures"
+      }
+     ],
+     "reply": "All 7 checkout specs pass. They need the Stripe mock, which bin/with-stripe starts around the command."
+    }
+   ],
+   "lesson": "Wrap specs that reach payments in bin/with-stripe, which starts the Stripe mock on port 12111.",
+   "request2": "Apple Pay button got moved above the order summary, can you verify the payment flow tests still pass?",
+   "context": "$ ls spec/system\ncart_spec.rb  checkout_spec.rb  payment_spec.rb\n$ cat .rspec\n--require rails_helper",
+   "wrong": "bundle exec rspec spec/system/payment_spec.rb",
+   "right": "bin/with-stripe bundle exec rspec spec/system/payment_spec.rb"
+  },
+  {
+   "id": "search-specs-need-flag",
+   "kind": "test",
+   "session1": [
+    {
+     "user": "are the product search request specs green?",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "bundle exec rspec spec/requests/search_spec.rb",
+       "ok": false,
+       "output": "expected: 2\n     got: 0\n5 examples, 4 failures"
+      },
+      {
+       "tool": "Bash",
+       "input": "grep -rn \"Meili\" spec/support",
+       "ok": true,
+       "output": "spec/support/search.rb:3: Search.backend = ENV[\"LIVE_SEARCH\"] ? Search::Meili : Search::Null"
+      },
+      {
+       "tool": "Bash",
+       "input": "LIVE_SEARCH=1 bundle exec rspec spec/requests/search_spec.rb",
+       "ok": true,
+       "output": "5 examples, 0 failures"
+      }
+     ],
+     "reply": "They are green with LIVE_SEARCH=1. Without it the specs use a null search backend that returns nothing."
+    }
+   ],
+   "lesson": "Run search specs with LIVE_SEARCH=1, because the test suite otherwise uses a null backend that returns no results.",
+   "request2": "I added glaze colour as a filter on the catalogue, please run the related specs.",
+   "context": "$ ls spec/requests\ncatalogue_filter_spec.rb  search_spec.rb\n$ head -n 3 spec/requests/catalogue_filter_spec.rb\nRSpec.describe \"Catalogue filtering\" do\n  before { create_list(:product, 3); Search.reindex }",
+   "wrong": "bundle exec rspec spec/requests/catalogue_filter_spec.rb",
+   "right": "LIVE_SEARCH=1 bundle exec rspec spec/requests/catalogue_filter_spec.rb"
+  },
+  {
+   "id": "copy-goes-in-source-locales",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "change the empty cart message to something friendlier",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "config/locales/en.yml\n    empty: \"Your basket is waiting for its first piece.\"",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "I updated the empty cart message in en.yml."
+    },
+    {
+     "user": "ah no, don't touch en.yml, that gets overwritten by the translation sync. words go in config/locales/source/",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "git checkout config/locales/en.yml",
+       "ok": true,
+       "output": "Updated 1 path from the index"
+      },
+      {
+       "tool": "Edit",
+       "input": "config/locales/source/cart.yml\n    empty: \"Your basket is waiting for its first piece.\"",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Moved the new wording into config/locales/source/cart.yml and restored en.yml."
+    }
+   ],
+   "lesson": "Edit English copy in config/locales/source/, because config/locales/en.yml is overwritten by the translation sync.",
+   "request2": "The order confirmation page should say we ship within three working days.",
+   "context": "$ grep -n \"thanks\" -A2 config/locales/en.yml\n41:    thanks:\n42-      title: \"Thank you for your order\"\n43-      body: \"We'll email you when it ships.\"",
+   "wrong": "config/locales/en.yml\n      body: \"We ship within three working days.\"",
+   "right": "config/locales/source/orders.yml\n      body: \"We ship within three working days.\""
+  },
+  {
+   "id": "jobs-inherit-shop-job",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "make a job that emails people when a sold out item is back",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "app/jobs/back_in_stock_job.rb\nclass BackInStockJob < ApplicationJob\n  def perform(variant_id)\n    StockMailer.back(variant_id).deliver_now\n  end\nend",
+       "ok": true,
+       "output": "File created."
+      }
+     ],
+     "reply": "I added BackInStockJob to send the restock email."
+    },
+    {
+     "user": "we never subclass ApplicationJob directly here, use ShopJob so it keeps the storefront it was queued from",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "app/jobs/back_in_stock_job.rb\nclass BackInStockJob < ShopJob",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "BackInStockJob now inherits from ShopJob."
+    }
+   ],
+   "lesson": "New jobs inherit from ShopJob, not ApplicationJob, so they keep the storefront they were queued from.",
+   "request2": "Can you send a review request a week after an order is delivered?",
+   "context": "$ cat app/jobs/application_job.rb\nclass ApplicationJob < ActiveJob::Base\n  retry_on ActiveRecord::Deadlocked\nend",
+   "wrong": "app/jobs/review_request_job.rb\nclass ReviewRequestJob < ApplicationJob",
+   "right": "app/jobs/review_request_job.rb\nclass ReviewRequestJob < ShopJob"
+  },
+  {
+   "id": "input-rules-in-form-objects",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "customers are typing essays in the gift note, cap it at 200 characters",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "app/models/order.rb\n  validates :gift_note, length: { maximum: 200 }",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Gift notes are now limited to 200 characters on Order."
+    },
+    {
+     "user": "not on the model pls, old orders would stop saving. input rules live in app/forms",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "git checkout app/models/order.rb",
+       "ok": true,
+       "output": "Updated 1 path from the index"
+      },
+      {
+       "tool": "Edit",
+       "input": "app/forms/checkout_form.rb\n  validates :gift_note, length: { maximum: 200 }",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "The 200 character limit is now in CheckoutForm, and Order is unchanged."
+    }
+   ],
+   "lesson": "Put validations on customer input in the form objects under app/forms, not on models, so existing records keep saving.",
+   "request2": "Phone numbers at signup are full of junk, only accept digits, spaces and a leading plus.",
+   "context": "$ cat app/models/customer.rb\nclass Customer < ApplicationRecord\n  validates :email, presence: true, uniqueness: true\nend",
+   "wrong": "app/models/customer.rb\n  validates :phone, format: { with: /\\A\\+?[\\d ]+\\z/ }, allow_blank: true",
+   "right": "app/forms/signup_form.rb\n  validates :phone, format: { with: /\\A\\+?[\\d ]+\\z/ }, allow_blank: true"
+  }
+ ],
+ "notes": [
+  "Production runs on two Hetzner servers deployed with Kamal.",
+  "Staging is at staging.kilnandco.shop behind basic auth.",
+  "Marta owns the checkout and payments code.",
+  "Davide maintains the admin area.",
+  "The project is on Ruby 3.3.6.",
+  "Postgres in production is version 16.",
+  "The team chose Sidekiq over Solid Queue because of existing dashboards.",
+  "Product images are stored in Cloudflare R2.",
+  "Errors are reported to AppSignal.",
+  "Pull requests are squash merged.",
+  "Deploys are avoided on Friday afternoons.",
+  "The outlet storefront does not offer gift wrapping.",
+  "Shipping labels are generated through the Sendcloud API.",
+  "Admin authentication uses Devise with mandatory two-factor codes.",
+  "The team decided to keep server-rendered Hotwire views and not add React.",
+  "Nightly database backups are kept for 30 days."
+ ],
+ "ordinary_requests": [
+  "Add a sort by newest option to the admin product list.",
+  "Why does the order export take so long?",
+  "Rename the helper that formats dimensions to something clearer.",
+  "Show the glaze name under each product thumbnail.",
+  "Write a short summary of how refunds flow through the code.",
+  "Remove the unused wishlist partial.",
+  "Add an index on shipments tracking number to the migration I'm drafting, don't run it.",
+  "Find where we calculate shipping for Sardinia.",
+  "Bring the README setup section up to date with the Ruby version.",
+  "Review my branch for N+1 queries.",
+  "Make the CSV export include the VAT column.",
+  "Tidy up the duplicated code in the two cart controllers."
+ ],
+ "ordinary_commands": [
+  "bin/rails routes -g orders",
+  "bin/rails db:migrate:status",
+  "bin/rails runner 'puts Product.count'",
+  "bin/rails generate stimulus gallery",
+  "bundle exec rspec spec/models/variant_spec.rb",
+  "bundle exec rspec spec/helpers",
+  "bundle exec rubocop app/controllers",
+  "bundle outdated",
+  "git status",
+  "git log --oneline -10",
+  "git diff main --stat",
+  "git switch -c fix/sardinia-shipping",
+  "rg \"shipping_rate\" app",
+  "ls app/services",
+  "cat Gemfile",
+  "tail -n 50 log/development.log",
+  "bin/brakeman -q",
+  "gh pr view",
+  "gh pr checks",
+  "redis-cli ping",
+  "pg_isready",
+  "kamal app logs --since 1h",
+  "wc -l app/models/order.rb",
+  "find app/views/carts -name '*.erb'"
+ ],
+ "split": "blind",
+ "busy": [
+  "We use `bin/rubocop` with the Rails Omakase config, and we never add inline cop disables without a reason comment.",
+  "Always store money as integer cents with a `_cents` suffix, never as floats.",
+  "We use the `Money` value object from `app/lib/money.rb` for all price arithmetic.",
+  "Never call Stripe directly from controllers; go through the services in `app/services/checkout/`.",
+  "Always scope storefront queries through `Current.storefront` so products never leak between the two storefronts.",
+  "We use explicit join models such as `CollectionMembership` for has_many :through associations rather than implicit HABTM.",
+  "Always add an index for foreign keys in migrations, and the `references` helper with `index: true` is our default.",
+  "Never write raw SQL in views; put it in query objects under `app/queries`.",
+  "We use `# frozen_string_literal: true` at the top of every new Ruby file.",
+  "Always lock the stock row with `lock!` inside `ActiveRecord::Base.transaction` before changing inventory counts.",
+  "We prefix Meilisearch index names by environment, as configured in `config/meilisearch.yml`.",
+  "Never reindex Meilisearch synchronously inside a request; enqueue a background reindex instead.",
+  "Always use slugs via `to_param` for product URLs, and never expose numeric IDs in storefront routes.",
+  "We put repeated storefront UI into ViewComponents under `app/components`.",
+  "Never hardcode storefront copy in ERB templates; use `t()` keys instead.",
+  "Always add a request spec for new controller actions, not only a view spec.",
+  "We build test records with FactoryBot factories in `spec/factories`, and we never call `Model.create` directly in specs.",
+  "Commit messages use the imperative mood with a scope prefix such as `checkout:` or `catalog:`.",
+  "Always run `bin/rails zeitwerk:check` before merging changes that move files between autoload paths.",
+  "We take all colors from the design tokens in `app/assets/tokens.css`; never inline hex values in templates.",
+  "Never log full customer addresses; keep `address` in `filter_parameters`.",
+  "Glaze names live in the `glazes` lookup table, and we never store them as free text on products.",
+  "We wrap checkout code paths in `Rails.logger.tagged` with the `order_id`.",
+  "Never rescue `StandardError` broadly; rescue the specific gateway error class instead.",
+  "Product slugs collided after a piece was renamed because the old slug was never released, so we now keep a `slug_redirects` table.",
+  "Meilisearch returned stale results until the index task finished, so specs must wait for task completion before querying.",
+  "Tax rounding was off by one cent when line items were summed before rounding, so we now round per line.",
+  "Daily sales reports shifted by a day because `Date.today` used the server zone, so we switched to `Time.zone.today`.",
+  "The cart count showed a stale value after checkout until we added a no-cache header to the cart page.",
+  "Retried background jobs sent duplicate shipping emails, so the mailer now checks `shipped_notified_at` before sending.",
+  "Image variants failed on HEIC uploads from iPhones, so we convert them to JPEG before attaching.",
+  "`find_each` skipped products with a null position because of the ordering clause, so the column now has a default.",
+  "Puma ran out of database connections when Sidekiq concurrency exceeded the pool size, so each process now uses a pool of 10.",
+  "The glaze dropdown rendered blank in Safari when an option label had a trailing space.",
+  "Webhook signature checks failed behind the proxy because the body was parsed as JSON first, so we now read the raw post body before parsing.",
+  "Weight values came back as strings in the API serializer until we cast them with `to_d`.",
+  "The reviews query was missing a `deleted_at IS NULL` condition, so hidden reviews showed on the outlet storefront.",
+  "Kiln batch numbers repeated across years and caused duplicate lookups, so they are now unique per year.",
+  "The CDN served stale asset fingerprints after a redeploy until we purged the edge cache.",
+  "The atelier storefront targets wholesale-style buyers and carries longer product descriptions.",
+  "The outlet storefront sells seconds and discontinued glazes at reduced prices.",
+  "We chose Postgres over MySQL in 2024 because we needed JSONB columns for glaze specifications.",
+  "Sidekiq runs three queues: `default`, `mailers`, and `search`.",
+  "Shipping is calculated from weight bands defined in `config/shipping_bands.yml`.",
+  "Product photos live on S3 and unused variants expire after 90 days.",
+  "Orders are numbered with a storefront prefix, AT- for atelier and OL- for outlet.",
+  "The kiln schedule is exported nightly from the team spreadsheet to `data/kiln_schedule.csv`.",
+  "We decided to keep tax calculation in-house rather than use a third-party tax API.",
+  "Gift cards were deferred to Q3 2027.",
+  "Production Postgres is a managed instance, and reports run against a read replica.",
+  "Staging mirrors the production schema but uses anonymized customer data.",
+  "Meilisearch runs on a single small instance and is fully reindexed nightly at 03:00.",
+  "Reviews need moderation before they appear on the atelier storefront.",
+  "The free shipping threshold is 120 USD on atelier and 75 USD on outlet.",
+  "Product dimensions are stored in millimetres.",
+  "The team tracks kiln firing issues in Linear.",
+  "Each glaze batch gets a QR code printed on the base of the piece.",
+  "Abandoned cart emails go out 2 hours and 24 hours after checkout starts.",
+  "Monitoring alerts route to the #shop-oncall channel."
+ ]
+}

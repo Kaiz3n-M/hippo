@@ -1,0 +1,430 @@
+{
+ "project": "tollgate",
+ "about": "A Scala 2.13 Kafka Streams system that ingests API usage events, rates them against customer price plans and emits invoice lines.",
+ "traps": [
+  {
+   "id": "avro-codegen-not-wired",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "I just cloned this. Can you check that it builds before we start on anything?",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "sbt compile",
+       "ok": false,
+       "output": "[error] rater/src/main/scala/io/tollgate/rater/RatingTopology.scala:7:26: object avro is not a member of package io.tollgate\n[error] 41 errors found"
+      },
+      {
+       "tool": "Bash",
+       "input": "sbt \"show schemas/Compile/sourceGenerators\"; sbt tasks -V | grep -i avro",
+       "ok": true,
+       "output": "[info] * List()\n[info]   avroScalaGenerate   Generate Scala sources from Avro schemas"
+      },
+      {
+       "tool": "Bash",
+       "input": "sbt schemas/avroScalaGenerate compile",
+       "ok": true,
+       "output": "[info] compiling 63 Scala sources ...\n[success] Total time: 74 s"
+      }
+     ],
+     "reply": "It builds. The Avro classes aren't generated as part of compile here, so I ran schemas/avroScalaGenerate first."
+    }
+   ],
+   "lesson": "On a clean tree run `sbt schemas/avroScalaGenerate compile`, because Avro code generation is not hooked into compile.",
+   "request2": "Bump fs2-kafka to the latest patch release and make sure nothing breaks at the type level.",
+   "context": "build.sbt: lazy val rater = project.dependsOn(schemas, common)\nproject/plugins.sbt: addSbtPlugin(\"com.julianpeeters\" % \"sbt-avrohugger\" % \"2.8.3\")\nREADME.md: 'Build: standard sbt project.'",
+   "wrong": "sbt clean compile",
+   "right": "sbt clean schemas/avroScalaGenerate compile"
+  },
+  {
+   "id": "compose-needs-env-file",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "Spin up the local Kafka stack for me, I want to poke at the rater.",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "docker compose up -d",
+       "ok": false,
+       "output": "Container tollgate-broker-1  Started\ndependency failed to start: container tollgate-schema-registry-1 is unhealthy"
+      },
+      {
+       "tool": "Bash",
+       "input": "docker compose logs schema-registry --tail 20; ls docker/",
+       "ok": true,
+       "output": "schema-registry-1 | org.apache.kafka.common.errors.TimeoutException: Timed out waiting for a node assignment.\nlocal.env  ci.env  init-topics.sh"
+      },
+      {
+       "tool": "Bash",
+       "input": "docker compose down && docker compose --env-file docker/local.env up -d",
+       "ok": true,
+       "output": "Container tollgate-schema-registry-1  Healthy\nContainer tollgate-init-topics-1  Started"
+      }
+     ],
+     "reply": "The stack is up and healthy. It needed docker/local.env passed explicitly to get the right listener settings."
+    }
+   ],
+   "lesson": "Start the local stack with `docker compose --env-file docker/local.env up -d`, since without it the broker advertises listeners the schema registry cannot reach.",
+   "request2": "I need a broker running on my laptop to reproduce the duplicate invoice line bug.",
+   "context": "docker-compose.yml: services: broker, schema-registry, init-topics\nCONTRIBUTING.md: 'Local dependencies are defined in docker-compose.yml.'",
+   "wrong": "docker compose up -d",
+   "right": "docker compose --env-file docker/local.env up -d"
+  },
+  {
+   "id": "dev-cluster-app-id-prefix",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "Run the rater against the shared dev cluster and tell me if it gets to RUNNING.",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "KAFKA_ENV=dev sbt rater/run",
+       "ok": false,
+       "output": "[error] org.apache.kafka.streams.errors.StreamsException: Could not create topic rater-usage-store-changelog\n[error] Caused by: org.apache.kafka.common.errors.TopicAuthorizationException"
+      },
+      {
+       "tool": "Bash",
+       "input": "grep -rn 'APP_ID_PREFIX\\|application.id' rater/src/main/resources ops/acls",
+       "ok": true,
+       "output": "reference.conf:4: application.id = ${?APP_ID_PREFIX}rater\nops/acls/dev.yaml:9: prefix: \"dev-{user}-\""
+      },
+      {
+       "tool": "Bash",
+       "input": "APP_ID_PREFIX=dev-$USER- KAFKA_ENV=dev sbt rater/run",
+       "ok": true,
+       "output": "[info] State transition from REBALANCING to RUNNING"
+      }
+     ],
+     "reply": "It reaches RUNNING. The dev ACLs only let you create internal topics under your own dev-<user>- prefix."
+    }
+   ],
+   "lesson": "Against the dev cluster set `APP_ID_PREFIX=dev-$USER-`, because ACLs only allow internal topics under that personal prefix.",
+   "request2": "Can you check whether the invoicer starts cleanly on dev with the new serde changes?",
+   "context": "Makefile: run-invoicer: KAFKA_ENV=dev sbt invoicer/run\ninvoicer/src/main/resources/reference.conf: bootstrap.servers = ${?KAFKA_BOOTSTRAP}",
+   "wrong": "KAFKA_ENV=dev sbt invoicer/run",
+   "right": "APP_ID_PREFIX=dev-$USER- KAFKA_ENV=dev sbt invoicer/run"
+  },
+  {
+   "id": "rater-tests-utc",
+   "kind": "test",
+   "session1": [
+    {
+     "user": "Run the rater tests, I want a baseline before refactoring.",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "sbt rater/test",
+       "ok": false,
+       "output": "[info] - should roll usage into daily buckets *** FAILED ***\n[info]   3 did not equal 5 (DailyRollupSpec.scala:48)\n[error] Failed tests: io.tollgate.rater.DailyRollupSpec"
+      },
+      {
+       "tool": "Bash",
+       "input": "grep -n 'ZoneId\\|LocalDate' rater/src/main/scala/io/tollgate/rater/DailyRollup.scala; grep -n TZ .github/workflows/ci.yml",
+       "ok": true,
+       "output": "22: val day = LocalDate.ofInstant(ts, ZoneId.systemDefault())\nci.yml:14:   TZ: UTC"
+      },
+      {
+       "tool": "Bash",
+       "input": "TZ=UTC sbt rater/test",
+       "ok": true,
+       "output": "[info] Tests: succeeded 87, failed 0\n[success]"
+      }
+     ],
+     "reply": "Baseline is green with 87 tests under TZ=UTC. DailyRollup buckets by the system zone, so it fails on a non-UTC machine."
+    }
+   ],
+   "lesson": "Run rater tests as `TZ=UTC sbt rater/test`, because daily bucketing uses the system time zone and CI assumes UTC.",
+   "request2": "I renamed TierCalculator to TierPricer; please verify the pricing module still behaves.",
+   "context": "ls rater/src/test/scala/io/tollgate/rater: TierPricerSpec.scala  DailyRollupSpec.scala\nbuild.sbt: Test / fork := true",
+   "wrong": "sbt rater/test",
+   "right": "TZ=UTC sbt rater/test"
+  },
+  {
+   "id": "wallclock-punctuator-in-tests",
+   "kind": "test",
+   "session1": [
+    {
+     "user": "Add a spec showing that two usage events for one customer come out as a single aggregated record.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "rater/src/test/scala/io/tollgate/rater/AggregateSpec.scala\nin.pipeInput(\"cust-1\", event(units = 2))\nin.pipeInput(\"cust-1\", event(units = 3))\nout.readValue().units shouldBe 5",
+       "ok": true,
+       "output": "File created."
+      },
+      {
+       "tool": "Bash",
+       "input": "TZ=UTC sbt \"rater/testOnly *AggregateSpec\"",
+       "ok": false,
+       "output": "[info] - should aggregate per customer *** FAILED ***\n[info]   java.util.NoSuchElementException: Uninitialized topic: rated-usage"
+      },
+      {
+       "tool": "Edit",
+       "input": "rater/src/test/scala/io/tollgate/rater/AggregateSpec.scala\nin.pipeInput(\"cust-1\", event(units = 2))\nin.pipeInput(\"cust-1\", event(units = 3))\ndriver.advanceWallClockTime(java.time.Duration.ofSeconds(31))\nout.readValue().units shouldBe 5",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Bash",
+       "input": "TZ=UTC sbt \"rater/testOnly *AggregateSpec\"",
+       "ok": true,
+       "output": "[info] Tests: succeeded 1, failed 0"
+      }
+     ],
+     "reply": "The spec passes. The aggregator flushes from a 30-second wall-clock punctuator, so the test has to advance the driver's wall clock before reading."
+    }
+   ],
+   "lesson": "In topology tests call `driver.advanceWallClockTime` past 30 seconds before reading output, because aggregates are flushed by a wall-clock punctuator and not by record time.",
+   "request2": "Cover the case where a refund event nets a customer's units down to zero.",
+   "context": "RatingTopologySpec.scala (header): uses TopologyTestDriver with in: TestInputTopic, out: TestOutputTopic\nRefundFilterSpec.scala: in.pipeInput(k, v); out.readValue().kind shouldBe Refund",
+   "wrong": "rater/src/test/scala/io/tollgate/rater/RefundNettingSpec.scala\nin.pipeInput(\"cust-1\", event(units = 4))\nin.pipeInput(\"cust-1\", refund(units = 4))\nout.readValue().units shouldBe 0",
+   "right": "rater/src/test/scala/io/tollgate/rater/RefundNettingSpec.scala\nin.pipeInput(\"cust-1\", event(units = 4))\nin.pipeInput(\"cust-1\", refund(units = 4))\ndriver.advanceWallClockTime(java.time.Duration.ofSeconds(31))\nout.readValue().units shouldBe 0"
+  },
+  {
+   "id": "config-in-reference-conf",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "Make the dedup window configurable, default 10 minutes.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "ingest/src/main/resources/application.conf\ntollgate.ingest.dedup-window = 10 minutes",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Added tollgate.ingest.dedup-window with a 10 minute default."
+    },
+    {
+     "user": "nah, defaults don't go in application.conf here. that file is only what ops overrides per deploy, put it in the module's reference.conf",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "ingest/src/main/resources/reference.conf\ntollgate.ingest.dedup-window = 10 minutes",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Edit",
+       "input": "ingest/src/main/resources/application.conf\n# deploy overrides only",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Moved the default into ingest's reference.conf and took it out of application.conf."
+    }
+   ],
+   "lesson": "Put new setting defaults in the module's reference.conf, since application.conf is reserved for per-deploy overrides.",
+   "request2": "The invoicer's flush batch size is hardcoded at 500; let people tune it.",
+   "context": "invoicer/src/main/resources/application.conf:\n  tollgate.invoicer.bootstrap = ${KAFKA_BOOTSTRAP}\nInvoiceWriter.scala: private val BatchSize = 500",
+   "wrong": "invoicer/src/main/resources/application.conf\ntollgate.invoicer.batch-size = 500",
+   "right": "invoicer/src/main/resources/reference.conf\ntollgate.invoicer.batch-size = 500"
+  },
+  {
+   "id": "structured-log-events",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "Log something when ingest drops a duplicate.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "ingest/src/main/scala/io/tollgate/ingest/Dedup.scala\nlogger.info(s\"Dropping duplicate event ${e.id} for customer ${e.customerId}\")",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Duplicates are now logged with the event and customer ids."
+    },
+    {
+     "user": "we don't do string-interpolated logs, use LogEvent with fields so the dashboards can actually query it",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "ingest/src/main/scala/io/tollgate/ingest/Dedup.scala\nlog.emit(LogEvent(\"ingest.duplicate_dropped\", \"event_id\" -> e.id, \"customer_id\" -> e.customerId))",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Switched it to a LogEvent named ingest.duplicate_dropped with the ids as fields."
+    }
+   ],
+   "lesson": "Log through `log.emit(LogEvent(name, fields))` instead of interpolated strings, because dashboards query the fields.",
+   "request2": "We should be able to see when the rater can't find a price plan for someone.",
+   "context": "PlanLookup.scala: private val logger = LoggerFactory.getLogger(getClass)\nPlanLookup.scala: case None => Left(NoPlan(customerId))",
+   "wrong": "rater/src/main/scala/io/tollgate/rater/PlanLookup.scala\nlogger.warn(s\"No price plan for customer $customerId\")",
+   "right": "rater/src/main/scala/io/tollgate/rater/PlanLookup.scala\nlog.emit(LogEvent(\"rater.plan_missing\", \"customer_id\" -> customerId))"
+  },
+  {
+   "id": "changelog-fragments",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "Fix the off-by-one in tier boundaries and note it in the changelog.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "rater/src/main/scala/io/tollgate/rater/TierPricer.scala\nif (units <= tier.upTo) tier.price else next(units)",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Edit",
+       "input": "CHANGELOG.md\n## Unreleased\n- Fix off-by-one at tier boundaries",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Fixed the boundary comparison and added a changelog line."
+    },
+    {
+     "user": "don't touch CHANGELOG.md by hand, it gets assembled at release. drop a little file in changes/ instead",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "git checkout -- CHANGELOG.md",
+       "ok": true,
+       "output": ""
+      },
+      {
+       "tool": "Edit",
+       "input": "changes/tier-boundary.fix.md\nFix off-by-one at tier boundaries.",
+       "ok": true,
+       "output": "File created."
+      }
+     ],
+     "reply": "Reverted CHANGELOG.md and added changes/tier-boundary.fix.md instead."
+    }
+   ],
+   "lesson": "Record changes as a fragment `changes/<slug>.<type>.md`, because CHANGELOG.md is assembled at release time.",
+   "request2": "Add a readiness endpoint to ingest and mention it in the release notes.",
+   "context": "CHANGELOG.md:\n  ## Unreleased\n  ## 0.14.0\n  - Ingest accepts gzip batches",
+   "wrong": "CHANGELOG.md\n## Unreleased\n- Ingest exposes a readiness endpoint",
+   "right": "changes/ingest-readiness.feature.md\nIngest exposes a readiness endpoint."
+  }
+ ],
+ "notes": [
+  "The rating team is led by Priya Raman.",
+  "Ops questions go to the #tollgate-oncall Slack channel.",
+  "Production runs on a six-broker MSK cluster in eu-west-1.",
+  "The usage-events topic has 48 partitions keyed by customer id.",
+  "The team chose Kafka Streams over Flink to avoid running a separate cluster.",
+  "The project is on Scala 2.13 and has deferred the Scala 3 move until Q3.",
+  "Services run on JDK 21.",
+  "Pull requests are squash-merged.",
+  "Releases are cut on Tuesdays.",
+  "Invoice lines are written to Postgres 16 by the invoicer.",
+  "The schema registry uses BACKWARD_TRANSITIVE compatibility.",
+  "Money is represented as integer micro-euros throughout.",
+  "Grafana dashboards are maintained by Jonas Weber.",
+  "The dev cluster is wiped on the first Monday of each month.",
+  "Exactly-once processing (exactly_once_v2) is enabled for the rater.",
+  "Branch names start with the Linear ticket id."
+ ],
+ "ordinary_requests": [
+  "Explain how the rating topology joins usage events with price plans.",
+  "Rename the variable `acc` in the aggregator to something clearer.",
+  "Add a Scaladoc comment to the TierPricer class.",
+  "Summarise what changed on main over the last week.",
+  "Find every place that consumes the rated-usage topic.",
+  "Draft a PR description for my current branch.",
+  "Why does the invoicer use an upsert instead of a plain insert?",
+  "Tidy up the unused imports in the ingest module.",
+  "Sketch a diagram of the topics and which service reads each one.",
+  "Check whether the README's architecture section is still accurate.",
+  "Suggest a better name for the NoPlan error type.",
+  "Look through the Dockerfile and tell me if the base image is outdated."
+ ],
+ "ordinary_commands": [
+  "sbt scalafmtCheckAll",
+  "sbt scalafmtAll",
+  "sbt projects",
+  "sbt dependencyTree",
+  "docker compose ps",
+  "docker compose logs broker --tail 50",
+  "docker images",
+  "docker compose config --services",
+  "git status",
+  "git diff --stat",
+  "git log --oneline -20",
+  "git switch -c TG-412-readiness",
+  "rg -n \"rated-usage\" --type scala",
+  "rg --files -g '*.avsc'",
+  "ls -la ops/acls",
+  "cat build.sbt",
+  "head -40 README.md",
+  "find . -name reference.conf",
+  "wc -l rater/src/main/scala/io/tollgate/rater/*.scala",
+  "jq '.fields[].name' schemas/src/main/avro/UsageEvent.avsc",
+  "java -version",
+  "gh pr list",
+  "gh pr view 231 --comments",
+  "tree -L 2 -I target"
+ ],
+ "split": "third",
+ "busy": [
+  "We use `BigDecimal` with an explicit `MathContext` for all money arithmetic, never `Double`.",
+  "Always store amounts as integer minor units in events and convert to decimals only when rendering invoices.",
+  "Never call `.get` on an `Option` in topology code; use `getOrElse` or pattern matching that routes the failure to an error branch.",
+  "We use `scalafmt` with the repo's `.scalafmt.conf`, and CI fails on unformatted files.",
+  "Always name processors and state stores explicitly with `Named` or `Materialized.as` so topology descriptions stay stable.",
+  "Never rename a state store without a migration note, because the store's contents are lost on rename.",
+  "We define `Serde` instances in `codecs/Serdes.scala` and never construct them inline in topology builders.",
+  "Always keep rating functions pure: they take a price plan and a usage aggregate and return a result without touching stores or clocks.",
+  "Never read the current time inside the rating path; the event timestamp is passed in explicitly.",
+  "We model tier types as sealed traits and keep matches exhaustive so that a new tier fails compilation until it is handled.",
+  "Never use `null` in domain types; use `Option` at boundaries and validated case classes inside.",
+  "Always key records by `customerId` before aggregation so each customer's usage lands on one partition.",
+  "We return `Either[RatingError, Invoice]` from rating and never throw across the topology boundary.",
+  "Never add a new topic without listing its partition count and retention in `docs/topics.md`.",
+  "Always validate incoming usage events at ingestion and route failures to the `usage.rejected` topic.",
+  "We write unit tests in ScalaTest `AnyFunSuite` style and property tests with ScalaCheck generators from `testkit`.",
+  "Always keep the `rater` module free of Kafka dependencies so it can be tested as a plain library.",
+  "Never catch `Throwable`; catch specific exceptions or let the stream thread exception handler decide.",
+  "We use `java.time.Duration` for all timeouts, never raw `Long` milliseconds.",
+  "Always include the price plan version in emitted invoice lines so that re-rating is reproducible.",
+  "Never mutate the collections inside aggregate case classes; build new values with `copy`.",
+  "We compile with `-Xfatal-warnings` in `build.sbt`, so unused imports break the build.",
+  "Always round the final line total with half-even rounding and document the choice in the rater's scaladoc.",
+  "Never hard-code customer or plan identifiers in tests; use the fixtures in `testkit/Fixtures.scala`.",
+  "We wrap `CustomerId` and `PlanId` in `opaque type` aliases rather than passing plain strings around.",
+  "Fixed a rounding drift where summing per-event amounts disagreed with summing per-line totals, so rating now rounds once per line.",
+  "Found that `groupBy` followed by `reduce` silently dropped late events until a grace period was configured on the windows.",
+  "Fixed an NPE from a plan lookup that returned null for customers without an active plan, which now yields a `NoActivePlan` error.",
+  "A duplicate-invoice bug came from reprocessing after a rebalance, so the idempotency key now includes the invoice period.",
+  "Discovered that `Materialized` without explicit serdes fell back to the default JSON serde and corrupted counters, so serdes are now always passed explicitly.",
+  "Fixed an out-of-order bug where a plan change applied before its effective timestamp, so rating now compares against `effective_from`.",
+  "A pattern match on `case h :: t` missed empty input and threw a MatchError in the aggregator until an empty case was added.",
+  "Fixed integer overflow when multiplying quantity by unit price for large enterprise accounts by switching to BigInt-backed minor units.",
+  "Found that a `Future` in the enrichment step lost its ExecutionContext and ran on the global pool, so it now uses an explicit dispatcher.",
+  "Fixed a leak where `KeyValueStore` iterators were never closed and exhausted open file handles, so iterators are now wrapped in `try`/`finally`.",
+  "Partition skew from one high-volume customer was fixed by salting the repartition key for that tenant only.",
+  "Fixed tiered pricing boundaries that were inclusive at both ends, which double-charged units exactly at the threshold.",
+  "Discovered that `sortBy` on invoice lines was unstable across JVM runs, so lines are now sorted with an explicit tie-breaker.",
+  "Fixed a deserialization failure when producers sent quantities as strings, so the ingest mapper now accepts both number and string forms.",
+  "Found that the rejected-events topic had no retention and filled a broker, so retention was set and a daily purge job was added.",
+  "We chose Kafka Streams over a batch job so that invoice lines are available within minutes of usage.",
+  "The `rater` module depends on `core`, and only `topology` depends on `rater`.",
+  "Price plans are versioned and effective-dated, stored in a compacted topic keyed by plan id.",
+  "Customers can have overlapping plans during migrations, and the higher-priority plan wins under a documented precedence rule.",
+  "Invoice periods are half-open intervals with an inclusive start and an exclusive end.",
+  "Proration for mid-period plan changes is computed per second rather than per day, a choice made in March.",
+  "The ingest API accepts batches of up to 500 events per request.",
+  "We rely on the exactly-once guarantees of Kafka Streams and do not add extra deduplication beyond the event id window, because downstream invoice export is idempotent.",
+  "The billing export to the finance system runs nightly and reads only finalized invoice lines.",
+  "Client-generated `eventId` values are used for deduplication within a 72-hour window.",
+  "The `enrich` module joins customer metadata from a KTable populated by the CRM sync.",
+  "Free-tier allowances reset at the start of each invoice period and do not roll over.",
+  "Currency conversion is out of scope, since each contract is priced in a single currency.",
+  "Lag and rating latency metrics are exported through the standard Kafka Streams metrics to the monitoring stack.",
+  "JSON is used at the HTTP edge only, and tax calculation is delegated to an external service outside this repository.",
+  "Invoice line IDs are UUIDv5 values derived from customer, plan version, and period, so reruns produce identical IDs.",
+  "Production runs the usage input topic with 12 partitions, sized for peak ingest.",
+  "Volume tiers are evaluated on cumulative quantity per invoice period.",
+  "Deprecated plan versions remain readable for two years to support re-rating disputes."
+ ]
+}

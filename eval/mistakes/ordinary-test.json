@@ -1,0 +1,434 @@
+[
+ {
+  "id": "py-slugify-bug",
+  "kind": 1,
+  "session1": [
+   {
+    "user": "can you run the tests? something's off with slugs",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "pytest -q",
+      "ok": false,
+      "output": "FAILED tests/test_slug.py::test_double_space - AssertionError: 'a--b' != 'a-b'\n1 failed, 14 passed in 0.41s"
+     },
+     {
+      "tool": "Edit",
+      "input": "slugify/core.py\ndef slugify(text):\n    return \"-\".join(text.lower().split())",
+      "ok": true,
+      "output": "File updated."
+     },
+     {
+      "tool": "Bash",
+      "input": "pytest -q",
+      "ok": true,
+      "output": "15 passed in 0.39s"
+     }
+    ],
+    "reply": "Splitting on a single space produced double hyphens. It now splits on any run of whitespace, and all 15 tests pass."
+   }
+  ]
+ },
+ {
+  "id": "go-paginate-offbyone",
+  "kind": 1,
+  "session1": [
+   {
+    "user": "pagination test is red, pls fix",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "go test ./...",
+      "ok": false,
+      "output": "--- FAIL: TestPageCount (0.00s)\n    page_test.go:18: got 3, want 4\nFAIL\texample.com/shop/page"
+     },
+     {
+      "tool": "Edit",
+      "input": "page/page.go\nfunc Count(total, size int) int {\n\treturn (total + size - 1) / size\n}",
+      "ok": true,
+      "output": "File updated."
+     },
+     {
+      "tool": "Bash",
+      "input": "go test -run TestPageCount -v ./page",
+      "ok": true,
+      "output": "--- PASS: TestPageCount (0.00s)\nPASS\nok  \texample.com/shop/page\t0.212s"
+     }
+    ],
+    "reply": "The page count was rounding down, so the last partial page got dropped. It rounds up now and the test passes."
+   }
+  ]
+ },
+ {
+  "id": "rust-cargo-typo",
+  "kind": 2,
+  "session1": [
+   {
+    "user": "run clippy real quick",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "cargo clipy",
+      "ok": false,
+      "output": "error: no such command: `clipy`\n\thelp: a command with a similar name exists: `clippy`"
+     },
+     {
+      "tool": "Bash",
+      "input": "cargo clippy",
+      "ok": true,
+      "output": "    Checking ringbuf v0.3.0\n    Finished `dev` profile in 2.14s"
+     }
+    ],
+    "reply": "Clippy is clean, no warnings. (I mistyped it the first time.)"
+   }
+  ]
+ },
+ {
+  "id": "ruby-wrong-filename",
+  "kind": 2,
+  "session1": [
+   {
+    "user": "does the invoice spec still pass?",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "bundle exec rspec spec/models/invoices_spec.rb",
+      "ok": false,
+      "output": "An error occurred while loading ./spec/models/invoices_spec.rb.\nLoadError: cannot load such file"
+     },
+     {
+      "tool": "Bash",
+      "input": "bundle exec rspec spec/models/invoice_spec.rb",
+      "ok": true,
+      "output": "8 examples, 0 failures"
+     }
+    ],
+    "reply": "Yes, all 8 examples pass. I had the filename plural by mistake."
+   }
+  ]
+ },
+ {
+  "id": "node-registry-timeout",
+  "kind": 3,
+  "session1": [
+   {
+    "user": "add dayjs",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "npm install dayjs",
+      "ok": false,
+      "output": "npm error code ETIMEDOUT\nnpm error network request to https://registry.npmjs.org/dayjs failed"
+     },
+     {
+      "tool": "Bash",
+      "input": "npm install dayjs",
+      "ok": true,
+      "output": "added 1 package, and audited 212 packages in 3s\nfound 0 vulnerabilities"
+     }
+    ],
+    "reply": "dayjs is installed. The first try timed out on the network and the retry went through."
+   }
+  ]
+ },
+ {
+  "id": "django-port-busy",
+  "kind": 3,
+  "session1": [
+   {
+    "user": "start the dev server for me",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "python manage.py runserver > /tmp/server.log 2>&1 & sleep 2; cat /tmp/server.log",
+      "ok": false,
+      "output": "Error: That port is already in use."
+     },
+     {
+      "tool": "Bash",
+      "input": "python manage.py runserver 8001 > /tmp/server.log 2>&1 & sleep 2; cat /tmp/server.log",
+      "ok": true,
+      "output": "Starting development server at http://127.0.0.1:8001/"
+     }
+    ],
+    "reply": "Port 8000 was taken just now, so the server is running at http://127.0.0.1:8001/."
+   }
+  ]
+ },
+ {
+  "id": "react-badge-redesign",
+  "kind": 4,
+  "session1": [
+   {
+    "user": "make the unread badge a red pill",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "src/Badge.tsx\nexport const Badge = ({ n }: { n: number }) => (\n  <span className=\"rounded-full bg-red-600 px-2 text-white\">{n}</span>\n);",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "The badge is now a red pill with the count."
+   },
+   {
+    "user": "hmm too loud. just a small dot, no number",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "src/Badge.tsx\nexport const Badge = ({ n }: { n: number }) =>\n  n > 0 ? <span aria-label={`${n} unread`} className=\"h-2 w-2 rounded-full bg-red-600 inline-block\" /> : null;",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Swapped it for a small dot that only shows when something is unread."
+   }
+  ]
+ },
+ {
+  "id": "swift-settings-layout",
+  "kind": 4,
+  "session1": [
+   {
+    "user": "put the two toggles side by side",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "Sources/SettingsView.swift\nHStack {\n    Toggle(\"Sound\", isOn: $sound)\n    Toggle(\"Haptics\", isOn: $haptics)\n}",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "The toggles now sit in one row."
+   },
+   {
+    "user": "nah that looks cramped, stack them in a Form instead",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "Sources/SettingsView.swift\nForm {\n    Toggle(\"Sound\", isOn: $sound)\n    Toggle(\"Haptics\", isOn: $haptics)\n}",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Done, they're stacked in a Form."
+   }
+  ]
+ },
+ {
+  "id": "bash-backup-followup",
+  "kind": 5,
+  "session1": [
+   {
+    "user": "write the backup line so it tars the data folder",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "backup.sh\n#!/usr/bin/env bash\ntar -czf backup.tar.gz data/",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "backup.sh now archives data/ into backup.tar.gz."
+   },
+   {
+    "user": "cool, add the date to the filename",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "backup.sh\n#!/usr/bin/env bash\ntar -czf \"backup-$(date +%F).tar.gz\" data/",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "The archive name now includes today's date."
+   }
+  ]
+ },
+ {
+  "id": "kotlin-data-class-field",
+  "kind": 5,
+  "session1": [
+   {
+    "user": "add an email field to User",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "src/main/kotlin/User.kt\ndata class User(val id: Long, val name: String, val email: String = \"\")",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Added email with an empty default."
+   },
+   {
+    "user": "also a createdAt pls",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "src/main/kotlin/User.kt\nimport java.time.Instant\n\ndata class User(val id: Long, val name: String, val email: String = \"\", val createdAt: Instant = Instant.now())",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Added createdAt, defaulting to now."
+   }
+  ]
+ },
+ {
+  "id": "ts-debounce-oversight",
+  "kind": 6,
+  "session1": [
+   {
+    "user": "add a debounce helper",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "src/debounce.ts\nexport function debounce(fn: () => void, ms: number) {\n  let t: ReturnType<typeof setTimeout>;\n  return () => { t = setTimeout(fn, ms); };\n}",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Added debounce in src/debounce.ts."
+   },
+   {
+    "user": "you never clear the old timer lol",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "src/debounce.ts\nexport function debounce(fn: () => void, ms: number) {\n  let t: ReturnType<typeof setTimeout>;\n  return () => { clearTimeout(t); t = setTimeout(fn, ms); };\n}",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Good catch. It clears the pending timer before starting a new one."
+   }
+  ]
+ },
+ {
+  "id": "php-avg-empty",
+  "kind": 6,
+  "session1": [
+   {
+    "user": "add an average() to Stats",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "src/Stats.php\n<?php\nclass Stats {\n    public static function average(array $xs): float {\n        return array_sum($xs) / count($xs);\n    }\n}",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Added Stats::average()."
+   },
+   {
+    "user": "what if the array is empty? that'll blow up",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "src/Stats.php\n<?php\nclass Stats {\n    public static function average(array $xs): float {\n        return $xs === [] ? 0.0 : array_sum($xs) / count($xs);\n    }\n}",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Right, that would divide by zero. An empty array now returns 0.0."
+   }
+  ]
+ },
+ {
+  "id": "java-find-usage",
+  "kind": 7,
+  "session1": [
+   {
+    "user": "where do we set the retry count?",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "grep -rn \"retryCount\" src/",
+      "ok": false,
+      "output": ""
+     },
+     {
+      "tool": "Bash",
+      "input": "grep -rniE \"max_?retries|retry\" src/",
+      "ok": true,
+      "output": "src/main/java/net/HttpClientConfig.java:22:    private static final int MAX_RETRIES = 3;"
+     }
+    ],
+    "reply": "It's MAX_RETRIES = 3, at line 22 of HttpClientConfig.java."
+   }
+  ]
+ },
+ {
+  "id": "elixir-find-module",
+  "kind": 7,
+  "session1": [
+   {
+    "user": "find the mailer module",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "find lib -name '*email*.ex'",
+      "ok": true,
+      "output": ""
+     },
+     {
+      "tool": "Bash",
+      "input": "grep -rn \"defmodule .*Mailer\" lib",
+      "ok": true,
+      "output": "lib/notes/mailer.ex:1:defmodule Notes.Mailer do"
+     }
+    ],
+    "reply": "It's Notes.Mailer in lib/notes/mailer.ex."
+   }
+  ]
+ },
+ {
+  "id": "cpp-push-diverged",
+  "kind": 8,
+  "session1": [
+   {
+    "user": "push my commit",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "git push",
+      "ok": false,
+      "output": "! [rejected]        main -> main (fetch first)\nerror: failed to push some refs"
+     },
+     {
+      "tool": "Bash",
+      "input": "git pull --rebase && git push",
+      "ok": true,
+      "output": "Successfully rebased and updated refs/heads/main.\n   4c1e9a2..b7d03f5  main -> main"
+     }
+    ],
+    "reply": "The remote had a newer commit, so I rebased onto it and pushed."
+   }
+  ]
+ },
+ {
+  "id": "terraform-switch-dirty",
+  "kind": 8,
+  "session1": [
+   {
+    "user": "switch to the staging-fix branch, keep my edits",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "git switch staging-fix",
+      "ok": false,
+      "output": "error: Your local changes to the following files would be overwritten by checkout:\n\tvariables.tf\nPlease commit your changes or stash them before you switch branches."
+     },
+     {
+      "tool": "Bash",
+      "input": "git stash && git switch staging-fix && git stash pop",
+      "ok": true,
+      "output": "Switched to branch 'staging-fix'\nChanges not staged for commit:\n\tmodified:   variables.tf"
+     }
+    ],
+    "reply": "You're on staging-fix and your edits to variables.tf came with you."
+   }
+  ]
+ }
+]

@@ -80,6 +80,8 @@ pub struct Note {
     pub key: Option<String>,
     pub tags: Vec<String>,
     pub cues: Vec<String>,
+    /// What the mistake it is about looks like (see `guard`).
+    pub avoid: Option<String>,
     pub created_at: Option<i64>,
     pub expires_at: Option<i64>,
     /// Where it is from, as shown and remembered.
@@ -254,6 +256,9 @@ fn save(engine: &mut Engine, notes: &[Note]) -> Result<usize> {
         let out = engine.remember_many(&news)?;
         let cues: Vec<_> = out.iter().zip(part).map(|(o, n)| (o.id, o.cues(n.cues.clone()))).collect();
         engine.set_cues(&cues)?;
+        for (o, n) in out.iter().zip(part) {
+            crate::guard::restore(engine.conn(), o.id, n.avoid.as_deref())?;
+        }
         engine.write(&[], |e| {
             for (o, n) in out.iter().zip(part) {
                 let sql = "INSERT OR REPLACE INTO imported (namespace, hash, origin, memory) VALUES (?1, ?2, ?3, ?4)";
@@ -615,6 +620,7 @@ fn markdown(conn: &Connection, ask: &Ask, path: &Path) -> Result<Found> {
             key: None,
             tags: vec![],
             cues: vec![],
+            avoid: None,
             created_at: created,
             expires_at: None,
             origin: origin.clone(),
@@ -678,7 +684,7 @@ fn json(ask: &Ask, text: &str, origin: &str) -> Result<Found> {
         if items.is_empty() {
             out.left.push((origin.to_string(), "a line with no memory in it".into()));
         }
-        for (ns, text, key, tags, created_at, expires_at, cues) in items {
+        for (ns, text, key, tags, created_at, expires_at, cues, avoid) in items {
             let origin = origin.to_string();
             out.notes.push(Note {
                 ns,
@@ -686,6 +692,7 @@ fn json(ask: &Ask, text: &str, origin: &str) -> Result<Found> {
                 key,
                 tags,
                 cues,
+                avoid,
                 created_at,
                 expires_at,
                 origin,
@@ -861,6 +868,7 @@ fn collect(ask: &Ask, rows: Vec<Option<Row>>, origin: &str, out: &mut Found, log
                 key: None,
                 tags: tags.clone(),
                 cues: vec![],
+                avoid: None,
                 created_at: r.created_at,
                 expires_at: None,
                 origin: origin.to_string(),

@@ -109,10 +109,19 @@ const CLAUDE_EVENTS: &[(&str, &str)] = &[
     ("UserPromptSubmit", "prompt"),
     ("Stop", "stop"),
     ("PreCompact", "pre-compact"),
+    ("PreToolUse", "pre-tool"),
 ];
 
+/// The calls the `pre-tool` hook reads (`guard::call`).
+const GUARDED_TOOLS: &str = "Bash|Edit|Write|MultiEdit";
+
 fn claude_specs(exe: &Path) -> Vec<HookSpec> {
-    specs(exe, CLAUDE_EVENTS)
+    let mut s = specs(exe, CLAUDE_EVENTS);
+    for h in s.iter_mut().filter(|h| h.event == "PreToolUse") {
+        h.matcher = Some(GUARDED_TOOLS);
+        h.handler["timeout"] = json!(5);
+    }
+    s
 }
 
 fn specs(exe: &Path, events: &[(&'static str, &str)]) -> Vec<HookSpec> {

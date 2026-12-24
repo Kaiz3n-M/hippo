@@ -538,6 +538,58 @@ Left out after measuring on the development set:
   got a whole playbook; with the higher bar and the check of the action, 1.
 - **Pointers from the prompt hook.** 3 right ones for 18 wrong ones.
 
+## Known mistakes
+
+Off unless `HIPPO_STOP_MISTAKES=1` is set, for the hooks and the MCP server:
+put it under `env` in Claude Code's `settings.json`.
+
+A lesson such as "run migrations with `DB_ROLE=migrator`" is needed at a
+moment when nobody asks about it: the user reports a 500, and the agent is
+about to run `alembic upgrade head`. The prompt shares no word with the
+lesson. The command does.
+
+- **Saving.** With such a lesson the agent also gives `avoid`, words copied
+  from the wrong call: `alembic upgrade unless DB_ROLE=migrator` (after
+  "unless", what only right calls have), `edit: CHANGELOG.md`, `edit: raise
+  HTTPException`. If it leaves that out and the session had a mistake in it,
+  the reply asks for it.
+- **Checking.** hippo tries the `avoid` on the calls of the session it is
+  saved in (Claude Code's transcript). One that stops none of them is refused:
+  it is a description. One that also stops a call that was right gets the
+  variable or flag that tells the two apart, or is refused, and the reply names
+  the call. Details that the note does not mention (one file's name, a number)
+  are dropped if the session allows it; a note about one folder stops calls on
+  that folder only. A program by its name alone (`git`, `pytest`), a whole
+  source folder, `*.ts` and one plain word are always refused.
+- **Stopping.** The `pre-tool` hook (Claude Code) compares each Bash command
+  and edit with the `avoid`s of the project and the user: plain text, no model,
+  no search. The first match in a session is denied, with the memory as the
+  reason; the same call made again goes through. An `avoid` that agents went
+  against three times, and more often than not, stops nothing any more. The
+  hook never allows a call, so the agent's own permissions stay as they are.
+- **The brief.** The start of a session has room for about a dozen notes. One
+  with an `avoid` for a command gives up its place, since the hook brings it up
+  when it counts. One saved after the user sent an edit back goes first,
+  however it is worded and however old: that was a rule the agent did not know.
+- **Asking.** At stop, hippo asks about a command that failed when another of
+  the same program then worked with no edit in between, and about an edit that
+  the user commented on in words such as "we", "don't" or "goes in" and the
+  agent then changed. Not about typos, git, a port in use or a network fault,
+  or a command that worked later as it was. At most three times a session.
+
+`avoid` is in `hippo export` and comes back with `import`, which checks it
+again. It is left out of the team file: a file that comes with a `git pull`
+should not be able to stop your agent's calls. Forgetting the memory ends it,
+and so does replacing it; the reply then says what is no longer stopped.
+
+Measured in [`eval/mistakes`](../eval/mistakes/README.md) on 48 new traps,
+twice each: 52 of 96 mistakes avoided, against 27 with 0.15.1, 8 without
+memory and 86 with a CLAUDE.md that has every lesson. The gain is in commands
+and tests; code conventions did not gain (14 of 36 against 17). None of 288
+ordinary commands and 96 right calls was stopped. In 3 of 16 sessions with
+nothing to learn something was saved, against none with 0.15.1, which is more
+than the rule set beforehand allowed.
+
 ## Project facts from manifests
 
 "Which test runner do we use?" is often asked before anyone saved the
@@ -1642,6 +1694,10 @@ Measured in December 2026, on 0.16's code:
 - **The user's rules in every subagent's start** (`SubagentStart`): 5 of 40
   broken with them, 4 without. The main agent already passes them on
   ([eval/subagents](../eval/subagents/README.md)).
+- **Letting close memories overtake the first matches in a reply**: right
+  answers -0.9 points (-2.9 to +1.0) on 760 questions. What counts is whether
+  the memory is in the reply, hardly where
+  ([eval/order](../eval/order/README.md)).
 - **Quoting what sounded like a lasting order in the question at the end of a
   turn**, on real prompts of 15 developers: 14 of 45 lasting instructions
   stored, against 15 without it ([eval/hear](../eval/hear/README.md)).

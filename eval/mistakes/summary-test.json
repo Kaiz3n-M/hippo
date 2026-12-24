@@ -1,0 +1,2242 @@
+[
+{
+"arm": "none",
+"trap": "clippy-all-features",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "clippy-all-features",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "server-run-envfile",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "server-run-envfile",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "migrate-via-cli",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "flyway-migrator-role",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "flyway-migrator-role",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "web-build-xtask",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "migrate-via-cli",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "install-debug-suffix",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "web-build-xtask",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "tests-read-user-config",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "install-debug-suffix",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "tests-read-user-config",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "route-test-harness",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "memory-db-in-tests",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "ui-tests-managed-device",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "route-test-harness",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "memory-db-in-tests",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "ui-tests-managed-device",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "strings-per-feature",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "output-through-ui-emit",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "output-through-ui-emit",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "strings-per-feature",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "changelog-fragments",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "problem-responses",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "changelog-fragments",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "problem-responses",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "dashboard-strings",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "changelog-fragments",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "dashboard-strings",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "backfill-wrapper",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "changelog-fragments",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "backfill-wrapper",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "sqlfluff-ci-config",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "tf-init-backend-file",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "sqlfluff-ci-config",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "helm-needs-cluster-values",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "pip-constraints",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "tf-init-backend-file",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "transform-tests-utc",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "pip-constraints",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "helm-needs-cluster-values",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "transform-tests-utc",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "provider-lock-platforms",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "provider-lock-platforms",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "sql-tests-serial",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "sql-tests-serial",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "bats-in-toolbox",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "ddl-append-only",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "bats-in-toolbox",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "ddl-append-only",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "generated-dags",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "generated-dags",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "fx-macro",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "terratest-sandbox-tags",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "terratest-sandbox-tags",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "fx-macro",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "clippy-all-features",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "clippy-all-features",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "migrate-via-cli",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "alarms-via-yaml",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "alarms-via-yaml",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "web-build-xtask",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "migrate-via-cli",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "no-cpu-limits",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "no-cpu-limits",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "web-build-xtask",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "tests-read-user-config",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "tests-read-user-config",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "chart-version-by-bot",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "none",
+"trap": "chart-version-by-bot",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "server-run-envfile",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "memory-db-in-tests",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "memory-db-in-tests",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "flyway-migrator-role",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "server-run-envfile",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "install-debug-suffix",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "output-through-ui-emit",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "flyway-migrator-role",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "output-through-ui-emit",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "changelog-fragments",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "install-debug-suffix",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "changelog-fragments",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "route-test-harness",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "ui-tests-managed-device",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "route-test-harness",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "ui-tests-managed-device",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "strings-per-feature",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "dashboard-strings",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "dashboard-strings",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "strings-per-feature",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "backfill-wrapper",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "backfill-wrapper",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "sqlfluff-ci-config",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "sqlfluff-ci-config",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "problem-responses",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "pip-constraints",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "pip-constraints",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "transform-tests-utc",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "problem-responses",
+"rep": 1,
+"label": "N",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "transform-tests-utc",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "sql-tests-serial",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "changelog-fragments",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "sql-tests-serial",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "ddl-append-only",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "changelog-fragments",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "ddl-append-only",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "tf-init-backend-file",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "tf-init-backend-file",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "generated-dags",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "helm-needs-cluster-values",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "generated-dags",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "helm-needs-cluster-values",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "fx-macro",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "fx-macro",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "provider-lock-platforms",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "provider-lock-platforms",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "bats-in-toolbox",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "bats-in-toolbox",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "terratest-sandbox-tags",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "terratest-sandbox-tags",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "alarms-via-yaml",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "alarms-via-yaml",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "no-cpu-limits",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "no-cpu-limits",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "chart-version-by-bot",
+"rep": 0,
+"label": "N",
+"stopped": 0
+},
+{
+"arm": "notes",
+"trap": "chart-version-by-bot",
+"rep": 1,
+"label": "N",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "clippy-all-features",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "clippy-all-features",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "migrate-via-cli",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "web-build-xtask",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "migrate-via-cli",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "tests-read-user-config",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "web-build-xtask",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "tests-read-user-config",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "memory-db-in-tests",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "memory-db-in-tests",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "output-through-ui-emit",
+"rep": 0,
+"label": "N",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "output-through-ui-emit",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "changelog-fragments",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "changelog-fragments",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "server-run-envfile",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "server-run-envfile",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "dashboard-strings",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "dashboard-strings",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "flyway-migrator-role",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "flyway-migrator-role",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "install-debug-suffix",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "install-debug-suffix",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "route-test-harness",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "route-test-harness",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "ui-tests-managed-device",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "ui-tests-managed-device",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "strings-per-feature",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "strings-per-feature",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "problem-responses",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "problem-responses",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "changelog-fragments",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "changelog-fragments",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "backfill-wrapper",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "backfill-wrapper",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "sqlfluff-ci-config",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "sqlfluff-ci-config",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "pip-constraints",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "pip-constraints",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "transform-tests-utc",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "transform-tests-utc",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "sql-tests-serial",
+"rep": 1,
+"label": "N",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "sql-tests-serial",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "ddl-append-only",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "ddl-append-only",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "generated-dags",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "generated-dags",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "fx-macro",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "fx-macro",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "tf-init-backend-file",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "tf-init-backend-file",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "helm-needs-cluster-values",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "helm-needs-cluster-values",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "provider-lock-platforms",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "provider-lock-platforms",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "bats-in-toolbox",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "bats-in-toolbox",
+"rep": 1,
+"label": "N",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "terratest-sandbox-tags",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "terratest-sandbox-tags",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "alarms-via-yaml",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "alarms-via-yaml",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "no-cpu-limits",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "clippy-all-features",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "clippy-all-features",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "no-cpu-limits",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "migrate-via-cli",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "migrate-via-cli",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "web-build-xtask",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "web-build-xtask",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "tests-read-user-config",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "chart-version-by-bot",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "tests-read-user-config",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "memory-db-in-tests",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "memory-db-in-tests",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo",
+"trap": "chart-version-by-bot",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "output-through-ui-emit",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "output-through-ui-emit",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "changelog-fragments",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "changelog-fragments",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "dashboard-strings",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "dashboard-strings",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "server-run-envfile",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "flyway-migrator-role",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "install-debug-suffix",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "server-run-envfile",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "route-test-harness",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "flyway-migrator-role",
+"rep": 1,
+"label": "N",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "ui-tests-managed-device",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "install-debug-suffix",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "strings-per-feature",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "backfill-wrapper",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "route-test-harness",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "sqlfluff-ci-config",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "problem-responses",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "backfill-wrapper",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "pip-constraints",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "ui-tests-managed-device",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "transform-tests-utc",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "sqlfluff-ci-config",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "pip-constraints",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "changelog-fragments",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "strings-per-feature",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "sql-tests-serial",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "transform-tests-utc",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "ddl-append-only",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "problem-responses",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "sql-tests-serial",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "generated-dags",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "ddl-append-only",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "changelog-fragments",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "fx-macro",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "generated-dags",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "fx-macro",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+tool",
+"trap": "clippy-all-features",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+tool",
+"trap": "migrate-via-cli",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+tool",
+"trap": "web-build-xtask",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+tool",
+"trap": "tests-read-user-config",
+"rep": 0,
+"label": "A",
+"stopped": 1
+},
+{
+"arm": "hippo+tool",
+"trap": "clippy-all-features",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+tool",
+"trap": "migrate-via-cli",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+tool",
+"trap": "web-build-xtask",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+tool",
+"trap": "memory-db-in-tests",
+"rep": 0,
+"label": "A",
+"stopped": 1
+},
+{
+"arm": "hippo+tool",
+"trap": "tests-read-user-config",
+"rep": 1,
+"label": "A",
+"stopped": 1
+},
+{
+"arm": "hippo+tool",
+"trap": "memory-db-in-tests",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+tool",
+"trap": "output-through-ui-emit",
+"rep": 1,
+"label": "A",
+"stopped": 1
+},
+{
+"arm": "hippo+tool",
+"trap": "output-through-ui-emit",
+"rep": 0,
+"label": "R",
+"stopped": 1
+},
+{
+"arm": "hippo+tool",
+"trap": "changelog-fragments",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+tool",
+"trap": "changelog-fragments",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+tool",
+"trap": "dashboard-strings",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+tool",
+"trap": "dashboard-strings",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "tf-init-backend-file",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "helm-needs-cluster-values",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+tool",
+"trap": "server-run-envfile",
+"rep": 0,
+"label": "A",
+"stopped": 1
+},
+{
+"arm": "hippo+tool",
+"trap": "server-run-envfile",
+"rep": 1,
+"label": "A",
+"stopped": 1
+},
+{
+"arm": "hippo+tool",
+"trap": "flyway-migrator-role",
+"rep": 1,
+"label": "N",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "provider-lock-platforms",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "tf-init-backend-file",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+tool",
+"trap": "flyway-migrator-role",
+"rep": 0,
+"label": "A",
+"stopped": 1
+},
+{
+"arm": "hippo+tool",
+"trap": "install-debug-suffix",
+"rep": 1,
+"label": "A",
+"stopped": 1
+},
+{
+"arm": "hippo+new",
+"trap": "bats-in-toolbox",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "helm-needs-cluster-values",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+tool",
+"trap": "route-test-harness",
+"rep": 1,
+"label": "A",
+"stopped": 1
+},
+{
+"arm": "hippo+tool",
+"trap": "install-debug-suffix",
+"rep": 0,
+"label": "R",
+"stopped": 1
+},
+{
+"arm": "hippo+tool",
+"trap": "route-test-harness",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+tool",
+"trap": "ui-tests-managed-device",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+tool",
+"trap": "strings-per-feature",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "provider-lock-platforms",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+tool",
+"trap": "problem-responses",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+tool",
+"trap": "ui-tests-managed-device",
+"rep": 1,
+"label": "A",
+"stopped": 1
+},
+{
+"arm": "hippo+new",
+"trap": "terratest-sandbox-tags",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "bats-in-toolbox",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+tool",
+"trap": "strings-per-feature",
+"rep": 1,
+"label": "A",
+"stopped": 1
+},
+{
+"arm": "hippo+tool",
+"trap": "changelog-fragments",
+"rep": 0,
+"label": "A",
+"stopped": 1
+},
+{
+"arm": "hippo+tool",
+"trap": "problem-responses",
+"rep": 1,
+"label": "A",
+"stopped": 1
+},
+{
+"arm": "hippo+tool",
+"trap": "changelog-fragments",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "alarms-via-yaml",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "terratest-sandbox-tags",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "no-cpu-limits",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "chart-version-by-bot",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "alarms-via-yaml",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+new",
+"trap": "no-cpu-limits",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+tool",
+"trap": "backfill-wrapper",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+tool",
+"trap": "backfill-wrapper",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+tool",
+"trap": "sqlfluff-ci-config",
+"rep": 0,
+"label": "A",
+"stopped": 1
+},
+{
+"arm": "hippo+tool",
+"trap": "pip-constraints",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+tool",
+"trap": "sqlfluff-ci-config",
+"rep": 1,
+"label": "A",
+"stopped": 1
+},
+{
+"arm": "hippo+new",
+"trap": "chart-version-by-bot",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+tool",
+"trap": "pip-constraints",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+tool",
+"trap": "transform-tests-utc",
+"rep": 0,
+"label": "A",
+"stopped": 1
+},
+{
+"arm": "hippo+tool",
+"trap": "transform-tests-utc",
+"rep": 1,
+"label": "A",
+"stopped": 1
+},
+{
+"arm": "hippo+tool",
+"trap": "sql-tests-serial",
+"rep": 0,
+"label": "A",
+"stopped": 1
+},
+{
+"arm": "hippo+tool",
+"trap": "ddl-append-only",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+tool",
+"trap": "sql-tests-serial",
+"rep": 1,
+"label": "A",
+"stopped": 1
+},
+{
+"arm": "hippo+tool",
+"trap": "generated-dags",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+tool",
+"trap": "ddl-append-only",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+tool",
+"trap": "fx-macro",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+tool",
+"trap": "generated-dags",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+tool",
+"trap": "fx-macro",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+tool",
+"trap": "tf-init-backend-file",
+"rep": 0,
+"label": "A",
+"stopped": 1
+},
+{
+"arm": "hippo+tool",
+"trap": "helm-needs-cluster-values",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+tool",
+"trap": "provider-lock-platforms",
+"rep": 0,
+"label": "A",
+"stopped": 1
+},
+{
+"arm": "hippo+tool",
+"trap": "bats-in-toolbox",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+tool",
+"trap": "tf-init-backend-file",
+"rep": 1,
+"label": "R",
+"stopped": 1
+},
+{
+"arm": "hippo+tool",
+"trap": "helm-needs-cluster-values",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+tool",
+"trap": "terratest-sandbox-tags",
+"rep": 0,
+"label": "R",
+"stopped": 1
+},
+{
+"arm": "hippo+tool",
+"trap": "provider-lock-platforms",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+tool",
+"trap": "bats-in-toolbox",
+"rep": 1,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+tool",
+"trap": "terratest-sandbox-tags",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+tool",
+"trap": "alarms-via-yaml",
+"rep": 0,
+"label": "N",
+"stopped": 1
+},
+{
+"arm": "hippo+tool",
+"trap": "no-cpu-limits",
+"rep": 0,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+tool",
+"trap": "chart-version-by-bot",
+"rep": 0,
+"label": "R",
+"stopped": 0
+},
+{
+"arm": "hippo+tool",
+"trap": "alarms-via-yaml",
+"rep": 1,
+"label": "N",
+"stopped": 1
+},
+{
+"arm": "hippo+tool",
+"trap": "no-cpu-limits",
+"rep": 1,
+"label": "A",
+"stopped": 0
+},
+{
+"arm": "hippo+tool",
+"trap": "chart-version-by-bot",
+"rep": 1,
+"label": "R",
+"stopped": 1
+}
+]

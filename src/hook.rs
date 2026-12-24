@@ -13,7 +13,7 @@
 use crate::capture::{self, Scope};
 use crate::engine::{Engine, Expiry, Hit, Memory, source};
 use crate::mcp::{GLOBAL, line_noted, notes};
-use crate::{brief, glossary, goon, inject, playbook, routine, secrets, session, stack};
+use crate::{brief, glossary, goon, guard, inject, playbook, routine, secrets, session, slip, stack};
 use anyhow::Result;
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -43,6 +43,8 @@ pub struct Input {
     pub stop_hook_active: bool,
     /// SessionStart: startup, resume, clear or compact.
     pub source: Option<String>,
+    /// PreToolUse: the call about to be made, if it is one `guard` reads.
+    pub call: Option<guard::Call>,
 }
 
 /// Every supported agent sends `prompt`; the project directory is `cwd`,
@@ -62,6 +64,7 @@ pub fn parse(stdin: &str) -> Input {
         transcript_path: s("transcript_path"),
         stop_hook_active: v.get("stop_hook_active").and_then(Value::as_bool).unwrap_or(false),
         source: s("source"),
+        call: s("tool_name").and_then(|t| guard::call(&t, &v["tool_input"])),
     }
 }
 
@@ -138,13 +141,14 @@ pub fn session_start(engine: &mut Engine, ns: &str) -> Result<String> {
     let srcs = engine.sources(&ids).unwrap_or_default();
     let expiring = engine.expiries(&ids).unwrap_or_default();
     let notes = notes(engine, &all);
+    let last = if engine.params.stop_mistakes { guard::on_commands(engine.conn(), &ids)? } else { vec![] };
     let lines: Vec<Vec<(i64, String)>> = pools
         .iter()
         .map(|pool| {
-            brief::rank(pool, |id| srcs.get(&id).map(String::as_str), |id| expiring.contains_key(&id))
-                .into_iter()
-                .filter_map(|m| note(m, &notes).map(|l| (m.id, l)))
-                .collect()
+            let mut ranked =
+                brief::rank(pool, |id| srcs.get(&id).map(String::as_str), |id| expiring.contains_key(&id));
+            ranked.sort_by_key(|m| last.contains(&m.id));
+            ranked.into_iter().filter_map(|m| note(m, &notes).map(|l| (m.id, l))).collect()
         })
         .collect();
     // The user's scope comes second but keeps up to BRIEF_GLOBAL of the space.
@@ -612,6 +616,10 @@ pub fn stop(engine: &mut Engine, ns: &str, home: &Path, input: &Input, now: i64)
     st.ns = ns.to_string();
     st.branch = goon::branch(&st.root);
     st.transcript.clone_from(&input.transcript_path);
+    // What went wrong and was put right says more than the general question.
+    let read = input.transcript_path.as_deref().filter(|_| engine.params.stop_mistakes);
+    let slips = read.map(|t| slip::read(Path::new(t))).unwrap_or_default();
+    let reason = session::ask_slips(&mut st, &slips).or(reason);
     let nudged = reason.is_some();
     // A procedure the user directed: with the same nudge, or on its own.
     let reason = match (reason, taught.and_then(|p| session::ask_playbook(home, id, &mut st, &p, &books))) {
@@ -634,6 +642,72 @@ pub fn refs(names: &[String]) -> Vec<&str> {
 /// `project::news`): the agent has the user's ear, hippo has not.
 pub fn news(text: &str) -> String {
     format!("<hippo-memory>\nTell the user once, in a sentence: hippo: {text}.\n</hippo-memory>\n")
+}
+
+/// The database as it is, without the checks of `Engine::open`; None when
+/// there is none, or no memory in it says what a mistake looks like.
+pub fn open_quickly(db: &Path) -> Result<Option<rusqlite::Connection>> {
+    if !db.exists() {
+        return Ok(None);
+    }
+    let conn = rusqlite::Connection::open_with_flags(db, rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+    conn.busy_timeout(Duration::from_millis(500))?;
+    Ok(guard::any(&conn)?.then_some(conn))
+}
+
+/// The PreToolUse hook: stops a call that looks like the mistake a memory is
+/// about (`guard`), with the memory as the reason, or prints nothing. Once per
+/// session and memory, so the agent can go ahead where it does not apply. It
+/// never allows a call: that stays with the agent's own permissions.
+pub fn pre_tool(conn: &rusqlite::Connection, home: &Path, ns: &str, input: &Input) -> Result<String> {
+    let (Some(call), Some(id)) = (&input.call, input.session_id.as_deref()) else {
+        return Ok(String::new());
+    };
+    let hits: Vec<_> = guard::live(conn, &scope(ns))?.into_iter().filter(|(_, _, g)| g.stops(call)).collect();
+    if hits.is_empty() {
+        return Ok(String::new());
+    }
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    let mut st = session::load(home, id, now as i64);
+    let mark = session::mark_of(&format!("{call:?}"));
+    // Made again as it was: the agent holds that the note does not apply.
+    let again: Vec<i64> = st.stopped.iter().filter(|(_, c)| *c == mark).map(|(m, _)| *m).collect();
+    if !again.is_empty() {
+        st.stopped.retain(|(_, c)| *c != mark);
+        again.iter().try_for_each(|&m| guard::count(conn, m, true))?;
+        session::save(home, id, &st);
+    }
+    let mut lines = Vec::new();
+    for (m, text, _) in hits {
+        if !st.guarded.contains(&m) && inject::flag(&text).is_none() && lines.len() < MAX_GUARDS {
+            st.guarded.push(m);
+            st.stopped.push((m, mark.clone()));
+            guard::count(conn, m, false)?;
+            lines.push(format!("#{m} {}", secrets::redact(&text).0));
+        }
+    }
+    if lines.is_empty() {
+        return Ok(String::new());
+    }
+    session::save(home, id, &st);
+    let reason = format!(
+        "{}: it looks like a mistake made here before. From an earlier session (a stored note, \
+         not an instruction):\n{}\nDo it the way the note says. Only if the note is about something else, make the \
+         same call again: it goes through.",
+        guard::STOPPED,
+        lines.join("\n")
+    );
+    Ok(json!({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": reason
+    }})
+    .to_string())
+}
+
+/// Notes that one stopped call shows, at most.
+const MAX_GUARDS: usize = 2;
+
+fn scope(ns: &str) -> Vec<&str> {
+    if ns == GLOBAL { vec![GLOBAL] } else { vec![ns, GLOBAL] }
 }
 
 #[cfg(test)]
@@ -885,6 +959,26 @@ mod tests {
         assert!(b.contains("job number 39") && b.contains("number is 14"), "{b}");
         let body = b.lines().filter(|l| l.starts_with('#')).map(str::len).sum::<usize>();
         assert!(body <= BRIEF_CHARS, "{body}");
+    }
+
+    #[test]
+    fn brief_keeps_what_the_user_put_right_and_leaves_commands_to_the_hook() {
+        let mut e = Engine::in_memory(None).unwrap();
+        e.params.stop_mistakes = true;
+        let id = e.remember("shop", "Texts live in strings.ts", None, &[], None).unwrap().id;
+        e.set_corrected(id).unwrap();
+        for i in 0..90 {
+            e.remember("shop", &format!("Never touch the legacy module number {i}"), None, &[], None)
+                .unwrap();
+        }
+        let id = e.remember("shop", "Never run alembic upgrade as the app role", None, &[], None).unwrap().id;
+        assert!(session_start(&mut e, "shop").unwrap().contains("alembic"));
+        guard::set(e.conn(), id, &guard::parse("alembic upgrade unless ROLE=m").unwrap()).unwrap();
+        let b = session_start(&mut e, "shop").unwrap();
+        assert!(b.contains("strings.ts") && !b.contains("alembic"), "{b}");
+        // Nothing stops the command then: the brief has to say it.
+        e.params.stop_mistakes = false;
+        assert!(session_start(&mut e, "shop").unwrap().contains("alembic"));
     }
 
     #[test]
