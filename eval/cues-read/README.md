@@ -1,0 +1,68 @@
+# Cues that the encoders read
+
+Three small encoders order what is only close to a question. They read a memory's key and text, but not its `cues`: the other wordings that the agent writes when it saves. [eval/reach](../reach/README.md) found that in stores of 1,000
+the missing memories are nearly all lost to reworded questions, and that cues in the vector looked promising. Two changes are tested here, each by itself:
+
+- **Lead 1, cues:** a memory with cues is read as "text (cue; cue)", in one vector.
+- **Lead 2, the slip:** matches past the third are to give way to closer memories, and did not when none of them was among the encoders' 20 nearest.
+
+## Do agents write cues?
+
+Counted in the recorded sessions of our own evals, `remember` calls with cues, by the version of the tool's definition that says "Always add cues":
+
+| sessions | calls | with cues |
+|---|---:|---:|
+| real coding sessions, Haiku 5.5 (passing, mistakes, laststeps) | 357 | 319 (89%), 3.4 each |
+| the same, Sonnet 5.6 | 10 | 10 |
+| one save a session (eval/cues.py) | 1,269 | 1,226 (97%), 3.0 each |
+
+They are what one would hope for: "which python version does the tower laptop have", "midnight cutoff for daily highs". Other clients and models were not seen, and imported notes have none. In the tests here one note in ten has none.
+
+## On development data
+
+Sets G and H, the worlds of eval/reach, and eval/several: all used up. Cues by Haiku 5.5 from `remember`'s definition, twenty notes at a time, no question shown. Replayed in Python from vectors that hippo's own encoders made. Right memory in the
+reply, of 1,097 questions with one memory; all of them, of 190 with several:
+
+| | with 1,000 more | several | alone | several |
+|---|---:|---:|---:|---:|
+| 0.17 as it was | 1043 | 156 | 1086 | 168 |
+| the slip mended | 1046 | 155 | 1086 | 168 |
+| **text and cues in one vector** | **1065** | **167** | **1091** | **174** |
+| the better of the text's and the cues' vector | 1059 | 160 | 1092 | 175 |
+| the mean of the two | 1065 | 163 | 1089 | 174 |
+| the cues' vector alone | 1056 | 161 | 1090 | 173 |
+| one vector, the slip mended | 1067 | 167 | 1091 | 175 |
+
+- **One vector** is as good as any, and the cheapest: one text to read, one vector to keep.
+- **Memories without cues** lose a little beside those that have them: when only the right one had none, 1032 where 1046 were found before. Taking 0.004 off the cosine of a memory with cues, a fifth of its spread, gives that back (1050) and costs
+  nothing elsewhere.
+- **Cues made without a model do nothing** for those that have none (all without cues in the vector, slip mended, 1046): the six rarest words of the text once more 1048, the best of its sentences 1040, the mean of that and the whole 1048. Not built.
+
+## The rule for the blind test, written before its worlds exist
+
+`blind.py`. **Worlds:** Sonnet 5.6 writes fourteen projects of 60 notes, one user of 50 and the questions, told nothing of a memory tool or of cues; Haiku 5.5 writes 1,000 unrelated notes. Haiku writes the cues of every note, twenty at a time, from
+`remember`'s own definition, and sees no question; one note in ten, by the hash of its text, is saved without. Haiku writes the call of each question from `recall`'s own definition, once, the same for every build. Seven plain questions of each
+project are also asked in another's store. Stores: "small" (a project and the user) and "large" (1,000 more), written by the old build and then opened by each, as after an update. Reader: Haiku with the real definition, the call and the
+reply, one reading; answers labelled by eval/closest's judges, none by hand. Replies that are the same for all builds are not read and count as no difference.
+
+**Builds:** *old* = next-0.17 as it was; *cue* = old and lead 1; *slip* = old and lead 2; *both*.
+
+**Size.** On development data 2.7% of the questions with one memory were gained in the large store and 0.7% lost: 2 points. A sign test sees that at p < 0.05 in 71% of samples of 600 questions, 84% of 800, 93% of 1,000 (4,000 draws each). So
+1,000 questions with one memory are asked for: 55 reworded and 15 plain a project, 57 about the user.
+
+**Lead 1 ships only if all of this holds, *cue* against *old*:**
+
+1. **Large, one memory:** the right memory in the reply more often, at least +1 point, sign test p < 0.05.
+2. **Large, right answers**, all answerable questions: not fewer, and the lower end of the 95% range above -2 points.
+3. **Small:** the right memory (one memory) at most 0.5 points less often; right answers at most 1 point fewer, lower end above -3.
+4. **Several memories:** all of them in the reply at most 2 points less often in either store.
+5. **Wrong answers:** unanswerable questions at most 1 point more in each store, upper end at most +3; answerable ones at most 1 point more in each.
+6. **Notes without cues** beside others that have them: in the large store the right one missing in at most two questions more.
+7. **Tokens:** the mean reply at most 3% longer in each store. **Time:** the median `recall` at most 10 ms more, the median `remember` at most 5 ms more.
+8. **Stores in which no note has cues:** every reply the same to the byte, in both sizes.
+9. **Update:** `recall` answers while the vectors of an old store are made, its median then at most 1.5 times the usual; 0.16.0 opens the store afterwards and gives the replies it gave before.
+
+**Lead 2 mends a slip.** Its gain on development data was 3 of 1,097, for which a test like this would need several thousand questions, so none is asked for: it ships if, *slip* against *old*, the right memory is in the reply at least as often in both
+stores, several memories lose at most 2 points, right answers at most 1 point, wrong ones gain at most 1 point, and replies are at most 3% longer.
+
+If both hold, *both* must pass lead 1's points 1 to 7 as well, for what ships is the two together. Run once. What fails stays out and the rule is not changed.
