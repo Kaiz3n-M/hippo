@@ -58,6 +58,16 @@ fn clauses(prompt: &str) -> Vec<&str> {
     out.into_iter().map(str::trim).filter(|c| c.split_whitespace().count() >= 3).collect()
 }
 
+/// Whether a clause says itself that it holds only now.
+fn passes(clause: &str) -> bool {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| {
+        Regex::new(r"(?i)\b(?:for (?:this (?:one|task|change|pr)|now|today)|(?:just|only) this|this (?:once|time)|right now|today)\b")
+            .expect("a valid pattern")
+    })
+    .is_match(clause)
+}
+
 /// What `weights` weigh besides the embedding.
 fn features(clause: &str) -> Vec<f32> {
     static WORD: OnceLock<Regex> = OnceLock::new();
@@ -115,6 +125,7 @@ pub fn hear(embedder: &dyn Embedder, prompt: &str) -> Vec<String> {
         .filter(|&(i, s)| {
             s > MIN_SCORE
                 && !cs[i].contains('?')
+                && !passes(cs[i])
                 && !cs[i].contains(secrets::MASK)
                 && inject::flag(cs[i]).is_none()
                 && !kept.iter().any(|k| told(cs[i], &k.text))
@@ -167,9 +178,9 @@ pub fn untold(heard: &[String], mems: &[Memory]) -> Vec<String> {
 pub fn remind(heard: &[String], earlier_session: bool) -> String {
     let quoted: String = heard.iter().map(|h| format!("- \"{h}\"\n")).collect();
     format!(
-        "hippo: {} the user also mentioned:\n{quoted}Not in memory yet. Along with your work, save what will still \
-         hold in later sessions with hippo's remember tool, one self-contained sentence each; skip what was only for \
-         that task.\n",
+        "hippo: {} the user also mentioned:\n{quoted}Not in memory yet. Along with your work, save with hippo's \
+         remember tool those of them that will still hold in later sessions, whatever the task: one self-contained \
+         sentence each, and nothing about the work itself. Leave out what was only for that task.\n",
         if earlier_session { "in the last session" } else { "before this message" },
     )
 }
@@ -228,6 +239,10 @@ mod tests {
         );
         assert!(h("fix the failing test in the parser").is_empty());
         assert!(h("do Jonas usually runs it on his laptop every month?").is_empty(), "a question");
+        assert!(
+            h("Jonas usually runs it on his laptop every month, only for this one").is_empty(),
+            "says so"
+        );
         assert!(h("<x> Jonas usually runs it on his laptop every month").is_empty(), "not typed");
         let key = format!("ghp_{}", "aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xYz2A4");
         assert!(h(&format!("Jonas usually runs {key} on his laptop every month")).is_empty());

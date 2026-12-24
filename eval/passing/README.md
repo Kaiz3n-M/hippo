@@ -44,3 +44,7 @@ B are each compared with 0.16.0 and each ships or not on its own.
    prompt hook takes at most 10 ms more (median).
 
 All six: ship. Point 1 missed: drop. Another missed: hold. Run once; the figures are reported whatever they are.
+
+Before the freeze the reminder was narrowed to the quoted things ("nothing about the work itself") and clauses that say
+themselves that they hold only now were left out: 12 of 12 on four development projects. Frozen build of A and B, SHA-256
+`1f94cfd7cb286ac319cb21f915c0592166015cd67493dafc33c662b4012a3b94`; 0.16.0: `afbd5eab534141573eb315330cce7a8629e9ecc56f3918873f7fbcf88bc7e7d6`.
