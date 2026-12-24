@@ -448,8 +448,7 @@ pub fn reply(
     let used = approx_tokens(&facts);
     // What the encoders order holds the matches past the first few too, unless
     // they keep their own order (a timeline, no encoder, a wider search).
-    let again = |h: &Hit| close.iter().any(|c| c.memory.id == h.memory.id);
-    let mix = used <= CLOSE_CAP && hits.len() > FOLLOWED && hits[FOLLOWED..].iter().any(again);
+    let mix = close.mixed && used <= CLOSE_CAP && hits.len() > FOLLOWED;
     let most = match k {
         Some(_) => room.min(CLOSE_CAP - PERSONAL_NOTE),
         None if none => room.min(CLOSE_BUDGET),
@@ -470,6 +469,7 @@ pub fn reply(
         (hits, facts, most)
     };
     let close: Vec<Hit> = close
+        .hits
         .into_iter()
         .filter(|c| hits.iter().all(|h| h.memory.id != c.memory.id))
         .take(if none { most_shown } else { most_shown.saturating_sub(hits.len()) })

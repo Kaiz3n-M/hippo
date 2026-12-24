@@ -19,7 +19,14 @@
 //! them, so a vector never outlives what it was made of. Until every memory
 //! in scope has one, `recall` orders the close ones as it does without the
 //! model.
+//!
+//! A memory with cues (`cues`) is read together with them, in one vector:
+//! they are how it may be asked for, in other words than its own. That vector
+//! is in a table of its own (`cue_vectors`), so that an older hippo on the
+//! same database finds its columns as it left them, and the vector of the text
+//! alone, if there is one, serves until the other is made (eval/cues-read).
 
+use crate::cues;
 use crate::embed::{self, Pin};
 use crate::playbook;
 use crate::rerank::{Bytes, Config, Encoder, READS, Seqs, Size, Weight, WordTable, clip, mm};
@@ -348,6 +355,24 @@ fn text_of(text: &str, key: Option<&str>, tags: &[String]) -> String {
     }
 }
 
+/// The text of a memory with cues, as stored, that is encoded. None of them
+/// where a secret had to be masked: a cue could repeat it.
+fn text_with_cues(text: &str, key: Option<&str>, tags: &[String], stored: &str) -> String {
+    let own = text_of(text, key, tags);
+    let given = cues::clean(&cues::load(Some(stored)));
+    if given.is_empty() || own.contains(secrets::MASK) {
+        return own;
+    }
+    format!("{own} ({})", given.join("; "))
+}
+
+/// What marks a vector of a text with its cues, after the model's own tag.
+const CUE_FORM: &str = "+c1";
+
+/// How much nearer a memory looks for having cues, in the encoders' cosine: a
+/// fifth of its spread. Taken off, so that those without are not pushed out.
+pub const CUED: f32 = 0.004;
+
 /// One byte per number, the largest at 127. The length is not kept: vectors
 /// are only compared by angle.
 fn to_bytes(v: &[f32]) -> Vec<u8> {
@@ -387,6 +412,25 @@ impl Place {
     }
 }
 
+/// The vectors of memories with their cues; the tags come first, to be read
+/// without the vectors. The triggers are in the database, so a change by an
+/// older hippo runs them too.
+pub const CUE_SCHEMA: &str = "
+CREATE TABLE IF NOT EXISTS cue_vectors (
+    id INTEGER PRIMARY KEY, enc_model TEXT, enc2_model TEXT, enc BLOB, enc2 BLOB
+);
+CREATE TRIGGER IF NOT EXISTS cue_vectors_update
+AFTER UPDATE OF text, key, tags, cues ON memories
+WHEN NEW.text IS NOT OLD.text OR NEW.key IS NOT OLD.key OR NEW.tags IS NOT OLD.tags
+    OR NEW.cues IS NOT OLD.cues BEGIN
+    DELETE FROM cue_vectors WHERE id = NEW.id;
+END;
+CREATE TRIGGER IF NOT EXISTS cue_vectors_delete
+AFTER DELETE ON memories BEGIN
+    DELETE FROM cue_vectors WHERE id = OLD.id;
+END;
+";
+
 /// `SCHEMA` for the further encoders' vectors: columns of their own, which an
 /// older hippo leaves alone, and keeps in line by the trigger.
 pub const FURTHER_SCHEMA: &str = "
@@ -400,21 +444,28 @@ WHEN OLD.enc2 IS NOT NULL
 END;
 ";
 
-/// A memory without a vector: id, text, key, tags as stored.
-pub type Bare = (i64, String, Option<String>, String);
+/// A memory without a vector: id, text, key, tags and cues as stored.
+pub type Bare = (i64, String, Option<String>, String, Option<String>);
+
+/// `Bare` from a row that starts with its columns.
+pub fn bare_of(r: &rusqlite::Row) -> rusqlite::Result<Bare> {
+    Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+}
 
 /// Up to `n` live notes with an id below `before` that have no vector of
-/// `tag`, newest first (playbooks are not among the close ones).
+/// `tag`, newest first (playbooks are not among the close ones). One with cues
+/// needs that of `cue_vectors` only.
 fn bare(c: &Connection, place: Place, tag: &str, before: i64, n: usize) -> Result<Vec<Bare>> {
     let (_, model) = place.columns();
     let mut s = c.prepare_cached(&format!(
-        "SELECT id, text, key, tags FROM memories
-         WHERE id < ?1 AND superseded_by IS NULL AND {model} IS NOT ?2 AND NOT {}
-         ORDER BY id DESC LIMIT ?3",
+        "SELECT id, text, key, tags, cues FROM memories
+         WHERE id < ?1 AND superseded_by IS NULL AND NOT {}
+             AND CASE WHEN coalesce(cues, '') = '' THEN {model} IS NOT ?2
+                 ELSE NOT EXISTS (SELECT 1 FROM cue_vectors v WHERE v.id = memories.id AND v.{model} = ?3) END
+         ORDER BY id DESC LIMIT ?4",
         playbook::SQL
     ))?;
-    let rows =
-        s.query_map(params![before, tag, n as i64], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
+    let rows = s.query_map(params![before, tag, format!("{tag}{CUE_FORM}"), n as i64], bare_of)?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
@@ -424,11 +475,15 @@ pub fn store(c: &Connection, place: Place, model: &dyn Encode, rows: &[Bare]) ->
     if rows.is_empty() {
         return Ok(());
     }
+    let given = |cues: &Option<String>| cues.clone().filter(|c| !c.is_empty());
     let texts: Vec<String> = rows
         .iter()
-        .map(|(_, text, key, tags)| {
+        .map(|(_, text, key, tags, cues)| {
             let tags: Vec<String> = tags.split(',').filter(|t| !t.is_empty()).map(str::to_string).collect();
-            text_of(text, key.as_deref(), &tags)
+            match given(cues) {
+                Some(cues) => text_with_cues(text, key.as_deref(), &tags, &cues),
+                None => text_of(text, key.as_deref(), &tags),
+            }
         })
         .collect();
     let vecs = model.encode(&texts.iter().map(String::as_str).collect::<Vec<_>>())?;
@@ -436,12 +491,21 @@ pub fn store(c: &Connection, place: Place, model: &dyn Encode, rows: &[Bare]) ->
     let tx = c.is_autocommit().then(|| rusqlite::Transaction::new_unchecked(c, kind)).transpose()?;
     {
         let (vector, tag) = place.columns();
-        let mut s = c.prepare_cached(&format!(
-            "UPDATE memories SET {vector} = ?1, {tag} = ?2
-             WHERE id = ?3 AND text = ?4 AND key IS ?5 AND tags = ?6"
+        let same = "id = ?3 AND text = ?4 AND key IS ?5 AND tags = ?6 AND cues IS ?7";
+        let mut plain =
+            c.prepare_cached(&format!("UPDATE memories SET {vector} = ?1, {tag} = ?2 WHERE {same}"))?;
+        let mut cued = c.prepare_cached(&format!(
+            "INSERT INTO cue_vectors (id, {vector}, {tag}) SELECT id, ?1, ?2 FROM memories WHERE {same}
+             ON CONFLICT (id) DO UPDATE SET {vector} = excluded.{vector}, {tag} = excluded.{tag}"
         ))?;
-        for ((id, text, key, tags), v) in rows.iter().zip(vecs) {
-            s.execute(params![to_bytes(&v), model.tag(), id, text, key, tags])?;
+        for ((id, text, key, tags, cues), v) in rows.iter().zip(vecs) {
+            let v = to_bytes(&v);
+            match given(cues) {
+                Some(_) => {
+                    cued.execute(params![v, format!("{}{CUE_FORM}", model.tag()), id, text, key, tags, cues])?
+                }
+                None => plain.execute(params![v, model.tag(), id, text, key, tags, cues])?,
+            };
         }
     }
     tx.map_or(Ok(()), |tx| tx.commit())?;
@@ -473,21 +537,39 @@ pub fn fill(db: &Path, place: Place, model: &dyn Encode) -> Result<usize> {
 #[derive(Default)]
 pub struct Vectors {
     dim: usize,
-    /// Memory id -> (its row's `rev`, position in `data`).
-    at: HashMap<i64, (i64, usize)>,
+    at: HashMap<i64, Held>,
     data: Vec<i8>,
     /// One over the length of each vector.
     scale: Vec<f32>,
+    /// SQLite's `data_version` and `total_changes` when it last looked for
+    /// vectors made since (`late`).
+    looked: (i64, u64),
+}
+
+/// A memory's vector in `Vectors`.
+struct Held {
+    /// Its row's `rev`.
+    rev: i64,
+    /// Position in `data`.
+    pos: usize,
+    /// Whether it is of the text with its cues.
+    cued: bool,
 }
 
 impl Vectors {
     /// Whether it holds memory `id` as of `rev`.
     pub fn has(&self, id: i64, rev: i64) -> bool {
-        self.at.get(&id).is_some_and(|x| x.0 == rev)
+        self.at.get(&id).is_some_and(|x| x.rev == rev)
     }
 
-    /// Read what is stored for `ids` (id, rev) of `ns`. One without a vector
-    /// of `tag` stays out.
+    /// Whether the vector of memory `id` is of its text with its cues.
+    pub fn cued(&self, id: i64) -> bool {
+        self.at.get(&id).is_some_and(|x| x.cued)
+    }
+
+    /// Read what is stored for `ids` (id, rev) of `ns`: of the text with its
+    /// cues, or else of the text alone. One without a vector of `tag` stays
+    /// out.
     pub fn read(
         &mut self,
         c: &Connection,
@@ -497,32 +579,62 @@ impl Vectors {
         ids: &[(i64, i64)],
     ) -> Result<()> {
         let (vector, model) = place.columns();
-        if ids.len() > 64 {
+        let all = ids.len() > 64;
+        let of = if all { "m.namespace = ?1 AND m.superseded_by IS NULL" } else { "m.id = ?1" };
+        let mut s = c.prepare_cached(&format!(
+            "SELECT m.id, v.id IS NOT NULL, CASE WHEN v.id IS NULL THEN m.{vector} ELSE v.{vector} END
+             FROM memories m LEFT JOIN cue_vectors v ON v.id = m.id AND v.{model} = ?3
+             WHERE {of} AND (v.id IS NOT NULL OR m.{model} = ?2)"
+        ))?;
+        let with_cues = format!("{tag}{CUE_FORM}");
+        if all {
             let want: HashMap<i64, i64> = ids.iter().copied().collect();
-            let mut s = c.prepare_cached(&format!(
-                "SELECT id, {vector} FROM memories
-                 WHERE namespace = ?1 AND superseded_by IS NULL AND {model} = ?2"
-            ))?;
-            let mut rows = s.query(params![ns, tag])?;
+            let mut rows = s.query(params![ns, tag, with_cues])?;
             while let Some(r) = rows.next()? {
                 if let Some(rev) = want.get(&r.get(0)?) {
-                    self.put(r.get(0)?, *rev, &r.get::<_, Vec<u8>>(1)?);
+                    self.put(r.get(0)?, *rev, r.get(1)?, &r.get::<_, Vec<u8>>(2)?);
                 }
             }
             return Ok(());
         }
-        let mut s =
-            c.prepare_cached(&format!("SELECT {vector} FROM memories WHERE id = ?1 AND {model} = ?2"))?;
         for &(id, rev) in ids {
-            let mut rows = s.query(params![id, tag])?;
+            let mut rows = s.query(params![id, tag, with_cues])?;
             if let Some(r) = rows.next()? {
-                self.put(id, rev, &r.get::<_, Vec<u8>>(0)?);
+                self.put(id, rev, r.get(1)?, &r.get::<_, Vec<u8>>(2)?);
             }
         }
         Ok(())
     }
 
-    fn put(&mut self, id: i64, rev: i64, v: &[u8]) {
+    /// Of `ids` (id, rev), whose vectors here are of the text alone, take in
+    /// those of the text with its cues that were made since. Looks only when
+    /// something was written to the database; returns how many still lack one.
+    pub fn late(
+        &mut self,
+        c: &Connection,
+        place: Place,
+        ns: &str,
+        tag: &str,
+        ids: &[(i64, i64)],
+    ) -> Result<usize> {
+        let version = c.query_row("PRAGMA data_version", [], |r| r.get(0))?;
+        let now = (version, c.total_changes());
+        if ids.is_empty() || self.looked == now {
+            return Ok(ids.len());
+        }
+        self.looked = now;
+        let (_, model) = place.columns();
+        let want: HashMap<i64, i64> = ids.iter().copied().collect();
+        let made: Vec<(i64, i64)> = c
+            .prepare_cached(&format!("SELECT id FROM cue_vectors WHERE {model} = ?1"))?
+            .query_map([format!("{tag}{CUE_FORM}")], |r| r.get::<_, i64>(0))?
+            .filter_map(|id| id.map(|id| want.get(&id).map(|rev| (id, *rev))).transpose())
+            .collect::<rusqlite::Result<_>>()?;
+        self.read(c, place, ns, tag, &made)?;
+        Ok(ids.len() - made.len())
+    }
+
+    fn put(&mut self, id: i64, rev: i64, cued: bool, v: &[u8]) {
         if self.dim == 0 {
             self.dim = v.len();
         }
@@ -534,12 +646,12 @@ impl Vectors {
         let scale = 1.0 / norm.max(1.0);
         match self.at.get_mut(&id) {
             Some(x) => {
-                x.0 = rev;
-                self.data[x.1 * self.dim..(x.1 + 1) * self.dim].copy_from_slice(&v);
-                self.scale[x.1] = scale;
+                (x.rev, x.cued) = (rev, cued);
+                self.data[x.pos * self.dim..(x.pos + 1) * self.dim].copy_from_slice(&v);
+                self.scale[x.pos] = scale;
             }
             None => {
-                self.at.insert(id, (rev, self.scale.len()));
+                self.at.insert(id, Held { rev, pos: self.scale.len(), cued });
                 self.data.extend_from_slice(&v);
                 self.scale.push(scale);
             }
@@ -554,7 +666,7 @@ impl Vectors {
     /// Cosine of memory `id` and `q`, a vector of length 1 (of a `middle`, the
     /// mean of the cosines).
     pub fn cosine(&self, id: i64, q: &[f32]) -> Option<f32> {
-        let i = self.at.get(&id)?.1;
+        let i = self.at.get(&id)?.pos;
         let v = &self.data[i * self.dim..(i + 1) * self.dim];
         if q.len() != self.dim {
             return None;
@@ -577,6 +689,7 @@ pub(crate) mod tests {
     use super::*;
     use crate::engine::{Engine, NewMemory};
     use crate::mcp;
+    use rusqlite::OptionalExtension;
     use std::sync::Mutex;
 
     /// Vectors by shared words, with a list of what was encoded.
@@ -649,7 +762,7 @@ pub(crate) mod tests {
         e.params.tau_lex = 99.0;
         let (hits, close) = e.recall_asked(&["p"], q, 20, false).unwrap();
         assert!(hits.is_empty());
-        close.iter().map(|h| h.memory.id).collect()
+        close.hits.iter().map(|h| h.memory.id).collect()
     }
 
     #[test]
@@ -674,7 +787,6 @@ pub(crate) mod tests {
         let other = Connection::open(&db).unwrap();
         for (sql, kept) in [
             ("UPDATE memories SET text = text, created_at = 5", true),
-            ("UPDATE memories SET cues = 'where'", true),
             ("UPDATE memories SET text = 'The office moved to Milan' WHERE id = 2", false),
             ("UPDATE memories SET key = 'office.city' WHERE id = 2", false),
             ("UPDATE memories SET tags = 'x' WHERE id = 2", false),
@@ -848,8 +960,6 @@ pub(crate) mod tests {
         let has = |c: &Connection| -> i64 {
             c.query_row("SELECT count(enc2) FROM memories", [], |r| r.get(0)).unwrap()
         };
-        other.execute("UPDATE memories SET cues = 'x'", []).unwrap();
-        assert_eq!(has(&other), 30);
         other.execute("UPDATE memories SET text = 'Tea is out' WHERE id = 8", []).unwrap();
         assert_eq!(has(&other), 29);
         assert_eq!(close(&mut e, "what is there to drink")[..3], [4, 10, 30]);
@@ -935,6 +1045,118 @@ pub(crate) mod tests {
         assert_eq!(ids.len(), n);
         // A narrower request is not made wider.
         assert_eq!(mcp::reply(&mut e, &["p"], q, Some(2), None).unwrap().lines().count(), 2);
+    }
+
+    #[test]
+    fn matches_the_encoders_find_far_off_make_room_too() {
+        let d = dir("far");
+        let db = d.0.join("t.db");
+        let mut e = Engine::open(&db, None).unwrap();
+        for i in 0..30 {
+            e.remember("p", &format!("The kettle {i} whistles"), None, &[], None).unwrap();
+        }
+        for i in 0..8 {
+            e.remember("p", &format!("Petra owns service {i}, as said"), None, &[], None).unwrap();
+        }
+        let q = "which service does Petra own";
+        let own = Arc::new(Likes("kettle", Mutex::default()));
+        fill(&db, Place::Own, own.as_ref()).unwrap();
+        e.set_encoder(own, None);
+        // More match than stay, and none is among the encoders' nearest.
+        let (hits, close) = e.recall_asked(&["p"], q, 20, false).unwrap();
+        assert!(hits.len() > crate::engine::FOLLOWED, "{}", hits.len());
+        assert!(close.hits.iter().all(|h| h.memory.text.contains("kettle")));
+        let r = mcp::reply(&mut e, &["p"], q, None, None).unwrap();
+        assert_eq!(r.lines().filter(|l| l.contains("Petra")).count(), crate::engine::FOLLOWED, "{r}");
+        assert!(r.contains("kettle"), "{r}");
+    }
+
+    /// The model of the vector of memory `id` with its cues, and that vector.
+    fn cued(c: &Connection, id: i64) -> Option<(String, Vec<u8>)> {
+        c.query_row("SELECT enc_model, enc FROM cue_vectors WHERE id = ?1", [id], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })
+        .optional()
+        .unwrap()
+    }
+
+    #[test]
+    fn a_memory_is_near_by_its_cues() {
+        let d = dir("cues");
+        let db = d.0.join("t.db");
+        let mut e = Engine::open(&db, None).unwrap();
+        // Of memories equally close the latest is first.
+        let id = e.remember("p", "User drives a Tesla", Some("car"), &[], None).unwrap().id;
+        for i in 0..30 {
+            e.remember("p", &format!("Note {i} says word{i}"), None, &[], None).unwrap();
+        }
+        let (fake, (tx, woken)) = (Fake::new("fake"), std::sync::mpsc::channel());
+        e.set_encoder(fake.clone(), Some(tx));
+        let q = "which vehicle is it";
+        close(&mut e, q);
+        fill(&db, Place::Own, fake.as_ref()).unwrap();
+        assert_ne!(close(&mut e, q)[0], id);
+        while woken.try_recv().is_ok() {}
+
+        // Cues given now ask for a vector of their own; the old one stays.
+        let plain = vector(&e, id).unwrap();
+        fake.seen.lock().unwrap().clear();
+        e.set_cues(&[(id, vec!["vehicle".into(), "what does the user own?".into()])]).unwrap();
+        assert!(woken.try_recv().is_ok());
+        // Until it is made that of the text serves, and a recall makes none.
+        assert_ne!(close(&mut e, q)[0], id);
+        assert_eq!(*fake.seen.lock().unwrap(), [q]);
+        assert_eq!(fill(&db, Place::Own, fake.as_ref()).unwrap(), 1);
+        assert_eq!(
+            fake.seen.lock().unwrap().last().unwrap(),
+            "car: User drives a Tesla (vehicle; what does the user own?)"
+        );
+        assert_eq!(close(&mut e, q)[0], id);
+        assert_eq!(vector(&e, id).unwrap(), plain);
+        assert_eq!(fill(&db, Place::Own, fake.as_ref()).unwrap(), 0);
+
+        // One saved with cues needs no other, and the next recall makes it.
+        let new = e.remember("p", "Miso eats at seven", None, &[], None).unwrap().id;
+        e.set_cues(&[(new, vec!["feeding time of the cat".into()])]).unwrap();
+        e.remember("p", "Note 30 says word30", None, &[], None).unwrap();
+        assert_eq!(close(&mut e, "feeding time")[0], new);
+        assert!(vector(&e, new).is_none() && cued(e.conn(), new).is_some());
+
+        // Whoever changes text or cues, an older hippo too, deletes it.
+        let other = Connection::open(&db).unwrap();
+        other.execute("UPDATE memories SET created_at = 5, text = text WHERE id = ?1", [new]).unwrap();
+        assert!(cued(&other, new).is_some());
+        other.execute("UPDATE memories SET cues = 'supper', text = text WHERE id = ?1", [new]).unwrap();
+        assert!(cued(&other, new).is_none());
+        assert_eq!(close(&mut e, "supper")[0], new);
+        // Without cues again: the text alone.
+        other.execute("UPDATE memories SET cues = NULL, text = text WHERE id = ?1", [new]).unwrap();
+        assert_ne!(close(&mut e, "supper")[0], new);
+        assert!(vector(&e, new).is_some() && cued(&other, new).is_none());
+        // Forgotten: gone from the file too.
+        let old = cued(&other, id).unwrap().1;
+        e.forget(id).unwrap();
+        assert!(cued(&other, id).is_none());
+        drop((other, e));
+        assert!(!std::fs::read(&db).unwrap().windows(old.len()).any(|w| w == old));
+    }
+
+    #[test]
+    fn no_vector_holds_a_secret_that_a_cue_repeats() {
+        let d = dir("cue-secret");
+        let db = d.0.join("t.db");
+        let tok = format!("ghp_{}", "aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xYz2A4");
+        let mut e = Engine::open(&db, None).unwrap();
+        let fake = Fake::new("fake");
+        let id = e.remember("p", "The bot logs in", None, &[], None).unwrap().id;
+        // Stored before either was looked for.
+        for (text, cues) in [("The bot logs in", tok.as_str()), (tok.as_str(), "who does aB3dE5f belong to?")]
+        {
+            e.conn().execute("UPDATE memories SET text = ?1, cues = ?2", [text, cues]).unwrap();
+            assert_eq!(fill(&db, Place::Own, fake.as_ref()).unwrap(), 1);
+            assert!(cued(e.conn(), id).is_some());
+        }
+        assert!(fake.seen.lock().unwrap().iter().all(|t| !t.contains("aB3d")), "{:?}", fake.seen);
     }
 
     /// One that never works.
@@ -1047,7 +1269,7 @@ pub(crate) mod tests {
                 e.set_encoder(Fake::new("fake"), None);
             }
             let (_, close) = e.recall_asked(&["shop", mcp::GLOBAL], q, 20, false).unwrap();
-            close.iter().any(|h| h.memory.id == ham.id)
+            close.hits.iter().any(|h| h.memory.id == ham.id)
         };
         let q = "what is there with ham for the Christmas dinner";
         // Only the encoder's word counts for that; a question that speaks of
@@ -1082,7 +1304,11 @@ pub(crate) mod tests {
         let n = embed::dot(&v, &v).sqrt();
         let v: Vec<f32> = v.iter().map(|x| x / n).collect();
         let c = Connection::open_in_memory().unwrap();
-        c.execute_batch("CREATE TABLE memories (id, enc, enc_model, namespace, superseded_by)").unwrap();
+        c.execute_batch(
+            "CREATE TABLE memories (id, enc, enc_model, namespace, superseded_by);
+             CREATE TABLE cue_vectors (id, enc, enc_model)",
+        )
+        .unwrap();
         c.execute("INSERT INTO memories VALUES (1, ?1, 'm', 'p', NULL)", [to_bytes(&v)]).unwrap();
         let mut x = Vectors::default();
         x.read(&c, Place::Own, "p", "m", &[(1, 0), (2, 0)]).unwrap();

@@ -171,6 +171,16 @@ pub struct Hit {
     pub score: f32,
 }
 
+/// What `Engine::recall_asked` adds to what matches.
+#[derive(Clone, Debug, Default)]
+pub struct Close {
+    /// The next best memories, best first.
+    pub hits: Vec<Hit>,
+    /// `hits` is in the encoders' order and holds what matches past the first
+    /// `FOLLOWED` too, wherever that order puts it.
+    pub mixed: bool,
+}
+
 /// Raw scoring components of one candidate, kept separate so the benchmark
 /// can re-score under different `Params` without searching again.
 #[derive(Clone, Debug)]
@@ -1382,6 +1392,18 @@ fn add_cues_column(conn: &Connection) -> Result<()> {
     add_column(conn, "cues", "ALTER TABLE memories ADD COLUMN cues TEXT")
 }
 
+/// The vectors of memories with their cues, for databases of hippo 0.16 and
+/// earlier.
+fn add_cue_vectors(conn: &Connection) -> Result<()> {
+    let sql = "SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = 'cue_vectors_delete'";
+    if !conn.prepare_cached(sql)?.exists([])? {
+        let tx = rusqlite::Transaction::new_unchecked(conn, rusqlite::TransactionBehavior::Immediate)?;
+        tx.execute_batch(sentence::CUE_SCHEMA)?;
+        tx.commit()?;
+    }
+    Ok(())
+}
+
 fn add_expiry_columns(conn: &Connection) -> Result<()> {
     add_column(conn, "expires_at", EXPIRY_SCHEMA)
 }
@@ -1497,6 +1519,7 @@ impl Engine {
         add_cues_column(&conn)?;
         add_column(&conn, "enc_model", sentence::SCHEMA)?;
         add_column(&conn, "enc2_model", sentence::FURTHER_SCHEMA)?;
+        add_cue_vectors(&conn)?;
         stale::migrate(&conn)?;
         Ok(Self {
             conn,
@@ -2075,11 +2098,11 @@ impl Engine {
         query: &str,
         k: usize,
         wide: bool,
-    ) -> Result<(Vec<Hit>, Vec<Hit>)> {
+    ) -> Result<(Vec<Hit>, Close)> {
         let clock = self.params.clock.unwrap_or_else(now);
         let spread = if wide { Spread::Best } else { Spread::Related };
         if self.params.time_aware && when::parse(query, clock).is_some_and(|(_, rest)| is_generic(&rest)) {
-            return Ok((self.recall_deep(nss, query, k, spread)?, vec![]));
+            return Ok((self.recall_deep(nss, query, k, spread)?, Close::default()));
         }
         let saved = self.params;
         self.params.rerank_n = saved.rerank_n.max((WIDE_RERANK * k).min(WIDE_RERANK_MAX));
@@ -2096,10 +2119,10 @@ impl Engine {
         query: &str,
         k: usize,
         spread: Spread,
-    ) -> Result<(Vec<Hit>, Vec<Hit>)> {
+    ) -> Result<(Vec<Hit>, Close)> {
         if !self.params.close {
             let (cands, hints) = self.search(nss, query)?;
-            return Ok((self.matches(nss, query, cands, &hints, k, spread)?, vec![]));
+            return Ok((self.matches(nss, query, cands, &hints, k, spread)?, Close::default()));
         }
         // The encoders read the question while the reranker reads the
         // candidates: neither waits for the other.
@@ -2141,7 +2164,7 @@ impl Engine {
             (true, false) => (CLOSE_PERSONAL, of_project.map_or(f32::INFINITY, |x| x - CLOSE_NEARLY)),
         };
         // Past the first few, the encoders order what matches better than the
-        // reranker does, so `mcp::reply` may take the rest of `hits` from there.
+        // reranker does, so `mcp::reply` takes the rest of `hits` from there.
         let mixed =
             by_meaning && hints.events.is_empty() && hints.window.is_none() && spread == Spread::Related;
         let kept = if mixed { FOLLOWED } else { usize::MAX };
@@ -2163,7 +2186,7 @@ impl Engine {
             };
             order.sort_by(|a, b| place(b).total_cmp(&place(a)));
         }
-        let close = order
+        let nearest = order
             .into_iter()
             .filter_map(fits)
             .filter(|h| {
@@ -2174,7 +2197,7 @@ impl Engine {
             })
             .take(k)
             .collect();
-        Ok((hits, close))
+        Ok((hits, Close { hits: nearest, mixed }))
     }
 
     /// A second step: "who reviews changes to the service Petra owns?" is
@@ -2243,7 +2266,8 @@ impl Engine {
                     Some((more, v)) => sentence::mean(own, v.cosine(d.mem.id, more)?),
                     None => own,
                 };
-                Some((score, d.mem.id))
+                let cued = if v.cued(d.mem.id) { sentence::CUED } else { 0.0 };
+                Some((score - cued, d.mem.id))
             }));
         }
         out.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.cmp(&a.1)));
@@ -2283,11 +2307,16 @@ impl Engine {
             v.read(&self.conn, place, ns, model.tag(), &todo)?;
             todo = lacking(&v);
         }
+        // Those of old memories with cues are made in the background; until
+        // then the vector of the text alone serves.
+        let has_cues = |d: &&Doc| d.alive && d.cues.is_some() && v.has(d.mem.id, d.rev) && !v.cued(d.mem.id);
+        let plain: Vec<_> = idx.docs.iter().filter(has_cues).map(|d| (d.mem.id, d.rev)).collect();
+        let plain = v.late(&self.conn, place, ns, model.tag(), &plain)?;
         self.vectors.insert((place, ns.to_string()), v);
         // One or two that could not be stored (just edited elsewhere) are not
         // worth another order; they have their turn next time.
         let ready = todo.len() <= ENCODE_NOW;
-        if let (false, Some(tx)) = (ready, &self.encode) {
+        if let (true, Some(tx)) = (!ready || plain > 0, &self.encode) {
             let _ = tx.send(());
         }
         Ok(ready)
@@ -2295,10 +2324,11 @@ impl Engine {
 
     /// Make and store the vectors of `model` of memories `ids`.
     fn encode(&self, place: Place, model: &dyn Encode, ids: &[i64]) -> Result<()> {
-        let mut s = self.conn.prepare_cached("SELECT id, text, key, tags FROM memories WHERE id = ?1")?;
+        let mut s =
+            self.conn.prepare_cached("SELECT id, text, key, tags, cues FROM memories WHERE id = ?1")?;
         let mut rows: Vec<sentence::Bare> = Vec::new();
         for id in ids {
-            rows.extend(s.query_row([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).optional()?);
+            rows.extend(s.query_row([id], sentence::bare_of).optional()?);
         }
         sentence::store(&self.conn, place, model, &rows)
     }
@@ -2762,7 +2792,7 @@ impl Engine {
         let since = self.clock() - 3600;
         Ok(hits
             .into_iter()
-            .chain(close)
+            .chain(close.hits)
             .find(|h| {
                 let m = &h.memory;
                 m.id < id && m.created_at < since && !crate::stack::is_fact(m.key.as_deref())
@@ -3184,6 +3214,10 @@ impl Engine {
             }
         }
         tx.map_or(Ok(()), |tx| tx.commit())?;
+        // They change what the encoders read.
+        if let (false, Some(tx)) = (done.is_empty(), &self.encode) {
+            let _ = tx.send(());
+        }
         let (embedder, glossary) = (self.embedder.clone(), self.params.glossary);
         for (id, ns, rev, c) in done {
             // A playbook is in an index of its own.
@@ -5288,7 +5322,12 @@ mod tests {
         let id = {
             let mut e = Engine::open(&path, None).unwrap();
             let id = e.remember("d", "We deploy on Fridays", None, &[], None).unwrap().id;
-            e.conn.execute_batch("ALTER TABLE memories DROP COLUMN cues").unwrap();
+            e.conn
+                .execute_batch(
+                    "DROP TRIGGER cue_vectors_update; DROP TRIGGER cue_vectors_delete;
+                     DROP TABLE cue_vectors; ALTER TABLE memories DROP COLUMN cues",
+                )
+                .unwrap();
             id
         };
         let mut e = Engine::open(&path, None).unwrap();
