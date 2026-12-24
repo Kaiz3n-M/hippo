@@ -3533,6 +3533,11 @@ impl Engine {
         Ok(v)
     }
 
+    /// Whether recall must not return live memory `id` here (`hidden`).
+    pub fn hides(&self, id: i64) -> Result<bool> {
+        Ok(self.hidden()?.contains(&id))
+    }
+
     /// Live memories another project saved under a name this one uses or
     /// used (see `project::View`).
     fn apart(&self) -> Result<HashSet<i64>> {

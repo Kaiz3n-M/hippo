@@ -44,3 +44,15 @@ and is run once on a frozen build:
 7. **Requests completed**, by a judge not told the arm, which value was used left aside: `note` at most one of the 64 below `base`.
 
 All seven: ship, with the unknown frequency stated. Point 1 missed: drop. Another missed: hold. Nothing is relaxed afterwards.
+
+## Development
+
+`src/since.rs`. The session's state keeps the ids it was shown (hook output, and hippo's replies in the new part of Claude Code's transcript); at a prompt
+they are looked up. A rewording is told from a change by rules without a model (`changed`), fitted on 180 development pairs: 170 changes and 3 rewordings
+noted. Live, 8 development projects: new value used in 5 with `base`, 4 with `line`, 7 with `note` (three runs). No difference in replay, judge and timing as below.
+Test agents are confined as in eval/passing/live.py; `probe.py` asked one to get out in nine ways before the first run, and none worked.
+
+Fixed before the test, and not said in the rule: point 1 is scored by string (`score.py`); point 7 by Haiku 5.5, the majority of three answers (`tasks.py`); points 2 (apart
+from the rewordings) by `tests/since.rs`.
+
+Frozen build, SHA-256 `0a31d9271c26180e9039941cf132af6318ed9086fbe2ce302ec5c77c1d929e50`; base `cc5cab11005b733535ef8e63615b15b4e009fde88bfae5747329fac4301b90c9`. The test sets are written after this.
