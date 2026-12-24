@@ -1,0 +1,297 @@
+diff --git a/docs/how-it-works.md b/docs/how-it-works.md
+index 5633c17..794088f 100644
+--- a/docs/how-it-works.md
++++ b/docs/how-it-works.md
+@@ -1194,8 +1194,7 @@ three letters or more that the question does not hold itself and that at most
+ 
+ What comes past the first three matches is ordered by the encoders and these
+ names, also where the reranker had taken more memories as matching: in a store
+-of 1,000 it took eight or nine, which left little room. The reply keeps the
+-length it had. Whether anything matches, the first three, replies longer than
++of 1,000 it took eight or nine, which left little room. Whether anything matches, the first three, replies longer than
+ 500 tokens, timelines, `k` above 10, stores without the encoders' vectors and
+ the prompt hook are as before.
+ 
+@@ -1206,6 +1205,17 @@ sentence. On development questions that need two to five memories
+ of 120 instead of 97, and with 900 unrelated memories more for 93 instead of
+ 79. This is not a blind result.
+ 
++### Longer when unsure
++
++The encoders know when they do not know. In a store of 1,000, the nearest
++memory is nearly always the right one when it is well ahead of the fifth; when
++the first five are about equally close, one question in four to five missed the
++right memory. So a reply has 220 tokens in the first case and 500 in the
++second, in a straight line between, where it had about 300 for every question
++([eval/reach](../eval/reach/README.md)). Without the encoders' vectors, with a
++smaller `budget`, with `k` above 10 and where matches alone take over 500
++tokens, replies are as before.
++
+ ### A fuller reply by default
+ 
+ An agent calls `recall` on purpose, when it needs to know, and a reply of
+diff --git a/src/engine.rs b/src/engine.rs
+index 81338bb..d9c9ea5 100644
+--- a/src/engine.rs
++++ b/src/engine.rs
+@@ -167,6 +167,20 @@ pub struct Hit {
+     pub score: f32,
+ }
+ 
++/// What `Engine::recall_asked` adds to what matches.
++#[derive(Clone, Debug, Default)]
++pub struct Close {
++    /// The next best memories, best first.
++    pub hits: Vec<Hit>,
++    /// `hits` holds what matches past the first `FOLLOWED` too, in the
++    /// encoders' order, which is the better one there.
++    pub mixed: bool,
++    /// How far the nearest memory is ahead of the fifth, in the encoders'
++    /// cosine: far when they are sure, next to nothing when they are not.
++    /// None without encoders.
++    pub lead: Option<f32>,
++}
++
+ /// Raw scoring components of one candidate, kept separate so the benchmark
+ /// can re-score under different `Params` without searching again.
+ #[derive(Clone, Debug)]
+@@ -314,6 +328,9 @@ const NAME_RARE: u32 = 15;
+ /// together, and loses single ones (eval/several).
+ const FOLLOW_BONUS: f32 = 0.025;
+ 
++/// The memory over which `Close::lead` is measured: the fifth nearest.
++const LEAD_OVER: usize = 4;
++
+ /// `recall_asked` makes the vectors of up to this many memories that have
+ /// none (saved by a hook, say) itself, in a few milliseconds; more are left
+ /// to the background, and today's order serves until they are there.
+@@ -2064,11 +2081,11 @@ impl Engine {
+         query: &str,
+         k: usize,
+         wide: bool,
+-    ) -> Result<(Vec<Hit>, Vec<Hit>)> {
++    ) -> Result<(Vec<Hit>, Close)> {
+         let clock = self.params.clock.unwrap_or_else(now);
+         let spread = if wide { Spread::Best } else { Spread::Related };
+         if self.params.time_aware && when::parse(query, clock).is_some_and(|(_, rest)| is_generic(&rest)) {
+-            return Ok((self.recall_deep(nss, query, k, spread)?, vec![]));
++            return Ok((self.recall_deep(nss, query, k, spread)?, Close::default()));
+         }
+         let saved = self.params;
+         self.params.rerank_n = saved.rerank_n.max((WIDE_RERANK * k).min(WIDE_RERANK_MAX));
+@@ -2085,10 +2102,10 @@ impl Engine {
+         query: &str,
+         k: usize,
+         spread: Spread,
+-    ) -> Result<(Vec<Hit>, Vec<Hit>)> {
++    ) -> Result<(Vec<Hit>, Close)> {
+         if !self.params.close {
+             let (cands, hints) = self.search(nss, query)?;
+-            return Ok((self.matches(nss, query, cands, &hints, k, spread)?, vec![]));
++            return Ok((self.matches(nss, query, cands, &hints, k, spread)?, Close::default()));
+         }
+         // The encoders read the question while the reranker reads the
+         // candidates: neither waits for the other.
+@@ -2119,6 +2136,10 @@ impl Engine {
+                 (self.by_rank_of_all(nss, query, cands, &hints)?, false)
+             }
+         };
++        let lead = by_meaning.then(|| match (order.first(), order.get(LEAD_OVER)) {
++            (Some(a), Some(b)) => a.0 - b.0,
++            _ => f32::INFINITY,
++        });
+         // Beside a question about a project's code, what is personal stays out
+         // unless the question is about the user, and then only the nearest.
+         let personal = |id: i64| self.is_personal(id);
+@@ -2130,7 +2151,7 @@ impl Engine {
+             (true, false) => (CLOSE_PERSONAL, of_project.map_or(f32::INFINITY, |x| x - CLOSE_NEARLY)),
+         };
+         // Past the first few, the encoders order what matches better than the
+-        // reranker does, so `mcp::reply` may take the rest of `hits` from there.
++        // reranker does, so `mcp::reply` takes the rest of `hits` from there.
+         let mixed =
+             by_meaning && hints.events.is_empty() && hints.window.is_none() && spread == Spread::Related;
+         let kept = if mixed { FOLLOWED } else { usize::MAX };
+@@ -2163,7 +2184,7 @@ impl Engine {
+             })
+             .take(k)
+             .collect();
+-        Ok((hits, close))
++        Ok((hits, Close { hits: close, mixed, lead }))
+     }
+ 
+     /// A second step: "who reviews changes to the service Petra owns?" is
+@@ -2751,7 +2772,7 @@ impl Engine {
+         let since = self.clock() - 3600;
+         Ok(hits
+             .into_iter()
+-            .chain(close)
++            .chain(close.hits)
+             .find(|h| {
+                 let m = &h.memory;
+                 m.id < id && m.created_at < since && !crate::stack::is_fact(m.key.as_deref())
+diff --git a/src/mcp.rs b/src/mcp.rs
+index 9ac23c9..0fe5d5e 100644
+--- a/src/mcp.rs
++++ b/src/mcp.rs
+@@ -377,6 +377,25 @@ pub const CLOSE_WITH: usize = 250;
+ pub const CLOSE_BESIDE: usize = 60;
+ /// No reply is longer than this, in tokens, for what is only close in it.
+ pub const CLOSE_CAP: usize = 500;
++/// What takes the place of these three once the encoders have ordered what is
++/// close: a reply's length in tokens, from the first when the nearest memory is
++/// well ahead of the others (`Close::lead`; it is nearly always the right one)
++/// to the second when the encoders cannot tell them apart. Two thirds of the
++/// right memories that a reply of one length missed in a store of 1,000 were
++/// behind a small lead (eval/reach).
++pub const SURE_ROOM: usize = 220;
++pub const UNSURE_ROOM: usize = 500;
++/// The leads between which the length goes from the one to the other, in the
++/// encoders' cosine (0.7 and 1.8 times its spread over a large store).
++const UNSURE_LEAD: f32 = 0.0153;
++const SURE_LEAD: f32 = 0.0392;
++
++/// How long a reply may be, in tokens, by how sure the encoders are.
++fn room_by(lead: f32) -> usize {
++    let sure = ((lead - UNSURE_LEAD) / (SURE_LEAD - UNSURE_LEAD)).clamp(0.0, 1.0);
++    UNSURE_ROOM - ((UNSURE_ROOM - SURE_ROOM) as f32 * sure) as usize
++}
++
+ /// Kept free below the cap for `personal_note`.
+ const PERSONAL_NOTE: usize = 30;
+ 
+@@ -425,31 +444,32 @@ pub fn reply(
+     if !none && (hits.is_empty() || k.is_some()) {
+         return Ok(facts);
+     }
+-    let used = approx_tokens(&facts);
++    // Longer when the encoders are not sure, shorter when they are.
++    let long = close.lead.filter(|_| k.is_none()).map(|l| room.min(room_by(l)));
+     // What the encoders order holds the matches past the first few too, unless
+-    // they keep their own order (a timeline, no encoder, a wider search).
+-    let again = |h: &Hit| close.iter().any(|c| c.memory.id == h.memory.id);
+-    let mix = used <= CLOSE_CAP && hits.len() > FOLLOWED && hits[FOLLOWED..].iter().any(again);
++    // they keep their own order (a timeline, no encoder, a wider search): these
++    // give way to what is closer or shares a name with the first
++    // (`Engine::sharing_a_name`).
++    let used = approx_tokens(&facts);
++    let (hits, facts) = if close.mixed && used <= CLOSE_CAP && hits.len() > FOLLOWED {
++        let first = hits[..FOLLOWED].to_vec();
++        let facts =
++            with_playbooks(e, nss, query, render_hits(&first, room, &notes_of(e, &first, &[])), budget)?;
++        (first, facts)
++    } else {
++        (hits, facts)
++    };
++    let used = approx_tokens(&facts);
+     let most = match k {
+         Some(_) => room.min(CLOSE_CAP - PERSONAL_NOTE),
+-        None if none => room.min(CLOSE_BUDGET),
++        None if none => long.unwrap_or(CLOSE_BUDGET).min(room.min(CLOSE_CAP - PERSONAL_NOTE)),
+         None => {
+             let left = (room.min(CLOSE_CAP) - PERSONAL_NOTE.min(room)).saturating_sub(used);
+-            CLOSE_WITH.saturating_sub(used).max(CLOSE_BESIDE).min(left)
++            long.unwrap_or(CLOSE_WITH).saturating_sub(used).max(CLOSE_BESIDE).min(left)
+         }
+     };
+-    // The same room, but the matches past the first few give way to what is
+-    // closer or shares a name with those (`Engine::sharing_a_name`).
+-    let (hits, facts, most) = if mix {
+-        let first = hits[..FOLLOWED].to_vec();
+-        let facts =
+-            with_playbooks(e, nss, query, render_hits(&first, room, &notes_of(e, &first, &[])), budget)?;
+-        let left = (used + most).saturating_sub(approx_tokens(&facts));
+-        (first, facts, left)
+-    } else {
+-        (hits, facts, most)
+-    };
+     let close: Vec<Hit> = close
++        .hits
+         .into_iter()
+         .filter(|c| hits.iter().all(|h| h.memory.id != c.memory.id))
+         .take(if none { most_shown } else { most_shown.saturating_sub(hits.len()) })
+diff --git a/src/sentence.rs b/src/sentence.rs
+index be42a4c..7d20f60 100644
+--- a/src/sentence.rs
++++ b/src/sentence.rs
+@@ -649,7 +649,7 @@ pub(crate) mod tests {
+         e.params.tau_lex = 99.0;
+         let (hits, close) = e.recall_asked(&["p"], q, 20, false).unwrap();
+         assert!(hits.is_empty());
+-        close.iter().map(|h| h.memory.id).collect()
++        close.hits.iter().map(|h| h.memory.id).collect()
+     }
+ 
+     #[test]
+@@ -922,10 +922,11 @@ pub(crate) mod tests {
+         fill(&db, Place::Own, own.as_ref()).unwrap();
+         e.set_encoder(own.clone(), None);
+         let after = mcp::reply(&mut e, &["p"], q, None, None).unwrap();
+-        // The best matches stay; the reply does not grow.
++        // The best matches stay; the reply is as long as one may be where the
++        // encoders cannot tell.
+         let first = |r: &str| r.lines().take(3).map(str::to_string).collect::<Vec<_>>();
+         assert_eq!(first(&before), first(&after));
+-        assert!(before.lines().count() > 4 && after.len() <= before.len() + 4 * mcp::CLOSE_BESIDE, "{after}");
++        assert!(before.lines().count() > 4 && after.len() <= 4 * mcp::UNSURE_ROOM, "{after}");
+         assert!(after.contains("Joao"), "{after}");
+         // No memory twice.
+         let mut ids: Vec<&str> = after.lines().filter_map(|l| l.split(' ').next()).collect();
+@@ -937,6 +938,48 @@ pub(crate) mod tests {
+         assert_eq!(mcp::reply(&mut e, &["p"], q, Some(2), None).unwrap().lines().count(), 2);
+     }
+ 
++    #[test]
++    fn a_reply_is_longer_when_the_encoders_cannot_tell() {
++        let d = dir("lead");
++        let db = d.0.join("t.db");
++        let mut e = Engine::open(&db, None).unwrap();
++        e.remember("p", "The kettle is for tea and nothing else at all", None, &[], None).unwrap();
++        for i in 0..40 {
++            let t = format!("Note number {i} is about shelf {i}, where box {i} stands, painted by hand {i}");
++            e.remember("p", &t, None, &[], None).unwrap();
++        }
++        e.params.tau_lex = 99.0;
++        let mut size = |word: &'static str| {
++            let own = Arc::new(Likes(word, Mutex::default()));
++            fill(&db, Place::Own, own.as_ref()).unwrap();
++            e.set_encoder(own, None);
++            mcp::reply(&mut e, &["p"], "what is it", None, None).unwrap().chars().count() / 4
++        };
++        let (sure, unsure) = (size("kettle"), size("nothing at all like this"));
++        assert!(sure <= mcp::SURE_ROOM && sure > mcp::SURE_ROOM - 40, "{sure}");
++        assert!(unsure > sure + 100 && unsure <= mcp::UNSURE_ROOM, "{unsure}");
++    }
++
++    #[test]
++    fn matches_the_encoders_find_far_off_make_room_too() {
++        let d = dir("slip");
++        let db = d.0.join("t.db");
++        let mut e = Engine::open(&db, None).unwrap();
++        for i in 0..30 {
++            e.remember("p", &format!("The kettle {i} whistles"), None, &[], None).unwrap();
++        }
++        for i in 0..8 {
++            e.remember("p", &format!("Petra owns service {i}, as said"), None, &[], None).unwrap();
++        }
++        let own = Arc::new(Likes("kettle", Mutex::default()));
++        fill(&db, Place::Own, own.as_ref()).unwrap();
++        e.set_encoder(own, None);
++        // None of the matches is among the encoders' nearest.
++        let r = mcp::reply(&mut e, &["p"], "which service does Petra own", None, None).unwrap();
++        assert_eq!(r.lines().filter(|l| l.contains("Petra")).count(), crate::engine::FOLLOWED, "{r}");
++        assert!(r.contains("kettle"), "{r}");
++    }
++
+     /// One that never works.
+     struct Broken;
+     impl Encode for Broken {
+@@ -1047,7 +1090,7 @@ pub(crate) mod tests {
+                 e.set_encoder(Fake::new("fake"), None);
+             }
+             let (_, close) = e.recall_asked(&["shop", mcp::GLOBAL], q, 20, false).unwrap();
+-            close.iter().any(|h| h.memory.id == ham.id)
++            close.hits.iter().any(|h| h.memory.id == ham.id)
+         };
+         let q = "what is there with ham for the Christmas dinner";
+         // Only the encoder's word counts for that; a question that speaks of

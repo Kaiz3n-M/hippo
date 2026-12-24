@@ -1714,6 +1714,12 @@ now searches project and global memory together, as the agent does) have
 changed since.
 
 Measured in December 2026, on 0.16's code:
+- **A reply's length by how sure the encoders are**, 220 tokens when the
+  nearest memory is well ahead of the fifth and 500 when they are level, in
+  place of about 300 for every question. On new worlds with 1,000 unrelated
+  memories the right memory was in 441 of 457 replies instead of 435 (+1.3
+  points, p = 0.07; the rule asked for +2 and p < 0.05), in a tenth fewer
+  tokens ([eval/reach](../eval/reach/README.md)).
 - **Keeping the user's wordings with the memory they turned out to be about**,
   over eight simulated weeks: the right memory in 96.7% of replies instead of
   94.8%, no better than just counting uses (96.8%), and no more right answers
