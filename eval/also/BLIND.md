@@ -25,3 +25,7 @@ If it fails there is no second try of the same change on another set.
 or 10 (large) on both sides; otherwise "no difference shown". The rule does not depend on it. Personal questions are reported as numbers only.
 
 **Not shown by this:** agents other than Claude, or in a long session; other languages; long memories; stores much larger than 1,080.
+
+The files, hashed before they were opened: `setH.json` `742ace3ad8ed45c5b2001204f8af94cb32fdcee274a5b6fa080bf0f876b9a615`, `fillH.jsonl`
+`bf1b2b8266cf1d7608359300594e672418d09520b1a521fc5a9ef6cded308669`. Their author reports that whether a question is ambiguous or unanswerable rests on reading, that some wrong-store questions are plainly
+from another field, that a few reworded ones are oblique, and that the unrelated memories are more anecdotal than the set's.
