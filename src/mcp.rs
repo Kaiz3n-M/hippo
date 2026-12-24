@@ -41,8 +41,10 @@ pub struct RememberArgs {
     pub text: String,
     /// Optional slot such as "user.city". A new memory with the same key replaces the old one.
     pub key: Option<String>,
-    /// Optional id of a memory this one corrects or replaces, e.g. one shown
-    /// as "may be outdated": the old one is no longer recalled.
+    /// Optional id of a memory this one corrects, e.g. one shown as "may be
+    /// outdated": the old one is no longer recalled.
+    #[serde(default, deserialize_with = "id")]
+    #[schemars(with = "Option<i64>", !default)]
     pub replaces: Option<i64>,
     pub tags: Option<Vec<String>>,
     /// "project" (default): about the current project. "global": about the user
@@ -86,6 +88,8 @@ pub struct RecallArgs {
 #[derive(Deserialize, schemars::JsonSchema)]
 pub struct ForgetArgs {
     /// Id of the memory to delete.
+    #[serde(default, deserialize_with = "id")]
+    #[schemars(with = "Option<i64>", !default)]
     pub id: Option<i64>,
     /// Or: delete the memory stored under this key, with its history.
     pub key: Option<String>,
@@ -99,6 +103,24 @@ pub struct ListArgs {
     /// Only memories whose key starts with this.
     pub key_prefix: Option<String>,
     pub namespace: Option<String>,
+}
+
+/// An id as models write it: 12, "12" or "#12".
+fn id<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<i64>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Id {
+        Number(i64),
+        Text(String),
+    }
+    Ok(match Option::<Id>::deserialize(d)? {
+        Some(Id::Number(n)) => Some(n),
+        Some(Id::Text(t)) => match t.trim().trim_start_matches('#') {
+            "" => None,
+            t => Some(t.parse().map_err(|_| serde::de::Error::custom(format!("{t:?} is not a memory id")))?),
+        },
+        None => None,
+    })
 }
 
 fn ok(s: String) -> Result<CallToolResult, McpError> {
@@ -357,6 +379,20 @@ pub const CLOSE_BESIDE: usize = 60;
 pub const CLOSE_CAP: usize = 500;
 /// Kept free below the cap for `personal_note`.
 const PERSONAL_NOTE: usize = 30;
+
+/// A memory just retired, with its words: an agent that gave the wrong id
+/// sees it, and can save it again.
+fn retired(e: &Engine, id: i64) -> String {
+    match e.stored_text(id) {
+        Some(t) => {
+            let t = secrets::redact(&brief_text(&t)).0;
+            let cut: String = t.chars().take(120).collect();
+            let more = if cut.len() < t.len() { "…" } else { "" };
+            format!("#{id} \"{cut}{more}\"")
+        }
+        None => format!("#{id}"),
+    }
+}
 
 /// The whole reply of the `recall` tool, without a model: the memories that
 /// match, as `answer` picks them, then those that are only close, without a
@@ -783,8 +819,8 @@ impl Hippo {
         gotcha found after effort, an environment fact. Not task progress, secrets, or what the repo's docs \
         say. One self-contained sentence, third person, with the why (\"User prefers pnpm: faster \
         installs\"). scope \"global\" for facts about the user; key for facts that change \
-        (e.g. staging.db.port); expires for temporary ones (\"for now…\"); replaces=<id> when it \
-        corrects a stored memory (one marked may be outdated, say). A multi-step procedure that worked \
+        (e.g. staging.db.port); expires for temporary ones (\"for now…\"); replaces=<id> when a stored \
+        memory is wrong or out of date, also when nobody said what holds instead (\"We no longer use X\"). A multi-step procedure that worked \
         and will be repeated (release, deploy, migration) goes in as a playbook: text \"Playbook: <name>\\n\
         When: <when to use it, in the words someone would ask>\\n1. <step with the exact `command`>\\n2. …\\n\
         Check: <how to tell it worked>\". Every step as the user gave it, in their order; add \
@@ -821,16 +857,36 @@ const WORDS_ONLY: &str = "(hippo's search models are not downloaded yet, so this
 
 /// What the tools do.
 impl Hippo {
-    fn remember_now(&self, a: RememberArgs) -> Result<CallToolResult, McpError> {
+    fn remember_now(&self, mut a: RememberArgs) -> Result<CallToolResult, McpError> {
         if let Some(why) = too_long(&a.text) {
             return Err(McpError::invalid_params(why, None));
         }
         let mut e = lock(&self.engine);
-        let ns = match (a.namespace, a.scope.as_deref()) {
+        let named = a.namespace.as_deref().is_some_and(|n| !n.trim().is_empty());
+        let mut ns = match (a.namespace, a.scope.as_deref()) {
             (Some(n), _) if !n.trim().is_empty() => self.ns(&e, Some(n)),
             (_, Some("global")) => GLOBAL.to_string(),
             _ => self.namespace.clone(),
         };
+        // One saved under a name this project had before is this project's.
+        if let Some(r) = a.replaces.filter(|_| !named) {
+            e.adopt(&self.namespace, &[r]).map_err(err)?;
+        }
+        // `recall` shows the project's memories and the user's side by side,
+        // and an agent that corrects one rarely says which it was. What
+        // corrects a fact about the user is one too: kept with the project,
+        // it would take the fact away from every other project.
+        let of = a.replaces.filter(|_| !named).and_then(|r| e.note_in(&e.scope(&self.namespace), r));
+        let mut elsewhere = None;
+        let mut moved = "";
+        if let Some(of) = of.filter(|of| *of != ns) {
+            if of == GLOBAL {
+                ns = of;
+                moved = ", with the user's memories";
+            } else {
+                elsewhere = a.replaces.take().map(|r| (of, r));
+            }
+        }
         self.team_sync(&mut e, &ns);
         let session = a.expires.as_deref().is_some_and(|x| x.trim().eq_ignore_ascii_case("session"));
         let id = self.session_id(&e, session);
@@ -875,7 +931,11 @@ impl Hippo {
                          replaces=<this id>)"
                     .into();
             }
-            let o = e.remember_until(&ns, &a.text, key, &tags, a.replaces, &expiry).map_err(bad)?;
+            let o = match &elsewhere {
+                None => e.remember_until(&ns, &a.text, key, &tags, a.replaces, &expiry),
+                Some((of, r)) => e.remember_over(&ns, &a.text, key, &tags, (of, *r), &expiry),
+            };
+            let o = o.map_err(bad)?;
             notes.push_str(&crate::newer::on_saved(&e, &ns, &a.text));
             o
         };
@@ -887,7 +947,11 @@ impl Hippo {
             ));
         }
         // Before sharing: the team's file carries them too.
-        e.set_cues(&[(o.id, o.cues(a.cues.unwrap_or_default()))]).map_err(err)?;
+        let cues = o.cues(a.cues.unwrap_or_default());
+        let may_replace = notes.is_empty()
+            && !playbook::is(key, &a.text)
+            && (key.is_some() || crate::change::change(&a.text).is_some());
+        e.set_cues(&[(o.id, cues.clone())]).map_err(err)?;
 
         if !o.redacted.is_empty() {
             notes.push_str(&format!(
@@ -913,13 +977,25 @@ impl Hippo {
         };
         self.team_sync(&mut e, &ns);
         if let Some(d) = o.duplicate_of {
-            let replaced: String = o.superseded.iter().map(|i| format!(", replaced #{i}")).collect();
+            let replaced: String =
+                o.superseded.iter().map(|&i| format!(", replaced {}", retired(&e, i))).collect();
             return ok(format!("already known as #{d}{replaced}{shared}{notes}"));
         }
-        let mut s = format!("saved #{}{shared}{notes}", o.id);
+        let mut s = format!("saved #{}{moved}{shared}{notes}", o.id);
         if !o.superseded.is_empty() {
-            let ids: Vec<String> = o.superseded.iter().map(|i| format!("#{i}")).collect();
+            let ids: Vec<String> = o.superseded.iter().map(|&i| retired(&e, i)).collect();
             s.push_str(&format!(", replaced {}", ids.join(" ")));
+        }
+        let mut o = o;
+        if o.similar.is_empty() && o.superseded.is_empty() && shown_expiry.is_never() && may_replace {
+            let nss =
+                if ns == GLOBAL { vec![GLOBAL.to_string()] } else { vec![ns.clone(), GLOBAL.to_string()] };
+            let nss: Vec<&str> = nss.iter().map(String::as_str).collect();
+            // The memory is saved either way.
+            match e.nearest_before(&nss, &a.text, cues, o.id) {
+                Ok(near) => o.similar.extend(near),
+                Err(x) => eprintln!("hippo: what #{} may replace: {x:#}", o.id),
+            }
         }
         let ids: Vec<i64> = o.similar.iter().map(|(id, _, _)| *id).collect();
         let stale = stale::notes(e.conn(), &ids, e.code.as_ref());
@@ -938,8 +1014,7 @@ impl Hippo {
             ));
         } else if !o.similar.is_empty() {
             s.push_str(
-                "\n(if this updates one of those, call remember again with the same text and replaces=<id>, \
-                 or forget it)",
+                "\n(if this makes one of those out of date, call remember again the same way with replaces=<id>)",
             );
         }
         ok(s)
@@ -1043,6 +1118,7 @@ impl ServerHandler for Hippo {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     fn hit(id: i64, text: &str) -> Hit {
         Hit {
@@ -1152,6 +1228,49 @@ mod tests {
         assert!(serde_json::to_string(&r).unwrap().contains("Tuesdays"));
         h.remember(args(serde_json::json!({"text": "The shop opens at nine"}))).await.unwrap();
         assert_eq!(lock(&h.engine).list("shop", 9, None).unwrap().len(), 2);
+    }
+
+    async fn saves(h: &Hippo, args: serde_json::Value) -> String {
+        let a: RememberArgs = serde_json::from_value(args).unwrap();
+        let r = h.remember(Parameters(a)).await.unwrap();
+        serde_json::to_value(&r).unwrap()["content"][0]["text"].as_str().unwrap().to_string()
+    }
+
+    /// `recall` shows both together, and agents rarely say which one it was.
+    #[tokio::test]
+    async fn a_correction_replaces_the_users_memory_from_a_project() {
+        let mut e = Engine::in_memory(None).unwrap();
+        let a = e.remember(GLOBAL, "User flies to Lisbon in March", None, &[], None).unwrap().id;
+        let b = e.remember("shop", "The shop closes at six", None, &[], None).unwrap().id;
+        let c = e.remember("other", "The other one closes at six", None, &[], None).unwrap().id;
+        let h = Hippo::new(e, "shop".into());
+        // The user's stays the user's, whatever scope the agent gave.
+        let args = json!({"text": "User flies to Porto in March", "replaces": a, "scope": "project"});
+        let r = saves(&h, args).await;
+        assert!(
+            r.contains(", with the user's memories") && r.contains("replaced #1 \"User flies to Lisbon"),
+            "{r}"
+        );
+        // A project's may turn out to be the user's; ids as models write them.
+        let args =
+            json!({"text": "User's shops all close at five", "replaces": format!("#{b}"), "scope": "global"});
+        let r = saves(&h, args).await;
+        assert!(r.contains("replaced #2"), "{r}");
+        {
+            let mut e = lock(&h.engine);
+            assert_eq!(e.list(GLOBAL, 9, None).unwrap().len(), 2);
+            assert!(e.list("shop", 9, None).unwrap().is_empty());
+            // Kept as history, as any replaced memory.
+            assert_eq!(e.stored_text(a).as_deref(), Some("User flies to Lisbon in March"));
+        }
+        // Another project's is not shown here, so it is not replaced from here.
+        let args = serde_json::from_value(json!({"text": "All close at five", "replaces": c})).unwrap();
+        assert!(h.remember(Parameters(args)).await.is_err());
+        // Nor does a temporary one take the place of a permanent one.
+        let id = lock(&h.engine).remember("shop", "Tests run in CI", None, &[], None).unwrap().id;
+        let args = json!({"text": "Tests are off", "replaces": id, "scope": "global", "expires": "7d"});
+        assert!(h.remember(Parameters(serde_json::from_value(args).unwrap())).await.is_err());
+        assert_eq!(lock(&h.engine).list("shop", 9, None).unwrap().len(), 1);
     }
 
     /// The words as they were read by a model (see eval/whose): with them it

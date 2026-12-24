@@ -2600,6 +2600,65 @@ impl Engine {
         Ok(o)
     }
 
+    /// Which of `nss` holds live note `id` (not a playbook).
+    pub fn note_in(&self, nss: &[String], id: i64) -> Option<String> {
+        let q = "SELECT namespace, key, text FROM memories WHERE id = ?1 AND superseded_by IS NULL";
+        let row = |r: &rusqlite::Row| Ok((r.get(0)?, r.get(1)?, r.get(2)?));
+        let (ns, key, text): (String, Option<String>, String) = self.conn.query_row(q, [id], row).ok()?;
+        (nss.contains(&ns) && !playbook::is(key.as_deref(), &text)).then_some(ns)
+    }
+
+    /// The text of memory `id`, live or not.
+    pub fn stored_text(&self, id: i64) -> Option<String> {
+        self.conn.query_row("SELECT text FROM memories WHERE id = ?1", [id], |r| r.get(0)).ok()
+    }
+
+    /// `remember_until`, in place of a note of another namespace.
+    pub fn remember_over(
+        &mut self,
+        ns: &str,
+        text: &str,
+        key: Option<&str>,
+        tags: &[String],
+        (of, old): (&str, i64),
+        expiry: &Expiry,
+    ) -> Result<RememberOutcome> {
+        if !expiry.is_never() && self.expiry_of(old)?.is_never() {
+            bail!("memory #{old} is permanent; an expiring memory cannot replace it");
+        }
+        let mut o = self.remember_until(ns, text, key, tags, None, expiry)?;
+        if self.supersede(of, old, o.id)? {
+            o.superseded.push(old);
+        }
+        o.similar.retain(|s| s.0 != old);
+        Ok(o)
+    }
+
+    /// The older note nearest to what memory `id` says and to its cues, the
+    /// questions it answers: it may say what `id` makes out of date. Not one
+    /// saved within the hour, whose id the agent has just been given.
+    pub fn nearest_before(
+        &mut self,
+        nss: &[&str],
+        text: &str,
+        cues: Vec<String>,
+        id: i64,
+    ) -> Result<Option<(i64, String, f32)>> {
+        let was = std::mem::replace(&mut self.also, cues);
+        let found = self.recall_asked(nss, text, 10, false);
+        self.also = was;
+        let (hits, close) = found?;
+        let since = self.clock() - 3600;
+        Ok(hits
+            .into_iter()
+            .chain(close)
+            .find(|h| {
+                let m = &h.memory;
+                m.id < id && m.created_at < since && !crate::stack::is_fact(m.key.as_deref())
+            })
+            .map(|h| (h.memory.id, h.memory.text, h.score)))
+    }
+
     /// `f` in one write transaction (the one that is open, if any), so that
     /// no other process writes between what it reads and what it saves; on
     /// an error, nothing it wrote stays. `names`: the indexes it needs.

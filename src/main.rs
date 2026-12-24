@@ -3,6 +3,7 @@ mod bench;
 mod brief;
 mod capture;
 mod change;
+mod correct;
 mod cues;
 mod embed;
 mod engine;
