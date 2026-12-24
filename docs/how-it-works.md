@@ -1181,6 +1181,31 @@ turn indexed, test half), `recall(k: 10)` holds every evidence turn for 87%
 of answerable questions instead of 83%, in about 1,560 tokens instead of
 2,920 (see [benchmarks.md](benchmarks.md#a-fuller-reply-by-default)).
 
+### Following a name
+
+"Who should review the change to the service Petra owns?" is answered by a
+memory about that service, which shares no word with the question: only the
+memory about Petra names it. So within one `recall`, without a model and
+without a further search, the names in the reply's first three memories are
+followed. A memory that shares one of them moves up by 0.025, about the spread
+of the encoders' cosines over a large store. A name is a capitalised word of
+three letters or more that the question does not hold itself and that at most
+15 memories of the project have; a name in more of them says little.
+
+What comes past the first three matches is ordered by the encoders and these
+names, also where the reranker had taken more memories as matching: in a store
+of 1,000 it took eight or nine, which left little room. The reply keeps the
+length it had. Whether anything matches, the first three, replies longer than
+500 tokens, timelines, `k` above 10, stores without the encoders' vectors and
+the prompt hook are as before.
+
+The tool's description also tells the agent to call again with a name or a
+part that is missing: Haiku 5.5, offered further calls, made none without that
+sentence. On development questions that need two to five memories
+([eval/several](../eval/several/README.md)) one reply holds all of them for 108
+of 120 instead of 97, and with 900 unrelated memories more for 93 instead of
+79. This is not a blind result.
+
 ### A fuller reply by default
 
 An agent calls `recall` on purpose, when it needs to know, and a reply of

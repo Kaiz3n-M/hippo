@@ -1,0 +1,2437 @@
+{
+ "name": "development set: several memories",
+ "memories": [
+  {
+   "id": "tm1",
+   "text": "Priyanka Oduya looks after the checkout service and is the person to ask before anyone touches payment retries.",
+   "namespace": "tidepool",
+   "key": "checkout/owner"
+  },
+  {
+   "id": "tm2",
+   "text": "Told on 14 January 2026 that card payments go through Vellumpay, at 1.9% per transaction plus a small fixed fee.",
+   "namespace": "tidepool",
+   "key": "billing/provider"
+  },
+  {
+   "id": "tm3",
+   "text": "The checkout service runs on the small Hetzner box nicknamed Marmot, alongside the email sender.",
+   "namespace": "tidepool"
+  },
+  {
+   "id": "tm4",
+   "text": "Marmot costs 38 euros a month as of 20 January 2026 and is paid from Tobiah's company card.",
+   "namespace": "tidepool",
+   "key": "infra/marmot"
+  },
+  {
+   "id": "tm5",
+   "text": "Tobiah Wrenfield founded the shop and signs off any new recurring spend above 100 euros.",
+   "namespace": "tidepool"
+  },
+  {
+   "id": "tm6",
+   "text": "Stock counts live in a service called Shelfkeeper, which Dmitri Halloran wrote and still maintains mostly alone.",
+   "namespace": "tidepool",
+   "key": "inventory/service"
+  },
+  {
+   "id": "tm7",
+   "text": "Shelfkeeper depends on a nightly CSV export from the warehouse scanners; if the file is late, listings show stale quantities.",
+   "namespace": "tidepool"
+  },
+  {
+   "id": "tm8",
+   "text": "Warehouse scanners are three aging Zebra handhelds. Ines Barquero, the warehouse lead, keeps a spare battery for them in her desk.",
+   "namespace": "tidepool",
+   "key": "warehouse/scanners"
+  },
+  {
+   "id": "tm9",
+   "text": "On 3 February 2026 Ines said incoming cameras get graded within four working days of arrival.",
+   "namespace": "tidepool"
+  },
+  {
+   "id": "tm10",
+   "text": "Grading uses a five-step scale from Mint to Parts; the photo checklist for it was written by Sunniva Kettering.",
+   "namespace": "tidepool",
+   "key": "warehouse/grading"
+  },
+  {
+   "id": "tm11",
+   "text": "Sunniva handles customer support and reviews every product description before a listing goes live.",
+   "namespace": "tidepool"
+  },
+  {
+   "id": "tm12",
+   "text": "Lens fungus checks are outsourced to Orlo Optics, a two-person workshop that invoices monthly.",
+   "namespace": "tidepool",
+   "key": "suppliers/orlo"
+  },
+  {
+   "id": "tm13",
+   "text": "Most used film bodies come from a Rotterdam reseller called Kade Imports, usually one pallet every three weeks.",
+   "namespace": "tidepool",
+   "key": "suppliers/kade"
+  },
+  {
+   "id": "tm14",
+   "text": "Dmitri recommended moving the image resizing job off the web server onto a queue worker; agreed to try it in spring.",
+   "namespace": "tidepool"
+  },
+  {
+   "id": "tm15",
+   "text": "11 March 2026: return window for customers is 14 days, stated on the policy page that Sunniva edits.",
+   "namespace": "tidepool",
+   "key": "policy/returns"
+  },
+  {
+   "id": "tm16",
+   "text": "Deploys happen Tuesdays and Thursdays after lunch, as of March 2026. Nobody ships on Fridays.",
+   "namespace": "tidepool",
+   "key": "deploys/schedule"
+  },
+  {
+   "id": "tm17",
+   "text": "Rafferty Nkemelu joined in April 2026 as the second developer and is taking over the listing sync.",
+   "namespace": "tidepool"
+  },
+  {
+   "id": "tm18",
+   "text": "The listing sync pushes our catalogue to two marketplaces and breaks whenever a camera title exceeds 80 characters.",
+   "namespace": "tidepool",
+   "key": "listings/sync"
+  },
+  {
+   "id": "tm19",
+   "text": "Image resizing now runs on its own worker, finished 6 May 2026. It reads jobs from a Redis queue.",
+   "namespace": "tidepool",
+   "key": "images/worker"
+  },
+  {
+   "id": "tm20",
+   "text": "The Redis instance is hosted with Upstash on the free tier; Rafferty set it up under the shared ops login.",
+   "namespace": "tidepool"
+  },
+  {
+   "id": "tm21",
+   "text": "Since 19 May 2026 Kade pallets arrive fortnightly, so grading has been backing up on Mondays.",
+   "namespace": "tidepool"
+  },
+  {
+   "id": "tm22",
+   "text": "Ines mentioned in late May that graders now need about a week before a new arrival is ready to photograph.",
+   "namespace": "tidepool"
+  },
+  {
+   "id": "tm23",
+   "text": "Courier labels are generated through Parcelmint; Yusra Vantongeren in operations holds the account and its API token.",
+   "namespace": "tidepool",
+   "key": "shipping/labels"
+  },
+  {
+   "id": "tm24",
+   "text": "Yusra also reviews the monthly supplier invoices and flags anything that doesn't match the delivery notes.",
+   "namespace": "tidepool"
+  },
+  {
+   "id": "tm25",
+   "text": "2 June 2026: Parcelmint caps us at 60 label requests per minute, which the Monday batch nearly hits.",
+   "namespace": "tidepool",
+   "key": "shipping/rate-limit"
+  },
+  {
+   "id": "tm26",
+   "text": "The email sender uses Postmark templates; Priyanka asked that subject lines never include the order total.",
+   "namespace": "tidepool"
+  },
+  {
+   "id": "tm27",
+   "text": "Marmot's monthly bill went up to 46 euros after adding backup storage, noted 17 June 2026.",
+   "namespace": "tidepool"
+  },
+  {
+   "id": "tm28",
+   "text": "Dmitri is off for most of August; Rafferty will cover Shelfkeeper and has asked for a written runbook first.",
+   "namespace": "tidepool"
+  },
+  {
+   "id": "tm29",
+   "text": "Runbook for stock mismatches drafted 24 July 2026: rerun the scanner import, then compare against the shelf tags.",
+   "namespace": "tidepool",
+   "key": "inventory/runbook"
+  },
+  {
+   "id": "tm30",
+   "text": "Customers get 30 days to send a camera back starting 1 July 2026, mainly to match the marketplaces.",
+   "namespace": "tidepool"
+  },
+  {
+   "id": "tm31",
+   "text": "Orlo Optics raised their per-lens inspection to 12 euros on 8 July 2026; it had been 9 in spring.",
+   "namespace": "tidepool"
+  },
+  {
+   "id": "tm32",
+   "text": "Shutter testing is done in-house by Kwabena Ashdown, who built the little rig from an Arduino and a photodiode.",
+   "namespace": "tidepool",
+   "key": "warehouse/shutter-rig"
+  },
+  {
+   "id": "tm33",
+   "text": "Kwabena's rig writes results to a spreadsheet that Sunniva copies by hand into each listing.",
+   "namespace": "tidepool"
+  },
+  {
+   "id": "tm34",
+   "text": "Battery chargers and straps are bought from Pellworm Accessories, who need ten working days' notice for large orders.",
+   "namespace": "tidepool",
+   "key": "suppliers/pellworm"
+  },
+  {
+   "id": "tm35",
+   "text": "Rafferty prefers pnpm and small pull requests; he asked me not to reformat files he hasn't touched.",
+   "namespace": "tidepool"
+  },
+  {
+   "id": "tm36",
+   "text": "3 September 2026: releases now go out any weekday morning, provided Priyanka or Rafferty has approved the pull request.",
+   "namespace": "tidepool"
+  },
+  {
+   "id": "tm37",
+   "text": "Vellumpay's new contract, mentioned 9 September 2026, takes 2.3% of each sale. Tobiah is shopping around.",
+   "namespace": "tidepool"
+  },
+  {
+   "id": "tm38",
+   "text": "Priyanka is trialling Quillon Pay in a sandbox as a possible replacement processor, started 28 September 2026.",
+   "namespace": "tidepool",
+   "key": "billing/trial"
+  },
+  {
+   "id": "tm39",
+   "text": "Quillon's webhooks can arrive twice, so the checkout handler has to ignore event IDs it has already seen.",
+   "namespace": "tidepool"
+  },
+  {
+   "id": "tm40",
+   "text": "Since 5 October 2026 Rafferty is the main person for Shelfkeeper; Dmitri moved to search and pricing work.",
+   "namespace": "tidepool"
+  },
+  {
+   "id": "tm41",
+   "text": "The new search service runs on Fly.io and costs roughly 25 dollars monthly at current traffic.",
+   "namespace": "tidepool",
+   "key": "search/hosting"
+  },
+  {
+   "id": "tm42",
+   "text": "Dmitri's price suggester looks at sold listings from the last 90 days, adjusted by grade.",
+   "namespace": "tidepool",
+   "key": "pricing/suggester"
+  },
+  {
+   "id": "tm43",
+   "text": "Parcelmint lifted our ceiling to 120 calls a minute after Yusra emailed them, confirmed 14 October 2026.",
+   "namespace": "tidepool"
+  },
+  {
+   "id": "tm44",
+   "text": "On 22 October 2026 Tobiah approved replacing the Zebra handhelds with phone-based scanning after the holidays.",
+   "namespace": "tidepool"
+  },
+  {
+   "id": "tm45",
+   "text": "Kwabena is prototyping the phone scanning app; its export has to keep the column order Shelfkeeper expects.",
+   "namespace": "tidepool"
+  },
+  {
+   "id": "tm46",
+   "text": "Sunniva recommended Brightfold for product photo backdrops; the warehouse bought two rolls in grey.",
+   "namespace": "tidepool"
+  },
+  {
+   "id": "tm47",
+   "text": "Early November: the shop switched live payments to Quillon on 2 November 2026, keeping the old account open for refunds.",
+   "namespace": "tidepool"
+  },
+  {
+   "id": "tm48",
+   "text": "Holiday freeze from 15 December 2026 until 4 January: only bug fixes get deployed, and Priyanka decides what counts.",
+   "namespace": "tidepool",
+   "key": "deploys/freeze"
+  },
+  {
+   "id": "tm49",
+   "text": "Ines says the pre-Christmas rush has pushed intake-to-graded time to nine days as of 10 December 2026.",
+   "namespace": "tidepool"
+  },
+  {
+   "id": "tm50",
+   "text": "Yusra's partner courier, Fennick Freight, collects parcels at 16:00; anything packed later waits until the next day.",
+   "namespace": "tidepool",
+   "key": "shipping/pickup"
+  },
+  {
+   "id": "fm1",
+   "text": "The project is tarnlog, an open-source command-line tool for shipping and searching logs, with a paid service called Tarnlog Cloud.",
+   "namespace": "ferrous",
+   "key": "project/overview"
+  },
+  {
+   "id": "fm2",
+   "text": "Four maintainers keep tarnlog: Ines Carvalhal in Porto, Bertil Saarinen in Tampere, Priyanka Dholakia in Pune and Mateo Ibarrola in Montevideo.",
+   "namespace": "ferrous",
+   "key": "team/maintainers"
+  },
+  {
+   "id": "fm3",
+   "text": "As of 8 January 2026, the Pro plan on Tarnlog Cloud costs 9 euros per seat each month.",
+   "namespace": "ferrous",
+   "key": "pricing/pro"
+  },
+  {
+   "id": "fm4",
+   "text": "Bertil looks after the ingest service, the part of the hosted product that receives log batches from customers' machines.",
+   "namespace": "ferrous",
+   "key": "owners/ingest"
+  },
+  {
+   "id": "fm5",
+   "text": "The ingest service runs on a machine the team calls Heron, rented from a small provider named Vantrel.",
+   "namespace": "ferrous",
+   "key": "infra/ingest-host"
+  },
+  {
+   "id": "fm6",
+   "text": "Priyanka owns the billing code and is the only one with admin rights on the payment dashboard.",
+   "namespace": "ferrous",
+   "key": "owners/billing"
+  },
+  {
+   "id": "fm7",
+   "text": "Noted on 14 January 2026: payments for the hosted plans go through Paddle.",
+   "namespace": "ferrous",
+   "key": "billing/provider"
+  },
+  {
+   "id": "fm8",
+   "text": "Mateo maintains the Homebrew tap and the Debian packages, and usually updates both the evening after a release.",
+   "namespace": "ferrous"
+  },
+  {
+   "id": "fm9",
+   "text": "Ines writes the docs site, which is built with Astro and deployed from the main branch.",
+   "namespace": "ferrous",
+   "key": "docs/site"
+  },
+  {
+   "id": "fm10",
+   "text": "Release schedule agreed on 20 January 2026: a new CLI version ships on the first Tuesday of every month.",
+   "namespace": "ferrous"
+  },
+  {
+   "id": "fm11",
+   "text": "Mateo is release manager from February 2026, so he tags versions and writes the changelog.",
+   "namespace": "ferrous",
+   "key": "roles/release-manager"
+  },
+  {
+   "id": "fm12",
+   "text": "Heron costs 64 euros a month, according to the Vantrel invoice Bertil mentioned on 2 February 2026.",
+   "namespace": "ferrous"
+  },
+  {
+   "id": "fm13",
+   "text": "The free tier keeps logs for 3 days; this was settled on 11 February 2026.",
+   "namespace": "ferrous",
+   "key": "limits/free-retention"
+  },
+  {
+   "id": "fm14",
+   "text": "Priyanka lives in a flat with unreliable power during monsoon season, and keeps a battery pack for her router.",
+   "namespace": "ferrous"
+  },
+  {
+   "id": "fm15",
+   "text": "Bertil reviews every pull request that touches the wire protocol, even small ones.",
+   "namespace": "ferrous"
+  },
+  {
+   "id": "fm16",
+   "text": "The ingest service depends on a Redis queue to buffer batches before they are written to storage.",
+   "namespace": "ferrous"
+  },
+  {
+   "id": "fm17",
+   "text": "Customer log archives are stored in a Backblaze bucket named tarn-cold.",
+   "namespace": "ferrous",
+   "key": "infra/archive-storage"
+  },
+  {
+   "id": "fm18",
+   "text": "On 3 March 2026 the API rate limit was set at 600 requests per minute for each workspace.",
+   "namespace": "ferrous",
+   "key": "limits/api-rate"
+  },
+  {
+   "id": "fm19",
+   "text": "Ines lives with her partner Duarte, a translator who checks the Portuguese strings in the CLI for free.",
+   "namespace": "ferrous"
+  },
+  {
+   "id": "fm20",
+   "text": "Priyanka recommended Hetzner to the others on 17 March 2026, after using it for a side project.",
+   "namespace": "ferrous"
+  },
+  {
+   "id": "fm21",
+   "text": "The CLI's local search depends on a SQLite index, which Mateo rewrote in March 2026.",
+   "namespace": "ferrous"
+  },
+  {
+   "id": "fm22",
+   "text": "Continuous integration runs on GitHub Actions as of 25 March 2026, with macOS builds being the slowest job.",
+   "namespace": "ferrous",
+   "key": "ci/provider"
+  },
+  {
+   "id": "fm23",
+   "text": "Domain renewals are paid from Ines's personal card and reimbursed out of the project account each quarter.",
+   "namespace": "ferrous"
+  },
+  {
+   "id": "fm24",
+   "text": "Since 7 April 2026 new Pro subscribers pay 12 euros a seat; existing ones keep their old rate for a year.",
+   "namespace": "ferrous"
+  },
+  {
+   "id": "fm25",
+   "text": "Bertil has a sauna booking on Thursday evenings and does not answer pages then; Priyanka covers for him.",
+   "namespace": "ferrous",
+   "key": "oncall/thursday"
+  },
+  {
+   "id": "fm26",
+   "text": "The status page is hosted on Instatus and Ines is the person who posts incident updates there.",
+   "namespace": "ferrous"
+  },
+  {
+   "id": "fm27",
+   "text": "Heron ran out of disk during the night of 19 April 2026 and uploads were rejected for two hours.",
+   "namespace": "ferrous"
+  },
+  {
+   "id": "fm28",
+   "text": "Mateo recommended uv for the Python helper scripts in the repository, and the team adopted it in May 2026.",
+   "namespace": "ferrous"
+  },
+  {
+   "id": "fm29",
+   "text": "Priyanka started moving subscriptions to Stripe on 12 May 2026 because of payout delays.",
+   "namespace": "ferrous"
+  },
+  {
+   "id": "fm30",
+   "text": "The nightly backup script copies the Postgres database to a second bucket, and Mateo checks restores once a month.",
+   "namespace": "ferrous",
+   "key": "ops/backups"
+  },
+  {
+   "id": "fm31",
+   "text": "Postgres for account data is a managed instance at Neon, costing about 19 dollars monthly as of May 2026.",
+   "namespace": "ferrous"
+  },
+  {
+   "id": "fm32",
+   "text": "Free accounts can look back 7 days, Ines said on 2 June 2026 while updating the pricing page.",
+   "namespace": "ferrous"
+  },
+  {
+   "id": "fm33",
+   "text": "Bertil finished moving the receiver for incoming batches onto Hetzner on 16 June 2026.",
+   "namespace": "ferrous"
+  },
+  {
+   "id": "fm34",
+   "text": "Ines is away for most of August 2026 and asked Mateo to look after the docs deploys meanwhile.",
+   "namespace": "ferrous"
+  },
+  {
+   "id": "fm35",
+   "text": "The team now cuts releases every six weeks, a rhythm agreed on the call of 7 July 2026.",
+   "namespace": "ferrous",
+   "key": "release/cadence"
+  },
+  {
+   "id": "fm36",
+   "text": "Workspaces may now send 1200 calls a minute to the API, raised on 21 July 2026 after complaints from larger customers.",
+   "namespace": "ferrous"
+  },
+  {
+   "id": "fm37",
+   "text": "The new Hetzner box is called Osprey and its bill is 41 euros per month, noted 4 August 2026.",
+   "namespace": "ferrous"
+  },
+  {
+   "id": "fm38",
+   "text": "Priyanka reviews Mateo's packaging changes, since she is the only other person who has a Windows machine.",
+   "namespace": "ferrous"
+  },
+  {
+   "id": "fm39",
+   "text": "The Windows installer is signed with a certificate that expires on 9 February 2027; Mateo holds the hardware token.",
+   "namespace": "ferrous",
+   "key": "release/signing"
+  },
+  {
+   "id": "fm40",
+   "text": "Last Paddle subscription was closed on 1 September 2026, so all card charges now run through one Stripe account.",
+   "namespace": "ferrous"
+  },
+  {
+   "id": "fm41",
+   "text": "From 10 September 2026 Priyanka handles version tagging and release notes, as Mateo wanted a break from it.",
+   "namespace": "ferrous"
+  },
+  {
+   "id": "fm42",
+   "text": "Mateo shares a coworking desk in Montevideo with a designer, Lucía Ferreyra, who drew the tarnlog heron logo.",
+   "namespace": "ferrous"
+  },
+  {
+   "id": "fm43",
+   "text": "Builds moved over to Buildkite on 29 September 2026, with a Mac mini at Bertil's home doing the Apple jobs.",
+   "namespace": "ferrous"
+  },
+  {
+   "id": "fm44",
+   "text": "Ines recommended Plausible for docs analytics on 6 October 2026, and it replaced the old Google script.",
+   "namespace": "ferrous"
+  },
+  {
+   "id": "fm45",
+   "text": "Since 3 October 2026 the Redis queue has been replaced by NATS, which Bertil runs on the same box as ingest.",
+   "namespace": "ferrous"
+  },
+  {
+   "id": "fm46",
+   "text": "The Mac mini in Tampere sits behind Bertil's home fibre line, which his housemate Aku pays for.",
+   "namespace": "ferrous"
+  },
+  {
+   "id": "fm47",
+   "text": "Annual Pro billing was introduced on 3 November 2026 at 120 euros per seat.",
+   "namespace": "ferrous"
+  },
+  {
+   "id": "fm48",
+   "text": "Mateo took over the support inbox on 17 November 2026 and aims to reply within two working days.",
+   "namespace": "ferrous",
+   "key": "support/inbox"
+  },
+  {
+   "id": "fm49",
+   "text": "Priyanka is moving to Bengaluru in January 2027, so she asked for no releases in the second week.",
+   "namespace": "ferrous"
+  },
+  {
+   "id": "fm50",
+   "text": "On 15 December 2026 the team agreed that Ines will take over the payment dashboard as backup admin from January.",
+   "namespace": "ferrous"
+  },
+  {
+   "id": "lm1",
+   "text": "Pawledger is our scheduling and billing app for veterinary clinics, built and run by a team of nine.",
+   "namespace": "larkspur",
+   "key": "product/overview"
+  },
+  {
+   "id": "lm2",
+   "text": "As of 6 January 2026, Ingrid Valtersen leads backend work and has the final say on database schema changes.",
+   "namespace": "larkspur"
+  },
+  {
+   "id": "lm3",
+   "text": "Kwabena Asante owns the appointment reminder service, including its retry logic and message templates.",
+   "namespace": "larkspur",
+   "key": "reminders/owner"
+  },
+  {
+   "id": "lm4",
+   "text": "The reminder service sends its texts through Telvora, an SMS gateway we signed up with before this year.",
+   "namespace": "larkspur"
+  },
+  {
+   "id": "lm5",
+   "text": "Telvora charges us 1.9 cents per text segment, noted 14 January 2026 from the latest invoice.",
+   "namespace": "larkspur"
+  },
+  {
+   "id": "lm6",
+   "text": "Noor Haddadin looks after the invoicing module and reviews any pull request that touches tax calculation.",
+   "namespace": "larkspur",
+   "key": "invoicing/reviewer"
+  },
+  {
+   "id": "lm7",
+   "text": "Invoicing relies on Quillpay to charge pet owners' cards and to store their payment tokens.",
+   "namespace": "larkspur",
+   "key": "billing/provider"
+  },
+  {
+   "id": "lm8",
+   "text": "On 22 January 2026 the user said Quillpay takes 2.6 percent of each card transaction.",
+   "namespace": "larkspur"
+  },
+  {
+   "id": "lm9",
+   "text": "Tobiah Renquist is the main developer on the mobile app that vets use during farm and house calls.",
+   "namespace": "larkspur",
+   "key": "mobile/lead"
+  },
+  {
+   "id": "lm10",
+   "text": "The mobile app keeps visit records offline using a sync library called Driftkeel, which Tobiah recommended.",
+   "namespace": "larkspur"
+  },
+  {
+   "id": "lm11",
+   "text": "Sunniva Aalto handles customer onboarding and runs the Thursday training calls for new clinics.",
+   "namespace": "larkspur",
+   "key": "customers/onboarding"
+  },
+  {
+   "id": "lm12",
+   "text": "Our largest customer is Hollowmere Animal Hospital, with six sites; Sunniva is their day-to-day contact.",
+   "namespace": "larkspur"
+  },
+  {
+   "id": "lm13",
+   "text": "Oisin Brannagh is our compliance officer as of February 2026 and signs off data retention rules.",
+   "namespace": "larkspur"
+  },
+  {
+   "id": "lm14",
+   "text": "3 February 2026: backend releases go out on Tuesday mornings, before most clinics open.",
+   "namespace": "larkspur",
+   "key": "release/backend"
+  },
+  {
+   "id": "lm15",
+   "text": "Public API keys are capped at 120 requests a minute, a limit set on 9 February 2026.",
+   "namespace": "larkspur",
+   "key": "api/rate-limit"
+  },
+  {
+   "id": "lm16",
+   "text": "Hollowmere's inventory system pulls appointment data through our public API every few minutes.",
+   "namespace": "larkspur"
+  },
+  {
+   "id": "lm17",
+   "text": "Yelena Marchuk answers support tickets and keeps the help centre articles up to date.",
+   "namespace": "larkspur",
+   "key": "support/owner"
+  },
+  {
+   "id": "lm18",
+   "text": "The reporting dashboard belongs to Dacre Whitlam, who also maintains the nightly export jobs.",
+   "namespace": "larkspur"
+  },
+  {
+   "id": "lm19",
+   "text": "The nightly export jobs run on an old virtual machine nicknamed Bramble, outside our main cluster.",
+   "namespace": "larkspur",
+   "key": "infra/exports"
+  },
+  {
+   "id": "lm20",
+   "text": "Ingrid lives in Tromsø, so she prefers meetings before 15:00 UK time.",
+   "namespace": "larkspur"
+  },
+  {
+   "id": "lm21",
+   "text": "Tobiah lives in Ghent and is usually away from his desk on Friday afternoons.",
+   "namespace": "larkspur"
+  },
+  {
+   "id": "lm22",
+   "text": "Since 2 March 2026 the on-call rota changes hands every week, rotating among the four engineers.",
+   "namespace": "larkspur"
+  },
+  {
+   "id": "lm23",
+   "text": "Marisela Quintero joined on 16 March 2026 as a second backend developer, working mainly on integrations.",
+   "namespace": "larkspur"
+  },
+  {
+   "id": "lm24",
+   "text": "Marisela built the lab results integration with Corvid Diagnostics and is the one to ask when it fails.",
+   "namespace": "larkspur",
+   "key": "integrations/lab"
+  },
+  {
+   "id": "lm25",
+   "text": "Corvid Diagnostics bills us a flat 340 pounds a month for API access, as of April 2026.",
+   "namespace": "larkspur"
+  },
+  {
+   "id": "lm26",
+   "text": "The main Postgres database moved to Nimbusforge's managed service on 11 April 2026.",
+   "namespace": "larkspur",
+   "key": "infra/database"
+  },
+  {
+   "id": "lm27",
+   "text": "Nimbusforge costs about 1,150 pounds a month; the user mentioned this on 6 May 2026 while reviewing budgets.",
+   "namespace": "larkspur"
+  },
+  {
+   "id": "lm28",
+   "text": "Heard on 19 May 2026: Telvora's new rate works out at 2.3 cents for every segment we send.",
+   "namespace": "larkspur"
+  },
+  {
+   "id": "lm29",
+   "text": "Devraj Pillai, our product manager, decides what goes into each quarter's roadmap and chairs Monday planning.",
+   "namespace": "larkspur",
+   "key": "product/roadmap"
+  },
+  {
+   "id": "lm30",
+   "text": "Hollowmere asked on 2 June 2026 for split invoices, so two owners can share one pet's bill.",
+   "namespace": "larkspur"
+  },
+  {
+   "id": "lm31",
+   "text": "From 8 June 2026, API clients can make up to 300 calls per minute before being throttled.",
+   "namespace": "larkspur"
+  },
+  {
+   "id": "lm32",
+   "text": "Kwabena recommended Lanternlog for error tracking, and the team adopted it for backend and mobile in June 2026.",
+   "namespace": "larkspur",
+   "key": "tooling/errors"
+  },
+  {
+   "id": "lm33",
+   "text": "Lanternlog's team plan is 89 dollars a month and is paid on Devraj's company card.",
+   "namespace": "larkspur"
+  },
+  {
+   "id": "lm34",
+   "text": "On 1 July 2026 Sunniva moved Friday's customer review to fortnightly, since little changed week to week.",
+   "namespace": "larkspur"
+  },
+  {
+   "id": "lm35",
+   "text": "As of 13 July 2026 we ship server changes on Wednesdays, because Monday's planning often produced late fixes.",
+   "namespace": "larkspur"
+  },
+  {
+   "id": "lm36",
+   "text": "Noor is on leave from 3 August to 27 November 2026; Marisela covers her tax and invoice reviews.",
+   "namespace": "larkspur"
+  },
+  {
+   "id": "lm37",
+   "text": "18 August 2026: we have started taking card payments through Fennick Pay, and Quillpay is being wound down.",
+   "namespace": "larkspur"
+  },
+  {
+   "id": "lm38",
+   "text": "Fennick's fee is 2.1 percent per transaction, according to the contract Oisin reviewed in August 2026.",
+   "namespace": "larkspur"
+  },
+  {
+   "id": "lm39",
+   "text": "Since 7 September 2026, Yelena has been the person responsible for privacy and regulatory sign-off; Oisin moved to an advisory role.",
+   "namespace": "larkspur",
+   "key": "compliance/lead"
+  },
+  {
+   "id": "lm40",
+   "text": "Dacre suggested on 15 September 2026 that exports be rewritten before Bramble's operating system loses support.",
+   "namespace": "larkspur"
+  },
+  {
+   "id": "lm41",
+   "text": "Rota update, 5 October 2026: each engineer now carries the pager for a fortnight at a stretch.",
+   "namespace": "larkspur",
+   "key": "oncall/rota"
+  },
+  {
+   "id": "lm42",
+   "text": "The reminder service switched to Pingwell for outbound texts on 12 October 2026, after repeated delivery delays.",
+   "namespace": "larkspur"
+  },
+  {
+   "id": "lm43",
+   "text": "Pingwell quoted 1.7 cents a segment, with a minimum spend of 200 dollars each month.",
+   "namespace": "larkspur",
+   "key": "reminders/pricing"
+  },
+  {
+   "id": "lm44",
+   "text": "Ruairi Castellane took over new clinic setup on 19 October 2026; Sunniva now concentrates on existing accounts.",
+   "namespace": "larkspur"
+  },
+  {
+   "id": "lm45",
+   "text": "Driftkeel was dropped from the phone app on 2 November 2026 in favour of Tobiah's own sync layer.",
+   "namespace": "larkspur",
+   "key": "mobile/sync"
+  },
+  {
+   "id": "lm46",
+   "text": "Nimbusforge's monthly bill reached 1,420 pounds in November 2026, mostly due to the added read replica.",
+   "namespace": "larkspur"
+  },
+  {
+   "id": "lm47",
+   "text": "The read replica exists so the reporting dashboard's heavy queries stop slowing down clinic booking screens.",
+   "namespace": "larkspur"
+  },
+  {
+   "id": "lm48",
+   "text": "Noor lives in Leeds and likes review requests sent first thing, before the school run ends her afternoon early.",
+   "namespace": "larkspur"
+  },
+  {
+   "id": "lm49",
+   "text": "Brackenfold Vets, a two-site practice, renews in February 2027 and has complained about reminder timing.",
+   "namespace": "larkspur",
+   "key": "customers/renewals"
+  },
+  {
+   "id": "lm50",
+   "text": "From 7 December 2026 backend deploys happen on Tuesdays and Thursdays, with a freeze starting 21 December.",
+   "namespace": "larkspur"
+  },
+  {
+   "id": "dm1",
+   "text": "Since 8 January 2026 the user's sister Noor has been the one holding the spare key to the flat on Calder Row.",
+   "namespace": "global",
+   "key": "home/spare-key"
+  },
+  {
+   "id": "dm2",
+   "text": "User drives a secondhand Skoda Fabia estate, bought from a retired surveyor named Aldo Brennick. They call it the Heron.",
+   "namespace": "global",
+   "key": "car/model"
+  },
+  {
+   "id": "dm3",
+   "text": "Biscuit, the user's elderly beagle, needs a thyroid tablet morning and evening, hidden in a bit of cheese.",
+   "namespace": "global",
+   "key": "pets/biscuit-medication"
+  },
+  {
+   "id": "dm4",
+   "text": "On 14 January 2026 the user said Fernhill Veterinary quotes 34 pounds for a month of Biscuit's tablets.",
+   "namespace": "global"
+  },
+  {
+   "id": "dm5",
+   "text": "Home broadband is with Quillnet at 31 pounds a month, noted 19 January 2026. The user grumbles about evening dropouts.",
+   "namespace": "global",
+   "key": "home/broadband"
+  },
+  {
+   "id": "dm6",
+   "text": "Noor is moving to Porto for a two-year research post and expects to leave sometime in early summer.",
+   "namespace": "global"
+  },
+  {
+   "id": "dm7",
+   "text": "The boiler is a fifteen-year-old combi that only Terry Oakshott will service; he was recommended by the downstairs neighbour.",
+   "namespace": "global",
+   "key": "home/boiler"
+  },
+  {
+   "id": "dm8",
+   "text": "Downstairs neighbour is Mrs Ilse Varga, who grows tomatoes in the shared yard and takes in the user's parcels.",
+   "namespace": "global"
+  },
+  {
+   "id": "dm9",
+   "text": "User started an evening ceramics class on 3 February 2026, Tuesdays at Brindle Arts Centre, taught by Paulo Estrin.",
+   "namespace": "global",
+   "key": "classes/ceramics"
+  },
+  {
+   "id": "dm10",
+   "text": "Physio Hanna Leclerc gave the user a knee routine on 11 February 2026: step-downs and wall sits, three times a week.",
+   "namespace": "global",
+   "key": "health/knee"
+  },
+  {
+   "id": "dm11",
+   "text": "Cousin Rafferty swears by his dentist on Mallow Street and persuaded the user to register there.",
+   "namespace": "global"
+  },
+  {
+   "id": "dm12",
+   "text": "User's emergency fund sits in a Larchgate Building Society saver paying 4.1 percent, as of 22 February 2026.",
+   "namespace": "global",
+   "key": "money/savings"
+  },
+  {
+   "id": "dm13",
+   "text": "Friend Dev Anand-Rusk looks after Biscuit whenever the user is away overnight, in exchange for homemade focaccia.",
+   "namespace": "global"
+  },
+  {
+   "id": "dm14",
+   "text": "The Heron's insurance renews every April with Cobalt Mutual; this year's premium, agreed 2 April 2026, was 412 pounds.",
+   "namespace": "global",
+   "key": "car/insurance"
+  },
+  {
+   "id": "dm15",
+   "text": "Mum, Celeste, has a hip operation pencilled in for autumn and will want someone staying with her for the first fortnight.",
+   "namespace": "global"
+  },
+  {
+   "id": "dm16",
+   "text": "9 April 2026: ceramics has shifted to Thursday nights because the Tuesday room is being refitted.",
+   "namespace": "global"
+  },
+  {
+   "id": "dm17",
+   "text": "User is planning a September walking trip along the Ardle coast with Priya Solano, four nights in guesthouses.",
+   "namespace": "global",
+   "key": "travel/september-walk"
+  },
+  {
+   "id": "dm18",
+   "text": "Priya cannot manage more than about 15 kilometres a day since her ankle fracture, so route stages must stay short.",
+   "namespace": "global"
+  },
+  {
+   "id": "dm19",
+   "text": "As of 5 May 2026 the knee is better; Hanna added single-leg squats and dropped the sessions to twice weekly.",
+   "namespace": "global"
+  },
+  {
+   "id": "dm20",
+   "text": "Fernhill's repeat prescription for the beagle came to 39 pounds on 12 May 2026, which the user thought steep.",
+   "namespace": "global"
+  },
+  {
+   "id": "dm21",
+   "text": "User lent Dev the pressure washer and the long ladder in May; the ladder actually belongs to Mrs Varga.",
+   "namespace": "global"
+  },
+  {
+   "id": "dm22",
+   "text": "Noor flew out on 6 June 2026. Before leaving she handed her set of keys for Calder Row to Dev.",
+   "namespace": "global"
+  },
+  {
+   "id": "dm23",
+   "text": "The user now sends Noor a voice note every Sunday; video calls keep failing when the connection drops after dinner.",
+   "namespace": "global"
+  },
+  {
+   "id": "dm24",
+   "text": "Terry serviced the boiler on 17 June 2026 for 95 pounds and warned that the expansion vessel is on its way out.",
+   "namespace": "global"
+  },
+  {
+   "id": "dm25",
+   "text": "Rafferty keeps two rescue cats, Pickle and Marlow; Marlow is on a prescription kidney diet.",
+   "namespace": "global"
+  },
+  {
+   "id": "dm26",
+   "text": "1 July 2026: switched the flat's internet to Ferrowave fibre, 38 pounds monthly on an eighteen-month contract.",
+   "namespace": "global"
+  },
+  {
+   "id": "dm27",
+   "text": "Priya recommended an accountant, Gideon Mbeki, to help with the user's first self-assessment from the weekend pottery sales.",
+   "namespace": "global",
+   "key": "money/accountant"
+  },
+  {
+   "id": "dm28",
+   "text": "User sold six glazed bowls at the Saturday market on 18 July 2026, their first income from pottery.",
+   "namespace": "global"
+  },
+  {
+   "id": "dm29",
+   "text": "Larchgate cut the saver rate; the statement dated 3 August 2026 shows 3.6 percent.",
+   "namespace": "global"
+  },
+  {
+   "id": "dm30",
+   "text": "The Heron failed its MOT on 11 August 2026 on a rear brake pipe; Kestrel Garage fixed it for 180 pounds.",
+   "namespace": "global",
+   "key": "car/mot"
+  },
+  {
+   "id": "dm31",
+   "text": "Celeste's operation now has a firm date, 12 October 2026, at St Aubin's. The user has booked leave around it.",
+   "namespace": "global",
+   "key": "family/mum-surgery"
+  },
+  {
+   "id": "dm32",
+   "text": "Ardle trip: guesthouse deposits of 140 pounds paid on 20 August, refundable until a week before arrival.",
+   "namespace": "global"
+  },
+  {
+   "id": "dm33",
+   "text": "Back from the coast, 16 September 2026. The knee held up on the descents, though the user skipped the last headland.",
+   "namespace": "global"
+  },
+  {
+   "id": "dm34",
+   "text": "Vet put Biscuit on a higher thyroid dose on 24 September 2026 after blood tests; recheck due in three months.",
+   "namespace": "global"
+  },
+  {
+   "id": "dm35",
+   "text": "From October the Thursday pottery group is led by Wren Halloway, since Paulo has gone on sabbatical.",
+   "namespace": "global"
+  },
+  {
+   "id": "dm36",
+   "text": "While staying at Celeste's in October, the user left the beagle and a week's tablets with Mrs Varga, as Dev had flu.",
+   "namespace": "global"
+  },
+  {
+   "id": "dm37",
+   "text": "Celeste's physiotherapist is a man called Sunil Harte, who visits her at home on Mondays.",
+   "namespace": "global"
+  },
+  {
+   "id": "dm38",
+   "text": "Mrs Varga's own boiler was replaced in October by a firm called Ambergate Heating; she was pleased with them.",
+   "namespace": "global"
+  },
+  {
+   "id": "dm39",
+   "text": "3 October 2026: Dev has started a new rota with night shifts on alternate weeks at the depot.",
+   "namespace": "global"
+  },
+  {
+   "id": "dm40",
+   "text": "User began a Portuguese conversation course on 7 October 2026, Wednesdays online, ahead of visiting Porto.",
+   "namespace": "global",
+   "key": "classes/portuguese"
+  },
+  {
+   "id": "dm41",
+   "text": "Porto flights booked for 12 to 17 February 2027, 126 pounds return. Dog cover still to be arranged.",
+   "namespace": "global",
+   "key": "travel/porto"
+  },
+  {
+   "id": "dm42",
+   "text": "Terry says he is retiring at Christmas and will not take bookings in the new year.",
+   "namespace": "global"
+  },
+  {
+   "id": "dm43",
+   "text": "2 November 2026: the accountant's fee for this year's return is 220 pounds, payable after filing.",
+   "namespace": "global"
+  },
+  {
+   "id": "dm44",
+   "text": "Monthly budget app is Pennywise Jar; the user tags vet, garage and class fees separately there.",
+   "namespace": "global",
+   "key": "money/budget-app"
+  },
+  {
+   "id": "dm45",
+   "text": "Optician appointment on 9 November 2026 showed a mild new prescription; user ordered frames from Lumen & Co for 165 pounds.",
+   "namespace": "global",
+   "key": "health/glasses"
+  },
+  {
+   "id": "dm46",
+   "text": "Rafferty's broadband with Quillnet went up to 36 pounds in November and he is thinking about leaving.",
+   "namespace": "global"
+  },
+  {
+   "id": "dm47",
+   "text": "Since 20 November 2026 ceramics costs 148 pounds a term; the user paid for spring up front.",
+   "namespace": "global"
+  },
+  {
+   "id": "dm48",
+   "text": "Kestrel Garage advised on 28 November that the Heron's clutch will need doing within the year, roughly 600 pounds.",
+   "namespace": "global"
+  },
+  {
+   "id": "dm49",
+   "text": "Mum is walking without a stick as of 6 December 2026 and has asked to have Biscuit for a weekend.",
+   "namespace": "global"
+  },
+  {
+   "id": "dm50",
+   "text": "15 December 2026: user moved the emergency fund to an Osprey Bank account at 4.3 percent after comparing rates with Priya.",
+   "namespace": "global"
+  }
+ ],
+ "queries": [
+  {
+   "q": "Who should I ask before changing retries on the thing that shares a box with the email sender?",
+   "namespace": "tidepool",
+   "kind": "chain",
+   "expected": [
+    "tm3",
+    "tm1"
+   ],
+   "answer": "Priyanka Oduya, who looks after the checkout service on Marmot and must be asked before touching payment retries.",
+   "id": "q1"
+  },
+  {
+   "q": "What does the server running checkout cost us per month now?",
+   "namespace": "tidepool",
+   "kind": "chain",
+   "expected": [
+    "tm3",
+    "tm27"
+   ],
+   "answer": "46 euros a month (the Marmot box, including backup storage).",
+   "id": "q2"
+  },
+  {
+   "q": "Who maintains the service that goes stale when the scanner file arrives late?",
+   "namespace": "tidepool",
+   "kind": "chain",
+   "expected": [
+    "tm7",
+    "tm40"
+   ],
+   "answer": "Rafferty Nkemelu, main person for Shelfkeeper since 5 October 2026.",
+   "id": "q3"
+  },
+  {
+   "q": "What else does the person who copies the shutter test numbers across have to do before a listing goes live?",
+   "namespace": "tidepool",
+   "kind": "chain",
+   "expected": [
+    "tm33",
+    "tm11"
+   ],
+   "answer": "Sunniva also reviews every product description before a listing goes live.",
+   "id": "q4"
+  },
+  {
+   "q": "Has the fungus inspection place put its prices up, and by how much?",
+   "namespace": "tidepool",
+   "kind": "chain",
+   "expected": [
+    "tm12",
+    "tm31"
+   ],
+   "answer": "Yes, Orlo Optics went from 9 to 12 euros per lens, up 3 euros.",
+   "id": "q5"
+  },
+  {
+   "q": "How often do shipments arrive now from our main film body supplier?",
+   "namespace": "tidepool",
+   "kind": "chain",
+   "expected": [
+    "tm13",
+    "tm21"
+   ],
+   "answer": "Fortnightly, from Kade Imports in Rotterdam, since 19 May 2026.",
+   "id": "q6"
+  },
+  {
+   "q": "Where is the queue that feeds the job Dmitri suggested moving off the web server hosted?",
+   "namespace": "tidepool",
+   "kind": "chain",
+   "expected": [
+    "tm14",
+    "tm19",
+    "tm20"
+   ],
+   "answer": "Image resizing reads from a Redis queue hosted with Upstash on the free tier.",
+   "id": "q7"
+  },
+  {
+   "q": "Which login would I need to manage the queue behind image resizing?",
+   "namespace": "tidepool",
+   "kind": "chain",
+   "expected": [
+    "tm19",
+    "tm20"
+   ],
+   "answer": "The shared ops login, for the Upstash Redis instance.",
+   "id": "q8"
+  },
+  {
+   "q": "What does the person who got our label limit raised check every month?",
+   "namespace": "tidepool",
+   "kind": "chain",
+   "expected": [
+    "tm43",
+    "tm24"
+   ],
+   "answer": "Yusra reviews the monthly supplier invoices against the delivery notes.",
+   "id": "q9"
+  },
+  {
+   "q": "What quirk must checkout handle with the processor we switched to in November?",
+   "namespace": "tidepool",
+   "kind": "chain",
+   "expected": [
+    "tm47",
+    "tm39"
+   ],
+   "answer": "Quillon webhooks can arrive twice, so already-seen event IDs must be ignored.",
+   "id": "q10"
+  },
+  {
+   "q": "Who is building the replacement for the old handheld scanners, and what must its export keep?",
+   "namespace": "tidepool",
+   "kind": "chain",
+   "expected": [
+    "tm44",
+    "tm45"
+   ],
+   "answer": "Kwabena is prototyping the phone app; it must keep the column order Shelfkeeper expects.",
+   "id": "q11"
+  },
+  {
+   "q": "What did the person who built the shutter tester get asked to keep compatible in his newer project?",
+   "namespace": "tidepool",
+   "kind": "chain",
+   "expected": [
+    "tm32",
+    "tm45"
+   ],
+   "answer": "Kwabena's phone scanning app export must keep the column order Shelfkeeper expects.",
+   "id": "q12"
+  },
+  {
+   "q": "How has the time to grade a new camera changed over this year?",
+   "namespace": "tidepool",
+   "kind": "collection",
+   "expected": [
+    "tm9",
+    "tm22",
+    "tm49"
+   ],
+   "answer": "Four working days in February, about a week in late May, nine days by December.",
+   "id": "q13"
+  },
+  {
+   "q": "Walk me through how our deploy rules changed this year, including the holiday period.",
+   "namespace": "tidepool",
+   "kind": "collection",
+   "expected": [
+    "tm16",
+    "tm36",
+    "tm48"
+   ],
+   "answer": "Tuesdays and Thursdays after lunch, no Fridays; from September any weekday morning with Priyanka or Rafferty approval; 15 December to 4 January only bug fixes, as Priyanka decides.",
+   "id": "q14"
+  },
+  {
+   "q": "What's the whole history of our card processor this year?",
+   "namespace": "tidepool",
+   "kind": "collection",
+   "expected": [
+    "tm2",
+    "tm37",
+    "tm38",
+    "tm47"
+   ],
+   "answer": "Vellumpay at 1.9% plus fee, new contract at 2.3% in September, Quillon trialled from late September, live on Quillon from 2 November with Vellumpay kept for refunds.",
+   "id": "q15"
+  },
+  {
+   "q": "Which tasks does Sunniva have a hand in around getting a listing live?",
+   "namespace": "tidepool",
+   "kind": "collection",
+   "expected": [
+    "tm10",
+    "tm11",
+    "tm33"
+   ],
+   "answer": "She wrote the grading photo checklist, reviews every description, and copies shutter test results into listings.",
+   "id": "q16"
+  },
+  {
+   "q": "What limits or quirks in outside services or marketplaces could break our code?",
+   "namespace": "tidepool",
+   "kind": "collection",
+   "expected": [
+    "tm18",
+    "tm39",
+    "tm43"
+   ],
+   "answer": "Listing sync breaks on titles over 80 characters, Quillon webhooks can arrive twice, and Parcelmint caps at 120 calls a minute.",
+   "id": "q17"
+  },
+  {
+   "q": "What has Rafferty taken on since joining?",
+   "namespace": "tidepool",
+   "kind": "collection",
+   "expected": [
+    "tm17",
+    "tm28",
+    "tm40"
+   ],
+   "answer": "Listing sync, covering Shelfkeeper in August, and from October being main person for Shelfkeeper.",
+   "id": "q18"
+  },
+  {
+   "q": "What do we know about what Dmitri has worked on: old area and new?",
+   "namespace": "tidepool",
+   "kind": "collection",
+   "expected": [
+    "tm6",
+    "tm40",
+    "tm41",
+    "tm42"
+   ],
+   "answer": "He wrote and maintained Shelfkeeper; since October he does search and pricing: the new search service on Fly.io and a price suggester using 90 days of sold listings by grade.",
+   "id": "q19"
+  },
+  {
+   "q": "What should I keep in mind about timing for parcels and bulk accessory orders before a busy week?",
+   "namespace": "tidepool",
+   "kind": "collection",
+   "expected": [
+    "tm34",
+    "tm50"
+   ],
+   "answer": "Pellworm needs ten working days' notice for large orders, and Fennick collects at 16:00, so later packing waits a day.",
+   "id": "q20"
+  },
+  {
+   "q": "Which monthly running costs for our own servers do we know, old and new services?",
+   "namespace": "tidepool",
+   "kind": "collection",
+   "expected": [
+    "tm27",
+    "tm41",
+    "tm20"
+   ],
+   "answer": "Marmot 46 euros, search on Fly.io about 25 dollars, Upstash Redis free.",
+   "id": "q21"
+  },
+  {
+   "q": "Is the new Vellumpay rate higher than what we started the year with?",
+   "namespace": "tidepool",
+   "kind": "comparison",
+   "expected": [
+    "tm2",
+    "tm37"
+   ],
+   "answer": "Yes, 2.3% versus 1.9% plus a small fixed fee.",
+   "id": "q22"
+  },
+  {
+   "q": "How much more is Marmot costing than it did in January?",
+   "namespace": "tidepool",
+   "kind": "comparison",
+   "expected": [
+    "tm4",
+    "tm27"
+   ],
+   "answer": "8 euros more a month: 46 versus 38.",
+   "id": "q23"
+  },
+  {
+   "q": "Do customers have longer to return things now than back in spring?",
+   "namespace": "tidepool",
+   "kind": "comparison",
+   "expected": [
+    "tm15",
+    "tm30"
+   ],
+   "answer": "Yes, 30 days since 1 July instead of 14.",
+   "id": "q24"
+  },
+  {
+   "q": "Did the label request ceiling go up, and by how much?",
+   "namespace": "tidepool",
+   "kind": "comparison",
+   "expected": [
+    "tm25",
+    "tm43"
+   ],
+   "answer": "Yes, from 60 to 120 per minute, doubled.",
+   "id": "q25"
+  },
+  {
+   "q": "Is grading slower before Christmas than Ines's late May figure?",
+   "namespace": "tidepool",
+   "kind": "comparison",
+   "expected": [
+    "tm22",
+    "tm49"
+   ],
+   "answer": "Yes, nine days versus about a week.",
+   "id": "q26"
+  },
+  {
+   "q": "Which costs more per month, the search service or the box running checkout?",
+   "namespace": "tidepool",
+   "kind": "comparison",
+   "expected": [
+    "tm3",
+    "tm27",
+    "tm41"
+   ],
+   "answer": "The checkout box: 46 euros versus roughly 25 dollars.",
+   "id": "q27"
+  },
+  {
+   "q": "Can I ship a Friday release now, when back in March we couldn't?",
+   "namespace": "tidepool",
+   "kind": "comparison",
+   "expected": [
+    "tm16",
+    "tm36",
+    "tm48"
+   ],
+   "answer": "Normally any weekday morning with approval, but during the freeze until 4 January only bug fixes, as Priyanka decides; in March Fridays were banned.",
+   "id": "q28"
+  },
+  {
+   "q": "Are pallets coming more often than they used to, and what did that do to grading?",
+   "namespace": "tidepool",
+   "kind": "comparison",
+   "expected": [
+    "tm13",
+    "tm21"
+   ],
+   "answer": "Yes, fortnightly instead of about every three weeks, and grading backs up on Mondays.",
+   "id": "q29"
+  },
+  {
+   "q": "Would the Marmot bill have needed Tobiah's sign-off as new spend, before or after the increase?",
+   "namespace": "tidepool",
+   "kind": "comparison",
+   "expected": [
+    "tm4",
+    "tm5",
+    "tm27"
+   ],
+   "answer": "Neither: 38 and 46 euros are both under the 100-euro threshold.",
+   "id": "q30"
+  },
+  {
+   "q": "Who covers if the person looking after the log intake service gets paged on a Thursday night?",
+   "namespace": "ferrous",
+   "kind": "chain",
+   "expected": [
+    "fm4",
+    "fm25"
+   ],
+   "answer": "Priyanka. Bertil looks after ingest and doesn't answer pages on Thursday evenings.",
+   "id": "q31"
+  },
+  {
+   "q": "What do we pay monthly for the machine that now receives customers' log batches?",
+   "namespace": "ferrous",
+   "kind": "chain",
+   "expected": [
+    "fm33",
+    "fm37"
+   ],
+   "answer": "41 euros a month, for Osprey, the Hetzner box.",
+   "id": "q32"
+  },
+  {
+   "q": "Who has to review a change from the release manager of early 2026 to the Debian packaging?",
+   "namespace": "ferrous",
+   "kind": "chain",
+   "expected": [
+    "fm11",
+    "fm38"
+   ],
+   "answer": "Priyanka. Mateo was release manager, and she reviews his packaging changes.",
+   "id": "q33"
+  },
+  {
+   "q": "Whose internet bill does the machine doing our Mac builds depend on?",
+   "namespace": "ferrous",
+   "kind": "chain",
+   "expected": [
+    "fm43",
+    "fm46"
+   ],
+   "answer": "Aku's, Bertil's housemate, who pays for the fibre line behind the Mac mini.",
+   "id": "q34"
+  },
+  {
+   "q": "Is the person who posts outage updates going to be able to get into payments as backup?",
+   "namespace": "ferrous",
+   "kind": "chain",
+   "expected": [
+    "fm26",
+    "fm50"
+   ],
+   "answer": "Yes. Ines posts incident updates and becomes backup payment admin from January 2027.",
+   "id": "q35"
+  },
+  {
+   "q": "Does whoever drew our logo share a desk with the person answering support emails?",
+   "namespace": "ferrous",
+   "kind": "chain",
+   "expected": [
+    "fm42",
+    "fm48"
+   ],
+   "answer": "Yes. Lucía Ferreyra drew the logo and shares a desk with Mateo, who handles support.",
+   "id": "q36"
+  },
+  {
+   "q": "Which city is the person who now tags versions moving to next year?",
+   "namespace": "ferrous",
+   "kind": "chain",
+   "expected": [
+    "fm41",
+    "fm49"
+   ],
+   "answer": "Bengaluru, in January 2027. Priyanka handles tagging now.",
+   "id": "q37"
+  },
+  {
+   "q": "Does the partner of the docs writer get paid for checking the translations?",
+   "namespace": "ferrous",
+   "kind": "chain",
+   "expected": [
+    "fm9",
+    "fm19"
+   ],
+   "answer": "No. Duarte, Ines's partner, checks the Portuguese strings for free.",
+   "id": "q38"
+  },
+  {
+   "q": "Who holds the signing token, and what desk arrangement does that person have?",
+   "namespace": "ferrous",
+   "kind": "chain",
+   "expected": [
+    "fm39",
+    "fm42"
+   ],
+   "answer": "Mateo holds it. He shares a coworking desk in Montevideo with designer Lucía Ferreyra.",
+   "id": "q39"
+  },
+  {
+   "q": "Where does the person who reviews all protocol changes keep the Apple build machine?",
+   "namespace": "ferrous",
+   "kind": "chain",
+   "expected": [
+    "fm15",
+    "fm43"
+   ],
+   "answer": "At his home. Bertil reviews protocol changes and hosts the Mac mini.",
+   "id": "q40"
+  },
+  {
+   "q": "What runs on the same server as the thing that replaced our old queue, and what's that server's monthly cost?",
+   "namespace": "ferrous",
+   "kind": "chain",
+   "expected": [
+    "fm45",
+    "fm33",
+    "fm37"
+   ],
+   "answer": "NATS runs alongside the ingest service, on Osprey (Hetzner), which costs 41 euros a month.",
+   "id": "q41"
+  },
+  {
+   "q": "Who looks after the payment code, and what's their backup plan when the power goes out?",
+   "namespace": "ferrous",
+   "kind": "chain",
+   "expected": [
+    "fm6",
+    "fm14"
+   ],
+   "answer": "Priyanka. She keeps a battery pack for her router.",
+   "id": "q42"
+  },
+  {
+   "q": "What have we changed about where and how our builds run this year?",
+   "namespace": "ferrous",
+   "kind": "collection",
+   "expected": [
+    "fm22",
+    "fm43"
+   ],
+   "answer": "CI was on GitHub Actions in March, then moved to Buildkite on 29 September, with Bertil's Mac mini doing Apple jobs.",
+   "id": "q43"
+  },
+  {
+   "q": "List the tools or services that one of us recommended to the others.",
+   "namespace": "ferrous",
+   "kind": "collection",
+   "expected": [
+    "fm20",
+    "fm28",
+    "fm44"
+   ],
+   "answer": "Hetzner (Priyanka), uv (Mateo) and Plausible (Ines).",
+   "id": "q44"
+  },
+  {
+   "q": "Where does our customer and account data get stored or backed up?",
+   "namespace": "ferrous",
+   "kind": "collection",
+   "expected": [
+    "fm17",
+    "fm30",
+    "fm31"
+   ],
+   "answer": "Log archives in the Backblaze bucket tarn-cold, account data in Postgres at Neon, and nightly database copies in a second bucket.",
+   "id": "q45"
+  },
+  {
+   "q": "Which duties has Mateo picked up or handed off since the autumn started?",
+   "namespace": "ferrous",
+   "kind": "collection",
+   "expected": [
+    "fm41",
+    "fm48"
+   ],
+   "answer": "He handed version tagging and release notes to Priyanka and took over the support inbox.",
+   "id": "q46"
+  },
+  {
+   "q": "What do I need to keep in mind about Priyanka's availability and moving when planning January?",
+   "namespace": "ferrous",
+   "kind": "collection",
+   "expected": [
+    "fm49",
+    "fm41"
+   ],
+   "answer": "She moves to Bengaluru in January and handles releases, so she asked for none in the second week.",
+   "id": "q47"
+  },
+  {
+   "q": "Which services have we used to take card payments for the hosted plans?",
+   "namespace": "ferrous",
+   "kind": "collection",
+   "expected": [
+    "fm7",
+    "fm29",
+    "fm40"
+   ],
+   "answer": "Paddle at first; moving to Stripe began in May, and since 1 September everything runs through Stripe.",
+   "id": "q48"
+  },
+  {
+   "q": "What money matters run through Ines, now or from January?",
+   "namespace": "ferrous",
+   "kind": "collection",
+   "expected": [
+    "fm23",
+    "fm50"
+   ],
+   "answer": "Domain renewals on her personal card, reimbursed quarterly, and backup admin of the payment dashboard from January.",
+   "id": "q49"
+  },
+  {
+   "q": "Which pieces of the project has Mateo recommended, rewritten or packaged?",
+   "namespace": "ferrous",
+   "kind": "collection",
+   "expected": [
+    "fm8",
+    "fm21",
+    "fm28"
+   ],
+   "answer": "He maintains the Homebrew tap and Debian packages, rewrote the SQLite search index, and recommended uv.",
+   "id": "q50"
+  },
+  {
+   "q": "What hosting changes happened to the log receiving side, both machine and queue?",
+   "namespace": "ferrous",
+   "kind": "collection",
+   "expected": [
+    "fm33",
+    "fm45"
+   ],
+   "answer": "The receiver moved to Hetzner in June, and NATS replaced Redis in October.",
+   "id": "q51"
+  },
+  {
+   "q": "How much more is a new Pro seat now than at the start of the year?",
+   "namespace": "ferrous",
+   "kind": "comparison",
+   "expected": [
+    "fm3",
+    "fm24"
+   ],
+   "answer": "3 euros more per month: 12 instead of 9.",
+   "id": "q52"
+  },
+  {
+   "q": "Does paying yearly for Pro save money over paying each month?",
+   "namespace": "ferrous",
+   "kind": "comparison",
+   "expected": [
+    "fm24",
+    "fm47"
+   ],
+   "answer": "Yes. 120 euros a year versus 144 at the monthly rate for new subscribers, saving 24.",
+   "id": "q53"
+  },
+  {
+   "q": "Is the new server cheaper than the old one we rented?",
+   "namespace": "ferrous",
+   "kind": "comparison",
+   "expected": [
+    "fm12",
+    "fm37"
+   ],
+   "answer": "Yes, 41 euros against 64, so 23 euros less a month.",
+   "id": "q54"
+  },
+  {
+   "q": "Can people on the free plan see further back than we first decided?",
+   "namespace": "ferrous",
+   "kind": "comparison",
+   "expected": [
+    "fm13",
+    "fm32"
+   ],
+   "answer": "Yes, 7 days, up from 3.",
+   "id": "q55"
+  },
+  {
+   "q": "Did the request limit go up since spring, and by how much?",
+   "namespace": "ferrous",
+   "kind": "comparison",
+   "expected": [
+    "fm18",
+    "fm36"
+   ],
+   "answer": "Yes, it doubled from 600 to 1200 per minute per workspace.",
+   "id": "q56"
+  },
+  {
+   "q": "Are we releasing more or less often than the schedule from January?",
+   "namespace": "ferrous",
+   "kind": "comparison",
+   "expected": [
+    "fm10",
+    "fm35"
+   ],
+   "answer": "Less often: every six weeks instead of monthly.",
+   "id": "q57"
+  },
+  {
+   "q": "Who did version tagging in spring versus who does it now?",
+   "namespace": "ferrous",
+   "kind": "comparison",
+   "expected": [
+    "fm11",
+    "fm41"
+   ],
+   "answer": "Mateo then, Priyanka now.",
+   "id": "q58"
+  },
+  {
+   "q": "Which costs more each month, the account database or the new server?",
+   "namespace": "ferrous",
+   "kind": "comparison",
+   "expected": [
+    "fm31",
+    "fm37"
+   ],
+   "answer": "The server: 41 euros against about 19 dollars for the database.",
+   "id": "q59"
+  },
+  {
+   "q": "Did we start moving off the first payment provider before or after raising the Pro price?",
+   "namespace": "ferrous",
+   "kind": "comparison",
+   "expected": [
+    "fm7",
+    "fm29",
+    "fm24"
+   ],
+   "answer": "After. The price rose on 7 April and the move from Paddle to Stripe began on 12 May.",
+   "id": "q60"
+  },
+  {
+   "q": "Who do I ask when the integration with our outside lab bills wrong, and what do we pay that lab monthly?",
+   "namespace": "larkspur",
+   "kind": "chain",
+   "expected": [
+    "lm24",
+    "lm25"
+   ],
+   "answer": "Ask Marisela, who built the Corvid Diagnostics integration. Corvid charges a flat £340 a month.",
+   "id": "q61"
+  },
+  {
+   "q": "When does the person who built the phone app's offline sync usually disappear during the week?",
+   "namespace": "larkspur",
+   "kind": "chain",
+   "expected": [
+    "lm45",
+    "lm21"
+   ],
+   "answer": "Tobiah, who wrote the current sync layer, is usually away on Friday afternoons.",
+   "id": "q62"
+  },
+  {
+   "q": "What was added so the charts kept by the guy who runs the nightly exports stop slowing things down?",
+   "namespace": "larkspur",
+   "kind": "chain",
+   "expected": [
+    "lm18",
+    "lm47"
+   ],
+   "answer": "A read replica of the database, for the reporting dashboard's heavy queries (Dacre's).",
+   "id": "q63"
+  },
+  {
+   "q": "What time of day should I book a call with whoever decides database schema changes?",
+   "namespace": "larkspur",
+   "kind": "chain",
+   "expected": [
+    "lm2",
+    "lm20"
+   ],
+   "answer": "Before 15:00 UK time, since Ingrid decides schema changes and lives in Tromsø.",
+   "id": "q64"
+  },
+  {
+   "q": "Who do I contact about our biggest client's day-to-day issues, and when does she run training?",
+   "namespace": "larkspur",
+   "kind": "chain",
+   "expected": [
+    "lm12",
+    "lm11"
+   ],
+   "answer": "Sunniva is Hollowmere's contact, and she runs training calls on Thursdays.",
+   "id": "q65"
+  },
+  {
+   "q": "Is the biggest customer's stock system at risk of hitting our current request limit if it speeds up?",
+   "namespace": "larkspur",
+   "kind": "chain",
+   "expected": [
+    "lm16",
+    "lm31"
+   ],
+   "answer": "Hollowmere's system uses the public API, which now allows 300 calls a minute. Polling every few minutes is far below that.",
+   "id": "q66"
+  },
+  {
+   "q": "Which company now sends the texts for the thing Kwabena owns, and what's their minimum spend?",
+   "namespace": "larkspur",
+   "kind": "chain",
+   "expected": [
+    "lm3",
+    "lm42",
+    "lm43"
+   ],
+   "answer": "Pingwell, with a $200 monthly minimum.",
+   "id": "q67"
+  },
+  {
+   "q": "Whose card pays for the error tracker that our reminder service owner suggested?",
+   "namespace": "larkspur",
+   "kind": "chain",
+   "expected": [
+    "lm32",
+    "lm33",
+    "lm3"
+   ],
+   "answer": "Devraj's company card, at $89 a month for Lanternlog.",
+   "id": "q68"
+  },
+  {
+   "q": "When is the best time to send a review request to whoever checks tax calculation changes?",
+   "namespace": "larkspur",
+   "kind": "chain",
+   "expected": [
+    "lm6",
+    "lm48"
+   ],
+   "answer": "First thing in the morning (Noor).",
+   "id": "q69"
+  },
+  {
+   "q": "How much does the managed host for our main database cost us now?",
+   "namespace": "larkspur",
+   "kind": "chain",
+   "expected": [
+    "lm26",
+    "lm46"
+   ],
+   "answer": "Nimbusforge's bill was £1,420 a month as of November 2026.",
+   "id": "q70"
+  },
+  {
+   "q": "What fee do we pay per transaction to whoever is replacing our old card processor?",
+   "namespace": "larkspur",
+   "kind": "chain",
+   "expected": [
+    "lm37",
+    "lm38"
+   ],
+   "answer": "Fennick Pay charges 2.1 percent.",
+   "id": "q71"
+  },
+  {
+   "q": "Where does the person who now signs off privacy spend most of her other time?",
+   "namespace": "larkspur",
+   "kind": "chain",
+   "expected": [
+    "lm39",
+    "lm17"
+   ],
+   "answer": "Yelena answers support tickets and maintains the help centre articles.",
+   "id": "q72"
+  },
+  {
+   "q": "What did we change about how and when we ship backend code over this year?",
+   "namespace": "larkspur",
+   "kind": "collection",
+   "expected": [
+    "lm14",
+    "lm35",
+    "lm50"
+   ],
+   "answer": "Tuesday mornings, then Wednesdays from July, then Tuesdays and Thursdays from 7 December, with a freeze from 21 December.",
+   "id": "q73"
+  },
+  {
+   "q": "Which outside vendors did we swap out or drop during the autumn and late summer?",
+   "namespace": "larkspur",
+   "kind": "collection",
+   "expected": [
+    "lm37",
+    "lm42",
+    "lm45"
+   ],
+   "answer": "Quillpay is being replaced by Fennick Pay, Telvora by Pingwell for reminder texts, and Driftkeel by Tobiah's own sync layer.",
+   "id": "q74"
+  },
+  {
+   "q": "What are all the recurring software and hosting bills we have figures for right now?",
+   "namespace": "larkspur",
+   "kind": "collection",
+   "expected": [
+    "lm25",
+    "lm33",
+    "lm46",
+    "lm43"
+   ],
+   "answer": "Corvid £340 a month, Lanternlog $89, Nimbusforge £1,420, and Pingwell at least $200.",
+   "id": "q75"
+  },
+  {
+   "q": "Which responsibilities have moved from one person to someone else since summer?",
+   "namespace": "larkspur",
+   "kind": "collection",
+   "expected": [
+    "lm36",
+    "lm39",
+    "lm44"
+   ],
+   "answer": "Tax and invoice reviews went to Marisela during Noor's leave (since ended), compliance sign-off moved from Oisin to Yelena, and new clinic setup from Sunniva to Ruairi.",
+   "id": "q76"
+  },
+  {
+   "q": "What do I need to know about Hollowmere before meeting them?",
+   "namespace": "larkspur",
+   "kind": "collection",
+   "expected": [
+    "lm12",
+    "lm16",
+    "lm30"
+   ],
+   "answer": "Six sites, Sunniva is their contact, their inventory system pulls appointments via our API, and in June they asked for split invoices.",
+   "id": "q77"
+  },
+  {
+   "q": "How has the on-call schedule changed since it started rotating?",
+   "namespace": "larkspur",
+   "kind": "collection",
+   "expected": [
+    "lm22",
+    "lm41"
+   ],
+   "answer": "It rotated weekly among four engineers from March, then fortnightly from 5 October.",
+   "id": "q78"
+  },
+  {
+   "q": "What complaints or problems have we had around appointment reminders?",
+   "namespace": "larkspur",
+   "kind": "collection",
+   "expected": [
+    "lm42",
+    "lm49"
+   ],
+   "answer": "Repeated delivery delays led to the switch to Pingwell, and Brackenfold Vets complained about reminder timing.",
+   "id": "q79"
+  },
+  {
+   "q": "Where do various teammates live, and what does that mean for scheduling them?",
+   "namespace": "larkspur",
+   "kind": "collection",
+   "expected": [
+    "lm20",
+    "lm21",
+    "lm48"
+   ],
+   "answer": "Ingrid in Tromsø prefers before 15:00 UK, Tobiah in Ghent is usually away Friday afternoons, and Noor in Leeds likes review requests first thing.",
+   "id": "q80"
+  },
+  {
+   "q": "Which tools or services did teammates themselves recommend, and are we still using them?",
+   "namespace": "larkspur",
+   "kind": "collection",
+   "expected": [
+    "lm10",
+    "lm45",
+    "lm32"
+   ],
+   "answer": "Tobiah recommended Driftkeel, since dropped. Kwabena recommended Lanternlog, which was adopted.",
+   "id": "q81"
+  },
+  {
+   "q": "Is the new per-text price cheaper than what we paid the old gateway last?",
+   "namespace": "larkspur",
+   "kind": "comparison",
+   "expected": [
+    "lm28",
+    "lm43"
+   ],
+   "answer": "Yes: Pingwell quoted 1.7 cents against Telvora's last 2.3 cents, though Pingwell has a $200 monthly minimum.",
+   "id": "q82"
+  },
+  {
+   "q": "How much did the text gateway we started the year with raise its rate?",
+   "namespace": "larkspur",
+   "kind": "comparison",
+   "expected": [
+    "lm5",
+    "lm28"
+   ],
+   "answer": "Telvora went from 1.9 to 2.3 cents a segment, up 0.4 cents.",
+   "id": "q83"
+  },
+  {
+   "q": "Are card fees lower with the new processor than with the old one?",
+   "namespace": "larkspur",
+   "kind": "comparison",
+   "expected": [
+    "lm8",
+    "lm38"
+   ],
+   "answer": "Yes, 2.1 percent with Fennick versus 2.6 percent with Quillpay.",
+   "id": "q84"
+  },
+  {
+   "q": "How much has the database hosting bill gone up since the spring budget review, and why?",
+   "namespace": "larkspur",
+   "kind": "comparison",
+   "expected": [
+    "lm27",
+    "lm46"
+   ],
+   "answer": "Up about £270, from £1,150 to £1,420, mostly because of the added read replica.",
+   "id": "q85"
+  },
+  {
+   "q": "How many more API calls a minute can clients make now than at the start of the year?",
+   "namespace": "larkspur",
+   "kind": "comparison",
+   "expected": [
+    "lm15",
+    "lm31"
+   ],
+   "answer": "180 more: 300 now versus 120 set in February.",
+   "id": "q86"
+  },
+  {
+   "q": "Which costs us more monthly, lab API access or database hosting, and by how much?",
+   "namespace": "larkspur",
+   "kind": "comparison",
+   "expected": [
+    "lm25",
+    "lm46"
+   ],
+   "answer": "Database hosting, by £1,080 (£1,420 against £340).",
+   "id": "q87"
+  },
+  {
+   "q": "Do the customer review meetings happen as often as the onboarding training calls?",
+   "namespace": "larkspur",
+   "kind": "comparison",
+   "expected": [
+    "lm34",
+    "lm11"
+   ],
+   "answer": "No. The customer review is fortnightly; training calls are weekly on Thursdays.",
+   "id": "q88"
+  },
+  {
+   "q": "Does each engineer hold the pager longer now than in spring?",
+   "namespace": "larkspur",
+   "kind": "comparison",
+   "expected": [
+    "lm22",
+    "lm41"
+   ],
+   "answer": "Yes, a fortnight now versus a week.",
+   "id": "q89"
+  },
+  {
+   "q": "Who handled a brand new clinic's setup in spring versus who would now?",
+   "namespace": "larkspur",
+   "kind": "comparison",
+   "expected": [
+    "lm11",
+    "lm44"
+   ],
+   "answer": "Sunniva then, Ruairi now.",
+   "id": "q90"
+  },
+  {
+   "q": "Is the friend who minds my dog overnight working any nights these days?",
+   "namespace": "default",
+   "kind": "chain",
+   "expected": [
+    "dm13",
+    "dm39"
+   ],
+   "answer": "Yes. Dev has been on night shifts on alternate weeks at the depot since early October.",
+   "id": "q91"
+  },
+  {
+   "q": "Whose ladder did I actually pass on to my usual dog-sitter?",
+   "namespace": "default",
+   "kind": "chain",
+   "expected": [
+    "dm13",
+    "dm21"
+   ],
+   "answer": "Mrs Varga's. The ladder lent to Dev belongs to her.",
+   "id": "q92"
+  },
+  {
+   "q": "Which day does the physio visit the person asking to have Biscuit for a weekend?",
+   "namespace": "default",
+   "kind": "chain",
+   "expected": [
+    "dm49",
+    "dm37"
+   ],
+   "answer": "Mondays. Sunil Harte visits Mum, Celeste, at home.",
+   "id": "q93"
+  },
+  {
+   "q": "What did the man my neighbour recommended for the boiler charge in June?",
+   "namespace": "default",
+   "kind": "chain",
+   "expected": [
+    "dm7",
+    "dm24"
+   ],
+   "answer": "95 pounds (Terry Oakshott).",
+   "id": "q94"
+  },
+  {
+   "q": "Can I still book my usual boiler person in January?",
+   "namespace": "default",
+   "kind": "chain",
+   "expected": [
+    "dm7",
+    "dm42"
+   ],
+   "answer": "No. Terry Oakshott retires at Christmas and won't take bookings in the new year.",
+   "id": "q95"
+  },
+  {
+   "q": "What's the cousin who got me onto my dentist paying for internet now?",
+   "namespace": "default",
+   "kind": "chain",
+   "expected": [
+    "dm11",
+    "dm46"
+   ],
+   "answer": "36 pounds a month, with Quillnet (Rafferty).",
+   "id": "q96"
+  },
+  {
+   "q": "Who's running the group now, with my original pottery teacher away?",
+   "namespace": "default",
+   "kind": "chain",
+   "expected": [
+    "dm9",
+    "dm35"
+   ],
+   "answer": "Wren Halloway, while Paulo Estrin is on sabbatical.",
+   "id": "q97"
+  },
+  {
+   "q": "How much will the accountant my walking companion suggested charge me this year?",
+   "namespace": "default",
+   "kind": "chain",
+   "expected": [
+    "dm17",
+    "dm27",
+    "dm43"
+   ],
+   "answer": "220 pounds, payable after filing (Gideon Mbeki, recommended by Priya).",
+   "id": "q98"
+  },
+  {
+   "q": "What else did the garage that fixed my brake pipe say needs doing?",
+   "namespace": "default",
+   "kind": "chain",
+   "expected": [
+    "dm30",
+    "dm48"
+   ],
+   "answer": "The clutch, within the year, at roughly 600 pounds.",
+   "id": "q99"
+  },
+  {
+   "q": "Which heating firm did the woman who takes in my parcels use?",
+   "namespace": "default",
+   "kind": "chain",
+   "expected": [
+    "dm8",
+    "dm38"
+   ],
+   "answer": "Ambergate Heating (Mrs Varga was pleased with them).",
+   "id": "q100"
+  },
+  {
+   "q": "What job did the person I send Sunday voice messages to move away for?",
+   "namespace": "default",
+   "kind": "chain",
+   "expected": [
+    "dm23",
+    "dm6"
+   ],
+   "answer": "A two-year research post in Porto (Noor).",
+   "id": "q101"
+  },
+  {
+   "q": "Why couldn't the person holding my sister's keys take the dog in October?",
+   "namespace": "default",
+   "kind": "chain",
+   "expected": [
+    "dm22",
+    "dm36"
+   ],
+   "answer": "Dev had flu, so Mrs Varga had Biscuit.",
+   "id": "q102"
+  },
+  {
+   "q": "How much have I actually spent on the car's insurance and repairs this year?",
+   "namespace": "default",
+   "kind": "collection",
+   "expected": [
+    "dm14",
+    "dm30"
+   ],
+   "answer": "592 pounds: 412 for insurance and 180 for the brake pipe repair.",
+   "id": "q103"
+  },
+  {
+   "q": "Which evenings are my two classes on at the moment?",
+   "namespace": "default",
+   "kind": "collection",
+   "expected": [
+    "dm16",
+    "dm40"
+   ],
+   "answer": "Portuguese on Wednesdays online and ceramics on Thursdays.",
+   "id": "q104"
+  },
+  {
+   "q": "Who has either looked after Biscuit or asked to have him?",
+   "namespace": "default",
+   "kind": "collection",
+   "expected": [
+    "dm13",
+    "dm36",
+    "dm49"
+   ],
+   "answer": "Dev, Mrs Varga and Mum (Celeste).",
+   "id": "q105"
+  },
+  {
+   "q": "What's changed about my ceramics class since I signed up?",
+   "namespace": "default",
+   "kind": "collection",
+   "expected": [
+    "dm9",
+    "dm16",
+    "dm35"
+   ],
+   "answer": "It moved from Tuesdays to Thursdays, and Wren Halloway took over from Paulo Estrin.",
+   "id": "q106"
+  },
+  {
+   "q": "Which people put me on to my boiler man, dentist and accountant?",
+   "namespace": "default",
+   "kind": "collection",
+   "expected": [
+    "dm7",
+    "dm11",
+    "dm27"
+   ],
+   "answer": "Boiler: the downstairs neighbour. Dentist: cousin Rafferty. Accountant: Priya.",
+   "id": "q107"
+  },
+  {
+   "q": "What did the June boiler service and my new specs frames come to altogether?",
+   "namespace": "default",
+   "kind": "collection",
+   "expected": [
+    "dm24",
+    "dm45"
+   ],
+   "answer": "260 pounds (95 plus 165).",
+   "id": "q108"
+  },
+  {
+   "q": "Looking at early next year, what have I got to arrange for the dog and boiler?",
+   "namespace": "default",
+   "kind": "collection",
+   "expected": [
+    "dm41",
+    "dm42"
+   ],
+   "answer": "Dog cover for the 12–17 February Porto trip, and a new boiler engineer since Terry is retiring.",
+   "id": "q109"
+  },
+  {
+   "q": "When is Mum's operation, and how long will she want someone staying?",
+   "namespace": "default",
+   "kind": "collection",
+   "expected": [
+    "dm31",
+    "dm15"
+   ],
+   "answer": "12 October 2026, with someone staying for the first fortnight.",
+   "id": "q110"
+  },
+  {
+   "q": "Remind me how my knee exercises have changed from the original plan.",
+   "namespace": "default",
+   "kind": "collection",
+   "expected": [
+    "dm10",
+    "dm19"
+   ],
+   "answer": "Started with step-downs and wall sits three times a week; single-leg squats were added and sessions cut to twice weekly.",
+   "id": "q111"
+  },
+  {
+   "q": "How much had the dog's monthly tablets gone up between January and May?",
+   "namespace": "default",
+   "kind": "comparison",
+   "expected": [
+    "dm4",
+    "dm20"
+   ],
+   "answer": "By 5 pounds, from 34 to 39.",
+   "id": "q112"
+  },
+  {
+   "q": "Am I paying more for internet since I switched, and by how much?",
+   "namespace": "default",
+   "kind": "comparison",
+   "expected": [
+    "dm5",
+    "dm26"
+   ],
+   "answer": "Yes, 7 pounds a month more: 38 versus 31.",
+   "id": "q113"
+  },
+  {
+   "q": "How far had my building society savings rate dropped by August?",
+   "namespace": "default",
+   "kind": "comparison",
+   "expected": [
+    "dm12",
+    "dm29"
+   ],
+   "answer": "By 0.5 points, from 4.1% to 3.6%.",
+   "id": "q114"
+  },
+  {
+   "q": "Is the new savings account much better than what the old one was last paying?",
+   "namespace": "default",
+   "kind": "comparison",
+   "expected": [
+    "dm29",
+    "dm50"
+   ],
+   "answer": "It pays 4.3% against 3.6%, 0.7 points more.",
+   "id": "q115"
+  },
+  {
+   "q": "Who pays more for broadband now, me or Rafferty?",
+   "namespace": "default",
+   "kind": "comparison",
+   "expected": [
+    "dm26",
+    "dm46"
+   ],
+   "answer": "You do: 38 pounds against his 36.",
+   "id": "q116"
+  },
+  {
+   "q": "Would the clutch job cost more than this year's car insurance?",
+   "namespace": "default",
+   "kind": "comparison",
+   "expected": [
+    "dm48",
+    "dm14"
+   ],
+   "answer": "Yes, about 600 pounds against 412, roughly 188 more.",
+   "id": "q117"
+  },
+  {
+   "q": "Which was dearer, the brake pipe repair or the boiler service?",
+   "namespace": "default",
+   "kind": "comparison",
+   "expected": [
+    "dm30",
+    "dm24"
+   ],
+   "answer": "The brake pipe repair: 180 versus 95 pounds.",
+   "id": "q118"
+  },
+  {
+   "q": "Did the Porto flights cost less than the deposits for the coast walk?",
+   "namespace": "default",
+   "kind": "comparison",
+   "expected": [
+    "dm41",
+    "dm32"
+   ],
+   "answer": "Yes, 126 pounds against 140, so 14 less.",
+   "id": "q119"
+  },
+  {
+   "q": "Is the accountant going to cost more than my new glasses frames did?",
+   "namespace": "default",
+   "kind": "comparison",
+   "expected": [
+    "dm43",
+    "dm45"
+   ],
+   "answer": "Yes, 220 pounds against 165, which is 55 more.",
+   "id": "q120"
+  }
+ ]
+}

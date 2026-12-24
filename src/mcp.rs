@@ -1,7 +1,7 @@
 //! MCP tools over stdio. Replies are plain, compact lines: every byte here
 //! ends up in the calling model's context.
 
-use crate::engine::{Engine, Expiry, Hit, Memory, lock, source};
+use crate::engine::{Engine, Expiry, FOLLOWED, Hit, Memory, lock, source};
 use crate::stale;
 use crate::text::approx_tokens;
 use crate::{inject, playbook, project, secrets};
@@ -426,6 +426,10 @@ pub fn reply(
         return Ok(facts);
     }
     let used = approx_tokens(&facts);
+    // What the encoders order holds the matches past the first few too, unless
+    // they keep their own order (a timeline, no encoder, a wider search).
+    let again = |h: &Hit| close.iter().any(|c| c.memory.id == h.memory.id);
+    let mix = used <= CLOSE_CAP && hits.len() > FOLLOWED && hits[FOLLOWED..].iter().any(again);
     let most = match k {
         Some(_) => room.min(CLOSE_CAP - PERSONAL_NOTE),
         None if none => room.min(CLOSE_BUDGET),
@@ -434,8 +438,20 @@ pub fn reply(
             CLOSE_WITH.saturating_sub(used).max(CLOSE_BESIDE).min(left)
         }
     };
+    // The same room, but the matches past the first few give way to what is
+    // closer or shares a name with those (`Engine::sharing_a_name`).
+    let (hits, facts, most) = if mix {
+        let first = hits[..FOLLOWED].to_vec();
+        let facts =
+            with_playbooks(e, nss, query, render_hits(&first, room, &notes_of(e, &first, &[])), budget)?;
+        let left = (used + most).saturating_sub(approx_tokens(&facts));
+        (first, facts, left)
+    } else {
+        (hits, facts, most)
+    };
     let close: Vec<Hit> = close
         .into_iter()
+        .filter(|c| hits.iter().all(|h| h.memory.id != c.memory.id))
         .take(if none { most_shown } else { most_shown.saturating_sub(hits.len()) })
         .collect();
     let notes = notes_of(e, &hits, &close);
@@ -834,7 +850,8 @@ impl Hippo {
         whether or not they answer: read them all. One that names no other person or project is about \
         this user or this project. Of two that disagree, the later one (date, then #) holds. Before you \
         answer, check that the memory is about the very thing asked. If none is, say it isn't stored rather \
-        than guess; you may add what is close, as what it is.")]
+        than guess; you may add what is close, as what it is. When the answer hangs on a person or thing that \
+        one of them names, or a part of it is missing, call again with that name or part before you answer.")]
     async fn recall(&self, Parameters(a): Parameters<RecallArgs>) -> Result<CallToolResult, McpError> {
         caught(|| self.recall_now(a))
     }
@@ -1280,13 +1297,15 @@ mod tests {
         let router = Hippo::tool_router();
         let d = router.get("recall").and_then(|t| t.description.as_deref()).unwrap();
         assert!(
-            d.ends_with(
+            d.contains(
                 "Of two that disagree, the later one (date, then #) holds. Before you answer, check that the \
                  memory is about the very thing asked. If none is, say it isn't stored rather than guess; you \
                  may add what is close, as what it is."
             ),
             "{d}"
         );
+        // Without this no model asked twice (see eval/several).
+        assert!(d.ends_with("call again with that name or part before you answer."), "{d}");
         assert!(d.contains("read them all. One that names no other person or project is about this user"));
     }
 

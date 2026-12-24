@@ -1,0 +1,1086 @@
+[
+{
+"query": "Who should I ask before changing retry settings on the service that runs on the same host as the email sender?",
+"also": [
+"retry policy owner",
+"retries configuration contact",
+"owner of the host shared with the email sender",
+"on-call for email sender machine"
+]
+},
+{
+"query": "monthly cost of the server running checkout",
+"also": [
+"checkout server monthly cost",
+"hosting cost for checkout service",
+"checkout instance pricing per month",
+"infrastructure bill for checkout"
+]
+},
+{
+"query": "Who maintains the service that goes stale when the scanner file arrives late?",
+"also": [
+"service maintainer owner",
+"scanner file late stale service",
+"scanner file delay freshness owner team",
+"on-call maintainer for scanner-dependent service"
+]
+},
+{
+"query": "What else does the person who copies the shutter test numbers across have to do before a listing goes live?",
+"also": [
+"shutter test results transfer listing publish steps",
+"pre-publish checklist for listing",
+"copying shutter test figures into listing before go-live",
+"who enters shutter test data and final steps before listing is live"
+]
+},
+{
+"query": "Has the fungus inspection place raised its prices, and by how much?",
+"also": [
+"mushroom inspection fees",
+"mold testing price increase",
+"fungus inspection cost change"
+]
+},
+{
+"query": "how often shipments arrive from main film body supplier",
+"also": [
+"film supplier delivery schedule",
+"film body vendor shipment frequency",
+"delivery cadence main film supplier",
+"supplier delivery frequency film"
+]
+},
+{
+"query": "where is the queue that feeds the job Dmitri suggested moving off the web server hosted",
+"also": [
+"Dmitri suggestion move job off web server",
+"background job queue hosting",
+"worker queue location",
+"message queue broker host"
+]
+},
+{
+"query": "Which login is needed to manage the queue behind image resizing?",
+"also": [
+"image resize queue credentials",
+"resizing worker queue login",
+"image processing queue account",
+"thumbnail job queue access"
+]
+},
+{
+"query": "what does the person who got the label limit raised check every month",
+"also": [
+"label limit increase monthly check",
+"monthly review label quota",
+"who was granted higher label limit recurring task",
+"label cap raise monthly duties"
+]
+},
+{
+"query": "processor switched to in November checkout quirk",
+"also": [
+"payment processor change November",
+"checkout payment gateway quirk",
+"new payment provider checkout edge case",
+"payment processor migration checkout behavior"
+]
+},
+{
+"query": "Who is building the replacement for the old handheld scanners, and what must its export keep?",
+"also": [
+"handheld scanner replacement developer",
+"scanner successor owner",
+"replacement scanner export requirements",
+"export must retain fields for scanner replacement"
+]
+},
+{
+"query": "What did the person who built the shutter tester get asked to keep compatible in his newer project?",
+"also": [
+"shutter tester builder newer project compatibility requirement",
+"shutter tester author next project must remain compatible with",
+"shutter tester developer compatibility constraint",
+"shutter tester maker later project backward compatible"
+]
+},
+{
+"query": "time to grade a new camera, how it has changed over this year",
+"also": [
+"camera grading time",
+"camera grading duration",
+"how long camera grading takes",
+"camera grade turnaround time"
+]
+},
+{
+"query": "How did the deploy rules change this year, including the holiday period?",
+"also": [
+"deployment freeze",
+"release policy change",
+"holiday deploy window",
+"change freeze calendar"
+]
+},
+{
+"query": "card processor history this year",
+"also": [
+"payment processor",
+"card payment provider",
+"merchant processor switch"
+]
+},
+{
+"query": "Sunniva tasks involvement getting listing live",
+"also": [
+"Sunniva responsibilities listing launch",
+"Sunniva owner publish listing",
+"listing go-live tasks assigned to Sunniva",
+"Sunniva role in listing publication"
+],
+"k": 10
+},
+{
+"query": "limits or quirks of outside services or marketplaces that could break tidepool code",
+"also": [
+"API rate limits and quotas",
+"third-party service constraints",
+"marketplace integration gotchas",
+"known external API issues"
+]
+},
+{
+"query": "What has Rafferty taken on since joining?",
+"also": [
+"Rafferty new assignments",
+"Rafferty tasks since joining",
+"Rafferty responsibilities added",
+"Rafferty ticket or project taken on"
+]
+},
+{
+"query": "What has Dmitri worked on: his old area and his new area?",
+"also": [
+"Dmitri previous team or responsibilities",
+"Dmitri new role or reassignment",
+"Dmitri moved to a different area",
+"Dmitri workstream history"
+]
+},
+{
+"query": "timing for parcels and bulk accessory orders before a busy week",
+"also": [
+"shipping deadlines for bulk orders",
+"order cutoff dates before peak week",
+"parcel delivery lead time for accessories",
+"restock schedule before busy period"
+]
+},
+{
+"query": "monthly running costs for our own servers, old and new services",
+"also": [
+"monthly server hosting cost",
+"infrastructure spend per month",
+"self-hosted server bill",
+"monthly VPS or colo cost"
+]
+},
+{
+"query": "Vellumpay rate change compared to start of year",
+"also": [
+"Vellumpay fee",
+"Vellumpay pricing",
+"Vellumpay rate increase",
+"Vellumpay starting rate January"
+]
+},
+{
+"query": "How much more is Marmot costing than it did in January?",
+"also": [
+"Marmot cost increase since January",
+"Marmot spending compared to January",
+"Marmot monthly cost January baseline",
+"Marmot price change"
+]
+},
+{
+"query": "customer return window length policy change since spring",
+"also": [
+"return policy",
+"returns window days",
+"refund period",
+"return deadline change"
+]
+},
+{
+"query": "label request ceiling limit tidepool",
+"also": [
+"label request limit increase",
+"maximum label requests quota",
+"label requests cap raised",
+"labeling request rate limit"
+]
+},
+{
+"query": "grading speed before Christmas compared with Ines's late May figure",
+"also": [
+"grading throughput",
+"marking rate",
+"papers graded per day",
+"Ines grading pace May"
+]
+},
+{
+"query": "monthly cost of the search service versus the box running checkout",
+"also": [
+"monthly hosting bill",
+"search service spend per month",
+"checkout server instance cost",
+"infrastructure cost per month"
+]
+},
+{
+"query": "Can I ship a Friday release? Friday deploy or release freeze policy",
+"also": [
+"Friday deploy freeze",
+"release day restrictions",
+"weekend release policy",
+"no Friday deployments"
+]
+},
+{
+"query": "How often pallets arrive and how pallet deliveries affected grading",
+"also": [
+"pallet delivery frequency",
+"pallet shipments increase",
+"grading impact of pallets",
+"pallet arrivals and grade changes"
+]
+},
+{
+"query": "Marmot bill sign-off from Tobiah required for new spend, before or after the increase",
+"also": [
+"Marmot invoice approval",
+"Tobiah approval for Marmot spend",
+"Marmot subscription price increase",
+"Marmot cost increase authorization"
+]
+},
+{
+"query": "Who covers for the log intake service on-call engineer when they are paged on a Thursday night?",
+"also": [
+"log intake on-call backup",
+"secondary on-call rota for log ingestion",
+"Thursday night pager cover",
+"escalation contact when log intake owner is unavailable"
+]
+},
+{
+"query": "monthly cost of the machine that receives customers' log batches",
+"also": [
+"log ingestion server monthly cost",
+"log collector VM monthly bill",
+"log batch receiver hosting fee",
+"monthly price of log intake server"
+]
+},
+{
+"query": "who must review a change from the release manager of early 2026 to the Debian packaging",
+"also": [
+"Debian packaging reviewer",
+"release manager packaging change review approval",
+"Debian packaging sign-off maintainer",
+"packaging change reviewers early 2026"
+]
+},
+{
+"query": "Mac build machine internet bill dependency, who pays for the internet connection used by the machine doing Mac builds",
+"also": [
+"build server internet account owner",
+"Mac build host network service billing",
+"CI runner ISP subscription",
+"who pays for the build machine's connection"
+]
+},
+{
+"query": "Can the person who posts outage updates get into payments as backup?",
+"also": [
+"outage communications owner backup access",
+"status page poster payments system access",
+"incident comms on-call backup permissions",
+"payments admin access backup person"
+]
+},
+{
+"query": "who designed or drew the logo and who answers support emails, and where they sit",
+"also": [
+"logo designer seating",
+"support email responder desk",
+"who sits where",
+"office seating arrangement"
+]
+},
+{
+"query": "city the person who tags versions is moving to next year",
+"also": [
+"release tagger relocation",
+"version tagging maintainer moving city",
+"moving next year new home city",
+"relocating in 2027 destination"
+]
+},
+{
+"query": "Is the partner of the docs writer paid for checking the translations?",
+"also": [
+"docs writer partner translation review pay",
+"translator reviewer compensation",
+"translation proofreading fee",
+"documentation translation checker payment"
+]
+},
+{
+"query": "Who holds the signing token and what desk arrangement does that person have?",
+"also": [
+"signing token holder",
+"signing key owner",
+"token custodian for ferrous",
+"desk assignment for token holder"
+]
+},
+{
+"query": "where the person who reviews all protocol changes keeps the Apple build machine",
+"also": [
+"Apple build machine location",
+"macOS build server location",
+"protocol change reviewer",
+"build machine storage location",
+"iOS build host"
+]
+},
+{
+"query": "What other services run on the server that hosts the new queue system that replaced the old queue, and what is that server's monthly cost?",
+"also": [
+"queue replacement host",
+"message queue server",
+"server monthly cost",
+"hosting bill per month"
+]
+},
+{
+"query": "who maintains the payment code and what is the backup plan during a power outage",
+"also": [
+"payment module owner",
+"payments code maintainer",
+"power outage contingency plan",
+"UPS or failover for payment processing"
+]
+},
+{
+"query": "changes to where and how our builds run this year",
+"also": [
+"build infrastructure changes",
+"CI pipeline migration",
+"build runner or environment updates",
+"build location and method changes"
+],
+"k": 10
+},
+{
+"query": "tools or services recommended to the team in the ferrous project",
+"also": [
+"recommended tool",
+"suggested service",
+"recommendation for the team",
+"we should use"
+]
+},
+{
+"query": "Where is customer and account data stored or backed up in the ferrous project?",
+"also": [
+"customer database location",
+"account data storage",
+"backup schedule for customer records",
+"where customer data is kept",
+"data backup location"
+]
+},
+{
+"query": "Mateo duties handed off or picked up since autumn",
+"also": [
+"Mateo task reassignment",
+"Mateo responsibilities transferred",
+"Mateo took over ownership",
+"Mateo handover autumn 2026"
+]
+},
+{
+"query": "Priyanka availability and moving plans for January",
+"also": [
+"Priyanka schedule or unavailable dates",
+"Priyanka moving house or relocation",
+"January travel or move conflicts",
+"Priyanka's dates and commitments in January"
+]
+},
+{
+"query": "Which services have we used to take card payments for the hosted plans?",
+"also": [
+"payment processor for hosted plans",
+"card payment provider",
+"Stripe checkout hosted plans",
+"billing provider subscriptions"
+]
+},
+{
+"query": "money matters with Ines, payments, debts, or finances from now or January",
+"also": [
+"Ines payment",
+"Ines loan or debt",
+"shared expenses with Ines",
+"Ines money owed January"
+]
+},
+{
+"query": "Which pieces of the ferrous project has Mateo recommended, rewritten, or packaged?",
+"also": [
+"Mateo suggested or proposed changes to ferrous modules",
+"Mateo refactored or rewrote ferrous code",
+"Mateo packaged or bundled ferrous components",
+"Mateo's contributions and recommendations for ferrous"
+]
+},
+{
+"query": "hosting changes to the log receiving side: machine and queue",
+"also": [
+"log receiver server migration",
+"log ingestion host move",
+"log intake queue hosting change",
+"log consumer machine and message queue relocation"
+]
+},
+{
+"query": "Pro seat price change since start of year",
+"also": [
+"Pro plan price increase",
+"Pro seat cost",
+"new Pro seat pricing",
+"Pro subscription per-seat rate"
+]
+},
+{
+"query": "Does paying yearly for Pro save money over paying monthly?",
+"also": [
+"Pro plan annual vs monthly billing price",
+"yearly subscription discount",
+"annual plan savings",
+"monthly subscription cost"
+]
+},
+{
+"query": "new server cost compared to old rented server pricing",
+"also": [
+"server price comparison",
+"hosting cost old vs new server",
+"monthly server rental fee",
+"infrastructure spending before and after migration"
+]
+},
+{
+"query": "Can people on the free plan see further back than we first decided?",
+"also": [
+"free plan history retention limit",
+"free tier lookback window decision",
+"free users data access period",
+"free plan visibility how far back"
+]
+},
+{
+"query": "Did the request limit go up since spring, and by how much?",
+"also": [
+"rate limit increase",
+"request quota raised",
+"API request cap change",
+"throttling limit spring"
+]
+},
+{
+"query": "Release frequency compared to the January release schedule for ferrous",
+"also": [
+"release cadence",
+"release schedule from January",
+"how often we ship releases",
+"release train plan"
+]
+},
+{
+"query": "Who did version tagging in spring versus who does it now?",
+"also": [
+"release tagging owner",
+"who creates version tags",
+"git tag release process",
+"spring release tagger"
+]
+},
+{
+"query": "monthly cost of the account database versus the new server",
+"also": [
+"account database monthly cost",
+"new server monthly price",
+"server hosting fee per month",
+"database hosting cost",
+"recurring infrastructure spend"
+]
+},
+{
+"query": "order of moving off the first payment provider relative to raising the Pro price",
+"also": [
+"payment processor migration",
+"switch payment provider",
+"Pro plan price increase",
+"Pro tier price change"
+]
+},
+{
+"query": "who to ask when the outside lab integration bills incorrectly, and the monthly amount paid to the outside lab",
+"also": [
+"outside lab billing contact",
+"external laboratory integration owner",
+"lab vendor monthly fee",
+"lab invoice discrepancy escalation"
+]
+},
+{
+"query": "availability schedule of the developer who built the phone app's offline sync",
+"also": [
+"offline sync author",
+"offline sync developer availability",
+"who implemented offline sync in the mobile app",
+"work hours of the offline sync engineer"
+]
+},
+{
+"query": "What was added so the charts kept by the person who runs the nightly exports stop slowing things down?",
+"also": [
+"nightly export charts performance fix",
+"nightly export dashboard slowdown optimization",
+"chart caching for nightly export job",
+"index or cache added for export charts"
+]
+},
+{
+"query": "who decides database schema changes, and what time of day to book a call with them",
+"also": [
+"database schema approver",
+"schema change owner",
+"DBA contact for migrations",
+"best time to schedule a call with the database team"
+]
+},
+{
+"query": "Who is the contact for our biggest client's day-to-day issues, and when does she run training?",
+"also": [
+"biggest client day-to-day contact",
+"key account manager for largest client",
+"client training schedule",
+"largest customer support contact and training session dates"
+]
+},
+{
+"query": "biggest customer stock system request limit rate limit speed up",
+"also": [
+"largest client inventory system API rate limit",
+"top customer stock sync throughput quota",
+"key account inventory integration request cap",
+"major customer stock feed throttling threshold"
+]
+},
+{
+"query": "Which company sends the texts for the thing Kwabena owns, and what is their minimum spend?",
+"also": [
+"Kwabena's subscription provider",
+"SMS sender for Kwabena's account",
+"text message service company",
+"minimum spend requirement"
+]
+},
+{
+"query": "Whose card pays for the error tracker suggested by the reminder service owner",
+"also": [
+"error tracking subscription payment card",
+"error monitoring tool billing owner",
+"Sentry billing card",
+"reminder service error tracker expense paid by"
+]
+},
+{
+"query": "When is the best time to send a review request to whoever checks tax calculation changes?",
+"also": [
+"tax calculation review process",
+"reviewer for tax logic changes",
+"when to request tax code review",
+"tax change approval timing"
+]
+},
+{
+"query": "What does the managed host for our main database cost per month now?",
+"also": [
+"managed database hosting cost",
+"database hosting bill",
+"monthly database plan price",
+"main database hosting fee"
+]
+},
+{
+"query": "per-transaction fee for the new card processor replacing our old one",
+"also": [
+"card processing fee per transaction",
+"payment processor rate",
+"merchant processing fees",
+"transaction fee new payment provider"
+]
+},
+{
+"query": "Where does the person who now signs off privacy spend most of her other time?",
+"also": [
+"privacy sign-off approver",
+"privacy reviewer's main other activity",
+"person who approves privacy decisions, free time",
+"privacy approver's hobbies or main commitments",
+"where the privacy sign-off person spends time"
+]
+},
+{
+"query": "How and when we ship backend code: what changed this year in backend release process and deployment timing",
+"also": [
+"backend deployment process changes",
+"release schedule for backend services",
+"when backend code gets deployed",
+"backend shipping cadence and pipeline updates"
+]
+},
+{
+"query": "outside vendors swapped out or dropped in late summer and autumn",
+"also": [
+"vendor replaced",
+"supplier switched",
+"contractor terminated",
+"dropped provider",
+"vendor change"
+]
+},
+{
+"query": "recurring software and hosting bills subscription costs monthly annual fees",
+"also": [
+"monthly subscription cost",
+"hosting plan fee",
+"SaaS license renewal price",
+"recurring bill amount"
+],
+"k": 20
+},
+{
+"query": "responsibilities moved from one person to another since summer",
+"also": [
+"ownership transferred",
+"handed over to",
+"reassigned to new owner",
+"took over responsibility"
+]
+},
+{
+"query": "What do I need to know about Hollowmere before meeting them?",
+"also": [
+"Hollowmere meeting notes",
+"Hollowmere contact background",
+"Hollowmere company or person briefing",
+"Hollowmere prior conversations"
+]
+},
+{
+"query": "How has the on-call schedule changed since it started rotating?",
+"also": [
+"on-call rotation changes",
+"on-call schedule history",
+"pager rotation updates",
+"on-call shift changes since rotation began"
+]
+},
+{
+"query": "What complaints or problems have we had around appointment reminders?",
+"also": [
+"appointment reminder issues",
+"reminder complaints",
+"missed appointment notifications",
+"booking reminder bugs"
+]
+},
+{
+"query": "where do teammates live and time zones for scheduling",
+"also": [
+"teammate location",
+"team members time zone",
+"colleague home city",
+"working hours by location"
+]
+},
+{
+"query": "tools or services teammates recommended for the larkspur project, and whether we are still using them",
+"also": [
+"team recommendation tool service",
+"recommended library or vendor",
+"teammate suggested software adopted",
+"tool still in use deprecated"
+]
+},
+{
+"query": "new per-text price compared with what we paid the old gateway last",
+"also": [
+"per-message price",
+"per-SMS rate",
+"gateway pricing before the switch",
+"previous provider cost per text"
+]
+},
+{
+"query": "How much did the text gateway we started the year with raise its rate?",
+"also": [
+"SMS gateway price increase",
+"messaging provider rate hike",
+"text messaging vendor cost change",
+"SMS provider per-message fee"
+]
+},
+{
+"query": "card fees new processor vs old processor comparison",
+"also": [
+"payment processing fees",
+"transaction fee rates",
+"merchant processor rates",
+"processing costs per card transaction"
+]
+},
+{
+"query": "How much has the database hosting bill gone up since the spring budget review, and why?",
+"also": [
+"database hosting cost increase",
+"database hosting invoice growth since spring budget",
+"spring budget review database hosting spend",
+"why database hosting costs rose"
+]
+},
+{
+"query": "API rate limit: requests per minute allowed for clients, change since start of year",
+"also": [
+"API request rate limit per minute",
+"requests per minute quota",
+"throttling limit RPM",
+"rate limit increase"
+]
+},
+{
+"query": "monthly cost of lab API access versus database hosting for larkspur",
+"also": [
+"lab API subscription fee",
+"database hosting bill",
+"monthly infrastructure spend",
+"API and database running costs per month"
+]
+},
+{
+"query": "customer review meetings frequency versus onboarding training calls frequency",
+"also": [
+"customer review meeting cadence",
+"onboarding training call schedule",
+"how often customer review meetings are held",
+"recurring onboarding training sessions"
+]
+},
+{
+"query": "pager on-call duration per engineer, spring vs now, larkspur",
+"also": [
+"on-call rotation hours per engineer",
+"pager shift length spring",
+"on-call load per person",
+"pager duty hours engineers"
+]
+},
+{
+"query": "who handled the brand new clinic's setup in spring, and who would handle it now",
+"also": [
+"clinic setup owner",
+"clinic onboarding responsible person",
+"clinic launch assigned to",
+"clinic setup handover spring"
+]
+},
+{
+"query": "Is the friend who minds my dog overnight working any nights these days?",
+"also": [
+"dog sitter overnight schedule",
+"pet sitter availability nights",
+"friend dog sitting this week",
+"overnight dog care booking"
+]
+},
+{
+"query": "Whose ladder did the user pass on to their usual dog-sitter?",
+"also": [
+"ladder lent to dog sitter",
+"ladder given to pet sitter",
+"borrowed ladder returned to dog walker",
+"ladder handed over to dog-sitter"
+]
+},
+{
+"query": "Which day does the physio visit the person asking to have Biscuit for a weekend?",
+"also": [
+"physiotherapy appointment day",
+"physio visit schedule",
+"Biscuit weekend pet sitting request",
+"physiotherapist visit weekday"
+]
+},
+{
+"query": "man recommended by neighbour for boiler charge in June",
+"also": [
+"boiler service engineer recommendation",
+"heating engineer neighbour referral",
+"boiler repair contractor June",
+"gas engineer recommended by neighbour"
+]
+},
+{
+"query": "Can I still book my usual boiler person in January?",
+"also": [
+"boiler engineer appointment",
+"boiler service booking",
+"heating engineer January",
+"gas engineer annual service"
+]
+},
+{
+"query": "cousin who got me onto my dentist paying for internet",
+"also": [
+"dentist pays for internet",
+"cousin referral dentist internet plan",
+"dental office covers home internet",
+"relative recommended dentist internet benefit"
+]
+},
+{
+"query": "who is running the pottery group now while the original pottery teacher is away",
+"also": [
+"pottery class substitute teacher",
+"pottery group leader",
+"pottery instructor covering for teacher",
+"temporary pottery teacher"
+]
+},
+{
+"query": "accountant fees charged this year, as suggested by walking companion",
+"also": [
+"accountant fee",
+"accounting service cost",
+"tax preparer rate",
+"bookkeeper charges"
+]
+},
+{
+"query": "What else did the garage say needs doing after fixing my brake pipe?",
+"also": [
+"brake pipe repair garage recommendations",
+"mechanic advice after brake line fix",
+"car service follow-up work",
+"garage quote for remaining repairs"
+]
+},
+{
+"query": "heating firm used by the woman who takes in parcels",
+"also": [
+"heating engineer company",
+"boiler service company",
+"central heating contractor",
+"parcel neighbour heating supplier"
+]
+},
+{
+"query": "Who does the user send Sunday voice messages to, and what job did that person move away for?",
+"also": [
+"Sunday voice notes recipient",
+"friend who moved away for work",
+"relocated for a job",
+"Sunday voice memo contact"
+]
+},
+{
+"query": "Why couldn't the person holding my sister's keys take the dog in October?",
+"also": [
+"dog sitter unavailable October",
+"pet sitter with sister's keys",
+"key holder couldn't walk the dog October"
+]
+},
+{
+"query": "How much has been spent on the car's insurance and repairs in 2026?",
+"also": [
+"car insurance premium",
+"auto repair costs",
+"vehicle maintenance expenses",
+"mechanic invoices"
+]
+},
+{
+"query": "which evenings are my two classes on at the moment",
+"also": [
+"class schedule",
+"evening course days",
+"weekly class timetable",
+"night class times"
+]
+},
+{
+"query": "Who has looked after Biscuit or asked to have him?",
+"also": [
+"Biscuit pet sitter",
+"dog minding",
+"Biscuit dog care",
+"asked to take care of Biscuit"
+]
+},
+{
+"query": "What has changed about my ceramics class since I signed up?",
+"also": [
+"pottery class changes",
+"ceramics course update",
+"pottery class schedule change",
+"ceramics class enrollment"
+]
+},
+{
+"query": "Who recommended or referred me to my boiler man, dentist, and accountant?",
+"also": [
+"recommended by",
+"referred by friend",
+"boiler engineer heating contractor",
+"dentist accountant recommendation"
+]
+},
+{
+"query": "total cost of June boiler service and new glasses frames",
+"also": [
+"boiler service invoice",
+"boiler maintenance cost June",
+"new spectacles frames price",
+"eyeglasses frames purchase amount"
+]
+},
+{
+"query": "dog and boiler arrangements for early next year (early 2027)",
+"also": [
+"dog care booking or kennel reservation",
+"boiler service or annual maintenance appointment",
+"pet sitter or dog walker arrangements",
+"boiler inspection or gas safety check renewal"
+]
+},
+{
+"query": "Mum's operation date and how long she will need someone staying with her after surgery",
+"also": [
+"Mother's surgery date",
+"hospital procedure schedule",
+"post-operative care at home",
+"recovery period caregiver stay"
+]
+},
+{
+"query": "how my knee exercises have changed from the original plan",
+"also": [
+"knee rehab exercises",
+"knee physio plan",
+"knee physical therapy changes",
+"revised knee exercise routine"
+]
+},
+{
+"query": "dog's monthly tablets price increase between January and May",
+"also": [
+"dog medication monthly cost",
+"pet pill price rise",
+"flea and worming tablets price",
+"veterinary medicine cost increase"
+]
+},
+{
+"query": "internet service price after switching provider",
+"also": [
+"internet plan monthly cost",
+"broadband bill change",
+"ISP switch price difference"
+]
+},
+{
+"query": "How far did my building society savings rate drop by August?",
+"also": [
+"building society savings account interest rate",
+"savings rate cut August",
+"building society account AER reduction",
+"savings account interest rate drop"
+]
+},
+{
+"query": "savings account interest rate: new account compared with old account",
+"also": [
+"savings APY",
+"old savings account interest rate",
+"new high-yield savings account rate",
+"previous savings account yield"
+]
+},
+{
+"query": "Who pays more for broadband now, the user or Rafferty?",
+"also": [
+"broadband bill",
+"internet subscription cost",
+"Rafferty internet payment",
+"monthly broadband price"
+]
+},
+{
+"query": "cost of clutch job compared with this year's car insurance premium",
+"also": [
+"clutch replacement quote",
+"clutch repair estimate",
+"car insurance annual premium",
+"auto insurance cost 2026"
+]
+},
+{
+"query": "cost of brake pipe repair compared with boiler service",
+"also": [
+"brake pipe repair invoice",
+"boiler service price",
+"brake line repair cost",
+"boiler servicing bill"
+]
+},
+{
+"query": "Did the Porto flights cost less than the deposits for the coast walk?",
+"also": [
+"Porto flight cost",
+"airfare to Porto",
+"coast walk deposit",
+"coastal walk booking deposit"
+]
+},
+{
+"query": "How much does the accountant cost compared with the price of the new glasses frames?",
+"also": [
+"accountant fee",
+"accounting service price",
+"tax preparer cost",
+"eyeglass frames price"
+]
+}
+]

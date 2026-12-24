@@ -302,6 +302,18 @@ const CLOSE_PERSONAL: usize = 3;
 /// memories come beside no more questions than before (see eval/recall3).
 const CLOSE_CLEARLY: f32 = 0.04;
 
+/// How many of a reply's first memories lead to others by the names in them
+/// (`Engine::sharing_a_name`).
+pub const FOLLOWED: usize = 3;
+
+/// In more memories than this, a name leads nowhere.
+const NAME_RARE: u32 = 15;
+
+/// What a shared name is worth, in the encoders' cosine: about its spread
+/// over a large store. More finds more of what several memories answer
+/// together, and loses single ones (eval/several).
+const FOLLOW_BONUS: f32 = 0.025;
+
 /// `recall_asked` makes the vectors of up to this many memories that have
 /// none (saved by a hook, say) itself, in a few milliseconds; more are left
 /// to the background, and today's order serves until they are there.
@@ -2071,22 +2083,70 @@ impl Engine {
             (true, true) => (CLOSE_PERSONAL, f32::NEG_INFINITY),
             (true, false) => (CLOSE_PERSONAL, of_project.map_or(f32::INFINITY, |x| x + CLOSE_CLEARLY)),
         };
-        order.retain(|(_, id)| hits.iter().all(|h| h.memory.id != *id));
+        // Past the first few, the encoders order what matches better than the
+        // reranker does, so `mcp::reply` may take the rest of `hits` from there.
+        let mixed =
+            by_meaning && hints.events.is_empty() && hints.window.is_none() && spread == Spread::Related;
+        let kept = if mixed { FOLLOWED } else { usize::MAX };
+        order.retain(|(_, id)| hits.iter().take(kept).all(|h| h.memory.id != *id));
+        let fits = |(score, id): (f32, i64)| {
+            let h = Hit { memory: self.doc(id)?.mem.clone(), score };
+            let fits = crate::stack::asks::fits(query, &h.memory)
+                && crate::inject::flag(&h.memory.text).is_none()
+                && (!personal(id) || score >= least);
+            fits.then_some(h)
+        };
+        if by_meaning {
+            let more = order.iter().copied().filter_map(fits);
+            let first: Vec<Hit> = hits.iter().cloned().chain(more).take(FOLLOWED).collect();
+            let linked = self.sharing_a_name(nss, query, &first);
+            let place = |&(score, id): &(f32, i64)| match first.iter().any(|h| h.memory.id == id) {
+                true => f32::INFINITY,
+                false => score + if linked.contains(&id) { FOLLOW_BONUS } else { 0.0 },
+            };
+            order.sort_by(|a, b| place(b).total_cmp(&place(a)));
+        }
         let close = order
             .into_iter()
-            .filter_map(|(score, id)| self.doc(id).map(|d| Hit { memory: d.mem.clone(), score }))
-            .filter(|h| {
-                crate::stack::asks::fits(query, &h.memory) && crate::inject::flag(&h.memory.text).is_none()
-            })
+            .filter_map(fits)
             .filter(|h| {
                 let p = personal(h.memory.id);
-                let ok = !p || (room > 0 && h.score >= least);
+                let ok = !p || room > 0;
                 room -= usize::from(p && ok);
                 ok
             })
             .take(k)
             .collect();
         Ok((hits, close))
+    }
+
+    /// A second step: "who reviews changes to the service Petra owns?" is
+    /// answered by a memory of that service, which only the memory about Petra
+    /// names. So behind the `first` memories of a reply, those that share a
+    /// rare name with one of them, one the question does not hold itself, move
+    /// up by `FOLLOW_BONUS` (see eval/several).
+    pub(crate) fn sharing_a_name(&self, nss: &[&str], query: &str, first: &[Hit]) -> HashSet<i64> {
+        let asked: HashSet<String> = name_words(query, false).map(str::to_lowercase).collect();
+        let mut names: Vec<&str> = Vec::new();
+        for n in first.iter().flat_map(|h| name_words(&h.memory.text, true)) {
+            if !names.contains(&n) && !asked.contains(&n.to_lowercase()) {
+                names.push(n);
+            }
+        }
+        let mut linked = HashSet::new();
+        for idx in nss.iter().filter_map(|ns| self.indexes.get(*ns)) {
+            for n in &names {
+                // A name in many memories tells little: nearly all of a
+                // project's hold the project's own.
+                let term = text::tokens(n).pop().and_then(|(_, stem)| idx.vocab.get(&stem));
+                let Some(t) = term.filter(|&t| idx.df[t as usize] <= NAME_RARE) else { continue };
+                let docs = idx.postings[t as usize].iter().map(|p| &idx.docs[p.0 as usize]);
+                let holds =
+                    |d: &&Doc| d.alive && name_words(&d.mem.text, true).any(|w| w.eq_ignore_ascii_case(n));
+                linked.extend(docs.filter(holds).map(|d| d.mem.id));
+            }
+        }
+        linked
     }
 
     /// Whether memory `id` is the user's own (`global`), if its index is loaded.
@@ -3879,6 +3939,23 @@ const GENERIC_ACRONYMS: &[&str] = &[
     "io", "pdf", "png", "svg", "utc", "pr", "prs", "ok", "asap", "fyi", "tl", "dr", "tldr", "mvp", "poc",
     "sla", "slo", "kpi", "okr", "crud", "e2e", "ssr", "spa", "cors", "csrf", "xss", "ttl", "regex", "gui",
 ];
+
+/// The words of `text`, without a possessive's end; with `capital`, those
+/// written as a name, at the start of a sentence too, where a name and a
+/// common word look alike.
+fn name_words(text: &str, capital: bool) -> impl Iterator<Item = &str> {
+    text.split(|c: char| !c.is_alphanumeric() && !matches!(c, '\'' | '’' | '-' | '_'))
+        .map(|w| {
+            w.strip_suffix("'s").or(w.strip_suffix("’s")).unwrap_or(w).trim_matches(['\'', '’', '-', '_'])
+        })
+        .filter(move |w| {
+            !capital
+                || w.chars().next().is_some_and(char::is_uppercase)
+                    && w.chars().count() > 2
+                    && !CALENDAR.contains(&w.to_lowercase().as_str())
+                    && !w.to_lowercase().starts_with("user")
+        })
+}
 
 fn names(text: &str) -> HashSet<String> {
     let mut out = HashSet::new();

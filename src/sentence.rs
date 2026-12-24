@@ -841,6 +841,81 @@ pub(crate) mod tests {
         assert_eq!(close(&mut e, "what is there to drink")[..2], [4, 30]);
     }
 
+    #[test]
+    fn a_rare_name_in_the_first_memories_leads_to_the_next() {
+        let d = dir("names");
+        let db = d.0.join("t.db");
+        let mut e = Engine::open(&db, None).unwrap();
+        let lower = e.remember("p", "A kestrelbox stood by the door", None, &[], None).unwrap().id;
+        for i in 0..30 {
+            let who = ["Ada", "Bo", "Cy"][i % 3];
+            e.remember("p", &format!("Item {i} of the list, said {who}Lind"), None, &[], None).unwrap();
+        }
+        let petra = e.remember("p", "Petra owns the service called Kestrelbox", None, &[], None).unwrap().id;
+        let after = e.remember("p", "Kestrelbox is looked over by Joao", None, &[], None).unwrap().id;
+        let own = Fake::new("fake");
+        fill(&db, Place::Own, own.as_ref()).unwrap();
+        e.set_encoder(own.clone(), None);
+        // The one it leads to shares no word with the question.
+        let found = close(&mut e, "who reviews the service Petra owns");
+        assert_eq!(found[0], petra);
+        let place = |v: &[i64], id: i64| v.iter().position(|x| *x == id);
+        assert!(place(&found, after).is_some_and(|p| p < 20), "{found:?}");
+        // Not one that holds the word but not as a name.
+        assert!(place(&found, lower).is_none_or(|p| p > place(&found, after).unwrap()), "{found:?}");
+        // A name in many memories leads nowhere, and one the question holds
+        // was already searched for.
+        let names = |e: &Engine, q: &str, ids: &[i64]| {
+            let first: Vec<_> =
+                ids.iter().map(|i| crate::engine::Hit { memory: e.get(*i).unwrap(), score: 0.0 }).collect();
+            let mut v: Vec<i64> = e.sharing_a_name(&["p"], q, &first).into_iter().collect();
+            v.sort_unstable();
+            v
+        };
+        assert_eq!(names(&e, "who reviews it", &[petra]), [petra, after]);
+        assert_eq!(names(&e, "who reviews Kestrelbox", &[petra]), [petra]);
+        for i in 0..20 {
+            e.remember("p", &format!("Kestrelbox had incident {i} on day {}", i * 7), None, &[], None)
+                .unwrap();
+        }
+        assert_eq!(names(&e, "who reviews it", &[petra]), [petra]);
+    }
+
+    #[test]
+    fn matches_past_the_first_few_make_room_for_what_a_name_leads_to() {
+        let d = dir("room");
+        let db = d.0.join("t.db");
+        let mut e = Engine::open(&db, None).unwrap();
+        e.remember("p", "Kestrelbox has Joao as its reader, who asks for two days", None, &[], None).unwrap();
+        for i in 0..12 {
+            let t = format!("Petra owns service number {i}, which sends letters to customers in town {i}");
+            e.remember("p", &t, None, &[], None).unwrap();
+        }
+        e.remember("p", "Petra owns the service Kestrelbox", None, &[], None).unwrap();
+        let q = "which service does Petra own";
+        let before = mcp::reply(&mut e, &["p"], q, None, None).unwrap();
+        assert!(e.recall_many(&["p"], q, 20).unwrap().len() > crate::engine::FOLLOWED);
+        assert!(!before.contains("Joao"), "{before}");
+        // To this one all are equally close.
+        let own = Arc::new(Likes("nothing", Mutex::default()));
+        fill(&db, Place::Own, own.as_ref()).unwrap();
+        e.set_encoder(own.clone(), None);
+        let after = mcp::reply(&mut e, &["p"], q, None, None).unwrap();
+        // The best matches stay; the reply does not grow.
+        let first = |r: &str| r.lines().take(3).map(str::to_string).collect::<Vec<_>>();
+        assert_eq!(first(&before), first(&after));
+        assert!(before.lines().count() > 4 && after.len() <= before.len() + 4 * mcp::CLOSE_BESIDE, "{after}");
+        assert!(after.contains("Joao"), "{after}");
+        // No memory twice.
+        let mut ids: Vec<&str> = after.lines().filter_map(|l| l.split(' ').next()).collect();
+        let n = ids.len();
+        ids.sort_unstable();
+        ids.dedup();
+        assert_eq!(ids.len(), n);
+        // A narrower request is not made wider.
+        assert_eq!(mcp::reply(&mut e, &["p"], q, Some(2), None).unwrap().lines().count(), 2);
+    }
+
     /// One that never works.
     struct Broken;
     impl Encode for Broken {
