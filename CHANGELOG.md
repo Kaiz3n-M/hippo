@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.15.1
+
+Fixes only. **If you have used `hippo team init --all`, please update**, and see
+the first point.
+
+- **Private memories could reach another repository's team file.** After `hippo
+  team init --all` in one repository, a second one in a folder of the same name
+  got the first one's memories in its `.hippo` team file. If you have two such
+  repositories, look at that file in the second before you push it.
+- **Two repositories in folders of the same name no longer share a memory, and
+  a git worktree has its repository's memory** instead of an empty one. Nothing
+  stored is moved. Where an old store mixed two projects, hippo says so once,
+  and `hippo project` sorts it.
+- **The first minutes.** `recall` no longer says `no memory` while the models are
+  still being downloaded: it finds what it can by words, and says so. Downloads
+  go on where the last session left them, dead part files are removed, and
+  `hippo ui` opens at once.
+- Memories saved with this project's name in other capitals, or with spaces
+  around it, went where `recall` did not look.
+- Importing an old backup no longer replaces newer values.
+- A damaged database, or a statement that could not be saved, is reported
+  instead of passing in silence. A call that fails inside hippo gets an answer,
+  and the next ones work.
+- A note can no longer pose as another memory or end the block the hooks add.
+- `hippo setup` keeps settings that changed while it ran, and settings files
+  that are links.
+- **Changed:** a memory holds at most 20,000 characters.
+
 ## 0.15.0
 
 - **`recall` takes other wordings of the question.** The agent that asks knows

@@ -527,6 +527,14 @@ fn sharing_everything_holds_for_the_repository_it_was_said_in() {
     maybe_sync(&mut e, NS, &globex).unwrap();
     assert_eq!(std::fs::read_to_string(file_in(&globex)).unwrap(), "");
     assert!(!shares_all(&e, NS, &globex).unwrap());
+    // A worktree of the first is the same repository.
+    let (own, fix) = (acme.join(".git/worktrees/fix"), dir.join("acme/fix"));
+    std::fs::create_dir_all(&own).unwrap();
+    std::fs::create_dir_all(&fix).unwrap();
+    std::fs::write(own.join("commondir"), "../..\n").unwrap();
+    std::fs::write(own.join("gitdir"), format!("{}\n", fix.join(".git").display())).unwrap();
+    std::fs::write(fix.join(".git"), format!("gitdir: {}\n", own.display())).unwrap();
+    assert!(shares_all(&e, NS, &fix).unwrap());
     // The first still shares it, and goes on sharing after it is moved.
     maybe_sync(&mut e, NS, &acme).unwrap();
     assert!(std::fs::read_to_string(file_in(&acme)).unwrap().contains("Bluebird"));

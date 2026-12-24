@@ -587,14 +587,18 @@ fn register(engine: &Engine, ns: &str, root: &Path, share_all: Option<bool>) -> 
     Ok(())
 }
 
-/// Whether two paths name one folder, by a link or another spelling too.
-fn same_folder(a: &Path, b: &Path) -> bool {
-    a == b || dunce::canonicalize(a).is_ok_and(|a| dunce::canonicalize(b).is_ok_and(|b| a == b))
+/// Whether two paths are one repository: the same folder, by a link or another
+/// spelling too, or worktrees of one.
+fn same_repo(a: &Path, b: &Path) -> bool {
+    let git = |p: &Path| crate::project::locate(p).map(|p| p.git);
+    a == b
+        || dunce::canonicalize(a).is_ok_and(|a| dunce::canonicalize(b).is_ok_and(|b| a == b))
+        || git(a).is_some_and(|a| git(b) == Some(a))
 }
 
 /// Whether the repository at `root` shares every memory of `ns`.
 pub fn shares_all(engine: &Engine, ns: &str, root: &Path) -> Result<bool> {
-    Ok(repo(engine, ns)?.is_some_and(|r| r.share_all && same_folder(&r.root, root)))
+    Ok(repo(engine, ns)?.is_some_and(|r| r.share_all && same_repo(&r.root, root)))
 }
 
 /// Note that `ns` is used from the repository at `root`; whether that one
@@ -605,7 +609,7 @@ pub fn shares_all(engine: &Engine, ns: &str, root: &Path) -> Result<bool> {
 fn enter(engine: &Engine, ns: &str, root: &Path) -> Result<bool> {
     ensure_schema(engine)?;
     match repo(engine, ns)? {
-        Some(r) if same_folder(&r.root, root) => Ok(r.share_all),
+        Some(r) if same_repo(&r.root, root) => Ok(r.share_all),
         Some(r) if r.share_all && r.root.join(".git").exists() => Ok(false),
         known => {
             register(engine, ns, root, None)?;

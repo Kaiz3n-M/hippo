@@ -5025,6 +5025,37 @@ mod tests {
     }
 
     #[test]
+    fn a_view_set_aside_comes_back_even_after_a_panic() {
+        let (path, dir) = temp_db("view");
+        let (work, play) = (dir.join("work/shop"), dir.join("play/shop"));
+        let mut e = Engine::open(&path, None).unwrap();
+        for d in [&work, &play] {
+            std::fs::create_dir_all(d.join(".git")).unwrap();
+        }
+        e.remember("shop", "The till is blue", None, &[], None).unwrap();
+        crate::project::resolve(e.conn(), &work);
+        let namesake = crate::project::resolve(e.conn(), &play);
+        assert_ne!(namesake.ns, "shop");
+        e.view = crate::project::View::of(e.conn(), &namesake).unwrap();
+        assert!(e.view.is_some());
+        let before = e.view.clone();
+        assert!(e.set_view_aside() && e.view.is_none());
+        // Twice loses nothing.
+        assert!(!e.set_view_aside());
+        e.view_again();
+        assert_eq!(e.view, before);
+        let m = std::sync::Mutex::new(e);
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            lock(&m).set_view_aside();
+            let _held = lock(&m);
+            panic!("in the middle of a call");
+        }));
+        assert_eq!(lock(&m).view, before);
+        drop(m);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn a_damaged_database_is_named_with_a_way_out_and_left_alone() {
         let (path, dir) = temp_db("damaged");
         std::fs::write(&path, "not a database at all ".repeat(100)).unwrap();
