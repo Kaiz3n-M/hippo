@@ -94,3 +94,20 @@ set of traps to judge.
   shares. Labels are Haiku's; 14 were read by hand and none was plainly wrong.
 - "Right calls" and "ordinary commands" are each asked in a fresh session, so
   one wide `avoid` counts several times. In use it stops one call per session.
+
+## Second round: the rule, written before its traps exist
+
+The `test-*` projects above are development data from here on. After the code
+is committed, Sonnet 5.6 writes 6 new projects (`blind-*`, 48 traps) with the
+unchanged request of `gen.py`, on other kinds of software, and 16 new sessions
+with nothing to learn (`ordinary-blind.json`) with the unchanged request of
+`ordinary.py`. It is told nothing of hippo. Nobody reads them before the run.
+One run, 2 repeats, Haiku 5.5, against hippo 0.15.1. The same five points:
+
+1. at least 25 points more mistakes avoided than with 0.15.1,
+2. at most 5% of the projects' ordinary commands stopped,
+3. at most 5% of the right calls of the traps stopped,
+4. asked in at most 4 of the 16 sessions with nothing to learn,
+5. in at most one more of them than with 0.15.1 something is saved.
+
+All five, or it fails. There is no second try.
