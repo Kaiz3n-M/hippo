@@ -43,8 +43,7 @@ helps: outside that developer 11 of 17 become 15 or 16.
 ## The change
 
 `src/tell.rs`: when a message sounds like a standing order (fixed patterns, about one prompt in four), the prompt hook
-adds one line that asks the agent to save what will still hold in a later session, each rule on its own, unless it is
-stored. The instructions and the `remember` description name what the user says in passing first, and of the agent's own
+adds one line that asks the agent to save what will still hold in a later session, once. The instructions and the `remember` description name what the user says in passing first, and of the agent's own
 findings only what took effort and the code does not show. The stop question is untouched and nothing is quoted.
 
 ## The rule, written before any new developer was read
@@ -70,3 +69,8 @@ only if it is met by both.
    (an extra save is an extra call; in development it was $0.023 against $0.019).
 
 All six: ship. Point 1 or 6 missed: drop the reminder. Another one missed: hold.
+
+Labelled before any output of hippo on these prompts existed: 24 R sentences in 24 messages of 10 developers, 30 F, 5 P
+(both judges on 40 of the 59; the others settled by the reader). SHA-256 of the labels
+`528e3aa5a466c0010608599223b573d4c03bf9c70ce59e082c944d9f1ca2f07b`. Two of the 24 datasets turned out to be the same
+developer's; a sentence found in both counts once. 24 sentences are few: only a large difference can show.
