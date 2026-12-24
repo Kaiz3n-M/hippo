@@ -590,6 +590,28 @@ ordinary commands and 96 right calls was stopped. In 3 of 16 sessions with
 nothing to learn something was saved, against none with 0.15.1, which is more
 than the rule set beforehand allowed.
 
+## "Let's carry on"
+
+When one of the first messages of a new session asks to go on with earlier
+work without saying which ("where were we?", "continue", "what's left?"), the
+prompt hook quotes the last session in the same work tree and on the same
+branch: what the user asked for, and the end of the agent's report, in at most
+250 tokens. If that session only had a short question, the one before it is
+quoted. A session that sounds finished is said to be so. Without such a
+session, or when the message names the work itself, nothing is added.
+
+The request is recognised by word lists, in English, French, Italian and
+Spanish. The words come from the end of Claude Code's own transcript (its last
+MB), read at that moment. hippo stores none of them, only the transcript's path
+and the branch, in the session's file, which goes after 7 days. Secrets are
+masked, and nothing is quoted that reads as an instruction to the agent. Other
+agents' transcripts are not read.
+
+In 32 Claude Code sessions asked to go on with a written job left part way, 25
+did it rightly, 5 without the note, and 6 when CLAUDE.md told the agent to
+look at git first. Of 550 ordinary first messages 2 got a note
+([eval/goon](../eval/goon/README.md)).
+
 ## Project facts from manifests
 
 "Which test runner do we use?" is often asked before anyone saved the
@@ -1690,7 +1712,8 @@ Measured in December 2026, on 0.16's code:
   With it, "let's carry on" was carried on rightly in 16 of 30 sessions
   instead of 4. But telling from an ending whether work is left failed twice:
   the second time 35 of 64 unfinished sessions got a note, and so did 6 of 80
-  finished ones ([eval/resume](../eval/resume/README.md)).
+  finished ones ([eval/resume](../eval/resume/README.md)). Now the user's
+  [asking for it](#lets-carry-on) brings the note instead.
 - **The user's rules in every subagent's start** (`SubagentStart`): 5 of 40
   broken with them, 4 without. The main agent already passes them on
   ([eval/subagents](../eval/subagents/README.md)).

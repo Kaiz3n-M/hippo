@@ -419,6 +419,23 @@ fn setup_hooks_doctor_and_remove_for_every_agent() {
         let out = run_hook(&s, sh, &hook_line(&settings, "PreCompact", true), &ev("PreCompact", json!({})));
         assert!(out.contains("Not yet saved to hippo"), "{sh:?}: {out}");
 
+        // "Let's carry on" in a new session: the last one here is quoted.
+        let half = s.home.join("half.jsonl");
+        let said = "rename the price field in every serializer";
+        let line = json!({"type": "user", "message": {"content": said}}).to_string() + "\n";
+        std::fs::write(&half, line).unwrap();
+        let run = |id: &str, prompt: &str, transcript: &std::path::Path| {
+            let v = json!({"session_id": id, "hook_event_name": "UserPromptSubmit", "cwd": cwd,
+                "transcript_path": transcript, "prompt": prompt});
+            run_hook(&s, sh, &hook_line(&settings, "UserPromptSubmit", true), &v)
+        };
+        run(&format!("one{i}"), said, &half);
+        let none = s.home.join("none.jsonl");
+        let out = run(&format!("two{i}"), "ok, let's carry on", &none);
+        assert!(out.contains("The last session here ended") && out.contains(said), "{sh:?}: {out}");
+        let out = run(&format!("three{i}"), "add a test for the cart", &none);
+        assert!(!out.contains("The last session here"), "{sh:?}: {out}");
+
         // The other agents' hooks, through the same shell.
         let codex = s.read_json(&expected[6].1);
         let out = run_hook(&s, sh, &hook_line(&codex, "SessionStart", true), &ev("SessionStart", json!({})));

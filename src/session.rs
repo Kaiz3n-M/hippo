@@ -98,6 +98,9 @@ pub struct State {
     /// them, with the playbook: `remember` takes those as the user's.
     #[serde(default)]
     pub asked_for: Vec<(i64, Vec<String>)>,
+    /// The branch checked out when a hook last ran (`goon`).
+    #[serde(default)]
+    pub branch: String,
     /// Memories for which a call was stopped (`guard`): the next goes through.
     #[serde(default)]
     pub guarded: Vec<i64>,
@@ -563,6 +566,21 @@ fn others(home: &Path, id: &str, ns: &str) -> Vec<(String, State)> {
             (st.ns == ns).then_some((name, st))
         })
         .collect()
+}
+
+/// The states of the other sessions, the last used first, each read when it
+/// is asked for.
+pub fn latest(home: &Path, id: &str) -> impl Iterator<Item = State> {
+    let own = path(home, id);
+    let mut files: Vec<(std::time::SystemTime, PathBuf)> = std::fs::read_dir(dir(home))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| Some(e.path()) != own)
+        .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
+        .collect();
+    files.sort_unstable_by(|a, b| b.cmp(a));
+    files.into_iter().filter_map(|(_, p)| serde_json::from_str(&std::fs::read_to_string(p).ok()?).ok())
 }
 
 /// Why the agent should look back now, if it should. `saved_since(t)` says

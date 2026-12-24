@@ -8,6 +8,7 @@ mod cues;
 mod embed;
 mod engine;
 mod glossary;
+mod goon;
 mod guard;
 mod hook;
 mod http;
@@ -806,9 +807,14 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
                 out.push_str(&hook::playbook(&mut engine, &ns, &input.prompt, shown)?);
             }
             if let (Some(id), Some(mut st)) = (&input.session_id, st) {
+                let file = input.transcript_path.as_deref();
+                if recall {
+                    out.push_str(&goon::note(&home(), id, &st, file, (&ns, &in_tree), &input.prompt, now));
+                }
                 session::on_prompt(&mut st, &input.prompt, now);
                 st.transcript.clone_from(&input.transcript_path);
                 (st.ns, st.seen, st.root) = (ns.clone(), now, in_tree.to_string());
+                st.branch = goon::branch(&st.root);
                 session::save(&home(), id, &st);
             }
             out

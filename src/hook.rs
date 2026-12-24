@@ -13,7 +13,7 @@
 use crate::capture::{self, Scope};
 use crate::engine::{Engine, Expiry, Hit, Memory, source};
 use crate::mcp::{GLOBAL, line_noted, notes};
-use crate::{brief, glossary, guard, inject, playbook, routine, secrets, session, slip, stack};
+use crate::{brief, glossary, goon, guard, inject, playbook, routine, secrets, session, slip, stack};
 use anyhow::Result;
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -541,7 +541,7 @@ pub fn clauses(prompt: &str) -> Vec<String> {
 }
 
 /// Text for inside the fence, with nothing in it that looks like its end.
-fn fenced(text: &str) -> std::borrow::Cow<'_, str> {
+pub fn fenced(text: &str) -> std::borrow::Cow<'_, str> {
     static TAG: std::sync::LazyLock<regex::Regex> =
         std::sync::LazyLock::new(|| regex::Regex::new(r"(?i)(hippo)-(memory\s*>)").expect("a pattern"));
     TAG.replace_all(text, "${1}_$2")
@@ -614,6 +614,7 @@ pub fn stop(engine: &mut Engine, ns: &str, home: &Path, input: &Input, now: i64)
     }
     let reason = session::nudge(&st, |t| saved.iter().any(|&c| c >= t));
     st.ns = ns.to_string();
+    st.branch = goon::branch(&st.root);
     st.transcript.clone_from(&input.transcript_path);
     // What went wrong and was put right says more than the general question.
     let read = input.transcript_path.as_deref().filter(|_| engine.params.stop_mistakes);
