@@ -50,3 +50,46 @@ themselves that they hold only now were left out: 12 of 12 on four development p
 `1f94cfd7cb286ac319cb21f915c0592166015cd67493dafc33c662b4012a3b94`; 0.16.0: `afbd5eab534141573eb315330cce7a8629e9ecc56f3918873f7fbcf88bc7e7d6`.
 Test set written after that, SHA-256 `055bc86232a4af40db7e09456c47ae66ab93e95c4cc95855e509261d49d2c9af`. Its writer, unprompted, chose bell-ringing
 and birds of prey again for most projects, as in development.
+
+## Result: both hold, each for one point missed
+
+216 prompts an arm, run once, no errors. Haiku judged all 24 projects. **Sonnet judged only the first 17 (51 things)**: the money
+was gone. That cannot turn either verdict, since a point must hold by both judges and each miss below stands without Sonnet.
+
+| | 0.16.0 | A, reminder | B, model |
+|---|---:|---:|---:|
+| lasting things stored, Haiku, of 72 | 19 | 50 (+31 -0, p < 1e-9) | 69 (+50 -0, p < 1e-14) |
+| the same, Sonnet, of 51 | 13 | 39 (+26 -0) | 50 (+37 -0) |
+| projects that gain / lose, Haiku | | 19 / 0 | 24 / 0 |
+| asked for and stored, Haiku of 24, Sonnet of 17 | 24, 17 | 24, 17 | 24, 17 |
+| kept for good, Haiku | 69 | 111 | 138 |
+| needless per 100 prompts, Haiku / Sonnet | 5.1 / 9.2 | 7.9 / 10.5 | **10.2** / 11.8 |
+| needless share, Haiku / Sonnet | 16% / 28% | 15% / 20% | 16% / 18% |
+| one-off orders kept (X), Haiku / Sonnet | 1 / 4 | 2 / 4 | 1 / 5 |
+| requests met, of 216 | 179 | 186 | 191 |
+| cost of a session | $0.0178 | **$0.0200 (+12%)** | $0.0181, and $0.0005 for the reading |
+| seconds a project, mean / median | 140 / 142 | **161 / 146** | 141 / 141 |
+
+| point | A | B |
+|---|---|---|
+| 1 more stored | met | met |
+| 2 rubbish | met: +2.8 and +1.3 per 100 | **missed**: +5.1 by Haiku, the bar is 4 (+2.6 by Sonnet) |
+| 3 the task | met | met |
+| 4 asked for | met | met |
+| 5 cost | **missed**: +12% cost and +15% seconds in the mean (+3% in the median), the bar is 10% | met: 1,887 tokens a session, 4 s in the background |
+| 6 recall unchanged | met: same figures, hook +0.6 ms | met |
+
+The reminder is about 100 tokens (126 at most) and came with 60 of 160 written messages in a row.
+
+## What this does not say
+
+- **No real user's prompt was tried.** The classifier is fitted on messages Sonnet wrote and tested on messages Sonnet wrote.
+  `eval/hear` saw patterns go from 26 of 40 in development to 4 of 45 on real developers. On `eval/capture.jsonl` an early
+  threshold marked 54 of 175 prompts that hold nothing lasting. B does not depend on the classifier.
+- The test's subjects (bell-ringing, birds of prey) are those of the development projects. Each message set holds one lasting thing in
+  three messages, more than real work does, so rubbish per useful memory will be higher there.
+- One run an arm, Haiku 5.5 as the agent only. Seconds were taken on a loaded machine.
+- `live.py` calls the SessionEnd hook itself, once a session; that Claude Code fires it so was not tested. Agents without that hook
+  are read at the start of a later session, tested with a unit test only.
+- In development two test agents searched the whole disk for a missing file (names only); `live.py` now refuses that, in every arm.
+- The 0.16.0 build is of the commit before ec65580, which only takes out two needless borrows.
