@@ -98,6 +98,26 @@ pub struct State {
     /// them, with the playbook: `remember` takes those as the user's.
     #[serde(default)]
     pub asked_for: Vec<(i64, Vec<String>)>,
+    /// Memories for which a call was stopped (`guard`): the next goes through.
+    #[serde(default)]
+    pub guarded: Vec<i64>,
+    /// Slips (`slip`) the agent was asked about.
+    #[serde(default)]
+    pub slips: Vec<String>,
+}
+
+/// Times a session is asked about slips.
+const MAX_SLIP_ASKS: usize = 3;
+
+/// The question about slips not asked about before.
+pub fn ask_slips(st: &mut State, slips: &[crate::slip::Slip]) -> Option<String> {
+    let mark = |s: &crate::slip::Slip| mark_of(&format!("{s:?}"));
+    let new: Vec<_> = slips.iter().filter(|s| !st.slips.contains(&mark(s))).cloned().collect();
+    if new.is_empty() || st.slips.len() >= MAX_SLIP_ASKS {
+        return None;
+    }
+    st.slips.extend(new.iter().map(mark));
+    Some(crate::slip::ask(&new))
 }
 
 /// Times a session is asked for a playbook, the later ones only when the

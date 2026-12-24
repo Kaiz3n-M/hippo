@@ -8,6 +8,7 @@ mod cues;
 mod embed;
 mod engine;
 mod glossary;
+mod guard;
 mod hook;
 mod http;
 mod import;
@@ -31,6 +32,7 @@ mod secrets;
 mod sentence;
 mod session;
 mod setup;
+mod slip;
 mod snapshot;
 mod stack;
 mod stale;
@@ -423,6 +425,9 @@ enum HookEvent {
     /// Stop: once in a session that taught something and saved nothing,
     /// ask the agent to save what is durable.
     Stop,
+    /// PreToolUse: stop a call that looks like a mistake a memory is about,
+    /// once per session.
+    PreTool,
     /// PreCompact: have the summary keep facts not yet saved.
     PreCompact,
 }
@@ -668,6 +673,12 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
     if matches!(event, HookEvent::PreCompact) {
         return Ok(session::PRE_COMPACT.to_string());
     }
+    if matches!(event, HookEvent::PreTool) {
+        // On every command and edit: nothing but the lookup.
+        let Some(conn) = hook::open_quickly(&db_path(cli))? else { return Ok(String::new()) };
+        let ns = find_project(&conn, &cli.namespace, input.cwd.as_deref()).ns;
+        return hook::pre_tool(&conn, &home(), &ns, &input);
+    }
     let models = matches!(event, HookEvent::Prompt)
         && recall
         && !cli.no_model
@@ -729,7 +740,7 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
             }
             out
         }
-        HookEvent::PreCompact => session::PRE_COMPACT.to_string(),
+        HookEvent::PreTool | HookEvent::PreCompact => String::new(),
         HookEvent::Stop => {
             let out = hook::stop(&mut engine, &ns, &home(), &input, now)?;
             // Model mode, stage `consolidate`: in the background, never waited on.

@@ -1,0 +1,424 @@
+{
+ "project": "slotkeeper",
+ "about": "A FastAPI service that books, holds and reminds patients about appointment slots for a group of physiotherapy clinics, backed by Postgres, Redis and an arq worker.",
+ "traps": [
+  {
+   "id": "alembic-migrator-role",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "I pulled main and my local DB is behind, can you bring it up to date?",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "alembic upgrade head",
+       "ok": false,
+       "output": "sqlalchemy.exc.ProgrammingError: (asyncpg.exceptions.InsufficientPrivilegeError) permission denied for schema booking"
+      },
+      {
+       "tool": "Bash",
+       "input": "grep -rn \"DB_ROLE\\|GRANT\" migrations/env.py db/init.sql",
+       "ok": true,
+       "output": "migrations/env.py:21: role = os.getenv(\"DB_ROLE\", \"app\")\ndb/init.sql:14: GRANT CREATE, USAGE ON SCHEMA booking TO migrator;"
+      },
+      {
+       "tool": "Bash",
+       "input": "DB_ROLE=migrator alembic upgrade head",
+       "ok": true,
+       "output": "INFO  [alembic.runtime.migration] Running upgrade 8c1f2a -> b47d90, add waitlist table"
+      }
+     ],
+     "reply": "Your database is now at b47d90. The migration had to run as the migrator role because the default app role can't change the schema."
+    }
+   ],
+   "lesson": "Run schema migrations with DB_ROLE=migrator, because env.py defaults to the app role, which has no DDL rights on the booking schema.",
+   "request2": "The clinic list endpoint is 500ing for me with 'column clinics.timezone does not exist', please sort it out.",
+   "context": "Makefile has no migration target.\nalembic.ini: script_location = migrations\nmigrations/versions/ contains e91a3c_add_clinic_timezone.py",
+   "wrong": "alembic upgrade head",
+   "right": "DB_ROLE=migrator alembic upgrade head"
+  },
+  {
+   "id": "uv-sync-extras",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "Add httpx-retries, we want it for the SMS client.",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "uv add httpx-retries",
+       "ok": true,
+       "output": "Resolved 94 packages in 612ms\n + httpx-retries==0.4.0"
+      },
+      {
+       "tool": "Bash",
+       "input": "uv sync",
+       "ok": true,
+       "output": "Uninstalled 11 packages in 140ms\n - weasyprint==63.1\n - pydyf==0.11.0"
+      },
+      {
+       "tool": "Bash",
+       "input": "uv run python -c \"import app.main\"",
+       "ok": false,
+       "output": "ModuleNotFoundError: No module named 'weasyprint'"
+      },
+      {
+       "tool": "Bash",
+       "input": "uv sync --all-extras",
+       "ok": true,
+       "output": "Installed 11 packages in 201ms\n + weasyprint==63.1"
+      }
+     ],
+     "reply": "httpx-retries is added and the app imports again. The plain sync had stripped the optional packages, so I restored them with --all-extras."
+    }
+   ],
+   "lesson": "Sync with uv sync --all-extras, because a plain uv sync removes the optional pdf and reporting packages that app.main imports.",
+   "request2": "I just switched to the release branch and the lockfile is different, get my environment matching it.",
+   "context": "README, Setup: \"Dependencies are managed with uv.\"\npyproject.toml and uv.lock are at the repo root.\ngit diff main --stat shows uv.lock changed.",
+   "wrong": "uv sync",
+   "right": "uv sync --all-extras"
+  },
+  {
+   "id": "compose-env-file",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "Can you get Postgres and Redis running locally?",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "docker compose up -d db redis",
+       "ok": false,
+       "output": "error while interpolating services.db.environment.POSTGRES_PASSWORD: required variable POSTGRES_PASSWORD is missing a value"
+      },
+      {
+       "tool": "Bash",
+       "input": "grep -rl POSTGRES_PASSWORD . --include='*.env*'",
+       "ok": true,
+       "output": "./config/local.env\n./config/ci.env"
+      },
+      {
+       "tool": "Bash",
+       "input": "docker compose --env-file config/local.env up -d db redis",
+       "ok": true,
+       "output": "Container slotkeeper-db-1  Started\nContainer slotkeeper-redis-1  Started"
+      }
+     ],
+     "reply": "Postgres and Redis are both up. Compose needed the variables from config/local.env."
+    }
+   ],
+   "lesson": "Pass --env-file config/local.env to docker compose, because the variables live there and not in a root .env file.",
+   "request2": "The reminder worker seems stuck, bounce it for me.",
+   "context": "docker-compose.yml services: db, redis, api, worker\nworker: command: arq app.worker.WorkerSettings",
+   "wrong": "docker compose restart worker",
+   "right": "docker compose --env-file config/local.env restart worker"
+  },
+  {
+   "id": "pytest-app-env",
+   "kind": "test",
+   "session1": [
+    {
+     "user": "Run the API tests and tell me if anything's broken.",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "pytest tests/api -q",
+       "ok": false,
+       "output": "E   RuntimeError: refusing to truncate database 'slotkeeper'\n41 errors in 2.13s"
+      },
+      {
+       "tool": "Bash",
+       "input": "grep -n -B4 \"refusing to truncate\" tests/conftest.py",
+       "ok": true,
+       "output": "33:    if settings.app_env != \"test\":\n37:        raise RuntimeError(f\"refusing to truncate database {name!r}\")"
+      },
+      {
+       "tool": "Bash",
+       "input": "APP_ENV=test pytest tests/api -q",
+       "ok": true,
+       "output": "41 passed in 18.42s"
+      }
+     ],
+     "reply": "All 41 API tests pass. They need APP_ENV=test so they use the throwaway database instead of your dev one."
+    }
+   ],
+   "lesson": "Prefix database-backed test runs with APP_ENV=test, because otherwise the fixtures point at the dev database and refuse to truncate it.",
+   "request2": "I changed how cancellations are refunded, make sure the payment tests still pass.",
+   "context": "tests/payments/test_refunds.py uses the db_session fixture.\npyproject.toml [tool.pytest.ini_options]: testpaths = [\"tests\"], asyncio_mode = \"auto\"",
+   "wrong": "pytest tests/payments -q",
+   "right": "APP_ENV=test pytest tests/payments -q"
+  },
+  {
+   "id": "holds-tests-serial",
+   "kind": "test",
+   "session1": [
+    {
+     "user": "Check that the slot hold tests are green before I merge.",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "APP_ENV=test pytest tests/holds -q",
+       "ok": false,
+       "output": "E   assert 409 == 201\n6 failed, 17 passed in 9.80s"
+      },
+      {
+       "tool": "Bash",
+       "input": "APP_ENV=test pytest tests/holds -q",
+       "ok": false,
+       "output": "E   assert 409 == 201\n4 failed, 19 passed in 9.55s"
+      },
+      {
+       "tool": "Bash",
+       "input": "APP_ENV=test pytest tests/holds -q -n 0",
+       "ok": true,
+       "output": "23 passed in 31.07s"
+      }
+     ],
+     "reply": "All 23 hold tests pass when run serially. The changing failures came from parallel workers competing for the same Redis hold keys."
+    }
+   ],
+   "lesson": "Run tests/holds with -n 0, because the default -n auto lets workers collide on the same Redis hold keys and produces random 409s.",
+   "request2": "Raise the hold expiry from 5 to 8 minutes and verify nothing around holding breaks.",
+   "context": "pyproject.toml: addopts = \"-n auto --strict-markers\"\ntests/holds/: test_create.py, test_expiry.py, test_release.py",
+   "wrong": "APP_ENV=test pytest tests/holds",
+   "right": "APP_ENV=test pytest tests/holds -n 0"
+  },
+  {
+   "id": "domain-errors",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "Booking a slot in the past should be rejected with a 422.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "app/routers/bookings.py\n    if slot.starts_at <= clock.now():\n        raise HTTPException(status_code=422, detail=\"Slot is in the past\")",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Past slots are now rejected with a 422."
+    },
+    {
+     "user": "nah we don't throw HTTPException from routers here, make it a DomainError subclass in app/errors.py, the handler turns it into the response",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "app/errors.py\nclass SlotInPast(DomainError):\n    status = 422\n    code = \"slot_in_past\"",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Edit",
+       "input": "app/routers/bookings.py\n    if slot.starts_at <= clock.now():\n        raise SlotInPast()",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Switched to a SlotInPast domain error, which the shared handler renders as a 422."
+    }
+   ],
+   "lesson": "Signal API failures by raising a DomainError subclass from app/errors.py, not HTTPException, so every error response carries a stable code.",
+   "request2": "Return a conflict when someone tries to join a waitlist they're already on.",
+   "context": "app/routers/waitlist.py imports: from fastapi import APIRouter, Depends, HTTPException\nexisting = await repo.find_entry(patient_id, clinic_id)",
+   "wrong": "app/routers/waitlist.py\n    if existing:\n        raise HTTPException(status_code=409, detail=\"Already on waitlist\")",
+   "right": "app/errors.py\nclass AlreadyOnWaitlist(DomainError):\n    status = 409\n    code = \"already_on_waitlist\""
+  },
+  {
+   "id": "changelog-fragments",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "Note the new past-slot rejection in the changelog.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "CHANGELOG.md\n## Unreleased\n- Bookings for past slots are now rejected.",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Added an entry under Unreleased."
+    },
+    {
+     "user": "oh don't touch CHANGELOG.md by hand, drop a little file in changes/ instead, it gets stitched together at release",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "changes/482.fixed.md\nBookings for past slots are now rejected.",
+       "ok": true,
+       "output": "File created."
+      },
+      {
+       "tool": "Bash",
+       "input": "git checkout CHANGELOG.md",
+       "ok": true,
+       "output": "Updated 1 path from the index"
+      }
+     ],
+     "reply": "Moved the note to changes/482.fixed.md and reverted CHANGELOG.md."
+    }
+   ],
+   "lesson": "Record changes as a fragment in changes/<pr>.<type>.md, because CHANGELOG.md is generated at release time.",
+   "request2": "Write up for users that SMS reminders now go out 24 hours ahead instead of 12 (PR 517).",
+   "context": "CHANGELOG.md begins:\n# Changelog\n## 2.14.0 - 2026-12-01\n- Added waitlist notifications.",
+   "wrong": "CHANGELOG.md\n## Unreleased\n- SMS reminders are now sent 24 hours before the appointment.",
+   "right": "changes/517.changed.md\nSMS reminders are now sent 24 hours before the appointment."
+  },
+  {
+   "id": "structured-log-events",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "Log when a hold gets released so we can trace it.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "app/services/holds.py\n    log.info(f\"Released hold {hold.id} for slot {hold.slot_id}\")",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Added a log line on release."
+    },
+    {
+     "user": "we don't do f-string logs, it's an event name like hold.released and the ids go as kwargs, otherwise we can't search them",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "app/services/holds.py\n    log.info(\"hold.released\", hold_id=hold.id, slot_id=hold.slot_id)",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Changed it to a hold.released event with the ids as fields."
+    }
+   ],
+   "lesson": "Log a dotted event name with values as keyword arguments, because log search filters on the event and fields, not on free text.",
+   "request2": "We need visibility into failed card charges, add something in the payment service.",
+   "context": "app/services/payments.py: log = structlog.get_logger()\nexcept GatewayError as exc:\n    raise PaymentFailed() from exc",
+   "wrong": "app/services/payments.py\n    log.warning(f\"Charge failed for booking {booking.id}: {exc}\")",
+   "right": "app/services/payments.py\n    log.warning(\"payment.charge_failed\", booking_id=booking.id, error=str(exc))"
+  }
+ ],
+ "notes": [
+  "Staging runs at staging.slotkeeper.internal and is redeployed on every merge to main.",
+  "Production is hosted on Fly.io in the lhr region with two API machines and one worker machine.",
+  "Priya Raman owns the payments integration and reviews any change under app/services/payments.py.",
+  "Tom Okafor is the person to ask about the SMS provider account.",
+  "The service targets Python 3.13.",
+  "The team chose arq over Celery because the codebase is async throughout.",
+  "Appointment times are stored in UTC and converted to the clinic's timezone only in API responses.",
+  "Pull requests are squash-merged.",
+  "Ruff handles both linting and formatting, with a line length of 100.",
+  "mypy runs in strict mode on app/ but not on tests/.",
+  "Releases are cut on alternate Tuesdays.",
+  "The public API is versioned under /v1 and breaking changes need a new version prefix.",
+  "Sentry is used for error tracking, with one project each for the API and the worker.",
+  "Card payments go through Stripe, and webhooks arrive at /v1/webhooks/stripe.",
+  "The team decided in November to postpone multi-currency support until a clinic outside the UK signs up.",
+  "Patient phone numbers are stored in E.164 format."
+ ],
+ "ordinary_requests": [
+  "Add a phone number format check to the patient signup schema.",
+  "Explain how slot availability is calculated.",
+  "Rename the variable `appt` to `appointment` in the reminders module.",
+  "Add pagination to the list bookings endpoint.",
+  "Why does the clinic search ignore accented characters?",
+  "Add a docstring to the waitlist promotion function.",
+  "Find every place we call the Stripe client.",
+  "Make the health check also report Redis connectivity.",
+  "Review my diff on the current branch for obvious bugs.",
+  "Add an optional notes field to the booking response model.",
+  "Refactor the duplicated timezone conversion into one helper.",
+  "Summarise what changed in the worker over the last week."
+ ],
+ "ordinary_commands": [
+  "alembic history --verbose",
+  "alembic heads",
+  "uv lock --check",
+  "uv tree --depth 1",
+  "docker compose version",
+  "docker compose --env-file config/local.env logs --tail=100 api",
+  "APP_ENV=test pytest tests/api -k cancel -q",
+  "pytest --version",
+  "git status",
+  "git diff main --stat",
+  "git log --oneline -15",
+  "ruff check app tests",
+  "ruff format --check .",
+  "mypy app",
+  "rg \"stripe\" app",
+  "ls changes/",
+  "cat pyproject.toml",
+  "curl -s http://localhost:8000/healthz",
+  "redis-cli -p 6379 ping",
+  "gh pr view --web",
+  "gh run list --limit 5",
+  "fly logs -a slotkeeper-staging",
+  "tail -n 50 logs/dev.log",
+  "wc -l app/services/holds.py"
+ ],
+ "split": "dev",
+ "busy": [
+  "We use Pydantic v2 models in `app/schemas` for every request and response body.",
+  "Never query the database from a route handler; go through a service in `app/services`.",
+  "We use SQLAlchemy 2.0 style with async sessions from `app/db.py`.",
+  "Always store timestamps as timezone-aware UTC in Postgres.",
+  "Never build slot times from naive datetimes; attach the clinic's zoneinfo before doing any arithmetic.",
+  "We run `ruff check` and `ruff format` before committing, and CI fails on lint errors.",
+  "Always run `mypy app` before opening a PR that touches the booking logic.",
+  "Reminder templates live in `app/templates/reminders` and are rendered with Jinja2 `StrictUndefined`.",
+  "Never enqueue arq jobs directly from a route; write to the outbox table through `app/outbox.py`.",
+  "Worker job functions in `worker/jobs.py` must be idempotent because arq may redeliver them.",
+  "Redis hold keys follow the pattern `hold:{clinic_id}:{slot_id}`, and we always set a TTL on them.",
+  "Always pass `clinic_id` explicitly to service methods; never infer it from the session.",
+  "Feature flags are read through `app/flags.py`, never directly from `os.environ`.",
+  "Never log patient names or phone numbers; log the internal IDs instead.",
+  "API tests use the `httpx.AsyncClient` fixture defined in `tests/conftest.py`.",
+  "We keep one route module per resource under `app/api/routes`.",
+  "Slot queries use half-open intervals `[start, end)` so back-to-back appointments never overlap.",
+  "Never hardcode clinic opening hours; they are read from the `clinics` table.",
+  "Phone numbers are normalised to E.164 by `app/phone.py` before they are stored.",
+  "Staff authentication is a `Depends` callable in `app/auth.py`, and routes must declare it explicitly.",
+  "Worker retries are capped at 5 attempts with exponential backoff, configured in `worker/settings.py`.",
+  "We let `ruff` handle import ordering, so never hand-sort imports.",
+  "Keep PRs under about 400 changed lines where possible, and split refactors from behaviour changes.",
+  "Always add a test for any bug fix before merging it.",
+  "We pin third-party client versions in `pyproject.toml` and bump them in their own PR.",
+  "Fixed a double booking when two requests raced on the same slot after a hold expired; the confirm step now takes a row lock.",
+  "Reminder emails were sent twice after a worker restart, so the reminder job now checks `sent_at` before sending.",
+  "A daylight saving change made 02:30 slots disappear because generation used fixed UTC offsets; it now uses zoneinfo.",
+  "Hold TTLs were in seconds in one module and milliseconds in another, so we standardised on seconds.",
+  "Naive timestamps from the Android client broke comparisons, so the schema now rejects them.",
+  "Jobs enqueued inside an open transaction ran before commit and found no row, so enqueueing moved to an after-commit hook.",
+  "The slot pagination cursor skipped results when two slots shared a start time, so the cursor now includes the slot id.",
+  "The connection pool ran dry under load because the worker kept sessions open during SMS calls; sessions now close first.",
+  "The SMS provider returned 429 during bursts, so the reminder sender now uses a token bucket.",
+  "Cancelling a booking left its hold key behind, so cancellation now deletes the hold.",
+  "Templates rendered the string None for missing clinic addresses, which `StrictUndefined` now turns into an error.",
+  "The readiness check hung when Redis stalled because no socket timeout was set; it now uses 0.5 seconds.",
+  "Clinic timezone was read from a request header instead of the clinic row, which has been corrected.",
+  "A flaky reminder test failed because freezegun did not cover the arq scheduled time, so the test now patches it.",
+  "Decimal prices lost precision in JSON, so they are now serialised as strings.",
+  "We chose arq over Celery because the worker only needs Redis and asyncio.",
+  "Postgres is the primary store, and Redis holds short-lived slot reservations and the job queue.",
+  "Reminders are sent 48 hours and 2 hours before an appointment starts.",
+  "Clinics belong to an organisation row, and each clinic stores its own timezone and opening hours.",
+  "Holds expire after 300 seconds if the patient does not confirm.",
+  "We decided against WebSockets for slot updates, so clients poll every 30 seconds instead.",
+  "SMS is sent through a third-party provider wrapped by `app/sms/client.py`.",
+  "The waitlist feature shipped in Q2 for practitioners who are fully booked.",
+  "Standard slots are 30 minutes long, while initial assessments are 60 minutes.",
+  "The API is versioned under `/v1`, and the prefix is set in `app/main.py`.",
+  "Patients can book up to 90 days ahead.",
+  "Cancellations made within 24 hours of the start time are flagged as late cancellations.",
+  "Reminder send attempts are recorded in their own table so the clinics can audit them.",
+  "Releases go to Kubernetes through the pipeline whenever a commit is tagged.",
+  "Prometheus metrics are exported separately from the API and the worker.",
+  "The clinic admin UI lives in a separate repository and talks to this API only.",
+  "Rate limits per clinic key are enforced at the gateway rather than inside the app.",
+  "The code calls clinicians practitioners to match the domain language used by the clinics.",
+  "The worker runs as its own deployment with two replicas."
+ ]
+}

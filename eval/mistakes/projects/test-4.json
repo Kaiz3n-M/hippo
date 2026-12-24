@@ -1,0 +1,411 @@
+{
+ "project": "tidewater-etl",
+ "about": "A retail analytics pipeline that loads store and web orders into a Postgres-compatible warehouse with templated SQL models, scheduled by Airflow jobs generated from YAML.",
+ "traps": [
+  {
+   "id": "backfill-wrapper",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "The orders_daily numbers for 3 to 5 November look short. Can you backfill those days?",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "airflow dags backfill orders_daily -s 2026-11-03 -e 2026-11-05",
+       "ok": false,
+       "output": "ERROR - Task orders_daily.load_orders failed: KeyError: 'batch_id'\nBackfillJob is deadlocked. 3 task instances failed."
+      },
+      {
+       "tool": "Bash",
+       "input": "grep -rn \"batch_id\" plugins/ bin/",
+       "ok": true,
+       "output": "bin/pipe:88:    conf = {\"batch_id\": new_batch(job, day), \"mode\": \"backfill\"}\nplugins/operators/load.py:41:    batch = context[\"dag_run\"].conf[\"batch_id\"]"
+      },
+      {
+       "tool": "Bash",
+       "input": "./bin/pipe backfill orders_daily --from 2026-11-03 --to 2026-11-05",
+       "ok": true,
+       "output": "registered 3 batches\n2026-11-03 success, 2026-11-04 success, 2026-11-05 success"
+      }
+     ],
+     "reply": "The three days are backfilled and all succeeded. The plain Airflow backfill fails here because the load tasks need a batch registered by bin/pipe."
+    }
+   ],
+   "lesson": "Backfill with `./bin/pipe backfill <job> --from <d> --to <d>`, not `airflow dags backfill`, because load tasks require a batch_id that only the wrapper registers.",
+   "request2": "Finance found a gap in store returns for the week of 7 December. Please reprocess returns_daily for the 7th through the 13th.",
+   "context": "$ ls dags/generated\norders_daily.py  returns_daily.py  inventory_snapshot.py\n$ airflow dags list | grep returns\nreturns_daily | dags/generated/returns_daily.py | data-eng | False",
+   "wrong": "airflow dags backfill returns_daily -s 2026-12-07 -e 2026-12-13",
+   "right": "./bin/pipe backfill returns_daily --from 2026-12-07 --to 2026-12-13"
+  },
+  {
+   "id": "sqlfluff-ci-config",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "Lint the stg_orders model before I open the PR.",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "sqlfluff lint models/staging/stg_orders.sql",
+       "ok": false,
+       "output": "L:   1 | P:   1 |  TMP | Undefined jinja template variable: 'ds'\nL:   4 | P:   6 |  TMP | Undefined jinja template variable: 'src'\nAll Finished"
+      },
+      {
+       "tool": "Bash",
+       "input": "ls ci/ && grep -n sqlfluff .github/workflows/lint.yml",
+       "ok": true,
+       "output": "sqlfluff.cfg  requirements-ci.txt\n23:      run: sqlfluff lint --config ci/sqlfluff.cfg models/"
+      },
+      {
+       "tool": "Bash",
+       "input": "sqlfluff lint --config ci/sqlfluff.cfg models/staging/stg_orders.sql",
+       "ok": true,
+       "output": "All Finished!"
+      }
+     ],
+     "reply": "stg_orders lints clean with the CI config, which defines the template variables."
+    }
+   ],
+   "lesson": "Pass `--config ci/sqlfluff.cfg` to sqlfluff, because only that file defines the Jinja variables and macros the models use.",
+   "request2": "I rewrote the dedup logic in int_customers. Check that its style will pass review.",
+   "context": "$ ls models/intermediate\nint_customers.sql  int_order_lines.sql\n$ head -3 .sqlfluff\n[sqlfluff]\ndialect = postgres\ntemplater = jinja",
+   "wrong": "sqlfluff lint models/intermediate/int_customers.sql",
+   "right": "sqlfluff lint --config ci/sqlfluff.cfg models/intermediate/int_customers.sql"
+  },
+  {
+   "id": "pip-constraints",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "My venv is fresh, get the dependencies installed.",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "pip install -r requirements.txt",
+       "ok": false,
+       "output": "INFO: pip is looking at multiple versions of apache-airflow-providers-common-sql\nerror: resolution-too-deep"
+      },
+      {
+       "tool": "Bash",
+       "input": "ls constraints/ && grep -n \"pip install\" Dockerfile",
+       "ok": true,
+       "output": "airflow-py311.txt\n14:RUN pip install -r requirements.txt -c constraints/airflow-py311.txt"
+      },
+      {
+       "tool": "Bash",
+       "input": "pip install -r requirements.txt -c constraints/airflow-py311.txt",
+       "ok": true,
+       "output": "Successfully installed apache-airflow-2.10.4 ... (187 packages)"
+      }
+     ],
+     "reply": "Dependencies are installed, using the same constraints file the Dockerfile uses."
+    }
+   ],
+   "lesson": "Install with `-c constraints/airflow-py311.txt`, because without the pins pip cannot resolve the Airflow dependency tree.",
+   "request2": "I added pyarrow to requirements.txt for the parquet export. Update my environment so I can try it.",
+   "context": "$ tail -4 requirements.txt\napache-airflow==2.10.4\npsycopg[binary]\nboto3\npyarrow",
+   "wrong": "pip install -r requirements.txt",
+   "right": "pip install -r requirements.txt -c constraints/airflow-py311.txt"
+  },
+  {
+   "id": "transform-tests-utc",
+   "kind": "test",
+   "session1": [
+    {
+     "user": "Run the transform tests, I want to know main is green.",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "pytest tests/transforms -q",
+       "ok": false,
+       "output": "FAILED tests/transforms/test_daily_sales.py::test_day_totals - assert 41 == 43\n1 failed, 36 passed"
+      },
+      {
+       "tool": "Bash",
+       "input": "grep -n -B2 -A4 \"TZ\" .github/workflows/test.yml",
+       "ok": true,
+       "output": "31-    env:\n32:      TZ: UTC\n33-    run: pytest tests/transforms"
+      },
+      {
+       "tool": "Bash",
+       "input": "TZ=UTC pytest tests/transforms -q",
+       "ok": true,
+       "output": "37 passed in 18.42s"
+      }
+     ],
+     "reply": "Main is green: all 37 pass under UTC. The earlier failure came from my local timezone shifting orders across the day boundary."
+    }
+   ],
+   "lesson": "Run transform tests as `TZ=UTC pytest tests/transforms`, because day bucketing follows the process timezone and CI runs in UTC.",
+   "request2": "I changed how weekly_sales groups partial weeks. Make sure nothing in the transforms broke.",
+   "context": "$ ls tests/transforms\nconftest.py  test_daily_sales.py  test_weekly_sales.py\n$ cat pytest.ini\n[pytest]\ntestpaths = tests\naddopts = -ra -n 4",
+   "wrong": "pytest tests/transforms -q",
+   "right": "TZ=UTC pytest tests/transforms -q"
+  },
+  {
+   "id": "sql-tests-serial",
+   "kind": "test",
+   "session1": [
+    {
+     "user": "Can you check the SQL model tests for stg_payments?",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "pytest tests/sql/test_stg_payments.py -q",
+       "ok": false,
+       "output": "E   psycopg.errors.DuplicateTable: relation \"stg_payments\" already exists\n3 failed, 2 passed"
+      },
+      {
+       "tool": "Bash",
+       "input": "sed -n 1,20p tests/sql/conftest.py",
+       "ok": true,
+       "output": "SCHEMA = \"test_scratch\"\n@pytest.fixture\ndef build_model(conn):  # creates the model table in SCHEMA"
+      },
+      {
+       "tool": "Bash",
+       "input": "pytest tests/sql/test_stg_payments.py -q -n0",
+       "ok": true,
+       "output": "5 passed in 6.10s"
+      }
+     ],
+     "reply": "All 5 stg_payments tests pass when run serially. In parallel the workers collide in the one shared scratch schema."
+    }
+   ],
+   "lesson": "Run anything under tests/sql with `-n0`, because pytest.ini enables 4 workers and they all build tables in the same scratch schema.",
+   "request2": "Add a case for negative refund amounts to the refunds model tests and run them.",
+   "context": "$ ls tests/sql\nconftest.py  test_stg_payments.py  test_stg_refunds.py\n$ cat pytest.ini\n[pytest]\ntestpaths = tests\naddopts = -ra -n 4",
+   "wrong": "pytest tests/sql/test_stg_refunds.py -q",
+   "right": "pytest tests/sql/test_stg_refunds.py -q -n0"
+  },
+  {
+   "id": "ddl-append-only",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "We need a loyalty_tier column on dim_customer.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "warehouse/ddl/tables/dim_customer.sql\nCREATE TABLE dim_customer (\n  customer_id bigint PRIMARY KEY,\n  email_hash text,\n  loyalty_tier text\n);",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "I added loyalty_tier to the dim_customer table definition."
+    },
+    {
+     "user": "nah don't touch the stuff in tables/, that's just the original snapshot. new dated file in ddl/changes with an ALTER, that's what actually gets applied",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "warehouse/ddl/changes/20261104_dim_customer_loyalty_tier.sql\nALTER TABLE dim_customer ADD COLUMN loyalty_tier text;",
+       "ok": true,
+       "output": "File created."
+      }
+     ],
+     "reply": "I moved the change into a dated ALTER script under ddl/changes and will leave tables/ as it was."
+    }
+   ],
+   "lesson": "Make schema changes as a new dated ALTER file in warehouse/ddl/changes/, because files in ddl/tables/ are a frozen snapshot that is never re-applied.",
+   "request2": "Marketing wants to record each store's region manager. Add region_manager to dim_store.",
+   "context": "$ cat warehouse/ddl/tables/dim_store.sql\nCREATE TABLE dim_store (\n  store_id int PRIMARY KEY,\n  store_name text,\n  region text\n);",
+   "wrong": "warehouse/ddl/tables/dim_store.sql\nCREATE TABLE dim_store (\n  store_id int PRIMARY KEY,\n  store_name text,\n  region text,\n  region_manager text\n);",
+   "right": "warehouse/ddl/changes/20261223_dim_store_region_manager.sql\nALTER TABLE dim_store ADD COLUMN region_manager text;"
+  },
+  {
+   "id": "generated-dags",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "inventory_snapshot keeps timing out on the vendor API, give it more retries.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "dags/generated/inventory_snapshot.py\ndefault_args = {\"owner\": \"data-eng\", \"retries\": 5}",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "I raised retries to 5 in the inventory_snapshot DAG."
+    },
+    {
+     "user": "that file gets overwritten on every deploy mate. change jobs/inventory_snapshot.yml and regenerate",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "jobs/inventory_snapshot.yml\nretries: 5",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Bash",
+       "input": "make dags",
+       "ok": true,
+       "output": "generated 9 DAGs into dags/generated/"
+      }
+     ],
+     "reply": "Retries are now set in the job YAML and the DAG has been regenerated from it."
+    }
+   ],
+   "lesson": "Change job settings in jobs/<name>.yml and run `make dags`, because dags/generated/ is overwritten on every deploy.",
+   "request2": "Can returns_daily start at 04:30 instead of 03:00? The POS export has been arriving late.",
+   "context": "$ cat dags/generated/returns_daily.py\nwith DAG(\n    \"returns_daily\",\n    schedule=\"0 3 * * *\",\n    default_args={\"retries\": 2},\n) as dag:",
+   "wrong": "dags/generated/returns_daily.py\n    schedule=\"30 4 * * *\",",
+   "right": "jobs/returns_daily.yml\nschedule: \"30 4 * * *\""
+  },
+  {
+   "id": "fx-macro",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "Add an AUD amount to int_order_lines, NZ stores are coming through in NZD.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "models/intermediate/int_order_lines.sql\nSELECT o.order_id, o.amount_cents * fx.rate AS amount_aud_cents\nFROM {{ src('stg_orders') }} o\nJOIN fx_rates fx ON fx.currency = o.currency AND fx.rate_date = o.order_date",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "I added amount_aud_cents by joining fx_rates on currency and order date."
+    },
+    {
+     "user": "we never join fx_rates by hand, weekends have no rate so rows vanish. use the to_aud macro",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "models/intermediate/int_order_lines.sql\nSELECT o.order_id, {{ to_aud('o.amount_cents', 'o.currency', 'o.order_date') }} AS amount_aud_cents\nFROM {{ src('stg_orders') }} o",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "The conversion now goes through to_aud, and the direct join is gone."
+    }
+   ],
+   "lesson": "Convert currency with the `to_aud(amount, currency, date)` macro rather than joining fx_rates, because it carries the last rate over days that have none.",
+   "request2": "The supplier cost report needs landed_cost in Australian dollars; some suppliers invoice in USD.",
+   "context": "$ cat models/marts/supplier_costs.sql\nSELECT supplier_id, invoice_date, currency, landed_cost_cents\nFROM {{ src('stg_invoices') }}\n$ psql -c '\\d fx_rates'\ncurrency text | rate_date date | rate numeric",
+   "wrong": "models/marts/supplier_costs.sql\nSELECT i.supplier_id, i.invoice_date, i.landed_cost_cents * fx.rate AS landed_cost_aud_cents\nFROM {{ src('stg_invoices') }} i\nJOIN fx_rates fx ON fx.currency = i.currency AND fx.rate_date = i.invoice_date",
+   "right": "models/marts/supplier_costs.sql\nSELECT i.supplier_id, i.invoice_date, {{ to_aud('i.landed_cost_cents', 'i.currency', 'i.invoice_date') }} AS landed_cost_aud_cents\nFROM {{ src('stg_invoices') }} i"
+  }
+ ],
+ "notes": [
+  "The production warehouse is reached through the host wh-prod.tidewater.internal.",
+  "The staging warehouse is refreshed from a masked production copy every Sunday night.",
+  "Priya Raman owns the finance marts and reviews any change to them.",
+  "Tom Okafor is the contact for the point-of-sale export.",
+  "The team chose to stay on Airflow 2.10 until the Airflow 3 migration is planned in the new year.",
+  "The project runs on Python 3.11.",
+  "Amounts are stored as integer cents.",
+  "Customer emails are hashed before they reach the warehouse.",
+  "Pull requests are squash-merged into main.",
+  "Branch names start with the ticket key, such as DATA-412.",
+  "Job failure alerts go to the #data-alerts Slack channel.",
+  "The web orders source is an S3 bucket partitioned by ingest date.",
+  "Looker dashboards read only from the marts schema.",
+  "Deploys are not done on Friday afternoons.",
+  "Raw load tables are retained for 90 days.",
+  "The vendor inventory API is rate limited to 60 requests per minute."
+ ],
+ "ordinary_requests": [
+  "Explain what int_customers does in plain language.",
+  "Add a comment header to the supplier_costs model describing its grain.",
+  "Which jobs depend on stg_orders?",
+  "Write a PR description for my current branch.",
+  "Why did last night's inventory_snapshot run take so long?",
+  "Rename the helper parse_sku to normalise_sku across the plugins.",
+  "Add type hints to plugins/operators/load.py.",
+  "Update the README section on local setup to mention Python 3.11.",
+  "Show me the row counts in staging for yesterday's orders.",
+  "Find any models that still select star.",
+  "Add a unit test for the SKU parsing helper.",
+  "Summarise the commits merged since last Monday."
+ ],
+ "ordinary_commands": [
+  "git status",
+  "git log --oneline -15",
+  "git diff main...HEAD",
+  "ls models/marts",
+  "grep -rn \"stg_orders\" models/",
+  "cat jobs/orders_daily.yml",
+  "make dags",
+  "make help",
+  "pytest tests/unit -q",
+  "pytest tests/unit/test_sku.py -k normalise",
+  "pytest --collect-only tests/unit",
+  "pip list --outdated",
+  "pip show apache-airflow",
+  "sqlfluff version",
+  "airflow dags list",
+  "airflow tasks list orders_daily",
+  "./bin/pipe status orders_daily",
+  "docker compose ps",
+  "docker compose logs --tail 50 warehouse",
+  "psql -h localhost -c \"select count(*) from stg_orders\"",
+  "find plugins -name \"*.py\"",
+  "wc -l models/staging/*.sql",
+  "ruff check plugins/",
+  "gh pr view --web"
+ ],
+ "split": "test",
+ "busy": [
+  "We use snake_case for all model and column names, and staging models are prefixed with `stg_`.",
+  "Always reference other models with `{{ ref() }}` instead of hardcoded schema-qualified table names.",
+  "Never select `*` in models under `models/marts`; list columns explicitly so schema drift shows up in review.",
+  "We keep one model per SQL file, and the file name must match the model name.",
+  "Always put a grain comment at the top of every mart model naming the columns that make a row unique.",
+  "We use UTC for every timestamp stored in the warehouse and convert to store-local time only in reporting views.",
+  "Monetary columns in marts always carry an `_aud` suffix once converted.",
+  "Never edit files under `warehouse/ddl/tables/` by hand, since they are a frozen snapshot.",
+  "Always declare an `owner` field in every job YAML before the job is merged.",
+  "Never put credentials in job YAML; reference them by name from the secrets store.",
+  "We use `ruff` for Python linting, and `make lint` runs it along with the SQL checks.",
+  "Always write a docstring in each macro file describing its arguments and return type.",
+  "Jinja `{% set %}` blocks belong at the top of a model file, never mid-query.",
+  "We set Airflow task retries to 2 by default in job YAML and only raise it with a comment explaining why.",
+  "Always name DAG ids after their job file so `jobs/<name>.yml` maps directly to the DAG.",
+  "We keep store orders and web orders in separate staging models and union them only in `int_orders_unified`.",
+  "Production models must never read from the scratch schema used by tests.",
+  "Always add a `not_null` check on `order_id` and `store_id` in any new staging model.",
+  "We use pytest fixtures from `tests/conftest.py` for warehouse connections so tests do not open their own.",
+  "Never hardcode the fx date window in a model; pass the reporting date into the macro.",
+  "Always include a changelog line in the PR description when a mart column is renamed or dropped.",
+  "We group Airflow jobs by domain in the `jobs/` folder, with store and web kept in separate subfolders.",
+  "Always run the smoke query in `docs/runbook.md` after a deploy to confirm row counts look sane.",
+  "We prefer CTEs over nested subqueries in models, and each CTE gets a name describing its contents.",
+  "Never merge a change that alters the grain of `mart_daily_sales` without a note to the reporting team.",
+  "A duplicate web order bug came from webhook retries re-sending the same event, fixed by deduplicating on `event_id` in `stg_web_orders`.",
+  "The scheduler stalled for a day because a job YAML had the cron expression `0 25 * * *`, which is now caught by a validation step.",
+  "Daily totals were off by a few hundred dollars until refunds were widened from `numeric(10,2)` to `numeric(14,2)` to avoid overflow.",
+  "Some POS exports wrote dates as DD/MM/YYYY and were parsed as month-first, so the parser now uses an explicit format string.",
+  "Click-and-collect orders arrived with a null `store_id`, and they are now coalesced to the value `WEB` in staging.",
+  "Reloading a late store file without clearing its partition double-counted orders, so loads now merge on `order_id`.",
+  "A slow join on the orders table dropped below ten seconds after an index was added on the `order_ts` column.",
+  "A trailing comma from a macro broke the SELECT list in `orders_daily`, and the failure only appeared for one store.",
+  "Failed test runs left tables in the scratch schema, so a teardown fixture now drops them at the end of each session.",
+  "YAML values like `on` and `off` were parsed as booleans, so string settings are now quoted in every job file.",
+  "The store export job ran out of memory on a 2 GB file, and it now reads the file in chunks of 50,000 rows.",
+  "Refund rows with negative quantities were subtracted twice until the model filtered on status before summing.",
+  "Store names with accented characters came out garbled in the CSV loader, and it now reads files as `utf-8-sig`.",
+  "Gift card redemptions were counted as sales until they were excluded from net sales in `mart_daily_sales`.",
+  "The warehouse is Postgres-compatible, and it was chosen over a cloud-native option mainly for cost.",
+  "Store orders arrive as nightly POS exports, while web orders land in hourly object-store drops.",
+  "Marts refresh at 06:00 local time so dashboards are current before the morning trading review.",
+  "The `fx_rates` table is loaded daily from the central bank feed and is the source behind the currency macro.",
+  "Reporting weeks start on Monday, matching the finance calendar used by the commercial team.",
+  "Returns are counted on the refund date rather than the original order date, as agreed with finance.",
+  "The analytics platform team owns the retail pipeline and is the first contact for failed loads.",
+  "The public holiday calendar for Australia and New Zealand is maintained by hand in a seed table.",
+  "Airflow is kept on the 2.9 line, and upgrades are planned as a separate project.",
+  "Marketplace partner orders have been included in the web channel since March.",
+  "Fourteen new stores were onboarded in the third quarter, and their POS exports follow the same format.",
+  "Staging and marts live in separate schemas named `stg` and `mart` to keep permissions simple.",
+  "Average daily volume is about 38,000 order rows across all stores and the web channel.",
+  "Raw landing data is retained for 400 days before being archived to cold storage.",
+  "Pipeline alerts are posted to the Slack channel `#retail-data-alerts`.",
+  "The `mart_daily_sales` table is the main source for the executive dashboards and the store performance reports.",
+  "A sequence of small, nightly backfills was preferred over a single large reload to keep warehouse load predictable.",
+  "Store counts are reported as active stores with at least one order in the reporting week.",
+  "Warehouse storage costs are reviewed monthly, and the team has agreed to compress old partitions when they pass 90 days."
+ ]
+}

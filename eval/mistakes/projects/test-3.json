@@ -1,0 +1,431 @@
+{
+ "project": "skerry",
+ "about": "Skerry is an Android app for buying island ferry tickets and following departures, backed by a Ktor server written in Kotlin with Postgres.",
+ "traps": [
+  {
+   "id": "server-run-envfile",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "Can you start the backend locally? I want to poke at the departures endpoint.",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "./gradlew :server:run",
+       "ok": false,
+       "output": "Exception in thread \"main\" io.ktor.server.config.ApplicationConfigurationException: Property database.url not found.\n> Task :server:run FAILED"
+      },
+      {
+       "tool": "Bash",
+       "input": "grep -n \"envFile\\|database\" server/build.gradle.kts",
+       "ok": true,
+       "output": "31:val envFile = providers.gradleProperty(\"envFile\")\n36:    envFile.orNull?.let { loadEnv(rootProject.file(\"config/$it.env\")) }"
+      },
+      {
+       "tool": "Bash",
+       "input": "./gradlew :server:run -PenvFile=local",
+       "ok": true,
+       "output": "INFO  Application - Responding at http://0.0.0.0:8080"
+      }
+     ],
+     "reply": "The server is up on port 8080. It needed `-PenvFile=local` so that config/local.env gets loaded."
+    }
+   ],
+   "lesson": "Start the server with `./gradlew :server:run -PenvFile=local`, because the database settings are only loaded from config/local.env when that property is set.",
+   "request2": "The Android app shows an empty timetable against my machine, can you bring up the API and curl the sailings for tomorrow?",
+   "context": "server/build.gradle.kts applies the `application` plugin with mainClass = \"no.skerry.server.MainKt\".\nREADME.md, section Backend: \"The server is a standard Ktor app in :server.\"\nserver/src/main/resources/application.conf has a `ktor { deployment { port = 8080 } }` block.",
+   "wrong": "./gradlew :server:run",
+   "right": "./gradlew :server:run -PenvFile=local"
+  },
+  {
+   "id": "flyway-migrator-role",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "I pulled main and the server complains about a missing column. Get my database up to date.",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "./gradlew :server:flywayMigrate -PenvFile=local",
+       "ok": false,
+       "output": "Migration V23__add_vehicle_length.sql failed\nERROR: must be owner of table booking"
+      },
+      {
+       "tool": "Bash",
+       "input": "grep -rn \"migrator\" infra/db config",
+       "ok": true,
+       "output": "infra/db/init.sql:4:CREATE ROLE skerry_migrator LOGIN PASSWORD 'migrator';\nconfig/local.env:6:DB_USER=skerry_app"
+      },
+      {
+       "tool": "Bash",
+       "input": "DB_USER=skerry_migrator DB_PASSWORD=migrator ./gradlew :server:flywayMigrate -PenvFile=local",
+       "ok": true,
+       "output": "Successfully applied 2 migrations to schema \"public\", now at version v24\nBUILD SUCCESSFUL"
+      }
+     ],
+     "reply": "Your database is now at v24. The migrations had to run as skerry_migrator, since the app user in local.env doesn't own the tables."
+    }
+   ],
+   "lesson": "Run Flyway with `DB_USER=skerry_migrator DB_PASSWORD=migrator`, because the app role in local.env does not own the tables and cannot alter them.",
+   "request2": "Add an index on sailing departure time and apply it to my local db.",
+   "context": "config/local.env contains DB_URL, DB_USER=skerry_app and DB_PASSWORD.\n`./gradlew :server:tasks` lists flywayMigrate, flywayInfo and flywayValidate.\nserver/src/main/resources/db/migration holds V1__init.sql through V24__ticket_qr.sql.",
+   "wrong": "./gradlew :server:flywayMigrate -PenvFile=local",
+   "right": "DB_USER=skerry_migrator DB_PASSWORD=migrator ./gradlew :server:flywayMigrate -PenvFile=local"
+  },
+  {
+   "id": "install-debug-suffix",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "Put the current build on my phone, it's plugged in.",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "./gradlew :app:installDebug",
+       "ok": false,
+       "output": "Execution failed for task ':app:installDebug'.\n> INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package no.skerry.app signatures do not match newer version"
+      },
+      {
+       "tool": "Bash",
+       "input": "grep -n \"applicationId\" app/build.gradle.kts",
+       "ok": true,
+       "output": "18:        applicationId = \"no.skerry.app\"\n27:            applicationIdSuffix = providers.gradleProperty(\"idSuffix\").orNull"
+      },
+      {
+       "tool": "Bash",
+       "input": "./gradlew :app:installDebug -PidSuffix=.dev",
+       "ok": true,
+       "output": "Installed on 1 device.\nBUILD SUCCESSFUL"
+      }
+     ],
+     "reply": "It's installed as no.skerry.app.dev next to the store version, so your real tickets and login are untouched."
+    }
+   ],
+   "lesson": "Install debug builds with `-PidSuffix=.dev` so they sit beside the store app; uninstalling the existing package to get past the signature error would wipe its saved tickets.",
+   "request2": "I want to try the new seat picker on the actual handset before the demo, can you get it onto there?",
+   "context": "app/build.gradle.kts: applicationId = \"no.skerry.app\", buildTypes { debug { isDebuggable = true ... } }\n`adb devices` shows one physical device attached.\nREADME.md, section App: \"Open in Android Studio or build with Gradle.\"",
+   "wrong": "./gradlew :app:installDebug",
+   "right": "./gradlew :app:installDebug -PidSuffix=.dev"
+  },
+  {
+   "id": "route-test-harness",
+   "kind": "test",
+   "session1": [
+    {
+     "user": "Write a test for the GET /harbours route.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "server/src/test/kotlin/no/skerry/server/HarbourRoutesTest.kt\n@Test\nfun listsHarbours() = testApplication {\n    application { module() }\n    assertEquals(HttpStatusCode.OK, client.get(\"/harbours\").status)\n}",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Bash",
+       "input": "./gradlew :server:test --tests '*HarbourRoutesTest'",
+       "ok": false,
+       "output": "HarbourRoutesTest > listsHarbours FAILED\n    org.opentest4j.AssertionFailedError: expected:<200 OK> but was:<503 Service Unavailable>"
+      },
+      {
+       "tool": "Bash",
+       "input": "grep -rn \"fun .*ApplicationTestBuilder\\|fun skerryTest\" server/src/test",
+       "ok": true,
+       "output": "server/src/test/kotlin/no/skerry/server/support/SkerryTest.kt:14:fun skerryTest(block: suspend ApplicationTestBuilder.(TestWorld) -> Unit)"
+      },
+      {
+       "tool": "Edit",
+       "input": "server/src/test/kotlin/no/skerry/server/HarbourRoutesTest.kt\n@Test\nfun listsHarbours() = skerryTest { world ->\n    world.harbour(\"Vik\")\n    assertEquals(HttpStatusCode.OK, client.get(\"/harbours\").status)\n}",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Bash",
+       "input": "./gradlew :server:test --tests '*HarbourRoutesTest'",
+       "ok": true,
+       "output": "BUILD SUCCESSFUL in 24s"
+      }
+     ],
+     "reply": "The test passes. It uses the project's `skerryTest` wrapper, which sets up the database and fake dependencies that plain `testApplication` lacks."
+    }
+   ],
+   "lesson": "Write server route tests with `skerryTest { world -> }` rather than `testApplication`, because only the wrapper provisions the test database and fakes.",
+   "request2": "Cover the refund endpoint: a cancelled sailing should give the full fare back.",
+   "context": "server/build.gradle.kts has testImplementation(\"io.ktor:ktor-server-test-host\") and kotlin(\"test\").\nRefundRoutes.kt defines post(\"/bookings/{id}/refund\").\nMain.kt exposes fun Application.module().",
+   "wrong": "server/src/test/kotlin/no/skerry/server/RefundRoutesTest.kt\n@Test\nfun cancelledSailingRefundsFully() = testApplication {\n    application { module() }\n    val res = client.post(\"/bookings/42/refund\")\n    assertEquals(HttpStatusCode.OK, res.status)\n}",
+   "right": "server/src/test/kotlin/no/skerry/server/RefundRoutesTest.kt\n@Test\nfun cancelledSailingRefundsFully() = skerryTest { world ->\n    val booking = world.booking(sailing = world.cancelledSailing())\n    val res = client.post(\"/bookings/${booking.id}/refund\")\n    assertEquals(HttpStatusCode.OK, res.status)\n}"
+  },
+  {
+   "id": "ui-tests-managed-device",
+   "kind": "test",
+   "session1": [
+    {
+     "user": "Run the UI tests for the checkout screen.",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "./gradlew :app:connectedDebugAndroidTest",
+       "ok": false,
+       "output": "CheckoutScreenTest > payButtonShowsTotal FAILED\n    java.lang.AssertionError: Assert failed: The component is not displayed!\nTests on Pixel 7 - 15 completed, 4 failed"
+      },
+      {
+       "tool": "Bash",
+       "input": "grep -n -A6 \"managedDevices\" app/build.gradle.kts",
+       "ok": true,
+       "output": "managedDevices { localDevices { create(\"ciPhone\") {\n    device = \"Pixel 4\"; apiLevel = 33; systemImageSource = \"aosp-atd\" } } }"
+      },
+      {
+       "tool": "Bash",
+       "input": "./gradlew :app:ciPhoneDebugAndroidTest",
+       "ok": true,
+       "output": "Finished 15 tests on ciPhone\nBUILD SUCCESSFUL"
+      }
+     ],
+     "reply": "All 15 pass on the `ciPhone` managed device. The failures on the plugged-in phone came from running on a different screen setup than the tests expect."
+    }
+   ],
+   "lesson": "Run instrumented tests with `./gradlew :app:ciPhoneDebugAndroidTest`, because the UI tests assume that managed device's screen and fail on other hardware.",
+   "request2": "I changed the padding on the boarding pass view, please check the instrumented tests still pass.",
+   "context": "app/src/androidTest/kotlin contains BoardingPassTest.kt and CheckoutScreenTest.kt.\n`adb devices` shows a Pixel 7 attached.\nREADME.md says: \"UI tests live in app/src/androidTest.\"",
+   "wrong": "./gradlew :app:connectedDebugAndroidTest",
+   "right": "./gradlew :app:ciPhoneDebugAndroidTest"
+  },
+  {
+   "id": "strings-per-feature",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "Add an empty-state message to the My Tickets screen.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "app/src/main/res/values/strings.xml\n<string name=\"tickets_empty\">No tickets yet</string>",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "I added the `tickets_empty` string and showed it when the list is empty."
+    },
+    {
+     "user": "ah no, we don't pile stuff into strings.xml anymore. each feature has its own file, so that goes in strings_tickets.xml",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "app/src/main/res/values/strings_tickets.xml\n<string name=\"tickets_empty\">No tickets yet</string>",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Edit",
+       "input": "app/src/main/res/values/strings.xml\n(removed tickets_empty)",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Moved it to strings_tickets.xml and removed it from strings.xml."
+    }
+   ],
+   "lesson": "Put new UI strings in the feature's own `strings_<feature>.xml`, not in strings.xml, which the team is no longer adding to.",
+   "request2": "When card payment is declined, the checkout should say something friendlier than the raw error code.",
+   "context": "app/src/main/res/values/strings.xml holds about 180 entries, including checkout_title and checkout_pay.\nCheckoutScreen.kt uses stringResource(R.string.checkout_pay).",
+   "wrong": "app/src/main/res/values/strings.xml\n<string name=\"checkout_card_declined\">Your card was declined. Try another one.</string>",
+   "right": "app/src/main/res/values/strings_checkout.xml\n<string name=\"checkout_card_declined\">Your card was declined. Try another one.</string>"
+  },
+  {
+   "id": "problem-responses",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "Return a 404 when someone asks for a sailing that doesn't exist.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "server/src/main/kotlin/no/skerry/server/routes/SailingRoutes.kt\nval sailing = repo.find(id) ?: return@get call.respond(HttpStatusCode.NotFound, \"Sailing not found\")",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Unknown sailing ids now get a 404."
+    },
+    {
+     "user": "can you use call.problem(...) for that? the app parses our problem codes, bare strings are no good to it",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "server/src/main/kotlin/no/skerry/server/routes/SailingRoutes.kt\nval sailing = repo.find(id) ?: return@get call.problem(ProblemCode.SAILING_NOT_FOUND)",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Switched to `call.problem(ProblemCode.SAILING_NOT_FOUND)`, so the app gets a code it can parse."
+    }
+   ],
+   "lesson": "Return API errors with `call.problem(ProblemCode.X)` instead of `call.respond` with a status and text, because the app relies on the problem code.",
+   "request2": "Booking should be rejected with a conflict if the car deck is already full.",
+   "context": "BookingRoutes.kt: post(\"/bookings\") { val req = call.receive<BookingRequest>() ... call.respond(HttpStatusCode.Created, booking) }\nHealthRoutes.kt: call.respond(HttpStatusCode.ServiceUnavailable, \"db down\")",
+   "wrong": "server/src/main/kotlin/no/skerry/server/routes/BookingRoutes.kt\nif (deck.isFull(req)) return@post call.respond(HttpStatusCode.Conflict, \"Car deck is full\")",
+   "right": "server/src/main/kotlin/no/skerry/server/routes/BookingRoutes.kt\nif (deck.isFull(req)) return@post call.problem(ProblemCode.CAR_DECK_FULL)"
+  },
+  {
+   "id": "changelog-fragments",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "Fix the date picker letting you choose past days, and note it in the changelog.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "app/src/main/kotlin/no/skerry/app/search/DatePicker.kt\nselectableDates = FromToday",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Edit",
+       "input": "CHANGELOG.md\n## Unreleased\n- Date picker no longer allows past dates.",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Past days are now disabled, and I added a changelog line."
+    },
+    {
+     "user": "don't touch CHANGELOG.md by hand pls, we drop a little file in changes/ and it gets stitched together at release",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "git checkout CHANGELOG.md && printf 'Date picker no longer allows past dates.\\n' > changes/date-picker-past.fixed.md",
+       "ok": true,
+       "output": "Updated 1 path from the index"
+      }
+     ],
+     "reply": "Reverted CHANGELOG.md and added changes/date-picker-past.fixed.md instead."
+    }
+   ],
+   "lesson": "Record changes as a small file in `changes/` (name.type.md) rather than editing CHANGELOG.md, which is assembled at release time.",
+   "request2": "Ship dark mode support for the map screen and mention it in the release notes.",
+   "context": "CHANGELOG.md starts with \"# Changelog\" followed by \"## 3.4.0\" and bullet points.\nMapScreen.kt hardcodes MapStyle.Light.",
+   "wrong": "CHANGELOG.md\n## Unreleased\n- Map screen now supports dark mode.",
+   "right": "changes/map-dark-mode.added.md\nMap screen now supports dark mode."
+  }
+ ],
+ "notes": [
+  "The staging API is hosted at api.staging.skerry.example.",
+  "Ingrid owns the payment integration and reviews any change to it.",
+  "The minimum supported Android version is API 26.",
+  "The app uses Jetpack Compose for all new screens.",
+  "Dependency injection in the app is done with Hilt, while the server uses Koin.",
+  "Versions of libraries are kept in gradle/libs.versions.toml.",
+  "The project builds with JDK 21.",
+  "Releases go out on alternate Tuesdays.",
+  "Jonas is responsible for Play Store submissions.",
+  "The team decided to store all prices as integer øre.",
+  "Branch names start with the ticket number, such as SKR-214-seat-map.",
+  "Pull requests are squash merged.",
+  "Crash reports are collected in Sentry.",
+  "The production database is Postgres 16.",
+  "Offline boarding passes are cached with Room.",
+  "Norwegian Bokmål and English are the two supported languages."
+ ],
+ "ordinary_requests": [
+  "Rename the SailingCard composable to DepartureCard.",
+  "Explain how the QR code on a ticket is generated.",
+  "Why does the search screen recompose so often?",
+  "Add a KDoc comment to FareCalculator.",
+  "Bump the Coil version in the version catalog.",
+  "Find where we read the Sentry DSN.",
+  "Simplify the date formatting in TimeUtils.kt.",
+  "Summarize what changed on this branch compared to main.",
+  "Add a content description to the map's locate button.",
+  "Is there any dead code left in the old onboarding package?",
+  "Make the harbour list sort alphabetically with Norwegian letters handled correctly.",
+  "Draft a PR description for the seat map work."
+ ],
+ "ordinary_commands": [
+  "./gradlew :app:assembleDebug",
+  "./gradlew :app:lintDebug",
+  "./gradlew :server:compileKotlin",
+  "./gradlew :app:dependencies --configuration debugRuntimeClasspath",
+  "./gradlew projects",
+  "./gradlew --stop",
+  "git status",
+  "git diff main...HEAD --stat",
+  "git log --oneline -15",
+  "git switch -c SKR-231-map-markers",
+  "rg \"FareCalculator\" app/src",
+  "rg -n \"TODO\" server/src",
+  "ls server/src/main/resources/db/migration",
+  "cat gradle/libs.versions.toml",
+  "adb devices",
+  "adb logcat -d -t 200",
+  "curl -s http://localhost:8080/health",
+  "docker ps",
+  "docker logs --tail 50 skerry-db",
+  "./gradlew :app:compileDebugKotlin",
+  "git stash list",
+  "find app/src/main/res -name '*.xml'",
+  "java -version",
+  "./gradlew :server:dependencies --configuration runtimeClasspath"
+ ],
+ "split": "test",
+ "busy": [
+  "We use Kotlin coroutines with structured concurrency, so never launch work in `GlobalScope`.",
+  "Never run JDBC calls on the Ktor event loop; wrap them in `withContext(Dispatchers.IO)`.",
+  "Always use kotlinx.serialization for API DTOs, and never add Gson to the server or app.",
+  "We use Koin for dependency injection in the app module, and never construct repositories inside composables.",
+  "Always name Postgres tables in snake_case plural form, such as `ferry_departures`.",
+  "Never store money as Double; ticket prices are `Long` minor units (cents).",
+  "The server stores timestamps in UTC and converts them to the terminal's local zone only in the app.",
+  "Always use `Instant` rather than `LocalDateTime` for departure times.",
+  "We use Jetpack Compose for all new screens, and we never add new XML layouts.",
+  "ViewModels expose `StateFlow` to the UI and keep the `MutableStateFlow` private.",
+  "Never log ticket codes or passenger names; log booking IDs instead.",
+  "We run `./gradlew detekt` with the project config before opening a pull request.",
+  "Always run `./gradlew ktlintFormat` before committing Kotlin changes.",
+  "Never commit `local.env` or any secret under `config/`.",
+  "We name feature packages by domain, such as `booking`, `departures`, and `terminals`, not by layer.",
+  "Always add KDoc to public repository interfaces.",
+  "We model screen state as a sealed class with `Loading`, `Content`, and `Error` variants.",
+  "Route handlers never call an operator feed directly; they go through `OperatorGateway`.",
+  "The domain layer signals failures by throwing `DomainException` subclasses.",
+  "Compose previews live in the same file as the composable they preview.",
+  "Every new dependency needs a version entry in `gradle/libs.versions.toml`.",
+  "The `modifier` parameter is always the first optional parameter of a composable.",
+  "We load remote images with Coil, and never with raw `URL.openStream`.",
+  "Never hardcode terminal IDs; read them from the `terminals` table.",
+  "All public endpoints live under the `/v1` prefix.",
+  "Departure list results were stale because the CDN cached them; we fixed it by sending `Cache-Control: no-store` from the departures endpoints.",
+  "A Compose recomposition loop came from creating a new lambda on every frame; wrapping it in `remember` fixed it.",
+  "Seat-hold deadlocks in Postgres came from locking rows in inconsistent order, so we now sort by `sailing_id` before locking.",
+  "Operator logos went blank on Android 9 until we enabled Coil's disk cache.",
+  "`Instant.parse` rejected operator timestamps with offsets like `+0100`, so we normalize the format before parsing.",
+  "Sailings that cross midnight showed the wrong date until we anchored times to the origin terminal's zone.",
+  "A null `platform` on cancelled sailings caused a crash in the departures list, so the DTO field is now nullable.",
+  "Delay alerts were skipped under Doze, so we moved them to expedited WorkManager jobs.",
+  "Flaky coroutine tests were caused by a leaking dispatcher, and a shared `StandardTestDispatcher` fixed them.",
+  "Pagination broke when two sailings shared a departure timestamp, so `id` is now the tiebreaker.",
+  "`LazyColumn` items jumped on refresh until we gave each item a stable `key = sailing.id`.",
+  "Generated DTOs were stale after a schema change because the Gradle build cache kept old outputs, and cleaning `:server` resolved it.",
+  "The purchase sheet lost its state on rotation, so we moved that state into `SavedStateHandle`.",
+  "The Europe/Oslo zone was hardcoded in one place and broke around daylight saving time, so the zone now comes from terminal data.",
+  "The Ktor webhook returned 415 when Content-Type was missing, so we set a default content type for it.",
+  "We chose Ktor over Spring Boot in the first quarter to keep the server small.",
+  "The app targets minSdk 26 because the store listing no longer serves older devices.",
+  "Production Postgres runs version 16, and the compose file pins that version.",
+  "Departure data is polled from operator feeds every 60 seconds during service hours.",
+  "We store all sailings in one `sailings` table with a status enum instead of per-operator tables.",
+  "Ticket QR codes are generated on the device from a signed token, so they work offline.",
+  "Refunds are processed by the operator, and Skerry only records the refund state.",
+  "The migration from Fragments to Compose finished in the summer, and the last Fragment screen was removed in October.",
+  "Delay push notifications use Firebase Cloud Messaging topics, one per route.",
+  "We chose kotlinx-datetime's `Clock` abstraction so that tests can control time.",
+  "The team holds a weekly Tuesday triage for operator feed problems.",
+  "Some operator feeds omit IANA zone names, so terminal config stores them.",
+  "The `/v1/departures` endpoint returns at most 50 sailings per page.",
+  "Analytics events are sent only after the user gives consent, following the privacy decision in March.",
+  "We picked Coil over Glide because it is Kotlin-first and works well with coroutines.",
+  "Fares are stored per fare class, and children's fares are a separate row.",
+  "Offline mode shows the last synced departures along with a last-updated timestamp.",
+  "Beta testers get builds through the internal track, and production releases ship weekly.",
+  "A shared lookup table of island terminals is seeded from the operator's CSV each spring.",
+  "Sign-in uses passwordless email codes, which we chose over OAuth to keep onboarding simple."
+ ]
+}

@@ -4,7 +4,7 @@
 use crate::engine::{Engine, Expiry, FOLLOWED, Hit, Memory, lock, source};
 use crate::stale;
 use crate::text::approx_tokens;
-use crate::{inject, playbook, project, secrets};
+use crate::{guard, inject, playbook, project, secrets};
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::*;
@@ -64,6 +64,10 @@ pub struct RememberArgs {
     /// For "User's daughter plays the violin": ["kid's hobby", "which musical
     /// instrument does my child practise?"]. Only used to find it, never shown.
     pub cues: Option<Vec<String>>,
+    /// Always for a lesson from a mistake (a command that failed, an edit that was
+    /// corrected): exact text by which hippo knows the mistake in a later tool call
+    /// and stops it. Only what every such call has in common, as short as can be.
+    pub avoid: Option<guard::Guard>,
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -969,6 +973,12 @@ impl Hippo {
             && !playbook::is(key, &a.text)
             && (key.is_some() || crate::change::change(&a.text).is_some());
         e.set_cues(&[(o.id, cues.clone())]).map_err(err)?;
+        if let Some(g) = &a.avoid {
+            match guard::clean(g).and_then(|g| guard::set(e.conn(), o.id, &g)) {
+                Ok(()) => {}
+                Err(x) => notes.push_str(&format!("\n(avoid was not kept: {x})")),
+            }
+        }
 
         if !o.redacted.is_empty() {
             notes.push_str(&format!(

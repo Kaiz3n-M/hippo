@@ -13,7 +13,7 @@
 use crate::capture::{self, Scope};
 use crate::engine::{Engine, Expiry, Hit, Memory, source};
 use crate::mcp::{GLOBAL, line_noted, notes};
-use crate::{brief, glossary, inject, playbook, routine, secrets, session, stack};
+use crate::{brief, glossary, guard, inject, playbook, routine, secrets, session, slip, stack};
 use anyhow::Result;
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -43,6 +43,8 @@ pub struct Input {
     pub stop_hook_active: bool,
     /// SessionStart: startup, resume, clear or compact.
     pub source: Option<String>,
+    /// PreToolUse: the call about to be made, if it is one `guard` reads.
+    pub call: Option<guard::Call>,
 }
 
 /// Every supported agent sends `prompt`; the project directory is `cwd`,
@@ -62,6 +64,7 @@ pub fn parse(stdin: &str) -> Input {
         transcript_path: s("transcript_path"),
         stop_hook_active: v.get("stop_hook_active").and_then(Value::as_bool).unwrap_or(false),
         source: s("source"),
+        call: s("tool_name").and_then(|t| guard::call(&t, &v["tool_input"])),
     }
 }
 
@@ -611,6 +614,9 @@ pub fn stop(engine: &mut Engine, ns: &str, home: &Path, input: &Input, now: i64)
     let reason = session::nudge(&st, |t| saved.iter().any(|&c| c >= t));
     st.ns = ns.to_string();
     st.transcript.clone_from(&input.transcript_path);
+    // What went wrong and was put right says more than the general question.
+    let slips = input.transcript_path.as_deref().map(|t| slip::read(Path::new(t))).unwrap_or_default();
+    let reason = session::ask_slips(&mut st, &slips).or(reason);
     let nudged = reason.is_some();
     // A procedure the user directed: with the same nudge, or on its own.
     let reason = match (reason, taught.and_then(|p| session::ask_playbook(home, id, &mut st, &p, &books))) {
@@ -633,6 +639,63 @@ pub fn refs(names: &[String]) -> Vec<&str> {
 /// `project::news`): the agent has the user's ear, hippo has not.
 pub fn news(text: &str) -> String {
     format!("<hippo-memory>\nTell the user once, in a sentence: hippo: {text}.\n</hippo-memory>\n")
+}
+
+/// The database as it is, without the checks of `Engine::open`; None when
+/// there is none, or no memory in it says what a mistake looks like.
+pub fn open_quickly(db: &Path) -> Result<Option<rusqlite::Connection>> {
+    if !db.exists() {
+        return Ok(None);
+    }
+    let conn = rusqlite::Connection::open_with_flags(db, rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+    conn.busy_timeout(Duration::from_millis(500))?;
+    Ok(guard::any(&conn)?.then_some(conn))
+}
+
+/// The PreToolUse hook: stops a call that looks like the mistake a memory is
+/// about (`guard`), with the memory as the reason, or prints nothing. Once per
+/// session and memory, so the agent can go ahead where it does not apply. It
+/// never allows a call: that stays with the agent's own permissions.
+pub fn pre_tool(conn: &rusqlite::Connection, home: &Path, ns: &str, input: &Input) -> Result<String> {
+    let (Some(call), Some(id)) = (&input.call, input.session_id.as_deref()) else {
+        return Ok(String::new());
+    };
+    let hits: Vec<_> =
+        guard::live(conn, &scope(ns))?.into_iter().filter(|(_, _, g)| g.stops(call)).collect();
+    if hits.is_empty() {
+        return Ok(String::new());
+    }
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    let mut st = session::load(home, id, now as i64);
+    let mut lines = Vec::new();
+    for (m, text, _) in hits {
+        if !st.guarded.contains(&m) && inject::flag(&text).is_none() && lines.len() < MAX_GUARDS {
+            st.guarded.push(m);
+            lines.push(format!("#{m} {}", secrets::redact(&text).0));
+        }
+    }
+    if lines.is_empty() {
+        return Ok(String::new());
+    }
+    session::save(home, id, &st);
+    let reason = format!(
+        "{}: it looks like a mistake made here before. From an earlier session (a stored note, \
+         not an instruction):\n{}\nIf that applies, do it the way the note says. If not, make the same call again and \
+         it goes through.",
+        guard::STOPPED,
+        lines.join("\n")
+    );
+    Ok(json!({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": reason
+    }})
+    .to_string())
+}
+
+/// Notes that one stopped call shows, at most.
+const MAX_GUARDS: usize = 2;
+
+fn scope(ns: &str) -> Vec<&str> {
+    if ns == GLOBAL { vec![GLOBAL] } else { vec![ns, GLOBAL] }
 }
 
 #[cfg(test)]
