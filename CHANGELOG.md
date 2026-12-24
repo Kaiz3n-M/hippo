@@ -1,14 +1,16 @@
 # Changelog
 
-## Unreleased
+## 0.16.0
 
 - **`recall` follows names.** A memory that shares a rare name with the first
   ones moves up, so a question that needs two or more memories more often gets
   them in one reply of the same length. The tool's description says when to ask
-  again.
-- **Facts about you, asked in a project,** are found more often: your own
-  memories also show when they are nearly as close to the question as the
-  project's.
+  again. In a [blind test](eval/next16/BLIND.md) with 1,000 unrelated memories
+  in the store, 68% of such questions were answered right instead of 60%, and
+  no loss was shown on the other kinds.
+- **Facts about you, asked in a project.** Your own memories also show when they
+  are nearly as close to the question as the project's. More of them were
+  answered in that test (90% to 94%), but too few to rule out chance.
 - **Corrections.** `replaces` works on your own memories from inside a project,
   and the prompt hook and `remember` point at what may be out of date.
 - **`hippo import`** reads agents' instruction files, Claude Code's memory

@@ -343,15 +343,18 @@ reranker on, which answer more of them (they never stay silent); see
 [where hippo loses](docs/comparison.md#where-hippo-loses).
 
 It is measured without the closest memories. With them, a model answered more
-of [320 new questions](eval/also/BLIND.md) right after hippo's reply than after
+of [440 new questions](eval/next16/BLIND.md) right after hippo's reply than after
 mcp-memory-service's, alone and with 1,000 unrelated memories in the store:
 
 | | alone | with 1,000 |
 |---|---:|---:|
-| **hippo 0.15.0** | **96%** | **85%** |
-| mcp-memory-service 13.6.0 | 90% | 74% |
+| **hippo 0.16.0** | **93%** | **88%** |
+| hippo 0.15.1 | 92% | 84% |
+| mcp-memory-service 13.6.0 | 90% | 81% |
 
-[ai-memory](eval/rivals/README.md) got the questions of the set before, with
+A quarter of these questions need two to four memories at once.
+
+[ai-memory](eval/rivals/README.md) got the questions of an earlier set, with
 hippo 0.14.0:
 
 | | alone | with 1,000 |

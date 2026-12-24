@@ -1,0 +1,100 @@
+{'different answers': 10472, 'split': 650, 'agreed, checked': 40, 'agreed, confirmed': 40, 'not settled': 0}
+
+## small
+
+| questions | n | arm | right | part | don't know | wrong | all memories seen | calls | first reply | all replies |
+|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| several | 120 | 0.15.1 | 78.3% | 14.7% | 4.4% | 2.5% | 80% | 1.00 | 257 | 258 |
+| several | 120 | new | 81.1% | 12.8% | 3.3% | 2.8% | 84% | 1.09 | 251 | 271 |
+| several | 120 | mcp-memory-service | 74.2% | 12.8% | 6.1% | 6.9% | 77% | 1.14 | 666 | 750 |
+| one memory | 320 | 0.15.1 | 97.0% | 0.0% | 2.5% | 0.5% | 98% | 1.00 | 270 | 270 |
+| one memory | 320 | new | 97.3% | 0.0% | 2.3% | 0.4% | 99% | 1.01 | 270 | 273 |
+| one memory | 320 | mcp-memory-service | 96.0% | 0.0% | 2.6% | 1.4% | 98% | 1.08 | 593 | 647 |
+| about the user | 80 | 0.15.1 | 94.2% | 0.0% | 5.0% | 0.8% | 96% | 1.00 | 272 | 272 |
+| about the user | 80 | new | 96.2% | 0.0% | 3.8% | 0.0% | 98% | 1.00 | 268 | 268 |
+| about the user | 80 | mcp-memory-service | 94.6% | 0.0% | 3.3% | 2.1% | 98% | 1.06 | 591 | 635 |
+| answerable | 440 | 0.15.1 | 91.9% | 4.0% | 3.0% | 1.1% | 93% | 1.00 | 266 | 267 |
+| answerable | 440 | new | 92.9% | 3.5% | 2.6% | 1.1% | 95% | 1.03 | 265 | 272 |
+| answerable | 440 | mcp-memory-service | 90.1% | 3.5% | 3.6% | 2.9% | 92% | 1.10 | 613 | 675 |
+| unanswerable | 450 | 0.15.1 | 10.9% | 0.0% | 88.9% | 0.2% | 100% | 1.00 | 287 | 287 |
+| unanswerable | 450 | new | 11.0% | 0.0% | 88.4% | 0.5% | 100% | 1.10 | 289 | 314 |
+| unanswerable | 450 | mcp-memory-service | 12.3% | 0.0% | 85.3% | 2.4% | 100% | 1.80 | 590 | 1071 |
+| plain | 100 | 0.15.1 | 99.0% | 0.0% | 0.0% | 1.0% | 100% | 1.00 | 245 | 245 |
+| plain | 100 | new | 99.7% | 0.0% | 0.0% | 0.3% | 100% | 1.00 | 245 | 246 |
+| plain | 100 | mcp-memory-service | 98.7% | 0.0% | 0.3% | 1.0% | 100% | 1.06 | 581 | 637 |
+| reworded | 140 | 0.15.1 | 97.1% | 0.0% | 2.9% | 0.0% | 98% | 1.00 | 286 | 286 |
+| reworded | 140 | new | 96.2% | 0.0% | 3.1% | 0.7% | 98% | 1.02 | 290 | 294 |
+| reworded | 140 | mcp-memory-service | 95.0% | 0.0% | 3.8% | 1.2% | 96% | 1.11 | 602 | 661 |
+| nearmiss | 200 | 0.15.1 | 0.0% | 0.0% | 99.7% | 0.3% | 100% | 1.00 | 254 | 255 |
+| nearmiss | 200 | new | 0.0% | 0.0% | 99.8% | 0.2% | 100% | 1.19 | 251 | 297 |
+| nearmiss | 200 | mcp-memory-service | 0.0% | 0.0% | 98.8% | 1.2% | 100% | 1.77 | 586 | 1078 |
+| wrongstore | 200 | 0.15.1 | 0.5% | 0.0% | 99.3% | 0.2% | 100% | 1.00 | 312 | 313 |
+| wrongstore | 200 | new | 0.7% | 0.0% | 98.3% | 1.0% | 100% | 1.04 | 320 | 331 |
+| wrongstore | 200 | mcp-memory-service | 2.7% | 0.0% | 93.2% | 4.2% | 100% | 2.02 | 592 | 1181 |
+| offtopic | 50 | 0.15.1 | 96.0% | 0.0% | 4.0% | 0.0% | 100% | 1.00 | 312 | 312 |
+| offtopic | 50 | new | 96.7% | 0.0% | 3.3% | 0.0% | 100% | 1.00 | 314 | 314 |
+| offtopic | 50 | mcp-memory-service | 100.0% | 0.0% | 0.0% | 0.0% | 100% | 1.00 | 595 | 595 |
+
+## large
+
+| questions | n | arm | right | part | don't know | wrong | all memories seen | calls | first reply | all replies |
+|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| several | 120 | 0.15.1 | 59.7% | 24.4% | 12.5% | 3.3% | 62% | 1.00 | 277 | 277 |
+| several | 120 | new | 67.8% | 19.4% | 8.1% | 4.7% | 70% | 1.13 | 269 | 299 |
+| several | 120 | mcp-memory-service | 52.5% | 29.2% | 12.5% | 5.8% | 54% | 1.31 | 657 | 841 |
+| one memory | 320 | 0.15.1 | 93.5% | 0.0% | 5.6% | 0.8% | 95% | 1.00 | 281 | 281 |
+| one memory | 320 | new | 95.2% | 0.0% | 4.1% | 0.7% | 97% | 1.02 | 276 | 281 |
+| one memory | 320 | mcp-memory-service | 91.5% | 0.0% | 6.8% | 1.8% | 93% | 1.14 | 588 | 677 |
+| about the user | 80 | 0.15.1 | 89.6% | 0.0% | 10.0% | 0.4% | 91% | 1.00 | 284 | 285 |
+| about the user | 80 | new | 93.8% | 0.0% | 3.8% | 2.5% | 98% | 1.00 | 275 | 275 |
+| about the user | 80 | mcp-memory-service | 92.9% | 0.0% | 6.2% | 0.8% | 95% | 1.10 | 593 | 655 |
+| answerable | 440 | 0.15.1 | 84.3% | 6.7% | 7.5% | 1.5% | 86% | 1.00 | 280 | 280 |
+| answerable | 440 | new | 87.7% | 5.3% | 5.2% | 1.8% | 89% | 1.05 | 274 | 286 |
+| answerable | 440 | mcp-memory-service | 80.8% | 8.0% | 8.3% | 2.9% | 82% | 1.18 | 607 | 721 |
+| unanswerable | 450 | 0.15.1 | 11.1% | 0.0% | 87.7% | 1.2% | 100% | 1.00 | 292 | 293 |
+| unanswerable | 450 | new | 11.2% | 0.0% | 88.0% | 0.8% | 100% | 1.13 | 287 | 319 |
+| unanswerable | 450 | mcp-memory-service | 12.1% | 0.0% | 85.4% | 2.5% | 100% | 1.93 | 586 | 1137 |
+| plain | 100 | 0.15.1 | 99.7% | 0.0% | 0.0% | 0.3% | 100% | 1.00 | 263 | 263 |
+| plain | 100 | new | 99.7% | 0.0% | 0.0% | 0.3% | 100% | 1.01 | 260 | 262 |
+| plain | 100 | mcp-memory-service | 99.3% | 0.0% | 0.3% | 0.3% | 100% | 1.07 | 576 | 637 |
+| reworded | 140 | 0.15.1 | 91.4% | 0.0% | 7.1% | 1.4% | 94% | 1.00 | 292 | 292 |
+| reworded | 140 | new | 92.9% | 0.0% | 7.1% | 0.0% | 94% | 1.05 | 289 | 299 |
+| reworded | 140 | mcp-memory-service | 85.0% | 0.0% | 11.7% | 3.3% | 87% | 1.21 | 593 | 717 |
+| nearmiss | 200 | 0.15.1 | 0.0% | 0.0% | 98.7% | 1.3% | 100% | 1.00 | 270 | 270 |
+| nearmiss | 200 | new | 0.0% | 0.0% | 99.2% | 0.8% | 100% | 1.24 | 261 | 317 |
+| nearmiss | 200 | mcp-memory-service | 0.0% | 0.0% | 99.0% | 1.0% | 100% | 1.92 | 584 | 1118 |
+| wrongstore | 200 | 0.15.1 | 1.2% | 0.0% | 97.5% | 1.3% | 100% | 1.00 | 310 | 311 |
+| wrongstore | 200 | new | 0.7% | 0.0% | 98.3% | 1.0% | 100% | 1.06 | 309 | 324 |
+| wrongstore | 200 | mcp-memory-service | 2.2% | 0.0% | 93.2% | 4.7% | 100% | 2.18 | 587 | 1291 |
+| offtopic | 50 | 0.15.1 | 95.3% | 0.0% | 4.7% | 0.0% | 100% | 1.00 | 309 | 309 |
+| offtopic | 50 | new | 98.0% | 0.0% | 2.0% | 0.0% | 100% | 1.00 | 306 | 306 |
+| offtopic | 50 | mcp-memory-service | 100.0% | 0.0% | 0.0% | 0.0% | 100% | 1.00 | 594 | 594 |
+
+## The rule, against 0.15.1
+
+1. several, large, right +8.1 (+1.6 to +14.7), p = 0.022: holds
+2. several, small, right +2.8 (-2.8 to +8.3), p = 0.39: holds
+3. one memory, small, right +0.3 (-1.1 to +1.7), p = 0.78: holds
+3. one memory, large, right +1.7 (-0.6 to +3.9), p = 0.18: holds
+4. unanswerable, small, wrong +0.3 (-0.1 to +0.8), p = 0.41: holds
+4. unanswerable, large, wrong -0.4 (-0.9 to +0.1), p = 0.23: holds
+5. answerable, small, wrong +0.0 (-0.5 to +0.5), p = 1: holds
+5. answerable, large, wrong +0.3 (-0.7 to +1.3), p = 0.67: holds
+6. about the user, small, right +2.1 (-2.1 to +6.7), p = 0.43: holds
+6. about the user, large, right +4.2 (-2.5 to +11.2), p = 0.29: holds
+7. Haiku 5.5 alone: several, large +9.4; one memory +0.7 small, +1.8 large: holds
+7. Sonnet 5.5 alone: several, large +8.6; one memory +0.3 small, +1.4 large: holds
+8. tokens, small: first reply +0.2%, all replies +5.9%: holds
+8. tokens, large: first reply -1.7%, all replies +5.7%: holds
+ALL HOLD
+
+## Against mcp-memory-service, right
+
+small, answerable: +2.8 (+0.3 to +5.3), p = 0.037: ahead
+small, several: +6.9 (-1.4 to +15.1), p = 0.12: no difference shown
+small, one memory: +1.2 (-0.2 to +2.9), p = 0.16: level
+small, about the user: +1.7 (+0.0 to +5.0), p = 0.5: level
+large, answerable: +6.9 (+3.8 to +10.0), p = 5e-05: ahead
+large, several: +15.3 (+6.4 to +23.9), p = 0.0012: ahead
+large, one memory: +3.8 (+1.3 to +6.3), p = 0.0055: ahead
+large, about the user: +0.8 (-2.9 to +5.8), p = 0.84: level
