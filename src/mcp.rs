@@ -271,6 +271,53 @@ pub fn pick(hits: Vec<Hit>, n: usize, budget: usize, notes: &HashMap<i64, String
     hits.into_iter().zip(keep).filter(|(_, k)| *k).map(|(h, _)| h).collect()
 }
 
+/// Longest memory `remember` takes, in characters. A longer one is no fact but
+/// a document: indexing it holds up the server (100,000 characters for
+/// seconds, a million for minutes), and one reply with it is more than an
+/// agent accepts, so that it gets nothing at all.
+pub const LONGEST: usize = 20_000;
+
+fn clip(question: String) -> String {
+    match question.char_indices().nth(4000) {
+        Some((i, _)) => question[..i].to_string(),
+        None => question,
+    }
+}
+
+/// Of a similar memory, enough to tell which one it is.
+fn start_of(text: String) -> String {
+    match text.char_indices().nth(600) {
+        Some((i, _)) => format!("{} […]", &text[..i]),
+        None => text,
+    }
+}
+
+/// Why `text` is not saved, if it is too long.
+pub fn too_long(text: &str) -> Option<String> {
+    let n = text.chars().count();
+    (n > LONGEST).then(|| {
+        format!(
+            "not saved: {n} characters, and a memory holds at most {LONGEST}. Save what matters as one or a few \
+             short facts, and name the file or link that has the rest"
+        )
+    })
+}
+
+/// `hits` with a memory longer than `LONGEST` (from an import, or an older
+/// hippo) cut to that. Masked first: half a secret would not be recognised.
+fn cut(mut hits: Vec<Hit>) -> Vec<Hit> {
+    for m in hits.iter_mut().map(|h| &mut h.memory) {
+        let n = m.text.chars().count();
+        if n > LONGEST {
+            let c = secrets::redact_memory(&m.text, m.key.as_deref(), &m.tags);
+            m.text = c.text.chars().take(LONGEST).collect();
+            m.text.push_str(&format!(" [\u{2026}] (cut: {n} characters in all)"));
+            (m.key, m.tags) = (c.key, c.tags);
+        }
+    }
+    hits
+}
+
 /// The hits that fit `budget` (approximate tokens), so that `render_hits`
 /// shows them all: best scores first, skipping one that would overflow
 /// instead of ending there; always the best one. They keep their order
@@ -329,7 +376,7 @@ pub fn reply(
         reply_notes(e, &a.iter().chain(b).map(|h| &h.memory).collect::<Vec<_>>())
     };
     let notes = notes_of(e, &hits, &[]);
-    let hits = pick(hits, n, room, &notes);
+    let hits = cut(pick(hits, n, room, &notes));
     let facts = render_hits(&hits, room, &notes_of(e, &hits, &[]));
     let facts = with_playbooks(e, nss, query, facts, budget)?;
     let none = facts == "no memory";
@@ -693,6 +740,9 @@ const WORDS_ONLY: &str = "(hippo's search models are not downloaded yet, so this
 /// What the tools do.
 impl Hippo {
     fn remember_now(&self, a: RememberArgs) -> Result<CallToolResult, McpError> {
+        if let Some(why) = too_long(&a.text) {
+            return Err(McpError::invalid_params(why, None));
+        }
         let ns = match (a.namespace, a.scope.as_deref()) {
             (Some(n), _) if !n.trim().is_empty() => self.ns(Some(n)),
             (_, Some("global")) => GLOBAL.to_string(),
@@ -790,6 +840,7 @@ impl Hippo {
         let stale = stale::notes(e.conn(), &ids, e.code.as_ref());
         for (id, text, _) in &o.similar {
             let text = secrets::redact(text).0;
+            let text = start_of(text);
             match stale.get(id) {
                 Some(n) => s.push_str(&format!("\nsimilar #{id} ({n}): {}", brief_text(&text))),
                 None => s.push_str(&format!("\nsimilar #{id}: {}", brief_text(&text))),
@@ -809,7 +860,7 @@ impl Hippo {
         ok(s)
     }
 
-    fn recall_now(&self, a: RecallArgs) -> Result<CallToolResult, McpError> {
+    fn recall_now(&self, mut a: RecallArgs) -> Result<CallToolResult, McpError> {
         let mut e = lock(&self.engine);
         let (scope, nothing_in) = self.search_scope(&e, a.namespace).map_err(err)?;
         let nss: Vec<&str> = scope.iter().map(String::as_str).collect();
@@ -823,7 +874,10 @@ impl Hippo {
         if nss.contains(&ns.as_str()) {
             self.team_sync(&mut e, &ns);
         }
-        e.also = a.also.unwrap_or_default().into_iter().take(4).collect();
+        // A pasted log is not a question, and a million characters of one take
+        // seconds.
+        a.query = clip(a.query);
+        e.also = a.also.unwrap_or_default().into_iter().take(4).map(clip).collect();
         e.session = Some(self.session_id(&e, false));
         if let Some(p) = playbook_by_id(&e, &nss, &a.query).map_err(err)? {
             return ok(p);
@@ -1064,6 +1118,30 @@ mod tests {
         assert_eq!(ids, [1, 2]);
         // The first memory is always shown, however long.
         assert_eq!(pack(vec![hit(2, &"long ".repeat(40))], 5, &HashMap::new()).len(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_document_is_not_a_memory_and_never_floods_a_reply() {
+        let mut e = Engine::in_memory(None).unwrap();
+        // As an import may bring it.
+        let long = format!("The atlas log says: {}", "atlas line ".repeat(10_000));
+        e.remember("shop", &long, None, &[], None).unwrap();
+        let h = Hippo::new(e, "shop".into());
+        let text = |r: CallToolResult| {
+            serde_json::to_value(&r).unwrap()["content"][0]["text"].as_str().unwrap().to_string()
+        };
+        let ask =
+            serde_json::json!({"query": format!("what does the atlas log say {}", "x ".repeat(50_000))});
+        let ask: RecallArgs = serde_json::from_value(ask).unwrap();
+        let r = text(h.recall(Parameters(ask)).await.unwrap());
+        assert!(r.starts_with("#1 The atlas log") && r.contains("(cut: "), "{}", &r[..200]);
+        assert!(r.chars().count() < LONGEST + 200, "{}", r.len());
+        let save = async |t: &str| {
+            h.remember(Parameters(serde_json::from_value(serde_json::json!({"text": t})).unwrap())).await
+        };
+        assert!(save(&long).await.unwrap_err().message.contains("at most 20000"));
+        assert_eq!(start_of("é".repeat(600)), "é".repeat(600));
+        assert_eq!(start_of("é".repeat(601)), format!("{} […]", "é".repeat(600)));
     }
 
     #[test]

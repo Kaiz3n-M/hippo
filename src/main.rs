@@ -1002,6 +1002,9 @@ async fn main() -> Result<()> {
         }
         Cmd::Remember { text, key, global, replaces, share, expires, cues } => {
             let target = if global { mcp::GLOBAL } else { ns.as_str() };
+            if let Some(why) = mcp::too_long(&text) {
+                anyhow::bail!(why);
+            }
             let shared_root = match (&repo, share) {
                 (_, false) => None,
                 (Some(root), true) if team::shareable(target) && team::file_in(root).exists() => Some(root),
