@@ -18,6 +18,7 @@
 //!   one, so the same numbers), instead of one allocating tensor op each;
 //! - word embeddings are read from the mapped file as tokens need them, instead
 //!   of copying the whole table into memory at load.
+//! - a few pairs make a pass, and the passes run side by side;
 //! - with Accelerate, big matrix products are cut into blocks of rows on
 //!   several threads (see `mm`).
 //!
@@ -37,9 +38,10 @@ use std::path::Path;
 use std::sync::Arc;
 use tokenizers::{Tokenizer, TruncationParams};
 
-/// Pairs per forward pass. Packing makes the batch size matter little for
-/// speed; this only bounds memory when many candidates are reranked.
-const BATCH: usize = 32;
+/// Pairs per forward pass. The passes run side by side, one on each core:
+/// with all pairs in one pass, every step of every layer had to wait for the
+/// slowest core. Packing makes the size matter little for the arithmetic.
+const BATCH: usize = 4;
 /// Text past this many bytes cannot fit in 128 tokens anyway; cut it before
 /// tokenizing so a huge memory costs no more than a long one.
 const MAX_BYTES: usize = 1000;
@@ -146,8 +148,9 @@ impl Reranker {
 
     /// `score` for (query, document) pairs with different queries, in one pass.
     /// A pair scored before (the same question and text) is not scored again:
-    /// a pair's score does not depend on the rest of its batch, so the cached
-    /// score is the number scoring it again would give.
+    /// a pair's score does not depend on the rest of its batch (but for the
+    /// last bits, with Accelerate), so the cached score is the number scoring
+    /// it again would give.
     pub fn score_pairs(&self, pairs: &[(&str, &str)]) -> Result<Vec<f32>> {
         let cache = || self.cache.lock().map_err(|_| anyhow!("reranker: cache poisoned"));
         let mut out: Vec<Option<f32>> = {
@@ -156,12 +159,9 @@ impl Reranker {
         };
         let todo: Vec<usize> = (0..pairs.len()).filter(|&i| out[i].is_none()).collect();
         let missing: Vec<(&str, &str)> = todo.iter().map(|&i| pairs[i]).collect();
-        let mut scored = Vec::with_capacity(missing.len());
-        for chunk in missing.chunks(BATCH) {
-            scored.extend(self.score_batch(chunk)?);
-        }
+        let scored = missing.par_chunks(BATCH).map(|c| self.score_batch(c)).collect::<Result<Vec<_>>>()?;
         let mut c = cache()?;
-        for (&i, &l) in todo.iter().zip(&scored) {
+        for (&i, &l) in todo.iter().zip(scored.iter().flatten()) {
             out[i] = Some(l);
             c.put(pairs[i].0, pairs[i].1, l);
         }
