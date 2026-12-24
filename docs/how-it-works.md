@@ -575,7 +575,13 @@ again. It is left out of the team file: a file that comes with a `git pull`
 should not be able to stop your agent's calls. Forgetting the memory ends it,
 and so does replacing it; the reply then says what is no longer stopped.
 
-Measured in [`eval/mistakes`](../eval/mistakes/README.md).
+Measured in [`eval/mistakes`](../eval/mistakes/README.md) on 48 new traps,
+twice each: 52 of 96 mistakes avoided, against 27 with 0.15.1, 8 without
+memory and 86 with a CLAUDE.md that has every lesson. The gain is in commands
+and tests; code conventions did not gain (14 of 36 against 17). None of 288
+ordinary commands and 96 right calls was stopped. In 3 of 16 sessions with
+nothing to learn something was saved, against none with 0.15.1, which is more
+than the rule set beforehand allowed.
 
 ## Project facts from manifests
 

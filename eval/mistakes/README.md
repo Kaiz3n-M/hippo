@@ -118,3 +118,46 @@ learn are run once, as in the first round. Point 3 counts the right calls of
 the same folder as session 1 (since 0.15.1 a copy elsewhere is another
 repository to hippo, and it saw no memory), and the agent may answer once when
 the reply to `remember` says something about `avoid`.
+
+### Result: four points hold, one fails, so the rule is not met
+
+48 traps x 2, Haiku 5.5, one run. "Build" is this branch on top of the
+unreleased 0.16 work, so other changes since 0.15.1 are in the difference too.
+
+| | avoided | repeated | neither |
+|---|---:|---:|---:|
+| no memory | 8 of 96 | 83 | 5 |
+| every lesson in CLAUDE.md | 86 | 6 | 4 |
+| hippo 0.15.1 | 27 | 57 | 12 |
+| build, nothing stopped | 24 | 62 | 10 |
+| build | **52** | 32 | 12 |
+
+| point | limit | result | |
+|---|---:|---:|---|
+| 1. gain over 0.15.1 | 25 points | +26.0 (95% 11 to 41) | holds, just |
+| 2. ordinary commands stopped | 5% | 0 of 288 | holds |
+| 3. right calls stopped | 5% | 0 of 96 | holds |
+| 4. asked with nothing to learn | 4 of 16 | 0 | holds |
+| 5. saved there, more than 0.15.1 | 1 | 3 (3 against 0) | **fails** |
+
+By trap, 21 went better and 4 worse than with 0.15.1 (sign test p = 0.0009).
+
+- **Point 5.** What was saved: the port of a dev server, that a checkout was
+  blocked and stashed, and "3 retries means 3 attempts". None had been asked
+  for by the hook. On the development sessions, twice each, it was 10 of 64
+  against 7. The cause was not found.
+- **Conventions did not gain.** Commands and tests: 38 of 60 against 10 of 60,
+  no trap worse. Conventions: 14 of 36 against 17, and 9 with nothing stopped
+  (6 traps worse, none better, p = 0.03). The build saved something in 90 of 96
+  sessions against 71, and the notes share the same few lines at session start:
+  a convention's own note was seen before acting in 9 of 36, against 18. The
+  wrong code of an edit is also harder to name than a command.
+- **The 32 repeats:** `avoid` did not match 15, saved without one 6, refused 4,
+  stopped but went on 4, nothing saved 3.
+- 6 of 210 calls that worked in session 1 would be stopped once; each is what
+  the note itself calls the mistake (`uv sync`, a bare `go mod vendor`).
+- Hook: 20 ms median, 60 ms p95 on a busy machine. The tool definition grew by
+  304 characters (1,078 in the first round).
+
+A first development run is void: session 2 ran in a copy of the folder, which
+0.15.1 takes for another repository. A check in `chain.py` now stops such a run.
