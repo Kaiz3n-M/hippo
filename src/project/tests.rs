@@ -365,6 +365,28 @@ fn what_a_worktree_saved_before_is_still_there() {
 }
 
 #[test]
+fn a_worktree_of_a_namesake_sees_what_its_main_folder_sees() {
+    let (d, mut e) = (Dir::new("tree-namesake"), engine());
+    let (a, b) = (d.repo("a/shop", ""), d.repo("b/shop", ""));
+    let fix = d.worktree(&b.join(".git"), "b/fix");
+    let old = save(&mut e, "shop", "a fact from before", None);
+    assert_eq!(enter(&mut e, &a).ns, "shop");
+    let of_a = save_old(&mut e, &a, "a fact known to be of the other");
+    for dir in [&fix, &b] {
+        let p = enter(&mut e, dir);
+        assert_eq!(p.ns, "b/shop");
+        assert_eq!(sees(&mut e, "b/shop"), [old], "{}", dir.display());
+        assert_eq!(e.view.as_ref().unwrap().doubts(e.conn(), &[old]).len(), 1);
+    }
+    // A bare repository had no folder of its name that memories were saved in.
+    let tree = d.worktree(&d.git("srv/shop.git", ""), "w/trunk");
+    assert_ne!(enter(&mut e, &tree).ns, "shop");
+    assert!(e.view.is_none());
+    enter(&mut e, &a);
+    assert_eq!(sees(&mut e, "shop"), [old, of_a]);
+}
+
+#[test]
 fn a_name_of_ones_own_choice() {
     let (d, mut e) = (Dir::new("use"), engine());
     let (a, b) = (d.repo("a/shop", ""), d.repo("b/shop", ""));

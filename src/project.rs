@@ -566,8 +566,8 @@ fn earlier(conn: &Connection, p: &Place) -> Result<Vec<Place>> {
 #[derive(Clone, Debug, PartialEq)]
 pub struct View {
     pub ns: String,
-    /// Names this folder had before, which hold memories: read, never
-    /// written.
+    /// Names this folder, or its repository's main one, had before, which
+    /// hold memories: read, never written.
     pub before: Vec<String>,
     /// Whether another project's folders had the name `ns` before.
     mixed: bool,
@@ -584,8 +584,12 @@ impl View {
             .prepare_cached("SELECT 1 FROM project_dirs WHERE (was = ?1 OR alias = ?1) AND namespace != ?1")?
             .exists([&p.ns])?;
         let mut before = Vec::new();
-        for n in [&place.was, &place.alias] {
-            if !n.is_empty() && *n != p.ns && n != GLOBAL && n != DEFAULT && holds(conn, n)? {
+        // In a worktree, the main folder's too, which has what most sessions
+        // saved. A bare repository has no such folder.
+        let main = place.git.file_name().is_some_and(|f| f == ".git").then_some(&place.base);
+        for n in [Some(&place.was), Some(&place.alias), main].into_iter().flatten() {
+            let new = !n.is_empty() && *n != p.ns && !before.contains(n);
+            if new && n != GLOBAL && n != DEFAULT && holds(conn, n)? {
                 before.push(n.clone());
             }
         }
