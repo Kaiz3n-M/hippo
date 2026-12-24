@@ -340,7 +340,8 @@ indentation tells what it is in. `24 * time.Hour`, `86400` and `1d` are one day.
 **What is kept**: the file, the name of the setting and the value the memory
 itself has. A setting is kept if its name, or what it is inside of, has the
 words of the memory. How many it needs depends on the value: `5433` and
-`eu-west-1` say something alone, `20` does not. Nothing is kept when
+`eu-west-1` say something alone, `20` does not. If the value stands in one
+setting only of the whole project, one word in common is enough. Nothing is kept when
 
 - another setting fits the words as well and has another value (the pool size
   of `dev.toml` and that of `prod.toml`), or the memory names an environment
@@ -356,7 +357,8 @@ the value stands in none of its places any more; the places agree on the new
 one; it is of the same kind; and git says the file had the memory's value at
 the memory's commit, in this branch's history. A branch that never had the
 value is not a change. A setting that is gone says nothing; one that moved to
-another file is followed only if its name is long enough and the only one.
+another file is followed only if its name is long enough and the only one, or
+if its file is gone and one file alike has it in the same place.
 A memory saved by an older hippo is looked up the first time it is shown.
 
 A mark can show only a path, the name of a setting and one short value.

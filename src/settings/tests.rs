@@ -128,6 +128,36 @@ fn tidy_finds_it_and_still_true_settles_it() {
     assert_eq!(mark(&e, id), None);
 }
 
+/// Nothing in the name says so, but nothing else has the value.
+#[test]
+fn a_value_that_stands_alone_is_the_one_meant() {
+    let job = "class AppointmentReminderJob\n  OFFSET_HOURS = 24\nend\n";
+    let (file, text) =
+        ("app/jobs/appointment_reminder_job.rb", "Appointment reminders go out 24 hours before the visit.");
+    let new = job.replace("24", "48");
+    let m = case("lone", &[(file, job)], text, &[(file, &new)]);
+    assert_eq!(
+        m.as_deref(),
+        Some(&*format!("may be outdated: OFFSET_HOURS in {file} is now 48, was 24 hours"))
+    );
+    let two = ("config/app.yml", "cache:\n  stale_hours: 24\n");
+    assert_eq!(case("two", &[(file, job), two], text, &[(file, &new)]), None);
+}
+
+#[test]
+fn a_file_with_another_name_is_followed() {
+    let old = "worker:\n  concurrency: 5\n  poll_seconds: 3\n";
+    let p = Project::new("renamed", &[("config/default.yaml", old)]);
+    let mut e = p.engine();
+    let id = save(&mut e, "The worker has a concurrency of 5 by default.");
+    p.git(&["mv", "config/default.yaml", "config/base.yaml"]);
+    p.commit(&[]);
+    assert_eq!(mark(&e, id), None);
+    p.commit(&[("config/base.yaml", &old.replace("5", "12"))]);
+    let want = "may be outdated: concurrency in config/base.yaml is now 12, was 5";
+    assert_eq!(mark(&e, id).as_deref(), Some(want));
+}
+
 #[test]
 fn what_did_not_change_is_silent() {
     let same = [
@@ -343,7 +373,7 @@ fn no_text_makes_it_panic() {
                 for (v, _) in read::values(&set.raw) {
                     for c in &c {
                         fit(&c.val, &v, Unit::None);
-                        score(c, f, &set, &v, Fit::Same);
+                        let _ = rate(c, f, &set, &v, Fit::Same);
                     }
                 }
             }
@@ -406,7 +436,15 @@ fn what_a_memory_states() {
     assert_eq!(of("Media lives in shop-media-prod, eu-west-1."), ["shop-media-prod", "eu-west-1"]);
     assert_eq!(of("Backups run at 03:00."), ["03:00"]);
     assert!(of("Staging logs at debug level.").contains(&"debug".to_string()));
+    // Not a past or somebody else's, though the words look like it.
+    assert_eq!(of("A failed job is tried 3 times before it is moved to the dead-letter queue.")[..1], ["3"]);
+    assert_eq!(
+        of("A message picked up by the worker is hidden from others for 60 seconds.")[..1],
+        ["60 seconds"]
+    );
     for none in [
+        "The staging box, which isn't described in this repo, serves it on port 8080.",
+        "The outage happened because the pool, then 20 connections, ran out.",
         "The blue team owns the checkout page and its tests.",
         "The pool size must be 20.",
         "We raised the pool size from 10 to 20.",
@@ -529,4 +567,74 @@ fn settings_history() {
             "{k}: changed {moved}, marked {caught}; true at every commit {same}; false marks {lies}; with a place {placed}"
         );
     }
+}
+
+/// Where the places of generated notes are (eval/settings/*.json, by
+/// HIPPO_SETS): right if the file and the line are those the note is about.
+#[test]
+#[ignore = "a report for development"]
+fn settings_places() {
+    let Ok(sets) = std::env::var("HIPPO_SETS") else { return };
+    let why = std::env::var("HIPPO_WHY").is_ok();
+    let mut t: std::collections::BTreeMap<(String, &str), usize> = Default::default();
+    for set in sets.split(':') {
+        let data: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(set).unwrap()).unwrap();
+        for r in data["repos"].as_array().unwrap() {
+            let texts: Vec<Text> = r["files"]
+                .as_object()
+                .unwrap()
+                .iter()
+                .filter(|(f, _)| read::kind(f).is_some())
+                .map(|(f, t)| {
+                    let t = t.as_str().unwrap();
+                    (f.clone(), t.to_string(), t.to_ascii_lowercase())
+                })
+                .collect();
+            for n in r["notes"].as_array().unwrap() {
+                let s = |k: &str| n[k].as_str().unwrap_or("");
+                let (text, kind, file, line) = (s("text"), s("kind"), s("file_before"), s("line_before"));
+                let cs = claims(text);
+                let places = find(&cs, &texts);
+                let right = |p: &Place| {
+                    p.file == file && p.chain.last().is_some_and(|l| flat(line).contains(&flat(l)))
+                };
+                let what = match () {
+                    _ if places.is_empty() => "none",
+                    _ if kind == "apart" => "some",
+                    _ if places.iter().all(right) => "right",
+                    _ if places.iter().any(right) => "also others",
+                    _ => "wrong",
+                };
+                *t.entry((kind.to_string(), what)).or_default() += 1;
+                if why || what != "right" && !(what == "none" && kind == "apart") {
+                    eprintln!("{what} [{kind}] {}: {text} ({file}: {})", s("repo"), line.trim());
+                    for p in &places {
+                        eprintln!("    at {} {:?} {}", p.file, p.chain, p.said);
+                    }
+                    if what == "none" {
+                        eprintln!("    states {:?}", cs.iter().map(|c| &c.said).collect::<Vec<_>>());
+                        for (f, tx, _) in texts.iter().filter(|x| x.0 == file) {
+                            for s in read::settings(f, tx, &|_, _| true) {
+                                let h = s.chain.last().map_or(Unit::None, |l| read::unit_of_key(l));
+                                for c in &cs {
+                                    for (v, _) in read::values(&s.raw) {
+                                        if let Some(x) = fit(&c.val, &v, h) {
+                                            eprintln!(
+                                                "    could {:?} = {} {:.2} elsewhere {}",
+                                                s.chain,
+                                                s.raw,
+                                                rate(c, f, &s, &v, x).map_or(0.0, |r| r.score),
+                                                elsewhere(c, f, &s)
+                                            );
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    eprintln!("{t:?}");
 }

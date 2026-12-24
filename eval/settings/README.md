@@ -59,3 +59,37 @@ At least 80 changed notes, and 150 of the two others. Ship only if all hold:
    search gates (`hippo bench`) give the same output.
 
 If one fails it does not ship as it is, and what failed is written here.
+
+## First try: failed
+
+Code frozen in 0ba6e18; the test set (`test.json`, 14 repositories, 112
+changed notes, 196 others) was written after that by Sonnet 5.6 and run once.
+
+| | asked | found |
+|---|---|---|
+| 1. changed notes marked | 50% | **34%** (38 of 112; 26-43%); next-0.16 marks 1 |
+| 2. false marks | 1% | **1.02%** (2 of 196: a note about an outage, one about a box "not described in this repo") |
+| 3. new marks that are right | 95% | 95% (38 of 40) |
+| 4a. present value given, no files | +30 points | +32 (36 of 112 against 0) |
+| 4b. same and apart notes | -2 points | -0.5 (194 of 196 against 195) |
+| 4c. next-0.16 that may read files | | 23 of 112 right, 825 tokens an answer against 485 |
+
+Two points failed, so it does not ship as it was. In the set
+used for development it had marked 75%: the word lists fitted that set. Of the
+74 missed, 36 had a setting whose name shares too little with the note, 17 one
+that was not read (a notation, or a file that is left out for safety), 11 no
+value was taken from, mostly because "failed" or "their" made the note one of
+the past; 10 had their place, but not the new value.
+
+## Second try
+
+The first set is used up: it is for development now. What changed: a value that
+stands in one setting only of the whole project needs only one word in common
+with it; the words that make a note one of the past are fewer; Elixir
+attributes, cron tables and Ruby symbols are read; a renamed file is followed.
+
+The rule above holds unchanged for a new set, `test2.json`: 12 other
+repositories, written by the same model after the code is frozen again, run
+once. The prompt asks for slightly smaller repositories (8 to 10 files of 10
+to 35 lines), to stay within the money there is. 4c is not repeated. There is
+no third try in this round of work: if a point fails, the feature is held.

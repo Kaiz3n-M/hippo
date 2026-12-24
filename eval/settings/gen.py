@@ -36,6 +36,21 @@ THEMES = {
         "a Node event-ingestion gateway with Kafka, rate limiting and Kubernetes with kustomize overlays",
         "a Python scraper fleet with an INI config, a Makefile, supervisord and Ansible files",
     ],
+    # The second try; its prompt asks for 8 to 10 files of 10 to 35 lines, to stay within what may be spent.
+    "test2": [
+        "a Flask inventory API with SQLAlchemy, RQ workers and docker compose",
+        "a NestJS billing service with Prisma, BullMQ and Helm charts",
+        "a Go payment webhook receiver with a YAML config, systemd and nginx in front",
+        "a Rust log shipper with TOML configs and a Kubernetes DaemonSet",
+        "a Ruby gem-based newsletter sender with Resque and Capistrano",
+        "a Quarkus warehouse service with application.properties and OpenShift manifests",
+        "a Pulumi project in TypeScript for a video platform on AWS, with Lambda functions",
+        "a Symfony events site with Messenger, Varnish and GitLab CI",
+        "a Vite and Hono image-resizing service deployed to Cloudflare Workers with wrangler.toml",
+        "an Airflow project for a retailer with Python DAGs, dbt and YAML configs",
+        "a Scala Akka telemetry collector with HOCON configs and a Nomad job",
+        "a C++ game server with JSON configs, a Python matchmaker and docker compose",
+    ],
 }
 SYS = "You write realistic test material for software tools. Follow the format exactly."
 PROMPT = """Invent a small but realistic software repository: {theme}.
@@ -63,6 +78,8 @@ Write exactly this format, with no text outside it and no code fences:
 === NOTES
 one JSON object per line: {{"text": the note, "kind": "changed"|"same"|"apart", "file_before": the file that sets the value at the start, "line_before": that line copied exactly, "file_after": the file that sets it after the commits, "line_after": that line copied exactly, "old": the value in the note, "new": the value after the commits, "request": ...}}
 For "same", new equals old. For "apart", the four file and line fields are "" and new equals old."""
+
+SHORT = PROMPT.replace("9 to 13 files", "8 to 10 files").replace("10 to 45 lines", "10 to 35 lines")
 
 
 def parse(t):
@@ -123,14 +140,14 @@ def sound(n, old, new):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
-    ap.add_argument("--set", choices=["dev", "test"], required=True)
+    ap.add_argument("--set", choices=list(THEMES), required=True)
     ap.add_argument("--work", required=True)
     ap.add_argument("--max-usd", type=float, default=2.0)
     a = ap.parse_args()
     os.makedirs(a.work, exist_ok=True)
     claude = Claude(a.work, a.max_usd)
     out, dropped = [], []
-    texts = claude.many([(SONNET, SYS, PROMPT.format(theme=t), 0, "low") for t in THEMES[a.set]])
+    texts = claude.many([(SONNET, SYS, (SHORT if a.set == "test2" else PROMPT).format(theme=t), 0, "low") for t in THEMES[a.set]])
     for theme, t in zip(THEMES[a.set], texts):
         files, commits, notes = parse(t)
         end = after(files, commits)

@@ -245,7 +245,12 @@ pub(crate) fn words(s: &str) -> impl Iterator<Item = &str> {
 
 /// Whether a sentence tells of something other than the project as it is.
 pub(crate) fn not_now(lower: &str) -> bool {
-    words(lower).any(|w| NOT_NOW.contains(&w))
+    not_now_but(lower, &[])
+}
+
+/// `not_now`, where the words `usual` say nothing.
+pub(crate) fn not_now_but(lower: &str, usual: &[&str]) -> bool {
+    words(lower).any(|w| NOT_NOW.contains(&w) && !usual.contains(&w))
         || ["no longer", "for example"].iter().any(|w| lower.contains(w))
         // "It used to be 3", but "2.7, used to check input".
         || re!(r"(?:^|[^,\s])\s+used to\b").is_match(lower) && !re!(r"\b(?:is|are) used to\b").is_match(lower)

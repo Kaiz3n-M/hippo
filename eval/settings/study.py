@@ -169,7 +169,7 @@ def agent(a, data):
     claude = Claude(a.work, a.max_usd)
     files = {r["name"]: after(r["files"], r["commits"]) for r in data["repos"]}
     rows = json.load(open(f"{a.work}/marks.json"))
-    jobs = [(x, arm) for x in rows for arm in ("old", "new", "old+files")]
+    jobs = [(x, arm) for x in rows for arm in a.arms.split(",")]
     with ThreadPoolExecutor(4) as ex:
         out = list(ex.map(lambda j: {**ask(claude, j[0], j[1], files[j[0]["repo"]]), "row": j[0]}, jobs))
     print(f"answers: ${claude.spent():.2f}")
@@ -197,7 +197,7 @@ def agent(a, data):
     json.dump(out, open(f"{a.work}/answers.json", "w"), indent=1)
     print("| notes | arm | n | right | another value | no value | tokens an answer | files read |\n|---|---|---:|---:|---:|---:|---:|---:|")
     for kinds in (("changed",), ("same", "apart")):
-        for arm in ("old", "new", "old+files"):
+        for arm in a.arms.split(","):
             v = [o for o in out if o["arm"] == arm and o["row"]["kind"] in kinds]
             c = collections.Counter(o["label"] for o in v)
             n = len(v)
@@ -213,6 +213,7 @@ def main():
     ap.add_argument("--old")
     ap.add_argument("--new")
     ap.add_argument("--home")
+    ap.add_argument("--arms", default="old,new,old+files")
     ap.add_argument("--max-usd", type=float, default=2.5)
     a = ap.parse_args()
     a.old, a.new = (x and os.path.abspath(x) for x in (a.old, a.new))

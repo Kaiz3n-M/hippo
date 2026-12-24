@@ -14,7 +14,7 @@
 mod read;
 
 use crate::stale::{self, Repo};
-use crate::versions::{self, Limits, calmly, not_now, re};
+use crate::versions::{self, Limits, calmly, re};
 use rayon::prelude::*;
 use read::{Setting, Unit, Val};
 use rusqlite::{Connection, params};
@@ -81,6 +81,14 @@ const DECIDED: &[&str] = &[
     "maybe", "consider", "considering", "propose", "changed", "raised", "lowered", "increased", "decreased", "reduced",
 ];
 
+/// Words that make a version one of the past, and are usual where a limit or
+/// a time is stated: "a failed job is tried 3 times".
+#[rustfmt::skip]
+const USUAL: &[&str] = &[
+    "failed", "failing", "fails", "tried", "another", "customer", "customers", "partner", "partners", "vendor", "without", "drop", "dropped",
+    "removed", "older", "don't", "can't", "cannot", "won't", "never", "crash", "crashes", "crashed", "except", "moved", "ended", "until",
+];
+
 /// One word for the same thing in a memory and in a key.
 #[rustfmt::skip]
 const SAME: &[(&str, &str)] = &[
@@ -98,7 +106,10 @@ const SAME: &[(&str, &str)] = &[
     ("timeout", "span"), ("timeouts", "span"), ("expire", "span"), ("keep", "span"), ("expired", "span"), ("timed", "span"), ("ci", "workflow"), ("workflows", "workflow"), ("connections", "connection"), ("conn", "connection"), ("conns", "connection"), ("coverage", "coverage"), ("msg", "message"),
     ("pods", "replica"), ("pod", "replica"), ("up", "max"), ("written", "write"), ("aborts", "span"), ("abandons", "span"), ("abandoned", "span"), ("cancelled", "span"),
     ("killed", "span"), ("drain", "shutdown"), ("grace", "shutdown"), ("held", "span"), ("holds", "span"), ("hold", "span"), ("backups", "backup"), ("s3", "bucket"), ("link", "url"), ("links", "url"), ("urls", "url"), ("storage", "store"), ("stored", "store"), ("stores", "store"), ("storing", "store"),
-    ("dir", "directory"), ("folder", "directory"), ("location", "region"), ("hosted", "region"), ("lives", "region"), ("mem", "memory"), ("ram", "memory"), ("heap", "memory"),
+    ("dir", "directory"), ("folder", "directory"), ("location", "region"), ("hosted", "region"), ("lives", "region"), ("bodies", "upload"), ("payload", "upload"), ("payloads", "upload"), ("purge", "span"), ("purged", "span"), ("prune", "span"), ("pruned", "span"),
+    ("deleted", "span"), ("deletes", "span"), ("wait", "span"), ("waits", "span"), ("waiting", "span"), ("shut", "shutdown"), ("termination", "shutdown"), ("sigterm", "shutdown"),
+    ("opens", "connection"), ("processes", "process"), ("procs", "process"), ("numprocs", "process"), ("lead", "ahead"), ("before", "ahead"), ("advance", "ahead"),
+    ("receives", "receive"), ("mem", "memory"), ("ram", "memory"), ("heap", "memory"),
 ];
 
 /// Words that a great many keys have: on their own they name nothing.
@@ -163,11 +174,11 @@ fn spelled(w: &str) -> Option<f64> {
 /// The values `text` says the project has.
 fn claims(text: &str) -> Vec<Claim> {
     let mut out: Vec<Claim> = Vec::new();
-    let whole = text.to_lowercase();
+    let whole = text.to_lowercase().replace("picked up", "taken").replace("picks up", "takes");
     let says = |list: &[&str]| versions::words(&whole).any(|w| list.contains(&w));
     // Past, or somebody else's.
     let other = re!(
-        r"\b(?:outside (?:of )?(?:this|the|our) repo\w*|separate (?:system|repo\w*|project|codebase|team)|by hand|manually|third[- ]party|elsewhere|their|theirs|last (?:week|month|year|spring|summer|autumn|fall|winter|quarter|time)|initially|back (?:when|then)|at launch|during the|before (?:we|moving|switching|migrating)|(?:our|company|security) policy|policy is|historically|earlier|at first|not in this repo\w*|own repo\w*)\b"
+        r"\b(?:outside (?:of )?(?:this|the|our) repo\w*|separate (?:system|repo\w*|project|codebase|team)|by hand|manually|third[- ]party|elsewhere|their (?:api|side|system|service|servers?|end|own)|theirs|outage|happened|hand-\w+|isn't described|last (?:week|month|year|spring|summer|autumn|fall|winter|quarter|time)|initially|back (?:when|then)|at launch|during the|before (?:we|moving|switching|migrating)|(?:our|company|security) policy|policy is|historically|earlier|at first|not in this repo\w*|own repo\w*)\b"
     )
     .is_match(&whole);
     if text.len() > 1200 || other || says(DECIDED) || text.starts_with(crate::playbook::HEAD) {
@@ -177,7 +188,10 @@ fn claims(text: &str) -> Vec<Claim> {
         re!(r"[.!?…](?:\s+|$)|[;\n]|\s(?:because|so that|although|but|whereas|while)\s|\s[—–-]\s").split(text)
     {
         let lower = s.to_lowercase();
-        if s.len() > 600 || not_now(&lower) {
+        // "is moved to the queue" is what it does, "we moved it" what was done.
+        let past =
+            re!(r"\b(?:we|i|was|were|been|has|have|had|team|and|then) (?:\w+ )?(?:moved|dropped|removed)\b");
+        if s.len() > 600 || past.is_match(&lower) || versions::not_now_but(&lower, USUAL) {
             continue;
         }
         let mut found: Vec<(Val, String)> = Vec::new();
@@ -334,7 +348,8 @@ impl Finder {
         let mut all: Vec<&String> = whole.keys().collect();
         all.sort_by_key(|n| (std::cmp::Reverse(n.len()), *n));
         let all: Vec<String> = all.into_iter().map(|n| regex::escape(n)).collect();
-        Finder { any: regex::Regex::new(&all.join("|")).ok(), whole }
+        let any = (!all.is_empty()).then(|| regex::Regex::new(&all.join("|")).ok()).flatten();
+        Finder { any, whole }
     }
 
     fn is_in(&self, text: &str) -> bool {
@@ -485,6 +500,8 @@ struct Hit<'a> {
     /// Which of the values in `raw`.
     k: usize,
     score: f64,
+    enough: bool,
+    linked: bool,
 }
 
 /// Whether a setting is, by its name, a secret's: only its size or its age
@@ -516,15 +533,25 @@ fn telling(v: &Val) -> bool {
     }
 }
 
-/// How well a setting's name says what the memory does; 0 if it does not.
-fn score(c: &Claim, file: &str, s: &Setting, v: &Val, fit: Fit) -> f64 {
-    let Some(leaf) = s.chain.last() else { return 0.0 };
+/// How well a setting's name says what the memory does.
+struct Rate {
+    score: f64,
+    /// It says so whatever else the project has.
+    enough: bool,
+    /// Something of it is in the memory: enough if nothing else in the
+    /// project has the value.
+    linked: bool,
+}
+
+/// None if it cannot be the setting meant.
+fn rate(c: &Claim, file: &str, s: &Setting, v: &Val, fit: Fit) -> Option<Rate> {
+    let leaf = s.chain.last()?;
     let own = read::words(leaf);
     if own
         .iter()
         .any(|w| ["version", "image", "tag", "sha", "digest", "uses", "revision"].contains(&w.as_str()))
     {
-        return 0.0;
+        return None;
     }
     let nameless = own.iter().all(|w| NAMELESS.contains(&w.as_str()) || plain(&term(w)));
     let up = if nameless { 2 } else { 1 }.min(s.chain.len());
@@ -560,7 +587,7 @@ fn score(c: &Claim, file: &str, s: &Setting, v: &Val, fit: Fit) -> f64 {
     if s.chain.iter().any(|k| of_versions.contains(&k.to_ascii_lowercase().as_str()))
         || matches!(v, Val::Word(w) if leaf.contains(&term(w)) || MANIFESTS.iter().any(|m| file.ends_with(m)))
     {
-        return 0.0;
+        return None;
     }
     // The memory has the very name.
     let named = |n: &str| n.len() >= 5 && !NAMELESS.contains(&n) && c.flat.contains(n);
@@ -577,7 +604,7 @@ fn score(c: &Claim, file: &str, s: &Setting, v: &Val, fit: Fit) -> f64 {
         if !leaf.iter().any(|t| of.iter().any(|w| term(w) == *t))
             || leaf.iter().any(|t| ["number", "count", "num"].iter().any(|w| term(w) == *t))
         {
-            return 0.0;
+            return None;
         }
     }
     let named = named(&flat(s.chain.last().map_or("", String::as_str)));
@@ -603,7 +630,7 @@ fn score(c: &Claim, file: &str, s: &Setting, v: &Val, fit: Fit) -> f64 {
     }
     // "Python 3.9" is a version, for `versions` to follow.
     if !named && matches!(&c.val, Val::Num(n, Unit::None) if n.fract() != 0.0) {
-        return 0.0;
+        return None;
     }
     let score =
         sure + weak.min(0.7) + around.min(1.4) + own_file.min(1.0) - missed + if named { 2.0 } else { 0.0 };
@@ -622,7 +649,19 @@ fn score(c: &Claim, file: &str, s: &Setting, v: &Val, fit: Fit) -> f64 {
         || sure >= 1.0
         || unit && weak >= 0.7
         || telling && (around >= 0.7 || own_file >= 0.5 || weak > 0.0 && score >= 0.7);
-    if named && score >= enough { score } else { 0.0 }
+    // The words the memory and the setting share, without how it is measured.
+    let mut env = 0.0;
+    if up.iter().chain(&path).any(|t| places().contains(t) && c.about.contains(t)) {
+        env = 0.5;
+    }
+    let link = sure + around + own_file + env;
+    let few = matches!(c.val, Val::Num(n, Unit::None) if n < 20.0 || n % 100.0 == 0.0);
+    let linked = match &c.val {
+        Val::Word(_) => telling && link >= 0.5,
+        Val::Num(..) if few => link >= 1.0,
+        _ => link >= 0.5 || link + weak >= 0.7,
+    } && missed < 1.0;
+    Some(Rate { score, enough: named && score >= enough, linked })
 }
 
 /// One place where a value of a memory is set.
@@ -703,11 +742,13 @@ fn find(claims: &[Claim], texts: &[Text]) -> Vec<Place> {
                 let vals = read::values(&s.raw);
                 for (n, c) in claims.iter().enumerate() {
                     for (k, (v, _)) in vals.iter().enumerate() {
-                        if let Some(x) = fit(&c.val, v, hint) {
-                            let score = score(c, f, s, v, x);
-                            if score > 0.0 && !elsewhere(c, f, s) && !secret(s) {
-                                out.push((n, Hit { file: f, of: s.clone(), k, score }));
-                            }
+                        if let Some(x) = fit(&c.val, v, hint)
+                            && let Some(r) = rate(c, f, s, v, x)
+                            && !elsewhere(c, f, s)
+                            && !secret(s)
+                        {
+                            let Rate { score, enough, linked } = r;
+                            out.push((n, Hit { file: f, of: s.clone(), k, score, enough, linked }));
                         }
                     }
                 }
@@ -723,6 +764,17 @@ fn find(claims: &[Claim], texts: &[Text]) -> Vec<Place> {
     };
     let mut kept: Vec<(usize, f64, Vec<Hit>)> = Vec::new();
     for (n, mut at) in hits.into_iter().enumerate() {
+        if at.iter().any(|h| h.enough) {
+            at.retain(|h| h.enough);
+        } else {
+            // Nothing says it by name. If one setting alone in the project
+            // has the value, a word in common will do.
+            let names: HashSet<String> = at.iter().map(|h| leaf(&h.of)).collect();
+            if names.len() != 1 || !at.iter().any(|h| h.linked) {
+                continue;
+            }
+            at.retain(|h| h.linked);
+        }
         let best = at.iter().map(|h| h.score).fold(0.0, f64::max);
         at.retain(|h| h.score >= best * 0.8);
         at.sort_by(|a, b| b.score.total_cmp(&a.score).then_with(|| a.file.cmp(b.file)));
@@ -748,8 +800,19 @@ fn find(claims: &[Claim], texts: &[Text]) -> Vec<Place> {
         let c = &claims[n];
         // Another setting that the memory's words fit as well, with another
         // value: which one is meant is not clear.
+        // One for the memory's environment is not in doubt because of one that
+        // is for none, or another's.
+        let env = |f: &str, s: &Setting| {
+            let mut w = read::words(f);
+            w.extend(s.chain.iter().flat_map(|c| read::words(c)));
+            w.iter().map(|w| term(w)).any(|t| places().contains(&t) && c.about.contains(&t))
+        };
+        let ours = at.iter().all(|h| env(h.file, &h.of));
         let rival = rivals.iter().any(|(f, ss)| {
             ss.iter().any(|s| {
+                if ours && !env(f, s) {
+                    return false;
+                }
                 let own = s.chain.last();
                 let same =
                     at.iter().any(|h| h.of.chain.last() == own && (h.file != *f || h.of.chain != s.chain));
@@ -758,7 +821,10 @@ fn find(claims: &[Claim], texts: &[Text]) -> Vec<Place> {
                 same && vals.iter().any(|(v, _)| alike(&c.val, v, hint))
                     && !vals.iter().any(|(v, _)| fit(&c.val, v, hint).is_some())
                     && !elsewhere(c, f, s)
-                    && vals.iter().any(|(v, _)| score(c, f, s, v, Fit::Same) >= best * 0.95)
+                    && vals.iter().any(|(v, _)| {
+                        let x = rate(c, f, s, v, Fit::Same).map_or(f64::MIN, |r| r.score);
+                        x >= best * 0.95 && x > best - 0.15
+                    })
             })
         });
         if rival {
@@ -954,14 +1020,27 @@ fn follow<'a>(root: &Path, gone: &[&'a Place]) -> HashMap<(&'a str, &'a [String]
         .map(|(f, t, _)| (f.as_str(), read::settings(f, t, &wanted)))
         .collect();
     let base = |f: &str| f.rsplit('/').next().unwrap_or(f).to_string();
+    let ext = |f: &str| base(f).rsplit_once('.').map(|(_, e)| e.to_string());
+    let dir = |f: &str| f.rsplit_once('/').map(|(d, _)| d.to_string());
+    let env = |f: &str| -> BTreeSet<String> {
+        read::words(f).iter().map(|w| term(w)).filter(|t| places().contains(t)).collect()
+    };
     let mut out = HashMap::new();
     for p in gone {
+        // A file with another name now: the same way in, in a file alike.
+        let left = !root.join(&p.file).exists();
+        let deep = p.chain.len() > 1 || p.chain.last().is_some_and(|l| read::words(l).len() > 1);
         let telling = p.chain.last().is_some_and(|l| l.len() >= 8 && read::words(l).len() > 1);
         let mut spots: BTreeSet<Spot> = BTreeSet::new();
         for (f, ss) in &all {
             let moved = base(f) == base(&p.file);
             let same = |s: &&Setting| {
-                moved && s.chain == p.chain || telling && s.chain.last() == p.chain.last() && !aside(f)
+                let renamed = left
+                    && ext(f) == ext(&p.file)
+                    && env(f) == env(&p.file)
+                    && (deep || dir(f) == dir(&p.file));
+                (moved || renamed) && s.chain == p.chain
+                    || telling && s.chain.last() == p.chain.last() && !aside(f)
             };
             spots.extend(ss.iter().filter(same).map(|s| (f.to_string(), s.chain.clone())));
         }

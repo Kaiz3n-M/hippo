@@ -57,7 +57,7 @@ pub fn unit(word: &str) -> Option<Unit> {
         "mb" | "mib" | "megabyte" | "megabytes" => Unit::Size(1024.0 * 1024.0),
         "g" | "gb" | "gi" | "gib" | "gigabyte" | "gigabytes" => Unit::Size(1024.0 * 1024.0 * 1024.0),
         "tb" | "ti" | "tib" | "terabyte" | "terabytes" => Unit::Size(1024f64.powi(4)),
-        "%" | "percent" => Unit::Percent,
+        "%" | "percent" | "percentage" => Unit::Percent,
         _ => return None,
     })
 }
@@ -102,7 +102,7 @@ pub fn words(name: &str) -> Vec<String> {
 }
 
 fn number(s: &str) -> Option<f64> {
-    let s: String = s.chars().filter(|c| *c != '_').collect();
+    let s: String = s.strip_suffix('L').unwrap_or(s).chars().filter(|c| *c != '_').collect();
     let n: f64 = s.parse().ok()?;
     (n.is_finite() && n.abs() < 1e15).then_some(n)
 }
@@ -118,6 +118,13 @@ fn clock(s: &str) -> Option<Val> {
     }
     if let Some(c) = re!(r"^([0-9]{1,2}) ([0-9]{1,2})(?: [\w*/,-]+){3}$").captures(s) {
         return of(&c[2], &c[1]);
+    }
+    // With seconds first.
+    if let Some(c) = re!(r"^0 ([0-9]{1,2}) ([0-9]{1,2})(?: [\w*/,?-]+){3}$").captures(s) {
+        return of(&c[2], &c[1]);
+    }
+    if let Some(c) = re!(r"^\*/([0-9]{1,2})(?: \*){4}$").captures(s) {
+        return Some(Val::Num(number(&c[1])?, Unit::Time(60.0)));
     }
     let c = re!(
         r"^crontab\((?:hour=([0-9]{1,2}), ?minute=([0-9]{1,2})|minute=([0-9]{1,2}), ?hour=([0-9]{1,2}))\)$"
@@ -247,7 +254,7 @@ const PRIVATE: &[&str] = &[
 #[rustfmt::skip]
 const CONFIG: &[&str] = &[
     "yaml", "yml", "toml", "json", "jsonc", "json5", "ini", "cfg", "conf", "config", "properties", "tf", "hcl", "hocon", "hjson", "gradle", "mk",
-    "service", "nomad",
+    "service", "nomad", "bicep",
 ];
 #[rustfmt::skip]
 const CODE: &[&str] = &[
@@ -267,8 +274,16 @@ pub fn kind(path: &str) -> Option<u8> {
     let (dirs, name) = path.rsplit_once('/').unwrap_or(("", path));
     let l = name.to_ascii_lowercase();
     let ext = l.rsplit_once('.').map_or("", |(_, e)| e);
-    let named =
-        ["dockerfile", "containerfile", "makefile", "justfile", "procfile", "caddyfile", "vagrantfile"];
+    let named = [
+        "dockerfile",
+        "containerfile",
+        "makefile",
+        "justfile",
+        "procfile",
+        "caddyfile",
+        "vagrantfile",
+        "crontab",
+    ];
     let config = CONFIG.contains(&ext) || named.iter().any(|n| l.starts_with(n) || ext == *n);
     if !config && !CODE.contains(&ext) {
         return None;
@@ -466,6 +481,12 @@ fn lines(name: &str, text: &str, wanted: Wanted) -> Vec<Setting> {
                 continue;
             }
         }
+        // `:concurrency: 10`.
+        if yaml
+            && let Some(k) = t.strip_prefix(':').filter(|k| k.starts_with(|c: char| c.is_ascii_alphabetic()))
+        {
+            t = k;
+        }
         let end = t.trim_end();
         let code = end.split(" //").next().unwrap_or(end).trim_end();
         let opens = !yaml && (code.ends_with(['{', '(', '[', ':']) || code.ends_with(" do"));
@@ -547,6 +568,21 @@ fn lines(name: &str, text: &str, wanted: Wanted) -> Vec<Setting> {
         {
             let key = key.trim().to_string();
             add(Some(&key), &d[1]);
+        }
+        // `@max_members 500`, `def page_size, do: 50`.
+        if ["ex", "exs"].contains(&ext)
+            && let Some(c) =
+                re!(r#"^(?:@|def )(\w+)(?:(?:\(\))?, do:)?\s+("[^"]{1,60}"|[\w.* :()]{1,60})$"#).captures(t)
+        {
+            add(Some(&c[1]), &c[2]);
+        }
+        // `0 3 * * * cd /srv && python -m worker.jobs purge`.
+        if name.contains("crontab")
+            && let Some(c) =
+                re!(r"^((?:[0-9*/,-]+ ){4}[0-9*/,-]+)\s+(?:\S+ )*?([\w./:-]*[A-Za-z][\w./:-]*)\s*(?:>.*)?$")
+                    .captures(t)
+        {
+            add(Some(&c[2]), &c[1]);
         }
         if ["conf", "config", ""].contains(&ext)
             && !docker
