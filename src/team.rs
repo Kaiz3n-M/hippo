@@ -623,13 +623,13 @@ pub fn shares_all(engine: &Engine, ns: &str, root: &Path) -> Result<bool> {
     }
     ensure_schema(engine)?;
     let (git, birth) = said_of(root);
-    Ok(engine
+    let said: Option<(String, String)> = engine
         .conn()
-        .prepare_cached(
-            "SELECT 1 FROM team_all WHERE namespace = ?1 AND paused = 0
-               AND (git = ?2 OR birth = ?3 AND birth != '')",
-        )?
-        .exists(params![ns, git, birth])?)
+        .prepare_cached("SELECT git, birth FROM team_all WHERE namespace = ?1 AND paused = 0")?
+        .query_row([ns], |r| Ok((r.get(0)?, r.get(1)?)))
+        .optional()?;
+    Ok(said
+        .is_some_and(|(at, then)| crate::project::moved((Path::new(&at), &then), (Path::new(&git), &birth))))
 }
 
 /// Up to 0.15.0, `share_all` went to whichever repository of the name was
