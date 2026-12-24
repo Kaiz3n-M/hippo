@@ -1,0 +1,61 @@
+# Facts that check themselves: does hippo notice that a setting changed?
+
+"Staging Postgres is on 5433" was true when it was saved. Today
+docker-compose.yml says 5434. Versions are already followed
+([eval/anchors](../anchors/README.md)), and of all other values none: in the
+first round of that study about 21 of 126 changed facts were ports, limits,
+timeouts and regions, and not one was caught. This is about those: where in
+the repository the value of a memory stands is looked for when it is saved,
+without a model, and looked at again when it is recalled.
+
+## The rule, written before anything was built or measured
+
+**Development** may use: the used-up sets of `eval/anchors` (their facts of
+kind "other" and "not-now"), the development half of `eval/staleness`, and
+synthetic repositories written for it.
+
+**The test** is new: at least 12 small synthetic repositories of different
+kinds, each with a history of realistic changes and the notes an agent saved
+before them, written by Sonnet 5.6, which is told nothing of the mechanism,
+of hippo's code or of this file. They are written after the code is frozen
+in a commit, checked by a script (every label against the files), and run
+once. A note is
+
+- *changed*: the repository sets the value it states, and sets another now;
+- *same*: it sets the same value still, whatever else moved around it;
+- *apart*: about the past, a decision or rule, another repository, another
+  environment than the one that changed, or a value that is not in the files.
+
+At least 80 changed notes, and 150 of the two others. Ship only if all hold:
+
+1. **Caught.** At least 50% of the changed notes are marked with the right
+   new value and a file that holds it. The 95% interval (Wilson) is reported,
+   beside what next-0.16 marks on the same notes.
+2. **False marks.** At most 1% of the *same* and *apart* notes get a mark that
+   next-0.16 does not give.
+3. **Right marks.** At least 95% of the new marks are right, each read by
+   hand: this setting, this value, this file.
+4. **What the agent does.** Haiku 5.5 is given a task that needs the value,
+   with recall's reply. Three arms: next-0.16; this branch; and next-0.16
+   where it may also read the files. (a) Changed notes, no file access: this
+   branch gives the present value at least 30 points more often than
+   next-0.16. (b) Same and apart notes: at most 2 points fewer right answers
+   than next-0.16. (c) The arm that may read is reported with its tokens. If
+   it is as often right as this branch at no more tokens, the feature has no
+   use for agents with files, and that is said first.
+5. **Time**, release build, medians against next-0.16: a save that states a
+   value at most 20 ms more with 500 tracked files and 100 ms more with
+   20,000; a save without one at most 1 ms more. A recall that shows three
+   anchored memories at most 5 ms more when nothing changed, 60 ms more the
+   first time a mark is shown, 5 ms more after that.
+6. **Tokens.** None in tool definitions, session starts and replies without a
+   mark. A mark is at most 30 tokens.
+7. **Safety.** Nothing from an ignored, untracked or linked file, from `.env`
+   or another file made for secrets, is read; no value of a secret setting is
+   kept or shown; nothing but a short value of the same kind, the setting's
+   name and the file's path is shown. No panic on random text; hostile files
+   under 2 s.
+8. `eval/staleness` development half: no valid memory gets a new mark. The
+   search gates (`hippo bench`) give the same output.
+
+If one fails it does not ship as it is, and what failed is written here.
