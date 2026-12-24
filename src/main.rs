@@ -505,6 +505,34 @@ fn encode_in_background(cli: &Cli, engine: Arc<std::sync::Mutex<Engine>>) {
     });
 }
 
+/// Download the models that are not there, those that search most first, and
+/// give each to the engine as soon as it is; then the sentence encoders, if
+/// `encoders`, which would otherwise share the connection with them.
+fn models_in_background(cli: Cli, engine: Arc<std::sync::Mutex<Engine>>, encoders: bool) {
+    {
+        let mut e = engine::lock(&engine);
+        e.words_only = e.model_id().is_none();
+    }
+    std::thread::spawn(move || {
+        if engine::lock(&engine).model_id().is_none()
+            && let Some(m) = load_embedder(&cli)
+        {
+            let mut e = engine::lock(&engine);
+            e.set_embedder(m);
+            e.words_only = false;
+        }
+        if engine::lock(&engine).reranker_id().is_none()
+            && let Some(r) = load_reranker(&cli)
+        {
+            engine::lock(&engine).set_reranker(Some(r));
+        }
+        eprintln!("hippo: models ready");
+        if encoders && wants_encoder(&cli) {
+            encode_in_background(&cli, engine);
+        }
+    });
+}
+
 /// The project namespace: explicit, or the name of the git repository
 /// enclosing `dir` (the current directory by default).
 fn resolve_namespace(n: &str, dir: Option<&str>) -> String {
@@ -822,13 +850,14 @@ async fn main() -> Result<()> {
         return Ok(());
     }
     // A first `serve` must not download models before answering the MCP
-    // handshake: clients give up on slow servers. Start on keyword search
-    // and switch to the models once they are on disk.
+    // handshake: clients give up on slow servers. Nor may the page wait for
+    // them. Start with those that are there, on keyword search without any,
+    // and take in each of the others once it is on disk.
     let cache = home().join("models");
-    let defer = matches!(cli.cmd, Cmd::Serve { .. })
+    let there = |id: &str| embed::is_available(id, &cache);
+    let defer = matches!(cli.cmd, Cmd::Serve { .. } | Cmd::Ui { .. })
         && !cli.no_model
-        && !(embed::is_available(&cli.model, &cache)
-            && (cli.no_rerank || embed::is_available(&cli.reranker, &cache)));
+        && !(there(&cli.model) && (cli.no_rerank || there(&cli.reranker)));
     // Commands that never search need no models (and must not download them).
     let no_search = matches!(
         cli.cmd,
@@ -840,8 +869,13 @@ async fn main() -> Result<()> {
             | Cmd::Team { .. }
             | Cmd::Scan { .. }
     );
-    let (embedder, reranker) = if defer || no_search || matches!(cli.cmd, Cmd::Tidy { undo: true, .. }) {
+    let (embedder, reranker) = if no_search || matches!(cli.cmd, Cmd::Tidy { undo: true, .. }) {
         (None, None)
+    } else if defer {
+        (
+            there(&cli.model).then(|| load_embedder(&cli)).flatten(),
+            there(&cli.reranker).then(|| load_reranker(&cli)).flatten(),
+        )
     } else if matches!(
         cli.cmd,
         Cmd::Tidy { .. }
@@ -954,16 +988,11 @@ async fn main() -> Result<()> {
                 .with_repo(repo.clone())
                 .with_home(home())
                 .with_llm(llm_cfg.map(Arc::new));
-            if wants_encoder(&cli) {
-                encode_in_background(&cli, hippo.engine());
-            }
+            let shared = hippo.engine();
             if defer {
-                let shared = hippo.engine();
-                std::thread::spawn(move || {
-                    let (e, r) = (load_embedder(&cli), load_reranker(&cli));
-                    engine::lock(&shared).set_models(e, r);
-                    eprintln!("hippo: models ready");
-                });
+                models_in_background(cli, shared, true);
+            } else if wants_encoder(&cli) {
+                encode_in_background(&cli, shared);
             }
             if let Some(addr) = http {
                 return http::serve(hippo, addr, token).await;
@@ -1120,7 +1149,11 @@ async fn main() -> Result<()> {
         }
         Cmd::Ui { port, open } => {
             engine.source = engine::source::UI;
-            return ui::serve(engine, port, open).await;
+            let shared = Arc::new(std::sync::Mutex::new(engine));
+            if defer {
+                models_in_background(cli, shared.clone(), false);
+            }
+            return ui::serve(shared, port, open).await;
         }
         Cmd::Doctor => {
             let mark = |ok: bool| if ok { "ok  " } else { "!!  " };

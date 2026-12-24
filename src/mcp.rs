@@ -685,6 +685,11 @@ impl Hippo {
     }
 }
 
+/// Under a reply while the models are still to come: "no memory" would be told
+/// to the user as "you never said".
+const WORDS_ONLY: &str = "(hippo's search models are not downloaded yet, so this found only memories that share \
+                          words with the question; others may be stored. Try other words, or list)";
+
 /// What the tools do.
 impl Hippo {
     fn remember_now(&self, a: RememberArgs) -> Result<CallToolResult, McpError> {
@@ -832,7 +837,16 @@ impl Hippo {
             }
             e = lock(&self.engine);
         }
-        ok(reply(&mut e, &nss, &a.query, a.k, a.budget).map_err(err)?)
+        let r = reply(&mut e, &nss, &a.query, a.k, a.budget).map_err(err)?;
+        // Not for an empty store: there "no memory" is the truth.
+        let empty = |ns: &&str| e.holds(ns).map(|h| !h);
+        if !e.words_only
+            || nss.iter().map(empty).collect::<anyhow::Result<Vec<_>>>().map_err(err)?.iter().all(|x| *x)
+        {
+            return ok(r);
+        }
+        let r = if r == "no memory" { "nothing found by words" } else { r.as_str() };
+        ok(format!("{r}\n{WORDS_ONLY}"))
     }
 
     fn forget_now(&self, a: ForgetArgs) -> Result<CallToolResult, McpError> {
@@ -948,6 +962,27 @@ mod tests {
         let count: Vec<usize> =
             ["shop", GLOBAL, "shop-frontend"].map(|n| e.list(n, 9, None).unwrap().len()).into();
         assert_eq!(count, [2, 1, 2]);
+    }
+
+    #[tokio::test]
+    async fn before_the_models_are_there_other_wordings_count_and_nothing_is_not_said_for_sure() {
+        let h = Hippo::new(Engine::in_memory(None).unwrap(), "shop".into());
+        let ask = async |v: serde_json::Value| {
+            let r = h.recall(Parameters(serde_json::from_value(v).unwrap())).await.unwrap();
+            serde_json::to_value(&r).unwrap()["content"][0]["text"].as_str().unwrap().to_string()
+        };
+        let q = "taking plastic payments";
+        lock(&h.engine).words_only = true;
+        assert_eq!(ask(serde_json::json!({"query": q})).await, "no memory");
+        let text = "The card reader at the till is a SumUp Air";
+        lock(&h.engine).remember("shop", text, None, &[], None).unwrap();
+        let r = ask(serde_json::json!({"query": q, "also": ["card reader"]})).await;
+        assert!(r.starts_with("#1 The card reader") && r.ends_with(WORDS_ONLY), "{r}");
+        let r = ask(serde_json::json!({"query": q})).await;
+        assert!(!r.contains("no memory") && r.ends_with(WORDS_ONLY), "{r}");
+        // With them there, or switched off by the user, as before.
+        lock(&h.engine).words_only = false;
+        assert_eq!(ask(serde_json::json!({"query": q})).await, "no memory");
     }
 
     /// Vectors of a model that fails on some text.

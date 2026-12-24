@@ -1143,6 +1143,9 @@ pub struct Engine {
     /// The further encoders, which have a say in that order once every memory
     /// in scope has their vector too.
     further: Option<Arc<dyn Encode>>,
+    /// The models that search by meaning are still to come (a first start, or
+    /// no network): what shares no word with a question is not found.
+    pub words_only: bool,
     /// Told when memories without a vector were found: `sentence::fill`.
     encode: Option<std::sync::mpsc::Sender<()>>,
     /// The encoders' vectors, by namespace.
@@ -1426,6 +1429,7 @@ impl Engine {
             encoder: None,
             also: Vec::new(),
             further: None,
+            words_only: false,
             encode: None,
             vectors: HashMap::new(),
             indexes: HashMap::new(),
@@ -1442,11 +1446,10 @@ impl Engine {
         })
     }
 
-    /// Swap in models loaded after start-up. Indexes are rebuilt on next use,
-    /// which also embeds any memory saved while the models were loading.
-    pub fn set_models(&mut self, embedder: Option<Arc<dyn Embedder>>, reranker: Option<Arc<Reranker>>) {
-        self.embedder = embedder;
-        self.reranker = reranker;
+    /// Take in the embedding model after start-up. Indexes are rebuilt on next
+    /// use, which also embeds any memory saved while it was loading.
+    pub fn set_embedder(&mut self, embedder: Arc<dyn Embedder>) {
+        self.embedder = Some(embedder);
         self.indexes.clear();
     }
 
@@ -2022,10 +2025,10 @@ impl Engine {
         }
         let (mut order, by_meaning) = match self.by_meaning(nss, query) {
             Ok(Some(o)) => (o, true),
-            Ok(None) => (self.by_rank(nss, query, cands, &hints)?, false),
+            Ok(None) => (self.by_rank_of_all(nss, query, cands, &hints)?, false),
             Err(e) => {
                 eprintln!("hippo: sentence encoder: {e:#}");
-                (self.by_rank(nss, query, cands, &hints)?, false)
+                (self.by_rank_of_all(nss, query, cands, &hints)?, false)
             }
         };
         // Beside a question about a project's code, what is personal stays out
@@ -2157,6 +2160,32 @@ impl Engine {
             rows.extend(s.query_row([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).optional()?);
         }
         sentence::store(&self.conn, place, model, &rows)
+    }
+
+    /// `by_rank`, where before the reranker is there the other wordings of the
+    /// question count too: a memory by the one it is closest to.
+    fn by_rank_of_all(
+        &mut self,
+        nss: &[&str],
+        query: &str,
+        cands: Vec<Candidate>,
+        hints: &TimeHints,
+    ) -> Result<Vec<(f32, i64)>> {
+        let mut order = self.by_rank(nss, query, cands, hints)?;
+        if self.scorer() == Scorer::Rerank || self.also.is_empty() {
+            return Ok(order);
+        }
+        for also in self.also.clone() {
+            let cands = self.candidates(nss, &also)?;
+            for (score, id) in self.by_rank(nss, &also, cands, hints)? {
+                match order.iter_mut().find(|(_, i)| *i == id) {
+                    Some(o) => o.0 = o.0.max(score),
+                    None => order.push((score, id)),
+                }
+            }
+        }
+        order.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.cmp(&a.1)));
+        Ok(order)
     }
 
     /// The order of what is close without an encoder: the candidates by rank.

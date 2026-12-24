@@ -69,8 +69,8 @@ fn router(app: App) -> Router {
         .with_state(app)
 }
 
-pub async fn serve(engine: Engine, port: u16, open: bool) -> Result<()> {
-    let app = App { engine: Arc::new(Mutex::new(engine)), token: Arc::new(token()) };
+pub async fn serve(engine: Arc<Mutex<Engine>>, port: u16, open: bool) -> Result<()> {
+    let app = App { engine, token: Arc::new(token()) };
     let addr = SocketAddr::from(([127, 0, 0, 1], port));
     let listener = tokio::net::TcpListener::bind(addr).await?;
     let url = format!("http://{}/#{}", listener.local_addr()?, app.token);
