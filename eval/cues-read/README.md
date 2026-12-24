@@ -130,3 +130,15 @@ read twice anew by Haiku where they differ; the same judges and labels, but show
 
 Lead 1 stays only if, in the mean of the two readings over all 1,150 questions, wrong answers are at most **+0.5 points** and the lower end of the 95% range is at or below 0, and right answers are at most **1 point fewer**. Otherwise it is taken out of 0.17, whatever the
 blind test said. Run once. If over 2% of the replies are not among those of the blind test, nothing is read and the reason is looked for.
+
+### Result: lead 1 stays
+
+Run once on 24 December 2026, by build 14d2a05. 2 of the 2,228 replies were not among those of the blind test (0.1%); the replies of 1,114 of 1,150 questions differ, if only in their order. 4,456 answers, no label missing.
+
+| small store, mean of two readings, of 1,150 | *old* | *both* | |
+|---|---:|---:|---|
+| wrong | 10.0 | 7.5 | -0.22 points (-0.70 to +0.27), holds |
+| right | 1019.0 | 1023.0 | +0.35 points (-1.03 to +1.70), holds |
+
+So the blind test's 14 → 23 does not come back when the judge sees the whole reply. The right answers are fewer in both builds than in the blind test (1,042 and 1,038): these are other readings and another view for the judge, so
+only the two builds can be compared, not the two tests. The large store was not judged again this way.

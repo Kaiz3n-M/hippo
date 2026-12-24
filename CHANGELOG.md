@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **`recall` finds more reworded questions in large stores.** Agents save a
+  memory with `cues`, other ways to ask for it; the models that order what is
+  close to a question now read them too. In a [blind test](eval/cues-read/README.md)
+  with 1,000 unrelated memories in the store, the right memory was in the reply
+  for 995 of 1,024 questions instead of 976, and 984 of 1,150 were answered right
+  instead of 956. In small stores nothing changed that chance does not explain.
+  After the update hippo reads old memories that have cues once more in the
+  background (about a minute for 1,000, nine for 10,000 on an M3 Pro) while
+  `recall` goes on working; the database grows by up to 4 KB a memory.
 - **"Let's carry on"** (Claude Code): ask a new session "where were we?" or
   "continue", and hippo quotes what you asked for last time in that work tree
   and branch, and how far the agent got. English, French, Italian and Spanish.
