@@ -295,12 +295,12 @@ const CLOSE_RERANK: usize = 20;
 /// project, when the question is about the user (see eval/ask2).
 const CLOSE_PERSONAL: usize = 3;
 
-/// A question that does not speak of the user is taken for one about them all
-/// the same when a personal memory is this much closer to it, by the encoder,
-/// than any of the project's: "what should be ready on the 24th for dinner?"
-/// asked in a software project. Picked on development data so that personal
-/// memories come beside no more questions than before (see eval/recall3).
-const CLOSE_CLEARLY: f32 = 0.04;
+/// A question that does not speak of the user may be about them all the same:
+/// "what should be ready on the 24th for dinner?" asked in a software project,
+/// or "coffee order" from an agent that left out whose. So a personal memory
+/// also shows when, by the encoders, it is at most this much further from the
+/// question than the nearest of the project's (see eval/personal).
+const CLOSE_NEARLY: f32 = 0.02;
 
 /// How many of a reply's first memories lead to others by the names in them
 /// (`Engine::sharing_a_name`).
@@ -2127,7 +2127,7 @@ impl Engine {
         let (mut room, least) = match (in_project, about_user(query)) {
             (false, _) => (usize::MAX, f32::NEG_INFINITY),
             (true, true) => (CLOSE_PERSONAL, f32::NEG_INFINITY),
-            (true, false) => (CLOSE_PERSONAL, of_project.map_or(f32::INFINITY, |x| x + CLOSE_CLEARLY)),
+            (true, false) => (CLOSE_PERSONAL, of_project.map_or(f32::INFINITY, |x| x - CLOSE_NEARLY)),
         };
         // Past the first few, the encoders order what matches better than the
         // reranker does, so `mcp::reply` may take the rest of `hits` from there.
