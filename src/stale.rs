@@ -85,6 +85,12 @@ fn git_dir(root: &Path) -> Option<PathBuf> {
     Some(if p.is_absolute() { p } else { root.join(p) })
 }
 
+/// The branch checked out in the work tree at `root`; None on no branch.
+pub fn branch(root: &Path) -> Option<String> {
+    let h = std::fs::read_to_string(git_dir(root)?.join("HEAD")).ok()?;
+    Some(h.trim().strip_prefix("ref: refs/heads/")?.to_string())
+}
+
 /// The commit HEAD points at, read from the git files (no `git` process):
 /// a detached SHA, a loose ref, or packed-refs. None in a new repository.
 pub fn head(root: &Path) -> Option<String> {

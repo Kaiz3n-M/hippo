@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **"Let's carry on"** (Claude Code): ask a new session "where were we?" or
+  "continue", and hippo quotes what you asked for last time in that work tree
+  and branch, and how far the agent got. English, French, Italian and Spanish.
+  In a blind test 25 of 32 such sessions went on rightly, against 5 without.
+- **Known mistakes** (still off by default): stops are counted per agent, so a
+  subagent's no longer uses up its parent's; the second of two parallel calls is
+  stopped too; what you asked for yourself is never refused.
+
 ## 0.16.0
 
 - **`recall` follows names.** A memory that shares a rare name with the first
@@ -24,7 +34,10 @@
   hippo stops a command or edit that went wrong before, once per session, and
   says why. In a blind test with scripted sessions 62 of 96 repeated mistakes
   were avoided, against 30 with 0.15.1; every lesson written into `CLAUDE.md`
-  gave 95.
+  gave 95. *Added after the release:* in real Claude Code sessions, with a
+  slightly newer build, it showed no gain (8 of 27 mistakes made again with it,
+  7 of 29 without) and stopped 6 calls that were right. We advise leaving it
+  off.
 - Silent capture no longer keeps "remember: you have…" or "I used the…" as
   preferences. The README says how little it catches on real prompts, and how
   much the agent saves by itself.

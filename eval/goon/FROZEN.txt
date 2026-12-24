@@ -1,0 +1,14 @@
+Frozen before any test text existed. SHA-256.
+Source: be8e0069c887eb390738d836248bc2d731a80ad1; next-0.16: 61492b0d03525b94229d5e36e16aaef5b0fd055b
+5c2e51c1fd870a842eb604dcf6ffb47b8a410ed44638c44a43f50c2486e3038e  hippo-goon
+b5d8701aa42069808937d0c598c3ba6a0f059b91c698b14a4a19c5b2da1e8650  hippo-base
+
+7d4979d6089868e95de1c719788a33a6b02925525c43148e4d730d1206e6c54b  src/goon.rs
+20ca05ec75705081e98eb9b5ca0802ba8dd93547883972307a482300803bffb6  eval/goon/live.py
+b7ab9e3f5c6be66046847c384bda1cc012a2d5404968ea3452d46e6aa98d4c84  eval/goon/when.py
+208ecfcebed94e8919dc697541d3d8db12ec0557271a4e38f36df9bda302817d  eval/goon/timing.py
+
+Test texts, before the run. In the four 'side' jobs the author had put the question into session1 behind "side: "; it was moved to its own field, word for word.
+0fd96c60d829b7c3ce633182d4d3a0ec7fd13e9b8429d2e6525edf3a3e10aed4  eval/goon/tasks-test.json
+044f35aaa954cb6f0f778e892efeaced97dc6b1a90ff4c25a6dbae540d2a650e  eval/goon/when-test.json
+first messages of published sessions, not in the repository: 36189a210af7525c3ab9746e16e177ffe0874d486bbe740f7f34cbe3cdcf5795

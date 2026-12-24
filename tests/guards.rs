@@ -18,9 +18,14 @@ fn hippo(home: &Path, args: &[&str]) -> Command {
 }
 
 fn before(home: &Path, session: &str, tool: &str, input: &Value) -> String {
+    by(home, session, None, tool, input)
+}
+
+/// `agent`: a subagent of the session.
+fn by(home: &Path, session: &str, agent: Option<&str>, tool: &str, input: &Value) -> String {
     let mut c = hippo(home, &["hook", "pre-tool"]).spawn().unwrap();
     let ev = json!({"session_id": session, "cwd": home, "hook_event_name": "PreToolUse", "tool_name": tool,
-                    "tool_input": input});
+                    "tool_input": input, "agent_id": agent});
     c.stdin.take().unwrap().write_all(ev.to_string().as_bytes()).unwrap();
     let out = c.wait_with_output().unwrap();
     assert!(out.status.success());
@@ -113,5 +118,46 @@ fn a_known_mistake_is_stopped_once_per_session() {
     // Forgotten with its memory.
     assert!(hippo(&home, &["forget", &id]).stdin(Stdio::null()).status().unwrap().success());
     assert_eq!(before(&home, "c", "Bash", &wrong), "");
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// Seen in real sessions: a subagent's stop, calls sent in one message, other
+/// hooks that write the session's state at the same moment, and compaction.
+#[test]
+fn who_has_not_read_the_note_is_stopped_too() {
+    let home = std::env::temp_dir().join(format!("hippo-guards-who-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&home);
+    std::fs::create_dir_all(&home).unwrap();
+    remember(&home, &[json!({"text": "Run ./t.sh with --serial", "avoid": "./t.sh unless --serial"})]);
+    let (unit, api) = (json!({"command": "./t.sh unit"}), json!({"command": "./t.sh api"}));
+    let wait = || std::thread::sleep(std::time::Duration::from_millis(1100));
+
+    // Sent together: neither has seen the reason.
+    assert_ne!(before(&home, "a", "Bash", &unit), "");
+    assert_ne!(before(&home, "a", "Bash", &api), "", "in the same message");
+    wait();
+    assert_eq!(before(&home, "a", "Bash", &json!({"command": "./t.sh all"})), "", "it knows by now");
+    // A subagent knows nothing of it, and what it is told stays with it.
+    assert_ne!(by(&home, "a", Some("s1"), "Bash", &unit), "");
+    assert_ne!(before(&home, "b", "Bash", &unit), "");
+    assert_ne!(by(&home, "c", Some("s1"), "Bash", &unit), "");
+    assert_ne!(before(&home, "c", "Bash", &api), "", "only the subagent was stopped");
+    // The very same call passes, whatever became of the state file.
+    let _ = std::fs::remove_dir_all(home.join("sessions"));
+    assert_eq!(before(&home, "b", "Bash", &unit), "");
+
+    // After compaction the note may be gone; after a resume it is not.
+    for (source, stopped) in [("resume", false), ("compact", true)] {
+        wait();
+        let mut c = hippo(&home, &["hook", "session-start"]).spawn().unwrap();
+        let ev = json!({"session_id": "a", "cwd": home, "source": source});
+        c.stdin.take().unwrap().write_all(ev.to_string().as_bytes()).unwrap();
+        c.wait_with_output().unwrap();
+        assert_eq!(
+            !before(&home, "a", "Bash", &json!({"command": "./t.sh one"})).is_empty(),
+            stopped,
+            "{source}"
+        );
+    }
     let _ = std::fs::remove_dir_all(&home);
 }

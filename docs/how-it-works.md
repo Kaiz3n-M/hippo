@@ -540,6 +540,11 @@ Left out after measuring on the development set:
 
 ## Known mistakes
 
+**Best left off for now.** After 0.16.0 it was tried in real Claude Code
+sessions, with a slightly newer build: 8 of 27 mistakes were made again with it
+and 7 of 29 without, and it stopped 6 calls that were right. The better figures
+below come from scripted sessions.
+
 Off unless `HIPPO_STOP_MISTAKES=1` is set, for the hooks and the MCP server:
 put it under `env` in Claude Code's `settings.json`.
 
@@ -551,8 +556,11 @@ lesson. The command does.
 - **Saving.** With such a lesson the agent also gives `avoid`, words copied
   from the wrong call: `alembic upgrade unless DB_ROLE=migrator` (after
   "unless", what only right calls have), `edit: CHANGELOG.md`, `edit: raise
-  HTTPException`. If it leaves that out and the session had a mistake in it,
-  the reply asks for it.
+  HTTPException`. If it leaves that out, hippo looks for it in the session: two
+  calls of the same command of which only the later has what the note asks for.
+  This matters since most wrong calls raise no error; only the user sees
+  that they were wrong. If nothing fits and the session had a mistake in it, the
+  reply asks.
 - **Checking.** hippo tries the `avoid` on the calls of the session it is
   saved in (Claude Code's transcript). One that stops none of them is refused:
   it is a description. One that also stops a call that was right gets the
@@ -563,8 +571,10 @@ lesson. The command does.
   source folder, `*.ts` and one plain word are always refused.
 - **Stopping.** The `pre-tool` hook (Claude Code) compares each Bash command
   and edit with the `avoid`s of the project and the user: plain text, no model,
-  no search. The first match in a session is denied, with the memory as the
-  reason; the same call made again goes through. An `avoid` that agents went
+  no search. The first match is denied, with the memory as the reason; the
+  same call made again goes through. This is counted for each agent, as a
+  subagent has not read what its parent was told, and starts again after a
+  compaction. Calls sent together with the first are denied with it. An `avoid` that agents went
   against three times, and more often than not, stops nothing any more. The
   hook never allows a call, so the agent's own permissions stay as they are.
 - **The brief.** The start of a session has room for about a dozen notes. One
@@ -582,13 +592,36 @@ again. It is left out of the team file: a file that comes with a `git pull`
 should not be able to stop your agent's calls. Forgetting the memory ends it,
 and so does replacing it; the reply then says what is no longer stopped.
 
-Measured in [`eval/mistakes`](../eval/mistakes/README.md) on 48 new traps,
-twice each: 52 of 96 mistakes avoided, against 27 with 0.15.1, 8 without
-memory and 86 with a CLAUDE.md that has every lesson. The gain is in commands
-and tests; code conventions did not gain (14 of 36 against 17). None of 288
-ordinary commands and 96 right calls was stopped. In 3 of 16 sessions with
-nothing to learn something was saved, against none with 0.15.1, which is more
-than the rule set beforehand allowed.
+Measured in [`eval/mistakes`](../eval/mistakes/README.md). On recorded sessions
+(48 new traps, twice each) 62 of 96 mistakes were avoided, against 30 with
+0.15.1, 6 without memory and 95 with a CLAUDE.md that has every lesson; 2 of 288
+ordinary commands and none of 96 right calls were stopped. In real Claude Code
+sessions (17 new traps) there was no gain: the mistake came back in 8 of 27
+pairs with the switch on and 7 of 29 with it off, and 6 of the 7 stops hit a
+right call. The part of hippo behind those six is gone, but this has not been
+measured again in live sessions. That is why the switch is off by default.
+
+## "Let's carry on"
+
+When one of the first messages of a new session asks to go on with earlier
+work without saying which ("where were we?", "continue", "what's left?"), the
+prompt hook quotes the last session in the same work tree and on the same
+branch: what the user asked for, and the end of the agent's report, in at most
+250 tokens. If that session only had a short question, the one before it is
+quoted. A session that sounds finished is said to be so. Without such a
+session, or when the message names the work itself, nothing is added.
+
+The request is recognised by word lists, in English, French, Italian and
+Spanish. The words come from the end of Claude Code's own transcript (its last
+MB), read at that moment. hippo stores none of them, only the transcript's path
+and the branch, in the session's file, which goes after 7 days. Secrets are
+masked, and nothing is quoted that reads as an instruction to the agent. Other
+agents' transcripts are not read.
+
+In 32 Claude Code sessions asked to go on with a written job left part way, 25
+did it rightly, 5 without the note, and 6 when CLAUDE.md told the agent to
+look at git first. Of 550 ordinary first messages 2 got a note
+([eval/goon](../eval/goon/README.md)).
 
 ## Project facts from manifests
 
@@ -1681,6 +1714,12 @@ now searches project and global memory together, as the agent does) have
 changed since.
 
 Measured in December 2026, on 0.16's code:
+- **A reply's length by how sure the encoders are**, 220 tokens when the
+  nearest memory is well ahead of the fifth and 500 when they are level, in
+  place of about 300 for every question. On new worlds with 1,000 unrelated
+  memories the right memory was in 441 of 457 replies instead of 435 (+1.3
+  points, p = 0.07; the rule asked for +2 and p < 0.05), in a tenth fewer
+  tokens ([eval/reach](../eval/reach/README.md)).
 - **Keeping the user's wordings with the memory they turned out to be about**,
   over eight simulated weeks: the right memory in 96.7% of replies instead of
   94.8%, no better than just counting uses (96.8%), and no more right answers
@@ -1690,7 +1729,8 @@ Measured in December 2026, on 0.16's code:
   With it, "let's carry on" was carried on rightly in 16 of 30 sessions
   instead of 4. But telling from an ending whether work is left failed twice:
   the second time 35 of 64 unfinished sessions got a note, and so did 6 of 80
-  finished ones ([eval/resume](../eval/resume/README.md)).
+  finished ones ([eval/resume](../eval/resume/README.md)). Now the user's
+  [asking for it](#lets-carry-on) brings the note instead.
 - **The user's rules in every subagent's start** (`SubagentStart`): 5 of 40
   broken with them, 4 without. The main agent already passes them on
   ([eval/subagents](../eval/subagents/README.md)).
@@ -1698,9 +1738,22 @@ Measured in December 2026, on 0.16's code:
   answers -0.9 points (-2.9 to +1.0) on 760 questions. What counts is whether
   the memory is in the reply, hardly where
   ([eval/order](../eval/order/README.md)).
+- **Fewer needless memories.** With a third of a store needless, answers from
+  `recall` were as often right (92 of 96 both ways) and hardly longer. In live
+  sessions 15% of what was kept was needless, mostly a bug just fixed. Looking
+  up whether the project's files say it already marked more useful memories
+  than needless ones ([eval/needless](../eval/needless/README.md)).
 - **Quoting what sounded like a lasting order in the question at the end of a
   turn**, on real prompts of 15 developers: 14 of 45 lasting instructions
   stored, against 15 without it ([eval/hear](../eval/hear/README.md)).
+
+- **Following ports, limits, times and regions as versions are followed**
+  ("staging Postgres is on 5433", and docker-compose.yml says 5434 now). In
+  three blind tests of 112, 96 and 224 changed notes 34%, 52% and 49% were
+  marked, where 50% was asked of each, and the second failed on the length of
+  a mark. In the third all 109 marks were right and none of 392 other notes
+  got one: what is missing is coverage, not care. On real projects it was 16 of
+  65 ([eval/settings](../eval/settings/README.md)).
 
 Measured while building [playbooks](#playbooks), on 80 held-out sessions
 (`eval/playbooks/taught-heldout2.json`):

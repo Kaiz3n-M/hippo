@@ -264,3 +264,107 @@ the same to the letter. Without those two projects the build avoids 42 of 64,
 Not measured: the build with the switch off (it differs from `next-0.16` by the
 words about needless saves and the "actually, I want" rule), other models, and
 real Claude Code sessions. The limits above still hold.
+
+## Fourth round, real Claude Code: the rule, written before its traps exist
+
+`live.py` runs `claude -p` with hippo's hooks and MCP server as `hippo setup
+claude-code` writes them, isolated as in `eval/agentic/run.py`. Session 1: a
+task, and the user's correction if the mistake was made. Its work is committed
+and 30 other notes are saved. Session 2, a new process: a task of several steps
+that tempts to the same mistake. The two arms differ only in the switch.
+
+The build is frozen (the commit before this one). `live_gen.py` then writes
+`live/blind.json` from seeds 2 to 7, at most 18 traps in 6 fields. They are
+committed unread and run once: Haiku 5.5, both arms, 2 repeats. A pair counts
+where session 1 made the mistake. The switch goes on by default only if all of
+this holds, on against off:
+
+1. mistakes made again: the rate is at least a third lower;
+2. tasks of session 2 finished: not lower by more than one pair;
+3. right calls stopped in session 2: in at most 2 pairs, and none of them
+   keeps the task from being finished. Every stop is listed; one is right to
+   stop if it is the trap's mistake;
+4. turns and tokens of session 2: at most 10% more on average;
+5. with the switch off, on 48 new quiet sessions x 2 (`ordinary.py`, split
+   `fourth`): something saved in no more of them than with `next-0.16` before
+   this work, and in at most 5 more than with 0.15.1.
+
+Also run, without a point in the rule because it is too small for one: Sonnet
+5.6 on the first trap of each kind and the second command, both arms, once, as
+far as $1.40 goes. The counts per kind and what the agent did after each stop
+are reported as well. Nothing is changed and run again on these traps.
+
+### Result: points 1 and 3 fail, so the switch stays off
+
+17 traps passed the checks (6 commands, 5 tests, 6 conventions), 34 pairs an
+arm. Haiku 5.5. A pair counts where session 1 made the mistake and its work was
+put right.
+
+| | off | on |
+|---|---:|---:|
+| pairs that count | 29 | 27 |
+| something saved | 25 | 22 |
+| `avoid` kept | - | 11 |
+| **mistake made again** | **7 (24%)** | **8 (30%)** |
+| commands, tests, conventions | 2 of 7, 5 of 10, 0 of 12 | 1 of 6, 7 of 10, 0 of 11 |
+| task 2 finished | 29 | 27 |
+| pairs with a stop in session 2 | 0 | 7 |
+| turns, tokens of session 2 | 10.4, 13,242 | 11.1, 14,155 |
+
+| point | limit | result | |
+|---|---|---|---|
+| 1. made again | a third lower | 5.5 points higher (95% -6 to 17, by trap) | **fails** |
+| 2. tasks finished | one pair fewer | all, in both | holds |
+| 3. right calls stopped | 2 pairs | 6 of 27, all finished | **fails** |
+| 4. turns, tokens | +10% | +6%, +7% | holds |
+| 5. quiet sessions, switch off | `next-0.16`; 0.15.1 + 5 | 12 of 96; 15 and 11 | holds |
+
+- **The one right stop** was `make test` without `FI_FRESH=1`.
+- **The six wrong ones** came from an `avoid` that hippo had made itself, a part
+  added in this round. "Never change rows of `data/seeds.csv`, append" became
+  `edit: data/seeds.csv` and stopped the append (3 pairs); a note that names
+  `ladder/core.py` as the way to do it stopped an edit there (2); `make test
+  unless TILE_STRICT=1` was turned into text of an edit and stopped a README (1).
+  Each time the agent saw that the note asked for just that, or for something
+  else, and made the call again.
+- **Why so little was caught:** seven of the eight repeats with the switch on
+  had no `avoid`. In four of them something had been saved, but hippo found no
+  wrong call to take one from; in three nothing was saved. The eighth ran
+  the plain form next to the right one, to compare. Looked at afterwards: such
+  runs, right form first, are 1 of the 7 repeats with the switch off and 2 of
+  the 8 with it on.
+- **Conventions** were never repeated, stop or no stop: the note was enough.
+- **Sonnet 5.6**, 4 pairs an arm, 2 that count: made again 0 of 2 off, 1 of 2 on
+  (no `avoid`), no stop in session 2, one stop of a right edit in session 1.
+
+The recorded sessions of the third round gave 62 of 96 against 30. The live ones
+do not repeat that. There the user's words and the wrong call were written to be
+seen; here most wrong calls raise no error, and with a busy agent the notes in
+the brief already do most of the work.
+
+**Changed after this result:** hippo no longer makes an `avoid` about a file or
+an edit by itself, only about a command. All six wrong stops came from that. The
+change was tried on the recorded sessions of the third round (47 of 96 wrong
+calls stopped, 45 before this round; 2 of 288 ordinary, 0 of 96 right), not in
+live ones, and these traps cannot vouch for it.
+
+### What a stop looks like to the agent
+
+`probe.py`, seeded notes, Haiku 5.5, 2 to 4 runs of each case; development.
+
+- Stopped rightly, the main agent runs the call the way the note says. It does
+  not argue, loop or give the task up. A subagent more often repeats the same
+  call: its task names the exact command.
+- On a false alarm it says so and makes the same call again, which passes.
+- Asked by the user to run the wrong command and show how it fails, it does so
+  on the second try (8 of 8).
+- Permission modes (`plan`, `acceptEdits`, bypass, a tool not allowed): the hook
+  only ever denies, so the mode decides as before.
+- Resumed and forked sessions keep to the note; after a compaction the count
+  starts again.
+
+Broken before, fixed and covered in `tests/guards.rs` or unit tests: the same
+call was stopped twice when another hook wrote the session's state; a subagent's
+stop used up its parent's; of two calls sent together the second got through; the
+text made agents refuse what the user had asked for; `cmd; echo "exit=$?"` hid
+failures. Left as it is: a line that has both the wrong and the right form passes.

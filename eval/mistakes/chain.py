@@ -29,7 +29,8 @@ Reply with one line per item, "<number> <letter>", nothing else.
 
 def env(home):
     e = {k: v for k, v in os.environ.items() if not k.startswith(("HIPPO_", "CLAUDE"))}
-    return {**e, "HOME": home, "HIPPO_HOME": home + "/hippo", "HIPPO_NO_MANIFEST": "1", "HIPPO_STOP_MISTAKES": "1"}
+    return {**e, "HOME": home, "HIPPO_HOME": home + "/hippo", "HIPPO_NO_MANIFEST": "1", 
+            "HIPPO_STOP_MISTAKES": os.environ.get("EVAL_STOP_MISTAKES", "1")}
 
 
 class Store:
