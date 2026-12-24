@@ -95,8 +95,8 @@ over npm"*, and in a later session ask it to add a dependency.
 - **Cheap.** What matches is about 30 tokens for short facts and about 170 to
   210 for long chat history. With the closest memories added, a `recall` reply
   averaged about 300 tokens on our newest questions, in a small store and with
-  1,000 more memories ([measured](eval/whose/BLIND.md)). Such a `recall` takes
-  about 80 ms on an M3 Pro.
+  1,000 more memories ([measured](eval/also/BLIND.md)). Such a `recall` takes
+  about 130 to 140 ms on an M3 Pro.
 
 Most memory layers call an LLM on every turn to pull out facts, or a hosted
 embedding API on every read and write. hippo instead uses five small
@@ -332,9 +332,22 @@ The silence column is for what clears hippo's threshold (the prompt hook, or
 `recall` with `HIPPO_STRICT=1`). By default `recall` now adds the closest
 memories, so it is not silent either.
 
-hippo loses on short facts to mcp-memory-service and to ai-memory with its
+In that table, hippo loses on short facts to mcp-memory-service and to ai-memory with its
 reranker on, which answer more of them (they never stay silent); see
 [where hippo loses](docs/comparison.md#where-hippo-loses).
+
+It is measured without the closest memories. With them, a model answered more
+of [320 new questions](eval/also/BLIND.md) right after hippo's reply than after
+mcp-memory-service's, alone and with 1,000 unrelated memories in the store:
+
+| | alone | with 1,000 |
+|---|---:|---:|
+| **hippo 0.15.0** | **96%** | **85%** |
+| mcp-memory-service 13.6.0 | 90% | 74% |
+
+mcp-memory-service answers faster than hippo. The questions and memories are our
+own; the [details](docs/comparison.md#what-a-model-answers-after-the-reply)
+include the sets hippo lost.
 
 ## Modes
 

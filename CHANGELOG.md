@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.15.0
+
+- **`recall` takes other wordings of the question.** The agent that asks knows
+  that "taking plastic payments" is about a card reader; hippo's small models
+  often don't. The new `also` argument is for two to four such wordings, and
+  the closest memories are ordered by all of them together. No model is added
+  and no extra call is made.
+- **`k` up to 10 is only a limit.** Agents often sent `k: 10`, which is the
+  default, and lost the closest memories by it. More than 10 is the wide
+  search, as before.
+- **Naming the project you are in no longer hides your own memories**, and a
+  project name that holds nothing is searched as usual, with a line saying so.
+- "I/O" in a question is no longer read as being about you.
+
+  Together, on a [new blind set](eval/also/BLIND.md) where an agent wrote each
+  call from the tool's own definition, how many of the 320 answerable questions
+  a model then answered right:
+
+  | | 0.14.0 | 0.15.0 | mcp-memory-service |
+  |---|---:|---:|---:|
+  | 80 memories | 93.4% | **95.5%** | 89.7% |
+  | with 1,000 unrelated ones | 80.7% | **85.4%** | 73.6% |
+
+  The gain over 0.14.0 is shown for the larger store only. With a stronger
+  agent (Claude Sonnet) writing the calls, no gain is shown.
+- **What it costs:** a `recall` with other wordings takes about 130 to 140 ms on
+  an M3 Pro, where it took about 90 to 100, and the tool's definition is about
+  100 tokens longer.
+
 ## 0.14.0
 
 - **`recall` finds far more.** When an agent asks, it now gets what matches and

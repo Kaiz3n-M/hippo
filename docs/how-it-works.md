@@ -48,6 +48,11 @@ CPU, inside the hippo process.
   shows what moving it does. When the first stage can't possibly clear the
   threshold, the reranker is skipped altogether, which keeps unrelated prompts
   fast.
+- **Other wordings.** An agent that calls `recall` is asked to send two to four
+  other wordings of its question in `also`. They only order the closest
+  memories: each is scored against the question and every wording, and the mean
+  counts ([measured](../eval/also/BLIND.md)). What matches, and the prompt hook,
+  use the question alone.
 - **Reply.** The best memory, plus up to 9 others about the question for
   `recall` (the prompt hook: runners-up whose score is close to it, up to 3;
   see [below](#questions-that-need-several-memories)). When two results say nearly the same thing, the newer one comes first, so an

@@ -603,7 +603,6 @@ impl Hippo {
         n.filter(|s| !s.trim().is_empty()).unwrap_or_else(|| self.namespace.clone())
     }
 
-    /// Where recall looks: an explicit namespace, or this project plus global.
     /// What `recall` searches. Agents often name the project they are in, or
     /// guess a name: that one is searched as usual, the user's own memories
     /// too, and a name that holds nothing is not taken for an empty memory.
@@ -617,6 +616,7 @@ impl Hippo {
         })
     }
 
+    /// This project plus global.
     fn usual_scope(&self) -> Vec<String> {
         match self.namespace == GLOBAL {
             true => vec![GLOBAL.to_string()],
@@ -843,8 +843,6 @@ mod tests {
         }
     }
 
-    /// The words as they were read by a model (see eval/whose): with them it
-    /// takes another project's fact for this one's less often.
     #[tokio::test]
     async fn a_named_project_is_this_one_another_or_a_guess() {
         let mut e = Engine::in_memory(None).unwrap();
@@ -880,6 +878,8 @@ mod tests {
         assert!(guess.contains("nothing is stored under") && guess.contains("Tuesdays"), "{guess}");
     }
 
+    /// The words as they were read by a model (see eval/whose): with them it
+    /// takes another project's fact for this one's less often.
     #[test]
     fn recall_tells_the_reader_to_check_what_a_memory_is_about() {
         let router = Hippo::tool_router();

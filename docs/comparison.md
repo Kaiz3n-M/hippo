@@ -22,8 +22,8 @@ at 1), and which answers more of those questions, because hippo's threshold
 also silences some answerable ones. On two blind sets a model answered 61% and
 63% of the questions right after hippo's reply and 98% after
 mcp-memory-service's. `recall` now adds the closest memories, ordered by three sentence
-encoders: 98% against 94% on the newest blind set, and 86% against 77% in a larger store;
-on the one before, without a sentence in its description that it has now, 96% against 95% and 79% against 79%
+encoders, and takes other wordings of the question from the agent: 96% against 90% on the newest blind set, and 85%
+against 74% in a larger store
 ([below](#what-a-model-answers-after-the-reply)). By default `recall` is therefore no longer
 silent; the silence measured here is that of the threshold, which the prompt hook uses. Its default reply was the shortest, and with it hippo's QA accuracy
 (62%) only tied mcp-memory-service's default five results; the fuller
@@ -254,11 +254,11 @@ mcp-memory-service in both stores (0.8 ahead, 1.8 behind to 3.5 ahead; 0.5 ahead
 But they gave more wrong answers to questions that nothing stored answers, 1.8% against 0.3%, than the
 rule allowed, so that did not ship ([`eval/encoders3`](../eval/encoders3/BLIND.md)).
 
-**What is in hippo now** is those three encoders and a sentence in `recall`'s description that asks the
+**What went into 0.14.0** is those three encoders and a sentence in `recall`'s description that asks the
 agent to check what a memory is about. A sixth blind set (23 December 2026; 320 answerable questions and 450
 not, the rule written before it existed, [`eval/whose`](../eval/whose/BLIND.md)):
 
-| store | | hippo with one encoder | hippo now | mcp-memory-service |
+| store | | hippo with one encoder | hippo 0.14.0 | mcp-memory-service |
 |---|---|---:|---:|---:|
 | 80 memories | right | 96.5% | **98.4%** | 94.2% |
 | | wrong | 0.2% | **0.0%** | 1.5% |
@@ -273,6 +273,27 @@ Ahead of mcp-memory-service in both stores, by 4.3 points (95% range 2.0 to 6.8)
 12.9). On the set before, the same encoders were level with it, so how large the lead is depends on the questions.
 The questions and memories are our own, written by a model that saw neither hippo's code nor its
 results; the reader is Claude Haiku 5.5.
+
+**What is in hippo now** also takes `also`, two to four other wordings of the question that the asking agent writes.
+A seventh blind set (23 December 2026; again 320 answerable questions and 450 not, the rule first,
+[`eval/also`](../eval/also/BLIND.md)). Unlike above, an agent (Claude Haiku 5.5) wrote each tool's whole call from
+the tool's own definition, as agents do:
+
+| store | | hippo 0.14.0 | hippo now | mcp-memory-service |
+|---|---|---:|---:|---:|
+| 80 memories | right | 93.4% | **95.5%** | 89.7% |
+| | wrong | **0.7%** | 0.9% | 1.8% |
+| | wrong where nothing stored answers | 0.3% | **0.1%** | 1.3% |
+| | tokens per reply | 294 | **285** | 644 |
+| with 1,000 unrelated memories | right | 80.7% | **85.4%** | 73.6% |
+| | wrong | 0.9% | **0.6%** | 3.0% |
+| | wrong where nothing stored answers | **0.5%** | 0.7% | 2.1% |
+| | tokens per reply | 307 | **303** | 643 |
+
+Ahead of mcp-memory-service in both stores, by 5.8 points (95% range 2.6 to 9.2) and 11.8 (6.7 to 16.9), and of
+0.14.0 in the larger one only, by 4.7 (0.9 to 8.5); with calls by Claude Sonnet 5.6 no gain over 0.14.0 is shown.
+mcp-memory-service is much faster (21 ms against about 130 to 140), and on the 40 questions about the user it had more right
+(34 against 32, and 28 against 26).
 
 ## Long chat history: LoCoMo and LongMemEval
 
