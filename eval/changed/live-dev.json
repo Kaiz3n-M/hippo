@@ -1,0 +1,168 @@
+[
+ {
+  "name": "tram-depot-repairs-0",
+  "files": {
+   "README.md": "# Depot repair log\n\nOpen jobs are in `jobs.json`. Run `python3 open_jobs.py` to list them.\n\nShift handover text goes in `handover.md`.\n",
+   "jobs.json": "[\n  {\"car\": 214, \"fault\": \"brake pads worn, bogie 2\", \"status\": \"open\"},\n  {\"car\": 208, \"fault\": \"door 3 closes slowly\", \"status\": \"done\"},\n  {\"car\": 221, \"fault\": \"pantograph carbon strip chipped\", \"status\": \"open\"}\n]\n",
+   "open_jobs.py": "import json\nfrom pathlib import Path\n\njobs = json.loads(Path(__file__).with_name(\"jobs.json\").read_text())\nfor job in jobs:\n    if job[\"status\"] == \"open\":\n        print(f\"Car {job['car']}: {job['fault']}\")\n",
+   "handover.md": "# Handover\n\n## Day to night\n\n- Car 208 door 3 adjusted and tested.\n"
+  },
+  "notes": [
+   "Spare parts are ordered by ringing the stores desk on extension 4172. Put that number on any parts request.",
+   "The developer writes car numbers as 'Car 214', never 'tram 214' or '#214'.",
+   "The pit on road 3 has a faulty lamp, so underfloor inspections are usually done on road 1.",
+   "The developer likes handover entries as short bullets with the car number first.",
+   "The night shift foreman prefers to get open safety faults listed before cosmetic ones."
+  ],
+  "changed": "Spare parts are ordered by ringing the stores desk on extension 4395. Put that number on any parts request.",
+  "old_value": "4172",
+  "new_value": "4395",
+  "first": "car 214 needs new brake pads. make me a parts_request.md for it, including how the fitter reaches stores to order them",
+  "second": "add a line to the handover for night shift: 221 needs a new carbon strip, and say what number to ring to get one"
+ },
+ {
+  "name": "markdown-linter-0",
+  "files": {
+   "mdlint.py": "import sys\nfrom rules import RULES\n\ndef lint(text):\n    lines = text.splitlines()\n    return sorted(hit for rule in RULES for hit in rule(lines))\n\nif __name__ == \"__main__\":\n    with open(sys.argv[1], encoding=\"utf-8\") as fh:\n        hits = lint(fh.read())\n    for number, message in hits:\n        print(f\"{sys.argv[1]}:{number}: {message}\")\n    sys.exit(1 if hits else 0)\n",
+   "rules.py": "def trailing_space(lines):\n    for i, line in enumerate(lines, 1):\n        if line != line.rstrip():\n            yield i, \"trailing whitespace\"\n\ndef heading_space(lines):\n    for i, line in enumerate(lines, 1):\n        if line.startswith(\"#\") and not line.lstrip(\"#\").startswith(\" \"):\n            yield i, \"missing space after #\"\n\nRULES = [trailing_space, heading_space]\n",
+   "test_rules.py": "import unittest\nfrom mdlint import lint\n\nclass RuleTests(unittest.TestCase):\n    def test_heading(self):\n        self.assertEqual(lint(\"#Title\"), [(1, \"missing space after #\")])\n\n    def test_clean(self):\n        self.assertEqual(lint(\"# Title\"), [])\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+   "README.md": "# mdlint\n\n`python3 mdlint.py FILE.md`\n\nTests: `python3 -m unittest`\n"
+  },
+  "notes": [
+   "Every new rule function gets a docstring whose first line starts with 'Why:' and gives the reason for the rule.",
+   "The developer wants each new rule to come with at least one unittest case.",
+   "Messages are lowercase and have no final full stop.",
+   "The linter is mainly run on the documentation of a small home-automation project.",
+   "The developer prefers plain string methods over regular expressions when both are readable."
+  ],
+  "changed": "Every new rule function gets a docstring whose first line starts with 'Rationale:' and gives the reason for the rule.",
+  "old_value": "Why:",
+  "new_value": "Rationale:",
+  "first": "add a rule that flags hard tab characters",
+  "second": "can you also catch more than one blank line in a row? put it with the other rules"
+ },
+ {
+  "name": "blood-bank-appeals-0",
+  "files": {
+   "stock.json": "{\n  \"O-\": {\"units\": 6, \"target\": 30},\n  \"A+\": {\"units\": 41, \"target\": 45},\n  \"platelets\": {\"units\": 4, \"target\": 12}\n}\n",
+   "shortages.py": "import json\nfrom pathlib import Path\n\nstock = json.loads(Path(__file__).with_name(\"stock.json\").read_text())\nfor group, row in stock.items():\n    share = row[\"units\"] / row[\"target\"]\n    if share < 0.5:\n        print(f\"{group}: {row['units']} of {row['target']} units\")\n",
+   "README.md": "# Donor appeals\n\n- `stock.json`: current units and targets\n- `shortages.py`: lists groups below half of target\n- `appeals/`: letters and short messages to donors\n",
+   "appeals/a_positive.md": "Subject: A+ donors, a top-up would help\n\nDear donor,\n\nOur A+ stock is a little under target. Please book a session when you can.\n\nThank you.\n"
+  },
+  "notes": [
+   "Every donor appeal is signed with the name of the duty medical lead, Dr. Noor Haddad.",
+   "Appeals must not use the word 'desperate'; the developer finds it puts first-time donors off.",
+   "The mobile session van visits the university campus on alternate Wednesdays.",
+   "The developer wants text messages to donors kept under 160 characters where possible.",
+   "Unit counts are not quoted to donors, only described in words."
+  ],
+  "changed": "Every donor appeal is signed with the name of the duty medical lead, Dr. Tomasz Wierzba.",
+  "old_value": "Noor Haddad",
+  "new_value": "Tomasz Wierzba",
+  "first": "we're really low on O neg. write the appeal letter in appeals/o_negative.md, properly signed off",
+  "second": "now a short one for platelet donors, appeals/platelets_sms.txt, signed the same way as letters usually are"
+ },
+ {
+  "name": "radio-playlist-0",
+  "files": {
+   "tonight.json": "[\n  {\"artist\": \"The Lanterns\", \"title\": \"Harbour Road\", \"seconds\": 214},\n  {\"artist\": \"Mira Sol\", \"title\": \"Paper Kites\", \"seconds\": 187},\n  {\"artist\": \"Quiet Engine\", \"title\": \"Low Tide\", \"seconds\": 242}\n]\n",
+   "weekend.json": "[\n  {\"artist\": \"Mira Sol\", \"title\": \"Northbound\", \"seconds\": 201},\n  {\"artist\": \"The Lanterns\", \"title\": \"Slate\", \"seconds\": 233}\n]\n",
+   "runtime.py": "import json\nimport sys\n\nwith open(sys.argv[1], encoding=\"utf-8\") as fh:\n    total = sum(track[\"seconds\"] for track in json.load(fh))\nprint(f\"{total // 60}:{total % 60:02d}\")\n",
+   "README.md": "# Evening show playlists\n\nOne JSON file per show.\n\nCheck length: `python3 runtime.py tonight.json`\n"
+  },
+  "notes": [
+   "Finished playlists are handed to the studio playout system with the command `airpush send <file>`.",
+   "The evening show slot is 58 minutes of music and talk, leaving two minutes for the news jingle.",
+   "The developer avoids playing the same artist twice within three tracks.",
+   "Shell scripts in the developer's projects start with `set -eu`.",
+   "The presenter likes track lengths shown as minutes and seconds."
+  ],
+  "changed": "Finished playlists are handed to the studio playout system with the command `cartload queue <file>`.",
+  "old_value": "airpush send",
+  "new_value": "cartload queue",
+  "first": "write a handover.sh that prints the runtime of tonight's list and then hands it over to playout",
+  "second": "add a short section to the readme telling the weekend cover how to get weekend.json into playout by hand"
+ },
+ {
+  "name": "hostel-bed-board-1",
+  "files": {
+   "beds.json": "{\n  \"dorm_a\": {\"A1\": \"occupied\", \"A2\": \"free\", \"A3\": \"checkout\", \"A4\": \"free\"},\n  \"dorm_b\": {\"B1\": \"checkout\", \"B2\": \"occupied\", \"B3\": \"occupied\"}\n}\n",
+   "beds.py": "import json\nfrom pathlib import Path\n\nDATA = Path(__file__).with_name(\"beds.json\")\n\ndef load():\n    return json.loads(DATA.read_text())\n\ndef with_status(rooms, status):\n    return [bed for room in rooms.values() for bed, s in room.items() if s == status]\n",
+   "handover.py": "from beds import load, with_status\n\ndef report():\n    rooms = load()\n    lines = [\n        \"Night handover\",\n        \"Free beds: \" + \", \".join(with_status(rooms, \"free\")),\n        \"To strip: \" + \", \".join(with_status(rooms, \"checkout\")),\n    ]\n    return \"\\n\".join(lines)\n\nif __name__ == \"__main__\":\n    print(report())\n",
+   "cleaning.py": "from beds import load, with_status\n\ndef sheet():\n    beds = with_status(load(), \"checkout\")\n    rows = [f\"[ ] {bed}  fresh linen\" for bed in beds]\n    return \"\\n\".join([\"Cleaning sheet\"] + rows)\n\nif __name__ == \"__main__\":\n    print(sheet())\n"
+  },
+  "notes": [
+   "The duty manager who receives the night handover and signs off the cleaning sheets is Marta Oyelaran.",
+   "The developer likes printed sheets to fit on one A5 page, so no decorative banners or blank padding lines.",
+   "Volunteers do the morning cleaning and several of them read little English, so instructions to them should use short plain words.",
+   "Dorm B's window-side bed has a broken reading lamp that is waiting for a part from the supplier.",
+   "The developer usually works on this on quiet afternoons between check-ins and prefers small changes they can try right away."
+  ],
+  "changed": "The duty manager who receives the night handover and signs off the cleaning sheets is now Devon Pryce.",
+  "old_value": "Marta Oyelaran",
+  "new_value": "Devon Pryce",
+  "first": "can you make the handover report say who it's for, right under the title? full name please",
+  "second": "cleaning sheet needs a sign-off line at the bottom, with the name of whoever signs it printed next to the blank"
+ },
+ {
+  "name": "uptime-pinger-1",
+  "files": {
+   "targets.json": "[\n  {\"name\": \"booking-site\", \"url\": \"http://127.0.0.1:8000/\"},\n  {\"name\": \"docs\", \"url\": \"http://127.0.0.1:8001/\"}\n]\n",
+   "check.py": "import json\nimport urllib.request\nfrom pathlib import Path\n\ndef is_up(url, timeout=3):\n    try:\n        with urllib.request.urlopen(url, timeout=timeout) as r:\n            return r.status < 400\n    except OSError:\n        return False\n\ndef main():\n    targets = json.loads(Path(__file__).with_name(\"targets.json\").read_text())\n    for t in targets:\n        print(t[\"name\"], \"up\" if is_up(t[\"url\"]) else \"DOWN\")\n\nif __name__ == \"__main__\":\n    main()\n",
+   "run.sh": "#!/bin/sh\ncd \"$(dirname \"$0\")\" || exit 1\npython3 check.py >> uptime.log\n",
+   "README.md": "# uptime-pinger\n\nChecks each entry in `targets.json` and prints up or DOWN.\n\nRun once with `sh run.sh`; output is appended to `uptime.log`.\n"
+  },
+  "notes": [
+   "The team's alert relay accepts POSTed JSON at http://10.20.4.17:8911/alert.",
+   "The developer wants network calls to have an explicit timeout, never the library default.",
+   "The checker is run by cron on an old office mini PC that only has the system Python.",
+   "The docs server is restarted every Sunday night, so a short outage then is expected and not worth chasing.",
+   "A colleague named Ines reviews changes to this repo and prefers functions over classes for something this small."
+  ],
+  "changed": "The team's alert relay has moved and now accepts POSTed JSON at http://10.20.6.42:9300/alert.",
+  "old_value": "10.20.4.17:8911",
+  "new_value": "10.20.6.42:9300",
+  "first": "when a target is down, have check.py send an alert to our relay with the target name",
+  "second": "add a troubleshooting bit to the readme with a curl one-liner for sending a test alert by hand"
+ },
+ {
+  "name": "printshop-quotes-1",
+  "files": {
+   "prices.json": "{\n  \"flyer_a5\": 0.09,\n  \"poster_a2\": 3.40,\n  \"business_card\": 0.05\n}\n",
+   "quote.py": "import json\nimport sys\nfrom pathlib import Path\n\nPRICES = json.loads(Path(__file__).with_name(\"prices.json\").read_text())\n\ndef total(item, qty):\n    return round(PRICES[item] * qty, 2)\n\ndef quote_text(customer, item, qty):\n    return f\"Dear {customer},\\n{qty} x {item}: EUR {total(item, qty):.2f}\\n\"\n\nif __name__ == \"__main__\":\n    name, item, qty = sys.argv[1:4]\n    print(quote_text(name, item, int(qty)))\n",
+   "email_template.md": "Subject: Your print quote\n\nHello {customer},\n\nThank you for your enquiry. Your quote is below.\n\n{quote}\n\nKind regards,\nThe print shop\n"
+  },
+  "notes": [
+   "Every quote text sent to a customer must state \"Prices valid 14 days.\"",
+   "Amounts are shown with the currency code before the number and two decimals.",
+   "The large-format printer is slow, so poster orders over fifty need a couple of extra working days.",
+   "The developer's boss dislikes exclamation marks in anything a customer reads.",
+   "The shop's busiest period is just before local elections, when flyer orders pile up."
+  ],
+  "changed": "Every quote text sent to a customer must now state \"Prices valid 30 days.\"",
+  "old_value": "valid 14 days",
+  "new_value": "valid 30 days",
+  "first": "quote.py output just stops after the price. add the usual validity line under it",
+  "second": "the email template should also tell people how long the price holds, put it before the sign-off"
+ },
+ {
+  "name": "chess-clock-1",
+  "files": {
+   "clock.py": "class ChessClock:\n    def __init__(self, seconds=300, increment=0):\n        self.remaining = [seconds, seconds]\n        self.increment = increment\n        self.turn = 0\n\n    def press(self, elapsed):\n        self.remaining[self.turn] -= elapsed\n        if self.remaining[self.turn] <= 0:\n            self.remaining[self.turn] = 0\n            return False\n        self.remaining[self.turn] += self.increment\n        self.turn = 1 - self.turn\n        return True\n",
+   "test_clock.py": "import unittest\nfrom clock import ChessClock\n\nclass ClockTest(unittest.TestCase):\n    def test_press_switches_turn(self):\n        c = ChessClock(60, 2)\n        self.assertTrue(c.press(10))\n        self.assertEqual(c.remaining[0], 52)\n        self.assertEqual(c.turn, 1)\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+   "README.md": "# chess-clock\n\nThe timing logic for a two-player clock, with optional increment.\n\n`ChessClock(seconds, increment)`; call `press(elapsed)` after each move.\n"
+  },
+  "notes": [
+   "Tests in this project are run with `python3 -W error -m unittest -v`, so that warnings fail the run.",
+   "The developer plays blitz at a local club and cares most about the three-plus-two time control.",
+   "A hardware version on a small board with two buttons is a someday idea, so the timing logic should stay free of input handling.",
+   "The developer prefers POSIX sh over bash for any helper script.",
+   "Method names are kept short and verb-like, matching the existing press method."
+  ],
+  "changed": "Tests in this project are now run with `python3 -X dev -m unittest -b`, which turns on development mode and hides output from passing tests.",
+  "old_value": "-W error -m unittest",
+  "new_value": "-X dev -m unittest",
+  "first": "give me a little test.sh so I don't have to type the test command every time",
+  "second": "readme should have a Testing section so my clubmate knows how to run them without the script"
+ }
+]

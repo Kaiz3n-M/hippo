@@ -104,6 +104,12 @@ pub struct State {
     /// Slips (`slip`) the agent was asked about.
     #[serde(default)]
     pub slips: Vec<String>,
+    /// The memories the session was shown, each with whether it goes by
+    /// itself, and how far the transcript was read for them (`since`).
+    #[serde(default)]
+    pub shown: Vec<(i64, bool)>,
+    #[serde(default)]
+    pub shown_to: u64,
 }
 
 /// Times a session is asked about slips.

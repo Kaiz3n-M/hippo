@@ -1,0 +1,502 @@
+[
+ {
+  "note": "Invoice PDFs in the billing service are rendered with wkhtmltopdf 0.12.6; don't swap the renderer without asking.",
+  "changed": "Invoice PDFs in the billing service are now rendered with WeasyPrint; don't swap the renderer without asking.",
+  "reworded": "The billing service uses wkhtmltopdf 0.12.6 to produce its invoice PDFs. Ask before replacing that renderer."
+ },
+ {
+  "note": "User prefers small PRs, one logical change each, even if that means several in a day.",
+  "changed": "User now prefers one larger PR per feature, with related changes bundled, rather than several small ones.",
+  "reworded": "Keep pull requests small: a single logical change per PR is what the user wants, even when it adds up to multiple PRs in one day."
+ },
+ {
+  "note": "Staging DB for the clinic scheduler lives at db-stg-02.internal:5432.",
+  "changed": "Staging DB for the clinic scheduler lives at db-stg-05.internal:5432.",
+  "reworded": "Clinic scheduler: to reach the staging database, connect to host db-stg-02.internal on port 5432."
+ },
+ {
+  "note": "Never run the migration scripts against prod directly; Priyanka applies them by hand after review.",
+  "changed": "Never run the migration scripts against prod directly; Tobiah applies them by hand after review.",
+  "reworded": "Prod migrations are not to be run directly. Once reviewed, Priyanka applies the scripts manually."
+ },
+ {
+  "note": "Weather-station firmware: the sensor polling interval is 30 s to save battery.",
+  "changed": "Weather-station firmware: the sensor polling interval is 120 s to save battery.",
+  "reworded": "To conserve battery, the weather station firmware polls its sensors every half a minute."
+ },
+ {
+  "note": "Commit messages in this repo follow Conventional Commits.",
+  "changed": "Commit messages in this repo are plain imperative sentences; Conventional Commits prefixes were dropped.",
+  "reworded": "This repository uses the Conventional Commits format for its commit messages."
+ },
+ {
+  "note": "- tests: run `pytest -q` from the root\n- integration tests need Docker running",
+  "changed": "- tests: run `pytest -q` from the root\n- integration tests no longer need Docker; they use an in-memory fake",
+  "reworded": "Run the test suite with `pytest -q` at the repo root. Docker has to be up for the integration tests."
+ },
+ {
+  "note": "The recipe app's launch is scheduled for 14 March.",
+  "changed": "The recipe app's launch is scheduled for 11 April.",
+  "reworded": "Planned go-live for the recipe app: March 14."
+ },
+ {
+  "note": "Dana wants explanations before any code is edited; propose first, then wait for a yes.",
+  "changed": "Dana is fine with edits being made straight away, as long as they are explained afterwards.",
+  "reworded": "Before touching code, explain the proposal to Dana and hold off until she approves it."
+ },
+ {
+  "note": "Translations for the museum kiosk come from the `locales/` JSON files; edit only en.json, the rest are generated.",
+  "changed": "Translations for the museum kiosk come from the `locales/` JSON files; edit only en.json and fr.json, the rest are generated.",
+  "reworded": "Museum kiosk i18n: strings live in JSON under `locales/`. en.json is the sole file to hand-edit, since all the others are generated from tooling or source."
+ },
+ {
+  "note": "CI runs on a self-hosted runner in the Leeds office, so jobs may queue overnight if it is powered down.",
+  "changed": "CI runs on a self-hosted runner in the Porto office, so jobs may queue overnight if it is powered down.",
+  "reworded": "Because CI uses a runner we host ourselves at the Leeds office, a powered-off machine can leave jobs waiting in the queue overnight."
+ },
+ {
+  "note": "API rate limit for the geocoding vendor: 50 requests/sec. Batch jobs must throttle.",
+  "changed": "API rate limit for the geocoding vendor: 20 requests/sec. Batch jobs must throttle.",
+  "reworded": "The geocoding provider caps us at fifty requests per second, so batch jobs need throttling."
+ },
+ {
+  "note": "It's fine to add new npm dependencies in the dashboard project if they're MIT-licensed.",
+  "changed": "It's fine to add new npm dependencies in the dashboard project if they're MIT-licensed and have had a release within the past year.",
+  "reworded": "In the dashboard project, new npm packages may be added provided their license is MIT."
+ },
+ {
+  "note": "Game save files are versioned; any schema change needs a loader for the old version.",
+  "changed": "Game save files are versioned, but until 1.0 schema changes may break old saves without a loader.",
+  "reworded": "Saves in the game carry a version, so whenever the schema changes, write a loader that handles the previous format."
+ },
+ {
+  "note": "Thesis figures: matplotlib, saved as PDF at column width 3.4 in.",
+  "changed": "Thesis figures: matplotlib, saved as PDF at column width 5.9 in.",
+  "reworded": "For the thesis, make plots in matplotlib and export them to PDF, sized to a 3.4-inch column."
+ },
+ {
+  "note": "Support tickets for the library catalogue go to helpdesk@example.org.",
+  "changed": "Support tickets for the library catalogue go to catalogue-support@example.org.",
+  "reworded": "If something in the library catalogue needs support, file the ticket by emailing helpdesk@example.org."
+ },
+ {
+  "note": "Don't auto-format the legacy PHP folder; it makes blame useless.",
+  "changed": "The legacy PHP folder may now be auto-formatted, since the formatting commit is listed in .git-blame-ignore-revs.",
+  "reworded": "Leave formatting in the old PHP directory alone, because running a formatter there ruins git blame."
+ },
+ {
+  "note": "Release notes are written by the assistant from merged PR titles, then Marek edits them.",
+  "changed": "Release notes are written by Marek himself; the assistant only supplies the list of merged PR titles.",
+  "reworded": "The process for release notes: the assistant drafts them using the titles of merged PRs, and Marek then does the editing."
+ },
+ {
+  "note": "Mobile app supports iOS 15 and up.",
+  "changed": "Mobile app supports iOS 17 and up.",
+  "reworded": "Minimum iOS version for the mobile app is 15."
+ },
+ {
+  "note": "Nightly ETL for the farm co-op data starts at 02:00 UTC and takes about 40 minutes.",
+  "changed": "Nightly ETL for the farm co-op data starts at 04:30 UTC and takes about 40 minutes.",
+  "reworded": "The farm co-op's data ETL kicks off every night at 2 a.m. UTC; expect it to run for roughly 40 min."
+ },
+ {
+  "note": "Payments service: run tests with `make test-int`, which needs the local Postgres container up on port 5433.",
+  "changed": "Payments service: run tests with `make test-int`, which needs the local Postgres container up on port 6543.",
+  "reworded": "For the payments service, integration tests are run via `make test-int`; the local Postgres container has to be running on port 5433."
+ },
+ {
+  "note": "User prefers small, focused PRs over one big one, even if that means stacking them.",
+  "changed": "User now prefers one complete PR per feature over several stacked small ones.",
+  "reworded": "Keep PRs small and narrowly scoped; the user would rather have them stacked than get a single large one."
+ },
+ {
+  "note": "The mobile app's release branch is cut every other Thursday.",
+  "changed": "The mobile app's release branch is cut every other Monday.",
+  "reworded": "Every second Thursday, a release branch gets cut for the mobile app."
+ },
+ {
+  "note": "- docs site: built with MkDocs; preview locally with `mkdocs serve`",
+  "changed": "- docs site: built with Docusaurus; preview locally with `npm run start`",
+  "reworded": "- The documentation site uses MkDocs (`mkdocs serve` gives a local preview)."
+ },
+ {
+  "note": "Ask Priya Nair before touching anything in the billing schema; she owns it.",
+  "changed": "Ask Tomas Berg before touching anything in the billing schema; he owns it.",
+  "reworded": "The billing schema belongs to Priya Nair, so check with her before making any change to it."
+ },
+ {
+  "note": "Don't run database migrations yourself; write the file and let the developer apply it.",
+  "changed": "You may run database migrations yourself against the local dev database, but leave staging and prod to the developer.",
+  "reworded": "Migrations: create the migration file only. Applying it is the developer's job, not yours."
+ },
+ {
+  "note": "Staging API lives at https://staging-api.fernwood.internal/v2.",
+  "changed": "Staging API lives at https://api.stg.fernwood.internal/v2.",
+  "reworded": "The v2 staging API can be reached at https://staging-api.fernwood.internal/v2."
+ },
+ {
+  "note": "Thesis repo: the draft is due to the advisor on March 14.",
+  "changed": "Thesis repo: the draft is due to the advisor on April 4.",
+  "reworded": "In the thesis project, March 14 is the deadline for getting the draft to the advisor."
+ },
+ {
+  "note": "Commit messages follow Conventional Commits, with the ticket ID in the footer.",
+  "changed": "Commit messages follow Conventional Commits, with the ticket ID in the footer only when a ticket exists.",
+  "reworded": "Use the Conventional Commits format for commits and put the ticket ID in the message footer."
+ },
+ {
+  "note": "CI runs on CircleCI; the config is in .circleci/config.yml.",
+  "changed": "CI runs on GitHub Actions; the config is in .github/workflows/ci.yml.",
+  "reworded": "The project's continuous integration is CircleCI, configured through .circleci/config.yml."
+ },
+ {
+  "note": "Game prototype: physics tick is fixed at 60 Hz, so never tie movement to frame rate.",
+  "changed": "Game prototype: physics tick is fixed at 120 Hz, so never tie movement to frame rate.",
+  "reworded": "In the game prototype, movement must not depend on frame rate, since physics updates at a fixed 60 Hz."
+ },
+ {
+  "note": "When explaining Rust errors, the user wants the why, not just the fix.",
+  "changed": "When fixing Rust errors, the user just wants the fix; explain why only if asked.",
+  "reworded": "For Rust compiler errors, the user likes to understand the reason behind them as well as get the fix."
+ },
+ {
+  "note": "Home server backups go to the NAS in the hallway closet nightly at 02:00.",
+  "changed": "Home server backups go to the NAS in the garage nightly at 02:00.",
+  "reworded": "Each night at 2 a.m., the home server is backed up to the hallway-closet NAS."
+ },
+ {
+  "note": "Data pipeline: input CSVs from the lab are Latin-1 encoded, not UTF-8.",
+  "changed": "Data pipeline: input CSVs from the lab are now UTF-8 encoded.",
+  "reworded": "Note for the pipeline — the lab's CSV inputs use Latin-1 encoding rather than UTF-8."
+ },
+ {
+  "note": "Feature flags are managed in LaunchDarkly; new features ship dark by default.",
+  "changed": "Feature flags are managed in Unleash; new features ship dark by default.",
+  "reworded": "New features are released switched off by default, with their flags handled in LaunchDarkly."
+ },
+ {
+  "note": "Website for the bakery: client wants no stock photos, only pictures they've taken themselves.",
+  "changed": "Website for the bakery: client now allows stock photos for backgrounds, but product shots must be their own.",
+  "reworded": "Bakery site: the client insists on using only their own photography and no stock images."
+ },
+ {
+  "note": "The embedded firmware must stay under 256 KB of flash.",
+  "changed": "The embedded firmware must stay under 512 KB of flash.",
+  "reworded": "Flash usage for the embedded firmware has a ceiling: it needs to remain below 256 KB."
+ },
+ {
+  "note": "User works in Lisbon (WET), so schedule cron examples in that time zone.",
+  "changed": "User works in Toronto (Eastern Time), so schedule cron examples in that time zone.",
+  "reworded": "Cron schedules in examples should use WET, as the user is based in Lisbon."
+ },
+ {
+  "note": "Infra repo: always run `terraform plan` and paste the output before proposing an apply.",
+  "changed": "Infra repo: run `terraform plan` and paste the output before proposing an apply, except for docs- or comment-only changes.",
+  "reworded": "In the infrastructure repository, never suggest an apply until you have run `terraform plan` and shared what it printed."
+ },
+ {
+  "note": "Translation strings live in locales/en.json; the other language files are generated, so don't edit them by hand.",
+  "changed": "Translation strings live in locales/en.json; the other language files are now maintained by translators and may be hand-edited.",
+  "reworded": "Edit only locales/en.json for translation strings, which is where they're kept. The remaining locale files are auto-generated and shouldn't be changed manually."
+ },
+ {
+  "note": "The staging API for the invoicing app listens on port 8443, not the default 443.",
+  "changed": "The staging API for the invoicing app listens on port 9443, not the default 443.",
+  "reworded": "For the invoicing app, staging serves its API on 8443 rather than the usual 443."
+ },
+ {
+  "note": "User prefers small, separate commits over one squashed commit per feature.",
+  "changed": "User prefers one squashed commit per feature over small, separate commits.",
+  "reworded": "Commit style: the user likes work split into several small commits, not squashed into a single one for each feature."
+ },
+ {
+  "note": "Never run database migrations on the clinic scheduler without asking first.",
+  "changed": "Database migrations on the clinic scheduler can be run without asking, as long as they only add columns or tables; ask first for anything else.",
+  "reworded": "Clinic scheduler: always get permission before running any DB migration."
+ },
+ {
+  "note": "- recipe-site: images are resized with Sharp during the build step",
+  "changed": "- recipe-site: images are resized with Cloudinary during the build step",
+  "reworded": "In the recipe-site project, the build is where images get resized, and Sharp does it."
+ },
+ {
+  "note": "Priyanka owns the payment webhook code, so changes there need her review.",
+  "changed": "Tobias owns the payment webhook code, so changes there need his review.",
+  "reworded": "Payment webhooks belong to Priyanka; get her to review anything that touches them."
+ },
+ {
+  "note": "The firmware release freeze starts on 12 March.",
+  "changed": "The firmware release freeze starts on 26 March.",
+  "reworded": "March 12 is when the freeze on firmware releases begins."
+ },
+ {
+  "note": "Tests for the game server must be run one at a time because they share a single Redis instance.",
+  "changed": "Tests for the game server can now run in parallel, since each worker gets its own Redis instance.",
+  "reworded": "Don't parallelise the game server's tests: they all use the same Redis, so run them serially."
+ },
+ {
+  "note": "Docs site: write all user-facing text in British English.",
+  "changed": "Docs site: write all user-facing text in American English.",
+  "reworded": "For anything readers see on the documentation site, use British spelling and usage (en-GB English)."
+ },
+ {
+  "note": "Thesis repo — the bibliography lives in refs/main.bib and is exported from Zotero; don't edit it by hand.",
+  "changed": "Thesis repo — the bibliography lives in refs/main.bib, which is now maintained by hand since the user stopped using Zotero.",
+  "reworded": "In the thesis repository, refs/main.bib holds the references. It comes out of a Zotero export, so no manual edits."
+ },
+ {
+  "note": "The warehouse dashboard refreshes its stock counts every 5 minutes.",
+  "changed": "The warehouse dashboard refreshes its stock counts every 90 seconds.",
+  "reworded": "Stock figures on the warehouse dashboard update at five-minute intervals."
+ },
+ {
+  "note": "When fixing bugs in the booking widget, the user wants a failing test written before the fix.",
+  "changed": "When fixing bugs in the booking widget, the user wants a failing test written before the fix only for logic bugs; visual glitches can be fixed directly.",
+  "reworded": "Booking widget bug fixes: first write a test that fails, then make the fix (the user's preference)."
+ },
+ {
+  "note": "Home lab: the NAS is reachable at 192.168.1.40.",
+  "changed": "Home lab: the NAS is reachable at 192.168.1.62.",
+  "reworded": "The NAS in the home lab has the IP address 192.168.1.40."
+ },
+ {
+  "note": "The museum kiosk app has to work fully offline; don't add anything that calls out to the network.",
+  "changed": "The museum kiosk app may use the network for optional extras, but its core features still have to work offline.",
+  "reworded": "Kiosk app for the museum: it must run entirely without a connection, so nothing that makes network calls should be added."
+ },
+ {
+  "note": "User likes explanations before code changes, not after.",
+  "changed": "User likes code changes made first, with a short explanation afterwards.",
+  "reworded": "Explain first, then edit: the user wants the reasoning ahead of any change to the code."
+ },
+ {
+  "note": "CI for the Rust CLI is on GitHub Actions; the release job builds Linux and macOS binaries.",
+  "changed": "CI for the Rust CLI is on GitHub Actions; the release job builds Linux, macOS and Windows binaries.",
+  "reworded": "The Rust command-line tool uses GitHub Actions for CI, where releasing produces binaries for macOS and Linux."
+ },
+ {
+  "note": "Weekly sync with the design team is on Tuesdays; UI questions get batched for it.",
+  "changed": "Weekly sync with the design team is on Thursdays; UI questions get batched for it.",
+  "reworded": "Save up UI questions for the design team's weekly meeting, held each Tuesday."
+ },
+ {
+  "note": "Don't touch the vendor/ directory in the mapping project; patches go in patches/ instead.",
+  "changed": "Small fixes in the mapping project's vendor/ directory may be edited in place if marked with a comment; larger ones still go in patches/.",
+  "reworded": "Mapping project: leave vendor/ unmodified and put any patches under patches/."
+ },
+ {
+  "note": "The newsletter sender is capped at 200 emails per hour by the SMTP provider.",
+  "changed": "The newsletter sender is capped at 500 emails per hour by the SMTP provider.",
+  "reworded": "SMTP provider limit for the newsletter sender: no more than 200 messages an hour."
+ },
+ {
+  "note": "Data for the air-quality study comes in as CSV with timestamps in local time, so convert to UTC on import.",
+  "changed": "Data for the air-quality study comes in as CSV with timestamps already in UTC, so no conversion is needed on import.",
+  "reworded": "Air-quality study: the incoming CSVs stamp times in local time; turn them into UTC when loading."
+ },
+ {
+  "note": "The user is learning Elixir and wants hints first rather than finished solutions in the chat-server project.",
+  "changed": "The user wants finished solutions in the chat-server project now, because a demo deadline leaves no time for learning by hints.",
+  "reworded": "In chat-server, since the user is studying Elixir, nudge them with hints before handing over any complete answer."
+ },
+ {
+  "note": "The invoice service retries failed webhook deliveries 5 times before moving them to the dead-letter queue.",
+  "changed": "The invoice service retries failed webhook deliveries 8 times before moving them to the dead-letter queue.",
+  "reworded": "In the invoice service, a webhook delivery that keeps failing gets 5 retries, and after that it goes to the dead-letter queue."
+ },
+ {
+  "note": "User prefers I show a plan and wait for approval before editing any files in the mobile app repo.",
+  "changed": "User prefers I go ahead and edit files in the mobile app repo directly, then summarise what I changed afterwards.",
+  "reworded": "For the mobile app repository: lay out the plan first and don't touch files until the user has approved it."
+ },
+ {
+  "note": "Staging DB for the clinic scheduler: postgres at db-stg-02.internal:5433.",
+  "changed": "Staging DB for the clinic scheduler: postgres at db-stg-04.internal:5433.",
+  "reworded": "The clinic scheduler's staging Postgres database is reached on host db-stg-02.internal, port 5433."
+ },
+ {
+  "note": "- Frontend (recipe site) uses Yarn, not npm. Don't commit package-lock.json.",
+  "changed": "- Frontend (recipe site) uses pnpm, not npm. Don't commit package-lock.json.",
+  "reworded": "- For the recipe site's frontend, the package manager is Yarn rather than npm; keep package-lock.json out of commits."
+ },
+ {
+  "note": "Priya reviews all changes to the payroll export module; tag her on those PRs.",
+  "changed": "Marcus reviews all changes to the payroll export module; tag him on those PRs.",
+  "reworded": "Any pull request touching the payroll export module should have Priya tagged, since she reviews every change there."
+ },
+ {
+  "note": "The thesis draft is due to the supervisor on 14 February; chapters 3 and 4 still need figures.",
+  "changed": "The thesis draft is due to the supervisor on 28 February; chapters 3 and 4 still need figures.",
+  "reworded": "Figures are still missing from chapters 3 and 4 of the thesis, and the supervisor expects the draft on 14 February."
+ },
+ {
+  "note": "Never run the integration tests against the shared sandbox during office hours; they wipe the fixture data.",
+  "changed": "Integration tests may run against the shared sandbox during office hours as long as the --keep-fixtures flag is passed, otherwise they wipe the fixture data.",
+  "reworded": "Because integration tests erase fixture data, they must not be run on the shared sandbox while it's office hours."
+ },
+ {
+  "note": "Game project: target 60 fps on Switch; drop shadow quality before reducing draw distance.",
+  "changed": "Game project: target 60 fps on Switch; reduce draw distance before dropping shadow quality.",
+  "reworded": "On the Switch build of the game we aim for 60 fps, and if something has to give, shadow quality goes first, ahead of draw distance."
+ },
+ {
+  "note": "Commit messages in the firmware repo follow Conventional Commits, with the board name as scope.",
+  "changed": "Commit messages in the firmware repo follow Conventional Commits, with the driver name as scope.",
+  "reworded": "Firmware repo: write commits in Conventional Commits format and put the name of the board in the scope."
+ },
+ {
+  "note": "User is vegetarian and wants the meal-planner's sample data to contain no meat or fish.",
+  "changed": "User wants the meal-planner's sample data to include some meat and fish dishes so the dietary filters can be tested.",
+  "reworded": "Keep meat and fish out of the sample data for the meal planner; the user is vegetarian."
+ },
+ {
+  "note": "NOTE: the legacy reporting cron runs at 02:15 UTC, so avoid deploying between 02:00 and 03:00.",
+  "changed": "NOTE: the legacy reporting cron runs at 04:15 UTC, so avoid deploying between 04:00 and 05:00.",
+  "reworded": "NOTE: no deploys from 02:00 to 03:00 UTC, because that window holds the old reporting cron job, which fires at 02:15."
+ },
+ {
+  "note": "Answers about the Rust parser should be brief: code first, explanation only if asked.",
+  "changed": "Answers about the Rust parser should walk through the reasoning before showing code, since the user is learning ownership rules.",
+  "reworded": "When it's about the Rust parser, keep it short, lead with the code, and don't explain unless the user asks."
+ },
+ {
+  "note": "Museum kiosk app must work fully offline; no CDN fonts or remote analytics.",
+  "changed": "Museum kiosk app must work offline except for the nightly content sync; no CDN fonts or remote analytics.",
+  "reworded": "The kiosk application for the museum has to run with no network connection at all, so don't pull fonts from a CDN or send analytics to remote services."
+ },
+ {
+  "note": "Support emails from the bookshop app go to help@pagelantern.example.",
+  "changed": "Support emails from the bookshop app go to support@pagelantern.example.",
+  "reworded": "The bookshop app sends its support mail to the address help@pagelantern.example."
+ },
+ {
+  "note": "We vendor the chart library under third_party/ and patch it locally — don't upgrade it via the package manager.",
+  "changed": "The chart library is now a normal package dependency; upgrade it via the package manager and don't keep local patches.",
+  "reworded": "Don't bump the chart library through the package manager: our copy lives in third_party/ and carries local patches."
+ },
+ {
+  "note": "ML experiment logs are tracked in MLflow; name runs as <dataset>-<model>-<date>.",
+  "changed": "ML experiment logs are tracked in Weights & Biases; name runs as <dataset>-<model>-<date>.",
+  "reworded": "We log machine-learning experiments to MLflow, with each run named by dataset, model and date, joined by hyphens."
+ },
+ {
+  "note": "The farm sensor gateway is a Raspberry Pi 4 in the north barn; SSH in as user 'agri'.",
+  "changed": "The farm sensor gateway is a Raspberry Pi 4 in the equipment shed; SSH in as user 'agri'.",
+  "reworded": "To reach the farm's sensor gateway, SSH as 'agri' into the Raspberry Pi 4 located in the north barn."
+ },
+ {
+  "note": "Translations: English is the source of truth; never edit the French or German JSON by hand, they come from Crowdin.",
+  "changed": "Translations: English is the source of truth; French JSON comes from Crowdin, but German may now be edited by hand.",
+  "reworded": "The French and German JSON files are generated from Crowdin and shouldn't be hand-edited; the English text is authoritative."
+ },
+ {
+  "note": "Accessibility: the council site must meet WCAG 2.1 AA; check colour contrast on any new component.",
+  "changed": "Accessibility: the council site must meet WCAG 2.2 AA; check colour contrast on any new component.",
+  "reworded": "For the council website, WCAG 2.1 level AA compliance is required, so verify contrast whenever you add a component."
+ },
+ {
+  "note": "User likes squash merges on the podcast tooling repo and deletes the branch right after.",
+  "changed": "User likes rebase merges on the podcast tooling repo and deletes the branch right after.",
+  "reworded": "On the repo for the podcast tools, the user's habit is to squash when merging and then remove the branch immediately."
+ },
+ {
+  "note": "The staging database for the invoicing app runs on port 5433, not the default 5432.",
+  "changed": "The staging database for the invoicing app now runs on port 6432, behind the connection pooler.",
+  "reworded": "For the invoicing app, the staging DB listens on 5433 rather than the usual 5432."
+ },
+ {
+  "note": "User prefers small, separate commits, one per logical change.",
+  "changed": "User now wants each feature squashed into a single commit before review.",
+  "reworded": "Keep commits small and split up: each logical change gets its own commit (user's preference)."
+ },
+ {
+  "note": "Release of the Android client is frozen until 14 January.",
+  "changed": "Release of the Android client is frozen until 28 January.",
+  "reworded": "No releases of the Android client before the freeze lifts on January 14."
+ },
+ {
+  "note": "Never run the migration scripts against production without asking Priya first.",
+  "changed": "Migration scripts may be run against production without asking Priya, as long as a fresh backup has been taken first.",
+  "reworded": "Ask Priya before running any migration script on prod; do not do it without checking with her."
+ },
+ {
+  "note": "- docs site: built with MkDocs, deployed by the `publish` workflow on merge to main",
+  "changed": "- docs site: built with Docusaurus, deployed by the `publish` workflow on merge to main",
+  "reworded": "Merging to main triggers the `publish` workflow, which deploys the MkDocs-built documentation site."
+ },
+ {
+  "note": "Thesis chapters use British spelling; the supervisor is Dr. Okonkwo.",
+  "changed": "Thesis chapters use British spelling; the supervisor is now Dr. Lindqvist.",
+  "reworded": "Supervisor for the thesis is Dr. Okonkwo, and its chapters are written with British spelling."
+ },
+ {
+  "note": "Home Assistant box is at 192.168.1.40; SSH in as user `ha`.",
+  "changed": "Home Assistant box is at 192.168.1.72; SSH in as user `ha`.",
+  "reworded": "To reach the Home Assistant machine, SSH to `ha@192.168.1.40`."
+ },
+ {
+  "note": "When tests fail in the payment module, show the user the failure and wait; don't attempt a fix unprompted.",
+  "changed": "When tests fail in the payment module, go ahead and fix them, then tell the user what was changed.",
+  "reworded": "Payment module test failures: report them to the user and hold off. No fixing unless asked."
+ },
+ {
+  "note": "Recipe app: all quantities are stored in metric and converted only at display time.",
+  "changed": "Recipe app: quantities are now stored in whatever unit the author typed, and converted only at display time.",
+  "reworded": "In the recipe app, storage is always metric; unit conversion happens only when a quantity is shown."
+ },
+ {
+  "note": "The team tracks bugs in Linear under the project key OPS.",
+  "changed": "The team tracks bugs in GitHub Issues with the label `ops`.",
+  "reworded": "Bug tracking = Linear, project key OPS."
+ },
+ {
+  "note": "Game jam entry targets Godot 4.3; don't use C#, GDScript only.",
+  "changed": "Game jam entry targets Godot 4.3; C# is allowed for the pathfinding code, everything else stays GDScript.",
+  "reworded": "For the game jam project (Godot 4.3), write GDScript exclusively, no C#."
+ },
+ {
+  "note": "Nightly ETL job kicks off at 02:00 UTC and takes about 40 minutes.",
+  "changed": "Nightly ETL job kicks off at 02:00 UTC and takes about 95 minutes since the events table was added.",
+  "reworded": "The ETL runs every night starting 2am UTC; expect it to last roughly 40 min."
+ },
+ {
+  "note": "User is colour-blind, so charts in the dashboard must not rely on red versus green to carry meaning.",
+  "changed": "Charts in the dashboard may use red and green, provided each series also has its own marker shape.",
+  "reworded": "Dashboard charts: never make red-vs-green the thing that conveys information, because the user is colour-blind."
+ },
+ {
+  "note": "Wedding site RSVP form closes on 3 May and sends replies to the couple's shared spreadsheet.",
+  "changed": "Wedding site RSVP form closes on 17 May and sends replies to the couple's shared spreadsheet.",
+  "reworded": "RSVPs on the wedding website go into the couple's shared spreadsheet; the form shuts May 3."
+ },
+ {
+  "note": "CI uses pnpm; do not commit a package-lock.json.",
+  "changed": "CI uses Bun; do not commit a package-lock.json.",
+  "reworded": "Package manager in CI is pnpm, so keep package-lock.json out of commits."
+ },
+ {
+  "note": "Sensor firmware: Marek reviews anything touching the bootloader.",
+  "changed": "Sensor firmware: Aiko reviews anything touching the bootloader.",
+  "reworded": "Any bootloader change in the sensor firmware goes to Marek for review."
+ },
+ {
+  "note": "Answer the user in German in this repo, but keep code comments in English.",
+  "changed": "Answer the user in German in this repo, and write new code comments in German too.",
+  "reworded": "In this repository: replies to the user in German, comments in the code in English."
+ },
+ {
+  "note": "The library's public API must stay backward compatible; deprecate first, remove in the next major.",
+  "changed": "The library is preparing 3.0, so breaking changes to the public API are fine without a deprecation step.",
+  "reworded": "Don't break the public API of the library. Anything to be dropped gets deprecated and is only removed at the following major version."
+ },
+ {
+  "note": "Photo archive lives on the NAS under /volume1/photos, organised by year then event.",
+  "changed": "Photo archive lives on the NAS under /volume2/archive/photos, organised by year then event.",
+  "reworded": "Photos are archived on the NAS at /volume1/photos (folders: year, and within each year, event)."
+ },
+ {
+  "note": "Load tests are only to be run against the sandbox environment, and only outside office hours.",
+  "changed": "Load tests are only to be run against the sandbox environment, at any time of day.",
+  "reworded": "Run load tests in sandbox only, never during office hours."
+ }
+]

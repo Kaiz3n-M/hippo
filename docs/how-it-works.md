@@ -623,6 +623,33 @@ did it rightly, 5 without the note, and 6 when CLAUDE.md told the agent to
 look at git first. Of 550 ordinary first messages 2 got a note
 ([eval/goon](../eval/goon/README.md)).
 
+## When a memory changes under a running session
+
+A session was told "staging Postgres is on 5432"; then another session, the
+viewer, the command line or a teammate's pull replaces or forgets that memory.
+At the next message the prompt hook says so, once, in about 70 tokens:
+
+```
+#12 "…Postgres is on 5432" is now #31 "Staging Postgres is on 5433"
+#9 was forgotten
+```
+
+The session's file in `~/.hippo/sessions/` keeps the numbers (not the text) of
+the memories it was shown, by the hooks or in the replies of hippo's tools,
+which are read from the new part of Claude Code's transcript. Nothing is said
+about the session's own changes, a memory it has seen the new version of, one
+shown before a compaction, playbooks, or other projects. Secrets are masked,
+and a memory that reads as an instruction is left out. A new version that says
+the same in other words is meant to pass in silence: fixed rules compare names,
+numbers and the frame of the sentence. In a blind test they noted 91 of 100
+changes and 3 of 100 rewordings. Other agents' transcripts are not read, so
+they get no such line.
+
+In 32 Claude Code sessions with a memory replaced half way, the agent then used
+the new value in 27, against 9 without the line and 16 when CLAUDE.md told it
+to look memories up again. How often memories change under a running session is
+not known ([eval/changed](../eval/changed/README.md)).
+
 ## Project facts from manifests
 
 "Which test runner do we use?" is often asked before anyone saved the

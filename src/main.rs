@@ -33,6 +33,7 @@ mod secrets;
 mod sentence;
 mod session;
 mod setup;
+mod since;
 mod slip;
 mod snapshot;
 mod stack;
@@ -761,6 +762,11 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
                 out.push_str(if out.is_empty() { "" } else { "\n" });
                 out.push_str(session::AFTER_COMPACT);
             }
+            if let Some(id) = input.session_id.as_ref().filter(|_| recall) {
+                let mut st = session::load(&home(), id, now);
+                since::started(&mut st, input.source.as_deref(), input.transcript_path.as_deref(), &out);
+                session::save(&home(), id, &st);
+            }
             out
         }
         HookEvent::PreTool | HookEvent::PreCompact => String::new(),
@@ -813,6 +819,10 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
                 let file = input.transcript_path.as_deref();
                 if recall {
                     out.push_str(&goon::note(&home(), id, &st, file, (&ns, &in_tree), &input.prompt, now));
+                    match since::note(&engine, &ns, &mut st, file, &input.prompt, &out) {
+                        Ok(n) => out.push_str(&n),
+                        Err(x) => eprintln!("hippo hook: {x:#}"),
+                    }
                 }
                 session::on_prompt(&mut st, &input.prompt, now);
                 st.transcript.clone_from(&input.transcript_path);
