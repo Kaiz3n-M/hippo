@@ -541,8 +541,48 @@ fn sharing_everything_holds_for_the_repository_it_was_said_in() {
     let moved = dir.join("moved/shop");
     std::fs::create_dir_all(dir.join("moved")).unwrap();
     std::fs::rename(&acme, &moved).unwrap();
+    assert!(shares_all(&e, NS, &moved).unwrap());
     e.remember(NS, "Acme ships on Mondays", None, &[], None).unwrap();
     maybe_sync(&mut e, NS, &moved).unwrap();
     assert!(std::fs::read_to_string(file_in(&moved)).unwrap().contains("Mondays"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn sharing_everything_from_an_older_version_is_paused_until_said_again() {
+    let dir = scratch("paused");
+    let (acme, globex) = (dir.join("acme/shop"), dir.join("globex/shop"));
+    for r in [&acme, &globex] {
+        std::fs::create_dir_all(r.join(".git")).unwrap();
+        std::fs::create_dir_all(r.join(DIR)).unwrap();
+        std::fs::write(file_in(r), "").unwrap();
+    }
+    let mut e = Engine::open(&dir.join("a.db"), None).unwrap();
+    ensure_schema(&e).unwrap();
+    // Said in acme, but 0.15.0 was last used in globex.
+    e.conn()
+        .execute(
+            "INSERT INTO team_repos (namespace, root, share_all) VALUES (?1, ?2, 1)",
+            params![NS, globex.to_string_lossy()],
+        )
+        .unwrap();
+    e.remember(NS, "The Acme merger is called Bluebird", None, &[], None).unwrap();
+    let names = [NS.to_string()];
+    for r in [&globex, &acme] {
+        maybe_sync(&mut e, NS, r).unwrap();
+        sync(&mut e, NS, r).unwrap();
+        assert_eq!(std::fs::read_to_string(file_in(r)).unwrap(), "");
+        assert!(take_paused(&e, &names, r).unwrap().unwrap().contains("is paused"));
+        assert_eq!(take_paused(&e, &names, r).unwrap(), None);
+        assert!(paused(&e, &names, r).unwrap().is_some(), "status goes on saying it");
+    }
+    // An older hippo on this store does not go on with it either.
+    let old: i64 = e.conn().query_row("SELECT max(share_all) FROM team_repos", [], |r| r.get(0)).unwrap();
+    assert_eq!(old, 0);
+    init(&mut e, NS, &acme, true).unwrap();
+    assert!(std::fs::read_to_string(file_in(&acme)).unwrap().contains("Bluebird"));
+    assert_eq!(paused(&e, &names, &acme).unwrap(), None);
+    maybe_sync(&mut e, NS, &globex).unwrap();
+    assert_eq!(std::fs::read_to_string(file_in(&globex)).unwrap(), "");
     let _ = std::fs::remove_dir_all(&dir);
 }

@@ -687,7 +687,11 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
                 let _ = stack::refresh(&mut engine, &ns, &root, false);
             }
             let mut out = hook::session_start(&mut engine, &ns)?;
-            if let Some(n) = project::take_news(engine.conn(), &project).unwrap_or_default() {
+            let paused = root
+                .as_ref()
+                .map(|r| team::take_paused(&engine, &engine.own_names(&ns), r).unwrap_or_default());
+            let news = project::take_news(engine.conn(), &project).unwrap_or_default();
+            for n in [paused.flatten(), news].into_iter().flatten() {
                 out.push_str(if out.is_empty() { "" } else { "\n" });
                 out.push_str(&hook::news(&n));
             }
@@ -1564,6 +1568,9 @@ fn run_team(engine: &mut Engine, ns: &str, root: &std::path::Path, cmd: TeamCmd)
                 if all { "every project memory" } else { "only marked ones" },
                 r.summary()
             );
+            if let Some(why) = team::paused(engine, &engine.own_names(ns), root)? {
+                println!("{why}");
+            }
             for m in &mems {
                 println!("  {}", mcp::line(m));
             }

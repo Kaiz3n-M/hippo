@@ -966,8 +966,13 @@ impl Hippo {
             Some(p) => project::take_news(e.conn(), p).unwrap_or_default(),
             None => None,
         };
-        let news = news.map(|n| format!("(tell the user once: hippo: {n})"));
-        ok([aside, Some(r), news].into_iter().flatten().collect::<Vec<_>>().join("\n"))
+        let paused = self
+            .repo
+            .as_deref()
+            .map(|r| crate::team::take_paused(&e, &e.own_names(&self.namespace), r).unwrap_or_default());
+        let [paused, news] =
+            [paused.flatten(), news].map(|n| n.map(|n| format!("(tell the user once: hippo: {n})")));
+        ok([aside, Some(r), paused, news].into_iter().flatten().collect::<Vec<_>>().join("\n"))
     }
 
     fn forget_now(&self, a: ForgetArgs) -> Result<CallToolResult, McpError> {

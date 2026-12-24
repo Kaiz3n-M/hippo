@@ -7,8 +7,12 @@ the first point.
 
 - **Private memories could reach another repository's team file.** After `hippo
   team init --all` in one repository, a second one in a folder of the same name
-  got the first one's memories in its `.hippo` team file. If you have two such
-  repositories, look at that file in the second before you push it.
+  could get memories of the first in its `.hippo` team file (those the hooks
+  saved from your messages, just before you opened it). If you have two such
+  repositories, look at that file in the second before you push it. Sharing
+  everything is paused after this update, because an older store does not say
+  for certain which repository it was meant for: run `hippo team init --all`
+  again where you want it. Memories already shared stay shared.
 - **Two repositories in folders of the same name no longer share a memory, and
   a git worktree has its repository's memory** instead of an empty one. Nothing
   stored is moved. Where an old store mixed two projects, hippo says so once,

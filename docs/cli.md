@@ -114,6 +114,8 @@ git add .hippo/memories.jsonl .hippo/.gitattributes && git commit -m "Share proj
 Share button in `hippo ui`, or `remember(…, shared: true)` from an agent. With
 `init --all`, every memory of the project is, including later ones; `init
 --all` lists what it would write and writes nothing until you add `--yes`.
+It holds for the repository you run it in, its worktrees, and its folder after
+a move, not for another repository of the same name.
 Replacing a shared memory (a new value under its key, `replaces`, an edit in
 `hippo ui`) shares the new version, and forgetting one removes it for
 everyone. Never written: personal (`global`) memories, memories of other

@@ -69,6 +69,13 @@ CREATE TABLE IF NOT EXISTS team_memories (
     PRIMARY KEY (namespace, sid)
 );
 CREATE INDEX IF NOT EXISTS team_memories_mem ON team_memories(memory_id);
+CREATE TABLE IF NOT EXISTS team_all (
+    namespace TEXT PRIMARY KEY,
+    git       TEXT    NOT NULL,
+    birth     TEXT    NOT NULL,
+    paused    INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS team_told (git TEXT PRIMARY KEY);
 ";
 
 /// Marked for sharing, not written yet.
@@ -561,7 +568,6 @@ fn live_end(engine: &Engine, mut id: i64) -> Result<Option<(String, Memory)>> {
 /// Settings of a sharing repository.
 pub struct Repo {
     pub root: PathBuf,
-    pub share_all: bool,
 }
 
 /// The repository registered for `ns`, if it shares.
@@ -571,18 +577,18 @@ pub fn repo(engine: &Engine, ns: &str) -> Result<Option<Repo>> {
     }
     Ok(engine
         .conn()
-        .query_row("SELECT root, share_all FROM team_repos WHERE namespace = ?1", [ns], |r| {
-            Ok(Repo { root: PathBuf::from(r.get::<_, String>(0)?), share_all: r.get(1)? })
+        .query_row("SELECT root FROM team_repos WHERE namespace = ?1", [ns], |r| {
+            Ok(Repo { root: PathBuf::from(r.get::<_, String>(0)?) })
         })
         .optional()?)
 }
 
-fn register(engine: &Engine, ns: &str, root: &Path, share_all: Option<bool>) -> Result<()> {
+fn register(engine: &Engine, ns: &str, root: &Path) -> Result<()> {
     ensure_schema(engine)?;
     engine.conn().execute(
-        "INSERT INTO team_repos (namespace, root, share_all) VALUES (?1, ?2, ?3)
-         ON CONFLICT (namespace) DO UPDATE SET root = ?2, share_all = coalesce(?4, share_all)",
-        params![ns, root.to_string_lossy(), share_all.unwrap_or(false), share_all],
+        "INSERT INTO team_repos (namespace, root) VALUES (?1, ?2)
+         ON CONFLICT (namespace) DO UPDATE SET root = ?2",
+        params![ns, root.to_string_lossy()],
     )?;
     Ok(())
 }
@@ -596,26 +602,92 @@ fn same_repo(a: &Path, b: &Path) -> bool {
         || git(a).is_some_and(|a| git(b) == Some(a))
 }
 
-/// Whether the repository at `root` shares every memory of `ns`.
+/// What `init --all` was said about: the repository's git directory, and what
+/// is left of that when the folder is moved (see `project::Place`).
+fn said_of(root: &Path) -> (String, String) {
+    match crate::project::locate(root) {
+        Some(p) => (p.git.to_string_lossy().into_owned(), p.birth),
+        None => {
+            let p = dunce::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+            (p.to_string_lossy().into_owned(), String::new())
+        }
+    }
+}
+
+/// Whether the repository at `root` shares every memory of `ns`: only the one
+/// the user said it in (`init --all`), by whatever folder it is reached now.
+/// Another of the same name must not get what was saved in the first.
 pub fn shares_all(engine: &Engine, ns: &str, root: &Path) -> Result<bool> {
-    Ok(repo(engine, ns)?.is_some_and(|r| r.share_all && same_repo(&r.root, root)))
+    if !has_schema(engine)? {
+        return Ok(false);
+    }
+    ensure_schema(engine)?;
+    let (git, birth) = said_of(root);
+    Ok(engine
+        .conn()
+        .prepare_cached(
+            "SELECT 1 FROM team_all WHERE namespace = ?1 AND paused = 0
+               AND (git = ?2 OR birth = ?3 AND birth != '')",
+        )?
+        .exists(params![ns, git, birth])?)
+}
+
+/// Up to 0.15.0, `share_all` went to whichever repository of the name was
+/// opened last, so it no longer says where the user wanted it: it is paused
+/// until said again. Cleared, it also ends for an older hippo on this store.
+fn pause_old(engine: &Engine) -> Result<()> {
+    if !engine.conn().prepare_cached("SELECT 1 FROM team_repos WHERE share_all != 0")?.exists([])? {
+        return Ok(());
+    }
+    engine.conn().execute_batch(
+        "SAVEPOINT pause_old;
+         INSERT OR IGNORE INTO team_all (namespace, git, birth, paused)
+             SELECT namespace, '', '', 1 FROM team_repos WHERE share_all != 0;
+         UPDATE team_repos SET share_all = 0 WHERE share_all != 0;
+         RELEASE pause_old;",
+    )?;
+    Ok(())
+}
+
+/// What to say in the repository at `root` when sharing everything was paused
+/// under one of its `names`; None when there is nothing to say.
+pub fn paused(engine: &Engine, names: &[String], root: &Path) -> Result<Option<String>> {
+    if !has_schema(engine)? || !file_in(root).exists() {
+        return Ok(None);
+    }
+    ensure_schema(engine)?;
+    pause_old(engine)?;
+    let mut s = engine.conn().prepare_cached("SELECT 1 FROM team_all WHERE namespace = ?1 AND paused = 1")?;
+    for n in names {
+        if s.exists([n])? && !shares_all(engine, &names[0], root)? {
+            return Ok(Some(format!(
+                "sharing every project memory with the team is paused for {n:?}: hippo up to 0.15.0 could go on \
+                 with it in another repository of the same folder name. Look through {DIR}/{FILE} for memories of \
+                 another project before pushing it. To share everything from this repository again: hippo team \
+                 init --all"
+            )));
+        }
+    }
+    Ok(None)
+}
+
+/// `paused`, once in each repository.
+pub fn take_paused(engine: &Engine, names: &[String], root: &Path) -> Result<Option<String>> {
+    let Some(said) = paused(engine, names, root)? else { return Ok(None) };
+    let new =
+        engine.conn().execute("INSERT OR IGNORE INTO team_told (git) VALUES (?1)", [said_of(root).0])?;
+    Ok((new > 0).then_some(said))
 }
 
 /// Note that `ns` is used from the repository at `root`; whether that one
-/// shares every memory. The user said so (`init --all`) about one repository:
-/// another of the same name, which has the same namespace, must not get what
-/// was saved in the first, so there only marked memories are shared. One that
-/// was moved is found by its old folder being gone.
+/// shares every memory.
 fn enter(engine: &Engine, ns: &str, root: &Path) -> Result<bool> {
     ensure_schema(engine)?;
-    match repo(engine, ns)? {
-        Some(r) if same_repo(&r.root, root) => Ok(r.share_all),
-        Some(r) if r.share_all && r.root.join(".git").exists() => Ok(false),
-        known => {
-            register(engine, ns, root, None)?;
-            Ok(known.is_some_and(|r| r.share_all))
-        }
+    pause_old(engine)?;
+    if !repo(engine, ns)?.is_some_and(|r| same_repo(&r.root, root)) {
+        register(engine, ns, root)?;
     }
+    shares_all(engine, ns, root)
 }
 
 /// A cheap fingerprint of the file and of this store's side of it: when it
@@ -934,7 +1006,18 @@ pub fn init(engine: &mut Engine, ns: &str, root: &Path, share_all: bool) -> Resu
     if !attrs.exists() {
         std::fs::write(&attrs, ATTRIBUTES)?;
     }
-    register(engine, ns, root, Some(share_all))?;
+    ensure_schema(engine)?;
+    pause_old(engine)?;
+    if share_all {
+        let (git, birth) = said_of(root);
+        engine.conn().execute(
+            "INSERT OR REPLACE INTO team_all (namespace, git, birth, paused) VALUES (?1, ?2, ?3, 0)",
+            params![ns, git, birth],
+        )?;
+    } else {
+        engine.conn().execute("DELETE FROM team_all WHERE namespace = ?1", [ns])?;
+    }
+    register(engine, ns, root)?;
     sync(engine, ns, root)
 }
 
