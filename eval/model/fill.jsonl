@@ -1,0 +1,1000 @@
+{"text": "Priya's team chose Postgres over DynamoDB for the orders service because the reporting queries need joins; revisit only if write volume passes 5k per second."}
+{"text": "Mateo asked the API gateway to cap free-tier clients at 60 requests per minute; anything above returns 429 with a Retry-After header of 30 seconds."}
+{"text": "Lindqvist Bakery's online ordering site goes read-only from 10pm Saturday until 6am Sunday for the payment provider migration. Tell customers by Thursday."}
+{"text": "Incident 2026-03-14: the login service returned 500s for 22 minutes after a bad certificate rotation. Dana added an expiry alert set to fire 30 days early."}
+{"text": "Rates for the shared hosting plan: $9 per month, 20 GB storage, 200 GB transfer. Overage billed at $0.12 per GB. Annual prepay gets two months free."}
+{"text": "Ruth from the chess club wants the event signup form to accept teammates' names separately, not one comma-separated field. Check with Hamid before changing the schema."}
+{"text": "Farm co-op sensor dashboard: the moisture readings API updates every 15 minutes, not in real time. Ferdinand says farmers should not expect minute-level accuracy."}
+{"text": "Webhook retries for the invoicing service: three attempts, with waits of 1, 5, and 25 minutes. After that the event goes to the dead-letter queue for manual review."}
+{"text": "Office wifi isn't a web service, but the internal wiki's search index rebuilds nightly at 2am. If search looks stale, wait until morning before reporting it."}
+{"text": "Choi Architects' client portal needs single sign-on through their Microsoft tenant. Kenji confirmed the redirect URI list is frozen until the January review."}
+{"text": "Decision: the mobile app will cache product images for 7 days. Ayesha noted that this breaks the flash sale banners, so those use a separate no-cache path."}
+{"text": "The weather widget on the marina site calls a third-party API with a quota of 1,000 calls per day. Tomas wants a fallback message shown when the quota runs out."}
+{"text": "Pricing change for the booking API: partner sandbox access moves from free to $50 per month starting February. Existing partners keep free access through June."}
+{"text": "Rosa set the CORS policy on the donations endpoint to allow only the three approved charity domains. Any new domain needs a ticket and a security review."}
+{"text": "The recipe-sharing site stores session tokens for 14 days. Leon wants this shortened to 3 days after the privacy audit, but has not set a date yet."}
+{"text": "Incident 2026-07-02: the search endpoint timed out during the summer sale because one unindexed filter scanned the whole catalog. Fixed by adding a composite index."}
+{"text": "Yusuf's photo-hosting service limits uploads to 25 MB per file. Larger files are rejected before upload starts, using a check in the browser, not on the server."}
+{"text": "The volunteer scheduling tool sends reminder emails 48 hours before a shift. Marisol asked that the reminders be disabled for anyone who has opted out of text alerts."}
+{"text": "Team rule for the deploy pipeline: no Friday production releases unless Dominic approves the change in writing. Rollback must be tested in staging first."}
+{"text": "The city library's catalog API paginates results at 50 items per page. Hannah says apps should follow the next-page link, not guess page numbers."}
+{"text": "Rate limit for the public transit feed: 10 requests per second per API key. Keys that exceed this for an hour are suspended until the owner contacts support."}
+{"text": "Ines decided the newsletter signup form will not store IP addresses at all. The analytics team asked for them, but the answer is no for privacy reasons."}
+{"text": "Sprint notes: the GraphQL schema for the inventory service is versioned by additive changes only. Breaking changes need a new endpoint and a six-month deprecation window."}
+{"text": "Bike shop's repair booking site takes deposits through a payment link valid for 72 hours. After that, the customer must request a fresh link from the front desk."}
+{"text": "Kwame's team moved the status page to a separate hosting provider so it stays up during outages. The DNS TTL for the status subdomain is set to 300 seconds."}
+{"text": "The farmers' market app lets vendors edit prices until 8am on market day. After that, changes require a call to the market manager, Gloria, who approves them by phone."}
+{"text": "Logging decision for the payments API: card numbers are never logged, not even masked. Only the last four digits and the transaction ID may appear in logs."}
+{"text": "The tutoring platform's video sessions cap at 90 minutes. Sunil asked for a warning banner at 80 minutes, which is in the backlog for the next release."}
+{"text": "Dispute with the shipping API vendor: they bill per label printed, including failed prints. Olu is negotiating a credit for the 412 failed labels from October."}
+{"text": "Health clinic appointment API: patients may cancel online up to 4 hours before a slot. Later cancellations must be made by phone, and the system logs them as no-shows."}
+{"text": "The Ortega family's home media server exposes a web interface only on the local network. Remote access goes through a VPN, and nobody should open the port directly."}
+{"text": "Nadia's team decided the open-source client library will drop support for the legacy XML responses in version 4.0. Migration guide due before the spring release."}
+{"text": "Coffee roaster's subscription service pauses billing automatically when a customer skips two deliveries in a row. Customers receive an email on the second skip."}
+{"text": "Event ticketing API: seats are held for 10 minutes during checkout. Bronwen noticed that held seats were not released when the payment gateway timed out, and a fix is scheduled."}
+{"text": "Community garden plot reservation site sends one reminder email, seven days before the start of the season. Abdi wants a second reminder added, but the budget for email credits is limited."}
+{"text": "The translation service charges $0.02 per word for standard jobs and $0.04 per word for urgent jobs. Urgent means delivery within 24 hours of the request."}
+{"text": "Ship date for the new analytics dashboard is moved from March to May because the vendor's streaming API is still in beta. Leticia will confirm the new date with stakeholders."}
+{"text": "The electronics retailer's returns portal allows returns for 30 days after delivery. Exceptions for defective items require a photo upload, and Arjun reviews each one within two business days."}
+{"text": "Bakery Lane: Sourdough sells out by 10 a.m. on weekdays. Stop baking the rye loaf until Maple Street supplier confirms flour delivery. Call Ruth before Thursday."}
+{"text": "Hadley's Hardware closes at 6 p.m. Saturdays but 4 p.m. on Christmas Eve. Keys are in the lockbox behind the paint counter. Do not give the code to anyone else."}
+{"text": "Ines runs the flower stall at Harbor Market. Roses cost $6 a bunch, $10 for two. Cash only before 9 a.m. Card reader is on the left shelf and needs charging nightly."}
+{"text": "Tomasz's repair shop accepts bicycle tune-ups through Friday only. Brake pads are backordered until March. Customers should expect a two-week wait on wheel rebuilds."}
+{"text": "Pearl & Moss Boutique: Return window is 14 days with tags attached. No exchanges on sale items. Gift receipts give store credit only. Manager approval needed above $200."}
+{"text": "Oakridge Pet Supply reorders dry cat food every second Monday. Raw chicken treats are discontinued. Ask Dev about switching to the grain-free line before the spring catalog goes out."}
+{"text": "Corner Grocer's walk-in cooler was set to 38 degrees on Tuesday. Maintenance came Wednesday and recalibrated it. Log temperatures twice daily until the next inspection."}
+{"text": "Rosa Vega, owner of Vega Tailoring, takes hem alterations for $18 and suit fittings for $75. Rush jobs cost an extra $25. Pickup times are posted on the glass door."}
+{"text": "The bookshop's used-book buy-in happens Saturdays from 10 to noon. Offer 30% of cover price for paperbacks in good condition. Hardcovers only if less than five years old."}
+{"text": "Lantern Candle Co. ran out of bayberry wax on Friday. Substitute soy blend in the holiday tins only after telling wholesale clients. Do not list the scent online until restocked."}
+{"text": "Sam from Crescent Print Shop approved the new banner template. Proof must be emailed to the client before the run. Minimum order is 25 copies, and rush jobs need a deposit."}
+{"text": "Frankie's Deli removed the rotisserie chicken from the menu. Pastrami stays. Prep the coleslaw fresh each morning, since last week's batch was flagged by the health inspector."}
+{"text": "The yarn shop's knitting circle meets Wednesdays at 6 p.m. Members get 10% off skeins. Bring your own needles. Please leave the back room unlocked for the sample box."}
+{"text": "Northside Florist's delivery van has a 150-mile limit per day on the current route. Dana needs to confirm wedding deliveries with the venue before Friday afternoon."}
+{"text": "Mariana at Sunny Side Café says the espresso grinder needs new burrs. Until they arrive, use the house blend for lattes only. Single-origin stays off the menu this week."}
+{"text": "Brightline Optical has one pair of demo frames in size 52 left. Insurance claims are processed on Tuesdays. Eye exam referrals go to Dr. Okafor across the street."}
+{"text": "Greenway Nursery's seed packets are priced at $3.50 each. Tomatoes are on a 20% markdown until the end of the month. Keep the greenhouse heater at 55 degrees overnight."}
+{"text": "The stationery shop is trialing a loyalty card: buy nine notebooks, get the tenth free. Ask Priya to print the cards before the weekend. Pens are restocked on the second shelf."}
+{"text": "Gus at Lakeview Auto Parts says the alternator for the 2014 Civic is out of stock. Alternate supplier quoted a six-day lead time. Warn the customer before placing the order."}
+{"text": "Juniper Home Goods: The ceramic vase collection is final-sale. Gift wrapping is free on orders over $50. Candles must be kept away from the front window to avoid heat damage."}
+{"text": "The fishmonger on Dock Road opens at 7 a.m. Halibut arrives Tuesdays and Fridays. Cash discount of 2% applies to orders paid at pickup. Keep ice bins topped up."}
+{"text": "Marlowe Shoe Repair: Heel replacements take three days. Leather conditioner is $12 a tin. Do not accept suede jobs unless the customer signs the damage waiver first."}
+{"text": "Petra's Jewelry Workshop requires a 50% deposit on custom orders. Engraving is limited to 20 characters. Lead time is four to six weeks during the holiday season."}
+{"text": "Cedar Creek Butchery pulls the lamb shoulder on Thursdays. Ask Hector whether the local farm can supply grass-fed beef before Sunday. Keep the bandsaw blade sharpened."}
+{"text": "Tilly's Toy Store runs a holiday layaway plan. Customers pay 25% upfront and have 60 days to finish. Wooden trains are in the back room; move them out before the 3 p.m. rush."}
+{"text": "Keystone Locksmith charges $45 for a standard lockout, after-hours $80. Jamal must be on call this weekend. Keep spare blanks in the top drawer of the cabinet."}
+{"text": "Willow Bend Antiques: Appraisals are free for items under $500. Written certificates cost $25. Shipping is quoted separately and handled by Eli from the back office."}
+{"text": "The paper goods shop prints wedding invitations on 110lb cardstock only. Envelopes are liners in ivory or blush. Confirm ink color with the client before the proof goes out."}
+{"text": "Fernwood Bakery's croissant dough is made Monday, Wednesday, and Friday. Tuesday only has almond croissants. Dana asked that the pastry case be restocked by 8:30 a.m. every day."}
+{"text": "Hollis Coffee Roasters: Beans are roasted to order on Thursdays. Subscribers receive a 12-ounce bag every other week. Skip the Ethiopian lot until the new harvest arrives in February."}
+{"text": "Oscar at Bramble Plant Shop says the fiddle-leaf figs are scheduled for repotting. Keep them out of direct sun for ten days. Pot sizes start at four inches."}
+{"text": "The toy repair counter at Riverside Hobbies is closed on Mondays. Parts for model trains are sold in the glass case. Deposit half the repair cost when the item is dropped off."}
+{"text": "Vintage Vinyl Exchange: Trade-in credit is 40% of resale value. Records must be cleaned before appraisal. Jenna reviews all jazz collections personally."}
+{"text": "Stitch & Stone Tile Showroom: Samples are free, but full boxes require a credit card hold. Grout color charts are behind the counter. Delivery is booked through Ramon on Saturdays."}
+{"text": "Lumen Lighting Shop: Chandeliers over 40 pounds require a second installer. Bulbs are sold by the case only. Warranty claims go to the regional office in Dayton."}
+{"text": "Coach Dana Whitfield asked that Tuesday practice start at 6:15 a.m. instead of 6:30 for the under-12 swim squad, since the pool lane booking changed."}
+{"text": "Bramley Rovers FC sold 214 season tickets this year, down from 260, which the board attributes to the new parking fee at the north gate."}
+{"text": "Ferncliff Tennis Club: court 4 resurfacing delayed until March. Members may book courts 1 through 3 only during the interim, one hour per session."}
+{"text": "Marcus Oyelaran, head of equipment, reminded staff that helmets older than eight years must be retired and not reissued to junior hockey players."}
+{"text": "Team Halvorsen rowing: boat rental is $45 per hour for members, $70 for guests. Cox seats require a signed waiver before first outing."}
+{"text": "Riverside Youth Soccer league approved a 10-minute half-time limit for U8 matches, with no running score displayed on the scoreboard."}
+{"text": "Janelle Osei, club treasurer, flagged that the annual dues invoice bounced for eleven members whose cards expired; follow-up emails go out Friday."}
+{"text": "Pinecrest Golf Club: carts may not enter the bunkers on hole 7 after heavy rain. The greenskeeper posts closures on the clubhouse board by 8 a.m."}
+{"text": "Dmitri Volkov prefers that match film be uploaded within 24 hours and tagged by opponent, not by date, so the scouting spreadsheet stays clean."}
+{"text": "The Cobalt Lacrosse board voted to cap travel tournaments at four per season to protect the spring academic calendar for players."}
+{"text": "Sunita Patel confirmed the gym at Eastgate Rec allows only indoor shoes on the basketball court. Outdoor shoes stay in the lobby lockers."}
+{"text": "Hollis Marathon Club: the long-run route on Saturdays changes to the river loop while the bridge repairs continue through October."}
+{"text": "Rafael Mendes, assistant coach, noted the goalkeeper drills on Thursday ran over by fifteen minutes, so the warm-up area must be cleared for the next group."}
+{"text": "Ashby Cycling Collective requires helmets and lights for every night ride. Riders without lights are asked to wait at the trailhead."}
+{"text": "Keeley Brandt logged that the scoreboard at Field 3 froze during the second half; the vendor ticket was opened and a replacement is due in two weeks."}
+{"text": "The Lowell Curling Club raised the ice time fee by $8 per session, citing rising compressor costs. Youth members keep the old rate."}
+{"text": "Tomasz Nowak reported that the referee for Saturday's match cancelled at the last minute, and Ben Adeyemi agreed to cover the whistle for a $30 stipend."}
+{"text": "Greenhollow Equestrian: the indoor arena is closed for footing replacement. Lessons move to the outdoor ring but only when the ground is dry enough."}
+{"text": "Ines Corella asked that the swim team's relay order be locked two weeks before regionals, so heat sheets can be submitted on time."}
+{"text": "Oakmont Volleyball Club bans pre-match warm-up on the main court unless a coach is present to supervise the younger players."}
+{"text": "Priya Raman noted that the trophy case in the lobby is due for dusting and that the 1994 championship plaque needs to be re-secured to its base."}
+{"text": "Bastion Boxing Gym requires new members to complete a two-session orientation before sparring. Gloves are provided for the first month only."}
+{"text": "The softball league changed its game ball supplier after two shipments arrived with split seams, and the league will retain the unused balls for practice."}
+{"text": "Felix Duarte, operations lead, confirmed that the stadium's northern concession stand will close at halftime during preseason to reduce staffing costs."}
+{"text": "Mirela Kovač asked that the ski club's rental shop stock size 22 boots for junior racers, since three families requested them for the winter season."}
+{"text": "The rugby club's away kit must be washed separately from the home kit to prevent color bleed, according to the laundry note taped inside the equipment room."}
+{"text": "Samuel Achterberg, board secretary, recorded that the club will hold its annual meeting in the community hall rather than the gym due to the floor refinishing."}
+{"text": "Lucia Ferraro set the rule that goalkeepers under 14 may not play consecutive full matches, so the bench rotation schedule must include two substitutes each week."}
+{"text": "The fencing academy approved a new foil tournament format with pool play limited to 45 minutes and direct elimination for the final eight."}
+{"text": "Oskar Lindqvist reminded families that pickup from the hockey arena ends at 9 p.m. sharp, and the front doors lock automatically after that time."}
+{"text": "Brightwater Sailing Club closes the marina slip waiting list for the season. New applicants will be notified when a slip opens after the October haul-out."}
+{"text": "Nadia Chen confirmed the discount for group bookings at the climbing wall applies only to parties of eight or more, paid in advance."}
+{"text": "The bowling league switched to electronic scoring after the paper sheets caused disputes; teams must still bring their own scorecard as a backup."}
+{"text": "Gareth Bloom, trainer, set a rule that athletes returning from a concussion need written clearance from a physician before resuming full-contact drills."}
+{"text": "Yuki Tanabe asked that the pitching machine at the batting cage be moved indoors before the forecast storms arrive on Sunday evening."}
+{"text": "The marathon relay committee capped each team at six runners and requires a named alternate for every leg to avoid last-minute substitutions."}
+{"text": "Ibrahim Saleh reported that the tennis ball machine at Court 2 is leaking oil again; it is tagged out of service until the repairman returns."}
+{"text": "The ski patrol asks that all volunteers complete the avalanche awareness refresher before February, as the course certificate expires at the end of the season."}
+{"text": "Anika Brandvold, event coordinator, approved a 15-minute extension of the Friday night tournament curfew, but only for the semifinal and final matches."}
+{"text": "Maple Hollow Farm: Dairy herd milking moved from 5 a.m. to 5:30 a.m. starting Monday. Ruth says the new schedule gives the calves more feeding time. Tell Dev before he orders feed."}
+{"text": "Brightwater Community Garden plot rental is $35 per season, or $20 for seniors. Waitlist closes March 1. Keys are picked up at the shed on Elm Street only."}
+{"text": "Priya's backyard: tomatoes need staking before the first heavy rain, roughly two weeks out. Buy twine at the hardware store on Route 9, not the big box one."}
+{"text": "Sunny Ridge Orchard told the cider press operator they can't take apples with visible rot. Limit of 400 pounds per delivery. Call Marcus before arriving."}
+{"text": "Hollis Family Farm banned tractor use on the north field until the drainage tile is repaired. Repair estimate came back at $4,200, approval pending from Gwen."}
+{"text": "Eli wants the seed potatoes chitted in egg cartons by February 10. Store them in the cold room, not the garage, since the garage drops below freezing."}
+{"text": "Lakeview 4-H Club meeting moved to the fairgrounds barn this month. Bring signed permission slips for the goat show. Snacks are Tanya's responsibility."}
+{"text": "Greenfield Nursery delivery window is Tuesdays between 8 and 11. Dock door is on the east side. Driver won't wait past 11:15 for unsigned invoices."}
+{"text": "Old Mill Farmstead egg prices: $6 a dozen for regulars, $5.50 for bulk orders of five or more. Cash or Venmo only. No checks, per Hal."}
+{"text": "Dana's raised beds in the side yard need soil tested. Extension office lab fee is $18 and results take about ten days. Drop sample by Friday."}
+{"text": "Crestview Vineyard pruning crew starts Feb 3. Crew lead is Benito. Each worker gets two breaks and a lunch. No pruning when temps drop under 20 degrees."}
+{"text": "Quinn asked that the compost bins be turned every Saturday, not Sunday. Sunday turning caused the neighbors to complain about smell last summer."}
+{"text": "Bramble Creek Farm stopped selling raw milk at the market. State inspector visited on the 12th. Sales now go through the on-farm pickup fridge only."}
+{"text": "Rosa's herb garden needs the rosemary cut back hard before winter. Do not cut more than a third of the plant at once, or it may die."}
+{"text": "Valley Grange hay order: 120 small bales, delivered at $6.25 each. Payment due net 15. Truck can't get past the gate after 4 p.m. due to a tight turn."}
+{"text": "Oakhurst Community Orchard volunteer day is the second Sunday of each month. Gloves and loppers provided. Pruning training starts at 9 sharp. Parking is on Pine Lane."}
+{"text": "Thomas says the greenhouse heater thermostat should stay at 55 degrees overnight. Anything colder risks the seedlings. Check the propane level every Thursday."}
+{"text": "Harvest Moon CSA shares are capped at 85 this season. Waitlist opened to members who signed up before September. Pickup Thursdays at the library lot."}
+{"text": "Gardens of Ashby season extended through October 15 after the council approved the water permit. Sprinkler use still limited to dawn and dusk."}
+{"text": "Sofia wants no chemical sprays within 30 feet of the pollinator strip. Use the hand weeder only. Report any dead bees to Ian, who tracks the hive counts."}
+{"text": "Blue Heron Farm intern housing has two bunks free starting March. Rent is $200 a month including utilities. Interns must bring their own bedding and boots."}
+{"text": "Mel's allotment shed roof leaked again in the storm. Roofing felt is ordered from the supplier in Dunmore. Expect delivery within eight working days."}
+{"text": "Stonewall Farm corn planting postponed because soil temperature is still below 50 degrees at six inches. Recheck with the probe Friday morning."}
+{"text": "Juniper Street Garden Club bylaws require two signatures on any withdrawal over $100 from the seed fund. Treasurer is Hendrix, co-signer is Lupe."}
+{"text": "Ben's cucumbers are showing powdery mildew on the lower leaves. Remove affected leaves, avoid overhead watering, and recheck in four days."}
+{"text": "Cedar Bend Ranch hired two seasonal workers for haying. Pay is $16 an hour, starting June 15. Housing is the bunkhouse by the creek. Background check required."}
+{"text": "Maeve's fruit trees were grafted in March. Graft tape must be removed by July or it may girdle the stem. Keep a photo log of each union."}
+{"text": "Prairie Lane Farm Stand closes at 6 p.m. on weekdays and 4 p.m. on Saturdays. Cash drawer is counted by Ozzy before anyone leaves the stand."}
+{"text": "Hawthorne Gardens water bill was $312 last quarter, up from $180. Committee wants a drip irrigation quote before approving the next season's budget."}
+{"text": "Wendell says the goat pasture fence has a gap near the creek gate. Temporary fix is a t-post and string. Permanent wire order placed with Haskins Supply."}
+{"text": "Fern Hollow Mushroom Farm limits deliveries to Mondays and Thursdays. Minimum order is 10 pounds of oyster mushrooms. Invoices go to accounts@fernhollow.example."}
+{"text": "Greta's cold frame lid must be propped open by 9 a.m. on sunny days above 50 degrees, or the lettuce bolts quickly. Set a phone alarm."}
+{"text": "Rockland Co-op beekeeping class fee is $75, which includes a veil and starter nucleus. Class is held Saturdays in March. Enrollment closes February 20."}
+{"text": "Tilly's winter squash should cure in the sunny porch for ten days before storage. Move them indoors at night if frost is forecast, since cold damages the skin."}
+{"text": "Lantern Farm land lease renewal due March 31. Landlord wants a copy of the insurance certificate first. Owen is handling the paperwork this year."}
+{"text": "Cora's sunflower patch is being donated to the school fundraiser. Harvest the heads by September 20. Seeds are bagged in groups of twenty for the sale table."}
+{"text": "Dunmore Orchard Co. limits pick-your-own customers to 40 at a time during peak weekends. Ladders must stay in the barn unless a staff member is present."}
+{"text": "Felix says the drip line in the tomato bed kinks near the gate. Replace the coupler before the heat wave hits, or the far rows will dry out in two days."}
+{"text": "Merritt Family Farm pays weekly on Fridays, not biweekly as previously announced. Pay stubs are left in the mailbox at the farm office. Questions go to Joanna."}
+{"text": "Gwen's salad greens are ready for the Saturday market. Harvest before 7 a.m. to keep them crisp. Store in the walk-in at 38 degrees until loading."}
+{"text": "Mom says the Sunday roast is at 1pm now, not noon. Bring the good serving dish, not the chipped one. She'll notice."}
+{"text": "Priya's nephew has a peanut allergy. Epinephrine pen lives in the top drawer of the fridge door. Check the expiration date before the July visit."}
+{"text": "Household budget cap for December: $450 for groceries, $120 for gifts. Anything over goes on the joint card only after Dan signs off."}
+{"text": "Dad's hearing aid battery order arrived late. Reorder size 13 from the pharmacy site, not the big box store; the store ones keep dying early."}
+{"text": "Rule in our house: phones charge in the kitchen overnight, not bedrooms. Applies to adults too. Lily asked for an exception; denied for now."}
+{"text": "Grandma Rosa's recipe for tamales needs masa by Thursday. Call Tia Elena first; she has the corn husks and remembers the exact lard ratio."}
+{"text": "Carpool week 3: Marcus drives Tuesday and Thursday, Ana takes Monday and Friday. Wednesday is open, so ask the Okafor family before committing."}
+{"text": "Sold the old Corolla to a neighbor for $3,200. Title transfer papers need Dad's notary stamp. He's at the lake house until the 30th."}
+{"text": "Trip to the cabin fell through because the bridge is closed for repairs. Reschedule for April, check the county road site before leaving."}
+{"text": "Teen curfew extended to 11:30 on weekends for a trial month. Reviewing on the 15th. Mia has to text when she gets to Jess's house."}
+{"text": "Anniversary dinner booked for 7:45 at Il Cortile, window table if possible. Requested a cake without nuts; confirm this when you call to reconfirm."}
+{"text": "Mortgage autopay moved from the 1st to the 5th. Old account at Chase should close only after the first January payment clears."}
+{"text": "Grandpa's pills are in the blue organizer. Sunday slot is the big one at night, not morning. Pharmacy refill is due Jan 3."}
+{"text": "Piano lessons paused until Eli finishes his science fair project. Teacher Mrs. Dube says he can restart in February at the same rate."}
+{"text": "Garage sale on Saturday, starts at 8. Keep the Christmas lights and the grandfather clock off the table; those are not for sale."}
+{"text": "Sister Keiko wants a quiet baby shower, twelve guests max, no games with prizes. She'll pay for the cake herself."}
+{"text": "Insurance renewal for the family SUV went up 14 percent. Shop quotes from two other carriers before accepting, deadline is the 10th."}
+{"text": "Dog Biscuit's vet appointment moved to Friday at 9:20. Bring the stool sample in a sealed bag, not the container from last time."}
+{"text": "Holiday shift swap approved: Rafael takes Christmas Eve, I take New Year's Day. Written confirmation from his mom pending, so don't book flights yet."}
+{"text": "Uncle Teo's birthday party is at the community hall, not his house, because the stairs are a problem now. Cake order due Monday."}
+{"text": "Kids want the trampoline removed before spring. Tom will haul it to the dump on the 2nd. Keep the net; it still works on the swing set."}
+{"text": "Mom's new phone number is 555-0147. Old number forwards until March. She asked that texts with photos be sent only to her email instead."}
+{"text": "Family reunion headcount is 34 so far. Need final numbers from the Garcia cousins by the 20th to book the pavilion deposit."}
+{"text": "Son's soccer uniform size went up to youth large. Order a second set for the away games, the club only supplies one jersey per player."}
+{"text": "Wedding gift registry closes Jan 10. Gift from the cousins is already bought, a Dutch oven in sage green. Don't buy a second one."}
+{"text": "Bathroom remodel quote from Ruiz & Sons came in at $11,800. Hold off until we see the contractor's permit timeline in writing."}
+{"text": "Gramps asked that we not mention his surgery at Thanksgiving. Keep dinner conversation on the grandkids and the Packers game."}
+{"text": "Allowance raised to $15 a week, but chores now include taking out the recycling and feeding the cat. Written chart goes on the fridge."}
+{"text": "Babysitter Noor available Fridays and every other Saturday. Rate is $22 an hour plus $10 for transport. Confirm the emergency contact list before her first night."}
+{"text": "The family group chat is for logistics only. Photos and jokes go to the other thread. Aunt Bev keeps forgetting, so please remind her gently."}
+{"text": "Emergency fund target this year is $8,000. Currently at $5,240 after the car repair. Move $300 a month from the savings account, not the checking."}
+{"text": "Dad's dentist appointment is Tuesday at 8:30 in the morning. He will be groggy after sedation, so someone needs to drive him home."}
+{"text": "Wifi password changed to something the kids can't guess. New one is on the index card in the pantry. Don't text it to anyone outside the family."}
+{"text": "Hannah wants to host her birthday at the bowling alley on Maple Street. Limit the guest list to eight friends, and the parents will split the bill."}
+{"text": "Grandma's ashes will be scattered at the lake in June, not in the fall as planned. Call the marina to confirm the dock is open before then."}
+{"text": "New dog-walker starts Monday, Ruben, $18 a visit. Leave the back gate latch unlocked only during his visits; lock it after he leaves."}
+{"text": "Dinner plan for Friday: lasagna from the Tuesday batch, plus a salad. No mushrooms, Jonah has started refusing them since the pizza incident."}
+{"text": "Power of attorney paperwork for Aunt Ruth needs two witnesses who are not family members. Ask the neighbors Carla and Fred, they've offered before."}
+{"text": "Bedtime for the twins moved to 7:30 on school nights. Screens off at 7. Reading time is the last thing before lights out, no exceptions."}
+{"text": "Ward 4B night charge nurse Priyanka Dows asked that all controlled-substance counts be double-checked before 0300 handover; no exceptions unless Dr. Halvorsen approves in writing."}
+{"text": "Clinic front desk: no-show fee is $35 for missed specialist visits. Patients get one courtesy waiver per calendar year. Log waivers in the blue binder, not the shared drive."}
+{"text": "Dr. Okonkwo prefers telehealth follow-ups for stable insulin patients on Tuesdays. Keep Thursdays clear for surgical consults at Riverside Medical Annex."}
+{"text": "Incident 2026-114: wheelchair brake failure in corridor C. No injury. Maintenance (Tomasz) replaced both rear brake cables. Recheck all units in the east wing by Friday."}
+{"text": "Hospice volunteer schedule: Marguerite covers Monday evenings, Desmond takes weekend afternoons. Please confirm rides with the transport coordinator at least 48 hours ahead."}
+{"text": "Pharmacy request: order 200 unit-dose syringes, 10 mL size. Backorder expected until mid-January. Ask Lindqvist if the 5 mL alternative is acceptable for pediatric dosing."}
+{"text": "Home care agency rule: caregivers may not accept cash gifts from clients. Report any offered gifts to Ms. Adeyemi within one business day. Thank-you cards are fine."}
+{"text": "Radiology suite B is closed for magnet quench inspection until 14 January. Route MRI urgent cases to suite C at St. Brannoc's. Tell Dr. Fairweather's team."}
+{"text": "Physical therapy clinic habit: Ravi starts every session with a five-minute gait check on the parallel bars before any exercise prescription is changed."}
+{"text": "Nursing home dietary note: Mrs. Hallam requires pureed textures only, no thickened liquids needed. Her son asked that dessert be served with her evening medication."}
+{"text": "Budget memo: the orthopedic department overspent its supply line by 7 percent in Q3. Dr. Petrakis asked procurement to freeze nonessential implant orders until review."}
+{"text": "Patient transport policy: stretcher transfers from ED to ICU require two staff members. The one-person transfer approved in March applies only to Bay 2 with the new lift."}
+{"text": "Mental health intake: Caleb Trumbull, 34, reports sleep issues since October. Referred to Dr. Ngata for medication review. Safety screen negative on Tuesday's visit."}
+{"text": "Dental clinic: laughing gas session pricing is $60 add-on for adults and $45 for children under 12. Dr. Vasquez wants consent forms signed before sedation begins."}
+{"text": "Blood bank reminder: O-negative stock is critically low at 3 units. Donor drive at Eastgate Community Hall on Saturday, 9 a.m. to 2 p.m. Bring printed sign-up sheets."}
+{"text": "Respite care placement for Mr. Oyelaran has been confirmed for 12 January through 19 January. His daughter prefers the second-floor room with the garden view."}
+{"text": "Infection control audit: hand hygiene compliance on Ward 2 rose from 71 to 88 percent after the new dispensers went in. Target is 95 percent by spring."}
+{"text": "Clinical trial coordinator Ines Muller: enrolment paused at site 3 pending the data safety monitoring board's review of two adverse events from October."}
+{"text": "Lab courier route changed. Pick up specimens at the north loading dock at 10:30 and 15:00. The old 9:00 pickup from the main entrance has been discontinued."}
+{"text": "Rehabilitation center rule: patients may not leave the grounds alone before cleared by their therapist. Family members must sign the departure log at the front desk."}
+{"text": "Dr. Ferreira asked that discharge summaries for the cardiac step-down unit be finished within 24 hours. Use the template labeled CS-2 in the shared folder."}
+{"text": "Elder care home: monthly activity budget is $400. Priority goes to music therapy and the garden club. Bingo prizes must not exceed $5 per round."}
+{"text": "Emergency department tip: when triage is backed up past 45 minutes, the charge nurse opens the overflow hallway bays. Notify security before opening them."}
+{"text": "Pediatric clinic: Ms. Tanaka requests that all vaccine reminder texts go out only after 10 a.m. on weekdays. Opt-out requests must be honored the same day."}
+{"text": "Equipment loan program: borrow oxygen concentrators for up to 14 days. Deposit is $75, refunded on return in clean condition. Contact Ruairi at the loan desk."}
+{"text": "Hospital chaplaincy memo: Reverend Osei is available for bedside visits on Wednesdays and Fridays. Urgent requests after hours go through the switchboard page."}
+{"text": "Surgical scheduling rule: no elective procedures are booked on the day before a public holiday. Block the 31st of December for emergencies only, per Dr. Lindgren."}
+{"text": "Memory care unit: staff use the blue lanyard color code for residents who wander. Lock the courtyard gate at 7 p.m. and check the sensor panel at each shift change."}
+{"text": "Patient feedback survey response from Mr. Benedetti: he praised the speed of discharge but asked that the call button be placed within reach of the bed rail."}
+{"text": "Ambulance dispatch note: Unit 14 is out of service for brake repairs until Monday. Reroute cardiac calls from the north district to Unit 9 and notify the duty officer."}
+{"text": "Pediatric oncology pantry: donated snacks are accepted only in sealed packaging. Volunteers must label every item with the donor's name and the date received."}
+{"text": "Home infusion nurse Carlos Benavides: ask family to stock the refrigerator with a labeled cooler before each Friday delivery. Mark any missed dose on the chart immediately."}
+{"text": "Anesthesia department reminder: pre-op fasting instructions must say six hours for solids and two hours for clear liquids, unless a patient is diabetic, then consult the endocrine team."}
+{"text": "Nursing staffing grid: Brianna covers nights through the end of January. Please do not schedule her for weekend float shifts because of her childcare arrangement."}
+{"text": "Hospital parking note: staff who work double shifts may request a discounted monthly pass of $40 instead of the usual $65. Forms are at HR, room 112."}
+{"text": "Palliative care family meeting for Mrs. Kowalczyk set for Thursday at 2 p.m. Her grandson Piotr asked for a Polish interpreter to be present by video."}
+{"text": "Community health worker log: distributed 120 blood pressure cuffs at the library event. Three residents asked for Spanish-language instructions; reorder twenty next week."}
+{"text": "Mira's pottery studio closed the shared kiln schedule for Fridays; book slots through the wall calendar only, not by text. Glaze orders go to Hale Supply by Tuesday noon."}
+{"text": "Sunday rehearsal moved to 6:30 p.m. at the Eastgate church hall. Drummer Ollie needs the bass amp returned before load-in. Bring spare strings for the lead guitar."}
+{"text": "Board game night rule: no phones on the table after the second round. Dice tower stays with Priya. Snacks budget is capped at twenty dollars per session."}
+{"text": "Greenfield Farm vinyl fundraiser: 140 records sold at the spring market for $12 each. Remaining stock stored in the barn loft, dry shelf only."}
+{"text": "Quill & Anvil dev team: the tabletop engine ships in build 0.9 only if the audio mixer passes the stress test. Owner for mixer is Tomasz Brandt."}
+{"text": "Customer Dara called about the guitar pedal return. Refund issued in store credit, not cash, since the box was opened. Follow up Thursday if she has not used it."}
+{"text": "Our chess club now meets in the library annex on alternate Wednesdays. Guest speaker fee is waived for members. Bring your own clock if you want rated games."}
+{"text": "Pilot run of the rhythm game in Lisbon: 60 players, average session 38 minutes. Main complaint is latency on wireless controllers. Retest with wired units next week."}
+{"text": "Office move reminder: the synth lab desks go to floor three. Keep the piano in room 2B, it needs two movers and a dolly. Keys are with Ruth."}
+{"text": "Band fund: $340 in the account after studio booking. Split the next gig fee three ways, with the sound engineer paid first, drummer second, rest to Nell."}
+{"text": "Home notes for Gus: piano tuner visits every March. Practice schedule is one hour before dinner, no exceptions on school nights. Metronome lives in the hall drawer."}
+{"text": "Board game store restock: the cooperative deck game sold out in two days. Reorder fifteen copies, but cap the expansion order at five due to shelf space."}
+{"text": "Keyboard parts for the modular synth cost $86 for the filter board. Ship date slipped to January. Ask Yusuf whether the warranty covers the replacement knob."}
+{"text": "Community orchestra: the cello section needs one more player before the autumn concert. Auditions run Saturday from ten to noon in the music room of Ashford Hall."}
+{"text": "Video game speedrun group decided: runs must be streamed live, no edits allowed. Leaderboard resets on the first of each month. Moderator is Kenji."}
+{"text": "Farm co-op ledger: the harvest festival earned $2,140 from the dance tent alone. Fiddle players asked for a stage riser; approved if under $300."}
+{"text": "Note for the sound team: the mixing console firmware update bricked unit four. Do not apply updates until Imani confirms the rollback procedure works on the spare."}
+{"text": "Tabletop RPG campaign: the party cannot leave the city until session nine. Dungeon master Felix reminds everyone to bring character sheets printed, not on tablets."}
+{"text": "Lakeside Records pressing plant: the new run of 500 seven-inch singles is delayed two weeks due to a shortage of blank vinyl. Notify artist Pim before Monday."}
+{"text": "Arcade cabinet maintenance: replace the joystick on cabinet three, the spring is worn and sticks left. Use the Sanwa part, not the generic one from last quarter."}
+{"text": "Choir practice moved from Tuesday to Thursday because the director has a conflicting lesson. Sopranos need the new hymnal pages printed before the first rehearsal."}
+{"text": "Startup office: the game jam prize pool is $1,500, split across three winners. Judges are Lena, Marcus, and one guest from the studio partner, not yet confirmed."}
+{"text": "Drum shop returns policy: cymbals may be returned within fourteen days if unplayed. Used sticks and drumheads are final sale. Manager approval needed for exceptions."}
+{"text": "Family game night: Grandma's rule is that the winner cleans up the board. Dinner before the card games. Keep the old cribbage board in the cabinet under the stairs."}
+{"text": "Indie label accounting: streaming royalties for the Q3 release came in at $2,870. Half goes to the producer per the contract. Send statement by month end."}
+{"text": "Game studio hiring: the audio programmer role is open. Shortlist three candidates for interviews on Monday. Salary band is confidential until the offer stage."}
+{"text": "Farmers' market music stall: the amp is rented at $25 per day. Return by six sharp, or the late fee applies. Parking permit is in the glovebox."}
+{"text": "Esports league rule update: teams may not use voice chat during the opening three minutes. Referee Sofia will enforce this with a warning, then a point deduction."}
+{"text": "Music tutoring schedule: Ada takes Tuesdays and Fridays, a half hour each. No lessons during exam week. Invoice parents on the first of the month."}
+{"text": "Puzzle game beta: the save file corruption bug happens only on Windows 10. Patch targeted for Friday. Tell testers to back up their profiles manually until then."}
+{"text": "Community radio station: the vinyl show runs Sunday nights at nine. Host Bea needs the new playlist template by Saturday. Do not play explicit tracks before ten."}
+{"text": "Board game café prices: entry is $5 per person, including one drink. Tabletop rental is $2 per hour. Bring a deposit card for games over twenty-five dollars."}
+{"text": "Guitar workshop plan: five students, one instructor, four weekend sessions. Materials include strings, picks, and a practice amp. Lunch is provided on Saturdays only."}
+{"text": "Dev log: the rhythm engine now syncs audio within 12 milliseconds on desktop. Mobile build still drifts after thirty minutes. Assign Hana to the buffer fix."}
+{"text": "Neighborhood game club rule: any player who arrives after the second turn sits out one round. Host Miguel keeps a spare set of dice for tie breaks."}
+{"text": "Orchestra library shelf: the parts for the Mahler symphony are in blue folders. Do not write in the parts, use pencil only on the photocopies, and return by June."}
+{"text": "Retro console repair bench: the cartridge reader is calibrated weekly. Labor rate is $40 per hour. Customers must pick up units within thirty days or they are donated."}
+{"text": "Music festival volunteer roster: stage crew arrives at eight in the morning. Meals are at noon and six. Radios are checked out from Dom and returned before leaving."}
+{"text": "Parents' piano recital: each student plays one piece, under four minutes. Program printing deadline is Wednesday. Pianos are tuned the day before, not on the day."}
+{"text": "Ferry schedule check: Harbor Line sailing to Brackley Island moved from 0715 to 0840 on Thursdays. Confirm with Mrs. Odell before booking the catering van."}
+{"text": "Rental van limit is 400 km per day at the Northgate depot; overage costs 0.35 per km. Priya wants the receipts filed under Q3 Field Ops."}
+{"text": "Bus pass for Tomas Varga renewed through March. Keep the paper copy in the glovebox of the blue Corolla."}
+{"text": "Team offsite moved from the Lakeview hotel to the train station cafe because the shuttle quote came in at 2,200 dollars. Ask Dev about parking."}
+{"text": "Ride-share budget for the Kestrel project capped at 60 per person per trip, approved by Ms. Haruka Nel on the 3rd."}
+{"text": "Charter boat to Pell Reef booked for 6 guests, departs 0930, life vests counted twice before boarding. Hannah is the safety lead."}
+{"text": "Commuter cyclist Ben Oyelaran asked for a locker near the east entrance. Facilities said yes, but only after the spring renovation."}
+{"text": "Flight NX 418 to Denver delayed two hours; gate change to C12. Rebooking voucher issued to Marcus for the Tuesday workshop."}
+{"text": "Night train from Vell to Orsi is cancelled until further notice. Route the two inspectors through the coastal highway instead."}
+{"text": "Farm pickup truck fuel card is limited to 150 liters per week. Ansel logs each fill-up in the shared sheet by Sunday night."}
+{"text": "Trip to the regional dairy fair: three hours each way by coach. Lunch vouchers are in the front desk drawer, not the van."}
+{"text": "Mileage reimbursement rate for personal vehicles is now 0.58 per mile. Submit odometer photos with each claim, or the finance team returns it."}
+{"text": "Riverside Scouts troop van seats 12. The driver must be over 25 and hold a valid minibus license. Renew the insurance rider in June."}
+{"text": "Lila prefers aisle seats on overnight buses and asks for a window only on daytime rides. Note this on the travel profile before the April trip."}
+{"text": "The e-scooter fleet at Crane Street is capped at 40 units after the sidewalk complaints. Rebalancing crew arrives at 6 a.m."}
+{"text": "Customs broker for the Ostrava shipment needs the packing list by Wednesday noon. The truck will wait no longer than two hours at the border."}
+{"text": "Airport transfer for the keynote speaker: black sedan, meet at arrivals door 4, driver name on the placard. Two bags maximum."}
+{"text": "Office carpool roster: Mondays and Wednesdays go with Gareth, Tuesdays with Simone. Fridays are everyone-drives-themselves, no exceptions."}
+{"text": "Hotel block for the Lisbon conference holds 25 rooms until October 14. After that, rooms revert to public rates around 240 euros."}
+{"text": "Snow chains required on the Alder Pass road from November to March. The rental company charges 35 euros per set if they are missing."}
+{"text": "Kayak rental at the lake house is first-come, first-served. Two hulls are out of service due to a cracked seam; do not take them out."}
+{"text": "Our delivery cargo bikes must stay under 25 kg loaded. Hendrik weighs each bike at dispatch and logs it in the depot binder."}
+{"text": "Rail pass for the Morrow family expires on the 9th. They plan to visit the lighthouse, so buy the add-on ticket at the kiosk, not online."}
+{"text": "Shuttle between the Halden clinic and the bus terminal runs every 40 minutes. Patients with wheelchairs need a 24-hour advance request."}
+{"text": "Taxi account at Brightwell Logistics: manager approval needed for any fare over 80 dollars. Receipts uploaded within 48 hours or the charge is reversed."}
+{"text": "Ferry crossing at Kell Narrows closed for maintenance until Feb 3. Use the northern bridge route; add 35 minutes to the driver schedule."}
+{"text": "Mentor Ilse prefers trains to planes for trips under six hours. She says the airport security line costs her more time than the flight saves."}
+{"text": "Tour bus driver Abel Kwan needs a rest stop every 150 miles. Plan lunch at the Sable Creek turnout, where the restrooms are open."}
+{"text": "Corporate card limit for rideshare and tolls is 300 per month. Dana tracks usage weekly and flags anything above 25 in one day."}
+{"text": "The bicycle path along the canal floods after heavy rain. Do not route the Saturday group ride through the underpass until the city reopens it."}
+{"text": "Motorboat fuel tank holds 60 liters. At the marina, fill up before the 4 p.m. cutoff or the attendant will close the pump."}
+{"text": "Airline loyalty number for Pilar Medina ends in 4471. Use it on all bookings this year so her miles are credited to the company account."}
+{"text": "Trolley route 9 rerouted during the parade. Stops on Market Street are closed from 1 to 5 p.m. Notify the bakery delivery driver."}
+{"text": "Volunteer drivers for the food bank must complete the defensive driving course. Certificates go in the binder; Jorge checks them each quarter."}
+{"text": "Trip to the mountain hut: pack two spare tires, a shovel, and a headlamp per person. Leave the route plan with the wardens by noon Friday."}
+{"text": "Gondola maintenance window runs 10 p.m. to 6 a.m. Avoid scheduling freight loads during that span, since the lift is shut for inspection."}
+{"text": "Company van service due at 60,000 km. Book it at Greer Motors before the summer fleet audit. Oil change and brake check are both overdue."}
+{"text": "Taxi stand at the south gate is reserved for accessibility riders from 7 to 9 a.m. Other passengers should use the west curb instead."}
+{"text": "Priya's note: Replaced the kitchen faucet cartridge Tuesday. Water pressure still low; suspect the aerator. Order a new one from the Delmar supplier, about $14."}
+{"text": "Team Kestrel decided Monday to pin the build tool at version 4.2 until the plugin vendor ships compatibility. Revisit in March. Owner: Dmitri."}
+{"text": "Gate latch on the north paddock keeps sticking in cold weather. Bring WD-40 and a replacement spring Saturday. Ask Tomasz if the hinge bolts need retightening too."}
+{"text": "Incident: the shared print server dropped off the network at 3:15pm. Cause was a stale DHCP lease. Reservation added for printer MAC address. No data lost."}
+{"text": "Ruth's rule for the club workshop: no power tools after 8pm, and every saw blade gets logged in the sign-out binder before use."}
+{"text": "Office HVAC on third floor is set to 68 degrees. Facilities says the thermostat is locked; request a change through the portal, not by phone."}
+{"text": "Dimensions for the new shelving unit: 72 inches tall, 36 wide, 14 deep. Anchor to studs only. Confirm with Marcus before drilling into the drywall."}
+{"text": "Quote from Hollis Roofing: $4,800 for full tear-off and replacement of the garage roof. Includes new flashing. Deposit of $1,200 due by April 3."}
+{"text": "Known limit: the forklift in Bay 2 maxes out at 2,500 pounds. Anything heavier goes through the hoist in Bay 4 with two people present."}
+{"text": "Sunday harvest tally for the orchard: 14 bins of apples, 6 of pears. The cider press jammed twice; Oscar is replacing the cracked hose clamp."}
+{"text": "Cabinet hinges for the Okafor kitchen remodel arrived damaged. Return the box to Brightline Supply by the 10th. Soft-close model confirmed, not the standard one."}
+{"text": "Sprint retro: the deploy script assumes the staging database is reachable. Add a health check before the migration step so failures stop early, not midway."}
+{"text": "Mrs. Lindqvist asked that the porch light stay on overnight through winter. Bulb is a 60-watt warm white; keep a spare in the hall drawer."}
+{"text": "Water heater in basement flushed on the 2nd. Sediment was heavy. Next flush due in six months. Set thermostat to 120 degrees, not higher."}
+{"text": "Club bike repair night: Gabe fixed four flat tires and one bent derailleur hanger. Spare tubes are running low; order a box of 26-inch tubes."}
+{"text": "Decision: the workshop will switch from oil-based to water-based polyurethane for the chair project, mainly for ventilation reasons. Test swatch on scrap oak first."}
+{"text": "Generator at the field office needs an oil change every 100 hours. Current reading is 87 hours. Oscar has the filter part number in the binder."}
+{"text": "Security audit flagged the gate controller firmware as two versions behind. Patch scheduled for the maintenance window on the 18th, after close of business."}
+{"text": "Tile order for the bathroom: 42 square feet of 12-by-24 porcelain, plus 10 percent overage. Grout color is charcoal, not the gray in the sample box."}
+{"text": "Winch on the farm truck is rated for 8,000 pounds. Do not use it to pull stuck vehicles over the creek bank without Tomasz present."}
+{"text": "Incident report: the conveyor belt in the packing shed stopped when a guard was removed. Guard reinstalled. Lockout procedure reviewed with all shift leads."}
+{"text": "Mara's note on the treehouse build: the platform joists are 2x8 pressure-treated. Use galvanized hardware only. Sanding finished before the sealant goes on."}
+{"text": "Office coffee machine descaled last Friday. Descale again in three months. Filters are in the supply closet under the sink, not the kitchen cabinet."}
+{"text": "Pricing for the repair shop: diagnostic fee $60, applied to the final bill if the customer approves the work. Parts are billed at cost plus 15 percent."}
+{"text": "Rental flat on Eastgate Road: the upstairs radiator leaks at the valve. Landlord approved the replacement. Tenant should not run the boiler above 3 bars."}
+{"text": "Build server runs out of disk space every two weeks. Set the artifact retention policy to 30 days. Dana owns the cleanup script and the cron schedule."}
+{"text": "Garden shed roof: the rafters are spaced 24 inches on center. Ply sheathing is 5/8 inch. Felt underlayment was installed Monday, shingles start Wednesday."}
+{"text": "Club treasurer note: the shop vacuum was repaired for $95. Receipt is filed under equipment. Next purchase request needs two signatures above $200."}
+{"text": "Brake pads on the delivery van are worn to 2 millimeters. Replace at the next service. Keep the van off the highway run until then, per Priya."}
+{"text": "Garage door opener was reprogrammed after the storm. The keypad code is changed every quarter. The new code is in the locked box, not the shared drive."}
+{"text": "Client wants the kitchen island in white oak, not walnut. Lead time is five weeks. Confirm the revised drawing with Okafor before the cutting list goes out."}
+{"text": "Dock leveler in receiving bay 3 is out of service after the hydraulic line split. Parts arrive Thursday. Use bay 5 until repaired and post a sign."}
+{"text": "Greenhouse heater cycles on at 40 degrees and off at 55. Ruth wants the high-limit alarm set to 85 to prevent overheating during warm afternoons."}
+{"text": "Decision for the platform team: migrate the message queue to the new cluster in phases, starting with the analytics workers. Full cutover targeted for the end of Q2."}
+{"text": "Fence contractor needs the property survey before the posts go in. Survey is in the blue folder. Post holes must be at least 36 inches deep for the frost line."}
+{"text": "Sink trap under the laundry tub is corroded. Temporary patch holds for now. Replace the whole assembly, not just the washer, before the next load of wet towels."}
+{"text": "Workshop lights in the back corner flicker when the table saw starts. Electrician says the circuit is undersized. Quote requested for a dedicated 20-amp line."}
+{"text": "The old wood stove in the cabin needs a new gasket and a chimney cleaning. Burn only seasoned oak. Gabe will call the sweep before the first cold snap."}
+{"text": "Dr. Priya Nair's lab requires all new graduate students to complete the biosafety certification before touching any culture stocks; Marcus keeps the sign-up sheet on the fridge door."}
+{"text": "Riverside Middle School's science fair entry deadline moved from March 3 to March 10 because the gym is booked for the spring concert; Ms. Okafor asked families to reply by Friday."}
+{"text": "Thomas Lindqvist, postdoc, prefers Monday data meetings at 9:30 and asks that slide decks be uploaded to the shared drive by 8 p.m. the night before."}
+{"text": "The university's core imaging facility charges $45 per hour for the confocal microscope, with a $20 minimum booking and a 15 percent discount for internal grant codes."}
+{"text": "Project Halcyon's survey pilot got only 41 responses from the 200 invited students; Dr. Reyes wants to extend the window by two weeks and add a reminder email."}
+{"text": "Ananya took the minutes at the faculty senate meeting; the vote on the revised plagiarism policy passed 14 to 3, with two abstentions and a note to review in fall."}
+{"text": "Coach Dennis asked that the robotics club not use the east lab on Thursdays, since the chemistry department holds its undergraduate seminar there from 4 to 6."}
+{"text": "Field station log: the creek sensor at site 7 went offline on June 11 after a flood; technician Ruth replaced the battery pack and confirmed data resumed on June 14."}
+{"text": "Professor Haldane's office hours moved to Tuesdays from 1 to 3 p.m. for the autumn term; she is unavailable during the week of October 20 because of a conference in Lisbon."}
+{"text": "The school district's new tablet policy limits students in grades 6 through 8 to three apps during instructional time, and any exceptions need written approval from the principal."}
+{"text": "Grant budget note: the NSF travel line for Dr. Okonkwo's team is $3,200 for the year, and about $1,100 has been spent on the March workshop in Denver."}
+{"text": "Kaveh prefers reference managers that sync to the lab's group library; he asked IT to set up Zotero seats for the five new rotation students before orientation."}
+{"text": "The archive reading room closes at 4:30 on weekdays and is closed Sundays; researchers must leave pencils and bags in the lockers near the entrance."}
+{"text": "Sophie's thesis committee wants a revised chapter three by April 1, focusing on the regression discontinuity design and adding robustness checks for the bandwidth choice."}
+{"text": "After the lab freezer alarm went off overnight, the facilities team set the threshold to minus 75 degrees and added a text alert to the on-call phone list."}
+{"text": "Mr. Bautista's AP Biology class will run the enzyme lab on Wednesday; students must bring safety goggles and the lab partner sheet, and the reagents are already in room 214."}
+{"text": "The graduate school requires dissertation defenses to be scheduled at least three weeks in advance; Hannah must send the abstract and committee forms to the registrar by then."}
+{"text": "Lab habit: Dr. Chen's group holds a Friday journal club at noon in the seminar room, rotating presenters alphabetically, and lunch is provided for attendees who RSVP by Thursday."}
+{"text": "The library's interlibrary loan request for the 1972 Soviet census volumes was denied due to fragility; Ilse will ask whether a scanned copy can be purchased instead."}
+{"text": "Research note: the pilot reading intervention raised average fluency scores by 6 points over eight weeks, but the effect was smaller for students with IEPs and needs follow-up analysis."}
+{"text": "Dean Walsh approved a $12,000 bridge fund for the stalled ocean-acidification project, conditional on a progress report from Dr. Mbeki by the end of September."}
+{"text": "The high school's robotics team uses a shared spreadsheet to track parts; anything over $150 requires sign-off from Mr. Lindgren before ordering from the supplier."}
+{"text": "Dr. Fernandes prefers that all grant drafts be sent in plain text with tracked changes off, and she wants figures exported as high-resolution PDFs, not JPEGs."}
+{"text": "The genomics core's turnaround time is currently ten business days for standard sequencing runs; rush requests are accepted only with a PI signature and a surcharge of 50 percent."}
+{"text": "Oakridge Elementary's reading specialist sees each student for 30 minutes, three times a week, and progress notes must be entered in the district portal by Friday afternoon."}
+{"text": "Lab safety rule: no open-toed shoes in the wet lab, and all chemical waste must be labeled with date, contents, and initials before it goes into the satellite accumulation area."}
+{"text": "The conference room booking for the thesis defense is held under Liam's name through 3 p.m.; if the room is needed earlier, the department admin can reassign it with notice."}
+{"text": "The summer research program accepts up to 24 undergraduates; applications close on February 15, and mentors must submit a one-page project summary by February 22."}
+{"text": "Bursar's note: the lab's equipment maintenance contract renews annually in July at $8,400, and Ms. Varga needs approval from the department chair by June 1."}
+{"text": "Dr. Adeyemi's team is using a shared electronic lab notebook; entries must be timestamped and signed within 24 hours, and edits after 30 days require a written justification."}
+{"text": "The middle school's field trip to the planetarium is capped at 60 students, with chaperone ratios of one adult per ten children; permission slips are due October 2."}
+{"text": "Sami is the designated data steward for the longitudinal cohort study; he approves all external data requests and keeps a log of each access in the project's compliance folder."}
+{"text": "The lab's centrifuge was taken out of service on March 5 after a rotor crack was found; vendor service is scheduled for March 12, and users should book the backup unit in room 118."}
+{"text": "Pilot school visit: the principal at Eastbrook Academy asked that research staff arrive before 8 a.m. and sign in at the front office, with no classroom visits during state testing week."}
+{"text": "Professor Yilmaz's seminar series is free and open to the public; speakers are asked to keep talks under 45 minutes, leaving 15 minutes for questions and a short coffee break."}
+{"text": "The community college's adjunct orientation covers grading software, FERPA basics, and the emergency alert system; attendance is required, and the stipend is $250 paid after the first term."}
+{"text": "Hassan has been assigned to clean the shared autoclave logs each Monday; he should record cycle counts, flag any failed runs, and email the summary to the lab manager before noon."}
+{"text": "The math department's tutoring center is open Monday through Thursday from 3 to 7 p.m., and tutors can book up to two hours per student per week through the online calendar."}
+{"text": "Research ethics board approved the amendment to recruit from two additional schools; consent forms must now be printed in English and Spanish, and the revised protocol is filed under number 2026-114."}
+{"text": "Dr. Kwon's lab meeting has a standing rule that every project update includes one failed experiment and what was learned from it, to keep the group honest about negative results."}
+{"text": "Maple Ridge Bakery: Dough must rest 14 hours minimum before shaping. Ask Teodora before changing the proof schedule; she adjusted it after the March batch collapsed."}
+{"text": "Kitchen remodel at the Okafor house: cabinets arrive March 9. Contractor wants a decision on the backsplash tile by Friday or the install slips two weeks."}
+{"text": "Greenfield 4-H Club bake sale: pies $12, cookies $1 each, lemonade $2. Proceeds go to the county fair livestock fund. Cash box stays with Dale."}
+{"text": "Harborline Seafood wholesale order: 40 lbs halibut, 25 lbs cod, delivered Tuesdays before 6 a.m. Reject any fish with a sour smell or cloudy eyes."}
+{"text": "Sunny Acres Farm stand hours: Thursday through Sunday, 9 to 5. Eggs sold by the dozen only. Honor-box payment for after-hours pickups; no cards."}
+{"text": "Ruiz family meal planning: no peanuts in the house because of Mateo's allergy. Check labels on granola bars and salad dressings before buying."}
+{"text": "Office kitchen rule set by Priya Nand: the communal fridge is cleared every Friday at 4 p.m. Unlabeled containers go to the compost bin without notice."}
+{"text": "Lakeside Diner closing checklist: fryer oil filtered, walk-in temp logged at 38°F or below, back door locked, grill scraped. Manager signs the sheet nightly."}
+{"text": "Dev team lunch fund: $150 per month from the team budget. Ordering goes through Marcus. Vegetarian and gluten-free options must be included in every order."}
+{"text": "Tran family restaurant, Saturday prep: start stock at 7 a.m., pho broth simmers 8 hours. Lime and basil delivered by 10. Don't touch the chili oil recipe."}
+{"text": "Hollis Coffee Roasters: roast batch of Ethiopian Yirgacheffe on Monday only. Cupping notes due to Ana by Wednesday. Ship orders go out Thursday by noon."}
+{"text": "Pastry school mentor note: Lena struggles with laminated dough in humid weather. Schedule her croissant practicals on dry days or in the air-conditioned lab."}
+{"text": "Grandma Ines's kitchen: the cast iron pan is seasoned with lard only. Never soap, never the dishwasher. Hang it on the left hook above the stove."}
+{"text": "Food truck permit renewal: the health department inspection must happen before June 30. Fire extinguisher tag expired in October; replace it before the visit."}
+{"text": "Cedar Valley Catering quote: 80 guests, buffet service, $28 per person including staff. Deposit of 30 percent due at signing. Cancellation within 7 days forfeits it."}
+{"text": "Brewpub kitchen rule: no food handling on the line during a shift without gloves. Sous chef Jamal checks compliance at the start of every service."}
+{"text": "Community pantry volunteer schedule: Saturday shifts 8 to noon. Produce sorting happens in the back room. Expired dairy goes straight to the trash, no exceptions."}
+{"text": "Ortega Family Farm: goat cheese sells at $14 per half pound. Cheesemaker Rosa works Mondays and Wednesdays only. Order by phone, pickup at the barn door."}
+{"text": "Vendor kitchen audit, Bayview Commissary: two walk-in coolers reading above 41°F in last week's log. Facilities ticket opened; product on hold until repair."}
+{"text": "Kenji's sourdough starter: feed at 6 a.m. and 6 p.m., equal weights flour and water. Store in the jar with the blue lid. Do not refrigerate it for more than two days."}
+{"text": "School lunch program note: milk cartons must be kept at 40°F or below during transport. Driver Ben logs temps at each stop and texts the nurse's office if above 40."}
+{"text": "Mushroom forager Dorothy: chanterelles picked only after rain. Discard any specimen with a bitter smell. Sell to Chef Alvarez only, at $22 per pound."}
+{"text": "Sushi bar schedule: rice cooks at 5 a.m. and is discarded after 4 hours on the warmer. Head chef Hiroshi approves all new fish deliveries personally."}
+{"text": "Tamale cooperative, Eastside: masa batches made Thursday. Each member contributes 12 dozen. Payment split evenly, $3 per dozen after supplies. Leticia keeps the ledger."}
+{"text": "Hospital dietary office: patient trays cannot include sodium above 2,000 mg per meal for cardiac unit. Dietitian Sam reviews all new menu items before printing."}
+{"text": "Chocolate shop, holiday rush: truffles sold in boxes of 6 or 12 only. Preorders close December 20. Staff discount is 15 percent, approved by owner Greta Lindqvist."}
+{"text": "Hayward Elementary garden club: the raised beds get watered Monday and Friday. Tomatoes harvested by students, washed in the outdoor sink, bagged for the cafeteria."}
+{"text": "Noodle stall, night market: broth must reach 165°F before serving. Stall owner Mei restocks bowls at 9 p.m. Cash only until the card reader is repaired."}
+{"text": "Dessert cart at Velvet Room: crème brûlée torched to order, never in advance. Maximum of 20 servings per night, because the blowtorch tank runs out fast."}
+{"text": "Sprouting project: Oliver grows bean sprouts in a dark cabinet at 72°F. Rinse twice daily. Discard if sprouts smell sour. Harvest on day five, not later."}
+{"text": "Foundation gala catering: appetizers finalized by June 1. Chef Moreau needs final headcount 72 hours before the event. Vegan menu requires separate cutting boards."}
+{"text": "Family cookbook project: Aunt Rosa's recipes transcribed by hand. Measurements in cups, not grams. Ask cousin Tomas to test the flan recipe before printing."}
+{"text": "Meal kit startup, Crate & Fork: packing line runs 7 a.m. to 3 p.m. Ice packs must be frozen solid before loading. Refuse any box that arrives warmer than 38°F."}
+{"text": "Ferry galley supply list: canned goods restocked at each port. Galley cook Frank keeps a running tally of fresh eggs, which spoil fastest. Limit 24 eggs per voyage."}
+{"text": "Italian deli, Santangelo's: prosciutto sliced to order only, 1/16 inch thick. Price per pound $38. Slicer blade sharpened every Sunday by owner Enzo."}
+{"text": "Chef's knife maintenance note: Joon Park's santoku gets honed weekly and sharpened quarterly. Never run it through the dishwasher. Keep it on the magnetic strip, not the drawer."}
+{"text": "Winter soup kitchen: the big stock pot holds 40 quarts. Start the chicken bones at noon, strain by 4. Volunteer coordinator Beth signs off on the recipe card."}
+{"text": "Breakfast catering, Morning Glory Co.: egg order to supplier by 2 p.m. the day before. Orange juice must be fresh-squeezed, never from concentrate, per client contract."}
+{"text": "Farmers market stall, Gallo Honey: jars priced $9 for 12 oz, $16 for 2 lb. Card payment added at $1 fee. Beekeeper Luz handles all restocking on Saturdays."}
+{"text": "Team kitchen, Rivera Tech: coffee machine descaled first Monday of each month. Report leaks to Kate in facilities. Milk orders placed by Sunday night for Tuesday delivery."}
+{"text": "Taquería Los Primos: salsa verde made fresh each morning, discarded at closing. Pickled onions keep five days in the walk-in. Chef Hector's recipe stays on the office wall."}
+{"text": "Ski lodge kitchen policy: no open flames in the dining area during winter season. Hot cocoa station refilled every 90 minutes. Manager Carl approves all overtime shifts."}
+{"text": "Vineyard tasting room: cheese plates assembled to order, priced $18 for three cheeses. Cheese supplier must deliver before 11 a.m. Wine pairing notes updated quarterly by Nadia."}
+{"text": "Kid's cooking class, Little Chefs: knife safety taught in week one. Parents sign waiver before class. Maximum 8 children per session, one adult helper for every two kids."}
+{"text": "Box office closes at 8:15 p.m. on Thursdays; late buyers must use the kiosk in the lobby, which accepts cards only."}
+{"text": "Lighting cue 42 was moved two counts earlier after Maren noticed the actor's mark was off by a step during Tuesday's dress rehearsal."}
+{"text": "Ticket price for the spring revival is $34 adults, $22 students, and $18 for seniors over 65 with valid ID."}
+{"text": "Stage manager Dev Okonkwo asked that no phones be visible in the wings; he will confiscate them during tech week without warning."}
+{"text": "The community hall booking for the Harvest Fest raffle was cancelled because the fire inspector flagged the back exit as blocked."}
+{"text": "Set construction for Act Two must finish by Friday; the flats are stored in Unit 7 behind the loading dock."}
+{"text": "Volunteer usher schedule: Priya covers the balcony, Tomas handles aisle lights, and Ruth is responsible for the emergency cash box."}
+{"text": "The orchestra pit was lowered by four inches after the conductor complained that brass was drowning out the soprano."}
+{"text": "Ticketing software upgrade postponed to January because the vendor cannot guarantee refunds will process during the holiday run."}
+{"text": "Costume room key is held by Lena only; anyone needing a fitting outside her hours should message her two days ahead."}
+{"text": "Audience capacity capped at 180 for the black-box production due to the sprinkler system's occupancy rating."}
+{"text": "Rehearsal space at St. Brigid's is booked Mondays and Wednesdays from 6 to 9 p.m.; the caretaker locks the side door at 9:30 sharp."}
+{"text": "Sound designer Wen prefers cue lists printed on yellow paper; the red copies are for the fly crew and must not be mixed up."}
+{"text": "Group sales discount applies to parties of twelve or more, but seats must be reserved at least ten days in advance."}
+{"text": "The theatre club voted to rotate the snack table each night so that no single member runs it for more than two weeks."}
+{"text": "Director Halvard wants the final bow to last exactly eight seconds; anything shorter reads as rushed in his opinion."}
+{"text": "The fog machine on the catwalk is off limits until the venue electrician certifies the new breaker panel."}
+{"text": "Gift shop stocks only signed posters this season; unsigned ones were returned to the printer after a color mismatch."}
+{"text": "Ambulance access route must stay clear on the east lane during load-in, per the agreement with the county fire marshal."}
+{"text": "Props master Gideon keeps the prop gun locked in the cabinet; it is signed out only with a written request countersigned by the director."}
+{"text": "Festival slot confirmed for the outdoor staging on June 12, but rain backup moves the performance to the gymnasium with reduced seating."}
+{"text": "Playwright Imani asked the company not to cut the monologue in scene four; the rewrite she approved keeps it nearly unchanged."}
+{"text": "Front-of-house manager Pim tracks complaints in a spreadsheet, and any issue involving a seat is escalated to the house supervisor within one hour."}
+{"text": "The fundraising gala sold 210 tickets, but only 174 guests arrived, so the catering order will be reduced for next year's event."}
+{"text": "Dressing room B is reserved for the lead actor and her understudy; other cast members use the hallway rack during the run."}
+{"text": "Tech rehearsal schedule shows a full run-through on Sunday, followed by notes until 11 p.m. with dinner provided by the cast fund."}
+{"text": "Insurance certificate for the touring production expires March 3, and the venue will not load the trucks without a renewed copy."}
+{"text": "The usher training manual says to guide latecomers only at intermission, never during a scene change or quiet monologue."}
+{"text": "Choreographer Sun-hee moved the ensemble entrance to stage left so the dancers can reach the wings without crossing the piano."}
+{"text": "Concessions run a two-for-one popcorn deal on opening weekend only; the register will not accept coupons printed after November 30."}
+{"text": "The lighting rig failed during the Saturday matinee, and the company will refund half of the afternoon tickets as an apology."}
+{"text": "Opening night champagne toast is funded by the board, but the bar will close at 10 p.m. because the liquor license ends then."}
+{"text": "Assistant director Ezra keeps a blue notebook that records every blocking change, and the production team reads it before each rehearsal."}
+{"text": "The trapdoor in the old chapel stage is sealed with a steel plate until the structural engineer signs off on the load limits."}
+{"text": "Youth theatre workshop fees are waived for families with two or more children enrolled, but the waiver must be requested in writing."}
+{"text": "Seating chart revision: rows J through M were shifted six inches to accommodate the new wheelchair platform at the rear."}
+{"text": "The dramaturg asked that the program notes stay under 300 words, since the printer's template cannot fit longer blurbs on the folded page."}
+{"text": "Standby ticket line opens at 6 p.m. and is limited to ten people; the first two in line receive the front-row vouchers."}
+{"text": "Ms. Okafor requested that the prompt book be kept on the desk in the control booth rather than taken home between shows."}
+{"text": "The stage door log must be signed by every visitor, including delivery drivers, before they are allowed past the dressing room corridor."}
+{"text": "Sponsorship from the local bakery covers the opening week's intermission cookies, and their logo may appear only on the back cover."}
+{"text": "Understudy rehearsals are cancelled this week because the lead actor recovered from laryngitis and will perform every scheduled show."}
+{"text": "Priya asked the team to cap push notifications at three per day per user after the March complaints; the new limit ships in build 4.2."}
+{"text": "Dev note: Android build fails on API 34 only when the splash screen library is pinned below 1.0.1. Upgrade before Thursday's release."}
+{"text": "Reminder for Marcus: the App Store review team wants a demo login for the subscription screen. Credentials are in the shared vault under 'review-acct'."}
+{"text": "Bake sale app: volunteers can sign up for shifts, but the cutoff is 48 hours before the event. No exceptions after that, per Dolores."}
+{"text": "Incident Mar 9: crash on iPad split view when the chat list loads before the sidebar. Fix merged by Tomasz; regression tests added for landscape orientation."}
+{"text": "Farm co-op ordering app pricing: feed bags $18.50, delivery fee waived over $150. Seasonal discount ends October 31st, announced in the newsletter."}
+{"text": "Lina's habit: she tests every onboarding flow on a three-year-old Pixel before sign-off, because most support tickets come from older devices."}
+{"text": "Office room booking app limit: no more than two hours per booking, and rooms on floor four can only be reserved by people from the design team."}
+{"text": "Client decision: the fitness tracker stores heart rate data on-device only. Cloud sync is off by default and requires explicit opt-in from the user."}
+{"text": "Club newsletter app: members can post photos up to 8 MB. Larger files get compressed automatically, and the original is discarded after 30 days."}
+{"text": "Kenji's dark mode bug: text in the settings footer stays black on the charcoal background. Filed as UI-412, assigned to the Thursday sprint."}
+{"text": "Ride-share pilot in Oakvale: drivers must accept rides within 20 seconds. Timeout was raised from 15 after feedback from the Tuesday driver group."}
+{"text": "Offline mode decision: the recipe app caches the last 50 viewed recipes. Image caching is capped at 200 MB and cleared when the device is low on storage."}
+{"text": "Scheduling app incident: duplicate reminders sent to 300 users on Feb 14 because the timezone migration ran twice. Rollback completed by Ravi at 2 a.m."}
+{"text": "Team habit: every pull request for the banking app needs screenshots from both light and high-contrast accessibility modes before code review."}
+{"text": "Hardware store loyalty app: points expire after 12 months of inactivity. Reminder emails go out at 9 months, and at 11 months with a 10% bonus offer."}
+{"text": "Pet clinic app settings: appointment reminders default to SMS, but owners can switch to push or email. Vaccination alerts cannot be turned off."}
+{"text": "Meeting note from Hana: the travel app will drop support for iOS 15 in January. Only about 1.2 percent of active sessions still come from that version."}
+{"text": "Permission request copy must state why location is needed in plain language. Legal review by Gabriel is required before any new permission prompt is added."}
+{"text": "Sourdough starter tracker: feeding reminders fire every 12 hours by default. Users can set custom intervals between 6 and 48 hours in the advanced menu."}
+{"text": "Analytics decision: the workout app collects session duration and screen names only. Email addresses and device IDs are excluded from all event payloads."}
+{"text": "Gym check-in kiosk app goes offline during power cuts. Staff must write names in the paper log, and Yusuf enters them into the app within one hour of restoration."}
+{"text": "Beta tester reminder: the language-learning app's TestFlight build expires after 90 days. Testers should update before the Friday cutoff to keep access."}
+{"text": "Community garden app: plot waitlist is first-come, first-served. Members who skip two consecutive work days lose their priority position for the season."}
+{"text": "Auth issue on Samsung tablets: biometric prompt appears twice after resuming from background. Workaround is disabling the auto-lock grace period; patch pending."}
+{"text": "Parking app pricing: first 15 minutes free, then $2.25 per hour. Overnight rate is fixed at $12 and charged to the saved card automatically at 11 p.m."}
+{"text": "Sprint planning note: the grocery list app will not add barcode scanning this quarter. Sani says the camera permission flow needs a redesign first."}
+{"text": "Vet's office rule: staff cannot view client photos in the mobile app unless the record is assigned to them. Access logs are reviewed by Mei every Monday."}
+{"text": "Podcast app bug: playback speed resets to 1.0x after an incoming phone call on Android 14. Reproduced on two devices; fix targeted for version 3.8."}
+{"text": "Church volunteer app: sign-up sheets close automatically 24 hours before service. Coordinators can reopen a sheet manually from the web dashboard only."}
+{"text": "Note for the budgeting app launch: the free tier allows three linked bank accounts. The premium tier is $4.99 monthly and removes the cap entirely."}
+{"text": "Accessibility decision: all tap targets in the pharmacy app must be at least 44 by 44 points. Dimitri audits every new screen before design handoff."}
+{"text": "Kids' reading app limit: screen time is capped at 30 minutes per session, with a parent PIN required to extend. Sessions reset at midnight local time."}
+{"text": "Carpool app safety rule: riders must confirm the driver's plate number before entering the vehicle. The confirmation step cannot be skipped in any region."}
+{"text": "Bike rental incident: GPS unlock failed for 40 minutes at the riverside station on Saturday. Operations team manually released locks and issued refund credits."}
+{"text": "Wedding planner app: guests can RSVP through a link or by text. Text replies are parsed nightly, and unclear responses get flagged for manual review by Sofia."}
+{"text": "Lunch order app decision: orders placed after 10:30 a.m. go to the next day's kitchen queue. The cutoff time is shown on the checkout screen in bold."}
+{"text": "Museum visitor app: audio guides download over Wi-Fi only by default. Cellular downloads require a toggle in settings, and the toggle resets after each app update."}
+{"text": "Flight status feature: push alerts fire only for gate changes and cancellations. Delay notifications under 30 minutes were removed after user surveys in April."}
+{"text": "Ferry schedule app: timetable data refreshes every Sunday at 4 a.m. Holiday schedules are uploaded manually by Anil two weeks before each public holiday."}
+{"text": "Line 3 changeover on Monday: tooling swap takes about 40 minutes. Ask Ravi to confirm the torque wrench is calibrated before first-off inspection."}
+{"text": "Dock 7 closes at 4 PM on Fridays now. Trucks arriving after that wait until Monday. Tell Brenda so the carrier schedule gets updated."}
+{"text": "Supplier quote for 5,000 steel brackets: $1.84 each, FOB Monterrey, net 45. Hold until Halvorsen signs off on the tolerance spec."}
+{"text": "Night shift lead is Teodoro Vance. Reach him on radio channel 4, not the office line. He prefers texts before 10 PM."}
+{"text": "Paint booth humidity cap is 65 percent. Above that, pause spraying and log the reading on the form clipped to booth door B."}
+{"text": "Forklift battery swap: only Gustavo and Mei are certified. Nobody else touches the charging bay without a supervisor present."}
+{"text": "Scrap rate on the injection molding cell hit 6.2 percent last week, up from 3.9. Suspect resin lot 4417. Pull samples before Thursday."}
+{"text": "Plant tour for the Desjardins delegation is set for Feb 11, 9:30 AM. Hard hats and safety glasses provided at gatehouse. No cameras past the stamping floor."}
+{"text": "Conveyor 2 jammed twice on Tuesday. Maintenance replaced the proximity sensor. Watch it through the weekend; call Priyanka if it stops again."}
+{"text": "Break room coffee machine is out of order until the vendor visit on the 19th. Use the lobby machine in the meantime, please."}
+{"text": "New hire orientation: badge pickup at HR, then 90 minutes of lockout-tagout training. Nobody works a press before that sign-off."}
+{"text": "Cycle time target for the welding cell is 74 seconds. We're averaging 81. Oluwaseun thinks the fixture clamp is the bottleneck."}
+{"text": "Warehouse racking inspection passed in March. Bay 12 beams show surface rust; flag for repainting but no load limit change needed."}
+{"text": "Kiln thermocouple readings drift after 18 hours of continuous run. Recalibrate every Sunday before the weekly full-heat cycle."}
+{"text": "Order from Pemberton Fasteners delayed to the 30th. Use the backup supplier in Akron for urgent M8 bolts, capped at 2,000 units."}
+{"text": "Packaging line runs two shifts Monday through Thursday only. Friday is maintenance day. Don't schedule overtime on Fridays without Corrine's approval."}
+{"text": "Quality hold placed on batch 882-C. Do not ship until the gauge R&R study is complete. Estimated release: the week of the 14th."}
+{"text": "Forging press No. 3 limited to 400 tons for the aluminum runs. The hydraulic seal leaked last month and we have not tested the replacement."}
+{"text": "Canteen menu switches to the winter rotation starting November 3. Vegetarian option moves to the left counter. Ask Doreen about allergen labels."}
+{"text": "Robot cell 5 needs a new safety scanner firmware update. Vendor says two hours of downtime. Schedule it during the Saturday skeleton crew."}
+{"text": "Fire drill is scheduled for the first Tuesday of each quarter. Assembly point is the north gravel lot. Marcus is the floor warden for building B."}
+{"text": "Cutting fluid concentration should sit between 6 and 8 percent. Samples below 5 mean the coolant tank needs topping off before the next shift."}
+{"text": "Visitor parking is the lot behind the paint shop. Reserved spots are for suppliers only. Security will tow anything blocking loading dock 3."}
+{"text": "Apprentice electrician Jamal completes his panel wiring module by the end of the month. Sign-off goes to Hector, not to the training office."}
+{"text": "Customer audit for the automotive account is booked for March 3 through 5. Prepare the PPAP binder and confirm Lina has access to the document server."}
+{"text": "Coolant pump 2 is making a grinding noise. Order a replacement bearing kit from the regional distributor, not the usual catalog, since the catalog lists it as backordered."}
+{"text": "Shipping label printer in the outbound area prints blank labels on the afternoon shift. Reset it by holding the feed button for five seconds, then call IT if it recurs."}
+{"text": "Painting of the new safety rail has been approved in Dark Ochre, not safety yellow. Nkechi confirmed the color with the facilities committee on Tuesday."}
+{"text": "Maximum pallet height on the mezzanine is 1.8 meters. Anything taller goes on the ground-level staging area until the racks are reinforced next quarter."}
+{"text": "The second-shift supervisor position is open. Applications close the 20th. Interviews are with Benedikt and the plant manager, Ines Ferraro."}
+{"text": "Heat treatment furnace 4 holds 1,050 degrees Celsius for 35 minutes minimum per load. Log every cycle on the paper chart since the digital logger is out."}
+{"text": "Lunch is staggered: line A goes at 11:30, line B at 12:00, line C at 12:30. The vending machines on the mezzanine are restocked Wednesdays."}
+{"text": "Recycling pickup for cardboard and foam is every second Thursday. Keep the bins by the dock doors clear of pallets so the hauler can access them."}
+{"text": "Insurance adjuster Patrice visits the site on the 9th to inspect the sprinkler upgrade. Walk her through the new valve locations and bring the inspection certificates."}
+{"text": "Sample approval for the new gasket compound is pending. Dimensional report looks good, but tensile results from the external lab are due after the 22nd."}
+{"text": "The night janitorial crew uses the north entrance only. Keep it unlocked from 10 PM to 6 AM. Report any missing paper towels to Kofi in facilities."}
+{"text": "Wire harness line changeover now takes 25 minutes instead of 55 after the new cart arrived. Credit goes to Sabine for the layout redesign."}
+{"text": "Plant energy budget is capped at 2.4 gigawatt hours for the quarter. Compressed air leaks are the main overrun; the audit team tags them red and fixes them within a week."}
+{"text": "Ana's bakery now requires a 50% deposit on all wedding cake orders over $400, paid by bank transfer before the tasting date is confirmed."}
+{"text": "Quarterly vendor review for Lindqvist Dairy: renegotiate the cold-chain freight contract, since the current rate rose 18% after the fuel surcharge clause kicked in."}
+{"text": "Team Halcyon approved a $2,300 monthly cloud budget cap; any spike above $2,500 triggers an automatic email to Priya and a hold on non-prod deployments."}
+{"text": "Mrs. Okonkwo's rent check bounced on the 3rd. Call her before the 10th; she prefers a text first and asked that late fees be waived this one time."}
+{"text": "Chess club dues remain $35 per semester. Treasurer Dimitri Vance covers the tournament entry fee for any junior member who cannot pay."}
+{"text": "Harvest contract with Grainway Co-op: 40 tons of barley at $212 per ton, delivered by September 15. Penalty of $8 per ton per day for late delivery."}
+{"text": "Freelance rate for Sofia Reyes on the Brightline redesign: $95/hour, capped at 60 hours without written approval from Marcus Dell."}
+{"text": "Do not sign the Ferris Logistics MSA until legal reviews the indemnity clause; the draft caps liability at fees paid in the prior six months, which is too low."}
+{"text": "Petty cash box for the front office holds $150. Reconcile every Friday; receipts over $25 must be photographed and filed in the shared drive."}
+{"text": "Gareth's landlord agreed to a 3% rent increase instead of 7%, effective January 1, provided the lease renews for two full years."}
+{"text": "Ridgeline Software pays net-45 on all invoices. Late payment interest is 1.2% monthly, but we have never enforced it; Helen prefers to keep the relationship friendly."}
+{"text": "Oakmere Farm's seasonal labor budget is $18,000 for the cider harvest. Overtime beyond 50 hours per worker needs Ruth's sign-off before payroll runs."}
+{"text": "Board vote on the community garden: the water-access fee will rise from $20 to $30 per plot next year, pending the treasurer's audit of last year's expenses."}
+{"text": "Client Tamsin Hart requested a retainer of $4,000 per quarter. Accepted on a trial basis; revisit contract terms after the second invoice is paid."}
+{"text": "Incident log: a duplicate payment of $1,140 went to Northfield Plumbing on March 2. Recovery initiated; Dana to confirm the refund by the end of the month."}
+{"text": "Our SaaS plan for small teams is now $29 per seat monthly, with a 10-seat minimum. Annual billing gives two months free; discounts are not stackable."}
+{"text": "Personal budget note: cap dining out at $300 per month, move $200 to the emergency fund on payday, and review the car insurance quote in October."}
+{"text": "Non-disclosure agreement with Vega Robotics expires in June 2027. Renewal requires a signed countersignature from Mei Tanaka, not the department head."}
+{"text": "The hardware lease for the Lab 3 printers is $640 per month. Renewal decision due by Nov 30; compare against purchasing two units at $1,800 each."}
+{"text": "Scope change on the Corran bridge project adds $12,500 to the contract. Change order must be signed by the client's engineer before any new materials are ordered."}
+{"text": "Youth soccer league: referee stipends set at $25 per match. Coaches submit expense receipts within 14 days, or the reimbursement is forfeited."}
+{"text": "Holloway Studio will not accept net-60 terms. Counteroffer: net-30 with a 2% early-payment discount, which Lena said she can approve up to $10,000."}
+{"text": "Subscription audit: cancel the unused design tool license ($240 per year) and downgrade the project tracker from the enterprise tier to save roughly $1,900 annually."}
+{"text": "Pastry supplier Bellweather raised butter prices to $7.40 per pound. Hold current menu pricing for one more week while we test a blended butter option."}
+{"text": "The landlord of the Eastside unit requires a $2,000 security deposit, returnable within 30 days of move-out minus documented damages. Keep the move-in photos."}
+{"text": "Partner agreement: profits split 60/40 between Kwame and Ines on the bookshop, with Kwame covering the first $15,000 of inventory costs before distributions begin."}
+{"text": "Event venue rental for the Aster Foundation gala: $3,200 deposit due on signing, balance of $4,800 due 14 days before the event. No refunds after October 1."}
+{"text": "Dispute with Thornbury Print over spoiled brochure run: we are requesting a $900 credit. If refused, escalate to their account manager, Ravi Iqbal, by Friday."}
+{"text": "Cafeteria vendor contract renewal: the per-meal price rises from $3.15 to $3.40, but the district has agreed to fund two additional vegetarian options at no cost."}
+{"text": "Pension contribution for the warehouse crew is set at 4% of gross pay, matched up to 3% by the company. Enrollment forms are due within 30 days of hire."}
+{"text": "Consultant Obinna Ade invoices hourly at $140, with a monthly ceiling of $5,600. Any work beyond that ceiling needs written approval from the project director."}
+{"text": "The tenant association voted to hold a $500 reserve fund for emergency repairs. Withdrawals require two signatures: the president and the treasurer."}
+{"text": "Fleet fuel cards for the delivery vans: limit $250 per card per week. Report any declined transaction to Omar in dispatch before retrying."}
+{"text": "Freelance translator Aiko Mori quoted $0.12 per word for the manual, with a rush surcharge of 30% if delivery is under five business days."}
+{"text": "Auction house commission for the estate sale is 15% on lots above $500 and 20% below that. Seller pays a flat $75 listing fee regardless of outcome."}
+{"text": "Lease renewal reminder: the storage unit rate goes from $145 to $165 per month in February. Ask about a multi-month prepayment discount before signing."}
+{"text": "Accounts payable rule: any single invoice over $5,000 requires dual approval from the department lead and finance before the payment run on Thursdays."}
+{"text": "Music school tuition is $180 per month for weekly lessons. Families who pay the full year upfront receive a 5% discount, applied at enrollment in August."}
+{"text": "Crowdfunding goal for the mural project is $8,000. The platform keeps 5% plus processing fees, so the net target we budget against is about $7,200."}
+{"text": "Insurance deductible for the delivery fleet increased to $1,000 per claim. Drivers must report minor fender damage within 24 hours to avoid a denied claim."}
+{"text": "Software license true-up: we owe $3,750 for the extra 25 seats discovered during the audit. Negotiate spread over three payments to avoid a single hit."}
+{"text": "Mentor stipend for the apprentice program is $600 per month, paid on the last business day. Mentors must log at least eight hours of contact time to qualify."}
+{"text": "The shop's supplier account with Tidewater Fabrics allows $4,000 of credit. Pay the October invoice in full before ordering the winter bolts to keep the account open."}
+{"text": "Gift card policy: cards expire 24 months after purchase and cannot be redeemed for cash. Balances under $5 are donated to the staff fund each January."}
+{"text": "Bramble's vet visit moved to Thursday 3pm. Bring the rabbit's carrier and last month's bloodwork. Dr. Okafor asked that Bramble not eat for two hours before arrival."}
+{"text": "Team decision: the feed shop will now order chicken layer pellets in 40 lb bags only. Bulk 1-ton pricing is off the table until spring. Sam to confirm with supplier by Friday."}
+{"text": "Hollow Creek Kennel policy: maximum of three dogs per handler on the trail loop. Leashes required in the parking area at all times, no exceptions for training sessions."}
+{"text": "Marisol says the goats got into the east pasture again. Fence repair quote from Ruiz Fencing is $1,140. Ask whether the gate latch can be replaced at the same visit."}
+{"text": "Pet-sitting client Dana Whitfield prefers the cat fed at 7am and 6pm. Wet food only, no dry kibble. Key is under the blue pot. Call before entering if the cat hides."}
+{"text": "Aquarium reorder: two clownfish, one pair of cleaner shrimp, and a replacement heater. Keep tank temp at 78°F. Quarantine new arrivals for three weeks before adding to display."}
+{"text": "Brian reported that the barn owl in the north loft has returned. Do not disturb nesting until the chicks fledge, likely mid-July. Post a sign on the loft door."}
+{"text": "Office pet policy update: dogs allowed on the third floor only, and only if they are current on vaccinations and have a signed waiver on file with HR."}
+{"text": "Schoolyard hamster Pickles needs a new wheel. The current one is cracked. Mrs. Lindqvist will bring the replacement Monday. Weekend feeding rota is posted by the window."}
+{"text": "Bee club meeting notes: the Hendricks apiary lost two hives over winter. Splitting strong colonies in April. Ordering packaged bees from Southern Queen Co. at $135 per three-pound package."}
+{"text": "Lakeside Animal Shelter adoption fee for cats over age six is waived through December. Dogs remain $85. Volunteer orientation is Saturday at 10am in the community room."}
+{"text": "Priya asked that the parrot's perch be moved away from the kitchen window. Too much steam and noise triggered feather plucking twice last week. Recheck in two weeks."}
+{"text": "Ranch note: the bull calf born at 4am weighs 71 pounds. Colostrum given within the first hour. Mother is calm. Vet check scheduled for the morning if he stops nursing."}
+{"text": "Software team mascot dispute resolved: the build pipeline will keep the owl logo. Frog icon retired. Designer Kenji to update the favicon and splash screen by Thursday."}
+{"text": "Dr. Oyelaran's clinic no longer accepts reptile walk-ins on Saturdays. Appointments only, booked at least 48 hours in advance. Emergency line remains open after hours."}
+{"text": "Greenhouse log: the ladybug release on the tomato beds worked. Aphid counts down by roughly half in one week. Do not spray pyrethrin near the release zone for another ten days."}
+{"text": "Jordan will foster two kittens from the Pine Street litter. Need a litter box, kitten formula, and a flea comb. Foster agreement signed. Pickup Tuesday at the rescue office."}
+{"text": "Pond committee vote: no fish stocking this season. Heron activity has increased, and the committee wants to observe population changes for one full year before adding trout."}
+{"text": "Maple Street Veterinary Hospital will extend Sunday hours beginning in January. Closing time moves from 1pm to 3pm. Front desk to update the website and voicemail greeting."}
+{"text": "Cattle auction notes: Holstein heifers sold between $1,850 and $2,300 per head. Angus steers averaged $2,640. Buyer list to be sent to the farm office by Monday."}
+{"text": "Ethan's dog walking business capped at six clients per day during the holiday rush. Waitlist opens January 2. Charge $22 per thirty-minute walk, $35 for an hour."}
+{"text": "Wildlife rehab intake: a juvenile red-tailed hawk with a wing fracture arrived at 9am. Splint applied. Keep in dark enclosure, no food until the vet examines it at noon."}
+{"text": "Design studio mascot sketches: the fox version tested better than the badger. Client prefers a minimal line style. Final artwork due to printers on the fourteenth."}
+{"text": "Stable manager Ruth wants the farrier booked every six weeks, not eight. Two horses have developed mild hoof cracks. Hay order increased by one bale per week through spring."}
+{"text": "Kids' science club guinea pigs now rotate weekly. Each child takes home a pig for the weekend only. Parents must sign the care sheet and return the pig by Sunday evening."}
+{"text": "Cloud infrastructure team decided to name new worker nodes after migratory birds. Starling and swift are already taken. Next batch: plover, kestrel, and tern."}
+{"text": "Ferret rescue intake form now requires proof of spay or neuter before adoption. Vet voucher covers up to $120 of procedure costs. Foster homes must be at least 30 miles from the shelter."}
+{"text": "Coastal bird survey: the snowy plover nests near the dune fence were marked on Tuesday. Volunteers must stay at least 50 meters from the markers during the breeding season."}
+{"text": "Family note: Grandpa's old tortoise, Gerald, is eating dandelions again after a poor week. Keep the outdoor pen shaded above 85 degrees. Call the vet if he stops drinking water."}
+{"text": "Dairy co-op bulk milk pickup moved to 5am on alternate days. Driver rate increased to $0.42 per gallon. Farmers must label tanks with herd code before loading."}
+{"text": "Robotics team mascot is a beaver. Build bay door code changed on Monday. Snacks for the Saturday competition are paid from the club account, receipts go in the blue folder."}
+{"text": "Pottery studio cat Biscuit has a new routine: door closed during firing days. He will not enter the kiln room. Please do not leave glaze buckets on the floor near the stairs."}
+{"text": "Bird feeder subscription from Wren & Co. increased to $34 per month. Downgrade to the basic tier is possible, but black oil sunflower seed will be limited to two bags per delivery."}
+{"text": "Kennel inspection passed with one note: floor drains in run three need to be cleared weekly. Staff to add the task to the Monday checklist. Re-inspection not required."}
+{"text": "Lab animal care committee approved two additional zebrafish tanks. Water changes now on Tuesdays and Fridays only. Feeding logs must be scanned into the shared drive every Friday."}
+{"text": "Community garden rule: no chickens inside the fenced plots. Coop goes on the north lot only. Owners responsible for predator-proofing the run. Annual permit renewal is due by March."}
+{"text": "Veterinary tech Callum reports the new X-ray unit is calibrated. Sedation protocol for large dogs updated, with weight limits posted above the prep table. Training session for staff on Wednesday."}
+{"text": "Nell wants her goldfish, Admiral, moved to the bigger bowl. Water change every five days, not seven. Feed sparingly, twice daily, and remove uneaten flakes within two minutes."}
+{"text": "The library's interlibrary loan desk ships up to four items per patron weekly; returns must arrive within 21 days or the account is suspended until the book is checked back in."}
+{"text": "Mara from the Riverside Museum asked that all accession numbers be entered twice before the Thursday audit. She wants no exceptions, even for donated lace from the 1890s collection."}
+{"text": "Ticket prices at the Harrow Natural History Museum rose to £14 for adults on 1 March. Students and retirees still pay £9 with a valid card at the front desk."}
+{"text": "The Eastgate branch reading room closes at 5 p.m. on Saturdays now, not 7. Staffing cuts approved by Donna Whitcomb last month. Posted notice goes up Friday morning."}
+{"text": "Do not photograph the Victorian clockwork display in gallery three. Tomasz added that rule after a flash damaged the mechanism's enamel face in October."}
+{"text": "Board approved a two-year lease on the climate-controlled storage unit in Dunmore. Rent is $3,200 monthly. Sign the renewal before the March 15 deadline."}
+{"text": "Tuesday story hour moves to the children's wing because the main hall floor is being resealed. Parents should bring their own mats; the library has only twelve."}
+{"text": "Curator Ines Okafor is out until January 6. Please route all loan agreement questions to Paul Brennan in the registrar's office, extension 4417, until then."}
+{"text": "The archive's microfilm reader #2 has a jammed take-up spool. Do not reload film on it. Maintenance ticket opened with Lakeshore Imaging, awaiting a callback."}
+{"text": "Friends of the Millbrook Library bake sale raised $612 for roof repairs. Next planning meeting is Monday at 7 in the community room; Greta is bringing the cashbox."}
+{"text": "The gift shop will carry only locally printed postcards starting in spring. Vendor minimum order is 200 units, so the buyer needs to confirm quantities by February 1."}
+{"text": "Security note: the Halvorsen Museum's rare manuscript room requires two staff present whenever the case is opened. Single-person access was revoked after the June incident."}
+{"text": "Accession 2019.44 has a condition report pending. Conservator Joel Marsh says the watercolor needs humidity testing before any further loans are approved."}
+{"text": "Study room bookings are limited to two hours per person per day. Anyone who no-shows twice gets a one-week suspension. Front desk logs all bookings in the shared spreadsheet."}
+{"text": "The mobile exhibit van is booked through April for school districts 4 and 7. Driver certification must be renewed by Dario before any new route is added."}
+{"text": "Reference desk policy: librarians will not answer medical diagnosis questions, but they will help locate authoritative sources. Refer patrons to the health section on floor two."}
+{"text": "Annual membership at the Coldwater Art Museum is $85 for individuals and $140 for families. Discounts apply to members of partner libraries, shown with a valid card."}
+{"text": "Grant report due to the state arts council on May 30. Ruth needs the attendance figures for all six programs and the budget variance summary by May 20."}
+{"text": "Oak Hollow Library will be closed December 24 through January 1 for holiday hours. The book drop stays open, but returns received during closure will be checked in on January 2."}
+{"text": "Conservation lab temperature must stay between 18 and 20 degrees Celsius. Facilities was asked to check the thermostat after two readings dropped below 17 overnight."}
+{"text": "The volunteer docent handbook was updated. New guides must shadow three tours before leading one alone. Training sessions run every second Wednesday at the east annex."}
+{"text": "Rare book cart goes to the fourth floor only when escorted. Do not leave it unattended near the elevator; two volumes were nearly removed by a visitor last week."}
+{"text": "Budget committee cut the children's program supplies line by 15 percent. Priya suggested reallocating savings toward audiobook licenses, which the board will consider next session."}
+{"text": "The Pemberton Historical Society's donation policy: we accept textiles and letters but decline furniture unless the donor covers transport and a three-year storage fee."}
+{"text": "Exhibit label copy for the maritime gallery must be approved by both Wen Li and the external historian, Dr. Akua Mensah, before printing. Allow ten business days for review."}
+{"text": "Interlibrary courier runs Monday, Wednesday, and Friday from the central depot. Items must be bagged and tagged with the destination code or they will be left behind."}
+{"text": "Kiosk printer in the reference hall is out of toner. Order cartridge model HP-47A from the supplier; the purchasing clerk Ellis approved a standing order for two units."}
+{"text": "Night custodian Feodor reports that the south stairwell lights flicker after 9 p.m. Electrician scheduled for Tuesday; keep the stairwell blocked off until repairs finish."}
+{"text": "Museum café will stop offering house-made soup after January due to supplier cost increases. The new seasonal menu features a barley salad priced at $11, pending board sign-off."}
+{"text": "Digitization project target: 12,000 photographs scanned by June. Current pace is about 900 per month, so the team lead Yusuf proposed hiring two part-time scanners starting February."}
+{"text": "The rule for the Glasswood Museum's special collection is no food or drink within three meters of any display case. Gallery attendants should remind visitors politely but firmly."}
+{"text": "Lost-and-found items at the public library are held for 60 days, then donated to the Friends book sale. Umbrellas and single gloves are discarded immediately without exception."}
+{"text": "Exhibit insurance valuation for the Ashworth traveling show is $2.4 million. Broker Teodora says the policy must list each courier by name before the crates leave the warehouse."}
+{"text": "The reading garden's bench donation program: a plaque costs $450 and takes six weeks to engrave. Bench locations are assigned by the grounds committee, not by donors."}
+{"text": "Circulation desk trial begins next week: self-checkout kiosks at the north entrance will be staffed by one aide during peak hours, from 3 to 6 p.m. Feedback forms are at the counter."}
+{"text": "Dr. Osei prefers emails about manuscript loans sent before 11 a.m., since her afternoons are reserved for seminar teaching. Urgent matters can be phoned to the department line."}
+{"text": "Parking for the Lindqvist Library annex is restricted to permit holders on weekdays. Visitors may use the lot on weekends but must display a day pass from the kiosk."}
+{"text": "Mold was found on two boxes of 1920s correspondence in the cellar stacks. Isolate them in bin C, do not move them to the reading room, and notify Hana before touching anything."}
+{"text": "The Thornbury Museum of Science's planetarium show schedule shifts to 2 p.m. and 4 p.m. weekends in January. Ticket sales close thirty minutes before each showing starts."}
+{"text": "Ferris Ndlovu, lead tech at Brightwater Bakery: The proofing cabinet sensor drifts after two hours. Recalibrate it every Monday before the first batch, and log readings in the blue binder."}
+{"text": "Notes from the Hollow Creek Farm barn: Water trough float switch sticks in winter. Rafael replaced it with the heated model, $64 from the co-op. Check it after every freeze warning."}
+{"text": "Sprint 14 retro, Lumen Analytics: Temperature telemetry pipeline dropped packets during the Tuesday deploy. Root cause was a buffer size left at default. Fix merged by Priya on Wednesday."}
+{"text": "Sunny Hollis, Ridgeline Rowing Club: Boathouse door sensor keeps reporting open at night. Ask Dev to check the magnet alignment before the 6 a.m. practice group arrives."}
+{"text": "Garage notes, Theo Marchetti: Dehumidifier humidistat set to 45 percent. Tripped the breaker twice in July when the compressor ran alongside the welder. Use the other outlet."}
+{"text": "Office manager log, Pemberton & Vance LLP: Badge reader on the third floor rejects cards after the firmware update. IT ticket 4471 opened. Use the stairwell door until resolved."}
+{"text": "Greenhouse journal, Odile Grant: CO2 sensor reads high near the propane heater. Moved it to the north wall. Target 800 ppm during midday, not the 1200 the vendor suggested."}
+{"text": "Smart meter alert, Kestrel Apartments Unit 3B: Water leak sensor under sink triggered at 2:14 a.m. Turned off the main valve. Plumber Mike booked for Thursday."}
+{"text": "Field station memo, Dr. Ines Kowalczyk: Weather station anemometer bearings wear faster in salt air. Grease every six weeks. Spare unit stored in the locked cabinet, key with Tomas."}
+{"text": "Hardware shop inventory, Bell's Electric & Supply: Motion sensor floodlights, model MS-220, restocked at $38 each. Keep at least six on the shelf through the holiday rush."}
+{"text": "Robotics club minutes, Eastfield High: Line-following robot wheel encoders skip on the carpet. Students will switch to the rubber mats in Room 112 next week. Mentor Bao approved."}
+{"text": "Personal note, Clara Benedetti: Thermostat schedule changed to 68 during the day and 62 overnight. Stop the heat-pump override. Hubby says the bedroom still runs cold, check vent."}
+{"text": "Engineering standup, Vireo Labs: Vibration sensor on Pump Line 2 shows spikes above 9 mm/s. Maintenance threshold set at 7. Hold the bearing swap until Friday's shutdown window."}
+{"text": "Vineyard assistant notes, Alder Ridge Estate: Soil moisture probes in block C read 3 percent low. Irrigation schedule increased to 40 minutes every second morning through harvest."}
+{"text": "Brewery brew log, Crooked Anchor Brewing: Glycol chiller probe calibrated against reference thermometer at 32 F. Offset of 0.6 degrees noted. Fermenter 4 is sensitive and must stay below 58."}
+{"text": "Warehouse safety memo, Crane & Dorsey Logistics: Forklift proximity sensors must be tested before every shift. Report any failed test to Shift Lead Gwen immediately. No exceptions for rush orders."}
+{"text": "Dev team channel, Halcyon Fintech: Fraud model input from the card terminal sensor feed is delayed by 40 seconds. Agreed to cache for 60 seconds and monitor the lag on Grafana panel 9."}
+{"text": "Community garden notes, Maple Street Plots: Rain gauge at the south fence reads double the north one. Likely the gutter overhang. Marisol will move it before spring planting."}
+{"text": "Lab notebook, Dr. Samir Haddad: Freezer -80 alarm sensor reconnected after the power blip. Confirmed the backup battery holds for 14 hours. Sample inventory audited Thursday."}
+{"text": "Kitchen assistant notes, The Rusty Spoon: Walk-in cooler door sensor sends alerts to the phone of Chef Dani. Battery in the receiver replaced on the first of the month, every month."}
+{"text": "Transit depot memo, Ashgrove Bus Co.: GPS unit on bus 27 drops signal in the tunnel. Accept the gap for now. Vendor patch scheduled for the Q2 maintenance cycle."}
+{"text": "Home automation log, the Okafor family: Garage door sensor marked open after the cat walks across it. Raised the sensitivity threshold to 0.7. Nobody likes the 3 a.m. texts."}
+{"text": "Hospital facilities note, St. Brenna Medical: Refrigerated vaccine storage sensors must log every 15 minutes. Backup logger in Room B14 tested monthly by Ruth from biomed."}
+{"text": "Printing shop memo, Quill & Press: Ink-level sensor on the large-format printer reads false when the cartridge is above 80 percent. Ignore the warning until the vendor replaces the board."}
+{"text": "Mill operations, Harrow Creek Paper: Moisture sensor on the dryer section reads wet at the edges. Operator Benny runs a manual check each shift. Calibration plate ordered from Germany."}
+{"text": "Parking garage notes, Civic Center South: Occupancy sensors on level 4 misreport empty bays during snow. Staff reset the network switch each morning. Vendor visit planned for January."}
+{"text": "Engineering blog draft, Pallet & Pine: We swapped the ultrasonic level sensors for capacitive ones in the rinse tanks. Fewer false readings, and the install took one afternoon."}
+{"text": "School science closet, Westbrook Middle: pH probe storage solution must be replaced weekly. Mrs. Hanley keeps the bottles labeled. Do not use tap water to rinse the electrodes."}
+{"text": "Greenhouse controls, Feather & Fern Nursery: Humidity sensors in bay 2 run 5 percent high. Adjusted the fogger timer to 14 minutes on and 4 minutes off. Recheck after the cold snap."}
+{"text": "Personal workshop, Gideon Park: Laser cutter air assist pressure sensor failed. Replacement pressure switch ordered, $22. Don't run the cutter on wood until it arrives."}
+{"text": "Dairy farm log, Greenmeadow Creamery: Milk line temperature sensor reads 38 F at the chiller outlet. Legal limit is 40. Ellen checks it at every milking and writes the time down."}
+{"text": "Startup standup, Bitterroot Robotics: Lidar sensor on the warehouse bot returns phantom obstacles near glass doors. Team testing a 0.4 meter masking zone. Demo to investors Friday."}
+{"text": "Museum conservation notes, Hollins Gallery: Humidity data loggers in the textile vault recorded 52 percent. Target band is 45 to 55. Replace the silica packs in the cabinet on Monday."}
+{"text": "Municipal water office, Fairhaven Utilities: Pressure transducer at pump station 6 drifted 2 psi. Crew scheduled to recalibrate it Tuesday. Keep the backup pump in standby mode."}
+{"text": "Hobby drone club, Skyline Flyers: Altitude barometer on the quadcopter gives bad readings above 300 feet. Flying limit set to 250 feet until the firmware patch is installed."}
+{"text": "Restaurant ops, Mireille's Bistro: Fryer oil quality sensor flags replacement at 25 percent polar compounds. Ruben tests the oil every Friday afternoon with the handheld meter."}
+{"text": "Family assistant notes, Lindqvist household: Pool chemistry sensor reads chlorine low after rain. Top up with liquid shock on Saturdays. Ask Jonas to cover the sensor during storms."}
+{"text": "Factory QA memo, Orchid Plastics: Injection molding temperature sensor on press 9 reads 4 degrees cold. Operators compensate by adding 4 to the setpoint. Replacement thermocouple due next month."}
+{"text": "Research group wiki, Dr. Yusuf Adeyemi: Accelerometer on the test rig records noise at 60 Hz. Grounding strap was loose. Fixed by Hanna on Tuesday. Rerun all overnight trials."}
+{"text": "Harbor office, Port Saltash Marina: Tide gauge on the east pier shows readings 12 cm high in storms. Rebuild the stilling well before the spring survey crew arrives."}
+{"text": "Priya's print shop closes at 5 p.m. on Saturdays. Ink orders go in by Thursday noon, or the Monday run slips a week. Ask Ravi before promising any rush jobs to the library."}
+{"text": "Dear Mr. Okafor, your manuscript proof is attached. Please mark corrections in red only. Pencil notes get lost in the scan, so we cannot accept them."}
+{"text": "Club newsletter: print run is 120 copies, folded twice, stapled left. Mrs. Dunmore covers postage. Membership forms go in the blue folder by the door."}
+{"text": "Hollis Farm grain ledger is now typed, not handwritten. Sheila prints one copy monthly for the co-op office. Keep the carbon copy in the red binder."}
+{"text": "Software team decision: release notes are written in Markdown and rendered with the docs build. Do not use Word files; the reviewer cannot open them on the shared drive."}
+{"text": "Font limit for the church bulletin: maximum 11 point, serif only. Larger headings are allowed for hymn numbers. Gwen approved this on the 3rd."}
+{"text": "Printer on floor two jams when loaded with cardstock above 110 gsm. Use tray one for envelopes only. Call facilities if the fuser light blinks twice."}
+{"text": "Kofi asked for a 48-page zine, saddle-stitched, A5. Cover in matte stock. Price quoted at $310 for 200 copies, excluding shipping to Lagos."}
+{"text": "Typesetting rule for the poetry chapbook: no justified text, no hyphenation at line ends. Line breaks follow the poet's original stanza spacing exactly."}
+{"text": "Incident log, 14 March: toner cartridge leaked onto the proofing tray. Replaced the drum unit. Cleaned the rollers with isopropyl. Nothing lost from the queue."}
+{"text": "Mateus prefers email proofs as PDF, never images. He reviews on his phone, so keep the margins at least 0.75 inch to avoid cropping."}
+{"text": "Bookshop habit: window display changes on the first Tuesday of each month. Reprints of the local author's novel go on the front table. Stock count every Friday."}
+{"text": "Our office printer defaults to duplex and grayscale. Change the default only if the accounting team asks, since their invoices need color on page one."}
+{"text": "Thesis formatting: margins 1.5 inch on the binding side, 1 inch elsewhere. Page numbers bottom center. Table of contents uses dotted leaders, no exceptions."}
+{"text": "Dana runs the poster workshop on Wednesdays. Maximum poster size 24 by 36 inches. Files must be CMYK, with 3 mm bleed. RGB files get bounced back."}
+{"text": "Newsletter deadline moved to the 20th of each month. Late contributions wait until the following issue. Please stop sending attachments after 9 p.m."}
+{"text": "Ferrante Press policy: no author gets more than 2 rounds of revisions before typesetting. Extra changes are billed at $45 per hour of editor time."}
+{"text": "Cooperative guild, April: the letterpress shared a single platen. Booking sheet is on the wall. Reserve no more than two hours per member per week."}
+{"text": "Software docs team: the style guide requires sentence case for all headings. Title case was removed in version 4. Caroline will check the first pull request."}
+{"text": "Weekly reminder: the copier at the parish hall needs a new staple cartridge every 3,000 sheets. Spares are in the cupboard under the sink, left side."}
+{"text": "Dimitri's comic pages are drawn at 300 dpi, bitmap for line art, grayscale for tone. He wants the final file split into three parts, each under 40 MB."}
+{"text": "Printer warranty expires on June 30. After that, service calls cost $150 each. Keep the invoice in the top drawer with the maintenance log."}
+{"text": "Greenhouse seed catalogue: laminated cards go in the wooden box, labeled by row. Printed copy goes to the mailing list on the first of March each year."}
+{"text": "Rule for the school yearbook: names spelled as students write them, even if unusual. Teachers may not edit captions without the student's signature."}
+{"text": "Typography note from the design lead: avoid using more than three typefaces on one spread. Pull quotes are set in italic at 14 point, nothing smaller."}
+{"text": "Museum label printing: text must be 22 point minimum for wall labels. Ask Sunil for the vinyl stock; it is kept in the cold room near the loading dock."}
+{"text": "The engineering wiki exports to PDF on Sundays at midnight. Do not edit pages during that window. Exports are archived in the compliance folder for seven years."}
+{"text": "Grandma Ines writes her letters by hand and wants them printed on cream paper only. Mail them the same day. She dislikes envelopes with plastic windows."}
+{"text": "Newspaper archive rule: microfilm copies are made at 600 dpi and checked against the originals. Any page with a smudge is reprinted, not repaired."}
+{"text": "Printing budget for the quarter is $2,400. Flyers take priority over brochures. Ask Helena before ordering any glossy stock over 200 gsm."}
+{"text": "Board decision, 2 May: annual report to be printed in two colors only, navy and grey. Photographs go in black and white to keep costs under control."}
+{"text": "Print queue on the design server is paused during backups, between 1 a.m. and 3 a.m. Jobs submitted in that window will sit until the queue resumes."}
+{"text": "Olu's calendar: proofreading for the local history society every Tuesday evening. Bring a red pen and the house style sheet. Coffee is provided by the chair."}
+{"text": "Software release checklist: the printable manual must match the on-screen help exactly. Dev team signs off in the ticket before the PDF is generated for print."}
+{"text": "Stationery order placed with Brightline Paper, 500 sheets of linen-finish letterhead, 90 gsm. Delivery expected in ten business days. Invoice paid online."}
+{"text": "Cyrus is the only person allowed to change the printing template for the city council minutes. Email him the new version, and he will test it on the old printer."}
+{"text": "Festival programme: maximum 16 pages, folded to A6. Sponsor logos are at the back, in greyscale only. The printer needs final files by 10 a.m. Monday."}
+{"text": "Rare book room rule: no photocopying of pages from the 1700s collection without permission from the curator. Scans are allowed at 400 dpi, flatbed only."}
+{"text": "Maintenance note: the plotter on the third floor needs its blades replaced every 400 square metres. Order from the supplier in Leeds, quoted at £18 per pack."}
+{"text": "Tomasz prints his sermons double-sided on recycled paper. He asks that the font remain 12 point Garamond and the line spacing 1.5 lines at all times."}
+{"text": "Learning centre: laminator is for teacher materials only. Students may not use it. Pouches are in the blue cabinet, and the machine takes ten minutes to warm up."}
+{"text": "Accessibility decision: all printed handouts must be available in large print on request, at 18 point minimum. Maria keeps a master copy in the shared folder."}
+{"text": "Ferry schedule posted: the Tern Harbor crossing is cancelled Thursday because of gale warnings over 35 knots. Rebooking emails go out by noon. Refunds are automatic."}
+{"text": "Greenhouse heater set to 14°C overnight. Frost expected after midnight, so Marta wants someone to check the tomato row at 5 a.m. before the sun hits it."}
+{"text": "Dinghy club rule: no solo sailing when the wind is above Force 5. Kids must wear buoyancy aids on the pontoon at all times, no exceptions for parents."}
+{"text": "Rain gauge at the north field read 41 mm this week. Irrigation pump stays off until Friday. Ask Dev whether the drainage ditch needs clearing before spring planting."}
+{"text": "Quote for storm shutters: £1,850 for six windows, installed in two days. Deposit of 30% due on signing. Client asked about sea-facing units specifically."}
+{"text": "Lighthouse logbook entry: visibility dropped to 200 meters around 03:20 due to sea fog. Foghorn started manually. Relief keeper Ines notified via radio at 03:35."}
+{"text": "Surf school cancels all lessons when rip warnings are active. Students get a credit voucher valid 12 months. Instructor Callum handles the rebooking list."}
+{"text": "Our sprint cutoff for the weather API integration is Monday. Priya owns the rain-probability endpoint. Hurricane alert feed is deferred to Q2 because of licensing."}
+{"text": "Beach café weekend menu: hot cocoa and bacon rolls only when temperature is below 8°C. Iced drinks switch on automatically when the thermometer hits 22°C."}
+{"text": "Boat yard hours shortened to 8 to 2 during the gale season. Haul-out bookings over 10 tonnes need Wenzel's sign-off before Monday."}
+{"text": "Sea temperature at the buoy is 9.4°C, down from 11. Swimming club dropped the Sunday open water session. Wetsuit hire rate remains £12 per hour."}
+{"text": "Pilot Abebe reports crosswind gusts of 25 knots on approach to runway 27. Diverted to the alternate field. Maintenance check booked before the next flight."}
+{"text": "Home note: storm forecast says heavy rain tomorrow evening. Move the bike into the shed, close the attic window, and charge the torch before the power cut."}
+{"text": "Farm stand closes early on rainy days. Honesty box moved under the awning. Ask Lars to put out the extra bags of potatoes before the squall line arrives."}
+{"text": "Marina berth fee rose to £4.20 per meter per night from January. Liveaboards pay a monthly rate of £410 regardless of storm closures."}
+{"text": "Hiking group rule: turn back if cloud base drops below the col. Leader Nkem carries the emergency bivvy bag and the satellite messenger on every route."}
+{"text": "Coastal path repair crew paused work for seven days. Slip risk on the cliff section is high after heavy swell. Council engineer Rosa to reassess Monday morning."}
+{"text": "Wind turbine 4 shut down at 22 m/s gusts as per the safety setting. Restart threshold set to 14 m/s. Technician Tomasz logs every trip in the maintenance sheet."}
+{"text": "Office rule: if the north-facing windows in the studio show a storm warning, staff move desks away from the glass. Facilities manager Joanna checks this each Friday."}
+{"text": "Sea kayak tour route changed to the inner bay. Outer headland is off limits with swell above 2 meters. Guide Ruth confirms conditions at 7 a.m. daily."}
+{"text": "Tide gauge in harbor B failed Tuesday. Replacement part arrives in three weeks. Until then, pilots use the Ostend backup reading on the harbor board."}
+{"text": "Community sailing fund: £600 left after the spring regatta. Treasurer Oscar proposes replacing the frayed mainsheet before the autumn gales arrive."}
+{"text": "Snow load on the barn roof measured at 180 kg per square meter. Farmhand Sami clears the north slope this afternoon with the long-handled rake."}
+{"text": "Ferry deck crew shift pattern updated. No one works the aft ramp alone during wind above 40 knots. Supervisor Hannah signs off the ramp checklist before each sailing."}
+{"text": "Weekend rental: cabin with sea view costs £95 per night. Cancellations within 48 hours of a storm warning get a full refund. Guests must sign the weather waiver."}
+{"text": "Research cruise log: CTD cast aborted at 300 m due to rough seas. Samples from the first two casts stored in fridge B. Chief scientist Malik to review on arrival."}
+{"text": "Gardening club decided to move the autumn bulb planting into the sheltered beds on the south wall. Exposed plots to be covered with fleece before the first frost."}
+{"text": "Coffee roastery note: the shipment from the coast was delayed three days by port strikes and rough weather. Buyer Lena asked suppliers for a revised arrival date."}
+{"text": "Photography workshop booked the cliff location for sunrise. Backup plan is the harbour wall if winds exceed 30 km/h. Instructor Ben texts students by 6 p.m. the day before."}
+{"text": "Lifeboat station training: crew must complete the cold water drill before the winter rota begins. Coxswain Declan approves any exemptions in writing."}
+{"text": "Greenhouse tunnel reinforced with extra ground stakes after gusts tore the cover in March. Keep spare polythene roll in the shed, not the barn, to avoid damp."}
+{"text": "Personal journal: the sea was flat all morning, then a squall came in fast. Got soaked on the jetty. Need a better waterproof jacket before the next trip out."}
+{"text": "Parish council minutes: the seawall repair grant of £12,000 was approved. Works to start after the spring tides. Councillor Yusuf to liaise with the environment agency."}
+{"text": "Hydro team note: reservoir level 12 cm above the spill line after two days of rain. Operator Gwen opens the secondary gate at 06:00 unless levels drop overnight."}
+{"text": "Sea scouts badge plan: knots session moved indoors on Thursday because the forecast shows wind above 25 knots. Bring spare dry clothes and a flask."}
+{"text": "Wedding planner note: outdoor ceremony on the dunes is backup-planned under the marquee if wind exceeds 20 mph. Florist Mei wants final headcount by Friday."}
+{"text": "Storm drain team: outfall at Pier Road backed up during the spring tide. Crew cleared debris Monday. Next inspection booked for before the autumn equinox."}
+{"text": "Aquarium note: the cold-water tank chiller runs at 8°C. Filter cleaning moved to the quiet week because storm surges affect the intake pump."}
+{"text": "Support ticket: customer in the coastal zone reports intermittent outages during high-wind storms. Engineer Ravi suspects the fibre junction box near the cliff road."}
+{"text": "Lobster boat skipper Anders: pots left in deep water through the gale. Retrieval planned for Wednesday if swell drops below 1.5 meters. Crew stays ashore until then."}
+{"text": "Priya's team decided Tuesday to move the orders API to version 3 after the old /v2/checkout endpoint kept timing out during the holiday sale. Migration deadline is January 30; Marcus owns the client SDK updates."}
+{"text": "Rate limit on the public weather feed is 600 requests per minute per API key. Going over returns HTTP 429 with a Retry-After header. Don't batch calls from the kiosk; the backoff logic is already in the client."}
+{"text": "Bakery Lane's online ordering site: pickup slots open at 6:00 a.m. and close at 2:00 p.m. Custom cake orders need 72 hours' notice. The payment processor charges a flat 2.9% plus 30 cents."}
+{"text": "Incident 14 at Fernhill Farm's sensor dashboard: humidity readings stopped updating for six hours Friday. Root cause was an expired TLS certificate on the MQTT broker. Renewal is now automated through the cron job."}
+{"text": "Club membership portal reset: members must reconfirm email addresses before the spring newsletter. Password reset links expire after 15 minutes. Admin contact is Dell Okafor, ext. 402."}
+{"text": "Harbor Dental's appointment booking widget pulls availability from the clinic's calendar service. Last sync was 3:15 p.m. Hygienists can override slots manually, but changes don't reach the public page for about ten minutes."}
+{"text": "Decision from Thursday's sync: the logging service will retain request traces for 14 days instead of 30. Lena says storage costs dropped 40 percent, and nobody objected to the change."}
+{"text": "Petra's note: the webhook retry policy is now exponential, starting at 30 seconds and capping at 4 hours, with a maximum of 9 attempts before the event goes to the dead-letter queue."}
+{"text": "Office printer management service has no public API. Facilities asked IT to stop exposing the admin panel to the guest network. Ticket FAC-882 is still open, waiting on vendor response."}
+{"text": "Scheduled maintenance for the courier tracking API: Sunday, 1:00 to 3:00 a.m. Eastern. Read endpoints stay up, but label creation will return 503 during the window. Notify the warehouse team beforehand."}
+{"text": "Mrs. Adeyemi's reminder for the book club website: the reading list page caches for 24 hours, so new titles added Monday may not appear until Tuesday evening. Clear the cache from the settings panel if urgent."}
+{"text": "Price update for the parking reservation API: hourly rate moves from $4 to $5 on March 1. Monthly passes stay at $85 for existing customers until their renewal date. Finance signed off Wednesday."}
+{"text": "Rafael suggested we disable HTTP/1.0 support on the load balancer. Traffic logs show fewer than 0.2 percent of requests use it, mostly from one old inventory scanner. We'll contact that vendor first."}
+{"text": "The shared inventory service requires OAuth scopes read:stock and write:stock. The reporting team got read-only access by mistake last week. Corrected in the identity provider; they should confirm their dashboards still load."}
+{"text": "Session timeout on the staff intranet is set to 45 minutes of inactivity. Warnings appear at 40 minutes. The IT helpdesk has received complaints that the warning banner overlaps the save button on mobile."}
+{"text": "Hollis Grain Co-op's crop-price API updates once a day at 4:30 p.m. Central. Prices before that are yesterday's closing values. Do not hardcode the update time; it has shifted twice this year."}
+{"text": "Team habit: every pull request to the payments gateway needs two approvals and a passing run of the sandbox test suite. Deployments happen Tuesdays and Thursdays only, never on Fridays."}
+{"text": "Incident review for the notification service: a misconfigured template sent 3,200 duplicate SMS messages to customers of the Lakeside pharmacy. Fix deployed in under an hour. Postmortem is due Monday with Ines."}
+{"text": "Quiet hours on the smart-home hub API: notifications are suppressed between 10:00 p.m. and 7:00 a.m. Emergency alerts from smoke and carbon monoxide sensors still go through. Set per-household in the app settings."}
+{"text": "Tomasz noted that the file upload endpoint caps uploads at 25 MB. Larger files need the chunked upload flow, which requires a session token from /uploads/start. Document this in the developer portal before launch."}
+{"text": "Youth soccer league registration site: early-bird fee is $120 per child until April 15, then $145. Sibling discount is $20 off the second registration. Payments via card only; no checks accepted online."}
+{"text": "The geocoding API bills per 1,000 lookups. We're at 83 percent of the monthly quota with eight days left in the month. Cached results reduce cost, so cache TTL was raised from one day to seven."}
+{"text": "Maya asked that the search index be rebuilt nightly rather than hourly. The hourly rebuild was causing query latency spikes between 2 and 4 p.m. Nightly job runs at 1:30 a.m. and takes about 40 minutes."}
+{"text": "Greenway Veterinary Clinic's online records portal: owners can view vaccine history but not prescription notes. Requests for full records go to the front desk. Portal sessions log out after 10 minutes of idle time."}
+{"text": "Blue Ridge hiking club's trail-conditions API accepts reports from registered members only. Reports older than 72 hours are hidden from the public map. Volunteer moderator Jun reviews flagged entries each Sunday."}
+{"text": "Decision: we will not offer a public GraphQL endpoint yet. The team agreed REST is sufficient for current partners, and revisiting the question is scheduled for the Q2 planning meeting in April."}
+{"text": "Ops reminder: the certificate for api.sunnyside-fitness.example expires on the 19th. Renewal must be done by Dana before then, since the auto-renew script fails on the new domain validation step."}
+{"text": "Mobile app login uses refresh tokens valid for 30 days. Tokens are rotated on every use. If a token is reused after rotation, all sessions for that user are revoked. Security team approved this on Monday."}
+{"text": "Coffee roaster's wholesale ordering API: minimum order is 10 pounds per SKU, and orders placed after noon ship the next business day. Tax-exempt accounts must upload a resale certificate before checkout is enabled."}
+{"text": "Lars says the currency conversion service caches exchange rates for one hour. Rates shown at checkout may differ slightly from the bank rate at settlement. Legal wants a disclaimer on the receipt page by Friday."}
+{"text": "Community garden sign-up site: plot rental is $40 per season, with a $15 waitlist deposit. Waitlist deposits are refunded if no plot opens within the year. Coordinator is Hana Berg, reachable by email only."}
+{"text": "Fleet telemetry API sends GPS pings every 30 seconds while the engine runs, and every 5 minutes when idle. Dispatchers reported stale locations on route 14. Investigation points to a dropped message queue consumer."}
+{"text": "Retention policy for the customer support API: closed tickets are archived after 90 days and deleted after 2 years. Legal requested the 2-year window be shortened to 18 months. Decision pending privacy review."}
+{"text": "Ferris Hardware's online store: free shipping on orders over $75 within the continental US. Orders to Alaska and Hawaii carry a flat $12 surcharge. Store manager Tom Ruiz updates the shipping table each quarter."}
+{"text": "Debugging note: the login callback fails when the redirect URI includes a trailing slash. The identity provider treats https://app.example.com/callback/ and /callback as different. Remove the slash in the staging config."}
+{"text": "Public library catalog API: holds expire after 7 days if not picked up. Patrons get two renewal requests per item. The system emails reminders at day 3 and day 6. Branch staff can extend holds manually."}
+{"text": "Pottery studio booking system: classes must be booked at least 24 hours in advance. Cancellations within 24 hours forfeit the session fee. The kiln schedule is locked on the calendar and cannot be edited through the API."}
+{"text": "Decision on the event-streaming cluster: we are moving from three brokers to five to handle peak Black Friday traffic. Capacity planning spreadsheet is in the shared drive under infra/q4. Ivan owns the rollout."}
+{"text": "Weekend on-call rotation for the reservations API: primary contact is Sam, secondary is Yusuf. Pager escalates to the manager after 20 minutes without acknowledgment. Runbook link is pinned in the team channel."}
+{"text": "Dog-walking service app: walkers can accept up to six bookings per day. Payouts go out every Friday for the prior week. Walkers who cancel more than twice in a month are reviewed by Nadia in operations."}
+{"text": "The CDN purge API has a limit of 50 URLs per request. Larger purges should use cache tags instead. Marketing asked for a full purge during the product launch; we agreed to use tags to avoid origin overload."}
+{"text": "Hannah's note on the newsletter signup form: double opt-in is required in the EU and optional elsewhere. Confirmation emails are sent immediately and expire after 48 hours. Unsubscribe links must work without logging in."}
+{"text": "Board game café's reservation site: tables held for 15 minutes after the booked time, then released. Groups over eight need to contact the manager, Oscar, before booking. Deposit is $10 per person, nonrefundable within 48 hours."}
+{"text": "Storage gateway for the photo archive returns 507 when the bucket reaches 90 percent capacity. Alerts fire at 80 percent. Expansion request for an additional 4 TB is with procurement; quote expected next week."}
+{"text": "Mrs. Okafor's bakery closes at 2 p.m. on Sundays. Delivery of flour is Tuesdays before 7 a.m.; the back door code is 4471. Please remind the night baker."}
+{"text": "Hendricks Hardware: Paint mixing machine is out of service until the replacement motor arrives, expected Jan 9. Customers needing custom colors should be offered the Sherwin-Williams store on Route 9."}
+{"text": "Lupe's Taquería pricing update: Carne asada tacos rise from $3.25 to $3.50 effective Monday. Horchata stays at $2.75. Staff should not quote the old price on the phone."}
+{"text": "Dimitri at the flower stall asked that we stop accepting checks. Cash and card only from now on. He will post the sign himself on Friday."}
+{"text": "Bell & Thread Tailoring: Hem-up jobs are quoted at 5 business days. Rush service is available for an extra 40 percent, but only if the garment is dropped off before 11 a.m."}
+{"text": "Corner Tobacco & Newsstand had a register shortage of $14 on Thursday. Cause unknown. Ask Sunil to recount the drawer each morning for the next two weeks."}
+{"text": "Green Leaf Florist: Wedding deposits are nonrefundable after the 30-day mark. Refunds before that point are issued by check only, minus a $25 processing fee."}
+{"text": "Pawla's Pet Supply: Adoption event moved to the Lakeside lot because of the parking closure. Volunteers should arrive by 9 and bring their own folding chairs."}
+{"text": "Ruiz Auto Glass requires customers to sign the insurance authorization before work begins. Do not start a windshield replacement on a verbal promise of payment."}
+{"text": "Kessler's Record Shop: Used vinyl buys are capped at 40 records per visit without manager approval. Ask the owner before offering more than $200 on any single collection."}
+{"text": "Juniper Coffee Roasters: The Ethiopia Yirgacheffe lot is nearly sold out. Recommend the Colombia Huila as the substitute. Roast schedule unchanged through the 15th."}
+{"text": "Mr. Adeyemi's barbershop: The walk-in policy is suspended on Saturdays until further notice. Appointments only, booked at least one day in advance through the front desk."}
+{"text": "Quill & Crate Stationery: Gift wrap station is closed during the holiday rush. Customers may purchase pre-wrapped boxes at $4 each. Keep at least twelve in stock at all times."}
+{"text": "Oyster Bay Seafood Market: Fish arrives from the Tuesday boat around 6 a.m. Please label every tray with the catch date and the dock it came from before it goes in the case."}
+{"text": "Nadia at the cheese counter says the Comté wheel is down to two wedges. Order a replacement from the distributor, but do not cut more than a quarter-pound sample per customer."}
+{"text": "Sawyer's Bike Repair: Brake pad replacement is $28 plus parts. Tune-ups are $45 flat. Ask the customer about tire pressure before quoting anything over $60."}
+{"text": "Mrs. Chang's dry cleaning: Silk garments go to the outside vendor only. Their pickup is every other Thursday. Tag each item with the customer's last name in red ink."}
+{"text": "Harbor Lights Gift Shop: Security camera on the register side is broken. Until Mr. Pruitt repairs it, the owner must be present for any cash transaction over $150."}
+{"text": "Fresh Start Laundromat: Change machine on the east wall is out of quarters. Post the handwritten notice saying exact change only, and call the coin service on Monday."}
+{"text": "Tamsin's Candle Co.: Lavender batch has a scent issue. Pull all units made between Oct 3 and Oct 9 from the shelf and hold them in the back room for inspection."}
+{"text": "Gupta Family Pharmacy: The pharmacist on duty must verify every controlled substance prescription against the state database. Do not rely on the printed copy alone."}
+{"text": "Miller's Print Shop: Business cards in matte stock are now $32 per 250. Glossy remains $26. Confirm the paper choice with the customer before the proof is sent out."}
+{"text": "Bright Smile Dental Supply: Order cutoff for next-day delivery is 2 p.m. Orders placed later ship on Wednesday. Call Ben in the warehouse if the shipment looks short."}
+{"text": "Cobb's Hobby Shop: The model train layout is off limits to kids under 8 without a parent present. Remind volunteers before the Saturday open house starts."}
+{"text": "Pinecrest Bookshop: Consignment checks go out on the 1st of each month. Authors must submit a W-9 before their first payout, or the check will be held."}
+{"text": "Sanjay's Grocery: Milk delivery arrives Mondays, Wednesdays, and Fridays. Return unsold dairy to the distributor on the same day. Do not put expired items back on the shelf."}
+{"text": "Olive & Vine Wine Shop: Tasting event on the 18th requires a $15 cover charge. Guests under 21 are not admitted. Check IDs at the door without exception."}
+{"text": "Rosalind's Yarn Studio: Knitting circle meets Thursdays at 6 p.m. in the back room. Members bring their own needles. The shop provides tea and a box of tissues."}
+{"text": "Dunmore Appliance Repair: Warranty claims require the original receipt and serial number photo. Quote the labor rate of $85 per hour, with a one-hour minimum for any in-home visit."}
+{"text": "Lantern Light Gallery: Opening reception ticket sales close at 5 p.m. the day before. Walk-up tickets are $20 at the door. Artist Ruth Abernathy will not sign prints after 8 p.m."}
+{"text": "Keller's Hardware: Key cutting machine is calibrated every Monday. If a key comes out rough, re-cut at no charge within 48 hours. Log every re-cut in the blue ledger."}
+{"text": "Brewster's Toy Store: Holiday layaway is open through Dec 20. Deposit is 25 percent. Items not picked up by Dec 31 go back on the floor with no refund issued."}
+{"text": "Esme at the greengrocer asks that the sign say organic, not natural. Mint and basil are priced by the bunch. Compost bin behind the loading dock is emptied on Fridays."}
+{"text": "Atlas Pawn & Loan: Holds on high-value items require a manager signature. Gold is weighed on the scale in the safe room only. The scale is recalibrated quarterly by Ortiz."}
+{"text": "Blue Heron Optical: Frames under $80 qualify for the second-pair discount. Insurance claims need the patient's signature on the form before the lab order is submitted."}
+{"text": "Maple & Main Hair Salon: Color appointments take 2.5 hours. Booking the stylist for a full color on the same day as a perm is not allowed. Front desk should offer a Friday slot instead."}
+{"text": "Oakridge Sporting Goods: Tent rentals for the lake trip cost $35 per night. Deposit of $100 is required by the 15th. Return all stakes and poles counted, or the deposit is kept."}
+{"text": "Ferrante's Deli: Slicer blade replacement is scheduled for Sunday night. Deli counter closes at 4 p.m. that day. Put the sandwich board out front to announce the change."}
+{"text": "Wren & Co. Dress Boutique: Alterations for prom dresses are booked at least three weeks out. Customers should bring shoes to the fitting. Store closes at 6 p.m. during prom season."}
+{"text": "Coach Dana Orlov asked that the U12 practice schedule stay at Tuesdays and Thursdays from 5:30 to 7:00. Field B lights fail after 7:15, so no later sessions."}
+{"text": "Ticket prices for the spring tournament: $12 adults, $7 students, under-6s free. Cash only at the gate; card reader at the concession stand is broken until March."}
+{"text": "Incident report, March 9: Marcus Dell took a ball to the left knee during warm-ups. Trainer Ellen Ruiz cleared him to rejoin play after a 20-minute rest."}
+{"text": "Equipment manager note: maximum of four helmets per roster slot. Helmets older than seven years go to the donation bin, not back to the locker room."}
+{"text": "Board decision: the club will not renew the contract with the Harbor Bay training facility. Pool time moves to the Eastside rec center starting in April."}
+{"text": "Coach Tomas prefers tactical film sessions on Sunday mornings, capped at 45 minutes, with players bringing their own water bottles and notebooks."}
+{"text": "Parent volunteer Priya Nandakumar handles snack rotation. Families sign up by Friday; no peanut products are allowed in the dugout area."}
+{"text": "Season ticket holders get priority seating in Section C. Waitlist emails go out on the first of each month, and unclaimed seats are released after 14 days."}
+{"text": "Referee fees for the youth league are $35 per match, paid by the home club within 30 days. Invoices should be sent to treasurer Glen Havers."}
+{"text": "Captain election held Oct 3. Results: Jada Morrow (women's squad), Owen Kessler (men's squad). Both serve one-year terms ending next October."}
+{"text": "Locker room rule: no cleats on the carpet area. Violators lose their next practice slot, according to the facilities policy posted in March."}
+{"text": "Travel budget for the regional meet is capped at $4,200. Bus rental with Lakeside Coaches is confirmed; hotel block at Marlow Inn is held until Feb 1."}
+{"text": "Dr. Ines Watanabe, team physician, reviews all concussion protocols on Mondays. No player returns to competition without her written clearance form."}
+{"text": "Nutrition plan for the swim squad: carb-heavy breakfast two hours before meets, no energy drinks under 16. Coach Ray Obi reviews logs every Friday."}
+{"text": "The club uses GPS vests only in league matches, not in training, after the union raised privacy concerns in the September meeting."}
+{"text": "Facilities request approved: the north gym is reserved Wednesday evenings for the junior volleyball clinic. Hallway lights stay off after 9 p.m."}
+{"text": "Volunteer background checks must be renewed every two years. Forms are kept in the office filing cabinet, drawer three, and reviewed by Sandra Liu."}
+{"text": "Trophy engraving vendor: Brightline Awards, turnaround 10 business days. Orders over $300 need approval from the finance committee chair."}
+{"text": "Coach Ben Adeyemi asked that no new players join the varsity roster mid-season unless a starter is injured. Tryouts are held only in August."}
+{"text": "Parking pass policy: staff passes are numbered 1 to 40. Lost passes cost $25 to replace, and the replacement form is available from Ruth at the front desk."}
+{"text": "The cycling club's Saturday ride starts at 7 a.m. from the trailhead lot. Maximum group size is 12 riders; the route leader carries the first aid kit."}
+{"text": "Injury rehab protocol: ice for 15 minutes, twice daily. Athletes log pain levels on a 1-to-10 scale in the shared app before each session."}
+{"text": "Sponsor agreement with Northwind Sports requires logo placement on the left sleeve of all practice jerseys. Print run of 60 units is due by June 15."}
+{"text": "Rowing club rule: boats return to the bay rack by sunset. Coxswains sign the logbook, and damaged oars must be reported the same day to Hugo Lindqvist."}
+{"text": "Attendance policy: three unexcused absences in a season result in a one-game suspension. Excuses must be emailed to the team manager before practice starts."}
+{"text": "The women's soccer club is trialing a new kit supplier, Carrow Sport, for the spring season. Samples arrive February 12; decision to be made by February 20."}
+{"text": "Stadium concession prices frozen for the season: hot dog $4, popcorn $3, bottled water $2. Vendor Mei Tanaka reports sales weekly to the booster board."}
+{"text": "Coach Felix Brandt prefers players to arrive 30 minutes before scheduled warm-ups, with hydration checks logged on the clipboard at the field gate."}
+{"text": "Academy rule: players under 16 may not travel overnight without a signed guardian consent form. Forms are due one week before the trip to Renée at the office."}
+{"text": "Tennis club court booking: 90-minute slots, maximum two per member per week. Cancellations must be made 24 hours ahead or the court fee is charged."}
+{"text": "Scouting report template for the club: strengths, weaknesses, injury history, and one recommended drill. Reports are filed by Thursday and reviewed by Coach Maya Chen."}
+{"text": "Membership dues increase to $180 per year starting January 1. Existing members with auto-pay will see the change on their next billing cycle."}
+{"text": "The climbing gym requires belay certification for anyone using auto-belay lanes. Certification costs $20 and lasts one year; instructor Kwame Boateng runs sessions monthly."}
+{"text": "Post-game cleanup duty rotates weekly among the under-14 families. The current week is the Ortega family, and the sign-in sheet hangs by the restroom door."}
+{"text": "Board vote on Nov 18 approved a new scoreboard for Field 2 at a cost of $9,800. Installation is scheduled for the second week of January, weather permitting."}
+{"text": "Coach Lena Park's rule: no phones in the locker room during team meetings. Phones go in the wooden bin by the door, and she returns them after the session."}
+{"text": "Marguerite's farm stand opens Saturdays only from April through October. Prices for eggs are $6 per dozen, honey $12 per jar. Cash preferred; Venmo accepted for orders over $30."}
+{"text": "Dev team note: the irrigation controller API times out after 8 seconds. Retry logic set to three attempts with exponential backoff. Ticket FARM-214 remains open pending vendor response."}
+{"text": "Oskar says the north orchard frost warning hit at 2 a.m. Lost roughly a third of the apricot blossoms. Crew to prune damaged limbs before the next thaw."}
+{"text": "Community garden plot rules: no tilling beyond the marked borders, compost bins locked after dusk, and every member signs the sharing log for tool checkouts."}
+{"text": "Pilar prefers organic fertilizer only. No synthetic nitrogen on the beds near the schoolyard fence. Confirmed with the district office in March."}
+{"text": "Greenhouse thermostat set to 68 degrees day, 55 night. Humidity alarm triggers above 85 percent. Maintenance contractor is Rausch Heating, reachable on weekdays only."}
+{"text": "The Halvorsen family asked that the tomato trial plots not be sprayed before the county fair. Bees were seen on the cucumber flowers last week."}
+{"text": "Budget for the seed order is capped at $1,400 this season. Heirloom varieties take priority over hybrids. Pauline approves any purchase above $200."}
+{"text": "Pond water tested high for nitrates on the east parcel. Retest scheduled after two weeks of no fertilizer runoff. Results go to Dr. Anand at the extension office."}
+{"text": "Club garden walk moved from June 9 to June 16 due to rain forecast. Refreshments handled by the Thursday book group. Bring your own gloves."}
+{"text": "Tractor service due at 450 hours. Current reading 437. Hydraulic fluid topped off Monday. Keep the spare tire inflated; the back left one leaks slowly."}
+{"text": "Lars wants the hoop house vents automated before October. Sensor install quote came back at $2,850. Awaiting sign-off from the co-op board."}
+{"text": "Rooftop herb garden on the fourth floor: basil and mint only, no rosemary this year after the aphid outbreak. Watering schedule posted in the break room."}
+{"text": "Client wants cover crop mix changed to buckwheat and clover for the south forty. Seed delivery expected by April 3. Soil sample results pending."}
+{"text": "Beekeeping rule: hives must stay at least 30 feet from the property line. Smoker fuel is pine needles only. Gerda handles all swarm calls."}
+{"text": "Nursery stock order placed with Fennick Growers: 120 dwarf apple trees, 40 blueberry bushes. Delivery window is the second week of March, weather permitting."}
+{"text": "The raised bed project stalled because the lumber supplier raised prices by 18 percent. Team meeting Friday to decide whether to use cedar or pressure-treated pine."}
+{"text": "Weeding crew hours capped at six per day during the heat advisory. Water breaks every 45 minutes. Supervisor Tomasz logs heat index readings at each start."}
+{"text": "Vineyard harvest tentatively set for September 22. Brix target is 24. Sugar levels checked every Tuesday by Ines and her sampling kit."}
+{"text": "Ordered new drip tape for rows 1 through 9. Old tape cracked near the valve junctions. Installation scheduled with Ramón for the first dry week."}
+{"text": "Flower market stall fee went up to $75 per weekend. Need to decide whether to keep the Sunday spot or move to the Saturday market next season."}
+{"text": "Fungicide application must be logged within 24 hours in the compliance binder. Applicator certificate renewal due in May. Keep the binder in the shed office."}
+{"text": "Kids' garden program gets Tuesday afternoons. Maximum of 15 children per session. Snacks must be nut-free. Volunteer background checks cleared by the district."}
+{"text": "Goat shed roof repair estimate: $3,200. Hoping to fix before the kidding season starts in early February. Talk to Bernard about the cost split."}
+{"text": "The compost pile reached 160 degrees on Monday. Turn it again Thursday. Record temperatures in the green logbook and flag anything above 170."}
+{"text": "Orchard irrigation runs 6 to 8 a.m. only, to limit fungal spread. The night valve sticks, so Dimitri checks it manually before bed."}
+{"text": "Market garden CSA pickup moved to the church parking lot. Members must bring their own crates. Weekly share is 12 items, sign-up closes May 15."}
+{"text": "Herb nursery prices: basil flats $18, sage pots $6, lavender bundles $9. Wholesale discount applies to orders over 50 units. Contact Odile for quotes."}
+{"text": "Soil test on the Bramwell plot found low phosphorus. Recommend bone meal at 40 pounds per acre. Application pending weather window next week."}
+{"text": "Volunteer orientation for the arboretum is every first Sunday. Trowels and pruning shears are provided. No personal tools in the tool shed, please."}
+{"text": "Rainwater tank at the back of the lot holds 2,400 gallons. Overflow feeds the rain garden. Hose connection cracked; Kofi to replace the fitting this week."}
+{"text": "The seed library sign-out limit is three packets per person per month. Returns are encouraged in the same season. Saving seed from bolted lettuce is allowed."}
+{"text": "Lettuce bolted early because of the heat wave. Plan to succession plant every two weeks starting next month. Yield tracking spreadsheet is in the shared drive."}
+{"text": "Maple sap collection ends when buds start to swell, usually mid-March. Evaporator needs cleaning before next run. Dana has the keys to the sugarhouse."}
+{"text": "Garden shed alarm code changes every quarter. Current code is shared only with the three committee leads. Do not write it on the whiteboard."}
+{"text": "Pesticide-free certification audit scheduled for August 12. Auditor requires two years of purchase receipts. Ask Yusuf to compile the folder by July."}
+{"text": "Mulch delivery of eight cubic yards arrives Tuesday at 7 a.m. Drop zone is the gravel lot behind the greenhouses. Wheelbarrows are in the north shed."}
+{"text": "Hydroponic lettuce system pumps cycle every 20 minutes. Nutrient solution pH target 6.0. Logs checked by Nadia on weekends when the staff is off-site."}
+{"text": "Pumpkin patch opens October 1. Parking fee $5 per car, cash only. Hayrides run 10 a.m. to 4 p.m. on weekends. Insurance certificate on file with Gregor."}
+{"text": "Sunflower trial results show the dwarf variety bloomed 11 days earlier. Writing this up for the regional newsletter. Photos from plot C are attached in the folder."}
+{"text": "The farm's wash station drain clogged twice last month. Plumber Lenny recommended a grease trap. Quote requested, budget decision due at the next meeting."}
+{"text": "Mom asked me to block Saturday mornings on the family calendar for her physio appointments; she doesn't drive after the surgery, so someone needs to take her."}
+{"text": "Household budget cap for December gifts is $450 total across siblings. Dani wants to cover the nieces; Ravi has the nephews. Log each receipt in the shared sheet."}
+{"text": "Grandpa Teo's pills: metoprolol at 8am with breakfast, apixaban at 8pm. Don't double up if a dose is missed. Call the pharmacy on Oak Street, not the chain."}
+{"text": "Lease renewal for the Marsh Street flat is due 3 March. Rent goes up to 1,240 pounds. Keiko wants to negotiate before signing anything."}
+{"text": "Piano lessons for Mateo moved from Tuesdays to Thursdays at 4:15. Teacher Ms. Harrow asked that he practice twenty minutes daily, not in long bursts."}
+{"text": "Ground rule from the Okafor household: phones charge in the kitchen overnight. Teens get them back at 7:30am on school days, 9am on weekends."}
+{"text": "Aunt Rosalind's eightieth birthday dinner is booked for the 14th at Bellini's, private room for twelve. Deposit of 150 dollars paid. Cousins from Lagos confirmed."}
+{"text": "Dog Biscuit's vet appointment rescheduled to Friday 10:30. Bring the vaccine card and the stool sample in the sealed jar. No food after midnight."}
+{"text": "Wedding planning: venue contract needs signing by Halloween. Tomasz and Ines disagree on the string quartet. Ines has final say on music, Tomasz on catering."}
+{"text": "Weekly chore rota for the shared house: bins Tuesday (Priya), bathroom Friday (Ben), hoover Sunday (Jun). Swap only with written notice in the group chat."}
+{"text": "Dad's car insurance renews 14 May. Policy number is in the blue folder. He prefers paper statements. Do not add his name to Kira's policy without asking him first."}
+{"text": "The sourdough starter lives on the counter, not the fridge, for the Lindqvist family. Feed it twice daily at 7 and 19:00. Discard before every feed."}
+{"text": "Emergency contacts for little Sofia at school: Aunt Ruth first, then Mr. Patel next door, then the parents' work numbers. Pickup list updated 2 December."}
+{"text": "Anniversary trip budget: 2,800 euros for the Lisbon weekend. Hotel booked for 4 nights in Alfama. Dinner reservation at 8pm on the Saturday, table by the window."}
+{"text": "Harold's hearing aids need new batteries monthly, size 312. Order from the online store in bulk of sixty, not the pharmacy, which charges double."}
+{"text": "Family group chat rule: no sharing of photos of the kids on public channels. Anything with faces stays in the private album. Dimitri manages the shared album."}
+{"text": "The Adeyemi family cabin on Lake Rowan: no pets, quiet hours after 10pm, firewood costs 12 per bundle. Leave a cash tin on the porch for the wood delivery man."}
+{"text": "Nan's care home visit schedule: Mondays and Thursdays, 2 to 4pm. Bring the knitting and the lavender talc. Staff asked that visitors sign the book at reception."}
+{"text": "Sam's school trip permission slip is due Monday. Cost is 85 pounds, paid through the portal. Sam is allergic to tree nuts; flag this to the trip leader in writing."}
+{"text": "Monthly allowance for Leo and Maya: 20 for Leo, 25 for Maya, paid on the first. Savings jars split 60 percent to the bank envelope, 40 percent spending."}
+{"text": "Prescription refill for Gran Ida is due 15 January. Pharmacy holds the box until collected. Ask for the large-print leaflet; she can't read the standard one."}
+{"text": "Cousin Benedikt's baby shower at the community hall, Sunday 2pm. Catering by Aunt Mira. RSVP list closes Wednesday. No gifts over 50 euros per guest."}
+{"text": "Home office rule for Isabel: the door stays closed during calls, but the kids can knock for emergencies only. Lunch break 12:30 to 1, no exceptions on Fridays."}
+{"text": "Our new puppy Nugget is not allowed on the sofa until training is complete. Crate at night, water removed two hours before bed. Vet says 8 weeks minimum before the dog park."}
+{"text": "Christmas Eve dinner at the Rivera house: ham and tamales, Tía Lupe brings the rice. Guests arrive after 6. Gifts open after midnight mass, not before."}
+{"text": "Divorce mediation scheduled for 9 April at the downtown office. Both parties must bring tax returns from the last three years. Custody schedule under review. Keep all communication in writing."}
+{"text": "Grandma June prefers mornings for calls, never after 7pm because she gets confused. Speak slowly and avoid asking her to recall names. Her hearing is better on speaker."}
+{"text": "The reading nook is a family rule: no screens after 8pm in the children's wing. Library books due back the first Saturday. Fines paid from the jar on the bookshelf."}
+{"text": "Uncle Farid's will review with the solicitor is set for 22 June. Bring his original copies, not photocopies. Executor fee quoted at 1.5 percent of the estate."}
+{"text": "Tutoring for Ada: twice weekly, Mondays and Wednesdays, 45 minutes, 35 dollars per session. Cancel with 24 hours notice or the fee applies. Progress report every second Friday."}
+{"text": "Holiday gift wrap station in the hallway closet. Tape and scissors live in the drawer under the phone. Mrs. Kowalczyk asked that the wrapping paper stay out of the playroom."}
+{"text": "The Abebe family prayer schedule: Sundays at 6pm in the living room, Mama leads, kids read in turns. Snacks afterwards, no screens until the dishes are done."}
+{"text": "Fiona's new job starts 6 January, shift 7am to 3pm. Childcare booked with Mrs. Doyle on weekdays. Ask her to confirm pickup by 3:45 each day, not 4:00."}
+{"text": "Summer camp deposit for Lily is due 1 April, 200 dollars nonrefundable. Camp requires a signed medical form and proof of swimming level 2. Forms in the front pocket of her backpack."}
+{"text": "Dr. Priya Raman's clinic moved Thursday follow-ups to 2:40 PM after the lab courier stopped delivering before noon. Patients were told by text; Mrs. Oduya asked for a paper reminder."}
+{"text": "Ward 4C night shift: Nurse Tomasz Wilk requested no float assignments after 2 AM. Charge nurse Denise Park approved it for December only, pending a staffing review in January."}
+{"text": "Parking validation at Lakeview Medical: 3 hours free with a visit stamp. Stamps can be issued only by reception desks, not by volunteers at the east entrance kiosk."}
+{"text": "Hospice volunteer rota: Gerald Osei covers Tuesdays and alternate Sundays. He does not handle medication questions or family billing; those go to Sister Ana Lund."}
+{"text": "Pharmacy restock note: the oral morphine solution order was reduced from 12 to 6 bottles per week. Supplier Halden Pharma cited backorders until March."}
+{"text": "Dental clinic at Crosswater Community: sedation appointments need a sober adult escort confirmed by phone. Dr. Mei Lindqvist will not release a patient without that call."}
+{"text": "Physio studio Ng & Partners: the new intake form asks about blood thinners and prior falls. Keep the paper copy in the blue folder until the clinical system migration finishes."}
+{"text": "Dialysis unit schedule: Chair 7 is out of service for a leak repair, expected back Jan 9. Patients Vance and Bower have been moved to the 6 AM and 11 AM slots."}
+{"text": "Care home visitor policy (Willow Court): visits capped at two guests per resident, masks optional on the ground floor, required on the memory unit after 6 PM."}
+{"text": "Incident follow-up, Ward 2B: a fall near bed 14 on Dec 18 was logged without a witness. Matron Helen Sato asked staff to file witness statements within 48 hours."}
+{"text": "Home-care agency Brightpath: caregiver mileage reimbursed at 0.62 per mile. Overnight rates apply only to clients with a signed care plan on file before the shift starts."}
+{"text": "Pediatric clinic at St. Brennan's: the vaccine fridge alarm goes to Facilities first, then Dr. Adel Haddad's phone if unanswered after 15 minutes. Test it on the first Monday of each month."}
+{"text": "Telehealth setup for Dr. Lena Vogt: sessions run on the secure portal only. Patients who cannot install the app may join by phone, but notes must mention that the call was audio-only."}
+{"text": "Mobile dental van route: the Eastfield stop was dropped after two no-shows in one week. Coordinator Rafael Simms will revisit it once the bus line reroutes in spring."}
+{"text": "Rehab center kitchen: texture-modified meals need a separate tray color. Chef Ibrahim Noor says the purple trays are running low; order twelve more from Corvin Supply."}
+{"text": "Hospital chaplaincy: Reverend Joan Mbeki is available on call from 8 PM to 8 AM. Families should use the nurse station, not the switchboard, to request her after hours."}
