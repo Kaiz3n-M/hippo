@@ -858,8 +858,16 @@ fn parse() -> Cli {
     })
 }
 
+/// Windows gives a program's first thread 1 MB of stack, and an unoptimised
+/// build needs more to read the command line. A thread of our own has the same
+/// room everywhere.
+fn main() -> Result<()> {
+    let t = std::thread::Builder::new().name("hippo".into()).stack_size(8 << 20).spawn(run)?;
+    t.join().unwrap_or_else(|p| std::panic::resume_unwind(p))
+}
+
 #[tokio::main]
-async fn main() -> Result<()> {
+async fn run() -> Result<()> {
     let cli = parse();
     // Inside a model call's child process (see `model::CHILD_ENV`), hippo's
     // hooks and server never run: a model call cannot call back into hippo.
