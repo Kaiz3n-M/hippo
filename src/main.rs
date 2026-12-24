@@ -812,7 +812,7 @@ async fn main() -> Result<()> {
         // Never block or break the user's prompt: errors mean no output.
         let out = run_hook(&cli, event, format).unwrap_or_else(|x| {
             eprintln!("hippo hook: {x:#}");
-            String::new()
+            if matches!(event, HookEvent::SessionStart) { hook::not_working(&x) } else { String::new() }
         });
         print!("{}", format.render(matches!(event, HookEvent::SessionStart), &out));
         return Ok(());

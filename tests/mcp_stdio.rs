@@ -5,6 +5,29 @@ use std::io::{BufRead, BufReader, Write};
 use std::process::{Command, Stdio};
 
 #[test]
+fn a_damaged_database_is_told_at_session_start() {
+    let dir = std::env::temp_dir().join(format!("hippo-test-damaged-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("memory.db"), "not a database ".repeat(200)).unwrap();
+    let hook = |event: &str| {
+        let out = Command::new(env!("CARGO_BIN_EXE_hippo"))
+            .args(["hook", event])
+            .env("HIPPO_HOME", &dir)
+            .env_remove("HIPPO_DB")
+            .env("HIPPO_NO_MODEL", "1")
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        assert!(out.status.success());
+        String::from_utf8(out.stdout).unwrap()
+    };
+    let said = hook("session-start");
+    assert!(said.contains("not working") && said.contains("is damaged"), "{said}");
+    assert_eq!(hook("prompt"), "");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn serves_tools_over_stdio() {
     let dir = std::env::temp_dir().join(format!("hippo-test-{}", std::process::id()));
     let mut child = Command::new(env!("CARGO_BIN_EXE_hippo"))

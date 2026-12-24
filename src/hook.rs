@@ -287,6 +287,38 @@ fn is_locked(x: &anyhow::Error) -> bool {
     x.chain().any(|c| code(c) == Some(rusqlite::ErrorCode::DatabaseBusy))
 }
 
+/// What the session-start hook says when hippo cannot run at all: every later
+/// hook is silent, and the user would go on telling it things. Nothing while
+/// another process has the database, which passes.
+pub fn not_working(x: &anyhow::Error) -> String {
+    if is_locked(x) {
+        return String::new();
+    }
+    let why: String = x.to_string().chars().take(600).collect();
+    format!(
+        "hippo, the user's long-term memory, is not working in this session: nothing is recalled or saved. Tell \
+         the user, once. `hippo doctor` shows the reason: {why}\n"
+    )
+}
+
+/// `patiently`, where a failure is told and stops neither recall nor the prompt.
+fn try_save<T>(
+    engine: &mut Engine,
+    until: Instant,
+    failed: &mut Option<String>,
+    save: impl FnMut(&mut Engine) -> Result<T>,
+) -> Option<T> {
+    match patiently(engine, until, save) {
+        Ok(Some(o)) => return Some(o),
+        Ok(None) => *failed = Some("another process kept its database locked".into()),
+        Err(x) => {
+            eprintln!("hippo hook: {x:#}");
+            *failed = Some(x.to_string());
+        }
+    }
+    None
+}
+
 /// Save what the user stated, then (if `recall`) recall what bears on the
 /// prompt. It waits for a locked database until `until`.
 pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: Instant) -> Result<String> {
@@ -295,6 +327,7 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
         return Ok(String::new());
     }
     let mut saved: Vec<(i64, String)> = Vec::new();
+    let mut failed: Option<String> = None;
     engine.source = source::CAPTURE;
     // A statement holding a secret is not kept at all (an explicit
     // `remember` stores it masked); nor is one that reads as an instruction.
@@ -307,7 +340,7 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
     for f in facts.iter().filter(|f| keep(&f.text)) {
         let target = if f.scope == Scope::Global { GLOBAL } else { ns };
         let save = |e: &mut Engine| e.remember(target, &f.text, None, &["auto".to_string()], None);
-        let Some(o) = patiently(engine, until, save)? else { break };
+        let Some(o) = try_save(engine, until, &mut failed, save) else { break };
         if o.duplicate_of.is_none() {
             saved.push((o.id, f.text.clone()));
         }
@@ -327,7 +360,7 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
             };
             let save =
                 |e: &mut Engine| e.remember_until(ns, &t.text, None, &["auto".to_string()], None, &expiry);
-            let Some(o) = patiently(engine, until, save)? else { break };
+            let Some(o) = try_save(engine, until, &mut failed, save) else { break };
             if o.duplicate_of.is_none() {
                 temporary.push((o.id, t.text));
             }
@@ -374,6 +407,11 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
         out.push_str("hippo saved from this message: ");
         out.push_str(&saved.iter().map(|(id, t)| format!("#{id} {t}")).collect::<Vec<_>>().join(" "));
         out.push('\n');
+    }
+    if let Some(why) = failed {
+        out.push_str(&format!(
+            "hippo could not save what this message states ({why}): save it with remember later, or tell the user\n"
+        ));
     }
     if !temporary.is_empty() {
         out.push_str("hippo keeps for a while (not for good): ");
@@ -606,6 +644,7 @@ mod tests {
         let t = Instant::now();
         let out = super::prompt(&mut e, "shop", p, true, t + Duration::from_millis(400)).unwrap();
         assert!(out.contains("make ship") && !out.contains("saved from"), "{out}");
+        assert!(out.contains("could not save what this message states"), "{out}");
         assert!(t.elapsed() < Duration::from_secs(4), "{:?}", t.elapsed());
         assert_eq!(count(&mut e), 1);
         // Released while it waits: saved.
@@ -619,6 +658,18 @@ mod tests {
         });
         assert_eq!(count(&mut e), 2);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_save_that_fails_is_said_and_recall_goes_on() {
+        let mut e = Engine::in_memory(None).unwrap();
+        e.remember("shop", "Always deploy the shop with make ship", None, &[], None).unwrap();
+        let full =
+            "CREATE TRIGGER full BEFORE INSERT ON memories BEGIN SELECT RAISE(ABORT, 'disk is full'); END";
+        e.conn().execute_batch(full).unwrap();
+        let out = prompt(&mut e, "shop", "I prefer pnpm over npm. Now deploy the shop.", true).unwrap();
+        assert!(out.contains("make ship") && out.contains("could not save"), "{out}");
+        assert!(out.contains("disk is full") && !out.contains("saved from"), "{out}");
     }
 
     #[test]

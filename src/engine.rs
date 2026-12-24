@@ -1330,6 +1330,23 @@ fn snapshot_min() -> usize {
     std::env::var("HIPPO_SNAPSHOT_MIN").ok().and_then(|v| v.parse().ok()).unwrap_or(SNAPSHOT_MIN)
 }
 
+/// `e`, with the file it is about and, for a damaged one, a way out. Nothing
+/// here touches the file: what can still be read of it is the user's.
+fn cannot_open(path: &Path, e: anyhow::Error) -> anyhow::Error {
+    use rusqlite::ErrorCode::{DatabaseCorrupt, NotADatabase};
+    let code = e.downcast_ref::<rusqlite::Error>().and_then(|e| e.sqlite_error_code());
+    let p = path.display();
+    if !matches!(code, Some(DatabaseCorrupt | NotADatabase)) {
+        return e.context(format!("opening {p}"));
+    }
+    e.context(format!(
+        "{p} is damaged: hippo can neither read nor save memories. Quit your agents and move it, with the \
+         -wal and -shm files beside it, to another folder. To get back what can be read, run there: sqlite3 \
+         memory.db .recover | sqlite3 repaired.db, and put repaired.db in its place as memory.db; or restore \
+         a `hippo export`; or start empty"
+    ))
+}
+
 /// The engine servers share. One call that panicked must not take the memory
 /// away from the rest of the session: what it may have left half done is
 /// dropped, and read again from the database.
@@ -1365,7 +1382,10 @@ impl Engine {
             // SQLite gives its log the permissions of the database.
             private::create_new(path)?;
         }
-        let mut e = Self::with_conn(Connection::open(path)?, embedder)?;
+        let mut e = Connection::open(path)
+            .map_err(anyhow::Error::from)
+            .and_then(|c| Self::with_conn(c, embedder))
+            .map_err(|e| cannot_open(path, e))?;
         e.db = Some(path.to_path_buf());
         Ok(e)
     }
@@ -4824,6 +4844,16 @@ mod tests {
         let clean = secrets::redact_memory("The CI login is ci-bot", Some(&format!("ci.{tok}")), &[]);
         e.rewrite(&[(id, clean)]).unwrap();
         assert!(e.cues_of(id).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_damaged_database_is_named_with_a_way_out_and_left_alone() {
+        let (path, dir) = temp_db("damaged");
+        std::fs::write(&path, "not a database at all ".repeat(100)).unwrap();
+        let x = Engine::open(&path, None).err().unwrap();
+        assert!(x.to_string().contains("is damaged") && x.to_string().contains(".recover"), "{x}");
+        assert!(std::fs::read_to_string(&path).unwrap().starts_with("not a database"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
