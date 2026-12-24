@@ -2,7 +2,7 @@
 Two judges; the arms are mixed and never named to them."""
 import json,sys,os,re,random,collections
 sys.path.insert(0,os.environ['HIPPO_EVAL']+'/closest'); from run import Claude,HAIKU,SONNET
-src=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'label.py')).read(); DEF=eval(re.search(r"DEF=('''.*?''')",src,re.S)[1])
+src=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','hear','label.py')).read(); DEF=eval(re.search(r"DEF=('''.*?''')",src,re.S)[1])
 P=collections.OrderedDict()
 for l in open(sys.argv[1]): p=json.loads(l); P[p['i']]=p
 U=json.load(open(sys.argv[2])); os.makedirs(sys.argv[4],exist_ok=True); C=Claude(sys.argv[4],float(sys.argv[5])); JUDGES=[HAIKU] if os.environ.get('ONE') else [HAIKU,SONNET]

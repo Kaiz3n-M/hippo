@@ -1,7 +1,7 @@
 """python3 label2.py PROMPTS OUT_UNITS WORK CAP : cheap labels for DEVELOPMENT prompts: Haiku reads all, Sonnet those Haiku marked and as many it did not; Sonnet's word counts where it read."""
 import json,sys,re,os,collections,random
 sys.path.insert(0,os.environ['HIPPO_EVAL']+'/closest'); from run import Claude,HAIKU,SONNET
-s=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'label.py')).read(); SYS=eval(re.search(r'SYS=(".*?")\n',s)[1]); DEF=eval(re.search(r"DEF=('''.*?''')",s,re.S)[1]); ASK=DEF+eval(re.search(r"ASK=DEF\+('''.*?''')",s,re.S)[1])
+s=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','hear','label.py')).read(); SYS=eval(re.search(r'SYS=(".*?")\n',s)[1]); DEF=eval(re.search(r"DEF=('''.*?''')",s,re.S)[1]); ASK=DEF+eval(re.search(r"ASK=DEF\+('''.*?''')",s,re.S)[1])
 src,out,work,cap=sys.argv[1:5]; os.makedirs(work,exist_ok=True); C=Claude(work,float(cap)); P=[json.loads(l) for l in open(src)]
 show=lambda b:'\n\n'.join(f'<message n="{k}">\n(agent before: …{p["before"][-160:]!r})\n{p["text"][:1500]}\n</message>' for k,p in enumerate(b,1))
 def run(m,P):

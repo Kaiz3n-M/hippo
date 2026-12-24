@@ -116,5 +116,5 @@ The patterns were fitted again: they reach the messages of all 19 R prompts in d
 Limits: the replay shows one step per prompt, not the work that follows; one run each; the saves at unlabelled prompts are a
 sample of one in four, each counted four times. The judges give a saved memory the same letter in 58% of the cases.
 
-**Silent capture** (`40ef795`, kept): on 5,104 real prompts of 32 datasets it keeps 10 statements where next-0.16 keeps 12. The
+**Silent capture** (`40ef795`, kept): on 5,104 real prompts of 33 datasets it keeps 10 statements where next-0.16 keeps 12. The
 two that are gone were both wrong ("I used the …" read as a preference); nothing else changed.
