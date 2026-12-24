@@ -30,6 +30,7 @@ mod scan;
 mod secrets;
 mod sentence;
 mod session;
+mod settings;
 mod setup;
 mod snapshot;
 mod stack;

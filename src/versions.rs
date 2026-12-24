@@ -20,6 +20,7 @@ macro_rules! re {
         R.get_or_init(|| regex::Regex::new($src).expect("valid pattern"))
     }};
 }
+pub(crate) use re;
 
 mod files;
 
@@ -34,7 +35,7 @@ use std::time::{Duration, Instant};
 
 /// `f`, or nothing if it panics: a defect here must not take a save, a
 /// recall or the server with it.
-fn calmly<T: Default>(f: impl FnOnce() -> T) -> T {
+pub(crate) fn calmly<T: Default>(f: impl FnOnce() -> T) -> T {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_or_default()
 }
 
@@ -236,14 +237,14 @@ const BETWEEN: &[&str] = &[
     "requires", "required", "require", "needs", "constraint", "constrained", "range", "from", "old", "services", "all", "as", "of", "resolves", "declared", "by", "default", "wrapper", "provider", "installed", "must", "be", "has", "have", "platform", "forced", "used", "client", "chart", "helm", "driver", "held", "get", "gets",
 ];
 
-fn words(s: &str) -> impl Iterator<Item = &str> {
+pub(crate) fn words(s: &str) -> impl Iterator<Item = &str> {
     s.split(|c: char| !(c.is_alphanumeric() || matches!(c, '.' | '\'')))
         .map(|w| w.trim_matches('.'))
         .filter(|w| !w.is_empty())
 }
 
 /// Whether a sentence tells of something other than the project as it is.
-fn not_now(lower: &str) -> bool {
+pub(crate) fn not_now(lower: &str) -> bool {
     words(lower).any(|w| NOT_NOW.contains(&w))
         || ["no longer", "for example"].iter().any(|w| lower.contains(w))
         // "It used to be 3", but "2.7, used to check input".
@@ -388,9 +389,13 @@ const SIDE_DIRS: &[(&str, &str)] = &[
 
 /// A path that may be recorded and shown, of a file that sets versions.
 fn readable(path: &str) -> bool {
+    files::format(path).is_some() && plain_path(path)
+}
+
+/// A path of the project's own that can be shown as it is.
+pub(crate) fn plain_path(path: &str) -> bool {
     let plain = |b: u8| b.is_ascii_alphanumeric() || b"._-/+@".contains(&b);
-    files::format(path).is_some()
-        && path.len() <= 160
+    path.len() <= 160
         && path.bytes().all(plain)
         && !path.split('/').any(|d| d == ".." || SKIP_DIRS.iter().any(|s| d.eq_ignore_ascii_case(s)))
 }
@@ -410,14 +415,19 @@ fn parse(path: &str, text: &str, wanted: files::Wanted) -> File {
 /// The file at `rel` inside `root`: a regular one, not a link (it could
 /// point outside the project).
 fn read(root: &Path, rel: &str, wanted: files::Wanted) -> Option<File> {
+    Some(parse(rel, &text_of(root, rel, MAX_FILE)?, wanted))
+}
+
+/// The text of the file at `rel` inside `root`, as `read` reads it.
+pub(crate) fn text_of(root: &Path, rel: &str, max: u64) -> Option<String> {
     let mut p = root.to_path_buf();
     let mut last = None;
     for part in rel.split('/') {
         p.push(part);
         last = Some(std::fs::symlink_metadata(&p).ok().filter(|m| !m.is_symlink())?);
     }
-    last.filter(|m| m.is_file() && m.len() <= MAX_FILE)?;
-    Some(parse(rel, &std::fs::read_to_string(&p).ok()?, wanted))
+    last.filter(|m| m.is_file() && m.len() <= max)?;
+    std::fs::read_to_string(&p).ok()
 }
 
 /// The files of `root` that set versions, those nearest the root first, as
@@ -666,17 +676,18 @@ pub fn retain(conn: &Connection, id: i64, text: &str) -> anyhow::Result<()> {
 
 /// What a check may cost: files read, one call of git, and all of them.
 #[derive(Clone, Copy)]
-struct Limits {
-    files: usize,
+pub(crate) struct Limits {
+    pub(crate) files: usize,
     call: Duration,
     git: Duration,
 }
 
 /// For memories about to be shown to an agent.
-const QUICK: Limits =
+pub(crate) const QUICK: Limits =
     Limits { files: 100, call: Duration::from_millis(250), git: Duration::from_millis(300) };
 /// For `hippo tidy`, `doctor` and `ui`.
-const FULL: Limits = Limits { files: 5000, call: Duration::from_secs(2), git: Duration::from_secs(3) };
+pub(crate) const FULL: Limits =
+    Limits { files: 5000, call: Duration::from_secs(2), git: Duration::from_secs(3) };
 
 /// A memory to check: its id, its commit and its project's folder.
 pub type Memory = (i64, String, PathBuf);
@@ -847,11 +858,44 @@ fn at_parting<'a>(
     ask: &BTreeSet<(&'a str, &'a str)>,
     left: &mut Limits,
 ) -> Option<HashMap<(&'a str, &'a str), File>> {
+    let mut seen: HashMap<(&str, String), File> = HashMap::new();
+    let texts = texts_at_parting(root, ask, left)?.texts;
+    // Most commits have the same file.
+    let file = |((c, f), t): ((&'a str, &'a str), String)| {
+        let file = match seen.get(&(f, t.clone())) {
+            Some(x) => x.clone(),
+            None => {
+                let x = parse(f, &t, &|_, _| true);
+                seen.insert((f, t), x.clone());
+                x
+            }
+        };
+        ((c, f), file)
+    };
+    Some(texts.into_iter().map(file).collect())
+}
+
+/// Files as they were where the histories of their commit and HEAD part.
+pub(crate) struct Then<'a> {
+    pub(crate) texts: HashMap<(&'a str, &'a str), String>,
+    /// The commits that HEAD does not have.
+    pub(crate) beside: HashSet<&'a str>,
+}
+
+pub(crate) fn texts_at_parting<'a>(
+    root: &Path,
+    ask: &BTreeSet<(&'a str, &'a str)>,
+    left: &mut Limits,
+) -> Option<Then<'a>> {
     let commits: BTreeSet<&str> = ask.iter().map(|(c, _)| *c).collect();
     let list: String = commits.iter().map(|c| format!("{c}\n")).collect::<String>() + "^HEAD\n";
-    let beside = git(root, &["rev-list", "--ignore-missing", "--stdin"], list, left)??;
-    let beside = String::from_utf8_lossy(&beside).into_owned();
-    let beside: HashSet<&str> = beside.lines().collect();
+    // Nothing committed since: no need to ask.
+    let here = stale::head(root).is_some_and(|h| commits.iter().all(|c| *c == h));
+    let out =
+        if here { vec![] } else { git(root, &["rev-list", "--ignore-missing", "--stdin"], list, left)?? };
+    let out = String::from_utf8_lossy(&out).into_owned();
+    let out: HashSet<&str> = out.lines().collect();
+    let beside: HashSet<&str> = commits.iter().copied().filter(|c| out.contains(c)).collect();
     let mut base: HashMap<&str, String> = HashMap::new();
     for c in commits {
         let mut at = c.to_string();
@@ -863,27 +907,22 @@ fn at_parting<'a>(
     }
     let list = ask.iter().map(|(c, f)| format!("{}:{f}\n", base[c])).collect();
     let text = git(root, &["cat-file", "--batch"], list, left)??;
-    let (mut rest, mut seen, mut out) = (&text[..], HashMap::new(), HashMap::new());
+    let (mut rest, mut texts) = (&text[..], HashMap::new());
     for (c, f) in ask {
         // "<id> blob <size>", the content; or "<name> missing".
         let end = rest.iter().position(|b| *b == b'\n')?;
         let head = String::from_utf8_lossy(&rest[..end]).into_owned();
         rest = &rest[end + 1..];
-        let Some((id, n)) = head.split_once(" blob ").and_then(|(i, n)| Some((i, n.parse::<usize>().ok()?)))
-        else {
+        let Some(n) = head.split_once(" blob ").and_then(|(_, n)| n.parse::<usize>().ok()) else {
             continue;
         };
         let body = rest.get(..n)?;
         rest = rest.get(n + 1..)?;
         if n as u64 <= MAX_FILE {
-            // Most commits have the same file.
-            let file = seen
-                .entry((id.to_string(), *f))
-                .or_insert_with(|| parse(f, &String::from_utf8_lossy(body), &|_, _| true));
-            out.insert((*c, *f), file.clone());
+            texts.insert((*c, *f), String::from_utf8_lossy(body).into_owned());
         }
     }
-    Some(out)
+    Some(Then { texts, beside })
 }
 
 /// The most read of one call of git.
@@ -943,7 +982,7 @@ fn short(s: &str) -> bool {
 
 /// The path as a mark shows it: only the file's name if a folder's is long
 /// enough to say something.
-fn shown(file: &str) -> &str {
+pub(crate) fn shown(file: &str) -> &str {
     let (dir, name) = file.rsplit_once('/').unwrap_or(("", file));
     if dir.split('/').count() <= 5 && dir.split('/').all(short) { file } else { name }
 }

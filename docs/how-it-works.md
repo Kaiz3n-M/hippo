@@ -244,7 +244,8 @@ requirements files, go.mod, Gemfile and its lock, mix.exs, pom.xml, Gradle
 files, properties and version catalogs, .NET project files and global.json,
 version files (`.nvmrc`, `.tool-versions`, mise and the like), Dockerfiles,
 compose, CI workflows, pre-commit, Makefiles and Terraform. Other lock files
-are not read. Ports, limits, regions and other values are not looked at.
+are not read. For ports, limits, regions and the like, see
+[Settings that change](#settings-that-change).
 
 A wrong mark teaches people to ignore marks, so in doubt there is none:
 
@@ -320,6 +321,47 @@ version changed, the prompt hook takes 0.05 s more and the session start
   marked all the same.
 - A dependency in a commented-out block of a pom.xml or Gradle file counts.
 - TOML files over 64 KB or with more than 3,000 dots are not read.
+
+### Settings that change
+
+"Staging Postgres is on 5433" names no file either. When it is saved, hippo
+looks for the setting that holds its value: a port, a limit, a size, a time, a
+time of day, a region, a bucket, a log level. When that setting has another
+value later, the memory is shown with it: `(may be outdated: postgres.ports in
+docker-compose.yml is now 5434, was 5433)`. If the value still stands, nothing
+is said and no token spent. No model is used (`src/settings.rs`).
+
+**What is looked at.** The files git tracks that are configuration (YAML, TOML,
+JSON, INI, properties, HCL, Dockerfiles, Makefiles) or source code, up to 256 KB
+each and 3,000 files or 24 MB in all, configuration first. They are not parsed
+language by language: an assignment looks much the same in all of them, and
+indentation tells what it is in. `24 * time.Hour`, `86400` and `1d` are one day.
+
+**What is kept**: the file, the name of the setting and the value the memory
+itself has. A setting is kept if its name, or what it is inside of, has the
+words of the memory. How many it needs depends on the value: `5433` and
+`eu-west-1` say something alone, `20` does not. Nothing is kept when
+
+- another setting fits the words as well and has another value (the pool size
+  of `dev.toml` and that of `prod.toml`), or the memory names an environment
+  and the file another one;
+- the memory is about the past, a decision, a rule or a plan ("must", "we
+  agreed", "we moved from"), or about somebody else's system;
+- the file is for secrets by its name (`.env*`, `*.tfvars`, `secrets.*`, ...),
+  written by a tool, a lock file, a link, ignored or not tracked; or the
+  setting is a secret's by its name.
+
+**When it is shown**, those few files are read again. A mark needs all of this:
+the value stands in none of its places any more; the places agree on the new
+one; it is of the same kind; and git says the file had the memory's value at
+the memory's commit, in this branch's history. A branch that never had the
+value is not a change. A setting that is gone says nothing; one that moved to
+another file is followed only if its name is long enough and the only one.
+A memory saved by an older hippo is looked up the first time it is shown.
+
+A mark can show only a path, the name of a setting and one short value.
+
+[Measurements and the rule they were held to](../eval/settings/README.md).
 
 ## Playbooks
 

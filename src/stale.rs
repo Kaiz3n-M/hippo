@@ -20,6 +20,7 @@
 //! cache the result for the hooks. Nothing is ever changed or deleted here.
 
 use crate::glossary;
+use crate::settings;
 use crate::versions;
 use anyhow::Result;
 use rusqlite::{Connection, params};
@@ -52,6 +53,7 @@ pub fn migrate(conn: &Connection) -> Result<()> {
     if !has {
         conn.execute_batch(SCHEMA)?;
     }
+    settings::migrate(conn)?;
     versions::migrate(conn)
 }
 
@@ -833,6 +835,7 @@ fn for_each_entry(d: &[u8], mut f: impl FnMut(&[u8], u32, u32)) -> Option<()> {
 /// Record where and when memory `id` was saved, with the references of its
 /// text that hold now. Memories without any reference get no row.
 pub fn record(conn: &Connection, id: i64, text: &str, repo: &Repo) -> Result<()> {
+    settings::record(conn, id, text, &repo.root)?;
     let refs = holding(text, repo);
     if !versions::record(conn, id, text, &repo.root)? && refs.is_empty() {
         return Ok(());
@@ -849,6 +852,7 @@ pub fn record(conn: &Connection, id: i64, text: &str, repo: &Repo) -> Result<()>
 /// longer names: they were copied from the text as it was.
 pub fn retain_named(conn: &Connection, id: i64, text: &str) -> Result<()> {
     versions::retain(conn, id, text)?;
+    settings::forget(conn, id)?;
     let row = conn
         .query_row("SELECT refs, gone FROM memory_code WHERE id = ?1", [id], |r| {
             Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
@@ -1045,6 +1049,7 @@ pub fn notes(conn: &Connection, ids: &[i64], here: Option<&Repo>) -> HashMap<i64
     if ids.is_empty() {
         return out;
     }
+    let mut settings = settings::reasons(conn, ids, here, false);
     let Ok(provs) = load(conn, Some(ids), &[]) else { return out };
     let mut probes: HashMap<PathBuf, Probe> = HashMap::new();
     let mut versions = version_reasons(conn, &provs, here, false);
@@ -1053,9 +1058,14 @@ pub fn notes(conn: &Connection, ids: &[i64], here: Option<&Repo>) -> HashMap<i64
         let probe = probes.entry(root.to_path_buf()).or_insert_with(|| Probe::new(root));
         let mut reasons = quick(p, probe);
         reasons.extend(versions.remove(&p.id).into_iter().flatten().map(Reason::plain));
+        reasons.extend(settings.remove(&p.id).into_iter().flatten().map(Reason::plain));
         if let Some(n) = note(&reasons) {
             out.insert(p.id, n);
         }
+    }
+    // A memory may name nothing else of the code.
+    for (id, r) in settings {
+        out.extend(note(&r.into_iter().map(Reason::plain).collect::<Vec<_>>()).map(|n| (id, n)));
     }
     out
 }
@@ -1197,6 +1207,9 @@ pub fn scan(conn: &Connection, nss: &[&str], here: Option<&Repo>) -> Result<Vec<
 
     let mut out = Vec::new();
     let mut versions = version_reasons(conn, &provs, here, true);
+    let set = settings::kept(conn, nss)?;
+    let ids: Vec<i64> = set.iter().map(|(id, ..)| *id).collect();
+    let mut settings = settings::reasons(conn, &ids, here, true);
     let mut upd = conn.prepare_cached("UPDATE memory_code SET gone = ?1 WHERE id = ?2")?;
     for p in &provs {
         let Some(root) = root_for(p, here) else { continue };
@@ -1222,6 +1235,7 @@ pub fn scan(conn: &Connection, nss: &[&str], here: Option<&Repo>) -> Result<Vec<
         let fresh = Prov { gone, ..p.clone() };
         let mut reasons = quick(&fresh, probe);
         reasons.extend(versions.remove(&p.id).into_iter().flatten().map(Reason::plain));
+        reasons.extend(settings.remove(&p.id).into_iter().flatten().map(Reason::plain));
         if reasons.is_empty() {
             continue;
         }
@@ -1277,6 +1291,18 @@ pub fn scan(conn: &Connection, nss: &[&str], here: Option<&Repo>) -> Result<Vec<
         let fix = fix.filter(|t| *t != p.text);
         out.push(Finding { id: p.id, ns: p.ns.clone(), text: p.text.clone(), reasons, fix });
     }
+    // Those that name nothing else of the code.
+    for (id, ns, text) in set {
+        if let Some(r) = settings.remove(&id) {
+            out.push(Finding {
+                id,
+                ns,
+                text,
+                reasons: r.into_iter().map(Reason::plain).collect(),
+                fix: None,
+            });
+        }
+    }
     Ok(out)
 }
 
@@ -1302,8 +1328,9 @@ fn renamed_to(map: &HashMap<String, String>, f: &str) -> Option<String> {
 /// Record a memory again against the code as it is now ("still true"):
 /// references that no longer hold stop being checked.
 pub fn reanchor(conn: &Connection, id: i64) -> Result<bool> {
+    let set = settings::again(conn, id)?;
     let p = load(conn, Some(&[id]), &[])?;
-    let Some(p) = p.into_iter().next() else { return Ok(false) };
+    let Some(p) = p.into_iter().next() else { return Ok(set) };
     if !p.root.is_dir() {
         return Ok(false);
     }
