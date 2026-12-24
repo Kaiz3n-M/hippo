@@ -126,8 +126,17 @@ fn git_dirs(root: &Path) -> Option<(PathBuf, PathBuf)> {
         return None;
     }
     let Ok(common) = std::fs::read_to_string(own.join("commondir")) else {
-        // A submodule, or `git init --separate-git-dir`.
-        return Some((own.clone(), own));
+        // A submodule, whose git directory says where it is checked out, or
+        // `git init --separate-git-dir`: not the `.git` of another folder.
+        let config = std::fs::read_to_string(own.join("config")).unwrap_or_default();
+        let elsewhere = match setting(&config, "core", "worktree") {
+            Some(w) => {
+                let w = follow(&own, &w);
+                w.join(".git").exists() && canonical(&w) != canonical(root)
+            }
+            None => own.file_name().is_some_and(|n| n == ".git") && own.parent() != Some(root),
+        };
+        return (!elsewhere).then(|| (own.clone(), own));
     };
     let back = follow(&own, &std::fs::read_to_string(own.join("gitdir")).ok()?);
     // Gone: the worktree was moved by hand, and git has not noticed yet.
@@ -666,17 +675,23 @@ pub enum Named {
 }
 
 pub fn named(conn: &Connection, p: &Project, name: &str) -> Named {
-    if name == p.ns {
+    // Agents write names with spaces around them or capitals of their own.
+    let name = name.trim();
+    let same = |a: &str| !a.is_empty() && a.to_lowercase() == name.to_lowercase();
+    if same(&p.ns) {
         return Named::Here(None);
+    }
+    if same(GLOBAL) {
+        return Named::Other(GLOBAL.into());
     }
     let Some(place) = &p.place else { return Named::Other(name.into()) };
     let all = rows(conn).unwrap_or_default();
-    if [&place.was, &place.base, &place.alias].iter().any(|n| *n == name) {
-        return Named::Here(all.iter().find(|r| r.ns == name).map(|r| long_name(&all, r)));
+    if [&place.was, &place.base, &place.alias].iter().any(|n| same(n)) {
+        return Named::Here(all.iter().find(|r| same(&r.ns)).map(|r| long_name(&all, r)));
     }
     // The longer name of a repository that has a plain one.
     let taken = all.iter().any(|r| r.ns == name) || holds(conn, name).unwrap_or(true);
-    match all.iter().find(|r| !taken && r.ns == r.base && long_name(&all, r) == name) {
+    match all.iter().find(|r| !taken && r.ns == r.base && same(&long_name(&all, r))) {
         Some(r) => Named::Other(r.ns.clone()),
         None => Named::Other(name.into()),
     }

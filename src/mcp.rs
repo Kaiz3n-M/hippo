@@ -686,10 +686,11 @@ impl Hippo {
     /// The namespace an agent means by `n`, and, when that is this project
     /// though another has the name `n`, the other's longer name.
     fn named(&self, e: &Engine, n: &str) -> (String, Option<String>) {
-        match self.project.as_ref().map(|p| project::named(e.conn(), p, n.trim())) {
-            Some(project::Named::Here(other)) => (self.namespace.clone(), other),
-            Some(project::Named::Other(o)) => (o, None),
-            None => (n.to_string(), None),
+        let given = || project::Project { ns: self.namespace.clone(), place: None };
+        let p = self.project.clone().unwrap_or_else(given);
+        match project::named(e.conn(), &p, n) {
+            project::Named::Here(other) => (self.namespace.clone(), other),
+            project::Named::Other(o) => (o, None),
         }
     }
 

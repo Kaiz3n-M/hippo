@@ -161,6 +161,18 @@ fn a_git_file_that_no_repository_knows_opens_no_memory() {
     fs::create_dir_all(&bad).unwrap();
     fs::copy(fix.join(".git"), bad.join(".git")).unwrap();
     assert_eq!(ns(&e, &bad), "theme");
+    // Or straight at a repository, or at a submodule of it.
+    let lib = d.git("work/shop/.git/modules/lib", "");
+    fs::write(lib.join("config"), "[core]\n\tworktree = ../../../lib\n").unwrap();
+    fs::create_dir_all(shop.join("lib")).unwrap();
+    fs::write(shop.join("lib/.git"), "gitdir: ../.git/modules/lib\n").unwrap();
+    assert_eq!(ns(&e, &shop.join("lib")), "lib");
+    for (name, to) in [("skin", "work/shop/.git"), ("font", "work/shop/.git/modules/lib")] {
+        let bad = d.at(&format!("downloads/{name}"));
+        fs::create_dir_all(&bad).unwrap();
+        fs::write(bad.join(".git"), format!("gitdir: ../../{to}\n")).unwrap();
+        assert_eq!(ns(&e, &bad), name);
+    }
     // A worktree moved by hand: git finds out later, hippo now.
     fs::rename(&fix, d.at("work/moved")).unwrap();
     assert_eq!(ns(&e, &d.at("work/moved")), "shop");
@@ -401,4 +413,9 @@ fn what_an_agent_calls_its_project() {
     assert_eq!(named(c, &b, "acme/shop"), Named::Other("shop".into()));
     assert_eq!(named(c, &a, "me/shop"), Named::Other("me/shop".into()));
     assert_eq!(named(c, &a, "blog"), Named::Other("blog".into()));
+    // In other capitals, or with spaces.
+    assert_eq!(named(c, &f, " Fix "), Named::Here(None));
+    assert_eq!(named(c, &b, "Shop"), Named::Here(Some("acme/shop".into())));
+    assert_eq!(named(c, &b, "Acme/Shop"), Named::Other("shop".into()));
+    assert_eq!(named(c, &a, "Global"), Named::Other(GLOBAL.into()));
 }

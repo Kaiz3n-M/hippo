@@ -1117,7 +1117,7 @@ async fn main() -> Result<()> {
                 let sc = engine.scorer();
                 c.sort_by(|a, b| engine::score_as(&p, sc, b).total_cmp(&engine::score_as(&p, sc, a)));
                 println!("scorer {sc:?}, threshold {:.2}", engine.threshold());
-                let mems = engine.list(&ns, usize::MAX, None)?;
+                let mems = engine.list_project(&ns, usize::MAX, None)?;
                 for x in c.iter().take(k) {
                     let text =
                         mems.iter().find(|m| m.id == x.id).map(|m| m.text.as_str()).unwrap_or_default();
