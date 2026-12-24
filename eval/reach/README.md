@@ -2,6 +2,9 @@
 
 If the right memory is in `recall`'s reply the answer is nearly always right ([eval/order](../order/README.md)). So: where are the missing ones lost, and what brings them in?
 
+**In short:** a third of the losses are places taken by false matches, a third stand 11th to 20th, a third are further away. A reply whose length goes by how sure the encoders are looked good on development data (893 to 914 of 960) and **failed its blind test**: a gain, but
+too small and not shown. It is not in hippo; the code is [`lead.patch`](lead.patch).
+
 ## Where they are lost
 
 Sets F, G and H (used up before, development only), 320 answerable questions each, the calls Haiku 5.5 wrote from the tool's definition, answered by next-0.16's engine. Ranks come from the encoders' stored vectors and a dump of the
@@ -37,11 +40,38 @@ words, next to nothing.
 **A slip in 0.16's code** is part of row 1. Matches past the third are to give way to what the encoders find closer, but only if one of them was also among the encoders' 20 nearest: when none was, so when the two disagree most, all the
 reranker's matches stayed.
 
-## What changes
+## What was tried: a length that goes by the encoders' lead
 
-**The length of a reply goes by how sure the encoders are.** Until now 350 tokens when nothing matched and about 250 beside matches, for every question. Now from 220, when the nearest memory leads by 1.8 spreads or more, to 500, when it leads
+**The length of a reply goes by how sure the encoders are.** In 0.16 350 tokens when nothing matched and about 250 beside matches, for every question. With the patch from 220, when the nearest memory leads by 1.8 spreads or more, to 500, when it leads
 by 0.7 or less, in a straight line between. Matches keep their first three places; behind them the encoders' order fills the length. Replies whose matches alone take over 500 tokens, a timeline, `k` above 10, a caller's own smaller `budget` and
-a store without the encoders' vectors are as they were. And the slip above is mended. No model, no file, no word in a tool definition.
+a store without the encoders' vectors are as they were. The patch also mends the slip above. No model, no file, no word in a tool definition.
+
+## On development data
+
+**Real servers** (sets F, G, H: these chose the numbers, so an upper guess), right memory in the reply, 0.16 and then this:
+
+| | F | G | H | all 960 |
+|---|---:|---:|---:|---:|
+| with 1,000 more | 298, 307 | 303, 307 | 292, 300 | **893, 914** |
+| alone | 316, 317 | 317, 318 | 314, 314 | 947, 949 |
+
+Tokens a reply on H, the only set with calls for unanswerable questions: 301, 332 with 1,000 more and 288, 300 alone. Answerable questions get shorter replies (G: 302, 279 and 287, 236), unanswerable ones longer, since nothing leads there. Questions that need several
+memories ([eval/several](../several/README.md), 120): all of them in one reply 93, 99 with 900 more; 107, 105 alone. Haiku read 140 unanswerable questions of H whose replies got longer: wrong 2, then 1.
+
+**Tried and left** (replayed; the replay has 895 of 960 for 0.16 with 1,000 more, and 317 tokens):
+
+| | with 1,000 more | |
+|---|---:|---|
+| the slip mended, nothing else | 900 | same length |
+| 350 instead of about 300 tokens for every question | 910 | 340 tokens, alone too |
+| 600 for every question | 926 | about 500 tokens |
+| 200 to 600 by the lead | 921 | replies to unanswerable questions a third longer |
+| the encoders' nearest one to five always shown | 902 to 906 | nothing on top of a length by the lead |
+| other fusions: the best wording or encoder, other weights, ranks, a penalty for memories near everything, the question counted double | 859 to 910, where the mean has 905 | no better than chance |
+| no matches first, only the encoders' order | 928 against 921 | questions that need several memories: 87 against 100 |
+
+**What would come next: cues that the encoders read.** Agents write `cues` when they save, but the encoders, which order what is close, do not read them. Haiku wrote cues for 1,053 of set H's 1,360 memories (ten at a time, from `remember`'s definition). Replayed with
+1,000 more, of 320: no cues 293; cues as 0.16 uses them 295; read in one vector with the text 300; with this change 302 without and 305 with them. One set and small numbers; it costs no token and no file, but every vector is made once more. Not built.
 
 ## The rule for the blind test, written before the worlds exist
 
@@ -63,3 +93,26 @@ If it fails, it stays out; the mended slip alone would then need a test of its o
 
 **Frozen** 2026-12-24, before a call was written or a question looked at (only the counts were seen: 527 questions with one or more memories, 314 that nothing stored answers): old `160b22e2626ae832ab0345c17335fc8793695caf191a684bbd8cfcf5c055536d`, new `9d637148b97bffabf4805559109579662d75403af93421b305e687ad28ea2fa5`, worlds as written
 `e61d714cd024178e02f2a11ff257146d0ae8f77b8b0c375618cb9aee6f3dca04`. Two changes to the plan came after the rule's first commit and before this one: 220 to 500 tokens instead of 200 to 600, which on set H made replies to unanswerable questions a third longer; and all questions are read, not a part.
+
+## Result: it fails on points 1 and 2, and is not in hippo
+
+Run once on 24 December 2026. 457 questions with one memory, 70 with several, 314 that nothing stored answers. Points with 95% ranges, sign tests.
+
+| | large (1,000 more) | small |
+|---|---|---|
+| 1, 3. right memory in the reply, one memory | 435 → 441, **+1.3 (+0.2 to +2.6), +7 -1, p = 0.07**: asked +2 and p < 0.05, **fails** | 455 → 455, holds |
+| 2, 3. right answers, of 527 | 422 → 431, **+1.7 (-1.1 to +4.6)**, p = 0.31: asked a lower end above -1, **fails** | 482 → 486, +0.8 (-1.3 to +2.8), holds |
+| 4. several memories, all in the reply, of 70 | 55 → 56, holds | 64 → 62, -2.9, holds barely |
+| 5. wrong, unanswerable, of 314 | 3 → 2, holds | 2 → 2, holds |
+| 5. wrong, answerable, of 527 | 13 → 9, holds | 4 → 3, holds |
+| 6. tokens a reply | 334 → 294 | 276 → 256: together **10% fewer**, holds |
+
+Time: the same calls by turns to both builds, 200 pairs: 136.1 and 131.6 ms, paired difference -0.6. Holds.
+
+**Why less than on F, G and H.** There was less to bring in: 22 of 457 missing (4.8%) where the development sets had 7.0%. Of these it brought in 7 and lost 1, near the third it brought in there. On set I, which chose nothing here
+([eval/next16](../next16/BLIND.md), its first calls), it is the same: one memory 308 → 311 of 320 with 1,000 more and 315 → 317 alone; several 76 → 75 and 93 → 94 of 120.
+
+**What stands.** No loss was shown anywhere, and replies are a tenth shorter on the blind worlds (on H, with more unanswerable questions, they were longer). Whoever wants it for the tokens needs a rule that says so and new worlds. The slip alone was not tested:
+in the replay it is worth 5 of 960.
+
+**Not checked:** other readers than Haiku; labels by hand; further calls by the reader; stores far above 1,000; long memories, as in chat histories, beside a sure lead (LongMemEval, LoCoMo).

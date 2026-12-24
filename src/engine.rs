@@ -167,20 +167,6 @@ pub struct Hit {
     pub score: f32,
 }
 
-/// What `Engine::recall_asked` adds to what matches.
-#[derive(Clone, Debug, Default)]
-pub struct Close {
-    /// The next best memories, best first.
-    pub hits: Vec<Hit>,
-    /// `hits` holds what matches past the first `FOLLOWED` too, in the
-    /// encoders' order, which is the better one there.
-    pub mixed: bool,
-    /// How far the nearest memory is ahead of the fifth, in the encoders'
-    /// cosine: far when they are sure, next to nothing when they are not.
-    /// None without encoders.
-    pub lead: Option<f32>,
-}
-
 /// Raw scoring components of one candidate, kept separate so the benchmark
 /// can re-score under different `Params` without searching again.
 #[derive(Clone, Debug)]
@@ -327,9 +313,6 @@ const NAME_RARE: u32 = 15;
 /// over a large store. More finds more of what several memories answer
 /// together, and loses single ones (eval/several).
 const FOLLOW_BONUS: f32 = 0.025;
-
-/// The memory over which `Close::lead` is measured: the fifth nearest.
-const LEAD_OVER: usize = 4;
 
 /// `recall_asked` makes the vectors of up to this many memories that have
 /// none (saved by a hook, say) itself, in a few milliseconds; more are left
@@ -2081,11 +2064,11 @@ impl Engine {
         query: &str,
         k: usize,
         wide: bool,
-    ) -> Result<(Vec<Hit>, Close)> {
+    ) -> Result<(Vec<Hit>, Vec<Hit>)> {
         let clock = self.params.clock.unwrap_or_else(now);
         let spread = if wide { Spread::Best } else { Spread::Related };
         if self.params.time_aware && when::parse(query, clock).is_some_and(|(_, rest)| is_generic(&rest)) {
-            return Ok((self.recall_deep(nss, query, k, spread)?, Close::default()));
+            return Ok((self.recall_deep(nss, query, k, spread)?, vec![]));
         }
         let saved = self.params;
         self.params.rerank_n = saved.rerank_n.max((WIDE_RERANK * k).min(WIDE_RERANK_MAX));
@@ -2102,10 +2085,10 @@ impl Engine {
         query: &str,
         k: usize,
         spread: Spread,
-    ) -> Result<(Vec<Hit>, Close)> {
+    ) -> Result<(Vec<Hit>, Vec<Hit>)> {
         if !self.params.close {
             let (cands, hints) = self.search(nss, query)?;
-            return Ok((self.matches(nss, query, cands, &hints, k, spread)?, Close::default()));
+            return Ok((self.matches(nss, query, cands, &hints, k, spread)?, vec![]));
         }
         // The encoders read the question while the reranker reads the
         // candidates: neither waits for the other.
@@ -2136,10 +2119,6 @@ impl Engine {
                 (self.by_rank_of_all(nss, query, cands, &hints)?, false)
             }
         };
-        let lead = by_meaning.then(|| match (order.first(), order.get(LEAD_OVER)) {
-            (Some(a), Some(b)) => a.0 - b.0,
-            _ => f32::INFINITY,
-        });
         // Beside a question about a project's code, what is personal stays out
         // unless the question is about the user, and then only the nearest.
         let personal = |id: i64| self.is_personal(id);
@@ -2151,7 +2130,7 @@ impl Engine {
             (true, false) => (CLOSE_PERSONAL, of_project.map_or(f32::INFINITY, |x| x - CLOSE_NEARLY)),
         };
         // Past the first few, the encoders order what matches better than the
-        // reranker does, so `mcp::reply` takes the rest of `hits` from there.
+        // reranker does, so `mcp::reply` may take the rest of `hits` from there.
         let mixed =
             by_meaning && hints.events.is_empty() && hints.window.is_none() && spread == Spread::Related;
         let kept = if mixed { FOLLOWED } else { usize::MAX };
@@ -2184,7 +2163,7 @@ impl Engine {
             })
             .take(k)
             .collect();
-        Ok((hits, Close { hits: close, mixed, lead }))
+        Ok((hits, close))
     }
 
     /// A second step: "who reviews changes to the service Petra owns?" is
@@ -2772,7 +2751,7 @@ impl Engine {
         let since = self.clock() - 3600;
         Ok(hits
             .into_iter()
-            .chain(close.hits)
+            .chain(close)
             .find(|h| {
                 let m = &h.memory;
                 m.id < id && m.created_at < since && !crate::stack::is_fact(m.key.as_deref())

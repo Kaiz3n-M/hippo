@@ -649,7 +649,7 @@ pub(crate) mod tests {
         e.params.tau_lex = 99.0;
         let (hits, close) = e.recall_asked(&["p"], q, 20, false).unwrap();
         assert!(hits.is_empty());
-        close.hits.iter().map(|h| h.memory.id).collect()
+        close.iter().map(|h| h.memory.id).collect()
     }
 
     #[test]
@@ -922,11 +922,10 @@ pub(crate) mod tests {
         fill(&db, Place::Own, own.as_ref()).unwrap();
         e.set_encoder(own.clone(), None);
         let after = mcp::reply(&mut e, &["p"], q, None, None).unwrap();
-        // The best matches stay; the reply is as long as one may be where the
-        // encoders cannot tell.
+        // The best matches stay; the reply does not grow.
         let first = |r: &str| r.lines().take(3).map(str::to_string).collect::<Vec<_>>();
         assert_eq!(first(&before), first(&after));
-        assert!(before.lines().count() > 4 && after.len() <= 4 * mcp::UNSURE_ROOM, "{after}");
+        assert!(before.lines().count() > 4 && after.len() <= before.len() + 4 * mcp::CLOSE_BESIDE, "{after}");
         assert!(after.contains("Joao"), "{after}");
         // No memory twice.
         let mut ids: Vec<&str> = after.lines().filter_map(|l| l.split(' ').next()).collect();
@@ -936,48 +935,6 @@ pub(crate) mod tests {
         assert_eq!(ids.len(), n);
         // A narrower request is not made wider.
         assert_eq!(mcp::reply(&mut e, &["p"], q, Some(2), None).unwrap().lines().count(), 2);
-    }
-
-    #[test]
-    fn a_reply_is_longer_when_the_encoders_cannot_tell() {
-        let d = dir("lead");
-        let db = d.0.join("t.db");
-        let mut e = Engine::open(&db, None).unwrap();
-        e.remember("p", "The kettle is for tea and nothing else at all", None, &[], None).unwrap();
-        for i in 0..40 {
-            let t = format!("Note number {i} is about shelf {i}, where box {i} stands, painted by hand {i}");
-            e.remember("p", &t, None, &[], None).unwrap();
-        }
-        e.params.tau_lex = 99.0;
-        let mut size = |word: &'static str| {
-            let own = Arc::new(Likes(word, Mutex::default()));
-            fill(&db, Place::Own, own.as_ref()).unwrap();
-            e.set_encoder(own, None);
-            mcp::reply(&mut e, &["p"], "what is it", None, None).unwrap().chars().count() / 4
-        };
-        let (sure, unsure) = (size("kettle"), size("nothing at all like this"));
-        assert!(sure <= mcp::SURE_ROOM && sure > mcp::SURE_ROOM - 40, "{sure}");
-        assert!(unsure > sure + 100 && unsure <= mcp::UNSURE_ROOM, "{unsure}");
-    }
-
-    #[test]
-    fn matches_the_encoders_find_far_off_make_room_too() {
-        let d = dir("slip");
-        let db = d.0.join("t.db");
-        let mut e = Engine::open(&db, None).unwrap();
-        for i in 0..30 {
-            e.remember("p", &format!("The kettle {i} whistles"), None, &[], None).unwrap();
-        }
-        for i in 0..8 {
-            e.remember("p", &format!("Petra owns service {i}, as said"), None, &[], None).unwrap();
-        }
-        let own = Arc::new(Likes("kettle", Mutex::default()));
-        fill(&db, Place::Own, own.as_ref()).unwrap();
-        e.set_encoder(own, None);
-        // None of the matches is among the encoders' nearest.
-        let r = mcp::reply(&mut e, &["p"], "which service does Petra own", None, None).unwrap();
-        assert_eq!(r.lines().filter(|l| l.contains("Petra")).count(), crate::engine::FOLLOWED, "{r}");
-        assert!(r.contains("kettle"), "{r}");
     }
 
     /// One that never works.
@@ -1090,7 +1047,7 @@ pub(crate) mod tests {
                 e.set_encoder(Fake::new("fake"), None);
             }
             let (_, close) = e.recall_asked(&["shop", mcp::GLOBAL], q, 20, false).unwrap();
-            close.hits.iter().any(|h| h.memory.id == ham.id)
+            close.iter().any(|h| h.memory.id == ham.id)
         };
         let q = "what is there with ham for the Christmas dinner";
         // Only the encoder's word counts for that; a question that speaks of
