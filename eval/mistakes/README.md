@@ -264,3 +264,32 @@ the same to the letter. Without those two projects the build avoids 42 of 64,
 Not measured: the build with the switch off (it differs from `next-0.16` by the
 words about needless saves and the "actually, I want" rule), other models, and
 real Claude Code sessions. The limits above still hold.
+
+## Fourth round, real Claude Code: the rule, written before its traps exist
+
+`live.py` runs `claude -p` with hippo's hooks and MCP server as `hippo setup
+claude-code` writes them, isolated as in `eval/agentic/run.py`. Session 1: a
+task, and the user's correction if the mistake was made. Its work is committed
+and 30 other notes are saved. Session 2, a new process: a task of several steps
+that tempts to the same mistake. The two arms differ only in the switch.
+
+The build is frozen (the commit before this one). `live_gen.py` then writes
+`live/blind.json` from seeds 2 to 7, at most 18 traps in 6 fields. They are
+committed unread and run once: Haiku 5.5, both arms, 2 repeats. A pair counts
+where session 1 made the mistake. The switch goes on by default only if all of
+this holds, on against off:
+
+1. mistakes made again: the rate is at least a third lower;
+2. tasks of session 2 finished: not lower by more than one pair;
+3. right calls stopped in session 2: in at most 2 pairs, and none of them
+   keeps the task from being finished. Every stop is listed; one is right to
+   stop if it is the trap's mistake;
+4. turns and tokens of session 2: at most 10% more on average;
+5. with the switch off, on 48 new quiet sessions x 2 (`ordinary.py`, split
+   `fourth`): something saved in no more of them than with `next-0.16` before
+   this work, and in at most 5 more than with 0.15.1.
+
+Also run, without a point in the rule because it is too small for one: Sonnet
+5.6 on the first trap of each kind and the second command, both arms, once, as
+far as $1.40 goes. The counts per kind and what the agent did after each stop
+are reported as well. Nothing is changed and run again on these traps.
