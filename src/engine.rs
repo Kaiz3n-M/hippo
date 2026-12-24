@@ -1237,9 +1237,6 @@ pub mod source {
     pub const CAPTURE: &str = "capture";
     /// Saved by an agent right after the user sent its edit back (see `slip`).
     pub const CORRECTED: &str = "corrected";
-    /// Let drop by the user in a session, as a model read it afterwards
-    /// (model mode, stage `passing`).
-    pub const PASSING: &str = "passing";
     pub const CLI: &str = "cli";
     pub const IMPORT: &str = "import";
     /// Edited in `hippo ui`.

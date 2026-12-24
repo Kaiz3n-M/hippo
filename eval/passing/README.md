@@ -1,5 +1,8 @@
 # Lasting things said in passing
 
+**Neither way ships.** A fell to real prompts, B missed two points of its second blind test (at the end). Neither is in the tree: commit
+fc41228 has the code of both, 88daab4 that of B as last tested; `live.py`, `closing.py` and `reread.py` need a build of it.
+
 `eval/needless` found that of 72 lasting things a developer lets drop while asking for something else, 0.16.0 stores 27
 or 28; of 24 the developer asks to remember, all. Two ways to store more of them:
 
@@ -126,3 +129,38 @@ beforehand, with no bells, birds, kilns or crafts, and no lasting thing about an
 **against 0.16.0 and against the stage off**, by both judges, Haiku 5.5 and Sonnet 5.6, on all 24 projects. If a judge's answer is missing for a project, it is asked again. Any
 point missed: B is dropped, with no third try. Frozen build, SHA-256 `f56c65b5dfbc80c4e4f0a3235799cbe13de34fa0684e1305698833497f45a895`.
 Test set written after that, SHA-256 `a4ac37f77435fee5833e0cde9bc798ce9b72ec47ebddebb5af03a54c66a122d2`.
+
+## Result of the second test: B is dropped
+
+216 prompts an arm, run once, no errors; both judges on all 24 projects.
+
+| | 0.16.0 | stage off | B |
+|---|---:|---:|---:|
+| lasting things stored, of 72, Haiku / Sonnet | 14 / 13 | 19 / 18 | 67 / 69 |
+| B's gains and losses, Haiku; Sonnet | +54 -1; +56 -0 | | |
+| projects that gain / lose against 0.16.0, Haiku; Sonnet | | 7 / 5; 7 / 5 | 23 / 1; 24 / 0 |
+| asked for and stored, of 24, both judges | 24 | 23 | 24 |
+| kept for good | 68 | 81 | 133 |
+| needless per 100 prompts, Haiku / Sonnet | 6.9 / 9.3 | 12.0 / 11.6 | 8.8 / 11.1 |
+| needless share, Haiku / Sonnet | 22% / 29% | 32% / 31% | 14% / 18% |
+| one-off orders kept (X), Haiku / Sonnet | 0 / 2 | 0 / 1 | 0 / **3** |
+| requests met, of 216 | 196 | 187 | **183** |
+| the same by session, of 72 each | 66, 66, 64 | 62, 65, 60 | 58, 62, 63 |
+| cost of a session | $0.0194 | $0.0196 | $0.0196, and $0.0005 for the reading |
+
+| point | B |
+|---|---|
+| 1 more stored | met, p < 1e-14 by both judges |
+| 2 rubbish | needless: met, +1.9 and +1.8 per 100 against 0.16.0, fewer than with the stage off. One-off orders: **missed** against the stage off by Sonnet, +2 where +1 was allowed |
+| 3 the task | **missed** against 0.16.0: 6.0 points lower where 4 was allowed (+10 -23, p = 0.035). Met against the stage off: 1.9 lower (+20 -24, p = 0.65) |
+| 4 asked for | met |
+| 5 cost | met: 2,034 tokens a session, about 4 s in the background |
+| 6 recall unchanged | met: same figures; prompt hook 126 ms against 130 |
+
+Seen afterwards, which changes nothing in the verdict:
+
+- B lost most requests in the first session of a project (58 against 66), before any reading had saved anything, and the build with
+  the stage off lost 9 against 0.16.0 as well (+11 -20, p = 0.15). So the loss may be chance or lie in what else changed since 0.16.0, and is unlikely to come from the
+  reading. One run an arm with one judge of the task cannot tell these apart.
+- The three one-off orders were saved by the agent itself, not by the reading; three things are too few for that bar to mean much.
+- The build with the stage off kept more needless memories than 0.16.0 (12.0 against 6.9 per 100 by Haiku, 11.6 against 9.3 by Sonnet).

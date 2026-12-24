@@ -236,16 +236,6 @@ enum Cmd {
         #[arg(long, hide = true, default_value_t = 1)]
         jobs: usize,
     },
-    /// Read what you let drop in passing in past sessions and save what will
-    /// last (model mode, stage passing; the hooks run it by themselves).
-    Hear {
-        /// Only this session, by its id (default: those that seem to be over).
-        #[arg(long)]
-        session: Option<String>,
-        /// Print nothing (for the background run).
-        #[arg(long)]
-        quiet: bool,
-    },
     /// Find stored memories that hold a secret or read as instructions to
     /// the agent, in every namespace (secrets are masked with --apply), and
     /// read this project's manifests into stack facts (see HIPPO_NO_MANIFEST).
@@ -456,9 +446,6 @@ enum HookEvent {
     PreTool,
     /// PreCompact: have the summary keep facts not yet saved.
     PreCompact,
-    /// SessionEnd: with model mode's stage `passing`, read what the user let
-    /// drop in the session, in the background. Nothing otherwise.
-    SessionEnd,
 }
 
 #[derive(Clone, Copy, clap::ValueEnum)]
@@ -690,13 +677,6 @@ fn db_path(cli: &Cli) -> PathBuf {
     cli.db.clone().unwrap_or_else(|| home().join("memory.db"))
 }
 
-/// The flags a background run needs: the database and model mode's settings.
-fn background_flags(cli: &Cli) -> Vec<String> {
-    let mut flags = vec!["--db".to_string(), db_path(cli).display().to_string()];
-    flags.extend(cli.llm.flags());
-    flags
-}
-
 fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String> {
     let until = std::time::Instant::now() + hook::PATIENCE;
     let mut stdin = String::new();
@@ -708,14 +688,6 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
     let recall = format.recalls_on_prompt();
     if matches!(event, HookEvent::PreCompact) {
         return Ok(session::PRE_COMPACT.to_string());
-    }
-    if matches!(event, HookEvent::SessionEnd) {
-        if let Some(id) = &input.session_id
-            && llm(cli).is_some_and(|c| c.uses(model::Stage::Passing))
-        {
-            model::passing::spawn_detached(&background_flags(cli), Some(id))?;
-        }
-        return Ok(String::new());
     }
     if matches!(event, HookEvent::PreTool) {
         if !cli.stop_mistakes {
@@ -764,16 +736,8 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
     let out = match event {
         HookEvent::SessionStart => {
             session::sweep(&home());
-            let passing = llm(cli).is_some_and(|c| c.uses(model::Stage::Passing));
-            // Sessions that ended without a SessionEnd hook.
-            if passing && !model::passing::waiting(&home(), now).is_empty() {
-                let _ = model::passing::spawn_detached(&background_flags(cli), None);
-            }
             if let Some(id) = &input.session_id {
                 session::touch(&home(), id, &ns, &in_tree, now);
-                if passing {
-                    session::may_read(&home(), id, input.transcript_path.as_deref(), now);
-                }
                 // What the prompt hook showed may be gone from the context.
                 session::forget_shown(&home(), id, now);
                 if matches!(input.source.as_deref(), Some("compact" | "clear")) {
@@ -799,14 +763,16 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
             }
             out
         }
-        HookEvent::PreTool | HookEvent::PreCompact | HookEvent::SessionEnd => String::new(),
+        HookEvent::PreTool | HookEvent::PreCompact => String::new(),
         HookEvent::Stop => {
             let out = hook::stop(&mut engine, &ns, &home(), &input, now)?;
             // Model mode, stage `consolidate`: in the background, never waited on.
             if llm(cli).is_some_and(|c| c.uses(model::Stage::Consolidate))
                 && model::consolidate::pending(engine.conn(), model::consolidate::MIN_CHARS) > 0
             {
-                let _ = model::consolidate::spawn_detached(&home(), &background_flags(cli));
+                let mut flags = vec!["--db".to_string(), db_path(cli).display().to_string()];
+                flags.extend(cli.llm.flags());
+                let _ = model::consolidate::spawn_detached(&home(), &flags);
             }
             out
         }
@@ -1029,7 +995,6 @@ async fn run() -> Result<()> {
             | Cmd::Remember { .. }
             | Cmd::Import { .. }
             | Cmd::Consolidate { .. }
-            | Cmd::Hear { .. }
     ) {
         // Tidy compares sentence vectors, and saving checks for similar
         // memories with the first stage: neither ever reranks.
@@ -1139,11 +1104,8 @@ async fn run() -> Result<()> {
     if matches!(cli.cmd, Cmd::Recall { .. } | Cmd::List { .. } | Cmd::Remember { .. } | Cmd::Forget { .. }) {
         team_sync(&mut engine);
     }
-    let llm_cfg = if matches!(cli.cmd, Cmd::Serve { .. } | Cmd::Consolidate { .. } | Cmd::Hear { .. }) {
-        llm(&cli)
-    } else {
-        None
-    };
+    let llm_cfg =
+        if matches!(cli.cmd, Cmd::Serve { .. } | Cmd::Consolidate { .. }) { llm(&cli) } else { None };
     match cli.cmd {
         Cmd::Serve { ref http, ref token } => {
             let (http, token) = (*http, token.clone());
@@ -1580,31 +1542,6 @@ async fn run() -> Result<()> {
                 println!(
                     "read {} memories in {} model calls ({} failed): {} facts saved, {} older values superseded",
                     r.read, r.calls, r.failed, r.facts, r.superseded
-                );
-            }
-        }
-        Cmd::Hear { session, quiet } => {
-            let Some(cfg) = llm_cfg.filter(|c| c.uses(model::Stage::Passing)) else {
-                if !quiet {
-                    println!(
-                        "nothing to do: hear needs model mode with the passing stage \
-                         (HIPPO_MODE=model, HIPPO_LLM_STAGES=recall,passing; see docs/configuration.md)"
-                    );
-                }
-                return Ok(());
-            };
-            let Some(_lock) = model::passing::lock(&home()) else {
-                if !quiet {
-                    println!("another hippo hear is running");
-                }
-                return Ok(());
-            };
-            let now = engine.clock();
-            let r = model::passing::run(&mut engine, &cfg, &home(), session.as_deref(), now)?;
-            if !quiet {
-                println!(
-                    "read {} sessions in {} model calls ({} failed): {} facts saved",
-                    r.sessions, r.calls, r.failed, r.saved
                 );
             }
         }

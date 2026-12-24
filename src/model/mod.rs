@@ -7,7 +7,6 @@
 //! an exhausted daily cap returns `Err`, and the caller keeps its CPU reply.
 
 pub mod consolidate;
-pub mod passing;
 pub mod provider;
 pub mod recall;
 pub mod usage;
@@ -63,9 +62,6 @@ pub enum Stage {
     /// The prompt hook: the model drops injected memories that do not
     /// apply, under a strict timeout.
     Prompt,
-    /// `hippo hear`: what the user let drop in passing, read from their
-    /// messages once a session is over.
-    Passing,
 }
 
 impl Stage {
@@ -75,7 +71,6 @@ impl Stage {
             Stage::Deep => "deep",
             Stage::Consolidate => "consolidate",
             Stage::Prompt => "prompt",
-            Stage::Passing => "passing",
         }
     }
 
@@ -85,8 +80,7 @@ impl Stage {
             "deep" => Stage::Deep,
             "consolidate" => Stage::Consolidate,
             "prompt" | "hook" => Stage::Prompt,
-            "passing" => Stage::Passing,
-            x => bail!("unknown model stage {x:?} (recall, deep, consolidate, prompt, passing)"),
+            x => bail!("unknown model stage {x:?} (recall, deep, consolidate, prompt)"),
         })
     }
 }
@@ -115,7 +109,7 @@ pub struct Args {
     /// claude-haiku-5-5 for anthropic; required for ollama and openai-compatible).
     #[arg(id = "llm_model", long = "llm-model", env = "HIPPO_LLM_MODEL", global = true)]
     pub model: Option<String>,
-    /// Comma-separated stages that use the model: recall, deep, consolidate, prompt, passing.
+    /// Comma-separated stages that use the model: recall, deep, consolidate, prompt.
     #[arg(long = "llm-stages", env = "HIPPO_LLM_STAGES", default_value = DEFAULT_STAGES, global = true)]
     pub stages: String,
     /// Most model calls for one `recall` in stage deep: between two of them hippo

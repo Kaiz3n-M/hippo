@@ -104,11 +104,6 @@ pub struct State {
     /// Slips (`slip`) the agent was asked about.
     #[serde(default)]
     pub slips: Vec<String>,
-    /// How far model mode has read the transcript for what was said in
-    /// passing (stage `passing`). None: the stage was off when the session
-    /// started, so it is never read.
-    #[serde(default)]
-    pub read_to: Option<u64>,
 }
 
 /// Times a session is asked about slips.
@@ -192,17 +187,6 @@ pub fn touch(home: &Path, id: &str, ns: &str, root: &str, now: i64) {
     st.root = root.to_string();
     st.seen = now;
     save(home, id, &st);
-}
-
-/// A session starts with stage `passing` on: what is typed from here on may
-/// be read, not what a resumed session held before.
-pub fn may_read(home: &Path, id: &str, transcript: Option<&str>, now: i64) {
-    let mut st = load(home, id, now);
-    if st.read_to.is_none() {
-        st.read_to = Some(transcript.and_then(|t| std::fs::metadata(t).ok()).map_or(0, |m| m.len()));
-        st.transcript = transcript.map(str::to_string).or(st.transcript);
-        save(home, id, &st);
-    }
 }
 
 /// A session starts, resumes or was compacted: show playbooks whole again.
@@ -561,18 +545,6 @@ fn asked_lately(home: &Path, id: &str, ns: &str, labels: &[String]) -> usize {
         .iter()
         .filter(|(_, o)| 2 * o.routine.iter().filter(|l| labels.contains(l)).count() > labels.len())
         .count()
-}
-
-/// Every stored session, by id.
-pub fn all(home: &Path) -> Vec<(String, State)> {
-    let Ok(rd) = std::fs::read_dir(dir(home)) else { return vec![] };
-    rd.flatten()
-        .filter(|e| e.path().extension() == Some("json".as_ref()))
-        .filter_map(|e| {
-            let st = serde_json::from_str::<State>(&std::fs::read_to_string(e.path()).ok()?).ok()?;
-            Some((e.path().file_stem()?.to_str()?.to_string(), st))
-        })
-        .collect()
 }
 
 /// The stored states of the other sessions of `ns`.

@@ -317,15 +317,12 @@ pub fn spawn_detached(home: &Path, flags: &[String]) -> Result<()> {
     {
         return Ok(());
     }
-    detached(flags, &["consolidate".to_string(), "--quiet".into(), "--all".into()])
-}
-
-/// Start `hippo <flags> <args>` in the background, detached.
-pub fn detached(flags: &[String], args: &[String]) -> Result<()> {
     let exe = std::env::current_exe()?;
     let mut cmd = std::process::Command::new(exe);
     cmd.args(flags)
-        .args(args)
+        .arg("consolidate")
+        .arg("--quiet")
+        .arg("--all")
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null());
@@ -344,11 +341,7 @@ pub struct Lock(std::path::PathBuf);
 
 impl Lock {
     pub fn take(home: &Path) -> Option<Lock> {
-        Lock::take_named(home, "consolidate.lock")
-    }
-
-    pub fn take_named(home: &Path, name: &str) -> Option<Lock> {
-        let path = home.join(name);
+        let path = home.join("consolidate.lock");
         let fresh = |p: &Path| {
             std::fs::metadata(p)
                 .ok()
