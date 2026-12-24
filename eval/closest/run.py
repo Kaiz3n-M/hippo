@@ -70,11 +70,13 @@ class Claude:
         cmd += ["--effort", effort] if effort else []
         err = ""
         for t in range(6):
+            t0 = time.time()
             try:
                 p = subprocess.run(cmd, input=prompt, capture_output=True, text=True, cwd=self.cwd, timeout=240)
                 d = json.loads(p.stdout)
                 if not d.get("is_error") and d.get("result") is not None:
-                    r = {"k": k, "model": model, "rep": rep, "text": d["result"].strip(), "usd": d.get("total_cost_usd", 0)}
+                    r = {"k": k, "model": model, "rep": rep, "text": d["result"].strip(), "usd": d.get("total_cost_usd", 0),
+                         "secs": round(time.time() - t0, 2), "usage": d.get("usage") or {}}
                     with self.lock:
                         self.cache[k] = r
                         with open(self.log, "a", encoding="utf-8") as f:
