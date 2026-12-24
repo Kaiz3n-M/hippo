@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **"Let's carry on"** (Claude Code): ask a new session "where were we?" or
+  "continue", and hippo quotes what you asked for last time in that work tree
+  and branch, and how far the agent got. English, French, Italian and Spanish.
+  In a blind test 25 of 32 such sessions went on rightly, against 5 without.
+
 ## 0.16.0
 
 - **`recall` follows names.** A memory that shares a rare name with the first
