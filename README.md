@@ -391,8 +391,17 @@ general question (a how-to picked for your style preferences, say):
 - `anthropic` or `openai-compatible`: an API key from an environment
   variable.
 
-On LongMemEval_S end-to-end QA (all 500 questions, same reader and judge as
-above, Haiku on hippo's side):
+**We advise leaving it off for now.** CPU mode has improved since model mode was
+built, and has overtaken it. Of 360 answerable questions
+from a set we had developed on, with 1,000 unrelated memories in the store, model
+mode (Haiku) led to 73.9% right answers and CPU mode to 80.0%. It took 3.3 seconds a `recall` instead
+of 0.2. Its replies are shorter: 52 tokens instead of 277. A reworked version
+answered more questions right than CPU mode in a blind test, but also gave more
+wrong answers than we allow, so it is not in hippo
+([both results](eval/model/README.md)).
+
+Earlier figures, from before those improvements: LongMemEval_S end-to-end QA (all
+500 questions, same reader and judge as above, Haiku on hippo's side):
 
 | `recall` | QA accuracy | memory tokens | preference | multi-session | knowledge-update | temporal |
 |---|---:|---:|---:|---:|---:|---:|
@@ -402,8 +411,8 @@ above, Haiku on hippo's side):
 | CPU, `k: 10` (0.9.0) | 86.6% | ~1,550 | 83.3% | 75.9% | 92.3% | 85.7% |
 | **model, no `k`** (measured on 0.8.0) | **87.8%** | **~450** | **70.0%** | **75.2%** | **97.4%** | **91.0%** |
 
-On our own datasets, model `recall` delivers the answer for 96–100% of
-answerable questions (CPU: 70–95%) and is silent on more near misses and
+On our own datasets of that time, model `recall` delivered the answer for 96–100%
+of answerable questions (CPU: 70–95%) and was silent on more near misses and
 on at least as many off-topic questions (95 of 96, against 94). See
 [Model mode](docs/benchmarks.md#model-mode).
 

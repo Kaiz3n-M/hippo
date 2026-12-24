@@ -59,7 +59,8 @@ point `HIPPO_MODEL`, `HIPPO_RERANKER` and `HIPPO_ENCODER` at local folders.
 hippo runs on the CPU and calls no language model unless you turn model
 mode on. CPU mode is the default, and in it hippo answers exactly as it
 does without these settings. See [how model mode works](how-it-works.md#model-mode-opt-in)
-and [what it measured](benchmarks.md#model-mode).
+and [what it measured](benchmarks.md#model-mode). It now
+answers fewer questions right than CPU mode; we advise leaving it off.
 
 | env / flag | default | what it does |
 |---|---|---|
