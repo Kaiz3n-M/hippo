@@ -278,6 +278,21 @@ fn a_symlink_leads_to_the_same_project() {
     }
 }
 
+#[cfg(unix)]
+#[test]
+fn an_old_memory_is_its_projects_by_whatever_path_it_was_saved() {
+    let (d, mut e) = (Dir::new("spelling"), engine());
+    let (a, b) = (d.repo("a/shop", ""), d.repo("b/shop", ""));
+    std::os::unix::fs::symlink(&a, d.at("shop")).unwrap();
+    let a1 = save_old(&mut e, &d.at("shop"), "a fact of A, through a link");
+    let a2 = save_old(&mut e, &a, "a second fact of A");
+    let b1 = save_old(&mut e, &b, "a fact of B");
+    assert_eq!(enter(&mut e, &b).ns, "b/shop");
+    assert_eq!(sees(&mut e, "b/shop"), [b1]);
+    assert_eq!(enter(&mut e, &a).ns, "shop");
+    assert_eq!(sees(&mut e, "shop"), [a1, a2]);
+}
+
 #[test]
 fn an_old_store_of_one_project_stays_as_it_is() {
     let (d, mut e) = (Dir::new("alone"), engine());
