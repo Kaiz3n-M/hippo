@@ -377,6 +377,25 @@ pub const CLOSE_WITH: usize = 250;
 pub const CLOSE_BESIDE: usize = 60;
 /// No reply is longer than this, in tokens, for what is only close in it.
 pub const CLOSE_CAP: usize = 500;
+/// What takes the place of these three once the encoders have ordered what is
+/// close: a reply's length in tokens, from the first when the nearest memory is
+/// well ahead of the others (`Close::lead`; it is nearly always the right one)
+/// to the second when the encoders cannot tell them apart. Two thirds of the
+/// right memories that a reply of one length missed in a store of 1,000 were
+/// behind a lead of under 1 (eval/reach).
+pub const SURE_ROOM: usize = 200;
+pub const UNSURE_ROOM: usize = 600;
+/// The leads between which the length goes from the one to the other, in the
+/// encoders' cosine (0.8 and 2 times its spread over a large store).
+const UNSURE_LEAD: f32 = 0.0174;
+const SURE_LEAD: f32 = 0.0436;
+
+/// How long a reply may be, in tokens, by how sure the encoders are.
+fn room_by(lead: f32) -> usize {
+    let sure = ((lead - UNSURE_LEAD) / (SURE_LEAD - UNSURE_LEAD)).clamp(0.0, 1.0);
+    UNSURE_ROOM - ((UNSURE_ROOM - SURE_ROOM) as f32 * sure) as usize
+}
+
 /// Kept free below the cap for `personal_note`.
 const PERSONAL_NOTE: usize = 30;
 
@@ -425,31 +444,33 @@ pub fn reply(
     if !none && (hits.is_empty() || k.is_some()) {
         return Ok(facts);
     }
-    let used = approx_tokens(&facts);
+    // Longer when the encoders are not sure, shorter when they are.
+    let long = close.lead.filter(|_| k.is_none()).map(|l| room.min(room_by(l)));
+    let cap = long.map_or(CLOSE_CAP, |l| l.max(CLOSE_CAP));
     // What the encoders order holds the matches past the first few too, unless
-    // they keep their own order (a timeline, no encoder, a wider search).
-    let again = |h: &Hit| close.iter().any(|c| c.memory.id == h.memory.id);
-    let mix = used <= CLOSE_CAP && hits.len() > FOLLOWED && hits[FOLLOWED..].iter().any(again);
-    let most = match k {
-        Some(_) => room.min(CLOSE_CAP - PERSONAL_NOTE),
-        None if none => room.min(CLOSE_BUDGET),
-        None => {
-            let left = (room.min(CLOSE_CAP) - PERSONAL_NOTE.min(room)).saturating_sub(used);
-            CLOSE_WITH.saturating_sub(used).max(CLOSE_BESIDE).min(left)
-        }
-    };
-    // The same room, but the matches past the first few give way to what is
-    // closer or shares a name with those (`Engine::sharing_a_name`).
-    let (hits, facts, most) = if mix {
+    // they keep their own order (a timeline, no encoder, a wider search): these
+    // give way to what is closer or shares a name with the first
+    // (`Engine::sharing_a_name`).
+    let used = approx_tokens(&facts);
+    let (hits, facts) = if close.mixed && used <= CLOSE_CAP && hits.len() > FOLLOWED {
         let first = hits[..FOLLOWED].to_vec();
         let facts =
             with_playbooks(e, nss, query, render_hits(&first, room, &notes_of(e, &first, &[])), budget)?;
-        let left = (used + most).saturating_sub(approx_tokens(&facts));
-        (first, facts, left)
+        (first, facts)
     } else {
-        (hits, facts, most)
+        (hits, facts)
+    };
+    let used = approx_tokens(&facts);
+    let most = match k {
+        Some(_) => room.min(CLOSE_CAP - PERSONAL_NOTE),
+        None if none => long.unwrap_or(room.min(CLOSE_BUDGET)),
+        None => {
+            let left = (room.min(cap) - PERSONAL_NOTE.min(room)).saturating_sub(used);
+            long.unwrap_or(CLOSE_WITH).saturating_sub(used).max(CLOSE_BESIDE).min(left)
+        }
     };
     let close: Vec<Hit> = close
+        .hits
         .into_iter()
         .filter(|c| hits.iter().all(|h| h.memory.id != c.memory.id))
         .take(if none { most_shown } else { most_shown.saturating_sub(hits.len()) })
@@ -464,7 +485,7 @@ pub fn reply(
         (false, false) => format!("{facts}\n{lines}"),
     };
     if let Some(n) = personal_note(e, nss, &hits, &close)
-        && approx_tokens(&out) + approx_tokens(&n) < room.min(CLOSE_CAP)
+        && approx_tokens(&out) + approx_tokens(&n) < room.min(cap)
     {
         out = format!("{out}\n{n}");
     }

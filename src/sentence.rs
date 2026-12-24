@@ -649,7 +649,7 @@ pub(crate) mod tests {
         e.params.tau_lex = 99.0;
         let (hits, close) = e.recall_asked(&["p"], q, 20, false).unwrap();
         assert!(hits.is_empty());
-        close.iter().map(|h| h.memory.id).collect()
+        close.hits.iter().map(|h| h.memory.id).collect()
     }
 
     #[test]
@@ -1047,7 +1047,7 @@ pub(crate) mod tests {
                 e.set_encoder(Fake::new("fake"), None);
             }
             let (_, close) = e.recall_asked(&["shop", mcp::GLOBAL], q, 20, false).unwrap();
-            close.iter().any(|h| h.memory.id == ham.id)
+            close.hits.iter().any(|h| h.memory.id == ham.id)
         };
         let q = "what is there with ham for the Christmas dinner";
         // Only the encoder's word counts for that; a question that speaks of
