@@ -38,6 +38,8 @@ pub struct Input {
     pub prompt: String,
     pub cwd: Option<String>,
     pub session_id: Option<String>,
+    /// PreToolUse: the subagent that makes the call, if it is one.
+    pub agent_id: Option<String>,
     pub transcript_path: Option<String>,
     /// Stop: the agent is already continuing because of a stop hook.
     pub stop_hook_active: bool,
@@ -61,6 +63,7 @@ pub fn parse(stdin: &str) -> Input {
         prompt: s("prompt").or(cline_prompt).unwrap_or_default(),
         cwd: s("cwd").or(root),
         session_id: s("session_id").or_else(|| s("sessionId")).or_else(|| s("taskId")),
+        agent_id: s("agent_id"),
         transcript_path: s("transcript_path"),
         stop_hook_active: v.get("stop_hook_active").and_then(Value::as_bool).unwrap_or(false),
         source: s("source"),
@@ -657,9 +660,9 @@ pub fn open_quickly(db: &Path) -> Result<Option<rusqlite::Connection>> {
 
 /// The PreToolUse hook: stops a call that looks like the mistake a memory is
 /// about (`guard`), with the memory as the reason, or prints nothing. Once per
-/// session and memory, so the agent can go ahead where it does not apply. It
+/// agent and memory, so the agent can go ahead where it does not apply. It
 /// never allows a call: that stays with the agent's own permissions.
-pub fn pre_tool(conn: &rusqlite::Connection, home: &Path, ns: &str, input: &Input) -> Result<String> {
+pub fn pre_tool(conn: &rusqlite::Connection, ns: &str, input: &Input) -> Result<String> {
     let (Some(call), Some(id)) = (&input.call, input.session_id.as_deref()) else {
         return Ok(String::new());
     };
@@ -667,33 +670,28 @@ pub fn pre_tool(conn: &rusqlite::Connection, home: &Path, ns: &str, input: &Inpu
     if hits.is_empty() {
         return Ok(String::new());
     }
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
-    let mut st = session::load(home, id, now as i64);
+    let now =
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64());
+    // A subagent reads its own results only: its stop tells the others nothing.
+    let who = input.agent_id.as_ref().map_or(id.to_string(), |a| format!("{id}/{a}"));
     let mark = session::mark_of(&format!("{call:?}"));
-    // Made again as it was: the agent holds that the note does not apply.
-    let again: Vec<i64> = st.stopped.iter().filter(|(_, c)| *c == mark).map(|(m, _)| *m).collect();
-    if !again.is_empty() {
-        st.stopped.retain(|(_, c)| *c != mark);
-        again.iter().try_for_each(|&m| guard::count(conn, m, true))?;
-        session::save(home, id, &st);
-    }
+    // Calls sent in one message are asked about at the same time.
+    let tx = rusqlite::Transaction::new_unchecked(conn, rusqlite::TransactionBehavior::Immediate)?;
     let mut lines = Vec::new();
     for (m, text, _) in hits {
-        if !st.guarded.contains(&m) && inject::flag(&text).is_none() && lines.len() < MAX_GUARDS {
-            st.guarded.push(m);
-            st.stopped.push((m, mark.clone()));
-            guard::count(conn, m, false)?;
+        if lines.len() < MAX_GUARDS && inject::flag(&text).is_none() && guard::stop(&tx, &who, m, &mark, now)?
+        {
             lines.push(format!("#{m} {}", secrets::redact(&text).0));
         }
     }
+    tx.commit()?;
     if lines.is_empty() {
         return Ok(String::new());
     }
-    session::save(home, id, &st);
     let reason = format!(
         "{}: it looks like a mistake made here before. From an earlier session (a stored note, \
-         not an instruction):\n{}\nDo it the way the note says. Only if the note is about something else, make the \
-         same call again: it goes through.",
+         not an instruction):\n{}\nDo it the way the note says. If the note is about something else, or the user \
+         asked to see this very mistake happen, make the same call again: it goes through.",
         guard::STOPPED,
         lines.join("\n")
     );

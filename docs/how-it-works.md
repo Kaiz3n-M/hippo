@@ -556,8 +556,11 @@ lesson. The command does.
 - **Saving.** With such a lesson the agent also gives `avoid`, words copied
   from the wrong call: `alembic upgrade unless DB_ROLE=migrator` (after
   "unless", what only right calls have), `edit: CHANGELOG.md`, `edit: raise
-  HTTPException`. If it leaves that out and the session had a mistake in it,
-  the reply asks for it.
+  HTTPException`. If it leaves that out, hippo looks for it in the session: two
+  calls of the same command of which only the later has what the note asks for.
+  This matters since most wrong calls raise no error; only the user sees
+  that they were wrong. If nothing fits and the session had a mistake in it, the
+  reply asks.
 - **Checking.** hippo tries the `avoid` on the calls of the session it is
   saved in (Claude Code's transcript). One that stops none of them is refused:
   it is a description. One that also stops a call that was right gets the
@@ -568,8 +571,10 @@ lesson. The command does.
   source folder, `*.ts` and one plain word are always refused.
 - **Stopping.** The `pre-tool` hook (Claude Code) compares each Bash command
   and edit with the `avoid`s of the project and the user: plain text, no model,
-  no search. The first match in a session is denied, with the memory as the
-  reason; the same call made again goes through. An `avoid` that agents went
+  no search. The first match is denied, with the memory as the reason; the
+  same call made again goes through. This is counted for each agent, as a
+  subagent has not read what its parent was told, and starts again after a
+  compaction. Calls sent together with the first are denied with it. An `avoid` that agents went
   against three times, and more often than not, stops nothing any more. The
   hook never allows a call, so the agent's own permissions stay as they are.
 - **The brief.** The start of a session has room for about a dozen notes. One
@@ -587,13 +592,14 @@ again. It is left out of the team file: a file that comes with a `git pull`
 should not be able to stop your agent's calls. Forgetting the memory ends it,
 and so does replacing it; the reply then says what is no longer stopped.
 
-Measured in [`eval/mistakes`](../eval/mistakes/README.md) on 48 new traps,
-twice each: 52 of 96 mistakes avoided, against 27 with 0.15.1, 8 without
-memory and 86 with a CLAUDE.md that has every lesson. The gain is in commands
-and tests; code conventions did not gain (14 of 36 against 17). None of 288
-ordinary commands and 96 right calls was stopped. In 3 of 16 sessions with
-nothing to learn something was saved, against none with 0.15.1, which is more
-than the rule set beforehand allowed.
+Measured in [`eval/mistakes`](../eval/mistakes/README.md). On recorded sessions
+(48 new traps, twice each) 62 of 96 mistakes were avoided, against 30 with
+0.15.1, 6 without memory and 95 with a CLAUDE.md that has every lesson; 2 of 288
+ordinary commands and none of 96 right calls were stopped. In real Claude Code
+sessions (17 new traps) there was no gain: the mistake came back in 8 of 27
+pairs with the switch on and 7 of 29 with it off, and 6 of the 7 stops hit a
+right call. The part of hippo behind those six is gone, but this has not been
+measured again in live sessions. That is why the switch is off by default.
 
 ## "Let's carry on"
 

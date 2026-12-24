@@ -30,8 +30,8 @@ def main():
     a = ap.parse_args()
     c = Claude(a.work, a.max_usd)
     if a.do == "gen":
-        # One request a split, three for the third: 48 sessions.
-        first, batches = {"dev": (0, 1), "test": (10, 1), "blind": (20, 1), "third": (30, 3)}[a.split]
+        # One request a split, three for the later ones: 48 sessions.
+        first, batches = {"dev": (0, 1), "test": (10, 1), "blind": (20, 1), "third": (30, 3), "fourth": (60, 3)}[a.split]
         every = []
         for b in range(batches):
             for rep in range(5):
