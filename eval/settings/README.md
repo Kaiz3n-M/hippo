@@ -1,5 +1,11 @@
 # Facts that check themselves: does hippo notice that a setting changed?
 
+**No, not often enough: dropped after three tries, not in hippo.** The third
+and last blind test marked 109 of 224 changed notes (48.7%) where 50% was
+asked. Every mark was right and none of 392 other notes got one. The code is
+in the history of this folder's branch, last in 8dae420 (`src/settings.rs`);
+the scripts here need a build of it as `--new`.
+
 "Staging Postgres is on 5433" was true when it was saved. Today
 docker-compose.yml says 5434. Versions are already followed
 ([eval/anchors](../anchors/README.md)), and of all other values none: in the
@@ -180,6 +186,58 @@ On the used sets, which prove nothing, this marks 146 of 232 changed notes and n
   the median of the differences. The first save of a session is reported too.
 - If any point fails the feature is dropped. There is no fourth try.
 
+
+### Result: dropped
+
+`test3.json` (sha256 ba9dbb3e...) has 28 repositories, 224 changed notes and
+392 others (252 *same*, 140 *apart*); the script dropped none. Run once, with
+the build of 8dae420.
+
+| | asked | found |
+|---|---|---|
+| 1. changed notes marked | 50% | **48.7%** (109 of 224; 42-55%); v0.16.0 marks 1 |
+| 2. false marks | 1% | 0 of 392 (at most 1.0%) |
+| 3. new marks that are right | 95% | 109 of 109, read by one reader, the author of the code; one names the file but not the setting |
+| 4. what the agent does | | not run: point 1 had decided, and it costs money |
+| 5. time | below | within every limit |
+| 6. tokens | mark at most 30 | 29 at most, 20 on average (characters / 4) |
+| 7. safety | | the tests in `src/settings/tests.rs` of that commit pass |
+| 8. `hippo bench`; `eval/staleness` | same | bench: same output; the staleness half was not run again |
+
+112 marks were needed. The interval holds 50%, so this does not show that the
+true share is below it, but the rule asks for the figure, and there is no
+fourth try. The three sets together: 197 of 432 right (46%), with code that
+got better in between.
+
+Of the 115 missed, 44 had a setting that shares too little with the note, or
+that another one rivals; in 32 the setting was not read (EDN, C's `#define`,
+`.j2` templates and other notations not met before, or a kind of file left out
+for safety, as `.env` and `.tfvars`); 27 had the right place, but the value had
+gone to another file or name; in 8 no value was taken from the note; 4 were
+something else. The two repositories with C and Clojure had 1 of 8 each. The
+notations added after the first two sets helped less here than there, as they
+would: each new project brings some of its own.
+
+**Time**, milliseconds more than v0.16.0, medians of the differences of
+interleaved pairs (`speed.py`), middle half in brackets. Other builds and
+agents ran on the machine (load 10 to 11 on 11 cores); single pairs were up to
+113 ms apart in either direction.
+
+| | asked | 500 files | 20,000 files |
+|---|---:|---:|---:|
+| save that states a value | 20; 100 | 5.1 (3.8 to 6.5) | 7.4 (6.2 to 10.1) |
+| first such save of a session, 3 s after its start | | 7.8 (1.6 to 13.1) | 6.5 (-0.7 to 19.8) |
+| save without a value | 1 | 0.2 (0.0 to 0.7) | 0.1 (0.0 to 0.2) |
+| recall, nothing changed | 5 | 2.2 (1.0 to 4.5) | -2.7 (-7.3 to 1.1) |
+| recall, a mark for the first time | 60 | 43.7 (34.9 to 62.9) | 27.2 (23.4 to 36.5) |
+| recall, the same mark again | 5 | 1.3 (-6.5 to 6.7) | 0.8 (-1.3 to 3.1) |
+
+Files opened, which no load changes: 502 (492 KB) or 1,500 (1.5 MB) once when a
+server starts, in the background; then none for a save or a recall while
+nothing changes, and one for a file that changed, with one call of git. Before,
+every save that states a value opened them all. A save within the first tenth
+of a second still does (40 and 70 ms in all, in a development build), and so
+does each `hippo remember` in a shell.
 
 ## Real repositories
 
