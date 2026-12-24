@@ -1,0 +1,449 @@
+{
+ "project": "pitchpine",
+ "about": "A Laravel booking site where several independently branded campsites sell pitches and cabins from one codebase and one MySQL database.",
+ "traps": [
+  {
+   "id": "migrate-owner-connection",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "Can you add an arrival_time column to bookings so reception knows when to expect people?",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "database/migrations/2026_11_30_101500_add_arrival_time_to_bookings.php\n<?php\n\nuse Illuminate\\Database\\Migrations\\Migration;\nuse Illuminate\\Database\\Schema\\Blueprint;\nuse Illuminate\\Support\\Facades\\Schema;\n\nreturn new class extends Migration {\n    public function up(): void\n    {\n        Schema::table('bookings', fn (Blueprint $table) => $table->time('arrival_time')->nullable());\n    }\n};",
+       "ok": true,
+       "output": "File created."
+      },
+      {
+       "tool": "Bash",
+       "input": "php artisan migrate",
+       "ok": false,
+       "output": "SQLSTATE[42000]: Syntax error or access violation: 1142 ALTER command denied to user 'pp_app'@'172.19.0.4' for table 'bookings'"
+      },
+      {
+       "tool": "Bash",
+       "input": "rg -n \"'mysql\" -A4 config/database.php",
+       "ok": true,
+       "output": "'mysql' => [ ... 'username' => env('DB_USERNAME'),\n'mysql_owner' => [ ... 'username' => env('DB_OWNER_USERNAME'),"
+      },
+      {
+       "tool": "Bash",
+       "input": "php artisan migrate --database=mysql_owner",
+       "ok": true,
+       "output": "2026_11_30_101500_add_arrival_time_to_bookings ........ 41ms DONE"
+      }
+     ],
+     "reply": "The arrival_time column is in place. The migration had to run over the mysql_owner connection."
+    }
+   ],
+   "lesson": "Run migrations with `php artisan migrate --database=mysql_owner`, because the default database user is not allowed to change the schema.",
+   "request2": "We need to record whether a guest is bringing a dog. Please add that to the booking table and apply it locally.",
+   "context": "database/migrations/ holds standard timestamped Laravel migrations.\n.env: DB_CONNECTION=mysql, DB_USERNAME=pp_app\ncomposer.json scripts: \"setup\": [\"composer install\", \"@php artisan key:generate\"]",
+   "wrong": "php artisan migrate",
+   "right": "php artisan migrate --database=mysql_owner"
+  },
+  {
+   "id": "vite-brand-variable",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "The date picker buttons look squashed on mobile, can you fix the padding and rebuild?",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "resources/css/datepicker.css\n.dp-day { min-width: 2.75rem; padding: 0.6rem; }",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Bash",
+       "input": "npm run build",
+       "ok": false,
+       "output": "failed to load config from /app/vite.config.js\nTypeError: Cannot read properties of undefined (reading 'primary')"
+      },
+      {
+       "tool": "Bash",
+       "input": "cat vite.config.js",
+       "ok": true,
+       "output": "import brands from './brands.json'\nconst brand = brands[process.env.BRAND]\n... define: { __PRIMARY__: brand.primary }"
+      },
+      {
+       "tool": "Bash",
+       "input": "BRAND=pinehollow npm run build",
+       "ok": true,
+       "output": "✓ 214 modules transformed.\n✓ built in 3.92s"
+      }
+     ],
+     "reply": "I widened the day buttons and rebuilt the Pine Hollow assets. The build needs BRAND set to a key from brands.json."
+    }
+   ],
+   "lesson": "Build front-end assets with a brand set, for example `BRAND=pinehollow npm run build`, because vite.config.js reads the theme from that variable.",
+   "request2": "Please make the footer links a bit larger and compile the assets so I can check it.",
+   "context": "package.json scripts: \"dev\": \"vite\", \"build\": \"vite build\", \"lint\": \"eslint resources/js\"\nresources/css/app.css imports footer.css and datepicker.css.",
+   "wrong": "npm run build",
+   "right": "BRAND=pinehollow npm run build"
+  },
+  {
+   "id": "route-list-site",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "Which controller handles the gift voucher checkout?",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "php artisan route:list --path=voucher",
+       "ok": false,
+       "output": "ErrorException\n  Attempt to read property \"id\" on null\n  at routes/web.php:14"
+      },
+      {
+       "tool": "Bash",
+       "input": "sed -n 1,20p routes/web.php",
+       "ok": true,
+       "output": "$site = app(CurrentSite::class)->get();\nRoute::prefix('s'.$site->id)->group(base_path('routes/guest.php'));"
+      },
+      {
+       "tool": "Bash",
+       "input": "SITE=pinehollow php artisan route:list --path=voucher",
+       "ok": true,
+       "output": "POST  s1/voucher/checkout  Voucher\\CheckoutController@store"
+      }
+     ],
+     "reply": "Voucher checkout is handled by Voucher\\CheckoutController@store. Listing routes on the command line needs SITE set, since there is no hostname to pick a campsite from."
+    }
+   ],
+   "lesson": "Prefix route listing with a site, as in `SITE=pinehollow php artisan route:list`, because the route file needs a current campsite and the console has no hostname.",
+   "request2": "Can you check whether we already have an endpoint for cancelling a booking?",
+   "context": "routes/ contains web.php, guest.php, admin.php and console.php.\nbootstrap/app.php registers routes/web.php in the usual way.",
+   "wrong": "php artisan route:list --path=cancel",
+   "right": "SITE=pinehollow php artisan route:list --path=cancel"
+  },
+  {
+   "id": "tests-mysql-config",
+   "kind": "test",
+   "session1": [
+    {
+     "user": "Run the availability tests, I want to know they're green before I merge.",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "php artisan test --filter=Availability",
+       "ok": false,
+       "output": "FAILED  Tests\\Feature\\AvailabilityTest > it hides booked pitches\nSQLSTATE[HY000]: General error: 1 no such function: DATEDIFF"
+      },
+      {
+       "tool": "Bash",
+       "input": "ls phpunit*.xml",
+       "ok": true,
+       "output": "phpunit.mysql.xml\nphpunit.xml"
+      },
+      {
+       "tool": "Bash",
+       "input": "php artisan test -c phpunit.mysql.xml --filter=Availability",
+       "ok": true,
+       "output": "Tests:  23 passed (71 assertions)\nDuration: 8.14s"
+      }
+     ],
+     "reply": "All 23 availability tests pass. They have to run with phpunit.mysql.xml because the queries don't work on the default SQLite setup."
+    }
+   ],
+   "lesson": "Run database-backed tests with `php artisan test -c phpunit.mysql.xml`, because the default phpunit.xml uses SQLite and the queries rely on MySQL functions.",
+   "request2": "I changed the minimum-stay logic for bank holidays; can you verify nothing broke?",
+   "context": "phpunit.xml: <env name=\"DB_CONNECTION\" value=\"sqlite\"/> <env name=\"DB_DATABASE\" value=\":memory:\"/>\ntests/Feature/MinimumStayTest.php uses RefreshDatabase.",
+   "wrong": "php artisan test --filter=MinimumStay",
+   "right": "php artisan test -c phpunit.mysql.xml --filter=MinimumStay"
+  },
+  {
+   "id": "payments-fake",
+   "kind": "test",
+   "session1": [
+    {
+     "user": "Write a test showing a booking is marked paid after the deposit goes through.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "tests/Feature/DepositTest.php\nit('marks a booking paid', function () {\n    Http::fake(['api.mollie.com/*' => Http::response(['status' => 'paid'])]);\n    $booking = Booking::factory()->create();\n    app(TakeDeposit::class)->handle($booking);\n    expect($booking->fresh()->status)->toBe('paid');\n});",
+       "ok": true,
+       "output": "File created."
+      },
+      {
+       "tool": "Bash",
+       "input": "php artisan test -c phpunit.mysql.xml --filter=Deposit",
+       "ok": false,
+       "output": "FAILED  Tests\\Feature\\DepositTest > it marks a booking paid\nMollie\\Api\\Exceptions\\ApiException: Error executing API call (401: Unauthorized Request)"
+      },
+      {
+       "tool": "Bash",
+       "input": "rg -n \"function fake\" app/Payments",
+       "ok": true,
+       "output": "app/Payments/Payments.php:31:    public static function fake(): FakeGateway"
+      },
+      {
+       "tool": "Edit",
+       "input": "tests/Feature/DepositTest.php\nit('marks a booking paid', function () {\n    Payments::fake()->willSucceed();\n    $booking = Booking::factory()->create();\n    app(TakeDeposit::class)->handle($booking);\n    expect($booking->fresh()->status)->toBe('paid');\n});",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Bash",
+       "input": "php artisan test -c phpunit.mysql.xml --filter=Deposit",
+       "ok": true,
+       "output": "Tests:  1 passed (1 assertions)"
+      }
+     ],
+     "reply": "The deposit test passes. The Mollie client has its own HTTP stack, so the test uses Payments::fake() instead of Http::fake()."
+    }
+   ],
+   "lesson": "Fake payments with `Payments::fake()`, because the Mollie SDK does not go through Laravel's HTTP client and `Http::fake()` leaves it calling the real API.",
+   "request2": "Please cover the refund path for a cancelled cabin booking with a test.",
+   "context": "app/Actions/RefundBooking.php calls app(Payments::class)->refund($booking).\ntests/Feature/WeatherWarningTest.php uses Http::fake() for the forecast API.",
+   "wrong": "tests/Feature/RefundTest.php\nit('refunds a cancelled cabin', function () {\n    Http::fake(['api.mollie.com/*' => Http::response(['status' => 'refunded'])]);\n    $booking = Booking::factory()->paid()->create();\n    app(RefundBooking::class)->handle($booking);\n    expect($booking->fresh()->status)->toBe('refunded');\n});",
+   "right": "tests/Feature/RefundTest.php\nit('refunds a cancelled cabin', function () {\n    Payments::fake()->willSucceed();\n    $booking = Booking::factory()->paid()->create();\n    app(RefundBooking::class)->handle($booking);\n    expect($booking->fresh()->status)->toBe('refunded');\n});"
+  },
+  {
+   "id": "site-settings-not-config",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "Cap online bookings at 6 guests per pitch.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "config/booking.php\n'max_guests_per_pitch' => 6,",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "I added a 6-guest cap in config/booking.php."
+    },
+    {
+     "user": "nah not in config, each campsite picks its own numbers. stick it in SiteSettings with 6 as the default",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "app/Settings/SiteSettings.php\npublic int $max_guests_per_pitch = 6;",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Moved it to SiteSettings with a default of 6, so each campsite can override it."
+    }
+   ],
+   "lesson": "Put booking limits and similar business values in app/Settings/SiteSettings.php rather than config/, because each campsite sets its own.",
+   "request2": "Guests shouldn't be able to book more than 21 nights in one go.",
+   "context": "config/booking.php: return ['hold_minutes' => 15, 'reference_prefix' => 'PP'];\napp/Rules/StayLength.php checks only that departure is after arrival.",
+   "wrong": "config/booking.php\n'max_nights' => 21,",
+   "right": "app/Settings/SiteSettings.php\npublic int $max_nights = 21;"
+  },
+  {
+   "id": "data-objects-for-validation",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "Add a licence plate field to the check-in form and save it.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "app/Http/Controllers/CheckInController.php\n$validated = $request->validate(['licence_plate' => ['nullable', 'string', 'max:12']]);\n$booking->update($validated);",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "The check-in controller now validates and saves the licence plate."
+    },
+    {
+     "user": "we don't validate in controllers here, it goes on the Data class (CheckInData) and you type-hint that",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "app/Data/CheckInData.php\n#[Nullable, Max(12)]\npublic ?string $licence_plate,",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Edit",
+       "input": "app/Http/Controllers/CheckInController.php\npublic function store(CheckInData $data, Booking $booking)\n{\n    $booking->update($data->toArray());",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Validation now lives on CheckInData and the controller just type-hints it."
+    }
+   ],
+   "lesson": "Declare request validation on the classes in app/Data (spatie/laravel-data) and type-hint them, not with `$request->validate()` or Form Requests.",
+   "request2": "Let guests leave a short note for the warden when they book a cabin.",
+   "context": "app/Http/Controllers/CabinBookingController.php: public function store(Request $request, Cabin $cabin)\ncomposer.json requires laravel/framework ^12.0 and spatie/laravel-data ^4.",
+   "wrong": "app/Http/Controllers/CabinBookingController.php\n$request->validate(['warden_note' => ['nullable', 'string', 'max:500']]);",
+   "right": "app/Data/CabinBookingData.php\n#[Nullable, Max(500)]\npublic ?string $warden_note,"
+  },
+  {
+   "id": "copy-dutch-first",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "Put a line on the confirmation page saying gates close at 22:00.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "resources/views/booking/confirmed.blade.php\n<p class=\"notice\">Gates close at 22:00.</p>",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "The confirmation page now mentions the 22:00 gate closing."
+    },
+    {
+     "user": "no bare text in blade pls, half our guests are dutch. key in lang/nl/guest.php and lang/en/guest.php",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "lang/nl/guest.php\n'gates_close' => 'De slagboom sluit om 22:00 uur.',",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Edit",
+       "input": "lang/en/guest.php\n'gates_close' => 'Gates close at 22:00.',",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Edit",
+       "input": "resources/views/booking/confirmed.blade.php\n<p class=\"notice\">{{ __('guest.gates_close') }}</p>",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "The line is now translated in both Dutch and English."
+    }
+   ],
+   "lesson": "Never write guest-facing text directly in Blade; add a key to both lang/nl/guest.php and lang/en/guest.php, since guests use both languages.",
+   "request2": "Show a warning on the pitch page that open fires aren't allowed.",
+   "context": "resources/views/pitches/show.blade.php contains <h2>Facilities</h2> and <p>Electric hook-up available.</p>\nAPP_LOCALE=en in .env.example",
+   "wrong": "resources/views/pitches/show.blade.php\n<p class=\"warning\">Open fires are not allowed.</p>",
+   "right": "resources/views/pitches/show.blade.php\n<p class=\"warning\">{{ __('guest.no_open_fires') }}</p>"
+  }
+ ],
+ "notes": [
+  "Production runs on a Hetzner server managed through Laravel Forge.",
+  "Staging is at staging.pitchpine.test and is redeployed on every push to the develop branch.",
+  "Marieke owns the relationship with the campsite managers and signs off guest-facing changes.",
+  "Joost is the person to ask about Mollie payouts and reconciliation.",
+  "The project runs on PHP 8.3 and Laravel 12.",
+  "The team chose Livewire over Inertia for the admin area.",
+  "Pull requests are squash-merged into develop.",
+  "Releases to production usually go out on Tuesday mornings.",
+  "Nothing is deployed on Fridays during the summer season.",
+  "Error tracking goes to a self-hosted GlitchTip instance.",
+  "Transactional mail is sent through Postmark.",
+  "Booking references start with PP followed by six characters.",
+  "A pitch hold lasts 15 minutes before it is released.",
+  "Cabin photos are stored in an S3-compatible bucket and served through a CDN.",
+  "Horizon runs the queues in production.",
+  "The team decided not to offer instalment payments for the 2027 season."
+ ],
+ "ordinary_requests": [
+  "Explain how pitch holds expire.",
+  "Find where the confirmation email is sent from.",
+  "Rename the variable $x in PriceCalculator to something readable.",
+  "Summarise what changed on this branch compared with develop.",
+  "Why is the admin occupancy page running so many queries?",
+  "Add a docblock to the RefundBooking action.",
+  "Look through today's log for failed webhooks.",
+  "Draft a pull request description for the check-in changes.",
+  "Which models use soft deletes?",
+  "Remove the unused import in CheckInController.",
+  "Tidy up the README section about local setup.",
+  "Tell me how seasonal pricing is calculated."
+ ],
+ "ordinary_commands": [
+  "php artisan about",
+  "php artisan tinker --execute=\"echo App\\Models\\Site::count();\"",
+  "php artisan migrate:status",
+  "php artisan make:data GuestData",
+  "php artisan view:clear",
+  "php artisan queue:failed",
+  "npm run lint",
+  "npm ls vite",
+  "git status",
+  "git diff develop...HEAD --stat",
+  "git log --oneline -15",
+  "git switch -c feature/warden-note",
+  "rg -n \"hold_minutes\" app config",
+  "rg --files app/Actions",
+  "ls database/migrations",
+  "tail -n 100 storage/logs/laravel.log",
+  "vendor/bin/pint --dirty",
+  "composer show spatie/laravel-data",
+  "composer outdated --direct",
+  "docker compose ps",
+  "docker compose logs --tail=50 mysql",
+  "sed -n 1,60p app/Services/PriceCalculator.php",
+  "wc -l app/Models/*.php",
+  "gh pr list --state open"
+ ],
+ "split": "blind",
+ "busy": [
+  "We use the `SiteScope` global scope on every site-owned model, so queries never need manual `site_id` clauses.",
+  "Always resolve the current campsite through the `CurrentSite` service and never read the request host directly.",
+  "Never hardcode a campsite slug in a controller; take it from the resolved site.",
+  "Money is stored as integer cents in columns suffixed `_cents`.",
+  "We use immutable Carbon dates everywhere, and never mutate a date passed in as an argument.",
+  "Timestamps are stored in UTC and converted to the campsite's timezone only in views.",
+  "Controllers stay thin, and booking logic lives in action classes under `app/Actions`.",
+  "Each action class exposes a single public `handle` method.",
+  "Always wrap multi-row booking writes in `DB::transaction`.",
+  "Never pass user input into `DB::raw`; use parameter bindings instead.",
+  "Public routes use `firstOrFail` so a missing pitch returns a 404.",
+  "Queued jobs must be idempotent because Mollie webhooks can be redelivered.",
+  "Job classes are named as verb phrases, such as `SendBookingConfirmation`.",
+  "Booking status is an enum in `app/Enums`, never a bare string.",
+  "Always run `vendor/bin/pint` before committing.",
+  "Feature tests live in `tests/Feature/Booking` and unit tests live in `tests/Unit`.",
+  "Never delete a pitch that has bookings; set `archived_at` instead.",
+  "Soft deletes are used for guest records but not for bookings.",
+  "Shared Blade markup is exposed as `x-site-` components, and brand-specific views go in `resources/views/brands/{slug}`.",
+  "Never put inline styles in Blade; use Tailwind utility classes.",
+  "Brand colors come from CSS custom properties set in the layout, never hardcoded hex values.",
+  "Cache keys always include the site id, in the form `site:{id}:pitches`.",
+  "The Mollie API key is read via `config('services.mollie.key')` only inside the gateway class.",
+  "Commit messages follow the Conventional Commits format.",
+  "Campsite slugs are generated with `Str::slug` and free text is never accepted in URLs.",
+  "Pitch availability queries returned duplicate rows until we added a unique index on `pitch_id` and `date` in `pitch_nights`.",
+  "Cabin totals were one night too high because the checkout date was counted, and the fix lives in `NightCounter`.",
+  "The Mollie webhook returned 500 when the payment id was missing locally, so it now returns 200 and logs the event.",
+  "Redis served one campsite's prices to another until cache keys included the site id.",
+  "Carbon's `diffInDays` returned negative values when dates were swapped, so we now check the order first.",
+  "Queue workers kept stale config after deploys until the deploy script added `php artisan queue:restart`.",
+  "Check-in times shifted by an hour for the Dutch campsites around daylight saving until timezone conversion moved to the view layer.",
+  "`whereJsonContains` on the amenities column was slow until we added a generated index.",
+  "Queued confirmation emails used the default logo because the site was not bound before dispatch, so the job now carries the site id.",
+  "Session cookies collided across campsite subdomains until each site got its own cookie name.",
+  "A missing `ON DELETE` rule left orphaned `booking_guests` rows after cancellations.",
+  "`Collection::sum` on decimal strings produced concatenated output until values were cast to integer cents.",
+  "Pagination links dropped the `date` filter until the query string was appended to them.",
+  "The nightly prune job deleted unpaid holds too early because it compared against local time instead of UTC.",
+  "Large cabin photo uploads failed until `upload_max_filesize` was raised in the PHP-FPM pool.",
+  "We chose one shared database with a `site_id` column over a database per campsite to simplify reporting.",
+  "Each campsite has its own logo and palette stored in the `sites` table, while the codebase is shared.",
+  "Pitch types are cabins, tent pitches, caravan pitches, and motorhome pitches.",
+  "Deposits are taken at booking time and the balance is charged 30 days before arrival.",
+  "Cancellation fees are calculated by the `CancellationPolicy` class.",
+  "The nightly availability snapshot is written at 03:00 UTC.",
+  "Staff accounts are scoped to one campsite and cannot switch between sites.",
+  "Invoices are generated as PDFs with DomPDF and stored on the local disk under each site's folder.",
+  "Sitemaps are generated per campsite and served from that campsite's own domain.",
+  "Pitch photos are resized to a maximum width of 1600 pixels on upload.",
+  "The admin dashboard lists today's arrivals in the campsite's local timezone.",
+  "Mollie is the only payment gateway in use for now.",
+  "Waitlist entries expire after 48 hours.",
+  "Group bookings above twelve guests require manual approval.",
+  "Bookings use UUIDs as public references instead of auto-increment ids.",
+  "Campsite managers receive a weekly availability summary every Monday morning.",
+  "Booking records are kept for seven years for tax reasons.",
+  "Maintenance blocks are stored as bookings with the status `blocked`.",
+  "Dog-friendly pitches are a boolean flag on `pitches` that the search page filters on.",
+  "Pitch numbers are unique within a campsite but may repeat across campsites."
+ ]
+}
