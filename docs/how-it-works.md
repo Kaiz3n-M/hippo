@@ -1747,6 +1747,17 @@ Measured in December 2026, on 0.16's code:
   turn**, on real prompts of 15 developers: 14 of 45 lasting instructions
   stored, against 15 without it ([eval/hear](../eval/hear/README.md)).
 
+- **Storing the lasting things a user mentions in passing.** The agent stores
+  about one in five. Quoting to it what sounded lasting, found by a
+  classifier on the CPU, brought 50 of 72 instead of 19 on invented projects;
+  on 1,726 real prompts of 20 developers it marked 21%, and of 100 marked
+  ones 6 to 9 held anything lasting. A small model reading the user's messages after
+  the session brought 67 of 72 instead of 14, with hardly more needless
+  ones, but failed its second blind test: 183 of 216 requests were met,
+  against 196 with 0.16.0, where 4 points less was the limit. With the same
+  build and no reading it was 187
+  ([eval/passing](../eval/passing/README.md)).
+
 - **Following ports, limits, times and regions as versions are followed**
   ("staging Postgres is on 5433", and docker-compose.yml says 5434 now). In
   three blind tests of 112, 96 and 224 changed notes 34%, 52% and 49% were
