@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.17.0
 
 - **`recall` finds more reworded questions in large stores.** Agents save a
   memory with `cues`, other ways to ask for it; the models that order what is

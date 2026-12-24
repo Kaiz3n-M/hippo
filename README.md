@@ -131,6 +131,12 @@ that order the closest memories.
   durable; before compaction, the summary keeps what is not yet saved. No
   extra model calls by hippo
   ([details](docs/agents.md#save-nudges)).
+- *"Let's carry on."* Ask a new Claude Code session where you were, and hippo
+  quotes what you asked for last time on that branch and how far the agent got
+  ([test](eval/goon/README.md)).
+- *When a memory changes under a running session* (Claude Code), because another
+  session, the viewer or a teammate's pull replaced it, the next message says so
+  once, old and new ([test](eval/changed/README.md)).
 - *Procedures are kept whole.* When you walk the agent through a release or a
   migration, over one turn or several, hippo asks it (Claude Code) to save a
   playbook: when to use it, the exact commands in order, how to check it
