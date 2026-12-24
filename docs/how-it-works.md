@@ -333,7 +333,7 @@ is said and no token spent. No model is used (`src/settings.rs`).
 
 **What is looked at.** The files git tracks that are configuration (YAML, TOML,
 JSON, INI, properties, HCL, Dockerfiles, Makefiles) or source code, up to 256 KB
-each and 3,000 files or 24 MB in all, configuration first. They are not parsed
+each and 1,500 files or 24 MB in all, configuration first. They are not parsed
 language by language: an assignment looks much the same in all of them, and
 indentation tells what it is in. `24 * time.Hour`, `86400` and `1d` are one day.
 

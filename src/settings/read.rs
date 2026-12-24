@@ -6,6 +6,7 @@
 use crate::versions::re;
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
+use std::sync::OnceLock;
 
 /// One value set in a file.
 #[derive(Clone, Debug, PartialEq)]
@@ -263,17 +264,28 @@ const MADE: &[&str] = &[
 /// How sure a file is to hold settings: 0 for configuration, 1 for code;
 /// None if it is not read.
 pub fn kind(path: &str) -> Option<u8> {
-    let l = path.rsplit('/').next().unwrap_or(path).to_ascii_lowercase();
-    if PRIVATE.iter().any(|p| l.contains(p)) || MADE.iter().any(|p| l.contains(p)) {
-        return None;
-    }
+    let (dirs, name) = path.rsplit_once('/').unwrap_or(("", path));
+    let l = name.to_ascii_lowercase();
     let ext = l.rsplit_once('.').map_or("", |(_, e)| e);
     let named =
         ["dockerfile", "containerfile", "makefile", "justfile", "procfile", "caddyfile", "vagrantfile"];
-    if named.iter().any(|n| l.starts_with(n) || ext == *n) || CONFIG.contains(&ext) {
-        return Some(0);
+    let config = CONFIG.contains(&ext) || named.iter().any(|n| l.starts_with(n) || ext == *n);
+    if !config && !CODE.contains(&ext) {
+        return None;
     }
-    CODE.contains(&ext).then_some(1)
+    let dirs = dirs.to_ascii_lowercase();
+    let hidden = |d: &str| {
+        ["private", "keys", "certs", "vault"].contains(&d) || d.contains("secret") || d.contains("credential")
+    };
+    static NOT: OnceLock<regex::Regex> = OnceLock::new();
+    let not = NOT.get_or_init(|| {
+        let all: Vec<String> = PRIVATE.iter().chain(MADE).map(|p| regex::escape(p)).collect();
+        regex::Regex::new(&all.join("|")).unwrap()
+    });
+    if not.is_match(&l) || dirs.split('/').any(hidden) {
+        return None;
+    }
+    Some(u8::from(!config))
 }
 
 /// More settings than this in one file are not looked at.

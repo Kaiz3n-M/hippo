@@ -58,13 +58,19 @@ def main():
             for arm in (("old", "new") if i % 2 else ("new", "old")):
                 timed(arm, "save, no value", "remember", text=f"The {['blue', 'red', 'green'][i % 3]} team {chr(97 + i)} owns the checkout page and its tests.")
                 timed(arm, "save, a value", "remember", text=f"Worker {chr(97 + i)} of the invoice queue retries {i + 2} times and waits {i + 11} seconds.")
-                timed(arm, "recall, nothing changed", "recall", query="Postgres port, pool size and request timeout")
+        ask = "Postgres port, pool size and request timeout"
+        for arm in servers:
+            servers[arm][0].call("recall", query=ask)
+        for i in range(a.rounds * 3):
+            for arm in (("old", "new") if i % 2 else ("new", "old")):
+                timed(arm, "recall, nothing changed", "recall", query=ask)
         for i in range(a.rounds):
             for arm in (("old", "new") if i % 2 else ("new", "old")):
                 root = servers[arm][1]
                 write(root, "docker-compose.yml", f"services:\n  postgres:\n    ports:\n      - \"{5500 + i}:5432\"\n")
-                timed(arm, "recall, a new mark", "recall", query="Postgres port, pool size and request timeout")
-                r = timed(arm, "recall, the same mark", "recall", query="Postgres port, pool size and request timeout")
+                timed(arm, "recall, a new mark", "recall", query=ask)
+                for _ in range(3):
+                    r = timed(arm, "recall, the same mark", "recall", query=ask)
                 assert (f"is now {5500 + i}" in r) == (arm == "new"), r
         for what in dict.fromkeys(k for k, _ in t):
             o, w = (statistics.median(t[what, arm]) for arm in ("old", "new"))

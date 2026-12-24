@@ -442,7 +442,7 @@ fn alike(said: &Val, v: &Val, hint: Unit) -> bool {
 // ------------------------------------------------------------------ finding
 
 /// The most read of one repository: files, bytes, one file.
-const MAX_FILES: usize = 3000;
+const MAX_FILES: usize = 1500;
 const MAX_BYTES: u64 = 24 * 1024 * 1024;
 const MAX_FILE: u64 = 256 * 1024;
 
@@ -472,7 +472,7 @@ fn candidates(root: &Path) -> Vec<(String, u8)> {
             all.push((p.to_string(), k, size));
         }
     });
-    all.sort_by_key(|(p, k, _)| (*k, p.matches('/').count()));
+    all.sort_by_cached_key(|(p, k, _)| (*k, p.matches('/').count()));
     let mut left = MAX_BYTES;
     let within = |f: &(String, u8, u64)| left.checked_sub(f.2).map(|l| left = l).is_some();
     all.into_iter().take(MAX_FILES).take_while(within).map(|(p, k, _)| (p, k)).collect()
@@ -659,19 +659,39 @@ fn elsewhere(c: &Claim, file: &str, s: &Setting) -> bool {
     !here.iter().any(|h| said.contains(h.as_str()))
 }
 
-fn load(root: &Path, files: &[(String, u8)]) -> Vec<(String, String)> {
-    files.par_iter().filter_map(|(f, _)| Some((f.clone(), versions::text_of(root, f, MAX_FILE)?))).collect()
+/// A file's path, its text, and that in lower case.
+type Text = (String, String, String);
+
+fn load(root: &Path, files: &[(String, u8)]) -> Vec<Text> {
+    // No folder on the way may be a link; asked once for each.
+    let dirs: HashSet<&str> =
+        files.iter().flat_map(|(f, _)| f.match_indices('/').map(|(i, _)| &f[..i])).collect();
+    let linked: HashSet<&str> = dirs
+        .into_par_iter()
+        .filter(|d| std::fs::symlink_metadata(root.join(d)).map_or(true, |m| !m.is_dir()))
+        .collect();
+    let one = |(f, _): &(String, u8)| {
+        if f.match_indices('/').any(|(i, _)| linked.contains(&f[..i])) {
+            return None;
+        }
+        let path = root.join(f);
+        std::fs::symlink_metadata(&path).ok().filter(|m| m.is_file() && m.len() <= MAX_FILE)?;
+        let t = std::fs::read_to_string(&path).ok()?;
+        let low = t.to_ascii_lowercase();
+        Some((f.clone(), t, low))
+    };
+    files.par_iter().filter_map(one).collect()
 }
 
 /// The places the values in `text` are set in the project at `root`.
-fn find(claims: &[Claim], texts: &[(String, String)]) -> Vec<Place> {
+fn find(claims: &[Claim], texts: &[Text]) -> Vec<Place> {
     let mut hits: Vec<Vec<Hit>> = (0..claims.len()).map(|_| Vec::new()).collect();
     let finder = Finder::new(claims);
     let any = |l: &str, _: &str| finder.is_in(l);
     let all: Vec<(&str, Vec<Setting>)> = texts
         .par_iter()
-        .filter(|(_, t)| any(&t.to_ascii_lowercase(), ""))
-        .map(|(f, t)| (f.as_str(), read::settings(f, t, &any)))
+        .filter(|(.., low)| any(low, ""))
+        .map(|(f, t, _)| (f.as_str(), read::settings(f, t, &any)))
         .filter(|(_, s)| !s.is_empty())
         .collect();
     let found: Vec<(usize, Hit)> = all
@@ -698,30 +718,36 @@ fn find(claims: &[Claim], texts: &[(String, String)]) -> Vec<Place> {
     for (n, h) in found {
         hits[n].push(h);
     }
-    let mut out = Vec::new();
-    let mut taken: HashSet<(String, Vec<String>)> = HashSet::new();
-    for (n, c) in claims.iter().enumerate() {
-        let mut at = std::mem::take(&mut hits[n]);
+    let leaf = |s: &Setting| {
+        s.chain.last().map_or(String::new(), |l| l.rsplit('.').next().unwrap_or(l).to_ascii_lowercase())
+    };
+    let mut kept: Vec<(usize, f64, Vec<Hit>)> = Vec::new();
+    for (n, mut at) in hits.into_iter().enumerate() {
         let best = at.iter().map(|h| h.score).fold(0.0, f64::max);
         at.retain(|h| h.score >= best * 0.8);
         at.sort_by(|a, b| b.score.total_cmp(&a.score).then_with(|| a.file.cmp(b.file)));
-        if at.is_empty() || at.len() > 4 {
-            continue;
+        if !at.is_empty() && at.len() <= 4 {
+            kept.push((n, best, at));
         }
+    }
+    if kept.is_empty() {
+        return Vec::new();
+    }
+    // Every setting with one of their names, wherever it is.
+    let names: BTreeSet<String> = kept.iter().flat_map(|(.., at)| at).map(|h| leaf(&h.of)).collect();
+    let named =
+        |l: &str, open: &str| names.iter().any(|n| l.contains(n.as_str()) || open.eq_ignore_ascii_case(n));
+    let rivals: Vec<(&str, Vec<Setting>)> = texts
+        .par_iter()
+        .filter(|(.., low)| named(low, ""))
+        .map(|(f, t, _)| (f.as_str(), read::settings(f, t, &named)))
+        .collect();
+    let mut out = Vec::new();
+    let mut taken: HashSet<(String, Vec<String>)> = HashSet::new();
+    for (n, best, at) in kept {
+        let c = &claims[n];
         // Another setting that the memory's words fit as well, with another
         // value: which one is meant is not clear.
-        let leaf = |s: &Setting| {
-            s.chain.last().map_or(String::new(), |l| l.rsplit('.').next().unwrap_or(l).to_ascii_lowercase())
-        };
-        let names: Vec<String> = at.iter().map(|h| leaf(&h.of)).collect();
-        let same = |l: &str, open: &str| {
-            names.iter().any(|n| l.contains(n.as_str()) || open.eq_ignore_ascii_case(n))
-        };
-        let rivals: Vec<(&str, Vec<Setting>)> = texts
-            .par_iter()
-            .filter(|(_, t)| same(&t.to_ascii_lowercase(), ""))
-            .map(|(f, t)| (f.as_str(), read::settings(f, t, &same)))
-            .collect();
         let rival = rivals.iter().any(|(f, ss)| {
             ss.iter().any(|s| {
                 let own = s.chain.last();
@@ -924,8 +950,8 @@ fn follow<'a>(root: &Path, gone: &[&'a Place]) -> HashMap<(&'a str, &'a [String]
     let texts = load(root, &candidates(root));
     let all: Vec<(&str, Vec<Setting>)> = texts
         .par_iter()
-        .filter(|(_, t)| wanted(&t.to_ascii_lowercase(), ""))
-        .map(|(f, t)| (f.as_str(), read::settings(f, t, &wanted)))
+        .filter(|(.., low)| wanted(low, ""))
+        .map(|(f, t, _)| (f.as_str(), read::settings(f, t, &wanted)))
         .collect();
     let base = |f: &str| f.rsplit('/').next().unwrap_or(f).to_string();
     let mut out = HashMap::new();

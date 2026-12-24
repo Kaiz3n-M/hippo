@@ -236,6 +236,7 @@ fn what_may_be_secret_is_not_read_kept_or_shown() {
             (".env", "POOL_SIZE=20\n"),
             (".env.production", "POOL_SIZE=20\n"),
             ("secrets.yml", "pool_size: 20\n"),
+            ("secrets/app.yml", "pool_size: 20\n"),
             ("prod.tfvars", "pool_size = 20\n"),
         ],
     );
