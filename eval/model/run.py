@@ -29,6 +29,7 @@ import importlib.util  # noqa: E402
 spec = importlib.util.spec_from_file_location("next16", E / "next16" / "run.py")
 n16 = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(n16)
+n16.ThreadPoolExecutor = lambda n: ThreadPoolExecutor(min(n, 3))  # at most three model calls at once, the judges too
 import calls  # noqa: E402
 import several  # noqa: E402  (patient wait for the vectors)
 from run import HAIKU, Claude  # noqa: E402
@@ -41,12 +42,22 @@ def llm_env(a):
     w = os.path.abspath(f"{a.work}/llm.{a.arm}")
     os.makedirs(w, exist_ok=True)
     keep = {"PMODEL_WORK": w, "PMODEL_USD": str(a.llm_usd), "PMODEL_HOME": os.environ["HOME"], "PMODEL_CONFIG": os.environ["CLAUDE_CONFIG_DIR"], "PATH": os.environ["PATH"], "USER": os.environ["USER"],
-            **({"PMODEL_FAIL": a.fail} if a.fail else {}), **({"PMODEL_EFFORT": a.effort} if a.effort else {})}
+            **({"PMODEL_FAIL": a.fail} if a.fail else {}), **({"PMODEL_EFFORT": a.effort} if a.effort else {}), **({"PMODEL_REPLAY": "1"} if a.replay else {})}
     json.dump(keep, open(f"{w}/env.json", "w"))
     with open(f"{w}/claude", "w") as f:
         f.write(f'#!/bin/sh\nPMODEL_ENV="{w}/env.json" exec {sys.executable} "{E}/model/claude.py" "$@"\n')
     os.chmod(f"{w}/claude", 0o755)
     return ["HIPPO_MODE=model", f"HIPPO_LLM_COMMAND={w}/claude", "HIPPO_LLM_MAX_CALLS=100000"] + ([] if any(e.startswith("HIPPO_LLM_MODEL") for e in a.env) else [f"HIPPO_LLM_MODEL={HAIKU}"])
+
+
+class Paced(Claude):
+    """Kept answers take the time they took when they were asked."""
+    def __call__(self, *x):
+        t, before = time.time(), len(self.cache)
+        text = super().__call__(*x)
+        if len(self.cache) == before:
+            time.sleep(max(0, next(r.get("secs", 0) for r in self.cache.values() if r["text"] == text) - (time.time() - t)))
+        return text
 
 
 def ask(a):
@@ -55,6 +66,8 @@ def ask(a):
     if a.projects:
         names = sorted({q["namespace"] for q in d["queries"]})[: a.projects]
         d["queries"] = [q for q in d["queries"] if q["namespace"] in names]
+    if a.only_project:
+        d["queries"] = [q for q in d["queries"] if q["namespace"] == a.only_project]
     if a.first:
         d["queries"] = random.Random(3).sample(d["queries"], a.first)
     qs = d["queries"]
@@ -63,7 +76,7 @@ def ask(a):
     more = [{"id": f"fill{i}", "text": t} for i, t in enumerate(more[:1000])]
     n16.dump({**d, "fill": [m["text"] for m in more]}, a.work, "set.json")
     text = {m["id"]: m["text"] for m in d["memories"]}
-    claude, env = Claude(a.work, a.max_usd), [*a.env, *(llm_env(a) if a.llm else [])]
+    claude, env = (Paced if a.replay else Claude)(a.work, a.max_usd), [*a.env, *(llm_env(a) if a.llm else [])]
     for store in a.stores.split(","):
         rows, ms, info = [None] * len(qs), {}, {}
 
@@ -83,6 +96,7 @@ def ask(a):
             info.update(server=s.info, tool=tool)
 
             def reply(c, q):
+                c = {**c, "k": a.k} if a.k else c
                 t = time.perf_counter()
                 r = calls.raw(s, "recall", c)
                 if r is None:
@@ -92,6 +106,9 @@ def ask(a):
                 return c, re.sub(r"2026-12-(2[3-9]|3\d)", lambda m: "2026-12-22" if m.group(0) in a.saved else m.group(0), r)
             shown = lambda c, r: f"<tool_call>{json.dumps(c)}</tool_call>\n<tool_result>\n{r}\n</tool_result>\n\n"
             reply({"query": "tea or coffee"} if not a.llm else {"query": "@1"}, {"q": ""})  # the models are loaded now
+            if a.settle:  # until all three encoders are read in: before, the first reply may come from fewer
+                time.sleep(a.settle)
+                reply({"query": "tea or coffee"} if not a.llm else {"query": "@1"}, {"q": ""})
             ms[ns].clear()
             for n, q in enumerate(qs):
                 if q["namespace"] != ns:
@@ -186,8 +203,12 @@ def rule(a):
         ok.append(held)
         print(f"{n}. {t}: {'holds' if held else 'FAILS'}")
 
+    unasked = {int(n) for n in (a.unasked or "").split(",") if n}
+
     def diff(qs, lab, s, x, part):
         def share(q, arm):
+            if s == "large" and arm == "model" and q["n"] in unasked:  # never put to model mode
+                return float(x == a.count_as)
             r = q["rows"][f"{s}|{arm}"]
             return sum(lab[q["n"]][q["order"].index(" ".join(w["ans"].split()))] == x for w in r) / len(r)
         d, p, lo, hi = n16.paired([share(q, "model") - share(q, "cpu") for q in part], [q["group"] for q in part])
@@ -245,7 +266,10 @@ def main():
     ap.add_argument("--stores", default="large")
     ap.add_argument("--bin")
     ap.add_argument("--small")
+    ap.add_argument("--unasked", help="rule: numbers of questions of the large store that model mode was never asked")
+    ap.add_argument("--count-as", choices=["W", "D"], default="W", help="what those count as")
     ap.add_argument("--projects", type=int, help="only the questions of the first so many projects by name")
+    ap.add_argument("--only-project")
     ap.add_argument("--first", type=int, help="only so many questions")
     ap.add_argument("--db", help="stores of another run")
     ap.add_argument("--home", type=os.path.abspath)
@@ -254,9 +278,12 @@ def main():
     ap.add_argument("--env", action="append", default=[])
     ap.add_argument("--llm", action="store_true")
     ap.add_argument("--fail", choices=["error", "slow", "garbage", "dump"])
+    ap.add_argument("--settle", type=float, default=0, help="seconds to wait before a server's first question")
+    ap.add_argument("--replay", action="store_true", help="what was asked before takes as long again")
     ap.add_argument("--effort", help="of hippo's model calls")
     ap.add_argument("--llm-usd", type=float, default=1)
     ap.add_argument("--only", choices=["show"])
+    ap.add_argument("--k", type=int, help="put this k in every call")
     ap.add_argument("--saved", default=",".join(time.strftime("%Y-%m-%d", time.gmtime(time.time() + 86400 * i)) for i in range(-1, 3)))
     ap.add_argument("--max-usd", type=float, default=5)
     a = ap.parse_args()

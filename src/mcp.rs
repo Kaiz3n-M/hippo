@@ -494,7 +494,7 @@ pub fn reply(
 /// Which of the memories shown beside a project's own are the user's: whose
 /// "her passport runs out in March" is cannot be told from the text. None
 /// when it says nothing new, and with `HIPPO_STRICT`.
-pub fn personal_note(e: &Engine, nss: &[&str], hits: &[Hit], close: &[Hit]) -> Option<String> {
+fn personal_note(e: &Engine, nss: &[&str], hits: &[Hit], close: &[Hit]) -> Option<String> {
     if !e.params.close || nss.iter().all(|ns| *ns == GLOBAL) {
         return None;
     }

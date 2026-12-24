@@ -60,3 +60,41 @@ If it fails, the change is not merged as better than CPU mode, and the documents
 
 **The set**, 695 questions: 159 that need several memories, 70 plain, 164 reworded, 40 about the user, 192 near misses, 70 for another project's store. `set.blind.json` `5cba3b7def8d58fd1605218b1881c0303750b8db2b733416e73caef8d81990bd`, `fill.jsonl` `f2f3d0ec90bd91471e715b3bb0b1ce43b965f46747e6af2e8329f7f33bebd113`.
 
+
+## The blind test: fails, not shipped
+
+695 questions, large store, two readings; 302 of them, small store, one reading. The three questions model mode was never asked (below) count as wrong in the first figure and as "don't know" in the second, where that makes a difference.
+
+| | point | CPU mode → model mode | |
+|---|---|---|---|
+| 1 | large, answerable, right | 83.5 → 90.3%: +6.8 (+4.3 to +9.4), p < 0.001 | holds |
+| 2 | large, several, right | 69.5 → 82.4%: +12.9 (+7.6 to +18.7), p < 0.001 | holds |
+| 3 | large, one memory, right | +3.3 (+0.9 to +5.8) | holds |
+| 4 | small, answerable, right | 87.4 → 90.5%: +3.2 (-1.0 to +7.3), p = 0.21 | holds |
+| 5 | wrong, answerable | large 3.7 → 3.2%; **small 1.1 → 2.1%: +1.05**, 2 against 4 of 190 | **fails** (small) |
+| 6 | wrong, unanswerable | **large +2.5 (+1.0 to +4.4) or +1.3 (+0.4 to +2.7)**; small 2.7 → 2.7% | **fails** (large, either way) |
+| 7 | Haiku's labels alone | +5.7 | holds |
+| 8 | tokens of all replies | large 393 → 150, small 302 → 152 | holds |
+| 9 | seconds a recall, large | 5.0 median, 9.0 at the 95th percentile (CPU mode 0.11 and 0.26) | holds |
+| 10 | the plan, a recall | 1.46 calls, 7,076 tokens, $0.0016 | holds |
+| 11 | failure | 39 of 40 the same in each of the three arms; a hanging model costs 10.2 to 10.6 s, twice | **not met as written** |
+| 12 | CPU mode unchanged | 690 of 695 the same; the gates of `hippo bench` print the same | **not met as written** |
+
+Small store: a recall takes 3.5 s at the median and 6.8 s at the 95th percentile, against 0.08 and 0.13 in CPU mode, for a gain that may be chance.
+
+The new wrong answers in the large store are nearly all to questions meant for another project's store: 1.4% wrong in CPU mode, 5.7% in model mode, 4 of 70 questions.
+
+**Points 11 and 12.** One build differs from itself as much: next-0.17 run three times differs in 4, 5 and 5 of the 695, this build in CPU mode in 4 and 5. Only 8 questions ever differ, 7 of them the first of a project: the harness did not wait until all encoders were
+read in. With 12 s of waiting (`--settle 12`, added afterwards) 695 of 695 and 40 of 40 in each arm are the same. That explains the misses; it does not turn them into passes.
+
+**The server ended once.** During the large run of model mode, hippo's server for the project wrenfield was gone after question 93 of 96, idle for some 11 s, without a crash report; its error output and exit status had not been kept. The same store, questions and
+kept answers went through five times more (four at the original pace) and then once more in the full replay, each ending with status 0. **The cause is not known**: neither a bug in hippo nor something outside it is shown, nor whether CPU mode could be hit.
+
+**How the run was completed.** The crash lost the replies and times, not the models' answers. So the run was put together again with the frozen build from the kept answers, each taking the time it took at first (`--replay`), without one new model call. The times of point 9 are from that replay.
+Questions 682 to 684 (another project's store) had not been reached. As the cause of the crash is unknown they were not asked afterwards, but counted both ways (`rule --unasked 682,683,684 --count-as W` or `D`).
+
+**Other deviations.** The judges of the development runs and of the small store ran up to eight at a time, not three; the harness now holds them to three. Development labels are Haiku's alone. No answer was labelled by hand. Sonnet and Opus as hippo's model were not measured.
+
+**Beside the rule:** CPU mode with `k: 20` in every call has all needed memories in the first reply for 369 of 433 questions with 800 tokens, against 387 with 353 by default and 411 with 82 in model mode.
+
+What next-0.17's model mode gives is in the first table: worse than CPU mode. The change tested here is commit `5433231`, taken back on this branch. The set is used up: a next version needs a new one.

@@ -1139,6 +1139,15 @@ Haiku 5.5, judge Claude Sonnet 5.5, official prompts) and the same memories
 Claude Haiku 5.5 through `claude -p` (the `claude-cli` provider, with the
 isolation flags of the harness).
 
+**Out of date:** the figures below are from before CPU mode had its sentence
+encoders. Measured again on 485 questions with 1,000 unrelated memories in the
+store (development data, one reading, labels by Haiku alone), model mode gets
+fewer answerable questions right than CPU mode: 73.9% against 80.0% (-6.1
+points, 95% range -10.9 to -1.6), with 52 tokens a reply instead of 277 and
+3.3 s a recall instead of 0.2. A reworked version got more right but gave more
+wrong answers than its rule allowed, and did not ship
+([`eval/model`](../eval/model/README.md)).
+
 **All 500 questions** (hippo 0.8.0 code in CPU mode, and the same with the
 `recall` stage on; one model call per question):
 

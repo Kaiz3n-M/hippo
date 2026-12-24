@@ -318,9 +318,6 @@ const NAME_RARE: u32 = 15;
 /// together, and loses single ones (eval/several).
 const FOLLOW_BONUS: f32 = 0.025;
 
-/// `recall_pool`: how many of what CPU mode shows lead, about a reply's worth.
-const SHOWN: usize = 10;
-
 /// `recall_asked` makes the vectors of up to this many memories that have
 /// none (saved by a hook, say) itself, in a few milliseconds; more are left
 /// to the background, and today's order serves until they are there.
@@ -2091,89 +2088,6 @@ impl Engine {
         self.params = saved;
         self.steady = None;
         found
-    }
-
-    /// `recall_wide` with no threshold and no check.
-    fn recall_any(&mut self, nss: &[&str], query: &str, k: usize) -> Result<Vec<Hit>> {
-        let saved = self.params;
-        self.params = Params {
-            tau: f32::NEG_INFINITY,
-            tau_rr: f32::NEG_INFINITY,
-            tau_lex: f32::NEG_INFINITY,
-            skip_rerank_below: f32::NEG_INFINITY,
-            asked_check: false,
-            qualifier_check: false,
-            name_min: 0.0,
-            ..saved
-        };
-        let found = self.recall_wide(nss, query, k);
-        self.params = saved;
-        found
-    }
-
-    /// What a model picks from (model mode), `n` in all: first what CPU mode
-    /// shows, in its order (the second value says how many of them match), then
-    /// in turns what else is close, and what each encoder and each wording of
-    /// the question finds nearest. The mean of those, which orders what CPU
-    /// mode shows, has a memory far down that one of them alone finds at once
-    /// (eval/reach); a model that reads them all can tell. Personal memories
-    /// count as any other.
-    pub fn recall_pool(&mut self, nss: &[&str], query: &str, n: usize) -> Result<(Vec<Hit>, usize)> {
-        let (hits, close) = self.recall_asked(nss, query, n, false)?;
-        // `mcp::reply` too lets the matches past the first few give way.
-        let matches = if close.is_empty() { hits.len() } else { hits.len().min(FOLLOWED) };
-        let mut lists: Vec<Vec<i64>> = Vec::new();
-        if let Some(r) = self.readers(nss)? {
-            let also = self.also.clone();
-            let asks: Vec<&str> = std::iter::once(query).chain(also.iter().map(String::as_str)).collect();
-            let ids = |o: Vec<(f32, i64)>| o.into_iter().take(n).map(|x| x.1).collect::<Vec<_>>();
-            let own = r.own.ask_all(&asks)?;
-            let further = r.further.as_ref().and_then(|m| m.ask_all(&asks).map_err(further_failed).ok());
-            for (i, own) in own.iter().enumerate() {
-                let further = further.as_ref().map(|f| f[i].clone());
-                lists.push(ids(self.by_meaning(nss, &Asked { own: own.clone(), further })?));
-            }
-            if further.is_some() {
-                lists.push(ids(self.by_meaning(nss, &Asked { own: sentence::middle(&own), further: None })?));
-            }
-        }
-        // Without an encoder, or where only matches are shown: all that the
-        // search by words found, whatever its score.
-        let words = if lists.is_empty() { self.recall_any(nss, query, n)? } else { vec![] };
-        let mut close = close.into_iter();
-        let mut out: Vec<Hit> = hits[..matches].to_vec();
-        out.extend(close.by_ref().take(SHOWN.saturating_sub(matches)));
-        let mut taken: HashSet<i64> = out.iter().map(|h| h.memory.id).collect();
-        let rest = hits[matches..].to_vec();
-        let mut turns: Vec<std::vec::IntoIter<Hit>> =
-            vec![close.collect::<Vec<_>>().into_iter(), rest.into_iter(), words.into_iter()];
-        for l in lists {
-            let of =
-                l.into_iter().filter_map(|id| Some(Hit { memory: self.doc(id)?.mem.clone(), score: 0.0 }));
-            let fits = |h: &Hit| {
-                crate::stack::asks::fits(query, &h.memory) && crate::inject::flag(&h.memory.text).is_none()
-            };
-            turns.push(of.filter(fits).collect::<Vec<_>>().into_iter());
-        }
-        while out.len() < n {
-            let mut any = false;
-            for t in turns.iter_mut() {
-                if let Some(h) = t.next() {
-                    any = true;
-                    if out.len() < n && taken.insert(h.memory.id) {
-                        out.push(h);
-                    }
-                }
-            }
-            if !any {
-                break;
-            }
-        }
-        for (i, h) in out.iter_mut().enumerate() {
-            h.score = -(i as f32);
-        }
-        out.truncate(n);
-        Ok((out, matches))
     }
 
     fn asked_with(

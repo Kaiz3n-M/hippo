@@ -1461,22 +1461,24 @@ CPU mode.
   model and a daily call cap are all settings (see
   [configuration.md](configuration.md#model-mode)).
 - **Stages.** `recall`: the MCP `recall` tool (the agent asked and can wait
-  a few seconds). The model reads up to 60 candidates with the question: what
-  CPU mode would show, then, in turns, what each sentence encoder and each
-  wording of the question finds nearest. It picks those that give a part of
-  the answer, best first, says whether they answer the whole question, and
-  may name up to 3 searches for a half that is missing (a memory says a role
-  approves it; who has that role?). hippo runs these on the CPU, and the model
-  picks once more, among its first pick and up to 10 new memories per search.
-  When it calls its pick enough, the reply is that pick and nothing else.
-  When it does not, what CPU mode shows follows, up to 250 tokens in all, so
-  that the agent decides, as in CPU mode. With `HIPPO_STRICT`, where CPU mode
-  shows only matches, the reply is instead `no memory` when the model picks
-  nothing, or when CPU mode has no match and the model says its pick is not
-  enough or only tailors a general question. `deep`: the same, but the model
-  names searches for every question; `HIPPO_LLM_ROUNDS` bounds the calls (2 by
-  default), and a reply without `k` may hold 20 memories instead of 10, in the
-  same token budget. `consolidate`: at write time and off
+  a second or two). hippo's CPU pipeline finds the top 30 candidates with no
+  threshold, and the model reads them with the question and picks the ones
+  that help answer it, best first, or none, and says whether they are
+  enough and whether one of them states what the question asks about
+  (rather than only tailoring a general answer, as a preference for short
+  answers would tailor "how do I reverse a linked list?"). Its list
+  replaces the reranker's order. The reply is `no memory` when the model
+  picks nothing, or when the CPU threshold would say `no memory` and the
+  model says its pick is not enough to answer or only tailors a general
+  question. `deep`: the same tool with more searching. The model's first
+  reply also names what may be missing, as up to 3 search queries (the date
+  of an event, more items of a list, the other half of a comparison). hippo
+  runs them through the same CPU pipeline, and the model picks once more,
+  among its first pick and up to 10 new memories per query. It does so for
+  every question, not only when the model finds its pick insufficient: it
+  rarely does (see [benchmarks](benchmarks.md#deep-recall)). `HIPPO_LLM_ROUNDS`
+  bounds the calls (2 by default), and a reply without `k` may hold 20
+  memories instead of 10, in the same token budget. `consolidate`: at write time and off
   the hot path, `hippo consolidate` (which the Stop hook starts in the
   background) reads long memories and saves the atomic facts they hold as
   separate memories, with a key when a fact can change, so that a newer
@@ -1486,10 +1488,7 @@ CPU mode.
   strict timeout (1.5 s by default). It is off unless you name it, because
   hooks run on every prompt.
 - **Fail closed.** Any error, timeout, malformed reply or exhausted daily
-  cap gives the CPU reply, exactly as in CPU mode. If only the second look
-  fails, the first pick is shown as one that is not enough. After two failures
-  in a row (no login, the plan's limit reached), `recall` does not ask the
-  model for five minutes and answers at once. Hooks and saving never
+  cap gives the CPU reply, exactly as in CPU mode. Hooks and saving never
   wait for the model: consolidation runs in a detached process.
 - **Cues and playbooks.** In `recall` and `deep`, [cues](#cues) help the CPU
   find the candidates, but the model reads only the memories: showing it the

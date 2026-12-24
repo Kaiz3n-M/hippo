@@ -12,6 +12,7 @@ import time
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "closest"))
 from run import Claude  # noqa: E402
 
+started = time.time()
 env = json.load(open(os.environ.get("PMODEL_ENV") or pathlib.Path(sys.argv[0]).with_suffix(".json"), encoding="utf-8"))
 fail = env.get("PMODEL_FAIL")
 if fail == "error":
@@ -33,4 +34,6 @@ seen = set(c.cache)
 text = c(arg("--model"), arg("--system-prompt"), sys.stdin.read(), 0, env.get("PMODEL_EFFORT") or arg("--effort"))
 new = [r for k, r in c.cache.items() if r["text"] == text and k not in seen]
 r = new[0] if new else next(r for r in c.cache.values() if r["text"] == text)
+if env.get("PMODEL_REPLAY") and not new:  # a kept answer takes the time it took
+    time.sleep(max(0, r.get("secs", 0) - (time.time() - started)))
 print(json.dumps({"result": text, "is_error": False, "usage": r.get("usage", {}), "total_cost_usd": r["usd"]}))

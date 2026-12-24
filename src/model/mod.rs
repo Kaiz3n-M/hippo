@@ -117,10 +117,9 @@ pub struct Args {
     #[arg(long = "llm-rounds", env = "HIPPO_LLM_ROUNDS", default_value_t = 2,
         value_parser = clap::value_parser!(u32).range(1..=5), global = true)]
     pub rounds: u32,
-    /// Timeout of one model call of recall, in milliseconds (default 10000, with
-    /// ollama 20000); consolidate, which nobody waits for, gets three times that.
-    #[arg(long = "llm-timeout-ms", env = "HIPPO_LLM_TIMEOUT_MS", global = true)]
-    pub timeout_ms: Option<u64>,
+    /// Timeout of one model call, in milliseconds (recall, deep and consolidate).
+    #[arg(long = "llm-timeout-ms", env = "HIPPO_LLM_TIMEOUT_MS", default_value_t = 20_000, global = true)]
+    pub timeout_ms: u64,
     /// Timeout of the prompt hook's model call, in milliseconds; past it the hook answers as in CPU mode.
     #[arg(
         long = "llm-hook-timeout-ms",
@@ -158,28 +157,6 @@ pub struct Config {
     /// HIPPO_LLM_CACHE (dev aid for benchmarks): replies kept in this
     /// directory by prompt, so a rerun pays only for new prompts.
     cache: Option<PathBuf>,
-    failing: Failing,
-}
-
-/// The provider's last failures: past `FAILURES` in a row (no login, the
-/// plan's limit reached, no network) `recall` stops waiting for it for
-/// `PAUSE`, and answers as in CPU mode at once.
-#[derive(Default)]
-struct Failing(std::sync::Mutex<(u32, Option<Instant>)>);
-
-const FAILURES: u32 = 2;
-const PAUSE: Duration = Duration::from_secs(300);
-
-impl Failing {
-    fn paused(&self) -> bool {
-        let f = self.0.lock().unwrap_or_else(|x| x.into_inner());
-        f.0 >= FAILURES && f.1.is_some_and(|t| t.elapsed() < PAUSE)
-    }
-
-    fn note(&self, ok: bool) {
-        let mut f = self.0.lock().unwrap_or_else(|x| x.into_inner());
-        *f = if ok { (0, None) } else { (f.0.saturating_add(1), Some(Instant::now())) };
-    }
 }
 
 impl Args {
@@ -196,12 +173,12 @@ impl Args {
             name(self.provider.to_possible_value()),
             "--llm-stages".into(),
             self.stages.clone(),
+            "--llm-timeout-ms".into(),
+            self.timeout_ms.to_string(),
             "--llm-max-calls".into(),
             self.max_calls.to_string(),
         ];
-        let timeout = self.timeout_ms.map(|t| t.to_string());
         for (flag, val) in [
-            ("--llm-timeout-ms", &timeout),
             ("--llm-model", &self.model),
             ("--llm-url", &self.url),
             ("--llm-key-env", &self.key_env),
@@ -229,17 +206,15 @@ impl Args {
                 stages.push(s);
             }
         }
-        let usual = if self.provider == ProviderKind::Ollama { 20_000 } else { 10_000 };
         Ok(Some(Config {
             provider,
             stages,
-            timeout: Duration::from_millis(self.timeout_ms.unwrap_or(usual).max(1)),
+            timeout: Duration::from_millis(self.timeout_ms.max(1)),
             rounds: self.rounds.max(1),
             hook_timeout: Duration::from_millis(self.hook_timeout_ms.max(1)),
             max_calls: self.max_calls,
             home: Some(home.to_path_buf()),
             cache: std::env::var_os("HIPPO_LLM_CACHE").map(PathBuf::from),
-            failing: Failing::default(),
         }))
     }
 }
@@ -257,7 +232,6 @@ impl Config {
             max_calls: 200,
             home,
             cache: None,
-            failing: Failing::default(),
         }
     }
 
@@ -286,12 +260,7 @@ impl Config {
     /// it leaves the process; the call is refused past the daily cap; every
     /// call is logged. The reply is text to parse as data, never to follow.
     pub fn call(&self, stage: Stage, system: &str, prompt: &str) -> Result<Reply> {
-        let timeout = match stage {
-            Stage::Prompt => self.hook_timeout,
-            // Nobody waits for it, and it writes more.
-            Stage::Consolidate => 3 * self.timeout,
-            _ => self.timeout,
-        };
+        let timeout = if stage == Stage::Prompt { self.hook_timeout } else { self.timeout };
         self.call_within(stage, system, prompt, timeout)
     }
 
@@ -308,17 +277,10 @@ impl Config {
             usage::record(self.home.as_deref(), stage, Ok(&r), 0.0, true);
             return Ok(r);
         }
-        let waited_for = matches!(stage, Stage::Recall | Stage::Deep);
-        if waited_for && self.failing.paused() {
-            bail!("the last {FAILURES} model calls failed; none for {} minutes", PAUSE.as_secs() / 60);
-        }
         usage::reserve(self.home.as_deref(), self.max_calls)?;
         let t = Instant::now();
         let r = self.provider.complete(system, &prompt, timeout);
         let secs = t.elapsed().as_secs_f64();
-        if waited_for {
-            self.failing.note(r.is_ok());
-        }
         usage::record(self.home.as_deref(), stage, r.as_ref(), secs, false);
         if let (Ok(r), Some(k)) = (&r, &key) {
             let _ = crate::private::create_dir_all(k.parent().unwrap_or(Path::new(".")));
@@ -423,19 +385,6 @@ pub mod tests {
         assert_eq!(u.by_stage["recall"].calls, 2);
         assert!(usage::summary(&dir).unwrap().contains("2 calls"));
         let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn after_failures_in_a_row_recall_stops_waiting() {
-        let fake = Fake::new(|p| if p == "fine" { Ok("{}".into()) } else { bail!("no login") });
-        let cfg = Config::with_provider(fake.clone(), &[Stage::Recall, Stage::Consolidate], None);
-        let ask = |p: &str| cfg.call(Stage::Recall, "s", p).is_ok();
-        // One that works starts the count again.
-        assert!(!ask("x") && ask("fine") && !ask("x") && !ask("x"));
-        assert!(!ask("fine"), "paused");
-        assert_eq!(fake.prompts.lock().unwrap().len(), 4);
-        // What nobody waits for goes on.
-        assert!(cfg.call(Stage::Consolidate, "s", "fine").is_ok());
     }
 
     #[test]
