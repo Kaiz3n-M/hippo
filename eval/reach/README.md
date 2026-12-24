@@ -47,7 +47,7 @@ a store without the encoders' vectors are as they were. And the slip above is me
 
 `blind.py`. **Worlds:** Sonnet 5.6 writes seven projects of 55 notes, one user of 40, and about 100 questions a project (60 with one memory, 10 with several, 30 near misses) and 60 for the user, told nothing of a memory tool; Haiku 5.5 writes 1,000
 unrelated notes. Twelve plain questions of each project are also asked in another's store. Stores: "small" (a project and the user) and "large" (1,000 more). Haiku writes each call from recall's own definition, once, the same for both builds. Reader: Haiku with
-the real definition, the call and the reply, one reading, without further calls; answers labelled by eval/closest's judges, none by hand. The right memory in the reply is counted over all questions; to keep to the budget only every second question is read in the large store and every fourth in the small one. "Old" is this branch's parent built the same way. Run once; ranges are
+the real definition, the call and the reply, one reading, without further calls; answers labelled by eval/closest's judges, none by hand. The right memory in the reply is counted over all questions, and all are read. "Old" is this branch's parent built the same way. Run once; ranges are
 95% over groups of questions on one memory.
 
 It ships only if all of this holds:
@@ -60,3 +60,6 @@ It ships only if all of this holds:
 6. **Tokens:** the mean reply over both stores at most 5% longer. **Time:** the median at most 20 ms more.
 
 If it fails, it stays out; the mended slip alone would then need a test of its own.
+
+**Frozen** 2026-12-24, before a call was written or a question looked at (only the counts were seen: 527 questions with one or more memories, 314 that nothing stored answers): old `160b22e2626ae832ab0345c17335fc8793695caf191a684bbd8cfcf5c055536d`, new `9d637148b97bffabf4805559109579662d75403af93421b305e687ad28ea2fa5`, worlds as written
+`e61d714cd024178e02f2a11ff257146d0ae8f77b8b0c375618cb9aee6f3dca04`. Two changes to the plan came after the rule's first commit and before this one: 220 to 500 tokens instead of 200 to 600, which on set H made replies to unanswerable questions a third longer; and all questions are read, not a part.

@@ -62,7 +62,7 @@ Reply with a JSON list of strings."""
 THEMES = ["web services", "small shops", "sports clubs", "farming and gardens", "private life and family", "hospitals and care", "games and music", "transport and travel", "building and repair",
           "schools and research", "food and kitchens", "events and theatres", "mobile apps", "factories", "money and contracts", "animals", "libraries and museums", "machines and sensors",
           "writing and printing", "weather and sea"]
-PART = {"large": 2, "small": 4}  # every how many-th question is read
+PART = {"large": 1, "small": 1}  # every how many-th question is read
 READ = ("You are a coding assistant. You have a long-term memory of the user and their projects, reached through one tool:\n\n%s\n\nToday is 24 December 2026.\n\n"
         "Reply to the user in one to three sentences.")
 

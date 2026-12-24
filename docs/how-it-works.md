@@ -1194,8 +1194,7 @@ three letters or more that the question does not hold itself and that at most
 
 What comes past the first three matches is ordered by the encoders and these
 names, also where the reranker had taken more memories as matching: in a store
-of 1,000 it took eight or nine, which left little room. The reply keeps the
-length it had. Whether anything matches, the first three, replies longer than
+of 1,000 it took eight or nine, which left little room. Whether anything matches, the first three, replies longer than
 500 tokens, timelines, `k` above 10, stores without the encoders' vectors and
 the prompt hook are as before.
 
@@ -1205,6 +1204,17 @@ sentence. On development questions that need two to five memories
 ([eval/several](../eval/several/README.md)) one reply holds all of them for 108
 of 120 instead of 97, and with 900 unrelated memories more for 93 instead of
 79. This is not a blind result.
+
+### Longer when unsure
+
+The encoders know when they do not know. In a store of 1,000, the nearest
+memory is nearly always the right one when it is well ahead of the fifth; when
+the first five are about equally close, one question in four to five missed the
+right memory. So a reply has 220 tokens in the first case and 500 in the
+second, in a straight line between, where it had about 300 for every question
+([eval/reach](../eval/reach/README.md)). Without the encoders' vectors, with a
+smaller `budget`, with `k` above 10 and where matches alone take over 500
+tokens, replies are as before.
 
 ### A fuller reply by default
 
