@@ -31,3 +31,7 @@ import and speed rest on their own tests: speed changes no reply, and the others
 least 0.05 and the range stays within 7.5 points (small) or 10 (large) on both sides; otherwise "no difference shown".
 
 **Not shown by this:** agents other than Claude, or in a long session; other languages; long memories; stores much larger than 1,360.
+
+The files, hashed before they were opened: `setI.json` `dfb6a65c297aa3f74378f439b9210e606e429067c174dfb5dc93012e2802f353`, `fillI.jsonl`
+`1af102087f7630ba6f714a1d1d6881b5b9f2b5609b68e979eb0b0c433b8e84ad`. Their author reports one author's style throughout, that some wrong-store questions fit their project loosely, that some comparisons need date
+arithmetic, and that the unrelated memories are slightly shorter than the set's.
