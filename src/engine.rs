@@ -1392,6 +1392,18 @@ fn add_cues_column(conn: &Connection) -> Result<()> {
     add_column(conn, "cues", "ALTER TABLE memories ADD COLUMN cues TEXT")
 }
 
+/// The vectors of memories with their cues, for databases of hippo 0.16 and
+/// earlier.
+fn add_cue_vectors(conn: &Connection) -> Result<()> {
+    let sql = "SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = 'cue_vectors_delete'";
+    if !conn.prepare_cached(sql)?.exists([])? {
+        let tx = rusqlite::Transaction::new_unchecked(conn, rusqlite::TransactionBehavior::Immediate)?;
+        tx.execute_batch(sentence::CUE_SCHEMA)?;
+        tx.commit()?;
+    }
+    Ok(())
+}
+
 fn add_expiry_columns(conn: &Connection) -> Result<()> {
     add_column(conn, "expires_at", EXPIRY_SCHEMA)
 }
@@ -1507,6 +1519,7 @@ impl Engine {
         add_cues_column(&conn)?;
         add_column(&conn, "enc_model", sentence::SCHEMA)?;
         add_column(&conn, "enc2_model", sentence::FURTHER_SCHEMA)?;
+        add_cue_vectors(&conn)?;
         stale::migrate(&conn)?;
         Ok(Self {
             conn,
@@ -2253,7 +2266,8 @@ impl Engine {
                     Some((more, v)) => sentence::mean(own, v.cosine(d.mem.id, more)?),
                     None => own,
                 };
-                Some((score, d.mem.id))
+                let cued = if v.cued(d.mem.id) { sentence::CUED } else { 0.0 };
+                Some((score - cued, d.mem.id))
             }));
         }
         out.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.cmp(&a.1)));
@@ -2293,11 +2307,16 @@ impl Engine {
             v.read(&self.conn, place, ns, model.tag(), &todo)?;
             todo = lacking(&v);
         }
+        // Those of old memories with cues are made in the background; until
+        // then the vector of the text alone serves.
+        let has_cues = |d: &&Doc| d.alive && d.cues.is_some() && v.has(d.mem.id, d.rev) && !v.cued(d.mem.id);
+        let plain: Vec<_> = idx.docs.iter().filter(has_cues).map(|d| (d.mem.id, d.rev)).collect();
+        let plain = v.late(&self.conn, place, ns, model.tag(), &plain)?;
         self.vectors.insert((place, ns.to_string()), v);
         // One or two that could not be stored (just edited elsewhere) are not
         // worth another order; they have their turn next time.
         let ready = todo.len() <= ENCODE_NOW;
-        if let (false, Some(tx)) = (ready, &self.encode) {
+        if let (true, Some(tx)) = (!ready || plain > 0, &self.encode) {
             let _ = tx.send(());
         }
         Ok(ready)
@@ -2305,10 +2324,11 @@ impl Engine {
 
     /// Make and store the vectors of `model` of memories `ids`.
     fn encode(&self, place: Place, model: &dyn Encode, ids: &[i64]) -> Result<()> {
-        let mut s = self.conn.prepare_cached("SELECT id, text, key, tags FROM memories WHERE id = ?1")?;
+        let mut s =
+            self.conn.prepare_cached("SELECT id, text, key, tags, cues FROM memories WHERE id = ?1")?;
         let mut rows: Vec<sentence::Bare> = Vec::new();
         for id in ids {
-            rows.extend(s.query_row([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).optional()?);
+            rows.extend(s.query_row([id], sentence::bare_of).optional()?);
         }
         sentence::store(&self.conn, place, model, &rows)
     }
@@ -3194,6 +3214,10 @@ impl Engine {
             }
         }
         tx.map_or(Ok(()), |tx| tx.commit())?;
+        // They change what the encoders read.
+        if let (false, Some(tx)) = (done.is_empty(), &self.encode) {
+            let _ = tx.send(());
+        }
         let (embedder, glossary) = (self.embedder.clone(), self.params.glossary);
         for (id, ns, rev, c) in done {
             // A playbook is in an index of its own.
