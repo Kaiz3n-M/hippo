@@ -1747,6 +1747,14 @@ Measured in December 2026, on 0.16's code:
   turn**, on real prompts of 15 developers: 14 of 45 lasting instructions
   stored, against 15 without it ([eval/hear](../eval/hear/README.md)).
 
+- **Following ports, limits, times and regions as versions are followed**
+  ("staging Postgres is on 5433", and docker-compose.yml says 5434 now). In
+  three blind tests of 112, 96 and 224 changed notes 34%, 52% and 49% were
+  marked, where 50% was asked of each, and the second failed on the length of
+  a mark. In the third all 109 marks were right and none of 392 other notes
+  got one: what is missing is coverage, not care. On real projects it was 16 of
+  65 ([eval/settings](../eval/settings/README.md)).
+
 Measured while building [playbooks](#playbooks), on 80 held-out sessions
 (`eval/playbooks/taught-heldout2.json`):
 - **A record of what ran, when nobody saved a playbook**: the user's words

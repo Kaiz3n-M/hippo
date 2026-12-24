@@ -1,0 +1,1048 @@
+{
+ "repos": [
+  {
+   "name": "django-shop",
+   "about": "a Django shop backend with Celery, docker compose, nginx and GitHub Actions",
+   "files": {
+    "docker-compose.yml": "services:\n  web:\n    build: .\n    command: gunicorn shop.wsgi:application -c gunicorn.conf.py\n    env_file: .env\n    environment:\n      DJANGO_SETTINGS_MODULE: shop.settings.development\n    depends_on:\n      - db\n      - redis\n  worker:\n    build: .\n    command: celery -A shop worker -Q celery,mail --concurrency=4\n    env_file: .env\n    depends_on:\n      - redis\n  db:\n    image: postgres:16\n    environment:\n      POSTGRES_DB: shop\n      POSTGRES_USER: shop\n      POSTGRES_HOST_AUTH_METHOD: trust\n    ports:\n      - \"5433:5432\"\n    volumes:\n      - pgdata:/var/lib/postgresql/data\n  redis:\n    image: redis:7\n  nginx:\n    image: nginx:1.27\n    ports:\n      - \"8080:80\"\n    volumes:\n      - ./nginx/shop.conf:/etc/nginx/conf.d/default.conf:ro\nvolumes:\n  pgdata:\n",
+    "nginx/shop.conf": "upstream shop_app {\n    server web:8000;\n}\n\nserver {\n    listen 80;\n    server_name _;\n    client_max_body_size 10m;\n\n    location /static/ {\n        alias /srv/static/;\n        expires 7d;\n    }\n\n    location / {\n        proxy_pass http://shop_app;\n        proxy_set_header Host $host;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n        proxy_set_header X-Forwarded-Proto $scheme;\n        proxy_read_timeout 60s;\n    }\n}\n",
+    "gunicorn.conf.py": "\"\"\"Gunicorn configuration for the shop web process.\"\"\"\n\nbind = \"0.0.0.0:8000\"\nworkers = 3\nthreads = 2\nworker_class = \"gthread\"\ntimeout = 45\ngraceful_timeout = 30\nmax_requests = 1000\nmax_requests_jitter = 100\naccesslog = \"-\"\nerrorlog = \"-\"\n",
+    "shop/settings/base.py": "import os\nfrom pathlib import Path\n\nBASE_DIR = Path(__file__).resolve().parents[2]\nSECRET_KEY = os.environ[\"DJANGO_SECRET_KEY\"]\n\nINSTALLED_APPS = [\n    \"django.contrib.auth\",\n    \"django.contrib.contenttypes\",\n    \"django.contrib.sessions\",\n    \"rest_framework\",\n    \"catalog\",\n    \"orders\",\n    \"payments\",\n]\n\nROOT_URLCONF = \"shop.urls\"\nLANGUAGE_CODE = \"en-gb\"\nTIME_ZONE = \"Europe/Berlin\"\nUSE_TZ = True\n\nSESSION_COOKIE_AGE = 1209600\nREST_FRAMEWORK = {\n    \"DEFAULT_PAGINATION_CLASS\": \"rest_framework.pagination.PageNumberPagination\",\n    \"PAGE_SIZE\": 24,\n}\n\nCELERY_BROKER_URL = os.environ.get(\"CELERY_BROKER_URL\", \"redis://redis:6379/1\")\nSTATIC_URL = \"/static/\"\nSTATIC_ROOT = BASE_DIR / \"staticfiles\"\n",
+    "shop/settings/production.py": "import os\n\nfrom .base import *  # noqa: F401,F403\n\nDEBUG = False\nALLOWED_HOSTS = os.environ[\"ALLOWED_HOSTS\"].split(\",\")\n\nDATABASES = {\n    \"default\": {\n        \"ENGINE\": \"django.db.backends.postgresql\",\n        \"NAME\": os.environ[\"DB_NAME\"],\n        \"HOST\": os.environ[\"DB_HOST\"],\n        \"USER\": os.environ[\"DB_USER\"],\n        \"PASSWORD\": os.environ[\"DB_PASSWORD\"],\n        \"CONN_MAX_AGE\": 60,\n    }\n}\n\nDEFAULT_FILE_STORAGE = \"storages.backends.s3boto3.S3Boto3Storage\"\nAWS_STORAGE_BUCKET_NAME = \"shop-media-prod\"\nAWS_S3_REGION_NAME = \"eu-central-1\"\n\nSESSION_COOKIE_SECURE = True\nCSRF_COOKIE_SECURE = True\n",
+    "shop/celery.py": "import os\n\nfrom celery import Celery\nfrom celery.schedules import crontab\n\nos.environ.setdefault(\"DJANGO_SETTINGS_MODULE\", \"shop.settings.production\")\n\napp = Celery(\"shop\")\napp.config_from_object(\"django.conf:settings\", namespace=\"CELERY\")\napp.autodiscover_tasks()\n\napp.conf.task_time_limit = 300\napp.conf.task_routes = {\n    \"orders.tasks.send_order_confirmation\": {\"queue\": \"mail\"},\n}\napp.conf.beat_schedule = {\n    \"purge-abandoned-carts\": {\n        \"task\": \"orders.tasks.purge_abandoned_carts\",\n        \"schedule\": crontab(hour=3, minute=0),\n    },\n}\n",
+    "orders/tasks.py": "from datetime import timedelta\n\nfrom celery import shared_task\nfrom django.core.mail import send_mail\nfrom django.utils import timezone\n\nfrom .models import Cart, Order, Reservation\n\nRESERVATION_MINUTES = 15\n\n\n@shared_task\ndef release_expired_reservations():\n    cutoff = timezone.now() - timedelta(minutes=RESERVATION_MINUTES)\n    return Reservation.objects.filter(created_at__lt=cutoff).delete()[0]\n\n\n@shared_task\ndef purge_abandoned_carts():\n    cutoff = timezone.now() - timedelta(days=30)\n    return Cart.objects.filter(updated_at__lt=cutoff).delete()[0]\n\n\n@shared_task\ndef send_order_confirmation(order_id):\n    order = Order.objects.get(pk=order_id)\n    send_mail(f\"Order {order.number}\", \"Thank you for your order.\", None, [order.email])\n",
+    "payments/client.py": "import os\n\nimport requests\nfrom requests.adapters import HTTPAdapter\nfrom urllib3.util.retry import Retry\n\nPAYMENT_TIMEOUT_SECONDS = 8\nMAX_RETRIES = 3\n\n\ndef build_session():\n    session = requests.Session()\n    retry = Retry(total=MAX_RETRIES, backoff_factor=0.5, status_forcelist=[502, 503])\n    session.mount(\"https://\", HTTPAdapter(max_retries=retry))\n    return session\n\n\ndef create_charge(amount_cents, token, idempotency_key):\n    response = build_session().post(\n        os.environ[\"PAYMENT_API_URL\"] + \"/charges\",\n        json={\"amount\": amount_cents, \"source\": token},\n        headers={\"Idempotency-Key\": idempotency_key},\n        timeout=PAYMENT_TIMEOUT_SECONDS,\n    )\n    response.raise_for_status()\n    return response.json()\n",
+    ".github/workflows/ci.yml": "name: CI\non:\n  push:\n    branches: [main]\n  pull_request:\n\njobs:\n  test:\n    runs-on: ubuntu-latest\n    timeout-minutes: 15\n    services:\n      redis:\n        image: redis:7\n        ports: [\"6379:6379\"]\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-python@v5\n        with:\n          python-version: \"3.12\"\n      - run: pip install -r requirements.txt\n      - run: pytest -q\n        env:\n          DJANGO_SETTINGS_MODULE: shop.settings.development\n          DJANGO_SECRET_KEY: ci-only-not-secret\n",
+    "shop/settings/development.py": "from .base import *  # noqa: F401,F403\n\nDEBUG = True\nALLOWED_HOSTS = [\"localhost\", \"127.0.0.1\", \"web\"]\n\nDATABASES = {\n    \"default\": {\n        \"ENGINE\": \"django.db.backends.postgresql\",\n        \"NAME\": \"shop\",\n        \"USER\": \"shop\",\n        \"HOST\": \"db\",\n        \"CONN_MAX_AGE\": 0,\n    }\n}\n\nEMAIL_BACKEND = \"django.core.mail.backends.console.EmailBackend\"\n"
+   },
+   "commits": [
+    {
+     "message": "Allow larger product image uploads and add web workers",
+     "ops": [
+      {
+       "op": "write",
+       "path": "nginx/shop.conf",
+       "content": "upstream shop_app {\n    server web:8000;\n}\n\nserver {\n    listen 80;\n    server_name _;\n    client_max_body_size 25m;\n\n    location /static/ {\n        alias /srv/static/;\n        expires 7d;\n    }\n\n    location / {\n        proxy_pass http://shop_app;\n        proxy_set_header Host $host;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n        proxy_set_header X-Forwarded-Proto $scheme;\n        proxy_read_timeout 60s;\n    }\n}\n"
+      },
+      {
+       "op": "write",
+       "path": "gunicorn.conf.py",
+       "content": "\"\"\"Gunicorn configuration for the shop web process.\"\"\"\n\nbind = \"0.0.0.0:8000\"\nworkers = 5\nthreads = 2\nworker_class = \"gthread\"\ntimeout = 45\ngraceful_timeout = 30\nmax_requests = 1000\nmax_requests_jitter = 100\naccesslog = \"-\"\nerrorlog = \"-\"\n"
+      }
+     ]
+    },
+    {
+     "message": "Move payment and reservation tunables into Django settings",
+     "ops": [
+      {
+       "op": "write",
+       "path": "shop/settings/base.py",
+       "content": "import os\nfrom pathlib import Path\n\nBASE_DIR = Path(__file__).resolve().parents[2]\nSECRET_KEY = os.environ[\"DJANGO_SECRET_KEY\"]\n\nINSTALLED_APPS = [\n    \"django.contrib.auth\",\n    \"django.contrib.contenttypes\",\n    \"django.contrib.sessions\",\n    \"rest_framework\",\n    \"catalog\",\n    \"orders\",\n    \"payments\",\n]\n\nROOT_URLCONF = \"shop.urls\"\nLANGUAGE_CODE = \"en-gb\"\nTIME_ZONE = \"Europe/Berlin\"\nUSE_TZ = True\n\nSESSION_COOKIE_AGE = 1209600\nREST_FRAMEWORK = {\n    \"DEFAULT_PAGINATION_CLASS\": \"rest_framework.pagination.PageNumberPagination\",\n    \"PAGE_SIZE\": 24,\n}\n\nCELERY_BROKER_URL = os.environ.get(\"CELERY_BROKER_URL\", \"redis://redis:6379/1\")\nSTATIC_URL = \"/static/\"\nSTATIC_ROOT = BASE_DIR / \"staticfiles\"\n\nRESERVATION_MINUTES = 30\nPAYMENT_TIMEOUT_SECONDS = 5\nPAYMENT_MAX_RETRIES = 3\n"
+      },
+      {
+       "op": "write",
+       "path": "orders/tasks.py",
+       "content": "from datetime import timedelta\n\nfrom celery import shared_task\nfrom django.conf import settings\nfrom django.core.mail import send_mail\nfrom django.utils import timezone\n\nfrom .models import Cart, Order, Reservation\n\n\n@shared_task\ndef release_expired_reservations():\n    cutoff = timezone.now() - timedelta(minutes=settings.RESERVATION_MINUTES)\n    return Reservation.objects.filter(created_at__lt=cutoff).delete()[0]\n\n\n@shared_task\ndef purge_abandoned_carts():\n    cutoff = timezone.now() - timedelta(days=30)\n    return Cart.objects.filter(updated_at__lt=cutoff).delete()[0]\n\n\n@shared_task\ndef send_order_confirmation(order_id):\n    order = Order.objects.get(pk=order_id)\n    send_mail(f\"Order {order.number}\", \"Thank you for your order.\", None, [order.email])\n"
+      },
+      {
+       "op": "write",
+       "path": "payments/client.py",
+       "content": "import os\n\nimport requests\nfrom django.conf import settings\nfrom requests.adapters import HTTPAdapter\nfrom urllib3.util.retry import Retry\n\n\ndef build_session():\n    session = requests.Session()\n    retry = Retry(\n        total=settings.PAYMENT_MAX_RETRIES,\n        backoff_factor=0.5,\n        status_forcelist=[502, 503],\n    )\n    session.mount(\"https://\", HTTPAdapter(max_retries=retry))\n    return session\n\n\ndef create_charge(amount_cents, token, idempotency_key):\n    response = build_session().post(\n        os.environ[\"PAYMENT_API_URL\"] + \"/charges\",\n        json={\"amount\": amount_cents, \"source\": token},\n        headers={\"Idempotency-Key\": idempotency_key},\n        timeout=settings.PAYMENT_TIMEOUT_SECONDS,\n    )\n    response.raise_for_status()\n    return response.json()\n"
+      }
+     ]
+    },
+    {
+     "message": "Run celery beat as its own service and move nginx config under deploy/",
+     "ops": [
+      {
+       "op": "move",
+       "from": "nginx/shop.conf",
+       "to": "deploy/nginx/shop.conf"
+      },
+      {
+       "op": "write",
+       "path": "docker-compose.yml",
+       "content": "services:\n  web:\n    build: .\n    command: gunicorn shop.wsgi:application -c gunicorn.conf.py\n    env_file: .env\n    environment:\n      DJANGO_SETTINGS_MODULE: shop.settings.development\n    depends_on:\n      - db\n      - redis\n  worker:\n    build: .\n    command: celery -A shop worker -Q celery,mail --concurrency=4\n    env_file: .env\n    depends_on:\n      - redis\n  beat:\n    build: .\n    command: celery -A shop beat --loglevel=info\n    env_file: .env\n    depends_on:\n      - redis\n  db:\n    image: postgres:16\n    environment:\n      POSTGRES_DB: shop\n      POSTGRES_USER: shop\n      POSTGRES_HOST_AUTH_METHOD: trust\n    ports:\n      - \"5433:5432\"\n    volumes:\n      - pgdata:/var/lib/postgresql/data\n  redis:\n    image: redis:7\n  nginx:\n    image: nginx:1.27\n    ports:\n      - \"8080:80\"\n    volumes:\n      - ./deploy/nginx/shop.conf:/etc/nginx/conf.d/default.conf:ro\nvolumes:\n  pgdata:\n"
+      },
+      {
+       "op": "write",
+       "path": "shop/celery.py",
+       "content": "import os\n\nfrom celery import Celery\nfrom celery.schedules import crontab\n\nos.environ.setdefault(\"DJANGO_SETTINGS_MODULE\", \"shop.settings.production\")\n\napp = Celery(\"shop\")\napp.config_from_object(\"django.conf:settings\", namespace=\"CELERY\")\napp.autodiscover_tasks()\n\napp.conf.task_time_limit = 600\napp.conf.task_routes = {\n    \"orders.tasks.send_order_confirmation\": {\"queue\": \"mail\"},\n}\napp.conf.beat_schedule = {\n    \"release-expired-reservations\": {\n        \"task\": \"orders.tasks.release_expired_reservations\",\n        \"schedule\": crontab(minute=\"*/5\"),\n    },\n    \"purge-abandoned-carts\": {\n        \"task\": \"orders.tasks.purge_abandoned_carts\",\n        \"schedule\": crontab(hour=2, minute=30),\n    },\n}\n"
+      }
+     ]
+    },
+    {
+     "message": "Production: reuse DB connections longer and switch to the new assets bucket",
+     "ops": [
+      {
+       "op": "write",
+       "path": "shop/settings/production.py",
+       "content": "import os\n\nfrom .base import *  # noqa: F401,F403\n\nDEBUG = False\nALLOWED_HOSTS = os.environ[\"ALLOWED_HOSTS\"].split(\",\")\n\nDATABASES = {\n    \"default\": {\n        \"ENGINE\": \"django.db.backends.postgresql\",\n        \"NAME\": os.environ[\"DB_NAME\"],\n        \"HOST\": os.environ[\"DB_HOST\"],\n        \"USER\": os.environ[\"DB_USER\"],\n        \"PASSWORD\": os.environ[\"DB_PASSWORD\"],\n        \"CONN_MAX_AGE\": 300,\n        \"CONN_HEALTH_CHECKS\": True,\n    }\n}\n\nDEFAULT_FILE_STORAGE = \"storages.backends.s3boto3.S3Boto3Storage\"\nAWS_STORAGE_BUCKET_NAME = \"shop-assets-prod\"\nAWS_S3_REGION_NAME = \"eu-central-1\"\nAWS_QUERYSTRING_AUTH = False\n\nSESSION_COOKIE_SECURE = True\nCSRF_COOKIE_SECURE = True\nSECURE_HSTS_SECONDS = 3600\n"
+      }
+     ]
+    }
+   ],
+   "notes": [
+    {
+     "text": "Gunicorn runs the web process with 3 workers.",
+     "kind": "changed",
+     "file_before": "gunicorn.conf.py",
+     "line_before": "workers = 3",
+     "file_after": "gunicorn.conf.py",
+     "line_after": "workers = 5",
+     "old": "3",
+     "new": "5",
+     "request": "Work out how many requests our web container can handle at once: give me the worker process count times threads, with the numbers."
+    },
+    {
+     "text": "Uploads through nginx are capped at 10 MB (client_max_body_size).",
+     "kind": "changed",
+     "file_before": "nginx/shop.conf",
+     "line_before": "    client_max_body_size 10m;",
+     "file_after": "deploy/nginx/shop.conf",
+     "line_after": "    client_max_body_size 25m;",
+     "old": "10m",
+     "new": "25m",
+     "request": "Write the help text for the product image upload form that tells merchants the largest file the proxy will accept."
+    },
+    {
+     "text": "A stock reservation is held for 15 minutes before the cleanup task releases it.",
+     "kind": "changed",
+     "file_before": "orders/tasks.py",
+     "line_before": "RESERVATION_MINUTES = 15",
+     "file_after": "shop/settings/base.py",
+     "line_after": "RESERVATION_MINUTES = 30",
+     "old": "15",
+     "new": "30",
+     "request": "Draft the checkout banner telling customers how long their items stay reserved."
+    },
+    {
+     "text": "Calls to the payment provider give up after 8 seconds.",
+     "kind": "changed",
+     "file_before": "payments/client.py",
+     "line_before": "PAYMENT_TIMEOUT_SECONDS = 8",
+     "file_after": "shop/settings/base.py",
+     "line_after": "PAYMENT_TIMEOUT_SECONDS = 5",
+     "old": "8",
+     "new": "5",
+     "request": "Write a test that mocks the charge POST and asserts the exact timeout argument we pass to the payment provider."
+    },
+    {
+     "text": "Any Celery task is hard-killed once it has run for 300 seconds.",
+     "kind": "changed",
+     "file_before": "shop/celery.py",
+     "line_before": "app.conf.task_time_limit = 300",
+     "file_after": "shop/celery.py",
+     "line_after": "app.conf.task_time_limit = 600",
+     "old": "300",
+     "new": "600",
+     "request": "I'm adding a catalogue export task; set its soft time limit to 30 seconds under the global hard limit."
+    },
+    {
+     "text": "In production Django keeps database connections open for 60 seconds.",
+     "kind": "changed",
+     "file_before": "shop/settings/production.py",
+     "line_before": "        \"CONN_MAX_AGE\": 60,",
+     "file_after": "shop/settings/production.py",
+     "line_after": "        \"CONN_MAX_AGE\": 300,",
+     "old": "60",
+     "new": "300",
+     "request": "Suggest a PgBouncer server idle timeout for production that is a minute longer than how long Django holds its connections."
+    },
+    {
+     "text": "The abandoned cart purge is scheduled nightly at 03:00.",
+     "kind": "changed",
+     "file_before": "shop/celery.py",
+     "line_before": "        \"schedule\": crontab(hour=3, minute=0),",
+     "file_after": "shop/celery.py",
+     "line_after": "        \"schedule\": crontab(hour=2, minute=30),",
+     "old": "03:00",
+     "new": "02:30",
+     "request": "Give me a cron line for a database backup that starts fifteen minutes before the abandoned cart purge."
+    },
+    {
+     "text": "Production media files are stored in the S3 bucket shop-media-prod.",
+     "kind": "changed",
+     "file_before": "shop/settings/production.py",
+     "line_before": "AWS_STORAGE_BUCKET_NAME = \"shop-media-prod\"",
+     "file_after": "shop/settings/production.py",
+     "line_after": "AWS_STORAGE_BUCKET_NAME = \"shop-assets-prod\"",
+     "old": "shop-media-prod",
+     "new": "shop-assets-prod",
+     "request": "Give me the aws s3 sync command to pull the production media files into ./media-backup."
+    },
+    {
+     "text": "For local work, Postgres from compose is reachable on host port 5433.",
+     "kind": "same",
+     "file_before": "docker-compose.yml",
+     "line_before": "      - \"5433:5432\"",
+     "file_after": "docker-compose.yml",
+     "line_after": "      - \"5433:5432\"",
+     "old": "5433",
+     "new": "5433",
+     "request": "Give me the psql command to connect to the compose database from my laptop."
+    },
+    {
+     "text": "Celery's broker is Redis database number 1 by default.",
+     "kind": "same",
+     "file_before": "shop/settings/base.py",
+     "line_before": "CELERY_BROKER_URL = os.environ.get(\"CELERY_BROKER_URL\", \"redis://redis:6379/1\")",
+     "file_after": "shop/settings/base.py",
+     "line_after": "CELERY_BROKER_URL = os.environ.get(\"CELERY_BROKER_URL\", \"redis://redis:6379/1\")",
+     "old": "1",
+     "new": "1",
+     "request": "Give me the redis-cli command, run inside the redis container, that shows the length of the default celery queue in the broker database."
+    },
+    {
+     "text": "nginx waits up to 60s for the app to respond before timing out.",
+     "kind": "same",
+     "file_before": "nginx/shop.conf",
+     "line_before": "        proxy_read_timeout 60s;",
+     "file_after": "deploy/nginx/shop.conf",
+     "line_after": "        proxy_read_timeout 60s;",
+     "old": "60s",
+     "new": "60s",
+     "request": "Set the idle timeout on the new load balancer to ten seconds more than the proxy's read timeout."
+    },
+    {
+     "text": "The media bucket and the rest of our S3 setup live in eu-central-1.",
+     "kind": "same",
+     "file_before": "shop/settings/production.py",
+     "line_before": "AWS_S3_REGION_NAME = \"eu-central-1\"",
+     "file_after": "shop/settings/production.py",
+     "line_after": "AWS_S3_REGION_NAME = \"eu-central-1\"",
+     "old": "eu-central-1",
+     "new": "eu-central-1",
+     "request": "Write the AWS CLI command that creates a log bucket called shop-access-logs in the same region as our media storage."
+    },
+    {
+     "text": "API list endpoints return 24 items per page.",
+     "kind": "same",
+     "file_before": "shop/settings/base.py",
+     "line_before": "    \"PAGE_SIZE\": 24,",
+     "file_after": "shop/settings/base.py",
+     "line_after": "    \"PAGE_SIZE\": 24,",
+     "old": "24",
+     "new": "24",
+     "request": "How many requests will a script need to walk through 1,000 products via the list API?"
+    },
+    {
+     "text": "Login sessions last two weeks (SESSION_COOKIE_AGE = 1209600).",
+     "kind": "same",
+     "file_before": "shop/settings/base.py",
+     "line_before": "SESSION_COOKIE_AGE = 1209600",
+     "file_after": "shop/settings/base.py",
+     "line_after": "SESSION_COOKIE_AGE = 1209600",
+     "old": "1209600",
+     "new": "1209600",
+     "request": "Write the sentence for our privacy page stating how long the login cookie stays valid."
+    },
+    {
+     "text": "The payment client retries a failed request at most 3 times.",
+     "kind": "same",
+     "file_before": "payments/client.py",
+     "line_before": "MAX_RETRIES = 3",
+     "file_after": "shop/settings/base.py",
+     "line_after": "PAYMENT_MAX_RETRIES = 3",
+     "old": "3",
+     "new": "3",
+     "request": "In the incident runbook, state the maximum number of attempts, including the first, that one charge can make against the provider."
+    },
+    {
+     "text": "Gunicorn's request timeout is set to 45 seconds.",
+     "kind": "same",
+     "file_before": "gunicorn.conf.py",
+     "line_before": "timeout = 45",
+     "file_after": "gunicorn.conf.py",
+     "line_after": "timeout = 45",
+     "old": "45",
+     "new": "45",
+     "request": "The report view must finish five seconds before the app server would kill it; what statement_timeout in milliseconds should I set for it?"
+    },
+    {
+     "text": "Order confirmation emails are routed to a dedicated Celery queue named mail.",
+     "kind": "same",
+     "file_before": "shop/celery.py",
+     "line_before": "    \"orders.tasks.send_order_confirmation\": {\"queue\": \"mail\"},",
+     "file_after": "shop/celery.py",
+     "line_after": "    \"orders.tasks.send_order_confirmation\": {\"queue\": \"mail\"},",
+     "old": "mail",
+     "new": "mail",
+     "request": "Give me the command to start an extra worker that consumes only the order confirmation email queue."
+    },
+    {
+     "text": "Last spring, product imports failed with 413 errors because nginx then allowed only 1 MB request bodies.",
+     "kind": "apart",
+     "file_before": "",
+     "line_before": "",
+     "file_after": "",
+     "line_after": "",
+     "old": "1 MB",
+     "new": "1 MB",
+     "request": "For the postmortem archive, write two lines on last spring's import failure, including the body limit that caused it."
+    },
+    {
+     "text": "Money is always handled as integer cents, because float rounding once produced wrong invoice totals.",
+     "kind": "apart",
+     "file_before": "",
+     "line_before": "",
+     "file_after": "",
+     "line_after": "",
+     "old": "integer cents",
+     "new": "integer cents",
+     "request": "Add a refund function to the payments module, using our usual representation for money amounts."
+    },
+    {
+     "text": "The warehouse team's stock API, a separate system, allows us 120 requests per minute.",
+     "kind": "apart",
+     "file_before": "",
+     "line_before": "",
+     "file_after": "",
+     "line_after": "",
+     "old": "120",
+     "new": "120",
+     "request": "Set the Celery rate_limit for a new stock sync task so it uses no more than half of what the warehouse API allows us."
+    },
+    {
+     "text": "The staging server is set up by hand outside this repo and runs gunicorn with 2 workers.",
+     "kind": "apart",
+     "file_before": "",
+     "line_before": "",
+     "file_after": "",
+     "line_after": "",
+     "old": "2",
+     "new": "2",
+     "request": "Write the gunicorn command line I should run on the staging box so it matches its usual worker count."
+    },
+    {
+     "text": "The production database is an RDS db.t4g.medium instance.",
+     "kind": "apart",
+     "file_before": "",
+     "line_before": "",
+     "file_after": "",
+     "line_after": "",
+     "old": "db.t4g.medium",
+     "new": "db.t4g.medium",
+     "request": "Write the Terraform instance_class line that describes our current production database."
+    }
+   ]
+  },
+  {
+   "name": "typescript-monorepo",
+   "about": "a TypeScript monorepo: an Express API, a React app and a worker, with docker compose",
+   "files": {
+    "docker-compose.yml": "services:\n  api:\n    build: ./apps/api\n    env_file: .env\n    ports:\n      - \"4000:4000\"\n    depends_on:\n      - postgres\n      - redis\n      - minio\n\n  worker:\n    build: ./apps/worker\n    env_file: .env\n    environment:\n      WORKER_CONCURRENCY: \"4\"\n    depends_on:\n      - redis\n      - minio\n\n  web:\n    build: ./apps/web\n    ports:\n      - \"8080:80\"\n\n  postgres:\n    image: postgres:16-alpine\n    environment:\n      POSTGRES_DB: fieldnote\n      POSTGRES_HOST_AUTH_METHOD: trust\n    volumes:\n      - pgdata:/var/lib/postgresql/data\n\n  redis:\n    image: redis:7-alpine\n\n  minio:\n    image: minio/minio\n    command: server /data\n\nvolumes:\n  pgdata:\n",
+    "docker-compose.prod.yml": "services:\n  api:\n    restart: always\n    environment:\n      NODE_ENV: production\n      LOG_LEVEL: warn\n\n  worker:\n    restart: always\n    environment:\n      NODE_ENV: production\n\n  redis:\n    restart: always\n    command: [\"redis-server\", \"--maxmemory\", \"256mb\", \"--maxmemory-policy\", \"noeviction\"]\n",
+    ".env.example": "# Copy to .env for local development\nNODE_ENV=development\nLOG_LEVEL=debug\nAPI_PORT=4000\nDATABASE_URL=postgres://postgres@postgres:5432/fieldnote\nREDIS_URL=redis://redis:6379\nS3_ENDPOINT=http://minio:9000\nS3_BUCKET=fieldnote-uploads\nS3_REGION=eu-central-1\nWEB_ORIGIN=http://localhost:5173\n",
+    "apps/api/src/config.ts": "import \"dotenv/config\";\n\nfunction required(name: string): string {\n  const value = process.env[name];\n  if (!value) throw new Error(`Missing environment variable ${name}`);\n  return value;\n}\n\nexport const config = {\n  port: Number(process.env.API_PORT ?? 4000),\n  databaseUrl: required(\"DATABASE_URL\"),\n  redisUrl: required(\"REDIS_URL\"),\n  bucket: required(\"S3_BUCKET\"),\n  region: required(\"S3_REGION\"),\n  webOrigin: process.env.WEB_ORIGIN ?? \"http://localhost:5173\",\n  dbPoolMax: 10,\n  rateLimitPerMinute: 100,\n};\n",
+    "apps/api/src/server.ts": "import express from \"express\";\nimport cors from \"cors\";\nimport rateLimit from \"express-rate-limit\";\nimport { Pool } from \"pg\";\nimport { config } from \"./config\";\nimport { uploads } from \"./routes/uploads\";\n\nexport const pool = new Pool({\n  connectionString: config.databaseUrl,\n  max: config.dbPoolMax,\n});\n\nconst app = express();\napp.use(cors({ origin: config.webOrigin }));\napp.use(express.json({ limit: \"1mb\" }));\napp.use(rateLimit({ windowMs: 60_000, limit: config.rateLimitPerMinute }));\n\napp.get(\"/health\", async (_req, res) => {\n  await pool.query(\"select 1\");\n  res.json({ ok: true });\n});\n\napp.use(\"/uploads\", uploads);\n\napp.listen(config.port, () => {\n  console.log(`api listening on ${config.port}`);\n});\n",
+    "apps/api/src/routes/uploads.ts": "import { Router } from \"express\";\nimport multer from \"multer\";\nimport { S3Client, PutObjectCommand, GetObjectCommand } from \"@aws-sdk/client-s3\";\nimport { getSignedUrl } from \"@aws-sdk/s3-request-presigner\";\nimport { config } from \"../config\";\nimport { enqueueReport } from \"../queue\";\n\nconst MAX_UPLOAD_BYTES = 10 * 1024 * 1024;\nconst URL_EXPIRY_SECONDS = 900;\n\nconst s3 = new S3Client({ region: config.region, endpoint: process.env.S3_ENDPOINT, forcePathStyle: true });\nconst upload = multer({ limits: { fileSize: MAX_UPLOAD_BYTES } });\n\nexport const uploads = Router();\n\nuploads.post(\"/\", upload.single(\"photo\"), async (req, res) => {\n  if (!req.file) return res.status(400).json({ error: \"photo is required\" });\n  const key = `photos/${Date.now()}-${req.file.originalname}`;\n  await s3.send(new PutObjectCommand({ Bucket: config.bucket, Key: key, Body: req.file.buffer }));\n  await enqueueReport({ key });\n  res.status(202).json({ key });\n});\n\nuploads.get(\"/:key/url\", async (req, res) => {\n  const command = new GetObjectCommand({ Bucket: config.bucket, Key: req.params.key });\n  const url = await getSignedUrl(s3, command, { expiresIn: URL_EXPIRY_SECONDS });\n  res.json({ url });\n});\n",
+    "apps/api/src/queue.ts": "import { Queue } from \"bullmq\";\nimport IORedis from \"ioredis\";\nimport { config } from \"./config\";\n\nexport const QUEUE_NAME = \"reports\";\n\nconst connection = new IORedis(config.redisUrl, { maxRetriesPerRequest: null });\n\nexport const reportQueue = new Queue(QUEUE_NAME, { connection });\n\nexport function enqueueReport(payload: { key: string }) {\n  return reportQueue.add(\"render\", payload, {\n    attempts: 3,\n    backoff: { type: \"exponential\", delay: 5000 },\n    removeOnComplete: 1000,\n  });\n}\n",
+    "apps/worker/src/index.ts": "import { Worker } from \"bullmq\";\nimport IORedis from \"ioredis\";\nimport { renderReport } from \"./jobs/renderReport\";\n\nconst connection = new IORedis(process.env.REDIS_URL!, { maxRetriesPerRequest: null });\nconst concurrency = Number(process.env.WORKER_CONCURRENCY ?? 2);\n\nconst worker = new Worker(\n  \"reports\",\n  async (job) => renderReport(job.data.key),\n  { connection, concurrency },\n);\n\nworker.on(\"failed\", (job, err) => {\n  console.error(`job ${job?.id} failed: ${err.message}`);\n});\n\nprocess.on(\"SIGTERM\", async () => {\n  await worker.close();\n  process.exit(0);\n});\n",
+    "apps/worker/src/jobs/renderReport.ts": "import PDFDocument from \"pdfkit\";\nimport sharp from \"sharp\";\nimport { getObject, putObject } from \"../storage\";\n\nconst PAGE_SIZE = \"A4\";\nconst THUMB_WIDTH = 480;\n\nexport async function renderReport(key: string): Promise<void> {\n  const original = await getObject(key);\n  const thumb = await sharp(original).resize({ width: THUMB_WIDTH }).jpeg().toBuffer();\n\n  const doc = new PDFDocument({ size: PAGE_SIZE, margin: 48 });\n  const chunks: Buffer[] = [];\n  doc.on(\"data\", (c) => chunks.push(c));\n  const done = new Promise<void>((resolve) => doc.on(\"end\", () => resolve()));\n\n  doc.fontSize(18).text(\"Inspection report\");\n  doc.moveDown().image(thumb);\n  doc.end();\n  await done;\n\n  await putObject(`reports/${key}.pdf`, Buffer.concat(chunks));\n}\n",
+    "apps/web/src/api/client.ts": "const BASE_URL = import.meta.env.VITE_API_URL ?? \"/api\";\nconst REQUEST_TIMEOUT_MS = 15_000;\n\nexport async function request<T>(path: string, init: RequestInit = {}): Promise<T> {\n  const res = await fetch(`${BASE_URL}${path}`, {\n    ...init,\n    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),\n  });\n  if (!res.ok) throw new Error(`Request failed with ${res.status}`);\n  return res.json() as Promise<T>;\n}\n\nexport function uploadPhoto(file: File) {\n  const body = new FormData();\n  body.append(\"photo\", file);\n  return request<{ key: string }>(\"/uploads\", { method: \"POST\", body });\n}\n",
+    "apps/web/vite.config.ts": "import { defineConfig } from \"vite\";\nimport react from \"@vitejs/plugin-react\";\n\nexport default defineConfig({\n  plugins: [react()],\n  server: {\n    port: 5173,\n    proxy: {\n      \"/api\": {\n        target: \"http://localhost:4000\",\n        rewrite: (path) => path.replace(/^\\/api/, \"\"),\n      },\n    },\n  },\n});\n"
+   },
+   "commits": [
+    {
+     "message": "Raise worker concurrency, web timeout and Redis memory after pilot",
+     "ops": [
+      {
+       "op": "write",
+       "path": "docker-compose.yml",
+       "content": "services:\n  api:\n    build: ./apps/api\n    env_file: .env\n    ports:\n      - \"4000:4000\"\n    depends_on:\n      - postgres\n      - redis\n      - minio\n\n  worker:\n    build: ./apps/worker\n    env_file: .env\n    environment:\n      WORKER_CONCURRENCY: \"8\"\n    depends_on:\n      - redis\n      - minio\n\n  web:\n    build: ./apps/web\n    ports:\n      - \"8080:80\"\n\n  postgres:\n    image: postgres:16-alpine\n    environment:\n      POSTGRES_DB: fieldnote\n      POSTGRES_HOST_AUTH_METHOD: trust\n    volumes:\n      - pgdata:/var/lib/postgresql/data\n\n  redis:\n    image: redis:7-alpine\n\n  minio:\n    image: minio/minio\n    command: server /data\n\nvolumes:\n  pgdata:\n"
+      },
+      {
+       "op": "write",
+       "path": "docker-compose.prod.yml",
+       "content": "services:\n  api:\n    restart: always\n    environment:\n      NODE_ENV: production\n      LOG_LEVEL: warn\n\n  worker:\n    restart: always\n    environment:\n      NODE_ENV: production\n\n  redis:\n    restart: always\n    command: [\"redis-server\", \"--maxmemory\", \"512mb\", \"--maxmemory-policy\", \"noeviction\"]\n"
+      },
+      {
+       "op": "write",
+       "path": "apps/web/src/api/client.ts",
+       "content": "const BASE_URL = import.meta.env.VITE_API_URL ?? \"/api\";\nconst REQUEST_TIMEOUT_MS = 30_000;\n\nexport async function request<T>(path: string, init: RequestInit = {}): Promise<T> {\n  const res = await fetch(`${BASE_URL}${path}`, {\n    ...init,\n    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),\n  });\n  if (!res.ok) throw new Error(`Request failed with ${res.status}`);\n  return res.json() as Promise<T>;\n}\n\nexport function uploadPhoto(file: File) {\n  const body = new FormData();\n  body.append(\"photo\", file);\n  return request<{ key: string }>(\"/uploads\", { method: \"POST\", body });\n}\n"
+      }
+     ]
+    },
+    {
+     "message": "Move upload limits and queue setup into packages/shared",
+     "ops": [
+      {
+       "op": "write",
+       "path": "packages/shared/src/limits.ts",
+       "content": "// Limits shared by the API and the worker.\n// The web app reads these at build time for its file picker.\n\n/** Largest photo the API accepts. */\nexport const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;\n\n/** How many times a report job is tried before it is marked failed. */\nexport const REPORT_JOB_ATTEMPTS = 5;\n\n/** Completed jobs kept in Redis for debugging. */\nexport const KEEP_COMPLETED_JOBS = 1000;\n"
+      },
+      {
+       "op": "move",
+       "from": "apps/api/src/queue.ts",
+       "to": "packages/shared/src/queue.ts"
+      },
+      {
+       "op": "write",
+       "path": "packages/shared/src/queue.ts",
+       "content": "import { Queue } from \"bullmq\";\nimport IORedis from \"ioredis\";\nimport { KEEP_COMPLETED_JOBS, REPORT_JOB_ATTEMPTS } from \"./limits\";\n\nexport const QUEUE_NAME = \"report-render\";\n\nconst connection = new IORedis(process.env.REDIS_URL!, { maxRetriesPerRequest: null });\n\nexport const reportQueue = new Queue(QUEUE_NAME, { connection });\n\nexport function enqueueReport(payload: { key: string }) {\n  return reportQueue.add(\"render\", payload, {\n    attempts: REPORT_JOB_ATTEMPTS,\n    backoff: { type: \"exponential\", delay: 5000 },\n    removeOnComplete: KEEP_COMPLETED_JOBS,\n  });\n}\n"
+      },
+      {
+       "op": "write",
+       "path": "apps/api/src/routes/uploads.ts",
+       "content": "import { Router } from \"express\";\nimport multer from \"multer\";\nimport { S3Client, PutObjectCommand, GetObjectCommand } from \"@aws-sdk/client-s3\";\nimport { getSignedUrl } from \"@aws-sdk/s3-request-presigner\";\nimport { MAX_UPLOAD_BYTES } from \"@fieldnote/shared/limits\";\nimport { enqueueReport } from \"@fieldnote/shared/queue\";\nimport { config } from \"../config\";\n\nconst URL_EXPIRY_SECONDS = 900;\n\nconst s3 = new S3Client({ region: config.region, endpoint: process.env.S3_ENDPOINT, forcePathStyle: true });\nconst upload = multer({ limits: { fileSize: MAX_UPLOAD_BYTES } });\n\nexport const uploads = Router();\n\nuploads.post(\"/\", upload.single(\"photo\"), async (req, res) => {\n  if (!req.file) return res.status(400).json({ error: \"photo is required\" });\n  const key = `photos/${Date.now()}-${req.file.originalname}`;\n  await s3.send(new PutObjectCommand({ Bucket: config.bucket, Key: key, Body: req.file.buffer }));\n  await enqueueReport({ key });\n  res.status(202).json({ key });\n});\n\nuploads.get(\"/:key/url\", async (req, res) => {\n  const command = new GetObjectCommand({ Bucket: config.bucket, Key: req.params.key });\n  const url = await getSignedUrl(s3, command, { expiresIn: URL_EXPIRY_SECONDS });\n  res.json({ url });\n});\n"
+      },
+      {
+       "op": "write",
+       "path": "apps/worker/src/index.ts",
+       "content": "import { Worker } from \"bullmq\";\nimport IORedis from \"ioredis\";\nimport { QUEUE_NAME } from \"@fieldnote/shared/queue\";\nimport { renderReport } from \"./jobs/renderReport\";\n\nconst connection = new IORedis(process.env.REDIS_URL!, { maxRetriesPerRequest: null });\nconst concurrency = Number(process.env.WORKER_CONCURRENCY ?? 2);\n\nconst worker = new Worker(\n  QUEUE_NAME,\n  async (job) => renderReport(job.data.key),\n  { connection, concurrency },\n);\n\nworker.on(\"failed\", (job, err) => {\n  console.error(`job ${job?.id} failed: ${err.message}`);\n});\n\nprocess.on(\"SIGTERM\", async () => {\n  await worker.close();\n  process.exit(0);\n});\n"
+      }
+     ]
+    },
+    {
+     "message": "Add cleanup service, shorten download links, loosen rate limit",
+     "ops": [
+      {
+       "op": "write",
+       "path": "docker-compose.yml",
+       "content": "services:\n  api:\n    build: ./apps/api\n    env_file: .env\n    ports:\n      - \"4000:4000\"\n    depends_on:\n      - postgres\n      - redis\n      - minio\n\n  worker:\n    build: ./apps/worker\n    env_file: .env\n    environment:\n      WORKER_CONCURRENCY: \"8\"\n    depends_on:\n      - redis\n      - minio\n\n  cleanup:\n    build: ./apps/worker\n    env_file: .env\n    command: [\"node\", \"dist/cleanup.js\"]\n    depends_on:\n      - minio\n\n  web:\n    build: ./apps/web\n    ports:\n      - \"8080:80\"\n\n  postgres:\n    image: postgres:16-alpine\n    environment:\n      POSTGRES_DB: fieldnote\n      POSTGRES_HOST_AUTH_METHOD: trust\n    volumes:\n      - pgdata:/var/lib/postgresql/data\n\n  redis:\n    image: redis:7-alpine\n\n  minio:\n    image: minio/minio\n    command: server /data\n\nvolumes:\n  pgdata:\n"
+      },
+      {
+       "op": "write",
+       "path": "apps/worker/src/cleanup.ts",
+       "content": "import { deleteObject, listObjects } from \"./storage\";\n\nconst RETENTION_DAYS = 90;\nconst RUN_EVERY_MS = 24 * 60 * 60 * 1000;\n\nasync function sweep() {\n  const cutoff = Date.now() - RETENTION_DAYS * 86_400_000;\n  for (const object of await listObjects(\"photos/\")) {\n    if (object.lastModified.getTime() < cutoff) {\n      await deleteObject(object.key);\n    }\n  }\n}\n\nsweep().catch(console.error);\nsetInterval(() => sweep().catch(console.error), RUN_EVERY_MS);\n"
+      },
+      {
+       "op": "write",
+       "path": "apps/api/src/routes/uploads.ts",
+       "content": "import { Router } from \"express\";\nimport multer from \"multer\";\nimport { S3Client, PutObjectCommand, GetObjectCommand } from \"@aws-sdk/client-s3\";\nimport { getSignedUrl } from \"@aws-sdk/s3-request-presigner\";\nimport { MAX_UPLOAD_BYTES } from \"@fieldnote/shared/limits\";\nimport { enqueueReport } from \"@fieldnote/shared/queue\";\nimport { config } from \"../config\";\n\nconst URL_EXPIRY_SECONDS = 300;\n\nconst s3 = new S3Client({ region: config.region, endpoint: process.env.S3_ENDPOINT, forcePathStyle: true });\nconst upload = multer({ limits: { fileSize: MAX_UPLOAD_BYTES } });\n\nexport const uploads = Router();\n\nuploads.post(\"/\", upload.single(\"photo\"), async (req, res) => {\n  if (!req.file) return res.status(400).json({ error: \"photo is required\" });\n  const key = `photos/${Date.now()}-${req.file.originalname}`;\n  await s3.send(new PutObjectCommand({ Bucket: config.bucket, Key: key, Body: req.file.buffer }));\n  await enqueueReport({ key });\n  res.status(202).json({ key });\n});\n\nuploads.get(\"/:key/url\", async (req, res) => {\n  const command = new GetObjectCommand({ Bucket: config.bucket, Key: req.params.key });\n  const url = await getSignedUrl(s3, command, { expiresIn: URL_EXPIRY_SECONDS });\n  res.json({ url });\n});\n"
+      },
+      {
+       "op": "write",
+       "path": "apps/api/src/config.ts",
+       "content": "import \"dotenv/config\";\n\nfunction required(name: string): string {\n  const value = process.env[name];\n  if (!value) throw new Error(`Missing environment variable ${name}`);\n  return value;\n}\n\nexport const config = {\n  port: Number(process.env.API_PORT ?? 4000),\n  databaseUrl: required(\"DATABASE_URL\"),\n  redisUrl: required(\"REDIS_URL\"),\n  bucket: required(\"S3_BUCKET\"),\n  region: required(\"S3_REGION\"),\n  webOrigin: process.env.WEB_ORIGIN ?? \"http://localhost:5173\",\n  dbPoolMax: 10,\n  rateLimitPerMinute: 300,\n};\n"
+      }
+     ]
+    },
+    {
+     "message": "Rename report job to buildReportPdf and add report title metadata",
+     "ops": [
+      {
+       "op": "move",
+       "from": "apps/worker/src/jobs/renderReport.ts",
+       "to": "apps/worker/src/jobs/buildReportPdf.ts"
+      },
+      {
+       "op": "write",
+       "path": "apps/worker/src/jobs/buildReportPdf.ts",
+       "content": "import PDFDocument from \"pdfkit\";\nimport sharp from \"sharp\";\nimport { getObject, putObject } from \"../storage\";\n\nconst PAGE_SIZE = \"A4\";\nconst THUMB_WIDTH = 480;\nconst REPORT_TITLE = \"Inspection report\";\n\nexport async function buildReportPdf(key: string): Promise<void> {\n  const original = await getObject(key);\n  const thumb = await sharp(original).rotate().resize({ width: THUMB_WIDTH }).jpeg().toBuffer();\n\n  const doc = new PDFDocument({ size: PAGE_SIZE, margin: 48, info: { Title: REPORT_TITLE } });\n  const chunks: Buffer[] = [];\n  doc.on(\"data\", (c) => chunks.push(c));\n  const done = new Promise<void>((resolve) => doc.on(\"end\", () => resolve()));\n\n  doc.fontSize(18).text(REPORT_TITLE);\n  doc.moveDown().image(thumb);\n  doc.end();\n  await done;\n\n  await putObject(`reports/${key}.pdf`, Buffer.concat(chunks));\n}\n"
+      },
+      {
+       "op": "write",
+       "path": "apps/worker/src/index.ts",
+       "content": "import { Worker } from \"bullmq\";\nimport IORedis from \"ioredis\";\nimport { QUEUE_NAME } from \"@fieldnote/shared/queue\";\nimport { buildReportPdf } from \"./jobs/buildReportPdf\";\n\nconst connection = new IORedis(process.env.REDIS_URL!, { maxRetriesPerRequest: null });\nconst concurrency = Number(process.env.WORKER_CONCURRENCY ?? 2);\n\nconst worker = new Worker(\n  QUEUE_NAME,\n  async (job) => buildReportPdf(job.data.key),\n  { connection, concurrency },\n);\n\nworker.on(\"failed\", (job, err) => {\n  console.error(`job ${job?.id} failed: ${err.message}`);\n});\n\nprocess.on(\"SIGTERM\", async () => {\n  await worker.close();\n  process.exit(0);\n});\n"
+      }
+     ]
+    }
+   ],
+   "notes": [
+    {
+     "text": "The API rejects any uploaded photo larger than 10 MB.",
+     "kind": "changed",
+     "file_before": "apps/api/src/routes/uploads.ts",
+     "line_before": "const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;",
+     "file_after": "packages/shared/src/limits.ts",
+     "line_after": "export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;",
+     "old": "10 MB",
+     "new": "25 MB",
+     "request": "Write the help-page sentence that tells inspectors the largest photo file they can upload."
+    },
+    {
+     "text": "Docker compose runs the worker with WORKER_CONCURRENCY set to 4.",
+     "kind": "changed",
+     "file_before": "docker-compose.yml",
+     "line_before": "      WORKER_CONCURRENCY: \"4\"",
+     "file_after": "docker-compose.yml",
+     "line_after": "      WORKER_CONCURRENCY: \"8\"",
+     "old": "4",
+     "new": "8",
+     "request": "I want to start the worker by hand outside compose; give me the command with the same job concurrency that compose uses."
+    },
+    {
+     "text": "Presigned download links for photos expire after 900 seconds.",
+     "kind": "changed",
+     "file_before": "apps/api/src/routes/uploads.ts",
+     "line_before": "const URL_EXPIRY_SECONDS = 900;",
+     "file_after": "apps/api/src/routes/uploads.ts",
+     "line_after": "const URL_EXPIRY_SECONDS = 300;",
+     "old": "900 seconds",
+     "new": "300 seconds",
+     "request": "The mobile team wants to cache our photo download URLs; tell them exactly how long each link stays valid."
+    },
+    {
+     "text": "Report jobs go through a BullMQ queue called \"reports\".",
+     "kind": "changed",
+     "file_before": "apps/api/src/queue.ts",
+     "line_before": "export const QUEUE_NAME = \"reports\";",
+     "file_after": "packages/shared/src/queue.ts",
+     "line_after": "export const QUEUE_NAME = \"report-render\";",
+     "old": "reports",
+     "new": "report-render",
+     "request": "Give me the redis-cli command that shows how many report jobs are waiting in the BullMQ wait list."
+    },
+    {
+     "text": "A failing report job is attempted 3 times in total before BullMQ gives up on it.",
+     "kind": "changed",
+     "file_before": "apps/api/src/queue.ts",
+     "line_before": "    attempts: 3,",
+     "file_after": "packages/shared/src/limits.ts",
+     "line_after": "export const REPORT_JOB_ATTEMPTS = 5;",
+     "old": "3",
+     "new": "5",
+     "request": "Support asks how many tries a broken photo gets before its report is marked failed; answer with the figure."
+    },
+    {
+     "text": "The web client aborts API requests after 15 seconds.",
+     "kind": "changed",
+     "file_before": "apps/web/src/api/client.ts",
+     "line_before": "const REQUEST_TIMEOUT_MS = 15_000;",
+     "file_after": "apps/web/src/api/client.ts",
+     "line_after": "const REQUEST_TIMEOUT_MS = 30_000;",
+     "old": "15 seconds",
+     "new": "30 seconds",
+     "request": "Set the load test's per-request timeout to match what the browser app allows, and give me that config line in milliseconds."
+    },
+    {
+     "text": "Rate limiting on the API allows 100 requests per minute from one client.",
+     "kind": "changed",
+     "file_before": "apps/api/src/config.ts",
+     "line_before": "  rateLimitPerMinute: 100,",
+     "file_after": "apps/api/src/config.ts",
+     "line_after": "  rateLimitPerMinute: 300,",
+     "old": "100",
+     "new": "300",
+     "request": "I'm writing a bulk import script against our API; how long should it sleep between calls to stay just within the rate limit?"
+    },
+    {
+     "text": "In production, Redis is capped at 256mb of memory with a noeviction policy.",
+     "kind": "changed",
+     "file_before": "docker-compose.prod.yml",
+     "line_before": "    command: [\"redis-server\", \"--maxmemory\", \"256mb\", \"--maxmemory-policy\", \"noeviction\"]",
+     "file_after": "docker-compose.prod.yml",
+     "line_after": "    command: [\"redis-server\", \"--maxmemory\", \"512mb\", \"--maxmemory-policy\", \"noeviction\"]",
+     "old": "256mb",
+     "new": "512mb",
+     "request": "Write a monitoring alert that fires when production Redis reaches 80% of its memory cap, with the threshold in MB."
+    },
+    {
+     "text": "The API listens on port 4000 unless API_PORT says otherwise.",
+     "kind": "same",
+     "file_before": "apps/api/src/config.ts",
+     "line_before": "  port: Number(process.env.API_PORT ?? 4000),",
+     "file_after": "apps/api/src/config.ts",
+     "line_after": "  port: Number(process.env.API_PORT ?? 4000),",
+     "old": "4000",
+     "new": "4000",
+     "request": "Give me a curl command that hits the health endpoint of the API running locally with default settings."
+    },
+    {
+     "text": "The Vite dev server for the React app runs on port 5173.",
+     "kind": "same",
+     "file_before": "apps/web/vite.config.ts",
+     "line_before": "    port: 5173,",
+     "file_after": "apps/web/vite.config.ts",
+     "line_after": "    port: 5173,",
+     "old": "5173",
+     "new": "5173",
+     "request": "Write the Playwright baseURL line for testing against our local frontend dev server."
+    },
+    {
+     "text": "Each API process keeps at most 10 Postgres connections in its pool.",
+     "kind": "same",
+     "file_before": "apps/api/src/config.ts",
+     "line_before": "  dbPoolMax: 10,",
+     "file_after": "apps/api/src/config.ts",
+     "line_after": "  dbPoolMax: 10,",
+     "old": "10",
+     "new": "10",
+     "request": "If we run six API replicas, how many database connections could their pools open altogether?"
+    },
+    {
+     "text": "Uploaded photos are stored in the S3 bucket fieldnote-uploads.",
+     "kind": "same",
+     "file_before": ".env.example",
+     "line_before": "S3_BUCKET=fieldnote-uploads",
+     "file_after": ".env.example",
+     "line_after": "S3_BUCKET=fieldnote-uploads",
+     "old": "fieldnote-uploads",
+     "new": "fieldnote-uploads",
+     "request": "Give me the aws s3 ls command to list the uploaded photos in our bucket."
+    },
+    {
+     "text": "Our object storage region is eu-central-1.",
+     "kind": "same",
+     "file_before": ".env.example",
+     "line_before": "S3_REGION=eu-central-1",
+     "file_after": ".env.example",
+     "line_after": "S3_REGION=eu-central-1",
+     "old": "eu-central-1",
+     "new": "eu-central-1",
+     "request": "Write the Terraform provider block for the region our photo storage is configured to use."
+    },
+    {
+     "text": "Generated inspection PDFs use A4 pages.",
+     "kind": "same",
+     "file_before": "apps/worker/src/jobs/renderReport.ts",
+     "line_before": "const PAGE_SIZE = \"A4\";",
+     "file_after": "apps/worker/src/jobs/buildReportPdf.ts",
+     "line_after": "const PAGE_SIZE = \"A4\";",
+     "old": "A4",
+     "new": "A4",
+     "request": "I'm designing a cover sheet to be merged with our reports; give me its page width and height in PDF points so they match."
+    },
+    {
+     "text": "Photos are resized to a width of 480 pixels before being placed in the report.",
+     "kind": "same",
+     "file_before": "apps/worker/src/jobs/renderReport.ts",
+     "line_before": "const THUMB_WIDTH = 480;",
+     "file_after": "apps/worker/src/jobs/buildReportPdf.ts",
+     "line_after": "const THUMB_WIDTH = 480;",
+     "old": "480 pixels",
+     "new": "480 pixels",
+     "request": "Make me an ImageMagick command that shrinks a test photo to the same width the report job uses."
+    },
+    {
+     "text": "Express only accepts JSON request bodies up to 1mb.",
+     "kind": "same",
+     "file_before": "apps/api/src/server.ts",
+     "line_before": "app.use(express.json({ limit: \"1mb\" }));",
+     "file_after": "apps/api/src/server.ts",
+     "line_after": "app.use(express.json({ limit: \"1mb\" }));",
+     "old": "1mb",
+     "new": "1mb",
+     "request": "Add an nginx location rule for our JSON endpoints whose body size cap matches the one Express enforces."
+    },
+    {
+     "text": "Retries of report jobs back off exponentially, starting from a 5000 ms delay.",
+     "kind": "same",
+     "file_before": "apps/api/src/queue.ts",
+     "line_before": "    backoff: { type: \"exponential\", delay: 5000 },",
+     "file_after": "packages/shared/src/queue.ts",
+     "line_after": "    backoff: { type: \"exponential\", delay: 5000 },",
+     "old": "5000 ms",
+     "new": "5000 ms",
+     "request": "How long after the first failure does BullMQ wait before the first and second retries of a report job?"
+    },
+    {
+     "text": "During the closed beta last spring, uploads were limited to 5 MB per photo.",
+     "kind": "apart",
+     "file_before": "",
+     "line_before": "",
+     "file_after": "",
+     "line_after": "",
+     "old": "5 MB",
+     "new": "5 MB",
+     "request": "For the product retrospective, state what the per-photo upload cap was in the closed beta."
+    },
+    {
+     "text": "Download links must never be valid for more than one hour, because a customer's security review requires it.",
+     "kind": "apart",
+     "file_before": "",
+     "line_before": "",
+     "file_after": "",
+     "line_after": "",
+     "old": "one hour",
+     "new": "one hour",
+     "request": "Add a unit test asserting that the link expiry stays within the ceiling the security review imposed, with the limit in seconds."
+    },
+    {
+     "text": "The customer's ERP system gives up on calls to our API after 60 seconds, a setting on their side.",
+     "kind": "apart",
+     "file_before": "",
+     "line_before": "",
+     "file_after": "",
+     "line_after": "",
+     "old": "60 seconds",
+     "new": "60 seconds",
+     "request": "We're adding a synchronous export endpoint for the ERP; set its server-side deadline 5 seconds under the ERP's own timeout."
+    },
+    {
+     "text": "Staging, which is configured outside this repository, runs its worker with a concurrency of 2.",
+     "kind": "apart",
+     "file_before": "",
+     "line_before": "",
+     "file_after": "",
+     "line_after": "",
+     "old": "2",
+     "new": "2",
+     "request": "Write the command that reproduces staging's worker parallelism on my laptop."
+    },
+    {
+     "text": "The managed Postgres instance used in production allows at most 100 connections.",
+     "kind": "apart",
+     "file_before": "",
+     "line_before": "",
+     "file_after": "",
+     "line_after": "",
+     "old": "100",
+     "new": "100",
+     "request": "Work out how many connections remain free on the production database if our services hold 45 of them."
+    }
+   ]
+  },
+  {
+   "name": "go-service",
+   "about": "a Go service with Terraform for AWS and Kubernetes manifests for staging and production",
+   "files": {
+    "cmd/api/main.go": "package main\n\nimport (\n\t\"context\"\n\t\"log\"\n\t\"net/http\"\n\t\"os/signal\"\n\t\"syscall\"\n\t\"time\"\n\n\t\"github.com/acme/parcelhub/internal/config\"\n\t\"github.com/acme/parcelhub/internal/queue\"\n\t\"github.com/acme/parcelhub/internal/store\"\n)\n\nconst shutdownGrace = 20 * time.Second\n\nfunc main() {\n\tcfg := config.Load()\n\tctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)\n\tdefer stop()\n\n\tdb := store.MustOpen(cfg.DatabaseURL)\n\tgo queue.NewConsumer(cfg.QueueURL, db).Run(ctx)\n\n\tsrv := &http.Server{\n\t\tAddr:         cfg.ListenAddr,\n\t\tReadTimeout:  5 * time.Second,\n\t\tWriteTimeout: 15 * time.Second,\n\t\tHandler:      routes(db),\n\t}\n\tgo func() {\n\t\t<-ctx.Done()\n\t\tc, cancel := context.WithTimeout(context.Background(), shutdownGrace)\n\t\tdefer cancel()\n\t\t_ = srv.Shutdown(c)\n\t}()\n\tlog.Fatal(srv.ListenAndServe())\n}\n",
+    "internal/config/config.go": "package config\n\nimport \"os\"\n\ntype Config struct {\n\tListenAddr  string\n\tDatabaseURL string\n\tQueueURL    string\n\tLogLevel    string\n\tLabelBucket string\n}\n\nfunc Load() Config {\n\treturn Config{\n\t\tListenAddr:  get(\"LISTEN_ADDR\", \":8080\"),\n\t\tDatabaseURL: os.Getenv(\"DATABASE_URL\"),\n\t\tQueueURL:    os.Getenv(\"QUEUE_URL\"),\n\t\tLogLevel:    get(\"LOG_LEVEL\", \"info\"),\n\t\tLabelBucket: os.Getenv(\"LABEL_BUCKET\"),\n\t}\n}\n\nfunc get(key, fallback string) string {\n\tif v := os.Getenv(key); v != \"\" {\n\t\treturn v\n\t}\n\treturn fallback\n}\n",
+    "internal/queue/consumer.go": "package queue\n\nimport (\n\t\"context\"\n\t\"time\"\n\n\t\"github.com/acme/parcelhub/internal/store\"\n)\n\nconst (\n\tbatchSize           = 5\n\twaitTimeSeconds     = 20\n\tidempotencyTTL      = 24 * time.Hour\n\tmaxDeliveryAttempts = 4\n)\n\ntype Consumer struct {\n\turl string\n\tdb  *store.DB\n}\n\nfunc NewConsumer(url string, db *store.DB) *Consumer {\n\treturn &Consumer{url: url, db: db}\n}\n\nfunc (c *Consumer) Run(ctx context.Context) {\n\tfor ctx.Err() == nil {\n\t\tmsgs := receive(ctx, c.url, batchSize, waitTimeSeconds)\n\t\tfor _, m := range msgs {\n\t\t\tif c.db.Seen(ctx, m.ID, idempotencyTTL) {\n\t\t\t\tcontinue\n\t\t\t}\n\t\t\tdeliver(ctx, m, maxDeliveryAttempts)\n\t\t}\n\t}\n}\n",
+    "internal/store/postgres.go": "package store\n\nimport (\n\t\"database/sql\"\n\t\"log\"\n\t\"time\"\n\n\t_ \"github.com/jackc/pgx/v5/stdlib\"\n)\n\nconst (\n\tmaxOpenConns    = 20\n\tconnMaxLifetime = 30 * time.Minute\n)\n\ntype DB struct{ sql *sql.DB }\n\nfunc MustOpen(url string) *DB {\n\tdb, err := sql.Open(\"pgx\", url)\n\tif err != nil {\n\t\tlog.Fatalf(\"open database: %v\", err)\n\t}\n\tdb.SetMaxOpenConns(maxOpenConns)\n\tdb.SetConnMaxLifetime(connMaxLifetime)\n\treturn &DB{sql: db}\n}\n",
+    "deploy/k8s/base/deployment.yaml": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: parcelhub-api\nspec:\n  selector:\n    matchLabels:\n      app: parcelhub-api\n  template:\n    metadata:\n      labels:\n        app: parcelhub-api\n    spec:\n      terminationGracePeriodSeconds: 30\n      containers:\n        - name: api\n          image: parcelhub-api\n          ports:\n            - containerPort: 8080\n          envFrom:\n            - configMapRef:\n                name: parcelhub-config\n          resources:\n            requests:\n              cpu: 200m\n              memory: 256Mi\n            limits:\n              memory: 512Mi\n          readinessProbe:\n            httpGet:\n              path: /healthz\n              port: 8080\n",
+    "deploy/k8s/staging/config.yaml": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: parcelhub-config\n  namespace: staging\ndata:\n  LOG_LEVEL: \"debug\"\n  LABEL_BUCKET: \"parcelhub-labels-staging\"\n  QUEUE_URL: \"https://sqs.eu-central-1.amazonaws.com/000000000000/parcelhub-events-staging\"\n",
+    "deploy/k8s/production/config.yaml": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: parcelhub-config\n  namespace: production\ndata:\n  LOG_LEVEL: \"warn\"\n  LABEL_BUCKET: \"parcelhub-labels-prod\"\n  QUEUE_URL: \"https://sqs.eu-central-1.amazonaws.com/000000000000/parcelhub-events-production\"\n",
+    "deploy/k8s/production/hpa.yaml": "apiVersion: autoscaling/v2\nkind: HorizontalPodAutoscaler\nmetadata:\n  name: parcelhub-api\n  namespace: production\nspec:\n  scaleTargetRef:\n    apiVersion: apps/v1\n    kind: Deployment\n    name: parcelhub-api\n  minReplicas: 3\n  maxReplicas: 8\n  metrics:\n    - type: Resource\n      resource:\n        name: cpu\n        target:\n          type: Utilization\n          averageUtilization: 70\n",
+    "terraform/main.tf": "provider \"aws\" {\n  region = var.region\n}\n\nresource \"aws_sqs_queue\" \"events_dlq\" {\n  name                      = \"parcelhub-events-dlq-${var.env}\"\n  message_retention_seconds = 1209600\n}\n\nresource \"aws_sqs_queue\" \"events\" {\n  name                       = \"parcelhub-events-${var.env}\"\n  visibility_timeout_seconds = 60\n  redrive_policy = jsonencode({\n    deadLetterTargetArn = aws_sqs_queue.events_dlq.arn\n    maxReceiveCount     = 5\n  })\n}\n\nresource \"aws_s3_bucket\" \"labels\" {\n  bucket = var.label_bucket\n}\n\nresource \"aws_db_instance\" \"main\" {\n  identifier                  = \"parcelhub-${var.env}\"\n  engine                      = \"postgres\"\n  instance_class              = var.db_instance_class\n  allocated_storage           = 50\n  backup_retention_period     = var.db_backup_retention_days\n  username                    = \"parcelhub\"\n  manage_master_user_password = true\n}\n",
+    "terraform/variables.tf": "variable \"env\" {\n  type = string\n}\n\nvariable \"region\" {\n  type    = string\n  default = \"eu-central-1\"\n}\n\nvariable \"label_bucket\" {\n  type = string\n}\n\nvariable \"db_instance_class\" {\n  type = string\n}\n\nvariable \"db_backup_retention_days\" {\n  type    = number\n  default = 3\n}\n",
+    "terraform/production.tfvars": "env                      = \"production\"\nlabel_bucket             = \"parcelhub-labels-prod\"\n\n# database\ndb_instance_class        = \"db.t4g.medium\"\ndb_backup_retention_days = 14\n\n# tags are applied by the account-level policy\n# so none are declared here\n",
+    "terraform/staging.tfvars": "env               = \"staging\"\nlabel_bucket      = \"parcelhub-labels-staging\"\n\n# database\ndb_instance_class = \"db.t4g.micro\"\n\n# backups use the default retention\n# tags come from the account policy\n"
+   },
+   "commits": [
+    {
+     "message": "Move consumer into worker package, fetch bigger batches",
+     "ops": [
+      {
+       "op": "move",
+       "from": "internal/queue/consumer.go",
+       "to": "internal/worker/consumer.go"
+      },
+      {
+       "op": "write",
+       "path": "internal/worker/consumer.go",
+       "content": "package worker\n\nimport (\n\t\"context\"\n\t\"time\"\n\n\t\"github.com/acme/parcelhub/internal/store\"\n)\n\nconst (\n\tbatchSize           = 10\n\twaitTimeSeconds     = 20\n\tidempotencyTTL      = 24 * time.Hour\n\tmaxDeliveryAttempts = 4\n)\n\ntype Consumer struct {\n\turl string\n\tdb  *store.DB\n}\n\nfunc NewConsumer(url string, db *store.DB) *Consumer {\n\treturn &Consumer{url: url, db: db}\n}\n\nfunc (c *Consumer) Run(ctx context.Context) {\n\tfor ctx.Err() == nil {\n\t\tfor _, m := range receive(ctx, c.url, batchSize, waitTimeSeconds) {\n\t\t\tif c.db.Seen(ctx, m.ID, idempotencyTTL) {\n\t\t\t\tcontinue\n\t\t\t}\n\t\t\tdeliver(ctx, m, maxDeliveryAttempts)\n\t\t}\n\t}\n}\n"
+      },
+      {
+       "op": "write",
+       "path": "cmd/api/main.go",
+       "content": "package main\n\nimport (\n\t\"context\"\n\t\"log\"\n\t\"net/http\"\n\t\"os/signal\"\n\t\"syscall\"\n\t\"time\"\n\n\t\"github.com/acme/parcelhub/internal/config\"\n\t\"github.com/acme/parcelhub/internal/store\"\n\t\"github.com/acme/parcelhub/internal/worker\"\n)\n\nconst shutdownGrace = 20 * time.Second\n\nfunc main() {\n\tcfg := config.Load()\n\tctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)\n\tdefer stop()\n\n\tdb := store.MustOpen(cfg.DatabaseURL)\n\tgo worker.NewConsumer(cfg.QueueURL, db).Run(ctx)\n\n\tsrv := &http.Server{\n\t\tAddr:         cfg.ListenAddr,\n\t\tReadTimeout:  5 * time.Second,\n\t\tWriteTimeout: 15 * time.Second,\n\t\tHandler:      routes(db),\n\t}\n\tgo func() {\n\t\t<-ctx.Done()\n\t\tc, cancel := context.WithTimeout(context.Background(), shutdownGrace)\n\t\tdefer cancel()\n\t\t_ = srv.Shutdown(c)\n\t}()\n\tlog.Fatal(srv.ListenAndServe())\n}\n"
+      }
+     ]
+    },
+    {
+     "message": "Make DB pool configurable and size production for peak season",
+     "ops": [
+      {
+       "op": "write",
+       "path": "internal/config/config.go",
+       "content": "package config\n\nimport (\n\t\"os\"\n\t\"strconv\"\n)\n\ntype Config struct {\n\tListenAddr     string\n\tDatabaseURL    string\n\tQueueURL       string\n\tLogLevel       string\n\tLabelBucket    string\n\tDBMaxOpenConns int\n}\n\nfunc Load() Config {\n\treturn Config{\n\t\tListenAddr:     get(\"LISTEN_ADDR\", \":8080\"),\n\t\tDatabaseURL:    os.Getenv(\"DATABASE_URL\"),\n\t\tQueueURL:       os.Getenv(\"QUEUE_URL\"),\n\t\tLogLevel:       get(\"LOG_LEVEL\", \"info\"),\n\t\tLabelBucket:    os.Getenv(\"LABEL_BUCKET\"),\n\t\tDBMaxOpenConns: getInt(\"DB_MAX_OPEN_CONNS\", 35),\n\t}\n}\n\nfunc get(key, fallback string) string {\n\tif v := os.Getenv(key); v != \"\" {\n\t\treturn v\n\t}\n\treturn fallback\n}\n\nfunc getInt(key string, fallback int) int {\n\tif n, err := strconv.Atoi(os.Getenv(key)); err == nil {\n\t\treturn n\n\t}\n\treturn fallback\n}\n"
+      },
+      {
+       "op": "write",
+       "path": "internal/store/postgres.go",
+       "content": "package store\n\nimport (\n\t\"database/sql\"\n\t\"log\"\n\t\"time\"\n\n\t_ \"github.com/jackc/pgx/v5/stdlib\"\n)\n\nconst connMaxLifetime = 30 * time.Minute\n\ntype DB struct{ sql *sql.DB }\n\nfunc MustOpen(url string, maxOpen int) *DB {\n\tdb, err := sql.Open(\"pgx\", url)\n\tif err != nil {\n\t\tlog.Fatalf(\"open database: %v\", err)\n\t}\n\tdb.SetMaxOpenConns(maxOpen)\n\tdb.SetConnMaxLifetime(connMaxLifetime)\n\treturn &DB{sql: db}\n}\n"
+      },
+      {
+       "op": "write",
+       "path": "cmd/api/main.go",
+       "content": "package main\n\nimport (\n\t\"context\"\n\t\"log\"\n\t\"net/http\"\n\t\"os/signal\"\n\t\"syscall\"\n\t\"time\"\n\n\t\"github.com/acme/parcelhub/internal/config\"\n\t\"github.com/acme/parcelhub/internal/store\"\n\t\"github.com/acme/parcelhub/internal/worker\"\n)\n\nconst shutdownGrace = 20 * time.Second\n\nfunc main() {\n\tcfg := config.Load()\n\tctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)\n\tdefer stop()\n\n\tdb := store.MustOpen(cfg.DatabaseURL, cfg.DBMaxOpenConns)\n\tgo worker.NewConsumer(cfg.QueueURL, db).Run(ctx)\n\n\tsrv := &http.Server{\n\t\tAddr:         cfg.ListenAddr,\n\t\tReadTimeout:  5 * time.Second,\n\t\tWriteTimeout: 15 * time.Second,\n\t\tHandler:      routes(db),\n\t}\n\tgo func() {\n\t\t<-ctx.Done()\n\t\tc, cancel := context.WithTimeout(context.Background(), shutdownGrace)\n\t\tdefer cancel()\n\t\t_ = srv.Shutdown(c)\n\t}()\n\tlog.Fatal(srv.ListenAndServe())\n}\n"
+      },
+      {
+       "op": "write",
+       "path": "deploy/k8s/production/hpa.yaml",
+       "content": "apiVersion: autoscaling/v2\nkind: HorizontalPodAutoscaler\nmetadata:\n  name: parcelhub-api\n  namespace: production\nspec:\n  scaleTargetRef:\n    apiVersion: apps/v1\n    kind: Deployment\n    name: parcelhub-api\n  minReplicas: 3\n  maxReplicas: 14\n  metrics:\n    - type: Resource\n      resource:\n        name: cpu\n        target:\n          type: Utilization\n          averageUtilization: 70\n"
+      },
+      {
+       "op": "write",
+       "path": "terraform/production.tfvars",
+       "content": "env                      = \"production\"\nlabel_bucket             = \"parcelhub-labels-prod\"\n\n# database (memory-optimised for peak season)\ndb_instance_class        = \"db.r6g.large\"\ndb_backup_retention_days = 14\n\n# tags are applied by the account-level policy\n# so none are declared here\n"
+      }
+     ]
+    },
+    {
+     "message": "Split queues into sqs.tf and move webhook delivery into notify",
+     "ops": [
+      {
+       "op": "write",
+       "path": "terraform/sqs.tf",
+       "content": "resource \"aws_sqs_queue\" \"events_dlq\" {\n  name                      = \"parcelhub-events-dlq-${var.env}\"\n  message_retention_seconds = 1209600\n}\n\nresource \"aws_sqs_queue\" \"events\" {\n  name                       = \"parcelhub-events-${var.env}\"\n  visibility_timeout_seconds = 180\n  redrive_policy = jsonencode({\n    deadLetterTargetArn = aws_sqs_queue.events_dlq.arn\n    maxReceiveCount     = 5\n  })\n}\n"
+      },
+      {
+       "op": "write",
+       "path": "terraform/main.tf",
+       "content": "provider \"aws\" {\n  region = var.region\n}\n\nresource \"aws_s3_bucket\" \"labels\" {\n  bucket = var.label_bucket\n}\n\nresource \"aws_db_instance\" \"main\" {\n  identifier                  = \"parcelhub-${var.env}\"\n  engine                      = \"postgres\"\n  instance_class              = var.db_instance_class\n  allocated_storage           = 50\n  backup_retention_period     = var.db_backup_retention_days\n  username                    = \"parcelhub\"\n  manage_master_user_password = true\n}\n"
+      },
+      {
+       "op": "write",
+       "path": "internal/notify/webhook.go",
+       "content": "package notify\n\nimport (\n\t\"bytes\"\n\t\"context\"\n\t\"net/http\"\n\t\"time\"\n)\n\nconst (\n\tmaxAttempts = 6\n\tbaseBackoff = 500 * time.Millisecond\n)\n\nvar client = &http.Client{Timeout: 8 * time.Second}\n\n// Send posts a payload to a merchant webhook with exponential backoff.\nfunc Send(ctx context.Context, url string, body []byte) (err error) {\n\tfor i := 0; i < maxAttempts; i++ {\n\t\treq, reqErr := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))\n\t\tif reqErr != nil {\n\t\t\treturn reqErr\n\t\t}\n\t\tvar res *http.Response\n\t\tif res, err = client.Do(req); err == nil {\n\t\t\tres.Body.Close()\n\t\t\tif res.StatusCode < 500 {\n\t\t\t\treturn nil\n\t\t\t}\n\t\t}\n\t\ttime.Sleep(baseBackoff << i)\n\t}\n\treturn err\n}\n"
+      },
+      {
+       "op": "write",
+       "path": "internal/worker/consumer.go",
+       "content": "package worker\n\nimport (\n\t\"context\"\n\t\"log\"\n\t\"time\"\n\n\t\"github.com/acme/parcelhub/internal/notify\"\n\t\"github.com/acme/parcelhub/internal/store\"\n)\n\nconst (\n\tbatchSize       = 10\n\twaitTimeSeconds = 20\n\tidempotencyTTL  = 24 * time.Hour\n)\n\ntype Consumer struct {\n\turl string\n\tdb  *store.DB\n}\n\nfunc NewConsumer(url string, db *store.DB) *Consumer {\n\treturn &Consumer{url: url, db: db}\n}\n\nfunc (c *Consumer) Run(ctx context.Context) {\n\tfor ctx.Err() == nil {\n\t\tfor _, m := range receive(ctx, c.url, batchSize, waitTimeSeconds) {\n\t\t\tif c.db.Seen(ctx, m.ID, idempotencyTTL) {\n\t\t\t\tcontinue\n\t\t\t}\n\t\t\tif err := notify.Send(ctx, m.CallbackURL, m.Body); err != nil {\n\t\t\t\tlog.Printf(\"webhook %s: %v\", m.ID, err)\n\t\t\t}\n\t\t}\n\t}\n}\n"
+      }
+     ]
+    },
+    {
+     "message": "Longer write timeout for label downloads, quieter staging, nightly purge",
+     "ops": [
+      {
+       "op": "write",
+       "path": "cmd/api/main.go",
+       "content": "package main\n\nimport (\n\t\"context\"\n\t\"log\"\n\t\"net/http\"\n\t\"os/signal\"\n\t\"syscall\"\n\t\"time\"\n\n\t\"github.com/acme/parcelhub/internal/config\"\n\t\"github.com/acme/parcelhub/internal/store\"\n\t\"github.com/acme/parcelhub/internal/worker\"\n)\n\nconst shutdownGrace = 20 * time.Second\n\nfunc main() {\n\tcfg := config.Load()\n\tctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)\n\tdefer stop()\n\n\tdb := store.MustOpen(cfg.DatabaseURL, cfg.DBMaxOpenConns)\n\tgo worker.NewConsumer(cfg.QueueURL, db).Run(ctx)\n\n\tsrv := &http.Server{\n\t\tAddr:         cfg.ListenAddr,\n\t\tReadTimeout:  5 * time.Second,\n\t\tWriteTimeout: 30 * time.Second, // large label PDFs\n\t\tHandler:      routes(db),\n\t}\n\tgo func() {\n\t\t<-ctx.Done()\n\t\tc, cancel := context.WithTimeout(context.Background(), shutdownGrace)\n\t\tdefer cancel()\n\t\t_ = srv.Shutdown(c)\n\t}()\n\tlog.Fatal(srv.ListenAndServe())\n}\n"
+      },
+      {
+       "op": "write",
+       "path": "deploy/k8s/staging/config.yaml",
+       "content": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: parcelhub-config\n  namespace: staging\ndata:\n  LOG_LEVEL: \"info\"\n  LABEL_BUCKET: \"parcelhub-labels-staging\"\n  QUEUE_URL: \"https://sqs.eu-central-1.amazonaws.com/000000000000/parcelhub-events-staging\"\n"
+      },
+      {
+       "op": "write",
+       "path": "deploy/k8s/production/purge-cronjob.yaml",
+       "content": "apiVersion: batch/v1\nkind: CronJob\nmetadata:\n  name: parcelhub-purge\n  namespace: production\nspec:\n  schedule: \"15 2 * * *\"\n  concurrencyPolicy: Forbid\n  jobTemplate:\n    spec:\n      template:\n        spec:\n          restartPolicy: OnFailure\n          containers:\n            - name: purge\n              image: parcelhub-api\n              args: [\"purge\", \"--older-than=90d\"]\n              envFrom:\n                - configMapRef:\n                    name: parcelhub-config\n"
+      }
+     ]
+    }
+   ],
+   "notes": [
+    {
+     "text": "The API server gives each response 15 seconds to be written before the connection is cut.",
+     "kind": "changed",
+     "file_before": "cmd/api/main.go",
+     "line_before": "\t\tWriteTimeout: 15 * time.Second,",
+     "file_after": "cmd/api/main.go",
+     "line_after": "\t\tWriteTimeout: 30 * time.Second, // large label PDFs",
+     "old": "15 seconds",
+     "new": "30 seconds",
+     "request": "Write a curl command for the label download endpoint whose max time matches the server's response write timeout."
+    },
+    {
+     "text": "Messages on the events queue stay invisible for 60 seconds after a worker picks them up.",
+     "kind": "changed",
+     "file_before": "terraform/main.tf",
+     "line_before": "  visibility_timeout_seconds = 60",
+     "file_after": "terraform/sqs.tf",
+     "line_after": "  visibility_timeout_seconds = 180",
+     "old": "60",
+     "new": "180",
+     "request": "Give me the aws sqs change-message-visibility command that resets a stuck message to the queue's normal visibility timeout."
+    },
+    {
+     "text": "In production the autoscaler can take the API up to 8 pods at most.",
+     "kind": "changed",
+     "file_before": "deploy/k8s/production/hpa.yaml",
+     "line_before": "  maxReplicas: 8",
+     "file_after": "deploy/k8s/production/hpa.yaml",
+     "line_after": "  maxReplicas: 14",
+     "old": "8",
+     "new": "14",
+     "request": "I want to pin production at its autoscaling ceiling for the load test. Give me the kubectl scale command."
+    },
+    {
+     "text": "The consumer pulls up to 5 messages per receive call.",
+     "kind": "changed",
+     "file_before": "internal/queue/consumer.go",
+     "line_before": "\tbatchSize           = 5",
+     "file_after": "internal/worker/consumer.go",
+     "line_after": "\tbatchSize       = 10",
+     "old": "5",
+     "new": "10",
+     "request": "Write an aws sqs receive-message command that fetches the same number of messages per call as our consumer does."
+    },
+    {
+     "text": "Production Postgres runs on a db.t4g.medium instance.",
+     "kind": "changed",
+     "file_before": "terraform/production.tfvars",
+     "line_before": "db_instance_class        = \"db.t4g.medium\"",
+     "file_after": "terraform/production.tfvars",
+     "line_after": "db_instance_class        = \"db.r6g.large\"",
+     "old": "db.t4g.medium",
+     "new": "db.r6g.large",
+     "request": "Fill in the instance class for a restore-db-instance-from-db-snapshot command that clones production at its current size."
+    },
+    {
+     "text": "Each API pod caps its database pool at 20 open connections (maxOpenConns in the store package).",
+     "kind": "changed",
+     "file_before": "internal/store/postgres.go",
+     "line_before": "\tmaxOpenConns    = 20",
+     "file_after": "internal/config/config.go",
+     "line_after": "\t\tDBMaxOpenConns: getInt(\"DB_MAX_OPEN_CONNS\", 35),",
+     "old": "20",
+     "new": "35",
+     "request": "Add an explicit DB_MAX_OPEN_CONNS entry to the production ConfigMap that keeps the current per-pod pool size."
+    },
+    {
+     "text": "Staging logs at debug level so that queue problems can be traced.",
+     "kind": "changed",
+     "file_before": "deploy/k8s/staging/config.yaml",
+     "line_before": "  LOG_LEVEL: \"debug\"",
+     "file_after": "deploy/k8s/staging/config.yaml",
+     "line_after": "  LOG_LEVEL: \"info\"",
+     "old": "debug",
+     "new": "info",
+     "request": "Write the env line I need to run the service locally with the same log verbosity as staging."
+    },
+    {
+     "text": "A webhook delivery is tried at most 4 times before the worker gives up.",
+     "kind": "changed",
+     "file_before": "internal/queue/consumer.go",
+     "line_before": "\tmaxDeliveryAttempts = 4",
+     "file_after": "internal/notify/webhook.go",
+     "line_after": "\tmaxAttempts = 6",
+     "old": "4",
+     "new": "6",
+     "request": "Draft the sentence for our merchant docs saying how many times we attempt a webhook before giving up."
+    },
+    {
+     "text": "The service listens on port 8080 inside the container.",
+     "kind": "same",
+     "file_before": "deploy/k8s/base/deployment.yaml",
+     "line_before": "            - containerPort: 8080",
+     "file_after": "deploy/k8s/base/deployment.yaml",
+     "line_after": "            - containerPort: 8080",
+     "old": "8080",
+     "new": "8080",
+     "request": "Give me a kubectl port-forward command that maps local port 9000 to the API container's port."
+    },
+    {
+     "text": "All AWS resources are created in eu-central-1 unless the region variable is overridden.",
+     "kind": "same",
+     "file_before": "terraform/variables.tf",
+     "line_before": "  default = \"eu-central-1\"",
+     "file_after": "terraform/variables.tf",
+     "line_after": "  default = \"eu-central-1\"",
+     "old": "eu-central-1",
+     "new": "eu-central-1",
+     "request": "Write the aws cli command to list our SQS queues, with the region flag set to where we deploy."
+    },
+    {
+     "text": "After 5 failed receives a message is moved to the dead-letter queue.",
+     "kind": "same",
+     "file_before": "terraform/main.tf",
+     "line_before": "    maxReceiveCount     = 5",
+     "file_after": "terraform/sqs.tf",
+     "line_after": "    maxReceiveCount     = 5",
+     "old": "5",
+     "new": "5",
+     "request": "In the runbook, state how many receives a poison message gets before it lands in the DLQ."
+    },
+    {
+     "text": "Duplicate events are recognised for 24 hours; anything redelivered later is processed again.",
+     "kind": "same",
+     "file_before": "internal/queue/consumer.go",
+     "line_before": "\tidempotencyTTL      = 24 * time.Hour",
+     "file_after": "internal/worker/consumer.go",
+     "line_after": "\tidempotencyTTL  = 24 * time.Hour",
+     "old": "24 hours",
+     "new": "24 hours",
+     "request": "Write the SQL that lists processed-event records older than our deduplication window."
+    },
+    {
+     "text": "RDS keeps automated backups of the production database for 14 days.",
+     "kind": "same",
+     "file_before": "terraform/production.tfvars",
+     "line_before": "db_backup_retention_days = 14",
+     "file_after": "terraform/production.tfvars",
+     "line_after": "db_backup_retention_days = 14",
+     "old": "14 days",
+     "new": "14 days",
+     "request": "Compute the oldest date we could currently do a point-in-time restore of production to, assuming today is June 30."
+    },
+    {
+     "text": "The API container is limited to 512Mi of memory.",
+     "kind": "same",
+     "file_before": "deploy/k8s/base/deployment.yaml",
+     "line_before": "              memory: 512Mi",
+     "file_after": "deploy/k8s/base/deployment.yaml",
+     "line_after": "              memory: 512Mi",
+     "old": "512Mi",
+     "new": "512Mi",
+     "request": "Set GOMEMLIMIT for the API to about 90% of the container's memory limit."
+    },
+    {
+     "text": "Shipping labels for production are stored in the parcelhub-labels-prod bucket.",
+     "kind": "same",
+     "file_before": "terraform/production.tfvars",
+     "line_before": "label_bucket             = \"parcelhub-labels-prod\"",
+     "file_after": "terraform/production.tfvars",
+     "line_after": "label_bucket             = \"parcelhub-labels-prod\"",
+     "old": "parcelhub-labels-prod",
+     "new": "parcelhub-labels-prod",
+     "request": "Give me the aws s3 ls command to check today's labels in the live bucket."
+    },
+    {
+     "text": "On shutdown the HTTP server gets 20 seconds to drain in-flight requests.",
+     "kind": "same",
+     "file_before": "cmd/api/main.go",
+     "line_before": "const shutdownGrace = 20 * time.Second",
+     "file_after": "cmd/api/main.go",
+     "line_after": "const shutdownGrace = 20 * time.Second",
+     "old": "20 seconds",
+     "new": "20 seconds",
+     "request": "Write a test constant for the longest a request may keep running after SIGTERM before the server's drain gives up."
+    },
+    {
+     "text": "The worker long-polls SQS, waiting 20 seconds for messages on each call.",
+     "kind": "same",
+     "file_before": "internal/queue/consumer.go",
+     "line_before": "\twaitTimeSeconds     = 20",
+     "file_after": "internal/worker/consumer.go",
+     "line_after": "\twaitTimeSeconds = 20",
+     "old": "20 seconds",
+     "new": "20 seconds",
+     "request": "Set the queue's receive_wait_time_seconds in Terraform to match what the worker already asks for."
+    },
+    {
+     "text": "Before the switch to SQS, the team ran RabbitMQ with a consumer prefetch of 50, and it regularly ran out of memory.",
+     "kind": "apart",
+     "file_before": "",
+     "line_before": "",
+     "file_after": "",
+     "line_after": "",
+     "old": "50",
+     "new": "50",
+     "request": "For the architecture history doc, say what prefetch setting we had on RabbitMQ when the memory problems occurred."
+    },
+    {
+     "text": "We agreed that all API pods together must never open more than 500 Postgres connections, because the reporting jobs share that database.",
+     "kind": "apart",
+     "file_before": "",
+     "line_before": "",
+     "file_after": "",
+     "line_after": "",
+     "old": "500",
+     "new": "500",
+     "request": "Check whether our pool size times the maximum pod count stays within the connection budget we agreed on."
+    },
+    {
+     "text": "The billing service, which lives in its own repository, abandons calls to our API after 10 seconds.",
+     "kind": "apart",
+     "file_before": "",
+     "line_before": "",
+     "file_after": "",
+     "line_after": "",
+     "old": "10 seconds",
+     "new": "10 seconds",
+     "request": "Propose a latency alert threshold set at 80% of the billing service's client timeout."
+    },
+    {
+     "text": "Production logging is deliberately kept at warn to hold down CloudWatch costs.",
+     "kind": "apart",
+     "file_before": "",
+     "line_before": "",
+     "file_after": "",
+     "line_after": "",
+     "old": "warn",
+     "new": "warn",
+     "request": "I turned production logging up for an incident. Give me the ConfigMap line that puts it back to our agreed level."
+    },
+    {
+     "text": "The on-call alert for the dead-letter queue, configured in Grafana and not in this repo, fires once more than 25 messages are waiting.",
+     "kind": "apart",
+     "file_before": "",
+     "line_before": "",
+     "file_after": "",
+     "line_after": "",
+     "old": "25",
+     "new": "25",
+     "request": "Write a CloudWatch alarm in Terraform that mirrors the threshold of our existing Grafana DLQ alert."
+    }
+   ]
+  }
+ ]
+}
