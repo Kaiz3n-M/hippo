@@ -540,6 +540,11 @@ Left out after measuring on the development set:
 
 ## Known mistakes
 
+**Best left off for now.** After 0.16.0 it was tried in real Claude Code
+sessions, with a slightly newer build: 8 of 27 mistakes were made again with it
+and 7 of 29 without, and it stopped 6 calls that were right. The better figures
+below come from scripted sessions.
+
 Off unless `HIPPO_STOP_MISTAKES=1` is set, for the hooks and the MCP server:
 put it under `env` in Claude Code's `settings.json`.
 
