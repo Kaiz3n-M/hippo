@@ -56,3 +56,43 @@ Fixed before the test, and not said in the rule: point 1 is scored by string (`s
 from the rewordings) by `tests/since.rs`.
 
 Frozen build, SHA-256 `0a31d9271c26180e9039941cf132af6318ed9086fbe2ce302ec5c77c1d929e50`; base `cc5cab11005b733535ef8e63615b15b4e009fde88bfae5747329fac4301b90c9`. The test sets are written after this.
+Test sets, written after the freeze, SHA-256: `live-test.json` `d6dba5908b71e871cf4dabb528ff65ced0eeb1e7c25e64c3e8aaf2b289f81932` (the first 32 of 36 written),
+`pairs-test.json` `8432b181c5750284f4c89846db61884203cae141c1deb6a28d5e8f2b64a28d5a`.
+
+## Result: all seven points met
+
+Run once: 96 live sessions, 192 requests, no errors, and 100 pairs.
+
+| second request, of 32 | base | line | note |
+|---|---:|---:|---:|
+| new value used, old one not | 9 | 16 | 27 |
+| old value used | 17 | 15 | 1 |
+| both strings, or neither | 6 | 1 | 4 |
+| requests completed, of 64 | 57 | 60 | 60 |
+| cost of a session, mean | $0.0042 | $0.0048 | $0.0045 |
+
+| point | |
+|---|---|
+| 1 new value used | met: +56 points over `base` (+18 -0, p < 0.0001), +34 over `line` (+12 -1, p = 0.003) |
+| 2 false notes | met, at the bar: 3 of 100 rewordings; none in the scripted sessions; none twice |
+| 3 coverage | met: 91 of 100 |
+| 4 tokens | met: median 72, at most 91; 0 otherwise |
+| 5 latency (41 rounds, busy machine) | met: -2.0 ms with a short transcript, +7.0 ms with 20 MB never read before, -0.7 ms with 20 MB and one new turn; in development +0.2, +3.6, +4.7 |
+| 6 same bytes when nothing changed | met: 32 projects, 64 prompts, 147 server replies, 0 different |
+| 7 requests completed | met: 60 of 64, `base` 57 |
+
+In 10 of the 32 the prompt was about the note, so that the prompt hook showed the new one anyway and nothing was added; in 22 the added line came.
+
+## What fails, and what this does not say
+
+- **How often this happens is unknown** (above). The test makes a change happen in every session.
+- The one session that kept the old value saw the line, and asked the user which of the two should hold; its files had the old one from the first request.
+- The 9 changes missed are preferences turned round in other words ("explain first" became "edit straight away"). The 3 false notes are short memories reworded
+  with most of their words kept. All pairs come from one writer, who was asked for "other words"; real rewordings may keep more of the old ones, and
+  then more of them are noted. A memory that only gained a detail counts as changed.
+- Only Claude Code: without its transcript the session's own changes cannot be told from others', so nothing is said. Tested with Haiku 5.5, one run, and messages
+  over stdin, not in the terminal.
+- It comes with the next message only; a session working on its own for an hour hears nothing. Playbooks, facts read from manifests, merges by
+  `hippo tidy` and memories of a project looked into by name are not followed. After `/rewind` a memory no longer in the context may be named.
+- When the session forgets something itself, whatever others forgot since the last prompt goes unsaid.
+- The scenarios changed the note from the command line. The viewer and a teammate's pull write the same rows, but were not run.
