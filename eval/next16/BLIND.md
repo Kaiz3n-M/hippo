@@ -35,3 +35,6 @@ least 0.05 and the range stays within 7.5 points (small) or 10 (large) on both s
 The files, hashed before they were opened: `setI.json` `dfb6a65c297aa3f74378f439b9210e606e429067c174dfb5dc93012e2802f353`, `fillI.jsonl`
 `1af102087f7630ba6f714a1d1d6881b5b9f2b5609b68e979eb0b0c433b8e84ad`. Their author reports one author's style throughout, that some wrong-store questions fit their project loosely, that some comparisons need date
 arithmetic, and that the unrelated memories are slightly shorter than the set's.
+
+**Frozen** 2026-12-24, before the set was opened: the build of f9738ff, SHA-256 of the binary `e7a6b37d3e8c5b534133074f567392d60ec91ca3346854c08f00a5185564e2ea` (it still calls itself 0.15.1); against it, the
+build of the released 0.15.1's code (df26f56), `47db32bf7b86492da39088984a22d1eec8a59e96d9e009ee55a779ccebdbf9f5`. Its rule for the user's own memories was picked on sets F, G and H ([eval/personal](../personal/README.md)).
