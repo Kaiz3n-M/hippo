@@ -168,7 +168,8 @@ On the used sets, which prove nothing, this marks 146 of 232 changed notes and n
 
 **The rule: the same eight points with the same limits, none relaxed**, and:
 
-- The code is frozen in a commit, and this text with it, before the set exists.
+- The code is frozen in a commit, and this text with it, before the set exists:
+  8dae420.
 - `test3.json`: 28 other kinds of repository (`gen.py`, set `test3`), written
   by the same model with the second try's prompt. It sees no code, no earlier
   set and nothing of this. At least 200 changed notes and 300 others must be
