@@ -687,11 +687,38 @@ fn exp(x: f32) -> f32 {
     p * f32::from_bits(((n as i32 + 127) << 23) as u32)
 }
 
+/// A function compiled twice for x86-64: with AVX2 and FMA for the processors
+/// that have them (nearly all since 2013), and for those that do not. A binary
+/// for any x86-64 may not assume FMA, and there each `mul_add` is a call into
+/// the C library for one number. Both round once, so the numbers are the same.
+macro_rules! fused {
+    ($(#[$doc:meta])* fn $name:ident($($a:ident: $t:ty),* $(,)?) $body:block) => {
+        $(#[$doc])*
+        fn $name($($a: $t),*) {
+            #[inline(always)]
+            fn plain($($a: $t),*) $body
+            #[cfg(target_arch = "x86_64")]
+            {
+                #[target_feature(enable = "avx2,fma")]
+                fn with_fma($($a: $t),*) {
+                    plain($($a),*)
+                }
+                if is_x86_feature_detected!("avx2") && is_x86_feature_detected!("fma") {
+                    // SAFETY: the processor has both.
+                    return unsafe { with_fma($($a),*) };
+                }
+            }
+            plain($($a),*)
+        }
+    };
+}
+
 /// Rows per task in the row-wise ops, which run on all cores: the same
 /// arithmetic per row as one thread, so the same numbers.
 const ROWS: usize = 16;
 
 /// Largest value (the order doesn't matter for max); eight lanes so it vectorises.
+#[inline(always)]
 fn max(v: &[f32]) -> f32 {
     let (chunks, rest) = v.as_chunks::<8>();
     let mut m = [f32::NEG_INFINITY; 8];
@@ -705,6 +732,7 @@ fn max(v: &[f32]) -> f32 {
 
 /// Softmax in place. Max is exact in any order; the sum is not, so it stays
 /// a plain left-to-right sum, apart from the exponentials (which then vectorise).
+#[inline(always)]
 fn softmax(live: &mut [f32]) {
     let m = max(live);
     for v in live.iter_mut() {
@@ -720,9 +748,36 @@ fn softmax(live: &mut [f32]) {
     }
 }
 
-/// Keys scored at once against a query in attention: four vector registers'
-/// worth of accumulators, so each loaded key value is used straight away.
+/// Keys are laid out for scoring this many at once against a query.
 const KEYS: usize = 16;
+
+/// out[j] = the sum over d of by[d] * rows[d][j], where a row of `rows` has
+/// `width` numbers. Up to 48 sums run at once, all in registers: a processor
+/// starts several multiply-adds a cycle but each takes a few to finish, so
+/// fewer would leave it waiting. Each sum adds in the order of `by`, whatever
+/// the width of its block, so the numbers do not depend on it.
+#[inline(always)]
+fn combine(by: &[f32], rows: &[f32], width: usize, out: &mut [f32]) {
+    #[inline(always)]
+    fn block<const N: usize>(by: &[f32], rows: &[f32], width: usize, at: &mut usize, out: &mut [f32]) {
+        while *at + N <= out.len() {
+            let mut acc = [0f32; N];
+            for (&x, row) in by.iter().zip(rows.chunks_exact(width)) {
+                let row = row[*at..].first_chunk::<N>().expect("a row as wide as `out`");
+                for k in 0..N {
+                    acc[k] = x.mul_add(row[k], acc[k]);
+                }
+            }
+            out[*at..*at + N].copy_from_slice(&acc);
+            *at += N;
+        }
+    }
+    let mut at = 0;
+    block::<48>(by, rows, width, &mut at, out);
+    block::<32>(by, rows, width, &mut at, out);
+    block::<16>(by, rows, width, &mut at, out);
+    block::<1>(by, rows, width, &mut at, out);
+}
 
 /// Self-attention straight from the packed [tokens, 3 * hidden] q|k|v
 /// projections (before their bias), per sequence and head over its real
@@ -763,55 +818,48 @@ impl CustomOp1 for Attention<'_> {
         }
         parts.into_par_iter().for_each(|(bi, dst)| {
             let (n, start) = (s.lens[bi], s.starts[bi]);
-            let m = rows(n);
-            // Keys transposed, [head_dim, w] with w a multiple of the block,
-            // so that a query's scores are a block of lanes at a time.
-            let w = n.div_ceil(KEYS) * KEYS;
-            let (mut q, mut kt, mut v) = (vec![0f32; m * hd], vec![0f32; hd * w], vec![0f32; n * hd]);
-            let mut p = vec![0f32; w];
-            let b = self.bias;
-            for hi in 0..nh {
-                let (qo, ko, vo) = (hi * hd, h + hi * hd, 2 * h + hi * hd);
-                for j in 0..n {
-                    let row = &src[(start + j) * 3 * h..(start + j + 1) * 3 * h];
-                    if j < m {
-                        for d in 0..hd {
-                            q[j * hd + d] = (row[qo + d] + b[qo + d]) * self.scale;
-                        }
-                    }
-                    for d in 0..hd {
-                        kt[d * w + j] = row[ko + d] + b[ko + d];
-                        v[j * hd + d] = row[vo + d] + b[vo + d];
-                    }
-                }
-                for i in 0..m {
-                    let qi = &q[i * hd..(i + 1) * hd];
-                    for (c, block) in p.as_chunks_mut::<KEYS>().0.iter_mut().enumerate() {
-                        let mut acc = [0f32; KEYS];
-                        for (d, &qd) in qi.iter().enumerate() {
-                            let kd = &kt[d * w + c * KEYS..d * w + (c + 1) * KEYS];
-                            for t in 0..KEYS {
-                                acc[t] = qd.mul_add(kd[t], acc[t]);
-                            }
-                        }
-                        *block = acc;
-                    }
-                    let live = &mut p[..n];
-                    if let Some(r) = self.relative {
-                        let r = &r[hi * (2 * READS - 1) + READS - 1 - i..][..n];
-                        live.iter_mut().zip(r).for_each(|(p, r)| *p += r);
-                    }
-                    softmax(live);
-                    let o = &mut dst[i * h + qo..i * h + qo + hd];
-                    for (&pj, vj) in live.iter().zip(v.chunks_exact(hd)) {
-                        for (od, vd) in o.iter_mut().zip(vj) {
-                            *od = pj.mul_add(*vd, *od);
-                        }
-                    }
-                }
-            }
+            attend(&src[start * 3 * h..(start + n) * 3 * h], self, dst);
         });
         Ok((CpuStorage::F32(out), Shape::from((total, h))))
+    }
+}
+
+fused! {
+    /// `Attention` of one sequence, from its rows of projections: as many rows
+    /// as `dst` has room for.
+    fn attend(src: &[f32], a: &Attention, dst: &mut [f32]) {
+        let (nh, hd, b) = (a.s.heads, a.s.head_dim, a.bias);
+        let h = nh * hd;
+        let (n, m) = (src.len() / (3 * h), dst.len() / h);
+        // Keys transposed, [head_dim, w] with w a multiple of the block, so
+        // that a query's scores are a block of lanes at a time.
+        let w = n.div_ceil(KEYS) * KEYS;
+        let (mut q, mut kt, mut v) = (vec![0f32; m * hd], vec![0f32; hd * w], vec![0f32; n * hd]);
+        let mut p = vec![0f32; w];
+        for hi in 0..nh {
+            let (qo, ko, vo) = (hi * hd, h + hi * hd, 2 * h + hi * hd);
+            for (j, row) in src.chunks_exact(3 * h).enumerate() {
+                if j < m {
+                    for d in 0..hd {
+                        q[j * hd + d] = (row[qo + d] + b[qo + d]) * a.scale;
+                    }
+                }
+                for d in 0..hd {
+                    kt[d * w + j] = row[ko + d] + b[ko + d];
+                    v[j * hd + d] = row[vo + d] + b[vo + d];
+                }
+            }
+            for i in 0..m {
+                combine(&q[i * hd..(i + 1) * hd], &kt, w, &mut p);
+                let live = &mut p[..n];
+                if let Some(r) = a.relative {
+                    let r = &r[hi * (2 * READS - 1) + READS - 1 - i..][..n];
+                    live.iter_mut().zip(r).for_each(|(p, r)| *p += r);
+                }
+                softmax(live);
+                combine(live, &v, hd, &mut dst[i * h + qo..i * h + qo + hd]);
+            }
+        }
     }
 }
 
@@ -826,14 +874,20 @@ impl InplaceOp1 for BiasGelu<'_> {
     fn cpu_fwd(&self, s: &mut CpuStorage, l: &Layout) -> candle_core::Result<()> {
         let n = self.0.len();
         slice_mut(s, l)?.par_chunks_mut(n * ROWS).for_each(|rows| {
-            for row in rows.chunks_exact_mut(n) {
-                for (y, b) in row.iter_mut().zip(self.0) {
-                    let v = *y + b;
-                    *y = (erf(v * std::f32::consts::FRAC_1_SQRT_2) + 1.0) * 0.5 * v;
-                }
-            }
+            bias_gelu(rows, self.0);
         });
         Ok(())
+    }
+}
+
+fused! {
+    fn bias_gelu(rows: &mut [f32], bias: &[f32]) {
+        for row in rows.chunks_exact_mut(bias.len()) {
+            for (y, b) in row.iter_mut().zip(bias) {
+                let v = *y + b;
+                *y = (erf(v * std::f32::consts::FRAC_1_SQRT_2) + 1.0) * 0.5 * v;
+            }
+        }
     }
 }
 
@@ -863,37 +917,37 @@ impl InplaceOp2 for AddNorm<'_> {
         let residual = slice(s2, l2)?;
         let rows = slice_mut(s1, l1)?;
         rows.par_chunks_mut(h * ROWS).zip(residual.par_chunks(h * ROWS)).for_each(|(rows, res)| {
-            for (row, res) in rows.chunks_exact_mut(h).zip(res.chunks_exact(h)) {
-                self.row(row, res);
-            }
+            add_norm(rows, res, self);
         });
         Ok(())
     }
 }
 
-impl AddNorm<'_> {
-    fn row(&self, row: &mut [f32], res: &[f32]) {
-        let h = self.bias.len();
-        // Eight partial sums, so that the reductions vectorise.
-        let mut acc = [0f32; 8];
-        let (bias, res) = (self.bias.as_chunks::<8>().0, res.as_chunks::<8>().0);
-        for ((y, b), r) in row.as_chunks_mut::<8>().0.iter_mut().zip(bias).zip(res) {
-            for k in 0..8 {
-                y[k] += b[k] + r[k];
-                acc[k] += y[k];
+fused! {
+    fn add_norm(rows: &mut [f32], res: &[f32], a: &AddNorm) {
+        let h = a.bias.len();
+        for (row, res) in rows.chunks_exact_mut(h).zip(res.chunks_exact(h)) {
+            // Eight partial sums, so that the reductions vectorise.
+            let mut acc = [0f32; 8];
+            let (bias, res) = (a.bias.as_chunks::<8>().0, res.as_chunks::<8>().0);
+            for ((y, b), r) in row.as_chunks_mut::<8>().0.iter_mut().zip(bias).zip(res) {
+                for k in 0..8 {
+                    y[k] += b[k] + r[k];
+                    acc[k] += y[k];
+                }
             }
-        }
-        let mean = acc.iter().sum::<f32>() / h as f32;
-        let mut acc = [0f32; 8];
-        for y in row.as_chunks_mut::<8>().0 {
-            for k in 0..8 {
-                y[k] -= mean;
-                acc[k] = y[k].mul_add(y[k], acc[k]);
+            let mean = acc.iter().sum::<f32>() / h as f32;
+            let mut acc = [0f32; 8];
+            for y in row.as_chunks_mut::<8>().0 {
+                for k in 0..8 {
+                    y[k] -= mean;
+                    acc[k] = y[k].mul_add(y[k], acc[k]);
+                }
             }
-        }
-        let inv = 1.0 / (acc.iter().sum::<f32>() / h as f32 + self.eps).sqrt();
-        for ((y, g), b) in row.iter_mut().zip(&self.norm.gamma).zip(&self.norm.beta) {
-            *y = *y * inv * g + b;
+            let inv = 1.0 / (acc.iter().sum::<f32>() / h as f32 + a.eps).sqrt();
+            for ((y, g), b) in row.iter_mut().zip(&a.norm.gamma).zip(&a.norm.beta) {
+                *y = *y * inv * g + b;
+            }
         }
     }
 }
@@ -943,6 +997,31 @@ mod tests {
             assert!(table.rows(&[vocab as u32], &Device::Cpu).is_err());
         }
         std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn blocks_of_sums_add_in_order() {
+        let mut s = 7u32;
+        let mut next = || {
+            s = s.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            s as f32 / u32::MAX as f32 - 0.5
+        };
+        fused! {
+            fn both_ways(by: &[f32], rows: &[f32], width: usize, out: &mut [f32]) {
+                combine(by, rows, width, out)
+            }
+        }
+        for (n, width) in [(32, 16), (32, 48), (7, 112), (64, 131), (1, 1), (0, 5)] {
+            let by: Vec<f32> = (0..n).map(|_| next()).collect();
+            let rows: Vec<f32> = (0..n * width).map(|_| next()).collect();
+            let want: Vec<f32> =
+                (0..width).map(|j| (0..n).fold(0f32, |a, d| by[d].mul_add(rows[d * width + j], a))).collect();
+            let mut got = vec![9f32; width];
+            combine(&by, &rows, width, &mut got);
+            assert_eq!(got, want, "{n} x {width}");
+            both_ways(&by, &rows, width, &mut got);
+            assert_eq!(got, want, "{n} x {width}, fused");
+        }
     }
 
     #[test]
