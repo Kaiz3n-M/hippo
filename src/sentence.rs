@@ -95,6 +95,16 @@ pub fn mean(own: f32, further: f32) -> f32 {
     (own + (FURTHER[0] + FURTHER[1]) * further) / 3.0
 }
 
+/// The mean of vectors, not brought to length 1.
+pub fn middle(vecs: &[Vec<f32>]) -> Vec<f32> {
+    let mut out = vecs.first().cloned().unwrap_or_default();
+    for v in vecs.iter().skip(1) {
+        out.iter_mut().zip(v).for_each(|(a, b)| *a += b);
+    }
+    out.iter_mut().for_each(|x| *x /= vecs.len() as f32);
+    out
+}
+
 /// What makes sentence vectors (`Sentences`; tests have their own).
 pub trait Encode: Send + Sync {
     /// What marks a stored vector as this model's, of the text it reads now.
@@ -104,6 +114,10 @@ pub trait Encode: Send + Sync {
     /// The vector of a question, where a model reads those differently.
     fn ask(&self, question: &str) -> Result<Vec<f32>> {
         Ok(self.encode(&[question])?.pop().unwrap_or_default())
+    }
+    /// `ask` for several questions, the same vectors.
+    fn ask_all(&self, questions: &[&str]) -> Result<Vec<Vec<f32>>> {
+        questions.iter().map(|q| self.ask(q)).collect()
     }
 }
 
@@ -314,6 +328,12 @@ impl Encode for Sentences {
 
     fn ask(&self, question: &str) -> Result<Vec<f32>> {
         Ok(self.joint(&[question], true)?.pop().unwrap_or_default())
+    }
+
+    /// In one pass. Most of a short text's cost is widening the weights
+    /// (`rerank::Bytes`), which a pass does once however many texts it reads.
+    fn ask_all(&self, questions: &[&str]) -> Result<Vec<Vec<f32>>> {
+        self.joint(questions, true)
     }
 }
 
@@ -531,7 +551,8 @@ impl Vectors {
         self.at.len()
     }
 
-    /// Cosine of memory `id` and `q`, a vector of length 1.
+    /// Cosine of memory `id` and `q`, a vector of length 1 (of a `middle`, the
+    /// mean of the cosines).
     pub fn cosine(&self, id: i64, q: &[f32]) -> Option<f32> {
         let i = self.at.get(&id)?.1;
         let v = &self.data[i * self.dim..(i + 1) * self.dim];

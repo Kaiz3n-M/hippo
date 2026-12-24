@@ -625,6 +625,32 @@ type WordVecs = HashMap<String, Vec<f32>>;
 /// No word vector for this vocabulary entry.
 const NO_VEC: u32 = u32::MAX;
 
+/// The encoders that read a question (see `Engine::readers`).
+struct Readers {
+    own: Arc<dyn Encode>,
+    further: Option<Arc<dyn Encode>>,
+}
+
+/// The mean vectors of a question and its other wordings: a memory's product
+/// with it is the mean of its products with each.
+struct Asked {
+    own: Vec<f32>,
+    further: Option<Vec<f32>>,
+}
+
+impl Readers {
+    fn read(&self, asks: &[&str]) -> Result<Asked> {
+        let read = |m: &Arc<dyn Encode>| m.ask_all(asks).map(|v| sentence::middle(&v));
+        let (own, further) = rayon::join(|| read(&self.own), || self.further.as_ref().map(read));
+        Ok(Asked { own: own?, further: further.and_then(|q| q.map_err(further_failed).ok()) })
+    }
+}
+
+/// Where the further encoders fail, the order is left to the first.
+fn further_failed(e: anyhow::Error) {
+    eprintln!("hippo: further sentence encoders: {e:#}");
+}
+
 /// One namespace's search index. Per-document data lives in flat arrays
 /// (document `i` owns `tf[tf_at[i]..tf_at[i + 1]]`, and likewise for words and
 /// the embedding rows), so a large namespace is a few big allocations rather
@@ -2060,12 +2086,32 @@ impl Engine {
         k: usize,
         spread: Spread,
     ) -> Result<(Vec<Hit>, Vec<Hit>)> {
-        let (cands, hints) = self.search(nss, query)?;
-        let hits = self.matches(nss, query, cands.clone(), &hints, k, spread)?;
         if !self.params.close {
-            return Ok((hits, vec![]));
+            let (cands, hints) = self.search(nss, query)?;
+            return Ok((self.matches(nss, query, cands, &hints, k, spread)?, vec![]));
         }
-        let (mut order, by_meaning) = match self.by_meaning(nss, query) {
+        // The encoders read the question while the reranker reads the
+        // candidates: neither waits for the other.
+        let readers = self.readers(nss);
+        let also = self.also.clone();
+        let (found, read) = std::thread::scope(|s| {
+            let reading = readers.as_ref().ok().and_then(Option::as_ref).map(|r| {
+                // The question and its other wordings weigh the same: a memory's
+                // score is the mean over them all (see eval/also).
+                let asks: Vec<&str> = std::iter::once(query).chain(also.iter().map(String::as_str)).collect();
+                s.spawn(move || r.read(&asks))
+            });
+            let found = self.search(nss, query);
+            (found, reading.map(|r| r.join().unwrap_or_else(|p| std::panic::resume_unwind(p))))
+        });
+        let (cands, hints) = found?;
+        let hits = self.matches(nss, query, cands.clone(), &hints, k, spread)?;
+        let order = match (readers, read) {
+            (Err(e), _) | (_, Some(Err(e))) => Err(e),
+            (Ok(_), Some(Ok(asked))) => self.by_meaning(nss, &asked).map(Some),
+            (Ok(_), None) => Ok(None),
+        };
+        let (mut order, by_meaning) = match order {
             Ok(Some(o)) => (o, true),
             Ok(None) => (self.by_rank_of_all(nss, query, cands, &hints)?, false),
             Err(e) => {
@@ -2154,49 +2200,43 @@ impl Engine {
         self.indexes.get(GLOBAL).is_some_and(|i| i.get(id).is_some())
     }
 
-    /// Every live memory of `nss` by how close the encoder finds it to
-    /// `query`, best first, or all of the encoders once the further ones'
-    /// vectors are there. None without an encoder, or while more than a few
-    /// memories still lack a vector.
-    fn by_meaning(&mut self, nss: &[&str], query: &str) -> Result<Option<Vec<(f32, i64)>>> {
+    /// The encoders that can order the memories of `nss`: the further ones too
+    /// once their vectors are there. None without an encoder, or while more
+    /// than a few memories still lack a vector.
+    fn readers(&mut self, nss: &[&str]) -> Result<Option<Readers>> {
         let Some(own) = self.encoder.clone() else { return Ok(None) };
         if !self.all_ready(nss, Place::Own, own.as_ref())? {
             return Ok(None);
         }
-        // Where these fail, the order is left to the first.
-        let failed = |e: anyhow::Error| eprintln!("hippo: further sentence encoders: {e:#}");
         let mut further = self.further.clone();
         if let Some(m) = &further {
             let ready = self.all_ready(nss, Place::Further, m.as_ref());
-            further = further.filter(|_| ready.map_err(failed).unwrap_or(false));
+            further = further.filter(|_| ready.map_err(further_failed).unwrap_or(false));
         }
+        Ok(Some(Readers { own, further }))
+    }
+
+    /// Every live memory of `nss` by how close the encoders find it to what
+    /// was asked, best first.
+    fn by_meaning(&self, nss: &[&str], asked: &Asked) -> Result<Vec<(f32, i64)>> {
         let hidden = self.hidden()?;
-        // The question and its other wordings weigh the same: a memory's score
-        // is the mean over them all (see eval/also).
-        let asks: Vec<&str> = std::iter::once(query).chain(self.also.iter().map(String::as_str)).collect();
-        let every = |m: &dyn Encode| asks.iter().map(|a| m.ask(a)).collect::<Result<Vec<_>>>();
-        let (qs, more) = rayon::join(|| every(own.as_ref()), || further.map(|m| every(m.as_ref())));
-        let (qs, more) = (qs?, more.and_then(|q| q.map_err(failed).ok()));
         let mut out: Vec<(f32, i64)> = Vec::new();
         for ns in nss {
             let vectors = |place| self.vectors.get(&(place, ns.to_string()));
             let (Some(idx), Some(v)) = (self.indexes.get(*ns), vectors(Place::Own)) else { continue };
             let live = idx.docs.iter().filter(|d| d.alive && !hidden.contains(&d.mem.id));
-            let more = more.as_ref().zip(vectors(Place::Further));
+            let more = asked.further.as_ref().zip(vectors(Place::Further));
             out.extend(live.filter_map(|d| {
-                let mut sum = 0.0;
-                for (i, q) in qs.iter().enumerate() {
-                    let own = v.cosine(d.mem.id, q)?;
-                    sum += match more {
-                        Some((more, v)) => sentence::mean(own, v.cosine(d.mem.id, &more[i])?),
-                        None => own,
-                    };
-                }
-                Some((sum / qs.len() as f32, d.mem.id))
+                let own = v.cosine(d.mem.id, &asked.own)?;
+                let score = match more {
+                    Some((more, v)) => sentence::mean(own, v.cosine(d.mem.id, more)?),
+                    None => own,
+                };
+                Some((score, d.mem.id))
             }));
         }
         out.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.cmp(&a.1)));
-        Ok(Some(out))
+        Ok(out)
     }
 
     fn all_ready(&mut self, nss: &[&str], place: Place, model: &dyn Encode) -> Result<bool> {
