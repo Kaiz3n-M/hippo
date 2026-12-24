@@ -66,12 +66,18 @@ pub struct RememberArgs {
 pub struct RecallArgs {
     /// A question or topic in natural language.
     pub query: String,
+    /// Always give two to four other wordings the stored note may use: plain
+    /// synonyms, the proper term, a likely answer's words. For "when do I get
+    /// my teeth looked at?": ["dentist appointment", "dental check-up"].
+    pub also: Option<Vec<String>>,
     /// Maximum memories to return. Default: the best match and up to 9 others
-    /// about the question. Give k (e.g. 20) for more: the k best, related
-    /// or not.
+    /// about the question. Give k only for more (e.g. 20): the k best,
+    /// related or not.
     pub k: Option<usize>,
     /// Approximate token cap on the reply (default 1,500, or 400 per memory when k is given).
     pub budget: Option<usize>,
+    /// Only to search another project's memories instead, by its name. Leave it
+    /// out for this project and the user.
     pub namespace: Option<String>,
 }
 
@@ -299,6 +305,10 @@ pub fn reply(
     budget: Option<usize>,
 ) -> anyhow::Result<String> {
     let n = k.unwrap_or(MANY_K).clamp(1, 50);
+    // Agents often ask for the ten they would get anyway, or fewer: the same
+    // reply then, of at most so many. Only more than that is a wider search.
+    let most_shown = k.map_or(usize::MAX, |_| n);
+    let k = k.filter(|_| n > MANY_K);
     let (hits, close) = e.recall_asked(nss, query, POOL * n, k.is_some())?;
     let room = budget.unwrap_or(if k.is_some() { 400 * n } else { MANY_BUDGET });
     let notes_of = |e: &Engine, a: &[Hit], b: &[Hit]| {
@@ -321,8 +331,10 @@ pub fn reply(
             CLOSE_WITH.saturating_sub(used).max(CLOSE_BESIDE).min(left)
         }
     };
-    let close: Vec<Hit> =
-        close.into_iter().take(if none { k.unwrap_or(usize::MAX) } else { usize::MAX }).collect();
+    let close: Vec<Hit> = close
+        .into_iter()
+        .take(if none { most_shown } else { most_shown.saturating_sub(hits.len()) })
+        .collect();
     let notes = notes_of(e, &hits, &close);
     let close = close_fit(close, &notes, most, none);
     // Again for those shown, so that no mark names a memory that is not.
@@ -592,11 +604,23 @@ impl Hippo {
     }
 
     /// Where recall looks: an explicit namespace, or this project plus global.
-    fn search_scope(&self, n: Option<String>) -> Vec<String> {
-        match n.filter(|s| !s.trim().is_empty()) {
-            Some(n) => vec![n],
-            None if self.namespace == GLOBAL => vec![GLOBAL.to_string()],
-            None => vec![self.namespace.clone(), GLOBAL.to_string()],
+    /// What `recall` searches. Agents often name the project they are in, or
+    /// guess a name: that one is searched as usual, the user's own memories
+    /// too, and a name that holds nothing is not taken for an empty memory.
+    /// The second value is such a name.
+    fn search_scope(&self, e: &Engine, n: Option<String>) -> anyhow::Result<(Vec<String>, Option<String>)> {
+        let named = n.map(|s| s.trim().to_string()).filter(|s| !s.is_empty() && *s != self.namespace);
+        let Some(n) = named else { return Ok((self.usual_scope(), None)) };
+        Ok(match n == GLOBAL || e.holds(&n)? {
+            true => (vec![n], None),
+            false => (self.usual_scope(), Some(n)),
+        })
+    }
+
+    fn usual_scope(&self) -> Vec<String> {
+        match self.namespace == GLOBAL {
+            true => vec![GLOBAL.to_string()],
+            false => vec![self.namespace.clone(), GLOBAL.to_string()],
         }
     }
 
@@ -726,13 +750,20 @@ impl Hippo {
         answer, check that the memory is about the very thing asked. If none is, say it isn't stored rather \
         than guess; you may add what is close, as what it is.")]
     async fn recall(&self, Parameters(a): Parameters<RecallArgs>) -> Result<CallToolResult, McpError> {
-        let scope = self.search_scope(a.namespace);
-        let nss: Vec<&str> = scope.iter().map(String::as_str).collect();
         let mut e = self.engine.lock().map_err(err)?;
+        let (scope, nothing_in) = self.search_scope(&e, a.namespace).map_err(err)?;
+        let nss: Vec<&str> = scope.iter().map(String::as_str).collect();
+        let ok = |s: String| match &nothing_in {
+            Some(n) => ok(format!(
+                "(nothing is stored under {n:?}; searched this project and the user's memories)\n{s}"
+            )),
+            None => ok(s),
+        };
         let ns = self.namespace.clone();
         if nss.contains(&ns.as_str()) {
             self.team_sync(&mut e, &ns);
         }
+        e.also = a.also.unwrap_or_default().into_iter().take(4).collect();
         e.session = Some(self.session_id(&e, false));
         if let Some(p) = playbook_by_id(&e, &nss, &a.query).map_err(err)? {
             return ok(p);
@@ -814,6 +845,41 @@ mod tests {
 
     /// The words as they were read by a model (see eval/whose): with them it
     /// takes another project's fact for this one's less often.
+    #[tokio::test]
+    async fn a_named_project_is_this_one_another_or_a_guess() {
+        let mut e = Engine::in_memory(None).unwrap();
+        e.remember("shop", "The shop deploys on Tuesdays", None, &[], None).unwrap();
+        e.remember("other", "The other one deploys on Fridays", None, &[], None).unwrap();
+        e.remember(GLOBAL, "User deploys with a hangover", None, &[], None).unwrap();
+        let h = Hippo::new(e, "shop".into());
+        let ask = async |n: Option<&str>| {
+            let args = RecallArgs {
+                query: "when do I deploy".into(),
+                also: None,
+                k: None,
+                budget: None,
+                namespace: n.map(Into::into),
+            };
+            let r = h.recall(Parameters(args)).await.unwrap();
+            serde_json::to_string(&r).unwrap()
+        };
+        let usual = ask(None).await;
+        assert!(
+            usual.contains("Tuesdays") && usual.contains("hangover") && !usual.contains("Fridays"),
+            "{usual}"
+        );
+        for n in ["shop", " shop ", ""] {
+            assert_eq!(ask(Some(n)).await, usual, "{n:?}");
+        }
+        let other = ask(Some("other")).await;
+        assert!(
+            other.contains("Fridays") && !other.contains("Tuesdays") && !other.contains("hangover"),
+            "{other}"
+        );
+        let guess = ask(Some("shop-frontend")).await;
+        assert!(guess.contains("nothing is stored under") && guess.contains("Tuesdays"), "{guess}");
+    }
+
     #[test]
     fn recall_tells_the_reader_to_check_what_a_memory_is_about() {
         let router = Hippo::tool_router();

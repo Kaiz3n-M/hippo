@@ -311,7 +311,8 @@ const ENCODE_NOW: usize = 8;
 /// somebody as "he" or "she". "We" and "our" are the project's, and "the user
 /// table" is its database.
 fn about_user(query: &str) -> bool {
-    let q = query.to_lowercase();
+    // "I/O" and "i18n" are nobody.
+    let q = query.to_lowercase().replace("i/o", "io");
     let w: Vec<&str> = q.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
     w.iter().enumerate().any(|(i, x)| match *x {
         "i" | "me" | "my" | "mine" | "myself" | "he" | "she" | "him" | "her" | "his" | "hers" => true,
@@ -1137,6 +1138,8 @@ pub struct Engine {
     /// Orders what `recall_asked` adds as close, once every memory in scope
     /// has its vector (see `sentence`). Only the MCP server has one.
     encoder: Option<Arc<dyn Encode>>,
+    /// Other wordings of the question in hand, from whoever asks it.
+    pub also: Vec<String>,
     /// The further encoders, which have a say in that order once every memory
     /// in scope has their vector too.
     further: Option<Arc<dyn Encode>>,
@@ -1375,6 +1378,7 @@ impl Engine {
             embedder,
             reranker: None,
             encoder: None,
+            also: Vec::new(),
             further: None,
             encode: None,
             vectors: HashMap::new(),
@@ -2025,8 +2029,12 @@ impl Engine {
             further = further.filter(|_| ready.map_err(failed).unwrap_or(false));
         }
         let hidden = self.hidden()?;
-        let (q, more) = rayon::join(|| own.ask(query), || further.map(|m| m.ask(query)));
-        let (q, more) = (q?, more.and_then(|q| q.map_err(failed).ok()));
+        // The question and its other wordings weigh the same: a memory's score
+        // is the mean over them all (see eval/also).
+        let asks: Vec<&str> = std::iter::once(query).chain(self.also.iter().map(String::as_str)).collect();
+        let every = |m: &dyn Encode| asks.iter().map(|a| m.ask(a)).collect::<Result<Vec<_>>>();
+        let (qs, more) = rayon::join(|| every(own.as_ref()), || further.map(|m| every(m.as_ref())));
+        let (qs, more) = (qs?, more.and_then(|q| q.map_err(failed).ok()));
         let mut out: Vec<(f32, i64)> = Vec::new();
         for ns in nss {
             let vectors = |place| self.vectors.get(&(place, ns.to_string()));
@@ -2034,12 +2042,15 @@ impl Engine {
             let live = idx.docs.iter().filter(|d| d.alive && !hidden.contains(&d.mem.id));
             let more = more.as_ref().zip(vectors(Place::Further));
             out.extend(live.filter_map(|d| {
-                let own = v.cosine(d.mem.id, &q)?;
-                let score = match more {
-                    Some((q, v)) => sentence::mean(own, v.cosine(d.mem.id, q)?),
-                    None => own,
-                };
-                Some((score, d.mem.id))
+                let mut sum = 0.0;
+                for (i, q) in qs.iter().enumerate() {
+                    let own = v.cosine(d.mem.id, q)?;
+                    sum += match more {
+                        Some((more, v)) => sentence::mean(own, v.cosine(d.mem.id, &more[i])?),
+                        None => own,
+                    };
+                }
+                Some((sum / qs.len() as f32, d.mem.id))
             }));
         }
         out.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.cmp(&a.1)));
@@ -3526,6 +3537,12 @@ impl Engine {
         Ok(ids)
     }
 
+    /// Whether `ns` holds any live memory.
+    pub fn holds(&self, ns: &str) -> Result<bool> {
+        let q = "SELECT EXISTS (SELECT 1 FROM memories WHERE namespace = ?1 AND superseded_by IS NULL)";
+        Ok(self.conn.query_row(q, [ns], |r| r.get(0))?)
+    }
+
     /// (namespace, live, superseded) for every namespace.
     pub fn stats(&self) -> Result<Vec<(String, i64, i64)>> {
         let mut s = self.conn.prepare(
@@ -4444,6 +4461,16 @@ mod tests {
                     v.into_iter().map(|x| x / n).collect()
                 })
                 .collect()
+        }
+    }
+
+    #[test]
+    fn input_and_output_are_not_the_user() {
+        for q in ["why is disk I/O slow?", "async i/o runtime", "i18n files"] {
+            assert!(!about_user(q), "{q}");
+        }
+        for q in ["which editor do I use?", "my editor", "when should I avoid I/O?"] {
+            assert!(about_user(q), "{q}");
         }
     }
 
