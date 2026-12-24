@@ -38,6 +38,10 @@ impl Place {
             .env("HIPPO_NAMESPACE", project)
             .env("HIPPO_NO_MODEL", "1")
             .stderr(Stdio::null());
+        // Sharing goes by the repository, not by a name that was given.
+        if self.0.join("shop/.git").exists() {
+            c.env_remove("HIPPO_NAMESPACE");
+        }
         c
     }
 
@@ -264,4 +268,77 @@ fn without_a_transcript_of_claude_code_nothing_is_told() {
     p.start("startup");
     p.replace(id, "The staging database listens on port 6543");
     assert_eq!(p.prompt(ASIDE), "");
+}
+
+/// POST `body` to the viewer that said `url`, over a plain socket.
+fn post(url: &str, path: &str, body: &Value) -> String {
+    let (host, token) = url.trim().trim_start_matches("http://").split_once("/#").unwrap();
+    let body = body.to_string();
+    let mut s = std::net::TcpStream::connect(host).unwrap();
+    write!(
+        s,
+        "POST {path} HTTP/1.1\r\nHost: {host}\r\nx-hippo-token: {token}\r\nContent-Type: application/json\r\n\
+         Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    )
+    .unwrap();
+    let mut out = String::new();
+    std::io::Read::read_to_string(&mut s, &mut out).unwrap();
+    out
+}
+
+#[test]
+fn what_the_viewer_changed_is_told() {
+    let p = Place::new("viewer");
+    let port = p.remember("The staging database listens on port 5432");
+    let cdn = p.remember("Images are served from the Lisbon mirror");
+    p.start("startup");
+    let mut ui = p.cmd("shop").args(["ui", "--port", "0"]).stdout(Stdio::piped()).spawn().unwrap();
+    let mut line = String::new();
+    BufReader::new(ui.stdout.take().unwrap()).read_line(&mut line).unwrap();
+    let url = line.trim().trim_start_matches("hippo ui at ").to_string();
+    let edit = json!({"ns": "shop", "id": port, "text": "The staging database listens on port 6543"});
+    let said = [post(&url, "/api/edit", &edit), post(&url, "/api/forget", &json!({"ns": "shop", "id": cdn}))];
+    ui.kill().unwrap();
+    ui.wait().unwrap();
+    assert!(said.iter().all(|r| r.starts_with("HTTP/1.1 200")), "{said:?}");
+    let out = p.prompt(ASIDE);
+    assert!(out.contains(&format!("#{port} ")) && out.contains("6543"), "{out}");
+    assert!(out.contains(&format!("#{cdn} was forgotten")), "{out}");
+    assert_eq!(p.prompt(ASIDE), "", "once");
+}
+
+#[test]
+fn what_a_teammates_pull_changed_is_told() {
+    // Two checkouts of one project, each with its own store; the pull is the
+    // team file arriving in the other one.
+    let (ann, bob) = (Place::new("ann"), Place::new("bob"));
+    for p in [&ann, &bob] {
+        std::fs::create_dir_all(p.0.join("shop/.git")).unwrap();
+        std::fs::write(p.0.join("shop/.git/HEAD"), "ref: refs/heads/main\n").unwrap();
+    }
+    let file = |p: &Place| p.0.join("shop/.hippo/memories.jsonl");
+    let pull = || {
+        std::fs::create_dir_all(bob.0.join("shop/.hippo")).unwrap();
+        std::fs::copy(file(&ann), file(&bob)).unwrap();
+    };
+    ann.cli("shop", &["team", "init"]);
+    let share = |text: &str| {
+        let out = ann.cli("shop", &["remember", "--share", text]);
+        let saved = out.lines().find(|l| l.starts_with("saved #"));
+        id_in(saved.unwrap_or_else(|| panic!("{out}")))
+    };
+    let port = share("The staging database listens on port 5432");
+    let cdn = share("Images are served from the Lisbon mirror");
+    pull();
+    let brief = bob.start("startup");
+    assert!(brief.contains("5432") && brief.contains("Lisbon"), "{brief}");
+    assert_eq!(bob.prompt(ASIDE), "");
+    ann.replace(port, "The staging database listens on port 6543");
+    ann.cli("shop", &["forget", &cdn.to_string()]);
+    pull();
+    let out = bob.prompt(ASIDE);
+    assert!(out.contains("5432\" is now #") && out.contains("6543"), "{out}");
+    assert!(out.contains("was forgotten"), "{out}");
+    assert_eq!(bob.prompt(ASIDE), "", "once");
 }

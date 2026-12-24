@@ -95,4 +95,5 @@ In 10 of the 32 the prompt was about the note, so that the prompt hook showed th
 - It comes with the next message only; a session working on its own for an hour hears nothing. Playbooks, facts read from manifests, merges by
   `hippo tidy` and memories of a project looked into by name are not followed. After `/rewind` a memory no longer in the context may be named.
 - When the session forgets something itself, whatever others forgot since the last prompt goes unsaid.
-- The scenarios changed the note from the command line. The viewer and a teammate's pull write the same rows, but were not run.
+- The live scenarios changed the note from the command line only. The viewer's edit and forget, and a teammate's pull, were added to `tests/since.rs` afterwards: through the real viewer and two
+  checkouts, each is told once. No agent was run on those.

@@ -6,6 +6,12 @@
   "continue", and hippo quotes what you asked for last time in that work tree
   and branch, and how far the agent got. English, French, Italian and Spanish.
   In a blind test 25 of 32 such sessions went on rightly, against 5 without.
+- **Changed under your feet** (Claude Code): when a memory that a running session
+  was shown is replaced or forgotten elsewhere (another session, the viewer, the
+  command line, a teammate's pull), the next message says so once, old and new,
+  in about 70 tokens. In 32 [test sessions](eval/changed/README.md) with a memory
+  replaced half way, the agent then used the new value in 27, against 9 without.
+  How often this happens in real work is not known.
 - **Known mistakes** (still off by default): stops are counted per agent, so a
   subagent's no longer uses up its parent's; the second of two parallel calls is
   stopped too; what you asked for yourself is never refused.
