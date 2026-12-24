@@ -1,0 +1,1779 @@
+{
+ "project": "panbarley",
+ "notes": [
+  {
+   "n": 1,
+   "about": "project",
+   "text": "The panbarley pan-genome build runs on the institute's Slurm cluster 'mendel', in the 'highmem' partition on node mendel-hm02 (1.5 TB RAM).",
+   "later": "The panbarley pan-genome build has moved to the new node mendel-hm05 (3 TB RAM) in the 'highmem' partition, because hm02 kept running out of memory during graph induction.",
+   "changes": 28
+  },
+  {
+   "n": 2,
+   "about": "project",
+   "text": "Graph construction uses Minigraph-Cactus v2.9, pinned in an Apptainer image at /srv/panbarley/containers/cactus_2.9.sif.",
+   "later": "Graph construction now uses PGGB 0.7 from /srv/panbarley/containers/pggb_0.7.sif, since Minigraph-Cactus was dropping too much of the pericentromeric sequence.",
+   "changes": 28
+  },
+  {
+   "n": 3,
+   "about": "project",
+   "text": "The first public release of the barley graph, 24 accessions, is due to the consortium on 15 February 2027.",
+   "later": "The consortium release is now due 31 March 2027 and covers 27 accessions, after Dr. Anneke Vos asked to include three Ethiopian landraces.",
+   "changes": 28
+  },
+  {
+   "n": 4,
+   "about": "project",
+   "text": "Katarzyna Wilk owns the repeat annotation step and runs EDTA on each new assembly before it enters the graph.",
+   "later": "Repeat annotation has passed from Katarzyna Wilk to postdoc Ravi Menon, who now runs EDTA on each new assembly while Katarzyna works on the pan-transcriptome.",
+   "changes": 28
+  },
+  {
+   "n": 5,
+   "about": "project",
+   "text": "MorexV3 is the reference backbone for all coordinates, so every variant call is reported against it for comparability with older GWAS results."
+  },
+  {
+   "n": 6,
+   "about": "project",
+   "text": "Chromosomes are named 1H through 7H, with unplaced contigs collected under 'chrUn'; scripts fail if a FASTA uses 'chr1'."
+  },
+  {
+   "n": 7,
+   "about": "project",
+   "text": "Sample IDs follow PB_<accession>_<haplotype>, for example PB_HOR8148_1, as agreed at the October sync."
+  },
+  {
+   "n": 8,
+   "about": "project",
+   "text": "The workflow is written in Snakemake 8 with the Slurm executor plugin; the main repo is 'panbarley-flow' on the institute GitLab."
+  },
+  {
+   "n": 9,
+   "about": "project",
+   "text": "Merge requests to panbarley-flow need one review, usually from Tomás Ibarra, and must pass the toy-genome CI test on chromosome 5H."
+  },
+  {
+   "n": 10,
+   "about": "project",
+   "text": "Raw PacBio HiFi reads live read-only under /data/raw/hifi; nothing there may be renamed because the LIMS indexes the paths."
+  },
+  {
+   "n": 11,
+   "about": "project",
+   "text": "Scratch space on /scratch/panbarley is purged after 30 days, so final GFA files must be copied to /srv/panbarley/releases."
+  },
+  {
+   "n": 12,
+   "about": "project",
+   "text": "Assemblies are made with hifiasm using Hi-C phasing, then scaffolded with YaHS."
+  },
+  {
+   "n": 13,
+   "about": "project",
+   "text": "An assembly is accepted only if BUSCO completeness against poales_odb10 is at least 97%."
+  },
+  {
+   "n": 14,
+   "about": "project",
+   "text": "Accession FT11 showed a suspicious 40 Mb inversion on 3H; Hi-C contact maps in Juicebox are being checked before calling it real."
+  },
+  {
+   "n": 15,
+   "about": "project",
+   "text": "Short-read genotyping against the graph uses vg giraffe, chosen over linear BWA-MEM2 alignment to reduce reference bias.",
+   "from": 2
+  },
+  {
+   "n": 16,
+   "about": "project",
+   "text": "The odgi viz step crashes on 7H unless the graph is sorted with odgi sort first."
+  },
+  {
+   "n": 17,
+   "about": "project",
+   "text": "Dr. Anneke Vos is the principal investigator and signs off on anything sent outside the institute."
+  },
+  {
+   "n": 18,
+   "about": "project",
+   "text": "The weekly pan-genome sync is Tuesdays at 10:00 in the Mendel seminar room, with notes kept in the group's HedgeDoc.",
+   "from": 3
+  },
+  {
+   "n": 19,
+   "about": "project",
+   "text": "Sequencing is done by the core facility, where Bettina Kraus is the contact for HiFi run scheduling."
+  },
+  {
+   "n": 20,
+   "about": "project",
+   "text": "Gene annotation combines BRAKER3 predictions with Iso-Seq evidence from leaf, root and spike tissue."
+  },
+  {
+   "n": 21,
+   "about": "project",
+   "text": "Presence/absence variation is called only for genes with at least 80% coverage and 90% identity, a cutoff chosen to match the earlier 20-genome study."
+  },
+  {
+   "n": 22,
+   "about": "project",
+   "text": "The breeders' main request is a lookup of haplotypes around the Mla powdery mildew resistance locus on 1H."
+  },
+  {
+   "n": 23,
+   "about": "project",
+   "text": "A JBrowse 2 instance for consortium partners runs on the VM 'hordeum-web' behind the institute login."
+  },
+  {
+   "n": 24,
+   "about": "project",
+   "text": "Release files will be deposited at ENA under a study accession that Katarzyna registered, with a six-month embargo."
+  },
+  {
+   "n": 25,
+   "about": "project",
+   "text": "Conda is banned in production rules after a silent samtools version drift; every rule must point to a container."
+  },
+  {
+   "n": 26,
+   "about": "project",
+   "text": "The cluster admin, Jörg Pfeiffer, does maintenance on the first Wednesday of each month, so long jobs should not be queued across it."
+  },
+  {
+   "n": 27,
+   "about": "project",
+   "text": "Highmem jobs are capped at 7 days of walltime; the whole-genome graph step needs checkpointing per chromosome to stay under it."
+  },
+  {
+   "n": 28,
+   "about": "project",
+   "text": "Project storage quota is 120 TB and was 84% full in mid-December, mostly from intermediate BAM files."
+  },
+  {
+   "n": 29,
+   "about": "project",
+   "text": "Alignments are kept as CRAM rather than BAM after QC to save space."
+  },
+  {
+   "n": 30,
+   "about": "project",
+   "text": "Partners in Dundee receive data through Globus, not SFTP, because large transfers over SFTP kept stalling.",
+   "from": 3
+  },
+  {
+   "n": 31,
+   "about": "project",
+   "text": "Figures for the manuscript are made in R with ggplot2 using the Okabe-Ito palette for colourblind readers."
+  },
+  {
+   "n": 32,
+   "about": "project",
+   "text": "The manuscript draft is in Overleaf; the target journal is Nature Genetics, with The Plant Cell as fallback."
+  },
+  {
+   "n": 33,
+   "about": "project",
+   "text": "PhD student Lwazi Dlamini is building the k-mer GWAS module and needs the graph's variant VCF by mid-January."
+  },
+  {
+   "n": 34,
+   "about": "project",
+   "text": "VCFs from vg deconstruct are normalised with vcfwave before being handed to the GWAS group, to split complex nested alleles."
+  },
+  {
+   "n": 35,
+   "about": "project",
+   "text": "Centromeric regions are masked in diversity statistics because alignments there are unreliable."
+  },
+  {
+   "n": 36,
+   "about": "project",
+   "text": "Accession passport data comes from the genebank database, where Marta Soler corrects mislabelled seed lots."
+  },
+  {
+   "n": 37,
+   "about": "project",
+   "text": "HOR 3365 was dropped from the panel after its chloroplast haplotype showed the seed lot was mixed."
+  },
+  {
+   "n": 38,
+   "about": "project",
+   "text": "Each release is tagged vYYYY.MM in GitLab and accompanied by an md5sums.txt file."
+  },
+  {
+   "n": 39,
+   "about": "project",
+   "text": "Failed Snakemake jobs post to the Mattermost channel #panbarley-alerts through a webhook."
+  },
+  {
+   "n": 40,
+   "about": "project",
+   "text": "The grant is funded by the DFG, and its interim report is due at the end of April 2027."
+  },
+  {
+   "n": 41,
+   "about": "project",
+   "text": "Benchmarking of structural variant calls uses the Golden Promise assembly, held out from the graph."
+  },
+  {
+   "n": 42,
+   "about": "project",
+   "text": "Seqkit stats output for every assembly is collected into qc/assembly_summary.tsv, which the Tuesday meeting reviews."
+  },
+  {
+   "n": 43,
+   "about": "project",
+   "text": "The team decided against a wheat comparison in the first paper to keep the scope to Hordeum."
+  },
+  {
+   "n": 44,
+   "about": "project",
+   "text": "Over the holiday break, Tomás is on call for pipeline failures until 2 January.",
+   "from": 3
+  },
+  {
+   "n": 45,
+   "about": "person",
+   "text": "Lives in a rented second-floor flat on Lindenstraße in Quedlinburg, about a 20-minute bike ride from the institute."
+  },
+  {
+   "n": 46,
+   "about": "person",
+   "text": "Partner Jonas teaches music at a secondary school and has orchestra rehearsal on Thursday evenings."
+  },
+  {
+   "n": 47,
+   "about": "person",
+   "text": "Daughter Mila is six and started at the Grundschule in August 2026."
+  },
+  {
+   "n": 48,
+   "about": "person",
+   "text": "Picks Mila up from after-school care by 16:00 on Mondays and Wednesdays."
+  },
+  {
+   "n": 49,
+   "about": "person",
+   "text": "Has a tabby cat named Pipette who needs a thyroid tablet every morning."
+  },
+  {
+   "n": 50,
+   "about": "person",
+   "text": "Allergic to hazelnuts and carries an antihistamine in the front pocket of the rucksack."
+  },
+  {
+   "n": 51,
+   "about": "person",
+   "text": "Gets migraines from skipped lunches and keeps sumatriptan in the office desk drawer."
+  },
+  {
+   "n": 52,
+   "about": "person",
+   "text": "Physiotherapy for a stiff right shoulder is on Friday mornings with Frau Lehmann."
+  },
+  {
+   "n": 53,
+   "about": "person",
+   "text": "Dentist check-up with Dr. Schubert is booked for 12 January at 08:15."
+  },
+  {
+   "n": 54,
+   "about": "person",
+   "text": "Rides a green Stevens touring bike; the rear brake pads were replaced in November."
+  },
+  {
+   "n": 55,
+   "about": "person",
+   "text": "Drinks oat-milk coffee and stops having caffeine after 14:00 to sleep better."
+  },
+  {
+   "n": 56,
+   "about": "person",
+   "text": "Mostly vegetarian but eats fish when visiting family."
+  },
+  {
+   "n": 57,
+   "about": "person",
+   "text": "Parents live in Trieste, and the family plans to visit them over Easter, preferably by night train."
+  },
+  {
+   "n": 58,
+   "about": "person",
+   "text": "Sister Chiara's birthday is 7 March; she likes pottery, so a workshop voucher was suggested."
+  },
+  {
+   "n": 59,
+   "about": "person",
+   "text": "Bouldering on Sunday mornings at a hall in Halberstadt with a friend named Sven."
+  },
+  {
+   "n": 60,
+   "about": "person",
+   "text": "Grows chillies on the kitchen windowsill and overwinters two plants in the stairwell."
+  },
+  {
+   "n": 61,
+   "about": "person",
+   "text": "Working through Ursula K. Le Guin's Earthsea books, currently on 'The Farthest Shore'."
+  },
+  {
+   "n": 62,
+   "about": "person",
+   "text": "Learning the cello since spring 2026, with a rented instrument at 35 euros a month."
+  },
+  {
+   "n": 63,
+   "about": "person",
+   "text": "The washing machine is a Bosch that shows error E18 when the drain filter is clogged."
+  },
+  {
+   "n": 64,
+   "about": "person",
+   "text": "Spare flat key is with the downstairs neighbour, Frau Brandt."
+  },
+  {
+   "n": 65,
+   "about": "person",
+   "text": "Personal laptop is a Framework 13 running Fedora, used for home photo backups."
+  },
+  {
+   "n": 66,
+   "about": "person",
+   "text": "Prefers answers in English but writes to Mila's school in German."
+  },
+  {
+   "n": 67,
+   "about": "person",
+   "text": "Saving for a cargo bike, aiming to buy one by summer 2027.",
+   "from": 16
+  },
+  {
+   "n": 68,
+   "about": "person",
+   "text": "Summer plan is two weeks of camping on Rügen in late July."
+  },
+  {
+   "n": 69,
+   "about": "person",
+   "text": "Wears glasses with a mild astigmatism correction and keeps a spare pair in the hallway drawer.",
+   "from": 20
+  },
+  {
+   "n": 70,
+   "about": "person",
+   "text": "Likes to keep Friday afternoons free of meetings for focused code review and reading papers."
+  }
+ ],
+ "asks": [
+  {
+   "day": 0,
+   "q": "what reference are all our positions relative to",
+   "note": 5,
+   "nth": 0
+  },
+  {
+   "day": 0,
+   "q": "when is my sister's bday",
+   "note": 58,
+   "nth": 0
+  },
+  {
+   "day": 0,
+   "q": "which earthsea one am i on",
+   "note": 61,
+   "nth": 0
+  },
+  {
+   "day": 1,
+   "q": "why did we kick out that HOR line",
+   "note": 37,
+   "nth": 0
+  },
+  {
+   "day": 1,
+   "q": "which EDTA version are we on",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 1,
+   "q": "what are we mapping the illumina reads with",
+   "note": 15,
+   "nth": 0
+  },
+  {
+   "day": 1,
+   "q": "who do i climb with",
+   "note": 59,
+   "nth": 0
+  },
+  {
+   "day": 1,
+   "q": "what version of the graph builder are we frozen on",
+   "note": 2,
+   "nth": 0
+  },
+  {
+   "day": 2,
+   "q": "when's the weekly barley meeting",
+   "note": 18,
+   "nth": 0
+  },
+  {
+   "day": 2,
+   "q": "how do i get files to the scottish lot",
+   "note": 30,
+   "nth": 0
+  },
+  {
+   "day": 2,
+   "q": "whos on the hook if the pipeline breaks over xmas",
+   "note": 44,
+   "nth": 0
+  },
+  {
+   "day": 2,
+   "q": "why do we still report against the old cultivar assembly? which one is it",
+   "note": 5,
+   "nth": 1
+  },
+  {
+   "day": 3,
+   "q": "how much is the cello rental a month",
+   "note": 62,
+   "nth": 0
+  },
+  {
+   "day": 3,
+   "q": "who reviews when the usual reviewer is away after new year",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 3,
+   "q": "what laptop do i have at home",
+   "note": 65,
+   "nth": 0
+  },
+  {
+   "day": 4,
+   "q": "do we include centromeres in the diversity stats",
+   "note": 35,
+   "nth": 0
+  },
+  {
+   "day": 4,
+   "q": "what's Frau Brandt's phone number",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 4,
+   "q": "who do i nag about the TE annotation",
+   "note": 4,
+   "nth": 0
+  },
+  {
+   "day": 5,
+   "q": "what kmer size is the student using",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 5,
+   "q": "why did we ditch bwa for genotyping",
+   "note": 15,
+   "nth": 1
+  },
+  {
+   "day": 5,
+   "q": "where are we camping next summer",
+   "note": 68,
+   "nth": 0
+  },
+  {
+   "day": 5,
+   "q": "how many approvals do i need before merging",
+   "note": 9,
+   "nth": 0
+  },
+  {
+   "day": 6,
+   "q": "what time is the tooth appointment in january",
+   "note": 53,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 6,
+   "q": "which box does the big barley build actually run on?",
+   "note": 1,
+   "nth": 0
+  },
+  {
+   "day": 6,
+   "q": "how long are CRAMs kept before we delete them",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 6,
+   "q": "what do the seed people keep asking us for",
+   "note": 22,
+   "nth": 0
+  },
+  {
+   "day": 6,
+   "q": "which campsite did we book on the island",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 7,
+   "q": "what am i growing on the windowsill",
+   "note": 60,
+   "nth": 0
+  },
+  {
+   "day": 7,
+   "q": "what was the present idea for Chiara",
+   "note": 58,
+   "nth": 1
+  },
+  {
+   "day": 7,
+   "q": "when did i start the string lessons thing",
+   "note": 62,
+   "nth": 1
+  },
+  {
+   "day": 7,
+   "q": "what partition am i supposed to submit the monster graph job to again",
+   "note": 1,
+   "nth": 1
+  },
+  {
+   "day": 7,
+   "q": "how much have i saved for the big bike so far",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 8,
+   "q": "budgeting: what do i pay for the big violin",
+   "note": 62,
+   "nth": 2
+  },
+  {
+   "day": 8,
+   "q": "why is there a hole in the middle of each chromosome in my pi plot",
+   "note": 35,
+   "nth": 1
+  },
+  {
+   "day": 8,
+   "q": "where did i put my migraine pills",
+   "note": 51,
+   "nth": 0
+  },
+  {
+   "day": 8,
+   "q": "what's the Globus endpoint ID for the Scotland folks",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 9,
+   "q": "where's the climbing gym we go to",
+   "note": 59,
+   "nth": 1
+  },
+  {
+   "day": 9,
+   "q": "head is starting to go, what was it that usually triggers these",
+   "note": 51,
+   "nth": 1
+  },
+  {
+   "day": 9,
+   "q": "which linux is on my own machine",
+   "note": 65,
+   "nth": 1
+  },
+  {
+   "day": 9,
+   "q": "where do we write down the minutes from the group sync",
+   "note": 18,
+   "nth": 1
+  },
+  {
+   "day": 9,
+   "q": "who usually looks over my MRs",
+   "note": 9,
+   "nth": 1
+  },
+  {
+   "day": 10,
+   "q": "where do pipeline failure alerts show up",
+   "note": 39,
+   "nth": 0
+  },
+  {
+   "day": 11,
+   "q": "which tool is used for masking the repeats on new genomes, and who runs it",
+   "note": 4,
+   "nth": 1
+  },
+  {
+   "day": 11,
+   "q": "am i allowed to just conda install this into a rule",
+   "note": 25,
+   "nth": 0
+  },
+  {
+   "day": 11,
+   "q": "what was decided at last tuesday's meeting about the masking",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 12,
+   "q": "what thresholds make a gene count as present or absent",
+   "note": 21,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 12,
+   "q": "what's Mila's teacher called",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 14,
+   "q": "whats the nut i cant eat, ordering for the xmas party",
+   "note": 50,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 14,
+   "q": "whats the workflow manager we use and which major version",
+   "note": 8,
+   "nth": 0
+  },
+  {
+   "day": 14,
+   "q": "which region was it the breeders care about, the mildew one",
+   "note": 22,
+   "nth": 1
+  },
+  {
+   "day": 15,
+   "q": "where does the pipeline code live",
+   "note": 8,
+   "nth": 1
+  },
+  {
+   "day": 15,
+   "q": "what's the webhook url for the failure messages",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 15,
+   "q": "what am i saving up for",
+   "note": 67,
+   "nth": 0
+  },
+  {
+   "day": 15,
+   "q": "what day is bouldering",
+   "note": 59,
+   "nth": 2
+  },
+  {
+   "day": 16,
+   "q": "new assembly is ready, who has to look at it for transposons before it goes in",
+   "note": 4,
+   "nth": 2
+  },
+  {
+   "day": 16,
+   "q": "how many of the hot pepper plants are wintering over and where",
+   "note": 60,
+   "nth": 1
+  },
+  {
+   "day": 16,
+   "q": "when did i want to have the kid-hauler bike by",
+   "note": 67,
+   "nth": 1
+  },
+  {
+   "day": 16,
+   "q": "when's the tent holiday",
+   "note": 68,
+   "nth": 1
+  },
+  {
+   "day": 16,
+   "q": "which genome did we keep out of the graph for testing SVs",
+   "note": 41,
+   "nth": 0
+  },
+  {
+   "day": 17,
+   "q": "why did we ban environments.yml stuff again",
+   "note": 25,
+   "nth": 1
+  },
+  {
+   "day": 17,
+   "q": "whats our truth set assembly for structural variants",
+   "note": 41,
+   "nth": 1
+  },
+  {
+   "day": 17,
+   "q": "what N50 did the FT11 assembly get",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 17,
+   "q": "which room is the tuesday thing in",
+   "note": 18,
+   "nth": 2
+  },
+  {
+   "day": 18,
+   "q": "who are the co-authors on the paper so far",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 18,
+   "q": "how big is the final gfa for chromosome 2H",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 18,
+   "q": "the graph picture tool keeps segfaulting on the last chromosome, what was the fix",
+   "note": 16,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 18,
+   "q": "when is the interim report due to the funders",
+   "note": 40,
+   "nth": 0
+  },
+  {
+   "day": 18,
+   "q": "which chat channel gets the crash messages",
+   "note": 39,
+   "nth": 1
+  },
+  {
+   "day": 18,
+   "q": "where's the container file for the cactus thing",
+   "note": 2,
+   "nth": 1
+  },
+  {
+   "day": 18,
+   "q": "a gwas person asks what coords the variants are in",
+   "note": 5,
+   "nth": 2
+  },
+  {
+   "day": 18,
+   "q": "which island was it for july",
+   "note": 68,
+   "nth": 2
+  },
+  {
+   "day": 19,
+   "q": "where's my backup glasses",
+   "note": 69,
+   "nth": 0
+  },
+  {
+   "day": 19,
+   "q": "what happened with samtools that made us go all containers",
+   "note": 25,
+   "nth": 2
+  },
+  {
+   "day": 20,
+   "q": "when is the manuscript submission planned",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 20,
+   "q": "can i add golden promise to the next graph build or is it reserved",
+   "note": 41,
+   "nth": 2
+  },
+  {
+   "day": 20,
+   "q": "what time do i need to be at the pangenome catchup",
+   "note": 18,
+   "nth": 3
+  },
+  {
+   "day": 20,
+   "q": "which genome is the spine of the graph",
+   "note": 5,
+   "nth": 3
+  },
+  {
+   "day": 20,
+   "q": "what's my wifi password at home",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 21,
+   "q": "need to text my wall buddy, what's his name",
+   "note": 59,
+   "nth": 3
+  },
+  {
+   "day": 21,
+   "q": "until when is the holiday on call",
+   "note": 44,
+   "nth": 1
+  },
+  {
+   "day": 21,
+   "q": "reviewer will ask about reference bias, which mapper did we pick for short reads",
+   "note": 15,
+   "nth": 2
+  },
+  {
+   "day": 21,
+   "q": "what do we do with the pericentro junk in diversity calcs",
+   "note": 35,
+   "nth": 2
+  },
+  {
+   "day": 21,
+   "q": "what time does the orchestra rehearsal finish",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 21,
+   "q": "when did my kid start school",
+   "note": 47,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 22,
+   "q": "ordering a replacement battery, what model is my personal computer",
+   "note": 65,
+   "nth": 2
+  },
+  {
+   "day": 22,
+   "q": "what size brake pads does my bike take",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 22,
+   "q": "who is waiting on the variant file for the kmer association stuff",
+   "note": 33,
+   "nth": 0
+  },
+  {
+   "day": 22,
+   "q": "which colour palette are the paper figures supposed to use",
+   "note": 31,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 23,
+   "q": "adding a new rule, how should i supply the software",
+   "note": 25,
+   "nth": 3
+  },
+  {
+   "day": 24,
+   "q": "name of the graph aligner again, the animal one",
+   "note": 15,
+   "nth": 3
+  },
+  {
+   "day": 24,
+   "q": "broke a lens, do i have another pair somewhere",
+   "note": 69,
+   "nth": 1
+  },
+  {
+   "day": 24,
+   "q": "what dose is the cat's tablet",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 24,
+   "q": "which chromosome does the tiny CI test use",
+   "note": 9,
+   "nth": 2
+  },
+  {
+   "day": 24,
+   "q": "when does the first barley graph have to be out to the partners",
+   "note": 3,
+   "nth": 0
+  },
+  {
+   "day": 24,
+   "q": "frost tonight, are any of my plants out in the stairs",
+   "note": 60,
+   "nth": 2
+  },
+  {
+   "day": 24,
+   "q": "someone upstream announced a new minigraph release, what are we on?",
+   "note": 2,
+   "nth": 2
+  },
+  {
+   "day": 24,
+   "q": "which accession got dropped for being a mixed seed bag",
+   "note": 37,
+   "nth": 1
+  },
+  {
+   "day": 25,
+   "q": "how many lines are going into release one?",
+   "note": 3,
+   "nth": 1
+  },
+  {
+   "day": 25,
+   "q": "when is the next hifi run booked",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 25,
+   "q": "something crashed on the 27th, who do i message",
+   "note": 44,
+   "nth": 2
+  },
+  {
+   "day": 25,
+   "q": "is mamba ok for production steps",
+   "note": 25,
+   "nth": 4
+  },
+  {
+   "day": 26,
+   "q": "whats the name of the migraine med i take",
+   "note": 51,
+   "nth": 2
+  },
+  {
+   "day": 26,
+   "q": "my rule died overnight, would anything have pinged somewhere?",
+   "note": 39,
+   "nth": 2
+  },
+  {
+   "day": 26,
+   "q": "how are we benchmarking the SV calls",
+   "note": 41,
+   "nth": 3
+  },
+  {
+   "day": 26,
+   "q": "how long is the data locked up after we submit to the european archive",
+   "note": 24,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 27,
+   "q": "how are we notified when snakemake falls over",
+   "note": 39,
+   "nth": 3
+  },
+  {
+   "day": 27,
+   "q": "need to book a pitch, how long are we staying",
+   "note": 68,
+   "nth": 3
+  },
+  {
+   "day": 28,
+   "q": "where do my folks live again, for the booking site",
+   "note": 57,
+   "nth": 0
+  },
+  {
+   "day": 28,
+   "q": "whats the hard date for shipping v1 to the consortium",
+   "note": 3,
+   "nth": 2
+  },
+  {
+   "day": 28,
+   "q": "is it me or the usual reviewer guy watching the jobs over the break",
+   "note": 44,
+   "nth": 3
+  },
+  {
+   "day": 28,
+   "q": "the repeat lady, whats her name again",
+   "note": 4,
+   "nth": 3
+  },
+  {
+   "day": 29,
+   "q": "what's Sven's address",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 29,
+   "q": "how full is our storage and what's eating it",
+   "note": 28,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 29,
+   "q": "what chromosome is the mildew resistance spot on",
+   "note": 22,
+   "nth": 2
+  },
+  {
+   "day": 29,
+   "q": "should this new short read batch go through bwa-mem2 or the other thing",
+   "note": 15,
+   "nth": 4
+  },
+  {
+   "day": 29,
+   "q": "how did we want to travel down for easter",
+   "note": 57,
+   "nth": 1
+  },
+  {
+   "day": 29,
+   "q": "how much HiFi coverage do we aim for per accession",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 29,
+   "q": "seed catalogue arrived, remind me what i grow in the kitchen",
+   "note": 60,
+   "nth": 3
+  },
+  {
+   "day": 30,
+   "q": "path to the sif for graph construction pls",
+   "note": 2,
+   "nth": 3
+  },
+  {
+   "day": 30,
+   "q": "which minimum mapping quality do we filter short reads at",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 30,
+   "q": "how do we genotype the cheap sequencing against the graph",
+   "note": 15,
+   "nth": 5
+  },
+  {
+   "day": 30,
+   "q": "optician asks what my eyes have, mild what?",
+   "note": 69,
+   "nth": 2
+  },
+  {
+   "day": 31,
+   "q": "when does the phd student need the vcf",
+   "note": 33,
+   "nth": 1
+  },
+  {
+   "day": 31,
+   "q": "early march there's a birthday i mustn't forget, whose and when",
+   "note": 58,
+   "nth": 2
+  },
+  {
+   "day": 31,
+   "q": "did the inversion on 3H turn out to be real",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 32,
+   "q": "what's the node name of the gpu machine",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 32,
+   "q": "who has to ok this before i email it to someone outside",
+   "note": 17,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 33,
+   "q": "the held back cultivar, which was it",
+   "note": 41,
+   "nth": 4
+  },
+  {
+   "day": 33,
+   "q": "where do the family photos get backed up from",
+   "note": 65,
+   "nth": 3
+  },
+  {
+   "day": 33,
+   "q": "what's the grant number",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 33,
+   "q": "sftp to Dundee keeps dying, what did we use instead",
+   "note": 30,
+   "nth": 1
+  },
+  {
+   "day": 34,
+   "q": "need an assembly the graph has never seen, which one did we set aside",
+   "note": 41,
+   "nth": 5
+  },
+  {
+   "day": 34,
+   "q": "look up sleeper options for the spring visit, which city",
+   "note": 57,
+   "nth": 2
+  },
+  {
+   "day": 34,
+   "q": "do i own the cello or not",
+   "note": 62,
+   "nth": 3
+  },
+  {
+   "day": 34,
+   "q": "need a demo for the breeding folks, what should it show",
+   "note": 22,
+   "nth": 3
+  },
+  {
+   "day": 34,
+   "q": "lifting over some markers, what's the target assembly",
+   "note": 5,
+   "nth": 4
+  },
+  {
+   "day": 35,
+   "q": "cant find last week's meeting notes, where are they kept",
+   "note": 18,
+   "nth": 4
+  },
+  {
+   "day": 35,
+   "q": "someone asks how long i've been playing",
+   "note": 62,
+   "nth": 4
+  },
+  {
+   "day": 35,
+   "q": "for the methods section: graph tool and version?",
+   "note": 2,
+   "nth": 4
+  },
+  {
+   "day": 35,
+   "q": "that bike with the box, target date?",
+   "note": 67,
+   "nth": 2
+  },
+  {
+   "day": 36,
+   "q": "need to clone the pipeline, what's the repo called",
+   "note": 8,
+   "nth": 2
+  },
+  {
+   "day": 36,
+   "q": "what street do i live on, courier form",
+   "note": 45,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 36,
+   "q": "the fat node we use for the pangenome, whats its name",
+   "note": 1,
+   "nth": 2
+  },
+  {
+   "day": 36,
+   "q": "when are we seeing my parents",
+   "note": 57,
+   "nth": 3
+  },
+  {
+   "day": 37,
+   "q": "why do i wear specs again, for the form",
+   "note": 69,
+   "nth": 3
+  },
+  {
+   "day": 37,
+   "q": "gift for sis?? had something",
+   "note": 58,
+   "nth": 3
+  },
+  {
+   "day": 37,
+   "q": "my merge button is greyed out, what has to pass and who has to ok it",
+   "note": 9,
+   "nth": 3
+  },
+  {
+   "day": 37,
+   "q": "what evidence goes into our gene models besides the predictor",
+   "note": 20,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 38,
+   "q": "counting backwards from the public drop, when is it again",
+   "note": 3,
+   "nth": 3
+  },
+  {
+   "day": 38,
+   "q": "who's paying for this project again",
+   "note": 40,
+   "nth": 1
+  },
+  {
+   "day": 38,
+   "q": "can i say yes to brunch on sunday or am i climbing",
+   "note": 59,
+   "nth": 4
+  },
+  {
+   "day": 38,
+   "q": "what was i reading again",
+   "note": 61,
+   "nth": 1
+  },
+  {
+   "day": 38,
+   "q": "whats the transfer service for the UK partners",
+   "note": 30,
+   "nth": 2
+  },
+  {
+   "day": 38,
+   "q": "which BUSCO version do we run",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 38,
+   "q": "when does Tomas stop being on pager duty",
+   "note": 44,
+   "nth": 4
+  },
+  {
+   "day": 39,
+   "q": "how do we name release tags",
+   "note": 38,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 39,
+   "q": "how are jobs handed to the cluster from the workflow, is there a plugin",
+   "note": 8,
+   "nth": 3
+  },
+  {
+   "day": 39,
+   "q": "a partner is asking when they get the graph, what did we promise",
+   "note": 3,
+   "nth": 4
+  },
+  {
+   "day": 39,
+   "q": "is 3365 still in the panel?",
+   "note": 37,
+   "nth": 2
+  },
+  {
+   "day": 39,
+   "q": "the instrument hire fee, 30 something?",
+   "note": 62,
+   "nth": 5
+  },
+  {
+   "day": 39,
+   "q": "need to ship 2TB to Scotland, which way",
+   "note": 30,
+   "nth": 3
+  },
+  {
+   "day": 40,
+   "q": "the contaminated seed lot one, what gave it away",
+   "note": 37,
+   "nth": 3
+  },
+  {
+   "day": 40,
+   "q": "should i filter the middle bits before computing Fst",
+   "note": 35,
+   "nth": 3
+  },
+  {
+   "day": 40,
+   "q": "whats Lwazi... sorry, the student's deadline for the graph variants",
+   "note": 33,
+   "nth": 2
+  },
+  {
+   "day": 41,
+   "q": "whats the locus name for the powdery mildew gene cluster we promised a lookup for",
+   "note": 22,
+   "nth": 4
+  },
+  {
+   "day": 41,
+   "q": "variant says position 412Mb on 3H, on whose genome is that",
+   "note": 5,
+   "nth": 5
+  },
+  {
+   "day": 41,
+   "q": "when does my passport expire",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 41,
+   "q": "gift card for books, whats next in the le guin series after where i am",
+   "note": 61,
+   "nth": 2
+  },
+  {
+   "day": 41,
+   "q": "whats the mini test genome thing CI runs",
+   "note": 9,
+   "nth": 4
+  },
+  {
+   "day": 41,
+   "q": "what does the cat need every morning",
+   "note": 49,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 41,
+   "q": "for methods: how were centromeric regions handled",
+   "note": 35,
+   "nth": 4
+  },
+  {
+   "day": 42,
+   "q": "the gwas kid is building what exactly and what does he need from me",
+   "note": 33,
+   "nth": 3
+  },
+  {
+   "day": 42,
+   "q": "how long did the last whole genome build take",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 42,
+   "q": "what's my cello teacher's name",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 42,
+   "q": "max runtime on the big memory jobs? and how do we get round it",
+   "note": 27,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 42,
+   "q": "is chiara's thing the 7th or 17th",
+   "note": 58,
+   "nth": 4
+  },
+  {
+   "day": 42,
+   "q": "whats the server the partners use to browse the genome tracks",
+   "note": 23,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 42,
+   "q": "how much memory does the machine doing our graph have",
+   "note": 1,
+   "nth": 3
+  },
+  {
+   "day": 42,
+   "q": "can i just self-merge this pipeline fix or does someone need to review",
+   "note": 9,
+   "nth": 5
+  },
+  {
+   "day": 43,
+   "q": "is the sync at 10 or 11",
+   "note": 18,
+   "nth": 5
+  },
+  {
+   "day": 43,
+   "q": "plane or night train for the italy trip, what did i say",
+   "note": 57,
+   "nth": 4
+  },
+  {
+   "day": 43,
+   "q": "neighbour asks what those two pots by the stairs are",
+   "note": 60,
+   "nth": 4
+  },
+  {
+   "day": 43,
+   "q": "the breeder wishlist, top item?",
+   "note": 22,
+   "nth": 5
+  },
+  {
+   "day": 43,
+   "q": "friend asks what fantasy i'm into atm",
+   "note": 61,
+   "nth": 3
+  },
+  {
+   "day": 43,
+   "q": "is the variant handover due end of jan or middle",
+   "note": 33,
+   "nth": 4
+  },
+  {
+   "day": 44,
+   "q": "can i afford a new lens or was money earmarked",
+   "note": 67,
+   "nth": 3
+  },
+  {
+   "day": 44,
+   "q": "how many threads do we give the graph job",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 44,
+   "q": "why don't we sftp to dundee anymore",
+   "note": 30,
+   "nth": 4
+  },
+  {
+   "day": 45,
+   "q": "i want to shell into the graph builder image, where does it live",
+   "note": 2,
+   "nth": 5
+  },
+  {
+   "day": 45,
+   "q": "what's the url for the genome browser",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 45,
+   "q": "where do the spicy ones spend winter",
+   "note": 60,
+   "nth": 5
+  },
+  {
+   "day": 46,
+   "q": "need to block time for the midterm writeup, what's the deadline",
+   "note": 40,
+   "nth": 2
+  },
+  {
+   "day": 46,
+   "q": "consortium asks why one line is missing from the list, which and why",
+   "note": 37,
+   "nth": 4
+  },
+  {
+   "day": 46,
+   "q": "is the first release jan or feb, and what day",
+   "note": 3,
+   "nth": 5
+  },
+  {
+   "day": 46,
+   "q": "hosting asks my dietary requirements, do i eat fish",
+   "note": 56,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 47,
+   "q": "is the progress report for the german research foundation in spring? when exactly",
+   "note": 40,
+   "nth": 3
+  },
+  {
+   "day": 47,
+   "q": "did we settle on repeatmasker or something else for the repeat step",
+   "note": 4,
+   "nth": 4
+  },
+  {
+   "day": 47,
+   "q": "alignments in the chromosome waists are garbage, did we agree to hide them",
+   "note": 35,
+   "nth": 5
+  },
+  {
+   "day": 48,
+   "q": "setting up a standing order, what's the goal and deadline",
+   "note": 67,
+   "nth": 4
+  },
+  {
+   "day": 48,
+   "q": "the spare spectacles, which drawer",
+   "note": 69,
+   "nth": 4
+  },
+  {
+   "day": 48,
+   "q": "how many vacation days do i have left",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 48,
+   "q": "what's the ENA study accession number",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 48,
+   "q": "does my sister have a hobby i could shop for",
+   "note": 58,
+   "nth": 5
+  },
+  {
+   "day": 49,
+   "q": "sinfo is showing a wall of stuff, which queue is ours for the big build",
+   "note": 1,
+   "nth": 4
+  },
+  {
+   "day": 49,
+   "q": "whose job is the junk dna labelling",
+   "note": 4,
+   "nth": 5
+  },
+  {
+   "day": 49,
+   "q": "what's the page limit for the interim report",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 49,
+   "q": "name of the alerts channel on mattermost",
+   "note": 39,
+   "nth": 4
+  },
+  {
+   "day": 49,
+   "q": "colleague wants to know my summer leave, roughly when",
+   "note": 68,
+   "nth": 4
+  },
+  {
+   "day": 49,
+   "q": "need to request leave around seeing mum and dad, which holiday was it",
+   "note": 57,
+   "nth": 5
+  },
+  {
+   "day": 49,
+   "q": "before the trip i want to pack the second pair, where is it",
+   "note": 69,
+   "nth": 5
+  },
+  {
+   "day": 50,
+   "q": "is the home laptop ubuntu or fedora",
+   "note": 65,
+   "nth": 4
+  },
+  {
+   "day": 50,
+   "q": "lost my bookmark, which volume was it",
+   "note": 61,
+   "nth": 4
+  },
+  {
+   "day": 50,
+   "q": "are we doing the baltic thing for one week or two",
+   "note": 68,
+   "nth": 5
+  },
+  {
+   "day": 50,
+   "q": "should i really skip lunch to finish this",
+   "note": 51,
+   "nth": 3
+  },
+  {
+   "day": 50,
+   "q": "how many variants are in the current VCF",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 51,
+   "q": "remind me the timeline for the big family bike",
+   "note": 67,
+   "nth": 5
+  },
+  {
+   "day": 51,
+   "q": "acknowledgements section: which funder",
+   "note": 40,
+   "nth": 4
+  },
+  {
+   "day": 51,
+   "q": "new intern wants the repo name and host",
+   "note": 8,
+   "nth": 4
+  },
+  {
+   "day": 51,
+   "q": "need the right charger for the modular laptop, which one is it",
+   "note": 65,
+   "nth": 5
+  },
+  {
+   "day": 51,
+   "q": "do i have anything at work for a splitting headache",
+   "note": 51,
+   "nth": 4
+  },
+  {
+   "day": 51,
+   "q": "holiday cover for failed runs?",
+   "note": 44,
+   "nth": 5
+  },
+  {
+   "day": 52,
+   "q": "add the new postdoc to the failure pings, which channel is it",
+   "note": 39,
+   "nth": 5
+  },
+  {
+   "day": 52,
+   "q": "the james hutton folks want the new files, send how?",
+   "note": 30,
+   "nth": 5
+  },
+  {
+   "day": 52,
+   "q": "need to ask the cluster guy about our node, which one is it we hog",
+   "note": 1,
+   "nth": 5
+  },
+  {
+   "day": 53,
+   "q": "the policy on dependencies in the pipeline, remind me",
+   "note": 25,
+   "nth": 5
+  },
+  {
+   "day": 53,
+   "q": "which town is the boulder hall in",
+   "note": 59,
+   "nth": 5
+  },
+  {
+   "day": 54,
+   "q": "doctor form asks what i take for migraines",
+   "note": 51,
+   "nth": 5
+  },
+  {
+   "day": 54,
+   "q": "who do I hand the graph VCF to for the association module",
+   "note": 33,
+   "nth": 5
+  },
+  {
+   "day": 54,
+   "q": "the chloroplast weirdo, what did we do with it",
+   "note": 37,
+   "nth": 5
+  },
+  {
+   "day": 55,
+   "q": "the money people want an update by when",
+   "note": 40,
+   "nth": 5
+  },
+  {
+   "day": 55,
+   "q": "are we still on snakemake 7 or did we move",
+   "note": 8,
+   "nth": 5
+  },
+  {
+   "day": 55,
+   "q": "have i started the farthest shore yet",
+   "note": 61,
+   "nth": 5
+  }
+ ]
+}

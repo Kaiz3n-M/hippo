@@ -1,0 +1,1779 @@
+{
+ "project": "bedflow",
+ "notes": [
+  {
+   "n": 1,
+   "about": "project",
+   "text": "Bedflow's nightly census load runs in Airflow on host rpt-etl-02 and starts at 02:15, after the Epic Clarity refresh finishes.",
+   "later": "Bedflow's nightly census load now starts at 03:30 in Airflow on rpt-etl-02, because the Epic Clarity refresh has been finishing later since the December upgrade.",
+   "changes": 28
+  },
+  {
+   "n": 2,
+   "about": "project",
+   "text": "Priyanka Raman is the business owner for Bedflow and signs off on any change to the occupancy definitions.",
+   "later": "Tobias Wren took over from Priyanka Raman as Bedflow business owner and now signs off on occupancy definition changes.",
+   "changes": 28
+  },
+  {
+   "n": 3,
+   "about": "project",
+   "text": "The Bedflow warehouse is SQL Server 2019 on host SQLRPT01, database BedflowDW.",
+   "later": "The Bedflow warehouse moved to Snowflake, database BEDFLOW_PROD; SQLRPT01 is kept read-only until the end of March.",
+   "changes": 28
+  },
+  {
+   "n": 4,
+   "about": "person",
+   "text": "Drives a 2014 Subaru Forester to the St. Brigid campus and parks in Lot C on level 2.",
+   "later": "Now takes the number 41 bus to the St. Brigid campus after selling the 2014 Subaru Forester.",
+   "changes": 28
+  },
+  {
+   "n": 5,
+   "about": "project",
+   "text": "Occupancy is counted at midnight census and excludes observation patients and the newborn nursery, to match what Finance reports to the state."
+  },
+  {
+   "n": 6,
+   "about": "project",
+   "text": "dbt models for Bedflow use the prefixes stg_, int_ and mart_, and every mart needs a unique test on its grain before merge."
+  },
+  {
+   "n": 7,
+   "about": "project",
+   "text": "Code lives in the Azure DevOps repo bedflow-pipelines; pull requests need one approval from Marcus Oyelaran."
+  },
+  {
+   "n": 8,
+   "about": "project",
+   "text": "The ADT feed arrives through the Rhapsody interface engine, and A08 update messages often duplicate, so staging dedupes on message control ID.",
+   "from": 11
+  },
+  {
+   "n": 9,
+   "about": "project",
+   "text": "Chose incremental loads with a 3-day lookback for encounters because discharge times are often backdated by unit clerks."
+  },
+  {
+   "n": 10,
+   "about": "project",
+   "text": "Power BI dashboard \"House Supervisor View\" refreshes every 30 minutes through the on-prem gateway on pbi-gw-01."
+  },
+  {
+   "n": 11,
+   "about": "project",
+   "text": "Lakeside campus still sends unit codes with a trailing space, which gets trimmed in stg_adt_events."
+  },
+  {
+   "n": 12,
+   "about": "project",
+   "text": "Secrets are pulled from Azure Key Vault kv-bedflow-prod; nothing goes in Airflow variables after the security audit."
+  },
+  {
+   "n": 13,
+   "about": "project",
+   "text": "On-call for the reporting pipelines rotates weekly on Mondays between the user, Marcus and Hana Sato."
+  },
+  {
+   "n": 14,
+   "about": "project",
+   "text": "Failed DAG alerts post to the Teams channel #rpt-alerts and page through PagerDuty only between 05:00 and 07:00."
+  },
+  {
+   "n": 15,
+   "about": "project",
+   "text": "The 06:30 bed huddle is the hard deadline: census numbers must be on the dashboard before it or the charge nurses count by hand."
+  },
+  {
+   "n": 16,
+   "about": "project",
+   "text": "Change freeze runs from December 18 to January 4, with emergency fixes needing approval from Deb Kowalczyk."
+  },
+  {
+   "n": 17,
+   "about": "project",
+   "text": "State quarterly discharge submission for Q4 is due February 14 and uses the fixed-width layout from the hospital association."
+  },
+  {
+   "n": 18,
+   "about": "project",
+   "text": "Patient identifiers are masked in the dev database with a salted hash of MRN so joins still work."
+  },
+  {
+   "n": 19,
+   "about": "project",
+   "text": "The dim_unit table is maintained from a SharePoint list that nursing operations edits, synced nightly at 01:00."
+  },
+  {
+   "n": 20,
+   "about": "project",
+   "text": "Northgate campus joins Bedflow in April and uses Meditech, so it needs a separate staging path.",
+   "from": 7
+  },
+  {
+   "n": 21,
+   "about": "project",
+   "text": "Daylight saving fall-back creates a repeated 1 a.m. hour in ADT timestamps, so event times are stored in UTC with a local column beside them."
+  },
+  {
+   "n": 22,
+   "about": "project",
+   "text": "The DBA for warehouse permissions is Gil Ferreira, who wants access requests filed in ServiceNow, not Teams."
+  },
+  {
+   "n": 23,
+   "about": "project",
+   "text": "Retired the old SSIS package CensusNightly.dtsx because nobody could explain its hardcoded unit exclusions.",
+   "from": 4
+  },
+  {
+   "n": 24,
+   "about": "project",
+   "text": "ED boarding hours are measured from admit order time to departure from the ED, per Dr. Alan Mbeki's request."
+  },
+  {
+   "n": 25,
+   "about": "project",
+   "text": "Great Expectations checks stop the publish step if any unit shows more occupied beds than staffed plus surge beds."
+  },
+  {
+   "n": 26,
+   "about": "project",
+   "text": "Airflow was pinned at 2.9 because the custom Clarity sensor breaks on newer releases."
+  },
+  {
+   "n": 27,
+   "about": "project",
+   "text": "Python dependencies are managed with uv, and the lock file is committed.",
+   "from": 2
+  },
+  {
+   "n": 28,
+   "about": "project",
+   "text": "Backfills run only after 19:00 because they slow the infection control team's daytime queries."
+  },
+  {
+   "n": 29,
+   "about": "project",
+   "text": "Readmission metrics were left out of Bedflow scope; the quality team owns them in their own SAS jobs."
+  },
+  {
+   "n": 30,
+   "about": "project",
+   "text": "Service account svc_bedflow has a password that expires every 180 days, next on February 2."
+  },
+  {
+   "n": 31,
+   "about": "project",
+   "text": "The data dictionary is kept in the DevOps wiki page \"Bedflow Definitions\", updated in the same pull request as the model."
+  },
+  {
+   "n": 32,
+   "about": "project",
+   "text": "Staffed bed counts come from the Kronos schedule export, a CSV dropped on the SFTP server at 04:00."
+  },
+  {
+   "n": 33,
+   "about": "project",
+   "text": "Bed cleaning turnaround comes from TeleTracking and is joined on bed label, which differs from Epic on 5 West."
+  },
+  {
+   "n": 34,
+   "about": "project",
+   "text": "Keeps a runbook called \"6am panic\" with the steps to rerun just the census tasks."
+  },
+  {
+   "n": 35,
+   "about": "project",
+   "text": "Row-level security in Power BI limits unit managers to their own campus using an AD group per site."
+  },
+  {
+   "n": 36,
+   "about": "project",
+   "text": "ADT raw messages are retained for 7 years in blob storage under the cool tier."
+  },
+  {
+   "n": 37,
+   "about": "project",
+   "text": "Sprint reviews are every other Thursday at 14:00, and the demo uses masked data only."
+  },
+  {
+   "n": 38,
+   "about": "project",
+   "text": "The ICU step-down beds on 3 East are counted as med-surg on weekends, a rule nursing confirmed in writing."
+  },
+  {
+   "n": 39,
+   "about": "project",
+   "text": "Prefers window functions in T-SQL over temp tables in shared models, and says so in code review."
+  },
+  {
+   "n": 40,
+   "about": "project",
+   "text": "A vendor, Cobalt Analytics, proposed a predictive discharge model; the decision was deferred until Northgate is onboarded."
+  },
+  {
+   "n": 41,
+   "about": "project",
+   "text": "The dev environment is rpt-etl-dev01 and gets a masked copy of production every Sunday.",
+   "from": 8
+  },
+  {
+   "n": 42,
+   "about": "project",
+   "text": "Surge plan level 3 adds the PACU bays as inpatient beds, flagged by a manual toggle in the SharePoint list."
+  },
+  {
+   "n": 43,
+   "about": "project",
+   "text": "Heather in Finance reconciles monthly patient days against Bedflow and tolerates a gap of 0.5 percent."
+  },
+  {
+   "n": 44,
+   "about": "project",
+   "text": "Marcus is writing the FHIR Encounter proof of concept, due end of January."
+  },
+  {
+   "n": 45,
+   "about": "person",
+   "text": "Lives in a 1920s duplex on Alder Street and rents the upstairs unit to a nursing student named Kofi."
+  },
+  {
+   "n": 46,
+   "about": "person",
+   "text": "Partner is Renata, a middle school band director whose concerts usually fall on weeknights in December and May."
+  },
+  {
+   "n": 47,
+   "about": "person",
+   "text": "Daughter Ines is 7 and has swimming lessons Saturdays at 9:30 at the Eastside YMCA."
+  },
+  {
+   "n": 48,
+   "about": "person",
+   "text": "Has a rescue beagle named Pickle who needs a thyroid pill twice a day."
+  },
+  {
+   "n": 49,
+   "about": "person",
+   "text": "Allergic to tree nuts and carries two EpiPens in the front pocket of a backpack."
+  },
+  {
+   "n": 50,
+   "about": "person",
+   "text": "Gets migraines triggered by skipped lunches and takes sumatriptan at the first sign."
+  },
+  {
+   "n": 51,
+   "about": "person",
+   "text": "Training for the Riverbend half marathon in May, running Tuesday, Thursday and Sunday mornings."
+  },
+  {
+   "n": 52,
+   "about": "person",
+   "text": "Stops drinking coffee after 1 p.m. because it wrecks sleep."
+  },
+  {
+   "n": 53,
+   "about": "person",
+   "text": "Mother, Lucia, lives in Dayton and gets a phone call every Sunday evening."
+  },
+  {
+   "n": 54,
+   "about": "person",
+   "text": "Planning a week in Oaxaca in late March and still needs to renew Ines's passport."
+  },
+  {
+   "n": 55,
+   "about": "person",
+   "text": "Uses a split Kinesis keyboard at work after a bout of wrist tendinitis."
+  },
+  {
+   "n": 56,
+   "about": "person",
+   "text": "Keeps a sourdough starter named Gertrude in the fridge and bakes on Sundays."
+  },
+  {
+   "n": 57,
+   "about": "person",
+   "text": "Furnace is a 2009 Carrier with a 16x25x1 filter, changed every three months.",
+   "from": 9
+  },
+  {
+   "n": 58,
+   "about": "person",
+   "text": "Spare house key is with the neighbor, Mrs. Delgado, at number 214."
+  },
+  {
+   "n": 59,
+   "about": "person",
+   "text": "Dentist is Dr. Feld on Maple Avenue, with a crown fitting booked for January 12."
+  },
+  {
+   "n": 60,
+   "about": "person",
+   "text": "Prefers answers as short bullet points with the command or query first."
+  },
+  {
+   "n": 61,
+   "about": "person",
+   "text": "Plays bass clarinet in a community wind ensemble that rehearses Monday nights at the Grange hall."
+  },
+  {
+   "n": 62,
+   "about": "person",
+   "text": "Vegetable garden has four raised beds; the tomatoes got blight last summer, so they move to the south bed next year."
+  },
+  {
+   "n": 63,
+   "about": "person",
+   "text": "Saving for a heat pump and wants three quotes before September."
+  },
+  {
+   "n": 64,
+   "about": "person",
+   "text": "Reading the Murderbot series on a Kobo, borrowed through the library."
+  },
+  {
+   "n": 65,
+   "about": "person",
+   "text": "Wears progressive lenses and keeps a backup pair in the desk drawer."
+  },
+  {
+   "n": 66,
+   "about": "person",
+   "text": "Does the school pickup on Wednesdays and Fridays, so blocks the calendar after 2:45."
+  },
+  {
+   "n": 67,
+   "about": "person",
+   "text": "Studying Spanish on Tuesday evenings with a tutor named Paola ahead of the Mexico trip."
+  },
+  {
+   "n": 68,
+   "about": "person",
+   "text": "Bike is a green Surly Cross-Check stored in the basement, due for new brake pads."
+  },
+  {
+   "n": 69,
+   "about": "person",
+   "text": "Hosting New Year's Day lunch for eight and making pozole, with a vegetarian pot for Renata's brother Teo."
+  },
+  {
+   "n": 70,
+   "about": "person",
+   "text": "Donates blood at the hospital drive every eight weeks and is O negative."
+  }
+ ],
+ "asks": [
+  {
+   "day": 0,
+   "q": "when is the q4 state submission due",
+   "note": 17,
+   "nth": 0
+  },
+  {
+   "day": 0,
+   "q": "what did we decide about the cobalt pitch",
+   "note": 40,
+   "nth": 0
+  },
+  {
+   "day": 0,
+   "q": "how are the 3 east stepdown beds counted on saturday",
+   "note": 38,
+   "nth": 0
+  },
+  {
+   "day": 0,
+   "q": "how much does the blob storage for adt cost per month",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 1,
+   "q": "when are we going to mexico",
+   "note": 54,
+   "nth": 0
+  },
+  {
+   "day": 1,
+   "q": "where's the data dictionary",
+   "note": 31,
+   "nth": 0
+  },
+  {
+   "day": 1,
+   "q": "whos doing the fhir proof of concept",
+   "note": 44,
+   "nth": 0
+  },
+  {
+   "day": 1,
+   "q": "do we use pip or poetry here",
+   "note": 27,
+   "nth": 0
+  },
+  {
+   "day": 1,
+   "q": "when is the car inspection due",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 1,
+   "q": "what am i reading right now",
+   "note": 64,
+   "nth": 0
+  },
+  {
+   "day": 1,
+   "q": "what's cobalt analytics' quoted price",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 2,
+   "q": "can i upgrade airflow",
+   "note": 26,
+   "nth": 0
+  },
+  {
+   "day": 2,
+   "q": "whats my blood type",
+   "note": 70,
+   "nth": 0
+  },
+  {
+   "day": 2,
+   "q": "why does icu occupancy drop on weekends",
+   "note": 38,
+   "nth": 1
+  },
+  {
+   "day": 2,
+   "q": "feel a headache coming on, what do i normally take",
+   "note": 50,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 2,
+   "q": "whos the vendor with the discharge prediction model",
+   "note": 40,
+   "nth": 1
+  },
+  {
+   "day": 2,
+   "q": "what's the pagerduty escalation policy if i don't ack",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 2,
+   "q": "what does renata do",
+   "note": 46,
+   "nth": 0
+  },
+  {
+   "day": 2,
+   "q": "do i update the definitions doc in a separate PR or same one",
+   "note": 31,
+   "nth": 1
+  },
+  {
+   "day": 3,
+   "q": "what format does the state discharge file need to be",
+   "note": 17,
+   "nth": 1
+  },
+  {
+   "day": 3,
+   "q": "where does the unit list come from",
+   "note": 19,
+   "nth": 0
+  },
+  {
+   "day": 3,
+   "q": "how many people are coming new years day",
+   "note": 69,
+   "nth": 0
+  },
+  {
+   "day": 3,
+   "q": "what version of airflow are we stuck on",
+   "note": 26,
+   "nth": 1
+  },
+  {
+   "day": 3,
+   "q": "what happened to CensusNightly.dtsx",
+   "note": 23,
+   "nth": 0
+  },
+  {
+   "day": 4,
+   "q": "where are the tomatoes going next year",
+   "note": 62,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 4,
+   "q": "how do i manage python deps in this project",
+   "note": 27,
+   "nth": 1
+  },
+  {
+   "day": 4,
+   "q": "where do dag failures show up",
+   "note": 14,
+   "nth": 0
+  },
+  {
+   "day": 5,
+   "q": "should the lock file go in git",
+   "note": 27,
+   "nth": 2
+  },
+  {
+   "day": 5,
+   "q": "did i still need to do anything with ines's passport",
+   "note": 54,
+   "nth": 1
+  },
+  {
+   "day": 5,
+   "q": "ordering a second keyboard for home, what's the one i use at work",
+   "note": 55,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 5,
+   "q": "what date does northgate's meditech feed start sending test messages",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 6,
+   "q": "is it csv or fixed width for the quarterly thing",
+   "note": 17,
+   "nth": 2
+  },
+  {
+   "day": 6,
+   "q": "when does ines's school start back after break",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 6,
+   "q": "which day in december is the freeze approval meeting",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 6,
+   "q": "what's the exact fixed width column position for admit date",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 6,
+   "q": "where in mexico was the trip",
+   "note": 54,
+   "nth": 2
+  },
+  {
+   "day": 6,
+   "q": "when does northgate go live on bedflow",
+   "note": 20,
+   "nth": 0
+  },
+  {
+   "day": 6,
+   "q": "how often do i give blood",
+   "note": 70,
+   "nth": 1
+  },
+  {
+   "day": 7,
+   "q": "how many beds are in the PACU bays",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 7,
+   "q": "dev server name?",
+   "note": 41,
+   "nth": 0
+  },
+  {
+   "day": 7,
+   "q": "setting up a fresh venv for bedflow, which tool",
+   "note": 27,
+   "nth": 3
+  },
+  {
+   "day": 8,
+   "q": "what ehr is northgate on",
+   "note": 20,
+   "nth": 1
+  },
+  {
+   "day": 8,
+   "q": "how long do we keep raw adt",
+   "note": 36,
+   "nth": 0
+  },
+  {
+   "day": 8,
+   "q": "what size furnace filter do i buy",
+   "note": 57,
+   "nth": 0
+  },
+  {
+   "day": 8,
+   "q": "am i O neg or O pos",
+   "note": 70,
+   "nth": 2
+  },
+  {
+   "day": 8,
+   "q": "what am i cooking jan 1",
+   "note": 69,
+   "nth": 1
+  },
+  {
+   "day": 9,
+   "q": "are we buying the predictive discharge thing",
+   "note": 40,
+   "nth": 2
+  },
+  {
+   "day": 9,
+   "q": "what am i allergic to",
+   "note": 49,
+   "nth": 0
+  },
+  {
+   "day": 9,
+   "q": "what salt do we use for the mrn hash and where is it kept",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 9,
+   "q": "how do i like my answers",
+   "note": 60,
+   "nth": 0
+  },
+  {
+   "day": 10,
+   "q": "what was the last thing that broke the clarity sensor",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 10,
+   "q": "where are old hl7 messages archived",
+   "note": 36,
+   "nth": 1
+  },
+  {
+   "day": 10,
+   "q": "red cross form wants my type",
+   "note": 70,
+   "nth": 3
+  },
+  {
+   "day": 10,
+   "q": "why am i seeing the same A08 twice",
+   "note": 8,
+   "nth": 0
+  },
+  {
+   "day": 11,
+   "q": "when is my annual performance review",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 11,
+   "q": "why are we so behind on airflow",
+   "note": 26,
+   "nth": 2
+  },
+  {
+   "day": 11,
+   "q": "records request from 5 years ago, would we still have the adt message",
+   "note": 36,
+   "nth": 2
+  },
+  {
+   "day": 12,
+   "q": "how long do i have for the discharge submission",
+   "note": 17,
+   "nth": 3
+  },
+  {
+   "day": 13,
+   "q": "why did we kill the old ssis package",
+   "note": 23,
+   "nth": 1
+  },
+  {
+   "day": 13,
+   "q": "who else is in the oncall rotation",
+   "note": 13,
+   "nth": 0
+  },
+  {
+   "day": 13,
+   "q": "what's kofi's rent",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 14,
+   "q": "what's the vet's phone number for pickle",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 14,
+   "q": "ordering team lunch, anything i need to avoid for myself",
+   "note": 49,
+   "nth": 1
+  },
+  {
+   "day": 14,
+   "q": "nursing renamed a unit, when will it show up in the warehouse",
+   "note": 19,
+   "nth": 1
+  },
+  {
+   "day": 14,
+   "q": "how often does the house supervisor dashboard refresh",
+   "note": 10,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 14,
+   "q": "when do i usually call mom",
+   "note": 53,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 14,
+   "q": "do obs patients count in occupancy",
+   "note": 5,
+   "nth": 0
+  },
+  {
+   "day": 14,
+   "q": "can i add readmission rates to bedflow or is that someone elses",
+   "note": 29,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 15,
+   "q": "is anything still running in SSIS for census",
+   "note": 23,
+   "nth": 2
+  },
+  {
+   "day": 15,
+   "q": "marcus added a package but didnt commit the lockfile, is that ok per our setup",
+   "note": 27,
+   "nth": 4
+  },
+  {
+   "day": 15,
+   "q": "which mornings are my runs",
+   "note": 51,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 15,
+   "q": "what's the servicenow category for access requests",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 15,
+   "q": "when do we revisit the ML discharge model",
+   "note": 40,
+   "nth": 3
+  },
+  {
+   "day": 15,
+   "q": "who has to ok it if i change how occupancy is defined",
+   "note": 2,
+   "nth": 0
+  },
+  {
+   "day": 16,
+   "q": "name of the wiki page with column definitions",
+   "note": 31,
+   "nth": 2
+  },
+  {
+   "day": 16,
+   "q": "when are renatas concerts usually",
+   "note": 46,
+   "nth": 1
+  },
+  {
+   "day": 16,
+   "q": "do i need a veggie option for the lunch and for who",
+   "note": 69,
+   "nth": 2
+  },
+  {
+   "day": 16,
+   "q": "what test does a mart need before i can merge it",
+   "note": 6,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 16,
+   "q": "what's the password for svc_bedflow stored under in key vault",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 16,
+   "q": "which book series was i on",
+   "note": 64,
+   "nth": 1
+  },
+  {
+   "day": 17,
+   "q": "business owner for bedflow?",
+   "note": 2,
+   "nth": 1
+  },
+  {
+   "day": 17,
+   "q": "which AD group name is used for lakeside managers",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 17,
+   "q": "who edits dim_unit's source",
+   "note": 19,
+   "nth": 2
+  },
+  {
+   "day": 17,
+   "q": "what do we dedupe the adt messages on",
+   "note": 8,
+   "nth": 1
+  },
+  {
+   "day": 17,
+   "q": "can northgate just go through the same staging models",
+   "note": 20,
+   "nth": 2
+  },
+  {
+   "day": 18,
+   "q": "when does dev get refreshed",
+   "note": 41,
+   "nth": 1
+  },
+  {
+   "day": 19,
+   "q": "which flights did we book to oaxaca",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 19,
+   "q": "how far back does the encounter incremental reload",
+   "note": 9,
+   "nth": 0
+  },
+  {
+   "day": 19,
+   "q": "when is the FHIR encounter poc due",
+   "note": 44,
+   "nth": 1
+  },
+  {
+   "day": 19,
+   "q": "when does oncall swap over",
+   "note": 13,
+   "nth": 1
+  },
+  {
+   "day": 20,
+   "q": "need to put in PTO for the spring trip, roughly when",
+   "note": 54,
+   "nth": 3
+  },
+  {
+   "day": 20,
+   "q": "remind me what i told you about reply format",
+   "note": 60,
+   "nth": 1
+  },
+  {
+   "day": 20,
+   "q": "are newborns in the census number or not",
+   "note": 5,
+   "nth": 1
+  },
+  {
+   "day": 21,
+   "q": "will a failed dag at 3am page me",
+   "note": 14,
+   "nth": 1
+  },
+  {
+   "day": 21,
+   "q": "writing a system prompt for another bot, what style do i prefer",
+   "note": 60,
+   "nth": 2
+  },
+  {
+   "day": 21,
+   "q": "my test data in dev disappeared, did something overwrite it",
+   "note": 41,
+   "nth": 2
+  },
+  {
+   "day": 22,
+   "q": "warehouse server name?",
+   "note": 3,
+   "nth": 0
+  },
+  {
+   "day": 22,
+   "q": "where do i usually park",
+   "note": 4,
+   "nth": 0
+  },
+  {
+   "day": 22,
+   "q": "cobalt rep emailed again, whats our current answer",
+   "note": 40,
+   "nth": 4
+  },
+  {
+   "day": 23,
+   "q": "analyst wants to know what a field means, where do i point them",
+   "note": 31,
+   "nth": 3
+  },
+  {
+   "day": 23,
+   "q": "whats blocking the airflow upgrade",
+   "note": 26,
+   "nth": 3
+  },
+  {
+   "day": 23,
+   "q": "if its not me or marcus this week who could it be",
+   "note": 13,
+   "nth": 2
+  },
+  {
+   "day": 23,
+   "q": "who is on call this week",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 24,
+   "q": "is there a weekend rule for step down",
+   "note": 38,
+   "nth": 2
+  },
+  {
+   "day": 24,
+   "q": "which SharePoint site is the unit list on",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 25,
+   "q": "what time does the census job kick off at night",
+   "note": 1,
+   "nth": 0
+  },
+  {
+   "day": 25,
+   "q": "should you give me the explanation first or the query",
+   "note": 60,
+   "nth": 3
+  },
+  {
+   "day": 25,
+   "q": "can i volunteer for a tuesday night deploy in may or is that concert season for us",
+   "note": 46,
+   "nth": 2
+  },
+  {
+   "day": 26,
+   "q": "who approves PRs when marcus is out",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 26,
+   "q": "lakeside units not joining to dim_unit, didnt we have something weird with their codes",
+   "note": 11,
+   "nth": 0
+  },
+  {
+   "day": 26,
+   "q": "where did i get the murderbot books",
+   "note": 64,
+   "nth": 2
+  },
+  {
+   "day": 27,
+   "q": "auditor asks what the previous census process was and why it was replaced",
+   "note": 23,
+   "nth": 3
+  },
+  {
+   "day": 27,
+   "q": "what's the sftp server hostname for the kronos drop",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 28,
+   "q": "whats my runbook for rerunning just census called",
+   "note": 34,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 28,
+   "q": "what is marcus working on for january",
+   "note": 44,
+   "nth": 2
+  },
+  {
+   "day": 28,
+   "q": "how often am i supposed to swap the filter",
+   "note": 57,
+   "nth": 1
+  },
+  {
+   "day": 29,
+   "q": "last donated a while back, what interval do i usually follow",
+   "note": 70,
+   "nth": 4
+  },
+  {
+   "day": 29,
+   "q": "what's my goal time for the half",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 29,
+   "q": "what car do i drive, need it for the parking permit form",
+   "note": 4,
+   "nth": 1
+  },
+  {
+   "day": 29,
+   "q": "which box is airflow running the bedflow load on again",
+   "note": 1,
+   "nth": 1
+  },
+  {
+   "day": 29,
+   "q": "what time of day is the census snapshot for occupancy",
+   "note": 5,
+   "nth": 2
+  },
+  {
+   "day": 29,
+   "q": "when did i last change the sumatriptan prescription",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 29,
+   "q": "what db do i connect to in ssms for bedflow",
+   "note": 3,
+   "nth": 1
+  },
+  {
+   "day": 30,
+   "q": "where do i keep my epipens",
+   "note": 49,
+   "nth": 2
+  },
+  {
+   "day": 30,
+   "q": "whats the interface engine that sends us adt",
+   "note": 8,
+   "nth": 2
+  },
+  {
+   "day": 31,
+   "q": "someone asked why our occupied beds are lower than the floor's count, what do we leave out again",
+   "note": 5,
+   "nth": 3
+  },
+  {
+   "day": 31,
+   "q": "someone asked about fhir, who do i send them to",
+   "note": 44,
+   "nth": 3
+  },
+  {
+   "day": 31,
+   "q": "what day do i hand off the pager",
+   "note": 13,
+   "nth": 3
+  },
+  {
+   "day": 31,
+   "q": "drafting an email about tweaking the occupied bed logic, who do i send it to for signoff",
+   "note": 2,
+   "nth": 2
+  },
+  {
+   "day": 31,
+   "q": "do i want paragraphs or bullets from you",
+   "note": 60,
+   "nth": 4
+  },
+  {
+   "day": 32,
+   "q": "whats priyankas role on this again",
+   "note": 2,
+   "nth": 3
+  },
+  {
+   "day": 32,
+   "q": "which campus sends the padded unit codes",
+   "note": 11,
+   "nth": 1
+  },
+  {
+   "day": 32,
+   "q": "what gateway version is installed on pbi-gw-01",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 32,
+   "q": "need to trade an on call week, who can i ask",
+   "note": 13,
+   "nth": 4
+  },
+  {
+   "day": 32,
+   "q": "whats my preference for how you respond when i ask for sql",
+   "note": 60,
+   "nth": 5
+  },
+  {
+   "day": 32,
+   "q": "which sql server version are we on for the warehouse, need to know if i can use a function",
+   "note": 3,
+   "nth": 2
+  },
+  {
+   "day": 32,
+   "q": "why arent we doing full refresh on encounters",
+   "note": 9,
+   "nth": 1
+  },
+  {
+   "day": 32,
+   "q": "what night is band rehearsal and where",
+   "note": 61,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 33,
+   "q": "where do we strip the whitespace off unit codes",
+   "note": 11,
+   "nth": 2
+  },
+  {
+   "day": 33,
+   "q": "nursing wants a different occupancy rule. whose approval do i need",
+   "note": 2,
+   "nth": 4
+  },
+  {
+   "day": 33,
+   "q": "how old is the furnace",
+   "note": 57,
+   "nth": 2
+  },
+  {
+   "day": 33,
+   "q": "when is the Q1 state submission due",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 33,
+   "q": "planning q2 work, whats special about onboarding the new campus",
+   "note": 20,
+   "nth": 3
+  },
+  {
+   "day": 33,
+   "q": "what's the wifi password at home",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 33,
+   "q": "what storage tier is the adt archive on",
+   "note": 36,
+   "nth": 3
+  },
+  {
+   "day": 34,
+   "q": "what's renata's birthday",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 35,
+   "q": "a discharge got entered 2 days late, will the load pick it up",
+   "note": 9,
+   "nth": 2
+  },
+  {
+   "day": 35,
+   "q": "shopping list time, what was the new years dish",
+   "note": 69,
+   "nth": 3
+  },
+  {
+   "day": 35,
+   "q": "which lot at st brigid was it",
+   "note": 4,
+   "nth": 2
+  },
+  {
+   "day": 35,
+   "q": "which fhir resource is the poc about",
+   "note": 44,
+   "nth": 4
+  },
+  {
+   "day": 36,
+   "q": "what time does the sharepoint sync run",
+   "note": 19,
+   "nth": 3
+  },
+  {
+   "day": 36,
+   "q": "security is asking for my vehicle make and year",
+   "note": 4,
+   "nth": 3
+  },
+  {
+   "day": 37,
+   "q": "hvac guy asking for make and year",
+   "note": 57,
+   "nth": 3
+  },
+  {
+   "day": 37,
+   "q": "can i just update dim_unit by hand or does something overwrite it from somewhere",
+   "note": 19,
+   "nth": 4
+  },
+  {
+   "day": 37,
+   "q": "gil wants what exactly to give someone warehouse access, can i just message him",
+   "note": 22,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 37,
+   "q": "do i need an rtrim for lakeside or is it handled already",
+   "note": 11,
+   "nth": 3
+  },
+  {
+   "day": 37,
+   "q": "did nursing ever confirm that 3E thing in writing",
+   "note": 38,
+   "nth": 3
+  },
+  {
+   "day": 38,
+   "q": "what ereader do i have",
+   "note": 64,
+   "nth": 3
+  },
+  {
+   "day": 38,
+   "q": "my partners job, for the benefits form",
+   "note": 46,
+   "nth": 3
+  },
+  {
+   "day": 39,
+   "q": "was the prediction model rejected or just put off",
+   "note": 40,
+   "nth": 5
+  },
+  {
+   "day": 39,
+   "q": "what port is SQLRPT01 listening on",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 39,
+   "q": "row counts doubled in raw adt, do we handle that somewhere and how",
+   "note": 8,
+   "nth": 3
+  },
+  {
+   "day": 39,
+   "q": "how many epipens do i carry",
+   "note": 49,
+   "nth": 3
+  },
+  {
+   "day": 39,
+   "q": "what hours does pagerduty actually go off for the pipelines",
+   "note": 14,
+   "nth": 2
+  },
+  {
+   "day": 39,
+   "q": "whats the quirk with lakeside's adt data",
+   "note": 11,
+   "nth": 4
+  },
+  {
+   "day": 39,
+   "q": "5 west cleaning times aren't matching, what are we joining teletracking on",
+   "note": 33,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 40,
+   "q": "how many heat pump quotes did i want and by when",
+   "note": 63,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 40,
+   "q": "is dev data real or masked, and how often is it copied",
+   "note": 41,
+   "nth": 3
+  },
+  {
+   "day": 41,
+   "q": "does the nightly load wait on clarity or just go on a timer",
+   "note": 1,
+   "nth": 2
+  },
+  {
+   "day": 41,
+   "q": "my sister wants a rec, what sci fi series am i into",
+   "note": 64,
+   "nth": 4
+  },
+  {
+   "day": 41,
+   "q": "stg model that cleans up the unit code spaces, which one",
+   "note": 11,
+   "nth": 5
+  },
+  {
+   "day": 41,
+   "q": "a unit is missing from the dimension, where should it be added",
+   "note": 19,
+   "nth": 5
+  },
+  {
+   "day": 42,
+   "q": "why do we define occupancy the way we do, was it a finance thing",
+   "note": 5,
+   "nth": 4
+  },
+  {
+   "day": 42,
+   "q": "what's mrs delgado's phone number",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 42,
+   "q": "connection string help, host and database for bedflow dw",
+   "note": 3,
+   "nth": 3
+  },
+  {
+   "day": 42,
+   "q": "whos teo",
+   "note": 69,
+   "nth": 4
+  },
+  {
+   "day": 42,
+   "q": "whose passport needs renewing",
+   "note": 54,
+   "nth": 4
+  },
+  {
+   "day": 43,
+   "q": "how long are we in oaxaca",
+   "note": 54,
+   "nth": 5
+  },
+  {
+   "day": 43,
+   "q": "teams channel for airflow alerts?",
+   "note": 14,
+   "nth": 3
+  },
+  {
+   "day": 43,
+   "q": "is northgate an epic site",
+   "note": 20,
+   "nth": 4
+  },
+  {
+   "day": 43,
+   "q": "how many staffed beds does 3 east have",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 43,
+   "q": "what package manager did we go with",
+   "note": 27,
+   "nth": 5
+  },
+  {
+   "day": 44,
+   "q": "writing the case statement for unit type, any day of week exceptions for 3 east?",
+   "note": 38,
+   "nth": 4
+  },
+  {
+   "day": 44,
+   "q": "how many bowls do i need for the new year thing",
+   "note": 69,
+   "nth": 5
+  },
+  {
+   "day": 44,
+   "q": "writing the definition for a new analyst, how is occupancy counted",
+   "note": 5,
+   "nth": 5
+  },
+  {
+   "day": 45,
+   "q": "publish got blocked, what's the bed count check that does that",
+   "note": 25,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 45,
+   "q": "lookback window for encounters??",
+   "note": 9,
+   "nth": 3
+  },
+  {
+   "day": 45,
+   "q": "need to ssh to wherever the census dag lives, whats the hostname",
+   "note": 1,
+   "nth": 3
+  },
+  {
+   "day": 45,
+   "q": "found hardcoded unit exclusions in an old package, is that one still live",
+   "note": 23,
+   "nth": 4
+  },
+  {
+   "day": 45,
+   "q": "is pesto with cashews ok for me",
+   "note": 49,
+   "nth": 4
+  },
+  {
+   "day": 45,
+   "q": "how do unit managers only see their own campus in power bi",
+   "note": 35,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 45,
+   "q": "whats priyanka's phone extension",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 46,
+   "q": "what did heather's last reconciliation come out to",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 46,
+   "q": "new hire wants to watch for failures, which channel do they join",
+   "note": 14,
+   "nth": 4
+  },
+  {
+   "day": 46,
+   "q": "walking out of work, what level did i leave the car on usually",
+   "note": 4,
+   "nth": 4
+  },
+  {
+   "day": 46,
+   "q": "i changed a model, what docs go with it",
+   "note": 31,
+   "nth": 4
+  },
+  {
+   "day": 46,
+   "q": "is our rotation weekly or every two weeks",
+   "note": 13,
+   "nth": 5
+  },
+  {
+   "day": 47,
+   "q": "retention period for the raw feed?",
+   "note": 36,
+   "nth": 4
+  },
+  {
+   "day": 47,
+   "q": "whose layout do we follow for state discharges",
+   "note": 17,
+   "nth": 4
+  },
+  {
+   "day": 47,
+   "q": "which months get busy with band stuff at home",
+   "note": 46,
+   "nth": 4
+  },
+  {
+   "day": 47,
+   "q": "rpt-etl-dev what",
+   "note": 41,
+   "nth": 4
+  },
+  {
+   "day": 47,
+   "q": "if clarity is done by 1:30 when would bedflow actually start",
+   "note": 1,
+   "nth": 4
+  },
+  {
+   "day": 48,
+   "q": "which campus is joining in april",
+   "note": 20,
+   "nth": 5
+  },
+  {
+   "day": 48,
+   "q": "planning date night, what times of year is renata tied up in the evenings",
+   "note": 46,
+   "nth": 5
+  },
+  {
+   "day": 48,
+   "q": "how much PTO do i have left",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 48,
+   "q": "which custom sensor was it that breaks",
+   "note": 26,
+   "nth": 4
+  },
+  {
+   "day": 48,
+   "q": "what's the url of the bedflow dashboard",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 48,
+   "q": "rpt-etl something... which one runs the overnight census",
+   "note": 1,
+   "nth": 5
+  },
+  {
+   "day": 49,
+   "q": "which hl7 message type is the noisy one",
+   "note": 8,
+   "nth": 4
+  },
+  {
+   "day": 49,
+   "q": "is the fhir thing my job?",
+   "note": 44,
+   "nth": 5
+  },
+  {
+   "day": 49,
+   "q": "at the hardware store, filter dimensions??",
+   "note": 57,
+   "nth": 4
+  },
+  {
+   "day": 50,
+   "q": "what brand is our furnace",
+   "note": 57,
+   "nth": 5
+  },
+  {
+   "day": 50,
+   "q": "reviewing a PR with temp tables in a shared model, what's my usual stance",
+   "note": 39,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 50,
+   "q": "sunday med surg count looks high, is stepdown rolled in",
+   "note": 38,
+   "nth": 5
+  },
+  {
+   "day": 50,
+   "q": "SQLRPT what",
+   "note": 3,
+   "nth": 4
+  },
+  {
+   "day": 50,
+   "q": "why didnt i get paged for that midnight failure",
+   "note": 14,
+   "nth": 5
+  },
+  {
+   "day": 51,
+   "q": "whats the reason discharge times change after the fact and how do we cope",
+   "note": 9,
+   "nth": 4
+  },
+  {
+   "day": 51,
+   "q": "how long does the census load usually take to finish",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 52,
+   "q": "name of that retired package?",
+   "note": 23,
+   "nth": 5
+  },
+  {
+   "day": 52,
+   "q": "security wants us on the latest airflow, whats my pushback",
+   "note": 26,
+   "nth": 5
+  },
+  {
+   "day": 52,
+   "q": "renewing hospital parking tag, what do i put for car and lot",
+   "note": 4,
+   "nth": 5
+  },
+  {
+   "day": 52,
+   "q": "feb deadline for the state, what date exactly",
+   "note": 17,
+   "nth": 5
+  },
+  {
+   "day": 52,
+   "q": "can i purge 2021 adt blobs",
+   "note": 36,
+   "nth": 5
+  },
+  {
+   "day": 53,
+   "q": "filling out a ticket, where does the bedflow warehouse live",
+   "note": 3,
+   "nth": 5
+  },
+  {
+   "day": 53,
+   "q": "where do i normally donate",
+   "note": 70,
+   "nth": 5
+  },
+  {
+   "day": 53,
+   "q": "who owns bedflow on the business side",
+   "note": 2,
+   "nth": 5
+  },
+  {
+   "day": 53,
+   "q": "who do i blame, what system sits between epic and us for the adt feed",
+   "note": 8,
+   "nth": 5
+  },
+  {
+   "day": 54,
+   "q": "can i expect mondays dev data to include last weeks prod",
+   "note": 41,
+   "nth": 5
+  },
+  {
+   "day": 55,
+   "q": "filling in the allergy section on a form",
+   "note": 49,
+   "nth": 5
+  },
+  {
+   "day": 55,
+   "q": "remind me of the load strategy i picked for the encounter table",
+   "note": 9,
+   "nth": 5
+  },
+  {
+   "day": 55,
+   "q": "do i own those books or are they library loans",
+   "note": 64,
+   "nth": 5
+  },
+  {
+   "day": 55,
+   "q": "is the dictionary in sharepoint or devops",
+   "note": 31,
+   "nth": 5
+  }
+ ]
+}

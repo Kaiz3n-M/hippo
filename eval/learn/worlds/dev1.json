@@ -1,0 +1,1779 @@
+{
+ "project": "waybill",
+ "notes": [
+  {
+   "n": 1,
+   "about": "project",
+   "text": "Waybill's production Postgres runs on db-01, a Hetzner AX52 in Falkenstein, on version 15.8.",
+   "later": "Waybill's production Postgres moved to db-02 in Helsinki and was upgraded to 17.2 during the Sunday night window; db-01 is now only a cold standby.",
+   "changes": 28
+  },
+  {
+   "n": 2,
+   "about": "project",
+   "text": "Carrier polling for DPD runs every 15 minutes, because their API caps Waybill at 600 requests per hour.",
+   "later": "DPD polling was replaced by their push webhooks, received at /hooks/dpd; a single nightly sweep at 03:00 catches missed events.",
+   "changes": 28
+  },
+  {
+   "n": 3,
+   "about": "project",
+   "text": "Priyanka Deshmukh owns the customer-facing tracking page and reviews every change to its SvelteKit code.",
+   "later": "Priyanka moved to the billing work, so Matteo Brandl now owns the SvelteKit tracking page and reviews its changes.",
+   "changes": 28
+  },
+  {
+   "n": 4,
+   "about": "project",
+   "text": "The new public API v2 is due to go to the first pilot merchant, Kettle & Crane, on 15 January.",
+   "later": "The API v2 pilot with Kettle & Crane slipped to 5 February because OAuth client credentials weren't ready.",
+   "changes": 28
+  },
+  {
+   "n": 5,
+   "about": "project",
+   "text": "Background jobs use River, a Postgres-backed queue for Go, chosen so the team wouldn't have to run RabbitMQ for a four-person shop."
+  },
+  {
+   "n": 6,
+   "about": "project",
+   "text": "The main services are written in Go 1.23: ingestd takes carrier events, apid serves the API and notifyd sends messages."
+  },
+  {
+   "n": 7,
+   "about": "project",
+   "text": "All timestamps are stored as timestamptz in UTC; the carrier's original local time string is kept in raw_event_time for disputes."
+  },
+  {
+   "n": 8,
+   "about": "project",
+   "text": "GLS sends event times without a timezone, so ingestd assumes Europe/Berlin unless the depot code starts with PT."
+  },
+  {
+   "n": 9,
+   "about": "project",
+   "text": "Parcel statuses are normalised to seven values in internal/status/map.go; unknown carrier codes map to in_transit and log a warning."
+  },
+  {
+   "n": 10,
+   "about": "project",
+   "text": "Deploys are done with Kamal from the main branch, never on Fridays after 14:00."
+  },
+  {
+   "n": 11,
+   "about": "project",
+   "text": "CI is Forgejo Actions on a self-hosted runner called ci-box, which tends to fill its disk with Docker layers about every three weeks."
+  },
+  {
+   "n": 12,
+   "about": "project",
+   "text": "Secrets are kept in SOPS files encrypted with age keys; Tobiasz Wrona holds the recovery key printed in the office safe."
+  },
+  {
+   "n": 13,
+   "about": "project",
+   "text": "Nightly pgBackRest backups go to a Hetzner Storage Box with 30 days of retention, and a restore drill is run on the first Monday of each month."
+  },
+  {
+   "n": 14,
+   "about": "project",
+   "text": "The tracking_events table is partitioned by month and partitions older than 18 months are dropped, as promised in the merchant data agreement."
+  },
+  {
+   "n": 15,
+   "about": "project",
+   "text": "Duplicate carrier events are rejected by a unique index on carrier, tracking number, status code and event time."
+  },
+  {
+   "n": 16,
+   "about": "project",
+   "text": "SMS notifications go through seven.io; email goes through Postmark on a separate message stream from password resets."
+  },
+  {
+   "n": 17,
+   "about": "project",
+   "text": "Merchant webhooks are retried with exponential backoff for 24 hours, then the endpoint is disabled and the merchant gets an email."
+  },
+  {
+   "n": 18,
+   "about": "project",
+   "text": "Webhook payloads are signed with HMAC-SHA256 in the X-Waybill-Signature header."
+  },
+  {
+   "n": 19,
+   "about": "project",
+   "text": "Error tracking uses a self-hosted GlitchTip instance, which was picked over Sentry to keep recipient addresses inside the EU."
+  },
+  {
+   "n": 20,
+   "about": "project",
+   "text": "Metrics are in Grafana and Prometheus on mon-01; the alert that matters most is ingest lag above 10 minutes."
+  },
+  {
+   "n": 21,
+   "about": "project",
+   "text": "On-call rotates weekly on Mondays between Tobiasz, Matteo and the user, using ntfy for pages."
+  },
+  {
+   "n": 22,
+   "about": "project",
+   "text": "Ilse Vandermolen is the founder and handles merchant contracts; feature requests go through her before they reach the backlog."
+  },
+  {
+   "n": 23,
+   "about": "project",
+   "text": "The backlog lives in Linear under the team key WAY, and branch names start with the ticket number, like way-412-gls-timezone.",
+   "from": 4
+  },
+  {
+   "n": 24,
+   "about": "project",
+   "text": "Database migrations are plain SQL run by goose, and any column drop waits one full release after the code stops reading it.",
+   "from": 13
+  },
+  {
+   "n": 25,
+   "about": "project",
+   "text": "The Black Friday week peak was about 340 events per second, and the bottleneck was connection exhaustion, fixed by adding PgBouncer in transaction mode."
+  },
+  {
+   "n": 26,
+   "about": "project",
+   "text": "There is a code freeze from 18 December to 4 January for peak parcel season; only fixes approved by Tobiasz ship."
+  },
+  {
+   "n": 27,
+   "about": "project",
+   "text": "The Austrian Post integration still pulls CSV files over SFTP, and filenames with umlauts have broken the importer twice."
+  },
+  {
+   "n": 28,
+   "about": "project",
+   "text": "Redis on app-01 is used only for API rate limiting and can be flushed without losing data."
+  },
+  {
+   "n": 29,
+   "about": "project",
+   "text": "API keys are prefixed wb_live_ or wb_test_ and only their SHA-256 hashes are stored."
+  },
+  {
+   "n": 30,
+   "about": "project",
+   "text": "The default API rate limit is 120 requests per minute per merchant; Nordholm Outdoor has a raised limit of 600.",
+   "from": 6
+  },
+  {
+   "n": 31,
+   "about": "project",
+   "text": "Staging runs on a small CX32 called stage-01 with anonymised data refreshed every Sunday.",
+   "from": 3
+  },
+  {
+   "n": 32,
+   "about": "project",
+   "text": "Carrier responses are recorded as fixtures in testdata/carriers so tests never call live carrier APIs."
+  },
+  {
+   "n": 33,
+   "about": "project",
+   "text": "Caddy terminates TLS and issues certificates on demand for merchants' custom tracking domains."
+  },
+  {
+   "n": 34,
+   "about": "project",
+   "text": "Caddy's on-demand TLS asks apid's /internal/domain-check first, added after someone pointed random domains at the server and hit Let's Encrypt limits."
+  },
+  {
+   "n": 35,
+   "about": "project",
+   "text": "The team decided against Kubernetes in March because two servers and Kamal cover the load and nobody wants to maintain a cluster."
+  },
+  {
+   "n": 36,
+   "about": "project",
+   "text": "Logs are structured with slog and shipped to Loki; recipient names and phone numbers must be redacted before logging."
+  },
+  {
+   "n": 37,
+   "about": "project",
+   "text": "Standup is at 09:45 on Tuesdays and Thursdays only; other days are a written update in the #waybill-dev Zulip stream."
+  },
+  {
+   "n": 38,
+   "about": "project",
+   "text": "Delivery estimates come from a simple median of the last 60 days per carrier and postcode prefix, not a model, so support can explain them."
+  },
+  {
+   "n": 39,
+   "about": "project",
+   "text": "Support tickets arrive in Zammad, and Femi Adeyemi tags the ones needing a developer with 'eng'."
+  },
+  {
+   "n": 40,
+   "about": "project",
+   "text": "The old PHP cron script sync_hermes.php still runs on app-01 and is due to be rewritten in Go in Q1."
+  },
+  {
+   "n": 41,
+   "about": "project",
+   "text": "A penetration test by an outside firm is booked for the week of 22 February, ahead of the Nordholm contract renewal."
+  },
+  {
+   "n": 42,
+   "about": "project",
+   "text": "Feature flags are just a merchant_flags table, cached in apid for 30 seconds."
+  },
+  {
+   "n": 43,
+   "about": "project",
+   "text": "The OpenAPI spec in api/openapi.yaml is the source of truth, and server stubs are generated with oapi-codegen."
+  },
+  {
+   "n": 44,
+   "about": "project",
+   "text": "Status page is at status.waybill.example and is hosted with a different provider so it stays up if Hetzner goes down."
+  },
+  {
+   "n": 45,
+   "about": "person",
+   "text": "The user is Jonas Feld, who lives in a third-floor flat in Leipzig-Plagwitz with his partner Aylin and their daughter.",
+   "from": 5
+  },
+  {
+   "n": 46,
+   "about": "person",
+   "text": "Their daughter Mira is four and goes to a Kita on Karl-Heine-Straße, with pickup by 16:30 on Jonas's days, Monday and Wednesday."
+  },
+  {
+   "n": 47,
+   "about": "person",
+   "text": "Aylin is a physiotherapist and works late on Thursdays, so Jonas cooks that night."
+  },
+  {
+   "n": 48,
+   "about": "person",
+   "text": "Jonas's home server is a used Lenovo M720q running Proxmox, kept in the hallway cupboard."
+  },
+  {
+   "n": 49,
+   "about": "person",
+   "text": "Home Assistant runs in a VM at home, mainly for radiator thermostats and a washing machine finished alert."
+  },
+  {
+   "n": 50,
+   "about": "person",
+   "text": "Family photos are in Immich at home, backed up weekly to a disk at his sister Hanna's flat in Halle."
+  },
+  {
+   "n": 51,
+   "about": "person",
+   "text": "Jonas uses Pi-hole for home DNS and whitelisted the Kita's parent app after it stopped loading."
+  },
+  {
+   "n": 52,
+   "about": "person",
+   "text": "The home connection is behind CGNAT, so he reaches his services through Tailscale."
+  },
+  {
+   "n": 53,
+   "about": "person",
+   "text": "Jonas is lactose intolerant and buys oat milk, though hard cheese is fine for him."
+  },
+  {
+   "n": 54,
+   "about": "person",
+   "text": "He has had lower back pain since spring and does Aylin's ten-minute exercise routine most mornings."
+  },
+  {
+   "n": 55,
+   "about": "person",
+   "text": "Jonas is allergic to birch pollen and starts cetirizine in late March."
+  },
+  {
+   "n": 56,
+   "about": "person",
+   "text": "He rides a steel Surly Cross-Check to the office and fits studded tyres when it freezes."
+  },
+  {
+   "n": 57,
+   "about": "person",
+   "text": "He goes bouldering at a local hall on Tuesday evenings with his friend Deniz."
+  },
+  {
+   "n": 58,
+   "about": "person",
+   "text": "Jonas is learning Turkish with Aylin's mother in mind, doing 20 minutes of Anki on the tram or before bed."
+  },
+  {
+   "n": 59,
+   "about": "person",
+   "text": "The family plans two weeks by train to Izmir and the surrounding coast next September."
+  },
+  {
+   "n": 60,
+   "about": "person",
+   "text": "Jonas drinks filter coffee from a Moccamaster and grinds with a Comandante hand grinder."
+  },
+  {
+   "n": 61,
+   "about": "person",
+   "text": "He prefers answers with the command first and the explanation after."
+  },
+  {
+   "n": 62,
+   "about": "person",
+   "text": "Jonas uses Neovim and a ZSA Voyager split keyboard."
+  },
+  {
+   "n": 63,
+   "about": "person",
+   "text": "His sourdough starter is called Kurt and lives in the fridge, fed on Saturdays.",
+   "from": 2
+  },
+  {
+   "n": 64,
+   "about": "person",
+   "text": "Aylin's birthday is 9 April; Jonas wants to book a pottery course for two as her present."
+  },
+  {
+   "n": 65,
+   "about": "person",
+   "text": "The family rents an allotment plot in Kleinzschocher and grows tomatoes, chard and raspberries."
+  },
+  {
+   "n": 66,
+   "about": "person",
+   "text": "Jonas drives rarely and uses teilAuto car sharing for trips to the hardware store."
+  },
+  {
+   "n": 67,
+   "about": "person",
+   "text": "His passport expires in June 2027, so he needs to renew it before the Turkey trip."
+  },
+  {
+   "n": 68,
+   "about": "person",
+   "text": "He is reading the Murderbot books in English on a Kobo Libra."
+  },
+  {
+   "n": 69,
+   "about": "person",
+   "text": "The household has a grey cat named Pixel who needs a kidney diet food from the vet."
+  },
+  {
+   "n": 70,
+   "about": "person",
+   "text": "Jonas tries to keep work notifications off after 19:00 unless he is on call."
+  }
+ ],
+ "asks": [
+  {
+   "day": 0,
+   "q": "how do austrian post files get to us",
+   "note": 27,
+   "nth": 0
+  },
+  {
+   "day": 0,
+   "q": "how do we calculate the eta",
+   "note": 38,
+   "nth": 0
+  },
+  {
+   "day": 0,
+   "q": "what's the command to clean up docker on the runner, did i script it",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 0,
+   "q": "can i deploy now, its friday afternoon",
+   "note": 10,
+   "nth": 0
+  },
+  {
+   "day": 0,
+   "q": "who sends our texts",
+   "note": 16,
+   "nth": 0
+  },
+  {
+   "day": 1,
+   "q": "why can't random domains get certs from us anymore",
+   "note": 34,
+   "nth": 0
+  },
+  {
+   "day": 1,
+   "q": "when do i feed kurt",
+   "note": 63,
+   "nth": 0
+  },
+  {
+   "day": 1,
+   "q": "gls times are off by an hour for some parcel, what timezone do we assume for them",
+   "note": 8,
+   "nth": 0
+  },
+  {
+   "day": 1,
+   "q": "which grinder do i own",
+   "note": 60,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 1,
+   "q": "kita app stopped loading again, did i have to do something in dns last time",
+   "note": 51,
+   "nth": 0
+  },
+  {
+   "day": 1,
+   "q": "can i just flushall redis",
+   "note": 28,
+   "nth": 0
+  },
+  {
+   "day": 2,
+   "q": "what pg version are we on in prod again",
+   "note": 1,
+   "nth": 0
+  },
+  {
+   "day": 2,
+   "q": "how do we handle gls events with no tz",
+   "note": 8,
+   "nth": 1
+  },
+  {
+   "day": 2,
+   "q": "what book series am i reading atm",
+   "note": 68,
+   "nth": 0
+  },
+  {
+   "day": 2,
+   "q": "what's the staging server called",
+   "note": 31,
+   "nth": 0
+  },
+  {
+   "day": 2,
+   "q": "do we version the webhook payload schema",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 3,
+   "q": "how much disk is left on db-01",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 3,
+   "q": "who is kettle & crane's technical contact",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 3,
+   "q": "how should i name my branch",
+   "note": 23,
+   "nth": 0
+  },
+  {
+   "day": 4,
+   "q": "what floor do i put for the furniture delivery, our flat",
+   "note": 45,
+   "nth": 0
+  },
+  {
+   "day": 4,
+   "q": "what's the ntfy topic name for pages",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 4,
+   "q": "what endpoint does caddy hit before issuing a cert",
+   "note": 34,
+   "nth": 1
+  },
+  {
+   "day": 4,
+   "q": "what's the expiry on merchant api keys",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 5,
+   "q": "new merchant's custom domain has no cert, what check runs first",
+   "note": 34,
+   "nth": 2
+  },
+  {
+   "day": 5,
+   "q": "when is v2 supposed to reach the first merchant",
+   "note": 4,
+   "nth": 0
+  },
+  {
+   "day": 5,
+   "q": "whats the default api limit",
+   "note": 30,
+   "nth": 0
+  },
+  {
+   "day": 6,
+   "q": "are our db timestamps in utc or local?",
+   "note": 7,
+   "nth": 0
+  },
+  {
+   "day": 6,
+   "q": "what keyboard do i have again, want to order spare switches",
+   "note": 62,
+   "nth": 0
+  },
+  {
+   "day": 7,
+   "q": "what blocks ads at home",
+   "note": 51,
+   "nth": 1
+  },
+  {
+   "day": 7,
+   "q": "whats that php script still doing on app-01",
+   "note": 40,
+   "nth": 0
+  },
+  {
+   "day": 8,
+   "q": "merchants endpoint was down overnight, will they still get the webhooks",
+   "note": 17,
+   "nth": 0
+  },
+  {
+   "day": 8,
+   "q": "which go version does ci-box have installed, the exact patch",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 8,
+   "q": "how many requests per hour does GLS allow us",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 9,
+   "q": "what ereader do i have",
+   "note": 68,
+   "nth": 1
+  },
+  {
+   "day": 10,
+   "q": "what did we agree as the SLA uptime for nordholm",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 10,
+   "q": "which part of leipzig do we live in, for the form",
+   "note": 45,
+   "nth": 1
+  },
+  {
+   "day": 10,
+   "q": "what do we use to ship to prod",
+   "note": 10,
+   "nth": 1
+  },
+  {
+   "day": 10,
+   "q": "what tyre size are my studded ones",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 10,
+   "q": "want to buy the next murderbot, which language have i been reading them in",
+   "note": 68,
+   "nth": 2
+  },
+  {
+   "day": 10,
+   "q": "customer disputes delivery time, where do i find the time exactly as the carrier sent it",
+   "note": 7,
+   "nth": 1
+  },
+  {
+   "day": 11,
+   "q": "who do i need to tag for review on a svelte change",
+   "note": 3,
+   "nth": 0
+  },
+  {
+   "day": 11,
+   "q": "merchant getting 429s, how many calls a minute are they allowed normally",
+   "note": 30,
+   "nth": 1
+  },
+  {
+   "day": 11,
+   "q": "when are we rewriting the hermes sync",
+   "note": 40,
+   "nth": 1
+  },
+  {
+   "day": 12,
+   "q": "can i drop the old column in the same release",
+   "note": 24,
+   "nth": 0
+  },
+  {
+   "day": 12,
+   "q": "how long do we keep tracking events",
+   "note": 14,
+   "nth": 0
+  },
+  {
+   "day": 12,
+   "q": "which evening is bouldering",
+   "note": 57,
+   "nth": 0
+  },
+  {
+   "day": 13,
+   "q": "what's the number for our vet",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 13,
+   "q": "whats our linear team key",
+   "note": 23,
+   "nth": 1
+  },
+  {
+   "day": 13,
+   "q": "which editor am i on, need the right LSP setup instructions",
+   "note": 62,
+   "nth": 1
+  },
+  {
+   "day": 13,
+   "q": "which port does apid listen on",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 14,
+   "q": "which branch gets deployed",
+   "note": 10,
+   "nth": 2
+  },
+  {
+   "day": 14,
+   "q": "what food does the cat need",
+   "note": 69,
+   "nth": 0
+  },
+  {
+   "day": 14,
+   "q": "where's my starter",
+   "note": 63,
+   "nth": 1
+  },
+  {
+   "day": 14,
+   "q": "why am i on dinner duty thursdays again",
+   "note": 47,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 14,
+   "q": "what do we even use redis for",
+   "note": 28,
+   "nth": 1
+  },
+  {
+   "day": 14,
+   "q": "merchant wants a parcel history from two years ago, do we still have it",
+   "note": 14,
+   "nth": 1
+  },
+  {
+   "day": 15,
+   "q": "how often do we hit DPD for updates",
+   "note": 2,
+   "nth": 0
+  },
+  {
+   "day": 15,
+   "q": "is delivery prediction using ML?",
+   "note": 38,
+   "nth": 1
+  },
+  {
+   "day": 16,
+   "q": "how do i remap a layer on my keyboard, the split one, whats the model",
+   "note": 62,
+   "nth": 2
+  },
+  {
+   "day": 16,
+   "q": "filling in the household insurance, who lives in our flat",
+   "note": 45,
+   "nth": 2
+  },
+  {
+   "day": 16,
+   "q": "is staging data real customer data?",
+   "note": 31,
+   "nth": 1
+  },
+  {
+   "day": 16,
+   "q": "how often is the age key rotated",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 17,
+   "q": "how far back does the estimate look",
+   "note": 38,
+   "nth": 2
+  },
+  {
+   "day": 17,
+   "q": "where does the offsite copy of our photos go",
+   "note": 50,
+   "nth": 0
+  },
+  {
+   "day": 17,
+   "q": "what stops the same scan being inserted twice",
+   "note": 15,
+   "nth": 0
+  },
+  {
+   "day": 18,
+   "q": "how often do the family pics get backed up",
+   "note": 50,
+   "nth": 1
+  },
+  {
+   "day": 18,
+   "q": "is there any php left in our stack",
+   "note": 40,
+   "nth": 2
+  },
+  {
+   "day": 19,
+   "q": "how much do we pay seven.io per sms",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 19,
+   "q": "how big is the storage box",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 19,
+   "q": "whos on call this week",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 19,
+   "q": "which depot prefix gets treated differently for gls",
+   "note": 8,
+   "nth": 2
+  },
+  {
+   "day": 19,
+   "q": "what's the polling interval for UPS",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 19,
+   "q": "who do i climb with",
+   "note": 57,
+   "nth": 1
+  },
+  {
+   "day": 20,
+   "q": "what bike do i have, need to order a rear rack",
+   "note": 56,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 20,
+   "q": "aylin cant open the parents app on wifi, ideas from before?",
+   "note": 51,
+   "nth": 2
+  },
+  {
+   "day": 21,
+   "q": "which server is redis on",
+   "note": 28,
+   "nth": 2
+  },
+  {
+   "day": 21,
+   "q": "deniz wants to know if im coming, what day do we normally go",
+   "note": 57,
+   "nth": 2
+  },
+  {
+   "day": 22,
+   "q": "when does the code freeze end",
+   "note": 26,
+   "nth": 0
+  },
+  {
+   "day": 22,
+   "q": "dpd resent a whole batch, will we get duplicate events?",
+   "note": 15,
+   "nth": 1
+  },
+  {
+   "day": 22,
+   "q": "hermes data not syncing, which script handles it",
+   "note": 40,
+   "nth": 3
+  },
+  {
+   "day": 23,
+   "q": "what tool runs our migrations",
+   "note": 24,
+   "nth": 1
+  },
+  {
+   "day": 23,
+   "q": "who owns the tracking page",
+   "note": 3,
+   "nth": 1
+  },
+  {
+   "day": 23,
+   "q": "who's our pilot for the new public api",
+   "note": 4,
+   "nth": 1
+  },
+  {
+   "day": 23,
+   "q": "what column type do we use for times",
+   "note": 7,
+   "nth": 2
+  },
+  {
+   "day": 24,
+   "q": "sms not arriving, which providers dashboard do i check",
+   "note": 16,
+   "nth": 1
+  },
+  {
+   "day": 24,
+   "q": "can i book dinner on tuesday or do i have something",
+   "note": 57,
+   "nth": 3
+  },
+  {
+   "day": 25,
+   "q": "merchant says dpd status is stale, what's the longest we'd normally wait before polling again",
+   "note": 2,
+   "nth": 1
+  },
+  {
+   "day": 25,
+   "q": "where's the status mapping code",
+   "note": 9,
+   "nth": 0
+  },
+  {
+   "day": 25,
+   "q": "how is the tracking_events table partitioned",
+   "note": 14,
+   "nth": 2
+  },
+  {
+   "day": 25,
+   "q": "which box is the live database on",
+   "note": 1,
+   "nth": 1
+  },
+  {
+   "day": 25,
+   "q": "whats raw_event_time for",
+   "note": 7,
+   "nth": 3
+  },
+  {
+   "day": 25,
+   "q": "why cant i just port forward at home",
+   "note": 52,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 25,
+   "q": "how do i sideload onto my reader, which one is it",
+   "note": 68,
+   "nth": 3
+  },
+  {
+   "day": 26,
+   "q": "why dont we just poll dpd every minute?",
+   "note": 2,
+   "nth": 2
+  },
+  {
+   "day": 26,
+   "q": "when does the nordholm contract actually expire",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 26,
+   "q": "whats my climbing buddys name",
+   "note": 57,
+   "nth": 4
+  },
+  {
+   "day": 26,
+   "q": "can i ship this small fix over christmas",
+   "note": 26,
+   "nth": 1
+  },
+  {
+   "day": 27,
+   "q": "whats the connection pool size set to in pgbouncer",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 27,
+   "q": "did i name the sourdough thing? what was it",
+   "note": 63,
+   "nth": 2
+  },
+  {
+   "day": 27,
+   "q": "where do tickets live",
+   "note": 23,
+   "nth": 2
+  },
+  {
+   "day": 27,
+   "q": "ordering cat stuff, anything special for pixel",
+   "note": 69,
+   "nth": 1
+  },
+  {
+   "day": 28,
+   "q": "who else is in the on call rotation",
+   "note": 21,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 28,
+   "q": "why did we add the domain check thing",
+   "note": 34,
+   "nth": 3
+  },
+  {
+   "day": 28,
+   "q": "how long do i have until kettle & crane get access",
+   "note": 4,
+   "nth": 2
+  },
+  {
+   "day": 28,
+   "q": "a friend asks what im reading",
+   "note": 68,
+   "nth": 4
+  },
+  {
+   "day": 29,
+   "q": "which fields make up the dedupe key",
+   "note": 15,
+   "nth": 2
+  },
+  {
+   "day": 29,
+   "q": "what grind setting do i use on the comandante",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 29,
+   "q": "what do we use instead of google photos",
+   "note": 50,
+   "nth": 2
+  },
+  {
+   "day": 29,
+   "q": "would restarting redis lose any parcel data",
+   "note": 28,
+   "nth": 3
+  },
+  {
+   "day": 30,
+   "q": "do we write migrations in go or sql",
+   "note": 24,
+   "nth": 2
+  },
+  {
+   "day": 30,
+   "q": "ssh'ing in to check slow queries, whats the hostname of the prod db server",
+   "note": 1,
+   "nth": 2
+  },
+  {
+   "day": 30,
+   "q": "portuguese gls depot showing weird times, is there a special case?",
+   "note": 8,
+   "nth": 3
+  },
+  {
+   "day": 30,
+   "q": "did i whitelist anything on the pihole",
+   "note": 51,
+   "nth": 3
+  },
+  {
+   "day": 31,
+   "q": "what am i running for home dns",
+   "note": 51,
+   "nth": 4
+  },
+  {
+   "day": 31,
+   "q": "who has to approve a deploy during peak season",
+   "note": 26,
+   "nth": 2
+  },
+  {
+   "day": 31,
+   "q": "does GLS send timezone info at all",
+   "note": 8,
+   "nth": 4
+  },
+  {
+   "day": 32,
+   "q": "how long do we keep retrying a webhook",
+   "note": 17,
+   "nth": 1
+  },
+  {
+   "day": 32,
+   "q": "rules for removing a db column?",
+   "note": 24,
+   "nth": 3
+  },
+  {
+   "day": 32,
+   "q": "which day is the bin collection for paper",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 32,
+   "q": "whats the friday cutoff for releases",
+   "note": 10,
+   "nth": 3
+  },
+  {
+   "day": 32,
+   "q": "recommend a case for my split keyboard",
+   "note": 62,
+   "nth": 3
+  },
+  {
+   "day": 32,
+   "q": "need the right pg_dump client, what major/minor is production running",
+   "note": 1,
+   "nth": 3
+  },
+  {
+   "day": 32,
+   "q": "neighbour is cat sitting, whats her name and what can she eat",
+   "note": 69,
+   "nth": 2
+  },
+  {
+   "day": 32,
+   "q": "is deduping done in go or in the db",
+   "note": 15,
+   "nth": 3
+  },
+  {
+   "day": 32,
+   "q": "whats the date for the api v2 pilot",
+   "note": 4,
+   "nth": 3
+  },
+  {
+   "day": 33,
+   "q": "writing a new table, how should i store datetimes to match the rest",
+   "note": 7,
+   "nth": 4
+  },
+  {
+   "day": 33,
+   "q": "do i need to warn the movers about stairs, what storey are we on",
+   "note": 45,
+   "nth": 3
+  },
+  {
+   "day": 33,
+   "q": "how long is that back routine",
+   "note": 54,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 33,
+   "q": "when does my passport run out",
+   "note": 67,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 33,
+   "q": "starting on ticket 530 about hermes, what's the branch format",
+   "note": 23,
+   "nth": 3
+  },
+  {
+   "day": 34,
+   "q": "where do i get pixels food from",
+   "note": 69,
+   "nth": 3
+  },
+  {
+   "day": 34,
+   "q": "importer crashed on a post.at file again, any known cause",
+   "note": 27,
+   "nth": 1
+  },
+  {
+   "day": 34,
+   "q": "when do old partitions get dropped",
+   "note": 14,
+   "nth": 3
+  },
+  {
+   "day": 35,
+   "q": "what do we use for email delivery",
+   "note": 16,
+   "nth": 2
+  },
+  {
+   "day": 35,
+   "q": "is it feature/... or ticket number first for branches",
+   "note": 23,
+   "nth": 4
+  },
+  {
+   "day": 35,
+   "q": "a merchant wants the delivery timeline restyled on the page their customers see, who should i talk to",
+   "note": 3,
+   "nth": 2
+  },
+  {
+   "day": 35,
+   "q": "where do i find the glitchtip login",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 35,
+   "q": "does nordholm have a higher limit",
+   "note": 30,
+   "nth": 2
+  },
+  {
+   "day": 35,
+   "q": "stopped reading legacy_ref today, when can it actually go",
+   "note": 24,
+   "nth": 4
+  },
+  {
+   "day": 35,
+   "q": "how often does staging get refreshed",
+   "note": 31,
+   "nth": 2
+  },
+  {
+   "day": 35,
+   "q": "whats the retention we promised merchants in the data agreement",
+   "note": 14,
+   "nth": 4
+  },
+  {
+   "day": 36,
+   "q": "how much is the allotment rent per year",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 36,
+   "q": "two events same status but different timestamps, do they both get stored?",
+   "note": 15,
+   "nth": 4
+  },
+  {
+   "day": 36,
+   "q": "what are we growing at the allotment",
+   "note": 65,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 36,
+   "q": "what's the webhook timeout before we count an attempt as failed",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 36,
+   "q": "how do i add a schema change, goose or something else",
+   "note": 24,
+   "nth": 5
+  },
+  {
+   "day": 37,
+   "q": "what rate do we give nordholm outdoor",
+   "note": 30,
+   "nth": 3
+  },
+  {
+   "day": 37,
+   "q": "what happens if a carrier sends a code we've never seen",
+   "note": 9,
+   "nth": 1
+  },
+  {
+   "day": 37,
+   "q": "how many merchants do we have right now",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 37,
+   "q": "where is db-01 actually hosted, which hetzner location and server model",
+   "note": 1,
+   "nth": 4
+  },
+  {
+   "day": 38,
+   "q": "going away over a saturday, what's kurt's usual feeding day so i can ask aylin",
+   "note": 63,
+   "nth": 3
+  },
+  {
+   "day": 38,
+   "q": "are password reset mails mixed in with the parcel notifications?",
+   "note": 16,
+   "nth": 3
+  },
+  {
+   "day": 38,
+   "q": "rate limit counters are stuck for a merchant, where are they kept",
+   "note": 28,
+   "nth": 4
+  },
+  {
+   "day": 39,
+   "q": "what language will the new hermes sync be in",
+   "note": 40,
+   "nth": 4
+  },
+  {
+   "day": 39,
+   "q": "how many parcel statuses do we have",
+   "note": 9,
+   "nth": 2
+  },
+  {
+   "day": 39,
+   "q": "is austrian post an api or csv thing",
+   "note": 27,
+   "nth": 2
+  },
+  {
+   "day": 39,
+   "q": "what's our wifi password",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 40,
+   "q": "what's the one alert we really care about, and at what threshold",
+   "note": 20,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 40,
+   "q": "new pilot asks how many requests per minute they can send",
+   "note": 30,
+   "nth": 4
+  },
+  {
+   "day": 40,
+   "q": "why did i start learning turkish again",
+   "note": 58,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 41,
+   "q": "when are we doing the izmir trip",
+   "note": 59,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 41,
+   "q": "new guy asks how we roll out, what tool is it",
+   "note": 10,
+   "nth": 4
+  },
+  {
+   "day": 41,
+   "q": "hanna asks why theres a disk of ours at her place",
+   "note": 50,
+   "nth": 3
+  },
+  {
+   "day": 42,
+   "q": "writing to Ilse, remind me which shop is trying v2 first",
+   "note": 4,
+   "nth": 4
+  },
+  {
+   "day": 42,
+   "q": "need to rotate the sms api key, which service is it",
+   "note": 16,
+   "nth": 4
+  },
+  {
+   "day": 42,
+   "q": "if the home server dies are mira's baby photos safe somewhere else? where",
+   "note": 50,
+   "nth": 4
+  },
+  {
+   "day": 42,
+   "q": "how many events/sec did we hit at black friday",
+   "note": 25,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 42,
+   "q": "whats dpds request limit for us",
+   "note": 2,
+   "nth": 3
+  },
+  {
+   "day": 43,
+   "q": "did we ever run into lets encrypt limits",
+   "note": 34,
+   "nth": 4
+  },
+  {
+   "day": 43,
+   "q": "how do i know which support tickets are meant for devs",
+   "note": 39,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 43,
+   "q": "can i merge my own sveltekit fix or does someone have to look first",
+   "note": 3,
+   "nth": 3
+  },
+  {
+   "day": 43,
+   "q": "why cant pixel have normal cat food",
+   "note": 69,
+   "nth": 4
+  },
+  {
+   "day": 44,
+   "q": "some app works on mobile data but not at home, what did the kita one turn out to need",
+   "note": 51,
+   "nth": 5
+  },
+  {
+   "day": 44,
+   "q": "when's the pentest",
+   "note": 41,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 44,
+   "q": "whats priyanka responsible for again",
+   "note": 3,
+   "nth": 4
+  },
+  {
+   "day": 45,
+   "q": "what colour is our cat, for the lost pet form template",
+   "note": 69,
+   "nth": 5
+  },
+  {
+   "day": 45,
+   "q": "need to add a new hermes code, which file",
+   "note": 9,
+   "nth": 3
+  },
+  {
+   "day": 45,
+   "q": "which city is the photo backup disk in",
+   "note": 50,
+   "nth": 5
+  },
+  {
+   "day": 45,
+   "q": "when is aylin's mum visiting",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 46,
+   "q": "whats the default zone ingestd applies to gls scans",
+   "note": 8,
+   "nth": 5
+  },
+  {
+   "day": 46,
+   "q": "are my murderbot books the german or english ones",
+   "note": 68,
+   "nth": 5
+  },
+  {
+   "day": 46,
+   "q": "someone asked my editor at standup lol, whats the plugin friendly one i use",
+   "note": 62,
+   "nth": 4
+  },
+  {
+   "day": 46,
+   "q": "postmark or something else for notification mail, and is it separate from the account emails?",
+   "note": 16,
+   "nth": 5
+  },
+  {
+   "day": 47,
+   "q": "which firm is doing the pen test",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 47,
+   "q": "is kettle and crane starting before or after mid january",
+   "note": 4,
+   "nth": 5
+  },
+  {
+   "day": 47,
+   "q": "when did the last restore drill fail, if ever",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 47,
+   "q": "thinking of adding more dpd lookups, how much headroom per hour does their api give us in total",
+   "note": 2,
+   "nth": 4
+  },
+  {
+   "day": 47,
+   "q": "what happens after webhook retries give up",
+   "note": 17,
+   "nth": 2
+  },
+  {
+   "day": 48,
+   "q": "merchant asks why eta says thursday, how do i explain the method",
+   "note": 38,
+   "nth": 3
+  },
+  {
+   "day": 49,
+   "q": "jira or linear? and what prefix do the issues have",
+   "note": 23,
+   "nth": 5
+  },
+  {
+   "day": 49,
+   "q": "customer says the tracking page looks broken on iphone, whose area is that",
+   "note": 3,
+   "nth": 5
+  },
+  {
+   "day": 49,
+   "q": "disk on db is growing, do we ever prune the events table",
+   "note": 14,
+   "nth": 5
+  },
+  {
+   "day": 49,
+   "q": "do we throw away the carriers original time string after converting?",
+   "note": 7,
+   "nth": 5
+  },
+  {
+   "day": 49,
+   "q": "how many vacation days do i have left",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 50,
+   "q": "is the climbing thing weekly on tuesdays or thursdays",
+   "note": 57,
+   "nth": 5
+  },
+  {
+   "day": 50,
+   "q": "a shop says their webhook got switched off, why would that happen",
+   "note": 17,
+   "nth": 3
+  },
+  {
+   "day": 50,
+   "q": "what protocol do we pull from österreichische post with",
+   "note": 27,
+   "nth": 3
+  },
+  {
+   "day": 51,
+   "q": "what hardware is my home server",
+   "note": 48,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 51,
+   "q": "found a cron job calling sync_hermes, can i delete it or is it still in use",
+   "note": 40,
+   "nth": 5
+  },
+  {
+   "day": 51,
+   "q": "if hetzner goes down does the status page go down too?",
+   "note": 44,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 51,
+   "q": "is anything important in redis",
+   "note": 28,
+   "nth": 5
+  },
+  {
+   "day": 51,
+   "q": "my test records on stage vanished monday, why",
+   "note": 31,
+   "nth": 3
+  },
+  {
+   "day": 51,
+   "q": "dpd poll interval?",
+   "note": 2,
+   "nth": 5
+  },
+  {
+   "day": 52,
+   "q": "how is the starter stored",
+   "note": 63,
+   "nth": 4
+  },
+  {
+   "day": 52,
+   "q": "when is mira's next dentist appointment",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 52,
+   "q": "what size is the staging box",
+   "note": 31,
+   "nth": 4
+  },
+  {
+   "day": 52,
+   "q": "do we tell merchants when we disable their endpoint",
+   "note": 17,
+   "nth": 4
+  },
+  {
+   "day": 52,
+   "q": "what flour ratio do i feed the starter",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 52,
+   "q": "when did the freeze start",
+   "note": 26,
+   "nth": 3
+  },
+  {
+   "day": 52,
+   "q": "have we had problems with special characters in filenames before",
+   "note": 27,
+   "nth": 4
+  },
+  {
+   "day": 52,
+   "q": "estimates are grouped by what exactly",
+   "note": 38,
+   "nth": 4
+  },
+  {
+   "day": 52,
+   "q": "seeing warnings and parcels stuck on in transit, could that be unmapped codes? what do we do with those",
+   "note": 9,
+   "nth": 4
+  },
+  {
+   "day": 53,
+   "q": "which service decides whether a domain is allowed for on demand tls",
+   "note": 34,
+   "nth": 5
+  },
+  {
+   "day": 53,
+   "q": "kurt schedule?",
+   "note": 63,
+   "nth": 5
+  },
+  {
+   "day": 53,
+   "q": "looking for a plumber near us, what's our neighbourhood",
+   "note": 45,
+   "nth": 4
+  },
+  {
+   "day": 53,
+   "q": "planning a refactor, from which january date can it go out",
+   "note": 26,
+   "nth": 4
+  },
+  {
+   "day": 54,
+   "q": "hotfix sitting on a feature branch, can i deploy straight from there normally?",
+   "note": 10,
+   "nth": 5
+  },
+  {
+   "day": 54,
+   "q": "is anyone on a custom rate limit?",
+   "note": 30,
+   "nth": 5
+  },
+  {
+   "day": 54,
+   "q": "retry strategy for outgoing hooks?",
+   "note": 17,
+   "nth": 5
+  },
+  {
+   "day": 54,
+   "q": "what's in the unique index for carrier events",
+   "note": 15,
+   "nth": 5
+  },
+  {
+   "day": 54,
+   "q": "merchant asks how many different states a shipment can be in on our side",
+   "note": 9,
+   "nth": 5
+  },
+  {
+   "day": 54,
+   "q": "what's the timeout on the austrian post sftp pull",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 54,
+   "q": "filling in a vendor form: what hardware does our main postgres sit on?",
+   "note": 1,
+   "nth": 5
+  },
+  {
+   "day": 54,
+   "q": "how long does loki keep logs",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 54,
+   "q": "why does the austria import keep falling over on some files",
+   "note": 27,
+   "nth": 5
+  },
+  {
+   "day": 54,
+   "q": "mean or median for delivery times, and over what window",
+   "note": 38,
+   "nth": 5
+  },
+  {
+   "day": 54,
+   "q": "how many of us are there at home, for the kita tax thing",
+   "note": 45,
+   "nth": 5
+  },
+  {
+   "day": 55,
+   "q": "need to ssh into staging, which machine",
+   "note": 31,
+   "nth": 5
+  },
+  {
+   "day": 55,
+   "q": "which pottery studio did i look at",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 55,
+   "q": "need a firmware update for my keeb, which is it",
+   "note": 62,
+   "nth": 5
+  },
+  {
+   "day": 55,
+   "q": "whats hanna's new address",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 55,
+   "q": "are we frozen right now or is that only around black friday",
+   "note": 26,
+   "nth": 5
+  }
+ ]
+}

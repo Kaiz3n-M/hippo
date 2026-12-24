@@ -1628,6 +1628,16 @@ directly comparable with today's 83%, because the defaults and the bench (which
 now searches project and global memory together, as the agent does) have
 changed since.
 
+Measured in December 2026, on 0.16's code:
+- **Keeping the user's wordings with the memory they turned out to be about**,
+  over eight simulated weeks: the right memory in 96.7% of replies instead of
+  94.8%, no better than just counting uses (96.8%), and no more right answers
+  than with the wordings given to random memories
+  ([eval/learn](../eval/learn/README.md)).
+- **Quoting what sounded like a lasting order in the question at the end of a
+  turn**, on real prompts of 15 developers: 14 of 45 lasting instructions
+  stored, against 15 without it ([eval/hear](../eval/hear/README.md)).
+
 Measured while building [playbooks](#playbooks), on 80 held-out sessions
 (`eval/playbooks/taught-heldout2.json`):
 - **A record of what ran, when nobody saved a playbook**: the user's words

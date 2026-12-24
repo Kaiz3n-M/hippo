@@ -1,0 +1,1779 @@
+{
+ "project": "frostline",
+ "notes": [
+  {
+   "n": 1,
+   "about": "project",
+   "text": "Frostline, the new R290 air-to-water controller firmware, has its release candidate freeze set for 12 February 2027 so the Kiwa certification samples can ship on time.",
+   "later": "The Frostline release candidate freeze moved from 12 February to 5 March 2027 because the Kiwa certification slot was rebooked after a compressor supplier delay.",
+   "changes": 28
+  },
+  {
+   "n": 2,
+   "about": "project",
+   "text": "Sanne Verbeek owns the Frostline defrost state machine and reviews every change under src/defrost/.",
+   "later": "Sanne Verbeek has moved to the inverter team, so Tomasz Wrona now owns the Frostline defrost state machine and reviews src/defrost/.",
+   "changes": 28
+  },
+  {
+   "n": 3,
+   "about": "person",
+   "text": "They cycle the 11 km to the Deventer office on a blue Gazelle touring bike on most days.",
+   "later": "Since the Gazelle was stolen from Deventer station, they commute the 11 km on a second-hand Koga Miyata.",
+   "changes": 28
+  },
+  {
+   "n": 4,
+   "about": "project",
+   "text": "Frostline CI builds run on the self-hosted GitLab runner 'kelvin', a Ryzen box under Daan's desk.",
+   "later": "Frostline CI builds moved off 'kelvin' to the rack VM 'rankine' after kelvin's SSD failed.",
+   "changes": 28
+  },
+  {
+   "n": 5,
+   "about": "project",
+   "text": "The Frostline target MCU is an STM32G0B1 with 512 KB flash, split into two 240 KB application slots plus bootloader and settings."
+  },
+  {
+   "n": 6,
+   "about": "project",
+   "text": "Frostline runs FreeRTOS 10.6 with static allocation only; pvPortMalloc is banned after a heap fragmentation fault in the previous controller."
+  },
+  {
+   "n": 7,
+   "about": "project",
+   "text": "Toolchain is pinned to arm-none-eabi-gcc 13.2 inside the Docker image fl-build:7 so binaries are reproducible for certification."
+  },
+  {
+   "n": 8,
+   "about": "project",
+   "text": "The hardware-in-the-loop rig is driven from the Linux host 'carnot' in lab B2, which simulates the NTC sensors through a DAC board."
+  },
+  {
+   "n": 9,
+   "about": "project",
+   "text": "Flashing on the bench uses a SEGGER J-Link EDU replacement, the J-Link Plus with serial ending 4471, labelled 'Frostline only'."
+  },
+  {
+   "n": 10,
+   "about": "project",
+   "text": "Modbus RTU to the indoor unit runs at 19200 baud, 8E1, with the outdoor unit at slave address 17."
+  },
+  {
+   "n": 11,
+   "about": "project",
+   "text": "Register 40112 reports discharge temperature in tenths of a degree, signed; installers' tools break if the scaling changes."
+  },
+  {
+   "n": 12,
+   "about": "project",
+   "text": "Commit messages start with the Jira key, such as FRL-231, or the merge check rejects them."
+  },
+  {
+   "n": 13,
+   "about": "project",
+   "text": "MISRA C:2012 is checked with Cppcheck Premium, and each deviation needs an entry in docs/deviations.md with a named approver."
+  },
+  {
+   "n": 14,
+   "about": "project",
+   "text": "Electronic expansion valve control was changed from plain PID to PID with superheat feed-forward to stop hunting below -10 °C."
+  },
+  {
+   "n": 15,
+   "about": "project",
+   "text": "The minimum compressor off-time is 180 seconds, a hard requirement from the scroll compressor supplier to let pressures equalise."
+  },
+  {
+   "n": 16,
+   "about": "project",
+   "text": "Henk Aalbers in the service department reports field faults every Monday from the Zwolle and Apeldoorn installers."
+  },
+  {
+   "n": 17,
+   "about": "project",
+   "text": "Error code E47 means flow switch open; it is debounced for 5 seconds because air bubbles after commissioning caused false trips."
+  },
+  {
+   "n": 18,
+   "about": "project",
+   "text": "OTA updates go through the ESP32-C3 Wi-Fi module, which only relays the image; the STM32 verifies the Ed25519 signature itself."
+  },
+  {
+   "n": 19,
+   "about": "project",
+   "text": "The signing key lives on a YubiHSM 2 that only Marieke de Groot and Daan can use."
+  },
+  {
+   "n": 20,
+   "about": "project",
+   "text": "Climate chamber bookings are made in the shared Outlook calendar 'Kamer Noord', usually two weeks ahead."
+  },
+  {
+   "n": 21,
+   "about": "project",
+   "text": "Frostline standup is at 09:15 on Monday, Wednesday and Friday, kept short because Daan joins from Ghent."
+  },
+  {
+   "n": 22,
+   "about": "project",
+   "text": "Logs from the bench are captured over SEGGER RTT and decoded with the script tools/rttdecode.py."
+  },
+  {
+   "n": 23,
+   "about": "project",
+   "text": "The watchdog timeout is 2 seconds, and only the supervisor task may kick it after all other tasks have checked in."
+  },
+  {
+   "n": 24,
+   "about": "project",
+   "text": "Settings are stored in an external FM24CL64 FRAM rather than flash, to avoid wear from the runtime hour counters."
+  },
+  {
+   "n": 25,
+   "about": "project",
+   "text": "R290 leak sensor handling must stop the compressor and run the fan at full speed within 10 seconds, per the safety concept based on IEC 60335-2-40."
+  },
+  {
+   "n": 26,
+   "about": "project",
+   "text": "Priya Nair in test writes the HIL cases in pytest and wants a new fault code to arrive with its test stimulus described."
+  },
+  {
+   "n": 27,
+   "about": "project",
+   "text": "The main branch is protected and release branches are named rel/x.y; hotfixes are cherry-picked from main, never the reverse."
+  },
+  {
+   "n": 28,
+   "about": "project",
+   "text": "Frost detection uses the difference between coil and ambient temperature plus fan current, since a fixed 45-minute timer wasted energy in dry weather."
+  },
+  {
+   "n": 29,
+   "about": "project",
+   "text": "The 4-way valve is switched only after the compressor drops to 30 Hz, to reduce the bang customers complained about."
+  },
+  {
+   "n": 30,
+   "about": "project",
+   "text": "The inverter board talks over CAN at 250 kbit/s, and its firmware comes from the supplier in Padua as a binary blob."
+  },
+  {
+   "n": 31,
+   "about": "project",
+   "text": "Unit tests run on the host with Unity and CMock; the coverage gate for src/safety/ is 90 percent branch coverage."
+  },
+  {
+   "n": 32,
+   "about": "project",
+   "text": "Board revision C swapped the ambient NTC from 10k to 50k, so firmware reads the revision from two strap pins on PC6 and PC7."
+  },
+  {
+   "n": 33,
+   "about": "project",
+   "text": "The pilot installation is at a farmhouse in Raalte, where the unit uploads telemetry every 60 seconds to an InfluxDB instance."
+  },
+  {
+   "n": 34,
+   "about": "project",
+   "text": "Grafana dashboards for the pilot are at grafana.lab.internal under the folder 'FRL Raalte'."
+  },
+  {
+   "n": 35,
+   "about": "project",
+   "text": "The SG Ready inputs are sampled with a 1 second filter and must be documented for the German market manual."
+  },
+  {
+   "n": 36,
+   "about": "project",
+   "text": "Water pump PWM is inverted on the Grundfos UPM3, so 5 percent duty means full speed.",
+   "from": 6
+  },
+  {
+   "n": 37,
+   "about": "project",
+   "text": "Legionella cycle defaults to Sunday at 03:00 and heats the tank to 60 °C, chosen to fall in low tariff hours.",
+   "from": 5
+  },
+  {
+   "n": 38,
+   "about": "project",
+   "text": "Open bug FRL-388: the RTC drifts about 40 seconds a day on rev B boards because of wrong crystal load capacitors."
+  },
+  {
+   "n": 39,
+   "about": "project",
+   "text": "Product manager Joris Kuipers wants quiet night mode to cap the fan at 550 rpm between 22:00 and 07:00."
+  },
+  {
+   "n": 40,
+   "about": "project",
+   "text": "Release notes are written in English first, then Lotte in marketing translates them into Dutch and German."
+  },
+  {
+   "n": 41,
+   "about": "project",
+   "text": "The Saleae Logic Pro 8 is shared with the ventilation team and normally sits in the grey cabinet by lab B2."
+  },
+  {
+   "n": 42,
+   "about": "project",
+   "text": "Stack high-water marks are checked before every release; the comms task once overflowed with only 1 KB and now has 2 KB."
+  },
+  {
+   "n": 43,
+   "about": "project",
+   "text": "Design decisions are recorded as ADRs in docs/adr/, for instance ADR-012 on choosing Ed25519 over RSA for its smaller signatures."
+  },
+  {
+   "n": 44,
+   "about": "project",
+   "text": "Production end-of-line test enters factory mode by holding both buttons at power-up and must finish within 90 seconds."
+  },
+  {
+   "n": 45,
+   "about": "person",
+   "text": "They live in a 1930s terraced house in Colmschate with their partner Femke."
+  },
+  {
+   "n": 46,
+   "about": "person",
+   "text": "Their daughter Noor is six and has swimming lessons at De Scheg on Saturday mornings."
+  },
+  {
+   "n": 47,
+   "about": "person",
+   "text": "Their son Bram, three, goes to daycare on Tuesdays and Thursdays, and they do the pickup on Thursdays."
+  },
+  {
+   "n": 48,
+   "about": "person",
+   "text": "They have a mild hazelnut allergy and carry cetirizine in their rucksack.",
+   "from": 14
+  },
+  {
+   "n": 49,
+   "about": "person",
+   "text": "A physiotherapist, Ruud, is treating their right wrist for mouse-related strain, with exercises twice a day."
+  },
+  {
+   "n": 50,
+   "about": "person",
+   "text": "They switched to a Kensington Expert trackball at home to rest their wrist."
+  },
+  {
+   "n": 51,
+   "about": "person",
+   "text": "They drink oat milk flat whites and stop caffeine after 14:00 to sleep better.",
+   "from": 3
+  },
+  {
+   "n": 52,
+   "about": "person",
+   "text": "They are training for the Deventer IJssel half marathon and run with neighbour Sjoerd on Wednesday evenings."
+  },
+  {
+   "n": 53,
+   "about": "person",
+   "text": "The family car is a 2019 Kia Niro hybrid, with its APK inspection due in April."
+  },
+  {
+   "n": 54,
+   "about": "person",
+   "text": "Their cat Miso is on a renal diet food from the vet in Schalkhaar."
+  },
+  {
+   "n": 55,
+   "about": "person",
+   "text": "They are restoring an old Philips 22RH tuner and need replacement dial lamps.",
+   "from": 2
+  },
+  {
+   "n": 56,
+   "about": "person",
+   "text": "They bake sourdough on Sundays using a starter they call Gerrit."
+  },
+  {
+   "n": 57,
+   "about": "person",
+   "text": "They plan a two-week camping trip to the Ardèche in July 2027."
+  },
+  {
+   "n": 58,
+   "about": "person",
+   "text": "Their mother lives in Kampen, and they visit her on the first Sunday of the month.",
+   "from": 8
+  },
+  {
+   "n": 59,
+   "about": "person",
+   "text": "Femke works night shifts as a nurse in alternate weeks, so they handle the school run then."
+  },
+  {
+   "n": 60,
+   "about": "person",
+   "text": "They are getting quotes for insulating the attic with wood fibre boards before next winter."
+  },
+  {
+   "n": 61,
+   "about": "person",
+   "text": "They prefer short answers with code first and explanation after."
+  },
+  {
+   "n": 62,
+   "about": "person",
+   "text": "They play bass in a cover band called Lage Druk that rehearses every other Monday."
+  },
+  {
+   "n": 63,
+   "about": "person",
+   "text": "Their reading glasses are +1.25 and they keep a spare pair in the desk drawer at work."
+  },
+  {
+   "n": 64,
+   "about": "person",
+   "text": "They have a vegetable allotment near the Douwelerkolk where they grow leeks and kale."
+  },
+  {
+   "n": 65,
+   "about": "person",
+   "text": "They have a dentist check-up with Dr. Yilmaz on 14 January 2027."
+  },
+  {
+   "n": 66,
+   "about": "person",
+   "text": "They are vegetarian on weekdays but eat fish at weekends."
+  },
+  {
+   "n": 67,
+   "about": "person",
+   "text": "They are learning Italian on Babbel, about 15 minutes each evening."
+  },
+  {
+   "n": 68,
+   "about": "person",
+   "text": "Femke's 40th birthday is on 8 May 2027, and they are secretly arranging a weekend on Terschelling."
+  },
+  {
+   "n": 69,
+   "about": "person",
+   "text": "They own a Prusa MK4 printer in the shed and mostly print brackets and toy parts in PETG."
+  },
+  {
+   "n": 70,
+   "about": "person",
+   "text": "They take Wednesday afternoons off as parental leave until Bram starts school."
+  }
+ ],
+ "asks": [
+  {
+   "day": 0,
+   "q": "what did i get Femke for christmas last year",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 0,
+   "q": "whats the band called",
+   "note": 62,
+   "nth": 0
+  },
+  {
+   "day": 0,
+   "q": "what year is our house from, the insulation guy asks",
+   "note": 45,
+   "nth": 0
+  },
+  {
+   "day": 0,
+   "q": "who do i run with",
+   "note": 52,
+   "nth": 0
+  },
+  {
+   "day": 0,
+   "q": "how far is my ride to work",
+   "note": 3,
+   "nth": 0
+  },
+  {
+   "day": 0,
+   "q": "whats the ticket number for the clock drift",
+   "note": 38,
+   "nth": 0
+  },
+  {
+   "day": 1,
+   "q": "what old radio am i fixing up",
+   "note": 55,
+   "nth": 0
+  },
+  {
+   "day": 1,
+   "q": "hotfix needs to go into the release branch, which direction do i pick it",
+   "note": 27,
+   "nth": 0
+  },
+  {
+   "day": 1,
+   "q": "who can sign a release",
+   "note": 19,
+   "nth": 0
+  },
+  {
+   "day": 1,
+   "q": "how do i read the debug output from the board on the bench",
+   "note": 22,
+   "nth": 0
+  },
+  {
+   "day": 1,
+   "q": "does the wifi chip check the firmware signature or the main micro",
+   "note": 18,
+   "nth": 0
+  },
+  {
+   "day": 2,
+   "q": "which part do i still need for the tuner",
+   "note": 55,
+   "nth": 1
+  },
+  {
+   "day": 2,
+   "q": "when do we have to stop changing things for the RC?",
+   "note": 1,
+   "nth": 0
+  },
+  {
+   "day": 2,
+   "q": "which room is the friday demo in",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 2,
+   "q": "which days is the little one at daycare",
+   "note": 47,
+   "nth": 0
+  },
+  {
+   "day": 2,
+   "q": "whats my coffee cutoff time",
+   "note": 51,
+   "nth": 0
+  },
+  {
+   "day": 3,
+   "q": "who do i need to tag on a defrost change",
+   "note": 2,
+   "nth": 0
+  },
+  {
+   "day": 3,
+   "q": "where do we write down why we chose things",
+   "note": 43,
+   "nth": 0
+  },
+  {
+   "day": 3,
+   "q": "how did i say i like my answers",
+   "note": 61,
+   "nth": 0
+  },
+  {
+   "day": 3,
+   "q": "am i picking up the boy on tuesday or thursday",
+   "note": 47,
+   "nth": 1
+  },
+  {
+   "day": 4,
+   "q": "when's the dentist",
+   "note": 65,
+   "nth": 0
+  },
+  {
+   "day": 4,
+   "q": "which neighbourhood do i live in again, for the form",
+   "note": 45,
+   "nth": 1
+  },
+  {
+   "day": 4,
+   "q": "someone wants a meeting thursday at 5, do i have a pickup",
+   "note": 47,
+   "nth": 2
+  },
+  {
+   "day": 4,
+   "q": "who's treating my wrist",
+   "note": 49,
+   "nth": 0
+  },
+  {
+   "day": 4,
+   "q": "which machine builds our pipeline jobs",
+   "note": 4,
+   "nth": 0
+  },
+  {
+   "day": 4,
+   "q": "when does the anti bacteria tank heating run by default",
+   "note": 37,
+   "nth": 0
+  },
+  {
+   "day": 4,
+   "q": "what bike do i have again, need it for the insurance form",
+   "note": 3,
+   "nth": 1
+  },
+  {
+   "day": 4,
+   "q": "which instrument do i play in the cover group",
+   "note": 62,
+   "nth": 1
+  },
+  {
+   "day": 5,
+   "q": "what kind of house do we have, describe it for the insurer",
+   "note": 45,
+   "nth": 2
+  },
+  {
+   "day": 5,
+   "q": "at what compressor speed do we flip the reversing valve",
+   "note": 29,
+   "nth": 0
+  },
+  {
+   "day": 5,
+   "q": "is 5% duty slow or fast on the circulation pump",
+   "note": 36,
+   "nth": 0
+  },
+  {
+   "day": 5,
+   "q": "where is the logic analyser",
+   "note": 41,
+   "nth": 0
+  },
+  {
+   "day": 5,
+   "q": "the de-icing state machine, whose baby is that again",
+   "note": 2,
+   "nth": 1
+  },
+  {
+   "day": 5,
+   "q": "who translates the release notes",
+   "note": 40,
+   "nth": 0
+  },
+  {
+   "day": 6,
+   "q": "what compiler optimisation level do we build release with",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 6,
+   "q": "who is my dentist",
+   "note": 65,
+   "nth": 1
+  },
+  {
+   "day": 6,
+   "q": "what temp does the hot water get to for the legionnaires thing",
+   "note": 37,
+   "nth": 1
+  },
+  {
+   "day": 6,
+   "q": "how long is the debounce on the high pressure switch",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 6,
+   "q": "what strength are my reading specs",
+   "note": 63,
+   "nth": 0
+  },
+  {
+   "day": 7,
+   "q": "why do we slow down before switching the 4 way",
+   "note": 29,
+   "nth": 1
+  },
+  {
+   "day": 7,
+   "q": "CI is stuck pending, where does that box physically live",
+   "note": 4,
+   "nth": 1
+  },
+  {
+   "day": 7,
+   "q": "where does mum live",
+   "note": 58,
+   "nth": 0
+  },
+  {
+   "day": 7,
+   "q": "how often do we practise with the band",
+   "note": 62,
+   "nth": 2
+  },
+  {
+   "day": 8,
+   "q": "what's the vet's phone number",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 8,
+   "q": "how often am i supposed to do the hand exercises",
+   "note": 49,
+   "nth": 1
+  },
+  {
+   "day": 8,
+   "q": "the shop asks make and type of my commuter, what was it",
+   "note": 3,
+   "nth": 2
+  },
+  {
+   "day": 9,
+   "q": "how big is the bootloader partition exactly",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 9,
+   "q": "if i ride in and back every day how many km is that, whats one way",
+   "note": 3,
+   "nth": 3
+  },
+  {
+   "day": 9,
+   "q": "how many vacation days do i have left",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 9,
+   "q": "what days and time is the short morning meeting",
+   "note": 21,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 9,
+   "q": "whats the drop dead date for the new controller fw before the cert units go out",
+   "note": 1,
+   "nth": 1
+  },
+  {
+   "day": 9,
+   "q": "when is my next performance review",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 10,
+   "q": "i touched something in the defrost folder, who reviews it",
+   "note": 2,
+   "nth": 2
+  },
+  {
+   "day": 10,
+   "q": "why sunday night for the tank boost",
+   "note": 37,
+   "nth": 2
+  },
+  {
+   "day": 10,
+   "q": "what modbus register has the outlet water temp",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 10,
+   "q": "getting a round, how do i take my coffee",
+   "note": 51,
+   "nth": 1
+  },
+  {
+   "day": 10,
+   "q": "how loud can the fan go at night, rpm limit",
+   "note": 39,
+   "nth": 0
+  },
+  {
+   "day": 10,
+   "q": "when do i usually go see my mother",
+   "note": 58,
+   "nth": 1
+  },
+  {
+   "day": 11,
+   "q": "what language do i write the changelog for customers in first",
+   "note": 40,
+   "nth": 1
+  },
+  {
+   "day": 11,
+   "q": "is the first sunday of next month taken",
+   "note": 58,
+   "nth": 2
+  },
+  {
+   "day": 11,
+   "q": "what hours is silent mode",
+   "note": 39,
+   "nth": 1
+  },
+  {
+   "day": 11,
+   "q": "which evening is the jog with the neighbour",
+   "note": 52,
+   "nth": 1
+  },
+  {
+   "day": 12,
+   "q": "the loud bang when changing to defrost, what did we do about it",
+   "note": 29,
+   "nth": 2
+  },
+  {
+   "day": 12,
+   "q": "how do you get the unit into factory test",
+   "note": 44,
+   "nth": 0
+  },
+  {
+   "day": 12,
+   "q": "who else do we share the saleae with",
+   "note": 41,
+   "nth": 1
+  },
+  {
+   "day": 12,
+   "q": "how do we name release branches",
+   "note": 27,
+   "nth": 1
+  },
+  {
+   "day": 12,
+   "q": "over the air update, what does the little espressif thing actually do",
+   "note": 18,
+   "nth": 1
+  },
+  {
+   "day": 13,
+   "q": "need the german version of the notes, who do i send it to",
+   "note": 40,
+   "nth": 2
+  },
+  {
+   "day": 13,
+   "q": "why aren't the run hour counters saved in internal flash",
+   "note": 24,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 13,
+   "q": "how much was the last energy bill",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 13,
+   "q": "which version of Unity are we on",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 13,
+   "q": "what nut can't i eat",
+   "note": 48,
+   "nth": 0
+  },
+  {
+   "day": 13,
+   "q": "who should i ask why the de-ice sequence gets stuck in that state, who owns it",
+   "note": 2,
+   "nth": 3
+  },
+  {
+   "day": 13,
+   "q": "clock on the old boards is off, how much per day",
+   "note": 38,
+   "nth": 1
+  },
+  {
+   "day": 14,
+   "q": "do i have to write the dutch release notes myself",
+   "note": 40,
+   "nth": 3
+  },
+  {
+   "day": 14,
+   "q": "why did we go with ed25519 instead of rsa",
+   "note": 43,
+   "nth": 1
+  },
+  {
+   "day": 14,
+   "q": "how old is my son now",
+   "note": 47,
+   "nth": 3
+  },
+  {
+   "day": 14,
+   "q": "how many degrees of superheat do we target on the expansion valve",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 14,
+   "q": "how long do i spend on the italian app each night",
+   "note": 67,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 15,
+   "q": "rpm... or was it Hz, threshold before the valve toggles?",
+   "note": 29,
+   "nth": 3
+  },
+  {
+   "day": 15,
+   "q": "colour of my bike? filling in a theft report",
+   "note": 3,
+   "nth": 4
+  },
+  {
+   "day": 15,
+   "q": "who asked for the quiet night thing",
+   "note": 39,
+   "nth": 2
+  },
+  {
+   "day": 15,
+   "q": "when is the Kiwa audit visit",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 15,
+   "q": "what's the wifi password at the office",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 15,
+   "q": "where's my spare pair at work",
+   "note": 63,
+   "nth": 1
+  },
+  {
+   "day": 15,
+   "q": "production test time limit?",
+   "note": 44,
+   "nth": 1
+  },
+  {
+   "day": 15,
+   "q": "marketing person for translations, name?",
+   "note": 40,
+   "nth": 4
+  },
+  {
+   "day": 15,
+   "q": "is monday a rehearsal night thing or weekly? how does it go",
+   "note": 62,
+   "nth": 3
+  },
+  {
+   "day": 16,
+   "q": "can i fix on the rel branch and merge back to main?",
+   "note": 27,
+   "nth": 2
+  },
+  {
+   "day": 16,
+   "q": "model number of the philips thing",
+   "note": 55,
+   "nth": 2
+  },
+  {
+   "day": 17,
+   "q": "what race am i training for",
+   "note": 52,
+   "nth": 2
+  },
+  {
+   "day": 17,
+   "q": "do i have anything with teeth in january",
+   "note": 65,
+   "nth": 2
+  },
+  {
+   "day": 17,
+   "q": "name of my physio?",
+   "note": 49,
+   "nth": 2
+  },
+  {
+   "day": 18,
+   "q": "who do i live with, need a second name on the delivery form",
+   "note": 45,
+   "nth": 3
+  },
+  {
+   "day": 19,
+   "q": "who's the contact person at the inverter supplier in italy",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 19,
+   "q": "if someone hacked the wireless module could they push bad firmware? where is it verified",
+   "note": 18,
+   "nth": 2
+  },
+  {
+   "day": 19,
+   "q": "pump runs flat out when i set it low, is that expected",
+   "note": 36,
+   "nth": 1
+  },
+  {
+   "day": 19,
+   "q": "do i want the explanation first or the code",
+   "note": 61,
+   "nth": 1
+  },
+  {
+   "day": 20,
+   "q": "serial settings for talking to the indoor unit, baud parity and what address is the outside one",
+   "note": 10,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 20,
+   "q": "which I2C address is the FRAM on",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 20,
+   "q": "who is allowed to pet the watchdog and how long till it bites",
+   "note": 23,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 21,
+   "q": "when's the car's next tyre change",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 21,
+   "q": "night mode fan cap?",
+   "note": 39,
+   "nth": 3
+  },
+  {
+   "day": 21,
+   "q": "poster needs our band name",
+   "note": 62,
+   "nth": 4
+  },
+  {
+   "day": 22,
+   "q": "can i still have a coffee at 3",
+   "note": 51,
+   "nth": 2
+  },
+  {
+   "day": 22,
+   "q": "ebay search: lights for the dial of my vintage tuner, what set is it",
+   "note": 55,
+   "nth": 3
+  },
+  {
+   "day": 23,
+   "q": "buying cheap readers at the drugstore, which number",
+   "note": 63,
+   "nth": 2
+  },
+  {
+   "day": 23,
+   "q": "which CAN message id carries the inverter fault status",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 23,
+   "q": "how many HIL test cases do we have now",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 24,
+   "q": "folder for the architecture decision docs?",
+   "note": 43,
+   "nth": 2
+  },
+  {
+   "day": 24,
+   "q": "freeze is in feb right? which day",
+   "note": 1,
+   "nth": 2
+  },
+  {
+   "day": 24,
+   "q": "whats the allergy pill i keep in my bag",
+   "note": 48,
+   "nth": 1
+  },
+  {
+   "day": 24,
+   "q": "when does quiet mode end in the morning",
+   "note": 39,
+   "nth": 4
+  },
+  {
+   "day": 25,
+   "q": "plumber wants to know the age and type of the house",
+   "note": 45,
+   "nth": 4
+  },
+  {
+   "day": 25,
+   "q": "ordering cake for the team, anything i need to avoid myself",
+   "note": 48,
+   "nth": 2
+  },
+  {
+   "day": 26,
+   "q": "why does rev B lose time",
+   "note": 38,
+   "nth": 2
+  },
+  {
+   "day": 26,
+   "q": "who sends the monday breakdown list from the installers",
+   "note": 16,
+   "nth": 0
+  },
+  {
+   "day": 27,
+   "q": "what's the IP of the HIL linux machine",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 27,
+   "q": "how do i reserve the cold room and how far ahead",
+   "note": 20,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 27,
+   "q": "how long is the run i signed up for",
+   "note": 52,
+   "nth": 3
+  },
+  {
+   "day": 27,
+   "q": "which chip validates the ed25519 sig",
+   "note": 18,
+   "nth": 3
+  },
+  {
+   "day": 28,
+   "q": "what am i growing on my veg plot",
+   "note": 64,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 28,
+   "q": "insurance claim wants to know what the physio is for",
+   "note": 49,
+   "nth": 3
+  },
+  {
+   "day": 28,
+   "q": "MR for src/defrost is ready. reviewer?",
+   "note": 2,
+   "nth": 4
+  },
+  {
+   "day": 28,
+   "q": "is it ok to switch the changeover valve at full speed",
+   "note": 29,
+   "nth": 4
+  },
+  {
+   "day": 28,
+   "q": "someone at work asks if i play music, what do i play and with who",
+   "note": 62,
+   "nth": 5
+  },
+  {
+   "day": 29,
+   "q": "the retro receiver project, whats broken or missing",
+   "note": 55,
+   "nth": 4
+  },
+  {
+   "day": 29,
+   "q": "how long have i got before the release candidate is locked",
+   "note": 1,
+   "nth": 3
+  },
+  {
+   "day": 29,
+   "q": "can i book something wednesday night or am i running",
+   "note": 52,
+   "nth": 4
+  },
+  {
+   "day": 30,
+   "q": "which buttons for factory mode",
+   "note": 44,
+   "nth": 2
+  },
+  {
+   "day": 30,
+   "q": "where do the field complaints come from each week, which person",
+   "note": 16,
+   "nth": 1
+  },
+  {
+   "day": 30,
+   "q": "whats the filter time on the smart grid contacts",
+   "note": 35,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 30,
+   "q": "whats the name of the build runner",
+   "note": 4,
+   "nth": 2
+  },
+  {
+   "day": 31,
+   "q": "need a train ticket to my mum's, which town",
+   "note": 58,
+   "nth": 3
+  },
+  {
+   "day": 31,
+   "q": "line says end of line test takes 2 min, is that too long",
+   "note": 44,
+   "nth": 3
+  },
+  {
+   "day": 31,
+   "q": "forgot my glasses, is there a backup somewhere",
+   "note": 63,
+   "nth": 3
+  },
+  {
+   "day": 31,
+   "q": "can i push straight to main",
+   "note": 27,
+   "nth": 3
+  },
+  {
+   "day": 31,
+   "q": "need the image signed today, who do i bug",
+   "note": 19,
+   "nth": 1
+  },
+  {
+   "day": 31,
+   "q": "creche days?",
+   "note": 47,
+   "nth": 4
+  },
+  {
+   "day": 32,
+   "q": "which milk do i use in my flat white",
+   "note": 51,
+   "nth": 3
+  },
+  {
+   "day": 32,
+   "q": "where was i going to take her for the big four-oh",
+   "note": 68,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 32,
+   "q": "did the physio say once or twice a day",
+   "note": 49,
+   "nth": 4
+  },
+  {
+   "day": 32,
+   "q": "which ADR number was the signature algorithm one",
+   "note": 43,
+   "nth": 3
+  },
+  {
+   "day": 33,
+   "q": "what's the sampling rate of the NTC readings",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 33,
+   "q": "which script turns the bench logs into something readable",
+   "note": 22,
+   "nth": 1
+  },
+  {
+   "day": 33,
+   "q": "where is the private key kept",
+   "note": 19,
+   "nth": 2
+  },
+  {
+   "day": 33,
+   "q": "bulb shop asks which tuner its for",
+   "note": 55,
+   "nth": 5
+  },
+  {
+   "day": 33,
+   "q": "do i hold the buttons before or after powering on for the EOL thing",
+   "note": 44,
+   "nth": 4
+  },
+  {
+   "day": 34,
+   "q": "i want to ask about that E-code an installer in the east saw, who in service collects those",
+   "note": 16,
+   "nth": 2
+  },
+  {
+   "day": 34,
+   "q": "boss wants to know when the RC gets frozen so the test-house samples make it, date?",
+   "note": 1,
+   "nth": 4
+  },
+  {
+   "day": 34,
+   "q": "what did the product guy want for noise after ten pm",
+   "note": 39,
+   "nth": 5
+  },
+  {
+   "day": 34,
+   "q": "+1.5 or +1.25?",
+   "note": 63,
+   "nth": 4
+  },
+  {
+   "day": 35,
+   "q": "which day is my turn to collect him from nursery",
+   "note": 47,
+   "nth": 5
+  },
+  {
+   "day": 35,
+   "q": "neighbours name, the running one",
+   "note": 52,
+   "nth": 5
+  },
+  {
+   "day": 35,
+   "q": "the pc under the desk that does the builds, whose desk was it",
+   "note": 4,
+   "nth": 3
+  },
+  {
+   "day": 35,
+   "q": "which towns installers feed into the weekly fault report",
+   "note": 16,
+   "nth": 3
+  },
+  {
+   "day": 36,
+   "q": "whats the maximum compressor run time before we force a stop",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 36,
+   "q": "what part of deventer is home",
+   "note": 45,
+   "nth": 5
+  },
+  {
+   "day": 36,
+   "q": "what's the retry count for a failed OTA download",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 36,
+   "q": "customer asks why the boiler gets hot at 3am, what's the setting",
+   "note": 37,
+   "nth": 3
+  },
+  {
+   "day": 37,
+   "q": "what's the R290 charge in grams for the 8 kW model",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 37,
+   "q": "why did i stop drinking coffee in the afternoons",
+   "note": 51,
+   "nth": 4
+  },
+  {
+   "day": 37,
+   "q": "whats the condition for actuating the four way valve",
+   "note": 29,
+   "nth": 5
+  },
+  {
+   "day": 37,
+   "q": "what error code do we show for a failed ambient sensor",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 37,
+   "q": "whats the order for release notes, english then what",
+   "note": 40,
+   "nth": 5
+  },
+  {
+   "day": 37,
+   "q": "how does the PWM polarity work on the grundfos",
+   "note": 36,
+   "nth": 2
+  },
+  {
+   "day": 37,
+   "q": "logs look like binary garbage, what do i run them through",
+   "note": 22,
+   "nth": 2
+  },
+  {
+   "day": 39,
+   "q": "mouth is itchy after that praline, what do i have with me",
+   "note": 48,
+   "nth": 3
+  },
+  {
+   "day": 39,
+   "q": "why am i seeing ruud again, what's it officially",
+   "note": 49,
+   "nth": 5
+  },
+  {
+   "day": 39,
+   "q": "whos the gatekeeper for the ice melting logic",
+   "note": 2,
+   "nth": 5
+  },
+  {
+   "day": 39,
+   "q": "why am i doing school drop off some weeks and not others",
+   "note": 59,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 39,
+   "q": "what duty do i send for max flow",
+   "note": 36,
+   "nth": 3
+  },
+  {
+   "day": 39,
+   "q": "need to reboot the thing that compiles on gitlab, which host",
+   "note": 4,
+   "nth": 4
+  },
+  {
+   "day": 40,
+   "q": "the service guy with the monday mails, name?",
+   "note": 16,
+   "nth": 4
+  },
+  {
+   "day": 40,
+   "q": "i need to probe some signals, which cupboard is the analyzer in",
+   "note": 41,
+   "nth": 2
+  },
+  {
+   "day": 40,
+   "q": "the little usb crypto dongle, who's allowed to use it",
+   "note": 19,
+   "nth": 3
+  },
+  {
+   "day": 40,
+   "q": "default day and time for legionella",
+   "note": 37,
+   "nth": 4
+  },
+  {
+   "day": 41,
+   "q": "water pump seems backwards??",
+   "note": 36,
+   "nth": 4
+  },
+  {
+   "day": 41,
+   "q": "that RTC bug, cause?",
+   "note": 38,
+   "nth": 3
+  },
+  {
+   "day": 42,
+   "q": "what priority does the comms task run at",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 42,
+   "q": "am i free wednesday pm? whats the arrangement and until when",
+   "note": 70,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 43,
+   "q": "setting up another bot, what's my preferred reply style",
+   "note": 61,
+   "nth": 2
+  },
+  {
+   "day": 44,
+   "q": "which saleae model do we have, the 8 or 16 channel",
+   "note": 41,
+   "nth": 3
+  },
+  {
+   "day": 44,
+   "q": "is the check-up on the 14th or later",
+   "note": 65,
+   "nth": 3
+  },
+  {
+   "day": 44,
+   "q": "installer says the unit's time is minutes off after a week, do we know about this",
+   "note": 38,
+   "nth": 4
+  },
+  {
+   "day": 44,
+   "q": "marieke is one, who's the other person for signing",
+   "note": 19,
+   "nth": 4
+  },
+  {
+   "day": 44,
+   "q": "how do i usually get to the office and how long a stretch is it",
+   "note": 3,
+   "nth": 5
+  },
+  {
+   "day": 44,
+   "q": "how often do i visit mam",
+   "note": 58,
+   "nth": 4
+  },
+  {
+   "day": 45,
+   "q": "what size running shoes did i buy",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 45,
+   "q": "are we logging over uart or something else on the test bench",
+   "note": 22,
+   "nth": 3
+  },
+  {
+   "day": 45,
+   "q": "how often does the farm unit send its data and to where",
+   "note": 33,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 45,
+   "q": "i want to record a design choice, where does it go",
+   "note": 43,
+   "nth": 4
+  },
+  {
+   "day": 45,
+   "q": "how many seconds does the factory check have to finish in",
+   "note": 44,
+   "nth": 5
+  },
+  {
+   "day": 45,
+   "q": "are our builds on gitlab's cloud or on our own hardware? which",
+   "note": 4,
+   "nth": 5
+  },
+  {
+   "day": 46,
+   "q": "what did i tell you about how long replies should be",
+   "note": 61,
+   "nth": 3
+  },
+  {
+   "day": 46,
+   "q": "remind me how an OTA image gets through to the controller",
+   "note": 18,
+   "nth": 4
+  },
+  {
+   "day": 46,
+   "q": "when does the allotment rent need paying",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 46,
+   "q": "gas sniffer goes off, what must the firmware do and how quickly",
+   "note": 25,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 46,
+   "q": "can i sign the build myself or does someone else have to",
+   "note": 19,
+   "nth": 5
+  },
+  {
+   "day": 46,
+   "q": "logic sniffer thingy missing from my desk, where does it normally go",
+   "note": 41,
+   "nth": 4
+  },
+  {
+   "day": 46,
+   "q": "path to the rtt decoder?",
+   "note": 22,
+   "nth": 4
+  },
+  {
+   "day": 47,
+   "q": "what's the expense limit for conference travel",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 47,
+   "q": "which pin drives the pump PWM",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 48,
+   "q": "do i need to add crypto to the wifi module code for updates",
+   "note": 18,
+   "nth": 5
+  },
+  {
+   "day": 48,
+   "q": "what material were we getting quotes for on the roof space",
+   "note": 60,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 49,
+   "q": "colleague's asking what to order for me at the cafe",
+   "note": 51,
+   "nth": 5
+  },
+  {
+   "day": 49,
+   "q": "is the allergy severe or mild",
+   "note": 48,
+   "nth": 4
+  },
+  {
+   "day": 49,
+   "q": "whats our cherry pick rule again",
+   "note": 27,
+   "nth": 4
+  },
+  {
+   "day": 50,
+   "q": "new intern asks how to capture traces from the controller, what do i tell them",
+   "note": 22,
+   "nth": 5
+  },
+  {
+   "day": 51,
+   "q": "what's Noor's teacher called",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 51,
+   "q": "weekly disinfection cycle, target degrees?",
+   "note": 37,
+   "nth": 5
+  },
+  {
+   "day": 51,
+   "q": "might another team have the analyzer? which one",
+   "note": 41,
+   "nth": 5
+  },
+  {
+   "day": 51,
+   "q": "dr whats-his-name for my teeth?",
+   "note": 65,
+   "nth": 4
+  },
+  {
+   "day": 51,
+   "q": "how does the software know which board version its on for the outdoor temp sensor",
+   "note": 32,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 51,
+   "q": "eyes hurting at the office, where did i stash the extra glasses",
+   "note": 63,
+   "nth": 5
+  },
+  {
+   "day": 52,
+   "q": "coverage target for the safety code?",
+   "note": 31,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 52,
+   "q": "what colour does the status LED blink during defrost",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 52,
+   "q": "who approved the last misra deviation",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 52,
+   "q": "writing the pump driver, do i need to flip the duty value",
+   "note": 36,
+   "nth": 5
+  },
+  {
+   "day": 52,
+   "q": "need to block my calendar for the mouth inspection, which date",
+   "note": 65,
+   "nth": 5
+  },
+  {
+   "day": 52,
+   "q": "what's the max tank setpoint a user can choose",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 52,
+   "q": "how long do we keep the pilot telemetry data",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 53,
+   "q": "if you show me a snippet, what order do i want stuff in",
+   "note": 61,
+   "nth": 4
+  },
+  {
+   "day": 53,
+   "q": "when should i expect the weekly list of broken units",
+   "note": 16,
+   "nth": 5
+  },
+  {
+   "day": 53,
+   "q": "somebody asks why not RSA, what was the reason we noted",
+   "note": 43,
+   "nth": 5
+  },
+  {
+   "day": 53,
+   "q": "florist needs the city for mothers delivery, which is it",
+   "note": 58,
+   "nth": 5
+  },
+  {
+   "day": 54,
+   "q": "which hardware revision has the bad crystal caps",
+   "note": 38,
+   "nth": 5
+  },
+  {
+   "day": 54,
+   "q": "restaurant asks about allergies, what do i say",
+   "note": 48,
+   "nth": 5
+  },
+  {
+   "day": 55,
+   "q": "what's the password for the grafana login",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 55,
+   "q": "remind me of my formatting preference",
+   "note": 61,
+   "nth": 5
+  },
+  {
+   "day": 55,
+   "q": "can i still sneak a feature in mid feb or is it frozen by then",
+   "note": 1,
+   "nth": 5
+  },
+  {
+   "day": 55,
+   "q": "making the branch for version 2.3, what should it be called",
+   "note": 27,
+   "nth": 5
+  }
+ ]
+}
