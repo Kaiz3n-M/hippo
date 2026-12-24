@@ -48,3 +48,5 @@ All six: ship. Point 1 missed: drop. Another missed: hold. Run once; the figures
 Before the freeze the reminder was narrowed to the quoted things ("nothing about the work itself") and clauses that say
 themselves that they hold only now were left out: 12 of 12 on four development projects. Frozen build of A and B, SHA-256
 `1f94cfd7cb286ac319cb21f915c0592166015cd67493dafc33c662b4012a3b94`; 0.16.0: `afbd5eab534141573eb315330cce7a8629e9ecc56f3918873f7fbcf88bc7e7d6`.
+Test set written after that, SHA-256 `055bc86232a4af40db7e09456c47ae66ab93e95c4cc95855e509261d49d2c9af`. Its writer, unprompted, chose bell-ringing
+and birds of prey again for most projects, as in development.
