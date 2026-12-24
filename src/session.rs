@@ -108,6 +108,13 @@ pub struct State {
     /// Slips (`slip`) the agent was asked about.
     #[serde(default)]
     pub slips: Vec<String>,
+    /// What the user said in passing that sounds lasting (`passing`), secrets
+    /// masked, until the agent is reminded of it with the next message.
+    #[serde(default)]
+    pub heard: Vec<String>,
+    /// How far model mode has read the transcript for the same.
+    #[serde(default)]
+    pub read_to: u64,
 }
 
 /// Times a session is asked about slips.
@@ -374,6 +381,11 @@ pub fn on_prompt(st: &mut State, prompt: &str, now: i64) {
     }
 }
 
+/// Whether the user typed `prompt`, and not the harness.
+pub fn is_typed(prompt: &str) -> bool {
+    !NOT_TYPED.iter().any(|n| prompt.starts_with(n))
+}
+
 /// What the user typed in a transcript's user message, if they did.
 pub fn typed_text(content: &serde_json::Value) -> Option<String> {
     let t = match content {
@@ -384,7 +396,7 @@ pub fn typed_text(content: &serde_json::Value) -> Option<String> {
         _ => return None,
     };
     let t = t.trim();
-    (!t.is_empty() && !NOT_TYPED.iter().any(|n| t.starts_with(n))).then(|| t.to_string())
+    (!t.is_empty() && is_typed(t)).then(|| t.to_string())
 }
 
 /// Count tool calls and failed ones in a Claude Code transcript (JSON
@@ -549,6 +561,32 @@ fn asked_lately(home: &Path, id: &str, ns: &str, labels: &[String]) -> usize {
         .iter()
         .filter(|(_, o)| 2 * o.routine.iter().filter(|l| labels.contains(l)).count() > labels.len())
         .count()
+}
+
+/// Every stored session, by id.
+pub fn all(home: &Path) -> Vec<(String, State)> {
+    let Ok(rd) = std::fs::read_dir(dir(home)) else { return vec![] };
+    rd.flatten()
+        .filter(|e| e.path().extension() == Some("json".as_ref()))
+        .filter_map(|e| {
+            let st = serde_json::from_str::<State>(&std::fs::read_to_string(e.path()).ok()?).ok()?;
+            Some((e.path().file_stem()?.to_str()?.to_string(), st))
+        })
+        .collect()
+}
+
+/// Take what other sessions of `ns` still held of what was said in passing,
+/// the latest `passing::MAX_HEARD`.
+pub fn take_heard(home: &Path, id: &str, ns: &str) -> Vec<String> {
+    let mut held: Vec<_> = others(home, id, ns).into_iter().filter(|(_, o)| !o.heard.is_empty()).collect();
+    held.sort_by_key(|(_, o)| o.seen);
+    let mut out = Vec::new();
+    for (other, mut st) in held {
+        out.append(&mut st.heard);
+        save(home, &other, &st);
+    }
+    out.drain(..out.len().saturating_sub(crate::passing::MAX_HEARD));
+    out
 }
 
 /// The stored states of the other sessions of `ns`.

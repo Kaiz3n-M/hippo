@@ -110,6 +110,7 @@ const CLAUDE_EVENTS: &[(&str, &str)] = &[
     ("Stop", "stop"),
     ("PreCompact", "pre-compact"),
     ("PreToolUse", "pre-tool"),
+    ("SessionEnd", "session-end"),
 ];
 
 /// The calls the `pre-tool` hook reads (`guard::call`).

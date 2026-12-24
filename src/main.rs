@@ -21,6 +21,7 @@ mod namesake;
 mod newer;
 mod notes;
 mod owner;
+mod passing;
 mod playbook;
 mod playbook_eval;
 mod private;
@@ -123,6 +124,10 @@ struct Cli {
         global = true
     )]
     stop_mistakes: bool,
+    /// Don't remind the agent, with the next message or session, of lasting
+    /// things you mentioned in passing that it did not save.
+    #[arg(long, env = "HIPPO_NO_PASSING", value_parser = clap::builder::BoolishValueParser::new(), global = true)]
+    no_passing: bool,
     /// Project namespace. "auto" (default) is the enclosing git repository
     /// (see `hippo project`), or "default" outside one. Recall also searches
     /// "global".
@@ -234,6 +239,16 @@ enum Cmd {
         /// Model calls in flight at once, across namespaces.
         #[arg(long, hide = true, default_value_t = 1)]
         jobs: usize,
+    },
+    /// Read what you let drop in passing in past sessions and save what will
+    /// last (model mode, stage passing; the hooks run it by themselves).
+    Hear {
+        /// Only this session, by its id (default: those that seem to be over).
+        #[arg(long)]
+        session: Option<String>,
+        /// Print nothing (for the background run).
+        #[arg(long)]
+        quiet: bool,
     },
     /// Find stored memories that hold a secret or read as instructions to
     /// the agent, in every namespace (secrets are masked with --apply), and
@@ -445,6 +460,9 @@ enum HookEvent {
     PreTool,
     /// PreCompact: have the summary keep facts not yet saved.
     PreCompact,
+    /// SessionEnd: with model mode's stage `passing`, read what the user let
+    /// drop in the session, in the background. Nothing otherwise.
+    SessionEnd,
 }
 
 #[derive(Clone, Copy, clap::ValueEnum)]
@@ -676,6 +694,13 @@ fn db_path(cli: &Cli) -> PathBuf {
     cli.db.clone().unwrap_or_else(|| home().join("memory.db"))
 }
 
+/// The flags a background run needs: the database and model mode's settings.
+fn background_flags(cli: &Cli) -> Vec<String> {
+    let mut flags = vec!["--db".to_string(), db_path(cli).display().to_string()];
+    flags.extend(cli.llm.flags());
+    flags
+}
+
 fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String> {
     let until = std::time::Instant::now() + hook::PATIENCE;
     let mut stdin = String::new();
@@ -687,6 +712,14 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
     let recall = format.recalls_on_prompt();
     if matches!(event, HookEvent::PreCompact) {
         return Ok(session::PRE_COMPACT.to_string());
+    }
+    if matches!(event, HookEvent::SessionEnd) {
+        if let Some(id) = &input.session_id
+            && llm(cli).is_some_and(|c| c.uses(model::Stage::Passing))
+        {
+            model::passing::spawn_detached(&background_flags(cli), Some(id))?;
+        }
+        return Ok(String::new());
     }
     if matches!(event, HookEvent::PreTool) {
         if !cli.stop_mistakes {
@@ -706,6 +739,7 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
     // whether to rerank, the reranker is usually loaded.
     let reranker = if rerank_ok { load_reranker_in_background(cli) } else { None };
     let embedder = if models { load_embedder(cli) } else { None };
+    let engine_embedder = embedder.clone();
     let mut engine = Engine::open(&db_path(cli), embedder)?.with_threshold(cli.threshold);
     let project = find_project(engine.conn(), &cli.namespace, input.cwd.as_deref());
     let ns = project.ns.clone();
@@ -727,6 +761,8 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
         // Pick up what teammates pulled in; never fail the hook over it.
         let _ = team::maybe_sync(&mut engine, &ns, root);
     }
+    // With model mode's stage `passing` the model does it, once the session is over.
+    let hears = !cli.no_passing && !llm(cli).is_some_and(|c| c.uses(model::Stage::Passing));
     let in_tree = root.as_deref().map(|r| r.to_string_lossy()).unwrap_or_default();
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -735,6 +771,12 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
     let out = match event {
         HookEvent::SessionStart => {
             session::sweep(&home());
+            // Sessions that ended without a SessionEnd hook.
+            if llm(cli).is_some_and(|c| c.uses(model::Stage::Passing))
+                && !model::passing::waiting(&home(), now).is_empty()
+            {
+                let _ = model::passing::spawn_detached(&background_flags(cli), None);
+            }
             if let Some(id) = &input.session_id {
                 session::touch(&home(), id, &ns, &in_tree, now);
                 // What the prompt hook showed may be gone from the context.
@@ -753,22 +795,25 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
                 out.push_str(if out.is_empty() { "" } else { "\n" });
                 out.push_str(&hook::news(&n));
             }
+            if let Some(id) = input.session_id.as_ref().filter(|_| hears) {
+                let left = hook::left_over(&mut engine, &ns, &home(), id)?;
+                out.push_str(if out.is_empty() || left.is_empty() { "" } else { "\n" });
+                out.push_str(&left);
+            }
             if input.source.as_deref() == Some("compact") {
                 out.push_str(if out.is_empty() { "" } else { "\n" });
                 out.push_str(session::AFTER_COMPACT);
             }
             out
         }
-        HookEvent::PreTool | HookEvent::PreCompact => String::new(),
+        HookEvent::PreTool | HookEvent::PreCompact | HookEvent::SessionEnd => String::new(),
         HookEvent::Stop => {
             let out = hook::stop(&mut engine, &ns, &home(), &input, now)?;
             // Model mode, stage `consolidate`: in the background, never waited on.
             if llm(cli).is_some_and(|c| c.uses(model::Stage::Consolidate))
                 && model::consolidate::pending(engine.conn(), model::consolidate::MIN_CHARS) > 0
             {
-                let mut flags = vec!["--db".to_string(), db_path(cli).display().to_string()];
-                flags.extend(cli.llm.flags());
-                let _ = model::consolidate::spawn_detached(&home(), &flags);
+                let _ = model::consolidate::spawn_detached(&home(), &background_flags(cli));
             }
             out
         }
@@ -807,6 +852,9 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
             }
             if let (Some(id), Some(mut st)) = (&input.session_id, st) {
                 session::on_prompt(&mut st, &input.prompt, now);
+                if let Some(e) = engine_embedder.as_ref().filter(|_| hears) {
+                    out.push_str(&hook::overheard(&mut engine, &ns, &mut st, e.as_ref(), &input.prompt)?);
+                }
                 st.transcript.clone_from(&input.transcript_path);
                 (st.ns, st.seen, st.root) = (ns.clone(), now, in_tree.to_string());
                 session::save(&home(), id, &st);
@@ -986,6 +1034,7 @@ async fn run() -> Result<()> {
             | Cmd::Remember { .. }
             | Cmd::Import { .. }
             | Cmd::Consolidate { .. }
+            | Cmd::Hear { .. }
     ) {
         // Tidy compares sentence vectors, and saving checks for similar
         // memories with the first stage: neither ever reranks.
@@ -1095,8 +1144,11 @@ async fn run() -> Result<()> {
     if matches!(cli.cmd, Cmd::Recall { .. } | Cmd::List { .. } | Cmd::Remember { .. } | Cmd::Forget { .. }) {
         team_sync(&mut engine);
     }
-    let llm_cfg =
-        if matches!(cli.cmd, Cmd::Serve { .. } | Cmd::Consolidate { .. }) { llm(&cli) } else { None };
+    let llm_cfg = if matches!(cli.cmd, Cmd::Serve { .. } | Cmd::Consolidate { .. } | Cmd::Hear { .. }) {
+        llm(&cli)
+    } else {
+        None
+    };
     match cli.cmd {
         Cmd::Serve { ref http, ref token } => {
             let (http, token) = (*http, token.clone());
@@ -1533,6 +1585,31 @@ async fn run() -> Result<()> {
                 println!(
                     "read {} memories in {} model calls ({} failed): {} facts saved, {} older values superseded",
                     r.read, r.calls, r.failed, r.facts, r.superseded
+                );
+            }
+        }
+        Cmd::Hear { session, quiet } => {
+            let Some(cfg) = llm_cfg.filter(|c| c.uses(model::Stage::Passing)) else {
+                if !quiet {
+                    println!(
+                        "nothing to do: hear needs model mode with the passing stage \
+                         (HIPPO_MODE=model, HIPPO_LLM_STAGES=recall,passing; see docs/configuration.md)"
+                    );
+                }
+                return Ok(());
+            };
+            let Some(_lock) = model::passing::lock(&home()) else {
+                if !quiet {
+                    println!("another hippo hear is running");
+                }
+                return Ok(());
+            };
+            let now = engine.clock();
+            let r = model::passing::run(&mut engine, &cfg, &home(), session.as_deref(), now)?;
+            if !quiet {
+                println!(
+                    "read {} sessions in {} model calls ({} failed): {} facts saved",
+                    r.sessions, r.calls, r.failed, r.saved
                 );
             }
         }
