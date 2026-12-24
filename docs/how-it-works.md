@@ -1634,6 +1634,14 @@ Measured in December 2026, on 0.16's code:
   94.8%, no better than just counting uses (96.8%), and no more right answers
   than with the wordings given to random memories
   ([eval/learn](../eval/learn/README.md)).
+- **A note at session start when the last session seemed to stop half way.**
+  With it, "let's carry on" was carried on rightly in 16 of 30 sessions
+  instead of 4. But telling from an ending whether work is left failed twice:
+  the second time 35 of 64 unfinished sessions got a note, and so did 6 of 80
+  finished ones ([eval/resume](../eval/resume/README.md)).
+- **The user's rules in every subagent's start** (`SubagentStart`): 5 of 40
+  broken with them, 4 without. The main agent already passes them on
+  ([eval/subagents](../eval/subagents/README.md)).
 - **Quoting what sounded like a lasting order in the question at the end of a
   turn**, on real prompts of 15 developers: 14 of 45 lasting instructions
   stored, against 15 without it ([eval/hear](../eval/hear/README.md)).
