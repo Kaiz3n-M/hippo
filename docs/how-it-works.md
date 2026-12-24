@@ -67,6 +67,16 @@ with its history. Exact restatements of an existing memory are not stored
 twice, and `remember` replies with any near-duplicates so the agent can pass
 `replaces` instead.
 
+When you say in a chat that something is not so any more, the agent is the one
+that knows which memory you mean, so hippo asks it and changes nothing by
+itself. `replaces` takes the id of a memory of the project or of the user,
+whichever `recall` showed; a fact that corrects one about you stays with your
+memories. The prompt hook adds one line to a message with words of change
+("not on 6543 anymore", "we moved to…"; fixed patterns, `src/correct.rs`). And
+when a memory is saved under a new key, or states a change, and replaces
+nothing, the reply names the nearest older one. What was replaced is quoted in
+the reply and kept as history ([measured](../eval/correct/README.md)).
+
 ## Facts that changed
 
 Most changes are not saved under a key. An agent writes "We moved staging
