@@ -1,5 +1,7 @@
 # Does hippo hear what real users say should last?
 
+**Read with [eval/tell](../tell/README.md).** The counts here leave out what agents save unasked, which is most of it: measured with that, an agent with hippo stored 16 to 18 of 24 lasting instructions.
+
 Real prompts are not like the labelled ones in `eval/capture.jsonl`. On five developers' published sessions the
 capture rules kept 27 statements from 16,069 prompts, 15 of them right. This measures what happens instead when the
 Stop hook quotes the sentences shaped like a lasting order (`src/hear.rs`) and asks the agent to save those that will

@@ -119,11 +119,12 @@ that order the closest memories.
   vague. On prompts written for the test, 98% of what they kept was right. On
   real ones they catch little: from 16,069 prompts of five developers they
   kept 27 statements, 15 of them right, and from 1,385 of 15 others one, a
-  wrong one. With the question at the end of a turn (below), 15 of the 45
-  lasting instructions in those 1,385 were stored; what the agent saves
-  unasked is not in that count ([details](eval/hear/README.md)). Say
-  *"remember that…"* when it matters. Auto-saved memories are tagged `#auto`.
-- *The agent saves the rest.* hippo's instructions tell it what is worth
+  wrong one. Say *"remember that…"* when it matters. Auto-saved memories are
+  tagged `#auto`.
+- *The agent saves the rest.* On real prompts from 23 other developers, an
+  agent with hippo (Haiku 5.5, replayed) stored 16 to 18 of 24 lasting
+  instructions, mostly unasked; about a third of what it saved was needless
+  ([details](eval/tell/README.md)). hippo's instructions tell it what is worth
   keeping (preferences, corrections, conventions, decisions and why, hard-won
   fixes) and how to phrase it. When a session taught something and nothing
   was saved, the Stop hook asks it once, before it finishes, to save what is

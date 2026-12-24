@@ -18,6 +18,14 @@
 - **`recall` with other wordings takes about 40% less time** on Apple silicon
   (146 to 84 ms in a store of 1,080 memories). On x86-64 it uses FMA and AVX2
   where the processor has them.
+- **Known mistakes** (Claude Code, `HIPPO_STOP_MISTAKES=1`, off by default):
+  hippo stops a command or edit that went wrong before, once per session, and
+  says why. In a blind test with scripted sessions 62 of 96 repeated mistakes
+  were avoided, against 30 with 0.15.1; every lesson written into `CLAUDE.md`
+  gave 95.
+- Silent capture no longer keeps "remember: you have…" or "I used the…" as
+  preferences. The README says how little it catches on real prompts, and how
+  much the agent saves by itself.
 
 ## 0.15.1
 
