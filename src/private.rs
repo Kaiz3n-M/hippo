@@ -74,8 +74,14 @@ pub fn close(home: &Path) {
 
 /// Write `text` in place of `path`, by way of `tmp` beside it, with the
 /// permissions the file has: an agent's settings can hold API keys.
-/// `exec`: a script, runnable by whoever can read it.
+/// `exec`: a script, runnable by whoever can read it. A link (settings kept
+/// in a dotfiles repository) stays one: the file it leads to is replaced.
 pub fn replace(path: &Path, tmp: &Path, text: &str, exec: bool) -> io::Result<()> {
+    let link = std::fs::symlink_metadata(path).is_ok_and(|m| m.is_symlink());
+    if let Some(real) = link.then(|| dunce::canonicalize(path).ok()).flatten() {
+        let beside = real.with_file_name(tmp.file_name().unwrap_or_default());
+        return replace(&real, &beside, text, exec);
+    }
     // One left by a run that was cut short keeps its own permissions.
     let _ = std::fs::remove_file(tmp);
     write(tmp, text)?;
@@ -142,6 +148,13 @@ mod tests {
         replace(&dir.join("new"), &tmp, "x", false).unwrap();
         replace(&dir.join("hook.sh"), &tmp, "#!/bin/sh\n", true).unwrap();
         assert_eq!((mode(&dir.join("new")), mode(&dir.join("hook.sh"))), (0o644, 0o755));
+        // Through a link: the file it leads to, in its own folder.
+        std::fs::create_dir_all(dir.join("dotfiles")).unwrap();
+        std::fs::write(dir.join("dotfiles/s.json"), "{}").unwrap();
+        std::os::unix::fs::symlink(dir.join("dotfiles/s.json"), dir.join("link.json")).unwrap();
+        replace(&dir.join("link.json"), &tmp, "{ }", false).unwrap();
+        assert!(std::fs::symlink_metadata(dir.join("link.json")).unwrap().is_symlink());
+        assert_eq!(std::fs::read_to_string(dir.join("dotfiles/s.json")).unwrap(), "{ }");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -1099,6 +1099,12 @@ fn apply(path: &Path, plan: &Plan) -> Result<()> {
             // A hook script is executable.
             crate::private::replace(path, &tmp, s, s.starts_with("#!"))?;
         }
+        // Of a link, the file it leads to is emptied: deleting only the link
+        // would leave hippo in that file.
+        Plan::Delete if std::fs::symlink_metadata(path)?.is_symlink() => {
+            let empty = if path.extension().is_some_and(|e| e == "json") { "{}\n" } else { "" };
+            crate::private::replace(path, &sibling(path, "hippo-tmp"), empty, false)?;
+        }
         Plan::Delete => std::fs::remove_file(path)?,
         Plan::Unchanged => {}
     }
