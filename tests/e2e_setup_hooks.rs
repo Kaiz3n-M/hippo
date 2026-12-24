@@ -601,3 +601,36 @@ fn setup_hooks_doctor_and_remove_for_every_agent() {
 
     let _ = std::fs::remove_dir_all(&s.root);
 }
+
+/// Claude Code writes to its settings while setup runs (the download alone
+/// can take minutes): a permission granted meanwhile must survive.
+#[cfg(unix)]
+#[test]
+fn a_setting_changed_while_setup_runs_is_kept() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = std::env::temp_dir().join(format!("hippo-e2e-meanwhile-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let (claude, bin) = (root.join("claude"), root.join("bin"));
+    for d in [&claude, &bin] {
+        std::fs::create_dir_all(d).unwrap();
+    }
+    let settings = claude.join("settings.json");
+    std::fs::write(&settings, r#"{"model": "opus"}"#).unwrap();
+    let fake = bin.join("claude");
+    let change = format!(r#"echo '{{"model": "opus", "granted": true}}' > '{}'"#, settings.display());
+    std::fs::write(&fake, format!("#!/bin/sh\n{change}\n")).unwrap();
+    std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_hippo"))
+        .args(["setup", "claude-code"])
+        .env("HOME", &root)
+        .env("CLAUDE_CONFIG_DIR", &claude)
+        .env("HIPPO_HOME", root.join("hippo-home"))
+        .env("HIPPO_NO_MODEL", "1")
+        .env("PATH", &bin)
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{out:?}");
+    let v: Value = serde_json::from_str(&std::fs::read_to_string(&settings).unwrap()).unwrap();
+    assert!(v["granted"] == true && v["hooks"]["Stop"].is_array(), "{v}");
+    let _ = std::fs::remove_dir_all(&root);
+}

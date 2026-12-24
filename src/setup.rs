@@ -443,14 +443,18 @@ pub fn claude_code_status() -> Vec<(bool, String)> {
 pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<()> {
     let exe = this_exe()?;
     let path = settings_path();
-    let before: Value = match std::fs::read_to_string(&path) {
-        Ok(s) if !s.trim().is_empty() => serde_json::from_str(&s)
-            .with_context(|| format!("{} is not valid JSON; not touching it", path.display()))?,
-        Ok(_) => json!({}),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => json!({}),
-        Err(e) => return Err(e).with_context(|| format!("reading {}", path.display())),
+    let settings = || -> Result<(Value, Value)> {
+        let before: Value = match std::fs::read_to_string(&path) {
+            Ok(s) if !s.trim().is_empty() => serde_json::from_str(&s)
+                .with_context(|| format!("{} is not valid JSON; not touching it", path.display()))?,
+            Ok(_) => json!({}),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => json!({}),
+            Err(e) => return Err(e).with_context(|| format!("reading {}", path.display())),
+        };
+        let after = with_hooks(before.clone(), &exe, !o.remove && !o.no_hooks);
+        Ok((before, after))
     };
-    let after = with_hooks(before.clone(), &exe, !o.remove && !o.no_hooks);
+    let (before, after) = settings()?;
     // Which name ours has or gets, and whether there is one to remove.
     let owner = |n: &str| claude_server(n, !o.dry_run);
     let theirs = owner("hippo") == Some(false);
@@ -512,6 +516,9 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
             mcp_args(verb).join(" ")
         ),
     }
+    // Read again: the download can take minutes, and Claude Code writes to
+    // this file too (a permission granted meanwhile).
+    let (before, after) = settings()?;
     let step = if o.remove { "2/2" } else { "3/3" };
     if after == before {
         println!("{step} hooks: {} needs no change", path.display());
@@ -1127,13 +1134,11 @@ pub fn agent(agent: Agent, o: Options, download: impl FnOnce() -> Result<()>) ->
     let exe = this_exe()?;
     let parts = agent.parts(&exe);
     let (add_mcp, add_hooks) = (!o.remove, !o.remove && !o.no_hooks);
-    let mut plans = Vec::new();
-    for (path, ps) in by_file(&parts) {
-        let labels: Vec<&str> = ps.iter().map(|p| p.label).collect();
-        let p = plan(path, &ps, add_mcp, add_hooks).map_err(|e| {
+    let one = |path: &Path, ps: &[&Part]| {
+        plan(path, ps, add_mcp, add_hooks).map_err(|e| {
             // Say what to add by hand: the same edits applied to an empty file.
             let mut by_hand = json!({});
-            for p in &ps {
+            for p in ps {
                 if let Edit::Json(f) = &p.edit {
                     by_hand = f(by_hand, if p.hooks() { add_hooks } else { add_mcp });
                 }
@@ -1144,14 +1149,19 @@ pub fn agent(agent: Agent, o: Options, download: impl FnOnce() -> Result<()>) ->
                 }
                 _ => e,
             }
-        })?;
-        plans.push((path, labels.join(" and "), p));
+        })
+    };
+    let mut plans = Vec::new();
+    for (path, ps) in by_file(&parts) {
+        let labels: Vec<&str> = ps.iter().map(|p| p.label).collect();
+        let p = one(path, &ps)?;
+        plans.push((path, labels.join(" and "), ps, p));
     }
-    for (path, _, _) in &plans {
+    for (path, ..) in &plans {
         say_others(path, o.remove);
     }
     if o.dry_run {
-        for (path, _, plan) in &plans {
+        for (path, _, _, plan) in &plans {
             match plan {
                 Plan::Unchanged => println!("{} needs no change", path.display()),
                 Plan::Write(s) => println!("would write {}:\n{s}", path.display()),
@@ -1161,7 +1171,7 @@ pub fn agent(agent: Agent, o: Options, download: impl FnOnce() -> Result<()>) ->
         return Ok(());
     }
     // A file with nothing of ours to take out is not worth a line.
-    plans.retain(|(_, what, plan)| what != EARLIER_HOOKS || *plan != Plan::Unchanged);
+    plans.retain(|(_, what, _, plan)| what != EARLIER_HOOKS || *plan != Plan::Unchanged);
     let total = plans.len() + usize::from(!o.remove);
     let mut step = 0;
     if !o.remove {
@@ -1169,8 +1179,11 @@ pub fn agent(agent: Agent, o: Options, download: impl FnOnce() -> Result<()>) ->
         println!("{step}/{total} models: checking (first run downloads ~190 MB)");
         download()?;
     }
-    for (path, what, plan) in &plans {
+    for (path, what, ps, _) in &plans {
         step += 1;
+        // Planned again: the download can take minutes, and the agent may
+        // have written to its file meanwhile.
+        let plan = &one(path, ps)?;
         apply(path, plan)?;
         let done = match (plan, o.remove) {
             (Plan::Unchanged, _) => "needs no change".to_string(),
@@ -1482,6 +1495,18 @@ mod tests {
             assert_eq!(p("/Users/John Smith/bin/hippo"), "\"/Users/John Smith/bin/hippo\"");
             assert_eq!(p("/home/o'brien/$x/hippo"), r"'/home/o'\''brien/$x/hippo'");
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_with_nothing_but_hippo_in_it_is_emptied() {
+        let dir = std::env::temp_dir().join(format!("hippo-setup-link-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("real.json"), "{\"hooks\":1}").unwrap();
+        std::os::unix::fs::symlink(dir.join("real.json"), dir.join("settings.json")).unwrap();
+        apply(&dir.join("settings.json"), &Plan::Delete).unwrap();
+        assert_eq!(std::fs::read_to_string(dir.join("real.json")).unwrap(), "{}\n");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
