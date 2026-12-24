@@ -104,6 +104,9 @@ fn fetch(repo_or_path: &str, cache: &Path, pin: Option<&Pin>) -> Result<PathBuf>
     if complete(&dir) {
         return Ok(dir);
     }
+    if whole(&dir.join(FILES[2])) != Some(true) {
+        let _ = std::fs::remove_file(dir.join(FILES[2]));
+    }
     eprintln!("hippo: downloading model {repo_or_path} (once) to {}", dir.display());
     let revision = pin.map_or("main", |p| p.revision);
     let from = format!("https://huggingface.co/{repo_or_path}/resolve/{revision}");
@@ -130,7 +133,9 @@ pub fn fetch_set(dir: &Path, files: &[(&str, &str)], host: Option<&str>) -> Resu
 }
 
 /// Download `files` of the address `from` into `dir`, checking those that
-/// come with a checksum.
+/// come with a checksum. Several agents' servers start at once, and a session
+/// can end long before a model is there: a file is written by one process at a
+/// time (the others wait for it), and the next one goes on where it stopped.
 fn download(from: &str, dir: &Path, files: &[(&str, Option<&str>)]) -> Result<()> {
     crate::private::create_dir_all(dir)?;
     let tls = ureq::tls::TlsConfig::builder().root_certs(ureq::tls::RootCerts::PlatformVerifier).build();
@@ -140,32 +145,114 @@ fn download(from: &str, dir: &Path, files: &[(&str, Option<&str>)]) -> Result<()
         .timeout_recv_response(Some(STALL))
         .build()
         .into();
-    // Several agents' servers may start at once after an update: each process
-    // writes a file of its own, and what one left behind long ago goes.
-    let mine = format!(".{}.part", std::process::id());
-    let old = std::time::Duration::from_secs(3600);
-    for e in std::fs::read_dir(dir)?.flatten() {
+    remove_dead_parts(dir);
+    for (f, sha256) in files {
+        let url = format!("{from}/{f}");
+        one_file(&agent, &url, dir, f, *sha256).with_context(|| format!("downloading {url}"))?;
+    }
+    Ok(())
+}
+
+fn one_file(agent: &ureq::Agent, url: &str, dir: &Path, name: &str, sha: Option<&str>) -> Result<()> {
+    use std::io::{Seek, SeekFrom};
+    let (whole, part) = (dir.join(name), dir.join(format!("{name}.part")));
+    let there = || -> Result<bool> {
+        Ok(whole.is_file() && sha.map_or(Ok(true), |s| sha256(&whole).map(|got| got == s))?)
+    };
+    if there()? {
+        return Ok(());
+    }
+    // Begun long ago: what the address holds may have changed since.
+    let age = std::fs::metadata(&part).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok());
+    let mut out =
+        std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(false).open(&part)?;
+    // Held until this returns or the process ends, however it ends.
+    if out.try_lock().is_err() {
+        eprintln!("hippo: another hippo is downloading {name}; waiting for it");
+        out.lock()?;
+    }
+    if there()? {
+        // Finished by another since the first look. An empty part is one that
+        // was made here, after the other had given its own the name.
+        if out.metadata()?.len() == 0 {
+            let _ = std::fs::remove_file(&part);
+        }
+        return Ok(());
+    }
+    if age.is_some_and(|a| a > std::time::Duration::from_secs(7 * 86_400)) {
+        out.set_len(0)?;
+    }
+    let mut have = out.metadata()?.len();
+    let get = |from: u64| match from {
+        0 => agent.get(url).call(),
+        n => agent.get(url).header("range", format!("bytes={n}-")).call(),
+    };
+    let mut resp = match get(have) {
+        // Nothing after what is there: it is all of it, or of something else.
+        Err(ureq::Error::StatusCode(416)) => {
+            have = 0;
+            get(0)?
+        }
+        r => r?,
+    };
+    let goes_on = resp
+        .headers()
+        .get("content-range")
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.starts_with(&format!("bytes {have}-")));
+    if have > 0 && resp.status().as_u16() == 206 && !goes_on {
+        resp = get(0)?;
+    }
+    if !(resp.status().as_u16() == 206 && goes_on) {
+        out.set_len(0)?;
+    }
+    out.seek(SeekFrom::End(0))?;
+    copy(resp.into_body().into_with_config().limit(1 << 30).reader(), &mut out, STALL)?;
+    if let Some(sha256) = sha {
+        // Through the open file: Windows lets nobody else read a locked one.
+        out.seek(SeekFrom::Start(0))?;
+        let got = sha256_of(&mut out)?;
+        if got != sha256 {
+            out.set_len(0)?;
+            anyhow::bail!("not the file expected (SHA-256 {got}, not {sha256})");
+        }
+    }
+    std::fs::rename(&part, &whole)?;
+    Ok(())
+}
+
+/// Versions up to 0.15.0 wrote `<name>.<pid>.part`, a new one in each process,
+/// and left it when the process ended: those of processes that are gone go.
+fn remove_dead_parts(dir: &Path) {
+    let old = std::time::Duration::from_secs(86_400);
+    for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let name = e.file_name().to_string_lossy().into_owned();
+        let pid = name.strip_suffix(".part").and_then(|n| n.rsplit_once('.')?.1.parse::<i32>().ok());
+        let Some(pid) = pid.filter(|p| *p > 0) else { continue };
         let age = e.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok());
-        if e.file_name().to_string_lossy().ends_with(".part") && age.is_some_and(|a| a > old) {
+        if age.is_some_and(|a| a > old) || !alive(pid) {
             let _ = std::fs::remove_file(e.path());
         }
     }
-    for (f, sha256) in files {
-        let url = format!("{from}/{f}");
-        let resp = agent.get(&url).call().map_err(|e| anyhow::anyhow!("GET {url}: {e}"))?;
-        let part = dir.join(format!("{f}{mine}"));
-        let out = std::fs::File::create(&part)?;
-        let body = resp.into_body().into_with_config().limit(1 << 30).reader();
-        if let Err(e) = copy(body, out, STALL) {
-            let _ = std::fs::remove_file(&part);
-            return Err(e).with_context(|| format!("downloading {url}"));
+}
+
+/// Whether a process may still run; true where that cannot be told.
+fn alive(pid: i32) -> bool {
+    #[cfg(unix)]
+    {
+        unsafe extern "C" {
+            fn kill(pid: i32, sig: i32) -> i32;
         }
-        if let Some(sha256) = sha256 {
-            check(&part, sha256).with_context(|| format!("downloading {url}"))?;
-        }
-        std::fs::rename(&part, dir.join(f))?;
+        // SAFETY: signal 0 is never delivered: kill(2) only looks the process up.
+        let found = unsafe { kill(pid, 0) } == 0;
+        // Refused: it is there, and somebody else's.
+        found || std::io::Error::last_os_error().kind() == std::io::ErrorKind::PermissionDenied
     }
-    Ok(())
+    #[cfg(not(unix))]
+    {
+        let _ = pid;
+        true
+    }
 }
 
 /// How long a download may stand still before it is given up.
@@ -176,7 +263,7 @@ const STALL: std::time::Duration = std::time::Duration::from_secs(30);
 /// be interrupted, so it is on a thread of its own, left behind when it hangs.
 fn copy(
     mut from: impl std::io::Read + Send + 'static,
-    mut to: std::fs::File,
+    to: &mut std::fs::File,
     stall: std::time::Duration,
 ) -> Result<()> {
     let (tx, pieces) = std::sync::mpsc::sync_channel::<std::io::Result<Vec<u8>>>(4);
@@ -196,7 +283,7 @@ fn copy(
     loop {
         match pieces.recv_timeout(stall) {
             Ok(Ok(p)) if p.is_empty() => return Ok(()),
-            Ok(p) => std::io::Write::write_all(&mut to, &p?)?,
+            Ok(p) => std::io::Write::write_all(to, &p?)?,
             Err(_) => anyhow::bail!("nothing came for {} s", stall.as_secs()),
         }
     }
@@ -204,26 +291,19 @@ fn copy(
 
 /// The SHA-256 of a file, read a piece at a time.
 fn sha256(file: &Path) -> Result<String> {
+    sha256_of(&mut std::fs::File::open(file)?)
+}
+
+fn sha256_of(f: &mut std::fs::File) -> Result<String> {
     use sha2::{Digest, Sha256};
     let mut hash = Sha256::new();
-    let mut f = std::fs::File::open(file)?;
     let mut piece = vec![0u8; 1 << 16];
     loop {
-        match std::io::Read::read(&mut f, &mut piece)? {
+        match std::io::Read::read(f, &mut piece)? {
             0 => return Ok(hash.finalize().iter().map(|b| format!("{b:02x}")).collect()),
             n => hash.update(&piece[..n]),
         }
     }
-}
-
-/// Refuse (and delete) a file that is not the one expected.
-pub(crate) fn check(file: &Path, sha256: &str) -> Result<()> {
-    let got = self::sha256(file)?;
-    if got != sha256 {
-        let _ = std::fs::remove_file(file);
-        anyhow::bail!("not the file expected (SHA-256 {got}, not {sha256})");
-    }
-    Ok(())
 }
 
 pub fn dot(a: &[f32], b: &[f32]) -> f32 {
@@ -294,6 +374,7 @@ pub fn from_blob(b: &[u8]) -> Vec<f32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::{Arc, Mutex};
 
     fn dir(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("hippo-embed-{name}-{}", std::process::id()));
@@ -337,13 +418,121 @@ mod tests {
             }
         }
         let d = dir("stall");
-        let to = || std::fs::File::create(d.join("f")).unwrap();
+        let mut to = std::fs::File::create(d.join("f")).unwrap();
         let t = std::time::Instant::now();
-        let r = copy(Hangs(3), to(), std::time::Duration::from_millis(200));
+        let r = copy(Hangs(3), &mut to, std::time::Duration::from_millis(200));
         assert!(r.unwrap_err().to_string().contains("nothing came"));
         assert!(t.elapsed() < std::time::Duration::from_secs(20));
-        copy(&b"whole"[..], to(), std::time::Duration::from_secs(20)).unwrap();
-        assert_eq!(std::fs::read_to_string(d.join("f")).unwrap(), "whole");
+        copy(&b", whole"[..], &mut to, std::time::Duration::from_secs(20)).unwrap();
+        assert_eq!(std::fs::read_to_string(d.join("f")).unwrap(), "xxx, whole");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// A host with one file that can end a connection early; what it was asked.
+    fn host(body: &'static [u8], cut: Vec<usize>) -> (String, Arc<Mutex<Vec<String>>>) {
+        use std::io::{Read, Write};
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let at = format!("http://{}", l.local_addr().unwrap());
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let log = asked.clone();
+        std::thread::spawn(move || {
+            let mut cut = cut.into_iter();
+            for c in l.incoming() {
+                let (mut c, mut req) = (c.unwrap(), Vec::new());
+                while !req.ends_with(b"\r\n\r\n") {
+                    let mut b = [0u8; 1];
+                    if c.read(&mut b).unwrap_or(0) == 0 {
+                        break;
+                    }
+                    req.push(b[0]);
+                }
+                let req = String::from_utf8_lossy(&req).to_lowercase();
+                let range = req.lines().find_map(|l| l.strip_prefix("range: bytes=")).map(str::to_string);
+                log.lock().unwrap().push(range.clone().unwrap_or_default());
+                let from: usize = range.map_or(0, |r| r.trim_end_matches('-').parse().unwrap());
+                let head = match from {
+                    0 => "200 OK\r\n".to_string(),
+                    n if n >= body.len() => "416 Range Not Satisfiable\r\n".to_string(),
+                    n => format!(
+                        "206 Partial Content\r\nContent-Range: bytes {n}-{}/{}\r\n",
+                        body.len() - 1,
+                        body.len()
+                    ),
+                };
+                let rest = body.get(from..).unwrap_or_default();
+                let sent = &rest[..cut.next().unwrap_or(rest.len()).min(rest.len())];
+                let _ =
+                    write!(c, "HTTP/1.1 {head}Content-Length: {}\r\nConnection: close\r\n\r\n", rest.len());
+                let _ = c.write_all(sent);
+            }
+        });
+        (at, asked)
+    }
+
+    const BODY: &[u8] = b"the weights of a model, all of them";
+    const BODY_SHA: &str = "7871d5476d54749d68c2627a3d1532fcb00ed1c9d0e425a7ebce46b2811136e9";
+
+    fn names(d: &Path) -> Vec<String> {
+        let mut v: Vec<String> = std::fs::read_dir(d)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        v.sort();
+        v
+    }
+
+    #[test]
+    fn a_download_cut_short_goes_on_where_it_stopped() {
+        let d = dir("resume");
+        let (at, asked) = host(BODY, vec![10, 5]);
+        let get = || download(&at, &d, &[("m", Some(BODY_SHA))]);
+        assert!(get().is_err() && get().is_err());
+        assert_eq!((names(&d), std::fs::read(d.join("m.part")).unwrap().len()), (vec!["m.part".into()], 15));
+        get().unwrap();
+        assert_eq!(*asked.lock().unwrap(), ["", "10-", "15-"]);
+        assert_eq!((names(&d), std::fs::read(d.join("m")).unwrap()), (vec!["m".into()], BODY.to_vec()));
+        // There already: nobody is asked.
+        get().unwrap();
+        assert_eq!(asked.lock().unwrap().len(), 3);
+        // What was begun is not the file: started over, and never taken as it is.
+        std::fs::remove_file(d.join("m")).unwrap();
+        std::fs::write(d.join("m.part"), "something else").unwrap();
+        assert!(get().unwrap_err().to_string().contains("downloading"));
+        assert!(!d.join("m").exists());
+        get().unwrap();
+        std::fs::remove_file(d.join("m")).unwrap();
+        std::fs::write(d.join("m.part"), vec![b'x'; 99]).unwrap();
+        get().unwrap();
+        assert_eq!(std::fs::read(d.join("m")).unwrap(), BODY);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn servers_that_start_together_download_once() {
+        let d = dir("together");
+        let (at, asked) = host(BODY, vec![]);
+        std::thread::scope(|s| {
+            for _ in 0..8 {
+                s.spawn(|| download(&at, &d, &[("m", None)]).unwrap());
+            }
+        });
+        assert_eq!((names(&d), asked.lock().unwrap().len()), (vec!["m".into()], 1));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn parts_of_processes_that_are_gone_are_removed() {
+        let d = dir("parts");
+        let mut gone = std::process::Command::new("true").spawn().unwrap();
+        gone.wait().unwrap();
+        let mine = format!("m.{}.part", std::process::id());
+        for n in [&format!("m.{}.part", gone.id()), &mine, "m.part", "m"] {
+            std::fs::write(d.join(n), "x").unwrap();
+        }
+        remove_dead_parts(&d);
+        assert_eq!(names(&d).len(), 3);
+        assert!(d.join(&mine).exists() && d.join("m.part").exists());
         let _ = std::fs::remove_dir_all(&d);
     }
 }

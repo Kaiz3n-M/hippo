@@ -981,17 +981,6 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_download_that_is_not_the_file_expected_is_refused() {
-        let d = dir("pin");
-        let f = d.0.join("x.part");
-        std::fs::write(&f, "abc").unwrap();
-        let abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
-        embed::check(&f, abc).unwrap();
-        std::fs::write(&f, "abd").unwrap();
-        assert!(embed::check(&f, abc).is_err() && !f.exists());
-    }
-
-    #[test]
     fn bytes_keep_the_angle() {
         let v: Vec<f32> = (0..384).map(|i| ((i * 37 % 101) as f32 - 50.0) / 900.0).collect();
         let n = embed::dot(&v, &v).sqrt();
