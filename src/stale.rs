@@ -775,7 +775,7 @@ fn for_each_indexed(d: &[u8], mut f: impl FnMut(&[u8])) -> Option<()> {
 /// Call `f` with the path and size of every regular file git tracks at
 /// `root` (no links, no submodules).
 pub fn for_each_file(root: &Path, mut f: impl FnMut(&str, u64)) {
-    let Some(data) = git_dir(root).and_then(|d| std::fs::read(d.join("index")).ok()) else { return };
+    let Some(data) = index(root).and_then(|i| std::fs::read(i).ok()) else { return };
     for_each_entry(&data, |p, mode, size| {
         if mode & 0o170000 == 0o100000
             && let Ok(p) = std::str::from_utf8(p)
@@ -783,6 +783,56 @@ pub fn for_each_file(root: &Path, mut f: impl FnMut(&str, u64)) {
             f(p, size.into());
         }
     });
+}
+
+/// Where git keeps the list of the files it tracks at `root`.
+pub fn index(root: &Path) -> Option<PathBuf> {
+    git_dir(root).map(|d| d.join("index"))
+}
+
+/// Whether the branch checked out at `root` has only gained commits since it
+/// was at `commit`, as its log says. False if the log does not tell: then
+/// git has to be asked.
+pub fn grew_from(root: &Path, commit: &str) -> bool {
+    use std::io::{Read, Seek, SeekFrom};
+    let read = || -> Option<String> {
+        let gd = git_dir(root)?;
+        let h = std::fs::read_to_string(gd.join("HEAD")).ok()?;
+        let name = h.trim().strip_prefix("ref:")?.trim().to_string();
+        let common = std::fs::read_to_string(gd.join("commondir")).map_or(gd.clone(), |c| gd.join(c.trim()));
+        let mut log = std::fs::File::open(common.join("logs").join(name)).ok()?;
+        let long = log.metadata().ok()?.len();
+        log.seek(SeekFrom::Start(long.saturating_sub(64 * 1024))).ok()?;
+        let mut b = Vec::new();
+        log.take(64 * 1024).read_to_end(&mut b).ok()?;
+        Some(String::from_utf8_lossy(&b).into_owned())
+    };
+    let Some(mut at) = head(root) else { return false };
+    if at == commit {
+        return true;
+    }
+    let Some(log) = read() else { return false };
+    for l in log.lines().rev() {
+        let (ids, did) = l.split_once('\t').unwrap_or((l, ""));
+        let mut ids = ids.split(' ');
+        let (Some(old), Some(new)) = (ids.next(), ids.next()) else { return false };
+        if new != at {
+            return false;
+        }
+        if new == commit {
+            return true;
+        }
+        let gained = ["commit: ", "commit (merge): "].iter().any(|s| did.starts_with(s))
+            || did.ends_with(": Fast-forward");
+        if !gained {
+            return false;
+        }
+        at = old.to_string();
+        if at == commit {
+            return true;
+        }
+    }
+    false
 }
 
 /// `for_each_indexed`, with each entry's mode and size.

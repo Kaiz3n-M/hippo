@@ -11,17 +11,19 @@
 //!
 //! Versions have rules of their own, in `versions`.
 
+mod cache;
 mod read;
 
 use crate::stale::{self, Repo};
 use crate::versions::{self, Limits, calmly, re};
+use cache::{Text, Tracked};
 use rayon::prelude::*;
 use read::{Setting, Unit, Val};
 use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 /// `memory_setting`: one row for each place a value of a memory is set; a
 /// row with an empty `place` says it was looked for and not found. `seen` is
@@ -234,6 +236,11 @@ fn claims(text: &str) -> Vec<Claim> {
         for c in re!(r"(?:^|[\s(])([0-2]?[0-9]:[0-5][0-9])(?:$|[\s),;.])").captures_iter(s) {
             found.extend(read::value(&c[1]).map(|v| (v, c[1].to_string())));
         }
+        // A cron line says one time, not the numbers it is made of.
+        if let Some(c) = re!(r#"(?:^|[\s("'`])([0-9*/,-]+(?: [0-9*/,-]+){4})(?:$|[\s)"'`.,;])"#).captures(s) {
+            found.retain(|(_, said)| !c[1].contains(said.as_str()));
+            found.extend(read::value(&c[1]).map(|v| (v, c[1].to_string())));
+        }
         // A region, a machine type; a plain word (`stripe`, `info`) only if
         // the memory says it is a value.
         let near: Vec<(usize, &str)> =
@@ -266,7 +273,12 @@ fn claims(text: &str) -> Vec<Claim> {
             }
         }
         for (val, said) in found {
-            let about = read::words(&text.replacen(&said, " ", 1)).iter().map(|w| term(w)).collect();
+            let mut about: HashSet<String> =
+                read::words(&text.replacen(&said, " ", 1)).iter().map(|w| term(w)).collect();
+            // How much the tests cover is not a setting for tests.
+            if whole.contains("test coverage") && whole.matches("test").count() == 1 {
+                about.remove(&term("test"));
+            }
             if out.iter().any(|c| c.val == val) {
                 continue;
             }
@@ -477,20 +489,13 @@ const PLACES: &[&str] = &[
 
 /// The files of `root` that may set something, configuration and those near
 /// the root first.
-fn candidates(root: &Path) -> Vec<(String, u8)> {
-    let mut all: Vec<(String, u8, u64)> = Vec::new();
-    stale::for_each_file(root, |p, size| {
-        if size <= MAX_FILE
-            && let Some(k) = read::kind(p)
-            && versions::plain_path(p)
-        {
-            all.push((p.to_string(), k, size));
-        }
-    });
-    all.sort_by_cached_key(|(p, k, _)| (*k, p.matches('/').count()));
-    let mut left = MAX_BYTES;
-    let within = |f: &(String, u8, u64)| left.checked_sub(f.2).map(|l| left = l).is_some();
-    all.into_iter().take(MAX_FILES).take_while(within).map(|(p, k, _)| (p, k)).collect()
+fn candidates(root: &Path) -> Arc<Vec<Tracked>> {
+    cache::list(root, |mut all| {
+        all.sort_by_cached_key(|(p, k, ..)| (*k, p.matches('/').count()));
+        let mut left = MAX_BYTES;
+        let within = |f: &Tracked| left.checked_sub(f.2).map(|l| left = l).is_some();
+        all.into_iter().take(MAX_FILES).take_while(within).collect()
+    })
 }
 
 /// A setting that has the claim's value, and how well its name fits.
@@ -629,7 +634,7 @@ fn rate(c: &Claim, file: &str, s: &Setting, v: &Val, fit: Fit) -> Option<Rate> {
         own_file += if plain(t) { 0.15 } else { 0.5 };
     }
     // "Python 3.9" is a version, for `versions` to follow.
-    if !named && matches!(&c.val, Val::Num(n, Unit::None) if n.fract() != 0.0) {
+    if !named && matches!(&c.val, Val::Num(n, Unit::None) if n.fract() != 0.0 && (*n >= 1.0 || sure < 1.0)) {
         return None;
     }
     let score =
@@ -654,7 +659,18 @@ fn rate(c: &Claim, file: &str, s: &Setting, v: &Val, fit: Fit) -> Option<Rate> {
     if up.iter().chain(&path).any(|t| places().contains(t) && c.about.contains(t)) {
         env = 0.5;
     }
-    let link = sure + around + own_file + env;
+    // "A slot hold lasts 600 seconds" and `HOLD_TTL_SECONDS`: `hold` is as
+    // good as any word for a time, but here both have that one.
+    let told = |w: &String| {
+        w.len() >= 4
+            && !PLAIN.contains(&w.as_str())
+            && !["timeout", "limit", "limits", "attempts", "retries", "ports"].contains(&w.as_str())
+            && read::unit(w).is_none()
+            && plain(&term(w))
+            && versions::words(&c.lower).any(|x| x == w)
+    };
+    let literal = if own.iter().any(told) { 0.5 } else { 0.0 };
+    let link = sure + around + own_file + env + literal;
     let few = matches!(c.val, Val::Num(n, Unit::None) if n < 20.0 || n % 100.0 == 0.0);
     // "Three instances" are not `3s`.
     let other = matches!((&c.val, v), (Val::Num(_, Unit::None), Val::Num(_, u)) if *u != Unit::None);
@@ -702,28 +718,19 @@ fn elsewhere(c: &Claim, file: &str, s: &Setting) -> bool {
     !here.iter().any(|h| said.contains(h.as_str()))
 }
 
-/// A file's path, its text, and that in lower case.
-type Text = (String, String, String);
+/// Read the project's files once, on a thread of its own when a server
+/// starts, so that the session's first save finds them read.
+pub fn warm(root: PathBuf) {
+    std::thread::spawn(move || {
+        calmly(|| {
+            let said = claims("The staging API waits 30 seconds, retries 3 times and listens on port 8080.");
+            find(&said, &load(&root, &candidates(&root)))
+        })
+    });
+}
 
-fn load(root: &Path, files: &[(String, u8)]) -> Vec<Text> {
-    // No folder on the way may be a link; asked once for each.
-    let dirs: HashSet<&str> =
-        files.iter().flat_map(|(f, _)| f.match_indices('/').map(|(i, _)| &f[..i])).collect();
-    let linked: HashSet<&str> = dirs
-        .into_par_iter()
-        .filter(|d| std::fs::symlink_metadata(root.join(d)).map_or(true, |m| !m.is_dir()))
-        .collect();
-    let one = |(f, _): &(String, u8)| {
-        if f.match_indices('/').any(|(i, _)| linked.contains(&f[..i])) {
-            return None;
-        }
-        let path = root.join(f);
-        std::fs::symlink_metadata(&path).ok().filter(|m| m.is_file() && m.len() <= MAX_FILE)?;
-        let t = std::fs::read_to_string(&path).ok()?;
-        let low = t.to_ascii_lowercase();
-        Some((f.clone(), t, low))
-    };
-    files.par_iter().filter_map(one).collect()
+fn load(root: &Path, files: &[Tracked]) -> Vec<Text> {
+    cache::texts(root, &files.iter().map(|f| f.0.as_str()).collect::<Vec<_>>())
 }
 
 /// The places the values in `text` are set in the project at `root`.
@@ -865,7 +872,8 @@ fn record_all(conn: &Connection, of: &[(i64, String)], root: &Path) -> anyhow::R
         return Ok(());
     }
     let Some(commit) = stale::head(root) else { return Ok(()) };
-    let texts = load(root, &candidates(root));
+    let files = candidates(root);
+    let texts = load(root, &files);
     let mut add = conn.prepare_cached(
         "INSERT OR REPLACE INTO memory_setting (id, n, root, commit_sha, place) VALUES (?1, ?2, ?3, ?4, ?5)",
     )?;
@@ -996,6 +1004,11 @@ fn under<'a>(files: &'a Files, file: &str, chain: &[String]) -> Vec<&'a Setting>
     files.get(file).into_iter().flatten().filter(|s| s.chain == chain).collect()
 }
 
+/// What is set at `p` now.
+fn raws(files: &Files, p: &Place) -> Vec<String> {
+    under(files, &p.file, &p.chain).iter().map(|s| s.raw.clone()).collect()
+}
+
 fn hint(chain: &[String]) -> Unit {
     chain.last().map_or(Unit::None, |l| read::unit_of_key(l))
 }
@@ -1116,15 +1129,8 @@ fn changed(
         let read_all = |names: BTreeSet<&str>| -> HashMap<String, Vec<Setting>> {
             let ok = |f: &&str| read::kind(f).is_some() && versions::plain_path(f);
             let names: Vec<&str> = names.into_iter().filter(ok).collect();
-            let one = |f: &str| {
-                let t = versions::text_of(&root, f, MAX_FILE)?;
-                Some((f.to_string(), read::settings(f, &t, &wanted)))
-            };
-            // Waking the threads costs more than reading a few files.
-            if names.len() < 32 {
-                return names.into_iter().filter_map(one).collect();
-            }
-            names.into_par_iter().filter_map(one).collect()
+            let texts = cache::texts(&root, &names);
+            texts.into_iter().map(|(f, t, _)| (f.clone(), read::settings(&f, &t, &wanted))).collect()
         };
         let names: BTreeSet<&str> =
             rows.iter().flat_map(|r| &r.places).map(|p| p.file.as_str()).take(left.files).collect();
@@ -1134,11 +1140,7 @@ fn changed(
         // What each memory's places say now, to know it when it comes again.
         let first = now.clone();
         let key = |r: &Row| {
-            let say = |p: &Place| {
-                let s: Vec<&str> = under(&first, &p.file, &p.chain).iter().map(|s| s.raw.as_str()).collect();
-                s.join(" ")
-            };
-            let all: Vec<String> = r.places.iter().map(say).collect();
+            let all: Vec<String> = r.places.iter().map(|p| raws(&first, p).join(" ")).collect();
             digest(&format!("{head}\n{}", all.join("\n")))
         };
         let mut open: Vec<&Row> = Vec::new();

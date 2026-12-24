@@ -1,3 +1,4 @@
+use super::cache::READ as READS;
 use super::*;
 use crate::engine::Engine;
 use std::process::Command;
@@ -606,7 +607,7 @@ fn settings_places() {
                 .filter(|(f, _)| read::kind(f).is_some())
                 .map(|(f, t)| {
                     let t = t.as_str().unwrap();
-                    (f.clone(), t.to_string(), t.to_ascii_lowercase())
+                    (f.clone(), Arc::from(t), Arc::from(t.to_ascii_lowercase()))
                 })
                 .collect();
             for n in r["notes"].as_array().unwrap() {
@@ -656,4 +657,161 @@ fn settings_places() {
         }
     }
     eprintln!("{t:?}");
+}
+
+/// What a save and a recall cost, in files opened, bytes and git calls, and
+/// in microseconds inside this module alone.
+#[test]
+#[ignore = "a report for development"]
+fn settings_cost() {
+    use std::sync::atomic::Ordering::Relaxed;
+    for n in std::env::var("HIPPO_FILES").unwrap_or("500,20000".into()).split(',') {
+        let n: usize = n.parse().unwrap();
+        let words =
+            ["order", "user", "cart", "queue", "price", "label", "event", "token", "invoice", "route"];
+        let body = |i: usize| -> String {
+            let f = |j: usize| {
+                let w = |k: usize| words[(i * 7 + j * 3 + k) % 10];
+                format!(
+                    "export function {}{j}(x) {{\n  const {} = x + {};\n  return {}(x, \"{}\");\n}}\n",
+                    w(0),
+                    w(1),
+                    (i * 37 + j * 211) % 5000,
+                    w(2),
+                    w(3)
+                )
+            };
+            (0..12).map(f).collect()
+        };
+        let mut files: Vec<(String, String)> =
+            (0..n).map(|i| (format!("src/{}{}/m{i}.ts", words[i % 10], i % 200), body(i))).collect();
+        files.push(("docker-compose.yml".into(), COMPOSE.into()));
+        files.push(("config/app.yml".into(), "http:\n  request_timeout: 30s\npool_size: 20\n".into()));
+        let files: Vec<(&str, &str)> = files.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
+        let p = Project::new(&format!("cost{n}"), &files);
+        // Older than the time in which a file is not trusted to stay.
+        std::thread::sleep(std::time::Duration::from_millis(2500));
+        let e = p.engine();
+        let conn = e.conn();
+        let report = |what: &str, times: usize, f: &mut dyn FnMut(usize)| {
+            let was = [READS[0].load(Relaxed), READS[1].load(Relaxed), versions::ASKED.load(Relaxed)];
+            let mut us: Vec<u128> = Vec::new();
+            for i in 0..times {
+                let t = std::time::Instant::now();
+                f(i);
+                us.push(t.elapsed().as_micros());
+            }
+            us.sort_unstable();
+            let is = [READS[0].load(Relaxed), READS[1].load(Relaxed), versions::ASKED.load(Relaxed)];
+            let each: Vec<f64> = (0..3).map(|k| (is[k] - was[k]) as f64 / times as f64).collect();
+            eprintln!(
+                "{n} files, {what}: opened {:.1}, {:.0} KB, git {:.1}; {} us (least {}, most {})",
+                each[0],
+                each[1] / 1024.0,
+                each[2],
+                us[times / 2],
+                us[0],
+                us[times - 1]
+            );
+        };
+        let text = "Staging Postgres is on 5433.";
+        let worker = |i: usize| {
+            format!("Worker {i} of the invoice queue retries {} times and waits {} seconds.", i + 2, i + 11)
+        };
+        if std::env::var("HIPPO_PARTS").is_ok() {
+            let t = std::time::Instant::now();
+            let c = claims(text);
+            let t1 = t.elapsed();
+            let files = candidates(&p.0);
+            let t2 = t.elapsed();
+            let texts = load(&p.0, &files);
+            let t3 = t.elapsed();
+            find(&c, &texts);
+            let t4 = t.elapsed();
+            find(&c, &texts);
+            eprintln!(
+                "{n} files, claims {t1:?}, list {:?}, load {:?}, find {:?}, again {:?}",
+                t2 - t1,
+                t3 - t2,
+                t4 - t3,
+                t.elapsed() - t4
+            );
+        }
+        report("first save", 1, &mut |_| record(conn, 1, text, &p.0).unwrap());
+        record(conn, 2, "The connection pool size is 20.", &p.0).unwrap();
+        record(conn, 3, "Requests time out after 30 seconds (request_timeout).", &p.0).unwrap();
+        report("save", 30, &mut |i| record(conn, 10 + i as i64, &worker(i), &p.0).unwrap());
+        report("save without a value", 30, &mut |_| {
+            record(conn, 9, "The blue team owns checkout.", &p.0).unwrap()
+        });
+        let ids = [1, 2, 3];
+        let look = || reasons(conn, &ids, e.code.as_ref(), false);
+        report("recall", 200, &mut |_| assert!(look().is_empty()));
+        report("first mark", 10, &mut |i| {
+            p.write(&[("docker-compose.yml", &COMPOSE.replace("5433", &(5500 + i).to_string()))]);
+            assert_eq!(look().len(), 1);
+        });
+        report("same mark", 200, &mut |_| assert_eq!(look().len(), 1));
+        p.commit(&[("docker-compose.yml", &COMPOSE.replace("5433", "5600"))]);
+        report("first mark of a commit", 1, &mut |_| assert_eq!(look().len(), 1));
+    }
+}
+
+#[test]
+fn a_branch_that_only_grew_is_known_without_git() {
+    let p = Project::new("grew", &[("docker-compose.yml", COMPOSE)]);
+    let at = stale::head(&p.0).unwrap();
+    assert!(stale::grew_from(&p.0, &at));
+    p.commit(&[("a.txt", "1")]);
+    let mut e = p.engine();
+    let id = save(&mut e, "Staging Postgres is on 5433.");
+    let changed = COMPOSE.replace("5433", "5434");
+    p.commit(&[("docker-compose.yml", &changed)]);
+    assert!(stale::grew_from(&p.0, &at));
+    assert!(mark(&e, id).is_some_and(|m| m.contains("is now 5434, was 5433")));
+    // A commit that was thrown away; one of another repository.
+    let last = stale::head(&p.0).unwrap();
+    p.git(&["reset", "-q", "--hard", &at]);
+    p.commit(&[("docker-compose.yml", &changed), ("b.txt", "2")]);
+    assert!(
+        !stale::grew_from(&p.0, &last) && !stale::grew_from(&p.0, "0123456789012345678901234567890123456789")
+    );
+}
+
+#[test]
+fn a_staged_change_that_was_dropped_is_no_change() {
+    let p = Project::new("staged", &[("docker-compose.yml", COMPOSE)]);
+    p.write(&[("docker-compose.yml", &COMPOSE.replace("5433", "5434"))]);
+    p.git(&["add", "-A"]);
+    let mut e = p.engine();
+    let id = save(&mut e, "Staging Postgres is on 5434.");
+    p.git(&["reset", "-q", "--hard"]);
+    assert!(mark(&e, id).is_none_or(|m| !m.contains("is now")));
+}
+
+#[test]
+fn a_file_changed_in_place_is_read_again() {
+    let p = Project::new("inplace", &[("docker-compose.yml", COMPOSE)]);
+    let e = p.engine();
+    std::thread::sleep(std::time::Duration::from_millis(2100));
+    let files = candidates(&p.0);
+    let has = |v: &str| load(&p.0, &files).iter().any(|(_, t, _)| t.contains(v));
+    assert!(has("5433") && has("5433"));
+    p.write(&[("docker-compose.yml", &COMPOSE.replace("5433", "5434"))]);
+    assert!(has("5434") && !has("5433"));
+    drop(e);
+}
+
+#[test]
+fn notations_of_the_same_value() {
+    for (a, b) in [("20r/s", "20"), ("2 * 1024 ** 3", "2147483648"), ("0 0/30 * * * ?", "30m")] {
+        assert_eq!(read::value(a), read::value(b), "{a}");
+    }
+    let yaml = "config:\n  app:logRetentionDays: 30\n  url: http://a.b:80/\n";
+    let s = read::settings("Pulumi.prod.yaml", yaml, &|_, _| true);
+    assert!(s.iter().any(|s| s.chain == ["config", "logRetentionDays"] && s.raw == "30"), "{s:?}");
+    let s = read::settings("config/deploy.rb", "set :keep_releases, 5\n", &|_, _| true);
+    assert!(s.iter().any(|s| s.chain == ["keep_releases"] && s.raw == "5"), "{s:?}");
+    let c = claims("The digest goes out with cron \"0 7 * * 1\".");
+    assert_eq!(c.len(), 1, "{c:?}");
 }

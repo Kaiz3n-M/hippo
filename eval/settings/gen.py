@@ -1,6 +1,6 @@
 """Small repositories with a history and the notes an agent saved before it, written by a model.
 
-    python3 eval/settings/gen.py OUT.json --set dev|test --work DIR [--max-usd 2]
+    python3 eval/settings/gen.py OUT.json --set dev|test|test2|test3 --work DIR [--max-usd 2]
 
 The model is told what a note's label means and nothing of how hippo works. Every label is checked against
 the files: a note whose lines are not there is dropped and counted. Calls are cached in DIR. Stdlib only.
@@ -50,6 +50,37 @@ THEMES = {
         "an Airflow project for a retailer with Python DAGs, dbt and YAML configs",
         "a Scala Akka telemetry collector with HOCON configs and a Nomad job",
         "a C++ game server with JSON configs, a Python matchmaker and docker compose",
+    ],
+    # The third try, with the second's prompt.
+    "test3": [
+        "a Django REST service for a library's loans with Celery beat and docker compose",
+        "a Python Tornado chat relay with an INI config and supervisord",
+        "a Fastify API for parking permits with Knex, Redis and GitHub Actions",
+        "a Go gRPC geocoding service with a TOML config and Kubernetes manifests",
+        "a Rust Axum link shortener with environment-specific YAML configs and docker compose",
+        "a Micronaut loyalty-points service with application.yml and a Helm chart",
+        "a Rails marketplace with Good Job, Puma and Kamal deployment files",
+        "a WordPress plugin with a PHP sync worker, nginx and docker compose",
+        "a Terraform and Ansible repository for a company's VPN and monitoring hosts",
+        "an AWS SAM project in Python for processing expense receipts",
+        "a Serverless Framework project in Node for appointment reminders",
+        "a Kafka Streams fraud detector in Java with properties files and Kubernetes manifests",
+        "a Spark batch pipeline in Scala with HOCON configs and shell scripts",
+        "a Dagster project for energy-meter data with YAML run configs",
+        "a Phoenix LiveView auction site with Oban and a Dockerfile",
+        "an ASP.NET gRPC stock service with appsettings files and GitHub Actions",
+        "a Kotlin Spring service for restaurant orders with profiles and docker compose",
+        "a Swift Vapor backend for a fitness app with Fly.io and a Redis queue",
+        "a Deno API for museum tickets with a JSON config and GitLab CI",
+        "a SvelteKit site for a radio station with a Node transcoding worker",
+        "a Prometheus, Alertmanager and Grafana configuration repository with a small Python exporter",
+        "an HAProxy and Consul configuration repository with Bash health checks",
+        "a Python MQTT gateway for greenhouse sensors with systemd units and a TOML config",
+        "a C firmware-update server with a Makefile, a plain key=value config and a Python admin tool",
+        "a Clojure invoicing service with EDN configs and Jenkins",
+        "an R and Python forecasting service with a YAML config, cron and a Plumber API",
+        "a Perl and Python mail-archive service with cron jobs, nginx and an INI config",
+        "an Electron desktop client and its Go sync server with JSON and YAML configs",
     ],
 }
 SYS = "You write realistic test material for software tools. Follow the format exactly."
@@ -147,7 +178,7 @@ def main():
     os.makedirs(a.work, exist_ok=True)
     claude = Claude(a.work, a.max_usd)
     out, dropped = [], []
-    texts = claude.many([(SONNET, SYS, (SHORT if a.set == "test2" else PROMPT).format(theme=t), 0, "low") for t in THEMES[a.set]])
+    texts = claude.many([(SONNET, SYS, (PROMPT if a.set in ("dev", "test") else SHORT).format(theme=t), 0, "low") for t in THEMES[a.set]])
     for theme, t in zip(THEMES[a.set], texts):
         files, commits, notes = parse(t)
         end = after(files, commits)

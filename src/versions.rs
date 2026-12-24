@@ -687,6 +687,10 @@ pub(crate) struct Limits {
     git: Duration,
 }
 
+/// Times git was called, for the tests that count them.
+#[cfg(test)]
+pub(crate) static ASKED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
 /// For memories about to be shown to an agent.
 pub(crate) const QUICK: Limits =
     Limits { files: 100, call: Duration::from_millis(250), git: Duration::from_millis(300) };
@@ -894,8 +898,8 @@ pub(crate) fn texts_at_parting<'a>(
 ) -> Option<Then<'a>> {
     let commits: BTreeSet<&str> = ask.iter().map(|(c, _)| *c).collect();
     let list: String = commits.iter().map(|c| format!("{c}\n")).collect::<String>() + "^HEAD\n";
-    // Nothing committed since: no need to ask.
-    let here = stale::head(root).is_some_and(|h| commits.iter().all(|c| *c == h));
+    // Nothing but commits on top of them since: no need to ask.
+    let here = commits.iter().all(|c| stale::grew_from(root, c));
     let out =
         if here { vec![] } else { git(root, &["rev-list", "--ignore-missing", "--stdin"], list, left)?? };
     let out = String::from_utf8_lossy(&out).into_owned();
@@ -942,6 +946,8 @@ fn git(root: &Path, args: &[&str], input: String, left: &mut Limits) -> Option<O
     if in_all.is_zero() {
         return None;
     }
+    #[cfg(test)]
+    ASKED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let mut child = Command::new("git")
         .arg("-C")
         .arg(root)

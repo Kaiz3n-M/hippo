@@ -126,6 +126,10 @@ fn clock(s: &str) -> Option<Val> {
     if let Some(c) = re!(r"^\*/([0-9]{1,2})(?: \*){4}$").captures(s) {
         return Some(Val::Num(number(&c[1])?, Unit::Time(60.0)));
     }
+    // `0 0/30 * * * ?`, with seconds first.
+    if let Some(c) = re!(r"^0 0/([0-9]{1,2})(?: [*?]){4}$").captures(s) {
+        return Some(Val::Num(number(&c[1])?, Unit::Time(60.0)));
+    }
     let c = re!(
         r"^crontab\((?:hour=([0-9]{1,2}), ?minute=([0-9]{1,2})|minute=([0-9]{1,2}), ?hour=([0-9]{1,2}))\)$"
     )
@@ -154,6 +158,19 @@ pub fn value(raw: &str) -> Option<Val> {
             return Some(Val::Num(n, Unit::None));
         }
         return unit(&c[2]).map(|u| Val::Num(n, u)).or_else(|| word(s));
+    }
+    // `20r/s`, as nginx has it.
+    if let Some(c) = re!(r"^([0-9]+)r/[sm]$").captures(s) {
+        return Some(Val::Num(number(&c[1])?, Unit::None));
+    }
+    // `2 * 1024 ** 3`.
+    if let Some((a, b)) = s.split_once("**") {
+        let (left, base) = a.rsplit_once('*').map_or(("1", a), |(l, b)| (l, b));
+        let n = number(base.trim())?.powf(number(b.trim()).filter(|x| *x <= 60.0)?);
+        return product(left).and_then(|v| match v {
+            Val::Num(x, Unit::None) if (n * x).abs() < 1e18 => Some(Val::Num(n * x, Unit::None)),
+            _ => None,
+        });
     }
     // `5 * time.Minute`, `60 * 60 * 24`, `100 << 20`.
     if re!(r"^[\w. ]+(?:(?:\*|<<)[\w. ()]+)+$").is_match(s) && s.contains(|c: char| c.is_ascii_digit()) {
@@ -487,6 +504,11 @@ fn lines(name: &str, text: &str, wanted: Wanted) -> Vec<Setting> {
         {
             t = k;
         }
+        // `aws:region: eu-west-1`: the name goes on to the colon before a space.
+        if yaml && let Some(c) = re!(r"^[\w./-]+(?::[\w./-]+)*:([\w./-]*[A-Za-z][\w./-]*):\s").captures(t) {
+            let at = c.get(1).map_or(0, |k| k.start());
+            t = &t[at..];
+        }
         let end = t.trim_end();
         let code = end.split(" //").next().unwrap_or(end).trim_end();
         let opens = !yaml && (code.ends_with(['{', '(', '[', ':']) || code.ends_with(" do"));
@@ -584,6 +606,12 @@ fn lines(name: &str, text: &str, wanted: Wanted) -> Vec<Setting> {
                 re!(r#"^(?:@|def )(\w+)(?:(?:\(\))?, do:)?\s+("[^"]{1,60}"|[\w.* :()]{1,60})$"#).captures(t)
         {
             add(Some(&c[1]), &c[2]);
+        }
+        // `set :keep_releases, 5`.
+        if ext == "rb"
+            && let Some(c) = re!(r"^set\s+:(\w+),\s*(.+)$").captures(t)
+        {
+            add(Some(&c[1]), cut(&c[2], false));
         }
         // `0 3 * * * cd /srv && python -m worker.jobs purge`.
         if name.contains("crontab")

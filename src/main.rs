@@ -1102,6 +1102,9 @@ async fn run() -> Result<()> {
         Cmd::Serve { ref http, ref token } => {
             let (http, token) = (*http, token.clone());
             let stops = engine.params.stop_mistakes;
+            if let Some(code) = &engine.code {
+                settings::warm(code.root.clone());
+            }
             let hippo = mcp::Hippo::new(engine, ns)
                 .with_avoid(stops)
                 .with_project(Some(project.clone()).filter(|p| p.place.is_some()))

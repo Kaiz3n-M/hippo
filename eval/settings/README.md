@@ -93,6 +93,7 @@ repositories, written by the same model after the code is frozen again, run
 once. The prompt asks for slightly smaller repositories (8 to 10 files of 10
 to 35 lines), to stay within the money there is. 4c is not repeated. There is
 no third try in this round of work: if a point fails, the feature is held.
+(It was held; a third and last try was decided on afterwards, see below.)
 
 ### Result: held
 
@@ -138,6 +139,46 @@ and -4. To be measured again on a quiet machine.
 
 A marked note takes about 20 tokens of a reply that has a fixed room, so the
 last and least related note of a long reply can be left out for a shorter one.
+
+## Third and last try
+
+This is the third try. The first failed two points: it caught 34% where 50%
+was asked, and marked 2 of 196 other notes wrongly (1.02%, 1% allowed). The
+second failed one, a mark of 38 tokens where 30 are allowed, could not show
+another, the time, and held the first by two notes only.
+
+What changed since the second:
+
+- A mark has at most 30 tokens, and a count is not taken for a time.
+- **Less work.** A server keeps the text of the project's files (8 MB at most,
+  with a copy in lower case) and reads one again only if its size, times or
+  inode changed; the list of tracked files is kept until git's index changes;
+  it reads both once, in the background, when it starts; git is asked one
+  thing instead of up to three when the branch's log shows that it only gained
+  commits.
+- **More notations are read**, found among the misses of the first two sets:
+  `app:retentionDays: 30` in YAML, a cron line quoted in a note, Quartz cron,
+  `20r/s`, `2 * 1024 ** 3`, Ruby's `set :keep_releases, 5`, fractions below
+  one; "test coverage" is not about a test environment; and where a value
+  stands in one setting only, a word that note and name both have counts even
+  if it is only a word for a time (`HOLD_TTL_SECONDS`, "a slot hold lasts").
+  No threshold was changed.
+
+On the used sets, which prove nothing, this marks 146 of 232 changed notes and none of 406 others; of the real facts further down 16 of 65 and none of 1,123, as before.
+
+**The rule: the same eight points with the same limits, none relaxed**, and:
+
+- The code is frozen in a commit, and this text with it, before the set exists.
+- `test3.json`: 28 other kinds of repository (`gen.py`, set `test3`), written
+  by the same model with the second try's prompt. It sees no code, no earlier
+  set and nothing of this. At least 200 changed notes and 300 others must be
+  left after the script's check of the labels; if not, that is a failure too.
+- Run once. All new marks are read by hand.
+- 4c is asked again only if the money allows (it does not count).
+- Time is measured with the two builds in turn, call by call; what counts is
+  the median of the differences. The first save of a session is reported too.
+- If any point fails the feature is dropped. There is no fourth try.
+
 
 ## Real repositories
 
