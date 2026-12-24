@@ -38,6 +38,11 @@ reply, of 1,097 questions with one memory; all of them, of 190 with several:
   nothing elsewhere.
 - **Cues made without a model do nothing** for those that have none (all without cues in the vector, slip mended, 1046): the six rarest words of the text once more 1048, the best of its sentences 1040, the mean of that and the whole 1048. Not built.
 
+**Real servers**, the worlds of eval/reach with one note in ten without cues, 0.17 as it was and with the cues read: one memory 442, 451 of 457 with 1,000 more and 455, 456 alone; several 58, 57 and 65, 65 of 70. Without any cues every
+reply is the same. The slip mended changed nothing that is counted here.
+
+**What `remember` finds.** It names an older note that a new one may replace, with the help of the same encoders. Of 40 corrections of eval/correct, their notes saved with cues among 1,095 others, both builds name the right one in 36.
+
 ## The rule for the blind test, written before its worlds exist
 
 `blind.py`. **Worlds:** Sonnet 5.6 writes fourteen projects of 60 notes, one user of 50 and the questions, told nothing of a memory tool or of cues; Haiku 5.5 writes 1,000 unrelated notes. Haiku writes the cues of every note, twenty at a time, from
@@ -66,3 +71,8 @@ reply, one reading; answers labelled by eval/closest's judges, none by hand. Rep
 stores, several memories lose at most 2 points, right answers at most 1 point, wrong ones gain at most 1 point, and replies are at most 3% longer.
 
 If both hold, *both* must pass lead 1's points 1 to 7 as well, for what ships is the two together. Run once. What fails stays out and the rule is not changed.
+
+**Frozen** 24 December 2026, before cues or calls were written or a question looked at. Only counts were seen: 890 notes, 1,000 unrelated ones, 1,024 questions with one memory, 126 with several, 426 that nothing stored answers. SHA-256: worlds as written
+`3669eb6c7209222bc8ad23c3e53e551c5433ce1fe1b172be60f5b3c42274f708`; old `c8581b6844c46cb40ce5e2662e7c617e31dadb64a53dd5e989a9b7ef06a1090e`, slip `0a13c3a7964738842e27b3ebeb63a2e5c110cba15a9b91b3e89c06778b7a4a02`, cue
+`ed698b46d6791d190558744a59c16317523ff64401c53e1769bd4dbb03d83e23`, both `083adc05e0fc06612935752b81c6bb7d06a9cf89e450939ee6962c54c411a220`. The script changed after the rule's commit in one thing: the first five questions of a store are asked again at
+the end, because the encoders load while a server already answers and the very first reply was another order's.

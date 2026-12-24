@@ -35,6 +35,8 @@ from run import HAIKU, SONNET, Claude  # noqa: E402
 import ours  # noqa: E402
 
 spec = also.module(E / "reach" / "blind.py")
+# eval/recall3 makes a server's start wait for the vectors of the text alone, which a build that reads cues does not make for all.
+Server = ours.Server.__mro__[1]
 SYS, NOTES, QS, FILL, READ = spec.SYS, spec.NOTES, spec.QS, spec.FILL, spec.READ
 PROJECTS = {
     "pebblewick": "the software and operations of a chain of launderettes: machine payments, a mobile app, repairs, leases; six people",
@@ -114,7 +116,7 @@ def write(a, c):
 
 
 def tool_of(a, name):
-    s = ours.Server(a.bin, a.home, f"{a.work}/tool.db", "tool")
+    s = Server(a.bin, a.home, f"{a.work}/tool.db", "tool")
     t = {k: s.tools[name][k] for k in ("name", "description", "inputSchema")}
     s.close()
     return t
@@ -187,13 +189,13 @@ def stores(a, d):
                 os.makedirs(os.path.dirname(db), exist_ok=True)
                 if not os.path.exists(db + ".done"):
                     mems = (d["fill"] if st == "large" else []) + [m for m in d["memories"] if m["namespace"] in (ns, "global")]
-                    s, t, odd = ours.Server(a.bin, a.home, db, ns), time.time(), 0
+                    s, t, odd = Server(a.bin, a.home, db, ns), time.time(), 0
                     for m in mems:
                         r = s.call("remember", text=m["text"], key=m.get("key"), namespace=m.get("namespace", ns), cues=(d["cues"].get(m["text"]) or None) if kind == "cues" else None)
                         odd += not r.startswith("saved #")
                     s.close()
                     seed(db, known)
-                    s = ours.Server(a.bin, a.home, db, ns)
+                    s = Server(a.bin, a.home, db, ns)
                     w = wait(db, PLAIN)
                     s.close()
                     print(kind, st, ns, len(mems), "saved,", odd, f"not; {time.time() - t:.0f} s, {w:.0f} waiting", flush=True)
@@ -213,7 +215,7 @@ def upgraded(a, arm, kind, st, ns, known, bin_):
     os.makedirs(os.path.dirname(db), exist_ok=True)
     if not os.path.exists(db + ".done"):
         shutil.copy(f"{a.work}/st/{kind}.{st}/{ns}.db", db)
-        s = ours.Server(bin_, a.home, db, ns)
+        s = Server(bin_, a.home, db, ns)
         c = sqlite3.connect(db, timeout=60)
         has = c.execute("SELECT 1 FROM sqlite_master WHERE name = 'cue_vectors'").fetchone()
         if has:
@@ -241,11 +243,11 @@ def replay(a, d):
     for st in ("large", "small"):
         out[st] = [None] * len(d["queries"])
         for ns in namespaces(d):
-            s = ours.Server(a.bin, a.home, upgraded(a, a.arm, kind, st, ns, known, a.bin), ns)
+            s = Server(a.bin, a.home, upgraded(a, a.arm, kind, st, ns, known, a.bin), ns)
             s.call("recall", query="warm up")
-            for n, q in enumerate(d["queries"]):
-                if q["namespace"] == ns:
-                    out[st][n] = ask(s, q, d["calls"][n])
+            mine = [n for n, q in enumerate(d["queries"]) if q["namespace"] == ns]
+            for n in mine + mine[:5]:  # the first ones again: the encoders load while a server already answers
+                out[st][n] = ask(s, d["queries"][n], d["calls"][n])
             s.close()
         print(a.arm, kind, st, "one memory:", sum(held(q, {m["id"]: m["text"] for m in d["memories"]}, r) for q, r in zip(d["queries"], out[st]) if len(q["expected"]) == 1), flush=True)
     dump(a, out, f"{a.arm}{'.bare' if a.bare else ''}.json")
@@ -256,7 +258,7 @@ def timing(a, d):
     for st in ("large", "small"):
         ms = {b: [] for b in bins}
         for ns in namespaces(d)[:4]:
-            ss = {b: ours.Server(p, a.home, f"{a.work}/arm/{b}/cues.{st}/{ns}.db", ns) for b, p in bins.items()}
+            ss = {b: Server(p, a.home, f"{a.work}/arm/{b}/cues.{st}/{ns}.db", ns) for b, p in bins.items()}
             for s in ss.values():
                 s.call("recall", query="warm up")
             for n, q in [x for x in enumerate(d["queries"]) if x[1]["namespace"] == ns][:50]:

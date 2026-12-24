@@ -18,7 +18,6 @@ import time
 E = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(E), str(E.parent / "ask2")]
 import blind  # noqa: E402
-import ours  # noqa: E402
 
 
 def size(db):
@@ -40,14 +39,14 @@ def main():
     db = f"{a.work}/up{a.n}.db"
     base = [(m["text"], d["cues"].get(m["text"])) for m in d["fill"] + d["memories"]]
     if not os.path.exists(db):
-        s = ours.Server(a.old, a.home, db, "p")
+        s = blind.Server(a.old, a.home, db, "p")
         s.close()
         c = sqlite3.connect(db)
         rows = [(f"{t} ({i // len(base)})" if i >= len(base) else t, "\n".join(q) if q else None) for i, (t, q) in ((i, base[i % len(base)]) for i in range(a.n))]
         c.executemany("INSERT INTO memories (namespace, text, tags, created_at, cues) VALUES ('p', ?, '', 1798000000, ?)", rows)
         c.commit()
         c.close()
-        s = ours.Server(a.old, a.home, db, "p")
+        s = blind.Server(a.old, a.home, db, "p")
         print(f"old: vectors of {a.n} from nothing, {blind.wait(db, blind.PLAIN, 7200):.0f} s", flush=True)
         s.close()
     calls = [c for q, c in zip(d["queries"], d["calls"]) if q["expected"]][:40]
@@ -61,7 +60,7 @@ def main():
 
     def save(b):
         shutil.copy(db, db + ".save")
-        s = ours.Server(b, a.home, db + ".save", "p")
+        s = blind.Server(b, a.home, db + ".save", "p")
         s.call("recall", query="warm up")
         ms = []
         for i in range(60):
@@ -73,7 +72,7 @@ def main():
         os.remove(db + ".save")
         return statistics.median(ms)
 
-    s = ours.Server(a.old, a.home, db, "p")
+    s = blind.Server(a.old, a.home, db, "p")
     s.call("recall", query="warm up")
     before, med, most = ask(s)
     s.close()
@@ -81,7 +80,7 @@ def main():
     new = db + ".new"
     shutil.copy(db, new)
     t = time.time()
-    s = ours.Server(a.new, a.home, new, "p")
+    s = blind.Server(a.new, a.home, new, "p")
     s.call("recall", query="warm up")
     _, med, most = ask(s)
     left = sqlite3.connect(new, timeout=60).execute(blind.LATE).fetchone()[0]
@@ -91,7 +90,7 @@ def main():
     _, med, most = ask(s)
     s.close()
     print(f"new: recall median {med:.0f} ms, at most {most:.0f}; {size(new):.1f} MB", flush=True)
-    s = ours.Server(a.old, a.home, new, "p")
+    s = blind.Server(a.old, a.home, new, "p")
     s.call("recall", query="warm up")
     after, _, _ = ask(s)
     s.close()
