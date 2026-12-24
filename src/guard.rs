@@ -161,11 +161,6 @@ pub fn from_pair(before: &str, after: &str, text: &str, said: &str) -> Option<Gu
     })
 }
 
-/// `edit: path`, for a file that a note names.
-pub fn on_file(path: &str) -> Option<Guard> {
-    clean(Guard { edit: Some(path.to_string()), ..Guard::default() }).ok()
-}
-
 impl Guard {
     /// The one file in a folder that it is about: `pytest tests/a/test_b.py`.
     pub fn one_file(&self) -> Option<&str> {

@@ -199,7 +199,7 @@ the right things at the right moments.
   [Playbooks](how-it-works.md#playbooks).
 - **Before a command or an edit** (Claude Code, with `HIPPO_STOP_MISTAKES=1`),
   hippo stops one that looks
-  like a mistake a memory is about, once per session, with the memory as the
+  like a mistake a memory is about, once per agent, with the memory as the
   reason. See [Known mistakes](how-it-works.md#known-mistakes).
 - **When the agent stops** (Claude Code, Codex), hippo checks whether the
   session taught something that nobody saved, and if so asks the agent, once,

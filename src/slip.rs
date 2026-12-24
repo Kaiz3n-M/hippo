@@ -183,7 +183,9 @@ pub fn derive(path: &Path, text: &str) -> Option<guard::Guard> {
     if !RULES.iter().any(|w| low.contains(w)) {
         return None;
     }
-    let holds = |g: guard::Guard| judge_guard(&ev, &g, text).ok().flatten();
+    // Commands only. A file in a note is as often where the change belongs, or
+    // one that may be added to and not changed.
+    let holds = |g: guard::Guard| judge_guard(&ev, &g, text).ok().flatten().filter(|g| g.command.is_some());
     // Two calls, of which the later has what the note asks for.
     for (i, e) in ev.iter().enumerate() {
         let Event::Ran { cmd: wrong, .. } = e else { continue };
@@ -200,28 +202,7 @@ pub fn derive(path: &Path, text: &str) -> Option<guard::Guard> {
             }
         }
     }
-    // A file edited before the user's word on it and not since.
-    let said = ev.iter().rposition(|e| matches!(e, Event::Said(_)))?;
-    let edited = |ev: &[Event]| -> Vec<String> {
-        let kept = ev.iter().filter_map(|e| match e {
-            Event::Edited { file, undo: false, ok: true, .. } => Some(file.clone()),
-            _ => None,
-        });
-        kept.collect()
-    };
-    let after = edited(&ev[said..]);
-    let mut left = edited(&ev[..said]);
-    left.retain(|f| !after.contains(f));
-    left.dedup();
-    let named = left.iter().filter_map(|f| {
-        let f = f.strip_prefix(&root).unwrap_or(f).trim_start_matches('/');
-        let name = f.rsplit('/').next()?;
-        text.contains(f).then_some(f).or_else(|| (name.contains('.') && text.contains(name)).then_some(name))
-    });
-    let mut named: Vec<&str> = named.collect();
-    named.dedup();
-    let [file] = named[..] else { return None };
-    guard::on_file(file).and_then(holds)
+    None
 }
 
 /// A note that says how something is done, or not done.
@@ -553,7 +534,7 @@ mod tests {
             edit("3", "/r/data/extra.csv", "floz,29.5"),
         ];
         let note = "Own units go in data/extra.csv; conv/units.py is never edited, it is a copy.";
-        assert_eq!(of(&s, note).as_deref(), Some("edit: conv/units.py"));
+        assert_eq!(of(&s, note), None, "a file is not enough to go by");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
