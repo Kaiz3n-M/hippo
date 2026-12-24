@@ -115,9 +115,11 @@ that order the closest memories.
   your personal memory; *"we deploy to Fly.io from main"*, *"no, we use
   vitest, not jest"* and *"from now on, run ruff before committing"* go to
   the project. *"Remember that the staging DB is on port 5433"* is always
-  kept. The rules favour precision (98% on labelled prompts) and skip
-  questions, hedges, temporary instructions and anything vague. Auto-saved
-  memories are tagged `#auto`.
+  kept. The rules skip questions, hedges, temporary instructions and anything
+  vague. On prompts written for the test, 98% of what they kept was right. On
+  real ones they catch little: 27 statements from 16,069 prompts of five
+  developers, 15 of them right by one reader's count. So most of what lasts
+  has to come from the agent. Auto-saved memories are tagged `#auto`.
 - *The agent saves the rest.* hippo's instructions tell it what is worth
   keeping (preferences, corrections, conventions, decisions and why, hard-won
   fixes) and how to phrase it. When a session taught something and nothing
