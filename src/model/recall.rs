@@ -341,14 +341,14 @@ pub fn serve(
         .is_ok_and(|h| h.runtime_flavor() == tokio::runtime::RuntimeFlavor::MultiThread);
     let mut ask = || {
         p.ask_as(cfg, &mut |nss, q| {
-            let mut e = engine.lock().map_err(|_| anyhow::anyhow!("engine lock"))?;
+            let mut e = crate::engine::lock(engine);
             candidates(&mut e, nss, q, clock)
         })
     };
     let choice = if multi { tokio::task::block_in_place(ask) } else { ask() };
     match choice {
         Ok(c) => {
-            let e = engine.lock().ok()?;
+            let e = crate::engine::lock(engine);
             Some(p.reply(&e, &c, false))
         }
         Err(x) => {

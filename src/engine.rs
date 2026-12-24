@@ -491,7 +491,7 @@ impl Expiry {
         if n <= 0 {
             bail!("expires: {s:?} must be in the future");
         }
-        Ok(Self { at: Some(now + n.saturating_mul(secs)), session: None })
+        Ok(Self { at: Some(now.saturating_add(n.saturating_mul(secs))), session: None })
     }
 
     /// Whether a memory already stored with `self` should take `new` instead
@@ -1167,6 +1167,8 @@ pub struct Engine {
     /// UI); `Some("")` sees none (a hook that got no session id).
     pub session: Option<String>,
     pub params: Params,
+    /// `params` as they were before a recall that widens them for itself.
+    steady: Option<Params>,
     /// The repository hippo runs in: memories saved to its namespace record
     /// where in the code they come from (see `stale`).
     pub code: Option<stale::Repo>,
@@ -1328,7 +1330,31 @@ fn snapshot_min() -> usize {
     std::env::var("HIPPO_SNAPSHOT_MIN").ok().and_then(|v| v.parse().ok()).unwrap_or(SNAPSHOT_MIN)
 }
 
+/// The engine servers share. One call that panicked must not take the memory
+/// away from the rest of the session: what it may have left half done is
+/// dropped, and read again from the database.
+pub fn lock(engine: &std::sync::Mutex<Engine>) -> std::sync::MutexGuard<'_, Engine> {
+    engine.lock().unwrap_or_else(|poisoned| {
+        let mut e = poisoned.into_inner();
+        e.recover();
+        engine.clear_poison();
+        e
+    })
+}
+
 impl Engine {
+    /// Start over from the database after a panic (see `lock`).
+    fn recover(&mut self) {
+        if !self.conn.is_autocommit() {
+            let _ = self.conn.execute_batch("ROLLBACK");
+        }
+        self.indexes.clear();
+        self.vectors.clear();
+        if let Some(p) = self.steady.take() {
+            self.params = p;
+        }
+    }
+
     pub fn open(path: &Path, embedder: Option<Arc<dyn Embedder>>) -> Result<Self> {
         if let Some(dir) = path.parent() {
             private::create_dir_all(dir)?;
@@ -1391,6 +1417,7 @@ impl Engine {
             source: source::CLI,
             session: None,
             params: Params::default(),
+            steady: None,
             code: None,
         })
     }
@@ -1954,8 +1981,10 @@ impl Engine {
         }
         let saved = self.params;
         self.params.rerank_n = saved.rerank_n.max((WIDE_RERANK * k).min(WIDE_RERANK_MAX));
+        self.steady = Some(saved);
         let found = self.asked_with(nss, query, k, spread);
         self.params = saved;
+        self.steady = None;
         found
     }
 
@@ -5465,6 +5494,7 @@ mod tests {
         assert_eq!(p("30m", None).unwrap().at, Some(now + 1_800));
         assert_eq!(p("2w", None).unwrap().at, Some(now + 14 * 86_400));
         assert_eq!(p("2026-12-31", None).unwrap().at, Some(1_798_761_600));
+        assert_eq!(p("999999999999999w", None).unwrap().at, Some(i64::MAX));
         assert!(p("never", None).unwrap().is_never() && p("", None).unwrap().is_never());
         assert_eq!(p("session", Some("s1")).unwrap(), Expiry::session("s1", now));
         assert!(p("session", None).is_err() && p("session", Some("")).is_err());

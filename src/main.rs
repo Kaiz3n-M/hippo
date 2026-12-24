@@ -468,9 +468,8 @@ fn encode_in_background(cli: &Cli, engine: Arc<std::sync::Mutex<Engine>>) {
         // An update: the encoder already there serves during the download.
         if sentence::Sentences::three_to_come(&id, &cache)
             && let Ok(m) = sentence::Sentences::load(&id, &cache)
-            && let Ok(mut e) = engine.lock()
         {
-            e.set_encoder(Arc::new(m), None);
+            engine::lock(&engine).set_encoder(Arc::new(m), None);
         }
         let (own, further) = match load_encoders(&id, &cache) {
             Ok((own, further)) => (Arc::new(own), further.map(Arc::new)),
@@ -481,14 +480,12 @@ fn encode_in_background(cli: &Cli, engine: Arc<std::sync::Mutex<Engine>>) {
             }
         };
         let (tx, wake) = std::sync::mpsc::channel();
-        match engine.lock() {
-            Ok(mut e) => {
-                e.set_encoder(own.clone(), Some(tx));
-                if let Some(further) = &further {
-                    e.set_further(further.clone());
-                }
+        {
+            let mut e = engine::lock(&engine);
+            e.set_encoder(own.clone(), Some(tx));
+            if let Some(further) = &further {
+                e.set_further(further.clone());
             }
-            Err(_) => return,
         }
         drop(engine);
         loop {
@@ -960,10 +957,8 @@ async fn main() -> Result<()> {
                 let shared = hippo.engine();
                 std::thread::spawn(move || {
                     let (e, r) = (load_embedder(&cli), load_reranker(&cli));
-                    if let Ok(mut engine) = shared.lock() {
-                        engine.set_models(e, r);
-                        eprintln!("hippo: models ready");
-                    }
+                    engine::lock(&shared).set_models(e, r);
+                    eprintln!("hippo: models ready");
                 });
             }
             if let Some(addr) = http {

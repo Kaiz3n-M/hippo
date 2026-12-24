@@ -122,7 +122,7 @@ fn mem_json(m: &Memory, ns: &str) -> Value {
 }
 
 async fn state(State(app): State<App>) -> Response {
-    let e = app.engine.lock().unwrap();
+    let e = engine::lock(&app.engine);
     let teams = team::repos(&e).unwrap_or_default();
     match e.stats() {
         Ok(s) => Json(json!({
@@ -144,7 +144,7 @@ struct ListQ {
 }
 
 async fn list(State(app): State<App>, Query(q): Query<ListQ>) -> Response {
-    let mut e = app.engine.lock().unwrap();
+    let mut e = engine::lock(&app.engine);
     team_sync(&mut e, &q.ns);
     let shared = team::shared_ids(&e, &q.ns).unwrap_or_default();
     match e.list(&q.ns, usize::MAX, None) {
@@ -192,7 +192,7 @@ struct ShareB {
 
 /// Share a project memory with the team, or stop sharing it.
 async fn share(State(app): State<App>, Json(b): Json<ShareB>) -> Response {
-    let mut e = app.engine.lock().unwrap();
+    let mut e = engine::lock(&app.engine);
     let root = match team::repo(&e, &b.ns) {
         Ok(Some(r)) => r.root,
         Ok(None) => {
@@ -230,7 +230,7 @@ struct SearchQ {
 /// What the agent would get back, plus the top candidates with their scores,
 /// so it is visible why something was or was not returned.
 async fn search(State(app): State<App>, Query(q): Query<SearchQ>) -> Response {
-    let mut e = app.engine.lock().unwrap();
+    let mut e = engine::lock(&app.engine);
     let scope: Vec<&str> = if q.ns == GLOBAL { vec![GLOBAL] } else { vec![q.ns.as_str(), GLOBAL] };
     let hits = match e.recall(&scope, &q.q, 5) {
         Ok(h) => h,
@@ -316,7 +316,7 @@ fn silence(e: &Engine, q: &str, cands: &[Candidate]) -> Value {
 /// what replaced it, what it was drawn from, its key's family and the things
 /// its text names (see `links`). Reads only.
 async fn graph(State(app): State<App>, Query(q): Query<ListQ>) -> Response {
-    let mut e = app.engine.lock().unwrap();
+    let mut e = engine::lock(&app.engine);
     match graph_json(&mut e, &q.ns) {
         Ok(v) => Json(v).into_response(),
         Err(err) => fail(err),
@@ -355,7 +355,7 @@ fn graph_json(e: &mut Engine, ns: &str) -> Result<Vec<Value>> {
 
 /// Questions this project's memories answer, to try the page with.
 async fn examples(State(app): State<App>, Query(q): Query<ListQ>) -> Response {
-    let mut e = app.engine.lock().unwrap();
+    let mut e = engine::lock(&app.engine);
     match links::examples(&mut e, &q.ns, &scope(&q.ns), q.ns == GLOBAL, 4) {
         Ok(v) => Json(v).into_response(),
         Err(err) => fail(err),
@@ -369,7 +369,7 @@ struct ForgetB {
 }
 
 async fn forget(State(app): State<App>, Json(b): Json<ForgetB>) -> Response {
-    let mut e = app.engine.lock().unwrap();
+    let mut e = engine::lock(&app.engine);
     let r = e.forget(b.id);
     if let Some(ns) = &b.ns {
         team_sync(&mut e, ns);
@@ -390,7 +390,7 @@ struct EditB {
 
 /// An edit is a new memory that replaces the old one, keeping key, tags and cues.
 async fn edit(State(app): State<App>, Json(b): Json<EditB>) -> Response {
-    let mut e = app.engine.lock().unwrap();
+    let mut e = engine::lock(&app.engine);
     let old = match e.list(&b.ns, usize::MAX, None) {
         Ok(v) => v.into_iter().find(|m| m.id == b.id),
         Err(err) => return fail(err),
@@ -440,7 +440,7 @@ fn scope(ns: &str) -> Vec<&str> {
 
 /// Proposed merges for a project and global memory, as `hippo tidy` shows them.
 async fn tidy(State(app): State<App>, Query(q): Query<ListQ>) -> Response {
-    let mut e = app.engine.lock().unwrap();
+    let mut e = engine::lock(&app.engine);
     let groups = match e.tidy(&scope(&q.ns), GLOBAL) {
         Ok(g) => g,
         Err(err) => return fail(err),
@@ -473,7 +473,7 @@ struct TidyB {
 /// Apply one proposed merge. Only what tidy proposes right now is accepted,
 /// so the page cannot be used to supersede arbitrary memories.
 async fn tidy_apply(State(app): State<App>, Json(b): Json<TidyB>) -> Response {
-    let mut e = app.engine.lock().unwrap();
+    let mut e = engine::lock(&app.engine);
     let groups: Vec<TidyGroup> = match e.tidy(&scope(&b.ns), GLOBAL) {
         Ok(g) => g,
         Err(err) => return fail(err),
@@ -493,7 +493,7 @@ async fn tidy_apply(State(app): State<App>, Json(b): Json<TidyB>) -> Response {
 /// Memories that name code which changed since they were saved (see `stale`),
 /// with a suggested update when every change is a rename.
 async fn outdated(State(app): State<App>, Query(q): Query<ListQ>) -> Response {
-    let e = app.engine.lock().unwrap();
+    let e = engine::lock(&app.engine);
     let found = match stale::scan(e.conn(), &scope(&q.ns), e.code.as_ref()) {
         Ok(f) => f,
         Err(err) => return fail(err),
@@ -536,7 +536,7 @@ struct KeepB {
 
 /// "Still true": check the memory against the code as it is now from here on.
 async fn still_true(State(app): State<App>, Json(b): Json<KeepB>) -> Response {
-    match stale::reanchor(app.engine.lock().unwrap().conn(), b.id) {
+    match stale::reanchor(engine::lock(&app.engine).conn(), b.id) {
         Ok(true) => Json(json!({"ok": true})).into_response(),
         Ok(false) => (StatusCode::NOT_FOUND, "no such memory, or its repository is gone").into_response(),
         Err(err) => fail(err),

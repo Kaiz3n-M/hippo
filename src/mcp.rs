@@ -1,7 +1,7 @@
 //! MCP tools over stdio. Replies are plain, compact lines: every byte here
 //! ends up in the calling model's context.
 
-use crate::engine::{Engine, Expiry, Hit, Memory, source};
+use crate::engine::{Engine, Expiry, Hit, Memory, lock, source};
 use crate::stale;
 use crate::text::approx_tokens;
 use crate::{inject, playbook, secrets};
@@ -105,6 +105,14 @@ fn ok(s: String) -> Result<CallToolResult, McpError> {
 
 fn err(e: impl std::fmt::Display) -> McpError {
     McpError::internal_error(e.to_string(), None)
+}
+
+/// A tool's reply, or an error when it panicked: a call without any answer
+/// leaves the agent waiting for good.
+fn caught(f: impl FnOnce() -> Result<CallToolResult, McpError>) -> Result<CallToolResult, McpError> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_or_else(|_| {
+        Err(err("hippo failed on this call (a bug in hippo, details in its log); other calls still work"))
+    })
 }
 
 pub fn date(ts: i64) -> String {
@@ -636,12 +644,39 @@ impl Hippo {
         Check: <how to tell it worked>\". Every step as the user gave it, in their order; add \
         \"Not when: …\" only for a limit they stated. Always add cues: other words it may be asked for by.")]
     async fn remember(&self, Parameters(a): Parameters<RememberArgs>) -> Result<CallToolResult, McpError> {
+        caught(|| self.remember_now(a))
+    }
+
+    #[tool(description = "Look up stored memories relevant to a question, including before asking the \
+        user something they may have said in an earlier session. Returns the nearest memories, best first, \
+        whether or not they answer: read them all. One that names no other person or project is about \
+        this user or this project. Of two that disagree, the later one (date, then #) holds. Before you \
+        answer, check that the memory is about the very thing asked. If none is, say it isn't stored rather \
+        than guess; you may add what is close, as what it is.")]
+    async fn recall(&self, Parameters(a): Parameters<RecallArgs>) -> Result<CallToolResult, McpError> {
+        caught(|| self.recall_now(a))
+    }
+
+    #[tool(description = "Delete a memory by id, or by key (with its history).")]
+    async fn forget(&self, Parameters(a): Parameters<ForgetArgs>) -> Result<CallToolResult, McpError> {
+        caught(|| self.forget_now(a))
+    }
+
+    #[tool(description = "List the most recent memories, optionally under a key prefix.")]
+    async fn list(&self, Parameters(a): Parameters<ListArgs>) -> Result<CallToolResult, McpError> {
+        caught(|| self.list_now(a))
+    }
+}
+
+/// What the tools do.
+impl Hippo {
+    fn remember_now(&self, a: RememberArgs) -> Result<CallToolResult, McpError> {
         let ns = match (a.namespace, a.scope.as_deref()) {
             (Some(n), _) if !n.trim().is_empty() => n,
             (_, Some("global")) => GLOBAL.to_string(),
             _ => self.namespace.clone(),
         };
-        let mut e = self.engine.lock().map_err(err)?;
+        let mut e = lock(&self.engine);
         self.team_sync(&mut e, &ns);
         let session = a.expires.as_deref().is_some_and(|x| x.trim().eq_ignore_ascii_case("session"));
         let id = self.session_id(&e, session);
@@ -743,14 +778,8 @@ impl Hippo {
         ok(s)
     }
 
-    #[tool(description = "Look up stored memories relevant to a question, including before asking the \
-        user something they may have said in an earlier session. Returns the nearest memories, best first, \
-        whether or not they answer: read them all. One that names no other person or project is about \
-        this user or this project. Of two that disagree, the later one (date, then #) holds. Before you \
-        answer, check that the memory is about the very thing asked. If none is, say it isn't stored rather \
-        than guess; you may add what is close, as what it is.")]
-    async fn recall(&self, Parameters(a): Parameters<RecallArgs>) -> Result<CallToolResult, McpError> {
-        let mut e = self.engine.lock().map_err(err)?;
+    fn recall_now(&self, a: RecallArgs) -> Result<CallToolResult, McpError> {
+        let mut e = lock(&self.engine);
         let (scope, nothing_in) = self.search_scope(&e, a.namespace).map_err(err)?;
         let nss: Vec<&str> = scope.iter().map(String::as_str).collect();
         let ok = |s: String| match &nothing_in {
@@ -772,18 +801,17 @@ impl Hippo {
             // Model mode: on any failure, the CPU reply below.
             if let Some(r) = crate::model::recall::serve(&self.engine, e, cfg, &nss, &a.query, a.k, a.budget)
             {
-                let mut e = self.engine.lock().map_err(err)?;
+                let mut e = lock(&self.engine);
                 return ok(with_playbooks(&mut e, &nss, &a.query, r, a.budget).map_err(err)?);
             }
-            e = self.engine.lock().map_err(err)?;
+            e = lock(&self.engine);
         }
         ok(reply(&mut e, &nss, &a.query, a.k, a.budget).map_err(err)?)
     }
 
-    #[tool(description = "Delete a memory by id, or by key (with its history).")]
-    async fn forget(&self, Parameters(a): Parameters<ForgetArgs>) -> Result<CallToolResult, McpError> {
+    fn forget_now(&self, a: ForgetArgs) -> Result<CallToolResult, McpError> {
         let ns = self.ns(a.namespace);
-        let mut e = self.engine.lock().map_err(err)?;
+        let mut e = lock(&self.engine);
         let reply = match (a.id, a.key) {
             (Some(id), _) => ok(if e.forget(id).map_err(err)? {
                 format!("forgot #{id}")
@@ -798,10 +826,9 @@ impl Hippo {
         reply
     }
 
-    #[tool(description = "List the most recent memories, optionally under a key prefix.")]
-    async fn list(&self, Parameters(a): Parameters<ListArgs>) -> Result<CallToolResult, McpError> {
+    fn list_now(&self, a: ListArgs) -> Result<CallToolResult, McpError> {
         let ns = self.ns(a.namespace);
-        let mut e = self.engine.lock().map_err(err)?;
+        let mut e = lock(&self.engine);
         self.team_sync(&mut e, &ns);
         e.session = Some(self.session_id(&e, false));
         let mems = e.list(&ns, a.limit.unwrap_or(20).clamp(1, 500), a.key_prefix.as_deref()).map_err(err)?;
@@ -876,6 +903,34 @@ mod tests {
         );
         let guess = ask(Some("shop-frontend")).await;
         assert!(guess.contains("nothing is stored under") && guess.contains("Tuesdays"), "{guess}");
+    }
+
+    /// Vectors of a model that fails on some text.
+    struct Fails;
+
+    impl crate::embed::Embedder for Fails {
+        fn id(&self) -> &str {
+            "fails"
+        }
+        fn embed(&self, texts: &[String]) -> Vec<Vec<f32>> {
+            assert!(!texts.iter().any(|t| t.contains("boom")), "no vector for this");
+            texts.iter().map(|_| vec![1.0, 0.0]).collect()
+        }
+    }
+
+    #[tokio::test]
+    async fn a_call_that_panics_gets_an_answer_and_the_next_ones_work() {
+        let h = Hippo::new(Engine::in_memory(Some(Arc::new(Fails))).unwrap(), "shop".into());
+        let args = |v: serde_json::Value| Parameters(serde_json::from_value(v).unwrap());
+        h.remember(args(serde_json::json!({"text": "The shop deploys on Tuesdays"}))).await.unwrap();
+        let r = h.remember(args(serde_json::json!({"text": "boom"}))).await;
+        assert!(r.unwrap_err().message.contains("failed on this call"));
+        let ask = |q: &str| Parameters(serde_json::from_value(serde_json::json!({"query": q})).unwrap());
+        assert!(h.recall(ask("boom")).await.is_err());
+        let r = h.recall(ask("when does the shop deploy")).await.unwrap();
+        assert!(serde_json::to_string(&r).unwrap().contains("Tuesdays"));
+        h.remember(args(serde_json::json!({"text": "The shop opens at nine"}))).await.unwrap();
+        assert_eq!(lock(&h.engine).list("shop", 9, None).unwrap().len(), 2);
     }
 
     /// The words as they were read by a model (see eval/whose): with them it
