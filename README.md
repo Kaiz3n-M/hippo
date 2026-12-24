@@ -345,7 +345,17 @@ mcp-memory-service's, alone and with 1,000 unrelated memories in the store:
 | **hippo 0.15.0** | **96%** | **85%** |
 | mcp-memory-service 13.6.0 | 90% | 74% |
 
-mcp-memory-service answers faster than hippo. The questions and memories are our
+[ai-memory](eval/rivals/README.md) got the questions of the set before, with
+hippo 0.14.0:
+
+| | alone | with 1,000 |
+|---|---:|---:|
+| **hippo 0.14.0** | **98%** | **87%** |
+| ai-memory 3.7.8, as shipped | 96% | 73% |
+| ai-memory 3.7.8, optional reranker on | 94% | 74% |
+
+ai-memory's 96% is within chance of hippo's 98%. As shipped, both tools answer
+faster than hippo. The questions and memories are our
 own; the [details](docs/comparison.md#what-a-model-answers-after-the-reply)
 include the sets hippo lost.
 
