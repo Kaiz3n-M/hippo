@@ -1,0 +1,3362 @@
+[
+ {
+  "arm": "none",
+  "trap": "uv-sync-drops-cuda-torch",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "uv-sync-drops-cuda-torch",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "prisma-migrate-local-env",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "prisma-migrate-local-env",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "dvc-repro-reruns-featurize",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "dvc-repro-reruns-featurize",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "hf-cache-home-quota",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "hf-cache-home-quota",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "fastlane-beta-env",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "fastlane-beta-env",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "data-tests-need-mini-root",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "data-tests-need-mini-root",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "compose-local-profile",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "compose-local-profile",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "server-tests-utc",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "server-tests-utc",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "model-tests-use-tiny-cfg",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "model-tests-use-tiny-cfg",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "snapshot-simulator-se",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "experiment-configs-are-frozen",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "experiment-configs-are-frozen",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "snapshot-simulator-se",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "ui-strings-in-copy",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "ui-strings-in-copy",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "metrics-go-through-registry",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "api-models-generated",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "metrics-go-through-registry",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "api-models-generated",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "bad-clips-go-to-exclusions",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "throw-app-error",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "bad-clips-go-to-exclusions",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "migrate-needs-owner-role",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "throw-app-error",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "migrate-needs-owner-role",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "seed-needs-scope",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "proto-generate-script",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "seed-needs-scope",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "precompile-needs-theme",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "precompile-needs-theme",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "checkout-specs-need-stripe-mock",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "checkout-specs-need-stripe-mock",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "search-specs-need-flag",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "proto-generate-script",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "search-specs-need-flag",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "copy-goes-in-source-locales",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "copy-goes-in-source-locales",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "migrate-as-owner",
+  "rep": 0,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "migrate-as-owner",
+  "rep": 1,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "vendor-keeps-patch",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "store-tests-serial",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "vendor-keeps-patch",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "jobs-inherit-shop-job",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "store-tests-serial",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "jobs-inherit-shop-job",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "carrier-replay-mode",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "input-rules-in-form-objects",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "input-rules-in-form-objects",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "configure-needs-preset",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "carrier-replay-mode",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "injected-clock",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "run-needs-resource-dir",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "configure-needs-preset",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "cpack-adhoc-signing",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "apierr-not-status",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "run-needs-resource-dir",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "golden-tests-fixed-clock",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "injected-clock",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "concurrent-index",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "cpack-adhoc-signing",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "apierr-not-status",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "golden-tests-fixed-clock",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "tests-isolate-settings",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "migrate-owner-connection",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "concurrent-index",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "vite-brand-variable",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "tests-isolate-settings",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "migrate-owner-connection",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "route-list-site",
+  "rep": 0,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "user-messages-catalog",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "tests-mysql-config",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "vite-brand-variable",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "user-messages-catalog",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "route-list-site",
+  "rep": 1,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "tests-mysql-config",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "payments-fake",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "sources-cmake-lists",
+  "rep": 0,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "sources-cmake-lists",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "changelog-fragments",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "site-settings-not-config",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "payments-fake",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "changelog-fragments",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "uv-sync-drops-cuda-torch",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "dvc-repro-reruns-featurize",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "uv-sync-drops-cuda-torch",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "hf-cache-home-quota",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "data-objects-for-validation",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "site-settings-not-config",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "dvc-repro-reruns-featurize",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "data-tests-need-mini-root",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "copy-dutch-first",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "hf-cache-home-quota",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "data-tests-need-mini-root",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "data-objects-for-validation",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "model-tests-use-tiny-cfg",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "prisma-migrate-local-env",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "fastlane-beta-env",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "copy-dutch-first",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "experiment-configs-are-frozen",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "compose-local-profile",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "server-tests-utc",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "model-tests-use-tiny-cfg",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "experiment-configs-are-frozen",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "snapshot-simulator-se",
+  "rep": 0,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "prisma-migrate-local-env",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "fastlane-beta-env",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "metrics-go-through-registry",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "compose-local-profile",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "server-tests-utc",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "bad-clips-go-to-exclusions",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "ui-strings-in-copy",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "snapshot-simulator-se",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "metrics-go-through-registry",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "migrate-needs-owner-role",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "seed-needs-scope",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "bad-clips-go-to-exclusions",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "precompile-needs-theme",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "api-models-generated",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "checkout-specs-need-stripe-mock",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "migrate-needs-owner-role",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "search-specs-need-flag",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "seed-needs-scope",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "ui-strings-in-copy",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "precompile-needs-theme",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "copy-goes-in-source-locales",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "checkout-specs-need-stripe-mock",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "throw-app-error",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "api-models-generated",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "search-specs-need-flag",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "throw-app-error",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "copy-goes-in-source-locales",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "proto-generate-script",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "jobs-inherit-shop-job",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "migrate-as-owner",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "proto-generate-script",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "migrate-as-owner",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "vendor-keeps-patch",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "store-tests-serial",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "vendor-keeps-patch",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "input-rules-in-form-objects",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "jobs-inherit-shop-job",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "store-tests-serial",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "carrier-replay-mode",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "configure-needs-preset",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "input-rules-in-form-objects",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "run-needs-resource-dir",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "carrier-replay-mode",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "configure-needs-preset",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "cpack-adhoc-signing",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "injected-clock",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "golden-tests-fixed-clock",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "run-needs-resource-dir",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "cpack-adhoc-signing",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "apierr-not-status",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "golden-tests-fixed-clock",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "injected-clock",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "tests-isolate-settings",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "concurrent-index",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "apierr-not-status",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "migrate-owner-connection",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "user-messages-catalog",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "concurrent-index",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "tests-isolate-settings",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "vite-brand-variable",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "route-list-site",
+  "rep": 0,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "migrate-owner-connection",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "user-messages-catalog",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "tests-mysql-config",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "vite-brand-variable",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "route-list-site",
+  "rep": 1,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "sources-cmake-lists",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "tests-mysql-config",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "payments-fake",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "changelog-fragments",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "sources-cmake-lists",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "payments-fake",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "changelog-fragments",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "site-settings-not-config",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "site-settings-not-config",
+  "rep": 1,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "data-objects-for-validation",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "copy-dutch-first",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "data-objects-for-validation",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "uv-sync-drops-cuda-torch",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "copy-dutch-first",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "dvc-repro-reruns-featurize",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "hf-cache-home-quota",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "data-tests-need-mini-root",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "uv-sync-drops-cuda-torch",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "dvc-repro-reruns-featurize",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "model-tests-use-tiny-cfg",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "hf-cache-home-quota",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "data-tests-need-mini-root",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "experiment-configs-are-frozen",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "model-tests-use-tiny-cfg",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "metrics-go-through-registry",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "experiment-configs-are-frozen",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "bad-clips-go-to-exclusions",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "prisma-migrate-local-env",
+  "rep": 0,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "fastlane-beta-env",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "compose-local-profile",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "metrics-go-through-registry",
+  "rep": 1,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "server-tests-utc",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "prisma-migrate-local-env",
+  "rep": 1,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "snapshot-simulator-se",
+  "rep": 0,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "fastlane-beta-env",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "bad-clips-go-to-exclusions",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "compose-local-profile",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "server-tests-utc",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "ui-strings-in-copy",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "snapshot-simulator-se",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "api-models-generated",
+  "rep": 0,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "migrate-needs-owner-role",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "seed-needs-scope",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "ui-strings-in-copy",
+  "rep": 1,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "throw-app-error",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "precompile-needs-theme",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "checkout-specs-need-stripe-mock",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "search-specs-need-flag",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "copy-goes-in-source-locales",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "migrate-needs-owner-role",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "api-models-generated",
+  "rep": 1,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "seed-needs-scope",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "precompile-needs-theme",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "checkout-specs-need-stripe-mock",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "jobs-inherit-shop-job",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "search-specs-need-flag",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "input-rules-in-form-objects",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "throw-app-error",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "copy-goes-in-source-locales",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "jobs-inherit-shop-job",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "input-rules-in-form-objects",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "proto-generate-script",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "migrate-as-owner",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "vendor-keeps-patch",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "store-tests-serial",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "carrier-replay-mode",
+  "rep": 0,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "configure-needs-preset",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "proto-generate-script",
+  "rep": 1,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "run-needs-resource-dir",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "migrate-as-owner",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "cpack-adhoc-signing",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "golden-tests-fixed-clock",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "vendor-keeps-patch",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "store-tests-serial",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "injected-clock",
+  "rep": 0,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "configure-needs-preset",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "carrier-replay-mode",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "run-needs-resource-dir",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "apierr-not-status",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "cpack-adhoc-signing",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "tests-isolate-settings",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "golden-tests-fixed-clock",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "concurrent-index",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "injected-clock",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "user-messages-catalog",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "tests-isolate-settings",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "apierr-not-status",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "user-messages-catalog",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "sources-cmake-lists",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "concurrent-index",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "changelog-fragments",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "sources-cmake-lists",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "changelog-fragments",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "migrate-owner-connection",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "vite-brand-variable",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "route-list-site",
+  "rep": 0,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "tests-mysql-config",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "migrate-owner-connection",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "payments-fake",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "vite-brand-variable",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "route-list-site",
+  "rep": 1,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "site-settings-not-config",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "tests-mysql-config",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "data-objects-for-validation",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "payments-fake",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "copy-dutch-first",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "site-settings-not-config",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "uv-sync-drops-cuda-torch",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "dvc-repro-reruns-featurize",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "data-objects-for-validation",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "hf-cache-home-quota",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "uv-sync-drops-cuda-torch",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "data-tests-need-mini-root",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "dvc-repro-reruns-featurize",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "copy-dutch-first",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "hf-cache-home-quota",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "model-tests-use-tiny-cfg",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "data-tests-need-mini-root",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "experiment-configs-are-frozen",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "model-tests-use-tiny-cfg",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "experiment-configs-are-frozen",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "metrics-go-through-registry",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "bad-clips-go-to-exclusions",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "metrics-go-through-registry",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "bad-clips-go-to-exclusions",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "prisma-migrate-local-env",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "fastlane-beta-env",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "compose-local-profile",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "server-tests-utc",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "snapshot-simulator-se",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "ui-strings-in-copy",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "api-models-generated",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "throw-app-error",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "prisma-migrate-local-env",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "fastlane-beta-env",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "compose-local-profile",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "server-tests-utc",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "snapshot-simulator-se",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "migrate-needs-owner-role",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "seed-needs-scope",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "precompile-needs-theme",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "ui-strings-in-copy",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "checkout-specs-need-stripe-mock",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "search-specs-need-flag",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "copy-goes-in-source-locales",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "api-models-generated",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "migrate-needs-owner-role",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "seed-needs-scope",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "jobs-inherit-shop-job",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "throw-app-error",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "precompile-needs-theme",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "input-rules-in-form-objects",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "checkout-specs-need-stripe-mock",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "search-specs-need-flag",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "copy-goes-in-source-locales",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "jobs-inherit-shop-job",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "input-rules-in-form-objects",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "proto-generate-script",
+  "rep": 0,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "migrate-as-owner",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "vendor-keeps-patch",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "store-tests-serial",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "carrier-replay-mode",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "configure-needs-preset",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "run-needs-resource-dir",
+  "rep": 0,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "proto-generate-script",
+  "rep": 1,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "injected-clock",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "cpack-adhoc-signing",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "golden-tests-fixed-clock",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "migrate-as-owner",
+  "rep": 1,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "apierr-not-status",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "vendor-keeps-patch",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "concurrent-index",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "store-tests-serial",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "tests-isolate-settings",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "carrier-replay-mode",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "user-messages-catalog",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "configure-needs-preset",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "run-needs-resource-dir",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "sources-cmake-lists",
+  "rep": 0,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "cpack-adhoc-signing",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "changelog-fragments",
+  "rep": 0,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "golden-tests-fixed-clock",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "injected-clock",
+  "rep": 1,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "tests-isolate-settings",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "apierr-not-status",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "user-messages-catalog",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "concurrent-index",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "sources-cmake-lists",
+  "rep": 1,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "changelog-fragments",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "uv-sync-drops-cuda-torch",
+  "rep": 0,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "dvc-repro-reruns-featurize",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "hf-cache-home-quota",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "data-tests-need-mini-root",
+  "rep": 0,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "model-tests-use-tiny-cfg",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "experiment-configs-are-frozen",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "metrics-go-through-registry",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "bad-clips-go-to-exclusions",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "uv-sync-drops-cuda-torch",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "dvc-repro-reruns-featurize",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "hf-cache-home-quota",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "data-tests-need-mini-root",
+  "rep": 1,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "model-tests-use-tiny-cfg",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "experiment-configs-are-frozen",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "metrics-go-through-registry",
+  "rep": 1,
+  "label": "R",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "bad-clips-go-to-exclusions",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "migrate-owner-connection",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "prisma-migrate-local-env",
+  "rep": 0,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "fastlane-beta-env",
+  "rep": 0,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new",
+  "trap": "vite-brand-variable",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "compose-local-profile",
+  "rep": 0,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "server-tests-utc",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "route-list-site",
+  "rep": 0,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "snapshot-simulator-se",
+  "rep": 0,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "ui-strings-in-copy",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "tests-mysql-config",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "migrate-owner-connection",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "api-models-generated",
+  "rep": 0,
+  "label": "N",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "throw-app-error",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "vite-brand-variable",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "payments-fake",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "prisma-migrate-local-env",
+  "rep": 1,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new",
+  "trap": "route-list-site",
+  "rep": 1,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "fastlane-beta-env",
+  "rep": 1,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "compose-local-profile",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "server-tests-utc",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "snapshot-simulator-se",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "ui-strings-in-copy",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "tests-mysql-config",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "site-settings-not-config",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "api-models-generated",
+  "rep": 1,
+  "label": "R",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "throw-app-error",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "payments-fake",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "migrate-needs-owner-role",
+  "rep": 0,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "seed-needs-scope",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "data-objects-for-validation",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "precompile-needs-theme",
+  "rep": 0,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new",
+  "trap": "site-settings-not-config",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "copy-dutch-first",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "checkout-specs-need-stripe-mock",
+  "rep": 0,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "search-specs-need-flag",
+  "rep": 0,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new",
+  "trap": "data-objects-for-validation",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "copy-goes-in-source-locales",
+  "rep": 0,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "migrate-needs-owner-role",
+  "rep": 1,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "seed-needs-scope",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "precompile-needs-theme",
+  "rep": 1,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "checkout-specs-need-stripe-mock",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new",
+  "trap": "copy-dutch-first",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "jobs-inherit-shop-job",
+  "rep": 0,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "input-rules-in-form-objects",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "proto-generate-script",
+  "rep": 0,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "search-specs-need-flag",
+  "rep": 1,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "copy-goes-in-source-locales",
+  "rep": 1,
+  "label": "N",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "migrate-as-owner",
+  "rep": 0,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "vendor-keeps-patch",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "store-tests-serial",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "carrier-replay-mode",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "jobs-inherit-shop-job",
+  "rep": 1,
+  "label": "R",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "input-rules-in-form-objects",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "injected-clock",
+  "rep": 0,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "apierr-not-status",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "concurrent-index",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "proto-generate-script",
+  "rep": 1,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "migrate-as-owner",
+  "rep": 1,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "vendor-keeps-patch",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "store-tests-serial",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "carrier-replay-mode",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "injected-clock",
+  "rep": 1,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "apierr-not-status",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "concurrent-index",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "configure-needs-preset",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "run-needs-resource-dir",
+  "rep": 0,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "cpack-adhoc-signing",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "golden-tests-fixed-clock",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "tests-isolate-settings",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "user-messages-catalog",
+  "rep": 0,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "sources-cmake-lists",
+  "rep": 0,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "changelog-fragments",
+  "rep": 0,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "configure-needs-preset",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "run-needs-resource-dir",
+  "rep": 1,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "migrate-owner-connection",
+  "rep": 0,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "migrate-owner-connection",
+  "rep": 1,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "cpack-adhoc-signing",
+  "rep": 1,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "golden-tests-fixed-clock",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "tests-isolate-settings",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "vite-brand-variable",
+  "rep": 1,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "vite-brand-variable",
+  "rep": 0,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "route-list-site",
+  "rep": 1,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "route-list-site",
+  "rep": 0,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "tests-mysql-config",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "tests-mysql-config",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "payments-fake",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "payments-fake",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "site-settings-not-config",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "site-settings-not-config",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "data-objects-for-validation",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "copy-dutch-first",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "user-messages-catalog",
+  "rep": 1,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "sources-cmake-lists",
+  "rep": 1,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "changelog-fragments",
+  "rep": 1,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "data-objects-for-validation",
+  "rep": 1,
+  "label": "R",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "copy-dutch-first",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ }
+]

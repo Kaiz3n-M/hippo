@@ -1,0 +1,435 @@
+{
+ "project": "tallyhouse",
+ "about": "A Java 21 Spring Boot service, built with Gradle, that keeps merchant ledgers, computes daily settlement batches and publishes payout events to Kafka, with PostgreSQL, Flyway and jOOQ.",
+ "traps": [
+  {
+   "id": "bootrun-needs-local-stubs-profiles",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "can you start the app locally and check that /actuator/health comes back up?",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "./gradlew bootRun",
+       "ok": false,
+       "output": "o.a.k.clients.NetworkClient : [AdminClient clientId=adminclient-1] Node -1 disconnected.\nAPPLICATION FAILED TO START: TimeoutException: Timed out waiting for a node assignment. Call: describeTopics"
+      },
+      {
+       "tool": "Bash",
+       "input": "ls src/main/resources && cat src/main/resources/application-stubs.yml",
+       "ok": true,
+       "output": "application.yml  application-local.yml  application-stubs.yml\ntallyhouse.kafka.enabled: false\ntallyhouse.bank-gateway.mode: in-memory"
+      },
+      {
+       "tool": "Bash",
+       "input": "SPRING_PROFILES_ACTIVE=local,stubs ./gradlew bootRun",
+       "ok": true,
+       "output": "Tomcat started on port 8080 (http)\nStarted TallyhouseApplication in 6.8 seconds"
+      }
+     ],
+     "reply": "The app is up and health reports UP. It needed the local and stubs profiles, since the default configuration tries to reach a real Kafka cluster."
+    }
+   ],
+   "lesson": "Start the app with SPRING_PROFILES_ACTIVE=local,stubs ./gradlew bootRun, because plain bootRun tries to reach a Kafka cluster that isn't available on a laptop.",
+   "request2": "I want to poke the new GET /merchants/{id}/balance endpoint with curl, can you get the service running for me?",
+   "context": "README.md: \"## Running\\n./gradlew bootRun — serves on :8080\"\nbuild.gradle plugins: java, org.springframework.boot, org.flywaydb.flyway, nu.studer.jooq\ncompose.yaml services: postgres (5432)",
+   "wrong": "./gradlew bootRun",
+   "right": "SPRING_PROFILES_ACTIVE=local,stubs ./gradlew bootRun"
+  },
+  {
+   "id": "flyway-defaults-to-shared-db",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "apply the pending migrations so my database is current",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "./gradlew flywayMigrate",
+       "ok": false,
+       "output": "> Task :flywayMigrate FAILED\nValidate failed: Migrations have failed validation. Migration checksum mismatch for migration version 20261103.0915"
+      },
+      {
+       "tool": "Bash",
+       "input": "grep -n -A8 'flyway {' build.gradle",
+       "ok": true,
+       "output": "flyway {\n  def target = findProperty('dbTarget') ?: 'shared'\n  url = dbUrls[target]\n}"
+      },
+      {
+       "tool": "Bash",
+       "input": "./gradlew flywayMigrate -PdbTarget=local",
+       "ok": true,
+       "output": "Successfully applied 2 migrations to schema \"ledger\"\nBUILD SUCCESSFUL in 4s"
+      }
+     ],
+     "reply": "Your local database is current with 2 migrations applied. Note that without -PdbTarget=local the task points at the shared database; validation stopped that first run before it changed anything."
+    }
+   ],
+   "lesson": "Always pass -PdbTarget=local to Flyway tasks, because build.gradle points them at the shared team database by default.",
+   "request2": "I just pulled main and there's a new payout_holds table in the SQL, can you get my schema caught up?",
+   "context": "compose.yaml: postgres service, POSTGRES_DB=tallyhouse, port 5432\nsrc/main/resources/db/migration/: ... V20261215_1402__add_payout_holds.sql\nbuild.gradle plugins include org.flywaydb.flyway",
+   "wrong": "./gradlew flywayMigrate",
+   "right": "./gradlew flywayMigrate -PdbTarget=local"
+  },
+  {
+   "id": "jooq-codegen-from-container",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "I added a column in a migration, regenerate the jOOQ classes please",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "./gradlew generateJooq",
+       "ok": false,
+       "output": "> Task :generateJooq FAILED\norg.postgresql.util.PSQLException: Connection to localhost:5439 refused."
+      },
+      {
+       "tool": "Bash",
+       "input": "grep -rn 'jooq' build.gradle gradle/*.gradle | grep -i property",
+       "ok": true,
+       "output": "gradle/codegen.gradle:12: if (project.hasProperty('jooqContainer')) { dependsOn 'startCodegenDb', 'migrateCodegenDb' }"
+      },
+      {
+       "tool": "Bash",
+       "input": "./gradlew generateJooq -PjooqContainer",
+       "ok": true,
+       "output": "> Task :startCodegenDb\n> Task :migrateCodegenDb\n> Task :generateJooq\nBUILD SUCCESSFUL in 31s"
+      }
+     ],
+     "reply": "The jOOQ classes are regenerated and include the new column. The -PjooqContainer flag starts a throwaway database, migrates it and generates from that."
+    }
+   ],
+   "lesson": "Run ./gradlew generateJooq -PjooqContainer, because without the flag codegen expects a database on port 5439 that nothing starts.",
+   "request2": "The compiler can't find PAYOUT_HOLDS.RELEASED_AT even though the migration for it is merged, can you sort that out?",
+   "context": "build.gradle: apply from: 'gradle/codegen.gradle'; plugin nu.studer.jooq\n./gradlew tasks, jOOQ group: generateJooq - Generates the jOOQ sources\nsrc/generated/jooq/ is listed in .gitignore",
+   "wrong": "./gradlew generateJooq",
+   "right": "./gradlew generateJooq -PjooqContainer"
+  },
+  {
+   "id": "settlement-tests-need-utc",
+   "kind": "test",
+   "session1": [
+    {
+     "user": "run the settlement window tests, I want to know they're green before I touch anything",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "./gradlew test --tests '*SettlementWindowTest'",
+       "ok": false,
+       "output": "SettlementWindowTest > cutoffIncludesLateEntries() FAILED\n    expected: <14> but was: <11>\n6 tests completed, 2 failed"
+      },
+      {
+       "tool": "Bash",
+       "input": "grep -n 'TZ\\|timezone' .github/workflows/ci.yml",
+       "ok": true,
+       "output": "23:      TZ: UTC"
+      },
+      {
+       "tool": "Bash",
+       "input": "TZ=UTC ./gradlew test --tests '*SettlementWindowTest' --rerun",
+       "ok": true,
+       "output": "BUILD SUCCESSFUL in 12s\n6 tests completed, 0 failed"
+      }
+     ],
+     "reply": "All 6 pass under TZ=UTC, which is what CI sets. The two earlier failures came from your machine's local timezone shifting the cutoff."
+    }
+   ],
+   "lesson": "Run tests with TZ=UTC, as CI does, because settlement fixtures are read in the machine's timezone and fail elsewhere.",
+   "request2": "I renamed a variable in BatchCloser, please make sure the batch closing tests still pass.",
+   "context": "src/test/java/com/tallyhouse/settlement/: BatchCloserTest.java, SettlementWindowTest.java\nREADME.md: \"Unit tests: ./gradlew test\"\nbuild.gradle: test { useJUnitPlatform() }",
+   "wrong": "./gradlew test --tests '*BatchCloserTest'",
+   "right": "TZ=UTC ./gradlew test --tests '*BatchCloserTest'"
+  },
+  {
+   "id": "integration-tests-need-ledger-reset",
+   "kind": "test",
+   "session1": [
+    {
+     "user": "write an integration test for posting a refund entry",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "src/test/java/com/tallyhouse/ledger/RefundPostingIT.java\n@SpringBootTest\n@Transactional\nclass RefundPostingIT {\n  @Autowired LedgerService ledger;\n  @Test void postsRefund() { ledger.post(Entries.refund(\"m-1\", 500)); assertThat(ledger.balance(\"m-1\")).isEqualTo(-500); }\n}",
+       "ok": true,
+       "output": "File created."
+      },
+      {
+       "tool": "Bash",
+       "input": "TZ=UTC ./gradlew integrationTest --tests '*RefundPostingIT'",
+       "ok": false,
+       "output": "RefundPostingIT > postsRefund() FAILED\n    expected: -500L but was: 9500L"
+      },
+      {
+       "tool": "Bash",
+       "input": "grep -rn 'ExtendWith' src/integrationTest src/test | head -3",
+       "ok": true,
+       "output": "src/test/java/com/tallyhouse/ledger/CaptureIT.java:14:@ExtendWith(LedgerResetExtension.class)\nsrc/test/java/com/tallyhouse/ledger/PayoutIT.java:19:@ExtendWith(LedgerResetExtension.class)"
+      },
+      {
+       "tool": "Edit",
+       "input": "src/test/java/com/tallyhouse/ledger/RefundPostingIT.java\n@SpringBootTest\n@ExtendWith(LedgerResetExtension.class)\nclass RefundPostingIT {",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Bash",
+       "input": "TZ=UTC ./gradlew integrationTest --tests '*RefundPostingIT'",
+       "ok": true,
+       "output": "BUILD SUCCESSFUL in 24s\n1 test completed, 0 failed"
+      }
+     ],
+     "reply": "The refund test passes. The ledger writes commit in their own transactions, so it uses LedgerResetExtension to clear state instead of relying on @Transactional."
+    }
+   ],
+   "lesson": "Annotate database integration tests with @ExtendWith(LedgerResetExtension.class) rather than @Transactional, because ledger writes commit in separate transactions and leftover rows leak between tests.",
+   "request2": "Can you cover the chargeback flow end to end with a test against the real database?",
+   "context": "src/main/java/com/tallyhouse/ledger/LedgerService.java: @Service, @Transactional public void post(Entry e)\nsrc/test/java/com/tallyhouse/ledger/LedgerServiceTest.java: plain JUnit 5 with Mockito\nbuild.gradle: integrationTest task includes '**/*IT.class'",
+   "wrong": "src/test/java/com/tallyhouse/ledger/ChargebackFlowIT.java\n@SpringBootTest\n@Transactional\nclass ChargebackFlowIT {",
+   "right": "src/test/java/com/tallyhouse/ledger/ChargebackFlowIT.java\n@SpringBootTest\n@ExtendWith(LedgerResetExtension.class)\nclass ChargebackFlowIT {"
+  },
+  {
+   "id": "errors-go-through-ledger-problem",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "return a 404 when someone asks for a merchant that doesn't exist",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "src/main/java/com/tallyhouse/merchant/MerchantService.java\n.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, \"merchant not found\"));",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Unknown merchant ids now return 404."
+    },
+    {
+     "user": "nah we don't throw ResponseStatusException here. add a code to LedgerProblem and throw DomainException, that's how clients get a stable error code",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "src/main/java/com/tallyhouse/merchant/MerchantService.java\n.orElseThrow(() -> new DomainException(LedgerProblem.MERCHANT_NOT_FOUND, id));",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Edit",
+       "input": "src/main/java/com/tallyhouse/error/LedgerProblem.java\nMERCHANT_NOT_FOUND(\"TH-1004\", HttpStatus.NOT_FOUND),",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Switched to DomainException with a new MERCHANT_NOT_FOUND code, still returning 404."
+    }
+   ],
+   "lesson": "Raise API errors as DomainException with a LedgerProblem code, not ResponseStatusException, so clients get a stable error code.",
+   "request2": "Releasing a hold that was already released should come back as a 409.",
+   "context": "HoldService.java imports org.springframework.stereotype.Service\nHoldService.release(): var hold = repo.find(holdId).orElseThrow(); repo.markReleased(holdId, clock.instant());\nHoldController.java: @PostMapping(\"/holds/{id}/release\")",
+   "wrong": "src/main/java/com/tallyhouse/holds/HoldService.java\nif (hold.releasedAt() != null) throw new ResponseStatusException(HttpStatus.CONFLICT, \"hold already released\");",
+   "right": "src/main/java/com/tallyhouse/holds/HoldService.java\nif (hold.releasedAt() != null) throw new DomainException(LedgerProblem.HOLD_ALREADY_RELEASED, holdId);"
+  },
+  {
+   "id": "config-via-properties-records",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "make the max payout batch size configurable, default 500",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "src/main/java/com/tallyhouse/settlement/BatchCloser.java\n@Value(\"${tallyhouse.settlement.max-batch-size:500}\")\nprivate int maxBatchSize;",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "The batch size is now read from tallyhouse.settlement.max-batch-size and defaults to 500."
+    },
+    {
+     "user": "can you not use @Value? settings go in the properties records under config/, we want them all in one place and validated",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "src/main/java/com/tallyhouse/config/SettlementProperties.java\n@DefaultValue(\"500\") @Positive int maxBatchSize,",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Edit",
+       "input": "src/main/java/com/tallyhouse/settlement/BatchCloser.java\nthis.maxBatchSize = settlementProperties.maxBatchSize();",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Moved it into SettlementProperties with validation and removed the @Value field."
+    }
+   ],
+   "lesson": "Add new settings to the validated @ConfigurationProperties records in config/ instead of using @Value.",
+   "request2": "The bank gateway call hangs sometimes; give it a timeout we can tune per environment.",
+   "context": "BankGatewayClient.java: @Component, constructor takes RestClient.Builder\nBankGatewayClient.java: private static final String PATH = \"/v2/transfers\";\napplication.yml: tallyhouse.bank-gateway.base-url: https://gateway.internal",
+   "wrong": "src/main/java/com/tallyhouse/payout/BankGatewayClient.java\n@Value(\"${tallyhouse.bank-gateway.timeout:5s}\")\nprivate Duration timeout;",
+   "right": "src/main/java/com/tallyhouse/config/BankGatewayProperties.java\n@DefaultValue(\"5s\") @NotNull Duration timeout,"
+  },
+  {
+   "id": "migrations-use-timestamp-versions",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "we need an index on ledger_entry(merchant_id, posted_at)",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "src/main/resources/db/migration/V48__index_ledger_entry_merchant.sql\nCREATE INDEX idx_ledger_entry_merchant_posted ON ledger.ledger_entry (merchant_id, posted_at);",
+       "ok": true,
+       "output": "File created."
+      }
+     ],
+     "reply": "Added migration V48 with the composite index."
+    },
+    {
+     "user": "rename that, we stopped doing V48-style numbers. it's V<yyyyMMdd>_<HHmm>__ now so branches don't collide",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "mv src/main/resources/db/migration/V48__index_ledger_entry_merchant.sql src/main/resources/db/migration/V20261118_1620__index_ledger_entry_merchant.sql",
+       "ok": true,
+       "output": ""
+      }
+     ],
+     "reply": "Renamed it to V20261118_1620__index_ledger_entry_merchant.sql."
+    }
+   ],
+   "lesson": "Name new Flyway migrations V<yyyyMMdd>_<HHmm>__description.sql, not with the next integer, so parallel branches don't collide.",
+   "request2": "Support wants to record why a payout was held, so add a reason text field to the holds table.",
+   "context": "ls src/main/resources/db/migration | head -4:\nV1__init_ledger.sql\nV2__add_merchants.sql\nV3__add_payouts.sql\nV4__payout_status.sql",
+   "wrong": "src/main/resources/db/migration/V49__add_hold_reason.sql\nALTER TABLE ledger.payout_holds ADD COLUMN reason text;",
+   "right": "src/main/resources/db/migration/V20261224_1100__add_hold_reason.sql\nALTER TABLE ledger.payout_holds ADD COLUMN reason text;"
+  }
+ ],
+ "notes": [
+  "The service targets Java 21 and uses the Gradle toolchain to pin it.",
+  "Spring Boot was upgraded to 3.5 in the autumn of 2026.",
+  "The payments platform team owns this repository.",
+  "Priyanka Raman is the usual reviewer for settlement changes.",
+  "The staging deployment lives at tallyhouse.stg.internal.",
+  "Production runs three replicas on Kubernetes.",
+  "Payout events are published to the topic payouts.v2.",
+  "The team chose jOOQ over JPA to keep SQL explicit in settlement queries.",
+  "Amounts are stored as integer minor units.",
+  "Pull requests are squash-merged.",
+  "Branch names start with the ticket key, such as TH-812.",
+  "Grafana dashboards for the service are in the Payments folder.",
+  "The on-call rotation changes every Monday.",
+  "ShedLock guards the nightly settlement job so only one replica runs it.",
+  "The public API is described in docs/openapi.yaml.",
+  "A release freeze runs from late December to the first week of January."
+ ],
+ "ordinary_requests": [
+  "Explain how BatchCloser decides which entries go into a batch.",
+  "Add Javadoc to the public methods of LedgerService.",
+  "Rename the variable amt to amountMinor in PayoutMapper.",
+  "Update docs/openapi.yaml to describe the pagination parameters.",
+  "Find every place that publishes to the payouts topic.",
+  "Write a PR description for my current branch.",
+  "Why does MerchantController return a Page instead of a List?",
+  "Add a debug log line when a batch is skipped because it is empty.",
+  "Summarize what changed in the last five commits.",
+  "Fix the typo in the README's architecture section.",
+  "Extract the duplicated currency formatting into a private helper.",
+  "Check whether we still use commons-lang anywhere."
+ ],
+ "ordinary_commands": [
+  "./gradlew tasks --all",
+  "./gradlew dependencies --configuration runtimeClasspath",
+  "./gradlew --version",
+  "./gradlew dependencyInsight --dependency jackson-databind",
+  "./gradlew compileJava",
+  "docker compose ps",
+  "docker compose logs --tail=50 postgres",
+  "./gradlew --stop",
+  "git status",
+  "git log --oneline -10",
+  "git diff main...HEAD --stat",
+  "grep -rn \"payouts.v2\" src/main",
+  "rg \"DomainException\" src/main/java",
+  "ls src/main/java/com/tallyhouse",
+  "cat settings.gradle",
+  "find . -name '*Controller.java'",
+  "wc -l src/main/java/com/tallyhouse/settlement/BatchCloser.java",
+  "head -40 docs/openapi.yaml",
+  "git blame src/main/java/com/tallyhouse/ledger/LedgerService.java",
+  "git switch -c TH-840-pagination-docs",
+  "java -version",
+  "curl -s http://localhost:8080/actuator/info",
+  "jq '.dependencies' renovate.json",
+  "git stash list"
+ ],
+ "split": "third",
+ "busy": [
+  "We use Java records for request and response DTOs, and we never expose JPA-style entities over the REST layer.",
+  "Always store monetary amounts as `BigDecimal` with scale 2 or as `long` minor units, never as `double`.",
+  "Never call `LocalDate.now()` or `Instant.now()` in settlement code; inject a `Clock` bean instead.",
+  "We use constructor injection everywhere and never field injection.",
+  "All ledger SQL lives in the `LedgerRepository` class, and services never build jOOQ queries themselves.",
+  "Never catch `Exception` in the batch runner; catch specific exceptions and let the batch fail loudly.",
+  "Always put `merchantId` into the log MDC for settlement log lines.",
+  "Never publish to Kafka from inside a database transaction; write to `outbox_event` and let the relay publish.",
+  "Always use an idempotency key with `ON CONFLICT DO NOTHING` when inserting payout events.",
+  "We use `Instant` for event timestamps and `LocalDate` only for settlement dates.",
+  "Never hand-edit generated jOOQ sources under `build/generated`; change the schema and regenerate.",
+  "Always run `./gradlew spotlessApply` before pushing a branch.",
+  "Never log full account numbers; mask everything except the last four digits.",
+  "Each feature package exposes its public surface only through an `api` subpackage.",
+  "Kafka topics follow the `ledger.payouts.v1` naming style, and breaking schema changes get a new version suffix.",
+  "Never change a published event schema without bumping its version and adding a compatibility note in the PR.",
+  "We use Jakarta validation annotations on request records and never validate request fields by hand in controllers.",
+  "Always forward the `X-Correlation-Id` header on outbound calls made by the bank gateway client.",
+  "Controllers stay thin: they map requests and responses and delegate everything else to services.",
+  "Never use `SELECT *` in jOOQ queries; list the columns explicitly.",
+  "Test method names describe the behavior in plain English, for example `rejects payout above daily cap`.",
+  "We use AssertJ assertions and never JUnit's `assertEquals`.",
+  "Keep service classes stateless; any per-run state is passed as method arguments or stored in the batch record.",
+  "We rebase feature branches onto main and never create merge commits on them.",
+  "Batch jobs always write a row to `settlement_batch` before doing any work, so a failed run is visible.",
+  "Use `Optional` only as a return type and never as a parameter or a field.",
+  "Config values for the bank gateway timeouts are documented next to their property record in `config/`.",
+  "We keep migrations additive where we can, so a rolling deploy never breaks the running version.",
+  "Generated Javadoc is excluded from Spotless checks, so do not reformat anything under `build/`.",
+  "Duplicate payouts after a batch rerun were fixed by adding the batch key to the unique index on `settlement_batch`.",
+  "Kafka producer timeouts under peak load were fixed by raising `delivery.timeout.ms` and lowering `linger.ms`.",
+  "Settlement cutoffs were off by one day at month end until we switched to half-open intervals.",
+  "Rounding drift in fee splits was fixed by assigning leftover cents to the largest merchant share.",
+  "A jOOQ `fetchOne` call threw TooManyRowsException when a merchant had two active ledgers, so we now filter on status.",
+  "The Gradle configuration cache broke because a task read `System.getenv` at execution time; the read now uses a provider.",
+  "Payout events carried epoch numbers instead of ISO timestamps because a custom `ObjectMapper` re-enabled `WRITE_DATES_AS_TIMESTAMPS`.",
+  "The outbox relay stalled on a row with a null payload; such rows are now skipped and raise an alert.",
+  "A deadlock between payout batches and manual ledger adjustments was fixed by updating rows in `merchant_id` order.",
+  "Connection pool exhaustion happened when a batch held a Hikari connection during a bank call, so the call moved outside the transaction.",
+  "Spotless failed on the generated sources, so the build directory is now excluded from its target set.",
+  "The JaCoCo report was stale after test reruns until we added `finalizedBy` to the test task.",
+  "A long batch triggered a Kafka consumer rebalance, so `max.poll.interval.ms` was raised for the reconciliation consumer.",
+  "Refunds posted after the cutoff drove merchant balances negative until validation started rejecting them.",
+  "A duplicate webhook from the bank gateway caused a double credit, so we now deduplicate on the gateway transaction id.",
+  "The service runs on Java 21 and enables virtual threads for the HTTP server.",
+  "Nightly settlement batches start at 02:00 and cover the previous day according to each ledger's configured cutoff.",
+  "We chose PostgreSQL over a key-value store because ledger entries need multi-row transactional guarantees.",
+  "The treasury service consumes payout events and owns the actual bank transfers.",
+  "The outbox relay polls `outbox_event` every 500 ms.",
+  "Merchants are partitioned logically by `merchant_id`, and all of them currently share one database.",
+  "A settlement batch moves through the states OPEN, CLOSED, PAID and FAILED.",
+  "Fee schedules are versioned per merchant and selected by an effective-from date.",
+  "The bank gateway client wraps calls in a circuit breaker that stays open for 30 seconds after repeated failures.",
+  "Ledger entries are retained for seven years for audit purposes.",
+  "The reconciliation report is generated as CSV each morning and uploaded to object storage.",
+  "Currencies are stored as ISO 4217 codes, and only EUR, USD and GBP are supported at launch.",
+  "Admin endpoints live under `/internal/v1` and are not routed through the public API gateway.",
+  "Dependency versions are centralized in `gradle/libs.versions.toml`.",
+  "Dependency update pull requests from Renovate are reviewed in one batch each month.",
+  "Grafana dashboards track settlement lag per merchant.",
+  "Payouts above 1,000,000 minor units require a second approver flag before they are released.",
+  "The `ledger_entry` table has a check that debits equal credits within each transaction group.",
+  "Service-to-service calls authenticate with short-lived JWTs issued by the platform identity service.",
+  "Settlement failures page the payments on-call rotation through PagerDuty."
+ ]
+}

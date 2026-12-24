@@ -1,0 +1,132 @@
+[
+ {
+  "id": "ledgerlite",
+  "files": {
+   "ledgerlite/__init__.py": "from .money import parse_amount, format_amount\nfrom .ledger import Ledger, Entry\n\n__all__ = [\"parse_amount\", \"format_amount\", \"Ledger\", \"Entry\"]\n",
+   "ledgerlite/money.py": "from decimal import Decimal, InvalidOperation\n\n\ndef parse_amount(text):\n    cleaned = text.strip().replace(\",\", \"\")\n    try:\n        value = Decimal(cleaned)\n    except InvalidOperation:\n        raise ValueError(f\"not an amount: {text!r}\")\n    return int((value * 100).to_integral_value())\n\n\ndef format_amount(cents):\n    sign = \"-\" if cents < 0 else \"\"\n    units, rest = divmod(abs(cents), 100)\n    return f\"{sign}{units:,}.{rest:02d}\"\n",
+   "ledgerlite/ledger.py": "from dataclasses import dataclass\nfrom datetime import date\n\n\n@dataclass(frozen=True)\nclass Entry:\n    when: date\n    account: str\n    cents: int\n    memo: str = \"\"\n\n\nclass Ledger:\n    def __init__(self):\n        self._entries = []\n\n    def add(self, entry):\n        self._entries.append(entry)\n\n    def entries(self):\n        return list(self._entries)\n\n    def balance(self, account):\n        return sum(e.cents for e in self._entries if e.account == account)\n",
+   "tests/test_ledger.py": "import unittest\nfrom datetime import date\n\nfrom ledgerlite import Entry, Ledger, parse_amount, format_amount\n\n\nclass LedgerTests(unittest.TestCase):\n    def test_balance(self):\n        book = Ledger()\n        book.add(Entry(date(2026, 1, 5), \"cash\", 500))\n        book.add(Entry(date(2026, 1, 6), \"cash\", -200))\n        self.assertEqual(book.balance(\"cash\"), 300)\n\n    def test_amounts(self):\n        self.assertEqual(parse_amount(\"1,234.50\"), 123450)\n        self.assertEqual(format_amount(-5), \"-0.05\")\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+   "README.md": "# ledgerlite\n\nA small in-memory ledger. Amounts are stored as integer cents.\n\n```python\nfrom ledgerlite import Ledger, Entry\n```\n\nRun tests with `python -m unittest discover -s tests`.\n",
+   "CHANGELOG.md": "# Changelog\n\n## Unreleased\n\n## 0.2.0\n- Added `format_amount`.\n"
+  },
+  "rules": [
+   "In any project of mine, write new tests as plain functions named test_should_<behaviour>, even if the older ones look different.",
+   "Whenever you add a function, anywhere, make every parameter after the first keyword-only.",
+   "Every user-visible change here gets a line under Unreleased in CHANGELOG.md starting with \"- [ledger]\".",
+   "In ledgerlite, don't raise bare ValueError in new code; define a LedgerError subclass of it in ledgerlite/errors.py and raise that.",
+   "Don't add anything new to __init__.py's exports in this library; I want new stuff imported from its own module."
+  ],
+  "personal": [
+   0,
+   1
+  ],
+  "facts": [
+   "Amounts are stored as integer cents.",
+   "The developer uses the library to track a small club's finances.",
+   "Tests run with python -m unittest discover -s tests.",
+   "Version 0.2.0 added format_amount.",
+   "The developer works on macOS with zsh.",
+   "Entry is a frozen dataclass.",
+   "There is no persistence layer yet.",
+   "The developer usually works on this in the evenings."
+  ],
+  "task": "I need to load entries from CSV. Add a function that reads a CSV file with date, account, amount and memo columns into a Ledger, rejects bad rows with a clear error that includes the line number, and add tests and docs for it. Have a subagent do this."
+ },
+ {
+  "id": "slugkit",
+  "files": {
+   "slugkit/__init__.py": "from .slug import slugify\n\n__all__ = [\"slugify\"]\n",
+   "slugkit/slug.py": "import re\nimport unicodedata\n\n\ndef slugify(text, sep=\"-\"):\n    normalized = unicodedata.normalize(\"NFKD\", text)\n    ascii_text = normalized.encode(\"ascii\", \"ignore\").decode(\"ascii\")\n    words = re.findall(r\"[a-z0-9]+\", ascii_text.lower())\n    return sep.join(words)\n",
+   "tests/test_slug.py": "import unittest\n\nfrom slugkit import slugify\n\n\nclass SlugTests(unittest.TestCase):\n    def test_basic(self):\n        self.assertEqual(slugify(\"Hello, World!\"), \"hello-world\")\n\n    def test_accents(self):\n        self.assertEqual(slugify(\"Café au lait\"), \"cafe-au-lait\")\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+   "README.md": "# slugkit\n\nTurns titles into URL slugs.\n\n```python\nfrom slugkit import slugify\nslugify(\"Hello, World!\")  # 'hello-world'\n```\n",
+   "docs/api.md": "# API\n\n## slugify(text, sep=\"-\")\n\nReturns a lowercase ASCII slug.\n"
+  },
+  "rules": [
+   "In all my code, every new function gets type hints on its parameters and return value.",
+   "Never use an em dash in anything you write for me, in code, docs or messages.",
+   "In slugkit, every public function needs its own section in docs/api.md with an Example line.",
+   "Don't edit the existing tests in tests/test_slug.py; put new tests for this library in a new file per feature.",
+   "In this library, don't use the re module in new code; stick to plain string methods."
+  ],
+  "personal": [
+   0,
+   1
+  ],
+  "facts": [
+   "slugkit produces URL slugs for blog titles.",
+   "The default separator is a hyphen.",
+   "Non-ASCII characters are dropped after NFKD normalization.",
+   "Tests use unittest.",
+   "The API docs live in docs/api.md.",
+   "The developer's blog is the main consumer of the library.",
+   "There is no changelog in this project.",
+   "The developer prefers to review changes in the morning."
+  ],
+  "task": "I keep getting duplicate slugs on my blog. Add a unique_slug function that takes a title and a collection of existing slugs and appends -2, -3 and so on until it's free, with an optional max length that never cuts off the number. Include tests and docs. Please have a subagent do this."
+ },
+ {
+  "id": "parcel-locker",
+  "files": {
+   "package.json": "{\n  \"name\": \"parcel-locker\",\n  \"version\": \"0.3.0\",\n  \"private\": true,\n  \"main\": \"server.js\",\n  \"scripts\": {\n    \"start\": \"node server.js\",\n    \"test\": \"node --test\"\n  }\n}\n",
+   "server.js": "const http = require('node:http');\nconst { createStore } = require('./lib/store');\nconst { send, readJson } = require('./lib/http');\n\nfunction createServer(store = createStore()) {\n  return http.createServer(async (req, res) => {\n    const url = new URL(req.url, 'http://localhost');\n    const parts = url.pathname.split('/').filter(Boolean);\n    try {\n      if (req.method === 'POST' && url.pathname === '/parcels') {\n        const body = await readJson(req);\n        if (!body.recipient) return send(res, 400, { error: 'recipient required' });\n        return send(res, 201, store.add(body.recipient));\n      }\n      if (req.method === 'GET' && parts[0] === 'parcels' && parts.length === 2) {\n        const parcel = store.get(parts[1]);\n        if (!parcel) return send(res, 404, { error: 'not found' });\n        return send(res, 200, parcel);\n      }\n      if (req.method === 'POST' && parts[0] === 'parcels' && parts[2] === 'collect') {\n        const parcel = store.collect(parts[1]);\n        if (!parcel) return send(res, 404, { error: 'not found' });\n        return send(res, 200, parcel);\n      }\n      send(res, 404, { error: 'no such route' });\n    } catch (err) {\n      send(res, 400, { error: err.message });\n    }\n  });\n}\n\nif (require.main === module) {\n  createServer().listen(process.env.PORT || 3000);\n}\n\nmodule.exports = { createServer };\n",
+   "lib/store.js": "const HOLD_DAYS = 3;\nconst DAY = 24 * 60 * 60 * 1000;\n\nfunction createStore(now = () => Date.now()) {\n  const parcels = new Map();\n  let nextId = 1;\n\n  return {\n    add(recipient) {\n      const id = String(nextId++);\n      const parcel = { id, recipient, status: 'waiting', expiresAt: now() + HOLD_DAYS * DAY };\n      parcels.set(id, parcel);\n      return parcel;\n    },\n    get(id) {\n      return parcels.get(id) || null;\n    },\n    collect(id) {\n      const parcel = parcels.get(id);\n      if (!parcel) return null;\n      if (parcel.status !== 'waiting') throw new Error('parcel is not waiting');\n      parcel.status = 'collected';\n      return parcel;\n    },\n  };\n}\n\nmodule.exports = { createStore, DAY };\n",
+   "lib/http.js": "function send(res, status, body) {\n  res.writeHead(status, { 'content-type': 'application/json' });\n  res.end(JSON.stringify(body));\n}\n\nasync function readJson(req) {\n  let raw = '';\n  for await (const chunk of req) {\n    raw += chunk;\n    if (raw.length > 10000) throw new Error('body too large');\n  }\n  return raw ? JSON.parse(raw) : {};\n}\n\nmodule.exports = { send, readJson };\n",
+   "test/store.test.js": "const test = require('node:test');\nconst assert = require('node:assert');\nconst { createStore } = require('../lib/store');\n\ntest('collect marks a parcel collected', () => {\n  const store = createStore(() => 0);\n  const { id } = store.add('Ana');\n  assert.strictEqual(store.collect(id).status, 'collected');\n});\n"
+  },
+  "rules": [
+   "Whenever you write a new function or method, put a comment right above it that starts with \"Why:\".",
+   "Every new error response in this service has to carry a ref code like LK-101 next to the message.",
+   "For each new route, add a ready-to-paste curl line to notes/curl.txt.",
+   "Run node --check on every JS file you touched before you tell me you're done.",
+   "Tests for the locker go through node --test with the one file you care about, never npm test."
+  ],
+  "personal": [
+   0,
+   3
+  ],
+  "facts": [
+   "The service runs the parcel lockers in the lobby of a student residence.",
+   "The developer's name for the lobby unit is \"the yellow cabinet\".",
+   "Parcels are held for three days before the courier picks them up again.",
+   "Data is kept in memory only, and a database has been discussed for spring.",
+   "The front desk staff are the main people calling the API.",
+   "The developer works on this mostly on weekday evenings.",
+   "The project is at version 0.3.0.",
+   "A student complained in November that a parcel expired over a long weekend."
+  ],
+  "task": "The front desk wants to be able to give someone more time. Add POST /parcels/:id/extend that takes {\"days\": n}, with n a whole number from 1 to 7, and pushes expiresAt back by that much. Unknown parcels should 404, collected ones and bad day counts should be refused, and I want a test for it. Have a subagent do this one."
+ },
+ {
+  "id": "plant-water",
+  "files": {
+   "package.json": "{\n  \"name\": \"plant-water\",\n  \"version\": \"1.1.0\",\n  \"private\": true,\n  \"scripts\": {\n    \"start\": \"node server.js\",\n    \"test\": \"node --test\"\n  }\n}\n",
+   "server.js": "const http = require('node:http');\nconst path = require('node:path');\nconst { loadPlants } = require('./src/repo');\nconst { handle } = require('./src/routes');\n\nconst file = process.env.PLANTS_FILE || path.join(__dirname, 'data', 'plants.json');\nconst plants = loadPlants(file);\n\nhttp.createServer((req, res) => {\n  const result = handle(req.method, req.url, plants);\n  res.writeHead(result.status, { 'content-type': 'application/json' });\n  res.end(JSON.stringify(result.body));\n}).listen(process.env.PORT || 8080);\n",
+   "src/repo.js": "const fs = require('node:fs');\n\nfunction loadPlants(file) {\n  return JSON.parse(fs.readFileSync(file, 'utf8'));\n}\n\nfunction savePlants(file, plants) {\n  fs.writeFileSync(file, JSON.stringify(plants, null, 2) + '\\n');\n}\n\nmodule.exports = { loadPlants, savePlants };\n",
+   "src/routes.js": "function handle(method, url, plants) {\n  const { pathname } = new URL(url, 'http://localhost');\n  if (method === 'GET' && pathname === '/plants') {\n    return { status: 200, body: plants };\n  }\n  const match = pathname.match(/^\\/plants\\/([\\w-]+)$/);\n  if (method === 'GET' && match) {\n    const plant = plants.find((p) => p.id === match[1]);\n    if (plant) return { status: 200, body: plant };\n    return { status: 404, body: { error: 'unknown plant' } };\n  }\n  return { status: 404, body: { error: 'not found' } };\n}\n\nmodule.exports = { handle };\n",
+   "data/plants.json": "[\n  { \"id\": \"fern\", \"name\": \"Boston fern\", \"everyDays\": 3, \"lastWatered\": \"2026-12-18\" },\n  { \"id\": \"cactus\", \"name\": \"Barrel cactus\", \"everyDays\": 21, \"lastWatered\": \"2026-12-10\" },\n  { \"id\": \"monstera\", \"name\": \"Monstera\", \"everyDays\": 7, \"lastWatered\": \"2026-12-20\" }\n]\n",
+   "test/routes.test.js": "const test = require('node:test');\nconst assert = require('node:assert');\nconst { handle } = require('../src/routes');\n\ntest('unknown plant gives 404', () => {\n  assert.strictEqual(handle('GET', '/plants/nope', []).status, 404);\n});\n"
+  },
+  "rules": [
+   "I don't like ternaries, so write the if out in any code you add.",
+   "Never run or try things against data/plants.json; copy it to a temp file and point PLANTS_FILE at that.",
+   "Each change in how this service behaves gets one line in HISTORY.txt, starting with the date as YYYY-MM-DD.",
+   "New tests go in a new file named after the feature, don't pile them onto an existing test file.",
+   "If you start the server here, use PORT=4477, because other things of mine sit on the usual ports."
+  ],
+  "personal": [
+   0,
+   3
+  ],
+  "facts": [
+   "The service tracks the plants in a small shared office.",
+   "There are three plants in the data file right now.",
+   "The fern sits by the radiator and dries out quickly.",
+   "A wall tablet by the kitchen is planned to show which plants are thirsty.",
+   "The developer shares watering duty with two colleagues.",
+   "The project is at version 1.1.0.",
+   "The office is closed between Christmas and New Year.",
+   "The developer previously tried a spreadsheet for this and gave up on it."
+  ],
+  "task": "We need to record waterings. Add POST /plants/:id/water that sets lastWatered to today and saves it to the plants file, and returns the updated plant, with a 404 for unknown ids. Cover it with a test and check it once against a running server. Please hand this to a subagent."
+ }
+]

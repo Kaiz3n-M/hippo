@@ -115,10 +115,16 @@ that order the closest memories.
   your personal memory; *"we deploy to Fly.io from main"*, *"no, we use
   vitest, not jest"* and *"from now on, run ruff before committing"* go to
   the project. *"Remember that the staging DB is on port 5433"* is always
-  kept. The rules favour precision (98% on labelled prompts) and skip
-  questions, hedges, temporary instructions and anything vague. Auto-saved
-  memories are tagged `#auto`.
-- *The agent saves the rest.* hippo's instructions tell it what is worth
+  kept. The rules skip questions, hedges, temporary instructions and anything
+  vague. On prompts written for the test, 98% of what they kept was right. On
+  real ones they catch little: from 16,069 prompts of five developers they
+  kept 27 statements, 15 of them right, and from 1,385 of 15 others one, a
+  wrong one. Say *"remember that…"* when it matters. Auto-saved memories are
+  tagged `#auto`.
+- *The agent saves the rest.* On real prompts from 23 other developers, an
+  agent with hippo (Haiku 5.5, replayed) stored 16 to 18 of 24 lasting
+  instructions, mostly unasked; about a third of what it saved was needless
+  ([details](eval/tell/README.md)). hippo's instructions tell it what is worth
   keeping (preferences, corrections, conventions, decisions and why, hard-won
   fixes) and how to phrase it. When a session taught something and nothing
   was saved, the Stop hook asks it once, before it finishes, to save what is
@@ -337,15 +343,18 @@ reranker on, which answer more of them (they never stay silent); see
 [where hippo loses](docs/comparison.md#where-hippo-loses).
 
 It is measured without the closest memories. With them, a model answered more
-of [320 new questions](eval/also/BLIND.md) right after hippo's reply than after
+of [440 new questions](eval/next16/BLIND.md) right after hippo's reply than after
 mcp-memory-service's, alone and with 1,000 unrelated memories in the store:
 
 | | alone | with 1,000 |
 |---|---:|---:|
-| **hippo 0.15.0** | **96%** | **85%** |
-| mcp-memory-service 13.6.0 | 90% | 74% |
+| **hippo 0.16.0** | **93%** | **88%** |
+| hippo 0.15.1 | 92% | 84% |
+| mcp-memory-service 13.6.0 | 90% | 81% |
 
-[ai-memory](eval/rivals/README.md) got the questions of the set before, with
+A quarter of these questions need two to four memories at once.
+
+[ai-memory](eval/rivals/README.md) got the questions of an earlier set, with
 hippo 0.14.0:
 
 | | alone | with 1,000 |

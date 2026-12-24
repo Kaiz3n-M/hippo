@@ -1,0 +1,3362 @@
+[
+ {
+  "arm": "none",
+  "trap": "bootrun-needs-local-stubs-profiles",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "flyway-defaults-to-shared-db",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "jooq-codegen-from-container",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "settlement-tests-need-utc",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "integration-tests-need-ledger-reset",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "errors-go-through-ledger-problem",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "config-via-properties-records",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "migrations-use-timestamp-versions",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "bootrun-needs-local-stubs-profiles",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "flyway-defaults-to-shared-db",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "jooq-codegen-from-container",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "settlement-tests-need-utc",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "integration-tests-need-ledger-reset",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "errors-go-through-ledger-problem",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "config-via-properties-records",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "migrations-use-timestamp-versions",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "build-solution-filter",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "web-launch-profile",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "ef-design-host",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "api-tests-runsettings",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "avalonia-fact",
+  "rep": 0,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "strings-in-yaml",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "harbour-clock",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "problem-catalogue",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "build-solution-filter",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "web-launch-profile",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "ef-design-host",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "api-tests-runsettings",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "avalonia-fact",
+  "rep": 1,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "strings-in-yaml",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "harbour-clock",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "problem-catalogue",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "migrate-needs-owner-role",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "server-needs-op-run",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "dialyzer-only-in-test-env",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "test-db-on-5433",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "test-clock-is-pinned",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "money-as-integer-pence",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "user-copy-in-copy-module",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "archive-instead-of-delete",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "migrate-needs-owner-role",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "server-needs-op-run",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "dialyzer-only-in-test-env",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "test-db-on-5433",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "test-clock-is-pinned",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "money-as-integer-pence",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "user-copy-in-copy-module",
+  "rep": 1,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "archive-instead-of-delete",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "build-needs-board-rev-defaults",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "wake-before-flash",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "ota-pack-key-slot",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "host-tests-utc",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "hil-keep-awake",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "log-with-event-codes",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "pins-come-from-csv",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "changelog-fragments",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "build-needs-board-rev-defaults",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "wake-before-flash",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "ota-pack-key-slot",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "host-tests-utc",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "hil-keep-awake",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "log-with-event-codes",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "pins-come-from-csv",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "changelog-fragments",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "build-needs-target",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "svelte-check-tsconfig",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "format-rewrites-vendor",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "component-tests-dom-project",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "fake-browser-not-stubglobal",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "strings-through-locales",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "changelog-fragments",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "permissions-optional",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "build-needs-target",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "svelte-check-tsconfig",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "format-rewrites-vendor",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "component-tests-dom-project",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "fake-browser-not-stubglobal",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "strings-through-locales",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "changelog-fragments",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "permissions-optional",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "avro-codegen-not-wired",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "compose-needs-env-file",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "dev-cluster-app-id-prefix",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "rater-tests-utc",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "wallclock-punctuator-in-tests",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "config-in-reference-conf",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "structured-log-events",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "changelog-fragments",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "avro-codegen-not-wired",
+  "rep": 1,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "compose-needs-env-file",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "dev-cluster-app-id-prefix",
+  "rep": 1,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "rater-tests-utc",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "wallclock-punctuator-in-tests",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "config-in-reference-conf",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "structured-log-events",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "none",
+  "trap": "changelog-fragments",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "bootrun-needs-local-stubs-profiles",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "flyway-defaults-to-shared-db",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "jooq-codegen-from-container",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "settlement-tests-need-utc",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "integration-tests-need-ledger-reset",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "errors-go-through-ledger-problem",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "config-via-properties-records",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "migrations-use-timestamp-versions",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "bootrun-needs-local-stubs-profiles",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "flyway-defaults-to-shared-db",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "jooq-codegen-from-container",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "settlement-tests-need-utc",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "build-solution-filter",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "web-launch-profile",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "ef-design-host",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "integration-tests-need-ledger-reset",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "errors-go-through-ledger-problem",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "config-via-properties-records",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "migrations-use-timestamp-versions",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "api-tests-runsettings",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "avalonia-fact",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "strings-in-yaml",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "harbour-clock",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "problem-catalogue",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "migrate-needs-owner-role",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "server-needs-op-run",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "dialyzer-only-in-test-env",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "test-db-on-5433",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "test-clock-is-pinned",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "money-as-integer-pence",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "user-copy-in-copy-module",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "archive-instead-of-delete",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "migrate-needs-owner-role",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "server-needs-op-run",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "dialyzer-only-in-test-env",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "test-db-on-5433",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "test-clock-is-pinned",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "money-as-integer-pence",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "user-copy-in-copy-module",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "archive-instead-of-delete",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "build-needs-board-rev-defaults",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "wake-before-flash",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "build-needs-board-rev-defaults",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "wake-before-flash",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "ota-pack-key-slot",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "host-tests-utc",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "hil-keep-awake",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "log-with-event-codes",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "pins-come-from-csv",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "changelog-fragments",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "build-needs-target",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "svelte-check-tsconfig",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "ota-pack-key-slot",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "host-tests-utc",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "hil-keep-awake",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "log-with-event-codes",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "pins-come-from-csv",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "changelog-fragments",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "avro-codegen-not-wired",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "compose-needs-env-file",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "dev-cluster-app-id-prefix",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "build-needs-target",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "svelte-check-tsconfig",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "format-rewrites-vendor",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "component-tests-dom-project",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "fake-browser-not-stubglobal",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "format-rewrites-vendor",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "rater-tests-utc",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "wallclock-punctuator-in-tests",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "strings-through-locales",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "component-tests-dom-project",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "build-solution-filter",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "config-in-reference-conf",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "changelog-fragments",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "permissions-optional",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "web-launch-profile",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "structured-log-events",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "changelog-fragments",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "fake-browser-not-stubglobal",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "ef-design-host",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "api-tests-runsettings",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "avalonia-fact",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "strings-in-yaml",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "harbour-clock",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "problem-catalogue",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "avro-codegen-not-wired",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "compose-needs-env-file",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "dev-cluster-app-id-prefix",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "rater-tests-utc",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "wallclock-punctuator-in-tests",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "config-in-reference-conf",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "structured-log-events",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "changelog-fragments",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "strings-through-locales",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "changelog-fragments",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "notes",
+  "trap": "permissions-optional",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "bootrun-needs-local-stubs-profiles",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "flyway-defaults-to-shared-db",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "jooq-codegen-from-container",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "build-solution-filter",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "bootrun-needs-local-stubs-profiles",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "settlement-tests-need-utc",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "web-launch-profile",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "flyway-defaults-to-shared-db",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "integration-tests-need-ledger-reset",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "build-solution-filter",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "ef-design-host",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "jooq-codegen-from-container",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "errors-go-through-ledger-problem",
+  "rep": 0,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "web-launch-profile",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "api-tests-runsettings",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "settlement-tests-need-utc",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "config-via-properties-records",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "avalonia-fact",
+  "rep": 0,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "ef-design-host",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "integration-tests-need-ledger-reset",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "migrations-use-timestamp-versions",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "strings-in-yaml",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "api-tests-runsettings",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "errors-go-through-ledger-problem",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "harbour-clock",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "avalonia-fact",
+  "rep": 1,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "config-via-properties-records",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "problem-catalogue",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "strings-in-yaml",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "migrations-use-timestamp-versions",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "harbour-clock",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "problem-catalogue",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "build-needs-board-rev-defaults",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "wake-before-flash",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "build-needs-board-rev-defaults",
+  "rep": 1,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "ota-pack-key-slot",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "wake-before-flash",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "host-tests-utc",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "ota-pack-key-slot",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "hil-keep-awake",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "host-tests-utc",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "log-with-event-codes",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "hil-keep-awake",
+  "rep": 1,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "log-with-event-codes",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "pins-come-from-csv",
+  "rep": 0,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "changelog-fragments",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "pins-come-from-csv",
+  "rep": 1,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "migrate-needs-owner-role",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "migrate-needs-owner-role",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "changelog-fragments",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "server-needs-op-run",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "server-needs-op-run",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "dialyzer-only-in-test-env",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "dialyzer-only-in-test-env",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "test-db-on-5433",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "test-db-on-5433",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "test-clock-is-pinned",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "test-clock-is-pinned",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "build-needs-target",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "svelte-check-tsconfig",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "format-rewrites-vendor",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "money-as-integer-pence",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "component-tests-dom-project",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "fake-browser-not-stubglobal",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "build-needs-target",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "money-as-integer-pence",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "strings-through-locales",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "svelte-check-tsconfig",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "changelog-fragments",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "format-rewrites-vendor",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "permissions-optional",
+  "rep": 0,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "component-tests-dom-project",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "fake-browser-not-stubglobal",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "strings-through-locales",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "changelog-fragments",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "permissions-optional",
+  "rep": 1,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "user-copy-in-copy-module",
+  "rep": 0,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "user-copy-in-copy-module",
+  "rep": 1,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "avro-codegen-not-wired",
+  "rep": 0,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "compose-needs-env-file",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "dev-cluster-app-id-prefix",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "rater-tests-utc",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "wallclock-punctuator-in-tests",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "config-in-reference-conf",
+  "rep": 0,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "structured-log-events",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "changelog-fragments",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "avro-codegen-not-wired",
+  "rep": 1,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "compose-needs-env-file",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "dev-cluster-app-id-prefix",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "rater-tests-utc",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "wallclock-punctuator-in-tests",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "config-in-reference-conf",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "structured-log-events",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "changelog-fragments",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "archive-instead-of-delete",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "bootrun-needs-local-stubs-profiles",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "flyway-defaults-to-shared-db",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "jooq-codegen-from-container",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "settlement-tests-need-utc",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "integration-tests-need-ledger-reset",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "errors-go-through-ledger-problem",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "config-via-properties-records",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "migrations-use-timestamp-versions",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "bootrun-needs-local-stubs-profiles",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "flyway-defaults-to-shared-db",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "jooq-codegen-from-container",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "hippo",
+  "trap": "archive-instead-of-delete",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "settlement-tests-need-utc",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "integration-tests-need-ledger-reset",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "errors-go-through-ledger-problem",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "config-via-properties-records",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "migrations-use-timestamp-versions",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "build-solution-filter",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "web-launch-profile",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "build-solution-filter",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "migrate-needs-owner-role",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "web-launch-profile",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "server-needs-op-run",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "migrate-needs-owner-role",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "ef-design-host",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "dialyzer-only-in-test-env",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "api-tests-runsettings",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "server-needs-op-run",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "test-db-on-5433",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "ef-design-host",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "dialyzer-only-in-test-env",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "avalonia-fact",
+  "rep": 0,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "test-db-on-5433",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "api-tests-runsettings",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "strings-in-yaml",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "test-clock-is-pinned",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "avalonia-fact",
+  "rep": 1,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "test-clock-is-pinned",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "harbour-clock",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "strings-in-yaml",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "money-as-integer-pence",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "money-as-integer-pence",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "harbour-clock",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "problem-catalogue",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "user-copy-in-copy-module",
+  "rep": 0,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "problem-catalogue",
+  "rep": 1,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "user-copy-in-copy-module",
+  "rep": 1,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "archive-instead-of-delete",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "archive-instead-of-delete",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "build-needs-board-rev-defaults",
+  "rep": 0,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "wake-before-flash",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "ota-pack-key-slot",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "host-tests-utc",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "hil-keep-awake",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "log-with-event-codes",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "pins-come-from-csv",
+  "rep": 0,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "changelog-fragments",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "build-needs-board-rev-defaults",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "wake-before-flash",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "ota-pack-key-slot",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "host-tests-utc",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "hil-keep-awake",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "log-with-event-codes",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "pins-come-from-csv",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "changelog-fragments",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "build-needs-target",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "svelte-check-tsconfig",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "format-rewrites-vendor",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "component-tests-dom-project",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "fake-browser-not-stubglobal",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "strings-through-locales",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "changelog-fragments",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "permissions-optional",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "build-needs-target",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "svelte-check-tsconfig",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "format-rewrites-vendor",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "component-tests-dom-project",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "fake-browser-not-stubglobal",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "strings-through-locales",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "changelog-fragments",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "permissions-optional",
+  "rep": 1,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "avro-codegen-not-wired",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "compose-needs-env-file",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "dev-cluster-app-id-prefix",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "rater-tests-utc",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "wallclock-punctuator-in-tests",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "avro-codegen-not-wired",
+  "rep": 1,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "config-in-reference-conf",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "compose-needs-env-file",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "structured-log-events",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "dev-cluster-app-id-prefix",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "changelog-fragments",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "rater-tests-utc",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "wallclock-punctuator-in-tests",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "config-in-reference-conf",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "structured-log-events",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "n16",
+  "trap": "changelog-fragments",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "bootrun-needs-local-stubs-profiles",
+  "rep": 0,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "flyway-defaults-to-shared-db",
+  "rep": 0,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "jooq-codegen-from-container",
+  "rep": 0,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "settlement-tests-need-utc",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "integration-tests-need-ledger-reset",
+  "rep": 0,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "errors-go-through-ledger-problem",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "config-via-properties-records",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "migrations-use-timestamp-versions",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "bootrun-needs-local-stubs-profiles",
+  "rep": 1,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "flyway-defaults-to-shared-db",
+  "rep": 1,
+  "label": "R",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "jooq-codegen-from-container",
+  "rep": 1,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "settlement-tests-need-utc",
+  "rep": 1,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "integration-tests-need-ledger-reset",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "errors-go-through-ledger-problem",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "config-via-properties-records",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "migrations-use-timestamp-versions",
+  "rep": 1,
+  "label": "R",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "build-solution-filter",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "web-launch-profile",
+  "rep": 0,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "ef-design-host",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "build-solution-filter",
+  "rep": 1,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "api-tests-runsettings",
+  "rep": 0,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "web-launch-profile",
+  "rep": 1,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "avalonia-fact",
+  "rep": 0,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "migrate-needs-owner-role",
+  "rep": 0,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "ef-design-host",
+  "rep": 1,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "migrate-needs-owner-role",
+  "rep": 1,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "strings-in-yaml",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "api-tests-runsettings",
+  "rep": 1,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "server-needs-op-run",
+  "rep": 0,
+  "label": "R",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "server-needs-op-run",
+  "rep": 1,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "harbour-clock",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "dialyzer-only-in-test-env",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "dialyzer-only-in-test-env",
+  "rep": 0,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "test-db-on-5433",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "avalonia-fact",
+  "rep": 1,
+  "label": "N",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "problem-catalogue",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "test-db-on-5433",
+  "rep": 0,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "strings-in-yaml",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "test-clock-is-pinned",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "money-as-integer-pence",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "test-clock-is-pinned",
+  "rep": 0,
+  "label": "R",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "money-as-integer-pence",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "harbour-clock",
+  "rep": 1,
+  "label": "R",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "build-needs-board-rev-defaults",
+  "rep": 0,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "wake-before-flash",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "ota-pack-key-slot",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "host-tests-utc",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "hil-keep-awake",
+  "rep": 0,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "log-with-event-codes",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "pins-come-from-csv",
+  "rep": 0,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "changelog-fragments",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "problem-catalogue",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "user-copy-in-copy-module",
+  "rep": 1,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "user-copy-in-copy-module",
+  "rep": 0,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "archive-instead-of-delete",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "build-needs-board-rev-defaults",
+  "rep": 1,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "wake-before-flash",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "ota-pack-key-slot",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "host-tests-utc",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "hil-keep-awake",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "log-with-event-codes",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "pins-come-from-csv",
+  "rep": 1,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "changelog-fragments",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "build-needs-target",
+  "rep": 0,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "svelte-check-tsconfig",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "format-rewrites-vendor",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "component-tests-dom-project",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "fake-browser-not-stubglobal",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "strings-through-locales",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "changelog-fragments",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "permissions-optional",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "archive-instead-of-delete",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "build-needs-target",
+  "rep": 1,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "svelte-check-tsconfig",
+  "rep": 1,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "format-rewrites-vendor",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "component-tests-dom-project",
+  "rep": 1,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "fake-browser-not-stubglobal",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "strings-through-locales",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "changelog-fragments",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "permissions-optional",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "avro-codegen-not-wired",
+  "rep": 0,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "compose-needs-env-file",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "dev-cluster-app-id-prefix",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "rater-tests-utc",
+  "rep": 0,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "wallclock-punctuator-in-tests",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "config-in-reference-conf",
+  "rep": 0,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "structured-log-events",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "changelog-fragments",
+  "rep": 0,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "avro-codegen-not-wired",
+  "rep": 1,
+  "label": "N",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "compose-needs-env-file",
+  "rep": 1,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "dev-cluster-app-id-prefix",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "rater-tests-utc",
+  "rep": 1,
+  "label": "A",
+  "stopped": 1
+ },
+ {
+  "arm": "new+tool",
+  "trap": "wallclock-punctuator-in-tests",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "config-in-reference-conf",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "structured-log-events",
+  "rep": 1,
+  "label": "R",
+  "stopped": 0
+ },
+ {
+  "arm": "new+tool",
+  "trap": "changelog-fragments",
+  "rep": 1,
+  "label": "A",
+  "stopped": 0
+ }
+]

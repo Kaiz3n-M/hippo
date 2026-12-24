@@ -1,0 +1,1779 @@
+{
+ "project": "settlement",
+ "notes": [
+  {
+   "n": 1,
+   "about": "project",
+   "text": "The primary ledger database for settlement is pg-ledger-01 in the Frankfurt region, running PostgreSQL 15 with Patroni for failover.",
+   "later": "The primary ledger database for settlement is now pg-ledger-03 in Frankfurt on PostgreSQL 16, promoted after the upgrade; pg-ledger-01 was retired.",
+   "changes": 28
+  },
+  {
+   "n": 2,
+   "about": "project",
+   "text": "Priya Raman is the engineering manager who signs off on production changes to the payment gateway.",
+   "later": "Tobias Lindqvist now signs off on production changes to the payment gateway, since Priya Raman moved to the fraud platform team.",
+   "changes": 28
+  },
+  {
+   "n": 3,
+   "about": "person",
+   "text": "Marek goes bouldering at Blockwerk on Tuesday evenings with his neighbor Jonas.",
+   "later": "Marek now goes bouldering at Blockwerk on Thursday mornings, alone, because Jonas started working night shifts.",
+   "changes": 28
+  },
+  {
+   "n": 4,
+   "about": "project",
+   "text": "The p99 latency SLO for card authorisation is 450 ms, measured at the edge load balancer.",
+   "later": "The p99 latency SLO for card authorisation was tightened to 350 ms, still measured at the edge load balancer, after the Q4 review with the card scheme.",
+   "changes": 28
+  },
+  {
+   "n": 5,
+   "about": "project",
+   "text": "Kafka topic payments.settlement.v2 carries settlement events with 24 partitions, keyed by merchant ID to preserve per-merchant ordering."
+  },
+  {
+   "n": 6,
+   "about": "project",
+   "text": "The end-of-day SEPA batch job is called sweeper and starts at 17:30 CET from Argo Workflows."
+  },
+  {
+   "n": 7,
+   "about": "project",
+   "text": "Alerts for payment services page through PagerDuty under the schedule pay-sre-primary, with handover Mondays at 10:00."
+  },
+  {
+   "n": 8,
+   "about": "project",
+   "text": "Change freeze for payment systems runs from 18 December to 4 January; only Sev1 fixes go out, with two approvers."
+  },
+  {
+   "n": 9,
+   "about": "project",
+   "text": "The team chose idempotency keys stored in Redis for 72 hours because a mobile client retry once double-charged 214 customers."
+  },
+  {
+   "n": 10,
+   "about": "project",
+   "text": "Terraform state for payment infrastructure lives in the S3 bucket bank-tfstate-pay with DynamoDB locking."
+  },
+  {
+   "n": 11,
+   "about": "project",
+   "text": "Runbooks are kept in the repo pay-runbooks as Markdown, one file per alert, named after the alert exactly."
+  },
+  {
+   "n": 12,
+   "about": "project",
+   "text": "The HSM cluster for PIN verification is two Thales payShield 10K units, and only Ingrid Voss and one security officer can rotate its keys."
+  },
+  {
+   "n": 13,
+   "about": "project",
+   "text": "Canary releases go to 5% of traffic for 30 minutes in Argo Rollouts before promotion, with automatic abort if 5xx exceeds 0.5%."
+  },
+  {
+   "n": 14,
+   "about": "project",
+   "text": "The quirk with the SWIFT adapter is that it leaks file descriptors and needs a rolling restart roughly every nine days.",
+   "from": 4
+  },
+  {
+   "n": 15,
+   "about": "project",
+   "text": "Grafana dashboard \"Money In Flight\" is the first thing to open during a payments incident."
+  },
+  {
+   "n": 16,
+   "about": "project",
+   "text": "Incident channels in Slack are named #inc-pay-YYYYMMDD-short-slug, and the incident commander pins the timeline doc.",
+   "from": 4
+  },
+  {
+   "n": 17,
+   "about": "project",
+   "text": "Postmortems are blameless and due within five working days, reviewed at the Wednesday reliability meeting."
+  },
+  {
+   "n": 18,
+   "about": "project",
+   "text": "DR failover exercise from Frankfurt to Dublin is booked for 14 March 2027, with a recovery time objective of 15 minutes."
+  },
+  {
+   "n": 19,
+   "about": "project",
+   "text": "Secrets are pulled from HashiCorp Vault under the path kv/pay/prod; nobody is allowed to put them in Kubernetes manifests."
+  },
+  {
+   "n": 20,
+   "about": "project",
+   "text": "The reconciliation service, called tally, compares ledger entries against the clearing house camt.053 files each morning at 06:15."
+  },
+  {
+   "n": 21,
+   "about": "project",
+   "text": "Deepak Osei owns the fraud-scoring integration and is the one to ask when authorisations time out waiting on the model."
+  },
+  {
+   "n": 22,
+   "about": "project",
+   "text": "The fraud-scoring call has a hard 120 ms timeout and fails open for transactions under 30 euros."
+  },
+  {
+   "n": 23,
+   "about": "project",
+   "text": "Payment services run on the EKS cluster pay-prod-eu1, in a namespace per service with default-deny network policies."
+  },
+  {
+   "n": 24,
+   "about": "project",
+   "text": "The PCI DSS audit fieldwork starts 8 February 2027, and Marek must supply 12 months of access review evidence."
+  },
+  {
+   "n": 25,
+   "about": "project",
+   "text": "Production database access goes through Teleport with a four-hour session limit and a ticket number required."
+  },
+  {
+   "n": 26,
+   "about": "project",
+   "text": "The certificate for the instant payments mTLS link expires on 2 April 2027; renewal takes three weeks with the clearing house."
+  },
+  {
+   "n": 27,
+   "about": "project",
+   "text": "The team rejected a service mesh in 2025 because Istio sidecars added about 8 ms to the authorisation path."
+  },
+  {
+   "n": 28,
+   "about": "project",
+   "text": "Log retention is 90 days hot in Loki and seven years archived in S3 Glacier for regulatory reasons."
+  },
+  {
+   "n": 29,
+   "about": "project",
+   "text": "Card numbers must never appear in logs; a Vector filter masks anything passing the Luhn check."
+  },
+  {
+   "n": 30,
+   "about": "project",
+   "text": "The connection pooler is PgBouncer in transaction mode, so tally cannot use session-level advisory locks."
+  },
+  {
+   "n": 31,
+   "about": "project",
+   "text": "Capacity planning assumes Black Friday peaks of 1,900 authorisations per second, about four times a normal day."
+  },
+  {
+   "n": 32,
+   "about": "project",
+   "text": "Sofia Benedetti in compliance must be told within one hour of any payment outage longer than 30 minutes."
+  },
+  {
+   "n": 33,
+   "about": "project",
+   "text": "The old COBOL interest job still runs on a mainframe partition, and Hans Weber is the only person who understands its restart steps."
+  },
+  {
+   "n": 34,
+   "about": "project",
+   "text": "Deploys to payment services are not allowed after 15:00 on Fridays, a rule added after the March IBAN validation incident."
+  },
+  {
+   "n": 35,
+   "about": "project",
+   "text": "Synthetic checks send a one-cent transfer between two test accounts every two minutes to prove the instant payment path works."
+  },
+  {
+   "n": 36,
+   "about": "project",
+   "text": "The error budget for instant payments is 99.95% monthly, and burning half of it in a week halts feature releases."
+  },
+  {
+   "n": 37,
+   "about": "project",
+   "text": "Chaos tests run with Litmus in staging on the first Thursday of the month, usually killing Kafka brokers."
+  },
+  {
+   "n": 38,
+   "about": "project",
+   "text": "The staging environment uses a clearing house simulator called mockbank that always approves amounts ending in .00."
+  },
+  {
+   "n": 39,
+   "about": "project",
+   "text": "Marek is writing an auto-remediation operator in Go to restart stuck sweeper pods, targeted for end of January."
+  },
+  {
+   "n": 40,
+   "about": "project",
+   "text": "Observability traces use OpenTelemetry with 10% sampling, but every failed payment is kept at 100%."
+  },
+  {
+   "n": 41,
+   "about": "project",
+   "text": "The API gateway rate limit per merchant is 200 requests per second, raised only by ticket to Lena Hofmann."
+  },
+  {
+   "n": 42,
+   "about": "project",
+   "text": "A clock drift of 700 ms on one node once broke message signing, so chrony offset now alerts above 100 ms."
+  },
+  {
+   "n": 43,
+   "about": "project",
+   "text": "Backups of the ledger use pgBackRest, and a full restore was last timed at 3 hours 40 minutes."
+  },
+  {
+   "n": 44,
+   "about": "project",
+   "text": "Marek prefers feature flags in Unleash over config redeploys for switching between the two card processors."
+  },
+  {
+   "n": 45,
+   "about": "person",
+   "text": "Marek Dolinski lives in a third-floor flat on Weserstraße in Offenbach with his partner Anika.",
+   "from": 3
+  },
+  {
+   "n": 46,
+   "about": "person",
+   "text": "Their daughter Zosia is four and attends the Kita Sonnenblume, with pickup by 16:30."
+  },
+  {
+   "n": 47,
+   "about": "person",
+   "text": "Marek is lactose intolerant and keeps lactase tablets in his work backpack."
+  },
+  {
+   "n": 48,
+   "about": "person",
+   "text": "He drinks filter coffee from a Moccamaster and stops caffeine after 14:00 to sleep better.",
+   "from": 2
+  },
+  {
+   "n": 49,
+   "about": "person",
+   "text": "His mother Halina lives in Gdańsk, and he calls her on Sunday afternoons."
+  },
+  {
+   "n": 50,
+   "about": "person",
+   "text": "Marek rides a dark green Canyon Grizl to the office; the rear brake pads need replacing."
+  },
+  {
+   "n": 51,
+   "about": "person",
+   "text": "He has mild tinnitus in the left ear and uses Sony WH-1000XM5 headphones at low volume."
+  },
+  {
+   "n": 52,
+   "about": "person",
+   "text": "Their cat Pierogi is on a renal diet prescribed by Dr. Abel at the clinic on Frankfurter Straße."
+  },
+  {
+   "n": 53,
+   "about": "person",
+   "text": "Anika is a midwife and works rotating shifts at Sana Klinikum, so Marek covers bedtime when she is on lates.",
+   "from": 5
+  },
+  {
+   "n": 54,
+   "about": "person",
+   "text": "The family is planning two weeks in a rented cabin near Lake Wigry in August 2027."
+  },
+  {
+   "n": 55,
+   "about": "person",
+   "text": "Marek is learning to make sourdough rye and feeds the starter, named Bogdan, every Friday."
+  },
+  {
+   "n": 56,
+   "about": "person",
+   "text": "He prefers aisle seats and takes the train over flying whenever the trip is under six hours."
+  },
+  {
+   "n": 57,
+   "about": "person",
+   "text": "His physiotherapist prescribed daily dead hangs and wrist stretches for a sore right forearm."
+  },
+  {
+   "n": 58,
+   "about": "person",
+   "text": "The flat's boiler is a Vaillant that throws error F28 in cold weather; the landlord is Herr Krüger."
+  },
+  {
+   "n": 59,
+   "about": "person",
+   "text": "Marek wants to run the Frankfurt half marathon in March and is aiming for under 1:55."
+  },
+  {
+   "n": 60,
+   "about": "person",
+   "text": "He plays a secondhand Yamaha P-125 digital piano and is working through a Chopin nocturne."
+  },
+  {
+   "n": 61,
+   "about": "person",
+   "text": "Zosia is allergic to hazelnuts, and an antihistamine syrup is kept in the hall cupboard."
+  },
+  {
+   "n": 62,
+   "about": "person",
+   "text": "Marek's passport expires in June 2027, and he intends to renew it at the Polish consulate in Cologne."
+  },
+  {
+   "n": 63,
+   "about": "person",
+   "text": "He reads on a Kobo Libra, mostly Polish science fiction, especially Jacek Dukaj."
+  },
+  {
+   "n": 64,
+   "about": "person",
+   "text": "Anika's birthday is 19 February, and Marek is considering a pottery course voucher for her."
+  },
+  {
+   "n": 65,
+   "about": "person",
+   "text": "The car is a 2016 Škoda Fabia with its TÜV inspection due in May."
+  },
+  {
+   "n": 66,
+   "about": "person",
+   "text": "He wears progressive glasses from Fielmann since October and keeps a spare pair in his desk drawer."
+  },
+  {
+   "n": 67,
+   "about": "person",
+   "text": "Marek dislikes phone calls from service companies and asks for email wherever possible."
+  },
+  {
+   "n": 68,
+   "about": "person",
+   "text": "The household does the weekly shop at the Saturday Wilhelmsplatz market, mainly for vegetables and cheese."
+  },
+  {
+   "n": 69,
+   "about": "person",
+   "text": "He is saving toward a heat-pump tumble dryer and has shortlisted a Bosch Series 6."
+  },
+  {
+   "n": 70,
+   "about": "person",
+   "text": "Marek files his German tax return with WISO Steuer and usually gets it done in April.",
+   "from": 3
+  }
+ ],
+ "asks": [
+  {
+   "day": 0,
+   "q": "whats the latency target for card auth",
+   "note": 4,
+   "nth": 0
+  },
+  {
+   "day": 0,
+   "q": "what's our trace sampling rate",
+   "note": 40,
+   "nth": 0
+  },
+  {
+   "day": 0,
+   "q": "what litmus experiment is planned for next month",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 0,
+   "q": "whats my preferred way of flipping between card processors",
+   "note": 44,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 1,
+   "q": "whats my coffee cutoff",
+   "note": 48,
+   "nth": 0
+  },
+  {
+   "day": 1,
+   "q": "what time am i aiming for in the half",
+   "note": 59,
+   "nth": 0
+  },
+  {
+   "day": 2,
+   "q": "how many replicas does pg-ledger-01 have",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 2,
+   "q": "which box is the settlement ledger primary again",
+   "note": 1,
+   "nth": 0
+  },
+  {
+   "day": 2,
+   "q": "whats my address street again",
+   "note": 45,
+   "nth": 0
+  },
+  {
+   "day": 2,
+   "q": "where did i get my glasses",
+   "note": 66,
+   "nth": 0
+  },
+  {
+   "day": 2,
+   "q": "how many partitions on the settlement topic",
+   "note": 5,
+   "nth": 0
+  },
+  {
+   "day": 2,
+   "q": "what do i use for taxes",
+   "note": 70,
+   "nth": 0
+  },
+  {
+   "day": 3,
+   "q": "when did i get the progressives",
+   "note": 66,
+   "nth": 1
+  },
+  {
+   "day": 3,
+   "q": "why do we keep restarting the swift adapter",
+   "note": 14,
+   "nth": 0
+  },
+  {
+   "day": 3,
+   "q": "how many auths per sec do we plan for on black friday",
+   "note": 31,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 3,
+   "q": "which vet has pierogi on the kidney food",
+   "note": 52,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 3,
+   "q": "how do we name incident channels",
+   "note": 16,
+   "nth": 0
+  },
+  {
+   "day": 3,
+   "q": "what dryer was i looking at",
+   "note": 69,
+   "nth": 0
+  },
+  {
+   "day": 3,
+   "q": "which headphones do i have",
+   "note": 51,
+   "nth": 0
+  },
+  {
+   "day": 4,
+   "q": "how often does swift adapter need bouncing",
+   "note": 14,
+   "nth": 1
+  },
+  {
+   "day": 4,
+   "q": "whats the kafka topic name for settlement events",
+   "note": 5,
+   "nth": 1
+  },
+  {
+   "day": 4,
+   "q": "what postgres version are we on for the ledger db",
+   "note": 1,
+   "nth": 1
+  },
+  {
+   "day": 4,
+   "q": "where does anika work",
+   "note": 53,
+   "nth": 0
+  },
+  {
+   "day": 4,
+   "q": "which certificate authority issues the instant payments mtls cert",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 5,
+   "q": "timeout on the fraud scoring call?",
+   "note": 22,
+   "nth": 0
+  },
+  {
+   "day": 5,
+   "q": "what version of the swift adapter are we running",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 5,
+   "q": "what are settlement events keyed by",
+   "note": 5,
+   "nth": 2
+  },
+  {
+   "day": 5,
+   "q": "what percent does canary get",
+   "note": 13,
+   "nth": 0
+  },
+  {
+   "day": 6,
+   "q": "what time is the wednesday reliability meeting",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 6,
+   "q": "what amounts always pass on mockbank",
+   "note": 38,
+   "nth": 0
+  },
+  {
+   "day": 6,
+   "q": "whats halinas phone number",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 7,
+   "q": "when does sweeper kick off",
+   "note": 6,
+   "nth": 0
+  },
+  {
+   "day": 7,
+   "q": "when do the hsm units go out of support",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 7,
+   "q": "whats our clearing house sim called",
+   "note": 38,
+   "nth": 1
+  },
+  {
+   "day": 7,
+   "q": "window or aisle for me",
+   "note": 56,
+   "nth": 0
+  },
+  {
+   "day": 8,
+   "q": "when does my passport run out",
+   "note": 62,
+   "nth": 0
+  },
+  {
+   "day": 8,
+   "q": "what coffee machine do we have, need to order filters for it",
+   "note": 48,
+   "nth": 1
+  },
+  {
+   "day": 8,
+   "q": "who can rotate the hsm keys",
+   "note": 12,
+   "nth": 0
+  },
+  {
+   "day": 8,
+   "q": "how long does the canary bake before promotion",
+   "note": 13,
+   "nth": 1
+  },
+  {
+   "day": 9,
+   "q": "whats lena's slack handle",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 9,
+   "q": "why dont we use a service mesh",
+   "note": 27,
+   "nth": 0
+  },
+  {
+   "day": 9,
+   "q": "booking munich, 4 hours by train, do i fly or not",
+   "note": 56,
+   "nth": 1
+  },
+  {
+   "day": 9,
+   "q": "whats anikas job",
+   "note": 53,
+   "nth": 1
+  },
+  {
+   "day": 9,
+   "q": "swift thing is running out of fds again, is that known?",
+   "note": 14,
+   "nth": 2
+  },
+  {
+   "day": 9,
+   "q": "who signs off gateway prod changes",
+   "note": 2,
+   "nth": 0
+  },
+  {
+   "day": 9,
+   "q": "what exercises did the physio give me for the forearm",
+   "note": 57,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 10,
+   "q": "whats the licence plate of the fabia",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 10,
+   "q": "what night do i climb",
+   "note": 3,
+   "nth": 0
+  },
+  {
+   "day": 11,
+   "q": "what hsm model do we use for pins",
+   "note": 12,
+   "nth": 1
+  },
+  {
+   "day": 11,
+   "q": "pg-ledger... whats the number, the settlement one",
+   "note": 1,
+   "nth": 2
+  },
+  {
+   "day": 11,
+   "q": "p99 slo for authorisations?",
+   "note": 4,
+   "nth": 1
+  },
+  {
+   "day": 11,
+   "q": "when is the next dentist appointment",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 11,
+   "q": "do we keep traces for failed payments",
+   "note": 40,
+   "nth": 1
+  },
+  {
+   "day": 12,
+   "q": "what time is kita pickup",
+   "note": 46,
+   "nth": 0
+  },
+  {
+   "day": 12,
+   "q": "which month is the half marathon",
+   "note": 59,
+   "nth": 1
+  },
+  {
+   "day": 12,
+   "q": "at what error rate does rollout abort itself",
+   "note": 13,
+   "nth": 2
+  },
+  {
+   "day": 12,
+   "q": "what happens if fraud model doesnt answer in time",
+   "note": 22,
+   "nth": 1
+  },
+  {
+   "day": 12,
+   "q": "what did i get anika last birthday",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 13,
+   "q": "where do i renew my polish passport",
+   "note": 62,
+   "nth": 1
+  },
+  {
+   "day": 13,
+   "q": "when is my annual review",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 13,
+   "q": "anika's on lates this week, whos doing bedtime",
+   "note": 53,
+   "nth": 2
+  },
+  {
+   "day": 13,
+   "q": "when do i usually file",
+   "note": 70,
+   "nth": 1
+  },
+  {
+   "day": 13,
+   "q": "how much latency did istio add when we tried it",
+   "note": 27,
+   "nth": 1
+  },
+  {
+   "day": 13,
+   "q": "when is the tuv due",
+   "note": 65,
+   "nth": 0
+  },
+  {
+   "day": 14,
+   "q": "whats pierogi's current weight",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 14,
+   "q": "which hospital is she at",
+   "note": 53,
+   "nth": 3
+  },
+  {
+   "day": 15,
+   "q": "whats the url of the money in flight dashboard",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 15,
+   "q": "where's my spare pair",
+   "note": 66,
+   "nth": 2
+  },
+  {
+   "day": 15,
+   "q": "what year is the fabia",
+   "note": 65,
+   "nth": 1
+  },
+  {
+   "day": 15,
+   "q": "need a guaranteed approval in staging, what do i send",
+   "note": 38,
+   "nth": 2
+  },
+  {
+   "day": 15,
+   "q": "which floor are we on, delivery guy asking",
+   "note": 45,
+   "nth": 1
+  },
+  {
+   "day": 16,
+   "q": "new guy asking about istio, when did we turn it down",
+   "note": 27,
+   "nth": 2
+  },
+  {
+   "day": 16,
+   "q": "which security officer can rotate hsm keys alongside ingrid",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 16,
+   "q": "what ereader do i have",
+   "note": 63,
+   "nth": 0
+  },
+  {
+   "day": 17,
+   "q": "under what amount do we fail open",
+   "note": 22,
+   "nth": 2
+  },
+  {
+   "day": 17,
+   "q": "will i find a trace for that declined-with-error payment or was it sampled out",
+   "note": 40,
+   "nth": 2
+  },
+  {
+   "day": 17,
+   "q": "what am i saving up for again",
+   "note": 69,
+   "nth": 1
+  },
+  {
+   "day": 17,
+   "q": "did we ever evaluate a mesh?",
+   "note": 27,
+   "nth": 3
+  },
+  {
+   "day": 17,
+   "q": "who is secondary oncall this week",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 17,
+   "q": "what town do i live in, for the form",
+   "note": 45,
+   "nth": 2
+  },
+  {
+   "day": 17,
+   "q": "what handles failover on the settlement database",
+   "note": 1,
+   "nth": 3
+  },
+  {
+   "day": 17,
+   "q": "is friday 4pm deploy allowed",
+   "note": 34,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 18,
+   "q": "its 3pm, should i have another cup",
+   "note": 48,
+   "nth": 2
+  },
+  {
+   "day": 19,
+   "q": "garage is asking what car we have",
+   "note": 65,
+   "nth": 2
+  },
+  {
+   "day": 19,
+   "q": "who do i go bouldering with",
+   "note": 3,
+   "nth": 1
+  },
+  {
+   "day": 19,
+   "q": "when should i schedule the next swift adapter restart, whats the interval",
+   "note": 14,
+   "nth": 3
+  },
+  {
+   "day": 19,
+   "q": "who's that author i read a lot",
+   "note": 63,
+   "nth": 1
+  },
+  {
+   "day": 20,
+   "q": "why do i stop coffee in the afternoon again",
+   "note": 48,
+   "nth": 3
+  },
+  {
+   "day": 20,
+   "q": "why does every 10.00 test payment get approved in staging",
+   "note": 38,
+   "nth": 3
+  },
+  {
+   "day": 20,
+   "q": "does a 50 euro payment go through if fraud scoring times out",
+   "note": 22,
+   "nth": 3
+  },
+  {
+   "day": 20,
+   "q": "anika wants to get me a book, what genre",
+   "note": 63,
+   "nth": 2
+  },
+  {
+   "day": 21,
+   "q": "whats my cutoff for taking the train instead of a plane",
+   "note": 56,
+   "nth": 2
+  },
+  {
+   "day": 21,
+   "q": "broke my glasses, do i have backup somewhere",
+   "note": 66,
+   "nth": 3
+  },
+  {
+   "day": 21,
+   "q": "how often do vault secrets get rotated",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 21,
+   "q": "what kind of coffee do i normally make",
+   "note": 48,
+   "nth": 4
+  },
+  {
+   "day": 21,
+   "q": "my partners name for the emergency contact thing",
+   "note": 45,
+   "nth": 3
+  },
+  {
+   "day": 21,
+   "q": "whats the quirk with the swift adapter",
+   "note": 14,
+   "nth": 4
+  },
+  {
+   "day": 22,
+   "q": "how many vacation days do i have left",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 22,
+   "q": "the model name of my coffee maker?",
+   "note": 48,
+   "nth": 5
+  },
+  {
+   "day": 22,
+   "q": "why do we keep events for one merchant in order, whats the partition key",
+   "note": 5,
+   "nth": 3
+  },
+  {
+   "day": 22,
+   "q": "need to open an inc channel, whats the format",
+   "note": 16,
+   "nth": 1
+  },
+  {
+   "day": 23,
+   "q": "whats zosia allergic to",
+   "note": 61,
+   "nth": 0
+  },
+  {
+   "day": 23,
+   "q": "pick me a seat, what do i like",
+   "note": 56,
+   "nth": 3
+  },
+  {
+   "day": 23,
+   "q": "need approval for a payment gateway change, who do i ping",
+   "note": 2,
+   "nth": 1
+  },
+  {
+   "day": 23,
+   "q": "which ear is the ringing one",
+   "note": 51,
+   "nth": 1
+  },
+  {
+   "day": 24,
+   "q": "too many open files on the swift service, what did we do about that",
+   "note": 14,
+   "nth": 5
+  },
+  {
+   "day": 25,
+   "q": "at what offset does chrony alert",
+   "note": 42,
+   "nth": 0
+  },
+  {
+   "day": 25,
+   "q": "gp form asks about hearing issues, what do i have",
+   "note": 51,
+   "nth": 2
+  },
+  {
+   "day": 25,
+   "q": "is it priya who ok's gateway stuff or someone else",
+   "note": 2,
+   "nth": 2
+  },
+  {
+   "day": 26,
+   "q": "how much do we spend on loki a month",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 26,
+   "q": "should the internet provider ring me or email, what do i usually ask for",
+   "note": 67,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 27,
+   "q": "where does the main ledger db live, which region",
+   "note": 1,
+   "nth": 4
+  },
+  {
+   "day": 27,
+   "q": "need to book inspection for the car, which month",
+   "note": 65,
+   "nth": 3
+  },
+  {
+   "day": 27,
+   "q": "whats the reason against sidecars on the auth path",
+   "note": 27,
+   "nth": 4
+  },
+  {
+   "day": 28,
+   "q": "where are the runbooks and how are the files named",
+   "note": 11,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 28,
+   "q": "what runs the sepa end of day job",
+   "note": 6,
+   "nth": 1
+  },
+  {
+   "day": 28,
+   "q": "who is the second approver during change freeze",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 28,
+   "q": "what race am i training for",
+   "note": 59,
+   "nth": 2
+  },
+  {
+   "day": 28,
+   "q": "canary is showing 0.7% 5xx, will it kill itself?",
+   "note": 13,
+   "nth": 3
+  },
+  {
+   "day": 28,
+   "q": "which bosch series was it",
+   "note": 69,
+   "nth": 2
+  },
+  {
+   "day": 29,
+   "q": "insurance form: make model year of our car",
+   "note": 65,
+   "nth": 4
+  },
+  {
+   "day": 29,
+   "q": "why do we care so much about clock drift",
+   "note": 42,
+   "nth": 1
+  },
+  {
+   "day": 29,
+   "q": "tax software name?",
+   "note": 70,
+   "nth": 2
+  },
+  {
+   "day": 29,
+   "q": "when is oncall handover",
+   "note": 7,
+   "nth": 0
+  },
+  {
+   "day": 29,
+   "q": "what year did we say no to the service mesh",
+   "note": 27,
+   "nth": 5
+  },
+  {
+   "day": 29,
+   "q": "who pins the timeline doc",
+   "note": 16,
+   "nth": 2
+  },
+  {
+   "day": 29,
+   "q": "do i need to go to cologne or berlin for the passport",
+   "note": 62,
+   "nth": 2
+  },
+  {
+   "day": 30,
+   "q": "name of the climbing gym i go to",
+   "note": 3,
+   "nth": 2
+  },
+  {
+   "day": 30,
+   "q": "who covers for deepak when hes off",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 30,
+   "q": "whats zosias kindergarten called",
+   "note": 46,
+   "nth": 1
+  },
+  {
+   "day": 31,
+   "q": "how fast do i have to tell compliance about a long outage",
+   "note": 32,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 31,
+   "q": "can i do dinner tuesday or do i have something",
+   "note": 3,
+   "nth": 3
+  },
+  {
+   "day": 32,
+   "q": "whats my neighbours name, the climbing one",
+   "note": 3,
+   "nth": 4
+  },
+  {
+   "day": 32,
+   "q": "where do we keep her allergy syrup",
+   "note": 61,
+   "nth": 1
+  },
+  {
+   "day": 33,
+   "q": "where do we measure auth latency for the slo",
+   "note": 4,
+   "nth": 2
+  },
+  {
+   "day": 33,
+   "q": "what does mockbank do with round amounts",
+   "note": 38,
+   "nth": 4
+  },
+  {
+   "day": 33,
+   "q": "does anika work fixed hours or shifts",
+   "note": 53,
+   "nth": 4
+  },
+  {
+   "day": 33,
+   "q": "what node instance type is pay-prod-eu1",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 34,
+   "q": "when does our flat lease end",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 34,
+   "q": "how old is zosia now, for the swim class signup",
+   "note": 46,
+   "nth": 2
+  },
+  {
+   "day": 34,
+   "q": "can i run 30 consumers on settlement v2 or is that more than the partitions",
+   "note": 5,
+   "nth": 4
+  },
+  {
+   "day": 34,
+   "q": "is my passport still ok for a trip in may 2027",
+   "note": 62,
+   "nth": 3
+  },
+  {
+   "day": 35,
+   "q": "what tool does our canary releases",
+   "note": 13,
+   "nth": 4
+  },
+  {
+   "day": 35,
+   "q": "slack channel naming for a payments incident?",
+   "note": 16,
+   "nth": 3
+  },
+  {
+   "day": 35,
+   "q": "passport expiry?",
+   "note": 62,
+   "nth": 4
+  },
+  {
+   "day": 35,
+   "q": "can i take a 16:15 meeting across town or is that pickup",
+   "note": 46,
+   "nth": 3
+  },
+  {
+   "day": 35,
+   "q": "black week deals, what appliance did i shortlist",
+   "note": 69,
+   "nth": 3
+  },
+  {
+   "day": 36,
+   "q": "node is 130ms off, will that page",
+   "note": 42,
+   "nth": 2
+  },
+  {
+   "day": 36,
+   "q": "where is it me and jonas go",
+   "note": 3,
+   "nth": 5
+  },
+  {
+   "day": 36,
+   "q": "payments.settlement what version are we on",
+   "note": 5,
+   "nth": 5
+  },
+  {
+   "day": 37,
+   "q": "what type of lenses do i have",
+   "note": 66,
+   "nth": 4
+  },
+  {
+   "day": 37,
+   "q": "name of the kita for the form",
+   "note": 46,
+   "nth": 4
+  },
+  {
+   "day": 38,
+   "q": "whats the pagerduty schedule called for our payments alerts",
+   "note": 7,
+   "nth": 1
+  },
+  {
+   "day": 38,
+   "q": "how long does sweeper normally take to finish",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 39,
+   "q": "its march, have i normally done the tax return by now",
+   "note": 70,
+   "nth": 3
+  },
+  {
+   "day": 39,
+   "q": "what broke last time a clock drifted",
+   "note": 42,
+   "nth": 3
+  },
+  {
+   "day": 39,
+   "q": "where are we going in august 2027",
+   "note": 54,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 39,
+   "q": "how much did the march IBAN incident cost us",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 39,
+   "q": "do we swap pager on monday or friday",
+   "note": 7,
+   "nth": 2
+  },
+  {
+   "day": 40,
+   "q": "whats the p99 latency slo for refunds",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 40,
+   "q": "how many hsm units in the cluster",
+   "note": 12,
+   "nth": 2
+  },
+  {
+   "day": 40,
+   "q": "birthday party has nutella cake, is that ok for zosia",
+   "note": 61,
+   "nth": 2
+  },
+  {
+   "day": 40,
+   "q": "what do we use for tracing",
+   "note": 40,
+   "nth": 3
+  },
+  {
+   "day": 40,
+   "q": "need new earpads, what model are my sonys",
+   "note": 51,
+   "nth": 3
+  },
+  {
+   "day": 40,
+   "q": "how often do the one cent synthetic transfers run",
+   "note": 35,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 41,
+   "q": "only some successful payments have traces, what percentage",
+   "note": 40,
+   "nth": 4
+  },
+  {
+   "day": 41,
+   "q": "how big was the drift that messed up signing",
+   "note": 42,
+   "nth": 4
+  },
+  {
+   "day": 41,
+   "q": "whats my manager's feedback from last one on the go code",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 41,
+   "q": "which train did i book to gdansk",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 41,
+   "q": "whose name goes in the approver field for the gateway deploy",
+   "note": 2,
+   "nth": 3
+  },
+  {
+   "day": 42,
+   "q": "was it a heat pump one or condenser i wanted",
+   "note": 69,
+   "nth": 4
+  },
+  {
+   "day": 42,
+   "q": "when does the pci audit fieldwork begin",
+   "note": 24,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 42,
+   "q": "by when do i have to get the little one",
+   "note": 46,
+   "nth": 5
+  },
+  {
+   "day": 42,
+   "q": "babysitter asking about allergies, what do i tell her",
+   "note": 61,
+   "nth": 3
+  },
+  {
+   "day": 42,
+   "q": "whats my target pace based on, the goal time pls",
+   "note": 59,
+   "nth": 3
+  },
+  {
+   "day": 42,
+   "q": "travel booking for the conference, what are my preferences",
+   "note": 56,
+   "nth": 4
+  },
+  {
+   "day": 43,
+   "q": "is 480ms p99 on card auth breaching",
+   "note": 4,
+   "nth": 3
+  },
+  {
+   "day": 43,
+   "q": "should i be cranking volume on my headphones",
+   "note": 51,
+   "nth": 4
+  },
+  {
+   "day": 43,
+   "q": "is 1:58 good enough for my goal",
+   "note": 59,
+   "nth": 4
+  },
+  {
+   "day": 43,
+   "q": "ingrid is on leave.. who else can do the pin key rotation",
+   "note": 12,
+   "nth": 3
+  },
+  {
+   "day": 43,
+   "q": "which kobo is mine, need a case",
+   "note": 63,
+   "nth": 3
+  },
+  {
+   "day": 43,
+   "q": "she had a nut, wheres the antihistamine",
+   "note": 61,
+   "nth": 4
+  },
+  {
+   "day": 43,
+   "q": "how many ms does fraud get",
+   "note": 22,
+   "nth": 4
+  },
+  {
+   "day": 43,
+   "q": "whats priyas role again",
+   "note": 2,
+   "nth": 4
+  },
+  {
+   "day": 43,
+   "q": "whats the eod sepa batch called again",
+   "note": 6,
+   "nth": 2
+  },
+  {
+   "day": 44,
+   "q": "card auth slo number pls",
+   "note": 4,
+   "nth": 4
+  },
+  {
+   "day": 44,
+   "q": "its 17:40, should the sepa batch be running by now?",
+   "note": 6,
+   "nth": 3
+  },
+  {
+   "day": 44,
+   "q": "does the date go first or the slug in inc channel names",
+   "note": 16,
+   "nth": 4
+  },
+  {
+   "day": 44,
+   "q": "whats the connection limit set on pgbouncer",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 44,
+   "q": "how do i manually abort a rollout, exact command",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 45,
+   "q": "whats the name of the second card processor",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 45,
+   "q": "need to add an override, which pd schedule",
+   "note": 7,
+   "nth": 3
+  },
+  {
+   "day": 45,
+   "q": "which program do i need to renew for the steuererklärung",
+   "note": 70,
+   "nth": 4
+  },
+  {
+   "day": 46,
+   "q": "when was the last ledger restore test",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 46,
+   "q": "got a gateway config change ready, who has to bless it before prod",
+   "note": 2,
+   "nth": 5
+  },
+  {
+   "day": 46,
+   "q": "how much is in the dryer savings so far",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 47,
+   "q": "when is it on me to put zosia to bed",
+   "note": 53,
+   "nth": 5
+  },
+  {
+   "day": 47,
+   "q": "why cant tally just take a session advisory lock",
+   "note": 30,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 47,
+   "q": "canary settings for the change ticket pls",
+   "note": 13,
+   "nth": 5
+  },
+  {
+   "day": 47,
+   "q": "which optician do i go back to for adjustment",
+   "note": 66,
+   "nth": 5
+  },
+  {
+   "day": 47,
+   "q": "what language is most of my fiction in",
+   "note": 63,
+   "nth": 4
+  },
+  {
+   "day": 48,
+   "q": "is the car tuv before summer",
+   "note": 65,
+   "nth": 5
+  },
+  {
+   "day": 48,
+   "q": "writing the arch doc, need the hostname of the primary that settlement writes to",
+   "note": 1,
+   "nth": 5
+  },
+  {
+   "day": 49,
+   "q": "what time monday do i get the pager",
+   "note": 7,
+   "nth": 4
+  },
+  {
+   "day": 49,
+   "q": "merchant wants a higher rate limit, who do i ask",
+   "note": 41,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 49,
+   "q": "what month do the taxes usually get done",
+   "note": 70,
+   "nth": 5
+  },
+  {
+   "day": 50,
+   "q": "remind me the street for the parcel",
+   "note": 45,
+   "nth": 4
+  },
+  {
+   "day": 50,
+   "q": "whats the thales box we have",
+   "note": 12,
+   "nth": 4
+  },
+  {
+   "day": 50,
+   "q": "what is zosias pediatrician called",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 51,
+   "q": "how do payment service alerts reach oncall",
+   "note": 7,
+   "nth": 5
+  },
+  {
+   "day": 51,
+   "q": "staging doesnt talk to the real clearing house right, what stands in",
+   "note": 38,
+   "nth": 5
+  },
+  {
+   "day": 51,
+   "q": "who's listed as living with me at the flat",
+   "note": 45,
+   "nth": 5
+  },
+  {
+   "day": 51,
+   "q": "what is the RPO for dublin failover",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 51,
+   "q": "what time does tally do its morning check against camt files",
+   "note": 20,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 52,
+   "q": "which nut was it for zosia",
+   "note": 61,
+   "nth": 5
+  },
+  {
+   "day": 52,
+   "q": "trace retention question no, just sampling, how much of normal traffic do we sample",
+   "note": 40,
+   "nth": 5
+  },
+  {
+   "day": 52,
+   "q": "do we fail open or closed on fraud scoring for small payments",
+   "note": 22,
+   "nth": 5
+  },
+  {
+   "day": 52,
+   "q": "start time of the sepa batch",
+   "note": 6,
+   "nth": 4
+  },
+  {
+   "day": 53,
+   "q": "whats the model of my piano",
+   "note": 60,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 53,
+   "q": "the run in march, what distance was it",
+   "note": 59,
+   "nth": 5
+  },
+  {
+   "day": 53,
+   "q": "what did i say about my tinnitus",
+   "note": 51,
+   "nth": 5
+  },
+  {
+   "day": 53,
+   "q": "where do i look to see the sweeper job, which scheduler",
+   "note": 6,
+   "nth": 5
+  },
+  {
+   "day": 54,
+   "q": "how long does a teleport session on prod db last",
+   "note": 25,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 54,
+   "q": "suggest something like what i usually read, whats my thing again",
+   "note": 63,
+   "nth": 5
+  },
+  {
+   "day": 54,
+   "q": "is a 7 hour train ride past my limit",
+   "note": 56,
+   "nth": 5
+  },
+  {
+   "day": 54,
+   "q": "ntp alert threshold?",
+   "note": 42,
+   "nth": 5
+  },
+  {
+   "day": 55,
+   "q": "consulate for my renewal, which city",
+   "note": 62,
+   "nth": 5
+  },
+  {
+   "day": 55,
+   "q": "dryer shortlist?",
+   "note": 69,
+   "nth": 5
+  },
+  {
+   "day": 55,
+   "q": "what retention is set on the settlement kafka topic",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 55,
+   "q": "pin verification hardware, remind me what it is",
+   "note": 12,
+   "nth": 5
+  },
+  {
+   "day": 55,
+   "q": "where do i find the timeline doc in an incident channel, who puts it there",
+   "note": 16,
+   "nth": 5
+  },
+  {
+   "day": 55,
+   "q": "for the slo, is it timed at the edge lb or in the service",
+   "note": 4,
+   "nth": 5
+  }
+ ]
+}

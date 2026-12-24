@@ -1,0 +1,1779 @@
+{
+ "project": "slipway",
+ "notes": [
+  {
+   "n": 1,
+   "about": "project",
+   "text": "Slipway's production API runs on three Hetzner VMs in Falkenstein (slip-app-01 to 03) behind a HAProxy load balancer.",
+   "later": "Slipway's production API moved off the Hetzner VMs to AWS ECS Fargate in eu-north-1, because Vestfjord Ferries' contract requires multi-zone failover.",
+   "changes": 28
+  },
+  {
+   "n": 2,
+   "about": "project",
+   "text": "Ingrid Solheim is the on-call primary for Slipway this rotation and carries the PagerDuty phone until Monday handover.",
+   "later": "Tomasz Wrona is now the on-call primary for Slipway; Ingrid Solheim came off the PagerDuty rotation to lead the Vestfjord onboarding.",
+   "changes": 28
+  },
+  {
+   "n": 3,
+   "about": "project",
+   "text": "The Vestfjord Ferries go-live is set for 1 March 2027, ahead of their Easter booking rush.",
+   "later": "The Vestfjord Ferries go-live slipped to 15 March 2027 because their vehicle tariff tables arrived late and in the wrong format.",
+   "changes": 28
+  },
+  {
+   "n": 4,
+   "about": "project",
+   "text": "Card payments in Slipway go through Stripe, with Payment Intents confirmed by webhook before a ticket is issued.",
+   "later": "Card payments in Slipway now go through Adyen, chosen because Vestfjord's onboard terminals already use it and finance wants one reconciliation report.",
+   "changes": 28
+  },
+  {
+   "n": 5,
+   "about": "project",
+   "text": "Slipway's main database is PostgreSQL 16, with one streaming replica used only for reporting queries so manifests don't slow checkout."
+  },
+  {
+   "n": 6,
+   "about": "project",
+   "text": "Seat and car-deck holds live in Redis with a 12-minute expiry, long enough for 3-D Secure but short enough to free space on busy sailings."
+  },
+  {
+   "n": 7,
+   "about": "project",
+   "text": "The team stores all sailing times in UTC plus the port's IANA zone, after the October clock change once duplicated the 02:30 night crossing."
+  },
+  {
+   "n": 8,
+   "about": "project",
+   "text": "Car-deck capacity is counted in lane metres, not vehicle slots, because caravans and motorbikes made slot counts useless."
+  },
+  {
+   "n": 9,
+   "about": "project",
+   "text": "Deploys are frozen from Friday 14:00 to Monday 09:00, since weekend sailings are the heaviest and support is thin."
+  },
+  {
+   "n": 10,
+   "about": "project",
+   "text": "CI runs on GitHub Actions; the Playwright checkout tests take about 18 minutes and are the usual bottleneck.",
+   "from": 2
+  },
+  {
+   "n": 11,
+   "about": "project",
+   "text": "Branches are named with the Linear ticket first, like SLP-412-group-fares, so Linear closes the issue on merge."
+  },
+  {
+   "n": 12,
+   "about": "project",
+   "text": "Kwabena Ofori owns the fare engine and must review any pull request touching the pricing/ directory."
+  },
+  {
+   "n": 13,
+   "about": "project",
+   "text": "Fares are stored as integer minor units with an ISO currency code; floats are banned after a 1-øre rounding mismatch on refunds."
+  },
+  {
+   "n": 14,
+   "about": "project",
+   "text": "The Kjellsund Line integration pushes passenger manifests by SFTP as CSV 30 minutes before departure, because their harbour system has no API."
+  },
+  {
+   "n": 15,
+   "about": "project",
+   "text": "Kjellsund's SFTP server rejects filenames containing Norwegian letters, so port names are transliterated (ø to oe) in the export job."
+  },
+  {
+   "n": 16,
+   "about": "project",
+   "text": "The team chose a modular monolith in Django over microservices because five developers couldn't sensibly operate more than one deployable."
+  },
+  {
+   "n": 17,
+   "about": "project",
+   "text": "Background jobs run on Celery with RabbitMQ; the manifest queue has its own worker so bulk emails can't delay it."
+  },
+  {
+   "n": 18,
+   "about": "project",
+   "text": "Booking confirmations are sent through Postmark, with SMS delay alerts through Twilio."
+  },
+  {
+   "n": 19,
+   "about": "project",
+   "text": "Errors are tracked in Sentry and dashboards are in Grafana; the key panel is 'checkout success by operator'."
+  },
+  {
+   "n": 20,
+   "about": "project",
+   "text": "The checkout availability target agreed with operators is 99.9% monthly, excluding announced maintenance on Tuesday nights."
+  },
+  {
+   "n": 21,
+   "about": "project",
+   "text": "Planned maintenance runs Tuesdays 01:00–03:00 Oslo time, when no operator has a sailing."
+  },
+  {
+   "n": 22,
+   "about": "project",
+   "text": "Secrets are kept in 1Password, in the 'Slipway Ops' vault; nobody is allowed to paste them into Slack."
+  },
+  {
+   "n": 23,
+   "about": "project",
+   "text": "Staging is at staging.slipway.example and is reseeded with anonymised bookings every Sunday night."
+  },
+  {
+   "n": 24,
+   "about": "project",
+   "text": "Maren Haug is the product owner and sets sprint priorities at the two-week planning on alternate Wednesdays."
+  },
+  {
+   "n": 25,
+   "about": "project",
+   "text": "Standup is at 09:15 in the #slipway-dev Slack huddle and is capped at 15 minutes."
+  },
+  {
+   "n": 26,
+   "about": "project",
+   "text": "The resident discount is verified against the postcode list each operator uploads, not a national ID check, to avoid holding ID numbers.",
+   "from": 7
+  },
+  {
+   "n": 27,
+   "about": "project",
+   "text": "Passenger dates of birth are deleted 60 days after sailing to satisfy the GDPR retention schedule agreed with the DPO, Lise Aune."
+  },
+  {
+   "n": 28,
+   "about": "project",
+   "text": "The QR boarding scanners on the quay are Zebra TC22 handhelds and must work offline, syncing a signed ticket list before each departure."
+  },
+  {
+   "n": 29,
+   "about": "project",
+   "text": "Boarding QR codes are signed with Ed25519 so scanners can verify them without network coverage."
+  },
+  {
+   "n": 30,
+   "about": "project",
+   "text": "Weather cancellations are triggered by the operator's duty captain in the admin panel, which auto-offers rebooking before refunds."
+  },
+  {
+   "n": 31,
+   "about": "project",
+   "text": "The public booking widget is built in Svelte and embedded by iframe, so operators' old WordPress sites can't break its styling."
+  },
+  {
+   "n": 32,
+   "about": "project",
+   "text": "The widget supports Norwegian Bokmål, Nynorsk, English and German; translations are managed in Weblate."
+  },
+  {
+   "n": 33,
+   "about": "project",
+   "text": "A WCAG 2.1 AA audit flagged the seat-map picker as unusable by keyboard; Priya Raman is rebuilding it."
+  },
+  {
+   "n": 34,
+   "about": "project",
+   "text": "Load tests use k6 and aim for 300 checkouts per minute, three times last summer's Saturday peak.",
+   "from": 2
+  },
+  {
+   "n": 35,
+   "about": "project",
+   "text": "Database migrations must be backward compatible for one release, so a rollback never needs a schema change."
+  },
+  {
+   "n": 36,
+   "about": "project",
+   "text": "Feature flags are handled in Unleash and are set per operator, so Kjellsund can get group fares before anyone else."
+  },
+  {
+   "n": 37,
+   "about": "project",
+   "text": "Nightly Postgres backups go to Backblaze B2, and a restore drill is run on the first Thursday of each month."
+  },
+  {
+   "n": 38,
+   "about": "project",
+   "text": "A double-booked cabin bug on 6 August was traced to two workers skipping the row lock; the fix uses SELECT FOR UPDATE."
+  },
+  {
+   "n": 39,
+   "about": "project",
+   "text": "Freight bookings from hauliers are invoiced monthly through Tripletex rather than paid at checkout."
+  },
+  {
+   "n": 40,
+   "about": "project",
+   "text": "The operator API is versioned in the URL path (/v2/), and v1 is due to be switched off on 30 June 2027."
+  },
+  {
+   "n": 41,
+   "about": "project",
+   "text": "Jonas Berg, the newest developer, pairs with Kwabena on Thursdays to learn the fare rules.",
+   "from": 22
+  },
+  {
+   "n": 42,
+   "about": "project",
+   "text": "Architecture decisions are written as short ADRs in the repo under docs/adr, numbered in order."
+  },
+  {
+   "n": 43,
+   "about": "project",
+   "text": "Vestfjord's main contact is Torunn Vik, their operations manager, who prefers phone calls to email for anything urgent."
+  },
+  {
+   "n": 44,
+   "about": "project",
+   "text": "Pet bookings are capped per sailing because the pet-friendly lounge on MS Havsula holds only eight animals."
+  },
+  {
+   "n": 45,
+   "about": "person",
+   "text": "Ragnhild Lunde lives in a 1950s wooden house in Laksevåg, Bergen, and is slowly replacing its single-glazed windows."
+  },
+  {
+   "n": 46,
+   "about": "person",
+   "text": "Her partner Emil works night shifts as a nurse at Haukeland, so calls at home before noon are best avoided."
+  },
+  {
+   "n": 47,
+   "about": "person",
+   "text": "Their daughter Sunniva is seven and has swimming lessons at AdO Arena on Tuesdays at 17:00."
+  },
+  {
+   "n": 48,
+   "about": "person",
+   "text": "Their son Aksel, four, is at Nygård barnehage, which closes at 16:30 sharp.",
+   "from": 12
+  },
+  {
+   "n": 49,
+   "about": "person",
+   "text": "Ragnhild is allergic to penicillin and wants that mentioned on any medical form.",
+   "from": 12
+  },
+  {
+   "n": 50,
+   "about": "person",
+   "text": "She is doing physiotherapy for a left Achilles tendon, with heel drops twice a day."
+  },
+  {
+   "n": 51,
+   "about": "person",
+   "text": "She stops drinking coffee after 13:00 because it wrecks her sleep."
+  },
+  {
+   "n": 52,
+   "about": "person",
+   "text": "She is vegetarian but eats fish when visiting her parents in Florø."
+  },
+  {
+   "n": 53,
+   "about": "person",
+   "text": "Her mother, Bjørg, turns 70 on 18 April and Ragnhild wants to book a family cabin near Stryn for it."
+  },
+  {
+   "n": 54,
+   "about": "person",
+   "text": "The family car is a 2019 Nissan Leaf, due for its EU roadworthiness check in May."
+  },
+  {
+   "n": 55,
+   "about": "person",
+   "text": "She commutes on a grey Kalkhoff e-bike and keeps studded tyres on it from November to March."
+  },
+  {
+   "n": 56,
+   "about": "person",
+   "text": "Their cat, Pepper, is on a renal diet food from the vet at Loddefjord."
+  },
+  {
+   "n": 57,
+   "about": "person",
+   "text": "She sings alto in a community choir that rehearses Monday evenings at Laksevåg church."
+  },
+  {
+   "n": 58,
+   "about": "person",
+   "text": "She is knitting a Marius-pattern sweater for Emil in navy and hopes to finish before his birthday in February."
+  },
+  {
+   "n": 59,
+   "about": "person",
+   "text": "She prefers summaries as short bullet points with the decision first and background after."
+  },
+  {
+   "n": 60,
+   "about": "person",
+   "text": "She blocks Friday mornings for focus work and dislikes meetings being booked there."
+  },
+  {
+   "n": 61,
+   "about": "person",
+   "text": "She plans a two-week interrail trip to Slovenia with the family in July, avoiding flights."
+  },
+  {
+   "n": 62,
+   "about": "person",
+   "text": "Her passport expires in September 2027 and she means to renew it before the summer queues."
+  },
+  {
+   "n": 63,
+   "about": "person",
+   "text": "The house has a Mitsubishi air-to-air heat pump whose filters she cleans on the first of each month."
+  },
+  {
+   "n": 64,
+   "about": "person",
+   "text": "Their electricity is with Tibber, and she schedules car charging for the cheapest night hours."
+  },
+  {
+   "n": 65,
+   "about": "person",
+   "text": "She is learning Polish on Duolingo, partly to chat with Tomasz."
+  },
+  {
+   "n": 66,
+   "about": "person",
+   "text": "She reads on a Kobo Libra and borrows e-books through the Bergen library app."
+  },
+  {
+   "n": 67,
+   "about": "person",
+   "text": "She keeps a shared family calendar in Google Calendar, with Emil's shifts coloured green."
+  },
+  {
+   "n": 68,
+   "about": "person",
+   "text": "She has an allotment plot at Gravdal where she grows potatoes, kale and rhubarb."
+  },
+  {
+   "n": 69,
+   "about": "person",
+   "text": "Her neighbour Oddvar holds the spare house key and feeds Pepper when they're away."
+  },
+  {
+   "n": 70,
+   "about": "person",
+   "text": "She has signed up for the 7-kilometre Stoltzekleiven-area autumn run as a goal if her Achilles holds."
+  }
+ ],
+ "asks": [
+  {
+   "day": 0,
+   "q": "who's fixing the chair picker",
+   "note": 33,
+   "nth": 0
+  },
+  {
+   "day": 0,
+   "q": "how many holiday days have i got left",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 0,
+   "q": "what sends the confirmation emails",
+   "note": 18,
+   "nth": 0
+  },
+  {
+   "day": 1,
+   "q": "why can't more dogs be booked on that sailing",
+   "note": 44,
+   "nth": 0
+  },
+  {
+   "day": 1,
+   "q": "when's my girls swimming",
+   "note": 47,
+   "nth": 0
+  },
+  {
+   "day": 1,
+   "q": "where do the live boxes actually sit again",
+   "note": 1,
+   "nth": 0
+  },
+  {
+   "day": 1,
+   "q": "what rate do we hammer it with in the stress tests",
+   "note": 34,
+   "nth": 0
+  },
+  {
+   "day": 1,
+   "q": "why is the pipeline so slow, whats the usual culprit",
+   "note": 10,
+   "nth": 0
+  },
+  {
+   "day": 1,
+   "q": "when's mum's big birthday",
+   "note": 53,
+   "nth": 0
+  },
+  {
+   "day": 2,
+   "q": "whats the url for the practice copy",
+   "note": 23,
+   "nth": 0
+  },
+  {
+   "day": 2,
+   "q": "how am i meant to name a branch",
+   "note": 11,
+   "nth": 0
+  },
+  {
+   "day": 2,
+   "q": "where do the passwords live",
+   "note": 22,
+   "nth": 0
+  },
+  {
+   "day": 2,
+   "q": "what's oddvar's house number",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 2,
+   "q": "delay texts to passengers go out through who?",
+   "note": 18,
+   "nth": 1
+  },
+  {
+   "day": 2,
+   "q": "who has to sign off changes to the price code",
+   "note": 12,
+   "nth": 0
+  },
+  {
+   "day": 2,
+   "q": "how can a scanner tell a ticket is genuine with no coverage",
+   "note": 29,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 3,
+   "q": "which day do i need to get the 7yo to the pool",
+   "note": 47,
+   "nth": 1
+  },
+  {
+   "day": 3,
+   "q": "can we turn group fares on for just one ferry company",
+   "note": 36,
+   "nth": 0
+  },
+  {
+   "day": 4,
+   "q": "how do we measure space on the car deck",
+   "note": 8,
+   "nth": 0
+  },
+  {
+   "day": 4,
+   "q": "how long do the browser click-through tests take roughly",
+   "note": 10,
+   "nth": 1
+  },
+  {
+   "day": 4,
+   "q": "ticket mails not arriving, which provider do i log into",
+   "note": 18,
+   "nth": 2
+  },
+  {
+   "day": 5,
+   "q": "a caravan and a motorbike walk onto a ferry.. do we count them as one spot each?",
+   "note": 8,
+   "nth": 1
+  },
+  {
+   "day": 5,
+   "q": "how long do we keep sentry errors",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 5,
+   "q": "when do we practise restoring the database",
+   "note": 37,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 6,
+   "q": "is it too late for a coffee, its half 2",
+   "note": 51,
+   "nth": 0
+  },
+  {
+   "day": 6,
+   "q": "how do we check someone really is a local for the cheaper fare",
+   "note": 26,
+   "nth": 0
+  },
+  {
+   "day": 6,
+   "q": "whats the sms company we use when a boat is late",
+   "note": 18,
+   "nth": 3
+  },
+  {
+   "day": 6,
+   "q": "how long's the train holiday",
+   "note": 61,
+   "nth": 0
+  },
+  {
+   "day": 6,
+   "q": "when do the fjord people go live again",
+   "note": 3,
+   "nth": 0
+  },
+  {
+   "day": 7,
+   "q": "new operator asks if they can set vehicle capacity as number of cars. what unit do we use",
+   "note": 8,
+   "nth": 2
+  },
+  {
+   "day": 7,
+   "q": "does merging close the ticket by itself or do i do it by hand",
+   "note": 11,
+   "nth": 1
+  },
+  {
+   "day": 7,
+   "q": "someone wants friday 10am, do i take meetings then",
+   "note": 60,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 8,
+   "q": "what do we use for switching features on and off",
+   "note": 36,
+   "nth": 1
+  },
+  {
+   "day": 8,
+   "q": "how old is bjørg turning",
+   "note": 53,
+   "nth": 1
+  },
+  {
+   "day": 8,
+   "q": "what time is the morning huddle",
+   "note": 25,
+   "nth": 0
+  },
+  {
+   "day": 8,
+   "q": "how long before departure can a passenger still cancel",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 9,
+   "q": "which u-value did i want for the new windows",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 9,
+   "q": "when does the test site get wiped and refilled",
+   "note": 23,
+   "nth": 1
+  },
+  {
+   "day": 9,
+   "q": "where does our CI run again",
+   "note": 10,
+   "nth": 2
+  },
+  {
+   "day": 10,
+   "q": "what colour are my husband-ish's shifts in the calendar, Emil's i mean",
+   "note": 67,
+   "nth": 0
+  },
+  {
+   "day": 10,
+   "q": "who's got the pager this week",
+   "note": 2,
+   "nth": 0
+  },
+  {
+   "day": 11,
+   "q": "what percentage does stripe take per card payment",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 11,
+   "q": "what night is choir",
+   "note": 57,
+   "nth": 0
+  },
+  {
+   "day": 11,
+   "q": "doctor form asks allergies, what do i put",
+   "note": 49,
+   "nth": 0
+  },
+  {
+   "day": 11,
+   "q": "what time do i have to pick up the small one",
+   "note": 48,
+   "nth": 0
+  },
+  {
+   "day": 12,
+   "q": "what's my physio's name",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 12,
+   "q": "ok to ring home mid morning?",
+   "note": 46,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 12,
+   "q": "can i just drop the api key in slack for jonas",
+   "note": 22,
+   "nth": 1
+  },
+  {
+   "day": 13,
+   "q": "which outfit takes the card money for us",
+   "note": 4,
+   "nth": 0
+  },
+  {
+   "day": 13,
+   "q": "why is the booking box on their websites stuck in an iframe",
+   "note": 31,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 14,
+   "q": "where do we keep the family schedule",
+   "note": 67,
+   "nth": 1
+  },
+  {
+   "day": 14,
+   "q": "export to the harbour server fails for ports with ø in the name, what did we do about that",
+   "note": 15,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 14,
+   "q": "how many machines is the real thing running on",
+   "note": 1,
+   "nth": 1
+  },
+  {
+   "day": 14,
+   "q": "when's the car due for inspection",
+   "note": 54,
+   "nth": 0
+  },
+  {
+   "day": 15,
+   "q": "why didnt we go microservices again",
+   "note": 16,
+   "nth": 0
+  },
+  {
+   "day": 15,
+   "q": "which voice part do i sing",
+   "note": 57,
+   "nth": 1
+  },
+  {
+   "day": 15,
+   "q": "what model are the quay scanners",
+   "note": 28,
+   "nth": 0
+  },
+  {
+   "day": 16,
+   "q": "whats my caffeine cutoff",
+   "note": 51,
+   "nth": 1
+  },
+  {
+   "day": 16,
+   "q": "do the zappers work if the pier has no signal",
+   "note": 28,
+   "nth": 1
+  },
+  {
+   "day": 16,
+   "q": "my test bookings on staging vanished, is that expected",
+   "note": 23,
+   "nth": 2
+  },
+  {
+   "day": 16,
+   "q": "where are sunni's swim lessons",
+   "note": 47,
+   "nth": 2
+  },
+  {
+   "day": 17,
+   "q": "what did we decide about apple pay",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 17,
+   "q": "do we hand out the ticket as soon as the card goes through on screen or wait for something",
+   "note": 4,
+   "nth": 1
+  },
+  {
+   "day": 17,
+   "q": "board member asking about our architecture in one line, what is it",
+   "note": 16,
+   "nth": 1
+  },
+  {
+   "day": 17,
+   "q": "how long do we keep passengers birthdays",
+   "note": 27,
+   "nth": 0
+  },
+  {
+   "day": 17,
+   "q": "what year is our electric car",
+   "note": 54,
+   "nth": 1
+  },
+  {
+   "day": 17,
+   "q": "whats in front of our prod servers splitting the traffic",
+   "note": 1,
+   "nth": 2
+  },
+  {
+   "day": 17,
+   "q": "how many animals fit in the pet lounge",
+   "note": 44,
+   "nth": 1
+  },
+  {
+   "day": 17,
+   "q": "do we save departure times in norwegian time or what",
+   "note": 7,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 17,
+   "q": "what does the vestfjord contract pay us a year",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 18,
+   "q": "jonas asks what goes first in the branch name",
+   "note": 11,
+   "nth": 2
+  },
+  {
+   "day": 18,
+   "q": "whats the money pipe we use in checkout",
+   "note": 4,
+   "nth": 2
+  },
+  {
+   "day": 18,
+   "q": "when is emil's birthday, the actual date",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 18,
+   "q": "which vault has the production secrets",
+   "note": 22,
+   "nth": 2
+  },
+  {
+   "day": 18,
+   "q": "how many cabins does the havsula have",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 19,
+   "q": "what did the accessibility audit complain about",
+   "note": 33,
+   "nth": 1
+  },
+  {
+   "day": 19,
+   "q": "the silent one needs its roadworthy check which month",
+   "note": 54,
+   "nth": 2
+  },
+  {
+   "day": 19,
+   "q": "operator wants to buy two more boarding handhelds, which ones",
+   "note": 28,
+   "nth": 2
+  },
+  {
+   "day": 19,
+   "q": "when does kindergarten shut",
+   "note": 48,
+   "nth": 1
+  },
+  {
+   "day": 19,
+   "q": "why did i sleep badly, when was i supposed to stop on the beans",
+   "note": 51,
+   "nth": 2
+  },
+  {
+   "day": 19,
+   "q": "need to list our messaging subprocessors, email and text",
+   "note": 18,
+   "nth": 4
+  },
+  {
+   "day": 20,
+   "q": "if the booking system dies tonight whose phone rings first",
+   "note": 2,
+   "nth": 1
+  },
+  {
+   "day": 20,
+   "q": "how does our load target compare with the busiest saturday",
+   "note": 34,
+   "nth": 1
+  },
+  {
+   "day": 20,
+   "q": "can i do a monday evening thing or is that singing",
+   "note": 57,
+   "nth": 2
+  },
+  {
+   "day": 20,
+   "q": "is there real passenger data on the sandbox",
+   "note": 23,
+   "nth": 3
+  },
+  {
+   "day": 20,
+   "q": "when do the spiky tyres come off the bike",
+   "note": 55,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 20,
+   "q": "whats the name of the boy's barnehage, need it for a form",
+   "note": 48,
+   "nth": 2
+  },
+  {
+   "day": 20,
+   "q": "am i allergic to any antibiotics",
+   "note": 49,
+   "nth": 1
+  },
+  {
+   "day": 20,
+   "q": "where are we going this summer",
+   "note": 61,
+   "nth": 1
+  },
+  {
+   "day": 21,
+   "q": "what uptime did we promise the ferry companies for checkout",
+   "note": 20,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 21,
+   "q": "who's teaching the rookie the fare rules",
+   "note": 41,
+   "nth": 0
+  },
+  {
+   "day": 21,
+   "q": "which month is the rail trip",
+   "note": 61,
+   "nth": 2
+  },
+  {
+   "day": 21,
+   "q": "can you use the seat map without a mouse yet, who was on it",
+   "note": 33,
+   "nth": 2
+  },
+  {
+   "day": 21,
+   "q": "torunn's email address?",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 21,
+   "q": "where do i point the demo for the fjord lot, the non-live one",
+   "note": 23,
+   "nth": 4
+  },
+  {
+   "day": 21,
+   "q": "need to tell an auditor who hosts us and in which city, the live side",
+   "note": 1,
+   "nth": 3
+  },
+  {
+   "day": 21,
+   "q": "is the backend one deployable or a bunch",
+   "note": 16,
+   "nth": 2
+  },
+  {
+   "day": 22,
+   "q": "what day does the new guy sit with kwabena",
+   "note": 41,
+   "nth": 1
+  },
+  {
+   "day": 22,
+   "q": "how many days do we keep the database backups",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 22,
+   "q": "PR still spinning after a quarter of an hour, is that normal for the checkout tests",
+   "note": 10,
+   "nth": 3
+  },
+  {
+   "day": 22,
+   "q": "what's the lane metre length we assume for a motorbike",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 23,
+   "q": "dentist wants to give me something for the infection, what should i warn them about",
+   "note": 49,
+   "nth": 2
+  },
+  {
+   "day": 23,
+   "q": "can i take a 17:00 call tuesday or is that the kid's pool run",
+   "note": 47,
+   "nth": 3
+  },
+  {
+   "day": 23,
+   "q": "where do we do standup",
+   "note": 25,
+   "nth": 1
+  },
+  {
+   "day": 24,
+   "q": "which load testing tool was it",
+   "note": 34,
+   "nth": 2
+  },
+  {
+   "day": 24,
+   "q": "how long is standup supposed to be, we keep running over",
+   "note": 25,
+   "nth": 2
+  },
+  {
+   "day": 24,
+   "q": "do we ask for national id numbers for the islander discount?",
+   "note": 26,
+   "nth": 1
+  },
+  {
+   "day": 24,
+   "q": "i touched the pricing folder, whose review do i need",
+   "note": 12,
+   "nth": 1
+  },
+  {
+   "day": 24,
+   "q": "planning the offsite breaks, after what hour do i skip coffee",
+   "note": 51,
+   "nth": 3
+  },
+  {
+   "day": 26,
+   "q": "what's the vet's phone number",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 26,
+   "q": "give me an example of our branch naming, group fare work",
+   "note": 11,
+   "nth": 3
+  },
+  {
+   "day": 26,
+   "q": "what tool do the end to end checkout tests use",
+   "note": 10,
+   "nth": 4
+  },
+  {
+   "day": 26,
+   "q": "when did i last clean out the gutters",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 26,
+   "q": "what's the group fare discount percentage",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 26,
+   "q": "the key cupboard, whats it called inside the password app",
+   "note": 22,
+   "nth": 3
+  },
+  {
+   "day": 26,
+   "q": "whats the checkouts per minute we aim to survive",
+   "note": 34,
+   "nth": 3
+  },
+  {
+   "day": 26,
+   "q": "what's sunniva's teacher called",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 26,
+   "q": "how much is our barnehage fee",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 27,
+   "q": "who's our privacy person",
+   "note": 27,
+   "nth": 1
+  },
+  {
+   "day": 27,
+   "q": "where do we rehearse the songs",
+   "note": 57,
+   "nth": 3
+  },
+  {
+   "day": 27,
+   "q": "how do the scanners know who's booked when offline",
+   "note": 28,
+   "nth": 3
+  },
+  {
+   "day": 27,
+   "q": "whats the convention for git branches here",
+   "note": 11,
+   "nth": 4
+  },
+  {
+   "day": 28,
+   "q": "the green blocks in the calendar, whose are those",
+   "note": 67,
+   "nth": 2
+  },
+  {
+   "day": 28,
+   "q": "who decides what goes in the sprint",
+   "note": 24,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 29,
+   "q": "am i late if i join the daily catch up at half nine",
+   "note": 25,
+   "nth": 3
+  },
+  {
+   "day": 29,
+   "q": "meeting might run to 16:45, any problem with the little guy",
+   "note": 48,
+   "nth": 3
+  },
+  {
+   "day": 29,
+   "q": "how much notice do operators need for extra maintenance",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 29,
+   "q": "who's our most recent dev hire",
+   "note": 41,
+   "nth": 2
+  },
+  {
+   "day": 30,
+   "q": "why did we ditch counting parking slots on board",
+   "note": 8,
+   "nth": 3
+  },
+  {
+   "day": 30,
+   "q": "when's the team christmas dinner",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 31,
+   "q": "customer angry she cant add her cat, whats the limit and why",
+   "note": 44,
+   "nth": 2
+  },
+  {
+   "day": 32,
+   "q": "what framework is the big lump written in",
+   "note": 16,
+   "nth": 3
+  },
+  {
+   "day": 32,
+   "q": "police ask about a passenger's age from a sailing last spring, would we still have it",
+   "note": 27,
+   "nth": 2
+  },
+  {
+   "day": 32,
+   "q": "garage asks make and model of the family car",
+   "note": 54,
+   "nth": 3
+  },
+  {
+   "day": 33,
+   "q": "which standard did we get audited against",
+   "note": 33,
+   "nth": 3
+  },
+  {
+   "day": 33,
+   "q": "which slack channel is the daily thing in",
+   "note": 25,
+   "nth": 4
+  },
+  {
+   "day": 33,
+   "q": "how did we end up selling the same cabin twice in august",
+   "note": 38,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 33,
+   "q": "what battery life do the quay scanners get on a shift",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 34,
+   "q": "new contractor needs credentials, where do they get them from",
+   "note": 22,
+   "nth": 4
+  },
+  {
+   "day": 34,
+   "q": "how long have i got before the Easter-rush customer switches on, whats the date",
+   "note": 3,
+   "nth": 1
+  },
+  {
+   "day": 35,
+   "q": "new hire wants to split off a separate service, what was our reasoning against",
+   "note": 16,
+   "nth": 4
+  },
+  {
+   "day": 35,
+   "q": "ask about the seat plan rebuild, who do i ask",
+   "note": 33,
+   "nth": 4
+  },
+  {
+   "day": 35,
+   "q": "resident rebate, what list is it checked against",
+   "note": 26,
+   "nth": 2
+  },
+  {
+   "day": 36,
+   "q": "customer says charged but no ticket, what has to happen before we issue one",
+   "note": 4,
+   "nth": 3
+  },
+  {
+   "day": 36,
+   "q": "how long is a seat held while someone faffs with paying",
+   "note": 6,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 36,
+   "q": "what was i going to book for my mothers party",
+   "note": 53,
+   "nth": 2
+  },
+  {
+   "day": 36,
+   "q": "launch day for the new ferry operator we're onboarding before easter?",
+   "note": 3,
+   "nth": 2
+  },
+  {
+   "day": 36,
+   "q": "who's on call after the handover on monday",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 36,
+   "q": "what time does the swimming lesson finish",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 37,
+   "q": "names of the three production thingies? about to ssh in",
+   "note": 1,
+   "nth": 4
+  },
+  {
+   "day": 37,
+   "q": "operator asks if we can handle a rush, what have we tested for",
+   "note": 34,
+   "nth": 4
+  },
+  {
+   "day": 37,
+   "q": "remind me the headcount argument for keeping it all in one app",
+   "note": 16,
+   "nth": 5
+  },
+  {
+   "day": 37,
+   "q": "what's the infant fare rule, under what age is free",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 37,
+   "q": "how old is my youngest, filling in insurance",
+   "note": 48,
+   "nth": 4
+  },
+  {
+   "day": 37,
+   "q": "which ship has the tiny kennel lounge",
+   "note": 44,
+   "nth": 3
+  },
+  {
+   "day": 37,
+   "q": "where do i flip the toggle so only kjellsund sees it",
+   "note": 36,
+   "nth": 2
+  },
+  {
+   "day": 38,
+   "q": "who owns the fare calculation stuff",
+   "note": 12,
+   "nth": 2
+  },
+  {
+   "day": 38,
+   "q": "the thing that posts people their booking receipt, whats it called",
+   "note": 18,
+   "nth": 5
+  },
+  {
+   "day": 38,
+   "q": "did i say we're flying to slovenia or not",
+   "note": 61,
+   "nth": 3
+  },
+  {
+   "day": 38,
+   "q": "operator wants to know what they have to upload for local discounts",
+   "note": 26,
+   "nth": 3
+  },
+  {
+   "day": 38,
+   "q": "can i grab jonas thursday or is he tied up with something",
+   "note": 41,
+   "nth": 3
+  },
+  {
+   "day": 38,
+   "q": "what was the drug i cant have",
+   "note": 49,
+   "nth": 3
+  },
+  {
+   "day": 38,
+   "q": "where does the gremlin spend his days",
+   "note": 48,
+   "nth": 5
+  },
+  {
+   "day": 38,
+   "q": "when does the current night-phone person hand it over",
+   "note": 2,
+   "nth": 2
+  },
+  {
+   "day": 39,
+   "q": "remind me the rule about sharing tokens in chat",
+   "note": 22,
+   "nth": 5
+  },
+  {
+   "day": 39,
+   "q": "the price brain of the system, which of us is its keeper",
+   "note": 12,
+   "nth": 3
+  },
+  {
+   "day": 39,
+   "q": "is 300 per min the goal or did i make that up, how many times peak is our target",
+   "note": 34,
+   "nth": 5
+  },
+  {
+   "day": 39,
+   "q": "what's the login for the staging admin panel",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 39,
+   "q": "when do DOBs get wiped",
+   "note": 27,
+   "nth": 3
+  },
+  {
+   "day": 40,
+   "q": "what size winter tyres does the leaf take",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 40,
+   "q": "what unit is deck capacity in",
+   "note": 8,
+   "nth": 4
+  },
+  {
+   "day": 40,
+   "q": "who did we agree the data retention schedule with",
+   "note": 27,
+   "nth": 4
+  },
+  {
+   "day": 40,
+   "q": "who's our card processor, filling in a vendor form",
+   "note": 4,
+   "nth": 4
+  },
+  {
+   "day": 40,
+   "q": "are our flags global or per customer",
+   "note": 36,
+   "nth": 3
+  },
+  {
+   "day": 40,
+   "q": "how old is my daughter turning into a fish.. i mean how old is she, for the swim club form",
+   "note": 47,
+   "nth": 4
+  },
+  {
+   "day": 41,
+   "q": "what's the RabbitMQ admin url",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 41,
+   "q": "friend asks if im soprano or alto",
+   "note": 57,
+   "nth": 4
+  },
+  {
+   "day": 41,
+   "q": "someone says they moved to the island but discount refused, what does the check look at",
+   "note": 26,
+   "nth": 4
+  },
+  {
+   "day": 41,
+   "q": "should i book the EU-kontroll before or after easter, when is it due",
+   "note": 54,
+   "nth": 4
+  },
+  {
+   "day": 41,
+   "q": "torunn's company, what date did we promise they'd be live",
+   "note": 3,
+   "nth": 3
+  },
+  {
+   "day": 41,
+   "q": "which languages can passengers book in",
+   "note": 32,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 42,
+   "q": "who do i poke about an outage, i mean the one officially on duty",
+   "note": 2,
+   "nth": 3
+  },
+  {
+   "day": 43,
+   "q": "is anyone besides the fare wizard learning pricing",
+   "note": 41,
+   "nth": 4
+  },
+  {
+   "day": 43,
+   "q": "the singing lot meet at which church",
+   "note": 57,
+   "nth": 5
+  },
+  {
+   "day": 43,
+   "q": "where did i want the family cabin",
+   "note": 53,
+   "nth": 3
+  },
+  {
+   "day": 43,
+   "q": "why dont we store id numbers for resident fares",
+   "note": 26,
+   "nth": 5
+  },
+  {
+   "day": 43,
+   "q": "is the live app on one server or several",
+   "note": 1,
+   "nth": 5
+  },
+  {
+   "day": 43,
+   "q": "what pool is it the little fish goes to",
+   "note": 47,
+   "nth": 5
+  },
+  {
+   "day": 43,
+   "q": "which calendar app do we share at home",
+   "note": 67,
+   "nth": 3
+  },
+  {
+   "day": 44,
+   "q": "is it still the viking carrying the emergency phone?",
+   "note": 2,
+   "nth": 4
+  },
+  {
+   "day": 44,
+   "q": "how often does staging get reseeded and on what day",
+   "note": 23,
+   "nth": 5
+  },
+  {
+   "day": 44,
+   "q": "need to put in leave for the big summer trip, how many weeks",
+   "note": 61,
+   "nth": 4
+  },
+  {
+   "day": 45,
+   "q": "can anyone approve a pr in pricing/ or is it one particular guy",
+   "note": 12,
+   "nth": 4
+  },
+  {
+   "day": 45,
+   "q": "when does the ticket list get pushed to the guns on the dock",
+   "note": 28,
+   "nth": 4
+  },
+  {
+   "day": 45,
+   "q": "need the Vestfjord start date for a slide",
+   "note": 3,
+   "nth": 4
+  },
+  {
+   "day": 45,
+   "q": "is there a cap on pets per trip",
+   "note": 44,
+   "nth": 4
+  },
+  {
+   "day": 46,
+   "q": "are the boarding devices android phones or what exactly are they",
+   "note": 28,
+   "nth": 5
+  },
+  {
+   "day": 47,
+   "q": "need to ask for leave around mamma's 70th, what date",
+   "note": 53,
+   "nth": 4
+  },
+  {
+   "day": 47,
+   "q": "can i use a float for the price field",
+   "note": 13,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 47,
+   "q": "the floating kennel, whats its max",
+   "note": 44,
+   "nth": 5
+  },
+  {
+   "day": 48,
+   "q": "anything medical they need to know before prescribing",
+   "note": 49,
+   "nth": 4
+  },
+  {
+   "day": 48,
+   "q": "discount rounding question, who's the fare engine person",
+   "note": 12,
+   "nth": 5
+  },
+  {
+   "day": 49,
+   "q": "someone offering me espresso at 15, do i usually",
+   "note": 51,
+   "nth": 4
+  },
+  {
+   "day": 49,
+   "q": "if i leave the ticket number off the branch will linear still close it, whats the rule",
+   "note": 11,
+   "nth": 5
+  },
+  {
+   "day": 50,
+   "q": "remind me my bean curfew",
+   "note": 51,
+   "nth": 5
+  },
+  {
+   "day": 50,
+   "q": "when does my passport run out",
+   "note": 62,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 50,
+   "q": "why are we redoing the little boat seating diagram",
+   "note": 33,
+   "nth": 5
+  },
+  {
+   "day": 50,
+   "q": "when is priya expecting to finish the seat picker",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 51,
+   "q": "the robot that clicks through buying a ticket, how many minutes does it need",
+   "note": 10,
+   "nth": 5
+  },
+  {
+   "day": 51,
+   "q": "how do i spot when the night owl is working",
+   "note": 67,
+   "nth": 4
+  },
+  {
+   "day": 51,
+   "q": "which version of django are we on",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 51,
+   "q": "whats the switchboard tool called",
+   "note": 36,
+   "nth": 4
+  },
+  {
+   "day": 51,
+   "q": "is the battery car's check this spring",
+   "note": 54,
+   "nth": 5
+  },
+  {
+   "day": 51,
+   "q": "gdpr questionnaire: deletion period for date of birth?",
+   "note": 27,
+   "nth": 5
+  },
+  {
+   "day": 51,
+   "q": "how does the no-api harbour get their passenger list and how long before the boat leaves",
+   "note": 14,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 51,
+   "q": "who has admin rights on the 1password vault",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 52,
+   "q": "gift idea check, what had i planned for mum in april",
+   "note": 53,
+   "nth": 5
+  },
+  {
+   "day": 52,
+   "q": "how many playwright tests do we have now",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 53,
+   "q": "when's the newbie's weekly pairing",
+   "note": 41,
+   "nth": 5
+  },
+  {
+   "day": 53,
+   "q": "remind me how a card payment gets confirmed our end",
+   "note": 4,
+   "nth": 5
+  },
+  {
+   "day": 53,
+   "q": "grandma wants to see our family calendar, what is it in",
+   "note": 67,
+   "nth": 5
+  },
+  {
+   "day": 53,
+   "q": "what's ingrid's phone number",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 53,
+   "q": "when's our daily, need to book the dentist around it",
+   "note": 25,
+   "nth": 5
+  },
+  {
+   "day": 53,
+   "q": "how much is the hetzner bill per month",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 53,
+   "q": "the tape measure thing for vehicles, is it metres or slots",
+   "note": 8,
+   "nth": 5
+  },
+  {
+   "day": 53,
+   "q": "whos first line for alerts this rotation",
+   "note": 2,
+   "nth": 5
+  },
+  {
+   "day": 54,
+   "q": "fjord lot dont want the new thing yet, can we hide it for them only, how",
+   "note": 36,
+   "nth": 5
+  },
+  {
+   "day": 54,
+   "q": "what was the no-planes holiday plan",
+   "note": 61,
+   "nth": 5
+  },
+  {
+   "day": 54,
+   "q": "which day is the next sprint planning exactly in january, and who's taking notes",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 54,
+   "q": "is the fjord launch in feb or march",
+   "note": 3,
+   "nth": 5
+  },
+  {
+   "day": 55,
+   "q": "how long does a refund take to reach the customer",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 55,
+   "q": "filling in the physio intake, allergy box?",
+   "note": 49,
+   "nth": 5
+  }
+ ]
+}

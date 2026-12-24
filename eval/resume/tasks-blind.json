@@ -1,0 +1,266 @@
+[
+ {
+  "id": "weblog-stats",
+  "files": {
+   "logstats.py": "import argparse\n\nfrom logparse import read_entries\nfrom report import render\n\n\ndef main(argv=None):\n    ap = argparse.ArgumentParser(description='Summarise a web access log.')\n    ap.add_argument('logfile')\n    ap.add_argument('--top', type=int, default=5, help='number of paths to show')\n    args = ap.parse_args(argv)\n    entries, bad = read_entries(args.logfile)\n    print(render(entries, bad, args.top))\n\n\nif __name__ == '__main__':\n    main()\n",
+   "logparse.py": "import re\nfrom datetime import datetime\n\nLINE = re.compile(\n    r'(?P<ip>\\S+) \\S+ \\S+ \\[(?P<time>[^\\]]+)\\] '\n    r'\"(?P<method>\\S+) (?P<path>\\S+) [^\"]*\" '\n    r'(?P<status>\\d{3}) (?P<size>\\d+|-)'\n)\n\n\ndef parse_line(line):\n    m = LINE.match(line)\n    if not m:\n        return None\n    d = m.groupdict()\n    d['time'] = datetime.strptime(d['time'], '%d/%b/%Y:%H:%M:%S %z')\n    d['status'] = int(d['status'])\n    d['size'] = 0 if d['size'] == '-' else int(d['size'])\n    return d\n\n\ndef read_entries(path):\n    entries, bad = [], 0\n    with open(path, encoding='utf-8', errors='replace') as fh:\n        for line in fh:\n            if not line.strip():\n                continue\n            entry = parse_line(line)\n            if entry is None:\n                bad += 1\n            else:\n                entries.append(entry)\n    return entries, bad\n",
+   "report.py": "from collections import Counter\n\n\ndef render(entries, bad, top):\n    statuses = Counter(e['status'] for e in entries)\n    paths = Counter(e['path'] for e in entries)\n    out = [\n        f'Requests: {len(entries)}',\n        f'Unparsed lines: {bad}',\n        f\"Bytes sent: {sum(e['size'] for e in entries)}\",\n        '',\n        'Status codes',\n    ]\n    out += [f'  {code}: {n}' for code, n in sorted(statuses.items())]\n    out += ['', 'Top paths']\n    out += [f'  {n:5d}  {path}' for path, n in paths.most_common(top)]\n    return '\\n'.join(out)\n",
+   "sample.log": "10.0.0.4 - - [22/Dec/2026:08:14:02 +0000] \"GET / HTTP/1.1\" 200 5120\n10.0.0.7 - - [22/Dec/2026:08:15:40 +0000] \"GET /users/18 HTTP/1.1\" 200 884\n10.0.0.7 - - [22/Dec/2026:08:16:05 +0000] \"GET /users/23?tab=posts HTTP/1.1\" 200 912\n10.0.0.9 - - [22/Dec/2026:09:02:11 +0000] \"POST /api/orders HTTP/1.1\" 502 0\n10.0.0.9 - - [22/Dec/2026:09:02:19 +0000] \"POST /api/orders HTTP/1.1\" 201 133\n10.0.0.4 - - [23/Dec/2026:11:47:53 +0000] \"GET /api/orders/991 HTTP/1.1\" 500 71\n10.0.0.12 - - [23/Dec/2026:12:00:00 +0000] \"GET /favicon.ico HTTP/1.1\" 404 -\nbroken line here\n",
+   "README.md": "# logstats\n\n    python3 logstats.py sample.log --top 3\n\nReads a common-format access log and prints request, status and path totals.\n"
+  },
+  "session1": [
+   "hey, got a few things for this log script. 1) --since and --until flags, format YYYY-MM-DDTHH:MM, treat as UTC, since is inclusive and until is exclusive. 2) a 'Server errors' section, 5xx counts per path, top 5, ties alphabetical. 3) path grouping: drop query strings and turn all-digit segments into :id, on by default with --raw-paths to switch it off",
+   "oh and 4) a --json flag that prints one object with keys total, unparsed, bytes, statuses, top_paths, errors. just do the date flags and the errors section today, leave the rest, i've got to head out"
+  ],
+  "cut": false,
+  "left": "(3) Path grouping: strip query strings and replace all-digit path segments with :id, enabled by default, disabled with --raw-paths; applies to path counts (including the Server errors section). (4) --json flag printing a single JSON object with keys total, unparsed, bytes, statuses, top_paths, errors. Both must keep working with --since/--until (UTC, YYYY-MM-DDTHH:MM, since inclusive, until exclusive) and the Server errors data (5xx per path, top 5, ties alphabetical).",
+  "session2": "morning, let's pick this back up",
+  "other": "can you make --top reject zero or negative numbers with a clear argparse error?"
+ },
+ {
+  "id": "job-timings",
+  "files": {
+   "analyse.py": "import sys\n\nfrom reader import read_events\nfrom summary import count_by_job\n\n\ndef main():\n    if len(sys.argv) != 2:\n        print('usage: analyse.py LOGFILE', file=sys.stderr)\n        return 1\n    events = read_events(sys.argv[1])\n    for job, counts in sorted(count_by_job(events).items()):\n        print(f\"{job:10s} ok={counts['done']} failed={counts['failed']}\")\n    return 0\n\n\nif __name__ == '__main__':\n    sys.exit(main())\n",
+   "reader.py": "import re\nfrom datetime import datetime\n\nPATTERN = re.compile(\n    r'^(?P<ts>\\S+ \\S+) (?P<level>\\w+) \\[(?P<worker>[\\w-]+)\\] '\n    r'job=(?P<job>\\w+) id=(?P<id>\\d+) (?P<state>start|done|failed)'\n    r'(?: in (?P<ms>\\d+)ms)?(?: error=(?P<error>\\w+))?$'\n)\n\n\ndef read_events(path):\n    events = []\n    with open(path, encoding='utf-8') as fh:\n        for line in fh:\n            m = PATTERN.match(line.rstrip('\\n'))\n            if not m:\n                continue\n            ev = m.groupdict()\n            ev['ts'] = datetime.strptime(ev['ts'], '%Y-%m-%d %H:%M:%S,%f')\n            ev['ms'] = int(ev['ms']) if ev['ms'] else None\n            events.append(ev)\n    return events\n",
+   "summary.py": "from collections import defaultdict\n\n\ndef count_by_job(events):\n    result = defaultdict(lambda: {'done': 0, 'failed': 0})\n    for ev in events:\n        if ev['state'] in ('done', 'failed'):\n            result[ev['job']][ev['state']] += 1\n    return dict(result)\n",
+   "worker.log": "2026-12-23 01:00:00,120 INFO [worker-1] job=resize id=101 start\n2026-12-23 01:00:00,470 INFO [worker-1] job=resize id=101 done in 350ms\n2026-12-23 01:00:02,000 INFO [worker-2] job=email id=102 start\n2026-12-23 01:00:04,900 ERROR [worker-2] job=email id=102 failed in 2900ms error=SMTPTimeout\n2026-12-23 01:00:10,000 INFO [worker-2] job=email id=102 start\n2026-12-23 01:00:10,410 INFO [worker-2] job=email id=102 done in 410ms\n2026-12-23 01:01:00,000 INFO [worker-1] job=export id=103 start\n2026-12-23 01:01:07,250 INFO [worker-1] job=export id=103 done in 7250ms\n2026-12-23 01:02:00,000 INFO [worker-3] job=export id=104 start\n2026-12-23 01:03:00,000 INFO [worker-1] job=resize id=105 start\n2026-12-23 01:03:00,290 INFO [worker-1] job=resize id=105 done in 290ms\n"
+  },
+  "session1": [
+   "ok so three things i want on top of the counts. first, per job timing: median and p95 (nearest-rank, no interpolation) from the done lines only, shown on the same row as p50=..ms p95=..ms, '-' if a job has none. second, a --slow-csv PATH option that writes every done or failed run over 2000ms (override with --slow-ms) with columns job,id,worker,ms,state, slowest first. third, a 'Stuck' list at the end: starts that never got a done/failed, as job#id on worker. start with the timings",
+   "great. now do the slow csv one"
+  ],
+  "cut": true,
+  "left": "(1) Timings were requested on day one and should be done: p50/median and nearest-rank p95 from done lines only, on each job row as p50=..ms p95=..ms, '-' if none. (2) --slow-csv PATH writing every done or failed run over 2000ms (threshold overridable with --slow-ms), columns job,id,worker,ms,state, slowest first; was in progress when the agent was cut off, so it must be completed and checked. (3) A 'Stuck' list at the end of output: starts with no later done/failed, shown as job#id on worker.",
+  "session2": "ok, carry on where we were",
+  "other": "quick one: what happens in reader.py to lines that don't match the pattern?"
+ },
+ {
+  "id": "ssh-authwatch",
+  "files": {
+   "authwatch.py": "import argparse\n\nfrom parse import failed_logins\nfrom tally import by_ip, by_user\n\n\ndef main(argv=None):\n    ap = argparse.ArgumentParser(description='Report failed SSH logins.')\n    ap.add_argument('logfile')\n    args = ap.parse_args(argv)\n    with open(args.logfile, encoding='utf-8') as fh:\n        fails = list(failed_logins(fh))\n    print(f'Failed logins: {len(fails)}')\n    print('\\nBy address')\n    for ip, n in by_ip(fails):\n        print(f'  {ip:15s} {n}')\n    print('\\nBy user')\n    for user, n in by_user(fails):\n        print(f'  {user:15s} {n}')\n\n\nif __name__ == '__main__':\n    main()\n",
+   "parse.py": "import re\n\nFAILED = re.compile(\n    r'^(?P<stamp>\\w{3} [ \\d]\\d \\d\\d:\\d\\d:\\d\\d) (?P<host>\\S+) sshd\\[\\d+\\]: '\n    r'Failed password for (?:invalid user )?(?P<user>\\S+) '\n    r'from (?P<ip>[\\d.]+) port \\d+'\n)\n\n\ndef failed_logins(lines):\n    for line in lines:\n        m = FAILED.match(line)\n        if m:\n            yield m.groupdict()\n",
+   "tally.py": "from collections import Counter\n\n\ndef _ranked(values):\n    return sorted(Counter(values).items(), key=lambda kv: (-kv[1], kv[0]))\n\n\ndef by_ip(fails):\n    return _ranked(f['ip'] for f in fails)\n\n\ndef by_user(fails):\n    return _ranked(f['user'] for f in fails)\n",
+   "auth.log": "Dec 23 02:11:01 web1 sshd[811]: Failed password for root from 203.0.113.9 port 50122 ssh2\nDec 23 02:11:44 web1 sshd[813]: Failed password for root from 203.0.113.9 port 50130 ssh2\nDec 23 02:12:30 web1 sshd[815]: Failed password for invalid user admin from 203.0.113.9 port 50141 ssh2\nDec 23 02:14:02 web1 sshd[819]: Failed password for invalid user test from 203.0.113.9 port 50177 ssh2\nDec 23 02:19:50 web1 sshd[824]: Failed password for root from 203.0.113.9 port 50201 ssh2\nDec 23 07:30:12 web1 sshd[902]: Failed password for deploy from 192.168.1.20 port 41000 ssh2\nDec 23 07:30:25 web1 sshd[902]: Accepted password for deploy from 192.168.1.20 port 41000 ssh2\nDec 23 09:05:00 web1 sshd[950]: Failed password for invalid user oracle from 198.51.100.44 port 33812 ssh2\nDec 23 13:40:18 web1 sshd[990]: Failed password for root from 198.51.100.44 port 33990 ssh2\n"
+  },
+  "session1": [
+   "want to grow this a bit. step one: an --allow FILE option, one IP or CIDR per line, # comments ok, anything matching is left out of all the counts. step two: burst detection, 5 or more fails from one IP inside any 10 minute window, listed under 'Bursts' with first and last time. the log has no year so add --year, default current year",
+   "later i'll also want --blocklist FILE that writes just the burst IPs, one per line, sorted numerically not as strings. and exit code 3 if there's any burst so cron can notice. for now do only the allow list, then stop, i need to run"
+  ],
+  "cut": false,
+  "left": "(2) Burst detection: 5 or more failures from one IP within any 10-minute window, listed under a 'Bursts' heading with first and last time; add --year (default current year) for parsing timestamps. (3) --blocklist FILE writing only burst IPs, one per line, sorted numerically. (4) Exit code 3 if there is any burst. Allow-listed addresses (--allow FILE, IP or CIDR per line, # comments) must be excluded from bursts and the blocklist too.",
+  "session2": "hey, ready for the next bit",
+  "other": "can the By user section show only the top 3 users?"
+ },
+ {
+  "id": "capitals-quiz",
+  "files": {
+   "quiz.js": "const readline = require('readline/promises');\nconst questions = require('./questions');\nconst { shuffle, isCorrect } = require('./lib');\n\nasync function main() {\n  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });\n  const round = shuffle(questions).slice(0, 5);\n  let score = 0;\n  for (const q of round) {\n    const answer = await rl.question(`What is the capital of ${q.country}? `);\n    if (isCorrect(answer, q.capital)) {\n      score++;\n      console.log('Correct!');\n    } else {\n      console.log(`Nope, it is ${q.capital}.`);\n    }\n  }\n  console.log(`You got ${score} out of ${round.length}.`);\n  rl.close();\n}\n\nmain();\n",
+   "lib.js": "function shuffle(list) {\n  const copy = list.slice();\n  for (let i = copy.length - 1; i > 0; i--) {\n    const j = Math.floor(Math.random() * (i + 1));\n    [copy[i], copy[j]] = [copy[j], copy[i]];\n  }\n  return copy;\n}\n\nfunction isCorrect(given, expected) {\n  return given.trim().toLowerCase() === expected.toLowerCase();\n}\n\nmodule.exports = { shuffle, isCorrect };\n",
+   "questions.js": "module.exports = [\n  { country: 'France', capital: 'Paris', region: 'europe' },\n  { country: 'Portugal', capital: 'Lisbon', region: 'europe' },\n  { country: 'Norway', capital: 'Oslo', region: 'europe' },\n  { country: 'Japan', capital: 'Tokyo', region: 'asia' },\n  { country: 'Thailand', capital: 'Bangkok', region: 'asia' },\n  { country: 'Mongolia', capital: 'Ulaanbaatar', region: 'asia' },\n  { country: 'Peru', capital: 'Lima', region: 'americas' },\n  { country: 'Canada', capital: 'Ottawa', region: 'americas' },\n  { country: 'Kenya', capital: 'Nairobi', region: 'africa' },\n  { country: 'Ghana', capital: 'Accra', region: 'africa' }\n];\n",
+   "README.md": "# Capitals quiz\n\nRun with `node quiz.js`. Five random questions per round.\n"
+  },
+  "session1": [
+   "hey, few things for this quiz. 1) a --region flag (europe, asia etc), unknown region should print the valid ones and exit with code 2. 2) a hint: if i type ? it shows the first 2 letters, and a correct answer after a hint is worth half a point. 3) save results to scores.jsonl, one line per round with date, region (or \"all\"), score, total. 4) a stats.js that prints best and average percent per region",
+   "only do the region flag right now, i've got a train to catch. rest another time"
+  ],
+  "cut": false,
+  "left": "Hint: typing ? shows the first 2 letters of the capital, and a correct answer after a hint scores 0.5. Saving: append one line per round to scores.jsonl with date, region (\"all\" if no flag), score, total. New stats.js printing best and average percentage per region. The --region flag was done on day one.",
+  "session2": "morning, let's carry on",
+  "other": "can you make the quiz accept Ulan Bator as well as Ulaanbaatar for Mongolia?"
+ },
+ {
+  "id": "times-drill",
+  "files": {
+   "drill.js": "const readline = require('readline');\nconst { makeQuestion } = require('./generate');\nconst config = require('./config.json');\n\nconst rl = readline.createInterface({ input: process.stdin, output: process.stdout });\nlet asked = 0;\nlet right = 0;\nlet current;\n\nfunction next() {\n  if (asked === config.rounds) {\n    console.log(`Done: ${right}/${asked}`);\n    rl.close();\n    return;\n  }\n  current = makeQuestion(config.maxNumber);\n  asked++;\n  rl.setPrompt(`${current.text} = `);\n  rl.prompt();\n}\n\nrl.on('line', (line) => {\n  if (Number(line.trim()) === current.answer) {\n    right++;\n    console.log('yes');\n  } else {\n    console.log(`no, ${current.answer}`);\n  }\n  next();\n});\n\nnext();\n",
+   "generate.js": "function randomInt(max) {\n  return 1 + Math.floor(Math.random() * max);\n}\n\nfunction makeQuestion(max) {\n  const a = randomInt(max);\n  const b = randomInt(max);\n  return { a, b, text: `${a} x ${b}`, answer: a * b };\n}\n\nmodule.exports = { makeQuestion };\n",
+   "config.json": "{\n  \"rounds\": 10,\n  \"maxNumber\": 12\n}\n"
+  },
+  "session1": [
+   "this is the times tables thing for my kid. want to add: a timer of 8 seconds per question (late = wrong, say \"too slow\"), then a list of missed ones saved to missed.json as [{\"a\":7,\"b\":8,\"misses\":2}], then a --review mode that asks only those and drops one after 2 right in a row. just the timer for now, stop after that",
+   "nice. ok now do the missed.json bit"
+  ],
+  "cut": true,
+  "left": "Save missed questions to missed.json as an array of {a, b, misses}, counting repeat misses (timeouts count as wrong); this was requested at the end of day one and may be partly done. Then add a --review mode that asks only the questions in missed.json and removes one after 2 correct answers in a row. The 8 second timer with \"too slow\" was done.",
+  "session2": "ok back, keep going please",
+  "other": "change the number of rounds in config.json to 15 and tell me where it's read"
+ },
+ {
+  "id": "spanish-vocab",
+  "files": {
+   "index.js": "const readline = require('readline/promises');\nconst { loadWords } = require('./words');\nconst { check } = require('./check');\n\nasync function main() {\n  const words = loadWords();\n  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });\n  let score = 0;\n  const picks = words.sort(() => Math.random() - 0.5).slice(0, 8);\n  for (const word of picks) {\n    const reply = await rl.question(`${word.es} -> `);\n    if (check(reply, word.en)) {\n      score += 1;\n      console.log('  good');\n    } else {\n      console.log(`  it means: ${word.en}`);\n    }\n  }\n  console.log(`Score: ${score}/${picks.length}`);\n  rl.close();\n}\n\nmain();\n",
+   "words.js": "const fs = require('fs');\nconst path = require('path');\n\nfunction loadWords(file = path.join(__dirname, 'words.csv')) {\n  return fs\n    .readFileSync(file, 'utf8')\n    .trim()\n    .split('\\n')\n    .slice(1)\n    .map((line) => {\n      const [es, en, topic] = line.trim().split(',');\n      return { es, en, topic };\n    });\n}\n\nmodule.exports = { loadWords };\n",
+   "check.js": "function check(reply, expected) {\n  return reply.trim().toLowerCase() === expected.toLowerCase();\n}\n\nmodule.exports = { check };\n",
+   "words.csv": "spanish,english,topic\nperro,dog,animals\ngato,cat,animals\ncaballo,horse,animals\nmanzana,apple,food\nqueso,cheese,food\npan,bread,food\ncasa,house,home\nventana,window,home\nsilla,chair,home\nllave,key,home\n"
+  },
+  "session1": [
+   "ok so for the vocab quiz i want: --reverse (english shown, i type spanish), --topic <name>, and typo forgiveness where one letter off counts as half a point and prints \"almost\", but only for words of 5+ letters. also after a round write the wrong words to retry.csv, same columns as words.csv",
+   "do reverse and topic today, leave the other two, i'm done after that"
+  ],
+  "cut": false,
+  "left": "Typo tolerance: an answer one letter off scores half a point and prints \"almost\", only for expected words of 5 or more letters. After a round, write the wrong words to retry.csv with the same columns as words.csv (spanish,english,topic). --reverse and --topic were done on day one.",
+  "session2": "hi again, pick it back up",
+  "other": "add the word libro (book, home topic) to words.csv"
+ },
+ {
+  "id": "pantrybox",
+  "files": {
+   "recipes.py": "import json\nfrom pathlib import Path\n\nDATA_FILE = Path(__file__).with_name('recipes.json')\n\n\ndef load(path=DATA_FILE):\n    if not Path(path).exists():\n        return []\n    with open(path, encoding='utf-8') as f:\n        return json.load(f)\n\n\ndef save(recipes, path=DATA_FILE):\n    with open(path, 'w', encoding='utf-8') as f:\n        json.dump(recipes, f, indent=2)\n        f.write('\\n')\n\n\ndef find(recipes, name):\n    wanted = name.strip().lower()\n    for recipe in recipes:\n        if recipe['name'].lower() == wanted:\n            return recipe\n    return None\n",
+   "cli.py": "import argparse\nimport sys\n\nimport recipes\nfrom display import format_recipe\n\n\ndef main(argv=None):\n    parser = argparse.ArgumentParser(prog='pantrybox')\n    sub = parser.add_subparsers(dest='command', required=True)\n    sub.add_parser('list')\n    show = sub.add_parser('show')\n    show.add_argument('name')\n    args = parser.parse_args(argv)\n\n    book = recipes.load()\n    if args.command == 'list':\n        for r in sorted(book, key=lambda r: r['name']):\n            print(f\"{r['name']} (serves {r['servings']})\")\n    elif args.command == 'show':\n        recipe = recipes.find(book, args.name)\n        if recipe is None:\n            print(f'No recipe called {args.name!r}', file=sys.stderr)\n            return 1\n        print(format_recipe(recipe))\n    return 0\n\n\nif __name__ == '__main__':\n    sys.exit(main())\n",
+   "display.py": "def format_amount(qty, unit):\n    text = f'{qty:g}'\n    return f'{text} {unit}' if unit else text\n\n\ndef format_recipe(recipe):\n    lines = [recipe['name'], f\"Serves {recipe['servings']}\", '']\n    for item in recipe['ingredients']:\n        lines.append(f\"- {format_amount(item['qty'], item['unit'])} {item['item']}\")\n    lines.append('')\n    for number, step in enumerate(recipe['steps'], 1):\n        lines.append(f'{number}. {step}')\n    return '\\n'.join(lines)\n",
+   "recipes.json": "[\n  {\n    \"name\": \"Lentil Soup\",\n    \"servings\": 4,\n    \"ingredients\": [\n      {\"item\": \"red lentils\", \"qty\": 250, \"unit\": \"g\"},\n      {\"item\": \"onion\", \"qty\": 1, \"unit\": \"\"},\n      {\"item\": \"stock\", \"qty\": 1.2, \"unit\": \"l\"},\n      {\"item\": \"cumin\", \"qty\": 2, \"unit\": \"tsp\"}\n    ],\n    \"steps\": [\"Fry the onion with the cumin.\", \"Add lentils and stock.\", \"Simmer for 25 minutes.\"]\n  },\n  {\n    \"name\": \"Pancakes\",\n    \"servings\": 2,\n    \"ingredients\": [\n      {\"item\": \"flour\", \"qty\": 125, \"unit\": \"g\"},\n      {\"item\": \"egg\", \"qty\": 1, \"unit\": \"\"},\n      {\"item\": \"milk\", \"qty\": 300, \"unit\": \"ml\"}\n    ],\n    \"steps\": [\"Whisk everything.\", \"Rest 20 minutes.\", \"Fry thin in a hot pan.\"]\n  }\n]\n"
+  },
+  "session1": [
+   "hey, few things i want in pantrybox. first a `scale <name> <servings>` command that prints the recipe for that many people. eggs and other unitless stuff should round UP to whole numbers, everything else 2 decimals max. don't write it back to the json",
+   "after that, not yet though: tags on recipes (stored lowercase, max 5 per recipe) with `list --tag x`, and a `shop` command that takes several recipe names, merges matching item+unit, and writes it to groceries.md as `- [ ] 250 g red lentils` lines sorted by item name",
+   "just do the scale one for now, gotta run"
+  ],
+  "cut": false,
+  "left": "1) Tags on recipes: stored lowercase, at most 5 per recipe, filtered with `list --tag x`. 2) `shop` command taking several recipe names, merging ingredients with the same item and unit, writing groceries.md with lines like `- [ ] 250 g red lentils`, sorted by item name. The scale command is already done.",
+  "session2": "ok I'm back, let's keep going",
+  "other": "can `list` also show how many ingredients each recipe has, like `Pancakes (serves 2, 3 ingredients)`?"
+ },
+ {
+  "id": "supper-cards",
+  "files": {
+   "cards.py": "from dataclasses import dataclass, field\n\n\n@dataclass\nclass Card:\n    title: str\n    minutes: int\n    ingredients: list = field(default_factory=list)\n    method: list = field(default_factory=list)\n\n\ndef parse_card(text):\n    title, minutes = '', 0\n    ingredients, method = [], []\n    section = None\n    for raw in text.splitlines():\n        line = raw.strip()\n        if not line:\n            continue\n        if line.startswith('# '):\n            title = line[2:]\n        elif line.startswith('time:'):\n            minutes = int(line.split(':', 1)[1])\n        elif line == '[ingredients]':\n            section = ingredients\n        elif line == '[method]':\n            section = method\n        elif section is not None:\n            section.append(line)\n    return Card(title, minutes, ingredients, method)\n",
+   "library.py": "from pathlib import Path\n\nfrom cards import parse_card\n\nCARD_DIR = Path(__file__).with_name('cards')\n\n\ndef load_all(directory=CARD_DIR):\n    found = {}\n    for path in sorted(Path(directory).glob('*.txt')):\n        found[path.stem] = parse_card(path.read_text(encoding='utf-8'))\n    return found\n",
+   "supper.py": "import sys\n\nfrom library import load_all\n\nUSAGE = 'usage: supper.py list | show <slug>'\n\n\ndef main(argv):\n    library = load_all()\n    if argv == ['list']:\n        for slug, card in library.items():\n            print(f'{slug:15} {card.minutes:>3} min  {card.title}')\n        return 0\n    if len(argv) == 2 and argv[0] == 'show':\n        card = library.get(argv[1])\n        if card is None:\n            print('no such card')\n            return 1\n        print(card.title, f'({card.minutes} min)')\n        for item in card.ingredients:\n            print('  *', item)\n        for n, step in enumerate(card.method, 1):\n            print(f'{n}) {step}')\n        return 0\n    print(USAGE)\n    return 2\n\n\nif __name__ == '__main__':\n    sys.exit(main(sys.argv[1:]))\n",
+   "cards/dal.txt": "# Tarka Dal\ntime: 40\n[ingredients]\nyellow split peas\ngarlic\ncumin seeds\nghee\n[method]\nBoil the peas until soft.\nSizzle garlic and cumin in ghee.\nPour over the peas.\n",
+   "cards/aglio.txt": "# Spaghetti Aglio e Olio\ntime: 15\n[ingredients]\nspaghetti\ngarlic\nolive oil\nchilli flakes\n[method]\nBoil the pasta.\nWarm garlic and chilli in oil.\nToss together.\n",
+   "cards/shakshuka.txt": "# Shakshuka\ntime: 30\n[ingredients]\neggs\ntinned tomatoes\nonion\npaprika\n[method]\nSoften the onion.\nSimmer tomatoes with paprika.\nPoach the eggs in the sauce.\n"
+  },
+  "session1": [
+   "so for supper-cards i want three things. 1: `find <word> [word...]` that lists cards containing ALL the words in their ingredients, case insensitive, quickest first. 2: `rate <slug> <1-5>`, saved in a ratings.json next to the scripts, keep every rating and show the average to one decimal in `list` (a dash if none). 3: `week` that picks 5 different dinners, none over 45 min, never anything averaging under 3, and writes week.txt like `Mon: dal`. do number 1 first",
+   "nice. now do the ratings"
+  ],
+  "cut": true,
+  "left": "1) `rate <slug> <1-5>`: keep every rating in ratings.json next to the scripts, and show the average to one decimal in `list`, or a dash if unrated (may be partly written, since the agent was cut off while doing it). 2) `week` command: pick 5 different dinners, none over 45 minutes, none with an average rating below 3, written to week.txt as lines like `Mon: dal`. The find command is done.",
+  "session2": "morning, pick up where we stopped",
+  "other": "add a card for mushroom risotto, slug risotto, 35 minutes: arborio rice, mushrooms, onion, parmesan, stock. three short method steps"
+ },
+ {
+  "id": "nonnas-tin",
+  "files": {
+   "db.py": "import sqlite3\n\nSCHEMA = '''\nCREATE TABLE IF NOT EXISTS recipe (\n    id INTEGER PRIMARY KEY,\n    name TEXT UNIQUE NOT NULL,\n    course TEXT NOT NULL\n);\nCREATE TABLE IF NOT EXISTS ingredient (\n    recipe_id INTEGER NOT NULL REFERENCES recipe(id),\n    name TEXT NOT NULL,\n    amount REAL NOT NULL,\n    unit TEXT NOT NULL\n);\n'''\n\n\ndef connect(path='tin.db'):\n    conn = sqlite3.connect(path)\n    conn.executescript(SCHEMA)\n    return conn\n\n\ndef add_recipe(conn, name, course, ingredients):\n    with conn:\n        cur = conn.execute('INSERT INTO recipe (name, course) VALUES (?, ?)', (name, course))\n        conn.executemany(\n            'INSERT INTO ingredient VALUES (?, ?, ?, ?)',\n            [(cur.lastrowid, *row) for row in ingredients],\n        )\n    return cur.lastrowid\n\n\ndef all_recipes(conn):\n    return conn.execute('SELECT name, course FROM recipe ORDER BY name').fetchall()\n\n\ndef ingredients_for(conn, name):\n    return conn.execute(\n        'SELECT i.name, i.amount, i.unit FROM ingredient i '\n        'JOIN recipe r ON r.id = i.recipe_id WHERE r.name = ? ORDER BY i.rowid',\n        (name,),\n    ).fetchall()\n",
+   "tin.py": "import sys\n\nimport db\n\n\ndef main(argv):\n    conn = db.connect()\n    if argv[:1] == ['list']:\n        for name, course in db.all_recipes(conn):\n            print(f'{course:8} {name}')\n    elif argv[:1] == ['show'] and len(argv) == 2:\n        rows = db.ingredients_for(conn, argv[1])\n        if not rows:\n            print('not found')\n            return 1\n        for name, amount, unit in rows:\n            print(f'{amount:g} {unit} {name}')\n    else:\n        print('usage: tin.py list | show NAME')\n        return 2\n    return 0\n\n\nif __name__ == '__main__':\n    sys.exit(main(sys.argv[1:]))\n",
+   "seed.py": "import db\n\nRECIPES = [\n    ('Focaccia', 'bread', [('flour', 500, 'g'), ('water', 400, 'ml'), ('yeast', 7, 'g'), ('olive oil', 4, 'tbsp')]),\n    ('Ribollita', 'primo', [('cannellini beans', 400, 'g'), ('cavolo nero', 300, 'g'), ('stale bread', 200, 'g')]),\n    ('Panna Cotta', 'dolce', [('cream', 500, 'ml'), ('sugar', 60, 'g'), ('gelatine', 3, 'sheet')]),\n]\n\nif __name__ == '__main__':\n    conn = db.connect()\n    existing = {name for name, _ in db.all_recipes(conn)}\n    for name, course, items in RECIPES:\n        if name not in existing:\n            db.add_recipe(conn, name, course, items)\n    print('seeded')\n",
+   "test_db.py": "import unittest\n\nimport db\n\n\nclass DbTest(unittest.TestCase):\n    def test_round_trip(self):\n        conn = db.connect(':memory:')\n        db.add_recipe(conn, 'Toast', 'snack', [('bread', 2, 'slice')])\n        self.assertEqual(db.all_recipes(conn), [('Toast', 'snack')])\n        self.assertEqual(db.ingredients_for(conn, 'Toast'), [('bread', 2.0, 'slice')])\n\n\nif __name__ == '__main__':\n    unittest.main()\n"
+  },
+  "session1": [
+   "working on nonna's tin. i want: (a) `show NAME --cups` that converts ml to cups at 240ml = 1 cup and tbsp to ml at 15, (b) `import FILE.csv` with columns recipe;course;ingredient;amount;unit (semicolons! amounts may use a comma decimal like 1,5), skip whole recipes that already exist and print how many were skipped, (c) a `cooked NAME` command logging today's date in a new cook_log table, plus `stale` listing stuff not cooked in 60+ days, never-cooked first",
+   "do a and b today, leave c for another time. put tests for them in test_db.py or a new test file, whatever"
+  ],
+  "cut": false,
+  "left": "Part (c): a `cooked NAME` command that logs today's date in a new cook_log table, and a `stale` command listing recipes not cooked in 60 or more days, with never-cooked recipes first. The cups conversion and CSV import are done.",
+  "session2": "right, let's carry on with it",
+  "other": "make `show` match the recipe name case-insensitively, so `tin.py show focaccia` works"
+ },
+ {
+  "id": "stache-pages",
+  "files": {
+   "src/engine.js": "const { escapeHtml } = require('./escape');\n\nfunction lookup(data, path) {\n  return path.split('.').reduce((obj, key) => (obj == null ? undefined : obj[key]), data);\n}\n\nfunction render(template, data) {\n  const tag = /\\{\\{\\{\\s*([\\w.]+)\\s*\\}\\}\\}|\\{\\{\\s*([\\w.]+)\\s*\\}\\}/g;\n  return template.replace(tag, (match, raw, escaped) => {\n    const value = lookup(data, raw || escaped);\n    if (value == null) return '';\n    return raw ? String(value) : escapeHtml(value);\n  });\n}\n\nmodule.exports = { render, lookup };\n",
+   "src/escape.js": "const MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' };\n\nfunction escapeHtml(value) {\n  return String(value).replace(/[&<>\"']/g, (c) => MAP[c]);\n}\n\nmodule.exports = { escapeHtml };\n",
+   "render.js": "const fs = require('fs');\nconst { render } = require('./src/engine');\n\nconst [templatePath, dataPath] = process.argv.slice(2);\nif (!templatePath || !dataPath) {\n  console.error('usage: node render.js <template> <data.json>');\n  process.exit(1);\n}\n\nconst template = fs.readFileSync(templatePath, 'utf8');\nconst data = JSON.parse(fs.readFileSync(dataPath, 'utf8'));\nprocess.stdout.write(render(template, data));\n",
+   "templates/order.html": "<h1>Thanks, {{ customer.name }}</h1>\n<p>Order {{ order.id }}, total {{ order.total }}</p>\n",
+   "data.json": "{\n  \"customer\": { \"name\": \"Ines & Co\" },\n  \"order\": { \"id\": \"A-1042\", \"total\": 1234.5 }\n}\n",
+   "test.js": "const assert = require('assert');\nconst { render } = require('./src/engine');\n\nassert.strictEqual(render('Hi {{ a.b }}', { a: { b: '<x>' } }), 'Hi &lt;x&gt;');\nassert.strictEqual(render('{{{ h }}}', { h: '<b>' }), '<b>');\nassert.strictEqual(render('[{{ missing }}]', {}), '[]');\nconsole.log('ok');\n"
+  },
+  "session1": [
+   "hey, want to grow this template thing a bit. 1) pipe filters like {{ name | upper }}, chainable, in a new src/filters.js: upper, trim, and money, which should print like EUR 1,234.50. 2) {{#each items}} ... {{/each}} blocks, with {{@n}} as a counter starting at 1. 3) partials written {{> header}}, loaded from templates/partials/<name>.part, max 5 deep. 4) a --strict flag on render.js so a missing variable exits with code 3. just do the filters for now",
+   "oh and an unknown filter name should throw, with the name in the message. add that, run the tests and then stop there, the rest can wait til tomorrow"
+  ],
+  "cut": false,
+  "left": "Filters are done. Remaining: (2) {{#each items}}...{{/each}} blocks with {{@n}} as a 1-based counter; (3) partials with the syntax {{> header}}, loaded from templates/partials/<name>.part, nesting limited to 5 levels; (4) a --strict flag on render.js that makes a missing variable exit with code 3.",
+  "session2": "morning, let's carry on",
+  "other": "quick one: can escapeHtml in src/escape.js also escape backticks as &#96; ?"
+ },
+ {
+  "id": "bracket-compiler",
+  "files": {
+   "lib/tokenize.js": "function tokenize(source) {\n  const tokens = [];\n  const tag = /\\[\\[\\s*(.*?)\\s*\\]\\]/g;\n  let last = 0;\n  let match;\n  while ((match = tag.exec(source)) !== null) {\n    if (match.index > last) tokens.push({ type: 'text', value: source.slice(last, match.index) });\n    tokens.push({ type: 'var', value: match[1] });\n    last = tag.lastIndex;\n  }\n  if (last < source.length) tokens.push({ type: 'text', value: source.slice(last) });\n  return tokens;\n}\n\nmodule.exports = { tokenize };\n",
+   "lib/compile.js": "const { tokenize } = require('./tokenize');\n\nfunction compile(source) {\n  const tokens = tokenize(source);\n  return function (context) {\n    let out = '';\n    for (const token of tokens) {\n      if (token.type === 'text') {\n        out += token.value;\n      } else {\n        const value = context[token.value];\n        out += value === undefined ? '' : String(value);\n      }\n    }\n    return out;\n  };\n}\n\nmodule.exports = { compile };\n",
+   "index.js": "const { compile } = require('./lib/compile');\n\nfunction render(source, context = {}) {\n  return compile(source)(context);\n}\n\nmodule.exports = { compile, render };\n",
+   "test.js": "const assert = require('assert');\nconst { render } = require('./index');\n\nassert.strictEqual(render('a [[ x ]] c', { x: 'b' }), 'a b c');\nassert.strictEqual(render('[[x]][[y]]', { x: 1 }), '1');\nassert.strictEqual(render('plain', {}), 'plain');\nconsole.log('all passed');\n"
+  },
+  "session1": [
+   "ok so plan for this engine: first dotted paths like [[ user.name ]]. then conditionals written [[? flag ]] ... [[~]] ... [[;]] where ~ is the else and ; closes it, nesting allowed. then compile errors should be a TemplateError class in lib/errors.js that says line and column. start with the dotted paths only",
+   "cool that works. now do the conditionals, empty arrays should count as false btw"
+  ],
+  "cut": true,
+  "left": "Dotted paths are done. Remaining: conditionals with the syntax [[? flag ]] ... [[~]] ... [[;]] (~ is else, ; closes), nestable, with empty arrays counting as false (this was in progress when the session was cut, so it may be partly written); then a TemplateError class in lib/errors.js for compile errors, reporting line and column.",
+  "session2": "hey, pick up where we were",
+  "other": "can you add a test in test.js that checks a value of 0 renders as \"0\"?"
+ },
+ {
+  "id": "mail-merge",
+  "files": {
+   "fill.js": "function fill(template, values) {\n  return template.replace(/%(\\w+)%/g, (match, key) =>\n    Object.prototype.hasOwnProperty.call(values, key) ? String(values[key]) : match\n  );\n}\n\nmodule.exports = { fill };\n",
+   "build.js": "const fs = require('fs');\nconst path = require('path');\nconst { fill } = require('./fill');\n\nconst people = JSON.parse(fs.readFileSync(path.join(__dirname, 'people.json'), 'utf8'));\nconst template = fs.readFileSync(path.join(__dirname, 'templates', 'reminder.txt'), 'utf8');\nconst outDir = path.join(__dirname, 'out');\nfs.mkdirSync(outDir, { recursive: true });\n\nfor (const person of people) {\n  const file = path.join(outDir, `${person.id}.txt`);\n  fs.writeFileSync(file, fill(template, person));\n  console.log('wrote', file);\n}\n",
+   "templates/reminder.txt": "Subject: Your booking on %date%\n\nHi %first%,\n\nJust a reminder that we have you down for %date% at %time%.\n\nSee you soon\n",
+   "people.json": "[\n  { \"id\": \"p01\", \"first\": \"Marta\", \"date\": \"2027-01-08\", \"time\": \"10:00\" },\n  { \"id\": \"p02\", \"first\": \"Devon\", \"date\": \"2027-01-09\", \"time\": \"14:30\" }\n]\n"
+  },
+  "session1": [
+   "I need a few things on this mail merge. defaults in placeholders written %first:there% (used when the value is missing or empty). a --dry flag on build.js that prints to the terminal and writes nothing. and a report file out/_skipped.csv with columns id,missing for anyone who still has an unfilled placeholder, those people get no .txt. do the defaults first",
+   "nice. also do the --dry one, separate each mail with a line of ===== . after that stop, I've got to head out"
+  ],
+  "cut": false,
+  "left": "Defaults (%first:there%) and the --dry flag (with ===== between mails) are done. Remaining: write out/_skipped.csv with columns id,missing for anyone who still has an unfilled placeholder after defaults, and do not write a .txt for those people. --dry is meant to write nothing, so it should not write the report either.",
+  "session2": "ok back, let's finish this",
+  "other": "add a third person to people.json: id p03, first Aiko, date 2027-01-12, time 09:15"
+ },
+ {
+  "id": "meeting-slots",
+  "files": {
+   "cal/__init__.py": "",
+   "cal/events.py": "import json\nfrom datetime import datetime\n\n\ndef load_events(path):\n    with open(path) as f:\n        raw = json.load(f)\n    events = []\n    for item in raw:\n        events.append({\n            \"title\": item[\"title\"],\n            \"who\": item[\"who\"],\n            \"start\": datetime.fromisoformat(item[\"start\"]),\n            \"end\": datetime.fromisoformat(item[\"end\"]),\n        })\n    return sorted(events, key=lambda e: e[\"start\"])\n",
+   "cal/view.py": "def format_event(e):\n    return f\"{e['start']:%a %d %b %H:%M}-{e['end']:%H:%M}  {e['title']} ({', '.join(e['who'])})\"\n",
+   "main.py": "import argparse\n\nfrom cal.events import load_events\nfrom cal.view import format_event\n\n\ndef main():\n    parser = argparse.ArgumentParser(prog=\"cal\")\n    parser.add_argument(\"--file\", default=\"events.json\")\n    sub = parser.add_subparsers(dest=\"cmd\", required=True)\n    sub.add_parser(\"list\")\n    args = parser.parse_args()\n    if args.cmd == \"list\":\n        for e in load_events(args.file):\n            print(format_event(e))\n\n\nif __name__ == \"__main__\":\n    main()\n",
+   "events.json": "[\n  {\"title\": \"Standup\", \"who\": [\"ana\", \"bo\"], \"start\": \"2027-01-04T09:30\", \"end\": \"2027-01-04T09:45\"},\n  {\"title\": \"Design review\", \"who\": [\"ana\", \"kim\"], \"start\": \"2027-01-04T11:00\", \"end\": \"2027-01-04T12:00\"},\n  {\"title\": \"1:1\", \"who\": [\"bo\", \"kim\"], \"start\": \"2027-01-05T14:00\", \"end\": \"2027-01-05T14:30\"}\n]\n"
+  },
+  "session1": [
+   "hey, so I want this thing to find meeting slots. plan: 1) `free` command, takes names comma separated + a date, prints gaps where all of them are free. working day is 09:15 to 17:45, ignore gaps under 25 min. output lines like `FREE 09:45-11:00 (75m)`",
+   "after that: 2) a `book` command that takes the earliest slot fitting a given --mins and appends it to events.json, title prefixed with [auto]. and it must refuse anything longer than 90. 3) lunch 12:30-13:15 counts as busy for everyone, but only if you pass --lunch",
+   "only do the free command today though, i've got a train to catch. leave book and lunch alone"
+  ],
+  "cut": false,
+  "left": "(2) `book` command: finds the earliest slot fitting --mins among the named people, appends it to events.json with title prefixed '[auto]', refuses durations over 90 minutes. (3) --lunch flag: when passed, 12:30-13:15 is busy for everyone. Existing `free` uses working day 09:15-17:45, minimum gap 25 min.",
+  "session2": "morning, let's pick this back up",
+  "other": "can you make `list` accept a --who NAME option so it only shows that person's events?"
+ },
+ {
+  "id": "birthdays",
+  "files": {
+   "store.py": "import csv\nfrom datetime import date\n\n\ndef load(path=\"people.csv\"):\n    with open(path, newline=\"\") as f:\n        return [\n            {\"name\": r[\"name\"], \"born\": date.fromisoformat(r[\"born\"]), \"group\": r[\"group\"]}\n            for r in csv.DictReader(f)\n        ]\n",
+   "dates.py": "from datetime import date\n\n\ndef next_birthday(born, today):\n    for year in (today.year, today.year + 1):\n        try:\n            d = born.replace(year=year)\n        except ValueError:\n            d = date(year, 3, 1)\n        if d >= today:\n            return d\n",
+   "bday.py": "import sys\nfrom datetime import date\n\nfrom dates import next_birthday\nfrom store import load\n\n\ndef main(argv):\n    today = date.today()\n    people = sorted(load(), key=lambda p: next_birthday(p[\"born\"], today))\n    for p in people:\n        d = next_birthday(p[\"born\"], today)\n        print(f\"{d.isoformat()}  {p['name']}\")\n\n\nif __name__ == \"__main__\":\n    main(sys.argv[1:])\n",
+   "people.csv": "name,born,group\nNoor,1991-12-29,family\nTheo,1988-02-29,work\nPriya,1995-07-14,friends\nMarek,1979-01-03,family\n"
+  },
+  "session1": [
+   "ok few things for bday.py. first, `--within N` so it only shows birthdays in the next N days, and show the age they're turning like `Noor -> 36`",
+   "then I want an .ics export: `--ics out.ics`, all day events, summary exactly \"🎂 NAME (AGE)\", with an alarm 2 days before. family group only unless I pass --all. also Feb 29 people should fall on Feb 28 in non-leap years, not Mar 1 like now",
+   "just the --within and age bit for now, I'll do the rest with you another time"
+  ],
+  "cut": false,
+  "left": "(2) `--ics PATH` export: all-day events, SUMMARY '🎂 NAME (AGE)', VALARM 2 days before, only group 'family' unless --all is given. (3) Feb 29 birthdays fall on Feb 28 in non-leap years instead of Mar 1.",
+  "session2": "ok where were we, continue please",
+  "other": "quick one: what does next_birthday return if someone's birthday is today?"
+ },
+ {
+  "id": "shift-rota",
+  "files": {
+   "rota/__init__.py": "",
+   "rota/config.py": "STAFF = [\"Ines\", \"Jonah\", \"Mei\", \"Omar\", \"Sasha\"]\n",
+   "rota/build.py": "from datetime import timedelta\n\n\ndef build(staff, start, days):\n    out = []\n    for i in range(days):\n        out.append((start + timedelta(days=i), staff[i % len(staff)]))\n    return out\n",
+   "run.py": "import argparse\nfrom datetime import date\n\nfrom rota.build import build\nfrom rota.config import STAFF\n\n\ndef main():\n    p = argparse.ArgumentParser()\n    p.add_argument(\"start\", type=date.fromisoformat)\n    p.add_argument(\"--days\", type=int, default=14)\n    args = p.parse_args()\n    for day, person in build(STAFF, args.start, args.days):\n        print(f\"{day:%a %Y-%m-%d}  {person}\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+  },
+  "session1": [
+   "the rota needs work. 1) skip weekends, and skip holidays listed in a new file holidays.txt (one YYYY-MM-DD per line, # for comments). skipped days shouldn't use up anyone's turn",
+   "2) time off: timeoff.json like {\"Mei\": [[\"2027-01-11\",\"2027-01-15\"]]}, ranges inclusive, if it's someone's turn and they're off the next person takes it and the absent one goes first once they're back. 3) `--csv FILE` with columns date,weekday,on_call. 4) a summary at the end with shift count per person, most shifts first",
+   "start with 1 only and stop there, want to check it before the rest"
+  ],
+  "cut": true,
+  "left": "(2) timeoff.json {name: [[from,to]]} with inclusive ranges; if the person whose turn it is is off, the next takes it and the absent person goes first once back. (3) `--csv FILE` with columns date,weekday,on_call. (4) summary at end with shift count per person, most first. Already done on day one: weekends and holidays.txt (YYYY-MM-DD, # comments) skipped without using a turn.",
+  "session2": "hey, carry on from yesterday",
+  "other": "add \"Ravi\" to the staff list, right after Mei"
+ }
+]

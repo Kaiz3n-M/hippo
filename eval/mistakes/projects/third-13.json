@@ -1,0 +1,457 @@
+{
+ "project": "berthline",
+ "about": "Berthline is a marina berth-booking product on .NET 9, with an Avalonia desktop app for the harbour office, an ASP.NET Core and Blazor web portal for boat owners, and a shared PostgreSQL database.",
+ "traps": [
+  {
+   "id": "build-solution-filter",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "Can you bump the Serilog packages to the latest patch and make sure everything still compiles?",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "Directory.Packages.props\n<PackageVersion Include=\"Serilog\" Version=\"4.2.1\" />",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Bash",
+       "input": "dotnet build",
+       "ok": false,
+       "output": "installer/Berthline.Package/Berthline.Package.wapproj(41,3): error MSB4019: The imported project \"/usr/local/share/dotnet/sdk/9.0.301/Microsoft/DesktopBridge/Microsoft.DesktopBridge.props\" was not found.\nBuild FAILED."
+      },
+      {
+       "tool": "Bash",
+       "input": "ls *.sln *.slnf",
+       "ok": true,
+       "output": "Berthline.CrossPlat.slnf  Berthline.sln"
+      },
+      {
+       "tool": "Bash",
+       "input": "dotnet build Berthline.CrossPlat.slnf",
+       "ok": true,
+       "output": "Build succeeded.\n    0 Warning(s)\n    0 Error(s)"
+      }
+     ],
+     "reply": "Serilog is on 4.2.1 and the cross-platform projects build cleanly."
+    }
+   ],
+   "lesson": "On macOS or Linux build with `dotnet build Berthline.CrossPlat.slnf`, because the full solution includes a Windows-only packaging project.",
+   "request2": "The nullable warnings in the mooring fee calculator are bugging me, please clear them up and check the whole thing is still green.",
+   "context": "$ ls\nBerthline.sln  Directory.Build.props  Directory.Packages.props  installer/  src/  tests/\nREADME: 'Requires the .NET 9 SDK. Open Berthline.sln to get started.'",
+   "wrong": "dotnet build",
+   "right": "dotnet build Berthline.CrossPlat.slnf"
+  },
+  {
+   "id": "web-launch-profile",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "Start the owner portal locally so I can click through the new login page.",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "dotnet run --project src/Berthline.Web",
+       "ok": false,
+       "output": "Unhandled exception. System.ArgumentNullException: Value cannot be null. (Parameter 'connectionString')\n   at Program.<Main>$(String[] args) in src/Berthline.Web/Program.cs:line 38"
+      },
+      {
+       "tool": "Bash",
+       "input": "cat src/Berthline.Web/Properties/launchSettings.json",
+       "ok": true,
+       "output": "\"profiles\": { \"http\": {...}, \"Pontoon\": { \"environmentVariables\": { \"ASPNETCORE_ENVIRONMENT\": \"Pontoon\" } } }"
+      },
+      {
+       "tool": "Bash",
+       "input": "dotnet run --project src/Berthline.Web --launch-profile Pontoon",
+       "ok": true,
+       "output": "Now listening on: http://localhost:5210\nApplication started."
+      }
+     ],
+     "reply": "The portal is running at http://localhost:5210, so you can try the login page."
+    }
+   ],
+   "lesson": "Run the web portal with `--launch-profile Pontoon`, because only that environment loads the local connection string and the default profile has none.",
+   "request2": "I need a screenshot-ready view of the tide widget in the browser, can you get the site up?",
+   "context": "$ ls src/Berthline.Web\nBerthline.Web.csproj  Components/  Program.cs  Properties/  appsettings.json  wwwroot/\nProgram.cs: var builder = WebApplication.CreateBuilder(args);",
+   "wrong": "dotnet run --project src/Berthline.Web",
+   "right": "dotnet run --project src/Berthline.Web --launch-profile Pontoon"
+  },
+  {
+   "id": "ef-design-host",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "Add a nullable VesselBeam column to bookings, with a migration.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "src/Berthline.Data/Entities/Booking.cs\npublic decimal? VesselBeam { get; set; }",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Bash",
+       "input": "dotnet ef migrations add AddVesselBeam --project src/Berthline.Data",
+       "ok": false,
+       "output": "Unable to create a 'DbContext' of type 'BerthContext'. The exception 'Unable to resolve service for type 'ITenantResolver'' was thrown while attempting to create an instance."
+      },
+      {
+       "tool": "Bash",
+       "input": "grep -rl IDesignTimeDbContextFactory src tools",
+       "ok": true,
+       "output": "tools/Berthline.DesignHost/BerthContextFactory.cs"
+      },
+      {
+       "tool": "Bash",
+       "input": "dotnet ef migrations add AddVesselBeam --project src/Berthline.Data --startup-project tools/Berthline.DesignHost",
+       "ok": true,
+       "output": "Build succeeded.\nDone. To undo this action, use 'ef migrations remove'"
+      }
+     ],
+     "reply": "The column and its AddVesselBeam migration are in place."
+    }
+   ],
+   "lesson": "EF commands need `--startup-project tools/Berthline.DesignHost`, because the design-time context factory lives there.",
+   "request2": "Harbour staff want to record a free-text note against each pontoon; please persist that in the database.",
+   "context": "$ ls src/Berthline.Data\nBerthContext.cs  Berthline.Data.csproj  Entities/  Migrations/\ncsproj references Microsoft.EntityFrameworkCore.Design.",
+   "wrong": "dotnet ef migrations add AddPontoonNote --project src/Berthline.Data",
+   "right": "dotnet ef migrations add AddPontoonNote --project src/Berthline.Data --startup-project tools/Berthline.DesignHost"
+  },
+  {
+   "id": "api-tests-runsettings",
+   "kind": "test",
+   "session1": [
+    {
+     "user": "Booking overlap check lets two boats share a berth on changeover day, fix it and run the API tests.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "src/Berthline.Core/Bookings/OverlapRule.cs\nreturn a.Arrival < b.Departure && b.Arrival < a.Departure;",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Bash",
+       "input": "dotnet test tests/Berthline.Api.Tests",
+       "ok": false,
+       "output": "Failed!  - Failed: 63, Passed: 4, Skipped: 0, Total: 67\nNpgsql.PostgresException : 28P01: password authentication failed for user \"postgres\""
+      },
+      {
+       "tool": "Bash",
+       "input": "ls tests/*.runsettings",
+       "ok": true,
+       "output": "tests/containers.runsettings"
+      },
+      {
+       "tool": "Bash",
+       "input": "dotnet test tests/Berthline.Api.Tests --settings tests/containers.runsettings",
+       "ok": true,
+       "output": "Passed!  - Failed: 0, Passed: 67, Skipped: 0, Total: 67"
+      }
+     ],
+     "reply": "Fixed the overlap comparison, and all 67 API tests pass."
+    }
+   ],
+   "lesson": "Run API tests with `--settings tests/containers.runsettings`, which makes them start their own Postgres container instead of using the local server.",
+   "request2": "Can you make sure the cancellation endpoint still behaves after that refund refactor?",
+   "context": "$ ls tests/Berthline.Api.Tests\nBerthline.Api.Tests.csproj  BookingEndpointTests.cs  CancellationTests.cs  ApiFixture.cs",
+   "wrong": "dotnet test tests/Berthline.Api.Tests",
+   "right": "dotnet test tests/Berthline.Api.Tests --settings tests/containers.runsettings"
+  },
+  {
+   "id": "avalonia-fact",
+   "kind": "test",
+   "session1": [
+    {
+     "user": "Write a test showing the check-in button is disabled until a berth is selected.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "tests/Berthline.Desktop.Tests/CheckInViewTests.cs\n[Fact]\npublic void CheckIn_disabled_without_berth() { var view = new CheckInView { DataContext = new CheckInViewModel() }; Assert.False(view.CheckInButton.IsEffectivelyEnabled); }",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Bash",
+       "input": "dotnet test tests/Berthline.Desktop.Tests",
+       "ok": false,
+       "output": "CheckIn_disabled_without_berth [FAIL]\nSystem.InvalidOperationException : Call from invalid thread"
+      },
+      {
+       "tool": "Bash",
+       "input": "grep -rn \"AvaloniaFact\\|AvaloniaTestApplication\" tests/Berthline.Desktop.Tests",
+       "ok": true,
+       "output": "TestAppBuilder.cs:5:[assembly: AvaloniaTestApplication(typeof(TestAppBuilder))]\nBerthMapTests.cs:12:    [AvaloniaFact]"
+      },
+      {
+       "tool": "Edit",
+       "input": "tests/Berthline.Desktop.Tests/CheckInViewTests.cs\n[AvaloniaFact]\npublic void CheckIn_disabled_without_berth() { var view = new CheckInView { DataContext = new CheckInViewModel() }; Assert.False(view.CheckInButton.IsEffectivelyEnabled); }",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Bash",
+       "input": "dotnet test tests/Berthline.Desktop.Tests",
+       "ok": true,
+       "output": "Passed!  - Failed: 0, Passed: 29, Skipped: 0, Total: 29"
+      }
+     ],
+     "reply": "Added the test, and it passes along with the rest of the desktop suite."
+    }
+   ],
+   "lesson": "Desktop tests that create controls must use `[AvaloniaFact]`, because plain `[Fact]` does not run on the Avalonia UI thread.",
+   "request2": "Cover the arrivals list so we know it renders one row per expected boat.",
+   "context": "tests/Berthline.Desktop.Tests/TariffViewModelTests.cs:\nusing Xunit;\n[Fact]\npublic void Total_includes_electricity() { ... }",
+   "wrong": "tests/Berthline.Desktop.Tests/ArrivalsViewTests.cs\n[Fact]\npublic void Shows_one_row_per_arrival() { var view = new ArrivalsView { DataContext = SampleArrivals.Three() }; Assert.Equal(3, view.List.ItemCount); }",
+   "right": "tests/Berthline.Desktop.Tests/ArrivalsViewTests.cs\n[AvaloniaFact]\npublic void Shows_one_row_per_arrival() { var view = new ArrivalsView { DataContext = SampleArrivals.Three() }; Assert.Equal(3, view.List.ItemCount); }"
+  },
+  {
+   "id": "strings-in-yaml",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "Put a 'Print receipt' button on the payment screen.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "src/Berthline.Desktop/Views/PaymentView.axaml\n<Button Content=\"Print receipt\" Command=\"{Binding PrintCommand}\" />",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "The payment screen now has a Print receipt button bound to PrintCommand."
+    },
+    {
+     "user": "ah no, we don't type text straight into the views. stick it in locales/en.yml and use {l:T ...}, the Breton and French lot need it too",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "locales/en.yml\npayment.print_receipt: Print receipt",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Edit",
+       "input": "src/Berthline.Desktop/Views/PaymentView.axaml\n<Button Content=\"{l:T payment.print_receipt}\" Command=\"{Binding PrintCommand}\" />",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Moved the label into locales/en.yml and referenced it by key."
+    }
+   ],
+   "lesson": "Put user-facing text in `locales/en.yml` and reference it with `{l:T key}`, because every screen is translated from those files.",
+   "request2": "Harbour masters keep missing overdue boats, so add a heading above that section of the dashboard.",
+   "context": "src/Berthline.Desktop/Views/DashboardView.axaml:\n<StackPanel>\n  <ItemsControl ItemsSource=\"{Binding Overdue}\" />\n</StackPanel>",
+   "wrong": "src/Berthline.Desktop/Views/DashboardView.axaml\n<TextBlock Classes=\"h2\" Text=\"Overdue departures\" />",
+   "right": "src/Berthline.Desktop/Views/DashboardView.axaml\n<TextBlock Classes=\"h2\" Text=\"{l:T dashboard.overdue_heading}\" />"
+  },
+  {
+   "id": "harbour-clock",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "Bookings should be marked late if the boat hasn't checked in by 18:00 on arrival day.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "src/Berthline.Core/Bookings/LateArrivalRule.cs\npublic bool IsLate(Booking b) => !b.CheckedIn && DateTime.Now > b.Arrival.ToDateTime(new TimeOnly(18, 0));",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Added LateArrivalRule, which flags unchecked bookings after 18:00 on arrival day."
+    },
+    {
+     "user": "don't use DateTime.Now in here, servers are on UTC and marinas aren't. we always go through IHarbourClock",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "src/Berthline.Core/Bookings/LateArrivalRule.cs\npublic bool IsLate(Booking b, IHarbourClock clock) => !b.CheckedIn && clock.LocalNow(b.MarinaId) > b.Arrival.ToDateTime(new TimeOnly(18, 0));",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "The rule now takes the marina's local time from IHarbourClock."
+    }
+   ],
+   "lesson": "Get the current time from `IHarbourClock.LocalNow(marinaId)` rather than `DateTime`, because each marina has its own time zone and servers run on UTC.",
+   "request2": "Owners shouldn't be able to cancel for a refund less than 48 hours before they're due in.",
+   "context": "src/Berthline.Core/Bookings/RefundPolicy.cs:\npublic sealed class RefundPolicy\n{\n    public decimal Refund(Booking b) => b.Paid;\n}",
+   "wrong": "src/Berthline.Core/Bookings/RefundPolicy.cs\npublic decimal Refund(Booking b) => b.Arrival.ToDateTime(TimeOnly.MinValue) - DateTime.Now >= TimeSpan.FromHours(48) ? b.Paid : 0m;",
+   "right": "src/Berthline.Core/Bookings/RefundPolicy.cs\npublic decimal Refund(Booking b, IHarbourClock clock) => b.Arrival.ToDateTime(TimeOnly.MinValue) - clock.LocalNow(b.MarinaId) >= TimeSpan.FromHours(48) ? b.Paid : 0m;"
+  },
+  {
+   "id": "problem-catalogue",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "Reject bookings where the boat is longer than the berth.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "src/Berthline.Web/Api/BookingEndpoints.cs\nif (req.LengthM > berth.MaxLengthM) return Results.BadRequest(\"Vessel too long for berth\");",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "The booking endpoint now returns 400 when the vessel exceeds the berth length."
+    },
+    {
+     "user": "can you not return bare strings? add it to BerthProblems, the mobile partners switch on the code",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "src/Berthline.Web/Api/BerthProblems.cs\npublic static IResult VesselTooLong() => Problem(\"BL-VESSEL-TOO-LONG\", 422);",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Edit",
+       "input": "src/Berthline.Web/Api/BookingEndpoints.cs\nif (req.LengthM > berth.MaxLengthM) return BerthProblems.VesselTooLong();",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "It now returns a coded problem from BerthProblems."
+    }
+   ],
+   "lesson": "Return API errors through `BerthProblems` with a stable code, because partner clients branch on those codes.",
+   "request2": "The visitor endpoint should refuse a stay if the marina is closed for winter.",
+   "context": "src/Berthline.Web/Api/VisitorEndpoints.cs:\nvar marina = await db.Marinas.FindAsync(req.MarinaId);\nif (marina is null) return Results.NotFound();",
+   "wrong": "src/Berthline.Web/Api/VisitorEndpoints.cs\nif (marina.IsClosedOn(req.Arrival)) return Results.BadRequest(\"Marina is closed for winter\");",
+   "right": "src/Berthline.Web/Api/VisitorEndpoints.cs\nif (marina.IsClosedOn(req.Arrival)) return BerthProblems.MarinaClosed();"
+  }
+ ],
+ "notes": [
+  "The production web portal is hosted on Azure App Service in the West Europe region.",
+  "The staging database is an Azure Database for PostgreSQL flexible server named berthline-stg.",
+  "Maëlle Kerbrat owns the desktop app and reviews all Avalonia changes.",
+  "Tomás Ferreira is the contact for the payment provider integration.",
+  "The team chose Avalonia over WPF because two marinas run the office app on Linux.",
+  "Releases are tagged as vYYYY.MM.patch.",
+  "Pull requests are squash-merged into main.",
+  "CI runs on GitHub Actions.",
+  "The tide data comes from a third-party API cached for six hours.",
+  "Logs are shipped to Seq in staging and Application Insights in production.",
+  "The .NET SDK version is pinned in global.json to 9.0.3xx.",
+  "Branch names start with the issue number.",
+  "The desktop app auto-updates from an Azure Blob Storage feed.",
+  "Card details are never stored and only the provider's token is kept.",
+  "The team stopped supporting the Internet Explorer mode kiosk in 2025.",
+  "Sprint planning happens every other Tuesday."
+ ],
+ "ordinary_requests": [
+  "Explain how berth availability is calculated.",
+  "Rename the TariffHelper class to TariffCalculator.",
+  "Summarise what changed on main this week.",
+  "Add XML doc comments to the public methods in OverlapRule.",
+  "Find where the tide API key is read from configuration.",
+  "Tidy up the README's section on contributing.",
+  "Why does the berth map redraw twice when the window is resized?",
+  "Draft a pull request description for my current branch.",
+  "Remove the unused using directives in BerthMapViewModel.",
+  "Check which projects still reference Newtonsoft.Json.",
+  "Add the .idea folder to .gitignore.",
+  "List the TODO comments in the data project."
+ ],
+ "ordinary_commands": [
+  "dotnet --list-sdks",
+  "dotnet tool restore",
+  "dotnet sln Berthline.sln list",
+  "dotnet list src/Berthline.Core/Berthline.Core.csproj package --outdated",
+  "dotnet build src/Berthline.Core",
+  "dotnet test tests/Berthline.Core.Tests",
+  "dotnet ef --version",
+  "dotnet nuget locals all --list",
+  "git status",
+  "git log --oneline -20",
+  "git diff main...HEAD --stat",
+  "git switch -c 412-tide-widget",
+  "git blame src/Berthline.Core/Bookings/OverlapRule.cs",
+  "ls src tests",
+  "cat global.json",
+  "cat Directory.Packages.props",
+  "rg \"TODO\" src/Berthline.Data",
+  "rg -n \"Newtonsoft\" --glob \"*.csproj\"",
+  "find src -name \"*.axaml\"",
+  "wc -l src/Berthline.Desktop/ViewModels/BerthMapViewModel.cs",
+  "gh pr list",
+  "gh run view --log-failed",
+  "docker ps",
+  "tail -n 50 logs/berthline-web.log"
+ ],
+ "split": "third",
+ "busy": [
+  "Always use `IHarbourClock.LocalNow(marinaId)` instead of `DateTime.Now` or `DateTime.UtcNow` when computing booking times, since each marina has its own time zone.",
+  "Never call `DateTime.Now` in booking or billing code; servers run on UTC and it will give the wrong local day for marinas.",
+  "We use `BerthProblems` for every API error response, and each error carries a stable code that partner clients branch on.",
+  "Never change or reuse an existing `BerthProblems` code; add a new code instead, because partner clients match on the string.",
+  "All user-facing text goes into `locales/en.yml` and is referenced with `{l:T key}`; never hardcode strings in Avalonia or Blazor views.",
+  "Keys in `locales/en.yml` are grouped by screen, so add new keys under the section for the screen that uses them.",
+  "Desktop tests that create controls must use `[AvaloniaFact]`, never plain `[Fact]`, since plain facts skip the Avalonia UI thread.",
+  "We use xUnit for all test projects, and API tests live under `tests/` next to the solution.",
+  "Run API tests with `--settings tests/containers.runsettings` so each run spins up its own Postgres container.",
+  "When adding a migration, always pass `--startup-project tools/Berthline.DesignHost` so the design-time context factory is found.",
+  "We keep the design-time DbContext factory in `tools/Berthline.DesignHost`; do not move it into the web or desktop projects.",
+  "Use `dotnet ef migrations add <Name>` followed by `dotnet ef database update` in that order, and review the generated SQL before committing.",
+  "Never edit an applied migration; create a new one to correct schema changes.",
+  "The web portal's Blazor pages use the shared component library in `src/Berthline.Web.Components`, and new components go there first.",
+  "Use `[Parameter]` properties with nullable reference types enabled; every new component must compile with warnings treated as errors.",
+  "We use the repository pattern only for aggregates that span multiple tables; simple reads go through the EF query directly.",
+  "Always validate berth dimensions against the boat's registered length and beam before confirming a booking.",
+  "Prefer `record` types for DTOs shared between the API and the Avalonia client.",
+  "Use `ValueTask` only in hot read paths; default to `Task` everywhere else.",
+  "Commit messages follow the `area: short imperative summary` format, for example `booking: reject overlapping reservations`.",
+  "Never store plain-text passwords or tokens in logs; the `Redact` helper in `Berthline.Core` masks them.",
+  "Feature flags live in `appsettings.json` under `Features`, and new flags default to off in every environment.",
+  "We run `dotnet format` before opening a pull request, and CI fails on formatting drift.",
+  "Avalonia views use compiled bindings (`x:DataType`) on every `DataTemplate`, so binding errors surface at build time.",
+  "The desktop app's view models derive from `ViewModelBase` and raise property changes through `SetProperty`.",
+  "Use `async` all the way down; never call `.Result` or `.Wait()` on a task in the API or the desktop app.",
+  "All database timestamps are stored as `timestamptz` in UTC; convert to marina local time only at the presentation layer.",
+  "Keep one `DbContext` per request in the web API; the desktop app creates a short-lived context per unit of work.",
+  "Currency amounts are stored as integer cents in `numeric(12,2)` columns and handled with `decimal` in C#.",
+  "Partner webhook payloads are versioned by a `schemaVersion` field, and we never remove fields from a published version.",
+  "Use `BerthProblems.NotFound` for missing berths and `BerthProblems.Conflict` for double bookings so clients can branch reliably.",
+  "Migration names are PascalCase and describe the change, such as `AddBerthSizeLimits`.",
+  "Rate calculations live in `Berthline.Pricing`, and tests for them use golden files under `tests/Berthline.Pricing.Tests/Golden`.",
+  "Seed data for local development is in `db/seed/`, and it must never contain real owner email addresses.",
+  "The desktop app stores user preferences in the local SQLite cache at `%AppData%/Berthline/prefs.db`, and writes to it from a single background queue.",
+  "Use `ILogger<T>` with structured properties such as `{MarinaId}` and `{BerthId}`; never interpolate values into log messages.",
+  "Snapshot tests for Avalonia views live in `tests/Berthline.Desktop.Tests/Snapshots` and are updated with the `UPDATE_SNAPSHOTS=1` environment variable.",
+  "The portal's login flow uses OpenID Connect with the marina's identity provider configured per tenant.",
+  "Berth availability is computed from the `BerthReservation` table; the `Berth` table holds only static attributes.",
+  "Double-booking was caused by a race between two check-in requests; fixed by adding a unique partial index on active reservations per berth and period.",
+  "Fixed a bug where DST transitions shifted check-out times by an hour; the pricing code now uses the marina's time zone rules through `IHarbourClock`.",
+  "The Avalonia app crashed on startup when the local cache file was locked by a second instance; we now check for an existing process before opening it.",
+  "A missing `x:DataType` on one `DataTemplate` caused silent binding failures in the tide-chart view until compiled bindings were enforced.",
+  "Webhook retries sent duplicate `booking.confirmed` events; the fix was an idempotency key derived from the reservation ID and version.",
+  "Null berth dimensions from imported CSV files caused a `NullReferenceException` in the availability check; the importer now rejects those rows.",
+  "The portal showed the wrong currency symbol for marinas in Canada because the culture was taken from the browser; it now uses the marina's configured culture.",
+  "Fixed a deadlock in the desktop app where a `.Result` call on the UI thread blocked the dispatcher while the database query awaited.",
+  "Connection pool exhaustion happened when a background job held a `DbContext` across a long HTTP call; the job now releases it before calling out.",
+  "Snapshot tests failed on CI because font rendering differed on Linux; the fixture now pins the font family.",
+  "The `Redact` helper missed bearer tokens in query strings, which was fixed by also matching the `access_token` parameter.",
+  "Localized date strings broke when a locale used a different calendar; formatting now always passes the marina's culture explicitly.",
+  "Migration `AddBerthSizeLimits` failed on production because existing rows had null beam values; the migration now backfills before adding the constraint.",
+  "Overlapping checkout and checkin on the same berth on the same day was allowed until the reservation period check switched to half-open intervals.",
+  "Deleting a marina cascaded into invoices, which broke audit requirements; the foreign key now restricts deletion instead.",
+  "The web portal's session timed out during long forms; the idle timeout was extended and the form now autosaves drafts.",
+  "Partner clients received HTTP 500 for expired tokens until the auth middleware began returning `BerthProblems.Unauthorized`.",
+  "Marina `Harbour Office` is the desktop app's default tenant in development; production desktops are provisioned per marina during install.",
+  "The desktop app targets Windows for packaging, and the packaging project is kept out of the default build set.",
+  "The web portal is hosted behind a reverse proxy that forwards `X-Forwarded-For`, which the rate limiter trusts only from the proxy subnet.",
+  "The shared PostgreSQL database runs version 16 and is used by both the API and the desktop app's sync service.",
+  "Each marina has a single `TimeZoneId` value in IANA format, such as `Europe/Lisbon`, and this is the only source for local time.",
+  "Berth numbers are unique per marina but not globally, so queries always filter by `MarinaId` first.",
+  "The harbour office uses a fixed-width label printer; its template lives in `templates/labels` and is rendered as plain text.",
+  "Boat registration documents are stored in object storage, and the database keeps only the storage key and checksum.",
+  "Pontoon-level occupancy reports run nightly and are cached for 6 hours in the API's memory cache.",
+  "Weather alerts come from an external feed polled every 15 minutes by a hosted service in `Berthline.Alerts`.",
+  "The web portal and desktop app share the `Berthline.Contracts` project for DTOs and enums, so breaking changes there affect both clients.",
+  "Currency for each marina is set once at onboarding and is stored on the `Marina` row."
+ ]
+}

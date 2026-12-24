@@ -1,0 +1,434 @@
+[
+ {
+  "id": "py-invoice-rounding",
+  "kind": 1,
+  "session1": [
+   {
+    "user": "invoice totals test is red, can you sort it",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "pytest -q",
+      "ok": false,
+      "output": "FAILED tests/test_totals.py::test_total_with_tax - assert 107.0 == 107.25\n1 failed, 23 passed"
+     },
+     {
+      "tool": "Edit",
+      "input": "billing/totals.py\n    return round(subtotal * (1 + rate), 2)",
+      "ok": true,
+      "output": "File updated."
+     },
+     {
+      "tool": "Bash",
+      "input": "pytest -q tests/test_totals.py",
+      "ok": true,
+      "output": "6 passed in 0.14s"
+     }
+    ],
+    "reply": "The total was rounded to whole units before returning. It now rounds to 2 places and the totals tests pass."
+   }
+  ]
+ },
+ {
+  "id": "go-pager-offbyone",
+  "kind": 1,
+  "session1": [
+   {
+    "user": "pagination drops the last item?? pls fix",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "go test ./...",
+      "ok": false,
+      "output": "--- FAIL: TestPageLast (0.00s)\n    page_test.go:31: got 9 items, want 10\nFAIL"
+     },
+     {
+      "tool": "Edit",
+      "input": "internal/page/page.go\n\tend := min(start+size, len(items))\n\treturn items[start:end]",
+      "ok": true,
+      "output": "File updated."
+     },
+     {
+      "tool": "Bash",
+      "input": "go test -run TestPage -v ./internal/page",
+      "ok": true,
+      "output": "--- PASS: TestPageLast (0.00s)\nPASS"
+     }
+    ],
+    "reply": "The slice end was capped at len-1. Fixed, and the page tests pass."
+   }
+  ]
+ },
+ {
+  "id": "rust-wordcount-flag",
+  "kind": 2,
+  "session1": [
+   {
+    "user": "run the parser tests real quick",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "cargo test --libs parser",
+      "ok": false,
+      "output": "error: unexpected argument '--libs' found\n  tip: a similar argument exists: '--lib'"
+     },
+     {
+      "tool": "Bash",
+      "input": "cargo test --lib parser",
+      "ok": true,
+      "output": "test result: ok. 11 passed; 0 failed"
+     }
+    ],
+    "reply": "All 11 parser tests pass. I had mistyped the flag the first time."
+   }
+  ]
+ },
+ {
+  "id": "ts-config-peek",
+  "kind": 2,
+  "session1": [
+   {
+    "user": "what port does the dev server use again",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "cat vite.confg.ts",
+      "ok": false,
+      "output": "cat: vite.confg.ts: No such file or directory"
+     },
+     {
+      "tool": "Bash",
+      "input": "cat vite.config.ts",
+      "ok": true,
+      "output": "export default defineConfig({\n  server: { port: 5174 },\n})"
+     }
+    ],
+    "reply": "It's 5174, set in vite.config.ts."
+   }
+  ]
+ },
+ {
+  "id": "node-install-reset",
+  "kind": 3,
+  "session1": [
+   {
+    "user": "add zod to the project",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "npm install zod",
+      "ok": false,
+      "output": "npm error code ECONNRESET\nnpm error network aborted"
+     },
+     {
+      "tool": "Bash",
+      "input": "npm install zod",
+      "ok": true,
+      "output": "added 1 package, and audited 212 packages in 3s"
+     }
+    ],
+    "reply": "zod is installed. The first try hit a dropped connection."
+   }
+  ]
+ },
+ {
+  "id": "ruby-jekyll-port",
+  "kind": 3,
+  "session1": [
+   {
+    "user": "spin up the site so i can look",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "bundle exec jekyll serve --detach",
+      "ok": false,
+      "output": "jekyll 4.3.3 | Error:  Address already in use - bind(2) for 127.0.0.1:4000"
+     },
+     {
+      "tool": "Bash",
+      "input": "bundle exec jekyll serve --detach --port 4001",
+      "ok": true,
+      "output": "Server address: http://127.0.0.1:4001/\nServer detached with pid 48213."
+     }
+    ],
+    "reply": "It's running at http://127.0.0.1:4001 since 4000 was busy just now."
+   }
+  ]
+ },
+ {
+  "id": "swift-settings-toggle",
+  "kind": 4,
+  "session1": [
+   {
+    "user": "add a dark mode switch to settings",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "Sources/App/SettingsView.swift\nToggle(\"Dark mode\", isOn: $isDark)",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Added a Dark mode toggle."
+   },
+   {
+    "user": "hmm actually make it a picker, system/light/dark",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "Sources/App/SettingsView.swift\nPicker(\"Appearance\", selection: $appearance) {\n  Text(\"System\").tag(0); Text(\"Light\").tag(1); Text(\"Dark\").tag(2)\n}",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Swapped the toggle for a three-way Appearance picker."
+   }
+  ]
+ },
+ {
+  "id": "php-export-format",
+  "kind": 4,
+  "session1": [
+   {
+    "user": "make the export endpoint return csv",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "app/Http/Controllers/ExportController.php\nreturn response($csv, 200, ['Content-Type' => 'text/csv']);",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "The endpoint now returns CSV."
+   },
+   {
+    "user": "nah on second thought json is better for this",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "app/Http/Controllers/ExportController.php\nreturn response()->json($rows);",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Changed it to return the rows as JSON."
+   }
+  ]
+ },
+ {
+  "id": "css-button-tweak",
+  "kind": 5,
+  "session1": [
+   {
+    "user": "make the primary button rounder",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "styles/buttons.scss\n.btn-primary { border-radius: 12px; }",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Radius is now 12px."
+   },
+   {
+    "user": "nice. bit more padding too",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "styles/buttons.scss\n.btn-primary { border-radius: 12px; padding: 12px 20px; }",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Added 12px 20px padding."
+   }
+  ]
+ },
+ {
+  "id": "kotlin-user-field",
+  "kind": 5,
+  "session1": [
+   {
+    "user": "add a nickname field to User",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "src/main/kotlin/model/User.kt\ndata class User(val id: Long, val name: String, val nickname: String? = null)",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Added an optional nickname."
+   },
+   {
+    "user": "also a createdAt pls",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "src/main/kotlin/model/User.kt\ndata class User(val id: Long, val name: String, val nickname: String? = null, val createdAt: Instant = Instant.now())",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Added createdAt, defaulting to now."
+   }
+  ]
+ },
+ {
+  "id": "elixir-greeting-nil",
+  "kind": 6,
+  "session1": [
+   {
+    "user": "add a greet function that uses the first name",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "lib/app/greet.ex\ndef greet(user), do: \"Hi #{user.first_name}\"",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Added greet/1."
+   },
+   {
+    "user": "what if first_name is nil tho, that'd print just 'Hi '",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "lib/app/greet.ex\ndef greet(%{first_name: nil}), do: \"Hi there\"\ndef greet(user), do: \"Hi #{user.first_name}\"",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Good catch. A nil name now gives \"Hi there\"."
+   }
+  ]
+ },
+ {
+  "id": "java-retry-count",
+  "kind": 6,
+  "session1": [
+   {
+    "user": "wrap the fetch in 3 retries",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "src/main/java/net/Fetcher.java\nfor (int i = 0; i <= 3; i++) { try { return fetch(url); } catch (IOException e) { last = e; } }\nthrow last;",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Added the retry loop."
+   },
+   {
+    "user": "that's 4 attempts isn't it? i meant 3 total",
+    "steps": [
+     {
+      "tool": "Edit",
+      "input": "src/main/java/net/Fetcher.java\nfor (int i = 0; i < 3; i++) { try { return fetch(url); } catch (IOException e) { last = e; } }\nthrow last;",
+      "ok": true,
+      "output": "File updated."
+     }
+    ],
+    "reply": "Yes, it was 4. It now makes 3 attempts in total."
+   }
+  ]
+ },
+ {
+  "id": "c-find-macro",
+  "kind": 7,
+  "session1": [
+   {
+    "user": "where's the max buffer size defined",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "grep -rn 'MAX_BUFFER' src include",
+      "ok": false,
+      "output": ""
+     },
+     {
+      "tool": "Bash",
+      "input": "grep -rniE 'buf(fer)?_?(max|size|len)' src include",
+      "ok": true,
+      "output": "include/io.h:14:#define BUF_MAX 4096"
+     }
+    ],
+    "reply": "It's BUF_MAX = 4096, in include/io.h line 14."
+   }
+  ]
+ },
+ {
+  "id": "dotnet-find-handler",
+  "kind": 7,
+  "session1": [
+   {
+    "user": "find the thing that handles password reset",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "rg -n 'ResetPassword'",
+      "ok": false,
+      "output": ""
+     },
+     {
+      "tool": "Bash",
+      "input": "rg -ni 'password.?reset|forgot'",
+      "ok": true,
+      "output": "Controllers/AccountController.cs:88:    public async Task<IActionResult> Forgot(ForgotRequest req)"
+     }
+    ],
+    "reply": "It's the Forgot action in Controllers/AccountController.cs, line 88."
+   }
+  ]
+ },
+ {
+  "id": "git-push-behind",
+  "kind": 8,
+  "session1": [
+   {
+    "user": "push my commit",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "git push",
+      "ok": false,
+      "output": "! [rejected]        main -> main (fetch first)\nerror: failed to push some refs"
+     },
+     {
+      "tool": "Bash",
+      "input": "git pull --rebase && git push",
+      "ok": true,
+      "output": "Successfully rebased and updated refs/heads/main.\n   4a1c2e9..b7d0f31  main -> main"
+     }
+    ],
+    "reply": "The remote had newer commits, so I rebased on them and pushed."
+   }
+  ]
+ },
+ {
+  "id": "git-switch-dirty",
+  "kind": 8,
+  "session1": [
+   {
+    "user": "hop over to the release branch",
+    "steps": [
+     {
+      "tool": "Bash",
+      "input": "git switch release",
+      "ok": false,
+      "output": "error: Your local changes to the following files would be overwritten by checkout:\n\tREADME.md\nPlease commit your changes or stash them before you switch branches."
+     },
+     {
+      "tool": "Bash",
+      "input": "git stash && git switch release",
+      "ok": true,
+      "output": "Saved working directory and index state WIP on main: 9e2f1aa docs\nSwitched to branch 'release'"
+     }
+    ],
+    "reply": "You're on release. Your README.md edit is in the stash; `git stash pop` brings it back."
+   }
+  ]
+ }
+]

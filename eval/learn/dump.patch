@@ -1,0 +1,19 @@
+diff --git a/src/engine.rs b/src/engine.rs
+index 81338bb..ad07114 100644
+--- a/src/engine.rs
++++ b/src/engine.rs
+@@ -2106,6 +2106,14 @@ impl Engine {
+         });
+         let (cands, hints) = found?;
+         let hits = self.matches(nss, query, cands.clone(), &hints, k, spread)?;
++        if let (Ok(f), Some(Ok(r))) = (std::env::var("HIPPO_LEARN_DUMP"), read.as_ref()) {
++            use std::io::Write;
++            let order = self.by_meaning(nss, r)?;
++            let o: Vec<_> = order.iter().take(400).map(|x| (x.1, x.0)).collect();
++            let h: Vec<_> = hits.iter().map(|h| (h.memory.id, h.score)).collect();
++            let j = serde_json::json!({"q": query, "own": r.own, "further": r.further, "order": o, "hits": h});
++            writeln!(std::fs::OpenOptions::new().append(true).create(true).open(f)?, "{j}")?;
++        }
+         let order = match (readers, read) {
+             (Err(e), _) | (_, Some(Err(e))) => Err(e),
+             (Ok(_), Some(Ok(asked))) => self.by_meaning(nss, &asked).map(Some),

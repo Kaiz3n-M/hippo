@@ -1,0 +1,1779 @@
+{
+ "project": "ferrylog",
+ "notes": [
+  {
+   "n": 1,
+   "about": "project",
+   "text": "Ferrylog's TestFlight builds for Harbourline Ferries go out every Thursday by 3pm so Marit's deck crews can try them on the Friday quiet sailings.",
+   "later": "Ferrylog's TestFlight builds now go out every Tuesday by noon, because Harbourline moved crew testing to Wednesday's off-peak sailings.",
+   "changes": 28
+  },
+  {
+   "n": 2,
+   "about": "project",
+   "text": "Marit Solheim, Harbourline's operations lead, is the one who signs off Ferrylog features and invoices.",
+   "later": "Since Marit Solheim moved to fleet planning, Devon Achterberg signs off Ferrylog features and invoices.",
+   "changes": 28
+  },
+  {
+   "n": 3,
+   "about": "project",
+   "text": "Ferrylog's minimum deployment target is iOS 16 because six of the crew iPads on the Skarvøy route can't update further.",
+   "later": "Ferrylog's minimum deployment target is now iOS 17, after Harbourline replaced the six old Skarvøy iPads.",
+   "changes": 28
+  },
+  {
+   "n": 4,
+   "about": "project",
+   "text": "Ferrylog is due for the fleet-wide rollout to all 11 vessels on 1 March 2027.",
+   "later": "The Ferrylog fleet-wide rollout to all 11 vessels has slipped to 12 April 2027 because the union wants a training round first.",
+   "changes": 28
+  },
+  {
+   "n": 5,
+   "about": "project",
+   "text": "Ferrylog stores sailing logs locally with GRDB rather than SwiftData, chosen because migrations had to be explicit and testable.",
+   "from": 4
+  },
+  {
+   "n": 6,
+   "about": "project",
+   "text": "The Ferrylog backend is a Vapor service hosted on Fly.io in the Amsterdam region."
+  },
+  {
+   "n": 7,
+   "about": "project",
+   "text": "Ferrylog's production database is Postgres on Neon, with a separate branch named staging-crew for testing."
+  },
+  {
+   "n": 8,
+   "about": "project",
+   "text": "Sync conflicts in Ferrylog resolve per field with last-write-wins, except passenger counts, where both values are kept and the captain picks one."
+  },
+  {
+   "n": 9,
+   "about": "project",
+   "text": "Ferrylog must work offline for at least 14 hours, since the northern crossings lose signal and some tablets aren't docked until night."
+  },
+  {
+   "n": 10,
+   "about": "project",
+   "text": "The Ferrylog repo is on GitHub under harbourline/ferrylog-ios, and main is protected with one required review."
+  },
+  {
+   "n": 11,
+   "about": "project",
+   "text": "Tobiah Nkemelu, Harbourline's part-time IT person, reviews Ferrylog pull requests, usually on Monday mornings."
+  },
+  {
+   "n": 12,
+   "about": "project",
+   "text": "Ferrylog branches are named fl/<ticket>-short-description, for example fl/212-fuel-entry."
+  },
+  {
+   "n": 13,
+   "about": "project",
+   "text": "Ferrylog tickets live in Linear under the team key FL."
+  },
+  {
+   "n": 14,
+   "about": "project",
+   "text": "CI for Ferrylog runs on Xcode Cloud; the 25 included hours ran out in November, so UI tests now run only on merges to main."
+  },
+  {
+   "n": 15,
+   "about": "project",
+   "text": "Ferrylog's UI uses SwiftUI everywhere except the signature pad, which is a UIKit PencilKit wrapper."
+  },
+  {
+   "n": 16,
+   "about": "project",
+   "text": "Crash reports for Ferrylog go to Sentry, with passenger names scrubbed before upload at Harbourline's request."
+  },
+  {
+   "n": 17,
+   "about": "project",
+   "text": "Ferrylog is distributed as a custom app through Apple Business Manager, not the public App Store."
+  },
+  {
+   "n": 18,
+   "about": "project",
+   "text": "Harbourline's crew iPads are managed in Jamf School, a leftover licence from a training programme."
+  },
+  {
+   "n": 19,
+   "about": "project",
+   "text": "Ferrylog's buttons are at least 60 points tall because deckhands use the app with wet gloves."
+  },
+  {
+   "n": 20,
+   "about": "project",
+   "text": "Ferrylog ships in Norwegian Bokmål and English, with strings kept in a single String Catalog."
+  },
+  {
+   "n": 21,
+   "about": "project",
+   "text": "Times in Ferrylog are stored in UTC and shown in Europe/Oslo, after a duplicated-sailing bug at the October clock change."
+  },
+  {
+   "n": 22,
+   "about": "project",
+   "text": "The nightly Ferrylog export to the maritime authority is a CSV with semicolon delimiters, sent by SFTP at 01:30."
+  },
+  {
+   "n": 23,
+   "about": "project",
+   "text": "Crew sign in to Ferrylog with a 6-digit PIN per vessel tablet, since email logins failed on shared devices."
+  },
+  {
+   "n": 24,
+   "about": "project",
+   "text": "The weather shown on Ferrylog's departure screen comes from MET Norway's Locationforecast API, cached for 30 minutes."
+  },
+  {
+   "n": 25,
+   "about": "project",
+   "text": "Captain Ragnhild Aas on MS Teisten is the most reliable Ferrylog beta tester and sends screenshots by SMS."
+  },
+  {
+   "n": 26,
+   "about": "project",
+   "text": "The Ferrylog contract is billed at 1,150 NOK an hour, capped at 60 hours a month."
+  },
+  {
+   "n": 27,
+   "about": "project",
+   "text": "Figma file \"Ferrylog Deck v3\" is the current design source; Ines Carvalho drew it as a subcontractor."
+  },
+  {
+   "n": 28,
+   "about": "project",
+   "text": "Secrets for the Ferrylog backend are kept with fly secrets, and copies sit in a 1Password vault called Harbourline.",
+   "from": 13
+  },
+  {
+   "n": 29,
+   "about": "project",
+   "text": "Ferrylog's vehicle-deck count has a known quirk: motorcycles with trailers are entered as two units until FL-188 is done."
+  },
+  {
+   "n": 30,
+   "about": "project",
+   "text": "Snapshot tests in Ferrylog use swift-snapshot-testing and must be recorded on the iPad (10th generation) simulator or they fail."
+  },
+  {
+   "n": 31,
+   "about": "project",
+   "text": "Ferrylog's API is described in openapi.yaml, and the client code is generated with Apple's swift-openapi-generator."
+  },
+  {
+   "n": 32,
+   "about": "project",
+   "text": "No Ferrylog releases go out between 20 June and 15 August, Harbourline's peak tourist season."
+  },
+  {
+   "n": 33,
+   "about": "project",
+   "text": "Fuel entries in Ferrylog are in litres with one decimal, matching the receipts from the Circle K marine pump."
+  },
+  {
+   "n": 34,
+   "about": "project",
+   "text": "The Ferrylog app icon is a yellow lifebuoy; Harbourline rejected the anchor because a rival operator uses one."
+  },
+  {
+   "n": 35,
+   "about": "project",
+   "text": "Ferrylog's incident report form requires a photo only for vehicle damage, after crews complained about medical cases."
+  },
+  {
+   "n": 36,
+   "about": "project",
+   "text": "Harbourline keeps sailing logs for five years, so Ferrylog's server never hard-deletes records."
+  },
+  {
+   "n": 37,
+   "about": "project",
+   "text": "Weekly Ferrylog check-ins are on Google Meet, Fridays at 09:30, and usually last 20 minutes."
+  },
+  {
+   "n": 38,
+   "about": "project",
+   "text": "The Ferrylog bundle identifier is no.harbourline.ferrylog, with a .beta suffix for the internal build."
+  },
+  {
+   "n": 39,
+   "about": "project",
+   "text": "Background uploads of Ferrylog photos use a background URLSession and compress images to under 800 KB."
+  },
+  {
+   "n": 40,
+   "about": "project",
+   "text": "Ferrylog's printed quick-start card is one laminated A5 sheet, kept in the wheelhouse of each vessel."
+  },
+  {
+   "n": 41,
+   "about": "project",
+   "text": "The Ferrylog APNs key expires from 1Password's point of view never, but Tobiah wants it rotated every January."
+  },
+  {
+   "n": 42,
+   "about": "project",
+   "text": "Feature flags in Ferrylog are a plain JSON file served by the Vapor app, chosen to avoid another paid service."
+  },
+  {
+   "n": 43,
+   "about": "project",
+   "text": "SwiftLint runs as a build plugin in Ferrylog with force_unwrapping turned on as an error."
+  },
+  {
+   "n": 44,
+   "about": "project",
+   "text": "The Bluetooth ticket scanner on MS Lunde is a Socket Mobile S700 and drops its pairing after iPad restarts."
+  },
+  {
+   "n": 45,
+   "about": "person",
+   "text": "Sunniva Brekke lives in a third-floor flat on Nygårdsgaten in Bergen with no lift."
+  },
+  {
+   "n": 46,
+   "about": "person",
+   "text": "Sunniva's partner Kwame works night shifts as a nurse at Haukeland, so she takes calls from the kitchen before 14:00."
+  },
+  {
+   "n": 47,
+   "about": "person",
+   "text": "Their grey cat, Pixel, needs a thyroid tablet every morning hidden in liver paste."
+  },
+  {
+   "n": 48,
+   "about": "person",
+   "text": "Sunniva is allergic to penicillin."
+  },
+  {
+   "n": 49,
+   "about": "person",
+   "text": "She sees physiotherapist Lars Myhre every other Wednesday for a sore right wrist.",
+   "from": 8
+  },
+  {
+   "n": 50,
+   "about": "person",
+   "text": "Sunniva uses a Logitech MX Vertical mouse at her desk."
+  },
+  {
+   "n": 51,
+   "about": "person",
+   "text": "She swims at AdO Arena on Monday and Saturday mornings."
+  },
+  {
+   "n": 52,
+   "about": "person",
+   "text": "Sunniva stops drinking coffee after 13:00 because it wrecks her sleep."
+  },
+  {
+   "n": 53,
+   "about": "person",
+   "text": "Her mother Torunn lives in Ålesund and gets a phone call every Sunday evening.",
+   "from": 4
+  },
+  {
+   "n": 54,
+   "about": "person",
+   "text": "Sunniva is flying to Lisbon from 8 to 15 May with Kwame and wants no client calls that week."
+  },
+  {
+   "n": 55,
+   "about": "person",
+   "text": "Her bicycle is a green Trek FX 2, and its frame number is photographed in her Documents album for insurance."
+  },
+  {
+   "n": 56,
+   "about": "person",
+   "text": "The spare flat key is with the downstairs neighbour, Mrs. Haugland."
+  },
+  {
+   "n": 57,
+   "about": "person",
+   "text": "Sunniva's accountant is Petter Lien, who wants receipts uploaded to Fiken by the 5th of each month.",
+   "from": 9
+  },
+  {
+   "n": 58,
+   "about": "person",
+   "text": "She is saving 8,000 NOK a month toward a cabin near Voss."
+  },
+  {
+   "n": 59,
+   "about": "person",
+   "text": "Sunniva is vegetarian but eats fish when visiting her mother."
+  },
+  {
+   "n": 60,
+   "about": "person",
+   "text": "Her passport expires in September 2027."
+  },
+  {
+   "n": 61,
+   "about": "person",
+   "text": "She is learning Portuguese with a tutor named Rui on Thursday evenings.",
+   "from": 5
+  },
+  {
+   "n": 62,
+   "about": "person",
+   "text": "The washing machine is a Bosch bought in 2023 from Elkjøp, with a five-year warranty."
+  },
+  {
+   "n": 63,
+   "about": "person",
+   "text": "Sunniva knits during long builds and is partway through a Marius sweater for Kwame."
+  },
+  {
+   "n": 64,
+   "about": "person",
+   "text": "She prefers reminders as a single morning summary at 08:00 instead of pings through the day."
+  },
+  {
+   "n": 65,
+   "about": "person",
+   "text": "Sunniva wears contact lenses and reorders them from Specsavers every three months."
+  },
+  {
+   "n": 66,
+   "about": "person",
+   "text": "Her dentist is at Bryggen Tannklinikk, with the next check-up on 19 January."
+  },
+  {
+   "n": 67,
+   "about": "person",
+   "text": "She plans to run the 10 km at Bergen City Marathon in April."
+  },
+  {
+   "n": 68,
+   "about": "person",
+   "text": "Sunniva's home internet is Altibox fibre, and the router lives in the hall cupboard."
+  },
+  {
+   "n": 69,
+   "about": "person",
+   "text": "She doesn't own a car and books Bildeleringen car share for trips to the hardware store."
+  },
+  {
+   "n": 70,
+   "about": "person",
+   "text": "Sunniva wants to take on no fifth client, and hopes to keep Fridays after lunch free from spring."
+  }
+ ],
+ "asks": [
+  {
+   "day": 0,
+   "q": "do i eat fish",
+   "note": 59,
+   "nth": 0
+  },
+  {
+   "day": 0,
+   "q": "why isnt the icon an anchor",
+   "note": 34,
+   "nth": 0
+  },
+  {
+   "day": 0,
+   "q": "is ferrylog on the app store?",
+   "note": 17,
+   "nth": 0
+  },
+  {
+   "day": 0,
+   "q": "is any of ferrylog still UIKit?",
+   "note": 15,
+   "nth": 0
+  },
+  {
+   "day": 1,
+   "q": "which figma file is the current one",
+   "note": 27,
+   "nth": 0
+  },
+  {
+   "day": 1,
+   "q": "how do i like my reminders",
+   "note": 64,
+   "nth": 0
+  },
+  {
+   "day": 2,
+   "q": "when is my next VAT return due",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 3,
+   "q": "where does mum live",
+   "note": 53,
+   "nth": 0
+  },
+  {
+   "day": 3,
+   "q": "why didnt i go with swiftdata again",
+   "note": 5,
+   "nth": 0
+  },
+  {
+   "day": 4,
+   "q": "who has my spare key",
+   "note": 56,
+   "nth": 0
+  },
+  {
+   "day": 4,
+   "q": "how do i reset a forgotten vessel PIN",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 4,
+   "q": "where is the ferrylog server hosted",
+   "note": 6,
+   "nth": 0
+  },
+  {
+   "day": 4,
+   "q": "whos my portuguese teacher",
+   "note": 61,
+   "nth": 0
+  },
+  {
+   "day": 4,
+   "q": "whats my floor number for the delivery form, and is there a lift",
+   "note": 45,
+   "nth": 0
+  },
+  {
+   "day": 5,
+   "q": "how did i build the signature pad",
+   "note": 15,
+   "nth": 1
+  },
+  {
+   "day": 5,
+   "q": "is the api client handwritten?",
+   "note": 31,
+   "nth": 0
+  },
+  {
+   "day": 5,
+   "q": "how much am i putting aside for the cabin each month",
+   "note": 58,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 5,
+   "q": "which evening are language lessons",
+   "note": 61,
+   "nth": 1
+  },
+  {
+   "day": 6,
+   "q": "which linear team key do harbourline tickets use",
+   "note": 13,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 6,
+   "q": "what mdm are the crew ipads on",
+   "note": 18,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 6,
+   "q": "what's my second client's hourly rate",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 7,
+   "q": "what time is the friday check-in",
+   "note": 37,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 7,
+   "q": "how do crews get the app installed, whats the distribution method",
+   "note": 17,
+   "nth": 1
+  },
+  {
+   "day": 7,
+   "q": "what am i using for local storage in ferrylog",
+   "note": 5,
+   "nth": 1
+  },
+  {
+   "day": 7,
+   "q": "whos my physio",
+   "note": 49,
+   "nth": 0
+  },
+  {
+   "day": 8,
+   "q": "locked myself out!! who can let me in",
+   "note": 56,
+   "nth": 1
+  },
+  {
+   "day": 8,
+   "q": "what's on the ferrylog app icon",
+   "note": 34,
+   "nth": 1
+  },
+  {
+   "day": 8,
+   "q": "which iOS version is captain Ragnhild's iPad on",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 8,
+   "q": "when do receipts need to be in fiken",
+   "note": 57,
+   "nth": 0
+  },
+  {
+   "day": 8,
+   "q": "how do i name branches again",
+   "note": 12,
+   "nth": 0
+  },
+  {
+   "day": 8,
+   "q": "when do i usually call my mother",
+   "note": 53,
+   "nth": 1
+  },
+  {
+   "day": 9,
+   "q": "how much does fly.io cost me per month",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 9,
+   "q": "can i do a call thursday at 7pm or is something on",
+   "note": 61,
+   "nth": 2
+  },
+  {
+   "day": 9,
+   "q": "sunday evening, was i meant to do something",
+   "note": 53,
+   "nth": 2
+  },
+  {
+   "day": 9,
+   "q": "do i need app store screenshots for ferrylog",
+   "note": 17,
+   "nth": 2
+  },
+  {
+   "day": 9,
+   "q": "which bit of the app isnt swiftui",
+   "note": 15,
+   "nth": 2
+  },
+  {
+   "day": 9,
+   "q": "whats the branch format for ferrylog",
+   "note": 12,
+   "nth": 1
+  },
+  {
+   "day": 10,
+   "q": "when do i see Lars",
+   "note": 49,
+   "nth": 1
+  },
+  {
+   "day": 10,
+   "q": "when's the full rollout?",
+   "note": 4,
+   "nth": 0
+  },
+  {
+   "day": 10,
+   "q": "who reviews my PRs on the ferry project",
+   "note": 11,
+   "nth": 0
+  },
+  {
+   "day": 10,
+   "q": "is it too late for coffee, whats my rule",
+   "note": 52,
+   "nth": 0
+  },
+  {
+   "day": 10,
+   "q": "which race am i doing",
+   "note": 67,
+   "nth": 0
+  },
+  {
+   "day": 10,
+   "q": "where's the api spec for ferrylog",
+   "note": 31,
+   "nth": 1
+  },
+  {
+   "day": 10,
+   "q": "ordering a sofa, do i need to warn them about stairs",
+   "note": 45,
+   "nth": 1
+  },
+  {
+   "day": 11,
+   "q": "someone asked why grdb. remind me",
+   "note": 5,
+   "nth": 2
+  },
+  {
+   "day": 11,
+   "q": "how long does the app have to work without signal",
+   "note": 9,
+   "nth": 0
+  },
+  {
+   "day": 11,
+   "q": "what time do i cut off caffeine",
+   "note": 52,
+   "nth": 1
+  },
+  {
+   "day": 11,
+   "q": "does the incident form force a photo?",
+   "note": 35,
+   "nth": 0
+  },
+  {
+   "day": 11,
+   "q": "when does the harbourline contract end",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 11,
+   "q": "where do i order contacts from",
+   "note": 65,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 12,
+   "q": "where are the backend secrets",
+   "note": 28,
+   "nth": 0
+  },
+  {
+   "day": 12,
+   "q": "who did the designs for ferrylog",
+   "note": 27,
+   "nth": 1
+  },
+  {
+   "day": 12,
+   "q": "what time should the daily summary arrive",
+   "note": 64,
+   "nth": 1
+  },
+  {
+   "day": 12,
+   "q": "when does tobiah usually look at pull requests",
+   "note": 11,
+   "nth": 1
+  },
+  {
+   "day": 12,
+   "q": "what language am i learning again with Rui",
+   "note": 61,
+   "nth": 3
+  },
+  {
+   "day": 12,
+   "q": "what time does the export to the maritime people run",
+   "note": 22,
+   "nth": 0
+  },
+  {
+   "day": 12,
+   "q": "sending a parcel to mum, which town",
+   "note": 53,
+   "nth": 3
+  },
+  {
+   "day": 13,
+   "q": "can i use an iOS 17 only API in ferrylog?",
+   "note": 3,
+   "nth": 0
+  },
+  {
+   "day": 13,
+   "q": "whats the offline requirement",
+   "note": 9,
+   "nth": 1
+  },
+  {
+   "day": 13,
+   "q": "when is kwame's birthday",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 13,
+   "q": "snapshot tests all failing, which simulator was it",
+   "note": 30,
+   "nth": 0
+  },
+  {
+   "day": 13,
+   "q": "what hotel are we staying at in lisbon",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 13,
+   "q": "what's the neon connection string for staging-crew",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 13,
+   "q": "who has to approve the ferrylog invoice",
+   "note": 2,
+   "nth": 0
+  },
+  {
+   "day": 14,
+   "q": "what sim do i record snapshots on",
+   "note": 30,
+   "nth": 1
+  },
+  {
+   "day": 14,
+   "q": "what ticket number is the dark mode request",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 14,
+   "q": "when is a picture mandatory on incident reports",
+   "note": 35,
+   "nth": 1
+  },
+  {
+   "day": 14,
+   "q": "if i open a PR tuesday when will it likely get reviewed",
+   "note": 11,
+   "nth": 2
+  },
+  {
+   "day": 14,
+   "q": "making a branch for ticket 230 about signatures, what should it look like",
+   "note": 12,
+   "nth": 2
+  },
+  {
+   "day": 15,
+   "q": "whos my accountant",
+   "note": 57,
+   "nth": 1
+  },
+  {
+   "day": 15,
+   "q": "does the signature capture use pencilkit or did i draw it myself",
+   "note": 15,
+   "nth": 3
+  },
+  {
+   "day": 15,
+   "q": "csv delimiter for the authority file?",
+   "note": 22,
+   "nth": 1
+  },
+  {
+   "day": 15,
+   "q": "what's my wifi password",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 15,
+   "q": "what street do i live on",
+   "note": 45,
+   "nth": 2
+  },
+  {
+   "day": 15,
+   "q": "whats the min ios for the ferry app",
+   "note": 3,
+   "nth": 1
+  },
+  {
+   "day": 16,
+   "q": "which library am i using for snapshot tests",
+   "note": 30,
+   "nth": 2
+  },
+  {
+   "day": 16,
+   "q": "why did i make photos optional for medical stuff",
+   "note": 35,
+   "nth": 2
+  },
+  {
+   "day": 16,
+   "q": "stop pinging me all day, what did i ask for before",
+   "note": 64,
+   "nth": 2
+  },
+  {
+   "day": 16,
+   "q": "which region is the backend in",
+   "note": 6,
+   "nth": 1
+  },
+  {
+   "day": 16,
+   "q": "booking dinner for a client lunch, what dietary thing do i put for me",
+   "note": 59,
+   "nth": 1
+  },
+  {
+   "day": 16,
+   "q": "when's a good time to phone without waking kwame, where do i take calls",
+   "note": 46,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 16,
+   "q": "which swift version is ferrylog built with",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 16,
+   "q": "which languages does the app support",
+   "note": 20,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 17,
+   "q": "what timezone do i save timestamps in",
+   "note": 21,
+   "nth": 0
+  },
+  {
+   "day": 17,
+   "q": "which captain is my best beta tester",
+   "note": 25,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 17,
+   "q": "can i say the whole ui is swiftui",
+   "note": 15,
+   "nth": 4
+  },
+  {
+   "day": 17,
+   "q": "mum asks if salmon is ok sunday, what's my usual",
+   "note": 59,
+   "nth": 2
+  },
+  {
+   "day": 17,
+   "q": "my wrist is bad again, who was i seeing for it",
+   "note": 49,
+   "nth": 2
+  },
+  {
+   "day": 17,
+   "q": "where's the meet link for the weekly check in",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 17,
+   "q": "crew says they cant submit a car damage report without a pic, is that intended",
+   "note": 35,
+   "nth": 3
+  },
+  {
+   "day": 19,
+   "q": "where do the sailing logs live on the ipad, which library",
+   "note": 5,
+   "nth": 3
+  },
+  {
+   "day": 19,
+   "q": "how does the nightly report get sent to the maritime authority",
+   "note": 22,
+   "nth": 2
+  },
+  {
+   "day": 20,
+   "q": "northern crossings drop out, how many hours do i need to cover",
+   "note": 9,
+   "nth": 2
+  },
+  {
+   "day": 20,
+   "q": "when does the testflight build need to be out each week?",
+   "note": 1,
+   "nth": 0
+  },
+  {
+   "day": 20,
+   "q": "why did we get duplicate sailings that time",
+   "note": 21,
+   "nth": 1
+  },
+  {
+   "day": 21,
+   "q": "catsitter needs a key, where's the spare",
+   "note": 56,
+   "nth": 2
+  },
+  {
+   "day": 21,
+   "q": "what's torunn's phone number",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 21,
+   "q": "how big is the sailing log database now",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 22,
+   "q": "when does my car share membership renew",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 22,
+   "q": "what did we decide about push notifications for cancelled sailings",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 23,
+   "q": "how many boats does ferrylog need to be on eventually",
+   "note": 4,
+   "nth": 1
+  },
+  {
+   "day": 24,
+   "q": "whats the backend written in, the ferry one",
+   "note": 6,
+   "nth": 2
+  },
+  {
+   "day": 24,
+   "q": "what generates the swift client code",
+   "note": 31,
+   "nth": 2
+  },
+  {
+   "day": 24,
+   "q": "why is there a UIViewRepresentable in the ferry app, what's it wrapping",
+   "note": 15,
+   "nth": 5
+  },
+  {
+   "day": 25,
+   "q": "how much is my physio per session",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 25,
+   "q": "what's the invoice payment term for harbourline",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 25,
+   "q": "what bike do i have",
+   "note": 55,
+   "nth": 0
+  },
+  {
+   "day": 25,
+   "q": "why am i still stuck on such an old deployment target",
+   "note": 3,
+   "nth": 2
+  },
+  {
+   "day": 25,
+   "q": "was it core data or something else for the offline db",
+   "note": 5,
+   "nth": 4
+  },
+  {
+   "day": 26,
+   "q": "would a 10 hr offline cache be enough for ferrylog?",
+   "note": 9,
+   "nth": 3
+  },
+  {
+   "day": 26,
+   "q": "whats tobiahs surname",
+   "note": 11,
+   "nth": 3
+  },
+  {
+   "day": 26,
+   "q": "new hire at harbourline cant find the app in the store, why",
+   "note": 17,
+   "nth": 3
+  },
+  {
+   "day": 26,
+   "q": "a sailing shows an hour off, what should the display zone be",
+   "note": 21,
+   "nth": 2
+  },
+  {
+   "day": 26,
+   "q": "what hex code is the lifebuoy yellow",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 26,
+   "q": "should a passenger fainting report need a photo",
+   "note": 35,
+   "nth": 4
+  },
+  {
+   "day": 27,
+   "q": "courier asking if theres an elevator",
+   "note": 45,
+   "nth": 3
+  },
+  {
+   "day": 27,
+   "q": "authority says they got nothing this morning, when should it have gone",
+   "note": 22,
+   "nth": 3
+  },
+  {
+   "day": 28,
+   "q": "why do some tablets not sync till night",
+   "note": 9,
+   "nth": 4
+  },
+  {
+   "day": 28,
+   "q": "when does the apple developer membership renew",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 28,
+   "q": "whos the person that signs off new features at harbourline",
+   "note": 2,
+   "nth": 1
+  },
+  {
+   "day": 28,
+   "q": "is my morning digest set for 7 or 8",
+   "note": 64,
+   "nth": 3
+  },
+  {
+   "day": 28,
+   "q": "are times in the db local or utc",
+   "note": 21,
+   "nth": 3
+  },
+  {
+   "day": 28,
+   "q": "insurance wants the frame number, where did i put it",
+   "note": 55,
+   "nth": 1
+  },
+  {
+   "day": 29,
+   "q": "is Deck v2 still right or is there a newer one",
+   "note": 27,
+   "nth": 2
+  },
+  {
+   "day": 29,
+   "q": "is it mrs haugland upstairs or downstairs",
+   "note": 56,
+   "nth": 3
+  },
+  {
+   "day": 29,
+   "q": "lost my env vars, is there a backup copy somewhere",
+   "note": 28,
+   "nth": 1
+  },
+  {
+   "day": 29,
+   "q": "petter's deadline each month?",
+   "note": 57,
+   "nth": 2
+  },
+  {
+   "day": 30,
+   "q": "when's the marathon thing",
+   "note": 67,
+   "nth": 1
+  },
+  {
+   "day": 30,
+   "q": "my bike got nicked, whats the make and colour",
+   "note": 55,
+   "nth": 2
+  },
+  {
+   "day": 30,
+   "q": "how often is physio",
+   "note": 49,
+   "nth": 3
+  },
+  {
+   "day": 30,
+   "q": "how often does the app try to sync",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 30,
+   "q": "icon colour and shape again?",
+   "note": 34,
+   "nth": 2
+  },
+  {
+   "day": 30,
+   "q": "whats my cutoff for getting marit's crews a new beta",
+   "note": 1,
+   "nth": 1
+  },
+  {
+   "day": 30,
+   "q": "what's pixel's vet called",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 30,
+   "q": "where's the router",
+   "note": 68,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 30,
+   "q": "need to reschedule with my tutor, whats his name",
+   "note": 61,
+   "nth": 4
+  },
+  {
+   "day": 30,
+   "q": "thinking about swiftdata migration, what was my reason against it",
+   "note": 5,
+   "nth": 5
+  },
+  {
+   "day": 30,
+   "q": "do my branches start with fl- or fl/",
+   "note": 12,
+   "nth": 3
+  },
+  {
+   "day": 32,
+   "q": "send the november invoice to... who ok's it again?",
+   "note": 2,
+   "nth": 2
+  },
+  {
+   "day": 32,
+   "q": "am i running the half or the 10k",
+   "note": 67,
+   "nth": 2
+  },
+  {
+   "day": 33,
+   "q": "need to log into the hosting for harbourline's api, which provider was it",
+   "note": 6,
+   "nth": 3
+  },
+  {
+   "day": 33,
+   "q": "deadline for getting it on the whole fleet",
+   "note": 4,
+   "nth": 2
+  },
+  {
+   "day": 33,
+   "q": "the harbourline IT guy, is he full time?",
+   "note": 11,
+   "nth": 4
+  },
+  {
+   "day": 34,
+   "q": "which neighbour did i give the key to",
+   "note": 56,
+   "nth": 4
+  },
+  {
+   "day": 34,
+   "q": "what's marits role there",
+   "note": 2,
+   "nth": 3
+  },
+  {
+   "day": 34,
+   "q": "give me an example of a proper ferry branch name",
+   "note": 12,
+   "nth": 4
+  },
+  {
+   "day": 34,
+   "q": "is the big rollout in march or april",
+   "note": 4,
+   "nth": 3
+  },
+  {
+   "day": 35,
+   "q": "doctor asking about drug allergies, what do i have",
+   "note": 48,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 35,
+   "q": "filling in the conference food preference, what am i",
+   "note": 59,
+   "nth": 3
+  },
+  {
+   "day": 35,
+   "q": "setting up a new reminder app, what did i prefer",
+   "note": 64,
+   "nth": 4
+  },
+  {
+   "day": 35,
+   "q": "need a training plan, what distance and when",
+   "note": 67,
+   "nth": 3
+  },
+  {
+   "day": 36,
+   "q": "which 1password vault is the ferry stuff in",
+   "note": 28,
+   "nth": 2
+  },
+  {
+   "day": 37,
+   "q": "what event am i signed up to run in spring",
+   "note": 67,
+   "nth": 4
+  },
+  {
+   "day": 37,
+   "q": "when do i make an exception to vegetarian",
+   "note": 59,
+   "nth": 4
+  },
+  {
+   "day": 37,
+   "q": "how many of those old ipads are there that cant upgrade",
+   "note": 3,
+   "nth": 3
+  },
+  {
+   "day": 38,
+   "q": "does the ticket number go before or after the description in the branch",
+   "note": 12,
+   "nth": 5
+  },
+  {
+   "day": 38,
+   "q": "which route has the ipads that wont update",
+   "note": 3,
+   "nth": 4
+  },
+  {
+   "day": 38,
+   "q": "how far is my race in april",
+   "note": 67,
+   "nth": 5
+  },
+  {
+   "day": 38,
+   "q": "buying a rear rack, which trek is it",
+   "note": 55,
+   "nth": 3
+  },
+  {
+   "day": 39,
+   "q": "marit asked when all vessels get the app, what did we say",
+   "note": 4,
+   "nth": 4
+  },
+  {
+   "day": 40,
+   "q": "i've finished the fuel screen, who gives it the thumbs up",
+   "note": 2,
+   "nth": 4
+  },
+  {
+   "day": 40,
+   "q": "its thursday.. how long have i got to push the ferrylog build",
+   "note": 1,
+   "nth": 2
+  },
+  {
+   "day": 40,
+   "q": "how long do i keep sentry crash data",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 40,
+   "q": "can i book a client call wednesday afternoon or is that a physio week thing, how often do i go",
+   "note": 49,
+   "nth": 4
+  },
+  {
+   "day": 41,
+   "q": "how many crew iPads are there in total",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 41,
+   "q": "validation rules for photos on incidents?",
+   "note": 35,
+   "nth": 5
+  },
+  {
+   "day": 41,
+   "q": "can i record the snapshots on an iphone sim?",
+   "note": 30,
+   "nth": 3
+  },
+  {
+   "day": 42,
+   "q": "whats my mums first name lol for the form autofill test",
+   "note": 53,
+   "nth": 4
+  },
+  {
+   "day": 42,
+   "q": "added an endpoint, which file do i edit first",
+   "note": 31,
+   "nth": 3
+  },
+  {
+   "day": 42,
+   "q": "what's my best 10k time",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 42,
+   "q": "which sentry project name is ferrylog under",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 42,
+   "q": "trying to get this merged, when's the reviewer normally around",
+   "note": 11,
+   "nth": 5
+  },
+  {
+   "day": 42,
+   "q": "what's my passport number",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 43,
+   "q": "need to credit the designer, whats her name",
+   "note": 27,
+   "nth": 3
+  },
+  {
+   "day": 43,
+   "q": "writing a test for offline mode, what duration should i simulate",
+   "note": 9,
+   "nth": 5
+  },
+  {
+   "day": 43,
+   "q": "designer proposing an anchor icon, did we already try that",
+   "note": 34,
+   "nth": 3
+  },
+  {
+   "day": 43,
+   "q": "ops lead at harbourline, whats her surname",
+   "note": 2,
+   "nth": 5
+  },
+  {
+   "day": 43,
+   "q": "where do i upload receipts for the accountant",
+   "note": 57,
+   "nth": 3
+  },
+  {
+   "day": 43,
+   "q": "is it commas or semicolons in that export",
+   "note": 22,
+   "nth": 4
+  },
+  {
+   "day": 44,
+   "q": "what's the SFTP hostname for the maritime export",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 44,
+   "q": "what size needles am i using for the sweater",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 44,
+   "q": "whats the github repo path for the ferry app",
+   "note": 10,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 44,
+   "q": "two ipads edited the same passenger count, what happens?",
+   "note": 8,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 44,
+   "q": "fill in my address bit, which street in bergen",
+   "note": 45,
+   "nth": 4
+  },
+  {
+   "day": 44,
+   "q": "why did i stop afternoon coffee",
+   "note": 52,
+   "nth": 2
+  },
+  {
+   "day": 44,
+   "q": "why do ui tests only run on main now",
+   "note": 14,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 44,
+   "q": "how long is the weather cached on the departure screen",
+   "note": 24,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 44,
+   "q": "can i schedule something sunday night or do i have a call",
+   "note": 53,
+   "nth": 5
+  },
+  {
+   "day": 45,
+   "q": "can the caterer give me chicken",
+   "note": 59,
+   "nth": 5
+  },
+  {
+   "day": 45,
+   "q": "which floor am i on again for the movers",
+   "note": 45,
+   "nth": 5
+  },
+  {
+   "day": 45,
+   "q": "is there a photo of the bike serial somewhere",
+   "note": 55,
+   "nth": 4
+  },
+  {
+   "day": 45,
+   "q": "whats that apple openapi tool im using called",
+   "note": 31,
+   "nth": 4
+  },
+  {
+   "day": 46,
+   "q": "remind me my last-coffee time",
+   "note": 52,
+   "nth": 3
+  },
+  {
+   "day": 46,
+   "q": "is the server in frankfurt or amsterdam",
+   "note": 6,
+   "nth": 4
+  },
+  {
+   "day": 46,
+   "q": "what was the october bug about",
+   "note": 21,
+   "nth": 4
+  },
+  {
+   "day": 47,
+   "q": "thinking of bumping the target to 18, what was stopping me",
+   "note": 3,
+   "nth": 5
+  },
+  {
+   "day": 47,
+   "q": "do i email the csv to the authority or is it uploaded somehow",
+   "note": 22,
+   "nth": 5
+  },
+  {
+   "day": 47,
+   "q": "new mac, what simulator do i need to install for tests",
+   "note": 30,
+   "nth": 4
+  },
+  {
+   "day": 47,
+   "q": "describe my bicycle for the finn.no ad",
+   "note": 55,
+   "nth": 5
+  },
+  {
+   "day": 47,
+   "q": "which day do the deck crews actually try out the new builds?",
+   "note": 1,
+   "nth": 3
+  },
+  {
+   "day": 47,
+   "q": "was Ines employed by harbourline or a sub",
+   "note": 27,
+   "nth": 4
+  },
+  {
+   "day": 48,
+   "q": "what's marit's phone number",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 48,
+   "q": "what did harbourline turn down for the logo on the app",
+   "note": 34,
+   "nth": 4
+  },
+  {
+   "day": 48,
+   "q": "what's ines's day rate",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 48,
+   "q": "can i hard delete old sailing records?",
+   "note": 36,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 48,
+   "q": "portuguese homework due before which day",
+   "note": 61,
+   "nth": 5
+  },
+  {
+   "day": 48,
+   "q": "should you nudge me at 3pm or wait",
+   "note": 64,
+   "nth": 5
+  },
+  {
+   "day": 48,
+   "q": "do i have a spare flat key anywhere outside the house",
+   "note": 56,
+   "nth": 5
+  },
+  {
+   "day": 49,
+   "q": "client wants to know if data goes through an EU server, where does the app backend run",
+   "note": 6,
+   "nth": 5
+  },
+  {
+   "day": 49,
+   "q": "what is tobiah's email",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 49,
+   "q": "which apple programme do i ship it through",
+   "note": 17,
+   "nth": 4
+  },
+  {
+   "day": 49,
+   "q": "its 2pm should i have an espresso",
+   "note": 52,
+   "nth": 4
+  },
+  {
+   "day": 50,
+   "q": "do i have a yaml or a postman collection for the api",
+   "note": 31,
+   "nth": 5
+  },
+  {
+   "day": 50,
+   "q": "when's my next dentist appt",
+   "note": 66,
+   "nth": 0,
+   "once": true
+  },
+  {
+   "day": 50,
+   "q": "how do i set a new api key on the server, what did i use for secrets",
+   "note": 28,
+   "nth": 3
+  },
+  {
+   "day": 50,
+   "q": "its the 3rd, how long have i got for the bookkeeping uploads",
+   "note": 57,
+   "nth": 4
+  },
+  {
+   "day": 50,
+   "q": "what's the serial of the scanner on MS Lunde",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 50,
+   "q": "setting a shortcut to nag me about coffee, what hour",
+   "note": 52,
+   "nth": 5
+  },
+  {
+   "day": 51,
+   "q": "are the secrets in github actions or somewhere else",
+   "note": 28,
+   "nth": 4
+  },
+  {
+   "day": 52,
+   "q": "why do i always ship the beta before friday, what time was it again",
+   "note": 1,
+   "nth": 4
+  },
+  {
+   "day": 52,
+   "q": "what's the current testflight build number",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 53,
+   "q": "ipad air or plain ipad for the reference images",
+   "note": 30,
+   "nth": 5
+  },
+  {
+   "day": 53,
+   "q": "need the db password for harbourline, where would it be",
+   "note": 28,
+   "nth": 5
+  },
+  {
+   "day": 53,
+   "q": "where do i check the latest mockups",
+   "note": 27,
+   "nth": 5
+  },
+  {
+   "day": 53,
+   "q": "need the icon for a slide, what is it meant to show",
+   "note": 34,
+   "nth": 5
+  },
+  {
+   "day": 53,
+   "q": "can the harbourline testflight go out friday morning or am i meant to send it earlier",
+   "note": 1,
+   "nth": 5
+  },
+  {
+   "day": 54,
+   "q": "which wrist is the physio for, filling in a form",
+   "note": 49,
+   "nth": 5
+  },
+  {
+   "day": 55,
+   "q": "need to email my accountant, whats his full name",
+   "note": 57,
+   "nth": 5
+  },
+  {
+   "day": 55,
+   "q": "writing the date formatter, which zone for display",
+   "note": 21,
+   "nth": 5
+  },
+  {
+   "day": 55,
+   "q": "how long til every ship has ferrylog, whats the date",
+   "note": 4,
+   "nth": 5
+  },
+  {
+   "day": 55,
+   "q": "how many hours have i billed this month",
+   "note": null,
+   "nth": 0
+  },
+  {
+   "day": 55,
+   "q": "custom app or enterprise cert, what did we do",
+   "note": 17,
+   "nth": 5
+  }
+ ]
+}

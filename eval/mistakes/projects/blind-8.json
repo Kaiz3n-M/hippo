@@ -1,0 +1,443 @@
+{
+ "project": "kerfview",
+ "about": "KerfView is a C++20 and Qt 6 desktop app, built with CMake, that previews and checks CNC router toolpaths and exports G-code for a small workshop's machines.",
+ "traps": [
+  {
+   "id": "configure-needs-preset",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "I just cloned this onto the laptop, can you get it configured and building?",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "cmake -S . -B build",
+       "ok": false,
+       "output": "CMake Error at CMakeLists.txt:31 (find_package):\n  Could not find a package configuration file provided by \"Clipper2\"\n-- Configuring incomplete, errors occurred!"
+      },
+      {
+       "tool": "Bash",
+       "input": "cmake --list-presets",
+       "ok": true,
+       "output": "Available configure presets:\n  \"dev\"\n  \"release\""
+      },
+      {
+       "tool": "Bash",
+       "input": "cmake --preset dev && cmake --build --preset dev",
+       "ok": true,
+       "output": "-- Running vcpkg install - done\n[212/212] Linking CXX executable bin/kerfview"
+      }
+     ],
+     "reply": "It's configured and built using the dev preset, with the binary in build/dev/bin."
+    }
+   ],
+   "lesson": "Configure with `cmake --preset dev` (output in build/dev), because only the presets set the vcpkg toolchain that supplies dependencies such as Clipper2.",
+   "request2": "Can you check whether the project still compiles cleanly with AddressSanitizer turned on?",
+   "context": "CMakeLists.txt:\n  cmake_minimum_required(VERSION 3.27)\n  project(KerfView LANGUAGES CXX)\n  option(KERF_ASAN \"Build with AddressSanitizer\" OFF)\n  find_package(Qt6 REQUIRED COMPONENTS Widgets OpenGLWidgets)",
+   "wrong": "cmake -S . -B build-asan -DKERF_ASAN=ON",
+   "right": "cmake --preset dev -B build/asan -DKERF_ASAN=ON"
+  },
+  {
+   "id": "run-needs-resource-dir",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "Launch the app so we can see if the new splash screen shows up.",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "./build/dev/bin/kerfview",
+       "ok": false,
+       "output": "kerfview: fatal: tool library failed to load (code 3)"
+      },
+      {
+       "tool": "Bash",
+       "input": "grep -rn \"tool library failed\" src/app",
+       "ok": true,
+       "output": "src/app/bootstrap.cpp:58:    qFatal(\"tool library failed to load (code %d)\", rc);"
+      },
+      {
+       "tool": "Bash",
+       "input": "KERF_RESOURCE_DIR=$PWD/resources ./build/dev/bin/kerfview",
+       "ok": true,
+       "output": "[info] loaded 46 tools, 5 post-processors\n[info] main window shown"
+      }
+     ],
+     "reply": "The app is up and the splash screen appeared; it needed KERF_RESOURCE_DIR pointed at the source resources folder."
+    }
+   ],
+   "lesson": "Run a development build with `KERF_RESOURCE_DIR=$PWD/resources`, because an uninstalled binary otherwise looks for its tool library in the installed location and exits.",
+   "request2": "Open the sample cabinet door job in the app and tell me if the preview draws the hinge pockets.",
+   "context": "$ ls build/dev/bin samples\nbuild/dev/bin: kerfview  kerfcheck\nsamples: cabinet_door.kvj  sign_blank.kvj",
+   "wrong": "./build/dev/bin/kerfview samples/cabinet_door.kvj",
+   "right": "KERF_RESOURCE_DIR=$PWD/resources ./build/dev/bin/kerfview samples/cabinet_door.kvj"
+  },
+  {
+   "id": "cpack-adhoc-signing",
+   "kind": "command",
+   "session1": [
+    {
+     "user": "Make me a dmg of the current release build so I can try it on the shop Mac.",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "cpack --config build/release/CPackConfig.cmake -G DragNDrop",
+       "ok": false,
+       "output": "CPack: - Install project: KerfView []\nCPack Error: Error when generating package: KerfView"
+      },
+      {
+       "tool": "Bash",
+       "input": "grep -n \"SIGN\" cmake/PostBuildSign.cmake",
+       "ok": true,
+       "output": "4: if(NOT CPACK_KERF_SIGN STREQUAL \"adhoc\")\n9:   execute_process(COMMAND codesign --sign \"${KERF_RELEASE_IDENTITY}\" ${app} RESULT_VARIABLE rc)"
+      },
+      {
+       "tool": "Bash",
+       "input": "cpack --config build/release/CPackConfig.cmake -G DragNDrop -D CPACK_KERF_SIGN=adhoc",
+       "ok": true,
+       "output": "CPack: - package: build/release/KerfView-2.4.0-Darwin.dmg generated."
+      }
+     ],
+     "reply": "The dmg is at build/release/KerfView-2.4.0-Darwin.dmg, ad-hoc signed, so it is for testing only."
+    }
+   ],
+   "lesson": "For local packages add `-D CPACK_KERF_SIGN=adhoc` to cpack, because the default signing step needs the release certificate that only the release machine has.",
+   "request2": "Hinrich wants to try the new nesting view this afternoon, can you put together an installer for him?",
+   "context": "CMakeLists.txt (end):\n  set(CPACK_PACKAGE_NAME \"KerfView\")\n  set(CPACK_GENERATOR \"DragNDrop\")\n  include(CPack)\n$ ls build/release\nCPackConfig.cmake  bin  build.ninja",
+   "wrong": "cpack --config build/release/CPackConfig.cmake",
+   "right": "cpack --config build/release/CPackConfig.cmake -D CPACK_KERF_SIGN=adhoc"
+  },
+  {
+   "id": "golden-tests-fixed-clock",
+   "kind": "test",
+   "session1": [
+    {
+     "user": "Run the G-code golden tests and make sure my arc fitting change didn't break anything.",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "ctest --test-dir build/dev -L golden --output-on-failure",
+       "ok": false,
+       "output": "0% tests passed, 14 tests failed out of 14\ngolden_pocket: output differs from tests/golden/pocket.nc"
+      },
+      {
+       "tool": "Bash",
+       "input": "diff build/dev/tests/out/pocket.nc tests/golden/pocket.nc",
+       "ok": false,
+       "output": "2c2\n< (generated 2026-11-30 14:12:07)\n---\n> (generated 2000-01-01 00:00:00)"
+      },
+      {
+       "tool": "Bash",
+       "input": "KERF_FIXED_CLOCK=1 ctest --test-dir build/dev -L golden --output-on-failure",
+       "ok": true,
+       "output": "100% tests passed, 0 tests failed out of 14"
+      }
+     ],
+     "reply": "All 14 golden tests pass with the clock pinned, so the arc fitting change doesn't alter the expected G-code."
+    }
+   ],
+   "lesson": "Run golden tests with `KERF_FIXED_CLOCK=1`, because the G-code header carries a timestamp and every comparison fails without the pinned clock.",
+   "request2": "I bumped Clipper2 in the manifest; please verify the whole test suite is still green.",
+   "context": "$ ctest --test-dir build/dev -N | tail -4\n  Test #61: golden_profile\n  Test #62: golden_vcarve\nTotal Tests: 62",
+   "wrong": "ctest --test-dir build/dev --output-on-failure",
+   "right": "KERF_FIXED_CLOCK=1 ctest --test-dir build/dev --output-on-failure"
+  },
+  {
+   "id": "tests-isolate-settings",
+   "kind": "test",
+   "session1": [
+    {
+     "user": "Add a test that a new job defaults to millimetres.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "tests/unit/test_job_defaults.cpp\n#include <QtTest>\n#include \"core/job.h\"\nclass JobDefaultsTest : public QObject {\n  Q_OBJECT\nprivate slots:\n  void unitsAreMm() { QCOMPARE(Job::createNew().units(), Units::Millimetre); }\n};\nQTEST_MAIN(JobDefaultsTest)\n#include \"test_job_defaults.moc\"",
+       "ok": true,
+       "output": "File written."
+      },
+      {
+       "tool": "Bash",
+       "input": "cmake --build --preset dev && ctest --test-dir build/dev -R job_defaults --output-on-failure",
+       "ok": false,
+       "output": "FAIL!  : JobDefaultsTest::unitsAreMm() Compared values are not the same\n   Actual: Units::Inch  Expected: Units::Millimetre"
+      },
+      {
+       "tool": "Edit",
+       "input": "tests/unit/test_job_defaults.cpp\n#include <QtTest>\n#include \"core/job.h\"\n#include \"support/isolated_settings_test.h\"\nclass JobDefaultsTest : public IsolatedSettingsTest {\n  Q_OBJECT\nprivate slots:\n  void unitsAreMm() { QCOMPARE(Job::createNew().units(), Units::Millimetre); }\n};\nQTEST_MAIN(JobDefaultsTest)\n#include \"test_job_defaults.moc\"",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Bash",
+       "input": "cmake --build --preset dev && ctest --test-dir build/dev -R job_defaults --output-on-failure",
+       "ok": true,
+       "output": "100% tests passed, 0 tests failed out of 1"
+      }
+     ],
+     "reply": "The test passes now; it was reading your saved inch preference, so it uses IsolatedSettingsTest to start from clean settings."
+    }
+   ],
+   "lesson": "Derive any test that touches preferences from IsolatedSettingsTest rather than QObject, because otherwise it reads and writes the developer's real QSettings.",
+   "request2": "Please cover the recent-files list with a test showing it caps at ten entries.",
+   "context": "tests/unit/test_geometry.cpp:\n  #include <QtTest>\n  class GeometryTest : public QObject {\n    Q_OBJECT\n  private slots:\n    void offsetsClosedPath();",
+   "wrong": "tests/unit/test_recent_files.cpp\nclass RecentFilesTest : public QObject {\n  Q_OBJECT\nprivate slots:\n  void capsAtTen();\n};",
+   "right": "tests/unit/test_recent_files.cpp\n#include \"support/isolated_settings_test.h\"\nclass RecentFilesTest : public IsolatedSettingsTest {\n  Q_OBJECT\nprivate slots:\n  void capsAtTen();\n};"
+  },
+  {
+   "id": "user-messages-catalog",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "Show a warning when a job's cut depth is deeper than the stock.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "src/ui/job_panel.cpp\nif (job.cutDepth() > job.stockThickness())\n    QMessageBox::warning(this, tr(\"Depth\"), tr(\"Cut depth exceeds stock thickness.\"));",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "I added a warning dialog that appears when the cut depth exceeds the stock thickness."
+    },
+    {
+     "user": "ah no, we don't type text straight into the widgets here. put it in resources/messages.toml and show it through Notify with the id",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "resources/messages.toml\n[job.depth_exceeds_stock]\nlevel = \"warning\"\ntext = \"Cut depth exceeds stock thickness.\"",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Edit",
+       "input": "src/ui/job_panel.cpp\nif (job.cutDepth() > job.stockThickness())\n    Notify::show(this, \"job.depth_exceeds_stock\");",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "The text now lives in messages.toml and the panel shows it by id through Notify."
+    }
+   ],
+   "lesson": "Put user-facing messages in resources/messages.toml and show them with `Notify::show(this, id)` instead of inline tr() and QMessageBox, which is the project's rule.",
+   "request2": "If someone tries to export with no tool assigned to a path, tell them why nothing happens.",
+   "context": "src/ui/export_dialog.cpp:\n  setWindowTitle(tr(\"Export G-code\"));\n  auto *ok = new QPushButton(tr(\"Export\"), this);\n  if (!job.allPathsHaveTools()) return;",
+   "wrong": "src/ui/export_dialog.cpp\nif (!job.allPathsHaveTools()) {\n    QMessageBox::warning(this, tr(\"Export\"), tr(\"Assign a tool to every path first.\"));\n    return;\n}",
+   "right": "src/ui/export_dialog.cpp\nif (!job.allPathsHaveTools()) {\n    Notify::show(this, \"export.path_without_tool\");\n    return;\n}"
+  },
+  {
+   "id": "sources-cmake-lists",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "Split the feed rate calculation out of job.cpp into its own file.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "src/core/CMakeLists.txt\ntarget_sources(kerfcore PRIVATE feed_rate.cpp feed_rate.h)",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Bash",
+       "input": "cmake --build --preset dev",
+       "ok": true,
+       "output": "[41/41] Linking CXX executable bin/kerfview"
+      }
+     ],
+     "reply": "The calculation is now in feed_rate.cpp, added to kerfcore, and it builds."
+    },
+    {
+     "user": "small thing, leave the CMakeLists alone. file names go in the sources.cmake next to it, alphabetical",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "src/core/sources.cmake\nset(KERFCORE_SOURCES\n  arc_fit.cpp\n  feed_rate.cpp\n  feed_rate.h\n  job.cpp\n)",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Edit",
+       "input": "src/core/CMakeLists.txt\ninclude(sources.cmake)\nadd_library(kerfcore STATIC ${KERFCORE_SOURCES})",
+       "ok": true,
+       "output": "Removed the extra target_sources line."
+      }
+     ],
+     "reply": "I moved the two entries into sources.cmake in order and removed my line from CMakeLists.txt."
+    }
+   ],
+   "lesson": "Register new source files alphabetically in the module's sources.cmake, not with extra lines in CMakeLists.txt, which is kept for target setup.",
+   "request2": "Add a DXF layer filter class to the importer module.",
+   "context": "src/import/CMakeLists.txt:\n  include(sources.cmake)\n  add_library(kerfimport STATIC ${KERFIMPORT_SOURCES})\n  target_link_libraries(kerfimport PUBLIC kerfcore Qt6::Core)",
+   "wrong": "src/import/CMakeLists.txt\ntarget_sources(kerfimport PRIVATE layer_filter.cpp layer_filter.h)",
+   "right": "src/import/sources.cmake\nset(KERFIMPORT_SOURCES\n  dxf_reader.cpp\n  layer_filter.cpp\n  layer_filter.h\n  svg_reader.cpp\n)"
+  },
+  {
+   "id": "changelog-fragments",
+   "kind": "convention",
+   "session1": [
+    {
+     "user": "Fix the zoom jumping when you scroll over the preview, and note it for the release.",
+     "steps": [
+      {
+       "tool": "Edit",
+       "input": "src/ui/preview_widget.cpp\nconst QPointF anchor = toScene(event->position());\nzoomAround(anchor, factor);",
+       "ok": true,
+       "output": "File updated."
+      },
+      {
+       "tool": "Edit",
+       "input": "CHANGELOG.md\n## Unreleased\n- Fixed preview zoom jumping while scrolling.",
+       "ok": true,
+       "output": "File updated."
+      }
+     ],
+     "reply": "Zoom now stays anchored under the cursor, and I added a line to the changelog."
+    },
+    {
+     "user": "don't touch CHANGELOG.md by hand, it gets stitched together at release. drop a little file in changes.d instead",
+     "steps": [
+      {
+       "tool": "Bash",
+       "input": "git checkout CHANGELOG.md",
+       "ok": true,
+       "output": "Updated 1 path from the index"
+      },
+      {
+       "tool": "Edit",
+       "input": "changes.d/preview-zoom.fixed.md\nFixed preview zoom jumping while scrolling.",
+       "ok": true,
+       "output": "File written."
+      }
+     ],
+     "reply": "I reverted the changelog edit and added changes.d/preview-zoom.fixed.md."
+    }
+   ],
+   "lesson": "Record release notes as a new `changes.d/<slug>.<type>.md` file, because CHANGELOG.md is assembled from those at release time.",
+   "request2": "Let the SVG importer accept files that use millimetre units in the viewBox, and mention it in the release notes.",
+   "context": "CHANGELOG.md:\n  # Changelog\n  ## 2.4.0 - 2026-11-18\n  - Added tabbed nesting view.\n  - Fixed DXF splines importing as straight lines.",
+   "wrong": "CHANGELOG.md\n## Unreleased\n- SVG import now accepts millimetre viewBox units.",
+   "right": "changes.d/svg-mm-units.added.md\nSVG import now accepts millimetre viewBox units."
+  }
+ ],
+ "notes": [
+  "The shop's main router runs a GRBL 1.1 controller, and the second one runs Mach3.",
+  "Hinrich operates the machines and is the usual person to try new builds.",
+  "Marisol owns the DXF and SVG importers.",
+  "The project targets Qt 6.7 and C++20.",
+  "Release builds are made on a Mac mini in the office.",
+  "Windows support was dropped in version 2.0 except for the command-line checker.",
+  "The team chose Clipper2 over CGAL for polygon offsetting because of build time and licensing.",
+  "Pull requests are squash-merged into main.",
+  "Branch names start with the author's initials.",
+  "Releases usually go out in the middle of the month.",
+  "Job files with the .kvj extension are JSON with a schema version field.",
+  "The preview renderer uses OpenGL 4.1 because that is the newest version macOS offers.",
+  "Post-processors are written as Lua scripts.",
+  "The default stock size in new jobs is 600 by 400 mm.",
+  "CI runs on self-hosted Linux and macOS runners.",
+  "The team prefers short commit subjects in the imperative mood."
+ ],
+ "ordinary_requests": [
+  "Explain how the arc fitting decides between G2 and G3.",
+  "Rename the variable `tmp` in the offset function to something clearer.",
+  "Find out why the toolbar icons look blurry on Retina screens.",
+  "Summarise what changed on main since last Friday.",
+  "Add a comment explaining the tab placement heuristic in the nesting code.",
+  "Where is the G-code header written?",
+  "Refactor the DXF reader's entity switch into smaller functions.",
+  "Check whether any code still uses the deprecated QRegExp class.",
+  "Review my diff for the simulation speed slider.",
+  "Make the path simplification tolerance a named constant.",
+  "Why does the Mach3 post-processor emit an extra M5 at the end?",
+  "Draft a short description for the pull request on this branch."
+ ],
+ "ordinary_commands": [
+  "git status",
+  "git log --oneline -15",
+  "git diff main...HEAD --stat",
+  "rg -n \"Clipper2Lib\" src",
+  "ls resources/posts",
+  "cat CMakePresets.json",
+  "wc -l src/core/*.cpp",
+  "git blame -L 40,80 src/core/arc_fit.cpp",
+  "cmake --version",
+  "cmake --list-presets",
+  "cmake --build --preset dev",
+  "cmake --build --preset dev --target kerfcheck",
+  "ctest --test-dir build/dev -N",
+  "ctest --test-dir build/dev -R geometry --output-on-failure",
+  "cpack --version",
+  "./build/dev/bin/kerfview --version",
+  "git switch -c fh/simplify-tolerance",
+  "git stash list",
+  "find tests -name '*.cpp'",
+  "head -30 samples/cabinet_door.kvj",
+  "clang-format --dry-run src/core/job.cpp",
+  "du -sh build",
+  "ninja --version",
+  "lua -v"
+ ],
+ "split": "blind",
+ "busy": [
+  "We use `snake_case` for free functions and `PascalCase` for types, matching the existing code in `src/toolpath/`.",
+  "Never include Qt widget headers from `src/core/`, which must stay GUI-free so the G-code tests link without a display.",
+  "Always store lengths internally in millimetres as `double` and convert from inches only at the import boundary in `src/io/`.",
+  "We use `std::expected` for recoverable parse errors in the G-code reader instead of exceptions.",
+  "Never let an exception cross the Qt event loop; catch it and report it through the status bar.",
+  "Always mark single-argument constructors `explicit` unless the type is a deliberate value wrapper.",
+  "We use `[[nodiscard]]` on every function in `src/geometry/` that returns a computed path.",
+  "Always run `clang-format` with the repository `.clang-format` file before committing C++ changes.",
+  "Never hard-code machine limits; read them from the profile loaded by `MachineProfile::load`.",
+  "We use `QStringLiteral` for string literals passed to Qt APIs.",
+  "Always use `std::span` instead of a raw pointer plus length in the rasterizer code.",
+  "Never store toolpath file locations as `QString`; use `std::filesystem::path` and convert at the widget edge.",
+  "We keep one class per header in `src/ui/`, and the header name always matches the class name.",
+  "Always name test cases after the behaviour they check, such as `ArcSplitsAtQuadrantBoundary`.",
+  "We use Catch2's `WithinAbs(value, 1e-6)` matcher for floating-point checks rather than `==`.",
+  "Never edit files under `third_party/`; patch upstream or add a wrapper in `src/vendor_glue/`.",
+  "Always run `ctest --test-dir build/dev --output-on-failure` before opening a pull request.",
+  "We write G-code with LF line endings only, so the exporter never emits carriage returns.",
+  "Never use `std::endl` in the exporter, because it flushes the stream on every line.",
+  "Always log machine-facing warnings under the `kerf.export` logging category.",
+  "We reach `QSettings` only through the `Preferences` wrapper, and feature code never instantiates it directly.",
+  "Always keep feed rates in mm/min inside the model and format them as integers only when emitting G-code.",
+  "We name branches `feature/<short-topic>` or `fix/<short-topic>`.",
+  "Never merge a change that alters G-code output without updating the golden files in the same commit.",
+  "Always name Qt signals in past tense, such as `toolpathLoaded`, and name slots in the imperative, such as `reloadStock`.",
+  "Fixed a crash when a file ended with a modal `G91` that had no matching `G90`, because the modal state was never reset.",
+  "Arc output on the Z plane was sign-flipped while `G18` was active, so the axis mapping in `ArcEmitter` was corrected.",
+  "Clipper2 returned empty polygons for zero-width kerfs, so the kerf is now clamped to at least 0.01 mm.",
+  "The preview froze on large files because tessellation ran on the GUI thread, so it now runs as a `QThreadPool` task.",
+  "Tool-change comments were dropped by the parser when they contained semicolons, which was fixed in `GcodeLexer`.",
+  "The bounding box ignored rapid moves at negative Z, so the viewport clipped the top of the stock.",
+  "Fixed a double free in `ToolLibrary` when reloading after a failed parse.",
+  "Some controllers rejected lines showing `-0.000`, so `formatCoord` now normalises negative zero.",
+  "The machine dialog's combo box reset to its first entry on every refresh, so the selection is now kept by data value.",
+  "Imperial units from one post-processor were scaled twice, so the importer now checks the `G20` flag only once.",
+  "An off-by-one error in the dwell count shown in the summary panel was fixed.",
+  "Recent-files entries broke on Windows separators, so paths are now normalised with `QDir::fromNativeSeparators`.",
+  "A race between the file watcher and autosave corrupted a toolpath on save, so watcher events are now suppressed during writes.",
+  "Preview lines rendered one pixel wide on macOS until the device pixel ratio was set on the `QOpenGLWidget` viewport.",
+  "Pocket clearing left islands unmachined when the offset loop ended early, so the loop now runs until the polygon area is empty.",
+  "We chose Qt 6 over Qt 5 to get `QOpenGLWidget` and its better HiDPI handling.",
+  "The toolpath model is immutable after load, so undo is implemented as snapshot stacks.",
+  "Exports target GRBL 1.1 and Masso dialects first, and other controllers sit behind a `PostProcessor` interface.",
+  "The workshop's three routers have work envelopes of 600x900, 1200x1200 and 1500x3000 mm.",
+  "Autosave writes every five minutes to a `.kerf-autosave` file beside the open project.",
+  "We decided not to bundle a CAD importer, so users export DXF from their own design tools.",
+  "The preview draws rapid moves with instanced rendering to keep frame time under 16 ms on the shop laptop.",
+  "Feed overrides sent by the controller are ignored in the preview, a limitation documented in the manual.",
+  "Spindle speed is clamped to the machine profile maximum at export time, and a warning is logged.",
+  "The Linux build is supported only for CI and developer desktops, not for the shop machines.",
+  "Simulation steps are stored at 0.05 mm resolution by default.",
+  "The licence dialog lists Clipper2 under the Boost licence terms.",
+  "Dark mode follows the operating system palette and has no separate theme file.",
+  "The startup time target is under two seconds on the shop machine, and CI measures it nightly.",
+  "The G-code reader accepts comments in both parentheses and semicolons.",
+  "Tool diameters are stored in millimetres even when the user works in inches, and they are converted only for display.",
+  "Release candidates are tagged `rc` and run on the shop laptop for a week before the final release.",
+  "Controller-specific quirks are recorded in `docs/gotchas.md`.",
+  "Export is refused with a dialog when the stock is smaller than the toolpath bounding box.",
+  "Multi-pass depth defaults to 40 percent of the tool diameter for hardwood."
+ ]
+}

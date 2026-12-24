@@ -67,6 +67,11 @@ pub fn score(m: &Memory, newer: usize, src: Option<&str>, expiring: bool) -> f32
         // looked up (staging.db.port): worth more than an unkeyed one.
         s += 0.8;
     }
+    if src == Some(source::CORRECTED) {
+        // What the user had to put right once is a rule, however it is
+        // worded, and the agent has shown that it does not know it.
+        s = s.max(2.0) + 1.0;
+    }
     if src == Some(source::CAPTURE) {
         // Said by the user in so many words.
         s += 0.5;
@@ -131,6 +136,16 @@ mod tests {
         // Among plain facts, newest first.
         assert_eq!(r[1].id, 39);
         assert_eq!(r[2].id, 38);
+    }
+
+    #[test]
+    fn what_the_user_put_right_goes_before_other_rules() {
+        let mut mems = vec![mem(1, "Texts live in strings.ts")];
+        for i in 2..40 {
+            mems.push(mem(i, &format!("Never do thing number {i}")));
+        }
+        let src = |id| (id == 1).then_some(source::CORRECTED);
+        assert_eq!(rank(&mems, src, |_| false)[0].id, 1);
     }
 
     #[test]

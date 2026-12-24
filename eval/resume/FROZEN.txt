@@ -1,0 +1,6 @@
+Second round. SHA-256, written down before the sessions existed:
+0938d60a64b453a42f553bf11c3a1a91c3bc25b61c4406ad710bace7db0fa3ee  hippo with the note, built from the commit that adds this file
+45d8a41a97e1cc040630a614e9341a1df772318ec2c523db2e6cb512807aa1e6  hippo as on next-0.16 (bc4a44d)
+Its sessions, hashed before the run:
+1ed016388d6eb35cefc63427fd611273099fed23f67fcc6603175aa1645ac340  endings-blind.json
+84c0c483be1a08ed22ee514d754fc357a9f3d0750f1b435103813703abe08466  tasks-blind.json

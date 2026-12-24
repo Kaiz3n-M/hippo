@@ -851,7 +851,7 @@ fn covered(steps: &[String], text: &str) -> Vec<bool> {
         // What it is told to do: the first plain words.
         let verbs =
             c.1.iter().enumerate().take_while(|(_, a)| !a.starts_with('-')).filter(|(_, a)| plain(a)).take(2);
-        let same = |i: usize, a: &String| k.1.contains(a) || (i > 0 && k.1.get(i).is_some_and(&blank));
+        let same = |i: usize, a: &String| k.1.contains(a) || (i > 0 && k.1.get(i).is_some_and(blank));
         if !verbs.clone().all(|(i, a)| same(i, a)) {
             return false;
         }
@@ -865,7 +865,7 @@ fn covered(steps: &[String], text: &str) -> Vec<bool> {
             let mut any = false;
             let told = own.any(|(i, p)| {
                 any = true;
-                have.contains(&p) || k.1.get(i).is_some_and(&blank)
+                have.contains(&p) || k.1.get(i).is_some_and(blank)
             });
             told || !any
         })
