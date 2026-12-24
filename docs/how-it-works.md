@@ -1642,6 +1642,10 @@ Measured in December 2026, on 0.16's code:
 - **The user's rules in every subagent's start** (`SubagentStart`): 5 of 40
   broken with them, 4 without. The main agent already passes them on
   ([eval/subagents](../eval/subagents/README.md)).
+- **Letting close memories overtake the first matches in a reply**: right
+  answers -0.9 points (-2.9 to +1.0) on 760 questions. What counts is whether
+  the memory is in the reply, hardly where
+  ([eval/order](../eval/order/README.md)).
 - **Quoting what sounded like a lasting order in the question at the end of a
   turn**, on real prompts of 15 developers: 14 of 45 lasting instructions
   stored, against 15 without it ([eval/hear](../eval/hear/README.md)).
