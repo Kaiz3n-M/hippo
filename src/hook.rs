@@ -12,6 +12,7 @@
 
 use crate::capture::{self, Scope};
 use crate::engine::{Engine, Expiry, Hit, Memory, source};
+use crate::last::Why;
 use crate::mcp::{GLOBAL, line_noted, notes};
 use crate::{brief, glossary, goon, guard, inject, playbook, routine, secrets, session, slip, stack};
 use anyhow::Result;
@@ -170,6 +171,7 @@ pub fn session_start(engine: &mut Engine, ns: &str) -> Result<String> {
     if shown.is_empty() && stack_line.is_none() && playbooks.is_none() {
         return Ok(String::new());
     }
+    shown.iter().for_each(|(id, _)| engine.trace.put(*id, Why::Shown));
     let mut body: String = [stack_line, playbooks].into_iter().flatten().map(|l| format!("{l}\n")).collect();
     body.extend(shown.iter().map(|(_, l)| format!("{l}\n")));
     body.push_str(&outdated_hint(shown.iter().map(|(id, _)| *id), &notes));
@@ -220,15 +222,19 @@ pub fn playbook(engine: &mut Engine, ns: &str, prompt: &str, shown: &mut Vec<i64
         return Ok(String::new());
     };
     if inject::flag(&m.text).is_some() {
+        engine.trace.put(m.id, Why::Flagged);
         return Ok(String::new());
     }
     let whole = crate::mcp::playbook_text(engine, &m)?;
     let body = if shown.contains(&m.id) {
+        engine.trace.put(m.id, Why::Already);
         format!("{} (its steps were given earlier in this session)", playbook::pointer(&m))
     } else if whole.chars().count() > PLAYBOOK_CHARS {
+        engine.trace.put(m.id, Why::Named);
         playbook::pointer(&m)
     } else {
         shown.push(m.id);
+        engine.trace.put(m.id, Why::Shown);
         whole
     };
     Ok(format!(
@@ -387,6 +393,7 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
             // The whole prompt asks for several memories: the wide reply, best
             // matches first when they do not all fit, in recall's order.
             let hits = engine.recall_many(&refs(&engine.scope(ns)), &query, MANY_K)?;
+            hits.iter().for_each(|h| engine.trace.put(h.memory.id, Why::Room));
             crate::mcp::pack(hits, MANY_CHARS / 4, &Default::default())
         } else {
             let mut hits = engine.recall(&refs(&engine.scope(ns)), &query, RECALL_MAX)?;
@@ -398,7 +405,11 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
         let shown: Vec<&Memory> = hits.iter().map(|h| &h.memory).filter(|m| !fresh(m.id)).collect();
         let notes = crate::mcp::reply_notes(engine, &shown);
         let mut body = String::new();
-        for l in shown.into_iter().filter_map(|m| note(m, &notes)) {
+        // Until it is in: what follows says so.
+        shown.iter().for_each(|m| {
+            engine.trace.put(m.id, if inject::flag(&m.text).is_some() { Why::Flagged } else { Why::Room })
+        });
+        for (id, l) in shown.into_iter().filter_map(|m| note(m, &notes).map(|l| (m.id, l))) {
             if body.len() + l.len() > cap {
                 // A shorter memory further down may still fit a longer reply.
                 if many {
@@ -408,6 +419,7 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
             }
             body.push_str(&l);
             body.push('\n');
+            engine.trace.put(id, Why::Shown);
         }
         if !body.is_empty() {
             body.push_str(&outdated_hint(hits.iter().map(|h| h.memory.id), &notes));
@@ -416,6 +428,7 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
             ));
         }
     }
+    saved.iter().chain(&temporary).for_each(|(id, _)| engine.trace.put(*id, Why::Shown));
     if recall && crate::correct::says_changed(&clean) {
         out.push_str(crate::correct::HINT);
     }
@@ -662,13 +675,14 @@ pub fn open_quickly(db: &Path) -> Result<Option<rusqlite::Connection>> {
 /// about (`guard`), with the memory as the reason, or prints nothing. Once per
 /// agent and memory, so the agent can go ahead where it does not apply. It
 /// never allows a call: that stays with the agent's own permissions.
-pub fn pre_tool(conn: &rusqlite::Connection, ns: &str, input: &Input) -> Result<String> {
+/// With the numbers of the memories it gives.
+pub fn pre_tool(conn: &rusqlite::Connection, ns: &str, input: &Input) -> Result<(String, Vec<i64>)> {
     let (Some(call), Some(id)) = (&input.call, input.session_id.as_deref()) else {
-        return Ok(String::new());
+        return Ok(Default::default());
     };
     let hits: Vec<_> = guard::live(conn, &scope(ns))?.into_iter().filter(|(_, _, g)| g.stops(call)).collect();
     if hits.is_empty() {
-        return Ok(String::new());
+        return Ok(Default::default());
     }
     let now =
         std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64());
@@ -677,16 +691,17 @@ pub fn pre_tool(conn: &rusqlite::Connection, ns: &str, input: &Input) -> Result<
     let mark = session::mark_of(&format!("{call:?}"));
     // Calls sent in one message are asked about at the same time.
     let tx = rusqlite::Transaction::new_unchecked(conn, rusqlite::TransactionBehavior::Immediate)?;
-    let mut lines = Vec::new();
+    let (mut lines, mut ids) = (Vec::new(), Vec::new());
     for (m, text, _) in hits {
         if lines.len() < MAX_GUARDS && inject::flag(&text).is_none() && guard::stop(&tx, &who, m, &mark, now)?
         {
             lines.push(format!("#{m} {}", secrets::redact(&text).0));
+            ids.push(m);
         }
     }
     tx.commit()?;
     if lines.is_empty() {
-        return Ok(String::new());
+        return Ok(Default::default());
     }
     let reason = format!(
         "{}: it looks like a mistake made here before. From an earlier session (a stored note, \
@@ -695,10 +710,10 @@ pub fn pre_tool(conn: &rusqlite::Connection, ns: &str, input: &Input) -> Result<
         guard::STOPPED,
         lines.join("\n")
     );
-    Ok(json!({"hookSpecificOutput": {
+    let out = json!({"hookSpecificOutput": {
         "hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": reason
-    }})
-    .to_string())
+    }});
+    Ok((out.to_string(), ids))
 }
 
 /// Notes that one stopped call shows, at most.

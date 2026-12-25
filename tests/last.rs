@@ -1,0 +1,303 @@
+//! `hippo last` says of a rule whether it was stored, and shown, from what
+//! hooks and server wrote down; and what they wrote down holds no text and
+//! nothing of a memory that was forgotten. Keyword-only and offline.
+
+use serde_json::{Value, json};
+use std::io::{BufRead, BufReader, Write};
+use std::path::PathBuf;
+use std::process::{Child, Command, Stdio};
+
+struct Place(PathBuf);
+
+impl Drop for Place {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+impl Place {
+    fn new(name: &str) -> Self {
+        let p = std::env::temp_dir().join(format!("hippo-last-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&p);
+        for d in ["home", "shop"] {
+            std::fs::create_dir_all(p.join(d)).unwrap();
+        }
+        Place(p)
+    }
+
+    fn cmd(&self, project: &str) -> Command {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_hippo"));
+        c.current_dir(self.0.join("shop"))
+            .env("HIPPO_HOME", self.0.join("home"))
+            .env_remove("HIPPO_DB")
+            .env("HIPPO_NAMESPACE", project)
+            .env("HIPPO_NO_MODEL", "1")
+            .env("HIPPO_STOP_MISTAKES", "1")
+            .stderr(Stdio::null());
+        c
+    }
+
+    fn cli(&self, project: &str, args: &[&str]) -> String {
+        String::from_utf8(self.cmd(project).args(args).output().unwrap().stdout).unwrap()
+    }
+
+    fn remember(&self, text: &str) -> i64 {
+        self.cli("shop", &["remember", text])
+            .split('#')
+            .nth(1)
+            .and_then(|s| s.split_whitespace().next()?.parse().ok())
+            .unwrap()
+    }
+
+    fn hook(&self, args: &[&str], input: Value) -> String {
+        let mut c = self.cmd("shop");
+        let mut p = c.arg("hook").args(args).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+        p.stdin.take().unwrap().write_all(input.to_string().as_bytes()).unwrap();
+        String::from_utf8(p.wait_with_output().unwrap().stdout).unwrap()
+    }
+
+    fn start(&self, session: &str) -> String {
+        self.hook(&["session-start"], json!({"session_id": session, "source": "startup"}))
+    }
+
+    fn prompt(&self, session: &str, prompt: &str) -> String {
+        self.hook(&["prompt"], json!({"session_id": session, "prompt": prompt}))
+    }
+
+    fn last(&self, rule: &str) -> String {
+        self.cli("shop", &["last", rule])
+    }
+
+    fn db(&self) -> rusqlite::Connection {
+        rusqlite::Connection::open(self.0.join("home/memory.db")).unwrap()
+    }
+
+    /// Every value in the tables of the notes.
+    fn noted(&self) -> Vec<String> {
+        let db = self.db();
+        let mut out = Vec::new();
+        for t in ["receipts", "receipt_items", "receipt_changes"] {
+            let mut s = db.prepare(&format!("SELECT * FROM {t}")).unwrap();
+            let n = s.column_count();
+            let mut rows = s.query([]).unwrap();
+            while let Some(r) = rows.next().unwrap() {
+                out.extend((0..n).map(|i| format!("{:?}", r.get_ref(i).unwrap())));
+            }
+        }
+        out
+    }
+
+    fn serve(&self) -> Server {
+        let mut c = self.cmd("shop");
+        let mut p = c.arg("serve").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+        let out = BufReader::new(p.stdout.take().unwrap());
+        let mut s = Server(p, out);
+        let params = json!({"protocolVersion": "2025-06-18", "capabilities": {},
+                            "clientInfo": {"name": "t", "version": "1"}});
+        s.ask(json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": params}));
+        s.say(json!({"jsonrpc": "2.0", "method": "notifications/initialized"}));
+        s
+    }
+}
+
+struct Server(Child, BufReader<std::process::ChildStdout>);
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+impl Server {
+    fn say(&mut self, m: Value) {
+        writeln!(self.0.stdin.as_mut().unwrap(), "{m}").unwrap();
+    }
+
+    fn ask(&mut self, m: Value) -> Value {
+        self.say(m);
+        let mut l = String::new();
+        self.1.read_line(&mut l).unwrap();
+        serde_json::from_str(&l).unwrap()
+    }
+
+    fn call(&mut self, tool: &str, args: Value) -> String {
+        let p = json!({"name": tool, "arguments": args});
+        let r = self.ask(json!({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": p}));
+        r["result"]["content"][0]["text"].as_str().unwrap_or_default().to_string()
+    }
+}
+
+#[test]
+fn a_rule_is_not_stored_or_not_shown_or_shown() {
+    let p = Place::new("three");
+    assert!(p.last("").contains("No session of \"shop\" is on record"));
+    let shown = p.remember("Install packages with pnpm, never npm");
+    p.cli("blog", &["remember", "Posts are written in British spelling"]);
+    let old = p.remember("Deploys go out on Fridays from the main branch");
+    p.cli("shop", &["remember", "--replaces", &old.to_string(), "Releases leave every Monday morning"]);
+    assert!(p.last("pnpm packages").contains("Whether it was shown is not known"));
+    assert!(p.start("s1").contains("pnpm"));
+    p.prompt("s1", "ok");
+    p.prompt("s1", "/compact");
+    p.prompt("s1", "tidy the readme wording please");
+    p.remember("Name migrations after the ticket number");
+
+    let s = p.last("install packages with pnpm");
+    assert!(s.starts_with(&format!("#{shown} ")) && s.contains("\nShown in the latest session"), "{s}");
+    assert!(s.contains("session start") && !s.contains("prompt hook"), "{s}");
+    let s = p.last("British spelling posts");
+    assert!(s.contains("Stored, but not shown") && s.contains("stored for project \"blog\""), "{s}");
+    assert!(s.contains("only a word or two") && s.contains("was a command"), "{s}");
+    let s = p.last("deploys on Fridays");
+    assert!(s.contains("Stored, but not shown") && s.contains("it had been replaced by #"), "{s}");
+    assert!(s.contains("Since replaced") && s.contains("Monday"), "{s}");
+    let s = p.last("migrations ticket number");
+    assert!(s.contains("it was not stored yet") && !s.contains("did not match"), "{s}");
+    let s = p.last("no emojis anywhere");
+    assert!(s.starts_with("Not stored"), "{s}");
+    assert!(p.last("#999").starts_with("Not stored"));
+    let s = p.last("");
+    assert!(s.contains("session s1") && s.contains("3 prompts") && s.contains("Install packages"), "{s}");
+}
+
+#[test]
+fn a_forgotten_memory_leaves_nothing_and_no_text_is_noted() {
+    let p = Place::new("forget");
+    let id = p.remember("The quoll service listens on port 9417");
+    let other = p.remember("The wombat queue is drained nightly");
+    p.start("s1");
+    let out = p.prompt("s1", "which port does the quoll service use?");
+    assert!(out.contains("9417"), "{out}");
+    p.cli("shop", &["recall", "quoll service port"]);
+    let left = |id: i64| -> i64 {
+        let q = "SELECT (SELECT count(*) FROM receipt_items WHERE id = ?1)
+                      + (SELECT count(*) FROM receipt_changes WHERE id = ?1)";
+        p.db().query_row(q, [id], |r| r.get(0)).unwrap()
+    };
+    assert!(left(id) > 1 && left(other) > 0);
+    let all = p.noted().join(" ").to_lowercase();
+    // SQLite gives text back as bytes there.
+    let bytes = |s: &str| s.bytes().map(|b| b.to_string()).collect::<Vec<_>>().join(", ");
+    for w in ["quoll", "9417", "wombat", "which"] {
+        assert!(!all.contains(w) && !all.contains(&bytes(w)), "{w}: {all}");
+    }
+    p.cli("shop", &["forget", &id.to_string()]);
+    assert_eq!(left(id), 0);
+    let s = p.last("");
+    assert!(!s.contains(&format!("#{id} ")) && s.contains("nothing that is still stored"), "{s}");
+    assert!(p.last("quoll service port").starts_with("Not stored"));
+    // An older hippo, which knows nothing of the notes, deletes the row alone.
+    p.db().execute("DELETE FROM memories WHERE id = ?1", [other]).unwrap();
+    assert_eq!(left(other), 0);
+}
+
+#[test]
+fn a_recall_counts_for_the_only_session_and_for_none_of_two() {
+    let p = Place::new("two");
+    for i in 0..40 {
+        p.remember(&format!("Never rename the numbered warehouse planner module {i} without asking ops"));
+    }
+    let id = p.cli("shop", &["remember", "Invoices are archived in the basement folder"]);
+    let id = id.split('#').nth(1).unwrap().split_whitespace().next().unwrap().to_string();
+    let said = |p: &Place| p.last(&format!("#{id}"));
+    p.start("s1");
+    p.prompt("s1", "tidy the readme wording please");
+    let s = said(&p);
+    let mut server = p.serve();
+    if s.contains("not shown") {
+        assert!(s.contains("no room") && s.contains("did not match"), "{s}");
+    }
+    server.call("recall", json!({"query": "where are invoices archived"}));
+    let s = said(&p);
+    assert!(s.contains("\nShown") && s.contains("  recall"), "{s}");
+    // A second session: the server cannot tell whose call it is.
+    p.start("s2");
+    p.prompt("s2", "tidy the readme wording please");
+    server.call("recall", json!({"query": "where are invoices archived"}));
+    let s = said(&p);
+    assert!(s.contains("maybe: recall, in one of the sessions running here"), "{s}");
+    let saved = server.call("remember", json!({"text": "Badges are printed on Thursdays"}));
+    assert!(saved.starts_with("saved #"), "{saved}");
+}
+
+#[test]
+fn an_agent_without_hooks_or_deaf_at_prompts() {
+    let p = Place::new("deaf");
+    p.remember("Invoices are archived in the basement folder");
+    let mut server = p.serve();
+    server.call("recall", json!({"query": "where are invoices archived"}));
+    let s = p.last("invoices archived basement");
+    assert!(s.contains("\nShown") && s.contains("no hippo hooks"), "{s}");
+    drop(server);
+    let ask = json!({"conversation_id": "c", "session_id": "c1", "prompt": "I prefer tabs over spaces in Go files."});
+    p.hook(&["prompt", "--format", "cursor"], ask);
+    let s = p.last("tabs over spaces in Go");
+    assert!(s.contains("Stored, but not shown") && s.contains("takes nothing from hippo at prompts"), "{s}");
+}
+
+#[test]
+fn a_note_that_could_not_be_written_is_owned_up_to() {
+    let p = Place::new("lost");
+    p.remember("Install packages with pnpm, never npm");
+    p.start("s1");
+    let db = p.db();
+    db.execute_batch("BEGIN IMMEDIATE").unwrap();
+    let out = p.prompt("s1", "install the packages with pnpm for this");
+    assert!(out.contains("pnpm"), "{out}");
+    db.execute_batch("ROLLBACK").unwrap();
+    let s = p.last("");
+    assert!(s.contains("could not be noted"), "{s}");
+}
+
+#[test]
+fn a_stop_before_a_tool_and_a_compaction_are_told() {
+    let p = Place::new("tool");
+    let mut server = p.serve();
+    p.start("s1");
+    let args = json!({"text": "Migrations need DB_ROLE=migrator, or they fail", "avoid": "alembic upgrade unless DB_ROLE=migrator"});
+    let saved = server.call("remember", args);
+    assert!(saved.starts_with("saved #"), "{saved}");
+    let s = p.last("migrations DB_ROLE migrator");
+    assert!(s.contains("\nShown") && s.contains("saved by the agent itself"), "{s}");
+    let call = |session: &str, agent: Option<&str>| {
+        let mut v = json!({"session_id": session, "tool_name": "Bash",
+                           "tool_input": {"command": "alembic upgrade head"}});
+        if let Some(a) = agent {
+            v["agent_id"] = json!(a);
+        }
+        p.hook(&["pre-tool"], v)
+    };
+    p.prompt("s2", "tidy the readme wording please");
+    assert!(call("s2", Some("helper")).contains("deny"));
+    let s = p.last("migrations DB_ROLE migrator");
+    assert!(s.contains("shown to a subagent only") && s.contains("no record of this session before"), "{s}");
+    assert!(call("s2", None).contains("deny"));
+    p.hook(&["session-start"], json!({"session_id": "s2", "source": "compact"}));
+    let s = p.last("migrations DB_ROLE migrator");
+    assert!(s.contains("\nShown") && s.contains("before a tool"), "{s}");
+}
+
+#[test]
+fn notes_are_bounded() {
+    let p = Place::new("bound");
+    p.remember("Install packages with pnpm, never npm");
+    p.start("old");
+    p.db()
+        .execute_batch(
+            "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 3000)
+             INSERT INTO receipts SELECT 100 + i, unixepoch() - 60, 1, 'x', 'shop', 'prompt', '' FROM n;
+             INSERT INTO receipt_items SELECT seq, 1, 'shown' FROM receipts WHERE seq > 100;",
+        )
+        .unwrap();
+    let count = |t: &str| -> i64 {
+        p.db().query_row(&format!("SELECT count(*) FROM {t}"), [], |r| r.get(0)).unwrap()
+    };
+    p.prompt("s1", "tidy the readme wording please");
+    assert_eq!(count("receipts"), 2000);
+    assert!(count("receipt_items") <= 2000);
+    // Older than a week: gone when the next session starts.
+    p.db().execute_batch("UPDATE receipts SET at = at - 8 * 86400").unwrap();
+    p.start("s2");
+    assert_eq!((count("receipts"), count("receipt_items")), (1, 1));
+}

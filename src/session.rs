@@ -110,6 +110,9 @@ pub struct State {
     pub shown: Vec<(i64, bool)>,
     #[serde(default)]
     pub shown_to: u64,
+    /// When a note for `hippo last` could not be written, the latest times.
+    #[serde(default)]
+    pub lost: Vec<i64>,
 }
 
 /// Times a session is asked about slips.
@@ -144,9 +147,15 @@ const ACTIVE_SECS: i64 = 30 * 60;
 /// run there at once, so a session-scoped memory is never put in the wrong
 /// session; the server then uses a session of its own.
 pub fn active(home: &Path, ns: &str, root: &str, now: i64) -> Option<String> {
+    let mut all = running(home, ns, root, now);
+    all.pop().filter(|_| all.is_empty())
+}
+
+/// All of them.
+pub fn running(home: &Path, ns: &str, root: &str, now: i64) -> Vec<String> {
     let recent = std::time::Duration::from_secs(ACTIVE_SECS as u64);
-    let mut found: Option<String> = None;
-    for e in std::fs::read_dir(dir(home)).ok()?.flatten() {
+    let mut found = Vec::new();
+    for e in std::fs::read_dir(dir(home)).into_iter().flatten().flatten() {
         let fresh = e.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok());
         if fresh.is_none_or(|d| d > recent) {
             continue;
@@ -163,10 +172,7 @@ pub fn active(home: &Path, ns: &str, root: &str, now: i64) -> Option<String> {
         };
         let elsewhere = !root.is_empty() && !st.root.is_empty() && st.root != root;
         if st.ns == ns && !elsewhere && now - st.seen <= ACTIVE_SECS {
-            if found.is_some() {
-                return None;
-            }
-            found = Some(id.to_string());
+            found.push(id.to_string());
         }
     }
     found
@@ -203,6 +209,17 @@ pub fn forget_shown(home: &Path, id: &str, now: i64) {
         save(home, id, &st);
     }
 }
+
+/// A note for `hippo last` could not be written.
+pub fn lost_note(home: &Path, id: &str, at: i64) {
+    let mut st = load(home, id, at);
+    st.lost.push(at);
+    let over = st.lost.len().saturating_sub(MAX_LOST);
+    st.lost.drain(..over);
+    save(home, id, &st);
+}
+
+const MAX_LOST: usize = 10;
 
 /// A change to a taught playbook was held back until the user answers.
 pub fn hold(home: &Path, id: &str, now: i64) {
