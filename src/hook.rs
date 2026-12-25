@@ -161,8 +161,9 @@ pub fn session_start(engine: &mut Engine, ns: &str) -> Result<String> {
     for (i, ls) in lines.into_iter().enumerate() {
         let cap = if i == 0 { BRIEF_CHARS - global_need.min(BRIEF_GLOBAL) } else { BRIEF_CHARS };
         for (id, l) in ls {
-            if used + l.len() <= cap {
-                used += l.len();
+            let n = crate::readin::length(&l);
+            if used + n <= cap {
+                used += n;
                 shown.push((id, l));
             }
         }
@@ -397,15 +398,17 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
         let fresh = |id: i64| saved.iter().chain(&temporary).any(|(s, _)| *s == id);
         let shown: Vec<&Memory> = hits.iter().map(|h| &h.memory).filter(|m| !fresh(m.id)).collect();
         let notes = crate::mcp::reply_notes(engine, &shown);
-        let mut body = String::new();
+        let (mut body, mut used) = (String::new(), 0);
         for l in shown.into_iter().filter_map(|m| note(m, &notes)) {
-            if body.len() + l.len() > cap {
+            let n = crate::readin::length(&l);
+            if used + n > cap {
                 // A shorter memory further down may still fit a longer reply.
                 if many {
                     continue;
                 }
                 break;
             }
+            used += n + 1;
             body.push_str(&l);
             body.push('\n');
         }

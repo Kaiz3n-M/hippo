@@ -26,6 +26,7 @@ mod playbook;
 mod playbook_eval;
 mod private;
 mod project;
+mod readin;
 mod rerank;
 mod routine;
 mod scan;
