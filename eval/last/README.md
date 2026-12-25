@@ -178,3 +178,35 @@ It passes only if all of these hold:
    attempts, all reported. Measured on a quiet machine, later than the rest.
    Reported beside it: prompts with and without a reply apart, and how long a
    `recall` takes right after a hook.
+
+## Result: points 1 to 5 held, the time is still to be measured
+
+Run once, on the code of the commit before this record; nothing was changed
+after. 14 model calls, $0.49 at list price, none repeated. 168 cases: 56 never
+stored, 58 not shown, 54 shown (4 written as shown were not, and 2 the other way
+round; what happened counts).
+
+| | needed | came out | |
+|---|---|---|---|
+| 1. right memory among the five | 101 of 112 | 110 of 112, 98.2% (95% 93.7% to 99.5%) | held |
+| 2. wrong statuses and reasons | 0 | 0, in 1,298 lines about 840 candidates and 112 whole answers | held |
+| 3. never stored: claims beyond the list | 0 | 0 of 56 | held |
+| 4. numbers noted = raw output; same bytes | all | 168 of 168; 168 of 168 | held |
+| 5. nothing left, bounds, the build before | yes | yes (`older.py`, `tests/last.rs`) | held |
+| 6. time | | not measured yet | open |
+
+The right memory came first in 105 of 112 (93.8%, 87.7% to 96.9%), second in 5,
+and was missing in 2: "no panicking shortcuts" (never call `unwrap`) and "safe to
+process twice" (idempotent consumers), both notes of another project that share
+no word with what was asked. Not shown 56 of 58, shown 54 of 54. `hippo recall`
+with the same words lists it in 74 of 112 (66.1%): it looks only in this project
+and leaves out what is expired or replaced.
+
+What this does not say: that a user picks the right one, and that a rule nobody
+stored is recognized as such. For those 56 five memories are listed too, under
+the sentence that the rule is probably not stored if none is it.
+
+On the 150 development cases it was 114 of 115, 107 of them first. There
+`pick.py` found one wording to be false in 6 lines: "it matched, but others
+matched better", said of notes that came close behind the best match but under
+the threshold. It now says "others matched better, and at most a few are shown".
