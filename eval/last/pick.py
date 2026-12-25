@@ -173,7 +173,10 @@ REASONS = [("it was not stored yet", "later"), ("it is stored for project", "oth
            ("it had expired", "expired"), ("it did not make the start brief", "brief"), ("it did not match the prompt well enough", "below"),
            ("others matched better, and at most a few", "outranked"), ("it matched, but there was no room left", "room"),
            ("it scored high enough, but seemed", "check"), ("the prompt was only a word or two", "short"),
-           ("it was not among the closest to what the agent asked", "recall")]
+           ("it was not among the closest to what the agent asked", "recall"),
+           # The wording since full.py; the first test ran on the one above.
+           ("it was not close enough to the prompt", "below"), ("it matched, but did not fit", "room"),
+           ("it scored high enough, but the best match", "check"), ("it was not in the reply", "recall")]
 MARGIN = 6.0  # engine.rs, margin_for
 VIAS = {"session start": "start", "prompt hook": "prompt", "recall": "recall"}
 

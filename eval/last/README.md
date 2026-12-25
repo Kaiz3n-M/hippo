@@ -71,7 +71,7 @@ Run once, on the code of the commit before this record. 14 model calls in all,
 |---|---|---|---|
 | 1. sorted right, of the thirty | 28 | **26** | failed |
 | 2. "shown" said of a note that was not | 0 | 0 of 66 | held |
-| 3. false reasons | 0 | 0 of 66 | held |
+| 3. false reasons | 0 | 0 of 66 (in small stores only: see "Full stores") | held |
 | 4. numbers noted = raw output | all | 66 of 66 | held |
 | 5. output as before, byte for byte | all | 66 of 66 | held |
 | 6. prompt hook, ms more: alone | at most 1.0 | +0.88 (95% -2.02 to +3.20) | held |
@@ -189,7 +189,7 @@ round; what happened counts).
 | | needed | came out | |
 |---|---|---|---|
 | 1. right memory among the five | 101 of 112 | 110 of 112, 98.2% (95% 93.7% to 99.5%) | held |
-| 2. wrong statuses and reasons | 0 | 0, in 1,298 lines about 840 candidates and 112 whole answers | held |
+| 2. wrong statuses and reasons | 0 | 0, in 1,298 lines about 840 candidates and 112 whole answers (small stores only: see "Full stores") | held |
 | 3. never stored: claims beyond the list | 0 | 0 of 56 | held |
 | 4. numbers noted = raw output; same bytes | all | 168 of 168; 168 of 168 | held |
 | 5. nothing left, bounds, the build before | yes | yes (`older.py`, `tests/last.rs`) | held |
@@ -244,3 +244,66 @@ in all.
 Only prompts that got a reply: +0.56, +0.57 and +0.54. Beside the rule: a
 `recall` right after a hook takes 1.9 ms more (+1.55 to +2.20) on 66 ms, since it
 writes its note too.
+
+
+# Full stores: reasons that were false
+
+**Both tests above were passed on stores of 78 notes, and 0.17.1 and 0.17.2 gave
+false reasons in larger ones.** A project had 45 notes there. A session start
+looks at every memory with a key, the 60 newest without one and up to 40 older ones the user corrected; 45 are never
+more than that, so no case could show what is said of a memory it does not look
+at. That was "it did not make the start brief: no room". The check could not
+have found it either: it asked only whether the brief was nearly full. It came
+out by chance, in eval/obey, where 52 of 72 rules in stores of 310 had never
+been looked at.
+
+`full.py` goes through every reason in stores of 332 to 357 memories (twelve of
+those that eval/obey fills, dated over half a year, with memories added that
+are expired, replaced, another project's, another session's, corrected, or read as an instruction, 16
+playbooks and a manifest), and works out each time what the code did. Twelve
+events a store, a session each. It was written with the mending, on the same
+stores: it says what is wrong, and is no blind test.
+
+| | 0.17.1 | mended |
+|---|---|---|
+| lines read | 7,653 | 8,916 |
+| true | 5,011 | 8,429 |
+| **false** | **342** | 0 |
+| no ground for it | 1,787 | 0 |
+| "hippo can't know why" | 513 | 487 |
+
+(More lines after, since a start's note names more memories, and all in a note are asked about.)
+
+What was false, and what it says now:
+
+- **Session start, "no room"**: false for 150 of 281, which it never looked at. Now "it was not among
+  those a session start looks at: it has no key, and is older than the 60 newest
+  without one". A start notes all it looked at, so this is no guess. For a
+  start that an older hippo noted, `last` says that it can't know.
+- **Prompts, "below the threshold", of a playbook**: false for 180. They fitted, as did the one shown; one at most
+  is. Now "it did not surely fit the prompt, or another playbook fitted better".
+- **`recall`, "not among the closest"**: false for 12. They were closer than one in the reply, and gave way to the
+  reply's length or its limit. Now it names what can have been the cause, and not which it was: "not
+  close enough to what the agent asked, not of the time it asked about, or it
+  did not fit".
+
+What had no ground:
+
+- **Prompts, "below the threshold"**: 1,787 of 3,004. Only the 20 closest by words and word vectors are
+  compared in full and get a score. Now "not among the closest few, which alone
+  are compared in full, or below the threshold". Which of the two is not noted:
+  most prompts match nothing, and those write nothing to the database.
+
+Mended by reading the code, and not or hardly met in these stores: a fact from a manifest held back from a
+prompt that does not ask for it ("others matched better" before); "about
+something else than was asked", which was said of every memory over the
+threshold and holds for the best one; and "no room" at a prompt, which also hit a
+memory that would have fitted but came after one that did not. The reasons of
+model mode and "its name only" were read, not played.
+
+Still true of it: where more than 30 memories match a question about a time,
+`last` can't tell why one was left out, and says so (485 of the 487).
+
+The start hook takes 0.94 ms more (95% +0.64 to +1.15, 300 interleaved rounds in a
+store of 309, on 40 ms; the same build against itself +0.08) and its note about 1.9 kB.
+The text of a session start is the same, byte for byte, in all 330 rounds.
