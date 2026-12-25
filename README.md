@@ -191,6 +191,10 @@ the ones that came close, or tells you why hippo stays silent.
 Open a memory to edit or delete it, see what it said before, and see what it
 connects to. [More about the page](docs/cli.md#the-memory-viewer).
 
+**Did it ignore me, or never know?** `hippo last "use pnpm"` lists the memories
+closest to that rule and says of each whether your agent was shown it in its
+latest session, or why not: replaced, expired, or others matched better.
+
 **Tidy up.** `hippo tidy` proposes merging near-duplicates ("We deploy to
 Fly.io" / "The shop deploys to Fly.io from main") and older values ("editor is
 Helix" / "editor is Neovim"). It is a dry run unless you pass `--apply`,
@@ -268,6 +272,7 @@ session they were said in, not for good, and memories can expire
 hippo list                              # this project's memories
 hippo -n global list                    # your personal memories
 hippo recall "package manager" --scores # what the agent would get, with scores
+hippo last "use pnpm"                   # was the agent shown this, and if not, why
 hippo remember "The atlas API listens on port 8080"
 hippo forget 42
 hippo ui --open                         # see, ask, edit in a local page
@@ -434,6 +439,10 @@ as CPU mode would. Settings, privacy and cost:
 
 ## Known limits
 
+- **English first.** hippo's models are English. In other languages `recall`
+  misses more, nothing is captured automatically, and the prompt hook adds
+  memories to nearly every prompt in Korean, Russian, German, Spanish, Italian,
+  Portuguese and French, and to few in Chinese and Japanese.
 - **Near misses still often get an answer.** "Who is Miso's vet?" gets `no
   memory` when the vet was never stored: hippo checks that a question asking
   for an attribute (a vet, a version, a hostname, a birthday, a font) gets a

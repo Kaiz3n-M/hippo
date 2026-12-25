@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.17.1
+
+- **`hippo last`: what your agent was given.** For when it seems to ignore
+  something you told it. `hippo last` lists the memories the latest session in
+  this project got, when and how. `hippo last "use pnpm"` lists the five
+  memories closest to your words and says of each whether the agent was shown
+  it, or why not; you pick the one you meant. `hippo last "#12"` says it for one
+  memory. In a [blind test](eval/last/README.md) the right memory was among the
+  five in 110 of 112 cases, and nothing it said about any of them was wrong. If none
+  of the five is the one, it was probably never saved: hippo doesn't claim to
+  know. A first version did, and failed its test.
+  hippo keeps ids, times and reasons for this, no text, for at most 7 days. It
+  only knows about sessions after this update.
+- `hippo tidy --undo` brings a memory back once. After two tidies, or when you
+  had saved it again since, it was there twice.
+- The README says what to expect in languages other than English.
+
 ## 0.17.0
 
 - **`recall` finds more reworded questions in large stores.** Agents save a
