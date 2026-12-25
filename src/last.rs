@@ -71,9 +71,12 @@ pub enum Why {
     Model,
     /// A fact from the manifests, which only questions about it get.
     Fact,
+    /// It matched a prompt that is not English, but shares too few words with
+    /// it that say something of the subject (`Engine::telling`).
+    Vague,
 }
 
-const CODES: [(Why, &str); 10] = [
+const CODES: [(Why, &str); 11] = [
     (Why::Shown, "shown"),
     (Why::Wrote, "wrote"),
     (Why::Already, "already"),
@@ -84,6 +87,7 @@ const CODES: [(Why, &str); 10] = [
     (Why::Flagged, "flagged"),
     (Why::Model, "model"),
     (Why::Fact, "fact"),
+    (Why::Vague, "vague"),
 ];
 
 impl Why {
@@ -710,6 +714,9 @@ fn why_not(a: &Asked, m: &Mem, n: &Note) -> std::result::Result<String, String> 
             }
             Why::Flagged => "it reads as an instruction to the agent, which hooks never pass on",
             Why::Model => "it matched, but the model of model mode dropped it",
+            Why::Vague => {
+                "it shared too few telling words with the prompt, which decide when a prompt is not in English"
+            }
             Why::Fact => {
                 "it is a fact from the project's manifests, shown only when the prompt asks about it by name"
             }

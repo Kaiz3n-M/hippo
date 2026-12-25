@@ -12,8 +12,9 @@
 
 use crate::engine::Memory;
 use crate::routine::Taught;
-use crate::{capture, pause, playbook, private, routine, secrets};
+use crate::{capture, pause, playbook, private, routine, secrets, text};
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 use std::hash::{Hash, Hasher};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -278,6 +279,25 @@ pub fn hold(home: &Path, id: &str, now: i64) {
     let mut st = load(home, id, now);
     st.held = Some(st.typed);
     save(home, id, &st);
+}
+
+/// The user had memories with these texts deleted: no session's file keeps a
+/// sentence of theirs that says much the same.
+pub fn unsay(home: &Path, texts: &[String]) {
+    let gone: Vec<HashSet<String>> = texts.iter().map(|t| text::terms(t).into_iter().collect()).collect();
+    let same = |s: &String| {
+        let of: HashSet<String> = text::terms(s).into_iter().collect();
+        gone.iter().any(|g| 2 * of.intersection(g).count() >= of.len().min(g.len()).max(1))
+    };
+    let Ok(rd) = std::fs::read_dir(dir(home)) else { return };
+    for f in rd.flatten().map(|f| f.path()).filter(|f| f.extension().is_some_and(|x| x == "json")) {
+        let st = std::fs::read_to_string(&f).ok().and_then(|s| serde_json::from_str::<State>(&s).ok());
+        let (Some(mut st), Some(id)) = (st, f.file_stem().and_then(|s| s.to_str())) else { continue };
+        if st.signals.iter().any(same) {
+            st.signals.retain(|s| !same(s));
+            save(home, id, &st);
+        }
+    }
 }
 
 fn dir(home: &Path) -> PathBuf {

@@ -1,0 +1,5 @@
+{"fields": [
+ {"id": "clinic", "about": "a group of veterinary clinics and the booking and records software its two developers look after: servers, opening rules, suppliers, integrations, release habits, and who is responsible for what"},
+ {"id": "tour", "about": "a touring theatre company and the scheduling and ticketing tools its technician writes: venues, lighting equipment, data formats, scripts, deadlines, contracts, and team agreements"},
+ {"id": "self", "about": "one data analyst's own working habits and private life: how they like code and documents written, their instruments, garden, relatives, commute, allergies, hobbies, and plans"}],
+ "facts": 20, "off": 40, "say": 10, "langs": ["zh", "ja", "ko", "de", "es", "it", "pt", "fr", "ru"]}

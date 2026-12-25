@@ -1,0 +1,6 @@
+{"fields": [
+ {"id": "rail", "about": "a regional railway's passenger information system kept by a small team: station displays, timetable feeds, message rules, hardware, test procedures, suppliers, and who answers for what"},
+ {"id": "school", "about": "a language school and the enrolment and course-planning software one part-time developer writes for it: rooms, terms, fees, certificates, integrations, coding habits, and staff agreements"},
+ {"id": "farm", "about": "an organic farm cooperative and its harvest, cold-store and delivery planning tools: sensors, reports, data exports, vehicles, inspections, naming rules, and responsibilities"},
+ {"id": "self", "about": "one site reliability engineer's own working habits and private life: how they like changes and reviews done, editor and keyboard, sports, cooking, family, health, home, languages, and savings plans"}],
+ "skip": [["self", "fr"], ["self", "ru"]], "facts": 18, "off2": 26, "say": 6, "langs": ["zh", "ja", "ko", "de", "es", "it", "pt", "fr", "ru"]}
