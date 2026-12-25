@@ -148,6 +148,10 @@ questions and requests over a store of their own (`blind2-ru-fields.json`), whic
 Sonnet 5.6, told nothing of a memory tool. Run once with old, A and B, by `run.py --ways LL,EL`; points 1 to 6 are judged by `judge.py`.
 A run that dies for a reason outside hippo is started again, which is recorded. Families, tests and their limits are those of the first round.
 
+*Changed after the freeze and before any run or look at the texts:* the money allowed for model calls ran out with ten of 160 pieces unwritten. The
+last field in French and Russian was left out, by cost alone, so these two have 54 notes, questions and requests (Russian 90 with its own store), 156
+unrelated prompts and 18 and 18 messages, fewer than the 200 prompts asked for. All bars stand; fewer prompts make the silence bar harder.
+
 **Part 1, recall and capture** (the same code in A and B; both must agree)
 
 1. Recall by the server. CJK and Russian: more right notes, p < 0.05, and at least 8 points more. Latin: no more than 5 points lost, and no

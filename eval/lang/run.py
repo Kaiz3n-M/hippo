@@ -118,7 +118,7 @@ def main():
     os.makedirs(cwd)
 
     def of(lang, key):
-        return [x for f in fields for x in (W[f][lang].get(key, []) if key in ("off", "keep", "pass") else [y[key] for y in W[f][lang]["facts"]])]
+        return [x for f in fields for x in (W[f].get(lang, {}).get(key, []) if key in ("off", "keep", "pass") else [y[key] for y in W[f].get(lang, {"facts": []})["facts"]])]
 
     def run(b, args, db, text=None):
         p = subprocess.run([bins[b], *args], input=text, capture_output=True, text=True, env=env(a.home, db), cwd=cwd, timeout=120)
@@ -139,7 +139,7 @@ def main():
         for lang in sorted(need):
             db = dbs[lang] = f"{tmp}/{b}-{lang}.db"
             s = Server(bins[b], a.home, db, log)
-            scopes = ["global" if f == "self" else "project" for f in fields for _ in W[f][lang]["facts"]]
+            scopes = ["global" if f == "self" else "project" for f in fields for _ in W[f].get(lang, {"facts": []})["facts"]]
             said = [s.call("remember", text=t, scope=c) for t, c in zip(of(lang, "t"), scopes)]
             for t in fill[lang] if isinstance(fill, dict) else fill:
                 s.call("remember", text=t, scope="project")

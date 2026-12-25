@@ -3,7 +3,8 @@
     CLAUDE_CONFIG_DIR=... python3 gen.py FIELDS.json OUT.json --work DIR [--max-usd 2]
 
 FIELDS.json: {"fields": [{"id": .., "about": ..}], "facts": N, "off": N, "say": N, "langs": [..]}; "off2": N for N programming and N other
-unrelated prompts instead of "off"; "notes": N further notes without questions, to fill a store. Each field becomes N notes in English with
+unrelated prompts instead of "off"; "notes": N further notes without questions, to fill a store;
+"skip": [[field, language], ..] not to be written. Each field becomes N notes in English with
 a question, a request and a restatement; each language then gets all of it written anew by a second call. Calls are cached in DIR. Stdlib only.
 """
 import argparse
@@ -90,6 +91,8 @@ if __name__ == "__main__":
         for f in cfg["fields"]:
             notes = "\n".join("- " + x["t"] for x in base[f["id"]])
             for lang in ["en", *cfg["langs"]]:
+                if [f["id"], lang] in cfg.get("skip", []):
+                    continue
                 n = cfg["facts"]
                 if lang != "en":
                     given = json.dumps({"facts": base[f["id"]]}, ensure_ascii=False)
