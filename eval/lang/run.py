@@ -24,7 +24,27 @@ E = pathlib.Path(__file__).resolve().parent.parent
 spec = importlib.util.spec_from_file_location("wide", E / "recall3" / "ours.py")
 wide = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(wide)
-wide.wait.__globals__["LACKING"] = wide.LACKING.replace("enc IS NULL", "(enc IS NULL OR enc2 IS NULL)")
+LACKING = wide.LACKING.replace("enc IS NULL", "(enc IS NULL OR enc2 IS NULL)")
+
+
+def wait(db, limit=900):
+    """Until every memory has its sentence vectors; recall3's gives up after two minutes, too soon for 1,000 notes on a busy machine."""
+    t = time.time()
+    while time.time() - t < limit:
+        c = sqlite3.connect(db, timeout=10)
+        try:
+            n = c.execute(LACKING).fetchone()[0]
+        except sqlite3.OperationalError:  # no such column: an older hippo
+            return
+        finally:
+            c.close()
+        if not n:
+            time.sleep(1)
+            return
+        time.sleep(0.2)
+    raise SystemExit(f"{n} memories of {db} still have no vector")
+
+
 NS, MORE = "work", {}
 
 
@@ -82,7 +102,7 @@ def main():
     ap.add_argument("--only", default="cli,mcp,hook,extract,again")
     ap.add_argument("--langs")
     ap.add_argument("--ways", default="LL,EL,LE")
-    ap.add_argument("--fill", help="a JSON list of unrelated notes, saved as the project's")
+    ap.add_argument("--fill", help="a JSON list of unrelated notes, or one per language, saved as the project's")
     ap.add_argument("--env", action="append", default=[], help="NAME=VALUE for every hippo started")
     a = ap.parse_args()
     MORE.update(e.split("=", 1) for e in a.env)
@@ -98,7 +118,7 @@ def main():
     os.makedirs(cwd)
 
     def of(lang, key):
-        return [x for f in fields for x in (W[f][lang][key] if key in ("off", "keep", "pass") else [y[key] for y in W[f][lang]["facts"]])]
+        return [x for f in fields for x in (W[f][lang].get(key, []) if key in ("off", "keep", "pass") else [y[key] for y in W[f][lang]["facts"]])]
 
     def run(b, args, db, text=None):
         p = subprocess.run([bins[b], *args], input=text, capture_output=True, text=True, env=env(a.home, db), cwd=cwd, timeout=120)
@@ -121,14 +141,15 @@ def main():
             s = Server(bins[b], a.home, db, log)
             scopes = ["global" if f == "self" else "project" for f in fields for _ in W[f][lang]["facts"]]
             said = [s.call("remember", text=t, scope=c) for t, c in zip(of(lang, "t"), scopes)]
-            for t in fill:
+            for t in fill[lang] if isinstance(fill, dict) else fill:
                 s.call("remember", text=t, scope="project")
             ids = [int(re.search(r"#(\d+)", r).group(1)) for r in said]
             assert len(set(ids)) == len(ids), f"{b} {lang}: taken for a duplicate: {[r for r in said if 'saved' not in r]}"
             rows.append({"bin": b, "lang": lang, "kind": "saved", "ids": ids, "similar": sum("similar" in r for r in said)})
             dbs[lang, "ids"] = ids
             s.call("recall", query="warm up")
-            wide.wait(db)
+            if "mcp" in only:
+                wait(db)
             s.call("recall", query="warm up again")
             for way in a.ways.split(","):
                 for q in {"LL": [lang], "LE": ["en"] if lang != "en" else [], "EL": [x for x in langs if x != "en"] if lang == "en" else []}[way]:

@@ -18,7 +18,7 @@ use std::sync::OnceLock;
 
 /// Goes up whenever a text would be read differently: an index snapshot
 /// taken by another version is built again (see `Engine::snapshot_tag`).
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Lang {
@@ -89,22 +89,22 @@ const ENGLISH_TOO: &str = "come per non chi comment plus car par pour tout sin s
 /// ("explain", "write", "a good example"): dropped, and no evidence.
 #[rustfmt::skip]
 const ASKING: &[(Lang, &str)] = &[
-    (Lang::De, "schreib schreibe schreiben erklär erkläre erklären zeig zeige zeigen gib gebe geben hilf hilfe helfen sag sagen wissen weiß \
+    (Lang::De, "du dich dir dein deine ihn ihm ihnen pro ins ans beim vom zum zur ab kannst könntest gibt schreib schreibe schreiben erklär erkläre erklären zeig zeige zeigen gib gebe geben hilf hilfe helfen sag sagen wissen weiß \
         brauche brauchen empfiehl empfehlen empfehlung unterschied beispiel beste besten besser gut gute guten idee frage einfach einfache \
         kurz kurze kurzen danke hallo erstelle erstellen mach vorschlag vorschlagen paar gilt gelten schau schauen will wollen"),
-    (Lang::Es, "escribe escribir escríbeme explica explicar explícame muestra muéstrame dame dime ayuda ayúdame ayudar necesita quieres \
+    (Lang::Es, "mí ti le les lo se nos te unos unas escribe escribir escríbeme explica explicar explícame muestra muéstrame dame dime ayuda ayúdame ayudar necesita quieres \
         recomienda recomiéndame sugiere diferencia ejemplo mejor mejores bueno buena idea pregunta simple corto corta gracias hola crea crear \
         haz hazme saber sé forma manera cosa cosas vez"),
-    (Lang::Fr, "écris écrire rédige rédiger explique expliquer montre montrer donne donner dis dire aide aider besoin veux voudrais aimerais \
+    (Lang::Fr, "à au aux en pour par moi toi lui leur leurs te se peux peut écris écrire rédige rédiger explique expliquer montre montrer donne donner dis dire aide aider besoin veux voudrais aimerais \
         recommande conseille suggère différence exemple meilleur meilleure meilleurs bon bonne bien idée question simple simplement court \
         courte merci bonjour crée créer savoir sais façon manière chose choses fois petit petite"),
-    (Lang::It, "scrivi scrivere scrivimi spiega spiegare spiegami mostra mostrami dammi dimmi aiuta aiutami aiutare bisogno voglio vorrei \
+    (Lang::It, "per la lo le li gli su di te mi ti ci vi puoi può scrivi scrivere scrivimi spiega spiegare spiegami mostra mostrami dammi dimmi aiuta aiutami aiutare bisogno voglio vorrei \
         consiglia consigli consigliami suggerisci differenza esempio migliore migliori buono buona bene idea domanda semplice breve grazie \
         ciao crea creare sapere so modo maniera cose volta fammi"),
-    (Lang::Pt, "escreve escreva escrever explica explique explicar mostra mostre mostrar dá dê diz diga ajuda ajude ajudar quero queria \
+    (Lang::Pt, "com e o há lo la te se lhe nos podes pode escreve escreva escrever explica explique explicar mostra mostre mostrar dá dê diz diga ajuda ajude ajudar quero queria \
         recomenda recomende sugere sugira diferença exemplo melhor melhores bom boa bem ideia pergunta simples curto curta obrigado obrigada \
         olá cria crie criar saber sei forma maneira jeito coisa coisas vez"),
-    (Lang::Ru, "напиши написать объясни объяснить покажи показать дай дать скажи сказать помоги помочь помощь хочу хотел посоветуй \
+    (Lang::Ru, "всё все кто этого него её напиши написать объясни объяснить покажи показать дай дать скажи сказать помоги помочь помощь хочу хотел посоветуй \
         порекомендуй предложи разница разницу пример лучший лучшие хороший хорошо идея вопрос простой просто короткий коротко спасибо \
         привет создай создать знать знаю способ сделай сделать нужен нужна"),
 ];
@@ -146,6 +146,8 @@ const JAPANESE: &[&str] = &[
 /// What Korean glues to a word: longest first.
 #[rustfmt::skip]
 const KOREAN_ENDS: &[&str] = &[
+    "하는데요", "하려는데", "하려면", "하는지", "하는데", "되는데", "되는지", "했는데", "있는데", "없는데", "하려고", "는데요", "줄래요", "을까요", "습니까", "할까요",
+    "하거나", "하지만", "하면서", "하니까", "는데", "는지", "려면", "려고", "하게", "하면", "하지", "했던", "면서", "지만", "네요", "어요", "아요", "세요", "을까", "할까", "줄래", "줘요",
     "에서는", "으로는", "에게서", "이라는", "입니다", "합니다", "됩니다", "습니다", "하나요", "되나요", "인가요", "있나요", "했나요", "이에요",
     "에서", "에게", "으로", "까지", "부터", "보다", "처럼", "마다", "이나", "이랑", "하고", "하는", "하기", "해야", "해서", "한다", "된다",
     "되는", "이다", "예요", "라는", "라고", "에는", "에도", "과의", "와의", "은", "는", "이", "가", "을", "를", "의", "에", "로", "와", "과",
@@ -300,7 +302,7 @@ fn latin(lower: &str) -> Option<Lang> {
 /// question's words (by rarity, `Candidate::cov`) from which a memory answers
 /// it. To the reranker any two texts in such a script are about each other, so
 /// words alone decide. `None` where the models read enough to rank: there
-/// words only decide whether the prompt hook speaks (`HOOK`).
+/// words only decide whether the prompt hook speaks (`hook`).
 pub fn need(lang: Lang) -> Option<f32> {
     match lang {
         Lang::Zh | Lang::Ja | Lang::Ko | Lang::Ru => Some(0.13),
@@ -308,10 +310,23 @@ pub fn need(lang: Lang) -> Option<f32> {
     }
 }
 
-/// In the languages the models read a little: one of the memories the prompt
-/// hook is about to show must hold this share of the prompt's words. By the
-/// reranker alone it spoke on nine unrelated prompts in ten.
-pub const HOOK: f32 = 0.14;
+/// From which share of a prompt's words, held in words that tell something
+/// (`Candidate::telling`), the prompt hook shows a memory; `None` for a
+/// language whose hook works as for English. By the reranker alone it spoke on
+/// nine unrelated prompts in ten. The more memories there are, the more
+/// chances for one to share words with anything, so the share goes up with
+/// their number. Picked in eval/lang, at 30 to 1,000 memories.
+pub fn hook(lang: Lang, memories: usize) -> Option<f32> {
+    let at_60: Option<f32> = match lang {
+        Lang::Zh | Lang::Ko => Some(0.11),
+        Lang::Ja => Some(0.14),
+        Lang::Ru => Some(0.12),
+        Lang::De | Lang::Es | Lang::It => Some(0.12),
+        Lang::Fr => Some(0.13),
+        Lang::Pt => Some(0.14),
+    };
+    at_60.map(|c| c + 0.06 * (memories.clamp(15, 20_000) as f32 / 60.0).log10())
+}
 
 /// How far below the best match another one still comes along, in `cov`.
 pub const MARGIN: f32 = 0.15;
@@ -514,6 +529,23 @@ fn flush(run: &str, kind: Script, lang: Option<Lang>, out: &mut Vec<(String, Str
             }
         }
     }
+}
+
+/// What the words of a list become in a text of that language.
+pub fn stems(lang: Lang, listed: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut run = String::new();
+    let mut kind = Script::Gap;
+    for c in listed.chars().chain([' ']) {
+        let s = script(c);
+        if s != kind {
+            flush(&run, kind, Some(lang), &mut out);
+            run.clear();
+            kind = s;
+        }
+        run.push(c);
+    }
+    out.into_iter().map(|(_, stem)| stem).collect()
 }
 
 /// Every two characters next to each other; one alone stays one.

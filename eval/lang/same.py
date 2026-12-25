@@ -59,7 +59,7 @@ def main():
                 for n, m in enumerate(mems):
                     g[k, "remember", n] = s.call("remember", text=m["text"], namespace=m["namespace"], **({"key": m["key"]} if m.get("key") else {}))
                 s.call("recall", query="warm up")
-                run.wide.wait(db)
+                run.wait(db)
                 for q in qs:
                     g[k, "recall", q] = s.call("recall", query=q)
                 s.close()

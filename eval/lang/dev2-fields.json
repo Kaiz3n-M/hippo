@@ -1,0 +1,4 @@
+{"fields": [
+ {"id": "bank", "about": "a small team's mobile banking app: its services, build and release process, code conventions, test data, vendors, alerts, and who is responsible for what"},
+ {"id": "lab", "about": "a university physics lab's data pipeline and equipment: scripts, file formats, instruments, storage, calibration, safety rules, students and schedules"}],
+ "facts": 20, "off2": 50, "notes": 60, "say": 0, "langs": ["zh", "ja", "ko", "de", "es", "it", "pt", "fr", "ru"]}

@@ -380,7 +380,8 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
         }
     }
     let mut out = String::new();
-    if recall && crate::lang::word_count(p) >= 3 {
+    let words = if engine.as_english { p.split_whitespace().count() } else { crate::lang::word_count(p) };
+    if recall && words >= 3 {
         let query: String = p.chars().take(QUERY_CHARS).collect();
         let many = crate::many::asks_many(&query);
         let hits = if many {
@@ -393,8 +394,7 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
             add_clause_hits(engine, ns, p, &mut hits)?;
             hits
         };
-        let hits =
-            if engine.shares_words(&refs(&engine.scope(ns)), &query, &hits)? { hits } else { Vec::new() };
+        let hits = engine.telling(&refs(&engine.scope(ns)), &query, hits)?;
         let cap = if many { MANY_CHARS } else { RECALL_CHARS };
         let fresh = |id: i64| saved.iter().chain(&temporary).any(|(s, _)| *s == id);
         let shown: Vec<&Memory> = hits.iter().map(|h| &h.memory).filter(|m| !fresh(m.id)).collect();

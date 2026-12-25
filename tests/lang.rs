@@ -129,3 +129,32 @@ fn lasting_statements_are_captured_and_passing_ones_are_not() {
         assert_eq!(say(passing).trim(), "", "{passing}");
     }
 }
+
+/// "function", "example" and the like are in every other request: a memory that
+/// shares only them with a prompt is not shown.
+#[test]
+fn general_words_alone_do_not_make_the_hook_speak() {
+    for (lang, memory, prompt) in [
+        (
+            "fr",
+            "Les fonctions Python doivent avoir des annotations de type",
+            "Explique-moi une fonction Python avec un exemple simple",
+        ),
+        (
+            "de",
+            "Jede Funktion im Skript bekommt einen Test",
+            "Schreib mir bitte eine Funktion für ein kleines Skript",
+        ),
+        ("zh", "临时脚本里的函数也要写类型注解", "请帮我写一个函数，把列表里的重复元素删除"),
+        (
+            "ru",
+            "Функции на Python всегда пишем с аннотациями типов",
+            "Напиши функцию на Python, которая сортирует список",
+        ),
+    ] {
+        let h = Home::new(&format!("general-{lang}"));
+        h.run(&["remember", memory], "");
+        let said = h.hook(prompt);
+        assert!(!said.contains(memory), "{lang}: {said:?}");
+    }
+}

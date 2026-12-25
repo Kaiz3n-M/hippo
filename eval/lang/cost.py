@@ -42,7 +42,7 @@ def main():
                     s.call("remember", text=m)
                 save[b] = 1e3 * (time.perf_counter() - t) / len(mems)
                 s.call("recall", query="warm up")
-                run.wide.wait(db)
+                run.wait(db)
             for n in range(a.rounds):
                 for b in sorted(bins, reverse=n % 2 == 1):
                     q, db = asks[n * 7 % len(asks)], f"{tmp}/{b}-{name}.db"

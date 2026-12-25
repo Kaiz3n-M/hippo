@@ -1,0 +1,4 @@
+{"fields": [
+ {"id": "museum", "about": "a regional museum's collection database and exhibition tools looked after by two people: catalogue rules, scanners, storage rooms, loans, backups, exports, and responsibilities"},
+ {"id": "clinic2", "about": "a dental laboratory's order tracking software and its workshop: machines, materials, delivery rules, integrations, file formats, invoices, and who decides what"}],
+ "facts": 18, "say": 0, "langs": ["ru"]}

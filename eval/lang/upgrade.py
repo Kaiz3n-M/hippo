@@ -35,7 +35,7 @@ def main():
             for t in fill:
                 s.call("remember", text=t)
             s.call("recall", query="warm up")
-            run.wide.wait(db)
+            run.wait(db)
             s.call("recall", query="warm up again")
             r = [plain(s.call("recall", query=q)) for q in asks]
             s.close()

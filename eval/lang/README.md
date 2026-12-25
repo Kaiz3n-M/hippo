@@ -104,3 +104,85 @@ same candidates cut elsewhere, on this set, which is now used up and proves noth
 A second attempt would need a new blind set. What passed without the hook, `recall` and `extract`, could be tried alone under a new rule.
 
 `dev.json` and `blind.json` hold the worlds; both are development material from now on.
+
+# Second round
+
+The first result above stays as it is. This is the second and last round on this design: whatever comes out, there is no third. Both earlier sets
+are development data now. Again **no native speaker has checked** the texts, the word lists or the phrases.
+
+## What changed since
+
+- **General words** (`src/general.rs`): 200 to 600 per language of asking, of programming, of numbers and times. They count for ranking and
+  for the length of a prompt, but a match in one is no reason for the prompt hook to speak. "function" is as rare as a name in a store of 60 notes.
+- **The cut goes up with the store**, by 0.06 for ten times the notes: in every language, English too, more notes mean more chance matches.
+- Missing function words and Korean endings were added.
+- The prompt hook of a language can be left as it was, so that recall and capture can ship without it.
+
+## Development
+
+New material (`dev2.json`): two fields, 40 notes, 200 unrelated prompts per language, half of them ordinary programming requests. The word lists
+were written before it was looked at.
+
+The hook, old build to new (at 40 and 270 notes before the French and Portuguese cuts were raised from 0.12 to 0.13 and 0.14; at 1,000 the frozen
+build A). Unrelated prompts of 600 (CJK), 200 (Russian), 1,000 (Latin) and 200 (English):
+
+| notes | speaks on unrelated prompts: English | CJK | Russian | Latin | right notes on questions: CJK, of 120 | Russian, of 40 | Latin, of 200 |
+|--:|--:|--:|--:|--:|--:|--:|--:|
+| 40 | 3% | 40% to 4% | 100% to 4% | 80% to 8% | 13 to 40 | 9 to 13 | 70 to 53 |
+| 270 | 21% | 41% to 10% | 100% to 4% | 98% to 13% | 4 to 25 | 3 to 10 | 34 to 33 |
+| 1,000, mostly English | 31% | 41% to 7% | 100% to 3% | 98% to 7% | 4 to 23 | 3 to 10 | 35 to 24 |
+
+Japanese goes from 4 of 200 to 9, 16 and 11 at the three sizes. Over English notes (40) the hook speaks on 3 of 1,800 foreign prompts, 145 before.
+`recall` finds 71 to 91 of 120 (CJK), 17 to 22 of 40 (Russian) and 144 to 146 of 200 (Latin) at 40 notes, 22 to 51, 2 to 13 and 93 to 95 at 270.
+
+## The rule, fixed before the second blind set exists
+
+Old = next-0.18 at c8f897a. Two builds of one source, made by `cargo build --release` on macOS arm64:
+
+- **A**, the tree as committed, new hook in every language: SHA-256 `9fb8dc5f570fba4b0975f247200273e63896d36010519695ab9d974cd1a3634c`
+- **B**, after `old-hook.sh`, no language has the new hook: SHA-256 `e8910b177d65a9b32a8ebf8300742ea79e05c3d77faca93af0163640aea7a62c`
+
+**Blind set.** `blind2-fields.json`: four new fields, 18 notes each, so per language 72 questions, 72 requests, 208 unrelated prompts (half
+programming, half not), 24 lasting and 24 passing messages. Russian is a family of one language, so it gets 36 more
+questions and requests over a store of their own (`blind2-ru-fields.json`), which count for points 1, 3 and 6 and for its requests. Written by
+Sonnet 5.6, told nothing of a memory tool. Run once with old, A and B, by `run.py --ways LL,EL`; points 1 to 6 are judged by `judge.py`.
+A run that dies for a reason outside hippo is started again, which is recorded. Families, tests and their limits are those of the first round.
+
+**Part 1, recall and capture** (the same code in A and B; both must agree)
+
+1. Recall by the server. CJK and Russian: more right notes, p < 0.05, and at least 8 points more. Latin: no more than 5 points lost, and no
+   significant loss.
+2. Capture. At least 25% of lasting messages kept, more than before with p < 0.05, at most 10% of passing ones.
+
+**Part 2, the prompt hook** (A)
+
+3. Questions. CJK and Russian: more right notes, p < 0.05. Latin: the share of times it speaks with the right note at least 1.3 times the old one,
+   and at least half of the old right notes on questions kept. What it loses on requests is reported beside it.
+4. Silence, per family: the rate on unrelated prompts less that of English today, upper end of the one-sided 95% interval under 10 points.
+5. Silence, per language: at most 5 points above the old build's own rate, on prompts over notes in the language and over English notes.
+
+**The old hook in the new build** (B), needed only where part 2 fails
+
+6. Per language: on unrelated prompts at most 5 points above the old build over notes in the language, at most 10 over English notes (development: up
+   to 7, in Russian, where the old hook speaks on every other prompt). Per family: right notes on questions no more than 5 points fewer, and no
+   significant loss.
+
+**The whole change**
+
+7. English the same to the byte: `same.py` for A and B, and every row of the blind English world.
+8. Cost, as in the first round: the prompt hook and `recall` at most 10% or 10 ms slower, whichever is more, in every language; the index the same
+   size for English, at most 1.5 times for others. For A and B.
+9. Upgrade from 0.17.0 and back, as in the first round, for A and B. No non-zero exit and nothing on stderr in any run.
+
+**What ships**
+
+| part 1 | part 2 | the family gets |
+|---|---|---|
+| 1 and 2 met | 3 and 4 met | recall, capture and the new hook |
+| 1 and 2 met | missed | recall and capture with the old hook, if 6 is met; else nothing |
+| 1 met, 2 missed | either | as above without its capture rules |
+| 1 missed | either | nothing: `lang::of` returns `None` for it |
+
+A language that misses 5 gets the old hook while the rest of its family keeps the new one, if the family still meets 3 and 4 without it. 7, 8 or 9
+missed fails everything. If the outcome is a mixture of A and B, that build is made, and the blind set replayed on it must give, row by row, what A or B gave for
+each language; otherwise it does not ship. No bar moves after the set is seen.

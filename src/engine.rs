@@ -190,6 +190,9 @@ pub struct Candidate {
     pub cos: f32,
     /// Idf-weighted share of query terms found verbatim (stemmed).
     pub cov: f32,
+    /// `cov` without the matches in words that say little of the subject (see
+    /// `general`); as `cov` for an English question.
+    pub telling: f32,
     /// Like `cov`, but a query word may also match by word-vector similarity.
     pub soft: f32,
     /// Lowest per-word match among the query's words.
@@ -1239,6 +1242,9 @@ pub struct Engine {
     conn: Connection,
     embedder: Option<Arc<dyn Embedder>>,
     reranker: Option<Arc<Reranker>>,
+    /// Read every question as an English one, as the prompt hook does for a
+    /// language it has no cut of its own for (`lang::hook`).
+    pub as_english: bool,
     /// Orders what `recall_asked` adds as close, once every memory in scope
     /// has its vector (see `sentence`). Only the MCP server has one.
     encoder: Option<Arc<dyn Encode>>,
@@ -1576,6 +1582,7 @@ impl Engine {
             conn,
             embedder,
             reranker: None,
+            as_english: false,
             encoder: None,
             also: Vec::new(),
             further: None,
@@ -1635,7 +1642,7 @@ impl Engine {
     /// Whether a query could get past the threshold with the reranker, i.e.
     /// whether loading it is worth it. Uses the first stage only.
     pub fn worth_reranking(&mut self, nss: &[&str], query: &str) -> Result<bool> {
-        if crate::lang::of(query).and_then(crate::lang::need).is_some() {
+        if self.lang_of(query).and_then(crate::lang::need).is_some() {
             return Ok(false);
         }
         let saved = self.reranker.take();
@@ -1648,18 +1655,29 @@ impl Engine {
         Ok(top >= self.params.skip_rerank_below)
     }
 
-    /// Whether the prompt hook may show `hits` for a prompt in a language the
-    /// models read only a little (`lang::HOOK`). Always for English, and where
-    /// words decided already.
-    pub fn shares_words(&mut self, nss: &[&str], prompt: &str, hits: &[Hit]) -> Result<bool> {
-        if hits.is_empty() || crate::lang::of(prompt).is_none_or(|l| crate::lang::need(l).is_some()) {
-            return Ok(true);
-        }
+    /// The language of a question, `None` for English and while questions are
+    /// read as English ones (`as_english`).
+    fn lang_of(&self, query: &str) -> Option<crate::lang::Lang> {
+        crate::lang::of(query).filter(|_| !self.as_english)
+    }
+
+    /// Of `hits`, what the prompt hook may show for a prompt that is not
+    /// English: those that share enough telling words with it (`lang::hook`).
+    /// Where the reranker orders them, all, if one of them does.
+    pub fn telling(&mut self, nss: &[&str], prompt: &str, hits: Vec<Hit>) -> Result<Vec<Hit>> {
+        let Some(lang) = self.lang_of(prompt).filter(|_| !hits.is_empty()) else { return Ok(hits) };
         let reranker = self.reranker.take();
         let found = self.candidates(nss, prompt);
         self.reranker = reranker;
-        let holds = |c: &Candidate| c.cov >= crate::lang::HOOK && hits.iter().any(|h| h.memory.id == c.id);
-        Ok(found?.iter().any(holds))
+        let memories = nss.iter().filter_map(|ns| self.indexes.get(*ns)).map(|i| i.alive as usize).sum();
+        let Some(cut) = crate::lang::hook(lang, memories) else { return Ok(hits) };
+        let enough: HashSet<i64> = found?.iter().filter(|c| c.telling >= cut).map(|c| c.id).collect();
+        let holds = |h: &Hit| enough.contains(&h.memory.id);
+        Ok(match crate::lang::need(lang) {
+            Some(_) => hits.into_iter().filter(holds).collect(),
+            None if hits.iter().any(holds) => hits,
+            None => Vec::new(),
+        })
     }
 
     /// Add a cross-encoder; it only takes effect with an embedding model.
@@ -1972,7 +1990,7 @@ impl Engine {
             words.iter().position(|(_, s)| *s == stem).map(|j| (j, a))
         });
         let qualified = asked::qualified(text);
-        Query { words, emb, wvecs, named, asked, qualified, cues: true, lang: crate::lang::of(text) }
+        Query { words, emb, wvecs, named, asked, qualified, cues: true, lang: self.lang_of(text) }
     }
 
     /// Load the indexes of `nss` now; returns how many live memories they hold.
@@ -2119,6 +2137,7 @@ impl Engine {
                     rr: None,
                     cos: none,
                     cov: none,
+                    telling: none,
                     named: vec![],
                     has_asked: None,
                     clash: false,
@@ -4254,6 +4273,15 @@ fn score_with(
             };
             let matched: f32 = qterms.iter().zip(&idfs).filter(|(t, _)| has(**t)).map(|(_, idf)| idf).sum();
             let cov = if idf_total > 0.0 { matched / idf_total } else { 0.0 };
+            let telling = match q.lang {
+                Some(l) if matched > 0.0 => {
+                    let of = |((t, idf), w): ((&Option<u32>, &f32), &(String, String))| {
+                        (has(*t) && !crate::general::is(l, &w.1)).then_some(*idf)
+                    };
+                    qterms.iter().zip(&idfs).zip(&q.words).filter_map(of).sum::<f32>() / idf_total
+                }
+                _ => cov,
+            };
             let emb = idx.emb(i);
             let cos = if qemb.is_empty() || emb.len() != qemb.len() { 0.0 } else { embed::dot(qemb, emb) };
             // Per query word: 1 if the memory has it (stemmed), else the best
@@ -4293,6 +4321,7 @@ fn score_with(
                 id: doc.mem.id,
                 cos,
                 cov,
+                telling,
                 soft,
                 weakest,
                 bm25,
@@ -4829,6 +4858,7 @@ mod tests {
                     id: doc.mem.id,
                     cos,
                     cov,
+                    telling: cov,
                     soft,
                     weakest,
                     bm25,

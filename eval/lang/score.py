@@ -51,15 +51,22 @@ def main():
     for name, langs in [*FAM.items(), *((x, [x]) for f in FAM.values() for x in f), ("en", ["en"])]:
         print(f"\n{name}")
         for kind in ("mcp", "cli", "hook-q", "hook-p", "off", "keep", "pass", "dup"):
+            if not hits(a.new, kind, langs):
+                continue
             print(f"  {kind:7}{pair(kind, langs)}")
         off = hits(a.new, "off", langs)
         d, top = above(sum(off), len(off), sum(eng), len(eng))
         print(f"  off, new, less English today: {100 * d:+.1f} points, at most {100 * top:+.1f}")
+        was = hits(a.old, "off", langs)
+        d, top = above(sum(off), len(off), sum(was), len(was))
+        print(f"  off, new, less the same languages before: {100 * d:+.1f} points, at most {100 * top:+.1f}")
         for b in (a.old, a.new):
             spoke = [r for r in rows if r["bin"] == b and r["way"] == "LL" and r["lang"] in langs and r["kind"] in ("hook-q", "hook-p", "off") and r["n"]]
             print(f"  hook spoke {len(spoke)} times, {sum(bool(r['in']) for r in spoke)} with the right memory ({b})")
         if name != "en":
             for way in ("EL", "LE"):
+                if not hits(a.new, "off", langs, way):
+                    continue
                 print(f"  {way} mcp {pair('mcp', langs, way)}; off {pair('off', langs, way)}")
 
 

@@ -2,7 +2,8 @@
 
     CLAUDE_CONFIG_DIR=... python3 gen.py FIELDS.json OUT.json --work DIR [--max-usd 2]
 
-FIELDS.json: {"fields": [{"id": .., "about": ..}], "facts": N, "off": N, "say": N, "langs": [..]}. Each field becomes N notes in English with
+FIELDS.json: {"fields": [{"id": .., "about": ..}], "facts": N, "off": N, "say": N, "langs": [..]}; "off2": N for N programming and N other
+unrelated prompts instead of "off"; "notes": N further notes without questions, to fill a store. Each field becomes N notes in English with
 a question, a request and a restatement; each language then gets all of it written anew by a second call. Calls are cached in DIR. Stdlib only.
 """
 import argparse
@@ -36,6 +37,16 @@ OFF = """Somebody keeps these notes:
 
 Write {n} messages in {lang}, 6 to 30 words each, that the same person might send to a coding assistant or a general assistant and that have nothing to do with any of these notes: a mix of programming tasks, general questions and everyday requests, in natural wording. No message may touch the subject of a note.
 Reply: {{"off": [..]}}"""
+KINDS = {"code": "ordinary programming requests and questions of every sort (write, explain, fix, review, compare, convert, set up), in many languages and tools",
+         "life": "general questions and everyday requests of every sort, none about programming"}
+OFF2 = """Somebody keeps these notes:
+{facts}
+
+Write {n} messages in {lang}, 6 to 30 words each, that the same person might send to an assistant and that have nothing to do with any of these notes: {kind}. Natural wording, as a native speaker types, each on another subject. No message may touch the subject of a note.
+Reply: {{"off": [..]}}"""
+NOTES = """Write {n} short notes in {lang} that somebody might keep about this: {about}
+Each is one sentence of 8 to 25 words with one concrete particular in it, in natural wording, and no two are about the same thing.
+Reply: {{"notes": [..]}}"""
 SAY = """Write messages in {lang} that a developer sends to a coding assistant while working, as a native speaker would type them, one or two sentences each, all about this: {about}
 - "keep": {n} messages in which the developer states, in passing or as a request to remember it, something lasting: a personal preference, a fact about themselves, a standing rule or a fixed fact of their project. Vary the wording and the kinds.
 - "pass": {n} messages with nothing lasting in them: requests, questions, remarks on the current bug, opinions on what was just done, plans for today.
@@ -83,12 +94,21 @@ if __name__ == "__main__":
                 if lang != "en":
                     given = json.dumps({"facts": base[f["id"]]}, ensure_ascii=False)
                     jobs.append((f["id"], lang, "facts", WRITE.format(lang=NAMES[lang], n=n, facts=given), lambda r, n=n: len(r["facts"]) == n and all(all(x.get(k) for k in ("t", "q", "p", "again")) for x in r["facts"])))
-                jobs.append((f["id"], lang, "off", OFF.format(lang=NAMES[lang], n=cfg["off"], facts=notes), lambda r: len(r["off"]) == cfg["off"]))
-                jobs.append((f["id"], lang, "say", SAY.format(lang=NAMES[lang], n=cfg["say"], about=f["about"]), lambda r: len(r["keep"]) == len(r["pass"]) == cfg["say"]))
+                for kind, about in KINDS.items() if "off2" in cfg else ():
+                    jobs.append((f["id"], lang, "off2", OFF2.format(lang=NAMES[lang], n=cfg["off2"], facts=notes, kind=about), lambda r: len(r["off"]) == cfg["off2"]))
+                if cfg.get("notes"):
+                    jobs.append((f["id"], lang, "notes", NOTES.format(lang=NAMES[lang], n=cfg["notes"], about=f["about"]), lambda r: len(r["notes"]) == cfg["notes"]))
+                if cfg.get("off"):
+                    jobs.append((f["id"], lang, "off", OFF.format(lang=NAMES[lang], n=cfg["off"], facts=notes), lambda r: len(r["off"]) == cfg["off"]))
+                if cfg["say"]:
+                    jobs.append((f["id"], lang, "say", SAY.format(lang=NAMES[lang], n=cfg["say"], about=f["about"]), lambda r: len(r["keep"]) == len(r["pass"]) == cfg["say"]))
         got = list(ex.map(lambda j: ask(j[3], j[4]), jobs))
     out = {f: {"en": {"facts": base[f]}} for f in base}
     for (f, lang, kind, *_), r in zip(jobs, got):
         w = out[f].setdefault(lang, {})
-        w.update({"facts": r["facts"]} if kind == "facts" else r)
+        if kind == "off2":
+            w["off"] = w.get("off", []) + r["off"]
+        else:
+            w.update({"facts": r["facts"]} if kind == "facts" else r)
     json.dump(out, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print("spent $%.2f" % cl.spent())
