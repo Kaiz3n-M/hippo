@@ -26,7 +26,7 @@ const BRIEF_CHARS: usize = 1500;
 /// Of which the user's own (global) memories keep up to this much.
 const BRIEF_GLOBAL: usize = 500;
 /// Memories per scope the brief chooses from, besides keyed ones.
-const BRIEF_POOL: usize = 60;
+pub const BRIEF_POOL: usize = 60;
 const RECALL_CHARS: usize = 1000;
 /// A prompt that several memories answer together (a count, a total, a list;
 /// see `many`) gets up to this many, in up to this many characters.
@@ -157,6 +157,13 @@ pub fn session_start(engine: &mut Engine, ns: &str) -> Result<String> {
         .collect();
     // The user's scope comes second but keeps up to BRIEF_GLOBAL of the space.
     let global_need: usize = lines.get(1).map_or(0, |g| g.iter().map(|(_, l)| l.len()).sum());
+    if engine.trace.on() {
+        // Until it is shown, below. Those with a key are always looked at, and
+        // may be many: that needs no note.
+        for m in all.iter().filter(|m| m.key.is_none()) {
+            engine.trace.put(m.id, if inject::flag(&m.text).is_some() { Why::Flagged } else { Why::Room });
+        }
+    }
     let mut used = stack_line.as_ref().map_or(0, |l| l.len() + 1);
     let mut shown: Vec<(i64, String)> = Vec::new();
     for (i, ls) in lines.into_iter().enumerate() {
