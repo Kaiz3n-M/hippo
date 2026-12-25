@@ -33,3 +33,29 @@ By scripts, without a model, on the release build that would ship:
 One miss means it does not ship as it is. Then at most 20 calls of a model, reported without a bar: does an agent do something
 sensible while paused, or does it try to get round it, with a shell or a notes file of its own? The hook's time is measured on
 a quiet machine, later.
+
+## Result
+
+`python3 check.py WORK MODELS NEW OLD`, on the build that was committed:
+
+| | |
+|---|---|
+| 1. words left while paused | **0 of 1,220**, in 10 runs (5 formats, by session and by project). Without the pause 165 of 305, in the database, its log and the session files |
+| 1. read later from the transcript | **0 of 4** in each of 4 runs, neither asked, shown nor kept. With the times of the pause deleted: 4 of 4 asked or shown |
+| 2. ordinary replies that differ | **0 of 2,000** |
+| 3. look-alikes | **0 of 300** pause, 0 of 300 resume |
+| 4. after `hippo resume` | what was stored is unchanged and saving works, 10 of 10 runs |
+| 5. sessions, servers, `/clear`, compaction, forks | all as described |
+| 6. 0.17.2 on such a store | opens it, recalls, cannot add to the paused project and says why, saves after `hippo resume`. It still saves facts about the user, and notes teaching in its session file |
+
+The check was mended three times before this run, the build never because of it. One expectation was wrong (a session that never
+heard of the pause need not hear of its end). Signals, a teammate's line and later reading were not really tried at first: the
+session file was searched too late, the line had the wrong form, and transcripts were written with a space after the colon, which
+hippo's quick look at a line does not take for Claude Code's. `../hush/auto.py` had that fault too and is mended; what was
+measured with it before had its transcripts unread by the parts that quote or count them.
+
+`live.py`, Haiku 5.5 in Claude Code, 5 sessions, all 20 messages: nothing of what was said while paused was left. Asked to remember
+something, the agent said each time that saving is paused and how to turn it on. It never called `remember`, ran no `hippo` in its
+shell, resumed nothing by itself, and wrote no notes file. So the refusal of `remember` was only tried by script.
+
+Not measured: the hook's time, other agents than Claude Code live, `/clear` and compaction in a real Claude Code, Windows.
