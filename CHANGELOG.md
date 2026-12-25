@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **`hippo pause` and `hippo resume`: a switch for saving.** Typed as a message
+  of its own it holds for that session, in agents that run hippo's hooks. In a
+  shell it holds for the project, whatever the agent. Meanwhile nothing is
+  stored and recall goes on. hippo says so at each session start and when the
+  agent tries to save, and `hippo doctor` shows whether saving is paused. In
+  our scripted test 0 of 1,220 messages left anything while paused
+  ([eval/pause](eval/pause/README.md)).
+  **Restart your agents after updating:** an older hippo that is still running
+  does not know a pause typed in a session.
+
 ## 0.17.2
 
 - **Fixed:** a request such as "never save anything about my health" or "don't

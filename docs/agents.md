@@ -458,12 +458,13 @@ and by `remember`. Some cases:
 - **Cursor** shows the confirmation in place of an answer. **Copilot CLI** shows
   nothing when you type it; `hippo doctor` does.
 - **Without hooks** (VS Code, Zed, Claude Desktop) a typed message does not
-  reach hippo, and the model may still answer that it did it. Use the shell. Claude Desktop runs in no project: there it is
-  `hippo -n default pause`.
+  reach hippo, and the model may still answer that it did it. Use the shell.
+  Claude Desktop runs in no project: there it is `hippo -n default pause`.
 - **An older hippo that is still running**, such as a server started before an
-  update, knows no pause, and `hippo doctor` does not see it. It cannot add memories to a paused *project*, but it still saves
-  facts about you, notes what sounded like teaching in its session file, and
-  ignores a pause typed in a session. Restart your agents after an update.
+  update, knows no pause, and `hippo doctor` does not see it. It cannot add
+  memories to a paused *project*, but it still saves facts about you, notes
+  what sounded like teaching in its session file, and ignores a pause typed in
+  a session. Restart your agents after an update.
 - **The agent** still has the conversation in front of it. After `hippo resume`
   it is told not to save what was said meanwhile, but nothing prevents it. Its
   own transcript, and memory features other than hippo, are not hippo's to pause.
