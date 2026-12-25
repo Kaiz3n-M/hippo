@@ -1,0 +1,454 @@
+{
+ "museum": {
+  "en": {
+   "facts": [
+    {
+     "t": "Accession numbers follow the pattern year, lot, item, such as 2019.14.3, and are never reused even after deaccessioning.",
+     "q": "If an object leaves the collection, can its identifying number be given to something new?",
+     "p": "Draft the procedure for registering a newly donated set of farm tools after we removed several old records.",
+     "again": "Once an object has had a catalogue ID (year.lot.item format), that ID stays retired forever, including when the object is disposed of."
+    },
+    {
+     "t": "Object titles in the catalogue use sentence case and start with the object type, for example \"Churn, wooden, dasher type\".",
+     "q": "How should we word and capitalise the name field when entering a new item?",
+     "p": "Write catalogue entries for the three spinning wheels and two looms that arrived last week.",
+     "again": "Name each record with the kind of thing first, then qualifiers, capitalising only as in an ordinary sentence."
+    },
+    {
+     "t": "Dates of uncertain objects are entered as \"circa\" plus a decade range, never as a single guessed year.",
+     "q": "What do we put in the date field when nobody knows exactly when something was made?",
+     "p": "Fill in the production dates for the unlabelled ceramics batch from the Hartley bequest.",
+     "again": "Where age is unsure, record an approximate span of decades with \"circa\" instead of picking one year."
+    },
+    {
+     "t": "The flatbed Epson 12000XL is for documents and photographs up to A3, always scanned at 600 dpi in TIFF.",
+     "q": "Which machine and settings do we use to digitise old letters and prints?",
+     "p": "Make a work sheet for the volunteer who will digitise the parish photograph album on Friday.",
+     "again": "Paper items no larger than A3 go on the Epson 12000XL, saved as 600 dots-per-inch TIFF files."
+    },
+    {
+     "t": "The handheld Artec scanner needs a fifteen-minute warm-up before 3D capture, or the meshes come out warped.",
+     "q": "Why did the three-dimensional models look distorted, and how is that avoided?",
+     "p": "Plan the morning schedule for capturing the carved ship figurehead in 3D.",
+     "again": "Switch on the Artec a quarter of an hour ahead of scanning so the geometry is not skewed."
+    },
+    {
+     "t": "Storage room B holds textiles and must stay between 45 and 55 percent relative humidity.",
+     "q": "What moisture range is required where the fabrics are kept?",
+     "p": "Set up alert thresholds for the new environmental sensor going into the textile store.",
+     "again": "The room with our cloth collection, B, should be held at 45–55% RH."
+    },
+    {
+     "t": "Shelf locations are written as room-bay-shelf, like C-04-2, and updated in the database the same day an object moves.",
+     "q": "How do we record where something sits, and how quickly after shifting it?",
+     "p": "Prepare instructions for reorganising the ceramics shelving next month.",
+     "again": "Whenever an item is relocated, enter its new room, bay and shelf code before the day ends."
+    },
+    {
+     "t": "The basement store flooded in 2021, so nothing is shelved lower than 30 centimetres above the floor.",
+     "q": "Why is the bottom of the cellar racking left empty?",
+     "p": "Propose a layout for fitting forty extra archive boxes into the basement.",
+     "again": "Following water damage downstairs in 2021, keep all objects at least 30 cm off the ground."
+    },
+    {
+     "t": "Outgoing loans need a signed condition report with photographs from both museums before the crate is sealed.",
+     "q": "What paperwork must be completed before packing up an item we are lending?",
+     "p": "Put together the checklist for sending the banner to the Ashford gallery.",
+     "again": "Both lender and borrower sign off a photographed record of the object's state prior to closing the crate."
+    },
+    {
+     "t": "Loan requests need at least four months' notice because the trustees only approve them at quarterly meetings.",
+     "q": "How far ahead does another institution have to ask to borrow from us?",
+     "p": "Reply to the school that wants to display our Victorian slates from next month.",
+     "again": "Borrowers must apply a third of a year or more in advance, since the board signs off loans just four times annually."
+    },
+    {
+     "t": "Dilys is responsible for loans and insurance valuations, including renewing the fine art policy each April.",
+     "q": "Who handles cover and value estimates for the collection?",
+     "p": "Draft a reminder about the insurance renewal and address it to the right person.",
+     "again": "Anything about policy renewal or appraisals goes to Dilys, who also looks after lending."
+    },
+    {
+     "t": "Owen maintains the database server and scanners, and Dilys stands in only for restarting the catalogue service.",
+     "q": "Who fixes technical faults, and what can the other person do if he is away?",
+     "p": "Write an out-of-office plan for the fortnight when our technical lead is on holiday.",
+     "again": "Hardware and the database host are Owen's job; his colleague's sole backup duty is rebooting the catalogue application."
+    },
+    {
+     "t": "The database is dumped nightly at 2 a.m. to the NAS in the office, keeping thirty days of copies.",
+     "q": "When are the automatic database copies made and how long are they retained?",
+     "p": "Someone overwrote several records last week; write the steps to recover them.",
+     "again": "Each night at two, a catalogue snapshot goes to the office network storage, with a month's history held."
+    },
+    {
+     "t": "On the first Monday of each month, one encrypted drive of backups goes to the county archive's safe.",
+     "q": "What is our off-site protection for the data, and how often is it refreshed?",
+     "p": "Assess how we would cope if a fire destroyed the office building.",
+     "again": "A monthly encrypted disk is deposited for safekeeping at the county record office, at the start of the month."
+    },
+    {
+     "t": "Test restores are run every quarter into a spare laptop, because a 2023 backup turned out to be empty.",
+     "q": "Why do we periodically practise recovering the data?",
+     "p": "Trim our maintenance calendar to remove any tasks that waste staff time.",
+     "again": "After discovering a blank backup file in 2023, we check every three months that copies can actually be reloaded."
+    },
+    {
+     "t": "Public website exports must strip donor names, home addresses and storage locations from every record.",
+     "q": "Which details have to be removed before catalogue data goes online?",
+     "p": "Write a script that publishes the agricultural collection to our website.",
+     "again": "Anything released to the public omits who gave the object, where they live and where it is kept."
+    },
+    {
+     "t": "CSV exports for the regional aggregator must be UTF-8, or Welsh place names arrive garbled.",
+     "q": "What text encoding does the shared heritage portal file need, and why?",
+     "p": "Prepare this quarter's data submission to the regional collections hub.",
+     "again": "Save the aggregator spreadsheet as UTF-8 so that Welsh spellings survive intact."
+    },
+    {
+     "t": "Exhibition labels are generated from the catalogue at 70 words maximum, set in 18-point type for readability.",
+     "q": "How long can a display caption be, and how large is the lettering?",
+     "p": "Create the wall text for the new dairy farming exhibition.",
+     "again": "Keep gallery labels to no more than seventy words, printed at 18 pt so visitors can read them."
+    }
+   ]
+  },
+  "ru": {
+   "facts": [
+    {
+     "t": "Инвентарные номера строятся по схеме «год.партия.предмет», например 2019.14.3, и никогда не присваиваются повторно, даже после исключения предмета из фонда.",
+     "q": "Если вещь выбыла из собрания, можно ли отдать её учётный номер другому поступлению?",
+     "p": "Составь порядок регистрации только что подаренного набора сельскохозяйственных орудий с учётом того, что мы удалили несколько старых записей.",
+     "again": "Номер в каталоге (формат год.партия.предмет), однажды присвоенный предмету, остаётся за ним навсегда, в том числе после его списания."
+    },
+    {
+     "t": "Названия предметов в каталоге пишутся с прописной буквы только в первом слове и начинаются с типа предмета, например «Маслобойка деревянная, толкучая».",
+     "q": "Как формулировать наименование и где ставить заглавные буквы, когда заносишь новый экспонат?",
+     "p": "Напиши каталожные записи на три прялки и два ткацких станка, поступившие на прошлой неделе.",
+     "again": "Наименование в записи начинаем с того, что это за вещь, затем идут уточнения; прописные буквы ставим как в обычном предложении."
+    },
+    {
+     "t": "Для предметов с неясной датировкой указывается «около» и диапазон десятилетий, а не один предположительный год.",
+     "q": "Что вносить в поле даты, если никто точно не знает, когда вещь изготовлена?",
+     "p": "Заполни даты изготовления для партии немаркированной керамики из наследия Хартли.",
+     "again": "Когда возраст предмета под вопросом, записываем примерный интервал в десятилетиях со словом «около», а не выбираем какой-то один год."
+    },
+    {
+     "t": "Планшетный сканер Epson 12000XL предназначен для документов и фотографий до формата A3; сканируем всегда в TIFF с разрешением 600 dpi.",
+     "q": "На каком оборудовании и с какими настройками мы оцифровываем старые письма и эстампы?",
+     "p": "Подготовь рабочий лист для волонтёра, который в пятницу будет оцифровывать приходской фотоальбом.",
+     "again": "Бумажные материалы не крупнее A3 идут на Epson 12000XL и сохраняются в TIFF, 600 точек на дюйм."
+    },
+    {
+     "t": "Ручному сканеру Artec нужно пятнадцать минут прогрева перед 3D-съёмкой, иначе полигональные модели получаются с искажённой геометрией.",
+     "q": "Почему трёхмерные модели выходили кривыми и как этого избежать?",
+     "p": "Распланируй утро для 3D-съёмки резной носовой фигуры корабля.",
+     "again": "Включай Artec за четверть часа до сканирования, чтобы геометрию не повело."
+    },
+    {
+     "t": "В хранилище B лежит текстиль, и относительная влажность там должна держаться в пределах от 45 до 55 процентов.",
+     "q": "Какой диапазон влажности требуется там, где хранятся ткани?",
+     "p": "Настрой пороги оповещений для нового датчика микроклимата, который ставим в фонд тканей.",
+     "again": "В помещении B, где у нас коллекция тканей, нужно поддерживать ОВВ 45–55 %."
+    },
+    {
+     "t": "Места хранения записываются в формате «комната-стеллаж-полка», например C-04-2, и обновляются в базе в тот же день, когда предмет перемещают.",
+     "q": "Как мы фиксируем, где лежит вещь, и в какой срок это надо сделать после переноса?",
+     "p": "Подготовь инструкцию по перестановке на стеллажах с керамикой в следующем месяце.",
+     "again": "Каждый раз, когда предмет переезжает, до конца дня вносим новый шифр: комнату, стеллаж и полку."
+    },
+    {
+     "t": "В 2021 году подвальное хранилище затопило, поэтому ничего не ставят ниже 30 сантиметров от пола.",
+     "q": "Почему нижняя часть стеллажей в подвале пустует?",
+     "p": "Предложи схему, как разместить в подвале ещё сорок архивных коробов.",
+     "again": "После потопа внизу в 2021 году все предметы держим не менее чем в 30 см от пола."
+    },
+    {
+     "t": "При выдаче на выставку в другой музей акт о состоянии сохранности с фотографиями должен быть подписан обоими музеями до того, как ящик опечатают.",
+     "q": "Какие бумаги нужно оформить, прежде чем упаковывать предмет, который мы отдаём во временное пользование?",
+     "p": "Составь чек-лист отправки знамени в галерею Ashford.",
+     "again": "И передающая, и принимающая стороны подписывают акт с фотофиксацией состояния предмета до закрытия ящика."
+    },
+    {
+     "t": "Заявки на временную выдачу подаются минимум за четыре месяца, потому что попечительский совет утверждает их только на ежеквартальных заседаниях.",
+     "q": "За какое время другое учреждение должно обратиться, чтобы взять у нас экспонаты?",
+     "p": "Ответь школе, которая хочет уже со следующего месяца выставить у себя наши викторианские грифельные доски.",
+     "again": "Заявку на выдачу нужно подать за треть года или раньше: совет одобряет такие вещи всего четыре раза в год."
+    },
+    {
+     "t": "За временную выдачу и страховую оценку отвечает Dilys, она же каждый апрель продлевает полис страхования художественных ценностей.",
+     "q": "Кто занимается страховкой и оценкой стоимости собрания?",
+     "p": "Составь напоминание о продлении страховки и адресуй его нужному человеку.",
+     "again": "Всё, что касается продления полиса или оценки, — к Dilys; выдача на выставки тоже на ней."
+    },
+    {
+     "t": "Сервер базы данных и сканеры обслуживает Owen, а Dilys подменяет его только в одном: может перезапустить службу каталога.",
+     "q": "Кто устраняет технические неполадки и что может сделать второй сотрудник, если первого нет на месте?",
+     "p": "Напиши план на две недели, пока наш технический специалист в отпуске.",
+     "again": "Железо и сервер БД — зона Owen; у коллеги из дублирующих обязанностей только перезагрузка каталожного приложения."
+    },
+    {
+     "t": "Дамп базы снимается каждую ночь в 2:00 на NAS в офисе, копии хранятся тридцать дней.",
+     "q": "Когда делаются автоматические копии базы и как долго они лежат?",
+     "p": "На прошлой неделе кто-то затёр несколько записей; распиши шаги по их восстановлению.",
+     "again": "Ежедневно в два часа ночи слепок каталога уходит в офисное сетевое хранилище, история держится за месяц."
+    },
+    {
+     "t": "В первый понедельник каждого месяца один зашифрованный диск с резервными копиями отвозят в сейф окружного архива.",
+     "q": "Как у нас защищены данные вне здания и как часто эта копия обновляется?",
+     "p": "Оцени, как мы справимся, если пожар уничтожит офисное здание.",
+     "again": "Раз в месяц, в его начале, шифрованный диск сдаётся на ответственное хранение в архив округа."
+    },
+    {
+     "t": "Раз в квартал проводится пробное восстановление из бэкапа на запасной ноутбук, потому что в 2023 году одна из копий оказалась пустой.",
+     "q": "Зачем мы регулярно тренируемся восстанавливать данные?",
+     "p": "Почисти наш график обслуживания: убери задачи, на которые сотрудники тратят время впустую.",
+     "again": "После того как в 2023 году обнаружился пустой файл резервной копии, каждые три месяца проверяем, что копии действительно разворачиваются."
+    },
+    {
+     "t": "При выгрузке на публичный сайт из каждой записи обязательно удаляются имена дарителей, домашние адреса и места хранения.",
+     "q": "Какие сведения нужно убрать, прежде чем данные каталога попадут в интернет?",
+     "p": "Напиши скрипт, который публикует сельскохозяйственную коллекцию на нашем сайте.",
+     "again": "Во всём, что выходит в открытый доступ, не должно быть, кто подарил предмет, где этот человек живёт и где вещь хранится."
+    },
+    {
+     "t": "CSV-выгрузки для регионального агрегатора должны быть в UTF-8, иначе валлийские топонимы приходят с кракозябрами.",
+     "q": "В какой кодировке готовить файл для общего портала наследия и почему?",
+     "p": "Подготовь квартальную передачу данных в региональный сводный каталог коллекций.",
+     "again": "Таблицу для агрегатора сохраняй в UTF-8, чтобы валлийское написание не исказилось."
+    },
+    {
+     "t": "Этикетки для выставок формируются из каталога: не более 70 слов, кегль 18 пунктов, чтобы легко читалось.",
+     "q": "Какой длины может быть аннотация к экспонату и каким размером шрифта её набирают?",
+     "p": "Напиши настенный текст для новой выставки о молочном животноводстве.",
+     "again": "Экспликации в залах — максимум семьдесят слов, печать 18 pt, чтобы посетители могли прочесть."
+    }
+   ]
+  }
+ },
+ "clinic2": {
+  "en": {
+   "facts": [
+    {
+     "t": "The Roland DWX-52D mill in bay two needs its collet cleaned every Friday before the last zirconia job.",
+     "q": "When are we supposed to service the gripping part on the second bay's milling machine?",
+     "p": "Draft this week's maintenance checklist for the workshop so nothing gets missed before the weekend.",
+     "again": "Each Friday, ahead of the final zirconium oxide run, someone cleans the chuck collet on the bay 2 Roland DWX-52D."
+    },
+    {
+     "t": "Ivoclar e.max press ingots are reordered once the shelf drops below twelve packs of shade A2.",
+     "q": "What stock level triggers buying more of the pressable lithium disilicate?",
+     "p": "Write the logic for the low-stock warning on our pressable ceramic materials in the inventory screen.",
+     "again": "For e.max pressing ingots in A2, a new order goes in when fewer than 12 packs remain."
+    },
+    {
+     "t": "Dr. Okonjo's practice only accepts deliveries before 11:30, because their front desk closes over lunch.",
+     "q": "Which dentist needs cases dropped off in the morning, and why?",
+     "p": "Plan tomorrow's courier route covering all the practices with finished crowns waiting.",
+     "again": "Parcels for the Okonjo clinic must arrive by half past eleven; nobody is at reception during the midday break."
+    },
+    {
+     "t": "Intraoral scans from 3Shape arrive as DCM files and must be converted to STL before the nesting software reads them.",
+     "q": "Why can't the block-layout program open scanner files straight from 3Shape?",
+     "p": "Build the import step that moves newly received intraoral scans into the milling queue.",
+     "again": "The nesting tool only takes STL, so 3Shape's DCM scan exports need converting first."
+    },
+    {
+     "t": "Invoices are issued on the 25th of each month, grouped per practice rather than per patient case.",
+     "q": "How and when do we bill the dental clinics?",
+     "p": "Design the billing export feature that turns completed orders into documents for our customers.",
+     "again": "Billing runs monthly on day 25, with one combined invoice for every dental practice instead of one per case."
+    },
+    {
+     "t": "Marta Lindqvist has the final say on remakes that the lab absorbs without charging the dentist.",
+     "q": "Who decides whether a redo is free of charge?",
+     "p": "Add an approval step to the order workflow for when a restoration has to be made again.",
+     "again": "Any no-cost remake the laboratory pays for itself needs Marta Lindqvist's decision."
+    },
+    {
+     "t": "The sintering furnace runs its overnight zirconia cycle at 1530 degrees and must not be opened above 200.",
+     "q": "How cool does the oven need to be before we take out the night batch?",
+     "p": "Write morning opening instructions for the new apprentice covering the furnace and the overnight work.",
+     "again": "Zirconia sinters overnight at a 1530 °C peak; keep the furnace door shut until it reads 200 °C or less."
+    },
+    {
+     "t": "Order numbers follow the pattern LAB-YY-nnnnn and the counter resets on the first working day of January.",
+     "q": "What is the format of our case identifiers, and when does the numbering start over?",
+     "p": "Implement the function that assigns an identifier to each newly created order in the tracking software.",
+     "again": "Cases are numbered LAB, two-digit year, five digits, with the sequence restarting on January's first business day."
+    },
+    {
+     "t": "The practice management integration with Dentally polls every fifteen minutes, since their API offers no webhooks.",
+     "q": "Why is there a quarter-hour lag before new prescriptions from Dentally show up?",
+     "p": "Investigate the complaint that freshly submitted orders are slow to appear on our dashboard.",
+     "again": "Dentally can't push events to us, so we check its API on a 15-minute schedule."
+    },
+    {
+     "t": "Cobalt-chrome frameworks are outsourced to a laser sintering centre in Leeds, with a five working day turnaround.",
+     "q": "Where do our metal partial denture skeletons get made, and how long does it take?",
+     "p": "Calculate a promised delivery date for a new metal-framework partial denture ordered today.",
+     "again": "We don't print CoCr frames ourselves; a Leeds laser sintering firm does, returning them in five business days."
+    },
+    {
+     "t": "Every impression received in a sealed bag is disinfected for ten minutes before it reaches the plaster bench.",
+     "q": "What has to happen to physical moulds from clinics before anyone pours stone into them?",
+     "p": "Map the intake stages for incoming work so the software shows each step in order.",
+     "again": "Arriving impressions, even bagged ones, get a 10-minute disinfection soak before going to model pouring."
+    },
+    {
+     "t": "The Formlabs printer's resin tank is replaced after 75 litres, tracked on the whiteboard beside it.",
+     "q": "How do we know when the 3D printer's vat is worn out?",
+     "p": "Add consumable tracking for the resin printer to our equipment page.",
+     "again": "Once 75 L of resin have passed through, the Formlabs tank gets swapped; the tally lives on the adjacent whiteboard."
+    },
+    {
+     "t": "Implant cases cannot be marked dispatched until the component lot numbers are entered for device traceability.",
+     "q": "What blocks an implant order from being flagged as sent out?",
+     "p": "Write the validation rules for the dispatch button on the order detail screen.",
+     "again": "For implant work, batch numbers of the parts must be recorded before the status can change to shipped."
+    },
+    {
+     "t": "Shade photos are uploaded as JPEG with the grey reference card visible, otherwise Tomasz sends them back.",
+     "q": "What must be in a colour-matching picture for our ceramist to accept it?",
+     "p": "Draft guidance for dentists on attaching photographs to an anterior crown order.",
+     "again": "Tomasz rejects tooth colour images unless they're JPEGs that include the gray card."
+    },
+    {
+     "t": "Rush jobs carry a 40 percent surcharge and are capped at three per day across the whole bench.",
+     "q": "What do we charge for express work, and how many can we take on daily?",
+     "p": "Create the order form option that lets a clinic request urgent turnaround.",
+     "again": "Urgent cases cost 40% extra, and the lab accepts no more than 3 of them in a day."
+    },
+    {
+     "t": "The nightly database backup goes to a Synology box in the accounts office at 02:00.",
+     "q": "Where is the copy of our order records saved overnight, and at what time?",
+     "p": "Prepare a disaster recovery plan for the tracking system in case the main server dies.",
+     "again": "At 2 a.m. each night the database is backed up onto the Synology NAS kept in accounts."
+    },
+    {
+     "t": "Courier labels print on the Zebra ZD421 at packing, using 100 by 50 millimetre stock.",
+     "q": "What size are the shipping stickers and which device produces them?",
+     "p": "Code the label template for parcels going out to the practices.",
+     "again": "Parcel labels are 100×50 mm and come off the packing station's Zebra ZD421 printer."
+    },
+    {
+     "t": "Changes to the price list need sign-off from Gareth, the owner, and take effect only from the next month.",
+     "q": "Who has to approve new fees, and when do they start applying?",
+     "p": "Add an editing screen so office staff can update what we charge for each restoration type.",
+     "again": "The lab owner Gareth authorises any repricing, which begins at the start of the following month."
+    }
+   ]
+  },
+  "ru": {
+   "facts": [
+    {
+     "t": "У фрезерного станка Roland DWX-52D на втором посту цангу нужно чистить каждую пятницу перед последней работой из диоксида циркония.",
+     "q": "Когда положено обслуживать зажим инструмента на фрезере во втором боксе?",
+     "p": "Составь чек-лист обслуживания лаборатории на эту неделю, чтобы перед выходными ничего не упустить.",
+     "again": "По пятницам, до финального запуска циркония, нужно прочистить цанговый зажим Roland DWX-52D на посту 2."
+    },
+    {
+     "t": "Заготовки Ivoclar e.max press дозаказываем, когда на полке остаётся меньше двенадцати упаковок оттенка A2.",
+     "q": "При каком остатке пора докупать прессуемый дисиликат лития?",
+     "p": "Пропиши логику предупреждения о низком остатке прессуемой керамики на экране склада.",
+     "again": "Если таблеток e.max для прессования в цвете A2 осталось менее 12 упаковок, оформляется новый заказ."
+    },
+    {
+     "t": "Клиника доктора Okonjo принимает доставку только до 11:30, потому что на обед регистратура закрывается.",
+     "q": "Какому стоматологу работы нужно завозить с утра и почему?",
+     "p": "Спланируй на завтра маршрут курьера по всем клиникам, для которых готовы коронки.",
+     "again": "Посылки в клинику Okonjo должны приехать не позже половины двенадцатого: в обеденный перерыв принять их некому."
+    },
+    {
+     "t": "Внутриротовые сканы из 3Shape приходят в формате DCM, и перед загрузкой в программу нестинга их нужно конвертировать в STL.",
+     "q": "Почему программа раскладки в блоке не открывает файлы прямо из сканера 3Shape?",
+     "p": "Реализуй этап импорта, который переносит вновь полученные внутриротовые сканы в очередь на фрезеровку.",
+     "again": "Нестинг понимает только STL, поэтому выгруженные из 3Shape сканы DCM сначала надо преобразовать."
+    },
+    {
+     "t": "Счета выставляются 25-го числа каждого месяца, одним документом на клинику, а не на каждого пациента.",
+     "q": "Как и когда мы выставляем стоматологиям оплату?",
+     "p": "Спроектируй функцию биллинговой выгрузки, которая формирует из выполненных заказов документы для наших клиентов.",
+     "again": "Расчёт с клиентами ежемесячный: 25-го числа каждая стоматология получает общий сводный счёт вместо отдельных по каждому случаю."
+    },
+    {
+     "t": "Окончательное решение о переделках, которые лаборатория берёт на себя и не выставляет врачу, принимает Marta Lindqvist.",
+     "q": "Кто определяет, будет ли повторное изготовление бесплатным?",
+     "p": "Добавь в процесс обработки заказа этап согласования на случай, когда реставрацию нужно изготовить заново.",
+     "again": "Любая бесплатная для врача переделка за счёт лаборатории требует решения Marta Lindqvist."
+    },
+    {
+     "t": "Печь синтеризации ночью прогоняет цикл для циркония при 1530 градусах, и открывать её при температуре выше 200 нельзя.",
+     "q": "До скольки должна остыть печка, прежде чем доставать ночную партию?",
+     "p": "Напиши для нового ученика инструкцию на начало утренней смены: печь и то, что запускалось на ночь.",
+     "again": "Цирконий спекается за ночь с пиком 1530 °C; дверцу печи не открываем, пока на табло не будет 200 °C или меньше."
+    },
+    {
+     "t": "Номера заказов имеют вид LAB-YY-nnnnn, а счётчик обнуляется в первый рабочий день января.",
+     "q": "Какой формат у идентификаторов наших работ и когда нумерация начинается сначала?",
+     "p": "Реализуй функцию, которая присваивает идентификатор каждому новому заказу в системе учёта.",
+     "again": "Нумеруем работы так: LAB, две цифры года, пять цифр порядкового номера; отсчёт заново с первого рабочего дня января."
+    },
+    {
+     "t": "Интеграция с Dentally, программой управления клиникой, опрашивает её раз в пятнадцать минут, потому что в их API нет вебхуков.",
+     "q": "Почему новые наряды из Dentally появляются с задержкой в четверть часа?",
+     "p": "Разберись с жалобой, что только что отправленные заказы долго не отображаются у нас на дашборде.",
+     "again": "Dentally не умеет сам присылать нам события, поэтому мы ходим в его API по расписанию каждые 15 минут."
+    },
+    {
+     "t": "Кобальт-хромовые каркасы заказываем на стороне, в центре лазерного спекания в Лидсе, срок изготовления пять рабочих дней.",
+     "q": "Где делают металлические основы для наших бюгельных протезов и сколько это занимает?",
+     "p": "Рассчитай обещанную дату сдачи для нового частичного протеза на металлическом каркасе, заказанного сегодня.",
+     "again": "Каркасы из CoCr мы сами не печатаем: этим занимается фирма по лазерному спеканию в Лидсе и возвращает их за пять рабочих дней."
+    },
+    {
+     "t": "Каждый оттиск, поступивший в запечатанном пакете, дезинфицируется десять минут, прежде чем попадёт на гипсовочный стол.",
+     "q": "Что нужно сделать с физическими слепками из клиник до того, как заливать их гипсом?",
+     "p": "Опиши этапы приёмки входящих работ, чтобы программа показывала каждый шаг по порядку.",
+     "again": "Пришедшие оттиски, даже упакованные, сначала 10 минут выдерживают в дезрастворе и только потом отдают на отливку моделей."
+    },
+    {
+     "t": "Ванночку для смолы в принтере Formlabs меняем после 75 литров, учёт ведётся на маркерной доске рядом.",
+     "q": "Как понять, что резервуар 3D-принтера выработал свой ресурс?",
+     "p": "Добавь на страницу оборудования учёт расходников для фотополимерного принтера.",
+     "again": "Когда через ванну Formlabs прошло 75 л смолы, её заменяют; счёт ведут на доске возле принтера."
+    },
+    {
+     "t": "Работы на имплантатах нельзя отметить как отправленные, пока не внесены номера партий компонентов для прослеживаемости медизделий.",
+     "q": "Что не даёт поставить имплантационному заказу статус «отправлен»?",
+     "p": "Напиши правила валидации для кнопки отправки на экране карточки заказа.",
+     "again": "По имплантам перед переводом в статус отгрузки обязательно фиксируются LOT-номера деталей."
+    },
+    {
+     "t": "Фото для определения цвета загружаются в JPEG, и на них должна быть видна серая эталонная карта, иначе Tomasz возвращает их обратно.",
+     "q": "Что должно быть на снимке для подбора оттенка, чтобы наш керамист его принял?",
+     "p": "Составь памятку для стоматологов о том, как прикладывать фотографии к заказу коронки на передний зуб.",
+     "again": "Tomasz бракует снимки цвета зубов, если это не JPEG с серой картой в кадре."
+    },
+    {
+     "t": "За срочные работы берётся надбавка 40 процентов, и на всю лабораторию их не больше трёх в день.",
+     "q": "Сколько стоит экспресс-изготовление и сколько таких работ мы берём за сутки?",
+     "p": "Сделай в форме заказа опцию, с помощью которой клиника может запросить срочное изготовление.",
+     "again": "Срочный заказ обходится на 40% дороже, причём за день лаборатория принимает максимум 3 таких."
+    },
+    {
+     "t": "Ночная резервная копия базы данных в 02:00 уходит на Synology, который стоит в бухгалтерии.",
+     "q": "Куда и во сколько по ночам сохраняется дубликат наших записей о заказах?",
+     "p": "Подготовь план аварийного восстановления системы учёта на случай, если основной сервер выйдет из строя.",
+     "again": "Каждую ночь в два часа база бэкапится на сетевое хранилище Synology в кабинете бухгалтерии."
+    },
+    {
+     "t": "Курьерские этикетки печатаются на Zebra ZD421 при упаковке, формат 100 на 50 миллиметров.",
+     "q": "Какого размера наклейки для отправки и на каком устройстве их делают?",
+     "p": "Сверстай шаблон этикетки для посылок, которые уходят в клиники.",
+     "again": "Наклейки на посылки размером 100×50 мм выходят из принтера Zebra ZD421 на участке упаковки."
+    },
+    {
+     "t": "Изменения в прайс-листе согласует владелец, Gareth, и действуют они только со следующего месяца.",
+     "q": "Кто должен утвердить новые расценки и с какого момента они применяются?",
+     "p": "Добавь экран редактирования, где офисные сотрудники смогут менять стоимость каждого вида реставраций.",
+     "again": "Любой пересмотр цен визирует Gareth, хозяин лаборатории, а вступает он в силу с начала следующего месяца."
+    }
+   ]
+  }
+ }
+}

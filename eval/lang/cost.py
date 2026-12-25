@@ -29,9 +29,9 @@ def main():
     notes = [json.loads(x) for x in open(a.fill, encoding="utf-8")]
     notes = [n["text"] if isinstance(n, dict) else n for n in notes][:1000]
     for lang in a.langs.split(","):
-        facts = [x for f in W for x in W[f][lang]["facts"]]
+        facts = [x for f in W for x in W[f].get(lang, {"facts": []})["facts"]]
         texts = [x[k] for k in ("t", "again", "q", "p") for x in facts]
-        asks = [x[k] for x in facts for k in ("q", "p")] + [x for f in W for x in W[f][lang]["off"]]
+        asks = [x[k] for x in facts for k in ("q", "p")] + [x for f in W for x in W[f].get(lang, {"off": []})["off"]]
         for name, mems in ((lang, texts), (lang + "+1000", texts + notes)):
             size, save, hook, ask, up = {}, {}, {b: [] for b in bins}, {b: [] for b in bins}, {}
             for b in bins:

@@ -27,8 +27,8 @@ def main():
     plain = lambda r: re.sub(r"\d{4}-\d\d-\d\d", "", r)  # noqa: E731
     bad = 0
     for lang in a.langs.split(","):
-        facts = [x["t"] for f in W for x in W[f][lang]["facts"]]
-        asks = [x["q"] for f in W for x in W[f][lang]["facts"]]
+        facts = [x["t"] for f in W for x in W[f].get(lang, {"facts": []})["facts"]]
+        asks = [x["q"] for f in W for x in W[f].get(lang, {"facts": []})["facts"]]
 
         def go(exe, db, fill=()):
             s = run.Server(exe, a.home, db, log)

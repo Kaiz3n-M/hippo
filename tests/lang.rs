@@ -102,8 +102,11 @@ fn the_prompt_hook_answers_in_the_language_of_the_memories() {
         for m in memories {
             h.run(&["remember", m], "");
         }
-        let said = h.hook(question);
-        assert!(said.contains(answer), "{lang}: {said:?}");
+        // Japanese and Russian have recall, but no prompt hook of their own.
+        if matches!(*lang, "zh" | "ko") {
+            let said = h.hook(question);
+            assert!(said.contains(answer), "{lang}: {said:?}");
+        }
         let found = h.run(&["recall", question], "");
         assert!(found.lines().next().is_some_and(|l| l.contains(answer)), "{lang}: {found:?}");
         let said = h.hook(other);
@@ -146,11 +149,7 @@ fn general_words_alone_do_not_make_the_hook_speak() {
             "Schreib mir bitte eine Funktion für ein kleines Skript",
         ),
         ("zh", "临时脚本里的函数也要写类型注解", "请帮我写一个函数，把列表里的重复元素删除"),
-        (
-            "ru",
-            "Функции на Python всегда пишем с аннотациями типов",
-            "Напиши функцию на Python, которая сортирует список",
-        ),
+        ("ko", "파이썬 함수에는 항상 타입 힌트를 단다", "목록을 정렬하는 파이썬 함수를 하나 작성해 줘"),
     ] {
         let h = Home::new(&format!("general-{lang}"));
         h.run(&["remember", memory], "");

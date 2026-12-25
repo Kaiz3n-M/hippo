@@ -319,11 +319,12 @@ pub fn need(lang: Lang) -> Option<f32> {
 pub fn hook(lang: Lang, memories: usize) -> Option<f32> {
     let at_60: Option<f32> = match lang {
         Lang::Zh | Lang::Ko => Some(0.11),
-        Lang::Ja => Some(0.14),
-        Lang::Ru => Some(0.12),
         Lang::De | Lang::Es | Lang::It => Some(0.12),
         Lang::Fr => Some(0.13),
         Lang::Pt => Some(0.14),
+        // At 0.14 and 0.12 these two missed the rule of eval/lang: Japanese spoke
+        // on more unrelated prompts than before, Russian found no more.
+        Lang::Ja | Lang::Ru => None,
     };
     at_60.map(|c| c + 0.06 * (memories.clamp(15, 20_000) as f32 / 60.0).log10())
 }
