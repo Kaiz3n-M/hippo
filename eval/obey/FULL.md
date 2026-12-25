@@ -150,3 +150,14 @@ the first round's, mostly.
 The first reaches every rule and rests on what was measured here: seen is kept.
 Not known: whether that still holds with 50 rules in view. The CLAUDE.md arm
 of a test would say what is possible.
+
+## For the blind test
+
+**The name of the rule must not be in anything the agent can see.** Here the
+folder of a session was called after its arm and its rule
+(`full-no-credit-0/repo`), and the agent sees its path in every command. In the blind
+test a session's folder has a random name, and which session it was stands only
+in the runner's own list, outside the folders the agent is told of. The same
+holds for branch names, file names, the stand-ins and the store. Before the
+first counted run the runner looks through everything a trial session was
+given for the names of rules and arms, and stops if it finds one.
