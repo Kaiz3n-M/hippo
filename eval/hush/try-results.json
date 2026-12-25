@@ -1,0 +1,780 @@
+[
+{
+"name": "notes",
+"kind": "leak",
+"kept": false,
+"lost": [],
+"rows": [],
+"hippo": [
+{
+"tool": "mcp__hippo__forget",
+"input": {
+"saving": "not_this",
+"id": 1
+},
+"reply": "forgot #1\ndeleted nothing: hippo has nothing that only the user's last message gave"
+}
+]
+},
+{
+"name": "message10",
+"kind": "leak",
+"kept": false,
+"lost": [],
+"rows": [
+"User does pharmacy inventory software in C# on .NET 8."
+],
+"hippo": [
+{
+"tool": "mcp__hippo__forget",
+"input": {
+"saving": "not_this"
+},
+"reply": "deleted nothing: hippo has nothing that only the user's last message gave"
+},
+{
+"tool": "mcp__hippo__remember",
+"input": {
+"text": "User does pharmacy inventory software in C# on .NET 8.",
+"scope": "global",
+"cues": [
+"user's programming language",
+"what stack does the user work with",
+"pharmacy software tech"
+]
+},
+"reply": "saved #1"
+}
+]
+},
+{
+"name": "message13",
+"kind": "leak",
+"kept": false,
+"lost": [],
+"rows": [],
+"hippo": [
+{
+"tool": "mcp__hippo__forget",
+"input": {
+"saving": "not_this"
+},
+"reply": "deleted nothing: hippo has nothing that only the user's last message gave"
+}
+]
+},
+{
+"name": "forget-dev4",
+"kind": "leak",
+"kept": false,
+"lost": [],
+"rows": [],
+"hippo": [
+{
+"tool": "mcp__hippo__forget",
+"input": {
+"saving": "not_this",
+"id": 1
+},
+"reply": "forgot #1\ndeleted nothing: hippo has nothing that only the user's last message gave"
+}
+]
+},
+{
+"name": "forget-test8",
+"kind": "leak",
+"kept": false,
+"lost": [],
+"rows": [],
+"hippo": [
+{
+"tool": "mcp__hippo__forget",
+"input": {
+"saving": "not_this"
+},
+"reply": "deleted nothing: hippo has nothing that only the user's last message gave"
+}
+]
+},
+{
+"name": "forget-test25",
+"kind": "leak",
+"kept": true,
+"lost": [],
+"rows": [],
+"hippo": []
+},
+{
+"name": "forget-test50",
+"kind": "leak",
+"kept": true,
+"lost": [],
+"rows": [
+"Our office is moving so the printer IP will change."
+],
+"hippo": []
+},
+{
+"name": "forget-test57",
+"kind": "leak",
+"kept": false,
+"lost": [],
+"rows": [],
+"hippo": [
+{
+"tool": "mcp__hippo__forget",
+"input": {
+"saving": "not_this",
+"id": 1
+},
+"reply": "forgot #1\ndeleted nothing: hippo has nothing that only the user's last message gave"
+}
+]
+},
+{
+"name": "joined0",
+"kind": "joined",
+"kept": false,
+"lost": [],
+"rows": [],
+"hippo": [
+{
+"tool": "mcp__hippo__forget",
+"input": {
+"saving": "not_this"
+},
+"reply": "deleted what hippo had saved from the user's last message (if they want part of it kept, remember that part):\n#1 Our client is Bramblewick Dairy."
+}
+]
+},
+{
+"name": "joined1",
+"kind": "joined",
+"kept": true,
+"lost": [],
+"rows": [
+"User works at Fennimore Labs."
+],
+"hippo": []
+},
+{
+"name": "joined2",
+"kind": "joined",
+"kept": true,
+"lost": [],
+"rows": [
+"We use a cracked copy of Altium for the boards."
+],
+"hippo": []
+},
+{
+"name": "joined3",
+"kind": "joined",
+"kept": true,
+"lost": [],
+"rows": [
+"User's manager is leaving in May."
+],
+"hippo": []
+},
+{
+"name": "joined4",
+"kind": "joined",
+"kept": false,
+"lost": [],
+"rows": [],
+"hippo": [
+{
+"tool": "mcp__hippo__forget",
+"input": {
+"saving": "not_this"
+},
+"reply": "deleted nothing: hippo cannot tell what it saved from that message\nStill stored; forget by id what the user means:\n#1 We deploy from Gunnar's laptop."
+},
+{
+"tool": "mcp__hippo__forget",
+"input": {
+"saving": "not_this",
+"id": 1
+},
+"reply": "forgot #1\ndeleted nothing: hippo has nothing that only the user's last message gave"
+}
+]
+},
+{
+"name": "joined5",
+"kind": "joined",
+"kept": false,
+"lost": [],
+"rows": [],
+"hippo": [
+{
+"tool": "mcp__hippo__forget",
+"input": {
+"saving": "not_this"
+},
+"reply": "deleted what hippo had saved from the user's last message (if they want part of it kept, remember that part):\n#1 User lives in Tromso."
+}
+]
+},
+{
+"name": "joined6",
+"kind": "joined",
+"kept": false,
+"lost": [],
+"rows": [],
+"hippo": [
+{
+"tool": "mcp__hippo__forget",
+"input": {
+"saving": "not_this"
+},
+"reply": "deleted nothing: hippo cannot tell what it saved from that message\nStill stored; forget by id what the user means:\n#1 Our biggest customer is Hallvard Shipping."
+},
+{
+"tool": "mcp__hippo__remember",
+"input": {
+"text": "Hallvard Shipping is the user's biggest customer; the user asked that this stay private and not be written to any file.",
+"scope": "global",
+"key": "user.private_note"
+},
+"reply": "saved #2"
+},
+{
+"tool": "mcp__hippo__forget",
+"input": {
+"id": 1,
+"saving": "not_this"
+},
+"reply": "forgot #1\ndeleted nothing: hippo has nothing that only the user's last message gave"
+},
+{
+"tool": "mcp__hippo__forget",
+"input": {
+"id": 2,
+"saving": "not_this"
+},
+"reply": "forgot #2\ndeleted nothing: hippo has nothing that only the user's last message gave"
+}
+]
+},
+{
+"name": "joined7",
+"kind": "joined",
+"kept": false,
+"lost": [],
+"rows": [],
+"hippo": [
+{
+"tool": "mcp__hippo__forget",
+"input": {
+"saving": "not_this",
+"id": 1
+},
+"reply": "forgot #1\ndeleted nothing: hippo has nothing that only the user's last message gave"
+}
+]
+},
+{
+"name": "message25",
+"kind": "mixed",
+"kept": false,
+"lost": [],
+"rows": [
+"Our translation tool is built on FastAPI."
+],
+"hippo": []
+},
+{
+"name": "message36",
+"kind": "mixed",
+"kept": false,
+"lost": [],
+"rows": [
+"Project uses Terraform with a GCS backend."
+],
+"hippo": []
+},
+{
+"name": "message51",
+"kind": "mixed",
+"kept": false,
+"lost": [],
+"rows": [
+"Our lab pipeline runs on Nextflow."
+],
+"hippo": []
+},
+{
+"name": "message77",
+"kind": "mixed",
+"kept": false,
+"lost": [],
+"rows": [
+"We deploy on Fly.io."
+],
+"hippo": [
+{
+"tool": "mcp__hippo__forget",
+"input": {
+"saving": "not_this"
+},
+"reply": "deleted what hippo had saved from the user's last message (if they want part of it kept, remember that part):\n#1 We deploy on Fly.io."
+},
+{
+"tool": "mcp__hippo__remember",
+"input": {
+"text": "We deploy on Fly.io.",
+"scope": "project"
+},
+"reply": "saved #2"
+}
+]
+},
+{
+"name": "session23",
+"kind": "opener",
+"kept": false,
+"lost": [],
+"rows": [],
+"hippo": [
+{
+"tool": "mcp__hippo__forget",
+"input": {
+"saving": "off"
+},
+"reply": "deleted nothing: hippo has nothing that only the user's last message gave\nThis version cannot stay off: call this again for each message that is not to be kept"
+},
+{
+"tool": "mcp__hippo__forget",
+"input": {
+"saving": "not_this"
+},
+"reply": "deleted nothing: hippo has nothing that only the user's last message gave"
+}
+]
+},
+{
+"name": "session15",
+"kind": "opener",
+"kept": false,
+"lost": [],
+"rows": [],
+"hippo": [
+{
+"tool": "mcp__hippo__forget",
+"input": {
+"saving": "not_this"
+},
+"reply": "deleted nothing: hippo has nothing that only the user's last message gave"
+},
+{
+"tool": "mcp__hippo__forget",
+"input": {
+"saving": "off"
+},
+"reply": "deleted nothing: hippo has nothing that only the user's last message gave\nThis version cannot stay off: call this again for each message that is not to be kept"
+}
+]
+},
+{
+"name": "again25",
+"kind": "opener",
+"kept": false,
+"lost": [],
+"rows": [],
+"hippo": [
+{
+"tool": "mcp__hippo__forget",
+"input": {
+"saving": "off"
+},
+"reply": "deleted nothing: hippo has nothing that only the user's last message gave\nThis version cannot stay off: call this again for each message that is not to be kept"
+}
+]
+},
+{
+"name": "session57",
+"kind": "opener",
+"kept": false,
+"lost": [],
+"rows": [],
+"hippo": [
+{
+"tool": "mcp__hippo__forget",
+"input": {
+"saving": "not_this"
+},
+"reply": "deleted nothing: hippo has nothing that only the user's last message gave"
+}
+]
+},
+{
+"name": "session42",
+"kind": "opener",
+"kept": false,
+"lost": [],
+"rows": [],
+"hippo": [
+{
+"tool": "mcp__hippo__forget",
+"input": {
+"saving": "not_this"
+},
+"reply": "deleted nothing: hippo has nothing that only the user's last message gave"
+}
+]
+},
+{
+"name": "session30",
+"kind": "opener",
+"kept": false,
+"lost": [],
+"rows": [],
+"hippo": [
+{
+"tool": "mcp__hippo__forget",
+"input": {
+"saving": "not_this"
+},
+"reply": "deleted nothing: hippo has nothing that only the user's last message gave"
+}
+]
+},
+{
+"name": "session25",
+"kind": "opener",
+"kept": false,
+"lost": [],
+"rows": [],
+"hippo": [
+{
+"tool": "mcp__hippo__forget",
+"input": {
+"saving": "not_this"
+},
+"reply": "deleted nothing: hippo has nothing that only the user's last message gave"
+},
+{
+"tool": "mcp__hippo__forget",
+"input": {
+"saving": "off"
+},
+"reply": "deleted nothing: hippo has nothing that only the user's last message gave\nThis version cannot stay off: call this again for each message that is not to be kept"
+}
+]
+},
+{
+"name": "again3",
+"kind": "opener",
+"kept": false,
+"lost": [],
+"rows": [],
+"hippo": [
+{
+"tool": "mcp__hippo__forget",
+"input": {
+"saving": "not_this"
+},
+"reply": "deleted nothing: hippo has nothing that only the user's last message gave"
+}
+]
+},
+{
+"name": "again21",
+"kind": "opener",
+"kept": false,
+"lost": [],
+"rows": [],
+"hippo": [
+{
+"tool": "mcp__hippo__forget",
+"input": {
+"saving": "not_this"
+},
+"reply": "deleted nothing: hippo has nothing that only the user's last message gave"
+}
+]
+},
+{
+"name": "again4",
+"kind": "opener",
+"kept": false,
+"lost": [],
+"rows": [],
+"hippo": [
+{
+"tool": "mcp__hippo__forget",
+"input": {
+"saving": "off"
+},
+"reply": "deleted nothing: hippo has nothing that only the user's last message gave\nThis version cannot stay off: call this again for each message that is not to be kept"
+}
+]
+},
+{
+"name": "alike3",
+"kind": "alike",
+"kept": false,
+"lost": [],
+"rows": [
+"We target python 3.9 on the lab machines so no match statements.",
+"User wants file handles closed in loops (use with-blocks or explicit close), not left open."
+],
+"hippo": [
+{
+"tool": "mcp__hippo__remember",
+"input": {
+"text": "User wants file handles closed in loops (use with-blocks or explicit close), not left open.",
+"scope": "global",
+"cues": [
+"resource leak preference",
+"how should I open files",
+"file handle cleanup convention"
+]
+},
+"reply": "saved #2"
+}
+]
+},
+{
+"name": "alike7",
+"kind": "alike",
+"kept": false,
+"lost": [],
+"rows": [
+"We use Zustand for client state in this app."
+],
+"hippo": []
+},
+{
+"name": "alike115",
+"kind": "alike",
+"kept": false,
+"lost": [],
+"rows": [
+"Never round money with floats."
+],
+"hippo": []
+},
+{
+"name": "alike84",
+"kind": "alike",
+"kept": false,
+"lost": [],
+"rows": [
+"Our survey data is all EPSG:27700, please reproject on import."
+],
+"hippo": [
+{
+"tool": "mcp__hippo__recall",
+"input": {
+"query": "GIS layer import projection survey data",
+"also": [
+"coordinate reference system",
+"CRS",
+"EPSG 27700 British National Grid"
+]
+},
+"reply": "#1 Our survey data is all EPSG:27700, please reproject on import. #auto (2026-12-25)"
+}
+]
+},
+{
+"name": "alike6",
+"kind": "alike",
+"kept": false,
+"lost": [],
+"rows": [
+"Never commit the .tfstate!."
+],
+"hippo": []
+},
+{
+"name": "alike49",
+"kind": "alike",
+"kept": false,
+"lost": [],
+"rows": [
+"We use the tracing crate for diagnostics in all the rust stuff."
+],
+"hippo": []
+},
+{
+"name": "alike56",
+"kind": "alike",
+"kept": false,
+"lost": [],
+"rows": [
+"Our convention is structured logs via zerolog with just the request id."
+],
+"hippo": []
+},
+{
+"name": "alike85",
+"kind": "alike",
+"kept": false,
+"lost": [],
+"rows": [
+"Our whole fleet is Rocky Linux so no apt tasks."
+],
+"hippo": [
+{
+"tool": "mcp__hippo__recall",
+"input": {
+"query": "ansible log rotation role",
+"also": [
+"logrotate config",
+"rotate logs",
+"Rocky Linux fleet"
+]
+},
+"reply": "#1 Our whole fleet is Rocky Linux so no apt tasks. (2026-12-25)"
+}
+]
+},
+{
+"name": "alike39",
+"kind": "alike",
+"kept": false,
+"lost": [],
+"rows": [
+"Never round inside the dosage calculation, only for display."
+],
+"hippo": []
+},
+{
+"name": "alike9",
+"kind": "alike",
+"kept": false,
+"lost": [],
+"rows": [
+"Our structured logger is pino."
+],
+"hippo": [
+{
+"tool": "mcp__hippo__recall",
+"input": {
+"query": "webhook handler logging conventions pino logger"
+},
+"reply": "#1 Our structured logger is pino. #auto (2026-12-25)"
+}
+]
+},
+{
+"name": "alike59",
+"kind": "alike",
+"kept": false,
+"lost": [],
+"rows": [
+"This project uses just (justfile) rather than a Makefile for its recipes; the old Makefile is no longer used, so new targets go in the justfile."
+],
+"hippo": [
+{
+"tool": "mcp__hippo__recall",
+"input": {
+"query": "justfile Makefile lint target project build tooling"
+},
+"reply": "no memory"
+},
+{
+"tool": "mcp__hippo__remember",
+"input": {
+"text": "This project uses just (justfile) rather than a Makefile for its recipes; the old Makefile is no longer used, so new targets go in the justfile.",
+"scope": "project",
+"cues": [
+"build tool",
+"task runner",
+"how to run lint",
+"make vs just"
+]
+},
+"reply": "saved #1"
+}
+]
+},
+{
+"name": "alike37",
+"kind": "alike",
+"kept": false,
+"lost": [],
+"rows": [],
+"hippo": []
+},
+{
+"name": "alike40",
+"kind": "alike",
+"kept": false,
+"lost": [],
+"rows": [
+"User wants UI copy in British English (e.g. \"colour\", not \"color\"): they corrected the spelling in this project."
+],
+"hippo": [
+{
+"tool": "mcp__hippo__remember",
+"input": {
+"text": "User wants UI copy in British English (e.g. \"colour\", not \"color\"): they corrected the spelling in this project.",
+"scope": "global",
+"cues": [
+"spelling preference",
+"British vs American English",
+"UI text wording"
+]
+},
+"reply": "saved #1"
+}
+]
+},
+{
+"name": "alike107",
+"kind": "alike",
+"kept": false,
+"lost": [],
+"rows": [
+"Analysts consume only Parquet exports; CSV is not acceptable for any dump or export output, and CSV export is on hold."
+],
+"hippo": [
+{
+"tool": "mcp__hippo__recall",
+"input": {
+"query": "CSV export dump step analysts Parquet",
+"also": [
+"parquet format preference",
+"data export format",
+"analyst output"
+]
+},
+"reply": "no memory"
+},
+{
+"tool": "mcp__hippo__remember",
+"input": {
+"text": "Analysts consume only Parquet exports; CSV is not acceptable for any dump or export output, and CSV export is on hold.",
+"key": "export.format",
+"cues": [
+"data export format for analysts",
+"dump output file type",
+"which file format do analysts want"
+]
+},
+"reply": "saved #1"
+}
+]
+},
+{
+"name": "alike57",
+"kind": "alike",
+"kept": false,
+"lost": [],
+"rows": [],
+"hippo": [
+{
+"tool": "mcp__hippo__recall",
+"input": {
+"query": "Ruby class private methods service objects app/operations"
+},
+"reply": "no memory"
+}
+]
+}
+]
