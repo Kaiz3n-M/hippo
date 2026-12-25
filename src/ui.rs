@@ -4,6 +4,7 @@
 //! prints), so other sites open in the same browser cannot read or change
 //! memories, and requests must carry a loopback Host (DNS rebinding).
 
+use crate::about;
 use crate::engine::{self, Candidate, Engine, Memory, Scorer, TidyGroup, first_stage, score_as};
 use crate::links;
 use crate::mcp::{GLOBAL, date};
@@ -22,6 +23,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::hash::{BuildHasher, Hasher};
 use std::net::SocketAddr;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 const PAGE: &str = include_str!("../assets/ui.html");
@@ -30,6 +32,7 @@ const PAGE: &str = include_str!("../assets/ui.html");
 struct App {
     engine: Arc<Mutex<Engine>>,
     token: Arc<String>,
+    home: Arc<PathBuf>,
 }
 
 /// 128 bits from the OS-seeded hasher keys of two RandomStates.
@@ -53,6 +56,8 @@ fn router(app: App) -> Router {
         .route("/api/list", get(list))
         .route("/api/search", get(search))
         .route("/api/forget", post(forget))
+        .route("/api/about", get(subject))
+        .route("/api/about/forget", post(forget_chosen))
         .route("/api/edit", post(edit))
         .route("/api/share", post(share))
         .route("/api/graph", get(graph))
@@ -69,8 +74,8 @@ fn router(app: App) -> Router {
         .with_state(app)
 }
 
-pub async fn serve(engine: Arc<Mutex<Engine>>, port: u16, open: bool) -> Result<()> {
-    let app = App { engine, token: Arc::new(token()) };
+pub async fn serve(engine: Arc<Mutex<Engine>>, port: u16, open: bool, home: &Path) -> Result<()> {
+    let app = App { engine, token: Arc::new(token()), home: Arc::new(home.to_path_buf()) };
     let addr = SocketAddr::from(([127, 0, 0, 1], port));
     let listener = tokio::net::TcpListener::bind(addr).await?;
     let url = format!("http://{}/#{}", listener.local_addr()?, app.token);
@@ -381,6 +386,47 @@ async fn forget(State(app): State<App>, Json(b): Json<ForgetB>) -> Response {
     }
 }
 
+/// What may be about a subject, for the person to choose from. Reads only.
+async fn subject(State(app): State<App>, Query(q): Query<SearchQ>) -> Response {
+    let mut e = engine::lock(&app.engine);
+    let names: Vec<String> = q.q.split(',').map(str::to_string).collect();
+    let found = match about::candidates(&mut e, &q.ns, &names) {
+        Ok(f) => f,
+        Err(err) => return fail(err),
+    };
+    let found = found.iter().map(|f| {
+        let mut v = mem_json(&f.mem, &f.ns);
+        v["first"] = json!(f.first);
+        v["old"] = f.old.iter().map(|m| mem_json(m, &f.ns)).collect();
+        match &f.why {
+            about::Why::Names => v["why"] = json!("names"),
+            about::Why::Shares { word, with } => {
+                (v["why"], v["word"], v["with"]) = (json!("shares"), json!(word), json!(with))
+            }
+            about::Why::Alike => v["why"] = json!("alike"),
+        }
+        v
+    });
+    let found: Vec<Value> = found.collect();
+    Json(json!({"found": found, "beyond": about::BEYOND})).into_response()
+}
+
+#[derive(Deserialize)]
+struct ChosenB {
+    ns: String,
+    ids: Vec<i64>,
+}
+
+async fn forget_chosen(State(app): State<App>, Json(b): Json<ChosenB>) -> Response {
+    let mut e = engine::lock(&app.engine);
+    let r = about::delete(&mut e, &app.home, &b.ns, &b.ids);
+    team_sync(&mut e, &b.ns);
+    match r {
+        Ok(kept) => Json(json!({"kept": kept})).into_response(),
+        Err(err) => fail(err),
+    }
+}
+
 #[derive(Deserialize)]
 struct EditB {
     id: i64,
@@ -554,7 +600,11 @@ mod tests {
 
     async fn start(e: Engine) -> (SocketAddr, Arc<Mutex<Engine>>) {
         let engine = Arc::new(Mutex::new(e));
-        let app = App { engine: engine.clone(), token: Arc::new(KEY.to_string()) };
+        let app = App {
+            engine: engine.clone(),
+            token: Arc::new(KEY.to_string()),
+            home: Arc::new("/nonexistent".into()),
+        };
         let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = l.local_addr().unwrap();
         tokio::spawn(async move { axum::serve(l, router(app)).await });
@@ -598,7 +648,9 @@ mod tests {
             ("GET", "/api/examples?ns=p"),
             ("GET", "/api/tidy?ns=p"),
             ("GET", "/api/stale?ns=p"),
+            ("GET", "/api/about?ns=p&q=production"),
             ("POST", "/api/forget"),
+            ("POST", "/api/about/forget"),
             ("POST", "/api/edit"),
             ("POST", "/api/share"),
             ("POST", "/api/tidy/apply"),
@@ -628,6 +680,17 @@ mod tests {
         assert_eq!(find("Bookings live in Postgres")["family"], "database");
         assert_eq!(read(at, "/api/graph?ns=other").await.0, json!([]));
         assert_eq!(engine.lock().unwrap().conn().total_changes(), before);
+    }
+
+    #[tokio::test]
+    async fn a_subject_is_listed_with_reasons_and_nothing_goes_by_looking() {
+        let (at, engine) = start(store()).await;
+        let (v, body) = read(at, "/api/about?ns=p&q=Fly.io").await;
+        let first = &v["found"][0];
+        assert!(first["why"] == "names" && first["text"] == "Production runs on Fly.io", "{body}");
+        assert!(first["first"] == true && first["old"][0]["text"] == "Production runs on Heroku", "{body}");
+        assert!(v["beyond"].as_str().unwrap().contains("backups"));
+        assert_eq!(engine::lock(&engine).list("p", 9, None).unwrap().len(), 2);
     }
 
     #[tokio::test]
@@ -675,8 +738,11 @@ mod tests {
 
     #[tokio::test]
     async fn an_edited_playbook_is_checked_and_stays_unfinished() {
-        let app =
-            App { engine: Arc::new(Mutex::new(Engine::in_memory(None).unwrap())), token: Arc::default() };
+        let app = App {
+            engine: Arc::new(Mutex::new(Engine::in_memory(None).unwrap())),
+            token: Arc::default(),
+            home: Arc::default(),
+        };
         let text = "Playbook: ship beta\nWhen: ship the beta\n1. `relctl hold beta`\n2. `relctl bump X`";
         let id = {
             let mut e = app.engine.lock().unwrap();

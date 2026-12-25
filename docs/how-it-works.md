@@ -1451,6 +1451,20 @@ shows memories (hooks, tools, CLI, `hippo ui`, `hippo export`) also masks
 secrets on the way out, so an old one is not shown while it waits for
 `scan --apply`.
 
+**Forgetting a subject** (`src/about.rs`). `hippo forget --about` and the
+Forget page look for memories that may be about something, for you to choose
+from. No model writes or judges anything. First come those that have the name,
+a rare word of it, or an abbreviation in capitals, in the text, key, tags, cues
+or an older version. Then those tied to one of these: by a name, a code or a
+file both have and at most eight memories do, by two such words, or by one that
+at most three have; and those tied by a name to one so tied. Last, what the
+search finds for the name and for the texts that have it. At first you see at
+most 60, 25 and 15 of the three; the others on request. Deleting goes by the
+numbers you chose, skips a memory that was replaced in the meantime, and also
+drops the sentences of yours that a session's file quoted, when they say much
+the same as a deleted memory. How much of a subject the list has, and how
+often something is missing, is in [eval/pick](../eval/pick/README.md).
+
 **Permissions** (`src/private.rs`). On macOS and Linux `~/.hippo` is 0700 and
 the files hippo makes are 0600. Memories are not encrypted: whoever can read
 your files, backups included, can read them.
@@ -1828,7 +1842,8 @@ Measured in December 2026, on 0.16's code:
   cases complete. With a list of all that may be about it, 12 of 20, where 18
   were asked for. A second design did no better on development cases: the
   agent keeps memories it was shown, with reasons one can argue about
-  ([eval/forget](../eval/forget/README.md)).
+  ([eval/forget](../eval/forget/README.md)). So the list is for you now, in
+  `hippo forget --about` and in the viewer.
 
 - **Saying where a memory was read**, when the agent took it over from a page,
   a file or a command's output and the user never said it. The danger is

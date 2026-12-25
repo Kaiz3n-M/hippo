@@ -198,6 +198,21 @@ summary:hover { color: var(--t1); }
 .pair dt { color: var(--t3); }
 .why { color: var(--t2); margin-top: 10px; }
 
+/* Forget: what may be about a subject, to choose from. */
+.look { display: flex; gap: 8px; margin-top: 18px; }
+.look .find { flex: 1; width: auto; height: 36px; }
+.look .find input { font-size: 14px; }
+.look .btn { height: 36px; }
+.pk { align-items: flex-start; padding: 10px 8px; margin: 0 -8px; width: auto; cursor: pointer; }
+.pk + .pk { margin-top: 1px; }
+.pk p { white-space: normal; overflow-wrap: anywhere; }
+.pk div { flex: 1; min-width: 0; }
+.pk small { display: block; color: var(--t3); font-size: 12.5px; overflow-wrap: anywhere; }
+.pk em { line-height: 21px; }
+.pk input { width: 16px; height: 16px; margin: 2.5px 0 0; flex: none; accent-color: var(--t1); cursor: pointer; }
+.pk:has(:checked) { background: var(--sel); }
+.dock { position: sticky; bottom: -60px; margin: 18px -8px 0; padding: 12px 8px; background: var(--bg); border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
 /* No memories yet. */
 .first { margin: auto; padding: 28px 24px 60px; max-width: 620px; width: 100%; }
 .first h2 { font-size: 24px; line-height: 1.25; letter-spacing: -.022em; font-weight: 600; margin: 26px 0 8px; }
@@ -408,10 +423,10 @@ function groups(most = 1e9) {
 
 // ---------------------------------------------------------------- moving
 
-const VIEWS = { map: ["Map", "map", "How the memories connect"], memories: ["Memories", "list", "All memories, as a list"], changes: ["Changes", "clock", "What memories said before"], tidy: ["Clean up", "tidy", "Repeats and outdated memories to check"] };
+const VIEWS = { map: ["Map", "map", "How the memories connect"], memories: ["Memories", "list", "All memories, as a list"], changes: ["Changes", "clock", "What memories said before"], tidy: ["Clean up", "tidy", "Repeats and outdated memories to check"], forget: ["Forget", "bin", "Find what is about a subject, and choose what goes"] };
 function href(to) {
   const t = { ns: S.ns, view: S.view, q: "", ...to }, p = new URLSearchParams({ ns: t.ns, view: t.view });
-  if (t.q && t.view === "map") p.set("q", t.q);
+  if (t.q && /map|forget/.test(t.view)) p.set("q", t.q);
   return `?${p}#${token}`;
 }
 function go(to) { history.pushState(null, "", href(to)); arrive(true); }
@@ -457,7 +472,7 @@ function frame() {
   $("pick").replaceChildren(...rest.map((x) => el("option", { value: x.name, selected: x.name === S.ns }, x.name)), el("option", { value: S.global, selected: S.ns === S.global }, "About you"));
   document.title = `${VIEWS[S.view][0]}: ${Who(S.ns)} · hippo`;
 }
-const draw = () => ({ map: home, memories, changes, tidy })[S.view]();
+const draw = () => ({ map: home, memories, changes, tidy, forget })[S.view]();
 /** A page with a title, what it is, and its controls. */
 function page(sub, tools, ...kids) {
   document.body.classList.remove("on-map"); M = null;
@@ -1129,6 +1144,57 @@ async function tidy() {
   if (stale.length) col.append(el("h2", { class: "sec" }, "Memories about code that changed"), ...stale.map((m) => item(
     [pair([["It says", words(m.text)], ["But", el("div", {}, m.reasons.map((r) => el("p", {}, r)))], m.fix ? ["Suggestion", words(m.fix)] : null].filter(Boolean))],
     (run) => [m.fix ? btn("btn go", run(() => api("/api/edit", { id: m.id, ns: m.namespace, text: m.fix })), "Use the suggestion") : null, btn("btn", run(() => api("/api/stale/keep", { id: m.id })), "Still true"), btn("btn", (e) => show(m.id, e.currentTarget), "Open")])));
+}
+
+// --------------------------------------------------------------- forget
+
+/** What may be about a subject. Nothing is chosen until the person does. */
+async function forget(done, left) {
+  const q = S.q, d = D, key = `${S.ns}\n${q}`;
+  if (S.picked?.key !== key) S.picked = { key, ids: new Set() };
+  const ids = S.picked.ids, out = el("div", {});
+  const input = el("input", { type: "search", value: q, autocomplete: "off", enterkeyhint: "search", "aria-label": "What to forget", placeholder: "A customer, a person, a tool, a plan…" });
+  const ask = (e) => { e.preventDefault(); if (input.value.trim()) go({ q: input.value.trim() }); };
+  page("", null, el("div", { class: "col" }, el("p", { class: "lead" }, "Name something your agent should forget. hippo lists what may be about it, and you choose what goes."),
+    el("form", { class: "look", role: "search", onsubmit: ask }, el("label", { class: "find" }, icon("find"), input), el("button", { class: "btn", type: "submit" }, "Look")), out));
+  if (!q) return input.focus();
+  out.append(el("p", { class: "small", style: "margin-top:18px" }, "Looking…"));
+  // After a deletion the same list without those: what only shared a name with one of them would not be found again.
+  const r = left || await inNs("/api/about", `&q=${encodeURIComponent(q)}`);
+  if (S.view !== "forget" || S.q !== q || D !== d) return;
+  for (const id of [...ids]) if (!r.found.some((m) => m.id === id)) ids.delete(id);
+  const note = done ? el("div", { class: "ask-first" }, el("p", {}, done), el("p", { class: "small", style: "margin-top:4px" }, r.beyond)) : null;
+  if (!r.found.length) return out.replaceChildren(note || "", el("p", { class: "lead", style: "margin-top:18px" }, `hippo found ${done ? "nothing else" : "no memory"} that may be about “${q}”. Try another name for it.`));
+  r.texts ||= new Map(r.found.map((m) => [m.id, plain(m)]));
+  const name = (id) => { const t = r.texts.get(id) || ""; return t.length > 60 ? t.slice(0, 60).trimEnd() + "…" : t; };
+  const line = (m) => el("label", { class: "row pk" }, el("input", { type: "checkbox", checked: ids.has(m.id), onchange: (e) => { if (e.target.checked) ids.add(m.id); else ids.delete(m.id); count(); } }),
+    el("div", {}, words(m.text), m.why === "shares" ? el("small", {}, `${and(m.word.split(", ").map((w) => `“${w}”`))} ${m.word.includes(", ") ? "are" : "is"} also in “${name(m.with)}”`) : null, m.old.map((o) => el("small", {}, `Before: ${plain(o)}`))), el("em", {}, m.namespace !== S.ns ? "About you" : brief(m.date)));
+  const GROUPS = { names: "These name it", shares: "Tied to it by a name or a word", alike: "Only alike, and most are about something else" };
+  const rows = (ms) => ms.flatMap((m, i) => [m.why !== ms[i - 1]?.why ? el("h2", { class: "sec", style: "margin-bottom:6px" }, GROUPS[m.why]) : null, line(m)]);
+  const first = r.found.filter((m) => m.first || ids.has(m.id)), rest = r.found.length - first.length, list = el("div", {}, rows(first));
+  if (rest) list.append(btn("more", () => { list.replaceChildren(...rows(r.found).filter(Boolean)); $("main").focus(); }, `Show ${rest.toLocaleString("en")} more, less alike`));
+  const dock = el("div", { class: "dock" }), say = el("p", { class: "err", role: "alert" });
+  const count = () => { dock.hidden = !ids.size; dock.replaceChildren(el("span", { class: "soft" }, `${ids.size} chosen`), btn("btn bad", sure, icon("bin"), `Delete ${mems(ids.size)}…`)); };
+  /** The chosen ones alone, once more, before anything goes. */
+  function sure() {
+    const ms = r.found.filter((m) => ids.has(m.id)), past = ms.reduce((n, m) => n + m.old.length, 0);
+    const yes = btn("btn bad", async () => {
+      yes.disabled = true; say.textContent = "";
+      try {
+        const { kept } = await api("/api/about/forget", { ns: S.ns, ids: ms.map((m) => m.id) });
+        const n = ms.length - kept.length, text = `Deleted ${mems(n)}.${kept.length ? ` ${mems(kept.length)} had changed in the meantime, so hippo left ${kept.length > 1 ? "them" : "it"}.` : ""}`;
+        ids.clear(); await refresh(); frame(); await forget(text, { ...r, found: r.found.filter((m) => !ms.includes(m)) }); $("say").textContent = text; $("main").focus();
+      } catch (x) { say.textContent = x.message; yes.disabled = false; }
+    }, "Delete for good");
+    const no = () => { out.replaceChildren(...shown); count(); dock.querySelector("button")?.focus(); };
+    const box = el("div", { class: "ask-first", role: "group", "aria-label": "Confirm", onkeydown: (e) => { if (e.key === "Escape") { e.stopPropagation(); no(); } } },
+      el("p", {}, `Delete ${ms.length > 1 ? `these ${mems(ms.length)}` : "this memory"}${past ? ` and ${many(past, "earlier version")}` : ""}? You can't undo this.`), el("div", { class: "acts" }, yes, btn("btn", no, "Go back")), say);
+    out.replaceChildren(box, el("ul", { style: "margin-top:14px" }, ms.map((m) => el("li", { class: "item", style: "padding:12px 0;margin:0" }, words(m.text)))));
+    $("main").querySelector(".scroll").scrollTop = 0; yes.focus();
+  }
+  const shown = [note, list, el("p", { class: "small", style: "margin-top:18px" }, "hippo goes by names and likeness, so there may be more. Look again with another name from this list, such as a person or a product."), dock].filter(Boolean);
+  out.replaceChildren(...shown); count();
+  $("say").textContent = `${mems(first.length)} listed that may be about ${q}${rest ? `, and ${rest.toLocaleString("en")} more on request` : ""}`;
 }
 
 // ---------------------------------------------------------------- start

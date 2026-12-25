@@ -11,7 +11,8 @@ The same binary is the MCP server, the hook runner and a CLI. Run
 | `hippo remember "<text>"` | store a memory (`--key` for a keyed fact, `--global` for a fact about you, `--cue "what car do I own?"` for another way you may ask for it, `--expires 7d` for one that stops being recalled; see [Expiring memories](#expiring-and-session-memories)) |
 | `hippo recall "<question>"` | search, as the agent would; `--scores` shows scores, `--explain` every score part with no threshold |
 | `hippo list` | most recent memories of this project (`-n global` for yours), with when each expiring one stops |
-| `hippo forget <id>` | delete a memory |
+| `hippo forget <id>...` | delete memories |
+| `hippo forget --about "<name>"` | list what may be about a customer, a person, a tool, a plan, and choose what goes; see [Forgetting a subject](#forgetting-a-subject) |
 | `hippo tidy` | propose merging near-duplicates and old values, and list expired memories (a dry run unless `--apply`, which also deletes the expired ones) |
 | `hippo stats` | counts per namespace, and in [model mode](configuration.md#model-mode) the model calls made today and in all |
 | `hippo consolidate` | model mode, stage `consolidate`: save the atomic facts in long memories as separate keyed memories tagged `derived` (the Stop hook runs it in the background; `--all` for every namespace, `--limit`, `--min-chars`) |
@@ -220,6 +221,32 @@ accepts loopback connections. On any other address it refuses to start without
 a token, and clients must then send `Authorization: Bearer <token>`. The
 server speaks plain HTTP; put it behind TLS if it leaves your machine.
 
+## Forgetting a subject
+
+```sh
+hippo forget --about Thistlewood
+hippo forget --about Thistlewood "Marnie Okafor"   # more names of it
+```
+
+This lists the memories of this project, and those about you, that may be about
+it: first those that name it, then those that share a name, a code or a rare
+word with one of these ("Marnie's workshop ships in crates stamped HX-7"), then
+those that are only alike. Each comes with its number, the reason it is there
+and its older versions. You type the numbers that are to go, see them once more
+and confirm with `yes`. Until then nothing is deleted. Without a terminal, in a
+script or when an agent runs it, it only lists.
+
+hippo does not know which of them are about your subject, and there can be more
+than it finds. Look again with another name you see in the list. Choose
+everything in one go: a memory that only shares a name with a deleted one is
+not found again. When a memory also says something you want to keep, save that
+part as a new memory before you delete it; an edit would keep the old text as
+its history.
+
+Deleting reaches hippo's own files. It does not reach backups, files you made
+with `hippo export`, the git history of a memories file you share with a team,
+or your agent's own transcripts and notes.
+
 ## The memory viewer
 
 ```sh
@@ -227,7 +254,7 @@ hippo ui --open
 ```
 
 This opens a local page. Pick a project on the left, or **About you** for the
-memories every project shares. The page has four views:
+memories every project shares. The page has five views:
 
 - **Map.** A grey dot is a memory. A purple dot is something two or more
   memories share: a tool, a file, a command, a name in the code, or a topic
@@ -241,6 +268,9 @@ memories every project shares. The page has four views:
 - **Changes.** What each memory said before, with dates.
 - **Clean up.** What [`hippo tidy`](#tidy) proposes, with a button to merge
   each group. The server accepts a merge only while tidy proposes it.
+- **Forget.** The same as [`hippo forget --about`](#forgetting-a-subject):
+  name something, tick what goes, confirm. Several names go with commas
+  between them.
 
 Type a question on the map the way you would ask your agent. The page shows
 the memories `recall` finds for it, five at most and a playbook if one fits,

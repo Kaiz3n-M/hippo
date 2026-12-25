@@ -1,3 +1,4 @@
+mod about;
 mod asked;
 mod bench;
 mod brief;
@@ -184,8 +185,19 @@ enum Cmd {
         #[arg(long)]
         explain: bool,
     },
-    /// Delete a memory by id.
-    Forget { id: i64 },
+    /// Delete memories by id, or list those that may be about a subject and
+    /// choose which go.
+    Forget {
+        #[arg(value_name = "ID", required_unless_present = "about", conflicts_with = "about")]
+        ids: Vec<i64>,
+        /// List what may be about this subject; more names of it can be given.
+        /// In a terminal you then choose, and nothing goes before you confirm.
+        #[arg(long, value_name = "NAME", num_args = 1..)]
+        about: Vec<String>,
+        /// With --about, show this many, closest first, instead of a selection.
+        #[arg(long, requires = "about")]
+        limit: Option<usize>,
+    },
     /// List recent memories.
     List {
         #[arg(long, default_value_t = 20)]
@@ -986,11 +998,11 @@ async fn run() -> Result<()> {
             | Cmd::List { .. }
             | Cmd::Stats
             | Cmd::Export { .. }
-            | Cmd::Forget { .. }
             | Cmd::Team { .. }
             | Cmd::Project { .. }
             | Cmd::Scan { .. }
-    ) || matches!(&cli.cmd, Cmd::Import { paths, dry_run, yes, .. } if *dry_run || (paths.is_empty() && !yes));
+    ) || matches!(&cli.cmd, Cmd::Forget { about, .. } if about.is_empty())
+        || matches!(&cli.cmd, Cmd::Import { paths, dry_run, yes, .. } if *dry_run || (paths.is_empty() && !yes));
     let (embedder, reranker) = if no_search || matches!(cli.cmd, Cmd::Tidy { undo: true, .. }) {
         (None, None)
     } else if defer {
@@ -1255,8 +1267,18 @@ async fn run() -> Result<()> {
                 println!("{b}");
             }
         }
-        Cmd::Forget { id } => {
-            println!("{}", if engine.forget(id)? { "forgot" } else { "not found" });
+        Cmd::Forget { ids, about, limit } => {
+            if !about.is_empty() {
+                use std::io::IsTerminal;
+                let person = std::io::stdin().is_terminal() && std::io::stdout().is_terminal();
+                let mut stdin = std::io::stdin().lock();
+                let input = person.then_some(&mut stdin as &mut dyn std::io::BufRead);
+                about::ask(&mut engine, &home(), &ns, &about, limit, input, &mut std::io::stdout())?;
+            }
+            for &id in &ids {
+                let said = if engine.forget(id)? { "forgot" } else { "not found" };
+                if ids.len() == 1 { println!("{said}") } else { println!("#{id} {said}") }
+            }
             team_sync(&mut engine);
         }
         Cmd::List { limit } => {
@@ -1343,7 +1365,7 @@ async fn run() -> Result<()> {
             if defer {
                 models_in_background(cli, shared.clone(), false);
             }
-            return ui::serve(shared, port, open).await;
+            return ui::serve(shared, port, open, &home()).await;
         }
         Cmd::Doctor => {
             let mark = |ok: bool| if ok { "ok  " } else { "!!  " };
