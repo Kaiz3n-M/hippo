@@ -131,11 +131,18 @@ fn place(name: &str, input: &Value, root: &str) -> Option<String> {
     };
     let p =
         secrets::redact(&p).0.split_whitespace().collect::<Vec<_>>().join(" ").replace(['(', ')', ';'], "");
+    let long = p.chars().count().saturating_sub(PLACE_CHARS);
+    if long == 0 {
+        return Some(p);
+    }
     let cut: String = p.chars().take(PLACE_CHARS).collect();
-    Some(match (cut.len() < p.len(), p.starts_with("the output")) {
-        (true, true) => format!("{cut}…`"),
-        (true, false) => format!("{cut}…"),
-        _ => p,
+    Some(if p.starts_with("the output") {
+        format!("{cut}…`")
+    } else if s("file_path").or(s("notebook_path")).is_some() {
+        // Of a path, the end tells more.
+        format!("…{}", p.chars().skip(long).collect::<String>())
+    } else {
+        format!("{cut}…")
     })
 }
 
