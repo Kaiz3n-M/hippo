@@ -1001,6 +1001,7 @@ fn run_hook(
         } else {
             let source = input.source.as_deref().unwrap_or("");
             n.took(engine.trace.take());
+            n.flag(last::flag::LOOKED, true);
             n.flag(last::flag::RESUMED, source == "resume");
             n.flag(last::flag::COMPACTED, source == "compact");
         }

@@ -2541,7 +2541,13 @@ impl Engine {
         // Facts read from manifests answer only what asks about them; what
         // came along behind one that goes must clear the threshold itself.
         let n = hits.len();
-        hits.retain(|h| crate::stack::asks::fits(query, &h.memory));
+        hits.retain(|h| {
+            let fits = crate::stack::asks::fits(query, &h.memory);
+            if !fits {
+                self.trace.put(h.memory.id, Why::Fact);
+            }
+            fits
+        });
         if hits.len() < n {
             let t = self.threshold();
             hits.iter().filter(|h| h.score < t).for_each(|h| self.trace.unmatched(h.memory.id));

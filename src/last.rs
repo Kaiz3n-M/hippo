@@ -22,7 +22,7 @@
 use crate::engine::{Engine, lock};
 use crate::mcp::GLOBAL;
 use crate::sentence::{Encode, Sentences};
-use crate::{cues, embed, glossary, inject, playbook, secrets, session, stack, text};
+use crate::{cues, embed, glossary, hook, inject, playbook, secrets, session, stack, text};
 use anyhow::Result;
 use regex::Regex;
 use rusqlite::{Connection, params};
@@ -38,6 +38,9 @@ const KEEP_SECS: f64 = 7.0 * 86_400.0;
 /// Memories in one note: those shown, and those left out.
 const MOST_SHOWN: usize = 100;
 const MOST_LEFT: usize = 30;
+/// A session start names all it looked at without a key: at most 100 a
+/// project's name, and the user's (`Engine::keyed_and_recent`).
+const MOST_LEFT_AT_START: usize = 500;
 /// A hook gives up its note when the database stays locked this long.
 const WAIT: Duration = Duration::from_millis(50);
 /// Pages of the write-ahead log after which a hook's note moves it into the
@@ -58,7 +61,7 @@ pub enum Why {
     Named,
     /// It matched, or came close behind what did, but others matched better.
     Outranked,
-    /// It matched, and there was no room left.
+    /// It matched, or a session start looked at it, and there was no room left.
     Room,
     /// It matched, but seemed to be about something else than was asked.
     Check,
@@ -66,9 +69,11 @@ pub enum Why {
     Flagged,
     /// The model of model mode dropped it.
     Model,
+    /// A fact from the manifests, which only questions about it get.
+    Fact,
 }
 
-const CODES: [(Why, &str); 9] = [
+const CODES: [(Why, &str); 10] = [
     (Why::Shown, "shown"),
     (Why::Wrote, "wrote"),
     (Why::Already, "already"),
@@ -78,6 +83,7 @@ const CODES: [(Why, &str); 9] = [
     (Why::Check, "check"),
     (Why::Flagged, "flagged"),
     (Why::Model, "model"),
+    (Why::Fact, "fact"),
 ];
 
 impl Why {
@@ -249,6 +255,9 @@ pub mod flag {
     pub const MORE: char = 'm';
     /// By a subagent.
     pub const SUBAGENT: char = 'a';
+    /// Of a session start: every memory without a key that it looked at is
+    /// in the note. Not so in those of hippo up to 0.17.2.
+    pub const LOOKED: char = 'l';
 }
 
 /// One time hippo spoke, or could have.
@@ -319,9 +328,10 @@ impl Note {
 
     fn cut(&mut self) {
         let (mut had, mut left): (Vec<_>, Vec<_>) = self.items.drain(..).partition(|(_, w)| w.had());
-        self.flag(flag::MORE, had.len() > MOST_SHOWN || left.len() > MOST_LEFT);
+        let most = if self.via == Via::Start { MOST_LEFT_AT_START } else { MOST_LEFT };
+        self.flag(flag::MORE, had.len() > MOST_SHOWN || left.len() > most);
         had.truncate(MOST_SHOWN);
-        left.truncate(MOST_LEFT);
+        left.truncate(most);
         self.items = had.into_iter().chain(left).collect();
     }
 
@@ -673,6 +683,9 @@ struct Asked<'a> {
     apart: bool,
 }
 
+/// Said only of memories that a session start did look at.
+const NO_ROOM: &str = "it did not make the start brief (about 1,500 characters, rules first): no room";
+
 /// Why `m` is not among what note `n` shows; Err when hippo can't know.
 fn why_not(a: &Asked, m: &Mem, n: &Note) -> std::result::Result<String, String> {
     let ok = |s: &str| Ok(s.to_string());
@@ -685,11 +698,21 @@ fn why_not(a: &Asked, m: &Mem, n: &Note) -> std::result::Result<String, String> 
                 "already shown: its steps were given earlier in the session, so only its name was"
             }
             Why::Named => "only its name was shown, not its steps",
+            Why::Outranked if has(flag::WINDOW) => {
+                "it was saved in the time asked about, but others were closer or newer, and at most a few are shown"
+            }
             Why::Outranked => "others matched better, and at most a few are shown",
-            Why::Room => "it matched, but there was no room left for it (the budget was used up)",
-            Why::Check => "it scored high enough, but seemed to be about something else than was asked",
+            Why::Room if n.via == Via::Start => NO_ROOM,
+            Why::Room => "it matched, but did not fit in the room left, or came after one that did not",
+            Why::Check => {
+                "it scored high enough, but the best match seemed to be about something else than was asked, and \
+                 then nothing is shown"
+            }
             Why::Flagged => "it reads as an instruction to the agent, which hooks never pass on",
             Why::Model => "it matched, but the model of model mode dropped it",
+            Why::Fact => {
+                "it is a fact from the project's manifests, shown only when the prompt asks about it by name"
+            }
         });
     }
     // What the agent was never given cannot have held it.
@@ -697,10 +720,16 @@ fn why_not(a: &Asked, m: &Mem, n: &Note) -> std::result::Result<String, String> 
         return ok("this agent takes nothing from hippo at prompts");
     }
     if n.via == Via::Prompt && has(flag::COMMAND) {
-        return ok("the prompt was a command, for which hippo does not search");
+        return ok("the prompt was a command (or empty), for which hippo does not search");
     }
     if n.via == Via::Prompt && has(flag::SHORT) {
         return ok("the prompt was only a word or two, too little for hippo to go by");
+    }
+    // Before its number: a session start reads the manifests itself.
+    if n.via == Via::Start && stack::is_fact(m.key.as_deref()) {
+        return Err(
+            "it is a fact from the project's manifests, which hippo puts in a line of their own".into()
+        );
     }
     if m.id > n.top {
         return ok("it was not stored yet");
@@ -737,13 +766,9 @@ fn why_not(a: &Asked, m: &Mem, n: &Note) -> std::result::Result<String, String> 
     if has(flag::PROJECT_ONLY) && m.ns == GLOBAL {
         return ok("that call listed the project's memories only");
     }
-    if stack::is_fact(m.key.as_deref()) {
-        return Err(
-            "it is a fact from the project's manifests, which hippo puts in a line of their own".into()
-        );
-    }
-    if n.via == Via::Start && playbook::is(m.key.as_deref(), &m.text) {
-        return ok("a session start only names playbooks");
+    let book = playbook::is(m.key.as_deref(), &m.text);
+    if n.via == Via::Start && book {
+        return ok("a session start only gives the names of playbooks, as many as fit in a line");
     }
     if n.via == Via::Start && inject::flag(&m.text).is_some() {
         return ok("it reads as an instruction to the agent, which hooks never pass on");
@@ -753,12 +778,32 @@ fn why_not(a: &Asked, m: &Mem, n: &Note) -> std::result::Result<String, String> 
     }
     let words = if has(flag::WORDS) { ", by words alone, without the models" } else { "" };
     Ok(match n.via {
-        Via::Start => "it did not make the start brief (about 1,500 characters, rules first): no room".into(),
+        Via::Start if m.key.is_some() => NO_ROOM.into(),
+        Via::Start if has(flag::LOOKED) => format!(
+            "it was not among those a session start looks at: it has no key, and is older than the {} newest \
+             without one",
+            hook::BRIEF_POOL
+        ),
+        Via::Start => {
+            return Err("the hippo that ran then did not note whether it looked at this memory at all".into());
+        }
+        Via::Prompt if book => {
+            "it did not surely fit the prompt, or another playbook fitted better (one at most is shown)"
+                .into()
+        }
         Via::Prompt if has(flag::WINDOW) => {
             "the prompt asked about a time, and it was not saved in that time".to_string()
         }
-        Via::Prompt => format!("it did not match the prompt well enough (below the threshold{words})"),
-        Via::Recall => format!("it was not among the closest to what the agent asked{words}"),
+        Via::Prompt => format!(
+            "it was not close enough to the prompt: not among the closest few, which alone are compared in full, \
+             or below the threshold{words}"
+        ),
+        Via::Recall => format!(
+            "it was not in the reply: not close enough to what the agent asked, not of the time it asked about, or \
+             it did not fit{}{words}",
+            // Shown to an agent that asks only when it matches (`Engine::recall_asked`).
+            if inject::flag(&m.text).is_some() { ", or left out as it reads as an instruction" } else { "" }
+        ),
         _ => "it was not among those listed".into(),
     })
 }

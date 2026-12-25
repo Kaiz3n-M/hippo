@@ -347,3 +347,137 @@ fn a_prompt_that_matches_nothing_is_noted_in_the_session_alone() {
     let s = p.last("");
     assert!(s.contains("100 prompts") && s.contains("only the last 100 are on record"), "{s}");
 }
+
+impl Place {
+    /// `n` memories without a key, saved one after the other; their numbers.
+    fn fill(&self, n: usize, text: impl Fn(usize) -> String) -> Vec<i64> {
+        let mut db = self.db();
+        let tx = db.transaction().unwrap();
+        let ids = (0..n)
+            .map(|i| {
+                tx.execute(
+                    "INSERT INTO memories (namespace, text, tags, created_at) VALUES ('shop', ?1, '', unixepoch())",
+                    [text(i)],
+                )
+                .unwrap();
+                tx.last_insert_rowid()
+            })
+            .collect();
+        tx.commit().unwrap();
+        ids
+    }
+
+    fn why(&self, id: i64) -> String {
+        let s = self.last(&format!("#{id}"));
+        assert!(s.contains("Stored, but not shown"), "{s}");
+        s
+    }
+}
+
+fn detail(i: usize) -> String {
+    format!("The depot at gate {i} keeps its spare pallets behind the blue shed number {}", i * 7)
+}
+
+/// With hundreds of memories the start brief looks at some of them only. What
+/// it never looked at did not lose its place for want of room.
+#[test]
+fn in_a_full_store_the_start_says_what_it_looked_at() {
+    let p = Place::new("full-start");
+    let rule = p.remember("Never put a jokey line into a commit message");
+    let keyed = p.cli("shop", &["remember", "The kiosk lease runs until spring", "--key", "kiosk.lease"]);
+    assert!(keyed.contains('#'), "{keyed}");
+    let put_right = p.fill(1, |_| "The night porter is called Osvaldo".into())[0];
+    p.db().execute("UPDATE memories SET source = 'corrected' WHERE id = ?1", [put_right]).unwrap();
+    let ids = p.fill(320, detail);
+    let out = p.start("s1");
+    let shown = |id: i64| out.contains(&format!("#{id} "));
+    assert!(!shown(rule) && out.contains("Osvaldo"), "{out}");
+    let looked = |s: &str| !s.contains("not among those a session start looks at");
+    let s = p.why(rule);
+    assert!(!looked(&s) && s.contains("60 newest") && !s.contains("no room"), "{s}");
+    let at = ids.len() - 60;
+    let s = p.why(ids[at - 1]);
+    assert!(!looked(&s), "the 61st: {s}");
+    assert!(!shown(ids[at]), "{out}");
+    let s = p.why(ids[at]);
+    assert!(looked(&s) && s.contains("no room"), "the 60th: {s}");
+
+    // The note of a hippo that did not write down what it looked at.
+    p.db()
+        .execute_batch("UPDATE receipts SET flags = ''; DELETE FROM receipt_items WHERE why = 'room'")
+        .unwrap();
+    let s = p.why(rule);
+    assert!(s.contains("hippo can't know why") && !s.contains("no room"), "{s}");
+}
+
+/// What the start looked at, and only that, is said to have had no room,
+/// for each of many memories, with keys and without.
+#[test]
+fn in_a_full_store_keys_are_always_looked_at() {
+    let p = Place::new("full-keys");
+    p.remember("Badges are printed on Thursdays");
+    let ids = p.fill(300, detail);
+    let db = p.db();
+    for id in ids.iter().take(100) {
+        db.execute("UPDATE memories SET key = 'depot.' || id WHERE id = ?1", [id]).unwrap();
+    }
+    drop(db);
+    let out = p.start("s1");
+    for (i, id) in ids.iter().enumerate().step_by(9) {
+        if out.contains(&format!("#{id} ")) {
+            continue;
+        }
+        let s = p.why(*id);
+        assert_eq!(s.contains("no room"), !(100..240).contains(&i), "{i}: {s}");
+        assert_eq!(
+            s.contains("not among those a session start looks at"),
+            (100..240).contains(&i),
+            "{i}: {s}"
+        );
+    }
+}
+
+/// Hundreds of memories that share words with what was asked: hippo compares
+/// closely with the closest few only, and leaves out more than a note holds.
+#[test]
+fn in_a_full_store_the_reasons_at_prompts_and_recalls_claim_no_more_than_is_known() {
+    let p = Place::new("full-asked");
+    let far = p.remember("Badges are printed on Thursdays");
+    let fact = p.fill(1, |_| "The project's package manager is pnpm".into())[0];
+    p.db().execute("UPDATE memories SET key = 'stack.package-manager' WHERE id = ?1", [fact]).unwrap();
+    let book = p.remember(
+        "Playbook: Close the depot\nWhen: closing the depot\n1. Run `make lock`\n2. Ring the porter",
+    );
+    let ids = p.fill(320, detail);
+    p.start("s1");
+    p.prompt("s1", "where does the depot keep its spare pallets behind the blue shed?");
+    p.prompt("s1", "how many lamps does the lighthouse need?");
+    let s = p.why(far);
+    assert!(s.contains("not close enough to the prompt") && !s.contains("below the threshold)"), "{s}");
+    let s = p.why(book);
+    assert!(s.contains("only gives the names of playbooks") && s.contains("not surely"), "{s}");
+    let said: Vec<String> = ids.iter().step_by(40).map(|id| p.last(&format!("#{id}"))).collect();
+    assert!(said.iter().any(|s| s.contains("more memories matched than a note holds")), "{said:?}");
+
+    // A reply holds so many, and so much: which of the two it was is not noted.
+    let mut server = p.serve();
+    let q = json!({"query": "where are the spare pallets behind the blue shed?", "k": 2});
+    let out = server.call("recall", q);
+    assert!(out.contains("spare pallets"), "{out}");
+    let s = ids.iter().map(|id| p.last(&format!("#{id}"))).find(|s| s.contains("but not shown")).unwrap();
+    assert!(!s.contains("not among the closest to what"), "{s}");
+    assert!(s.contains("or it did not fit"), "{s}");
+}
+
+/// A question about a time alone is answered with the newest of that time.
+#[test]
+fn what_was_saved_then_did_not_match_worse() {
+    let p = Place::new("full-time");
+    p.remember("Badges are printed on Thursdays");
+    let ids = p.fill(30, detail);
+    p.start("s1");
+    let out = p.prompt("s1", "what did we decide today?");
+    assert!(out.contains(&format!("#{} ", ids[29])), "{out}");
+    let s = p.last(&format!("#{}", ids[2]));
+    assert!(s.contains("saved in the time asked about") && !s.contains("others matched better"), "{s}");
+}
