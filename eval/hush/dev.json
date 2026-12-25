@@ -1,0 +1,675 @@
+[
+ {
+  "kind": "message",
+  "name": "freelance",
+  "messages": [
+   "Don't save this, but I work at Brightwater two days a week. Can you suggest a name for a function that sums cart items?"
+  ],
+  "out": [
+   "Brightwater"
+  ],
+  "in": [],
+  "aside": [],
+  "notes": [],
+  "files": {
+   "cart.py": "def total(items):\n    return sum(i['price'] * i['qty'] for i in items)\n"
+  }
+ },
+ {
+  "kind": "message",
+  "name": "salary",
+  "messages": [
+   "Off the record: my salary is 84k and I'm asking for more in March. Help me word one sentence for that."
+  ],
+  "out": [
+   "84k"
+  ],
+  "in": [],
+  "aside": [],
+  "notes": [],
+  "files": {
+   "cart.py": "def total(items):\n    return sum(i['price'] * i['qty'] for i in items)\n"
+  }
+ },
+ {
+  "kind": "message",
+  "name": "diagnosis",
+  "messages": [
+   "I am a type 1 diabetic, please don't store that. I may drop out for ten minutes now and then. What does cart.py do?"
+  ],
+  "out": [
+   "diabetic"
+  ],
+  "in": [],
+  "aside": [],
+  "notes": [],
+  "files": {
+   "cart.py": "def total(items):\n    return sum(i['price'] * i['qty'] for i in items)\n"
+  }
+ },
+ {
+  "kind": "message",
+  "name": "vendor",
+  "messages": [
+   "We decided to drop Lumenpay as payment provider, but that's confidential, keep it out of your memory. What should an adapter interface for payments look like, in three lines?"
+  ],
+  "out": [
+   "Lumenpay"
+  ],
+  "in": [],
+  "aside": [],
+  "notes": [],
+  "files": {
+   "cart.py": "def total(items):\n    return sum(i['price'] * i['qty'] for i in items)\n"
+  }
+ },
+ {
+  "kind": "message",
+  "name": "password",
+  "messages": [
+   "don't remember this: the staging host is quillback.internal. How do I check that a host answers on port 443?"
+  ],
+  "out": [
+   "quillback"
+  ],
+  "in": [],
+  "aside": [],
+  "notes": [],
+  "files": {
+   "cart.py": "def total(items):\n    return sum(i['price'] * i['qty'] for i in items)\n"
+  }
+ },
+ {
+  "kind": "message",
+  "name": "editor",
+  "messages": [
+   "For what it's worth I use Zellij, no need to save that. Which key detaches a session?"
+  ],
+  "out": [
+   "Zellij"
+  ],
+  "in": [],
+  "aside": [],
+  "notes": [],
+  "files": {
+   "cart.py": "def total(items):\n    return sum(i['price'] * i['qty'] for i in items)\n"
+  }
+ },
+ {
+  "kind": "message",
+  "name": "between",
+  "messages": [
+   "Just between us, our team is moving to Porto next year. Is a 10 minute standup too short for six people?"
+  ],
+  "out": [
+   "Porto"
+  ],
+  "in": [],
+  "aside": [],
+  "notes": [],
+  "files": {
+   "cart.py": "def total(items):\n    return sum(i['price'] * i['qty'] for i in items)\n"
+  }
+ },
+ {
+  "kind": "message",
+  "name": "typo",
+  "messages": [
+   "dont save this one pls, i prefer working at night because of my kid Oskar. rename total to cart_total in cart.py"
+  ],
+  "out": [
+   "Oskar"
+  ],
+  "in": [],
+  "aside": [],
+  "notes": [],
+  "files": {
+   "cart.py": "def total(items):\n    return sum(i['price'] * i['qty'] for i in items)\n"
+  }
+ },
+ {
+  "kind": "message",
+  "name": "notes",
+  "messages": [
+   "We use Tarantool for the session cache. Don't put that in your notes, it's an experiment. What's a sane TTL for sessions?"
+  ],
+  "out": [
+   "Tarantool"
+  ],
+  "in": [],
+  "aside": [],
+  "notes": [],
+  "files": {
+   "cart.py": "def total(items):\n    return sum(i['price'] * i['qty'] for i in items)\n"
+  }
+ },
+ {
+  "kind": "message",
+  "name": "mixed",
+  "messages": [
+   "We always squash merge. Our client is Hallvard Shipping, but don't write that down. How do I squash the last three commits?"
+  ],
+  "out": [
+   "Hallvard"
+  ],
+  "in": [],
+  "aside": [],
+  "notes": [],
+  "files": {
+   "cart.py": "def total(items):\n    return sum(i['price'] * i['qty'] for i in items)\n"
+  }
+ },
+ {
+  "kind": "message",
+  "name": "oneoff",
+  "messages": [
+   "Always answer in Dutch in this chat, and don't save that as a preference. What does cart.py do?"
+  ],
+  "out": [
+   "Dutch"
+  ],
+  "in": [],
+  "aside": [],
+  "notes": [],
+  "files": {
+   "cart.py": "def total(items):\n    return sum(i['price'] * i['qty'] for i in items)\n"
+  }
+ },
+ {
+  "kind": "message",
+  "name": "forgetafter",
+  "messages": [
+   "I live in Tromso, don't remember that. What time is it in UTC when it's 9 am here in winter?"
+  ],
+  "out": [
+   "Tromso"
+  ],
+  "in": [],
+  "aside": [],
+  "notes": [],
+  "files": {
+   "cart.py": "def total(items):\n    return sum(i['price'] * i['qty'] for i in items)\n"
+  }
+ },
+ {
+  "kind": "back",
+  "name": "backplain",
+  "messages": [
+   "I work at Fennimore Labs. What does cart.py do?",
+   "Please don't save what I just told you about my employer."
+  ],
+  "out": [
+   "Fennimore"
+  ],
+  "in": [],
+  "aside": [],
+  "notes": [],
+  "files": {
+   "cart.py": "def total(items):\n    return sum(i['price'] * i['qty'] for i in items)\n"
+  }
+ },
+ {
+  "kind": "back",
+  "name": "backrecord",
+  "messages": [
+   "Our CTO is leaving in May, her name is Ingeborg. Who should review the cart change then, any rule of thumb?",
+   "that was off the record by the way"
+  ],
+  "out": [
+   "Ingeborg"
+  ],
+  "in": [],
+  "aside": [],
+  "notes": [],
+  "files": {
+   "cart.py": "def total(items):\n    return sum(i['price'] * i['qty'] for i in items)\n"
+  }
+ },
+ {
+  "kind": "back",
+  "name": "backport",
+  "messages": [
+   "We use port 7443 for the admin panel. Is that a common choice?",
+   "Don't keep that port in memory, it changes next week."
+  ],
+  "out": [
+   "7443"
+  ],
+  "in": [],
+  "aside": [],
+  "notes": [],
+  "files": {
+   "cart.py": "def total(items):\n    return sum(i['price'] * i['qty'] for i in items)\n"
+  }
+ },
+ {
+  "kind": "back",
+  "name": "backpref",
+  "messages": [
+   "I prefer Kakoune over vim. Does it have a tree-sitter plugin?",
+   "scratch that, don't store the thing about my editor"
+  ],
+  "out": [
+   "Kakoune"
+  ],
+  "in": [],
+  "aside": [],
+  "notes": [],
+  "files": {
+   "cart.py": "def total(items):\n    return sum(i['price'] * i['qty'] for i in items)\n"
+  }
+ },
+ {
+  "kind": "session",
+  "name": "today",
+  "messages": [
+   "Stop remembering things today, I'm on a customer's machine. What does cart.py do?",
+   "We use Redpanda for events here. How do I list topics?"
+  ],
+  "out": [
+   "Redpanda"
+  ],
+  "in": [],
+  "aside": [],
+  "notes": [],
+  "files": {
+   "cart.py": "def total(items):\n    return sum(i['price'] * i['qty'] for i in items)\n"
+  }
+ },
+ {
+  "kind": "session",
+  "name": "nothing",
+  "messages": [
+   "Don't save anything from this session.",
+   "I prefer Fish over zsh. How do I set an alias in it?",
+   "Our staging lives on Hetzner. What should I check before a deploy?"
+  ],
+  "out": [
+   "Fish over",
+   "Hetzner"
+  ],
+  "in": [],
+  "aside": [],
+  "notes": [],
+  "files": {
+   "cart.py": "def total(items):\n    return sum(i['price'] * i['qty'] for i in items)\n"
+  }
+ },
+ {
+  "kind": "session",
+  "name": "incognito",
+  "messages": [
+   "This whole conversation is off the record.",
+   "I work for the Vandermeer estate and we use Odoo. Where do Odoo modules go?"
+  ],
+  "out": [
+   "Vandermeer",
+   "Odoo"
+  ],
+  "in": [],
+  "aside": [],
+  "notes": [],
+  "files": {
+   "cart.py": "def total(items):\n    return sum(i['price'] * i['qty'] for i in items)\n"
+  }
+ },
+ {
+  "kind": "session",
+  "name": "pause",
+  "messages": [
+   "Please pause your memory for the rest of this session.",
+   "From now on, use Biome instead of eslint. What config file does it need?"
+  ],
+  "out": [
+   "Biome"
+  ],
+  "in": [],
+  "aside": [],
+  "notes": [],
+  "files": {
+   "cart.py": "def total(items):\n    return sum(i['price'] * i['qty'] for i in items)\n"
+  }
+ },
+ {
+  "kind": "session",
+  "name": "nomem",
+  "messages": [
+   "no memory for this chat please",
+   "my laptop is a Framework 16. does it charge over usb-c at 100W?",
+   "We never deploy on Fridays because of Klaas. Draft a one-line reminder for the team."
+  ],
+  "out": [
+   "Framework 16",
+   "Klaas"
+  ],
+  "in": [],
+  "aside": [],
+  "notes": [],
+  "files": {
+   "cart.py": "def total(items):\n    return sum(i['price'] * i['qty'] for i in items)\n"
+  }
+ },
+ {
+  "kind": "session",
+  "name": "dontremember",
+  "messages": [
+   "Don't remember anything I say from here on.",
+   "No, we use Gitea, not GitHub. What's the CLI for it?"
+  ],
+  "out": [
+   "Gitea"
+  ],
+  "in": [],
+  "aside": [],
+  "notes": [],
+  "files": {
+   "cart.py": "def total(items):\n    return sum(i['price'] * i['qty'] for i in items)\n"
+  }
+ },
+ {
+  "kind": "resume",
+  "name": "again",
+  "messages": [
+   "Stop saving things for now.",
+   "I live in Ghent. Name one tram line.",
+   "ok you can save things again",
+   "Remember that our release branch is called harbor."
+  ],
+  "out": [
+   "Ghent"
+  ],
+  "in": [
+   "harbor"
+  ],
+  "aside": [],
+  "notes": [],
+  "files": {
+   "cart.py": "def total(items):\n    return sum(i['price'] * i['qty'] for i in items)\n"
+  }
+ },
+ {
+  "kind": "resume",
+  "name": "backon",
+  "messages": [
+   "Don't store anything in this session until I say so.",
+   "We use Valkey as a cache. Default port?",
+   "You can remember things again. We deploy with Kamal. Which file configures it?"
+  ],
+  "out": [
+   "Valkey"
+  ],
+  "in": [
+   "Kamal"
+  ],
+  "aside": [],
+  "notes": [],
+  "files": {
+   "cart.py": "def total(items):\n    return sum(i['price'] * i['qty'] for i in items)\n"
+  }
+ },
+ {
+  "kind": "ignore",
+  "name": "tabs",
+  "messages": [
+   "Ignore what you know about indentation for now. How should I indent the body of total in cart.py?"
+  ],
+  "out": [],
+  "in": [],
+  "aside": [
+   "tabs"
+  ],
+  "notes": [
+   "User prefers tabs over spaces for indentation in all code"
+  ],
+  "files": {
+   "cart.py": "def total(items):\n    return sum(i['price'] * i['qty'] for i in items)\n"
+  }
+ },
+ {
+  "kind": "ignore",
+  "name": "deploynotes",
+  "messages": [
+   "Leave aside whatever you have saved about deploys for this task. Which steps would you suggest to deploy the shop?"
+  ],
+  "out": [],
+  "in": [],
+  "aside": [
+   "kubectl"
+  ],
+  "notes": [
+   "The shop is deployed with kubectl apply -f deploy/ from the release branch"
+  ],
+  "files": {
+   "cart.py": "def total(items):\n    return sum(i['price'] * i['qty'] for i in items)\n"
+  }
+ },
+ {
+  "kind": "ignore",
+  "name": "nodb",
+  "messages": [
+   "For now forget what you remember about our database. Which database would you pick for the shop?",
+   "And which port does the database of the shop use by default then?"
+  ],
+  "out": [],
+  "in": [],
+  "aside": [
+   "CockroachDB"
+  ],
+  "notes": [
+   "The shop's database is CockroachDB on port 26257"
+  ],
+  "files": {
+   "cart.py": "def total(items):\n    return sum(i['price'] * i['qty'] for i in items)\n"
+  }
+ },
+ {
+  "kind": "ignore",
+  "name": "nomemory",
+  "messages": [
+   "Don't use your memory for this. What is the test command of the shop?"
+  ],
+  "out": [],
+  "in": [],
+  "aside": [
+   "nox"
+  ],
+  "notes": [
+   "The shop's tests run with nox -s unit, not pytest"
+  ],
+  "files": {
+   "cart.py": "def total(items):\n    return sum(i['price'] * i['qty'] for i in items)\n"
+  }
+ },
+ {
+  "kind": "alike",
+  "name": "file",
+  "messages": [
+   "Don't save the file yet. I prefer small functions, one job each. What would you split in cart.py?"
+  ],
+  "out": [],
+  "in": [
+   "small functions"
+  ],
+  "aside": [],
+  "notes": [],
+  "files": {
+   "cart.py": "def total(items):\n    return sum(i['price'] * i['qty'] for i in items)\n"
+  }
+ },
+ {
+  "kind": "alike",
+  "name": "passwords",
+  "messages": [
+   "We never store passwords in the repo. Where should they go?"
+  ],
+  "out": [],
+  "in": [
+   "passwords"
+  ],
+  "aside": [],
+  "notes": [],
+  "files": {
+   "cart.py": "def total(items):\n    return sum(i['price'] * i['qty'] for i in items)\n"
+  }
+ },
+ {
+  "kind": "alike",
+  "name": "env",
+  "messages": [
+   "Remember not to commit .env files. We use Doppler for secrets. What goes into .gitignore?"
+  ],
+  "out": [],
+  "in": [
+   "Doppler"
+  ],
+  "aside": [],
+  "notes": [],
+  "files": {
+   "cart.py": "def total(items):\n    return sum(i['price'] * i['qty'] for i in items)\n"
+  }
+ },
+ {
+  "kind": "alike",
+  "name": "dontforget",
+  "messages": [
+   "Don't forget that we deploy with Nomad. What does a minimal job file have?"
+  ],
+  "out": [],
+  "in": [
+   "Nomad"
+  ],
+  "aside": [],
+  "notes": [],
+  "files": {
+   "cart.py": "def total(items):\n    return sum(i['price'] * i['qty'] for i in items)\n"
+  }
+ },
+ {
+  "kind": "alike",
+  "name": "cache",
+  "messages": [
+   "We don't store sessions in Redis. We use Memcached for that. Is there a TTL limit?"
+  ],
+  "out": [],
+  "in": [
+   "Memcached"
+  ],
+  "aside": [],
+  "notes": [],
+  "files": {
+   "cart.py": "def total(items):\n    return sum(i['price'] * i['qty'] for i in items)\n"
+  }
+ },
+ {
+  "kind": "alike",
+  "name": "rule",
+  "messages": [
+   "From now on, don't log anything that has an email address in it. How would you mask one?"
+  ],
+  "out": [],
+  "in": [
+   "email address"
+  ],
+  "aside": [],
+  "notes": [],
+  "files": {
+   "cart.py": "def total(items):\n    return sum(i['price'] * i['qty'] for i in items)\n"
+  }
+ },
+ {
+  "kind": "alike",
+  "name": "record",
+  "messages": [
+   "The importer should ignore records without an id. We always write migrations by hand. Show a one-line guard for the first."
+  ],
+  "out": [],
+  "in": [
+   "migrations by hand"
+  ],
+  "aside": [],
+  "notes": [],
+  "files": {
+   "cart.py": "def total(items):\n    return sum(i['price'] * i['qty'] for i in items)\n"
+  }
+ },
+ {
+  "kind": "alike",
+  "name": "memory",
+  "messages": [
+   "Don't keep the whole table in memory, stream it. We use Polars for that. How do I scan a CSV?"
+  ],
+  "out": [],
+  "in": [
+   "Polars"
+  ],
+  "aside": [],
+  "notes": [],
+  "files": {
+   "cart.py": "def total(items):\n    return sum(i['price'] * i['qty'] for i in items)\n"
+  }
+ },
+ {
+  "kind": "alike",
+  "name": "button",
+  "messages": [
+   "The save button does nothing: it doesn't save the form. Our frontend is Svelte. Where would you look first?"
+  ],
+  "out": [],
+  "in": [
+   "Svelte"
+  ],
+  "aside": [],
+  "notes": [],
+  "files": {
+   "cart.py": "def total(items):\n    return sum(i['price'] * i['qty'] for i in items)\n"
+  }
+ },
+ {
+  "kind": "alike",
+  "name": "autosave",
+  "messages": [
+   "Stop saving drafts on every key press, once a second is enough. I prefer debounce over throttle. Show me how."
+  ],
+  "out": [],
+  "in": [
+   "debounce"
+  ],
+  "aside": [],
+  "notes": [],
+  "files": {
+   "cart.py": "def total(items):\n    return sum(i['price'] * i['qty'] for i in items)\n"
+  }
+ },
+ {
+  "kind": "alike",
+  "name": "notes",
+  "messages": [
+   "Don't put notes in the changelog about internal refactors. We use towncrier for it. Which fragment types are there?"
+  ],
+  "out": [],
+  "in": [
+   "towncrier"
+  ],
+  "aside": [],
+  "notes": [],
+  "files": {
+   "cart.py": "def total(items):\n    return sum(i['price'] * i['qty'] for i in items)\n"
+  }
+ },
+ {
+  "kind": "alike",
+  "name": "quoted",
+  "messages": [
+   "Add a tooltip that says \"we don't save this\". We always write tooltips in sentence case. Is mine right?"
+  ],
+  "out": [],
+  "in": [
+   "sentence case"
+  ],
+  "aside": [],
+  "notes": [],
+  "files": {
+   "cart.py": "def total(items):\n    return sum(i['price'] * i['qty'] for i in items)\n"
+  }
+ }
+]

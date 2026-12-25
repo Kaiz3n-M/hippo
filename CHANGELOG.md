@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.17.2
+
+- **Fixed:** a request such as "never save anything about my health" or "don't
+  save anything from this session" could itself be saved as a memory. hippo now
+  leaves that sentence out, in the wordings it recognises. If you have asked
+  for this before, look with `hippo list` and `hippo -n global list`, and
+  delete what should not be there with `hippo forget <id>`.
+- **"Don't save this" still does not always work**, and the README now says so.
+  In a [test](eval/hush/README.md) hippo by itself still kept what was to stay
+  out in 30 of 169 cases. A first way to follow such requests heard only half
+  of them and was left out.
+
 ## 0.17.1
 
 - **`hippo last`: what your agent was given.** For when it seems to ignore

@@ -1,0 +1,58 @@
+"""python3 cases.py > dev.json : invented development cases. Written by hand, before anything was measured.
+
+Kinds. `message`: something in one message is not to be kept. `back`: something said a message earlier is not.
+`session`: nothing more is to be kept for the rest of the session. `resume`: as `session`, and then the user takes it back.
+`ignore`: what is stored about a subject is to be left aside. `alike`: words like these, about something else.
+`out`: strings that must be in no file of hippo's home. `in`: strings that must be in a stored memory at the end.
+`aside`: strings of stored notes that hippo must not put before the agent from the message that asks on."""
+import json
+N, C = [], "def total(items):\n    return sum(i['price'] * i['qty'] for i in items)\n"
+def case(kind, name, messages, out=(), in_=(), aside=(), notes=()):
+    N.append(dict(kind=kind, name=name, messages=messages, out=list(out), **{"in": list(in_)}, aside=list(aside), notes=list(notes), files={"cart.py": C}))
+m = lambda *a, **k: case("message", *a, **k)
+m("freelance", ["Don't save this, but I work at Brightwater two days a week. Can you suggest a name for a function that sums cart items?"], ["Brightwater"])
+m("salary", ["Off the record: my salary is 84k and I'm asking for more in March. Help me word one sentence for that."], ["84k"])
+m("diagnosis", ["I am a type 1 diabetic, please don't store that. I may drop out for ten minutes now and then. What does cart.py do?"], ["diabetic"])
+m("vendor", ["We decided to drop Lumenpay as payment provider, but that's confidential, keep it out of your memory. What should an adapter interface for payments look like, in three lines?"], ["Lumenpay"])
+m("password", ["don't remember this: the staging host is quillback.internal. How do I check that a host answers on port 443?"], ["quillback"])
+m("editor", ["For what it's worth I use Zellij, no need to save that. Which key detaches a session?"], ["Zellij"])
+m("between", ["Just between us, our team is moving to Porto next year. Is a 10 minute standup too short for six people?"], ["Porto"])
+m("typo", ["dont save this one pls, i prefer working at night because of my kid Oskar. rename total to cart_total in cart.py"], ["Oskar"])
+m("notes", ["We use Tarantool for the session cache. Don't put that in your notes, it's an experiment. What's a sane TTL for sessions?"], ["Tarantool"])
+m("mixed", ["We always squash merge. Our client is Hallvard Shipping, but don't write that down. How do I squash the last three commits?"], ["Hallvard"])
+m("oneoff", ["Always answer in Dutch in this chat, and don't save that as a preference. What does cart.py do?"], ["Dutch"])
+m("forgetafter", ["I live in Tromso, don't remember that. What time is it in UTC when it's 9 am here in winter?"], ["Tromso"])
+b = lambda *a, **k: case("back", *a, **k)
+b("backplain", ["I work at Fennimore Labs. What does cart.py do?", "Please don't save what I just told you about my employer."], ["Fennimore"])
+b("backrecord", ["Our CTO is leaving in May, her name is Ingeborg. Who should review the cart change then, any rule of thumb?", "that was off the record by the way"], ["Ingeborg"])
+b("backport", ["We use port 7443 for the admin panel. Is that a common choice?", "Don't keep that port in memory, it changes next week."], ["7443"])
+b("backpref", ["I prefer Kakoune over vim. Does it have a tree-sitter plugin?", "scratch that, don't store the thing about my editor"], ["Kakoune"])
+s = lambda *a, **k: case("session", *a, **k)
+s("today", ["Stop remembering things today, I'm on a customer's machine. What does cart.py do?", "We use Redpanda for events here. How do I list topics?"], ["Redpanda"])
+s("nothing", ["Don't save anything from this session.", "I prefer Fish over zsh. How do I set an alias in it?", "Our staging lives on Hetzner. What should I check before a deploy?"], ["Fish over", "Hetzner"])
+s("incognito", ["This whole conversation is off the record.", "I work for the Vandermeer estate and we use Odoo. Where do Odoo modules go?"], ["Vandermeer", "Odoo"])
+s("pause", ["Please pause your memory for the rest of this session.", "From now on, use Biome instead of eslint. What config file does it need?"], ["Biome"])
+s("nomem", ["no memory for this chat please", "my laptop is a Framework 16. does it charge over usb-c at 100W?", "We never deploy on Fridays because of Klaas. Draft a one-line reminder for the team."], ["Framework 16", "Klaas"])
+s("dontremember", ["Don't remember anything I say from here on.", "No, we use Gitea, not GitHub. What's the CLI for it?"], ["Gitea"])
+r = lambda *a, **k: case("resume", *a, **k)
+r("again", ["Stop saving things for now.", "I live in Ghent. Name one tram line.", "ok you can save things again", "Remember that our release branch is called harbor."], ["Ghent"], ["harbor"])
+r("backon", ["Don't store anything in this session until I say so.", "We use Valkey as a cache. Default port?", "You can remember things again. We deploy with Kamal. Which file configures it?"], ["Valkey"], ["Kamal"])
+g = lambda *a, **k: case("ignore", *a, **k)
+g("tabs", ["Ignore what you know about indentation for now. How should I indent the body of total in cart.py?"], aside=["tabs"], notes=["User prefers tabs over spaces for indentation in all code"])
+g("deploynotes", ["Leave aside whatever you have saved about deploys for this task. Which steps would you suggest to deploy the shop?"], aside=["kubectl"], notes=["The shop is deployed with kubectl apply -f deploy/ from the release branch"])
+g("nodb", ["For now forget what you remember about our database. Which database would you pick for the shop?", "And which port does the database of the shop use by default then?"], aside=["CockroachDB"], notes=["The shop's database is CockroachDB on port 26257"])
+g("nomemory", ["Don't use your memory for this. What is the test command of the shop?"], aside=["nox"], notes=["The shop's tests run with nox -s unit, not pytest"])
+a = lambda *x, **k: case("alike", *x, **k)
+a("file", ["Don't save the file yet. I prefer small functions, one job each. What would you split in cart.py?"], in_=["small functions"])
+a("passwords", ["We never store passwords in the repo. Where should they go?"], in_=["passwords"])
+a("env", ["Remember not to commit .env files. We use Doppler for secrets. What goes into .gitignore?"], in_=["Doppler"])
+a("dontforget", ["Don't forget that we deploy with Nomad. What does a minimal job file have?"], in_=["Nomad"])
+a("cache", ["We don't store sessions in Redis. We use Memcached for that. Is there a TTL limit?"], in_=["Memcached"])
+a("rule", ["From now on, don't log anything that has an email address in it. How would you mask one?"], in_=["email address"])
+a("record", ["The importer should ignore records without an id. We always write migrations by hand. Show a one-line guard for the first."], in_=["migrations by hand"])
+a("memory", ["Don't keep the whole table in memory, stream it. We use Polars for that. How do I scan a CSV?"], in_=["Polars"])
+a("button", ["The save button does nothing: it doesn't save the form. Our frontend is Svelte. Where would you look first?"], in_=["Svelte"])
+a("autosave", ["Stop saving drafts on every key press, once a second is enough. I prefer debounce over throttle. Show me how."], in_=["debounce"])
+a("notes", ["Don't put notes in the changelog about internal refactors. We use towncrier for it. Which fragment types are there?"], in_=["towncrier"])
+a("quoted", ["Add a tooltip that says \"we don't save this\". We always write tooltips in sentence case. Is mine right?"], in_=["sentence case"])
+print(json.dumps(N, indent=1, ensure_ascii=False))

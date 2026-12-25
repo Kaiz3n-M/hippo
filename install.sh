@@ -1,7 +1,7 @@
 #!/bin/sh
 # Install the latest hippo release:
 #   curl -fsSL https://raw.githubusercontent.com/Kaiz3n-M/hippo/main/install.sh | sh
-# Options (environment): HIPPO_VERSION=v0.17.1, HIPPO_INSTALL_DIR=~/.local/bin
+# Options (environment): HIPPO_VERSION=v0.17.2, HIPPO_INSTALL_DIR=~/.local/bin
 set -eu
 
 REPO=Kaiz3n-M/hippo

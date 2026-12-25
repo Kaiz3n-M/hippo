@@ -1766,6 +1766,9 @@ now searches project and global memory together, as the agent does) have
 changed since.
 
 Measured in December 2026, on 0.16's code:
+- **Hearing "don't save this" by its wording.** What was to stay out was still
+  kept in 11 of 169 cases instead of 30, but only about half of new requests
+  were heard, and the rule asked for 75% ([eval/hush](../eval/hush/README.md)).
 - **Repeating a rule when the agent is about to act on it.** Stopped before it
   was built, for want of a problem: with Haiku 5.5, rules that hippo had shown
   were broken in 1 of 48 long sessions (about 67,000 tokens later), and in 17
