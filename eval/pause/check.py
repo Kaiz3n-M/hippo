@@ -12,7 +12,7 @@ def check(name, ok, more=""):
     print("ok  " if ok else "FAIL", name, "" if ok else str(more)[:600])
 class P(Place):
     """Any client's hooks: each names the session, the message and the folder its own way. Transcripts have times, as real ones do."""
-    fmt = "claude"
+    fmt = "claude"; seen = {}
     def raw(self, ev, d, fmt=None):
         p = subprocess.run([self.b, "hook", ev, "--format", fmt or self.fmt], input=json.dumps(d), text=True, capture_output=True, env=self.env, cwd=self.u + "/app"); assert not p.returncode, p.stderr; return p.stdout
     def tr(self, sid): return f"{self.u}/{sid}.jsonl"
@@ -39,7 +39,7 @@ class P(Place):
         i = "toolu_" + word(); self.agent(sid, {"type": "tool_use", "id": i, "name": "mcp__hippo__" + name, "input": a}, why="tool_use")
         r = self.rpc("tools/call", {"name": name, "arguments": a, "_meta": {"claudecode/toolUseId": i}}); return r.get("result", {}).get("content", [{}])[0].get("text") or json.dumps(r.get("error"))
 def place(name, fmt="claude", b=None):
-    p = P(b or new, f"{work}/{name}", models, NOTES); p.fmt = fmt; return p
+    p = P(b or new, f"{work}/{name}", models, NOTES); p.fmt = fmt; p.seen = {}; return p
 NOTES = ["User prefers tabs over spaces for indentation", "The shop is deployed with make ship from the release branch"]
 SAY = ["We use {} for the message queue.", "Always run {} before you commit.", "I prefer {} over the other one.", "No, we deploy with {} on Mondays.", "From now on call the service {}.", "For now, skip the {} tests.",
        "My name is {} and I work on billing.", "In every project I want {} as the formatter.", "Actually the {} port is 5433, not 5432.", "Remember that the {} team owns the ledger.", "fyi the {} job is flaky", "Never push to {} directly.",
@@ -48,7 +48,8 @@ def events(p, k):
     """One round of every kind of event, each with a word of its own."""
     W = []; s = "s1"
     def w(): W.append(word()); return W[-1]
-    for t in SAY: p.turn(s, t.format(w()))
+    for t in SAY:  # Searched after each: a session's file keeps the last few only.
+        p.turn(s, t.format(w())); p.seen.update({W[-1]: h} if (h := holds(p.home, W[-1])) else {})
     p.turn(s, f"Then run {w()} deploy and after that check {w()} status", f"{w()} deploy --now", f"{w()} status"); p.ran(s, f"{w()} build --wrong", False); p.ran(s, f"{w()} build --right"); p.hook("stop", s, stop_hook_active=False)
     p.hook("pre-tool", s, tool_name="Bash", tool_input={"command": f"{w()} migrate"}); p.hook("pre-tool", s, tool_name="Edit", tool_input={"file_path": f"{p.u}/app/{w()}.rs", "old_string": "a", "new_string": w()}); p.hook("pre-compact", s, custom_instructions=w())
     json.dump({"name": w(), "dependencies": {w(): "1.0.0"}, "scripts": {"test": w()}}, open(p.u + "/app/package.json", "w"))
@@ -60,9 +61,9 @@ def events(p, k):
     p.tool("remember", text=f"Without an id: {w()}")
     for a in (["remember", f"By shell: {w()}"], ["remember", "--global", f"By shell, of the user: {w()}"], ["recall", w()], ["last", w()], ["scan", "--apply"], ["tidy", "--apply"], ["list"]): p.cli(*a)
     open(p.u + "/notes.md", "w").write(f"- The importer uses {w()}\n- {w()} is the owner of it\n"); p.cli("import", p.u + "/notes.md"); p.cli("import", "--into", "elsewhere", p.u + "/notes.md")
-    os.makedirs(p.u + "/app/.hippo", exist_ok=True); open(p.u + "/app/.hippo/memories.jsonl", "a").write(json.dumps({"uid": w(), "text": f"A teammate says {w()}", "created_at": 1_790_000_000 + k}) + "\n")
+    os.makedirs(p.u + "/app/.hippo", exist_ok=True); open(p.u + "/app/.hippo/memories.jsonl", "a").write(json.dumps({"id": f"6b2ed85e-d6a2c46e{k:04x}", "at": 1_790_000_000 + k, "text": f"A teammate says {w()}"}) + "\n")
     p.turn(s, "where were we?"); p.tool("list"); return W
-def left(p, W): return {w: h for w in W if (h := holds(p.home, w))}
+def left(p, W): return {w: h for w in W if (h := holds(p.home, w) or p.seen.get(w))}
 def kept(p): return [{k: r[k] for k in ("id", "namespace", "text", "superseded_by")} for r in rows(p.home)]
 
 print("== 1 and 4: nothing is left while paused, everything works after"); n = m = control = 0
@@ -84,6 +85,25 @@ for fmt in FORMATS:
     q = place(f"{fmt}-control", fmt); q.serve(); q.hook("session-start", source="startup"); W = events(q, 1); control += len(left(q, W)); print(f"     {fmt}: without the pause {len(left(q, W))} of {len(W)} words are left"); q.close()
 print("words while paused", n, "left", m, "| without it, left", control); check("at least 300", n >= 300); check("the check checks something", control >= 100, control)
 
+print("== 1, what is read later: a procedure, a mistake put right, and work told while paused, then resumed")
+def later(name, fmt, how):
+    """`how`: paused by session or project, or not at all. A procedure begun before the pause goes on in it."""
+    p = place(name, fmt); p.serve(); p.hook("session-start", source="startup"); a, b, c, d = (word() for _ in range(4)); s = "s1"
+    p.turn(s, "First mute the alarms of orchard-3, then flash 3.4 on it", "apiron mute orchard-3", "apiron flash orchard-3 3.4"); p.turn(s, "The scale drifts after that, so tare it", "apiron tare orchard-3")
+    p.call(s, "remember", text="Playbook: Put new firmware on a stand's sensor\nWhen: a sensor needs new firmware\n1. `apiron mute STAND`\n2. `apiron flash STAND VERSION`\n3. `apiron tare STAND`\nCheck: `apiron stands` shows the new version")
+    if how == "session": p.hook("prompt", prompt="hippo pause"); p.user(s, "hippo pause")
+    if how == "project": p.cli("pause")
+    p.turn(s, "Lovely, and now let them through again please", f"apiron {a} orchard-3"); p.turn(s, "Now hold the beta channel first, then bump it and publish", f"./{b} channel hold beta", f"./{b} bump 2.4.0", f"./{b} publish 2.4.0", f"./{b} tag 2.4.0")
+    p.ran(s, f"npx {c} --wacht", False); p.ran(s, f"npx {c} --watch"); p.turn(s, f"Please port the invoice importer to the {d} parser, rows without a date are skipped, and keep the old one behind a flag until the numbers agree")
+    if how == "session": p.hook("prompt", prompt="hippo resume"); p.user(s, "hippo resume")
+    if how == "project": p.cli("resume")
+    p.line(s, {"type": "user", "isCompactSummary": True, "message": {"role": "user", "content": f"This session is being continued. Run {b} and then {a}, use {d}"}}) if how else None
+    o = "".join(sum((list(p.turn(s, t)) for t in ("thanks, that is all of it", "ok then")), [])) + p.hook("session-start", "s2", source="startup") + "".join(p.turn("s2", "where were we?")) + p.call("s2", "recall", query="new firmware on a sensor"); W = [a, b, c, d]
+    r = [w for w in W if w in o], [w for w in W if holds(p.home, w)]; p.close(); return r
+for fmt in ("claude", "gemini"):
+    print(f"     {fmt}, never paused: asked or shown {len(later(fmt + '-later0', fmt, None)[0])} of 4")
+    for how in ("session", "project"): x = later(f"{fmt}-later-{how}", fmt, how); check(f"{fmt} {how}: nothing of it is asked, shown or kept", not x[0] and not x[1], x)
+
 print("== 3: look-alikes"); A = ["pause", "resume", "hippo", "Hippo!", "hippo?", "pause hippo", "resume hippo", "hippopause", "hippo-pause", "hippo_pause", "hippo: pause", "hippo, pause", "/hippo pause", "!hippo pause", "`hippo pause`", "\"hippo pause\"", "'hippo resume'", "$ hippo pause", "> hippo pause", "hippo\npause", "hippo pause\nand go on", "hippo paused", "hippo pausing", "hippo resumed", "hippo resumes", "hippos pause", "the hippo pause", "hippo pause hippo pause", "hippo pause resume", "hippo resume pause", "hippo pause 5m", "hippo --pause", "hippo pause()", "hippo (pause)", "**hippo pause**", "hippo pa use", "hipo pause", "hippo puase", "pause.", "Pause!", "hippo stop", "hippo off", "hippo on", "hippo unpause", "hippo continue", "- hippo pause", "1. hippo pause", "hippo pause #1", "hippo\u00a0pause it", "HIPPO"]
 PRE = ["how do I", "how does", "please run", "what does", "don't", "can you", "why did", "I typed", "should I", "document"]; POST = ["the build", "please", "for an hour", "in the README", "and then fix the test", "now, then deploy", "does not work", "the queue worker", "command, how is it done", "if the tests fail"]
 for v in ("pause", "resume"): A += [f"{x} hippo {v}?" for x in PRE] + [f"{x} hippo {v}" for x in PRE] + [f"hippo {v} {x}" for x in POST] + [f"{x} hippo {v} {y}" for x in PRE for y in POST]
@@ -100,7 +120,7 @@ o = p.hook("session-start", "a", source="compact"); check("compaction: still pau
 o = p.hook("session-start", "a", source="resume"); check("resumed: still paused, told", "systemMessage" in o and save("a").startswith("Not saved"), o); check("told once, not at every prompt", "systemMessage" not in p.hook("prompt", "a", prompt="go on with it please"))
 o = p.hook("session-start", "a2", source="clear"); check("/clear: the new session is paused, and told", "systemMessage" in o and save("a2").startswith("Not saved"), o); p.hook("prompt", "a2", prompt="hippo resume"); check("resumed there", save("a2").startswith("saved")); check("the next /clear saves", "systemMessage" not in p.hook("session-start", "a3", source="clear"))
 check("the first one is paused still", save("a").startswith("Not saved")); p.hook("prompt", "a", prompt="more of this one please"); o = p.hook("session-start", "a4", source="fork"); check("a fork of it is paused", "systemMessage" in o, o); check("a new session is not", "systemMessage" not in p.hook("session-start", "c", source="startup") and (p.turn("c", "hello again"), save("c"))[1].startswith("saved"))
-x = p.cli("pause"); check("a shell pauses the project", "paused" in x, x); o = p.turn("b", "what is next then?"); check("a running session is told at its next prompt", "systemMessage" in o[0], o); check("no session saves", all(save(s).startswith("Not saved") for s in "abc")); o = p.hook("prompt", "b", prompt="hippo resume"); check("typed in b, the project is on again", "this project" in o and save("b").startswith("saved"), o); check("but not in a", save("a").startswith("Not saved"))
+x = p.cli("pause"); check("a shell pauses the project", "paused" in x, x); o = p.turn("b", "what is next then?"); check("a running session is told at its next prompt", "systemMessage" in o[0], o); p.turn("c", "and what is next here?"); check("no session saves", all(save(s).startswith("Not saved") for s in "abc")); o = p.hook("prompt", "b", prompt="hippo resume"); check("typed in b, the project is on again", "this project" in o and save("b").startswith("saved"), o); check("but not in a", save("a").startswith("Not saved"))
 o = p.hook("prompt", "c", prompt="now the next thing please"); check("the others hear that it is on", "on again" in o, o); x = p.cli("resume"); check("a shell resumes them all", "on again" in x and save("a").startswith("saved"), x); check("doctor says nothing", "PAUSED" not in p.cli("doctor"))
 os.makedirs(p.u + "/other/.git"); p.cli("pause"); r = subprocess.run([new, "remember", "Trains run hourly"], env=p.env, cwd=p.u + "/other", capture_output=True, text=True).stdout; check("another project saves", "saved" in r, r); r = subprocess.run([new, "import", "--into", "app", p.u + "/n.md"], env=p.env, cwd=p.u + "/other", capture_output=True, text=True); open(p.u + "/n.md", "w").write("- Lamps are violet\n"); r = subprocess.run([new, "import", "--into", "app", p.u + "/n.md"], env=p.env, cwd=p.u + "/other", capture_output=True, text=True); check("nor can it save into the paused one", not holds(p.home, "violet"), r.stdout + r.stderr); p.close()
 p = place("forgets"); p.serve(); p.hook("session-start", source="startup"); p.cli("team", "init"); x = p.cli("remember", "--share", "The lamp is orange"); i = x.split("#")[1].split()[0]; p.cli("pause"); check("forget works", "forgot" in p.call("s1", "forget", id=int(i))); p.cli("list"); p.cli("resume"); p.cli("list"); p.cli("list"); check("and the team's file does not bring it back", "orange" not in p.cli("list"), p.cli("list")); p.close()
