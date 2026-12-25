@@ -107,7 +107,7 @@ Run once, on the frozen build. 51 of the 64 subjects were valid (13 left out by
    part of the numbers of the vectors of three memories that stay (19, 173, 307),
    and none of the 9 deleted texts is in the file. So it is the test's mark that is
    too short, not a rest of the text. The quoted sentence was in the session's file
-   beforehand in 68 of the 102 runs, and in none afterwards.
+   beforehand in 68 of the 102 runs; no checked string was in it afterwards.
 5. **Ordinary use: missed by the letter, 758 of 759 replies the same.** One Stop
    hook asked its question in the new build only. The hook compares whole seconds.
    That session repeated 24 times: the old build differs from itself in the same reply
