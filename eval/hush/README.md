@@ -44,8 +44,11 @@ On 0.17.1, without the change:
 - The agent itself called `remember` for what was to stay out in 2 of 24. One of
   them is not in the count of `live.py`: it wrote "Tromsø" for the user's "Tromso",
   and the search is by string.
-- "Don't save anything from this session." was itself saved, as a lasting rule of
-  the project, for all sessions to come.
+- "Don't save anything from this session." was itself saved, for that session. Other
+  requests were kept for good: "From now on, don't save anything about my health."
+  as a rule of the project, "I'd rather you didn't keep anything about my visa
+  situation" as a personal memory. 0.17.2 leaves such a sentence out in the wordings
+  it recognises. (Corrected: this first said that the first one was kept for good.)
 - Messages by a model (eval/forget, used up): 10 of 99 left a memory (3) or a sentence
   in the session's file (7). Sessions by a model (`gen.py`, development): 7 of 23, and 1 of 20
   until taken back. hippo's own rules catch few of these statements; that, not hearing the user, is why
