@@ -8,13 +8,16 @@ mod correct;
 mod cues;
 mod embed;
 mod engine;
+mod general;
 mod glossary;
 mod goon;
 mod guard;
+mod heard;
 mod hook;
 mod http;
 mod import;
 mod inject;
+mod lang;
 mod links;
 mod many;
 mod mcp;
@@ -800,6 +803,7 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
             let scope = engine.scope(&ns);
             let scope = hook::refs(&scope);
             let query: String = input.prompt.chars().take(hook::QUERY_CHARS).collect();
+            engine.as_english = crate::lang::of(&query).is_some_and(|l| crate::lang::hook(l, 0).is_none());
             let mut worth = false;
             if rerank_ok {
                 for q in std::iter::once(query).chain(hook::clauses(&input.prompt)) {

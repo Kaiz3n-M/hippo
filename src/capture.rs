@@ -258,6 +258,9 @@ const SUBJECT_VERBS: &[&str] =
 pub fn extract(prompt: &str) -> Vec<Fact> {
     // Markup means pasted or generated text, not the user's own words.
     let prose_ok = prompt.len() <= MAX_PROSE && !prompt.contains("</") && !prompt.contains("/>");
+    if let Some(l) = crate::lang::of(prompt) {
+        return if prose_ok { crate::heard::extract(l, &sentences(prompt), MAX_FACTS) } else { Vec::new() };
+    }
     let mut out: Vec<Fact> = Vec::new();
     for s in sentences(prompt) {
         if let Some(f) = fact(&s, prose_ok).filter(|f| !out.contains(f)) {
@@ -293,6 +296,9 @@ fn sentences(prompt: &str) -> Vec<String> {
             match c {
                 '.' | '!' | ';' if ends => out.push(std::mem::take(&mut cur)),
                 '?' if ends => cur.clear(),
+                // Chinese and Japanese put no space after a sentence.
+                '。' | '！' | '；' => out.push(std::mem::take(&mut cur)),
+                '？' => cur.clear(),
                 _ => cur.push(c),
             }
         }

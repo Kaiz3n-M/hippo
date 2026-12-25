@@ -35,6 +35,9 @@ fn stemmer() -> &'static Stemmer {
 
 /// Content words of `text` as (lowercase surface, stem), in order, with repeats.
 pub fn tokens(text: &str) -> Vec<(String, String)> {
+    if let Some(t) = crate::lang::tokens(text) {
+        return t;
+    }
     let stop = stopwords();
     text.split(|c: char| !c.is_alphanumeric())
         .filter(|w| !w.is_empty())

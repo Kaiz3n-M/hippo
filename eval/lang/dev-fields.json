@@ -1,0 +1,4 @@
+{"fields": [
+ {"id": "shop", "about": "a web shop's backend that a small team develops: its services, databases, deployments, conventions, tests, and who is responsible for what"},
+ {"id": "self", "about": "one software developer's own habits and private life: tools and settings they prefer, their family, pets, food, sport, travel, work hours, health"}],
+ "facts": 24, "off": 16, "say": 8, "langs": ["zh", "ja", "ko", "de", "es", "it", "pt", "fr", "ru"]}
