@@ -481,10 +481,18 @@ as CPU mode would. Settings, privacy and cost:
   usually gets nothing. The agent can still call `recall` itself.
 - **"Don't save this" does not always work.** If you tell the agent not to save
   something, hippo may still keep what you said in the same message or
-  session. [`hippo pause`](docs/agents.md#pausing) always does, for what comes
-  after it: type it as a message of its own, and `hippo resume` when you are
-  done. For what you said before it, look with `hippo list` (this project)
-  and `hippo -n global list` (about you), and delete with `hippo forget <id>`.
+  session. To be certain about what comes next, use
+  [`hippo pause`](docs/agents.md#pausing), and `hippo resume` when you are done:
+  - **As a message** of its own, for that session. This works only in agents
+    that run hippo's hooks: Claude Code, Codex, Gemini CLI, Factory, Cline (not
+    on Windows), Cursor and Copilot CLI.
+  - **In a shell**, for the project, whatever the agent. VS Code, Zed and
+    Claude Desktop have no hooks: a message does nothing there, even if the
+    model answers "paused".
+
+  **`hippo doctor` says whether saving is paused.** What you said before stays:
+  look with `hippo list` (this project) and `hippo -n global list` (about you),
+  and delete with `hippo forget <id>`.
 - **Outdated memories are caught only through the code or the version they name.** A memory
   that names a file, script, tool or identifier is marked when that changes
   (100% precision, 78–94% recall on our [staleness benchmark](docs/how-it-works.md#memories-that-name-code)).

@@ -125,7 +125,8 @@ fn typed_in_a_session_it_holds_there_and_is_told() {
     assert!(r[0].contains("paused saving for this session") && r[0].contains("hippo resume"), "{}", r[0]);
     assert!(r[1].starts_with("saved"), "{}", r[1]);
     // A shell does not say whose it is.
-    assert!(p.run(&["remember", "The lamp is green"], "").contains("cannot tell"));
+    let r = p.run(&["remember", "The lamp is green"], "");
+    assert!(r.contains("typed in session a") && r.contains("run `hippo resume` here"), "{r}");
     assert!(p.hook("session-start", "a", json!({"source": "resume"})).contains("systemMessage"));
     assert!(p.run(&["doctor"], "").contains("PAUSED in session a"));
     let l = p.list();
@@ -155,7 +156,7 @@ fn a_shell_pauses_the_project_and_resumes_all_of_it() {
     let p = Place::new("shell");
     p.say("a", "hello there");
     assert!(p.run(&["pause"], "").contains("paused for project \"shop\""));
-    assert!(p.run(&["remember", "The lamp is red"], "").contains("Not saved"));
+    assert!(p.run(&["remember", "The lamp is red"], "").contains("`hippo resume` turns it on again"));
     assert!(p.run(&["-n", "other", "remember", "The lamp is blue"], "").contains("saved"));
     // A running session hears of it at its next prompt, and only once.
     assert!(p.say("a", "We use Redis for the queue.").contains("paused for this project"));
@@ -166,7 +167,8 @@ fn a_shell_pauses_the_project_and_resumes_all_of_it() {
     assert!(p.run(&["resume"], "").contains("One session had it paused"));
     assert!(p.say("a", "go on with it").contains("saving is on again"));
     assert!(p.remember(&[("b", "The lamp is red")])[0].starts_with("saved"));
-    assert!(!p.run(&["doctor"], "").contains("PAUSED"));
+    let d = p.run(&["doctor"], "");
+    assert!(d.contains("saving is on") && !d.contains("PAUSED"), "{d}");
 }
 
 #[test]
@@ -190,6 +192,21 @@ fn each_agent_is_told_in_its_own_way() {
     let v: Value =
         serde_json::from_str(&p.hook_as("cursor", "prompt", "cursor", json!({"prompt": "go on"}))).unwrap();
     assert_eq!(v["continue"], true);
+}
+
+/// Where no hook hears the switch, the model must not say that it worked.
+#[test]
+fn only_agents_whose_hooks_may_not_hear_it_are_told_so() {
+    let p = Place::new("unheard");
+    let told = |name: &str| {
+        let params = json!({"protocolVersion": "2025-06-18", "capabilities": {},
+            "clientInfo": {"name": name, "version": "0"}});
+        let ask = json!({"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": params});
+        let done = json!({"jsonrpc": "2.0", "method": "notifications/initialized"});
+        p.run(&["serve"], &format!("{ask}\n{done}\n")).contains("no message from hippo confirms it")
+    };
+    assert!(told("Visual Studio Code") && told("Zed"));
+    assert!(!told("claude-code") && !told("codex-mcp-client"));
 }
 
 /// What happened meanwhile stays in the agent's transcript. The stop hook

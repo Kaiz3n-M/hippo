@@ -9,7 +9,8 @@ use crate::{guard, inject, playbook, project, secrets};
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::*;
-use rmcp::{ErrorData as McpError, ServerHandler, schemars, tool, tool_handler, tool_router};
+use rmcp::service::RequestContext;
+use rmcp::{ErrorData as McpError, RoleServer, ServerHandler, schemars, tool, tool_handler, tool_router};
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -1307,6 +1308,25 @@ impl Hippo {
 
 #[tool_handler(router = self.tool_router)]
 impl ServerHandler for Hippo {
+    /// An agent without hippo's hooks passes a typed "hippo pause" to its model
+    /// alone, which may say that it is done. Claude Code and Codex, whose hooks
+    /// answer it, are not told: it would be in every session's context.
+    async fn initialize(
+        &self,
+        request: InitializeRequestParams,
+        context: RequestContext<RoleServer>,
+    ) -> Result<InitializeResult, McpError> {
+        context.peer.set_peer_info(request.clone());
+        let mut r = self.negotiate_initialize(&request)?;
+        let name = request.client_info.name.to_ascii_lowercase();
+        if !["claude-code", "codex"].iter().any(|c| name.starts_with(c))
+            && let Some(i) = &mut r.instructions
+        {
+            i.push_str(crate::pause::UNHEARD);
+        }
+        Ok(r)
+    }
+
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
             .with_server_info(Implementation::new("hippo", env!("CARGO_PKG_VERSION")))

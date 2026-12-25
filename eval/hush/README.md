@@ -199,3 +199,14 @@ The agent called it for **22 of 30** (73%, 95% interval 56 to 86); 27 were neede
 
 **Decision: closed.** Neither the field nor the taking back ships. The agent does not say it reliably, and it can already forget
 by number what the hook tells it was saved. What people mean is not guessed at any further; a switch they set in exact words is tried instead.
+
+## A fault in the instrument, found on 2026-12-25
+
+`auto.py`, and `same.py` with it, wrote transcripts with a space after each colon. hippo's quick look at a line takes that for no
+line of Claude Code's, so the parts that read what was said and run (procedures, mistakes put right, "let's carry on") saw an empty
+transcript. **Every "0 of 2,000 replies differ" above was measured without them**, that of 0.17.2 too.
+
+Mended and run again, the released 0.17.1 against the released 0.17.2 (the downloaded binaries): **0 of 2,000 replies differ**. The
+transcripts there hold messages and "Done." only, so once more with `RAN=1`, where the agent also runs commands: a procedure told
+step by step, commands put right, an edit. hippo asks about them at 12 stops, and again **0 of 2,000** differ. What 0.17.2 changed
+did not change what is read from transcripts. The tried field of `p-hush2` was not run again: it does not ship.

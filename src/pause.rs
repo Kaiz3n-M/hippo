@@ -99,6 +99,25 @@ impl Pause {
             when(self.since)
         )
     }
+
+    /// The same in a shell, where a person may read it, or an agent.
+    fn in_shell(&self) -> String {
+        let how = match &self.session {
+            None => "`hippo resume` turns it on again".to_string(),
+            Some(s) => format!(
+                "it was typed in session {}, and a shell cannot tell whether an agent there runs this. Type \"hippo \
+                 resume\" in that session, or run `hippo resume` here to turn saving on in all sessions of this \
+                 project",
+                s.chars().take(8).collect::<String>()
+            ),
+        };
+        format!(
+            "not saved: saving is paused for {} {}; {how}. Then run this again. (If you are an agent: only the \
+             user decides that. Don't resume, and don't keep it elsewhere; tell them.)",
+            if self.session.is_some() { "a session of this project" } else { "this project" },
+            when(self.since)
+        )
+    }
 }
 
 fn when(at: f64) -> String {
@@ -295,8 +314,9 @@ pub fn refuses(
     let Some(first) = maybe(conn, Some(home), names, root)? else {
         return Ok(None);
     };
+    let shell = matches!(who, Whose::Shell(_));
     if first.session.is_none() {
-        return Ok(Some(first.refusal()));
+        return Ok(Some(if shell { first.in_shell() } else { first.refusal() }));
     }
     let now = last::clock() as i64;
     let paused = may_be(all(conn)?, home, names, root, now);
@@ -310,7 +330,7 @@ pub fn refuses(
         Whose::Shell(Some(id)) => match session::name(id) {
             Some(id) if !is_paused(&id) => return Ok(None),
             Some(id) => {
-                return Ok(paused.iter().find(|p| p.session.as_ref() == Some(&id)).map(Pause::refusal));
+                return Ok(paused.iter().find(|p| p.session.as_ref() == Some(&id)).map(Pause::in_shell));
             }
             None => true,
         },
@@ -340,7 +360,9 @@ pub fn refuses(
             !others.is_empty() || session::seen(home, names, root, now - LATELY).len() > paused.len()
         }
     };
-    Ok(Some(if unknown {
+    Ok(Some(if shell {
+        first.in_shell()
+    } else if unknown {
         format!(
             "Not saved: the user paused saving in a session of this project ({}), and hippo cannot tell whether \
              it is this one. Don't keep it elsewhere; if they asked you to save it, tell them: `hippo resume` in \
@@ -462,6 +484,10 @@ pub fn switch(conn: &Connection, names: &[String], c: Command, id: Option<&str>)
 
 /// For the agent, which still has it all in its context.
 pub const AGAIN: &str = "Don't save what was said while it was paused, unless the user asks for that.";
+
+/// For the model of an agent whose hooks may not have heard the switch.
+pub const UNHEARD: &str = " If the user types \"hippo pause\" or \"hippo resume\" and no message from hippo confirms it, \
+     do not say it is done: `hippo pause` in a shell does it, and `hippo doctor` shows whether saving is paused.";
 
 /// It could not be switched: never silently.
 pub fn failed(c: Command, x: &anyhow::Error) -> String {

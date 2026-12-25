@@ -1606,7 +1606,11 @@ async fn run() -> Result<()> {
             if let Some(n) = project::news(engine.conn(), &project)? {
                 println!("--  {n} (see hippo project)");
             }
-            for p in pause::status(engine.conn(), &names)? {
+            let held = pause::status(engine.conn(), &names)?;
+            if held.is_empty() {
+                println!("{}saving is on (`hippo pause` turns it off)", mark(true));
+            }
+            for p in held {
                 println!("!!  {p}");
             }
             let outdated = stale::scan(engine.conn(), &scope, engine.code.as_ref())?;

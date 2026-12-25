@@ -422,7 +422,13 @@ These sets are small and synthetic; on real prompts expect lower recall.
 
 `hippo pause` turns saving off, and `hippo resume` turns it on again. hippo
 does not guess here: the message must be exactly that, and nothing else.
-Capitals and punctuation at the end don't matter. When it worked, hippo says so.
+Capitals and punctuation at the end don't matter.
+
+A typed message reaches hippo only through its hooks: in Claude Code, Codex,
+Gemini CLI, Factory, Cline (not on Windows), Cursor and Copilot CLI, once
+`hippo setup` installed them. Anywhere else run it in a shell. A model may
+answer "paused" to a message that hippo never got, so to be sure run **`hippo
+doctor`**: it says whether saving is paused, and where.
 
 | where | `hippo pause` | `hippo resume` |
 |---|---|---|
@@ -446,15 +452,16 @@ and by `remember`. Some cases:
 - **Two sessions:** a pause typed in one leaves the other alone. Where hippo
   cannot tell which one calls `remember` (Claude Code says so, others may
   not), it refuses and says why, up to 12 hours after the paused session was
-  last used. `hippo resume` in a shell ends that. The same goes for `hippo
-  remember` in a shell.
+  last used. The same goes for your own `hippo remember` in a terminal, which
+  hippo cannot tell from an agent's. `hippo resume` in a shell ends that, for
+  all sessions of the project.
 - **Cursor** shows the confirmation in place of an answer. **Copilot CLI** shows
   nothing when you type it; `hippo doctor` does.
 - **Without hooks** (VS Code, Zed, Claude Desktop) a typed message does not
-  reach hippo. Use the shell. Claude Desktop runs in no project: there it is
+  reach hippo, and the model may still answer that it did it. Use the shell. Claude Desktop runs in no project: there it is
   `hippo -n default pause`.
-- **An older hippo**, such as a server started before an update, knows no
-  pause. It cannot add memories to a paused *project*, but it still saves
+- **An older hippo that is still running**, such as a server started before an
+  update, knows no pause, and `hippo doctor` does not see it. It cannot add memories to a paused *project*, but it still saves
   facts about you, notes what sounded like teaching in its session file, and
   ignores a pause typed in a session. Restart your agents after an update.
 - **The agent** still has the conversation in front of it. After `hippo resume`

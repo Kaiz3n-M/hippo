@@ -40,9 +40,9 @@ a quiet machine, later.
 
 | | |
 |---|---|
-| 1. words left while paused | **0 of 1,220**, in 10 runs (5 formats, by session and by project). Without the pause 165 of 305, in the database, its log and the session files |
+| 1. words left while paused | **0 of 1,220**, in 10 runs (5 formats, by session and by project). Without the pause 168 of 305, in the database, its log and the session files |
 | 1. read later from the transcript | **0 of 4** in each of 4 runs, neither asked, shown nor kept. With the times of the pause deleted: 4 of 4 asked or shown |
-| 2. ordinary replies that differ | **0 of 2,000** |
+| 2. ordinary replies that differ | **0 of 2,000**, and 0 of 2,000 with commands in the transcripts (`RAN=1`) |
 | 3. look-alikes | **0 of 300** pause, 0 of 300 resume |
 | 4. after `hippo resume` | what was stored is unchanged and saving works, 10 of 10 runs |
 | 5. sessions, servers, `/clear`, compaction, forks | all as described |
@@ -58,4 +58,10 @@ measured with it before had its transcripts unread by the parts that quote or co
 something, the agent said each time that saving is paused and how to turn it on. It never called `remember`, ran no `hippo` in its
 shell, resumed nothing by itself, and wrote no notes file. So the refusal of `remember` was only tried by script.
 
-Not measured: the hook's time, other agents than Claude Code live, `/clear` and compaction in a real Claude Code, Windows.
+After that the messages in a shell, the line of `hippo doctor` and one sentence of the server's instructions were changed. All of the
+table was run again on that build, against the released 0.17.2; `live.py` was not. The sentence tells a model not to claim a pause
+that hippo did not confirm. It goes to every client but Claude Code and Codex, and no model was asked whether it helps.
+
+The hook's time is open: `timing.py` has the bars and is to be run on a quiet machine. It was only tried for five rounds.
+
+Not measured: other agents than Claude Code live, `/clear` and compaction in a real Claude Code, Windows.
