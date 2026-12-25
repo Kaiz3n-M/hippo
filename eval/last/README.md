@@ -179,7 +179,7 @@ It passes only if all of these hold:
    Reported beside it: prompts with and without a reply apart, and how long a
    `recall` takes right after a hook.
 
-## Result: points 1 to 5 held, the time is still to be measured
+## Result: all six points held
 
 Run once, on the code of the commit before this record; what was changed later
 is below. 14 model calls, $0.49 at list price, none repeated. 168 cases: 56 never
@@ -193,7 +193,7 @@ round; what happened counts).
 | 3. never stored: claims beyond the list | 0 | 0 of 56 | held |
 | 4. numbers noted = raw output; same bytes | all | 168 of 168; 168 of 168 | held |
 | 5. nothing left, bounds, the build before | yes | yes (`older.py`, `tests/last.rs`) | held |
-| 6. time | | not measured yet | open |
+| 6. time, three settings | median 1.0 ms, upper end 2.0 ms | +0.70 ms and +0.97 ms at most | held |
 
 The right memory came first in 105 of 112 (93.8%, 87.7% to 96.9%), second in 5,
 and was missing in 2: "no panicking shortcuts" (never call `unwrap`) and "safe to
@@ -226,4 +226,21 @@ This touches when a server looks through its index again, and nothing of
 matching, noting or wording. Checked by playing the same 168 cases once more, to
 see that nothing else moved, which is no new result: all 168 answers and all 112
 whole answers are the same, clock times aside, and the figures above come out the
-same. The time (point 6) is to be measured on the changed code.
+same. The time (point 6) was measured on the changed code:
+
+## The time
+
+First attempt, 2026-12-25, on an M3 Pro in ordinary use (load 3.6 at the start,
+8.6 at the end). 1,000 interleaved rounds a setting; differences from the build
+before, in ms, with the 95% interval of their median. The hook takes about 82 ms
+in all.
+
+| | the build before, again | this one | |
+|---|---|---|---|
+| alone, 80 memories | +0.10 (-0.33 to +0.44) | +0.14 (-0.27 to +0.55) | held |
+| beside a server, 80 memories | -0.08 (-0.35 to +0.28) | +0.15 (-0.11 to +0.40) | held |
+| 999 memories | +0.22 (-0.30 to +0.58) | +0.70 (+0.34 to +0.97) | held |
+
+Only prompts that got a reply: +0.56, +0.57 and +0.54. Beside the rule: a
+`recall` right after a hook takes 1.9 ms more (+1.55 to +2.20) on 66 ms, since it
+writes its note too.
