@@ -108,3 +108,73 @@ All 19 misses are in finding which memory the user means; none is in the record.
 
 On the last 44 development cases, which the cut-off was fitted to, it was 27 of
 the thirty and 39 of 44: already under the bar.
+
+
+# Second version: the user picks
+
+The first version decided from the user's words which memory they meant, and was
+wrong too often. This one never does. `hippo last` lists what the session got,
+`hippo last "#12"` says of one memory whether it was shown, or why not, and
+`hippo last "use pnpm"` lists the five closest memories, likeliest first, each
+with that same answer. It says that hippo can't tell which one is meant, and
+that the rule is probably not stored if none is.
+
+Changed for time: a prompt for which nothing matched writes nothing to the
+database (a line in the session's state, which the hook writes anyway); a note
+is one transaction, and moves the write-ahead log into the database once that
+has 100 pages, where the first version let it grow to 1,000, which every next
+hook read through first; and a running server no longer looks through its index
+again because of a note (a unit test holds it to that).
+
+## Rule, written before the new cases
+
+All cases so far, the 66 of the first test included, are development only here.
+
+**Cases.** 168 from Sonnet 5.6 (`write.py --even`), 14 calls: 7 new projects,
+8 cases each of never stored, not shown and shown. "Not shown" are, per project,
+two each of another project's, replaced and not matched, one each of expired and
+saved later. The writer knows nothing of how hippo works. The projects: "a
+browser extension that saves recipes (TypeScript, Vite, WebExtensions)", "a Rust
+service that routes parcels for a courier cooperative (Axum, Postgres, Kafka)",
+"a Django site for a community theatre's tickets and volunteers", "an iOS app
+for tracking houseplants (Swift, SwiftUI, CloudKit)", "the infrastructure of a
+small hosting company (Terraform, Helm, Argo CD)", "a Unity puzzle game for
+mobile (C#, Addressables)", "a payroll system for a chain of bakeries (Java,
+Spring Boot, Oracle, Maven)". If a reply is not JSON, that call is made once
+more. Played once, by `pick.py`.
+
+**Truth** does not come from hippo's record: shown is what the raw output
+holds; the rest is worked out from the store, and from the scores that `recall
+--explain` of the build before gives right after each prompt.
+
+It passes only if all of these hold:
+
+1. Of the stored rules the right memory (for a replaced one: the old one) is
+   among the candidates in at least 90%: 101 of 112. With that many the 95%
+   interval of a bare pass is 83% to 94%; were the true share 80%, 101 or more
+   would come out less than once in 100 times. It is also reported how often it
+   is first. By the way: how often `hippo recall "<rule>"` lists it.
+2. Every status and every reason printed for any candidate is true, and so is
+   the whole answer for the right memory by its number: 0 wrong. A line that
+   `pick.py` does not know counts as wrong.
+3. For rules never stored, nothing is printed but the fixed sentences, the
+   candidates and what is said of each: no claim that the rule was stored or
+   shown.
+4. The numbers noted as shown are exactly those in the raw output, for every
+   event played, and the output of hooks and server is the same, byte for byte,
+   as with the build before.
+5. After `hippo forget`, by this build and by the one before, no row and no
+   session file names the memory in a note, and no note holds a word of a memory
+   or a prompt. (Each event keeps the highest number given out by then, a counter
+   that SQLite keeps anyway.) At most 2,000 events in the database and 100 silent prompts a
+   session. The build before opens the store, recalls, saves and forgets
+   (`older.py`, `tests/last.rs`).
+6. The prompt hook takes at most 1.0 ms more at the median of the paired
+   differences, with the upper end of its 95% interval at most 2.0 ms, in each of
+   three settings: alone, with a server that has the database open, with 1,000
+   memories; 1,000 interleaved rounds each (`speed2.py`). The build before is
+   measured against itself in the same rounds: where that interval is not within
+   1.0 ms of zero the result is "can't tell", which is not a pass. At most three
+   attempts, all reported. Measured on a quiet machine, later than the rest.
+   Reported beside it: prompts with and without a reply apart, and how long a
+   `recall` takes right after a hook.

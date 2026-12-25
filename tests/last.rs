@@ -1,6 +1,7 @@
-//! `hippo last` says of a rule whether it was stored, and shown, from what
-//! hooks and server wrote down; and what they wrote down holds no text and
-//! nothing of a memory that was forgotten. Keyword-only and offline.
+//! `hippo last` says of a memory whether it was shown, or why not, from what
+//! hooks and server wrote down, and for a rule names the closest memories
+//! without a verdict; and what they wrote down holds no text and nothing of a
+//! memory that was forgotten. Keyword-only and offline.
 
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Write};
@@ -72,6 +73,16 @@ impl Place {
         rusqlite::Connection::open(self.0.join("home/memory.db")).unwrap()
     }
 
+    /// The answer for the memory that comes first for `rule`, whose text has `part`.
+    fn first(&self, rule: &str, part: &str) -> String {
+        let s = self.last(rule);
+        assert!(s.contains("if none is it, the rule is probably not stored"), "{s}");
+        assert!(!s.contains("Not stored") && !s.contains("the agent had it"), "{s}");
+        let line = s.lines().find(|l| l.starts_with('#')).unwrap_or_default();
+        assert!(line.contains(part), "{s}");
+        self.last(line.split_whitespace().next().unwrap())
+    }
+
     /// Every value in the tables of the notes.
     fn noted(&self) -> Vec<String> {
         let db = self.db();
@@ -129,14 +140,14 @@ impl Server {
 }
 
 #[test]
-fn a_rule_is_not_stored_or_not_shown_or_shown() {
+fn a_memory_was_shown_or_not_and_a_rule_gets_no_verdict() {
     let p = Place::new("three");
     assert!(p.last("").contains("No session of \"shop\" is on record"));
     let shown = p.remember("Install packages with pnpm, never npm");
     p.cli("blog", &["remember", "Posts are written in British spelling"]);
     let old = p.remember("Deploys go out on Fridays from the main branch");
     p.cli("shop", &["remember", "--replaces", &old.to_string(), "Releases leave every Monday morning"]);
-    assert!(p.last("pnpm packages").contains("Whether it was shown is not known"));
+    assert!(p.last("pnpm packages").contains("Whether they were shown is not known"));
     assert!(p.start("s1").contains("pnpm"));
     p.prompt("s1", "ok");
     p.prompt("s1", "/compact");
@@ -144,19 +155,24 @@ fn a_rule_is_not_stored_or_not_shown_or_shown() {
     p.remember("Name migrations after the ticket number");
 
     let s = p.last("install packages with pnpm");
+    let first = s.lines().skip_while(|l| !l.starts_with('#')).take(2).collect::<Vec<_>>().join("|");
+    assert!(first.starts_with(&format!("#{shown} ")) && first.contains("    shown: "), "{s}");
+    assert!(s.contains("    not shown: it is stored for project \"blog\""), "{s}");
+    let s = p.last(&format!("#{shown}"));
     assert!(s.starts_with(&format!("#{shown} ")) && s.contains("\nShown in the latest session"), "{s}");
     assert!(s.contains("session start") && !s.contains("prompt hook"), "{s}");
-    let s = p.last("British spelling posts");
+    let s = p.first("British spelling posts", "British");
     assert!(s.contains("Stored, but not shown") && s.contains("stored for project \"blog\""), "{s}");
     assert!(s.contains("only a word or two") && s.contains("was a command"), "{s}");
-    let s = p.last("deploys on Fridays");
+    let s = p.first("deploys on Fridays", "Fridays");
     assert!(s.contains("Stored, but not shown") && s.contains("it had been replaced by #"), "{s}");
     assert!(s.contains("Since replaced") && s.contains("Monday"), "{s}");
-    let s = p.last("migrations ticket number");
+    let s = p.first("migrations ticket number", "ticket");
     assert!(s.contains("it was not stored yet") && !s.contains("did not match"), "{s}");
     let s = p.last("no emojis anywhere");
-    assert!(s.starts_with("Not stored"), "{s}");
-    assert!(p.last("#999").starts_with("Not stored"));
+    assert!(s.contains("if none is it, the rule is probably not stored") && !s.contains("Not stored"), "{s}");
+    assert_eq!(s.lines().filter(|l| l.starts_with('#')).count(), 5, "{s}");
+    assert!(p.last("#999").starts_with("There is no memory #999"));
     let s = p.last("");
     assert!(s.contains("session s1") && s.contains("3 prompts") && s.contains("Install packages"), "{s}");
 }
@@ -186,7 +202,9 @@ fn a_forgotten_memory_leaves_nothing_and_no_text_is_noted() {
     assert_eq!(left(id), 0);
     let s = p.last("");
     assert!(!s.contains(&format!("#{id} ")) && s.contains("nothing that is still stored"), "{s}");
-    assert!(p.last("quoll service port").starts_with("Not stored"));
+    let s = p.last("quoll service port");
+    assert!(!s.contains("9417") && !s.contains(&format!("#{id} ")), "{s}");
+    assert!(p.last(&format!("#{id}")).starts_with("There is no memory"));
     // An older hippo, which knows nothing of the notes, deletes the row alone.
     p.db().execute("DELETE FROM memories WHERE id = ?1", [other]).unwrap();
     assert_eq!(left(other), 0);
@@ -227,12 +245,12 @@ fn an_agent_without_hooks_or_deaf_at_prompts() {
     p.remember("Invoices are archived in the basement folder");
     let mut server = p.serve();
     server.call("recall", json!({"query": "where are invoices archived"}));
-    let s = p.last("invoices archived basement");
+    let s = p.first("invoices archived basement", "Invoices");
     assert!(s.contains("\nShown") && s.contains("no hippo hooks"), "{s}");
     drop(server);
     let ask = json!({"conversation_id": "c", "session_id": "c1", "prompt": "I prefer tabs over spaces in Go files."});
     p.hook(&["prompt", "--format", "cursor"], ask);
-    let s = p.last("tabs over spaces in Go");
+    let s = p.first("tabs over spaces in Go", "tabs");
     assert!(s.contains("Stored, but not shown") && s.contains("takes nothing from hippo at prompts"), "{s}");
 }
 
@@ -258,7 +276,7 @@ fn a_stop_before_a_tool_and_a_compaction_are_told() {
     let args = json!({"text": "Migrations need DB_ROLE=migrator, or they fail", "avoid": "alembic upgrade unless DB_ROLE=migrator"});
     let saved = server.call("remember", args);
     assert!(saved.starts_with("saved #"), "{saved}");
-    let s = p.last("migrations DB_ROLE migrator");
+    let s = p.first("migrations DB_ROLE migrator", "DB_ROLE");
     assert!(s.contains("\nShown") && s.contains("saved by the agent itself"), "{s}");
     let call = |session: &str, agent: Option<&str>| {
         let mut v = json!({"session_id": session, "tool_name": "Bash",
@@ -270,11 +288,11 @@ fn a_stop_before_a_tool_and_a_compaction_are_told() {
     };
     p.prompt("s2", "tidy the readme wording please");
     assert!(call("s2", Some("helper")).contains("deny"));
-    let s = p.last("migrations DB_ROLE migrator");
+    let s = p.first("migrations DB_ROLE migrator", "DB_ROLE");
     assert!(s.contains("shown to a subagent only") && s.contains("no record of this session before"), "{s}");
     assert!(call("s2", None).contains("deny"));
     p.hook(&["session-start"], json!({"session_id": "s2", "source": "compact"}));
-    let s = p.last("migrations DB_ROLE migrator");
+    let s = p.first("migrations DB_ROLE migrator", "DB_ROLE");
     assert!(s.contains("\nShown") && s.contains("before a tool"), "{s}");
 }
 
@@ -293,11 +311,39 @@ fn notes_are_bounded() {
     let count = |t: &str| -> i64 {
         p.db().query_row(&format!("SELECT count(*) FROM {t}"), [], |r| r.get(0)).unwrap()
     };
-    p.prompt("s1", "tidy the readme wording please");
+    p.prompt("s1", "install the packages with pnpm for this");
     assert_eq!(count("receipts"), 2000);
     assert!(count("receipt_items") <= 2000);
     // Older than a week: gone when the next session starts.
     p.db().execute_batch("UPDATE receipts SET at = at - 8 * 86400").unwrap();
     p.start("s2");
     assert_eq!((count("receipts"), count("receipt_items")), (1, 1));
+}
+
+/// A prompt for which nothing matched writes nothing to the database, and is
+/// told all the same; at most 100 of them.
+#[test]
+fn a_prompt_that_matches_nothing_is_noted_in_the_session_alone() {
+    let p = Place::new("quiet");
+    let id = p.remember("Install packages with pnpm, never npm");
+    p.start("s1");
+    let count = || -> i64 { p.db().query_row("SELECT count(*) FROM receipts", [], |r| r.get(0)).unwrap() };
+    let before = count();
+    assert_eq!(p.prompt("s1", "tidy the readme wording please"), "");
+    assert_eq!(count(), before);
+    let state = std::fs::read_to_string(p.0.join("home/sessions/s1.json")).unwrap();
+    assert!(!state.contains("readme") && !state.contains("pnpm"), "{state}");
+    assert!(p.last("").contains("1 prompt\n"), "{}", p.last(""));
+    // The session that spoke last, though it wrote nothing there.
+    p.start("s2");
+    p.prompt("s1", "tidy the readme wording please");
+    let s = p.last(&format!("#{id}"));
+    assert!(s.contains("(session s1)") && s.contains("\nShown"), "{s}");
+    let mut st: Value = serde_json::from_str(&state).unwrap();
+    let one = st["quiet"][0].clone();
+    st["quiet"] = json!(vec![one; 100]);
+    std::fs::write(p.0.join("home/sessions/s1.json"), st.to_string()).unwrap();
+    p.prompt("s1", "tidy the readme wording please");
+    let s = p.last("");
+    assert!(s.contains("100 prompts") && s.contains("only the last 100 are on record"), "{s}");
 }

@@ -40,6 +40,13 @@ Write invented cases. In each, "asked" is how the user names the rule to the com
 3. "shown": 7 cases where a note says it, and the assistant had it and went against it. "note" is a new note, like none above; one or two of the messages are requests to which the note plainly applies and which name its subject. Fields: "note", "asked", "messages".
 Vary the subjects over all 22 cases. Reply: {{"never": [...], "unshown": [...], "shown": [...]}}"""
 
+# For the second rule: eight of each kind.
+EVEN = (CASES.replace('"never": 5 cases', '"never": 8 cases').replace("In 3 of the 5 a note", "In 5 of the 8 a note")
+        .replace('"unshown": 10 cases', '"unshown": 8 cases')
+        .replace('Two for each "how":', 'Two each for the hows "other", "replaced" and "unrelated", one each for "expired" and "later":')
+        .replace('"shown": 7 cases', '"shown": 8 cases').replace("over all 22 cases", "over all 24 cases"))
+assert EVEN.count("8 cases") == 3 and "Two each" in EVEN and "all 24" in EVEN and "of the 8" in EVEN
+
 
 def parse(t):
     return json.loads(re.sub(r"^```\w*\n|\n```$", "", t.strip()))
@@ -50,6 +57,7 @@ def main():
     ap.add_argument("out")
     ap.add_argument("--work", required=True)
     ap.add_argument("--projects", required=True, help="descriptions, separated by ;")
+    ap.add_argument("--even", action="store_true", help="eight cases of each kind (pick.py)")
     ap.add_argument("--max-usd", type=float, default=2.5)
     a = ap.parse_args()
     os.makedirs(a.work, exist_ok=True)
@@ -60,7 +68,7 @@ def main():
     jobs = []
     for i, p in enumerate(projects):
         listed = "\n".join(f"- {n}" for n in notes[i]["project"] + notes[i]["user"])
-        jobs.append((SONNET, SYS, CASES.format(project=p, notes=listed, other=projects[(i + 1) % len(projects)])))
+        jobs.append((SONNET, SYS, (EVEN if a.even else CASES).format(project=p, notes=listed, other=projects[(i + 1) % len(projects)])))
     out = []
     for i, r in enumerate(c.many(jobs)):
         out.append({"project": projects[i], "notes": notes[i], "cases": parse(r)})

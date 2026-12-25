@@ -113,6 +113,41 @@ pub struct State {
     /// When a note for `hippo last` could not be written, the latest times.
     #[serde(default)]
     pub lost: Vec<i64>,
+    /// The latest prompts for which no memory matched, for `hippo last`.
+    #[serde(default)]
+    pub quiet: Vec<Quiet>,
+}
+
+/// A prompt for which no memory matched: when, the highest memory number
+/// then, the project, and `last::flag`s.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct Quiet {
+    pub at: f64,
+    pub top: i64,
+    pub ns: String,
+    pub flags: String,
+}
+
+pub const MAX_QUIET: usize = 100;
+
+impl State {
+    pub fn add_quiet(&mut self, q: Quiet) {
+        self.quiet.push(q);
+        let over = self.quiet.len().saturating_sub(MAX_QUIET);
+        self.quiet.drain(..over);
+    }
+}
+
+/// `State::quiet` of every session, with its file's name.
+pub fn quiet(home: &Path) -> Vec<(String, Vec<Quiet>)> {
+    let files = std::fs::read_dir(dir(home)).into_iter().flatten().flatten().map(|e| e.path());
+    files
+        .filter(|p| p.extension() == Some("json".as_ref()))
+        .filter_map(|p| {
+            let st: State = serde_json::from_str(&std::fs::read_to_string(&p).ok()?).ok()?;
+            Some((p.file_stem()?.to_str()?.to_string(), st.quiet))
+        })
+        .collect()
 }
 
 /// Times a session is asked about slips.
@@ -233,9 +268,14 @@ fn dir(home: &Path) -> PathBuf {
 }
 
 fn path(home: &Path, session: &str) -> Option<PathBuf> {
+    name(session).map(|id| dir(home).join(format!("{id}.json")))
+}
+
+/// The name of a session's file.
+pub fn name(session: &str) -> Option<String> {
     let id: String =
         session.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').collect();
-    (!id.is_empty() && id.len() <= 128).then(|| dir(home).join(format!("{id}.json")))
+    (!id.is_empty() && id.len() <= 128).then_some(id)
 }
 
 pub fn load(home: &Path, session: &str, now: i64) -> State {

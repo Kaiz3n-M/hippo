@@ -1215,6 +1215,10 @@ pub struct Engine {
     /// SQLite's data_version when the indexes were last valid: it changes when
     /// another process (a hook, the CLI) writes to the same database.
     data_version: i64,
+    /// `last::mark` then.
+    mark: Option<i64>,
+    /// Times an index was looked through again.
+    synced: usize,
     /// The database's epoch (see `REV_SCHEMA`) the indexes were built against.
     epoch: i64,
     /// Where new memories come from (see `source`), stored with each one.
@@ -1539,6 +1543,8 @@ impl Engine {
             snapshot_min: snapshot_min(),
             near_min: NEAR_BATCH_MIN,
             data_version: 0,
+            mark: None,
+            synced: 0,
             epoch,
             source: source::CLI,
             session: None,
@@ -1675,8 +1681,13 @@ impl Engine {
         let version: i64 = self.conn.query_row("PRAGMA data_version", [], |r| r.get(0))?;
         if version != self.data_version {
             self.data_version = version;
-            for idx in self.indexes.values_mut() {
-                idx.stale = true;
+            // Only notes for `hippo last` were written: the memories are as they were.
+            let mark = crate::last::mark(&self.conn);
+            if mark.is_none() || mark != self.mark {
+                self.mark = mark;
+                for idx in self.indexes.values_mut() {
+                    idx.stale = true;
+                }
             }
             // Another database under the same path (restored with SQLite's
             // backup API from a copy older than the change tracking): revs
@@ -1690,6 +1701,7 @@ impl Engine {
         match self.indexes.remove(ns) {
             Some(mut idx) => {
                 if idx.stale {
+                    self.synced += 1;
                     self.sync(ns, &mut idx)?;
                 }
                 self.indexes.insert(ns.to_string(), idx);
@@ -1700,6 +1712,13 @@ impl Engine {
             }
         }
         Ok(self.indexes.get_mut(ns).expect("just inserted"))
+    }
+
+    #[cfg(test)]
+    pub fn looks_again(&mut self, ns: &str) -> Result<bool> {
+        let before = self.synced;
+        self.index(ns)?;
+        Ok(self.synced != before)
     }
 
     fn open_index(&mut self, ns: &str) -> Result<NsIndex> {

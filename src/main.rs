@@ -174,11 +174,11 @@ enum Cmd {
         cues: Vec<String>,
     },
     /// What the latest session in this project got from hippo, when and how;
-    /// with a rule, whether it was not stored, stored but not shown (and
-    /// why), or shown.
+    /// with a rule or a memory's number, whether it was shown, or why not.
     Last {
-        /// The rule the agent went against, in your words, or a memory's
-        /// number: "use pnpm", "#12".
+        /// A memory's number ("#12"), or the rule the agent went against in
+        /// your words ("use pnpm"): the five closest memories, of which you
+        /// pick the one you mean.
         rule: Option<String>,
         #[arg(long, hide = true)]
         scores: bool,
@@ -902,6 +902,14 @@ fn run_hook(
                 st.transcript.clone_from(&input.transcript_path);
                 (st.ns, st.seen, st.root) = (ns.clone(), now, in_tree.to_string());
                 st.branch = goon::branch(&st.root);
+                // Nothing matched: no write of its own for `hippo last`.
+                if let Some(q) = note.as_mut().filter(|_| engine.trace.nothing() || !recall).and_then(|n| {
+                    close_prompt(n, &engine, &input, recall);
+                    n.quiet()
+                }) {
+                    st.add_quiet(q);
+                    note = None;
+                }
                 session::save(&home(), id, &st);
             }
             out
@@ -909,21 +917,28 @@ fn run_hook(
     };
     engine.leak_indexes();
     if let Some(n) = &mut note {
-        let source = input.source.as_deref().unwrap_or("");
-        n.took(engine.trace.take());
-        n.flag(last::flag::RESUMED, source == "resume");
-        n.flag(last::flag::COMPACTED, source == "compact");
         if matches!(event, HookEvent::Prompt) {
-            n.flag(last::flag::WORDS, engine.scorer() == engine::Scorer::Lexical);
-            let p = input.prompt.trim();
-            n.flag(last::flag::COMMAND, p.is_empty() || p.starts_with(['/', '!']));
-            n.flag(last::flag::SHORT, p.split_whitespace().count() < 3);
-            if !recall {
-                n.unheard();
-            }
+            close_prompt(n, &engine, &input, recall);
+        } else {
+            let source = input.source.as_deref().unwrap_or("");
+            n.took(engine.trace.take());
+            n.flag(last::flag::RESUMED, source == "resume");
+            n.flag(last::flag::COMPACTED, source == "compact");
         }
     }
     Ok((out, note.map(|note| Noted { note, conn: NotedIn::Engine(Box::new(engine)) })))
+}
+
+/// What the search for a prompt left behind goes into its note.
+fn close_prompt(n: &mut last::Note, engine: &Engine, input: &hook::Input, recall: bool) {
+    n.took(engine.trace.take());
+    n.flag(last::flag::WORDS, engine.scorer() == engine::Scorer::Lexical);
+    let p = input.prompt.trim();
+    n.flag(last::flag::COMMAND, p.is_empty() || p.starts_with(['/', '!']));
+    n.flag(last::flag::SHORT, p.split_whitespace().count() < 3);
+    if !recall {
+        n.unheard();
+    }
 }
 
 /// `hippo list | head` should stop quietly, as Unix tools do, instead of

@@ -42,6 +42,7 @@ ids = [save(new, t) for t in ("The quoll service listens on port 9417", "The wom
 hook(new, "session-start", source="startup")
 hook(new, "prompt", prompt="which port does the quoll service use?")
 run(new, "recall", "when is the wombat queue drained")
+hook(new, "prompt", prompt="tidy the readme wording please")
 print("noted before", [rows(i) for i in ids])
 print("forgotten by this build", run(new, "forget", str(ids[0])).strip(), rows(ids[0]))
 print("forgotten by the build before", run(old, "forget", str(ids[1])).strip(), rows(ids[1]))
@@ -59,6 +60,10 @@ for t in ("receipts", "receipt_items", "receipt_changes"):
         text |= {x for x in r if isinstance(x, str)}
 print("every text in the tables:", sorted(text))
 c.close()
+quiet = json.load(open(d + "/hh/sessions/s1.json")).get("quiet")
+print("silent prompts in the session's state:", quiet)
 blob = b"".join(open(f"{d}/hh/{f}", "rb").read() for f in os.listdir(d + "/hh") if f.startswith("memory.db"))
 print("forgotten words in the files:", [w for w in ("quoll", "9417", "wombat") if w.encode() in blob])
 print(run(new, "last", "release notes on Thursdays"))
+hook(new, "prompt", prompt="tidy the readme wording please")
+print("silent prompts after one more by this build:", json.load(open(d + "/hh/sessions/s1.json"))["quiet"])

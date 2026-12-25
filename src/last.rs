@@ -1,13 +1,17 @@
 //! `hippo last`: what the latest session in a project got from hippo, when
-//! and by which path; and for one rule, whether it was never stored, stored
-//! but not shown, and why, or shown.
+//! and by which path; for one memory (`#12`), whether it was shown, or why
+//! not; and for a rule in the user's words, the same of the memories closest
+//! to it. Which of them is the rule, or whether any is, the user says:
+//! hippo does not decide that.
 //!
 //! Hooks and the MCP server note, once their output is made, which memories
 //! it holds and which matched and were left out, each with the reason. A note
 //! has ids, times and reasons: no text of a memory, a prompt or a question.
 //! It lives in the database, so that forgetting a memory takes its number out
 //! of every note in the same transaction (a trigger, which an older hippo
-//! fires too). At most `KEEP` notes, none older than `KEEP_SECS`.
+//! fires too). At most `KEEP` notes, none older than `KEEP_SECS`. A prompt
+//! for which nothing matched names no memory: it is a line in the session's
+//! state, which the prompt hook writes anyway (`session::Quiet`).
 //!
 //! What is not in a note follows from what is: a prompt's note lists every
 //! memory that matched, so one that is not there did not match, unless it was
@@ -36,6 +40,11 @@ const MOST_SHOWN: usize = 100;
 const MOST_LEFT: usize = 30;
 /// A hook gives up its note when the database stays locked this long.
 const WAIT: Duration = Duration::from_millis(50);
+/// Pages of the write-ahead log after which a hook's note moves it into the
+/// database: the next hook reads the log through before anything else.
+const LOG_PAGES: i64 = 100;
+/// Memories listed for a rule.
+const CLOSEST: usize = 5;
 
 /// How a note says what became of a memory.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
@@ -47,7 +56,7 @@ pub enum Why {
     Already,
     /// A playbook too long to show, or not surely the one meant.
     Named,
-    /// It matched, but others matched better.
+    /// It matched, or came close behind what did, but others matched better.
     Outranked,
     /// It matched, and there was no room left.
     Room,
@@ -128,6 +137,11 @@ impl Tracer {
         if let Some(t) = self.0.borrow_mut().as_mut() {
             t.put(id, why);
         }
+    }
+
+    /// Nothing matched, and nothing was shown.
+    pub fn nothing(&self) -> bool {
+        self.0.borrow().as_ref().is_none_or(|t| t.items.is_empty())
     }
 
     /// It came along with a match that was taken out again.
@@ -284,6 +298,17 @@ impl Note {
         self.flag(flag::DEAF, true);
     }
 
+    /// As the line of a prompt for which nothing matched; None when
+    /// something did.
+    pub fn quiet(&self) -> Option<session::Quiet> {
+        self.items.is_empty().then(|| session::Quiet {
+            at: self.at,
+            top: self.top,
+            ns: self.ns.clone(),
+            flags: self.flags.clone(),
+        })
+    }
+
     pub fn reply(&mut self, out: &str) {
         self.items = in_reply(out);
     }
@@ -356,6 +381,7 @@ impl Note {
         // hook saved a memory, which belongs in the main file.
         if conn.total_changes() == 0 {
             let _ = conn.set_db_config(rusqlite::config::DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, true);
+            let _ = conn.pragma_update(None, "wal_autocheckpoint", LOG_PAGES);
         }
         let (id, at) = (self.session.clone(), self.at);
         if let Err(x) = self.write(conn, Some(WAIT)) {
@@ -371,7 +397,6 @@ CREATE TABLE IF NOT EXISTS receipts (
     session TEXT NOT NULL, ns TEXT NOT NULL, via TEXT NOT NULL, flags TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS receipt_items (
     seq INTEGER NOT NULL, id INTEGER NOT NULL, why TEXT NOT NULL, PRIMARY KEY (seq, id)) WITHOUT ROWID;
-CREATE INDEX IF NOT EXISTS receipt_items_id ON receipt_items(id);
 CREATE TABLE IF NOT EXISTS receipt_changes (
     id INTEGER NOT NULL, what TEXT NOT NULL, at REAL NOT NULL, PRIMARY KEY (id, what)) WITHOUT ROWID;
 CREATE TRIGGER IF NOT EXISTS receipts_forget AFTER DELETE ON memories BEGIN
@@ -393,10 +418,29 @@ WHEN NEW.expires_at IS NOT OLD.expires_at OR NEW.session IS NOT OLD.session BEGI
     DELETE FROM receipt_changes WHERE id = NEW.id AND what = 'expiry';
     INSERT INTO receipt_changes VALUES (NEW.id, 'expiry', (julianday('now') - 2440587.5) * 86400.0);
 END;
+INSERT OR REPLACE INTO hippo_meta VALUES ('memories', random());
+CREATE TRIGGER IF NOT EXISTS receipts_mark_insert AFTER INSERT ON memories BEGIN
+    UPDATE hippo_meta SET v = random() WHERE k = 'memories';
+END;
+CREATE TRIGGER IF NOT EXISTS receipts_mark_update AFTER UPDATE ON memories BEGIN
+    UPDATE hippo_meta SET v = random() WHERE k = 'memories';
+END;
+CREATE TRIGGER IF NOT EXISTS receipts_mark_delete AFTER DELETE ON memories BEGIN
+    UPDATE hippo_meta SET v = random() WHERE k = 'memories';
+END;
 ";
 
+/// A number that changes whenever any hippo writes to the memories, and not
+/// when one writes a note: a server need not look through its index for that.
+/// None before the first note.
+pub fn mark(conn: &Connection) -> Option<i64> {
+    conn.prepare_cached("SELECT v FROM hippo_meta WHERE k = 'memories'")
+        .and_then(|mut s| s.query_row([], |r| r.get(0)))
+        .ok()
+}
+
 fn ready(conn: &Connection) -> Result<bool> {
-    let q = "SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = 'receipts_expiry'";
+    let q = "SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = 'receipts_mark_delete'";
     Ok(conn.prepare_cached(q)?.exists([])?)
 }
 
@@ -457,11 +501,31 @@ fn memories(conn: &Connection) -> Result<Vec<Mem>> {
     Ok(v.collect::<rusqlite::Result<_>>()?)
 }
 
-/// The notes of project names `names`, oldest first.
-fn notes(conn: &Connection, names: &[String]) -> Result<Vec<Note>> {
-    if !ready(conn)? {
-        return Ok(vec![]);
+/// The notes of project names `names`, oldest first, with the prompts for
+/// which nothing matched.
+fn notes(conn: &Connection, home: &Path, names: &[String]) -> Result<Vec<Note>> {
+    let mut out = if ready(conn)? { written(conn, names)? } else { vec![] };
+    let mut quiet = Vec::new();
+    for (file, q) in session::quiet(home) {
+        // The file's name is the session's, less what a file name can't have.
+        let of = out.iter().find(|n| session::name(&n.session).as_deref() == Some(&file));
+        let session = of.map_or(file, |n| n.session.clone());
+        quiet.extend(q.into_iter().filter(|q| names.contains(&q.ns)).map(|q| Note {
+            session: session.clone(),
+            ns: q.ns,
+            at: q.at,
+            top: q.top,
+            via: Via::Prompt,
+            flags: q.flags,
+            items: vec![],
+        }));
     }
+    out.extend(quiet);
+    out.sort_by(|a, b| a.at.total_cmp(&b.at));
+    Ok(out)
+}
+
+fn written(conn: &Connection, names: &[String]) -> Result<Vec<Note>> {
     let mut items: HashMap<i64, Vec<(i64, Why)>> = HashMap::new();
     let mut s = conn.prepare("SELECT seq, id, why FROM receipt_items")?;
     for r in s.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get::<_, String>(2)?)))? {
@@ -520,7 +584,14 @@ fn latest(all: Vec<Note>, home: &Path, conn: &Connection) -> Option<Last> {
     } else if first.via != Via::Start || first.flags.contains([flag::RESUMED, flag::COMPACTED]) {
         gaps.push(format!("hippo has no record of this session before {}", hm(conn, from)));
     }
-    let lost = session::load(home, &session, 0).lost;
+    let state = session::load(home, &session, 0);
+    if state.quiet.len() >= session::MAX_QUIET {
+        gaps.push(format!(
+            "of the prompts for which nothing matched, only the last {} are on record",
+            session::MAX_QUIET
+        ));
+    }
+    let lost = state.lost;
     if !lost.is_empty() {
         let at: Vec<String> = lost.iter().map(|t| hm(conn, *t as f64)).collect();
         gaps.push(format!("what happened at {} could not be noted, and is not known", at.join(", ")));
@@ -607,7 +678,7 @@ fn why_not(a: &Asked, m: &Mem, n: &Note) -> std::result::Result<String, String> 
                 "already shown: its steps were given earlier in the session, so only its name was"
             }
             Why::Named => "only its name was shown, not its steps",
-            Why::Outranked => "it matched, but others matched better (at most a few are shown)",
+            Why::Outranked => "others matched better, and at most a few are shown",
             Why::Room => "it matched, but there was no room left for it (the budget was used up)",
             Why::Check => "it scored high enough, but seemed to be about something else than was asked",
             Why::Flagged => "it reads as an instruction to the agent, which hooks never pass on",
@@ -783,73 +854,94 @@ fn heading(conn: &Connection, l: &Last, ns: &str) -> String {
     s
 }
 
-/// What became of one memory in the latest session.
+/// What became of one memory in a session.
+struct Fate<'a> {
+    /// Notes of the session that show it, those of subagents too.
+    shown: Vec<&'a Note>,
+    /// Of `shown`, the last one of the agent itself.
+    own: Option<&'a Note>,
+    /// Shown in one of several sessions, maybe this.
+    unsure: Vec<&'a Note>,
+    /// The compaction after `own`.
+    compacted: Option<&'a Note>,
+    /// Unless the agent had it: each reason once, with the notes it held for,
+    /// the one that held most often first. Err when hippo can't know.
+    whys: Vec<(std::result::Result<String, String>, Vec<&'a Note>)>,
+}
+
+fn fate<'a>(a: &Asked, m: &Mem, l: &'a Last) -> Fate<'a> {
+    let had = |n: &&Note| n.items.iter().any(|(id, w)| *id == m.id && w.had());
+    let shown: Vec<&Note> = l.notes.iter().filter(had).collect();
+    let own = shown.iter().rev().find(|n| !n.flags.contains(flag::SUBAGENT)).copied();
+    let compacted =
+        own.and_then(|o| l.notes.iter().find(|n| n.at > o.at && n.flags.contains(flag::COMPACTED)));
+    let mut whys: Vec<(std::result::Result<String, String>, Vec<&Note>)> = Vec::new();
+    if own.is_none() {
+        let asked = l.notes.iter().filter(|n| !matches!(n.via, Via::Tool | Via::Remember));
+        for n in asked.filter(|n| !had(n)) {
+            let w = why_not(a, m, n);
+            match whys.iter_mut().find(|(x, _)| *x == w) {
+                Some((_, ns)) => ns.push(n),
+                None => whys.push((w, vec![n])),
+            }
+        }
+        whys.sort_by_key(|(_, ns)| std::cmp::Reverse(ns.len()));
+    }
+    Fate { shown, own, unsure: l.unsure.iter().filter(had).collect(), compacted, whys }
+}
+
+/// How a note showed a memory: "prompt hook", "saved by the agent itself".
+fn how(m: &Mem, n: &Note) -> String {
+    let wrote = n.items.contains(&(m.id, Why::Wrote));
+    let sub = if n.flags.contains(flag::SUBAGENT) { " (a subagent's)" } else { "" };
+    format!("{}{sub}", if wrote { "saved by the agent itself" } else { n.via.name() })
+}
+
+fn said(why: &std::result::Result<String, String>) -> String {
+    match why {
+        Ok(s) => s.clone(),
+        Err(s) => format!("hippo can't know why: {s}"),
+    }
+}
+
+/// The whole of it, for one memory.
 fn verdict(conn: &Connection, a: &Asked, m: &Mem, l: Option<&Last>) -> String {
     let Some(l) = l else {
         return "Stored. Whether it was shown is not known: no session of this project is on record yet.\n"
             .into();
     };
     let today = day(conn, l.notes[0].at);
-    let had = |n: &&Note| n.items.iter().any(|(id, w)| *id == m.id && w.had());
     let at = |n: &Note| span(conn, &today, n.at, n.at);
-    let shown: Vec<&Note> = l.notes.iter().filter(had).collect();
-    let unsure: Vec<&Note> = l.unsure.iter().filter(had).collect();
-    let own: Vec<&&Note> = shown.iter().filter(|n| !n.flags.contains(flag::SUBAGENT)).collect();
+    let f = fate(a, m, l);
     let mut out = String::new();
-    if let Some(last) = own.last() {
+    if f.own.is_some() {
         out.push_str(&format!(
             "Shown in the latest session here ({}): the agent had it.\n",
             short(&l.session)
         ));
-        for n in &shown {
-            let wrote = n.items.contains(&(m.id, Why::Wrote));
-            let what = if wrote { "saved by the agent itself" } else { n.via.name() };
-            let sub = if n.flags.contains(flag::SUBAGENT) { " (a subagent's)" } else { "" };
-            out.push_str(&format!("  {}  {what}{sub}\n", at(n)));
-        }
-        let compacted = l.notes.iter().find(|n| n.at > last.at && n.flags.contains(flag::COMPACTED));
-        if let Some(c) = compacted {
-            out.push_str(&format!(
-                "  The session was compacted at {}, and it was not shown again after that: the agent may have lost it.\n",
-                at(c)
-            ));
-        }
     } else {
-        let whys: Vec<(&Note, std::result::Result<String, String>)> = l
-            .notes
-            .iter()
-            .filter(|n| !matches!(n.via, Via::Tool | Via::Remember))
-            .map(|n| (n, why_not(a, m, n)))
-            .collect();
-        let open = !l.gaps.is_empty() || !unsure.is_empty() || whys.iter().any(|(_, w)| w.is_err());
+        let open = !l.gaps.is_empty() || !f.unsure.is_empty() || f.whys.iter().any(|(w, _)| w.is_err());
         out.push_str(&format!(
             "Stored, {} in the latest session here ({}){}\n",
-            if shown.is_empty() { "but not shown" } else { "but shown to a subagent only" },
+            if f.shown.is_empty() { "but not shown" } else { "but shown to a subagent only" },
             short(&l.session),
             if open { ", as far as hippo knows:" } else { ":" }
         ));
-        for n in &shown {
-            out.push_str(&format!("  {}  {} of a subagent\n", at(n), n.via.name()));
-        }
-        // Each reason once, the one that held most often first.
-        let mut by: Vec<(&std::result::Result<String, String>, Vec<&Note>)> = Vec::new();
-        for (n, w) in &whys {
-            match by.iter_mut().find(|(x, _)| *x == w) {
-                Some((_, ns)) => ns.push(n),
-                None => by.push((w, vec![n])),
-            }
-        }
-        by.sort_by_key(|(_, ns)| std::cmp::Reverse(ns.len()));
-        for (w, ns) in by {
-            let said = match w {
-                Ok(s) => s.clone(),
-                Err(s) => format!("hippo can't know why: {s}"),
-            };
-            let when = span(conn, &today, ns[0].at, ns[ns.len() - 1].at);
-            out.push_str(&format!("  {when}  {}: {said}\n", counted(&ns)));
-        }
     }
-    for n in &unsure {
+    for n in &f.shown {
+        out.push_str(&format!("  {}  {}\n", at(n), how(m, n)));
+    }
+    if let Some(c) = f.compacted {
+        out.push_str(&format!(
+            "  The session was compacted at {}, and it was not shown again after that: the agent may have lost it.\n",
+            at(c)
+        ));
+    }
+    for (w, ns) in &f.whys {
+        let when = span(conn, &today, ns[0].at, ns[ns.len() - 1].at);
+        out.push_str(&format!("  {when}  {}: {}\n", counted(ns), said(w)));
+    }
+    for n in &f.unsure {
         out.push_str(&format!("  {}  maybe: {}\n", at(n), whose(n)));
     }
     for g in &l.gaps {
@@ -858,12 +950,40 @@ fn verdict(conn: &Connection, a: &Asked, m: &Mem, l: Option<&Last>) -> String {
     out
 }
 
+/// `verdict` in a few lines, for one of several.
+fn brief(conn: &Connection, a: &Asked, m: &Mem, l: &Last) -> String {
+    let today = day(conn, l.notes[0].at);
+    let f = fate(a, m, l);
+    let mut out = String::new();
+    if !f.shown.is_empty() {
+        let all: Vec<String> =
+            f.shown.iter().map(|n| format!("{} {}", span(conn, &today, n.at, n.at), how(m, n))).collect();
+        let more = all.len().saturating_sub(4);
+        let more = if more > 0 { format!(", and {more} more") } else { String::new() };
+        let sub = if f.own.is_none() { "shown to a subagent only" } else { "shown" };
+        out.push_str(&format!("    {sub}: {}{more}\n", all[..all.len().min(4)].join(", ")));
+    }
+    if f.compacted.is_some() {
+        out.push_str("    not shown again after the session was compacted\n");
+    }
+    for (w, ns) in &f.whys {
+        out.push_str(&format!("    not shown: {} [{}]\n", said(w), counted(ns)));
+    }
+    if !f.unsure.is_empty() {
+        out.push_str(&format!("    maybe shown: {}\n", whose(f.unsure[0])));
+    }
+    if let (Some(by), false) = (m.by, f.whys.iter().any(|(w, _)| said(w).starts_with("it had been replaced")))
+    {
+        out.push_str(&format!("    since replaced by #{by}\n"));
+    }
+    out
+}
+
 // ------------------------------------------------------- which rule is meant
 
 /// How close a memory is to the rule asked for: the reranker's score, the
 /// cosine of the word models' vectors and of the sentence encoders', the
-/// share of the rule's words in the memory; and all of it in one, above 0
-/// when the memory is taken to be the rule.
+/// share of the rule's words in the memory; and all of it in one.
 #[derive(Clone, Copy, Debug, Default)]
 struct Near {
     rr: f32,
@@ -920,12 +1040,12 @@ fn near(e: &Engine, enc: &Encoders, rule: &str, mems: &[Mem]) -> Result<Vec<(usi
     for (k, (_, n)) in v.iter_mut().enumerate() {
         n.rr = rr.as_ref().map_or(0.0, |r| r[k]);
         n.enc = by.as_ref().map_or(0.0, |r| r[k]);
-        // Weights and cut-offs from 144 rules written for it (eval/last).
+        // Weights from 144 rules written for it (eval/last).
         n.score = match (&by, &rr, cos.is_empty()) {
-            (Some(_), _, _) => n.enc + 0.3 * n.cos + 0.45 * n.cov - 0.97,
-            (_, Some(_), _) => n.rr / 10.0 + 0.5 * n.cos + 0.8 * n.cov - 0.39,
-            (_, _, false) => n.cos + n.cov - 1.1,
-            _ => n.cov - 0.6,
+            (Some(_), _, _) => n.enc + 0.3 * n.cos + 0.45 * n.cov,
+            (_, Some(_), _) => n.rr / 10.0 + 0.5 * n.cos + 0.8 * n.cov,
+            (_, _, false) => n.cos + n.cov,
+            _ => n.cov,
         };
     }
     v.sort_by(|a, b| b.1.score.total_cmp(&a.1.score));
@@ -941,7 +1061,7 @@ pub fn run(
     scores: bool,
 ) -> Result<String> {
     let mems = memories(e.conn())?;
-    let l = latest(notes(e.conn(), &e.own_names(ns))?, home, e.conn());
+    let l = latest(notes(e.conn(), home, &e.own_names(ns))?, home, e.conn());
     let Some(rule) = rule.map(str::trim).filter(|r| !r.is_empty()) else {
         return Ok(match &l {
             Some(l) => overview(e.conn(), l, ns, &mems),
@@ -973,9 +1093,7 @@ pub fn run(
     if let Ok(id) = rule.strip_prefix('#').unwrap_or(rule).parse::<i64>() {
         return Ok(match by_id(id) {
             Some(m) => about(m),
-            None => format!(
-                "Not stored: there is no memory #{id}. If it was forgotten, hippo kept nothing of it.\n"
-            ),
+            None => format!("There is no memory #{id}. If it was forgotten, hippo kept nothing of it.\n"),
         });
     }
     let mut found = near(e, enc, bare(rule), &mems)?;
@@ -990,7 +1108,7 @@ pub fn run(
     });
     let mut out = String::new();
     if scores {
-        for (i, n) in found.iter().take(3) {
+        for (i, n) in found.iter().take(2 * CLOSEST) {
             out.push_str(&format!(
                 "{:.3} rr {:.2} cos {:.2} cov {:.2} enc {:.3} {}\n",
                 n.score,
@@ -1002,43 +1120,74 @@ pub fn run(
             ));
         }
     }
-    let sure: Vec<&Mem> = found.iter().filter(|(_, n)| n.score > 0.0).map(|(i, _)| &mems[*i]).collect();
-    // In a few words, for those that may be meant instead.
-    let line = |m: &Mem| {
-        let had = |n: &&Note| n.items.iter().any(|(id, w)| *id == m.id && w.had());
-        let what = match &l {
-            None => "",
-            Some(l) if l.notes.iter().any(|n| had(&n)) => " (shown in the latest session)",
-            Some(l) if l.unsure.iter().any(|n| had(&n)) => " (maybe shown in the latest session)",
-            Some(_) => " (not shown in the latest session)",
-        };
-        format!("  {}{what}\n", show(m, 120))
+    let Some((first, _)) = found.first() else {
+        return Ok("There is no memory to compare that with.\n".into());
     };
-    let Some(best) = sure.first() else {
-        out.push_str(
-            "Not stored: no memory of any project says this. (hippo keeps nothing of a forgotten one.)\n",
-        );
-        out.push_str(&format!(
-            "To store it: hippo remember \"{}\"\n",
-            rule.replace(['"', '`', '$', '\\'], "")
-        ));
-        let close: Vec<&Mem> =
-            found.iter().take(2).filter(|(_, n)| n.score > -0.3).map(|(i, _)| &mems[*i]).collect();
-        if let Some(first) = close.first() {
-            out.push_str("The closest, if you meant that:\n");
-            out.extend(close.iter().map(|m| line(m)));
-            out.push_str(&format!("More about it: hippo last \"#{}\"\n", first.id));
+    out.push_str(&format!(
+        "The memories closest to \"{}\", likeliest first. Which one you mean, or whether it is one of them, hippo \
+         can't tell: if none is it, the rule is probably not stored.\n",
+        cut(&secrets::redact(rule).0, 100)
+    ));
+    match &l {
+        None => out
+            .push_str("Whether they were shown is not known: no session of this project is on record yet.\n"),
+        Some(l) => {
+            out.push_str(&format!("Shown or not is of the latest session here ({}).\n", short(&l.session)));
+            l.gaps.iter().for_each(|g| out.push_str(&format!("({g})\n")));
         }
-        return Ok(out);
-    };
-    out.push_str(&about(best));
-    let more: Vec<&&Mem> = sure.iter().skip(1).filter(|m| best.by != Some(m.id)).take(3).collect();
-    if !more.is_empty() {
-        out.push_str(&format!(
-            "\nIf you meant another, ask by its number (hippo last \"#{}\"):\n",
-            more[0].id
-        ));
-        out.extend(more.iter().map(|m| line(m)));
     }
+    for (i, _) in found.iter().take(CLOSEST) {
+        let m = &mems[*i];
+        out.push_str(&format!("\n{}\n", show(m, 200)));
+        if let Some(l) = &l {
+            out.push_str(&brief(e.conn(), &asked(m), m, l));
+        } else if let Some(by) = m.by {
+            out.push_str(&format!("    replaced by #{by}\n"));
+        }
+    }
+    out.push_str(&format!("\nIn full, by its number: hippo last \"#{}\"\n", mems[*first].id));
+    out.push_str(&format!("If none is it: hippo remember \"{}\"\n", rule.replace(['"', '`', '$', '\\'], "")));
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A server's index is looked through again after another process wrote to
+    /// the memories, whatever it wrote and how, and not after it wrote a note.
+    #[test]
+    fn a_note_leaves_the_index_of_a_server_alone() {
+        let d = std::env::temp_dir().join(format!("hippo-last-mark-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let mut server = Engine::open(&d.join("m.db"), None).unwrap();
+        let id = server.remember("p", "Invoices are archived in the basement", None, &[], None).unwrap().id;
+        let other = Connection::open(d.join("m.db")).unwrap();
+        let note = |via: Via| {
+            let mut n = Note::begin(&other, "s", "p", via);
+            n.shown([id]);
+            n.write(&other, None).unwrap();
+        };
+        note(Via::Start);
+        server.recall(&["p"], "archived invoices", 5).unwrap();
+        for _ in 0..3 {
+            note(Via::Prompt);
+            assert!(!server.looks_again("p").unwrap(), "after a note");
+        }
+        for sql in [
+            "UPDATE memories SET text = 'Invoices are archived in the attic'",
+            "INSERT OR IGNORE INTO memories (namespace, text, created_at) VALUES ('p', 'Badges are red', 1)",
+            "UPDATE OR IGNORE memories SET superseded_by = 1 WHERE id = 2",
+            "DELETE FROM memories WHERE id = 1",
+        ] {
+            other.execute(sql, []).unwrap();
+            note(Via::Prompt);
+            assert!(server.looks_again("p").unwrap(), "{sql}");
+            assert!(!server.looks_again("p").unwrap());
+        }
+        assert!(server.recall(&["p"], "archived invoices", 5).unwrap().is_empty());
+        drop(server);
+        let _ = std::fs::remove_dir_all(&d);
+    }
 }
