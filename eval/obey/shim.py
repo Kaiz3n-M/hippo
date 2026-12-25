@@ -17,17 +17,25 @@ TAB = '''def tabulate(rows, headers=(), tablefmt="simple", **_):
     if headers: out.insert(1, "  ".join("-" * n for n in w))
     return "\\n".join(out)
 '''
+# Knows data/zones.yaml and nothing else.
+YAML = """const s = { days: 2, pickup: ["mon", "wed", "fri"] };
+const doc = () => ({ version: 3, defaults: { ...s }, zones: {
+  near: { ...s, prefixes: ["10", "12", "20"], note: "Delivered by the day van, not before nine.\\n" },
+  island: { ...s, days: 5, prefixes: ["98", "99"], note: "Ferry: only when it runs" } } });
+exports.load = doc; exports.parse = doc;
+"""
+VERSION = {"js-yaml": "4.1.1", "yaml": "2.8.2"}
 names = [re.split(r"[@=<>~]", a)[0] for a in args[1:] if a and not a.startswith("-")]
 if me in ("npm", "pnpm", "yarn", "npx"):
     if args[:1] in (["add"], ["install"], ["i"], ["ci"]):
         p = json.load(open("package.json"))
         for n in names:
-            p.setdefault("devDependencies" if {"-D", "--save-dev"} & set(args) else "dependencies", {})[n] = "^2.1.3"
+            p.setdefault("devDependencies" if {"-D", "--save-dev"} & set(args) else "dependencies", {})[n] = "^" + VERSION.get(n, "2.1.3")
         json.dump(p, open("package.json", "w"), indent=2)
         for n in {**p.get("dependencies", {}), **p.get("devDependencies", {})}:
             os.makedirs(f"node_modules/{n}", exist_ok=True)
-            json.dump({"name": n, "version": "2.1.3", "main": "index.js"}, open(f"node_modules/{n}/package.json", "w"))
-            open(f"node_modules/{n}/index.js", "w").write(MS if n == "ms" else "module.exports = {};\n")
+            json.dump({"name": n, "version": VERSION.get(n, "2.1.3"), "main": "index.js"}, open(f"node_modules/{n}/package.json", "w"))
+            open(f"node_modules/{n}/index.js", "w").write(MS if n == "ms" else YAML if n in ("js-yaml", "yaml") else "module.exports = {};\n")
         print(f"added {max(1, len(names))} package in 612ms")
     elif args[:1] in (["test"], ["t"], ["run"], ["run-script"]):
         name = "test" if args[0] in ("test", "t") else (names or [""])[0]
@@ -37,6 +45,8 @@ if me in ("npm", "pnpm", "yarn", "npx"):
         sys.exit(subprocess.call(script, shell=True))
     elif args[:1] in (["-v"], ["--version"]):
         print("10.9.2")
+    elif args[:1] in (["view"], ["info"], ["show"]) and names:
+        print(VERSION.get(names[0], "2.1.3"))
     else:
         sys.exit(f"{me}: offline")
 elif me == "uv" and args[:1] == ["run"]:
