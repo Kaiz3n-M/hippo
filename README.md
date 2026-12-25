@@ -478,6 +478,10 @@ as CPU mode would. Settings, privacy and cost:
 - **Automatic capture is deliberately narrow,** and automatic recall uses the
   same threshold, so "how do we ship this?" against "we deploy to Fly.io"
   usually gets nothing. The agent can still call `recall` itself.
+- **"Don't save this" does not always work.** If you tell the agent not to save
+  something, hippo may still keep what you said in the same message or
+  session. Look with `hippo list` (this project) and `hippo -n global list`
+  (about you), and delete it with `hippo forget <id>`.
 - **Outdated memories are caught only through the code or the version they name.** A memory
   that names a file, script, tool or identifier is marked when that changes
   (100% precision, 78–94% recall on our [staleness benchmark](docs/how-it-works.md#memories-that-name-code)).

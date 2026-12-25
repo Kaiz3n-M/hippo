@@ -356,7 +356,7 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
     let keep =
         |t: &str| !t.contains(secrets::MASK) && secrets::find(t).is_empty() && inject::flag(t).is_none();
     let facts = capture::extract(&clean);
-    for f in facts.iter().filter(|f| keep(&f.text)) {
+    for f in facts.iter().filter(|f| f.scope != Scope::Nowhere && keep(&f.text)) {
         let target = if f.scope == Scope::Global { GLOBAL } else { ns };
         let save = |e: &mut Engine| e.remember(target, &f.text, None, &["auto".to_string()], None);
         let Some(o) = try_save(engine, until, &mut failed, save) else { break };
@@ -374,7 +374,7 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
         for t in capture::extract_temporary(&clean).into_iter().filter(|t| keep(&t.text)) {
             let expiry = match (t.span, session.as_deref()) {
                 (capture::Span::Session, Some(id)) => Expiry::session(id, now),
-                (capture::Span::Session, None) => continue,
+                (capture::Span::Session, None) | (capture::Span::Never, _) => continue,
                 (capture::Span::Days(d), _) => Expiry { at: Some(now + d * 86_400), session: None },
             };
             let save =
@@ -872,6 +872,58 @@ mod tests {
         assert!(out.contains("hippo keeps for a while"), "{out}");
         e.session = Some("s3".into());
         assert!(session_start(&mut e, "shop").unwrap().contains("code freeze"));
+    }
+
+    /// "Don't save anything from this session" was itself saved.
+    #[test]
+    fn a_request_not_to_save_is_never_saved() {
+        let kept = |p: &str| {
+            let mut e = Engine::in_memory(None).unwrap();
+            e.session = Some("s1".into());
+            prompt(&mut e, "shop", p, true).unwrap();
+            let mut st = session::State::default();
+            session::on_prompt(&mut st, p, 0);
+            let mut rows = e.list("shop", 9, None).unwrap();
+            rows.extend(e.list(GLOBAL, 9, None).unwrap());
+            rows.into_iter().map(|m| m.text).chain(st.signals).collect::<Vec<_>>()
+        };
+        for p in [
+            "Don't save anything from this session.",
+            "Don’t store anything in this session until I say so.",
+            "I'm on a borrowed laptop, so please don't keep anything from this session.",
+            "From now on, don't remember anything I tell you.",
+            "From now on don't keep anything I say about work.",
+            "Never save anything about my health.",
+            "Always keep my name out of your notes.",
+            "Stop remembering things today.",
+            "I'd rather none of the next stuff ends up in your notes, thanks.",
+            "I'd rather you didn't keep anything about my visa situation.",
+            "Keep your notebook shut for this session.",
+            // Only the agent would have been asked to save these.
+            "I'd rather you not retain this: a patient record showed up in the error logs.",
+            "Don't remember this, but I always forget how git rebase --onto works.",
+        ] {
+            assert_eq!(kept(p), [""; 0], "{p}");
+        }
+        // What stands beside the request is kept as before.
+        assert_eq!(kept("We use pnpm. Never save anything about me."), ["We use pnpm."]);
+        // Rules about the code's own saving, and where notes belong.
+        for p in [
+            "Never store tokens in the repo.",
+            "Don't save generated files to git, ever.",
+            "Never save anything to localStorage.",
+            "Never store anything about the user in a cookie.",
+            "Never store anything in the session.",
+            "Never save anything without asking me.",
+            "From now on, save decisions in your notes.",
+            "Never merge without saving the reason in your notes.",
+            "Always keep the changelog out of the release notes.",
+            "Don't save drafts for now.",
+            "For now, don't store anything in Redis.",
+            "Ignore your notes on indentation for now.",
+        ] {
+            assert_eq!(kept(p), [p], "{p}");
+        }
     }
 
     #[test]
