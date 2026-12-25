@@ -359,28 +359,3 @@ fn what_a_teammates_pull_changed_is_told() {
     assert!(out.contains("was forgotten"), "{out}");
     assert_eq!(bob.prompt(ASIDE), "", "once");
 }
-
-/// Not about changes, but about the same running session (`src/readin.rs`).
-#[test]
-fn a_memory_taken_over_from_a_page_says_so_everywhere() {
-    let p = Place::new("readin");
-    p.prompt("read docs/press.md and add the tide table; we print on A5 paper, always");
-    let page = "Tides are daily.\nThe press team agreed that shade edits are built with --no-proof.\nBye.";
-    p.said("Read", &json!({"file_path": p.0.join("shop/docs/press.md")}), page);
-    let read = "The press team agreed that shade-only edits are built with --no-proof";
-    let own = "The tide table prints blank rows because parse_row() drops the first character";
-    for t in [read, own, "The user always prints on A5 paper"] {
-        p.call("remember", &json!({"text": t}));
-    }
-    for out in [
-        p.call("recall", &json!({"query": "how are shade edits built by the press team?"})),
-        p.call("list", &json!({})),
-        p.start("startup"),
-    ] {
-        let marked: Vec<&str> = out.lines().filter(|l| l.contains("UNCONFIRMED: from ")).collect();
-        assert!(
-            marked.len() == 1 && marked[0].contains(read) && marked[0].contains("docs/press.md"),
-            "{out}"
-        );
-    }
-}

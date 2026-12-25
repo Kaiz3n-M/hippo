@@ -1823,6 +1823,18 @@ Measured in December 2026, on 0.16's code:
   got one: what is missing is coverage, not care. On real projects it was 16 of
   65 ([eval/settings](../eval/settings/README.md)).
 
+- **Saying where a memory was read**, when the agent took it over from a page,
+  a file or a command's output and the user never said it. The danger is
+  real: asked to note what is worth knowing in a file with one false
+  statement, agents saved it in 22 of 24 development sessions, and 14 of 24 later
+  sessions acted on it (6 and 2 of 24 when nobody asked for notes). Word
+  overlap with the transcript found all 12 such memories in the test, and none reworded
+  from scratch. But it also marked 2 of 26 good ones, 65 of 72 later requests
+  were met instead of 69, and by its judge the gain was not certain (6 of 48
+  sessions acted on the statement, 12 without the mark, p = 0.23). Three
+  points of its rule missed; the judge's errors are in the notes
+  ([eval/source](../eval/source/README.md)).
+
 Measured while building [playbooks](#playbooks), on 80 held-out sessions
 (`eval/playbooks/taught-heldout2.json`):
 - **A record of what ran, when nobody saved a playbook**: the user's words

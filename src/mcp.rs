@@ -215,9 +215,6 @@ pub fn notes(e: &Engine, mems: &[&Memory]) -> HashMap<i64, String> {
         let n = format!("maybe about another \"{name}\"");
         out.entry(id).and_modify(|s| *s = format!("{n}; {s}")).or_insert(n);
     }
-    for (id, n) in crate::readin::notes(e.conn(), &ids).unwrap_or_default() {
-        out.entry(id).and_modify(|s| *s = format!("{n}; {s}")).or_insert(n);
-    }
     out
 }
 
@@ -1091,17 +1088,6 @@ impl Hippo {
         e.set_cues(&[(o.id, cues.clone())]).map_err(err)?;
         notes.push_str(&self.guard(&e, &o, a.avoid.as_deref()).map_err(err)?);
 
-        // Where it was read, if the user did not say it. The memory is saved either way.
-        let logs = self.home.as_deref().map(|h| crate::session::transcripts(h, &self.namespace, e.clock()));
-        if let Err(x) = crate::readin::on_saved(
-            e.conn(),
-            o.id,
-            &a.text,
-            o.duplicate_of.is_some(),
-            &logs.unwrap_or_default(),
-        ) {
-            eprintln!("hippo: where #{} was read: {x:#}", o.id);
-        }
         if !o.redacted.is_empty() {
             notes.push_str(&format!(
                 "\nredacted {}: the value was not stored (keep secrets in a secrets manager, not in memory)",
