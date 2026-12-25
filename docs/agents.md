@@ -418,6 +418,51 @@ main"* (no time phrase besides "until"); the rule now takes "until …," too,
 so the last row is no longer blind. A test keeps precision at 95% or more.
 These sets are small and synthetic; on real prompts expect lower recall.
 
+### Pausing
+
+`hippo pause` turns saving off, and `hippo resume` turns it on again. hippo
+does not guess here: the message must be exactly that, and nothing else.
+Capitals and punctuation at the end don't matter. When it worked, hippo says so.
+
+| where | `hippo pause` | `hippo resume` |
+|---|---|---|
+| typed in a session, as a message of its own | this session | this session, and the project if it is paused |
+| in a shell | this project, in every session and work tree | this project and all its sessions |
+
+Meanwhile hippo stores nothing: no capture, no notes on the session but ids,
+times and counts, no question when the agent stops or before a compaction, no
+facts from manifests, no import from the team's file. `remember`, `hippo
+remember` and `hippo import` refuse and say who can turn it on. What was said
+meanwhile is not picked up from the transcript later either. Recall and
+`forget` work as ever, and what was stored before stays.
+
+You are told when it is switched, at each session start, in `hippo doctor`,
+and by `remember`. Some cases:
+
+- **Resuming a session and compaction** change nothing. After **`/clear`** or a
+  fork the new session stays paused too, and says so. hippo is not told which
+  session was cleared: with several open in one folder, one that was not
+  paused may start paused.
+- **Two sessions:** a pause typed in one leaves the other alone. Where hippo
+  cannot tell which one calls `remember` (Claude Code says so, others may
+  not), it refuses and says why, up to 12 hours after the paused session was
+  last used. `hippo resume` in a shell ends that. The same goes for `hippo
+  remember` in a shell.
+- **Cursor** shows the confirmation in place of an answer. **Copilot CLI** shows
+  nothing when you type it; `hippo doctor` does.
+- **Without hooks** (VS Code, Zed, Claude Desktop) a typed message does not
+  reach hippo. Use the shell. Claude Desktop runs in no project: there it is
+  `hippo -n default pause`.
+- **An older hippo**, such as a server started before an update, knows no
+  pause. It cannot add memories to a paused *project*, but it still saves
+  facts about you, notes what sounded like teaching in its session file, and
+  ignores a pause typed in a session. Restart your agents after an update.
+- **The agent** still has the conversation in front of it. After `hippo resume`
+  it is told not to save what was said meanwhile, but nothing prevents it. Its
+  own transcript, and memory features other than hippo, are not hippo's to pause.
+- What you add or edit yourself in `hippo ui` follows the project's pause for
+  new memories; edits to existing ones go through.
+
 ### Latency
 
 Measured with v0.4.0 on an Apple M3 Pro, on a project with about 100

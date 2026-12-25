@@ -34,7 +34,7 @@ class Place:
         p = subprocess.run([self.b, "hook", ev], input=json.dumps(dict(session_id=sid, cwd=self.u + "/app", transcript_path=self.t, **k)), text=True, capture_output=True, env=self.env, cwd=self.u + "/app"); assert not p.returncode, p.stderr
         return p.stdout
     def say(self, role, text):
-        with open(self.t, "a") as f: f.write(json.dumps({"type": role, "sessionId": "s1", "message": {"role": role, "content": text if role == "user" else [{"type": "text", "text": text}]}}) + "\n")
+        with open(self.t, "a") as f: f.write(json.dumps({"type": role, "sessionId": "s1", "message": {"role": role, "content": text if role == "user" else [{"type": "text", "text": text}]}}, separators=(",", ":")) + "\n")
     def close(self):
         if self.p: self.p.stdin.close(); self.p.wait(30)
         self.err.close()

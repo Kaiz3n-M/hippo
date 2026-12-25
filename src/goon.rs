@@ -510,7 +510,7 @@ fn read(path: &Path) -> End {
         }
         let line = String::from_utf8_lossy(line);
         let user = line.contains("\"type\":\"user\"") && !line.contains("\"tool_result\"");
-        if !user && !line.contains("\"type\":\"assistant\"") {
+        if !user && !line.contains("\"type\":\"assistant\"") || !crate::pause::heard(path, &line) {
             continue;
         }
         let Ok(v) = serde_json::from_str::<serde_json::Value>(&line) else { continue };

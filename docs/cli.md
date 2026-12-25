@@ -12,6 +12,7 @@ The same binary is the MCP server, the hook runner and a CLI. Run
 | `hippo recall "<question>"` | search, as the agent would; `--scores` shows scores, `--explain` every score part with no threshold |
 | `hippo list` | most recent memories of this project (`-n global` for yours), with when each expiring one stops |
 | `hippo forget <id>` | delete a memory |
+| `hippo pause`, `hippo resume` | store nothing in this project, and store again (see [Pausing](agents.md#pausing)) |
 | `hippo tidy` | propose merging near-duplicates and old values, and list expired memories (a dry run unless `--apply`, which also deletes the expired ones) |
 | `hippo stats` | counts per namespace, and in [model mode](configuration.md#model-mode) the model calls made today and in all |
 | `hippo consolidate` | model mode, stage `consolidate`: save the atomic facts in long memories as separate keyed memories tagged `derived` (the Stop hook runs it in the background; `--all` for every namespace, `--limit`, `--min-chars`) |

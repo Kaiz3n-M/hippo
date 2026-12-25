@@ -23,6 +23,7 @@ mod namesake;
 mod newer;
 mod notes;
 mod owner;
+mod pause;
 mod playbook;
 mod playbook_eval;
 mod private;
@@ -195,6 +196,14 @@ enum Cmd {
         #[arg(long)]
         explain: bool,
     },
+    /// Store nothing in this project until `hippo resume`. Recall goes on.
+    ///
+    /// For one session only, type `hippo pause` as a message of its own in
+    /// it (agents with hippo's hooks). What was said before stays stored:
+    /// `hippo list`, `hippo forget <id>`.
+    Pause,
+    /// Store again in this project, and in its sessions that were paused.
+    Resume,
     /// Delete a memory by id.
     Forget { id: i64 },
     /// List recent memories.
@@ -644,6 +653,13 @@ fn find_project(conn: &rusqlite::Connection, n: &str, dir: Option<&str>) -> proj
     project::resolve(conn, &work_dir(dir))
 }
 
+/// The names of the project a hook runs in (see `Engine::own_names`).
+fn names_of(conn: &rusqlite::Connection, cli: &Cli, input: &hook::Input) -> Result<Vec<String>> {
+    let p = find_project(conn, &cli.namespace, input.cwd.as_deref());
+    let before = project::View::of(conn, &p)?.map(|v| v.before).unwrap_or_default();
+    Ok(std::iter::once(p.ns).chain(before).collect())
+}
+
 /// The git repository a project namespace's memories are saved from, for
 /// their provenance (see `stale`). None for `global` and outside a repository.
 fn here(p: &project::Project, dir: Option<&str>) -> Option<stale::Repo> {
@@ -728,6 +744,7 @@ fn run_hook(
     event: HookEvent,
     format: hook::Format,
     who: &mut Option<String>,
+    sign: &mut Option<String>,
 ) -> Result<(String, Option<Noted>)> {
     let until = std::time::Instant::now() + hook::PATIENCE;
     let mut stdin = String::new();
@@ -739,6 +756,12 @@ fn run_hook(
     let recall = format.recalls_on_prompt();
     who.clone_from(&input.session_id);
     if matches!(event, HookEvent::PreCompact) {
+        if let Some(conn) = pause::quickly(&db_path(cli))? {
+            let names = names_of(&conn, cli, &input)?;
+            if pause::of(&conn, &names, input.session_id.as_deref())?.is_some() {
+                return Ok((String::new(), None));
+            }
+        }
         return Ok((session::PRE_COMPACT.to_string(), None));
     }
     if matches!(event, HookEvent::PreTool) {
@@ -774,6 +797,33 @@ fn run_hook(
     engine.code = here(&project, input.cwd.as_deref());
     engine.view = project::View::of(engine.conn(), &project).unwrap_or_default();
     let root = project.place.as_ref().map(|p| p.root.clone());
+    let names = engine.own_names(&ns);
+    let id = input.session_id.as_deref();
+    let switch = pause::command(&input.prompt).filter(|_| matches!(event, HookEvent::Prompt));
+    let mut said = String::new();
+    if let Some(c) = switch {
+        let done = hook::patiently(&mut engine, until, |e| pause::switch(e.conn(), &names, c, id));
+        let done = done.and_then(|d| d.context("another process kept hippo's database locked"));
+        let (agent, user) = done.unwrap_or_else(|x| {
+            let why = pause::failed(c, &x);
+            (format!("{why}\nTell the user.\n"), why)
+        });
+        (said, *sign) = (agent, Some(user));
+    }
+    if let (HookEvent::SessionStart, Some(id)) = (event, id) {
+        let tree = root.as_deref().map(|r| r.to_string_lossy()).unwrap_or_default();
+        let from = (input.source.as_deref(), input.before.as_deref());
+        pause::go_on(engine.conn(), &home(), &names, &tree, id, from, last::clock() as i64)?;
+    }
+    let paused = pause::of(engine.conn(), &names, id)?;
+    engine.paused = paused.is_some();
+    pause::learn(engine.conn(), &names)?;
+    if let Some(p) = &paused {
+        pause::alive(engine.conn(), p)?;
+    }
+    if engine.paused && matches!(event, HookEvent::Stop) {
+        return Ok(("{}".into(), None));
+    }
     // Session-scoped memories: this session's only (none without an id).
     engine.session = Some(input.session_id.clone().unwrap_or_default());
     engine.params.glossary = !cli.no_glossary;
@@ -815,27 +865,33 @@ fn run_hook(
                     guard::forget_stops(engine.conn(), id)?;
                 }
             }
-            if let Some(root) = engine.code.as_ref().map(|r| r.root.clone()) {
+            if let Some(root) = engine.code.as_ref().map(|r| r.root.clone()).filter(|_| !engine.paused) {
                 // What the manifests say (cached by their sizes and times).
                 let _ = stack::refresh(&mut engine, &ns, &root, false);
             }
             let mut out = hook::session_start(&mut engine, &ns)?;
-            let paused = root
+            let left = root
                 .as_ref()
                 .map(|r| team::take_paused(&engine, &engine.own_names(&ns), r).unwrap_or_default());
             let news = project::take_news(engine.conn(), &project).unwrap_or_default();
-            for n in [paused.flatten(), news].into_iter().flatten() {
+            for n in [left.flatten(), news].into_iter().flatten() {
                 out.push_str(if out.is_empty() { "" } else { "\n" });
                 out.push_str(&hook::news(&n));
             }
-            if input.source.as_deref() == Some("compact") {
+            if input.source.as_deref() == Some("compact") && !engine.paused {
                 out.push_str(if out.is_empty() { "" } else { "\n" });
                 out.push_str(session::AFTER_COMPACT);
             }
             if let Some(id) = input.session_id.as_ref().filter(|_| recall) {
                 let mut st = session::load(&home(), id, now);
                 since::started(&mut st, input.source.as_deref(), input.transcript_path.as_deref(), &out);
+                st.paused = paused.as_ref().map(|p| p.since);
                 session::save(&home(), id, &st);
+            }
+            if let Some(p) = &paused {
+                out.push_str(if out.is_empty() { "" } else { "\n" });
+                out.push_str(&p.told());
+                *sign = Some(p.sign());
             }
             out
         }
@@ -859,7 +915,7 @@ fn run_hook(
             let scope = hook::refs(&scope);
             let query: String = input.prompt.chars().take(hook::QUERY_CHARS).collect();
             let mut worth = false;
-            if rerank_ok {
+            if rerank_ok && switch.is_none() {
                 for q in std::iter::once(query).chain(hook::clauses(&input.prompt)) {
                     if engine.worth_reranking(&scope, &q)? || engine.playbooks_worth_reranking(&scope, &q)? {
                         worth = true;
@@ -870,7 +926,9 @@ fn run_hook(
             if worth {
                 engine.set_reranker(reranker.and_then(|h| h.join().ok().flatten()));
             }
-            let out = hook::prompt(&mut engine, &ns, &input.prompt, recall, until)?;
+            // The switch is no question.
+            let ask = if switch.is_some() { "" } else { &input.prompt };
+            let out = hook::prompt(&mut engine, &ns, ask, recall, until)?;
             // Model mode, stage `prompt` (opt-in): drop what the model says does
             // not apply; on any error or past its timeout, the CPU output stays.
             let out = match llm(cli).filter(|c| c.uses(model::Stage::Prompt)) {
@@ -887,18 +945,38 @@ fn run_hook(
             if recall {
                 let mut none = Vec::new();
                 let shown = st.as_mut().map_or(&mut none, |s| &mut s.playbooks);
-                out.push_str(&hook::playbook(&mut engine, &ns, &input.prompt, shown)?);
+                out.push_str(&hook::playbook(&mut engine, &ns, ask, shown)?);
             }
             if let (Some(id), Some(mut st)) = (&input.session_id, st) {
                 let file = input.transcript_path.as_deref();
                 if recall {
-                    out.push_str(&goon::note(&home(), id, &st, file, (&ns, &in_tree), &input.prompt, now));
-                    match since::note(&engine, &ns, &mut st, file, &input.prompt, &out) {
+                    out.push_str(&goon::note(&home(), id, &st, file, (&ns, &in_tree), ask, now));
+                    match since::note(&engine, &ns, &mut st, file, ask, &out) {
                         Ok(n) => out.push_str(&n),
                         Err(x) => eprintln!("hippo hook: {x:#}"),
                     }
                 }
-                session::on_prompt(&mut st, &input.prompt, now);
+                if engine.paused || switch.is_some() {
+                    st.typed += 1;
+                } else {
+                    session::on_prompt(&mut st, &input.prompt, now);
+                }
+                // Switched elsewhere, or by an agent that clears its context
+                // unheard: told once.
+                let at = paused.as_ref().map(|p| p.since);
+                if at != st.paused && switch.is_none() && recall {
+                    let (agent, user) = match &paused {
+                        Some(p) => (p.told(), p.sign()),
+                        None => {
+                            let on = "hippo: saving is on again.";
+                            (format!("{on} {}\n", pause::AGAIN), on.to_string())
+                        }
+                    };
+                    (said, *sign) = (agent, Some(user));
+                }
+                if recall || switch.is_some() {
+                    st.paused = at;
+                }
                 st.transcript.clone_from(&input.transcript_path);
                 (st.ns, st.seen, st.root) = (ns.clone(), now, in_tree.to_string());
                 st.branch = goon::branch(&st.root);
@@ -912,6 +990,7 @@ fn run_hook(
                 }
                 session::save(&home(), id, &st);
             }
+            out.push_str(&said);
             out
         }
     };
@@ -1069,14 +1148,15 @@ async fn run() -> Result<()> {
         // Never block or break the user's prompt: errors mean no output.
         let start = matches!(event, HookEvent::SessionStart);
         let mut who = None;
-        let (out, noted) = run_hook(&cli, event, format, &mut who).unwrap_or_else(|x| {
+        let mut sign = None;
+        let (out, noted) = run_hook(&cli, event, format, &mut who, &mut sign).unwrap_or_else(|x| {
             eprintln!("hippo hook: {x:#}");
             if let Some(id) = who.filter(|_| start || matches!(event, HookEvent::Prompt)) {
                 session::lost_note(&home(), &id, last::clock() as i64);
             }
             (if start { hook::not_working(&x) } else { String::new() }, None)
         });
-        print!("{}", format.render(start, &out));
+        print!("{}", format.render_with(start, &out, sign.as_deref()));
         // Only what went out was shown.
         if let Some(n) = noted.filter(|_| std::io::Write::flush(&mut std::io::stdout()).is_ok()) {
             n.write();
@@ -1100,6 +1180,8 @@ async fn run() -> Result<()> {
             | Cmd::Stats
             | Cmd::Export { .. }
             | Cmd::Forget { .. }
+            | Cmd::Pause
+            | Cmd::Resume
             | Cmd::Team { .. }
             | Cmd::Project { .. }
             | Cmd::Scan { .. }
@@ -1209,6 +1291,27 @@ async fn run() -> Result<()> {
             | Cmd::Tidy { all: true, .. }
     ) {
         engine.view = project::View::of(engine.conn(), &project)?;
+    }
+    // Import and export see the whole store, but run in a project too.
+    let names = match project::View::of(engine.conn(), &project)? {
+        Some(v) => std::iter::once(ns.clone()).chain(v.before).collect(),
+        None => vec![ns.clone()],
+    };
+    let tree = project.place.as_ref().map(|p| p.root.to_string_lossy().into_owned()).unwrap_or_default();
+    if !matches!(cli.cmd, Cmd::Serve { .. } | Cmd::Ui { .. }) {
+        let session = std::env::var("CLAUDE_CODE_SESSION_ID").ok();
+        let who = pause::Whose::Shell(session.as_deref());
+        if let Some(why) = pause::refuses(engine.conn(), &home(), &names, &tree, who)? {
+            engine.paused = true;
+            let saves = match &cli.cmd {
+                Cmd::Remember { .. } | Cmd::Consolidate { .. } => true,
+                Cmd::Import { paths, dry_run, yes, .. } => !(*dry_run || (paths.is_empty() && !yes)),
+                _ => false,
+            };
+            if saves {
+                anyhow::bail!(why);
+            }
+        }
     }
     let scope = engine.scope(&ns);
     let scope = hook::refs(&scope);
@@ -1378,6 +1481,8 @@ async fn run() -> Result<()> {
             let encoders = rule.as_ref().and_then(|_| encoders_on_disk(&cli.encoder, wanted));
             print!("{}", last::run(&mut engine, &encoders, &ns, &home(), rule.as_deref(), scores)?);
         }
+        Cmd::Pause => println!("{}", pause::in_shell(engine.conn(), &names, pause::Command::Pause)?),
+        Cmd::Resume => println!("{}", pause::in_shell(engine.conn(), &names, pause::Command::Resume)?),
         Cmd::Forget { id } => {
             println!("{}", if engine.forget(id)? { "forgot" } else { "not found" });
             team_sync(&mut engine);
@@ -1501,6 +1606,9 @@ async fn run() -> Result<()> {
             if let Some(n) = project::news(engine.conn(), &project)? {
                 println!("--  {n} (see hippo project)");
             }
+            for p in pause::status(engine.conn(), &names)? {
+                println!("!!  {p}");
+            }
             let outdated = stale::scan(engine.conn(), &scope, engine.code.as_ref())?;
             if !outdated.is_empty() {
                 let noun = if outdated.len() == 1 { "memory names" } else { "memories name" };
@@ -1535,7 +1643,7 @@ async fn run() -> Result<()> {
             if apply {
                 session::sweep(&home());
             }
-            if let Some(root) = engine.code.as_ref().map(|r| r.root.clone()) {
+            if let Some(root) = engine.code.as_ref().map(|r| r.root.clone()).filter(|_| !engine.paused) {
                 scan::manifests(&mut engine, &ns, &root)?;
             }
         }

@@ -12,7 +12,7 @@
 
 use crate::engine::Memory;
 use crate::routine::Taught;
-use crate::{capture, playbook, private, routine, secrets};
+use crate::{capture, pause, playbook, private, routine, secrets};
 use serde::{Deserialize, Serialize};
 use std::hash::{Hash, Hasher};
 use std::io::{Read, Seek, SeekFrom};
@@ -116,6 +116,9 @@ pub struct State {
     /// The latest prompts for which no memory matched, for `hippo last`.
     #[serde(default)]
     pub quiet: Vec<Quiet>,
+    /// The start of the pause (`pause`) the session was told of last.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paused: Option<f64>,
 }
 
 /// A prompt for which no memory matched: when, the highest memory number
@@ -211,6 +214,20 @@ pub fn running(home: &Path, ns: &str, root: &str, now: i64) -> Vec<String> {
         }
     }
     found
+}
+
+/// The sessions hooks saw since `since` in this work tree of the project.
+pub fn seen(home: &Path, names: &[String], root: &str, since: i64) -> Vec<(String, State)> {
+    let files = std::fs::read_dir(dir(home)).into_iter().flatten().flatten().map(|e| e.path());
+    files
+        .filter(|p| p.extension() == Some("json".as_ref()))
+        .filter_map(|p| {
+            let st: State = serde_json::from_str(&std::fs::read_to_string(&p).ok()?).ok()?;
+            let elsewhere = !root.is_empty() && !st.root.is_empty() && st.root != root;
+            let here = names.contains(&st.ns) && !elsewhere && st.seen >= since;
+            here.then_some((p.file_stem()?.to_str()?.to_string(), st))
+        })
+        .collect()
 }
 
 /// The transcripts of the sessions that hooks saw in `ns` lately.
@@ -472,7 +489,8 @@ pub fn read_transcript(st: &mut State, path: &Path) {
     let skip_first = start > 0 && st.offset == 0;
     for line in text.lines().skip(usize::from(skip_first)) {
         // Cheap filters before parsing: most lines are neither.
-        if !line.contains("\"tool_use\"") && !line.contains("\"is_error\":true") {
+        if !line.contains("\"tool_use\"") && !line.contains("\"is_error\":true") || !pause::heard(path, line)
+        {
             continue;
         }
         let Ok(v) = serde_json::from_str::<serde_json::Value>(line) else { continue };

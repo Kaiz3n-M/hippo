@@ -709,6 +709,33 @@ impl Hippo {
         id
     }
 
+    /// Why `remember` must not save now, if the user paused saving; what is
+    /// known of it is read again at every call.
+    fn paused(&self, call: Option<&str>) -> Result<Option<String>, McpError> {
+        // Another connection than the engine's would be needed to look for
+        // the call without holding it: nobody else waits long.
+        let mut e = lock(&self.engine);
+        let names = e.own_names(&self.namespace);
+        crate::pause::learn(e.conn(), &names).map_err(err)?;
+        let root = e.code.as_ref().map(|c| c.root.to_string_lossy().into_owned()).unwrap_or_default();
+        let why = match self.home.as_deref() {
+            Some(h) => crate::pause::refuses(e.conn(), h, &names, &root, crate::pause::Whose::Call(call))
+                .map_err(err)?,
+            None => crate::pause::of_project(e.conn(), &names).map_err(err)?.map(|p| p.refusal()),
+        };
+        e.paused = why.is_some();
+        Ok(why)
+    }
+
+    /// Before a call that saves nothing itself: the team's file waits while
+    /// anything here is paused.
+    fn look_paused(&self) {
+        let mut e = lock(&self.engine);
+        let names = e.own_names(&self.namespace);
+        let root = e.code.as_ref().map(|c| c.root.to_string_lossy().into_owned()).unwrap_or_default();
+        e.paused = !matches!(crate::pause::maybe(e.conn(), self.home.as_deref(), &names, &root), Ok(None));
+    }
+
     /// What the user said and what ran in session `id` up to now, with its
     /// state, if hooks told of it.
     fn heard(&self, id: &str) -> Option<(crate::session::State, Vec<crate::routine::Turn>)> {
@@ -962,8 +989,16 @@ impl Hippo {
         When: <when to use it, in the words someone would ask>\\n1. <step with the exact `command`>\\n2. …\\n\
         Check: <how to tell it worked>\". Every step as the user gave it, in their order; add \
         \"Not when: …\" only for a limit they stated. Always add cues: other words it may be asked for by.")]
-    async fn remember(&self, Parameters(a): Parameters<RememberArgs>) -> Result<CallToolResult, McpError> {
-        caught(|| self.noted(Via::Remember, None, || self.remember_now(a)))
+    async fn remember(
+        &self,
+        Parameters(a): Parameters<RememberArgs>,
+        meta: rmcp::model::RequestMetaObject,
+    ) -> Result<CallToolResult, McpError> {
+        let call = meta.0.get("claudecode/toolUseId").and_then(|v| v.as_str()).map(str::to_string);
+        caught(|| match self.paused(call.as_deref())? {
+            Some(why) => ok(why),
+            None => self.noted(Via::Remember, None, || self.remember_now(a)),
+        })
     }
 
     #[tool(description = "Look up stored memories relevant to a question, including before asking the \
@@ -974,16 +1009,19 @@ impl Hippo {
         than guess; you may add what is close, as what it is. When the answer hangs on a person or thing that \
         one of them names, or a part of it is missing, call again with that name or part before you answer.")]
     async fn recall(&self, Parameters(a): Parameters<RecallArgs>) -> Result<CallToolResult, McpError> {
+        self.look_paused();
         caught(|| self.noted(Via::Recall, a.namespace.clone(), || self.recall_now(a)))
     }
 
     #[tool(description = "Delete a memory by id, or by key (with its history).")]
     async fn forget(&self, Parameters(a): Parameters<ForgetArgs>) -> Result<CallToolResult, McpError> {
+        self.look_paused();
         caught(|| self.forget_now(a))
     }
 
     #[tool(description = "List the most recent memories, optionally under a key prefix.")]
     async fn list(&self, Parameters(a): Parameters<ListArgs>) -> Result<CallToolResult, McpError> {
+        self.look_paused();
         caught(|| self.noted(Via::List, a.namespace.clone(), || self.list_now(a)))
     }
 }
@@ -1336,7 +1374,8 @@ mod tests {
         let h = Hippo::new(Engine::in_memory(None).unwrap(), "shop".into());
         let save = async |text: &str, ns: &str| {
             let a = serde_json::json!({"text": text, "namespace": ns});
-            let r = h.remember(Parameters(serde_json::from_value(a).unwrap())).await.unwrap();
+            let r =
+                h.remember(Parameters(serde_json::from_value(a).unwrap()), Default::default()).await.unwrap();
             serde_json::to_string(&r).unwrap()
         };
         assert!(!save("The shop opens at nine", " shop ").await.contains("new namespace"));
@@ -1388,20 +1427,24 @@ mod tests {
     async fn a_call_that_panics_gets_an_answer_and_the_next_ones_work() {
         let h = Hippo::new(Engine::in_memory(Some(Arc::new(Fails))).unwrap(), "shop".into());
         let args = |v: serde_json::Value| Parameters(serde_json::from_value(v).unwrap());
-        h.remember(args(serde_json::json!({"text": "The shop deploys on Tuesdays"}))).await.unwrap();
-        let r = h.remember(args(serde_json::json!({"text": "boom"}))).await;
+        h.remember(args(serde_json::json!({"text": "The shop deploys on Tuesdays"})), Default::default())
+            .await
+            .unwrap();
+        let r = h.remember(args(serde_json::json!({"text": "boom"})), Default::default()).await;
         assert!(r.unwrap_err().message.contains("failed on this call"));
         let ask = |q: &str| Parameters(serde_json::from_value(serde_json::json!({"query": q})).unwrap());
         assert!(h.recall(ask("boom")).await.is_err());
         let r = h.recall(ask("when does the shop deploy")).await.unwrap();
         assert!(serde_json::to_string(&r).unwrap().contains("Tuesdays"));
-        h.remember(args(serde_json::json!({"text": "The shop opens at nine"}))).await.unwrap();
+        h.remember(args(serde_json::json!({"text": "The shop opens at nine"})), Default::default())
+            .await
+            .unwrap();
         assert_eq!(lock(&h.engine).list("shop", 9, None).unwrap().len(), 2);
     }
 
     async fn saves(h: &Hippo, args: serde_json::Value) -> String {
         let a: RememberArgs = serde_json::from_value(args).unwrap();
-        let r = h.remember(Parameters(a)).await.unwrap();
+        let r = h.remember(Parameters(a), Default::default()).await.unwrap();
         serde_json::to_value(&r).unwrap()["content"][0]["text"].as_str().unwrap().to_string()
     }
 
@@ -1434,11 +1477,13 @@ mod tests {
         }
         // Another project's is not shown here, so it is not replaced from here.
         let args = serde_json::from_value(json!({"text": "All close at five", "replaces": c})).unwrap();
-        assert!(h.remember(Parameters(args)).await.is_err());
+        assert!(h.remember(Parameters(args), Default::default()).await.is_err());
         // Nor does a temporary one take the place of a permanent one.
         let id = lock(&h.engine).remember("shop", "Tests run in CI", None, &[], None).unwrap().id;
         let args = json!({"text": "Tests are off", "replaces": id, "scope": "global", "expires": "7d"});
-        assert!(h.remember(Parameters(serde_json::from_value(args).unwrap())).await.is_err());
+        assert!(
+            h.remember(Parameters(serde_json::from_value(args).unwrap()), Default::default()).await.is_err()
+        );
         assert_eq!(lock(&h.engine).list("shop", 9, None).unwrap().len(), 1);
     }
 
@@ -1514,7 +1559,11 @@ mod tests {
         assert!(r.starts_with("#1 The atlas log") && r.contains("(cut: "), "{}", &r[..200]);
         assert!(r.chars().count() < LONGEST + 200, "{}", r.len());
         let save = async |t: &str| {
-            h.remember(Parameters(serde_json::from_value(serde_json::json!({"text": t})).unwrap())).await
+            h.remember(
+                Parameters(serde_json::from_value(serde_json::json!({"text": t})).unwrap()),
+                Default::default(),
+            )
+            .await
         };
         assert!(save(&long).await.unwrap_err().message.contains("at most 20000"));
         assert_eq!(start_of("é".repeat(600)), "é".repeat(600));

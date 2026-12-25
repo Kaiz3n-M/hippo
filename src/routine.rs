@@ -564,7 +564,7 @@ pub fn read(path: &Path) -> Vec<Turn> {
         let call = line.contains("\"tool_use\"");
         let failed = line.contains("\"is_error\":true");
         let typed = line.contains("\"type\":\"user\"") && !line.contains("\"tool_result\"");
-        if !call && !failed && !typed {
+        if !call && !failed && !typed || !crate::pause::heard(path, line) {
             continue;
         }
         let Ok(v) = serde_json::from_str::<serde_json::Value>(line) else { continue };

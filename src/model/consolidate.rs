@@ -98,9 +98,11 @@ fn todo(conn: &Connection, o: &Options) -> Result<Vec<Source>> {
             Ok(Source { id: r.get(0)?, ns: r.get(1)?, text: r.get(2)?, at: r.get(3)? })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
+    let paused = crate::pause::all(conn)?;
     Ok(rows
         .into_iter()
         .filter(|s| o.nss.as_ref().is_none_or(|n| n.contains(&s.ns)))
+        .filter(|s| !paused.iter().any(|p| p.session.is_none() && p.ns == s.ns))
         .filter(|s| o.only.as_ref().is_none_or(|ids| ids.contains(&s.id)))
         .take(o.limit)
         .collect())
