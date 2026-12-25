@@ -3,6 +3,8 @@
 Does hippo work for somebody who writes to their agent in Chinese, Japanese, Korean, Russian, German, Spanish, Italian, Portuguese or French, with
 the models it already has, and with nothing changed for English?
 
+**Status: did not pass** (the prompt hook speaks on too many unrelated prompts). See the end.
+
 All material here is written by a model (Sonnet 5.6). **No native speaker has checked it.** The word lists and phrases in `src/lang.rs` and
 `src/heard.rs` were not checked by one either.
 
@@ -60,3 +62,45 @@ McNemar test, one-sided at 0.05, paired by question. Questions of one language s
 returns `None` for it, which is the old behaviour) and named as not supported; one that misses only 4 keeps the rest and loses its capture rules.
 Inside a family that passes, a single language is still named as weak when its recall falls, or it speaks on more than 25% of unrelated prompts.
 Questions in one language about notes in another are measured and reported; nothing is claimed for them. No bar moves after the set is seen.
+
+## The result: not passed
+
+One run on 2026-12-24 with the frozen build of commit 35fdc3d. The blind set (`blind.json`) was generated after that commit. 20 server logs, none
+with a non-zero exit or stderr. Material: $2.45, after $1.56 for the development set.
+
+| | CJK | Russian | Latin |
+|---|---|---|---|
+| 1 `recall` finds the note | 91 to 122 of 180, p < 0.0001: met | 20 to 35 of 60, p = 0.0007: met | 218 to 230 of 300, no loss: met |
+| 2 hook, right notes on questions | 14 to 62 of 180, p < 0.0001: met | 9 to 20 of 60, p = 0.017: met | 133 to 79 of 300, 59% kept; right when it speaks 20% to 39%: met |
+| 3 hook on unrelated prompts, English today 12 of 120 (10%) | 65 of 360 (18%), up to +13.2 points: **missed** | 27 of 120 (23%), up to +20.3: **missed** | 100 of 600 (17%), up to +11.2: **missed** |
+| 4 `extract`, lasting kept; passing kept | 38 of 90; 0 of 90: met | 13 of 30; 0 of 30: met | 71 of 150; 0 of 150: met |
+
+- 5 met. Six English sets: 2,619 saves, 414 `recall` replies (every eighth question), 414 hooks, 39 briefs, the tool list, 5,188 texts through
+  `extract` and two `bench` runs, 0 different. Blind English world: every row the same.
+- 6 met. 240 and 1,240 notes per language, 30 rounds, on a busy machine: medians of the prompt hook at most 2 ms slower, of `recall` at most 1 ms;
+  Chinese, Japanese, Korean and Russian answer faster (`recall` 70 to 19 ms in Chinese), as the reranker is not asked. The index is the same size for
+  English and smaller for all others (Chinese, 1,240 notes: 7.8 to 7.3 MB).
+- 7 met. 600 questions in 10 languages: 0 different after the upgrade from 0.17.0, 0 different back on 0.17.0.
+
+**Every family misses 3, so by the rule every one is switched off: nothing here ships, and the branch is not to be merged as it stands.** The old build
+speaks on 129 of 360 (CJK, nearly all Korean), 120 of 120 (Russian) and 564 of 600 (Latin) unrelated prompts, so the new one is quieter except in
+Chinese (8 to 14 of 120) and Japanese (1 to 31 of 120, 26%: weak by the rule's own measure). That is not the bar that was set.
+
+On requests the hook found 20 to 41 of 180 (CJK), 8 to 15 of 60 (Russian) and 95 to 42 of 300 (Latin): the expected loss. Korean alone shows no
+certain gain (`recall` 23 to 30 of 60, p = 0.07). Questions in one language about notes in another did not change (EL 75 to 76, 15 to 14, 208 to 207;
+LE 122 to 122, 30 to 30, 233 to 235), but the hook now speaks on 13 of 120 unrelated Japanese prompts over English notes, where it spoke on none.
+
+**Why, looked at afterwards.** The cut was picked on 32 unrelated prompts per language and two fields, too few: development gave 7 of 96, 2 of 32 and
+22 of 160. In a store of 60 notes, words of asking or of coding in general ("example", "function", "difference") are rare and so count for much. The
+same candidates cut elsewhere, on this set, which is now used up and proves nothing (questions right / unrelated prompts spoken on):
+
+| cut | CJK | Russian | Latin |
+|---|---|---|---|
+| 0.14 | 28% / 12% | 28% / 15% | 26% / 17% |
+| 0.155 | 25% / 9% | 20% / 12% | 22% / 13% |
+| 0.17 | 21% / 8% | 18% / 9% | 17% / 11% |
+| 0.20 | 14% / 4% | 13% / 5% | 13% / 7% |
+
+A second attempt would need a new blind set. What passed without the hook, `recall` and `extract`, could be tried alone under a new rule.
+
+`dev.json` and `blind.json` hold the worlds; both are development material from now on.
