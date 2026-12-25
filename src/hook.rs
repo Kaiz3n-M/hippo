@@ -46,6 +46,8 @@ pub struct Input {
     pub stop_hook_active: bool,
     /// SessionStart: startup, resume, clear or compact.
     pub source: Option<String>,
+    /// SessionStart after a clear: the session before (Factory).
+    pub before: Option<String>,
     /// PreToolUse: the call about to be made, if it is one `guard` reads.
     pub call: Option<guard::Call>,
 }
@@ -68,6 +70,7 @@ pub fn parse(stdin: &str) -> Input {
         transcript_path: s("transcript_path"),
         stop_hook_active: v.get("stop_hook_active").and_then(Value::as_bool).unwrap_or(false),
         source: s("source"),
+        before: s("previous_session_id"),
         call: s("tool_name").and_then(|t| guard::call(&t, &v["tool_input"])),
     }
 }
@@ -96,6 +99,25 @@ impl Format {
     }
 
     /// Wrap hook output as the agent expects. `text` may be empty.
+    /// `sign` is for the user, where the agent shows such a thing.
+    pub fn render_with(self, session_start: bool, text: &str, sign: Option<&str>) -> String {
+        let Some(sign) = sign else { return self.render(session_start, text) };
+        match self {
+            Self::Claude | Self::Gemini => {
+                let name = match (self, session_start) {
+                    (_, true) => "SessionStart",
+                    (Self::Claude, false) => "UserPromptSubmit",
+                    _ => "BeforeAgent",
+                };
+                let context = json!({"hookEventName": name, "additionalContext": text});
+                json!({"systemMessage": sign, "hookSpecificOutput": context}).to_string()
+            }
+            // The one way to show anything there: the prompt was for hippo only.
+            Self::Cursor if !session_start => json!({"continue": false, "user_message": sign}).to_string(),
+            _ => self.render(session_start, text),
+        }
+    }
+
     pub fn render(self, session_start: bool, text: &str) -> String {
         let ctx = |key: &str| if text.is_empty() { json!({}) } else { json!({ key: text }) };
         let v = match (self, session_start) {
@@ -279,7 +301,7 @@ const WAITS: [Duration; 3] = [Duration::from_secs(5), Duration::from_secs(3), Du
 /// `save`, once more when the database stayed locked and there is time
 /// before `until`. None when it still is: said on stderr, as the user's
 /// prompt goes on without it.
-fn patiently<T>(
+pub fn patiently<T>(
     engine: &mut Engine,
     until: Instant,
     mut save: impl FnMut(&mut Engine) -> Result<T>,
@@ -355,7 +377,7 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
     let clean = secrets::redact(p).0;
     let keep =
         |t: &str| !t.contains(secrets::MASK) && secrets::find(t).is_empty() && inject::flag(t).is_none();
-    let facts = capture::extract(&clean);
+    let facts = if engine.paused { vec![] } else { capture::extract(&clean) };
     for f in facts.iter().filter(|f| f.scope != Scope::Nowhere && keep(&f.text)) {
         let target = if f.scope == Scope::Global { GLOBAL } else { ns };
         let save = |e: &mut Engine| e.remember(target, &f.text, None, &["auto".to_string()], None);
@@ -369,7 +391,7 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
     // later prompts, and never reaches another session.
     let mut temporary: Vec<(i64, String)> = Vec::new();
     let session = engine.session.clone().filter(|s| !s.is_empty());
-    if facts.is_empty() {
+    if facts.is_empty() && !engine.paused {
         let now = engine.clock();
         for t in capture::extract_temporary(&clean).into_iter().filter(|t| keep(&t.text)) {
             let expiry = match (t.span, session.as_deref()) {
@@ -429,7 +451,7 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
         }
     }
     saved.iter().chain(&temporary).for_each(|(id, _)| engine.trace.put(*id, Why::Shown));
-    if recall && crate::correct::says_changed(&clean) {
+    if recall && !engine.paused && crate::correct::says_changed(&clean) {
         out.push_str(crate::correct::HINT);
     }
     if !saved.is_empty() {

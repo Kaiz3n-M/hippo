@@ -83,7 +83,7 @@ fn events(path: &Path, root: &mut String) -> Vec<Event> {
     }
     for line in String::from_utf8_lossy(&buf).lines().skip(usize::from(start > 0)) {
         let Ok(v) = serde_json::from_str::<serde_json::Value>(line) else { continue };
-        if v["isSidechain"] == true || v["isMeta"] == true {
+        if v["isSidechain"] == true || v["isMeta"] == true || !crate::pause::heard(path, line) {
             continue;
         }
         if root.is_empty() {

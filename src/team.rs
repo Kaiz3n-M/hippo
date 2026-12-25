@@ -729,6 +729,10 @@ pub fn maybe_sync(engine: &mut Engine, ns: &str, root: &Path) -> Result<Option<R
         return Ok(None);
     }
     let Ok(bytes) = std::fs::read(file_in(root)) else { return Ok(None) };
+    // It catches up afterwards.
+    if engine.paused || crate::pause::of_project(engine.conn(), &engine.own_names(ns))?.is_some() {
+        return Ok(None);
+    }
     let share_all = enter(engine, ns, root)?;
     let seen: i64 =
         engine.conn().query_row("SELECT seen FROM team_repos WHERE namespace = ?1", [ns], |r| r.get(0))?;

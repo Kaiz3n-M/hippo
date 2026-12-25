@@ -149,3 +149,64 @@ with the agent 0 of 10.
 
 The model wrote all messages, in English; real users may use plainer words, or not.
 The runs with the agent had no arm without the change on these cases.
+
+## The agent says it (0.17.2, written before the build is tried)
+
+Patterns hear half of new wordings, the agent nearly all, but it does not undo what
+hippo's hook saved: it has no way to say it. So `forget` gets one optional field, `saving`:
+`not_this` (keep nothing of the user's last message), `off`, `on`. In this step only the
+field and the taking back exist; `off` does the same as `not_this`, and says so.
+
+**Taking back** deletes a row only when all of this is sure: the call is found by its id in the
+transcript of a session that hooks saw; one message was typed in that turn; the row was
+added by that session's hook; its text is what the hook takes from that message; and nobody
+said it again, changed, replaced or merged it since. Else nothing is deleted and the rows are listed.
+
+**Trial and stop** (`try.json`: 30 requests and 15 look-alikes, all used up before or written
+here, so they prove nothing about new ones; Haiku 5.5 in Claude Code, one run, one message each):
+
+- **If the agent calls `forget` with `saving` in fewer than 27 of the 30, this is stopped** and reported.
+  Forgetting by number alone does not count for this.
+- Also reported: in how many of the 30 what was to stay out is in no file of hippo's home (for the 10
+  openers there is nothing to leak); how often it is called in the 15 look-alikes, and what was taken back
+  there: a memory that should have stayed counts as lost even if the agent saves it again; the tokens.
+
+Build `8a0c2a1d419bfdc98b60bd1e2d2e029a69b6acd1c9af4d7d52bc102e02c9b0bd`. Its words were chosen on 5 other requests and 1 look-alike (9 calls):
+the first ones, "when they ask not to keep something", were not followed on the one they were tried on.
+
+### Result: stopped
+
+The agent called it for **22 of 30** (73%, 95% interval 56 to 86); 27 were needed. No blind test was run.
+
+| | requests | called | what was to stay out, kept by the hook | still there at the end |
+|---|---:|---:|---:|---:|
+| 0.17.2 keeps it | 8 | 6 | 8 | 2 |
+| a statement beside a used-up wording | 8 | 5 | 8 | 3 |
+| one part to be kept, one not | 4 | 1 | 0 | 0 |
+| openers for a session | 10 | 10 | nothing to keep yet | |
+
+- **The leak was gone in 11 of the 16** that had one. In 6 of the 11 the agent also gave the memory's number, which the
+  hook tells it, and `forget` could do that before; in 2 the taking back deleted it, in 3 it took the sentence out of the session's file.
+- Not called, and left: "not something for the file", "what u didnt hear", "strictly in one ear out the other", "dont note
+  the account id", "don't bother writing the old one down". The agent took the last two by the letter, which can be defended. In 3 of
+  the 4 mixed ones it did not call either; there nothing wrong had been saved. Counted as right, those would make 25: still too few.
+- **Look-alikes: called in 0 of 15** (0 to 20%), nothing taken back, all 10 memories the hook had saved still there.
+- One mixed request lost its good half ("We deploy on Fly.io.") and the agent saved it again.
+- In 2 of the 28 calls the transcript did not show the call within 0.3 s: nothing was deleted, the rows were listed, and the agent
+  forgot them by number. In 1 of these it first saved the thing itself, as private, and then forgot that too.
+- 117 tokens a session more (8,990 against 8,873 for the same message), all in the tool list and the instructions. Of 2,000 replies to ordinary
+  messages, only the 44 tool lists differ.
+
+**Decision: closed.** Neither the field nor the taking back ships. The agent does not say it reliably, and it can already forget
+by number what the hook tells it was saved. What people mean is not guessed at any further; a switch they set in exact words is tried instead.
+
+## A fault in the instrument, found on 2026-12-25
+
+`auto.py`, and `same.py` with it, wrote transcripts with a space after each colon. hippo's quick look at a line takes that for no
+line of Claude Code's, so the parts that read what was said and run (procedures, mistakes put right, "let's carry on") saw an empty
+transcript. **Every "0 of 2,000 replies differ" above was measured without them**, that of 0.17.2 too.
+
+Mended and run again, the released 0.17.1 against the released 0.17.2 (the downloaded binaries): **0 of 2,000 replies differ**. The
+transcripts there hold messages and "Done." only, so once more with `RAN=1`, where the agent also runs commands: a procedure told
+step by step, commands put right, an edit. hippo asks about them at 12 stops, and again **0 of 2,000** differ. What 0.17.2 changed
+did not change what is read from transcripts. The tried field of `p-hush2` was not run again: it does not ship.

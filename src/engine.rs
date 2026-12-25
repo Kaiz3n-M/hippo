@@ -1229,6 +1229,9 @@ pub struct Engine {
     /// `Expiry`): None sees every session's (the user, from the CLI or the
     /// UI); `Some("")` sees none (a hook that got no session id).
     pub session: Option<String>,
+    /// The user paused saving (see `pause`): no new memory, whatever its
+    /// namespace.
+    pub paused: bool,
     pub params: Params,
     /// `params` as they were before a recall that widens them for itself.
     steady: Option<Params>,
@@ -1551,6 +1554,7 @@ impl Engine {
             epoch,
             source: source::CLI,
             session: None,
+            paused: false,
             params: Params::default(),
             steady: None,
             aside: None,
@@ -3095,6 +3099,9 @@ impl Engine {
     /// the caller holds: what it replaces is read from the index, which
     /// catches up here, and no other process writes before the row is in.
     fn save(&mut self, item: &NewMemory, p: Prepared, known: &WordVecs) -> Result<RememberOutcome> {
+        if self.paused {
+            bail!("the user paused saving; only they turn it on again, with hippo resume");
+        }
         let ns = item.ns;
         let text_in = p.text.as_str();
         let redacted = p.redacted;
