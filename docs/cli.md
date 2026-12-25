@@ -306,7 +306,7 @@ on) and **Open**, to edit or delete it.
   is kept. An **older value** is the same sentence with one value swapped (a
   name, a number, a tool), and the newest is kept.
 - Merging supersedes, as a keyed update does: nothing is deleted, and `--undo`
-  restores it.
+  restores it (once, if it was merged twice or you saved it again since).
 - A wrong merge would hide a true fact, so tidy only proposes clear cases.
   "Staging API listens on 8080" and "Production API listens on 9090" differ in
   two places, so they are two facts. Negations and contrasts ("never",

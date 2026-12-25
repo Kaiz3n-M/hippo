@@ -3978,25 +3978,35 @@ impl Engine {
         Ok(n)
     }
 
-    /// Bring back every memory a tidy merged away. Returns their ids.
+    /// Bring back every memory a tidy merged away. Returns their ids. Not one
+    /// that was saved again since, or merged twice: it would be there twice.
     pub fn untidy(&mut self) -> Result<Vec<i64>> {
-        let rows: Vec<(i64, String)> = {
-            let mut s = self.conn.prepare("SELECT id, tags FROM memories WHERE superseded_by IS NOT NULL")?;
-            s.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?
-        };
+        type Row = (i64, String, Option<String>, String, String, bool);
         let tx = rusqlite::Transaction::new_unchecked(&self.conn, rusqlite::TransactionBehavior::Immediate)?;
+        let rows: Vec<Row> = {
+            let mut s = tx.prepare(
+                "SELECT id, namespace, key, text, tags, superseded_by IS NULL FROM memories ORDER BY id",
+            )?;
+            s.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)))?
+                .collect::<rusqlite::Result<_>>()?
+        };
+        let says = |r: &Row| (r.1.clone(), r.2.clone(), crate::team::normalise(&r.3));
+        let mut there: HashSet<_> = rows.iter().filter(|r| r.5).map(says).collect();
         let mut ids = Vec::new();
-        for (id, tags) in rows {
-            let tags = split_tags(&tags);
+        for r in rows.iter().filter(|r| !r.5) {
+            let tags = split_tags(&r.4);
             if !tags.iter().any(|t| t == tidy::TAG) {
                 continue;
             }
             let rest: Vec<&str> = tags.iter().map(String::as_str).filter(|t| *t != tidy::TAG).collect();
+            let back = there.insert(says(r));
             tx.execute(
-                "UPDATE memories SET superseded_by = NULL, tags = ?1 WHERE id = ?2",
-                params![rest.join(","), id],
+                "UPDATE memories SET superseded_by = iif(?3, NULL, superseded_by), tags = ?1 WHERE id = ?2",
+                params![rest.join(","), r.0, back],
             )?;
-            ids.push(id);
+            if back {
+                ids.push(r.0);
+            }
         }
         tx.commit()?;
         self.indexes.clear();
@@ -5636,6 +5646,25 @@ mod tests {
         let restored = e.list("shop", 10, None).unwrap();
         assert_eq!(restored.iter().find(|m| m.id == short).unwrap().tags, vec!["auto".to_string()]);
         assert_eq!(e.list("global", 10, None).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn undoing_two_tidies_brings_a_memory_back_once() {
+        for again in [false, true] {
+            let mut e = Engine::in_memory(Some(Arc::new(Bow))).unwrap();
+            let say = |e: &mut Engine, t: &str| e.remember("shop", t, None, &[], None).unwrap().id;
+            for _ in 0..2 {
+                let short = say(&mut e, "We deploy to Fly.io");
+                let long = say(&mut e, "We deploy to Fly.io from main");
+                assert_eq!(e.merge(long, &[short]).unwrap(), 1);
+            }
+            if again {
+                say(&mut e, "We deploy to Fly.io");
+            }
+            assert_eq!(e.untidy().unwrap().len(), usize::from(!again));
+            assert_eq!(e.list("shop", 10, None).unwrap().len(), 2);
+            assert!(e.untidy().unwrap().is_empty());
+        }
     }
 
     #[test]
