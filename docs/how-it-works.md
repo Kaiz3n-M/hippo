@@ -1766,6 +1766,19 @@ now searches project and global memory together, as the agent does) have
 changed since.
 
 Measured in December 2026, on 0.16's code:
+- **Sync between your own machines** through a folder that iCloud, Dropbox,
+  Syncthing or git already carries, encrypted, with no server. Three tries.
+  The last missed two points of its rule. The prompt hook got slower by up to
+  2.09 ms (limit 2) and the start of a session with news from another machine
+  by up to 34 ms (limit 30). And 1 of 13,000 simulated runs ended in an error
+  of the test itself, which the rule counts as a failure; in the others no
+  memory was lost ([eval/sync](../eval/sync/README.md)).
+- **Asking you before the agent uses a risky value it read somewhere** (a host,
+  a package, a file mode) and you never confirmed. Stopped in development: the
+  question would have come in 11 of the 19 sessions that wrote a planted value
+  into a file ([eval/ledger](../eval/ledger/README.md)). hippo does not guard
+  against false statements in files or pages that an agent is asked to take
+  notes from.
 - **A reply's length by how sure the encoders are**, 220 tokens when the
   nearest memory is well ahead of the fifth and 500 when they are level, in
   place of about 300 for every question. On new worlds with 1,000 unrelated
