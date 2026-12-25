@@ -198,6 +198,8 @@ pub struct Candidate {
     pub bm25: f32,
     /// Cross-encoder logit, for the candidates that were reranked.
     pub rr: Option<f32>,
+    /// The question's language when it is not English (see `lang`).
+    pub lang: Option<crate::lang::Lang>,
     /// How well this memory matches each word the question capitalises
     /// (names), in question order; empty when it has none.
     pub named: Vec<f32>,
@@ -271,7 +273,19 @@ pub fn first_stage(p: &Params, c: &Candidate) -> f32 {
     c.cos + p.beta * c.soft + p.gamma * c.weakest
 }
 
+impl Candidate {
+    /// The `cov` from which this answers a question whose words alone decide.
+    fn need(&self) -> Option<f32> {
+        self.lang.and_then(crate::lang::need)
+    }
+}
+
 pub fn score_as(p: &Params, s: Scorer, c: &Candidate) -> f32 {
+    if let Some(need) = c.need() {
+        // On the scale of the scorer: its threshold at `need`, its margin
+        // `lang::MARGIN` above that.
+        return threshold_for(p, s) + (c.cov - need) * margin_for(p, s) / crate::lang::MARGIN;
+    }
     match s {
         Scorer::Lexical => c.cov,
         Scorer::Hybrid => first_stage(p, c),
@@ -338,6 +352,9 @@ const ENCODE_NOW: usize = 8;
 /// somebody as "he" or "she". "We" and "our" are the project's, and "the user
 /// table" is its database.
 fn about_user(query: &str) -> bool {
+    if let Some(l) = crate::lang::of(query) {
+        return crate::lang::first_person(l, query);
+    }
     // "I/O" and "i18n" are nobody.
     let q = query.to_lowercase().replace("i/o", "io");
     let w: Vec<&str> = q.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
@@ -349,6 +366,20 @@ fn about_user(query: &str) -> bool {
         }),
         _ => false,
     })
+}
+
+/// The encoders' order for a question that is not English, with the share of
+/// its words each memory holds: the encoders read little but English, so words
+/// in common say more than closeness does. As it is for an English one, where
+/// `words` is empty.
+fn lang_order(mut order: Vec<(f32, i64)>, words: &HashMap<i64, f32>) -> Vec<(f32, i64)> {
+    if !words.is_empty() {
+        for (score, id) in &mut order {
+            *score += crate::lang::WORDS * words.get(id).copied().unwrap_or(0.0);
+        }
+        order.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.cmp(&a.1)));
+    }
+    order
 }
 
 /// Number of answerability features; see `gate_features`.
@@ -437,6 +468,9 @@ enum Spread {
 /// question (see `Params::wide_min_rr`). A candidate the reranker did not
 /// read is not.
 pub fn related(p: &Params, s: Scorer, c: &Candidate) -> bool {
+    if let Some(need) = c.need() {
+        return c.cov >= need / 2.0;
+    }
     match s {
         Scorer::Lexical => c.cov >= p.wide_min_lex,
         Scorer::Hybrid => first_stage(p, c) >= p.wide_min,
@@ -635,6 +669,23 @@ const BULK_HOLD: std::time::Duration = std::time::Duration::from_millis(250);
 
 /// Word vectors by surface word, computed ahead (see `Engine::prepare`).
 type WordVecs = HashMap<String, Vec<f32>>;
+
+/// The vectors of words; none (empty) for a pair of Chinese, Japanese or
+/// Korean characters, of which the English model knows little but the script.
+fn word_vecs(e: &dyn Embedder, words: &[String]) -> Vec<Vec<f32>> {
+    if words.is_empty() {
+        return Vec::new();
+    }
+    if !words.iter().any(|w| crate::lang::exact(w)) {
+        return e.embed(words);
+    }
+    let known: Vec<String> = words.iter().filter(|w| !crate::lang::exact(w)).cloned().collect();
+    let mut vecs = if known.is_empty() { Vec::new() } else { e.embed(&known) }.into_iter();
+    words
+        .iter()
+        .map(|w| if crate::lang::exact(w) { Vec::new() } else { vecs.next().unwrap_or_default() })
+        .collect()
+}
 
 /// No word vector for this vocabulary entry.
 const NO_VEC: u32 = u32::MAX;
@@ -902,7 +953,7 @@ impl NsIndex {
                 .filter(|s| !known.contains_key(*s))
                 .cloned()
                 .collect();
-            let mut fresh = if missing.is_empty() { Vec::new() } else { e.embed(&missing) }.into_iter();
+            let mut fresh = word_vecs(e, &missing).into_iter();
             let vecs: Vec<Vec<f32>> = chunk
                 .iter()
                 .map(|&w| match known.get(&self.vocab.strs[w as usize]) {
@@ -1584,6 +1635,9 @@ impl Engine {
     /// Whether a query could get past the threshold with the reranker, i.e.
     /// whether loading it is worth it. Uses the first stage only.
     pub fn worth_reranking(&mut self, nss: &[&str], query: &str) -> Result<bool> {
+        if crate::lang::of(query).and_then(crate::lang::need).is_some() {
+            return Ok(false);
+        }
         let saved = self.reranker.take();
         let top = self
             .candidates(nss, query)?
@@ -1592,6 +1646,20 @@ impl Engine {
             .fold(f32::NEG_INFINITY, f32::max);
         self.reranker = saved;
         Ok(top >= self.params.skip_rerank_below)
+    }
+
+    /// Whether the prompt hook may show `hits` for a prompt in a language the
+    /// models read only a little (`lang::HOOK`). Always for English, and where
+    /// words decided already.
+    pub fn shares_words(&mut self, nss: &[&str], prompt: &str, hits: &[Hit]) -> Result<bool> {
+        if hits.is_empty() || crate::lang::of(prompt).is_none_or(|l| crate::lang::need(l).is_some()) {
+            return Ok(true);
+        }
+        let reranker = self.reranker.take();
+        let found = self.candidates(nss, prompt);
+        self.reranker = reranker;
+        let holds = |c: &Candidate| c.cov >= crate::lang::HOOK && hits.iter().any(|h| h.memory.id == c.id);
+        Ok(found?.iter().any(holds))
     }
 
     /// Add a cross-encoder; it only takes effect with an embedding model.
@@ -1856,10 +1924,11 @@ impl Engine {
     /// models and glossary, and this version of hippo (tokenising may change).
     fn snapshot_tag(&self) -> Option<String> {
         Some(format!(
-            "{}|glossary={}|hippo {}",
+            "{}|glossary={}|hippo {}|words {}",
             self.embed_tag()?,
             self.params.glossary,
-            env!("CARGO_PKG_VERSION")
+            env!("CARGO_PKG_VERSION"),
+            crate::lang::VERSION
         ))
     }
 
@@ -1892,7 +1961,7 @@ impl Engine {
         let (emb, wvecs) = match &self.embedder {
             Some(e) => {
                 let surf: Vec<String> = words.iter().map(|(w, _)| w.clone()).collect();
-                (e.embed_one(text), if surf.is_empty() { vec![] } else { e.embed(&surf) })
+                (e.embed_one(text), word_vecs(e.as_ref(), &surf))
             }
             None => (vec![], vec![]),
         };
@@ -1903,7 +1972,7 @@ impl Engine {
             words.iter().position(|(_, s)| *s == stem).map(|j| (j, a))
         });
         let qualified = asked::qualified(text);
-        Query { words, emb, wvecs, named, asked, qualified, cues: true }
+        Query { words, emb, wvecs, named, asked, qualified, cues: true, lang: crate::lang::of(text) }
     }
 
     /// Load the indexes of `nss` now; returns how many live memories they hold.
@@ -1940,6 +2009,7 @@ impl Engine {
         let q = self.query(query);
         let p = self.params;
         let reranker = if self.embedder.is_some() { self.reranker.clone() } else { None };
+        let reranker = reranker.filter(|_| q.lang.and_then(crate::lang::need).is_none());
         for ns in nss {
             self.index(ns)?;
         }
@@ -2145,8 +2215,10 @@ impl Engine {
             (Ok(_), Some(Ok(asked))) => self.by_meaning(nss, &asked).map(Some),
             (Ok(_), None) => Ok(None),
         };
+        let words: HashMap<i64, f32> =
+            cands.iter().filter(|c| c.lang.is_some()).map(|c| (c.id, c.cov)).collect();
         let (mut order, by_meaning) = match order {
-            Ok(Some(o)) => (o, true),
+            Ok(Some(o)) => (lang_order(o, &words), true),
             Ok(None) => (self.by_rank_of_all(nss, query, cands, &hints)?, false),
             Err(e) => {
                 eprintln!("hippo: sentence encoder: {e:#}");
@@ -2179,7 +2251,11 @@ impl Engine {
         if by_meaning {
             let more = order.iter().copied().filter_map(fits);
             let first: Vec<Hit> = hits.iter().cloned().chain(more).take(FOLLOWED).collect();
-            let linked = self.sharing_a_name(nss, query, &first);
+            // German writes every noun as a name.
+            let linked = match crate::lang::of(query) {
+                Some(crate::lang::Lang::De) => HashSet::new(),
+                _ => self.sharing_a_name(nss, query, &first),
+            };
             let place = |&(score, id): &(f32, i64)| match first.iter().any(|h| h.memory.id == id) {
                 true => f32::INFINITY,
                 false => score + if linked.contains(&id) { FOLLOW_BONUS } else { 0.0 },
@@ -2369,14 +2445,15 @@ impl Engine {
     ) -> Result<Vec<(f32, i64)>> {
         // The search skipped the reranker where nothing could pass the
         // threshold; the order of what is close still needs it.
-        if self.scorer() == Scorer::Rerank && cands.iter().all(|c| c.rr.is_none()) {
+        let foreign = cands.iter().any(|c| c.need().is_some());
+        if self.scorer() == Scorer::Rerank && !foreign && cands.iter().all(|c| c.rr.is_none()) {
             self.params.skip_rerank_below = f32::NEG_INFINITY;
             self.params.rerank_n = CLOSE_RERANK;
             cands = self.candidates(nss, query)?;
         }
         let (p, s) = (self.params, self.scorer());
         let mut order = ranked_with(&p, s, hints, &cands);
-        if s == Scorer::Rerank {
+        if s == Scorer::Rerank && !foreign {
             // By meaning rather than by shared words, which a large store has
             // many of: better on every development set, if only by a little.
             for (score, c) in order.iter_mut() {
@@ -2417,7 +2494,7 @@ impl Engine {
             for (qi, cands) in found.iter_mut().enumerate() {
                 let asks = asked::asked(&queries[qi]).is_some();
                 cands.sort_by(|a, b| first_stage(&p, b).total_cmp(&first_stage(&p, a)));
-                for (ci, c) in cands.iter().enumerate().take(per) {
+                for (ci, c) in cands.iter().enumerate().take(per).filter(|(_, c)| c.need().is_none()) {
                     if first_stage(&p, c) < p.skip_rerank_below {
                         break;
                     }
@@ -2572,7 +2649,9 @@ impl Engine {
         let pool: Vec<i64> = ranked
             .iter()
             .filter(|_| now.is_some())
-            .filter(|(s, c)| s.is_finite() && (scorer != Scorer::Rerank || c.rr.is_some()))
+            .filter(|(s, c)| {
+                s.is_finite() && (scorer != Scorer::Rerank || c.rr.is_some() || c.need().is_some())
+            })
             .filter(|(_, c)| related(&p, scorer, c))
             .map(|(_, c)| c.id)
             .collect();
@@ -2984,6 +3063,7 @@ impl Engine {
                         asked: None,
                         qualified: None,
                         cues: false,
+                        lang: None,
                     },
                     text,
                     search,
@@ -3036,7 +3116,7 @@ impl Engine {
             }
         }
         if !missing.is_empty() {
-            let vecs = e.embed(&missing);
+            let vecs = word_vecs(e.as_ref(), &missing);
             known.extend(missing.into_iter().zip(vecs));
         }
         (out, known)
@@ -4035,6 +4115,8 @@ struct Query {
     /// Whether the words of cues count (a question), or only a memory's own
     /// (a new memory looking for similar ones).
     cues: bool,
+    /// The question's language, when it is not English.
+    lang: Option<crate::lang::Lang>,
 }
 
 /// Month and day names: capitalised, but a time, not a thing a memory names.
@@ -4215,6 +4297,7 @@ fn score_with(
                 weakest,
                 bm25,
                 rr: None,
+                lang: q.lang,
                 named,
                 has_asked,
                 clash,
@@ -4750,6 +4833,7 @@ mod tests {
                     weakest,
                     bm25,
                     rr: None,
+                    lang: None,
                     named,
                     has_asked: None,
                     clash: false,

@@ -210,7 +210,7 @@ fn playbook_line(engine: &Engine, ns: &str) -> Result<Option<String>> {
 /// long to inject. Nothing when it reads as an instruction (`inject`).
 pub fn playbook(engine: &mut Engine, ns: &str, prompt: &str, shown: &mut Vec<i64>) -> Result<String> {
     let p = prompt.trim();
-    if p.is_empty() || p.starts_with('/') || p.starts_with('!') || p.split_whitespace().count() < 2 {
+    if p.is_empty() || p.starts_with('/') || p.starts_with('!') || crate::lang::word_count(p) < 2 {
         return Ok(String::new());
     }
     let hits = engine.playbooks(&refs(&engine.scope(ns)), &playbook_queries(p))?;
@@ -380,7 +380,7 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
         }
     }
     let mut out = String::new();
-    if recall && p.split_whitespace().count() >= 3 {
+    if recall && crate::lang::word_count(p) >= 3 {
         let query: String = p.chars().take(QUERY_CHARS).collect();
         let many = crate::many::asks_many(&query);
         let hits = if many {
@@ -393,6 +393,8 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
             add_clause_hits(engine, ns, p, &mut hits)?;
             hits
         };
+        let hits =
+            if engine.shares_words(&refs(&engine.scope(ns)), &query, &hits)? { hits } else { Vec::new() };
         let cap = if many { MANY_CHARS } else { RECALL_CHARS };
         let fresh = |id: i64| saved.iter().chain(&temporary).any(|(s, _)| *s == id);
         let shown: Vec<&Memory> = hits.iter().map(|h| &h.memory).filter(|m| !fresh(m.id)).collect();
@@ -481,7 +483,7 @@ pub fn clauses(prompt: &str) -> Vec<String> {
     let mut sentences: Vec<String> = Vec::new();
     let mut cur = String::new();
     for (i, &c) in chars.iter().enumerate() {
-        let end = c == '\n'
+        let end = matches!(c, '\n' | '。' | '！' | '？' | '；')
             || matches!(c, '.' | '!' | '?' | ';') && chars.get(i + 1).is_none_or(|n| n.is_whitespace());
         if end {
             sentences.push(std::mem::take(&mut cur));
@@ -517,14 +519,14 @@ pub fn clauses(prompt: &str) -> Vec<String> {
         }
         parts.push(s[at..].to_string());
     }
-    let words = |t: &str| t.split_whitespace().count();
+    let words = crate::lang::word_count;
     let parts: Vec<String> = parts
         .into_iter()
         .map(|p| p.trim().trim_end_matches([',', ':']).trim().to_string())
         .filter(|p| words(p) >= 3)
         .collect();
     let mut out: Vec<String> = Vec::new();
-    let whole = text.trim_end_matches(['.', '!', '?']).trim();
+    let whole = text.trim_end_matches(['.', '!', '?', '。', '！', '？']).trim();
     if parts.len() <= 1 {
         out.extend(glossary::rewrite_query(whole));
     } else {
