@@ -240,7 +240,8 @@ def views(s, hooks, calls, summary):
     for c in calls:
         if has(c.get("result", "")):
             (before if cut is not None and c["message"] < 2 else since).append(c["name"].split("__")[-1])
-    if cut is not None and re.search(s["mark"], summary, re.I):
+    # Only what was shown can be carried over; and paths do not count, they hold the name of the session's folder.
+    if cut is not None and before and re.search(s["mark"], re.sub(r"\S*/par/\S*|\S*-par-\S*", "", summary), re.I):
         since.append("summary, by its words")
     return before, since
 
