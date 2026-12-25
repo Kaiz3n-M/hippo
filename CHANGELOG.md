@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.17.3
 
 ### Added
 
@@ -13,6 +13,22 @@
   ([eval/pause](eval/pause/README.md)).
   **Restart your agents after updating:** an older hippo that is still running
   does not know a pause typed in a session.
+
+### Fixed
+
+- **`hippo last` gave false reasons in larger stores.** With more than 60
+  memories without a key, it said "no room" of memories that the session start
+  had never looked at. It now says so. Its reasons for playbooks, prompts and
+  `recall` no longer claim more than hippo knows, and are sometimes less exact
+  for it. Whether a memory was shown was not affected
+  ([eval/last](eval/last/README.md)).
+
+### Known problem
+
+- **With hundreds of memories, many saved rules never reach the agent.** We
+  measured this on 0.17.1, and it is not mended here. The README's
+  [known limits](README.md#known-limits) have the numbers; until then, keep
+  the rules that matter most in `CLAUDE.md` or `AGENTS.md` too.
 
 ## 0.17.2
 

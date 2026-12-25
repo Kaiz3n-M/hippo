@@ -440,6 +440,13 @@ as CPU mode would. Settings, privacy and cost:
 
 ## Known limits
 
+- **With hundreds of memories, many of your rules never reach the agent.** A
+  session start has room for 8 to 12 lines, and looks only at memories with a
+  key, the 60 newest others, and what you corrected yourself. In our test with
+  about 300 memories and tasks chosen to tempt, the saved rule was broken in
+  90 of 144 sessions, and hippo had not shown it in any of those 90. When it was
+  shown it was kept, 37 of 37 times ([eval/obey](eval/obey/FULL.md)). Keep the
+  rules that matter most in `CLAUDE.md` or `AGENTS.md` too.
 - **English first.** hippo's models are English. In other languages `recall`
   misses more, nothing is captured automatically, and the prompt hook adds
   memories to nearly every prompt in Korean, Russian, German, Spanish, Italian,
