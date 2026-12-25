@@ -181,8 +181,8 @@ It passes only if all of these hold:
 
 ## Result: points 1 to 5 held, the time is still to be measured
 
-Run once, on the code of the commit before this record; nothing was changed
-after. 14 model calls, $0.49 at list price, none repeated. 168 cases: 56 never
+Run once, on the code of the commit before this record; what was changed later
+is below. 14 model calls, $0.49 at list price, none repeated. 168 cases: 56 never
 stored, 58 not shown, 54 shown (4 written as shown were not, and 2 the other way
 round; what happened counts).
 
@@ -210,3 +210,20 @@ On the 150 development cases it was 114 of 115, 107 of them first. There
 `pick.py` found one wording to be false in 6 lines: "it matched, but others
 matched better", said of notes that came close behind the best match but under
 the threshold. It now says "others matched better, and at most a few are shown".
+
+## Changed after the run
+
+A fault found by reading, not by the cases, in how a running server tells that
+only notes were written (`Engine::index`, `last::mark`). A server saved, forgot
+or replaced a memory itself; then the database was restored under it from a copy
+made before, which brought the old mark back; and the server went on with
+memories the database no longer had. The release before looked again. A test
+showed it (`a_copy_restored_over_the_servers_own_writes_is_seen`). Now a server
+skips the look only if it has itself written nothing but notes since it read the
+mark, and a mark counts only while all three triggers behind it are there.
+
+This touches when a server looks through its index again, and nothing of
+matching, noting or wording. Checked by playing the same 168 cases once more, to
+see that nothing else moved, which is no new result: all 168 answers and all 112
+whole answers are the same, clock times aside, and the figures above come out the
+same. The time (point 6) is to be measured on the changed code.

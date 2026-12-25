@@ -1215,8 +1215,10 @@ pub struct Engine {
     /// SQLite's data_version when the indexes were last valid: it changes when
     /// another process (a hook, the CLI) writes to the same database.
     data_version: i64,
-    /// `last::mark` then.
-    mark: Option<i64>,
+    /// `last::mark` then, and the rows this connection had written itself,
+    /// without those of notes (`noted`).
+    mark: (Option<i64>, u64),
+    pub noted: std::cell::Cell<u64>,
     /// Times an index was looked through again.
     synced: usize,
     /// The database's epoch (see `REV_SCHEMA`) the indexes were built against.
@@ -1543,7 +1545,8 @@ impl Engine {
             snapshot_min: snapshot_min(),
             near_min: NEAR_BATCH_MIN,
             data_version: 0,
-            mark: None,
+            mark: (None, 0),
+            noted: Default::default(),
             synced: 0,
             epoch,
             source: source::CLI,
@@ -1681,10 +1684,16 @@ impl Engine {
         let version: i64 = self.conn.query_row("PRAGMA data_version", [], |r| r.get(0))?;
         if version != self.data_version {
             self.data_version = version;
-            // Only notes for `hippo last` were written: the memories are as they were.
+            // Only notes for `hippo last` were written: the memories are as
+            // they were. Not when this connection wrote more than notes since
+            // it read the mark: a copy from before then, restored over it,
+            // brings the old mark back.
+            // No race: read after the version, so what is written between the
+            // two shows in the mark, or else in the next version.
+            let own = self.conn.total_changes() - self.noted.get();
             let mark = crate::last::mark(&self.conn);
-            if mark.is_none() || mark != self.mark {
-                self.mark = mark;
+            if mark.is_none() || (mark, own) != self.mark {
+                self.mark = (mark, own);
                 for idx in self.indexes.values_mut() {
                     idx.stale = true;
                 }

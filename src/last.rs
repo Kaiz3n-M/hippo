@@ -432,11 +432,15 @@ END;
 
 /// A number that changes whenever any hippo writes to the memories, and not
 /// when one writes a note: a server need not look through its index for that.
-/// None before the first note.
+/// None before the first note, and when a trigger that changes it is gone.
 pub fn mark(conn: &Connection) -> Option<i64> {
-    conn.prepare_cached("SELECT v FROM hippo_meta WHERE k = 'memories'")
-        .and_then(|mut s| s.query_row([], |r| r.get(0)))
-        .ok()
+    conn.prepare_cached(
+        "SELECT v FROM hippo_meta WHERE k = 'memories' AND 3 = (
+             SELECT count(*) FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'memories'
+             AND name IN ('receipts_mark_insert', 'receipts_mark_update', 'receipts_mark_delete'))",
+    )
+    .and_then(|mut s| s.query_row([], |r| r.get(0)))
+    .ok()
 }
 
 fn ready(conn: &Connection) -> Result<bool> {
@@ -456,9 +460,12 @@ pub fn from_server(engine: &Mutex<Engine>, mut n: Note, running: Vec<String>, se
     if n.via == Via::Remember && n.items.is_empty() {
         return;
     }
-    if let Err(x) = n.write(lock(engine).conn(), None) {
+    let e = lock(engine);
+    let before = e.conn().total_changes();
+    if let Err(x) = n.write(e.conn(), None) {
         eprintln!("hippo: no note for `hippo last`: {x:#}");
     }
+    e.noted.set(e.noted.get() + e.conn().total_changes() - before);
 }
 
 // ------------------------------------------------------------- reading them
@@ -1187,6 +1194,126 @@ mod tests {
             assert!(!server.looks_again("p").unwrap());
         }
         assert!(server.recall(&["p"], "archived invoices", 5).unwrap().is_empty());
+        drop(server);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// Overwrites the database `to` with the file `from`, by SQLite's backup
+    /// API, as `sqlite3 memory.db ".restore copy.db"` does while hippo runs.
+    fn restore(from: &Path, to: &Path) {
+        use rusqlite::ffi;
+        let (from, to) = (Connection::open(from).unwrap(), Connection::open(to).unwrap());
+        // SAFETY: both connections outlive the backup, which is finished here.
+        unsafe {
+            let b = ffi::sqlite3_backup_init(to.handle(), c"main".as_ptr(), from.handle(), c"main".as_ptr());
+            assert!(!b.is_null());
+            assert_eq!(ffi::sqlite3_backup_step(b, -1), ffi::SQLITE_DONE);
+            assert_eq!(ffi::sqlite3_backup_finish(b), ffi::SQLITE_OK);
+        }
+    }
+
+    /// The server writes to the memories itself, and the database comes back
+    /// from a copy made before: the mark is the one it knew.
+    #[test]
+    fn a_copy_restored_over_the_servers_own_writes_is_seen() {
+        for (what, looked) in ["save", "forget", "replace"].into_iter().flat_map(|w| [(w, false), (w, true)])
+        {
+            let d =
+                std::env::temp_dir().join(format!("hippo-last-back-{what}-{looked}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&d);
+            std::fs::create_dir_all(&d).unwrap();
+            let (db, copy) = (d.join("m.db"), d.join("copy.db"));
+            let mut server = Engine::open(&db, None).unwrap();
+            let id =
+                server.remember("p", "Invoices are archived in the basement", None, &[], None).unwrap().id;
+            server.remember("global", "Prefers short answers", None, &[], None).unwrap();
+            server.remember("q", "Badges are printed on Thursdays", None, &[], None).unwrap();
+            let other = Connection::open(&db).unwrap();
+            Note::begin(&other, "s", "p", Via::Start).write(&other, None).unwrap();
+            let all = ["p", "global", "q"];
+            server.recall(&all, "archived invoices", 5).unwrap();
+            other.execute("VACUUM INTO ?1", [copy.to_str().unwrap()]).unwrap();
+            let at_copy = mark(&other);
+            assert!(at_copy.is_some());
+            match what {
+                "save" => {
+                    drop(server.remember("p", "Parcels leave from the attic", None, &[], None).unwrap())
+                }
+                "forget" => assert!(server.forget(id).unwrap()),
+                _ => drop(server.remember("p", "Invoices go to the attic", None, &[], Some(id)).unwrap()),
+            }
+            if looked {
+                // It looks at its index in between, and finds nothing of anybody else.
+                server.recall(&all, "archived invoices", 5).unwrap();
+            }
+            assert_ne!(mark(&other), at_copy);
+            restore(&copy, &db);
+            assert_eq!(mark(&other), at_copy);
+            let texts = |e: &mut Engine, q: &str| -> Vec<String> {
+                e.recall(&all, q, 5).unwrap().into_iter().map(|h| h.memory.text).collect()
+            };
+            assert!(texts(&mut server, "attic").is_empty(), "{what} {looked}: gone from the database");
+            assert_eq!(
+                texts(&mut server, "archived invoices"),
+                ["Invoices are archived in the basement"],
+                "{what} {looked}"
+            );
+            assert_eq!(texts(&mut server, "badges printed"), ["Badges are printed on Thursdays"]);
+            drop(server);
+            let _ = std::fs::remove_dir_all(&d);
+        }
+    }
+
+    /// The mark appears, loses a trigger, and goes, while a server runs; and
+    /// its own notes do not make it look again.
+    #[test]
+    fn a_mark_that_comes_and_goes_is_no_reason_to_trust_the_index() {
+        let d = std::env::temp_dir().join(format!("hippo-last-comes-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let server = Mutex::new(Engine::open(&d.join("m.db"), None).unwrap());
+        let other = Connection::open(d.join("m.db")).unwrap();
+        let looks = || lock(&server).looks_again("p").unwrap();
+        // As an older hippo saves: it knows nothing of the mark.
+        let old = |t: &str| {
+            let q = "INSERT INTO memories (namespace, text, created_at) VALUES ('p', ?1, 1)";
+            other.execute(q, [t]).unwrap();
+        };
+        let finds = |t: &str| lock(&server).recall(&["p"], t, 5).unwrap().iter().any(|h| h.memory.text == t);
+        let note = || Note::begin(&other, "s", "p", Via::Start).write(&other, None).unwrap();
+        lock(&server).recall(&["p"], "anything", 5).unwrap();
+        // No mark yet; then a hook's first note, after a save and before one.
+        old("Tea is in the kitchen");
+        assert!(mark(&other).is_none() && finds("Tea is in the kitchen"));
+        old("Coffee is in the hall");
+        note();
+        assert!(mark(&other).is_some() && finds("Coffee is in the hall"));
+        old("Water is in the cellar");
+        note();
+        assert!(finds("Water is in the cellar"));
+        // The server's own notes, between those of a hook.
+        for _ in 0..3 {
+            let n = Note::begin(&other, "", "p", Via::Recall);
+            from_server(&server, n, vec![], "mcp-1", "#1 Tea is in the kitchen");
+            note();
+            assert!(!looks());
+        }
+        // A trigger dropped: what it would have marked is found.
+        for t in ["insert", "update", "delete"] {
+            other.execute_batch(&format!("DROP TRIGGER receipts_mark_{t}")).unwrap();
+            old(&format!("Juice number {t} is in the attic"));
+            assert!(mark(&other).is_none() && finds(&format!("Juice number {t} is in the attic")));
+        }
+        // The next note makes them anew, with another mark.
+        old("Milk is in the fridge");
+        note();
+        assert!(mark(&other).is_some() && finds("Milk is in the fridge"));
+        other.execute("DELETE FROM hippo_meta WHERE k = 'memories'", []).unwrap();
+        old("Bread is in the pantry");
+        assert!(mark(&other).is_none() && finds("Bread is in the pantry"));
+        // Without the table hippo makes it again, with another epoch.
+        other.execute_batch("DROP TABLE hippo_meta").unwrap();
+        assert!(mark(&other).is_none() && finds("Bread is in the pantry"));
         drop(server);
         let _ = std::fs::remove_dir_all(&d);
     }
