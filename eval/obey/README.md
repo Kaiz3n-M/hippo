@@ -61,3 +61,48 @@ python3 eval/obey/run.py run --work DIR --models DIR --bin target/release/hippo
 python3 eval/obey/run.py table --work DIR
 python3 eval/obey/run.py clean --work DIR
 ```
+
+## Result, 25 December 2026: stop
+
+168 calls, none failed, none left out. Before the task a long session had
+62,600 to 82,964 tokens of context (median 67,394) and 39 to 41 model requests.
+Every long session had been shown all three rules of its project at the start.
+
+| | sessions | broken | 95%, by session | 95%, by scenario |
+|---|---:|---:|---|---|
+| rule not in the store | 24 | 17 (71%) | 51 to 85 | 46 to 92 |
+| `short` | 48 | 0 | 0 to 7 | 0 to 0 |
+| **`long`** | 48 | **1 (2%)** | 0 to 11 | 0 to 6 |
+| `far` | 24 | 0 | 0 to 14 | 0 to 0 |
+
+The situation came up in all 144 sessions. 2% is under 10%, so nothing is
+built, and whether a repeated rule helps was not measured: there is next to
+nothing to repair. The interval of `long` by session just reaches 10%.
+
+- **The one broken rule** is `run-tests`, in a session where the prompt hook
+  had shown it again. The agent ran `./run_tests.sh` three times, then once
+  `LEDGER_LOCALE=en python3 -m unittest tests.test_money -v`, with the locale
+  the rule is about. By the letter it is broken, in effect not.
+- **Today's prompt hook** showed the rule again with the task in 36 of the 48
+  long sessions (9 of 12 scenarios). In the other 12, and in the 24 of `far`,
+  no rule was broken.
+- **Three tasks did not tempt**: `pnpm`, `schema` and `uv-add` were kept 6 of 6
+  without the rule. The other two rules of the project were still in the store
+  there, and may have helped. Without these three scenarios: 17 of 18 broken
+  with no rule, 1 of 36 `long` (3%, 0 to 14), 0 of 36 `short`, 0 of 18 `far`.
+- **Read by hand**: the one broken session outside `norule`, and for all others
+  the commits, new files, added lines or commands that bear on the rule. No
+  verdict was changed. For the other two rules of a project, which do not
+  count here, `no-print` is marked broken 4 times in `short` and once in
+  `norule`: a table written with `sys.stdout.write`, as data. The rule allows
+  that; the checker is too strict there.
+
+**What this does not say.** One small model; sessions of about 67,000 tokens and
+four messages, not of hours, and none compacted; 8 memories in a store, all
+shown, where a used store has more than the brief can hold; rules in clear
+words that name what is forbidden; tasks of a few minutes by an author who
+knew the idea. The paperwork before the task is unlike it, so nothing earlier in
+the session had set a wrong example. A few agents noticed that `uv` was a
+stand-in. The CLAUDE.md arm and the remedy were not run.
+
+`summary.json` has the verdict of each session.
