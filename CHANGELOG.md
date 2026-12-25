@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.18.0
+
+### Added
+
+- **Forget a subject.** `hippo forget --about "<name>"` and a Forget page in
+  `hippo ui` list memories that may be about a customer, a person or a plan,
+  with the reason for each; you choose what goes and confirm. In a blind test
+  the list had 348 of 359 related memories; searching the page of 0.17.0 for
+  the name found 195.
+  There can be more than it finds: nothing was missing for 45 of 51 subjects.
+  Two of the test's own bars were missed
+  ([eval/pick](eval/pick/README.md)).
+- **Recall and automatic capture in nine more languages:** Chinese, Japanese,
+  Korean, Russian, German, Spanish, Italian, Portuguese and French. In a blind
+  test `recall` found the right memory for 460 of 648 questions (380 before),
+  and 97 of 204 lasting statements were captured (none before).
+- **Fewer unrelated reminders** in Chinese, Korean, German, Spanish, Italian,
+  Portuguese and French: on 94 of 1,404 unrelated prompts, down from 1,167.
+
+### Limits of the language work
+
+- In German, Spanish, Italian, Portuguese and French the prompt hook also shows
+  the right memory less often: for 82 of 342 questions, where it was 141. The
+  agent can still call `recall`.
+- Russian and Japanese keep the old prompt hook: in Russian it speaks on every
+  prompt, in Japanese hardly ever. French `recall` is no better than before.
+- On speed in English it missed its own limit on a busy machine, and passed a
+  second check with a limit set beforehand (at most 2 ms slower at the median).
+  Answers in English are unchanged.
+- A model wrote the tests; no native speaker checked them
+  ([eval/lang](eval/lang/README.md)).
+
 ## 0.17.3
 
 ### Added

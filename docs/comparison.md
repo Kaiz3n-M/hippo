@@ -456,7 +456,7 @@ This compares its 3.31.0
 ([`7302069`](https://github.com/kitfunso/hippo-memory/commit/7302069b16e2d3403872400e562c5eb7ad4aca4d),
 the commit its npm release was built from), read and run on 22 December 2026,
 with a build of hippo 0.11.3 and the then unreleased changes after it
-(`b6f24f4`); the rows about hippo were brought up to 0.17.3 on 25 December.
+(`b6f24f4`); the rows about hippo were brought up to 0.18.0 on 25 December.
 The rankings were not run again: since 0.14.0 `recall` also adds the closest
 memories, which these figures leave out.
 *Run*, *code* and *docs* mean what they do above; none of its hooks was run
@@ -466,7 +466,7 @@ inside a live agent.
 
 | | this hippo | hippo-memory |
 |---|---|---|
-| `hippo --version` | `hippo 0.17.3` | `3.31.0`, the number alone |
+| `hippo --version` | `hippo 0.18.0` | `3.31.0`, the number alone |
 | Installed by | `install.sh` or `cargo`, to `~/.local/bin` or `~/.cargo/bin` | `npm install -g hippo-memory` |
 | Written in | Rust, one binary | TypeScript, needs Node.js 22.16 or later |
 | MCP server | `hippo serve`, named `hippo` (`hippo-mcp` where that name is taken); tools `remember`, `recall`, `forget`, `list` | `hippo mcp`, named `hippo-memory` in its guides and `hippo` where its installer writes it; 13 tools, all `hippo_…` |
