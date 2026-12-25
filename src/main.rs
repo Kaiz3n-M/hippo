@@ -14,6 +14,7 @@ mod hook;
 mod http;
 mod import;
 mod inject;
+mod last;
 mod links;
 mod many;
 mod mcp;
@@ -171,6 +172,16 @@ enum Cmd {
         /// four times. Only used to find the memory, never shown as its text.
         #[arg(long = "cue", value_name = "WORDS")]
         cues: Vec<String>,
+    },
+    /// What the latest session in this project got from hippo, when and how;
+    /// with a rule or a memory's number, whether it was shown, or why not.
+    Last {
+        /// A memory's number ("#12"), or the rule the agent went against in
+        /// your words ("use pnpm"): the five closest memories, of which you
+        /// pick the one you mean.
+        rule: Option<String>,
+        #[arg(long, hide = true)]
+        scores: bool,
     },
     /// Search memories.
     Recall {
@@ -515,7 +526,7 @@ fn wants_encoder(cli: &Cli) -> bool {
 
 /// The encoder that orders close memories, and the further ones where hippo
 /// has them: only beside the default one.
-type Encoders = (sentence::Sentences, Option<sentence::Sentences>);
+pub type Encoders = (sentence::Sentences, Option<sentence::Sentences>);
 
 fn load_encoders(id: &str, cache: &Path) -> anyhow::Result<Encoders> {
     if id == DEFAULT_ENCODER {
@@ -529,6 +540,18 @@ fn load_encoders(id: &str, cache: &Path) -> anyhow::Result<Encoders> {
         }
     }
     Ok((sentence::Sentences::load(id, cache)?, None))
+}
+
+/// The encoders that are there: a command does not download them.
+fn encoders_on_disk(id: &str, wanted: bool) -> last::Encoders {
+    let cache = home().join("models");
+    if !wanted || !sentence::Sentences::on_disk(id, &cache) {
+        return None;
+    }
+    if sentence::Sentences::three_to_come(id, &cache) {
+        return sentence::Sentences::load(id, &cache).ok().map(|m| (m, None));
+    }
+    load_encoders(id, &cache).ok()
 }
 
 /// Load the sentence encoders (downloading them once) and give them to the
@@ -678,7 +701,34 @@ fn db_path(cli: &Cli) -> PathBuf {
     cli.db.clone().unwrap_or_else(|| home().join("memory.db"))
 }
 
-fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String> {
+/// What a hook does once its output is printed: note it for `hippo last`.
+struct Noted {
+    note: last::Note,
+    conn: NotedIn,
+}
+
+enum NotedIn {
+    Engine(Box<Engine>),
+    Conn(rusqlite::Connection),
+}
+
+impl Noted {
+    fn write(self) {
+        let conn = match &self.conn {
+            NotedIn::Engine(e) => e.conn(),
+            NotedIn::Conn(c) => c,
+        };
+        self.note.write_from_hook(conn, &home());
+    }
+}
+
+/// `who` is set to the session whose hook this is.
+fn run_hook(
+    cli: &Cli,
+    event: HookEvent,
+    format: hook::Format,
+    who: &mut Option<String>,
+) -> Result<(String, Option<Noted>)> {
     let until = std::time::Instant::now() + hook::PATIENCE;
     let mut stdin = String::new();
     std::io::Read::read_to_string(&mut std::io::stdin(), &mut stdin)?;
@@ -687,17 +737,27 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
     // Hooks never download: without models on disk they use keywords.
     let cache = home().join("models");
     let recall = format.recalls_on_prompt();
+    who.clone_from(&input.session_id);
     if matches!(event, HookEvent::PreCompact) {
-        return Ok(session::PRE_COMPACT.to_string());
+        return Ok((session::PRE_COMPACT.to_string(), None));
     }
     if matches!(event, HookEvent::PreTool) {
         if !cli.stop_mistakes {
-            return Ok(String::new());
+            return Ok((String::new(), None));
         }
         // On every command and edit: nothing but the lookup.
-        let Some(conn) = hook::open_quickly(&db_path(cli))? else { return Ok(String::new()) };
+        let Some(conn) = hook::open_quickly(&db_path(cli))? else {
+            return Ok((String::new(), None));
+        };
         let ns = find_project(&conn, &cli.namespace, input.cwd.as_deref()).ns;
-        return hook::pre_tool(&conn, &ns, &input);
+        let (out, ids) = hook::pre_tool(&conn, &ns, &input)?;
+        let noted = input.session_id.as_deref().filter(|_| !ids.is_empty()).map(|id| {
+            let mut note = last::Note::begin(&conn, id, &ns, last::Via::Tool);
+            note.flag(last::flag::SUBAGENT, input.agent_id.is_some());
+            note.shown(ids);
+            note
+        });
+        return Ok((out, noted.map(|note| Noted { note, conn: NotedIn::Conn(conn) })));
     }
     let models = matches!(event, HookEvent::Prompt)
         && recall
@@ -734,6 +794,16 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs() as i64)
         .unwrap_or(0);
+    let via = match event {
+        HookEvent::SessionStart => Some(last::Via::Start),
+        HookEvent::Prompt => Some(last::Via::Prompt),
+        _ => None,
+    };
+    let mut note =
+        via.zip(input.session_id.as_deref()).map(|(via, id)| last::Note::begin(engine.conn(), id, &ns, via));
+    if note.is_some() {
+        engine.trace.start();
+    }
     let out = match event {
         HookEvent::SessionStart => {
             session::sweep(&home());
@@ -804,7 +874,11 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
             // Model mode, stage `prompt` (opt-in): drop what the model says does
             // not apply; on any error or past its timeout, the CPU output stays.
             let out = match llm(cli).filter(|c| c.uses(model::Stage::Prompt)) {
-                Some(c) => model::recall::filter_hook(&c, &input.prompt, &out).unwrap_or(out),
+                Some(c) => {
+                    let kept = model::recall::filter_hook(&c, &input.prompt, &out).unwrap_or(out.clone());
+                    engine.trace.filtered(&out, &kept);
+                    kept
+                }
                 None => out,
             };
             // Added after the model's filter, which reads line by line.
@@ -828,13 +902,43 @@ fn run_hook(cli: &Cli, event: HookEvent, format: hook::Format) -> Result<String>
                 st.transcript.clone_from(&input.transcript_path);
                 (st.ns, st.seen, st.root) = (ns.clone(), now, in_tree.to_string());
                 st.branch = goon::branch(&st.root);
+                // Nothing matched: no write of its own for `hippo last`.
+                if let Some(q) = note.as_mut().filter(|_| engine.trace.nothing() || !recall).and_then(|n| {
+                    close_prompt(n, &engine, &input, recall);
+                    n.quiet()
+                }) {
+                    st.add_quiet(q);
+                    note = None;
+                }
                 session::save(&home(), id, &st);
             }
             out
         }
     };
     engine.leak_indexes();
-    Ok(out)
+    if let Some(n) = &mut note {
+        if matches!(event, HookEvent::Prompt) {
+            close_prompt(n, &engine, &input, recall);
+        } else {
+            let source = input.source.as_deref().unwrap_or("");
+            n.took(engine.trace.take());
+            n.flag(last::flag::RESUMED, source == "resume");
+            n.flag(last::flag::COMPACTED, source == "compact");
+        }
+    }
+    Ok((out, note.map(|note| Noted { note, conn: NotedIn::Engine(Box::new(engine)) })))
+}
+
+/// What the search for a prompt left behind goes into its note.
+fn close_prompt(n: &mut last::Note, engine: &Engine, input: &hook::Input, recall: bool) {
+    n.took(engine.trace.take());
+    n.flag(last::flag::WORDS, engine.scorer() == engine::Scorer::Lexical);
+    let p = input.prompt.trim();
+    n.flag(last::flag::COMMAND, p.is_empty() || p.starts_with(['/', '!']));
+    n.flag(last::flag::SHORT, p.split_whitespace().count() < 3);
+    if !recall {
+        n.unheard();
+    }
 }
 
 /// `hippo list | head` should stop quietly, as Unix tools do, instead of
@@ -963,11 +1067,20 @@ async fn run() -> Result<()> {
     }
     if let Cmd::Hook { event, format } = cli.cmd {
         // Never block or break the user's prompt: errors mean no output.
-        let out = run_hook(&cli, event, format).unwrap_or_else(|x| {
+        let start = matches!(event, HookEvent::SessionStart);
+        let mut who = None;
+        let (out, noted) = run_hook(&cli, event, format, &mut who).unwrap_or_else(|x| {
             eprintln!("hippo hook: {x:#}");
-            if matches!(event, HookEvent::SessionStart) { hook::not_working(&x) } else { String::new() }
+            if let Some(id) = who.filter(|_| start || matches!(event, HookEvent::Prompt)) {
+                session::lost_note(&home(), &id, last::clock() as i64);
+            }
+            (if start { hook::not_working(&x) } else { String::new() }, None)
         });
-        print!("{}", format.render(matches!(event, HookEvent::SessionStart), &out));
+        print!("{}", format.render(start, &out));
+        // Only what went out was shown.
+        if let Some(n) = noted.filter(|_| std::io::Write::flush(&mut std::io::stdout()).is_ok()) {
+            n.write();
+        }
         return Ok(());
     }
     // A first `serve` must not download models before answering the MCP
@@ -1114,6 +1227,9 @@ async fn run() -> Result<()> {
     if matches!(cli.cmd, Cmd::Recall { .. } | Cmd::List { .. } | Cmd::Remember { .. } | Cmd::Forget { .. }) {
         team_sync(&mut engine);
     }
+    // The agent may have run it: nothing says whose shell this is.
+    let wanted = wants_encoder(&cli);
+    let in_shell = last::Note::begin(engine.conn(), "", &ns, last::Via::Shell);
     let llm_cfg =
         if matches!(cli.cmd, Cmd::Serve { .. } | Cmd::Consolidate { .. }) { llm(&cli) } else { None };
     match cli.cmd {
@@ -1236,6 +1352,7 @@ async fn run() -> Result<()> {
             }
             if let Some(p) = mcp::playbook_by_id(&engine, &scope, &query)? {
                 println!("{p}");
+                in_shell.write_from_shell(engine.conn(), &p, vec![]);
                 return Ok(());
             }
             let hits = engine.recall(&scope, &query, k)?;
@@ -1244,6 +1361,7 @@ async fn run() -> Result<()> {
                 println!("no memory");
             }
             let notes = mcp::reply_notes(&engine, &hits.iter().map(|h| &h.memory).collect::<Vec<_>>());
+            let ids = hits.iter().map(|h| h.memory.id).collect();
             for h in hits {
                 if scores {
                     println!("{:.3}  {}", h.score, mcp::line_noted(&h.memory, &notes));
@@ -1251,9 +1369,14 @@ async fn run() -> Result<()> {
                     println!("{}", mcp::line_noted(&h.memory, &notes));
                 }
             }
-            if let Some(b) = books {
+            if let Some(b) = &books {
                 println!("{b}");
             }
+            in_shell.write_from_shell(engine.conn(), books.as_deref().unwrap_or(""), ids);
+        }
+        Cmd::Last { rule, scores } => {
+            let encoders = rule.as_ref().and_then(|_| encoders_on_disk(&cli.encoder, wanted));
+            print!("{}", last::run(&mut engine, &encoders, &ns, &home(), rule.as_deref(), scores)?);
         }
         Cmd::Forget { id } => {
             println!("{}", if engine.forget(id)? { "forgot" } else { "not found" });
@@ -1268,6 +1391,8 @@ async fn run() -> Result<()> {
                     if playbook::is_memory(m) { playbook::pointer(m) } else { mcp::line_noted(m, &notes) }
                 );
             }
+            let ids = mems.iter().filter(|m| !playbook::is_memory(m)).map(|m| m.id).collect();
+            in_shell.write_from_shell(engine.conn(), "", ids);
         }
         Cmd::Export { only } => {
             let n = transfer::export(&mut engine, only.as_deref(), &mut std::io::stdout().lock())?;

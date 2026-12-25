@@ -110,6 +110,44 @@ pub struct State {
     pub shown: Vec<(i64, bool)>,
     #[serde(default)]
     pub shown_to: u64,
+    /// When a note for `hippo last` could not be written, the latest times.
+    #[serde(default)]
+    pub lost: Vec<i64>,
+    /// The latest prompts for which no memory matched, for `hippo last`.
+    #[serde(default)]
+    pub quiet: Vec<Quiet>,
+}
+
+/// A prompt for which no memory matched: when, the highest memory number
+/// then, the project, and `last::flag`s.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct Quiet {
+    pub at: f64,
+    pub top: i64,
+    pub ns: String,
+    pub flags: String,
+}
+
+pub const MAX_QUIET: usize = 100;
+
+impl State {
+    pub fn add_quiet(&mut self, q: Quiet) {
+        self.quiet.push(q);
+        let over = self.quiet.len().saturating_sub(MAX_QUIET);
+        self.quiet.drain(..over);
+    }
+}
+
+/// `State::quiet` of every session, with its file's name.
+pub fn quiet(home: &Path) -> Vec<(String, Vec<Quiet>)> {
+    let files = std::fs::read_dir(dir(home)).into_iter().flatten().flatten().map(|e| e.path());
+    files
+        .filter(|p| p.extension() == Some("json".as_ref()))
+        .filter_map(|p| {
+            let st: State = serde_json::from_str(&std::fs::read_to_string(&p).ok()?).ok()?;
+            Some((p.file_stem()?.to_str()?.to_string(), st.quiet))
+        })
+        .collect()
 }
 
 /// Times a session is asked about slips.
@@ -144,9 +182,15 @@ const ACTIVE_SECS: i64 = 30 * 60;
 /// run there at once, so a session-scoped memory is never put in the wrong
 /// session; the server then uses a session of its own.
 pub fn active(home: &Path, ns: &str, root: &str, now: i64) -> Option<String> {
+    let mut all = running(home, ns, root, now);
+    all.pop().filter(|_| all.is_empty())
+}
+
+/// All of them.
+pub fn running(home: &Path, ns: &str, root: &str, now: i64) -> Vec<String> {
     let recent = std::time::Duration::from_secs(ACTIVE_SECS as u64);
-    let mut found: Option<String> = None;
-    for e in std::fs::read_dir(dir(home)).ok()?.flatten() {
+    let mut found = Vec::new();
+    for e in std::fs::read_dir(dir(home)).into_iter().flatten().flatten() {
         let fresh = e.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok());
         if fresh.is_none_or(|d| d > recent) {
             continue;
@@ -163,10 +207,7 @@ pub fn active(home: &Path, ns: &str, root: &str, now: i64) -> Option<String> {
         };
         let elsewhere = !root.is_empty() && !st.root.is_empty() && st.root != root;
         if st.ns == ns && !elsewhere && now - st.seen <= ACTIVE_SECS {
-            if found.is_some() {
-                return None;
-            }
-            found = Some(id.to_string());
+            found.push(id.to_string());
         }
     }
     found
@@ -204,6 +245,17 @@ pub fn forget_shown(home: &Path, id: &str, now: i64) {
     }
 }
 
+/// A note for `hippo last` could not be written.
+pub fn lost_note(home: &Path, id: &str, at: i64) {
+    let mut st = load(home, id, at);
+    st.lost.push(at);
+    let over = st.lost.len().saturating_sub(MAX_LOST);
+    st.lost.drain(..over);
+    save(home, id, &st);
+}
+
+const MAX_LOST: usize = 10;
+
 /// A change to a taught playbook was held back until the user answers.
 pub fn hold(home: &Path, id: &str, now: i64) {
     let mut st = load(home, id, now);
@@ -216,9 +268,14 @@ fn dir(home: &Path) -> PathBuf {
 }
 
 fn path(home: &Path, session: &str) -> Option<PathBuf> {
+    name(session).map(|id| dir(home).join(format!("{id}.json")))
+}
+
+/// The name of a session's file.
+pub fn name(session: &str) -> Option<String> {
     let id: String =
         session.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').collect();
-    (!id.is_empty() && id.len() <= 128).then(|| dir(home).join(format!("{id}.json")))
+    (!id.is_empty() && id.len() <= 128).then_some(id)
 }
 
 pub fn load(home: &Path, session: &str, now: i64) -> State {

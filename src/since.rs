@@ -16,6 +16,7 @@
 
 use crate::engine::{Engine, Memory};
 use crate::hook::{fenced, refs};
+use crate::last::Why;
 use crate::session::State;
 use crate::{inject, playbook, secrets, stack, text};
 use anyhow::Result;
@@ -201,6 +202,7 @@ pub fn note(
             Now::By(new) if seen.contains(&new) || keep.iter().any(|(x, _)| *x == new) => {}
             Now::By(new) if lines.len() < LINES => match line(e, &scope, id, new)? {
                 Some(l) => {
+                    e.trace.put(new, Why::Shown);
                     lines.push(l);
                     keep.push((new, temporary));
                 }

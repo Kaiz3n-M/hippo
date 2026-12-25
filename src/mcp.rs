@@ -2,6 +2,7 @@
 //! ends up in the calling model's context.
 
 use crate::engine::{Engine, Expiry, FOLLOWED, Hit, Memory, RememberOutcome, lock, source};
+use crate::last::{self, Via};
 use crate::stale;
 use crate::text::approx_tokens;
 use crate::{guard, inject, playbook, project, secrets};
@@ -29,6 +30,8 @@ pub struct Hippo {
     /// The agent session session-scoped memories belong to, once one was
     /// saved here; until then it is looked up on each call.
     session: Arc<Mutex<Option<String>>>,
+    /// A name for this server in the notes of `last`.
+    server: Arc<str>,
     /// Model mode (`model`); None in CPU mode.
     llm: Option<Arc<crate::model::Config>>,
     tool_router: ToolRouter<Self>,
@@ -653,6 +656,7 @@ impl Hippo {
             repo: None,
             home: None,
             session: Arc::new(Mutex::new(None)),
+            server: format!("{}{}-{}", last::SERVER, std::process::id(), last::clock() as i64).into(),
             llm: None,
             tool_router: Self::tool_router(),
         }
@@ -959,7 +963,7 @@ impl Hippo {
         Check: <how to tell it worked>\". Every step as the user gave it, in their order; add \
         \"Not when: …\" only for a limit they stated. Always add cues: other words it may be asked for by.")]
     async fn remember(&self, Parameters(a): Parameters<RememberArgs>) -> Result<CallToolResult, McpError> {
-        caught(|| self.remember_now(a))
+        caught(|| self.noted(Via::Remember, None, || self.remember_now(a)))
     }
 
     #[tool(description = "Look up stored memories relevant to a question, including before asking the \
@@ -970,7 +974,7 @@ impl Hippo {
         than guess; you may add what is close, as what it is. When the answer hangs on a person or thing that \
         one of them names, or a part of it is missing, call again with that name or part before you answer.")]
     async fn recall(&self, Parameters(a): Parameters<RecallArgs>) -> Result<CallToolResult, McpError> {
-        caught(|| self.recall_now(a))
+        caught(|| self.noted(Via::Recall, a.namespace.clone(), || self.recall_now(a)))
     }
 
     #[tool(description = "Delete a memory by id, or by key (with its history).")]
@@ -980,7 +984,7 @@ impl Hippo {
 
     #[tool(description = "List the most recent memories, optionally under a key prefix.")]
     async fn list(&self, Parameters(a): Parameters<ListArgs>) -> Result<CallToolResult, McpError> {
-        caught(|| self.list_now(a))
+        caught(|| self.noted(Via::List, a.namespace.clone(), || self.list_now(a)))
     }
 }
 
@@ -991,6 +995,36 @@ const WORDS_ONLY: &str = "(hippo's search models are not downloaded yet, so this
 
 /// What the tools do.
 impl Hippo {
+    /// `call`, and a note of the memories in its reply for `hippo last`.
+    fn noted(
+        &self,
+        via: Via,
+        named: Option<String>,
+        call: impl FnOnce() -> Result<CallToolResult, McpError>,
+    ) -> Result<CallToolResult, McpError> {
+        let (note, root) = {
+            let e = lock(&self.engine);
+            let mut n = last::Note::begin(e.conn(), "", &self.namespace, via);
+            let scope = match via {
+                Via::List => vec![self.ns(&e, named)],
+                _ => self.search_scope(&e, named).map_or_else(|_| vec![], |s| s.0),
+            };
+            let own = scope.contains(&self.namespace);
+            let user = scope.iter().any(|s| s == GLOBAL);
+            n.flag(last::flag::USER_ONLY, !own && user);
+            n.flag(last::flag::ELSEWHERE, !own && !user);
+            n.flag(last::flag::PROJECT_ONLY, own && !user);
+            n.flag(last::flag::WORDS, e.scorer() == crate::engine::Scorer::Lexical);
+            (n, e.code.as_ref().map(|c| c.root.to_string_lossy().into_owned()).unwrap_or_default())
+        };
+        let r = call()?;
+        let said: String = r.content.iter().filter_map(|c| c.as_text()).map(|t| t.text.as_str()).collect();
+        let now = last::clock() as i64;
+        let running = self.home.as_deref().map(|h| crate::session::running(h, &self.namespace, &root, now));
+        last::from_server(&self.engine, note, running.unwrap_or_default(), &self.server, &said);
+        Ok(r)
+    }
+
     fn remember_now(&self, mut a: RememberArgs) -> Result<CallToolResult, McpError> {
         if let Some(why) = too_long(&a.text) {
             return Err(McpError::invalid_params(why, None));

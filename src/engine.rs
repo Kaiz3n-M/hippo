@@ -7,6 +7,7 @@ use crate::change;
 use crate::cues;
 use crate::embed::{self, Embedder};
 use crate::glossary;
+use crate::last::Why;
 use crate::mcp::GLOBAL;
 use crate::playbook;
 use crate::private;
@@ -1214,6 +1215,12 @@ pub struct Engine {
     /// SQLite's data_version when the indexes were last valid: it changes when
     /// another process (a hook, the CLI) writes to the same database.
     data_version: i64,
+    /// `last::mark` then, and the rows this connection had written itself,
+    /// without those of notes (`noted`).
+    mark: (Option<i64>, u64),
+    pub noted: std::cell::Cell<u64>,
+    /// Times an index was looked through again.
+    synced: usize,
     /// The database's epoch (see `REV_SCHEMA`) the indexes were built against.
     epoch: i64,
     /// Where new memories come from (see `source`), stored with each one.
@@ -1235,6 +1242,8 @@ pub struct Engine {
     pub view: Option<project::View>,
     /// `View::apart` of a view, as of (data_version, total_changes).
     apart: std::cell::RefCell<Option<Apart>>,
+    /// What became of the memories that matched, for `hippo last`.
+    pub trace: crate::last::Tracer,
 }
 
 type Apart = ((project::View, i64, u64), HashSet<i64>);
@@ -1536,6 +1545,9 @@ impl Engine {
             snapshot_min: snapshot_min(),
             near_min: NEAR_BATCH_MIN,
             data_version: 0,
+            mark: (None, 0),
+            noted: Default::default(),
+            synced: 0,
             epoch,
             source: source::CLI,
             session: None,
@@ -1545,6 +1557,7 @@ impl Engine {
             code: None,
             view: None,
             apart: Default::default(),
+            trace: Default::default(),
         })
     }
 
@@ -1671,8 +1684,19 @@ impl Engine {
         let version: i64 = self.conn.query_row("PRAGMA data_version", [], |r| r.get(0))?;
         if version != self.data_version {
             self.data_version = version;
-            for idx in self.indexes.values_mut() {
-                idx.stale = true;
+            // Only notes for `hippo last` were written: the memories are as
+            // they were. Not when this connection wrote more than notes since
+            // it read the mark: a copy from before then, restored over it,
+            // brings the old mark back.
+            // No race: read after the version, so what is written between the
+            // two shows in the mark, or else in the next version.
+            let own = self.conn.total_changes() - self.noted.get();
+            let mark = crate::last::mark(&self.conn);
+            if mark.is_none() || (mark, own) != self.mark {
+                self.mark = (mark, own);
+                for idx in self.indexes.values_mut() {
+                    idx.stale = true;
+                }
             }
             // Another database under the same path (restored with SQLite's
             // backup API from a copy older than the change tracking): revs
@@ -1686,6 +1710,7 @@ impl Engine {
         match self.indexes.remove(ns) {
             Some(mut idx) => {
                 if idx.stale {
+                    self.synced += 1;
                     self.sync(ns, &mut idx)?;
                 }
                 self.indexes.insert(ns.to_string(), idx);
@@ -1696,6 +1721,13 @@ impl Engine {
             }
         }
         Ok(self.indexes.get_mut(ns).expect("just inserted"))
+    }
+
+    #[cfg(test)]
+    pub fn looks_again(&mut self, ns: &str) -> Result<bool> {
+        let before = self.synced;
+        self.index(ns)?;
+        Ok(self.synced != before)
     }
 
     fn open_index(&mut self, ns: &str) -> Result<NsIndex> {
@@ -2440,7 +2472,11 @@ impl Engine {
         for cands in &found {
             let mut ranked: Vec<(f32, &Candidate)> = cands.iter().map(|c| (score_as(&p, s, c), c)).collect();
             ranked.sort_by(|a, b| b.0.total_cmp(&a.0));
-            if abstains(&p, s, &ranked) {
+            let silent = abstains(&p, s, &ranked);
+            for (_, c) in ranked.iter().filter(|(x, _)| self.trace.on() && *x >= self.threshold()) {
+                self.trace.put(c.id, if silent { Why::Check } else { Why::Outranked });
+            }
+            if silent {
                 continue;
             }
             let (score, c) = ranked[0];
@@ -2504,6 +2540,7 @@ impl Engine {
         hits.retain(|h| crate::stack::asks::fits(query, &h.memory));
         if hits.len() < n {
             let t = self.threshold();
+            hits.iter().filter(|h| h.score < t).for_each(|h| self.trace.unmatched(h.memory.id));
             hits.retain(|h| h.score >= t);
         }
         Ok(hits)
@@ -2529,6 +2566,8 @@ impl Engine {
             .filter(|d| d.alive && window.contains(d.mem.created_at) && !hidden.contains(&d.mem.id))
             .map(|d| d.mem.id)
             .collect();
+        self.trace.window();
+        in_window.iter().for_each(|&id| self.trace.put(id, Why::Outranked));
         if in_window.is_empty() {
             return Ok(vec![]);
         }
@@ -2579,10 +2618,20 @@ impl Engine {
         let Some(&(top, _)) = ranked.first() else {
             return Ok(vec![]);
         };
-        if abstains(&p, scorer, &ranked) {
+        let silent = abstains(&p, scorer, &ranked);
+        let floor = if spread == Spread::Close { top - margin_for(&p, scorer) } else { f32::NEG_INFINITY };
+        if self.trace.on() {
+            // Those that are returned are noted as shown later, over this.
+            let (t, why) = (self.threshold(), if silent { Why::Check } else { Why::Outranked });
+            for (_, c) in ranked.iter().filter(|(s, c)| {
+                score_as(&p, scorer, c) >= t || !silent && spread == Spread::Close && *s >= floor
+            }) {
+                self.trace.put(c.id, why);
+            }
+        }
+        if silent {
             return Ok(vec![]);
         }
-        let floor = if spread == Spread::Close { top - margin_for(&p, scorer) } else { f32::NEG_INFINITY };
         let about = |c: &Candidate| {
             spread != Spread::Related || related(&p, scorer, c) || hints.events.contains(&c.id)
         };
@@ -3586,6 +3635,25 @@ impl Engine {
         let ids = view.apart(&self.conn)?;
         *self.apart.borrow_mut() = Some((at, ids.clone()));
         Ok(ids)
+    }
+
+    /// The memories under this project's names that are another project's.
+    pub fn kept_apart(&self) -> Result<HashSet<i64>> {
+        self.apart()
+    }
+
+    /// The cosine of `query` to each text; empty without a model.
+    pub fn closeness(&self, query: &str, texts: &[String]) -> Vec<f32> {
+        let Some(m) = &self.embedder else { return vec![] };
+        let q = m.embed_one(query);
+        m.embed(texts).iter().map(|v| embed::dot(&q, v)).collect()
+    }
+
+    /// The reranker's score of `query` with each text; None without one.
+    pub fn read_pairs(&self, query: &str, texts: &[&str]) -> Result<Option<Vec<f32>>> {
+        let Some(r) = &self.reranker else { return Ok(None) };
+        let docs: Vec<String> = texts.iter().map(|t| self.rerank_text(t, false)).collect();
+        r.score(query, &docs.iter().map(String::as_str).collect::<Vec<_>>()).map(Some)
     }
 
     /// The namespaces that are project `ns`: its own, and the names it had
