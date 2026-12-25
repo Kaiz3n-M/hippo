@@ -77,3 +77,49 @@ subjects, 95%.
 
 Reported without a bar: the list without models, and with the two other names
 Sonnet thought of. If a point fails, it is said here as it is.
+
+## Result
+
+Run once, on the frozen build. 51 of the 64 subjects were valid (13 left out by
+`gen.py`: a mark that was not only where it should be), 12 of them in stores of about
+1,000 memories, 359 pieces. The set cost $1.36.
+
+| | pieces listed at first | 95% | whole subjects | to read, median | worst |
+|---|---:|---|---:|---:|---:|
+| new | 348 of 359 (96.9%) | 94.2% to 99.2% | 45 of 51 (77% to 94%) | 44 | 58 |
+| in stores of about 340 | 270 of 275 (98.2%) | 95.9% to 100% | 36 of 39 | 42 | 51 |
+| in stores of about 1,000 | 78 of 84 (92.9%) | 84.5% to 100% | 9 of 12 | 49 | 58 |
+| new, with two more names | 352 of 359 (98.1%) | 96.1% to 99.4% | 46 of 51 | 52 | 66 |
+| new, without models | 347 of 359 (96.7%) | 93.6% to 99.2% | 45 of 51 | 41 | 58 |
+| 0.17.0, `hippo recall` | 185 of 359 (51.5%) | 48.2% to 54.6% | 0 of 51 | 4 | 5 |
+| 0.17.0, `hippo recall -k 60` | 189 of 359 (52.6%) | 50.0% to 55.1% | 0 of 51 | 4 | 15 |
+| 0.17.0, the page: asked, and "Find a word" | 195 of 359 (54.3%) | 51.3% to 57.1% | 0 of 51 | 6 | 7 |
+
+1. **Completeness: met.** Lower end 94.2%, whole subjects 88%. In the large stores
+   alone the lower end is 84.5%, on 12 subjects; the bar was set for all together.
+2. **Better than 0.17.0: met**, by 42.6 points.
+3. **Length: met.** Every list was cut, and all 51 say so rightly. Most of what one
+   reads is about something else: 7 of 44.
+4. **Deleting: missed by the letter, in 1 of 51 subjects.** 357 times no
+   confirmation, nothing gone. 700 choices deleted in 102 runs, all other rows the
+   same (51,566). In 15-1 the mark "6%" was still in `memory.db`, both ways, with
+   the server open and after. Repeated on a copy and looked at: the two bytes are
+   part of the numbers of the vectors of three memories that stay (19, 173, 307),
+   and none of the 9 deleted texts is in the file. So it is the test's mark that is
+   too short, not a rest of the text. The quoted sentence was in the session's file
+   beforehand in 68 of the 102 runs, and in none afterwards.
+5. **Ordinary use: missed by the letter, 758 of 759 replies the same.** One Stop
+   hook asked its question in the new build only. The hook compares whole seconds.
+   That session repeated 24 times: the old build differs from itself in the same reply
+   in 6, from the new one in 1. The tool list is the same, so no tokens. Prompt hook:
+   109.1 and 105.2 ms, median of the paired differences -2.0 ms.
+6. **Time: met.** Median 1.9 s, in the large stores 2.1 s, worst 3.6 s, on a busy
+   machine.
+7. **Wording: met**, by reading it; no test checks it.
+
+What was missed says it with neither the name nor a shared rare word, or is two steps
+away: "Tobi's search dog Mosk ..." for Tobiah, "Veltrazine makes the developer drowsy"
+for "my migraines". Health, called by an everyday word, is the weakest kind.
+
+The set was written by a model and the choices were made by the key, not by a person.
+Whether people choose well from such a list is not tested.
