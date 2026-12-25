@@ -62,6 +62,16 @@ After that the messages in a shell, the line of `hippo doctor` and one sentence 
 table was run again on that build, against the released 0.17.2; `live.py` was not. The sentence tells a model not to claim a pause
 that hippo did not confirm. It goes to every client but Claude Code and Codex, and no model was asked whether it helps.
 
-The hook's time is open: `timing.py` has the bars and is to be run on a quiet machine. It was only tried for five rounds.
+The hook's time was measured later on the final build (`timing.py`, first and
+only attempt, 1,000 interleaved rounds, 1,000 memories, an M3 Pro in ordinary
+use, load 6 to 7). Differences from 0.17.2 in ms, with the 95% interval of
+their median:
+
+| | bar | 0.17.2 again | never paused | session paused | project paused |
+|---|---|---|---|---|---|
+| prompt, 83.7 ms | 1 | -0.10 (-0.57 to +0.31) | -0.50 (-1.08 to -0.03) | -3.79 (-4.38 to -3.39) | -3.48 (-4.15 to -3.02) |
+| session start, 22.5 ms | 2 | +0.01 (-0.13 to +0.15) | -0.10 (-0.27 to +0.02) | -0.31 (-0.44 to -0.18) | -0.16 (-0.28 to -0.06) |
+
+Met. (Paused prompts are quicker since nothing is looked for to save.)
 
 Not measured: other agents than Claude Code live, `/clear` and compaction in a real Claude Code, Windows.
