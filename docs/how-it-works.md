@@ -1766,6 +1766,10 @@ now searches project and global memory together, as the agent does) have
 changed since.
 
 Measured in December 2026, on 0.16's code:
+- **Repeating a rule when the agent is about to act on it.** Stopped before it
+  was built, for want of a problem: with Haiku 5.5, rules that hippo had shown
+  were broken in 1 of 48 long sessions (about 67,000 tokens later), and in 17
+  of 24 sessions without the rule ([eval/obey](../eval/obey/README.md)).
 - **Sync between your own machines** through a folder that iCloud, Dropbox,
   Syncthing or git already carries, encrypted, with no server. Three tries.
   The last missed two points of its rule. The prompt hook got slower by up to
