@@ -6,12 +6,18 @@
 //! the user explicitly asks to be remembered. Questions, requests, hedges and
 //! anything that sounds like the current task are skipped.
 
+use std::sync::LazyLock;
+
+use regex::Regex;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Scope {
     /// About the user; holds in every project.
     Global,
     /// About the current project.
     Project,
+    /// A request about memory itself ("never save anything about me"): not saved.
+    Nowhere,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -260,7 +266,10 @@ pub fn extract(prompt: &str) -> Vec<Fact> {
     let prose_ok = prompt.len() <= MAX_PROSE && !prompt.contains("</") && !prompt.contains("/>");
     let mut out: Vec<Fact> = Vec::new();
     for s in sentences(prompt) {
-        if let Some(f) = fact(&s, prose_ok).filter(|f| !out.contains(f)) {
+        if let Some(mut f) = fact(&s, prose_ok).filter(|f| !out.contains(f)) {
+            if about_saving(&s) {
+                f.scope = Scope::Nowhere;
+            }
             out.push(f);
         }
         if out.len() == MAX_FACTS {
@@ -417,6 +426,8 @@ pub enum Span {
     Session,
     /// A number of days, for everyone ("this week", "this sprint").
     Days(i64),
+    /// A request about memory itself ("don't save anything today"): not saved.
+    Never,
 }
 
 /// A temporary instruction or fact: steering the user gives for a while,
@@ -466,7 +477,10 @@ pub fn extract_temporary(prompt: &str) -> Vec<Steer> {
     }
     let mut out: Vec<Steer> = Vec::new();
     for s in sentences(prompt) {
-        if let Some(f) = steer(&s).filter(|f| !out.contains(f)) {
+        if let Some(mut f) = steer(&s).filter(|f| !out.contains(f)) {
+            if about_saving(&s) {
+                f.span = Span::Never;
+            }
             out.push(f);
         }
         if out.len() == MAX_FACTS {
@@ -518,6 +532,41 @@ fn steer(sentence: &str) -> Option<Steer> {
     let rule = core.strip_prefix("we ").is_some_and(|r| WE_VERBS.iter().any(|v| r.starts_with(v)));
     let i_want = core.starts_with("i want the ") || core.starts_with("i want all ");
     (instruction || state || rule || i_want).then(|| Steer { text: finish(s), span })
+}
+
+/// Whether a sentence asks the agent or hippo not to keep something: "don't
+/// save anything from this session", "keep that out of your notes". It names
+/// the agent's notes, or what was said here; "never store tokens in the
+/// repo" and "don't save drafts for now" are rules about the code. This only
+/// keeps the request itself from being saved, it does not carry it out.
+pub fn about_saving(sentence: &str) -> bool {
+    const NOT: &str =
+        r"(?:dont|do not|didnt|did not|shouldnt|never|not|stop|avoid) (?:to |ever |please |bother )*";
+    const KEEP: &str = r"(?:sav(?:e|ing)|stor(?:e|ing)|keep(?:ing)?|record(?:ing)?|persist(?:ing)?|remember(?:ing)?|retain(?:ing)?|memori[sz](?:e|ing)|not(?:e|ing)|jot(?:ting)?)";
+    const NOTES: &str = r"(?:your|ur) (?:\w+ )?(?:notes?|notebook|memory|memories)\b";
+    static ASKS: LazyLock<[Regex; 3]> = LazyLock::new(|| {
+        // Where such a request starts: in "the app doesn't save this" there is none.
+        let start = format!(
+            r"(?:^|[,:;(-] ?|\b(?:and|but|please|pls|just|so|also|on|now|today|session|you|remember) ){NOT}"
+        );
+        [
+            // "don't save anything I say", "stop remembering things today"
+            format!(
+                r"{start}{KEEP}(?: down)? (?:anything|any of (?:this|it|that)|things|what)(?: else)?(?: down)?(?: (?:from|in|of|during|about|for) (?:the rest of )?(?:this|todays) (?:\w+ )?(?:session|chat|conversation)\b| about (?:me|my|myself|what (?:i|we))\b| (?:that )?(?:i|we) (?:say|said|tell|told|type|mention|share|paste)\b| today\b| tonight\b| until (?:i|further notice)\b|(?: for now| from now on)?(?: please| pls| thanks)?$)"
+            ),
+            // "don't save this, but …", "I'd rather you not remember that …"
+            format!(
+                r"{start}(?:{KEEP}(?: down)? (?:this|that)(?: one)?(?: down)?(?: please| pls)?(?:$| ?[^\w ]| but\b| for now$| today$)|(?:remember|retain|memori[sz]e) (?:this|that)\b)"
+            ),
+            // "nothing I say goes in your notes", "keep it out of your memory"
+            format!(
+                r"\b{NOT}(?:{KEEP}|put|write|add|go)\b.* (?:in|into|to|for) {NOTES}|\b(?:nothing|none)\b.* (?:in|into|to|for) {NOTES}|\bout of {NOTES}|\b(?:your|ur) notebook (?:shut|closed)|\bstop taking notes\b|\boff the record\b"
+            ),
+        ]
+        .map(|p| Regex::new(&p).unwrap())
+    });
+    let s = sentence.trim().trim_end_matches(['.', '!']).to_lowercase().replace(['\'', '\u{2019}'], "");
+    ASKS.iter().any(|r| r.is_match(&s))
 }
 
 /// Whether a sentence leans on the conversation or the moment: "it", "this

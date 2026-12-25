@@ -409,6 +409,9 @@ pub fn teaching(prompt: &str) -> Option<String> {
                 continue;
             }
             if correction || TEACHING.iter().any(|t| lower.contains(t)) {
+                if capture::about_saving(s) {
+                    return None;
+                }
                 let mut out: String = s.chars().take(SIGNAL_CHARS).collect();
                 if out.len() < s.len() {
                     out.push('…');
