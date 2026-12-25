@@ -1823,6 +1823,13 @@ Measured in December 2026, on 0.16's code:
   got one: what is missing is coverage, not care. On real projects it was 16 of
   65 ([eval/settings](../eval/settings/README.md)).
 
+- **Forgetting all about a subject, left to the agent.** Asked to "forget
+  everything about" something, agents delete what has its name in it: 0 of 20
+  cases complete. With a list of all that may be about it, 12 of 20, where 18
+  were asked for. A second design did no better on development cases: the
+  agent keeps memories it was shown, with reasons one can argue about
+  ([eval/forget](../eval/forget/README.md)).
+
 - **Saying where a memory was read**, when the agent took it over from a page,
   a file or a command's output and the user never said it. The danger is
   real: asked to note what is worth knowing in a file with one false

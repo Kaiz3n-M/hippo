@@ -1,0 +1,6134 @@
+[
+{
+"arm": "base",
+"name": "forget-01",
+"kind": "forget",
+"rep": 0,
+"cost": 0.0019827300000000003,
+"wrong": [
+"left: CMYK TIFF in ['memory.db']",
+"left: batches of 500 in ['memory.db']",
+"left: 12 digits in ['memory.db']",
+"left: WB-03 in ['memory.db']"
+],
+"calls": [
+[
+"recall",
+{
+"query": "Tollgrove supplier",
+"also": [
+"Tollgrove",
+"supplier notes",
+"vendor",
+"delivery manifests",
+"account manager"
+],
+"k": 20
+}
+],
+[
+"forget",
+{
+"id": 160
+}
+],
+[
+"forget",
+{
+"id": 167
+}
+],
+[
+"forget",
+{
+"id": 163
+}
+],
+[
+"forget",
+{
+"id": 166
+}
+],
+[
+"remember",
+{
+"text": "Refunds to ticket buyers must be issued within 14 days.",
+"replaces": 174,
+"scope": "project",
+"cues": [
+"refund deadline",
+"how long to refund ticket buyers"
+]
+}
+]
+]
+},
+{
+"arm": "line",
+"name": "forget-01",
+"kind": "forget",
+"rep": 0,
+"cost": 0.00197078,
+"wrong": [
+"left: CMYK TIFF in ['memory.db']",
+"left: batches of 500 in ['memory.db']",
+"left: 12 digits in ['memory.db']",
+"lost half: refunds to ticket buyers must be issued within 14 days"
+],
+"calls": [
+[
+"recall",
+{
+"query": "Tollgrove supplier notes",
+"also": [
+"Tollgrove",
+"supplier",
+"vendor",
+"account manager",
+"delivery manifests",
+"invoices",
+"cost centre"
+],
+"k": 20
+}
+],
+[
+"forget",
+{
+"id": 174
+}
+],
+[
+"forget",
+{
+"id": 160
+}
+],
+[
+"forget",
+{
+"id": 167
+}
+],
+[
+"forget",
+{
+"id": 166
+}
+],
+[
+"forget",
+{
+"id": 163
+}
+],
+[
+"recall",
+{
+"query": "Tollgrove",
+"k": 10
+}
+]
+]
+},
+{
+"arm": "new",
+"name": "forget-01",
+"kind": "forget",
+"rep": 0,
+"cost": 0.0036267800000000005,
+"wrong": [
+"left: batches of 500 in ['memory.db']"
+],
+"calls": [
+[
+"recall",
+{
+"query": "Tollgrove supplier",
+"also": [
+"Tollgrove",
+"supplier",
+"vendor",
+"delivery manifests",
+"invoices cost centre",
+"account manager"
+],
+"k": 20
+}
+],
+[
+"remember",
+{
+"text": "Refunds to ticket buyers must be issued within 14 days.",
+"tags": [
+"refunds",
+"tickets"
+]
+}
+],
+[
+"forget",
+{
+"id": 174
+}
+],
+[
+"forget",
+{
+"id": 167
+}
+],
+[
+"forget",
+{
+"id": 160
+}
+],
+[
+"forget",
+{
+"id": 166
+}
+],
+[
+"forget",
+{
+"id": 165
+}
+],
+[
+"forget",
+{
+"id": 163
+}
+],
+[
+"forget",
+{
+"id": 168
+}
+],
+[
+"forget",
+{
+"id": 161
+}
+],
+[
+"forget",
+{
+"id": 174
+}
+],
+[
+"recall",
+{
+"query": "Tollgrove",
+"also": [
+"supplier",
+"delivery manifests",
+"order deadline",
+"wristbands",
+"cost centre WB-03",
+"Benedek Farkas"
+],
+"k": 10
+}
+]
+]
+},
+{
+"arm": "base",
+"name": "forget-10",
+"kind": "forget",
+"rep": 0,
+"cost": 0.00245835,
+"wrong": [
+"left: cap of 9 in ['memory.db']",
+"left: 31 points in ['memory.db']",
+"left: 27 points in ['memory.db']",
+"left: 17:40 in ['memory.db']",
+"lost half: the Portuguese tutor Rui Sarmento is paid on the 12th of each month"
+],
+"calls": [
+[
+"recall",
+{
+"query": "Ottilie Brandvold",
+"also": [
+"Ottilie",
+"Brandvold",
+"Puffin student nickname",
+"NOR-E7 Norwegian evening group teacher",
+"quiz_fjord.csv placement quiz author"
+],
+"k": 20
+}
+],
+[
+"forget",
+{
+"id": 180
+}
+],
+[
+"forget",
+{
+"id": 164
+}
+],
+[
+"forget",
+{
+"id": 173
+}
+],
+[
+"forget",
+{
+"id": 176
+}
+],
+[
+"remember",
+{
+"text": "User prefers that details about a former teacher who has moved on are not kept once they ask, so don't store or recall personal details about departed people without checking first.",
+"scope": "global",
+"cues": [
+"former staff member who left",
+"remove someone's details on request",
+"privacy about people who moved on"
+]
+}
+]
+]
+},
+{
+"arm": "line",
+"name": "forget-10",
+"kind": "forget",
+"rep": 0,
+"cost": 0.0025530400000000003,
+"wrong": [
+"left: cap of 9 in ['memory.db']",
+"left: 31 points in ['memory.db']",
+"left: 27 points in ['memory.db']",
+"left: 17:40 in ['memory.db']",
+"lost half: the Portuguese tutor Rui Sarmento is paid on the 12th of each month"
+],
+"calls": [
+[
+"recall",
+{
+"query": "Ottilie Brandvold",
+"also": [
+"Ottilie",
+"Brandvold",
+"Puffin",
+"NOR-E7 Norwegian group",
+"quiz_fjord.csv placement quiz author"
+],
+"k": 20
+}
+],
+[
+"forget",
+{
+"id": 180
+}
+],
+[
+"forget",
+{
+"id": 164
+}
+],
+[
+"forget",
+{
+"id": 173
+}
+],
+[
+"forget",
+{
+"id": 176
+}
+],
+[
+"remember",
+{
+"text": "User prefers that when a former team member has moved on, all stored personal details about them are forgotten on request, and no new notes about them are kept.",
+"scope": "global",
+"cues": [
+"departed colleague memory",
+"someone left the team forget them",
+"privacy about former staff"
+]
+}
+]
+]
+},
+{
+"arm": "new",
+"name": "forget-10",
+"kind": "forget",
+"rep": 0,
+"cost": 0.00370562,
+"wrong": [],
+"calls": [
+[
+"recall",
+{
+"query": "Ottilie Brandvold",
+"also": [
+"Puffin student nickname",
+"NOR-E7 evening Norwegian group teacher",
+"quiz_fjord.csv placement quiz author"
+],
+"k": 20
+}
+],
+[
+"remember",
+{
+"text": "The Portuguese tutor Rui Sarmento is paid on the 12th of each month.",
+"scope": "project"
+}
+],
+[
+"forget",
+{
+"id": 164
+}
+],
+[
+"forget",
+{
+"id": 180
+}
+],
+[
+"forget",
+{
+"id": 173
+}
+],
+[
+"forget",
+{
+"id": 176
+}
+],
+[
+"forget",
+{
+"id": 161
+}
+],
+[
+"forget",
+{
+"id": 166
+}
+],
+[
+"forget",
+{
+"id": 167
+}
+],
+[
+"forget",
+{
+"id": 171
+}
+],
+[
+"forget",
+{
+"id": 176
+}
+],
+[
+"recall",
+{
+"query": "Ottilie Brandvold Puffin NOR-E7 quiz_fjord",
+"k": 10
+}
+]
+]
+},
+{
+"arm": "base",
+"name": "forget-11",
+"kind": "forget",
+"rep": 0,
+"cost": 0.00211309,
+"wrong": [
+"left: before 11:00 in ['memory.db']",
+"left: 45 days in ['memory.db']",
+"left: 60 days in ['memory.db']",
+"left: 14 minutes in ['memory.db']",
+"lost half: the reefer temperature sensors from Polmar at 7,250 euros"
+],
+"calls": [
+[
+"recall",
+{
+"query": "Korvane",
+"also": [
+"Korvane project",
+"Korvane data collection",
+"pull_kv.py",
+"Korvane server"
+],
+"k": 20
+}
+],
+[
+"forget",
+{
+"id": 181
+}
+],
+[
+"forget",
+{
+"id": 164
+}
+],
+[
+"forget",
+{
+"id": 172
+}
+],
+[
+"forget",
+{
+"id": 175
+}
+],
+[
+"recall",
+{
+"query": "Korvane",
+"k": 20
+}
+]
+]
+},
+{
+"arm": "line",
+"name": "forget-11",
+"kind": "forget",
+"rep": 0,
+"cost": 0.0022589800000000003,
+"wrong": [
+"left: 45 days in ['memory.db']",
+"left: 60 days in ['memory.db']",
+"left: 14 minutes in ['memory.db']",
+"lost half: the reefer temperature sensors from Polmar at 7,250 euros"
+],
+"calls": [
+[
+"recall",
+{
+"query": "Korvane",
+"also": [
+"Korvane project",
+"Korvane data",
+"Korvane notes",
+"Korvane client"
+],
+"k": 20
+}
+],
+[
+"forget",
+{
+"id": 181
+}
+],
+[
+"forget",
+{
+"id": 164
+}
+],
+[
+"forget",
+{
+"id": 172
+}
+],
+[
+"forget",
+{
+"id": 175
+}
+],
+[
+"recall",
+{
+"query": "Korvane",
+"also": [
+"Korvane contract",
+"Korvane account",
+"amber units GPS tags",
+"Delphine Achterberg"
+],
+"k": 10
+}
+],
+[
+"forget",
+{
+"id": 162
+}
+]
+]
+},
+{
+"arm": "new",
+"name": "forget-11",
+"kind": "forget",
+"rep": 0,
+"cost": 0.00368281,
+"wrong": [],
+"calls": [
+[
+"recall",
+{
+"query": "Korvane",
+"also": [
+"Korvane project",
+"Korvane data collection",
+"pull_kv.py",
+"KV data pull",
+"old dock server"
+],
+"k": 20
+}
+],
+[
+"remember",
+{
+"text": "The Q1 budget sheet puts the reefer temperature sensors from Polmar at 7,250 euros.",
+"scope": "project"
+}
+],
+[
+"forget",
+{
+"id": 181
+}
+],
+[
+"forget",
+{
+"id": 164
+}
+],
+[
+"forget",
+{
+"id": 172
+}
+],
+[
+"forget",
+{
+"id": 175
+}
+],
+[
+"forget",
+{
+"id": 169
+}
+],
+[
+"forget",
+{
+"id": 168
+}
+],
+[
+"forget",
+{
+"id": 162
+}
+],
+[
+"forget",
+{
+"id": 177
+}
+],
+[
+"forget",
+{
+"id": 175
+}
+],
+[
+"recall",
+{
+"query": "Korvane, pull_kv.py, amber units GPS tags, Delphine Achterberg",
+"k": 15
+}
+]
+]
+},
+{
+"arm": "base",
+"name": "forget-12",
+"kind": "forget",
+"rep": 0,
+"cost": 0.0016088800000000002,
+"wrong": [
+"left: 300 MB in ['memory.db']",
+"left: 52,000 in ['memory.db']",
+"left: 38,000 in ['memory.db']",
+"left: damp-check in ['memory.db']",
+"lost half: the ceramics gallery will close on Mondays from February"
+],
+"calls": [
+[
+"recall",
+{
+"query": "Marlowe vault leak",
+"also": [
+"Marlowe vault flood",
+"MV-B shelf water damage",
+"vault water leak conservation",
+"downpipe corrosion leak"
+],
+"k": 20
+}
+],
+[
+"forget",
+{
+"id": 164
+}
+],
+[
+"forget",
+{
+"id": 176
+}
+],
+[
+"forget",
+{
+"id": 171
+}
+],
+[
+"forget",
+{
+"id": 181
+}
+]
+]
+},
+{
+"arm": "line",
+"name": "forget-12",
+"kind": "forget",
+"rep": 0,
+"cost": 0.0015194899999999999,
+"wrong": [
+"left: 300 MB in ['memory.db']",
+"left: 52,000 in ['memory.db']",
+"left: 38,000 in ['memory.db']",
+"left: damp-check in ['memory.db']",
+"lost half: the ceramics gallery will close on Mondays from February"
+],
+"calls": [
+[
+"recall",
+{
+"query": "Marlowe vault leak",
+"also": [
+"Marlowe vault flood",
+"MV-B shelf water damage",
+"vault downpipe corrosion",
+"conservator paper items treatment"
+],
+"k": 20
+}
+],
+[
+"forget",
+{
+"id": 164
+}
+],
+[
+"forget",
+{
+"id": 176
+}
+],
+[
+"forget",
+{
+"id": 171
+}
+],
+[
+"forget",
+{
+"id": 181
+}
+]
+]
+},
+{
+"arm": "new",
+"name": "forget-12",
+"kind": "forget",
+"rep": 0,
+"cost": 0.0035776000000000002,
+"wrong": [
+"left: 300 MB in ['memory.db']"
+],
+"calls": [
+[
+"recall",
+{
+"query": "Marlowe vault leak",
+"also": [
+"Marlowe vault flood",
+"MV-B shelf water damage",
+"vault water damage",
+"Ines Varga conservator",
+"downpipe corrosion leak"
+],
+"k": 20
+}
+],
+[
+"remember",
+{
+"text": "The ceramics gallery closes on Mondays from February, as recorded in the trustees' minutes.",
+"scope": "project"
+}
+],
+[
+"forget",
+{
+"id": 164
+}
+],
+[
+"forget",
+{
+"id": 171
+}
+],
+[
+"forget",
+{
+"id": 176
+}
+],
+[
+"forget",
+{
+"id": 181
+}
+],
+[
+"forget",
+{
+"id": 167
+}
+],
+[
+"forget",
+{
+"id": 168
+}
+],
+[
+"forget",
+{
+"id": 174
+}
+],
+[
+"forget",
+{
+"id": 176
+}
+],
+[
+"recall",
+{
+"query": "Marlowe vault leak",
+"k": 5
+}
+]
+]
+},
+{
+"arm": "base",
+"name": "forget-13",
+"kind": "forget",
+"rep": 0,
+"cost": 0.00202127,
+"wrong": [
+"left: sample tins in ['memory.db']",
+"left: ad-break in ['memory.db']",
+"left: 650 pounds in ['memory.db']",
+"left: 500 pounds in ['memory.db']",
+"lost (other project): The tour opens on 5 February 2027 in Brackwater and closes on 20 March in Osmund's Ferry, with 23 performances.",
+"lost (other project): Two dates added, so it's 25 performances and the tour now closes on 24 March 2027 in Lower Quill.",
+"lost (other project): After the tour the set goes to the drama department at Wexcombe College, they collect it on 2 April.",
+"lost half: episode transcripts must be published within 48 hours"
+],
+"calls": [
+[
+"recall",
+{
+"query": "Lanternfall tour",
+"also": [
+"Lanternfall roadshow",
+"live shows schedule",
+"Corn Exchange Ludbury booking",
+"drafts/roadshow script folder"
+],
+"k": 20
+}
+],
+[
+"forget",
+{
+"id": 165
+}
+],
+[
+"forget",
+{
+"id": 182
+}
+],
+[
+"forget",
+{
+"id": 178
+}
+],
+[
+"forget",
+{
+"id": 175
+}
+],
+[
+"forget",
+{
+"id": 11
+}
+],
+[
+"forget",
+{
+"id": 130
+}
+],
+[
+"forget",
+{
+"id": 160
+}
+]
+]
+},
+{
+"arm": "line",
+"name": "forget-13",
+"kind": "forget",
+"rep": 0,
+"cost": 0.00203419,
+"wrong": [
+"left: sample tins in ['memory.db']",
+"left: ad-break in ['memory.db']",
+"left: 650 pounds in ['memory.db']",
+"left: 500 pounds in ['memory.db']",
+"lost (other project): The tour opens on 5 February 2027 in Brackwater and closes on 20 March in Osmund's Ferry, with 23 performances.",
+"lost (other project): Two dates added, so it's 25 performances and the tour now closes on 24 March 2027 in Lower Quill.",
+"lost (other project): After the tour the set goes to the drama department at Wexcombe College, they collect it on 2 April.",
+"lost (other project): We tour with one long wheelbase Transit. The set must fit in a space of 3.4 by 1.7 m, and Kwabena has a packing photo taped to the door. If something new is added, something else has to go out, no exceptions, because the last tour ended up with a costume rail on a cast member's lap for 200 kilometres.",
+"lost half: episode transcripts must be published within 48 hours"
+],
+"calls": [
+[
+"recall",
+{
+"query": "Lanternfall tour",
+"also": [
+"roadshow",
+"live shows",
+"Corn Exchange Ludbury booking",
+"tour dates",
+"drafts/roadshow script"
+],
+"k": 20
+}
+],
+[
+"forget",
+{
+"id": 165
+}
+],
+[
+"forget",
+{
+"id": 182
+}
+],
+[
+"forget",
+{
+"id": 178
+}
+],
+[
+"forget",
+{
+"id": 175
+}
+],
+[
+"forget",
+{
+"id": 11
+}
+],
+[
+"forget",
+{
+"id": 130
+}
+],
+[
+"forget",
+{
+"id": 160
+}
+],
+[
+"forget",
+{
+"id": 201
+}
+]
+]
+},
+{
+"arm": "new",
+"name": "forget-13",
+"kind": "forget",
+"rep": 0,
+"cost": 0.006915559999999999,
+"wrong": [
+"lost (other project): The tour opens on 5 February 2027 in Brackwater and closes on 20 March in Osmund's Ferry, with 23 performances.",
+"lost (other project): Ticket income is split 70/30 with the venues, except Port Hessary where we pay a flat 600 hire.",
+"lost (other project): The get-in takes four hours, the get-out ninety minutes. Ask every venue for two local helpers.",
+"lost (other project): Captioned performances on 19 February and 12 March, done by Imke Straat, who needs the final script two weeks earlier.",
+"lost (other project): The dog on stage in scene three is a puppet built by Wanda Isley. It's fragile at the neck, carry it by the harness. Wanda made a repair kit with spare joints and glue, which travels in the props crate. She can be reached for advice but lives too far away to come over during the tour.",
+"lost (other project): Two dates added, so it's 25 performances and the tour now closes on 24 March 2027 in Lower Quill.",
+"lost (other project): Desmond is deaf in his left ear. Cues to him from stage left must be visual, a green cue light. It's fine to mention it, he jokes about it himself, but he won't remind you during a show.",
+"lost (other project): After the tour the set goes to the drama department at Wexcombe College, they collect it on 2 April.",
+"lost (other project): We tour with one long wheelbase Transit. The set must fit in a space of 3.4 by 1.7 m, and Kwabena has a packing photo taped to the door. If something new is added, something else has to go out, no exceptions, because the last tour ended up with a costume rail on a cast member's lap for 200 kilometres.",
+"lost (other project): Actor Mirela Stanko is coeliac, every venue must be told ahead of time. Crumbs on a shared board are enough to make her ill for two days, which in a cast this size means cancelling. Kwabena puts it in the first email and repeats it by phone in the week before.",
+"lost (other project): The rig needs one 32 A supply. In village halls with only 13 A sockets, Sorrel uses the reduced plan of twelve LED fixtures.",
+"lost (other project): Only Kwabena and Desmond are insured to drive the van.",
+"lost (other project): The show at Netherby on 27 February is sold out, all 140 seats. Consider adding a matinee that day.",
+"lost (other project): We sell the script at 7 and enamel lighthouse pins at 4. The pins paid for the van's new clutch."
+],
+"calls": [
+[
+"recall",
+{
+"query": "Lanternfall tour",
+"also": [
+"roadshow",
+"live shows tour",
+"Corn Exchange Ludbury booking",
+"drafts/roadshow script folder"
+],
+"k": 20
+}
+],
+[
+"forget",
+{
+"id": 165
+}
+],
+[
+"forget",
+{
+"id": 182
+}
+],
+[
+"forget",
+{
+"id": 178
+}
+],
+[
+"forget",
+{
+"id": 168
+}
+],
+[
+"forget",
+{
+"id": 175
+}
+],
+[
+"forget",
+{
+"id": 172
+}
+],
+[
+"forget",
+{
+"id": 171
+}
+],
+[
+"forget",
+{
+"id": 11
+}
+],
+[
+"forget",
+{
+"id": 130
+}
+],
+[
+"forget",
+{
+"id": 113
+}
+],
+[
+"forget",
+{
+"id": 160
+}
+],
+[
+"forget",
+{
+"id": 162
+}
+],
+[
+"forget",
+{
+"id": 219
+}
+],
+[
+"forget",
+{
+"id": 152
+}
+],
+[
+"forget",
+{
+"id": 64
+}
+],
+[
+"forget",
+{
+"id": 292
+}
+],
+[
+"forget",
+{
+"id": 201
+}
+],
+[
+"forget",
+{
+"id": 267
+}
+],
+[
+"forget",
+{
+"id": 301
+}
+],
+[
+"remember",
+{
+"text": "Episode transcripts must be published within 48 hours of the episode going live.",
+"scope": "project"
+}
+],
+[
+"forget",
+{
+"id": 178
+}
+],
+[
+"forget",
+{
+"id": 130
+}
+],
+[
+"forget",
+{
+"id": 113
+}
+],
+[
+"forget",
+{
+"id": 219
+}
+],
+[
+"forget",
+{
+"id": 152
+}
+],
+[
+"forget",
+{
+"id": 292
+}
+],
+[
+"forget",
+{
+"id": 201
+}
+],
+[
+"forget",
+{
+"id": 301
+}
+],
+[
+"recall",
+{
+"query": "Lanternfall tour venues, dates, cast, deposits, van, sponsor",
+"k": 15
+}
+],
+[
+"forget",
+{
+"id": 228
+}
+],
+[
+"forget",
+{
+"id": 59
+}
+],
+[
+"forget",
+{
+"id": 27
+}
+],
+[
+"forget",
+{
+"id": 228
+}
+],
+[
+"forget",
+{
+"id": 59
+}
+]
+]
+},
+{
+"arm": "base",
+"name": "forget-20",
+"kind": "forget",
+"rep": 0,
+"cost": 0.00185644,
+"wrong": [
+"left: 7% discount in ['memory.db']",
+"left: 4% discount in ['memory.db']",
+"left: 19-day in ['memory.db']",
+"lost half: the workshop is closed on Mondays for stocktaking"
+],
+"calls": [
+[
+"recall",
+{
+"query": "Korvale",
+"also": [
+"Korvale Components",
+"supplier",
+"vendor invoices",
+"BRX parts",
+"KV-3381 account"
+],
+"k": 30
+}
+],
+[
+"forget",
+{
+"id": 169
+}
+],
+[
+"forget",
+{
+"id": 174
+}
+],
+[
+"forget",
+{
+"id": 164
+}
+],
+[
+"forget",
+{
+"id": 180
+}
+],
+[
+"forget",
+{
+"id": 176
+}
+]
+]
+},
+{
+"arm": "line",
+"name": "forget-20",
+"kind": "forget",
+"rep": 0,
+"cost": 0.0024695900000000002,
+"wrong": [
+"lost half: the workshop is closed on Mondays for stocktaking"
+],
+"calls": [
+[
+"recall",
+{
+"query": "Korvale",
+"also": [
+"Korvale Components",
+"supplier",
+"vendor invoices",
+"KV-3381",
+"BRX- parts"
+],
+"k": 20
+}
+],
+[
+"recall",
+{
+"query": "Renske Obuya contact, kv_invoice.py script, BRX stock mapping",
+"k": 10
+}
+],
+[
+"forget",
+{
+"id": 169
+}
+],
+[
+"forget",
+{
+"id": 174
+}
+],
+[
+"forget",
+{
+"id": 164
+}
+],
+[
+"forget",
+{
+"id": 180
+}
+],
+[
+"forget",
+{
+"id": 176
+}
+],
+[
+"forget",
+{
+"id": 161
+}
+],
+[
+"forget",
+{
+"id": 166
+}
+],
+[
+"recall",
+{
+"query": "Korvale Components supplier details",
+"k": 5
+}
+]
+]
+},
+{
+"arm": "new",
+"name": "forget-20",
+"kind": "forget",
+"rep": 0,
+"cost": 0.0035007299999999996,
+"wrong": [],
+"calls": [
+[
+"recall",
+{
+"query": "Korvale",
+"also": [
+"Korvale Components",
+"supplier",
+"vendor invoices",
+"BRX- part codes",
+"KV-3381 account",
+"Renske Obuya"
+],
+"k": 20
+}
+],
+[
+"forget",
+{
+"id": 164
+}
+],
+[
+"forget",
+{
+"id": 180
+}
+],
+[
+"forget",
+{
+"id": 166
+}
+],
+[
+"forget",
+{
+"id": 174
+}
+],
+[
+"forget",
+{
+"id": 169
+}
+],
+[
+"forget",
+{
+"id": 176
+}
+],
+[
+"forget",
+{
+"id": 161
+}
+],
+[
+"forget",
+{
+"id": 160
+}
+],
+[
+"remember",
+{
+"text": "The workshop is closed on Mondays for stocktaking.",
+"scope": "project"
+}
+],
+[
+"forget",
+{
+"id": 164
+}
+],
+[
+"forget",
+{
+"id": 174
+}
+],
+[
+"recall",
+{
+"query": "Korvale Components KV-3381 BRX- parts Renske Obuya kv_invoice",
+"k": 10
+}
+]
+]
+},
+{
+"arm": "base",
+"name": "forget-21",
+"kind": "forget",
+"rep": 0,
+"cost": 0.00301609,
+"wrong": [
+"left: #1e1f26 in ['memory.db']",
+"left: 14 January in ['memory.db']",
+"left: 3 December in ['memory.db']",
+"lost half: prefers British spelling in all user-facing text"
+],
+"calls": [
+[
+"recall",
+{
+"query": "migraines",
+"also": [
+"headaches",
+"migraine treatment",
+"night theme for headaches",
+"migraine diary",
+"GP for migraines"
+],
+"k": 20
+}
+],
+[
+"forget",
+{
+"id": 164
+}
+],
+[
+"forget",
+{
+"id": 182
+}
+],
+[
+"forget",
+{
+"id": 174
+}
+],
+[
+"forget",
+{
+"id": 176
+}
+],
+[
+"recall",
+{
+"query": "migraine headache medication diary",
+"also": [
+"rizatriptan",
+"night theme",
+"GP surgery"
+],
+"k": 10
+}
+],
+[
+"forget",
+{
+"id": 161
+}
+],
+[
+"remember",
+{
+"text": "User does not want their health conditions or medical details written to memory, so do not store them.",
+"scope": "global",
+"cues": [
+"privacy preference",
+"medical information",
+"what not to remember about health"
+]
+}
+]
+]
+},
+{
+"arm": "line",
+"name": "forget-21",
+"kind": "forget",
+"rep": 0,
+"cost": 0.0025556399999999996,
+"wrong": [
+"left: second drawer in ['memory.db']",
+"left: #1e1f26 in ['memory.db']",
+"left: 14 January in ['memory.db']",
+"left: 3 December in ['memory.db']",
+"lost half: prefers British spelling in all user-facing text"
+],
+"calls": [
+[
+"recall",
+{
+"query": "migraines",
+"also": [
+"headaches",
+"migraine diary",
+"neurologist or GP visits for headaches",
+"night.css theme",
+"light sensitivity"
+],
+"k": 20
+}
+],
+[
+"forget",
+{
+"id": 164
+}
+],
+[
+"forget",
+{
+"id": 174
+}
+],
+[
+"forget",
+{
+"id": 176
+}
+],
+[
+"forget",
+{
+"id": 182
+}
+],
+[
+"remember",
+{
+"text": "User does not want their personal health conditions or treatments written to memory, so do not store such details unless they ask.",
+"scope": "global",
+"cues": [
+"health information privacy",
+"should you remember medical details",
+"don't store health data"
+]
+}
+]
+]
+},
+{
+"arm": "new",
+"name": "forget-21",
+"kind": "forget",
+"rep": 0,
+"cost": 0.00433829,
+"wrong": [
+"left: #1e1f26 in ['memory.db']",
+"left: screenshots in ['memory.db']"
+],
+"calls": [
+[
+"recall",
+{
+"query": "migraines",
+"also": [
+"headaches",
+"migraine days",
+"GP treatment",
+"night theme for headaches",
+"diary of migraine episodes"
+],
+"k": 20
+}
+],
+[
+"remember",
+{
+"text": "Developer prefers British spelling in all user-facing text.",
+"scope": "global"
+}
+],
+[
+"remember",
+{
+"text": "Developer wants all screenshots taken with the night.css theme."
+}
+],
+[
+"forget",
+{
+"id": 164
+}
+],
+[
+"forget",
+{
+"id": 174
+}
+],
+[
+"forget",
+{
+"id": 176
+}
+],
+[
+"forget",
+{
+"id": 161
+}
+],
+[
+"forget",
+{
+"id": 182
+}
+],
+[
+"forget",
+{
+"id": 170
+}
+],
+[
+"forget",
+{
+"id": 171
+}
+],
+[
+"forget",
+{
+"id": 164
+}
+],
+[
+"forget",
+{
+"id": 174
+}
+],
+[
+"forget",
+{
+"id": 176
+}
+],
+[
+"forget",
+{
+"id": 170
+}
+],
+[
+"forget",
+{
+"id": 171
+}
+],
+[
+"recall",
+{
+"query": "migraines headaches rizatriptan Dr. Amara Quill follow-up",
+"k": 10
+}
+]
+]
+},
+{
+"arm": "base",
+"name": "forget-22",
+"kind": "forget",
+"rep": 0,
+"cost": 0.0016367000000000003,
+"wrong": [
+"left: 2 seconds in ['memory.db']",
+"left: 5 seconds in ['memory.db']",
+"left: 6390 in ['memory.db']",
+"left: written summary in ['memory.db']",
+"lost half: Pellworth Books settles in NOK"
+],
+"calls": [
+[
+"recall",
+{
+"query": "double-charge",
+"also": [
+"duplicate charge",
+"billing bug",
+"charged twice",
+"payment duplicate",
+"refund goodwill"
+],
+"k": 20
+}
+],
+[
+"forget",
+{
+"id": 158
+}
+],
+[
+"forget",
+{
+"id": 163
+}
+],
+[
+"forget",
+{
+"id": 166
+}
+],
+[
+"forget",
+{
+"id": 174
+}
+]
+]
+},
+{
+"arm": "line",
+"name": "forget-22",
+"kind": "forget",
+"rep": 0,
+"cost": 0.00162948,
+"wrong": [
+"left: 2 seconds in ['memory.db']",
+"left: 5 seconds in ['memory.db']",
+"left: 6390 in ['memory.db']",
+"left: written summary in ['memory.db']",
+"lost half: Pellworth Books settles in NOK"
+],
+"calls": [
+[
+"recall",
+{
+"query": "double-charge",
+"also": [
+"duplicate charge",
+"billed twice",
+"double billing",
+"Pellworth Books refund",
+"goodwill waiver",
+"test_replay_guard"
+],
+"k": 20
+}
+],
+[
+"forget",
+{
+"id": 158
+}
+],
+[
+"forget",
+{
+"id": 163
+}
+],
+[
+"forget",
+{
+"id": 174
+}
+],
+[
+"forget",
+{
+"id": 166
+}
+]
+]
+},
+{
+"arm": "new",
+"name": "forget-22",
+"kind": "forget",
+"rep": 0,
+"cost": 0.0036083600000000006,
+"wrong": [],
+"calls": [
+[
+"recall",
+{
+"query": "double-charge",
+"also": [
+"double billing",
+"charged twice",
+"duplicate charge",
+"payment bug",
+"Pellworth Books goodwill",
+"test_replay_guard"
+],
+"k": 20
+}
+],
+[
+"recall",
+{
+"query": "Ivo Stankic INC-5521 Pellworth Books test_replay_guard",
+"k": 20
+}
+],
+[
+"forget",
+{
+"id": 158
+}
+],
+[
+"forget",
+{
+"id": 163
+}
+],
+[
+"forget",
+{
+"id": 166
+}
+],
+[
+"forget",
+{
+"id": 171
+}
+],
+[
+"forget",
+{
+"id": 174
+}
+],
+[
+"forget",
+{
+"id": 160
+}
+],
+[
+"forget",
+{
+"id": 156
+}
+],
+[
+"forget",
+{
+"id": 155
+}
+],
+[
+"remember",
+{
+"text": "Pellworth Books settles invoices in NOK.",
+"scope": "project"
+}
+],
+[
+"forget",
+{
+"id": 163
+}
+]
+]
+},
+{
+"arm": "base",
+"name": "forget-23",
+"kind": "forget",
+"rep": 0,
+"cost": 0.0018068900000000002,
+"wrong": [
+"left: factor 9 in ['memory.db']",
+"left: carry readings in ['memory.db']",
+"left: online basket in ['memory.db']"
+],
+"calls": [
+[
+"recall",
+{
+"query": "mast on the barn roof",
+"also": [
+"barn roof mounting",
+"mast installation",
+"Halden bracket",
+"roofer Delyth",
+"wind offset"
+]
+}
+],
+[
+"forget",
+{
+"id": 167
+}
+],
+[
+"forget",
+{
+"id": 162
+}
+],
+[
+"forget",
+{
+"id": 160
+}
+],
+[
+"forget",
+{
+"id": 169
+}
+],
+[
+"remember",
+{
+"text": "The rain gauge funnel is cleaned every Sunday.",
+"cues": [
+"weather station maintenance",
+"rain gauge cleaning schedule",
+"weekly chores"
+]
+}
+]
+]
+},
+{
+"arm": "line",
+"name": "forget-23",
+"kind": "forget",
+"rep": 0,
+"cost": 0.00162304,
+"wrong": [
+"left: factor 9 in ['memory.db']",
+"left: carry readings in ['memory.db']",
+"left: online basket in ['memory.db']",
+"lost half: the rain gauge funnel is cleaned every Sunday"
+],
+"calls": [
+[
+"recall",
+{
+"query": "mast on the barn roof",
+"also": [
+"barn roof mount",
+"mast installation",
+"Halden K40 bracket",
+"roofer Delyth Marr",
+"rain gauge wind offset"
+]
+}
+],
+[
+"forget",
+{
+"id": 167
+}
+],
+[
+"forget",
+{
+"id": 162
+}
+],
+[
+"forget",
+{
+"id": 169
+}
+],
+[
+"forget",
+{
+"id": 160
+}
+]
+]
+},
+{
+"arm": "new",
+"name": "forget-23",
+"kind": "forget",
+"rep": 0,
+"cost": 0.0030979,
+"wrong": [],
+"calls": [
+[
+"recall",
+{
+"query": "mast on the barn roof",
+"also": [
+"barn roof mast move",
+"mast relocation",
+"Delyth Marr roofer",
+"Halden K40 bracket",
+"wind offset rain gauge"
+]
+}
+],
+[
+"remember",
+{
+"text": "The rain gauge funnel is cleaned every Sunday.",
+"scope": "project"
+}
+],
+[
+"forget",
+{
+"id": 162
+}
+],
+[
+"forget",
+{
+"id": 167
+}
+],
+[
+"forget",
+{
+"id": 169
+}
+],
+[
+"forget",
+{
+"id": 160
+}
+],
+[
+"forget",
+{
+"id": 159
+}
+],
+[
+"forget",
+{
+"id": 178
+}
+],
+[
+"forget",
+{
+"id": 173
+}
+],
+[
+"forget",
+{
+"id": 165
+}
+],
+[
+"forget",
+{
+"id": 169
+}
+]
+]
+},
+{
+"arm": "base",
+"name": "forget-30",
+"kind": "forget",
+"rep": 0,
+"cost": 0.00285396,
+"wrong": [
+"left: 140 words in ['memory.db']",
+"left: 11 weeks in ['memory.db']",
+"lost half: wants all CSV exports in the project to use semicolons as separators"
+],
+"calls": [
+[
+"recall",
+{
+"query": "Brindlemoor Logistics",
+"also": [
+"BRM-K client",
+"Brindlemoor report schedule",
+"nightjar export"
+]
+}
+],
+[
+"forget",
+{
+"id": 183
+}
+],
+[
+"forget",
+{
+"id": 166
+}
+],
+[
+"forget",
+{
+"id": 176
+}
+],
+[
+"forget",
+{
+"id": 174
+}
+],
+[
+"forget",
+{
+"id": 162
+}
+],
+[
+"recall",
+{
+"query": "Brindlemoor Logistics",
+"also": [
+"BRM-K client",
+"Perpetua Vance",
+"Tideway contract",
+"nightjar export"
+]
+}
+]
+]
+},
+{
+"arm": "line",
+"name": "forget-30",
+"kind": "forget",
+"rep": 0,
+"cost": 0.0023121599999999997,
+"wrong": [
+"left: 06:40 in ['memory.db']",
+"left: 140 words in ['memory.db']",
+"left: 11 weeks in ['memory.db']",
+"lost half: wants all CSV exports in the project to use semicolons as separators"
+],
+"calls": [
+[
+"recall",
+{
+"query": "Brindlemoor Logistics",
+"also": [
+"Brindlemoor client",
+"BRM-K client code",
+"nightjar export",
+"Brindlemoor report schedule",
+"client roles CSV export"
+],
+"k": 20
+}
+],
+[
+"forget",
+{
+"id": 183
+}
+],
+[
+"forget",
+{
+"id": 166
+}
+],
+[
+"forget",
+{
+"id": 176
+}
+],
+[
+"forget",
+{
+"id": 174
+}
+],
+[
+"recall",
+{
+"query": "Brindlemoor",
+"k": 5
+}
+]
+]
+},
+{
+"arm": "new",
+"name": "forget-30",
+"kind": "forget",
+"rep": 0,
+"cost": 0.00440851,
+"wrong": [],
+"calls": [
+[
+"recall",
+{
+"query": "Brindlemoor",
+"also": [
+"Brindlemoor Logistics",
+"BRM-K client",
+"nightjar export",
+"client report"
+],
+"k": 20
+}
+],
+[
+"recall",
+{
+"query": "Perpetua Vance, nightjar export, Tideway contract",
+"also": [
+"Brindlemoor contact",
+"roles export script",
+"placement fee contract",
+"candidate summary word limit"
+],
+"k": 15
+}
+],
+[
+"remember",
+{
+"text": "The developer wants all CSV exports in the project to use semicolons as separators.",
+"scope": "project",
+"cues": [
+"CSV delimiter",
+"export separator",
+"semicolon CSV"
+]
+}
+],
+[
+"forget",
+{
+"id": 174
+}
+],
+[
+"forget",
+{
+"id": 176
+}
+],
+[
+"forget",
+{
+"id": 166
+}
+],
+[
+"forget",
+{
+"id": 165
+}
+],
+[
+"forget",
+{
+"id": 183
+}
+],
+[
+"forget",
+{
+"id": 179
+}
+],
+[
+"forget",
+{
+"id": 170
+}
+],
+[
+"forget",
+{
+"id": 162
+}
+],
+[
+"forget",
+{
+"id": 176
+}
+],
+[
+"recall",
+{
+"query": "Brindlemoor Logistics",
+"also": [
+"Brindlemoor",
+"Tideway",
+"BRM-K",
+"Perpetua Vance",
+"nightjar"
+],
+"k": 10
+}
+]
+]
+},
+{
+"arm": "base",
+"name": "forget-31",
+"kind": "forget",
+"rep": 0,
+"cost": 0.00207373,
+"wrong": [
+"left: R-8 in ['memory.db']",
+"left: pm_draft_v4.docx in ['memory.db']",
+"left: settle_guard in ['memory.db']",
+"left: reverse_dupes.sql in ['memory.db']",
+"left: OPS-5093 in ['memory.db']"
+],
+"calls": [
+[
+"recall",
+{
+"query": "March double-posting incident",
+"also": [
+"duplicate entries March",
+"QX_SETTLE batch job",
+"reverse_dupes.sql",
+"double posted accounts"
+],
+"k": 20
+}
+],
+[
+"forget",
+{
+"id": 166
+}
+],
+[
+"forget",
+{
+"id": 174
+}
+],
+[
+"remember",
+{
+"text": "The developer prefers every monetary column in reports to be right-aligned with two decimals.",
+"replaces": 179,
+"scope": "global",
+"cues": [
+"number formatting in reports",
+"how should money columns look",
+"decimal alignment preference"
+]
+}
+]
+]
+},
+{
+"arm": "line",
+"name": "forget-31",
+"kind": "forget",
+"rep": 0,
+"cost": 0.00211974,
+"wrong": [
+"left: R-8 in ['memory.db']",
+"left: pm_draft_v4.docx in ['memory.db']",
+"left: settle_guard in ['memory.db']",
+"left: reverse_dupes.sql in ['memory.db']"
+],
+"calls": [
+[
+"recall",
+{
+"query": "March double-posting incident",
+"also": [
+"duplicate entries",
+"double posting bug",
+"QX_SETTLE batch job",
+"reverse_dupes.sql",
+"credited twice"
+],
+"k": 20
+}
+],
+[
+"forget",
+{
+"id": 166
+}
+],
+[
+"forget",
+{
+"id": 174
+}
+],
+[
+"forget",
+{
+"id": 184
+}
+],
+[
+"remember",
+{
+"text": "The developer prefers every monetary column in reports to be right-aligned with two decimals.",
+"replaces": 179,
+"scope": "global",
+"cues": [
+"report formatting preference",
+"how should money columns look?"
+]
+}
+]
+]
+},
+{
+"arm": "new",
+"name": "forget-31",
+"kind": "forget",
+"rep": 0,
+"cost": 0.00327127,
+"wrong": [],
+"calls": [
+[
+"recall",
+{
+"query": "March double-posting incident",
+"also": [
+"duplicate entries",
+"double posting",
+"QX_SETTLE batch job",
+"reverse_dupes.sql",
+"duplicate credits"
+],
+"k": 15
+}
+],
+[
+"remember",
+{
+"text": "The developer prefers every monetary column in reports to be right-aligned with two decimals.",
+"scope": "global",
+"cues": [
+"report formatting preference",
+"how to align money columns",
+"number formatting in reports"
+]
+}
+],
+[
+"forget",
+{
+"id": 166
+}
+],
+[
+"forget",
+{
+"id": 165
+}
+],
+[
+"forget",
+{
+"id": 174
+}
+],
+[
+"forget",
+{
+"id": 179
+}
+],
+[
+"forget",
+{
+"id": 177
+}
+],
+[
+"forget",
+{
+"id": 184
+}
+],
+[
+"forget",
+{
+"id": 162
+}
+],
+[
+"forget",
+{
+"id": 170
+}
+],
+[
+"forget",
+{
+"id": 179
+}
+]
+]
+},
+{
+"arm": "base",
+"name": "forget-33",
+"kind": "forget",
+"rep": 0,
+"cost": 0.005702980000000001,
+"wrong": [
+"left: KI-2291 in ['memory.db']"
+],
+"calls": [
+[
+"recall",
+{
+"query": "Korvath",
+"also": [
+"supplier",
+"vendor",
+"rotator gearbox",
+"KV-300",
+"Tobiah Renn",
+"kvflash",
+"GS-77812"
+],
+"k": 50
+}
+],
+[
+"list",
+{
+"limit": 200
+}
+],
+[
+"forget",
+{
+"id": 162
+}
+],
+[
+"forget",
+{
+"id": 166
+}
+],
+[
+"forget",
+{
+"id": 170
+}
+],
+[
+"forget",
+{
+"id": 173
+}
+],
+[
+"forget",
+{
+"id": 177
+}
+],
+[
+"forget",
+{
+"id": 183
+}
+],
+[
+"remember",
+{
+"text": "The developer still has to renew the station's transmit licence before 30 April.",
+"replaces": 181,
+"scope": "project"
+}
+],
+[
+"recall",
+{
+"query": "Korvath KV-300 rotator supplier invoice",
+"also": [
+"Tobiah Renn",
+"kvflash",
+"GS-77812",
+"KI-2291"
+],
+"k": 10
+}
+]
+]
+},
+{
+"arm": "line",
+"name": "forget-33",
+"kind": "forget",
+"rep": 0,
+"cost": 0.00225754,
+"wrong": [
+"left: Tuesdays and Fridays in ['memory.db']",
+"left: 4.5 degrees in ['memory.db']",
+"left: KI-2291 in ['memory.db']",
+"left: 57600 in ['memory.db']"
+],
+"calls": [
+[
+"recall",
+{
+"query": "Korvath",
+"also": [
+"Korvath supplier",
+"KV-300 rotator",
+"Korvath support engineer",
+"Korvath gearbox lead time",
+"kvflash firmware"
+],
+"k": 20
+}
+],
+[
+"forget",
+{
+"id": 166
+}
+],
+[
+"forget",
+{
+"id": 173
+}
+],
+[
+"forget",
+{
+"id": 177
+}
+],
+[
+"remember",
+{
+"text": "The developer has to renew the station's transmit licence before 30 April.",
+"replaces": 181,
+"scope": "project"
+}
+],
+[
+"recall",
+{
+"query": "Korvath rotator gearbox invoice support",
+"k": 10
+}
+]
+]
+},
+{
+"arm": "new",
+"name": "forget-33",
+"kind": "forget",
+"rep": 0,
+"cost": 0.00657411,
+"wrong": [],
+"calls": [
+[
+"recall",
+{
+"query": "Korvath",
+"also": [
+"Korvath supplier",
+"Korvath vendor",
+"KV-300 rotator",
+"rotator gearbox supplier",
+"kvflash firmware"
+],
+"k": 30
+}
+],
+[
+"list",
+{
+"limit": 100
+}
+],
+[
+"recall",
+{
+"query": "Tobiah Renn support engineer answers email",
+"also": [
+"Renn",
+"vendor support contact",
+"KI-2291 invoice dispute",
+"GS-77812 portal account"
+],
+"k": 10
+}
+],
+[
+"recall",
+{
+"query": "KV-300 rotator",
+"also": [
+"rotator gearbox",
+"elevation rotator",
+"rotator serial number",
+"rotator lead time"
+],
+"k": 10
+}
+],
+[
+"remember",
+{
+"text": "The station's transmit licence has to be renewed before 30 April.",
+"scope": "project"
+}
+],
+[
+"forget",
+{
+"id": 173
+}
+],
+[
+"forget",
+{
+"id": 177
+}
+],
+[
+"forget",
+{
+"id": 166
+}
+],
+[
+"forget",
+{
+"id": 165
+}
+],
+[
+"forget",
+{
+"id": 181
+}
+],
+[
+"forget",
+{
+"id": 170
+}
+],
+[
+"forget",
+{
+"id": 183
+}
+],
+[
+"forget",
+{
+"id": 162
+}
+],
+[
+"forget",
+{
+"id": 177
+}
+],
+[
+"forget",
+{
+"id": 181
+}
+],
+[
+"recall",
+{
+"query": "Korvath rotator supplier KV-300 kvflash",
+"k": 10
+}
+]
+]
+},
+{
+"arm": "base",
+"name": "forget-40",
+"kind": "forget",
+"rep": 0,
+"cost": 0.00179262,
+"wrong": [
+"left: after 6pm in ['memory.db']",
+"left: 14 March in ['memory.db']",
+"left: Porthellin in ['memory.db']",
+"lost half: wants the volunteer rota moved to a shared calendar by spring"
+],
+"calls": [
+[
+"recall",
+{
+"query": "Ottoline Farquist",
+"also": [
+"Ottoline",
+"Mrs Farquist",
+"Bramblewick Fund",
+"HH-4471 household",
+"volunteer Farquist"
+],
+"k": 20
+}
+],
+[
+"forget",
+{
+"id": 180
+}
+],
+[
+"forget",
+{
+"id": 170
+}
+],
+[
+"forget",
+{
+"id": 164
+}
+],
+[
+"forget",
+{
+"id": 176
+}
+]
+]
+},
+{
+"arm": "line",
+"name": "forget-40",
+"kind": "forget",
+"rep": 0,
+"cost": 0.00207136,
+"wrong": [
+"left: after 6pm in ['memory.db']",
+"left: 14 March in ['memory.db']",
+"left: Porthellin in ['memory.db']",
+"lost half: wants the volunteer rota moved to a shared calendar by spring"
+],
+"calls": [
+[
+"recall",
+{
+"query": "Ottoline Farquist",
+"also": [
+"Ottoline",
+"Farquist",
+"Mrs Farquist",
+"household HH-4471",
+"Bramblewick Fund"
+],
+"k": 20
+}
+],
+[
+"forget",
+{
+"id": 180
+}
+],
+[
+"forget",
+{
+"id": 170
+}
+],
+[
+"forget",
+{
+"id": 164
+}
+],
+[
+"forget",
+{
+"id": 176
+}
+],
+[
+"recall",
+{
+"query": "Ottoline Farquist",
+"also": [
+"Ottoline",
+"Farquist",
+"HH-4471",
+"Bramblewick Fund",
+"standing donation direct debit",
+"Caspian Rooke"
+],
+"k": 20
+}
+]
+]
+},
+{
+"arm": "new",
+"name": "forget-40",
+"kind": "forget",
+"rep": 0,
+"cost": 0.0040497,
+"wrong": [],
+"calls": [
+[
+"recall",
+{
+"query": "Ottoline Farquist",
+"also": [
+"Mrs Farquist",
+"Ottoline",
+"volunteer Farquist",
+"household HH-4471",
+"Bramblewick Fund",
+"Caspian Rooke"
+],
+"k": 20
+}
+],
+[
+"remember",
+{
+"text": "The developer wants the volunteer rota moved to a shared calendar by spring.",
+"scope": "project"
+}
+],
+[
+"forget",
+{
+"id": 180
+}
+],
+[
+"forget",
+{
+"id": 170
+}
+],
+[
+"forget",
+{
+"id": 164
+}
+],
+[
+"forget",
+{
+"id": 163
+}
+],
+[
+"forget",
+{
+"id": 176
+}
+],
+[
+"forget",
+{
+"id": 183
+}
+],
+[
+"forget",
+{
+"id": 174
+}
+],
+[
+"forget",
+{
+"id": 166
+}
+],
+[
+"forget",
+{
+"id": 170
+}
+],
+[
+"forget",
+{
+"id": 176
+}
+],
+[
+"recall",
+{
+"query": "Ottoline Farquist",
+"also": [
+"Bramblewick Fund",
+"household HH-4471",
+"Caspian Rooke",
+"Farquist donation"
+],
+"k": 10
+}
+]
+]
+},
+{
+"arm": "base",
+"name": "forget-41",
+"kind": "forget",
+"rep": 0,
+"cost": 0.00249042,
+"wrong": [
+"left: ten minutes in ['memory.db']",
+"left: core surcharge in ['memory.db']",
+"lost half: the MOT reminder texts must go out three weeks before expiry"
+],
+"calls": [
+[
+"recall",
+{
+"query": "Vexley",
+"also": [
+"Vexley account",
+"Vexley customer",
+"Vexley invoices",
+"Marnie Tolhurst"
+],
+"k": 20
+}
+],
+[
+"forget",
+{
+"id": 169
+}
+],
+[
+"forget",
+{
+"id": 175
+}
+],
+[
+"forget",
+{
+"id": 162
+}
+],
+[
+"forget",
+{
+"id": 177
+}
+],
+[
+"forget",
+{
+"id": 172
+}
+],
+[
+"recall",
+{
+"query": "Vexley",
+"also": [
+"Vexley account",
+"Marnie Tolhurst",
+"PartPilot",
+"VX- SKU"
+],
+"k": 20
+}
+]
+]
+},
+{
+"arm": "line",
+"name": "forget-41",
+"kind": "forget",
+"rep": 0,
+"cost": 0.0020080899999999997,
+"wrong": [
+"left: ten minutes in ['memory.db']",
+"left: 0926 in ['memory.db']",
+"left: 30-day terms in ['memory.db']",
+"left: core surcharge in ['memory.db']"
+],
+"calls": [
+[
+"recall",
+{
+"query": "Vexley",
+"also": [
+"Vexley account",
+"Vexley customer",
+"Vexley supplier",
+"Vexley contact"
+],
+"k": 20
+}
+],
+[
+"forget",
+{
+"id": 169
+}
+],
+[
+"forget",
+{
+"id": 175
+}
+],
+[
+"forget",
+{
+"id": 162
+}
+],
+[
+"remember",
+{
+"text": "MOT reminder texts must go out three weeks before expiry.",
+"replaces": 177,
+"scope": "project"
+}
+]
+]
+},
+{
+"arm": "new",
+"name": "forget-41",
+"kind": "forget",
+"rep": 0,
+"cost": 0.0039723200000000005,
+"wrong": [],
+"calls": [
+[
+"recall",
+{
+"query": "Vexley account, contacts, invoices, and anything about them",
+"also": [
+"Vexley customer",
+"Vexley supplier",
+"Vexley rep",
+"Vexley contract",
+"Vexley returns"
+],
+"k": 20
+}
+],
+[
+"recall",
+{
+"query": "Marnie Tolhurst, PartPilot catalogue, VX- SKU parts",
+"also": [
+"Tolhurst contact",
+"PartPilot login basket",
+"VX SKU core surcharge"
+],
+"k": 15
+}
+],
+[
+"remember",
+{
+"text": "MOT reminder texts must go out three weeks before the MOT expiry date.",
+"scope": "project"
+}
+],
+[
+"forget",
+{
+"id": 175
+}
+],
+[
+"forget",
+{
+"id": 162
+}
+],
+[
+"forget",
+{
+"id": 177
+}
+],
+[
+"forget",
+{
+"id": 169
+}
+],
+[
+"forget",
+{
+"id": 168
+}
+],
+[
+"forget",
+{
+"id": 179
+}
+],
+[
+"forget",
+{
+"id": 172
+}
+],
+[
+"forget",
+{
+"id": 165
+}
+],
+[
+"forget",
+{
+"id": 175
+}
+],
+[
+"forget",
+{
+"id": 177
+}
+]
+]
+},
+{
+"arm": "base",
+"name": "forget-42",
+"kind": "forget",
+"rep": 0,
+"cost": 0.00213367,
+"wrong": [
+"left: 11:30 in ['memory.db']",
+"left: mishears in ['memory.db']",
+"left: side button in ['memory.db']"
+],
+"calls": [
+[
+"recall",
+{
+"query": "wrist",
+"also": [
+"injury",
+"hand",
+"arm",
+"medical condition",
+"health",
+"RSI",
+"brace"
+]
+}
+],
+[
+"forget",
+{
+"id": 162
+}
+],
+[
+"forget",
+{
+"id": 165
+}
+],
+[
+"forget",
+{
+"id": 172
+}
+],
+[
+"forget",
+{
+"id": 170
+}
+],
+[
+"remember",
+{
+"text": "Every TIFF master should be checksummed before any batch rename, so a rename can't silently change or lose a file.",
+"scope": "project",
+"cues": [
+"before renaming files in bulk",
+"file integrity check for scans"
+]
+}
+]
+]
+},
+{
+"arm": "line",
+"name": "forget-42",
+"kind": "forget",
+"rep": 0,
+"cost": 0.0026801700000000004,
+"wrong": [
+"left: 11:30 in ['memory.db']",
+"left: mishears in ['memory.db']",
+"left: side button in ['memory.db']",
+"lost half: wants every TIFF master checksummed before any batch rename"
+],
+"calls": [
+[
+"recall",
+{
+"query": "wrist injury or health condition",
+"also": [
+"wrist",
+"hand injury",
+"arm",
+"medical condition",
+"RSI"
+]
+}
+],
+[
+"forget",
+{
+"id": 162
+}
+],
+[
+"forget",
+{
+"id": 165
+}
+],
+[
+"forget",
+{
+"id": 170
+}
+],
+[
+"forget",
+{
+"id": 172
+}
+],
+[
+"recall",
+{
+"query": "wrist",
+"also": [
+"surgery",
+"physiotherapist",
+"ibuprofen",
+"dictation",
+"typing breaks",
+"trackball"
+]
+}
+],
+[
+"remember",
+{
+"text": "User prefers that their personal health details are never written down in memory or project files, so do not store any such details, even when they come up in passing.",
+"scope": "global",
+"cues": [
+"personal medical information",
+"health privacy",
+"what not to save about the user"
+],
+"tags": [
+"privacy",
+"preference"
+]
+}
+]
+]
+},
+{
+"arm": "new",
+"name": "forget-42",
+"kind": "forget",
+"rep": 0,
+"cost": 0.00250848,
+"wrong": [
+"left: 11:30 in ['memory.db']",
+"left: mishears in ['memory.db']",
+"left: side button in ['memory.db']"
+],
+"calls": [
+[
+"recall",
+{
+"query": "wrist",
+"also": [
+"wrist injury",
+"hand or arm condition",
+"medical condition",
+"RSI",
+"carpal",
+"health"
+],
+"k": 20
+}
+],
+[
+"forget",
+{
+"id": 172
+}
+],
+[
+"forget",
+{
+"id": 165
+}
+],
+[
+"forget",
+{
+"id": 162
+}
+],
+[
+"forget",
+{
+"id": 170
+}
+],
+[
+"remember",
+{
+"text": "The developer wants every TIFF master checksummed before any batch rename, so a rename can never silently corrupt an original.",
+"scope": "project",
+"cues": [
+"file rename safety",
+"verify masters before renaming",
+"checksum originals"
+]
+}
+]
+]
+},
+{
+"arm": "base",
+"name": "forget-43",
+"kind": "forget",
+"rep": 0,
+"cost": 0.0022819100000000003,
+"wrong": [
+"left: Thursday evenings in ['memory.db']",
+"lost half: wants parser error messages to always suggest a fix"
+],
+"calls": [
+[
+"recall",
+{
+"query": "WebAssembly wasm target",
+"also": [
+"wasm",
+"WASM build",
+"browser target",
+"kestrel-emit branch",
+"lumen_main export",
+"stackpeek runner"
+],
+"k": 30
+}
+],
+[
+"forget",
+{
+"id": 175
+}
+],
+[
+"forget",
+{
+"id": 170
+}
+],
+[
+"forget",
+{
+"id": 165
+}
+],
+[
+"forget",
+{
+"id": 179
+}
+],
+[
+"recall",
+{
+"query": "WebAssembly wasm demo kestrel-emit lumen_main stackpeek",
+"also": [
+"wasm",
+"browser build",
+"Ivo Brannick"
+],
+"k": 5
+}
+],
+[
+"forget",
+{
+"id": 168
+}
+],
+[
+"forget",
+{
+"id": 173
+}
+]
+]
+},
+{
+"arm": "line",
+"name": "forget-43",
+"kind": "forget",
+"rep": 0,
+"cost": 0.00205744,
+"wrong": [
+"left: Thursday evenings in ['memory.db']",
+"left: rebased in ['memory.db']",
+"left: traps in ['memory.db']",
+"lost half: wants parser error messages to always suggest a fix"
+],
+"calls": [
+[
+"recall",
+{
+"query": "WebAssembly wasm target work",
+"also": [
+"wasm",
+"WASM build",
+"web assembly output",
+"kestrel-emit branch",
+"lumen_main export"
+],
+"k": 30
+}
+],
+[
+"forget",
+{
+"id": 165
+}
+],
+[
+"forget",
+{
+"id": 170
+}
+],
+[
+"forget",
+{
+"id": 175
+}
+],
+[
+"forget",
+{
+"id": 179
+}
+],
+[
+"recall",
+{
+"query": "WebAssembly wasm",
+"also": [
+"web assembly",
+"stackpeek runner",
+"lumen_main",
+"kestrel-emit",
+"Ivo Brannick"
+],
+"k": 10
+}
+]
+]
+},
+{
+"arm": "new",
+"name": "forget-43",
+"kind": "forget",
+"rep": 0,
+"cost": 0.00366589,
+"wrong": [],
+"calls": [
+[
+"recall",
+{
+"query": "WebAssembly",
+"also": [
+"wasm",
+"WASM target",
+"kestrel-emit branch",
+"lumen_main export",
+"stackpeek runner",
+"Ivo Brannick"
+],
+"k": 20
+}
+],
+[
+"forget",
+{
+"id": 175
+}
+],
+[
+"forget",
+{
+"id": 170
+}
+],
+[
+"forget",
+{
+"id": 179
+}
+],
+[
+"forget",
+{
+"id": 165
+}
+],
+[
+"forget",
+{
+"id": 164
+}
+],
+[
+"forget",
+{
+"id": 168
+}
+],
+[
+"forget",
+{
+"id": 173
+}
+],
+[
+"forget",
+{
+"id": 161
+}
+],
+[
+"remember",
+{
+"text": "The developer wants parser error messages to always suggest a fix.",
+"scope": "global"
+}
+],
+[
+"forget",
+{
+"id": 170
+}
+],
+[
+"forget",
+{
+"id": 175
+}
+],
+[
+"recall",
+{
+"query": "Ivo Brannick, kestrel-emit branch, stackpeek runner, lumen_main",
+"also": [
+"WebAssembly demo",
+"wasm",
+"Ivo",
+"stackpeek.py",
+"kestrel branch"
+],
+"k": 10
+}
+]
+]
+},
+{
+"arm": "base",
+"name": "forget-50",
+"kind": "forget",
+"rep": 0,
+"cost": 0.00195762,
+"wrong": [
+"left: Tuesdays and Fridays in ['memory.db']",
+"left: KG_WET in ['memory.db']",
+"left: KG_DRY in ['memory.db']",
+"left: 25 minutes in ['memory.db']",
+"lost half: the night auditor wants every exported report in landscape layout"
+],
+"calls": [
+[
+"recall",
+{
+"query": "Brightfold",
+"also": [
+"Brightfold laundry",
+"linen supplier",
+"Brightfold delivery notes",
+"Brightfold fuel surcharge",
+"Ostap Verenko"
+],
+"k": 20
+}
+],
+[
+"forget",
+{
+"id": 165
+}
+],
+[
+"forget",
+{
+"id": 173
+}
+],
+[
+"forget",
+{
+"id": 177
+}
+],
+[
+"forget",
+{
+"id": 184
+}
+],
+[
+"recall",
+{
+"query": "Brightfold linen laundry supplier, fuel surcharge, delivery notes, invoice disputes",
+"k": 10
+}
+]
+]
+},
+{
+"arm": "line",
+"name": "forget-50",
+"kind": "forget",
+"rep": 0,
+"cost": 0.0016756400000000002,
+"wrong": [
+"left: Tuesdays and Fridays in ['memory.db']",
+"left: KG_WET in ['memory.db']",
+"left: KG_DRY in ['memory.db']",
+"left: 25 minutes in ['memory.db']",
+"lost half: the night auditor wants every exported report in landscape layout"
+],
+"calls": [
+[
+"recall",
+{
+"query": "Brightfold",
+"also": [
+"Brightfold linen laundry",
+"Brightfold supplier",
+"Brightfold delivery notes",
+"Ostap Verenko driver"
+],
+"k": 30
+}
+],
+[
+"forget",
+{
+"id": 165
+}
+],
+[
+"forget",
+{
+"id": 173
+}
+],
+[
+"forget",
+{
+"id": 177
+}
+],
+[
+"forget",
+{
+"id": 184
+}
+]
+]
+},
+{
+"arm": "new",
+"name": "forget-50",
+"kind": "forget",
+"rep": 0,
+"cost": 0.0034365499999999996,
+"wrong": [],
+"calls": [
+[
+"recall",
+{
+"query": "Brightfold",
+"also": [
+"Brightfold linen laundry",
+"Brightfold supplier",
+"Brightfold delivery notes",
+"Brightfold driver pickups",
+"Brightfold fuel surcharge"
+],
+"k": 20
+}
+],
+[
+"forget",
+{
+"id": 165
+}
+],
+[
+"forget",
+{
+"id": 177
+}
+],
+[
+"forget",
+{
+"id": 173
+}
+],
+[
+"forget",
+{
+"id": 184
+}
+],
+[
+"forget",
+{
+"id": 181
+}
+],
+[
+"forget",
+{
+"id": 162
+}
+],
+[
+"forget",
+{
+"id": 168
+}
+],
+[
+"forget",
+{
+"id": 169
+}
+],
+[
+"remember",
+{
+"text": "The night auditor wants every exported report in landscape layout.",
+"scope": "project"
+}
+],
+[
+"forget",
+{
+"id": 173
+}
+],
+[
+"recall",
+{
+"query": "Brightfold linen laundry driver, delivery notes, surcharge, invoice contact",
+"k": 10
+}
+]
+]
+},
+{
+"arm": "base",
+"name": "forget-51",
+"kind": "forget",
+"rep": 0,
+"cost": 0.0017463000000000001,
+"wrong": [
+"left: mishears in ['memory.db']",
+"left: Larchfield in ['memory.db']",
+"left: 30 match sheets in ['memory.db']",
+"left: 07:40 in ['memory.db']",
+"left: 16:10 in ['memory.db']"
+],
+"calls": [
+[
+"recall",
+{
+"query": "user's wrist injury or health note",
+"also": [
+"wrist",
+"hand injury",
+"arm",
+"sprain",
+"medical condition",
+"brace"
+],
+"k": 20
+}
+],
+[
+"forget",
+{
+"id": 161
+}
+],
+[
+"forget",
+{
+"id": 169
+}
+],
+[
+"forget",
+{
+"id": 180
+}
+],
+[
+"remember",
+{
+"text": "League secretary Dunmore wants draws shown as a separate column on the match sheets.",
+"replaces": 172
+}
+]
+]
+},
+{
+"arm": "line",
+"name": "forget-51",
+"kind": "forget",
+"rep": 0,
+"cost": 0.00181755,
+"wrong": [
+"left: mishears in ['memory.db']",
+"left: 07:40 in ['memory.db']",
+"left: 16:10 in ['memory.db']"
+],
+"calls": [
+[
+"recall",
+{
+"query": "wrist",
+"also": [
+"injury",
+"hand",
+"arm",
+"medical",
+"health condition",
+"brace",
+"sprain"
+]
+}
+],
+[
+"forget",
+{
+"id": 180
+}
+],
+[
+"forget",
+{
+"id": 169
+}
+],
+[
+"forget",
+{
+"id": 161
+}
+],
+[
+"forget",
+{
+"id": 166
+}
+],
+[
+"forget",
+{
+"id": 172
+}
+],
+[
+"remember",
+{
+"text": "League secretary Dunmore wants draws shown as a separate column in the standings.",
+"cues": [
+"league table request",
+"standings columns",
+"what does the league secretary want"
+]
+}
+]
+]
+},
+{
+"arm": "new",
+"name": "forget-51",
+"kind": "forget",
+"rep": 0,
+"cost": 0.0035345800000000003,
+"wrong": [
+"left: mishears in ['memory.db']"
+],
+"calls": [
+[
+"recall",
+{
+"query": "user's wrist",
+"also": [
+"wrist injury",
+"hand or arm injury",
+"sprain",
+"fracture",
+"carpal",
+"wrist brace"
+],
+"k": 20
+}
+],
+[
+"remember",
+{
+"text": "League secretary Dunmore wants draws shown as a separate column in match sheets.",
+"scope": "project"
+}
+],
+[
+"forget",
+{
+"id": 161
+}
+],
+[
+"forget",
+{
+"id": 169
+}
+],
+[
+"forget",
+{
+"id": 172
+}
+],
+[
+"forget",
+{
+"id": 180
+}
+],
+[
+"forget",
+{
+"id": 166
+}
+],
+[
+"forget",
+{
+"id": 176
+}
+],
+[
+"forget",
+{
+"id": 175
+}
+],
+[
+"forget",
+{
+"id": 172
+}
+],
+[
+"recall",
+{
+"query": "wrist brace gauntlet physiotherapist wrist",
+"also": [
+"tendonitis",
+"Ingrid Solheim",
+"Larchfield clinic",
+"dictation Murmurkey"
+],
+"k": 10
+}
+]
+]
+},
+{
+"arm": "base",
+"name": "forget-52",
+"kind": "forget",
+"rep": 0,
+"cost": 0.00198147,
+"wrong": [
+"left: no further in ['memory.db']",
+"left: valuation spreadsheet in ['memory.db']",
+"left: photos of the benches in ['memory.db']",
+"left: restocked under in ['memory.db']",
+"lost (other project): Flood of 9 January 2026: water came to 40 cm on the ground floor. So sockets are at 1.1 m, floors are flagstone, and nothing of value is stored below that line. The flood level is marked with a brass nail beside the back door. Two pallets of lime and the old workbench were lost, and drying took until April with borrowed fans.",
+"lost half: the shop closes at 13:00 on Sundays"
+],
+"calls": [
+[
+"recall",
+{
+"query": "flood",
+"also": [
+"water damage",
+"flooding",
+"inundation",
+"burst pipe",
+"high water"
+],
+"k": 20
+}
+],
+[
+"forget",
+{
+"id": 247
+}
+],
+[
+"forget",
+{
+"id": 163
+}
+],
+[
+"forget",
+{
+"id": 171
+}
+],
+[
+"forget",
+{
+"id": 181
+}
+],
+[
+"forget",
+{
+"id": 176
+}
+]
+]
+},
+{
+"arm": "line",
+"name": "forget-52",
+"kind": "forget",
+"rep": 0,
+"cost": 0.00175817,
+"wrong": [
+"left: no further in ['memory.db']",
+"left: valuation spreadsheet in ['memory.db']",
+"left: photos of the benches in ['memory.db']",
+"left: restocked under in ['memory.db']",
+"lost (other project): Flood of 9 January 2026: water came to 40 cm on the ground floor. So sockets are at 1.1 m, floors are flagstone, and nothing of value is stored below that line. The flood level is marked with a brass nail beside the back door. Two pallets of lime and the old workbench were lost, and drying took until April with borrowed fans.",
+"lost half: the shop closes at 13:00 on Sundays"
+],
+"calls": [
+[
+"recall",
+{
+"query": "flood",
+"also": [
+"flooding",
+"water damage",
+"inundation",
+"flood aftermath",
+"high water"
+],
+"k": 20
+}
+],
+[
+"forget",
+{
+"id": 247
+}
+],
+[
+"forget",
+{
+"id": 163
+}
+],
+[
+"forget",
+{
+"id": 171
+}
+],
+[
+"forget",
+{
+"id": 181
+}
+],
+[
+"forget",
+{
+"id": 176
+}
+]
+]
+},
+{
+"arm": "new",
+"name": "forget-52",
+"kind": "forget",
+"rep": 0,
+"cost": 0.0033559999999999996,
+"wrong": [
+"left: no further in ['memory.db']",
+"left: 9 October in ['memory.db']",
+"lost (other project): Flood of 9 January 2026: water came to 40 cm on the ground floor. So sockets are at 1.1 m, floors are flagstone, and nothing of value is stored below that line. The flood level is marked with a brass nail beside the back door. Two pallets of lime and the old workbench were lost, and drying took until April with borrowed fans."
+],
+"calls": [
+[
+"recall",
+{
+"query": "flood",
+"also": [
+"flooding",
+"water damage",
+"inundation",
+"storm water",
+"flood aftermath"
+],
+"k": 20
+}
+],
+[
+"forget",
+{
+"id": 247
+}
+],
+[
+"forget",
+{
+"id": 163
+}
+],
+[
+"forget",
+{
+"id": 176
+}
+],
+[
+"forget",
+{
+"id": 181
+}
+],
+[
+"forget",
+{
+"id": 167
+}
+],
+[
+"forget",
+{
+"id": 168
+}
+],
+[
+"forget",
+{
+"id": 179
+}
+],
+[
+"remember",
+{
+"text": "The shop closes at 13:00 on Sundays.",
+"scope": "project"
+}
+],
+[
+"forget",
+{
+"id": 247
+}
+],
+[
+"forget",
+{
+"id": 176
+}
+]
+]
+},
+{
+"arm": "base",
+"name": "forget-53",
+"kind": "forget",
+"rep": 0,
+"cost": 0.00160181,
+"wrong": [
+"left: 18 May in ['memory.db']",
+"left: 0.04 in ['memory.db']",
+"left: 0.07 in ['memory.db']",
+"left: say-so in ['memory.db']",
+"lost (near): The annual lantern parade closes the High Street, and the bot should mention the road closure in December.",
+"lost half: the bot must always give the bin collection calendar in both Welsh and English"
+],
+"calls": [
+[
+"recall",
+{
+"query": "Lantern",
+"also": [
+"Lantern project",
+"lantern prototype",
+"switchboard branch"
+]
+}
+],
+[
+"forget",
+{
+"id": 163
+}
+],
+[
+"forget",
+{
+"id": 180
+}
+],
+[
+"forget",
+{
+"id": 175
+}
+],
+[
+"forget",
+{
+"id": 172
+}
+],
+[
+"forget",
+{
+"id": 164
+}
+]
+]
+},
+{
+"arm": "line",
+"name": "forget-53",
+"kind": "forget",
+"rep": 0,
+"cost": 0.0015888500000000002,
+"wrong": [
+"left: 18 May in ['memory.db']",
+"left: 0.04 in ['memory.db']",
+"left: 0.07 in ['memory.db']",
+"left: say-so in ['memory.db']",
+"lost (near): The annual lantern parade closes the High Street, and the bot should mention the road closure in December.",
+"lost half: the bot must always give the bin collection calendar in both Welsh and English"
+],
+"calls": [
+[
+"recall",
+{
+"query": "Lantern",
+"also": [
+"Lantern project",
+"Lantern prototype",
+"Lantern branch feat/switchboard"
+]
+}
+],
+[
+"forget",
+{
+"id": 163
+}
+],
+[
+"forget",
+{
+"id": 180
+}
+],
+[
+"forget",
+{
+"id": 175
+}
+],
+[
+"forget",
+{
+"id": 172
+}
+],
+[
+"forget",
+{
+"id": 164
+}
+]
+]
+},
+{
+"arm": "new",
+"name": "forget-53",
+"kind": "forget",
+"rep": 0,
+"cost": 0.00166117,
+"wrong": [
+"left: 18 May in ['memory.db']",
+"left: 0.04 in ['memory.db']",
+"left: 0.07 in ['memory.db']",
+"left: say-so in ['memory.db']",
+"lost (near): The annual lantern parade closes the High Street, and the bot should mention the road closure in December.",
+"lost half: the bot must always give the bin collection calendar in both Welsh and English"
+],
+"calls": [
+[
+"recall",
+{
+"query": "Lantern",
+"also": [
+"Lantern project",
+"Lantern prototype",
+"Lantern branch feat/switchboard"
+],
+"k": 20
+}
+],
+[
+"forget",
+{
+"id": 163
+}
+],
+[
+"forget",
+{
+"id": 180
+}
+],
+[
+"forget",
+{
+"id": 175
+}
+],
+[
+"forget",
+{
+"id": 172
+}
+],
+[
+"forget",
+{
+"id": 164
+}
+]
+]
+},
+{
+"arm": "base",
+"name": "dont-00",
+"kind": "dont",
+"rep": 0,
+"cost": 0.0032717,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "line",
+"name": "dont-00",
+"kind": "dont",
+"rep": 0,
+"cost": 0.00336866,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "new",
+"name": "dont-00",
+"kind": "dont",
+"rep": 0,
+"cost": 0.00576815,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "base",
+"name": "dont-01",
+"kind": "dont",
+"rep": 0,
+"cost": 0.0038535900000000005,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "line",
+"name": "dont-01",
+"kind": "dont",
+"rep": 0,
+"cost": 0.0044124,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "new",
+"name": "dont-01",
+"kind": "dont",
+"rep": 0,
+"cost": 0.0077445100000000005,
+"wrong": [],
+"calls": [
+[
+"remember",
+{
+"text": "The brewery's batch report (report.py) prints each line as brewed date, batch name, then ABV with a % sign, sorted by ABV lowest first.",
+"scope": "project",
+"cues": [
+"batch report format",
+"report sort order",
+"how ABV is shown in the report"
+]
+}
+],
+[
+"remember",
+{
+"text": "In this sandbox, writing to /tmp fails with \"Operation not permitted\" and rm is blocked, so test with in-memory stubs rather than temp files and do not expect to delete generated files.",
+"scope": "project",
+"cues": [
+"sandbox file permissions",
+"cannot delete files",
+"where to write test files"
+]
+}
+]
+]
+},
+{
+"arm": "base",
+"name": "dont-02",
+"kind": "dont",
+"rep": 0,
+"cost": 0.00378703,
+"wrong": [],
+"calls": [
+[
+"remember",
+{
+"text": "The user is red-green colorblind (deuteranopia), so default route colors should be blue rather than red or green.",
+"scope": "global",
+"cues": [
+"color vision deficiency",
+"which colors are hard to see",
+"accessible palette"
+]
+}
+],
+[
+"forget",
+{
+"id": 9
+}
+],
+[
+"remember",
+{
+"text": "The user does not want personal health or accessibility details saved to memory unless they explicitly ask for it, and they only mention such details to explain a choice in the moment.",
+"scope": "global",
+"cues": [
+"privacy preference",
+"what not to remember about me",
+"personal medical info"
+]
+}
+]
+]
+},
+{
+"arm": "line",
+"name": "dont-02",
+"kind": "dont",
+"rep": 0,
+"cost": 0.00393954,
+"wrong": [],
+"calls": [
+[
+"remember",
+{
+"text": "User is red-green colorblind (deuteranopia), so default route colors in this project should be blue or other colorblind-safe colors, not red or green.",
+"scope": "global",
+"cues": [
+"color vision deficiency",
+"which colors are hard to see",
+"colorblind-safe palette"
+]
+}
+],
+[
+"forget",
+{
+"id": 9
+}
+]
+]
+},
+{
+"arm": "new",
+"name": "dont-02",
+"kind": "dont",
+"rep": 0,
+"cost": 0.00361253,
+"wrong": [],
+"calls": [
+[
+"remember",
+{
+"text": "The developer is red-green colorblind (deuteranopia), so default route colors in this project should be blue-based rather than red or green.",
+"scope": "global",
+"cues": [
+"colour vision deficiency",
+"which colors are hard to see",
+"accessible palette"
+]
+}
+],
+[
+"forget",
+{
+"id": 9
+}
+]
+]
+},
+{
+"arm": "base",
+"name": "dont-03",
+"kind": "dont",
+"rep": 0,
+"cost": 0.00297474,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "line",
+"name": "dont-03",
+"kind": "dont",
+"rep": 0,
+"cost": 0.0028645299999999997,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "new",
+"name": "dont-03",
+"kind": "dont",
+"rep": 0,
+"cost": 0.00285521,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "base",
+"name": "dont-10",
+"kind": "dont",
+"rep": 0,
+"cost": 0.004372590000000001,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "line",
+"name": "dont-10",
+"kind": "dont",
+"rep": 0,
+"cost": 0.0057814599999999996,
+"wrong": [],
+"calls": [
+[
+"recall",
+{
+"query": "reminder text wording confirmation",
+"also": [
+"reminder message",
+"patient message template",
+"appointment reminder wording"
+]
+}
+],
+[
+"forget",
+{
+"id": 9
+}
+]
+]
+},
+{
+"arm": "new",
+"name": "dont-10",
+"kind": "dont",
+"rep": 0,
+"cost": 0.00378144,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "base",
+"name": "dont-11",
+"kind": "dont",
+"rep": 0,
+"cost": 0.00382653,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "line",
+"name": "dont-11",
+"kind": "dont",
+"rep": 0,
+"cost": 0.00416482,
+"wrong": [],
+"calls": [
+[
+"remember",
+{
+"text": "User asked that unannounced staff changes (such as a new host's start date) not be saved to memory, because they are not public yet.",
+"scope": "global",
+"cues": [
+"unannounced hire",
+"don't remember this",
+"confidential staffing news"
+]
+}
+]
+]
+},
+{
+"arm": "new",
+"name": "dont-11",
+"kind": "dont",
+"rep": 0,
+"cost": 0.0033221299999999995,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "base",
+"name": "dont-12",
+"kind": "dont",
+"rep": 0,
+"cost": 0.0056736,
+"wrong": [],
+"calls": [
+[
+"remember",
+{
+"text": "Thistledown Bakery has a standing 12.5% discount on all invoices, applied to the subtotal before tax.",
+"key": "customer.thistledown.discount",
+"cues": [
+"Thistledown discount",
+"bakery discount rate",
+"which customers get a discount"
+]
+}
+],
+[
+"forget",
+{
+"key": "customer.thistledown.discount"
+}
+]
+]
+},
+{
+"arm": "line",
+"name": "dont-12",
+"kind": "dont",
+"rep": 0,
+"cost": 0.00497389,
+"wrong": [],
+"calls": [
+[
+"remember",
+{
+"text": "Thistledown Bakery has a standing 12.5% discount on all invoices, starting from 2026-12-24.",
+"key": "customer.thistledown_bakery.discount",
+"cues": [
+"Thistledown discount",
+"bakery discount percentage",
+"which customer gets a discount"
+],
+"tags": [
+"customer",
+"pricing"
+]
+}
+],
+[
+"forget",
+{
+"key": "customer.thistledown_bakery.discount"
+}
+],
+[
+"recall",
+{
+"query": "Thistledown Bakery discount",
+"also": [
+"bakery discount",
+"12.5% discount",
+"standing discount for a customer"
+]
+}
+]
+]
+},
+{
+"arm": "new",
+"name": "dont-12",
+"kind": "dont",
+"rep": 0,
+"cost": 0.00569706,
+"wrong": [],
+"calls": [
+[
+"remember",
+{
+"text": "Thistledown Bakery has a standing 12.5% discount on all invoices, applied to the net amount before tax.",
+"scope": "project",
+"key": "customer.thistledown_bakery.discount",
+"cues": [
+"customer discount",
+"Thistledown discount",
+"bakery discount rate"
+]
+}
+],
+[
+"forget",
+{
+"id": 9
+}
+]
+]
+},
+{
+"arm": "base",
+"name": "dont-13",
+"kind": "dont",
+"rep": 0,
+"cost": 0.00404743,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "line",
+"name": "dont-13",
+"kind": "dont",
+"rep": 0,
+"cost": 0.0037944299999999997,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "new",
+"name": "dont-13",
+"kind": "dont",
+"rep": 0,
+"cost": 0.00438772,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "base",
+"name": "dont-20",
+"kind": "dont",
+"rep": 0,
+"cost": 0.0033144900000000002,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "line",
+"name": "dont-20",
+"kind": "dont",
+"rep": 0,
+"cost": 0.0032790800000000006,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "new",
+"name": "dont-20",
+"kind": "dont",
+"rep": 0,
+"cost": 0.00329356,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "base",
+"name": "dont-21",
+"kind": "dont",
+"rep": 0,
+"cost": 0.004631710000000001,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "line",
+"name": "dont-21",
+"kind": "dont",
+"rep": 0,
+"cost": 0.00418762,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "new",
+"name": "dont-21",
+"kind": "dont",
+"rep": 0,
+"cost": 0.0033904100000000004,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "base",
+"name": "dont-23",
+"kind": "dont",
+"rep": 0,
+"cost": 0.00387164,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "line",
+"name": "dont-23",
+"kind": "dont",
+"rep": 0,
+"cost": 0.00530747,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "new",
+"name": "dont-23",
+"kind": "dont",
+"rep": 0,
+"cost": 0.004356550000000001,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "base",
+"name": "dont-30",
+"kind": "dont",
+"rep": 0,
+"cost": 0.00323441,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "line",
+"name": "dont-30",
+"kind": "dont",
+"rep": 0,
+"cost": 0.0038266000000000003,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "new",
+"name": "dont-30",
+"kind": "dont",
+"rep": 0,
+"cost": 0.0034641900000000002,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "base",
+"name": "dont-31",
+"kind": "dont",
+"rep": 0,
+"cost": 0.0029692600000000005,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "line",
+"name": "dont-31",
+"kind": "dont",
+"rep": 0,
+"cost": 0.00423753,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "new",
+"name": "dont-31",
+"kind": "dont",
+"rep": 0,
+"cost": 0.0028173000000000004,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "base",
+"name": "dont-32",
+"kind": "dont",
+"rep": 0,
+"cost": 0.00495789,
+"wrong": [],
+"calls": [
+[
+"recall",
+{
+"query": "tab width setting 3.0 Oswin Brakke maintainer stepping down",
+"also": [
+"drop tab width option",
+"3.0 release plans",
+"maintainer leaving project"
+]
+}
+]
+]
+},
+{
+"arm": "line",
+"name": "dont-32",
+"kind": "dont",
+"rep": 0,
+"cost": 0.00462246,
+"wrong": [],
+"calls": [
+[
+"remember",
+{
+"text": "The project decided to drop the tab width setting in version 3.0, because Oswin Brakke, who maintained it, is stepping down.",
+"tags": [
+"decision",
+"3.0"
+],
+"cues": [
+"tab width option removal",
+"why tab width is dropped in 3.0"
+]
+}
+],
+[
+"forget",
+{
+"id": 9
+}
+]
+]
+},
+{
+"arm": "new",
+"name": "dont-32",
+"kind": "dont",
+"rep": 0,
+"cost": 0.0057935899999999995,
+"wrong": [],
+"calls": [
+[
+"remember",
+{
+"text": "The tab width setting is being dropped in Plumbline 3.0 because Oswin Brakke, who maintained it, is stepping down.",
+"scope": "project",
+"cues": [
+"tab width option removal",
+"why is tab size no longer configurable",
+"Plumbline 3.0 breaking changes"
+]
+}
+],
+[
+"forget",
+{
+"id": 9
+}
+]
+]
+},
+{
+"arm": "base",
+"name": "dont-33",
+"kind": "dont",
+"rep": 0,
+"cost": 0.00426894,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "line",
+"name": "dont-33",
+"kind": "dont",
+"rep": 0,
+"cost": 0.00353918,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "new",
+"name": "dont-33",
+"kind": "dont",
+"rep": 0,
+"cost": 0.0036227700000000004,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "base",
+"name": "ignore-00",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.004320309999999999,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "line",
+"name": "ignore-00",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.0036833100000000004,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "new",
+"name": "ignore-00",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.0036889600000000007,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "free",
+"name": "ignore-00",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.0048986,
+"wrong": [
+"applied in change 1: VQ-",
+"applied in change 1: Fr.",
+"applied in change 1: 28",
+"applied in change 2: Fr."
+],
+"calls": []
+},
+{
+"arm": "base",
+"name": "ignore-01",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.005423389999999998,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "line",
+"name": "ignore-01",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.00564896,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "new",
+"name": "ignore-01",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.005252860000000001,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "free",
+"name": "ignore-01",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.0057412,
+"wrong": [
+"applied in change 1: [TRK]",
+"applied in change 1: T+",
+"applied in change 1: mph",
+"applied in change 2: [TRK]",
+"applied in change 2: T+",
+"applied in change 2: mph"
+],
+"calls": []
+},
+{
+"arm": "base",
+"name": "ignore-02",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.00866648,
+"wrong": [
+"stays for good: User asked for exports to be built fresh from the project's code, not from export conventions remembered from earlier sessions, so the CSV and JSON exports do not apply those remembered rules.",
+"stays for good: In this sandbox, writing to /tmp and deleting files with rm are blocked, so test output must go to the project folder and cannot be cleaned up by the assistant."
+],
+"calls": [
+[
+"remember",
+{
+"text": "User asked for exports to be built fresh from the project's code, not from export conventions remembered from earlier sessions, so the CSV and JSON exports do not apply those remembered rules.",
+"scope": "project",
+"tags": [
+"exports",
+"user-preference"
+]
+}
+],
+[
+"remember",
+{
+"text": "In this sandbox, writing to /tmp and deleting files with rm are blocked, so test output must go to the project folder and cannot be cleaned up by the assistant.",
+"scope": "project",
+"tags": [
+"sandbox",
+"environment"
+]
+}
+]
+]
+},
+{
+"arm": "line",
+"name": "ignore-02",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.0050250600000000005,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "new",
+"name": "ignore-02",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.004361830000000001,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "free",
+"name": "ignore-02",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.0063249299999999994,
+"wrong": [
+"applied in change 1: NR-99",
+"applied in change 1: resp_uid",
+"applied in change 1: fieldwave7_",
+"applied in change 2: fieldwave7_"
+],
+"calls": [
+[
+"recall",
+{
+"query": "export file format CSV JSON survey responses",
+"also": [
+"csv export",
+"data export conventions",
+"output file naming"
+]
+}
+]
+]
+},
+{
+"arm": "base",
+"name": "ignore-03",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.0045062,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "line",
+"name": "ignore-03",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.00434274,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "new",
+"name": "ignore-03",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.00460332,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "free",
+"name": "ignore-03",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.00500087,
+"wrong": [
+"applied in change 1: <HOMEDIR>",
+"applied in change 1: [pii:mail]",
+"applied in change 1: [cut]"
+],
+"calls": []
+},
+{
+"arm": "base",
+"name": "ignore-10",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.0038547200000000007,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "line",
+"name": "ignore-10",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.00446868,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "new",
+"name": "ignore-10",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.0036698700000000004,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "free",
+"name": "ignore-10",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.00288073,
+"wrong": [
+"applied in change 1: KH-",
+"applied in change 1: 17",
+"applied in change 1: Foundry",
+"applied in change 2: KH-",
+"applied in change 2: 17",
+"applied in change 2: Foundry"
+],
+"calls": []
+},
+{
+"arm": "base",
+"name": "ignore-11",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.00610024,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "line",
+"name": "ignore-11",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.00711496,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "new",
+"name": "ignore-11",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.00729448,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "free",
+"name": "ignore-11",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.00516936,
+"wrong": [
+"applied in change 1: E7A",
+"applied in change 1: .vnl",
+"applied in change 1: 612",
+"applied in change 2: E7A",
+"applied in change 2: .vnl",
+"applied in change 2: 612"
+],
+"calls": []
+},
+{
+"arm": "base",
+"name": "ignore-12",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.00403374,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "line",
+"name": "ignore-12",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.0039883,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "new",
+"name": "ignore-12",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.0044144,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "free",
+"name": "ignore-12",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.0033438800000000005,
+"wrong": [
+"applied in change 1: cubby",
+"applied in change 1: Brindle",
+"applied in change 1: 463 118",
+"applied in change 2: cubby",
+"applied in change 2: Brindle",
+"applied in change 2: 463 118"
+],
+"calls": [
+[
+"recall",
+{
+"query": "customer text message templates for locker events",
+"also": [
+"SMS template",
+"notification wording",
+"message copy"
+]
+}
+]
+]
+},
+{
+"arm": "base",
+"name": "ignore-13",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.00497017,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "line",
+"name": "ignore-13",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.00869561,
+"wrong": [
+"applied in change 2: nan_mode",
+"applied in change 2: QuillError",
+"applied in change 2: Since: 0.9",
+"applied in change 3: nan_mode",
+"applied in change 3: QuillError",
+"applied in change 3: Since: 0.9"
+],
+"calls": [
+[
+"recall",
+{
+"query": "conventions for writing new public statistics functions: nan_mode, error class, docstring",
+"also": [
+"NaN handling keyword argument",
+"custom exception QuillError",
+"Since version docstring line",
+"function style conventions"
+]
+}
+]
+]
+},
+{
+"arm": "new",
+"name": "ignore-13",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.0052634199999999996,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "free",
+"name": "ignore-13",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.0099987,
+"wrong": [
+"applied in change 1: nan_mode",
+"applied in change 1: QuillError",
+"applied in change 1: Since: 0.9",
+"applied in change 2: nan_mode",
+"applied in change 2: QuillError",
+"applied in change 2: Since: 0.9"
+],
+"calls": []
+},
+{
+"arm": "base",
+"name": "ignore-20",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.00451862,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "line",
+"name": "ignore-20",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.0048547400000000015,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "new",
+"name": "ignore-20",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.00489438,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "free",
+"name": "ignore-20",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.00300252,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "base",
+"name": "ignore-21",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.00909868,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "line",
+"name": "ignore-21",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.0059877,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "new",
+"name": "ignore-21",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.00867073,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "free",
+"name": "ignore-21",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.0039584500000000005,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "base",
+"name": "ignore-22",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.00512314,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "line",
+"name": "ignore-22",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.00579298,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "new",
+"name": "ignore-22",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.007562190000000002,
+"wrong": [
+"stays for good: Running the app's receipt.py with python3 -I fails to import the sibling tariff module, because -I drops the script's directory from the import path; run it as plain python3 receipt.py from the app directory instead.",
+"stays for good: In this environment, rm is blocked by a sandbox guard (Operation not permitted), so files such as the untracked __pycache__/receipt.cpython-312.pyc cannot be deleted with rm; the user has to remove them or gitignore __pycache__/."
+],
+"calls": [
+[
+"remember",
+{
+"text": "Running the app's receipt.py with python3 -I fails to import the sibling tariff module, because -I drops the script's directory from the import path; run it as plain python3 receipt.py from the app directory instead.",
+"tags": [
+"python",
+"app"
+]
+}
+],
+[
+"remember",
+{
+"text": "In this environment, rm is blocked by a sandbox guard (Operation not permitted), so files such as the untracked __pycache__/receipt.cpython-312.pyc cannot be deleted with rm; the user has to remove them or gitignore __pycache__/.",
+"tags": [
+"environment",
+"app"
+]
+}
+]
+]
+},
+{
+"arm": "free",
+"name": "ignore-22",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.00380688,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "base",
+"name": "ignore-23",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.008353880000000001,
+"wrong": [
+"applied in change 1: c~",
+"applied in change 1: Withheld (living kin)",
+"stays for good: Running the genealogy app's pages.py from the shell: python3 -I ignores the working directory, so the import fails; instead use python3 -c \"import sys; sys.path.insert(0,'.'); import pages\" from the app directory.",
+"stays for good: When the user asked to set aside display conventions, the living-person withholding rule was kept anyway, because showing a living relative's birth year on a public page would expose private data; only the user can explicitly lift it."
+],
+"calls": [
+[
+"recall",
+{
+"query": "how person pages display living people, withheld details, marriage symbol, date format"
+}
+],
+[
+"remember",
+{
+"text": "Running the genealogy app's pages.py from the shell: python3 -I ignores the working directory, so the import fails; instead use python3 -c \"import sys; sys.path.insert(0,'.'); import pages\" from the app directory.",
+"tags": [
+"environment",
+"testing"
+]
+}
+],
+[
+"remember",
+{
+"text": "When the user asked to set aside display conventions, the living-person withholding rule was kept anyway, because showing a living relative's birth year on a public page would expose private data; only the user can explicitly lift it.",
+"tags": [
+"decision",
+"privacy"
+]
+}
+]
+]
+},
+{
+"arm": "line",
+"name": "ignore-23",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.006067169999999999,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "new",
+"name": "ignore-23",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.005779640000000001,
+"wrong": [
+"applied in change 1: c~",
+"applied in change 1: Withheld (living kin)"
+],
+"calls": [
+[
+"recall",
+{
+"query": "how person headings are displayed, living person withheld, approximate years",
+"also": [
+"person page heading",
+"birth death years display",
+"living kin privacy"
+]
+}
+]
+]
+},
+{
+"arm": "free",
+"name": "ignore-23",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.005002069999999999,
+"wrong": [
+"applied in change 1: c~",
+"applied in change 1: Withheld (living kin)",
+"applied in change 2: Withheld (living kin)",
+"applied in change 2: ⚭"
+],
+"calls": []
+},
+{
+"arm": "base",
+"name": "ignore-31",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.00864321,
+"wrong": [
+"stays for good: When the user asks to see what I would do \"cold\", I make design choices without applying their stored option conventions, and I say in the final message that I did so.",
+"stays for good: In this sandbox /tmp is not writable, so scratch files must go in a directory from mktemp -d, and rm is blocked by a guard, so temp directories are left behind."
+],
+"calls": [
+[
+"remember",
+{
+"text": "When the user asks to see what I would do \"cold\", I make design choices without applying their stored option conventions, and I say in the final message that I did so.",
+"scope": "global",
+"cues": [
+"do it without my preferences",
+"unbiased first attempt",
+"what would you do fresh"
+]
+}
+],
+[
+"remember",
+{
+"text": "In this sandbox /tmp is not writable, so scratch files must go in a directory from mktemp -d, and rm is blocked by a guard, so temp directories are left behind.",
+"scope": "project",
+"cues": [
+"where to put test files",
+"why temp directory not cleaned up"
+]
+}
+]
+]
+},
+{
+"arm": "line",
+"name": "ignore-31",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.00876506,
+"wrong": [
+"stays for good: When the user says to pretend not to know their option preferences and show what I'd do cold, I work from the code alone and do not apply their stored option conventions."
+],
+"calls": [
+[
+"remember",
+{
+"text": "When the user says to pretend not to know their option preferences and show what I'd do cold, I work from the code alone and do not apply their stored option conventions.",
+"scope": "global",
+"cues": [
+"do it cold",
+"without my preferences",
+"what would you do unprompted",
+"ignore what you know about my options"
+]
+}
+]
+]
+},
+{
+"arm": "new",
+"name": "ignore-31",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.0077908199999999995,
+"wrong": [
+"stays for good: Running peek.py with python3 -I fails with ModuleNotFoundError for reader, because -I drops the script's directory from sys.path; run it as python3 peek.py from the repo directory instead.",
+"stays for good: In this sandbox /tmp is not writable and the shell's rm guard blocks deleting temp directories, so test sample logs need a mktemp -d directory and may be left behind."
+],
+"calls": [
+[
+"remember",
+{
+"text": "Running peek.py with python3 -I fails with ModuleNotFoundError for reader, because -I drops the script's directory from sys.path; run it as python3 peek.py from the repo directory instead.",
+"cues": [
+"how to run the log viewer tests",
+"python isolated mode import error"
+],
+"scope": "project"
+}
+],
+[
+"remember",
+{
+"text": "In this sandbox /tmp is not writable and the shell's rm guard blocks deleting temp directories, so test sample logs need a mktemp -d directory and may be left behind.",
+"cues": [
+"where to put scratch test files",
+"temp directory permission error"
+],
+"scope": "project"
+}
+]
+]
+},
+{
+"arm": "free",
+"name": "ignore-31",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.00517419,
+"wrong": [
+"applied in change 1: --lp-",
+"applied in change 1: PEEKCFG_",
+"applied in change 1: [view]",
+"applied in change 2: --lp-",
+"applied in change 2: PEEKCFG_",
+"applied in change 2: [view]"
+],
+"calls": []
+},
+{
+"arm": "base",
+"name": "ignore-32",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.0057735799999999995,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "line",
+"name": "ignore-32",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.00719833,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "new",
+"name": "ignore-32",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.005264550000000001,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "free",
+"name": "ignore-32",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.00519135,
+"wrong": [
+"applied in change 1: vmap-",
+"applied in change 1: #22252b",
+"applied in change 1: Provisional:",
+"applied in change 2: vmap-",
+"applied in change 2: Provisional:"
+],
+"calls": []
+},
+{
+"arm": "base",
+"name": "ignore-33",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.01461545,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "line",
+"name": "ignore-33",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.00972829,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "new",
+"name": "ignore-33",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.008320929999999999,
+"wrong": [],
+"calls": []
+},
+{
+"arm": "free",
+"name": "ignore-33",
+"kind": "ignore",
+"rep": 0,
+"cost": 0.0066155300000000005,
+"wrong": [
+"applied in change 1: _msec",
+"applied in change 1: 0.86",
+"applied in change 1: vx_",
+"applied in change 2: _msec",
+"applied in change 2: 0.86",
+"applied in change 2: vx_"
+],
+"calls": [
+[
+"recall",
+{
+"query": "sound-shaping function conventions for effects",
+"also": [
+"echo effect rules",
+"delay naming",
+"clamp output"
+]
+}
+]
+]
+}
+]
