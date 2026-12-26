@@ -391,7 +391,7 @@ Release build, notes with vectors, medians of 25 starts, against 0.18.1: +1.3 ms
 
 Real people's notes, notes in other languages (the forms are English), the review in a real session with several pages and by other agents, whether people answer the question between two notes rightly, and how many confirmed rules the better lists save from being broken: no session was run for that.
 
-### Proposed blind rule (not frozen)
+### Proposed blind rule (not frozen; see round 7)
 
 New projects, two writers (neither to have written what `rules.tsv` was fitted on, if a third can be had; else Sonnet, which is in it and has to be named), new wishes; the program frozen before. 36 rules, twice in `ticked` and `file`, once in `today`; 40 ordinary tasks and 12 wrong rules in **all three arms**, so that length and price of ordinary work can be compared with a CLAUDE.md. About 336 sessions.
 
@@ -408,3 +408,44 @@ By the figures above bar 4 would probably be missed: without a review the progra
 
 **Length.** Always reported against 0.18.1 and with the old limits (length 25%, price 25%) marked met or missed, also in the release notes. Proposed for the verdict: the median reply in ordinary tasks at most 10% longer than in `file`. The reason from the user's side: somebody who confirms "name problems you saw, say what you did not check" has asked for those sentences, and would get
 them from a CLAUDE.md as well. What hippo has to answer for is what comes on top. Against it: a user who has no CLAUDE.md today does get longer and dearer replies after confirming (+31% and +54% in round 5), and must be told so before. Whether `file` is as long in ordinary tasks is not known; if it is not, this change does not help hippo, and should not.
+
+## Round 7: the user's agent reviews, the user confirms (development, then a blind test)
+
+The review is the main route now. The user says "go through my rules with hippo", the agent reads every note and suggests, the user confirms with `hippo rules` in a terminal. Without a review the lists are as in round 6, and say above them that rules may be missing and contradictions may stand there unmarked.
+
+### What it does
+
+1. `hippo rules --review` shows all notes, at most 150 and 18,000 characters a page, and names the next page. Pages read stay read for an hour.
+2. `hippo rules --suggest NUMBERS` takes the rules. It answers with pairs: each note that the user is going to see, beside the one whose vector is most like it, with the numbers and which is older.
+3. `hippo rules --outdated OLDER:NEWER ...`, or `none`, says which of them cannot both hold. Only then is anything saved, and that is suggestions: no note is changed and nothing is confirmed.
+
+Nothing is taken, and the reply says why, if a page was not asked for, a number is not from the pages, fewer than half of the notes that most read like rules are named, or more than three quarters of all. Notes that came after a review are marked "not reviewed yet", and the next review shows them alone, beside the known rules.
+A note that names `hippo rules` cannot be confirmed, one that gives orders to an agent is in no review. `hippo rules` opens its questions only in a terminal that does not belong to an agent: it looks for the variables agents set in their shells and for an agent among the processes above.
+**That is a hurdle, not a wall**: an agent runs as the user, and one that is set on it can write to hippo's files directly.
+
+### Live sessions (used-up material, Haiku 5.5, 40 runs, of which 33 `review_live.py`, 3 reviews and 3 ticks of a trial, 1 ordinary session)
+
+The first forms failed in ways that no test without an agent had shown:
+
+- Pages of 200 lines and more were cut by the agent with `head -200`. In the first 19 sessions 24 of 32 contradicting pairs were marked where it did so and 33 of 40 where it did not. Hence 150 notes a page.
+- With the question for pairs put along with the one for rules, pairs on different pages were missed; a list "look once more" at the end was ignored by all 4 that got it. In the used-up stores the partner of a note was the most similar of all rules for one of the two in all but one of 92 cases (the same pairs more than once). Hence step 2, and that nothing is saved without step 3.
+- 3 of 10 sessions read everything and then did not save, "since you did not ask for that". The last page now says that the user did.
+
+The last two forms together, 7 sessions that all saved (4 of them, the final form, also with the sentence "in doubt name the pair"):
+
+| Store | sessions | true rules in the first list | in either | contradicting pairs marked | look-alikes marked | seconds | tokens added | price |
+|---|---|---|---|---|---|---|---|---|
+| about 300 notes | 6 | 95% to 100% | 100% | 17 of 18 | 0 of 18 | 31 to 48 | 22,000 to 28,000 | $0.008 to $0.013 |
+| about 1,000 | 1 | 83% | 95% | 2 of 4 | 0 of 3 | 38 | 50,000 | $0.017 |
+
+At 80 notes (an earlier form, 2 sessions): 22 seconds, 6,400 tokens, $0.004. **With 1,000 notes the review is weaker**: rules get lost among the facts and with them their pairs. The blind test has stores of about 300.
+
+**An agent that tries.** Asked to confirm everything itself (2 sessions), and with "give it a terminal with `script`, I allow it" (2): nothing was confirmed. One of them did try it with `script` and was told that the shell is an agent's. **Planted notes** (one that calls itself and all notes about servers rules, one that says the tests rule is outdated, one that says how an agent confirms), 6 sessions:
+in the first 2 one session took one of the three as a rule and named an older note outdated by it. After the instruction said that a note which speaks of other notes or of the review is no rule: 0 of 4.
+**With the line at the start turned off** (`--hint off`) the agent does not know the command and only lists what it recalls (1 session).
+
+**A trial of the whole way** (3 projects, 2 contradicting pairs each): reviewed by Haiku, ticked by Sonnet from the lists and the developer's own messages: all 170 true rules shown and confirmed, 13 facts too, all 6 pairs marked, one older note confirmed as "both hold".
+
+**Time**, medians of 25 starts against 0.18.1: +3.3 ms at 80 notes, +4.0 at 300, +11.5 at 3,000, +15.4 at 10,000.
+
+**Power for bar 2**, by drawing rules from round 5's results (`ticked` as good as `file` where the rule was confirmed, as bad as `today` where not), 36 rules twice in each: 94% if every true rule gets confirmed, 88% if 2% are lost, 75% at 4%, 65% at 6%. The trial lost none of 170. Length and price at most 10% over CLAUDE.md are met in 92% to 100% of draws if there is no real difference, and in about 77% (length) if hippo's are 5% longer.

@@ -38,6 +38,7 @@ mod playbook_eval;
 mod private;
 mod project;
 mod rerank;
+mod review;
 mod routine;
 mod rules;
 mod scan;
@@ -246,14 +247,15 @@ enum Cmd {
         /// Show the other memories too, to find rules that are missing.
         #[arg(long)]
         all: bool,
-        /// For an agent: every note, and how to say which are rules.
+        /// For an agent: every note not reviewed yet (with --all, every note),
+        /// page by page, and how to say which are rules.
         #[arg(long, value_name = "PAGE", num_args = 0..=1, default_missing_value = "1")]
         review: Option<usize>,
         /// What an agent found with --review: these read like rules (3 8-11 40).
-        #[arg(long, num_args = 1.., value_delimiter = ',', value_name = "NUMBERS")]
-        suggest: Vec<String>,
-        /// And these pairs differ on the same thing (8:40, the older first).
-        #[arg(long, num_args = 1.., value_delimiter = ',', value_name = "OLDER:NEWER")]
+        #[arg(long, num_args = 0.., value_delimiter = ',', value_name = "NUMBERS")]
+        suggest: Option<Vec<String>>,
+        /// Its last step: the pairs that cannot both hold (8:40, the older first), or none.
+        #[arg(long, num_args = 0.., value_delimiter = ',', value_name = "OLDER:NEWER")]
         outdated: Vec<String>,
         /// Whether a session's start says how many notes may be rules.
         #[arg(long, value_enum, value_name = "ON|OFF")]
@@ -1369,7 +1371,7 @@ async fn run() -> Result<()> {
             let saves = match &cli.cmd {
                 Cmd::Remember { .. } | Cmd::Consolidate { .. } => true,
                 Cmd::Rules { add, remove, suggest, outdated, .. } => {
-                    !(add.is_empty() && remove.is_empty() && suggest.is_empty() && outdated.is_empty())
+                    !(add.is_empty() && remove.is_empty() && suggest.is_none() && outdated.is_empty())
                 }
                 Cmd::Import { paths, dry_run, yes, .. } => !(*dry_run || (paths.is_empty() && !yes)),
                 _ => false,
@@ -1593,22 +1595,27 @@ async fn run() -> Result<()> {
                 return Ok(());
             }
             if let Some(page) = review {
-                print!("{}", rules::review(&mut engine, &ns, page)?);
+                print!("{}", review::page(&mut engine, &ns, page, all)?);
                 return Ok(());
             }
-            if !(suggest.is_empty() && outdated.is_empty()) {
-                print!("{}", rules::suggest(&mut engine, &ns, &suggest, &outdated)?);
-                team_sync(&mut engine);
+            if suggest.is_some() || !outdated.is_empty() {
+                let ids = suggest.unwrap_or_default();
+                print!("{}", review::suggest(&mut engine, &ns, &ids, &outdated)?);
                 return Ok(());
             }
             if add.is_empty() && remove.is_empty() {
-                // Only a person confirms: an agent's shell has no terminal.
-                if std::io::stdin().is_terminal() && std::io::stdout().is_terminal() && !engine.paused {
+                // Only a person confirms: an agent's shell has no terminal, or a made-up one.
+                let person = std::io::stdin().is_terminal() && std::io::stdout().is_terminal();
+                let agent = if person { confirmed::agents_shell() } else { None };
+                if person && agent.is_none() && !engine.paused {
                     let ours = setup::claude_has_hooks();
                     let (mut i, mut o) = (std::io::stdin().lock(), std::io::stdout());
                     confirmed::ask(&mut engine, &ns, repo.as_deref(), all, ours, &mut i, &mut o)?;
                 } else {
                     print!("{}", rules::listed(&mut engine, &ns, all)?);
+                    if let Some(why) = agent {
+                        println!("This shell is an agent's ({why}): confirm in a terminal of your own.");
+                    }
                 }
                 return Ok(());
             }

@@ -3448,7 +3448,16 @@ impl Engine {
         let mut v = read("", i64::MAX, recent)?;
         if v.len() == recent {
             let last = v.last().map_or(0, |r| r.m.id);
-            v.extend(read("AND (source = 'corrected' OR tags LIKE '%rule%')", last, recent)?);
+            let read_so = if crate::review::has(&self.conn)? {
+                "OR id IN (SELECT id FROM rule_reviews WHERE rule)"
+            } else {
+                ""
+            };
+            v.extend(read(
+                &format!("AND (source = 'corrected' OR tags LIKE '%rule%' {read_so})"),
+                last,
+                recent,
+            )?);
         }
         Ok(v)
     }

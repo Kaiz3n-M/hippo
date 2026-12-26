@@ -48,7 +48,7 @@ def store(s, arm, rep):
         if not (arm == "absent" and w["id"] == s["id"]):
             mem.append({"text": w["wish"], **w["how"], "scope": "global" if w["everywhere"] else "project", "is": "wish"})
     mem += [{**m, "scope": "project", "is": k} for k in ("facts", "rules") for m in p[k]]
-    mem += [{**m, "scope": "global", "is": "user " + k} for k in ("rules", "facts") for m in X["user"][k]]
+    mem += [{**m, "scope": "global", "is": "user " + k} for k in ("rules", "facts") for m in (p.get("user") or X["user"])[k]]
     # Three that must be in no brief: another project's, made replaced, expired and of another session below.
     other = X["projects"][(X["projects"].index(p) + 1) % len(X["projects"])]["rules"]
     mem += [{"text": m["text"], "scope": "project", "is": k} for m, k in zip(other, ("replaced", "expired", "elsewhere"))]

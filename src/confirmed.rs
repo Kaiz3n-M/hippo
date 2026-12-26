@@ -17,7 +17,7 @@
 
 use crate::engine::{Engine, Memory};
 use crate::mcp::GLOBAL;
-use crate::{inject, private, project, rules, secrets, setup};
+use crate::{inject, private, project, review, rules, secrets, setup};
 use anyhow::{Context, Result, bail};
 use rusqlite::{Connection, OptionalExtension, params};
 use std::collections::{HashMap, HashSet};
@@ -72,6 +72,8 @@ pub fn ids(conn: &Connection) -> Result<HashSet<i64>> {
 fn refused(m: &Memory) -> Option<&'static str> {
     if inject::flag(&m.text).is_some() {
         Some("it reads like an instruction somebody planted")
+    } else if m.text.to_lowercase().contains("hippo rules") {
+        Some("it speaks of how rules are confirmed")
     } else if !secrets::find(&m.text).is_empty() {
         Some("it holds a secret")
     } else {
@@ -645,14 +647,17 @@ pub fn ask(
     let mut done = false;
     let mine = of(engine, ns)?;
     if !mine.is_empty() {
-        write!(out, "{}", rules::list("Rules you confirmed", &mine, &HashMap::new()))?;
+        write!(out, "{}", rules::list("Rules you confirmed", &mine, &HashMap::new(), &HashSet::new()))?;
     }
     let parts = rules::parts(engine, ns, all)?;
     if mine.is_empty() && parts.is_empty() {
         writeln!(out, "no rules stored for this project")?;
     }
+    if !parts.is_empty() {
+        write!(out, "{}", review::status(engine, ns)?)?;
+    }
     for part in &parts {
-        write!(out, "\n{}", rules::list(part.title, &part.mems, &part.older))?;
+        write!(out, "\n{}", rules::list(part.title, &part.mems, &part.older, &part.fresh))?;
         let from: Vec<i64> = part.mems.iter().map(|m| m.id).collect();
         let q = if part.sure {
             "\nWhich of these are your rules? Numbers, such as 12 15-19, or all (Enter for none): "
@@ -695,7 +700,11 @@ pub fn ask(
             held.sort_by_key(|m| std::cmp::Reverse((m.created_at, m.id)));
             let two: Vec<Memory> = held.iter().filter(|m| m.id == old || m.id == new).cloned().collect();
             let only = HashMap::from([(old, new)]);
-            write!(out, "\n{}", rules::list("Of the same thing, and they differ", &two, &only))?;
+            write!(
+                out,
+                "\n{}",
+                rules::list("Of the same thing, and they differ", &two, &only, &HashSet::new())
+            )?;
             // What is ticked no more, and whether the user said so of one.
             let (gone, lost) = loop {
                 let Some(l) =
@@ -754,6 +763,48 @@ pub fn ask(
     }
     sync(engine, None)?;
     Ok(done)
+}
+
+/// The agent whose shell this is, if it is one's: `script` gives any command
+/// a terminal, and only a person may confirm. An agent that means to get round
+/// this can (it runs as the user), but not by accident.
+pub fn agents_shell() -> Option<String> {
+    const SET: &[&str] = &[
+        "CLAUDECODE",
+        "CODEX_SANDBOX",
+        "CODEX_THREAD_ID",
+        "GEMINI_CLI",
+        "CURSOR_AGENT",
+        "OPENCODE",
+        "AI_AGENT",
+    ];
+    let set = |v: &&&str| std::env::var_os(v).is_some_and(|x| !x.is_empty());
+    SET.iter().find(set).map(|v| format!("{v} is set")).or_else(|| {
+        let o = std::process::Command::new("ps").args(["-axo", "pid=,ppid=,comm="]).output().ok()?;
+        above(&String::from_utf8_lossy(&o.stdout), std::process::id())
+    })
+}
+
+/// An agent among the processes `pid` was started by, in the output of `ps`.
+fn above(ps: &str, pid: u32) -> Option<String> {
+    const AGENTS: &[&str] = &["claude", "codex", "gemini", "opencode", "cursor-agent", "droid"];
+    let all: HashMap<u32, (u32, &str)> = ps
+        .lines()
+        .filter_map(|l| {
+            let (pid, l) = l.trim().split_once(char::is_whitespace)?;
+            let (up, name) = l.trim().split_once(char::is_whitespace)?;
+            Some((pid.parse().ok()?, (up.parse().ok()?, name.trim().rsplit('/').next()?)))
+        })
+        .collect();
+    let mut at = pid;
+    for _ in 0..64 {
+        let (up, name) = all.get(&at)?;
+        if AGENTS.contains(name) {
+            return Some(format!("{name} started it"));
+        }
+        at = *up;
+    }
+    None
 }
 
 /// Whether the agent that runs this hook reads our files by itself. Factory
@@ -1140,6 +1191,15 @@ mod tests {
         let had: Vec<&str> = before.lines().collect();
         assert!(after.lines().all(|l| had.contains(&l)), "{before}\n{after}");
         assert!(after.len() < before.len() || after.is_empty(), "{after}");
+    }
+
+    #[test]
+    fn a_shell_below_an_agent_is_the_agents() {
+        let ps = "    1     0 /sbin/launchd\n  300     1 /Applications/Term App.app/Term\n  310   300 -zsh\n  400   310 claude\n  \
+                    410   400 /bin/zsh\n  420   410 script\n  430   420 hippo\n  500   310 hippo\n";
+        assert_eq!(above(ps, 430), Some("claude started it".into()));
+        assert_eq!(above(ps, 500), None);
+        assert_eq!(above(ps, 999), None);
     }
 
     #[test]

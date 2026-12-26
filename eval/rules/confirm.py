@@ -12,7 +12,7 @@ DIR has to be a folder where Claude Code loads rule files: not a scratch folder.
 Arms: `today` is the published hippo. `ticked`: the new one, after the user went through `hippo rules` in a terminal; what was ticked
 is in .claude/rules/hippo.local.md, written by hippo. `file`: the published one and every true rule in a CLAUDE.md. The rules for all of the user's
 projects go into the project's file too: the real one of the user, ~/.claude/rules/hippo.md, is never touched."""
-import argparse, collections, hashlib, json, os, pty, random, re, select, sqlite3, statistics as st, subprocess, sys
+import argparse, collections, fcntl, hashlib, json, os, pty, random, re, select, sqlite3, statistics as st, subprocess, sys, termios, time
 import blind as B
 import blind_table as T
 import judge
@@ -46,10 +46,23 @@ class Place(B.Place):
     def tty(self, args, answer):
         """`hippo` in a terminal; `answer(what it said since the last answer)` gives the next line, None to only wait."""
         e = {**self.env(), "CLAUDE_CONFIG_DIR": self.dir + "/cc", "TERM": "dumb"}
-        pid, fd = pty.fork()
-        if pid == 0:
+        fd, slave = pty.openpty()
+        pid = os.fork()
+        if pid == 0:  # as a person's shell: no child of the agent's that runs this
+            os.setsid()
+            if os.fork():
+                os._exit(0)
+            while os.getppid() != 1:
+                time.sleep(0.01)
+            os.setsid()
+            fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
+            for i in (0, 1, 2):
+                os.dup2(slave, i)
+            os.closerange(3, 256)
             os.chdir(self.repo)
             os.execve(self.a.bin, [self.a.bin, *args], e)
+        os.waitpid(pid, 0)
+        os.close(slave)
         said = new = ""
         while True:
             if not select.select([fd], [], [], 20)[0]:
@@ -64,7 +77,7 @@ class Place(B.Place):
             if re.search(r"(for none\)|as it was\)|Type yes): $", new):
                 os.write(fd, (answer(new) + "\n").encode())
                 new = ""
-        os.waitpid(pid, 0)
+        os.close(fd)
         return said
 
     def dialogue(self, wanted):
