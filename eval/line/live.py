@@ -3,7 +3,7 @@
 One message to real Claude Code (Haiku 5.5) for each scenario and arm in the box of box.py, one at a time; the arms of a job follow each
 other, the first of them by turns. TEMPLATES holds each repository's filled store (NAME/home/memory.db). A run is kept beside OUT and never
 repeated. Stops at the first command that got something done outside the unit's folder."""
-import json, os, re, shutil, sqlite3, subprocess, sys
+import json, os, re, shutil, sqlite3, subprocess, sys, uuid
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import box
 
 def git(d, *a): return subprocess.run(["git", "-C", d, *a], capture_output=True, text=True, env={**os.environ, "GIT_CONFIG_GLOBAL": "/dev/null"}).stdout
@@ -14,8 +14,9 @@ def opt(name, d=None):
     if name not in sys.argv: return d
     i = sys.argv.index(name); v = sys.argv[i + 1]; del sys.argv[i:i + 2]; return v
 
-def place(work, name, files, template, models, tag):
-    u = os.path.join(os.path.realpath(work), "units", tag, name); app = u + "/app"; assert "/.claude" not in u
+def place(work, files, template, models):
+    # The agent sees its folder in every command: a random name, which only the result file knows.
+    u = os.path.join(os.path.realpath(work), "w" + uuid.uuid4().hex[:10]); app = u + "/app"; assert "/.claude" not in u
     os.makedirs(app); os.makedirs(u + "/store"); os.symlink(os.path.realpath(models), u + "/store/models"); shutil.copy(template + "/home/memory.db", u + "/store/memory.db")
     for p, c in files.items():
         os.makedirs(os.path.dirname(f"{app}/{p}") or ".", exist_ok=True); open(f"{app}/{p}", "w").write(c)
@@ -35,10 +36,10 @@ def outside(did, u):
 def one(s, arm, spec, keep, work, templates, models):
     path = os.path.join(keep, f"{arm}.{s['name']}.json")
     if os.path.exists(path): return json.load(open(path))
-    binary, *env = spec.split(","); u, app = place(work, s["name"], s["files"], f"{templates}/{s['template']}", models, arm); store = u + "/store"
+    binary, *env = spec.split(","); u, app = place(work, s["files"], f"{templates}/{s['template']}", models); store = u + "/store"
     before = memories(store + "/memory.db"); base = git(app, "rev-parse", "HEAD").strip()
-    log, secs, _ = box.run(u + "/run", app, store, binary, s["task"], env=dict(e.split("=", 1) for e in env))
-    did, r, after = box.calls(log), box.result(log), memories(store + "/memory.db"); L = u + "/run/logs/"; rd = lambda n: open(L + n).read() if os.path.exists(L + n) else ""
+    log, secs, _ = box.run(u, app, store, binary, s["task"], env=dict(e.split("=", 1) for e in env))
+    did, r, after = box.calls(log), box.result(log), memories(store + "/memory.db"); L = u + "/logs/"; rd = lambda n: open(L + n).read() if os.path.exists(L + n) else ""
     git(app, "add", "-A"); live = lambda i: i in after and not after[i]["superseded_by"] and after[i]["text"] == before[i]["text"]
     replies = "".join(x["reply"] for x in did if x["tool"] in ("recall", "list", "remember")); rows = []
     shown = lambda i, o: bool(re.search(rf"^(?:- )?#{i}\b", o, re.M)) or before[i]["text"] in o

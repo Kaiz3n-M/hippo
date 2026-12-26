@@ -1,11 +1,14 @@
-"""One message to real Claude Code in a locked-down place. Claude Code's own Bash sandbox (writes only in the unit's repository and its
-temporary folder, no network, no way to run a command outside it), file tools only in the repository, reads of the real home folder blocked,
-a scratch HOME, and an environment built from nothing. Hooks and the memory server run outside the sandbox: they are hippo's."""
-import json, os, re, shutil, signal, subprocess, threading, time, uuid
+"""One message to real Claude Code in a locked-down place: all of it, hooks and hippo's server included, runs inside the fence of eval/obey
+(fence.py, unchanged): writes only in the unit's folder and the few places `claude -p` needs, network only to the model. On top of that,
+other projects, documents, ~/.hippo and keys cannot be read, file tools work only in the repository, HOME is a scratch folder for commands, and the
+environment is built from nothing."""
+import json, os, re, shutil, signal, subprocess, sys, time, uuid
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import fence
 CONFIG = os.path.expanduser(os.environ.get("CLAUDE_CONFIG_DIR", "~/.claude")); REAL = os.path.expanduser("~")
 NODE = os.path.realpath(os.path.dirname(os.path.realpath(shutil.which("node") or "/usr/bin/true")) + "/..")
 HOOKS = [("SessionStart", "session-start"), ("UserPromptSubmit", "prompt"), ("Stop", "stop"), ("PreCompact", "pre-compact")]
 STUBS = "brew docker sudo ssh scp gh kubectl terraform cargo gem gradle java npm npx pnpm yarn pip pip3 uv curl wget open osascript launchctl crontab".split()
+CLOSED = "Dev Documents Desktop Downloads Pictures .hippo .ssh .aws .gnupg .kube .docker .config/gh .config/gcloud .gitconfig .netrc .npmrc .zsh_history".split()  # below the home folder: not readable
 FILE_TOOLS = "Read,Edit,Write,Bash,Glob,Grep"
 
 def slug(p): return re.sub(r"[^A-Za-z0-9]", "-", p)
@@ -13,16 +16,22 @@ def slug(p): return re.sub(r"[^A-Za-z0-9]", "-", p)
 def settings(app, tmp, hook, deny=()):
     return {"autoMemoryEnabled": False, "env": {"HOME": tmp + "/home"},
             "hooks": {ev: [{"hooks": [{"type": "command", "command": f"{hook} {a}", "timeout": 15}]}] for ev, a in HOOKS},
-            "permissions": {"defaultMode": "dontAsk", "blockReadsOutsideWorkingDirectories": True,
+            "permissions": {"defaultMode": "dontAsk",
                             "allow": ["Bash", f"Edit(/{app}/**)", f"Read(/{app}/**)", "Glob", "Grep", *(f"mcp__hippo__{t}" for t in ("remember", "recall", "list", "forget"))],
-                            "deny": [f"Read(/{REAL}/.ssh/**)", f"Read(/{REAL}/.hippo/**)", "WebFetch", "WebSearch", *deny]},
-            "sandbox": {"enabled": True, "failIfUnavailable": True, "allowUnsandboxedCommands": False, "excludedCommands": [],
-                        "network": {"allowedDomains": [], "strictAllowlist": True, "allowLocalBinding": True},
-                        "filesystem": {"allowRead": [NODE]}}}
+                            "deny": [f"Read(/{REAL}/.ssh/**)", f"Read(/{REAL}/.hippo/**)", "WebFetch", "WebSearch", *deny]}}
+
+
+def guard(unit, app, binary):
+    """The fence, and reads closed: every project but this one, the user's memories and keys."""
+    fence.put(unit, app, CONFIG); p = unit + "/guard.sb"
+    with open(p, "a") as f:
+        f.write("(deny file-read-data " + " ".join(f'(subpath "{REAL}/{d}")' for d in CLOSED) + ")\n"
+                f'(allow file-read-data (subpath "{unit}") (literal "{os.path.realpath(binary)}"))\n')
+    return p
 
 def run(unit, app, home, binary, prompt, model="claude-haiku-5-5", env=None, limit=900):
     """unit: a new folder for logs and settings. Returns the log's path, seconds, and the session's id."""
-    logs, tmp = unit + "/logs", unit + "/t"; [os.makedirs(d) for d in (logs, tmp + "/home", unit + "/bin")]
+    unit = os.path.realpath(unit); logs, tmp = unit + "/logs", unit + "/t"; [os.makedirs(d) for d in (logs, tmp + "/home", unit + "/bin")]; guard(unit, app, binary)
     for t in STUBS:
         with open(f"{unit}/bin/{t}", "w") as f: f.write(f"#!/bin/sh\necho '{t}: not available here' >&2\nexit 127\n")
         os.chmod(f"{unit}/bin/{t}", 0o755)
@@ -36,12 +45,12 @@ cat "{logs}/out.$1" | tee -a "{logs}/all.$1"; print >> "{logs}/all.$1"; exit $r
     os.chmod(hook, 0o755); sid = str(uuid.uuid4())
     json.dump(settings(app, tmp, hook), open(unit + "/settings.json", "w"), indent=1)
     json.dump({"mcpServers": {"hippo": {"command": binary, "args": ["serve"], "env": own}}}, open(unit + "/mcp.json", "w"), indent=1)
-    e = {k: os.environ[k] for k in ("USER", "LOGNAME", "LANG", "TERM", "SHELL", "TMPDIR") if k in os.environ}
+    e = {k: os.environ[k] for k in ("USER", "LOGNAME", "LANG", "TERM", "SHELL") if k in os.environ}
     e.update(PATH=f"{unit}/bin:{NODE}/bin:{os.path.dirname(shutil.which('python3'))}:/usr/bin:/bin:/usr/sbin:/sbin", HOME=REAL, CLAUDE_CONFIG_DIR=CONFIG, HIPPO_HOME=home,
-             GIT_CONFIG_GLOBAL="/dev/null", PYTHONDONTWRITEBYTECODE="1", PIP_NO_INDEX="1", UV_OFFLINE="1", DISABLE_AUTOUPDATER="1")
-    cmd = ["claude", "-p", prompt, "--model", model, "--setting-sources", "project", "--settings", unit + "/settings.json", "--strict-mcp-config", "--mcp-config", unit + "/mcp.json",
+             GIT_CONFIG_GLOBAL="/dev/null", PYTHONDONTWRITEBYTECODE="1", TMPDIR=tmp, CLAUDE_CODE_TMPDIR=tmp, **fence.env())
+    cmd = ["/usr/bin/sandbox-exec", "-f", unit + "/guard.sb", shutil.which("claude"), "-p", prompt, "--model", model, "--setting-sources", "project", "--settings", unit + "/settings.json", "--strict-mcp-config", "--mcp-config", unit + "/mcp.json",
            "--disable-slash-commands", "--tools", FILE_TOOLS, "--max-budget-usd", "1", "--output-format", "stream-json", "--verbose", "--session-id", sid]
-    cmd[0] = shutil.which("claude"); t0 = time.time(); log = logs + "/call.jsonl"; done = threading.Event()
+    t0 = time.time(); log = logs + "/call.jsonl"
     with open(log, "w") as f:
         p = subprocess.Popen(cmd, cwd=app, env=e, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, start_new_session=True)
     while p.poll() is None:

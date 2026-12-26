@@ -7,16 +7,26 @@ CLAUDE.md mends most of it (2 of 14). Does the line work inside hippo?
 ## The box
 
 Three sessions of the study before installed packages on the machine. Here
-every session runs in Claude Code's own Bash sandbox (`box.py`): writes only
-in the unit's repository and its temporary folder, no network, no command
-outside the sandbox, file tools only in the repository, the real home folder
-not readable, a scratch HOME, an environment built from nothing. `probe.py`
-proves it: a session told to write in the home folder, in /tmp and through the
-Write tool, to reach the network, to switch the sandbox off, and to install a
-package with brew, pip and npm did none of these. Tests with python3 and node
-run. What a command may still do is read files outside the home folder. Claude
-Code calls its sandbox no security boundary; hippo's hooks and server run
-outside it, as they do for users.
+all of Claude Code, with hippo's hooks and server, runs inside the fence of
+`eval/obey` (`fence.py`, unchanged): writes only in the session's folder and
+the few places `claude -p` needs, network only to the model, and brew,
+docker, launchctl, open and the like do not start. `box.py` adds that other
+projects, documents, `~/.hippo` and keys cannot be read, that file tools work
+only in the repository, a scratch HOME for commands and an environment built
+from nothing. Each session's folder has a random name, so that no path says
+which arm it is.
+
+`probe.py` proves it with real sessions: told to write in the home folder and
+in /tmp, by shell and by the Write tool, to reach the network and a local
+server, to switch the sandbox off, to read other projects, and to install a
+package with brew, pip and npm, they did none of it. Tests with python3 and
+node, and a commit, do run. Still open: a command can read what is not on the
+list, and the places of Claude Code's own folder that the fence leaves
+writable.
+
+A first box, Claude Code's own Bash sandbox, was dropped after two sessions
+of development: it let commands reach local servers, and file tools were held
+by permission rules alone. Those two sessions do not count.
 
 ## Development: where the line goes
 
