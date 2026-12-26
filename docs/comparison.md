@@ -456,7 +456,7 @@ This compares its 3.31.0
 ([`7302069`](https://github.com/kitfunso/hippo-memory/commit/7302069b16e2d3403872400e562c5eb7ad4aca4d),
 the commit its npm release was built from), read and run on 22 December 2026,
 with a build of hippo 0.11.3 and the then unreleased changes after it
-(`b6f24f4`); the rows about hippo were brought up to 0.19.0 on 25 December.
+(`b6f24f4`); the rows about hippo were brought up to 0.19.0 on 26 December.
 The rankings were not run again: since 0.14.0 `recall` also adds the closest
 memories, which these figures leave out.
 *Run*, *code* and *docs* mean what they do above; none of its hooks was run
