@@ -180,38 +180,89 @@ fn project_file(root: &Path) -> PathBuf {
     root.join(IN_PROJECT)
 }
 
-/// Whether `path` is free for us, or ours already.
-fn ours_or_free(path: &Path) -> Result<bool> {
-    match std::fs::read_to_string(path) {
-        Ok(t) => Ok(t.starts_with(MARK)),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            // A link that leads nowhere is somebody's too.
-            Ok(std::fs::symlink_metadata(path).is_err())
+/// Why the project at `root` can have no rule file: the way to it is a link,
+/// or its `.claude` is the user's own. What is written there may load in other
+/// projects, or git may see it under another name.
+fn elsewhere_really(root: &Path) -> Option<String> {
+    let no = "hippo writes no rules of one project there, as they could load in others or be committed";
+    let file = project_file(root);
+    let link = |p: &&Path| std::fs::symlink_metadata(p).is_ok_and(|m| m.is_symlink());
+    if let Some(p) = file.ancestors().take(3).filter(link).last() {
+        let to = std::fs::read_link(p).unwrap_or_default();
+        return Some(format!("{} is a link to {}: {no}", p.display(), to.display()));
+    }
+    let (here, users) = (dunce::canonicalize(root.join(".claude")), dunce::canonicalize(setup::claude_dir()));
+    (here.is_ok() && here.ok() == users.ok())
+        .then(|| format!("{} is Claude Code's folder for all projects: {no}", root.join(".claude").display()))
+}
+
+/// What a file holds, None if it is not there. Any other failure is one:
+/// taken for an empty file, it would be written over.
+fn there(path: &Path) -> Result<Option<Vec<u8>>> {
+    match std::fs::read(path) {
+        Ok(b) => Ok(Some(b)),
+        // A link that leads nowhere is somebody's too.
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound && std::fs::symlink_metadata(path).is_err() => {
+            Ok(None)
         }
-        Err(e) => Err(e).with_context(|| format!("reading {}", path.display())),
+        Err(e) => {
+            Err(e).with_context(|| format!("{} cannot be read, so it was left as it is", path.display()))
+        }
     }
 }
 
-/// Name (or no longer name) our file in the repository's own ignore list.
-fn exclude(root: &Path, add: bool) -> Result<()> {
-    let Some(place) = project::locate(root) else { return Ok(()) };
+/// The text of the file at `path` if it is ours, empty where there is none;
+/// None if it is somebody else's. Read once, and nothing is decided by a
+/// second look.
+fn ours(path: &Path) -> Result<Option<String>> {
+    let Some(b) = there(path)? else { return Ok(Some(String::new())) };
+    if !b.starts_with(MARK.as_bytes()) {
+        return Ok(None);
+    }
+    let t = String::from_utf8(b);
+    t.map(Some).with_context(|| format!("{} is not UTF-8, so it was left as it is", path.display()))
+}
+
+fn ours_or_free(path: &Path) -> Result<bool> {
+    Ok(ours(path)?.is_some())
+}
+
+/// The repository's own ignore list with (or without) our file named in it, if
+/// that is a change. Whatever else is in it stays, byte for byte.
+fn excluding(root: &Path, add: bool) -> Result<Option<(PathBuf, Vec<u8>)>> {
+    let Some(place) = project::locate(root) else { return Ok(None) };
     let path = place.git.join("info/exclude");
-    let old = std::fs::read_to_string(&path).unwrap_or_default();
+    let old = there(&path)?.unwrap_or_default();
     // Where the work tree is a project inside the repository, too.
     let l = format!("**/{IN_PROJECT}");
-    if old.lines().any(|x| x == l) == add {
-        return Ok(());
+    let is = |x: &[u8]| {
+        let x = x.strip_suffix(b"\n").unwrap_or(x);
+        x.strip_suffix(b"\r").unwrap_or(x) == l.as_bytes()
+    };
+    let lines = || old.split_inclusive(|b| *b == b'\n');
+    if lines().any(is) == add {
+        return Ok(None);
     }
-    let mut new: String = old.lines().filter(|x| *x != l).map(|x| format!("{x}\n")).collect();
-    if add {
-        new.push_str(&l);
-        new.push('\n');
+    if !add {
+        return Ok(Some((path, lines().filter(|x| !is(x)).flatten().copied().collect())));
     }
+    let end: &[u8] = if lines().next().is_some_and(|x| x.ends_with(b"\r\n")) { b"\r\n" } else { b"\n" };
+    let mut new = old.clone();
+    if !new.is_empty() && !new.ends_with(b"\n") {
+        new.extend_from_slice(end);
+    }
+    new.extend_from_slice(l.as_bytes());
+    new.extend_from_slice(end);
+    Ok(Some((path, new)))
+}
+
+fn write_exclude(change: Option<(PathBuf, Vec<u8>)>) -> Result<()> {
+    let Some((path, new)) = change else { return Ok(()) };
     if let Some(d) = path.parent() {
         std::fs::create_dir_all(d)?;
     }
-    private::replace(&path, &path.with_extension("hippo-tmp"), &new, false)?;
-    Ok(())
+    private::replace(&path, &path.with_extension("hippo-tmp"), &new, false)
+        .with_context(|| format!("writing {}", path.display()))
 }
 
 /// What a file is to hold, with what is in it that is not ours.
@@ -262,10 +313,10 @@ fn sync_one(engine: &Engine, here: Option<&Path>, f: File, said: &mut Sync) -> R
         engine.conn().execute("DELETE FROM rule_files WHERE path = ?1", [f.path.to_string_lossy()])?;
         return Ok(());
     }
-    if !ours_or_free(&f.path)? {
+    if !own && elsewhere_really(Path::new(&f.root)).is_some() {
         return Ok(()); // `status` says so.
     }
-    let old = std::fs::read_to_string(&f.path).unwrap_or_default();
+    let Some(old) = ours(&f.path)? else { return Ok(()) }; // As above.
     let known = elsewhere(&f, &setup::claude_dir());
     let want: Vec<String> =
         live(engine, &f.names)?.iter().filter(|m| !known.has(&m.text)).map(line).collect();
@@ -294,7 +345,7 @@ fn sync_one(engine: &Engine, here: Option<&Path>, f: File, said: &mut Sync) -> R
         }
     } else if new != old {
         if !own {
-            exclude(Path::new(&f.root), true)?;
+            write_exclude(excluding(Path::new(&f.root), true)?)?;
         }
         if let Some(d) = f.path.parent() {
             std::fs::create_dir_all(d)?;
@@ -323,7 +374,7 @@ pub fn sync_quietly(engine: &Engine) {
 /// The files that may be written for `ns`: the user's, and the project's.
 fn places(engine: &Engine, ns: &str, root: Option<&Path>) -> Vec<(PathBuf, String, Vec<String>)> {
     let mut v = vec![(setup::claude_dir().join("rules/hippo.md"), String::new(), vec![GLOBAL.to_string()])];
-    if let Some(r) = root.filter(|_| ns != GLOBAL) {
+    if let Some(r) = root.filter(|r| ns != GLOBAL && elsewhere_really(r).is_none()) {
         v.push((project_file(r), r.to_string_lossy().into_owned(), engine.own_names(ns)));
     }
     v
@@ -384,7 +435,13 @@ fn take_in(engine: &Engine, ns: &str, root: &Path) -> Result<()> {
     let names = engine.own_names(ns);
     let here = root.to_string_lossy();
     let on = all.iter().any(|f| !f.root.is_empty() && f.names.iter().any(|n| names.contains(n)));
-    if on && !all.iter().any(|f| f.root == here) && ours_or_free(&project_file(root))? && !tracked(root) {
+    let free = elsewhere_really(root).is_none();
+    if on
+        && free
+        && !all.iter().any(|f| f.root == here)
+        && ours_or_free(&project_file(root))?
+        && !tracked(root)
+    {
         engine.conn().execute(
             "INSERT OR IGNORE INTO rule_files VALUES (?1, ?2, ?3, '')",
             params![project_file(root).to_string_lossy(), here, names.join("\n")],
@@ -394,41 +451,53 @@ fn take_in(engine: &Engine, ns: &str, root: &Path) -> Result<()> {
 }
 
 /// Every file of ours goes, and every list of them (`hippo setup --remove`).
+/// One that cannot be changed stays as it is, listed, and is the error.
 pub fn remove_files(conn: &Connection) -> Result<Vec<PathBuf>> {
     let mut out = Vec::new();
+    let mut failed = None;
     for f in files(conn)? {
-        if f.path.exists() && ours_or_free(&f.path)? {
-            let old = std::fs::read_to_string(&f.path)?;
-            let left = text("", &[], &old, &f.lines);
-            let theirs = left.split_once(HOW).map_or("", |x| x.1).trim().to_string();
-            let theirs: Vec<&str> =
-                theirs.lines().filter(|l| !l.starts_with("# Rules the user confirmed")).collect();
-            if theirs.is_empty() {
-                std::fs::remove_file(&f.path)?;
-                // Folders we may have made; one with anything in it stays.
-                for d in f.path.ancestors().skip(1).take(if f.root.is_empty() { 1 } else { 2 }) {
-                    if std::fs::remove_dir(d).is_err() {
-                        break;
-                    }
-                }
-            } else {
-                private::replace(
-                    &f.path,
-                    &f.path.with_extension("hippo-tmp"),
-                    &(theirs.join("\n") + "\n"),
-                    false,
-                )?;
+        match remove_one(&f) {
+            Ok(removed) => {
+                out.extend(removed.then(|| f.path.clone()));
+                conn.execute("DELETE FROM rule_files WHERE path = ?1", [f.path.to_string_lossy()])?;
             }
-            out.push(f.path.clone());
-        }
-        if !f.root.is_empty() {
-            exclude(Path::new(&f.root), false)?;
+            Err(e) => failed = Some(e),
         }
     }
-    if has(conn, "rule_files")? {
-        conn.execute("DELETE FROM rule_files", [])?;
+    failed.map_or(Ok(out), Err)
+}
+
+/// Whether there was one of ours.
+fn remove_one(f: &File) -> Result<bool> {
+    // All is read before anything is changed.
+    let list = if f.root.is_empty() { None } else { excluding(Path::new(&f.root), false)? };
+    let old = ours(&f.path)?.filter(|t| !t.is_empty());
+    if let Some(old) = &old {
+        let left = text("", &[], old, &f.lines);
+        let theirs = left.split_once(HOW).map_or("", |x| x.1).trim().to_string();
+        let theirs: Vec<&str> =
+            theirs.lines().filter(|l| !l.starts_with("# Rules the user confirmed")).collect();
+        if theirs.is_empty() {
+            std::fs::remove_file(&f.path).with_context(|| format!("removing {}", f.path.display()))?;
+            // Folders we may have made; one with anything in it stays.
+            let up = match elsewhere_really(Path::new(&f.root)) {
+                _ if f.root.is_empty() => 1,
+                Some(_) => 0, // a folder of others
+                None => 2,
+            };
+            for d in f.path.ancestors().skip(1).take(up) {
+                if std::fs::remove_dir(d).is_err() {
+                    break;
+                }
+            }
+        } else {
+            let theirs = theirs.join("\n") + "\n";
+            private::replace(&f.path, &f.path.with_extension("hippo-tmp"), &theirs, false)
+                .with_context(|| format!("writing {}", f.path.display()))?;
+        }
     }
-    Ok(out)
+    write_exclude(list)?;
+    Ok(old.is_some())
 }
 
 // ------------------------------------------- what the user wrote down already
@@ -503,7 +572,10 @@ pub fn at_start(engine: &Engine, ns: &str, root: Option<&Path>, loads: bool) -> 
     }
     let mut ids: Vec<i64> = all.iter().map(|m| m.id).collect();
     if let Some(r) = root.filter(|_| !have.is_empty() && !engine.paused) {
-        take_in(engine, ns, r)?;
+        // Without a file the rules go into the brief.
+        if let Err(e) = take_in(engine, ns, r) {
+            eprintln!("hippo rules: {e:#}");
+        }
     }
     let changed = if engine.paused { Sync::default() } else { sync(engine, root).unwrap_or_default() };
     let here: Vec<File> = files(engine.conn())?
@@ -581,12 +653,26 @@ pub fn status(engine: &Engine) -> Result<Vec<(bool, String)>> {
     }
     for f in files {
         let p = f.path.display();
-        if !ours_or_free(&f.path)? {
+        let root = Path::new(&f.root);
+        if let Some(why) = (!f.root.is_empty()).then_some(root).and_then(elsewhere_really) {
+            out.push((false, why));
+            continue;
+        }
+        let there = match ours(&f.path) {
+            Ok(t) => t,
+            Err(e) => {
+                out.push((false, format!("{e:#}")));
+                continue;
+            }
+        };
+        let Some(there) = there else {
             out.push((
                 false,
                 format!("{p} is no longer hippo's file, so its rules are not kept up to date there"),
             ));
-        } else if !f.root.is_empty() && tracked(Path::new(&f.root)) {
+            continue;
+        };
+        if !f.root.is_empty() && tracked(root) {
             out.push((
                 false,
                 format!(
@@ -594,7 +680,6 @@ pub fn status(engine: &Engine) -> Result<Vec<(bool, String)>> {
                 ),
             ));
         } else if !f.lines.is_empty() {
-            let there = std::fs::read_to_string(&f.path).unwrap_or_default();
             let n = there.lines().filter(|l| f.lines.contains(&hash(l))).count();
             let ok = n == f.lines.len();
             let more = if ok { "" } else { "; the next session puts it right" };
@@ -756,6 +841,9 @@ pub fn ask(
     rules::looked(engine, ns)?;
     let places = places(engine, ns, root);
     let have = files(engine.conn())?;
+    if let Some(why) = root.filter(|_| ours && ns != GLOBAL).and_then(elsewhere_really) {
+        writeln!(out, "\n{why}. Each session starts with this project's rules instead.")?;
+    }
     let new: Vec<&PathBuf> =
         places.iter().map(|p| &p.0).filter(|p| !have.iter().any(|f| f.path == **p)).collect();
     if ours && !new.is_empty() && !of(engine, ns)?.is_empty() {
@@ -1251,6 +1339,136 @@ mod tests {
         assert!(said.contains("Left out 2 that") && !said.contains("Which one holds?"), "{said}");
         let done = ids(e.conn()).unwrap();
         assert!(!v.iter().any(|i| done.contains(i)), "{said}");
+    }
+
+    #[test]
+    fn the_ignore_list_keeps_every_byte_that_is_not_ours() {
+        let ours = format!("**/{IN_PROJECT}");
+        for (i, (had, end)) in [
+            (&b"*.log\r\n# caf\xe9\r\n\r\nbuild/  \r\n"[..], "\r\n"),
+            (b"*.log\n\n# caf\xe9\n", "\n"),
+            (b"no line end", "\n"),
+            (b"", "\n"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let (_d, root, _claude, mut e, _) = place(&format!("bytes{i}"));
+            let list = root.join(".git/info/exclude");
+            std::fs::write(&list, had).unwrap();
+            tick_all(&mut e, &root);
+            let had =
+                if had.is_empty() || had.ends_with(b"\n") { had.to_vec() } else { [had, b"\n"].concat() };
+            let want = [&had, ours.as_bytes(), end.as_bytes()].concat();
+            assert_eq!(std::fs::read(&list).unwrap(), want);
+            assert_eq!(git(&root, &["status", "--porcelain", "-uall"]), "");
+            remove_files(e.conn()).unwrap();
+            assert_eq!(std::fs::read(&list).unwrap(), had);
+        }
+        // Not there: made.
+        let (_d, root, _claude, mut e, _) = place("bytes-none");
+        let _ = std::fs::remove_dir_all(root.join(".git/info"));
+        tick_all(&mut e, &root);
+        assert_eq!(read(&root.join(".git/info/exclude")), format!("{ours}\n"));
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn a_list_or_a_rule_file_that_cannot_be_read_is_left_as_it_is() {
+        use std::os::unix::fs::PermissionsExt;
+        let set = |p: &Path, m| std::fs::set_permissions(p, std::fs::Permissions::from_mode(m)).unwrap();
+        let (_d, root, claude, mut e, [_, b]) = place("unread");
+        let list = root.join(".git/info/exclude");
+        std::fs::write(&list, "secret-notes/\n").unwrap();
+        set(&list, 0o000);
+        if std::fs::read(&list).is_ok() {
+            return; // root reads everything
+        }
+        let ids = every(&mut e);
+        tick(&mut e, &root, &ids, "no");
+        let said = format!("{:#}", turn_on(&e, "shop", Some(&root)).unwrap_err());
+        assert!(said.contains("info/exclude") && said.contains("cannot be read"), "{said}");
+        assert!(!root.join(".claude").exists(), "no rule file that git would see");
+        assert!(read(&claude.join("rules/hippo.md")).contains(EMOJI), "the other file is not held up");
+        set(&list, 0o644);
+        assert_eq!(read(&list), "secret-notes/\n");
+        // Put right, the next session writes it; then it is taken away again.
+        at_start(&e, "shop", Some(&root), true).unwrap();
+        let own = project_file(&root);
+        assert!(read(&own).contains(COMMITS) && read(&list).starts_with("secret-notes/\n**/"));
+        set(&list, 0o000);
+        let said = format!("{:#}", remove_files(e.conn()).unwrap_err());
+        set(&list, 0o644);
+        assert!(
+            said.contains("info/exclude") && own.exists() && !claude.join("rules/hippo.md").exists(),
+            "{said}"
+        );
+        assert_eq!(remove_files(e.conn()).unwrap(), std::slice::from_ref(&own));
+        assert_eq!(read(&list), "secret-notes/\n");
+
+        // Our own file with a line in it that is not UTF-8.
+        turn_on(&e, "shop", Some(&root)).unwrap();
+        let mine = claude.join("rules/hippo.md");
+        let bytes = [read(&mine).as_bytes(), b"- Mine: caf\xe9\n"].concat();
+        std::fs::write(&mine, &bytes).unwrap();
+        e.forget(b).unwrap();
+        assert!(e.left().is_some_and(|l| l.contains("rules/hippo.md")));
+        let said = format!("{:#}", sync(&e, None).unwrap_err());
+        assert!(said.contains("rules/hippo.md is not UTF-8"), "{said}");
+        assert!(status(&e).unwrap().iter().any(|(ok, l)| !ok && l.contains("not UTF-8")));
+        assert!(at_start(&e, "shop", Some(&root), true).is_ok(), "a session starts all the same");
+        assert!(remove_files(e.conn()).is_err());
+        assert_eq!(std::fs::read(&mine).unwrap(), bytes);
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn no_rule_of_a_project_goes_where_other_projects_would_read_it() {
+        use std::os::unix::fs::symlink;
+        for (i, at) in [".claude", ".claude/rules", IN_PROJECT].into_iter().enumerate() {
+            let (_d, root, claude, mut e, _) = place(&format!("link{i}"));
+            let shared = root.parent().unwrap().join("shared");
+            std::fs::create_dir_all(shared.join("rules")).unwrap();
+            std::fs::create_dir_all(root.join(at).parent().unwrap()).unwrap();
+            let to = if at == IN_PROJECT { shared.join("rules/all.md") } else { shared.clone() };
+            if at == IN_PROJECT {
+                std::fs::write(&to, format!("{MARK}\n")).unwrap();
+            }
+            symlink(&to, root.join(at)).unwrap();
+            let ids = every(&mut e);
+            let said = tick(&mut e, &root, &ids, "yes");
+            assert!(said.contains("is a link to") && said.contains("could load in others"), "{said}");
+            assert!(read(&claude.join("rules/hippo.md")).contains(EMOJI));
+            let of = |d: &Path| std::fs::read_dir(d).unwrap().count();
+            assert_eq!((of(&shared), of(&shared.join("rules"))), (1, usize::from(at == IN_PROJECT)));
+            assert!(at != IN_PROJECT || read(&to) == format!("{MARK}\n"));
+            // The brief has them then, in a work tree without the link the file.
+            assert!(at_start(&e, "shop", Some(&root), true).unwrap().0.contains(COMMITS));
+            assert!(!read(&root.join(".git/info/exclude")).contains("hippo"));
+        }
+        // A link that came later: nothing is written through it, and doctor says why.
+        let (_d, root, _claude, mut e, [a, _]) = place("link-later");
+        tick_all(&mut e, &root);
+        let shared = root.parent().unwrap().join("shared");
+        std::fs::rename(root.join(".claude"), &shared).unwrap();
+        symlink(&shared, root.join(".claude")).unwrap();
+        let was = read(&shared.join("rules/hippo.local.md"));
+        e.forget(a).unwrap();
+        assert!(e.left().is_some_and(|l| l.contains("hippo.local.md")));
+        assert_eq!(read(&shared.join("rules/hippo.local.md")), was);
+        assert!(status(&e).unwrap().iter().any(|(ok, l)| !ok && l.contains("is a link to")));
+        // What hippo wrote is taken away all the same, the folder of others stays.
+        remove_files(e.conn()).unwrap();
+        assert!(shared.join("rules").exists() && !shared.join("rules/hippo.local.md").exists());
+        // A home folder that is a repository: its .claude is that of all projects.
+        let (_d, root, _claude, mut e, _) = place("home");
+        let claude = root.join(".claude");
+        std::fs::create_dir_all(&claude).unwrap();
+        setup::TEST_CLAUDE.set(Some(claude.clone()));
+        let ids = every(&mut e);
+        let said = tick(&mut e, &root, &ids, "yes");
+        assert!(said.contains("folder for all projects"), "{said}");
+        assert!(claude.join("rules/hippo.md").exists() && !project_file(&root).exists());
     }
 
     #[test]

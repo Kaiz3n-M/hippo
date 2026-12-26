@@ -76,7 +76,7 @@ pub fn close(home: &Path) {
 /// permissions the file has: an agent's settings can hold API keys.
 /// `exec`: a script, runnable by whoever can read it. A link (settings kept
 /// in a dotfiles repository) stays one: the file it leads to is replaced.
-pub fn replace(path: &Path, tmp: &Path, text: &str, exec: bool) -> io::Result<()> {
+pub fn replace(path: &Path, tmp: &Path, text: impl AsRef<[u8]>, exec: bool) -> io::Result<()> {
     let link = std::fs::symlink_metadata(path).is_ok_and(|m| m.is_symlink());
     if let Some(real) = link.then(|| dunce::canonicalize(path).ok()).flatten() {
         let beside = real.with_file_name(tmp.file_name().unwrap_or_default());
@@ -84,7 +84,7 @@ pub fn replace(path: &Path, tmp: &Path, text: &str, exec: bool) -> io::Result<()
     }
     // One left by a run that was cut short keeps its own permissions.
     let _ = std::fs::remove_file(tmp);
-    write(tmp, text)?;
+    create(tmp)?.write_all(text.as_ref())?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
