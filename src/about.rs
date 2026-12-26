@@ -234,6 +234,9 @@ pub fn ask(
     }
     let kept = delete(e, home, ns, &ids)?;
     writeln!(out, "Deleted {}. {BEYOND}", many(ids.len() - kept.len()))?;
+    if let Some(left) = e.left() {
+        writeln!(out, "But {left}.")?;
+    }
     for id in &kept {
         writeln!(out, "#{id} was not deleted: it was changed or deleted since. Look again.")?;
     }
@@ -301,15 +304,17 @@ pub fn delete(e: &mut Engine, home: &Path, ns: &str, ids: &[i64]) -> Result<Vec<
     for n in e.scope(ns) {
         live.extend(e.list(&n, usize::MAX, None)?.into_iter().map(|m| (m.id, m.text)));
     }
-    let (mut kept, mut texts) = (Vec::new(), Vec::new());
-    for id in ids {
-        match live.remove(id) {
-            Some(t) if e.forget(*id)? => texts.push(t),
-            _ => kept.push(*id),
+    let there: Vec<i64> = ids.iter().copied().filter(|id| live.contains_key(id)).collect();
+    let mut texts = Vec::new();
+    let mut gone = HashSet::new();
+    let done = e.forget_each(&there, |id, g| {
+        if g && gone.insert(id) {
+            texts.extend(live.remove(&id));
         }
-    }
+    });
     session::unsay(home, &texts);
-    Ok(kept)
+    done?;
+    Ok(ids.iter().copied().filter(|id| !gone.contains(id)).collect())
 }
 
 struct Row {
@@ -609,6 +614,37 @@ mod tests {
         let (done, said) = run(&mut e, Some(&format!("{both}\nyes\n")));
         assert!(done && said.contains("Deleted 2 memories. This does not reach"), "{said}");
         assert!([boss, old, crates].iter().all(|&i| e.stored_text(i).is_none()) && e.get(other).is_some());
+    }
+
+    #[test]
+    fn what_a_reader_keeps_on_disk_is_said_and_goes_with_the_next_write() {
+        let dir = std::env::temp_dir().join(format!("hippo-about-left-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let db = dir.join("m.db");
+        let mut e = Engine::open(&db, None).unwrap();
+        let on_disk = || {
+            ["", "-wal"].iter().any(|x| {
+                let f = std::fs::read(format!("{}{x}", db.display())).unwrap();
+                f.windows(6).any(|w| w == b"Marnie")
+            })
+        };
+        let mut say = |t: &str| e.remember("shop", t, None, &[], None).unwrap().id;
+        let (a, b) = (say("Thistlewood is led by Marnie"), say("Marnie ships in crates"));
+        let reader = rusqlite::Connection::open(&db).unwrap();
+        reader.execute_batch("BEGIN; SELECT count(*) FROM memories").unwrap();
+        let t = std::time::Instant::now();
+        let (done, said) = run(&mut e, Some(&format!("{a} {b}\nyes\n")));
+        assert!(
+            done && said.contains("Deleted 2 memories. ") && said.contains("But the deleted text"),
+            "{said}"
+        );
+        assert!(t.elapsed() < std::time::Duration::from_secs(9), "one wait for both: {:?}", t.elapsed());
+        assert!(on_disk());
+        reader.execute_batch("COMMIT").unwrap();
+        let id = e.remember("shop", "The staging server is called Heron", None, &[], None).unwrap().id;
+        assert!(!on_disk());
+        assert!(e.forget(id).unwrap() && e.left().is_none());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

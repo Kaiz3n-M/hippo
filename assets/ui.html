@@ -396,6 +396,8 @@ function things(live) {
   const all = [...by.values()];
   return all.filter((t) => t.kind !== "command" || !all.some((o) => o.kind === "tool" && t.label.startsWith(o.label + " ") && t.ids.every((id) => o.ids.includes(id))));
 }
+/** After "Deleted": what is still to be removed from the disk. */
+const but = (left) => left ? `. But ${left}.` : "";
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 const named = (t) => (t.kind !== "topic" ? t.label : t.label === "you" ? "About you" : cap(t.label));
 const titled = (t) => [t, ...t.also].map(named).join(" and ");
@@ -1002,7 +1004,7 @@ function show(id, opener) {
   const del = btn("ib d", () => {
     if (body.querySelector(".ask-first")) return;
     const n = m.past.length;
-    const yes = btn("btn bad", run(async () => { await api("/api/forget", { id: m.id, ns: m.namespace }); await again(); $("say").textContent = "Deleted"; $("main").focus(); }), "Delete for good");
+    const yes = btn("btn bad", run(async () => { const { left } = await api("/api/forget", { id: m.id, ns: m.namespace }); await again(); $("say").textContent = "Deleted" + but(left); if (left) ($("main").querySelector(".scroll") || $("main")).prepend(el("div", { class: "ask-first" }, el("p", {}, "Deleted" + but(left)))); $("main").focus(); }), "Delete for good");
     body.append(el("div", { class: "ask-first", role: "group", "aria-label": "Confirm" }, el("p", {}, n ? `Delete this memory and its ${many(n, "earlier version")}? You can't undo this.` : "Delete this memory? You can't undo this."), el("div", { class: "acts" }, yes, btn("btn", () => { show(m.id); }, "Keep it"))), say);
     yes.focus();
   }, icon("bin"), "Delete");
@@ -1181,8 +1183,8 @@ async function forget(done, left) {
     const yes = btn("btn bad", async () => {
       yes.disabled = true; say.textContent = "";
       try {
-        const { kept } = await api("/api/about/forget", { ns: S.ns, ids: ms.map((m) => m.id) });
-        const n = ms.length - kept.length, text = `Deleted ${mems(n)}.${kept.length ? ` ${mems(kept.length)} had changed in the meantime, so hippo left ${kept.length > 1 ? "them" : "it"}.` : ""}`;
+        const { kept, left } = await api("/api/about/forget", { ns: S.ns, ids: ms.map((m) => m.id) });
+        const n = ms.length - kept.length, text = `Deleted ${mems(n)}.${kept.length ? ` ${mems(kept.length)} had changed in the meantime, so hippo left ${kept.length > 1 ? "them" : "it"}.` : ""}${left ? ` But ${left}.` : ""}`;
         ids.clear(); await refresh(); frame(); await forget(text, { ...r, found: r.found.filter((m) => !ms.includes(m)) }); $("say").textContent = text; $("main").focus();
       } catch (x) { say.textContent = x.message; yes.disabled = false; }
     }, "Delete for good");
