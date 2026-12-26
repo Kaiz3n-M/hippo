@@ -4120,6 +4120,7 @@ impl Engine {
             nss.insert(ns);
         }
         tx.commit()?;
+        crate::confirmed::sync_quietly(self);
         for ns in &nss {
             self.indexes.remove(ns);
             self.indexes.remove(&format!("{ns}{PLAYBOOKS}"));
@@ -4175,6 +4176,7 @@ impl Engine {
             params![by, id],
         )?;
         self.unindex(ns, id);
+        crate::confirmed::sync_quietly(self);
         Ok(n > 0)
     }
 
@@ -4249,6 +4251,7 @@ impl Engine {
         }
         tx.commit()?;
         self.indexes.clear();
+        crate::confirmed::sync_quietly(self);
         Ok(n)
     }
 
@@ -4284,6 +4287,7 @@ impl Engine {
         }
         tx.commit()?;
         self.indexes.clear();
+        crate::confirmed::sync_quietly(self);
         Ok(ids)
     }
 

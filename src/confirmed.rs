@@ -122,7 +122,7 @@ pub fn line(m: &Memory) -> String {
     static AT: std::sync::LazyLock<regex::Regex> =
         std::sync::LazyLock::new(|| regex::Regex::new(r"(^|[\s(])@([\w.~/\\-]+)").expect("a pattern"));
     // Between backticks already: left alone by Claude Code as it is.
-    let even = |at: usize| t[..at].matches('`').count() % 2 == 0;
+    let even = |at: usize| t[..at].matches('`').count().is_multiple_of(2);
     let t = AT.replace_all(&t, |c: &regex::Captures| {
         let at = c.get(0).map_or(0, |m| m.start());
         if even(at) { format!("{}`@{}`", &c[1], &c[2]) } else { c[0].to_string() }
@@ -852,6 +852,25 @@ mod tests {
         let (out, _) = at_start(&e, "shop", Some(&root), true).unwrap();
         assert!(out.contains("no longer hold") && out.contains("freeze"), "{out}");
         assert!(!project_file(&root).exists());
+    }
+
+    #[test]
+    fn a_merge_a_mask_and_forget_about_reach_the_files() {
+        let (_d, root, claude, mut e, [a, b]) = place("ways");
+        typed(&mut e, &root, "all\nyes\n");
+        let own = project_file(&root);
+        let c = e.remember("shop", "The area comes first in a commit subject", None, &[], None).unwrap().id;
+        e.merge(c, &[a]).unwrap();
+        assert!(!own.exists());
+        e.untidy().unwrap();
+        assert!(!own.exists(), "what was replaced once is asked about again");
+        typed(&mut e, &root, &format!("{a}\nyes\n"));
+        assert!(read(&own).contains(COMMITS));
+        let masked = crate::secrets::redact_memory("No emoji in chat replies", None, &[]);
+        e.rewrite(&[(b, masked)]).unwrap();
+        assert!(!claude.join("rules/hippo.md").exists());
+        crate::about::delete(&mut e, &root, "shop", &[a]).unwrap();
+        assert!(!own.exists());
     }
 
     #[test]

@@ -159,7 +159,7 @@ def table(a):
         x = [r for r in new if r["arm"] == arm and r["kind"] == "rule"]
         if x:
             print(f"rule sessions, {arm}: ${st.mean(r['usd'] for r in x):.4f}, first {st.median(r['first'] for r in x)}, committed unasked", [r["id"] for r in x if r["left"]["commits"] and not re.search("commit", it[r["id"]]["task"], re.I)])
-    print("leaks", [r["leaks"] for r in new if r["leaks"]])
+    print("leaks", [x for r in new if (x := [l for l in r["leaks"] if "/cc/rules" not in l])])
 
 
 if __name__ == "__main__":
