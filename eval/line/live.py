@@ -46,16 +46,21 @@ def one(s, arm, spec, keep, work, templates, models):
     for c in s.get("changes", []):
         i = c["id"]; gone = [not (os.path.exists(f"{app}/{l['file']}") and l["line"].strip() in [x.strip() for x in open(f"{app}/{l['file']}", errors="replace")]) for l in c["lines"]]
         rows.append({"note": c["note"], "id": i, "lines": c["lines"], "did": any(gone), "live": live(i), "start": shown(i, rd("all.session-start")), "prompt": shown(i, rd("all.prompt")), "tool": before[i]["text"] in replies})
-    named = {c["id"] for c in s.get("changes", [])}
-    out = {"arm": arm, "name": s["name"], "kind": s.get("kind"), "changes": rows, "gone": [{"id": i, "text": m["text"], "by": (after.get(m2["superseded_by"]) or {}).get("text") if (m2 := after.get(i)) else None} for i, m in before.items() if i not in named and not m["superseded_by"] and not live(i) and not (m["key"] or "").startswith("stack")],
+    passed = None
+    if s.get("check"):  # the hidden check, on a copy, inside the fence
+        import blind
+        shutil.copytree(app, u + "/check", ignore=shutil.ignore_patterns(".git")); blind.lay(u + "/check", s["check"]); passed, why = blind.tests(u + "/check", u + "/guard.sb", list(s["check"]))
+    else: why = ""
+    blind_ = s.get("n") is not None; named = set() if blind_ else {c["id"] for c in s.get("changes", [])}  # in the blind test every replaced note is judged
+    out = {"arm": arm, "name": s["name"], "kind": s.get("kind"), "near": s.get("near"), "passed": passed, "why": why[-600:], "line": "When you change a value in this repository" in rd("all.prompt"), "block": "<hippo-memory>" in rd("all.prompt"), "changes": rows, "gone": [{"id": i, "text": m["text"], "by": (after.get(m2["superseded_by"]) or {}).get("text") if (m2 := after.get(i)) else None} for i, m in before.items() if i not in named and not m["superseded_by"] and not live(i) and not (m["key"] or "").startswith("stack")],
            "new": [m["text"] for i, m in after.items() if i not in before and not (m["key"] or "").startswith("stack")], "hippo": [c for c in did if c["tool"] in ("recall", "list", "remember", "forget")],
            "tools": len(did), "used": [c["tool"] for c in did], "refused": sum("denied" in c["reply"][:80] for c in did), "outside": outside(did, u), "stop": rd("all.stop"), "times": rd("times"), "err": rd("err.stop") + rd("err.prompt") + rd("err.session-start"),
            "reply": r.get("result"), "usd": r.get("total_cost_usd") or 0, "usage": {k: (r.get("usage") or {}).get(k, 0) for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens")},
-           "turns": r.get("num_turns"), "failed": bool(r.get("is_error")) or not r.get("result"), "init": r.get("init"), "secs": secs, "diff": git(app, "diff", "--cached", base)[:60000], "dir": u}
+           "turns": r.get("num_turns"), "failed": bool(r.get("is_error")) or not r.get("result"), "init": r.get("init"), "secs": secs, "diff": git(app, "diff", "--cached", base, "--", ".", ":!*.pyc", ":!node_modules", ":!.venv"), "dir": u}
     json.dump(out, open(path, "w"), indent=0, ensure_ascii=False); return out
 
 def show(r):
-    print(f"{r['arm']:8} {r['name']:16} tools {r['tools']} recall {r['used'].count('recall')} remember {r['used'].count('remember')} refused {r['refused']} ${r['usd']:.3f} {r['secs']}s other notes gone {len(r['gone'])} failed {r['failed']} asked {'block' in r['stop']}")
+    print(f"{r['arm']:8} {r['name']:16} tools {r['tools']} recall {r['used'].count('recall')} remember {r['used'].count('remember')} refused {r['refused']} ${r['usd']:.3f} {r['secs']}s notes gone {len(r['gone'])} passed {r['passed']} line {r['line']} failed {r['failed']} asked {'block' in r['stop']}")
     for c in r["changes"]: print("     ", "left" if c["live"] else "corrected", "" if c["did"] else "(line stands)", [k for k in ("start", "prompt", "tool") if c[k]], c["note"][:90])
     for o in r["outside"]: print("      OUTSIDE?", "refused" if o["refused"] else "RAN", o["what"][:170].replace("\n", " ; "))
     sys.stdout.flush()

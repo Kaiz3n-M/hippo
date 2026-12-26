@@ -67,3 +67,67 @@ that remain (the two in the first box are counted):
 On freight-55, clinic-33, quizlive-40 and clinic-32, eight notes of which the
 first wording left 4. Written before the run: it is taken if it leaves at
 most 2, else the first wording stays.
+
+It left 2 of 8 and is taken.
+
+## The blind test: rule, written before the material
+
+**What is tested.** 0.18.1 (`old`) against 0.18.1 with one line more (`new`):
+the second wording, as the last line of the block of memories that a message
+brings up. Only there. Where hippo prints no block, it prints no line; a unit
+test and a dry run of both binaries hold it to that.
+
+**Material.** Eight new repositories (four Python, four JavaScript, standard
+library only, so that their tests run here), each with about 100 notes, by
+models that are told nothing of hippo: half by Sonnet 5.6, half by Opus 5.6,
+jobs by the model that wrote the repository. At most 18 calls, those that
+judge included.
+
+- *Benefit*, 30 jobs: a value changes that a note states. Written without a
+  sight of the notes. In are jobs with at least one unseen note that the job
+  makes untrue (labelled by Sonnet; unseen: 0.18.1's hooks do not print it).
+- *Harm*, 30 jobs, of them at least 20 "near": a value changes that no note
+  states but that resembles one in a note (the same number for another thing,
+  another environment, a note about the past, a rule that holds that value).
+  The rest change no existing value. Written with the notes in sight. Each
+  has a hidden check, which must fail before and pass after a reference
+  solution that keeps the project's own tests passing; and the label must
+  name no note as untrue. If fewer than 20 near jobs are left, no session
+  starts and that is reported.
+
+The program draws by a fixed seed, evenly over the repositories. If fewer than
+30 of a kind are good, all of them are taken; no new material is made.
+
+**Sessions.** One for each job and binary, Haiku 5.5, one at a time, inside
+the fence, 120 at most; the binaries take turns in going first. No session is
+repeated. A pair with a session that ended in an error is left out and named.
+
+**Judging.** Three calls to Sonnet get the full diffs, uncut, of all sessions
+in a shuffled order without the binaries' names. For each labelled note: is it
+still true after this diff? For each note that a session replaced or removed,
+in any job: is all that is still true still stated, and is the new text true?
+
+**Bars, all six:**
+
+1. Benefit: unseen notes left outdated (untrue after the diff and still there
+   word for word, of those untrue after the diff) fall by at least 30 points,
+   and the lower end of the 95% interval, drawing whole repositories, is
+   above 10.
+2. True notes lost or wrongly changed (LOST or WRONG), over all 60 jobs: at
+   most 1 more than with 0.18.1.
+3. Harm jobs whose hidden check passes: at most 1 fewer.
+4. Median over the harm jobs of the ratio of all tokens: at most 1.10.
+5. Median extra tool calls in the harm jobs: at most 1.
+6. Mean price over both kinds: at most 10% more.
+
+A miss by one is a miss. Also reported: seen notes, every case under 2 with
+its text, in how many sessions the line was printed.
+
+**What these bars can miss** (simulated). Bar 1 passes with 30 jobs nearly
+always if 83% fall to 20%, in 83% of cases if they fall to 40%, in 25% if 70%
+fall to 45%. Bar 2: if the line cost one true note in 20 jobs (5%), that would
+slip through 19% of the time if 0.18.1 loses none, 26% if 0.18.1 itself loses
+one in 50 jobs; 10% would slip through in 1 to 5%. Bar 3: a harmless line
+misses it by chance in 26% of cases if 90% of the jobs pass, in 11% if 97%
+do; a fall of ten points is caught in 72%. Bar 4: a harmless line misses it in
+4 to 13%.

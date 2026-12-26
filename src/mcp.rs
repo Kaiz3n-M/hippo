@@ -1330,10 +1330,6 @@ impl ServerHandler for Hippo {
     ) -> Result<InitializeResult, McpError> {
         context.peer.set_peer_info(request.clone());
         let mut r = self.negotiate_initialize(&request)?;
-        if let Some(i) = r.instructions.as_mut().filter(|_| !crate::hook::dev_line("server").is_empty()) {
-            i.push(' ');
-            i.push_str(crate::hook::CHANGED_VALUE);
-        }
         let name = request.client_info.name.to_ascii_lowercase();
         if !["claude-code", "codex"].iter().any(|c| name.starts_with(c))
             && let Some(i) = &mut r.instructions
