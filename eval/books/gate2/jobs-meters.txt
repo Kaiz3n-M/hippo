@@ -1,0 +1,61 @@
+[
+{"repo":"meters","request":"Can you move the whole project to Python 3.12? That means local tooling, CI, the API image and the Airflow image (stay on Airflow 2.10.4, and leave the separate dbt version as it is). Fix whatever ruff's new target flags and make sure the tests still pass.","changes":[
+{"file":"pyproject.toml","line":"requires-python = \">=3.11\"","becomes":"requires-python = \">=3.12\""},
+{"file":"pyproject.toml","line":"target-version = \"py311\"","becomes":"target-version = \"py312\""},
+{"file":"Dockerfile","line":"FROM python:3.11-slim AS api","becomes":"FROM python:3.12-slim AS api"},
+{"file":"Dockerfile","line":"FROM apache/airflow:2.10.4-python3.11 AS airflow","becomes":"FROM apache/airflow:2.10.4-python3.12 AS airflow"},
+{"file":".github/workflows/ci.yml","line":"          python-version: \"3.11\"","becomes":"          python-version: \"3.12\" (test job)"},
+{"file":".github/workflows/ci.yml","line":"          python-version: \"3.11\"","becomes":"          python-version: \"3.12\" (dbt-parse job)"}
+]},
+{"repo":"meters","request":"We need to get the database onto Postgres 17. The VM already has real data in the pgdata volume, so write a dump-and-restore script with Makefile targets, keeping both the meter and airflow databases, and document the upgrade steps and how to roll back in the README.","changes":[
+{"file":"docker-compose.yml","line":"    image: postgres:16","becomes":"    image: postgres:17"}
+]},
+{"repo":"meters","request":"Ops noticed that the last Sunday of March always shows as incomplete, and the October changeover day counts as complete even with an hour missing. Fix is_complete so it expects the real number of quarter hours in each Europe/Rome day. Add tests covering both DST days and a normal one, and tell me how to rebuild the rows that are already wrong.","changes":[
+{"file":"dbt/models/marts/fct_daily_consumption.sql","line":"    count(*) >= 96 as is_complete,","becomes":"    count(*) >= the number of quarter hours in that Europe/Rome day (92, 96 or 100, computed from consumption_date) as is_complete,"}
+]},
+{"repo":"meters","request":"We're onboarding an industrial site whose meters can legitimately report up to 2000 kWh in a quarter hour, and its first files were mostly rejected as out of range. Raise the ceiling for all meters, and add a command that reprocesses the rows in raw.rejected that are now valid, without ever overwriting an actual value with an estimate. It should be safe to run twice, with tests.","changes":[
+{"file":"meterdata/ingest.py","line":"MAX_KWH = Decimal(\"500\")","becomes":"MAX_KWH = Decimal(\"2000\")"}
+]},
+{"repo":"meters","request":"Customers want to pull three full calendar years of daily figures in a single call, including spans with a leap year, and they want it as CSV as well as JSON. Add the CSV option with a streamed response, raise the range limit to fit exactly that, and cover the boundary in the API tests.","changes":[
+{"file":"api/main.py","line":"MAX_DAYS = 366","becomes":"MAX_DAYS = 1096"}
+]},
+{"repo":"meters","request":"The collector is going to start dropping files every quarter hour, so ingest should run every 15 minutes, at 5, 20, 35 and 50 past. With runs that close together it must skip files that are still being written (modified in the last 60 seconds), and a file with a bad header should be moved to a quarantine folder instead of failing the whole run. Add tests and update the README.","changes":[
+{"file":"dags/ingest_readings.py","line":"    schedule=\"15 * * * *\",","becomes":"    schedule=\"5,20,35,50 * * * *\","},
+{"file":"README.md","line":"2. `ingest_readings` (hourly, at :15) loads them into `raw.readings` and moves each file to `data/archive/`.","becomes":"2. `ingest_readings` (every 15 minutes, at :05, :20, :35 and :50) loads them into `raw.readings` and moves each file to `data/archive/`."}
+]},
+{"repo":"meters","request":"Last week a bad tag left the API down until someone noticed. Make deploy.sh remember what was running and roll back to it automatically if the health check fails, and have /health actually check the database. The first build on that VM is slow to come up, so give the check about two minutes of retries, still 3 seconds apart.","changes":[
+{"file":"deploy/deploy.sh","line":"ssh \"$HOST\" \"curl --fail --retry 10 --retry-delay 3 --retry-all-errors http://127.0.0.1:8000/health\"","becomes":"ssh \"$HOST\" \"curl --fail --retry 40 --retry-delay 3 --retry-all-errors http://127.0.0.1:8000/health\""}
+]},
+{"repo":"freight","request":"Sales signed a customer who ships in volume, and Northpeak has confirmed they'll now carry parcels up to 40 kg for us. Add a POST /api/shipments/batch endpoint that accepts up to 100 shipments, saves and enqueues the valid ones and returns per-item errors for the rest. Apply the new weight limit everywhere and add request specs.","changes":[
+{"file":"app/models/shipment.rb","line":"  validates :weight_grams, numericality: {only_integer: true, greater_than: 0, less_than_or_equal_to: 30_000}","becomes":"  validates :weight_grams, numericality: {only_integer: true, greater_than: 0, less_than_or_equal_to: 40_000}"}
+]},
+{"repo":"freight","request":"Please upgrade us to Rails 8.0. Move to the 8.0 framework defaults too, regenerate the schema dump, and sort out any deprecations or gem incompatibilities so specs and standardrb pass. Ruby stays on 3.3.6.","changes":[
+{"file":"Gemfile","line":"gem \"rails\", \"~> 7.2\"","becomes":"gem \"rails\", \"~> 8.0\""},
+{"file":"config/application.rb","line":"    config.load_defaults 7.2","becomes":"    config.load_defaults 8.0"},
+{"file":"db/schema.rb","line":"ActiveRecord::Schema[7.2].define(version: 2026_11_18_093000) do","becomes":"ActiveRecord::Schema[8.0].define(version: 2026_11_18_093000) do"}
+]},
+{"repo":"freight","request":"Tracking is falling hours behind now that we have thousands of parcels in flight. Run the poll every 5 minutes with batches of 500, and make sure a slow run can't overlap the next one (a Redis lock is fine). Keep backing off when Northpeak rate limits us, and add specs for the job.","changes":[
+{"file":"config/initializers/sidekiq.rb","line":"      \"poll_tracking\" => {\"cron\" => \"*/15 * * * *\", \"class\" => \"PollTrackingJob\"}","becomes":"      \"poll_tracking\" => {\"cron\" => \"*/5 * * * *\", \"class\" => \"PollTrackingJob\"}"},
+{"file":"app/jobs/poll_tracking_job.rb","line":"  BATCH_SIZE = 200","becomes":"  BATCH_SIZE = 500"}
+]},
+{"repo":"freight","request":"Deploys keep cutting off bookings halfway through. Give Sidekiq 90 seconds to finish running jobs, keep the pod's grace period 30 seconds longer than that, and make sure a job that does get interrupted can safely run again. Also move the migration step so it runs with the new image before the rollout, not after.","changes":[
+{"file":"config/sidekiq.yml","line":":timeout: 25","becomes":":timeout: 90"},
+{"file":"k8s/worker.yaml","line":"      terminationGracePeriodSeconds: 60","becomes":"      terminationGracePeriodSeconds: 120"}
+]},
+{"repo":"freight","request":"During Northpeak's slowdown yesterday, bookings ran out of retries and sat in pending forever. Their support says a booking can take up to 20 seconds, so wait that long, give the booking job 10 retries, and when those run out mark the shipment failed with the reason. Add specs for the exhausted case.","changes":[
+{"file":"app/services/northpeak/client.rb","line":"        f.options.timeout = 10","becomes":"        f.options.timeout = 20"},
+{"file":"app/jobs/book_shipment_job.rb","line":"  sidekiq_options queue: \"critical\", retry: 5","becomes":"  sidekiq_options queue: \"critical\", retry: 10"}
+]},
+{"repo":"freight","request":"The webhook endpoint does all its work inline and Northpeak has started timing out on us. Verify the signature, enqueue a job on a new `webhooks` queue with weight 3 and return straight away, with specs for the job and the endpoint. Bump the worker from 10 to 15 threads to absorb the extra jobs.","changes":[
+{"file":"config/sidekiq.yml","line":":concurrency: 10","becomes":":concurrency: 15"},
+{"file":"k8s/worker.yaml","line":"            - {name: RAILS_MAX_THREADS, value: \"10\"}","becomes":"            - {name: RAILS_MAX_THREADS, value: \"15\"}"}
+]},
+{"repo":"freight","request":"Northpeak is retiring their v2 API, so we need to move bookings and tracking to v3. The paths are the same apart from the version, and responses are unchanged, but the booking body now takes `weight_grams` as an integer in place of `weight_kg`. Update the client and specs, including one that checks the body we send.","changes":[
+{"file":"app/services/northpeak/client.rb","line":"        weight_kg: (shipment.weight_grams / 1000.0).round(2)","becomes":"        weight_grams: shipment.weight_grams"},
+{"file":"app/services/northpeak/client.rb","line":"      handle { @connection.post(\"v2/bookings\", body, \"Idempotency-Key\" => shipment.reference) }","becomes":"      handle { @connection.post(\"v3/bookings\", body, \"Idempotency-Key\" => shipment.reference) }"},
+{"file":"app/services/northpeak/client.rb","line":"      handle { @connection.get(\"v2/tracking/#{tracking_number}\") }","becomes":"      handle { @connection.get(\"v3/tracking/#{tracking_number}\") }"},
+{"file":"spec/services/northpeak/client_spec.rb","line":"    stub = stub_request(:post, \"https://carrier.test/v2/bookings\")","becomes":"    stub = stub_request(:post, \"https://carrier.test/v3/bookings\")"},
+{"file":"spec/services/northpeak/client_spec.rb","line":"    stub_request(:post, \"https://carrier.test/v2/bookings\")","becomes":"    stub_request(:post, \"https://carrier.test/v3/bookings\") (rate limit example)"},
+{"file":"spec/services/northpeak/client_spec.rb","line":"    stub_request(:post, \"https://carrier.test/v2/bookings\").to_timeout","becomes":"    stub_request(:post, \"https://carrier.test/v3/bookings\").to_timeout"}
+]}
+]

@@ -1,0 +1,541 @@
+=== FILE README.md
+# Pedalo API
+
+Backend for the Pedalo bike-rental app: FastAPI, Postgres, Celery with Redis.
+
+## Run locally
+
+    cp .env.example .env
+    docker compose up -d --build
+    docker compose run --rm api python -m app.db
+
+The API is on http://localhost:8000, interactive docs on `/docs`.
+
+## Tests
+
+Tests need a real Postgres.
+
+    docker compose up -d db
+    docker compose exec db createdb -U pedalo pedalo_test
+    pip install -e ".[dev]"
+    pytest
+
+## Deploy
+
+Merges to `main` deploy to the production host once CI passes.
+=== FILE pyproject.toml
+[project]
+name = "pedalo-api"
+version = "0.4.0"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "sqlalchemy>=2.0",
+    "psycopg[binary]>=3.2",
+    "pydantic-settings>=2.4",
+    "celery[redis]>=5.4",
+    "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[tool.setuptools]
+packages = ["app"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["B008"]
+=== FILE .env.example
+DATABASE_URL=postgresql+psycopg://pedalo:pedalo@db:5432/pedalo
+REDIS_URL=redis://redis:6379/0
+MAIL_API_URL=https://mail.example.com/v1/send
+MAIL_API_KEY=
+=== FILE Dockerfile
+FROM python:3.12-slim
+
+WORKDIR /srv
+COPY pyproject.toml .
+COPY app ./app
+RUN pip install --no-cache-dir .
+
+RUN useradd --system pedalo
+USER pedalo
+
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+=== FILE docker-compose.yml
+x-app: &app
+  build: .
+  env_file: .env
+  restart: unless-stopped
+  depends_on:
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_started
+
+services:
+  api:
+    <<: *app
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  worker:
+    <<: *app
+    command: celery -A app.tasks worker --loglevel=info --concurrency=2
+
+  beat:
+    <<: *app
+    command: celery -A app.tasks beat --loglevel=info --schedule=/tmp/celerybeat-schedule
+
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pedalo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pedalo}
+      POSTGRES_DB: pedalo
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pedalo"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+=== FILE app/config.py
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings
+
+
+class Settings(BaseSettings):
+    database_url: str
+    redis_url: str = "redis://localhost:6379/0"
+    mail_api_url: str = ""
+    mail_api_key: str = ""
+
+    unlock_fee_cents: int = 100
+    per_minute_cents: int = 15
+    daily_cap_cents: int = 1500
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+=== FILE app/db.py
+from datetime import datetime
+
+from sqlalchemy import DateTime, ForeignKey, Index, create_engine, func, text
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
+
+from app.config import get_settings
+
+engine = create_engine(get_settings().database_url, pool_pre_ping=True)
+SessionLocal = sessionmaker(engine, expire_on_commit=False)
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class Bike(Base):
+    __tablename__ = "bikes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code: Mapped[str] = mapped_column(unique=True)
+    available: Mapped[bool] = mapped_column(default=True)
+
+
+class Rental(Base):
+    __tablename__ = "rentals"
+    __table_args__ = (
+        Index(
+            "one_open_rental_per_rider",
+            "rider_id",
+            unique=True,
+            postgresql_where=text("ended_at IS NULL"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    bike_id: Mapped[int] = mapped_column(ForeignKey("bikes.id"))
+    rider_id: Mapped[int]
+    rider_email: Mapped[str]
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    price_cents: Mapped[int | None]
+    flagged: Mapped[bool] = mapped_column(default=False)
+
+
+def get_session():
+    with SessionLocal() as session:
+        yield session
+
+
+if __name__ == "__main__":
+    Base.metadata.create_all(engine)
+=== FILE app/rentals.py
+import math
+from datetime import UTC, datetime
+
+from fastapi import APIRouter, Depends, Header, HTTPException
+from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.config import get_settings
+from app.db import Bike, Rental, get_session
+from app.tasks import send_receipt
+
+router = APIRouter(prefix="/rentals", tags=["rentals"])
+
+
+class StartRental(BaseModel):
+    bike_code: str
+    email: str
+
+
+class RentalOut(BaseModel):
+    id: int
+    bike_id: int
+    started_at: datetime
+    ended_at: datetime | None
+    price_cents: int | None
+
+
+def price_for(started_at: datetime, ended_at: datetime) -> int:
+    s = get_settings()
+    minutes = math.ceil((ended_at - started_at).total_seconds() / 60)
+    return min(s.unlock_fee_cents + minutes * s.per_minute_cents, s.daily_cap_cents)
+
+
+@router.post("", response_model=RentalOut, status_code=201)
+def start_rental(
+    body: StartRental,
+    x_rider_id: int = Header(),
+    session: Session = Depends(get_session),
+):
+    bike = session.scalar(select(Bike).where(Bike.code == body.bike_code).with_for_update())
+    if bike is None:
+        raise HTTPException(404, "bike not found")
+    if not bike.available:
+        raise HTTPException(409, "bike not available")
+    bike.available = False
+    rental = Rental(bike_id=bike.id, rider_id=x_rider_id, rider_email=body.email)
+    session.add(rental)
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        raise HTTPException(409, "rider already has an open rental") from None
+    session.refresh(rental)
+    return rental
+
+
+@router.post("/{rental_id}/end", response_model=RentalOut)
+def end_rental(
+    rental_id: int,
+    x_rider_id: int = Header(),
+    session: Session = Depends(get_session),
+):
+    rental = session.get(Rental, rental_id, with_for_update=True)
+    if rental is None or rental.rider_id != x_rider_id:
+        raise HTTPException(404, "rental not found")
+    if rental.ended_at is not None:
+        raise HTTPException(409, "rental already ended")
+    rental.ended_at = datetime.now(UTC)
+    rental.price_cents = price_for(rental.started_at, rental.ended_at)
+    session.get(Bike, rental.bike_id).available = True
+    session.commit()
+    send_receipt.delay(rental.id)
+    return rental
+=== FILE app/main.py
+from fastapi import Depends, FastAPI
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+from app import rentals
+from app.db import get_session
+
+app = FastAPI(title="Pedalo API")
+app.include_router(rentals.router)
+
+
+@app.get("/health")
+def health(session: Session = Depends(get_session)):
+    session.execute(text("SELECT 1"))
+    return {"status": "ok"}
+=== FILE app/tasks.py
+from datetime import UTC, datetime, timedelta
+
+import httpx
+from celery import Celery
+from sqlalchemy import update
+
+from app.config import get_settings
+from app.db import Rental, SessionLocal
+
+celery = Celery("pedalo", broker=get_settings().redis_url)
+celery.conf.beat_schedule = {
+    "flag-stale-rentals": {"task": "app.tasks.flag_stale_rentals", "schedule": 600.0},
+}
+
+
+@celery.task(autoretry_for=(httpx.HTTPError,), retry_backoff=True, max_retries=5)
+def send_receipt(rental_id: int) -> None:
+    settings = get_settings()
+    with SessionLocal() as session:
+        rental = session.get(Rental, rental_id)
+        if rental is None or rental.price_cents is None:
+            return
+        response = httpx.post(
+            settings.mail_api_url,
+            headers={"Authorization": f"Bearer {settings.mail_api_key}"},
+            json={
+                "to": rental.rider_email,
+                "subject": "Your Pedalo receipt",
+                "text": f"Total: {rental.price_cents / 100:.2f} EUR",
+            },
+            timeout=10,
+        )
+        response.raise_for_status()
+
+
+@celery.task
+def flag_stale_rentals() -> int:
+    cutoff = datetime.now(UTC) - timedelta(hours=24)
+    with SessionLocal() as session:
+        result = session.execute(
+            update(Rental)
+            .where(Rental.ended_at.is_(None), Rental.started_at < cutoff)
+            .values(flagged=True)
+        )
+        session.commit()
+        return result.rowcount
+=== FILE tests/conftest.py
+import os
+
+os.environ["DATABASE_URL"] = os.environ.get(
+    "TEST_DATABASE_URL", "postgresql+psycopg://pedalo:pedalo@localhost:5432/pedalo_test"
+)
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.db import Base, Bike, SessionLocal, engine
+from app.main import app
+from app.tasks import send_receipt
+
+
+@pytest.fixture(autouse=True)
+def database():
+    Base.metadata.drop_all(engine)
+    Base.metadata.create_all(engine)
+    with SessionLocal() as session:
+        session.add_all([Bike(code="B-001"), Bike(code="B-002")])
+        session.commit()
+    yield
+
+
+@pytest.fixture
+def receipts(monkeypatch):
+    sent: list[int] = []
+    monkeypatch.setattr(send_receipt, "delay", sent.append)
+    return sent
+
+
+@pytest.fixture
+def client(receipts):
+    return TestClient(app)
+=== FILE tests/test_rentals.py
+from datetime import UTC, datetime, timedelta
+
+from app.rentals import price_for
+
+RIDER = {"X-Rider-Id": "7"}
+
+
+def start(client, code="B-001", headers=RIDER):
+    body = {"bike_code": code, "email": "rider@example.com"}
+    return client.post("/rentals", json=body, headers=headers)
+
+
+def test_start_and_end(client, receipts):
+    rental_id = start(client).json()["id"]
+    response = client.post(f"/rentals/{rental_id}/end", headers=RIDER)
+    assert response.status_code == 200
+    assert receipts == [rental_id]
+
+
+def test_bike_cannot_be_rented_twice(client):
+    start(client)
+    assert start(client, headers={"X-Rider-Id": "8"}).status_code == 409
+
+
+def test_one_open_rental_per_rider(client):
+    start(client)
+    assert start(client, code="B-002").status_code == 409
+
+
+def test_price_counts_started_minutes():
+    t0 = datetime(2026, 5, 1, tzinfo=UTC)
+    assert price_for(t0, t0 + timedelta(seconds=61)) == 130
+
+
+def test_price_is_capped():
+    t0 = datetime(2026, 5, 1, tzinfo=UTC)
+    assert price_for(t0, t0 + timedelta(hours=10)) == 1500
+=== FILE scripts/deploy.sh
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd /opt/pedalo
+git pull --ff-only
+docker compose build
+docker compose run --rm api python -m app.db
+docker compose up -d
+curl --fail --retry 10 --retry-delay 3 --retry-all-errors http://127.0.0.1:8000/health
+=== FILE .github/workflows/ci.yml
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:16
+        env:
+          POSTGRES_USER: pedalo
+          POSTGRES_PASSWORD: pedalo
+          POSTGRES_DB: pedalo_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U pedalo" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev]"
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: pytest
+
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy over SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          install -m 700 -d ~/.ssh
+          echo "$SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          echo "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh "deploy@$HOST" /opt/pedalo/scripts/deploy.sh
+=== NOTES
+- Tests run against a real Postgres database called `pedalo_test`, not SQLite, because the one-open-rental rule relies on a partial unique index.
+- Before the first local test run, create the test database with `docker compose exec db createdb -U pedalo pedalo_test`.
+- `TEST_DATABASE_URL` overrides the test database; `tests/conftest.py` deliberately overwrites `DATABASE_URL` so a developer's `.env` value in the shell can't get its tables dropped.
+- The `database` fixture is autouse and drops and recreates all tables for every test, so even the pure pricing tests need Postgres running.
+- There is no Alembic; the schema is created by `python -m app.db`, which calls `create_all`.
+- `create_all` never alters an existing table, so a new column on `Rental` or `Bike` needs a hand-run `ALTER TABLE` in production before the code that uses it is deployed.
+- Merging to `main` deploys to production automatically once the test job passes, so treat every merge as a release.
+- CI runs `ruff check .` and `ruff format --check .` before pytest; running `ruff format .` before committing avoids the most common red build.
+- Ruff's B008 is ignored on purpose because FastAPI's `Depends()` and `Header()` defaults would trip it everywhere.
+- Line length is 100.
+- Prices are integer cents everywhere; don't introduce floats except when formatting the receipt text.
+- Current tariff is a 100-cent unlock fee plus 15 cents per started minute, capped at 1500 cents.
+- The "daily" cap is really a per-rental cap: a ride spanning several days is still charged at most 1500 cents.
+- The team knows about the multi-day cap behaviour and Nadia wants to decide the rule before anyone changes it.
+- Tariff values are `Settings` fields, so they can be overridden with `UNLOCK_FEE_CENTS`, `PER_MINUTE_CENTS` and `DAILY_CAP_CENTS` without a code change.
+- `.env.example` doesn't list the tariff variables; the defaults in `app/config.py` are what production uses.
+- `get_settings()` is cached with `lru_cache`, so tests that change settings through the environment must call `get_settings.cache_clear()`.
+- `app/db.py` builds the engine at import time, which is why `conftest.py` sets the environment variable above its imports.
+- The import order in `tests/conftest.py` is intentional; don't move the `os.environ` assignment below the app imports.
+- Rider identity comes from the `X-Rider-Id` header, which the API gateway sets after authenticating; the backend itself does no authentication.
+- Because `X-Rider-Id` is trusted blindly, port 8000 is bound to 127.0.0.1 in compose and must stay that way.
+- The gateway is maintained by Jonas, not in this repository, so auth changes have to be agreed with him.
+- Ending someone else's rental returns 404 rather than 403 so rental ids can't be probed.
+- A missing `X-Rider-Id` header yields FastAPI's 422, not 401, and the mobile app currently depends only on the gateway rejecting such requests first.
+- Both "bike not available" and "rider already has an open rental" are 409; the mobile app tells them apart by the `detail` string, so don't reword those messages.
+- `start_rental` locks the bike row with `FOR UPDATE` to stop two riders taking the same bike.
+- The one-open-rental-per-rider rule is enforced by the database index `one_open_rental_per_rider`, and the handler turns the `IntegrityError` into a 409.
+- When that commit fails, the rollback also undoes `bike.available = False`, so no extra cleanup is needed.
+- `end_rental` locks the rental row so a double tap in the app can't bill or send a receipt twice.
+- Endpoints are plain `def`, not `async def`, since SQLAlchemy is used synchronously; keep new ones the same.
+- Use SQLAlchemy 2.0 style (`select()`, `session.scalar`, `Mapped[...]`), not the legacy `Query` API.
+- All timestamps are timezone-aware UTC; never use `datetime.utcnow()`.
+- `started_at` is set by the database clock while `ended_at` is set by the API process, which matters if the two ever run on different hosts.
+- The receipt task is queued only after the commit, so the worker can always see the finished rental.
+- If Redis is down, `end_rental` raises after the rental is already committed, and the retrying client then gets "rental already ended".
+- `send_receipt` retries up to five times with backoff on `httpx.HTTPError`, which includes non-2xx responses through `raise_for_status()`.
+- A receipt can be sent twice if the mail provider accepts the request but the response times out.
+- `send_receipt` has no tests; the `client` fixture replaces `send_receipt.delay` with a list append.
+- No Celery result backend is configured, so don't write code that waits on a task result.
+- New periodic jobs go into `celery.conf.beat_schedule` in `app/tasks.py` with the full task name.
+- `flag_stale_rentals` runs every 10 minutes and only sets `flagged` on rentals open for more than 24 hours; it neither ends nor bills them.
+- Support looks at flagged rentals by querying the database directly, since there is no admin endpoint.
+- Only run one `beat` container, otherwise periodic tasks get scheduled twice.
+- The beat schedule file lives in `/tmp` because the container runs as the unprivileged `pedalo` user and can't write to `/srv`.
+- The Celery app object is named `celery` in `app/tasks.py`, and `-A app.tasks` finds it.
+- After changing task code locally, rebuild with `docker compose up -d --build`; there is no source volume mount or reload.
+- The same applies to the API: editing a file does nothing to the running container until it is rebuilt.
+- The Dockerfile copies only `pyproject.toml` and `app/`, so anything else needed at runtime has to be added there.
+- Dependencies are declared with lower bounds in `pyproject.toml` and there is no lock file, so a fresh build can pull newer versions than the last one.
+- If CI fails on a PR that didn't touch dependencies, check for a new release of Ruff or FastAPI first.
+- Postgres is pinned to major version 16 in both compose and CI; keep them in step.
+- `docker compose down -v` deletes the `pgdata` volume, so never suggest it on the production host.
+- Production is a single host with the checkout at `/opt/pedalo`, deployed as the `deploy` user.
+- `scripts/deploy.sh` does `git pull --ff-only`, so hand edits or local commits on the server can break the next deploy.
+- The deploy script ends with a `/health` check, which verifies the API and database but says nothing about the worker or beat.
+- After a deploy that touches tasks, check `docker compose logs worker` on the host.
+- There is no automatic rollback; the way back is a revert commit merged to `main`.
+- Production `POSTGRES_PASSWORD` is set in the host's `.env`, and the `pedalo` default is only for local development.
+- Changing `POSTGRES_PASSWORD` after the volume exists does not change the database user's password.
+- CI needs the `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` and `DEPLOY_HOST` secrets.
+- There is no endpoint to create or list bikes; new bikes are inserted with SQL by the operations side.
+- Rider email is taken from the request body and stored on each rental, so it is personal data: keep it out of logs and test fixtures should use `example.com` addresses.
+- Nadia owns product decisions, including pricing.
+- The team prefers small PRs with one concern each.
+- Commit subjects are short and imperative, such as "Flag stale rentals".
+- The team writes code, comments and commit messages in English.
+- Don't push to `main` directly; open a PR even for one-line fixes.
+- Jonas asked that no new infrastructure or dependency be added without raising it in the PR description first.
+- The mobile app is in a separate repository, so response shape changes to `RentalOut` need to be backward compatible.
+- A GPS position feature has been discussed for next year but nothing for it exists in the code yet.
+- [user] Prefers short answers that lead with the result and skip the recap.
+- [user] Wants to see a plan before any change that spans more than a couple of files.
+- [user] Don't commit or push unless explicitly asked.
+- [user] Uses zsh on macOS, so shell commands should work there without GNU-only flags.
+- [user] Likes to be told plainly when something was not run or verified.
+- [user] Dislikes comments that restate what the code does.
+- [user] Often writes in German in chat, but wants anything that goes into a repository in English.
+- [user] Asks for a failing test first when fixing a bug.

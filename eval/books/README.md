@@ -124,3 +124,19 @@ nothing is built.
 
 At most 78 model calls are left for all of this and what follows, material
 included.
+
+## The material, before any session
+
+8 repositories: 4 with 76 to 80 notes, 4 with 218 to 231 (300 were asked for;
+the shortfall was not filled up). 56 jobs, every listed line was in its file,
+none was called odd. 44 jobs make a note untrue, 77 affected notes in all
+(`gate2/`).
+
+| store | affected notes | shown at the start | shown for the message | unseen |
+|---|---:|---:|---:|---:|
+| about 80 notes | 27 | 4 | 15 | 12 (44%) |
+| about 225 notes | 50 | 0 | 18 | 32 (64%) |
+| all | 77 | 4 | 33 | **44 (57%; 42 to 66%)** |
+
+Part B of the rule holds, in invented stores. `gate2/drawn.json` has the 24
+jobs drawn, 14 of them with an unseen note.

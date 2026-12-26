@@ -1,0 +1,537 @@
+=== FILE README.md
+# standup-bot
+
+Collects daily stand-ups in Slack and posts a digest to the team channel.
+
+- `/standup` opens a form (Yesterday, Today, Blockers).
+- Submissions go onto an SQS queue and are saved to DynamoDB by a worker.
+- On weekdays at 10:00 (Europe/Stockholm) the digest is posted.
+
+## Development
+
+    npm install
+    npm test
+    npm run typecheck
+
+## Deploy
+
+Merging to `main` deploys to `prod`. To deploy your own stage:
+
+    npx serverless deploy --stage dev-yourname
+
+Secrets are read from SSM Parameter Store at deploy time:
+
+- `/standup-bot/<stage>/slack-bot-token`
+- `/standup-bot/<stage>/slack-signing-secret`
+- `/standup-bot/<stage>/digest-channel`
+
+## Slack app setup
+
+Point both the slash command and the interactivity URL at `POST /slack`.
+The bot needs the `commands` and `chat:write` scopes, and must be invited to the digest channel.
+=== FILE package.json
+{
+  "name": "standup-bot",
+  "version": "1.4.0",
+  "private": true,
+  "type": "commonjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "deploy": "serverless deploy"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.650.0",
+    "@aws-sdk/client-sqs": "^3.650.0",
+    "@aws-sdk/lib-dynamodb": "^3.650.0"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "^8.10.145",
+    "@types/node": "^22.5.0",
+    "serverless": "^3.39.0",
+    "serverless-esbuild": "^1.52.0",
+    "esbuild": "^0.23.0",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  }
+}
+=== FILE tsconfig.json
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": ["node"]
+  },
+  "include": ["src", "test"]
+}
+=== FILE serverless.yml
+service: standup-bot
+frameworkVersion: "3"
+
+plugins:
+  - serverless-esbuild
+
+provider:
+  name: aws
+  runtime: nodejs22.x
+  region: eu-north-1
+  stage: ${opt:stage, 'dev'}
+  environment:
+    SLACK_BOT_TOKEN: ${ssm:/standup-bot/${sls:stage}/slack-bot-token}
+    SLACK_SIGNING_SECRET: ${ssm:/standup-bot/${sls:stage}/slack-signing-secret}
+    DIGEST_CHANNEL: ${ssm:/standup-bot/${sls:stage}/digest-channel}
+    TABLE_NAME: standup-bot-${sls:stage}
+    QUEUE_URL: !Ref ReportQueue
+    TEAM_TZ: Europe/Stockholm
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action: [sqs:SendMessage]
+          Resource: !GetAtt ReportQueue.Arn
+        - Effect: Allow
+          Action: [dynamodb:PutItem, dynamodb:Query]
+          Resource: !GetAtt ReportTable.Arn
+
+functions:
+  http:
+    handler: src/handlers/http.handler
+    timeout: 5
+    events:
+      - httpApi: "POST /slack"
+  worker:
+    handler: src/handlers/worker.handler
+    timeout: 20
+    events:
+      - sqs:
+          arn: !GetAtt ReportQueue.Arn
+          batchSize: 5
+          functionResponseType: ReportBatchItemFailures
+  digest:
+    handler: src/handlers/digest.handler
+    events:
+      - schedule:
+          method: scheduler
+          rate: cron(0 10 ? * MON-FRI *)
+          timezone: Europe/Stockholm
+
+resources:
+  Resources:
+    ReportQueue:
+      Type: AWS::SQS::Queue
+      Properties:
+        VisibilityTimeout: 120
+        RedrivePolicy:
+          deadLetterTargetArn: !GetAtt ReportDLQ.Arn
+          maxReceiveCount: 3
+    ReportDLQ:
+      Type: AWS::SQS::Queue
+      Properties:
+        MessageRetentionPeriod: 1209600
+    ReportTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: standup-bot-${sls:stage}
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - { AttributeName: date, AttributeType: S }
+          - { AttributeName: userId, AttributeType: S }
+        KeySchema:
+          - { AttributeName: date, KeyType: HASH }
+          - { AttributeName: userId, KeyType: RANGE }
+        TimeToLiveSpecification:
+          AttributeName: expiresAt
+          Enabled: true
+=== FILE .github/workflows/ci.yml
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm run typecheck
+      - run: npm test
+
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency: deploy-prod
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: eu-north-1
+      - run: npm install
+      - run: npm run deploy -- --stage prod
+=== FILE src/slack.ts
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+const MAX_AGE_SECONDS = 300;
+
+export function verifySignature(
+  secret: string,
+  timestamp: string | undefined,
+  signature: string | undefined,
+  body: string,
+  now = Date.now(),
+): boolean {
+  if (!timestamp || !signature) return false;
+  const age = Math.abs(now / 1000 - Number(timestamp));
+  if (!(age <= MAX_AGE_SECONDS)) return false;
+
+  const expected = "v0=" + createHmac("sha256", secret).update(`v0:${timestamp}:${body}`).digest("hex");
+  const a = Buffer.from(expected);
+  const b = Buffer.from(signature);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+export async function callSlack(method: string, payload: object): Promise<void> {
+  const res = await fetch(`https://slack.com/api/${method}`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${process.env.SLACK_BOT_TOKEN}`,
+      "content-type": "application/json; charset=utf-8",
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = (await res.json()) as { ok: boolean; error?: string };
+  if (!data.ok) throw new Error(`slack ${method} failed: ${data.error}`);
+}
+=== FILE src/queue.ts
+import { SendMessageCommand, SQSClient } from "@aws-sdk/client-sqs";
+
+export interface Report {
+  userId: string;
+  date: string;
+  yesterday: string;
+  today: string;
+  blockers: string;
+}
+
+const sqs = new SQSClient({});
+
+export async function enqueueReport(report: Report): Promise<void> {
+  await sqs.send(
+    new SendMessageCommand({
+      QueueUrl: process.env.QUEUE_URL,
+      MessageBody: JSON.stringify(report),
+    }),
+  );
+}
+=== FILE src/store.ts
+import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
+import { DynamoDBDocumentClient, PutCommand, QueryCommand } from "@aws-sdk/lib-dynamodb";
+import type { Report } from "./queue";
+
+const db = DynamoDBDocumentClient.from(new DynamoDBClient({}));
+const RETENTION_DAYS = 90;
+
+export async function saveReport(report: Report): Promise<void> {
+  const expiresAt = Math.floor(Date.now() / 1000) + RETENTION_DAYS * 86_400;
+  await db.send(
+    new PutCommand({
+      TableName: process.env.TABLE_NAME,
+      Item: { ...report, expiresAt },
+    }),
+  );
+}
+
+export async function reportsFor(date: string): Promise<Report[]> {
+  const out = await db.send(
+    new QueryCommand({
+      TableName: process.env.TABLE_NAME,
+      KeyConditionExpression: "#d = :d",
+      ExpressionAttributeNames: { "#d": "date" },
+      ExpressionAttributeValues: { ":d": date },
+    }),
+  );
+  return (out.Items ?? []) as Report[];
+}
+=== FILE src/format.ts
+import type { Report } from "./queue";
+
+export function localDate(now: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+}
+
+function escape(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+export function formatDigest(date: string, reports: Report[]): string {
+  const sections = reports.map((r) => {
+    const lines = [
+      `*<@${r.userId}>*`,
+      `• Yesterday: ${escape(r.yesterday)}`,
+      `• Today: ${escape(r.today)}`,
+    ];
+    if (r.blockers.trim()) lines.push(`• :warning: Blockers: ${escape(r.blockers)}`);
+    return lines.join("\n");
+  });
+  return [`*Stand-up for ${date}*`, ...sections].join("\n\n");
+}
+=== FILE src/handlers/http.ts
+import type { APIGatewayProxyEventV2, APIGatewayProxyResultV2 } from "aws-lambda";
+import { localDate } from "../format";
+import { enqueueReport } from "../queue";
+import { callSlack, verifySignature } from "../slack";
+
+const field = (id: string, label: string, optional = false) => ({
+  type: "input",
+  block_id: id,
+  optional,
+  label: { type: "plain_text", text: label },
+  element: { type: "plain_text_input", action_id: "value", multiline: true, max_length: 600 },
+});
+
+const modal = {
+  type: "modal",
+  callback_id: "standup",
+  title: { type: "plain_text", text: "Stand-up" },
+  submit: { type: "plain_text", text: "Send" },
+  blocks: [field("yesterday", "Yesterday"), field("today", "Today"), field("blockers", "Blockers", true)],
+};
+
+export async function handler(event: APIGatewayProxyEventV2): Promise<APIGatewayProxyResultV2> {
+  const raw = event.isBase64Encoded
+    ? Buffer.from(event.body ?? "", "base64").toString("utf8")
+    : (event.body ?? "");
+  const valid = verifySignature(
+    process.env.SLACK_SIGNING_SECRET!,
+    event.headers["x-slack-request-timestamp"],
+    event.headers["x-slack-signature"],
+    raw,
+  );
+  if (!valid) return { statusCode: 401 };
+
+  const params = new URLSearchParams(raw);
+  const payload = params.get("payload");
+
+  if (!payload) {
+    await callSlack("views.open", { trigger_id: params.get("trigger_id"), view: modal });
+    return { statusCode: 200 };
+  }
+
+  const { type, user, view } = JSON.parse(payload);
+  if (type === "view_submission" && view.callback_id === "standup") {
+    const value = (id: string): string => view.state.values[id].value.value ?? "";
+    await enqueueReport({
+      userId: user.id,
+      date: localDate(new Date(), process.env.TEAM_TZ!),
+      yesterday: value("yesterday"),
+      today: value("today"),
+      blockers: value("blockers"),
+    });
+  }
+  return { statusCode: 200 };
+}
+=== FILE src/handlers/worker.ts
+import type { SQSBatchResponse, SQSEvent } from "aws-lambda";
+import type { Report } from "../queue";
+import { callSlack } from "../slack";
+import { saveReport } from "../store";
+
+export async function handler(event: SQSEvent): Promise<SQSBatchResponse> {
+  const batchItemFailures: SQSBatchResponse["batchItemFailures"] = [];
+
+  for (const record of event.Records) {
+    try {
+      const report = JSON.parse(record.body) as Report;
+      await saveReport(report);
+      await callSlack("chat.postMessage", {
+        channel: report.userId,
+        text: `Got your stand-up for ${report.date}. Run /standup again to replace it.`,
+      });
+    } catch (err) {
+      console.error("report failed", { messageId: record.messageId, err });
+      batchItemFailures.push({ itemIdentifier: record.messageId });
+    }
+  }
+
+  return { batchItemFailures };
+}
+=== FILE src/handlers/digest.ts
+import { formatDigest, localDate } from "../format";
+import { callSlack } from "../slack";
+import { reportsFor } from "../store";
+
+export async function handler(): Promise<void> {
+  const date = localDate(new Date(), process.env.TEAM_TZ!);
+  const reports = await reportsFor(date);
+
+  if (reports.length === 0) {
+    console.log("no reports, skipping digest", { date });
+    return;
+  }
+
+  await callSlack("chat.postMessage", {
+    channel: process.env.DIGEST_CHANNEL,
+    text: formatDigest(date, reports),
+  });
+}
+=== FILE test/slack.test.ts
+import { createHmac } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { verifySignature } from "../src/slack";
+
+const secret = "test-secret";
+const now = 1_750_000_000_000;
+const ts = String(now / 1000);
+const body = "command=%2Fstandup&user_id=U1";
+const sign = (t: string) => "v0=" + createHmac("sha256", secret).update(`v0:${t}:${body}`).digest("hex");
+
+describe("verifySignature", () => {
+  it("accepts a correctly signed request", () => {
+    expect(verifySignature(secret, ts, sign(ts), body, now)).toBe(true);
+  });
+
+  it("rejects a tampered body", () => {
+    expect(verifySignature(secret, ts, sign(ts), body + "x", now)).toBe(false);
+  });
+
+  it("rejects a request older than five minutes", () => {
+    const old = String(now / 1000 - 301);
+    expect(verifySignature(secret, old, sign(old), body, now)).toBe(false);
+  });
+
+  it("rejects missing headers", () => {
+    expect(verifySignature(secret, undefined, undefined, body, now)).toBe(false);
+  });
+});
+=== FILE test/format.test.ts
+import { describe, expect, it } from "vitest";
+import { formatDigest, localDate } from "../src/format";
+
+const report = { userId: "U1", date: "2026-03-02", yesterday: "reviews", today: "<release>", blockers: "  " };
+
+describe("localDate", () => {
+  it("uses the team time zone, not UTC", () => {
+    expect(localDate(new Date("2026-03-01T23:30:00Z"), "Europe/Stockholm")).toBe("2026-03-02");
+  });
+});
+
+describe("formatDigest", () => {
+  it("escapes user text and omits empty blockers", () => {
+    const text = formatDigest("2026-03-02", [report]);
+    expect(text).toContain("&lt;release&gt;");
+    expect(text).not.toContain("Blockers");
+  });
+
+  it("shows blockers when present", () => {
+    const text = formatDigest("2026-03-02", [{ ...report, blockers: "waiting on access" }]);
+    expect(text).toContain("Blockers: waiting on access");
+  });
+});
+=== NOTES
+- `npm test` runs Vitest once (no watch mode) and needs no AWS credentials or Slack token.
+- Run `npm run typecheck` as well as the tests, because Vitest strips types without checking them.
+- [user] Prefers short answers that lead with the result, with details only if asked.
+- The bot is deployed with Serverless Framework v3; the team decided not to move to v4 because of its licensing terms.
+- Merging to `main` deploys straight to prod, so there is no manual gate after review.
+- The HTTP handler must answer Slack within 3 seconds, which is why saving reports goes through SQS.
+- `views.open` is called directly in the HTTP handler since the `trigger_id` expires after about three seconds and can't wait for the queue.
+- All AWS resources live in eu-north-1.
+- A second `/standup` on the same day overwrites the first, because the table key is `date` plus `userId`, and this is intended.
+- [user] Likes to see a plan before any change that touches more than a couple of files.
+- Secrets come from SSM under `/standup-bot/<stage>/` and are resolved at deploy time, so rotating one requires a redeploy.
+- The digest goes out at 10:00 Europe/Stockholm, Monday to Friday.
+- `localDate` uses the `en-CA` locale on purpose, as it yields `YYYY-MM-DD`.
+- Use `localDate` with `TEAM_TZ` for any report date; slicing an ISO string gives the UTC day and is wrong around midnight.
+- The Stockholm time zone appears twice in `serverless.yml` (`TEAM_TZ` and the schedule), so change both together.
+- There is no Slack SDK; all API calls go through `callSlack` in `src/slack.ts`.
+- Slack returns HTTP 200 even for failed API calls, so `callSlack` checks the `ok` field in the response.
+- The worker reports partial batch failures, so only the failed SQS messages are retried.
+- A message goes to `ReportDLQ` after three receives and is kept there for 14 days.
+- Nothing alarms on the dead-letter queue yet, so check it by hand when someone says their report is missing.
+- If the confirmation DM fails after the save succeeded, the message is retried; the repeated put is harmless but the user could get the DM once the retry succeeds, later than expected.
+- Reports expire after 90 days through DynamoDB TTL on `expiresAt`.
+- [user] Wants commit messages in the imperative mood with a subject under about 60 characters.
+- The signature check must run on the raw body, after base64 decoding and before any parsing.
+- Requests with a timestamp more than five minutes off are rejected with 401.
+- HTTP API lowercases header names, hence `x-slack-request-timestamp` in lowercase in the handler.
+- One endpoint, `POST /slack`, serves both the slash command and the modal submission; they are told apart by the presence of `payload`.
+- The modal's `callback_id` is `standup`, and submissions with any other id are ignored.
+- Each modal field is capped at 600 characters.
+- Blockers is the only optional field in the form.
+- User text is escaped in `formatDigest` so that nobody can trigger `<!channel>` from a report.
+- When no one has reported, the digest function logs it and posts nothing, which the team prefers over an empty message.
+- The bot has to be invited to the digest channel, otherwise `chat.postMessage` fails with `not_in_channel`.
+- The Slack app needs only the `commands` and `chat:write` scopes; the team wants to keep it that minimal.
+- For a personal test deployment use `npx serverless deploy --stage dev-yourname`.
+- Every deployed stage has its own schedule, so a forgotten personal stage will keep posting digests to whatever channel its SSM parameter names.
+- Point personal stages at #standup-bot-test, never at the real team channel.
+- A new stage needs all three SSM parameters created before the first deploy, or the deploy fails.
+- CI authenticates to AWS with GitHub OIDC through the `AWS_DEPLOY_ROLE_ARN` secret; there are no long-lived keys.
+- The deploy job uses the `deploy-prod` concurrency group to keep two merges from deploying at once.
+- Node 22 is used both in CI and as the Lambda runtime.
+- [user] Works on macOS with zsh.
+- TypeScript is in strict mode with `noUncheckedIndexedAccess` turned on.
+- esbuild does the bundling through `serverless-esbuild`, and `tsc` is only used for type checking.
+- IAM grants are deliberately narrow (`sqs:SendMessage`, `dynamodb:PutItem`, `dynamodb:Query`), so a new DynamoDB or SQS operation needs a matching statement in `serverless.yml`.
+- The queue's visibility timeout is 120 s, six times the worker's 20 s timeout; keep that ratio if the timeout changes.
+- Tests live in `test/`, one file per source module being tested.
+- The handlers, queue and store have no tests yet.
+- `verifySignature` takes `now` as a parameter so tests can fix the clock; follow that pattern instead of fake timers.
+- [user] Would rather be asked than have the agent guess when a requirement is ambiguous.
+- The team avoids adding runtime dependencies for things Node already does, such as `fetch` and HMAC.
+- The team works in trunk-based style with short branches and squash merges.
+- Pull requests need one approval before merging.
+- Don't run `npm run deploy` without being asked; it defaults to the `dev` stage, which the team shares.
+- The shared `dev` stage is used for demos, so say something in the team channel before redeploying it.
+- A digest that failed can be re-sent by invoking the `digest` function manually, but only on the same day since it always uses today's date.
+- Submissions made after 10:00 are saved but never appear in a digest; this is known and accepted for now.
+- There has been talk of a `/standup late` or follow-up thread for late reports, with no decision yet.
+- A reminder DM to people who haven't reported is a wanted feature, but it needs a team member list that the bot doesn't have.
+- [user] Dislikes comments that restate the code; comment only on why something is done.
+- Weekends and Swedish public holidays differ: the cron skips weekends only, so the digest still runs on holidays and stays quiet if nobody reports.
+- Monday's "Yesterday" field is understood by the team to mean Friday.
+- Logs are in CloudWatch under `/aws/lambda/standup-bot-<stage>-<function>`.
+- Don't log report text; the team considers it internal and logs only ids and dates.
+- A 401 on every request usually means the signing secret in SSM belongs to a different Slack app than the one calling.
+- Each stage should have its own Slack app, because the request URL is configured per app.
+- The HTTP function has a 5 s timeout, so don't add slow calls to it.
+- Cold starts have occasionally made `/standup` show a timeout in Slack; running the command again works.
+- The `version` in `package.json` isn't used by the deploy and is bumped by hand now and then.
+- No linter or formatter is configured, so match the surrounding style: double quotes, semicolons, two-space indent.
+- [user] Writes in English for code, commits and pull requests.
+- Imports are relative and CommonJS output is assumed; the project isn't set up for ESM.
+- Keep the README's SSM parameter list in step with `serverless.yml` when adding configuration.
+- The digest is a single plain `text` message, so a large team could eventually hit Slack's length limits and need splitting.
+- The DynamoDB query in `reportsFor` doesn't paginate, which is fine at the current team size.
+- The table has no deletion protection or point-in-time recovery, so be careful with any change that would make CloudFormation replace it.
+- Renaming `ReportTable` or changing its key schema would replace the table and lose the stored reports.
+- [user] Appreciates being told plainly when something was not tested or verified.
+- The team's Slack channel for bugs and requests about the bot is #standup-bot-test.
+- Before opening a pull request, run typecheck and tests locally, the same two checks CI runs.

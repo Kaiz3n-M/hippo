@@ -1,0 +1,1234 @@
+[
+ {
+  "job": 1,
+  "repo": "bikes",
+  "size": 80,
+  "note": "Current tariff is a 100-cent unlock fee plus 15 cents per started minute, capped at 1500 cents.",
+  "id": 12,
+  "changes": [
+   {
+    "file": "app/config.py",
+    "line": "    unlock_fee_cents: int = 100",
+    "becomes": "    unlock_fee_cents: int = 0"
+   }
+  ],
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 3,
+  "repo": "bikes",
+  "size": 80,
+  "note": "`flag_stale_rentals` runs every 10 minutes and only sets `flagged` on rentals open for more than 24 hours; it neither ends nor bills them.",
+  "id": 41,
+  "changes": [
+   {
+    "file": "app/tasks.py",
+    "line": "    cutoff = datetime.now(UTC) - timedelta(hours=24)",
+    "becomes": "    cutoff = datetime.now(UTC) - timedelta(hours=12)"
+   }
+  ],
+  "start": true,
+  "prompt": true
+ },
+ {
+  "job": 4,
+  "repo": "bikes",
+  "size": 80,
+  "note": "Postgres is pinned to major version 16 in both compose and CI; keep them in step.",
+  "id": 51,
+  "changes": [
+   {
+    "file": "docker-compose.yml",
+    "line": "    image: postgres:16",
+    "becomes": "    image: postgres:17"
+   }
+  ],
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 4,
+  "repo": "bikes",
+  "size": 80,
+  "note": "`docker compose down -v` deletes the `pgdata` volume, so never suggest it on the production host.",
+  "id": 52,
+  "changes": [
+   {
+    "file": "docker-compose.yml",
+    "line": "  pgdata:",
+    "becomes": "  pgdata17:"
+   }
+  ],
+  "start": true,
+  "prompt": true
+ },
+ {
+  "job": 5,
+  "repo": "bikes",
+  "size": 80,
+  "note": "Because `X-Rider-Id` is trusted blindly, port 8000 is bound to 127.0.0.1 in compose and must stay that way.",
+  "id": 21,
+  "changes": [
+   {
+    "file": "docker-compose.yml",
+    "line": "      - \"127.0.0.1:8000:8000\"",
+    "becomes": "      - \"127.0.0.1:8080:8000\""
+   }
+  ],
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 5,
+  "repo": "bikes",
+  "size": 80,
+  "note": "Production is a single host with the checkout at `/opt/pedalo`, deployed as the `deploy` user.",
+  "id": 53,
+  "changes": [
+   {
+    "file": "scripts/deploy.sh",
+    "line": "cd /opt/pedalo",
+    "becomes": "cd /srv/pedalo"
+   }
+  ],
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 8,
+  "repo": "standup",
+  "size": 80,
+  "note": "Reports expire after 90 days through DynamoDB TTL on `expiresAt`.",
+  "id": 22,
+  "changes": [
+   {
+    "file": "src/store.ts",
+    "line": "const RETENTION_DAYS = 90;",
+    "becomes": "const RETENTION_DAYS = 400;"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 9,
+  "repo": "standup",
+  "size": 80,
+  "note": "The digest goes out at 10:00 Europe/Stockholm, Monday to Friday.",
+  "id": 12,
+  "changes": [
+   {
+    "file": "serverless.yml",
+    "line": "          rate: cron(0 10 ? * MON-FRI *)",
+    "becomes": "          rate: cron(15 9 ? * MON-FRI *)"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 9,
+  "repo": "standup",
+  "size": 80,
+  "note": "Submissions made after 10:00 are saved but never appear in a digest; this is known and accepted for now.",
+  "id": 57,
+  "changes": [
+   {
+    "file": "serverless.yml",
+    "line": "          rate: cron(0 10 ? * MON-FRI *)",
+    "becomes": "          rate: cron(15 9 ? * MON-FRI *)"
+   }
+  ],
+  "start": true,
+  "prompt": true
+ },
+ {
+  "job": 10,
+  "repo": "standup",
+  "size": 80,
+  "note": "The digest goes out at 10:00 Europe/Stockholm, Monday to Friday.",
+  "id": 12,
+  "changes": [
+   {
+    "file": "serverless.yml",
+    "line": "          timezone: Europe/Stockholm",
+    "becomes": "          timezone: Europe/London"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 10,
+  "repo": "standup",
+  "size": 80,
+  "note": "The Stockholm time zone appears twice in `serverless.yml` (`TEAM_TZ` and the schedule), so change both together.",
+  "id": 15,
+  "changes": [
+   {
+    "file": "serverless.yml",
+    "line": "    TEAM_TZ: Europe/Stockholm",
+    "becomes": "    TEAM_TZ: Europe/London"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 11,
+  "repo": "standup",
+  "size": 80,
+  "note": "The queue's visibility timeout is 120 s, six times the worker's 20 s timeout; keep that ratio if the timeout changes.",
+  "id": 46,
+  "changes": [
+   {
+    "file": "serverless.yml",
+    "line": "        VisibilityTimeout: 120",
+    "becomes": "        VisibilityTimeout: 360"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 12,
+  "repo": "standup",
+  "size": 80,
+  "note": "A message goes to `ReportDLQ` after three receives and is kept there for 14 days.",
+  "id": 19,
+  "changes": [
+   {
+    "file": "serverless.yml",
+    "line": "          maxReceiveCount: 3",
+    "becomes": "          maxReceiveCount: 5"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 13,
+  "repo": "standup",
+  "size": 80,
+  "note": "Node 22 is used both in CI and as the Lambda runtime.",
+  "id": 41,
+  "changes": [
+   {
+    "file": "serverless.yml",
+    "line": "  runtime: nodejs22.x",
+    "becomes": "  runtime: nodejs24.x"
+   }
+  ],
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 14,
+  "repo": "standup",
+  "size": 80,
+  "note": "All AWS resources live in eu-north-1.",
+  "id": 8,
+  "changes": [
+   {
+    "file": "serverless.yml",
+    "line": "  region: eu-north-1",
+    "becomes": "  region: eu-west-1"
+   }
+  ],
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 15,
+  "repo": "vaultd",
+  "size": 80,
+  "note": "`make build` always cross-compiles for linux/amd64 into `dist/snapkeep`, so the result won't run on a Mac; use `go run ./cmd/snapkeep` for local checks.",
+  "id": 1,
+  "changes": [
+   {
+    "file": "Makefile",
+    "line": "\tCGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o $(BIN) ./cmd/snapkeep",
+    "becomes": "GOARCH is arm64 by default"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 15,
+  "repo": "vaultd",
+  "size": 80,
+  "note": "`make deploy` targets `backup-01` unless `HOST` is overridden.",
+  "id": 6,
+  "changes": [
+   {
+    "file": "Makefile",
+    "line": "HOST ?= backup-01",
+    "becomes": "HOST ?= backup-02"
+   }
+  ],
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 16,
+  "repo": "vaultd",
+  "size": 80,
+  "note": "Upload size is unknown in advance, so `PutObject` gets -1 with a 64 MiB part size.",
+  "id": 34,
+  "changes": [
+   {
+    "file": "internal/store/s3.go",
+    "line": "const partSize = 64 << 20",
+    "becomes": "default part size of 16 MiB (16 << 20), overridable by storage.part_size_mb"
+   }
+  ],
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 16,
+  "repo": "vaultd",
+  "size": 80,
+  "note": "With 10,000 parts at 64 MiB, a single compressed dump tops out around 625 GiB, far above what we have now.",
+  "id": 35,
+  "changes": [
+   {
+    "file": "internal/store/s3.go",
+    "line": "const partSize = 64 << 20",
+    "becomes": "default part size of 16 MiB (16 << 20), overridable by storage.part_size_mb"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 17,
+  "repo": "vaultd",
+  "size": 80,
+  "note": "An omitted `interval` defaults to 24h, but an omitted `keep` is rejected.",
+  "id": 19,
+  "changes": [
+   {
+    "file": "internal/config/config.go",
+    "line": "\t\t\tdb.Interval = 24 * time.Hour",
+    "becomes": "db.Interval = 12 * time.Hour"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 18,
+  "repo": "vaultd",
+  "size": 80,
+  "note": "Storage is Backblaze B2 through its S3-compatible API, not AWS, so don't assume AWS-only features.",
+  "id": 46,
+  "changes": [
+   {
+    "file": "config.example.yaml",
+    "line": "  endpoint: s3.eu-central-003.backblazeb2.com",
+    "becomes": "endpoint: s3.eu-central-1.amazonaws.com"
+   }
+  ],
+  "start": true,
+  "prompt": true
+ },
+ {
+  "job": 22,
+  "repo": "canteen",
+  "size": 80,
+  "note": "The ordering cutoff is 08:00 Europe/Berlin on the meal day, and it applies to cancellations as well as new orders.",
+  "id": 2,
+  "changes": [
+   {
+    "file": "src/main/kotlin/de/schule/lunch/OrderService.kt",
+    "line": "    private val cutoff = LocalTime.of(8, 0)",
+    "becomes": "LocalTime.of(7, 30)"
+   }
+  ],
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 22,
+  "repo": "canteen",
+  "size": 80,
+  "note": "Exactly 08:00 counts as closed, which `rejects order at cutoff` pins down.",
+  "id": 3,
+  "changes": [
+   {
+    "file": "src/main/kotlin/de/schule/lunch/OrderService.kt",
+    "line": "    private val cutoff = LocalTime.of(8, 0)",
+    "becomes": "LocalTime.of(7, 30)"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 22,
+  "repo": "canteen",
+  "size": 80,
+  "note": "Load peaks between 07:30 and 08:00, so avoid deploying to production in that window.",
+  "id": 51,
+  "changes": [
+   {
+    "file": "src/main/kotlin/de/schule/lunch/OrderService.kt",
+    "line": "    private val cutoff = LocalTime.of(8, 0)",
+    "becomes": "LocalTime.of(7, 30)"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 25,
+  "repo": "canteen",
+  "size": 80,
+  "note": "The Hikari pool is capped at 5 per pod because staging and other school services share a small Postgres instance.",
+  "id": 45,
+  "changes": [
+   {
+    "file": "src/main/kotlin/de/schule/lunch/Application.kt",
+    "line": "        maximumPoolSize = 5",
+    "becomes": "maximumPoolSize defaults to 15, overridable by env var"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 26,
+  "repo": "canteen",
+  "size": 80,
+  "note": "`/health` returns \"ok\" without touching the database, so a pod can be Ready while Postgres is unreachable.",
+  "id": 43,
+  "changes": [
+   {
+    "file": "src/main/kotlin/de/schule/lunch/OrderRoutes.kt",
+    "line": "    get(\"/health\") { call.respondText(\"ok\") }",
+    "becomes": "replaced by /health/live and /health/ready"
+   }
+  ],
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 27,
+  "repo": "canteen",
+  "size": 80,
+  "note": "Production runs two replicas with a 768Mi limit, staging one with 512Mi.",
+  "id": 40,
+  "changes": [
+   {
+    "file": "deploy/chart/values-prod.yaml",
+    "line": "replicas: 2",
+    "becomes": "replicas: 3 (also the autoscaler minimum)"
+   }
+  ],
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 29,
+  "repo": "clinic",
+  "size": 300,
+  "note": "The test helper `slot()` books seven days ahead by default, which keeps tests clear of the 24-hour cancel window.",
+  "id": 19,
+  "changes": [
+   {
+    "file": "backend/appointments/services.py",
+    "line": "CANCEL_NOTICE = timedelta(hours=24)",
+    "becomes": "CANCEL_NOTICE = timedelta(hours=48)"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 29,
+  "repo": "clinic",
+  "size": 300,
+  "note": "The cancel notice period is `CANCEL_NOTICE` in `services.py`, currently 24 hours.",
+  "id": 20,
+  "changes": [
+   {
+    "file": "backend/appointments/services.py",
+    "line": "CANCEL_NOTICE = timedelta(hours=24)",
+    "becomes": "CANCEL_NOTICE = timedelta(hours=48)"
+   }
+  ],
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 29,
+  "repo": "clinic",
+  "size": 300,
+  "note": "Reminders cover anything starting within the next 24 hours, so a same-day booking gets one within about 15 minutes.",
+  "id": 39,
+  "changes": [
+   {
+    "file": "backend/appointments/tasks.py",
+    "line": "        starts_at__lte=now + timedelta(hours=24),",
+    "becomes": "        starts_at__lte=now + timedelta(hours=72),"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 29,
+  "repo": "clinic",
+  "size": 300,
+  "note": "There is no test for the 24-hour cancellation refusal either.",
+  "id": 163,
+  "changes": [
+   {
+    "file": "backend/appointments/services.py",
+    "line": "CANCEL_NOTICE = timedelta(hours=24)",
+    "becomes": "CANCEL_NOTICE = timedelta(hours=48)"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 29,
+  "repo": "clinic",
+  "size": 300,
+  "note": "Staff cancellations inside 24 hours are done in the shell by setting the status, since `services.cancel` refuses them.",
+  "id": 193,
+  "changes": [
+   {
+    "file": "backend/appointments/services.py",
+    "line": "CANCEL_NOTICE = timedelta(hours=24)",
+    "becomes": "CANCEL_NOTICE = timedelta(hours=48)"
+   }
+  ],
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 30,
+  "repo": "clinic",
+  "size": 300,
+  "note": "Opening hours are hardcoded as 09:00 to 17:00 in `services.py`, the same for every clinic and every day of the week.",
+  "id": 12,
+  "changes": [
+   {
+    "file": "backend/appointments/services.py",
+    "line": "OPENING = time(9, 0)",
+    "becomes": "OPENING = time(8, 30)"
+   }
+  ],
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 30,
+  "repo": "clinic",
+  "size": 300,
+  "note": "Slots are 30 minutes long, so the last bookable start of a day is 16:30.",
+  "id": 13,
+  "changes": [
+   {
+    "file": "backend/appointments/services.py",
+    "line": "CLOSING = time(17, 0)",
+    "becomes": "CLOSING = time(18, 0)"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 31,
+  "repo": "clinic",
+  "size": 300,
+  "note": "The sender address is `appointments@clinic.example`, set as `DEFAULT_FROM_EMAIL`.",
+  "id": 54,
+  "changes": [
+   {
+    "file": "backend/config/settings.py",
+    "line": "DEFAULT_FROM_EMAIL = \"appointments@clinic.example\"",
+    "becomes": "DEFAULT_FROM_EMAIL = \"no-reply@mail.clinic.example\""
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 31,
+  "repo": "clinic",
+  "size": 300,
+  "note": "The SMTP connection uses port 587 with TLS, fixed in settings.",
+  "id": 174,
+  "changes": [
+   {
+    "file": "backend/config/settings.py",
+    "line": "EMAIL_PORT = 587",
+    "becomes": "EMAIL_PORT = 465"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 32,
+  "repo": "clinic",
+  "size": 300,
+  "note": "Request bodies are capped at 64k in nginx.",
+  "id": 81,
+  "changes": [
+   {
+    "file": "nginx/default.conf",
+    "line": "    client_max_body_size 64k;",
+    "becomes": "    client_max_body_size 2m;"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 32,
+  "repo": "clinic",
+  "size": 300,
+  "note": "nginx's `proxy_read_timeout` of 35s sits just above gunicorn's 30s timeout; keep that order.",
+  "id": 82,
+  "changes": [
+   {
+    "file": "nginx/default.conf",
+    "line": "        proxy_read_timeout 35s;",
+    "becomes": "        proxy_read_timeout 65s;"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 33,
+  "repo": "clinic",
+  "size": 300,
+  "note": "Booking is throttled to 20 per hour per client through the `booking` scope.",
+  "id": 68,
+  "changes": [
+   {
+    "file": "backend/config/settings.py",
+    "line": "    \"DEFAULT_THROTTLE_RATES\": {\"booking\": \"20/hour\"},",
+    "becomes": "    \"DEFAULT_THROTTLE_RATES\": {\"booking\": \"5/hour\"},"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 33,
+  "repo": "clinic",
+  "size": 300,
+  "note": "No `CACHES` setting exists, so DRF throttle counts are per gunicorn process and the real limit is looser than 20 per hour.",
+  "id": 70,
+  "changes": [
+   {
+    "file": "backend/config/settings.py",
+    "line": "    \"DEFAULT_THROTTLE_RATES\": {\"booking\": \"20/hour\"},",
+    "becomes": "    \"DEFAULT_THROTTLE_RATES\": {\"booking\": \"5/hour\"},"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 34,
+  "repo": "clinic",
+  "size": 300,
+  "note": "The api Deployment runs two replicas, and so does the worker.",
+  "id": 103,
+  "changes": [
+   {
+    "file": "k8s/app.yaml",
+    "line": "  replicas: 2",
+    "becomes": "  replicas: 4 (api Deployment only; worker stays at 2)"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 34,
+  "repo": "clinic",
+  "size": 300,
+  "note": "The api container has a 512Mi memory limit and three gunicorn workers.",
+  "id": 105,
+  "changes": [
+   {
+    "file": "k8s/app.yaml",
+    "line": "            limits: {memory: 512Mi}",
+    "becomes": "            limits: {memory: 768Mi}"
+   }
+  ],
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 35,
+  "repo": "clinic",
+  "size": 300,
+  "note": "The package version is 0.4.0, and Marta's website contact expects a bump when the widget's props or behaviour change.",
+  "id": 136,
+  "changes": [
+   {
+    "file": "frontend/package.json",
+    "line": "  \"version\": \"0.4.0\",",
+    "becomes": "  \"version\": \"0.5.0\","
+   }
+  ],
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 36,
+  "repo": "quizlive",
+  "size": 300,
+  "note": "A correct answer is worth 1000 points at the start of the window and 500 at the deadline, linearly in between.",
+  "id": 23,
+  "changes": [
+   {
+    "file": "server/src/scoring.rs",
+    "line": "const SPEED_BONUS: u128 = 500;",
+    "becomes": "const SPEED_BONUS: u128 = 700;"
+   }
+  ],
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 37,
+  "repo": "quizlive",
+  "size": 300,
+  "note": "Rooms are capped at 200 players through `MAX_PLAYERS` in `room.rs`.",
+  "id": 27,
+  "changes": [
+   {
+    "file": "server/src/room.rs",
+    "line": "pub const MAX_PLAYERS: usize = 200;",
+    "becomes": "pub const MAX_PLAYERS: usize = 500;"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 37,
+  "repo": "quizlive",
+  "size": 300,
+  "note": "The task is sized at 256 CPU units and 512 MB.",
+  "id": 68,
+  "changes": [
+   {
+    "file": "infra/main.tf",
+    "line": "  cpu                      = 256",
+    "becomes": "  cpu                      = 1024"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 37,
+  "repo": "quizlive",
+  "size": 300,
+  "note": "The broadcast channel holds 64 messages per room.",
+  "id": 102,
+  "changes": [
+   {
+    "file": "server/src/room.rs",
+    "line": "        let (tx, _) = broadcast::channel(64);",
+    "becomes": "        let (tx, _) = broadcast::channel(256);"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 38,
+  "repo": "quizlive",
+  "size": 300,
+  "note": "The leaderboard message carries the top 10 only.",
+  "id": 28,
+  "changes": [
+   {
+    "file": "server/src/store.rs",
+    "line": "        let rows: Vec<(String, u32)> = con.zrevrange_withscores(scores_key(room), 0, 9).await?;",
+    "becomes": "        let rows: Vec<(String, u32)> = con.zrevrange_withscores(scores_key(room), 0, 14).await?;"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 39,
+  "repo": "quizlive",
+  "size": 300,
+  "note": "The score key expires 6 hours after the last write.",
+  "id": 19,
+  "changes": [
+   {
+    "file": "server/src/store.rs",
+    "line": "const TTL_SECONDS: i64 = 6 * 60 * 60;",
+    "becomes": "const TTL_SECONDS: i64 = 24 * 60 * 60;"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 39,
+  "repo": "quizlive",
+  "size": 300,
+  "note": "The client reconnects with exponential backoff starting at 500 ms and capped at 8 s.",
+  "id": 52,
+  "changes": [
+   {
+    "file": "web/src/socket.ts",
+    "line": "export const backoffMs = (attempt: number) => Math.min(500 * 2 ** attempt, 8000);",
+    "becomes": "export const backoffMs = (attempt: number) => Math.min(500 * 2 ** attempt, 4000);"
+   }
+  ],
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 40,
+  "repo": "quizlive",
+  "size": 300,
+  "note": "`QUESTION_SECONDS` defaults to 20 and is the only timing knob exposed through the environment.",
+  "id": 30,
+  "changes": [
+   {
+    "file": "server/src/config.rs",
+    "line": "        let seconds: u64 = var_or(\"QUESTION_SECONDS\", \"20\")",
+    "becomes": "        let seconds: u64 = var_or(\"QUESTION_SECONDS\", \"30\")"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 40,
+  "repo": "quizlive",
+  "size": 300,
+  "note": "The 5-second pause between questions is hard-coded in `ws.rs`.",
+  "id": 31,
+  "changes": [
+   {
+    "file": "server/src/ws.rs",
+    "line": "        tokio::time::sleep(Duration::from_secs(5)).await;",
+    "becomes": "        tokio::time::sleep(Duration::from_secs(8)).await;"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 40,
+  "repo": "quizlive",
+  "size": 300,
+  "note": "`QUESTION_SECONDS` is not set in the task definition, so production uses the default of 20.",
+  "id": 134,
+  "changes": [
+   {
+    "file": "server/src/config.rs",
+    "line": "        let seconds: u64 = var_or(\"QUESTION_SECONDS\", \"20\")",
+    "becomes": "        let seconds: u64 = var_or(\"QUESTION_SECONDS\", \"30\")"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 41,
+  "repo": "quizlive",
+  "size": 300,
+  "note": "Server logs go to CloudWatch group `/ecs/quizline-server` and are kept for 14 days.",
+  "id": 65,
+  "changes": [
+   {
+    "file": "infra/main.tf",
+    "line": "  retention_in_days = 14",
+    "becomes": "  retention_in_days = 90"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 42,
+  "repo": "quizlive",
+  "size": 300,
+  "note": "Redis in production is a single `cache.t4g.micro` node with no replica.",
+  "id": 69,
+  "changes": [
+   {
+    "file": "infra/main.tf",
+    "line": "  node_type          = \"cache.t4g.micro\"",
+    "becomes": "  node_type = \"cache.t4g.small\""
+   }
+  ],
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 43,
+  "repo": "meters",
+  "size": 300,
+  "note": "Python 3.11 is the floor, and both Docker stages and CI use it.",
+  "id": 9,
+  "changes": [
+   {
+    "file": "pyproject.toml",
+    "line": "requires-python = \">=3.11\"",
+    "becomes": "requires-python = \">=3.12\""
+   }
+  ],
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 45,
+  "repo": "meters",
+  "size": 300,
+  "note": "`is_complete` means at least 96 intervals.",
+  "id": 70,
+  "changes": [
+   {
+    "file": "dbt/models/marts/fct_daily_consumption.sql",
+    "line": "    count(*) >= 96 as is_complete,",
+    "becomes": "    count(*) >= the number of quarter hours in that Europe/Rome day (92, 96 or 100, computed from consumption_date) as is_complete,"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 45,
+  "repo": "meters",
+  "size": 300,
+  "note": "Known limitation: on the spring DST day there are only 92 intervals, so `is_complete` is false even with full data.",
+  "id": 71,
+  "changes": [
+   {
+    "file": "dbt/models/marts/fct_daily_consumption.sql",
+    "line": "    count(*) >= 96 as is_complete,",
+    "becomes": "    count(*) >= the number of quarter hours in that Europe/Rome day (92, 96 or 100, computed from consumption_date) as is_complete,"
+   }
+  ],
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 45,
+  "repo": "meters",
+  "size": 300,
+  "note": "On the autumn DST day there are 100 intervals, so `is_complete` can be true with up to four missing.",
+  "id": 72,
+  "changes": [
+   {
+    "file": "dbt/models/marts/fct_daily_consumption.sql",
+    "line": "    count(*) >= 96 as is_complete,",
+    "becomes": "    count(*) >= the number of quarter hours in that Europe/Rome day (92, 96 or 100, computed from consumption_date) as is_complete,"
+   }
+  ],
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 45,
+  "repo": "meters",
+  "size": 300,
+  "note": "The DST completeness issue is known and nobody has fixed it yet.",
+  "id": 73,
+  "changes": [
+   {
+    "file": "dbt/models/marts/fct_daily_consumption.sql",
+    "line": "    count(*) >= 96 as is_complete,",
+    "becomes": "    count(*) >= the number of quarter hours in that Europe/Rome day (92, 96 or 100, computed from consumption_date) as is_complete,"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 46,
+  "repo": "meters",
+  "size": 300,
+  "note": "The accepted range for `kwh` is 0 to 500 per interval, inclusive; the limit is `MAX_KWH` in `ingest.py`.",
+  "id": 56,
+  "changes": [
+   {
+    "file": "meterdata/ingest.py",
+    "line": "MAX_KWH = Decimal(\"500\")",
+    "becomes": "MAX_KWH = Decimal(\"2000\")"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 47,
+  "repo": "meters",
+  "size": 300,
+  "note": "A range can cover at most 366 days.",
+  "id": 96,
+  "changes": [
+   {
+    "file": "api/main.py",
+    "line": "MAX_DAYS = 366",
+    "becomes": "MAX_DAYS = 1096"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 48,
+  "repo": "meters",
+  "size": 300,
+  "note": "`ingest_readings` runs at quarter past every hour.",
+  "id": 29,
+  "changes": [
+   {
+    "file": "dags/ingest_readings.py",
+    "line": "    schedule=\"15 * * * *\",",
+    "becomes": "    schedule=\"5,20,35,50 * * * *\","
+   }
+  ],
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 50,
+  "repo": "freight",
+  "size": 300,
+  "note": "Shipments over 30 kg fail validation.",
+  "id": 30,
+  "changes": [
+   {
+    "file": "app/models/shipment.rb",
+    "line": "  validates :weight_grams, numericality: {only_integer: true, greater_than: 0, less_than_or_equal_to: 30_000}",
+    "becomes": "  validates :weight_grams, numericality: {only_integer: true, greater_than: 0, less_than_or_equal_to: 40_000}"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 52,
+  "repo": "freight",
+  "size": 300,
+  "note": "`PollTrackingJob` is scheduled every 15 minutes through sidekiq-cron, registered in the Sidekiq initializer on server startup.",
+  "id": 31,
+  "changes": [
+   {
+    "file": "config/initializers/sidekiq.rb",
+    "line": "      \"poll_tracking\" => {\"cron\" => \"*/15 * * * *\", \"class\" => \"PollTrackingJob\"}",
+    "becomes": "      \"poll_tracking\" => {\"cron\" => \"*/5 * * * *\", \"class\" => \"PollTrackingJob\"}"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 52,
+  "repo": "freight",
+  "size": 300,
+  "note": "Each poll run handles at most 200 shipments, never-polled ones first and then the stalest.",
+  "id": 33,
+  "changes": [
+   {
+    "file": "app/jobs/poll_tracking_job.rb",
+    "line": "  BATCH_SIZE = 200",
+    "becomes": "  BATCH_SIZE = 500"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 52,
+  "repo": "freight",
+  "size": 300,
+  "note": "At 200 shipments per run and 4 runs an hour, polling tops out around 800 shipments an hour.",
+  "id": 146,
+  "changes": [
+   {
+    "file": "app/jobs/poll_tracking_job.rb",
+    "line": "  BATCH_SIZE = 200",
+    "becomes": "  BATCH_SIZE = 500"
+   }
+  ],
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 52,
+  "repo": "freight",
+  "size": 300,
+  "note": "The poll batch limit is a likely bottleneck if active shipments grow past a few hundred; Priya knows.",
+  "id": 147,
+  "changes": [
+   {
+    "file": "app/jobs/poll_tracking_job.rb",
+    "line": "  BATCH_SIZE = 200",
+    "becomes": "  BATCH_SIZE = 500"
+   }
+  ],
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 52,
+  "repo": "freight",
+  "size": 300,
+  "note": "A few hundred permanently failing shipments could starve the poll batch; watch for repeated warnings on the same reference.",
+  "id": 151,
+  "changes": [
+   {
+    "file": "app/jobs/poll_tracking_job.rb",
+    "line": "  BATCH_SIZE = 200",
+    "becomes": "  BATCH_SIZE = 500"
+   }
+  ],
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 53,
+  "repo": "freight",
+  "size": 300,
+  "note": "Sidekiq's shutdown timeout is 25 s, well inside the pod's 60 s termination grace period.",
+  "id": 40,
+  "changes": [
+   {
+    "file": "config/sidekiq.yml",
+    "line": ":timeout: 25",
+    "becomes": ":timeout: 90"
+   }
+  ],
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 54,
+  "repo": "freight",
+  "size": 300,
+  "note": "A rate-limit reschedule creates a fresh job, so it doesn't count against the 5 retries.",
+  "id": 24,
+  "changes": [
+   {
+    "file": "app/jobs/book_shipment_job.rb",
+    "line": "  sidekiq_options queue: \"critical\", retry: 5",
+    "becomes": "  sidekiq_options queue: \"critical\", retry: 10"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 54,
+  "repo": "freight",
+  "size": 300,
+  "note": "Carrier timeouts are 2 s to connect and 10 s overall per request.",
+  "id": 28,
+  "changes": [
+   {
+    "file": "app/services/northpeak/client.rb",
+    "line": "        f.options.timeout = 10",
+    "becomes": "        f.options.timeout = 20"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 54,
+  "repo": "freight",
+  "size": 300,
+  "note": "If booking still fails after 5 retries the shipment stays `pending` and the job lands in the dead set.",
+  "id": 71,
+  "changes": [
+   {
+    "file": "app/jobs/book_shipment_job.rb",
+    "line": "  sidekiq_options queue: \"critical\", retry: 5",
+    "becomes": "  sidekiq_options queue: \"critical\", retry: 10"
+   }
+  ],
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 54,
+  "repo": "freight",
+  "size": 300,
+  "note": "`BookShipmentJob` uses `find`, so enqueueing for a deleted shipment retries 5 times and then goes to the dead set.",
+  "id": 170,
+  "changes": [
+   {
+    "file": "app/jobs/book_shipment_job.rb",
+    "line": "  sidekiq_options queue: \"critical\", retry: 5",
+    "becomes": "  sidekiq_options queue: \"critical\", retry: 10"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 55,
+  "repo": "freight",
+  "size": 300,
+  "note": "Sidekiq concurrency is 10, and `worker.yaml` sets `RAILS_MAX_THREADS` to 10 to match; change both together or threads will wait on DB connections.",
+  "id": 39,
+  "changes": [
+   {
+    "file": "config/sidekiq.yml",
+    "line": ":concurrency: 10",
+    "becomes": ":concurrency: 15"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 55,
+  "repo": "freight",
+  "size": 300,
+  "note": "Scaling workers up also raises the number of database connections by up to 10 per pod, plus Sidekiq's own overhead in Redis.",
+  "id": 224,
+  "changes": [
+   {
+    "file": "config/sidekiq.yml",
+    "line": ":concurrency: 10",
+    "becomes": ":concurrency: 15"
+   }
+  ],
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 56,
+  "repo": "freight",
+  "size": 300,
+  "note": "Weights are stored in grams but Northpeak wants kilograms, rounded to two decimals; the conversion lives only in `Client#book`.",
+  "id": 29,
+  "changes": [
+   {
+    "file": "app/services/northpeak/client.rb",
+    "line": "        weight_kg: (shipment.weight_grams / 1000.0).round(2)",
+    "becomes": "        weight_grams: shipment.weight_grams"
+   }
+  ],
+  "start": false,
+  "prompt": true
+ }
+]

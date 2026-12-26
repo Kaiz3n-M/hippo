@@ -1,0 +1,895 @@
+=== FILE README.md
+# meterdata
+
+Energy-meter readings: CSV drops are loaded into Postgres, aggregated per day with dbt and served over a small API.
+
+## Flow
+
+1. The collector writes CSV files to `data/landing/`.
+2. `ingest_readings` (hourly, at :15) loads them into `raw.readings` and moves each file to `data/archive/`.
+3. `dbt_daily` (03:00 UTC) builds `analytics.fct_daily_consumption`.
+4. The API reads that table.
+
+## File format
+
+    meter_id,read_at,kwh,quality
+    IT001E0000001,2026-03-01T00:00:00+01:00,0.412,A
+
+`read_at` is the start of a 15-minute interval and must carry a UTC offset.
+`quality` is `A` (actual) or `E` (estimated). An estimate never overwrites an actual value.
+
+## Local setup
+
+    cp .env.example .env
+    python -m venv .venv && source .venv/bin/activate
+    pip install -e ".[api,dev]"
+    make test
+    make up
+
+Airflow is on http://localhost:8080, the API on http://localhost:8000.
+
+## Deploy
+
+    ./deploy/deploy.sh <tag>
+=== FILE pyproject.toml
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "meterdata"
+version = "0.4.0"
+requires-python = ">=3.11"
+dependencies = ["psycopg[binary]>=3.2,<4"]
+
+[project.optional-dependencies]
+api = ["fastapi>=0.115,<1", "uvicorn>=0.32,<1"]
+dev = ["pytest>=8", "ruff==0.8.4", "httpx>=0.27"]
+
+[tool.setuptools.packages.find]
+include = ["meterdata*", "api*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["B008"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+=== FILE Makefile
+DBT = docker compose exec airflow /opt/airflow/dbt-venv/bin/dbt
+DBT_DIRS = --project-dir /opt/airflow/app/dbt --profiles-dir /opt/airflow/app/dbt
+
+.PHONY: test lint fmt up down logs dbt-build
+
+test:
+	pytest -q
+
+lint:
+	ruff check .
+	ruff format --check .
+
+fmt:
+	ruff check --fix .
+	ruff format .
+
+up:
+	mkdir -p data/landing data/archive
+	docker compose up -d --build
+
+down:
+	docker compose down
+
+logs:
+	docker compose logs -f airflow api
+
+dbt-build:
+	$(DBT) build $(DBT_DIRS)
+=== FILE .env.example
+POSTGRES_PASSWORD=change-me
+API_KEY=change-me-too
+=== FILE docker-compose.yml
+x-db-env: &db-env
+  METERDATA_DSN: postgresql://meter:${POSTGRES_PASSWORD}@postgres:5432/meter
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: meter
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: meter
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U meter -d meter"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+  airflow:
+    build:
+      context: .
+      target: airflow
+    command: standalone
+    environment:
+      <<: *db-env
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      DB_HOST: postgres
+      LANDING_DIR: /data/landing
+      ARCHIVE_DIR: /data/archive
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://meter:${POSTGRES_PASSWORD}@postgres:5432/airflow
+    volumes:
+      - ./data:/data
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      target: api
+    environment:
+      <<: *db-env
+      API_KEY: ${API_KEY}
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+=== FILE Dockerfile
+FROM python:3.11-slim AS api
+WORKDIR /app
+COPY pyproject.toml ./
+COPY meterdata ./meterdata
+COPY api ./api
+RUN pip install --no-cache-dir ".[api]"
+USER nobody
+CMD ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+
+FROM apache/airflow:2.10.4-python3.11 AS airflow
+COPY --chown=airflow:root pyproject.toml /opt/airflow/app/
+COPY --chown=airflow:root meterdata /opt/airflow/app/meterdata
+COPY --chown=airflow:root api /opt/airflow/app/api
+COPY --chown=airflow:root dbt /opt/airflow/app/dbt
+COPY --chown=airflow:root dags /opt/airflow/dags
+RUN pip install --no-cache-dir /opt/airflow/app
+RUN python -m venv /opt/airflow/dbt-venv \
+    && /opt/airflow/dbt-venv/bin/pip install --no-cache-dir "dbt-postgres==1.8.2"
+=== FILE .github/workflows/ci.yml
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -e ".[api,dev]"
+      - run: make lint
+      - run: make test
+
+  dbt-parse:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install "dbt-postgres==1.8.2"
+      - run: dbt parse --project-dir dbt --profiles-dir dbt
+=== FILE deploy/deploy.sh
+#!/usr/bin/env bash
+set -euo pipefail
+
+REF="${1:?usage: deploy.sh <tag>}"
+HOST="${DEPLOY_HOST:-meter-vm}"
+
+git rev-parse --verify --quiet "refs/tags/${REF}" >/dev/null || {
+  echo "unknown tag: ${REF}" >&2
+  exit 1
+}
+
+ssh "$HOST" "cd /opt/meterdata \
+  && git fetch --tags \
+  && git checkout --detach ${REF} \
+  && docker compose up -d --build"
+
+ssh "$HOST" "curl --fail --retry 10 --retry-delay 3 --retry-all-errors http://127.0.0.1:8000/health"
+=== FILE meterdata/config.py
+import os
+from dataclasses import dataclass
+from pathlib import Path
+
+
+@dataclass(frozen=True)
+class Settings:
+    dsn: str
+    landing_dir: Path
+    archive_dir: Path
+    api_key: str
+
+
+def get_settings() -> Settings:
+    return Settings(
+        dsn=os.environ["METERDATA_DSN"],
+        landing_dir=Path(os.getenv("LANDING_DIR", "data/landing")),
+        archive_dir=Path(os.getenv("ARCHIVE_DIR", "data/archive")),
+        api_key=os.getenv("API_KEY", ""),
+    )
+=== FILE meterdata/db.py
+from datetime import date
+
+import psycopg
+from psycopg.rows import dict_row
+
+UPSERT = """
+insert into raw.readings (meter_id, read_at, kwh, quality, source_file)
+values (%s, %s, %s, %s, %s)
+on conflict (meter_id, read_at) do update
+set kwh = excluded.kwh,
+    quality = excluded.quality,
+    source_file = excluded.source_file,
+    loaded_at = now()
+where not (raw.readings.quality = 'A' and excluded.quality = 'E')
+"""
+
+REJECT = """
+insert into raw.rejected (source_file, line_no, reason, line)
+values (%s, %s, %s, %s)
+"""
+
+DAILY = """
+select consumption_date, total_kwh, interval_count, estimated_count, is_complete
+from analytics.fct_daily_consumption
+where meter_id = %s and consumption_date between %s and %s
+order by consumption_date
+"""
+
+
+def connect(dsn: str) -> psycopg.Connection:
+    return psycopg.connect(dsn)
+
+
+def fetch_daily(conn: psycopg.Connection, meter_id: str, start: date, end: date) -> list[dict]:
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(DAILY, (meter_id, start, end))
+        return cur.fetchall()
+=== FILE meterdata/ingest.py
+import csv
+import logging
+import shutil
+from dataclasses import dataclass
+from datetime import datetime
+from decimal import Decimal, InvalidOperation
+from pathlib import Path
+
+from meterdata import db
+from meterdata.config import Settings
+
+log = logging.getLogger(__name__)
+
+COLUMNS = ["meter_id", "read_at", "kwh", "quality"]
+MAX_KWH = Decimal("500")
+
+
+@dataclass(frozen=True)
+class Reading:
+    meter_id: str
+    read_at: datetime
+    kwh: Decimal
+    quality: str
+
+
+@dataclass(frozen=True)
+class Reject:
+    line_no: int
+    reason: str
+    line: str
+
+
+def parse_row(row: dict[str, str]) -> Reading:
+    meter_id = (row["meter_id"] or "").strip()
+    if not meter_id:
+        raise ValueError("missing meter_id")
+    read_at = datetime.fromisoformat(row["read_at"])
+    if read_at.tzinfo is None:
+        raise ValueError("read_at has no offset")
+    if read_at.minute % 15 or read_at.second or read_at.microsecond:
+        raise ValueError("read_at not on a quarter hour")
+    try:
+        kwh = Decimal(row["kwh"])
+    except (InvalidOperation, TypeError) as exc:
+        raise ValueError("kwh is not a number") from exc
+    if not kwh.is_finite() or not 0 <= kwh <= MAX_KWH:
+        raise ValueError("kwh out of range")
+    if row["quality"] not in ("A", "E"):
+        raise ValueError("unknown quality flag")
+    return Reading(meter_id, read_at, kwh, row["quality"])
+
+
+def parse_file(path: Path) -> tuple[list[Reading], list[Reject]]:
+    readings, rejects = [], []
+    with path.open(newline="", encoding="utf-8-sig") as handle:
+        reader = csv.DictReader(handle)
+        if reader.fieldnames != COLUMNS:
+            raise ValueError(f"{path.name}: unexpected header {reader.fieldnames}")
+        for row in reader:
+            try:
+                readings.append(parse_row(row))
+            except (ValueError, TypeError) as exc:
+                line = ",".join(str(value) for value in row.values())
+                rejects.append(Reject(reader.line_num, str(exc), line))
+    return readings, rejects
+
+
+def load_file(path: Path, settings: Settings) -> int:
+    readings, rejects = parse_file(path)
+    with db.connect(settings.dsn) as conn, conn.cursor() as cur:
+        cur.executemany(
+            db.UPSERT,
+            [(r.meter_id, r.read_at, r.kwh, r.quality, path.name) for r in readings],
+        )
+        cur.executemany(db.REJECT, [(path.name, r.line_no, r.reason, r.line) for r in rejects])
+    settings.archive_dir.mkdir(parents=True, exist_ok=True)
+    shutil.move(path, settings.archive_dir / path.name)
+    log.info("%s: %d loaded, %d rejected", path.name, len(readings), len(rejects))
+    return len(readings)
+
+
+def load_landing(settings: Settings) -> int:
+    return sum(load_file(path, settings) for path in sorted(settings.landing_dir.glob("*.csv")))
+=== FILE api/main.py
+import hmac
+from collections.abc import Iterator
+from datetime import date
+
+import psycopg
+from fastapi import Depends, FastAPI, Header, HTTPException
+
+from meterdata import db
+from meterdata.config import get_settings
+
+MAX_DAYS = 366
+
+app = FastAPI(title="meterdata")
+
+
+def require_key(x_api_key: str = Header(default="")) -> None:
+    expected = get_settings().api_key
+    if not expected or not hmac.compare_digest(x_api_key.encode(), expected.encode()):
+        raise HTTPException(status_code=401, detail="invalid API key")
+
+
+def get_connection() -> Iterator[psycopg.Connection]:
+    with db.connect(get_settings().dsn) as conn:
+        yield conn
+
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+@app.get("/meters/{meter_id}/daily", dependencies=[Depends(require_key)])
+def daily(
+    meter_id: str,
+    start: date,
+    end: date,
+    conn: psycopg.Connection = Depends(get_connection),
+) -> list[dict]:
+    if end < start or (end - start).days >= MAX_DAYS:
+        raise HTTPException(status_code=400, detail="invalid date range")
+    rows = db.fetch_daily(conn, meter_id, start, end)
+    if not rows:
+        raise HTTPException(status_code=404, detail="no data")
+    return rows
+=== FILE dags/ingest_readings.py
+from datetime import datetime, timedelta
+
+from airflow.decorators import dag, task
+
+
+@dag(
+    schedule="15 * * * *",
+    start_date=datetime(2026, 1, 1),
+    catchup=False,
+    max_active_runs=1,
+    default_args={"retries": 2, "retry_delay": timedelta(minutes=5)},
+)
+def ingest_readings():
+    @task
+    def load() -> int:
+        from meterdata.config import get_settings
+        from meterdata.ingest import load_landing
+
+        return load_landing(get_settings())
+
+    load()
+
+
+ingest_readings()
+=== FILE dags/dbt_daily.py
+from datetime import datetime, timedelta
+
+from airflow.decorators import dag
+from airflow.operators.bash import BashOperator
+
+DBT = "/opt/airflow/dbt-venv/bin/dbt"
+PROJECT = "/opt/airflow/app/dbt"
+
+
+@dag(
+    schedule="0 3 * * *",
+    start_date=datetime(2026, 1, 1),
+    catchup=False,
+    max_active_runs=1,
+    default_args={"retries": 1, "retry_delay": timedelta(minutes=10)},
+)
+def dbt_daily():
+    BashOperator(
+        task_id="build",
+        bash_command=f"{DBT} build --project-dir {PROJECT} --profiles-dir {PROJECT}",
+    )
+
+
+dbt_daily()
+=== FILE dbt/dbt_project.yml
+name: meterdata
+version: "1.0"
+profile: meterdata
+
+model-paths: ["models"]
+clean-targets: ["target"]
+
+models:
+  meterdata:
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table
+=== FILE dbt/profiles.yml
+meterdata:
+  target: prod
+  outputs:
+    prod:
+      type: postgres
+      host: "{{ env_var('DB_HOST', 'localhost') }}"
+      port: 5432
+      user: meter
+      password: "{{ env_var('POSTGRES_PASSWORD', '') }}"
+      dbname: meter
+      schema: analytics
+      threads: 2
+=== FILE dbt/models/staging/stg_readings.sql
+select
+    meter_id,
+    read_at,
+    (read_at at time zone 'Europe/Rome')::date as consumption_date,
+    kwh,
+    quality = 'E' as is_estimated,
+    loaded_at
+from {{ source('raw', 'readings') }}
+=== FILE dbt/models/marts/fct_daily_consumption.sql
+{{
+    config(
+        materialized='incremental',
+        incremental_strategy='delete+insert',
+        unique_key=['meter_id', 'consumption_date']
+    )
+}}
+
+with readings as (
+    select * from {{ ref('stg_readings') }}
+)
+
+{% if is_incremental() %}
+, changed as (
+    select distinct meter_id, consumption_date
+    from readings
+    where loaded_at > (select max(last_loaded_at) from {{ this }})
+)
+{% endif %}
+
+select
+    meter_id,
+    consumption_date,
+    sum(kwh) as total_kwh,
+    count(*) as interval_count,
+    count(*) filter (where is_estimated) as estimated_count,
+    count(*) >= 96 as is_complete,
+    max(loaded_at) as last_loaded_at
+from readings
+{% if is_incremental() %}
+inner join changed using (meter_id, consumption_date)
+{% endif %}
+group by meter_id, consumption_date
+=== FILE dbt/models/schema.yml
+version: 2
+
+sources:
+  - name: raw
+    schema: raw
+    tables:
+      - name: readings
+        loaded_at_field: loaded_at
+        freshness:
+          warn_after: {count: 6, period: hour}
+
+models:
+  - name: stg_readings
+    columns:
+      - name: meter_id
+        data_tests: [not_null]
+      - name: read_at
+        data_tests: [not_null]
+  - name: fct_daily_consumption
+    columns:
+      - name: meter_id
+        data_tests: [not_null]
+      - name: consumption_date
+        data_tests: [not_null]
+      - name: total_kwh
+        data_tests: [not_null]
+=== FILE sql/init.sql
+create database airflow;
+
+create schema raw;
+create schema analytics;
+
+create table raw.readings (
+    meter_id    text        not null,
+    read_at     timestamptz not null,
+    kwh         numeric(9, 3) not null check (kwh >= 0),
+    quality     char(1)     not null check (quality in ('A', 'E')),
+    source_file text        not null,
+    loaded_at   timestamptz not null default now(),
+    primary key (meter_id, read_at)
+);
+
+create index readings_loaded_at_idx on raw.readings (loaded_at);
+
+create table raw.rejected (
+    source_file text        not null,
+    line_no     integer     not null,
+    reason      text        not null,
+    line        text        not null,
+    rejected_at timestamptz not null default now()
+);
+=== FILE tests/test_ingest.py
+from decimal import Decimal
+
+import pytest
+
+from meterdata.ingest import parse_file, parse_row
+
+GOOD = {
+    "meter_id": "IT001E0000001",
+    "read_at": "2026-03-01T00:15:00+01:00",
+    "kwh": "0.412",
+    "quality": "A",
+}
+
+
+def test_parses_a_valid_row():
+    reading = parse_row(GOOD)
+    assert reading.kwh == Decimal("0.412")
+    assert reading.read_at.utcoffset().total_seconds() == 3600
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("meter_id", " "),
+        ("read_at", "2026-03-01T00:15:00"),
+        ("read_at", "2026-03-01T00:07:00+01:00"),
+        ("kwh", "-1"),
+        ("kwh", "NaN"),
+        ("kwh", "1,5"),
+        ("quality", "X"),
+    ],
+)
+def test_rejects_bad_values(field, value):
+    with pytest.raises(ValueError):
+        parse_row(GOOD | {field: value})
+
+
+def test_bad_lines_do_not_stop_the_file(tmp_path):
+    path = tmp_path / "r.csv"
+    path.write_text(
+        "meter_id,read_at,kwh,quality\n"
+        "M1,2026-03-01T00:00:00+01:00,1.0,A\n"
+        "M1,2026-03-01T00:15:00+01:00,abc,A\n"
+    )
+    readings, rejects = parse_file(path)
+    assert len(readings) == 1
+    assert rejects[0].line_no == 3
+
+
+def test_wrong_header_fails(tmp_path):
+    path = tmp_path / "r.csv"
+    path.write_text("meter,when,kwh\n")
+    with pytest.raises(ValueError, match="unexpected header"):
+        parse_file(path)
+=== FILE tests/test_api.py
+from datetime import date
+
+import pytest
+from fastapi.testclient import TestClient
+
+from api.main import app, get_connection
+from meterdata import db
+
+URL = "/meters/M1/daily?start=2026-03-01&end=2026-03-02"
+
+
+@pytest.fixture
+def client(monkeypatch):
+    monkeypatch.setenv("METERDATA_DSN", "postgresql://unused")
+    monkeypatch.setenv("API_KEY", "secret")
+    app.dependency_overrides[get_connection] = lambda: None
+    yield TestClient(app)
+    app.dependency_overrides.clear()
+
+
+def test_requires_key(client):
+    assert client.get(URL).status_code == 401
+
+
+def test_returns_rows(client, monkeypatch):
+    rows = [{"consumption_date": date(2026, 3, 1), "total_kwh": 12.5}]
+    monkeypatch.setattr(db, "fetch_daily", lambda *args: rows)
+    response = client.get(URL, headers={"X-API-Key": "secret"})
+    assert response.json()[0]["consumption_date"] == "2026-03-01"
+
+
+def test_rejects_reversed_range(client):
+    url = "/meters/M1/daily?start=2026-03-02&end=2026-03-01"
+    assert client.get(url, headers={"X-API-Key": "secret"}).status_code == 400
+=== NOTES
+- The project is a small data platform: CSV meter readings go into Postgres, dbt aggregates them per day, and a FastAPI service serves the result.
+- Run `make test` for the unit tests; they need no database or Docker.
+- `make lint` runs both `ruff check` and `ruff format --check`, so formatting differences fail CI too.
+- Use `make fmt` before committing; it applies ruff's fixes and then formats.
+- Ruff is pinned to 0.8.4 in the dev extras, so don't bump it as a side effect of another change.
+- Line length is 100.
+- [user] Prefers short answers that lead with the result and skip the recap.
+- The local install is `pip install -e ".[api,dev]"`; leaving out `api` makes the API tests fail on import.
+- Python 3.11 is the floor, and both Docker stages and CI use it.
+- The Dockerfile has two targets, `api` and `airflow`, and compose picks one per service.
+- dbt lives in its own virtualenv at `/opt/airflow/dbt-venv` to keep its dependencies away from Airflow's.
+- Calling plain `dbt` inside the airflow container won't find it; use the full venv path or `make dbt-build`.
+- `make dbt-build` needs the stack to be up because it uses `docker compose exec`.
+- The `dbt-postgres` version (1.8.2) is written in two places, the Dockerfile and `ci.yml`; change both together.
+- CI has two jobs, `test` and `dbt-parse`.
+- The dbt CI job only parses the project, so a SQL error in a model can pass CI.
+- CI does not install Airflow, which means a broken DAG file is only noticed once the container loads it.
+- After editing anything under `dags/`, rebuild with `make up`; the DAGs are copied into the image, not mounted.
+- The same goes for dbt models: they are baked into the airflow image.
+- Only `./data` is bind-mounted into the airflow container.
+- `sql/init.sql` runs only when the `pgdata` volume is empty.
+- Schema changes on the VM have to be applied by hand with psql, since there is no migration tool.
+- Never run `docker compose down -v` on meter-vm: it deletes the `pgdata` volume with all readings.
+- Airflow's metadata lives in a separate `airflow` database on the same Postgres instance.
+- `init.sql` creates that `airflow` database as its first statement.
+- Airflow runs in `standalone` mode with the LocalExecutor, which is enough for two DAGs.
+- The team decided against Celery or Kubernetes for Airflow; one VM is the intended setup.
+- There are exactly two DAGs, `ingest_readings` and `dbt_daily`.
+- `ingest_readings` runs at quarter past every hour.
+- `dbt_daily` runs at 03:00 UTC, which is 04:00 in Rome in winter and 05:00 in summer.
+- There is no dependency or sensor between the two DAGs; dbt simply picks up whatever has been loaded when it runs.
+- Both DAGs have `catchup=False`, so missed intervals are not replayed after downtime.
+- Missed ingest runs don't matter much because the next run takes every CSV still in landing.
+- Both DAGs set `max_active_runs=1`, which should stay so two ingest runs can't grab the same file.
+- The ingest task retries twice, five minutes apart.
+- The dbt task retries once after ten minutes.
+- The imports from `meterdata` sit inside the task function on purpose, to keep DAG parsing cheap.
+- Keep business logic in `meterdata/`, not in the DAG files.
+- `load_landing` processes files in name order.
+- Because files are processed in name order, a corrected re-delivery should sort after the original.
+- A file with a wrong header raises and stays in `data/landing`.
+- One bad-header file also blocks every file that sorts after it, so move it out of landing first when ingest keeps failing.
+- Bad rows don't fail a file; they go to `raw.rejected` with the line number and reason.
+- To find out why readings are missing, look in `raw.rejected` before reading Airflow logs.
+- `raw.rejected` has no unique key, so reprocessing a file adds its rejects again.
+- Reprocessing an archived file is safe for readings: move it back to landing and the upsert handles it.
+- A file is moved to the archive only after the database transaction has committed.
+- If the move fails after the commit, the next run loads the file again, which only duplicates reject rows.
+- A file with the same name as an archived one replaces the archived copy.
+- The CSV header must be exactly `meter_id,read_at,kwh,quality`, in that order.
+- The parser opens files with `utf-8-sig` so a byte-order mark doesn't break the header check.
+- `read_at` marks the start of the 15-minute interval, not its end.
+- Timestamps without a UTC offset are rejected rather than assumed to be Rome time.
+- Timestamps must fall exactly on a quarter hour.
+- `kwh` is energy used in the interval, not a cumulative meter register.
+- The accepted range for `kwh` is 0 to 500 per interval, inclusive; the limit is `MAX_KWH` in `ingest.py`.
+- Negative values are rejected, so feed-in from solar producers is not supported.
+- Decimal commas are rejected as not a number; the collector must send a dot.
+- Quality flags are only `A` and `E`.
+- An estimated value never overwrites an actual one; the guard is the `where` clause of `UPSERT`.
+- An actual value does overwrite an earlier actual one, so the latest delivery wins.
+- When a row is updated, `loaded_at` is reset to `now()`, which is what makes dbt recompute that day.
+- A skipped estimate leaves `loaded_at` untouched, so it triggers no rebuild.
+- `kwh` is stored as `numeric(9, 3)`, so more than three decimals get rounded by Postgres.
+- Use `Decimal` for energy values in Python, never float.
+- The primary key of `raw.readings` is `(meter_id, read_at)`.
+- `read_at` is `timestamptz`, so the same instant sent with a different offset counts as the same reading.
+- The team is Italian and meters are billed by Rome calendar days, hence `Europe/Rome` in staging.
+- The day conversion happens only in `stg_readings.sql`; don't repeat it elsewhere.
+- `is_complete` means at least 96 intervals.
+- Known limitation: on the spring DST day there are only 92 intervals, so `is_complete` is false even with full data.
+- On the autumn DST day there are 100 intervals, so `is_complete` can be true with up to four missing.
+- The DST completeness issue is known and nobody has fixed it yet.
+- `fct_daily_consumption` is incremental with `delete+insert` on meter and date.
+- The incremental filter finds changed meter-days and then re-aggregates all their readings, not only the new ones.
+- Don't simplify the mart to filtering readings by `loaded_at` before aggregating; that would produce partial daily totals.
+- After changing the mart's columns, run dbt with `--full-refresh`, because the incremental config doesn't sync schema changes.
+- Deleting rows from `raw.readings` doesn't remove a mart day that has no readings left; a full refresh does.
+- `dbt_project.yml` defaults marts to `table`, and the daily model overrides that to incremental in its own config.
+- Staging models are views.
+- All dbt models land in the `analytics` schema; there are no custom schema suffixes.
+- The dbt profile is checked in at `dbt/profiles.yml` and takes the password from the environment.
+- `DB_HOST` defaults to `localhost` in the profile and is set to `postgres` in compose.
+- The dbt target is named `prod` even on laptops, so the name says nothing about which database you are on.
+- The source freshness rule only warns, after six hours.
+- `dbt build` does not run source freshness, so that warning appears only if someone runs `dbt source freshness`.
+- The schema tests are only `not_null`; there is no uniqueness test on the mart grain yet.
+- We avoid `dbt_utils` so there is no `dbt deps` step.
+- The API has two routes: `/health` and `/meters/{meter_id}/daily`.
+- `/health` needs no key and doesn't touch the database.
+- A green health check after deploy therefore doesn't prove the API can reach Postgres.
+- The daily route expects the key in the `X-API-Key` header.
+- If `API_KEY` is empty, every protected request gets a 401, by design.
+- Keep the key comparison on `hmac.compare_digest`.
+- `end` is inclusive in the daily route.
+- A range can cover at most 366 days.
+- An unknown meter and a known meter with no data in the range both return 404.
+- A reversed range returns 400, while a malformed date gets FastAPI's 422.
+- The API reads only from `analytics`, so freshly ingested readings show up after the next dbt run.
+- Before the first dbt run on a new database, the daily route fails because the mart table doesn't exist yet.
+- The API opens a new connection per request; there is no pool, and current traffic doesn't need one.
+- `B008` is ignored in ruff because of FastAPI's `Depends` defaults.
+- API tests override `get_connection` and monkeypatch `db.fetch_daily`.
+- `test_api.py` sets `METERDATA_DSN` to a dummy value because `get_settings` requires it.
+- `METERDATA_DSN` is the only setting without a default.
+- Settings are read on each call to `get_settings`, so tests can change env vars with monkeypatch.
+- `load_file` and the upsert SQL have no automated test, so check changes there against the compose Postgres.
+- To try ingest by hand, drop a small CSV in `data/landing` and trigger `ingest_readings` in the UI.
+- Airflow standalone generates an admin password on first start; find it in the airflow container logs.
+- All published ports bind to 127.0.0.1 only.
+- To reach the Airflow UI on the VM, tunnel with `ssh -L 8080:127.0.0.1:8080 meter-vm`.
+- Local Postgres is on port 5432, so a Postgres installed on the laptop will clash with `make up`.
+- `.env` needs `POSTGRES_PASSWORD` and `API_KEY`.
+- The Postgres password is put into connection URLs unescaped, so avoid `@`, `/`, `:` and `#` in it.
+- Never print or copy the contents of `.env` from the VM.
+- Deploys go by git tag: `./deploy/deploy.sh <tag>`.
+- The deploy script checks that the tag exists locally, but the VM can only get it if it has been pushed.
+- `deploy.sh` targets `meter-vm` unless `DEPLOY_HOST` says otherwise.
+- The repository is checked out at `/opt/meterdata` on the VM.
+- The VM builds the images itself; there is no container registry.
+- Rolling back means running `deploy.sh` with the previous tag.
+- A rollback doesn't undo any manual schema change.
+- Deploys are manual; CI never deploys.
+- Ask before running `deploy.sh`, because meter-vm is production and there is no staging environment.
+- [user] Wants to be asked before anything is pushed, tagged or deployed.
+- [user] Writes commit messages in the imperative, with a short subject and a body only when the reason isn't obvious.
+- Work goes through pull requests into `main`; nobody commits to it directly.
+- Branch names follow `feature/...` or `fix/...`.
+- PRs are squash-merged.
+- Marta reviews anything touching deploy, compose or the Dockerfile.
+- Marta looks after meter-vm and is the person to ask about access.
+- Luca is the analyst who consumes `fct_daily_consumption`, so tell him before renaming or retyping its columns.
+- Giulia owns the collector that writes the CSV files; format problems go to her.
+- The collector is a separate system and its code is not in this repository.
+- The customer billing portal calls the daily route, so changing its response fields is a breaking change.
+- The portal treats a 404 as "no data yet" and shows an empty chart.
+- The team tracks work in GitHub issues.
+- There is a shared team channel where ingest failures get reported by hand; Airflow sends no alerts itself.
+- Nobody is on call; failures are looked at during working hours.
+- Adding failure alerts to the DAGs has been discussed but not scheduled.
+- [user] Likes to see a plan before changes that touch more than a couple of files.
+- [user] Dislikes new dependencies when the standard library does the job.
+- [user] Works on macOS with zsh.
+- [user] Writes to the agent in English or Italian; answer in the language of the question.
+- Code, comments and commit messages in this repo are in English even when the discussion is in Italian.
+- [user] Prefers small diffs and no unrelated refactoring in the same change.
+- [user] Wants test output quoted when claiming that something passes.
+- The package version in `pyproject.toml` is 0.4.0.
+- There is no lock file, so CI can pick up new minor releases of FastAPI, psycopg or pytest on its own.
+- If CI breaks with no code change, check for a new release of an unpinned dependency first.
+- The Airflow base image is pinned to 2.10.4.
+- Moving to Airflow 3 is not planned for now; it would mean changing the DAG imports and the compose command.
+- The `psycopg2` in the Airflow connection URL is for Airflow's own metadata; application code uses psycopg 3.
+- Don't import `psycopg2` in `meterdata/`.
+- SQL used by the application is kept as constants in `meterdata/db.py`.
+- Always pass values as query parameters; no f-strings in SQL.
+- `connect` used as a context manager commits on success and rolls back on an exception.
+- `executemany` in psycopg 3 is fast enough for the file sizes seen here, so there is no need for COPY yet.
+- `parse_file` holds the whole file in memory, which would need revisiting for very large backfills.
+- A reading and its rejects from one file are written in a single transaction.
+- Duplicate rows within one file are not reported; the upsert applies them in order.
+- `parse_row` raises `ValueError` for bad data, and new validation rules should do the same so they end up in rejects.
+- A new validation rule should come with a case in the parametrized test `test_rejects_bad_values`.
+- Adding a column to the CSV means touching `COLUMNS`, `Reading`, `UPSERT`, `init.sql` and the staging model.
+- Meter IDs in examples look like `IT001E0000001`, the Italian POD style, but the parser only requires a non-empty string.
+- Never put real POD codes in tests or fixtures; they identify customers.
+- Consumption data counts as personal data here, so don't paste production rows into issues or PRs.
+- Keep sample files in the temporary directory that pytest provides, not under `data/`.
+- `data/` holds real files on the VM, so never clean it up with a wildcard delete.
+- The archive folder grows without limit; there is no retention job.
+- Disk usage on meter-vm is worth checking when Postgres or ingest starts failing oddly.
+- There is no automated backup step in this repository; ask Marta how the database is backed up before risky operations.
+- On a fresh Linux host, `data/` must be writable by the airflow user (uid 50000) or the archive move fails.
+- The `api` container runs as `nobody`.
+- The api image contains no dbt or DAG files.
+- The airflow image also contains the `api` package because `pyproject.toml` lists it for packaging.
+- Without the `api` directory the airflow image's install would differ from local, so keep that COPY line.
+- `make up` creates `data/landing` and `data/archive` before starting compose.
+- A bare `docker compose up` lets Docker create `data/` itself, which can leave it owned by root on Linux.
+- `make logs` follows only the airflow and api logs; use `docker compose logs postgres` for the database.
+- All services restart `unless-stopped`, so they come back after a VM reboot.
+- The DSN is shared between services through the `x-db-env` anchor in compose.
+- The airflow service also gets `POSTGRES_PASSWORD` directly, because the dbt profile reads it.
+- The example Airflow DAG bundle is turned off with `AIRFLOW__CORE__LOAD_EXAMPLES`.
+- New DAGs may be paused on first start, so unpause them in the UI after adding one.
+- Unit tests find the packages through `pythonpath = ["."]` in the pytest config.
+- There are no `__init__.py` files; `meterdata` and `api` are picked up as namespace packages.
+- To run one test, use `pytest tests/test_ingest.py -k header`.
+- Don't add tests that need a live Postgres to the default run; CI has no database service.
+- A Postgres-backed integration test for the upsert rule is on the wish list.
+- Do not edit files under `dbt/target/`; they are generated.
+- When investigating a wrong daily total, compare against `sum(kwh)` from `analytics.stg_readings` for that meter and date.
+- When comparing with `raw.readings` directly, convert to Rome time first or the day boundaries will be off.
+- A total that looks stale usually just means `dbt_daily` hasn't run since the file arrived.
+- To refresh numbers right away, trigger `dbt_daily` manually; it is safe to run at any time.
+- A full refresh rebuilds the mart from all of `raw.readings`, so raw data must never be pruned without changing that.
+- Running two dbt builds at once can collide, so don't use `make dbt-build` while the DAG is running.
+- A manual dbt run with `--select fct_daily_consumption` is enough when only that model changed.
+- The mart's `last_loaded_at` column exists for the incremental filter and is not returned by the API.
+- The API returns `total_kwh`, `interval_count`, `estimated_count`, `is_complete` and `consumption_date`.
+- Luca asked for `estimated_count` so he can flag days that rely heavily on estimates.
+- Monthly aggregates have been requested, but no model or route for them exists yet.
+- Gas meters are out of scope; the schema assumes electricity in kWh.
+- The README is meant to stay short; put only setup, file format, flow and deploy there.
+- Update the README when a schedule or the CSV format changes.
+- The README's example row and the test data use the same `+01:00` offset style.
+- `start_date` in both DAGs is 2026-01-01 and has no effect on history while catchup is off.
+- Historical backfills are done by dropping old files into landing, not with Airflow backfill.
+- After a large backfill, the next dbt run is noticeably slower because many meter-days are recomputed.
+- `raw.readings` has an index on `loaded_at` to help the incremental filter.
+- The mart has no explicit index, so look there first if the daily route gets slow.
+- A table created by dbt is owned by `meter`, the same user the API connects as.
+- One database user does everything; a read-only role for the API has been suggested but not done.
+- There is no rate limiting in the API.
+- TLS is not handled by anything in this repo; ask Marta how the portal reaches the API before changing ports.
+- Interactive API docs are at `/docs`, FastAPI's default, and are not protected by the key.
+- One API key is shared by all callers, so rotating it needs coordination with the portal team.
+- After rotating the key in `.env`, run `docker compose up -d api`; a plain restart keeps the old environment.
+- [user] Is more at home in Python than in Docker networking, so explain container and port changes briefly.
+- [user] Wants open uncertainties stated plainly instead of guessed around.
+- [user] Usually reviews diffs in the terminal, so keep generated or reformatted noise out of them.
+- [user] Uses `gh` for pull requests and issues.
