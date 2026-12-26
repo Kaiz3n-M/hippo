@@ -14,6 +14,7 @@ use crate::playbook;
 use crate::private;
 use crate::project;
 use crate::rerank::Reranker;
+use crate::scrub;
 use crate::secrets;
 use crate::sentence::{self, Encode, Place, Vectors};
 use crate::snapshot;
@@ -671,12 +672,11 @@ const SIMILAR_PER_SIDE: usize = 10;
 
 /// How long `remember_many` holds the write lock before letting others in.
 const BULK_HOLD: std::time::Duration = std::time::Duration::from_millis(250);
-/// How long it then leaves the lock alone: longer than the others wait
-/// between two tries (`busy`), or they would hardly ever find it free.
-const BULK_REST: std::time::Duration = std::time::Duration::from_millis(20);
 /// How long emptying the log may keep others from writing while it waits for
 /// a process that reads, before it lets go and tries again (see `scrub`).
 const SCRUB_HOLD: std::time::Duration = std::time::Duration::from_millis(100);
+/// The others' turn then: longer than they wait between two tries (`busy`).
+const SCRUB_REST: std::time::Duration = std::time::Duration::from_millis(20);
 
 /// Word vectors by surface word, computed ahead (see `Engine::prepare`).
 type WordVecs = HashMap<String, Vec<f32>>;
@@ -1285,6 +1285,9 @@ pub struct Engine {
     pub noted: std::cell::Cell<u64>,
     /// See `wait_for_lock`.
     lock_wait: std::cell::Cell<std::time::Duration>,
+    /// See `left` and `settle`.
+    left: std::cell::Cell<bool>,
+    settled: std::cell::Cell<Option<std::time::Instant>>,
     /// Times an index was looked through again.
     synced: usize,
     /// The database's epoch (see `REV_SCHEMA`) the indexes were built against.
@@ -1566,6 +1569,7 @@ impl Engine {
             .and_then(|c| Self::with_conn(c, embedder))
             .map_err(|e| cannot_open(path, e))?;
         e.db = Some(path.to_path_buf());
+        e.settle();
         Ok(e)
     }
 
@@ -1618,6 +1622,8 @@ impl Engine {
             mark: (None, 0),
             noted: Default::default(),
             lock_wait: std::cell::Cell::new(busy::WAIT),
+            left: Default::default(),
+            settled: Default::default(),
             synced: 0,
             epoch,
             source: source::CLI,
@@ -2987,6 +2993,7 @@ impl Engine {
             self.indexes.clear();
         }
         self.end_write(keep)?;
+        self.settle();
         r.unwrap_or_else(|panic| std::panic::resume_unwind(panic))
     }
 
@@ -3073,9 +3080,6 @@ impl Engine {
                 break;
             }
             if open.is_none() {
-                if !out.is_empty() {
-                    std::thread::sleep(BULK_REST);
-                }
                 let begin = self.catch_up(&names);
                 if let Err(e) = begin.and_then(|()| Ok(self.conn.execute_batch("BEGIN IMMEDIATE")?)) {
                     failed = Some(e);
@@ -3107,6 +3111,7 @@ impl Engine {
             }
         }
         let ended = if open.is_some() { self.end_write(true) } else { Ok(()) };
+        self.settle();
         match failed {
             Some(e) => Err(e),
             None => ended.map(|()| out),
@@ -3468,14 +3473,38 @@ impl Engine {
     /// Delete one memory for good, with everything it replaced. Returns
     /// false if it does not exist.
     pub fn forget(&mut self, id: i64) -> Result<bool> {
+        let mut gone = false;
+        self.forget_each(&[id], |_, g| gone = g)?;
+        Ok(gone)
+    }
+
+    /// `forget` each of `ids`, and tell `each` whether it was there. The files
+    /// are cleaned once, for all of them.
+    pub fn forget_each(&mut self, ids: &[i64], mut each: impl FnMut(i64, bool)) -> Result<()> {
+        let mut touched: HashSet<String> = HashSet::new();
+        let done = ids.iter().try_for_each(|&id| {
+            let ns = self.delete(id)?;
+            each(id, ns.is_some());
+            touched.extend(ns);
+            Ok(())
+        });
+        self.left.set(false);
+        if !touched.is_empty() {
+            self.scrub(touched.iter().map(String::as_str))?;
+        }
+        done
+    }
+
+    /// Delete one memory with its history, and say from which namespace. What
+    /// it leaves in the files is up to the caller.
+    fn delete(&mut self, id: i64) -> Result<Option<String>> {
         let ns: Option<String> = self
             .conn
             .query_row("SELECT namespace FROM memories WHERE id = ?1", [id], |r| r.get(0))
             .optional()?;
-        let Some(ns) = ns else { return Ok(false) };
+        let Some(ns) = ns else { return Ok(None) };
         self.delete_with_history(&ns, &[id])?;
-        self.scrub([ns.as_str()])?;
-        Ok(true)
+        Ok(Some(ns))
     }
 
     /// Delete the live memory under `key` and its history. Returns how many rows went.
@@ -3485,6 +3514,7 @@ impl Engine {
             s.query_map(params![ns, key], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?
         };
         let n = self.delete_with_history(ns, &ids)?;
+        self.left.set(false);
         // Hooks drop facts read from manifests on their own, and those say
         // nothing private: no reason to lose a large namespace's snapshot.
         if n > 0 && !crate::stack::is_fact(Some(key)) {
@@ -3533,23 +3563,45 @@ impl Engine {
                 let _ = std::fs::remove_file(path);
             }
         }
+        // From here on, so that it is done even if this process is stopped.
+        if let Some(db) = &self.db {
+            scrub::owe(db);
+        }
         let until = std::time::Instant::now() + busy::WAIT;
-        let run = |sql| self.conn.query_row(sql, [], |r| r.get::<_, i64>(0));
         busy::wait(&self.conn, SCRUB_HOLD)?;
         let emptied = loop {
-            // Emptying it holds the write lock until the disk has everything.
-            // So first copy it while others may write: what is left is little.
-            let r = run("PRAGMA wal_checkpoint(PASSIVE)")
-                .and_then(|_| run("PRAGMA wal_checkpoint(TRUNCATE)"))
-                .map(|busy| busy == 0);
-            if !matches!(r, Ok(false)) || std::time::Instant::now() >= until {
+            // What is deleted is deleted: not even an error undoes that.
+            let r = scrub::empty(&self.conn).unwrap_or(false);
+            if r || std::time::Instant::now() >= until {
                 break r;
             }
-            // As after a part of a bulk save: the others' turn.
-            std::thread::sleep(BULK_REST);
+            std::thread::sleep(SCRUB_REST);
         };
         busy::wait(&self.conn, self.lock_wait.get())?;
-        Ok(emptied?)
+        self.left.set(!emptied);
+        if let Some(db) = &self.db {
+            if emptied { scrub::paid(db) } else { scrub::owe(db) }
+        }
+        Ok(emptied)
+    }
+
+    /// What to say after a deletion whose text could not be removed from the
+    /// files yet (see `scrub`); nothing after any other.
+    pub fn left(&self) -> Option<&'static str> {
+        self.left.get().then_some(scrub::LEFT)
+    }
+
+    /// Empty the log if a deletion could not. Not at every save: it costs a
+    /// moment, in vain while somebody still reads.
+    fn settle(&self) {
+        let Some(db) = self.db.as_ref().filter(|db| scrub::owed(db)) else { return };
+        let now = std::time::Instant::now();
+        if self.settled.get().is_some_and(|t| now - t < scrub::EVERY) {
+            return;
+        }
+        self.settled.set(Some(now));
+        scrub::settle(&self.conn, db);
+        let _ = busy::wait(&self.conn, self.lock_wait.get());
     }
 
     /// Most recent live memories, optionally under a key prefix.
@@ -3962,6 +4014,7 @@ impl Engine {
             self.delete_with_history(ns, &[m.id])?;
         }
         let touched: HashSet<&str> = expired.iter().map(|(ns, _)| ns.as_str()).collect();
+        self.left.set(false);
         self.scrub(touched)?;
         Ok(expired.len())
     }

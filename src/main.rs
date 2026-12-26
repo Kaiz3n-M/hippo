@@ -38,6 +38,7 @@ mod project;
 mod rerank;
 mod routine;
 mod scan;
+mod scrub;
 mod secrets;
 mod sentence;
 mod session;
@@ -1367,6 +1368,7 @@ async fn run() -> Result<()> {
                 .with_home(home())
                 .with_llm(llm_cfg.map(Arc::new));
             let shared = hippo.engine();
+            scrub::watch(db_path(&cli), scrub::EVERY);
             if defer {
                 models_in_background(cli, shared, true);
             } else if wants_encoder(&cli) {
@@ -1405,7 +1407,10 @@ async fn run() -> Result<()> {
                 let said = newer::on_saved(&engine, target, &text);
                 (o, said)
             };
-            engine.set_cues(&[(o.id, o.cues(cues))])?;
+            // The memory is saved either way.
+            if let Err(x) = engine.set_cues(&[(o.id, o.cues(cues))]) {
+                println!("{}: {x:#}", mcp::NO_CUES);
+            }
             if !o.redacted.is_empty() {
                 println!("redacted {}: the value was not stored", secrets::describe(&o.redacted));
             }
@@ -1512,10 +1517,22 @@ async fn run() -> Result<()> {
                 let input = person.then_some(&mut stdin as &mut dyn std::io::BufRead);
                 about::ask(&mut engine, &home(), &ns, &about, limit, input, &mut std::io::stdout())?;
             }
-            for &id in &ids {
-                let said = if engine.forget(id)? { "forgot" } else { "not found" };
-                if ids.len() == 1 { println!("{said}") } else { println!("#{id} {said}") }
+            let mut said = Vec::new();
+            let done = engine.forget_each(&ids, |id, gone| {
+                said.push((id, if gone { "forgot" } else { "not found" }));
+            });
+            let left = engine.left();
+            for (id, s) in said {
+                match (ids.len(), left) {
+                    (1, Some(left)) => println!("{s}; {left}"),
+                    (1, None) => println!("{s}"),
+                    _ => println!("#{id} {s}"),
+                }
             }
+            if let Some(left) = left.filter(|_| ids.len() > 1) {
+                println!("But {left}.");
+            }
+            done?;
             team_sync(&mut engine);
         }
         Cmd::List { limit } => {
@@ -1601,6 +1618,7 @@ async fn run() -> Result<()> {
         Cmd::Ui { port, open } => {
             engine.source = engine::source::UI;
             let shared = Arc::new(std::sync::Mutex::new(engine));
+            scrub::watch(db_path(&cli), scrub::EVERY);
             if defer {
                 models_in_background(cli, shared.clone(), false);
             }
@@ -1711,6 +1729,9 @@ async fn run() -> Result<()> {
                 if apply {
                     let n = engine.purge_expired((!all).then_some(&nss[..]))?;
                     println!("deleted {n} expired (tidy --undo does not bring these back)");
+                    if let Some(left) = engine.left() {
+                        println!("But {left}.");
+                    }
                 } else {
                     println!("Delete them with hippo tidy --apply.");
                 }

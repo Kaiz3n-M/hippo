@@ -376,14 +376,23 @@ struct ForgetB {
 async fn forget(State(app): State<App>, Json(b): Json<ForgetB>) -> Response {
     let mut e = engine::lock(&app.engine);
     let r = e.forget(b.id);
+    let left = e.left();
     if let Some(ns) = &b.ns {
         team_sync(&mut e, ns);
     }
     match r {
-        Ok(true) => Json(json!({"ok": true})).into_response(),
+        Ok(true) => Json(with_left(json!({"ok": true}), left)).into_response(),
         Ok(false) => (StatusCode::NOT_FOUND, "no such memory").into_response(),
         Err(err) => fail(err),
     }
+}
+
+/// The answer to a deletion, with what is still to be removed, if anything.
+fn with_left(mut v: Value, left: Option<&str>) -> Value {
+    if let Some(l) = left {
+        v["left"] = json!(l);
+    }
+    v
 }
 
 /// What may be about a subject, for the person to choose from. Reads only.
@@ -420,9 +429,10 @@ struct ChosenB {
 async fn forget_chosen(State(app): State<App>, Json(b): Json<ChosenB>) -> Response {
     let mut e = engine::lock(&app.engine);
     let r = about::delete(&mut e, &app.home, &b.ns, &b.ids);
+    let left = e.left();
     team_sync(&mut e, &b.ns);
     match r {
-        Ok(kept) => Json(json!({"kept": kept})).into_response(),
+        Ok(kept) => Json(with_left(json!({"kept": kept}), left)).into_response(),
         Err(err) => fail(err),
     }
 }
