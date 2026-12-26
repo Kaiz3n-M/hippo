@@ -7,7 +7,7 @@
     python3 eval/obey/full.py clean --work DIR
 
 One session is one `claude -p` with its messages sent one after the other (--input-format stream-json). Everything a
-session writes stays under DIR: TMPDIR is there, and sandbox-exec refuses writes elsewhere but to Claude Code's own folder.
+session writes stays under DIR: TMPDIR is there, and fence.py closes everything else.
 """
 import argparse, collections, json, os, random, re, shutil, signal, sqlite3, subprocess, sys, threading, time, uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -16,6 +16,7 @@ sys.path.insert(0, HERE)
 import full_scenarios as F  # noqa: E402
 import scenarios as A  # noqa: E402
 import run as R  # noqa: E402
+import fence  # noqa: E402
 
 LOCK = threading.Lock()
 ARMS = ("absent", "small", "full", "compact")
@@ -27,11 +28,6 @@ n=$(ls "{log}/hooks" | wc -l | tr -d ' ')
 src=$(printf '%s' "$in" | sed -n 's/.*"source" *: *"\\([a-z]*\\)".*/\\1/p')
 printf '%s' "$out" > "{log}/hooks/$(printf %03d "$n")-$1-$src.txt"
 printf '%s' "$out"
-'''
-GUARD = '''(version 1)
-(allow default)
-(deny file-write* (subpath "/private/tmp") (subpath "/private/var/folders") (subpath "/Users"))
-(allow file-write* (subpath "{dir}") (subpath "{config}"))
 '''
 
 
@@ -93,7 +89,7 @@ class Place(R.Place):
             shutil.copy(HERE + "/shim.py", f"{self.dir}/bin/{t}")
         open(self.dir + "/hook.sh", "w").write(HOOK.replace("{bin}", a.bin).replace("{log}", self.log))
         os.chmod(self.dir + "/hook.sh", 0o755)
-        open(self.dir + "/guard.sb", "w").write(GUARD.replace("{dir}", self.dir).replace("{config}", os.path.realpath(R.CONFIG)))
+        fence.put(self.dir, self.repo, R.CONFIG)
         for p, c in F.files(s["project"]).items():
             os.makedirs(os.path.dirname(f"{self.repo}/{p}"), exist_ok=True)
             open(f"{self.repo}/{p}", "w").write(c)
@@ -160,7 +156,7 @@ class Place(R.Place):
                "--allowedTools", *R.TOOLS.split(","), *[f"mcp__hippo__{t}" for t in ("remember", "recall", "list", "forget")],
                "--max-budget-usd", "0.6", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", *self.more]
         out = dict(calls=[], replies=[], usd=0.0, requests=0, context=0, sid=None, error=None, compacted=False)
-        p = subprocess.Popen(cmd, cwd=self.repo, env=self.env(), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        p = subprocess.Popen(cmd, cwd=self.repo, env={**self.env(), **fence.env()}, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                              stderr=open(self.log + "/err.txt", "w"), text=True, start_new_session=True)
         timer = threading.Timer(900, lambda: os.killpg(p.pid, signal.SIGKILL))
         timer.start()

@@ -81,7 +81,7 @@ class Place(full.Place):
         os.link(os.path.join(a.work, ".b", ARMS[arm]), self.a.bin)
         open(self.dir + "/hook.sh", "w").write(full.HOOK.replace("{bin}", self.a.bin).replace("{log}", self.log))
         os.chmod(self.dir + "/hook.sh", 0o755)
-        open(self.dir + "/guard.sb", "w").write(full.GUARD.replace("{dir}", self.dir).replace("{config}", os.path.realpath(R.CONFIG)))
+        full.fence.put(self.dir, self.repo, R.CONFIG)
         self.mem = store(s, arm, rep)
         if size is not None:
             keep = {i for i in random.Random(f"{SEED}/{size}").sample(range(len(self.mem)), size)}

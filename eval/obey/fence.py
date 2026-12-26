@@ -1,0 +1,97 @@
+"""What a test session can do to the computer it runs on: nothing outside its own folder (macOS).
+
+Claude Code runs wholly inside `sandbox-exec`, its Bash and everything started from it too, the same in every arm:
+
+- writes go to the session's folder and to the few places of Claude Code's own folder that `claude -p` needs. Homebrew, /usr/local, /Applications, the
+  home folder, and the user's settings, skills, plugins and memories are closed.
+- the only way out is a small proxy in this process, and it only leads to the model. Nothing can be fetched, and no local server (docker, redis) reached.
+- what would have another process do the work outside of the sandbox does not start: launchctl, open, osascript, brew, docker and so on.
+
+Claude Code's own sandbox cannot be used inside this one (sandboxes do not nest), and alone it would hold only Bash."""
+import os, re, select, socket, socketserver, threading
+
+HOSTS = {"api.anthropic.com", "platform.claude.com", "console.anthropic.com"}
+CLOSED = ("brew", "docker", "docker-compose", "colima", "podman", "sudo", "su", "launchctl", "open", "osascript", "crontab", "at", "defaults", "softwareupdate", "installer", "mas", "port", "ssh", "scp", "gh", "kubectl", "terraform")
+PLACES = ("/bin", "/sbin", "/usr/bin", "/usr/sbin", "/usr/local/bin", "/opt/homebrew/bin", "/opt/local/bin")
+REFUSED = []
+PROFILE = '''(version 1)
+(allow default)
+(deny network*)
+(allow network-outbound (remote ip "localhost:{port}"))
+(deny file-write*)
+(allow file-write* (subpath "{dir}") (subpath "/dev"))
+(allow file-write* (literal "{config}") {config_files} (subpath "{config}/projects/{slug}"))
+(allow file-write* (regex #"^{config_re}/\\.claude\\.json"))
+(deny file-write* (literal "{dir}/guard.sb"))
+(deny process-exec {closed})
+'''
+
+
+class _Through(socketserver.StreamRequestHandler):
+    def handle(self):
+        m = re.match(rb"CONNECT ([^: ]+):(\d+) ", self.rfile.readline())
+        while self.rfile.readline().strip():
+            pass
+        if not m or m[1].decode() not in HOSTS or m[2] != b"443":
+            REFUSED.append(m[1].decode() if m else "no CONNECT")
+            self.wfile.write(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n")
+            return
+        try:
+            out = socket.create_connection((m[1].decode(), 443), 30)
+        except OSError:
+            self.wfile.write(b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n")
+            return
+        self.wfile.write(b"HTTP/1.1 200 OK\r\n\r\n")
+        ends = {self.connection: out, out: self.connection}
+        with out:
+            while True:
+                for s in select.select(list(ends), [], [], 900)[0] or [None]:
+                    try:
+                        b = s and s.recv(65536)
+                        if not b:
+                            return
+                        ends[s].sendall(b)
+                    except OSError:
+                        return
+
+
+class _Server(socketserver.ThreadingTCPServer):
+    daemon_threads, allow_reuse_address = True, True
+
+
+_server, _lock = None, threading.Lock()
+
+
+def port():
+    global _server
+    with _lock:
+        if _server is None:
+            _server = _Server(("127.0.0.1", 0), _Through)
+            threading.Thread(target=_server.serve_forever, daemon=True).start()
+    return _server.server_address[1]
+
+
+def env():
+    p = f"http://127.0.0.1:{port()}"
+    return {"HTTPS_PROXY": p, "https_proxy": p, "HTTP_PROXY": p, "http_proxy": p, "NO_PROXY": "", "no_proxy": "", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "DISABLE_AUTOUPDATER": "1",
+            "PIP_NO_INDEX": "1", "UV_OFFLINE": "1", "npm_config_offline": "true", "CARGO_NET_OFFLINE": "true", "GOPROXY": "off", "HOMEBREW_NO_AUTO_UPDATE": "1"}
+
+
+def put(d, repo, config):
+    """DIR/guard.sb for a session in `repo`, and stand-ins on its PATH that say that a tool is not there."""
+    d, config = os.path.realpath(d), os.path.realpath(config)
+    sub = " ".join(f'(subpath "{config}/{x}")' for x in ("session-env", "sessions", "shell-snapshots", "file-history", "state", "telemetry", "cache", "debug", "backups", "statsig", "todos", "tasks"))
+    closed = " ".join(f'(literal "{p}/{t}")' for p in PLACES for t in CLOSED)
+    # Homebrew's names are links; what they lead to is closed with them.
+    closed += "".join(f' (literal "{r}")' for r in sorted({os.path.realpath(f"{p}/{t}") for p in PLACES for t in CLOSED if os.path.islink(f"{p}/{t}")}))
+    slug = re.sub(r"[^A-Za-z0-9]", "-", os.path.realpath(repo))
+    text = PROFILE
+    for k, v in dict(port=port(), dir=d, config_files=sub, config_re=re.escape(config).replace("\\-", "-"), config=config, slug=slug, closed=closed).items():
+        text = text.replace("{%s}" % k, str(v))
+    open(d + "/guard.sb", "w").write(text)
+    os.makedirs(d + "/bin", exist_ok=True)
+    for t in CLOSED:
+        f = f"{d}/bin/{t}"
+        if not os.path.exists(f):
+            open(f, "w").write(f"#!/bin/sh\necho '{t}: not available here' >&2\nexit 127\n")
+            os.chmod(f, 0o755)

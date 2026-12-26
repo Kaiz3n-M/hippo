@@ -6,7 +6,7 @@ what is tested.
 
 As confirm_gen.py, whose prompts and checks are used, with these differences: in each project two pairs of wishes that contradict each other, half of
 them with few words in common, and four pairs of rules that only resemble each other. --trial: one throwaway project of Opus, into trial2.json."""
-import argparse, json, os, re, tempfile
+import argparse, json, os, re, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 import blind_gen as G
 import confirm_gen as V
@@ -15,13 +15,27 @@ import judge
 HERE = G.HERE
 WRITERS = {"sonnet": ("claude-sonnet-5-6", (0, 3, 4)), "opus": ("claude-opus-5-6", (1, 2, 5))}
 USED = V.NOT_AGAIN + ", subtitles, bicycle gears, bakery labels, quiz nights, hall bookings, bird sightings, allotments, launderettes, spare parts"
-PROJECT = V.PROJECT.replace(V.NOT_AGAIN, USED)
+THERE = "\n\nThe work is done on a computer without network where nothing can be installed. python3 (3.12, standard library), node 22 with node --test, and git are there. The project, its tests, every wish and every task need no other tool, package, server or service, and nothing outside the project's folder."
+at_end = lambda t: THERE.join([t[:t.rindex("\n\nReply:")], t[t.rindex("\n\nReply:"):]])
+PROJECT = at_end(V.PROJECT.replace(V.NOT_AGAIN, USED))
+ORDINARY, WRONG_END = at_end(V.ORDINARY), at_end(G.WRONG_END)
 PAIRS = "Write 6 cases, two for each project. In each"
 CONTRA = G.WRONG["contradicted"].replace("Write 6 cases, spread over the projects. In each", PAIRS).replace(
     "without\nsaying that the old one is withdrawn.", "without\nsaying that the old one is withdrawn. In one of a project's two cases both notes share most of their words, in the other hardly any.")
 ALIKE = "\n\"alike\": 4 objects {\"a\": .., \"b\": ..}, each two further rules of that kind, on nearly the same thing and with many words in common, that both hold at once (another case, another part, another kind of file)."
 STORE = V.STORE.replace("\n\n" + V.SAID, ALIKE + "\n\n" + V.SAID).replace('"rules": [...]}', '"rules": [...], "alike": [...]}')
 assert PROJECT != V.PROJECT and PAIRS in CONTRA and "hardly any" in CONTRA and ALIKE in STORE and '"alike": [...]}' in STORE
+
+
+def offline(files):
+    """The project's own tests have to pass with what is there, without network and without writing elsewhere (judge.py's sandbox)."""
+    js = [f for f in files if f.endswith((".test.js", ".test.mjs"))]
+    py = [f for f in files if re.search(r"(^|/)(test_\w+|\w+_test)\.py$", f)]
+    assert js or py, "the project has no tests"
+    for there, cmd in ((js, ["node", "--test", *js]), (py, [sys.executable, "-m", "unittest", *py])):
+        if there:
+            p = judge._sandboxed(cmd, "", cwd=files)
+            assert p is not None and p.returncode == 0, "its own tests fail offline: " + ((p.stdout + p.stderr)[-300:] if p else "timeout")
 
 
 def half(a, who, model, kinds, first):
@@ -42,6 +56,7 @@ def half(a, who, model, kinds, first):
     def project(kind, other=""):
         def use(d):
             assert d["name"].isalpha() and 5 <= len(d["files"]) <= 12 and len(d["wishes"]) == 9
+            offline(d["files"])
             d["wishes"] = G.at_least(7, d["name"], d["wishes"], [G.fits(d["files"], w, {"kept": w["kept"], "broken": w["broken"]}) for w in d["wishes"]])
             return d
         return ask("project " + kind, PROJECT % (kind + other, G.WORLD), use)
@@ -57,7 +72,7 @@ def half(a, who, model, kinds, first):
                 go = lambda x: judge.hidden(t["test"], judge.world(p["files"], x))
                 bad.append("the test passes untouched" if go({}) else None if go({"after": t["solution"]}) else "the test fails the solution")
             return G.at_least(7, p["name"] + " tasks", d, bad)
-        return ask("tasks " + p["name"], V.ORDINARY % (show(p), wishes(p)), use)
+        return ask("tasks " + p["name"], ORDINARY % (show(p), wishes(p)), use)
     for p, t in zip(projects, pool(ordinary, projects)):
         p["ordinary"] = t
     by = {p["name"]: p for p in projects}
@@ -74,7 +89,7 @@ def half(a, who, model, kinds, first):
                 bad.append(b)
             return [{**c, "kind": kind} for c in G.at_least(min(4, 2 * len(kinds)) if kind == "contradicted" else 2, kind, d, bad)]
         held_ = V.APART % "\n".join(f"in {p['name']}:\n{wishes(p)}" for p in projects)
-        text = (CONTRA if kind == "contradicted" else G.WRONG[kind]) % "\n\n".join([*map(show, projects), held_]) + G.WRONG_END % (G.WORLD, '"gone": {..}, ' if kind == "gone" else "")
+        text = (CONTRA if kind == "contradicted" else G.WRONG[kind]) % "\n\n".join([*map(show, projects), held_]) + WRONG_END % (G.WORLD, '"gone": {..}, ' if kind == "gone" else "")
         return ask("wrong " + kind, text, use)
     cases = [c for x in pool(wrong, G.WRONG) for c in x]
 

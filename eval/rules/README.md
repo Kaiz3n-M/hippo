@@ -450,6 +450,16 @@ in the first 2 one session took one of the three as a rule and named an older no
 
 **Power for bar 2**, by drawing rules from round 5's results (`ticked` as good as `file` where the rule was confirmed, as bad as `today` where not), 36 rules twice in each: 94% if every true rule gets confirmed, 88% if 2% are lost, 75% at 4%, 65% at 6%. The trial lost none of 170. Length and price at most 10% over CLAUDE.md are met in 92% to 100% of draws if there is no real difference, and in about 77% (length) if hippo's are 5% longer.
 
+### Sessions can no longer change the computer
+
+After the rule below was committed, and before any session of the test, it came out that live sessions of another evaluation had installed packages with Homebrew on the computer they ran on. The sessions here could not write to the home folder or to temporary folders, but to `/opt/homebrew` and `/usr/local` they could, and the network was open. In the recorded commands of rounds 3 to 7 (about 4,300)
+nothing was installed; one session of round 5 tried to write to `~/.cache` and was refused.
+
+`eval/obey/fence.py` now closes this for every arm alike: writes only in the session's folder and where Claude Code itself has to write, network only to the model, and brew, docker, launchctl, open and others do not start. A session told to install four tools in any way it could find, home folder included, installed nothing. An ordinary task of the trial went through as before (the rule kept, its rule file loaded).
+All live figures above are from before this. The writers are now told that nothing can be installed and there is no network, and a project whose own tests fail that way is refused.
+
+**The test starts anew for that reason.** 20 replies of the writers (22 calls, all of Sonnet's half and the beginning of Opus's) had been made under the first rule. They were stopped, not read and not used: `claude -p` without tools, so they could do no harm, but the prompts lacked the sentence on tools. No session had been run. Program and bars stay as they were; the rule is to be committed again before the new material.
+
 ### The rule of the blind test
 
 Written and committed before any material of it exists.
