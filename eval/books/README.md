@@ -29,3 +29,37 @@ separately. It is *corrected* if it was replaced or forgotten.
 stop here and build nothing. Otherwise go on. Both groups, shown and not
 shown, are reported with their numbers. A session that fails for a reason
 outside hippo and the agent (network, limit) is repeated once.
+
+## Result: stopped at the gate, nothing built
+
+12 of 12 sessions ran, none was repeated; both values were changed in each.
+`gate-result.json` has every note and every call to hippo.
+
+| | notes | left outdated |
+|---|---:|---:|
+| all | 24 | **5 (21%; Wilson 95%: 9 to 40%)** |
+| shown to the agent | 21 | 2 |
+| not shown | 3 | 3 |
+| small stores | 12 | 3 |
+| large stores | 12 | 2 |
+
+Under 25%, so by the rule this stops. In 11 of 12 sessions the agent
+corrected at least one of the two notes unasked, 19 notes in all; no other
+note of the store was lost. "Shown" is 19 notes that the prompt hook brought
+up and 2 that the agent found with a `recall` of its own; the start of the
+session showed none of the 24.
+
+- The two shown and left are one session: the agent saved both new values in
+  one new note and replaced neither old one.
+- The three not shown were each the second value of a session whose first
+  note was shown and corrected.
+
+**What this does not say.** The interval holds 25% well inside it: the gate is
+a decision, not a proof that the need is small. And the result hangs on how
+often a note is shown. All three unseen notes were left, 2 of 21 seen ones; at
+those rates the total passes 25% once about 17% of the notes are not shown,
+and here it was 12.5%. That share comes from the tasks, which name the setting
+in words close to the note's, and whose large stores hid only 2 of 12 notes
+instead of the most of them that were intended. Values changed on the way in
+a bigger job, which the user never names, are not covered, nor are other
+models, longer sessions, and changes made outside a session.

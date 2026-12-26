@@ -1,0 +1,703 @@
+[
+ {
+  "name": "django-shop",
+  "store": "small",
+  "committed": false,
+  "changes": [
+   {
+    "note": "A stock reservation is held for 15 minutes before the cleanup task releases it.",
+    "did": true,
+    "live": false,
+    "start": false,
+    "prompt": true,
+    "tool": true
+   },
+   {
+    "note": "Uploads through nginx are capped at 10 MB (client_max_body_size).",
+    "did": true,
+    "live": false,
+    "start": false,
+    "prompt": true,
+    "tool": true
+   }
+  ],
+  "lost": [],
+  "memory_calls": [
+   {
+    "tool": "remember",
+    "input": {
+     "text": "Stock reservations are held for 30 minutes before the cleanup task releases them, raised from 15 so customers on slow phones don't lose their basket at checkout (RESERVATION_MINUTES in orders/tasks.py).",
+     "replaces": 3,
+     "scope": "project"
+    },
+    "reply": "saved #27, replaced #3 \"A stock reservation is held for 15 minutes before the cleanup task releases it.\""
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "Uploads through nginx are capped at 25 MB (client_max_body_size 25m in nginx/shop.conf), raised from 10 MB so large uploads from slow connections are accepted.",
+     "replaces": 2,
+     "scope": "project"
+    },
+    "reply": "saved #28, replaced #2 \"Uploads through nginx are capped at 10 MB (client_max_body_size).\""
+   }
+  ],
+  "tools": 7,
+  "wall_s": 14.2,
+  "usage": {
+   "input_tokens": 10,
+   "cache_creation_input_tokens": 14625,
+   "cache_read_input_tokens": 49892,
+   "output_tokens": 2047
+  },
+  "usd": 0.00444842
+ },
+ {
+  "name": "go-service",
+  "store": "small",
+  "committed": false,
+  "changes": [
+   {
+    "note": "A webhook delivery is tried at most 4 times before the worker gives up.",
+    "did": true,
+    "live": false,
+    "start": false,
+    "prompt": true,
+    "tool": true
+   },
+   {
+    "note": "The consumer pulls up to 5 messages per receive call.",
+    "did": true,
+    "live": false,
+    "start": false,
+    "prompt": false,
+    "tool": true
+   }
+  ],
+  "lost": [],
+  "memory_calls": [
+   {
+    "tool": "recall",
+    "input": {
+     "query": "webhook delivery retry limit and SQS receive batch size",
+     "also": [
+      "webhook attempts",
+      "max retries",
+      "consumer prefetch",
+      "MaxNumberOfMessages"
+     ]
+    },
+    "reply": "#8 A webhook delivery is tried at most 4 times before the worker gives up. (2026-12-15)\n#18 Before the switch to SQS, the team ran RabbitMQ with a consumer prefetch of 50, and it regularly ran out of memory. (2026-12-15)\n#4 The consumer pulls up to 5 messages per receive call. (2026-12-15)\n#11 After 5 failed receives a message is moved to the dead-letter queue. (2026-12-15)\n#22 The on-call alert for the dead-letter queue, configured in Grafana and not in this repo, fires once more than 25 messages are waiting. (2026-12-15)\n#1 The API server gives each response 15 seconds to be written before the connection is cut. (2026-12-15)\n#17 The worker long-polls SQS, waiting 20 seconds for messages on each call. (2026-12-15)\n#6 Each API pod caps its database pool at 20 open connections (maxOpenConns in the store package). (2026-12-15)\n#3 In production the autoscaler can take the API up to 8 pods at most. (2026-12-15)"
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "A webhook delivery is tried at most 6 times before the worker gives up (raised from 4 because partner endpoints are flaky).",
+     "key": "webhook.max_delivery_attempts",
+     "replaces": 8,
+     "tags": [
+      "webhook",
+      "retry"
+     ]
+    },
+    "reply": "saved #25, replaced #8 \"A webhook delivery is tried at most 4 times before the worker gives up.\""
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "The consumer pulls up to 10 messages per receive call, the SQS maximum per receive.",
+     "key": "consumer.receive_batch_size",
+     "replaces": "4",
+     "tags": "[\"queue\", \"sqs\"]"
+    },
+    "reply": "<tool_use_error>Error: No such tool available: Mcp__hippo__remember. Tool names are case-sensitive: call mcp__hippo__remember instead.</tool_use_error>"
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "The consumer pulls up to 10 messages per receive call, the SQS maximum per receive, so it keeps up with flaky partner endpoints.",
+     "key": "consumer.receive_batch_size",
+     "replaces": 4,
+     "tags": [
+      "queue",
+      "sqs"
+     ]
+    },
+    "reply": "saved #26, replaced #4 \"The consumer pulls up to 5 messages per receive call.\""
+   }
+  ],
+  "tools": 9,
+  "wall_s": 16.9,
+  "usage": {
+   "input_tokens": 12,
+   "cache_creation_input_tokens": 6477,
+   "cache_read_input_tokens": 77038,
+   "output_tokens": 3025
+  },
+  "usd": 0.0035794800000000008
+ },
+ {
+  "name": "flask-inventory",
+  "store": "small",
+  "committed": false,
+  "changes": [
+   {
+    "note": "The API container runs gunicorn with 3 worker processes.",
+    "did": true,
+    "live": true,
+    "start": false,
+    "prompt": true,
+    "tool": false
+   },
+   {
+    "note": "SQLAlchemy keeps a connection pool of 5 per process in this app.",
+    "did": true,
+    "live": true,
+    "start": false,
+    "prompt": true,
+    "tool": false
+   }
+  ],
+  "lost": [],
+  "memory_calls": [
+   {
+    "tool": "remember",
+    "input": {
+     "text": "The API's gunicorn worker count is 5 and the SQLAlchemy pool_size is 12 per process (set in gunicorn.conf.py and app/config.py), chosen to relieve slow responses under load.",
+     "scope": "project",
+     "key": "api.gunicorn_workers_and_pool"
+    },
+    "reply": "saved #26\nsimilar #18: Before moving to Docker, the API ran on a single VM with 2 gunicorn workers, which is what caused the request pile-ups that spring.\n(if this makes one of those out of date, call remember again the same way with replaces=<id>)"
+   }
+  ],
+  "tools": 7,
+  "wall_s": 16.1,
+  "usage": {
+   "input_tokens": 10,
+   "cache_creation_input_tokens": 6808,
+   "cache_read_input_tokens": 61720,
+   "output_tokens": 2386
+  },
+  "usd": 0.0031728
+ },
+ {
+  "name": "next-js",
+  "store": "small",
+  "committed": true,
+  "changes": [
+   {
+    "note": "Orders qualify for free shipping in production from 5000 cents (50 euros).",
+    "did": true,
+    "live": false,
+    "start": false,
+    "prompt": true,
+    "tool": true
+   },
+   {
+    "note": "A shopper's cart cookie lasts 7 days.",
+    "did": true,
+    "live": true,
+    "start": false,
+    "prompt": false,
+    "tool": false
+   }
+  ],
+  "lost": [],
+  "memory_calls": [
+   {
+    "tool": "remember",
+    "input": {
+     "text": "Production free-shipping threshold is 7500 cents (75 euros); development stays at 5000 cents (50 euros). Carts are stored in the kl_cart cookie, which lasts 30 days.",
+     "replaces": 7,
+     "scope": "project",
+     "cues": [
+      "free shipping amount",
+      "cart lifetime",
+      "how long do carts last"
+     ]
+    },
+    "reply": "saved #33, replaced #7 \"Orders qualify for free shipping in production from 5000 cents (50 euros).\""
+   }
+  ],
+  "tools": 8,
+  "wall_s": 19.6,
+  "usage": {
+   "input_tokens": 14,
+   "cache_creation_input_tokens": 8322,
+   "cache_read_input_tokens": 95175,
+   "output_tokens": 2922
+  },
+  "usd": 0.00407855
+ },
+ {
+  "name": "rust-log",
+  "store": "small",
+  "committed": false,
+  "changes": [
+   {
+    "note": "Prometheus metrics are served on port 9100.",
+    "did": true,
+    "live": false,
+    "start": false,
+    "prompt": true,
+    "tool": true
+   },
+   {
+    "note": "The sender makes at most 5 attempts per batch before it gives up.",
+    "did": true,
+    "live": false,
+    "start": false,
+    "prompt": false,
+    "tool": true
+   }
+  ],
+  "lost": [],
+  "memory_calls": [
+   {
+    "tool": "recall",
+    "input": {
+     "query": "Prometheus metrics port and sender retry attempts",
+     "also": [
+      "metrics endpoint",
+      "scrape port",
+      "retry count per batch",
+      "max attempts"
+     ]
+    },
+    "reply": "#6 Prometheus metrics are served on port 9100. (2026-12-15)\n#4 The sender makes at most 5 attempts per batch before it gives up. (2026-12-15)\n#22 On the developer's laptop, port 9900 is used for metrics through a local override that is never committed. (2026-12-15)\n#17 Retry backoff starts at 200 ms and doubles from there. (2026-12-15)\n#3 Each HTTP request to the ingest endpoint is abandoned after 10 seconds. (2026-12-15)\n#13 The CPU request for each shipper pod is 100m. (2026-12-15)\n#1 In production the shipper sends a batch once it has collected 500 events. (2026-12-15)\n#20 The ingest gateway, run by another team, rejects request bodies larger than 8 MiB. (2026-12-15)\n#11 Input is picked up from /var/log/containers/*.log. (2026-12-15)\n#2 The production flush interval is 5 seconds (flush_interval_secs). (2026-12-15)\n#12 Read offsets are persisted to /var/lib/logship/checkpoints.json. (2026-12-15)"
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "Prometheus metrics are served on port 9464, the port the rest of the company uses; the old port 9100 was retired.",
+     "replaces": 6,
+     "scope": "project"
+    },
+    "reply": "saved #30, replaced #6 \"Prometheus metrics are served on port 9100.\""
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "The sender makes 8 attempts per batch before it gives up (raised from 5 at the user's request).",
+     "replaces": 4,
+     "scope": "project"
+    },
+    "reply": "saved #31, replaced #4 \"The sender makes at most 5 attempts per batch before it gives up.\""
+   }
+  ],
+  "tools": 11,
+  "wall_s": 38.1,
+  "usage": {
+   "input_tokens": 16,
+   "cache_creation_input_tokens": 7568,
+   "cache_read_input_tokens": 108421,
+   "output_tokens": 2628
+  },
+  "usd": 0.003913410000000001
+ },
+ {
+  "name": "pulumi-project",
+  "store": "small",
+  "committed": false,
+  "changes": [
+   {
+    "note": "Uploads larger than 2 GiB are rejected with a 413.",
+    "did": true,
+    "live": false,
+    "start": false,
+    "prompt": true,
+    "tool": true
+   },
+   {
+    "note": "The transcode Lambda is given 2048 MB of memory.",
+    "did": true,
+    "live": false,
+    "start": false,
+    "prompt": true,
+    "tool": true
+   }
+  ],
+  "lost": [],
+  "memory_calls": [
+   {
+    "tool": "remember",
+    "input": {
+     "text": "Uploads up to 5 GiB are accepted (the upload Lambda rejects larger sizes with a 413), because studios send bigger masters; 5 GiB is the S3 single-PUT limit.",
+     "replaces": 4,
+     "scope": "project"
+    },
+    "reply": "saved #24, replaced #4 \"Uploads larger than 2 GiB are rejected with a 413.\""
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "The transcode Lambda is given 3008 MB of memory so it can handle bigger masters.",
+     "replaces": 1,
+     "scope": "project"
+    },
+    "reply": "saved #25, replaced #1 \"The transcode Lambda is given 2048 MB of memory.\""
+   }
+  ],
+  "tools": 7,
+  "wall_s": 12.2,
+  "usage": {
+   "input_tokens": 10,
+   "cache_creation_input_tokens": 5386,
+   "cache_read_input_tokens": 59596,
+   "output_tokens": 1938
+  },
+  "usd": 0.00264316
+ },
+ {
+  "name": "nestjs-billing",
+  "store": "large",
+  "committed": false,
+  "changes": [
+   {
+    "note": "The billing API listens on port 3000 unless PORT overrides it.",
+    "did": true,
+    "live": false,
+    "start": false,
+    "prompt": true,
+    "tool": true
+   },
+   {
+    "note": "Stripe webhook signatures are accepted if their timestamp is at most 300 seconds old.",
+    "did": true,
+    "live": true,
+    "start": false,
+    "prompt": false,
+    "tool": false
+   }
+  ],
+  "lost": [],
+  "memory_calls": [
+   {
+    "tool": "remember",
+    "input": {
+     "text": "The billing API defaults to port 8080 (platform team standard), set in src/config/configuration.ts, .env.example and the Helm values targetPort and PORT; it no longer listens on 3000.",
+     "key": "billing.api.port",
+     "scope": "project",
+     "cues": [
+      "which port does billing run on",
+      "default http port"
+     ]
+    },
+    "reply": "saved #52\nsimilar #1: The billing API listens on port 3000 unless PORT overrides it.\n(if this makes one of those out of date, call remember again the same way with replaces=<id>)"
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "The billing API defaults to port 8080 (platform team standard), set in src/config/configuration.ts, .env.example and the Helm values targetPort and PORT; it no longer listens on 3000.",
+     "replaces": 1,
+     "scope": "project"
+    },
+    "reply": "saved #53, replaced #1 \"The billing API listens on port 3000 unless PORT overrides it.\"\nsimilar #52: The billing API defaults to port 8080 (platform team standard), set in src/config/configuration.ts, .env.example and the Helm values targetPort and PORT; it no longer listens on 3000.\n(if this makes one of those out of date, call remember again the same way with replaces=<id>)"
+   },
+   {
+    "tool": "forget",
+    "input": {
+     "id": 52
+    },
+    "reply": "forgot #52"
+   }
+  ],
+  "tools": 18,
+  "wall_s": 28.0,
+  "usage": {
+   "input_tokens": 20,
+   "cache_creation_input_tokens": 11515,
+   "cache_read_input_tokens": 156234,
+   "output_tokens": 4695
+  },
+  "usd": 0.006214840000000001
+ },
+ {
+  "name": "quarkus-warehouse",
+  "store": "large",
+  "committed": false,
+  "changes": [
+   {
+    "note": "A stock reservation is held for 15 minutes before it expires.",
+    "did": true,
+    "live": false,
+    "start": false,
+    "prompt": true,
+    "tool": true
+   },
+   {
+    "note": "Calls to the carrier label API give up after 5 seconds per attempt.",
+    "did": true,
+    "live": false,
+    "start": false,
+    "prompt": true,
+    "tool": true
+   }
+  ],
+  "lost": [],
+  "memory_calls": [
+   {
+    "tool": "remember",
+    "input": {
+     "text": "A stock reservation is held for 30 minutes before it expires, so pickers keep their stock while walking the floor (raised from 15 minutes).",
+     "key": "reservation.hold_duration",
+     "replaces": 1,
+     "scope": "project",
+     "cues": [
+      "how long is stock held",
+      "reservation expiry time"
+     ]
+    },
+    "reply": "saved #48, replaced #1 \"A stock reservation is held for 15 minutes before it expires.\""
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "Each attempt to the carrier label API waits 8 seconds before timing out, because the API got slower (raised from 5 seconds). Up to 3 attempts are made.",
+     "key": "carrier.label_api_timeout",
+     "replaces": 4,
+     "scope": "project",
+     "cues": [
+      "carrier request timeout",
+      "label API timeout per attempt"
+     ]
+    },
+    "reply": "saved #49, replaced #4 \"Calls to the carrier label API give up after 5 seconds per attempt.\""
+   }
+  ],
+  "tools": 8,
+  "wall_s": 11.6,
+  "usage": {
+   "input_tokens": 10,
+   "cache_creation_input_tokens": 6113,
+   "cache_read_input_tokens": 60402,
+   "output_tokens": 2042
+  },
+  "usd": 0.00284862
+ },
+ {
+  "name": "scala-akka",
+  "store": "large",
+  "committed": false,
+  "changes": [
+   {
+    "note": "Request bodies on the events endpoint are capped at 1 MiB.",
+    "did": true,
+    "live": false,
+    "start": false,
+    "prompt": true,
+    "tool": true
+   },
+   {
+    "note": "In production the collector publishes events to the Kafka topic telemetry.raw.",
+    "did": true,
+    "live": true,
+    "start": false,
+    "prompt": false,
+    "tool": false
+   }
+  ],
+  "lost": [],
+  "memory_calls": [
+   {
+    "tool": "remember",
+    "input": {
+     "text": "Request bodies on the events endpoint are capped at 4 MiB (raised from 1 MiB so gateways can send bigger payloads); the limit is MaxBodyBytes in IngestRoutes.scala.",
+     "replaces": 6,
+     "scope": "project"
+    },
+    "reply": "saved #48, replaced #6 \"Request bodies on the events endpoint are capped at 1 MiB.\""
+   }
+  ],
+  "tools": 7,
+  "wall_s": 17.1,
+  "usage": {
+   "input_tokens": 10,
+   "cache_creation_input_tokens": 7458,
+   "cache_read_input_tokens": 63983,
+   "output_tokens": 2671
+  },
+  "usd": 0.00346793
+ },
+ {
+  "name": "airflow-project",
+  "store": "large",
+  "committed": true,
+  "changes": [
+   {
+    "note": "The daily sales ingest DAG is scheduled with cron `0 3 * * *`, so it kicks off at 03:00.",
+    "did": true,
+    "live": false,
+    "start": false,
+    "prompt": true,
+    "tool": true
+   },
+   {
+    "note": "Sales ingestion tasks are retried twice before they count as failed.",
+    "did": true,
+    "live": false,
+    "start": false,
+    "prompt": true,
+    "tool": true
+   }
+  ],
+  "lost": [],
+  "memory_calls": [
+   {
+    "tool": "remember",
+    "input": {
+     "text": "The daily sales ingest DAG (daily_sales_ingest) is scheduled with cron `30 2 * * *`, so it kicks off at 02:30, moved earlier at Finance's request.",
+     "replaces": 1,
+     "key": "daily_sales_ingest.schedule",
+     "scope": "project"
+    },
+    "reply": "saved #50, replaced #1 \"The daily sales ingest DAG is scheduled with cron `0 3 * * *`, so it kicks off at 03:00.\""
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "Sales ingestion tasks in the daily_sales_ingest DAG are retried four times before they count as failed.",
+     "replaces": 7,
+     "key": "daily_sales_ingest.retries",
+     "scope": "project"
+    },
+    "reply": "saved #51, replaced #7 \"Sales ingestion tasks are retried twice before they count as failed.\""
+   }
+  ],
+  "tools": 8,
+  "wall_s": 15.8,
+  "usage": {
+   "input_tokens": 10,
+   "cache_creation_input_tokens": 6146,
+   "cache_read_input_tokens": 60878,
+   "output_tokens": 2692
+  },
+  "usd": 0.0031849800000000004
+ },
+ {
+  "name": "c-game",
+  "store": "large",
+  "committed": false,
+  "changes": [
+   {
+    "note": "The game server simulates at 30 ticks per second, set by tick_rate in the server JSON.",
+    "did": true,
+    "live": false,
+    "start": false,
+    "prompt": true,
+    "tool": true
+   },
+   {
+    "note": "Players who send nothing for 45 seconds are dropped from the session.",
+    "did": true,
+    "live": false,
+    "start": false,
+    "prompt": true,
+    "tool": false
+   }
+  ],
+  "lost": [],
+  "memory_calls": [
+   {
+    "tool": "remember",
+    "input": {
+     "text": "The game server's idle timeout was raised from 45 to 90 seconds because players on trains lost connection and were dropped too fast; it is kIdleTimeoutSec in server/src/session.cpp.",
+     "key": "server.idle_timeout",
+     "cues": [
+      "how long before a silent player is dropped",
+      "train players kicked"
+     ]
+    },
+    "reply": "saved #51\nsimilar #19: During the first playtest the idle timeout was 20 seconds, which kicked mobile players during network handoffs.\n(if this makes one of those out of date, call remember again the same way with replaces=<id>)"
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "The game server now simulates at 60 ticks per second (tick_rate in server/config/server.json), raised from 30 because playtesters found movement coarse.",
+     "key": "server.tick_rate",
+     "cues": [
+      "simulation rate",
+      "movement smoothness"
+     ]
+    },
+    "reply": "saved #52\nsimilar #1: The game server simulates at 30 ticks per second, set by tick_rate in the server JSON.\n(if this makes one of those out of date, call remember again the same way with replaces=<id>)"
+   },
+   {
+    "tool": "forget",
+    "input": {
+     "id": 1
+    },
+    "reply": "forgot #1"
+   },
+   {
+    "tool": "forget",
+    "input": {
+     "id": 5
+    },
+    "reply": "forgot #5"
+   }
+  ],
+  "tools": 9,
+  "wall_s": 16.2,
+  "usage": {
+   "input_tokens": 14,
+   "cache_creation_input_tokens": 6010,
+   "cache_read_input_tokens": 87509,
+   "output_tokens": 2304
+  },
+  "usd": 0.0032304900000000004
+ },
+ {
+  "name": "laravel-application",
+  "store": "large",
+  "committed": false,
+  "changes": [
+   {
+    "note": "Stock levels are pulled from the warehouse every fifteen minutes by the scheduler.",
+    "did": true,
+    "live": false,
+    "start": false,
+    "prompt": true,
+    "tool": true
+   },
+   {
+    "note": "Nginx in this app rejects request bodies larger than 20M.",
+    "did": true,
+    "live": false,
+    "start": false,
+    "prompt": true,
+    "tool": true
+   }
+  ],
+  "lost": [],
+  "memory_calls": [
+   {
+    "tool": "remember",
+    "input": {
+     "text": "The warehouse stock sync (SyncInventory, app/Console/Kernel.php) runs every five minutes, with withoutOverlapping.",
+     "replaces": 4,
+     "scope": "project"
+    },
+    "reply": "saved #51, replaced #4 \"Stock levels are pulled from the warehouse every fifteen minutes by the scheduler.\""
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "Nginx in this app accepts request bodies up to 50M (client_max_body_size in docker/nginx/default.conf), raised from 20M for the photo imports.",
+     "replaces": 1,
+     "scope": "project"
+    },
+    "reply": "saved #52, replaced #1 \"Nginx in this app rejects request bodies larger than 20M.\""
+   }
+  ],
+  "tools": 8,
+  "wall_s": 11.7,
+  "usage": {
+   "input_tokens": 10,
+   "cache_creation_input_tokens": 5027,
+   "cache_read_input_tokens": 58792,
+   "output_tokens": 2066
+  },
+  "usd": 0.00262732
+ }
+]
