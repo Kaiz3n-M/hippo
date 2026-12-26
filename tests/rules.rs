@@ -180,3 +180,67 @@ fn nothing_is_marked_while_saving_is_paused() {
     p.cli(&["rules", "--add", &plain.to_string()]);
     assert_eq!(tags(), before);
 }
+
+#[test]
+fn two_that_differ_stand_together_and_the_older_is_marked() {
+    let p = Place::new("differ");
+    let old = p.remember("SQL keywords are always written in upper case.");
+    p.remember("Always ask before you add a dependency to the project.");
+    p.remember("Never use tabs in Swift files, always four spaces.");
+    let new = p.remember("SQL keywords are always written in lower case.");
+    let out = p.cli(&["rules"]);
+    let l: Vec<&str> = out.lines().collect();
+    let at = l.iter().position(|x| x.contains(&format!("#{new} SQL"))).expect(&out);
+    assert!(l[at].ends_with(&format!("; differs from #{old})")), "{out}");
+    assert!(l[at + 1].contains(&format!("#{old} SQL")), "{out}");
+    assert!(l[at + 1].ends_with(&format!("; maybe outdated: #{new} is newer and differs)")), "{out}");
+    assert_eq!(out.matches("maybe outdated").count(), 1, "{out}");
+}
+
+#[test]
+fn what_an_agent_suggests_is_offered_and_not_confirmed() {
+    let p = Place::new("suggest");
+    let a = p.remember("Labels for the oven go on the left shelf");
+    let b = p.remember("The oven's labels are on the right shelf these days");
+    let no = p.remember(RULE);
+    p.cli(&["rules", "--remove", &no.to_string()]);
+    let text = p.cli(&["rules", "--review"]);
+    assert!(
+        text.contains(&format!("#{a} Labels")) && text.contains("--suggest") && !text.contains(RULE),
+        "{text}"
+    );
+    let said = p.cli(&[
+        "rules",
+        "--suggest",
+        &a.to_string(),
+        &format!("{no}"),
+        "99",
+        "--outdated",
+        &format!("{a}:{b}"),
+        "7:x",
+    ]);
+    assert!(said.contains("1 of them maybe outdated") && said.contains("Not a note here: 99 7:x"), "{said}");
+    let out = p.cli(&["rules"]);
+    let first = out.split("Doubtful").next().unwrap();
+    assert!(
+        first.contains(&format!("#{b} The oven")) && first.contains(&format!("maybe outdated: #{b} ")),
+        "{out}"
+    );
+    assert!(!out.contains(RULE), "what the user said is no rule stays none: {out}");
+    assert!(!p.start().contains("<hippo-rules>"));
+    p.cli(&["pause"]);
+    assert!(!p.cmd(&["rules", "--suggest", &a.to_string()]).status().unwrap().success());
+}
+
+#[test]
+fn a_long_store_is_reviewed_page_by_page_and_offers_80_lines() {
+    let p = Place::new("long");
+    p.fill(900, |i| {
+        format!("The {} shelf number {i} has labels that are kept in order", ["left", "right"][i % 2])
+    });
+    assert!(p.cli(&["rules", "--review"]).contains("hippo rules --review 2"));
+    assert!(p.cli(&["rules", "--review", "2"]).contains("shelf number"));
+    assert_eq!(p.cli(&["rules", "--review", "90"]), "no more notes\n");
+    let n = p.cli(&["rules"]).lines().filter(|l| l.starts_with("  #")).count();
+    assert!(n <= 80, "{n}");
+}

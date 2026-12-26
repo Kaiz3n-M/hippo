@@ -602,11 +602,8 @@ pub fn status(engine: &Engine) -> Result<Vec<(bool, String)>> {
     Ok(out)
 }
 
-/// The numbers in a line somebody typed: "3 5-7", "all" for each of `from`.
-fn numbers(l: &str, from: &[i64]) -> std::result::Result<Vec<i64>, String> {
-    if l.trim().eq_ignore_ascii_case("all") {
-        return Ok(from.to_vec());
-    }
+/// The numbers in a line somebody typed: "3 5-7".
+pub fn numbers(l: &str, from: &[i64]) -> std::result::Result<Vec<i64>, String> {
     let mut out: Vec<i64> = Vec::new();
     for w in l.split(|c: char| c.is_whitespace() || c == ',').filter(|w| !w.is_empty()) {
         let n = |s: &str| s.trim_start_matches('#').parse::<i64>().ok();
@@ -648,14 +645,14 @@ pub fn ask(
     let mut done = false;
     let mine = of(engine, ns)?;
     if !mine.is_empty() {
-        write!(out, "{}", rules::list("Rules you confirmed", &mine))?;
+        write!(out, "{}", rules::list("Rules you confirmed", &mine, &HashMap::new()))?;
     }
     let parts = rules::parts(engine, ns, all)?;
     if mine.is_empty() && parts.is_empty() {
         writeln!(out, "no rules stored for this project")?;
     }
     for part in &parts {
-        write!(out, "\n{}", rules::list(part.title, &part.mems))?;
+        write!(out, "\n{}", rules::list(part.title, &part.mems, &part.older))?;
         let from: Vec<i64> = part.mems.iter().map(|m| m.id).collect();
         let q = if part.sure {
             "\nWhich of these are your rules? Numbers, such as 12 15-19, or all (Enter for none): "
@@ -664,7 +661,14 @@ pub fn ask(
         };
         let ids = loop {
             let Some(l) = read(out, q)? else { return Ok(done) };
-            if !part.sure && l.eq_ignore_ascii_case("all") {
+            if l.eq_ignore_ascii_case("all") {
+                if part.sure {
+                    let n = from.iter().filter(|id| part.older.contains_key(id)).count();
+                    if n > 0 {
+                        writeln!(out, "Left out {n} that may be outdated.")?;
+                    }
+                    break part.every();
+                }
                 writeln!(out, "\"all\" is for the first list only: these need their numbers.")?;
                 continue;
             }
@@ -674,9 +678,45 @@ pub fn ask(
             }
         };
         let by: HashMap<i64, &Memory> = part.mems.iter().map(|m| (m.id, m)).collect();
-        let (no, yes): (Vec<i64>, Vec<i64>) = ids.into_iter().partition(|id| refused(by[id]).is_some());
+        let (no, mut yes): (Vec<i64>, Vec<i64>) = ids.into_iter().partition(|id| refused(by[id]).is_some());
         for id in no {
             writeln!(out, "#{id} was left out: {}", refused(by[&id]).unwrap_or_default())?;
+        }
+        // Two that differ: only the user knows which one holds.
+        let mut pairs: Vec<(i64, i64)> = part.older.iter().map(|(a, b)| (*a, *b)).collect();
+        pairs.sort_unstable();
+        let mut held: Vec<Memory> = mine.iter().chain(&part.mems).cloned().collect();
+        for (old, new) in pairs {
+            let has = self::ids(engine.conn())?;
+            let on = |id: &i64, yes: &[i64]| yes.contains(id) || has.contains(id);
+            if !(on(&old, &yes) && on(&new, &yes)) || !(yes.contains(&old) || yes.contains(&new)) {
+                continue;
+            }
+            held.sort_by_key(|m| std::cmp::Reverse((m.created_at, m.id)));
+            let two: Vec<Memory> = held.iter().filter(|m| m.id == old || m.id == new).cloned().collect();
+            let only = HashMap::from([(old, new)]);
+            write!(out, "\n{}", rules::list("Of the same thing, and they differ", &two, &only))?;
+            // What is ticked no more, and whether the user said so of one.
+            let (gone, lost) = loop {
+                let Some(l) =
+                    read(out, "Which one holds? Its number, or both (Enter to leave it as it was): ")?
+                else {
+                    return Ok(done);
+                };
+                match l.trim_start_matches('#') {
+                    "" => break (yes.iter().copied().filter(|id| [old, new].contains(id)).collect(), false),
+                    b if b.eq_ignore_ascii_case("both") => break (vec![], false),
+                    n if n == old.to_string() => break (vec![new], true),
+                    n if n == new.to_string() => break (vec![old], true),
+                    _ => writeln!(out, "Type {new}, {old} or both.")?,
+                }
+            };
+            yes.retain(|id| !gone.contains(id));
+            take_back(engine.conn(), &gone)?;
+            // The one that lost is offered no more; it stays stored.
+            if lost {
+                engine.mark_rules(&gone, false, true)?;
+            }
         }
         if !yes.is_empty() {
             confirm(engine.conn(), &yes)?;
@@ -1009,6 +1049,49 @@ mod tests {
     }
 
     #[test]
+    fn of_two_that_differ_the_user_says_which_one_holds() {
+        let (_d, root, _claude, mut e, _) = place("differ");
+        let old = "SQL keywords are always written in upper case, never in lower case";
+        let new = "SQL keywords are always written in lower case, never in upper case";
+        let [old, new] = [old, new].map(|t| e.remember("shop", t, None, &[], None).unwrap().id);
+        // "all" leaves the older one out.
+        let p = rules::parts(&mut e, "shop", true).unwrap();
+        assert!(p[0].older.get(&old) == Some(&new) && p[0].every().contains(&new));
+        assert!(!p[0].every().contains(&old));
+        // Both ticked: neither, then a word that is no answer, then the older one.
+        let both = format!("{old} {new}");
+        let said = typed(&mut e, &root, &format!("{both}\n\n\n\nno\n"));
+        assert!(said.contains("Which one holds?"), "{said}");
+        assert!(ids(e.conn()).unwrap().is_empty(), "{said}");
+        let said = typed(&mut e, &root, &format!("{both}\nwhat\n{old}\n\n\nno\n"));
+        assert!(said.contains(&format!("Type {new}, {old} or both.")), "{said}");
+        assert_eq!(ids(e.conn()).unwrap(), HashSet::from([old]));
+        let offered = rules::parts(&mut e, "shop", false).unwrap();
+        let lost = |p: &rules::Part| p.mems.iter().any(|m| m.id == new);
+        assert!(!offered.iter().any(lost), "the one that lost is offered no more");
+        // One that differs from a confirmed one: asked too, and it takes its place.
+        let newer = "SQL keywords are always written in small capitals, never in lower case";
+        let newer = e.remember("shop", newer, None, &[], None).unwrap().id;
+        typed(&mut e, &root, &format!("{newer}\n\n\n\nno\n"));
+        assert_eq!(ids(e.conn()).unwrap(), HashSet::from([old]), "Enter changes nothing");
+        let said = typed(&mut e, &root, &format!("{newer}\n{newer}\n\n\nno\n"));
+        assert!(said.contains("Which one holds?"), "{said}");
+        assert_eq!(ids(e.conn()).unwrap(), HashSet::from([newer]));
+    }
+
+    #[test]
+    fn both_may_hold_and_then_nobody_asks_again() {
+        let (_d, root, _claude, mut e, _) = place("both");
+        let a = "SQL keywords are always written in upper case in migrations";
+        let b = "SQL keywords are always written in lower case in reports";
+        let [a, b] = [a, b].map(|t| e.remember("shop", t, None, &[], None).unwrap().id);
+        let said = typed(&mut e, &root, &format!("{a} {b}\nboth\n\n\nno\n"));
+        assert!(said.contains("Which one holds?"), "{said}");
+        assert_eq!(ids(e.conn()).unwrap(), HashSet::from([a, b]));
+        assert!(!typed(&mut e, &root, "\n\n\nno\n").contains("differ"));
+    }
+
+    #[test]
     fn forget_says_where_a_rule_still_stands() {
         let (_d, root, claude, mut e, [a, b]) = place("stands");
         tick_all(&mut e, &root);
@@ -1063,7 +1146,7 @@ mod tests {
     fn numbers_as_typed() {
         let from = [12, 15, 16, 19, 3];
         assert_eq!(numbers("12, #15-20 15", &from), Ok(vec![12, 15, 16, 19]));
-        assert_eq!(numbers("ALL", &from), Ok(from.to_vec()));
+        assert_eq!(numbers("all", &from), Err("all".into()), "for `ask` to read");
         assert_eq!(numbers("12 13", &from), Err("13".into()));
         assert_eq!(numbers("19-12", &from), Err("19-12".into()));
         assert_eq!(numbers("", &from), Ok(vec![]));

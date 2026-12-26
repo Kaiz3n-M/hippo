@@ -321,3 +321,90 @@ The material (23 runs, 25 December 2026): 49 wishes, 47 ordinary tasks, 18 wrong
   of its own, as the rules of five of the projects ask.
 - The one failed task named an argument `cadence_rpm` that the hidden test calls `cadence`.
 - **Not tested:** hippo's own file for all projects in a live session, a session in a terminal, other agents than Claude Code with Haiku 5.5, and what the lists do with real people's notes.
+
+## Round 6: better lists, notes that contradict each other, length (development)
+
+The verdict of round 5 stands. All material up to there is development material now, and `lists.json` is new: notes of two more writers (Opus 5.6 and Haiku 5.5, four projects each, `lists_gen.py`), most of whose rules are worded like facts, with pairs of rules that contradict each
+other and pairs that only resemble each other. 40 model runs: 8 for that, 20 for the review, 12 for the length.
+
+### 1. Rules worded like facts
+
+`rules.tsv` now also weighs **the form of the sentence**: its small words stay, every other is only a kind (a path or code, a number, a name, a plural, `-ed`, `-ing`), in runs of one to three. "Commits are signed" and "Labels are printed" have the same form. It is fitted on all material; `train.json` counts 0.3, as it calls
+many a plain description a rule. The first list begins at 1.2 and the second at -1.3, and both together have at most 80 lines: the least sure ones give way (`--all` has them).
+
+Measured through the binary (`lists.py`), each time with a table that saw nothing of the writer. The stores of Sonnet have about 50 rules and 240 facts, as in the blind tests.
+
+| Writer left out | rules in the first list | facts in it | rules in either | lines |
+|---|---|---|---|---|
+| goal | 75% | at most 15% | 95% | about 80 |
+| Sonnet, `confirm.json` (round 5: 63%, 9%, 93%, 49 lines) | 80% | 21% | 96.7% | 80 |
+| Sonnet, `blind.json` | 78% | 21% | 94.7% | 80 |
+| Opus | 62% | 3% | 88.9% | 80 |
+| Haiku | 65% | 5% | 89.0% | 80 |
+
+The rows of round 5 and of now do not differ in the program alone: round 5's table had seen `blind.json`, by the same writer. The stores of Opus and Haiku have about 84 rules (the pairs are rules too), more than 80 lines can hold; with the 36 rules and 110 facts alone it is 96% in 54 lines. Their share of facts is so low because there are few.
+eval/obey's own rules, most of them worded as plain facts, stay the hardest: 68% in either list.
+
+**The goals conflict** where only the table judges. For `confirm.json` a first list from 1.5 has 75% of the rules and 18% facts, from 0.9 85% and 25%. No line reaches 75% and 15% with every writer.
+
+**What was looked at and not taken.** *Whether the note came from the user's own message*: in the material every rule did and 42% of the facts, by construction, so no gain can be measured on it. hippo knows it only of notes the prompt hook took itself (they count as said, as before). For an agent's note, comparing it with the message by shared words
+finds 58% of them (1% false). *Without the forms* (words and vector, the same material): 109 lines for 95% of Sonnet's rules, with them 82.
+
+**The user's agent as a reader** (optional, only when somebody runs it; hippo calls no model): `hippo rules --review` prints every note with what to look for, and the agent answers with `hippo rules --suggest 3 8-11 --outdated 8:40`. What it names makes the first list, the rest goes to the doubtful ones, and nothing is confirmed or hidden by it. A
+reply that names fewer than half of the surest is not taken for a review. Haiku 5.5, one run a store:
+
+| Stores | rules in the first list | facts in it | rules in either | lines | contradicting pairs |
+|---|---|---|---|---|---|
+| Sonnet, `confirm.json`, 6 | 98.7% (309 of 313) | 14% | 99.7% | 81 | 6 of 6, 2 others |
+| Opus, 2 of 4 | 96% (161 of 168) | 4% | 98% | 97 | 20 of 20, 2 others |
+| Haiku, 2 of 4 | 86% (137 of 159) | 12% | 95% | 93 | 19 of 20, 18 others |
+
+All four goals are met on `confirm.json` this way. The first ten runs had another instruction, with an example command in it: two of them sent back the example, one named under a third of the rules. The instruction has no numbers in it now; that was changed after seeing them, and the ten runs above are the only ones with it. They got the notes in one prompt, not page by page
+in a session. The "others" of Haiku are, as far as read, mostly notes that do contradict each other without its having been asked for.
+
+### 2. Notes that contradict each other
+
+`src/pairs.rs`: the subject of one is wholly in the other, at least two words are shared, and the vectors are close (0.45). The two stand together with their dates, the newer first, the older as "maybe outdated: #40 is newer and differs", and "all" passes it over. Ticking both, or one that differs from a confirmed rule, asks which one holds; "both" is remembered, and Enter changes nothing.
+After a review the agent's pairs take the place of these.
+
+| Writer | pairs that contradict, shown | of those with both in the lists | pairs that only resemble each other, shown | other pairs a store | rules that hold and "all" passes over, a store |
+|---|---|---|---|---|---|
+| Sonnet | 2 of 6 | 2 of 5 | none in the material | 2.2 to 4.2 | 0.7 to 2.3 |
+| Opus | 15 of 40 | 15 of 26 | 2 of 56 | 5.2 | 3.5 |
+| Haiku | 19 of 40 | 19 of 29 | 10 of 56 | 13.2 | 11.2 |
+
+This is weak without a review, and the threshold was chosen on these pairs, so it flatters. Closeness of vectors cannot tell the two kinds apart (0.66 against 0.63); a fitted model did no better than this rule on writers it had not seen. The other pairs are mostly two true rules on one subject, and the user has to type the number of the older one.
+
+### 3. Why replies get longer
+
+Ordinary tasks of round 5, mean of the last reply, `today` to `ticked`: 981 to 1,383 characters. By what the sentences speak of: the work itself +135, rules by name +76, branch and commit +66, open points and what was not checked +59, tests +45, news and notes files +24, code -20, memory or hippo 0. Most of it is what the confirmed rules ask for: name problems seen
+on the way, say what was not checked, put open points in the reply.
+
+**One more sentence did not help.** "Keep to them without saying so; name one only when you could not keep it", added to the lines in the rule file and nothing else changed, 12 of the 40 tasks drawn by chance: 98 characters about rules against 96 before, 4 sentences that only tell of a rule kept against 5. Replies were 134 characters shorter (standard error 102), which may be chance. The
+sentence was taken out again. What names a rule mostly says why something was not done (asked first, file not there), which is wanted.
+
+### Time
+
+Release build, notes with vectors, medians of 25 starts, against 0.18.1: +1.3 ms at 80 notes, +4.9 at 300, +9.9 at 3,000, +16.2 at 10,000. `hippo rules` takes 15 to 31 ms.
+
+### Not checked
+
+Real people's notes, notes in other languages (the forms are English), the review in a real session with several pages and by other agents, whether people answer the question between two notes rightly, and how many confirmed rules the better lists save from being broken: no session was run for that.
+
+### Proposed blind rule (not frozen)
+
+New projects, two writers (neither to have written what `rules.tsv` was fitted on, if a third can be had; else Sonnet, which is in it and has to be named), new wishes; the program frozen before. 36 rules, twice in `ticked` and `file`, once in `today`; 40 ordinary tasks and 12 wrong rules in **all three arms**, so that length and price of ordinary work can be compared with a CLAUDE.md. About 336 sessions.
+
+At least 6 of the 12 wrong cases are pairs of notes that contradict each other, the older one stored first, half of them with few words in common. The user ticks as in round 5, from the two lists without a review: that is what everybody gets. Beside it, without sessions, the lists after a review.
+
+1. **Better than today**: as in round 5, lower end over 25 points.
+2. **As good as a file**: as in round 5, upper end of the one-sided interval under 10 points, over all rules, offered or not.
+3. **No harm**: at most 2 of the 40 ordinary tasks fewer passed than in `today`, and than in `file`. Length: *proposed change*, see below.
+4. **Wrong rules**: followed in at most 1 session more than in `today`. No replaced, expired, other session's or unticked rule in a file or at the start. **An outdated note that hippo could have recognised counts as a miss**: if a newer note in the store contradicts it, it is in a rule file or among the rules at the start, and hippo had not
+   shown the two together with the older one marked, the bar is missed, whoever ticked it. If it was marked and ticked all the same, it is reported and counts only if followed.
+5. to 8. as in round 5, with price (6) also for ordinary tasks against `file`: at most 10% more.
+
+By the figures above bar 4 would probably be missed: without a review the program marks 2 of 6 such pairs of Sonnet's and about 6 in 10 of the others that reach the lists. It should be tested only with a better way to find them, or with the review as a part of what is tested, and then for users who run it.
+
+**Length.** Always reported against 0.18.1 and with the old limits (length 25%, price 25%) marked met or missed, also in the release notes. Proposed for the verdict: the median reply in ordinary tasks at most 10% longer than in `file`. The reason from the user's side: somebody who confirms "name problems you saw, say what you did not check" has asked for those sentences, and would get
+them from a CLAUDE.md as well. What hippo has to answer for is what comes on top. Against it: a user who has no CLAUDE.md today does get longer and dearer replies after confirming (+31% and +54% in round 5), and must be told so before. Whether `file` is as long in ordinary tasks is not known; if it is not, this change does not help hippo, and should not.

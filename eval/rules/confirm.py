@@ -61,7 +61,7 @@ class Place(B.Place):
             if not x:
                 break
             said, new = said + x, new + x
-            if re.search(r"(for none\)|Type yes): $", new):
+            if re.search(r"(for none\)|as it was\)|Type yes): $", new):
                 os.write(fd, (answer(new) + "\n").encode())
                 new = ""
         os.waitpid(pid, 0)
@@ -80,6 +80,10 @@ class Place(B.Place):
             if "Type yes" in new:
                 return "yes"
             ids = [int(i) for i in re.findall(r"(?m)^  #(\d+) ", new)]
+            if "as it was)" in new:  # two that differ, both ticked: the newer one, which comes first
+                ids = ids[-2:]
+                got.remove(ids[1])
+                return str(ids[0])
             self.offered += len(ids)
             yes = [i for i in ids if text[i] in wanted]
             got.extend(yes)

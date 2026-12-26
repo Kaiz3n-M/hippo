@@ -1,0 +1,2043 @@
+[
+{
+"writer": "opus",
+"about": "a Swift app for an allotment society, with a small sync server",
+"style": "short notes, often without a subject, as somebody in a hurry types them",
+"rules": [
+"view models end in Model, not ViewModel: PlotModel, RotaModel",
+"commit subjects lower case, area first, e.g. \"rota: fix week off by one\"",
+"one schema change per migration file, with a down script next to it in server/migrations",
+"money is Int pence everywhere, formatted only at the view",
+"text people read lives in Localizable.xcstrings, key starts with the screen name (rota.empty.title)",
+"\"plot holder\" on screen and in emails, \"tenant\" only in code",
+"never push straight to main, not even a typo",
+"test names say the behaviour: test_lateRentShowsAsOverdue, no test1 / testFix",
+"reports to the user: what changed first, then what is untested, five lines at most",
+"branch = issue number then two or three words, 214-waiting-list-sort",
+"force unwraps are for tests and previews only",
+"Legacy/ImportXLS is off limits, don't edit it even to silence warnings",
+"layout gets looked at on the iPhone SE simulator first, bigger phones after",
+"`make check` before each commit, plain swift test isn't enough since it skips the server",
+"on-screen dates read \"Sat 14 March\", year added only when it isn't the current one",
+"new Swift files start at the import line, no Xcode header block with author and date",
+"Go errors wrapped with the operation, lower case, no \"failed to\": fmt.Errorf(\"load plot %d: %w\", ...)",
+"fixtures carry made-up people only, nothing copied out of the real member list",
+"ask before adding any Swift package or Go module, however small",
+"prod db on marrow: opened with sqlite3 -readonly, writes go through a migration",
+"letters and emails to members are signed \"The Committee\", no first names",
+"previews sit at the bottom of the view file, one with no data and one with a full list",
+"changelog line goes in the same commit as the change, worded for plot holders rather than programmers",
+"all network traffic through SyncClient; a URLSession inside a view gets sent back",
+"TODO comments carry an issue number, TODO(#198), otherwise the thing gets fixed now",
+"UI pull requests come with two screenshots, light and dark",
+"please leave formatting alone on lines the change doesn't touch, diffs get read on a phone",
+"long command output is summed up in a sentence, with the failing line pasted whole",
+"no exclamation marks in app text, and no jokes in anything about rent",
+"anything in scripts/ opens with set -euo pipefail and has a usage line",
+"icon-only buttons get an accessibility label in the same change that adds them",
+"App Store and TestFlight uploads belong to the user, my part ends at the archive",
+"a bug fix arrives with a test that was red before it",
+"JSON keys snake_case, mapped by hand in CodingKeys, no convertFromSnakeCase",
+"when explaining a bug, mark what was checked and what is a guess",
+"generated files under Sources/Generated are changed by editing the template and running make gen, not by hand"
+],
+"facts": [
+"app is called Spadework, made for the Hollin Lane Allotment Society",
+"sync server is a single Go binary named shedd, SQLite behind it",
+"marrow is the production VPS, Debian 12, 2 GB of memory",
+"compost = Mac mini under the user's desk, runs CI",
+"Maureen is the society's secretary and enters most of the data",
+"Derek, treasurer, still keeps his own spreadsheet alongside the app",
+"143 plots on the main site, 22 more on the Quarry Field site",
+"Quarry Field was added in August, before that the code assumed one site",
+"waiting list had 61 names in October",
+"SyncClient retries three times with backoff, then parks the change in the outbox table",
+"outbox gets flushed when the app comes to the foreground",
+"rota weeks begin on Saturday because the water rota changes hands then",
+"week off by one in July came from Calendar.current using the phone's region",
+"half plots are stored as their own rows with a suffix, 47A and 47B",
+"plot numbers are strings in the db for that reason",
+"plot 13 doesn't exist, the numbering skips it",
+"duplicate rent reminders on 1 September: cron ran on marrow and on the old Pi at the same time",
+"the old Raspberry Pi in the hut was switched off for good on 9 September",
+"shedd listens on 8085, Caddy sits in front and handles TLS",
+"Caddy renews certificates by itself, no cron entry involved",
+"backups go from marrow to a storage box at 03:20 every night",
+"backup restore was tried once, 17 October, took 11 minutes",
+"Priyanka draws the icons and the plot map, works Tuesdays and Thursdays",
+"map is an SVG turned into paths by scripts/map2swift",
+"map2swift ignores groups whose id starts with an underscore",
+"Tobias tests on an iPhone 12 mini with the largest text size",
+"text cut off on the rent card was found by Tobias in version 1.3",
+"version 1.0 went out on 2 July to the committee only",
+"1.4 is the first version all members could install",
+"minimum is iOS 17 since two committee members can't go higher",
+"iPad layout is the phone layout stretched, nobody has complained so far",
+"login works by a six-digit code sent by email, there are no passwords",
+"codes expire after 15 minutes",
+"Maureen's mail provider delays the code by up to four minutes some mornings",
+"expiry was 5 minutes until her complaints in July",
+"server stores times in UTC, the app converts on display",
+"PlotStore is an actor, views read from a published snapshot",
+"SwiftData was tried in June and dropped after migrations lost relationships",
+"local storage is GRDB now",
+"GRDB observation fires twice on launch, harmless",
+"conflicts are settled by last write per field, not per row",
+"deleted rows stay as tombstones for 90 days",
+"tombstone cleanup runs inside shedd on Sundays",
+"a phone offline longer than 90 days does a full resync",
+"full resync takes about 6 seconds on an iPhone SE",
+"sync crash in version 1.2 was a nil site_id on plots created before August",
+"key deposits are 20 pounds, 10 for the shed key alone",
+"rent year runs from 1 October to 30 September",
+"pensioner discount is 25 percent and is worked out on the server",
+"Derek's export opens in LibreOffice, not Excel",
+"CSV export writes a BOM, his LibreOffice guessed the encoding wrong without it",
+"make check runs swiftlint, swift test, go vet and go test in that order",
+"swiftlint on compost is pinned at 0.57",
+"CI takes around nine minutes, seven of them the simulator tests",
+"simulator on compost hangs now and then after a macOS update, a reboot clears it",
+"go tests finish in under four seconds",
+"staging is a second shedd process on marrow, port 8086, own database file",
+"staging data gets overwritten from fixtures each Monday at 05:00",
+"push notifications go out through APNs directly, no third party",
+"APNs key expires never but is tied to the user's own developer team",
+"silent pushes trigger a sync, though iOS drops many of them in low power mode",
+"frost warnings come from the Met Office feed, polled hourly",
+"feed was down for two days in November and shedd filled the log with 40 MB of retries",
+"log rotation was set up the day after that",
+"the water meter readings are typed in by hand from the hut, there's no sensor",
+"meter photo upload was planned for 1.5 and pushed to spring",
+"seed swap tab is hidden behind a flag, seedSwapEnabled",
+"flags are read from /v1/config at launch and cached for a day",
+"Wil wrote the first version of shedd in 2024 and moved to Leeds since",
+"Wil still has a login on marrow",
+"router in shedd is the standard library mux, chi was removed in September",
+"API is versioned in the path, only v1 exists",
+"app version 1.1 phones still call /v1/plots/all, eight of them in December",
+"/v1/plots/all returns archived plots too",
+"archived plots show grey on the map",
+"grey was red originally, people thought the plots were on fire according to Maureen",
+"Legacy/ImportXLS reads the society's 2009 workbook, used once a year for the audit",
+"auditor is a retired accountant named Mr. Pell, comes in January",
+"member photos aren't stored, the committee voted against it in May",
+"noticeboard posts are Markdown, rendered with AttributedString",
+"AttributedString drops tables, so the opening hours table shows as plain lines",
+"longest noticeboard post is 2,300 words, the site rules",
+"search on the member list is done in memory, 200 people at most",
+"search ignores accents, Mrs. Núñez turned up missing before that",
+"the waiting list sorts by application date, then by surname",
+"position on the waiting list isn't stored, it's counted each time",
+"local residents come before outsiders on the list since the AGM in November",
+"AGM was on 14 November, 48 people came",
+"dark mode colours were redone in October, contrast on the rota was 2.9 to 1",
+"widget shows the next water duty and refreshes about four times a day",
+"widget reads from the app group container, not from the network",
+"app group id is group.org.hollinlane.spadework",
+"Quarry Field has almost no mobile signal, most edits there arrive in the evening",
+"the hut has wifi, name HollinHut, slow",
+"printing the rent sheets uses UIGraphicsPDFRenderer, one page per ten plots",
+"printer in the hut is a mono Brother, colours come out as light grey",
+"PDF footer was cut off on that printer because of its 12 mm margin",
+"issue tracker is GitHub, repo is private, three people have access",
+"issues labelled hut are things reported on paper",
+"make gen builds the API types from server/api.yaml",
+"api.yaml lags behind for the two config endpoints",
+"shedd restarts in under a second, phones don't notice",
+"deploy is a copy of the binary plus systemctl restart, done by scripts/deploy.sh",
+"previous binary stays on marrow as shedd.prev",
+"rent reminder emails go through Postmark, about 170 a year",
+"one bounce address remains, plot 88, son collects the letters",
+"Welsh translation was talked about in August, no volunteer found",
+"another society in Marple has shown interest, nothing signed",
+"plan for spring: meter photos, bonfire calendar, second language maybe",
+"the user works on this in evenings and on Sundays, day job is elsewhere"
+],
+"changed": [
+{
+"old": "PR descriptions as a bullet list, one bullet per change",
+"new": "PR description is one short paragraph of prose, no bullets"
+},
+{
+"old": "feature branches get rebased on main before review",
+"new": "main is merged into the feature branch before review, history of a pushed branch stays as it is"
+},
+{
+"old": "each screen has a snapshot test",
+"new": "snapshot tests only for the printed rent sheets, screens are covered by model tests"
+},
+{
+"old": "Go tests are table-driven, cases in a slice at the top",
+"new": "in Go, one test function per case with the setup spelled out, no tables"
+},
+{
+"old": "doc comment on every public function in the Swift packages",
+"new": "public Swift functions get a doc comment only where the name and types leave something open"
+},
+{
+"old": "run the full UI test suite before saying a change is done",
+"new": "done means unit tests green locally; the UI suite is left to compost"
+},
+{
+"old": "shedd logs plain text lines, readable with tail",
+"new": "log lines from shedd are JSON through slog, one object per line"
+},
+{
+"old": "button labels in title case: Add Plot, Send Reminder",
+"new": "button labels in sentence case: Add plot, Send reminder"
+},
+{
+"old": "on longer jobs send the user a short update after each step",
+"new": "longer jobs: work through to the end, then a single report, interrupt only when blocked"
+},
+{
+"old": "colours are defined in the asset catalog, light and dark side by side",
+"new": "new colours go in Theme.swift as static lets with both variants, nothing added to the asset catalog"
+}
+],
+"alike": [
+{
+"a": "Swift files indented with four spaces",
+"b": "Go files indented with tabs, as gofmt leaves them"
+},
+{
+"a": "error text shown to plot holders says what to do next, no codes",
+"b": "error text in the server log carries plot id and request id"
+},
+{
+"a": "unit tests for the stores run on an in-memory database",
+"b": "sync tests run on a real SQLite file in a temp directory, in-memory hides the locking"
+},
+{
+"a": "dates in the API are ISO 8601 in UTC",
+"b": "dates in the CSV export are dd/mm/yyyy in local time, for Derek"
+},
+{
+"a": "migration files are named number then noun, 0031_key_deposits.sql",
+"b": "script files are named verb then noun, export-rent.sh"
+},
+{
+"a": "commit body on a bug fix names the cause in one sentence",
+"b": "commit body on a dependency bump links the release notes and names the old version"
+},
+{
+"a": "feature branches are deleted right after the merge",
+"b": "release branches stay after the merge, release/1.4 and so on"
+},
+{
+"a": "view files stay under 150 lines, subviews split out past that",
+"b": "test files can run past 150 lines, one file per type under test and no splitting"
+},
+{
+"a": "scripts against staging: dry run first, then go ahead",
+"b": "scripts against production: dry run first, then show the output and wait for a yes"
+},
+{
+"a": "toolbar icons come from SF Symbols",
+"b": "map icons come from Priyanka's SVGs in Design/map, no SF Symbols there"
+},
+{
+"a": "push notification text fits in 90 characters, plot number up front",
+"b": "email subject fits in 50 characters, plot number at the end"
+},
+{
+"a": "switches over our own enums list every case, no default",
+"b": "enums decoded from the server have an unknown case, so older apps survive new values"
+},
+{
+"a": "when reporting a failing test, quote the assertion and the file line",
+"b": "when reporting a slow test, give the time before and after in ms"
+},
+{
+"a": "commands in the README are paste-ready, no $ prompt in front",
+"b": "commands in the server runbook are paste-ready too, with the expected output underneath"
+}
+]
+},
+{
+"writer": "opus",
+"about": "a Terraform and Ansible repository for a chain of launderettes",
+"style": "full sentences that name the user or the developer now and then",
+"rules": [
+"Terraform resource names are snake_case and leave out the resource type, so the bucket for receipts is aws_s3_bucket.receipts and nothing longer.",
+"Every variable in a Terraform module carries a type and a description, including the ones whose names seem to explain themselves.",
+"Names of Ansible tasks begin with a capitalised verb and say what changes on the shop box, for example 'Install the coin bridge service'.",
+"Commit subjects in this repository are written in the imperative, stay under 60 characters and start with the area in brackets, such as [mqtt] or [vpn].",
+"The developer runs terraform apply personally; the agent's part ends with a saved plan file and a summary of it.",
+"When a plan destroys or replaces anything, the report to the user opens with that list, before any other finding.",
+"Secrets live in the Ansible vault files under group_vars, and a plain-text value in a diff counts as a blocker even in a test inventory.",
+"A new role comes with a Molecule scenario that converges twice, the second time with zero changed tasks.",
+"Shop hostnames follow the pattern shop-<three-digit number>-<function>, as in shop-014-box, and the town name stays out of them.",
+"Playbook runs against live shops are limited to one shop first, with --limit, and the rest follow only after the developer has seen that output.",
+"Never touch the state bucket by hand; the user considers terraform state commands off limits unless they have typed the go-ahead in the same session.",
+"Branches are named after the ticket and two or three words, like LAU-212-dryer-alerts, all in lower case after the ticket number.",
+"Text shown on the kiosk screens is in British English, at a reading age of about ten, with no error codes in the main sentence.",
+"YAML files in the repository use the .yml ending and two-space indentation, with list items indented under their key.",
+"The developer wants shell scripts to pass shellcheck without disable comments, and a script that needs more than about eighty lines gets rewritten in Python.",
+"Comments in the code explain why a value was picked, and a comment that merely repeats the line below it gets removed in review.",
+"Provider versions are pinned to an exact number in versions.tf, and an upgrade travels in a commit of its own.",
+"Pull request descriptions have three parts: what changes in the shops, how it was checked, and how to roll it back.",
+"Do not schedule or suggest a rollout between Friday noon and Monday morning, because weekends are when the launderettes earn their money.",
+"Handlers do the service restarts; a task that restarts something directly is treated as a bug in this repository.",
+"Numbers in reports to the user come with the command that produced them, so that the developer can run it again.",
+"Jinja templates open with the ansible_managed line, followed by the path of the template inside the repository.",
+"Each alert rule links to a runbook page in docs/runbooks, and the page exists before the alert is merged.",
+"Python helpers under tools/ have type hints throughout and use argparse, with the standard library as the only dependency.",
+"Outputs that hold a password, token or connection string are marked sensitive = true, also in modules used only for staging.",
+"The user likes short answers at the end of a job: what was done, what was left out, and what is still uncertain, in no more than ten lines.",
+"Tags on AWS resources come from the locals block in tags.tf, and a resource with its own hand-written tag map is sent back in review.",
+"Shell and command modules in Ansible carry a changed_when line, plus creates or removes where a file proves that the work is done.",
+"Runbooks are written for Tomasz standing in a wet back room with a phone: numbered steps, one action each, and the expected result after every step.",
+"The card terminal VLAN is outside the agent's remit, and any change that brushes against it stops at a written proposal.",
+"Before calling a job finished, the agent should run make check and quote its last line to the developer.",
+"Default values for a role sit in defaults/main.yml with the role name as prefix, for instance coin_bridge_port.",
+"Regression tests for a fixed bug are named after the symptom that the shop reported, not after the function that was wrong.",
+"Dates in file names, logs and changelog entries are written as year-month-day with hyphens.",
+"Customer phone numbers and loyalty card IDs are replaced by obvious dummies in fixtures, screenshots and bug reports.",
+"If the agent finds an unrelated problem while working, it goes into a separate note to the developer and stays out of the current diff."
+],
+"facts": [
+"The chain is called Sudswell and runs 27 launderettes across Yorkshire and Lancashire.",
+"Each shop has one small fanless PC, which everyone calls the shop box, mounted above the boiler cupboard.",
+"Priya Raman is the operations manager and decides when a shop can be offline.",
+"Tomasz Wilk is the field engineer who visits the shops in a van with spare boxes in the back.",
+"The coin bridge is a Go service that turns pulses from the coin mechanisms into MQTT messages.",
+"Shop boxes run Debian 12, apart from the two in Keighley, which are still on Debian 11.",
+"In August the Halifax shop lost all of its dryer readings because the box's disk had filled up with uncompressed Mosquitto logs.",
+"Terraform state is held in an S3 bucket in eu-west-2, with locking through a DynamoDB table.",
+"The repository was split off from the kiosk application's repository in March 2025.",
+"Wendy Oldroyd in finance downloads the takings report every Monday morning.",
+"The WireGuard hub runs on a small EC2 instance named hub-a, and every shop box keeps a tunnel open to it.",
+"The developer replaced OpenVPN with WireGuard after tunnels kept hanging on the 4G routers.",
+"Shop 009 in Todmorden is the only one without fixed broadband; it gets by on a 4G router.",
+"The inventory is generated from shops.csv by tools/make_inventory.py.",
+"Washers in the older shops are Electrolux machines with a serial port, while the newer shops have Miele machines with a network module.",
+"A wrong baud rate in the serial template made eleven washers in Burnley show as permanently busy for two days in September.",
+"Callum Pike writes the customer app and works for an agency in Leeds.",
+"The customer app reads machine status from an API Gateway endpoint that caches answers for fifteen seconds.",
+"Molecule uses the Docker driver on the developer's laptop and in the pipeline.",
+"The pipeline runs on GitHub Actions and takes about nine minutes from push to result.",
+"Most of those nine minutes go into building the Debian test image, which is not cached between branches.",
+"The user turned down a move to Kubernetes in July because one box per shop has nothing to orchestrate.",
+"Prometheus scrapes the shop boxes through the VPN every sixty seconds.",
+"Grafana is hosted on the same instance as Prometheus, called mon-a.",
+"Alerts reach Tomasz by text message and Priya by email.",
+"The dryer temperature alert fired forty times in one night in October because a sensor in Shipley was reporting Fahrenheit.",
+"The loyalty scheme has about 14,000 cards, of which roughly a third have been used this year.",
+"Loyalty balances are stored in a PostgreSQL 15 database on RDS.",
+"The database has a read replica that only the takings report uses.",
+"Sudswell bought four shops from a competitor called Washday Express in May.",
+"The Washday Express shops arrived with Windows PCs, and the last of these was swapped for a shop box on 3 July.",
+"Shop numbers 024 to 027 belong to the former Washday Express sites.",
+"The kiosk screen is a Chromium window in full-screen mode, started by a systemd user unit.",
+"Chromium keeps its profile in a tmpfs, so the kiosk forgets everything at a reboot.",
+"A Chromium update in June brought back the translation bar, which covered the price list until a policy file was added.",
+"The card terminals are supplied by a payment company named Tillwright, and they sit on their own VLAN.",
+"Tillwright's support desk closes at 17:30 and does not work on Saturdays.",
+"The network module configures the MikroTik routers over their REST API.",
+"RouterOS returns numbers as strings, which is why the module's comparison code converts them first.",
+"The user first tried to manage the routers with Terraform and gave up on it because the provider kept showing false differences.",
+"There are three Terraform root modules: core, monitoring and shops.",
+"The shops root module loops over the same shops.csv that feeds the Ansible inventory.",
+"The staging environment consists of one shop box on a shelf in the developer's office, registered as shop 900.",
+"Shop 900 has a real coin mechanism attached to it, and a jar of old tokens stands beside it.",
+"Backups of the loyalty database are taken nightly at 02:15 and kept for thirty days.",
+"A restore drill on 12 November took 41 minutes, most of it waiting for RDS to create the instance.",
+"The takings report is a Lambda function written in Python 3.12.",
+"The report was an hour out for a week after the clocks changed in October, because it grouped by UTC day.",
+"MQTT topics have the form shop/<number>/<machine>/<reading>.",
+"Mosquitto on each shop box forwards its messages to a central broker through a bridge connection.",
+"The central broker holds retained messages for machine status only.",
+"When the internet connection drops, a shop box queues up to 50,000 messages on disk.",
+"Shop 017 in Skipton floods now and then, and its box was moved to a high shelf after the second time.",
+"The Huddersfield shop is the busiest, with around 210 washes on a Saturday.",
+"Priya plans to open two shops in Preston in spring 2027.",
+"The electricity meters in nine shops are read by a pulse counter wired to the box's GPIO board.",
+"Meter readings are sent to an energy broker called Pennine Watts as a CSV file on the first of the month.",
+"Pennine Watts rejects files that have a byte order mark.",
+"The first version of the meter export was written in Bash, and it broke on the shop name that has a comma in it.",
+"Ansible is at version 2.17 in the pipeline and on the laptop.",
+"Terraform was upgraded from 1.7 to 1.9 in September without any change to the state.",
+"The AWS provider's jump to its version 5 renamed several S3 arguments, which cost the developer most of a day.",
+"The base role sets up users, SSH, unattended upgrades and the time zone.",
+"Unattended upgrades install security fixes at 04:00 and reboot the box if the kernel changed.",
+"The shops open at 06:30, except the one in Hebden Bridge, which opens at 08:00.",
+"A reboot of a shop box takes about seventy seconds until the kiosk shows prices again.",
+"Machines carry on with a wash that has started even when the shop box is down.",
+"Prices are kept in a YAML file per shop under host_vars.",
+"A price change reaches the kiosk within a minute, since the kiosk service watches its configuration file.",
+"In April a missing decimal point made a wash in Bingley cost 45 pounds on the screen for half an hour.",
+"The price schema check in the pipeline was added because of the Bingley mistake.",
+"SSH logins to the shop boxes go through hub-a, which acts as a jump host.",
+"The developer's SSH key is on a hardware token that asks for a touch at each connection.",
+"Tomasz has his own account on every box, with sudo rights limited to restarting services and reading logs.",
+"The router in Accrington was hit by lightning in July and its replacement has a different port layout.",
+"host_vars for the Accrington shop override the port map for that reason.",
+"Certificates for the web endpoints are issued by AWS Certificate Manager and renew on their own.",
+"The central broker uses a private certificate authority whose root expires in 2034.",
+"A client certificate for a shop box is valid for one year.",
+"Fourteen shop certificates expired on the same day in October, because all of them had been created in one batch.",
+"The certificate age now shows on the Grafana overview, in the row under the VPN status.",
+"Route 53 holds the public zone, while the internal names are served by dnsmasq on hub-a.",
+"The monthly AWS bill is close to 380 pounds, and the database accounts for about half of it.",
+"NAT gateway charges doubled the bill in February until the user moved the Lambda function out of the private subnet.",
+"The Python helper tools/shopctl.py shows the state of one shop in a single table.",
+"shopctl gets its figures from Prometheus and not from the boxes themselves.",
+"The queue display in the customer app is wrong by up to fifteen seconds, and Callum considers that acceptable.",
+"Sudswell's insurer requires a record of dryer temperatures for the past two years.",
+"Dryer temperatures older than ninety days are moved to S3 as Parquet files by a nightly job.",
+"That nightly job runs on mon-a from a systemd timer.",
+"The box model in use is a Protectli with 8 GB of memory and a 120 GB disk.",
+"Six spare boxes are stored in Tomasz's garage in Brighouse.",
+"A new shop box is installed from a USB stick with a preseed file, and then pulls the rest through Ansible.",
+"The preseed file sets a temporary password that the first playbook run replaces.",
+"Miele's network module drops its connection after ten idle minutes, so the poller sends a harmless request every five.",
+"The poller for the Miele machines is written in Python and lives in roles/miele_poller/files.",
+"The soap dispensers are not connected to anything; staff fill them and count by hand.",
+"Vandals broke the kiosk screen in Rochdale twice this year, and it now sits behind a sheet of polycarbonate.",
+"The docs folder is published as a small internal website by MkDocs on each merge to main.",
+"ansible-lint runs with the production profile and one rule skipped, which concerns line length.",
+"The CHANGELOG goes back to version 0.4, since earlier history was not written down.",
+"An outside auditor named Farida Khan reviewed the network separation in November and found two open ports on the kiosk VLAN.",
+"Both of the ports that Farida Khan found belonged to a printer service nobody was using.",
+"The WireGuard keepalive is set to 25 seconds because the 4G provider closes idle connections after thirty.",
+"GitHub Actions gets its AWS access through OpenID Connect, with a role that can read but not write.",
+"The user considered Pulumi in the first weeks and stayed with Terraform because Callum's agency already knew it.",
+"The washers' error codes are translated into plain sentences by a lookup table in roles/kiosk/files/errors.json.",
+"Error E18 on an Electrolux washer means a blocked drain, and it makes up more than half of all call-outs.",
+"The Lancaster shop shares its broadband with the bakery next door, which explains the slow uploads before nine in the morning.",
+"The lease on the Oldham shop ends in June 2027, and Priya has not decided whether to renew it."
+],
+"changed": [
+{
+"old": "Feature branches are merged into main with a squash, so that each pull request ends up as one commit.",
+"new": "Feature branches are merged into main with a merge commit, and the single commits of the pull request stay visible in the history."
+},
+{
+"old": "Terraform variables for a shop are kept in one terraform.tfvars file per root module.",
+"new": "Shop settings for Terraform come from YAML files read with yamldecode, and tfvars files have no place in the repository."
+},
+{
+"old": "The agent sends the user the full plan output after each terraform plan.",
+"new": "After a terraform plan the user gets only the counts and the resources that change, with the path of the saved full output."
+},
+{
+"old": "Ansible modules are written with their short names, such as copy and template, to keep the playbooks readable.",
+"new": "Ansible modules are written with their fully qualified names, such as ansible.builtin.copy, in every playbook and role."
+},
+{
+"old": "New alerts go to Tomasz by text message from the first day.",
+"new": "A new alert spends its first two weeks in the silent test channel, and Tomasz's phone is connected to it only after that."
+},
+{
+"old": "Commit messages have a body that explains the reason for the change, even for small edits.",
+"new": "Small edits are committed with a subject line alone; a body appears only when the reason cannot be seen from the diff."
+},
+{
+"old": "Rollouts to the shops start at 22:00, after closing time.",
+"new": "Rollouts to the shops start at 05:00, so that Tomasz is awake if a box fails to come back before opening."
+},
+{
+"old": "Tests for the Python helpers are written with unittest, in keeping with the standard library rule for tools/.",
+"new": "The Python helpers are tested with pytest, using plain assert statements and fixtures."
+},
+{
+"old": "The developer wants a TODO comment with a ticket number wherever something is left unfinished in the code.",
+"new": "Unfinished work is recorded as a ticket and mentioned in the report to the developer, and the code itself contains no TODO comments."
+},
+{
+"old": "Runbooks are kept as one long page per shop, with all known faults of that shop on it.",
+"new": "Each runbook page covers one fault and applies to all shops, with a short table for the shops that differ."
+}
+],
+"alike": [
+{
+"a": "Terraform files are formatted with terraform fmt before each commit.",
+"b": "Python files under tools/ are formatted with ruff format before each commit."
+},
+{
+"a": "Role variables that a shop can override are listed in the role's README with their default value.",
+"b": "Module variables in Terraform are listed in the module's README by terraform-docs, and that table is not edited by hand."
+},
+{
+"a": "Playbooks that touch the kiosk role are tried out on shop 900 before any live shop.",
+"b": "Playbooks that touch the router configuration are tried out on shop 900 with Tomasz on the phone, before any live shop."
+},
+{
+"a": "Prices in the host_vars files are written in pence as whole numbers.",
+"b": "Prices in texts that customers read are written in pounds with two decimals and the pound sign."
+},
+{
+"a": "Commit messages that fix a bug name the shop where it first showed up.",
+"b": "Commit messages that change a price name the person who approved the new amount."
+},
+{
+"a": "Systemd units for our own services run under a dedicated user without a login shell.",
+"b": "Systemd timers for our own jobs have a randomised delay of up to five minutes, so that the shops do not all report at once."
+},
+{
+"a": "Log messages from the shop services are in English, on one line, with the machine number at the front.",
+"b": "Log messages from the Lambda functions are JSON objects, with the shop number in a field of its own."
+},
+{
+"a": "Reports to the developer about a failed playbook run include the name of the first failed task and the host.",
+"b": "Reports to the developer about a failed pipeline run include the link to the job and the last twenty lines of its log."
+},
+{
+"a": "S3 buckets that hold insurance records have versioning switched on and a lock against deletion.",
+"b": "S3 buckets that hold temporary exports have a lifecycle rule that empties them after seven days."
+},
+{
+"a": "Files in docs/runbooks are named after the fault, in lower case with hyphens.",
+"b": "Files in docs/decisions are named with a four-digit number followed by the topic, in lower case with hyphens."
+},
+{
+"a": "A new Terraform module gets an examples folder with one working call of it.",
+"b": "A new Ansible role gets an entry in site.yml together with a tag of the same name."
+},
+{
+"a": "Emails drafted for Priya describe the effect on opening hours and leave out technical terms.",
+"b": "Emails drafted for Tillwright's support desk give the terminal ID and the exact time of the fault, technical terms included."
+},
+{
+"a": "Firewall rules on the shop routers carry a comment with the ticket number that introduced them.",
+"b": "Security group rules in AWS carry a description that says which service uses the port."
+},
+{
+"a": "Dependency updates for GitHub Actions are pinned to a full commit hash, with the version in a comment beside it.",
+"b": "Dependency updates for Ansible collections are pinned to an exact version in requirements.yml."
+}
+]
+},
+{
+"writer": "opus",
+"about": "a data pipeline in Python and SQL for a wholesaler of spare parts",
+"style": "plain statements in the present tense, with paths, names and values in them",
+"rules": [
+"Every new supplier parser lives in its own module under `src/tandhjul/parsers/` and exposes a single function `parse(path) -> Iterator[RawLine]`.",
+"SQL models carry a header comment with three lines: grain, source tables, owner.",
+"Functions that touch the database take the connection as their first argument, named `conn`; none opens its own.",
+"Boolean columns begin with `is_` or `has_`, as in `is_discontinued` and `has_core_deposit`.",
+"A bug fix comes with a regression test named after the ticket, e.g. `test_th_318_duplicate_ean`.",
+"Files in `sql/marts/` list their columns one by one; `select *` is confined to throwaway queries in `scratch/`.",
+"Reports to the developer open with the outcome in one sentence, followed by what is still broken, then the details.",
+"Commits hold one logical change each, with formatting-only edits in a commit of their own.",
+"`make lint` runs clean before anything is pushed, including the sqlfluff part.",
+"Magic numbers such as the 14-day reorder window go into `config/thresholds.yaml` with a comment naming who decided them.",
+"Never touch `/srv/tandhjul/archive` on heron; the raw supplier files there are the only copy.",
+"Error texts name the file, the line number and the offending value: `velkor_20260914.csv:882: bad quantity '1O'`.",
+"Joins in SQL are written with explicit `on` conditions, and `using` stays out of the codebase.",
+"Pull request descriptions have the sections Why, What, and How to check, in that order.",
+"Ask the user before adding any new third-party package, even a small one.",
+"Type hints cover all public functions, and `mypy --strict` passes on `src/tandhjul/core/`.",
+"New Airflow DAGs start out paused, with `catchup=False` and the owner set to `data-odense`.",
+"Text in the README addresses a reader who has just been hired: short sentences, no in-house abbreviations without an explanation.",
+"Long-running queries against heron go through `scripts/run_query.sh`, which sets a statement timeout of 10 minutes.",
+"Secrets come from the `pass` store via `scripts/env.sh`; no password, token or host key appears in the repo, in logs or in a chat reply.",
+"CTE names are nouns describing the rows, like `open_orders` or `latest_prices`, not `t1` or `tmp`.",
+"Don't edit anything under `vendor/edifact/`; patches go into the wrapper `src/tandhjul/edi/compat.py`.",
+"Percentages in messages to the user come with the absolute counts beside them: 3.1% (412 of 13,290 lines).",
+"Tests run without network access; anything that speaks to an SFTP server or web service gets a fake from `tests/fakes/`.",
+"When a load rejects rows, they land in `rejects.<table>` with a `reason` column instead of being dropped silently.",
+"Paths are handled with `pathlib.Path` throughout, and `os.path` is swapped out in any function being edited anyway.",
+"A column that gets renamed in a mart keeps its old name as an alias for one release, noted in `docs/deprecations.md`.",
+"Work on a ticket ends with an updated line in `docs/status.md`: ticket, date, state.",
+"One-off scripts go into `scripts/oneoff/` with the date in front, as in `2026-10-02_fix_core_deposits.py`.",
+"Force-pushing is limited to the agent's own unmerged branches; `main` and `release/*` are off limits for it.",
+"Comments in code explain the reason for something odd and leave the what to the code itself.",
+"Every load is idempotent: running it twice for the same delivery date leaves the same rows as running it once.",
+"Please keep emojis and exclamation marks out of docs, commits and alert texts.",
+"Indexes are named `ix_<table>_<columns>` and created with `concurrently`.",
+"Claims about speed in a pull request rest on `explain (analyze, buffers)` output pasted from wren, before and after.",
+"If a request leaves two readings open, the agent states the one it picked at the top of its reply and carries on."
+],
+"facts": [
+"The project is called tandhjul, Danish for cogwheel, and feeds the reporting database of Brovig Parts in Odense.",
+"Brovig Parts sells about 240,000 distinct spare parts for cars, vans and light trucks.",
+"heron is the production database server and runs PostgreSQL 15.6 on Debian 12.",
+"Staging lives on wren, a smaller virtual machine with a weekly copy of the production data.",
+"Airflow 2.8 runs on otter, along with the SFTP inbox for supplier files.",
+"Tomasz Wilk administers the databases and is on site Tuesdays to Thursdays.",
+"Ilse Damgaard leads the warehouse in Odense and reads the stock report at 06:30 each morning.",
+"Priyanka Nair in purchasing decides the reorder thresholds.",
+"Marek Holub from finance closes the month on the third working day.",
+"The nightly DAG `load_suppliers` starts at 01:15 and usually finishes around 02:40.",
+"Velkor delivers its price list as a Latin-1 CSV with a trailing empty column.",
+"Sanmei Bearings sends quantities in boxes, and the parser multiplies them by `pack_size`.",
+"In July the stock figures were doubled for two days because the Duplant file arrived twice under different names.",
+"The `core.part` table has one row per internal part number, with supersessions kept in `core.part_supersession`.",
+"`dedupe_lines()` keeps the last line when a supplier repeats a part number within one file.",
+"The old pipeline was a set of Perl scripts written by Henning Krogh, who retired in 2024.",
+"TH-318 turned out to be a leading-zero problem: Excel had stripped zeros from EAN codes before Duplant exported them.",
+"The warehouse system is called Lagra and exposes a read-only Oracle view for stock levels.",
+"Lagra goes offline every Sunday between 03:00 and 05:00 for its own backup.",
+"Autohaus Reuter is the largest customer by revenue and receives a dedicated price file on Mondays.",
+"The team chose Airflow over Dagster in spring because otter already had it installed.",
+"`core.price_history` is partitioned by month and holds data back to January 2019.",
+"CI runs on a self-hosted GitLab runner named stork.",
+"A full CI pipeline takes roughly 11 minutes, of which 7 go to the SQL tests.",
+"The EDIFACT library in `vendor/edifact/` is a fork of a package that was abandoned in 2021.",
+"Garage Lindqvist orders by EDI and still uses the D.96A message version.",
+"In August otter ran out of disk space because Airflow logs had piled up to 180 GB.",
+"Log rotation on otter now deletes Airflow logs older than 30 days.",
+"`mart_stock_daily` is read by a Power BI dashboard that belongs to Ilse's team.",
+"Power BI refreshes at 06:00 and shows yesterday's figures if the load is late.",
+"The exchange rates come from the Danish central bank and arrive after 16:00 on banking days.",
+"Weekend orders use Friday's exchange rate, which `fx.rate_for_date` handles by looking backwards.",
+"Tramline Bus Depot returns unusually many alternators, and the returns report shows it as an outlier.",
+"The first production run of tandhjul took place on 22 June 2026.",
+"Sales order lines reach the pipeline through a change feed table called `lagra_out.order_line_queue`.",
+"Part numbers from Velkor contain spaces, which `normalize_part_no()` strips.",
+"The function `normalize_part_no()` also turns the letter O into a zero for Sanmei numbers only.",
+"The September outage on heron came from a failed RAID controller, replaced the same afternoon.",
+"Backups of heron run at 23:00 through pgBackRest and are kept for 35 days.",
+"Tomasz plans to upgrade heron to PostgreSQL 17 in February 2027.",
+"A second warehouse in Kolding is due to open in April 2027.",
+"`warehouse_id` already exists in the stock tables, though every row currently holds the value 1.",
+"The `rejects` schema holds about 9,000 rows, most of them from Duplant.",
+"Duplant's contact for file problems is Aurélie Masson, who answers within a day.",
+"The developer works from Aarhus and travels to the Odense office about twice a month.",
+"A memory leak in the EDI reader was caused by open file handles in a generator that nobody exhausted.",
+"The slowest model is `mart_margin_by_supplier`, at close to nine minutes on heron.",
+"`mart_margin_by_supplier` joins price history to order lines by date range, which explains most of its runtime.",
+"Adding a BRIN index to `core.price_history` in October cut the nightly load by 22 minutes.",
+"The scheduler sends failure alerts to the Teams channel `data-alarm`.",
+"Marek's month-end workbook reads `mart_finance_monthly` through an ODBC connection.",
+"Supplier discounts are stored as fractions, so 0.15 stands for fifteen percent.",
+"The `Makefile` has targets for lint, test, load and docs.",
+"`make load` reads the target host from `TANDHJUL_TARGET` and falls back to wren.",
+"An attempt to replace the SQL runner with dbt was dropped in July after two weeks.",
+"The SQL runner in `src/tandhjul/runner.py` works out the model order from the `-- depends:` comments.",
+"Cyclic dependencies make the runner stop with exit code 3.",
+"Core deposits, the refundable charge on used parts, are booked as separate order lines with type `CD`.",
+"Before November, core deposits were counted as revenue, which inflated the margin by about 1.8 points.",
+"Priyanka's team calls discontinued parts 'dead numbers' in tickets.",
+"The Sanmei web service allows 60 requests per minute per key.",
+"Sanmei's API returns HTTP 200 with an error body when a key has expired.",
+"The key for the Sanmei API expires each year on 31 March.",
+"The supplier table lists 87 suppliers, 19 of which deliver files daily.",
+"Fourteen suppliers still send Excel workbooks by mail, and a mailbox rule on otter saves the attachments.",
+"Polly Achterberg, a working student, wrote the first version of the returns report.",
+"The returns report covers a rolling window of 90 days.",
+"TecDoc data supplies the vehicle-to-part mapping and is updated quarterly.",
+"The TecDoc licence covers internal use and the web shop, but not resale to customers.",
+"The web shop is maintained by an agency in Malmö named Kvarnby Digital.",
+"Kvarnby Digital pulls prices from the `api_shop` schema every 15 minutes.",
+"In `api_shop`, views hide the purchase price from the shop's database user.",
+"A wrong time zone on wren made three tests fail each evening after 22:00 until it was fixed in August.",
+"The Python version on otter is 3.11.9, installed through pyenv.",
+"The developer's laptop is a MacBook with a local PostgreSQL in Docker on port 5544.",
+"The local sample database contains 5,000 parts and three months of orders.",
+"`scripts/make_sample.py` creates that sample and replaces customer names with invented ones.",
+"Ruff replaced flake8 and isort in the second week of the project.",
+"The first attempt at supersession chains looped forever because two Velkor parts replaced each other.",
+"`resolve_supersession()` stops after ten steps and logs the chain it has followed.",
+"Lagra stores dates as integers in the form 20261103.",
+"A null delivery date in Lagra shows up as 0, and the loader turns it into NULL.",
+"The unit codes in Lagra follow no standard: `ST` means piece and `SA` means set.",
+"The auditors from Bech & Lund looked at the price history in October and had no complaints.",
+"Stock corrections by the warehouse arrive as movements of type 77.",
+"Negative stock occurs when goods are picked before the receipt is booked, usually for a few hours.",
+"The dashboard hides negative stock, while the mart keeps it as it is.",
+"Around 4% of parts have no weight, which makes the freight estimate too low.",
+"The freight estimate uses a table of carrier rates dated May 2026.",
+"GLS and DSV are the two carriers in the rate table.",
+"The `docs/` folder is built with MkDocs and published on the internal wiki host.",
+"The wiki host sits behind the VPN and is unreachable from the CI runner.",
+"Two feature flags exist at the moment: `use_new_margin` and `kolding_stock`.",
+"`use_new_margin` is on in production since 17 November.",
+"The change feed from Lagra delivers some order lines twice, and `order_line_id` plus `seq` identifies the duplicates.",
+"On Black Friday the order queue grew to 61,000 rows and took four hours to drain.",
+"The connection pool on heron allows 80 connections, of which Airflow takes up to 24.",
+"PgBouncer runs in transaction mode, so session-level settings are lost between statements.",
+"Prepared statements failed in September for that reason, and psycopg now has them switched off in `core/db.py`.",
+"The abbreviation OE in column names stands for original equipment, i.e. the car maker's own number.",
+"One part can have several OE numbers, stored in `core.part_oe_number`.",
+"Customers fall into the price groups A to E, with A getting the largest discount.",
+"Price group E was introduced in September for walk-in customers in Odense.",
+"The load of 3 December failed because Velkor had renamed the column `Preis` to `Listenpreis`.",
+"Velkor announces format changes in a PDF newsletter that nobody at Brovig reads.",
+"The parser registry in `parsers/__init__.py` maps SFTP folder names to parser modules.",
+"A demand forecast for slow-moving parts is on Priyanka's list for the second quarter of 2027.",
+"The user tried DuckDB for the margin model in October and found it fast but awkward to deploy on otter.",
+"The GitLab project has three maintainers: the developer, Tomasz and an unused service account.",
+"Nobody has worked out yet why the Tuesday load runs about ten minutes longer than on other days."
+],
+"changed": [
+{
+"old": "Commit subjects start with the ticket number, as in `TH-212: handle empty Velkor files`.",
+"new": "Commit subjects start with the area touched, as in `parsers: handle empty Velkor files`; the ticket number stands alone in the last line of the body."
+},
+{
+"old": "New transformations are written with pandas.",
+"new": "New transformations are written with polars."
+},
+{
+"old": "Test data for parsers sits in small CSV files under `tests/fixtures/`.",
+"new": "Parser tests build their input in code through the helpers in `tests/factories.py`, with no data files checked in."
+},
+{
+"old": "SQL keywords are written in upper case.",
+"new": "SQL keywords are written in lower case."
+},
+{
+"old": "After a load, the report to the developer contains the row counts of all tables.",
+"new": "After a load, the report to the developer mentions only tables whose row count moved by more than 2%."
+},
+{
+"old": "Merge requests are squashed into a single commit on `main`.",
+"new": "Branches reach `main` by rebase and fast-forward, with their individual commits intact."
+},
+{
+"old": "Each migration in `migrations/` has a matching down script that reverses it.",
+"new": "Migrations are forward-only; a mistake is repaired by a further migration, and no down scripts are written."
+},
+{
+"old": "The full test suite runs locally before each commit.",
+"new": "Before a commit, only the tests of the touched modules run locally; the complete suite is left to CI."
+},
+{
+"old": "Money columns have the type `numeric(12,4)`.",
+"new": "Amounts of money are stored as whole øre in `bigint` columns ending in `_oere`."
+},
+{
+"old": "Docstrings follow the Google style, with Args and Returns sections.",
+"new": "A docstring is one line saying what the function gives back; parameters are explained by their names and types."
+}
+],
+"alike": [
+{
+"a": "Staging tables are named `stg_<supplier>_<content>`, as in `stg_velkor_prices`.",
+"b": "Mart tables are named `mart_<subject>_<period>` where a period applies, as in `mart_stock_daily`."
+},
+{
+"a": "Timestamps in database tables are stored in UTC as `timestamptz`.",
+"b": "Timestamps in the reports for the warehouse are shown in Copenhagen time, without an offset."
+},
+{
+"a": "Tests for parsers go into `tests/parsers/`, one file per supplier.",
+"b": "Tests for SQL models go into `tests/sql/`, one file per model."
+},
+{
+"a": "A backfill over more than seven days is first run with `--dry-run`, and its output is shown to the user.",
+"b": "A backfill of up to seven days runs directly, and its row counts are shown to the user afterwards."
+},
+{
+"a": "CSV exports for finance use a semicolon as separator and a decimal comma.",
+"b": "CSV exports for Kvarnby Digital use a comma as separator and a decimal point."
+},
+{
+"a": "Log messages are written in English.",
+"b": "Mails to the warehouse staff are written in Danish."
+},
+{
+"a": "Branches for bug fixes are called `fix/<ticket>-<slug>` and start from the current release branch.",
+"b": "Branches for new features are called `feature/<ticket>-<slug>` and start from `main`."
+},
+{
+"a": "Keys in the YAML files under `config/` are in snake_case.",
+"b": "Environment variables are in upper case with the prefix `TANDHJUL_`."
+},
+{
+"a": "Lines in Python files end at 100 characters.",
+"b": "Lines in Markdown files are not wrapped; each paragraph is one line."
+},
+{
+"a": "SFTP downloads are retried five times with a pause of two minutes.",
+"b": "Calls to supplier web services are retried three times with exponential backoff starting at one second."
+},
+{
+"a": "Schema changes on wren are applied by the agent itself with `make migrate`.",
+"b": "Schema changes on heron are handed to Tomasz as a reviewed script, and the agent does not apply them."
+},
+{
+"a": "Runtime dependencies are pinned to exact versions in `requirements.lock`.",
+"b": "Development tools are given with a lower bound only, in the `dev` group of `pyproject.toml`."
+},
+{
+"a": "A changed column in a mart gets an entry in `docs/changelog_marts.md`, written for report users.",
+"b": "A changed parser gets an entry in `docs/changelog_parsers.md`, with the supplier and the first affected delivery date."
+},
+{
+"a": "Part numbers are held as `text`, even when a supplier uses digits only.",
+"b": "Quantities are held as `integer`, even when a supplier sends them with decimals such as `4.00`."
+}
+]
+},
+{
+"writer": "opus",
+"about": "a TypeScript web shop front end with a design system of its own",
+"style": "a mixture: some orders, some statements, some with their reason, some in two sentences",
+"rules": [
+"Colours in components come from Weft tokens; a raw hex value appears only inside packages/weft-tokens.",
+"Commit subjects are in the imperative, under 60 characters, with the package in front: `weft: tighten focus ring`.",
+"Run `pnpm typecheck` before saying a change is finished. The editor misses errors across packages.",
+"Every new Weft component arrives with a Storybook story covering its default, disabled and error states.",
+"Never edit anything under apps/storefront/src/generated by hand; change the schema and regenerate.",
+"Test names describe what the shopper sees, not which function is called.",
+"Branches are named after the ticket and a short slug, such as `KL-482-gift-note`.",
+"Reports to the developer open with the outcome in one sentence. Details follow, and only those that affect a decision.",
+"Prices travel through the code as integer cents and turn into text only in `formatPrice`.",
+"Error messages for shoppers say what happened and what to do next, with no codes and no apology.",
+"Do not push to `main`, even for a typo; everything goes through a pull request.",
+"Props interfaces are exported and carry the component's name plus `Props`.",
+"New files in packages/weft are kebab-case, including the ones that hold a single React component.",
+"Playwright specs find elements by role or label. A test id is the last resort, for things like the canvas swatch.",
+"A new dependency gets proposed to the user first, with its bundled size and what it would replace.",
+"Button labels are verb plus noun in sentence case: \"Save address\", \"Remove item\".",
+"Bug fixes come with a test that fails without the fix, in the same commit.",
+"Leave the `.env.production` file alone, including reading it out into a report.",
+"Comments explain a reason or a trap; what the code does is left to the code.",
+"Default exports are limited to route files, because the router needs them there. Everything else is a named export.",
+"Pull request descriptions have three parts: what changed, why, how it was checked.",
+"Spacing in layouts uses the `Stack` and `Inline` primitives rather than margins on children.",
+"When a test is flaky, find the cause; adding a retry or a longer timeout is not a fix here.",
+"German strings are added in the same change as the English ones, marked `needsReview` for the translator.",
+"Long command output is summarised in reports, with the failing lines quoted verbatim.",
+"Visual snapshots are updated only for the stories that a change was meant to alter, one `--grep` at a time.",
+"Dates in file names, changelogs and reports are written as 2026-03-14.",
+"Functions that fetch start with `load`, those that send start with `submit`; `get` is reserved for pure lookups.",
+"Unfinished work is reported as unfinished, with the open points listed at the top.",
+"Refactoring and behaviour changes sit in separate commits, so that a revert takes out only one of them.",
+"Changes to the public API of Weft come with a changeset file written for the people who use the component.",
+"Type assertions with `as` carry a comment on the same line saying why the compiler cannot know.",
+"Animations respect `prefers-reduced-motion` through the `useMotion` hook, including small hover effects.",
+"The dev server is started on port 4310 and stopped again at the end of the session.",
+"Test data is built with the factories in `test/factories`, with only the relevant fields overridden.",
+"TODO comments bear a ticket number; one without a ticket is either done now or left out."
+],
+"facts": [
+"The shop is called Kettle & Loom and sells home textiles, mostly bed linen, towels and curtains.",
+"The design system is named Weft and lives in packages/weft; its tokens are in packages/weft-tokens.",
+"The storefront moved from Next.js to React Router in May, mainly because of build times.",
+"Ines Aldana designs Weft and keeps the Figma library.",
+"`formatPrice` rounds half up, while the backend rounds half to even, which explains the one-cent gap seen in KL-311.",
+"The CI runner is a Mac mini called heron that stands in the Leipzig office.",
+"Heron ran out of disk space in July because old Playwright browsers had piled up.",
+"Staging runs on a virtual machine named otter and is rebuilt every night at 02:00.",
+"The cart drawer keeps its state in a Zustand store and mirrors it to localStorage.",
+"Bellwether Hotels is the largest business customer and orders towels in lots of several hundred.",
+"Bellwether's purchasing staff use an old Firefox ESR on locked-down machines.",
+"The double-charge incident in April came from the pay button staying enabled during a slow 3-D Secure redirect.",
+"Tobias Renner runs the backend team, which owns the orders and stock APIs.",
+"The stock API returns 200 with an empty list when a product id is unknown.",
+"Weft 2.0 was released on 9 June and removed the old `Box` component.",
+"Product images are served from an image CDN that converts to AVIF on its own.",
+"The search box waits 250 ms after the last keystroke before it sends a query.",
+"The first version of the size picker was a native select; it was replaced after a usability test in March.",
+"Node 22 is the version on heron and on the developer's laptop.",
+"The `Dialog` component wraps the native `<dialog>` element and adds focus return.",
+"Safari 17 drops the backdrop blur when the dialog opens during a scroll.",
+"Priya Nair does manual testing on Tuesdays and Thursdays.",
+"The checkout has four steps: address, delivery, payment, review.",
+"Guest checkout accounts for about two thirds of orders, according to the May figures.",
+"The tokens are built by Style Dictionary into CSS variables and a TypeScript map.",
+"A cascade layer named `weft.reset` sits below every other layer in the storefront.",
+"The curtain configurator computes fabric length from the window width times a fullness factor of 2.2.",
+"An off-by-one in the configurator sold curtains 10 cm too short for nine days in February.",
+"The Storybook is published at an internal address and is rebuilt on each merge to main.",
+"The project uses pnpm workspaces with Turborepo for caching.",
+"Turborepo's remote cache was switched off in August after it served a stale token build.",
+"The loyalty programme was planned for autumn and then moved to next year.",
+"Swiss orders show prices in francs but are settled in euros by the payment provider.",
+"The payment provider's sandbox declines every card whose expiry month is 13 or whose CVC is 000.",
+"The order confirmation page polls the orders API every two seconds until the status changes.",
+"The `useMedia` hook returns false on the server, so the mobile layout is what gets rendered first.",
+"A hydration mismatch in the header was traced to a date formatted in the server's time zone.",
+"The developer works on an M3 MacBook with an external 4K screen.",
+"The footer newsletter form posts to a separate marketing service.",
+"The marketing service is run by an agency in Hamburg called Nordlicht Werk.",
+"Nordlicht Werk changes the campaign banner through a small CMS, without a deployment.",
+"The German translator, Jonas Weil, works through new strings on Fridays.",
+"Translation files are flat JSON with dotted keys.",
+"The product page's largest contentful paint fell from 3.9 s to 2.1 s after the hero image was preloaded.",
+"The font is a licensed cut of Söhne with two weights, regular and halbfett.",
+"The font licence covers up to 500,000 page views a month.",
+"The `Toast` component stacks at most three messages and drops the oldest.",
+"Weft's grid has twelve columns on desktop and four on phones.",
+"The breakpoint names are palm, lap and desk.",
+"The old jQuery shop still answers under legacy.kettleandloom.example for invoices from before 2023.",
+"Playwright runs in three browsers on CI but only in Chromium locally.",
+"The WebKit run takes about twice as long as the Chromium one on heron.",
+"The gift note field was added in June at the request of customer service.",
+"Emoji in gift notes broke the packing slip printer in the warehouse.",
+"The warehouse is in Halle and prints its slips on two Zebra printers.",
+"The backend strips emoji from gift notes before it passes them to the warehouse.",
+"ESLint uses the flat config at the repository root.",
+"The lint rule against deep imports from Weft was written in-house and is in tools/eslint.",
+"The swatch viewer draws on a canvas because CSS filters gave the wrong colour for linen.",
+"Feature flags come from a JSON file that the server reads at start-up.",
+"The flag `newFilters` is on for staging and off in production.",
+"The product filters were rewritten in September to keep their state in the URL.",
+"Filter parameters in the URL are sorted alphabetically, which keeps the CDN cache hit rate up.",
+"The CDN caches category pages for five minutes.",
+"Sentry receives errors from production only.",
+"A burst of Sentry reports in October came from a browser extension that rewrites price elements.",
+"The accessibility audit in August was done by an outside firm and listed 23 findings.",
+"Four audit findings are still open, all about the curtain configurator.",
+"The `Combobox` follows the ARIA 1.2 pattern, with focus staying in the input.",
+"VoiceOver reads the price twice on product cards because the struck-through old price has a hidden label.",
+"The developer wrote the first Weft components alone, before Ines joined.",
+"The team considered Tailwind in January and decided against it because the tokens already existed.",
+"The API client is generated from the backend's OpenAPI file.",
+"The OpenAPI file lists `deliveryDate` as required although it is missing for made-to-measure goods.",
+"Made-to-measure goods cannot be returned, and the product page says so below the button.",
+"The returns form creates a DHL label through the backend.",
+"DHL's label service is down for maintenance most Sundays between 04:00 and 06:00.",
+"Vitest replaced Jest in April and cut the unit test run from 95 to 31 seconds.",
+"The unit tests run in happy-dom, which has no layout engine.",
+"The `Carousel` relies on scroll snapping and contains hardly any JavaScript.",
+"Marek Dvorak looks after otter, heron and the DNS records.",
+"The production deployment starts when a version tag is pushed.",
+"A rollback takes the previous container image and is done from Marek's dashboard.",
+"The wrong VAT rate for Austria in May was caused by a missing country code in the address form.",
+"The address form loads its field order from a table keyed by country.",
+"Postcodes are stored as strings because Saxon ones start with a zero.",
+"The wishlist is stored per device and disappears when site data is cleared.",
+"A synced wishlist is on the roadmap for the second quarter.",
+"The icon set has 84 icons and is compiled into one SVG sprite.",
+"The `Icon` component logs a warning in development when a name is unknown.",
+"Dark mode was tried in a branch in July and shelved, as product photos looked dull on it.",
+"The branch `spike/dark-mode` still exists on the remote.",
+"The sale in November brought six times the usual traffic, and the storefront held up.",
+"The stock API was the bottleneck during the November sale, with responses of up to four seconds.",
+"The storefront shows \"Few left\" when stock drops below five.",
+"Stock numbers in the shop lag behind the warehouse by up to ten minutes.",
+"Category pages show 24 products and load more on a button press.",
+"Infinite scrolling was removed in March because shoppers could not reach the footer.",
+"The second Weft consumer is the customer service back office, maintained by Tobias's team.",
+"The back office is pinned to Weft 1.8 and still uses `Box`.",
+"The TypeScript config has `noUncheckedIndexedAccess` switched on.",
+"The build produces separate bundles for the shop and the configurator.",
+"The configurator bundle is 212 kB compressed, most of it the geometry library.",
+"The cookie banner comes from a third-party script and loads before anything else.",
+"The cookie banner's z-index is 2147483647, which is why it covers the dialogs.",
+"Weft's z-index scale has five named levels, from `base` to `toast`.",
+"Customer reviews come from an outside provider and arrive as sanitised HTML.",
+"The review provider allows 60 requests a minute per key.",
+"The sitemap is generated at night by a job on otter.",
+"The repository was split from a larger monorepo in 2024, so the history before that is missing."
+],
+"changed": [
+{
+"old": "Component styles are written in CSS Modules next to the component file.",
+"new": "Component styles are written with vanilla-extract in a `.css.ts` file next to the component."
+},
+{
+"old": "Squash each pull request into a single commit when merging.",
+"new": "Pull requests are merged with a merge commit, keeping the individual commits visible in the history."
+},
+{
+"old": "Unit tests sit in a `__tests__` folder inside each package.",
+"new": "A unit test lives right beside the file it covers, as `price.test.ts` next to `price.ts`."
+},
+{
+"old": "Address shoppers with the formal \"Sie\" in German texts.",
+"new": "German texts address shoppers with \"du\", including in error messages and e-mails."
+},
+{
+"old": "Run the full Playwright suite locally before opening a pull request.",
+"new": "Before a pull request, run only the Playwright specs touched by the change; the full suite is left to CI."
+},
+{
+"old": "Reports at the end of a session are a bulleted list of every file changed.",
+"new": "The end-of-session report is a short paragraph of prose with no list of files."
+},
+{
+"old": "Fixed sets of values are declared as TypeScript enums.",
+"new": "Fixed sets of values are declared as `as const` objects with a derived union type."
+},
+{
+"old": "Commit finished steps without waiting for approval.",
+"new": "Show the diff and wait for the developer's go-ahead before each commit."
+},
+{
+"old": "Weft components are imported from the package root, `@kl/weft`.",
+"new": "Import each Weft component from its own entry point, such as `@kl/weft/button`, since the root import pulls in everything."
+},
+{
+"old": "Mock the backend in component tests with `vi.mock` on the API client.",
+"new": "Component tests go through MSW handlers for backend calls, with the real API client in place."
+}
+],
+"alike": [
+{
+"a": "Story files in Weft are named `button.stories.tsx`, after the component they show.",
+"b": "Test files in Weft are named `button.test.tsx`, after the component they test."
+},
+{
+"a": "Commit messages in packages/weft mention the component that changed.",
+"b": "Commit messages in apps/storefront mention the page or route that changed."
+},
+{
+"a": "Error texts in forms appear below the field they belong to.",
+"b": "Error texts for failed network requests appear in a toast, with a button to try again."
+},
+{
+"a": "Unit tests use fake timers whenever a delay is involved.",
+"b": "Playwright tests run on real timers and wait for a visible change when a delay is involved."
+},
+{
+"a": "Public functions in Weft have a TSDoc comment with one example.",
+"b": "Internal helpers in Weft have no TSDoc comment unless their behaviour is surprising."
+},
+{
+"a": "Token names describe the purpose of a colour, as in `surface-raised`.",
+"b": "Token names for spacing describe a step on the scale, as in `space-3`."
+},
+{
+"a": "Branches for bug fixes start from the latest `main`.",
+"b": "Branches for hotfixes start from the version tag that is live in production."
+},
+{
+"a": "Prices in the English shop are written with the currency sign in front: €24.90.",
+"b": "Prices in the German shop are written with the currency sign at the end: 24,90 €."
+},
+{
+"a": "Report a failing test with its name and the first error line.",
+"b": "Report a failing build with the package name and the full compiler message."
+},
+{
+"a": "Hooks used by a single component stay in that component's folder.",
+"b": "Hooks used by two or more components move to `src/hooks`."
+},
+{
+"a": "Dependency updates for patch versions go together into one pull request.",
+"b": "Dependency updates for major versions each get a pull request of their own, with the migration notes linked."
+},
+{
+"a": "Images of products have alt text naming the item, the colour and the fabric.",
+"b": "Images that are purely decorative have an empty alt attribute."
+},
+{
+"a": "Scripts in `tools/` are written in TypeScript and run with tsx.",
+"b": "Scripts in `.github/` are written in plain shell and pass shellcheck."
+},
+{
+"a": "Delete local branches once their pull request has been merged.",
+"b": "Leave remote branches that begin with `spike/` in place, even long after the work has stopped."
+}
+]
+},
+{
+"writer": "haiku",
+"about": "a Swift app for an allotment society, with a small sync server",
+"style": "short notes, often without a subject, as somebody in a hurry types them",
+"rules": [
+"Swift files start straight with the import lines; no licence banner sits at the top of any file.",
+"Plot identifiers are spelled PlotID, capital ID, in every type and variable name.",
+"Async code uses structured concurrency; completion handlers stay inside the Bridge folder.",
+"Sync server tests sit in Tests/PlotSyncTests and use the Swift Testing framework.",
+"Client unit tests use XCTest, one test file per source file, in Tests/PlotbookTests.",
+"Full suite runs with swift test --parallel from the package root before a change is reported as done.",
+"UI changes get an xcodebuild run on the iPhone 16 simulator destination before they are reported.",
+"Server migrations are numbered 0001 upward in Server/Migrations with snake_case names.",
+"Client migrations live in Plotbook/Storage/Schema and carry a v prefix, like v012_add_meter_units.swift.",
+"Commit subjects are in the imperative mood, under 60 characters, with the area in brackets such as [sync] or [ui].",
+"Branches are named feature/short-name or fix/issue-number and get cleared out once merged.",
+"Commits that touch the wire format add a line starting Wire: in the body.",
+"Reports to the developer open with the test count and pass or fail, then the change list.",
+"Changed file paths in reports are relative to the repo root, one per line, no bullets.",
+"Money in code is a Money struct holding Int64 pence; formatting to pounds happens at the view edge.",
+"User-facing strings use Localizable.strings keys, dotted and named after the screen they appear on.",
+"Server log output goes through the swift-log logger passed in; print calls appear only in scripts.",
+"Vendor/ and Sources/Generated/ are changed by regenerating, and the regenerated files go in their own commit.",
+"Keychain access group string is read from Config/Signing.xcconfig and reached only through the AppGroup constant.",
+"Plot labels shown to members are the society's own strings, such as 14B and 7A-2, kept as text.",
+"Letters and emails to members are drafted under Docs/Letters and released after the secretary's sign-off.",
+"Database deletes are soft: deleted_at gets set and the maintenance job purges those rows after 30 days.",
+"Timestamps on the wire are ISO 8601 in UTC with fractional seconds.",
+"Errors crossing the sync boundary are mapped to SyncError before they leave the server module.",
+"Feature flags are read through FlagSet; string comparisons against flag names are written inline nowhere.",
+"Staging deploys run scripts/deploy-staging.sh; the production script runs only after Gareth has tested the staging build.",
+"Every user-visible change adds a line under Unreleased in CHANGELOG.md, in the same commit.",
+"Local secrets go in .env.local, which is listed in .gitignore and holds dev keys only.",
+"Handbook screenshots are saved as 2x PNG under Docs/handbook/img, named after the screen.",
+"Dates shown to members use en_GB order, day first, such as 03 May 2026.",
+"Shell scripts in scripts/ begin with set -euo pipefail and print usage when run with no arguments.",
+"Pull request titles copy the squashed commit subject exactly.",
+"A failing test is reported by its name and first assertion line, with the full log kept in /tmp.",
+"Subscription-year logic uses the SocietyYear type, running 1 April to 31 March, not calendar years.",
+"Benchmark results go in Bench/results.csv with the machine name in the row.",
+"Schema changes come with a matching update to Fixtures/seed.sql in the same commit."
+],
+"facts": [
+"Hollins Road Allotment Society has 212 plots across three sites: Hollins, Mill Lane and Crossfield.",
+"Tomasz Wierzbicki is the treasurer and runs the subscription invoice run every March.",
+"Priya Nandakumar is the secretary and signs off anything members receive.",
+"Gareth Pugh holds plot 31 and tests each Plotbook build on an old iPhone SE.",
+"Mrs. Okafor keeps the waiting list spreadsheet and exports it to CSV on the first of each month.",
+"The mini-shed is a Mac mini M2 under the bench in the society shed; it runs the sync server and Postgres.",
+"kestrel is the work MacBook Pro used for xcodebuild runs.",
+"Xcode 16.4 is installed on kestrel; the personal laptop has the Xcode 26 beta.",
+"The sync server is Vapor 4.99 on Swift 6.1, pinned in .swift-version.",
+"Fluent talks to Postgres 16 on the mini-shed over the local socket.",
+"The sync server listens on port 8431 behind Caddy, which terminates TLS.",
+"The client local store is GRDB 6; Realm was dropped in version 2.3.0.",
+"Client sync runs a pull then push loop every 90 seconds while the app is in the foreground.",
+"Background refresh is scheduled with BGTaskScheduler, so iOS can delay sync by hours.",
+"Conflict policy is last writer wins per field, decided by updated_at on the server.",
+"The sync endpoint answers 409 when the client is behind; the client pulls once and retries.",
+"Retries after network loss back off exponentially, capped at five minutes.",
+"Shed Wi-Fi drops often, which is why the retry cap was set to five minutes and not one.",
+"The JSON encoder used to drop fractional seconds, which lost edits made in the same second; a custom encoder fixed it in February.",
+"UIKit date pickers return local time while the server stores UTC; payments logged near midnight landed on the wrong day until the March fix.",
+"Plot holders are stored in plot_holders with start and end dates; a plot has one current holder at most.",
+"Plot 14B was split into 14B1 and 14B2 in May 2026 after the holder left.",
+"The waiting list is ordered by application date, then by surname.",
+"Full plots pay £84 a year and half plots pay £42.",
+"The society year runs 1 April to 31 March.",
+"Water meters are read per site each quarter; the Crossfield meter has been faulty since September.",
+"The Crossfield standpipe is shut off from November to March, so meter readings are skipped then.",
+"Work parties run on the first Saturday of each month at Mill Lane.",
+"The Crossfield site map has 38 plots, numbered 1 to 38 with letters for halves.",
+"Site maps are drawn in Inkscape; the Hollins map is Assets/maps/site-hollins.svg.",
+"Maps are exported to PDF with fonts embedded so printed copies keep their labels.",
+"Magic-link login emails a six-digit code valid for 15 minutes.",
+"Refresh tokens sit in the Keychain; access tokens are held in memory only.",
+"Logins from the web portal use cookies with SameSite Strict.",
+"The web portal at /portal is plain HTML served by the sync server and read-only for members.",
+"Admin pages are Leaf templates under Server/Views.",
+"A nightly pg_dump runs at 02:15 to the external drive labelled SHEDBACKUP.",
+"Backups stay on that drive for 30 days; a cron line deletes older dumps.",
+"The GitHub mirror is read-only; the real repo is a self-hosted Gitea on the mini-shed.",
+"CI on GitHub Actions was removed in January because of the minutes cost.",
+"Checks run locally with scripts/check.sh, which covers lint, build and the full suite.",
+"Fixtures/seed.sql holds invented member names only; no real member data is in the repo.",
+"Photos are resized to 1600 pixels on the client before upload.",
+"Vapor's default body limit is 1 MB, which rejected photo uploads; the server config now sets 8 MB.",
+"Push notifications are not built yet and are planned for version 3.",
+"Localization is English only; a Welsh translation was requested by a member and not started.",
+"VoiceOver labels on the plot picker were reviewed with Gareth in April.",
+"Dark mode has been supported since version 2.1.",
+"On iPad split view the plot picker stays blank until the device rotates; open issue.",
+"Crash reports are not collected; server logs go to /var/log/plotsync/.",
+"A member with an Android phone uses the web portal instead of the app.",
+"The App Store build is 2.3.1 and TestFlight carries 2.4.0.",
+"The sync API is at version 2; v1 clients stopped working in June.",
+"Server 0.9.2 runs on the mini-shed; staging runs 0.9.3.",
+"Member deletion requests go to the secretary; the row is soft deleted and purged after 30 days.",
+"The member directory export leaves out phone numbers unless the member opted in.",
+"Member email goes out through the mail relay on the mini-shed to the provider's SMTP.",
+"The mail relay queues messages while the shed is offline and sends them on reconnect.",
+"Invoice PDFs are generated server side with WebKit and stored under /var/plotsync/invoices.",
+"Invoice numbers are the society year plus a four-digit sequence, like 2026-0412.",
+"Bank payments from the CSV are matched to members by reference first, then by name.",
+"Bank CSV imports use the Halifax layout; the parser checks the header row.",
+"Invoice totals round half up to the penny.",
+"The Money struct cannot hold fractional pence; values are rounded on the way in.",
+"SyncError has eleven cases; the client maps unknown codes to unknownFailure.",
+"FlagSet has two flags today: photoUploads and waitingListExport.",
+"The waiting list export is switched on for the secretary's account only.",
+"Plotbook keeps the last sync cursor per table in a sync_state table.",
+"Clients hold a full copy of the local database, about 40 MB after three seasons.",
+"The app uses SF Symbols for icons; there are no custom icon sets.",
+"The tab bar has four tabs: Plots, Work, Payments and Members.",
+"The Work tab lists upcoming work parties and lets members sign up.",
+"Bench/results.csv has timings from kestrel; mini-shed numbers sit in the same file, flagged.",
+"Preview fixtures are loaded by PreviewData.swift in the UI target.",
+"The mini-shed runs macOS 15 and is only updated in the first week of each month.",
+"The shed printer is an old laser reachable only from the mini-shed.",
+"Tomasz prints the annual invoices on that printer in March.",
+"A holder with two plots gets one invoice with two lines.",
+"Half-plot holders share one standpipe with the next plot.",
+"The changelog is CHANGELOG.md at the repo root, with an Unreleased section at the top.",
+"The Makefile release target is a leftover; releases are cut with scripts/release.sh.",
+"Release builds are numbered from the counter in .build_number.",
+"The Plots screen caches the plot list for ten minutes to ease query load on Postgres.",
+"Large member lists are paged at 50 per request.",
+"Search in the member directory ignores case and accents.",
+"A member with two surnames is stored in family_name_full as the full string.",
+"Email addresses are stored lowercased; the server lowercases them on write.",
+"Phone numbers are kept as typed; formatting happens only for display.",
+"The Postgres connection pool is 10 connections, set in configure.swift.",
+"The sync server handles about 40 requests a minute on an ordinary day.",
+"A deploy to the mini-shed restarts the launchd job plotsync.server.",
+"The staging copy of the server runs on a Raspberry Pi in Gareth's shed.",
+"Staging uses a copy of the production database cut at the start of each month.",
+"The Crossfield plots were added to the map in 2025 after the site grew.",
+"The Work tab reads from the work_parties table, which the secretary fills in.",
+"Plot inspection dates go to the inspections table and show on the plot detail screen.",
+"Inspections are done in June and October by two committee members.",
+"Sandbox sync accounts use the domain sandbox.invalid, so no real mail reaches them.",
+"The Mill Lane gate code changes every March and lives in the secretary's notes, not the app.",
+"The Hollins gate uses a key box; the box code is not stored anywhere in the repo.",
+"The Plotbook Swift package has three targets: PlotbookKit, PlotbookApp and PlotSyncModels.",
+"PlotSyncModels is shared by client and server and is the only target both compile.",
+"PlotbookKit has no UIKit imports; UI lives only in PlotbookApp.",
+"The old Android prototype is archived in the repo at archive/android-2024.",
+"The archive folder is excluded from the Swift package and from test runs.",
+"The sync wire protocol is documented in Docs/wire.md, in the version 2 section.",
+"Gareth's SE runs iOS 17 and is the oldest supported device.",
+"Minimum supported iOS is 17.0, set in the package manifest.",
+"The personal laptop runs Postgres in Docker when working from home.",
+"The shed Wi-Fi password is kept on the bench card, not in the repo."
+],
+"changed": [
+{
+"old": "Commit subjects use the conventional prefix, feat: or fix:, then a short summary.",
+"new": "Commit subjects start with the area in brackets, [sync] or [ui], then the summary."
+},
+{
+"old": "Sync server tests go in Tests/PlotSyncTests and use XCTest.",
+"new": "Sync server tests go in Tests/PlotSyncTests and use the Swift Testing framework."
+},
+{
+"old": "Branches are named feature/short-name and deleted once merged.",
+"new": "Branches are named after the issue number, like 212-meter-units, and stay after merge."
+},
+{
+"old": "Reports list changed files alphabetically.",
+"new": "Reports list changed files in the order they were edited."
+},
+{
+"old": "Dates in exports are written DD/MM/YYYY.",
+"new": "Exports write dates as ISO 8601 so the spreadsheet import reads them."
+},
+{
+"old": "Deletes in the database are soft, with deleted_at set and rows kept for 30 days.",
+"new": "Deletes remove the row straight away, and the audit table keeps the copy."
+},
+{
+"old": "Log lines in the server are written with print while it runs under launchd.",
+"new": "Server log lines go through the swift-log logger passed in, not print."
+},
+{
+"old": "Screenshots for the handbook are taken on the iPhone 15 simulator.",
+"new": "Handbook screenshots are taken on the iPhone 16 Pro simulator at 3x."
+},
+{
+"old": "Releases are cut on Mondays and tagged vX.Y.Z.",
+"new": "Releases are cut on the first Saturday after a work party and tagged by build number."
+},
+{
+"old": "Money in the UI is shown with two decimals and a pound sign.",
+"new": "Money in the UI is shown as whole pounds, rounded half up."
+}
+],
+"alike": [
+{
+"a": "Server migrations are numbered 0001 upward in Server/Migrations with snake_case names.",
+"b": "Seed scripts in Fixtures/seeds are numbered 001 upward with snake_case names."
+},
+{
+"a": "Swift files in Sources/PlotbookKit are formatted with swift-format at 4 spaces.",
+"b": "Swift files in Server/ are formatted with swift-format at 4 spaces, using the same config file."
+},
+{
+"a": "Tests for PlotbookKit go in Tests/PlotbookTests and use XCTest.",
+"b": "Tests for PlotSyncModels go in Tests/PlotSyncModelTests and use XCTest."
+},
+{
+"a": "Plotbook app strings live in Localizable.strings under PlotbookApp/Resources.",
+"b": "Handbook strings live in Docs/handbook/strings.json under the same dotted key style."
+},
+{
+"a": "Staging deploys run scripts/deploy-staging.sh from kestrel.",
+"b": "Production deploys run scripts/deploy-production.sh from kestrel after the staging check."
+},
+{
+"a": "Member emails are drafted under Docs/Letters/email and signed off by the secretary.",
+"b": "Member letters are drafted under Docs/Letters/print and signed off by the secretary."
+},
+{
+"a": "Benchmark runs on kestrel are recorded in Bench/results.csv with the machine name in the row.",
+"b": "Load test runs are recorded in Bench/load.csv with the machine name in the row."
+},
+{
+"a": "Plot map SVGs live in Assets/maps and are named site-<name>.svg.",
+"b": "Plot map PDFs live in Docs/maps and are named site-<name>-print.pdf."
+},
+{
+"a": "Unit tests for the Money struct check pence arithmetic with explicit values.",
+"b": "Unit tests for the SocietyYear type check boundary dates with explicit values."
+},
+{
+"a": "Sync server routes are declared in Server/Routes/Sync.swift, one function per endpoint.",
+"b": "Portal routes are declared in Server/Routes/Portal.swift, one function per page."
+},
+{
+"a": "Keychain constants are defined in PlotbookKit/Security/Keychain.swift.",
+"b": "Keychain constants on the server are defined in Server/Security/Keychain.swift."
+},
+{
+"a": "Commit bodies wrap at 72 columns.",
+"b": "Changelog lines wrap at 80 columns in CHANGELOG.md."
+},
+{
+"a": "Pull requests for the client go to the Gitea repo plotbook under the review label.",
+"b": "Pull requests for the server go to the Gitea repo plotsync under the review label."
+},
+{
+"a": "Database fixtures for the server tests load from Fixtures/seed.sql.",
+"b": "Database fixtures for the client tests load from Fixtures/client-seed.json."
+}
+]
+},
+{
+"writer": "haiku",
+"about": "a Terraform and Ansible repository for a chain of launderettes",
+"style": "full sentences that name the user or the developer now and then",
+"rules": [
+"Terraform module directory names are lowercase words joined by hyphens, and the module call in the root uses the same name as its label.",
+"Each launderette site gets its own Terraform workspace named after its three-letter site code, so the state for one site stays separate from every other site's state.",
+"Ansible secret values live in the vault file for the environment and are referenced by variable names beginning with vault_.",
+"Commit subjects open with the affected component in square brackets and finish within seventy-two characters.",
+"Feature branch names carry the tracker ticket number as a prefix, such as bw-214-short-name.",
+"Pull request descriptions include a Verification heading that quotes the Terraform plan summary line and the ansible-lint result.",
+"Ansible handler titles use sentence case and name the service they restart, so each notify line reads like the handler title.",
+"Commands run against production through the wrapper are written to the ops-audit folder, one file per calendar day.",
+"Reports to the developer close with the exact command that reproduces each result, set in its own block below the findings.",
+"Terraform module tests sit in a tests subdirectory beside the module and use the .tftest.hcl extension.",
+"Molecule scenarios take their names from the operating system image they converge against, such as ubuntu2404.",
+"Launderette machine hostnames follow the pattern site code, role, two-digit index, and match in inventory and DNS.",
+"Values from another workspace's state are read through the remote_state data source rather than copied into tfvars by hand.",
+"Every cloud resource carries the tags site, owner and cost_centre, with lowercase keys joined by underscores.",
+"Customer-facing text on the status page and in receipt templates uses British spelling and says launderette rather than laundromat.",
+"Generated reference sections from terraform-docs sit between the markers in each README.md, refreshed by the docs script in the pre-commit run.",
+"Inventory group names combine site and role, so the group leeds_wash holds only the washer controller hosts.",
+"Changelog dates use ISO format, and the newest entry sits at the top of CHANGELOG.md.",
+"Run a single-site playbook with --limit and the site code, and keep full-fleet runs for the monthly window.",
+"Each Terraform variable has a one-sentence description ending in a full stop, and variables without defaults come first in variables.tf.",
+"Feature branches are squash-merged into main, and the squashed message repeats the first commit subject of the branch.",
+"Helper scripts in the scripts directory open with a bash shebang and set -euo pipefail, and print usage when run with no arguments.",
+"The yamllint configuration sits at the repository root as .yamllint.yml with a 120 column line limit.",
+"Incident reports to the developer give the timeline in UTC and keep observed facts and guesses under separate headings.",
+"Payment terminal API credentials are read from the environment file on the bastion and are kept out of every checked-in file.",
+"Ansible role defaults hold every tunable value, and role vars files hold only constants that other roles cannot override.",
+"Terraform resources that hold customer data include a lifecycle block with prevent_destroy set to true, written out in full.",
+"Commit hooks run terraform fmt and yamllint before each commit, and a failing hook's output is quoted in the report to the developer.",
+"Secret rotation records go into the rotations log in the ops wiki export, and the repository carries no rotation notes.",
+"Washer telemetry test data comes from the recorded samples folder, trimmed to its first 500 rows.",
+"Package versions for Ansible-managed software are pinned to exact strings in group_vars, with upgrade notes recorded beside each pin.",
+"Each workspace directory gets an outputs.json file from the export script, which carries the Terraform outputs Ansible reads.",
+"Changes to the bastion firewall module wait for Priya Halloran's review before the developer merges them.",
+"A revert commit names the reverted hash in its body, and the original commit stays in history untouched.",
+"Scheduled jobs are listed in ansible/schedules, and every cron entry carries a comment naming its owning team.",
+"Infrastructure changes that touch customer payment machines are placed inside the Sunday 02:00 to 05:00 UTC window."
+],
+"facts": [
+"The Leeds site runs eleven washers, each reporting telemetry to the collector on bw-col-01 every thirty seconds.",
+"The bastion host bw-bastion-01 sits in the eu-west-2 region and is the only machine that holds the production SSH key.",
+"Terraform state for every site lives in the bucket bw-tfstate, with one object key per workspace.",
+"The Ansible control box ctl-lon-2 runs ansible-core 2.17 from the ansible-venv directory.",
+"Terraform in this repo is pinned to 1.9.8 by the required_version constraint in versions.tf.",
+"Bristol's payment terminals reach the gateway over a site-to-site VPN that Priya Halloran manages.",
+"The collector on bw-col-01 writes readings to a Postgres database named washdata, partitioned by day.",
+"Manchester has the largest fleet, with forty-two dryers and fourteen washers.",
+"Glasgow's inventory uses the old static file format because its machines predate the dynamic inventory plugin.",
+"The status page templates render through a Jinja filter called money_gbp, which formats pence as pounds.",
+"The payments reconciliation job runs at 04:10 UTC each night and writes its CSV into the finance share.",
+"The loyalty card vendor's API rate-limits callers at 60 calls per minute.",
+"The monitoring stack runs Prometheus with seven days of retention on the local disk of bw-mon-01.",
+"DNS records for the launderette hosts are managed in the private zone launderettes.internal.",
+"The Terraform networking module creates one subnet per site and tags it with the site code.",
+"The wash_controller role installs the vendor agent from the internal mirror rather than the public download site.",
+"The vault password file is held by the ops team in the password manager and fetched by the bootstrap script.",
+"The status page is hosted in a static bucket and rebuilt by the CI runner on each merge to main.",
+"The CI runner executes Terraform plans in a container built from the image bw-runner:2026.11.",
+"Each dryer controller speaks Modbus TCP on port 502, and the collector polls it.",
+"The repository Makefile's lint target runs yamllint, ansible-lint and tflint in sequence.",
+"The Terraform provider for the cloud vendor is locked to the 5.x series in the lock file.",
+"Leeds and Bristol share one RDS cluster, while Glasgow and Manchester each have their own.",
+"Ansible group_vars for production live in inventory/production/group_vars and load automatically.",
+"The bastion firewall module opens port 22 only to the office egress address range.",
+"Backups of washdata run every six hours to the cold storage bucket and are kept for ninety days.",
+"The bwctl wrapper calls ansible-playbook and sets the vault file path before the run starts.",
+"The collector retries a failed Modbus poll three times, with a two-second back-off between tries.",
+"Customer receipts go out through a mail service that signs them with DKIM using the selector bw1.",
+"The bootstrap script installs Python 3.12 through the system package manager on Ubuntu hosts.",
+"Dryer firmware 4.3 reports temperature in tenths of a degree, so the collector divides by ten.",
+"The Terraform backend block points at the S3-compatible endpoint of the object store in the London region.",
+"The Molecule test for wash_controller converges on the ubuntu2404 image.",
+"Staff access to washdata goes through a read-only role named analyst_ro.",
+"The loyalty vendor's sandbox caps issuance at 500 cards per day.",
+"Alert routing sends Manchester pages to the on-call phone list ops-north.",
+"The Ansible inventory for Bristol lists controller hosts under the groups bristol_wash and bristol_dry.",
+"Tomasz Oyelaran approves every production apply that touches the bastion.",
+"The receipts service writes PDFs to a temporary volume that is cleared at midnight.",
+"The collector's health endpoint returns 200 only when the database pool has at least one free connection.",
+"The Glasgow VPN tunnel uses IKEv2 with AES-256.",
+"The loyalty card import job reads the CSV the vendor drops each Monday before 06:00.",
+"Terraform modules live in the modules directory at the repository root, one module per concern.",
+"The default branch is main, and branch protection requires one approving review.",
+"The playbook site.yml imports one playbook per site, in the order leeds, bristol, manchester, glasgow.",
+"The CI runner caches Terraform provider plugins in a volume named tfcache.",
+"Dryer dashboards group panels by site code and then by machine index.",
+"The collector's systemd unit restarts automatically after a failure, with a five-second delay.",
+"Dryer controllers are not reachable from the office network, so only the collector can poll them.",
+"The receipt template prints the operating company's VAT number in the footer.",
+"In March the team moved the collector from one VM to two instances behind a load balancer, after a Modbus poll storm took Leeds offline for an afternoon.",
+"A duplicate host entry in the Glasgow inventory applied the dryer group twice until the developer removed it in May.",
+"The reconciliation job began as a bash script and moved to Python in August because awk rounding produced mismatched totals.",
+"Tomasz Oyelaran moved the vault password into the new password manager in June.",
+"Priya Halloran set up the bastion firewall in January, and its rules last changed in October.",
+"The Bristol RDS cluster was resized from db.r6g.large to db.r6g.xlarge in September after connections ran out.",
+"The loyalty vendor moved from API v2 to v3 in July, and the old endpoint has returned 410 Gone since then.",
+"The developer chose Molecule over plain playbook testing in February because the team wanted converge checks on every image.",
+"The first Terraform import of the Manchester estate took four days because half its resources had no tags.",
+"The status page certificate expired in April, and renewal now runs automatically through the DNS challenge.",
+"Ubuntu 22.04 hosts lost support in May, and the last one was retired in June.",
+"Dryer 14 at Leeds reports a stuck door sensor, which the collector flags as fault code 0x1F.",
+"Collector version 2.3 leaked memory until 2.3.2 fixed it in February.",
+"The Glasgow VPN dropped every night at 03:00 until the vendor changed the rekey interval in November.",
+"The reconciliation job failed twice in October because the finance share was full.",
+"Dmitri Vance owns the billing spreadsheet that the reconciliation job reads.",
+"The team plans to move the monitoring stack to managed Prometheus early next year.",
+"A proposal to split washdata into one database per site is on hold until the finance audit completes.",
+"Manchester dryers have stayed on the same firmware since 2024, because the vendor has not released a belt sensor patch.",
+"The receipts service once sent duplicate emails when the mail queue retried, and an idempotency key fixed it in April.",
+"The tflint unused-variable rule was disabled in March because it flagged the shared module interfaces.",
+"The bastion was rebuilt from scratch in December after an unpatched kernel turned up.",
+"Leeds staff reported slow dashboards in July, and a missing index on the readings table turned out to be the cause.",
+"Bristol's VPN certificate rotation is tracked in the rotations log and renewed each spring.",
+"The developer moved the status page from a VM to a static bucket in August, cutting hosting cost by about a third.",
+"Terraform 1.8 was in use until the team upgraded in November.",
+"The loyalty card import once failed silently after the vendor added a byte order mark, and the parser now strips it.",
+"Ansible-core 2.16 was retired in the spring after a module deprecation broke the firewall role.",
+"A cost review in June found three unused NAT gateways, which were then removed.",
+"Dmitri Vance asked for a daily receipt total email, and the team scheduled it for 07:00 local time.",
+"Glasgow is run as a franchise by Morag Fenwick, who handles her own site access requests.",
+"The chain has four sites and roughly 1,100 machines across all of them.",
+"Leeds is the flagship launderette and was the first site moved to the new platform.",
+"The on-call rotation is held in weekly blocks by Tomasz, Priya and the developer.",
+"Priya Halloran owns the network and reviews changes to the bastion firewall module.",
+"The customer support queue is handled by a team in Sheffield that reads status page updates.",
+"An external auditor reviews the payment reconciliation output each quarter.",
+"bw-col-02 is the standby collector and receives a copy of the readings table every fifteen minutes.",
+"The cold storage bucket sits in a separate account, so a compromised admin key cannot delete backups.",
+"The dev environment mirrors production at one-tenth scale, with two machines per site.",
+"The staging workspace is named stg and reuses the production module versions.",
+"The old control box ctl-old-1 is powered down but kept for reference.",
+"Terraform plan files are stored as CI artifacts for seven days.",
+"The team has a planned move of the vault from files to the secrets manager in the new year.",
+"The developer keeps a local cache of the vendor's API spec in docs/vendor-spec.yaml.",
+"The collector writes an audit line for every config change Ansible pushes.",
+"Wash cycle durations are stored in seconds, while the dashboard shows minutes.",
+"The Bristol dryers use the same firmware line as Leeds, so the Leeds fault codes apply there too.",
+"The loyalty card CSV uses semicolons as separators, not commas.",
+"The dryer temperature alert fires above 85 degrees Celsius.",
+"The Glasgow DNS record set has a TTL of 300 seconds because of the failover plan.",
+"The office egress range is 203.0.113.0/28, a documentation range used in the repo fixtures.",
+"The wash_controller role depends on the common role for users and sudo rules.",
+"The receipts service is written in Go and built in CI with a multi-stage Dockerfile.",
+"Account IDs are stored as strings in tfvars because one vendor returns them with leading zeros.",
+"Card terminal fees are billed monthly by the acquirer and reconciled against the readings count.",
+"The collector's config file lives at /etc/bw/collector.toml on each host.",
+"Receipts are kept for seven years, and loyalty activity is kept for thirteen months.",
+"Reconciliation output is named recon_YYYYMMDD.csv and dated by UTC day.",
+"The repository began in the spring as a single Terraform root for Leeds, before the other sites joined."
+],
+"changed": [
+{
+"old": "Terraform apply runs only from a saved plan file that CI produced in the same pipeline run.",
+"new": "Terraform apply reads the configuration fresh at apply time and is not fed a saved plan file."
+},
+{
+"old": "Feature branches are squash-merged into main so the history keeps one commit per change.",
+"new": "Feature branches are merged into main with a merge commit so each branch remains visible in history."
+},
+{
+"old": "Molecule scenarios converge against the ubuntu2204 image.",
+"new": "Molecule scenarios converge against the ubuntu2404 image and no other."
+},
+{
+"old": "Hostnames for launderette machines put the site code first, then the role, then a two-digit index.",
+"new": "Hostnames for launderette machines put the role first, then the site code, then a two-digit index."
+},
+{
+"old": "Production playbooks run with the limit set to a single site code.",
+"new": "Production playbooks run across every site in one pass, with no limit applied."
+},
+{
+"old": "Secret values sit in the environment vault file, referenced by names starting with vault_.",
+"new": "Secret values sit in the external secrets manager, and the repository holds only the lookup paths."
+},
+{
+"old": "Module tests live in a tests subdirectory beside each Terraform module.",
+"new": "Module tests live in one central directory at the repository root, grouped by module name."
+},
+{
+"old": "Commit subjects open with the affected component in square brackets.",
+"new": "Commit subjects open with the ticket number in parentheses, followed by the component name."
+},
+{
+"old": "Reports to the developer lead with the conclusion and then the supporting evidence.",
+"new": "Reports to the developer lead with the supporting evidence and finish with the conclusion."
+},
+{
+"old": "Pull request descriptions include the full Terraform plan output under a Verification heading.",
+"new": "Pull request descriptions link to the Terraform plan artifact and carry only the summary line."
+}
+],
+"alike": [
+{
+"a": "Terraform variables for the Leeds workspace sit in leeds.tfvars at the workspace root.",
+"b": "Terraform variables for the Glasgow workspace sit in glasgow.tfvars at the workspace root."
+},
+{
+"a": "Ansible role defaults for the dryer agent pin the vendor build to 4.3.2.",
+"b": "Ansible role defaults for the washer agent pin the vendor build to 2.9.1."
+},
+{
+"a": "Lint output from yamllint is attached to each pull request as a text file.",
+"b": "Lint output from tflint is attached to each pull request as a text file."
+},
+{
+"a": "Customer-facing text in the receipt templates uses British spelling throughout.",
+"b": "Customer-facing text on the status page uses British spelling throughout."
+},
+{
+"a": "Terraform resources for the bastion carry a lifecycle block with prevent_destroy set to true.",
+"b": "Terraform resources for the payment terminal gateway carry a lifecycle block with prevent_destroy set to true."
+},
+{
+"a": "Inventory host variables for dryers live in host_vars named after each hostname.",
+"b": "Inventory group variables for dryers live in group_vars named after each group."
+},
+{
+"a": "Dashboards for the collector are saved as JSON in the monitoring folder.",
+"b": "Alert rules for the collector are saved as YAML in the monitoring folder."
+},
+{
+"a": "Release notes for the collector list changes under a Fixed heading.",
+"b": "Release notes for the receipts service list changes under a Fixed heading."
+},
+{
+"a": "Playbook changes for the collector go through the canary host before the fleet.",
+"b": "Playbook changes for the status page go through the staging bucket before the live site."
+},
+{
+"a": "Database migrations for washdata are numbered SQL files in the migrations folder.",
+"b": "Database migrations for the loyalty store are numbered SQL files in the migrations/loyalty folder."
+},
+{
+"a": "Commit subjects for the Terraform repo use the imperative mood in English.",
+"b": "Commit subjects for the receipts service repo use the imperative mood in English."
+},
+{
+"a": "Shell scripts in the ops folder log to stdout as JSON lines.",
+"b": "Shell scripts in the scripts folder log to stdout as JSON lines."
+},
+{
+"a": "Incident reports on production use UTC timestamps in the timeline section.",
+"b": "Incident reports on staging use UTC timestamps in the timeline section."
+},
+{
+"a": "Terraform modules for Leeds resources carry the site tag set to leeds.",
+"b": "Terraform modules for Bristol resources carry the site tag set to bristol."
+}
+]
+},
+{
+"writer": "haiku",
+"about": "a data pipeline in Python and SQL for a wholesaler of spare parts",
+"style": "plain statements in the present tense, with paths, names and values in them",
+"rules": [
+"Python modules in src/kestrel/ use snake_case file names, and every public function carries type hints that mypy checks in strict mode.",
+"Commit subjects are written in the imperative mood, start with a capital letter, and stay under 72 characters.",
+"Branch names follow the pattern feat/KS-<ticket>-<slug>, where the ticket number is copied from the tracker.",
+"Migration files sit in db/migrations, carry a four digit prefix and a short slug, for example 0042_add_bin_locations.sql.",
+"SQL keywords in db/migrations are lowercase, and SQL keywords in db/views are uppercase.",
+"Loader tests live in tests/loaders/ and mirror the module path one for one, so src/kestrel/loaders/bins.py has tests/loaders/test_bins.py.",
+"Pytest tests that touch pg-stage-1 carry the db marker and sit outside the default run selected by the pyproject.toml addopts line.",
+"Ruff formats src/ and tests/ with a line length of 100 characters, and the formatter runs before every commit.",
+"Log lines from the pipeline begin with the job name in square brackets, followed by the run id and then the message text.",
+"Run ids are UTC timestamps in the form 20261224T031500Z with a two character suffix appended by the scheduler wrapper.",
+"Weekly reports for the ops lead are built as markdown files under reports/weekly/ and named with the report date first.",
+"CSV files for Ardent Motors use semicolons as the delimiter and windows-1252 encoding, because the receiving ERP rejects UTF-8.",
+"Dates in exported files are written as DD.MM.YYYY, while dates inside the database stay as ISO 8601 values.",
+"Currency amounts in staging tables are stored as integer cents, and conversion to decimal happens only in the export layer.",
+"Column names in staging tables use snake_case, timestamps end in _at, and foreign keys end in _id.",
+"Secrets come from environment variables loaded from /etc/kestrel/env on etl-box-2, and the repository holds no credentials.",
+"Single-run configuration overrides are written to a YAML file under config/runs/ named after the run id.",
+"Scheduled jobs are declared as systemd timer units in deploy/systemd/, and each unit name matches the job name it runs.",
+"Database connections are opened through kestrel.db.connect, which sets the search path to the kestrel schema before returning.",
+"Each loader function returns a LoadResult named tuple that holds the inserted count and the rejected count.",
+"Rejected rows are written to the reject table with the raw payload kept as jsonb, so a fixed row can be replayed later.",
+"Changes to the parts master pass through the review checklist in docs/review/parts_master.md before they are merged.",
+"Pull request descriptions list the affected tables under one heading and the rerun steps under a second heading.",
+"Commands in the runbook are written one per line, with the working directory stated on the line above them.",
+"Documentation pages are written in English, using metric units and ISO dates throughout.",
+"Chart exports are saved as PNG at 150 dpi into reports/figures/ under the name of the report that produced them.",
+"Helper scripts in scripts/ start with a shebang that points to the uv-managed Python 3.11 interpreter.",
+"Test fixtures are generated by scripts/make_fixtures.py, and the files in tests/data/ are the generator output.",
+"Tests that depend on the current date use freezegun to pin the clock to a fixed day.",
+"Pandas warnings are raised as errors in pytest through the filterwarnings entry in pyproject.toml.",
+"Feature flags are declared in config/flags.toml, and the comment above each flag names an owner and an expiry date.",
+"Exceptions raised by loaders subclass KestrelLoadError, which is defined in src/kestrel/errors.py.",
+"Messages to the warehouse team are sent as plain text, with the affected SKU list attached as a CSV file.",
+"Summary replies to the developer open with the result, then list the commands that were run, then list open questions.",
+"Long backfills run in a tmux session named backfill-<date> on etl-box-2, so their output survives a dropped connection.",
+"Files under vendor/ are copied from upstream and carry a VENDOR.txt beside them that gives the source URL and commit.",
+"Writes to pg-prod-1 happen only through the release job, and all ad hoc queries go to the read replica pg-prod-ro."
+],
+"facts": [
+"The WMS export lands in /srv/kestrel/inbox/wms/ every fifteen minutes, and the bins loader picks up any file whose name starts with bins_.",
+"pg-stage-1 runs PostgreSQL 15.4 on port 5433, and the kestrel schema lives there.",
+"pg-prod-1 runs PostgreSQL 14 and is reached only by the release job.",
+"pg-prod-ro is a streaming replica of pg-prod-1 with a lag of about forty seconds.",
+"etl-box-2 is a Debian 12 host with 16 GB of memory, and it runs every scheduled job.",
+"The parts master import takes roughly nine minutes on etl-box-2 at the current count of 214,000 SKUs.",
+"Supplier price files arrive from procurement as Excel workbooks, and a macro on the shared drive converts them to CSV.",
+"The Ardent Motors ERP accepts only semicolon delimited files, so the export code has a dedicated path for that customer.",
+"Quellin Farm sends orders as XML over SFTP, and the parser in src/kestrel/ingest/quellin.py maps element names to staging columns.",
+"Warehouse codes are three letters followed by two digits, such as HAM07 for the Hamburg depot.",
+"SKUs have a letter prefix for the category and six digits, for example B004211.",
+"Stock counts are stored per bin, and the view v_stock_total sums them per SKU and warehouse.",
+"The reject table keeps the raw payload as jsonb, which lets a rejected row be replayed after a fix.",
+"The loader retries a failed connection three times, with a delay that starts at two seconds and doubles each time.",
+"The dedup step keeps the most recent row per SKU and warehouse, using updated_at as the tiebreaker.",
+"The nightly job ends by refreshing the materialized view mv_open_orders, which takes about four minutes.",
+"Exchange rates come from the central bank feed and are stored in fx_rates with one row per currency per day.",
+"Price lists are versioned in price_list_versions, and only one version per customer carries the active mark.",
+"All pipeline timestamps are in UTC, and conversion to Berlin time happens in the report layer only.",
+"The Python version pinned for the project is 3.11.9, managed through uv.",
+"The connection layer uses SQLAlchemy 2.0, and raw SQL lives in src/kestrel/sql/ as .sql files read at import time.",
+"pandas is pinned at 2.1, and the move to 2.2 is blocked by a dtype handling deprecation in the parts loader.",
+"The retry decorator in kestrel.util.retry catches only OperationalError and TimeoutError.",
+"The CSV reader works in chunks of 50,000 rows, which keeps memory under 2 GB on etl-box-2.",
+"Row counts for each run are written to the run_log table when the job finishes.",
+"The alert script posts to the ops channel when a run_log row has status failed or a duration above the p95 for that job.",
+"The weekly report builder reads its template from reports/templates/weekly.md.j2 and fills it with Jinja2.",
+"The chart helper uses matplotlib with the Agg backend, so it runs headless on etl-box-2.",
+"The SFTP credentials for Quellin Farm rotate every ninety days, and the next rotation falls in February.",
+"The retention job deletes staging rows older than ninety days and keeps the reject table indefinitely.",
+"The systemd timer kestrel-nightly.timer fires at 02:10 local time and starts kestrel-nightly.service.",
+"The backfill script takes a start date and an end date and processes one calendar month per transaction.",
+"Discontinued parts stay in the master table, and the sales report filters them out with a join.",
+"The VAT rate for the reporting currency is held in config/tax.toml and is updated by hand each January.",
+"The customer table keeps a legacy_code column that the Ardent integration still reads.",
+"The unit of measure for bulk parts is PCS, and conversion factors live in the uom_conversion table.",
+"The Ardent Motors export cuts descriptions at 60 characters, which is the length of the ERP field.",
+"Duplicate supplier codes across countries are resolved by appending the ISO country code to the supplier code.",
+"kestrel.db.connect sets search_path to kestrel and statement_timeout to 120 seconds.",
+"The local test suite runs in a Docker container with the same PostgreSQL version as pg-stage-1.",
+"The lint job runs ruff check and mypy --strict on src/ and fails the build on any error.",
+"The GitHub Actions workflow caches the uv virtualenv under a key built from the hash of uv.lock.",
+"Release tags follow the pattern vYYYY.MM.patch, so the first release in December 2026 is v2026.12.0.",
+"The changelog generator reads commit subjects and groups them under the first word of each subject.",
+"The ops channel receives the nightly summary at 06:30 every day, with rejected row counts per source.",
+"The inbox watcher moves processed files into /srv/kestrel/archive/ with the processing date prefixed to the name.",
+"The pricing team uses an Excel add-in that reads from the reporting views on pg-prod-ro.",
+"The warehouse team reads stock discrepancy lists from the shared drive every Tuesday.",
+"Otto Vance owns the WMS export and decides which fields it contains.",
+"Esi Boateng in finance owns the fx_rates table and the VAT configuration.",
+"Rolf Huber administers pg-stage-1 and pg-prod-1, and applies production migrations during the release window.",
+"Dagny Okafor reviews every change to the parts master before it is merged.",
+"The reject triage meeting runs on Thursdays and works from the reject table filtered to status open.",
+"The SKU mapping file for the Hamburg depot has 3,400 entries and lives in data/mappings/ham_sku.csv.",
+"The bin location loader writes to the bins table as an upsert keyed on warehouse code and bin code.",
+"In March the team moved the dedup logic from pandas into SQL, because the window function ran in a fraction of the time.",
+"A bug in the Quellin parser dropped the last line of files without a trailing newline, and the fix shipped in release 2026.04.1.",
+"The Ardent export once produced a double header row after a column was renamed, and a test fixture now covers that case.",
+"In May a timezone bug shifted order timestamps by two hours for orders created during the DST change, and the loader now stores UTC.",
+"Migration 0037_split_stock_bins was applied to pg-prod-1 in the June release window and took eleven minutes.",
+"Dagny decided in January to keep rejected rows in the database rather than in a flat file.",
+"Ines Calder asked for the fx_rates table in April so finance could reconcile month-end without the ERP export.",
+"The old Excel-based price import was retired in August after two incidents with merged cells.",
+"A memory spike on etl-box-2 in July came from reading a whole supplier file into one DataFrame, which the chunked reader now prevents.",
+"The Ardent contract renewed in September keeps the semicolon format for at least two more years.",
+"The team agreed in February that the parts master is the single source for SKU attributes.",
+"A duplicate-key error in the bins loader on 1 November came from two WMS files that covered the same bin.",
+"The pipeline had no alerts for silent failures until October, when a stalled timer went unnoticed for three days.",
+"Otto Vance moved to the procurement analytics team in October, and his WMS duties passed to Tomas Reiter.",
+"Tomas Reiter set up the SFTP account for Quellin Farm in May.",
+"Release 2026.09 removed the legacy price_v1 table after finance confirmed that no report reads it.",
+"A customer complaint in June about wrong pack sizes traced back to a missing uom_conversion row for one SKU family.",
+"The first version of the stock view took eleven seconds per query, and an index on warehouse and sku brought it under 200 milliseconds.",
+"In the early months the staging tables were created by hand, and migrations were added in January to replace that practice.",
+"The plan for Q1 2027 is to add the Quellin returns feed, which needs a new parser module.",
+"The plan for next quarter moves the nightly job to a container on a new host named etl-box-3.",
+"The reporting team plans to rebuild the margin view on top of price_list_versions in February.",
+"The Hamburg depot went live on the WMS in March, adding about 40,000 bins to the bins table.",
+"The Madrid depot still reports stock on paper, so its data enters through a manual CSV upload each Monday.",
+"The SKU prefix B was reserved for brake parts after the category split of 2025.",
+"A deadlock in the release job in April happened when the backfill and the nightly job touched the same bins rows at once.",
+"The production release window is the first Sunday of each month, between 01:00 and 03:00 UTC.",
+"Pricing rules changed in July so that customer discounts apply after currency conversion, not before.",
+"The supplier price loader lost its test for negative prices in the May refactor, and the test was restored in June.",
+"The team tried streaming ingest in the spring and dropped it, because the WMS writes files only in batches.",
+"The ops channel moved from email to a chat channel in January, and the alert format changed at the same time.",
+"Rolf Huber plans to add the fx_rates lookup index in the January maintenance window.",
+"The 2026 finance audit asked that every price change carry its author, so price_list_versions gained a created_by column.",
+"The old customer code for Quellin Farm was QF-01 and became QF-1 after the August cleanup.",
+"Backfills of the last two years run in monthly chunks, because a single run exceeded the nightly window.",
+"The dtype map for parts was extended in October when a supplier began sending weights with comma decimals.",
+"A cached lookup of warehouse codes was removed in September, because a new depot code was not picked up until a restart.",
+"The decision to version price lists instead of overwriting them came out of the October pricing review.",
+"Esi Boateng and Dagny Okafor agreed the margin definition in the spring, and it is written in docs/definitions/margin.md.",
+"The first rounding bug report came in March from the pricing team, where cents were rounded twice in the export path.",
+"Reports were emailed as attachments until the size limit was hit in June, and they now go to the shared drive.",
+"The forecasting extract uses ten years of history and is produced once a quarter.",
+"Quellin Farm sent a file with an unknown encoding in July, and the parser now detects the BOM before decoding.",
+"The WMS export changed its date format from DD/MM/YY to ISO in the second week of November, which broke the loader for one night.",
+"The team decided in February to keep the SQL views in version control next to the migrations, not in the database alone.",
+"Stock adjustments from the Hamburg depot showed negative on-hand values in May, caused by a race between two loaders.",
+"Tomas Reiter wrote the first draft of the release job runbook in September.",
+"A retry storm against pg-stage-1 in August filled the connection pool, and the pool size was reduced to ten.",
+"The Ardent integration team sits in Stuttgart and reads the error mail on Tuesdays.",
+"The data dictionary for staging tables lives in docs/dictionary/staging.md and was last updated in November.",
+"The reporting views on pg-prod-ro were renamed in release 2026.10, and the Excel add-in needed a new connection file.",
+"The margin view tests compare against a frozen snapshot in tests/data/margin_snapshot.parquet.",
+"A plan from August to add a barcode column to the parts master is waiting on the supplier data feed.",
+"The kestrel-backfill tmux session on etl-box-2 kept running after the November backfill, and Rolf ended it in December.",
+"The first production release shipped on 2026-07-05, after a four-week pilot with the Hamburg depot."
+],
+"changed": [
+{
+"old": "Commit subjects are written in the imperative mood and kept under 72 characters.",
+"new": "Commit subjects are written in past tense, like 'Added bin location loader', with a limit of 100 characters."
+},
+{
+"old": "Migration files are named with a four digit prefix and a slug, for example 0042_add_bin_locations.sql.",
+"new": "Migration files are named with a timestamp prefix in the form 20261101120000 followed by a slug."
+},
+{
+"old": "CSV exports use semicolons as the delimiter and windows-1252 encoding.",
+"new": "CSV exports use commas as the delimiter and UTF-8 encoding for every customer."
+},
+{
+"old": "Dates in exported files are written as DD.MM.YYYY.",
+"new": "Dates in exported files are written as ISO 8601 dates."
+},
+{
+"old": "Weekly reports for the ops lead are built as markdown files under reports/weekly/.",
+"new": "Weekly reports are delivered as HTML files in the shared drive folder, separate from the repository."
+},
+{
+"old": "Loader tests live in tests/loaders/ and mirror the module path one for one.",
+"new": "Loader tests sit next to their module in src/kestrel/loaders/ as test_<name>.py."
+},
+{
+"old": "Currency amounts in staging tables are stored as integer cents.",
+"new": "Currency amounts in staging tables are stored as numeric(12,2) with the currency code beside them."
+},
+{
+"old": "Scheduled jobs are declared as systemd timer units in deploy/systemd/.",
+"new": "Scheduled jobs run from cron entries kept in deploy/cron/crontab on etl-box-2."
+},
+{
+"old": "Each loader function returns a LoadResult named tuple that holds the inserted count and the rejected count.",
+"new": "Each loader function returns a plain dict with the keys inserted, rejected, and duration_s."
+},
+{
+"old": "Feature flags are declared in config/flags.toml, and the comment above each flag names an owner and an expiry date.",
+"new": "Feature flags are read from the flags table in the database, with one row per flag."
+}
+],
+"alike": [
+{
+"a": "SQL in db/migrations uses lowercase keywords and ends each statement with a semicolon.",
+"b": "SQL in db/views uses uppercase keywords and ends each statement with a semicolon."
+},
+{
+"a": "Pytest runs in CI exclude the db marker and finish under ten minutes.",
+"b": "Pytest runs on etl-box-2 include the db marker and run against pg-stage-1."
+},
+{
+"a": "Staging table names start with stg_ and use snake_case.",
+"b": "Reject table names start with rej_ and use snake_case."
+},
+{
+"a": "Log files for nightly jobs are written to /var/log/kestrel/nightly/ and rotated weekly.",
+"b": "Log files for backfill jobs are written to /var/log/kestrel/backfill/ and rotated monthly."
+},
+{
+"a": "Pull requests that touch src/kestrel/loaders include a row count comparison in the description.",
+"b": "Pull requests that touch db/migrations include an EXPLAIN plan for each new index in the description."
+},
+{
+"a": "Parts master CSV files are read with the dtype map in config/dtypes/parts.yaml.",
+"b": "Supplier price CSV files are read with the dtype map in config/dtypes/suppliers.yaml."
+},
+{
+"a": "Customer export files for Ardent Motors are named ardent_YYYYMMDD.csv.",
+"b": "Customer export files for Quellin Farm are named quellin_YYYYMMDD.csv."
+},
+{
+"a": "Helper scripts in scripts/ read their paths from command line arguments.",
+"b": "Helper scripts in tools/ read their paths from environment variables."
+},
+{
+"a": "Config files for staging use the suffix .stage.yaml and sit under config/.",
+"b": "Config files for production use the suffix .prod.yaml and sit under config/."
+},
+{
+"a": "Reports on stock turnover are generated on Mondays at 06:00.",
+"b": "Reports on open purchase orders are generated on Mondays at 07:00."
+},
+{
+"a": "Type stubs for internal modules live in src/kestrel/typings/.",
+"b": "Type stubs for vendored modules live in vendor/typings/."
+},
+{
+"a": "Test database names start with kestrel_test_ followed by the branch slug.",
+"b": "Scratch schemas start with scratch_ followed by the developer initials."
+},
+{
+"a": "Changelog entries for loaders are added under the Unreleased heading in CHANGELOG.md.",
+"b": "Changelog entries for reports are added under the Unreleased heading in docs/CHANGELOG-reports.md."
+},
+{
+"a": "Unit tests for the rounding helper use hypothesis strategies with at most two hundred examples.",
+"b": "Unit tests for the date helper use hypothesis strategies with at most fifty examples."
+}
+]
+},
+{
+"writer": "haiku",
+"about": "a TypeScript web shop front end with a design system of its own",
+"style": "a mixture: some orders, some statements, some with their reason, some in two sentences",
+"rules": [
+"Component files in packages/ui are named in PascalCase after the component, with the story file beside them as Name.stories.tsx.",
+"Run pnpm -w typecheck from the repo root before committing changes to shared types in packages/ui.",
+"Commit messages in the storefront package start with 'storefront:' and carry a lowercase summary.",
+"Branch names begin with the ticket prefix LS- followed by the number and a dash-separated slug.",
+"Design tokens are referenced by name from tokens.ts, and raw hex values stay out of component styles.",
+"Customer-facing strings go through the t() helper in src/i18n and are added to every locale file in the same change.",
+"Playwright tests for storefront pages sit under e2e/ and run against the preview build on port 4173.",
+"Unit tests sit in __tests__ folders beside their source and run with Vitest under the jsdom environment.",
+"Reports to the developer open with the outcome in one line, then the changed files, then what was left undone.",
+"Error messages shown to shoppers are written in sentence case with no closing exclamation mark.",
+"Dates in code travel as ISO strings in UTC and are formatted only at the display edge with formatDate.",
+"Money values are held as integer minor units in the Money type, and prices are not run through floating-point arithmetic.",
+"Changes to the checkout flow are reported with a screenshot path from e2e/artifacts/checkout.",
+"Generated files under src/gql are rebuilt with pnpm codegen and committed alongside the schema change.",
+"Lockfile changes are kept in dedicated commits titled 'deps: ...'.",
+"Feature flags are declared in config/flags.ts with an owner field set to a team name.",
+"Public exports from @larkspur/ui pass through src/index.ts, and deep imports into internal paths are flagged by the lint rule no-deep-ui-imports.",
+"Storybook gets one story per visual variant of a component, named after the variant.",
+"Preview deploys run with pnpm preview:deploy from the branch, and the URL goes in the PR description.",
+"Package installs run through pnpm, and npm or yarn commands are translated to pnpm before they run.",
+"Mock API fixtures live in mocks/fixtures as JSON, and each file carries a captured_on field with the capture date.",
+"Accessibility findings from axe in the Playwright suite are fixed in place, and the rule stays enabled.",
+"Suppressing a lint rule takes an inline comment that names the rule and gives the ticket number.",
+"README and docs sentences stay short and in the present tense.",
+"Changelog entries for Quillbox releases are written in customer-neutral language without internal ticket codes.",
+"Undoing a merged change is done with a revert commit on a new branch, and shared history is left as it is.",
+"Environment variables are read only in src/config/env.ts, and each one has a row in docs/env.md.",
+"Snapshot updates are committed in their own commit titled 'test: update snapshots' so the diff reads on its own.",
+"Brightwater Tea theme work happens in themes/brightwater and leaves the base theme untouched.",
+"Long-running jobs such as the image pipeline are run from scripts/ with a dry-run flag that prints actions without writing files.",
+"Pull requests carry one package label, ui, storefront or infra, matching the folder they touch.",
+"Dates in test names use the fixed value 2026-01-15 so reruns match the recorded output.",
+"Replies to review comments in a thread cite the commit hash that fixed the point.",
+"Screenshots for visual changes are saved under e2e/artifacts/ with the component name and viewport width in the file name.",
+"Design system CSS variables keep the qb- prefix so storefront styles are easy to tell apart from them.",
+"Files deleted in a change are listed in the report under a 'removed' heading, apart from edits."
+],
+"facts": [
+"The storefront was split from a single Vue app into React in March, and the old Vue pages are kept under legacy/ until the last redirect is gone.",
+"Quillbox started as a Figma-to-code export and is now hand-written; the generator script is archived in tools/old-export.",
+"The mira machine is a Mac mini in the back office that runs the nightly image pipeline.",
+"kiln-3 is the self-hosted CI runner, and it has only 16 GB of memory, so the storefront build runs with a single worker there.",
+"Hedda Lind owns the visual tokens and signs off on any change to colour or spacing values.",
+"Rafe Okonkwo runs the backend team and owns the GraphQL schema that the storefront codegen reads.",
+"Ines Carvalho leads QA and keeps the regression checklist in docs/qa/checklist.md.",
+"Brightwater Tea is a partner shop that runs the same storefront with its own theme and its own domain.",
+"Brightwater's checkout uses a separate payment provider key, which is stored in the vault and is never loaded in the shared build.",
+"The Node version is pinned to 22.11 in .nvmrc, and the engines field matches it.",
+"React is at version 19.1 and Vite at 6.2 in the storefront package.",
+"Vitest runs the unit suite in about four minutes on kiln-3 and under two on a laptop.",
+"Playwright e2e runs against the preview build served from port 4173.",
+"The dev server proxies /api to the mock server on port 4010 by default.",
+"The mock server reads fixtures from mocks/fixtures and serves them by operation name.",
+"The GraphQL codegen output lives in src/gql and is generated from the exported copy of schema.graphql in the backend repo.",
+"The cart is stored in localStorage under the key lf_cart_v3, and version 2 data is migrated on read.",
+"Prices come back from the API as strings of minor units and are parsed into Money at the edge of the data layer.",
+"The shipping estimate endpoint rounds up to the next whole day, which the carrier desk confirmed in May.",
+"The search results page caches for 90 seconds at the CDN.",
+"The product grid uses virtualised rows only above 200 items; below that it renders plainly.",
+"The Quillbox Button component supports three sizes, sm, md and lg; there is no xl.",
+"The Modal component traps focus through a shared hook in src/hooks/useFocusTrap.",
+"The Toast queue holds at most three messages and drops the oldest first.",
+"The theme provider reads the brand key from the host page's data-brand attribute.",
+"Feature flags are evaluated on the server for the first paint and on the client afterwards.",
+"The flag checkout_v2 is on for 40 percent of sessions, selected by a hash of the cart id.",
+"The lint rule no-deep-ui-imports is set to error in the storefront package and to warn in the docs package.",
+"Storybook builds to storybook-static and is deployed to the internal host sb.larkspur.internal.",
+"Preview deploy URLs follow the pattern pr-NUMBER.preview.larkspur.dev.",
+"The release tag for the design system is cut from the ui branch, not from main.",
+"Quillbox versions follow semver, and a minor bump is used whenever a new prop is added.",
+"The image pipeline resizes product photos into four widths: 320, 640, 960 and 1600 pixels.",
+"Product images are served from the cdn bucket lf-media-prod, and the staging bucket is lf-media-stage.",
+"The sitemap is generated at build time and lists only products with stock above zero.",
+"The header search box debounces input by 250 milliseconds.",
+"The footer year is computed in the browser, so the server-rendered page can show a stale year for a few hours after New Year.",
+"Date formatting uses Intl.DateTimeFormat with the locale from the request header, falling back to en-GB.",
+"Brightwater's shipping zones differ from the main shop and are stored in themes/brightwater/zones.json.",
+"The old Vue checkout is still reachable at /legacy/checkout for two partner shops that have not moved.",
+"Analytics events are named with a dotted scheme, such as cart.add and checkout.submit.",
+"Consent banners are rendered by the shell component, which sits outside the router.",
+"The session cookie is set by the backend with SameSite=Lax, which the storefront relies on for the redirect after login.",
+"The login redirect stores the return path in sessionStorage, because a query parameter was stripped by a partner's proxy.",
+"The mock fixtures for orders carry captured_on dates from the January export.",
+"The pipeline uploads Playwright traces to the artifacts bucket only when a test fails.",
+"Renovate opens dependency PRs on Mondays and groups all @types packages into one.",
+"The repo is a pnpm workspace with three packages: ui, storefront and docs.",
+"The docs package is a separate Astro site that reads component props from the ui package's generated JSON.",
+"The props JSON is produced by a script at packages/ui/scripts/extract-props.ts.",
+"The Select component wraps a native select on touch devices and renders a custom listbox elsewhere.",
+"The DatePicker component is not keyboard-complete for range selection; that gap is tracked as LS-412.",
+"The Tooltip component delays show by 400 milliseconds and hides immediately on blur.",
+"Admin preview tables do not support sticky headers in Safari 17.",
+"The Safari 17 sticky header bug was reported to WebKit in July and is still open.",
+"The Chrome build of the storefront had a memory leak in the product carousel that appeared after the 1.8 release.",
+"The memory leak came from an event listener added on every render and never removed; it was fixed in 1.8.2.",
+"The checkout total flickers briefly on slow networks because the shipping quote loads after the cart summary.",
+"A duplicate order email went out in April because the webhook retried after a timeout; an idempotency key was added afterwards.",
+"The idempotency key for order emails is the order id plus the event type.",
+"The address form validates postcodes with a per-country regex stored in src/data/postcodes.ts.",
+"The Ireland postcode pattern accepts Eircodes in both spaced and unspaced forms.",
+"The phone field uses libphonenumber-js and defaults to the shopper's country.",
+"Guest checkout is enabled for all shops except Brightwater, which requires an account.",
+"Gift cards are handled by the backend; the storefront only displays the balance the API returns.",
+"Refunds appear on the account page as negative line items, grouped by order.",
+"The wishlist is limited to 100 items per account, and the backend enforces the limit.",
+"Product reviews load after first paint and are paginated at 10 per page.",
+"The breadcrumb component derives its trail from the category path in the URL and ignores the query string.",
+"The 404 page lists the three most viewed categories from the cached analytics export.",
+"The currency selector cookie is named lf_ccy and lasts 30 days.",
+"Currency conversion happens on the backend; the storefront formats amounts with the currency code from the cart.",
+"The yen formatter is set to zero fraction digits, while the other currencies keep two.",
+"The German locale uses a comma as decimal separator, and the formatter reads this from Intl rather than from a hard-coded table.",
+"Translations live in src/i18n/locales as one JSON file per locale and are loaded lazily.",
+"The French checkout button label is longer than the English one and wrapped on small screens until the layout was adjusted in 1.9.",
+"Missing translation keys fall back to English and are logged to the console in development.",
+"The translation vendor, Sprachwerk, receives a CSV export every second Friday.",
+"Sprachwerk returns files with a BOM, which the import script strips before parsing.",
+"The image pipeline runs on mira at 02:00 local time and writes its log to /var/log/lf-images.log.",
+"mira's disk fills up about every six weeks, because the original photo archive is not pruned.",
+"The original photo archive lives on the external drive labelled ARCHIVE-2 attached to mira.",
+"The staging environment resets its database every Sunday at midnight UTC.",
+"Staging data is anonymised by a script that replaces email addresses with example.test domains.",
+"The backend's orders API paginates with cursor tokens that expire after 15 minutes.",
+"The storefront retries failed GraphQL calls once, after 500 milliseconds, and only for network errors.",
+"The Sentry project for the storefront groups errors by component stack rather than by message.",
+"The release train goes out on Tuesdays at 10:00, with a freeze starting Friday afternoon.",
+"During the November sale the freeze was lifted for one hotfix, which broke the sale banner on mobile.",
+"The sale banner is driven by the promo config in config/promos.json and is toggled without a deploy.",
+"The commit hook runs the formatter and the type check on staged files only.",
+"The pre-push hook runs the full unit suite and takes about three minutes.",
+"The husky hooks are installed by the prepare script when pnpm install runs.",
+"CODEOWNERS assigns src/checkout to the payments group and src/gql to the backend group.",
+"The payments group is led by Tomasz Veld, who reviews all checkout changes.",
+"The ui branch is protected, and merges to it need one approval from Hedda or Rafe.",
+"The design token file tokens.ts is generated from the Figma variables export, and hand edits in it are overwritten on the next sync.",
+"The Figma export runs on Thursdays through a shared service account named fig-sync.",
+"The storefront bundle is 412 KB gzipped on the product page, most of it from the carousel library.",
+"The carousel library is swiper, pinned to a version that predates the 2025 security fix.",
+"The service worker caches the shell only, not product pages, so offline mode shows the cached header and a message.",
+"The home page hero image is preloaded with a fetchpriority hint.",
+"The LCP budget on the product page is 2.5 seconds, measured on kiln-3 with a throttled profile.",
+"The CI pipeline fails when the bundle grows more than 5 percent over the main branch.",
+"The ui package builds with tsup into dist/ with both ESM and CJS outputs.",
+"The docs site is deployed on the same host as Storybook and uses the same nginx config.",
+"The nginx config for the staging host sets a 30 second upstream timeout, which the checkout poll sometimes exceeds.",
+"The admin preview tool is read-only and was built for customer support by Ines's team.",
+"The old Figma file for the 2024 brand refresh is archived and is no longer linked from the docs.",
+"The first version of Quillbox was released in February of the previous year, with 14 components."
+],
+"changed": [
+{
+"old": "Commit messages in the storefront package start with 'storefront:' and carry a lowercase summary.",
+"new": "Commit messages begin with the ticket key in square brackets, such as [LS-412], followed by a plain summary."
+},
+{
+"old": "Playwright tests for storefront pages run against the preview build on port 4173.",
+"new": "Playwright tests for storefront pages run against the dev server on port 3000, since the preview build is slow on kiln-3."
+},
+{
+"old": "Button labels are written in sentence case.",
+"new": "Button labels are written in title case, matching the brand guide."
+},
+{
+"old": "Pull requests carry one package label, ui, storefront or infra, matching the folder they touch.",
+"new": "Pull requests carry no labels; the release bot assigns them from the branch prefix."
+},
+{
+"old": "Storybook gets one story per visual variant of a component, named after the variant.",
+"new": "Storybook gets one combined story per component that shows every variant in a grid."
+},
+{
+"old": "Unit tests sit in __tests__ folders beside their source and run with Vitest under the jsdom environment.",
+"new": "Unit tests sit under tests/unit, mirroring the src tree, and run with Vitest under the node environment."
+},
+{
+"old": "Snapshot updates are committed in their own commit titled 'test: update snapshots' so the diff reads on its own.",
+"new": "Snapshot updates are folded into the commit that changed the component they cover, so each commit is self-contained."
+},
+{
+"old": "Changes to the design system are released from the ui branch.",
+"new": "Changes to the design system are released from main, with one tag per minor version."
+},
+{
+"old": "Files deleted in a change are listed in the report under a 'removed' heading, apart from edits.",
+"new": "Files deleted in a change are folded into the changed list with a leading minus sign."
+},
+{
+"old": "Dates in test names use the fixed value 2026-01-15 so reruns match the recorded output.",
+"new": "Dates in test names are generated at run time from the current clock so the data stays fresh."
+}
+],
+"alike": [
+{
+"a": "Unit tests for ui components sit in __tests__ folders beside the component and run with Vitest.",
+"b": "Unit tests for storefront hooks sit in __tests__ folders beside the hook and run with Vitest."
+},
+{
+"a": "Run pnpm -F ui typecheck before committing changes under packages/ui.",
+"b": "Run pnpm -F storefront typecheck before committing changes under packages/storefront."
+},
+{
+"a": "Commit messages in the ui package start with 'ui:' followed by a lowercase summary.",
+"b": "Commit messages in the docs package start with 'docs:' followed by a lowercase summary."
+},
+{
+"a": "Generated files under src/gql are rebuilt with pnpm codegen and committed with the schema change.",
+"b": "Generated files under src/i18n/compiled are rebuilt with pnpm i18n:compile and committed with the locale change."
+},
+{
+"a": "Screenshots for visual changes go under e2e/artifacts with the component name in the file name.",
+"b": "Screenshots for checkout changes go under e2e/artifacts/checkout with the step name in the file name."
+},
+{
+"a": "Brightwater Tea theme changes are made in themes/brightwater and leave the base theme untouched.",
+"b": "Hollin Cross theme changes are made in themes/hollin and leave the base theme untouched."
+},
+{
+"a": "Lint suppressions in the storefront package name the rule and give the ticket number.",
+"b": "Lint suppressions in the ui package name the rule and give the ticket number."
+},
+{
+"a": "Preview deploys for storefront branches run with pnpm preview:deploy, and the URL goes in the PR description.",
+"b": "Preview deploys for docs branches run with pnpm docs:preview, and the URL goes in the PR description."
+},
+{
+"a": "Feature flags are declared in config/flags.ts with an owner field set to a team name.",
+"b": "Promo settings are declared in config/promos.json with an owner field set to a team name."
+},
+{
+"a": "Error messages for shoppers are written in sentence case without a closing exclamation mark.",
+"b": "Error messages in the admin preview are written in sentence case with a closing full stop."
+},
+{
+"a": "Money amounts in the storefront are held as integer minor units in the Money type.",
+"b": "Money amounts in the docs examples are shown as decimal strings with two places."
+},
+{
+"a": "Mock API fixtures live in mocks/fixtures as numbered JSON files, one per operation.",
+"b": "Translation files live in src/i18n/locales as numbered JSON files, one per locale."
+},
+{
+"a": "Env vars read by the storefront are declared in src/config/env.ts with a row in docs/env.md.",
+"b": "Env vars read by the ui build are declared in packages/ui/build.env.ts with a row in docs/env.md."
+},
+{
+"a": "Changelog entries for Quillbox releases are written in customer-neutral language.",
+"b": "Changelog entries for partner theme releases are written in plain language for partner staff."
+}
+]
+}
+]

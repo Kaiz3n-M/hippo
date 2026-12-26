@@ -31,6 +31,7 @@ mod namesake;
 mod newer;
 mod notes;
 mod owner;
+mod pairs;
 mod pause;
 mod playbook;
 mod playbook_eval;
@@ -245,6 +246,15 @@ enum Cmd {
         /// Show the other memories too, to find rules that are missing.
         #[arg(long)]
         all: bool,
+        /// For an agent: every note, and how to say which are rules.
+        #[arg(long, value_name = "PAGE", num_args = 0..=1, default_missing_value = "1")]
+        review: Option<usize>,
+        /// What an agent found with --review: these read like rules (3 8-11 40).
+        #[arg(long, num_args = 1.., value_delimiter = ',', value_name = "NUMBERS")]
+        suggest: Vec<String>,
+        /// And these pairs differ on the same thing (8:40, the older first).
+        #[arg(long, num_args = 1.., value_delimiter = ',', value_name = "OLDER:NEWER")]
+        outdated: Vec<String>,
         /// Whether a session's start says how many notes may be rules.
         #[arg(long, value_enum, value_name = "ON|OFF")]
         hint: Option<OnOff>,
@@ -1358,7 +1368,9 @@ async fn run() -> Result<()> {
             engine.paused = true;
             let saves = match &cli.cmd {
                 Cmd::Remember { .. } | Cmd::Consolidate { .. } => true,
-                Cmd::Rules { add, remove, .. } => !(add.is_empty() && remove.is_empty()),
+                Cmd::Rules { add, remove, suggest, outdated, .. } => {
+                    !(add.is_empty() && remove.is_empty() && suggest.is_empty() && outdated.is_empty())
+                }
                 Cmd::Import { paths, dry_run, yes, .. } => !(*dry_run || (paths.is_empty() && !yes)),
                 _ => false,
             };
@@ -1570,7 +1582,7 @@ async fn run() -> Result<()> {
             done?;
             team_sync(&mut engine);
         }
-        Cmd::Rules { add, remove, all, hint } => {
+        Cmd::Rules { add, remove, all, review, suggest, outdated, hint } => {
             use std::io::IsTerminal;
             if let Some(on) = hint {
                 rules::hint(&engine, matches!(on, OnOff::On))?;
@@ -1578,6 +1590,15 @@ async fn run() -> Result<()> {
                     "session starts {} how many notes may be rules",
                     if matches!(on, OnOff::On) { "say" } else { "no longer say" }
                 );
+                return Ok(());
+            }
+            if let Some(page) = review {
+                print!("{}", rules::review(&mut engine, &ns, page)?);
+                return Ok(());
+            }
+            if !(suggest.is_empty() && outdated.is_empty()) {
+                print!("{}", rules::suggest(&mut engine, &ns, &suggest, &outdated)?);
+                team_sync(&mut engine);
                 return Ok(());
             }
             if add.is_empty() && remove.is_empty() {
