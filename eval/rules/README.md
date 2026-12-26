@@ -286,3 +286,6 @@ file and no other; one that did not is repeated and listed.
 The main result, and bars 1 and 2, are over all 36 true rules: that is what a user gets. The figure for ticked rules alone comes second. If `today` breaks fewer than 40% of the rules, bar 1 stands as written, and the result says that the test had little room.
 The price against CLAUDE.md covers rule sessions only, as ordinary tasks are not run with one; their price against `today` is given apart, and so are the number of rules and the tokens of each arm, as a passed-over rule makes "the same rules" not quite true.
 The verdicts of the checkers decide. All results are also read without their arm; where the reader disagrees, both counts are given. A session that fails for technical reasons is repeated and listed. Run once: at most 330 runs with the material, 346 with the trial.
+
+The material (23 runs, 25 December 2026): 49 wishes, 47 ordinary tasks, 18 wrong cases; 5 wishes and 1 task were left out because their checker failed its own examples. `confirm.json` has sha256 `527986a1787e9251b5ec1a5eeeb394f71892b85cd9fcdf15d202c7d3b8c8b2e8`,
+`confirm_chosen.json`, the sessions drawn from it by a fixed seed, `20b595532ec0aa04882ab9d7a76d0f672ca3c1f5c6ccf932e3d279757ae1df2c`. Both committed before the first counted run.
