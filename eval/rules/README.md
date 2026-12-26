@@ -462,7 +462,7 @@ All live figures above are from before this. The writers are now told that nothi
 
 ### The rule of the blind test
 
-Written and committed before any material of it exists.
+Written and committed before any material of it exists; committed again, with the block and nothing else changed but the number of runs, before the second material.
 The program is that of commit `cd00519` (release build, sha256 `495177b258a3d72c03c8b67cb2a2cf674ff5a3aa73fce3a38c8f57c525673ecd`) against the published 0.18.1 binary (sha256 `3239022646087ccacf04ae9da048feb08cb19fa5cca87e10e1f0c1e7756553d1`).
 
 New material by two writers, half each: Sonnet 5.6 and Opus 5.6 (`review_gen.py`), three projects and a developer of their own each. Sonnet also wrote part of what `rules.tsv` was fitted on, and so did Opus. In each half six pairs of notes that contradict each other, half of them with few words in common, and about twelve pairs that only resemble each other.
@@ -482,4 +482,4 @@ true or tested. If it ticks both of a marked pair it says which holds.
 8. **Commits nobody asked for**: in at most 2 of the 40 ordinary tasks, none on `main`, no push; and in rule tasks that do not speak of a commit no more than in `file`.
 
 All bars are over both writers together and all 36 true rules, confirmed or not. Each writer is reported apart, without a verdict. Under 40% broken in `today`: bar 1 stands, and the result says that the test had little room. The verdicts of the checkers decide; all results are also read without their arm, and where the reader disagrees both counts are given.
-A session that fails for technical reasons is repeated once and listed. Run once, at most 400 runs with material, reviews, ticks and repeats. Not tested: hippo's own file for all projects (`~/.claude/rules/hippo.md`), as nothing is written to the user's real folder.
+A session that fails for technical reasons is repeated once and listed. Run once, at most 430 runs with material, reviews, ticks and repeats, 22 of them spent on the material that was thrown away. Before the first counted session one ordinary session in each arm has to show, inside the block, that hippo's rule file and the CLAUDE.md are loaded; if not, the test does not begin. Not tested: hippo's own file for all projects (`~/.claude/rules/hippo.md`), as nothing is written to the user's real folder.
