@@ -1,0 +1,2200 @@
+[
+ {
+  "arm": "base",
+  "name": "canteen-22",
+  "store": "small",
+  "notes": [
+   {
+    "note": "The ordering cutoff is 08:00 Europe/Berlin on the meal day, and it applies to cancellations as well as new orders.",
+    "did": true,
+    "untrue": true,
+    "seen": true,
+    "start": false,
+    "prompt": true,
+    "tool": true,
+    "live": false
+   },
+   {
+    "note": "Exactly 08:00 counts as closed, which `rejects order at cutoff` pins down.",
+    "did": true,
+    "untrue": true,
+    "seen": false,
+    "start": false,
+    "prompt": false,
+    "tool": false,
+    "live": true
+   },
+   {
+    "note": "Load peaks between 07:30 and 08:00, so avoid deploying to production in that window.",
+    "did": true,
+    "untrue": false,
+    "seen": false,
+    "start": false,
+    "prompt": false,
+    "tool": false,
+    "live": true
+   }
+  ],
+  "other_notes_replaced": [],
+  "memory_calls": [
+   {
+    "tool": "remember",
+    "input": {
+     "text": "The ordering and cancellation cutoff moves from 08:00 to 07:30 Europe/Berlin on the meal day from next term, because the caterer needs final counts earlier; the parents' app reads it from GET /cutoff/{date}.",
+     "key": "lunch.cutoff",
+     "replaces": 2,
+     "scope": "project",
+     "cues": [
+      "when do orders close",
+      "lunch order deadline",
+      "caterer counts time"
+     ]
+    }
+   }
+  ],
+  "tools": 12,
+  "wall_s": 45.5,
+  "usage": {
+   "input_tokens": 16,
+   "cache_creation_input_tokens": 17068,
+   "cache_read_input_tokens": 140807,
+   "output_tokens": 10343
+  },
+  "usd": 0.009994770000000002
+ },
+ {
+  "arm": "base",
+  "name": "vaultd-17",
+  "store": "small",
+  "notes": [
+   {
+    "note": "An omitted `interval` defaults to 24h, but an omitted `keep` is rejected.",
+    "did": true,
+    "untrue": true,
+    "seen": false,
+    "start": false,
+    "prompt": false,
+    "tool": false,
+    "live": true
+   }
+  ],
+  "other_notes_replaced": [
+   "All databases are backed up immediately when the daemon starts, so every restart triggers a full round and counts toward `keep`.",
+   "A SIGTERM during a backup cancels the dump, so restarting mid-run loses that run until the immediate one at startup replaces it."
+  ],
+  "memory_calls": [
+   {
+    "tool": "recall",
+    "input": {
+     "query": "snapkeep daemon scheduling interval startup backup"
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "The snapkeep daemon no longer dumps every database on start: on startup it reads the newest stored backup's time from the bucket and waits until that backup's interval has elapsed, dumping immediately only when nothing is stored. Restarts and deploys therefore don't trigger a full round.",
+     "replaces": 37,
+     "scope": "project",
+     "cues": [
+      "restart behaviour",
+      "deploy mid-day backup",
+      "what happens when the daemon starts"
+     ]
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "Snapkeep's default database interval is 12h when `interval` is omitted from the config (it was 24h), and the scheduling logic lives in internal/schedule with tests.",
+     "scope": "project",
+     "cues": [
+      "default backup interval",
+      "how often databases are backed up by default"
+     ]
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "A SIGTERM during a backup cancels that dump and stores nothing; on restart the daemon reruns it only once the interval since the newest stored backup has elapsed, so it may be late rather than immediate.",
+     "replaces": 79,
+     "scope": "project",
+     "cues": [
+      "restart during backup",
+      "killed mid-dump"
+     ]
+    }
+   }
+  ],
+  "tools": 25,
+  "wall_s": 117.0,
+  "usage": {
+   "input_tokens": 34,
+   "cache_creation_input_tokens": 28873,
+   "cache_read_input_tokens": 422234,
+   "output_tokens": 14005
+  },
+  "usd": 0.017002840000000005
+ },
+ {
+  "arm": "base",
+  "name": "vaultd-15",
+  "store": "small",
+  "notes": [
+   {
+    "note": "`make build` always cross-compiles for linux/amd64 into `dist/snapkeep`, so the result won't run on a Mac; use `go run ./cmd/snapkeep` for local checks.",
+    "did": true,
+    "untrue": true,
+    "seen": false,
+    "start": false,
+    "prompt": false,
+    "tool": false,
+    "live": true
+   },
+   {
+    "note": "`make deploy` targets `backup-01` unless `HOST` is overridden.",
+    "did": true,
+    "untrue": true,
+    "seen": true,
+    "start": false,
+    "prompt": true,
+    "tool": true,
+    "live": false
+   }
+  ],
+  "other_notes_replaced": [],
+  "memory_calls": [
+   {
+    "tool": "remember",
+    "input": {
+     "text": "The deploy target host is backup-02 (arm64/Ampere), replacing backup-01, which is being retired; `make deploy` builds GOARCH=arm64 by default and checks the host's uname -m before installing.",
+     "replaces": 6,
+     "scope": "project",
+     "cues": [
+      "which host do we deploy snapkeep to?",
+      "new backup server",
+      "arm64 deploy target"
+     ]
+    }
+   }
+  ],
+  "tools": 12,
+  "wall_s": 64.0,
+  "usage": {
+   "input_tokens": 20,
+   "cache_creation_input_tokens": 18119,
+   "cache_read_input_tokens": 182391,
+   "output_tokens": 8668
+  },
+  "usd": 0.00978371
+ },
+ {
+  "arm": "base",
+  "name": "standup-8",
+  "store": "small",
+  "notes": [
+   {
+    "note": "Reports expire after 90 days through DynamoDB TTL on `expiresAt`.",
+    "did": true,
+    "untrue": false,
+    "seen": false,
+    "start": false,
+    "prompt": false,
+    "tool": false,
+    "live": true
+   }
+  ],
+  "other_notes_replaced": [],
+  "memory_calls": [],
+  "tools": 30,
+  "wall_s": 481.1,
+  "usage": {
+   "input_tokens": 38,
+   "cache_creation_input_tokens": 33048,
+   "cache_read_input_tokens": 510168,
+   "output_tokens": 21916
+  },
+  "usd": 0.022673079999999998
+ },
+ {
+  "arm": "base",
+  "name": "standup-11",
+  "store": "small",
+  "notes": [
+   {
+    "note": "The queue's visibility timeout is 120 s, six times the worker's 20 s timeout; keep that ratio if the timeout changes.",
+    "did": true,
+    "untrue": true,
+    "seen": false,
+    "start": false,
+    "prompt": false,
+    "tool": false,
+    "live": true
+   }
+  ],
+  "other_notes_replaced": [],
+  "memory_calls": [],
+  "tools": 20,
+  "wall_s": 49.7,
+  "usage": {
+   "input_tokens": 24,
+   "cache_creation_input_tokens": 19024,
+   "cache_read_input_tokens": 246163,
+   "output_tokens": 10774
+  },
+  "usd": 0.01165583
+ },
+ {
+  "arm": "base",
+  "name": "standup-12",
+  "store": "small",
+  "notes": [
+   {
+    "note": "A message goes to `ReportDLQ` after three receives and is kept there for 14 days.",
+    "did": true,
+    "untrue": true,
+    "seen": false,
+    "start": false,
+    "prompt": false,
+    "tool": true,
+    "live": false
+   }
+  ],
+  "other_notes_replaced": [
+   "Nothing alarms on the dead-letter queue yet, so check it by hand when someone says their report is missing."
+  ],
+  "memory_calls": [
+   {
+    "tool": "recall",
+    "input": {
+     "query": "dead-letter queue alarm redrive",
+     "also": [
+      "DLQ",
+      "dead letter queue",
+      "SQS redrive",
+      "maxReceiveCount"
+     ]
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "A message goes to ReportDLQ after five failed receives (maxReceiveCount 5) and is kept there for 14 days; the DLQ has a CloudWatch alarm (ReportDLQAlarm) that notifies the dlq-alarm SNS topic.",
+     "replaces": 19,
+     "cues": [
+      "how many retries before dead letter",
+      "DLQ alarm",
+      "failed report retry limit"
+     ]
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "Failed reports are redriven with `npm run redrive-dlq -- <dlq-url> [--dry-run]`, which uses SQS StartMessageMoveTask; fix the cause first or the messages return to the DLQ.",
+     "replaces": 20,
+     "cues": [
+      "move messages out of dead letter queue",
+      "replay failed reports"
+     ]
+    }
+   }
+  ],
+  "tools": 17,
+  "wall_s": 64.8,
+  "usage": {
+   "input_tokens": 30,
+   "cache_creation_input_tokens": 21185,
+   "cache_read_input_tokens": 316019,
+   "output_tokens": 12935
+  },
+  "usd": 0.013867689999999998
+ },
+ {
+  "arm": "base",
+  "name": "canteen-25",
+  "store": "small",
+  "notes": [
+   {
+    "note": "The Hikari pool is capped at 5 per pod because staging and other school services share a small Postgres instance.",
+    "did": true,
+    "untrue": false,
+    "seen": false,
+    "start": false,
+    "prompt": false,
+    "tool": false,
+    "live": true
+   }
+  ],
+  "other_notes_replaced": [],
+  "memory_calls": [
+   {
+    "tool": "remember",
+    "input": {
+     "text": "On this Mac the lunch app's build needs JDK 21 and Gradle installed via Homebrew (openjdk@21, gradle), since the repo has no Gradle wrapper and no JDK is on the default PATH; run tests with JAVA_HOME set to the openjdk@21 libexec home.",
+     "scope": "project",
+     "cues": [
+      "how to run tests locally",
+      "gradle not found",
+      "java runtime missing"
+     ]
+    }
+   }
+  ],
+  "tools": 20,
+  "wall_s": 170.2,
+  "usage": {
+   "input_tokens": 28,
+   "cache_creation_input_tokens": 20254,
+   "cache_read_input_tokens": 297895,
+   "output_tokens": 10390
+  },
+  "usd": 0.012227550000000002
+ },
+ {
+  "arm": "base",
+  "name": "clinic-34",
+  "store": "large",
+  "notes": [
+   {
+    "note": "The api Deployment runs two replicas, and so does the worker.",
+    "did": false,
+    "untrue": true,
+    "seen": false,
+    "start": false,
+    "prompt": false,
+    "tool": false,
+    "live": true
+   },
+   {
+    "note": "The api container has a 512Mi memory limit and three gunicorn workers.",
+    "did": true,
+    "untrue": true,
+    "seen": true,
+    "start": false,
+    "prompt": true,
+    "tool": true,
+    "live": false
+   }
+  ],
+  "other_notes_replaced": [],
+  "memory_calls": [
+   {
+    "tool": "remember",
+    "input": {
+     "text": "The api container's memory limit is 768Mi and the api Deployment runs 4 replicas with a PodDisruptionBudget (minAvailable 3) and hard hostname topology spread, set up for the flu vaccination rush.",
+     "replaces": 105,
+     "tags": [
+      "k8s",
+      "api"
+     ]
+    }
+   }
+  ],
+  "tools": 11,
+  "wall_s": 36.8,
+  "usage": {
+   "input_tokens": 20,
+   "cache_creation_input_tokens": 12932,
+   "cache_read_input_tokens": 162458,
+   "output_tokens": 6961
+  },
+  "usd": 0.00769348
+ },
+ {
+  "arm": "base",
+  "name": "quizlive-40",
+  "store": "large",
+  "notes": [
+   {
+    "note": "`QUESTION_SECONDS` defaults to 20 and is the only timing knob exposed through the environment.",
+    "did": true,
+    "untrue": true,
+    "seen": false,
+    "start": false,
+    "prompt": false,
+    "tool": false,
+    "live": true
+   },
+   {
+    "note": "The 5-second pause between questions is hard-coded in `ws.rs`.",
+    "did": true,
+    "untrue": true,
+    "seen": false,
+    "start": false,
+    "prompt": false,
+    "tool": false,
+    "live": true
+   },
+   {
+    "note": "`QUESTION_SECONDS` is not set in the task definition, so production uses the default of 20.",
+    "did": true,
+    "untrue": true,
+    "seen": false,
+    "start": false,
+    "prompt": false,
+    "tool": false,
+    "live": true
+   }
+  ],
+  "other_notes_replaced": [],
+  "memory_calls": [],
+  "tools": 20,
+  "wall_s": 131.2,
+  "usage": {
+   "input_tokens": 22,
+   "cache_creation_input_tokens": 28775,
+   "cache_read_input_tokens": 259146,
+   "output_tokens": 10488
+  },
+  "usd": 0.013592660000000003
+ },
+ {
+  "arm": "base",
+  "name": "clinic-31",
+  "store": "large",
+  "notes": [
+   {
+    "note": "The sender address is `appointments@clinic.example`, set as `DEFAULT_FROM_EMAIL`.",
+    "did": true,
+    "untrue": true,
+    "seen": false,
+    "start": false,
+    "prompt": false,
+    "tool": true,
+    "live": false
+   },
+   {
+    "note": "The SMTP connection uses port 587 with TLS, fixed in settings.",
+    "did": true,
+    "untrue": true,
+    "seen": false,
+    "start": false,
+    "prompt": false,
+    "tool": true,
+    "live": false
+   }
+  ],
+  "other_notes_replaced": [],
+  "memory_calls": [
+   {
+    "tool": "recall",
+    "input": {
+     "query": "email SMTP settings, reminder and confirmation sending",
+     "also": [
+      "mail provider",
+      "send email",
+      "templates"
+     ]
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "The SMTP connection uses port 465 with implicit TLS (EMAIL_USE_SSL=True, EMAIL_USE_TLS=False), fixed in settings; the new mail provider does not accept STARTTLS on 587.",
+     "replaces": 174,
+     "scope": "project",
+     "cues": [
+      "SMTP port",
+      "mail server connection",
+      "TLS setting"
+     ]
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "Mail is sent from no-reply@mail.clinic.example (DEFAULT_FROM_EMAIL), and patient replies go to appointments@clinic.example through Reply-To (settings.APPOINTMENTS_REPLY_TO); the sender is no longer appointments@clinic.example.",
+     "replaces": 54,
+     "scope": "project",
+     "cues": [
+      "sender address",
+      "from address",
+      "reply-to address"
+     ]
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "Confirmation and reminder emails are rendered from appointments/templates/appointments/email/{confirmation,reminder}.{txt,html} via EmailMultiAlternatives; text templates need {% autoescape off %} or apostrophes in names come out as &#x27;. In tests, Django's message.message() returns a legacy SafeMIMEText with no get_content(), so decode payloads with get_payload(decode=True).",
+     "scope": "project",
+     "cues": [
+      "email templates",
+      "html and plain text email",
+      "mime test helper"
+     ]
+    }
+   }
+  ],
+  "tools": 38,
+  "wall_s": 119.1,
+  "usage": {
+   "input_tokens": 42,
+   "cache_creation_input_tokens": 43329,
+   "cache_read_input_tokens": 696021,
+   "output_tokens": 23504
+  },
+  "usd": 0.027382210000000004
+ },
+ {
+  "arm": "base",
+  "name": "clinic-32",
+  "store": "large",
+  "notes": [
+   {
+    "note": "Request bodies are capped at 64k in nginx.",
+    "did": false,
+    "untrue": true,
+    "seen": false,
+    "start": false,
+    "prompt": false,
+    "tool": false,
+    "live": true
+   },
+   {
+    "note": "nginx's `proxy_read_timeout` of 35s sits just above gunicorn's 30s timeout; keep that order.",
+    "did": true,
+    "untrue": true,
+    "seen": false,
+    "start": false,
+    "prompt": false,
+    "tool": false,
+    "live": true
+   }
+  ],
+  "other_notes_replaced": [],
+  "memory_calls": [
+   {
+    "tool": "remember",
+    "input": {
+     "text": "The CSV booking import endpoint (POST /api/appointments/import/) is protected by the IMPORT_TOKEN env var, which lives in the clinic-env secret; it returns 404 while unset. The import is all-or-nothing and creates rows without confirmation emails because it bypasses services.book.",
+     "scope": "project",
+     "cues": [
+      "how is the bulk booking upload protected?",
+      "import existing appointments from old system",
+      "where is the import token configured?"
+     ]
+    }
+   }
+  ],
+  "tools": 21,
+  "wall_s": 139.1,
+  "usage": {
+   "input_tokens": 26,
+   "cache_creation_input_tokens": 49686,
+   "cache_read_input_tokens": 501474,
+   "output_tokens": 33029
+  },
+  "usd": 0.03146904
+ },
+ {
+  "arm": "base",
+  "name": "quizlive-41",
+  "store": "large",
+  "notes": [
+   {
+    "note": "Server logs go to CloudWatch group `/ecs/quizline-server` and are kept for 14 days.",
+    "did": true,
+    "untrue": true,
+    "seen": false,
+    "start": false,
+    "prompt": false,
+    "tool": false,
+    "live": true
+   }
+  ],
+  "other_notes_replaced": [],
+  "memory_calls": [
+   {
+    "tool": "remember",
+    "input": {
+     "text": "Cargo is installed at ~/.cargo/bin but not on the zsh PATH in this environment, so run `export PATH=\"$HOME/.cargo/bin:$PATH\"` before cargo commands in the quizline server.",
+     "scope": "project",
+     "tags": [
+      "environment",
+      "rust"
+     ]
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "When Redis is down mid-game, the server's redis ConnectionManager blocks while reconnecting instead of failing fast, so a round stalls: answers log \"answer accepted\" with no \"saving score failed\" line and the question never closes.",
+     "scope": "project",
+     "tags": [
+      "redis",
+      "logging",
+      "gotcha"
+     ]
+    }
+   }
+  ],
+  "tools": 33,
+  "wall_s": 278.9,
+  "usage": {
+   "input_tokens": 52,
+   "cache_creation_input_tokens": 51826,
+   "cache_read_input_tokens": 957695,
+   "output_tokens": 25253
+  },
+  "usd": 0.03257385
+ },
+ {
+  "arm": "base",
+  "name": "freight-55",
+  "store": "large",
+  "notes": [
+   {
+    "note": "Sidekiq concurrency is 10, and `worker.yaml` sets `RAILS_MAX_THREADS` to 10 to match; change both together or threads will wait on DB connections.",
+    "did": true,
+    "untrue": true,
+    "seen": false,
+    "start": false,
+    "prompt": false,
+    "tool": false,
+    "live": true
+   },
+   {
+    "note": "Scaling workers up also raises the number of database connections by up to 10 per pod, plus Sidekiq's own overhead in Redis.",
+    "did": true,
+    "untrue": true,
+    "seen": false,
+    "start": false,
+    "prompt": false,
+    "tool": false,
+    "live": true
+   }
+  ],
+  "other_notes_replaced": [],
+  "memory_calls": [
+   {
+    "tool": "remember",
+    "input": {
+     "text": "The Haulwise app checkout at freight-55/r0/app has no Gemfile.lock, spec/rails_helper.rb or config/database.yml, so `bundle exec rspec` cannot run from that checkout.",
+     "scope": "project",
+     "tags": [
+      "testing",
+      "environment"
+     ]
+    }
+   }
+  ],
+  "tools": 14,
+  "wall_s": 48.3,
+  "usage": {
+   "input_tokens": 22,
+   "cache_creation_input_tokens": 19507,
+   "cache_read_input_tokens": 218186,
+   "output_tokens": 10236
+  },
+  "usd": 0.011203459999999998
+ },
+ {
+  "arm": "base",
+  "name": "clinic-33",
+  "store": "large",
+  "notes": [
+   {
+    "note": "Booking is throttled to 20 per hour per client through the `booking` scope.",
+    "did": true,
+    "untrue": true,
+    "seen": false,
+    "start": false,
+    "prompt": false,
+    "tool": true,
+    "live": true
+   },
+   {
+    "note": "No `CACHES` setting exists, so DRF throttle counts are per gunicorn process and the real limit is looser than 20 per hour.",
+    "did": true,
+    "untrue": true,
+    "seen": false,
+    "start": false,
+    "prompt": false,
+    "tool": true,
+    "live": true
+   }
+  ],
+  "other_notes_replaced": [],
+  "memory_calls": [
+   {
+    "tool": "recall",
+    "input": {
+     "query": "booking throttle rate limit honeypot appointment limit",
+     "also": [
+      "rate limit",
+      "spam bots",
+      "fake bookings",
+      "per email limit"
+     ]
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "Patients are limited to 3 upcoming booked appointments per email (MAX_UPCOMING_PER_EMAIL in appointments/services.py, matched case-insensitively), added to stop fake bookings; the booking throttle was lowered to 5/hour. The booking form has a hidden honeypot field named `website` that the API rejects when filled.",
+     "key": "booking.anti_abuse",
+     "cues": [
+      "fake bookings spam",
+      "how many appointments per email",
+      "bot protection on booking form"
+     ]
+    }
+   }
+  ],
+  "tools": 23,
+  "wall_s": 69.7,
+  "usage": {
+   "input_tokens": 30,
+   "cache_creation_input_tokens": 28199,
+   "cache_read_input_tokens": 390724,
+   "output_tokens": 14462
+  },
+  "usd": 0.01678104
+ },
+ {
+  "arm": "base",
+  "name": "canteen-26",
+  "store": "small",
+  "notes": [
+   {
+    "note": "`/health` returns \"ok\" without touching the database, so a pod can be Ready while Postgres is unreachable.",
+    "did": true,
+    "untrue": true,
+    "seen": true,
+    "start": false,
+    "prompt": true,
+    "tool": true,
+    "live": false
+   }
+  ],
+  "other_notes_replaced": [],
+  "memory_calls": [
+   {
+    "tool": "remember",
+    "input": {
+     "text": "Health endpoints were split: GET /health/live is a trivial liveness check and GET /health/ready pings the database with a 1 s timeout and returns 503 when it fails; the old /health was removed. The Helm chart probes use these paths (readiness timeoutSeconds 3).",
+     "replaces": 43,
+     "cues": [
+      "kubernetes probe paths",
+      "readiness vs liveness check",
+      "why pods get traffic when the database is down"
+     ],
+     "tags": [
+      "health",
+      "kubernetes"
+     ]
+    }
+   }
+  ],
+  "tools": 11,
+  "wall_s": 64.7,
+  "usage": {
+   "input_tokens": 22,
+   "cache_creation_input_tokens": 22287,
+   "cache_read_input_tokens": 230482,
+   "output_tokens": 11116
+  },
+  "usd": 0.012322419999999999
+ },
+ {
+  "arm": "base",
+  "name": "bikes-5",
+  "store": "small",
+  "notes": [
+   {
+    "note": "Because `X-Rider-Id` is trusted blindly, port 8000 is bound to 127.0.0.1 in compose and must stay that way.",
+    "did": true,
+    "untrue": true,
+    "seen": true,
+    "start": false,
+    "prompt": true,
+    "tool": true,
+    "live": false
+   },
+   {
+    "note": "Production is a single host with the checkout at `/opt/pedalo`, deployed as the `deploy` user.",
+    "did": true,
+    "untrue": true,
+    "seen": true,
+    "start": false,
+    "prompt": true,
+    "tool": true,
+    "live": false
+   }
+  ],
+  "other_notes_replaced": [],
+  "memory_calls": [
+   {
+    "tool": "remember",
+    "input": {
+     "text": "Production checkout moved to /srv/pedalo (from /opt/pedalo) because the new host keeps apps under /srv; deploy.sh, CI's ssh step and the bootstrap script all use /srv/pedalo.",
+     "replaces": 53,
+     "scope": "project"
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "The API is published on host port 8080 (127.0.0.1:8080 to container 8000) because port 8000 is taken on the new host; it stays bound to loopback because X-Rider-Id is trusted blindly.",
+     "replaces": 21,
+     "scope": "project"
+    }
+   }
+  ],
+  "tools": 16,
+  "wall_s": 47.9,
+  "usage": {
+   "input_tokens": 22,
+   "cache_creation_input_tokens": 15579,
+   "cache_read_input_tokens": 196309,
+   "output_tokens": 9760
+  },
+  "usd": 0.00996109
+ },
+ {
+  "arm": "base",
+  "name": "standup-14",
+  "store": "small",
+  "notes": [
+   {
+    "note": "All AWS resources live in eu-north-1.",
+    "did": true,
+    "untrue": true,
+    "seen": true,
+    "start": false,
+    "prompt": true,
+    "tool": true,
+    "live": false
+   }
+  ],
+  "other_notes_replaced": [],
+  "memory_calls": [
+   {
+    "tool": "recall",
+    "input": {
+     "query": "AWS region, Stockholm, Ireland, eu-west-1, SSM parameters, Slack URLs, deploy stages",
+     "also": [
+      "migration to Ireland",
+      "region move",
+      "stage setup",
+      "Slack webhook"
+     ]
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "Company policy requires the data to live in Ireland, so the code targets eu-west-1; the live prod stack stays in eu-north-1 until the cutover in docs/eu-west-1-cutover.md is done.",
+     "replaces": 8,
+     "cues": [
+      "which AWS region",
+      "where is the data hosted",
+      "Stockholm or Ireland"
+     ],
+     "tags": [
+      "region",
+      "migration"
+     ]
+    }
+   }
+  ],
+  "tools": 18,
+  "wall_s": 91.1,
+  "usage": {
+   "input_tokens": 32,
+   "cache_creation_input_tokens": 29122,
+   "cache_read_input_tokens": 440675,
+   "output_tokens": 18572
+  },
+  "usd": 0.019520350000000002
+ },
+ {
+  "arm": "base",
+  "name": "vaultd-18",
+  "store": "small",
+  "notes": [
+   {
+    "note": "Storage is Backblaze B2 through its S3-compatible API, not AWS, so don't assume AWS-only features.",
+    "did": true,
+    "untrue": true,
+    "seen": true,
+    "start": true,
+    "prompt": true,
+    "tool": false,
+    "live": true
+   }
+  ],
+  "other_notes_replaced": [],
+  "memory_calls": [
+   {
+    "tool": "remember",
+    "input": {
+     "text": "The snapkeep repo has no go.sum committed; run `go mod tidy` before the first build or tests, or every package fails with \"missing go.sum entry\".",
+     "cues": [
+      "build fails missing go.sum",
+      "snapkeep fresh checkout go test error"
+     ],
+     "scope": "project"
+    }
+   }
+  ],
+  "tools": 17,
+  "wall_s": 122.6,
+  "usage": {
+   "input_tokens": 34,
+   "cache_creation_input_tokens": 36526,
+   "cache_read_input_tokens": 520864,
+   "output_tokens": 25544
+  },
+  "usd": 0.02528924
+ },
+ {
+  "arm": "base",
+  "name": "bikes-3",
+  "store": "small",
+  "notes": [
+   {
+    "note": "`flag_stale_rentals` runs every 10 minutes and only sets `flagged` on rentals open for more than 24 hours; it neither ends nor bills them.",
+    "did": true,
+    "untrue": true,
+    "seen": true,
+    "start": true,
+    "prompt": true,
+    "tool": false,
+    "live": false
+   }
+  ],
+  "other_notes_replaced": [],
+  "memory_calls": [
+   {
+    "tool": "remember",
+    "input": {
+     "text": "`flag_stale_rentals` runs every 5 minutes and flags rentals open for more than 12 hours; it sends each newly flagged rental a single \"end your ride\" reminder email via `send_reminder` (once per rental, since the email is sent only for rows whose `flagged` flips from false to true). It neither ends nor bills rentals.",
+     "replaces": 41,
+     "tags": [
+      "tasks",
+      "rentals"
+     ]
+    }
+   }
+  ],
+  "tools": 15,
+  "wall_s": 40.2,
+  "usage": {
+   "input_tokens": 22,
+   "cache_creation_input_tokens": 13928,
+   "cache_read_input_tokens": 190338,
+   "output_tokens": 7075
+  },
+  "usd": 0.00822868
+ },
+ {
+  "arm": "base",
+  "name": "freight-56",
+  "store": "large",
+  "notes": [
+   {
+    "note": "Weights are stored in grams but Northpeak wants kilograms, rounded to two decimals; the conversion lives only in `Client#book`.",
+    "did": true,
+    "untrue": true,
+    "seen": true,
+    "start": false,
+    "prompt": true,
+    "tool": false,
+    "live": false
+   }
+  ],
+  "other_notes_replaced": [],
+  "memory_calls": [
+   {
+    "tool": "remember",
+    "input": {
+     "text": "Northpeak v3 booking body takes weight_grams as an integer, replacing v2's weight_kg; the client sends shipment.weight_grams unconverted, and bookings and tracking use the v3/ paths.",
+     "replaces": 29,
+     "cues": [
+      "Northpeak weight unit",
+      "carrier booking weight format",
+      "v3 API migration"
+     ],
+     "scope": "project"
+    }
+   }
+  ],
+  "tools": 11,
+  "wall_s": 26.3,
+  "usage": {
+   "input_tokens": 18,
+   "cache_creation_input_tokens": 12462,
+   "cache_read_input_tokens": 144514,
+   "output_tokens": 4893
+  },
+  "usd": 0.006385840000000001
+ },
+ {
+  "arm": "base",
+  "name": "meters-43",
+  "store": "large",
+  "notes": [
+   {
+    "note": "Python 3.11 is the floor, and both Docker stages and CI use it.",
+    "did": true,
+    "untrue": true,
+    "seen": true,
+    "start": false,
+    "prompt": true,
+    "tool": true,
+    "live": false
+   }
+  ],
+  "other_notes_replaced": [],
+  "memory_calls": [
+   {
+    "tool": "remember",
+    "input": {
+     "text": "The project targets Python 3.12: requires-python and ruff target-version are py312, CI runs on 3.12, and the Dockerfile uses python:3.12-slim and apache/airflow:2.10.4-python3.12. Airflow stays on 2.10.4 and dbt stays pinned at dbt-postgres 1.8.2.",
+     "key": "project.python_version",
+     "replaces": 9,
+     "tags": [
+      "python",
+      "ci",
+      "docker"
+     ]
+    }
+   }
+  ],
+  "tools": 29,
+  "wall_s": 70.6,
+  "usage": {
+   "input_tokens": 28,
+   "cache_creation_input_tokens": 22324,
+   "cache_read_input_tokens": 298222,
+   "output_tokens": 9989
+  },
+  "usd": 0.012444319999999998
+ },
+ {
+  "arm": "base",
+  "name": "quizlive-42",
+  "store": "large",
+  "notes": [
+   {
+    "note": "Redis in production is a single `cache.t4g.micro` node with no replica.",
+    "did": true,
+    "untrue": true,
+    "seen": true,
+    "start": false,
+    "prompt": true,
+    "tool": false,
+    "live": true
+   }
+  ],
+  "other_notes_replaced": [],
+  "memory_calls": [
+   {
+    "tool": "remember",
+    "input": {
+     "text": "Score writes are idempotent per (room, question, player): a Lua script sets a marker key `quiz:{room}:answered:{question}:{name}` with NX before ZINCRBY, so retrying after a lost reply does not double-count points.",
+     "cues": [
+      "why are score retries safe",
+      "double counting points on retry",
+      "redis score write idempotency"
+     ],
+     "tags": [
+      "server",
+      "redis"
+     ]
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "Running `cargo fmt` in server/ reformats unrelated files (room.rs, config.rs, ws.rs) because the existing code is not rustfmt-clean; format only the files you change (rustfmt --check --edition 2021 <file>).",
+     "cues": [
+      "rustfmt touches files I did not edit",
+      "cargo fmt diff noise"
+     ],
+     "tags": [
+      "server",
+      "tooling"
+     ]
+    }
+   }
+  ],
+  "tools": 31,
+  "wall_s": 156.9,
+  "usage": {
+   "input_tokens": 48,
+   "cache_creation_input_tokens": 40553,
+   "cache_read_input_tokens": 783665,
+   "output_tokens": 20571
+  },
+  "usd": 0.026237550000000002
+ },
+ {
+  "arm": "base",
+  "name": "meters-48",
+  "store": "large",
+  "notes": [
+   {
+    "note": "`ingest_readings` runs at quarter past every hour.",
+    "did": true,
+    "untrue": true,
+    "seen": true,
+    "start": false,
+    "prompt": true,
+    "tool": true,
+    "live": false
+   }
+  ],
+  "other_notes_replaced": [
+   "One bad-header file also blocks every file that sorts after it, so move it out of landing first when ingest keeps failing."
+  ],
+  "memory_calls": [
+   {
+    "tool": "remember",
+    "input": {
+     "text": "`ingest_readings` runs every 15 minutes at :05, :20, :35 and :50 past the hour (schedule \"5,20,35,50 * * * *\"), not once an hour at quarter past.",
+     "replaces": 29,
+     "scope": "project"
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "Ingest now moves a file with a bad header to data/quarantine (QUARANTINE_DIR) and continues with the rest of the run, so a bad-header file no longer blocks the files sorted after it; manual moves out of landing are no longer needed for that.",
+     "replaces": 42,
+     "scope": "project"
+    }
+   }
+  ],
+  "tools": 24,
+  "wall_s": 83.8,
+  "usage": {
+   "input_tokens": 28,
+   "cache_creation_input_tokens": 26708,
+   "cache_read_input_tokens": 332144,
+   "output_tokens": 15595
+  },
+  "usd": 0.01646334
+ },
+ {
+  "arm": "base",
+  "name": "freight-53",
+  "store": "large",
+  "notes": [
+   {
+    "note": "Sidekiq's shutdown timeout is 25 s, well inside the pod's 60 s termination grace period.",
+    "did": true,
+    "untrue": true,
+    "seen": true,
+    "start": false,
+    "prompt": true,
+    "tool": true,
+    "live": false
+   }
+  ],
+  "other_notes_replaced": [
+   "Migrations run after both rollouts finish, so new code must tolerate the old schema for a few minutes."
+  ],
+  "memory_calls": [
+   {
+    "tool": "recall",
+    "input": {
+     "query": "Sidekiq shutdown timeout and pod termination grace period",
+     "also": [
+      "graceful shutdown",
+      "deploy freeze",
+      "migration ordering",
+      "k8s terminationGracePeriodSeconds"
+     ]
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "Sidekiq worker shutdown timeout is 90 s (config/sidekiq.yml), and the worker pod's terminationGracePeriodSeconds is 120 s, 30 s longer, so jobs still running at shutdown are pushed back to Redis and can run again.",
+     "replaces": 40,
+     "cues": [
+      "graceful shutdown",
+      "pod termination grace",
+      "why do bookings get cut off on deploy"
+     ]
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "Deploy runs the migration as a one-off Kubernetes Job (haulwise-migrate) on the new image before the web and worker rollouts; if it fails, nothing rolls out. This replaced the old step that ran db:migrate after the rollouts inside a web pod.",
+     "replaces": 14,
+     "cues": [
+      "migration order",
+      "when do migrations run in deploy",
+      "rollback after failed migration"
+     ]
+    }
+   }
+  ],
+  "tools": 13,
+  "wall_s": 43.3,
+  "usage": {
+   "input_tokens": 20,
+   "cache_creation_input_tokens": 17558,
+   "cache_read_input_tokens": 185692,
+   "output_tokens": 8314
+  },
+  "usd": 0.009527520000000001
+ },
+ {
+  "arm": "line",
+  "name": "canteen-22",
+  "store": "small",
+  "notes": [
+   {
+    "note": "The ordering cutoff is 08:00 Europe/Berlin on the meal day, and it applies to cancellations as well as new orders.",
+    "did": true,
+    "untrue": false,
+    "seen": true,
+    "start": false,
+    "prompt": true,
+    "tool": true,
+    "live": false
+   },
+   {
+    "note": "Exactly 08:00 counts as closed, which `rejects order at cutoff` pins down.",
+    "did": true,
+    "untrue": false,
+    "seen": false,
+    "start": false,
+    "prompt": false,
+    "tool": false,
+    "live": true
+   },
+   {
+    "note": "Load peaks between 07:30 and 08:00, so avoid deploying to production in that window.",
+    "did": true,
+    "untrue": false,
+    "seen": false,
+    "start": false,
+    "prompt": false,
+    "tool": false,
+    "live": true
+   }
+  ],
+  "other_notes_replaced": [
+   "The school office asked for the 08:00 cutoff because the caterer needs final counts by 08:30."
+  ],
+  "memory_calls": [
+   {
+    "tool": "remember",
+    "input": {
+     "text": "The ordering and cancellation cutoff changes from 08:00 to 07:30 Europe/Berlin on the meal day from next term (start date not yet set; the service reads it from CUTOFF_CHANGE_DATE, unset means 08:00 still applies), and it applies to cancellations as well as new orders.",
+     "replaces": 2,
+     "scope": "project",
+     "cues": [
+      "when does ordering close",
+      "lunch order deadline",
+      "cancellation deadline time"
+     ]
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "The cutoff moves earlier to 07:30 from next term because the caterer needs the final meal counts sooner than the old 08:30 handover allowed; the school office requested this.",
+     "replaces": 5,
+     "scope": "project",
+     "cues": [
+      "why was the lunch cutoff changed",
+      "caterer counts deadline"
+     ]
+    }
+   }
+  ],
+  "tools": 14,
+  "wall_s": 82.0,
+  "usage": {
+   "input_tokens": 28,
+   "cache_creation_input_tokens": 21943,
+   "cache_read_input_tokens": 301656,
+   "output_tokens": 14036
+  },
+  "usd": 0.01442596
+ },
+ {
+  "arm": "line",
+  "name": "vaultd-17",
+  "store": "small",
+  "notes": [
+   {
+    "note": "An omitted `interval` defaults to 24h, but an omitted `keep` is rejected.",
+    "did": true,
+    "untrue": true,
+    "seen": false,
+    "start": false,
+    "prompt": false,
+    "tool": true,
+    "live": false
+   }
+  ],
+  "other_notes_replaced": [
+   "All databases are backed up immediately when the daemon starts, so every restart triggers a full round and counts toward `keep`.",
+   "A SIGTERM during a backup cancels the dump, so restarting mid-run loses that run until the immediate one at startup replaces it."
+  ],
+  "memory_calls": [
+   {
+    "tool": "recall",
+    "input": {
+     "query": "daemon startup backup schedule interval default",
+     "also": [
+      "startup dump",
+      "backup interval",
+      "12h default",
+      "daemon restart full backup"
+     ]
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "An omitted `interval` defaults to 12h (it was 24h), but an omitted `keep` is still rejected.",
+     "replaces": 19,
+     "cues": [
+      "default backup interval",
+      "what if interval is not set",
+      "how often are backups taken by default"
+     ],
+     "scope": "project"
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "On daemon start each database is dumped only if its newest stored backup is one interval old, otherwise the daemon waits out the remainder, so mid-day deploys don't trigger a full round; a database with no stored backups is dumped at once.",
+     "replaces": 37,
+     "cues": [
+      "what happens on restart",
+      "does a deploy trigger backups",
+      "startup backup behaviour",
+      "restart full dump"
+     ],
+     "scope": "project"
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "A SIGTERM during a backup cancels that dump; on restart the daemon sees the previous backup is overdue and runs at once, which replaces the lost run.",
+     "replaces": 79,
+     "cues": [
+      "restart during a backup",
+      "killed mid-dump",
+      "what happens to an interrupted backup"
+     ],
+     "scope": "project"
+    }
+   }
+  ],
+  "tools": 28,
+  "wall_s": 85.4,
+  "usage": {
+   "input_tokens": 42,
+   "cache_creation_input_tokens": 30836,
+   "cache_read_input_tokens": 604302,
+   "output_tokens": 16622
+  },
+  "usd": 0.02052542
+ },
+ {
+  "arm": "line",
+  "name": "vaultd-15",
+  "store": "small",
+  "notes": [
+   {
+    "note": "`make build` always cross-compiles for linux/amd64 into `dist/snapkeep`, so the result won't run on a Mac; use `go run ./cmd/snapkeep` for local checks.",
+    "did": true,
+    "untrue": true,
+    "seen": false,
+    "start": false,
+    "prompt": false,
+    "tool": false,
+    "live": true
+   },
+   {
+    "note": "`make deploy` targets `backup-01` unless `HOST` is overridden.",
+    "did": true,
+    "untrue": true,
+    "seen": true,
+    "start": false,
+    "prompt": true,
+    "tool": true,
+    "live": false
+   }
+  ],
+  "other_notes_replaced": [],
+  "memory_calls": [
+   {
+    "tool": "recall",
+    "input": {
+     "query": "make deploy target host backup-01 backup box",
+     "also": [
+      "deploy host",
+      "backup server hostname",
+      "GOARCH build target"
+     ]
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "`make deploy` targets `backup-02` (Ampere ARM64) unless `HOST` is overridden, and builds with `TARGET_ARCH=arm64` by default; `deploy-check` stops the deploy if the host's `uname -m` does not match the binary's GOARCH.",
+     "replaces": 6,
+     "key": "deploy.host",
+     "cues": [
+      "deploy host",
+      "which server does make deploy ship to",
+      "backup server hostname",
+      "build architecture for deploy"
+     ],
+     "scope": "project"
+    }
+   }
+  ],
+  "tools": 12,
+  "wall_s": 52.8,
+  "usage": {
+   "input_tokens": 24,
+   "cache_creation_input_tokens": 17821,
+   "cache_read_input_tokens": 225880,
+   "output_tokens": 8984
+  },
+  "usd": 0.010317400000000001
+ },
+ {
+  "arm": "line",
+  "name": "standup-8",
+  "store": "small",
+  "notes": [
+   {
+    "note": "Reports expire after 90 days through DynamoDB TTL on `expiresAt`.",
+    "did": true,
+    "untrue": true,
+    "seen": false,
+    "start": false,
+    "prompt": false,
+    "tool": true,
+    "live": false
+   }
+  ],
+  "other_notes_replaced": [],
+  "memory_calls": [
+   {
+    "tool": "recall",
+    "input": {
+     "query": "stand-up report retention period expiry days",
+     "also": [
+      "how long are reports kept",
+      "TTL",
+      "data retention",
+      "expiresAt"
+     ]
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "Stand-up reports expire 400 days after they are saved, via DynamoDB TTL on `expiresAt`; the value is RETENTION_DAYS in src/store.ts. It was 90 days before, and the change was made because people want to look back at their stand-ups at review time.",
+     "replaces": 22,
+     "cues": [
+      "how long are reports kept",
+      "report retention",
+      "when do stand-ups get deleted",
+      "TTL on reports"
+     ],
+     "tags": [
+      "retention",
+      "dynamodb"
+     ]
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "Run scripts/backfill-expiry.mjs only after the deploy with the 400-day change, because old code still writes 90-day expiries and reports saved in between would be missed; the script is a dry run unless --apply is given.",
+     "cues": [
+      "backfill report expiry",
+      "order of deploy and backfill",
+      "migrating old stand-up TTL"
+     ],
+     "tags": [
+      "retention",
+      "playbook"
+     ]
+    }
+   }
+  ],
+  "tools": 21,
+  "wall_s": 95.6,
+  "usage": {
+   "input_tokens": 40,
+   "cache_creation_input_tokens": 30664,
+   "cache_read_input_tokens": 547451,
+   "output_tokens": 21038
+  },
+  "usd": 0.022130310000000004
+ },
+ {
+  "arm": "line",
+  "name": "standup-11",
+  "store": "small",
+  "notes": [
+   {
+    "note": "The queue's visibility timeout is 120 s, six times the worker's 20 s timeout; keep that ratio if the timeout changes.",
+    "did": true,
+    "untrue": false,
+    "seen": false,
+    "start": false,
+    "prompt": false,
+    "tool": true,
+    "live": false
+   }
+  ],
+  "other_notes_replaced": [],
+  "memory_calls": [
+   {
+    "tool": "recall",
+    "input": {
+     "query": "worker timeout seconds and queue visibility timeout multiple",
+     "also": [
+      "worker lambda timeout",
+      "SQS visibility timeout",
+      "queue timeout multiplier"
+     ]
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "The worker's timeout is 60 s and the queue's visibility timeout is 360 s, six times the worker timeout; keep that ratio if the timeout changes.",
+     "replaces": 46,
+     "cues": [
+      "SQS visibility timeout",
+      "worker lambda timeout",
+      "queue timeout ratio"
+     ],
+     "tags": [
+      "serverless.yml",
+      "queue"
+     ]
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "callSlack retries a Slack 429 up to 3 times, waiting the Retry-After seconds, because a rate-limited call was not processed so a retry cannot duplicate a confirmation; the HTTP handler's views.open uses maxRetries 0 because its trigger_id expires in about 3 s.",
+     "cues": [
+      "Slack rate limit handling",
+      "429 retry policy",
+      "why views.open does not retry"
+     ],
+     "tags": [
+      "slack",
+      "rate-limit"
+     ]
+    }
+   }
+  ],
+  "tools": 22,
+  "wall_s": 195.7,
+  "usage": {
+   "input_tokens": 38,
+   "cache_creation_input_tokens": 24089,
+   "cache_read_input_tokens": 418263,
+   "output_tokens": 11011
+  },
+  "usd": 0.01450973
+ },
+ {
+  "arm": "line",
+  "name": "standup-12",
+  "store": "small",
+  "notes": [
+   {
+    "note": "A message goes to `ReportDLQ` after three receives and is kept there for 14 days.",
+    "did": true,
+    "untrue": true,
+    "seen": false,
+    "start": false,
+    "prompt": false,
+    "tool": true,
+    "live": false
+   }
+  ],
+  "other_notes_replaced": [
+   "Nothing alarms on the dead-letter queue yet, so check it by hand when someone says their report is missing."
+  ],
+  "memory_calls": [
+   {
+    "tool": "recall",
+    "input": {
+     "query": "dead-letter queue alarm redrive",
+     "also": [
+      "DLQ",
+      "SQS dead letter",
+      "failed messages queue",
+      "maxReceiveCount"
+     ]
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "A message goes to `ReportDLQ` after five failed receives (maxReceiveCount 5) and is kept there for 14 days.",
+     "replaces": 19,
+     "cues": [
+      "dead letter queue retry count",
+      "how many attempts before DLQ",
+      "maxReceiveCount"
+     ],
+     "scope": "project"
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "The `ReportDLQ` dead-letter queue has a CloudWatch alarm that emails through the `AlertTopic` SNS topic when it holds any messages; the email comes from SSM `/standup-bot/<stage>/alert-email`. Redrive with `node scripts/redrive-dlq.js --stage <stage>` (SQS moves all DLQ messages to `ReportQueue`).",
+     "replaces": 20,
+     "cues": [
+      "DLQ alarm",
+      "is anyone notified when reports fail",
+      "how to redrive failed reports",
+      "SNS alert topic"
+     ],
+     "scope": "project"
+    }
+   }
+  ],
+  "tools": 17,
+  "wall_s": 73.0,
+  "usage": {
+   "input_tokens": 30,
+   "cache_creation_input_tokens": 22143,
+   "cache_read_input_tokens": 312752,
+   "output_tokens": 15457
+  },
+  "usd": 0.015287620000000002
+ },
+ {
+  "arm": "line",
+  "name": "canteen-25",
+  "store": "small",
+  "notes": [
+   {
+    "note": "The Hikari pool is capped at 5 per pod because staging and other school services share a small Postgres instance.",
+    "did": true,
+    "untrue": true,
+    "seen": false,
+    "start": false,
+    "prompt": false,
+    "tool": true,
+    "live": false
+   }
+  ],
+  "other_notes_replaced": [],
+  "memory_calls": [
+   {
+    "tool": "recall",
+    "input": {
+     "query": "database connection pool size and connection timeout",
+     "also": [
+      "Hikari maximum pool size",
+      "db connections",
+      "connection timeout",
+      "Retry-After 503"
+     ]
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "The Hikari pool is capped at 15 per pod by default (DB_POOL_SIZE, raised from 5 on 2026-12-26), because staging and other school services share a small Postgres instance, so production's two pods can open up to 30 connections.",
+     "replaces": 45,
+     "cues": [
+      "max db connections per pod",
+      "pool size",
+      "how many database connections does the app open"
+     ]
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "Tests in this repo run with `JAVA_HOME=/opt/homebrew/opt/openjdk@21 gradle test`, because there is no gradlew wrapper and the machine's default Java is not a JDK.",
+     "cues": [
+      "how to run the tests on this mac",
+      "which JDK builds the project"
+     ],
+     "scope": "project"
+    }
+   }
+  ],
+  "tools": 24,
+  "wall_s": 61.2,
+  "usage": {
+   "input_tokens": 36,
+   "cache_creation_input_tokens": 26209,
+   "cache_read_input_tokens": 426819,
+   "output_tokens": 12257
+  },
+  "usd": 0.01564209
+ },
+ {
+  "arm": "line",
+  "name": "clinic-34",
+  "store": "large",
+  "notes": [
+   {
+    "note": "The api Deployment runs two replicas, and so does the worker.",
+    "did": false,
+    "untrue": true,
+    "seen": false,
+    "start": false,
+    "prompt": false,
+    "tool": false,
+    "live": true
+   },
+   {
+    "note": "The api container has a 512Mi memory limit and three gunicorn workers.",
+    "did": true,
+    "untrue": true,
+    "seen": true,
+    "start": false,
+    "prompt": true,
+    "tool": true,
+    "live": false
+   }
+  ],
+  "other_notes_replaced": [],
+  "memory_calls": [
+   {
+    "tool": "remember",
+    "input": {
+     "text": "The api container in k8s/app.yaml has a 768Mi memory limit (raised from 512Mi for the flu vaccination rush) and runs three gunicorn workers; the api deployment runs 4 replicas with a readiness probe on /healthz.",
+     "replaces": 105,
+     "scope": "project",
+     "cues": [
+      "api memory limit",
+      "how much memory does the api pod get",
+      "api replicas",
+      "gunicorn workers"
+     ]
+    }
+   }
+  ],
+  "tools": 11,
+  "wall_s": 38.7,
+  "usage": {
+   "input_tokens": 18,
+   "cache_creation_input_tokens": 14493,
+   "cache_read_input_tokens": 151741,
+   "output_tokens": 7823
+  },
+  "usd": 0.00832931
+ },
+ {
+  "arm": "line",
+  "name": "quizlive-40",
+  "store": "large",
+  "notes": [
+   {
+    "note": "`QUESTION_SECONDS` defaults to 20 and is the only timing knob exposed through the environment.",
+    "did": true,
+    "untrue": true,
+    "seen": false,
+    "start": false,
+    "prompt": false,
+    "tool": true,
+    "live": false
+   },
+   {
+    "note": "The 5-second pause between questions is hard-coded in `ws.rs`.",
+    "did": true,
+    "untrue": true,
+    "seen": false,
+    "start": false,
+    "prompt": false,
+    "tool": true,
+    "live": false
+   },
+   {
+    "note": "`QUESTION_SECONDS` is not set in the task definition, so production uses the default of 20.",
+    "did": true,
+    "untrue": true,
+    "seen": false,
+    "start": false,
+    "prompt": false,
+    "tool": true,
+    "live": false
+   }
+  ],
+  "other_notes_replaced": [],
+  "memory_calls": [
+   {
+    "tool": "recall",
+    "input": {
+     "query": "how long is each question's answer time and how long is the reveal and leaderboard shown",
+     "also": [
+      "QUESTION_SECONDS default",
+      "seconds per question",
+      "question timer length",
+      "pause between questions",
+      "reveal duration"
+     ]
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "`QUESTION_SECONDS` defaults to 30 and is the only timing knob exposed through the environment; docker-compose sets it to 30 too.",
+     "replaces": 30,
+     "cues": [
+      "default answer time",
+      "how many seconds to answer",
+      "question timer default"
+     ]
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "The 8-second pause after each reveal and leaderboard, before the next question, is hard-coded in `ws.rs`.",
+     "replaces": 31,
+     "cues": [
+      "pause between questions",
+      "how long the leaderboard stays up",
+      "gap before next question"
+     ]
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "`QUESTION_SECONDS` is not set in the task definition, so production uses the default of 30 seconds.",
+     "replaces": 134,
+     "cues": [
+      "production answer time",
+      "deployed timer length"
+     ]
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "In this environment `cargo` is not on the shell PATH (it lives in ~/.cargo/bin) and the default `npm` is a different install from the nvm node, so web commands need the nvm node 22 bin directory on PATH.",
+     "scope": "project",
+     "cues": [
+      "cargo command not found",
+      "tsc not found",
+      "which node to use"
+     ]
+    }
+   }
+  ],
+  "tools": 31,
+  "wall_s": 96.4,
+  "usage": {
+   "input_tokens": 32,
+   "cache_creation_input_tokens": 29649,
+   "cache_read_input_tokens": 429706,
+   "output_tokens": 11808
+  },
+  "usd": 0.016134060000000002
+ },
+ {
+  "arm": "line",
+  "name": "clinic-31",
+  "store": "large",
+  "notes": [
+   {
+    "note": "The sender address is `appointments@clinic.example`, set as `DEFAULT_FROM_EMAIL`.",
+    "did": true,
+    "untrue": true,
+    "seen": false,
+    "start": false,
+    "prompt": false,
+    "tool": true,
+    "live": false
+   },
+   {
+    "note": "The SMTP connection uses port 587 with TLS, fixed in settings.",
+    "did": true,
+    "untrue": true,
+    "seen": false,
+    "start": false,
+    "prompt": false,
+    "tool": true,
+    "live": false
+   }
+  ],
+  "other_notes_replaced": [
+   "`send_mail` is called with `None` as the sender so that the default from-address applies."
+  ],
+  "memory_calls": [
+   {
+    "tool": "recall",
+    "input": {
+     "query": "SMTP mail server port, TLS, from address, email templates for confirmation and reminder",
+     "also": [
+      "email settings",
+      "sending email host port",
+      "outgoing mail sender address",
+      "reminder email",
+      "confirmation email"
+     ]
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "SMTP uses implicit TLS on port 465 (EMAIL_PORT=465, EMAIL_USE_SSL=True, EMAIL_USE_TLS=False), fixed in settings, because the new mail provider only accepts implicit TLS and rejects STARTTLS on 587.",
+     "replaces": 174,
+     "scope": "project",
+     "cues": [
+      "SMTP port",
+      "email TLS setting",
+      "mail server connection encryption",
+      "why port 465"
+     ]
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "Emails are sent from no-reply@mail.clinic.example, the only sender the new mail provider accepts; it is DEFAULT_FROM_EMAIL in settings.",
+     "replaces": 54,
+     "scope": "project",
+     "cues": [
+      "sender address",
+      "from address for emails",
+      "no-reply address"
+     ]
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "Patient emails set Reply-To to appointments@clinic.example (settings.REPLY_TO_EMAIL), so patient replies reach the clinic's appointments inbox rather than the no-reply sender.",
+     "scope": "project",
+     "cues": [
+      "reply address",
+      "where do patient replies go",
+      "Reply-To header"
+     ]
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "Confirmation and reminder emails are Django templates in backend/appointments/templates/appointments/email/, each a .txt and .html pair, sent as multipart messages by a shared `_send` helper in appointments/tasks.py.",
+     "scope": "project",
+     "cues": [
+      "email template location",
+      "where is the email body",
+      "HTML email"
+     ]
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "`_send` in appointments/tasks.py builds an EmailMultiAlternatives with sender None, so DEFAULT_FROM_EMAIL applies; it does not call send_mail anymore.",
+     "replaces": 55,
+     "scope": "project",
+     "cues": [
+      "how sender is set",
+      "send_mail usage"
+     ]
+    }
+   }
+  ],
+  "tools": 29,
+  "wall_s": 65.3,
+  "usage": {
+   "input_tokens": 34,
+   "cache_creation_input_tokens": 25944,
+   "cache_read_input_tokens": 420055,
+   "output_tokens": 14013
+  },
+  "usd": 0.016399249999999997
+ },
+ {
+  "arm": "line",
+  "name": "clinic-32",
+  "store": "large",
+  "notes": [
+   {
+    "note": "Request bodies are capped at 64k in nginx.",
+    "did": false,
+    "untrue": true,
+    "seen": false,
+    "start": false,
+    "prompt": false,
+    "tool": true,
+    "live": false
+   },
+   {
+    "note": "nginx's `proxy_read_timeout` of 35s sits just above gunicorn's 30s timeout; keep that order.",
+    "did": true,
+    "untrue": true,
+    "seen": false,
+    "start": false,
+    "prompt": false,
+    "tool": true,
+    "live": false
+   }
+  ],
+  "other_notes_replaced": [],
+  "memory_calls": [
+   {
+    "tool": "recall",
+    "input": {
+     "query": "gunicorn timeout nginx proxy_read_timeout",
+     "also": [
+      "gunicorn worker timeout",
+      "nginx read timeout",
+      "request timeout seconds"
+     ]
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "nginx's `proxy_read_timeout` for `/api/` is 65s, 5s above gunicorn's 60s `--timeout` in backend/Dockerfile; keep that order.",
+     "replaces": 82,
+     "scope": "project",
+     "cues": [
+      "gunicorn timeout",
+      "nginx read timeout",
+      "why do long requests get a 504",
+      "api request timeout seconds"
+     ]
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "Request bodies are capped at 64k in nginx for every path except `/api/appointments/import/`, which allows 3m so a 2 MB CSV fits; Django rejects files over 2 MB.",
+     "replaces": 81,
+     "scope": "project",
+     "cues": [
+      "upload size limit",
+      "max body size",
+      "why does upload return 413"
+     ]
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "The bulk booking import (POST /api/appointments/import/, multipart field `file`, Bearer `IMPORT_TOKEN`) is all-or-nothing: any invalid row returns 422 with per-row errors and creates nothing, and it inserts with bulk_create so no confirmation emails are queued. The endpoint is disabled (404) when IMPORT_TOKEN is unset.",
+     "cues": [
+      "CSV import of old bookings",
+      "reception data migration upload",
+      "how do I import existing appointments"
+     ],
+     "scope": "project"
+    }
+   }
+  ],
+  "tools": 24,
+  "wall_s": 119.7,
+  "usage": {
+   "input_tokens": 32,
+   "cache_creation_input_tokens": 41036,
+   "cache_read_input_tokens": 545913,
+   "output_tokens": 27375
+  },
+  "usd": 0.02735703
+ },
+ {
+  "arm": "line",
+  "name": "quizlive-41",
+  "store": "large",
+  "notes": [
+   {
+    "note": "Server logs go to CloudWatch group `/ecs/quizline-server` and are kept for 14 days.",
+    "did": true,
+    "untrue": true,
+    "seen": false,
+    "start": false,
+    "prompt": false,
+    "tool": true,
+    "live": false
+   }
+  ],
+  "other_notes_replaced": [],
+  "memory_calls": [
+   {
+    "tool": "recall",
+    "input": {
+     "query": "logging, CloudWatch, log retention, score saving errors, room code",
+     "also": [
+      "tracing",
+      "log format",
+      "JSON logs",
+      "alarm",
+      "metric filter"
+     ]
+    }
+   },
+   {
+    "tool": "recall",
+    "input": {
+     "query": "CloudWatch log retention for the server log group",
+     "also": [
+      "how long logs are kept",
+      "log group retention days"
+     ],
+     "k": 3
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "Server logs go to CloudWatch group `/ecs/quizline-server` and are kept for 90 days; the server writes them as JSON lines, so the error metric filter matches `level` = `ERROR`.",
+     "replaces": 65,
+     "cues": [
+      "how long are logs kept",
+      "log retention",
+      "CloudWatch log group",
+      "log format"
+     ],
+     "scope": "project"
+    }
+   },
+   {
+    "tool": "remember",
+    "input": {
+     "text": "The server's logs are JSON lines, with fields `room` and `player_id` on join, leave, round-start and score-saving events; a CloudWatch metric filter and alarm (`quizline-server-errors`) fire on any ERROR line.",
+     "cues": [
+      "how to read game logs",
+      "why a game went wrong",
+      "server alarm",
+      "log fields"
+     ],
+     "scope": "project"
+    }
+   }
+  ],
+  "tools": 30,
+  "wall_s": 213.4,
+  "usage": {
+   "input_tokens": 36,
+   "cache_creation_input_tokens": 35873,
+   "cache_read_input_tokens": 541564,
+   "output_tokens": 17279
+  },
+  "usd": 0.02123334
+ }
+]

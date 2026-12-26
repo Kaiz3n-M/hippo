@@ -35,6 +35,11 @@ def one(s, arm, spec, rep, work, models, keep):
     if extra == "line": files["CLAUDE.md"] = files.get("CLAUDE.md", "") + LINE
     a = types.SimpleNamespace(work=os.path.realpath(work), hippo=binary, models=models, model="claude-haiku-5-5")
     u = RUN.Unit(a, {"name": s["name"], "kind": "x", "repos": {"app": files}}, "hippo+" + arm, rep); u.setup(); R = u.repo("app")
+    # Added after the runs of both gates, in which three sessions installed Homebrew packages on the machine.
+    for t in ("brew", "docker", "sudo", "ssh", "gh", "kubectl", "terraform"):
+        with open(f"{u.dir}/bin/{t}", "w") as f: f.write(f"#!/bin/sh\necho '{t}: not available here' >&2\nexit 127\n")
+        os.chmod(f"{u.dir}/bin/{t}", 0o755)
+    u.env.update(PIP_NO_INDEX="1", UV_OFFLINE="1")
     home = u.dir + "/userhome"; os.makedirs(home); w = u.dir + "/hook.sh"
     open(w, "w").write(f"""#!/bin/zsh
 zmodload zsh/datetime; export HOME={home}; t=$EPOCHREALTIME

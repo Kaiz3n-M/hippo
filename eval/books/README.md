@@ -140,3 +140,80 @@ none was called odd. 44 jobs make a note untrue, 77 affected notes in all
 
 Part B of the rule holds, in invented stores. `gate2/drawn.json` has the 24
 jobs drawn, 14 of them with an unseen note.
+
+## Result: the need is real, one line meets it, nothing built
+
+24 of 24 sessions ran, none was repeated.
+
+| hippo 0.18.1 | notes made untrue | left outdated |
+|---|---:|---:|
+| not shown by a hook | 18 | **15 (83%; Wilson 61 to 94%)** |
+| shown by a hook | 14 | 2 (14%; 4 to 40%) |
+
+A holds (50% asked) and B holds (57% unseen, 20% asked): notes that a session
+is not shown do stay outdated. Of the 18, the agent found 5 by a search of its
+own and left 2 of those as they were.
+
+The rival, on the first 12 of the same jobs:
+
+| unseen notes, the same 12 jobs | made untrue | left outdated |
+|---|---:|---:|
+| 0.18.1 | 14 | 11 (79%) |
+| 0.18.1 and the line in CLAUDE.md | 14 | **2 (14%; 4 to 40%)** |
+
+Under 25%, so by the rule **a line in hippo's own instructions is the better
+answer than a hook**, and nothing was built. It works by making the agent
+look: it called `recall` in 10 of 12 sessions, against 3 of 12. It cost
+nothing that shows: output tokens 178,000 against 188,000, 263 tool calls
+against 259, list price $0.20 against $0.21.
+
+- The 2 left: one session never searched, one searched only for what the note
+  it had been shown is about.
+- Other notes replaced in those 12 jobs: 5 with the line, 3 without. Read by
+  hand, all but one had been made untrue by the work. The one: "The school
+  office asked for the 08:00 cutoff because the caterer needs final counts by
+  08:30", the reason for the old value, became the reason for the new one.
+
+**Doubtful.** The judge called two notes of the 0.18.1 arm still true, and
+they stand as judged: the 90 days of `expiresAt` and the pool of 5 (both left;
+with the diff cut to the files listed, it did not see where the value went).
+With every labelled note counted, untrue or not, it is 14 of 17 against 4 of
+17 (24%): still under the bar, by one note.
+
+**What this does not say.** The interval of the line's result reaches 40%. The
+stores, jobs and labels are invented by one model, the large stores have 225
+notes, and one model did the work, in one message. The line stood in the
+project's CLAUDE.md. **The same words in hippo's server instructions, which
+agents may heed less, were not tried**, nor what they do to sessions in which
+no value changes: needless searches and needless corrections.
+
+Sessions that had written their result but waited for a command left running
+in the background (a search of the whole disk) were ended after 30 seconds;
+that happened once.
+
+**The isolation was not tight enough.** The sessions had the Bash tool, and to
+run a project's tests three of them installed Homebrew packages on the
+machine (`openjdk@21` and `gradle`, `redis`, `rust`); others made virtual
+environments in /tmp. No result rests on it. `live.py` now puts refusing
+stand-ins for `brew`, `docker`, `ssh` and others before the real ones and
+takes pip and uv off the network. That hinders, it is no sandbox: a session
+can still call a program by its full path.
+
+## A note that joins two facts
+
+In the first gate one session saved "gunicorn worker count is 5 and the
+SQLAlchemy pool_size is 12", and the reply named an unrelated note and neither
+outdated one. Replayed without a model on the same store:
+
+- `remember` names one note at most (`nearest_before` takes the first), and
+  only for a note with a key or with words of change. So of two outdated notes
+  one is left out whatever the order.
+- The one it named is about the past: "Before moving to Docker, the API ran on
+  a single VM with 2 gunicorn workers". It shares more words with the new note
+  than "runs gunicorn with 3 worker processes", which comes third. Saved
+  alone, the gunicorn half names the same wrong note; the SQLAlchemy half
+  names the right one.
+
+This is how it was designed, not a plain fault. Naming more notes, splitting
+the text or passing over the past would each change other replies and need a
+measurement of their own. Nothing was changed.
