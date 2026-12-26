@@ -69,7 +69,7 @@ pub fn run(file: &Path, make: &dyn Fn() -> Result<Engine>, failures: bool, score
             e.remember(ns, f, None, &[], None)?;
             plain.remember(ns, f, None, &[], None)?;
         }
-        let before = hook::session_start(&mut e, ns)?.len();
+        let before = hook::session_start(&mut e, ns, None, false)?.len();
         let mut ids = Vec::new();
         for b in &p.playbooks {
             match playbook::save(&mut e, ns, b, None, &[], None, &Default::default(), None) {
@@ -84,11 +84,11 @@ pub fn run(file: &Path, make: &dyn Fn() -> Result<Engine>, failures: bool, score
                 }
             }
         }
-        brief.push((before, hook::session_start(&mut e, ns)?.len()));
+        brief.push((before, hook::session_start(&mut e, ns, None, false)?.len()));
         for m in e.live_playbooks(ns)? {
             tokens.push(crate::text::approx_tokens(&mcp::playbook_text(&e, &m)?));
         }
-        let line = hook::session_start(&mut e, ns)?;
+        let line = hook::session_start(&mut e, ns, None, false)?;
         for (b, id) in p.playbooks.iter().zip(&ids) {
             let name = playbook::name(b);
             listed += usize::from(line.contains(&name));

@@ -106,3 +106,7 @@ the session had set a wrong example. A few agents noticed that `uv` was a
 stand-in. The CLAUDE.md arm and the remedy were not run.
 
 `summary.json` has the verdict of each session.
+
+## What a session can do to the computer
+
+Since round 7 of `eval/rules`, `run.py` and `full.py` start every session inside `fence.py`: it writes only to its own folder and to what Claude Code needs, reaches only the model, and brew, docker and the like do not start. The results above are from before that. macOS only.

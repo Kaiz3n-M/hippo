@@ -14,6 +14,7 @@ use crate::playbook;
 use crate::private;
 use crate::project;
 use crate::rerank::Reranker;
+use crate::rules;
 use crate::scrub;
 use crate::secrets;
 use crate::sentence::{self, Encode, Place, Vectors};
@@ -157,6 +158,13 @@ pub struct Memory {
     pub key: Option<String>,
     pub tags: Vec<String>,
     pub created_at: i64,
+}
+
+impl Memory {
+    /// One of which only the text counts.
+    pub fn of_text(text: &str) -> Memory {
+        Memory { id: 0, text: text.into(), key: None, tags: vec![], created_at: 0 }
+    }
 }
 
 /// A playbook found for a request.
@@ -1287,6 +1295,9 @@ pub struct Engine {
     lock_wait: std::cell::Cell<std::time::Duration>,
     /// See `left` and `settle`.
     left: std::cell::Cell<bool>,
+    /// Deleted texts to look for in the rule files, and what to say of them.
+    gone: std::cell::RefCell<Vec<String>>,
+    filed: std::cell::RefCell<Option<String>>,
     settled: std::cell::Cell<Option<std::time::Instant>>,
     /// Times an index was looked through again.
     synced: usize,
@@ -1623,6 +1634,8 @@ impl Engine {
             noted: Default::default(),
             lock_wait: std::cell::Cell::new(busy::WAIT),
             left: Default::default(),
+            gone: Default::default(),
+            filed: Default::default(),
             settled: Default::default(),
             synced: 0,
             epoch,
@@ -3320,7 +3333,8 @@ impl Engine {
             .collect();
 
         let created_at = item.created_at.unwrap_or_else(now);
-        let tags_s = p.tags.join(",");
+        let tags = self.rule_mark(p.tags, &to_supersede)?;
+        let tags_s = tags.join(",");
         self.conn
             .prepare_cached(
                 "INSERT INTO memories
@@ -3355,10 +3369,108 @@ impl Engine {
             self.unindex(ns, *old);
         }
         let idx = self.indexes.get_mut(home).expect("loaded above");
-        let mem =
-            Memory { id, text: text_in.to_string(), key: key.map(str::to_string), tags: p.tags, created_at };
+        let mem = Memory { id, text: text_in.to_string(), key: key.map(str::to_string), tags, created_at };
         idx.add(mem, rev, stored_emb, embedder.as_deref(), glossary_on, known);
+        if !to_supersede.is_empty() {
+            crate::confirmed::sync_quietly(self);
+        }
         Ok(RememberOutcome { id, duplicate_of: None, superseded: to_supersede, similar, redacted })
+    }
+
+    /// `tags` for a memory that replaces `old`: what takes the place of a rule
+    /// the user confirmed, or said is none, is likely the same. It is proposed,
+    /// not confirmed.
+    fn rule_mark(&self, mut tags: Vec<String>, old: &[i64]) -> Result<Vec<String>> {
+        if old.is_empty() || tags.iter().any(|t| rules::marks(t).is_some()) {
+            return Ok(tags);
+        }
+        let mine = crate::confirmed::ids(&self.conn)?;
+        for id in old {
+            let q = "SELECT tags FROM memories WHERE id = ?1";
+            let was: String = self.conn.prepare_cached(q)?.query_row([id], |r| r.get(0))?;
+            let none = split_tags(&was).iter().any(|t| rules::marks(t) == Some(false));
+            if none || mine.contains(id) {
+                tags.push(if none { rules::NOT } else { rules::TAG }.into());
+                break;
+            }
+        }
+        Ok(tags)
+    }
+
+    /// Mark live memories as rules, or as none (`rules`); with `over` also
+    /// those marked otherwise. How many there were.
+    pub fn mark_rules(&mut self, ids: &[i64], yes: bool, over: bool) -> Result<usize> {
+        if self.paused {
+            bail!("the user paused saving; only they turn it on again, with hippo resume");
+        }
+        let mut n = 0;
+        for id in ids {
+            let q = "SELECT tags FROM memories WHERE id = ?1 AND superseded_by IS NULL";
+            let was: Option<String> =
+                self.conn.prepare_cached(q)?.query_row([id], |r| r.get(0)).optional()?;
+            let Some(tags) = was.map(|t| split_tags(&t)) else { continue };
+            n += 1;
+            if over || !tags.iter().any(|t| rules::marks(t).is_some()) {
+                let tags = rules::marked(&tags, yes).join(",");
+                self.conn
+                    .prepare_cached("UPDATE memories SET tags = ?1 WHERE id = ?2")?
+                    .execute(params![tags, id])?;
+            }
+        }
+        Ok(n)
+    }
+
+    /// The live memories of `ns` that may be rules, newest first: the `recent`
+    /// newest, and any older one that is marked or that the user put right.
+    pub fn rule_rows(&self, ns: &str, recent: usize) -> Result<Vec<rules::Row>> {
+        let read = |more: &str, below: i64, limit: usize| -> Result<Vec<rules::Row>> {
+            let sql = format!(
+                "SELECT id, text, key, tags, created_at, source, model, embedding FROM memories
+                 WHERE namespace = ?1 AND superseded_by IS NULL AND id < ?4 AND {} {more}
+                 ORDER BY id DESC LIMIT ?5",
+                self.visible(2, 3)?
+            );
+            let mut s = self.conn.prepare_cached(&sql)?;
+            let v = s.query_map(params![ns, self.clock(), self.session, below, limit as i64], |r| {
+                let m = Memory {
+                    id: r.get(0)?,
+                    text: r.get(1)?,
+                    key: r.get(2)?,
+                    tags: split_tags(&r.get::<_, String>(3)?),
+                    created_at: r.get(4)?,
+                };
+                let (model, blob): (Option<String>, Option<Vec<u8>>) = (r.get(6)?, r.get(7)?);
+                let vector = model.zip(blob.map(|b| embed::from_blob(&b)));
+                Ok(rules::Row { m, source: r.get(5)?, vector })
+            })?;
+            Ok(v.collect::<rusqlite::Result<_>>()?)
+        };
+        let mut v = read("", i64::MAX, recent)?;
+        if v.len() == recent {
+            let last = v.last().map_or(0, |r| r.m.id);
+            let read_so = if crate::review::has(&self.conn)? {
+                "OR id IN (SELECT id FROM rule_reviews WHERE rule)"
+            } else {
+                ""
+            };
+            v.extend(read(
+                &format!("AND (source = 'corrected' OR tags LIKE '%rule%' {read_so})"),
+                last,
+                recent,
+            )?);
+        }
+        Ok(v)
+    }
+
+    /// The live memories of `ns` among `ids`, as this session may see them.
+    pub fn by_ids(&self, ns: &str, ids: &HashSet<i64>) -> Result<Vec<Memory>> {
+        let list = ids.iter().map(i64::to_string).collect::<Vec<_>>().join(",");
+        let sql = format!(
+            "SELECT id, text, key, tags, created_at FROM memories
+             WHERE namespace = ?1 AND superseded_by IS NULL AND {} AND id IN ({list})",
+            self.visible(2, 3)?
+        );
+        self.select_memories(&sql, params![ns, self.clock(), self.session])
     }
 
     /// Give memories (by id) their cues, `cues::clean`ed, in place of those
@@ -3489,6 +3601,7 @@ impl Engine {
             Ok(())
         });
         self.left.set(false);
+        self.unfile();
         if !touched.is_empty() {
             self.scrub(touched.iter().map(String::as_str))?;
         }
@@ -3515,6 +3628,7 @@ impl Engine {
         };
         let n = self.delete_with_history(ns, &ids)?;
         self.left.set(false);
+        self.unfile();
         // Hooks drop facts read from manifests on their own, and those say
         // nothing private: no reason to lose a large namespace's snapshot.
         if n > 0 && !crate::stack::is_fact(Some(key)) {
@@ -3526,6 +3640,7 @@ impl Engine {
     /// Delete `ids` of `ns`, the memories they replaced, the ones those
     /// replaced and so on, and what was recorded about them.
     fn delete_with_history(&mut self, ns: &str, ids: &[i64]) -> Result<usize> {
+        let files = crate::confirmed::any_file(&self.conn)?;
         let tx = rusqlite::Transaction::new_unchecked(&self.conn, rusqlite::TransactionBehavior::Immediate)?;
         let mut n = 0;
         for id in ids {
@@ -3539,6 +3654,10 @@ impl Engine {
                 .query_map([id], |r| r.get(0))?
                 .collect::<rusqlite::Result<_>>()?;
             for g in gone {
+                if files {
+                    let q = "SELECT text FROM memories WHERE id = ?1";
+                    self.gone.borrow_mut().push(tx.prepare_cached(q)?.query_row([g], |r| r.get(0))?);
+                }
                 n += tx.prepare_cached("DELETE FROM memories WHERE id = ?1")?.execute([g])?;
                 tx.prepare_cached("DELETE FROM memory_code WHERE id = ?1")?.execute([g])?;
             }
@@ -3585,10 +3704,19 @@ impl Engine {
         Ok(emptied)
     }
 
+    /// Take what was just deleted out of the rule files too.
+    fn unfile(&self) {
+        let gone = self.gone.take();
+        let left = if gone.is_empty() { None } else { crate::confirmed::deleted(self, &gone) };
+        self.filed.replace(left);
+    }
+
     /// What to say after a deletion whose text could not be removed from the
     /// files yet (see `scrub`); nothing after any other.
-    pub fn left(&self) -> Option<&'static str> {
-        self.left.get().then_some(scrub::LEFT)
+    pub fn left(&self) -> Option<String> {
+        let log = self.left.get().then(|| scrub::LEFT.to_string());
+        let said: Vec<String> = log.into_iter().chain(self.filed.borrow().clone()).collect();
+        (!said.is_empty()).then(|| said.join("; "))
     }
 
     /// Empty the log if a deletion could not. Not at every save: it costs a
@@ -4015,6 +4143,7 @@ impl Engine {
         }
         let touched: HashSet<&str> = expired.iter().map(|(ns, _)| ns.as_str()).collect();
         self.left.set(false);
+        self.unfile();
         self.scrub(touched)?;
         Ok(expired.len())
     }
@@ -4113,6 +4242,7 @@ impl Engine {
             nss.insert(ns);
         }
         tx.commit()?;
+        crate::confirmed::sync_quietly(self);
         for ns in &nss {
             self.indexes.remove(ns);
             self.indexes.remove(&format!("{ns}{PLAYBOOKS}"));
@@ -4168,6 +4298,7 @@ impl Engine {
             params![by, id],
         )?;
         self.unindex(ns, id);
+        crate::confirmed::sync_quietly(self);
         Ok(n > 0)
     }
 
@@ -4242,6 +4373,7 @@ impl Engine {
         }
         tx.commit()?;
         self.indexes.clear();
+        crate::confirmed::sync_quietly(self);
         Ok(n)
     }
 
@@ -4277,6 +4409,7 @@ impl Engine {
         }
         tx.commit()?;
         self.indexes.clear();
+        crate::confirmed::sync_quietly(self);
         Ok(ids)
     }
 

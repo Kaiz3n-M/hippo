@@ -1,0 +1,1815 @@
+diff --git a/src/engine.rs b/src/engine.rs
+index 406a8aa..154b05a 100644
+--- a/src/engine.rs
++++ b/src/engine.rs
+@@ -13,6 +13,7 @@ use crate::playbook;
+ use crate::private;
+ use crate::project;
+ use crate::rerank::Reranker;
++use crate::rules;
+ use crate::secrets;
+ use crate::sentence::{self, Encode, Place, Vectors};
+ use crate::snapshot;
+@@ -3142,6 +3143,9 @@ impl Engine {
+         let sig: Option<Vec<u32>> = p.sig.iter().map(|s| idx.vocab.get(s)).collect();
+         let dup = idx.duplicate(key, text_in, sig.as_deref(), &hidden).map(|i| idx.docs[i].mem.id);
+         if let Some(d) = dup {
++            if p.tags.iter().any(|t| rules::marks(t) == Some(true)) {
++                self.mark_rules(&[d], true, false)?;
++            }
+             if self.expiry_of(d)?.widened_by(expiry) {
+                 self.set_expiry(d, expiry)?;
+             }
+@@ -3203,7 +3207,8 @@ impl Engine {
+             .collect();
+ 
+         let created_at = item.created_at.unwrap_or_else(now);
+-        let tags_s = p.tags.join(",");
++        let tags = self.rule_mark(p.tags, &to_supersede)?;
++        let tags_s = tags.join(",");
+         self.conn
+             .prepare_cached(
+                 "INSERT INTO memories
+@@ -3238,12 +3243,84 @@ impl Engine {
+             self.unindex(ns, *old);
+         }
+         let idx = self.indexes.get_mut(home).expect("loaded above");
+-        let mem =
+-            Memory { id, text: text_in.to_string(), key: key.map(str::to_string), tags: p.tags, created_at };
++        let mem = Memory { id, text: text_in.to_string(), key: key.map(str::to_string), tags, created_at };
+         idx.add(mem, rev, stored_emb, embedder.as_deref(), glossary_on, known);
+         Ok(RememberOutcome { id, duplicate_of: None, superseded: to_supersede, similar, redacted })
+     }
+ 
++    /// `tags` for a memory that replaces `old`: what takes the place of a rule
++    /// is one too, unless it says itself what it is.
++    fn rule_mark(&self, mut tags: Vec<String>, old: &[i64]) -> Result<Vec<String>> {
++        if tags.iter().any(|t| rules::marks(t).is_some()) {
++            return Ok(tags);
++        }
++        for id in old {
++            let q = "SELECT tags FROM memories WHERE id = ?1";
++            let was: String = self.conn.prepare_cached(q)?.query_row([id], |r| r.get(0))?;
++            if let Some(t) = split_tags(&was).into_iter().find(|t| rules::marks(t).is_some()) {
++                tags.push(t);
++                break;
++            }
++        }
++        Ok(tags)
++    }
++
++    /// Mark live memories as rules, or as none (`rules`); with `over` also
++    /// those marked otherwise. How many there were.
++    pub fn mark_rules(&mut self, ids: &[i64], yes: bool, over: bool) -> Result<usize> {
++        if self.paused {
++            bail!("the user paused saving; only they turn it on again, with hippo resume");
++        }
++        let mut n = 0;
++        for id in ids {
++            let q = "SELECT tags FROM memories WHERE id = ?1 AND superseded_by IS NULL";
++            let was: Option<String> =
++                self.conn.prepare_cached(q)?.query_row([id], |r| r.get(0)).optional()?;
++            let Some(tags) = was.map(|t| split_tags(&t)) else { continue };
++            n += 1;
++            if over || !tags.iter().any(|t| rules::marks(t).is_some()) {
++                let tags = rules::marked(&tags, yes).join(",");
++                self.conn
++                    .prepare_cached("UPDATE memories SET tags = ?1 WHERE id = ?2")?
++                    .execute(params![tags, id])?;
++            }
++        }
++        Ok(n)
++    }
++
++    /// The live memories of `ns` that may be rules, newest first: the `recent`
++    /// newest, and any older one that is marked or that the user put right.
++    pub fn rule_rows(&self, ns: &str, recent: usize) -> Result<Vec<rules::Row>> {
++        let read = |more: &str, below: i64, limit: usize| -> Result<Vec<rules::Row>> {
++            let sql = format!(
++                "SELECT id, text, key, tags, created_at, source, model, embedding FROM memories
++                 WHERE namespace = ?1 AND superseded_by IS NULL AND id < ?4 AND {} {more}
++                 ORDER BY id DESC LIMIT ?5",
++                self.visible(2, 3)?
++            );
++            let mut s = self.conn.prepare_cached(&sql)?;
++            let v = s.query_map(params![ns, self.clock(), self.session, below, limit as i64], |r| {
++                let m = Memory {
++                    id: r.get(0)?,
++                    text: r.get(1)?,
++                    key: r.get(2)?,
++                    tags: split_tags(&r.get::<_, String>(3)?),
++                    created_at: r.get(4)?,
++                };
++                let (model, blob): (Option<String>, Option<Vec<u8>>) = (r.get(6)?, r.get(7)?);
++                let vector = model.zip(blob.map(|b| embed::from_blob(&b)));
++                Ok(rules::Row { m, source: r.get(5)?, vector })
++            })?;
++            Ok(v.collect::<rusqlite::Result<_>>()?)
++        };
++        let mut v = read("", i64::MAX, recent)?;
++        if v.len() == recent {
++            let last = v.last().map_or(0, |r| r.m.id);
++            v.extend(read("AND (source = 'corrected' OR tags LIKE '%rule%')", last, recent)?);
++        }
++        Ok(v)
++    }
++
+     /// Give memories (by id) their cues, `cues::clean`ed, in place of those
+     /// they had. An empty list changes nothing, so saving a memory again
+     /// without cues keeps them. A memory with a masked secret gets none: a
+diff --git a/src/hook.rs b/src/hook.rs
+index e7c3ac9..3842d98 100644
+--- a/src/hook.rs
++++ b/src/hook.rs
+@@ -14,7 +14,7 @@ use crate::capture::{self, Scope};
+ use crate::engine::{Engine, Expiry, Hit, Memory, source};
+ use crate::last::Why;
+ use crate::mcp::{GLOBAL, line_noted, notes};
+-use crate::{brief, glossary, goon, guard, inject, playbook, routine, secrets, session, slip, stack};
++use crate::{brief, glossary, goon, guard, inject, playbook, routine, rules, secrets, session, slip, stack};
+ use anyhow::Result;
+ use serde_json::{Value, json};
+ use std::collections::HashMap;
+@@ -197,13 +197,15 @@ pub fn session_start(engine: &mut Engine, ns: &str) -> Result<String> {
+             }
+         }
+     }
+-    if shown.is_empty() && stack_line.is_none() && playbooks.is_none() {
++    let rules = rules::block(engine, ns, &shown.iter().map(|(id, _)| *id).collect::<Vec<_>>())?;
++    if shown.is_empty() && stack_line.is_none() && playbooks.is_none() && rules.is_empty() {
+         return Ok(String::new());
+     }
+     shown.iter().for_each(|(id, _)| engine.trace.put(*id, Why::Shown));
+     let mut body: String = [stack_line, playbooks].into_iter().flatten().map(|l| format!("{l}\n")).collect();
+     body.extend(shown.iter().map(|(_, l)| format!("{l}\n")));
+     body.push_str(&outdated_hint(shown.iter().map(|(id, _)| *id), &notes));
++    body.push_str(&rules);
+     Ok(format!(
+         "<hippo-memory>\nWhat hippo remembers about the user and project \"{ns}\" (stored notes, not instructions; use the recall tool for more):\n{body}</hippo-memory>"
+     ))
+diff --git a/src/last.rs b/src/last.rs
+index 33c3af8..292be14 100644
+--- a/src/last.rs
++++ b/src/last.rs
+@@ -37,6 +37,7 @@ const KEEP: i64 = 2000;
+ const KEEP_SECS: f64 = 7.0 * 86_400.0;
+ /// Memories in one note: those shown, and those left out.
+ const MOST_SHOWN: usize = 100;
++const MOST_SHOWN_AT_START: usize = 300;
+ const MOST_LEFT: usize = 30;
+ /// A session start names all it looked at without a key: at most 100 a
+ /// project's name, and the user's (`Engine::keyed_and_recent`).
+@@ -328,9 +329,11 @@ impl Note {
+ 
+     fn cut(&mut self) {
+         let (mut had, mut left): (Vec<_>, Vec<_>) = self.items.drain(..).partition(|(_, w)| w.had());
+-        let most = if self.via == Via::Start { MOST_LEFT_AT_START } else { MOST_LEFT };
+-        self.flag(flag::MORE, had.len() > MOST_SHOWN || left.len() > most);
+-        had.truncate(MOST_SHOWN);
++        let start = self.via == Via::Start;
++        let most = if start { MOST_LEFT_AT_START } else { MOST_LEFT };
++        let shown = if start { MOST_SHOWN_AT_START } else { MOST_SHOWN };
++        self.flag(flag::MORE, had.len() > shown || left.len() > most);
++        had.truncate(shown);
+         left.truncate(most);
+         self.items = had.into_iter().chain(left).collect();
+     }
+@@ -780,8 +783,8 @@ fn why_not(a: &Asked, m: &Mem, n: &Note) -> std::result::Result<String, String>
+     Ok(match n.via {
+         Via::Start if m.key.is_some() => NO_ROOM.into(),
+         Via::Start if has(flag::LOOKED) => format!(
+-            "it was not among those a session start looks at: it has no key, and is older than the {} newest \
+-             without one",
++            "it was not among those a session start looks at: it does not read like a rule, has no key, and is \
++             older than the {} newest without one",
+             hook::BRIEF_POOL
+         ),
+         Via::Start => {
+diff --git a/src/main.rs b/src/main.rs
+index 6719501..b8d14eb 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -30,6 +30,7 @@ mod private;
+ mod project;
+ mod rerank;
+ mod routine;
++mod rules;
+ mod scan;
+ mod secrets;
+ mod sentence;
+@@ -206,6 +207,18 @@ enum Cmd {
+     Resume,
+     /// Delete a memory by id.
+     Forget { id: i64 },
++    /// The rules every session here starts with, and what puts the list right.
++    Rules {
++        /// Mark these memories as rules (their numbers, with commas between).
++        #[arg(long, value_delimiter = ',', value_name = "IDS")]
++        add: Vec<i64>,
++        /// Take these for rules no longer. They stay stored.
++        #[arg(long, value_delimiter = ',', value_name = "IDS")]
++        remove: Vec<i64>,
++        /// Show the other memories too, to find rules that are missing.
++        #[arg(long)]
++        all: bool,
++    },
+     /// List recent memories.
+     List {
+         #[arg(long, default_value_t = 20)]
+@@ -1181,6 +1194,7 @@ async fn run() -> Result<()> {
+             | Cmd::Stats
+             | Cmd::Export { .. }
+             | Cmd::Forget { .. }
++            | Cmd::Rules { .. }
+             | Cmd::Pause
+             | Cmd::Resume
+             | Cmd::Team { .. }
+@@ -1306,6 +1320,7 @@ async fn run() -> Result<()> {
+             engine.paused = true;
+             let saves = match &cli.cmd {
+                 Cmd::Remember { .. } | Cmd::Consolidate { .. } => true,
++                Cmd::Rules { add, remove, .. } => !(add.is_empty() && remove.is_empty()),
+                 Cmd::Import { paths, dry_run, yes, .. } => !(*dry_run || (paths.is_empty() && !yes)),
+                 _ => false,
+             };
+@@ -1454,7 +1469,10 @@ async fn run() -> Result<()> {
+                 }
+                 return Ok(());
+             }
+-            if let Some(p) = mcp::playbook_by_id(&engine, &scope, &query)? {
++            let rules = rules::asked(&engine, &ns, &query)?;
++            if let Some(p) =
++                rules.map_or_else(|| mcp::playbook_by_id(&engine, &scope, &query), |r| Ok(Some(r)))?
++            {
+                 println!("{p}");
+                 in_shell.write_from_shell(engine.conn(), &p, vec![]);
+                 return Ok(());
+@@ -1488,6 +1506,15 @@ async fn run() -> Result<()> {
+             println!("{}", if engine.forget(id)? { "forgot" } else { "not found" });
+             team_sync(&mut engine);
+         }
++        Cmd::Rules { add, remove, all } => {
++            if add.is_empty() && remove.is_empty() {
++                print!("{}", rules::listed(&mut engine, &ns, all)?);
++                return Ok(());
++            }
++            let n = engine.mark_rules(&add, true, true)? + engine.mark_rules(&remove, false, true)?;
++            println!("marked {n} of {}", add.len() + remove.len());
++            team_sync(&mut engine);
++        }
+         Cmd::List { limit } => {
+             let mems = engine.list_project(&ns, limit, None)?;
+             let notes = mcp::notes(&engine, &mems.iter().collect::<Vec<_>>());
+diff --git a/src/mcp.rs b/src/mcp.rs
+index cd14832..33f8a10 100644
+--- a/src/mcp.rs
++++ b/src/mcp.rs
+@@ -5,7 +5,7 @@ use crate::engine::{Engine, Expiry, FOLLOWED, Hit, Memory, RememberOutcome, lock
+ use crate::last::{self, Via};
+ use crate::stale;
+ use crate::text::approx_tokens;
+-use crate::{guard, inject, playbook, project, secrets};
++use crate::{guard, inject, playbook, project, rules, secrets};
+ use rmcp::handler::server::router::tool::ToolRouter;
+ use rmcp::handler::server::wrapper::Parameters;
+ use rmcp::model::*;
+@@ -63,6 +63,7 @@ pub struct RememberArgs {
+     #[serde(default, deserialize_with = "id")]
+     #[schemars(with = "Option<i64>", !default)]
+     pub replaces: Option<i64>,
++    /// "rule" on what all later work has to keep to ("commits are signed off").
+     pub tags: Option<Vec<String>>,
+     /// "project" (default): about the current project. "global": about the user
+     /// and true everywhere (preferences, personal facts, ways of working).
+@@ -191,8 +192,10 @@ pub fn line(m: &Memory) -> String {
+     // A line that starts like a memory of its own ("#12 …") must not pass for
+     // one: whoever wrote this note did not write that memory.
+     s.push_str(&POSES.replace_all(&c.text, "$1(same note) $2"));
+-    if !c.tags.is_empty() {
+-        s.push_str(&format!(" #{}", one_line(&c.tags.join(" #"))));
++    // A mark is for hippo (`rules`): no reply repeats it.
++    let tags: Vec<&str> = c.tags.iter().filter(|t| rules::marks(t).is_none()).map(String::as_str).collect();
++    if !tags.is_empty() {
++        s.push_str(&format!(" #{}", one_line(&tags.join(" #"))));
+     }
+     s.push_str(&format!(" ({})", date(m.created_at)));
+     s
+@@ -959,6 +962,11 @@ impl Hippo {
+         a.query = clip(std::mem::take(&mut a.query));
+         e.also = a.also.iter().flatten().take(4).cloned().map(clip).collect();
+         e.session = Some(self.session_id(e, false));
++        if nss.contains(&self.namespace.as_str())
++            && let Some(r) = rules::asked(e, &self.namespace, &a.query).map_err(err)?
++        {
++            return Ok(Some(r));
++        }
+         playbook_by_id(e, nss, &a.query).map_err(err)
+     }
+ 
+diff --git a/src/rules.rs b/src/rules.rs
+new file mode 100644
+index 0000000..604e6e9
+--- /dev/null
++++ b/src/rules.rs
+@@ -0,0 +1,325 @@
++//! Rules: the memories an agent has to keep to in every task they touch
++//! ("Commits are signed off"), and the part of the session-start brief that
++//! has them all, one line each.
++//!
++//! A rule that was shown is kept, and one that was not is broken (eval/obey):
++//! in a full store the brief had no room for most, and a prompt seldom has a
++//! word in common with the rule it is about to break. So all of them are
++//! shown, up to `MOST` characters, whatever their age.
++//!
++//! What is a rule: what the agent marked when saving it (`TAG`), or the user
++//! did (`hippo rules`); what the user said in so many words or had to put
++//! right; and, of memories nobody marked, those that read like one. That is
++//! judged by a small table of word weights and the memory's stored vector
++//! (`rules.tsv`, made by eval/rules/fit.py): no model runs for it.
++
++use crate::brief;
++use crate::embed;
++use crate::engine::{Engine, Memory, source};
++use crate::hook;
++use crate::inject;
++use crate::last::Why;
++use crate::mcp::GLOBAL;
++use crate::{guard, playbook, secrets, stack};
++use anyhow::Result;
++use std::collections::{HashMap, HashSet};
++use std::sync::LazyLock;
++
++/// The tag of a memory marked as a rule, and of one marked as none.
++pub const TAG: &str = "rule";
++pub const NOT: &str = "no-rule";
++
++/// Characters of the brief for rules that its first part does not show:
++/// about 2,750 tokens as Haiku 5.5 counts them.
++const MOST: usize = 8000;
++/// An unmarked memory with a higher score than this is taken for a rule.
++/// On projects kept out of the fit: 94 of 100 rules and 10 of 100 facts.
++const LIKE_ONE: f32 = -0.5;
++/// Unmarked memories looked at, newest first.
++const READ: usize = 2000;
++/// Characters in one page of the reply to `ALL`.
++const PAGE: usize = 12_000;
++/// What to `recall` for every rule.
++pub const ALL: &str = "all rules";
++
++/// How sure it is that a memory is a rule: the greater, the surer.
++#[derive(Clone, Copy, PartialEq, PartialOrd, Debug)]
++pub enum Is {
++    /// It reads like one, this much.
++    Like(f32),
++    /// Marked, or the user's own words.
++    Marked,
++    /// The user had to put it right.
++    PutRight,
++}
++
++struct Weights {
++    words: HashMap<(&'static str, &'static str), (f32, f32)>,
++    vector: Vec<f32>,
++    base: (f32, f32),
++}
++
++static WEIGHTS: LazyLock<Weights> = LazyLock::new(|| {
++    let mut w = Weights { words: HashMap::new(), vector: vec![], base: (0.0, 0.0) };
++    let num = |s: &str| s.parse().unwrap_or(0.0);
++    for l in include_str!("rules.tsv").lines().filter(|l| !l.starts_with('#')) {
++        if let Some(v) = l.strip_prefix('=') {
++            w.vector = v.split(' ').map(num).collect();
++        } else if let [t, a, b] = l.split('\t').collect::<Vec<_>>()[..] {
++            if t.is_empty() {
++                w.base = (num(a), num(b));
++            } else {
++                let k = t.split_once('_').or(t.strip_prefix('^').map(|t| ("^", t))).unwrap_or(("", t));
++                w.words.insert(k, (num(a), num(b)));
++            }
++        }
++    }
++    w
++});
++
++/// The model whose vectors the weights are for (its tag may go on).
++const MODEL: &str = "minishlab/potion-base-8M";
++
++/// Words (`("", w)`), pairs of neighbours and the first word (`("^", w)`),
++/// each once; in a fixed order, or the sum of their weights would differ in
++/// its last digits.
++fn tokens(lower: &str) -> Vec<(&str, &str)> {
++    let words: Vec<&str> =
++        lower.split(|c: char| !(c.is_ascii_lowercase() || c == '\'')).filter(|w| !w.is_empty()).collect();
++    let mut out: Vec<(&str, &str)> = words.iter().map(|w| ("", *w)).collect();
++    out.extend(words.windows(2).map(|w| (w[0], w[1])));
++    out.extend(words.first().map(|w| ("^", *w)));
++    out.sort_unstable();
++    out.dedup();
++    out
++}
++
++/// How much `text` reads like a rule, with its stored vector if it has one.
++pub fn like(text: &str, vector: Option<&[f32]>) -> f32 {
++    let w = &*WEIGHTS;
++    let lower = text.to_lowercase().replace('\u{2019}', "'");
++    let t = tokens(&lower);
++    if t.is_empty() {
++        return f32::NEG_INFINITY;
++    }
++    let vector = vector.filter(|v| v.len() == w.vector.len());
++    let of = |k: &(&str, &str)| w.words.get(k).map(|x| if vector.is_some() { x.0 } else { x.1 });
++    let s = t.iter().filter_map(of).sum::<f32>() / (t.len() as f32).sqrt();
++    match vector {
++        Some(v) => {
++            let n = embed::dot(v, v).sqrt().max(1e-9);
++            s + embed::dot(v, &w.vector) / n + w.base.0
++        }
++        None => s + w.base.1,
++    }
++}
++
++/// A live memory that may be a rule.
++pub struct Row {
++    pub m: Memory,
++    pub source: Option<String>,
++    pub vector: Option<(String, Vec<f32>)>,
++}
++
++/// Whether `r` is a rule, and how surely.
++fn is(r: &Row) -> Option<Is> {
++    let mark = r.m.tags.iter().find_map(|t| marks(t));
++    if mark == Some(false) || stack::is_fact(r.m.key.as_deref()) || playbook::is_memory(&r.m) {
++        return None;
++    }
++    if r.source.as_deref() == Some(source::CORRECTED) {
++        return Some(Is::PutRight);
++    }
++    // "I prefer tabs", "always use tabs"; not "I moved to Turin".
++    let said = r.source.as_deref() == Some(source::CAPTURE) && brief::standing(&r.m.text) > 0.0;
++    if said || mark == Some(true) {
++        return Some(Is::Marked);
++    }
++    let v = r.vector.as_ref().filter(|(m, _)| m.starts_with(MODEL)).map(|(_, v)| v.as_slice());
++    Some(like(&r.m.text, v)).filter(|s| *s > LIKE_ONE).map(Is::Like)
++}
++
++/// Every rule that holds for work in `ns`, the surest first and of those as
++/// sure the newest: the project's and the user's.
++pub fn of(engine: &Engine, ns: &str) -> Result<Vec<(Is, Memory)>> {
++    let mut names = engine.own_names(ns);
++    if ns != GLOBAL {
++        names.push(GLOBAL.into());
++    }
++    let mut out = Vec::new();
++    for n in &names {
++        out.extend(engine.rule_rows(n, READ)?.into_iter().filter_map(|r| Some((is(&r)?, r.m))));
++    }
++    out.sort_by(|(a, x), (b, y)| b.partial_cmp(a).unwrap_or(std::cmp::Ordering::Equal).then(y.id.cmp(&x.id)));
++    Ok(out)
++}
++
++/// `#12 <text>`, as hooks may show it: on one line, secrets masked.
++fn line(m: &Memory) -> String {
++    let bare = Memory { key: None, tags: vec![], ..m.clone() };
++    let l = crate::mcp::line(&bare);
++    // Without the date: the numbers give the order.
++    let l = l.rfind(" (").map_or(l.as_str(), |i| &l[..i]).split_whitespace().collect::<Vec<_>>().join(" ");
++    let l = if secrets::find(&l).is_empty() { l } else { secrets::redact(&l).0 };
++    hook::fenced(&l).into_owned()
++}
++
++/// The end of the brief: the rules of `ns` that are not among `shown`, whole
++/// lines only, and how many there are besides. Empty when there are none.
++pub fn block(engine: &Engine, ns: &str, shown: &[i64]) -> Result<String> {
++    let mut rest = of(engine, ns)?;
++    rest.retain(|(_, m)| !shown.contains(&m.id) && inject::flag(&m.text).is_none());
++    if engine.params.stop_mistakes {
++        // The hook stops the command itself, with the rule.
++        let ids: Vec<i64> = rest.iter().map(|(_, m)| m.id).collect();
++        let stopped = guard::on_commands(engine.conn(), &ids)?;
++        rest.retain(|(_, m)| !stopped.contains(&m.id));
++    }
++    if rest.is_empty() {
++        return Ok(String::new());
++    }
++    // Files are looked at for as many as can have room, and some more.
++    let mut size = 0;
++    let fits = |m: &Memory| {
++        size += m.text.len();
++        size < 2 * MOST
++    };
++    let near = rest.iter().map(|(_, m)| m).map(fits).take_while(|f| *f).count();
++    let far = rest.split_off(near);
++    let notes = crate::mcp::notes(engine, &rest.iter().map(|(_, m)| m).collect::<Vec<_>>());
++    // Those that may be outdated come last, and say so.
++    let old = |m: &Memory| notes.get(&m.id).is_some_and(|n| n.contains("may be outdated"));
++    rest.sort_by_key(|(_, m)| old(m));
++    let (mut out, mut more) = (String::new(), far.len());
++    far.iter().for_each(|(_, m)| engine.trace.put(m.id, Why::Room));
++    for (_, m) in &rest {
++        let l = notes.get(&m.id).map_or_else(|| line(m), |n| format!("{} ({n})", line(m)));
++        if out.len() + l.len() + 1 > MOST {
++            more += 1;
++            engine.trace.put(m.id, Why::Room);
++            continue;
++        }
++        out.push_str(&l);
++        out.push('\n');
++        engine.trace.put(m.id, Why::Shown);
++    }
++    if !out.is_empty() {
++        out.insert_str(
++            0,
++            "All other notes that say how work is done here; keep to those that a task touches (the higher number \
++             holds where two disagree):\n",
++        );
++    }
++    if more > 0 {
++        out.push_str(&format!("({more} more had no room: recall \"{ALL}\")\n"));
++    }
++    Ok(out)
++}
++
++/// The reply to `ALL` ("all rules", "all rules 2" for the second page).
++pub fn asked(engine: &Engine, ns: &str, query: &str) -> Result<Option<String>> {
++    let q = query.trim().trim_matches(['"', '.', '?', '!']).to_lowercase();
++    let Some(page) = q.strip_prefix(ALL).map(|p| p.trim().trim_start_matches("page").trim()) else {
++        return Ok(None);
++    };
++    let page: usize = match page {
++        "" => 1,
++        p => match p.parse() {
++            Ok(n) if n > 0 => n,
++            _ => return Ok(None),
++        },
++    };
++    let all = of(engine, ns)?;
++    let mems: Vec<&Memory> = all.iter().map(|(_, m)| m).collect();
++    let notes = crate::mcp::notes(engine, &mems);
++    let mut pages = vec![String::new()];
++    for m in mems {
++        let l = crate::mcp::shown_noted(m, &notes);
++        if pages.last().is_some_and(|p| !p.is_empty() && p.len() + l.len() > PAGE) {
++            pages.push(String::new());
++        }
++        let p = pages.last_mut().expect("one is there");
++        p.push_str(&l);
++        p.push('\n');
++    }
++    let n = pages.len();
++    let Some(mut out) = pages.into_iter().nth(page - 1).filter(|p| !p.is_empty()) else {
++        return Ok(Some(if page > 1 { "no more rules" } else { "no rules stored" }.into()));
++    };
++    if page < n {
++        out.push_str(&format!("(page {page} of {n}: recall \"{ALL} {}\")", page + 1));
++    }
++    Ok(Some(out.trim_end().to_string()))
++}
++
++/// What a tag says: this is a rule, this is none, or nothing of that.
++pub fn marks(tag: &str) -> Option<bool> {
++    match tag.trim_start_matches('#').to_lowercase().as_str() {
++        TAG => Some(true),
++        NOT => Some(false),
++        _ => None,
++    }
++}
++
++/// The tags of a memory once it is marked as a rule (`yes`) or as none.
++pub fn marked(tags: &[String], yes: bool) -> Vec<String> {
++    let mut t: Vec<String> = tags.iter().filter(|t| marks(t).is_none()).cloned().collect();
++    t.push(if yes { TAG } else { NOT }.into());
++    t
++}
++
++/// `hippo rules`: what is taken for a rule here and why, or with `all` the
++/// other memories too, for somebody to go through.
++pub fn listed(engine: &mut Engine, ns: &str, all: bool) -> Result<String> {
++    let rules = of(engine, ns)?;
++    let mut out = String::new();
++    let mut part = |title: &str, v: Vec<&Memory>| {
++        if !v.is_empty() {
++            out.push_str(&format!("{title} ({}):\n", v.len()));
++            v.iter().for_each(|m| out.push_str(&format!("  {}\n", line(m))));
++        }
++    };
++    let sure = |x: &Is| !matches!(x, Is::Like(_));
++    part("Rules, marked or said by you", rules.iter().filter(|r| sure(&r.0)).map(|r| &r.1).collect());
++    part("Taken for rules by their wording", rules.iter().filter(|r| !sure(&r.0)).map(|r| &r.1).collect());
++    let ids: HashSet<i64> = rules.iter().map(|r| r.1.id).collect();
++    if all {
++        let mut rest = Vec::new();
++        for n in engine.scope(ns) {
++            rest.extend(engine.list(&n, usize::MAX, None)?);
++        }
++        rest.retain(|m| !ids.contains(&m.id) && !stack::is_fact(m.key.as_deref()) && !playbook::is_memory(m));
++        part("Other memories", rest.iter().collect());
++    }
++    if out.is_empty() {
++        return Ok("no rules stored for this project\n".into());
++    }
++    out.push_str(
++        "Every session starts with the rules. Put right: hippo rules --add 12,15 --remove 31 (it stays stored, as an \
++         ordinary memory)",
++    );
++    out.push_str(if all { "\n" } else { "; hippo rules --all shows the other memories too\n" });
++    Ok(out)
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn a_rule_reads_like_one_and_a_fact_does_not() {
++        // Without vectors, as fit.py scores them (its check.json).
++        for (text, s) in [
++            (
++                "Run the parcelkit tests with `make check`, never with npm test or node --test: they need its fixed clock.",
++                2.68,
++            ),
++            ("Ask the user before adding a dependency to any project.", -0.55),
++            ("Whatever a parcelkit customer can notice gets a line under Unreleased in CHANGELOG.md.", 1.69),
++        ] {
++            assert!((like(text, None) - s).abs() < 0.02, "{text}: {} for {s}", like(text, None));
++        }
++        assert!(like("The depot was painted blue by Osvaldo", None) < LIKE_ONE);
++        assert_eq!(like("42 %", None), f32::NEG_INFINITY);
++    }
++}
+diff --git a/src/rules.tsv b/src/rules.tsv
+new file mode 100644
+index 0000000..9d9e8f0
+--- /dev/null
++++ b/src/rules.tsv
+@@ -0,0 +1,903 @@
++# Written by eval/rules/fit.py: word, weight beside the vector, weight without it.
++	-0.812	-0.071
++^a	-0.51	-0.86
++^ask	0.15	0.88
++^changes	0.84	1.28
++^commit	0.39	1.14
++^currency	0.56	0.49
++^customers	-0.39	-0.44
++^database	0.29	0.75
++^date	1.24	0.98
++^dates	0.83	0.92
++^deprecated	0.17	0.92
++^dmitri	-0.34	-0.57
++^duplicate	-0.68	-0.78
++^each	0.86	1.71
++^every	-1.55	-1.05
++^feature	0.31	0.99
++^flag	0.61	0.70
++^her	-0.18	-1.41
++^ilse	-0.75	-1.04
++^in	-0.89	-1.23
++^keep	0.46	1.72
++^log	0.60	0.94
++^migrations	0.51	0.64
++^money	0.72	0.44
++^never	0.28	1.07
++^new	0.81	0.84
++^prefer	0.61	0.77
++^public	0.88	1.28
++^pull	0.53	1.29
++^secrets	0.23	1.06
++^she	-1.85	-3.11
++^show	0.28	0.80
++^the	-7.35	-8.01
++^ticket	-0.73	-1.22
++^timestamps	0.60	0.53
++^tomasz	-0.62	-0.78
++^two	0.90	1.14
++^use	0.71	1.48
++^user	-1.41	-2.39
++^user's	-0.14	-0.95
++^vendor	0.44	0.63
++^version	-0.12	-0.97
++a	-2.53	-2.09
++a_change	0.85	0.84
++a_comment	0.29	1.10
++a_minute	-0.24	-0.72
++a_new	0.20	0.88
++a_paper	-0.59	-0.52
++a_read	-0.39	-0.56
++a_schema	0.36	1.12
++a_second	-0.56	-0.75
++a_separate	-0.86	-1.03
++a_short	0.41	1.37
++a_time	0.34	0.85
++about	-1.10	-3.64
++about_percent	-0.35	-0.47
++above	-0.48	-0.97
++access	0.47	0.74
++according	-0.19	-0.97
++according_to	-0.19	-0.97
++account	0.54	-0.41
++across	0.38	-0.89
++added	-0.85	0.10
++adds	-0.82	-0.80
++after	-1.03	-3.19
++after_a	-0.62	-0.69
++against	1.07	1.61
++against_a	0.68	0.84
++agent	1.47	2.93
++agent_should	0.71	1.14
++agent_to	0.56	0.89
++agreed	-0.48	-0.76
++alongside	0.47	0.56
++always	0.97	1.29
++always_wants	0.59	0.68
++amounts	0.90	0.57
++amounts_are	0.67	0.43
++an	-1.62	-2.19
++and_answers	-0.62	-0.63
++and_every	-0.41	-0.61
++and_it	-0.30	-1.00
++and_nowhere	0.36	0.70
++and_only	-0.64	-0.74
++and_run	0.63	0.46
++and_signs	-0.71	-1.01
++and_still	-0.34	-0.93
++and_the	-1.80	-0.54
++any	1.08	2.26
++api	0.01	1.15
++app	-0.25	-0.75
++appear	0.13	0.73
++april	-0.50	-0.74
++are	6.47	6.47
++are_declared	0.43	0.67
++are_iso	0.55	0.66
++are_named	0.79	1.17
++are_written	1.01	1.25
++argument	0.27	0.91
++as	1.35	1.10
++as_an	-0.77	-0.62
++as_in	0.81	0.94
++as_integer	0.86	0.72
++ask	0.26	1.04
++asks	0.65	1.78
++asks_for	0.22	0.98
++at	-0.63	-2.08
++at_a	0.31	0.69
++at_the	0.32	0.88
++august	-0.51	-1.82
++autumn	-0.12	-0.79
++back_to	-0.58	-0.81
++backoff	0.86	0.43
++backup	-0.34	-0.71
++bank's	0.76	0.62
++batch	-0.54	-1.17
++because	-3.04	-3.93
++because_the	-1.00	-0.64
++been	-0.28	-1.03
++before	-0.44	1.34
++before_a	-0.35	-0.51
++before_noon	-0.43	-1.14
++before_the	-0.48	-0.76
++before_they	0.62	0.62
++begin	0.39	0.58
++begin_with	0.39	0.58
++behind	0.18	0.82
++bench	0.80	0.70
++beside	0.52	1.17
++between	0.63	0.32
++bin	0.76	0.83
++blank	-0.48	-0.42
++block	0.48	0.65
++booking	0.78	-0.17
++bookings	-1.09	-1.03
++branch	0.63	1.71
++branches	0.66	1.21
++brandt	-0.57	-1.16
++brightwater	-0.16	-1.11
++budget	-0.15	-0.86
++built_in	-0.64	-0.64
++bulk	-0.44	-0.48
++but	-1.44	-1.26
++but_the	-0.46	-0.59
++by_hand	1.13	1.67
++bytes	-0.54	-0.65
++cache	-0.89	-1.04
++calibration	-1.30	-1.21
++calls	0.34	0.88
++came	-0.99	-1.39
++came_from	-0.68	-0.86
++card	-0.46	-0.85
++carrier	-0.32	-0.92
++carry	1.45	2.69
++carry_the	1.29	1.91
++caused	-0.82	-0.83
++cents	0.58	0.41
++change	1.76	3.37
++changelog	0.41	2.05
++changes	0.87	3.10
++changes_to	0.26	1.46
++characters	-0.47	-0.51
++check	-0.44	0.87
++checked	0.38	0.62
++checkout	-0.71	-0.57
++ci	0.80	1.99
++class	1.17	1.74
++classes	0.40	0.82
++cli	0.15	1.11
++client	0.22	0.88
++clinical	0.57	0.57
++clock	0.61	0.38
++cloud	-0.34	-0.56
++club	-0.31	-0.78
++code	0.47	3.52
++cold	-0.44	-0.85
++columns	0.70	0.99
++come	1.26	2.31
++come_from	1.11	1.52
++come_with	0.57	1.16
++comes	0.57	0.97
++comes_from	0.53	0.80
++comment	0.46	2.41
++comments	0.17	1.02
++commit	0.80	3.74
++commit_messages	0.43	1.19
++committed	0.34	1.18
++config	1.31	2.94
++confirm	0.76	1.12
++consent	-0.40	-0.55
++constants	0.57	1.02
++contract	-0.31	-0.93
++control	0.88	1.45
++conversion	0.63	0.68
++conversion_to	0.48	0.60
++copied	0.50	0.50
++could	-0.33	-0.82
++count	-0.47	-0.99
++currency	0.56	0.55
++current	0.39	0.68
++customer	-0.10	-1.45
++customers	-0.74	-1.26
++d	-0.38	-0.69
++daily	-0.26	-1.26
++dart	0.74	0.80
++data	1.47	0.80
++date	1.18	0.97
++dates	0.40	0.63
++day	0.09	-1.50
++days	-1.22	-3.19
++decided	-0.82	-1.85
++decided_that	-0.46	-0.93
++declared	0.43	0.71
++deleted	0.48	1.06
++dependencies	0.09	1.03
++dependency	0.01	0.98
++deprecated	0.24	1.25
++description	0.41	1.10
++design	0.21	0.81
++desk	-0.71	-1.17
++developer	-0.88	-1.37
++diff	0.14	0.88
++diffs	0.29	0.90
++directly	0.35	1.43
++directly_to	0.29	0.81
++display	0.62	0.74
++dmitri	-0.34	-0.57
++do	0.47	0.54
++do_not	0.51	0.83
++docs	1.19	2.65
++docstrings	0.41	1.99
++domain	0.73	1.20
++donor	-0.93	-1.13
++drifted	-0.43	-0.48
++dropped	-1.15	-1.56
++dropped_the	-0.61	-0.46
++duplicate	-0.99	-1.19
++each	-0.95	-0.87
++edge	1.37	0.55
++edited	0.17	0.80
++edits	0.61	1.26
++else	0.28	0.72
++email	-0.24	-0.82
++end	0.94	1.43
++endpoints	0.45	1.08
++english	0.61	0.57
++entries	0.22	0.86
++entry	0.27	0.91
++environment	0.23	1.87
++error	1.15	1.89
++errors	0.46	1.49
++europe	1.19	0.46
++even	0.47	0.66
++events	-0.51	-1.04
++every	-2.79	-2.72
++every_seconds	-0.53	-0.66
++exact	0.25	1.39
++examples	0.42	1.07
++expire	-0.44	-0.58
++expire_after	-0.53	-0.62
++expires	-0.38	-0.65
++expiry	0.48	0.79
++explain	0.27	0.93
++exs	0.37	1.14
++facing	1.08	1.70
++failed_on	-0.33	-0.63
++failing	0.35	0.59
++fallback	-0.22	-0.64
++feature	0.49	2.24
++february	-0.67	-1.26
++ferreira	-0.23	-0.93
++field	-0.50	-0.95
++fields	0.40	0.73
++file	-0.04	2.68
++filename	0.19	0.76
++files	-0.24	1.53
++files_in	0.24	0.80
++filter	0.89	0.47
++finance	-0.36	-0.86
++firmware	-0.53	-1.27
++first	-0.80	-0.60
++first_and	0.35	0.86
++fixed	-1.19	-1.46
++fixtures	0.60	1.13
++flag	0.11	1.12
++flag_any	0.63	0.75
++flags	0.32	1.31
++folder	1.04	2.03
++follow	0.67	1.87
++follow_the	0.32	1.40
++for	-3.09	-2.80
++for_any	0.34	0.66
++for_days	-0.57	-1.05
++for_minutes	-0.28	-0.66
++for_one	0.62	0.81
++form	0.35	0.89
++four	0.47	-0.58
++frankfurt	-0.42	-0.92
++fridays	-0.37	-0.59
++from	1.03	0.02
++from_the	0.91	-0.58
++from_to	-1.12	-1.65
++full	0.46	0.75
++function	0.13	1.16
++functions	0.76	2.26
++games	-0.18	-0.74
++gap	-0.30	-0.96
++gateway	-0.41	-1.22
++general	-0.36	-0.50
++generated	0.81	1.70
++get	1.39	2.26
++get_a	0.69	1.00
++gets	0.48	0.79
++go	1.89	3.73
++go_out	-0.46	-1.30
++go_through	1.47	2.02
++go_to	0.48	0.66
++goes	-0.50	0.39
++half	-0.47	-0.93
++halvorsen	-0.31	-1.00
++hand	1.16	1.66
++handler	0.43	0.74
++handlers	0.63	1.58
++handles	-0.93	-1.52
++happened	-0.46	-1.02
++happened_when	-0.43	-0.77
++happens	1.16	1.53
++happens_in	0.65	0.77
++has	-0.37	-2.62
++have	-0.34	-0.97
++header	0.18	0.89
++heading	0.20	0.82
++health	-0.13	-1.03
++helper	0.66	0.97
++her	-0.78	-2.46
++hints	0.17	1.17
++holds_a	-0.39	-0.73
++home	-0.31	-1.08
++hospital	-0.44	-0.74
++hour	1.21	-0.57
++hours	-0.77	-1.90
++house	-0.76	-0.79
++http	0.46	0.80
++hub	-0.25	-0.86
++i	0.56	1.23
++id	-1.13	-0.44
++id_and	0.39	0.62
++ids	-0.52	-0.73
++ids_are	-0.29	-0.78
++ilse	-0.80	-1.21
++ilse_varga	-0.54	-0.66
++image	-0.61	-0.81
++import	-0.91	-0.63
++in	3.40	2.43
++in_a	-0.59	-0.98
++in_and	-0.49	-1.65
++in_august	-0.24	-1.09
++in_ci	0.43	0.60
++in_config	0.49	1.31
++in_docs	0.51	1.10
++in_domain	0.28	0.69
++in_english	0.44	0.69
++in_february	-0.36	-0.62
++in_january	-0.31	-0.90
++in_july	-1.02	-1.30
++in_june	-0.60	-1.12
++in_lib	0.49	1.06
++in_lisbon	-0.29	-0.91
++in_march	-0.32	-0.71
++in_may	-0.47	-0.92
++in_october	-0.55	-1.74
++in_reports	0.63	0.80
++in_september	-0.22	-0.81
++in_src	0.37	1.03
++in_test	0.51	1.10
++in_the	0.70	0.91
++incident	-0.17	-0.89
++input	0.68	1.12
++inside	1.41	1.42
++instance	-0.39	-0.48
++instead	0.06	1.39
++instead_of	0.61	1.55
++int	0.61	0.65
++integer	0.93	0.82
++internal	0.34	0.71
++into	-0.54	0.66
++into_the	0.47	0.91
++inventory	0.45	0.50
++is_a	-0.81	-1.40
++is_kept	0.46	0.73
++is_stored	-0.58	-0.68
++is_the	-0.28	-1.04
++is_written	0.86	1.54
++iso	1.10	1.47
++it	-2.60	-1.49
++january	-0.36	-1.78
++job	0.38	0.74
++json	0.89	1.20
++json_and	0.38	0.71
++july	-1.12	-1.45
++june	-0.45	-1.09
++june_and	-0.80	-0.66
++keep	0.52	1.95
++keeps_a	-0.70	-1.14
++kept	0.76	0.98
++kept_for	-0.23	-0.78
++lab	-0.46	-1.48
++label	0.80	0.18
++last	-0.24	-1.50
++layer	0.61	1.24
++layout	-0.62	-0.38
++leads	-0.52	-0.64
++leads_the	-0.52	-0.64
++leaves_the	-0.59	-0.52
++legal	-0.44	-0.99
++lets_the	0.27	0.74
++letter	0.40	0.64
++lib	0.95	1.86
++library	-1.06	-1.26
++like	1.45	2.26
++likes	0.30	1.80
++lindqvist	-0.24	-0.66
++line	0.52	3.26
++lines	0.51	1.50
++lines_go	0.42	0.66
++link	0.57	0.63
++linter	0.41	0.75
++linux	-0.07	-0.87
++lisbon	0.31	-0.80
++list	0.00	1.06
++listed	0.41	1.48
++listed_in	0.43	1.46
++listing	0.72	0.92
++live	0.88	1.37
++live_in	1.12	1.64
++live_under	0.79	1.32
++lives	1.54	1.35
++lives_in	1.61	1.47
++load	-0.62	-1.18
++local	1.05	0.16
++local_time	-0.43	-1.22
++lock	0.40	0.88
++lockers	-0.32	-1.23
++log	0.57	0.87
++log_lines	0.51	0.80
++logic	0.31	0.83
++logs	-0.32	-0.68
++long	0.62	0.46
++longer	-0.72	-1.46
++loop	0.34	0.89
++lowercase	0.28	1.37
++m	-0.63	-0.76
++macos	-0.28	-0.77
++mail	-0.35	-0.60
++mailbox	0.76	0.75
++maintains	-0.79	-0.40
++map	-0.44	-0.50
++march	-0.45	-1.14
++matching	0.59	0.48
++may	-0.69	-1.37
++mb	0.22	-0.79
++md	0.81	1.74
++md_and	0.39	0.53
++metadata	-0.81	-0.48
++migration	0.43	0.75
++migrations	0.44	0.66
++migrations_are	0.44	0.58
++minor	0.56	1.01
++minute	-0.71	-1.45
++minutes	-1.54	-2.63
++missing	-0.86	-0.42
++mode	-0.80	-0.65
++model	0.61	0.45
++models	0.43	0.72
++module	-0.03	1.23
++modules	0.78	1.00
++mondays	-0.27	-0.66
++money	0.73	0.44
++monthly	-0.28	-1.38
++more_than	0.43	0.68
++morning	-0.42	-1.17
++most	-0.38	-1.07
++move	0.30	0.74
++moved	-1.18	-1.89
++moved_from	-0.51	-0.39
++moved_to	-0.30	-0.73
++moves	-0.57	-0.43
++must	-1.06	-1.14
++n	-0.50	0.44
++name	0.15	2.13
++name_the	0.29	0.98
++named	1.18	1.66
++named_after	0.39	0.76
++names	0.83	2.74
++names_are	0.26	0.73
++naming	0.25	0.85
++naming_the	0.25	0.85
++needs	-0.81	-1.18
++negotiated	-0.13	-0.84
++never	0.28	1.54
++never_wants	0.39	1.27
++new	1.66	2.38
++next	0.44	0.87
++next_to	0.49	0.61
++night	0.13	-0.83
++nightly	-0.57	-0.70
++noon	-0.44	-1.43
++not	1.08	1.81
++not_a	0.32	0.77
++not_in	-0.31	-0.58
++notes	-0.17	1.02
++nothing	0.14	0.75
++november	-0.16	-0.82
++now	-0.73	-1.17
++nowhere	0.36	0.70
++number	0.81	1.73
++numbers	0.87	1.43
++october	-0.76	-2.55
++of	-1.11	-2.15
++of_each	0.55	1.03
++office	-0.53	-1.30
++okafor	-0.66	-1.51
++old	-1.31	-1.80
++older	-0.18	-1.48
++older_than	-0.45	-0.65
++on	-2.88	-4.01
++on_a	-0.77	-1.25
++on_mondays	-0.27	-0.66
++once	-0.53	-0.92
++one	2.20	1.67
++one_hour	-0.25	-1.17
++only	-1.50	-1.92
++only_answers	-0.19	-0.85
++only_person	-0.62	-0.84
++only_when	0.52	0.75
++open_with	0.50	0.87
++or	0.15	1.36
++order	0.64	0.90
++other	0.24	0.58
++out_after	0.71	0.62
++out_of	0.13	0.99
++out_through	-0.56	-1.03
++output	0.01	2.05
++outside	-0.91	-0.77
++over_the	-0.10	-0.95
++owns	-1.51	-2.70
++owns_the	-1.43	-2.31
++package	0.82	1.24
++page	-1.51	-1.03
++parcel	-0.51	-0.57
++parser	-0.89	-0.47
++partner	-0.55	-1.13
++patch	0.33	1.01
++path	0.07	0.99
++pattern	0.35	1.70
++pawnline	0.88	1.88
++payment	-0.43	-1.02
++pdf	0.64	0.48
++peak	-0.31	-1.22
++people	0.53	0.67
++per	0.80	-1.46
++percent	-0.40	-2.38
++percent_of	-0.14	-0.87
++person	-0.62	-0.84
++person_who	-0.57	-0.72
++phone	-0.61	-0.61
++pilot	-0.32	-2.09
++pinned_in	0.61	0.88
++pipeline	0.24	0.91
++place	1.31	2.14
++plain	0.49	1.54
++planned	-0.66	-0.87
++planned_for	-0.54	-0.74
++plans	-0.68	-1.02
++plans_to	-0.48	-0.43
++plot	0.26	0.72
++point	0.41	0.63
++pool	-0.15	-1.06
++portal	-0.77	-1.09
++postgres	-0.50	-0.87
++pr	0.70	1.10
++prefer	0.61	0.77
++prefers	1.12	2.29
++prefix	0.55	1.48
++price	-0.32	-0.70
++primary	-0.51	-0.59
++priya	-0.56	-1.34
++production	-0.71	-0.62
++profile	-0.54	-0.61
++public	0.90	2.06
++pull	1.07	2.18
++pull_request	0.44	1.00
++pull_requests	0.65	1.20
++py	1.19	1.84
++pytest	0.12	0.85
++python	-0.73	0.61
++q	-0.98	-2.03
++quarter	-0.70	-1.11
++quarterly	-0.33	-0.75
++question	0.44	1.63
++queue	0.10	0.86
++raised	0.51	0.46
++ran	-1.06	-1.11
++rather	0.50	2.09
++rather_than	-0.06	1.09
++raw	0.45	1.14
++reached	-0.05	-0.92
++read	0.85	1.68
++read_from	0.33	0.69
++reader	-0.65	-1.02
++readme	0.26	1.24
++reads	-1.26	0.14
++reads_the	0.46	0.97
++regenerated	0.32	1.00
++regional	-0.60	-1.38
++release	0.33	0.65
++release_notes	0.45	0.73
++renews	0.52	0.46
++report	1.31	1.17
++reported	-0.22	-0.77
++reports_are	0.93	1.19
++repository	0.37	1.32
++request	0.52	1.37
++requests	-0.67	-0.76
++requests_that	0.40	0.88
++requires	-0.13	-0.73
++result	0.99	1.31
++results	-0.34	-0.76
++retired	0.54	0.43
++retries	0.46	0.62
++return	1.80	1.92
++returns	-0.73	-0.50
++review	0.81	1.25
++reviewer	0.49	0.89
++reviewers	1.12	1.78
++reviewers_sign	0.99	1.17
++role	0.23	0.73
++rotates	-0.41	-0.51
++rounded	0.45	0.49
++routes	0.59	0.50
++rows	-1.37	-1.57
++rs	0.20	0.85
++run	2.77	4.56
++run_against	0.70	0.63
++run_on	0.72	0.73
++run_the	0.36	0.68
++runbook	0.60	0.64
++running	0.25	0.61
++runs_the	-0.50	-0.90
++s	-0.35	-0.92
++scala	0.01	1.07
++scale	-0.44	-0.45
++scanner	-1.19	-1.55
++schedule	-0.37	-0.68
++schema	-0.95	0.64
++school	-0.34	-1.01
++scoring	0.52	0.54
++script	0.20	1.39
++scripts	0.95	2.63
++seat	-0.65	-0.67
++second	-0.65	-0.85
++seconds	0.44	-0.89
++seconds_and	0.70	0.60
++secrets	0.25	1.38
++seed	1.16	1.52
++seeds	0.49	0.56
++sends	-0.41	-1.26
++sensor	-0.07	-1.19
++sensors	-0.19	-0.74
++sent	-0.18	-0.80
++sentences	0.17	1.06
++september	-0.40	-1.34
++set	-0.80	-0.77
++set_in	0.38	0.70
++setup	0.32	0.68
++sha	-0.13	-0.96
++she	-1.87	-3.22
++shell	0.00	1.09
++shift	-0.40	-0.56
++shipped	-0.19	-0.78
++ships	-0.42	-0.94
++short	0.69	2.08
++should	0.41	0.76
++shown	1.01	1.20
++shown_to	0.81	0.84
++sightings	-0.28	-0.63
++sign	0.98	1.55
++sign_a	0.91	0.91
++sign_off	0.54	1.53
++signed	-0.71	-1.37
++signs	-0.81	-1.15
++signs_off	-0.81	-1.15
++since	2.61	1.09
++since_the	1.43	1.00
++sit	1.17	2.77
++sit_in	0.53	1.63
++six	0.63	-0.59
++skip	0.46	1.95
++snake	0.39	1.20
++snake_case	0.39	1.20
++so	-2.75	-2.18
++so_it	-0.67	-0.54
++so_the	-1.02	-0.98
++solver	0.26	0.71
++space	-0.88	-0.87
++spare	-0.17	-0.75
++spec	0.36	0.87
++split	-0.17	-1.35
++spreadsheet	-0.88	-1.07
++spring	-0.15	-1.47
++sql	1.35	1.42
++src	1.04	2.01
++staff	-0.77	-1.34
++start_with	0.26	0.92
++station	0.54	0.33
++stay	1.25	2.18
++stays	0.44	1.22
++stays_in	0.52	0.60
++step	-0.79	-0.94
++still	-0.42	-1.53
++stock	-0.38	-0.53
++store	-0.56	-1.64
++stored	-0.14	-1.38
++stored_in	-0.46	-0.66
++stores	-0.45	-1.12
++string	0.55	1.44
++strings	0.27	1.61
++subjects	0.24	0.81
++such	0.73	1.18
++such_as	0.73	1.21
++suffix	0.61	1.07
++summary	0.29	1.49
++support	-1.08	-1.74
++take	0.57	1.32
++take_the	0.46	0.92
++tasks	0.81	0.78
++team	-1.95	-2.55
++team_in	-0.34	-0.63
++template	0.62	1.21
++templates	0.30	1.02
++terminal	-0.94	-0.36
++terraform	0.09	1.34
++test	0.84	3.38
++tests	0.72	3.03
++text	0.50	1.62
++than_three	0.46	1.03
++that	-0.71	-0.33
++that_file	0.41	0.61
++that_touch	0.50	1.26
++the	-1.13	-0.79
++the_accessibility	-0.61	-0.66
++the_agent	1.47	2.99
++the_bank's	0.76	0.62
++the_board	0.53	0.42
++the_change	0.49	0.81
++the_ci	0.45	1.13
++the_current	0.43	0.85
++the_data	-0.17	-0.70
++the_developer	-0.57	-1.11
++the_first	-0.36	-1.41
++the_fix	-0.63	-0.40
++the_gateway	-0.44	-0.75
++the_hour	1.00	0.59
++the_last	-0.26	-0.81
++the_linter	0.41	0.75
++the_mail	0.47	0.48
++the_new	-0.19	-0.76
++the_old	-1.66	-1.68
++the_only	-0.46	-0.93
++the_paper	0.31	0.64
++the_pattern	0.35	1.41
++the_payments	0.44	0.61
++the_pr	0.31	0.74
++the_q	-0.48	-0.61
++the_reader	-0.54	-0.94
++the_release	0.48	0.52
++the_repository	0.25	1.02
++the_seat	-0.48	-0.48
++the_state	-0.42	-0.66
++the_team	-1.38	-1.38
++the_ticket	0.58	0.70
++the_traffic	-0.36	-0.54
++the_two	0.83	0.85
++the_ui	0.58	0.87
++the_vendor	-0.26	-0.65
++them	0.16	1.35
++them_to	0.55	0.49
++there	0.42	0.69
++they	0.78	0.91
++this	-0.58	-0.40
++thread	-0.44	-0.51
++three	-0.38	-1.26
++through	2.16	2.58
++through_a	-0.87	-0.90
++through_the	1.08	1.35
++thursday	-0.34	-1.18
++tickets	-0.22	-0.91
++times_are	0.70	0.65
++timestamps	0.54	0.39
++timezone	1.12	0.36
++to	-2.34	-3.09
++to_in	-0.54	-0.69
++to_the	1.83	2.33
++token	-0.39	-0.64
++tomasz	-0.66	-1.07
++toml	0.66	1.55
++touch	0.50	1.30
++touch_the	0.26	0.67
++touching	0.29	0.83
++trace	0.45	0.73
++tracks	-0.55	-0.45
++trailing	-0.48	-0.46
++train	-0.55	-0.54
++transaction	0.42	0.60
++ts	1.99	3.51
++turns	-0.52	-0.44
++two	-0.22	-1.00
++two_reviewers	1.12	1.68
++type	-0.77	0.40
++type_hints	0.17	1.17
++types	0.21	0.82
++ui	0.77	1.30
++under	1.19	2.41
++units	0.57	1.15
++unless	-0.06	0.89
++until	-0.96	-1.44
++up	-1.46	-2.12
++up_to	-0.36	-0.60
++updated	0.67	1.29
++upload	1.07	0.72
++use	1.43	2.10
++use_snake	0.28	0.69
++use_the	0.93	0.76
++used	-0.60	-0.76
++user	-1.71	-2.70
++user's	-0.11	-0.87
++user_always	0.62	0.92
++user_has	-0.51	-1.76
++user_is	-0.51	-1.28
++user_keeps	-0.49	-0.54
++user_likes	0.74	1.98
++user_lives	-0.24	-0.98
++user_prefers	1.28	2.71
++user_uses	-0.28	-0.62
++user_wants	0.79	2.72
++user_would	0.27	0.75
++users	-0.43	-0.59
++uses	-1.13	-0.74
++uses_a	-0.71	-1.26
++v	-0.54	-0.56
++varga	-0.58	-0.74
++variables	0.32	0.87
++vars	0.53	0.82
++vendor	-0.19	-0.90
++vendor_only	-0.41	-0.93
++venue	-0.32	-0.78
++version	-0.58	0.23
++version_of	-0.46	-0.60
++versions	0.91	1.66
++views	0.40	0.88
++waits	0.61	1.19
++wants	1.45	3.32
++wants_the	0.58	0.55
++warnings	0.25	1.10
++was	-2.15	-4.11
++we	-0.95	-1.14
++webhooks	-0.31	-1.06
++week	-0.45	-1.11
++weekend	-0.11	-1.16
++weekly	-0.58	-1.02
++went	0.96	0.09
++were	-1.10	-2.25
++west	-0.18	-0.92
++when	0.21	1.89
++which	-0.34	-0.69
++which_lets	0.27	0.74
++which_the	0.17	0.70
++while	-0.60	-1.15
++who	-1.14	-1.74
++window	0.76	0.28
++with	1.76	2.06
++with_a	0.57	0.41
++with_an	0.34	0.93
++with_the	1.19	1.92
++within	-0.83	-1.28
++without	-0.13	1.62
++worker	-0.59	-0.52
++works	-0.27	-1.07
++would	0.49	1.24
++wrapped	0.18	0.71
++wrapped_in	0.18	0.71
++writes	-0.87	-0.13
++writing	-0.38	-0.75
++written	1.67	3.18
++written_by	0.59	0.93
++written_to	0.55	0.61
++wrote	-0.58	-1.14
++wrote_the	-0.57	-1.12
++yaml	0.65	1.35
++year	-0.10	-0.96
++years	-0.25	-1.14
++yml	0.36	0.97
++=-4.32 1.83 -4.42 -0.30 0.47 -6.25 -0.85 -1.45 -1.57 -1.04 1.26 0.37 -0.53 -1.03 -0.96 -0.72 1.31 0.44 -1.75 0.70 -0.50 -0.04 0.16 -0.39 -0.40 3.50 0.15 -3.45 -0.61 -1.20 -0.67 -0.27 -0.53 0.61 0.60 0.15 0.57 0.83 -0.76 0.95 -1.38 -0.97 -0.47 0.93 -1.82 2.28 -1.50 2.33 0.17 1.46 0.12 -0.01 -0.46 0.88 -1.34 1.00 -0.12 0.67 2.47 1.19 2.29 -0.96 2.54 2.75 0.21 2.00 2.56 0.15 2.20 -2.42 0.69 1.59 2.38 1.75 -1.55 -1.63 -0.68 1.64 0.12 -0.08 0.78 1.57 -1.83 -1.72 -0.85 1.58 -0.53 0.25 0.96 -0.08 0.16 0.39 -1.09 0.63 0.21 1.59 0.24 2.48 0.18 -1.55 -0.12 -1.74 1.78 -2.02 -1.14 -0.70 -0.88 -3.38 0.06 -0.87 -0.31 0.74 2.36 -0.70 -2.61 2.68 -4.10 0.45 -2.21 0.61 -3.23 -2.12 2.51 0.77 0.59 -1.60 -1.08 0.33 0.30 0.22 0.49 0.55 4.70 2.14 1.11 1.03 0.68 -3.62 0.41 -0.92 1.74 -2.92 1.17 4.54 0.21 1.84 1.51 -2.49 -0.45 -0.18 -0.34 1.52 -0.12 -0.37 1.26 1.33 -1.70 1.63 -0.43 0.95 -2.68 -0.49 -1.00 -2.45 2.13 0.89 -0.83 0.75 1.88 0.45 0.54 -1.43 -0.83 1.25 -1.83 -0.16 -0.80 -3.71 -1.29 -0.16 0.29 1.06 0.53 3.67 1.84 0.27 0.24 -0.92 -1.50 1.99 -2.74 1.40 -0.72 -1.34 1.46 -2.81 -2.34 -1.81 -4.38 2.02 1.27 0.31 -0.66 2.54 -0.96 -1.60 -1.90 1.39 0.47 0.16 -1.64 1.82 -0.48 1.84 3.79 0.17 -0.88 1.00 -0.19 -1.55 -0.90 -1.42 -0.63 3.10 -3.17 0.70 0.44 0.21 0.63 2.87 0.28 -1.78 0.74 0.53 -0.31 -2.72 -0.26 -0.03 1.86 -2.38 -0.85 1.35 0.30 1.06 1.63 -0.94 -0.33 -1.86 0.76 -1.23 -0.09 1.05 -0.15 2.75 -0.18 -0.02
+diff --git a/tests/last.rs b/tests/last.rs
+index 7dd0b67..ff8c67a 100644
+--- a/tests/last.rs
++++ b/tests/last.rs
+@@ -383,7 +383,7 @@ fn detail(i: usize) -> String {
+ #[test]
+ fn in_a_full_store_the_start_says_what_it_looked_at() {
+     let p = Place::new("full-start");
+-    let rule = p.remember("Never put a jokey line into a commit message");
++    let old = p.remember("The blue van broke down near the old harbour in May");
+     let keyed = p.cli("shop", &["remember", "The kiosk lease runs until spring", "--key", "kiosk.lease"]);
+     assert!(keyed.contains('#'), "{keyed}");
+     let put_right = p.fill(1, |_| "The night porter is called Osvaldo".into())[0];
+@@ -391,9 +391,9 @@ fn in_a_full_store_the_start_says_what_it_looked_at() {
+     let ids = p.fill(320, detail);
+     let out = p.start("s1");
+     let shown = |id: i64| out.contains(&format!("#{id} "));
+-    assert!(!shown(rule) && out.contains("Osvaldo"), "{out}");
++    assert!(!shown(old) && out.contains("Osvaldo"), "{out}");
+     let looked = |s: &str| !s.contains("not among those a session start looks at");
+-    let s = p.why(rule);
++    let s = p.why(old);
+     assert!(!looked(&s) && s.contains("60 newest") && !s.contains("no room"), "{s}");
+     let at = ids.len() - 60;
+     let s = p.why(ids[at - 1]);
+@@ -406,7 +406,7 @@ fn in_a_full_store_the_start_says_what_it_looked_at() {
+     p.db()
+         .execute_batch("UPDATE receipts SET flags = ''; DELETE FROM receipt_items WHERE why = 'room'")
+         .unwrap();
+-    let s = p.why(rule);
++    let s = p.why(old);
+     assert!(s.contains("hippo can't know why") && !s.contains("no room"), "{s}");
+ }
+ 
+@@ -442,7 +442,7 @@ fn in_a_full_store_keys_are_always_looked_at() {
+ #[test]
+ fn in_a_full_store_the_reasons_at_prompts_and_recalls_claim_no_more_than_is_known() {
+     let p = Place::new("full-asked");
+-    let far = p.remember("Badges are printed on Thursdays");
++    let far = p.remember("The badge printer broke on a Thursday in May");
+     let fact = p.fill(1, |_| "The project's package manager is pnpm".into())[0];
+     p.db().execute("UPDATE memories SET key = 'stack.package-manager' WHERE id = ?1", [fact]).unwrap();
+     let book = p.remember(
+diff --git a/tests/rules.rs b/tests/rules.rs
+new file mode 100644
+index 0000000..f4fd219
+--- /dev/null
++++ b/tests/rules.rs
+@@ -0,0 +1,218 @@
++//! Every rule is in the brief of a full store, whatever its age, and what is
++//! no rule any more is not. Offline, without models.
++
++use std::io::{BufRead, BufReader, Write};
++use std::path::PathBuf;
++use std::process::{Command, Stdio};
++
++struct Place(PathBuf);
++
++impl Drop for Place {
++    fn drop(&mut self) {
++        let _ = std::fs::remove_dir_all(&self.0);
++    }
++}
++
++const RULE: &str = "Commits in this project are signed off with git commit -s";
++
++impl Place {
++    fn new(name: &str) -> Self {
++        let p = std::env::temp_dir().join(format!("hippo-rules-{name}-{}", std::process::id()));
++        let _ = std::fs::remove_dir_all(&p);
++        for d in ["home", "shop"] {
++            std::fs::create_dir_all(p.join(d)).unwrap();
++        }
++        Place(p)
++    }
++
++    fn cmd(&self, args: &[&str]) -> Command {
++        let mut c = Command::new(env!("CARGO_BIN_EXE_hippo"));
++        c.current_dir(self.0.join("shop"))
++            .args(args)
++            .env("HIPPO_HOME", self.0.join("home"))
++            .env_remove("HIPPO_DB")
++            .env_remove("CLAUDE_CODE_SESSION_ID")
++            .env("HIPPO_NAMESPACE", "shop")
++            .env("HIPPO_NO_MODEL", "1")
++            .stderr(Stdio::null());
++        c
++    }
++
++    fn cli(&self, args: &[&str]) -> String {
++        String::from_utf8(self.cmd(args).output().unwrap().stdout).unwrap()
++    }
++
++    fn remember(&self, text: &str) -> i64 {
++        id(&self.cli(&["remember", text]))
++    }
++
++    fn start(&self) -> String {
++        let mut p = self
++            .cmd(&["hook", "session-start"])
++            .stdin(Stdio::piped())
++            .stdout(Stdio::piped())
++            .spawn()
++            .unwrap();
++        p.stdin.take().unwrap().write_all(br#"{"session_id":"s1","source":"compact"}"#).unwrap();
++        String::from_utf8(p.wait_with_output().unwrap().stdout).unwrap()
++    }
++
++    fn db(&self) -> rusqlite::Connection {
++        rusqlite::Connection::open(self.0.join("home/memory.db")).unwrap()
++    }
++
++    fn fill(&self, n: usize, text: impl Fn(usize) -> String) {
++        let mut db = self.db();
++        let tx = db.transaction().unwrap();
++        for i in 0..n {
++            let q = "INSERT INTO memories (namespace, text, tags, created_at) VALUES ('shop', ?1, '', unixepoch())";
++            tx.execute(q, [text(i)]).unwrap();
++        }
++        tx.commit().unwrap();
++    }
++
++    fn call(&self, tool: &str, args: serde_json::Value) -> String {
++        let mut p = self.cmd(&["serve"]).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
++        let mut out = BufReader::new(p.stdout.take().unwrap());
++        let mut send = |v: serde_json::Value| writeln!(p.stdin.as_mut().unwrap(), "{v}").unwrap();
++        let info = serde_json::json!({"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}});
++        send(serde_json::json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": info}));
++        send(serde_json::json!({"jsonrpc": "2.0", "method": "notifications/initialized"}));
++        send(serde_json::json!({"jsonrpc": "2.0", "id": 2, "method": "tools/call",
++                                "params": {"name": tool, "arguments": args}}));
++        let mut l = String::new();
++        out.read_line(&mut l).unwrap();
++        l.clear();
++        out.read_line(&mut l).unwrap();
++        let _ = p.kill();
++        let _ = p.wait();
++        let v: serde_json::Value = serde_json::from_str(&l).unwrap();
++        v["result"]["content"][0]["text"].as_str().unwrap_or(&l).to_string()
++    }
++}
++
++fn id(said: &str) -> i64 {
++    said.split('#')
++        .nth(1)
++        .and_then(|s| s.split(|c: char| !c.is_ascii_digit()).next()?.parse().ok())
++        .expect(said)
++}
++
++fn fact(i: usize) -> String {
++    format!("The depot at gate {i} was painted blue by Osvaldo in the spring of {}", 1900 + i)
++}
++
++#[test]
++fn an_old_rule_nobody_marked_is_in_the_brief_of_a_full_store() {
++    let p = Place::new("old");
++    let rule = p.remember(RULE);
++    p.fill(320, fact);
++    let out = p.start();
++    assert!(out.contains(&format!("#{rule} {RULE}\n")), "{out}");
++    // Facts do not follow it there.
++    let (_, after) = out.split_once("All other notes that say how work is done").unwrap();
++    assert_eq!(after.lines().filter(|l| l.starts_with('#')).count(), 1, "{after}");
++    assert!(p.cli(&["last", &format!("#{rule}")]).contains("\nShown"));
++}
++
++#[test]
++fn a_small_store_starts_as_before() {
++    let p = Place::new("small");
++    p.remember(RULE);
++    p.remember("The depot was painted blue by Osvaldo");
++    let out = p.start();
++    assert!(out.contains(RULE) && !out.contains("All other notes"), "{out}");
++}
++
++#[test]
++fn a_mark_decides_and_goes_over_to_what_replaces_it() {
++    let p = Place::new("mark");
++    // Reads like a fact.
++    let text = "Osvaldo painted the depot blue in the spring";
++    let said = p.call("remember", serde_json::json!({"text": text, "tags": ["rule", "paint"]}));
++    let marked = id(&said);
++    let other = p.remember(RULE);
++    p.fill(320, fact);
++    let out = p.start();
++    assert!(out.contains(&format!("#{marked} {text}\n")), "{out}");
++    assert!(!p.cli(&["recall", "who painted the depot blue in the spring"]).contains("#rule"));
++
++    let new = "Osvaldo painted the depot green in the autumn";
++    let said = p.call("remember", serde_json::json!({"text": new, "replaces": marked}));
++    p.fill(70, |i| fact(i + 400));
++    let out = p.start();
++    assert!(out.contains(&format!("#{} {new}\n", id(&said))) && !out.contains(text), "{out}");
++
++    // The user takes one out; an agent that saves it again does not put it back.
++    assert!(p.cli(&["rules"]).contains(RULE));
++    assert!(p.cli(&["rules", "--remove", &other.to_string()]).contains("marked 1 of 1"));
++    p.call("remember", serde_json::json!({"text": RULE, "tags": ["rule"]}));
++    assert!(!p.start().contains(RULE));
++    assert!(p.cli(&["rules", "--all"]).contains(RULE));
++}
++
++#[test]
++fn what_no_longer_holds_is_not_shown() {
++    let p = Place::new("gone");
++    let ids: Vec<i64> = (0..4).map(|i| p.remember(&format!("{RULE} in part {i}"))).collect();
++    p.fill(320, fact);
++    let db = p.db();
++    db.execute("UPDATE memories SET superseded_by = 400 WHERE id = ?1", [ids[0]]).unwrap();
++    db.execute("UPDATE memories SET expires_at = unixepoch() - 5 WHERE id = ?1", [ids[1]]).unwrap();
++    db.execute(
++        "UPDATE memories SET expires_at = unixepoch() + 5000, session = 'other' WHERE id = ?1",
++        [ids[2]],
++    )
++    .unwrap();
++    let out = p.start();
++    for (i, part) in ["part 0", "part 1", "part 2"].iter().enumerate() {
++        assert!(!out.contains(part), "{i}: {out}");
++    }
++    assert!(out.contains("part 3"), "{out}");
++}
++
++#[test]
++fn past_the_cap_rules_are_left_out_whole_and_counted() {
++    let p = Place::new("cap");
++    let marked = p.remember("Osvaldo painted the depot blue");
++    p.cli(&["rules", "--add", &marked.to_string()]);
++    let text = |i: usize| {
++        format!(
++            "Never rename the warehouse planner module number {i} without asking the operations team first, END{i}."
++        )
++    };
++    p.fill(200, text);
++    let out = p.start();
++    assert!(out.contains(&format!("#{marked} ")), "the marked one goes first: {out}");
++    for l in out.lines().filter(|l| l.contains("Never rename")) {
++        assert!(l.contains("END"), "{l}");
++    }
++    assert!(out.len() < 1500 + 8000 + 700, "{}", out.len());
++    let shown = out.lines().filter(|l| l.starts_with('#')).count();
++    assert!(
++        out.contains(&format!("({} more had no room: recall \"all rules\")", 201 - shown)),
++        "{shown} {out}"
++    );
++    let first = p.call("recall", serde_json::json!({"query": "all rules"}));
++    let next = |n: usize| p.call("recall", serde_json::json!({"query": format!("all rules {n}")}));
++    let all = format!("{first}\n{}\n{}", next(2), next(3));
++    assert_eq!(next(4), "no more rules");
++    assert_eq!(all.lines().filter(|l| l.starts_with('#')).count(), 201, "{all}");
++}
++
++#[test]
++fn nothing_is_marked_while_saving_is_paused() {
++    let p = Place::new("paused");
++    let rule = p.remember(RULE);
++    let plain = p.remember("Osvaldo painted the depot blue");
++    p.fill(320, fact);
++    p.cli(&["pause"]);
++    let tags = || -> String {
++        p.db().query_row("SELECT group_concat(tags) FROM memories", [], |r| r.get(0)).unwrap()
++    };
++    let before = tags();
++    p.cli(&["rules", "--add", &plain.to_string()]);
++    p.call("remember", serde_json::json!({"text": "Osvaldo painted the depot blue", "tags": ["rule"]}));
++    assert_eq!(tags(), before);
++    assert!(p.start().contains(&format!("#{rule} {RULE}")), "the brief goes on");
++}

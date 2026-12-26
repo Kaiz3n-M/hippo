@@ -5,7 +5,7 @@ use crate::engine::{Engine, Expiry, FOLLOWED, Hit, Memory, RememberOutcome, lock
 use crate::last::{self, Via};
 use crate::stale;
 use crate::text::approx_tokens;
-use crate::{guard, inject, playbook, project, secrets};
+use crate::{guard, inject, playbook, project, rules, secrets};
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::*;
@@ -191,8 +191,11 @@ pub fn line(m: &Memory) -> String {
     // A line that starts like a memory of its own ("#12 …") must not pass for
     // one: whoever wrote this note did not write that memory.
     s.push_str(&POSES.replace_all(&c.text, "$1(same note) $2"));
-    if !c.tags.is_empty() {
-        s.push_str(&format!(" #{}", one_line(&c.tags.join(" #"))));
+    // "No rule" is for hippo (`rules`): no reply repeats it.
+    let tags: Vec<&str> =
+        c.tags.iter().filter(|t| rules::marks(t) != Some(false)).map(String::as_str).collect();
+    if !tags.is_empty() {
+        s.push_str(&format!(" #{}", one_line(&tags.join(" #"))));
     }
     s.push_str(&format!(" ({})", date(m.created_at)));
     s
@@ -968,6 +971,11 @@ impl Hippo {
         a.query = clip(std::mem::take(&mut a.query));
         e.also = a.also.iter().flatten().take(4).cloned().map(clip).collect();
         e.session = Some(self.session_id(e, false));
+        if nss.contains(&self.namespace.as_str())
+            && let Some(r) = rules::asked(e, &self.namespace, &a.query).map_err(err)?
+        {
+            return Ok(Some(r));
+        }
         playbook_by_id(e, nss, &a.query).map_err(err)
     }
 

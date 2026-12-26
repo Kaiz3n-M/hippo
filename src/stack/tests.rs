@@ -200,7 +200,7 @@ fn the_brief_shows_one_stack_line() {
     let mut e = Engine::in_memory(None).unwrap();
     // A first session: nothing saved yet, the brief still says what the stack is.
     refresh(&mut e, "shop", &root, false).unwrap();
-    let b = crate::hook::session_start(&mut e, "shop").unwrap();
+    let b = crate::hook::session_start(&mut e, "shop", None, false).unwrap();
     assert!(
         b.contains("Stack (from the repository's manifests): pnpm 9.1.0, Node 20, TypeScript, Next.js 14"),
         "{b}"
@@ -209,7 +209,7 @@ fn the_brief_shows_one_stack_line() {
     let line = line(&e, "shop").unwrap();
     assert!(line.len() <= LINE_CHARS);
     e.remember("shop", "Always run pnpm lint before committing", None, &[], None).unwrap();
-    let b = crate::hook::session_start(&mut e, "shop").unwrap();
+    let b = crate::hook::session_start(&mut e, "shop", None, false).unwrap();
     assert!(b.contains("Stack (") && b.contains("Always run pnpm lint"), "{b}");
     assert_eq!(clear(&mut e, "shop").unwrap(), MAX_FACTS.min(detect(&root).len()));
     assert!(line_or_none(&e));
