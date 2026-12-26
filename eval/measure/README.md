@@ -157,3 +157,52 @@ check that nothing else differs. With three proving sessions: 55 of 60.
 If two win, the one with fewer *lost*, then the cheaper. If `line` itself
 loses at most 2, there is nothing left to mend, and `line` is the choice if it
 meets 1. Otherwise there is no winner and no blind test.
+
+## Stage B: the result (2026-12-26)
+
+No version clearly wins by the rule. No blind test, nothing for a release.
+
+| 16 jobs, 62 affected notes | base | line | reply | before |
+|---|---|---|---|---|
+| left outdated | 25 | 6 | 6 | 6 |
+| true statements lost, of those in replaced notes | 11 of 44 | 6 of 63 | 3 of 62 | 3 of 63 |
+| wrong: outdated, new value missing, invented | 0, 0, 3 | 0, 0, 7 | 0, 1, 2 | 0, 0, 7 |
+| median price of a session | $0.0042 | $0.0047 | $0.0050 | as `line` |
+
+- `reply` misses rule 2 (3 fewer lost, at least 4 were asked) and rule 4
+  (price 5.9% above `line`, 5% allowed).
+- `before` misses rule 2 by the same one statement and meets the rest: the
+  marks add 1.0% to the printed characters, no untrue statement was read as
+  holding now because of a mark (0 of 12), none of the marked parts stated an
+  untrue one, and `forget` leaves nothing of the old text in the files. Three
+  of the ten marks saved a statement; the others were already said in other
+  words, or not knowable.
+- `line` loses 6, so it isn't "nothing left to mend" either.
+
+**What the old test of the line had wrong side up.** There 0.18.1 lost nothing
+and the line 4, by the judge that disagrees with itself. Here, on the 36 notes
+that all three versions replaced, 0.18.1 lost 11 of 43 true statements, `line`
+2 and `reply` 1. Over all replaced notes the share lost is 25% against 10%
+(difference 1 to 31 points, by drawing the jobs anew 10,000 times). 0.18.1
+often puts several values into one new note and drops the reasons. This is
+development material and was not the question asked beforehand: a reason to
+test it, not a result to release on.
+
+Limits:
+
+- 3 against 6 is too few to tell `line`, `reply` and `before` apart. Halving a
+  loss of 10% would need some three times as many jobs.
+- One run of the measure (majority of three readings). "Unknown" statements
+  were not asked: the calls left didn't suffice for the worst case.
+- All seven "invented" of `line` are reasons that the agent made up for the
+  change itself ("so that reminders go out at a reasonable hour"); some are
+  arguable.
+- `before` was counted on the `line` sessions. Four sessions of its own ran
+  normally, but in none was a mark printed again after the replacement, so
+  how an agent reacts to a mark is untested.
+
+Used: 55 sessions, 1,467 judging calls ($1.41 and $3.29), five calls for
+material ($0.24 and $0.67). Different from the plan: the sources of a clause
+also hold the nearest of the other stored notes, and the repository as the
+session left it. `prototype.patch` has the code; it applies to 0.18.1, whose
+`src/` this branch has again.
