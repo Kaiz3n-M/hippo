@@ -391,9 +391,13 @@ pub struct Part {
 }
 
 impl Part {
-    /// What "all" stands for.
+    /// What "all" stands for: all but those that may be outdated. One that is
+    /// itself said to have taken the place of another is in it all the same.
+    /// Left out, it would take the older one with it, and nothing of the two
+    /// would hold; so `confirmed::ask` puts it beside the one that is newer.
     pub fn every(&self) -> Vec<i64> {
-        self.mems.iter().map(|m| m.id).filter(|id| self.sure && !self.older.contains_key(id)).collect()
+        let last = |id: &i64| !self.older.contains_key(id) || self.older.values().any(|new| new == id);
+        self.mems.iter().map(|m| m.id).filter(|id| self.sure && last(id)).collect()
     }
 }
 
@@ -415,8 +419,18 @@ fn older(engine: &Engine, rows: &[(Is, Row)], done: &HashSet<i64>) -> Result<Has
     let read = review::all(engine.conn())?;
     out.retain(|a, b| !(read.contains_key(a) && read.contains_key(b)));
     let there: HashSet<i64> = notes.iter().map(|n| n.id).collect();
-    let said = read.iter().filter_map(|(old, s)| Some((*old, s.newer?)));
-    out.extend(said.filter(|(a, b)| there.contains(a) && there.contains(b)));
+    // Where the newer one is no rule any more, what took its place counts.
+    let newer = |old: &i64| {
+        let mut at = read.get(old)?.newer?;
+        for _ in 0..64 {
+            if there.contains(&at) {
+                return Some(at);
+            }
+            at = read.get(&at)?.newer?;
+        }
+        None
+    };
+    out.extend(read.keys().filter(|a| there.contains(a)).filter_map(|a| Some((*a, newer(a)?))));
     out.retain(|a, b| !(done.contains(a) && done.contains(b)));
     Ok(out)
 }
@@ -529,11 +543,12 @@ pub fn list(title: &str, mems: &[Memory], older: &HashMap<i64, i64>, fresh: &Has
     let mut s = format!("{title} ({}):\n", mems.len());
     for m in mems {
         s.push_str(&format!("  {}", line(m)));
-        let date = crate::mcp::date(m.created_at);
-        if let Some(new) = older.get(&m.id) {
-            s.push_str(&format!(" ({date}; maybe outdated: #{new} is newer and differs)"));
-        } else if let Some(old) = older.iter().filter(|(_, new)| **new == m.id).map(|(old, _)| old).max() {
-            s.push_str(&format!(" ({date}; differs from #{old})"));
+        let new = older.get(&m.id).map(|new| format!("; maybe outdated: #{new} is newer and differs"));
+        let old = older.iter().filter(|(_, new)| **new == m.id).map(|(old, _)| old).max();
+        let old = old.map(|old| format!("; differs from #{old}"));
+        if new.is_some() || old.is_some() {
+            let date = crate::mcp::date(m.created_at);
+            s.push_str(&format!(" ({date}{}{})", old.unwrap_or_default(), new.unwrap_or_default()));
         }
         if fresh.contains(&m.id) {
             s.push_str(" (not reviewed yet)");

@@ -668,11 +668,23 @@ pub fn ask(
             let Some(l) = read(out, q)? else { return Ok(done) };
             if l.eq_ignore_ascii_case("all") {
                 if part.sure {
-                    let n = from.iter().filter(|id| part.older.contains_key(id)).count();
+                    let mut every = part.every();
+                    // Newer than one and older than another: only beside that
+                    // other can the user be asked which of them holds.
+                    let has = self::ids(engine.conn())?;
+                    let no = |id: &i64| part.mems.iter().any(|m| m.id == *id && refused(m).is_some());
+                    loop {
+                        let on = |id: &i64| has.contains(id) || every.contains(id) && !no(id);
+                        let alone =
+                            every.iter().position(|id| part.older.get(id).is_some_and(|new| !on(new)));
+                        let Some(i) = alone else { break };
+                        every.remove(i);
+                    }
+                    let n = from.iter().filter(|id| !every.contains(id)).count();
                     if n > 0 {
                         writeln!(out, "Left out {n} that may be outdated.")?;
                     }
-                    break part.every();
+                    break every;
                 }
                 writeln!(out, "\"all\" is for the first list only: these need their numbers.")?;
                 continue;
@@ -690,8 +702,9 @@ pub fn ask(
         // Two that differ: only the user knows which one holds.
         let mut pairs: Vec<(i64, i64)> = part.older.iter().map(|(a, b)| (*a, *b)).collect();
         pairs.sort_unstable();
+        let mut pairs = std::collections::VecDeque::from(pairs);
         let mut held: Vec<Memory> = mine.iter().chain(&part.mems).cloned().collect();
-        for (old, new) in pairs {
+        while let Some((old, new)) = pairs.pop_front() {
             let has = self::ids(engine.conn())?;
             let on = |id: &i64, yes: &[i64]| yes.contains(id) || has.contains(id);
             if !(on(&old, &yes) && on(&new, &yes)) || !(yes.contains(&old) || yes.contains(&new)) {
@@ -725,6 +738,12 @@ pub fn ask(
             // The one that lost is offered no more; it stays stored.
             if lost {
                 engine.mark_rules(&gone, false, true)?;
+                // What differs from it is left with what took its place.
+                for g in &gone {
+                    if let Some(next) = part.older.get(g) {
+                        pairs.extend(part.older.iter().filter(|(_, n)| *n == g).map(|(o, _)| (*o, *next)));
+                    }
+                }
             }
         }
         if !yes.is_empty() {
@@ -1140,6 +1159,98 @@ mod tests {
         assert!(said.contains("Which one holds?"), "{said}");
         assert_eq!(ids(e.conn()).unwrap(), HashSet::from([a, b]));
         assert!(!typed(&mut e, &root, "\n\n\nno\n").contains("differ"));
+    }
+
+    /// A store whose review says that each of `texts` is outdated by the next.
+    fn chain(name: &str, texts: &[&str]) -> (Dir, PathBuf, Engine, Vec<i64>) {
+        let (d, root, _claude, mut e, _) = place(name);
+        let v: Vec<i64> = texts.iter().map(|t| e.remember("shop", t, None, &[], None).unwrap().id).collect();
+        review::page(&mut e, "shop", 1, false).unwrap();
+        let every: Vec<String> = every(&mut e).iter().map(|i| i.to_string()).collect();
+        review::suggest(&mut e, "shop", &every, &[]).unwrap();
+        let pairs: Vec<String> = v.windows(2).map(|w| format!("{}:{}", w[0], w[1])).collect();
+        review::suggest(&mut e, "shop", &[], &pairs).unwrap();
+        (d, root, e, v)
+    }
+
+    const PLAIN: &str = "The library throws a plain Error at an expression it cannot take";
+    const RANGE: &str = "The library throws a RangeError at an expression it cannot take";
+    const DICE: &str = "Errors thrown on purpose are DiceError from src/errors.js";
+
+    #[test]
+    fn a_newer_one_that_a_third_is_said_to_outdate_does_not_drop_out() {
+        let (_d, root, mut e, v) = chain("middle", &[PLAIN, RANGE, DICE]);
+        let (a, b, c) = (v[0], v[1], v[2]);
+        let p = &rules::parts(&mut e, "shop", false).unwrap()[0];
+        let l = rules::list(p.title, &p.mems, &p.older, &p.fresh);
+        assert!(
+            l.contains(&format!("; differs from #{a}; maybe outdated: #{c} is newer and differs)")),
+            "{l}"
+        );
+        // "all" asks of the two, says that the oldest is left out, and both hold here.
+        let said = typed(&mut e, &root, "all\nboth\n\n\nno\n");
+        assert!(said.contains("Left out 1 that") && said.matches("Which one holds?").count() == 1, "{said}");
+        let done = ids(e.conn()).unwrap();
+        assert!(done.contains(&b) && done.contains(&c) && !done.contains(&a), "{said}");
+        // The middle one alone, by its number, as before.
+        let (_d, root, mut e, v) = chain("middle2", &[PLAIN, RANGE, DICE]);
+        typed(&mut e, &root, &format!("{}\n\n\nno\n", v[1]));
+        assert_eq!(ids(e.conn()).unwrap(), HashSet::from([v[1]]));
+    }
+
+    #[test]
+    fn of_a_true_chain_only_the_last_is_left_and_only_by_what_the_user_says() {
+        let texts = [
+            "Commit subjects start with the area touched",
+            "Commit subjects start with the ticket number",
+            "Commit subjects start with an emoji",
+        ];
+        let start = |name| {
+            let (d, root, e, v) = chain(name, &texts);
+            (d, root, e, v[0], v[1], v[2])
+        };
+        let of = |e: &Engine, v: [i64; 3]| {
+            let done = ids(e.conn()).unwrap();
+            v.map(|i| done.contains(&i))
+        };
+        // "all": the last holds. The middle one is offered no more, and the first is
+        // from then on beside what took its place; a second "all" does not take it.
+        let (_d, root, mut e, a, b, c) = start("true1");
+        typed(&mut e, &root, &format!("all\n{c}\n\n\nno\n"));
+        assert_eq!(of(&e, [a, b, c]), [false, false, true]);
+        let said = typed(&mut e, &root, "all\n\n\nno\n");
+        assert_eq!(of(&e, [a, b, c]), [false, false, true], "{said}");
+        let first = said.split("Which of these").next().unwrap();
+        assert!(
+            first.contains(&format!("maybe outdated: #{c} is newer")) && !first.contains(&format!("#{b} ")),
+            "{said}"
+        );
+        // Without an answer neither of the two is confirmed, and never all three.
+        let (_d, root, mut e, a, b, c) = start("true2");
+        typed(&mut e, &root, "all\n\n\n\nno\n");
+        assert_eq!(of(&e, [a, b, c]), [false; 3]);
+        let (_d, root, mut e, a, b, c) = start("true3");
+        typed(&mut e, &root, "all\n");
+        assert_eq!(of(&e, [a, b, c]), [false; 3]);
+        // All three by number: of each two that stay the user is asked.
+        let (_d, root, mut e, a, b, c) = start("true4");
+        let said = typed(&mut e, &root, &format!("{a} {b} {c}\n{a}\n{c}\n\n\nno\n"));
+        assert_eq!(said.matches("Which one holds?").count(), 2, "{said}");
+        assert_eq!(of(&e, [a, b, c]), [false, false, true], "{said}");
+        let (_d, root, mut e, a, b, c) = start("true5");
+        let said = typed(&mut e, &root, &format!("{a} {b} {c}\nboth\n{c}\n{c}\n\n\nno\n"));
+        assert_eq!(said.matches("Which one holds?").count(), 3, "{said}");
+        assert_eq!(of(&e, [a, b, c]), [false, false, true], "{said}");
+    }
+
+    #[test]
+    fn a_middle_one_whose_newer_one_cannot_be_confirmed_is_not_taken_by_all() {
+        let third = "What the library throws is decided when somebody runs hippo rules";
+        let (_d, root, mut e, v) = chain("refused", &[PLAIN, RANGE, third]);
+        let said = typed(&mut e, &root, "all\n\n\nno\n");
+        assert!(said.contains("Left out 2 that") && !said.contains("Which one holds?"), "{said}");
+        let done = ids(e.conn()).unwrap();
+        assert!(!v.iter().any(|i| done.contains(i)), "{said}");
     }
 
     #[test]
