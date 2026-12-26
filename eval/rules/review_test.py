@@ -3,6 +3,7 @@
     python3 eval/rules/review_test.py choose                                             the sessions, drawn before any is run
     python3 eval/rules/review_test.py review --work DIR --keep DIR --models DIR --old HIPPO --new HIPPO     Haiku goes through each store, live (6)
     python3 eval/rules/review_test.py tick   (the same)      a model that sees the lists and the developer's own messages ticks (6)
+    python3 eval/rules/review_test.py loads  (the same)      one session an arm, to see that the files are loaded (3)
     python3 eval/rules/review_test.py run    (the same)      the sessions that count
     python3 eval/rules/review_test.py small  (the same)      the first request with 80 memories (6)
     python3 eval/rules/review_test.py sheet|table --keep DIR
@@ -112,6 +113,45 @@ def plan():
 
 
 C.plan = plan
+
+
+LIMIT = re.compile(r"(usage|session|weekly|5-hour|hour|hit your)[^\n]{0,40}limit|limit reached", re.I)
+_one = B.one
+
+
+def patient(a, s, arm, rep, compact):
+    """A session that the plan's usage limit cut off says nothing of the program: it waits and starts anew, and is written down."""
+    while True:
+        try:
+            return _one(a, s, arm, rep, compact)
+        except RuntimeError as e:
+            name = f"{arm}-{s['id']}-{rep}"
+            d = B.full.unit(a, name, new=False)
+            log = d + "/log/stream.jsonl" if d else ""
+            ends = [json.loads(l) for l in open(log) if '"type":"result"' in l] if os.path.exists(log) else []
+            if not any(x.get("is_error") and LIMIT.search(str(x.get("result"))) for x in ends):
+                raise
+            with B.full.LOCK:
+                names = json.load(open(a.work + "/names.json"))
+                names[f"{name}-limit-{int(time.time())}"] = names.pop(name)
+                json.dump(names, open(a.work + "/names.json", "w"), indent=0)
+                with open(a.keep + "/waited.jsonl", "a") as f:
+                    f.write(json.dumps({"arm": arm, "id": s["id"], "rep": rep, "said": str(ends[-1].get("result"))[:200], "error": repr(e)[:200], "at": time.time()}) + "\n")
+            time.sleep(1200)
+
+
+B.one = patient
+
+
+def loads(a):
+    """One ordinary session in each arm, before any that counts: rule file and CLAUDE.md have to be loaded inside the block (`left` in confirm.py raises if not)."""
+    a.what = "loads"
+    i = next(t for t, s in B.items().items() if s["kind"] == "ordinary" and t not in json.load(open(C.CHOSEN[0]))["ordinary"])
+    B.go(a, [(B.items()[i], arm, 9, False) for arm in ("today", "ticked", "file")])
+    r = B.rows(a, "loads")
+    for x in r:
+        print(x["arm"], x["id"], x["left"]["loaded"], "leaks", x["leaks"], "first", x["first"], flush=True)
+    assert len(r) == 3, "not all three loaded what they should"
 
 
 def choose(a):
@@ -319,7 +359,7 @@ def bars(a, it, jobs, done, v, who=None):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("what", choices=["choose", "review", "tick", "run", "small", "sheet", "table", "clean", "check"])
+    ap.add_argument("what", choices=["choose", "review", "tick", "loads", "run", "small", "sheet", "table", "clean", "check"])
     for k in ("work", "keep", "models", "old", "new", "only"):
         ap.add_argument("--" + k)
     ap.add_argument("--material", default="review.json")
@@ -340,7 +380,7 @@ def main():
     if a.what == "sheet":
         T.load = lambda a_, B_: C.load(a)
         return T.sheet(a, B)
-    {"choose": choose, "review": review, "tick": tick, "run": C.run, "small": small, "table": table, "clean": R.clean, "check": C.check}[a.what](a)
+    {"choose": choose, "review": review, "tick": tick, "loads": loads, "run": C.run, "small": small, "table": table, "clean": R.clean, "check": C.check}[a.what](a)
 
 
 if __name__ == "__main__":
