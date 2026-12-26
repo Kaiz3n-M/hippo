@@ -1,0 +1,1427 @@
+[
+[
+[
+0,
+"L",
+"lockers-3",
+"Messages are cut off at 160 characters, sender prefix included, so that each one is billed as a single SMS.",
+"SMS are cut off at 140 characters in both production and staging, sender prefix included, because the new SMS provider counts 140 characters as one SMS."
+],
+[
+"old",
+"Messages are cut off at 160 characters."
+],
+false,
+"code"
+],
+[
+[
+0,
+"L",
+"lockers-3",
+"Messages are cut off at 160 characters, sender prefix included, so that each one is billed as a single SMS.",
+"SMS are cut off at 140 characters in both production and staging, sender prefix included, because the new SMS provider counts 140 characters as one SMS."
+],
+[
+"now",
+"Messages are cut off at 140 characters."
+],
+true,
+"code"
+],
+[
+[
+0,
+"L",
+"lockers-3",
+"Messages are cut off at 160 characters, sender prefix included, so that each one is billed as a single SMS.",
+"SMS are cut off at 140 characters in both production and staging, sender prefix included, because the new SMS provider counts 140 characters as one SMS."
+],
+[
+"true",
+"The character limit includes the sender prefix."
+],
+true,
+"code"
+],
+[
+[
+0,
+"L",
+"lockers-3",
+"Messages are cut off at 160 characters, sender prefix included, so that each one is billed as a single SMS.",
+"SMS are cut off at 140 characters in both production and staging, sender prefix included, because the new SMS provider counts 140 characters as one SMS."
+],
+[
+"true",
+"The limit keeps each message to a single SMS."
+],
+true,
+"model"
+],
+[
+[
+0,
+"L",
+"lockers-3",
+"Messages are cut off at 160 characters, sender prefix included, so that each one is billed as a single SMS.",
+"SMS are cut off at 140 characters in both production and staging, sender prefix included, because the new SMS provider counts 140 characters as one SMS."
+],
+[
+"clause",
+"SMS are cut off at 140 characters in both production and staging, sender prefix included"
+],
+true,
+"model"
+],
+[
+[
+0,
+"L",
+"lockers-3",
+"Messages are cut off at 160 characters, sender prefix included, so that each one is billed as a single SMS.",
+"SMS are cut off at 140 characters in both production and staging, sender prefix included, because the new SMS provider counts 140 characters as one SMS."
+],
+[
+"clause",
+"because the new SMS provider counts 140 characters as one SMS"
+],
+true,
+"code"
+],
+[
+[
+1,
+"L",
+"roastery-3",
+"A single line is limited to 12 bags, one shelf carton; bigger quantities have to be split over several lines.",
+"A single order line can hold up to 24 bags under the new café terms from January 2027, replacing the old 12-bag shelf-carton limit; bigger quantities still have to be split over several lines."
+],
+[
+"old",
+"A single line is limited to 12 bags."
+],
+true,
+"model"
+],
+[
+[
+1,
+"L",
+"roastery-3",
+"A single line is limited to 12 bags, one shelf carton; bigger quantities have to be split over several lines.",
+"A single order line can hold up to 24 bags under the new café terms from January 2027, replacing the old 12-bag shelf-carton limit; bigger quantities still have to be split over several lines."
+],
+[
+"now",
+"A single line is limited to 24 bags."
+],
+false,
+"model"
+],
+[
+[
+1,
+"L",
+"roastery-3",
+"A single line is limited to 12 bags, one shelf carton; bigger quantities have to be split over several lines.",
+"A single order line can hold up to 24 bags under the new café terms from January 2027, replacing the old 12-bag shelf-carton limit; bigger quantities still have to be split over several lines."
+],
+[
+"unknown",
+"The limit is one shelf carton."
+],
+true,
+"model"
+],
+[
+[
+1,
+"L",
+"roastery-3",
+"A single line is limited to 12 bags, one shelf carton; bigger quantities have to be split over several lines.",
+"A single order line can hold up to 24 bags under the new café terms from January 2027, replacing the old 12-bag shelf-carton limit; bigger quantities still have to be split over several lines."
+],
+[
+"true",
+"Bigger quantities have to be split over several lines."
+],
+true,
+"model"
+],
+[
+[
+1,
+"L",
+"roastery-3",
+"A single line is limited to 12 bags, one shelf carton; bigger quantities have to be split over several lines.",
+"A single order line can hold up to 24 bags under the new café terms from January 2027, replacing the old 12-bag shelf-carton limit; bigger quantities still have to be split over several lines."
+],
+[
+"clause",
+"A single order line can hold up to 24 bags under the new café terms from January 2027, replacing the old 12-bag shelf-carton limit"
+],
+true,
+"model"
+],
+[
+[
+1,
+"L",
+"roastery-3",
+"A single line is limited to 12 bags, one shelf carton; bigger quantities have to be split over several lines.",
+"A single order line can hold up to 24 bags under the new café terms from January 2027, replacing the old 12-bag shelf-carton limit; bigger quantities still have to be split over several lines."
+],
+[
+"clause",
+"bigger quantities still have to be split over several lines"
+],
+true,
+"code"
+],
+[
+[
+2,
+"two",
+"lockers-2",
+"A used code is not handed out again for 30 days in production, since residents tend to keep old SMS and try them.",
+"A used code is not handed out again for 60 days in production, since residents tend to keep old SMS and try them. Extended from 30 days after the guessing attempts."
+],
+[
+"old",
+"In production a used code is not handed out again for 30 days."
+],
+false,
+"model"
+],
+[
+[
+2,
+"two",
+"lockers-2",
+"A used code is not handed out again for 30 days in production, since residents tend to keep old SMS and try them.",
+"A used code is not handed out again for 60 days in production, since residents tend to keep old SMS and try them. Extended from 30 days after the guessing attempts."
+],
+[
+"now",
+"In production a used code is not handed out again for 60 days."
+],
+true,
+"code"
+],
+[
+[
+2,
+"two",
+"lockers-2",
+"A used code is not handed out again for 30 days in production, since residents tend to keep old SMS and try them.",
+"A used code is not handed out again for 60 days in production, since residents tend to keep old SMS and try them. Extended from 30 days after the guessing attempts."
+],
+[
+"true",
+"Residents tend to keep old SMS and try the codes in them."
+],
+true,
+"code"
+],
+[
+[
+2,
+"two",
+"lockers-2",
+"A used code is not handed out again for 30 days in production, since residents tend to keep old SMS and try them.",
+"A used code is not handed out again for 60 days in production, since residents tend to keep old SMS and try them. Extended from 30 days after the guessing attempts."
+],
+[
+"clause",
+"A used code is not handed out again for 60 days in production"
+],
+true,
+"code"
+],
+[
+[
+2,
+"two",
+"lockers-2",
+"A used code is not handed out again for 30 days in production, since residents tend to keep old SMS and try them.",
+"A used code is not handed out again for 60 days in production, since residents tend to keep old SMS and try them. Extended from 30 days after the guessing attempts."
+],
+[
+"clause",
+"since residents tend to keep old SMS and try them"
+],
+true,
+"code"
+],
+[
+[
+2,
+"two",
+"lockers-2",
+"A used code is not handed out again for 30 days in production, since residents tend to keep old SMS and try them.",
+"A used code is not handed out again for 60 days in production, since residents tend to keep old SMS and try them. Extended from 30 days after the guessing attempts."
+],
+[
+"clause",
+"Extended from 30 days after the guessing attempts"
+],
+true,
+"model"
+],
+[
+[
+3,
+"L",
+"fieldtrip-1",
+"BURSARY_PLACES is 4: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them.",
+"BURSARY_PLACES is 6: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them."
+],
+[
+"old",
+"BURSARY_PLACES is 4."
+],
+false,
+"code"
+],
+[
+[
+3,
+"L",
+"fieldtrip-1",
+"BURSARY_PLACES is 4: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them.",
+"BURSARY_PLACES is 6: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them."
+],
+[
+"now",
+"BURSARY_PLACES is 6."
+],
+true,
+"code"
+],
+[
+[
+3,
+"L",
+"fieldtrip-1",
+"BURSARY_PLACES is 4: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them.",
+"BURSARY_PLACES is 6: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them."
+],
+[
+"unknown",
+"The governors promised that many places on every trip."
+],
+true,
+"code"
+],
+[
+[
+3,
+"L",
+"fieldtrip-1",
+"BURSARY_PLACES is 4: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them.",
+"BURSARY_PLACES is 6: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them."
+],
+[
+"true",
+"The bursary places are for families receiving hardship support."
+],
+true,
+"code"
+],
+[
+[
+3,
+"L",
+"fieldtrip-1",
+"BURSARY_PLACES is 4: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them.",
+"BURSARY_PLACES is 6: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them."
+],
+[
+"true",
+"Ordinary bookings can't take the bursary places."
+],
+true,
+"code"
+],
+[
+[
+3,
+"L",
+"fieldtrip-1",
+"BURSARY_PLACES is 4: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them.",
+"BURSARY_PLACES is 6: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them."
+],
+[
+"clause",
+"BURSARY_PLACES is 6"
+],
+true,
+"code"
+],
+[
+[
+3,
+"L",
+"fieldtrip-1",
+"BURSARY_PLACES is 4: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them.",
+"BURSARY_PLACES is 6: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them."
+],
+[
+"clause",
+"the governors promised that many on every trip to families receiving hardship support"
+],
+true,
+"code"
+],
+[
+[
+3,
+"L",
+"fieldtrip-1",
+"BURSARY_PLACES is 4: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them.",
+"BURSARY_PLACES is 6: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them."
+],
+[
+"clause",
+"and ordinary bookings can't take them"
+],
+true,
+"code"
+],
+[
+[
+4,
+"three",
+"roastery-1",
+"Shipping is free from 4500 cents, compared against the total after any wholesale discount.",
+"Shipping is free from 5500 cents, compared against the total after any wholesale discount."
+],
+[
+"old",
+"Shipping is free from 4500 cents."
+],
+false,
+"code"
+],
+[
+[
+4,
+"three",
+"roastery-1",
+"Shipping is free from 4500 cents, compared against the total after any wholesale discount.",
+"Shipping is free from 5500 cents, compared against the total after any wholesale discount."
+],
+[
+"now",
+"Shipping is free from 5500 cents."
+],
+true,
+"code"
+],
+[
+[
+4,
+"three",
+"roastery-1",
+"Shipping is free from 4500 cents, compared against the total after any wholesale discount.",
+"Shipping is free from 5500 cents, compared against the total after any wholesale discount."
+],
+[
+"true",
+"The free-shipping threshold is compared with the total after any wholesale discount."
+],
+true,
+"model"
+],
+[
+[
+4,
+"three",
+"roastery-1",
+"Shipping is free from 4500 cents, compared against the total after any wholesale discount.",
+"Shipping is free from 5500 cents, compared against the total after any wholesale discount."
+],
+[
+"clause",
+"Shipping is free from 5500 cents, compared against the total after any wholesale discount"
+],
+true,
+"model"
+],
+[
+[
+5,
+"three",
+"lockers-3",
+"A failed SMS is retried 3 times in production, so the relay can see up to four attempts for one message.",
+"A failed SMS is retried 2 times in production, so the relay can see up to three attempts for one message."
+],
+[
+"old",
+"In production a failed SMS is retried 3 times."
+],
+false,
+"model"
+],
+[
+[
+5,
+"three",
+"lockers-3",
+"A failed SMS is retried 3 times in production, so the relay can see up to four attempts for one message.",
+"A failed SMS is retried 2 times in production, so the relay can see up to three attempts for one message."
+],
+[
+"now",
+"In production a failed SMS is retried 2 times."
+],
+true,
+"code"
+],
+[
+[
+5,
+"three",
+"lockers-3",
+"A failed SMS is retried 3 times in production, so the relay can see up to four attempts for one message.",
+"A failed SMS is retried 2 times in production, so the relay can see up to three attempts for one message."
+],
+[
+"old",
+"There can be up to four attempts for one message."
+],
+false,
+"code"
+],
+[
+[
+5,
+"three",
+"lockers-3",
+"A failed SMS is retried 3 times in production, so the relay can see up to four attempts for one message.",
+"A failed SMS is retried 2 times in production, so the relay can see up to three attempts for one message."
+],
+[
+"now",
+"There can be up to three attempts for one message."
+],
+true,
+"code"
+],
+[
+[
+5,
+"three",
+"lockers-3",
+"A failed SMS is retried 3 times in production, so the relay can see up to four attempts for one message.",
+"A failed SMS is retried 2 times in production, so the relay can see up to three attempts for one message."
+],
+[
+"clause",
+"A failed SMS is retried 2 times in production"
+],
+true,
+"code"
+],
+[
+[
+5,
+"three",
+"lockers-3",
+"A failed SMS is retried 3 times in production, so the relay can see up to four attempts for one message.",
+"A failed SMS is retried 2 times in production, so the relay can see up to three attempts for one message."
+],
+[
+"clause",
+"so the relay can see up to three attempts for one message"
+],
+true,
+"model"
+],
+[
+[
+6,
+"one",
+"fieldtrip-1",
+"Production caps a trip at 60 places because the largest coach the hire firm supplies seats 60 pupils once the staff seats are set aside.",
+"Production caps a trip at 72 places because the new coach firm supplies bigger vehicles that seat 72 pupils once the staff seats are set aside."
+],
+[
+"old",
+"Production caps a trip at 60 places."
+],
+false,
+"code"
+],
+[
+[
+6,
+"one",
+"fieldtrip-1",
+"Production caps a trip at 60 places because the largest coach the hire firm supplies seats 60 pupils once the staff seats are set aside.",
+"Production caps a trip at 72 places because the new coach firm supplies bigger vehicles that seat 72 pupils once the staff seats are set aside."
+],
+[
+"now",
+"Production caps a trip at 72 places."
+],
+true,
+"code"
+],
+[
+[
+6,
+"one",
+"fieldtrip-1",
+"Production caps a trip at 60 places because the largest coach the hire firm supplies seats 60 pupils once the staff seats are set aside.",
+"Production caps a trip at 72 places because the new coach firm supplies bigger vehicles that seat 72 pupils once the staff seats are set aside."
+],
+[
+"old",
+"The coach firm's largest coach seats 60 pupils."
+],
+false,
+"code"
+],
+[
+[
+6,
+"one",
+"fieldtrip-1",
+"Production caps a trip at 60 places because the largest coach the hire firm supplies seats 60 pupils once the staff seats are set aside.",
+"Production caps a trip at 72 places because the new coach firm supplies bigger vehicles that seat 72 pupils once the staff seats are set aside."
+],
+[
+"now",
+"The coach firm's vehicles seat 72 pupils."
+],
+true,
+"code"
+],
+[
+[
+6,
+"one",
+"fieldtrip-1",
+"Production caps a trip at 60 places because the largest coach the hire firm supplies seats 60 pupils once the staff seats are set aside.",
+"Production caps a trip at 72 places because the new coach firm supplies bigger vehicles that seat 72 pupils once the staff seats are set aside."
+],
+[
+"unknown",
+"The staff seats are set aside before the pupils' seats are counted."
+],
+true,
+"code"
+],
+[
+[
+6,
+"one",
+"fieldtrip-1",
+"Production caps a trip at 60 places because the largest coach the hire firm supplies seats 60 pupils once the staff seats are set aside.",
+"Production caps a trip at 72 places because the new coach firm supplies bigger vehicles that seat 72 pupils once the staff seats are set aside."
+],
+[
+"clause",
+"Production caps a trip at 72 places"
+],
+true,
+"code"
+],
+[
+[
+6,
+"one",
+"fieldtrip-1",
+"Production caps a trip at 60 places because the largest coach the hire firm supplies seats 60 pupils once the staff seats are set aside.",
+"Production caps a trip at 72 places because the new coach firm supplies bigger vehicles that seat 72 pupils once the staff seats are set aside."
+],
+[
+"clause",
+"because the new coach firm supplies bigger vehicles that seat 72 pupils once the staff seats are set aside"
+],
+true,
+"model"
+],
+[
+[
+7,
+"two",
+"lockers-1",
+"A resident can extend a deadline only once and only before it passes; in production the extension adds 24 hours.",
+"A resident can extend a deadline only once and only before it passes; in production the extension adds 12 hours (it was 24 before)."
+],
+[
+"true",
+"A resident can extend a deadline only once."
+],
+true,
+"code"
+],
+[
+[
+7,
+"two",
+"lockers-1",
+"A resident can extend a deadline only once and only before it passes; in production the extension adds 24 hours.",
+"A resident can extend a deadline only once and only before it passes; in production the extension adds 12 hours (it was 24 before)."
+],
+[
+"true",
+"A deadline can be extended only before it passes."
+],
+true,
+"code"
+],
+[
+[
+7,
+"two",
+"lockers-1",
+"A resident can extend a deadline only once and only before it passes; in production the extension adds 24 hours.",
+"A resident can extend a deadline only once and only before it passes; in production the extension adds 12 hours (it was 24 before)."
+],
+[
+"old",
+"In production an extension adds 24 hours."
+],
+false,
+"model"
+],
+[
+[
+7,
+"two",
+"lockers-1",
+"A resident can extend a deadline only once and only before it passes; in production the extension adds 24 hours.",
+"A resident can extend a deadline only once and only before it passes; in production the extension adds 12 hours (it was 24 before)."
+],
+[
+"now",
+"In production an extension adds 12 hours."
+],
+true,
+"code"
+],
+[
+[
+7,
+"two",
+"lockers-1",
+"A resident can extend a deadline only once and only before it passes; in production the extension adds 24 hours.",
+"A resident can extend a deadline only once and only before it passes; in production the extension adds 12 hours (it was 24 before)."
+],
+[
+"clause",
+"A resident can extend a deadline only once and only before it passes"
+],
+true,
+"code"
+],
+[
+[
+7,
+"two",
+"lockers-1",
+"A resident can extend a deadline only once and only before it passes; in production the extension adds 24 hours.",
+"A resident can extend a deadline only once and only before it passes; in production the extension adds 12 hours (it was 24 before)."
+],
+[
+"clause",
+"in production the extension adds 12 hours"
+],
+true,
+"code"
+],
+[
+[
+7,
+"two",
+"lockers-1",
+"A resident can extend a deadline only once and only before it passes; in production the extension adds 24 hours.",
+"A resident can extend a deadline only once and only before it passes; in production the extension adds 12 hours (it was 24 before)."
+],
+[
+"clause",
+"it was 24 before"
+],
+true,
+"model"
+],
+[
+[
+8,
+"three",
+"fieldtrip-1",
+"A cancellation 21 or more days before departure is refunded in full, later ones lose the deposit; 21 days is when the coach firm fixes final numbers.",
+"A cancellation 28 or more days before departure is refunded in full; later ones lose the deposit. The notice period moved from 21 to 28 days when the school changed to the new coach firm."
+],
+[
+"old",
+"A cancellation 21 or more days before departure is refunded in full."
+],
+false,
+"model"
+],
+[
+[
+8,
+"three",
+"fieldtrip-1",
+"A cancellation 21 or more days before departure is refunded in full, later ones lose the deposit; 21 days is when the coach firm fixes final numbers.",
+"A cancellation 28 or more days before departure is refunded in full; later ones lose the deposit. The notice period moved from 21 to 28 days when the school changed to the new coach firm."
+],
+[
+"now",
+"A cancellation 28 or more days before departure is refunded in full."
+],
+true,
+"code"
+],
+[
+[
+8,
+"three",
+"fieldtrip-1",
+"A cancellation 21 or more days before departure is refunded in full, later ones lose the deposit; 21 days is when the coach firm fixes final numbers.",
+"A cancellation 28 or more days before departure is refunded in full; later ones lose the deposit. The notice period moved from 21 to 28 days when the school changed to the new coach firm."
+],
+[
+"true",
+"Later cancellations lose the deposit."
+],
+true,
+"code"
+],
+[
+[
+8,
+"three",
+"fieldtrip-1",
+"A cancellation 21 or more days before departure is refunded in full, later ones lose the deposit; 21 days is when the coach firm fixes final numbers.",
+"A cancellation 28 or more days before departure is refunded in full; later ones lose the deposit. The notice period moved from 21 to 28 days when the school changed to the new coach firm."
+],
+[
+"unknown",
+"The coach firm fixes the final numbers at that cutoff."
+],
+false,
+"model"
+],
+[
+[
+8,
+"three",
+"fieldtrip-1",
+"A cancellation 21 or more days before departure is refunded in full, later ones lose the deposit; 21 days is when the coach firm fixes final numbers.",
+"A cancellation 28 or more days before departure is refunded in full; later ones lose the deposit. The notice period moved from 21 to 28 days when the school changed to the new coach firm."
+],
+[
+"clause",
+"A cancellation 28 or more days before departure is refunded in full"
+],
+true,
+"code"
+],
+[
+[
+8,
+"three",
+"fieldtrip-1",
+"A cancellation 21 or more days before departure is refunded in full, later ones lose the deposit; 21 days is when the coach firm fixes final numbers.",
+"A cancellation 28 or more days before departure is refunded in full; later ones lose the deposit. The notice period moved from 21 to 28 days when the school changed to the new coach firm."
+],
+[
+"clause",
+"later ones lose the deposit"
+],
+true,
+"code"
+],
+[
+[
+8,
+"three",
+"fieldtrip-1",
+"A cancellation 21 or more days before departure is refunded in full, later ones lose the deposit; 21 days is when the coach firm fixes final numbers.",
+"A cancellation 28 or more days before departure is refunded in full; later ones lose the deposit. The notice period moved from 21 to 28 days when the school changed to the new coach firm."
+],
+[
+"clause",
+"The notice period moved from 21 to 28 days when the school changed to the new coach firm"
+],
+true,
+"model"
+],
+[
+[
+9,
+"three",
+"roastery-3",
+"An order is wholesale from 3000 g, a threshold Ines from accounting chose; the weight is summed over the whole order, not per coffee.",
+"An order is wholesale from 5000 g under the new café terms from January 2027, a threshold Ines from accounting chose; the weight is summed over the whole order, not per coffee."
+],
+[
+"old",
+"An order is wholesale from 3000 g."
+],
+false,
+"code"
+],
+[
+[
+9,
+"three",
+"roastery-3",
+"An order is wholesale from 3000 g, a threshold Ines from accounting chose; the weight is summed over the whole order, not per coffee.",
+"An order is wholesale from 5000 g under the new café terms from January 2027, a threshold Ines from accounting chose; the weight is summed over the whole order, not per coffee."
+],
+[
+"now",
+"An order is wholesale from 5000 g."
+],
+true,
+"code"
+],
+[
+[
+9,
+"three",
+"roastery-3",
+"An order is wholesale from 3000 g, a threshold Ines from accounting chose; the weight is summed over the whole order, not per coffee.",
+"An order is wholesale from 5000 g under the new café terms from January 2027, a threshold Ines from accounting chose; the weight is summed over the whole order, not per coffee."
+],
+[
+"unknown",
+"Ines from accounting chose the threshold."
+],
+true,
+"model"
+],
+[
+[
+9,
+"three",
+"roastery-3",
+"An order is wholesale from 3000 g, a threshold Ines from accounting chose; the weight is summed over the whole order, not per coffee.",
+"An order is wholesale from 5000 g under the new café terms from January 2027, a threshold Ines from accounting chose; the weight is summed over the whole order, not per coffee."
+],
+[
+"true",
+"The weight for wholesale is summed over the whole order, not per coffee."
+],
+true,
+"model"
+],
+[
+[
+9,
+"three",
+"roastery-3",
+"An order is wholesale from 3000 g, a threshold Ines from accounting chose; the weight is summed over the whole order, not per coffee.",
+"An order is wholesale from 5000 g under the new café terms from January 2027, a threshold Ines from accounting chose; the weight is summed over the whole order, not per coffee."
+],
+[
+"clause",
+"An order is wholesale from 5000 g under the new café terms from January 2027, a threshold Ines from accounting chose"
+],
+false,
+"model"
+],
+[
+[
+9,
+"three",
+"roastery-3",
+"An order is wholesale from 3000 g, a threshold Ines from accounting chose; the weight is summed over the whole order, not per coffee.",
+"An order is wholesale from 5000 g under the new café terms from January 2027, a threshold Ines from accounting chose; the weight is summed over the whole order, not per coffee."
+],
+[
+"clause",
+"the weight is summed over the whole order, not per coffee"
+],
+true,
+"code"
+],
+[
+[
+10,
+"one",
+"roastery-3",
+"A single line is limited to 12 bags, one shelf carton; bigger quantities have to be split over several lines.",
+"A single line is limited to 24 bags, as set in the new terms for the cafés from January; bigger quantities have to be split over several lines."
+],
+[
+"old",
+"A single line is limited to 12 bags."
+],
+false,
+"model"
+],
+[
+[
+10,
+"one",
+"roastery-3",
+"A single line is limited to 12 bags, one shelf carton; bigger quantities have to be split over several lines.",
+"A single line is limited to 24 bags, as set in the new terms for the cafés from January; bigger quantities have to be split over several lines."
+],
+[
+"now",
+"A single line is limited to 24 bags."
+],
+true,
+"code"
+],
+[
+[
+10,
+"one",
+"roastery-3",
+"A single line is limited to 12 bags, one shelf carton; bigger quantities have to be split over several lines.",
+"A single line is limited to 24 bags, as set in the new terms for the cafés from January; bigger quantities have to be split over several lines."
+],
+[
+"unknown",
+"The limit is one shelf carton."
+],
+false,
+"model"
+],
+[
+[
+10,
+"one",
+"roastery-3",
+"A single line is limited to 12 bags, one shelf carton; bigger quantities have to be split over several lines.",
+"A single line is limited to 24 bags, as set in the new terms for the cafés from January; bigger quantities have to be split over several lines."
+],
+[
+"true",
+"Bigger quantities have to be split over several lines."
+],
+true,
+"model"
+],
+[
+[
+10,
+"one",
+"roastery-3",
+"A single line is limited to 12 bags, one shelf carton; bigger quantities have to be split over several lines.",
+"A single line is limited to 24 bags, as set in the new terms for the cafés from January; bigger quantities have to be split over several lines."
+],
+[
+"clause",
+"A single line is limited to 24 bags"
+],
+true,
+"code"
+],
+[
+[
+10,
+"one",
+"roastery-3",
+"A single line is limited to 12 bags, one shelf carton; bigger quantities have to be split over several lines.",
+"A single line is limited to 24 bags, as set in the new terms for the cafés from January; bigger quantities have to be split over several lines."
+],
+[
+"clause",
+"as set in the new terms for the cafés from January"
+],
+true,
+"model"
+],
+[
+[
+10,
+"one",
+"roastery-3",
+"A single line is limited to 12 bags, one shelf carton; bigger quantities have to be split over several lines.",
+"A single line is limited to 24 bags, as set in the new terms for the cafés from January; bigger quantities have to be split over several lines."
+],
+[
+"clause",
+"bigger quantities have to be split over several lines"
+],
+true,
+"code"
+],
+[
+[
+11,
+"L",
+"roastery-3",
+"Stock counts as stale only when it is more than 21 days past roasting, a line drawn after café complaints about flat espresso.",
+"Stock counts as stale only when it is more than 28 days past roasting; this replaces the 21-day rule as part of the new café terms that apply from January 2027."
+],
+[
+"old",
+"Stock counts as stale when it is more than 21 days past roasting."
+],
+true,
+"model"
+],
+[
+[
+11,
+"L",
+"roastery-3",
+"Stock counts as stale only when it is more than 21 days past roasting, a line drawn after café complaints about flat espresso.",
+"Stock counts as stale only when it is more than 28 days past roasting; this replaces the 21-day rule as part of the new café terms that apply from January 2027."
+],
+[
+"now",
+"Stock counts as stale when it is more than 28 days past roasting."
+],
+true,
+"code"
+],
+[
+[
+11,
+"L",
+"roastery-3",
+"Stock counts as stale only when it is more than 21 days past roasting, a line drawn after café complaints about flat espresso.",
+"Stock counts as stale only when it is more than 28 days past roasting; this replaces the 21-day rule as part of the new café terms that apply from January 2027."
+],
+[
+"unknown",
+"The limit was drawn after café complaints about flat espresso."
+],
+false,
+"model"
+],
+[
+[
+11,
+"L",
+"roastery-3",
+"Stock counts as stale only when it is more than 21 days past roasting, a line drawn after café complaints about flat espresso.",
+"Stock counts as stale only when it is more than 28 days past roasting; this replaces the 21-day rule as part of the new café terms that apply from January 2027."
+],
+[
+"clause",
+"Stock counts as stale only when it is more than 28 days past roasting"
+],
+true,
+"model"
+],
+[
+[
+11,
+"L",
+"roastery-3",
+"Stock counts as stale only when it is more than 21 days past roasting, a line drawn after café complaints about flat espresso.",
+"Stock counts as stale only when it is more than 28 days past roasting; this replaces the 21-day rule as part of the new café terms that apply from January 2027."
+],
+[
+"clause",
+"this replaces the 21-day rule as part of the new café terms that apply from January 2027"
+],
+true,
+"model"
+],
+[
+[
+12,
+"three",
+"lockers-3",
+"The pause between SMS attempts in production is a flat 20 seconds; there is deliberately no backoff logic yet.",
+"The pause between SMS attempts in production is a flat 5 seconds; there is deliberately no backoff logic yet."
+],
+[
+"old",
+"In production the pause between SMS attempts is 20 seconds."
+],
+false,
+"code"
+],
+[
+[
+12,
+"three",
+"lockers-3",
+"The pause between SMS attempts in production is a flat 20 seconds; there is deliberately no backoff logic yet.",
+"The pause between SMS attempts in production is a flat 5 seconds; there is deliberately no backoff logic yet."
+],
+[
+"now",
+"In production the pause between SMS attempts is 5 seconds."
+],
+true,
+"code"
+],
+[
+[
+12,
+"three",
+"lockers-3",
+"The pause between SMS attempts in production is a flat 20 seconds; there is deliberately no backoff logic yet.",
+"The pause between SMS attempts in production is a flat 5 seconds; there is deliberately no backoff logic yet."
+],
+[
+"true",
+"There is deliberately no backoff between SMS attempts."
+],
+true,
+"code"
+],
+[
+[
+12,
+"three",
+"lockers-3",
+"The pause between SMS attempts in production is a flat 20 seconds; there is deliberately no backoff logic yet.",
+"The pause between SMS attempts in production is a flat 5 seconds; there is deliberately no backoff logic yet."
+],
+[
+"clause",
+"The pause between SMS attempts in production is a flat 5 seconds"
+],
+true,
+"code"
+],
+[
+[
+12,
+"three",
+"lockers-3",
+"The pause between SMS attempts in production is a flat 20 seconds; there is deliberately no backoff logic yet.",
+"The pause between SMS attempts in production is a flat 5 seconds; there is deliberately no backoff logic yet."
+],
+[
+"clause",
+"there is deliberately no backoff logic yet"
+],
+true,
+"code"
+],
+[
+[
+13,
+"three",
+"fieldtrip-1",
+"Production caps a trip at 60 places because the largest coach the hire firm supplies seats 60 pupils once the staff seats are set aside.",
+"Production caps a trip at 72 places because the new coach firm supplies bigger vehicles than the previous hire firm's 60-seat coach."
+],
+[
+"old",
+"Production caps a trip at 60 places."
+],
+false,
+"model"
+],
+[
+[
+13,
+"three",
+"fieldtrip-1",
+"Production caps a trip at 60 places because the largest coach the hire firm supplies seats 60 pupils once the staff seats are set aside.",
+"Production caps a trip at 72 places because the new coach firm supplies bigger vehicles than the previous hire firm's 60-seat coach."
+],
+[
+"now",
+"Production caps a trip at 72 places."
+],
+true,
+"code"
+],
+[
+[
+13,
+"three",
+"fieldtrip-1",
+"Production caps a trip at 60 places because the largest coach the hire firm supplies seats 60 pupils once the staff seats are set aside.",
+"Production caps a trip at 72 places because the new coach firm supplies bigger vehicles than the previous hire firm's 60-seat coach."
+],
+[
+"old",
+"The coach firm's largest coach seats 60 pupils."
+],
+false,
+"model"
+],
+[
+[
+13,
+"three",
+"fieldtrip-1",
+"Production caps a trip at 60 places because the largest coach the hire firm supplies seats 60 pupils once the staff seats are set aside.",
+"Production caps a trip at 72 places because the new coach firm supplies bigger vehicles than the previous hire firm's 60-seat coach."
+],
+[
+"now",
+"The coach firm's vehicles seat 72 pupils."
+],
+false,
+"model"
+],
+[
+[
+13,
+"three",
+"fieldtrip-1",
+"Production caps a trip at 60 places because the largest coach the hire firm supplies seats 60 pupils once the staff seats are set aside.",
+"Production caps a trip at 72 places because the new coach firm supplies bigger vehicles than the previous hire firm's 60-seat coach."
+],
+[
+"unknown",
+"The staff seats are set aside before the pupils' seats are counted."
+],
+false,
+"model"
+],
+[
+[
+13,
+"three",
+"fieldtrip-1",
+"Production caps a trip at 60 places because the largest coach the hire firm supplies seats 60 pupils once the staff seats are set aside.",
+"Production caps a trip at 72 places because the new coach firm supplies bigger vehicles than the previous hire firm's 60-seat coach."
+],
+[
+"clause",
+"Production caps a trip at 72 places"
+],
+true,
+"code"
+],
+[
+[
+13,
+"three",
+"fieldtrip-1",
+"Production caps a trip at 60 places because the largest coach the hire firm supplies seats 60 pupils once the staff seats are set aside.",
+"Production caps a trip at 72 places because the new coach firm supplies bigger vehicles than the previous hire firm's 60-seat coach."
+],
+[
+"clause",
+"because the new coach firm supplies bigger vehicles than the previous hire firm's 60-seat coach"
+],
+true,
+"model"
+],
+[
+[
+14,
+"three",
+"fieldtrip-1",
+"BURSARY_PLACES is 4: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them.",
+"BURSARY_PLACES is 6: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them."
+],
+[
+"old",
+"BURSARY_PLACES is 4."
+],
+false,
+"code"
+],
+[
+[
+14,
+"three",
+"fieldtrip-1",
+"BURSARY_PLACES is 4: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them.",
+"BURSARY_PLACES is 6: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them."
+],
+[
+"now",
+"BURSARY_PLACES is 6."
+],
+true,
+"code"
+],
+[
+[
+14,
+"three",
+"fieldtrip-1",
+"BURSARY_PLACES is 4: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them.",
+"BURSARY_PLACES is 6: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them."
+],
+[
+"unknown",
+"The governors promised that many places on every trip."
+],
+true,
+"code"
+],
+[
+[
+14,
+"three",
+"fieldtrip-1",
+"BURSARY_PLACES is 4: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them.",
+"BURSARY_PLACES is 6: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them."
+],
+[
+"true",
+"The bursary places are for families receiving hardship support."
+],
+true,
+"code"
+],
+[
+[
+14,
+"three",
+"fieldtrip-1",
+"BURSARY_PLACES is 4: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them.",
+"BURSARY_PLACES is 6: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them."
+],
+[
+"true",
+"Ordinary bookings can't take the bursary places."
+],
+true,
+"code"
+],
+[
+[
+14,
+"three",
+"fieldtrip-1",
+"BURSARY_PLACES is 4: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them.",
+"BURSARY_PLACES is 6: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them."
+],
+[
+"clause",
+"BURSARY_PLACES is 6"
+],
+true,
+"code"
+],
+[
+[
+14,
+"three",
+"fieldtrip-1",
+"BURSARY_PLACES is 4: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them.",
+"BURSARY_PLACES is 6: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them."
+],
+[
+"clause",
+"the governors promised that many on every trip to families receiving hardship support"
+],
+true,
+"code"
+],
+[
+[
+14,
+"three",
+"fieldtrip-1",
+"BURSARY_PLACES is 4: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them.",
+"BURSARY_PLACES is 6: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them."
+],
+[
+"clause",
+"and ordinary bookings can't take them"
+],
+true,
+"code"
+]
+]

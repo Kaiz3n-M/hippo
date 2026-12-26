@@ -74,3 +74,35 @@ for stages A and B together; at most 900 calls here.
 - For "is this clause backed", the model sees the request, all notes of the
   job and the 40 lines of the repository nearest to the clause, not all of it.
 - "Unknown" statements are not part of the validation of the planted ones.
+
+## Stage A: the result (2026-12-26)
+
+Version 1 meets all three rules.
+
+| | rule | run 1 | run 2 |
+|---|---|---|---|
+| open questions with the same verdict in both runs | at least 95% | 105 of 105 planted, 35 of 35 recorded | |
+| planted faults found | at least 90% | 47 of 48 | 47 of 48 |
+| right things called a fault | at most 5% | 2 of 174 | 2 of 174 |
+
+The code settled 119 of 224 questions on the planted rewrites and 60 of 95 on
+the recorded ones. Two readings differed in 3 of 280 cases. 562 judging calls
+for $1.41, one call to write the planted rewrites for $0.24.
+
+Limits:
+
+- Agreement isn't truth. Reading the 35 open verdicts on recorded
+  replacements by hand, 3 were not what the labels mean, in both runs: notes
+  that say "24 bags from January 2027, replacing the old 12-bag limit" were
+  read as "12 bags holds now", which on the day of the session is so. All
+  three come from one job whose change starts later. New material must have
+  changes that hold at once.
+- The planted rewrites hardly mention the past ("raised from 30"), real ones
+  often do. That kind was only checked on the recorded ones, by hand.
+- The labels, the choice of planted faults and the reading of both are by one
+  agent. The planted faults were written by a model on request; real ones may
+  be subtler.
+- The fault not found: "tried again up to 3 times, ... up to three attempts in
+  all" for an old value of 3 retries. The two false alarms: a fee "equal to
+  the courier's rate" where the same text got its unit wrong, and "ample for a
+  parent" for "plenty for a parent".
