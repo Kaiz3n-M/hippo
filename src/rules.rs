@@ -35,7 +35,7 @@ pub const NOT: &str = "no-rule";
 /// about 2,750 tokens as Haiku 5.5 counts them.
 const MOST: usize = 8000;
 /// An unmarked memory with a higher score than this is shown as a rule.
-const SURE: f32 = 0.75;
+const SURE: f32 = 1.0;
 /// And one over this is proposed to the user.
 const LIKE_ONE: f32 = -0.5;
 /// Unmarked memories looked at, newest first.

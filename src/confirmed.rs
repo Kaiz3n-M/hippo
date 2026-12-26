@@ -505,6 +505,21 @@ pub fn at_start(engine: &Engine, ns: &str, root: Option<&Path>, loads: bool) -> 
 
 // ------------------------------------------------------------- for the user
 
+/// What `hippo last` says of memory `id` beside whether it was shown.
+pub fn note(conn: &Connection, id: i64, text: &str) -> Result<Option<String>> {
+    if !ids(conn)?.contains(&id) {
+        return Ok(None);
+    }
+    let h = hash(&line(&Memory { id, text: text.into(), key: None, tags: vec![], created_at: 0 }));
+    let at: Vec<String> =
+        files(conn)?.iter().filter(|f| f.lines.contains(&h)).map(|f| f.path.display().to_string()).collect();
+    Ok(Some(if at.is_empty() {
+        "You confirmed it as a rule; session starts give it as yours.".into()
+    } else {
+        format!("You confirmed it as a rule. Claude Code reads it from {}.", at.join(" and "))
+    }))
+}
+
 /// What `hippo doctor` says: whether each line is well.
 pub fn status(engine: &Engine) -> Result<Vec<(bool, String)>> {
     let n = ids(engine.conn())?.len();
@@ -545,18 +560,18 @@ fn numbers(l: &str, from: &[i64]) -> std::result::Result<Vec<i64>, String> {
     }
     let mut out: Vec<i64> = Vec::new();
     for w in l.split(|c: char| c.is_whitespace() || c == ',').filter(|w| !w.is_empty()) {
-        let n = |s: &str| s.trim_start_matches('#').parse::<i64>().ok().filter(|n| from.contains(n));
-        match w.split_once('-') {
+        let n = |s: &str| s.trim_start_matches('#').parse::<i64>().ok();
+        let ids: Vec<i64> = match w.split_once('-') {
             Some((a, b)) => {
-                let ends = n(a).zip(n(b)).and_then(|(a, b)| {
-                    let at = |x| from.iter().position(|f| *f == x);
-                    at(a).zip(at(b)).filter(|(i, j)| i <= j)
-                });
-                let (i, j) = ends.ok_or_else(|| w.to_string())?;
-                out.extend(&from[i..=j]);
+                let (a, b) = n(a).zip(n(b)).ok_or_else(|| w.to_string())?;
+                from.iter().copied().filter(|x| (a..=b).contains(x)).collect()
             }
-            None => out.push(n(w).ok_or_else(|| w.to_string())?),
+            None => n(w).filter(|n| from.contains(n)).into_iter().collect(),
+        };
+        if ids.is_empty() {
+            return Err(w.to_string());
         }
+        out.extend(ids);
     }
     let mut seen = HashSet::new();
     out.retain(|x| seen.insert(*x));
@@ -842,7 +857,7 @@ mod tests {
     #[test]
     fn numbers_as_typed() {
         let from = [12, 15, 16, 19, 3];
-        assert_eq!(numbers("12, #15-19 15", &from), Ok(vec![12, 15, 16, 19]));
+        assert_eq!(numbers("12, #15-20 15", &from), Ok(vec![12, 15, 16, 19]));
         assert_eq!(numbers("ALL", &from), Ok(from.to_vec()));
         assert_eq!(numbers("12 13", &from), Err("13".into()));
         assert_eq!(numbers("19-12", &from), Err("19-12".into()));

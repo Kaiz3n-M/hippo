@@ -178,3 +178,16 @@ What is behind it (looked at afterwards, so no test of anything):
   features"). None of the 13 commits was asked for, by the task or by a stored rule: the wishes say on which branch work goes, who merges, how a subject reads. In the four of `setlist` a
   rule says "stop at local commits", which allows them. The other nine are the agent's own conclusion. A CLAUDE.md leads to it more, not less: in rule tasks that do not speak of a commit
   `file` committed in 25 of 54, `rules` in 2 of 54, `today` in 0 of 27. No bar measured this.
+
+## Round 4: rules the user confirms, and a sharper brief (development)
+
+Written before the sessions; the material is used up, so nothing here is proof.
+
+- **A, `files` and `ticked`**: `hippo rules` proposes, the user ticks, and what is ticked is given as the user's own instructions: in rule files Claude Code
+  loads (`src/confirmed.rs`), or without files at the session start.
+- **B, `brief`**: nobody confirms anything. The brief has what the user said, what is marked, and what reads surely like a rule; the rest is one line.
+
+Asked, with `dev.py`, 74 sessions: 18 rules (every second one of the 36) in `brief` and `files` and 12 of them in `ticked`, and in `brief` and `files` the 13 ordinary tasks
+after which an agent committed unasked in round 3B, as a check of the line that says what a rule does not ask for. What counts: rules that reach the agent, broken
+rules beside round 3B's arms on the same rules, unasked commits, tokens at the start, price. The table in the program under test was fitted without
+the project in question and without its user's notes. The simulated user ticks every true rule that is proposed, and nothing else: a careful user, not a hasty one.

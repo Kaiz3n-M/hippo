@@ -232,7 +232,7 @@ def go(a, jobs):
             done[0] += 1
             if done[0] % 10 == 0:
                 print(f"{done[0]} of {len(jobs)}", flush=True)
-    with ThreadPoolExecutor(3) as ex:
+    with ThreadPoolExecutor(getattr(a, "at_once", 3)) as ex:
         list(ex.map(work, jobs))
     if stop:
         raise SystemExit(f"a trial session could see what it is about: {stop[0][:4]}")
