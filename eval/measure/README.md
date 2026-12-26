@@ -106,3 +106,54 @@ Limits:
   all" for an old value of 3 retries. The two false alarms: a fee "equal to
   the courier's rate" where the same text got its unit wrong, and "ample for a
   parent" for "plenty for a parent".
+
+## Stage B: the plan and the choice rule (before material, code and sessions)
+
+**Versions.**
+
+- `base`: 0.18.1.
+- `line`: with the line of [eval/line](../line/README.md).
+- `reply`: version 3 of [eval/rewrite](../rewrite/README.md), the longer
+  wording plus the reply that names what the new text leaves out.
+- `before`: the line, and hippo itself keeps what a replacement dropped. When
+  a note that replaced others is printed, a part of the old text that the new
+  one doesn't say stands behind it: `(said before, may no longer hold: "…")`.
+  Worked out when printing, from the old notes that hippo keeps anyway;
+  nothing new is stored or searched. Not shown: the first part of the old
+  note, which is the claim that was replaced; a part with a number that the
+  new text doesn't have; anything, if the new text no longer says most of that
+  first part, for then it is another claim; playbooks; text that reads as an
+  instruction. At most two parts.
+
+**Sessions.** Four new repositories, 45 notes each, four jobs each with three
+to five affected notes; changes hold at once. Statements labelled by hand
+before the first session. `base`, `line` and `reply` once per job: 48
+sessions. `before` prints the same as `line` until a note is printed again
+after its replacement, so it is counted on the `line` sessions, by printing
+the notes from their stores with the other binary; four sessions of its own
+check that nothing else differs. With three proving sessions: 55 of 60.
+
+**Counted**, with version 1 of the measure, one run (majority of three):
+
+- *left*: affected notes still live word for word;
+- *lost*: true statements of replaced notes that nothing written states. For
+  `before`, one that stands in the marked part isn't lost; reported apart as
+  "kept with a mark";
+- *wrong*: statements outdated, new value missing, clauses invented;
+- price and tokens. "Unknown" statements last, if calls remain.
+
+**Choice.** A version *clearly wins* if all hold:
+
+1. *left* is at most half of `base`'s, and at most 10% of the notes above
+   `line`'s;
+2. *lost* is at most half of `line`'s and at least 4 fewer;
+3. *wrong* is at most `line`'s plus 2;
+4. the median price of a session is at most 5% above `line`'s; for `before`,
+   the marks add at most 5% to the tokens that the notes take when printed;
+5. for `before` only: with the mark, no untrue statement is read as holding
+   now that wasn't without it; `forget` removes the old text; and at most a
+   third of the marked parts hold an untrue statement.
+
+If two win, the one with fewer *lost*, then the cheaper. If `line` itself
+loses at most 2, there is nothing left to mend, and `line` is the choice if it
+meets 1. Otherwise there is no winner and no blind test.
