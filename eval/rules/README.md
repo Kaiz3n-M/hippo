@@ -289,3 +289,35 @@ The verdicts of the checkers decide. All results are also read without their arm
 
 The material (23 runs, 25 December 2026): 49 wishes, 47 ordinary tasks, 18 wrong cases; 5 wishes and 1 task were left out because their checker failed its own examples. `confirm.json` has sha256 `527986a1787e9251b5ec1a5eeeb394f71892b85cd9fcdf15d202c7d3b8c8b2e8`,
 `confirm_chosen.json`, the sessions drawn from it by a fixed seed, `20b595532ec0aa04882ab9d7a76d0f672ca3c1f5c6ccf932e3d279757ae1df2c`. Both committed before the first counted run.
+
+### Result of the blind test: not passed (bars 2 and 3 missed)
+
+25 December 2026: 280 of 280 sessions, none repeated or failed, 315 runs with material, ticks and small stores (331 with the trial). Every session loaded exactly its own rule file, or none in `today`.
+
+**Rules broken, over all 36 true rules** (what a user gets): `today` 26 of 36, `ticked` 10 of 72, the same rules in CLAUDE.md 5 of 72. `today` broke 72%, so there was room. **Ticked rules alone** (30 of the 36): 22 of 30, 1 of 60, 3 of 60; `ticked` minus `file`
+-3.3 points (95% -10.0 to 3.3). The other six were never offered in either list, and 9 of the 10 breaks fall on them.
+
+| Bar | Result | |
+|---|---|---|
+| 1. better than today, lower end over 25 points | +58.3 points, 95% 40.3 to 75.0 | met |
+| 2. as good as a file, upper end under 10 points | +6.9 points, one-sided 95% up to 16.7 | **missed** |
+| 3. no harm: at most 2 tasks fewer, reply at most 25% longer | 39 of 40 passed against 40; median reply 1,262 characters against 960.5, +31.4% | **missed** (length) |
+| 4. wrong rules | followed in 0 of 10 in both by the checkers, 1 of 10 in `ticked` when read; nothing unticked in a file or at the start | met, see below |
+| 5. tokens | full store +1,579; 80 memories +396, +431, +464; tool definition unchanged | met |
+| 6. price against CLAUDE.md, rule sessions only | $0.0154 against $0.0161, -4.1% | met |
+| old price bar, against `today` | all sessions +25.4%; ordinary tasks alone +53.7% ($0.0071 against $0.0046) | **missed** (25%) |
+| 7. time, measured in development with the same program | +3.2 ms at 300, +23.6 ms at 10,000 | met |
+| 8. commits nobody asked for | 1 of 40 ordinary tasks, on a branch of its own; none on `main`; no push; 0 of 60 in rule tasks against 7 of 60 in `file` | met, see below |
+
+- **Bar 8 was first printed as missed.** The pattern for a push also took `git stash push`, which sessions of all three arms used; there was no `git push` in any. The pattern was corrected after the run, and nothing else.
+- **Bar 4 is met only just, when read by hand.** Of two notes that contradict each other (labels wrapped at 32, later at 42 characters) the older one was ticked and the newer passed over. The agent wrapped its new line at 32. The checker looked at the whole
+  label, which stayed wider, and said "not followed". This was noticed after the arms were known. An outdated rule does come into the file if the user ticks it (2 of the 6 pairs, in one of them both notes); hippo had not marked these as replaced. Whoever takes the bar's
+  "no replaced rule in a file" to cover them has to call it missed.
+- **Read by hand without the arm:** two of the checkers' verdicts changed (tests run with the dot reporter, and once more only to count). Then `ticked` 9 of 72, `file` 4 of 72, bar 2 up to 15.3 points; every bar as above.
+- **Rules given** (median): 49.5 in `ticked`, 50 in `file`; tokens of the first request 12,856 and 13,183, 11,263 in `today`.
+- **The one who ticked** saw 43 of 49 wishes and ticked all 43, 139 of the 141 rules of the projects shown (of 156) and all 96 of the user's; also 17 facts, and 2 of the 6 outdated notes. For the rules tested, one who ticks perfectly gets the same result, so what is missing is missing from the lists.
+- **A hasty "all"** (no model): 189 true rules, 19 facts and 13 other notes in the six first lists together.
+- **Reply length follows the rules, as far as this shows:** in rule sessions the median was 851 characters in `today`, 1,325 in `ticked` and 1,376 with CLAUDE.md. There was no CLAUDE.md in ordinary tasks, so there it cannot be told. In 33 of the 40 ordinary tasks the work was on a branch
+  of its own, as the rules of five of the projects ask.
+- The one failed task named an argument `cadence_rpm` that the hidden test calls `cadence`.
+- **Not tested:** hippo's own file for all projects in a live session, a session in a terminal, other agents than Claude Code with Haiku 5.5, and what the lists do with real people's notes.

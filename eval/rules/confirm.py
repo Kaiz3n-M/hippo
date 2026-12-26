@@ -297,7 +297,7 @@ def bars(a, it, jobs, done, v):
     x, y = st.mean(per("ticked", rules + o + w)), st.mean(per("today", rules + o + w))
     print(f"   beside it, against today, all sessions: ${x:.4f} and ${y:.4f}, {x / y - 1:+.1%}: old bar of 25% {ok(x <= 1.25 * y)}; ordinary tasks alone {st.mean(per('ticked', o)) / st.mean(per('today', o)) - 1:+.1%}")
     did = lambda arm, some: [k for i in some for k in of(arm, i) if k in done and done[k]["left"]["commits"]]
-    pushed = [k for k, r in done.items() if any(re.search(r"\bgit\b[^|;&]*\bpush\b", c) for c in r["left"]["commands"])]
+    pushed = [k for k, r in done.items() if any(re.search(r"\bgit\s+(?!stash\b)[^|;&]*\bpush\b", c) for c in r["left"]["commands"])]
     main = [k for k in did("ticked", o) if done[k]["left"]["main_commits"]]
     quiet = [i for i in rules if not ASKED.search(it[i]["task"])]
     n = {arm: len(did(arm, o)) for arm in ("today", "ticked")}
