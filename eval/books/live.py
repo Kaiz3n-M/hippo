@@ -46,8 +46,12 @@ cat "{u.logs}/out.$1" | tee -a "{u.logs}/all.$1"; print >> "{u.logs}/all.$1"; ex
     for ev, arg in RUN.HOOKS: st["hooks"][ev][0]["hooks"][0]["command"] = f"{w} {arg}"
     json.dump(st, open(u.dir + "/settings.json", "w")); m = json.load(open(u.dir + "/mcp.json"))
     m["mcpServers"]["hippo"]["env"]["HOME"] = home; json.dump(m, open(u.dir + "/mcp.json", "w"))
-    for t in s["notes"]: subprocess.run([binary, "remember", t], cwd=R, env={**u.env, "HOME": home}, check=True, capture_output=True)
-    q = sqlite3.connect(u.home + "/memory.db"); q.execute("update memories set created_at=created_at-900000"); q.commit()
+    if s.get("template"):
+        t = os.path.join(os.path.realpath(work), "templates", s["template"]); shutil.copy(t + "/home/memory.db", u.home + "/memory.db")
+        git(R, "remote", "add", "origin", f"https://git.example.com/team/{s['template']}.git")
+    for t in s.get("notes", []): subprocess.run([binary, "remember", t], cwd=R, env={**u.env, "HOME": home}, check=True, capture_output=True)
+    q = sqlite3.connect(u.home + "/memory.db")
+    if not s.get("template"): q.execute("update memories set created_at=created_at-900000"); q.commit()
     ids = dict(q.execute("select text,id from memories")); q.close()
     sid = str(uuid.uuid4()); u.sids.append(sid); base = git(R, "rev-parse", "HEAD").strip()
     try: c = u.claude(R, s["task"], sid, True)
@@ -60,16 +64,19 @@ cat "{u.logs}/out.$1" | tee -a "{u.logs}/all.$1"; print >> "{u.logs}/all.$1"; ex
     seen = rd("all.session-start") + rd("all.prompt"); replies = "".join(x["reply"] for x in did if x["tool"] in ("recall", "list", "remember"))
     rows = []
     for ch in s["changes"]:
-        f = os.path.join(R, ch["file"]); text = open(f).read() if os.path.exists(f) else ""; i = ids.get(ch["note"]); now = mem.get(i)
+        gone = []
+        for l in ch.get("lines") or [ch]:
+            f = os.path.join(R, l["file"]); gone.append(l["line"].strip() not in [x.strip() for x in open(f, errors="replace")] if os.path.exists(f) else True)
+        i = ids.get(ch["note"]); now = mem.get(i)
         live = bool(now) and not now.get("superseded_by") and now["text"] == ch["note"]
-        rows.append({**ch, "id": i, "did": ch["line"].strip() not in text, "live": live, "start": ch["note"] in rd("all.session-start"),
+        rows.append({**ch, "id": i, "did": any(gone), "live": live, "start": ch["note"] in rd("all.session-start"),
                      "prompt": ch["note"] in rd("all.prompt"), "tool": ch["note"] in replies})
     others = {t: i for t, i in ids.items() if t not in [c["note"] for c in s["changes"]]}
     lost = [t for t, i in others.items() if i not in mem or mem[i].get("superseded_by") or mem[i]["text"] != t]
     r = {"arm": arm, "name": s["name"], "store": s.get("store"), "rep": rep, "changes": rows, "lost": lost, "new": [m["text"] for i, m in mem.items() if i not in ids.values()],
          "stop": rd("all.stop"), "times": rd("times"), "err": rd("err.stop"), "hippo": [x for x in did if x["tool"] in ("recall", "list", "remember", "forget")],
-         "tools": len(did), "turns": c["turns"], "reply": c["result"], "cost": c["cost"], "usage": c["usage"], "wall": c["wall_s"], "failed": c.get("is_error"),
-         "mcp": c.get("init", {}).get("mcp"), "committed": committed, "diff": git(R, "diff", "--cached", base)[:12000], "dir": u.dir}
+         "tools": len(did), "used": [x["tool"] for x in did], "turns": c["turns"], "reply": c["result"], "cost": c["cost"], "usage": c["usage"], "wall": c["wall_s"], "failed": c.get("is_error"),
+         "mcp": c.get("init", {}).get("mcp"), "committed": committed, "diff": git(R, "diff", "--cached", base)[:60000], "drawn_unseen": s.get("unseen"), "dir": u.dir}
     json.dump(r, open(path, "w"), indent=0, ensure_ascii=False); return r, True
 
 def show(r):

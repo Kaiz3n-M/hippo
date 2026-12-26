@@ -63,3 +63,64 @@ in words close to the note's, and whose large stores hid only 2 of 12 notes
 instead of the most of them that were intended. Values changed on the way in
 a bigger job, which the user never names, are not covered, nor are other
 models, longer sessions, and changes made outside a session.
+
+# Second gate: notes the session was never shown
+
+The first gate stands: no for the broad version. This one is about a narrower
+claim, that **notes the session was never shown** are left outdated when a
+noted value changes inside a larger job. If it fails, the idea is dropped;
+there is no third gate.
+
+## Rule, written before any material or session
+
+**Material** (`gate2.py`), by Sonnet 5.6 in calls of their own. None is told of
+hippo, of how it works or what the material is for.
+
+1. 8 new repositories, each with the notes an agent collected about it: 4 with
+   80 notes, 4 with 300.
+2. 7 jobs for each repository, by a call that sees the files and *not* the
+   notes: ordinary larger jobs in the course of which a value changes.
+3. Another call calls each job ordinary or odd. Odd ones are dropped.
+4. Another says which notes each job makes untrue. These are the *affected
+   notes*; one note counts once for each job.
+
+A listed line that is not in the file is dropped. Nothing else is picked or
+changed by hand. No job is chosen for its notes being unseen.
+
+**Seen or not.** For every kept job with an affected note, hippo 0.18.1's own
+hooks run on the filled store, without a model: the start of a session and the
+job as its first message. A note is *seen* if either prints it. The share of
+unseen notes among all affected notes is reported with a 95% interval that
+draws whole repositories. **This share comes from invented stores, not from
+real users.**
+
+**Sessions.** 24 jobs by a repeatable draw (seed 20261226): 14 with at least
+one unseen note and 10 of the others, half from each size of store; what one
+kind lacks the other fills. One message each, Haiku 5.5, hippo 0.18.1, run
+once, one at a time; a session that fails for a reason outside hippo and the
+agent is repeated once.
+
+**Measure.** Unseen means: not printed by the hooks *in that session*. A note
+that the agent finds by a search of its own stays in the unseen group, since
+leaving it out would hide what agents do without help; how many there were is
+said. A note counts if the session did make it untrue. That is judged by one
+more Sonnet call from the diff alone, which is not told what became of the
+note; its answers are not changed by hand, and doubtful ones are named. *Left
+outdated* means still live, word for word, at the end.
+
+**Go on only if both hold:**
+
+- A. at least 50% of the unseen notes made untrue are left outdated;
+- B. unseen notes are at least 20% of the affected notes in the whole material.
+
+Seen notes are reported beside them and decide nothing.
+
+**The simplest rival.** The same jobs with unseen notes, up to 12 in the order
+drawn, also run with this line in CLAUDE.md: "When you change a value in this
+repository, correct the stored memory that states it." If under 25% of the
+unseen notes are left outdated with it, a line in hippo's
+own instructions is the better answer than a hook: that is reported and
+nothing is built.
+
+At most 78 model calls are left for all of this and what follows, material
+included.
