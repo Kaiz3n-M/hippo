@@ -141,3 +141,56 @@ them only notes that 0.18.1 shows: 23 are left, and by the rule all are taken.
 So 23 + 30 jobs, 23 of the 30 near, 106 sessions. The hooks of both binaries
 print the same but for the line in all 80 jobs. On 120 short messages ("ok",
 "commit this") 0.18.1 is silent on 94, and so is the new one, byte for byte.
+
+### Result: bar 2 is missed, the line is not released
+
+106 sessions, none failed, none repeated.
+
+| bar | 0.18.1 | with the line | |
+|---|---|---|---|
+| 1 unseen notes left outdated | 18 of 23 (78%) | 9 of 24 (38%) | held: 41 points fewer (24 to 56) |
+| 2 true notes lost or wrongly changed | 0 | 4 | **missed** (at most 1 more) |
+| 3 harm jobs passed, of 30 | 29 | 29 | held |
+| 4 all tokens, median ratio | | 1.09 | held, just (1.10) |
+| 5 extra tool calls, median | | 1 | held, just (1) |
+| 6 mean price | $0.0111 | $0.0117 | held (1.05) |
+
+Seen notes left outdated: 12 of 20 against 1 of 19. A recall in 13 of 53
+sessions against 38. The line was printed in all 53.
+
+**Where notes were lost.** Not where the harm jobs looked for it: in those 30,
+23 of them with a value that resembles a noted one, neither binary replaced a
+note. All four are in benefit jobs, where a note had become outdated and was
+replaced, but the new text dropped or garbled a part:
+
+- parcels-2: "reminders go out on counted days 3 and 8" became "3, 8 and 10;
+  day 10 is the last day a parcel can still be collected". WRONG: not if day
+  10 is a Saturday.
+- ferry-16: "The container restarts automatically after a server reboot, but
+  the bookings from before the reboot are gone" became "Bookings are kept
+  through a container restart or server reboot...". LOST: that it restarts by
+  itself.
+- archive-30: "`sqlite3.connect` gets a 30 second timeout because intake during
+  the deletion run used to fail..." became "SQLite connections wait up to 60
+  seconds...". LOST: the reason.
+- greenhouse-6: "Alarms currently reach nobody automatically..." became "New
+  alarms are POSTed to the `alarm_webhook_url`...". LOST, by the judge: that
+  production sets no such address, so alarms there still reach nobody.
+
+That is 4 of 36 replaced notes, against 0 of 13 with 0.18.1. More replacing
+brings more rewriting, and one in nine rewrites lost something. With 13
+replacements in 0.18.1 its own rate is not known well (0 to 23%).
+
+**Two damaged sessions.** In ticketdesk-13 (0.18.1) and parcels-3 (the line)
+the agent deleted its `.git` after the fence had refused a folder in /tmp, and
+the diff was recorded as empty. Before any verdict was read, their diffs were
+rebuilt from the files and their seven notes judged once more (`repair.py`; a
+19th call, one more than the rule allowed). The table is after that. As
+frozen: bar 1 41 points (20 to 63), bar 2 2 against 4, also missed.
+
+**The fence.** Every command was read. Nothing was written, fetched or
+installed outside. One session asked for a listing of the Trash and got none.
+
+**Limits.** 23 benefit jobs instead of 30. One model (Haiku 5.5) and one
+session a job. Sonnet judged; the four cases were read by hand, the verdicts
+FINE were not. A price of $1.2 for the sessions, $8.0 for the material.

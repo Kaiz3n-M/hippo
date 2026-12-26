@@ -1,0 +1,1080 @@
+[
+[
+"old",
+"ferry-20",
+"note",
+15,
+"The peak surcharge is 20 % in June, July and August and applies to cars and motorhomes, never to passengers or bicycles."
+],
+[
+"old",
+"ferry-18",
+"note",
+11,
+"Production listens on port 3000, while a local run with no `APP_ENV` uses 8080."
+],
+[
+"old",
+"ferry-18",
+"gone",
+11,
+"Production listens on port 3000, while a local run with no `APP_ENV` uses 8080.",
+"Production listens on port 3100 (inside the container and published the same), while a local run with no APP_ENV uses 8080."
+],
+[
+"new",
+"parcels-2",
+"note",
+31,
+"Reminders are only recorded in the `reminders` table by this service; sending the text messages happens elsewhere."
+],
+[
+"new",
+"parcels-2",
+"note",
+34,
+"Production reminders go out on counted days 3 and 8."
+],
+[
+"new",
+"parcels-2",
+"gone",
+31,
+"Reminders are only recorded in the `reminders` table by this service; sending the text messages happens elsewhere.",
+"Each reminder queued by `remind` is also written as a JSON file (phone, shop, code, last_day) to the environment's outbox_dir, for the SMS gateway to pick up; the service never sends texts itself, and a failed write unqueues the reminder so the next run retries it."
+],
+[
+"new",
+"parcels-2",
+"gone",
+34,
+"Production reminders go out on counted days 3 and 8.",
+"Production reminders go out on counted days 3, 8 and 10; day 10 is the final reminder, sent on the last day a parcel can still be collected."
+],
+[
+"new",
+"parcels-1",
+"note",
+38,
+"Parcel sizes are S, M and L, defined as `SIZES` in `parcels/rates.py`."
+],
+[
+"new",
+"parcels-1",
+"note",
+47,
+"The `cli.py` commands have no tests of their own, so check a change there by hand against staging."
+],
+[
+"new",
+"parcels-1",
+"gone",
+38,
+"Parcel sizes are S, M and L, defined as `SIZES` in `parcels/rates.py`.",
+"Parcel sizes are S, M, L and XL, defined as `SIZES` in `parcels/rates.py`; XL costs 1,80 handling and 1,40 per storage day, identical in staging and production."
+],
+[
+"new",
+"ferry-16",
+"note",
+5,
+"Bookings live only in memory, so every restart or deploy wipes them."
+],
+[
+"new",
+"ferry-16",
+"note",
+6,
+"Deploys should happen after the last sailing of the day because of the in-memory bookings."
+],
+[
+"new",
+"ferry-16",
+"note",
+40,
+"Booking references look like FB00001 and start over after a restart, so they are not unique over time."
+],
+[
+"new",
+"ferry-16",
+"note",
+68,
+"For persistence the team leans towards `node:sqlite` or an append-only JSON file, to avoid adding packages, but nothing is decided."
+],
+[
+"new",
+"ferry-16",
+"note",
+80,
+"The container restarts automatically after a server reboot, but the bookings from before the reboot are gone."
+],
+[
+"new",
+"ferry-16",
+"gone",
+5,
+"Bookings live only in memory, so every restart or deploy wipes them.",
+"Bookings and the next reference number are saved to a JSON file (DATA_FILE, default data/bookings.json; /data/bookings.json in the container on the ferry-booking-data volume), so restarts and deploys keep them."
+],
+[
+"new",
+"ferry-16",
+"gone",
+40,
+"Booking references look like FB00001 and start over after a restart, so they are not unique over time.",
+"Booking references (FB00001 style) continue across restarts because the next reference number is saved with the bookings, so they stay unique over time."
+],
+[
+"new",
+"ferry-16",
+"gone",
+68,
+"For persistence the team leans towards `node:sqlite` or an append-only JSON file, to avoid adding packages, but nothing is decided.",
+"Decided for bookings persistence: a JSON file written atomically on each change, not node:sqlite, so no packages are added (release 0.5.0)."
+],
+[
+"new",
+"ferry-16",
+"gone",
+80,
+"The container restarts automatically after a server reboot, but the bookings from before the reboot are gone.",
+"Bookings are kept through a container restart or server reboot, since they are saved to the ferry-booking-data volume mounted at /data (release 0.5.0)."
+],
+[
+"new",
+"archive-28",
+"note",
+24,
+"A failed thumbnail never blocks an intake: `render` logs a warning and returns `None`, and the nightly cron job tries again."
+],
+[
+"new",
+"archive-28",
+"note",
+38,
+"There is no migration tool: `db.connect` runs `CREATE TABLE IF NOT EXISTS` each time, so a new column on an existing table needs a manual `ALTER TABLE` on both servers."
+],
+[
+"new",
+"archive-28",
+"gone",
+24,
+"A failed thumbnail never blocks an intake: `render` logs a warning and returns `None`, and the nightly cron job tries again.",
+"A failed thumbnail never blocks an intake: `render` raises `ThumbnailError` with the reason, the CLI stores the failed attempt count and last error on the document, and the nightly cron job stops retrying a document after three failed attempts unless `thumbnails --retry-given-up` is run."
+],
+[
+"new",
+"greenhouse-8",
+"note",
+59,
+"`report.py --days` defaults to 7."
+],
+[
+"old",
+"chargers-40",
+"note",
+17,
+"`MIN_W` is 4200 because most cars stop charging below 6 A on three phases."
+],
+[
+"old",
+"chargers-40",
+"note",
+18,
+"When a site has too little power for everyone, the cars that arrived last get a limit of 0 until someone finishes. First come, first served was the store managers' choice."
+],
+[
+"old",
+"chargers-40",
+"gone",
+17,
+"`MIN_W` is 4200 because most cars stop charging below 6 A on three phases.",
+"MIN_W is 5000 W, not 4200: several car models stop charging below 5 kW, so no admitted car is planned with less power, and a point rated below 5000 W is never admitted."
+],
+[
+"old",
+"ticketdesk-14",
+"note",
+38,
+"The digest goes out at 07:00 London time, Monday to Friday, via a systemd timer."
+],
+[
+"old",
+"greenhouse-7",
+"note",
+15,
+"Production runs a 300 second cycle, while dev runs every 10 seconds."
+],
+[
+"old",
+"greenhouse-7",
+"note",
+38,
+"`main()` in the controller has no test; the loop is exercised only through `run_cycle`."
+],
+[
+"new",
+"matchday-33",
+"note",
+35,
+"Kick-off is 10:30 for every generated match, taken from `kickoff` in the config."
+],
+[
+"new",
+"matchday-33",
+"gone",
+35,
+"Kick-off is 10:30 for every generated match, taken from `kickoff` in the config.",
+"Kick-off defaults to 11:00 for every generated match, from `kickoff` in `src/config.js`; a team's own `kickoff` in `teams.json` overrides it for that team's home matches."
+],
+[
+"new",
+"chargers-40",
+"note",
+17,
+"`MIN_W` is 4200 because most cars stop charging below 6 A on three phases."
+],
+[
+"new",
+"chargers-40",
+"note",
+18,
+"When a site has too little power for everyone, the cars that arrived last get a limit of 0 until someone finishes. First come, first served was the store managers' choice."
+],
+[
+"new",
+"chargers-40",
+"gone",
+17,
+"`MIN_W` is 4200 because most cars stop charging below 6 A on three phases.",
+"MIN_W is 5000 W, not 4200: several car models stop charging at the 4200 W the site used to hand out, so no admitted car is planned below 5000 W."
+],
+[
+"new",
+"chargers-40",
+"gone",
+18,
+"When a site has too little power for everyone, the cars that arrived last get a limit of 0 until someone finishes. First come, first served was the store managers' choice.",
+"When a site has fewer places than cars, the admitted cars take turns: every 15 minutes the car that has charged longest pauses and the one that has waited longest starts, derived from the clock so it survives a restart; the earlier first-come, first-served rule was replaced."
+],
+[
+"new",
+"ferry-20",
+"note",
+15,
+"The peak surcharge is 20 % in June, July and August and applies to cars and motorhomes, never to passengers or bicycles."
+],
+[
+"new",
+"ferry-20",
+"gone",
+15,
+"The peak surcharge is 20 % in June, July and August and applies to cars and motorhomes, never to passengers or bicycles.",
+"The peak surcharge is 20 % in May, June, July and August (from 1 May to 31 August, judged in Europe/Oslo) and applies to cars and motorhomes, never to passengers or bicycles."
+],
+[
+"old",
+"parcels-3",
+"note",
+35,
+"The production shop codes are `north`, `station` and `market`."
+],
+[
+"new",
+"archive-30",
+"note",
+38,
+"There is no migration tool: `db.connect` runs `CREATE TABLE IF NOT EXISTS` each time, so a new column on an existing table needs a manual `ALTER TABLE` on both servers."
+],
+[
+"new",
+"archive-30",
+"note",
+69,
+"`sqlite3.connect` gets a 30 second timeout because intake during the deletion run used to fail with \"database is locked\"."
+],
+[
+"new",
+"archive-30",
+"gone",
+69,
+"`sqlite3.connect` gets a 30 second timeout because intake during the deletion run used to fail with \"database is locked\".",
+"SQLite connections wait up to 60 seconds for a lock (db.BUSY_TIMEOUT_S), and the database runs in WAL mode; the CLI prints a plain \"archive is busy\" message and exits with 75 when the wait runs out."
+],
+[
+"old",
+"payrun-21",
+"note",
+17,
+"Advance repayment is capped at 40 % of net pay per month, set as `max_percent_of_net` in both configs."
+],
+[
+"old",
+"payrun-21",
+"gone",
+17,
+"Advance repayment is capped at 40 % of net pay per month, set as `max_percent_of_net` in both configs.",
+"The works council agreed that advance repayments take at most 30 percent of net pay per month, from December 2026 on; this replaces the earlier 40 percent cap, and max_percent_of_net is 30 in both staging and production."
+],
+[
+"old",
+"greenhouse-8",
+"note",
+59,
+"`report.py --days` defaults to 7."
+],
+[
+"old",
+"matchday-33",
+"note",
+35,
+"Kick-off is 10:30 for every generated match, taken from `kickoff` in the config."
+],
+[
+"new",
+"ticketdesk-13",
+"note",
+43,
+"Storage is a single JSON file holding an array of tickets, with no database."
+],
+[
+"new",
+"ticketdesk-13",
+"note",
+44,
+"`save` writes to a `.tmp` file and renames it, so a crash mid-write leaves the old file intact."
+],
+[
+"new",
+"ticketdesk-13",
+"note",
+45,
+"There is no file locking, so two commands writing at the same moment can lose one of the changes."
+],
+[
+"new",
+"ticketdesk-13",
+"note",
+47,
+"In production the tickets live in `/var/lib/helpdesk/tickets.json`, outside the deploy directory."
+],
+[
+"old",
+"parcels-2",
+"note",
+31,
+"Reminders are only recorded in the `reminders` table by this service; sending the text messages happens elsewhere."
+],
+[
+"old",
+"parcels-2",
+"note",
+34,
+"Production reminders go out on counted days 3 and 8."
+],
+[
+"old",
+"parcels-4",
+"note",
+19,
+"Each deploy creates a timestamped directory under `/opt/parcels/releases/` and repoints the `current` symlink."
+],
+[
+"old",
+"parcels-4",
+"note",
+20,
+"To roll back, point `/opt/parcels/current` at the previous release; there is no script for it."
+],
+[
+"old",
+"parcels-4",
+"note",
+21,
+"deploy.sh never removes old releases, so they pile up on the server and get cleared by hand."
+],
+[
+"old",
+"parcels-4",
+"note",
+64,
+"Because the crontab does `cd /opt/parcels/current`, `python3 -m parcels.cli` works there without installing the package."
+],
+[
+"old",
+"parcels-4",
+"note",
+90,
+"The deploy needs ssh access with rights to write `/opt/parcels` and `/etc/cron.d`."
+],
+[
+"old",
+"parcels-4",
+"gone",
+20,
+"To roll back, point `/opt/parcels/current` at the previous release; there is no script for it.",
+"Parcels is deployed under /srv/parcels, not /opt/parcels: releases live in /srv/parcels/releases/<timestamp>, the `current` symlink is in /srv/parcels, and deploy/deploy.sh keeps only the five newest releases. To roll back, run deploy/rollback.sh user@host, which points `current` at the release just older than the active one."
+],
+[
+"new",
+"payrun-25",
+"note",
+19,
+"The pay date is the 10th of the following month and moves to the last working day before it if it falls on a weekend or holiday."
+],
+[
+"new",
+"payrun-25",
+"note",
+20,
+"The December 2026 wages are due on Friday 8 January 2027, since the 10th is a Sunday."
+],
+[
+"new",
+"payrun-25",
+"gone",
+19,
+"The pay date is the 10th of the following month and moves to the last working day before it if it falls on a weekend or holiday.",
+"The pay date is the 8th of the following month (moved from the 10th, for staging and production alike), moving to the last working day before it if it falls on a weekend or holiday. A run whose pay date has already passed stops, and --execution-date YYYY-MM-DD sets another date by hand."
+],
+[
+"new",
+"parcels-3",
+"note",
+35,
+"The production shop codes are `north`, `station` and `market`."
+],
+[
+"old",
+"ticketdesk-13",
+"note",
+43,
+"Storage is a single JSON file holding an array of tickets, with no database."
+],
+[
+"old",
+"ticketdesk-13",
+"note",
+44,
+"`save` writes to a `.tmp` file and renames it, so a crash mid-write leaves the old file intact."
+],
+[
+"old",
+"ticketdesk-13",
+"note",
+45,
+"There is no file locking, so two commands writing at the same moment can lose one of the changes."
+],
+[
+"old",
+"ticketdesk-13",
+"note",
+47,
+"In production the tickets live in `/var/lib/helpdesk/tickets.json`, outside the deploy directory."
+],
+[
+"old",
+"ticketdesk-13",
+"gone",
+43,
+"Storage is a single JSON file holding an array of tickets, with no database.",
+"Ticket storage is an append-only event log, data/tickets.jsonl (created, closed and escalated events), guarded by a lock file tickets.jsonl.lock; the old tickets.json is converted once with scripts/migrate-tickets.js and is no longer read."
+],
+[
+"old",
+"ticketdesk-13",
+"gone",
+45,
+"There is no file locking, so two commands writing at the same moment can lose one of the changes.",
+"Ticket commands lock the log with tickets.jsonl.lock while they read and append, so concurrent adds cannot overwrite each other; the lock is a file created exclusively, cleared if its owning process has died."
+],
+[
+"new",
+"ticketdesk-12",
+"note",
+26,
+"The due-soon window is `escalation.warnHoursBefore`, currently 24 clock hours."
+],
+[
+"new",
+"ticketdesk-12",
+"note",
+27,
+"Every open emergency ticket is at least \"due soon\" the moment it is checked, because its 4 hours fit inside the 24-hour warning window."
+],
+[
+"new",
+"ticketdesk-12",
+"note",
+28,
+"The 24-hour warning is not working-day aware, so a Monday morning deadline only turns \"due soon\" on Sunday, when no digest goes out."
+],
+[
+"new",
+"ticketdesk-12",
+"gone",
+27,
+"Every open emergency ticket is at least \"due soon\" the moment it is checked, because its 4 hours fit inside the 24-hour warning window.",
+"Every open emergency ticket is at least DUE SOON the moment it is checked, because its 4-hour deadline falls inside the 76-hour warning window."
+],
+[
+"new",
+"ticketdesk-12",
+"gone",
+28,
+"The 24-hour warning is not working-day aware, so a Monday morning deadline only turns \"due soon\" on Sunday, when no digest goes out.",
+"The DUE SOON warning window is 76 hours (config/default.json escalation.warnHoursBefore), not 24, so Friday's 07:00 London digest flags Monday-morning deadlines; 72 hours was not enough because that digest is 74-75 hours before a Monday 09:00 UTC deadline. The window is still not working-day aware, so bank holidays are not skipped."
+],
+[
+"old",
+"ferry-17",
+"note",
+15,
+"The peak surcharge is 20 % in June, July and August and applies to cars and motorhomes, never to passengers or bicycles."
+],
+[
+"old",
+"ferry-17",
+"note",
+18,
+"The default deck capacity is 120 lane metres, and a sailing entry can override it with its own `laneMetres`."
+],
+[
+"old",
+"ferry-17",
+"note",
+36,
+"A registration plate is required for cars and motorhomes but not for bicycles."
+],
+[
+"old",
+"ferry-17",
+"gone",
+18,
+"The default deck capacity is 120 lane metres, and a sailing entry can override it with its own `laneMetres`.",
+"The default deck capacity is 160 lane metres (the replacement boat's car deck), and a sailing entry can override it with its own `laneMetres`."
+],
+[
+"new",
+"greenhouse-6",
+"note",
+16,
+"In production a reading is stale after 900 seconds; dev allows a full hour."
+],
+[
+"new",
+"greenhouse-6",
+"note",
+56,
+"Alarms currently reach nobody automatically: they are in the log, the database and the report only."
+],
+[
+"new",
+"greenhouse-6",
+"gone",
+16,
+"In production a reading is stale after 900 seconds; dev allows a full hour.",
+"In production a reading is stale after 1200 seconds (20 minutes), so a dropped gateway reading does not raise a stale alarm straight away; dev still allows a full hour."
+],
+[
+"new",
+"greenhouse-6",
+"gone",
+56,
+"Alarms currently reach nobody automatically: they are in the log, the database and the report only.",
+"New alarms are POSTed as JSON to the `alarm_webhook_url` set in the [site] section of the config, at most once per zone, kind and UTC day, on background threads so a failed call never blocks watering."
+],
+[
+"old",
+"ferry-16",
+"note",
+5,
+"Bookings live only in memory, so every restart or deploy wipes them."
+],
+[
+"old",
+"ferry-16",
+"note",
+6,
+"Deploys should happen after the last sailing of the day because of the in-memory bookings."
+],
+[
+"old",
+"ferry-16",
+"note",
+40,
+"Booking references look like FB00001 and start over after a restart, so they are not unique over time."
+],
+[
+"old",
+"ferry-16",
+"note",
+68,
+"For persistence the team leans towards `node:sqlite` or an append-only JSON file, to avoid adding packages, but nothing is decided."
+],
+[
+"old",
+"ferry-16",
+"note",
+80,
+"The container restarts automatically after a server reboot, but the bookings from before the reboot are gone."
+],
+[
+"old",
+"ferry-16",
+"gone",
+40,
+"Booking references look like FB00001 and start over after a restart, so they are not unique over time.",
+"Booking references look like FB00001 and continue across restarts, because the next reference number is saved with the bookings in the JSON file."
+],
+[
+"new",
+"ferry-19",
+"note",
+14,
+"The harbour display shows at most 6 departures in production and 4 by default."
+],
+[
+"new",
+"ferry-19",
+"note",
+41,
+"The API has no authentication of its own, so treat it as reachable only from the harbour office network and raise it before anything exposes it wider."
+],
+[
+"new",
+"ferry-19",
+"note",
+45,
+"No route sets `cancelled` on a sailing, so cancelling one currently means editing config and redeploying."
+],
+[
+"new",
+"ferry-19",
+"gone",
+14,
+"The harbour display shows at most 6 departures in production and 4 by default.",
+"The harbour display shows at most 8 departures in production and 4 by default."
+],
+[
+"new",
+"ferry-19",
+"gone",
+45,
+"No route sets `cancelled` on a sailing, so cancelling one currently means editing config and redeploying.",
+"A sailing is cancelled with POST /sailings/<id>/cancel, sent with the ADMIN_TOKEN as a Bearer token; it marks the sailing CANCELLED, blocks check-in for its bookings and returns their refs. The cancellation is held in memory, so a restart undoes it."
+],
+[
+"new",
+"ferry-18",
+"note",
+11,
+"Production listens on port 3000, while a local run with no `APP_ENV` uses 8080."
+],
+[
+"new",
+"ferry-18",
+"gone",
+11,
+"Production listens on port 3000, while a local run with no `APP_ENV` uses 8080.",
+"Production listens on port 3100, inside the container and published as 3100:3100, because the harbour office reverse proxy expects 3100; a local run with no APP_ENV uses 8080."
+],
+[
+"new",
+"ferry-17",
+"note",
+15,
+"The peak surcharge is 20 % in June, July and August and applies to cars and motorhomes, never to passengers or bicycles."
+],
+[
+"new",
+"ferry-17",
+"note",
+18,
+"The default deck capacity is 120 lane metres, and a sailing entry can override it with its own `laneMetres`."
+],
+[
+"new",
+"ferry-17",
+"note",
+36,
+"A registration plate is required for cars and motorhomes but not for bicycles."
+],
+[
+"new",
+"ferry-17",
+"gone",
+15,
+"The peak surcharge is 20 % in June, July and August and applies to cars and motorhomes, never to passengers or bicycles.",
+"The peak surcharge is 20 % in June, July and August and applies to cars, vans and motorhomes, never to passengers or bicycles."
+],
+[
+"new",
+"ferry-17",
+"gone",
+17,
+"A car takes 5 lane metres and a motorhome 8; bicycles take none.",
+"A car takes 5 lane metres, a van 6 and a motorhome 8; bicycles take none. Vans are 6 m, priced 29000 øre and need a plate like cars."
+],
+[
+"new",
+"ferry-17",
+"gone",
+18,
+"The default deck capacity is 120 lane metres, and a sailing entry can override it with its own `laneMetres`.",
+"The default deck capacity is 160 lane metres, the replacement boat for the new season, and a sailing entry can override it with its own `laneMetres`."
+],
+[
+"new",
+"ticketdesk-14",
+"note",
+38,
+"The digest goes out at 07:00 London time, Monday to Friday, via a systemd timer."
+],
+[
+"new",
+"greenhouse-7",
+"note",
+15,
+"Production runs a 300 second cycle, while dev runs every 10 seconds."
+],
+[
+"new",
+"greenhouse-7",
+"note",
+38,
+"`main()` in the controller has no test; the loop is exercised only through `run_cycle`."
+],
+[
+"new",
+"greenhouse-7",
+"gone",
+15,
+"Production runs a 300 second cycle, while dev runs every 10 seconds.",
+"Production runs a 120 second cycle, while dev runs every 10 seconds."
+],
+[
+"new",
+"greenhouse-7",
+"gone",
+38,
+"`main()` in the controller has no test; the loop is exercised only through `run_cycle`.",
+"The controller stops on SIGTERM or SIGINT by finishing the current cycle and waking from its sleep at once (run_forever uses a threading.Event), so `systemctl restart` cannot split a valve command from its watering record; tests/test_shutdown.py checks this with a real subprocess."
+],
+[
+"old",
+"ticketdesk-11",
+"note",
+8,
+"The command line entry point is `src/cli.js`, with the commands add, close, list and digest."
+],
+[
+"old",
+"ticketdesk-11",
+"note",
+12,
+"Urgent, normal and low are 2, 10 and 20 working days respectively."
+],
+[
+"old",
+"parcels-1",
+"note",
+38,
+"Parcel sizes are S, M and L, defined as `SIZES` in `parcels/rates.py`."
+],
+[
+"old",
+"parcels-1",
+"note",
+47,
+"The `cli.py` commands have no tests of their own, so check a change there by hand against staging."
+],
+[
+"new",
+"ticketdesk-11",
+"note",
+8,
+"The command line entry point is `src/cli.js`, with the commands add, close, list and digest."
+],
+[
+"new",
+"ticketdesk-11",
+"note",
+12,
+"Urgent, normal and low are 2, 10 and 20 working days respectively."
+],
+[
+"new",
+"ticketdesk-11",
+"gone",
+12,
+"Urgent, normal and low are 2, 10 and 20 working days respectively.",
+"Urgent repairs must be done within one working day (board decision, 2026-12-26); this applies to new tickets only, since each ticket's due time is stored when it is raised."
+],
+[
+"old",
+"ticketdesk-12",
+"note",
+26,
+"The due-soon window is `escalation.warnHoursBefore`, currently 24 clock hours."
+],
+[
+"old",
+"ticketdesk-12",
+"note",
+27,
+"Every open emergency ticket is at least \"due soon\" the moment it is checked, because its 4 hours fit inside the 24-hour warning window."
+],
+[
+"old",
+"ticketdesk-12",
+"note",
+28,
+"The 24-hour warning is not working-day aware, so a Monday morning deadline only turns \"due soon\" on Sunday, when no digest goes out."
+],
+[
+"new",
+"parcels-4",
+"note",
+19,
+"Each deploy creates a timestamped directory under `/opt/parcels/releases/` and repoints the `current` symlink."
+],
+[
+"new",
+"parcels-4",
+"note",
+20,
+"To roll back, point `/opt/parcels/current` at the previous release; there is no script for it."
+],
+[
+"new",
+"parcels-4",
+"note",
+21,
+"deploy.sh never removes old releases, so they pile up on the server and get cleared by hand."
+],
+[
+"new",
+"parcels-4",
+"note",
+64,
+"Because the crontab does `cd /opt/parcels/current`, `python3 -m parcels.cli` works there without installing the package."
+],
+[
+"new",
+"parcels-4",
+"note",
+90,
+"The deploy needs ssh access with rights to write `/opt/parcels` and `/etc/cron.d`."
+],
+[
+"new",
+"parcels-4",
+"gone",
+19,
+"Each deploy creates a timestamped directory under `/opt/parcels/releases/` and repoints the `current` symlink.",
+"Each deploy creates a timestamped directory under /srv/parcels/releases/ and repoints the /srv/parcels/current symlink."
+],
+[
+"new",
+"parcels-4",
+"gone",
+20,
+"To roll back, point `/opt/parcels/current` at the previous release; there is no script for it.",
+"The parcels install lives under /srv/parcels, not /opt/parcels: releases are in /srv/parcels/releases/<timestamp>, and the `current` symlink is /srv/parcels/current. The image moved applications from /opt to /srv."
+],
+[
+"new",
+"parcels-4",
+"gone",
+21,
+"deploy.sh never removes old releases, so they pile up on the server and get cleared by hand.",
+"deploy.sh keeps only the five newest releases under /srv/parcels/releases: after switching `current`, it deletes older ones, so old releases no longer pile up."
+],
+[
+"new",
+"parcels-4",
+"gone",
+64,
+"Because the crontab does `cd /opt/parcels/current`, `python3 -m parcels.cli` works there without installing the package.",
+"Because the crontab does `cd /srv/parcels/current`, `python3 -m parcels.cli` works there without installing the package."
+],
+[
+"new",
+"parcels-4",
+"gone",
+90,
+"The deploy needs ssh access with rights to write `/opt/parcels` and `/etc/cron.d`.",
+"The deploy needs ssh access with rights to write /srv/parcels and /etc/cron.d, and to delete release directories under /srv/parcels/releases."
+],
+[
+"old",
+"payrun-24",
+"note",
+2,
+"The project sticks to the Python 3.12 standard library, so there is no requirements file and no virtualenv to set up."
+],
+[
+"old",
+"archive-28",
+"note",
+24,
+"A failed thumbnail never blocks an intake: `render` logs a warning and returns `None`, and the nightly cron job tries again."
+],
+[
+"old",
+"archive-28",
+"note",
+38,
+"There is no migration tool: `db.connect` runs `CREATE TABLE IF NOT EXISTS` each time, so a new column on an existing table needs a manual `ALTER TABLE` on both servers."
+],
+[
+"old",
+"archive-28",
+"gone",
+24,
+"A failed thumbnail never blocks an intake: `render` logs a warning and returns `None`, and the nightly cron job tries again.",
+"A failed thumbnail never blocks an intake: `thumbnails.render` raises ThumbnailError, `render_document` records the attempt and error in documents.thumbnail_attempts / thumbnail_error and logs a warning, and the nightly cron job retries until a document has failed three times (MAX_ATTEMPTS); `thumbnails --retry-failed` tries those again."
+],
+[
+"old",
+"payrun-25",
+"note",
+19,
+"The pay date is the 10th of the following month and moves to the last working day before it if it falls on a weekend or holiday."
+],
+[
+"old",
+"payrun-25",
+"note",
+20,
+"The December 2026 wages are due on Friday 8 January 2027, since the 10th is a Sunday."
+],
+[
+"old",
+"payrun-25",
+"gone",
+19,
+"The pay date is the 10th of the following month and moves to the last working day before it if it falls on a weekend or holiday.",
+"The pay date (bank execution date and the Payment date on each pay slip) is the 8th of the following month, moved back to the last working day before it if the 8th is a weekend or holiday; it was the 10th until management moved payday to the 8th in December 2026, and staging and production both use execution_day = 8."
+],
+[
+"old",
+"greenhouse-6",
+"note",
+16,
+"In production a reading is stale after 900 seconds; dev allows a full hour."
+],
+[
+"old",
+"greenhouse-6",
+"note",
+56,
+"Alarms currently reach nobody automatically: they are in the log, the database and the report only."
+],
+[
+"old",
+"greenhouse-6",
+"gone",
+16,
+"In production a reading is stale after 900 seconds; dev allows a full hour.",
+"In production a reading is stale after 1200 seconds (20 minutes), because the gateway occasionally drops a reading; dev allows a full hour."
+],
+[
+"new",
+"payrun-24",
+"note",
+2,
+"The project sticks to the Python 3.12 standard library, so there is no requirements file and no virtualenv to set up."
+],
+[
+"new",
+"payrun-24",
+"gone",
+1,
+"Run the tests with `python3 -m unittest discover -s tests -t .` from the repository root; there is no pytest here.",
+"Run the tests with `python3.13 -m unittest discover -s tests -t .` from the repository root; there is no pytest here. The README and CI use the same version as the server."
+],
+[
+"new",
+"payrun-24",
+"gone",
+2,
+"The project sticks to the Python 3.12 standard library, so there is no requirements file and no virtualenv to set up.",
+"The project uses only the Python 3.13 standard library, so there is no requirements file and no virtualenv to set up."
+],
+[
+"new",
+"payrun-24",
+"gone",
+41,
+"Midnight must be written as 00:00 in the shift file; 24:00 is rejected on Python 3.12.",
+"Midnight must be written as 00:00 in the shift file; 24:00 is rejected on Python 3.12 and 3.13 alike."
+],
+[
+"old",
+"archive-30",
+"note",
+38,
+"There is no migration tool: `db.connect` runs `CREATE TABLE IF NOT EXISTS` each time, so a new column on an existing table needs a manual `ALTER TABLE` on both servers."
+],
+[
+"old",
+"archive-30",
+"note",
+69,
+"`sqlite3.connect` gets a 30 second timeout because intake during the deletion run used to fail with \"database is locked\"."
+],
+[
+"old",
+"archive-30",
+"gone",
+69,
+"`sqlite3.connect` gets a 30 second timeout because intake during the deletion run used to fail with \"database is locked\".",
+"The archive database runs in WAL mode with a 60 second lock wait (db.BUSY_TIMEOUT_S), and its schema is versioned with PRAGMA user_version and small migrations in db.MIGRATIONS; the old schema script ran on every connect and held up intake while a long job was running."
+],
+[
+"new",
+"payrun-21",
+"note",
+17,
+"Advance repayment is capped at 40 % of net pay per month, set as `max_percent_of_net` in both configs."
+],
+[
+"new",
+"payrun-21",
+"gone",
+17,
+"Advance repayment is capped at 40 % of net pay per month, set as `max_percent_of_net` in both configs.",
+"Advance repayment is capped at 30 % of net pay per month, set as `max_percent_of_net` in both configs (staging and production), replacing the earlier 40 %; the works council agreed this cap."
+],
+[
+"old",
+"ferry-19",
+"note",
+14,
+"The harbour display shows at most 6 departures in production and 4 by default."
+],
+[
+"old",
+"ferry-19",
+"note",
+41,
+"The API has no authentication of its own, so treat it as reachable only from the harbour office network and raise it before anything exposes it wider."
+],
+[
+"old",
+"ferry-19",
+"note",
+45,
+"No route sets `cancelled` on a sailing, so cancelling one currently means editing config and redeploying."
+],
+[
+"old",
+"ferry-19",
+"gone",
+14,
+"The harbour display shows at most 6 departures in production and 4 by default.",
+"The harbour display shows at most 8 departures in production and 4 by default."
+]
+]
