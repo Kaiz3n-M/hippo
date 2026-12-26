@@ -73,3 +73,39 @@ all along now fails after 15 s, not 5.
 Without the first, passive copy of the log (2 runs each, 100 ms disk) the
 longest save was 0.8 and 1.6 s with 3 writers and 3.5 and 2.8 s with 8, against
 0.7 and 1.2 to 1.3 s with it.
+
+# Second round
+
+The first round missed rule 3. Its pause of 20 ms between the parts of an
+import is what made the import slower.
+
+Tried on release builds, a loaded Mac (load 11 to 50), 8,000 notes; median of 5
+runs (4 on the slow disk), longest save also of the worst run:
+
+| | import alone | import, 3 writers | longest save | 100 ms disk: import alone, 3 writers | longest save |
+|---|---|---|---|---|---|
+| 0.18.0 | 1.18 s | 1.81 s | 1.14 (2.59) s | 1.04, 4.24 s | 1.82 (2.38) s |
+| a. no pause | 1.00 s | 1.63 s | 0.30 (0.97) s | 1.01, 2.25 s | 0.57 (0.67) s |
+| b. 20 ms, only if somebody waits (told by a file they touch) | 0.98 s | 1.46 s | 0.37 (0.86) s | 0.98, 2.06 s | 0.49 (0.61) s |
+| b. the same, 10 ms and waits of 8 ms | 0.99 s | 1.70 s | 0.32 (0.60) s | | |
+| c. 10 ms always, waits of 8 ms | 1.09 s | 1.43 s | 0.51 (0.58) s | | |
+| first round, 20 ms always | 1.24 s | 1.45 s | 0.54 (0.82) s | | |
+
+Chosen: a, the simplest; the others differ from it by less than the runs differ
+among themselves.
+
+## Rule for the second round, written before the counted run
+
+Final build against 0.18.0 with the harness, release, interleaved, one run of
+the whole table, nothing left out.
+
+3a. An import of 8,000 notes, alone, beside 1 and beside 3 writers (rest of 20
+    ms), on the normal disk (100 rounds) and the 100 ms disk (40 rounds), 7
+    times each: no save refused; the longest save of all runs at most 1 s; the
+    median import at most 10% longer than 0.18.0's in each of the six cases.
+8. A deletion while another program reads (it lets go only afterwards), by the
+   command, the tool, both ways of the page, and `forget --about`: the reply
+   says that the text is still on disk, it is, and once the reader lets go it is
+   gone from memory.db and memory.db-wal without anyone asking. The reply to
+   any other deletion is what it was. (tests/forget.rs, src/about.rs)
+1, 2, 4 to 7 as in the first round.
