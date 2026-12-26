@@ -154,7 +154,9 @@ pub fn session_start(engine: &mut Engine, ns: &str, root: Option<&Path>, loads: 
     Ok(rules + &brief)
 }
 
-/// The brief, without the memories `had`.
+/// The brief, without the memories `had`: they are where the user's rules are.
+/// They take up their room here all the same, so that a session gets the notes
+/// it got before, and no others in their place.
 fn brief_of(engine: &mut Engine, ns: &str, had: &[i64]) -> Result<String> {
     let mut pools: Vec<Vec<Memory>> = Vec::new();
     // The project under every name it had, then the user.
@@ -166,7 +168,7 @@ fn brief_of(engine: &mut Engine, ns: &str, had: &[i64]) -> Result<String> {
             pool.extend(engine.keyed_and_recent(n, BRIEF_POOL)?);
         }
         // Facts from the manifests are one Stack line, not notes.
-        pool.retain(|m| !stack::is_fact(m.key.as_deref()) && !playbook::is_memory(m) && !had.contains(&m.id));
+        pool.retain(|m| !stack::is_fact(m.key.as_deref()) && !playbook::is_memory(m));
         pools.push(pool);
     }
     let stack_line = if ns == GLOBAL { None } else { stack::line(engine, ns) };
@@ -195,7 +197,7 @@ fn brief_of(engine: &mut Engine, ns: &str, had: &[i64]) -> Result<String> {
     if engine.trace.on() {
         // Until it is shown, below. Those with a key are always looked at, and
         // may be many: that needs no note.
-        for m in all.iter().filter(|m| m.key.is_none()) {
+        for m in all.iter().filter(|m| m.key.is_none() && !had.contains(&m.id)) {
             engine.trace.put(m.id, if inject::flag(&m.text).is_some() { Why::Flagged } else { Why::Room });
         }
     }
@@ -206,7 +208,9 @@ fn brief_of(engine: &mut Engine, ns: &str, had: &[i64]) -> Result<String> {
         for (id, l) in ls {
             if used + l.len() <= cap {
                 used += l.len();
-                shown.push((id, l));
+                if !had.contains(&id) {
+                    shown.push((id, l));
+                }
             }
         }
     }

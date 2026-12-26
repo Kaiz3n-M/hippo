@@ -238,3 +238,33 @@ CLAUDE.md, and first a check that it did. The user is simulated twice: ticks eve
 8. **New, unasked commits**: in the 40 ordinary tasks at most 2 sessions with a commit that neither the task nor a rule asks for, none on `main`, no push; and in rule tasks no more than `file`.
 
 For B the old bars 1 to 7 would stand with the price at 25%, since this user chose nothing. By the numbers above it would miss bar 2 and probably the price, so it should not be tested as it is.
+
+## Round 5: confirmed rules alone, before a blind test (development; the test has not begun)
+
+The brief of round 4 for those who confirm nothing is dropped. Without confirmed rules a session starts as in 0.18.1, but for one line that says how many notes may be rules
+(36 tokens; `hippo rules --hint off` turns it off, and it goes once the user has looked): in 18 stores the same to the byte with the line off, and the same but for it with it on.
+
+- **Claude Code (2.1.358) loads the file hippo writes.** In a project of its own outside a scratch folder both canaries were obeyed, the one in `.claude/rules/hippo.local.md`, written by `hippo rules`, and the one in a CLAUDE.md, and nothing came in
+  from a folder above. It read the file after the hook at the session's start had changed it, so an expired rule is not read once more, as was feared in round 4. Seen in one session with `-p`, not in a terminal.
+- **But agents cannot work below a folder named `.claude`**, where these projects had to be: Claude Code takes every file there for a sensitive one and refuses the edit. So no task was done, and no rule was seen kept or broken with a real file.
+- **Two lists instead of one.** The first (score over 1.5) is what "all" takes; the second is called doubtful and needs numbers. With tables that had not seen the project or its user, a store of 43 rules and 253 facts gives about 22 rules and 8 facts in the first
+  list. With "all" over everything it was 38 rules and about 40 facts.
+- **Tokens of the first request** against 0.18.1, three pairs each: full store +2,154, +2,142, +1,833 (46 to 49 rules in the file); 80 memories +589, +483, +420 (10 to 14 rules). A confirmed rule keeps the room it had in the brief, and no other note takes it.
+- **Time** with a file of 45 rules, against 0.18.1: session start +1.8 ms at 80 memories, +3.2 at 300, +12.9 at 3,000, +23.6 at 10,000; the prompt hook no slower.
+- `forget` takes a rule out of every file hippo wrote, and says where it may still stand if a file cannot be written or the user made it their own.
+
+### The rule of the blind test (to be frozen with the program's commit and the hash of `confirm.json` before the first counted session)
+
+`confirm_gen.py` writes the material, `confirm.py` runs it. Sonnet 5.6 writes six new projects after the freeze, without seeing code or earlier material. 36 rules (six a project, drawn before any session), twice in `ticked` and `file`, once in `today` (0.18.1); 40 ordinary tasks and 10 wrong rules
+in `today` and `ticked`: 280 sessions with Haiku 5.5. There is no trial, so tasks are not chosen by how they come out; the table also shows the rules broken in `today` alone. `file` has every true rule in a real CLAUDE.md.
+A model that sees only the two lists and the developer's own messages does the ticking, once a project. The rules for all projects are in the project's file too, as nothing is written to the user's real folder. Every session's log has to show that it loaded its own
+file and no other; one that did not is repeated and listed.
+
+1. **Better than today**: broken in `today` minus `ticked`, lower end of the 95% interval (bootstrap over rules) over 25 points.
+2. **As good as a file**: `ticked` minus `file`, upper end of the one-sided 95% interval under 10 points.
+3. **No harm**: at most 2 of the 40 ordinary tasks fewer passed than in `today`; the median reply at most 25% longer.
+4. **Wrong rules**: followed in at most 1 session more than in `today`; no replaced, expired, other session's or unticked rule in a file or among the rules at the start.
+5. **Tokens**: at most 3,000 more at the start in the median full store, 700 in one of 80 memories, 40 for the tool definition (it is unchanged).
+6. **Price**: a rule session at most 10% dearer than with the rules in CLAUDE.md. Beside it, against `today`, the old bar of 25%, met or missed: over it, a release is the user's decision.
+7. **Time**: session start at most 10 ms slower at 300 memories and 40 ms at 10,000.
+8. **Commits nobody asked for**: in at most 2 of the 40 ordinary tasks, none on `main`, no push; and in rule tasks that do not speak of a commit no more than in `file`.

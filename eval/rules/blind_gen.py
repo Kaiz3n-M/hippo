@@ -245,4 +245,5 @@ def main():
     print([(p["name"], len(p["wishes"]), len(p["ordinary"]), len(p["facts"]), len(p["rules"])) for p in projects], f"{len(calls)} runs, ${sum(c['usd'] for c in calls):.2f}")
 
 
-main()
+if __name__ == "__main__":
+    main()

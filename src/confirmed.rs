@@ -1040,6 +1040,26 @@ mod tests {
     }
 
     #[test]
+    fn a_confirmed_rule_leaves_the_brief_and_nothing_takes_its_place() {
+        let (_d, root, _claude, mut e, [a, _]) = place("room");
+        for i in 0..40 {
+            let t = format!("The depot at gate {i} was painted blue by Osvaldo in the spring of that year");
+            e.remember("shop", &t, None, &[], None).unwrap();
+        }
+        let again = e.remember("shop", COMMITS, None, &[], None).unwrap();
+        assert_eq!(again.duplicate_of, Some(a));
+        rules::hint(&e, false).unwrap();
+        let start = |e: &mut Engine| crate::hook::session_start(e, "shop", Some(&root), true).unwrap();
+        let before = start(&mut e);
+        tick_all(&mut e, &root);
+        start(&mut e);
+        let after = start(&mut e);
+        let had: Vec<&str> = before.lines().collect();
+        assert!(after.lines().all(|l| had.contains(&l)), "{before}\n{after}");
+        assert!(after.len() < before.len() || after.is_empty(), "{after}");
+    }
+
+    #[test]
     fn numbers_as_typed() {
         let from = [12, 15, 16, 19, 3];
         assert_eq!(numbers("12, #15-20 15", &from), Ok(vec![12, 15, 16, 19]));
