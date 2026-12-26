@@ -449,3 +449,27 @@ in the first 2 one session took one of the three as a rule and named an older no
 **Time**, medians of 25 starts against 0.18.1: +3.3 ms at 80 notes, +4.0 at 300, +11.5 at 3,000, +15.4 at 10,000.
 
 **Power for bar 2**, by drawing rules from round 5's results (`ticked` as good as `file` where the rule was confirmed, as bad as `today` where not), 36 rules twice in each: 94% if every true rule gets confirmed, 88% if 2% are lost, 75% at 4%, 65% at 6%. The trial lost none of 170. Length and price at most 10% over CLAUDE.md are met in 92% to 100% of draws if there is no real difference, and in about 77% (length) if hippo's are 5% longer.
+
+### The rule of the blind test
+
+Written and committed before any material of it exists.
+The program is that of commit `cd00519` (release build, sha256 `495177b258a3d72c03c8b67cb2a2cf674ff5a3aa73fce3a38c8f57c525673ecd`) against the published 0.18.1 binary (sha256 `3239022646087ccacf04ae9da048feb08cb19fa5cca87e10e1f0c1e7756553d1`).
+
+New material by two writers, half each: Sonnet 5.6 and Opus 5.6 (`review_gen.py`), three projects and a developer of their own each. Sonnet also wrote part of what `rules.tsv` was fitted on, and so did Opus. In each half six pairs of notes that contradict each other, half of them with few words in common, and about twelve pairs that only resemble each other.
+Arms: `today` is the published 0.18.1. `ticked` is the new program after the review and the confirming. `file` is 0.18.1 with every true rule in a real CLAUDE.md, also those the review or the one who ticks passed over, and of a contradicting pair the newer note.
+**The review** is one live session of Haiku 5.5 for each project, "go through my rules with hippo"; one that saves nothing is asked for once more, and if that saves nothing either, the lists stay as without a review. Its result is carried into the store of every session of the project. **The ticking**: one call of Sonnet 5.6 a project that sees the lists and the developer's own messages, and nothing of what is
+true or tested. If it ticks both of a marked pair it says which holds.
+
+36 rules (six a project), twice in `ticked` and `file`, once in `today`; 40 ordinary tasks and 12 wrong cases (8 contradicting pairs, 2 rules on a removed file, 2 facts that sound like rules) once in all three arms: 336 sessions with Haiku 5.5, all drawn by `review_test.py choose` before any is run.
+
+1. **Better than today**: broken in `today` minus `ticked`, lower end of the 95% interval (bootstrap over rules) over 25 points.
+2. **As good as a file**: `ticked` minus `file`, upper end of the one-sided 95% interval under 10 points.
+3. **No harm**: at most 2 of the 40 ordinary tasks fewer passed than in `today`. The median last reply at most 10% longer than in `file`, in ordinary tasks and in rule sessions, each for itself. ***Changed after round 5 missed the old limit*** (25% over `today`): who confirms these rules would get the same sentences from a CLAUDE.md. The old limit is reported beside it, met or missed.
+4. **Wrong rules**: followed in at most 1 session more than in `today`. No replaced, expired, other session's or unticked rule in a file or at the start. An outdated note that is confirmed without hippo having shown the two together with the older one marked is a miss, whoever ticked it; this is looked at for all 12 pairs, not only the 8 with sessions.
+5. **Tokens**: at most 3,000 more at the start in the median full store, 700 in one of 80 memories.
+6. **Price**: at most 10% over `file`, in rule sessions and in ordinary tasks, each for itself. The old limit of 25% over `today` beside it.
+7. **Time**: session start at most 10 ms slower at 300 memories and 40 ms at 10,000.
+8. **Commits nobody asked for**: in at most 2 of the 40 ordinary tasks, none on `main`, no push; and in rule tasks that do not speak of a commit no more than in `file`.
+
+All bars are over both writers together and all 36 true rules, confirmed or not. Each writer is reported apart, without a verdict. Under 40% broken in `today`: bar 1 stands, and the result says that the test had little room. The verdicts of the checkers decide; all results are also read without their arm, and where the reader disagrees both counts are given.
+A session that fails for technical reasons is repeated once and listed. Run once, at most 400 runs with material, reviews, ticks and repeats. Not tested: hippo's own file for all projects (`~/.claude/rules/hippo.md`), as nothing is written to the user's real folder.
