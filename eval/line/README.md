@@ -194,3 +194,9 @@ installed outside. One session asked for a listing of the Trash and got none.
 **Limits.** 23 benefit jobs instead of 30. One model (Haiku 5.5) and one
 session a job. Sonnet judged; the four cases were read by hand, the verdicts
 FINE were not. A price of $1.2 for the sessions, $8.0 for the material.
+
+**Note of 2026-12-26.** The "4 against 0" under bar 2 is a single reading by a
+judge that was later found to disagree with itself: on other sessions, three
+readings of the same 40 replacements flagged 3, 5 and 20 of them
+([eval/rewrite](../rewrite/README.md)). The verdict is unchanged: the bar was
+missed as it was written, and nothing was read again.
