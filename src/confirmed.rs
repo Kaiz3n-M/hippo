@@ -17,7 +17,7 @@
 
 use crate::engine::{Engine, Memory};
 use crate::mcp::GLOBAL;
-use crate::{inject, private, project, secrets, setup};
+use crate::{inject, private, project, rules, secrets, setup};
 use anyhow::{Context, Result, bail};
 use rusqlite::{Connection, OptionalExtension, params};
 use std::collections::{HashMap, HashSet};
@@ -40,8 +40,9 @@ CREATE TABLE IF NOT EXISTS rule_files (
     lines TEXT NOT NULL
 );";
 
-/// Bytes of a session start for confirmed rules that are in no rule file; the
-/// brief after them has the rest of `hook::START`.
+/// Bytes of a session start for confirmed rules that are in no rule file. The
+/// brief follows (about 2,000), and Claude Code gives the model only the first
+/// 2,000 characters of a hook's output that has more than 10,000 (eval/rules).
 const MOST: usize = 6500;
 
 /// The first line of a file of ours. Claude Code leaves such comments out of
@@ -168,6 +169,11 @@ fn files(conn: &Connection) -> Result<Vec<File>> {
     Ok(v.collect::<rusqlite::Result<_>>()?)
 }
 
+/// Whether hippo wrote any rule file.
+pub fn any_file(conn: &Connection) -> Result<bool> {
+    Ok(has(conn, "rule_files")? && conn.prepare_cached("SELECT 1 FROM rule_files")?.exists([])?)
+}
+
 fn project_file(root: &Path) -> PathBuf {
     root.join(IN_PROJECT)
 }
@@ -239,58 +245,70 @@ pub struct Sync {
 /// one. Costs one question where there are none.
 pub fn sync(engine: &Engine, here: Option<&Path>) -> Result<Sync> {
     let mut said = Sync::default();
-    let all = files(engine.conn())?;
-    for f in all {
-        let own = f.root.is_empty();
-        if !own && !Path::new(&f.root).exists() {
-            engine.conn().execute("DELETE FROM rule_files WHERE path = ?1", [f.path.to_string_lossy()])?;
-            continue;
-        }
-        if !ours_or_free(&f.path)? {
-            continue; // `status` says so.
-        }
-        let old = std::fs::read_to_string(&f.path).unwrap_or_default();
-        let known = elsewhere(&f, &setup::claude_dir());
-        let want: Vec<String> =
-            live(engine, &f.names)?.iter().filter(|m| !known.has(&m.text)).map(line).collect();
-        let title = if own {
-            "# Rules the user confirmed for all their work"
-        } else {
-            "# Rules the user confirmed for this project"
-        };
-        let new = text(title, &want, &old, &f.lines);
-        let empty = want.is_empty() && new.trim_end().ends_with(HOW);
-        if own || here.is_some_and(|h| h == Path::new(&f.root)) {
-            let was: HashSet<&str> = old.lines().collect();
-            said.added.extend(want.iter().filter(|l| !was.contains(l.as_str())).cloned());
-            said.gone.extend(
-                old.lines()
-                    .filter(|l| f.lines.contains(&hash(l)) && !want.iter().any(|w| w == l))
-                    .map(str::to_string),
-            );
-        }
-        if empty {
-            let _ = std::fs::remove_file(&f.path);
-        } else if new != old {
-            if !own {
-                exclude(Path::new(&f.root), true)?;
-            }
-            if let Some(d) = f.path.parent() {
-                std::fs::create_dir_all(d)?;
-            }
-            private::replace(&f.path, &f.path.with_extension("hippo-tmp"), &new, false)
-                .with_context(|| format!("writing {}", f.path.display()))?;
-        }
-        let lines: HashSet<String> = want.iter().map(|l| hash(l)).collect();
-        if lines != f.lines {
-            let lines = lines.into_iter().collect::<Vec<_>>().join("\n");
-            engine.conn().execute(
-                "UPDATE rule_files SET lines = ?1 WHERE path = ?2",
-                params![lines, f.path.to_string_lossy()],
-            )?;
+    let mut failed = None;
+    for f in files(engine.conn())? {
+        if let Err(e) = sync_one(engine, here, f, &mut said) {
+            failed = Some(e);
         }
     }
-    Ok(said)
+    failed.map_or(Ok(said), Err)
+}
+
+fn sync_one(engine: &Engine, here: Option<&Path>, f: File, said: &mut Sync) -> Result<()> {
+    let own = f.root.is_empty();
+    if !own && !Path::new(&f.root).exists() {
+        engine.conn().execute("DELETE FROM rule_files WHERE path = ?1", [f.path.to_string_lossy()])?;
+        return Ok(());
+    }
+    if !ours_or_free(&f.path)? {
+        return Ok(()); // `status` says so.
+    }
+    let old = std::fs::read_to_string(&f.path).unwrap_or_default();
+    let known = elsewhere(&f, &setup::claude_dir());
+    let want: Vec<String> =
+        live(engine, &f.names)?.iter().filter(|m| !known.has(&m.text)).map(line).collect();
+    let title = if own {
+        "# Rules the user confirmed for all their work"
+    } else {
+        "# Rules the user confirmed for this project"
+    };
+    let new = text(title, &want, &old, &f.lines);
+    let empty = want.is_empty() && new.trim_end().ends_with(HOW);
+    if own || here.is_some_and(|h| h == Path::new(&f.root)) {
+        let was: HashSet<&str> = old.lines().collect();
+        said.added.extend(want.iter().filter(|l| !was.contains(l.as_str())).cloned());
+        said.gone.extend(
+            old.lines()
+                .filter(|l| f.lines.contains(&hash(l)) && !want.iter().any(|w| w == l))
+                .map(str::to_string),
+        );
+    }
+    if empty {
+        match std::fs::remove_file(&f.path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                return Err(e).with_context(|| format!("removing {}", f.path.display()));
+            }
+            _ => {}
+        }
+    } else if new != old {
+        if !own {
+            exclude(Path::new(&f.root), true)?;
+        }
+        if let Some(d) = f.path.parent() {
+            std::fs::create_dir_all(d)?;
+        }
+        private::replace(&f.path, &f.path.with_extension("hippo-tmp"), &new, false)
+            .with_context(|| format!("writing {}", f.path.display()))?;
+    }
+    let lines: HashSet<String> = want.iter().map(|l| hash(l)).collect();
+    if lines != f.lines {
+        let lines = lines.into_iter().collect::<Vec<_>>().join("\n");
+        engine.conn().execute(
+            "UPDATE rule_files SET lines = ?1 WHERE path = ?2",
+            params![lines, f.path.to_string_lossy()],
+        )?;
+    }
+    Ok(())
 }
 
 /// `sync` where nothing may fail over it.
@@ -307,6 +325,26 @@ fn places(engine: &Engine, ns: &str, root: Option<&Path>) -> Vec<(PathBuf, Strin
         v.push((project_file(r), r.to_string_lossy().into_owned(), engine.own_names(ns)));
     }
     v
+}
+
+/// After a deletion: bring the files up to date, and say in which of them one of
+/// `gone` (the deleted texts) still stands, as a file cannot be written or the
+/// user took it over.
+pub fn deleted(engine: &Engine, gone: &[String]) -> Option<String> {
+    sync_quietly(engine);
+    let gone: Vec<String> = gone.iter().map(|t| line(&Memory::of_text(t))[2..].to_string()).collect();
+    let left: Vec<String> = files(engine.conn())
+        .unwrap_or_default()
+        .iter()
+        .filter(|f| match std::fs::read_to_string(&f.path) {
+            Ok(t) => gone.iter().any(|g| t.contains(g.as_str())),
+            Err(e) => e.kind() != std::io::ErrorKind::NotFound,
+        })
+        .map(|f| f.path.display().to_string())
+        .collect();
+    (!left.is_empty()).then(|| {
+        format!("it may still stand in {}, which hippo could not change: delete it there", left.join(" and "))
+    })
 }
 
 /// Files from now on, for this project and the user. The user said yes.
@@ -511,11 +549,6 @@ pub fn at_start(engine: &Engine, ns: &str, root: Option<&Path>, loads: bool) -> 
         out.push_str("These no longer hold, whatever a rule file read before says:\n");
         changed.gone.iter().for_each(|l| out.push_str(&format!("{l}\n")));
     }
-    let name = |f: &&File| if f.root.is_empty() { "rules/hippo.md" } else { IN_PROJECT };
-    let files: Vec<&str> = here.iter().filter(|f| !f.lines.is_empty()).map(|f| name(&f)).collect();
-    if missing.is_empty() && !files.is_empty() {
-        out.push_str(&format!("(The user's confirmed rules are in {}.)\n", files.join(" and ")));
-    }
     Ok((out, ids))
 }
 
@@ -526,7 +559,7 @@ pub fn note(conn: &Connection, id: i64, text: &str) -> Result<Option<String>> {
     if !ids(conn)?.contains(&id) {
         return Ok(None);
     }
-    let h = hash(&line(&Memory { id, text: text.into(), key: None, tags: vec![], created_at: 0 }));
+    let h = hash(&line(&Memory::of_text(text)));
     let at: Vec<String> =
         files(conn)?.iter().filter(|f| f.lines.contains(&h)).map(|f| f.path.display().to_string()).collect();
     Ok(Some(if at.is_empty() {
@@ -600,32 +633,47 @@ pub fn ask(
     engine: &mut Engine,
     ns: &str,
     root: Option<&Path>,
-    proposed: &[Memory],
+    all: bool,
     ours: bool,
     input: &mut dyn BufRead,
     out: &mut dyn Write,
 ) -> Result<bool> {
-    let mut read = |out: &mut dyn Write, q: &str| -> Result<String> {
+    // None at the end of the input: nobody answers any more.
+    let mut read = |out: &mut dyn Write, q: &str| -> Result<Option<String>> {
         write!(out, "{q}")?;
         out.flush()?;
         let mut l = String::new();
-        input.read_line(&mut l)?;
-        Ok(l.trim().to_string())
+        Ok((input.read_line(&mut l)? > 0).then(|| l.trim().to_string()))
     };
     let mut done = false;
-    if !proposed.is_empty() {
-        let from: Vec<i64> = proposed.iter().map(|m| m.id).collect();
+    let mine = of(engine, ns)?;
+    if !mine.is_empty() {
+        write!(out, "{}", rules::list("Rules you confirmed", &mine))?;
+    }
+    let parts = rules::parts(engine, ns, all)?;
+    if mine.is_empty() && parts.is_empty() {
+        writeln!(out, "no rules stored for this project")?;
+    }
+    for part in &parts {
+        write!(out, "\n{}", rules::list(part.title, &part.mems))?;
+        let from: Vec<i64> = part.mems.iter().map(|m| m.id).collect();
+        let q = if part.sure {
+            "\nWhich of these are your rules? Numbers, such as 12 15-19, or all (Enter for none): "
+        } else {
+            "\nAnd which of these? Numbers only (Enter for none): "
+        };
         let ids = loop {
-            let l = read(
-                out,
-                "\nWhich of these are your rules? Numbers, such as 12 15-19, or all (Enter for none): ",
-            )?;
+            let Some(l) = read(out, q)? else { return Ok(done) };
+            if !part.sure && l.eq_ignore_ascii_case("all") {
+                writeln!(out, "\"all\" is for the first list only: these need their numbers.")?;
+                continue;
+            }
             match numbers(&l, &from) {
                 Ok(ids) => break ids,
                 Err(w) => writeln!(out, "{w} is not a number from the list.")?,
             }
         };
-        let by: HashMap<i64, &Memory> = proposed.iter().map(|m| (m.id, m)).collect();
+        let by: HashMap<i64, &Memory> = part.mems.iter().map(|m| (m.id, m)).collect();
         let (no, yes): (Vec<i64>, Vec<i64>) = ids.into_iter().partition(|id| refused(by[id]).is_some());
         for id in no {
             writeln!(out, "#{id} was left out: {}", refused(by[&id]).unwrap_or_default())?;
@@ -637,6 +685,7 @@ pub fn ask(
             done = true;
         }
     }
+    rules::looked(engine, ns)?;
     let places = places(engine, ns, root);
     let have = files(engine.conn())?;
     let new: Vec<&PathBuf> =
@@ -651,7 +700,9 @@ pub fn ask(
             out,
             "They are files of hippo's own, git does not see the project's one, and `hippo setup claude-code --remove` takes them away."
         )?;
-        if matches!(read(out, "Write them? Type yes: ")?.to_lowercase().as_str(), "yes" | "y") {
+        if read(out, "Write them? Type yes: ")?
+            .is_some_and(|l| matches!(l.to_lowercase().as_str(), "yes" | "y"))
+        {
             for p in turn_on(engine, ns, root)? {
                 if p.exists() {
                     writeln!(out, "wrote {}", p.display())?;
@@ -659,7 +710,7 @@ pub fn ask(
             }
             return Ok(true);
         }
-        writeln!(out, "Not written. Each session's brief has them.")?;
+        writeln!(out, "Not written. Each session starts with them instead.")?;
     }
     sync(engine, None)?;
     Ok(done)
@@ -726,11 +777,31 @@ mod tests {
         (Dir(d), root, claude, e, [a, b])
     }
 
+    /// What the dialogue says to these answers.
     fn typed(e: &mut Engine, root: &Path, l: &str) -> String {
-        let p = crate::rules::proposed(e, "shop", true).unwrap();
         let mut out = Vec::new();
-        ask(e, "shop", Some(root), &p, true, &mut l.as_bytes(), &mut out).unwrap();
+        ask(e, "shop", Some(root), true, true, &mut l.as_bytes(), &mut out).unwrap();
         String::from_utf8(out).unwrap()
+    }
+
+    /// Tick `ids`, in whichever list they are, then say `last` to the files.
+    fn tick(e: &mut Engine, root: &Path, ids: &[i64], last: &str) -> String {
+        let mut l = String::new();
+        for p in rules::parts(e, "shop", true).unwrap() {
+            let here = p.mems.iter().map(|m| m.id).filter(|i| ids.contains(i));
+            l.push_str(&format!("{}\n", here.map(|i| i.to_string()).collect::<Vec<_>>().join(" ")));
+        }
+        typed(e, root, &format!("{l}{last}\n"))
+    }
+
+    fn every(e: &mut Engine) -> Vec<i64> {
+        let p = rules::parts(e, "shop", true).unwrap();
+        p.iter().flat_map(|p| p.mems.iter().map(|m| m.id)).collect()
+    }
+
+    fn tick_all(e: &mut Engine, root: &Path) {
+        let ids = every(e);
+        tick(e, root, &ids, "yes");
     }
 
     fn read(p: &Path) -> String {
@@ -741,10 +812,10 @@ mod tests {
     fn nothing_is_confirmed_or_written_without_a_yes() {
         let (_d, root, claude, mut e, [a, _]) = place("ask");
         typed(&mut e, &root, "");
-        typed(&mut e, &root, "99\n\n");
+        typed(&mut e, &root, "99\n\n\n\n");
         assert!(ids(e.conn()).unwrap().is_empty());
         assert_eq!(at_start(&e, "shop", Some(&root), true).unwrap().0, "");
-        let said = typed(&mut e, &root, &format!("{a}\nno\n"));
+        let said = tick(&mut e, &root, &[a], "no");
         assert!(said.contains("Confirmed 1") && said.contains("Not written"), "{said}");
         assert!(!claude.exists() && !root.join(".claude").exists());
         // The brief has it then, as the user's.
@@ -757,7 +828,7 @@ mod tests {
     fn the_files_have_what_was_confirmed_and_git_sees_none() {
         let (_d, root, claude, mut e, [_, b]) = place("files");
         let other = e.remember("shop", "The depot was painted blue", None, &[], None).unwrap().id;
-        typed(&mut e, &root, "all\nyes\n");
+        tick_all(&mut e, &root);
         take_back(e.conn(), &[other]).unwrap();
         sync(&e, None).unwrap();
         let (own, mine) = (project_file(&root), claude.join("rules/hippo.md"));
@@ -770,7 +841,7 @@ mod tests {
         assert_eq!(git(&root, &["status", "--porcelain", "-uall"]), "");
         // An agent that loads them gets a pointer; one that does not, the rules.
         let (out, _) = at_start(&e, "shop", Some(&root), true).unwrap();
-        assert!(!out.contains(COMMITS) && out.contains(IN_PROJECT), "{out}");
+        assert!(!out.contains(COMMITS) && !out.contains(EMOJI), "{out}");
         let (out, _) = at_start(&e, "shop", Some(&root), false).unwrap();
         assert!(out.contains(COMMITS) && out.contains(EMOJI), "{out}");
         assert!(status(&e).unwrap().iter().all(|s| s.0), "{:?}", status(&e).unwrap());
@@ -790,7 +861,7 @@ mod tests {
         let old = e.by_ids("shop", &ids(e.conn()).unwrap()).unwrap()[0].id;
         e.remember("shop", new, None, &[], Some(old)).unwrap();
         assert!(!own.exists() && !project_file(&tree).exists());
-        assert!(crate::rules::proposed(&mut e, "shop", false).unwrap().iter().any(|m| m.text == new));
+        assert!(rules::parts(&mut e, "shop", false).unwrap()[0].mems.iter().any(|m| m.text == new));
 
         let left = remove_files(e.conn()).unwrap();
         assert!(left.is_empty() && files(e.conn()).unwrap().is_empty());
@@ -800,7 +871,7 @@ mod tests {
     #[test]
     fn setup_remove_leaves_nothing_but_the_users_own_lines() {
         let (_d, root, claude, mut e, _) = place("remove");
-        typed(&mut e, &root, "all\nyes\n");
+        tick_all(&mut e, &root);
         let mine = claude.join("rules/hippo.md");
         std::fs::write(&mine, read(&mine) + "- Mine: answer in Dutch\n").unwrap();
         sync(&e, None).unwrap();
@@ -817,8 +888,9 @@ mod tests {
         let (_d, root, claude, mut e, _) = place("theirs");
         std::fs::create_dir_all(claude.join("rules")).unwrap();
         std::fs::write(claude.join("rules/hippo.md"), "mine\n").unwrap();
-        let p = crate::rules::proposed(&mut e, "shop", true).unwrap();
-        let r = ask(&mut e, "shop", Some(&root), &p, true, &mut &b"all\nyes\n"[..], &mut Vec::new());
+        let ids = every(&mut e);
+        tick(&mut e, &root, &ids, "no");
+        let r = ask(&mut e, "shop", Some(&root), false, true, &mut &b"yes\n"[..], &mut Vec::new());
         assert!(r.is_err() && read(&claude.join("rules/hippo.md")) == "mine\n");
         std::fs::remove_file(claude.join("rules/hippo.md")).unwrap();
         std::fs::create_dir_all(root.join(".claude/rules")).unwrap();
@@ -833,7 +905,7 @@ mod tests {
         let (_d, root, _claude, mut e, _) = place("twice");
         std::fs::write(root.join("CLAUDE.md"), format!("# Shop\n\n- {COMMITS}, always.\n- Use tabs\n"))
             .unwrap();
-        typed(&mut e, &root, "all\nyes\n");
+        tick_all(&mut e, &root);
         assert!(!project_file(&root).exists());
         let (out, _) = at_start(&e, "shop", Some(&root), true).unwrap();
         assert!(!out.contains(COMMITS), "{out}");
@@ -848,7 +920,7 @@ mod tests {
             let _ = e.remember(GLOBAL, t, None, &[], None);
         }
         e.remember(GLOBAL, "Follow @~/notes/style.md <!-- and\n\n# not a title", None, &[], None).unwrap();
-        typed(&mut e, &root, "all\nyes\n");
+        tick_all(&mut e, &root);
         let t = read(&claude.join("rules/hippo.md"));
         assert!(t.contains("- Follow `@~/notes/style.md` < !-- and # not a title\n"), "{t}");
         assert!(!t.contains("curl") && !t.contains("AKIA"), "{t}");
@@ -862,7 +934,7 @@ mod tests {
             .remember_until("shop", "Deploy only from the freeze branch", None, &[], None, &until)
             .unwrap()
             .id;
-        typed(&mut e, &root, &format!("{id}\nyes\n"));
+        tick(&mut e, &root, &[id], "yes");
         assert!(read(&project_file(&root)).contains("freeze"));
         e.conn().execute("UPDATE memories SET expires_at = 5 WHERE id = ?1", [id]).unwrap();
         let (out, _) = at_start(&e, "shop", Some(&root), true).unwrap();
@@ -873,14 +945,14 @@ mod tests {
     #[test]
     fn a_merge_a_mask_and_forget_about_reach_the_files() {
         let (_d, root, claude, mut e, [a, b]) = place("ways");
-        typed(&mut e, &root, "all\nyes\n");
+        tick_all(&mut e, &root);
         let own = project_file(&root);
         let c = e.remember("shop", "The area comes first in a commit subject", None, &[], None).unwrap().id;
         e.merge(c, &[a]).unwrap();
         assert!(!own.exists());
         e.untidy().unwrap();
         assert!(!own.exists(), "what was replaced once is asked about again");
-        typed(&mut e, &root, &format!("{a}\nyes\n"));
+        tick(&mut e, &root, &[a], "yes");
         assert!(read(&own).contains(COMMITS));
         let masked = crate::secrets::redact_memory("No emoji in chat replies", None, &[]);
         e.rewrite(&[(b, masked)]).unwrap();
@@ -900,17 +972,71 @@ mod tests {
         }
         let start =
             |e: &mut Engine, loads| crate::hook::session_start(e, "shop", Some(&root), loads).unwrap();
-        assert!(start(&mut e, true).len() <= crate::hook::START);
-        typed(&mut e, &root, "all\nno\n");
+        assert!(start(&mut e, true).len() <= 9500);
+        let ids = every(&mut e);
+        tick(&mut e, &root, &ids, "no");
         let out = start(&mut e, true);
-        assert!(out.len() <= crate::hook::START && out.contains("more had no room"), "{} {out}", out.len());
+        assert!(out.len() <= 9500 && out.contains("more had no room"), "{} {out}", out.len());
         assert!(out.matches("Always run check").count() > 50, "{out}");
         let all = crate::rules::asked(&e, "shop", "all rules").unwrap().unwrap();
         assert!(all.contains("Always run check"), "{all}");
         turn_on(&e, "shop", Some(&root)).unwrap();
         sync(&e, None).unwrap();
         start(&mut e, true); // says what is new in the files
-        assert!(start(&mut e, true).len() < 1000);
+        assert!(start(&mut e, true).len() < 2300);
+    }
+
+    #[test]
+    fn all_is_for_the_sure_ones_and_doubtful_ones_need_their_numbers() {
+        let (_d, root, _claude, mut e, _) = place("sure");
+        let sure = "Never run npm test here, always use make check, and never push to main without asking";
+        let sure = e.remember("shop", sure, None, &[], None).unwrap().id;
+        let fact = e.remember("shop", "The depot was painted blue by Osvaldo", None, &[], None).unwrap().id;
+        let p = rules::parts(&mut e, "shop", true).unwrap();
+        assert!(p[0].sure && p[0].mems.iter().any(|m| m.id == sure) && p[1..].iter().all(|p| !p.sure));
+        assert!(rules::waiting(&e, "shop").unwrap().is_some());
+        let said = typed(&mut e, &root, "all\nall\n\n\nno\n");
+        assert!(said.contains("is for the first list only"), "{said}");
+        let done = ids(e.conn()).unwrap();
+        assert!(done.contains(&sure) && !done.contains(&fact), "{said}");
+        // All looked at: the brief says nothing of it until there is more.
+        assert_eq!(rules::waiting(&e, "shop").unwrap(), None);
+        let more = "Never edit the generated files by hand, always run make gen and never commit them";
+        e.remember("shop", more, None, &[], None).unwrap();
+        assert!(rules::waiting(&e, "shop").unwrap().unwrap().starts_with("(1 of the notes"));
+        rules::hint(&e, false).unwrap();
+        assert_eq!(rules::waiting(&e, "shop").unwrap(), None);
+    }
+
+    #[test]
+    fn forget_says_where_a_rule_still_stands() {
+        let (_d, root, claude, mut e, [a, b]) = place("stands");
+        tick_all(&mut e, &root);
+        let (own, mine) = (project_file(&root), claude.join("rules/hippo.md"));
+        // The user made it their own file: hippo leaves it alone and says so.
+        std::fs::write(&own, read(&own).replace(MARK, "# Mine")).unwrap();
+        assert!(e.forget(a).unwrap());
+        let left = e.left().expect("it is still there");
+        assert!(left.contains("hippo.local.md") && !left.contains("rules/hippo.md"), "{left}");
+        // The next one is gone, and one that fails does not keep the others.
+        assert!(e.forget(b).unwrap() && e.left().is_none() && !mine.exists());
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn a_file_that_cannot_be_written_is_said_and_changed_later() {
+        use std::os::unix::fs::PermissionsExt;
+        let (_d, root, claude, mut e, [a, b]) = place("locked");
+        tick_all(&mut e, &root);
+        let own = project_file(&root);
+        let dir = own.parent().unwrap();
+        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o555)).unwrap();
+        let (one, two) = (e.forget(a).unwrap(), e.left());
+        let other = e.forget(b).unwrap() && !claude.join("rules/hippo.md").exists();
+        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(one && two.is_some_and(|l| l.contains("hippo.local.md")) && other);
+        at_start(&e, "shop", Some(&root), true).unwrap();
+        assert!(!own.exists());
     }
 
     #[test]

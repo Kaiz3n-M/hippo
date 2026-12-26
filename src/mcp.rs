@@ -63,7 +63,6 @@ pub struct RememberArgs {
     #[serde(default, deserialize_with = "id")]
     #[schemars(with = "Option<i64>", !default)]
     pub replaces: Option<i64>,
-    /// "rule" on what all later work has to keep to ("commits are signed off").
     pub tags: Option<Vec<String>>,
     /// "project" (default): about the current project. "global": about the user
     /// and true everywhere (preferences, personal facts, ways of working).
@@ -192,8 +191,9 @@ pub fn line(m: &Memory) -> String {
     // A line that starts like a memory of its own ("#12 …") must not pass for
     // one: whoever wrote this note did not write that memory.
     s.push_str(&POSES.replace_all(&c.text, "$1(same note) $2"));
-    // A mark is for hippo (`rules`): no reply repeats it.
-    let tags: Vec<&str> = c.tags.iter().filter(|t| rules::marks(t).is_none()).map(String::as_str).collect();
+    // "No rule" is for hippo (`rules`): no reply repeats it.
+    let tags: Vec<&str> =
+        c.tags.iter().filter(|t| rules::marks(t) != Some(false)).map(String::as_str).collect();
     if !tags.is_empty() {
         s.push_str(&format!(" #{}", one_line(&tags.join(" #"))));
     }
@@ -406,6 +406,15 @@ pub const CLOSE_BESIDE: usize = 60;
 pub const CLOSE_CAP: usize = 500;
 /// Kept free below the cap for `personal_note`.
 const PERSONAL_NOTE: usize = 30;
+
+/// After "forgot": what of it is still to be removed (see `scrub`).
+fn left(e: &Engine) -> String {
+    e.left().map(|l| format!("; {l}")).unwrap_or_default()
+}
+
+/// Said when a memory was saved and its cues were refused.
+pub const NO_CUES: &str =
+    "saved without its cues, so other words may not find it; to add them, save it again with them";
 
 /// A memory just retired, with its words: an agent that gave the wrong id
 /// sees it, and can save it again.
@@ -1166,7 +1175,10 @@ impl Hippo {
         let may_replace = notes.is_empty()
             && !playbook::is(key, &a.text)
             && (key.is_some() || crate::change::change(&a.text).is_some());
-        e.set_cues(&[(o.id, cues.clone())]).map_err(err)?;
+        // It is saved either way: an error would say that it is not.
+        if let Err(x) = e.set_cues(&[(o.id, cues.clone())]) {
+            notes.push_str(&format!("\n({NO_CUES}: {x:#})"));
+        }
         notes.push_str(&self.guard(&e, &o, a.avoid.as_deref()).map_err(err)?);
 
         if !o.redacted.is_empty() {
@@ -1271,7 +1283,7 @@ impl Hippo {
         let ns = self.ns(&e, a.namespace);
         let reply = match (a.id, a.key) {
             (Some(id), _) => ok(if e.forget(id).map_err(err)? {
-                format!("forgot #{id}")
+                format!("forgot #{id}{}", left(&e))
             } else {
                 format!("no memory #{id}")
             }),
@@ -1280,11 +1292,11 @@ impl Hippo {
                 if n == 0 {
                     // Under a name this project had before.
                     let old = e.list_project(&ns, usize::MAX, Some(&k)).map_err(err)?;
-                    for m in old.iter().filter(|m| m.key.as_ref() == Some(&k)) {
-                        n += usize::from(e.forget(m.id).map_err(err)?);
-                    }
+                    let old: Vec<i64> =
+                        old.iter().filter(|m| m.key.as_ref() == Some(&k)).map(|m| m.id).collect();
+                    e.forget_each(&old, |_, gone| n += usize::from(gone)).map_err(err)?;
                 }
-                ok(format!("forgot {n} under {k}"))
+                ok(format!("forgot {n} under {k}{}", left(&e)))
             }
             (None, None) => Err(McpError::invalid_params("give id or key", None)),
         };

@@ -1,5 +1,6 @@
-//! Every rule is in the brief of a full store, whatever its age, and what is
-//! no rule any more is not. Offline, without models.
+//! `hippo rules` from outside: what a session's start says, what an agent can
+//! and cannot do. Offline, without models. The dialogue is tested in
+//! src/confirmed.rs.
 
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
@@ -62,6 +63,7 @@ impl Place {
     }
 
     fn fill(&self, n: usize, text: impl Fn(usize) -> String) {
+        self.cli(&["list"]); // makes the store
         let mut db = self.db();
         let tx = db.transaction().unwrap();
         for i in 0..n {
@@ -103,116 +105,78 @@ fn fact(i: usize) -> String {
 }
 
 #[test]
-fn an_old_rule_nobody_marked_is_in_the_brief_of_a_full_store() {
-    let p = Place::new("old");
-    let rule = p.remember(RULE);
+fn the_brief_is_as_before_but_for_one_line_that_can_be_turned_off() {
+    let p = Place::new("line");
+    p.fill(320, fact);
+    let before = p.start();
+    assert!(!before.contains("hippo rules"), "{before}");
+    let p = Place::new("line2");
+    p.remember("Never push to main without asking, and always run make check before you commit");
     p.fill(320, fact);
     let out = p.start();
-    assert!(out.contains(&format!("#{rule} {RULE}\n")), "{out}");
-    // Facts do not follow it there.
-    let (_, after) = out.split_once("Notes that read like rules").unwrap();
-    assert_eq!(after.lines().filter(|l| l.starts_with('#')).count(), 1, "{after}");
-    assert!(p.cli(&["last", &format!("#{rule}")]).contains("\nShown"));
+    let (with, without): (Vec<&str>, Vec<&str>) = out.lines().partition(|l| l.contains("`hippo rules`"));
+    assert!(with.len() == 1 && with[0].starts_with("(1 of the notes"), "{out}");
+    assert!(p.cli(&["rules", "--hint", "off"]).contains("no longer say"));
+    assert_eq!(p.start().lines().collect::<Vec<_>>(), without);
+    p.cli(&["rules", "--hint", "on"]);
+    assert_eq!(p.start(), out);
+    p.cli(&["pause"]);
+    assert!(!p.start().contains("`hippo rules`"));
 }
 
 #[test]
-fn a_small_store_starts_as_before() {
-    let p = Place::new("small");
-    p.remember(RULE);
-    p.remember("The depot was painted blue by Osvaldo");
-    let out = p.start();
-    assert!(out.contains(RULE) && !out.contains("Notes that read like rules"), "{out}");
+fn an_agent_can_confirm_nothing() {
+    let p = Place::new("agent");
+    let said = p.call("remember", serde_json::json!({"text": RULE, "tags": ["rule"]}));
+    let one = id(&said).to_string();
+    assert!(p.cli(&["rules"]).contains(RULE), "without a terminal it lists");
+    p.cli(&["rules", "--add", &one]);
+    let n: i64 = p
+        .db()
+        .query_row("SELECT count(*) FROM sqlite_master WHERE name IN ('confirmed', 'rule_files')", [], |r| {
+            r.get(0)
+        })
+        .unwrap();
+    assert_eq!(n, 0);
+    assert!(!p.start().contains("<hippo-rules>") && !p.0.join("shop/.claude").exists());
 }
 
 #[test]
-fn a_mark_decides_and_goes_over_to_what_replaces_it() {
-    let p = Place::new("mark");
-    // Reads like a fact.
-    let text = "Osvaldo painted the depot blue in the spring";
-    let said = p.call("remember", serde_json::json!({"text": text, "tags": ["rule", "paint"]}));
-    let marked = id(&said);
-    let other = p.remember(RULE);
-    p.fill(320, fact);
-    let out = p.start();
-    assert!(out.contains(&format!("#{marked} {text}\n")), "{out}");
-    assert!(!p.cli(&["recall", "who painted the depot blue in the spring"]).contains("#rule"));
-
-    let new = "Osvaldo painted the depot green in the autumn";
-    let said = p.call("remember", serde_json::json!({"text": new, "replaces": marked}));
-    p.fill(70, |i| fact(i + 400));
-    let out = p.start();
-    assert!(out.contains(&format!("#{} {new}\n", id(&said))) && !out.contains(text), "{out}");
-
-    // The user takes one out; an agent that saves it again does not put it back.
-    assert!(p.cli(&["rules"]).contains(RULE));
-    assert!(p.cli(&["rules", "--remove", &other.to_string()]).contains("marked 1 of 1"));
-    p.call("remember", serde_json::json!({"text": RULE, "tags": ["rule"]}));
-    assert!(!p.start().contains(RULE));
-    assert!(p.cli(&["rules", "--all"]).contains(RULE));
+fn one_that_is_none_is_proposed_no_more_and_nor_is_what_replaces_it() {
+    let p = Place::new("none");
+    let one = p.remember(RULE);
+    assert!(p.cli(&["rules", "--remove", &one.to_string()]).contains("marked 1 of 1"));
+    assert!(!p.cli(&["rules"]).contains(RULE) && p.cli(&["rules", "--all"]).contains(RULE));
+    assert!(!p.cli(&["recall", "how are commits signed off"]).contains("no-rule"));
+    let new = "Commits in this project are signed off with git commit --signoff";
+    p.call("remember", serde_json::json!({"text": new, "replaces": one}));
+    assert!(!p.cli(&["rules"]).contains(new) && p.cli(&["rules", "--all"]).contains(new));
 }
 
 #[test]
-fn what_no_longer_holds_is_not_shown() {
-    let p = Place::new("gone");
-    let ids: Vec<i64> = (0..4).map(|i| p.remember(&format!("{RULE} in part {i}"))).collect();
-    p.fill(320, fact);
-    let db = p.db();
-    db.execute("UPDATE memories SET superseded_by = 400 WHERE id = ?1", [ids[0]]).unwrap();
-    db.execute("UPDATE memories SET expires_at = unixepoch() - 5 WHERE id = ?1", [ids[1]]).unwrap();
-    db.execute(
-        "UPDATE memories SET expires_at = unixepoch() + 5000, session = 'other' WHERE id = ?1",
-        [ids[2]],
-    )
-    .unwrap();
-    let out = p.start();
-    for (i, part) in ["part 0", "part 1", "part 2"].iter().enumerate() {
-        assert!(!out.contains(part), "{i}: {out}");
-    }
-    assert!(out.contains("part 3"), "{out}");
-}
-
-#[test]
-fn past_the_cap_rules_are_left_out_whole_and_counted() {
-    let p = Place::new("cap");
-    let marked = p.remember("Osvaldo painted the depot blue");
-    p.cli(&["rules", "--add", &marked.to_string()]);
+fn every_rule_can_be_recalled_page_by_page() {
+    let p = Place::new("pages");
     let text = |i: usize| {
         format!(
-            "Never rename the warehouse planner module number {i} without asking the operations team first, END{i}."
+            "Never rename the warehouse planner module number {i} without asking the operations team first."
         )
     };
     p.fill(200, text);
-    let out = p.start();
-    assert!(out.contains(&format!("#{marked} ")), "the marked one goes first: {out}");
-    for l in out.lines().filter(|l| l.contains("Never rename")) {
-        assert!(l.contains("END"), "{l}");
-    }
-    assert!(out.len() < 1500 + 8000 + 700, "{}", out.len());
-    let shown = out.lines().filter(|l| l.starts_with('#')).count();
-    assert!(
-        out.contains(&format!("({} more may be rules: recall \"all rules\";", 201 - shown)),
-        "{shown} {out}"
-    );
-    let first = p.call("recall", serde_json::json!({"query": "all rules"}));
-    let next = |n: usize| p.call("recall", serde_json::json!({"query": format!("all rules {n}")}));
-    let all = format!("{first}\n{}\n{}", next(2), next(3));
-    assert_eq!(next(4), "no more rules");
-    assert_eq!(all.lines().filter(|l| l.starts_with('#')).count(), 201, "{all}");
+    let page = |n: usize| p.call("recall", serde_json::json!({"query": format!("all rules {n}")}));
+    let all = format!("{}\n{}\n{}", page(1), page(2), page(3));
+    assert_eq!(page(4), "no more rules");
+    assert_eq!(all.lines().filter(|l| l.starts_with('#')).count(), 200, "{all}");
 }
 
 #[test]
 fn nothing_is_marked_while_saving_is_paused() {
     let p = Place::new("paused");
-    let rule = p.remember(RULE);
     let plain = p.remember("Osvaldo painted the depot blue");
-    p.fill(320, fact);
     p.cli(&["pause"]);
     let tags = || -> String {
         p.db().query_row("SELECT group_concat(tags) FROM memories", [], |r| r.get(0)).unwrap()
     };
     let before = tags();
     p.cli(&["rules", "--add", &plain.to_string()]);
-    p.call("remember", serde_json::json!({"text": "Osvaldo painted the depot blue", "tags": ["rule"]}));
     assert_eq!(tags(), before);
-    assert!(p.start().contains(&format!("#{rule} {RULE}")), "the brief goes on");
 }

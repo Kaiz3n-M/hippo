@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.18.1
+
+### Fixed
+
+- **Saves are no longer refused with "database is locked"** when several agents
+  write at once on a slow disk. hippo looks for a free moment far more often,
+  and waits up to 15 seconds for a save you or your agent asked for. On a
+  simulated slow disk with eight writers, 0.18.0 refused 53 of 2,400 saves and
+  this version none. An import is a little slower while three others save (12%
+  in our test, more than the 10% we had allowed), as they now get their turn
+  ([eval/lock](eval/lock/README.md)).
+- **`forget` says when a deleted text is still on disk.** When another program
+  is reading hippo's database for several seconds, the text could stay in
+  `memory.db-wal` for a while, and hippo said nothing. This was so in all
+  earlier versions. The command, the tool and the Forget page now tell you, and
+  hippo removes it by itself as soon as it can.
+- A memory whose cues could not be saved is reported as saved without them, not
+  as an error.
+
 ## 0.18.0
 
 ### Added

@@ -346,7 +346,7 @@ impl Note {
     pub fn write(mut self, conn: &Connection, wait: Option<Duration>) -> Result<()> {
         self.cut();
         if let Some(w) = wait {
-            conn.busy_timeout(w)?;
+            crate::busy::wait(conn, w)?;
         }
         let tx = rusqlite::Transaction::new_unchecked(conn, rusqlite::TransactionBehavior::Immediate)?;
         if !ready(&tx)? {
@@ -479,9 +479,13 @@ pub fn from_server(engine: &Mutex<Engine>, mut n: Note, running: Vec<String>, se
     }
     let e = lock(engine);
     let before = e.conn().total_changes();
+    // The reply is ready: it is not held back as long as a save is.
+    let asked = e.lock_wait();
+    let _ = e.wait_for_lock(crate::busy::WAIT.min(asked));
     if let Err(x) = n.write(e.conn(), None) {
         eprintln!("hippo: no note for `hippo last`: {x:#}");
     }
+    let _ = e.wait_for_lock(asked);
     e.noted.set(e.noted.get() + e.conn().total_changes() - before);
 }
 
@@ -790,8 +794,8 @@ fn why_not(a: &Asked, m: &Mem, n: &Note) -> std::result::Result<String, String> 
     Ok(match n.via {
         Via::Start if m.key.is_some() => NO_ROOM.into(),
         Via::Start if has(flag::LOOKED) => format!(
-            "it was not among those a session start looks at: it does not read like a rule, has no key, and is \
-             older than the {} newest without one",
+            "it was not among those a session start looks at: it has no key, and is older than the {} newest \
+             without one",
             hook::BRIEF_POOL
         ),
         Via::Start => {

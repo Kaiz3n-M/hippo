@@ -3,6 +3,7 @@
 //! threshold so unknown questions come back empty instead of noisy.
 
 use crate::asked;
+use crate::busy;
 use crate::change;
 use crate::cues;
 use crate::embed::{self, Embedder};
@@ -14,6 +15,7 @@ use crate::private;
 use crate::project;
 use crate::rerank::Reranker;
 use crate::rules;
+use crate::scrub;
 use crate::secrets;
 use crate::sentence::{self, Encode, Place, Vectors};
 use crate::snapshot;
@@ -156,6 +158,13 @@ pub struct Memory {
     pub key: Option<String>,
     pub tags: Vec<String>,
     pub created_at: i64,
+}
+
+impl Memory {
+    /// One of which only the text counts.
+    pub fn of_text(text: &str) -> Memory {
+        Memory { id: 0, text: text.into(), key: None, tags: vec![], created_at: 0 }
+    }
 }
 
 /// A playbook found for a request.
@@ -671,6 +680,11 @@ const SIMILAR_PER_SIDE: usize = 10;
 
 /// How long `remember_many` holds the write lock before letting others in.
 const BULK_HOLD: std::time::Duration = std::time::Duration::from_millis(250);
+/// How long emptying the log may keep others from writing while it waits for
+/// a process that reads, before it lets go and tries again (see `scrub`).
+const SCRUB_HOLD: std::time::Duration = std::time::Duration::from_millis(100);
+/// The others' turn then: longer than they wait between two tries (`busy`).
+const SCRUB_REST: std::time::Duration = std::time::Duration::from_millis(20);
 
 /// Word vectors by surface word, computed ahead (see `Engine::prepare`).
 type WordVecs = HashMap<String, Vec<f32>>;
@@ -1277,6 +1291,14 @@ pub struct Engine {
     /// without those of notes (`noted`).
     mark: (Option<i64>, u64),
     pub noted: std::cell::Cell<u64>,
+    /// See `wait_for_lock`.
+    lock_wait: std::cell::Cell<std::time::Duration>,
+    /// See `left` and `settle`.
+    left: std::cell::Cell<bool>,
+    /// Deleted texts to look for in the rule files, and what to say of them.
+    gone: std::cell::RefCell<Vec<String>>,
+    filed: std::cell::RefCell<Option<String>>,
+    settled: std::cell::Cell<Option<std::time::Instant>>,
     /// Times an index was looked through again.
     synced: usize,
     /// The database's epoch (see `REV_SCHEMA`) the indexes were built against.
@@ -1558,6 +1580,7 @@ impl Engine {
             .and_then(|c| Self::with_conn(c, embedder))
             .map_err(|e| cannot_open(path, e))?;
         e.db = Some(path.to_path_buf());
+        e.settle();
         Ok(e)
     }
 
@@ -1568,7 +1591,7 @@ impl Engine {
     fn with_conn(conn: Connection, embedder: Option<Arc<dyn Embedder>>) -> Result<Self> {
         // The server, hooks and CLI can write at the same moment: wait for
         // the lock instead of failing.
-        conn.busy_timeout(std::time::Duration::from_secs(5))?;
+        busy::wait(&conn, busy::WAIT)?;
         // Overwrite what is deleted or replaced: a forgotten memory must not
         // stay readable in the file.
         conn.execute_batch("PRAGMA secure_delete = ON")?;
@@ -1609,6 +1632,11 @@ impl Engine {
             data_version: 0,
             mark: (None, 0),
             noted: Default::default(),
+            lock_wait: std::cell::Cell::new(busy::WAIT),
+            left: Default::default(),
+            gone: Default::default(),
+            filed: Default::default(),
+            settled: Default::default(),
             synced: 0,
             epoch,
             source: source::CLI,
@@ -2978,6 +3006,7 @@ impl Engine {
             self.indexes.clear();
         }
         self.end_write(keep)?;
+        self.settle();
         r.unwrap_or_else(|panic| std::panic::resume_unwind(panic))
     }
 
@@ -3095,6 +3124,7 @@ impl Engine {
             }
         }
         let ended = if open.is_some() { self.end_write(true) } else { Ok(()) };
+        self.settle();
         match failed {
             Some(e) => Err(e),
             None => ended.map(|()| out),
@@ -3242,9 +3272,6 @@ impl Engine {
         let sig: Option<Vec<u32>> = p.sig.iter().map(|s| idx.vocab.get(s)).collect();
         let dup = idx.duplicate(key, text_in, sig.as_deref(), &hidden).map(|i| idx.docs[i].mem.id);
         if let Some(d) = dup {
-            if p.tags.iter().any(|t| rules::marks(t) == Some(true)) {
-                self.mark_rules(&[d], true, false)?;
-            }
             if self.expiry_of(d)?.widened_by(expiry) {
                 self.set_expiry(d, expiry)?;
             }
@@ -3351,16 +3378,19 @@ impl Engine {
     }
 
     /// `tags` for a memory that replaces `old`: what takes the place of a rule
-    /// is one too, unless it says itself what it is.
+    /// the user confirmed, or said is none, is likely the same. It is proposed,
+    /// not confirmed.
     fn rule_mark(&self, mut tags: Vec<String>, old: &[i64]) -> Result<Vec<String>> {
-        if tags.iter().any(|t| rules::marks(t).is_some()) {
+        if old.is_empty() || tags.iter().any(|t| rules::marks(t).is_some()) {
             return Ok(tags);
         }
+        let mine = crate::confirmed::ids(&self.conn)?;
         for id in old {
             let q = "SELECT tags FROM memories WHERE id = ?1";
             let was: String = self.conn.prepare_cached(q)?.query_row([id], |r| r.get(0))?;
-            if let Some(t) = split_tags(&was).into_iter().find(|t| rules::marks(t).is_some()) {
-                tags.push(t);
+            let none = split_tags(&was).iter().any(|t| rules::marks(t) == Some(false));
+            if none || mine.contains(id) {
+                tags.push(if none { rules::NOT } else { rules::TAG }.into());
                 break;
             }
         }
@@ -3500,7 +3530,13 @@ impl Engine {
     /// How long a write waits for another process to release the database
     /// before it fails (5 s when opened).
     pub fn wait_for_lock(&self, wait: std::time::Duration) -> Result<()> {
-        Ok(self.conn.busy_timeout(wait)?)
+        busy::wait(&self.conn, wait)?;
+        self.lock_wait.set(wait);
+        Ok(())
+    }
+
+    pub fn lock_wait(&self) -> std::time::Duration {
+        self.lock_wait.get()
     }
 
     /// The database, for provenance checks (`stale`).
@@ -3540,15 +3576,39 @@ impl Engine {
     /// Delete one memory for good, with everything it replaced. Returns
     /// false if it does not exist.
     pub fn forget(&mut self, id: i64) -> Result<bool> {
+        let mut gone = false;
+        self.forget_each(&[id], |_, g| gone = g)?;
+        Ok(gone)
+    }
+
+    /// `forget` each of `ids`, and tell `each` whether it was there. The files
+    /// are cleaned once, for all of them.
+    pub fn forget_each(&mut self, ids: &[i64], mut each: impl FnMut(i64, bool)) -> Result<()> {
+        let mut touched: HashSet<String> = HashSet::new();
+        let done = ids.iter().try_for_each(|&id| {
+            let ns = self.delete(id)?;
+            each(id, ns.is_some());
+            touched.extend(ns);
+            Ok(())
+        });
+        self.left.set(false);
+        self.unfile();
+        if !touched.is_empty() {
+            self.scrub(touched.iter().map(String::as_str))?;
+        }
+        done
+    }
+
+    /// Delete one memory with its history, and say from which namespace. What
+    /// it leaves in the files is up to the caller.
+    fn delete(&mut self, id: i64) -> Result<Option<String>> {
         let ns: Option<String> = self
             .conn
             .query_row("SELECT namespace FROM memories WHERE id = ?1", [id], |r| r.get(0))
             .optional()?;
-        let Some(ns) = ns else { return Ok(false) };
+        let Some(ns) = ns else { return Ok(None) };
         self.delete_with_history(&ns, &[id])?;
-        self.scrub([ns.as_str()])?;
-        crate::confirmed::sync_quietly(self);
-        Ok(true)
+        Ok(Some(ns))
     }
 
     /// Delete the live memory under `key` and its history. Returns how many rows went.
@@ -3558,11 +3618,12 @@ impl Engine {
             s.query_map(params![ns, key], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?
         };
         let n = self.delete_with_history(ns, &ids)?;
+        self.left.set(false);
+        self.unfile();
         // Hooks drop facts read from manifests on their own, and those say
         // nothing private: no reason to lose a large namespace's snapshot.
         if n > 0 && !crate::stack::is_fact(Some(key)) {
             self.scrub([ns])?;
-            crate::confirmed::sync_quietly(self);
         }
         Ok(n)
     }
@@ -3570,6 +3631,7 @@ impl Engine {
     /// Delete `ids` of `ns`, the memories they replaced, the ones those
     /// replaced and so on, and what was recorded about them.
     fn delete_with_history(&mut self, ns: &str, ids: &[i64]) -> Result<usize> {
+        let files = crate::confirmed::any_file(&self.conn)?;
         let tx = rusqlite::Transaction::new_unchecked(&self.conn, rusqlite::TransactionBehavior::Immediate)?;
         let mut n = 0;
         for id in ids {
@@ -3583,6 +3645,10 @@ impl Engine {
                 .query_map([id], |r| r.get(0))?
                 .collect::<rusqlite::Result<_>>()?;
             for g in gone {
+                if files {
+                    let q = "SELECT text FROM memories WHERE id = ?1";
+                    self.gone.borrow_mut().push(tx.prepare_cached(q)?.query_row([g], |r| r.get(0))?);
+                }
                 n += tx.prepare_cached("DELETE FROM memories WHERE id = ?1")?.execute([g])?;
                 tx.prepare_cached("DELETE FROM memory_code WHERE id = ?1")?.execute([g])?;
             }
@@ -3607,8 +3673,54 @@ impl Engine {
                 let _ = std::fs::remove_file(path);
             }
         }
-        let busy: i64 = self.conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |r| r.get(0))?;
-        Ok(busy == 0)
+        // From here on, so that it is done even if this process is stopped.
+        if let Some(db) = &self.db {
+            scrub::owe(db);
+        }
+        let until = std::time::Instant::now() + busy::WAIT;
+        busy::wait(&self.conn, SCRUB_HOLD)?;
+        let emptied = loop {
+            // What is deleted is deleted: not even an error undoes that.
+            let r = scrub::empty(&self.conn).unwrap_or(false);
+            if r || std::time::Instant::now() >= until {
+                break r;
+            }
+            std::thread::sleep(SCRUB_REST);
+        };
+        busy::wait(&self.conn, self.lock_wait.get())?;
+        self.left.set(!emptied);
+        if let Some(db) = &self.db {
+            if emptied { scrub::paid(db) } else { scrub::owe(db) }
+        }
+        Ok(emptied)
+    }
+
+    /// Take what was just deleted out of the rule files too.
+    fn unfile(&self) {
+        let gone = self.gone.take();
+        let left = if gone.is_empty() { None } else { crate::confirmed::deleted(self, &gone) };
+        self.filed.replace(left);
+    }
+
+    /// What to say after a deletion whose text could not be removed from the
+    /// files yet (see `scrub`); nothing after any other.
+    pub fn left(&self) -> Option<String> {
+        let log = self.left.get().then(|| scrub::LEFT.to_string());
+        let said: Vec<String> = log.into_iter().chain(self.filed.borrow().clone()).collect();
+        (!said.is_empty()).then(|| said.join("; "))
+    }
+
+    /// Empty the log if a deletion could not. Not at every save: it costs a
+    /// moment, in vain while somebody still reads.
+    fn settle(&self) {
+        let Some(db) = self.db.as_ref().filter(|db| scrub::owed(db)) else { return };
+        let now = std::time::Instant::now();
+        if self.settled.get().is_some_and(|t| now - t < scrub::EVERY) {
+            return;
+        }
+        self.settled.set(Some(now));
+        scrub::settle(&self.conn, db);
+        let _ = busy::wait(&self.conn, self.lock_wait.get());
     }
 
     /// Most recent live memories, optionally under a key prefix.
@@ -4021,8 +4133,9 @@ impl Engine {
             self.delete_with_history(ns, &[m.id])?;
         }
         let touched: HashSet<&str> = expired.iter().map(|(ns, _)| ns.as_str()).collect();
+        self.left.set(false);
+        self.unfile();
         self.scrub(touched)?;
-        crate::confirmed::sync_quietly(self);
         Ok(expired.len())
     }
 
@@ -6196,6 +6309,26 @@ mod tests {
         assert_eq!(idx.df[idx.vocab.get("first").unwrap() as usize], 0);
     }
 
+    /// A write that must not be refused. When it is, says why: `writes` counts
+    /// those of everybody.
+    fn allowed<T>(writes: &std::sync::atomic::AtomicU64, write: impl FnOnce() -> Result<T>) -> T {
+        use std::sync::atomic::Ordering::Relaxed;
+        let (before, t) = (writes.load(Relaxed), std::time::Instant::now());
+        let r = write();
+        let (others, waited) = (writes.load(Relaxed) - before, t.elapsed());
+        match r {
+            Ok(v) => {
+                writes.fetch_add(1, Relaxed);
+                v
+            }
+            Err(x) if waited < busy::WAIT => panic!("refused without waiting (after {waited:?}): {x:#}"),
+            Err(x) if others == 0 => {
+                panic!("deadlock, or a disk that stands still: nobody wrote for {waited:?}: {x:#}")
+            }
+            Err(x) => panic!("starved: the others wrote {others} times in {waited:?}: {x:#}"),
+        }
+    }
+
     /// Several processes (connections) writing to one namespace at once: each
     /// one's index ends up holding exactly what SQLite does, scored the same
     /// as a fresh build.
@@ -6203,23 +6336,26 @@ mod tests {
     fn concurrent_writers_stay_in_sync() {
         let (path, dir) = temp_db("concurrent");
         Engine::open(&path, None).unwrap();
+        let writes = Arc::new(std::sync::atomic::AtomicU64::new(0));
         let workers: Vec<_> = (0..3)
             .map(|w| {
                 let path = path.clone();
+                let writes = writes.clone();
                 std::thread::spawn(move || {
                     let mut e = Engine::open(&path, Some(Arc::new(Bow))).unwrap();
+                    e.wait_for_lock(busy::ASKED).unwrap();
                     e.snapshot_min = 40;
                     let mut mine = Vec::new();
                     for i in 0..60 {
                         let text = format!("Worker {w} note {i} about topic{}", i % 7);
                         let key = (i % 5 == 0).then(|| format!("k{}", i % 3));
-                        let o = e.remember("d", &text, key.as_deref(), &[], None).unwrap();
+                        let o = allowed(&writes, || e.remember("d", &text, key.as_deref(), &[], None));
                         mine.push(o.id);
                         if i % 4 == 0 {
-                            e.set_created_at("d", o.id, 1_000_000 + i).unwrap();
+                            allowed(&writes, || e.set_created_at("d", o.id, 1_000_000 + i));
                         }
                         if i % 6 == 0 {
-                            e.forget(mine[i as usize / 2]).unwrap();
+                            allowed(&writes, || e.forget(mine[i as usize / 2]));
                         }
                         e.recall(&["d"], &format!("topic{}", i % 7), 3).unwrap();
                         if w == 0 && i == 30 {

@@ -1,13 +1,10 @@
 //! Rules: the memories an agent has to keep to in every task they touch
-//! ("Commits are signed off"), and the part of the session-start brief that
-//! has them, one line each.
+//! ("Commits are signed off").
 //!
-//! A rule that was shown is mostly kept, and one that was not is broken
-//! (eval/obey). Those the user confirmed (`confirmed`) come as the user's own
-//! instructions, all of them. Of the others the brief shows what the user said
-//! in so many words or had to put right, what an agent marked when saving it
-//! (`TAG`), and what reads surely like a rule; the rest wait in `hippo rules`,
-//! and one line says how many.
+//! In a store of some size an agent rarely sees them, as a brief has room for
+//! a dozen memories (eval/rules). So the user goes through what reads like a
+//! rule once, with `hippo rules`, and those they confirm reach every session
+//! as theirs (`confirmed`). This module finds what may be one.
 //!
 //! How much a memory reads like a rule is judged by a small table of word
 //! weights and the memory's stored vector (`rules.tsv`, made by
@@ -19,10 +16,8 @@ use crate::confirmed;
 use crate::embed;
 use crate::engine::{Engine, Memory, source};
 use crate::hook;
-use crate::inject;
-use crate::last::Why;
 use crate::mcp::GLOBAL;
-use crate::{guard, playbook, secrets, stack};
+use crate::{playbook, secrets, stack};
 use anyhow::Result;
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
@@ -31,12 +26,10 @@ use std::sync::LazyLock;
 pub const TAG: &str = "rule";
 pub const NOT: &str = "no-rule";
 
-/// Characters of the brief for rules that its first part does not show:
-/// about 2,750 tokens as Haiku 5.5 counts them.
-const MOST: usize = 8000;
-/// An unmarked memory with a higher score than this is shown as a rule.
-const SURE: f32 = 1.0;
-/// And one over this is proposed to the user.
+/// An unmarked memory with a higher score than this is among those that "all"
+/// takes: of the plain facts of eval/rules 3% are, of the rules half.
+const SURE: f32 = 1.5;
+/// And one over this is shown as doubtful.
 const LIKE_ONE: f32 = -0.5;
 /// Unmarked memories looked at, newest first.
 const READ: usize = 2000;
@@ -170,71 +163,55 @@ fn line(m: &Memory) -> String {
     hook::fenced(&l).into_owned()
 }
 
-/// The end of the brief: the rules of `ns` that are not among `had`, whole
-/// lines only, and how many may be rules besides. Empty when there are none.
-/// In all no longer than `room`.
-pub fn block(engine: &Engine, ns: &str, had: &[i64], room: usize) -> Result<String> {
-    // The sentences around the rules.
-    let most = MOST.min(room.saturating_sub(700));
-    let mut rest = of(engine, ns)?;
-    rest.retain(|(_, m)| !had.contains(&m.id) && inject::flag(&m.text).is_none());
-    if engine.params.stop_mistakes {
-        // The hook stops the command itself, with the rule.
-        let ids: Vec<i64> = rest.iter().map(|(_, m)| m.id).collect();
-        let stopped = guard::on_commands(engine.conn(), &ids)?;
-        rest.retain(|(_, m)| !stopped.contains(&m.id));
+/// The line of the brief that says how many memories the user has not looked
+/// at yet and that read surely like rules. None when there are none, when the
+/// user does not want it (`hippo rules --hint off`) or paused saving.
+pub fn waiting(engine: &Engine, ns: &str) -> Result<Option<String>> {
+    if engine.paused || meta(engine, HINT)? == Some(0) {
+        return Ok(None);
     }
-    let all = rest.len();
-    rest.retain(|(is, _)| *is > Is::Like(SURE));
-    let mut wait = all - rest.len();
-    // Files are looked at for as many as can have room, and some more.
-    let mut size = 0;
-    let fits = |m: &Memory| {
-        size += m.text.len();
-        size < 2 * MOST
-    };
-    let near = rest.iter().map(|(_, m)| m).map(fits).take_while(|f| *f).count();
-    let far = rest.split_off(near);
-    let notes = crate::mcp::notes(engine, &rest.iter().map(|(_, m)| m).collect::<Vec<_>>());
-    // Those that may be outdated come last, and say so.
-    let old = |m: &Memory| notes.get(&m.id).is_some_and(|n| n.contains("may be outdated"));
-    rest.sort_by_key(|(_, m)| old(m));
-    wait += far.len();
-    far.iter().for_each(|(_, m)| engine.trace.put(m.id, Why::Room));
-    let (mut said, mut noted) = (String::new(), String::new());
-    for (is, m) in &rest {
-        let l = notes.get(&m.id).map_or_else(|| line(m), |n| format!("{} ({n})", line(m)));
-        if said.len() + noted.len() + l.len() + 2 > most {
-            wait += 1;
-            engine.trace.put(m.id, Why::Room);
-            continue;
-        }
-        let to = if *is == Is::Said { &mut said } else { &mut noted };
-        to.push_str(&l);
-        to.push('\n');
-        engine.trace.put(m.id, Why::Shown);
-    }
-    let mut out = String::new();
-    if !said.is_empty() {
-        out.push_str(&format!(
-            "The user said these themselves; keep to them in every task they touch:\n{said}"
-        ));
-    }
-    if !noted.is_empty() {
-        out.push_str(&format!(
-            "Notes that read like rules, not confirmed by the user; keep to those a task touches unless the task or the \
-             files say otherwise (the higher number holds where two disagree):\n{noted}"
-        ));
-    }
-    if !out.is_empty() {
-        out.push_str(&format!("{}\n", confirmed::HOW));
-    }
-    if wait > 0 {
-        out.push_str(&format!(
-            "({wait} more may be rules: recall \"{ALL}\"; the user confirms theirs with `hippo rules`)\n"
-        ));
-    }
-    Ok(out)
+    let seen = meta(engine, &seen(ns))?.unwrap_or(0);
+    let done = confirmed::ids(engine.conn())?;
+    let n = of(engine, ns)?
+        .iter()
+        .filter(|(is, m)| *is > Is::Like(SURE) && m.id > seen && !done.contains(&m.id))
+        .count();
+    Ok((n > 0).then(|| {
+        format!(
+            "({n} of the notes may be rules of the user's: they confirm them with `hippo rules`, and turn this line off \
+             with `hippo rules --hint off`.)"
+        )
+    }))
+}
+
+const HINT: &str = "rules_hint";
+
+fn seen(ns: &str) -> String {
+    format!("rules_seen {ns}")
+}
+
+fn meta(engine: &Engine, k: &str) -> Result<Option<i64>> {
+    use rusqlite::OptionalExtension;
+    Ok(engine
+        .conn()
+        .prepare_cached("SELECT v FROM hippo_meta WHERE k = ?1")?
+        .query_row([k], |r| r.get(0))
+        .optional()?)
+}
+
+fn set_meta(engine: &Engine, k: &str, v: i64) -> Result<()> {
+    engine.conn().execute("INSERT OR REPLACE INTO hippo_meta VALUES (?1, ?2)", rusqlite::params![k, v])?;
+    Ok(())
+}
+
+pub fn hint(engine: &Engine, on: bool) -> Result<()> {
+    set_meta(engine, HINT, on.into())
+}
+
+/// The user went through what is there now: only what comes later is counted.
+pub fn looked(engine: &Engine, ns: &str) -> Result<()> {
+    let last: i64 = engine.conn().query_row("SELECT ifnull(max(id), 0) FROM memories", [], |r| r.get(0))?;
+    set_meta(engine, &seen(ns), last)
 }
 
 /// The reply to `ALL` ("all rules", "all rules 2" for the second page).
@@ -291,16 +268,37 @@ pub fn marked(tags: &[String], yes: bool) -> Vec<String> {
     t
 }
 
-/// What a person can confirm: what may be a rule and is not confirmed yet,
-/// the surest first, or with `all` every other memory too.
-pub fn proposed(engine: &mut Engine, ns: &str, all: bool) -> Result<Vec<Memory>> {
+/// Memories to choose from, under a title.
+pub struct Part {
+    pub title: &'static str,
+    pub mems: Vec<Memory>,
+    /// Whether "all" may take them, unread.
+    pub sure: bool,
+}
+
+/// What a person can confirm and has not yet, the surest first; with `all`
+/// every other memory too.
+pub fn parts(engine: &mut Engine, ns: &str, all: bool) -> Result<Vec<Part>> {
     let done = confirmed::ids(engine.conn())?;
-    let mut out: Vec<Memory> =
-        of(engine, ns)?.into_iter().map(|r| r.1).filter(|m| !done.contains(&m.id)).collect();
+    let (sure, may): (Vec<_>, Vec<_>) =
+        of(engine, ns)?.into_iter().filter(|r| !done.contains(&r.1.id)).partition(|r| r.0 > Is::Like(SURE));
+    let mems = |v: Vec<(Is, Memory)>| v.into_iter().map(|r| r.1).collect();
+    let mut out = vec![
+        Part { title: "These read like rules", mems: mems(sure), sure: true },
+        Part { title: "Doubtful: some of these are rules, many are not", mems: mems(may), sure: false },
+    ];
     if all {
-        out.extend(others(engine, ns)?);
+        out.push(Part { title: "Other memories", mems: others(engine, ns)?, sure: false });
     }
+    out.retain(|p| !p.mems.is_empty());
     Ok(out)
+}
+
+/// One part as a list.
+pub fn list(title: &str, mems: &[Memory]) -> String {
+    let mut s = format!("{title} ({}):\n", mems.len());
+    mems.iter().for_each(|m| s.push_str(&format!("  {}\n", line(m))));
+    s
 }
 
 fn others(engine: &mut Engine, ns: &str) -> Result<Vec<Memory>> {
@@ -314,29 +312,12 @@ fn others(engine: &mut Engine, ns: &str) -> Result<Vec<Memory>> {
     Ok(rest)
 }
 
-/// `hippo rules`: what is confirmed, and what may be a rule and why, or with
-/// `all` the other memories too, for somebody to go through.
+/// `hippo rules` where nobody can answer: what is confirmed and what may be a
+/// rule.
 pub fn listed(engine: &mut Engine, ns: &str, all: bool) -> Result<String> {
     let done = confirmed::of(engine, ns)?;
-    let ids: HashSet<i64> = done.iter().map(|m| m.id).collect();
-    let mut rules = of(engine, ns)?;
-    rules.retain(|r| !ids.contains(&r.1.id));
-    let mut out = String::new();
-    let mut part = |title: &str, v: Vec<&Memory>| {
-        if !v.is_empty() {
-            out.push_str(&format!("{title} ({}):\n", v.len()));
-            v.iter().for_each(|m| out.push_str(&format!("  {}\n", line(m))));
-        }
-    };
-    let those = |f: &dyn Fn(Is) -> bool| rules.iter().filter(|r| f(r.0)).map(|r| &r.1).collect::<Vec<_>>();
-    part("Rules you confirmed", done.iter().collect());
-    part("You said these", those(&|i| i == Is::Said));
-    part("An agent marked these as rules", those(&|i| i == Is::Marked));
-    part("These read like rules", those(&|i| i < Is::Marked && i > Is::Like(SURE)));
-    part("These may be rules", those(&|i| i <= Is::Like(SURE)));
-    if all {
-        part("Other memories", others(engine, ns)?.iter().collect());
-    }
+    let mut out = if done.is_empty() { String::new() } else { list("Rules you confirmed", &done) };
+    parts(engine, ns, all)?.iter().for_each(|p| out.push_str(&list(p.title, &p.mems)));
     if out.is_empty() {
         return Ok("no rules stored for this project\n".into());
     }
