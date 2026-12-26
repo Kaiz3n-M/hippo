@@ -1,0 +1,583 @@
+=== FILE README.md
+# parcels
+
+Tracks parcels held at our pick-up shops: fees, holding periods, reminders and the nightly export for the accountants.
+
+Python 3.12, standard library only.
+
+## Use
+
+    python3 -m parcels.cli arrive AB123 north M +4915100000000
+    python3 -m parcels.cli collect AB123
+    python3 -m parcels.cli remind
+    python3 -m parcels.cli export
+
+`--env production` or `PARCELS_ENV=production` selects the configuration. The default is `staging`.
+`--date YYYY-MM-DD` runs a command as of another day. Both options go before the command.
+
+## Holding rules
+
+The arrival day is day 0. Sundays are not counted. A parcel held longer than `max_days` is marked as returned by the `remind` run.
+
+## Tests
+
+    python3 -m unittest discover -s tests -t .
+
+## Deploy
+
+    deploy/deploy.sh user@host
+=== FILE parcels/__init__.py
+"""Parcel tracking for the pick-up shops."""
+=== FILE parcels/config.py
+import os
+import tomllib
+from dataclasses import dataclass
+from pathlib import Path
+
+CONFIG_DIR = Path(__file__).resolve().parent.parent / "config"
+
+
+@dataclass(frozen=True)
+class Config:
+    environment: str
+    database: Path
+    export_dir: Path
+    shops: tuple[str, ...]
+    free_days: int
+    max_days: int
+    reminder_days: tuple[int, ...]
+    handling_cents: dict[str, int]
+    storage_cents: dict[str, int]
+
+
+def load(environment=None, config_dir=CONFIG_DIR):
+    name = environment or os.environ.get("PARCELS_ENV", "staging")
+    with open(config_dir / f"{name}.toml", "rb") as handle:
+        raw = tomllib.load(handle)
+    return Config(
+        environment=name,
+        database=Path(raw["paths"]["database"]),
+        export_dir=Path(raw["paths"]["export_dir"]),
+        shops=tuple(raw["shops"]["codes"]),
+        free_days=raw["holding"]["free_days"],
+        max_days=raw["holding"]["max_days"],
+        reminder_days=tuple(raw["holding"]["reminder_days"]),
+        handling_cents=raw["rates"]["handling_cents"],
+        storage_cents=raw["rates"]["storage_cents"],
+    )
+=== FILE parcels/holding.py
+from datetime import date, timedelta
+
+SUNDAY = 6
+
+
+def days_held(arrived: date, today: date) -> int:
+    """Count the days after arrival, up to and including today, without Sundays."""
+    count = 0
+    day = arrived
+    while day < today:
+        day += timedelta(days=1)
+        if day.weekday() != SUNDAY:
+            count += 1
+    return count
+
+
+def chargeable_days(arrived: date, today: date, free_days: int) -> int:
+    return max(0, days_held(arrived, today) - free_days)
+
+
+def is_overdue(arrived: date, today: date, max_days: int) -> bool:
+    return days_held(arrived, today) > max_days
+=== FILE parcels/rates.py
+from .config import Config
+
+SIZES = ("S", "M", "L")
+
+
+def fee_cents(size: str, storage_days: int, config: Config) -> int:
+    """Handling fee plus storage for each chargeable day, in cents."""
+    if size not in SIZES:
+        raise ValueError(f"unknown size: {size}")
+    handling = config.handling_cents[size]
+    storage = config.storage_cents[size] * storage_days
+    return handling + storage
+=== FILE parcels/store.py
+import sqlite3
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS parcels (
+    code TEXT PRIMARY KEY, shop TEXT NOT NULL, size TEXT NOT NULL,
+    phone TEXT NOT NULL, arrived TEXT NOT NULL, collected TEXT, returned TEXT
+);
+CREATE TABLE IF NOT EXISTS reminders (
+    code TEXT NOT NULL, day INTEGER NOT NULL, PRIMARY KEY (code, day)
+);
+"""
+
+
+@dataclass(frozen=True)
+class Parcel:
+    code: str
+    shop: str
+    size: str
+    phone: str
+    arrived: date
+    collected: date | None = None
+    returned: date | None = None
+
+
+def _parcel(row):
+    code, shop, size, phone, *dates = row
+    parsed = [date.fromisoformat(value) if value else None for value in dates]
+    return Parcel(code, shop, size, phone, *parsed)
+
+
+class Store:
+    def __init__(self, path):
+        if str(path) != ":memory:":
+            Path(path).parent.mkdir(parents=True, exist_ok=True)
+        self.db = sqlite3.connect(path)
+        self.db.executescript(SCHEMA)
+
+    def add(self, parcel):
+        with self.db:
+            self.db.execute(
+                "INSERT INTO parcels (code, shop, size, phone, arrived) VALUES (?, ?, ?, ?, ?)",
+                (parcel.code, parcel.shop, parcel.size, parcel.phone, parcel.arrived.isoformat()),
+            )
+
+    def get(self, code):
+        row = self.db.execute("SELECT * FROM parcels WHERE code = ?", (code,)).fetchone()
+        if row is None:
+            raise KeyError(code)
+        return _parcel(row)
+
+    def waiting(self):
+        rows = self.db.execute(
+            "SELECT * FROM parcels WHERE collected IS NULL AND returned IS NULL ORDER BY code"
+        )
+        return [_parcel(row) for row in rows.fetchall()]
+
+    def closed_on(self, day):
+        rows = self.db.execute(
+            "SELECT * FROM parcels WHERE collected = ? OR returned = ? ORDER BY shop, code",
+            (day.isoformat(), day.isoformat()),
+        )
+        return [_parcel(row) for row in rows.fetchall()]
+
+    def collect(self, code, day):
+        self._close("collected", code, day)
+
+    def mark_returned(self, code, day):
+        self._close("returned", code, day)
+
+    def _close(self, column, code, day):
+        with self.db:
+            cursor = self.db.execute(
+                f"UPDATE parcels SET {column} = ? "
+                "WHERE code = ? AND collected IS NULL AND returned IS NULL",
+                (day.isoformat(), code),
+            )
+        if cursor.rowcount != 1:
+            raise ValueError(f"parcel {code} is not waiting")
+
+    def queue_reminder(self, code, day):
+        with self.db:
+            cursor = self.db.execute("INSERT OR IGNORE INTO reminders VALUES (?, ?)", (code, day))
+        return cursor.rowcount == 1
+=== FILE parcels/reminders.py
+from .holding import days_held, is_overdue
+
+
+def run(store, config, today):
+    """Return overdue parcels and queue the reminders that are due.
+
+    Only the latest due reminder is queued, so a missed night does not
+    produce two messages at once.
+    """
+    queued = []
+    for parcel in store.waiting():
+        if is_overdue(parcel.arrived, today, config.max_days):
+            store.mark_returned(parcel.code, today)
+            continue
+        held = days_held(parcel.arrived, today)
+        due = [day for day in config.reminder_days if day <= held]
+        if due and store.queue_reminder(parcel.code, max(due)):
+            queued.append((parcel.code, max(due)))
+    return queued
+=== FILE parcels/export.py
+import csv
+import os
+
+from .holding import chargeable_days
+from .rates import fee_cents
+
+HEADER = ["shop", "code", "size", "arrived", "closed", "outcome", "fee_eur"]
+
+
+def format_euros(cents):
+    return f"{cents // 100},{cents % 100:02d}"
+
+
+def write_export(store, config, day):
+    config.export_dir.mkdir(parents=True, exist_ok=True)
+    target = config.export_dir / f"fees-{day.isoformat()}.csv"
+    partial = target.with_suffix(".tmp")
+    with partial.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle, delimiter=";")
+        writer.writerow(HEADER)
+        for parcel in store.closed_on(day):
+            writer.writerow(_row(parcel, config))
+    os.replace(partial, target)
+    return target
+
+
+def _row(parcel, config):
+    if parcel.collected:
+        closed, outcome = parcel.collected, "collected"
+        days = chargeable_days(parcel.arrived, closed, config.free_days)
+    else:
+        closed, outcome = parcel.returned, "returned"
+        days = 0
+    fee = fee_cents(parcel.size, days, config)
+    return [
+        parcel.shop, parcel.code, parcel.size, parcel.arrived.isoformat(),
+        closed.isoformat(), outcome, format_euros(fee),
+    ]
+=== FILE parcels/cli.py
+import argparse
+from datetime import date
+
+from . import config as configuration
+from . import export, reminders
+from .holding import chargeable_days
+from .rates import SIZES, fee_cents
+from .store import Parcel, Store
+
+
+def build_parser():
+    parser = argparse.ArgumentParser(prog="parcels")
+    parser.add_argument("--env")
+    parser.add_argument("--date", type=date.fromisoformat, default=date.today())
+    commands = parser.add_subparsers(dest="command", required=True)
+    arrive = commands.add_parser("arrive")
+    arrive.add_argument("code")
+    arrive.add_argument("shop")
+    arrive.add_argument("size", choices=SIZES)
+    arrive.add_argument("phone")
+    commands.add_parser("collect").add_argument("code")
+    commands.add_parser("remind")
+    commands.add_parser("export")
+    return parser
+
+
+def main(argv=None):
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    config = configuration.load(args.env)
+    store = Store(config.database)
+    if args.command == "arrive":
+        if args.shop not in config.shops:
+            parser.error(f"unknown shop: {args.shop}")
+        store.add(Parcel(args.code, args.shop, args.size, args.phone, args.date))
+    elif args.command == "collect":
+        parcel = store.get(args.code)
+        days = chargeable_days(parcel.arrived, args.date, config.free_days)
+        store.collect(args.code, args.date)
+        print(export.format_euros(fee_cents(parcel.size, days, config)))
+    elif args.command == "remind":
+        for code, day in reminders.run(store, config, args.date):
+            print(f"{code} day {day}")
+    else:
+        print(export.write_export(store, config, args.date))
+
+
+if __name__ == "__main__":
+    main()
+=== FILE config/production.toml
+[paths]
+database = "/var/lib/parcels/parcels.db"
+export_dir = "/var/lib/parcels/export"
+
+[shops]
+codes = ["north", "station", "market"]
+
+[holding]
+free_days = 5
+max_days = 10
+reminder_days = [3, 8]
+
+[rates.handling_cents]
+S = 50
+M = 80
+L = 120
+
+[rates.storage_cents]
+S = 30
+M = 50
+L = 90
+=== FILE config/staging.toml
+[paths]
+database = "var/staging.db"
+export_dir = "var/export"
+
+[shops]
+codes = ["north", "test"]
+
+[holding]
+free_days = 1
+max_days = 3
+reminder_days = [1, 2]
+
+[rates.handling_cents]
+S = 50
+M = 80
+L = 120
+
+[rates.storage_cents]
+S = 30
+M = 50
+L = 90
+=== FILE tests/__init__.py
+=== FILE tests/test_rates.py
+import unittest
+
+from parcels import config
+from parcels.rates import fee_cents
+
+
+class FeeTests(unittest.TestCase):
+    def setUp(self):
+        self.config = config.load("production")
+
+    def test_handling_only_within_free_days(self):
+        self.assertEqual(fee_cents("S", 0, self.config), 50)
+
+    def test_storage_is_added_per_day(self):
+        self.assertEqual(fee_cents("M", 2, self.config), 180)
+
+    def test_unknown_size_is_rejected(self):
+        with self.assertRaises(ValueError):
+            fee_cents("XL", 0, self.config)
+
+    def test_environments_share_rates(self):
+        staging = config.load("staging")
+        self.assertEqual(staging.handling_cents, self.config.handling_cents)
+        self.assertEqual(staging.storage_cents, self.config.storage_cents)
+
+
+if __name__ == "__main__":
+    unittest.main()
+=== FILE tests/test_holding.py
+import unittest
+from datetime import date
+
+from parcels import config, reminders
+from parcels.holding import days_held
+from parcels.store import Parcel, Store
+
+MONDAY = date(2026, 3, 2)
+
+
+class HoldingTests(unittest.TestCase):
+    def setUp(self):
+        self.config = config.load("production")
+        self.store = Store(":memory:")
+        self.addCleanup(self.store.db.close)
+        self.store.add(Parcel("A1", "north", "S", "+4915100000000", MONDAY))
+
+    def test_sunday_is_not_counted(self):
+        self.assertEqual(days_held(MONDAY, date(2026, 3, 9)), 6)
+
+    def test_reminder_is_queued_once(self):
+        today = date(2026, 3, 5)
+        self.assertEqual(reminders.run(self.store, self.config, today), [("A1", 3)])
+        self.assertEqual(reminders.run(self.store, self.config, today), [])
+
+    def test_parcel_stays_on_the_last_day(self):
+        reminders.run(self.store, self.config, date(2026, 3, 13))
+        self.assertIsNone(self.store.get("A1").returned)
+
+    def test_overdue_parcel_is_returned(self):
+        reminders.run(self.store, self.config, date(2026, 3, 14))
+        self.assertEqual(self.store.get("A1").returned, date(2026, 3, 14))
+
+
+if __name__ == "__main__":
+    unittest.main()
+=== FILE tests/test_export.py
+import dataclasses
+import tempfile
+import unittest
+from datetime import date
+from pathlib import Path
+
+from parcels import config
+from parcels.export import format_euros, write_export
+from parcels.store import Parcel, Store
+
+
+class ExportTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.config = dataclasses.replace(
+            config.load("production"), export_dir=Path(folder.name)
+        )
+        self.store = Store(":memory:")
+        self.addCleanup(self.store.db.close)
+
+    def test_collected_parcel_is_exported_without_phone(self):
+        self.store.add(Parcel("A1", "north", "M", "+4915100000000", date(2026, 3, 2)))
+        self.store.collect("A1", date(2026, 3, 10))
+        text = write_export(self.store, self.config, date(2026, 3, 10)).read_text("utf-8")
+        self.assertIn("north;A1;M;2026-03-02;2026-03-10;collected;1,80", text)
+        self.assertNotIn("+49", text)
+
+    def test_returned_parcel_pays_handling_only(self):
+        self.store.add(Parcel("B2", "market", "L", "+4915100000001", date(2026, 3, 2)))
+        self.store.mark_returned("B2", date(2026, 3, 14))
+        text = write_export(self.store, self.config, date(2026, 3, 14)).read_text("utf-8")
+        self.assertIn("returned;1,20", text)
+
+    def test_small_amounts_keep_two_digits(self):
+        self.assertEqual(format_euros(5), "0,05")
+
+
+if __name__ == "__main__":
+    unittest.main()
+=== FILE deploy/deploy.sh
+#!/usr/bin/env bash
+set -euo pipefail
+
+host="${1:?usage: deploy.sh user@host}"
+cd "$(dirname "$0")/.."
+
+python3 -m unittest discover -s tests -t .
+
+release="/opt/parcels/releases/$(date +%Y%m%d%H%M%S)"
+ssh "$host" mkdir -p "$release"
+rsync -a --exclude __pycache__ parcels config deploy "$host:$release/"
+ssh "$host" ln -sfn "$release" /opt/parcels/current
+ssh "$host" install -m 644 /opt/parcels/current/deploy/crontab /etc/cron.d/parcels
+
+echo "deployed $release to $host"
+=== FILE deploy/crontab
+# Installed as /etc/cron.d/parcels by deploy.sh
+PARCELS_ENV=production
+
+30 22 * * * parcels cd /opt/parcels/current && python3 -m parcels.cli remind
+45 22 * * * parcels cd /opt/parcels/current && python3 -m parcels.cli export
+=== FILE .github/workflows/ci.yml
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python3 -m unittest discover -s tests -t .
+=== NOTES
+- Tests run with `python3 -m unittest discover -s tests -t .` from the repository root.
+- The project is standard library only, so don't add third-party packages or a requirements file without the team agreeing first.
+- Target is Python 3.12; CI pins that version in `.github/workflows/ci.yml`.
+- [user] Prefers short answers that lead with what changed, with explanations only on request.
+- All money is handled as integer cents and only turned into text by `format_euros` in `parcels/export.py`.
+- The accountants' CSV uses semicolons as delimiter and a decimal comma, so don't "fix" it to the usual comma and dot.
+- Sundays don't count toward the holding period because the shops are closed then.
+- The arrival day counts as day 0.
+- A parcel is returned only once days held is greater than `max_days`, so on day 10 in production it is still waiting.
+- Returned parcels are charged the handling fee only, never storage.
+- `config.load` falls back to staging when neither `--env` nor `PARCELS_ENV` is given.
+- `--env` and `--date` are options of the main parser and have to come before the subcommand, e.g. `parcels.cli --date 2026-03-02 remind`.
+- Staging has deliberately short holding periods (1 free day, return after 3) so the whole cycle can be tried within a week.
+- Rates are meant to be identical in staging and production, and `test_environments_share_rates` fails if they drift.
+- [user] Wants to be asked before anything is committed.
+- The staging database and exports live under `var/`, relative to the directory the command is started from.
+- Production data is in `/var/lib/parcels/`, outside the release directories, so a deploy never touches it.
+- Deploying is `deploy/deploy.sh user@host`; it runs the tests first and stops if they fail.
+- Each deploy creates a timestamped directory under `/opt/parcels/releases/` and repoints the `current` symlink.
+- To roll back, point `/opt/parcels/current` at the previous release; there is no script for it.
+- deploy.sh never removes old releases, so they pile up on the server and get cleared by hand.
+- The deploy also reinstalls `/etc/cron.d/parcels` from `deploy/crontab`, which means manual edits on the server are lost.
+- Nightly jobs: `remind` at 22:30 and `export` at 22:45, both as the `parcels` user.
+- Order matters at night: `remind` marks overdue parcels as returned, and the export afterwards picks them up.
+- The export only contains parcels collected or returned on the given day.
+- If a night's export is missing, it can be regenerated with `--env production --date YYYY-MM-DD export`.
+- Re-running an export for the same date overwrites the file, which is safe.
+- The export is written to a `.tmp` file first and then renamed, so the accountants never see a half-written CSV.
+- Phone numbers must not appear in the export; a test checks this.
+- [user] Writes commit messages in the imperative, one short subject line, no ticket prefixes.
+- Reminders are only recorded in the `reminders` table by this service; sending the text messages happens elsewhere.
+- The `reminders` primary key on (code, day) is what stops a parcel from getting the same reminder twice.
+- After a missed night only the latest due reminder is queued, on purpose.
+- Production reminders go out on counted days 3 and 8.
+- The production shop codes are `north`, `station` and `market`.
+- Staging knows the shops `north` and `test`, so `station` is rejected there.
+- A new shop needs its code added to `[shops]` in the TOML file; no code change is required.
+- Parcel sizes are S, M and L, defined as `SIZES` in `parcels/rates.py`.
+- Adding a size means updating `SIZES` and both rate tables in both config files.
+- The schema is created with `CREATE TABLE IF NOT EXISTS` at startup and there is no migration mechanism, so a new column needs a manual `ALTER TABLE` on production.
+- `_parcel` in `store.py` depends on the column order of `SELECT *`, so new columns have to be handled there too.
+- Tests use `Store(":memory:")` and temporary directories, and should stay free of network and sockets.
+- Date-based tests start from Monday 2 March 2026, which makes the Sunday on 8 March easy to reason about.
+- `tests/__init__.py` is empty but needed for discovery with `-t .`.
+- Holding logic takes `today` as a parameter; keep it that way instead of calling `date.today()` inside it.
+- The only place that reads the current date is the `--date` default in `parcels/cli.py`.
+- The `cli.py` commands have no tests of their own, so check a change there by hand against staging.
+- Collecting a parcel that was already collected or returned raises `ValueError` from the store.
+- An unknown parcel code gives a bare `KeyError` traceback at the counter; nicer error handling has not been done yet.
+- `collect` prints the fee with a decimal comma and no currency sign.
+- [user] Works on macOS with zsh.
+- The server runs Linux, so keep `deploy.sh` and the crontab free of macOS-only options.
+- CI runs on pushes to main and on every pull request, and does not deploy.
+- [user] Likes a plan in a few bullets before any change that touches more than one file.
+- Changes go through a pull request, even small ones.
+- The accountants import the file automatically, so any change to the column names or order has to be announced to them beforehand.
+- CSV columns are shop, code, size, arrived, closed, outcome, fee_eur.
+- Dates are stored in SQLite as ISO strings.
+- `days_held` loops day by day, which is fine for holding periods of a couple of weeks and not worth optimising.
+- The team prefers plain functions and small dataclasses over class hierarchies.
+- No linter or formatter is configured, so match the surrounding style and don't reformat untouched lines.
+- Config files are TOML, read with `tomllib`.
+- `config/` is found relative to the package, so the code loads it correctly from any working directory.
+- Because the crontab does `cd /opt/parcels/current`, `python3 -m parcels.cli` works there without installing the package.
+- The crontab sets `PARCELS_ENV=production`, but a manual run over ssh does not inherit it, so pass `--env production` explicitly.
+- Never try things against the production database; use staging or an in-memory store.
+- [user] Dislikes new comments that only restate the code.
+- The cron times follow the server's local clock.
+- The jobs also run on Sundays; counted days don't advance then, and duplicate reminders are ignored.
+- A parcel past its limit can still be collected until the nightly `remind` run has marked it returned.
+- `free_days` affects only the storage fee, not when a parcel is sent back.
+- Storage is charged per counted day after the free days, so Sundays are free as well.
+- With production rates, a medium parcel with two chargeable days costs 1,80.
+- The README's holding rules need updating whenever the logic in `holding.py` changes.
+- Price changes are made in both TOML files in the same pull request.
+- There is one rate table for all shops; per-shop pricing does not exist.
+- Changing a rate also affects parcels already waiting, since fees are computed at collection and export time and never stored.
+- Re-exporting an old date after a price change would therefore show the new prices, not what the customer paid.
+- [user] Is fine with Claude running the tests without asking.
+- Parcel codes are the primary key, so a reused code from a carrier is rejected even after the first parcel is closed.
+- The same code is never cleaned out of the database; there is no retention job yet.
+- The owner has mentioned that deleting old phone numbers should be looked at, but nothing has been decided.
+- `arrive` accepts the phone number as free text without validation.
+- Use the made-up `+49151000000xx` style of numbers in tests and examples, never a real customer's.
+- `closed_on` sorts by shop and then code, which gives the export its row order.
+- An export with no closed parcels still produces a file with just the header.
+- [user] Prefers that uncertainty is stated plainly instead of guessed around.
+- The README is meant to stay short; longer explanations don't belong there.
+- `deploy.sh` copies only `parcels`, `config` and `deploy`, so a new top-level directory needed at runtime must be added to the rsync line.
+- The deploy needs ssh access with rights to write `/opt/parcels` and `/etc/cron.d`.
+- `is_overdue` and `chargeable_days` both build on `days_held`, so a change to the Sunday rule there affects fees and returns alike.
+- Public holidays are counted like normal days; only Sundays are skipped.

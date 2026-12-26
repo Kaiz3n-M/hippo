@@ -1,0 +1,801 @@
+=== FILE package.json
+{
+  "name": "chargepark-backend",
+  "version": "1.14.2",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test"
+  }
+}
+=== FILE README.md
+# chargepark-backend
+
+Back end for the charging points in our supermarket car parks. It records
+charging sessions, prices them, shares the available power of a site between
+the cars and produces the monthly statement per site.
+
+## Running
+
+Node 22 or newer, nothing to install.
+
+    npm run dev     # development, port 8080, sessions kept in memory
+    npm test
+
+`APP_ENV` selects `development` (default), `staging` or `production`.
+Outside development `API_TOKEN` must be set. `PORT` and `DATA_FILE`
+override the values from the configuration.
+
+## API
+
+| Method and path                   | Purpose                           |
+| --------------------------------- | --------------------------------- |
+| `GET /health`                     | Liveness, no token needed         |
+| `POST /sessions`                  | Start: `siteId`, `pointId`, `hasCard` |
+| `POST /sessions/:id/meter`        | Meter reading: `wh` since start   |
+| `POST /sessions/:id/end`          | Car has stopped charging          |
+| `POST /sessions/:id/unplug`       | Cable removed, session is priced  |
+| `GET /sites/:id/limits`           | Power limit in watts per point    |
+| `GET /sites/:id/statements/:month`| Statement as CSV, month `YYYY-MM` |
+
+## Money
+
+All amounts are whole cents including VAT. A session is priced with the tariff
+that was valid when it started and belongs to the month in which the cable was
+removed, in local time.
+
+## Deployment
+
+    deploy/deploy.sh staging
+    deploy/deploy.sh production
+=== FILE config/staging.json
+{
+  "port": 8081,
+  "dataFile": "/var/lib/chargepark/sessions.ndjson",
+  "idle": {
+    "graceMinutes": 2
+  },
+  "sites": {
+    "test-lab": {
+      "name": "Testlabor",
+      "limitW": 22000,
+      "tariff": "standard",
+      "points": { "T1": 11000, "T2": 22000 }
+    }
+  }
+}
+=== FILE config/production.json
+{
+  "dataFile": "/var/lib/chargepark/sessions.ndjson",
+  "sites": {
+    "lindenau": {
+      "name": "Markt Lindenau",
+      "limitW": 66000,
+      "tariff": "standard",
+      "points": { "L1": 22000, "L2": 22000, "L3": 22000, "L4": 22000 }
+    },
+    "suedring": {
+      "name": "Markt Südring",
+      "limitW": 44000,
+      "tariff": "standard",
+      "points": { "S1": 11000, "S2": 11000, "S3": 22000, "S4": 22000 }
+    },
+    "hafenstrasse": {
+      "name": "Markt Hafenstraße",
+      "limitW": 150000,
+      "tariff": "fast",
+      "points": { "H1": 100000, "H2": 100000 }
+    }
+  }
+}
+=== FILE src/config.js
+import { readFileSync } from 'node:fs';
+
+const ENVIRONMENTS = ['development', 'staging', 'production'];
+
+const defaults = {
+  port: 8080,
+  dataFile: null,
+  timeZone: 'Europe/Berlin',
+  vatPercent: 19,
+  idle: {
+    graceMinutes: 15,
+    centsPerMinute: 10,
+    capCents: 1200,
+    nightFrom: 22,
+    nightTo: 7,
+  },
+  sites: {
+    demo: {
+      name: 'Demo Markt',
+      limitW: 44000,
+      tariff: 'standard',
+      points: { D1: 22000, D2: 22000, D3: 22000, D4: 11000 },
+    },
+  },
+};
+
+function readOverrides(name) {
+  if (name === 'development') return {};
+  const file = new URL(`../config/${name}.json`, import.meta.url);
+  return JSON.parse(readFileSync(file, 'utf8'));
+}
+
+export function loadConfig(env = process.env) {
+  const name = env.APP_ENV ?? 'development';
+  if (!ENVIRONMENTS.includes(name)) throw new Error(`Unknown APP_ENV: ${name}`);
+  if (name !== 'development' && !env.API_TOKEN) {
+    throw new Error('API_TOKEN is required outside development');
+  }
+
+  const overrides = readOverrides(name);
+  const config = {
+    ...defaults,
+    ...overrides,
+    idle: { ...defaults.idle, ...overrides.idle },
+    env: name,
+    apiToken: env.API_TOKEN ?? null,
+  };
+  if (env.PORT) config.port = Number(env.PORT);
+  if (env.DATA_FILE) config.dataFile = env.DATA_FILE;
+  return config;
+}
+=== FILE src/tariffs.js
+// Versions are ordered by validFrom. Never edit an old one, add a new one.
+const TARIFFS = {
+  standard: [
+    { validFrom: '2025-01-01', centsPerKwh: 45, cardCentsPerKwh: 39 },
+    { validFrom: '2026-04-01', centsPerKwh: 49, cardCentsPerKwh: 42 },
+  ],
+  fast: [
+    { validFrom: '2025-01-01', centsPerKwh: 59, cardCentsPerKwh: 52 },
+    { validFrom: '2026-04-01', centsPerKwh: 62, cardCentsPerKwh: 55 },
+  ],
+};
+
+export function tariffAt(name, isoTime) {
+  const versions = TARIFFS[name];
+  if (!versions) throw new Error(`Unknown tariff: ${name}`);
+  const day = isoTime.slice(0, 10);
+  const match = versions.findLast((version) => version.validFrom <= day);
+  if (!match) throw new Error(`No ${name} tariff valid on ${day}`);
+  return match;
+}
+
+export function energyCents(wh, tariff, hasCard) {
+  const rate = hasCard ? tariff.cardCentsPerKwh : tariff.centsPerKwh;
+  return Math.round((wh * rate) / 1000);
+}
+=== FILE src/idleFees.js
+const MINUTE = 60_000;
+const formatters = new Map();
+
+function localHour(ms, timeZone) {
+  if (!formatters.has(timeZone)) {
+    formatters.set(
+      timeZone,
+      new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone }),
+    );
+  }
+  return Number(formatters.get(timeZone).format(ms));
+}
+
+function isNight(hour, { nightFrom, nightTo }) {
+  return hour >= nightFrom || hour < nightTo;
+}
+
+// Charges every full minute after the grace period, except at night.
+export function idleCents(chargingEndedAt, unpluggedAt, idle, timeZone) {
+  const end = Date.parse(unpluggedAt);
+  const start = Date.parse(chargingEndedAt) + idle.graceMinutes * MINUTE;
+  let cents = 0;
+  for (let t = start; t + MINUTE <= end; t += MINUTE) {
+    if (isNight(localHour(t, timeZone), idle)) continue;
+    cents += idle.centsPerMinute;
+    if (cents >= idle.capCents) return idle.capCents;
+  }
+  return cents;
+}
+=== FILE src/loadLimits.js
+// Below 6 A on three phases most cars refuse to charge.
+export const MIN_W = 4200;
+
+// `active` is ordered by arrival: when there is not enough power for everyone,
+// the latest cars wait with a limit of 0.
+export function allocate(limitW, active) {
+  const limits = new Map(active.map((point) => [point.pointId, 0]));
+  const admitted = active
+    .slice(0, Math.floor(limitW / MIN_W))
+    .toSorted((a, b) => a.maxW - b.maxW);
+
+  let remaining = limitW;
+  admitted.forEach((point, index) => {
+    const share = Math.floor(remaining / (admitted.length - index));
+    const watts = Math.min(point.maxW, share);
+    limits.set(point.pointId, watts);
+    remaining -= watts;
+  });
+  return limits;
+}
+=== FILE src/sessions.js
+import { randomUUID } from 'node:crypto';
+import { idleCents } from './idleFees.js';
+import { allocate } from './loadLimits.js';
+import { energyCents, tariffAt } from './tariffs.js';
+
+export function fail(status, message) {
+  return Object.assign(new Error(message), { status });
+}
+
+export function createSessions({ config, store, now = () => new Date().toISOString() }) {
+  function get(id) {
+    const session = store.get(id);
+    if (!session) throw fail(404, `Unknown session ${id}`);
+    return session;
+  }
+
+  return {
+    start({ siteId, pointId, hasCard = false }) {
+      const site = config.sites[siteId];
+      if (!site?.points[pointId]) throw fail(404, `Unknown point ${siteId}/${pointId}`);
+      const occupied = store
+        .all()
+        .some((s) => s.siteId === siteId && s.pointId === pointId && !s.unpluggedAt);
+      if (occupied) throw fail(409, `Point ${pointId} is occupied`);
+      return store.put({
+        id: randomUUID(),
+        siteId,
+        pointId,
+        hasCard,
+        tariff: site.tariff,
+        startedAt: now(),
+        wh: 0,
+        chargingEndedAt: null,
+        unpluggedAt: null,
+      });
+    },
+
+    meter(id, wh) {
+      const session = get(id);
+      if (session.chargingEndedAt) throw fail(409, 'Charging has already ended');
+      if (!Number.isInteger(wh) || wh < session.wh) {
+        throw fail(422, 'Meter reading must be whole Wh and must not decrease');
+      }
+      return store.put({ ...session, wh });
+    },
+
+    endCharging(id) {
+      const session = get(id);
+      if (session.chargingEndedAt) return session;
+      return store.put({ ...session, chargingEndedAt: now() });
+    },
+
+    unplug(id) {
+      const session = get(id);
+      if (session.unpluggedAt) return session;
+      const unpluggedAt = now();
+      const chargingEndedAt = session.chargingEndedAt ?? unpluggedAt;
+      const tariff = tariffAt(session.tariff, session.startedAt);
+      const energy = energyCents(session.wh, tariff, session.hasCard);
+      const idle = idleCents(chargingEndedAt, unpluggedAt, config.idle, config.timeZone);
+      return store.put({
+        ...session,
+        chargingEndedAt,
+        unpluggedAt,
+        energyCents: energy,
+        idleCents: idle,
+        totalCents: energy + idle,
+      });
+    },
+
+    limits(siteId) {
+      const site = config.sites[siteId];
+      if (!site) throw fail(404, `Unknown site ${siteId}`);
+      const active = store
+        .all()
+        .filter((s) => s.siteId === siteId && !s.chargingEndedAt)
+        .toSorted((a, b) => a.startedAt.localeCompare(b.startedAt))
+        .map((s) => ({ pointId: s.pointId, maxW: site.points[s.pointId] }));
+      return Object.fromEntries(allocate(site.limitW, active));
+    },
+  };
+}
+=== FILE src/statements.js
+function localMonth(iso, timeZone) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    year: 'numeric',
+    month: '2-digit',
+    timeZone,
+  }).formatToParts(new Date(iso));
+  const value = (type) => parts.find((part) => part.type === type).value;
+  return `${value('year')}-${value('month')}`;
+}
+
+export function buildStatement(sessions, siteId, month, { timeZone, vatPercent }) {
+  const rows = sessions
+    .filter((s) => s.siteId === siteId && s.unpluggedAt)
+    .filter((s) => localMonth(s.unpluggedAt, timeZone) === month)
+    .toSorted((a, b) => a.unpluggedAt.localeCompare(b.unpluggedAt));
+  const sum = (key) => rows.reduce((total, row) => total + row[key], 0);
+
+  const grossCents = sum('totalCents');
+  const netCents = Math.round((grossCents * 100) / (100 + vatPercent));
+  return {
+    siteId,
+    month,
+    rows,
+    wh: sum('wh'),
+    energyCents: sum('energyCents'),
+    idleCents: sum('idleCents'),
+    grossCents,
+    netCents,
+    vatCents: grossCents - netCents,
+  };
+}
+
+const euros = (cents) => (cents / 100).toFixed(2).replace('.', ',');
+const kwh = (wh) => (wh / 1000).toFixed(3).replace('.', ',');
+
+function line(first, point, end, item, gross) {
+  const amounts = [item.energyCents, item.idleCents, gross].map(euros);
+  return [first, point, end, kwh(item.wh), ...amounts].join(';');
+}
+
+export function toCsv(statement) {
+  return [
+    'Vorgang;Ladepunkt;Ende;kWh;Energie;Standzeit;Brutto',
+    ...statement.rows.map((r) => line(r.id, r.pointId, r.unpluggedAt, r, r.totalCents)),
+    line('Summe', '', '', statement, statement.grossCents),
+    `Netto;;;;;;${euros(statement.netCents)}`,
+    `USt;;;;;;${euros(statement.vatCents)}`,
+    '',
+  ].join('\r\n');
+}
+=== FILE src/store.js
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+
+// Every change appends the whole session as one line; on start the last line
+// of each session wins. Without a file everything stays in memory.
+export function openStore(file = null) {
+  const sessions = new Map();
+
+  if (file && existsSync(file)) {
+    for (const line of readFileSync(file, 'utf8').split('\n')) {
+      if (!line) continue;
+      const session = JSON.parse(line);
+      sessions.set(session.id, session);
+    }
+  }
+
+  return {
+    get: (id) => sessions.get(id),
+    all: () => [...sessions.values()],
+    put(session) {
+      if (file) appendFileSync(file, `${JSON.stringify(session)}\n`);
+      sessions.set(session.id, session);
+      return session;
+    },
+  };
+}
+=== FILE src/server.js
+import { createServer } from 'node:http';
+import { fileURLToPath } from 'node:url';
+import { loadConfig } from './config.js';
+import { createSessions, fail } from './sessions.js';
+import { buildStatement, toCsv } from './statements.js';
+import { openStore } from './store.js';
+
+export function createApp({ config, store, now }) {
+  const sessions = createSessions({ config, store, now });
+
+  function statement(siteId, month) {
+    if (!config.sites[siteId]) throw fail(404, `Unknown site ${siteId}`);
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw fail(422, 'Month must be YYYY-MM');
+    return toCsv(buildStatement(store.all(), siteId, month, config));
+  }
+
+  return function handle(method, path, body = {}) {
+    const [root, id, action, arg] = path.split('/').filter(Boolean);
+    const route = [root, id && ':id', action, arg && ':arg'].filter(Boolean).join('/');
+    switch (`${method} ${route}`) {
+      case 'GET health':
+        return { status: 200, body: { ok: true, env: config.env } };
+      case 'POST sessions':
+        return { status: 201, body: sessions.start(body) };
+      case 'POST sessions/:id/meter':
+        return { status: 200, body: sessions.meter(id, body.wh) };
+      case 'POST sessions/:id/end':
+        return { status: 200, body: sessions.endCharging(id) };
+      case 'POST sessions/:id/unplug':
+        return { status: 200, body: sessions.unplug(id) };
+      case 'GET sites/:id/limits':
+        return { status: 200, body: sessions.limits(id) };
+      case 'GET sites/:id/statements/:arg':
+        return { status: 200, csv: statement(id, arg) };
+      default:
+        throw fail(404, 'Not found');
+    }
+  };
+}
+
+function send(res, { status, body, csv }) {
+  const type = csv === undefined ? 'application/json' : 'text/csv; charset=utf-8';
+  res.writeHead(status, { 'content-type': type });
+  res.end(csv ?? JSON.stringify(body));
+}
+
+function createListener(config, handle) {
+  return async (req, res) => {
+    try {
+      const { pathname } = new URL(req.url, 'http://localhost');
+      const authorized = req.headers.authorization === `Bearer ${config.apiToken}`;
+      if (config.apiToken && pathname !== '/health' && !authorized) {
+        throw fail(401, 'Unauthorized');
+      }
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const text = Buffer.concat(chunks).toString('utf8');
+      send(res, handle(req.method, pathname, text ? JSON.parse(text) : undefined));
+    } catch (error) {
+      const status = error instanceof SyntaxError ? 400 : (error.status ?? 500);
+      if (status === 500) console.error(error);
+      send(res, { status, body: { error: status === 500 ? 'Internal error' : error.message } });
+    }
+  };
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const config = loadConfig();
+  const handle = createApp({ config, store: openStore(config.dataFile) });
+  createServer(createListener(config, handle)).listen(config.port, () => {
+    console.log(`chargepark ${config.env} listening on ${config.port}`);
+  });
+}
+=== FILE test/pricing.test.js
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { loadConfig } from '../src/config.js';
+import { idleCents } from '../src/idleFees.js';
+import { energyCents, tariffAt } from '../src/tariffs.js';
+
+const { idle, timeZone } = loadConfig({});
+const fee = (ended, unplugged) => idleCents(ended, unplugged, idle, timeZone);
+
+test('tariff changes on its first day', () => {
+  assert.equal(tariffAt('standard', '2026-03-31T10:00:00.000Z').centsPerKwh, 45);
+  assert.equal(tariffAt('standard', '2026-04-01T10:00:00.000Z').centsPerKwh, 49);
+  assert.throws(() => tariffAt('standard', '2024-12-31T10:00:00.000Z'), /No standard tariff/);
+});
+
+test('energy is rounded to whole cents and cheaper with a card', () => {
+  const tariff = tariffAt('standard', '2026-05-04T10:00:00.000Z');
+  assert.equal(energyCents(10500, tariff, false), 515);
+  assert.equal(energyCents(10500, tariff, true), 441);
+});
+
+test('idle fee starts after the grace period', () => {
+  assert.equal(fee('2026-05-04T10:00:00.000Z', '2026-05-04T10:15:00.000Z'), 0);
+  assert.equal(fee('2026-05-04T10:00:00.000Z', '2026-05-04T10:45:30.000Z'), 300);
+});
+
+test('idle fee is capped', () => {
+  assert.equal(fee('2026-05-04T10:00:00.000Z', '2026-05-04T18:00:00.000Z'), 1200);
+});
+
+test('idle fee pauses between 22:00 and 07:00 local time', () => {
+  // 21:30 to 08:00 in Berlin: 15 minutes in the evening, 60 in the morning
+  assert.equal(fee('2026-05-04T19:30:00.000Z', '2026-05-05T06:00:00.000Z'), 750);
+});
+=== FILE test/loadLimits.test.js
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { allocate } from '../src/loadLimits.js';
+
+const limits = (limitW, points) =>
+  Object.fromEntries(
+    allocate(limitW, Object.entries(points).map(([pointId, maxW]) => ({ pointId, maxW }))),
+  );
+
+test('everyone gets full power when the site allows it', () => {
+  assert.deepEqual(limits(44000, { A: 22000, B: 22000 }), { A: 22000, B: 22000 });
+});
+
+test('the site limit is shared without losing a watt', () => {
+  assert.deepEqual(limits(44000, { A: 22000, B: 22000, C: 22000 }), {
+    A: 14666,
+    B: 14667,
+    C: 14667,
+  });
+});
+
+test('power a small point cannot use goes to the others', () => {
+  assert.deepEqual(limits(50000, { A: 50000, B: 11000, C: 22000 }), {
+    A: 19500,
+    B: 11000,
+    C: 19500,
+  });
+});
+
+test('the latest car waits when shares would be too small', () => {
+  assert.deepEqual(limits(10000, { A: 11000, B: 11000, C: 11000 }), { A: 5000, B: 5000, C: 0 });
+});
+=== FILE test/sessions.test.js
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { loadConfig } from '../src/config.js';
+import { createApp } from '../src/server.js';
+import { openStore } from '../src/store.js';
+
+function setup(store = openStore()) {
+  const clock = { time: '2026-05-04T10:00:00.000Z' };
+  const handle = createApp({ config: loadConfig({}), store, now: () => clock.time });
+  const start = (pointId) => handle('POST', '/sessions', { siteId: 'demo', pointId }).body;
+  return { clock, handle, start };
+}
+
+test('a session is priced when the cable is removed', () => {
+  const { clock, handle, start } = setup();
+  const { id } = start('D1');
+  handle('POST', `/sessions/${id}/meter`, { wh: 20000 });
+  clock.time = '2026-05-04T11:00:00.000Z';
+  handle('POST', `/sessions/${id}/end`);
+  clock.time = '2026-05-04T11:25:00.000Z';
+  const { body } = handle('POST', `/sessions/${id}/unplug`);
+  assert.equal(body.energyCents, 980);
+  assert.equal(body.idleCents, 100);
+  assert.equal(body.totalCents, 1080);
+
+  clock.time = '2026-05-04T15:00:00.000Z';
+  assert.deepEqual(handle('POST', `/sessions/${id}/unplug`).body, body);
+});
+
+test('a point is occupied until the cable is removed', () => {
+  const { handle, start } = setup();
+  const { id } = start('D1');
+  handle('POST', `/sessions/${id}/end`);
+  assert.throws(() => start('D1'), { status: 409 });
+  handle('POST', `/sessions/${id}/unplug`);
+  assert.equal(start('D1').pointId, 'D1');
+});
+
+test('meter readings must not decrease', () => {
+  const { handle, start } = setup();
+  const { id } = start('D1');
+  handle('POST', `/sessions/${id}/meter`, { wh: 500 });
+  assert.throws(() => handle('POST', `/sessions/${id}/meter`, { wh: 400 }), { status: 422 });
+});
+
+test('a car that has finished gives its power back', () => {
+  const { handle, start } = setup();
+  const { id } = start('D1');
+  start('D2');
+  start('D3');
+  handle('POST', `/sessions/${id}/end`);
+  assert.deepEqual(handle('GET', '/sites/demo/limits').body, { D2: 22000, D3: 22000 });
+});
+
+test('sessions survive a restart', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'chargepark-'));
+  t.after(() => rmSync(dir, { recursive: true }));
+  const file = join(dir, 'sessions.ndjson');
+  const { handle, start } = setup(openStore(file));
+  const { id } = start('D1');
+  handle('POST', `/sessions/${id}/meter`, { wh: 1200 });
+  const reopened = openStore(file);
+  assert.equal(reopened.all().length, 1);
+  assert.equal(reopened.get(id).wh, 1200);
+});
+=== FILE test/statements.test.js
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { buildStatement, toCsv } from '../src/statements.js';
+
+const settings = { timeZone: 'Europe/Berlin', vatPercent: 19 };
+
+const session = (id, unpluggedAt, extra = {}) => ({
+  id,
+  siteId: 'lindenau',
+  pointId: 'L1',
+  wh: 20000,
+  energyCents: 980,
+  idleCents: 210,
+  totalCents: 1190,
+  unpluggedAt,
+  ...extra,
+});
+
+test('sessions belong to the local month in which they ended', () => {
+  const sessions = [
+    session('a', '2026-05-31T21:30:00.000Z'),
+    session('b', '2026-05-31T22:30:00.000Z'),
+  ];
+  const ids = (month) =>
+    buildStatement(sessions, 'lindenau', month, settings).rows.map((row) => row.id);
+  assert.deepEqual(ids('2026-05'), ['a']);
+  assert.deepEqual(ids('2026-06'), ['b']);
+});
+
+test('open sessions and other sites are left out, VAT is contained in the total', () => {
+  const sessions = [
+    session('a', '2026-05-10T12:00:00.000Z'),
+    session('b', null),
+    session('c', '2026-05-10T12:00:00.000Z', { siteId: 'suedring' }),
+  ];
+  const statement = buildStatement(sessions, 'lindenau', '2026-05', settings);
+  assert.equal(statement.rows.length, 1);
+  assert.equal(statement.grossCents, 1190);
+  assert.equal(statement.netCents, 1000);
+  assert.equal(statement.vatCents, 190);
+});
+
+test('CSV uses semicolons and decimal commas', () => {
+  const sessions = [session('a', '2026-05-10T12:00:00.000Z')];
+  const lines = toCsv(buildStatement(sessions, 'lindenau', '2026-05', settings)).split('\r\n');
+  assert.equal(lines[1], 'a;L1;2026-05-10T12:00:00.000Z;20,000;9,80;2,10;11,90');
+  assert.equal(lines[2], 'Summe;;;20,000;9,80;2,10;11,90');
+  assert.equal(lines[3], 'Netto;;;;;;10,00');
+});
+=== FILE .github/workflows/ci.yml
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test
+      - name: Check environment configuration
+        run: |
+          for env in staging production; do
+            APP_ENV=$env API_TOKEN=ci node -e "import('./src/config.js').then((m) => m.loadConfig())"
+          done
+      - run: sh -n deploy/deploy.sh
+=== FILE deploy/deploy.sh
+#!/bin/sh
+# Usage: deploy/deploy.sh staging|production
+set -eu
+
+cd "$(dirname "$0")/.."
+
+case "${1:-}" in
+  staging)
+    host=charge-staging.internal
+    port=8081
+    ;;
+  production)
+    host=charge-1.internal
+    port=8080
+    ;;
+  *)
+    echo "usage: deploy/deploy.sh staging|production" >&2
+    exit 2
+    ;;
+esac
+
+node --test
+
+rsync -a --delete --exclude .git --exclude .github --exclude test \
+  ./ "deploy@$host:/opt/chargepark/"
+
+# The unit file and /etc/chargepark.env (APP_ENV, API_TOKEN) live on the host.
+ssh "deploy@$host" "sudo systemctl restart chargepark \
+  && sleep 2 \
+  && curl -fsS http://127.0.0.1:$port/health"
+=== NOTES
+- The project deliberately has zero npm dependencies, dev dependencies included; the team wants to keep it that way, so reach for node: built-ins first.
+- [user] Prefers short answers with the result first and the reasoning only if asked.
+- Tests run with `node --test` (or `npm test`) from the repo root and need no install step.
+- All money is held as whole cents including VAT; net and VAT are only derived in `buildStatement`.
+- Never edit an existing entry in `TARIFFS`; a price change is a new version with its own `validFrom`, otherwise open sessions get repriced.
+- A session is priced with the tariff valid at `startedAt`, not at unplug time. Marketing confirmed this is what the signs at the points promise.
+- `tariffAt` compares against the UTC date of the start time, so a session begun just after local midnight on a change day still gets the old price. The team knows and accepts it.
+- [user] Wants to see the plan before any change that touches more than about three files.
+- Idle fees pause from 22:00 to 07:00 local time because residents near Lindenau are allowed to park overnight.
+- The idle fee is 10 cents per full minute after 15 minutes of grace, capped at 12 euros per session.
+- Staging uses a grace period of 2 minutes so that testers don't have to wait a quarter of an hour for an idle fee.
+- Bettina in accounting imports the statement CSV into DATEV; column order and the German headers must not change without asking her.
+- The CSV needs semicolons, decimal commas and CRLF line endings, because it gets opened in a German Excel before import.
+- Statements assign a session to the month in which the cable was removed, in Europe/Berlin time, which is why sessions around midnight on the last of the month look misplaced in UTC.
+- [user] Commit messages in English, imperative mood, no conventional-commit prefixes.
+- Power is in watts everywhere in code and config (`limitW`, `maxW`), never kW; integers avoid the rounding drift an earlier kW version had.
+- `MIN_W` is 4200 because most cars stop charging below 6 A on three phases.
+- When a site has too little power for everyone, the cars that arrived last get a limit of 0 until someone finishes. First come, first served was the store managers' choice.
+- `allocate` expects its input ordered by arrival; `limits()` in `src/sessions.js` does that sorting.
+- Hafenstraße is the only site on the `fast` tariff, and its two 100 kW points share a 150 kW limit.
+- The 66 kW limit at Lindenau comes from the grid operator's contract and can't be raised in config alone; Jonas handles the application for more.
+- Production host is charge-1.internal, staging is charge-staging.internal, both reachable only through the company VPN.
+- Deploys are manual with `deploy/deploy.sh staging|production`; CI only tests and never deploys.
+- No production deploys on Fridays or on the day before a public holiday, since the car parks are fullest then.
+- The deploy script runs the tests first and finishes with a curl on `/health`, so a failed restart shows up as a non-zero exit.
+- The systemd unit and `/etc/chargepark.env` exist only on the hosts, not in the repo.
+- [user] Uses zsh on macOS, so shell snippets shouldn't rely on GNU-only flags.
+- `/opt/chargepark` is synced with `rsync --delete`; anything placed there by hand is gone after the next deploy.
+- Session data is at `/var/lib/chargepark/sessions.ndjson` on both hosts, outside the synced directory.
+- The store is append-only: each change writes the complete session as a new line, and on start the last line per id wins.
+- A half-written last line in the ndjson file makes the service fail on start with a JSON error; the fix in September was to delete that line by hand.
+- There is no compaction of the session file. At about 40 MB start-up was still under a second, so the team postponed it.
+- Development keeps sessions in memory unless `DATA_FILE` is set.
+- `API_TOKEN` is mandatory for staging and production; `loadConfig` throws without it.
+- In development without `API_TOKEN` there is no authentication at all.
+- `/health` is exempt from the token check because the uptime monitor can't send headers.
+- [user] Doesn't want new code comments that restate what the code does; only the why.
+- `src/server.js` only listens when it is the entry script, so tests can import `createApp` without opening a port.
+- The entry check in `src/server.js` compares `process.argv[1]` with the real path of the module. Starting it through a symlinked directory would exit silently without listening.
+- Tests go through the function returned by `createApp` (method, path, body) and must not open sockets.
+- Pass `now` to `createApp` to control time in tests; `test/sessions.test.js` does it with a mutable `clock` object.
+- `handle` throws errors that carry a `status`; only the HTTP listener turns them into responses, hence `assert.throws(..., { status: 409 })` in tests.
+- New HTTP errors should be made with `fail(status, message)` from `src/sessions.js`.
+- `end` and `unplug` are idempotent on purpose, as the controllers in the car park repeat requests after a timeout.
+- Starting a session is not idempotent: a repeated start gets a 409, which the controller firmware treats as success.
+- Meter readings are cumulative Wh since the start of the session, not increments.
+- The Südring controllers sometimes send a slightly lower meter value after a reconnect; the 422 is intended and the next reading fixes it.
+- A point stays occupied until unplug, even when charging has ended.
+- Once charging has ended, a session no longer counts towards the site limit, although the car is still parked there.
+- If unplug arrives without a prior end, the end of charging is set to the unplug time and there is no idle fee.
+- `hasCard` means the supermarket's loyalty card, not a bank card.
+- The loyalty price is currently 42 cents per kWh on standard and 55 on fast.
+- The last price change took effect on 2026-04-01; standard went from 45 to 49 cents.
+- The next tariff review is planned for February 2027, with prices decided by Carla from marketing.
+- [user] Based in Leipzig and works in German business hours; dates in conversation are day-first.
+- Config is defaults in `src/config.js` plus one JSON file per environment; there is no file for development.
+- Only `idle` is merged key by key. `sites` from an environment file replaces the default sites completely.
+- The demo site exists only in development, so requests for `demo` on staging return 404.
+- On staging the only site is `test-lab` with points T1 (11 kW) and T2 (22 kW).
+- Adding a site is a pure config change in `config/production.json`; the ids there also appear in the controllers' setup, so they can't be renamed later.
+- Point ids start with the first letter of the site and match the stickers on the posts.
+- Removing a point from config while a session is open there would give `allocate` an undefined maximum. Wait until the point is free.
+- CI loads the staging and production config with a dummy token, which catches broken JSON before a deploy.
+- CI also runs `sh -n` on the deploy script, so keep it plain POSIX sh.
+- [user] Likes to have a failing test shown before the fix when it's a bug.
+- Work goes through pull requests to `main` with one approval; Jonas usually reviews anything about load limits.
+- Issues are tracked in Linear under the prefix CHP, and branch names start with the issue number, e.g. `chp-212-idle-cap`.
+- Incidents and outages are discussed in the Slack channel #ladepark-alerts.
+- The uptime dashboard is the Grafana board "Ladepark"; check it after every production deploy.
+- Logs are in journald: `journalctl -u chargepark` on the host.
+- Only unexpected errors are logged with `console.error`; 4xx responses leave no trace in the log.
+- The production host has the time zone set to UTC, so log times are one or two hours behind the store's clock.
+- Keep `timeZone` in the config instead of relying on the host's zone; an early version billed night hours wrongly because of that.
+- `idleCents` steps through time minute by minute with Intl, which handles the DST change correctly. Don't replace it with arithmetic on offsets.
+- The Intl formatter in `src/idleFees.js` is cached per time zone since creating one for every minute was noticeably slow.
+- VAT is a single 19 percent for all sites and is calculated on the monthly sum, not per session. The tax adviser approved that.
+- The amount per session is rounded once, on the energy part, with `Math.round`.
+- Bettina pulls the statements on the second working day of the month, so avoid deploying that morning.
+- Statements are calculated on request and not stored; a correction to old session data changes past months.
+- For a corrected booking, the team appends a new line for the session to the ndjson file while the service is stopped, and never edits old lines.
+- [user] Prefers named exports and avoids default exports.
+- Code style is two spaces, single quotes, semicolons and trailing commas; there is no linter or formatter configured.
+- Factories returning plain objects (`openStore`, `createSessions`) are the pattern here, no classes.
+- Node 22 is the minimum because the code uses `toSorted` and `findLast` freely and the hosts run 22 LTS.
+- `import.meta.main` isn't used for the entry check, as the hosts' Node 22 doesn't have it.
+- Payment is not part of this service; the terminal provider reads the total from the unplug response.
+- The payment terminal reads `totalCents`, so that field name is effectively a public contract.
+- No personal data is stored in sessions, only whether a card was used. The data protection officer wants it to stay like that.
+- A database was discussed in the summer and rejected for now: one host, three sites, a few hundred sessions a day.
+- OCPP is spoken by the controller gateway, which is a separate repository called `chargepark-gateway`; this back end only sees simple JSON calls.
+- The gateway polls `/sites/:id/limits` every 10 seconds, so changes to limits need no push mechanism.
+- [user] Is comfortable with JavaScript but new to electrical topics, and appreciates a one-line explanation of terms like phases or load balancing.
+- Two processes on the same data file would not see each other's sessions, so the service must run as a single instance.
+- Rollback means checking out the previous tag and running the deploy script again; releases are tagged like `v1.14.2`.
+- The version in `package.json` is raised in the same pull request as the change, not afterwards.
+- User-visible texts such as CSV headers and site names are German; code, API errors and docs are English.
+- The README's API table is maintained by hand, so update it whenever a route is added to the switch in `src/server.js`.
+- A trailing slash on a path is accepted because empty segments are dropped when the route is matched.
+- [user] Never push or deploy without an explicit go-ahead; preparing the command is fine.
+- A fourth site, Markt Westpark, is due to open in spring 2027 with six 22 kW points; its connection limit hasn't been confirmed yet.

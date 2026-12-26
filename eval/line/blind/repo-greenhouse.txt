@@ -1,0 +1,655 @@
+=== FILE README.md
+# greenhouse
+
+Controller for our greenhouses. It reads sensor readings from a CSV file written by the sensor gateway, decides how much to water each zone, writes valve commands to a CSV file, and keeps history in SQLite.
+
+Python 3.12, standard library only.
+
+## Run
+
+    python3 -m greenhouse.controller --config config/dev.toml --once
+    python3 -m greenhouse.report --config config/dev.toml --days 7
+
+## Test
+
+    python3 -m unittest discover -s tests -t .
+
+## Readings file
+
+    zone,taken_at,temperature_c,moisture_pct
+    tomatoes,2026-06-01T08:00:00+00:00,22.5,31.0
+
+Timestamps need a UTC offset. Bad rows are logged and skipped.
+
+## Deploy
+
+    ./deploy/deploy.sh user@host
+=== FILE greenhouse/__init__.py
+"""Greenhouse controller."""
+=== FILE greenhouse/config.py
+import tomllib
+from dataclasses import dataclass
+from pathlib import Path
+
+
+@dataclass(frozen=True)
+class Zone:
+    name: str
+    moisture_target: float
+    litres_per_point: float
+    daily_max_litres: float
+    soak_minutes: int
+
+
+@dataclass(frozen=True)
+class Limits:
+    min_temp_c: float
+    max_temp_c: float
+    stale_after_seconds: int
+
+
+@dataclass(frozen=True)
+class Config:
+    site: str
+    db_path: Path
+    readings_file: Path
+    commands_file: Path
+    interval_seconds: int
+    limits: Limits
+    zones: tuple[Zone, ...]
+
+
+def load(path):
+    with open(path, "rb") as handle:
+        raw = tomllib.load(handle)
+    site = raw["site"]
+    zones = tuple(Zone(**entry) for entry in raw["zones"])
+    names = [zone.name for zone in zones]
+    if len(names) != len(set(names)):
+        raise ValueError("zone names must be unique")
+    return Config(
+        site=site["name"],
+        db_path=Path(site["db_path"]),
+        readings_file=Path(site["readings_file"]),
+        commands_file=Path(site["commands_file"]),
+        interval_seconds=site["interval_seconds"],
+        limits=Limits(**raw["alarms"]),
+        zones=zones,
+    )
+=== FILE greenhouse/sensors.py
+import csv
+import logging
+from dataclasses import dataclass
+from datetime import datetime
+
+log = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class Reading:
+    zone: str
+    taken_at: datetime
+    temperature_c: float
+    moisture_pct: float
+
+
+def parse(lines):
+    readings = []
+    for number, row in enumerate(csv.DictReader(lines), start=2):
+        try:
+            reading = Reading(
+                zone=row["zone"],
+                taken_at=datetime.fromisoformat(row["taken_at"]),
+                temperature_c=float(row["temperature_c"]),
+                moisture_pct=float(row["moisture_pct"]),
+            )
+            if reading.taken_at.tzinfo is None:
+                raise ValueError("timestamp without offset")
+            if not 0 <= reading.moisture_pct <= 100:
+                raise ValueError("moisture out of range")
+            if not -30 <= reading.temperature_c <= 60:
+                raise ValueError("temperature out of range")
+        except (KeyError, TypeError, ValueError) as error:
+            log.warning("skipping line %d: %s", number, error)
+            continue
+        readings.append(reading)
+    return readings
+
+
+def read_file(path):
+    try:
+        with open(path, newline="", encoding="utf-8") as handle:
+            return parse(handle)
+    except FileNotFoundError:
+        log.warning("no readings file at %s", path)
+        return []
+
+
+def latest_by_zone(readings, now):
+    latest = {}
+    for reading in sorted(readings, key=lambda item: item.taken_at):
+        if reading.taken_at <= now:
+            latest[reading.zone] = reading
+    return latest
+=== FILE greenhouse/watering.py
+from datetime import timedelta
+
+
+def litres_needed(zone, moisture_pct, watered_today):
+    deficit = zone.moisture_target - moisture_pct
+    if deficit <= 0:
+        return 0.0
+    remaining = max(zone.daily_max_litres - watered_today, 0.0)
+    return round(min(deficit * zone.litres_per_point, remaining), 1)
+
+
+def is_soaking(zone, last_watered, now):
+    if last_watered is None:
+        return False
+    return now - last_watered < timedelta(minutes=zone.soak_minutes)
+=== FILE greenhouse/alarms.py
+from dataclasses import dataclass
+from datetime import timedelta
+
+
+@dataclass(frozen=True)
+class Alarm:
+    zone: str
+    kind: str
+    message: str
+
+
+def is_stale(reading, now, limits):
+    return now - reading.taken_at > timedelta(seconds=limits.stale_after_seconds)
+
+
+def check(zones, latest, now, limits):
+    alarms = []
+    for zone in zones:
+        reading = latest.get(zone.name)
+        if reading is None:
+            alarms.append(Alarm(zone.name, "no_data", "no reading received"))
+        elif is_stale(reading, now, limits):
+            alarms.append(Alarm(zone.name, "stale", "last reading is too old"))
+        elif reading.temperature_c > limits.max_temp_c:
+            alarms.append(Alarm(zone.name, "too_hot", f"{reading.temperature_c:.1f} C"))
+        elif reading.temperature_c < limits.min_temp_c:
+            alarms.append(Alarm(zone.name, "too_cold", f"{reading.temperature_c:.1f} C"))
+    return alarms
+=== FILE greenhouse/store.py
+import sqlite3
+from datetime import UTC, datetime
+from pathlib import Path
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS readings (
+    zone TEXT, taken_at TEXT, temperature_c REAL, moisture_pct REAL,
+    PRIMARY KEY (zone, taken_at));
+CREATE TABLE IF NOT EXISTS waterings (zone TEXT, at TEXT, litres REAL);
+CREATE TABLE IF NOT EXISTS alarms (
+    zone TEXT, kind TEXT, day TEXT, message TEXT,
+    PRIMARY KEY (zone, kind, day));
+"""
+
+
+def _stamp(moment):
+    return moment.astimezone(UTC).isoformat()
+
+
+class Store:
+    def __init__(self, path):
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        self.db = sqlite3.connect(path)
+        self.db.executescript(SCHEMA)
+
+    def close(self):
+        self.db.close()
+
+    def add_readings(self, readings):
+        with self.db:
+            self.db.executemany(
+                "INSERT OR IGNORE INTO readings VALUES (?, ?, ?, ?)",
+                [(r.zone, _stamp(r.taken_at), r.temperature_c, r.moisture_pct) for r in readings],
+            )
+
+    def add_watering(self, zone, at, litres):
+        with self.db:
+            self.db.execute("INSERT INTO waterings VALUES (?, ?, ?)", (zone, _stamp(at), litres))
+
+    def add_alarm(self, alarm, at):
+        day = at.astimezone(UTC).date().isoformat()
+        with self.db:
+            self.db.execute(
+                "INSERT OR IGNORE INTO alarms VALUES (?, ?, ?, ?)",
+                (alarm.zone, alarm.kind, day, alarm.message),
+            )
+
+    def litres_between(self, zone, start, end):
+        row = self.db.execute(
+            "SELECT COALESCE(SUM(litres), 0) FROM waterings WHERE zone = ? AND at >= ? AND at <= ?",
+            (zone, _stamp(start), _stamp(end)),
+        ).fetchone()
+        return row[0]
+
+    def last_watering(self, zone):
+        row = self.db.execute("SELECT MAX(at) FROM waterings WHERE zone = ?", (zone,)).fetchone()
+        return datetime.fromisoformat(row[0]) if row[0] else None
+
+    def alarm_counts(self, start, end):
+        rows = self.db.execute(
+            "SELECT zone, kind, COUNT(*) FROM alarms WHERE day >= ? AND day <= ? "
+            "GROUP BY zone, kind ORDER BY zone, kind",
+            (start.astimezone(UTC).date().isoformat(), end.astimezone(UTC).date().isoformat()),
+        )
+        return rows.fetchall()
+=== FILE greenhouse/controller.py
+import argparse
+import logging
+import time
+from datetime import UTC, datetime
+
+from greenhouse import alarms, config, sensors, watering
+from greenhouse.store import Store
+
+log = logging.getLogger(__name__)
+
+
+def send_command(path, at, zone, litres):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "a", encoding="utf-8") as handle:
+        handle.write(f"{at.isoformat()},{zone},{litres}\n")
+
+
+def run_cycle(settings, store, now):
+    readings = sensors.read_file(settings.readings_file)
+    store.add_readings(readings)
+    latest = sensors.latest_by_zone(readings, now)
+
+    for alarm in alarms.check(settings.zones, latest, now, settings.limits):
+        log.warning("%s: %s (%s)", alarm.zone, alarm.kind, alarm.message)
+        store.add_alarm(alarm, now)
+
+    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    watered = {}
+    for zone in settings.zones:
+        reading = latest.get(zone.name)
+        if reading is None or alarms.is_stale(reading, now, settings.limits):
+            continue
+        if watering.is_soaking(zone, store.last_watering(zone.name), now):
+            continue
+        today = store.litres_between(zone.name, midnight, now)
+        litres = watering.litres_needed(zone, reading.moisture_pct, today)
+        if litres > 0:
+            send_command(settings.commands_file, now, zone.name, litres)
+            store.add_watering(zone.name, now, litres)
+            watered[zone.name] = litres
+    return watered
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Run the greenhouse controller.")
+    parser.add_argument("--config", required=True)
+    parser.add_argument("--once", action="store_true")
+    args = parser.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+
+    settings = config.load(args.config)
+    store = Store(settings.db_path)
+    try:
+        while True:
+            run_cycle(settings, store, datetime.now(UTC))
+            if args.once:
+                break
+            time.sleep(settings.interval_seconds)
+    finally:
+        store.close()
+
+
+if __name__ == "__main__":
+    main()
+=== FILE greenhouse/report.py
+import argparse
+from datetime import UTC, datetime, timedelta
+
+from greenhouse import config
+from greenhouse.store import Store
+
+
+def build(settings, store, start, end):
+    lines = [f"{settings.site}: {start:%Y-%m-%d} to {end:%Y-%m-%d}", "", "Water used"]
+    for zone in settings.zones:
+        litres = store.litres_between(zone.name, start, end)
+        lines.append(f"  {zone.name:<12} {litres:8.1f} L")
+    lines += ["", "Alarm days"]
+    counts = store.alarm_counts(start, end)
+    for zone, kind, days in counts:
+        lines.append(f"  {zone:<12} {kind:<9} {days}")
+    if not counts:
+        lines.append("  none")
+    return "\n".join(lines) + "\n"
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Print the growers' report.")
+    parser.add_argument("--config", required=True)
+    parser.add_argument("--days", type=int, default=7)
+    args = parser.parse_args(argv)
+
+    settings = config.load(args.config)
+    store = Store(settings.db_path)
+    end = datetime.now(UTC)
+    try:
+        print(build(settings, store, end - timedelta(days=args.days), end), end="")
+    finally:
+        store.close()
+
+
+if __name__ == "__main__":
+    main()
+=== FILE config/dev.toml
+[site]
+name = "Dev bench"
+db_path = "var/dev/greenhouse.db"
+readings_file = "var/dev/readings.csv"
+commands_file = "var/dev/valves.csv"
+interval_seconds = 10
+
+[alarms]
+min_temp_c = 5.0
+max_temp_c = 35.0
+stale_after_seconds = 3600
+
+[[zones]]
+name = "tomatoes"
+moisture_target = 35.0
+litres_per_point = 4.0
+daily_max_litres = 120.0
+soak_minutes = 30
+=== FILE config/production.toml
+[site]
+name = "North site"
+db_path = "/var/lib/greenhouse/greenhouse.db"
+readings_file = "/var/lib/greenhouse/readings.csv"
+commands_file = "/var/lib/greenhouse/valves.csv"
+interval_seconds = 300
+
+[alarms]
+min_temp_c = 8.0
+max_temp_c = 32.0
+stale_after_seconds = 900
+
+[[zones]]
+name = "tomatoes"
+moisture_target = 38.0
+litres_per_point = 12.0
+daily_max_litres = 600.0
+soak_minutes = 45
+
+[[zones]]
+name = "cucumbers"
+moisture_target = 42.0
+litres_per_point = 10.0
+daily_max_litres = 500.0
+soak_minutes = 45
+
+[[zones]]
+name = "seedlings"
+moisture_target = 45.0
+litres_per_point = 2.0
+daily_max_litres = 80.0
+soak_minutes = 20
+=== FILE deploy/greenhouse.service
+[Unit]
+Description=Greenhouse controller
+After=local-fs.target
+
+[Service]
+User=greenhouse
+WorkingDirectory=/opt/greenhouse
+ExecStart=/usr/bin/python3.12 -m greenhouse.controller --config config/production.toml
+StateDirectory=greenhouse
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target
+=== FILE deploy/deploy.sh
+#!/bin/sh
+set -eu
+
+host="${1:?usage: deploy.sh user@host}"
+cd "$(dirname "$0")/.."
+
+python3 -m unittest discover -s tests -t .
+rsync -a --delete --exclude __pycache__ greenhouse config "$host:/opt/greenhouse/"
+scp deploy/greenhouse.service "$host:/tmp/greenhouse.service"
+ssh "$host" "sudo install -m 644 /tmp/greenhouse.service /etc/systemd/system/ \
+  && sudo systemctl daemon-reload \
+  && sudo systemctl restart greenhouse"
+=== FILE .github/workflows/ci.yml
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m unittest discover -s tests -t .
+=== FILE tests/__init__.py
+=== FILE tests/test_watering.py
+import unittest
+from datetime import UTC, datetime, timedelta
+
+from greenhouse.config import Zone
+from greenhouse.watering import is_soaking, litres_needed
+
+ZONE = Zone("tomatoes", 35.0, 4.0, 120.0, 30)
+NOW = datetime(2026, 6, 1, 12, 0, tzinfo=UTC)
+
+
+class WateringTest(unittest.TestCase):
+    def test_waters_in_proportion_to_deficit(self):
+        self.assertEqual(litres_needed(ZONE, 25.0, 0.0), 40.0)
+
+    def test_no_water_at_or_above_target(self):
+        self.assertEqual(litres_needed(ZONE, 35.0, 0.0), 0.0)
+
+    def test_daily_maximum_caps_the_amount(self):
+        self.assertEqual(litres_needed(ZONE, 5.0, 100.0), 20.0)
+        self.assertEqual(litres_needed(ZONE, 5.0, 130.0), 0.0)
+
+    def test_soak_period(self):
+        self.assertTrue(is_soaking(ZONE, NOW - timedelta(minutes=10), NOW))
+        self.assertFalse(is_soaking(ZONE, NOW - timedelta(minutes=30), NOW))
+        self.assertFalse(is_soaking(ZONE, None, NOW))
+=== FILE tests/test_alarms.py
+import unittest
+from datetime import UTC, datetime, timedelta
+
+from greenhouse import alarms, sensors
+from greenhouse.config import Limits, Zone
+
+ZONES = (Zone("tomatoes", 35.0, 4.0, 120.0, 30),)
+LIMITS = Limits(8.0, 32.0, 900)
+NOW = datetime(2026, 6, 1, 12, 0, tzinfo=UTC)
+
+
+def kinds(temperature, age_minutes):
+    reading = sensors.Reading("tomatoes", NOW - timedelta(minutes=age_minutes), temperature, 30.0)
+    return [a.kind for a in alarms.check(ZONES, {"tomatoes": reading}, NOW, LIMITS)]
+
+
+class AlarmTest(unittest.TestCase):
+    def test_temperature_limits(self):
+        self.assertEqual(kinds(20.0, 1), [])
+        self.assertEqual(kinds(33.0, 1), ["too_hot"])
+        self.assertEqual(kinds(4.0, 1), ["too_cold"])
+
+    def test_old_reading_is_stale(self):
+        self.assertEqual(kinds(20.0, 16), ["stale"])
+
+    def test_missing_zone(self):
+        found = alarms.check(ZONES, {}, NOW, LIMITS)
+        self.assertEqual([a.kind for a in found], ["no_data"])
+
+    def test_bad_rows_are_skipped(self):
+        lines = [
+            "zone,taken_at,temperature_c,moisture_pct",
+            "tomatoes,2026-06-01T11:00:00,20,30",
+            "tomatoes,2026-06-01T11:00:00+00:00,20,130",
+            "tomatoes,2026-06-01T11:00:00+00:00,20",
+            "tomatoes,2026-06-01T11:00:00+00:00,20,30",
+        ]
+        with self.assertLogs("greenhouse.sensors", "WARNING"):
+            self.assertEqual(len(sensors.parse(lines)), 1)
+=== FILE tests/test_controller.py
+import dataclasses
+import tempfile
+import unittest
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+from greenhouse import config, controller, report
+from greenhouse.store import Store
+
+NOW = datetime(2026, 6, 1, 12, 0, tzinfo=UTC)
+DEV = Path(__file__).parent.parent / "config" / "dev.toml"
+
+
+class ControllerTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        root = Path(folder.name)
+        self.settings = dataclasses.replace(
+            config.load(DEV),
+            db_path=root / "db.sqlite",
+            readings_file=root / "readings.csv",
+            commands_file=root / "valves.csv",
+        )
+        self.settings.readings_file.write_text(
+            "zone,taken_at,temperature_c,moisture_pct\n"
+            "tomatoes,2026-06-01T11:55:00+00:00,22,25\n",
+            encoding="utf-8",
+        )
+        self.store = Store(self.settings.db_path)
+        self.addCleanup(self.store.close)
+
+    def test_waters_once_then_soaks(self):
+        self.assertEqual(controller.run_cycle(self.settings, self.store, NOW), {"tomatoes": 40.0})
+        later = NOW + timedelta(minutes=5)
+        self.assertEqual(controller.run_cycle(self.settings, self.store, later), {})
+        self.assertEqual(len(self.settings.commands_file.read_text().splitlines()), 1)
+
+    def test_report_totals(self):
+        controller.run_cycle(self.settings, self.store, NOW)
+        text = report.build(self.settings, self.store, NOW - timedelta(days=7), NOW)
+        self.assertIn("40.0 L", text)
+        self.assertIn("none", text)
+
+    def test_production_config_loads(self):
+        production = config.load(DEV.with_name("production.toml"))
+        self.assertEqual(len(production.zones), 3)
+=== NOTES
+- Run the tests with `python3 -m unittest discover -s tests -t .` from the repository root; CI and deploy.sh use the same discovery arguments.
+- The project is Python 3.12 with the standard library only, and the team does not want third-party packages added, not even for tests.
+- [user] Prefers short answers that lead with the result and leave the reasoning for when it is asked for.
+- The controller never talks to hardware directly: it reads a CSV written by the sensor gateway and appends valve commands to another CSV.
+- `greenhouse/controller.py` holds `run_cycle`, which takes `now` as an argument so tests can fix the time.
+- Readings need a timestamp with a UTC offset; naive ones are logged and skipped.
+- Moisture outside 0–100 or temperature outside -30 to 60 °C is treated as a sensor fault and the row is dropped.
+- The daily water cap resets at midnight UTC, not at local midnight, because `run_cycle` derives it from a UTC `now`.
+- Growers have asked about the cap resetting "in the middle of the night at the wrong hour"; moving to local time was discussed but not decided.
+- Each zone has a `soak_minutes` pause after watering so that the moisture sensor can catch up before more water is given.
+- A zone with a missing or stale reading gets no water at all, which the team considers safer than guessing.
+- Too hot and too cold raise alarms but do not stop watering.
+- Alarms are stored at most once per zone, kind and UTC day, so the report counts alarm days and not alarm events.
+- The warning log still prints an active alarm on every cycle even though the database keeps only the first one of the day.
+- Production runs a 300 second cycle, while dev runs every 10 seconds.
+- In production a reading is stale after 900 seconds; dev allows a full hour.
+- Production has three zones (tomatoes, cucumbers, seedlings) and dev only tomatoes.
+- Zone settings are passed straight into the `Zone` dataclass, so a misspelled or extra key in the TOML fails at startup with a TypeError.
+- Adding a field to `Zone` means updating both TOML files and the positional `Zone(...)` calls in the tests.
+- `config.load` rejects duplicate zone names.
+- Config files are read once at startup, so a changed threshold only takes effect after restarting the service.
+- The systemd unit is `greenhouse`, runs as user `greenhouse` and works from /opt/greenhouse.
+- Production state (database, readings and valve files) lives in /var/lib/greenhouse, which systemd creates through `StateDirectory`.
+- Deploy with `./deploy/deploy.sh user@host`; it runs the tests first and stops if they fail.
+- deploy.sh uses `rsync --delete` on the greenhouse and config directories, so any hand edit made on the server is lost at the next deploy.
+- Threshold changes go into config/production.toml in the repository and are deployed, never edited on the host.
+- CI runs on pushes to main and on every pull request.
+- CI only runs the tests; there is no linter or type checker configured.
+- Deploys are manual; nothing in CI touches the production host.
+- [user] Wants to be asked before anything is committed or pushed.
+- The team works on short-lived branches and merges to main through pull requests.
+- Commit subjects are written in the imperative and kept short, for example "Add soak period per zone".
+- `var/` holds local dev data and should stay out of commits.
+- To try the controller locally, create var/dev/readings.csv with a recent timestamp, otherwise the only result is a stale or no_data alarm.
+- A dev run with a missing readings file does not crash; it logs a warning and raises no_data for each zone.
+- Tests write only to temporary directories and must not touch var/ or /var/lib.
+- No test should sleep, open a socket or depend on the current clock.
+- `main()` in the controller has no test; the loop is exercised only through `run_cycle`.
+- The valve command file is append-only from our side, one line per command as time, zone, litres, with no header.
+- The valve command is written before the watering is recorded, so a database failure between the two could lead to the same zone being watered again.
+- The readings file is parsed in full every cycle, and duplicates are ignored by the primary key on zone and timestamp.
+- The growth of the readings file is handled on the gateway side, which rotates it nightly.
+- The gateway is maintained by an outside installer, so changes to the CSV columns have to be agreed with them first.
+- The installer's gateway has at times written half a line while we were reading, which shows up as a single skipped-row warning and is harmless.
+- SQLite timestamps are stored as UTC ISO strings and compared as text, so anything written to the database has to go through `_stamp`.
+- There is no schema migration mechanism: `CREATE TABLE IF NOT EXISTS` will not add a column to the existing production database.
+- Nothing prunes old rows from the database yet.
+- Back up /var/lib/greenhouse/greenhouse.db before any manual SQL on the production host.
+- The report is printed to stdout and has no scheduled job in the repository.
+- Katrin, the head grower, reads the report on Monday mornings and someone runs it by hand for her.
+- Katrin wants water amounts in litres with one decimal, not cubic metres.
+- Growers say "zone" or "bay" for the same thing; the code and config only use "zone".
+- The growers care more about a missed watering than about a slightly generous one.
+- Katrin decides moisture targets and daily caps; developers should not tune them on their own judgement.
+- Seedlings are the most sensitive zone, with a small daily cap and the shortest soak period.
+- Alarms currently reach nobody automatically: they are in the log, the database and the report only.
+- SMS or email alerting has been requested by the growers and is still on the wish list.
+- A second site has been mentioned for 2027; today the config describes a single site per file.
+- `report.py --days` defaults to 7.
+- The report's period is a rolling window ending now, not a calendar week.
+- Because alarm counts are kept by date, a 7-day report can include 8 calendar dates of alarms.
+- Water totals in the report count commands issued, not measured flow, so a stuck valve would not show up.
+- There is no flow meter feedback in this system.
+- In October a disconnected moisture probe read 0 % and drove a zone to its daily cap; 0 is still accepted as a valid value.
+- The daily cap is the main protection against a faulty probe, so do not remove or bypass it.
+- To check the service on the host, use `systemctl status greenhouse` and `journalctl -u greenhouse`.
+- The service restarts only on failure, after 30 seconds.
+- A bad production.toml makes the service restart in a loop, so load it locally before deploying; `test_production_config_loads` covers this.
+- The production host's Python is at /usr/bin/python3.12 and the unit file names that path explicitly.
+- The deploying account needs sudo on the host and write access to /opt/greenhouse.
+- deploy.sh copies the unit file every time, so changes to it need no separate step.
+- Rolling back means checking out the previous commit and running deploy.sh again.
+- The team avoids deploying on Fridays since nobody watches the greenhouse logs at the weekend.
+- Jonas usually does the deploys and has the SSH access to the north site.
+- Logging goes through the `logging` module; only the report uses `print`.
+- Modules are kept small with plain functions and frozen dataclasses, and the team pushed back on a proposal to add a class hierarchy for zones.
+- Watering arithmetic belongs in `watering.py` as pure functions, with database access kept in the controller and store.
+- A new alarm kind goes in `alarms.check`; the `elif` chain means a zone gets at most one alarm per cycle.
+- The report's alarm column is nine characters wide, so longer kind names would push the counts out of line.
+- [user] Likes a failing test written first when fixing a bug.
+- [user] Writes in British English, so use "litres" and similar spellings in prose and messages.
+- [user] Uses macOS with zsh for development.
+- Development happens on macOS and production is Linux, so shell scripts stick to POSIX sh.
+- [user] Dislikes unrequested refactoring mixed into a change; mention it separately instead.
+- The README documents the readings CSV format and should be updated whenever the parser changes.
+- Timestamps in the readings example in the README use +00:00, but any offset is accepted and converted to UTC for storage.
+- Future-dated readings are stored but ignored for decisions until their time has passed.
+- If the gateway clock runs ahead, a zone can look like it has no data even though rows are arriving.
+- The gateway clock drifted once after a power cut, so check it first when stale or no_data alarms appear for every zone.
+- When all zones alarm together the cause is usually the gateway or its file, not the individual probes.
+- `send_command` creates the parent directory if it is missing.
+- `litres_needed` rounds to one decimal.
+- The soak check looks at the last watering regardless of date, so it also carries across midnight.
+- The greenhouse is heated in winter, and the 8 °C production minimum was chosen with Katrin to warn before the cucumbers suffer.
+- The dev temperature limits are deliberately looser than production and should not be copied over.

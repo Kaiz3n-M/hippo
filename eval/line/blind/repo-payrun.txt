@@ -1,0 +1,959 @@
+=== FILE README.md
+# payrun
+
+Monthly payroll for Blitzsauber Gebäudereinigung. Reads shifts, employees and
+advances as CSV, writes one pay slip per employee and a SEPA credit transfer
+file for the bank.
+
+Needs Python 3.12, nothing else.
+
+## Usage
+
+    PAYRUN_ROOT=/tmp/payrun python3 -m payrun 2026-11 --dry-run
+
+`PAYRUN_ENV` selects `config/<name>.toml` (default `staging`). `PAYRUN_ROOT`
+overrides the data folder from the config.
+
+| File                      | Columns                                                  |
+|---------------------------|----------------------------------------------------------|
+| `in/employees.csv`        | employee_id; name; iban; hourly_rate; withholding_percent |
+| `in/shifts-YYYY-MM.csv`   | employee_id; site; date; start; end; break_minutes       |
+| `in/advances.csv`         | employee_id; paid_on; amount; repaid                     |
+
+Files are separated by semicolons, amounts use a decimal comma. The withholding
+percentage comes from the tax adviser.
+
+Results are in `out/YYYY-MM/`. Once the bank file is released, copy
+`out/YYYY-MM/advances.csv` back to `in/advances.csv`.
+
+## Tests
+
+    python3 -m unittest discover -s tests -t .
+
+## Deployment
+
+    deploy/deploy.sh staging
+    deploy/deploy.sh production    # needs a tag on HEAD
+
+On the server: `sudo systemctl start payrun@2026-11`, then
+`journalctl -u payrun@2026-11`.
+=== FILE payrun/__init__.py
+"""Monthly payroll for the cleaning crews."""
+
+__version__ = "1.8.2"
+
+
+class PayrunError(Exception):
+    """A problem in the input or configuration that the office can fix."""
+=== FILE payrun/__main__.py
+import argparse
+import re
+import sys
+from dataclasses import replace
+from datetime import datetime
+
+from payrun import PayrunError, __version__
+from payrun.advances import load_advances, settle, write_advances
+from payrun.bankfile import build_bank_file
+from payrun.config import load_config
+from payrun.money import format_amount
+from payrun.payslip import build_slip, load_employees, render
+from payrun.shifts import load_shifts
+
+
+def month_argument(text):
+    if not re.fullmatch(r"20\d\d-(0[1-9]|1[0-2])", text):
+        raise argparse.ArgumentTypeError("month must look like 2026-11")
+    return text
+
+
+def run(month, config, created, dry_run=False, force=False):
+    target = config.root / "out" / month
+    if target.exists() and not (dry_run or force):
+        raise PayrunError(f"{target} already exists, use --force to overwrite")
+
+    inbox = config.root / "in"
+    employees = load_employees(inbox / "employees.csv")
+    shifts = load_shifts(inbox / f"shifts-{month}.csv")
+    advances = load_advances(inbox / "advances.csv")
+    for record in [*shifts, *advances]:
+        if record.employee_id not in employees:
+            raise PayrunError(f"unknown employee {record.employee_id}")
+    for shift in shifts:
+        if f"{shift.start:%Y-%m}" != month:
+            raise PayrunError(f"shift on {shift.start:%Y-%m-%d} is not in {month}")
+
+    slips, advances_after = [], []
+    for employee_id, employee in employees.items():
+        own_advances = [a for a in advances if a.employee_id == employee_id]
+        own_shifts = [s for s in shifts if s.employee_id == employee_id]
+        if not own_shifts:
+            advances_after.extend(own_advances)
+            continue
+        slip = build_slip(employee, month, own_shifts, config)
+        deducted, settled = settle(
+            own_advances, slip.net_cents, config.max_advance_percent
+        )
+        slips.append(replace(slip, advance_cents=deducted))
+        advances_after.extend(settled)
+
+    if not dry_run:
+        target.mkdir(parents=True, exist_ok=True)
+        for slip in slips:
+            path = target / f"payslip-{slip.employee.employee_id}.txt"
+            path.write_text(render(slip, config.company_name), encoding="utf-8")
+        write_advances(target / "advances.csv", advances_after)
+        build_bank_file(slips, month, config, created).write(
+            target / f"bank-{month}.xml", encoding="utf-8", xml_declaration=True
+        )
+    return slips
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="payrun")
+    parser.add_argument("month", type=month_argument)
+    parser.add_argument("--env", help="config name, overrides PAYRUN_ENV")
+    parser.add_argument("--dry-run", action="store_true", help="write no files")
+    parser.add_argument("--force", action="store_true", help="overwrite a month")
+    parser.add_argument("--version", action="version", version=__version__)
+    args = parser.parse_args(argv)
+    try:
+        config = load_config(args.env)
+        slips = run(args.month, config, datetime.now(), args.dry_run, args.force)
+    except (PayrunError, OSError) as error:
+        print(f"payrun: {error}", file=sys.stderr)
+        return 1
+    total = sum(slip.payout_cents for slip in slips)
+    print(
+        f"{args.month} [{config.environment}]: {len(slips)} pay slips, "
+        f"{format_amount(total)} EUR to pay out"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+=== FILE payrun/config.py
+import os
+import tomllib
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+
+from payrun import PayrunError
+
+CONFIG_DIR = Path(__file__).resolve().parent.parent / "config"
+
+
+@dataclass(frozen=True)
+class Config:
+    environment: str
+    root: Path
+    company_name: str
+    debtor_iban: str
+    debtor_bic: str
+    execution_day: int
+    message_prefix: str
+    night_percent: int
+    sunday_percent: int
+    holiday_percent: int
+    max_advance_percent: int
+    holidays: frozenset[date]
+
+
+def load_config(name=None):
+    name = name or os.environ.get("PAYRUN_ENV", "staging")
+    path = CONFIG_DIR / f"{name}.toml"
+    if not path.is_file():
+        raise PayrunError(f"no configuration for environment {name!r}")
+    with path.open("rb") as handle:
+        raw = tomllib.load(handle)
+
+    bank = raw["bank"]
+    debtor_iban = os.environ.get("PAYRUN_DEBTOR_IBAN") or bank["debtor_iban"]
+    if not debtor_iban:
+        raise PayrunError(f"PAYRUN_DEBTOR_IBAN must be set for {name}")
+
+    return Config(
+        environment=name,
+        root=Path(os.environ.get("PAYRUN_ROOT") or raw["paths"]["root"]),
+        company_name=raw["company"]["name"],
+        debtor_iban=debtor_iban,
+        debtor_bic=bank["debtor_bic"],
+        execution_day=bank["execution_day"],
+        message_prefix=bank["message_prefix"],
+        night_percent=raw["surcharges"]["night_percent"],
+        sunday_percent=raw["surcharges"]["sunday_percent"],
+        holiday_percent=raw["surcharges"]["holiday_percent"],
+        max_advance_percent=raw["advances"]["max_percent_of_net"],
+        holidays=frozenset(raw["holidays"]["dates"]),
+    )
+=== FILE payrun/money.py
+"""Amounts are integers in cents, percentages integers in hundredths."""
+
+
+def parse_amount(text):
+    """Read '1.250,50' as 125050."""
+    whole, _, fraction = text.strip().replace(".", "").partition(",")
+    if len(fraction) > 2:
+        raise ValueError(f"too many decimals in {text!r}")
+    return int(whole) * 100 + int(fraction.ljust(2, "0"))
+
+
+def format_amount(cents):
+    return f"{cents // 100},{cents % 100:02d}"
+
+
+def round_half_up(numerator, denominator):
+    return (2 * numerator + denominator) // (2 * denominator)
+
+
+def iban_is_valid(iban):
+    if not (iban.isascii() and iban.isalnum() and len(iban) >= 15):
+        return False
+    rearranged = iban[4:] + iban[:4]
+    digits = "".join(str(int(char, 36)) for char in rearranged)
+    return int(digits) % 97 == 1
+=== FILE payrun/shifts.py
+import csv
+from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta
+from itertools import pairwise
+
+from payrun import PayrunError
+
+
+@dataclass(frozen=True)
+class Shift:
+    employee_id: str
+    site: str
+    start: datetime
+    end: datetime
+    break_minutes: int
+
+
+def parse_shift(row):
+    day = date.fromisoformat(row["date"])
+    start = datetime.combine(day, time.fromisoformat(row["start"]))
+    end = datetime.combine(day, time.fromisoformat(row["end"]))
+    if end <= start:
+        end += timedelta(days=1)
+    break_minutes = int(row["break_minutes"] or 0)
+    if not timedelta(0) <= timedelta(minutes=break_minutes) < end - start:
+        raise ValueError(f"break of {break_minutes} minutes does not fit the shift")
+    return Shift(row["employee_id"], row["site"], start, end, break_minutes)
+
+
+def check_overlaps(shifts):
+    ordered = sorted(shifts, key=lambda s: (s.employee_id, s.start))
+    for first, second in pairwise(ordered):
+        if first.employee_id == second.employee_id and second.start < first.end:
+            raise PayrunError(
+                f"employee {first.employee_id}: shifts at {first.site} and "
+                f"{second.site} overlap on {second.start:%Y-%m-%d}"
+            )
+
+
+def load_shifts(path):
+    shifts = []
+    with path.open(newline="", encoding="utf-8-sig") as handle:
+        rows = csv.DictReader(handle, delimiter=";")
+        for line, row in enumerate(rows, start=2):
+            try:
+                shifts.append(parse_shift(row))
+            except (KeyError, TypeError, ValueError) as error:
+                raise PayrunError(f"{path.name}, line {line}: {error}") from error
+    check_overlaps(shifts)
+    return shifts
+=== FILE payrun/surcharges.py
+from collections import Counter
+from datetime import time, timedelta
+
+NIGHT_START = time(23, 0)
+NIGHT_END = time(6, 0)
+SUNDAY = 6
+
+
+def percent_at(moment, config):
+    """Surcharges do not add up, the highest one applies."""
+    percents = [0]
+    if moment.time() >= NIGHT_START or moment.time() < NIGHT_END:
+        percents.append(config.night_percent)
+    if moment.weekday() == SUNDAY:
+        percents.append(config.sunday_percent)
+    if moment.date() in config.holidays:
+        percents.append(config.holiday_percent)
+    return max(percents)
+
+
+def minutes_by_percent(shift, config):
+    """Paid minutes per surcharge; breaks come off the cheapest minutes first."""
+    minutes = Counter()
+    moment = shift.start
+    while moment < shift.end:
+        minutes[percent_at(moment, config)] += 1
+        moment += timedelta(minutes=1)
+
+    remaining = shift.break_minutes
+    for percent in sorted(minutes):
+        taken = min(remaining, minutes[percent])
+        minutes[percent] -= taken
+        remaining -= taken
+    return +minutes
+=== FILE payrun/advances.py
+import csv
+from dataclasses import dataclass, replace
+from datetime import date
+
+from payrun import PayrunError
+from payrun.money import format_amount, parse_amount
+
+COLUMNS = ["employee_id", "paid_on", "amount", "repaid"]
+
+
+@dataclass(frozen=True)
+class Advance:
+    employee_id: str
+    paid_on: date
+    amount_cents: int
+    repaid_cents: int
+
+    @property
+    def open_cents(self):
+        return self.amount_cents - self.repaid_cents
+
+
+def load_advances(path):
+    advances = []
+    with path.open(newline="", encoding="utf-8-sig") as handle:
+        rows = csv.DictReader(handle, delimiter=";")
+        for line, row in enumerate(rows, start=2):
+            try:
+                advance = Advance(
+                    row["employee_id"],
+                    date.fromisoformat(row["paid_on"]),
+                    parse_amount(row["amount"]),
+                    parse_amount(row["repaid"] or "0"),
+                )
+            except (KeyError, TypeError, ValueError, AttributeError) as error:
+                raise PayrunError(f"{path.name}, line {line}: {error}") from error
+            if advance.open_cents < 0:
+                raise PayrunError(f"{path.name}, line {line}: repaid exceeds amount")
+            advances.append(advance)
+    return advances
+
+
+def settle(advances, net_cents, max_percent):
+    """Deduct open advances, oldest first, up to max_percent of the net pay."""
+    budget = net_cents * max_percent // 100
+    deducted = 0
+    settled = []
+    for advance in sorted(advances, key=lambda a: a.paid_on):
+        part = min(advance.open_cents, budget - deducted)
+        settled.append(replace(advance, repaid_cents=advance.repaid_cents + part))
+        deducted += part
+    return deducted, settled
+
+
+def write_advances(path, advances):
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle, delimiter=";", lineterminator="\n")
+        writer.writerow(COLUMNS)
+        for a in advances:
+            amounts = [format_amount(a.amount_cents), format_amount(a.repaid_cents)]
+            writer.writerow([a.employee_id, a.paid_on.isoformat(), *amounts])
+=== FILE payrun/payslip.py
+import csv
+from collections import Counter
+from dataclasses import dataclass
+
+from payrun import PayrunError
+from payrun.money import format_amount, iban_is_valid, parse_amount, round_half_up
+from payrun.surcharges import minutes_by_percent
+
+
+@dataclass(frozen=True)
+class Employee:
+    employee_id: str
+    name: str
+    iban: str
+    hourly_cents: int
+    withholding_bp: int
+
+
+@dataclass(frozen=True)
+class PaySlip:
+    employee: Employee
+    month: str
+    minutes: int
+    base_cents: int
+    surcharge_cents: dict[int, int]
+    withheld_cents: int
+    advance_cents: int = 0
+
+    @property
+    def gross_cents(self):
+        return self.base_cents + sum(self.surcharge_cents.values())
+
+    @property
+    def net_cents(self):
+        return self.gross_cents - self.withheld_cents
+
+    @property
+    def payout_cents(self):
+        return self.net_cents - self.advance_cents
+
+
+def load_employees(path):
+    employees = {}
+    with path.open(newline="", encoding="utf-8-sig") as handle:
+        for row in csv.DictReader(handle, delimiter=";"):
+            iban = row["iban"].replace(" ", "").upper()
+            if not iban_is_valid(iban):
+                raise PayrunError(f"employee {row['employee_id']}: invalid IBAN")
+            employees[row["employee_id"]] = Employee(
+                row["employee_id"],
+                row["name"].strip(),
+                iban,
+                parse_amount(row["hourly_rate"]),
+                parse_amount(row["withholding_percent"]),
+            )
+    return employees
+
+
+def build_slip(employee, month, shifts, config):
+    minutes = Counter()
+    for shift in shifts:
+        minutes.update(minutes_by_percent(shift, config))
+    rate = employee.hourly_cents
+    base = round_half_up(minutes.total() * rate, 60)
+    surcharges = {
+        percent: round_half_up(count * rate * percent, 6000)
+        for percent, count in sorted(minutes.items())
+        if percent
+    }
+    gross = base + sum(surcharges.values())
+    withheld = round_half_up(gross * employee.withholding_bp, 10_000)
+    return PaySlip(employee, month, minutes.total(), base, surcharges, withheld)
+
+
+def render(slip, company_name):
+    def line(label, cents, sign=""):
+        return f"{label:<28}{sign + format_amount(cents):>12}"
+
+    hours, minutes = divmod(slip.minutes, 60)
+    lines = [
+        company_name,
+        f"Pay slip {slip.month}",
+        f"{slip.employee.name} (no. {slip.employee.employee_id})",
+        "",
+        f"{'Hours worked':<28}{f'{hours}:{minutes:02d}':>12}",
+        line("Base pay", slip.base_cents),
+    ]
+    for percent, cents in slip.surcharge_cents.items():
+        lines.append(line(f"Surcharge {percent} %", cents))
+    lines += [
+        line("Gross", slip.gross_cents),
+        line("Tax and social security", slip.withheld_cents, "-"),
+        line("Net", slip.net_cents),
+    ]
+    if slip.advance_cents:
+        lines.append(line("Advance repaid", slip.advance_cents, "-"))
+    lines.append(line("Payout in EUR", slip.payout_cents))
+    return "\n".join(lines) + "\n"
+=== FILE payrun/bankfile.py
+"""SEPA credit transfer file (pain.001.001.09) for the bank portal."""
+
+import xml.etree.ElementTree as ET
+from datetime import date, timedelta
+
+NAMESPACE = "urn:iso:std:iso:20022:tech:xsd:pain.001.001.09"
+
+
+def execution_date(month, day, holidays):
+    """Pay day in the following month, moved forward to the last working day."""
+    year, number = map(int, month.split("-"))
+    due = date(year + number // 12, number % 12 + 1, day)
+    while due.weekday() >= 5 or due in holidays:
+        due -= timedelta(days=1)
+    return due
+
+
+def _add(parent, path, text=None):
+    for tag in path.split("/"):
+        parent = ET.SubElement(parent, f"{{{NAMESPACE}}}{tag}")
+    parent.text = text
+    return parent
+
+
+def _decimal(cents):
+    return f"{cents // 100}.{cents % 100:02d}"
+
+
+def build_bank_file(slips, month, config, created):
+    payable = [slip for slip in slips if slip.payout_cents > 0]
+    total = _decimal(sum(slip.payout_cents for slip in payable))
+    message_id = f"{config.message_prefix}-{month}-{created:%Y%m%d%H%M%S}"
+    due = execution_date(month, config.execution_day, config.holidays)
+
+    ET.register_namespace("", NAMESPACE)
+    root = ET.Element(f"{{{NAMESPACE}}}Document")
+    transfer = _add(root, "CstmrCdtTrfInitn")
+    header = _add(transfer, "GrpHdr")
+    _add(header, "MsgId", message_id)
+    _add(header, "CreDtTm", created.isoformat(timespec="seconds"))
+    _add(header, "NbOfTxs", str(len(payable)))
+    _add(header, "CtrlSum", total)
+    _add(header, "InitgPty/Nm", config.company_name)
+
+    payment = _add(transfer, "PmtInf")
+    _add(payment, "PmtInfId", message_id)
+    _add(payment, "PmtMtd", "TRF")
+    _add(payment, "NbOfTxs", str(len(payable)))
+    _add(payment, "CtrlSum", total)
+    _add(payment, "PmtTpInf/SvcLvl/Cd", "SEPA")
+    _add(payment, "ReqdExctnDt/Dt", due.isoformat())
+    _add(payment, "Dbtr/Nm", config.company_name)
+    _add(payment, "DbtrAcct/Id/IBAN", config.debtor_iban)
+    _add(payment, "DbtrAgt/FinInstnId/BICFI", config.debtor_bic)
+
+    for slip in payable:
+        entry = _add(payment, "CdtTrfTxInf")
+        _add(entry, "PmtId/EndToEndId", f"{month}-{slip.employee.employee_id}")
+        _add(entry, "Amt/InstdAmt", _decimal(slip.payout_cents)).set("Ccy", "EUR")
+        _add(entry, "Cdtr/Nm", slip.employee.name[:70])
+        _add(entry, "CdtrAcct/Id/IBAN", slip.employee.iban)
+        _add(entry, "RmtInf/Ustrd", f"Lohn {month}")
+    return ET.ElementTree(root)
+=== FILE config/staging.toml
+[paths]
+root = "/srv/payrun"
+
+[company]
+name = "Blitzsauber TEST"
+
+[bank]
+debtor_iban = "DE89370400440532013000"
+debtor_bic = "COBADEFFXXX"
+execution_day = 10
+message_prefix = "TEST"
+
+[surcharges]
+night_percent = 25
+sunday_percent = 50
+holiday_percent = 100
+
+[advances]
+max_percent_of_net = 40
+
+[holidays]
+dates = [
+    2026-01-01, 2026-04-03, 2026-04-06, 2026-05-01, 2026-05-14, 2026-05-25,
+    2026-06-04, 2026-10-03, 2026-11-01, 2026-12-25, 2026-12-26,
+    2027-01-01, 2027-03-26, 2027-03-29, 2027-05-01, 2027-05-06, 2027-05-17,
+    2027-05-27, 2027-10-03, 2027-11-01, 2027-12-25, 2027-12-26,
+]
+=== FILE config/production.toml
+[paths]
+root = "/srv/payrun"
+
+[company]
+name = "Blitzsauber Gebäudereinigung GmbH"
+
+[bank]
+# set through PAYRUN_DEBTOR_IBAN in /etc/payrun/env
+debtor_iban = ""
+debtor_bic = "COBADEFFXXX"
+execution_day = 10
+message_prefix = "LOHN"
+
+[surcharges]
+night_percent = 25
+sunday_percent = 50
+holiday_percent = 100
+
+[advances]
+max_percent_of_net = 40
+
+[holidays]
+dates = [
+    2026-01-01, 2026-04-03, 2026-04-06, 2026-05-01, 2026-05-14, 2026-05-25,
+    2026-06-04, 2026-10-03, 2026-11-01, 2026-12-25, 2026-12-26,
+    2027-01-01, 2027-03-26, 2027-03-29, 2027-05-01, 2027-05-06, 2027-05-17,
+    2027-05-27, 2027-10-03, 2027-11-01, 2027-12-25, 2027-12-26,
+]
+=== FILE deploy/deploy.sh
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+target="${1:?usage: deploy/deploy.sh staging|production}"
+
+case "$target" in
+  staging)
+    host="payrun-staging.blitzsauber.internal"
+    version="$(git rev-parse --short HEAD)"
+    ;;
+  production)
+    host="payrun.blitzsauber.internal"
+    version="$(git describe --tags --exact-match)"
+    ;;
+  *)
+    echo "unknown target: $target" >&2
+    exit 2
+    ;;
+esac
+
+python3 -m unittest discover -s tests -t .
+
+release="/opt/payrun/releases/$version"
+git archive --format=tar HEAD payrun config deploy |
+  ssh "deploy@$host" "mkdir -p '$release' && tar -x -C '$release'"
+
+ssh "deploy@$host" "
+  set -e
+  sudo install -m 644 '$release/deploy/payrun@.service' /etc/systemd/system/
+  sudo systemctl daemon-reload
+  ln -sfn '$release' /opt/payrun/current
+  ls -1dt /opt/payrun/releases/* | tail -n +6 | xargs -r rm -rf
+"
+
+echo "deployed $version to $target"
+=== FILE deploy/payrun@.service
+[Unit]
+Description=Payroll run for %i
+
+[Service]
+Type=oneshot
+User=payrun
+Group=payroll
+UMask=0027
+WorkingDirectory=/opt/payrun/current
+EnvironmentFile=/etc/payrun/env
+ExecStart=/usr/bin/python3.12 -m payrun %i
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateNetwork=true
+ReadWritePaths=/srv/payrun
+=== FILE .github/workflows/ci.yml
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Unit tests
+        run: python3 -m unittest discover -s tests -t .
+      - name: Load both configurations
+        env:
+          PAYRUN_DEBTOR_IBAN: DE89370400440532013000
+        run: |
+          python3 -c "from payrun.config import load_config; load_config('staging')"
+          python3 -c "from payrun.config import load_config; load_config('production')"
+      - name: Check deploy script syntax
+        run: bash -n deploy/deploy.sh
+=== FILE tests/__init__.py
+"""Unit tests for payrun."""
+=== FILE tests/test_pay.py
+import unittest
+from datetime import date
+
+from payrun import PayrunError
+from payrun.advances import Advance, settle
+from payrun.config import load_config
+from payrun.money import format_amount, iban_is_valid, parse_amount, round_half_up
+from payrun.shifts import check_overlaps, parse_shift
+from payrun.surcharges import minutes_by_percent
+
+
+def shift(day, start, end, break_minutes="0"):
+    return parse_shift(
+        {
+            "employee_id": "101",
+            "site": "Rathaus",
+            "date": day,
+            "start": start,
+            "end": end,
+            "break_minutes": break_minutes,
+        }
+    )
+
+
+class SurchargeTest(unittest.TestCase):
+    def setUp(self):
+        self.config = load_config("staging")
+
+    def split(self, *args):
+        return dict(minutes_by_percent(shift(*args), self.config))
+
+    def test_weekday_has_no_surcharge(self):
+        self.assertEqual(self.split("2026-11-10", "08:00", "12:00"), {0: 240})
+
+    def test_break_comes_off_plain_minutes_first(self):
+        self.assertEqual(
+            self.split("2026-11-10", "22:00", "06:30", "30"), {0: 60, 25: 420}
+        )
+
+    def test_saturday_night_runs_into_sunday(self):
+        self.assertEqual(
+            self.split("2026-11-14", "22:00", "02:00"), {0: 60, 25: 60, 50: 120}
+        )
+
+    def test_holiday_on_sunday_pays_the_higher_rate_only(self):
+        self.assertEqual(self.split("2026-11-01", "08:00", "10:00"), {100: 120})
+
+
+class ShiftTest(unittest.TestCase):
+    def test_overlap_is_rejected(self):
+        shifts = [
+            shift("2026-11-10", "08:00", "12:00"),
+            shift("2026-11-10", "11:30", "14:00"),
+        ]
+        with self.assertRaises(PayrunError):
+            check_overlaps(shifts)
+
+    def test_break_longer_than_shift_is_rejected(self):
+        with self.assertRaises(ValueError):
+            shift("2026-11-10", "08:00", "09:00", "60")
+
+
+class MoneyTest(unittest.TestCase):
+    def test_parse_and_format(self):
+        self.assertEqual(parse_amount("1.250,50"), 125050)
+        self.assertEqual(parse_amount("80"), 8000)
+        self.assertEqual(format_amount(125050), "1250,50")
+
+    def test_round_half_up(self):
+        self.assertEqual(round_half_up(5, 10), 1)
+        self.assertEqual(round_half_up(4, 10), 0)
+
+    def test_iban_checksum(self):
+        self.assertTrue(iban_is_valid("DE02120300000000202051"))
+        self.assertFalse(iban_is_valid("DE03120300000000202051"))
+        self.assertFalse(iban_is_valid(""))
+
+
+class AdvanceTest(unittest.TestCase):
+    def test_oldest_first_up_to_the_limit(self):
+        newer = Advance("101", date(2026, 10, 5), 20000, 0)
+        older = Advance("101", date(2026, 9, 7), 10000, 0)
+        deducted, settled = settle([newer, older], 50000, 40)
+        self.assertEqual(deducted, 20000)
+        self.assertEqual([a.open_cents for a in settled], [0, 10000])
+=== FILE tests/test_run.py
+import os
+import tempfile
+import unittest
+from dataclasses import replace
+from datetime import date, datetime
+from pathlib import Path
+from unittest import mock
+
+from payrun import PayrunError
+from payrun.__main__ import run
+from payrun.bankfile import NAMESPACE, build_bank_file, execution_date
+from payrun.config import load_config
+
+EMPLOYEES = """\
+employee_id;name;iban;hourly_rate;withholding_percent
+101;Ayşe Demir;DE02 1203 0000 0000 2020 51;15,20;20,00
+102;Marek Nowak;DE02500105170137075030;16,00;25,00
+"""
+SHIFTS = """\
+employee_id;site;date;start;end;break_minutes
+101;Rathaus;2026-11-10;08:00;12:00;0
+101;Klinik Nord;2026-11-15;08:00;10:00;0
+102;Klinik Nord;2026-11-10;22:00;06:00;30
+"""
+ADVANCES = """\
+employee_id;paid_on;amount;repaid
+101;2026-11-02;50,00;0,00
+"""
+CREATED = datetime(2026, 12, 3, 9, 30)
+
+
+class RunTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.config = replace(load_config("staging"), root=self.root)
+        (self.root / "in").mkdir()
+        self.put("employees.csv", EMPLOYEES)
+        self.put("shifts-2026-11.csv", SHIFTS)
+        self.put("advances.csv", ADVANCES)
+
+    def put(self, name, text):
+        (self.root / "in" / name).write_text(text, encoding="utf-8")
+
+    def test_amounts(self):
+        demir, nowak = run("2026-11", self.config, CREATED)
+        self.assertEqual(demir.gross_cents, 10640)
+        self.assertEqual(demir.advance_cents, 3404)
+        self.assertEqual(demir.payout_cents, 5108)
+        self.assertEqual(nowak.surcharge_cents, {25: 2800})
+        self.assertEqual(nowak.payout_cents, 11100)
+
+    def test_written_files(self):
+        run("2026-11", self.config, CREATED)
+        target = self.root / "out" / "2026-11"
+        self.assertEqual(
+            sorted(path.name for path in target.iterdir()),
+            ["advances.csv", "bank-2026-11.xml", "payslip-101.txt", "payslip-102.txt"],
+        )
+        advances = (target / "advances.csv").read_text(encoding="utf-8")
+        self.assertIn("101;2026-11-02;50,00;34,04\n", advances)
+        self.assertIn("51,08", (target / "payslip-101.txt").read_text(encoding="utf-8"))
+
+    def test_second_run_needs_force(self):
+        run("2026-11", self.config, CREATED)
+        with self.assertRaises(PayrunError):
+            run("2026-11", self.config, CREATED)
+        run("2026-11", self.config, CREATED, force=True)
+
+    def test_dry_run_writes_nothing(self):
+        self.assertEqual(len(run("2026-11", self.config, CREATED, dry_run=True)), 2)
+        self.assertFalse((self.root / "out").exists())
+
+    def test_unknown_employee_stops_the_run(self):
+        self.put("advances.csv", ADVANCES + "999;2026-11-03;20,00;0,00\n")
+        with self.assertRaisesRegex(PayrunError, "999"):
+            run("2026-11", self.config, CREATED)
+
+    def test_bank_file(self):
+        slips = run("2026-11", self.config, CREATED, dry_run=True)
+        tree = build_bank_file(slips, "2026-11", self.config, CREATED)
+        names = {"p": NAMESPACE}
+        self.assertEqual(tree.findtext(".//p:GrpHdr/p:CtrlSum", None, names), "162.08")
+        self.assertEqual(
+            tree.findtext(".//p:GrpHdr/p:MsgId", None, names),
+            "TEST-2026-11-20261203093000",
+        )
+        self.assertEqual(len(tree.findall(".//p:CdtTrfTxInf", names)), 2)
+
+
+class CalendarAndConfigTest(unittest.TestCase):
+    def test_execution_date_avoids_weekends(self):
+        self.assertEqual(execution_date("2026-11", 10, set()), date(2026, 12, 10))
+        self.assertEqual(execution_date("2026-09", 10, set()), date(2026, 10, 9))
+        self.assertEqual(execution_date("2026-12", 10, set()), date(2027, 1, 8))
+
+    def test_production_needs_the_iban_from_the_environment(self):
+        with mock.patch.dict(os.environ):
+            os.environ.pop("PAYRUN_DEBTOR_IBAN", None)
+            with self.assertRaises(PayrunError):
+                load_config("production")
+            os.environ["PAYRUN_DEBTOR_IBAN"] = "DE89370400440532013000"
+            self.assertEqual(load_config("production").message_prefix, "LOHN")
+=== NOTES
+- Run the tests with `python3 -m unittest discover -s tests -t .` from the repository root; there is no pytest here.
+- The project sticks to the Python 3.12 standard library, so there is no requirements file and no virtualenv to set up.
+- [user] Prefers short answers that start with the result; background only when asked for.
+- All money is handled as integer cents; floats must not appear anywhere in the calculation.
+- Night surcharge runs from 23:00 to 06:00 and is hard-coded as NIGHT_START and NIGHT_END in payrun/surcharges.py, unlike the percentages, which live in the TOML files.
+- Surcharges never stack: `percent_at` takes the highest of night, Sunday and holiday.
+- Breaks are taken off the minutes with the lowest surcharge first, which works in the employee's favour.
+- Petra in the payroll office prepares the CSV files and is the one to ask when input data looks odd.
+- [user] Wants to see the diff and approve it before anything is committed.
+- `PAYRUN_ENV` picks the config file and falls back to `staging`, so a forgotten variable never touches the production setup.
+- In production.toml the debtor IBAN is deliberately empty; the real one comes from `PAYRUN_DEBTOR_IBAN` in /etc/payrun/env on the server.
+- For local runs set `PAYRUN_ROOT` to a scratch folder with an `in/` subfolder, because both configs point at /srv/payrun.
+- `parse_amount` treats a dot as a thousands separator, so "12.50" is read as 1250 euros. Check for this first when an amount is a hundred times too high.
+- After the bank file is released, somebody has to copy out/YYYY-MM/advances.csv back to in/advances.csv; the program does not do it itself.
+- If that copy is forgotten, the next run deducts the same advance instalments again.
+- [user] Works on a Mac with zsh, so shell suggestions should avoid GNU-only flags.
+- Advance repayment is capped at 40 % of net pay per month, set as `max_percent_of_net` in both configs.
+- Open advances are settled oldest first by `paid_on`, and whatever exceeds the cap stays open for the next month.
+- The pay date is the 10th of the following month and moves to the last working day before it if it falls on a weekend or holiday.
+- The December 2026 wages are due on Friday 8 January 2027, since the 10th is a Sunday.
+- Holidays are typed by hand into both TOML files and currently reach to the end of 2027.
+- The holiday list follows North Rhine-Westphalia, which is why Corpus Christi and All Saints' Day are in it.
+- [user] Commit messages in English, imperative mood, subject line under 60 characters.
+- A production deploy needs a tag exactly on HEAD, otherwise `git describe --exact-match` aborts the script.
+- Staging releases are named after the short commit hash, production releases after the tag.
+- deploy.sh runs the whole test suite before it copies anything to the server.
+- Only committed files get deployed, because the script uses `git archive HEAD`; local edits are silently left out.
+- The server keeps the five newest folders in /opt/payrun/releases and deletes older ones on each deploy.
+- To roll back, point the /opt/payrun/current symlink at an older release folder; no service has to be restarted because the unit is a oneshot.
+- Payroll is started by hand with `sudo systemctl start payrun@2026-11`; there is no timer, and the office wants it to stay that way.
+- The unit file uses `%i` and not `%I` on purpose: `%I` would turn the dash in 2026-11 into a slash.
+- The service has `PrivateNetwork=true`, so any feature that needs the network, such as mailing pay slips, would fail on the server.
+- Only /srv/payrun is writable for the service; writing anywhere else fails because of `ProtectSystem=strict`.
+- [user] Dislikes new dependencies and wants to be asked before one is added, even a development tool.
+- A month that already has an output folder is refused unless `--force` is given.
+- `--force` overwrites files in place but does not clear the folder, so a pay slip of someone since removed from the shifts stays behind.
+- `--dry-run` does all calculations and checks, prints the total and writes nothing.
+- The systemd unit passes no flags, so a forced or dry run on the server has to be started by hand as the payrun user with the variables from /etc/payrun/env.
+- Shifts belong to the month in which they start; a night shift from 30 November into 1 December is paid in November.
+- An end time at or before the start time means the shift ends the next day, so there is no separate end date column.
+- Midnight must be written as 00:00 in the shift file; 24:00 is rejected on Python 3.12.
+- The shift export comes from the scheduling tool through Excel, which adds a BOM, hence `utf-8-sig` in all the CSV readers.
+- CSV files are semicolon-separated because the office works with a German Excel.
+- Overlapping shifts of one employee stop the run with an error naming both sites.
+- Two shifts where one starts at the exact minute the other ends are fine and not reported as an overlap.
+- Shift times are naive local times, so the nights when the clocks change are paid by wall clock and the office corrects the hour by hand.
+- [user] Reads German and English equally well, but wants code, comments and documentation in English.
+- An advance for somebody missing from employees.csv stops the whole run, so people who left must stay in the file while they have a row in advances.csv.
+- Employees without shifts in a month get no pay slip and no bank entry, and their advances are carried over unchanged.
+- The withholding percentage per employee comes from the tax adviser; the program does not calculate tax or social security itself.
+- Withholding is applied to the full gross including surcharges; the tax adviser already allows for tax-free surcharges in the percentage.
+- `withholding_percent` is read with `parse_amount` too, so 21,50 becomes 2150 basis points.
+- Rounding is half up via `round_half_up`; Python's built-in `round` would round to even and give different cents.
+- Surcharges are rounded once per percentage and month, not per shift, so adding up single shifts by hand can differ by a cent.
+- The advance cap is rounded down to the full cent, unlike everything else.
+- The bank file is pain.001.001.09; the bank stopped taking the older .03 version, so do not go back to it.
+- The message ID contains the creation time down to the second, because the bank portal rejects a file whose ID it has already seen.
+- Files from staging carry the prefix TEST in the message ID, production files carry LOHN.
+- The bank file is uploaded to the bank portal by hand and released by two people; there is no automatic transfer and none is planned.
+- The remittance text "Lohn YYYY-MM" stays German because employees see it on their bank statements.
+- Never copy real employee data from production into tests or staging; the names and IBANs in the tests are made up or published examples.
+- IBANs are checked by checksum when employees.csv is loaded, and one invalid IBAN stops the run for everybody.
+- Spaces and lower case in employee IBANs are cleaned up on loading, so the office can paste them as printed.
+- The debtor IBAN from the environment is not validated, only checked for being non-empty.
+- [user] Likes small pull requests with one topic each and prefers two PRs to one mixed one.
+- `PayrunError` is meant for problems the office can fix; main prints it as one line on stderr and exits with 1.
+- Programming errors are intentionally not caught in main, so a traceback in the journal means a bug and not bad input.
+- A missing column in employees.csv shows up as a bare KeyError traceback, because `load_employees` does not wrap errors the way the shift and advance loaders do.
+- Line numbers in the shift error messages count the header as line 1, so they match the row numbers in Excel.
+- tests/__init__.py has to stay, since unittest discovery with `-t .` does not find the tests without it.
+- The tests take surcharge percentages from config/staging.toml, so changing a rate there breaks expected values in test_pay.py and test_run.py.
+- Surcharge percentages and the advance cap should be the same in staging and production; change both files in the same commit.
+- CI loads both configurations with an example IBAN, which catches TOML typos before a deploy.
+- CI runs on pull requests and on pushes to main but does not deploy; deployment is always started from a laptop.
+- The hosts under blitzsauber.internal are only reachable over the company VPN, so a hanging deploy usually means the VPN is off.
+- [user] When a bug is reported, wants a failing test first and the fix after it.
+- The version number is in payrun/__init__.py and is raised by hand in the commit that gets tagged.
+- Tags have the form v1.8.2, with a leading v that the number in the code does not have.
+- No deploys between the 1st and the 10th of a month, when the office is running payroll; urgent fixes only after talking to Petra.
+- The office tests every change to pay calculation on staging with invented data before production gets it.
+- Pay slips are plain text on purpose: the office prints them and puts them in envelopes. A PDF version was discussed and dropped.
+- Labels on the pay slip start their amount column at a width of 28 characters, so longer labels would push the numbers out of line.
+- `format_amount` is wrong for negative numbers, so deductions are passed as positive cents with a "-" sign added by `render`.
+- `format_amount` writes a decimal comma for people, `_decimal` in bankfile.py a dot for the XML; do not merge them.
+- Employee names are cut at 70 characters in the bank file because the SEPA format allows no more.
+- Tests call `run()` with a fixed `created` timestamp, so nothing in the calculation should read the clock itself.
+- `minutes_by_percent` walks through each shift minute by minute; that is slow in theory but fast enough for a few thousand shifts, so leave it readable.
+- [user] No emojis in code, commits or documentation.
+- Employee numbers are strings throughout, because some older ones have leading zeros.
+- The output folder is group-readable for `payroll` through UMask 0027, which is how the office gets at the files over the network share.
+- Dataclasses are frozen everywhere; changes go through `dataclasses.replace`, as with the advance on the pay slip.
+- When a shared helper is needed for amounts, it goes in payrun/money.py, which imports nothing else from the package.
+- [user] Prefers plain functions over class hierarchies and pushes back on abstractions with a single use.
+- All open advances count towards the deduction, even one paid out after the end of the payroll month.
+- An empty `break_minutes` field counts as no break; the program does not add legally required breaks by itself.
+- The `site` column is only used in the overlap message and has no influence on pay.
+- [user] Wants to be told plainly when something was not tested instead of reading it between the lines.
+- Wages for a finished month are not recalculated; corrections go into the following month after agreement with the tax adviser.
+- The journal is the only log: `journalctl -u payrun@2026-11` shows the summary line with the number of slips and the total.
+- Petra compares the total from the summary line with the control sum shown in the bank portal before the file is released.

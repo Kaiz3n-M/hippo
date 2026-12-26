@@ -1,0 +1,480 @@
+=== FILE README.md
+# Hawthorn Housing help desk
+
+Repair and tenancy tickets for the association: deadlines by urgency, escalation, and a weekday mail digest.
+
+Needs Node 22. There are no dependencies.
+
+## Use
+
+    node src/cli.js add "Flat 12, Alder House" urgent "No hot water"
+    node src/cli.js list
+    node src/cli.js close HD-0001
+    node src/cli.js digest
+
+Set `HELPDESK_ENV=production` to use `config/production.json` on top of `config/default.json`.
+
+## Deadlines
+
+| Urgency   | Target          |
+|-----------|-----------------|
+| emergency | 4 hours         |
+| urgent    | 2 working days  |
+| normal    | 10 working days |
+| low       | 20 working days |
+
+Holidays are listed in `config/default.json`.
+
+## Test and deploy
+
+    node --test
+    ./deploy/deploy.sh helpdesk@host
+=== FILE package.json
+{
+  "name": "hawthorn-helpdesk",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test"
+  }
+}
+=== FILE config/default.json
+{
+  "dataFile": "data/tickets.json",
+  "urgencies": {
+    "emergency": { "hours": 4 },
+    "urgent": { "workingDays": 2 },
+    "normal": { "workingDays": 10 },
+    "low": { "workingDays": 20 }
+  },
+  "holidays": ["2026-12-25", "2026-12-28", "2027-01-01", "2027-03-26", "2027-03-29"],
+  "escalation": { "warnHoursBefore": 24 },
+  "mail": {
+    "transport": "outbox",
+    "outboxDir": "data/outbox",
+    "from": "helpdesk@hawthornhousing.example",
+    "officer": "repairs@hawthornhousing.example",
+    "manager": "manager@hawthornhousing.example"
+  }
+}
+=== FILE config/production.json
+{
+  "dataFile": "/var/lib/helpdesk/tickets.json",
+  "mail": {
+    "transport": "sendmail"
+  }
+}
+=== FILE src/config.js
+import { readFileSync } from 'node:fs';
+
+const read = (name) =>
+  JSON.parse(readFileSync(new URL(`../config/${name}.json`, import.meta.url), 'utf8'));
+
+function merge(base, extra) {
+  const result = { ...base };
+  for (const [key, value] of Object.entries(extra)) {
+    const nested = value && typeof value === 'object' && !Array.isArray(value);
+    result[key] = nested ? merge(base[key] ?? {}, value) : value;
+  }
+  return result;
+}
+
+export function loadConfig(env = process.env.HELPDESK_ENV ?? 'default') {
+  const base = read('default');
+  return env === 'default' ? base : merge(base, read(env));
+}
+=== FILE src/store.js
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+
+export function load(file) {
+  try {
+    return JSON.parse(readFileSync(file, 'utf8'));
+  } catch (error) {
+    if (error.code === 'ENOENT') return [];
+    throw error;
+  }
+}
+
+export function save(file, tickets) {
+  mkdirSync(dirname(file), { recursive: true });
+  const temporary = `${file}.tmp`;
+  writeFileSync(temporary, JSON.stringify(tickets, null, 2));
+  renameSync(temporary, file);
+}
+=== FILE src/deadlines.js
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
+
+export function isWorkingDay(date, holidays) {
+  const weekday = date.getUTCDay();
+  if (weekday === 0 || weekday === 6) return false;
+  return !holidays.includes(date.toISOString().slice(0, 10));
+}
+
+export function dueAt(createdAt, urgency, config) {
+  const target = config.urgencies[urgency];
+  if (!target) throw new Error(`Unknown urgency: ${urgency}`);
+  let date = new Date(createdAt);
+  if (target.hours) return new Date(date.getTime() + target.hours * HOUR);
+  let remaining = target.workingDays;
+  while (remaining > 0) {
+    date = new Date(date.getTime() + DAY);
+    if (isWorkingDay(date, config.holidays)) remaining -= 1;
+  }
+  return date;
+}
+=== FILE src/tickets.js
+import { dueAt } from './deadlines.js';
+
+function nextId(tickets) {
+  const highest = Math.max(0, ...tickets.map((t) => Number(t.id.slice(3))));
+  return `HD-${String(highest + 1).padStart(4, '0')}`;
+}
+
+export function createTicket(tickets, { flat, urgency, summary }, now, config) {
+  if (!flat || !summary) throw new Error('A ticket needs a flat and a summary');
+  const ticket = {
+    id: nextId(tickets),
+    flat,
+    summary,
+    urgency,
+    status: 'open',
+    createdAt: now.toISOString(),
+    dueAt: dueAt(now, urgency, config).toISOString(),
+    escalationLevel: 0,
+  };
+  tickets.push(ticket);
+  return ticket;
+}
+
+export function closeTicket(tickets, id, now) {
+  const ticket = tickets.find((t) => t.id === id);
+  if (!ticket) throw new Error(`No such ticket: ${id}`);
+  if (ticket.status === 'closed') throw new Error(`Already closed: ${id}`);
+  ticket.status = 'closed';
+  ticket.closedAt = now.toISOString();
+  return ticket;
+}
+=== FILE src/escalation.js
+const HOUR = 60 * 60 * 1000;
+
+export function levelFor(ticket, now, config) {
+  if (ticket.status === 'closed') return 0;
+  const left = new Date(ticket.dueAt) - now;
+  if (left < 0) return 2;
+  return left <= config.escalation.warnHoursBefore * HOUR ? 1 : 0;
+}
+
+export function escalate(tickets, now, config) {
+  const raised = [];
+  for (const ticket of tickets) {
+    const level = levelFor(ticket, now, config);
+    if (level > ticket.escalationLevel) {
+      ticket.escalationLevel = level;
+      raised.push(ticket);
+    }
+  }
+  return raised;
+}
+=== FILE src/digest.js
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const LABELS = ['open', 'DUE SOON', 'OVERDUE'];
+
+const line = (t) =>
+  `${t.id}  ${LABELS[t.escalationLevel]}  due ${t.dueAt.slice(0, 16).replace('T', ' ')} UTC  ${t.flat}: ${t.summary}`;
+
+function message(to, subject, tickets, config) {
+  const body = tickets.map(line).join('\n') || 'No open tickets.';
+  return { to, text: `From: ${config.mail.from}\nTo: ${to}\nSubject: ${subject}\n\n${body}\n` };
+}
+
+export function buildDigests(tickets, now, config) {
+  const day = now.toISOString().slice(0, 10);
+  const open = tickets
+    .filter((t) => t.status === 'open')
+    .sort((a, b) => a.dueAt.localeCompare(b.dueAt));
+  const overdue = open.filter((t) => t.escalationLevel === 2);
+  const digests = [message(config.mail.officer, `Open tickets ${day}`, open, config)];
+  if (overdue.length > 0) {
+    digests.push(message(config.mail.manager, `Overdue tickets ${day}`, overdue, config));
+  }
+  return digests;
+}
+
+export function deliver({ to, text }, config) {
+  if (config.mail.transport === 'sendmail') {
+    execFileSync('/usr/sbin/sendmail', ['-t'], { input: text });
+    return;
+  }
+  mkdirSync(config.mail.outboxDir, { recursive: true });
+  writeFileSync(join(config.mail.outboxDir, `${Date.now()}-${to}.eml`), text);
+}
+=== FILE src/cli.js
+import { loadConfig } from './config.js';
+import { buildDigests, deliver } from './digest.js';
+import { escalate } from './escalation.js';
+import { load, save } from './store.js';
+import { closeTicket, createTicket } from './tickets.js';
+
+const config = loadConfig();
+const [command, ...args] = process.argv.slice(2);
+const tickets = load(config.dataFile);
+const now = new Date();
+
+if (command === 'add') {
+  const [flat, urgency, ...words] = args;
+  const ticket = createTicket(tickets, { flat, urgency, summary: words.join(' ') }, now, config);
+  save(config.dataFile, tickets);
+  console.log(`${ticket.id} due ${ticket.dueAt}`);
+} else if (command === 'close') {
+  closeTicket(tickets, args[0], now);
+  save(config.dataFile, tickets);
+} else if (command === 'list') {
+  for (const t of tickets.filter((t) => t.status === 'open')) {
+    console.log(`${t.id} ${t.urgency} ${t.dueAt} ${t.flat}: ${t.summary}`);
+  }
+} else if (command === 'digest') {
+  escalate(tickets, now, config);
+  save(config.dataFile, tickets);
+  for (const digest of buildDigests(tickets, now, config)) deliver(digest, config);
+} else {
+  console.error('Usage: cli.js add|close|list|digest');
+  process.exitCode = 1;
+}
+=== FILE test/deadlines.test.js
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { loadConfig } from '../src/config.js';
+import { dueAt } from '../src/deadlines.js';
+
+const config = loadConfig('default');
+const due = (from, urgency) => dueAt(new Date(from), urgency, config).toISOString();
+
+test('emergencies are counted in clock hours, weekends included', () => {
+  assert.equal(due('2026-03-07T22:00:00Z', 'emergency'), '2026-03-08T02:00:00.000Z');
+});
+
+test('urgent tickets skip the weekend', () => {
+  assert.equal(due('2026-03-06T10:00:00Z', 'urgent'), '2026-03-10T10:00:00.000Z');
+});
+
+test('holidays do not count', () => {
+  assert.equal(due('2026-12-24T09:00:00Z', 'urgent'), '2026-12-30T09:00:00.000Z');
+});
+
+test('an unknown urgency is refused', () => {
+  assert.throws(() => due('2026-03-02T09:00:00Z', 'whenever'), /Unknown urgency/);
+});
+
+test('production keeps the default mail addresses', () => {
+  const production = loadConfig('production');
+  assert.equal(production.mail.transport, 'sendmail');
+  assert.equal(production.mail.officer, config.mail.officer);
+});
+=== FILE test/escalation.test.js
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { loadConfig } from '../src/config.js';
+import { escalate, levelFor } from '../src/escalation.js';
+import { closeTicket, createTicket } from '../src/tickets.js';
+
+const config = loadConfig('default');
+
+function sample() {
+  const tickets = [];
+  const details = { flat: 'Flat 3', urgency: 'normal', summary: 'Loose stair rail' };
+  createTicket(tickets, details, new Date('2026-03-02T09:00:00Z'), config);
+  return tickets;
+}
+
+test('the level rises as the deadline approaches and passes', () => {
+  const [ticket] = sample();
+  assert.equal(levelFor(ticket, new Date('2026-03-10T09:00:00Z'), config), 0);
+  assert.equal(levelFor(ticket, new Date('2026-03-15T10:00:00Z'), config), 1);
+  assert.equal(levelFor(ticket, new Date('2026-03-16T10:00:00Z'), config), 2);
+});
+
+test('a ticket is reported as raised only once per level', () => {
+  const tickets = sample();
+  const late = new Date('2026-03-17T09:00:00Z');
+  assert.equal(escalate(tickets, late, config).length, 1);
+  assert.equal(escalate(tickets, late, config).length, 0);
+});
+
+test('a closed ticket cannot be closed again', () => {
+  const tickets = sample();
+  closeTicket(tickets, 'HD-0001', new Date('2026-03-03T09:00:00Z'));
+  assert.throws(() => closeTicket(tickets, 'HD-0001', new Date()), /Already closed/);
+});
+=== FILE test/digest.test.js
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { loadConfig } from '../src/config.js';
+import { buildDigests } from '../src/digest.js';
+import { escalate } from '../src/escalation.js';
+import { createTicket } from '../src/tickets.js';
+
+const config = loadConfig('default');
+const monday = new Date('2026-03-02T09:00:00Z');
+
+function digestsAt(time) {
+  const tickets = [];
+  createTicket(tickets, { flat: 'Flat 1', urgency: 'urgent', summary: 'Leak' }, monday, config);
+  createTicket(tickets, { flat: 'Flat 2', urgency: 'normal', summary: 'Door' }, monday, config);
+  const now = new Date(time);
+  escalate(tickets, now, config);
+  return buildDigests(tickets, now, config);
+}
+
+test('the manager hears only about overdue tickets', () => {
+  const [officer, manager] = digestsAt('2026-03-05T07:00:00Z');
+  assert.match(officer.text, /HD-0002/);
+  assert.equal(manager.to, config.mail.manager);
+  assert.match(manager.text, /HD-0001 {2}OVERDUE/);
+  assert.doesNotMatch(manager.text, /HD-0002/);
+});
+
+test('no manager mail when nothing is overdue', () => {
+  assert.equal(digestsAt('2026-03-02T10:00:00Z').length, 1);
+});
+=== FILE deploy/helpdesk-digest.service
+[Unit]
+Description=Help desk mail digest
+
+[Service]
+Type=oneshot
+User=helpdesk
+WorkingDirectory=/opt/helpdesk
+Environment=HELPDESK_ENV=production
+ExecStart=/usr/bin/node src/cli.js digest
+=== FILE deploy/helpdesk-digest.timer
+[Unit]
+Description=Send the help desk digest on weekday mornings
+
+[Timer]
+OnCalendar=Mon..Fri 07:00 Europe/London
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+=== FILE deploy/deploy.sh
+#!/bin/sh
+set -eu
+host="${1:?usage: deploy.sh user@host}"
+cd "$(dirname "$0")/.."
+node --test
+rsync -a --delete --exclude .git --exclude data ./ "$host:/opt/helpdesk/"
+ssh "$host" 'sudo cp /opt/helpdesk/deploy/helpdesk-digest.* /etc/systemd/system/ &&
+  sudo systemctl daemon-reload &&
+  sudo systemctl enable --now helpdesk-digest.timer'
+=== FILE .github/workflows/ci.yml
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test
+=== NOTES
+- The project is the repair and tenancy help desk for Hawthorn Housing, a housing association.
+- Run the whole test suite with `node --test` from the repository root; `npm test` does the same thing.
+- There are no third-party packages at all, so there is nothing to install before running or testing.
+- The team wants it to stay dependency-free, so reach for Node's standard library before suggesting a package.
+- Node 22 is the target, both in `package.json` under engines and in CI.
+- All source files are ES modules because `package.json` sets `"type": "module"`.
+- [user] Prefers short answers that lead with what changed, with the reasoning afterwards only if it matters.
+- The command line entry point is `src/cli.js`, with the commands add, close, list and digest.
+- Adding a ticket takes the flat, then the urgency, then the summary; the flat needs quoting if it contains spaces.
+- There are four urgencies: emergency, urgent, normal and low.
+- Emergency tickets get 4 clock hours, so nights, weekends and holidays all count against them.
+- Urgent, normal and low are 2, 10 and 20 working days respectively.
+- A working day is Monday to Friday and not listed in `holidays` in `config/default.json`.
+- Holidays are maintained by hand, and the list currently ends at Easter Monday, 29 March 2027.
+- Someone needs to add the May 2027 bank holidays before any deadline can run into May.
+- Deadline arithmetic is done entirely in UTC, including which calendar date counts as a holiday.
+- Digest lines print due times labelled UTC, so in British Summer Time they read an hour behind the office clock.
+- A working-day deadline keeps the UTC time of day the ticket was raised, even if that was late in the evening.
+- A ticket raised on a Saturday starts counting its working days from the following Monday.
+- Ticket ids look like `HD-0001` and are derived from the highest existing number.
+- Since ids come from the highest number in the file, deleting the newest ticket would cause its id to be reused.
+- Ticket status is only ever `open` or `closed`; there is no reopen command.
+- If a closed job comes back, the office raises a new ticket and mentions the old id in the summary.
+- `closeTicket` throws on an unknown id and also on an already closed ticket.
+- Escalation level 0 is open, 1 is due soon and 2 is overdue.
+- The due-soon window is `escalation.warnHoursBefore`, currently 24 clock hours.
+- Every open emergency ticket is at least "due soon" the moment it is checked, because its 4 hours fit inside the 24-hour warning window.
+- The 24-hour warning is not working-day aware, so a Monday morning deadline only turns "due soon" on Sunday, when no digest goes out.
+- `escalate` only ever raises a ticket's stored level and never lowers it.
+- Changing a ticket's `dueAt` by hand will not reset `escalationLevel`, so fix both together.
+- `levelFor` treats a ticket as overdue only once the deadline has strictly passed.
+- Escalation is run as part of the `digest` command; there is no separate escalate command.
+- Because levels are only updated during a digest run, `list` does not show which tickets are overdue.
+- The repairs officer address gets every open ticket, sorted by due time.
+- The manager gets a second mail only when at least one ticket is overdue.
+- The officer digest is still sent when nothing is open, and says "No open tickets."
+- The office reads an empty digest as proof that the job ran, so don't suppress it.
+- The digest goes out at 07:00 London time, Monday to Friday, via a systemd timer.
+- The timer does not know about bank holidays, so digests are sent on those weekdays too.
+- `Persistent=true` on the timer means a run missed while the server was off happens at next boot.
+- Nothing alerts anyone to an emergency ticket in real time; the out-of-hours phone line covers that.
+- Don't describe the digest as an emergency notification in docs or messages to the office, since it isn't one.
+- Storage is a single JSON file holding an array of tickets, with no database.
+- `save` writes to a `.tmp` file and renames it, so a crash mid-write leaves the old file intact.
+- There is no file locking, so two commands writing at the same moment can lose one of the changes.
+- A missing data file is treated as an empty list, while a corrupt one raises an error.
+- In production the tickets live in `/var/lib/helpdesk/tickets.json`, outside the deploy directory.
+- The default data file path is relative, so it resolves against whatever directory the command is run from.
+- Config files are located relative to the source, so they load correctly from any working directory.
+- `HELPDESK_ENV` picks the config overlay and falls back to `default` when unset.
+- A misspelt `HELPDESK_ENV` fails loudly because there is no matching JSON file to read.
+- `config/production.json` only overrides the data file and the mail transport; everything else comes from the defaults.
+- The config merge goes deep into objects but replaces arrays, so a production `holidays` list would replace the default one entirely.
+- There is no `config/test.json`; the tests load the default config by name.
+- Outside production, mail is written as `.eml` files under `data/outbox` and nothing is actually sent.
+- To preview a digest locally, run `node src/cli.js digest` without `HELPDESK_ENV` and open the newest files in `data/outbox`.
+- Running `digest` locally still updates escalation levels in the local data file.
+- Production hands mail to `/usr/sbin/sendmail -t`, so the server's own mail setup does the relaying.
+- A sendmail failure throws after the escalation levels have already been saved.
+- Since the digest is rebuilt from all open tickets, rerunning the service after a mail failure is safe, though anyone already mailed gets a second copy.
+- The mail text has no MIME headers, so non-ASCII characters such as curly quotes or £ may display badly in some clients.
+- Tenant names and phone numbers are deliberately kept out of tickets; the flat is enough to look them up in the tenancy system.
+- Keep real tenant details out of test data and examples.
+- The `.example` mail domain in the config is what is committed, so don't swap in real addresses without being asked.
+- Deploy with `./deploy/deploy.sh user@host` from a machine that has rsync and ssh access.
+- The deploy script runs the tests first and stops if they fail.
+- Deploy uses `rsync --delete`, so any file edited directly on the server under `/opt/helpdesk` gets wiped or overwritten.
+- The deploy copies the working tree as it is, uncommitted changes included, so check it is clean first.
+- The deploy script excludes `data` and `.git` from the copy.
+- The service runs as the `helpdesk` user, which needs write access to `/var/lib/helpdesk`.
+- The deploy script does not create the `helpdesk` user or the data directory, so a fresh server needs both set up by hand.
+- The service expects Node at `/usr/bin/node`, which a version manager install would not provide.
+- To check whether this morning's digest ran, look at `journalctl -u helpdesk-digest.service` on the server.
+- CI is a single GitHub Actions job that runs the tests on every push and pull request.
+- CI does not deploy anything; releases are always run by hand.
+- No linter or formatter is configured, so match the surrounding style: two spaces, single quotes and semicolons.
+- Tests use fixed dates and pass `now` in explicitly; keep new time-dependent code testable the same way.
+- Most test dates are in March 2026, where 2 March is a Monday.
+- The holiday test depends on 25 and 28 December 2026 staying in the default list, so don't prune old entries without updating it.
+- Nothing in the tests touches the data file, the outbox or sendmail, so `store.js` and `deliver` are untested.
+- `cli.js` has no tests either, so try a command by hand after changing it.
+- The deadline table in the README duplicates the config, and both need editing when a target changes.
+- The urgency targets are agreed policy, so treat a change to them as a decision for the housing manager, not a code tidy-up.
+- [user] Likes to see a plan before any change that touches more than a couple of files.
+- [user] Writes in British English and wants comments, docs and user-facing text spelt that way.
+- [user] Wants to be asked before anything is committed or pushed.
+- [user] Works on a Mac with zsh, so give shell commands that run there without GNU-only flags.
+- [user] Dislikes new abstractions added for a single caller.
+- [user] When something is uncertain, wants it said plainly and not papered over with a confident guess.
+- [user] Usually writes dates as day then month, for example 26 December.
+- Small, focused changes go down best with this team; unrelated clean-ups belong in a separate change.
+- When adding an urgency level, the config, the README table and the CLI examples are the places to check, as `dueAt` reads targets straight from config.
+- A new escalation level would also need an entry in the `LABELS` array in `src/digest.js`.

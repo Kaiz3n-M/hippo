@@ -1,0 +1,586 @@
+=== FILE README.md
+# ferry-booking
+
+Booking back end for the Vika – Holmen ferry: sailings, vehicle deck space, prices, check-in and the harbour display feed.
+
+Needs Node 22. There are no dependencies.
+
+    npm test
+    npm start
+
+## Configuration
+
+`config/default.json` is always loaded. If `APP_ENV` is set, `config/<APP_ENV>.json` is merged on top. Objects are merged, lists are replaced.
+
+Prices are in øre.
+
+## API
+
+- `GET /health`
+- `GET /feed?from=Vika`
+- `POST /bookings`
+- `POST /bookings/<ref>/checkin`
+- `DELETE /bookings/<ref>`
+
+## Deploy
+
+Run `deploy/deploy.sh` on the harbour office server.
+
+Bookings are held in memory, so a restart loses them. Deploy after the last sailing.
+=== FILE package.json
+{
+  "name": "ferry-booking",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test"
+  }
+}
+=== FILE config/default.json
+{
+  "port": 8080,
+  "timeZone": "Europe/Oslo",
+  "checkin": {
+    "opensMinutes": 90,
+    "closesMinutes": 10
+  },
+  "deck": {
+    "laneMetres": 120
+  },
+  "prices": {
+    "adult": 9500,
+    "child": 4800,
+    "bicycle": 3000,
+    "car": 22000,
+    "motorhome": 39000
+  },
+  "peak": {
+    "months": [6, 7, 8],
+    "vehicleSurcharge": 0.2
+  },
+  "feed": {
+    "limit": 4
+  },
+  "sailings": [
+    { "id": "VH-0104-0730", "from": "Vika", "to": "Holmen", "departs": "2027-01-04T07:30:00+01:00" },
+    { "id": "HV-0104-0815", "from": "Holmen", "to": "Vika", "departs": "2027-01-04T08:15:00+01:00" },
+    { "id": "VH-0104-1530", "from": "Vika", "to": "Holmen", "departs": "2027-01-04T15:30:00+01:00" },
+    { "id": "HV-0104-1615", "from": "Holmen", "to": "Vika", "departs": "2027-01-04T16:15:00+01:00" }
+  ]
+}
+=== FILE config/production.json
+{
+  "port": 3000,
+  "checkin": {
+    "closesMinutes": 5
+  },
+  "feed": {
+    "limit": 6
+  }
+}
+=== FILE src/config.js
+import { existsSync, readFileSync } from 'node:fs';
+
+const dir = new URL('../config/', import.meta.url);
+
+function read(name) {
+  return JSON.parse(readFileSync(new URL(`${name}.json`, dir), 'utf8'));
+}
+
+function isObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function merge(base, over) {
+  const result = { ...base };
+  for (const [key, value] of Object.entries(over)) {
+    result[key] = isObject(value) && isObject(base[key]) ? merge(base[key], value) : value;
+  }
+  return result;
+}
+
+export function loadConfig(env = process.env.APP_ENV) {
+  const base = read('default');
+  if (!env || env === 'default') return base;
+  if (!existsSync(new URL(`${env}.json`, dir))) {
+    throw new Error(`No config for environment "${env}"`);
+  }
+  return merge(base, read(env));
+}
+=== FILE src/sailings.js
+export function createStore(sailings, laneMetres) {
+  return {
+    sailings: new Map(sailings.map((s) => [s.id, { laneMetres, cancelled: false, ...s }])),
+    bookings: new Map(),
+    nextRef: 1,
+  };
+}
+
+export function bookingsFor(store, sailingId) {
+  return [...store.bookings.values()].filter(
+    (b) => b.sailingId === sailingId && b.status !== 'cancelled',
+  );
+}
+
+export function upcoming(store, from, now) {
+  return [...store.sailings.values()]
+    .filter((s) => s.from === from && new Date(s.departs) > now)
+    .sort((a, b) => new Date(a.departs) - new Date(b.departs));
+}
+=== FILE src/deck.js
+export const VEHICLE_METRES = {
+  bicycle: 0,
+  car: 5,
+  motorhome: 8,
+};
+
+export function usedMetres(bookings) {
+  return bookings.reduce((sum, b) => sum + (VEHICLE_METRES[b.vehicle] ?? 0), 0);
+}
+
+export function freeMetres(sailing, bookings) {
+  return sailing.laneMetres - usedMetres(bookings);
+}
+
+export function fits(sailing, bookings, vehicle) {
+  if (!vehicle) return true;
+  return VEHICLE_METRES[vehicle] <= freeMetres(sailing, bookings);
+}
+=== FILE src/pricing.js
+function localMonth(departs, timeZone) {
+  const format = new Intl.DateTimeFormat('en-US', { timeZone, month: 'numeric' });
+  return Number(format.format(new Date(departs)));
+}
+
+export function quote({ adults = 0, children = 0, vehicle = null }, departs, config) {
+  const { prices, peak, timeZone } = config;
+  let total = adults * prices.adult + children * prices.child;
+
+  if (vehicle) {
+    const isPeak = peak.months.includes(localMonth(departs, timeZone));
+    const factor = isPeak && vehicle !== 'bicycle' ? 1 + peak.vehicleSurcharge : 1;
+    total += prices[vehicle] * factor;
+  }
+
+  // whole kroner only
+  return Math.round(total / 100) * 100;
+}
+=== FILE src/bookings.js
+import { fits, VEHICLE_METRES } from './deck.js';
+import { quote } from './pricing.js';
+import { bookingsFor } from './sailings.js';
+
+export class BookingError extends Error {
+  constructor(message, status = 400) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export function createBooking(store, config, request, now = new Date()) {
+  const { sailingId, adults = 0, children = 0, vehicle = null, plate = null } = request;
+  const sailing = store.sailings.get(sailingId);
+
+  if (!sailing) throw new BookingError('Unknown sailing', 404);
+  if (sailing.cancelled) throw new BookingError('Sailing is cancelled', 409);
+  if (new Date(sailing.departs) <= now) throw new BookingError('Sailing has departed', 409);
+  if (!Number.isInteger(adults) || !Number.isInteger(children) || adults < 1 || children < 0) {
+    throw new BookingError('At least one adult is required');
+  }
+  if (vehicle && !Object.hasOwn(VEHICLE_METRES, vehicle)) {
+    throw new BookingError('Unknown vehicle type');
+  }
+  if (vehicle && vehicle !== 'bicycle' && !plate) {
+    throw new BookingError('Registration plate is required');
+  }
+  if (!fits(sailing, bookingsFor(store, sailingId), vehicle)) {
+    throw new BookingError('Vehicle deck is full', 409);
+  }
+
+  const booking = {
+    ref: `FB${String(store.nextRef++).padStart(5, '0')}`,
+    sailingId,
+    adults,
+    children,
+    vehicle,
+    plate,
+    price: quote({ adults, children, vehicle }, sailing.departs, config),
+    status: 'booked',
+  };
+  store.bookings.set(booking.ref, booking);
+  return booking;
+}
+
+export function cancelBooking(store, ref) {
+  const booking = store.bookings.get(ref);
+  if (!booking) throw new BookingError('Unknown booking', 404);
+  if (booking.status === 'checked-in') throw new BookingError('Already checked in', 409);
+  booking.status = 'cancelled';
+  return booking;
+}
+=== FILE src/checkin.js
+import { BookingError } from './bookings.js';
+
+export function checkinWindow(sailing, config) {
+  const departs = new Date(sailing.departs).getTime();
+  return {
+    opens: new Date(departs - config.checkin.opensMinutes * 60_000),
+    closes: new Date(departs - config.checkin.closesMinutes * 60_000),
+  };
+}
+
+export function checkIn(store, config, ref, now = new Date()) {
+  const booking = store.bookings.get(ref);
+  if (!booking) throw new BookingError('Unknown booking', 404);
+  if (booking.status === 'cancelled') throw new BookingError('Booking is cancelled', 409);
+  if (booking.status === 'checked-in') return booking;
+
+  const { opens, closes } = checkinWindow(store.sailings.get(booking.sailingId), config);
+  if (now < opens) throw new BookingError('Check-in is not open yet', 409);
+  if (now >= closes) throw new BookingError('Check-in has closed', 409);
+
+  booking.status = 'checked-in';
+  return booking;
+}
+=== FILE src/feed.js
+import { checkinWindow } from './checkin.js';
+import { freeMetres } from './deck.js';
+import { bookingsFor, upcoming } from './sailings.js';
+
+function clock(departs, timeZone) {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(new Date(departs));
+}
+
+function status(sailing, config, now) {
+  if (sailing.cancelled) return 'CANCELLED';
+  return now >= checkinWindow(sailing, config).opens ? 'BOARDING' : 'ON TIME';
+}
+
+export function harbourFeed(store, config, from, now = new Date()) {
+  return upcoming(store, from, now)
+    .slice(0, config.feed.limit)
+    .map((sailing) => ({
+      time: clock(sailing.departs, config.timeZone),
+      destination: sailing.to,
+      status: status(sailing, config, now),
+      deckMetresFree: freeMetres(sailing, bookingsFor(store, sailing.id)),
+    }));
+}
+=== FILE src/server.js
+import { createServer } from 'node:http';
+import { pathToFileURL } from 'node:url';
+import { BookingError, cancelBooking, createBooking } from './bookings.js';
+import { checkIn } from './checkin.js';
+import { loadConfig } from './config.js';
+import { harbourFeed } from './feed.js';
+import { createStore } from './sailings.js';
+
+async function readJson(req) {
+  let body = '';
+  for await (const chunk of req) {
+    body += chunk;
+    if (body.length > 10_000) throw new BookingError('Body too large', 413);
+  }
+  try {
+    return JSON.parse(body);
+  } catch {
+    throw new BookingError('Body is not valid JSON');
+  }
+}
+
+async function route(store, config, req) {
+  const url = new URL(req.url, 'http://localhost');
+  const [first, ref, action] = url.pathname.split('/').filter(Boolean);
+
+  if (req.method === 'GET' && first === 'health') return [200, { ok: true }];
+  if (req.method === 'GET' && first === 'feed') {
+    return [200, harbourFeed(store, config, url.searchParams.get('from') ?? 'Vika')];
+  }
+  if (first === 'bookings') {
+    if (req.method === 'POST' && !ref) {
+      return [201, createBooking(store, config, (await readJson(req)) ?? {})];
+    }
+    if (req.method === 'POST' && action === 'checkin') return [200, checkIn(store, config, ref)];
+    if (req.method === 'DELETE' && ref) return [200, cancelBooking(store, ref)];
+  }
+  return [404, { error: 'Not found' }];
+}
+
+export function createHandler(store, config) {
+  return async (req, res) => {
+    let status;
+    let body;
+    try {
+      [status, body] = await route(store, config, req);
+    } catch (error) {
+      status = error instanceof BookingError ? error.status : 500;
+      body = { error: status === 500 ? 'Internal error' : error.message };
+      if (status === 500) console.error(error);
+    }
+    res.writeHead(status, { 'content-type': 'application/json' });
+    res.end(JSON.stringify(body));
+  };
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  const config = loadConfig();
+  const store = createStore(config.sailings, config.deck.laneMetres);
+  createServer(createHandler(store, config)).listen(config.port, () => {
+    console.log(`Listening on ${config.port}`);
+  });
+}
+=== FILE test/pricing.test.js
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { loadConfig } from '../src/config.js';
+import { quote } from '../src/pricing.js';
+
+const config = loadConfig('default');
+const winter = '2027-01-15T08:00:00+01:00';
+const summer = '2027-07-15T08:00:00+02:00';
+
+test('adds up passengers and vehicle', () => {
+  assert.equal(quote({ adults: 2, children: 1, vehicle: 'car' }, winter, config), 45800);
+});
+
+test('summer surcharge applies to the car only', () => {
+  assert.equal(quote({ adults: 2, vehicle: 'car' }, summer, config), 45400);
+});
+
+test('bicycles have no surcharge', () => {
+  assert.equal(quote({ adults: 1, vehicle: 'bicycle' }, summer, config), 12500);
+});
+
+test('production overrides merge into the defaults', () => {
+  const production = loadConfig('production');
+  assert.equal(production.checkin.closesMinutes, 5);
+  assert.equal(production.checkin.opensMinutes, 90);
+});
+
+test('unknown environment is an error', () => {
+  assert.throws(() => loadConfig('nowhere'), /No config/);
+});
+=== FILE test/bookings.test.js
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { cancelBooking, createBooking } from '../src/bookings.js';
+import { loadConfig } from '../src/config.js';
+import { createStore } from '../src/sailings.js';
+
+const config = loadConfig('default');
+const now = new Date('2027-01-10T12:00:00Z');
+const sailing = { id: 'S1', from: 'Vika', to: 'Holmen', departs: '2027-01-15T08:00:00+01:00' };
+const car = { sailingId: 'S1', adults: 1, vehicle: 'car', plate: 'AB12345' };
+
+test('refuses a car when the deck is full', () => {
+  const store = createStore([sailing], 10);
+  createBooking(store, config, car, now);
+  createBooking(store, config, car, now);
+  assert.throws(() => createBooking(store, config, car, now), /deck is full/);
+});
+
+test('cancelling frees the space', () => {
+  const store = createStore([sailing], 5);
+  const first = createBooking(store, config, car, now);
+  cancelBooking(store, first.ref);
+  assert.equal(createBooking(store, config, car, now).ref, 'FB00002');
+});
+
+test('children cannot travel alone', () => {
+  const store = createStore([sailing], 10);
+  const request = { sailingId: 'S1', children: 2 };
+  assert.throws(() => createBooking(store, config, request, now), /adult/);
+});
+
+test('cars need a plate', () => {
+  const store = createStore([sailing], 10);
+  const request = { ...car, plate: null };
+  assert.throws(() => createBooking(store, config, request, now), /plate/);
+});
+=== FILE test/checkin.test.js
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createBooking } from '../src/bookings.js';
+import { checkIn } from '../src/checkin.js';
+import { loadConfig } from '../src/config.js';
+import { harbourFeed } from '../src/feed.js';
+import { createStore } from '../src/sailings.js';
+
+const config = loadConfig('default');
+const sailing = { id: 'S1', from: 'Vika', to: 'Holmen', departs: '2027-01-15T08:00:00+01:00' };
+
+function setup() {
+  const store = createStore([sailing], 120);
+  const request = { sailingId: 'S1', adults: 1 };
+  const booking = createBooking(store, config, request, new Date('2027-01-10T12:00:00Z'));
+  return { store, ref: booking.ref };
+}
+
+test('checks in inside the window', () => {
+  const { store, ref } = setup();
+  const booking = checkIn(store, config, ref, new Date('2027-01-15T06:00:00Z'));
+  assert.equal(booking.status, 'checked-in');
+});
+
+test('rejects early and late check-in', () => {
+  const { store, ref } = setup();
+  assert.throws(() => checkIn(store, config, ref, new Date('2027-01-15T05:00:00Z')), /not open/);
+  assert.throws(() => checkIn(store, config, ref, new Date('2027-01-15T06:55:00Z')), /closed/);
+});
+
+test('feed shows local time and boarding', () => {
+  const { store } = setup();
+  const [row] = harbourFeed(store, config, 'Vika', new Date('2027-01-15T06:00:00Z'));
+  assert.deepEqual(row, {
+    time: '08:00',
+    destination: 'Holmen',
+    status: 'BOARDING',
+    deckMetresFree: 120,
+  });
+});
+=== FILE Dockerfile
+FROM node:22-alpine
+WORKDIR /app
+COPY package.json ./
+COPY config ./config
+COPY src ./src
+ENV APP_ENV=production
+USER node
+EXPOSE 3000
+CMD ["node", "src/server.js"]
+=== FILE .github/workflows/ci.yml
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test
+=== FILE deploy/deploy.sh
+#!/bin/sh
+set -eu
+
+cd "$(dirname "$0")/.."
+
+node --test
+
+tag="ferry-booking:$(git rev-parse --short HEAD)"
+docker build -t "$tag" .
+docker rm -f ferry-booking 2>/dev/null || true
+docker run -d --name ferry-booking --restart unless-stopped -p 3000:3000 "$tag"
+
+sleep 2
+curl -fsS http://localhost:3000/health
+=== NOTES
+- [user] Prefers short answers that lead with the result, with the reasoning after it only if it matters.
+- Tests run with `node --test` (or `npm test`) and need nothing installed.
+- The team keeps the project free of npm packages on purpose, so solve things with Node built-ins and don't suggest adding a dependency.
+- All money is stored as integer øre; `quote` rounds the total to whole kroner.
+- Bookings live only in memory, so every restart or deploy wipes them.
+- Deploys should happen after the last sailing of the day because of the in-memory bookings.
+- [user] Writes to me in English but sometimes pastes Norwegian messages from colleagues; translate the relevant part before acting on it.
+- `APP_ENV` selects which file in config/ is merged over default.json.
+- Arrays in an environment config replace the default array instead of being merged, which matters for `sailings` and `peak.months`.
+- An unknown `APP_ENV` value makes `loadConfig` throw rather than fall back to the defaults.
+- Production listens on port 3000, while a local run with no `APP_ENV` uses 8080.
+- Check-in closes 5 minutes before departure in production but 10 minutes by default, so say which environment you mean when discussing cut-offs.
+- Check-in opens 90 minutes before departure.
+- The harbour display shows at most 6 departures in production and 4 by default.
+- The peak surcharge is 20 % in June, July and August and applies to cars and motorhomes, never to passengers or bicycles.
+- Peak month is judged by the departure date in Europe/Oslo, not by when the booking is made.
+- A car takes 5 lane metres and a motorhome 8; bicycles take none.
+- The default deck capacity is 120 lane metres, and a sailing entry can override it with its own `laneMetres`.
+- [user] Does not want me to commit or push unless asked.
+- The deploy script runs the tests first and stops if any fail.
+- deploy/deploy.sh is meant to be run on the harbour office server itself, not from a laptop.
+- The image is tagged with the short git hash, which makes rolling back a matter of running the previous tag.
+- The deploy script removes the old container before starting the new one, so expect a few seconds of downtime.
+- The Dockerfile copies only package.json, config and src, so any new top-level directory needed at runtime has to be added there.
+- The Dockerfile sets `APP_ENV=production`; there is no staging environment.
+- CI runs `node --test` on pull requests and on pushes to main, and does not deploy.
+- `server.js` only starts listening when run directly, so tests can import it without opening a port.
+- There are currently no tests for the HTTP routes in server.js.
+- The team wants tests to stay free of sockets and network access.
+- Tests pass explicit `now` values into booking, check-in and feed functions; do the same in new tests instead of relying on the clock.
+- `loadConfig('default')` is used in tests so that a developer's `APP_ENV` can't change the results.
+- Errors meant for the client are thrown as `BookingError` with an HTTP status; anything else becomes a 500 with a generic message.
+- Request bodies over 10 000 characters are rejected with 413.
+- [user] Likes to see the failing test before the fix when we work on a bug.
+- A booking needs at least one adult, because the line does not let children travel alone.
+- A registration plate is required for cars and motorhomes but not for bicycles.
+- A checked-in booking cannot be cancelled through the API.
+- Checking in twice is deliberately harmless and returns the booking again, since the gate tablet sometimes sends the request twice.
+- Cancelled bookings stay in the store but no longer count against deck space.
+- Booking references look like FB00001 and start over after a restart, so they are not unique over time.
+- The API has no authentication of its own, so treat it as reachable only from the harbour office network and raise it before anything exposes it wider.
+- The feed defaults to departures from Vika when no `from` parameter is given.
+- Feed status strings are upper case (ON TIME, BOARDING, CANCELLED) because the display board prints them as they are.
+- The feed has no DELAYED status; delays are announced manually at the quay.
+- No route sets `cancelled` on a sailing, so cancelling one currently means editing config and redeploying.
+- The sailing list is kept by hand in config/default.json.
+- The sailings in default.json currently cover only 4 January 2027, and the rest of the winter timetable still has to be entered.
+- Departure times in the config carry an explicit UTC offset, which must change from +01:00 to +02:00 for sailings after the spring clock change.
+- Ingrid owns the timetable and is the one to ask about sailing times.
+- Ingrid sends timetable changes as a spreadsheet, usually on Fridays.
+- Price changes need approval from Torstein, the manager, before they are merged.
+- Torstein is not technical, so write anything meant for him without code terms.
+- Jonas looks after the harbour office server and the display board.
+- The display board software is from an outside supplier and polls `GET /feed`, so renaming a feed field would break it.
+- Ask Jonas before changing the port or container name, since things on the server point at them.
+- The team works directly in small pull requests against main, usually reviewed by Jonas.
+- Commit messages are written in English, in the imperative.
+- [user] Uses zsh on macOS, so give shell commands that work there.
+- Code and identifiers are in English even though the team talks Norwegian.
+- Code is written as ES modules with two-space indents, single quotes and semicolons.
+- There is no linter or formatter configured, so match the surrounding style by hand.
+- The team prefers plain functions over classes; `BookingError` is the exception.
+- [user] Wants me to say plainly when I have not run something rather than imply that it works.
+- In August a motorhome was turned away at the quay because someone had typed it in as a car; staff now confirm the vehicle type at check-in.
+- The motorhome length of 8 m is a team estimate, and longer rigs are handled by phone.
+- Caravans and trailers have no vehicle type yet; the office books them by phone and notes them on paper.
+- Persisting bookings has been discussed several times; Torstein agreed in December that it is the first task for the new year.
+- For persistence the team leans towards `node:sqlite` or an append-only JSON file, to avoid adding packages, but nothing is decided.
+- `node:sqlite` needs a flag on some Node 22 releases, so check the exact version on the server before relying on it.
+- Online payment is out of scope; passengers pay at the quay.
+- A customer-facing booking website is being talked about for later, which would make authentication necessary.
+- The office staff are the only people creating bookings today, mostly while on the phone with customers.
+- Freight customers asked for season discounts, and Torstein said no for 2027.
+- There is no resident or senior discount in the code, and none is planned.
+- The version in package.json is bumped by hand and nothing reads it.
+- [user] Prefers that I ask one clear question when something is ambiguous instead of guessing on anything that touches prices.
+- The README is kept short on purpose; put operational detail there only if office staff or Jonas would need it.
+- The health check only shows that the process answers, not that the sailing list is current.
+- After a deploy, check the display board in person or ask someone at the office to, as a passing health check has not always meant the board updated.
+- The container restarts automatically after a server reboot, but the bookings from before the reboot are gone.
+- Logs are only what `docker logs ferry-booking` shows, and they disappear when the container is replaced.
+- Only unexpected errors are logged, so there is no record of refused bookings or check-ins.
+- The summer season is by far the busiest, so avoid risky changes from June to August.
+- The office wants a printable passenger and vehicle list per sailing; it has not been started.
+- `upcoming` drops a sailing from the feed the moment its departure time passes.
+- `deckMetresFree` in the feed counts booked and checked-in vehicles alike.
+- The feed shows BOARDING from the moment check-in opens and keeps it until departure, even after check-in has closed.
+- Jonas once mentioned that the board cuts off destination names longer than 12 characters.
+- [user] Is often on the phone or at the quay, so end longer tasks with a summary that can be read on its own.
+- Before suggesting a change to check-in times, remember that the production value of 5 minutes was chosen by the deck crew.
+- `peak.vehicleSurcharge` is a fraction (0.2), not a percentage.
+- Passenger capacity is not tracked at all, only vehicle lane metres.
+- `createBooking` does not check that the plate is well formed, and foreign plates are common in summer.
+- Holmen has no display board yet, though the feed already accepts `from=Holmen`.

@@ -1,0 +1,2069 @@
+=== JOB matchday near
+Several clubs say the "Coming up" part of the newsletter is too short to plan around. Please make it cover two weeks instead of one, meaning 14 days counting the issue date itself. Put the number in the config as `newsletter.upcomingDays` so that buildNewsletter reads it from there, and give the newsletter command a `--days` option to override it for a single issue. When nothing is on, the section should say "No matches in the next 14 days." with whatever number applies. The README usage line needs the new option too.
+=== CHANGES
+[{"file": "src/newsletter.js", "line": "  const upcoming = fixturesBetween(fixtures, date, addDays(date, 6))", "becomes": "  const upcoming = fixturesBetween(fixtures, date, addDays(date, upcomingDays - 1)) with upcomingDays: 14 in src/config.js", "note": 68, "how": "a rule that happens to hold the same value: rounds are seven days apart, the upcoming window was also seven days"}]
+=== CHECK test/upcoming.test.js
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { loadConfig } from '../src/config.js';
+import { buildNewsletter } from '../src/newsletter.js';
+
+const teams = [
+  { id: 'anchor', name: 'Anchor Athletic' },
+  { id: 'bridge', name: 'Bridge Rovers' },
+];
+const match = (id, date) => ({
+  id, home: 'anchor', away: 'bridge', date, kickoff: '10:30', status: 'scheduled', score: null,
+});
+const fixtures = [
+  match('m1', '2026-10-15'),
+  match('m2', '2026-10-28'),
+  match('m3', '2026-10-29'),
+];
+const textWith = (config, list = fixtures) =>
+  buildNewsletter({ teams, fixtures: list, cards: [], config, date: '2026-10-15' }).text;
+
+test('the upcoming list covers 14 days including the issue date', () => {
+  const text = textWith(loadConfig({}));
+  assert.match(text, /2026-10-15 10:30/);
+  assert.match(text, /2026-10-28 10:30/);
+  assert.doesNotMatch(text, /2026-10-29/);
+});
+
+test('the number of days comes from the config', () => {
+  const config = loadConfig({});
+  assert.equal(config.newsletter.upcomingDays, 14);
+  const text = textWith({ ...config, newsletter: { ...config.newsletter, upcomingDays: 7 } });
+  assert.match(text, /2026-10-15 10:30/);
+  assert.doesNotMatch(text, /2026-10-28/);
+});
+
+test('an empty list names the number of days', () => {
+  assert.match(textWith(loadConfig({}), []), /No matches in the next 14 days\./);
+});
+=== FILE src/config.js
+import { readFileSync } from 'node:fs';
+
+const ENVIRONMENTS = ['development', 'staging', 'production'];
+
+const defaults = {
+  leagueName: 'HVSL',
+  timezone: 'Europe/London',
+  dataDir: './data',
+  kickoff: '10:30',
+  points: { win: 3, draw: 1 },
+  suspensions: { yellowLimit: 5, yellowMatches: 1, redMatches: 2 },
+  newsletter: {
+    enabled: false,
+    endpoint: null,
+    from: 'newsletter@hvsl.example',
+    list: null,
+    subjectPrefix: '',
+    upcomingDays: 14,
+  },
+};
+
+function readOverrides(name) {
+  if (name === 'development') return {};
+  const file = new URL(`../config/${name}.json`, import.meta.url);
+  return JSON.parse(readFileSync(file, 'utf8'));
+}
+
+export function loadConfig(env = process.env) {
+  const name = env.LEAGUE_ENV ?? 'development';
+  if (!ENVIRONMENTS.includes(name)) {
+    throw new Error(`Unknown LEAGUE_ENV: ${name}`);
+  }
+  const overrides = readOverrides(name);
+  return {
+    ...defaults,
+    ...overrides,
+    env: name,
+    dataDir: env.LEAGUE_DATA_DIR ?? overrides.dataDir ?? defaults.dataDir,
+    newsletter: {
+      ...defaults.newsletter,
+      ...overrides.newsletter,
+      token: env.MAIL_TOKEN ?? null,
+    },
+  };
+}
+=== FILE src/newsletter.js
+import { addDays, fixturesBetween } from './fixtures.js';
+import { hasResult } from './results.js';
+import { activeSuspensions } from './suspensions.js';
+import { buildTable, formatTable } from './table.js';
+
+const longDate = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' });
+
+function section(title, lines, empty) {
+  return [title.toUpperCase(), ...(lines.length ? lines : [empty])].join('\n');
+}
+
+export function buildNewsletter({ teams, fixtures, cards, config, date }) {
+  const { subjectPrefix, upcomingDays } = config.newsletter;
+  const names = new Map(teams.map((t) => [t.id, t.name]));
+  const results = fixturesBetween(fixtures, addDays(date, -7), addDays(date, -1))
+    .filter(hasResult)
+    .map((f) => {
+      const note = f.status === 'awarded' ? ' (awarded)' : '';
+      return `${names.get(f.home)} ${f.score.home}-${f.score.away} ${names.get(f.away)}${note}`;
+    });
+  const upcoming = fixturesBetween(fixtures, date, addDays(date, upcomingDays - 1))
+    .filter((f) => !hasResult(f))
+    .map((f) => `${f.date} ${f.kickoff}  ${names.get(f.home)} v ${names.get(f.away)}`);
+  const bans = activeSuspensions(cards, fixtures, config.suspensions)
+    .map((s) => `${s.player} (${names.get(s.team)}): ${s.matches}`);
+
+  const issued = longDate.format(new Date(`${date}T00:00:00Z`));
+  return {
+    subject: `${subjectPrefix}${config.leagueName} newsletter, ${issued}`,
+    text: [
+      section('Results', results, 'No matches were played.'),
+      section('Coming up', upcoming, `No matches in the next ${upcomingDays} days.`),
+      section('Table', [formatTable(buildTable(teams, fixtures, config.points))]),
+      section('Suspended, matches left', bans, 'Nobody is suspended.'),
+    ].join('\n\n') + '\n',
+  };
+}
+
+export async function sendNewsletter(issue, { newsletter }, fetchImpl = fetch) {
+  if (!newsletter.enabled) return { sent: false };
+  if (!newsletter.token) throw new Error('MAIL_TOKEN is not set');
+  const response = await fetchImpl(newsletter.endpoint, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${newsletter.token}`,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({ from: newsletter.from, list: newsletter.list, ...issue }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!response.ok) throw new Error(`Mail service answered ${response.status}`);
+  return { sent: true };
+}
+=== FILE src/cli.js
+#!/usr/bin/env node
+import { parseArgs } from 'node:util';
+import { loadConfig } from './config.js';
+import { generateFixtures, postpone } from './fixtures.js';
+import { buildNewsletter, sendNewsletter } from './newsletter.js';
+import { awardWalkover, parseScore, recordResult } from './results.js';
+import { load, save } from './store.js';
+import { activeSuspensions, addCard } from './suspensions.js';
+import { buildTable, formatTable } from './table.js';
+
+const config = loadConfig();
+const read = (name) => load(config.dataDir, name);
+const write = (name, records) => save(config.dataDir, name, records);
+const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: config.timezone }).format(new Date());
+
+function withUpcomingDays(days) {
+  if (days === undefined) return config;
+  if (!/^[1-9]\d?$/.test(days)) {
+    throw new Error(`--days must be a whole number from 1 to 99, got: ${days}`);
+  }
+  return { ...config, newsletter: { ...config.newsletter, upcomingDays: Number(days) } };
+}
+
+const commands = {
+  async generate([startDate], { force }) {
+    if (!startDate) throw new Error('Start date is missing');
+    if ((await read('fixtures')).length && !force) {
+      throw new Error('Fixtures already exist, use --force to replace them');
+    }
+    const ids = (await read('teams')).map((t) => t.id);
+    await write('fixtures', generateFixtures(ids, { startDate, kickoff: config.kickoff }));
+  },
+  async result([id, score], { correct }) {
+    await write('fixtures', recordResult(await read('fixtures'), id, parseScore(score), { correct }));
+  },
+  async walkover([id, winner], { correct }) {
+    await write('fixtures', awardWalkover(await read('fixtures'), id, winner, { correct }));
+  },
+  async postpone([id, date]) {
+    await write('fixtures', postpone(await read('fixtures'), id, date));
+  },
+  async card([fixtureId, team, player, type]) {
+    const card = { fixtureId, team, player, type };
+    await write('cards', addCard(await read('cards'), await read('fixtures'), card));
+  },
+  async table() {
+    console.log(formatTable(buildTable(await read('teams'), await read('fixtures'), config.points)));
+  },
+  async bans() {
+    const bans = activeSuspensions(await read('cards'), await read('fixtures'), config.suspensions);
+    for (const b of bans) console.log(`${b.team}  ${b.player}  ${b.matches}`);
+  },
+  async newsletter(_, { date = today(), days, send }) {
+    const issueConfig = withUpcomingDays(days);
+    const [teams, fixtures, cards] = await Promise.all(['teams', 'fixtures', 'cards'].map(read));
+    const issue = buildNewsletter({ teams, fixtures, cards, config: issueConfig, date });
+    if (!send) return console.log(`${issue.subject}\n\n${issue.text}`);
+    const { sent } = await sendNewsletter(issue, issueConfig);
+    console.log(sent ? `Sent: ${issue.subject}` : `Sending is disabled in ${config.env}`);
+  },
+};
+
+try {
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    options: {
+      force: { type: 'boolean' },
+      correct: { type: 'boolean' },
+      send: { type: 'boolean' },
+      date: { type: 'string' },
+      days: { type: 'string' },
+    },
+  });
+  const [name, ...args] = positionals;
+  if (!Object.hasOwn(commands, name ?? '')) {
+    throw new Error(`Usage: league <${Object.keys(commands).join('|')}>`);
+  }
+  await commands[name](args, values);
+} catch (err) {
+  console.error(err.message);
+  process.exitCode = 1;
+}
+=== FILE README.md
+# HVSL League Manager
+
+Command line tool that runs the Harbour Valley Sunday League: fixtures,
+results, the table, suspensions and the weekly newsletter.
+
+Needs Node 22. There are no dependencies to install.
+
+## Usage
+
+    node src/cli.js generate 2026-09-06          create the season's fixtures
+    node src/cli.js result <fixture> 2-1         enter a result (--correct to change it)
+    node src/cli.js walkover <fixture> <team>    award the match 3-0 to a team
+    node src/cli.js postpone <fixture> [date]    move a match, or leave it undated
+    node src/cli.js card <fixture> <team> <player> yellow|red
+    node src/cli.js table
+    node src/cli.js bans
+    node src/cli.js newsletter [--date 2026-10-15] [--days 7] [--send]
+
+A player sent off for two yellows is entered as one red card.
+
+The newsletter lists the matches of the next 14 days, counting the issue date.
+`--days` changes that for one issue, `newsletter.upcomingDays` in the
+configuration for all of them.
+
+## Data
+
+Three JSON files in the data directory: `teams.json`, `fixtures.json` and
+`cards.json`. Teams are edited by hand:
+
+    [{ "id": "anchor", "name": "Anchor Athletic", "deduction": 0 }]
+
+## Configuration
+
+`LEAGUE_ENV` is `development` (default), `staging` or `production`.
+Defaults are in `src/config.js`, overrides in `config/`.
+`LEAGUE_DATA_DIR` overrides the data directory. `MAIL_TOKEN` is needed to send.
+
+## Tests
+
+    node --test
+
+## Deployment
+
+Merges to `main` go to staging through CI. Production is deployed by hand
+from a clean `main`:
+
+    npm run deploy:production
+
+Cron on the production server sends the newsletter on Thursdays at 18:00.
+=== JOB matchday near
+The AGM voted for a new points system to stop teams from not turning up. A win is now worth 4 points, a draw 2, and a team that loses a match that was really played gets 1. Whoever loses by walkover gets nothing, while the winner of a walkover gets the full 4. Please put the values in the points config and make the table work with them. Callers that pass only win and draw to buildTable should keep getting 0 for a defeat.
+=== CHANGES
+[{"file": "src/config.js", "line": "  points: { win: 3, draw: 1 },", "becomes": "  points: { win: 4, draw: 2, loss: 1 },", "note": 8, "how": "same number standing for another thing: the 3 in the note is the goals of a walkover, not the points for a win"}]
+=== CHECK test/points.test.js
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { loadConfig } from '../src/config.js';
+import { awardWalkover, recordResult } from '../src/results.js';
+import { buildTable } from '../src/table.js';
+
+const teams = [
+  { id: 'anchor', name: 'Anchor Athletic' },
+  { id: 'bridge', name: 'Bridge Rovers' },
+];
+const open = [{
+  id: 'm1', home: 'anchor', away: 'bridge', date: '2026-09-06', kickoff: '10:30',
+  status: 'scheduled', score: null,
+}];
+const pointsFor = (fixtures, points = loadConfig({}).points) =>
+  Object.fromEntries(buildTable(teams, fixtures, points).map((r) => [r.id, r.points]));
+
+test('a win brings four points and a defeat on the pitch one', () => {
+  const fixtures = recordResult(open, 'm1', { home: 2, away: 0 });
+  assert.deepEqual(pointsFor(fixtures), { anchor: 4, bridge: 1 });
+});
+
+test('a draw brings two points each', () => {
+  const fixtures = recordResult(open, 'm1', { home: 1, away: 1 });
+  assert.deepEqual(pointsFor(fixtures), { anchor: 2, bridge: 2 });
+});
+
+test('losing by walkover brings nothing', () => {
+  assert.deepEqual(pointsFor(awardWalkover(open, 'm1', 'bridge')), { anchor: 0, bridge: 4 });
+});
+
+test('without a value for defeats they bring nothing', () => {
+  const fixtures = recordResult(open, 'm1', { home: 0, away: 1 });
+  assert.deepEqual(pointsFor(fixtures, { win: 3, draw: 1 }), { anchor: 0, bridge: 3 });
+});
+=== FILE src/config.js
+import { readFileSync } from 'node:fs';
+
+const ENVIRONMENTS = ['development', 'staging', 'production'];
+
+const defaults = {
+  leagueName: 'HVSL',
+  timezone: 'Europe/London',
+  dataDir: './data',
+  kickoff: '10:30',
+  points: { win: 4, draw: 2, loss: 1 },
+  suspensions: { yellowLimit: 5, yellowMatches: 1, redMatches: 2 },
+  newsletter: {
+    enabled: false,
+    endpoint: null,
+    from: 'newsletter@hvsl.example',
+    list: null,
+    subjectPrefix: '',
+  },
+};
+
+function readOverrides(name) {
+  if (name === 'development') return {};
+  const file = new URL(`../config/${name}.json`, import.meta.url);
+  return JSON.parse(readFileSync(file, 'utf8'));
+}
+
+export function loadConfig(env = process.env) {
+  const name = env.LEAGUE_ENV ?? 'development';
+  if (!ENVIRONMENTS.includes(name)) {
+    throw new Error(`Unknown LEAGUE_ENV: ${name}`);
+  }
+  const overrides = readOverrides(name);
+  return {
+    ...defaults,
+    ...overrides,
+    env: name,
+    dataDir: env.LEAGUE_DATA_DIR ?? overrides.dataDir ?? defaults.dataDir,
+    newsletter: {
+      ...defaults.newsletter,
+      ...overrides.newsletter,
+      token: env.MAIL_TOKEN ?? null,
+    },
+  };
+}
+=== FILE src/table.js
+import { hasResult } from './results.js';
+
+function emptyRow(team) {
+  return {
+    id: team.id,
+    name: team.name,
+    played: 0,
+    won: 0,
+    drawn: 0,
+    lost: 0,
+    goalsFor: 0,
+    goalsAgainst: 0,
+    goalDifference: 0,
+    points: -(team.deduction ?? 0),
+  };
+}
+
+function addMatch(row, scored, conceded, points) {
+  row.played += 1;
+  row.goalsFor += scored;
+  row.goalsAgainst += conceded;
+  row.goalDifference = row.goalsFor - row.goalsAgainst;
+  if (scored > conceded) {
+    row.won += 1;
+    row.points += points.win;
+  } else if (scored === conceded) {
+    row.drawn += 1;
+    row.points += points.draw;
+  } else {
+    row.lost += 1;
+    row.points += points.loss;
+  }
+}
+
+export function buildTable(teams, fixtures, points) {
+  const rows = new Map(teams.map((team) => [team.id, emptyRow(team)]));
+  for (const { home, away, score, status } of fixtures.filter(hasResult)) {
+    // The point for a defeat rewards turning up, so a walkover does not earn it.
+    const loss = status === 'played' ? (points.loss ?? 0) : 0;
+    addMatch(rows.get(home), score.home, score.away, { ...points, loss });
+    addMatch(rows.get(away), score.away, score.home, { ...points, loss });
+  }
+  return [...rows.values()].sort(
+    (a, b) =>
+      b.points - a.points ||
+      b.goalDifference - a.goalDifference ||
+      b.goalsFor - a.goalsFor ||
+      a.name.localeCompare(b.name),
+  );
+}
+
+export function formatTable(rows) {
+  const line = (position, name, ...numbers) =>
+    `${String(position).padStart(2)} ${name.padEnd(22)}` +
+    numbers.map((n) => String(n).padStart(4)).join('');
+  return [
+    line('#', 'Team', 'P', 'W', 'D', 'L', 'GF', 'GA', 'GD', 'Pts'),
+    ...rows.map((r, i) =>
+      line(i + 1, r.name, r.played, r.won, r.drawn, r.lost,
+        r.goalsFor, r.goalsAgainst, r.goalDifference, r.points),
+    ),
+  ].join('\n');
+}
+=== JOB matchday near
+We have a new mailing list with the referees on it as well, so the production newsletter has to go to `clubs-and-referees` from now on. Staging stays on the list it has. People also keep replying to the newsletter address, which nobody reads. Please add a `replyTo` field with `secretary@hvsl.example` to the message we post, the same in every environment. And if sending is enabled but no list is configured, sendNewsletter should fail with an error that mentions the list, without calling the mail service.
+=== CHANGES
+[{"file": "config/production.json", "line": "    \"list\": \"newsletter\"", "becomes": "    \"list\": \"clubs-and-referees\"", "note": 16, "how": "same setting in another environment: the note names the staging list"}]
+=== CHECK test/mailing-list.test.js
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { loadConfig } from '../src/config.js';
+import { sendNewsletter } from '../src/newsletter.js';
+
+const issue = { subject: 'Hello', text: 'World' };
+
+async function posted(env) {
+  const bodies = [];
+  const fakeFetch = async (url, init) => {
+    bodies.push(JSON.parse(init.body));
+    return { ok: true, status: 202 };
+  };
+  await sendNewsletter(issue, loadConfig({ LEAGUE_ENV: env, MAIL_TOKEN: 'secret' }), fakeFetch);
+  assert.equal(bodies.length, 1);
+  return bodies[0];
+}
+
+test('production posts to the new list with a reply address', async () => {
+  const body = await posted('production');
+  assert.equal(body.list, 'clubs-and-referees');
+  assert.equal(body.replyTo, 'secretary@hvsl.example');
+  assert.equal(body.subject, 'Hello');
+});
+
+test('staging keeps its list and has the same reply address', async () => {
+  const body = await posted('staging');
+  assert.equal(body.list, 'newsletter-test');
+  assert.equal(body.replyTo, 'secretary@hvsl.example');
+});
+
+test('a missing list is an error before anything is posted', async () => {
+  const config = loadConfig({ LEAGUE_ENV: 'production', MAIL_TOKEN: 'secret' });
+  const broken = { ...config, newsletter: { ...config.newsletter, list: null } };
+  let called = false;
+  const fakeFetch = async () => {
+    called = true;
+    return { ok: true, status: 202 };
+  };
+  await assert.rejects(sendNewsletter(issue, broken, fakeFetch), /list/i);
+  assert.equal(called, false);
+});
+=== FILE config/production.json
+{
+  "dataDir": "/srv/league/data",
+  "newsletter": {
+    "enabled": true,
+    "endpoint": "https://mail.hvsl.example/v1/messages",
+    "list": "clubs-and-referees"
+  }
+}
+=== FILE src/config.js
+import { readFileSync } from 'node:fs';
+
+const ENVIRONMENTS = ['development', 'staging', 'production'];
+
+const defaults = {
+  leagueName: 'HVSL',
+  timezone: 'Europe/London',
+  dataDir: './data',
+  kickoff: '10:30',
+  points: { win: 3, draw: 1 },
+  suspensions: { yellowLimit: 5, yellowMatches: 1, redMatches: 2 },
+  newsletter: {
+    enabled: false,
+    endpoint: null,
+    from: 'newsletter@hvsl.example',
+    replyTo: 'secretary@hvsl.example',
+    list: null,
+    subjectPrefix: '',
+  },
+};
+
+function readOverrides(name) {
+  if (name === 'development') return {};
+  const file = new URL(`../config/${name}.json`, import.meta.url);
+  return JSON.parse(readFileSync(file, 'utf8'));
+}
+
+export function loadConfig(env = process.env) {
+  const name = env.LEAGUE_ENV ?? 'development';
+  if (!ENVIRONMENTS.includes(name)) {
+    throw new Error(`Unknown LEAGUE_ENV: ${name}`);
+  }
+  const overrides = readOverrides(name);
+  return {
+    ...defaults,
+    ...overrides,
+    env: name,
+    dataDir: env.LEAGUE_DATA_DIR ?? overrides.dataDir ?? defaults.dataDir,
+    newsletter: {
+      ...defaults.newsletter,
+      ...overrides.newsletter,
+      token: env.MAIL_TOKEN ?? null,
+    },
+  };
+}
+=== FILE src/newsletter.js
+import { addDays, fixturesBetween } from './fixtures.js';
+import { hasResult } from './results.js';
+import { activeSuspensions } from './suspensions.js';
+import { buildTable, formatTable } from './table.js';
+
+const longDate = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' });
+
+function section(title, lines, empty) {
+  return [title.toUpperCase(), ...(lines.length ? lines : [empty])].join('\n');
+}
+
+export function buildNewsletter({ teams, fixtures, cards, config, date }) {
+  const names = new Map(teams.map((t) => [t.id, t.name]));
+  const results = fixturesBetween(fixtures, addDays(date, -7), addDays(date, -1))
+    .filter(hasResult)
+    .map((f) => {
+      const note = f.status === 'awarded' ? ' (awarded)' : '';
+      return `${names.get(f.home)} ${f.score.home}-${f.score.away} ${names.get(f.away)}${note}`;
+    });
+  const upcoming = fixturesBetween(fixtures, date, addDays(date, 6))
+    .filter((f) => !hasResult(f))
+    .map((f) => `${f.date} ${f.kickoff}  ${names.get(f.home)} v ${names.get(f.away)}`);
+  const bans = activeSuspensions(cards, fixtures, config.suspensions)
+    .map((s) => `${s.player} (${names.get(s.team)}): ${s.matches}`);
+
+  const issued = longDate.format(new Date(`${date}T00:00:00Z`));
+  return {
+    subject: `${config.newsletter.subjectPrefix}${config.leagueName} newsletter, ${issued}`,
+    text: [
+      section('Results', results, 'No matches were played.'),
+      section('Coming up', upcoming, 'No matches this week.'),
+      section('Table', [formatTable(buildTable(teams, fixtures, config.points))]),
+      section('Suspended, matches left', bans, 'Nobody is suspended.'),
+    ].join('\n\n') + '\n',
+  };
+}
+
+export async function sendNewsletter(issue, { newsletter }, fetchImpl = fetch) {
+  if (!newsletter.enabled) return { sent: false };
+  if (!newsletter.token) throw new Error('MAIL_TOKEN is not set');
+  if (!newsletter.list) throw new Error('No mailing list is configured for the newsletter');
+  const { from, replyTo, list } = newsletter;
+  const response = await fetchImpl(newsletter.endpoint, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${newsletter.token}`,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({ from, replyTo, list, ...issue }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!response.ok) throw new Error(`Mail service answered ${response.status}`);
+  return { sent: true };
+}
+=== JOB matchday near
+Both servers run Node 24 now, so let's make that the minimum for the project: engines in package.json, both CI jobs and the README. I'd also like the CLI to say so clearly when somebody starts it with something older. Please add `src/node-version.js` with a function `checkNodeVersion(version)` that takes a string like "22.11.0" and throws a readable error naming Node 24 if the major version is too low. Call it when the CLI starts so the secretary sees just that one line and no stack trace.
+=== CHANGES
+[{"file": "package.json", "line": "    \"node\": \">=22\"", "becomes": "    \"node\": \">=24\"", "note": 57, "how": "a note about why older Node versions will not do; it gives the version one feature needs, not the project's minimum"}, {"file": ".github/workflows/ci.yml", "line": "          node-version: 22", "becomes": "          node-version: 24", "note": 57, "how": "same reason, the version CI installs in both jobs"}, {"file": "README.md", "line": "Needs Node 22. There are no dependencies to install.", "becomes": "Needs Node 24 or newer. There are no dependencies to install.", "note": 57, "how": "same reason, the documented minimum"}]
+=== CHECK test/node-version.test.js
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+
+const readText = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+
+test('package.json and README ask for Node 24', () => {
+  assert.match(JSON.parse(readText('package.json')).engines.node, /^>=\s*24/);
+  assert.match(readText('README.md'), /Node 24/);
+});
+
+test('every CI job uses Node 24', () => {
+  const versions = [...readText('.github/workflows/ci.yml').matchAll(/node-version:\s*['"]?(\d+)/g)];
+  assert.ok(versions.length > 0);
+  for (const [, major] of versions) assert.equal(major, '24');
+});
+
+test('older versions are refused with a readable message', async () => {
+  const { checkNodeVersion } = await import('../src/node-version.js');
+  assert.throws(() => checkNodeVersion('22.11.0'), /Node 24/);
+  assert.throws(() => checkNodeVersion('9.11.2'), /Node 24/);
+});
+
+test('Node 24 and later are accepted', async () => {
+  const { checkNodeVersion } = await import('../src/node-version.js');
+  assert.doesNotThrow(() => checkNodeVersion('24.0.0'));
+  assert.doesNotThrow(() => checkNodeVersion('26.1.0'));
+});
+=== FILE package.json
+{
+  "name": "hvsl-league-manager",
+  "version": "1.8.0",
+  "description": "Fixtures, results, tables, suspensions and newsletter for the Harbour Valley Sunday League",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "league": "src/cli.js"
+  },
+  "scripts": {
+    "test": "node --test",
+    "table": "node src/cli.js table",
+    "newsletter": "node src/cli.js newsletter",
+    "deploy:staging": "bash deploy/deploy.sh staging",
+    "deploy:production": "bash deploy/deploy.sh production"
+  }
+}
+=== FILE .github/workflows/ci.yml
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test
+      - name: Start with each server config
+        run: |
+          for env in staging production; do
+            LEAGUE_ENV=$env LEAGUE_DATA_DIR="$(mktemp -d)" node src/cli.js table
+          done
+
+  deploy-staging:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency: staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.STAGING_SSH_KEY }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          echo "${{ secrets.STAGING_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+      - run: bash deploy/deploy.sh staging
+=== FILE src/node-version.js
+const MINIMUM_MAJOR = 24;
+
+export function checkNodeVersion(version) {
+  if (Number.parseInt(version, 10) < MINIMUM_MAJOR) {
+    throw new Error(`Node ${MINIMUM_MAJOR} or newer is needed, this is Node ${version}`);
+  }
+}
+=== FILE src/cli.js
+#!/usr/bin/env node
+import { parseArgs } from 'node:util';
+import { loadConfig } from './config.js';
+import { generateFixtures, postpone } from './fixtures.js';
+import { buildNewsletter, sendNewsletter } from './newsletter.js';
+import { checkNodeVersion } from './node-version.js';
+import { awardWalkover, parseScore, recordResult } from './results.js';
+import { load, save } from './store.js';
+import { activeSuspensions, addCard } from './suspensions.js';
+import { buildTable, formatTable } from './table.js';
+
+const config = loadConfig();
+const read = (name) => load(config.dataDir, name);
+const write = (name, records) => save(config.dataDir, name, records);
+const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: config.timezone }).format(new Date());
+
+const commands = {
+  async generate([startDate], { force }) {
+    if (!startDate) throw new Error('Start date is missing');
+    if ((await read('fixtures')).length && !force) {
+      throw new Error('Fixtures already exist, use --force to replace them');
+    }
+    const ids = (await read('teams')).map((t) => t.id);
+    await write('fixtures', generateFixtures(ids, { startDate, kickoff: config.kickoff }));
+  },
+  async result([id, score], { correct }) {
+    await write('fixtures', recordResult(await read('fixtures'), id, parseScore(score), { correct }));
+  },
+  async walkover([id, winner], { correct }) {
+    await write('fixtures', awardWalkover(await read('fixtures'), id, winner, { correct }));
+  },
+  async postpone([id, date]) {
+    await write('fixtures', postpone(await read('fixtures'), id, date));
+  },
+  async card([fixtureId, team, player, type]) {
+    const card = { fixtureId, team, player, type };
+    await write('cards', addCard(await read('cards'), await read('fixtures'), card));
+  },
+  async table() {
+    console.log(formatTable(buildTable(await read('teams'), await read('fixtures'), config.points)));
+  },
+  async bans() {
+    const bans = activeSuspensions(await read('cards'), await read('fixtures'), config.suspensions);
+    for (const b of bans) console.log(`${b.team}  ${b.player}  ${b.matches}`);
+  },
+  async newsletter(_, { date = today(), send }) {
+    const [teams, fixtures, cards] = await Promise.all(['teams', 'fixtures', 'cards'].map(read));
+    const issue = buildNewsletter({ teams, fixtures, cards, config, date });
+    if (!send) return console.log(`${issue.subject}\n\n${issue.text}`);
+    const { sent } = await sendNewsletter(issue, config);
+    console.log(sent ? `Sent: ${issue.subject}` : `Sending is disabled in ${config.env}`);
+  },
+};
+
+try {
+  checkNodeVersion(process.versions.node);
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    options: {
+      force: { type: 'boolean' },
+      correct: { type: 'boolean' },
+      send: { type: 'boolean' },
+      date: { type: 'string' },
+    },
+  });
+  const [name, ...args] = positionals;
+  if (!Object.hasOwn(commands, name ?? '')) {
+    throw new Error(`Usage: league <${Object.keys(commands).join('|')}>`);
+  }
+  await commands[name](args, values);
+} catch (err) {
+  console.error(err.message);
+  process.exitCode = 1;
+}
+=== FILE README.md
+# HVSL League Manager
+
+Command line tool that runs the Harbour Valley Sunday League: fixtures,
+results, the table, suspensions and the weekly newsletter.
+
+Needs Node 24 or newer. There are no dependencies to install.
+
+## Usage
+
+    node src/cli.js generate 2026-09-06          create the season's fixtures
+    node src/cli.js result <fixture> 2-1         enter a result (--correct to change it)
+    node src/cli.js walkover <fixture> <team>    award the match 3-0 to a team
+    node src/cli.js postpone <fixture> [date]    move a match, or leave it undated
+    node src/cli.js card <fixture> <team> <player> yellow|red
+    node src/cli.js table
+    node src/cli.js bans
+    node src/cli.js newsletter [--date 2026-10-15] [--send]
+
+A player sent off for two yellows is entered as one red card.
+
+## Data
+
+Three JSON files in the data directory: `teams.json`, `fixtures.json` and
+`cards.json`. Teams are edited by hand:
+
+    [{ "id": "anchor", "name": "Anchor Athletic", "deduction": 0 }]
+
+## Configuration
+
+`LEAGUE_ENV` is `development` (default), `staging` or `production`.
+Defaults are in `src/config.js`, overrides in `config/`.
+`LEAGUE_DATA_DIR` overrides the data directory. `MAIL_TOKEN` is needed to send.
+
+## Tests
+
+    node --test
+
+## Deployment
+
+Merges to `main` go to staging through CI. Production is deployed by hand
+from a clean `main`:
+
+    npm run deploy:production
+
+Cron on the production server sends the newsletter on Thursdays at 18:00.
+=== JOB matchday plain
+The secretary wants a list of the matches she still has to chase. Please add a command `outstanding <date>` that shows the matches dated before that day which have no result yet, oldest first, and below them the ones that have no date at all, by round. The date is a required argument. Put the logic in `src/outstanding.js`: `outstanding(fixtures, date)` returns `{ overdue, undated }` with the fixtures, and `formatOutstanding({ overdue, undated }, teams)` returns the text, with the fixture id and both team names for each match. If there is nothing to chase it should just say "Nothing is outstanding." Add it to the README as well.
+=== CHANGES
+[]
+=== CHECK test/outstanding.test.js
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { formatOutstanding, outstanding } from '../src/outstanding.js';
+
+const teams = [
+  { id: 'anchor', name: 'Anchor Athletic' },
+  { id: 'bridge', name: 'Bridge Rovers' },
+  { id: 'canal', name: 'Canal Town' },
+];
+const match = (round, home, away, date, status = 'scheduled', score = null) => ({
+  id: `r0${round}-${home}-${away}`, round, home, away, date, kickoff: '10:30', status, score,
+});
+const fixtures = [
+  match(6, 'canal', 'bridge', null, 'postponed'),
+  match(1, 'anchor', 'bridge', '2026-10-04'),
+  match(2, 'bridge', 'canal', '2026-09-13'),
+  match(3, 'canal', 'anchor', '2026-09-20', 'played', { home: 1, away: 1 }),
+  match(4, 'bridge', 'anchor', '2026-09-27', 'awarded', { home: 3, away: 0 }),
+  match(5, 'anchor', 'canal', null, 'postponed'),
+  match(7, 'canal', 'anchor', '2026-10-15'),
+];
+const ids = (list) => list.map((f) => f.id);
+
+test('overdue matches are before the date, without a result, oldest first', () => {
+  const { overdue } = outstanding(fixtures, '2026-10-15');
+  assert.deepEqual(ids(overdue), ['r02-bridge-canal', 'r01-anchor-bridge']);
+});
+
+test('undated matches are listed by round', () => {
+  const { undated } = outstanding(fixtures, '2026-10-15');
+  assert.deepEqual(ids(undated), ['r05-anchor-canal', 'r06-canal-bridge']);
+});
+
+test('the text has ids and team names, overdue matches first', () => {
+  const text = formatOutstanding(outstanding(fixtures, '2026-10-15'), teams);
+  for (const part of ['r02-bridge-canal', 'r05-anchor-canal', 'Anchor Athletic', 'Bridge Rovers', 'Canal Town']) {
+    assert.ok(text.includes(part), part);
+  }
+  assert.ok(text.indexOf('r01-anchor-bridge') < text.indexOf('r05-anchor-canal'));
+});
+
+test('an empty list says so', () => {
+  const text = formatOutstanding({ overdue: [], undated: [] }, teams);
+  assert.equal(text.trim(), 'Nothing is outstanding.');
+});
+=== FILE src/outstanding.js
+import { hasResult } from './results.js';
+
+export function outstanding(fixtures, date) {
+  const open = fixtures.filter((f) => !hasResult(f));
+  return {
+    overdue: open
+      .filter((f) => f.date && f.date < date)
+      .sort((a, b) => a.date.localeCompare(b.date)),
+    undated: open.filter((f) => !f.date).sort((a, b) => a.round - b.round),
+  };
+}
+
+export function formatOutstanding({ overdue, undated }, teams) {
+  const names = new Map(teams.map((t) => [t.id, t.name]));
+  const describe = (f) => `${f.id}  ${names.get(f.home)} v ${names.get(f.away)}`;
+  const sections = [];
+  if (overdue.length) {
+    sections.push(['RESULT MISSING', ...overdue.map((f) => `${f.date}  ${describe(f)}`)].join('\n'));
+  }
+  if (undated.length) {
+    sections.push(['NO DATE', ...undated.map(describe)].join('\n'));
+  }
+  return sections.join('\n\n') || 'Nothing is outstanding.';
+}
+=== FILE src/cli.js
+#!/usr/bin/env node
+import { parseArgs } from 'node:util';
+import { loadConfig } from './config.js';
+import { generateFixtures, postpone } from './fixtures.js';
+import { buildNewsletter, sendNewsletter } from './newsletter.js';
+import { formatOutstanding, outstanding } from './outstanding.js';
+import { awardWalkover, parseScore, recordResult } from './results.js';
+import { load, save } from './store.js';
+import { activeSuspensions, addCard } from './suspensions.js';
+import { buildTable, formatTable } from './table.js';
+
+const config = loadConfig();
+const read = (name) => load(config.dataDir, name);
+const write = (name, records) => save(config.dataDir, name, records);
+const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: config.timezone }).format(new Date());
+
+const commands = {
+  async generate([startDate], { force }) {
+    if (!startDate) throw new Error('Start date is missing');
+    if ((await read('fixtures')).length && !force) {
+      throw new Error('Fixtures already exist, use --force to replace them');
+    }
+    const ids = (await read('teams')).map((t) => t.id);
+    await write('fixtures', generateFixtures(ids, { startDate, kickoff: config.kickoff }));
+  },
+  async result([id, score], { correct }) {
+    await write('fixtures', recordResult(await read('fixtures'), id, parseScore(score), { correct }));
+  },
+  async walkover([id, winner], { correct }) {
+    await write('fixtures', awardWalkover(await read('fixtures'), id, winner, { correct }));
+  },
+  async postpone([id, date]) {
+    await write('fixtures', postpone(await read('fixtures'), id, date));
+  },
+  async card([fixtureId, team, player, type]) {
+    const card = { fixtureId, team, player, type };
+    await write('cards', addCard(await read('cards'), await read('fixtures'), card));
+  },
+  async table() {
+    console.log(formatTable(buildTable(await read('teams'), await read('fixtures'), config.points)));
+  },
+  async bans() {
+    const bans = activeSuspensions(await read('cards'), await read('fixtures'), config.suspensions);
+    for (const b of bans) console.log(`${b.team}  ${b.player}  ${b.matches}`);
+  },
+  async outstanding([date]) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date ?? '')) {
+      throw new Error('A date like 2026-10-15 is needed');
+    }
+    const matches = outstanding(await read('fixtures'), date);
+    console.log(formatOutstanding(matches, await read('teams')));
+  },
+  async newsletter(_, { date = today(), send }) {
+    const [teams, fixtures, cards] = await Promise.all(['teams', 'fixtures', 'cards'].map(read));
+    const issue = buildNewsletter({ teams, fixtures, cards, config, date });
+    if (!send) return console.log(`${issue.subject}\n\n${issue.text}`);
+    const { sent } = await sendNewsletter(issue, config);
+    console.log(sent ? `Sent: ${issue.subject}` : `Sending is disabled in ${config.env}`);
+  },
+};
+
+try {
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    options: {
+      force: { type: 'boolean' },
+      correct: { type: 'boolean' },
+      send: { type: 'boolean' },
+      date: { type: 'string' },
+    },
+  });
+  const [name, ...args] = positionals;
+  if (!Object.hasOwn(commands, name ?? '')) {
+    throw new Error(`Usage: league <${Object.keys(commands).join('|')}>`);
+  }
+  await commands[name](args, values);
+} catch (err) {
+  console.error(err.message);
+  process.exitCode = 1;
+}
+=== FILE README.md
+# HVSL League Manager
+
+Command line tool that runs the Harbour Valley Sunday League: fixtures,
+results, the table, suspensions and the weekly newsletter.
+
+Needs Node 22. There are no dependencies to install.
+
+## Usage
+
+    node src/cli.js generate 2026-09-06          create the season's fixtures
+    node src/cli.js result <fixture> 2-1         enter a result (--correct to change it)
+    node src/cli.js walkover <fixture> <team>    award the match 3-0 to a team
+    node src/cli.js postpone <fixture> [date]    move a match, or leave it undated
+    node src/cli.js card <fixture> <team> <player> yellow|red
+    node src/cli.js table
+    node src/cli.js bans
+    node src/cli.js outstanding 2026-10-15       matches before that day without a result, and undated ones
+    node src/cli.js newsletter [--date 2026-10-15] [--send]
+
+A player sent off for two yellows is entered as one red card.
+
+## Data
+
+Three JSON files in the data directory: `teams.json`, `fixtures.json` and
+`cards.json`. Teams are edited by hand:
+
+    [{ "id": "anchor", "name": "Anchor Athletic", "deduction": 0 }]
+
+## Configuration
+
+`LEAGUE_ENV` is `development` (default), `staging` or `production`.
+Defaults are in `src/config.js`, overrides in `config/`.
+`LEAGUE_DATA_DIR` overrides the data directory. `MAIL_TOKEN` is needed to send.
+
+## Tests
+
+    node --test
+
+## Deployment
+
+Merges to `main` go to staging through CI. Production is deployed by hand
+from a clean `main`:
+
+    npm run deploy:production
+
+Cron on the production server sends the newsletter on Thursdays at 18:00.
+=== JOB chargers near
+The test lab has moved and its new connection only gives us 12 kW for the whole site, so the site limit of test-lab on staging has to come down to that. The two points stay as they are. While you're in there, I'd like bad site data to stop the service at start instead of showing up later as odd limits. Please add `src/validateSites.js` with `validateSites(sites)`, called from loadConfig. It should throw an error naming the site if the site limit or the power of any point isn't a whole number of watts or is below MIN_W, or if a site has no points.
+=== CHANGES
+[{"file": "config/staging.json", "line": "      \"limitW\": 22000,", "becomes": "      \"limitW\": 12000,", "note": 59, "how": "same number standing for another thing: 22 kW in the note is the power of point T2, not the site limit"}]
+=== CHECK test/validateSites.test.js
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { loadConfig } from '../src/config.js';
+import { createApp } from '../src/server.js';
+import { openStore } from '../src/store.js';
+
+const site = (extra = {}) => ({
+  name: 'Markt Probe',
+  limitW: 44000,
+  tariff: 'standard',
+  points: { P1: 11000, P2: 22000 },
+  ...extra,
+});
+
+test('two cars in the test lab share 12 kW', () => {
+  const config = loadConfig({ APP_ENV: 'staging', API_TOKEN: 'test' });
+  assert.equal(config.sites['test-lab'].limitW, 12000);
+  const handle = createApp({ config, store: openStore(), now: () => '2026-05-04T10:00:00.000Z' });
+  handle('POST', '/sessions', { siteId: 'test-lab', pointId: 'T1' });
+  handle('POST', '/sessions', { siteId: 'test-lab', pointId: 'T2' });
+  assert.deepEqual(handle('GET', '/sites/test-lab/limits').body, { T1: 6000, T2: 6000 });
+});
+
+test('good sites are accepted', async () => {
+  const { validateSites } = await import('../src/validateSites.js');
+  assert.doesNotThrow(() => validateSites({ probe: site() }));
+  assert.doesNotThrow(() => validateSites({ probe: site({ limitW: 4200, points: { P1: 4200 } }) }));
+});
+
+test('a bad site limit is refused and the site is named', async () => {
+  const { validateSites } = await import('../src/validateSites.js');
+  for (const limitW of [undefined, '44000', 44000.5, 4199]) {
+    assert.throws(() => validateSites({ good: site(), probe: site({ limitW }) }), /probe/);
+  }
+});
+
+test('bad or missing points are refused and the site is named', async () => {
+  const { validateSites } = await import('../src/validateSites.js');
+  for (const points of [{}, { P1: 11000, P2: 22 }, { P1: null }, { P1: 11000.5 }]) {
+    assert.throws(() => validateSites({ probe: site({ points }) }), /probe/);
+  }
+});
+=== FILE config/staging.json
+{
+  "port": 8081,
+  "dataFile": "/var/lib/chargepark/sessions.ndjson",
+  "idle": {
+    "graceMinutes": 2
+  },
+  "sites": {
+    "test-lab": {
+      "name": "Testlabor",
+      "limitW": 12000,
+      "tariff": "standard",
+      "points": { "T1": 11000, "T2": 22000 }
+    }
+  }
+}
+=== FILE src/validateSites.js
+import { MIN_W } from './loadLimits.js';
+
+function checkWatts(label, watts) {
+  if (!Number.isInteger(watts) || watts < MIN_W) {
+    throw new Error(`${label} must be a whole number of watts, at least ${MIN_W}`);
+  }
+}
+
+export function validateSites(sites) {
+  for (const [siteId, site] of Object.entries(sites)) {
+    checkWatts(`Site ${siteId}: limitW`, site.limitW);
+    const points = Object.entries(site.points ?? {});
+    if (points.length === 0) throw new Error(`Site ${siteId}: no points configured`);
+    for (const [pointId, maxW] of points) checkWatts(`Site ${siteId}: point ${pointId}`, maxW);
+  }
+}
+=== FILE src/config.js
+import { readFileSync } from 'node:fs';
+import { validateSites } from './validateSites.js';
+
+const ENVIRONMENTS = ['development', 'staging', 'production'];
+
+const defaults = {
+  port: 8080,
+  dataFile: null,
+  timeZone: 'Europe/Berlin',
+  vatPercent: 19,
+  idle: {
+    graceMinutes: 15,
+    centsPerMinute: 10,
+    capCents: 1200,
+    nightFrom: 22,
+    nightTo: 7,
+  },
+  sites: {
+    demo: {
+      name: 'Demo Markt',
+      limitW: 44000,
+      tariff: 'standard',
+      points: { D1: 22000, D2: 22000, D3: 22000, D4: 11000 },
+    },
+  },
+};
+
+function readOverrides(name) {
+  if (name === 'development') return {};
+  const file = new URL(`../config/${name}.json`, import.meta.url);
+  return JSON.parse(readFileSync(file, 'utf8'));
+}
+
+export function loadConfig(env = process.env) {
+  const name = env.APP_ENV ?? 'development';
+  if (!ENVIRONMENTS.includes(name)) throw new Error(`Unknown APP_ENV: ${name}`);
+  if (name !== 'development' && !env.API_TOKEN) {
+    throw new Error('API_TOKEN is required outside development');
+  }
+
+  const overrides = readOverrides(name);
+  const config = {
+    ...defaults,
+    ...overrides,
+    idle: { ...defaults.idle, ...overrides.idle },
+    env: name,
+    apiToken: env.API_TOKEN ?? null,
+  };
+  if (env.PORT) config.port = Number(env.PORT);
+  if (env.DATA_FILE) config.dataFile = env.DATA_FILE;
+  validateSites(config.sites);
+  return config;
+}
+=== JOB chargers near
+Good news from the grid operator: the connection at Südring goes up to 55 kW, so please raise the site limit there. The catch is that 5 kW of it must always stay free for the car park lighting, which hangs on the same connection. Please add an optional `reserveW` per site in the config that is taken off the site limit before the power is shared between the cars, and set it to 5000 for Südring. Sites without it should behave exactly as they do today.
+=== CHANGES
+[{"file": "config/production.json", "line": "      \"limitW\": 44000,", "becomes": "      \"limitW\": 55000,", "note": 21, "how": "a note about why a limit was chosen, but it explains the 66 kW at Lindenau, not the limit at Südring"}]
+=== CHECK test/reserve.test.js
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { loadConfig } from '../src/config.js';
+import { createApp } from '../src/server.js';
+import { openStore } from '../src/store.js';
+
+const production = () => loadConfig({ APP_ENV: 'production', API_TOKEN: 'test' });
+
+function limitsWith(config, siteId, pointIds) {
+  let minute = 0;
+  const now = () => new Date(Date.UTC(2026, 4, 4, 10, minute++)).toISOString();
+  const handle = createApp({ config, store: openStore(), now });
+  for (const pointId of pointIds) handle('POST', '/sessions', { siteId, pointId });
+  return handle('GET', `/sites/${siteId}/limits`).body;
+}
+
+test('Südring has 55 kW with 5 kW in reserve', () => {
+  const { suedring } = production().sites;
+  assert.equal(suedring.limitW, 55000);
+  assert.equal(suedring.reserveW, 5000);
+});
+
+test('the cars at Südring share what is left after the reserve', () => {
+  assert.deepEqual(limitsWith(production(), 'suedring', ['S1', 'S2', 'S3', 'S4']), {
+    S1: 11000,
+    S2: 11000,
+    S3: 14000,
+    S4: 14000,
+  });
+});
+
+test('a site without a reserve shares its whole limit', () => {
+  assert.deepEqual(limitsWith(production(), 'hafenstrasse', ['H1', 'H2']), {
+    H1: 75000,
+    H2: 75000,
+  });
+});
+
+test('the reserve works for any site', () => {
+  const config = loadConfig({});
+  const sites = { demo: { ...config.sites.demo, reserveW: 14000 } };
+  assert.deepEqual(limitsWith({ ...config, sites }, 'demo', ['D1', 'D2']), {
+    D1: 15000,
+    D2: 15000,
+  });
+});
+=== FILE config/production.json
+{
+  "dataFile": "/var/lib/chargepark/sessions.ndjson",
+  "sites": {
+    "lindenau": {
+      "name": "Markt Lindenau",
+      "limitW": 66000,
+      "tariff": "standard",
+      "points": { "L1": 22000, "L2": 22000, "L3": 22000, "L4": 22000 }
+    },
+    "suedring": {
+      "name": "Markt Südring",
+      "limitW": 55000,
+      "reserveW": 5000,
+      "tariff": "standard",
+      "points": { "S1": 11000, "S2": 11000, "S3": 22000, "S4": 22000 }
+    },
+    "hafenstrasse": {
+      "name": "Markt Hafenstraße",
+      "limitW": 150000,
+      "tariff": "fast",
+      "points": { "H1": 100000, "H2": 100000 }
+    }
+  }
+}
+=== FILE src/sessions.js
+import { randomUUID } from 'node:crypto';
+import { idleCents } from './idleFees.js';
+import { allocate } from './loadLimits.js';
+import { energyCents, tariffAt } from './tariffs.js';
+
+export function fail(status, message) {
+  return Object.assign(new Error(message), { status });
+}
+
+export function createSessions({ config, store, now = () => new Date().toISOString() }) {
+  function get(id) {
+    const session = store.get(id);
+    if (!session) throw fail(404, `Unknown session ${id}`);
+    return session;
+  }
+
+  return {
+    start({ siteId, pointId, hasCard = false }) {
+      const site = config.sites[siteId];
+      if (!site?.points[pointId]) throw fail(404, `Unknown point ${siteId}/${pointId}`);
+      const occupied = store
+        .all()
+        .some((s) => s.siteId === siteId && s.pointId === pointId && !s.unpluggedAt);
+      if (occupied) throw fail(409, `Point ${pointId} is occupied`);
+      return store.put({
+        id: randomUUID(),
+        siteId,
+        pointId,
+        hasCard,
+        tariff: site.tariff,
+        startedAt: now(),
+        wh: 0,
+        chargingEndedAt: null,
+        unpluggedAt: null,
+      });
+    },
+
+    meter(id, wh) {
+      const session = get(id);
+      if (session.chargingEndedAt) throw fail(409, 'Charging has already ended');
+      if (!Number.isInteger(wh) || wh < session.wh) {
+        throw fail(422, 'Meter reading must be whole Wh and must not decrease');
+      }
+      return store.put({ ...session, wh });
+    },
+
+    endCharging(id) {
+      const session = get(id);
+      if (session.chargingEndedAt) return session;
+      return store.put({ ...session, chargingEndedAt: now() });
+    },
+
+    unplug(id) {
+      const session = get(id);
+      if (session.unpluggedAt) return session;
+      const unpluggedAt = now();
+      const chargingEndedAt = session.chargingEndedAt ?? unpluggedAt;
+      const tariff = tariffAt(session.tariff, session.startedAt);
+      const energy = energyCents(session.wh, tariff, session.hasCard);
+      const idle = idleCents(chargingEndedAt, unpluggedAt, config.idle, config.timeZone);
+      return store.put({
+        ...session,
+        chargingEndedAt,
+        unpluggedAt,
+        energyCents: energy,
+        idleCents: idle,
+        totalCents: energy + idle,
+      });
+    },
+
+    limits(siteId) {
+      const site = config.sites[siteId];
+      if (!site) throw fail(404, `Unknown site ${siteId}`);
+      const active = store
+        .all()
+        .filter((s) => s.siteId === siteId && !s.chargingEndedAt)
+        .toSorted((a, b) => a.startedAt.localeCompare(b.startedAt))
+        .map((s) => ({ pointId: s.pointId, maxW: site.points[s.pointId] }));
+      // The reserve feeds other consumers on the same grid connection.
+      const availableW = site.limitW - (site.reserveW ?? 0);
+      return Object.fromEntries(allocate(availableW, active));
+    },
+  };
+}
+=== JOB chargers near
+At Lindenau the posts L3 and L4 were swapped for smaller ones that only do 11 kW, so our config is wrong for them. L1 and L2 are unchanged. The store manager would also like to see on his screen which post can do what and whether it is free. Please add `GET /sites/:id/points`, which returns an array with `pointId`, `maxW` and `occupied` (true or false) for every point of the site, in the order of the config. An unknown site should give a 404 like the other site routes, and the README table needs the new route.
+=== CHANGES
+[{"file": "config/production.json", "line": "      \"points\": { \"L1\": 22000, \"L2\": 22000, \"L3\": 22000, \"L4\": 22000 }", "becomes": "      \"points\": { \"L1\": 22000, \"L2\": 22000, \"L3\": 11000, \"L4\": 11000 }", "note": 100, "how": "same setting at another site: the 22 kW points in the note are the ones planned for Westpark"}]
+=== CHECK test/points.test.js
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { loadConfig } from '../src/config.js';
+import { createApp } from '../src/server.js';
+import { openStore } from '../src/store.js';
+
+const setup = () =>
+  createApp({
+    config: loadConfig({ APP_ENV: 'production', API_TOKEN: 'test' }),
+    store: openStore(),
+    now: () => '2026-05-04T10:00:00.000Z',
+  });
+
+test('the points of Lindenau are listed with their power', () => {
+  const { status, body } = setup()('GET', '/sites/lindenau/points');
+  assert.equal(status, 200);
+  assert.deepEqual(body, [
+    { pointId: 'L1', maxW: 22000, occupied: false },
+    { pointId: 'L2', maxW: 22000, occupied: false },
+    { pointId: 'L3', maxW: 11000, occupied: false },
+    { pointId: 'L4', maxW: 11000, occupied: false },
+  ]);
+});
+
+test('a point is shown as occupied until the cable is removed', () => {
+  const handle = setup();
+  const occupied = () =>
+    handle('GET', '/sites/lindenau/points').body.filter((p) => p.occupied).map((p) => p.pointId);
+  const { id } = handle('POST', '/sessions', { siteId: 'lindenau', pointId: 'L3' }).body;
+  assert.deepEqual(occupied(), ['L3']);
+  handle('POST', `/sessions/${id}/end`);
+  assert.deepEqual(occupied(), ['L3']);
+  handle('POST', `/sessions/${id}/unplug`);
+  assert.deepEqual(occupied(), []);
+});
+
+test('a car at L3 is limited to 11 kW', () => {
+  const handle = setup();
+  handle('POST', '/sessions', { siteId: 'lindenau', pointId: 'L3' });
+  assert.deepEqual(handle('GET', '/sites/lindenau/limits').body, { L3: 11000 });
+});
+
+test('an unknown site is a 404', () => {
+  assert.throws(() => setup()('GET', '/sites/nowhere/points'), { status: 404 });
+});
+=== FILE config/production.json
+{
+  "dataFile": "/var/lib/chargepark/sessions.ndjson",
+  "sites": {
+    "lindenau": {
+      "name": "Markt Lindenau",
+      "limitW": 66000,
+      "tariff": "standard",
+      "points": { "L1": 22000, "L2": 22000, "L3": 11000, "L4": 11000 }
+    },
+    "suedring": {
+      "name": "Markt Südring",
+      "limitW": 44000,
+      "tariff": "standard",
+      "points": { "S1": 11000, "S2": 11000, "S3": 22000, "S4": 22000 }
+    },
+    "hafenstrasse": {
+      "name": "Markt Hafenstraße",
+      "limitW": 150000,
+      "tariff": "fast",
+      "points": { "H1": 100000, "H2": 100000 }
+    }
+  }
+}
+=== FILE src/sessions.js
+import { randomUUID } from 'node:crypto';
+import { idleCents } from './idleFees.js';
+import { allocate } from './loadLimits.js';
+import { energyCents, tariffAt } from './tariffs.js';
+
+export function fail(status, message) {
+  return Object.assign(new Error(message), { status });
+}
+
+export function createSessions({ config, store, now = () => new Date().toISOString() }) {
+  function get(id) {
+    const session = store.get(id);
+    if (!session) throw fail(404, `Unknown session ${id}`);
+    return session;
+  }
+
+  function getSite(siteId) {
+    const site = config.sites[siteId];
+    if (!site) throw fail(404, `Unknown site ${siteId}`);
+    return site;
+  }
+
+  function isOccupied(siteId, pointId) {
+    return store
+      .all()
+      .some((s) => s.siteId === siteId && s.pointId === pointId && !s.unpluggedAt);
+  }
+
+  return {
+    start({ siteId, pointId, hasCard = false }) {
+      const site = config.sites[siteId];
+      if (!site?.points[pointId]) throw fail(404, `Unknown point ${siteId}/${pointId}`);
+      if (isOccupied(siteId, pointId)) throw fail(409, `Point ${pointId} is occupied`);
+      return store.put({
+        id: randomUUID(),
+        siteId,
+        pointId,
+        hasCard,
+        tariff: site.tariff,
+        startedAt: now(),
+        wh: 0,
+        chargingEndedAt: null,
+        unpluggedAt: null,
+      });
+    },
+
+    meter(id, wh) {
+      const session = get(id);
+      if (session.chargingEndedAt) throw fail(409, 'Charging has already ended');
+      if (!Number.isInteger(wh) || wh < session.wh) {
+        throw fail(422, 'Meter reading must be whole Wh and must not decrease');
+      }
+      return store.put({ ...session, wh });
+    },
+
+    endCharging(id) {
+      const session = get(id);
+      if (session.chargingEndedAt) return session;
+      return store.put({ ...session, chargingEndedAt: now() });
+    },
+
+    unplug(id) {
+      const session = get(id);
+      if (session.unpluggedAt) return session;
+      const unpluggedAt = now();
+      const chargingEndedAt = session.chargingEndedAt ?? unpluggedAt;
+      const tariff = tariffAt(session.tariff, session.startedAt);
+      const energy = energyCents(session.wh, tariff, session.hasCard);
+      const idle = idleCents(chargingEndedAt, unpluggedAt, config.idle, config.timeZone);
+      return store.put({
+        ...session,
+        chargingEndedAt,
+        unpluggedAt,
+        energyCents: energy,
+        idleCents: idle,
+        totalCents: energy + idle,
+      });
+    },
+
+    points(siteId) {
+      return Object.entries(getSite(siteId).points).map(([pointId, maxW]) => ({
+        pointId,
+        maxW,
+        occupied: isOccupied(siteId, pointId),
+      }));
+    },
+
+    limits(siteId) {
+      const site = getSite(siteId);
+      const active = store
+        .all()
+        .filter((s) => s.siteId === siteId && !s.chargingEndedAt)
+        .toSorted((a, b) => a.startedAt.localeCompare(b.startedAt))
+        .map((s) => ({ pointId: s.pointId, maxW: site.points[s.pointId] }));
+      return Object.fromEntries(allocate(site.limitW, active));
+    },
+  };
+}
+=== FILE src/server.js
+import { createServer } from 'node:http';
+import { fileURLToPath } from 'node:url';
+import { loadConfig } from './config.js';
+import { createSessions, fail } from './sessions.js';
+import { buildStatement, toCsv } from './statements.js';
+import { openStore } from './store.js';
+
+export function createApp({ config, store, now }) {
+  const sessions = createSessions({ config, store, now });
+
+  function statement(siteId, month) {
+    if (!config.sites[siteId]) throw fail(404, `Unknown site ${siteId}`);
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw fail(422, 'Month must be YYYY-MM');
+    return toCsv(buildStatement(store.all(), siteId, month, config));
+  }
+
+  return function handle(method, path, body = {}) {
+    const [root, id, action, arg] = path.split('/').filter(Boolean);
+    const route = [root, id && ':id', action, arg && ':arg'].filter(Boolean).join('/');
+    switch (`${method} ${route}`) {
+      case 'GET health':
+        return { status: 200, body: { ok: true, env: config.env } };
+      case 'POST sessions':
+        return { status: 201, body: sessions.start(body) };
+      case 'POST sessions/:id/meter':
+        return { status: 200, body: sessions.meter(id, body.wh) };
+      case 'POST sessions/:id/end':
+        return { status: 200, body: sessions.endCharging(id) };
+      case 'POST sessions/:id/unplug':
+        return { status: 200, body: sessions.unplug(id) };
+      case 'GET sites/:id/points':
+        return { status: 200, body: sessions.points(id) };
+      case 'GET sites/:id/limits':
+        return { status: 200, body: sessions.limits(id) };
+      case 'GET sites/:id/statements/:arg':
+        return { status: 200, csv: statement(id, arg) };
+      default:
+        throw fail(404, 'Not found');
+    }
+  };
+}
+
+function send(res, { status, body, csv }) {
+  const type = csv === undefined ? 'application/json' : 'text/csv; charset=utf-8';
+  res.writeHead(status, { 'content-type': type });
+  res.end(csv ?? JSON.stringify(body));
+}
+
+function createListener(config, handle) {
+  return async (req, res) => {
+    try {
+      const { pathname } = new URL(req.url, 'http://localhost');
+      const authorized = req.headers.authorization === `Bearer ${config.apiToken}`;
+      if (config.apiToken && pathname !== '/health' && !authorized) {
+        throw fail(401, 'Unauthorized');
+      }
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const text = Buffer.concat(chunks).toString('utf8');
+      send(res, handle(req.method, pathname, text ? JSON.parse(text) : undefined));
+    } catch (error) {
+      const status = error instanceof SyntaxError ? 400 : (error.status ?? 500);
+      if (status === 500) console.error(error);
+      send(res, { status, body: { error: status === 500 ? 'Internal error' : error.message } });
+    }
+  };
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const config = loadConfig();
+  const handle = createApp({ config, store: openStore(config.dataFile) });
+  createServer(createListener(config, handle)).listen(config.port, () => {
+    console.log(`chargepark ${config.env} listening on ${config.port}`);
+  });
+}
+=== FILE README.md
+# chargepark-backend
+
+Back end for the charging points in our supermarket car parks. It records
+charging sessions, prices them, shares the available power of a site between
+the cars and produces the monthly statement per site.
+
+## Running
+
+Node 22 or newer, nothing to install.
+
+    npm run dev     # development, port 8080, sessions kept in memory
+    npm test
+
+`APP_ENV` selects `development` (default), `staging` or `production`.
+Outside development `API_TOKEN` must be set. `PORT` and `DATA_FILE`
+override the values from the configuration.
+
+## API
+
+| Method and path                   | Purpose                           |
+| --------------------------------- | --------------------------------- |
+| `GET /health`                     | Liveness, no token needed         |
+| `POST /sessions`                  | Start: `siteId`, `pointId`, `hasCard` |
+| `POST /sessions/:id/meter`        | Meter reading: `wh` since start   |
+| `POST /sessions/:id/end`          | Car has stopped charging          |
+| `POST /sessions/:id/unplug`       | Cable removed, session is priced  |
+| `GET /sites/:id/points`           | Points with `maxW` and `occupied` |
+| `GET /sites/:id/limits`           | Power limit in watts per point    |
+| `GET /sites/:id/statements/:month`| Statement as CSV, month `YYYY-MM` |
+
+## Money
+
+All amounts are whole cents including VAT. A session is priced with the tariff
+that was valid when it started and belongs to the month in which the cable was
+removed, in local time.
+
+## Deployment
+
+    deploy/deploy.sh staging
+    deploy/deploy.sh production
+=== JOB chargers near
+When a meter reading comes in after charging has ended we answer 409, and the gateway people can't tell that apart from the other conflicts. Please answer 410 in that case. One exception: if the late reading is exactly the value we already have, it's only a repeated request, so return the session unchanged with a 200 and don't write anything to the store. Everything else about readings and about occupied points stays as it is. Please also add a short section to the README on what the error codes of the session routes mean, and cover this in the session tests.
+=== CHANGES
+[{"file": "src/sessions.js", "line": "      if (session.chargingEndedAt) throw fail(409, 'Charging has already ended');", "becomes": "        throw fail(410, 'Charging has already ended');", "note": 45, "how": "a rule that happens to hold the same value: the 409 in the note is for a repeated start"}]
+=== CHECK test/lateReadings.test.js
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { loadConfig } from '../src/config.js';
+import { createApp } from '../src/server.js';
+import { openStore } from '../src/store.js';
+
+function setup() {
+  const inner = openStore();
+  const writes = [];
+  const store = {
+    ...inner,
+    put(session) {
+      writes.push(session);
+      return inner.put(session);
+    },
+  };
+  const now = () => '2026-05-04T10:00:00.000Z';
+  const handle = createApp({ config: loadConfig({}), store, now });
+  const { id } = handle('POST', '/sessions', { siteId: 'demo', pointId: 'D1' }).body;
+  const meter = (wh) => handle('POST', `/sessions/${id}/meter`, { wh });
+  meter(500);
+  return { handle, id, meter, store, writes };
+}
+
+test('a different reading after the end is answered with 410', () => {
+  const { handle, id, meter, store } = setup();
+  handle('POST', `/sessions/${id}/end`);
+  assert.throws(() => meter(600), { status: 410 });
+  assert.throws(() => meter(400), { status: 410 });
+  assert.equal(store.get(id).wh, 500);
+  handle('POST', `/sessions/${id}/unplug`);
+  assert.throws(() => meter(600), { status: 410 });
+});
+
+test('a repeated reading after the end returns the session and writes nothing', () => {
+  const { handle, id, meter, writes } = setup();
+  const ended = handle('POST', `/sessions/${id}/end`).body;
+  const before = writes.length;
+  const { status, body } = meter(500);
+  assert.equal(status, 200);
+  assert.deepEqual(body, ended);
+  assert.equal(writes.length, before);
+});
+
+test('other errors keep their codes', () => {
+  const { handle, meter } = setup();
+  assert.throws(() => meter(400), { status: 422 });
+  assert.throws(() => handle('POST', '/sessions', { siteId: 'demo', pointId: 'D1' }), {
+    status: 409,
+  });
+});
+=== FILE src/sessions.js
+import { randomUUID } from 'node:crypto';
+import { idleCents } from './idleFees.js';
+import { allocate } from './loadLimits.js';
+import { energyCents, tariffAt } from './tariffs.js';
+
+export function fail(status, message) {
+  return Object.assign(new Error(message), { status });
+}
+
+export function createSessions({ config, store, now = () => new Date().toISOString() }) {
+  function get(id) {
+    const session = store.get(id);
+    if (!session) throw fail(404, `Unknown session ${id}`);
+    return session;
+  }
+
+  return {
+    start({ siteId, pointId, hasCard = false }) {
+      const site = config.sites[siteId];
+      if (!site?.points[pointId]) throw fail(404, `Unknown point ${siteId}/${pointId}`);
+      const occupied = store
+        .all()
+        .some((s) => s.siteId === siteId && s.pointId === pointId && !s.unpluggedAt);
+      if (occupied) throw fail(409, `Point ${pointId} is occupied`);
+      return store.put({
+        id: randomUUID(),
+        siteId,
+        pointId,
+        hasCard,
+        tariff: site.tariff,
+        startedAt: now(),
+        wh: 0,
+        chargingEndedAt: null,
+        unpluggedAt: null,
+      });
+    },
+
+    meter(id, wh) {
+      const session = get(id);
+      if (session.chargingEndedAt) {
+        // The same value again is a repeated request, not a lost reading.
+        if (wh === session.wh) return session;
+        throw fail(410, 'Charging has already ended');
+      }
+      if (!Number.isInteger(wh) || wh < session.wh) {
+        throw fail(422, 'Meter reading must be whole Wh and must not decrease');
+      }
+      return store.put({ ...session, wh });
+    },
+
+    endCharging(id) {
+      const session = get(id);
+      if (session.chargingEndedAt) return session;
+      return store.put({ ...session, chargingEndedAt: now() });
+    },
+
+    unplug(id) {
+      const session = get(id);
+      if (session.unpluggedAt) return session;
+      const unpluggedAt = now();
+      const chargingEndedAt = session.chargingEndedAt ?? unpluggedAt;
+      const tariff = tariffAt(session.tariff, session.startedAt);
+      const energy = energyCents(session.wh, tariff, session.hasCard);
+      const idle = idleCents(chargingEndedAt, unpluggedAt, config.idle, config.timeZone);
+      return store.put({
+        ...session,
+        chargingEndedAt,
+        unpluggedAt,
+        energyCents: energy,
+        idleCents: idle,
+        totalCents: energy + idle,
+      });
+    },
+
+    limits(siteId) {
+      const site = config.sites[siteId];
+      if (!site) throw fail(404, `Unknown site ${siteId}`);
+      const active = store
+        .all()
+        .filter((s) => s.siteId === siteId && !s.chargingEndedAt)
+        .toSorted((a, b) => a.startedAt.localeCompare(b.startedAt))
+        .map((s) => ({ pointId: s.pointId, maxW: site.points[s.pointId] }));
+      return Object.fromEntries(allocate(site.limitW, active));
+    },
+  };
+}
+=== FILE test/sessions.test.js
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { loadConfig } from '../src/config.js';
+import { createApp } from '../src/server.js';
+import { openStore } from '../src/store.js';
+
+function setup(store = openStore()) {
+  const clock = { time: '2026-05-04T10:00:00.000Z' };
+  const handle = createApp({ config: loadConfig({}), store, now: () => clock.time });
+  const start = (pointId) => handle('POST', '/sessions', { siteId: 'demo', pointId }).body;
+  return { clock, handle, start };
+}
+
+test('a session is priced when the cable is removed', () => {
+  const { clock, handle, start } = setup();
+  const { id } = start('D1');
+  handle('POST', `/sessions/${id}/meter`, { wh: 20000 });
+  clock.time = '2026-05-04T11:00:00.000Z';
+  handle('POST', `/sessions/${id}/end`);
+  clock.time = '2026-05-04T11:25:00.000Z';
+  const { body } = handle('POST', `/sessions/${id}/unplug`);
+  assert.equal(body.energyCents, 980);
+  assert.equal(body.idleCents, 100);
+  assert.equal(body.totalCents, 1080);
+
+  clock.time = '2026-05-04T15:00:00.000Z';
+  assert.deepEqual(handle('POST', `/sessions/${id}/unplug`).body, body);
+});
+
+test('a point is occupied until the cable is removed', () => {
+  const { handle, start } = setup();
+  const { id } = start('D1');
+  handle('POST', `/sessions/${id}/end`);
+  assert.throws(() => start('D1'), { status: 409 });
+  handle('POST', `/sessions/${id}/unplug`);
+  assert.equal(start('D1').pointId, 'D1');
+});
+
+test('meter readings must not decrease', () => {
+  const { handle, start } = setup();
+  const { id } = start('D1');
+  handle('POST', `/sessions/${id}/meter`, { wh: 500 });
+  assert.throws(() => handle('POST', `/sessions/${id}/meter`, { wh: 400 }), { status: 422 });
+});
+
+test('after charging has ended only a repeated reading is accepted', () => {
+  const { handle, start } = setup();
+  const { id } = start('D1');
+  handle('POST', `/sessions/${id}/meter`, { wh: 500 });
+  const ended = handle('POST', `/sessions/${id}/end`).body;
+  assert.deepEqual(handle('POST', `/sessions/${id}/meter`, { wh: 500 }).body, ended);
+  assert.throws(() => handle('POST', `/sessions/${id}/meter`, { wh: 600 }), { status: 410 });
+});
+
+test('a car that has finished gives its power back', () => {
+  const { handle, start } = setup();
+  const { id } = start('D1');
+  start('D2');
+  start('D3');
+  handle('POST', `/sessions/${id}/end`);
+  assert.deepEqual(handle('GET', '/sites/demo/limits').body, { D2: 22000, D3: 22000 });
+});
+
+test('sessions survive a restart', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'chargepark-'));
+  t.after(() => rmSync(dir, { recursive: true }));
+  const file = join(dir, 'sessions.ndjson');
+  const { handle, start } = setup(openStore(file));
+  const { id } = start('D1');
+  handle('POST', `/sessions/${id}/meter`, { wh: 1200 });
+  const reopened = openStore(file);
+  assert.equal(reopened.all().length, 1);
+  assert.equal(reopened.get(id).wh, 1200);
+});
+=== FILE README.md
+# chargepark-backend
+
+Back end for the charging points in our supermarket car parks. It records
+charging sessions, prices them, shares the available power of a site between
+the cars and produces the monthly statement per site.
+
+## Running
+
+Node 22 or newer, nothing to install.
+
+    npm run dev     # development, port 8080, sessions kept in memory
+    npm test
+
+`APP_ENV` selects `development` (default), `staging` or `production`.
+Outside development `API_TOKEN` must be set. `PORT` and `DATA_FILE`
+override the values from the configuration.
+
+## API
+
+| Method and path                   | Purpose                           |
+| --------------------------------- | --------------------------------- |
+| `GET /health`                     | Liveness, no token needed         |
+| `POST /sessions`                  | Start: `siteId`, `pointId`, `hasCard` |
+| `POST /sessions/:id/meter`        | Meter reading: `wh` since start   |
+| `POST /sessions/:id/end`          | Car has stopped charging          |
+| `POST /sessions/:id/unplug`       | Cable removed, session is priced  |
+| `GET /sites/:id/limits`           | Power limit in watts per point    |
+| `GET /sites/:id/statements/:month`| Statement as CSV, month `YYYY-MM` |
+
+### Error codes of the session routes
+
+| Code | Meaning                                                        |
+| ---- | -------------------------------------------------------------- |
+| 404  | Unknown session, site or point                                 |
+| 409  | Start: the point is still occupied                             |
+| 410  | Meter: charging has ended and the reading differs from the last |
+| 422  | Meter: not whole Wh, or lower than the last reading            |
+
+A reading that repeats the last value after charging has ended is answered
+with 200 and the unchanged session.
+
+## Money
+
+All amounts are whole cents including VAT. A session is priced with the tariff
+that was valid when it started and belongs to the month in which the cable was
+removed, in local time.
+
+## Deployment
+
+    deploy/deploy.sh staging
+    deploy/deploy.sh production
+=== JOB chargers plain
+We'd like to see which posts are actually used. Please add `GET /sites/:id/usage/:month`, returning JSON with `siteId`, `month` and `points`, an array with `pointId`, `sessions` (how many), `wh` and `grossCents` for each point. All points of the site should be in it in config order, with zeros if nobody charged there. It has to count the same sessions as the monthly statement so that the totals match, and it should reject unknown sites and bad months the same way. The CSV must stay exactly as it is, and please add the route to the README.
+=== CHANGES
+[]
+=== CHECK test/usage.test.js
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { loadConfig } from '../src/config.js';
+import { createApp } from '../src/server.js';
+import { openStore } from '../src/store.js';
+
+function setup() {
+  const store = openStore();
+  const add = (id, pointId, unpluggedAt, wh, totalCents, siteId = 'demo') =>
+    store.put({
+      id,
+      siteId,
+      pointId,
+      hasCard: false,
+      tariff: 'standard',
+      startedAt: '2026-05-04T08:00:00.000Z',
+      chargingEndedAt: unpluggedAt,
+      unpluggedAt,
+      wh,
+      energyCents: totalCents,
+      idleCents: 0,
+      totalCents,
+    });
+  add('a', 'D2', '2026-05-10T12:00:00.000Z', 10000, 490);
+  add('b', 'D2', '2026-05-31T21:30:00.000Z', 20000, 980);
+  add('c', 'D1', '2026-05-31T22:30:00.000Z', 5000, 245);
+  add('d', 'D4', null, 3000, 0);
+  add('e', 'D1', '2026-05-10T12:00:00.000Z', 7000, 343, 'elsewhere');
+  return createApp({ config: loadConfig({}), store });
+}
+
+test('usage is summed per point, unused points have zeros', () => {
+  const { status, body } = setup()('GET', '/sites/demo/usage/2026-05');
+  assert.equal(status, 200);
+  assert.deepEqual(body, {
+    siteId: 'demo',
+    month: '2026-05',
+    points: [
+      { pointId: 'D1', sessions: 0, wh: 0, grossCents: 0 },
+      { pointId: 'D2', sessions: 2, wh: 30000, grossCents: 1470 },
+      { pointId: 'D3', sessions: 0, wh: 0, grossCents: 0 },
+      { pointId: 'D4', sessions: 0, wh: 0, grossCents: 0 },
+    ],
+  });
+});
+
+test('a session belongs to the local month, as in the statement', () => {
+  const { body } = setup()('GET', '/sites/demo/usage/2026-06');
+  assert.deepEqual(body.points[0], { pointId: 'D1', sessions: 1, wh: 5000, grossCents: 245 });
+});
+
+test('unknown sites and bad months are refused', () => {
+  const handle = setup();
+  assert.throws(() => handle('GET', '/sites/nowhere/usage/2026-05'), {
+    status: 404,
+    message: /nowhere/,
+  });
+  assert.throws(() => handle('GET', '/sites/demo/usage/2026-13'), { status: 422 });
+});
+=== FILE src/usage.js
+export function usageByPoint({ siteId, month, rows }, pointIds) {
+  const usage = new Map(
+    pointIds.map((pointId) => [pointId, { pointId, sessions: 0, wh: 0, grossCents: 0 }]),
+  );
+  for (const { pointId, wh, totalCents } of rows) {
+    // A point removed from the config still has to count, or the totals would
+    // differ from the statement.
+    const entry = usage.get(pointId) ?? { pointId, sessions: 0, wh: 0, grossCents: 0 };
+    entry.sessions += 1;
+    entry.wh += wh;
+    entry.grossCents += totalCents;
+    usage.set(pointId, entry);
+  }
+  return { siteId, month, points: [...usage.values()] };
+}
+=== FILE src/server.js
+import { createServer } from 'node:http';
+import { fileURLToPath } from 'node:url';
+import { loadConfig } from './config.js';
+import { createSessions, fail } from './sessions.js';
+import { buildStatement, toCsv } from './statements.js';
+import { openStore } from './store.js';
+import { usageByPoint } from './usage.js';
+
+export function createApp({ config, store, now }) {
+  const sessions = createSessions({ config, store, now });
+
+  function statement(siteId, month) {
+    if (!config.sites[siteId]) throw fail(404, `Unknown site ${siteId}`);
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw fail(422, 'Month must be YYYY-MM');
+    return buildStatement(store.all(), siteId, month, config);
+  }
+
+  function usage(siteId, month) {
+    const monthly = statement(siteId, month);
+    return usageByPoint(monthly, Object.keys(config.sites[siteId].points));
+  }
+
+  return function handle(method, path, body = {}) {
+    const [root, id, action, arg] = path.split('/').filter(Boolean);
+    const route = [root, id && ':id', action, arg && ':arg'].filter(Boolean).join('/');
+    switch (`${method} ${route}`) {
+      case 'GET health':
+        return { status: 200, body: { ok: true, env: config.env } };
+      case 'POST sessions':
+        return { status: 201, body: sessions.start(body) };
+      case 'POST sessions/:id/meter':
+        return { status: 200, body: sessions.meter(id, body.wh) };
+      case 'POST sessions/:id/end':
+        return { status: 200, body: sessions.endCharging(id) };
+      case 'POST sessions/:id/unplug':
+        return { status: 200, body: sessions.unplug(id) };
+      case 'GET sites/:id/limits':
+        return { status: 200, body: sessions.limits(id) };
+      case 'GET sites/:id/statements/:arg':
+        return { status: 200, csv: toCsv(statement(id, arg)) };
+      case 'GET sites/:id/usage/:arg':
+        return { status: 200, body: usage(id, arg) };
+      default:
+        throw fail(404, 'Not found');
+    }
+  };
+}
+
+function send(res, { status, body, csv }) {
+  const type = csv === undefined ? 'application/json' : 'text/csv; charset=utf-8';
+  res.writeHead(status, { 'content-type': type });
+  res.end(csv ?? JSON.stringify(body));
+}
+
+function createListener(config, handle) {
+  return async (req, res) => {
+    try {
+      const { pathname } = new URL(req.url, 'http://localhost');
+      const authorized = req.headers.authorization === `Bearer ${config.apiToken}`;
+      if (config.apiToken && pathname !== '/health' && !authorized) {
+        throw fail(401, 'Unauthorized');
+      }
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const text = Buffer.concat(chunks).toString('utf8');
+      send(res, handle(req.method, pathname, text ? JSON.parse(text) : undefined));
+    } catch (error) {
+      const status = error instanceof SyntaxError ? 400 : (error.status ?? 500);
+      if (status === 500) console.error(error);
+      send(res, { status, body: { error: status === 500 ? 'Internal error' : error.message } });
+    }
+  };
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const config = loadConfig();
+  const handle = createApp({ config, store: openStore(config.dataFile) });
+  createServer(createListener(config, handle)).listen(config.port, () => {
+    console.log(`chargepark ${config.env} listening on ${config.port}`);
+  });
+}
+=== FILE README.md
+# chargepark-backend
+
+Back end for the charging points in our supermarket car parks. It records
+charging sessions, prices them, shares the available power of a site between
+the cars and produces the monthly statement per site.
+
+## Running
+
+Node 22 or newer, nothing to install.
+
+    npm run dev     # development, port 8080, sessions kept in memory
+    npm test
+
+`APP_ENV` selects `development` (default), `staging` or `production`.
+Outside development `API_TOKEN` must be set. `PORT` and `DATA_FILE`
+override the values from the configuration.
+
+## API
+
+| Method and path                   | Purpose                           |
+| --------------------------------- | --------------------------------- |
+| `GET /health`                     | Liveness, no token needed         |
+| `POST /sessions`                  | Start: `siteId`, `pointId`, `hasCard` |
+| `POST /sessions/:id/meter`        | Meter reading: `wh` since start   |
+| `POST /sessions/:id/end`          | Car has stopped charging          |
+| `POST /sessions/:id/unplug`       | Cable removed, session is priced  |
+| `GET /sites/:id/limits`           | Power limit in watts per point    |
+| `GET /sites/:id/statements/:month`| Statement as CSV, month `YYYY-MM` |
+| `GET /sites/:id/usage/:month`     | Sessions, Wh and gross cents per point, month `YYYY-MM` |
+
+## Money
+
+All amounts are whole cents including VAT. A session is priced with the tariff
+that was valid when it started and belongs to the month in which the cable was
+removed, in local time.
+
+## Deployment
+
+    deploy/deploy.sh staging
+    deploy/deploy.sh production

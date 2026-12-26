@@ -1,0 +1,457 @@
+[
+ {
+  "job": 1,
+  "note": "Parcel sizes are S, M and L, defined as `SIZES` in `parcels/rates.py`.",
+  "id": 38,
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 1,
+  "note": "The `cli.py` commands have no tests of their own, so check a change there by hand against staging.",
+  "id": 47,
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 2,
+  "note": "Reminders are only recorded in the `reminders` table by this service; sending the text messages happens elsewhere.",
+  "id": 31,
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 2,
+  "note": "Production reminders go out on counted days 3 and 8.",
+  "id": 34,
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 3,
+  "note": "The production shop codes are `north`, `station` and `market`.",
+  "id": 35,
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 4,
+  "note": "Each deploy creates a timestamped directory under `/opt/parcels/releases/` and repoints the `current` symlink.",
+  "id": 19,
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 4,
+  "note": "To roll back, point `/opt/parcels/current` at the previous release; there is no script for it.",
+  "id": 20,
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 4,
+  "note": "deploy.sh never removes old releases, so they pile up on the server and get cleared by hand.",
+  "id": 21,
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 4,
+  "note": "Because the crontab does `cd /opt/parcels/current`, `python3 -m parcels.cli` works there without installing the package.",
+  "id": 64,
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 4,
+  "note": "The deploy needs ssh access with rights to write `/opt/parcels` and `/etc/cron.d`.",
+  "id": 90,
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 5,
+  "note": "Nightly jobs: `remind` at 22:30 and `export` at 22:45, both as the `parcels` user.",
+  "id": 23,
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 6,
+  "note": "In production a reading is stale after 900 seconds; dev allows a full hour.",
+  "id": 16,
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 6,
+  "note": "Alarms currently reach nobody automatically: they are in the log, the database and the report only.",
+  "id": 56,
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 7,
+  "note": "Production runs a 300 second cycle, while dev runs every 10 seconds.",
+  "id": 15,
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 7,
+  "note": "`main()` in the controller has no test; the loop is exercised only through `run_cycle`.",
+  "id": 38,
+  "start": true,
+  "prompt": false
+ },
+ {
+  "job": 8,
+  "note": "`report.py --days` defaults to 7.",
+  "id": 59,
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 10,
+  "note": "Moisture outside 0–100 or temperature outside -30 to 60 °C is treated as a sensor fault and the row is dropped.",
+  "id": 7,
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 11,
+  "note": "The command line entry point is `src/cli.js`, with the commands add, close, list and digest.",
+  "id": 8,
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 11,
+  "note": "Urgent, normal and low are 2, 10 and 20 working days respectively.",
+  "id": 12,
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 12,
+  "note": "The due-soon window is `escalation.warnHoursBefore`, currently 24 clock hours.",
+  "id": 26,
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 12,
+  "note": "Every open emergency ticket is at least \"due soon\" the moment it is checked, because its 4 hours fit inside the 24-hour warning window.",
+  "id": 27,
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 12,
+  "note": "The 24-hour warning is not working-day aware, so a Monday morning deadline only turns \"due soon\" on Sunday, when no digest goes out.",
+  "id": 28,
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 13,
+  "note": "Storage is a single JSON file holding an array of tickets, with no database.",
+  "id": 43,
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 13,
+  "note": "`save` writes to a `.tmp` file and renames it, so a crash mid-write leaves the old file intact.",
+  "id": 44,
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 13,
+  "note": "There is no file locking, so two commands writing at the same moment can lose one of the changes.",
+  "id": 45,
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 13,
+  "note": "In production the tickets live in `/var/lib/helpdesk/tickets.json`, outside the deploy directory.",
+  "id": 47,
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 14,
+  "note": "The digest goes out at 07:00 London time, Monday to Friday, via a systemd timer.",
+  "id": 38,
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 15,
+  "note": "The command line entry point is `src/cli.js`, with the commands add, close, list and digest.",
+  "id": 8,
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 16,
+  "note": "Bookings live only in memory, so every restart or deploy wipes them.",
+  "id": 5,
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 16,
+  "note": "Deploys should happen after the last sailing of the day because of the in-memory bookings.",
+  "id": 6,
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 16,
+  "note": "Booking references look like FB00001 and start over after a restart, so they are not unique over time.",
+  "id": 40,
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 16,
+  "note": "For persistence the team leans towards `node:sqlite` or an append-only JSON file, to avoid adding packages, but nothing is decided.",
+  "id": 68,
+  "start": true,
+  "prompt": false
+ },
+ {
+  "job": 16,
+  "note": "The container restarts automatically after a server reboot, but the bookings from before the reboot are gone.",
+  "id": 80,
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 17,
+  "note": "The peak surcharge is 20 % in June, July and August and applies to cars and motorhomes, never to passengers or bicycles.",
+  "id": 15,
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 17,
+  "note": "The default deck capacity is 120 lane metres, and a sailing entry can override it with its own `laneMetres`.",
+  "id": 18,
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 17,
+  "note": "A registration plate is required for cars and motorhomes but not for bicycles.",
+  "id": 36,
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 18,
+  "note": "Production listens on port 3000, while a local run with no `APP_ENV` uses 8080.",
+  "id": 11,
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 19,
+  "note": "The harbour display shows at most 6 departures in production and 4 by default.",
+  "id": 14,
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 19,
+  "note": "The API has no authentication of its own, so treat it as reachable only from the harbour office network and raise it before anything exposes it wider.",
+  "id": 41,
+  "start": true,
+  "prompt": false
+ },
+ {
+  "job": 19,
+  "note": "No route sets `cancelled` on a sailing, so cancelling one currently means editing config and redeploying.",
+  "id": 45,
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 20,
+  "note": "The peak surcharge is 20 % in June, July and August and applies to cars and motorhomes, never to passengers or bicycles.",
+  "id": 15,
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 21,
+  "note": "Advance repayment is capped at 40 % of net pay per month, set as `max_percent_of_net` in both configs.",
+  "id": 17,
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 22,
+  "note": "Night surcharge runs from 23:00 to 06:00 and is hard-coded as NIGHT_START and NIGHT_END in payrun/surcharges.py, unlike the percentages, which live in the TOML files.",
+  "id": 5,
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 23,
+  "note": "The server keeps the five newest folders in /opt/payrun/releases and deletes older ones on each deploy.",
+  "id": 28,
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 24,
+  "note": "The project sticks to the Python 3.12 standard library, so there is no requirements file and no virtualenv to set up.",
+  "id": 2,
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 25,
+  "note": "The pay date is the 10th of the following month and moves to the last working day before it if it falls on a weekend or holiday.",
+  "id": 19,
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 25,
+  "note": "The December 2026 wages are due on Friday 8 January 2027, since the 10th is a Sunday.",
+  "id": 20,
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 26,
+  "note": "Production allows 120 MB uploads because plans from the large-format scanner get close to 100 MB; everywhere else it's 50.",
+  "id": 26,
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 28,
+  "note": "A failed thumbnail never blocks an intake: `render` logs a warning and returns `None`, and the nightly cron job tries again.",
+  "id": 24,
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 28,
+  "note": "There is no migration tool: `db.connect` runs `CREATE TABLE IF NOT EXISTS` each time, so a new column on an existing table needs a manual `ALTER TABLE` on both servers.",
+  "id": 38,
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 29,
+  "note": "One deletion run handles at most `deletion_batch` documents (200 in production, 20 on staging); the rest waits for the following Sunday.",
+  "id": 28,
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 30,
+  "note": "There is no migration tool: `db.connect` runs `CREATE TABLE IF NOT EXISTS` each time, so a new column on an existing table needs a manual `ALTER TABLE` on both servers.",
+  "id": 38,
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 30,
+  "note": "`sqlite3.connect` gets a 30 second timeout because intake during the deletion run used to fail with \"database is locked\".",
+  "id": 69,
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 31,
+  "note": "A second yellow in the same match is entered as one red card, not as two yellows.",
+  "id": 14,
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 31,
+  "note": "Five yellows cost one match and a red costs two; both rules are set in the `suspensions` block of the defaults.",
+  "id": 27,
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 32,
+  "note": "The mail service is called with a 15 second timeout and is not retried.",
+  "id": 45,
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 32,
+  "note": "Nothing records that an issue was sent, so running `--send` twice mails everybody twice.",
+  "id": 47,
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 33,
+  "note": "Kick-off is 10:30 for every generated match, taken from `kickoff` in the config.",
+  "id": 35,
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 34,
+  "note": "Season data lives in `/srv/league/data` on both servers, outside the release directories, so a deploy never touches it.",
+  "id": 21,
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 35,
+  "note": "The newsletter goes out on Thursdays at 18:00 through cron on the production server, and that crontab is not in the repo.",
+  "id": 12,
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 35,
+  "note": "If the Thursday issue fails, running `newsletter --send` by hand on the server is enough; add `--date` if it is no longer the same day.",
+  "id": 46,
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 36,
+  "note": "The idle fee is 10 cents per full minute after 15 minutes of grace, capped at 12 euros per session.",
+  "id": 10,
+  "start": false,
+  "prompt": true
+ },
+ {
+  "job": 39,
+  "note": "Tests go through the function returned by `createApp` (method, path, body) and must not open sockets.",
+  "id": 40,
+  "start": true,
+  "prompt": false
+ },
+ {
+  "job": 40,
+  "note": "`MIN_W` is 4200 because most cars stop charging below 6 A on three phases.",
+  "id": 17,
+  "start": false,
+  "prompt": false
+ },
+ {
+  "job": 40,
+  "note": "When a site has too little power for everyone, the cars that arrived last get a limit of 0 until someone finishes. First come, first served was the store managers' choice.",
+  "id": 18,
+  "start": false,
+  "prompt": true
+ }
+]

@@ -1,0 +1,884 @@
+=== FILE README.md
+# Town hall document archive
+
+Keeps the closed files of the town hall: takes documents in, controls who may
+read them, renders thumbnails and deletes what has passed its retention period.
+
+Python 3.12, standard library only. Thumbnails need `pdftoppm` (poppler-utils)
+and `convert` (ImageMagick) on the host; the tests do not.
+
+## Usage
+
+    python3 -m archive.cli intake scan.pdf --title "Invoice 2291" \
+        --department finance --category invoice --closed-on 2024-03-31
+    python3 -m archive.cli close 17 2024-12-02
+    python3 -m archive.cli hold 17 on
+    python3 -m archive.cli thumbnails
+    python3 -m archive.cli delete --dry-run
+
+`ARCHIVE_ENV` selects a table in `config/settings.toml` (`dev` by default).
+`ARCHIVE_DATA_DIR` overrides the data directory.
+
+## Retention
+
+A period starts at the end of the calendar year in which the file was closed.
+Documents without a closing date, permanent categories and documents under
+legal hold are never deleted. The periods are in `archive/retention.py`.
+
+## Tests
+
+    python3 -m unittest discover -s tests -t .
+
+## Deployment
+
+`deploy/deploy.sh staging` or `deploy/deploy.sh production`. CI deploys `main`
+to staging; production is a manual job on tags. To roll back, point
+`/opt/archive/current` at an older directory in `/opt/archive/releases`.
+=== FILE archive/__init__.py
+"""Document archive of the town hall."""
+
+__version__ = "1.8.2"
+=== FILE archive/config.py
+"""Settings per environment, read from config/settings.toml."""
+
+import os
+import tomllib
+from dataclasses import dataclass
+from pathlib import Path
+
+CONFIG_FILE = Path(__file__).resolve().parent.parent / "config" / "settings.toml"
+
+
+class ConfigError(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class Settings:
+    env: str
+    data_dir: Path
+    max_upload_mb: int
+    thumbnail_width: int
+    thumbnail_timeout_s: int
+    deletion_batch: int
+    deletion_dry_run: bool
+
+    @property
+    def database(self) -> Path:
+        return self.data_dir / "archive.sqlite3"
+
+    @property
+    def originals(self) -> Path:
+        return self.data_dir / "originals"
+
+    @property
+    def thumbnails(self) -> Path:
+        return self.data_dir / "thumbnails"
+
+
+def load(env: str | None = None, path: Path = CONFIG_FILE) -> Settings:
+    env = env or os.environ.get("ARCHIVE_ENV", "dev")
+    with open(path, "rb") as handle:
+        tables = tomllib.load(handle)
+    if env == "defaults" or env not in tables:
+        raise ConfigError(f"unknown environment: {env}")
+    values = {**tables["defaults"], **tables[env]}
+    configured_dir = values.pop("data_dir")
+    data_dir = Path(os.environ.get("ARCHIVE_DATA_DIR", configured_dir))
+    return Settings(env=env, data_dir=data_dir, **values)
+=== FILE archive/db.py
+"""SQLite storage for document metadata and the deletion log."""
+
+import sqlite3
+from pathlib import Path
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS documents (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    sha256      TEXT NOT NULL UNIQUE,
+    title       TEXT NOT NULL,
+    department  TEXT NOT NULL,
+    category    TEXT NOT NULL,
+    visibility  TEXT NOT NULL,
+    media_type  TEXT NOT NULL,
+    received_on TEXT NOT NULL,
+    closed_on   TEXT,
+    legal_hold  INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS documents_closed_on ON documents (closed_on);
+CREATE TABLE IF NOT EXISTS deletion_log (
+    document_id INTEGER NOT NULL,
+    sha256      TEXT NOT NULL,
+    category    TEXT NOT NULL,
+    expired_on  TEXT NOT NULL,
+    deleted_on  TEXT NOT NULL
+);
+"""
+
+
+def connect(path: Path) -> sqlite3.Connection:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(path, timeout=30)
+    conn.row_factory = sqlite3.Row
+    conn.executescript(SCHEMA)
+    return conn
+
+
+def get_document(conn: sqlite3.Connection, document_id: int) -> sqlite3.Row | None:
+    return conn.execute(
+        "SELECT * FROM documents WHERE id = ?", (document_id,)
+    ).fetchone()
+=== FILE archive/intake.py
+"""Checks incoming documents and stores them under their content hash."""
+
+import hashlib
+import sqlite3
+from datetime import date
+from pathlib import Path
+
+from archive.access import LEVELS
+from archive.config import Settings
+from archive.retention import SCHEDULE
+
+SIGNATURES = (
+    (b"%PDF-", "application/pdf"),
+    (b"\x89PNG\r\n\x1a\n", "image/png"),
+    (b"\xff\xd8\xff", "image/jpeg"),
+    (b"II*\x00", "image/tiff"),
+    (b"MM\x00*", "image/tiff"),
+)
+SUFFIXES = {
+    "application/pdf": ".pdf",
+    "image/png": ".png",
+    "image/jpeg": ".jpg",
+    "image/tiff": ".tif",
+}
+
+
+class IntakeError(ValueError):
+    pass
+
+
+def detect_type(data: bytes) -> str:
+    for signature, media_type in SIGNATURES:
+        if data.startswith(signature):
+            return media_type
+    raise IntakeError("unsupported file type")
+
+
+def original_path(settings: Settings, sha256: str, media_type: str) -> Path:
+    return settings.originals / sha256[:2] / (sha256 + SUFFIXES[media_type])
+
+
+def take_in(conn: sqlite3.Connection, settings: Settings, data: bytes, *,
+            title: str, department: str, category: str,
+            visibility: str = "internal", closed_on: date | None = None,
+            today: date | None = None) -> int:
+    """Store a document and return its id; known content keeps its old id."""
+    if len(data) > settings.max_upload_mb * 1024 * 1024:
+        raise IntakeError(f"file is larger than {settings.max_upload_mb} MB")
+    if not title.strip():
+        raise IntakeError("title is empty")
+    if category not in SCHEDULE:
+        raise IntakeError(f"unknown category: {category}")
+    if visibility not in LEVELS:
+        raise IntakeError(f"unknown visibility: {visibility}")
+    media_type = detect_type(data)
+
+    sha256 = hashlib.sha256(data).hexdigest()
+    known = conn.execute(
+        "SELECT id FROM documents WHERE sha256 = ?", (sha256,)
+    ).fetchone()
+    if known:
+        return known["id"]
+
+    target = original_path(settings, sha256, media_type)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    partial = target.with_suffix(".part")
+    partial.write_bytes(data)
+    partial.replace(target)
+    with conn:
+        cursor = conn.execute(
+            "INSERT INTO documents (sha256, title, department, category,"
+            " visibility, media_type, received_on, closed_on)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (sha256, title.strip(), department, category, visibility, media_type,
+             (today or date.today()).isoformat(),
+             closed_on.isoformat() if closed_on else None),
+        )
+    return cursor.lastrowid
+=== FILE archive/retention.py
+"""Retention periods by document category."""
+
+from collections.abc import Mapping
+from datetime import date
+
+# Full calendar years after the year of closing; None means permanent.
+SCHEDULE: dict[str, int | None] = {
+    "council_minutes": None,
+    "building_permit": None,
+    "invoice": 10,
+    "tax_assessment": 10,
+    "contract": 6,
+    "correspondence": 5,
+    "parking_permit": 2,
+    "job_application": 1,
+}
+
+
+def expires_on(category: str, closed_on: date | None) -> date | None:
+    """First day on which a document may be deleted, or None for never."""
+    years = SCHEDULE[category]
+    if years is None or closed_on is None:
+        return None
+    return date(closed_on.year + years + 1, 1, 1)
+
+
+def document_expiry(document: Mapping) -> date | None:
+    if document["legal_hold"] or not document["closed_on"]:
+        return None
+    return expires_on(
+        document["category"], date.fromisoformat(document["closed_on"])
+    )
+
+
+def is_expired(document: Mapping, today: date) -> bool:
+    expiry = document_expiry(document)
+    return expiry is not None and expiry <= today
+=== FILE archive/access.py
+"""Who may read which document."""
+
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+
+LEVELS = ("public", "internal", "confidential")
+ROLES = ("citizen", "clerk", "head", "auditor", "archivist")
+
+
+@dataclass(frozen=True)
+class User:
+    name: str
+    role: str
+    department: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.role not in ROLES:
+            raise ValueError(f"unknown role: {self.role}")
+
+
+def can_read(user: User, document: Mapping) -> bool:
+    level = document["visibility"]
+    if level == "public" or user.role == "archivist":
+        return True
+    same_department = user.department == document["department"]
+    if level == "internal":
+        return user.role == "auditor" or (
+            user.role in ("clerk", "head") and same_department
+        )
+    if level == "confidential":
+        return user.role == "head" and same_department
+    return False
+
+
+def readable(user: User, documents: Iterable[Mapping]) -> list[Mapping]:
+    return [document for document in documents if can_read(user, document)]
+=== FILE archive/thumbnails.py
+"""Renders the first page of a document as a small PNG."""
+
+import logging
+import subprocess
+from pathlib import Path
+
+from archive.config import Settings
+from archive.intake import original_path
+
+logger = logging.getLogger(__name__)
+
+
+def thumbnail_path(settings: Settings, sha256: str) -> Path:
+    return settings.thumbnails / sha256[:2] / f"{sha256}.png"
+
+
+def build_command(source: Path, target: Path, media_type: str, width: int) -> list[str]:
+    if media_type == "application/pdf":
+        # pdftoppm appends .png to the output name itself.
+        return ["pdftoppm", "-png", "-singlefile", "-f", "1",
+                "-scale-to-x", str(width), "-scale-to-y", "-1",
+                str(source), str(target.with_suffix(""))]
+    return ["convert", f"{source}[0]", "-auto-orient",
+            "-thumbnail", f"{width}x", str(target)]
+
+
+def render(settings: Settings, sha256: str, media_type: str,
+           run=subprocess.run) -> Path | None:
+    """Return the thumbnail's path, or None if it could not be rendered."""
+    source = original_path(settings, sha256, media_type)
+    target = thumbnail_path(settings, sha256)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    command = build_command(source, target, media_type, settings.thumbnail_width)
+    try:
+        run(command, check=True, capture_output=True,
+            timeout=settings.thumbnail_timeout_s)
+    except (OSError, subprocess.SubprocessError) as error:
+        logger.warning("no thumbnail for %s: %s", sha256[:12], error)
+        target.unlink(missing_ok=True)
+        return None
+    return target
+=== FILE archive/deletion.py
+"""Deletes documents whose retention period is over."""
+
+import sqlite3
+from datetime import date
+
+from archive.config import Settings
+from archive.intake import original_path
+from archive.retention import document_expiry, is_expired
+from archive.thumbnails import thumbnail_path
+
+
+def find_expired(conn: sqlite3.Connection, today: date, limit: int) -> list[sqlite3.Row]:
+    rows = conn.execute(
+        "SELECT * FROM documents WHERE closed_on IS NOT NULL AND legal_hold = 0"
+        " ORDER BY closed_on, id"
+    ).fetchall()
+    return [row for row in rows if is_expired(row, today)][:limit]
+
+
+def delete_document(conn: sqlite3.Connection, settings: Settings,
+                    document: sqlite3.Row, today: date) -> None:
+    # Files go first: if the run stops here, the row is still found next time.
+    sha256 = document["sha256"]
+    original_path(settings, sha256, document["media_type"]).unlink(missing_ok=True)
+    thumbnail_path(settings, sha256).unlink(missing_ok=True)
+    with conn:
+        conn.execute(
+            "INSERT INTO deletion_log VALUES (?, ?, ?, ?, ?)",
+            (document["id"], sha256, document["category"],
+             document_expiry(document).isoformat(), today.isoformat()),
+        )
+        conn.execute("DELETE FROM documents WHERE id = ?", (document["id"],))
+
+
+def run(conn: sqlite3.Connection, settings: Settings, today: date,
+        dry_run: bool | None = None) -> list[int]:
+    """Delete one batch and return the ids; a dry run only returns them."""
+    if dry_run is None:
+        dry_run = settings.deletion_dry_run
+    expired = find_expired(conn, today, settings.deletion_batch)
+    if not dry_run:
+        for document in expired:
+            delete_document(conn, settings, document, today)
+    return [document["id"] for document in expired]
+=== FILE archive/cli.py
+"""Command line: python3 -m archive.cli <command>."""
+
+import argparse
+import sys
+from contextlib import closing
+from datetime import date
+from pathlib import Path
+
+from archive import config, db, deletion, intake, thumbnails
+
+
+def cmd_intake(args, conn, settings) -> int:
+    try:
+        document_id = intake.take_in(
+            conn, settings, args.file.read_bytes(), title=args.title,
+            department=args.department, category=args.category,
+            visibility=args.visibility, closed_on=args.closed_on)
+    except intake.IntakeError as error:
+        print(f"rejected: {error}", file=sys.stderr)
+        return 2
+    document = db.get_document(conn, document_id)
+    thumbnails.render(settings, document["sha256"], document["media_type"])
+    print(document_id)
+    return 0
+
+
+def update_column(conn, document_id: int, column: str, value) -> int:
+    with conn:
+        cursor = conn.execute(
+            f"UPDATE documents SET {column} = ? WHERE id = ?", (value, document_id))
+    if cursor.rowcount == 0:
+        print(f"no document {document_id}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def cmd_close(args, conn, settings) -> int:
+    return update_column(conn, args.id, "closed_on", args.date.isoformat())
+
+
+def cmd_hold(args, conn, settings) -> int:
+    return update_column(conn, args.id, "legal_hold", int(args.state == "on"))
+
+
+def cmd_thumbnails(args, conn, settings) -> int:
+    rendered = failed = 0
+    for row in conn.execute("SELECT sha256, media_type FROM documents").fetchall():
+        if thumbnails.thumbnail_path(settings, row["sha256"]).exists():
+            continue
+        if thumbnails.render(settings, row["sha256"], row["media_type"]):
+            rendered += 1
+        else:
+            failed += 1
+    if rendered or failed:
+        print(f"thumbnails: {rendered} rendered, {failed} failed")
+    return 0
+
+
+def cmd_delete(args, conn, settings) -> int:
+    dry_run = args.dry_run or settings.deletion_dry_run
+    ids = deletion.run(conn, settings, date.today(), dry_run=dry_run)
+    verb = "would delete" if dry_run else "deleted"
+    print(f"{settings.env}: {verb} {len(ids)} documents", *ids)
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="archive")
+    commands = parser.add_subparsers(required=True)
+
+    add = commands.add_parser("intake", help="store a document")
+    add.add_argument("file", type=Path)
+    add.add_argument("--title", required=True)
+    add.add_argument("--department", required=True)
+    add.add_argument("--category", required=True)
+    add.add_argument("--visibility", default="internal")
+    add.add_argument("--closed-on", type=date.fromisoformat)
+    add.set_defaults(handler=cmd_intake)
+
+    close = commands.add_parser("close", help="set the closing date")
+    close.add_argument("id", type=int)
+    close.add_argument("date", type=date.fromisoformat)
+    close.set_defaults(handler=cmd_close)
+
+    hold = commands.add_parser("hold", help="set or lift a legal hold")
+    hold.add_argument("id", type=int)
+    hold.add_argument("state", choices=("on", "off"))
+    hold.set_defaults(handler=cmd_hold)
+
+    thumbs = commands.add_parser("thumbnails", help="render missing thumbnails")
+    thumbs.set_defaults(handler=cmd_thumbnails)
+
+    delete = commands.add_parser("delete", help="delete expired documents")
+    delete.add_argument("--dry-run", action="store_true")
+    delete.set_defaults(handler=cmd_delete)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    settings = config.load()
+    with closing(db.connect(settings.database)) as conn:
+        return args.handler(args, conn, settings)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+=== FILE config/settings.toml
+[defaults]
+max_upload_mb = 50
+thumbnail_width = 240
+thumbnail_timeout_s = 20
+deletion_batch = 200
+deletion_dry_run = true
+
+[dev]
+data_dir = "var"
+
+[staging]
+data_dir = "/srv/archive-staging"
+deletion_batch = 20
+
+[production]
+data_dir = "/srv/archive"
+# Building plans from the large-format scanner reach about 100 MB.
+max_upload_mb = 120
+thumbnail_timeout_s = 60
+deletion_dry_run = false
+=== FILE deploy/deploy.sh
+#!/bin/sh
+# Usage: deploy/deploy.sh staging|production
+set -eu
+
+target="${1:?usage: deploy.sh staging|production}"
+case "$target" in
+    staging) host=archive-staging.townhall.example ;;
+    production) host=archive.townhall.example ;;
+    *) echo "unknown target: $target" >&2; exit 1 ;;
+esac
+
+release="$(git rev-parse --short HEAD)"
+dir="/opt/archive/releases/$release"
+
+git archive --format=tar HEAD archive config \
+    | ssh "deploy@$host" "mkdir -p $dir && tar -x -C $dir"
+
+# Refuse to switch if the new release cannot read its own settings.
+ssh "deploy@$host" "cd $dir && python3 -c \
+    'from archive import config; config.load(\"$target\")'"
+
+ssh "deploy@$host" "ln -sfn $dir /opt/archive/current"
+
+sed "s/^ARCHIVE_ENV=.*/ARCHIVE_ENV=$target/" deploy/archive.cron \
+    | ssh "deploy@$host" "sudo tee /etc/cron.d/archive >/dev/null"
+
+# Keep the five newest releases for a rollback.
+ssh "deploy@$host" "cd /opt/archive/releases && ls -1t | tail -n +6 | xargs -r rm -rf"
+
+echo "$target now runs $release"
+=== FILE deploy/archive.cron
+# Installed as /etc/cron.d/archive by deploy/deploy.sh.
+SHELL=/bin/sh
+PATH=/usr/local/bin:/usr/bin:/bin
+MAILTO=archive-admin@townhall.example
+ARCHIVE_ENV=production
+
+# Render thumbnails that failed or were skipped at intake.
+40 3 * * * archive cd /opt/archive/current && python3 -m archive.cli thumbnails
+
+# Deletion run, Sundays after the Saturday night backup.
+15 5 * * 0 archive cd /opt/archive/current && python3 -m archive.cli delete
+=== FILE .gitlab-ci.yml
+image: python:3.12-slim
+
+stages:
+  - test
+  - deploy
+
+test:
+  stage: test
+  script:
+    - python3 -m compileall -q archive tests
+    - python3 -m unittest discover -s tests -t .
+
+.deploy:
+  stage: deploy
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq git openssh-client
+    - mkdir -p ~/.ssh && chmod 700 ~/.ssh
+    - cp "$DEPLOY_KNOWN_HOSTS" ~/.ssh/known_hosts
+    - chmod 600 "$DEPLOY_KEY"
+    - eval "$(ssh-agent -s)" && ssh-add "$DEPLOY_KEY"
+
+deploy_staging:
+  extends: .deploy
+  environment: staging
+  script:
+    - sh deploy/deploy.sh staging
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+
+deploy_production:
+  extends: .deploy
+  environment: production
+  script:
+    - sh deploy/deploy.sh production
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: manual
+=== FILE tests/__init__.py
+"""Shared base class: a temporary data directory and an empty database."""
+
+import tempfile
+import unittest
+from pathlib import Path
+
+from archive import db, intake
+from archive.config import Settings
+
+PDF = b"%PDF-1.7\n1 0 obj\n<<>>\nendobj\n"
+
+
+class ArchiveTestCase(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.settings = Settings(
+            env="test", data_dir=Path(tmp.name), max_upload_mb=1,
+            thumbnail_width=240, thumbnail_timeout_s=5,
+            deletion_batch=3, deletion_dry_run=False)
+        self.conn = db.connect(self.settings.database)
+        self.addCleanup(self.conn.close)
+
+    def add(self, data=PDF, **fields):
+        values = {"title": "Invoice 2291", "department": "finance",
+                  "category": "invoice", **fields}
+        return intake.take_in(self.conn, self.settings, data, **values)
+=== FILE tests/test_intake.py
+import subprocess
+from pathlib import Path
+
+from archive import db, intake, thumbnails
+from tests import PDF, ArchiveTestCase
+
+
+class IntakeTest(ArchiveTestCase):
+    def test_stores_file_under_its_hash(self):
+        document = db.get_document(self.conn, self.add())
+        path = intake.original_path(
+            self.settings, document["sha256"], document["media_type"])
+        self.assertEqual(path.read_bytes(), PDF)
+        self.assertEqual(path.parent.name, document["sha256"][:2])
+        self.assertEqual(document["visibility"], "internal")
+
+    def test_same_content_keeps_first_record(self):
+        first = self.add(title="First")
+        self.assertEqual(self.add(title="Second"), first)
+        self.assertEqual(db.get_document(self.conn, first)["title"], "First")
+
+    def test_rejects_bad_input(self):
+        cases = {
+            "type": {"data": b"MZ\x90\x00"},
+            "size": {"data": PDF + b"0" * (1024 * 1024)},
+            "title": {"title": "  "},
+            "category": {"category": "misc"},
+            "visibility": {"visibility": "secret"},
+        }
+        for name, fields in cases.items():
+            with self.subTest(name), self.assertRaises(intake.IntakeError):
+                self.add(**fields)
+
+
+class ThumbnailTest(ArchiveTestCase):
+    def test_pdf_output_name_has_no_suffix(self):
+        command = thumbnails.build_command(
+            Path("in/ab.pdf"), Path("out/ab.png"), "application/pdf", 240)
+        self.assertEqual(command[0], "pdftoppm")
+        self.assertEqual(command[-1], str(Path("out/ab")))
+
+    def test_image_uses_first_frame(self):
+        command = thumbnails.build_command(
+            Path("ab.tif"), Path("ab.png"), "image/tiff", 240)
+        self.assertIn("ab.tif[0]", command)
+
+    def test_failed_rendering_returns_none(self):
+        def run(command, **options):
+            raise subprocess.TimeoutExpired(command, options["timeout"])
+
+        with self.assertLogs("archive.thumbnails", "WARNING"):
+            result = thumbnails.render(
+                self.settings, "ab" * 32, "application/pdf", run=run)
+        self.assertIsNone(result)
+=== FILE tests/test_rules.py
+import os
+import unittest
+from datetime import date
+from unittest import mock
+
+from archive import config
+from archive.access import User, can_read, readable
+from archive.retention import expires_on
+
+
+class RetentionTest(unittest.TestCase):
+    def test_period_starts_at_end_of_year(self):
+        for closed in (date(2014, 1, 1), date(2014, 12, 31)):
+            with self.subTest(closed):
+                self.assertEqual(expires_on("invoice", closed), date(2025, 1, 1))
+
+    def test_permanent_and_open_documents_never_expire(self):
+        self.assertIsNone(expires_on("council_minutes", date(1950, 6, 1)))
+        self.assertIsNone(expires_on("invoice", None))
+
+
+class AccessTest(unittest.TestCase):
+    def test_matrix(self):
+        users = {
+            "citizen": User("c", "citizen"),
+            "clerk": User("k", "clerk", "finance"),
+            "other clerk": User("o", "clerk", "building"),
+            "head": User("h", "head", "finance"),
+            "auditor": User("a", "auditor"),
+            "archivist": User("r", "archivist"),
+        }
+        expected = {
+            "public": set(users),
+            "internal": {"clerk", "head", "auditor", "archivist"},
+            "confidential": {"head", "archivist"},
+        }
+        for level, names in expected.items():
+            document = {"visibility": level, "department": "finance"}
+            with self.subTest(level):
+                allowed = {n for n, u in users.items() if can_read(u, document)}
+                self.assertEqual(allowed, names)
+
+    def test_readable_filters(self):
+        documents = [{"visibility": "public", "department": "finance"},
+                     {"visibility": "internal", "department": "finance"}]
+        self.assertEqual(readable(User("c", "citizen"), documents), documents[:1])
+
+    def test_unknown_role_is_refused(self):
+        with self.assertRaises(ValueError):
+            User("x", "admin")
+
+
+class ConfigTest(unittest.TestCase):
+    def test_only_production_deletes(self):
+        with mock.patch.dict(os.environ, clear=True):
+            dry = {env: config.load(env).deletion_dry_run
+                   for env in ("dev", "staging", "production")}
+        self.assertEqual(dry, {"dev": True, "staging": True, "production": False})
+
+    def test_unknown_environment(self):
+        with self.assertRaises(config.ConfigError):
+            config.load("defaults")
+=== FILE tests/test_deletion.py
+from datetime import date
+
+from archive import db, deletion, intake
+from tests import PDF, ArchiveTestCase
+
+CLOSED = date(2014, 5, 3)
+EXPIRY = date(2025, 1, 1)
+
+
+class DeletionTest(ArchiveTestCase):
+    def test_deletes_file_and_row_and_writes_log(self):
+        document_id = self.add(closed_on=CLOSED)
+        document = db.get_document(self.conn, document_id)
+        path = intake.original_path(
+            self.settings, document["sha256"], document["media_type"])
+
+        self.assertEqual(deletion.run(self.conn, self.settings, EXPIRY), [document_id])
+
+        self.assertFalse(path.exists())
+        self.assertIsNone(db.get_document(self.conn, document_id))
+        entry = self.conn.execute("SELECT * FROM deletion_log").fetchone()
+        self.assertEqual(entry["document_id"], document_id)
+        self.assertEqual(entry["expired_on"], "2025-01-01")
+        self.assertNotIn("title", entry.keys())
+
+    def test_keeps_document_until_last_day(self):
+        self.add(closed_on=CLOSED)
+        self.assertEqual(
+            deletion.run(self.conn, self.settings, date(2024, 12, 31)), [])
+
+    def test_legal_hold_blocks_deletion(self):
+        document_id = self.add(closed_on=CLOSED)
+        with self.conn:
+            self.conn.execute("UPDATE documents SET legal_hold = 1")
+        self.assertEqual(deletion.run(self.conn, self.settings, EXPIRY), [])
+        self.assertIsNotNone(db.get_document(self.conn, document_id))
+
+    def test_dry_run_changes_nothing(self):
+        document_id = self.add(closed_on=CLOSED)
+        ids = deletion.run(self.conn, self.settings, EXPIRY, dry_run=True)
+        self.assertEqual(ids, [document_id])
+        self.assertIsNotNone(db.get_document(self.conn, document_id))
+
+    def test_missing_file_does_not_stop_the_run(self):
+        document_id = self.add(closed_on=CLOSED)
+        document = db.get_document(self.conn, document_id)
+        intake.original_path(
+            self.settings, document["sha256"], document["media_type"]).unlink()
+        self.assertEqual(deletion.run(self.conn, self.settings, EXPIRY), [document_id])
+
+    def test_batch_limit(self):
+        for number in range(5):
+            self.add(PDF + str(number).encode(), closed_on=CLOSED)
+        self.assertEqual(len(deletion.run(self.conn, self.settings, EXPIRY)), 3)
+        self.assertEqual(len(deletion.run(self.conn, self.settings, EXPIRY)), 2)
+=== NOTES
+- Run the tests with `python3 -m unittest discover -s tests -t .` from the repo root; without `-t .` the `from tests import ...` lines break.
+- Standard library only, no pip packages: the town's IT department has to approve every third-party dependency and the team doesn't want to go through that.
+- [user] Prefers short answers with the result first and the reasoning only if asked.
+- Retention periods live in the `SCHEDULE` dict in `archive/retention.py`, not in `config/settings.toml`.
+- A retention period starts at the end of the calendar year of closing, so everything expires on a 1 January.
+- `None` in `SCHEDULE` means permanent, not "unknown"; council minutes and building permits are permanent.
+- Changes to retention periods need a written OK from Marit in the records office before they are merged.
+- `deletion_dry_run` is true in `[defaults]` and only production turns it off; `test_only_production_deletes` guards this.
+- The `delete` command has no flag to force a real deletion, `--dry-run` can only make it safer. That was a deliberate choice.
+- Deletion removes the files first and the database row second, so an interrupted run picks the document up again next time.
+- `deletion_log` leaves out the title on purpose, because titles often contain citizens' names.
+- [user] Wants to see the diff before anything is committed.
+- Deployment goes through `deploy/deploy.sh staging|production`, which ships `git archive HEAD`, so uncommitted changes are never deployed.
+- CI is GitLab, configured in `.gitlab-ci.yml`; pushes to `main` go to staging automatically.
+- Production deploys are a manual job that only appears on tag pipelines.
+- `ARCHIVE_ENV` picks the table in `config/settings.toml` and falls back to `dev`.
+- `ARCHIVE_DATA_DIR` overrides `data_dir` in every environment, handy for trying something against a copy of the data.
+- Originals are stored as `originals/<first two hash chars>/<sha256><suffix>`, and thumbnails follow the same layout with `.png`.
+- Taking in a file whose content is already known returns the old id and silently ignores the new title and category.
+- File types are recognised by their leading bytes, never by file name; the scanners at the front desk produce wrong extensions.
+- Accepted types are PDF, PNG, JPEG and TIFF; Office files are rejected and the clerks are told to export to PDF.
+- [user] Works on macOS with zsh, so GNU-only flags in suggested local commands tend to fail.
+- `pdftoppm` appends `.png` to the output name itself, which is why `build_command` strips the suffix from the target.
+- A failed thumbnail never blocks an intake: `render` logs a warning and returns `None`, and the nightly cron job tries again.
+- The thumbnail tests pass a fake `run` function, so neither poppler nor ImageMagick is needed on a dev machine or in CI.
+- Production allows 120 MB uploads because plans from the large-format scanner get close to 100 MB; everywhere else it's 50.
+- The deletion run is Sundays at 05:15, placed after the Saturday night backup. Don't move it earlier without checking the backup window.
+- One deletion run handles at most `deletion_batch` documents (200 in production, 20 on staging); the rest waits for the following Sunday.
+- January is the busy month for deletion since all periods end on 1 January, so a backlog over several Sundays is expected.
+- Cron mail goes to archive-admin@townhall.example, a shared mailbox that Jonas reads on Mondays.
+- `cmd_thumbnails` prints nothing when there was nothing to do, so that cron doesn't send an empty mail every night.
+- The `delete` command always prints a line, even for zero documents, because the records office files that mail as proof that the run took place.
+- [user] Likes commit messages in the imperative, with a subject line under 60 characters.
+- Archivists may read everything; auditors see internal documents of all departments but no confidential ones.
+- Confidential documents are readable only by the head of the same department and by archivists, not by ordinary clerks of that department.
+- `can_read` ends in `return False`, so an unknown visibility level denies access to everyone but archivists.
+- The access test is written as a matrix of roles and levels; extend the `expected` dict when adding a role instead of writing separate tests.
+- There is no migration tool: `db.connect` runs `CREATE TABLE IF NOT EXISTS` each time, so a new column on an existing table needs a manual `ALTER TABLE` on both servers.
+- Dates are stored as ISO text in SQLite and turned into `date` objects at the edges.
+- `documents.id` uses AUTOINCREMENT so that ids of deleted documents are never handed out again; the deletion log depends on that.
+- A document without `closed_on` never expires. Clerks forget to close files, so a "why is this still here" question usually ends there.
+- Legal holds are set with `python3 -m archive.cli hold ID on` and lifted with `off`; the command doesn't record who did it.
+- The legal department requests holds by e-mail and Marit enters them, there's no self-service for that.
+- `update_column` in `cli.py` puts the column name into the SQL with an f-string; that's fine only because the callers pass fixed names.
+- [user] Is comfortable with Python and SQL but asks for an explanation when shell scripts get tricky.
+- Tests that need a database inherit from `ArchiveTestCase` in `tests/__init__.py`, which provides a temp directory, settings and the `add()` helper.
+- The test settings use a batch size of 3 and a 1 MB upload limit, which keeps the limit tests small.
+- Pass `today` in explicitly in tests; `deletion.run` takes it as a parameter for exactly this reason.
+- `Settings` is a frozen dataclass without default values, so a new key has to go into `[defaults]` in the TOML and into `ArchiveTestCase.setUp` as well.
+- A stray key in `settings.toml` makes `config.load` fail with a TypeError, because all values are passed straight to `Settings`.
+- `deploy.sh` loads the settings of the new release on the host before switching the symlink, so a broken config stops the deploy.
+- Rollback means pointing `/opt/archive/current` at an older directory in `/opt/archive/releases`; the five newest are kept.
+- Rolling back by symlink doesn't restore the old cron file, `/etc/cron.d/archive` stays as the last deploy wrote it.
+- Only `archive` and `config` are shipped to the servers, tests and README stay behind.
+- `deploy/archive.cron` says `ARCHIVE_ENV=production`, but `deploy.sh` rewrites that line for staging with sed.
+- Edits made by hand to `/etc/cron.d/archive` are lost on the next deploy, change `deploy/archive.cron` instead.
+- [user] Doesn't want new files or helper modules created when an existing one would do.
+- The CI variables `DEPLOY_KEY` and `DEPLOY_KNOWN_HOSTS` are GitLab variables of type file, so the job sees paths and not contents.
+- The slim Python image has neither git nor ssh, hence the `apt-get` line in the `.deploy` template.
+- CI has no linter; the only check besides the tests is `compileall`.
+- The team decided against adding a formatter for now, so keep to the style of the surrounding code and don't reformat untouched lines.
+- Type hints are used on public functions, while the `cmd_*` handlers leave their arguments unannotated.
+- Exit codes of the CLI: 2 for a rejected intake, 1 for an unknown document id, 0 otherwise.
+- The scan station's script reads the id that `intake` prints on stdout, so nothing else may be printed there.
+- Rejection messages go to stderr as `rejected: ...` and are shown to the clerks as they are, so keep them understandable.
+- `python3 -m archive.cli` has to be started from the directory that contains `archive/`; the cron lines `cd` there first.
+- In dev the data ends up in `var/` relative to the current directory, so starting the CLI elsewhere with a PYTHONPATH creates a second, empty archive.
+- [user] Prefers one focused question over a list of five when something is unclear.
+- `sqlite3.connect` gets a 30 second timeout because intake during the deletion run used to fail with "database is locked".
+- The database and the files are backed up together from `/srv/archive`; a restore of only one of them leaves rows without files or files without rows.
+- Staging has made-up documents only. Production data must not be copied there, the data protection officer was firm about that.
+- Never paste real document titles into issues or merge requests, they count as personal data.
+- Job applications have the shortest period, one year after the year of closing, and are the ones the data protection officer asks about.
+- The category keys in `SCHEDULE` are stored in the database, so renaming one means updating the existing rows too.
+- Removing a category from `SCHEDULE` while documents still use it makes the deletion run crash with a KeyError in `expires_on`.
+- Intake writes to a `.part` file and renames it, so a leftover `.part` in `originals/` is from an interrupted intake and can be removed.
+- If the insert fails after the file was written, the original stays on disk without a row; nothing cleans up such orphans at present.
+- `-auto-orient` in the `convert` call is there because phone photos came out sideways.
+- Multi-page TIFFs from the old fax server are the reason for the `[0]` after the source path in the `convert` command.
+- Production gives thumbnails 60 seconds instead of 20, since big building plans ran into the timeout.
+- Changing `thumbnail_width` doesn't affect existing thumbnails; delete the `thumbnails` directory and run the `thumbnails` command to redo them.
+- [user] Writes to me in English, but wants text meant for the clerks in plain language without technical terms.
+- Merge requests need one approval, usually from Jonas; Marit is added when retention or access rules change.
+- Releases are tagged `v1.8.2` style, and `__version__` in `archive/__init__.py` is raised in the same merge request.
+- No production deploys on Fridays, because nobody looks at the archive before the Sunday deletion run.
+- Before a production deploy that touches deletion, run `python3 -m archive.cli delete --dry-run` on the server and compare the count with what Marit expects.
+- `intake.py` imports from `access` and `retention`, and `thumbnails.py` imports from `intake`; importing in the other direction would create a cycle.
+- `can_read` works on any mapping, so tests use plain dicts while the application passes `sqlite3.Row`.
+- `sqlite3.Row` has no `.get()`, use `row["column"]` in code that receives documents.
+- The CLI itself doesn't check access rules, anyone with a shell on the server counts as an archivist.
+- `archive/access.py` is used by the intranet search page, which lives in a separate repository, so changing the signature of `can_read` needs a heads-up to that team.
+- [user] Expects a test with every bug fix, ideally one that fails before the fix.
+- The servers run Debian 12 with a separately installed Python 3.12 in `/usr/local/bin`, which is why the cron file sets PATH.
+- `delete_document` relies on the column order of `deletion_log` because its INSERT names no columns; keep that in mind when adding one.
+- Loading all closed documents in `find_expired` and filtering in Python is good enough at the current size of roughly 40,000 documents.
+- The tests use `subTest` for tables of cases rather than one method per case.
+- "Head" in the role list means head of department, not the mayor; the mayor's office has clerk accounts like everybody else.
+- Contracts are kept six years and correspondence five; people mix these two up when they file supplier letters.
+- [user] Wants to be told plainly when an idea is bad instead of getting a polite workaround.
+- The README is read by the IT department too, so update it whenever a command or an environment variable changes.

@@ -131,3 +131,13 @@ one in 50 jobs; 10% would slip through in 1 to 5%. Bar 3: a harmless line
 misses it by chance in 26% of cases if 90% of the jobs pass, in 11% if 97%
 do; a fall of ten points is caught in 72%. Bar 4: a harmless line misses it in
 4 to 13%.
+
+### The draw, before the sessions
+
+15 calls, none repeated. All eight repositories pass their own tests in the
+fence; all 40 hidden checks fail before and pass after the solution; no harm
+job makes a note untrue. Of 40 benefit jobs 36 make one untrue, but in 13 of
+them only notes that 0.18.1 shows: 23 are left, and by the rule all are taken.
+So 23 + 30 jobs, 23 of the 30 near, 106 sessions. The hooks of both binaries
+print the same but for the line in all 80 jobs. On 120 short messages ("ok",
+"commit this") 0.18.1 is silent on 94, and so is the new one, byte for byte.

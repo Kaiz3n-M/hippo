@@ -1,0 +1,905 @@
+=== FILE package.json
+{
+  "name": "hvsl-league-manager",
+  "version": "1.8.0",
+  "description": "Fixtures, results, tables, suspensions and newsletter for the Harbour Valley Sunday League",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "league": "src/cli.js"
+  },
+  "scripts": {
+    "test": "node --test",
+    "table": "node src/cli.js table",
+    "newsletter": "node src/cli.js newsletter",
+    "deploy:staging": "bash deploy/deploy.sh staging",
+    "deploy:production": "bash deploy/deploy.sh production"
+  }
+}
+=== FILE README.md
+# HVSL League Manager
+
+Command line tool that runs the Harbour Valley Sunday League: fixtures,
+results, the table, suspensions and the weekly newsletter.
+
+Needs Node 22. There are no dependencies to install.
+
+## Usage
+
+    node src/cli.js generate 2026-09-06          create the season's fixtures
+    node src/cli.js result <fixture> 2-1         enter a result (--correct to change it)
+    node src/cli.js walkover <fixture> <team>    award the match 3-0 to a team
+    node src/cli.js postpone <fixture> [date]    move a match, or leave it undated
+    node src/cli.js card <fixture> <team> <player> yellow|red
+    node src/cli.js table
+    node src/cli.js bans
+    node src/cli.js newsletter [--date 2026-10-15] [--send]
+
+A player sent off for two yellows is entered as one red card.
+
+## Data
+
+Three JSON files in the data directory: `teams.json`, `fixtures.json` and
+`cards.json`. Teams are edited by hand:
+
+    [{ "id": "anchor", "name": "Anchor Athletic", "deduction": 0 }]
+
+## Configuration
+
+`LEAGUE_ENV` is `development` (default), `staging` or `production`.
+Defaults are in `src/config.js`, overrides in `config/`.
+`LEAGUE_DATA_DIR` overrides the data directory. `MAIL_TOKEN` is needed to send.
+
+## Tests
+
+    node --test
+
+## Deployment
+
+Merges to `main` go to staging through CI. Production is deployed by hand
+from a clean `main`:
+
+    npm run deploy:production
+
+Cron on the production server sends the newsletter on Thursdays at 18:00.
+=== FILE config/staging.json
+{
+  "dataDir": "/srv/league/data",
+  "newsletter": {
+    "enabled": true,
+    "endpoint": "https://mail.hvsl.example/v1/messages",
+    "list": "newsletter-test",
+    "subjectPrefix": "[STAGING] "
+  }
+}
+=== FILE config/production.json
+{
+  "dataDir": "/srv/league/data",
+  "newsletter": {
+    "enabled": true,
+    "endpoint": "https://mail.hvsl.example/v1/messages",
+    "list": "newsletter"
+  }
+}
+=== FILE src/config.js
+import { readFileSync } from 'node:fs';
+
+const ENVIRONMENTS = ['development', 'staging', 'production'];
+
+const defaults = {
+  leagueName: 'HVSL',
+  timezone: 'Europe/London',
+  dataDir: './data',
+  kickoff: '10:30',
+  points: { win: 3, draw: 1 },
+  suspensions: { yellowLimit: 5, yellowMatches: 1, redMatches: 2 },
+  newsletter: {
+    enabled: false,
+    endpoint: null,
+    from: 'newsletter@hvsl.example',
+    list: null,
+    subjectPrefix: '',
+  },
+};
+
+function readOverrides(name) {
+  if (name === 'development') return {};
+  const file = new URL(`../config/${name}.json`, import.meta.url);
+  return JSON.parse(readFileSync(file, 'utf8'));
+}
+
+export function loadConfig(env = process.env) {
+  const name = env.LEAGUE_ENV ?? 'development';
+  if (!ENVIRONMENTS.includes(name)) {
+    throw new Error(`Unknown LEAGUE_ENV: ${name}`);
+  }
+  const overrides = readOverrides(name);
+  return {
+    ...defaults,
+    ...overrides,
+    env: name,
+    dataDir: env.LEAGUE_DATA_DIR ?? overrides.dataDir ?? defaults.dataDir,
+    newsletter: {
+      ...defaults.newsletter,
+      ...overrides.newsletter,
+      token: env.MAIL_TOKEN ?? null,
+    },
+  };
+}
+=== FILE src/store.js
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+const COLLECTIONS = ['teams', 'fixtures', 'cards'];
+
+function pathFor(dataDir, name) {
+  if (!COLLECTIONS.includes(name)) {
+    throw new Error(`Unknown collection: ${name}`);
+  }
+  return join(dataDir, `${name}.json`);
+}
+
+export async function load(dataDir, name) {
+  const file = pathFor(dataDir, name);
+  try {
+    return JSON.parse(await readFile(file, 'utf8'));
+  } catch (err) {
+    if (err.code === 'ENOENT') return [];
+    throw err;
+  }
+}
+
+// Write to a temporary file first so a crash never leaves half a season behind.
+export async function save(dataDir, name, records) {
+  const file = pathFor(dataDir, name);
+  await mkdir(dataDir, { recursive: true });
+  const temp = `${file}.tmp`;
+  await writeFile(temp, `${JSON.stringify(records, null, 2)}\n`);
+  await rename(temp, file);
+}
+=== FILE src/fixtures.js
+const BYE = null;
+
+export function addDays(isoDate, days) {
+  const date = new Date(`${isoDate}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+export function generateFixtures(teamIds, { startDate, kickoff }) {
+  if (teamIds.length < 2) throw new Error('At least two teams are needed');
+  if (new Set(teamIds).size !== teamIds.length) throw new Error('Duplicate team id');
+
+  const slots = teamIds.length % 2 === 0 ? [...teamIds] : [...teamIds, BYE];
+  const roundsPerLeg = slots.length - 1;
+  const firstLeg = [];
+
+  for (let r = 0; r < roundsPerLeg; r++) {
+    for (let i = 0; i < slots.length / 2; i++) {
+      const a = slots[i];
+      const b = slots[slots.length - 1 - i];
+      if (a === BYE || b === BYE) continue;
+      // The first slot never rotates, so alternate its home and away matches.
+      const swap = i === 0 && r % 2 === 1;
+      firstLeg.push({ round: r + 1, home: swap ? b : a, away: swap ? a : b });
+    }
+    slots.splice(1, 0, slots.pop());
+  }
+
+  const secondLeg = firstLeg.map(({ round, home, away }) => ({
+    round: round + roundsPerLeg,
+    home: away,
+    away: home,
+  }));
+
+  return [...firstLeg, ...secondLeg].map((match) => ({
+    id: `r${String(match.round).padStart(2, '0')}-${match.home}-${match.away}`,
+    ...match,
+    date: addDays(startDate, (match.round - 1) * 7),
+    kickoff,
+    status: 'scheduled',
+    score: null,
+  }));
+}
+
+export function findFixture(fixtures, id) {
+  const fixture = fixtures.find((f) => f.id === id);
+  if (!fixture) throw new Error(`No such fixture: ${id}`);
+  return fixture;
+}
+
+export function postpone(fixtures, id, newDate = null) {
+  const fixture = findFixture(fixtures, id);
+  if (fixture.score) throw new Error(`${id} already has a result`);
+  const status = newDate ? 'scheduled' : 'postponed';
+  return fixtures.map((f) => (f === fixture ? { ...f, date: newDate, status } : f));
+}
+
+export function fixturesBetween(fixtures, from, to) {
+  return fixtures
+    .filter((f) => f.date && f.date >= from && f.date <= to)
+    .sort((a, b) => `${a.date} ${a.kickoff}`.localeCompare(`${b.date} ${b.kickoff}`));
+}
+=== FILE src/results.js
+import { findFixture } from './fixtures.js';
+
+const WALKOVER_GOALS = 3;
+
+export function parseScore(text) {
+  const match = /^(\d{1,2})-(\d{1,2})$/.exec(text ?? '');
+  if (!match) throw new Error(`Score must look like 2-1, got: ${text}`);
+  return { home: Number(match[1]), away: Number(match[2]) };
+}
+
+export function hasResult(fixture) {
+  return fixture.status === 'played' || fixture.status === 'awarded';
+}
+
+function settle(fixtures, id, status, score, correct) {
+  const fixture = findFixture(fixtures, id);
+  if (hasResult(fixture) && !correct) {
+    throw new Error(`${id} already has a result, use --correct to change it`);
+  }
+  if (!fixture.date) throw new Error(`${id} has no date, reschedule it first`);
+  return fixtures.map((f) => (f === fixture ? { ...f, status, score } : f));
+}
+
+export function recordResult(fixtures, id, score, { correct = false } = {}) {
+  return settle(fixtures, id, 'played', score, correct);
+}
+
+export function awardWalkover(fixtures, id, winner, { correct = false } = {}) {
+  const { home, away } = findFixture(fixtures, id);
+  if (winner !== home && winner !== away) {
+    throw new Error(`${winner} does not play in ${id}`);
+  }
+  const score = {
+    home: winner === home ? WALKOVER_GOALS : 0,
+    away: winner === away ? WALKOVER_GOALS : 0,
+  };
+  return settle(fixtures, id, 'awarded', score, correct);
+}
+=== FILE src/table.js
+import { hasResult } from './results.js';
+
+function emptyRow(team) {
+  return {
+    id: team.id,
+    name: team.name,
+    played: 0,
+    won: 0,
+    drawn: 0,
+    lost: 0,
+    goalsFor: 0,
+    goalsAgainst: 0,
+    goalDifference: 0,
+    points: -(team.deduction ?? 0),
+  };
+}
+
+function addMatch(row, scored, conceded, points) {
+  row.played += 1;
+  row.goalsFor += scored;
+  row.goalsAgainst += conceded;
+  row.goalDifference = row.goalsFor - row.goalsAgainst;
+  if (scored > conceded) {
+    row.won += 1;
+    row.points += points.win;
+  } else if (scored === conceded) {
+    row.drawn += 1;
+    row.points += points.draw;
+  } else {
+    row.lost += 1;
+  }
+}
+
+export function buildTable(teams, fixtures, points) {
+  const rows = new Map(teams.map((team) => [team.id, emptyRow(team)]));
+  for (const { home, away, score } of fixtures.filter(hasResult)) {
+    addMatch(rows.get(home), score.home, score.away, points);
+    addMatch(rows.get(away), score.away, score.home, points);
+  }
+  return [...rows.values()].sort(
+    (a, b) =>
+      b.points - a.points ||
+      b.goalDifference - a.goalDifference ||
+      b.goalsFor - a.goalsFor ||
+      a.name.localeCompare(b.name),
+  );
+}
+
+export function formatTable(rows) {
+  const line = (position, name, ...numbers) =>
+    `${String(position).padStart(2)} ${name.padEnd(22)}` +
+    numbers.map((n) => String(n).padStart(4)).join('');
+  return [
+    line('#', 'Team', 'P', 'W', 'D', 'L', 'GF', 'GA', 'GD', 'Pts'),
+    ...rows.map((r, i) =>
+      line(i + 1, r.name, r.played, r.won, r.drawn, r.lost,
+        r.goalsFor, r.goalsAgainst, r.goalDifference, r.points),
+    ),
+  ].join('\n');
+}
+=== FILE src/suspensions.js
+import { findFixture } from './fixtures.js';
+
+const CARD_TYPES = ['yellow', 'red'];
+
+export function addCard(cards, fixtures, { fixtureId, team, player, type }) {
+  const fixture = findFixture(fixtures, fixtureId);
+  if (team !== fixture.home && team !== fixture.away) {
+    throw new Error(`${team} does not play in ${fixtureId}`);
+  }
+  if (!player) throw new Error('Player name is missing');
+  if (!CARD_TYPES.includes(type)) throw new Error(`Unknown card type: ${type}`);
+  return [...cards, { fixtureId, team, player, type }];
+}
+
+function remainingBan(playerCards, matches, rules) {
+  let yellows = 0;
+  let ban = 0;
+  for (const match of matches) {
+    if (ban > 0) ban -= 1;
+    for (const card of playerCards.filter((c) => c.fixtureId === match.id)) {
+      if (card.type === 'red') {
+        ban += rules.redMatches;
+      } else {
+        yellows += 1;
+        if (yellows % rules.yellowLimit === 0) ban += rules.yellowMatches;
+      }
+    }
+  }
+  return ban;
+}
+
+// Only matches really played serve a ban; walkovers do not.
+export function activeSuspensions(cards, fixtures, rules) {
+  const played = fixtures
+    .filter((f) => f.status === 'played')
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const byPlayer = Map.groupBy(cards, (c) => `${c.team}/${c.player}`);
+
+  return [...byPlayer.values()]
+    .map((playerCards) => {
+      const { team, player } = playerCards[0];
+      const matches = played.filter((f) => f.home === team || f.away === team);
+      return { team, player, matches: remainingBan(playerCards, matches, rules) };
+    })
+    .filter((s) => s.matches > 0)
+    .sort((a, b) => a.team.localeCompare(b.team) || a.player.localeCompare(b.player));
+}
+=== FILE src/newsletter.js
+import { addDays, fixturesBetween } from './fixtures.js';
+import { hasResult } from './results.js';
+import { activeSuspensions } from './suspensions.js';
+import { buildTable, formatTable } from './table.js';
+
+const longDate = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' });
+
+function section(title, lines, empty) {
+  return [title.toUpperCase(), ...(lines.length ? lines : [empty])].join('\n');
+}
+
+export function buildNewsletter({ teams, fixtures, cards, config, date }) {
+  const names = new Map(teams.map((t) => [t.id, t.name]));
+  const results = fixturesBetween(fixtures, addDays(date, -7), addDays(date, -1))
+    .filter(hasResult)
+    .map((f) => {
+      const note = f.status === 'awarded' ? ' (awarded)' : '';
+      return `${names.get(f.home)} ${f.score.home}-${f.score.away} ${names.get(f.away)}${note}`;
+    });
+  const upcoming = fixturesBetween(fixtures, date, addDays(date, 6))
+    .filter((f) => !hasResult(f))
+    .map((f) => `${f.date} ${f.kickoff}  ${names.get(f.home)} v ${names.get(f.away)}`);
+  const bans = activeSuspensions(cards, fixtures, config.suspensions)
+    .map((s) => `${s.player} (${names.get(s.team)}): ${s.matches}`);
+
+  const issued = longDate.format(new Date(`${date}T00:00:00Z`));
+  return {
+    subject: `${config.newsletter.subjectPrefix}${config.leagueName} newsletter, ${issued}`,
+    text: [
+      section('Results', results, 'No matches were played.'),
+      section('Coming up', upcoming, 'No matches this week.'),
+      section('Table', [formatTable(buildTable(teams, fixtures, config.points))]),
+      section('Suspended, matches left', bans, 'Nobody is suspended.'),
+    ].join('\n\n') + '\n',
+  };
+}
+
+export async function sendNewsletter(issue, { newsletter }, fetchImpl = fetch) {
+  if (!newsletter.enabled) return { sent: false };
+  if (!newsletter.token) throw new Error('MAIL_TOKEN is not set');
+  const response = await fetchImpl(newsletter.endpoint, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${newsletter.token}`,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({ from: newsletter.from, list: newsletter.list, ...issue }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!response.ok) throw new Error(`Mail service answered ${response.status}`);
+  return { sent: true };
+}
+=== FILE src/cli.js
+#!/usr/bin/env node
+import { parseArgs } from 'node:util';
+import { loadConfig } from './config.js';
+import { generateFixtures, postpone } from './fixtures.js';
+import { buildNewsletter, sendNewsletter } from './newsletter.js';
+import { awardWalkover, parseScore, recordResult } from './results.js';
+import { load, save } from './store.js';
+import { activeSuspensions, addCard } from './suspensions.js';
+import { buildTable, formatTable } from './table.js';
+
+const config = loadConfig();
+const read = (name) => load(config.dataDir, name);
+const write = (name, records) => save(config.dataDir, name, records);
+const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: config.timezone }).format(new Date());
+
+const commands = {
+  async generate([startDate], { force }) {
+    if (!startDate) throw new Error('Start date is missing');
+    if ((await read('fixtures')).length && !force) {
+      throw new Error('Fixtures already exist, use --force to replace them');
+    }
+    const ids = (await read('teams')).map((t) => t.id);
+    await write('fixtures', generateFixtures(ids, { startDate, kickoff: config.kickoff }));
+  },
+  async result([id, score], { correct }) {
+    await write('fixtures', recordResult(await read('fixtures'), id, parseScore(score), { correct }));
+  },
+  async walkover([id, winner], { correct }) {
+    await write('fixtures', awardWalkover(await read('fixtures'), id, winner, { correct }));
+  },
+  async postpone([id, date]) {
+    await write('fixtures', postpone(await read('fixtures'), id, date));
+  },
+  async card([fixtureId, team, player, type]) {
+    const card = { fixtureId, team, player, type };
+    await write('cards', addCard(await read('cards'), await read('fixtures'), card));
+  },
+  async table() {
+    console.log(formatTable(buildTable(await read('teams'), await read('fixtures'), config.points)));
+  },
+  async bans() {
+    const bans = activeSuspensions(await read('cards'), await read('fixtures'), config.suspensions);
+    for (const b of bans) console.log(`${b.team}  ${b.player}  ${b.matches}`);
+  },
+  async newsletter(_, { date = today(), send }) {
+    const [teams, fixtures, cards] = await Promise.all(['teams', 'fixtures', 'cards'].map(read));
+    const issue = buildNewsletter({ teams, fixtures, cards, config, date });
+    if (!send) return console.log(`${issue.subject}\n\n${issue.text}`);
+    const { sent } = await sendNewsletter(issue, config);
+    console.log(sent ? `Sent: ${issue.subject}` : `Sending is disabled in ${config.env}`);
+  },
+};
+
+try {
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    options: {
+      force: { type: 'boolean' },
+      correct: { type: 'boolean' },
+      send: { type: 'boolean' },
+      date: { type: 'string' },
+    },
+  });
+  const [name, ...args] = positionals;
+  if (!Object.hasOwn(commands, name ?? '')) {
+    throw new Error(`Usage: league <${Object.keys(commands).join('|')}>`);
+  }
+  await commands[name](args, values);
+} catch (err) {
+  console.error(err.message);
+  process.exitCode = 1;
+}
+=== FILE test/fixtures.test.js
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { addDays, fixturesBetween, generateFixtures, postpone } from '../src/fixtures.js';
+
+const options = { startDate: '2026-09-06', kickoff: '10:30' };
+
+test('every pair meets once at home and once away', () => {
+  const fixtures = generateFixtures(['a', 'b', 'c', 'd'], options);
+  assert.equal(fixtures.length, 12);
+  assert.equal(new Set(fixtures.map((f) => `${f.home}-${f.away}`)).size, 12);
+  assert.equal(Math.max(...fixtures.map((f) => f.round)), 6);
+});
+
+test('an odd number of teams gives one team a bye each round', () => {
+  const fixtures = generateFixtures(['a', 'b', 'c', 'd', 'e'], options);
+  assert.equal(fixtures.length, 20);
+  for (let round = 1; round <= 10; round++) {
+    const teams = fixtures.filter((f) => f.round === round).flatMap((f) => [f.home, f.away]);
+    assert.equal(new Set(teams).size, 4);
+  }
+});
+
+test('duplicate team ids are refused', () => {
+  assert.throws(() => generateFixtures(['a', 'a'], options), /Duplicate/);
+});
+
+test('adding days is not disturbed by the clock change', () => {
+  assert.equal(addDays('2026-10-18', 7), '2026-10-25');
+  assert.equal(addDays('2026-10-25', 7), '2026-11-01');
+});
+
+test('a match can be postponed with or without a new date', () => {
+  const fixtures = generateFixtures(['a', 'b'], options);
+  const { id } = fixtures[0];
+  const undated = postpone(fixtures, id)[0];
+  assert.equal(undated.status, 'postponed');
+  assert.equal(undated.date, null);
+  const moved = postpone(fixtures, id, '2026-12-06')[0];
+  assert.equal(moved.status, 'scheduled');
+  assert.equal(moved.date, '2026-12-06');
+});
+
+test('fixturesBetween includes both ends and skips undated matches', () => {
+  const fixtures = generateFixtures(['a', 'b'], options);
+  assert.equal(fixturesBetween(fixtures, '2026-09-06', '2026-09-13').length, 2);
+  const changed = postpone(fixtures, fixtures[0].id);
+  assert.equal(fixturesBetween(changed, '2026-09-06', '2026-09-13').length, 1);
+});
+=== FILE test/table.test.js
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { awardWalkover, parseScore, recordResult } from '../src/results.js';
+import { buildTable } from '../src/table.js';
+
+const points = { win: 3, draw: 1 };
+const teams = [
+  { id: 'canal', name: 'Canal Town' },
+  { id: 'anchor', name: 'Anchor Athletic' },
+  { id: 'bridge', name: 'Bridge Rovers' },
+];
+const scheduled = (id, home, away) => ({
+  id, home, away, date: '2026-09-06', kickoff: '10:30', status: 'scheduled', score: null,
+});
+const open = [
+  scheduled('m1', 'anchor', 'bridge'),
+  scheduled('m2', 'bridge', 'canal'),
+  scheduled('m3', 'canal', 'anchor'),
+];
+const played = recordResult(
+  recordResult(open, 'm1', { home: 2, away: 0 }), 'm2', { home: 1, away: 1 },
+);
+const order = (rows) => rows.map((r) => r.id);
+
+test('points come first, then goal difference', () => {
+  const rows = buildTable(teams, played, points);
+  assert.deepEqual(order(rows), ['anchor', 'canal', 'bridge']);
+  assert.deepEqual(rows.map((r) => r.points), [3, 1, 1]);
+  assert.equal(rows[2].goalDifference, -2);
+});
+
+test('level teams are listed by name', () => {
+  assert.deepEqual(order(buildTable(teams, open, points)), ['anchor', 'bridge', 'canal']);
+});
+
+test('a deduction is taken off the points', () => {
+  const punished = teams.map((t) => (t.id === 'anchor' ? { ...t, deduction: 3 } : t));
+  const rows = buildTable(punished, played, points);
+  assert.deepEqual(order(rows), ['canal', 'bridge', 'anchor']);
+  assert.equal(rows[2].points, 0);
+});
+
+test('a walkover counts as 3-0', () => {
+  const rows = buildTable(teams, awardWalkover(open, 'm3', 'anchor'), points);
+  assert.equal(rows[0].id, 'anchor');
+  assert.equal(rows[0].goalsFor, 3);
+  assert.throws(() => awardWalkover(open, 'm3', 'bridge'), /does not play/);
+});
+
+test('a result is only replaced when it is a correction', () => {
+  const score = { home: 2, away: 1 };
+  assert.throws(() => recordResult(played, 'm1', score), /already has a result/);
+  assert.deepEqual(recordResult(played, 'm1', score, { correct: true })[0].score, score);
+});
+
+test('scores are parsed strictly', () => {
+  assert.deepEqual(parseScore('10-0'), { home: 10, away: 0 });
+  assert.throws(() => parseScore('2:1'), /must look like/);
+  assert.throws(() => parseScore(undefined), /must look like/);
+});
+=== FILE test/suspensions.test.js
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { addDays } from '../src/fixtures.js';
+import { activeSuspensions, addCard } from '../src/suspensions.js';
+
+const rules = { yellowLimit: 5, yellowMatches: 1, redMatches: 2 };
+
+const season = (count) =>
+  Array.from({ length: count }, (_, i) => ({
+    id: `m${i + 1}`,
+    home: 'anchor',
+    away: 'bridge',
+    date: addDays('2026-09-06', i * 7),
+    kickoff: '10:30',
+    status: 'played',
+    score: { home: 1, away: 0 },
+  }));
+const card = (fixtureId, type) => ({ fixtureId, team: 'anchor', player: 'J. Marsh', type });
+const fiveYellows = ['m1', 'm2', 'm3', 'm4', 'm5'].map((id) => card(id, 'yellow'));
+
+test('the fifth yellow card costs one match', () => {
+  assert.deepEqual(activeSuspensions(fiveYellows.slice(0, 4), season(5), rules), []);
+  assert.deepEqual(activeSuspensions(fiveYellows, season(5), rules), [
+    { team: 'anchor', player: 'J. Marsh', matches: 1 },
+  ]);
+  assert.deepEqual(activeSuspensions(fiveYellows, season(6), rules), []);
+});
+
+test('a red card costs two matches', () => {
+  const cards = [card('m1', 'red')];
+  assert.equal(activeSuspensions(cards, season(1), rules)[0].matches, 2);
+  assert.equal(activeSuspensions(cards, season(2), rules)[0].matches, 1);
+  assert.deepEqual(activeSuspensions(cards, season(3), rules), []);
+});
+
+test('a walkover does not serve a ban', () => {
+  const fixtures = season(2);
+  fixtures[1].status = 'awarded';
+  assert.equal(activeSuspensions([card('m1', 'red')], fixtures, rules)[0].matches, 2);
+});
+
+test('cards wait for the result of their match', () => {
+  const fixtures = season(1);
+  fixtures[0].status = 'scheduled';
+  assert.deepEqual(activeSuspensions([card('m1', 'red')], fixtures, rules), []);
+});
+
+test('cards are checked before they are added', () => {
+  assert.equal(addCard([], season(1), card('m1', 'yellow')).length, 1);
+  assert.throws(() => addCard([], season(1), card('m1', 'green')), /Unknown card type/);
+  assert.throws(() => addCard([], season(1), { ...card('m1', 'red'), team: 'canal' }), /does not play/);
+});
+=== FILE test/newsletter.test.js
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { loadConfig } from '../src/config.js';
+import { buildNewsletter, sendNewsletter } from '../src/newsletter.js';
+
+const teams = [
+  { id: 'anchor', name: 'Anchor Athletic' },
+  { id: 'bridge', name: 'Bridge Rovers' },
+];
+const fixtures = [
+  {
+    id: 'm1', home: 'anchor', away: 'bridge', date: '2026-10-11', kickoff: '10:30',
+    status: 'played', score: { home: 2, away: 1 },
+  },
+  {
+    id: 'm2', home: 'bridge', away: 'anchor', date: '2026-10-18', kickoff: '10:30',
+    status: 'scheduled', score: null,
+  },
+];
+const cards = [{ fixtureId: 'm1', team: 'bridge', player: 'T. Okoro', type: 'red' }];
+const staging = loadConfig({ LEAGUE_ENV: 'staging', MAIL_TOKEN: 'secret' });
+const issue = { subject: 'Hello', text: 'World' };
+
+test('the newsletter has results, fixtures and suspensions', () => {
+  const config = loadConfig({});
+  const { subject, text } = buildNewsletter({ teams, fixtures, cards, config, date: '2026-10-15' });
+  assert.equal(subject, 'HVSL newsletter, 15 October 2026');
+  assert.match(text, /Anchor Athletic 2-1 Bridge Rovers/);
+  assert.match(text, /2026-10-18 10:30 {2}Bridge Rovers v Anchor Athletic/);
+  assert.match(text, /T\. Okoro \(Bridge Rovers\): 2/);
+});
+
+test('a quiet week says so', () => {
+  const config = loadConfig({});
+  const { text } = buildNewsletter({ teams, fixtures, cards: [], config, date: '2026-12-31' });
+  assert.match(text, /No matches were played/);
+  assert.match(text, /Nobody is suspended/);
+});
+
+test('staging posts to the test list', async () => {
+  const calls = [];
+  const fakeFetch = async (url, init) => {
+    calls.push({ url, init });
+    return { ok: true, status: 202 };
+  };
+  assert.deepEqual(await sendNewsletter(issue, staging, fakeFetch), { sent: true });
+  assert.equal(calls[0].url, staging.newsletter.endpoint);
+  assert.equal(calls[0].init.headers.authorization, 'Bearer secret');
+  assert.equal(JSON.parse(calls[0].init.body).list, 'newsletter-test');
+});
+
+test('nothing is sent in development', async () => {
+  const fail = () => assert.fail('must not be called');
+  assert.deepEqual(await sendNewsletter(issue, loadConfig({}), fail), { sent: false });
+});
+
+test('a refused message or missing token is an error', async () => {
+  const refuse = async () => ({ ok: false, status: 503 });
+  await assert.rejects(sendNewsletter(issue, staging, refuse), /503/);
+  const noToken = loadConfig({ LEAGUE_ENV: 'production' });
+  await assert.rejects(sendNewsletter(issue, noToken, refuse), /MAIL_TOKEN/);
+});
+
+test('an unknown environment is refused', () => {
+  assert.throws(() => loadConfig({ LEAGUE_ENV: 'prod' }), /Unknown LEAGUE_ENV/);
+});
+=== FILE deploy/deploy.sh
+#!/usr/bin/env bash
+set -euo pipefail
+
+target="${1:-}"
+case "$target" in
+  staging) host="staging.hvsl.example" ;;
+  production) host="league.hvsl.example" ;;
+  *) echo "Usage: deploy.sh staging|production" >&2; exit 1 ;;
+esac
+
+cd "$(dirname "$0")/.."
+
+if [ "$target" = production ]; then
+  if [ "$(git branch --show-current)" != main ] || [ -n "$(git status --porcelain)" ]; then
+    echo "Production is deployed from a clean main branch only" >&2
+    exit 1
+  fi
+fi
+
+node --test
+
+base=/srv/league
+release="$(date -u +%Y%m%d%H%M%S)"
+remote="deploy@$host"
+
+ssh "$remote" "mkdir -p $base/releases/$release $base/data"
+rsync -az package.json src config "$remote:$base/releases/$release/"
+
+# The new release has to read the live data before it becomes current.
+ssh "$remote" "cd $base/releases/$release && LEAGUE_ENV=$target node src/cli.js table > /dev/null"
+ssh "$remote" "ln -sfn $base/releases/$release $base/current"
+ssh "$remote" "cd $base/releases && ls -1 | sort | head -n -5 | xargs -r rm -rf"
+
+echo "Deployed $release to $target"
+=== FILE .github/workflows/ci.yml
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test
+      - name: Start with each server config
+        run: |
+          for env in staging production; do
+            LEAGUE_ENV=$env LEAGUE_DATA_DIR="$(mktemp -d)" node src/cli.js table
+          done
+
+  deploy-staging:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency: staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.STAGING_SSH_KEY }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          echo "${{ secrets.STAGING_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+      - run: bash deploy/deploy.sh staging
+=== NOTES
+- The project has no dependencies at all and the team wants it to stay that way; reach for a Node built-in before suggesting a package.
+- Tests run with plain `node --test` from the repo root; there is nothing to install first.
+- [user] Prefers short answers with the conclusion first and the reasoning only if asked.
+- Fixture ids look like `r03-anchor-bridge`: zero-padded round, home id, away id.
+- Standings are sorted by points, goal difference, goals scored, then team name; head-to-head is not considered.
+- `LEAGUE_ENV` accepts only `development`, `staging` and `production`; `prod` throws.
+- There is no `config/development.json`, development simply uses the defaults in `src/config.js`.
+- Walkovers are stored with status `awarded` and a 3-0 score, so they count in the table but do not serve suspensions.
+- Production deploys are manual with `npm run deploy:production`; CI only ever deploys staging.
+- [user] Wants to see the diff before anything is committed.
+- Dates are handled as `YYYY-MM-DD` strings everywhere and compared as strings; `addDays` does its arithmetic in UTC to avoid clock-change bugs.
+- The newsletter goes out on Thursdays at 18:00 through cron on the production server, and that crontab is not in the repo.
+- `newsletter` without `--send` only prints the issue, which makes it the safe way to check wording.
+- A second yellow in the same match is entered as one red card, not as two yellows.
+- `MAIL_TOKEN` comes from the environment only; never put it in the files under `config/`.
+- Staging sends real mail, but to the `newsletter-test` list and with `[STAGING] ` in front of the subject.
+- Cards for a match have no effect on bans until the result of that match is entered.
+- The functions in `src/` that change fixtures or cards return new arrays; only `cli.js` reads and writes through the store.
+- [user] Writes to me in English but sometimes pastes messages from club secretaries as they are, typos included.
+- `deploy.sh` refuses production unless the current branch is `main` and the working tree is clean.
+- Season data lives in `/srv/league/data` on both servers, outside the release directories, so a deploy never touches it.
+- To roll back, point the `/srv/league/current` symlink at an older directory in `/srv/league/releases`.
+- Only the five newest releases are kept on a server.
+- `generate` refuses to run when fixtures exist; `--force` replaces the whole list, including results already entered.
+- Teams have no CLI command, `teams.json` is edited by hand.
+- Points deductions are a positive number in the team's `deduction` field, which the table subtracts.
+- Five yellows cost one match and a red costs two; both rules are set in the `suspensions` block of the defaults.
+- The yellow count is never reset, so the tenth yellow brings another ban just like the fifth.
+- `sendNewsletter` takes the fetch function as its third argument, which is how the tests avoid the network.
+- [user] Likes small commits, one topic each, with an imperative subject line.
+- Players are identified by team plus the exact name typed, so "J. Marsh" and "J Marsh" are counted as two people.
+- There are no tests for `store.js` or `cli.js`; check changes there by running commands against a temporary `LEAGUE_DATA_DIR`.
+- Tests for `results.js` are in `test/table.test.js`, there is no separate results test file.
+- An odd number of teams works: a `null` slot stands for the bye and those pairings are skipped.
+- Kick-off is 10:30 for every generated match, taken from `kickoff` in the config.
+- `postpone` without a date sets the match to `postponed` with a null date; with a date it stays `scheduled`.
+- A result cannot be entered for an undated match, it has to be rescheduled first.
+- Changing an existing result needs `--correct`, for walkovers as well.
+- Scores must be written with a hyphen, `2-1`; `2:1` is rejected on purpose.
+- The newsletter's results cover the seven days before the issue date and the upcoming list starts on the issue date itself.
+- [user] Is comfortable with JavaScript and git but asks for shell scripts to be explained line by line.
+- `store.save` writes a `.tmp` file and renames it, keep that pattern for any new data file.
+- A new data file has to be added to `COLLECTIONS` in `src/store.js`, otherwise load and save throw.
+- A missing data file is read as an empty list, so a wrong `LEAGUE_DATA_DIR` shows an empty table instead of an error.
+- The mail service is called with a 15 second timeout and is not retried.
+- If the Thursday issue fails, running `newsletter --send` by hand on the server is enough; add `--date` if it is no longer the same day.
+- Nothing records that an issue was sent, so running `--send` twice mails everybody twice.
+- CI starts the CLI once with the staging config and once with the production config to catch broken JSON.
+- The staging deploy job needs the secrets `STAGING_SSH_KEY` and `STAGING_KNOWN_HOSTS`.
+- `deploy.sh` runs the tests itself, so on `main` they run twice in CI; that is known and accepted.
+- Before switching the symlink, the deploy runs `table` with the new release against the live data.
+- `package.json` must be part of the rsync because `"type": "module"` is what makes the imports work on the server.
+- The pruning step in `deploy.sh` uses `head -n -5`, which is fine on the Linux servers but fails on macOS.
+- `node --test` picks up every `.js` file under `test/`, so a shared helper placed there would be run as a test too.
+- [user] Prefers plain functions and modules to classes.
+- Formatting is two spaces, single quotes, semicolons and trailing commas; no linter or formatter is set up.
+- `Map.groupBy` in `suspensions.js` needs Node 21 or later, one reason why older Node versions will not do.
+- Error messages from the CLI go straight to the league secretary, so keep them readable and free of stack traces.
+- The CLI prints only `err.message`; when debugging, temporarily log the whole error in the catch block at the end of `cli.js`.
+- The `newsletter` config is merged key by key, but overriding `points` or `suspensions` in a config file replaces the whole block.
+- The `today` helper in `cli.js` uses the `en-CA` locale because it formats dates as `YYYY-MM-DD`.
+- The newsletter is plain text only; the committee turned down HTML because several clubs print it for the noticeboard.
+- `formatTable` pads team names to 22 characters, longer names push the columns out of line.
+- [user] Does not want new abstractions introduced for a single use.
+- The table test covers the order for teams level on everything: alphabetical by name.
+- The first slot in the round robin never rotates, which is why its home and away matches are swapped every other round.
+- The second half of the season repeats the first with home and away exchanged, in the same order of rounds.
+- Rounds are always seven days apart; winter breaks are made by postponing matches one by one.
+- Moving a match keeps its id and round number, so the round in the id says nothing about the current date.
+- Bans are worked out in date order of the matches played, not in round order, which matters after postponements.
+- Suspensions are calculated from the cards every time and stored nowhere, so correcting `cards.json` corrects the bans.
+- There is no command for removing a card; a wrong one is deleted from `cards.json` by hand.
+- `addCard` checks that the team plays in the fixture but cannot check the player, because there are no squad lists.
+- [user] Usually works on this in the evening after the day job and likes to stop at a point where the tests are green.
+- Player names with a space have to be quoted on the command line, for example `card r01-anchor-bridge anchor "J. Marsh" yellow`.
+- Team ids are used in fixtures and cards, so renaming an id in `teams.json` alone breaks the table; change `name` instead.
+- Removing a team that already has results makes `buildTable` crash, since it expects a row for every team in a counted match.
+- When a player is sent off while serving nothing else, the ban starts with the club's next match played, not the match of the red card.
+- Postponed matches without a date do not appear in the newsletter at all.
+- Walkovers are marked `(awarded)` in the newsletter results; the table does not mark them.
+- README usage lines should be updated in the same commit as any change to a CLI command.
+- [user] Asks for a failing test first when a bug is reported, then the fix.
+- The league's timezone is `Europe/London` and only decides which day "today" is for the newsletter.
+- Newsletter subjects use the long British date, as in "HVSL newsletter, 15 October 2026".
+- Config is read once when the CLI starts, and `loadConfig` accepts an env object so tests need not touch `process.env`.
+- Staging and production use the same mail endpoint, only the list and subject prefix differ.
+- Sending in development does nothing and says so, because `newsletter.enabled` is false in the defaults.
+- There is no `.gitignore`, so check that a local `data/` directory does not get staged.
+- An uncommitted or untracked file, including a local `data/` directory, is enough to block a production deploy.
+- Config files are found relative to `src/config.js`, but the default `./data` is relative to the directory the command is started from.
+- Two people entering results at the same moment could overwrite each other, since there is no locking; so far only the secretary enters them.
+- Test data uses the invented clubs Anchor Athletic, Bridge Rovers and Canal Town; keep real player names out of the tests.
+- [user] Prefers to run production deploys personally, so prepare everything and leave the command to them.
+- `league` is declared as a bin in `package.json`, but the README and the deploy script call `node src/cli.js` directly.
+- Points for a win and a draw are passed into `buildTable` from the config rather than written into `table.js`.
+- Scores are limited to two digits per side by the pattern in `parseScore`.
+- The deploy connects as the user `deploy` on both hosts, `staging.hvsl.example` and `league.hvsl.example`.
+- `hasResult` in `results.js` is the one place that decides whether a match counts; use it instead of comparing statuses again.
+- [user] Finds comments that repeat the code annoying; a comment should only say why.
+- For a trial run of a whole season, set `LEAGUE_DATA_DIR` to a temporary directory, put a `teams.json` there and run `generate`.
