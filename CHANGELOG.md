@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.19.0
+
+### Added
+
+- **Your rules, followed.** Ask your agent to "go through my rules with hippo":
+  it reads your stored notes and suggests which are rules. You confirm yours
+  with `hippo rules` in a terminal. If you say yes, hippo keeps them in rule
+  files that Claude Code reads by itself: `.claude/rules/hippo.local.md` in the
+  project, which git ignores, and `rules/hippo.md` in your Claude Code folder.
+  Without the files, or with another agent that runs hippo's session hook,
+  confirmed rules come first at the start of a session.
+  In a blind test with about 300 notes a project, a stored rule was broken in
+  27 of 36 sessions with 0.18.1, in 4 of 72 with confirmed rules, and in 3 of
+  72 with the same rules written in `CLAUDE.md`
+  ([eval/rules](eval/rules/README.md)).
+- A confirmed rule that is replaced, changed or deleted leaves the files too.
+  `hippo setup claude-code --remove` removes them all; lines you added yourself
+  stay.
+- `hippo last` and `hippo doctor` say which rules are confirmed and where they
+  are written.
+
+### What to know before you use it
+
+- **Sessions cost more once rules are confirmed**: 29% more than with 0.18.1 in
+  tasks where a rule applied and 78% more in other small tasks, about the same
+  as with the rules in `CLAUDE.md`. If you confirm none, there is only a line at
+  the start of a session saying how many notes may be rules
+  (`hippo rules --hint off` stops it).
+- **The test missed one of its own limits.** In ordinary tasks the last reply
+  was 15.6% longer than with `CLAUDE.md`; we had allowed 10%.
+- **Only you can confirm, but that is a hurdle, not a wall.** `hippo rules`
+  refuses an agent's shell. An agent that means to get round it can, because it
+  runs as you.
+- **Read the list before you confirm.** In development a planted note once got
+  into an agent's suggestions; after a change to its instructions none did in 4
+  sessions.
+- The agent's review was tested with about 300 notes, and was weaker at 1,000.
+  The sessions were Claude Code with Haiku 5.5; a model, not a person, did the
+  confirming.
+
 ## 0.18.1
 
 ### Fixed
