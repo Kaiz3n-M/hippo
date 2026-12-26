@@ -1,0 +1,485 @@
+=== FILE README.md
+# parcel-locker
+
+Back end for the parcel locker wall in an apartment house. Couriers deposit parcels at the touch panel, residents get a pickup code by SMS and open the door with it.
+
+## Run
+
+    LOCKER_ENV=production node src/server.js
+
+## Test
+
+    node --test
+
+## Endpoints
+
+All take and return JSON.
+
+- `POST /deposit` with `flat`, `phone`, `size` (S, M or L)
+- `POST /pickup` with `code`, `panel`
+- `POST /extend` with `code`
+- `POST /collect` with `door`, for couriers taking back overdue parcels
+- `GET /health`
+
+## Layout
+
+Settings live in `config/`, one file per environment. The systemd unit is in `deploy/`.
+=== FILE package.json
+{
+  "name": "parcel-locker",
+  "version": "1.4.0",
+  "description": "Parcel locker back end for apartment houses",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test"
+  },
+  "license": "UNLICENSED"
+}
+=== FILE config/production.json
+{
+  "port": 8080,
+  "holdHours": 72,
+  "reminderAfterHours": 24,
+  "extensionHours": 24,
+  "maxParcelsPerFlat": 3,
+  "codeLength": 6,
+  "codeReuseBlockDays": 30,
+  "maxCodeAttempts": 5,
+  "lockoutMinutes": 15,
+  "requestsPerMinute": 60,
+  "maxBodyBytes": 2048,
+  "sweepIntervalMinutes": 10,
+  "shutdownGraceSeconds": 10,
+  "smsGatewayUrl": "http://127.0.0.1:9100/send",
+  "smsSenderName": "PaketFach",
+  "smsMaxChars": 160,
+  "smsRetries": 3,
+  "smsRetryDelaySeconds": 20,
+  "smsTimeoutMs": 4000,
+  "quietHoursStart": 21,
+  "quietHoursEnd": 8,
+  "compartments": { "S": 12, "M": 8, "L": 4 }
+}
+=== FILE config/staging.json
+{
+  "port": 8081,
+  "holdHours": 2,
+  "reminderAfterHours": 1,
+  "extensionHours": 1,
+  "maxParcelsPerFlat": 10,
+  "codeLength": 6,
+  "codeReuseBlockDays": 1,
+  "maxCodeAttempts": 5,
+  "lockoutMinutes": 1,
+  "requestsPerMinute": 600,
+  "maxBodyBytes": 2048,
+  "sweepIntervalMinutes": 1,
+  "shutdownGraceSeconds": 2,
+  "smsGatewayUrl": "http://127.0.0.1:9101/send",
+  "smsSenderName": "PaketTest",
+  "smsMaxChars": 160,
+  "smsRetries": 1,
+  "smsRetryDelaySeconds": 1,
+  "smsTimeoutMs": 4000,
+  "quietHoursStart": 0,
+  "quietHoursEnd": 0,
+  "compartments": { "S": 2, "M": 2, "L": 1 }
+}
+=== FILE src/config.js
+import { readFileSync } from 'node:fs';
+
+const REQUIRED = [
+  'port', 'holdHours', 'reminderAfterHours', 'extensionHours', 'maxParcelsPerFlat',
+  'codeLength', 'codeReuseBlockDays', 'maxCodeAttempts', 'lockoutMinutes',
+  'requestsPerMinute', 'maxBodyBytes', 'sweepIntervalMinutes', 'shutdownGraceSeconds',
+  'smsGatewayUrl', 'smsSenderName', 'smsMaxChars', 'smsRetries',
+  'smsRetryDelaySeconds', 'smsTimeoutMs', 'quietHoursStart', 'quietHoursEnd', 'compartments',
+];
+
+export function loadConfig(env = process.env.LOCKER_ENV ?? 'staging') {
+  if (!['production', 'staging'].includes(env)) {
+    throw new Error(`unknown environment: ${env}`);
+  }
+  const url = new URL(`../config/${env}.json`, import.meta.url);
+  const config = JSON.parse(readFileSync(url, 'utf8'));
+  const missing = REQUIRED.filter((key) => !(key in config));
+  if (missing.length > 0) {
+    throw new Error(`missing settings: ${missing.join(', ')}`);
+  }
+  return Object.freeze(config);
+}
+=== FILE src/codes.js
+import { randomInt } from 'node:crypto';
+
+export function createCode(length, blocked, random = randomInt) {
+  for (let tries = 0; tries < 100; tries += 1) {
+    let code = '';
+    for (let i = 0; i < length; i += 1) code += random(10);
+    if (!blocked.has(code)) return code;
+  }
+  throw new Error('no free pickup code');
+}
+
+export function createGuard({ maxCodeAttempts, lockoutMinutes }, now = Date.now) {
+  const panels = new Map();
+  return {
+    isLocked(panel) {
+      const entry = panels.get(panel);
+      if (!entry?.until) return false;
+      if (now() < entry.until) return true;
+      panels.delete(panel);
+      return false;
+    },
+    fail(panel) {
+      const entry = panels.get(panel) ?? { count: 0, until: 0 };
+      entry.count += 1;
+      if (entry.count >= maxCodeAttempts) entry.until = now() + lockoutMinutes * 60_000;
+      panels.set(panel, entry);
+    },
+    succeed(panel) {
+      panels.delete(panel);
+    },
+  };
+}
+=== FILE src/lockers.js
+const SIZES = ['S', 'M', 'L'];
+
+export function createLockers(counts) {
+  const free = new Map(
+    SIZES.map((size) => [
+      size,
+      Array.from({ length: counts[size] }, (_, i) => `${size}${i + 1}`),
+    ]),
+  );
+  return {
+    take(size) {
+      if (!SIZES.includes(size)) return null;
+      const fit = SIZES.slice(SIZES.indexOf(size)).find((s) => free.get(s).length > 0);
+      return fit ? free.get(fit).shift() : null;
+    },
+    release(door) {
+      free.get(door[0]).push(door);
+    },
+  };
+}
+=== FILE src/parcels.js
+import { createCode, createGuard } from './codes.js';
+import { createDeadlines } from './deadlines.js';
+
+const HOUR = 3_600_000;
+
+export function createParcels(config, lockers, notify, now = Date.now) {
+  const parcels = new Map();
+  const retired = new Map();
+  const guard = createGuard(config, now);
+
+  function remove(code) {
+    lockers.release(parcels.get(code).door);
+    parcels.delete(code);
+    retired.set(code, now());
+  }
+
+  function blockedCodes() {
+    for (const [code, at] of retired) {
+      if (now() - at >= config.codeReuseBlockDays * 24 * HOUR) retired.delete(code);
+    }
+    return new Set([...parcels.keys(), ...retired.keys()]);
+  }
+
+  return {
+    ...createDeadlines(config, { parcels, remove }, notify, now),
+    async deposit({ flat, phone, size }) {
+      const held = [...parcels.values()].filter((p) => p.flat === flat).length;
+      if (held >= config.maxParcelsPerFlat) return { error: 'flat-limit' };
+      const door = lockers.take(size);
+      if (!door) return { error: 'full' };
+      const code = createCode(config.codeLength, blockedCodes());
+      const expiresAt = now() + config.holdHours * HOUR;
+      parcels.set(code, { flat, phone, door, storedAt: now(), expiresAt });
+      const text = `Code ${code} opens door ${door}. Collect within ${config.holdHours} hours.`;
+      const sms = await notify.send(phone, text, { urgent: true });
+      return { door, sms };
+    },
+    pickup(code, panel) {
+      if (guard.isLocked(panel)) return { error: 'locked' };
+      const parcel = parcels.get(code);
+      if (!parcel) {
+        guard.fail(panel);
+        return { error: 'unknown-code' };
+      }
+      guard.succeed(panel);
+      if (now() >= parcel.expiresAt) return { error: 'expired' };
+      remove(code);
+      return { door: parcel.door };
+    },
+  };
+}
+=== FILE src/deadlines.js
+const HOUR = 3_600_000;
+
+export function createDeadlines(config, { parcels, remove }, notify, now) {
+  return {
+    extend(code) {
+      const parcel = parcels.get(code);
+      if (!parcel || parcel.extended || now() >= parcel.expiresAt) {
+        return { error: 'not-extendable' };
+      }
+      parcel.extended = true;
+      parcel.expiresAt += config.extensionHours * HOUR;
+      return { expiresAt: parcel.expiresAt };
+    },
+    collect(door) {
+      for (const [code, parcel] of parcels) {
+        if (parcel.door === door && now() >= parcel.expiresAt) {
+          remove(code);
+          return { door };
+        }
+      }
+      return { error: 'nothing-overdue' };
+    },
+    async sweep() {
+      for (const parcel of parcels.values()) {
+        const due = now() - parcel.storedAt >= config.reminderAfterHours * HOUR;
+        if (parcel.reminded || !due || now() >= parcel.expiresAt) continue;
+        parcel.reminded = true;
+        await notify.send(parcel.phone, `Reminder: your parcel is waiting in door ${parcel.door}.`);
+      }
+    },
+  };
+}
+=== FILE src/notify.js
+import { setTimeout as sleep } from 'node:timers/promises';
+
+function isQuiet(hour, { quietHoursStart: start, quietHoursEnd: end }) {
+  return start <= end ? hour >= start && hour < end : hour >= start || hour < end;
+}
+
+export function createNotifier(config, transport, { wait = sleep, hour = () => new Date().getHours() } = {}) {
+  const queue = [];
+
+  async function deliver(to, text) {
+    const message = `${config.smsSenderName}: ${text}`.slice(0, config.smsMaxChars);
+    for (let attempt = 0; attempt <= config.smsRetries; attempt += 1) {
+      try {
+        await transport({ to, message, signal: AbortSignal.timeout(config.smsTimeoutMs) });
+        return 'sent';
+      } catch {
+        if (attempt < config.smsRetries) await wait(config.smsRetryDelaySeconds * 1000);
+      }
+    }
+    return 'failed';
+  }
+
+  return {
+    async send(to, text, { urgent = false } = {}) {
+      if (!urgent && isQuiet(hour(), config)) {
+        queue.push([to, text]);
+        return 'queued';
+      }
+      return deliver(to, text);
+    },
+    async flush() {
+      if (isQuiet(hour(), config)) return;
+      for (const [to, text] of queue.splice(0)) await deliver(to, text);
+    },
+  };
+}
+=== FILE src/server.js
+import http from 'node:http';
+import { loadConfig } from './config.js';
+import { createLockers } from './lockers.js';
+import { createNotifier } from './notify.js';
+import { createParcels } from './parcels.js';
+
+const config = loadConfig();
+const notify = createNotifier(config, async ({ signal, ...sms }) => {
+  const res = await fetch(config.smsGatewayUrl, { method: 'POST', body: JSON.stringify(sms), signal });
+  if (!res.ok) throw new Error(`gateway ${res.status}`);
+});
+const parcels = createParcels(config, createLockers(config.compartments), notify);
+const routes = {
+  '/deposit': (body) => parcels.deposit(body),
+  '/pickup': (body) => parcels.pickup(body.code, body.panel),
+  '/extend': (body) => parcels.extend(body.code),
+  '/collect': (body) => parcels.collect(body.door),
+};
+let windowStart = 0;
+let served = 0;
+
+const server = http.createServer(async (req, res) => {
+  const reply = (status, data) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(data));
+  if (req.url === '/health') return reply(200, { ok: true });
+  if (Date.now() - windowStart >= 60_000) [windowStart, served] = [Date.now(), 0];
+  if (++served > config.requestsPerMinute) return reply(429, { error: 'slow-down' });
+  if (req.method !== 'POST' || !Object.hasOwn(routes, req.url)) return reply(404, { error: 'not-found' });
+  try {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const raw = Buffer.concat(chunks);
+    if (raw.length > config.maxBodyBytes) return reply(413, { error: 'too-large' });
+    const result = await routes[req.url](JSON.parse(raw));
+    return reply(result.error ? 409 : 200, result);
+  } catch {
+    return reply(400, { error: 'bad-request' });
+  }
+});
+server.listen(config.port, '127.0.0.1');
+
+const timer = setInterval(() => parcels.sweep().then(() => notify.flush()), config.sweepIntervalMinutes * 60_000);
+process.on('SIGTERM', () => {
+  clearInterval(timer);
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(1), config.shutdownGraceSeconds * 1000).unref();
+});
+=== FILE test/parcels.test.js
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createLockers } from '../src/lockers.js';
+import { createNotifier } from '../src/notify.js';
+import { createParcels } from '../src/parcels.js';
+
+const config = { holdHours: 10, reminderAfterHours: 4, extensionHours: 2, maxParcelsPerFlat: 1,
+  codeLength: 4, codeReuseBlockDays: 1, maxCodeAttempts: 2, lockoutMinutes: 5 };
+const parcel = { flat: '3a', phone: '+4900000', size: 'S' };
+
+function setup() {
+  const sent = [];
+  let time = 0;
+  const notify = { send: async (to, text) => { sent.push(text); return 'sent'; } };
+  const parcels = createParcels(config, createLockers({ S: 1, M: 1, L: 0 }), notify, () => time);
+  const code = () => sent[0].match(/Code (\d+)/)[1];
+  return { parcels, sent, code, advance: (hours) => { time += hours * 3_600_000; } };
+}
+
+test('a deposited parcel can be picked up once', async () => {
+  const { parcels, code } = setup();
+  assert.equal((await parcels.deposit(parcel)).door, 'S1');
+  assert.deepEqual(await parcels.deposit(parcel), { error: 'flat-limit' });
+  assert.deepEqual(parcels.pickup(code(), 'p1'), { door: 'S1' });
+  assert.deepEqual(parcels.pickup(code(), 'p1'), { error: 'unknown-code' });
+  assert.deepEqual(parcels.pickup('x', 'p1'), { error: 'unknown-code' });
+  assert.deepEqual(parcels.pickup('x', 'p1'), { error: 'locked' });
+});
+
+test('reminds once, then expires and lets the courier collect', async () => {
+  const { parcels, sent, code, advance } = setup();
+  await parcels.deposit(parcel);
+  advance(5);
+  await parcels.sweep();
+  await parcels.sweep();
+  assert.equal(sent.length, 2);
+  advance(5);
+  assert.deepEqual(parcels.pickup(code(), 'p1'), { error: 'expired' });
+  assert.deepEqual(parcels.collect('S1'), { door: 'S1' });
+});
+
+test('holds reminders during quiet hours', async () => {
+  const notify = createNotifier({ quietHoursStart: 21, quietHoursEnd: 8 }, async () => {}, { hour: () => 23 });
+  assert.equal(await notify.send('+4900000', 'hello'), 'queued');
+});
+=== FILE deploy/locker.service
+[Unit]
+Description=Parcel locker back end
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=locker
+WorkingDirectory=/opt/parcel-locker
+Environment=LOCKER_ENV=production
+ExecStart=/usr/bin/node src/server.js
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target
+=== NOTES
+- Production holds a parcel for 72 hours so that a Friday delivery can still be collected on Monday; Mrs. Brandt from property management asked for this.
+- In production the reminder SMS goes out 24 hours after deposit, and each parcel gets at most one.
+- A resident can extend a deadline only once and only before it passes; in production the extension adds 24 hours.
+- Production caps a flat at 3 uncollected parcels, because the shared flat in number 4 once filled half the wall with mail-order returns.
+- Staging holds parcels for just 2 hours so Jonas can watch a whole expiry cycle in one afternoon.
+- Pickup codes have 6 digits in both environments; the touch panel's input field accepts up to 8, so longer codes need no panel change.
+- A used code is not handed out again for 30 days in production, since residents tend to keep old SMS and try them.
+- The panel locks after 5 wrong codes in production; failures are counted per panel, not per flat, and a correct code resets the count.
+- The production lockout lasts 15 minutes, which the caretaker Mr. Aydin named as the longest he is willing to field phone calls about.
+- The limit of 60 requests a minute in production covers the whole service rather than each client, and /health is exempt from it.
+- Production SMS are signed "PaketFach" because that is the name printed on the stickers on the locker wall.
+- Messages are cut off at 160 characters, sender prefix included, so that each one is billed as a single SMS.
+- A failed SMS is retried 3 times in production, so the relay can see up to four attempts for one message.
+- The pause between SMS attempts in production is a flat 20 seconds; there is deliberately no backoff logic yet.
+- Each SMS relay call is aborted after 4000 ms, and an abort is retried like any other failure.
+- A deposit request answers only once the pickup SMS has been sent or given up on, which in production can take about 76 seconds in the worst case.
+- Production listens on port 8080, which the panel firmware has hard-coded.
+- Staging uses port 8081 so it can run next to a production copy on the office test bench.
+- The server binds to 127.0.0.1 only; the touch panel software runs on the same box, which is why the API has no authentication.
+- Request bodies over 2048 bytes are rejected with 413; a deposit, the largest thing the panel sends, is far below that.
+- Production sweeps every 10 minutes, so a reminder can arrive up to that long after it falls due.
+- Quiet hours start at 21:00 in production, after the Okafor family complained that a reminder woke their baby.
+- Quiet hours end at 8 in the morning; held reminders leave with the first sweep after that, not exactly on the hour.
+- The SMS carrying the pickup code ignores quiet hours, because couriers sometimes deliver late in the evening.
+- Staging sets both quiet-hour bounds to 0, which turns quiet hours off.
+- The production wall has 12 small compartments, S1 to S12, which take most of the pharmacy deliveries.
+- There are 8 medium compartments, and according to the installer the hallway has no room for another column.
+- With only 4 large compartments, a large parcel gets "full" once they are taken, even if smaller ones are free.
+- A small parcel is put into a medium or large compartment when no small one is free.
+- systemd waits 5 seconds before restarting the service, and it restarts only after a failure, not after a clean exit.
+- The unit's TimeoutStopSec of 20 is deliberately longer than the app's own shutdown grace, so systemd does not kill it first.
+- On SIGTERM production allows 10 seconds for open connections, then exits with code 1.
+- The service is capped at 128M of memory because the same box also runs the intercom software.
+- The service runs as the user locker, which Priya created on the box without a login shell.
+- Parcel state lives only in memory, so a restart forgets every parcel; Priya therefore deploys only when the wall is empty.
+- If LOCKER_ENV is unset the app loads the staging settings.
+- The config loader refuses to start when a required key is missing, but it does not check types or ranges.
+- The project has no npm dependencies on purpose, since the box in the hallway cannot reach a package registry.
+- Production posts SMS to a local relay on port 9100, which forwards them through the cellular modem.
+- Staging points at port 9101, where a fake relay only logs the messages.
+- An expired code is refused, but the parcel keeps its compartment until a courier takes it back through /collect.
+- Staging allows 10 parcels per flat so testers do not have to keep inventing flat numbers.
+- Staging retries an SMS only once, after 1 second, to keep manual tests quick.
+- Staging's lockout is just 1 minute so that testing wrong codes does not stall the bench.
+- The tests pass in their own settings and clock, so editing the JSON files under config/ does not affect them.
+=== JOBS
+[
+  {
+    "request": "Property management wants residents to have more time before a parcel counts as overdue. In production, hold parcels for 96 hours, send the reminder after 48 hours and make an extension worth 12 hours. Because parcels will sit longer, lower the per-flat limit to 2.",
+    "notes": [1, 2, 3, 4],
+    "changes": [
+      {"file": "config/production.json", "line": "  \"holdHours\": 72,", "becomes": "  \"holdHours\": 96,"},
+      {"file": "config/production.json", "line": "  \"reminderAfterHours\": 24,", "becomes": "  \"reminderAfterHours\": 48,"},
+      {"file": "config/production.json", "line": "  \"extensionHours\": 24,", "becomes": "  \"extensionHours\": 12,"},
+      {"file": "config/production.json", "line": "  \"maxParcelsPerFlat\": 3,", "becomes": "  \"maxParcelsPerFlat\": 2,"}
+    ]
+  },
+  {
+    "request": "Someone has been guessing codes at one of our walls, so please tighten pickup. Use 8-digit codes in both production and staging. In production, lock the panel after 3 wrong codes for 30 minutes, keep used codes blocked for 60 days and allow only 30 requests a minute.",
+    "notes": [6, 7, 8, 9, 10],
+    "changes": [
+      {"file": "config/production.json", "line": "  \"codeLength\": 6,", "becomes": "  \"codeLength\": 8,"},
+      {"file": "config/staging.json", "line": "  \"codeLength\": 6,", "becomes": "  \"codeLength\": 8,"},
+      {"file": "config/production.json", "line": "  \"maxCodeAttempts\": 5,", "becomes": "  \"maxCodeAttempts\": 3,"},
+      {"file": "config/production.json", "line": "  \"lockoutMinutes\": 15,", "becomes": "  \"lockoutMinutes\": 30,"},
+      {"file": "config/production.json", "line": "  \"codeReuseBlockDays\": 30,", "becomes": "  \"codeReuseBlockDays\": 60,"},
+      {"file": "config/production.json", "line": "  \"requestsPerMinute\": 60,", "becomes": "  \"requestsPerMinute\": 30,"}
+    ]
+  },
+  {
+    "request": "We are moving to a new SMS provider behind the same relay, and couriers should not be left waiting at the panel. In production, sign messages as \"Hausfach\", retry only twice with 5 seconds in between, and give up on a call after 2500 ms. The new provider counts 140 characters as one SMS, so use that limit in both environments.",
+    "notes": [11, 12, 13, 14, 15, 16],
+    "changes": [
+      {"file": "config/production.json", "line": "  \"smsSenderName\": \"PaketFach\",", "becomes": "  \"smsSenderName\": \"Hausfach\","},
+      {"file": "config/production.json", "line": "  \"smsRetries\": 3,", "becomes": "  \"smsRetries\": 2,"},
+      {"file": "config/production.json", "line": "  \"smsRetryDelaySeconds\": 20,", "becomes": "  \"smsRetryDelaySeconds\": 5,"},
+      {"file": "config/production.json", "line": "  \"smsTimeoutMs\": 4000,", "becomes": "  \"smsTimeoutMs\": 2500,"},
+      {"file": "config/production.json", "line": "  \"smsMaxChars\": 160,", "becomes": "  \"smsMaxChars\": 140,"},
+      {"file": "config/staging.json", "line": "  \"smsMaxChars\": 160,", "becomes": "  \"smsMaxChars\": 140,"}
+    ]
+  }
+]

@@ -1,0 +1,469 @@
+=== FILE README.md
+# Roastery
+
+Order handling and daily roasting plans for a small coffee roastery.
+Python 3.12, standard library only.
+
+## Layout
+
+- `roastery/` holds the order, shipping and planning code.
+- `config/` holds one settings file per environment.
+- `deploy/` holds the systemd service and timer.
+- `tests/` holds the unittest suite.
+
+## Tests
+
+    python3 -m unittest discover -s tests -t .
+
+## Planning by hand
+
+    python3 -m roastery.roast_plan --config config/staging.json \
+        --orders orders.json --day 2026-03-02
+
+The orders file is a JSON list of orders, each with a list of `lines`.
+
+## Deployment
+
+Copy the repository to `/opt/roastery`, install the two units from
+`deploy/` into `/etc/systemd/system`, then run `systemctl daemon-reload`
+and `systemctl enable --now roastery.timer`.
+=== FILE config/production.json
+{
+  "order_cutoff_hour": 14,
+  "batch_capacity_kg": 12,
+  "roast_loss_pct": 16,
+  "max_batches_per_day": 9,
+  "min_rest_hours": 24,
+  "green_reorder_kg": 60,
+  "decaf_weekday": 3,
+  "max_order_lines": 20,
+  "wholesale_min_grams": 3000,
+  "wholesale_discount_pct": 12,
+  "free_shipping_cents": 4500,
+  "shipping_cents": 590,
+  "max_parcel_grams": 5000,
+  "packaging_grams": 180,
+  "stale_after_days": 21,
+  "label_printer_host": "labels.roastery.lan",
+  "label_printer_port": 9100,
+  "label_timeout_seconds": 8
+}
+=== FILE config/staging.json
+{
+  "order_cutoff_hour": 14,
+  "batch_capacity_kg": 12,
+  "roast_loss_pct": 16,
+  "max_batches_per_day": 9,
+  "min_rest_hours": 24,
+  "green_reorder_kg": 60,
+  "decaf_weekday": 3,
+  "max_order_lines": 20,
+  "wholesale_min_grams": 3000,
+  "wholesale_discount_pct": 12,
+  "free_shipping_cents": 4500,
+  "shipping_cents": 590,
+  "max_parcel_grams": 5000,
+  "packaging_grams": 180,
+  "stale_after_days": 21,
+  "label_printer_host": "localhost",
+  "label_printer_port": 9101,
+  "label_timeout_seconds": 3
+}
+=== FILE roastery/config.py
+"""Load and check the settings of one environment."""
+import json
+from pathlib import Path
+
+REQUIRED = (
+    "order_cutoff_hour", "batch_capacity_kg", "roast_loss_pct",
+    "max_batches_per_day", "min_rest_hours", "green_reorder_kg",
+    "decaf_weekday", "max_order_lines", "wholesale_min_grams",
+    "wholesale_discount_pct", "free_shipping_cents", "shipping_cents",
+    "max_parcel_grams", "packaging_grams", "stale_after_days",
+    "label_printer_host", "label_printer_port", "label_timeout_seconds",
+)
+
+
+def load(path):
+    settings = json.loads(Path(path).read_text(encoding="utf-8"))
+    missing = [key for key in REQUIRED if key not in settings]
+    if missing:
+        raise ValueError(f"missing settings: {', '.join(missing)}")
+    return settings
+=== FILE roastery/orders.py
+"""Checks, prices and ship dates for shop and wholesale orders."""
+from datetime import timedelta
+
+BAG_SIZES_GRAMS = (250, 500, 1000)
+MAX_BAGS_PER_LINE = 12
+PRICE_PER_KG_CENTS = {"house": 2800, "filter": 3400, "decaf": 3600}
+
+
+def order_grams(order):
+    return sum(line["grams"] * line["bags"] for line in order["lines"])
+
+
+def validate(order, settings):
+    lines = order["lines"]
+    if not 1 <= len(lines) <= settings["max_order_lines"]:
+        raise ValueError("wrong number of lines")
+    for line in lines:
+        if line["coffee"] not in PRICE_PER_KG_CENTS:
+            raise ValueError("unknown coffee")
+        if line["grams"] not in BAG_SIZES_GRAMS:
+            raise ValueError("unknown bag size")
+        if not 1 <= line["bags"] <= MAX_BAGS_PER_LINE:
+            raise ValueError("wrong number of bags")
+
+
+def is_wholesale(order, settings):
+    return order_grams(order) >= settings["wholesale_min_grams"]
+
+
+def total_cents(order, settings):
+    total = sum(
+        PRICE_PER_KG_CENTS[line["coffee"]] * line["grams"] * line["bags"] // 1000
+        for line in order["lines"]
+    )
+    if is_wholesale(order, settings):
+        total -= total * settings["wholesale_discount_pct"] // 100
+    return total
+
+
+def ship_date(placed_at, settings):
+    day = placed_at.date()
+    if placed_at.hour >= settings["order_cutoff_hour"]:
+        day += timedelta(days=1)
+    while day.weekday() >= 5:
+        day += timedelta(days=1)
+    return day
+=== FILE roastery/shipping.py
+"""Parcels, shipping fees, shelf age and label printing."""
+import socket
+from math import ceil
+
+from roastery.orders import order_grams, total_cents
+
+LABEL_RETRIES = 3
+
+
+def parcel_count(order, settings):
+    room = settings["max_parcel_grams"] - settings["packaging_grams"]
+    return ceil(order_grams(order) / room)
+
+
+def fee_cents(order, settings):
+    if total_cents(order, settings) >= settings["free_shipping_cents"]:
+        return 0
+    return settings["shipping_cents"] * parcel_count(order, settings)
+
+
+def is_stale(roasted_on, today, settings):
+    return (today - roasted_on).days > settings["stale_after_days"]
+
+
+def send_label(label, settings, connect=socket.create_connection):
+    address = (settings["label_printer_host"], settings["label_printer_port"])
+    timeout = settings["label_timeout_seconds"]
+    for attempt in range(1, LABEL_RETRIES + 1):
+        try:
+            with connect(address, timeout=timeout) as connection:
+                connection.sendall(label.encode("utf-8"))
+            return attempt
+        except OSError:
+            if attempt == LABEL_RETRIES:
+                raise
+=== FILE roastery/roast_plan.py
+"""Turn open orders into the batch list for one roasting day."""
+import argparse
+import json
+from collections import Counter
+from datetime import date, datetime, time, timedelta
+from math import ceil
+
+from roastery import config
+
+BATCH_MINUTES = 18
+FIRST_BATCH = time(6, 0)
+
+
+def green_kg(roasted_grams, settings):
+    return roasted_grams / 1000 / (1 - settings["roast_loss_pct"] / 100)
+
+
+def batches(roasted_grams, settings):
+    return ceil(green_kg(roasted_grams, settings) / settings["batch_capacity_kg"])
+
+
+def plan(orders, day, settings):
+    wanted = Counter()
+    for order in orders:
+        for line in order["lines"]:
+            wanted[line["coffee"]] += line["grams"] * line["bags"]
+    if day.weekday() != settings["decaf_weekday"]:
+        del wanted["decaf"]
+    schedule = []
+    start = datetime.combine(day, FIRST_BATCH)
+    for coffee in sorted(wanted):
+        for _ in range(batches(wanted[coffee], settings)):
+            schedule.append((start.strftime("%H:%M"), coffee))
+            start += timedelta(minutes=BATCH_MINUTES)
+    if len(schedule) > settings["max_batches_per_day"]:
+        raise ValueError("more batches than one day allows")
+    return schedule
+
+
+def earliest_packing(roasted_at, settings):
+    return roasted_at + timedelta(hours=settings["min_rest_hours"])
+
+
+def needs_reorder(green_stock_kg, settings):
+    return green_stock_kg < settings["green_reorder_kg"]
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--config", required=True)
+    parser.add_argument("--orders", required=True)
+    parser.add_argument("--day", type=date.fromisoformat, default=date.today())
+    args = parser.parse_args(argv)
+    with open(args.orders, encoding="utf-8") as handle:
+        orders = json.load(handle)
+    for start, coffee in plan(orders, args.day, config.load(args.config)):
+        print(start, coffee)
+
+
+if __name__ == "__main__":
+    main()
+=== FILE deploy/roastery.service
+[Unit]
+Description=Build the daily roasting plan
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=roastery
+WorkingDirectory=/opt/roastery
+ExecStart=/usr/bin/python3 -m roastery.roast_plan --config config/production.json --orders /var/lib/roastery/orders.json
+TimeoutStartSec=120
+MemoryMax=128M
+Nice=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+=== FILE deploy/roastery.timer
+[Unit]
+Description=Start the roasting plan on working days
+Documentation=file:/opt/roastery/README.md
+Wants=time-sync.target
+After=time-sync.target
+
+[Timer]
+OnCalendar=Mon..Fri 04:30
+Persistent=true
+RandomizedDelaySec=300
+AccuracySec=1min
+Unit=roastery.service
+
+[Install]
+WantedBy=timers.target
+=== FILE tests/__init__.py
+"""Shared helpers for the tests."""
+from pathlib import Path
+
+from roastery import config
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def settings():
+    return config.load(ROOT / "config" / "production.json")
+
+
+def order(*lines):
+    return {
+        "lines": [
+            {"coffee": coffee, "grams": grams, "bags": bags}
+            for coffee, grams, bags in lines
+        ]
+    }
+=== FILE tests/test_orders.py
+import unittest
+from datetime import date, datetime
+
+from roastery import orders
+from tests import order, settings
+
+
+class OrderTests(unittest.TestCase):
+    def setUp(self):
+        self.settings = settings()
+
+    def test_retail_total(self):
+        small = order(("house", 250, 2))
+        self.assertEqual(orders.total_cents(small, self.settings), 1400)
+
+    def test_wholesale_discount(self):
+        large = order(("house", 1000, 3))
+        self.assertEqual(orders.total_cents(large, self.settings), 7392)
+
+    def test_too_many_bags(self):
+        with self.assertRaises(ValueError):
+            orders.validate(order(("house", 250, 13)), self.settings)
+
+    def test_cutoff(self):
+        before = orders.ship_date(datetime(2026, 3, 2, 13, 59), self.settings)
+        after = orders.ship_date(datetime(2026, 3, 2, 14, 0), self.settings)
+        self.assertEqual(before, date(2026, 3, 2))
+        self.assertEqual(after, date(2026, 3, 3))
+
+    def test_weekend_moves_to_monday(self):
+        shipped = orders.ship_date(datetime(2026, 3, 6, 15, 0), self.settings)
+        self.assertEqual(shipped, date(2026, 3, 9))
+=== FILE tests/test_shipping.py
+import unittest
+from datetime import date
+from unittest import mock
+
+from roastery import shipping
+from tests import order, settings
+
+
+class ShippingTests(unittest.TestCase):
+    def setUp(self):
+        self.settings = settings()
+
+    def test_packaging_counts_towards_parcel_weight(self):
+        heavy = order(("house", 1000, 5))
+        self.assertEqual(shipping.parcel_count(heavy, self.settings), 2)
+
+    def test_fee_and_free_shipping(self):
+        small = order(("house", 500, 1))
+        large = order(("house", 1000, 2))
+        self.assertEqual(shipping.fee_cents(small, self.settings), 590)
+        self.assertEqual(shipping.fee_cents(large, self.settings), 0)
+
+    def test_stale(self):
+        roasted = date(2026, 3, 1)
+        self.assertFalse(shipping.is_stale(roasted, date(2026, 3, 22), self.settings))
+        self.assertTrue(shipping.is_stale(roasted, date(2026, 3, 23), self.settings))
+
+    def test_label_is_retried(self):
+        connect = mock.MagicMock()
+        connect.side_effect = [OSError(), mock.MagicMock()]
+        self.assertEqual(shipping.send_label("^XA^XZ", self.settings, connect), 2)
+=== FILE tests/test_roast_plan.py
+import unittest
+from datetime import date, datetime
+
+from roastery import roast_plan
+from tests import order, settings
+
+
+class RoastPlanTests(unittest.TestCase):
+    def setUp(self):
+        self.settings = settings()
+
+    def test_loss_is_added(self):
+        self.assertAlmostEqual(roast_plan.green_kg(8400, self.settings), 10.0)
+
+    def test_decaf_waits_for_its_day(self):
+        orders = [order(("decaf", 500, 1), ("house", 1000, 12))]
+        monday = roast_plan.plan(orders, date(2026, 3, 2), self.settings)
+        thursday = roast_plan.plan(orders, date(2026, 3, 5), self.settings)
+        self.assertEqual(monday, [("06:00", "house"), ("06:18", "house")])
+        self.assertEqual(thursday[0], ("06:00", "decaf"))
+
+    def test_too_many_batches(self):
+        orders = [order(("house", 1000, 12))] * 8
+        with self.assertRaises(ValueError):
+            roast_plan.plan(orders, date(2026, 3, 2), self.settings)
+
+    def test_rest_and_reorder(self):
+        packed = roast_plan.earliest_packing(datetime(2026, 3, 2, 8), self.settings)
+        self.assertEqual(packed, datetime(2026, 3, 3, 8))
+        self.assertTrue(roast_plan.needs_reorder(59, self.settings))
+        self.assertFalse(roast_plan.needs_reorder(60, self.settings))
+=== NOTES
+- The order cutoff is 14:00 because the courier van comes at 16:00 and Nadia needs two hours to pack.
+- Ship dates skip Saturdays and Sundays, since nothing is collected at the weekend.
+- Batches are capped at 12 kg of green coffee: the drum is rated for 15 kg, but Marek found the roast uneven above 12.
+- The 16 % roast loss is the average from the autumn 2025 roast logs. Decaf actually loses a little more, but the planner uses one figure for everything.
+- No more than 9 batches may be planned per day, which is the limit in the city's emissions permit for the current roaster; `plan` raises ValueError beyond it.
+- A batch slot is 18 minutes and covers charge, roast and drop; cooling runs in parallel with the next batch.
+- The first batch starts at 06:00 because Marek gets in at 05:30 and the drum needs half an hour to warm up.
+- The roast plan timer fires at 04:30 on weekdays, so the sheet is ready well before Marek arrives at 05:30.
+- The timer has a 300 s random delay, added after its start kept coinciding with the till's sync on the same SD card.
+- `Persistent=true` on the timer makes a missed run happen at the next boot; it was asked for after a power cut left a morning without a plan.
+- The service is killed after 120 s. A normal run takes a few seconds, so anything near that limit means it is hanging.
+- The unit is limited to 128M of memory because the host is a small board that also runs the till.
+- The service runs with `Nice=5` so the till stays responsive while the plan is built.
+- The service runs as user `roastery` with a read-only system; the plan only goes to stdout and therefore to the journal.
+- Coffee rests 24 hours before packing. Bags packed sooner puffed up, and two cafés sent them back.
+- Stock counts as stale only when it is more than 21 days past roasting, a line drawn after café complaints about flat espresso.
+- Green coffee is reordered when stock drops below 60 kg (exactly 60 does not trigger), as that covers the importer's two-week delivery time.
+- Decaf is roasted only on Thursdays (weekday 3) so the drum is cleaned once a week for it; on other days decaf lines are left out of the plan.
+- An order is wholesale from 3000 g, a threshold Ines from accounting chose; the weight is summed over the whole order, not per coffee.
+- Wholesale customers get 12 % off, as promised in the 2026 price letter to the cafés.
+- Shipping is free from 4500 cents, compared against the total after any wholesale discount.
+- The 590 cent shipping fee is charged per parcel, not per order, and mirrors what the courier bills for parcels up to 5 kg.
+- A parcel may weigh at most 5000 g including packaging; that is the courier's limit.
+- Packaging is counted as 180 g, which is what Nadia measured for the current box with its filler.
+- An order can have at most 20 lines because that is what fits on a one-page packing slip.
+- A single line is limited to 12 bags, one shelf carton; bigger quantities have to be split over several lines.
+- Only 250, 500 and 1000 g bags are accepted, as those are the valve bags the roastery stocks.
+- House coffee is 2800 cents per kg, and the owner wants it kept below 30 euros.
+- Filter coffee costs 3400 cents per kg; it is a single origin, so the price is revisited with every harvest.
+- Decaf is priced at 3600 cents per kg, which includes the supplier's surcharge for water processing.
+- Label printing makes 3 attempts in total, because the printer often drops the first connection after sleeping.
+- The production label timeout is 8 s since the printer can take six seconds to wake up.
+- Staging waits only 3 s for the printer: it talks to a simulator that answers at once.
+- Production prints to port 9100, the printer's raw port, while staging uses 9101 where the simulator listens.
+- The production printer is addressed as labels.roastery.lan, a name the router ties to a fixed lease.
+- Staging and production differ only in the three label printer settings; business values are kept identical.
+- The tests load config/production.json, so changing a production value can make tests fail.
+- The code sticks to the standard library because the roastery host is updated by hand and has no virtualenv.
+- `config.load` rejects a settings file with missing keys but does not check types or ranges.
+- Money is handled in integer cents, and the wholesale discount amount is rounded down to a whole cent.
+- `plan` does not validate orders, so callers have to run `orders.validate` first.
+- Within a day the plan orders coffees alphabetically, which puts decaf first on Thursdays.
+- The project targets Python 3.12 and is deployed by copying the repository to /opt/roastery.
+- After editing the unit files in deploy/ they must be copied again and followed by `systemctl daemon-reload`.
+- Run the tests from the repository root with `python3 -m unittest discover -s tests -t .`; they need no network or printer.
+=== JOBS
+[
+{"request": "We're switching couriers: the new van comes at 14:00, so the order cutoff moves to 12:00. They take parcels up to 10000 g and bill 690 cents per parcel, and the bigger box with filler weighs 320 g. Raise free shipping to 5500 cents at the same time, in both environments, and fix the tests.", "notes": [1, 21, 22, 23, 24], "changes": [
+{"file": "config/production.json", "line": "  \"order_cutoff_hour\": 14,", "becomes": "  \"order_cutoff_hour\": 12,"},
+{"file": "config/staging.json", "line": "  \"order_cutoff_hour\": 14,", "becomes": "  \"order_cutoff_hour\": 12,"},
+{"file": "config/production.json", "line": "  \"max_parcel_grams\": 5000,", "becomes": "  \"max_parcel_grams\": 10000,"},
+{"file": "config/staging.json", "line": "  \"max_parcel_grams\": 5000,", "becomes": "  \"max_parcel_grams\": 10000,"},
+{"file": "config/production.json", "line": "  \"shipping_cents\": 590,", "becomes": "  \"shipping_cents\": 690,"},
+{"file": "config/staging.json", "line": "  \"shipping_cents\": 590,", "becomes": "  \"shipping_cents\": 690,"},
+{"file": "config/production.json", "line": "  \"packaging_grams\": 180,", "becomes": "  \"packaging_grams\": 320,"},
+{"file": "config/staging.json", "line": "  \"packaging_grams\": 180,", "becomes": "  \"packaging_grams\": 320,"},
+{"file": "config/production.json", "line": "  \"free_shipping_cents\": 4500,", "becomes": "  \"free_shipping_cents\": 5500,"},
+{"file": "config/staging.json", "line": "  \"free_shipping_cents\": 4500,", "becomes": "  \"free_shipping_cents\": 5500,"}
+]},
+{"request": "The new roaster is installed: it takes 20 kg per batch, a slot is 15 minutes, and its permit allows 7 batches a day. Marek now starts later, so make the first batch 07:00 and run the timer at 05:30. Please update both configs and the tests.", "notes": [3, 5, 6, 7, 8], "changes": [
+{"file": "config/production.json", "line": "  \"batch_capacity_kg\": 12,", "becomes": "  \"batch_capacity_kg\": 20,"},
+{"file": "config/staging.json", "line": "  \"batch_capacity_kg\": 12,", "becomes": "  \"batch_capacity_kg\": 20,"},
+{"file": "roastery/roast_plan.py", "line": "BATCH_MINUTES = 18", "becomes": "BATCH_MINUTES = 15"},
+{"file": "config/production.json", "line": "  \"max_batches_per_day\": 9,", "becomes": "  \"max_batches_per_day\": 7,"},
+{"file": "config/staging.json", "line": "  \"max_batches_per_day\": 9,", "becomes": "  \"max_batches_per_day\": 7,"},
+{"file": "roastery/roast_plan.py", "line": "FIRST_BATCH = time(6, 0)", "becomes": "FIRST_BATCH = time(7, 0)"},
+{"file": "deploy/roastery.timer", "line": "OnCalendar=Mon..Fri 04:30", "becomes": "OnCalendar=Mon..Fri 05:30"}
+]},
+{"request": "New terms for our cafés from January: wholesale starts at 5000 g with 15 % off. Let them order up to 24 bags per line and 30 lines per order, and only treat coffee as stale after 28 days. Keep staging in step and adjust the tests.", "notes": [16, 19, 20, 25, 26], "changes": [
+{"file": "config/production.json", "line": "  \"wholesale_min_grams\": 3000,", "becomes": "  \"wholesale_min_grams\": 5000,"},
+{"file": "config/staging.json", "line": "  \"wholesale_min_grams\": 3000,", "becomes": "  \"wholesale_min_grams\": 5000,"},
+{"file": "config/production.json", "line": "  \"wholesale_discount_pct\": 12,", "becomes": "  \"wholesale_discount_pct\": 15,"},
+{"file": "config/staging.json", "line": "  \"wholesale_discount_pct\": 12,", "becomes": "  \"wholesale_discount_pct\": 15,"},
+{"file": "roastery/orders.py", "line": "MAX_BAGS_PER_LINE = 12", "becomes": "MAX_BAGS_PER_LINE = 24"},
+{"file": "config/production.json", "line": "  \"max_order_lines\": 20,", "becomes": "  \"max_order_lines\": 30,"},
+{"file": "config/staging.json", "line": "  \"max_order_lines\": 20,", "becomes": "  \"max_order_lines\": 30,"},
+{"file": "config/production.json", "line": "  \"stale_after_days\": 21,", "becomes": "  \"stale_after_days\": 28,"},
+{"file": "config/staging.json", "line": "  \"stale_after_days\": 21,", "becomes": "  \"stale_after_days\": 28,"}
+]}
+]

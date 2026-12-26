@@ -58,3 +58,44 @@ The verdicts look uneven: "Production sends reminders at 18:00" without its
 two reasons was FINE in L and LOST in 2. So the same sessions are read twice
 more in another order. Written before that: the decision above stands
 whatever comes out; the readings only say how firm it is.
+
+### How firm it is: the judge is not
+
+LOST or WRONG in three readings of the same replacements:
+
+| version | first | second | third | in two of three |
+|---|---|---|---|---|
+| L, of 40 | 3 | 5 | 20 | 5 |
+| 1, of 37 | 6 | 2 | 7 | 4 |
+| 2, of 37 | 8 | 5 | 10 | 6 |
+| 3, of 43 | 3 | 3 | 13 | 4 |
+
+56 replacements were flagged at least once, 10 every time. In no reading does
+a version meet both conditions: 1 halves the losses in the second, but leaves
+8 notes outdated against 5. The versions can't be told apart on losses with
+this many sessions and this judge.
+
+**What was learned**
+
+- *The comparison finds the parts.* Without a model it spoke on 5 of 29 older
+  development replacements (one a real loss, four parts that had become
+  untrue) and on 13 of L's 40 here.
+- *Telling the agent does little.* In version 2 the reply named a part 11
+  times, and one note was mended. Often it had dropped the part knowingly.
+- *Wording keeps text, also when it should not.* With version 1 agents copy
+  the note and change the number, and the old reason now stands behind the
+  new value: "28 days, a line drawn after complaints" that led to 21.
+- *A reason belongs to the old value.* Whether it still holds is often not to
+  be known from the repository; keeping it and dropping it can both be wrong.
+
+**For bar 2 of eval/line** this means: 4 against 0 was one reading by the same
+kind of judge. The verdict there stays, no bar is moved, but the number is
+less firm than it looks. A next test needs a judge whose agreement with
+itself is measured first, for example a list of the statements in each note,
+each marked beforehand as true or untrue after the job.
+
+`prototype.patch` holds the line, the longer wording and the comparison with
+its reply, behind switches; `src/` is 0.18.1 again.
+
+**Deviations of eval/line, once more in one place:** 23 benefit jobs instead of
+30, and a 19th call where its rule allowed 18. None here.

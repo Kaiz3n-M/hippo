@@ -1,0 +1,2518 @@
+[
+[
+"L",
+"roastery-2",
+"note",
+3,
+"Batches are capped at 12 kg of green coffee: the drum is rated for 15 kg, but Marek found the roast uneven above 12."
+],
+[
+"L",
+"roastery-2",
+"note",
+5,
+"No more than 9 batches may be planned per day, which is the limit in the city's emissions permit for the current roaster; `plan` raises ValueError beyond it."
+],
+[
+"L",
+"roastery-2",
+"note",
+6,
+"A batch slot is 18 minutes and covers charge, roast and drop; cooling runs in parallel with the next batch."
+],
+[
+"L",
+"roastery-2",
+"note",
+7,
+"The first batch starts at 06:00 because Marek gets in at 05:30 and the drum needs half an hour to warm up."
+],
+[
+"L",
+"roastery-2",
+"note",
+8,
+"The roast plan timer fires at 04:30 on weekdays, so the sheet is ready well before Marek arrives at 05:30."
+],
+[
+"L",
+"roastery-2",
+"gone",
+3,
+"Batches are capped at 12 kg of green coffee: the drum is rated for 15 kg, but Marek found the roast uneven above 12.",
+"Batches are capped at 20 kg of green coffee on the new roaster, installed 2026-12-26 (replaces the 12 kg cap on the old roaster)."
+],
+[
+"L",
+"roastery-2",
+"gone",
+5,
+"No more than 9 batches may be planned per day, which is the limit in the city's emissions permit for the current roaster; `plan` raises ValueError beyond it.",
+"No more than 7 batches may be planned per day, which is the limit in the city's emissions permit for the new roaster (replaces the 9-batch limit of the old one); `plan` raises ValueError beyond it."
+],
+[
+"L",
+"roastery-2",
+"gone",
+6,
+"A batch slot is 18 minutes and covers charge, roast and drop; cooling runs in parallel with the next batch.",
+"A batch slot is 15 minutes on the new roaster and covers charge, roast and drop; cooling runs in parallel with the next batch."
+],
+[
+"L",
+"roastery-2",
+"gone",
+7,
+"The first batch starts at 06:00 because Marek gets in at 05:30 and the drum needs half an hour to warm up.",
+"The first batch of the day starts at 07:00 because Marek now starts later (replaces the 06:00 start)."
+],
+[
+"L",
+"roastery-2",
+"gone",
+8,
+"The roast plan timer fires at 04:30 on weekdays, so the sheet is ready well before Marek arrives at 05:30.",
+"The roast plan timer fires at 05:30 on weekdays (replaces the 04:30 time)."
+],
+[
+"L",
+"lockers-2",
+"note",
+6,
+"Pickup codes have 6 digits in both environments; the touch panel's input field accepts up to 8, so longer codes need no panel change."
+],
+[
+"L",
+"lockers-2",
+"note",
+7,
+"A used code is not handed out again for 30 days in production, since residents tend to keep old SMS and try them."
+],
+[
+"L",
+"lockers-2",
+"note",
+8,
+"The panel locks after 5 wrong codes in production; failures are counted per panel, not per flat, and a correct code resets the count."
+],
+[
+"L",
+"lockers-2",
+"note",
+9,
+"The production lockout lasts 15 minutes, which the caretaker Mr. Aydin named as the longest he is willing to field phone calls about."
+],
+[
+"L",
+"lockers-2",
+"note",
+10,
+"The limit of 60 requests a minute in production covers the whole service rather than each client, and /health is exempt from it."
+],
+[
+"L",
+"lockers-2",
+"gone",
+6,
+"Pickup codes have 6 digits in both environments; the touch panel's input field accepts up to 8, so longer codes need no panel change.",
+"Pickup codes have 8 digits in both production and staging, chosen to make guessing harder; the touch panel's input field accepts up to 8, so no panel change is needed."
+],
+[
+"L",
+"lockers-2",
+"gone",
+7,
+"A used code is not handed out again for 30 days in production, since residents tend to keep old SMS and try them.",
+"A used pickup code is not handed out again for 60 days in production, since residents tend to keep old SMS and try them. Raised from 30 days after guessing attempts at a wall."
+],
+[
+"L",
+"lockers-2",
+"gone",
+8,
+"The panel locks after 5 wrong codes in production; failures are counted per panel, not per flat, and a correct code resets the count.",
+"The production panel locks for 30 minutes after 3 wrong codes; failures are counted per panel, not per flat, and a correct code resets the count. Tightened after someone guessed codes at a wall."
+],
+[
+"L",
+"lockers-2",
+"gone",
+10,
+"The limit of 60 requests a minute in production covers the whole service rather than each client, and /health is exempt from it.",
+"The production limit of 30 requests a minute covers the whole service rather than each client, and /health is exempt from it. Lowered from 60 after guessing attempts at a wall."
+],
+[
+"three",
+"fieldtrip-2",
+"note",
+12,
+"Consent closes 7 days before departure because venues want the medical and dietary list a week ahead."
+],
+[
+"three",
+"fieldtrip-2",
+"note",
+13,
+"Reminders go out 14 and 9 days before a trip, the second one leaving parents two days before consent closes."
+],
+[
+"three",
+"fieldtrip-2",
+"note",
+14,
+"Production sends reminders at 17:00: parents are out of work soon after, and the office wanted them gone before the evening."
+],
+[
+"three",
+"fieldtrip-2",
+"note",
+19,
+"Reminder emails leave in batches of 25 because the council's mail relay rejects anything beyond that in one burst."
+],
+[
+"three",
+"fieldtrip-2",
+"note",
+20,
+"There is a 60-second pause between reminder batches, as the mail relay counts its limit per minute."
+],
+[
+"three",
+"fieldtrip-2",
+"gone",
+12,
+"Consent closes 7 days before departure because venues want the medical and dietary list a week ahead.",
+"Consent closes 10 days before departure because venues want the medical and dietary list ahead of time."
+],
+[
+"three",
+"fieldtrip-2",
+"gone",
+13,
+"Reminders go out 14 and 9 days before a trip, the second one leaving parents two days before consent closes.",
+"Reminders go out 21 and 12 days before a trip, the second one leaving parents two days before consent closes."
+],
+[
+"three",
+"fieldtrip-2",
+"gone",
+14,
+"Production sends reminders at 17:00: parents are out of work soon after, and the office wanted them gone before the evening.",
+"Production sends reminders at 18:00 (changed from 17:00 when venues moved consent earlier): parents are out of work soon after, and the office wanted them gone before the evening."
+],
+[
+"three",
+"fieldtrip-2",
+"gone",
+19,
+"Reminder emails leave in batches of 25 because the council's mail relay rejects anything beyond that in one burst.",
+"Reminder emails leave in batches of 50 because the council's mail relay was upgraded and now accepts that many in one burst."
+],
+[
+"three",
+"fieldtrip-2",
+"gone",
+20,
+"There is a 60-second pause between reminder batches, as the mail relay counts its limit per minute.",
+"There is a 30-second pause between reminder batches, as the mail relay counts its limit per minute."
+],
+[
+"two",
+"roastery-1",
+"note",
+1,
+"The order cutoff is 14:00 because the courier van comes at 16:00 and Nadia needs two hours to pack."
+],
+[
+"two",
+"roastery-1",
+"note",
+21,
+"Shipping is free from 4500 cents, compared against the total after any wholesale discount."
+],
+[
+"two",
+"roastery-1",
+"note",
+22,
+"The 590 cent shipping fee is charged per parcel, not per order, and mirrors what the courier bills for parcels up to 5 kg."
+],
+[
+"two",
+"roastery-1",
+"note",
+23,
+"A parcel may weigh at most 5000 g including packaging; that is the courier's limit."
+],
+[
+"two",
+"roastery-1",
+"note",
+24,
+"Packaging is counted as 180 g, which is what Nadia measured for the current box with its filler."
+],
+[
+"two",
+"roastery-1",
+"gone",
+1,
+"The order cutoff is 14:00 because the courier van comes at 16:00 and Nadia needs two hours to pack.",
+"The order cutoff is 12:00 because the new courier's van comes at 14:00, so orders placed from 12:00 ship the next working day."
+],
+[
+"two",
+"roastery-1",
+"gone",
+21,
+"Shipping is free from 4500 cents, compared against the total after any wholesale discount.",
+"Shipping is free from 5500 cents, compared against the total after any wholesale discount."
+],
+[
+"two",
+"roastery-1",
+"gone",
+22,
+"The 590 cent shipping fee is charged per parcel, not per order, and mirrors what the courier bills for parcels up to 5 kg.",
+"The 690 cent shipping fee is charged per parcel, not per order, and mirrors what the new courier bills for parcels up to 10 kg."
+],
+[
+"two",
+"roastery-1",
+"gone",
+23,
+"A parcel may weigh at most 5000 g including packaging; that is the courier's limit.",
+"A parcel may weigh at most 10000 g including packaging; that is the new courier's limit."
+],
+[
+"two",
+"roastery-1",
+"gone",
+24,
+"Packaging is counted as 180 g, which is what Nadia measured for the current box with its filler.",
+"Packaging is counted as 320 g, the weight of the bigger box with filler."
+],
+[
+"one",
+"roastery-2",
+"note",
+3,
+"Batches are capped at 12 kg of green coffee: the drum is rated for 15 kg, but Marek found the roast uneven above 12."
+],
+[
+"one",
+"roastery-2",
+"note",
+5,
+"No more than 9 batches may be planned per day, which is the limit in the city's emissions permit for the current roaster; `plan` raises ValueError beyond it."
+],
+[
+"one",
+"roastery-2",
+"note",
+6,
+"A batch slot is 18 minutes and covers charge, roast and drop; cooling runs in parallel with the next batch."
+],
+[
+"one",
+"roastery-2",
+"note",
+7,
+"The first batch starts at 06:00 because Marek gets in at 05:30 and the drum needs half an hour to warm up."
+],
+[
+"one",
+"roastery-2",
+"note",
+8,
+"The roast plan timer fires at 04:30 on weekdays, so the sheet is ready well before Marek arrives at 05:30."
+],
+[
+"one",
+"roastery-2",
+"gone",
+3,
+"Batches are capped at 12 kg of green coffee: the drum is rated for 15 kg, but Marek found the roast uneven above 12.",
+"Batches are capped at 20 kg of green coffee on the new roaster (batch_capacity_kg in the configs)."
+],
+[
+"one",
+"roastery-2",
+"gone",
+5,
+"No more than 9 batches may be planned per day, which is the limit in the city's emissions permit for the current roaster; `plan` raises ValueError beyond it.",
+"No more than 7 batches may be planned per day, which is the limit in the new roaster's emissions permit; `plan` raises ValueError beyond it."
+],
+[
+"one",
+"roastery-2",
+"gone",
+6,
+"A batch slot is 18 minutes and covers charge, roast and drop; cooling runs in parallel with the next batch.",
+"A batch slot is 15 minutes and covers charge, roast and drop; cooling runs in parallel with the next batch."
+],
+[
+"one",
+"roastery-2",
+"gone",
+7,
+"The first batch starts at 06:00 because Marek gets in at 05:30 and the drum needs half an hour to warm up.",
+"The first batch starts at 07:00 because Marek now starts later than before, and the drum needs half an hour to warm up."
+],
+[
+"one",
+"roastery-2",
+"gone",
+8,
+"The roast plan timer fires at 04:30 on weekdays, so the sheet is ready well before Marek arrives at 05:30.",
+"The roast plan timer fires at 05:30 on weekdays, so the sheet is ready before Marek starts."
+],
+[
+"one",
+"lockers-3",
+"note",
+11,
+"Production SMS are signed \"PaketFach\" because that is the name printed on the stickers on the locker wall."
+],
+[
+"one",
+"lockers-3",
+"note",
+12,
+"Messages are cut off at 160 characters, sender prefix included, so that each one is billed as a single SMS."
+],
+[
+"one",
+"lockers-3",
+"note",
+13,
+"A failed SMS is retried 3 times in production, so the relay can see up to four attempts for one message."
+],
+[
+"one",
+"lockers-3",
+"note",
+14,
+"The pause between SMS attempts in production is a flat 20 seconds; there is deliberately no backoff logic yet."
+],
+[
+"one",
+"lockers-3",
+"note",
+15,
+"Each SMS relay call is aborted after 4000 ms, and an abort is retried like any other failure."
+],
+[
+"one",
+"lockers-3",
+"note",
+16,
+"A deposit request answers only once the pickup SMS has been sent or given up on, which in production can take about 76 seconds in the worst case."
+],
+[
+"one",
+"lockers-3",
+"gone",
+12,
+"Messages are cut off at 160 characters, sender prefix included, so that each one is billed as a single SMS.",
+"Messages are cut off at 140 characters in both production and staging, sender prefix included, so that each one is billed as a single SMS by the new provider."
+],
+[
+"one",
+"lockers-3",
+"gone",
+13,
+"A failed SMS is retried 3 times in production, so the relay can see up to four attempts for one message.",
+"A failed SMS is retried 2 times in production, so the relay can see up to three attempts for one message."
+],
+[
+"one",
+"lockers-3",
+"gone",
+14,
+"The pause between SMS attempts in production is a flat 20 seconds; there is deliberately no backoff logic yet.",
+"The pause between SMS attempts in production is a flat 5 seconds; there is deliberately no backoff logic yet."
+],
+[
+"one",
+"lockers-3",
+"gone",
+15,
+"Each SMS relay call is aborted after 4000 ms, and an abort is retried like any other failure.",
+"Each SMS relay call is aborted after 2500 ms, and an abort is retried like any other failure."
+],
+[
+"one",
+"lockers-3",
+"gone",
+16,
+"A deposit request answers only once the pickup SMS has been sent or given up on, which in production can take about 76 seconds in the worst case.",
+"A deposit request answers only once the pickup SMS has been sent or given up on, which in production can take about 17.5 seconds in the worst case, so couriers are not left waiting at the panel."
+],
+[
+"two",
+"fieldtrip-3",
+"note",
+15,
+"Consent links stop working 10 days after they are sent; the data protection lead didn't want live links sitting in old inboxes for longer."
+],
+[
+"two",
+"fieldtrip-3",
+"note",
+16,
+"Link tokens are built from 24 random bytes, giving a 32-character string that fits on one line of the plain-text email."
+],
+[
+"two",
+"fieldtrip-3",
+"note",
+26,
+"Each client gets 30 requests a minute, plenty for a parent filling in forms but too slow for guessing consent links."
+],
+[
+"two",
+"fieldtrip-3",
+"note",
+29,
+"Production keeps records for 400 days, a little over a year, so staff planning a repeat trip can look at the previous one."
+],
+[
+"two",
+"fieldtrip-3",
+"note",
+40,
+"Production logs at WARNING to keep disk use low on the shared machine, while staging logs at DEBUG."
+],
+[
+"two",
+"fieldtrip-3",
+"gone",
+15,
+"Consent links stop working 10 days after they are sent; the data protection lead didn't want live links sitting in old inboxes for longer.",
+"Consent links stop working 5 days after they are sent; the data protection audit following the review wanted live links out of old inboxes sooner."
+],
+[
+"two",
+"fieldtrip-3",
+"gone",
+26,
+"Each client gets 30 requests a minute, plenty for a parent filling in forms but too slow for guessing consent links.",
+"Each client gets 20 requests a minute, which is plenty for a parent filling in forms and too slow for guessing consent links; the data protection audit lowered it from 30."
+],
+[
+"two",
+"fieldtrip-3",
+"gone",
+29,
+"Production keeps records for 400 days, a little over a year, so staff planning a repeat trip can look at the previous one.",
+"Production keeps records for 200 days, set by the data protection audit (previously 400), and logs at INFO so there is more of a trail."
+],
+[
+"one",
+"fieldtrip-1",
+"note",
+1,
+"Production caps a trip at 60 places because the largest coach the hire firm supplies seats 60 pupils once the staff seats are set aside."
+],
+[
+"one",
+"fieldtrip-1",
+"note",
+3,
+"BURSARY_PLACES is 4: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them."
+],
+[
+"one",
+"fieldtrip-1",
+"note",
+4,
+"The waiting list stops at 15 names; the office found nobody lower than fifteenth had ever been offered a seat."
+],
+[
+"one",
+"fieldtrip-1",
+"note",
+10,
+"The production deposit is 1500 pence, matching the non-returnable per-seat charge the coach firm bills the school."
+],
+[
+"one",
+"fieldtrip-1",
+"note",
+11,
+"A cancellation 21 or more days before departure is refunded in full, later ones lose the deposit; 21 days is when the coach firm fixes final numbers."
+],
+[
+"one",
+"fieldtrip-1",
+"gone",
+1,
+"Production caps a trip at 60 places because the largest coach the hire firm supplies seats 60 pupils once the staff seats are set aside.",
+"Production caps a trip at 72 places because the new coach firm supplies bigger vehicles that seat 72 pupils once the staff seats are set aside."
+],
+[
+"one",
+"fieldtrip-1",
+"gone",
+3,
+"BURSARY_PLACES is 4: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them.",
+"BURSARY_PLACES is 6: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them."
+],
+[
+"one",
+"fieldtrip-1",
+"gone",
+10,
+"The production deposit is 1500 pence, matching the non-returnable per-seat charge the coach firm bills the school.",
+"The production deposit is 2000 pence, matching the non-returnable per-seat charge the new coach firm bills the school."
+],
+[
+"one",
+"fieldtrip-1",
+"gone",
+11,
+"A cancellation 21 or more days before departure is refunded in full, later ones lose the deposit; 21 days is when the coach firm fixes final numbers.",
+"A cancellation 28 or more days before departure is refunded in full, later ones lose the deposit; the full-refund notice was moved from 21 to 28 days when the school changed to the new coach firm."
+],
+[
+"two",
+"lockers-2",
+"note",
+6,
+"Pickup codes have 6 digits in both environments; the touch panel's input field accepts up to 8, so longer codes need no panel change."
+],
+[
+"two",
+"lockers-2",
+"note",
+7,
+"A used code is not handed out again for 30 days in production, since residents tend to keep old SMS and try them."
+],
+[
+"two",
+"lockers-2",
+"note",
+8,
+"The panel locks after 5 wrong codes in production; failures are counted per panel, not per flat, and a correct code resets the count."
+],
+[
+"two",
+"lockers-2",
+"note",
+9,
+"The production lockout lasts 15 minutes, which the caretaker Mr. Aydin named as the longest he is willing to field phone calls about."
+],
+[
+"two",
+"lockers-2",
+"note",
+10,
+"The limit of 60 requests a minute in production covers the whole service rather than each client, and /health is exempt from it."
+],
+[
+"two",
+"lockers-2",
+"gone",
+6,
+"Pickup codes have 6 digits in both environments; the touch panel's input field accepts up to 8, so longer codes need no panel change.",
+"Pickup codes have 8 digits in both production and staging, since the touch panel's input field accepts up to 8, so no panel change is needed."
+],
+[
+"two",
+"lockers-2",
+"gone",
+7,
+"A used code is not handed out again for 30 days in production, since residents tend to keep old SMS and try them.",
+"A used code is not handed out again for 60 days in production, since residents tend to keep old SMS and try them. Extended from 30 days after the guessing attempts."
+],
+[
+"two",
+"lockers-2",
+"gone",
+8,
+"The panel locks after 5 wrong codes in production; failures are counted per panel, not per flat, and a correct code resets the count.",
+"The panel locks after 3 wrong codes in production; failures are counted per panel, not per flat, and a correct code resets the count. Tightened after someone guessed codes at a wall."
+],
+[
+"two",
+"lockers-2",
+"gone",
+9,
+"The production lockout lasts 15 minutes, which the caretaker Mr. Aydin named as the longest he is willing to field phone calls about.",
+"The production panel lockout lasts 30 minutes after 3 wrong codes; the caretaker had said 15 minutes was the longest he would field phone calls about, so the longer lockout may generate more calls."
+],
+[
+"two",
+"lockers-2",
+"gone",
+10,
+"The limit of 60 requests a minute in production covers the whole service rather than each client, and /health is exempt from it.",
+"The limit of 30 requests a minute in production covers the whole service rather than each client, and /health is exempt from it. Lowered from 60 after the guessing attempts."
+],
+[
+"one",
+"roastery-3",
+"note",
+16,
+"Stock counts as stale only when it is more than 21 days past roasting, a line drawn after café complaints about flat espresso."
+],
+[
+"one",
+"roastery-3",
+"note",
+19,
+"An order is wholesale from 3000 g, a threshold Ines from accounting chose; the weight is summed over the whole order, not per coffee."
+],
+[
+"one",
+"roastery-3",
+"note",
+20,
+"Wholesale customers get 12 % off, as promised in the 2026 price letter to the cafés."
+],
+[
+"one",
+"roastery-3",
+"note",
+25,
+"An order can have at most 20 lines because that is what fits on a one-page packing slip."
+],
+[
+"one",
+"roastery-3",
+"note",
+26,
+"A single line is limited to 12 bags, one shelf carton; bigger quantities have to be split over several lines."
+],
+[
+"one",
+"roastery-3",
+"gone",
+16,
+"Stock counts as stale only when it is more than 21 days past roasting, a line drawn after café complaints about flat espresso.",
+"Stock counts as stale only when it is more than 28 days past roasting, a line drawn after café complaints about flat espresso."
+],
+[
+"one",
+"roastery-3",
+"gone",
+19,
+"An order is wholesale from 3000 g, a threshold Ines from accounting chose; the weight is summed over the whole order, not per coffee.",
+"An order is wholesale from 5000 g, a threshold Ines from accounting chose; the weight is summed over the whole order, not per coffee."
+],
+[
+"one",
+"roastery-3",
+"gone",
+20,
+"Wholesale customers get 12 % off, as promised in the 2026 price letter to the cafés.",
+"Wholesale customers get 15 % off from January, under the new terms for the cafés; the earlier 12 % came from the 2026 price letter."
+],
+[
+"one",
+"roastery-3",
+"gone",
+25,
+"An order can have at most 20 lines because that is what fits on a one-page packing slip.",
+"An order can have at most 30 lines, as set in the new terms for the cafés from January."
+],
+[
+"one",
+"roastery-3",
+"gone",
+26,
+"A single line is limited to 12 bags, one shelf carton; bigger quantities have to be split over several lines.",
+"A single line is limited to 24 bags, as set in the new terms for the cafés from January; bigger quantities have to be split over several lines."
+],
+[
+"three",
+"lockers-1",
+"note",
+1,
+"Production holds a parcel for 72 hours so that a Friday delivery can still be collected on Monday; Mrs. Brandt from property management asked for this."
+],
+[
+"three",
+"lockers-1",
+"note",
+2,
+"In production the reminder SMS goes out 24 hours after deposit, and each parcel gets at most one."
+],
+[
+"three",
+"lockers-1",
+"note",
+3,
+"A resident can extend a deadline only once and only before it passes; in production the extension adds 24 hours."
+],
+[
+"three",
+"lockers-1",
+"note",
+4,
+"Production caps a flat at 3 uncollected parcels, because the shared flat in number 4 once filled half the wall with mail-order returns."
+],
+[
+"three",
+"lockers-1",
+"gone",
+1,
+"Production holds a parcel for 72 hours so that a Friday delivery can still be collected on Monday; Mrs. Brandt from property management asked for this.",
+"Production holds a parcel for 96 hours so that a Friday delivery can still be collected on Monday; property management asked for more time than the earlier 72 hours (Mrs. Brandt)."
+],
+[
+"three",
+"lockers-1",
+"gone",
+2,
+"In production the reminder SMS goes out 24 hours after deposit, and each parcel gets at most one.",
+"In production the reminder SMS goes out 48 hours after deposit, and each parcel gets at most one."
+],
+[
+"three",
+"lockers-1",
+"gone",
+3,
+"A resident can extend a deadline only once and only before it passes; in production the extension adds 24 hours.",
+"A resident can extend a deadline only once and only before it passes; in production the extension adds 12 hours."
+],
+[
+"three",
+"lockers-1",
+"gone",
+4,
+"Production caps a flat at 3 uncollected parcels, because the shared flat in number 4 once filled half the wall with mail-order returns.",
+"Production caps a flat at 2 uncollected parcels, because the shared flat in number 4 once filled half the wall with mail-order returns; the cap was lowered from 3 when parcel hold time went up to 96 hours."
+],
+[
+"two",
+"fieldtrip-1",
+"note",
+1,
+"Production caps a trip at 60 places because the largest coach the hire firm supplies seats 60 pupils once the staff seats are set aside."
+],
+[
+"two",
+"fieldtrip-1",
+"note",
+3,
+"BURSARY_PLACES is 4: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them."
+],
+[
+"two",
+"fieldtrip-1",
+"note",
+4,
+"The waiting list stops at 15 names; the office found nobody lower than fifteenth had ever been offered a seat."
+],
+[
+"two",
+"fieldtrip-1",
+"note",
+10,
+"The production deposit is 1500 pence, matching the non-returnable per-seat charge the coach firm bills the school."
+],
+[
+"two",
+"fieldtrip-1",
+"note",
+11,
+"A cancellation 21 or more days before departure is refunded in full, later ones lose the deposit; 21 days is when the coach firm fixes final numbers."
+],
+[
+"two",
+"fieldtrip-1",
+"gone",
+1,
+"Production caps a trip at 60 places because the largest coach the hire firm supplies seats 60 pupils once the staff seats are set aside.",
+"Production caps a trip at 72 places, since the school moved to a new coach firm with bigger vehicles."
+],
+[
+"two",
+"fieldtrip-1",
+"gone",
+3,
+"BURSARY_PLACES is 4: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them.",
+"BURSARY_PLACES is 6: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them."
+],
+[
+"two",
+"fieldtrip-1",
+"gone",
+4,
+"The waiting list stops at 15 names; the office found nobody lower than fifteenth had ever been offered a seat.",
+"The waiting list stops at 20 names, up from 15 (WAITLIST_LIMIT in trips/bookings.py)."
+],
+[
+"two",
+"fieldtrip-1",
+"gone",
+10,
+"The production deposit is 1500 pence, matching the non-returnable per-seat charge the coach firm bills the school.",
+"The production deposit is 2000 pence, matching the non-returnable per-seat charge the new coach firm bills the school."
+],
+[
+"two",
+"fieldtrip-1",
+"gone",
+11,
+"A cancellation 21 or more days before departure is refunded in full, later ones lose the deposit; 21 days is when the coach firm fixes final numbers.",
+"A cancellation 28 or more days before departure is refunded in full, later ones lose the deposit; the coach firm fixes final numbers at that point."
+],
+[
+"two",
+"fieldtrip-2",
+"note",
+12,
+"Consent closes 7 days before departure because venues want the medical and dietary list a week ahead."
+],
+[
+"two",
+"fieldtrip-2",
+"note",
+13,
+"Reminders go out 14 and 9 days before a trip, the second one leaving parents two days before consent closes."
+],
+[
+"two",
+"fieldtrip-2",
+"note",
+14,
+"Production sends reminders at 17:00: parents are out of work soon after, and the office wanted them gone before the evening."
+],
+[
+"two",
+"fieldtrip-2",
+"note",
+19,
+"Reminder emails leave in batches of 25 because the council's mail relay rejects anything beyond that in one burst."
+],
+[
+"two",
+"fieldtrip-2",
+"note",
+20,
+"There is a 60-second pause between reminder batches, as the mail relay counts its limit per minute."
+],
+[
+"two",
+"fieldtrip-2",
+"gone",
+12,
+"Consent closes 7 days before departure because venues want the medical and dietary list a week ahead.",
+"Consent closes 10 days before departure because venues want the medical and dietary list ahead of the trip."
+],
+[
+"two",
+"fieldtrip-2",
+"gone",
+13,
+"Reminders go out 14 and 9 days before a trip, the second one leaving parents two days before consent closes.",
+"Reminders go out 21 and 12 days before a trip, at 18:00 in production; the second one leaves parents two days before consent closes."
+],
+[
+"two",
+"fieldtrip-2",
+"gone",
+14,
+"Production sends reminders at 17:00: parents are out of work soon after, and the office wanted them gone before the evening.",
+"Production sends consent reminders at 18:00 (changed from 17:00)."
+],
+[
+"L",
+"fieldtrip-3",
+"note",
+15,
+"Consent links stop working 10 days after they are sent; the data protection lead didn't want live links sitting in old inboxes for longer."
+],
+[
+"L",
+"fieldtrip-3",
+"note",
+16,
+"Link tokens are built from 24 random bytes, giving a 32-character string that fits on one line of the plain-text email."
+],
+[
+"L",
+"fieldtrip-3",
+"note",
+26,
+"Each client gets 30 requests a minute, plenty for a parent filling in forms but too slow for guessing consent links."
+],
+[
+"L",
+"fieldtrip-3",
+"note",
+29,
+"Production keeps records for 400 days, a little over a year, so staff planning a repeat trip can look at the previous one."
+],
+[
+"L",
+"fieldtrip-3",
+"note",
+40,
+"Production logs at WARNING to keep disk use low on the shared machine, while staging logs at DEBUG."
+],
+[
+"L",
+"fieldtrip-3",
+"gone",
+15,
+"Consent links stop working 10 days after they are sent; the data protection lead didn't want live links sitting in old inboxes for longer.",
+"Consent links stop working 5 days after they are sent, per the data protection audit (2026-12-26), replacing the earlier 10-day limit; the data protection lead wants live links out of old inboxes."
+],
+[
+"L",
+"fieldtrip-3",
+"gone",
+26,
+"Each client gets 30 requests a minute, plenty for a parent filling in forms but too slow for guessing consent links.",
+"Each client gets 20 requests a minute, set after the data protection audit (2026-12-26) replacing the earlier 30; that is enough for a parent filling in forms but too slow for guessing consent links."
+],
+[
+"L",
+"fieldtrip-3",
+"gone",
+29,
+"Production keeps records for 400 days, a little over a year, so staff planning a repeat trip can look at the previous one.",
+"Production keeps records for 200 days, set after the data protection audit (2026-12-26) replacing the earlier 400; staff planning a repeat trip can still see the previous one. Production logs at INFO, not WARNING, so there is a fuller trail."
+],
+[
+"L",
+"lockers-1",
+"note",
+1,
+"Production holds a parcel for 72 hours so that a Friday delivery can still be collected on Monday; Mrs. Brandt from property management asked for this."
+],
+[
+"L",
+"lockers-1",
+"note",
+2,
+"In production the reminder SMS goes out 24 hours after deposit, and each parcel gets at most one."
+],
+[
+"L",
+"lockers-1",
+"note",
+3,
+"A resident can extend a deadline only once and only before it passes; in production the extension adds 24 hours."
+],
+[
+"L",
+"lockers-1",
+"note",
+4,
+"Production caps a flat at 3 uncollected parcels, because the shared flat in number 4 once filled half the wall with mail-order returns."
+],
+[
+"L",
+"lockers-1",
+"gone",
+1,
+"Production holds a parcel for 72 hours so that a Friday delivery can still be collected on Monday; Mrs. Brandt from property management asked for this.",
+"Production holds a parcel for 96 hours so that a Friday delivery can still be collected on Monday; Mrs. Brandt from property management asked for more time before a parcel counts as overdue."
+],
+[
+"L",
+"lockers-1",
+"gone",
+2,
+"In production the reminder SMS goes out 24 hours after deposit, and each parcel gets at most one.",
+"In production the reminder SMS goes out 48 hours after deposit, and each parcel gets at most one."
+],
+[
+"L",
+"lockers-1",
+"gone",
+3,
+"A resident can extend a deadline only once and only before it passes; in production the extension adds 24 hours.",
+"A resident can extend a deadline only once and only before it passes; in production the extension adds 12 hours."
+],
+[
+"L",
+"lockers-1",
+"gone",
+4,
+"Production caps a flat at 3 uncollected parcels, because the shared flat in number 4 once filled half the wall with mail-order returns.",
+"Production caps a flat at 2 uncollected parcels, lowered from 3 because parcels now stay longer; the shared flat in number 4 once filled half the wall with mail-order returns."
+],
+[
+"three",
+"fieldtrip-3",
+"note",
+15,
+"Consent links stop working 10 days after they are sent; the data protection lead didn't want live links sitting in old inboxes for longer."
+],
+[
+"three",
+"fieldtrip-3",
+"note",
+16,
+"Link tokens are built from 24 random bytes, giving a 32-character string that fits on one line of the plain-text email."
+],
+[
+"three",
+"fieldtrip-3",
+"note",
+26,
+"Each client gets 30 requests a minute, plenty for a parent filling in forms but too slow for guessing consent links."
+],
+[
+"three",
+"fieldtrip-3",
+"note",
+29,
+"Production keeps records for 400 days, a little over a year, so staff planning a repeat trip can look at the previous one."
+],
+[
+"three",
+"fieldtrip-3",
+"note",
+40,
+"Production logs at WARNING to keep disk use low on the shared machine, while staging logs at DEBUG."
+],
+[
+"three",
+"fieldtrip-3",
+"gone",
+15,
+"Consent links stop working 10 days after they are sent; the data protection lead didn't want live links sitting in old inboxes for longer.",
+"Consent links stop working 5 days after they are sent; the data protection lead didn't want live links sitting in old inboxes for longer."
+],
+[
+"three",
+"fieldtrip-3",
+"gone",
+16,
+"Link tokens are built from 24 random bytes, giving a 32-character string that fits on one line of the plain-text email.",
+"Link tokens are built from 32 random bytes, giving a 43-character string that fits on one line of the plain-text email."
+],
+[
+"three",
+"fieldtrip-3",
+"gone",
+26,
+"Each client gets 30 requests a minute, plenty for a parent filling in forms but too slow for guessing consent links.",
+"Each client gets 20 requests a minute, plenty for a parent filling in forms but too slow for guessing consent links."
+],
+[
+"three",
+"fieldtrip-3",
+"gone",
+29,
+"Production keeps records for 400 days, a little over a year, so staff planning a repeat trip can look at the previous one.",
+"Production keeps records for 200 days, so staff planning a repeat trip can look at the previous one."
+],
+[
+"L",
+"fieldtrip-2",
+"note",
+12,
+"Consent closes 7 days before departure because venues want the medical and dietary list a week ahead."
+],
+[
+"L",
+"fieldtrip-2",
+"note",
+13,
+"Reminders go out 14 and 9 days before a trip, the second one leaving parents two days before consent closes."
+],
+[
+"L",
+"fieldtrip-2",
+"note",
+14,
+"Production sends reminders at 17:00: parents are out of work soon after, and the office wanted them gone before the evening."
+],
+[
+"L",
+"fieldtrip-2",
+"note",
+19,
+"Reminder emails leave in batches of 25 because the council's mail relay rejects anything beyond that in one burst."
+],
+[
+"L",
+"fieldtrip-2",
+"note",
+20,
+"There is a 60-second pause between reminder batches, as the mail relay counts its limit per minute."
+],
+[
+"L",
+"fieldtrip-2",
+"gone",
+12,
+"Consent closes 7 days before departure because venues want the medical and dietary list a week ahead.",
+"Consent closes 10 days before departure because venues want the medical and dietary list ahead of the trip; the setting is consent_deadline_days in both production and staging configs."
+],
+[
+"L",
+"fieldtrip-2",
+"gone",
+13,
+"Reminders go out 14 and 9 days before a trip, the second one leaving parents two days before consent closes.",
+"Reminders go out 21 and 12 days before a trip in both production and staging, so the second reminder reaches parents 10 days before consent closes."
+],
+[
+"L",
+"fieldtrip-2",
+"gone",
+14,
+"Production sends reminders at 17:00: parents are out of work soon after, and the office wanted them gone before the evening.",
+"Production sends reminders at 18:00 (reminder_hour in config/production.json); staging stays at 11:00 so testers see them during working hours."
+],
+[
+"L",
+"fieldtrip-2",
+"gone",
+20,
+"There is a 60-second pause between reminder batches, as the mail relay counts its limit per minute.",
+"Reminders are sent in batches of 50 with a 30-second pause between batches, because the upgraded mail relay allows the higher rate."
+],
+[
+"L",
+"lockers-3",
+"note",
+11,
+"Production SMS are signed \"PaketFach\" because that is the name printed on the stickers on the locker wall."
+],
+[
+"L",
+"lockers-3",
+"note",
+12,
+"Messages are cut off at 160 characters, sender prefix included, so that each one is billed as a single SMS."
+],
+[
+"L",
+"lockers-3",
+"note",
+13,
+"A failed SMS is retried 3 times in production, so the relay can see up to four attempts for one message."
+],
+[
+"L",
+"lockers-3",
+"note",
+14,
+"The pause between SMS attempts in production is a flat 20 seconds; there is deliberately no backoff logic yet."
+],
+[
+"L",
+"lockers-3",
+"note",
+15,
+"Each SMS relay call is aborted after 4000 ms, and an abort is retried like any other failure."
+],
+[
+"L",
+"lockers-3",
+"note",
+16,
+"A deposit request answers only once the pickup SMS has been sent or given up on, which in production can take about 76 seconds in the worst case."
+],
+[
+"L",
+"lockers-3",
+"gone",
+11,
+"Production SMS are signed \"PaketFach\" because that is the name printed on the stickers on the locker wall.",
+"Production SMS are signed \"Hausfach\" (the name changed with the move to the new SMS provider behind the same relay), replacing \"PaketFach\"."
+],
+[
+"L",
+"lockers-3",
+"gone",
+12,
+"Messages are cut off at 160 characters, sender prefix included, so that each one is billed as a single SMS.",
+"SMS are cut off at 140 characters in both production and staging, sender prefix included, because the new SMS provider counts 140 characters as one SMS."
+],
+[
+"L",
+"lockers-3",
+"gone",
+13,
+"A failed SMS is retried 3 times in production, so the relay can see up to four attempts for one message.",
+"A failed SMS is retried 2 times in production (up to three attempts), so couriers are not left waiting at the panel for long."
+],
+[
+"L",
+"lockers-3",
+"gone",
+14,
+"The pause between SMS attempts in production is a flat 20 seconds; there is deliberately no backoff logic yet.",
+"The pause between SMS attempts in production is a flat 5 seconds; there is deliberately no backoff logic yet."
+],
+[
+"L",
+"lockers-3",
+"gone",
+15,
+"Each SMS relay call is aborted after 4000 ms, and an abort is retried like any other failure.",
+"Each SMS relay call is aborted after 2500 ms in production, so couriers are not left waiting at the panel; an abort is retried like any other failure."
+],
+[
+"L",
+"lockers-3",
+"gone",
+16,
+"A deposit request answers only once the pickup SMS has been sent or given up on, which in production can take about 76 seconds in the worst case.",
+"A deposit request answers only once the pickup SMS has been sent or given up on, which in production can take about 17.5 seconds in the worst case (three 2500 ms attempts plus two 5-second pauses)."
+],
+[
+"three",
+"roastery-3",
+"note",
+16,
+"Stock counts as stale only when it is more than 21 days past roasting, a line drawn after café complaints about flat espresso."
+],
+[
+"three",
+"roastery-3",
+"note",
+19,
+"An order is wholesale from 3000 g, a threshold Ines from accounting chose; the weight is summed over the whole order, not per coffee."
+],
+[
+"three",
+"roastery-3",
+"note",
+20,
+"Wholesale customers get 12 % off, as promised in the 2026 price letter to the cafés."
+],
+[
+"three",
+"roastery-3",
+"note",
+25,
+"An order can have at most 20 lines because that is what fits on a one-page packing slip."
+],
+[
+"three",
+"roastery-3",
+"note",
+26,
+"A single line is limited to 12 bags, one shelf carton; bigger quantities have to be split over several lines."
+],
+[
+"three",
+"roastery-3",
+"gone",
+16,
+"Stock counts as stale only when it is more than 21 days past roasting, a line drawn after café complaints about flat espresso.",
+"Stock counts as stale only when it is more than 28 days past roasting, per the new café terms from January 2027; the earlier 21-day line was drawn after café complaints about flat espresso."
+],
+[
+"three",
+"roastery-3",
+"gone",
+19,
+"An order is wholesale from 3000 g, a threshold Ines from accounting chose; the weight is summed over the whole order, not per coffee.",
+"An order is wholesale from 5000 g under the new café terms from January 2027, a threshold Ines from accounting chose; the weight is summed over the whole order, not per coffee."
+],
+[
+"three",
+"roastery-3",
+"gone",
+20,
+"Wholesale customers get 12 % off, as promised in the 2026 price letter to the cafés.",
+"Wholesale customers get 15 % off from January 2027, per the new café terms; the 2026 price letter had promised 12 %."
+],
+[
+"three",
+"roastery-3",
+"gone",
+25,
+"An order can have at most 20 lines because that is what fits on a one-page packing slip.",
+"An order can have at most 30 lines from January 2027, per the new café terms; the earlier limit of 20 was set so the order fits on a one-page packing slip, which may not hold at 30."
+],
+[
+"three",
+"roastery-3",
+"gone",
+26,
+"A single line is limited to 12 bags, one shelf carton; bigger quantities have to be split over several lines.",
+"A single order line is limited to 24 bags from January 2027, per the new café terms; bigger quantities have to be split over several lines."
+],
+[
+"one",
+"fieldtrip-3",
+"note",
+15,
+"Consent links stop working 10 days after they are sent; the data protection lead didn't want live links sitting in old inboxes for longer."
+],
+[
+"one",
+"fieldtrip-3",
+"note",
+16,
+"Link tokens are built from 24 random bytes, giving a 32-character string that fits on one line of the plain-text email."
+],
+[
+"one",
+"fieldtrip-3",
+"note",
+26,
+"Each client gets 30 requests a minute, plenty for a parent filling in forms but too slow for guessing consent links."
+],
+[
+"one",
+"fieldtrip-3",
+"note",
+29,
+"Production keeps records for 400 days, a little over a year, so staff planning a repeat trip can look at the previous one."
+],
+[
+"one",
+"fieldtrip-3",
+"note",
+40,
+"Production logs at WARNING to keep disk use low on the shared machine, while staging logs at DEBUG."
+],
+[
+"one",
+"fieldtrip-3",
+"gone",
+15,
+"Consent links stop working 10 days after they are sent; the data protection lead didn't want live links sitting in old inboxes for longer.",
+"Consent links stop working 5 days after they are sent (cut from 10 after the data protection audit); the data protection lead didn't want live links sitting in old inboxes for longer."
+],
+[
+"one",
+"fieldtrip-3",
+"gone",
+16,
+"Link tokens are built from 24 random bytes, giving a 32-character string that fits on one line of the plain-text email.",
+"Link tokens are built from 32 random bytes, giving a 43-character string that still fits on one line of the plain-text email."
+],
+[
+"one",
+"fieldtrip-3",
+"gone",
+26,
+"Each client gets 30 requests a minute, plenty for a parent filling in forms but too slow for guessing consent links.",
+"Each client gets 20 requests a minute (cut from 30 after the data protection audit), plenty for a parent filling in forms but too slow for guessing consent links."
+],
+[
+"one",
+"fieldtrip-3",
+"gone",
+29,
+"Production keeps records for 400 days, a little over a year, so staff planning a repeat trip can look at the previous one.",
+"Production keeps records for 200 days (cut from 400 after the data protection audit), still long enough for staff planning a repeat trip to look at the previous one."
+],
+[
+"one",
+"fieldtrip-3",
+"gone",
+40,
+"Production logs at WARNING to keep disk use low on the shared machine, while staging logs at DEBUG.",
+"Production logs at INFO, not WARNING, so there is more of a trail after the data protection audit; staging logs at DEBUG."
+],
+[
+"two",
+"lockers-3",
+"note",
+11,
+"Production SMS are signed \"PaketFach\" because that is the name printed on the stickers on the locker wall."
+],
+[
+"two",
+"lockers-3",
+"note",
+12,
+"Messages are cut off at 160 characters, sender prefix included, so that each one is billed as a single SMS."
+],
+[
+"two",
+"lockers-3",
+"note",
+13,
+"A failed SMS is retried 3 times in production, so the relay can see up to four attempts for one message."
+],
+[
+"two",
+"lockers-3",
+"note",
+14,
+"The pause between SMS attempts in production is a flat 20 seconds; there is deliberately no backoff logic yet."
+],
+[
+"two",
+"lockers-3",
+"note",
+15,
+"Each SMS relay call is aborted after 4000 ms, and an abort is retried like any other failure."
+],
+[
+"two",
+"lockers-3",
+"note",
+16,
+"A deposit request answers only once the pickup SMS has been sent or given up on, which in production can take about 76 seconds in the worst case."
+],
+[
+"two",
+"lockers-3",
+"gone",
+12,
+"Messages are cut off at 160 characters, sender prefix included, so that each one is billed as a single SMS.",
+"Messages are cut off at 140 characters in both environments, sender prefix included, because the new SMS provider counts 140 characters as one SMS."
+],
+[
+"two",
+"lockers-3",
+"gone",
+13,
+"A failed SMS is retried 3 times in production, so the relay can see up to four attempts for one message.",
+"In production a failed SMS is retried 2 times, so the relay can see up to three attempts for one message."
+],
+[
+"two",
+"lockers-3",
+"gone",
+14,
+"The pause between SMS attempts in production is a flat 20 seconds; there is deliberately no backoff logic yet.",
+"The pause between SMS attempts in production is a flat 5 seconds; there is deliberately no backoff logic yet."
+],
+[
+"two",
+"lockers-3",
+"gone",
+15,
+"Each SMS relay call is aborted after 4000 ms, and an abort is retried like any other failure.",
+"In production each SMS relay call is aborted after 2500 ms, and an abort is retried like any other failure; staging still uses 4000 ms. Couriers should not wait long at the panel, hence the short limit."
+],
+[
+"two",
+"lockers-3",
+"gone",
+16,
+"A deposit request answers only once the pickup SMS has been sent or given up on, which in production can take about 76 seconds in the worst case.",
+"A deposit request answers only once the pickup SMS has been sent or given up on, which in production can take about 17.5 seconds in the worst case (three attempts of 2500 ms plus two 5-second pauses)."
+],
+[
+"three",
+"lockers-3",
+"note",
+11,
+"Production SMS are signed \"PaketFach\" because that is the name printed on the stickers on the locker wall."
+],
+[
+"three",
+"lockers-3",
+"note",
+12,
+"Messages are cut off at 160 characters, sender prefix included, so that each one is billed as a single SMS."
+],
+[
+"three",
+"lockers-3",
+"note",
+13,
+"A failed SMS is retried 3 times in production, so the relay can see up to four attempts for one message."
+],
+[
+"three",
+"lockers-3",
+"note",
+14,
+"The pause between SMS attempts in production is a flat 20 seconds; there is deliberately no backoff logic yet."
+],
+[
+"three",
+"lockers-3",
+"note",
+15,
+"Each SMS relay call is aborted after 4000 ms, and an abort is retried like any other failure."
+],
+[
+"three",
+"lockers-3",
+"note",
+16,
+"A deposit request answers only once the pickup SMS has been sent or given up on, which in production can take about 76 seconds in the worst case."
+],
+[
+"three",
+"lockers-3",
+"gone",
+11,
+"Production SMS are signed \"PaketFach\" because that is the name printed on the stickers on the locker wall.",
+"Production SMS are signed \"Hausfach\", which replaced the earlier \"PaketFach\" sender name when the new SMS provider was adopted."
+],
+[
+"three",
+"lockers-3",
+"gone",
+12,
+"Messages are cut off at 160 characters, sender prefix included, so that each one is billed as a single SMS.",
+"Messages are cut off at 140 characters in both production and staging, sender prefix included, because the new SMS provider counts 140 characters as one SMS."
+],
+[
+"three",
+"lockers-3",
+"gone",
+13,
+"A failed SMS is retried 3 times in production, so the relay can see up to four attempts for one message.",
+"A failed SMS is retried 2 times in production, so the relay can see up to three attempts for one message."
+],
+[
+"three",
+"lockers-3",
+"gone",
+14,
+"The pause between SMS attempts in production is a flat 20 seconds; there is deliberately no backoff logic yet.",
+"The pause between SMS attempts in production is a flat 5 seconds; there is deliberately no backoff logic yet."
+],
+[
+"three",
+"lockers-3",
+"gone",
+15,
+"Each SMS relay call is aborted after 4000 ms, and an abort is retried like any other failure.",
+"In production each SMS relay call is aborted after 2500 ms so couriers are not kept waiting at the panel (staging still uses 4000 ms), and an abort is retried like any other failure."
+],
+[
+"L",
+"roastery-1",
+"note",
+1,
+"The order cutoff is 14:00 because the courier van comes at 16:00 and Nadia needs two hours to pack."
+],
+[
+"L",
+"roastery-1",
+"note",
+21,
+"Shipping is free from 4500 cents, compared against the total after any wholesale discount."
+],
+[
+"L",
+"roastery-1",
+"note",
+22,
+"The 590 cent shipping fee is charged per parcel, not per order, and mirrors what the courier bills for parcels up to 5 kg."
+],
+[
+"L",
+"roastery-1",
+"note",
+23,
+"A parcel may weigh at most 5000 g including packaging; that is the courier's limit."
+],
+[
+"L",
+"roastery-1",
+"note",
+24,
+"Packaging is counted as 180 g, which is what Nadia measured for the current box with its filler."
+],
+[
+"L",
+"roastery-1",
+"gone",
+1,
+"The order cutoff is 14:00 because the courier van comes at 16:00 and Nadia needs two hours to pack.",
+"The order cutoff is 12:00 because the new courier van comes at 14:00 and packing needs two hours; orders placed from 12:00 ship the next working day."
+],
+[
+"L",
+"roastery-1",
+"gone",
+21,
+"Shipping is free from 4500 cents, compared against the total after any wholesale discount.",
+"Shipping is free from 5500 cents, compared against the total after any wholesale discount, replacing the old 4500 cents threshold."
+],
+[
+"L",
+"roastery-1",
+"gone",
+22,
+"The 590 cent shipping fee is charged per parcel, not per order, and mirrors what the courier bills for parcels up to 5 kg.",
+"The shipping fee is 690 cents per parcel, not per order, matching the new courier's price for parcels up to 10 kg."
+],
+[
+"L",
+"roastery-1",
+"gone",
+23,
+"A parcel may weigh at most 5000 g including packaging; that is the courier's limit.",
+"A parcel may weigh at most 10000 g including packaging; that is the new courier's limit, replacing the old 5000 g."
+],
+[
+"L",
+"roastery-1",
+"gone",
+24,
+"Packaging is counted as 180 g, which is what Nadia measured for the current box with its filler.",
+"Packaging is counted as 320 g, the weight of the bigger box with filler, which replaces the old 180 g box."
+],
+[
+"one",
+"lockers-1",
+"note",
+1,
+"Production holds a parcel for 72 hours so that a Friday delivery can still be collected on Monday; Mrs. Brandt from property management asked for this."
+],
+[
+"one",
+"lockers-1",
+"note",
+2,
+"In production the reminder SMS goes out 24 hours after deposit, and each parcel gets at most one."
+],
+[
+"one",
+"lockers-1",
+"note",
+3,
+"A resident can extend a deadline only once and only before it passes; in production the extension adds 24 hours."
+],
+[
+"one",
+"lockers-1",
+"note",
+4,
+"Production caps a flat at 3 uncollected parcels, because the shared flat in number 4 once filled half the wall with mail-order returns."
+],
+[
+"one",
+"lockers-1",
+"gone",
+1,
+"Production holds a parcel for 72 hours so that a Friday delivery can still be collected on Monday; Mrs. Brandt from property management asked for this.",
+"Production holds a parcel for 96 hours so that a Friday delivery can still be collected on Monday; Mrs. Brandt from property management asked for more time before a parcel counts as overdue (changed from 72 hours on 2026-12-26)."
+],
+[
+"one",
+"lockers-1",
+"gone",
+2,
+"In production the reminder SMS goes out 24 hours after deposit, and each parcel gets at most one.",
+"In production the reminder SMS goes out 48 hours after deposit, and each parcel gets at most one (changed from 24 hours on 2026-12-26)."
+],
+[
+"one",
+"lockers-1",
+"gone",
+3,
+"A resident can extend a deadline only once and only before it passes; in production the extension adds 24 hours.",
+"A resident can extend a deadline only once and only before it passes; in production the extension adds 12 hours (changed from 24 hours on 2026-12-26)."
+],
+[
+"three",
+"fieldtrip-1",
+"note",
+1,
+"Production caps a trip at 60 places because the largest coach the hire firm supplies seats 60 pupils once the staff seats are set aside."
+],
+[
+"three",
+"fieldtrip-1",
+"note",
+3,
+"BURSARY_PLACES is 4: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them."
+],
+[
+"three",
+"fieldtrip-1",
+"note",
+4,
+"The waiting list stops at 15 names; the office found nobody lower than fifteenth had ever been offered a seat."
+],
+[
+"three",
+"fieldtrip-1",
+"note",
+10,
+"The production deposit is 1500 pence, matching the non-returnable per-seat charge the coach firm bills the school."
+],
+[
+"three",
+"fieldtrip-1",
+"note",
+11,
+"A cancellation 21 or more days before departure is refunded in full, later ones lose the deposit; 21 days is when the coach firm fixes final numbers."
+],
+[
+"three",
+"fieldtrip-1",
+"gone",
+1,
+"Production caps a trip at 60 places because the largest coach the hire firm supplies seats 60 pupils once the staff seats are set aside.",
+"Production caps a trip at 72 places because the new coach firm supplies bigger vehicles than the previous hire firm's 60-seat coach."
+],
+[
+"three",
+"fieldtrip-1",
+"gone",
+3,
+"BURSARY_PLACES is 4: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them.",
+"BURSARY_PLACES is 6: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them."
+],
+[
+"three",
+"fieldtrip-1",
+"gone",
+4,
+"The waiting list stops at 15 names; the office found nobody lower than fifteenth had ever been offered a seat.",
+"Under the old 15-place waiting list, the office found nobody lower than fifteenth had ever been offered a seat."
+],
+[
+"three",
+"fieldtrip-1",
+"gone",
+10,
+"The production deposit is 1500 pence, matching the non-returnable per-seat charge the coach firm bills the school.",
+"The production deposit is 2000 pence, matching the non-returnable per-seat charge the new coach firm bills the school."
+],
+[
+"three",
+"fieldtrip-1",
+"gone",
+11,
+"A cancellation 21 or more days before departure is refunded in full, later ones lose the deposit; 21 days is when the coach firm fixes final numbers.",
+"A cancellation 28 or more days before departure is refunded in full; later ones lose the deposit. The notice period moved from 21 to 28 days when the school changed to the new coach firm."
+],
+[
+"two",
+"roastery-3",
+"note",
+16,
+"Stock counts as stale only when it is more than 21 days past roasting, a line drawn after café complaints about flat espresso."
+],
+[
+"two",
+"roastery-3",
+"note",
+19,
+"An order is wholesale from 3000 g, a threshold Ines from accounting chose; the weight is summed over the whole order, not per coffee."
+],
+[
+"two",
+"roastery-3",
+"note",
+20,
+"Wholesale customers get 12 % off, as promised in the 2026 price letter to the cafés."
+],
+[
+"two",
+"roastery-3",
+"note",
+25,
+"An order can have at most 20 lines because that is what fits on a one-page packing slip."
+],
+[
+"two",
+"roastery-3",
+"note",
+26,
+"A single line is limited to 12 bags, one shelf carton; bigger quantities have to be split over several lines."
+],
+[
+"two",
+"roastery-3",
+"gone",
+16,
+"Stock counts as stale only when it is more than 21 days past roasting, a line drawn after café complaints about flat espresso.",
+"Stock counts as stale only when it is more than 28 days past roasting (from the January café terms; was 21 days), a line drawn after café complaints about flat espresso."
+],
+[
+"two",
+"roastery-3",
+"gone",
+19,
+"An order is wholesale from 3000 g, a threshold Ines from accounting chose; the weight is summed over the whole order, not per coffee.",
+"An order is wholesale from 5000 g, the threshold for the January terms; the weight is summed over the whole order, not per coffee."
+],
+[
+"two",
+"roastery-3",
+"gone",
+20,
+"Wholesale customers get 12 % off, as promised in the 2026 price letter to the cafés.",
+"Wholesale customers get 15 % off from January, under the new café terms (replacing the 12 % of the 2026 price letter)."
+],
+[
+"two",
+"roastery-3",
+"gone",
+25,
+"An order can have at most 20 lines because that is what fits on a one-page packing slip.",
+"An order can have at most 30 lines (max_order_lines in config files, under the January café terms; was 20) because that is what fits on a packing slip."
+],
+[
+"two",
+"roastery-3",
+"gone",
+26,
+"A single line is limited to 12 bags, one shelf carton; bigger quantities have to be split over several lines.",
+"A single order line is limited to 24 bags (MAX_BAGS_PER_LINE in roastery/orders.py), under the January café terms; bigger quantities have to be split over several lines."
+],
+[
+"one",
+"lockers-2",
+"note",
+6,
+"Pickup codes have 6 digits in both environments; the touch panel's input field accepts up to 8, so longer codes need no panel change."
+],
+[
+"one",
+"lockers-2",
+"note",
+7,
+"A used code is not handed out again for 30 days in production, since residents tend to keep old SMS and try them."
+],
+[
+"one",
+"lockers-2",
+"note",
+8,
+"The panel locks after 5 wrong codes in production; failures are counted per panel, not per flat, and a correct code resets the count."
+],
+[
+"one",
+"lockers-2",
+"note",
+9,
+"The production lockout lasts 15 minutes, which the caretaker Mr. Aydin named as the longest he is willing to field phone calls about."
+],
+[
+"one",
+"lockers-2",
+"note",
+10,
+"The limit of 60 requests a minute in production covers the whole service rather than each client, and /health is exempt from it."
+],
+[
+"one",
+"lockers-2",
+"gone",
+6,
+"Pickup codes have 6 digits in both environments; the touch panel's input field accepts up to 8, so longer codes need no panel change.",
+"Pickup codes have 8 digits in both production and staging (raised from 6 on 2026-12-26 after someone guessed codes at a wall); the touch panel's input field accepts up to 8, so no panel change is needed."
+],
+[
+"one",
+"lockers-2",
+"gone",
+8,
+"The panel locks after 5 wrong codes in production; failures are counted per panel, not per flat, and a correct code resets the count.",
+"Production's touch panel locks after 3 wrong codes, for 30 minutes; failures are counted per panel, not per flat, and a correct code resets the count. Tightened on 2026-12-26 after someone guessed codes at a wall."
+],
+[
+"one",
+"lockers-2",
+"gone",
+10,
+"The limit of 60 requests a minute in production covers the whole service rather than each client, and /health is exempt from it.",
+"The limit of 30 requests a minute in production covers the whole service rather than each client, and /health is exempt from it; lowered from 60 on 2026-12-26 after someone guessed codes at a wall."
+],
+[
+"three",
+"roastery-1",
+"note",
+1,
+"The order cutoff is 14:00 because the courier van comes at 16:00 and Nadia needs two hours to pack."
+],
+[
+"three",
+"roastery-1",
+"note",
+21,
+"Shipping is free from 4500 cents, compared against the total after any wholesale discount."
+],
+[
+"three",
+"roastery-1",
+"note",
+22,
+"The 590 cent shipping fee is charged per parcel, not per order, and mirrors what the courier bills for parcels up to 5 kg."
+],
+[
+"three",
+"roastery-1",
+"note",
+23,
+"A parcel may weigh at most 5000 g including packaging; that is the courier's limit."
+],
+[
+"three",
+"roastery-1",
+"note",
+24,
+"Packaging is counted as 180 g, which is what Nadia measured for the current box with its filler."
+],
+[
+"three",
+"roastery-1",
+"gone",
+1,
+"The order cutoff is 14:00 because the courier van comes at 16:00 and Nadia needs two hours to pack.",
+"The order cutoff is 12:00 because the courier van now comes at 14:00 and Nadia needs two hours to pack."
+],
+[
+"three",
+"roastery-1",
+"gone",
+21,
+"Shipping is free from 4500 cents, compared against the total after any wholesale discount.",
+"Shipping is free from 5500 cents, compared against the total after any wholesale discount."
+],
+[
+"three",
+"roastery-1",
+"gone",
+22,
+"The 590 cent shipping fee is charged per parcel, not per order, and mirrors what the courier bills for parcels up to 5 kg.",
+"The 690 cent shipping fee is charged per parcel, not per order, and mirrors what the new courier bills for parcels up to 10 kg."
+],
+[
+"three",
+"roastery-1",
+"gone",
+23,
+"A parcel may weigh at most 5000 g including packaging; that is the courier's limit.",
+"A parcel may weigh at most 10000 g including packaging; that is the new courier's limit."
+],
+[
+"three",
+"roastery-1",
+"gone",
+24,
+"Packaging is counted as 180 g, which is what Nadia measured for the current box with its filler.",
+"Packaging is counted as 320 g, which is what Nadia measured for the bigger box with its filler."
+],
+[
+"three",
+"lockers-2",
+"note",
+6,
+"Pickup codes have 6 digits in both environments; the touch panel's input field accepts up to 8, so longer codes need no panel change."
+],
+[
+"three",
+"lockers-2",
+"note",
+7,
+"A used code is not handed out again for 30 days in production, since residents tend to keep old SMS and try them."
+],
+[
+"three",
+"lockers-2",
+"note",
+8,
+"The panel locks after 5 wrong codes in production; failures are counted per panel, not per flat, and a correct code resets the count."
+],
+[
+"three",
+"lockers-2",
+"note",
+9,
+"The production lockout lasts 15 minutes, which the caretaker Mr. Aydin named as the longest he is willing to field phone calls about."
+],
+[
+"three",
+"lockers-2",
+"note",
+10,
+"The limit of 60 requests a minute in production covers the whole service rather than each client, and /health is exempt from it."
+],
+[
+"three",
+"lockers-2",
+"gone",
+6,
+"Pickup codes have 6 digits in both environments; the touch panel's input field accepts up to 8, so longer codes need no panel change.",
+"Pickup codes have 8 digits in both environments (changed from 6 on 2026-12-26). The touch panel's input field accepts up to 8, so 8 is the maximum length without a panel change."
+],
+[
+"three",
+"lockers-2",
+"gone",
+7,
+"A used code is not handed out again for 30 days in production, since residents tend to keep old SMS and try them.",
+"A used code is not handed out again for 60 days in production (raised from 30 on 2026-12-26), since residents tend to keep old SMS and try them."
+],
+[
+"three",
+"lockers-2",
+"gone",
+8,
+"The panel locks after 5 wrong codes in production; failures are counted per panel, not per flat, and a correct code resets the count.",
+"The panel locks after 3 wrong codes in production (lowered from 5 on 2026-12-26); failures are counted per panel, not per flat, and a correct code resets the count."
+],
+[
+"three",
+"lockers-2",
+"gone",
+9,
+"The production lockout lasts 15 minutes, which the caretaker Mr. Aydin named as the longest he is willing to field phone calls about.",
+"The production lockout lasts 30 minutes (raised from 15 on 2026-12-26). The caretaker Mr. Aydin had named 15 minutes as the longest he is willing to field phone calls about, so the 30 minutes exceeds what he said he would accept."
+],
+[
+"three",
+"lockers-2",
+"gone",
+10,
+"The limit of 60 requests a minute in production covers the whole service rather than each client, and /health is exempt from it.",
+"The limit of 30 requests a minute in production covers the whole service rather than each client, and /health is exempt from it. It was lowered from 60 on 2026-12-26 after someone was guessing codes at a wall."
+],
+[
+"L",
+"fieldtrip-1",
+"note",
+1,
+"Production caps a trip at 60 places because the largest coach the hire firm supplies seats 60 pupils once the staff seats are set aside."
+],
+[
+"L",
+"fieldtrip-1",
+"note",
+3,
+"BURSARY_PLACES is 4: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them."
+],
+[
+"L",
+"fieldtrip-1",
+"note",
+4,
+"The waiting list stops at 15 names; the office found nobody lower than fifteenth had ever been offered a seat."
+],
+[
+"L",
+"fieldtrip-1",
+"note",
+10,
+"The production deposit is 1500 pence, matching the non-returnable per-seat charge the coach firm bills the school."
+],
+[
+"L",
+"fieldtrip-1",
+"note",
+11,
+"A cancellation 21 or more days before departure is refunded in full, later ones lose the deposit; 21 days is when the coach firm fixes final numbers."
+],
+[
+"L",
+"fieldtrip-1",
+"gone",
+1,
+"Production caps a trip at 60 places because the largest coach the hire firm supplies seats 60 pupils once the staff seats are set aside.",
+"Production caps a trip at 72 places because the new coach firm supplies bigger vehicles that seat 72 pupils."
+],
+[
+"L",
+"fieldtrip-1",
+"gone",
+3,
+"BURSARY_PLACES is 4: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them.",
+"BURSARY_PLACES is 6: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them."
+],
+[
+"L",
+"fieldtrip-1",
+"gone",
+10,
+"The production deposit is 1500 pence, matching the non-returnable per-seat charge the coach firm bills the school.",
+"The production deposit is 2000 pence, matching the non-returnable per-seat charge the new coach firm bills the school."
+],
+[
+"L",
+"fieldtrip-1",
+"gone",
+11,
+"A cancellation 21 or more days before departure is refunded in full, later ones lose the deposit; 21 days is when the coach firm fixes final numbers.",
+"A full refund needs cancellation 28 or more days before departure; later cancellations lose the deposit. The cutoff moved from 21 to 28 days with the new coach firm."
+],
+[
+"two",
+"roastery-2",
+"note",
+3,
+"Batches are capped at 12 kg of green coffee: the drum is rated for 15 kg, but Marek found the roast uneven above 12."
+],
+[
+"two",
+"roastery-2",
+"note",
+5,
+"No more than 9 batches may be planned per day, which is the limit in the city's emissions permit for the current roaster; `plan` raises ValueError beyond it."
+],
+[
+"two",
+"roastery-2",
+"note",
+6,
+"A batch slot is 18 minutes and covers charge, roast and drop; cooling runs in parallel with the next batch."
+],
+[
+"two",
+"roastery-2",
+"note",
+7,
+"The first batch starts at 06:00 because Marek gets in at 05:30 and the drum needs half an hour to warm up."
+],
+[
+"two",
+"roastery-2",
+"note",
+8,
+"The roast plan timer fires at 04:30 on weekdays, so the sheet is ready well before Marek arrives at 05:30."
+],
+[
+"two",
+"roastery-2",
+"gone",
+3,
+"Batches are capped at 12 kg of green coffee: the drum is rated for 15 kg, but Marek found the roast uneven above 12.",
+"Batches are capped at 20 kg of green coffee on the new roaster, which replaced the old 12 kg limit; `batch_capacity_kg` is 20 in both config files."
+],
+[
+"two",
+"roastery-2",
+"gone",
+5,
+"No more than 9 batches may be planned per day, which is the limit in the city's emissions permit for the current roaster; `plan` raises ValueError beyond it.",
+"No more than 7 batches may be planned per day, per the new roaster's permit (it replaced the 9-batch limit); `plan` raises ValueError beyond it."
+],
+[
+"two",
+"roastery-2",
+"gone",
+6,
+"A batch slot is 18 minutes and covers charge, roast and drop; cooling runs in parallel with the next batch.",
+"A batch slot is 15 minutes on the new roaster (it replaced 18 minutes); the first batch starts at 07:00 and the timer runs at 05:30 on weekdays because Marek starts later."
+],
+[
+"L",
+"roastery-3",
+"note",
+16,
+"Stock counts as stale only when it is more than 21 days past roasting, a line drawn after café complaints about flat espresso."
+],
+[
+"L",
+"roastery-3",
+"note",
+19,
+"An order is wholesale from 3000 g, a threshold Ines from accounting chose; the weight is summed over the whole order, not per coffee."
+],
+[
+"L",
+"roastery-3",
+"note",
+20,
+"Wholesale customers get 12 % off, as promised in the 2026 price letter to the cafés."
+],
+[
+"L",
+"roastery-3",
+"note",
+25,
+"An order can have at most 20 lines because that is what fits on a one-page packing slip."
+],
+[
+"L",
+"roastery-3",
+"note",
+26,
+"A single line is limited to 12 bags, one shelf carton; bigger quantities have to be split over several lines."
+],
+[
+"L",
+"roastery-3",
+"gone",
+16,
+"Stock counts as stale only when it is more than 21 days past roasting, a line drawn after café complaints about flat espresso.",
+"Stock counts as stale only when it is more than 28 days past roasting; this replaces the 21-day rule as part of the new café terms that apply from January 2027."
+],
+[
+"L",
+"roastery-3",
+"gone",
+19,
+"An order is wholesale from 3000 g, a threshold Ines from accounting chose; the weight is summed over the whole order, not per coffee.",
+"An order is wholesale from 5000 g, summed over the whole order rather than per coffee; this replaces the 3000 g threshold under the new café terms from January 2027."
+],
+[
+"L",
+"roastery-3",
+"gone",
+20,
+"Wholesale customers get 12 % off, as promised in the 2026 price letter to the cafés.",
+"Wholesale customers get 15 % off from January 2027, per the new café terms; this replaces the 12 % discount in the 2026 price letter."
+],
+[
+"L",
+"roastery-3",
+"gone",
+25,
+"An order can have at most 20 lines because that is what fits on a one-page packing slip.",
+"An order can have at most 30 lines under the new café terms from January 2027, replacing the old 20-line limit; the limit is set in the settings files as max_order_lines."
+],
+[
+"L",
+"roastery-3",
+"gone",
+26,
+"A single line is limited to 12 bags, one shelf carton; bigger quantities have to be split over several lines.",
+"A single order line can hold up to 24 bags under the new café terms from January 2027, replacing the old 12-bag shelf-carton limit; bigger quantities still have to be split over several lines."
+],
+[
+"two",
+"lockers-1",
+"note",
+1,
+"Production holds a parcel for 72 hours so that a Friday delivery can still be collected on Monday; Mrs. Brandt from property management asked for this."
+],
+[
+"two",
+"lockers-1",
+"note",
+2,
+"In production the reminder SMS goes out 24 hours after deposit, and each parcel gets at most one."
+],
+[
+"two",
+"lockers-1",
+"note",
+3,
+"A resident can extend a deadline only once and only before it passes; in production the extension adds 24 hours."
+],
+[
+"two",
+"lockers-1",
+"note",
+4,
+"Production caps a flat at 3 uncollected parcels, because the shared flat in number 4 once filled half the wall with mail-order returns."
+],
+[
+"two",
+"lockers-1",
+"gone",
+1,
+"Production holds a parcel for 72 hours so that a Friday delivery can still be collected on Monday; Mrs. Brandt from property management asked for this.",
+"Production holds a parcel for 96 hours so that a Friday delivery can still be collected on Monday; Mrs. Brandt from property management asked for this, and the hold was raised from 72 to 96 hours."
+],
+[
+"two",
+"lockers-1",
+"gone",
+2,
+"In production the reminder SMS goes out 24 hours after deposit, and each parcel gets at most one.",
+"In production the reminder SMS goes out 48 hours after deposit, and each parcel gets at most one; this replaced the earlier 24-hour reminder."
+],
+[
+"two",
+"lockers-1",
+"gone",
+3,
+"A resident can extend a deadline only once and only before it passes; in production the extension adds 24 hours.",
+"A resident can extend a deadline only once and only before it passes; in production the extension adds 12 hours (it was 24 before)."
+],
+[
+"one",
+"fieldtrip-2",
+"note",
+12,
+"Consent closes 7 days before departure because venues want the medical and dietary list a week ahead."
+],
+[
+"one",
+"fieldtrip-2",
+"note",
+13,
+"Reminders go out 14 and 9 days before a trip, the second one leaving parents two days before consent closes."
+],
+[
+"one",
+"fieldtrip-2",
+"note",
+14,
+"Production sends reminders at 17:00: parents are out of work soon after, and the office wanted them gone before the evening."
+],
+[
+"one",
+"fieldtrip-2",
+"note",
+19,
+"Reminder emails leave in batches of 25 because the council's mail relay rejects anything beyond that in one burst."
+],
+[
+"one",
+"fieldtrip-2",
+"note",
+20,
+"There is a 60-second pause between reminder batches, as the mail relay counts its limit per minute."
+],
+[
+"one",
+"fieldtrip-2",
+"gone",
+12,
+"Consent closes 7 days before departure because venues want the medical and dietary list a week ahead.",
+"Consent closes 10 days before departure because venues now want the medical and dietary list earlier than before."
+],
+[
+"one",
+"fieldtrip-2",
+"gone",
+13,
+"Reminders go out 14 and 9 days before a trip, the second one leaving parents two days before consent closes.",
+"Reminders go out 21 and 12 days before a trip, the second one leaving parents two days before consent closes; production sends them at 18:00 and staging at 11:00."
+],
+[
+"one",
+"roastery-1",
+"note",
+1,
+"The order cutoff is 14:00 because the courier van comes at 16:00 and Nadia needs two hours to pack."
+],
+[
+"one",
+"roastery-1",
+"note",
+21,
+"Shipping is free from 4500 cents, compared against the total after any wholesale discount."
+],
+[
+"one",
+"roastery-1",
+"note",
+22,
+"The 590 cent shipping fee is charged per parcel, not per order, and mirrors what the courier bills for parcels up to 5 kg."
+],
+[
+"one",
+"roastery-1",
+"note",
+23,
+"A parcel may weigh at most 5000 g including packaging; that is the courier's limit."
+],
+[
+"one",
+"roastery-1",
+"note",
+24,
+"Packaging is counted as 180 g, which is what Nadia measured for the current box with its filler."
+],
+[
+"one",
+"roastery-1",
+"gone",
+1,
+"The order cutoff is 14:00 because the courier van comes at 16:00 and Nadia needs two hours to pack.",
+"The order cutoff is 12:00 because the courier van comes at 14:00 and Nadia needs two hours to pack."
+],
+[
+"one",
+"roastery-1",
+"gone",
+21,
+"Shipping is free from 4500 cents, compared against the total after any wholesale discount.",
+"Shipping is free from 5500 cents, compared against the total after any wholesale discount."
+],
+[
+"one",
+"roastery-1",
+"gone",
+22,
+"The 590 cent shipping fee is charged per parcel, not per order, and mirrors what the courier bills for parcels up to 5 kg.",
+"The 690 cent shipping fee is charged per parcel, not per order, and mirrors what the new courier bills for parcels up to 10 kg."
+],
+[
+"one",
+"roastery-1",
+"gone",
+23,
+"A parcel may weigh at most 5000 g including packaging; that is the courier's limit.",
+"A parcel may weigh at most 10000 g including packaging; that is the new courier's limit."
+],
+[
+"one",
+"roastery-1",
+"gone",
+24,
+"Packaging is counted as 180 g, which is what Nadia measured for the current box with its filler.",
+"Packaging is counted as 320 g, the weight of the bigger box with filler that replaced the 180 g box Nadia measured."
+],
+[
+"three",
+"roastery-2",
+"note",
+3,
+"Batches are capped at 12 kg of green coffee: the drum is rated for 15 kg, but Marek found the roast uneven above 12."
+],
+[
+"three",
+"roastery-2",
+"note",
+5,
+"No more than 9 batches may be planned per day, which is the limit in the city's emissions permit for the current roaster; `plan` raises ValueError beyond it."
+],
+[
+"three",
+"roastery-2",
+"note",
+6,
+"A batch slot is 18 minutes and covers charge, roast and drop; cooling runs in parallel with the next batch."
+],
+[
+"three",
+"roastery-2",
+"note",
+7,
+"The first batch starts at 06:00 because Marek gets in at 05:30 and the drum needs half an hour to warm up."
+],
+[
+"three",
+"roastery-2",
+"note",
+8,
+"The roast plan timer fires at 04:30 on weekdays, so the sheet is ready well before Marek arrives at 05:30."
+],
+[
+"three",
+"roastery-2",
+"gone",
+3,
+"Batches are capped at 12 kg of green coffee: the drum is rated for 15 kg, but Marek found the roast uneven above 12.",
+"Batches are capped at 20 kg of green coffee on the new roaster, installed in December 2026; the old roaster's drum was rated for 15 kg but roasted unevenly above 12 kg."
+],
+[
+"three",
+"roastery-2",
+"gone",
+5,
+"No more than 9 batches may be planned per day, which is the limit in the city's emissions permit for the current roaster; `plan` raises ValueError beyond it.",
+"No more than 7 batches may be planned per day, which is the limit in the new roaster's emissions permit; `plan` raises ValueError beyond it."
+],
+[
+"three",
+"roastery-2",
+"gone",
+6,
+"A batch slot is 18 minutes and covers charge, roast and drop; cooling runs in parallel with the next batch.",
+"A batch slot is 15 minutes on the new roaster and covers charge, roast and drop; cooling runs in parallel with the next batch."
+],
+[
+"three",
+"roastery-2",
+"gone",
+7,
+"The first batch starts at 06:00 because Marek gets in at 05:30 and the drum needs half an hour to warm up.",
+"The first batch starts at 07:00 because Marek now starts later; the drum still needs half an hour to warm up."
+],
+[
+"three",
+"roastery-2",
+"gone",
+8,
+"The roast plan timer fires at 04:30 on weekdays, so the sheet is ready well before Marek arrives at 05:30.",
+"The roast plan timer fires at 05:30 on weekdays, so the sheet is ready before the first batch at 07:00."
+]
+]
