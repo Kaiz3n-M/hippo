@@ -4,6 +4,8 @@ mod bench;
 mod brief;
 mod capture;
 mod change;
+#[cfg(test)]
+mod contention;
 mod correct;
 mod cues;
 mod embed;
