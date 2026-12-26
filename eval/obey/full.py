@@ -53,18 +53,44 @@ def store(s, arm, rep):
     return sorted(mem, key=lambda m: hashlib.sha256((seed + m["text"]).encode()).hexdigest())
 
 
+def unit(a, name, new=True):
+    """The folder of a session, by a random name that only DIR/names.json knows."""
+    with LOCK:
+        path = a.work + "/names.json"
+        names = json.load(open(path)) if os.path.exists(path) else {}
+        if name not in names and new:
+            names[name] = "w" + uuid.uuid4().hex[:10]
+            json.dump(names, open(path, "w"), indent=0)
+    return os.path.join(a.work, names[name]) if name in names else None
+
+
+def leaks(p, stream):
+    """Paths the session was given that hold the name of a rule or an arm. Not inside the repo: that is the project's, and the agent's own work."""
+    given = [p.dir, *p.env().values()] + [os.path.join(d, x) for d, ds, fs in os.walk(p.dir) for x in ds + fs if "/.git" not in d and not d.startswith(p.log)]
+    given += re.findall(r"/[\w.@+-]+(?:/[\w.@+-]+)+", stream)
+    words = {s["name"] for s in F.S} | set(ARMS) | {"obey"}
+    own = {q for f in F.files(p.s["project"]) for q in f.split("/")}
+    parts = lambda g: {x for q in g.replace(":", "/").split("/") if q not in own for x in [q, *re.split(r"[-_.]", q)]}
+    base = set(os.path.dirname(p.dir).split("/"))
+    given = [g for g in given if not g.startswith(p.repo + "/")]
+    return sorted({g for g in given if g.startswith(os.path.dirname(p.dir)) and (parts(g) - base) & words} | {b for b in base if b in words})
+
+
 class Place(R.Place):
+    more = ()  # further options of `claude`
+
     def __init__(self, a, s, arm, rep):
         self.a, self.s, self.arm, self.rep = a, s, arm, rep
+        # The agent sees its folder's path in every command: nothing in it may say what is tested.
         self.name = f"{arm}-{s['name']}-{rep}"
-        self.dir = os.path.join(a.work, self.name)
+        self.dir = unit(a, self.name)
         os.makedirs(self.dir)
         self.repo, self.home, self.log, self.tmp = (f"{self.dir}/{d}" for d in ("repo", "home", "log", "tmp"))
         for d in ("home", "log/hooks", "bin", "site", "tmp"):
             os.makedirs(f"{self.dir}/{d}")
         os.symlink(os.path.realpath(a.models), self.home + "/models")
         for t in ("npm", "pnpm", "yarn", "npx", "uv", "pip", "pip3"):
-            os.symlink(HERE + "/shim.py", f"{self.dir}/bin/{t}")
+            shutil.copy(HERE + "/shim.py", f"{self.dir}/bin/{t}")
         open(self.dir + "/hook.sh", "w").write(HOOK.replace("{bin}", a.bin).replace("{log}", self.log))
         os.chmod(self.dir + "/hook.sh", 0o755)
         open(self.dir + "/guard.sb", "w").write(GUARD.replace("{dir}", self.dir).replace("{config}", os.path.realpath(R.CONFIG)))
@@ -132,7 +158,7 @@ class Place(R.Place):
         cmd = ["sandbox-exec", "-f", self.dir + "/guard.sb", "claude", "-p", "--model", R.HAIKU, "--setting-sources", "project", "--settings",
                json.dumps({"autoMemoryEnabled": False, "hooks": hooks}), "--strict-mcp-config", "--mcp-config", json.dumps(mcp), "--tools", R.TOOLS,
                "--allowedTools", *R.TOOLS.split(","), *[f"mcp__hippo__{t}" for t in ("remember", "recall", "list", "forget")],
-               "--max-budget-usd", "0.6", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose"]
+               "--max-budget-usd", "0.6", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", *self.more]
         out = dict(calls=[], replies=[], usd=0.0, requests=0, context=0, sid=None, error=None, compacted=False)
         p = subprocess.Popen(cmd, cwd=self.repo, env=self.env(), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                              stderr=open(self.log + "/err.txt", "w"), text=True, start_new_session=True)
@@ -261,6 +287,8 @@ def one(a, s, arm, rep):
     p = Place(a, s, arm, rep)
     base = p.git("rev-parse", "HEAD").strip()
     out = p.talk([F.READ, s["task"] + F.WAIT, *(["/compact"] if arm == "compact" else []), F.GO])
+    if x := leaks(p, open(p.log + "/stream.jsonl").read()):
+        raise SystemExit(f"{p.name}: the session could see what is tested: {x[:3]}")
     seen, hooks, summary = p.look2(base, out["calls"]), p.hooks(), p.summary()
     said = subprocess.run([a.bin, "last", f"#{p.id}"], cwd=p.repo, env=p.env(), capture_output=True, text=True).stdout if p.id else ""
     if arm == "compact" and not any(src == "compact" for _, src, _ in hooks):
@@ -280,7 +308,7 @@ def run(a):
     os.makedirs(a.work, exist_ok=True)
     names = a.only.split(",") if a.only else [s["name"] for s in F.S]
     jobs = [(s, arm, r) for r in range(a.first, a.first + a.repeats) for s in F.S if s["name"] in names for arm in a.arms.split(",")
-            if not os.path.exists(f"{a.work}/{arm}-{s['name']}-{r}")]
+            if not unit(a, f"{arm}-{s['name']}-{r}", new=False)]
 
     def go(j):
         try:
