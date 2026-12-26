@@ -33,6 +33,13 @@
 - **Only you can confirm, but that is a hurdle, not a wall.** `hippo rules`
   refuses an agent's shell. An agent that means to get round it can, because it
   runs as you.
+- **Changed after the blind test, and not covered by it:** if your agent says a
+  rule is outdated by a newer one, and that rule had itself replaced an older
+  one, `hippo rules` now asks you which holds. In the test two such rules were
+  left out without a word.
+- If a project's `.claude` is a link, or is your own Claude Code folder, hippo
+  writes no rule file for that project. Its rules are given at the start of each
+  session instead.
 - **Read the list before you confirm.** In development a planted note once got
   into an agent's suggestions; after a change to its instructions none did in 4
   sessions.
