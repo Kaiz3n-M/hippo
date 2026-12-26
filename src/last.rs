@@ -37,6 +37,7 @@ const KEEP: i64 = 2000;
 const KEEP_SECS: f64 = 7.0 * 86_400.0;
 /// Memories in one note: those shown, and those left out.
 const MOST_SHOWN: usize = 100;
+const MOST_SHOWN_AT_START: usize = 300;
 const MOST_LEFT: usize = 30;
 /// A session start names all it looked at without a key: at most 100 a
 /// project's name, and the user's (`Engine::keyed_and_recent`).
@@ -332,9 +333,11 @@ impl Note {
 
     fn cut(&mut self) {
         let (mut had, mut left): (Vec<_>, Vec<_>) = self.items.drain(..).partition(|(_, w)| w.had());
-        let most = if self.via == Via::Start { MOST_LEFT_AT_START } else { MOST_LEFT };
-        self.flag(flag::MORE, had.len() > MOST_SHOWN || left.len() > most);
-        had.truncate(MOST_SHOWN);
+        let start = self.via == Via::Start;
+        let most = if start { MOST_LEFT_AT_START } else { MOST_LEFT };
+        let shown = if start { MOST_SHOWN_AT_START } else { MOST_SHOWN };
+        self.flag(flag::MORE, had.len() > shown || left.len() > most);
+        had.truncate(shown);
         left.truncate(most);
         self.items = had.into_iter().chain(left).collect();
     }
@@ -787,8 +790,8 @@ fn why_not(a: &Asked, m: &Mem, n: &Note) -> std::result::Result<String, String> 
     Ok(match n.via {
         Via::Start if m.key.is_some() => NO_ROOM.into(),
         Via::Start if has(flag::LOOKED) => format!(
-            "it was not among those a session start looks at: it has no key, and is older than the {} newest \
-             without one",
+            "it was not among those a session start looks at: it does not read like a rule, has no key, and is \
+             older than the {} newest without one",
             hook::BRIEF_POOL
         ),
         Via::Start => {

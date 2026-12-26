@@ -13,6 +13,7 @@ use crate::playbook;
 use crate::private;
 use crate::project;
 use crate::rerank::Reranker;
+use crate::rules;
 use crate::secrets;
 use crate::sentence::{self, Encode, Place, Vectors};
 use crate::snapshot;
@@ -3241,6 +3242,9 @@ impl Engine {
         let sig: Option<Vec<u32>> = p.sig.iter().map(|s| idx.vocab.get(s)).collect();
         let dup = idx.duplicate(key, text_in, sig.as_deref(), &hidden).map(|i| idx.docs[i].mem.id);
         if let Some(d) = dup {
+            if p.tags.iter().any(|t| rules::marks(t) == Some(true)) {
+                self.mark_rules(&[d], true, false)?;
+            }
             if self.expiry_of(d)?.widened_by(expiry) {
                 self.set_expiry(d, expiry)?;
             }
@@ -3302,7 +3306,8 @@ impl Engine {
             .collect();
 
         let created_at = item.created_at.unwrap_or_else(now);
-        let tags_s = p.tags.join(",");
+        let tags = self.rule_mark(p.tags, &to_supersede)?;
+        let tags_s = tags.join(",");
         self.conn
             .prepare_cached(
                 "INSERT INTO memories
@@ -3337,10 +3342,96 @@ impl Engine {
             self.unindex(ns, *old);
         }
         let idx = self.indexes.get_mut(home).expect("loaded above");
-        let mem =
-            Memory { id, text: text_in.to_string(), key: key.map(str::to_string), tags: p.tags, created_at };
+        let mem = Memory { id, text: text_in.to_string(), key: key.map(str::to_string), tags, created_at };
         idx.add(mem, rev, stored_emb, embedder.as_deref(), glossary_on, known);
+        if !to_supersede.is_empty() {
+            crate::confirmed::sync_quietly(self);
+        }
         Ok(RememberOutcome { id, duplicate_of: None, superseded: to_supersede, similar, redacted })
+    }
+
+    /// `tags` for a memory that replaces `old`: what takes the place of a rule
+    /// is one too, unless it says itself what it is.
+    fn rule_mark(&self, mut tags: Vec<String>, old: &[i64]) -> Result<Vec<String>> {
+        if tags.iter().any(|t| rules::marks(t).is_some()) {
+            return Ok(tags);
+        }
+        for id in old {
+            let q = "SELECT tags FROM memories WHERE id = ?1";
+            let was: String = self.conn.prepare_cached(q)?.query_row([id], |r| r.get(0))?;
+            if let Some(t) = split_tags(&was).into_iter().find(|t| rules::marks(t).is_some()) {
+                tags.push(t);
+                break;
+            }
+        }
+        Ok(tags)
+    }
+
+    /// Mark live memories as rules, or as none (`rules`); with `over` also
+    /// those marked otherwise. How many there were.
+    pub fn mark_rules(&mut self, ids: &[i64], yes: bool, over: bool) -> Result<usize> {
+        if self.paused {
+            bail!("the user paused saving; only they turn it on again, with hippo resume");
+        }
+        let mut n = 0;
+        for id in ids {
+            let q = "SELECT tags FROM memories WHERE id = ?1 AND superseded_by IS NULL";
+            let was: Option<String> =
+                self.conn.prepare_cached(q)?.query_row([id], |r| r.get(0)).optional()?;
+            let Some(tags) = was.map(|t| split_tags(&t)) else { continue };
+            n += 1;
+            if over || !tags.iter().any(|t| rules::marks(t).is_some()) {
+                let tags = rules::marked(&tags, yes).join(",");
+                self.conn
+                    .prepare_cached("UPDATE memories SET tags = ?1 WHERE id = ?2")?
+                    .execute(params![tags, id])?;
+            }
+        }
+        Ok(n)
+    }
+
+    /// The live memories of `ns` that may be rules, newest first: the `recent`
+    /// newest, and any older one that is marked or that the user put right.
+    pub fn rule_rows(&self, ns: &str, recent: usize) -> Result<Vec<rules::Row>> {
+        let read = |more: &str, below: i64, limit: usize| -> Result<Vec<rules::Row>> {
+            let sql = format!(
+                "SELECT id, text, key, tags, created_at, source, model, embedding FROM memories
+                 WHERE namespace = ?1 AND superseded_by IS NULL AND id < ?4 AND {} {more}
+                 ORDER BY id DESC LIMIT ?5",
+                self.visible(2, 3)?
+            );
+            let mut s = self.conn.prepare_cached(&sql)?;
+            let v = s.query_map(params![ns, self.clock(), self.session, below, limit as i64], |r| {
+                let m = Memory {
+                    id: r.get(0)?,
+                    text: r.get(1)?,
+                    key: r.get(2)?,
+                    tags: split_tags(&r.get::<_, String>(3)?),
+                    created_at: r.get(4)?,
+                };
+                let (model, blob): (Option<String>, Option<Vec<u8>>) = (r.get(6)?, r.get(7)?);
+                let vector = model.zip(blob.map(|b| embed::from_blob(&b)));
+                Ok(rules::Row { m, source: r.get(5)?, vector })
+            })?;
+            Ok(v.collect::<rusqlite::Result<_>>()?)
+        };
+        let mut v = read("", i64::MAX, recent)?;
+        if v.len() == recent {
+            let last = v.last().map_or(0, |r| r.m.id);
+            v.extend(read("AND (source = 'corrected' OR tags LIKE '%rule%')", last, recent)?);
+        }
+        Ok(v)
+    }
+
+    /// The live memories of `ns` among `ids`, as this session may see them.
+    pub fn by_ids(&self, ns: &str, ids: &HashSet<i64>) -> Result<Vec<Memory>> {
+        let list = ids.iter().map(i64::to_string).collect::<Vec<_>>().join(",");
+        let sql = format!(
+            "SELECT id, text, key, tags, created_at FROM memories
+             WHERE namespace = ?1 AND superseded_by IS NULL AND {} AND id IN ({list})",
+            self.visible(2, 3)?
+        );
+        self.select_memories(&sql, params![ns, self.clock(), self.session])
     }
 
     /// Give memories (by id) their cues, `cues::clean`ed, in place of those
@@ -3456,6 +3547,7 @@ impl Engine {
         let Some(ns) = ns else { return Ok(false) };
         self.delete_with_history(&ns, &[id])?;
         self.scrub([ns.as_str()])?;
+        crate::confirmed::sync_quietly(self);
         Ok(true)
     }
 
@@ -3470,6 +3562,7 @@ impl Engine {
         // nothing private: no reason to lose a large namespace's snapshot.
         if n > 0 && !crate::stack::is_fact(Some(key)) {
             self.scrub([ns])?;
+            crate::confirmed::sync_quietly(self);
         }
         Ok(n)
     }
@@ -3929,6 +4022,7 @@ impl Engine {
         }
         let touched: HashSet<&str> = expired.iter().map(|(ns, _)| ns.as_str()).collect();
         self.scrub(touched)?;
+        crate::confirmed::sync_quietly(self);
         Ok(expired.len())
     }
 

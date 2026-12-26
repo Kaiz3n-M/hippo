@@ -383,7 +383,7 @@ fn detail(i: usize) -> String {
 #[test]
 fn in_a_full_store_the_start_says_what_it_looked_at() {
     let p = Place::new("full-start");
-    let rule = p.remember("Never put a jokey line into a commit message");
+    let old = p.remember("The blue van broke down near the old harbour in May");
     let keyed = p.cli("shop", &["remember", "The kiosk lease runs until spring", "--key", "kiosk.lease"]);
     assert!(keyed.contains('#'), "{keyed}");
     let put_right = p.fill(1, |_| "The night porter is called Osvaldo".into())[0];
@@ -391,9 +391,9 @@ fn in_a_full_store_the_start_says_what_it_looked_at() {
     let ids = p.fill(320, detail);
     let out = p.start("s1");
     let shown = |id: i64| out.contains(&format!("#{id} "));
-    assert!(!shown(rule) && out.contains("Osvaldo"), "{out}");
+    assert!(!shown(old) && out.contains("Osvaldo"), "{out}");
     let looked = |s: &str| !s.contains("not among those a session start looks at");
-    let s = p.why(rule);
+    let s = p.why(old);
     assert!(!looked(&s) && s.contains("60 newest") && !s.contains("no room"), "{s}");
     let at = ids.len() - 60;
     let s = p.why(ids[at - 1]);
@@ -406,7 +406,7 @@ fn in_a_full_store_the_start_says_what_it_looked_at() {
     p.db()
         .execute_batch("UPDATE receipts SET flags = ''; DELETE FROM receipt_items WHERE why = 'room'")
         .unwrap();
-    let s = p.why(rule);
+    let s = p.why(old);
     assert!(s.contains("hippo can't know why") && !s.contains("no room"), "{s}");
 }
 
@@ -442,7 +442,7 @@ fn in_a_full_store_keys_are_always_looked_at() {
 #[test]
 fn in_a_full_store_the_reasons_at_prompts_and_recalls_claim_no_more_than_is_known() {
     let p = Place::new("full-asked");
-    let far = p.remember("Badges are printed on Thursdays");
+    let far = p.remember("The badge printer broke on a Thursday in May");
     let fact = p.fill(1, |_| "The project's package manager is pnpm".into())[0];
     p.db().execute("UPDATE memories SET key = 'stack.package-manager' WHERE id = ?1", [fact]).unwrap();
     let book = p.remember(

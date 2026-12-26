@@ -4,6 +4,7 @@ mod bench;
 mod brief;
 mod capture;
 mod change;
+mod confirmed;
 mod correct;
 mod cues;
 mod embed;
@@ -34,6 +35,7 @@ mod private;
 mod project;
 mod rerank;
 mod routine;
+mod rules;
 mod scan;
 mod secrets;
 mod sentence;
@@ -220,6 +222,19 @@ enum Cmd {
         /// With --about, show this many, closest first, instead of a selection.
         #[arg(long, requires = "about")]
         limit: Option<usize>,
+    },
+    /// The rules every session here starts with: go through what may be one
+    /// and confirm yours.
+    Rules {
+        /// Mark these memories as rules (their numbers, with commas between).
+        #[arg(long, value_delimiter = ',', value_name = "IDS")]
+        add: Vec<i64>,
+        /// Take these for rules no longer, confirmed or not. They stay stored.
+        #[arg(long, value_delimiter = ',', value_name = "IDS")]
+        remove: Vec<i64>,
+        /// Show the other memories too, to find rules that are missing.
+        #[arg(long)]
+        all: bool,
     },
     /// List recent memories.
     List {
@@ -884,7 +899,8 @@ fn run_hook(
                 // What the manifests say (cached by their sizes and times).
                 let _ = stack::refresh(&mut engine, &ns, &root, false);
             }
-            let mut out = hook::session_start(&mut engine, &ns)?;
+            let loads = format == hook::Format::Claude && confirmed::loads_files();
+            let mut out = hook::session_start(&mut engine, &ns, root.as_deref(), loads)?;
             let left = root
                 .as_ref()
                 .map(|r| team::take_paused(&engine, &engine.own_names(&ns), r).unwrap_or_default());
@@ -1142,6 +1158,11 @@ async fn run() -> Result<()> {
             Agent::Factory => other(setup::Agent::Factory),
             Agent::Cline => other(setup::Agent::Cline),
         };
+        if done.is_ok() && !dry_run && remove && matches!(agent, Agent::ClaudeCode) {
+            for p in confirmed::remove_with(&db_path(&cli))? {
+                println!("    removed the rules from {}", p.display());
+            }
+        }
         if done.is_ok() && !dry_run && !remove {
             println!(
                 "Already have notes (CLAUDE.md, AGENTS.md, another memory server)? In a project, `hippo import` shows what it would keep of them."
@@ -1196,6 +1217,7 @@ async fn run() -> Result<()> {
             | Cmd::List { .. }
             | Cmd::Stats
             | Cmd::Export { .. }
+            | Cmd::Rules { .. }
             | Cmd::Pause
             | Cmd::Resume
             | Cmd::Team { .. }
@@ -1322,6 +1344,7 @@ async fn run() -> Result<()> {
             engine.paused = true;
             let saves = match &cli.cmd {
                 Cmd::Remember { .. } | Cmd::Consolidate { .. } => true,
+                Cmd::Rules { add, remove, .. } => !(add.is_empty() && remove.is_empty()),
                 Cmd::Import { paths, dry_run, yes, .. } => !(*dry_run || (paths.is_empty() && !yes)),
                 _ => false,
             };
@@ -1470,7 +1493,10 @@ async fn run() -> Result<()> {
                 }
                 return Ok(());
             }
-            if let Some(p) = mcp::playbook_by_id(&engine, &scope, &query)? {
+            let rules = rules::asked(&engine, &ns, &query)?;
+            if let Some(p) =
+                rules.map_or_else(|| mcp::playbook_by_id(&engine, &scope, &query), |r| Ok(Some(r)))?
+            {
                 println!("{p}");
                 in_shell.write_from_shell(engine.conn(), &p, vec![]);
                 return Ok(());
@@ -1512,6 +1538,25 @@ async fn run() -> Result<()> {
                 let said = if engine.forget(id)? { "forgot" } else { "not found" };
                 if ids.len() == 1 { println!("{said}") } else { println!("#{id} {said}") }
             }
+            team_sync(&mut engine);
+        }
+        Cmd::Rules { add, remove, all } => {
+            use std::io::IsTerminal;
+            if add.is_empty() && remove.is_empty() {
+                print!("{}", rules::listed(&mut engine, &ns, all)?);
+                // Only a person confirms: an agent's shell has no terminal.
+                if std::io::stdin().is_terminal() && std::io::stdout().is_terminal() && !engine.paused {
+                    let p = rules::proposed(&mut engine, &ns, all)?;
+                    let ours = setup::claude_has_hooks();
+                    let (mut i, mut o) = (std::io::stdin().lock(), std::io::stdout());
+                    confirmed::ask(&mut engine, &ns, repo.as_deref(), &p, ours, &mut i, &mut o)?;
+                }
+                return Ok(());
+            }
+            confirmed::take_back(engine.conn(), &remove)?;
+            let n = engine.mark_rules(&add, true, true)? + engine.mark_rules(&remove, false, true)?;
+            println!("marked {n} of {}", add.len() + remove.len());
+            confirmed::sync_quietly(&engine);
             team_sync(&mut engine);
         }
         Cmd::List { limit } => {
@@ -1649,6 +1694,9 @@ async fn run() -> Result<()> {
                 println!("{}{msg}", mark(ok));
             }
             for (ok, msg) in setup::claude_code_status() {
+                println!("{}{msg}", mark(ok));
+            }
+            for (ok, msg) in confirmed::status(&engine)? {
                 println!("{}{msg}", mark(ok));
             }
             for (status, msg) in setup::agents_status() {
