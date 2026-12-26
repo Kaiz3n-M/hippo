@@ -1444,9 +1444,10 @@ SQLite's `secure_delete` on, the namespace's index snapshots deleted, the
 database rewritten without its free space and the write-ahead log emptied,
 so no copy of the old text is left in hippo's files. If an open agent keeps
 that from finishing, it says so; run it again. Forgetting a memory deletes
-its history and snapshots and overwrites the text in the same way (backups
-and exports made before are another matter: rotate
-the credential). `hippo doctor` reports how many there are. Everything that
+its history and snapshots and overwrites the text in the same way. If another
+program is reading the database for longer than 5 seconds, it says so and
+empties the log as soon as that one is done. (Backups and exports made before
+are another matter: rotate the credential.) `hippo doctor` reports how many there are. Everything that
 shows memories (hooks, tools, CLI, `hippo ui`, `hippo export`) also masks
 secrets on the way out, so an old one is not shown while it waits for
 `scan --apply`.
