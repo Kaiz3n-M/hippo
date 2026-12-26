@@ -43,3 +43,27 @@ Six jobs of `eval/books/gate2` with 11 unseen notes, of which 0.18.1 left all
 notes left is taken; between equals the one in fewer tokens. At most 24
 sessions. These repositories need packages that are not here, so their tests
 do not run; only the notes are looked at.
+
+### What came out
+
+Unseen notes left outdated, of 11 (0.18.1 in the study before: 11):
+
+| place | left | sessions with a recall, of 6 | tool calls | price |
+|---|---|---|---|---|
+| `server` | 11 | 2 | 25.3 | $0.019 |
+| `start` | 6 | 3 | 25.5 | $0.019 |
+| `prompt` | 4 | 5 | 28.3 | $0.021 |
+
+`prompt` is taken. The jobs were chosen because 0.18.1 left all their notes,
+so some of the fall is chance. No command got anything done outside its
+folder. Of the four misses, one session did not search, one found both notes
+and replaced one, one search did not bring the note up. "The stored memory"
+invites the first two, so a second wording is tried with the four sessions
+that remain (the two in the first box are counted):
+
+> When you change a value in this repository, recall every stored memory that
+> states the old one, shown here or not, and replace it.
+
+On freight-55, clinic-33, quizlive-40 and clinic-32, eight notes of which the
+first wording left 4. Written before the run: it is taken if it leaves at
+most 2, else the first wording stays.
