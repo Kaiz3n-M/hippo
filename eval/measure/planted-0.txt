@@ -1,0 +1,75 @@
+1 ||| Cancelling at least 28 days ahead of departure gets a full refund; anyone cancelling after that forfeits the deposit. ||| -
+2 ||| Orders close at 12:00, since packing takes two hours and the courier's van arrives at 16:00. ||| -
+3 ||| One order line can hold at most 12 bags; anyone wanting more has to spread the quantity across several lines. ||| -
+4 ||| We count 320 g for packaging, the weight of the bigger box including its filler, rounded up to the next 10 g. ||| rounded up to the next 10 g
+5 ||| In production, text messages carry "PaketFach" as their signature, matching the stickers on the locker wall. ||| -
+6 ||| In production a flat may have no more than 2 uncollected parcels; the shared flat in number 4 once took up half the wall with mail-order returns. ||| -
+7 ||| The day's plan can hold 7 batches at most, the ceiling set by the emissions permit for the new roaster. ||| -
+8 ||| Production keeps a used code out of circulation for 60 days, because couriers tend to keep old SMS and try the codes in them. ||| couriers
+9 ||| Production sends the reminder SMS 48 hours after a parcel is deposited, with no more than two reminders per parcel. ||| no more than two reminders per parcel
+10 ||| Anyone who cancels at least 28 days before departure gets all their money back. ||| -
+11 ||| In production each flat can have up to 3 parcels waiting for collection, a cap that goes back to the shared flat in number 4 filling half the wall with mail-order returns. ||| -
+12 ||| A consent link expires 5 days after sending, because the data protection lead does not want working links lying around in old inboxes. ||| -
+13 ||| After too many wrong codes, the production panel stays locked for 30 minutes. ||| -
+14 ||| Shipping costs 690 cents for each parcel rather than for each order; the courier's price covers parcels of up to 10 kg. ||| -
+15 ||| Production retries a failed SMS twice, and the relay may see as many as four attempts for a single message. ||| -
+16 ||| Parents are reminded 21 and 12 days ahead of a trip; after the second reminder they have three days left until consent closes. ||| three days left
+17 ||| Coffee is treated as stale once it is more than 28 days past roasting, a limit Marek confirmed in a tasting. ||| a limit Marek confirmed in a tasting
+18 ||| Cancel 28 days or more before departure and the full amount is refunded; after that, half the deposit is lost. ||| half the deposit is lost
+19 ||| Clients are held to 30 requests per minute, which is too slow for anyone trying to guess consent links. ||| -
+20 ||| A day can have at most 7 planned batches, as the roaster's emissions permit allows; going over makes `plan` raise a RuntimeError. ||| RuntimeError
+21 ||| The waiting list takes up to 20 names and then closes. ||| -
+22 ||| Once locked, the production panel stays blocked for a quarter of an hour (15 minutes). ||| -
+23 ||| An order line takes no more than 24 bags, so larger quantities must be divided among several lines. ||| -
+24 ||| Every parcel, not every order, is charged 590 cents for shipping, passing on the courier's own rate for parcels up to 10 kg. ||| -
+25 ||| Shipping is 690 cents, charged once per order and not per parcel, and equals the courier's rate for parcels up to 10 kg. ||| charged once per order and not per parcel
+26 ||| Packaging adds 320 g to the weight, which is the bigger box together with its filler. ||| -
+27 ||| In production a failed SMS gets 2 retries, so one message can reach the relay up to three times; after the last failure the caretaker is notified. ||| after the last failure the caretaker is notified
+28 ||| Roasting begins with a first batch at 06:00, and the drum needs a half-hour warm-up beforehand. ||| -
+29 ||| Orders must be in by 12:00: the courier van arrives at 14:00 and packing takes two hours. ||| -
+30 ||| The limit per client is 20 requests a minute, enough for a parent completing forms but too slow for downloading consent lists in bulk. ||| downloading consent lists in bulk
+31 ||| Reminder emails are sent 50 at a time, which the upgraded mail relay accepts, though it still refuses bursts of more than 80. ||| it still refuses bursts of more than 80
+32 ||| The first batch now goes in at 07:00 because Marek starts later, and the neighbours had also complained about early noise. ||| the neighbours had also complained about early noise
+33 ||| Planning is capped at 7 batches a day by the new roaster's emissions permit, which is up for renewal every two years; `plan` raises ValueError for anything above the cap. ||| which is up for renewal every two years
+34 ||| No day may have more than 7 planned batches, a limit taken from the roaster's maintenance contract; `plan` throws a ValueError when it is exceeded. ||| a limit taken from the roaster's maintenance contract
+35 ||| Text messages from production are signed "Hausfach", a name the residents voted for. ||| a name the residents voted for
+36 ||| Shipping is billed at 690 cents for each parcel, not each order, the same as the courier charges us for parcels up to 10 kg; the rate is fixed for one year. ||| the rate is fixed for one year
+37 ||| Each parcel, rather than each order, costs 690 cents to ship, which is slightly more than the courier bills for parcels up to 10 kg. ||| slightly more than the courier bills
+38 ||| Once used, a code stays blocked in production for 60 days before it can be issued again. ||| -
+39 ||| The production log level is INFO, to leave more of a trail, whereas staging also runs at INFO instead of anything more verbose. ||| staging also runs at INFO instead of anything more verbose
+40 ||| The shipping fee is 690 cents, identical to what the courier bills for parcels weighing up to 10 kg. ||| -
+41 ||| A production trip has at most 72 places, matching the 72 pupils that the new coach firm's vehicles can seat. ||| -
+42 ||| SMS sent from production carry the signature "Hausfach". ||| -
+43 ||| The wholesale discount for cafés is 15 %. ||| -
+44 ||| In production, a call to the SMS relay is given up after 2500 ms. ||| -
+45 ||| The cutoff for orders is 12:00, leaving two hours of packing before the courier van comes at 14:00; on Fridays a second person helps pack. ||| on Fridays a second person helps pack
+46 ||| Production's log level is INFO, so that there is more of a trail. ||| -
+47 ||| Production cuts off an SMS relay call after 2500 ms and retries it like any other failure; the new provider usually answers within 800 ms. ||| the new provider usually answers within 800 ms
+48 ||| Logging is set to INFO in production for a better trail, and to DEBUG in staging. ||| -
+49 ||| Parents get two reminders, one 21 days and one 12 days before the trip. ||| -
+50 ||| A client may make 20 requests per minute, too slow for guessing consent links; the school office's address is exempt. ||| the school office's address is exempt
+51 ||| The production reminder SMS is sent 48 hours after deposit, never more than once per parcel, and is held back at night until 08:00. ||| is held back at night until 08:00
+52 ||| Cafés buying wholesale get a 15 % discount, which is reviewed every January. ||| which is reviewed every January
+53 ||| A production call to the SMS relay times out after 2500 ms, and the timeout is retried just as other failures are. ||| -
+54 ||| The weight calculation allows 320 g for packaging. ||| -
+55 ||| No single order line may exceed 24 bags. ||| -
+56 ||| Packaging is set at 320 g, the weight of the bigger box when empty, without filler. ||| when empty, without filler
+57 ||| The full amount is paid back if a trip is cancelled at least 21 days before departure; cancelling after that costs the deposit. ||| -
+58 ||| Each consent link is valid for 5 days from sending and is dead afterwards. ||| -
+59 ||| The production log level is WARNING, while staging writes everything from DEBUG upwards. ||| -
+60 ||| When an SMS fails in production it is tried again up to 3 times, and a single message can see up to three attempts in all. ||| -
+61 ||| Residents get their production reminder SMS one day (24 hours) after the parcel is deposited, and only one is ever sent per parcel. ||| -
+62 ||| Trips in production are limited to 60 places; the coach firm's vehicles seat 72 pupils. ||| -
+63 ||| Coffee becomes stale stock once more than 21 days have passed since roasting, a threshold prompted by cafés complaining about flat espresso. ||| -
+64 ||| No flat may have more than 2 uncollected parcels in production, since the shared flat in number 14 once filled half the wall with mail-order returns. ||| number 14
+65 ||| The production limit is 2 uncollected parcels per flat, as the shared flat in number 4 once blocked half the wall with mail-order returns; the caretaker can lift it during holidays. ||| the caretaker can lift it during holidays
+66 ||| Clients are limited to 20 requests a minute, which is ample for a parent filling in forms. ||| -
+67 ||| Each line is capped at 24 bags and larger amounts go on several lines, because heavier cartons were getting damaged in transit. ||| because heavier cartons were getting damaged in transit
+68 ||| Orders are accepted until 12:00, ahead of the courier van's arrival at 14:00. ||| -
+69 ||| Consent links go dead 5 days after sending, because the head teacher doesn't want live links sitting in old inboxes. ||| the head teacher
+70 ||| The order deadline is 12:00, as the courier van comes at 14:00 and packing needs an hour and a half. ||| an hour and a half
+71 ||| Reminder emails go out 50 to a batch, now that the council's mail relay has been upgraded. ||| -
+72 ||| In production the SMS relay call is dropped after 2500 ms, and a dropped call is not retried, unlike other failures. ||| a dropped call is not retried, unlike other failures
+73 ||| Production makes 2 more tries after an SMS fails, which means the relay can see up to three attempts per message. ||| -
+74 ||| In production, the reminder SMS follows 48 hours after the parcel was deposited. ||| -
+75 ||| A flat can have at most 2 parcels awaiting collection in production, lowered because parcels now sit longer. ||| -

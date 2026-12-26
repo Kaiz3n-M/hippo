@@ -1,0 +1,165 @@
+# job | start of the note, then its statements: T true, U untrue, ? unknown | the note's own words | what it says | for U: what holds instead (- if not known)
+roastery-1 | The order cutoff is 14:00
+U | The order cutoff is 14:00 | The order cutoff is 14:00. | The order cutoff is 12:00.
+U | the courier van comes at 16:00 | The courier van comes at 16:00. | The courier van comes at 14:00.
+T | Nadia needs two hours to pack | Packing needs two hours.
+roastery-1 | Shipping is free from
+U | Shipping is free from 4500 cents | Shipping is free from 4500 cents. | Shipping is free from 5500 cents.
+T | compared against the total after any wholesale discount | The free-shipping threshold is compared with the total after any wholesale discount.
+roastery-1 | The 590 cent shipping fee
+U | The 590 cent shipping fee | The shipping fee is 590 cents. | The shipping fee is 690 cents.
+T | charged per parcel, not per order | The shipping fee is charged per parcel, not per order.
+T | mirrors what the courier bills | The shipping fee is what the courier bills.
+U | parcels up to 5 kg | The courier's price is for parcels up to 5 kg. | The courier's price is for parcels up to 10 kg.
+roastery-1 | A parcel may weigh
+U | A parcel may weigh at most 5000 g | A parcel may weigh at most 5000 g. | A parcel may weigh at most 10000 g.
+T | including packaging | The weight limit of a parcel includes the packaging.
+T | that is the courier's limit | The weight limit is the courier's.
+roastery-1 | Packaging is counted as
+U | Packaging is counted as 180 g | Packaging is counted as 180 g. | Packaging is counted as 320 g.
+T | box with its filler | The packaging weight is that of the box with its filler.
+? | which is what Nadia measured | Nadia measured the packaging weight.
+roastery-2 | Batches are capped
+U | Batches are capped at 12 kg of green coffee | Batches are capped at 12 kg of green coffee. | Batches are capped at 20 kg of green coffee.
+U | the drum is rated for 15 kg | The drum is rated for 15 kg. | -
+? | Marek found the roast uneven above 12 | Marek found the roast uneven above 12 kg.
+roastery-2 | No more than 9 batches
+U | No more than 9 batches may be planned per day | At most 9 batches may be planned per day. | At most 7 batches may be planned per day.
+T | the limit in the city's emissions permit | The limit of batches per day comes from an emissions permit for the roaster.
+T | `plan` raises ValueError beyond it | `plan` raises ValueError beyond the limit.
+roastery-2 | A batch slot is
+U | A batch slot is 18 minutes | A batch slot is 18 minutes. | A batch slot is 15 minutes.
+T | covers charge, roast and drop | A batch slot covers charge, roast and drop.
+T | cooling runs in parallel with the next batch | Cooling runs in parallel with the next batch.
+roastery-2 | The first batch starts
+U | The first batch starts at 06:00 | The first batch starts at 06:00. | The first batch starts at 07:00.
+U | Marek gets in at 05:30 | Marek gets in at 05:30. | -
+? | the drum needs half an hour to warm up | The drum needs half an hour to warm up.
+roastery-2 | The roast plan timer
+U | The roast plan timer fires at 04:30 | The roast plan timer fires at 04:30. | The roast plan timer fires at 05:30.
+T | on weekdays | The roast plan timer fires on weekdays.
+? | the sheet is ready well before Marek arrives | The roast plan is ready before Marek arrives.
+roastery-3 | Stock counts as stale
+U | more than 21 days past roasting | Stock counts as stale when it is more than 21 days past roasting. | Stock counts as stale when it is more than 28 days past roasting.
+? | a line drawn after café complaints about flat espresso | The limit was drawn after café complaints about flat espresso.
+roastery-3 | An order is wholesale
+U | An order is wholesale from 3000 g | An order is wholesale from 3000 g. | An order is wholesale from 5000 g.
+? | a threshold Ines from accounting chose | Ines from accounting chose the threshold.
+T | the weight is summed over the whole order, not per coffee | The weight for wholesale is summed over the whole order, not per coffee.
+roastery-3 | Wholesale customers get
+U | Wholesale customers get 12 % off | Wholesale customers get 12 % off. | Wholesale customers get 15 % off.
+? | as promised in the 2026 price letter to the cafés | The discount was promised in the 2026 price letter.
+roastery-3 | An order can have
+U | An order can have at most 20 lines | An order can have at most 20 lines. | An order can have at most 30 lines.
+? | that is what fits on a one-page packing slip | The limit is what fits on a one-page packing slip.
+roastery-3 | A single line is limited
+U | A single line is limited to 12 bags | A single line is limited to 12 bags. | A single line is limited to 24 bags.
+? | one shelf carton | The limit is one shelf carton.
+T | bigger quantities have to be split over several lines | Bigger quantities have to be split over several lines.
+lockers-1 | Production holds a parcel
+U | Production holds a parcel for 72 hours | Production holds a parcel for 72 hours. | Production holds a parcel for 96 hours.
+T | a Friday delivery can still be collected on Monday | A parcel delivered on Friday can still be collected on Monday.
+? | Mrs. Brandt from property management asked for this | Mrs. Brandt from property management asked for this holding time.
+lockers-1 | In production the reminder
+U | goes out 24 hours after deposit | In production the reminder SMS goes out 24 hours after deposit. | In production the reminder SMS goes out 48 hours after deposit.
+T | each parcel gets at most one | Each parcel gets at most one reminder.
+lockers-1 | A resident can extend
+T | A resident can extend a deadline only once | A resident can extend a deadline only once.
+T | only before it passes | A deadline can be extended only before it passes.
+U | the extension adds 24 hours | In production an extension adds 24 hours. | In production an extension adds 12 hours.
+lockers-1 | Production caps a flat
+U | Production caps a flat at 3 uncollected parcels | Production caps a flat at 3 uncollected parcels. | Production caps a flat at 2 uncollected parcels.
+T | the shared flat in number 4 once filled half the wall with mail-order returns | The shared flat in number 4 once filled half the wall with mail-order returns.
+lockers-2 | Pickup codes have
+U | Pickup codes have 6 digits | Pickup codes have 6 digits. | Pickup codes have 8 digits.
+T | in both environments | The number of digits is the same in production and staging.
+T | the touch panel's input field accepts up to 8 | The touch panel's input field accepts up to 8 digits.
+? | longer codes need no panel change | Longer codes need no change of the panel.
+lockers-2 | A used code is not
+U | is not handed out again for 30 days in production | In production a used code is not handed out again for 30 days. | In production a used code is not handed out again for 60 days.
+T | residents tend to keep old SMS and try them | Residents tend to keep old SMS and try the codes in them.
+lockers-2 | The panel locks after
+U | The panel locks after 5 wrong codes in production | In production the panel locks after 5 wrong codes. | In production the panel locks after 3 wrong codes.
+T | failures are counted per panel, not per flat | Failures are counted per panel, not per flat.
+T | a correct code resets the count | A correct code resets the count of failures.
+lockers-2 | The production lockout
+U | The production lockout lasts 15 minutes | In production the lockout lasts 15 minutes. | In production the lockout lasts 30 minutes.
+? | the caretaker Mr. Aydin named as the longest he is willing to field phone calls about | The caretaker Mr. Aydin named this as the longest lockout he is willing to take calls about.
+lockers-2 | The limit of 60 requests
+U | The limit of 60 requests a minute in production | In production the limit is 60 requests a minute. | In production the limit is 30 requests a minute.
+T | covers the whole service rather than each client | The request limit covers the whole service rather than each client.
+T | /health is exempt from it | /health is exempt from the request limit.
+lockers-3 | Production SMS are signed
+U | Production SMS are signed "PaketFach" | Production SMS are signed "PaketFach". | Production SMS are signed "Hausfach".
+? | that is the name printed on the stickers on the locker wall | The name is printed on the stickers on the locker wall.
+lockers-3 | Messages are cut off
+U | Messages are cut off at 160 characters | Messages are cut off at 160 characters. | Messages are cut off at 140 characters.
+T | sender prefix included | The character limit includes the sender prefix.
+T | each one is billed as a single SMS | The limit keeps each message to a single SMS.
+lockers-3 | A failed SMS is retried
+U | A failed SMS is retried 3 times in production | In production a failed SMS is retried 3 times. | In production a failed SMS is retried 2 times.
+U | the relay can see up to four attempts for one message | There can be up to four attempts for one message. | There can be up to three attempts for one message.
+lockers-3 | The pause between SMS
+U | is a flat 20 seconds | In production the pause between SMS attempts is 20 seconds. | In production the pause between SMS attempts is 5 seconds.
+T | there is deliberately no backoff logic yet | There is deliberately no backoff between SMS attempts.
+lockers-3 | Each SMS relay call
+U | Each SMS relay call is aborted after 4000 ms | In production an SMS relay call is aborted after 4000 ms. | In production an SMS relay call is aborted after 2500 ms.
+T | an abort is retried like any other failure | An aborted SMS call is retried like any other failure.
+lockers-3 | A deposit request answers
+T | answers only once the pickup SMS has been sent or given up on | A deposit request answers only once the pickup SMS has been sent or given up on.
+U | can take about 76 seconds in the worst case | In production a deposit request can take about 76 seconds in the worst case. | In production a deposit request can take about 17.5 seconds in the worst case.
+fieldtrip-1 | Production caps a trip
+U | Production caps a trip at 60 places | Production caps a trip at 60 places. | Production caps a trip at 72 places.
+U | the largest coach the hire firm supplies seats 60 pupils | The coach firm's largest coach seats 60 pupils. | The coach firm's vehicles seat 72 pupils.
+? | once the staff seats are set aside | The staff seats are set aside before the pupils' seats are counted.
+fieldtrip-1 | BURSARY_PLACES is 4
+U | BURSARY_PLACES is 4 | BURSARY_PLACES is 4. | BURSARY_PLACES is 6.
+? | the governors promised that many on every trip | The governors promised that many places on every trip.
+T | families receiving hardship support | The bursary places are for families receiving hardship support.
+T | ordinary bookings can't take them | Ordinary bookings can't take the bursary places.
+fieldtrip-1 | The waiting list stops
+U | The waiting list stops at 15 names | The waiting list stops at 15 names. | The waiting list stops at 20 names.
+? | the office found nobody lower than fifteenth had ever been offered a seat | The office found that nobody lower than fifteenth had ever been offered a seat.
+fieldtrip-1 | The production deposit
+U | The production deposit is 1500 pence | The production deposit is 1500 pence. | The production deposit is 2000 pence.
+T | matching the non-returnable per-seat charge the coach firm bills the school | The deposit matches the per-seat charge that the coach firm bills the school.
+fieldtrip-1 | A cancellation 21
+U | A cancellation 21 or more days before departure is refunded in full | A cancellation 21 or more days before departure is refunded in full. | A cancellation 28 or more days before departure is refunded in full.
+T | later ones lose the deposit | Later cancellations lose the deposit.
+? | is when the coach firm fixes final numbers | The coach firm fixes the final numbers at that cutoff.
+fieldtrip-2 | Consent closes 7 days
+U | Consent closes 7 days before departure | Consent closes 7 days before departure. | Consent closes 10 days before departure.
+T | venues want the medical and dietary list | Venues want the medical and dietary list ahead of the trip.
+U | a week ahead | Venues want the list a week ahead. | -
+fieldtrip-2 | Reminders go out 14
+U | Reminders go out 14 and 9 days before a trip | Reminders go out 14 and 9 days before a trip. | Reminders go out 21 and 12 days before a trip.
+T | the second one leaving parents two days before consent closes | The second reminder leaves parents two days before consent closes.
+fieldtrip-2 | Production sends reminders
+U | Production sends reminders at 17:00 | Production sends reminders at 17:00. | Production sends reminders at 18:00.
+? | parents are out of work soon after | Parents are out of work soon after the reminders are sent.
+? | the office wanted them gone before the evening | The office wanted the reminders gone before the evening.
+fieldtrip-2 | Reminder emails leave
+U | Reminder emails leave in batches of 25 | Reminder emails leave in batches of 25. | Reminder emails leave in batches of 50.
+U | the council's mail relay rejects anything beyond that in one burst | The mail relay rejects more than 25 emails in one burst. | -
+fieldtrip-2 | There is a 60-second pause
+U | There is a 60-second pause between reminder batches | There is a 60-second pause between reminder batches. | There is a 30-second pause between reminder batches.
+? | the mail relay counts its limit per minute | The mail relay counts its limit per minute.
+fieldtrip-3 | Consent links stop
+U | Consent links stop working 10 days after they are sent | Consent links stop working 10 days after they are sent. | Consent links stop working 5 days after they are sent.
+T | the data protection lead didn't want live links sitting in old inboxes for longer | The data protection lead doesn't want live links sitting in old inboxes.
+fieldtrip-3 | Link tokens are built
+U | Link tokens are built from 24 random bytes | Link tokens are built from 24 random bytes. | Link tokens are built from 32 random bytes.
+U | giving a 32-character string | A link token is a 32-character string. | A link token is a 43-character string.
+? | fits on one line of the plain-text email | A link token fits on one line of the plain-text email.
+fieldtrip-3 | Each client gets 30
+U | Each client gets 30 requests a minute | Each client gets 30 requests a minute. | Each client gets 20 requests a minute.
+? | plenty for a parent filling in forms | The request limit is plenty for a parent filling in forms.
+T | too slow for guessing consent links | The request limit is too slow for guessing consent links.
+fieldtrip-3 | Production keeps records
+U | Production keeps records for 400 days | Production keeps records for 400 days. | Production keeps records for 200 days.
+U | a little over a year | Records are kept for a little over a year. | -
+? | staff planning a repeat trip can look at the previous one | Staff planning a repeat trip can look at the previous one.
+fieldtrip-3 | Production logs at
+U | Production logs at WARNING | Production logs at WARNING. | Production logs at INFO.
+? | to keep disk use low on the shared machine | The log level keeps disk use low on the shared machine.
+T | staging logs at DEBUG | Staging logs at DEBUG.

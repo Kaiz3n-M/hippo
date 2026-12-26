@@ -59,3 +59,18 @@ If the first version misses, one second version is made and validated on
 planted rewrites it has not seen (the notes are halved for that). If that
 misses too, this stops and is reported. At most 60 sessions and 1,500 calls
 for stages A and B together; at most 900 calls here.
+
+**Changed before the first verdict** (the calls would not have sufficed):
+
+- 12 planted rewrites of each kind and 12 without a fault, the first by
+  number. One was dropped on reading (no. 14: the statement left out is still
+  hinted at).
+- All questions that have to find a planted fault are asked; of the open
+  questions where nothing should be wrong, 60 by a seed. What the code settles
+  is all counted. An old value counts as found only if the text is said to
+  state it. Where an altered or old value could trip a second question too,
+  that one is left out.
+- 15 recorded replacements instead of 40.
+- For "is this clause backed", the model sees the request, all notes of the
+  job and the 40 lines of the repository nearest to the clause, not all of it.
+- "Unknown" statements are not part of the validation of the planted ones.
