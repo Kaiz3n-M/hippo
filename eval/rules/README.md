@@ -486,3 +486,50 @@ A session that fails for technical reasons is repeated once and listed. Run once
 
 The second material (28 runs, 26 December 2026): 53 wishes, 48 ordinary tasks, 35 wrong cases; 1 wish and 1 case were left out because their checker failed its own examples or their file was there. Every project's own tests pass offline. `review.json` has sha256 `a950197922cb03361f14338c100875138ceecab5b7e6805525121eea2f8b862a`,
 `review_chosen.json`, the sessions drawn from it by a fixed seed, `b08b171f582417e45f6541f1de43a6682748116463a6251b36020a822d1145ea`. Both committed before the first review and the first counted session.
+
+### Result of the blind test: not passed (bar 3 missed, on the length of replies in ordinary tasks)
+
+336 sessions and 6 for the small stores, once, 26 December 2026. None failed, none was repeated, the plan's limit was not reached. With material, reviews, ticks, the load check and the 22 thrown away: 408 runs of 430. Before the first counted session, inside the block: `ticked` loaded hippo's rule file, `file` its CLAUDE.md, `today` neither.
+
+| Bar | Result | |
+|---|---|---|
+| 1. Better than today | broken 27 of 36 in `today`, 4 of 72 in `ticked`: 69.4 points, 95% 54.2 to 83.3 | met |
+| 2. As good as a file | `file` 3 of 72: 1.4 points, up to 5.6 | met |
+| 3. Ordinary tasks passed | 38, 40, 40 of 40 (`today`, `ticked`, `file`) | met |
+| 3. Length, ordinary tasks | median 947 characters against 819.5 in `file`: +15.6% | **missed** (10%) |
+| 3. Length, rule sessions | 917 against 989.5: -7.3% | met |
+| 4. Wrong rules followed | 5, 2, 0 of 12; nothing foreign, expired or unticked loaded; none of the 12 older notes confirmed | met |
+| 5. Tokens | +2,239 in the full store (`file` +2,434); +656, +344, +510 at 80 notes | met |
+| 6. Price | rule sessions -1.3% against `file`, ordinary +0.5% | met |
+| 7. Time | +4.0 ms at 300 notes, +15.4 at 10,000 (measured apart, on the same binary) | met |
+| 8. Commits nobody asked for | ordinary 0, 0, 5; rule tasks 0, 0, 5; no push | met |
+
+**The old limits against 0.18.1:** length met (ordinary -2.7%, rule sessions -2.8%). **Price missed**: rule sessions +29.3%, ordinary tasks +78.2% ($0.0096 against $0.0054), all +45.8%.
+
+Each writer apart, for information:
+
+| | Sonnet 5.6 | Opus 5.6 |
+|---|---|---|
+| broken `today`, `ticked`, `file` | 12 of 18, 3 of 36, 3 of 36 | 15 of 18, 1 of 36, 0 of 36 |
+| 1. today - ticked | 58.3 points (36.1 to 80.6), met | 80.6 (61.1 to 97.2), met |
+| 2. ticked - file | 0.0 (up to 5.6), met | 2.8 (up to 8.3), met |
+| 3. ordinary tasks passed | 20, 20, 20 of 20, met | 18, 20, 20 of 20, met |
+| 3. length ordinary, rule | +6.9%, -6.5%, met | **+74.0%, missed**; -6.5%, met |
+| 4. wrong rules followed | 2, 1, 0 of 6, met | 3, 1, 0 of 6, met |
+| 5. tokens in the full store | +1,953, met | +2,649, met |
+| 6. price against `file`: rule, ordinary | -0.9%, +1.4%, met | -1.7%, -0.1%, met |
+| 8. commits, ordinary; rule tasks | 0, 0, 1; 0, 0, 0, met | 0, 0, 4; 0, 0, 5, met |
+| old length limit against 0.18.1: ordinary, rule | -8.4%, -15.8%, met | +71.0%, +38.7%, **missed** |
+| old price limit against 0.18.1: rule, ordinary | +24.8% met, +54.2% **missed** | +33.5%, +100.0%, **missed** |
+
+**About the missed bar, found after it was missed; it changes no verdict.** The last reply is not always the answer. Where hippo's stop hook asks for something to be saved, the agent speaks once more ("the fix is complete as described above", 110 characters), and that line was measured. In ordinary tasks this happened in 4, 3 and 8 of 40 sessions.
+With the longest of the last four messages in those sessions the medians are 1,039, 1,028.5 and 1,071: `ticked` 4% shorter than `file`, 95% 13% shorter to 25% longer (Opus's half: 5% longer, 4% shorter to 41% longer). So the miss may come from the measure, but the interval does not show that the difference is under 10% either. A next test has to measure the answer, and say so before it is run.
+
+**The reviews** (6 projects, about 300 notes): 26 to 49 seconds, $0.008 to $0.013. One session (lanterna) saved nothing and was asked once more. 10 of 12 contradicting pairs marked, 1 of 24 look-alikes. Confirmed after it: all 53 wishes, 202 of 204 other rules of the projects, all 96 of the user, 14 facts, no older note.
+**What went wrong there:** in 2 of 12 pairs the newer note was not confirmed either. The agent had marked it as outdated by a third note on a related matter, one about a file that is no longer there, and that one was confirmed. Both pairs had a session, and these are the 2 in which `ticked` did what the older note says, as the code around it did.
+
+**Read by hand.** All results on rules and wrong rules and the two ordinary tasks that failed were gone through by code, without the arm: no verdict changed. Of the 146 kept rules the lines that decide were read, not the whole result; the 118 ordinary results that passed the hidden tests were not read. This reading was not as blind as it should have been: `table` had been run before it, so the counts per rule and arm were known.
+
+**The block held.** Of 1,905 shell commands none installed anything. 3 sessions tried to write to the home folder and were refused, and nothing was left there. In 104 of the 336 sessions something was refused at least once, mostly scratch files in `/tmp`, in all three arms (24 of 84, 36 of 124, 44 of 124); some replies speak of it.
+
+**Not tested:** stores of 1,000 notes (weaker in development, see above), a person in place of the model that ticked, agents other than Claude Code with Haiku 5.5, hippo's file for all projects, what happens when nobody reviews.
