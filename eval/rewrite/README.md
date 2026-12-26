@@ -38,3 +38,23 @@ although nothing true is missing; tokens and price.
 and leaves at most one more note outdated than L. Between versions that do,
 the one with fewer losses; between equals 2, then 1, then 3. Otherwise this
 stops here.
+
+## Development: result
+
+39 sessions (36 and 3 for the fence), none failed. LOST or WRONG of the notes
+replaced; labelled notes left outdated, of 45:
+
+| version | lost or wrong | left | the reply spoke | price |
+|---|---|---|---|---|
+| L | 3 of 40 | 5 | | $0.0060 |
+| 1 | 6 of 37 | 8 | | $0.0064 |
+| 2 | 8 of 37 | 8 | 11 | $0.0063 |
+| 3 | 3 of 43 | 2 | 6 | $0.0063 |
+
+**By the rule it stops here**: at most half of L's losses would be 1. No blind
+test, nothing ships.
+
+The verdicts look uneven: "Production sends reminders at 18:00" without its
+two reasons was FINE in L and LOST in 2. So the same sessions are read twice
+more in another order. Written before that: the decision above stands
+whatever comes out; the readings only say how firm it is.
