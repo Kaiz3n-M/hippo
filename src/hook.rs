@@ -149,11 +149,19 @@ impl Format {
 pub fn session_start(engine: &mut Engine, ns: &str, root: Option<&Path>, loads: bool) -> Result<String> {
     let (rules, ids) = confirmed::at_start(engine, ns, root, loads)?;
     ids.iter().for_each(|id| engine.trace.put(*id, Why::Shown));
-    Ok(rules + &brief_of(engine, ns, &ids)?)
+    // Those that had no room are not said to be unconfirmed below.
+    let had: Vec<i64> = confirmed::ids(engine.conn())?.into_iter().collect();
+    let brief = brief_of(engine, ns, &had, START.saturating_sub(rules.len()))?;
+    Ok(rules + &brief)
 }
 
-/// The brief, without the memories `had`.
-fn brief_of(engine: &mut Engine, ns: &str, had: &[i64]) -> Result<String> {
+/// Bytes of a session start. Claude Code gives the model only the first 2,000
+/// characters of a hook's output that has more than 10,000: in eval/rules 5 of
+/// 7 rules were broken then, 0 of 5 below it. The rest is for news.
+pub const START: usize = 9000;
+
+/// The brief, without the memories `had`, its rules within `room` bytes.
+fn brief_of(engine: &mut Engine, ns: &str, had: &[i64], room: usize) -> Result<String> {
     let mut pools: Vec<Vec<Memory>> = Vec::new();
     // The project under every name it had, then the user.
     let own = engine.own_names(ns);
@@ -212,6 +220,8 @@ fn brief_of(engine: &mut Engine, ns: &str, had: &[i64]) -> Result<String> {
         engine,
         ns,
         &shown.iter().map(|(id, _)| *id).chain(had.iter().copied()).collect::<Vec<_>>(),
+        // Its first part, the lines of the stack and the playbooks, the frame.
+        room.saturating_sub(used + playbooks.as_ref().map_or(0, String::len) + 600),
     )?;
     if shown.is_empty() && stack_line.is_none() && playbooks.is_none() && rules.is_empty() {
         return Ok(String::new());

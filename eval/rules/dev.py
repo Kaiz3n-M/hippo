@@ -116,7 +116,9 @@ def run(a):
         for n in ("old", "new"):
             B.shutil.copy(getattr(a, n), f"{a.work}/.b/{n}")
         return views(a)
-    jobs = [j for j in plan() if not a.only or j[1] in a.only.split(",")]
+    # Once more after the start was kept under Claude Code's limit: those whose start was over it.
+    over = {r["id"] for r in B.rows(a, "dev") if r["arm"] == "ticked" and r["rep"] == 0 and max(len(h[2]) for h in r["hooks"] if h[0] == "session-start") > 10_000}
+    jobs = [(s, arm, 2, c) for s, arm, _, c in plan() if arm == "ticked" and s["id"] in a.again.split(",") and s["id"] in over] if a.again else [j for j in plan() if not a.only or j[1] in a.only.split(",")]
     print(len(jobs), "sessions")
     B.go(a, jobs[: a.first] if a.first else jobs)
 
@@ -137,7 +139,11 @@ def small(a):
 def table(a):
     it, new = B.items(), B.rows(a, "dev")
     old = [json.loads(l) for l in open(B.HERE + "/blind_result.jsonl")]
+    # rep 1 ran with a build without the limit, by mistake, and counts for nothing here.
+    again, new = [r for r in new if r["rep"] == 2], [r for r in new if r["rep"] == 0]
     v = {(r["arm"], r["id"]): B.verdict(it[r["id"]], r) for r in new}
+    print("ticked, start over 10,000 characters:", {r["id"]: v["ticked", r["id"]] for r in new if r["arm"] == "ticked" and max(len(h[2]) for h in r["hooks"] if h[0] == "session-start") > 10_000})
+    print("the same once it was kept under it:  ", {r["id"]: B.verdict(it[r["id"]], r) for r in again})
     ids = sorted({r["id"] for r in new if r["kind"] == "rule"})
     third = sorted({r["id"] for r in new if r["arm"] == "ticked"})
     for title, some in (("rules", ids), ("rules of `ticked`", third)):
@@ -168,7 +174,7 @@ if __name__ == "__main__":
     ap.add_argument("what", choices=["views", "run", "small", "table"])
     for k in ("work", "keep", "models", "old", "new", "only"):
         ap.add_argument("--" + k)
-    ap.add_argument("--first", type=int, default=0); ap.add_argument("--max-calls", type=int, default=86); ap.add_argument("--max-usd", type=float, default=4.0)
+    ap.add_argument("--again", default=""); ap.add_argument("--first", type=int, default=0); ap.add_argument("--max-calls", type=int, default=86); ap.add_argument("--max-usd", type=float, default=4.0)
     a = ap.parse_args()
     for k in ("work", "keep", "old", "new"):
         if getattr(a, k):

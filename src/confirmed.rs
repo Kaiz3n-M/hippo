@@ -40,6 +40,10 @@ CREATE TABLE IF NOT EXISTS rule_files (
     lines TEXT NOT NULL
 );";
 
+/// Bytes of a session start for confirmed rules that are in no rule file; the
+/// brief after them has the rest of `hook::START`.
+const MOST: usize = 6500;
+
 /// The first line of a file of ours. Claude Code leaves such comments out of
 /// what the model gets.
 const MARK: &str = "<!-- Written by hippo: rules you confirmed. `hippo rules` changes them; lines you add yourself stay. -->";
@@ -457,7 +461,7 @@ pub fn at_start(engine: &Engine, ns: &str, root: Option<&Path>, loads: bool) -> 
     if all.is_empty() && have.is_empty() {
         return Ok(Default::default());
     }
-    let ids: Vec<i64> = all.iter().map(|m| m.id).collect();
+    let mut ids: Vec<i64> = all.iter().map(|m| m.id).collect();
     if let Some(r) = root.filter(|_| !have.is_empty() && !engine.paused) {
         take_in(engine, ns, r)?;
     }
@@ -488,7 +492,19 @@ pub fn at_start(engine: &Engine, ns: &str, root: Option<&Path>, loads: bool) -> 
             "<hippo-rules>\nThe user's own rules: they went through this list and confirmed each one, so it is as if they said them now. \
              {HOW}\n"
         ));
-        missing.iter().for_each(|m| out.push_str(&format!("{}\n", crate::hook::fenced(&line(m)))));
+        let mut left = 0;
+        for m in &missing {
+            let l = crate::hook::fenced(&line(m)).into_owned();
+            if out.len() + l.len() > MOST {
+                left += 1;
+                ids.retain(|i| *i != m.id);
+                continue;
+            }
+            out.push_str(&format!("{l}\n"));
+        }
+        if left > 0 {
+            out.push_str(&format!("({left} more had no room: recall \"{}\")\n", crate::rules::ALL));
+        }
         out.push_str("</hippo-rules>\n");
     }
     if loads && !changed.gone.is_empty() {
@@ -871,6 +887,30 @@ mod tests {
         assert!(!claude.join("rules/hippo.md").exists());
         crate::about::delete(&mut e, &root, "shop", &[a]).unwrap();
         assert!(!own.exists());
+    }
+
+    #[test]
+    fn a_start_is_never_longer_than_claude_code_passes_on() {
+        let (_d, root, _claude, mut e, _) = place("long");
+        for i in 0..150 {
+            let t = format!(
+                "Always run check {i} before a change to part {i} of the shop is called done, please"
+            );
+            e.remember("shop", &t, None, &[], None).unwrap();
+        }
+        let start =
+            |e: &mut Engine, loads| crate::hook::session_start(e, "shop", Some(&root), loads).unwrap();
+        assert!(start(&mut e, true).len() <= crate::hook::START);
+        typed(&mut e, &root, "all\nno\n");
+        let out = start(&mut e, true);
+        assert!(out.len() <= crate::hook::START && out.contains("more had no room"), "{} {out}", out.len());
+        assert!(out.matches("Always run check").count() > 50, "{out}");
+        let all = crate::rules::asked(&e, "shop", "all rules").unwrap().unwrap();
+        assert!(all.contains("Always run check"), "{all}");
+        turn_on(&e, "shop", Some(&root)).unwrap();
+        sync(&e, None).unwrap();
+        start(&mut e, true); // says what is new in the files
+        assert!(start(&mut e, true).len() < 1000);
     }
 
     #[test]

@@ -172,7 +172,10 @@ fn line(m: &Memory) -> String {
 
 /// The end of the brief: the rules of `ns` that are not among `had`, whole
 /// lines only, and how many may be rules besides. Empty when there are none.
-pub fn block(engine: &Engine, ns: &str, had: &[i64]) -> Result<String> {
+/// In all no longer than `room`.
+pub fn block(engine: &Engine, ns: &str, had: &[i64], room: usize) -> Result<String> {
+    // The sentences around the rules.
+    let most = MOST.min(room.saturating_sub(700));
     let mut rest = of(engine, ns)?;
     rest.retain(|(_, m)| !had.contains(&m.id) && inject::flag(&m.text).is_none());
     if engine.params.stop_mistakes {
@@ -201,7 +204,7 @@ pub fn block(engine: &Engine, ns: &str, had: &[i64]) -> Result<String> {
     let (mut said, mut noted) = (String::new(), String::new());
     for (is, m) in &rest {
         let l = notes.get(&m.id).map_or_else(|| line(m), |n| format!("{} ({n})", line(m)));
-        if said.len() + noted.len() + l.len() + 2 > MOST {
+        if said.len() + noted.len() + l.len() + 2 > most {
             wait += 1;
             engine.trace.put(m.id, Why::Room);
             continue;
@@ -247,8 +250,10 @@ pub fn asked(engine: &Engine, ns: &str, query: &str) -> Result<Option<String>> {
             _ => return Ok(None),
         },
     };
-    let all = of(engine, ns)?;
-    let mems: Vec<&Memory> = all.iter().map(|(_, m)| m).collect();
+    let done = confirmed::of(engine, ns)?;
+    let mut all = of(engine, ns)?;
+    all.retain(|(_, m)| !done.iter().any(|d| d.id == m.id));
+    let mems: Vec<&Memory> = done.iter().chain(all.iter().map(|(_, m)| m)).collect();
     let notes = crate::mcp::notes(engine, &mems);
     let mut pages = vec![String::new()];
     for m in mems {
