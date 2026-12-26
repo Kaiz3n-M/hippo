@@ -14,6 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import scenarios as X  # noqa: E402
+import fence  # noqa: E402
 
 HAIKU = "claude-haiku-5-5"
 CONFIG = os.path.expanduser("~/.claude-personal")
@@ -84,13 +85,16 @@ class Place:
         hooks = {ev: [{"hooks": [{"type": "command", "command": f"{self.dir}/hook.sh {arg}", "timeout": 15}]}]
                  for ev, arg in HOOKS if not (resume and ev == "SessionStart") and ev not in but}
         mcp = {"mcpServers": {"hippo": {"command": a.bin, "args": ["serve"], "env": {"HIPPO_HOME": self.home}}}}
-        cmd = ["claude", "-p", prompt, "--model", HAIKU, "--setting-sources", "project", "--settings",
+        fence.put(self.dir, self.repo, CONFIG)
+        os.makedirs(self.dir + "/tmp", exist_ok=True)
+        tmp = {"TMPDIR": self.dir + "/tmp", "CLAUDE_CODE_TMPDIR": self.dir + "/tmp"}
+        cmd = ["sandbox-exec", "-f", os.path.realpath(self.dir) + "/guard.sb", "claude", "-p", prompt, "--model", HAIKU, "--setting-sources", "project", "--settings",
                json.dumps({"autoMemoryEnabled": False, "hooks": hooks}), "--strict-mcp-config", "--mcp-config", json.dumps(mcp),
                "--disable-slash-commands", "--tools", TOOLS, "--allowedTools", *TOOLS.split(","),
                *[f"mcp__hippo__{t}" for t in ("remember", "recall", "list", "forget")], "--max-budget-usd", "0.6",
                "--output-format", "stream-json", "--verbose", *(["--resume", resume] if resume else []), *(["--fork-session"] if fork else [])]
         out = {"prompt": prompt, "calls": [], "reply": None, "usd": 0.0, "requests": 0, "context": 0, "sid": None, "error": None}
-        p = subprocess.Popen(cmd, cwd=self.repo, env=self.env(), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+        p = subprocess.Popen(cmd, cwd=self.repo, env={**self.env(), **tmp, **fence.env()}, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                              stderr=open(f"{self.log}/{tag}.err", "w"), text=True, start_new_session=True)
         timer = threading.Timer(600, lambda: os.killpg(p.pid, signal.SIGKILL))
         timer.start()

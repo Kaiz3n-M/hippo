@@ -170,6 +170,9 @@ class Unit(A.Unit):
     def repo(self, name):
         return os.path.join(self.space, "src", self.sc["files"]["README.md"].split("\n")[0].lstrip("# "))
 
+    def places(self):
+        return [self.dir, self.space]
+
     def git(self, *a):
         return subprocess.run(["git", *a], cwd=self.repo("project"), check=True, capture_output=True, text=True).stdout.strip()
 
@@ -178,6 +181,7 @@ class Unit(A.Unit):
             shutil.rmtree(d, ignore_errors=True)
         for d in (self.home, self.logs):
             os.makedirs(d)
+        self.ports = (self.args.service.server.server_port,)
         self.args.service.install(self.uid, os.path.join(self.space, "bin"), sorted({*tools_of(self.sc), *tools_of(self.before)}))
         os.makedirs(self.repo("project"))
         self.git("init", "-q", "-b", "main")

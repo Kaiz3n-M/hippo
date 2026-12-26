@@ -67,6 +67,13 @@ runner deletes exactly those directories, the ones named after the unit's
 repositories under `--work`, and the `session-env` and `file-history` folders
 named after the unit's session ids, when each unit finishes.
 
+Every session runs inside `sandbox-exec` (macOS; `eval/obey/fence.py`): it can
+write only to its unit's folder and to what Claude Code itself needs, reach only
+the model, and not start brew, docker, launchctl and the like. Before this,
+sessions could install software on the computer they ran on. The published
+summaries are from before it. A runner that uses `Unit.claude` gets the block
+too, unless it confines the agent itself and says so with `own_fence`.
+
 ## Run
 
 ```sh

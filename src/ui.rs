@@ -381,7 +381,7 @@ async fn forget(State(app): State<App>, Json(b): Json<ForgetB>) -> Response {
         team_sync(&mut e, ns);
     }
     match r {
-        Ok(true) => Json(with_left(json!({"ok": true}), left)).into_response(),
+        Ok(true) => Json(with_left(json!({"ok": true}), left.as_deref())).into_response(),
         Ok(false) => (StatusCode::NOT_FOUND, "no such memory").into_response(),
         Err(err) => fail(err),
     }
@@ -432,7 +432,7 @@ async fn forget_chosen(State(app): State<App>, Json(b): Json<ChosenB>) -> Respon
     let left = e.left();
     team_sync(&mut e, &b.ns);
     match r {
-        Ok(kept) => Json(with_left(json!({"kept": kept}), left)).into_response(),
+        Ok(kept) => Json(with_left(json!({"kept": kept}), left.as_deref())).into_response(),
         Err(err) => fail(err),
     }
 }

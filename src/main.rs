@@ -5,6 +5,7 @@ mod brief;
 mod busy;
 mod capture;
 mod change;
+mod confirmed;
 #[cfg(test)]
 mod contention;
 mod correct;
@@ -30,13 +31,16 @@ mod namesake;
 mod newer;
 mod notes;
 mod owner;
+mod pairs;
 mod pause;
 mod playbook;
 mod playbook_eval;
 mod private;
 mod project;
 mod rerank;
+mod review;
 mod routine;
+mod rules;
 mod scan;
 mod scrub;
 mod secrets;
@@ -147,6 +151,12 @@ struct Cli {
     cmd: Cmd,
 }
 
+#[derive(Clone, Copy, clap::ValueEnum)]
+enum OnOff {
+    On,
+    Off,
+}
+
 #[derive(Subcommand)]
 enum Cmd {
     /// Run the MCP server: on stdio, or over HTTP with --http.
@@ -224,6 +234,32 @@ enum Cmd {
         /// With --about, show this many, closest first, instead of a selection.
         #[arg(long, requires = "about")]
         limit: Option<usize>,
+    },
+    /// The rules every session here starts with: go through what may be one
+    /// and confirm yours.
+    Rules {
+        /// Mark these memories as rules (their numbers, with commas between).
+        #[arg(long, value_delimiter = ',', value_name = "IDS")]
+        add: Vec<i64>,
+        /// Take these for rules no longer, confirmed or not. They stay stored.
+        #[arg(long, value_delimiter = ',', value_name = "IDS")]
+        remove: Vec<i64>,
+        /// Show the other memories too, to find rules that are missing.
+        #[arg(long)]
+        all: bool,
+        /// For an agent: every note not reviewed yet (with --all, every note),
+        /// page by page, and how to say which are rules.
+        #[arg(long, value_name = "PAGE", num_args = 0..=1, default_missing_value = "1")]
+        review: Option<usize>,
+        /// What an agent found with --review: these read like rules (3 8-11 40).
+        #[arg(long, num_args = 0.., value_delimiter = ',', value_name = "NUMBERS")]
+        suggest: Option<Vec<String>>,
+        /// Its last step: the pairs that cannot both hold (8:40, the older first), or none.
+        #[arg(long, num_args = 0.., value_delimiter = ',', value_name = "OLDER:NEWER")]
+        outdated: Vec<String>,
+        /// Whether a session's start says how many notes may be rules.
+        #[arg(long, value_enum, value_name = "ON|OFF")]
+        hint: Option<OnOff>,
     },
     /// List recent memories.
     List {
@@ -888,7 +924,8 @@ fn run_hook(
                 // What the manifests say (cached by their sizes and times).
                 let _ = stack::refresh(&mut engine, &ns, &root, false);
             }
-            let mut out = hook::session_start(&mut engine, &ns)?;
+            let loads = format == hook::Format::Claude && confirmed::loads_files();
+            let mut out = hook::session_start(&mut engine, &ns, root.as_deref(), loads)?;
             let left = root
                 .as_ref()
                 .map(|r| team::take_paused(&engine, &engine.own_names(&ns), r).unwrap_or_default());
@@ -1146,6 +1183,11 @@ async fn run() -> Result<()> {
             Agent::Factory => other(setup::Agent::Factory),
             Agent::Cline => other(setup::Agent::Cline),
         };
+        if done.is_ok() && !dry_run && remove && matches!(agent, Agent::ClaudeCode) {
+            for p in confirmed::remove_with(&db_path(&cli))? {
+                println!("    removed the rules from {}", p.display());
+            }
+        }
         if done.is_ok() && !dry_run && !remove {
             println!(
                 "Already have notes (CLAUDE.md, AGENTS.md, another memory server)? In a project, `hippo import` shows what it would keep of them."
@@ -1200,6 +1242,7 @@ async fn run() -> Result<()> {
             | Cmd::List { .. }
             | Cmd::Stats
             | Cmd::Export { .. }
+            | Cmd::Rules { .. }
             | Cmd::Pause
             | Cmd::Resume
             | Cmd::Team { .. }
@@ -1327,6 +1370,9 @@ async fn run() -> Result<()> {
             engine.paused = true;
             let saves = match &cli.cmd {
                 Cmd::Remember { .. } | Cmd::Consolidate { .. } => true,
+                Cmd::Rules { add, remove, suggest, outdated, .. } => {
+                    !(add.is_empty() && remove.is_empty() && suggest.is_none() && outdated.is_empty())
+                }
                 Cmd::Import { paths, dry_run, yes, .. } => !(*dry_run || (paths.is_empty() && !yes)),
                 _ => false,
             };
@@ -1479,7 +1525,10 @@ async fn run() -> Result<()> {
                 }
                 return Ok(());
             }
-            if let Some(p) = mcp::playbook_by_id(&engine, &scope, &query)? {
+            let rules = rules::asked(&engine, &ns, &query)?;
+            if let Some(p) =
+                rules.map_or_else(|| mcp::playbook_by_id(&engine, &scope, &query), |r| Ok(Some(r)))?
+            {
                 println!("{p}");
                 in_shell.write_from_shell(engine.conn(), &p, vec![]);
                 return Ok(());
@@ -1523,7 +1572,7 @@ async fn run() -> Result<()> {
             });
             let left = engine.left();
             for (id, s) in said {
-                match (ids.len(), left) {
+                match (ids.len(), &left) {
                     (1, Some(left)) => println!("{s}; {left}"),
                     (1, None) => println!("{s}"),
                     _ => println!("#{id} {s}"),
@@ -1533,6 +1582,47 @@ async fn run() -> Result<()> {
                 println!("But {left}.");
             }
             done?;
+            team_sync(&mut engine);
+        }
+        Cmd::Rules { add, remove, all, review, suggest, outdated, hint } => {
+            use std::io::IsTerminal;
+            if let Some(on) = hint {
+                rules::hint(&engine, matches!(on, OnOff::On))?;
+                println!(
+                    "session starts {} how many notes may be rules",
+                    if matches!(on, OnOff::On) { "say" } else { "no longer say" }
+                );
+                return Ok(());
+            }
+            if let Some(page) = review {
+                print!("{}", review::page(&mut engine, &ns, page, all)?);
+                return Ok(());
+            }
+            if suggest.is_some() || !outdated.is_empty() {
+                let ids = suggest.unwrap_or_default();
+                print!("{}", review::suggest(&mut engine, &ns, &ids, &outdated)?);
+                return Ok(());
+            }
+            if add.is_empty() && remove.is_empty() {
+                // Only a person confirms: an agent's shell has no terminal, or a made-up one.
+                let person = std::io::stdin().is_terminal() && std::io::stdout().is_terminal();
+                let agent = if person { confirmed::agents_shell() } else { None };
+                if person && agent.is_none() && !engine.paused {
+                    let ours = setup::claude_has_hooks();
+                    let (mut i, mut o) = (std::io::stdin().lock(), std::io::stdout());
+                    confirmed::ask(&mut engine, &ns, repo.as_deref(), all, ours, &mut i, &mut o)?;
+                } else {
+                    print!("{}", rules::listed(&mut engine, &ns, all)?);
+                    if let Some(why) = agent {
+                        println!("This shell is an agent's ({why}): confirm in a terminal of your own.");
+                    }
+                }
+                return Ok(());
+            }
+            confirmed::take_back(engine.conn(), &remove)?;
+            let n = engine.mark_rules(&add, true, true)? + engine.mark_rules(&remove, false, true)?;
+            println!("marked {n} of {}", add.len() + remove.len());
+            confirmed::sync_quietly(&engine);
             team_sync(&mut engine);
         }
         Cmd::List { limit } => {
@@ -1671,6 +1761,9 @@ async fn run() -> Result<()> {
                 println!("{}{msg}", mark(ok));
             }
             for (ok, msg) in setup::claude_code_status() {
+                println!("{}{msg}", mark(ok));
+            }
+            for (ok, msg) in confirmed::status(&engine)? {
                 println!("{}{msg}", mark(ok));
             }
             for (status, msg) in setup::agents_status() {

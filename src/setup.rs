@@ -15,8 +15,26 @@ pub struct Options {
     pub remove: bool,
 }
 
+#[cfg(test)]
+thread_local!(pub static TEST_CLAUDE: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) });
+
+/// Where Claude Code keeps the user's settings and rules.
+pub fn claude_dir() -> PathBuf {
+    #[cfg(test)]
+    if let Some(d) = TEST_CLAUDE.with_borrow(Clone::clone) {
+        return d;
+    }
+    env_dir("CLAUDE_CONFIG_DIR", || user_home().join(".claude"))
+}
+
 fn settings_path() -> PathBuf {
-    env_dir("CLAUDE_CONFIG_DIR", || user_home().join(".claude")).join("settings.json")
+    claude_dir().join("settings.json")
+}
+
+/// Whether Claude Code runs our hooks.
+pub fn claude_has_hooks() -> bool {
+    let s = std::fs::read_to_string(settings_path()).unwrap_or_default();
+    serde_json::from_str(&s).is_ok_and(|v: Value| has_our_hooks(&v))
 }
 
 /// The user's home folder as the agents see it. On Windows that is

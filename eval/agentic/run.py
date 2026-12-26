@@ -31,6 +31,8 @@ import uuid
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import scenarios as S  # noqa: E402
+sys.path.append(os.path.join(HERE, "..", "obey"))
+import fence  # noqa: E402
 
 TOOLS = "Read,Edit,Write,Bash,Glob,Grep"
 ALLOW = ["Read", "Edit", "Write", "Glob", "Grep", "Bash",
@@ -123,6 +125,25 @@ class Unit:
                 index.append(f"- [{text.split(';')[0].split(',')[0][:60]}]({name}.md) — {text}\n")
             open(os.path.join(d, "MEMORY.md"), "a").write("".join(index))
 
+    # ------------------------------------------------------------- fence --
+    own_fence = False  # set by a runner that confines its agent another way (sandboxes do not nest)
+    ports = ()  # servers of the runner on this computer that the agent's tools need
+
+    def places(self):
+        """The folders a session may write to."""
+        return [self.dir]
+
+    def fenced(self):
+        """What goes before `claude`, and its environment: it can change nothing outside of its folders (see eval/obey/fence.py)."""
+        if self.own_fence:
+            return [], self.env
+        d, *more = self.places()
+        tmp = os.path.join(self.places()[-1], "tmp")
+        os.makedirs(tmp, exist_ok=True)
+        fence.put(d, [self.repo(n) for n in self.sc["repos"]], CONFIG_DIR, more, self.ports)
+        return (["sandbox-exec", "-f", os.path.join(os.path.realpath(d), "guard.sb")],
+                {**self.env, "TMPDIR": tmp, "CLAUDE_CODE_TMPDIR": tmp, **fence.env(bool(self.ports))})
+
     # ------------------------------------------------------------- claude --
     def claude(self, cwd, prompt, sid, first):
         self.calls += 1
@@ -133,10 +154,11 @@ class Unit:
                "--tools", TOOLS, "--allowedTools", *ALLOW, "--max-budget-usd", "1",
                "--output-format", "stream-json", "--verbose"]
         cmd += ["--session-id", sid] if first else ["--resume", sid]
+        before, env = self.fenced()
         t0 = time.time()
         with open(out, "w") as f:
             try:
-                subprocess.run(cmd, cwd=cwd, env=self.env, stdout=f, stderr=subprocess.STDOUT,
+                subprocess.run(before + cmd, cwd=cwd, env=env, stdout=f, stderr=subprocess.STDOUT,
                                stdin=subprocess.DEVNULL, timeout=900)
             except subprocess.TimeoutExpired:
                 pass

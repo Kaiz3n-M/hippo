@@ -98,14 +98,14 @@ pub fn run(dir: &Path, questions: &str, make: &dyn Fn() -> Result<Engine>, failu
             for m in &repo.memories {
                 e.remember(if m.global { crate::mcp::GLOBAL } else { ns }, &m.text, None, &[], None)?;
             }
-            let brief_before = hook::session_start(&mut e, ns)?.len();
+            let brief_before = hook::session_start(&mut e, ns, None, false)?.len();
             let mut facts_engine = None;
             match mode {
                 Mode::Off => {}
                 Mode::Stored => {
                     let r = refresh(&mut e, ns, &root, true)?;
                     nfacts += r.facts.iter().filter(|(_, k)| k.is_none()).count();
-                    let brief = hook::session_start(&mut e, ns)?;
+                    let brief = hook::session_start(&mut e, ns, None, false)?;
                     let line = super::line(&e, ns).map_or(0, |l| l.len());
                     briefs.push((repo.name.clone(), brief_before, brief.len(), line));
                     if failures {

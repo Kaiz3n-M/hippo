@@ -13,6 +13,7 @@ The same binary is the MCP server, the hook runner and a CLI. Run
 | `hippo list` | most recent memories of this project (`-n global` for yours), with when each expiring one stops |
 | `hippo forget <id>...` | delete memories |
 | `hippo forget --about "<name>"` | list what may be about a customer, a person, a tool, a plan, and choose what goes; see [Forgetting a subject](#forgetting-a-subject) |
+| `hippo rules` | go through the notes that may be your rules and confirm yours; see [Your rules](#your-rules) |
 | `hippo pause`, `hippo resume` | store nothing in this project, and store again (see [Pausing](agents.md#pausing)) |
 | `hippo tidy` | propose merging near-duplicates and old values, and list expired memories (a dry run unless `--apply`, which also deletes the expired ones) |
 | `hippo stats` | counts per namespace, and in [model mode](configuration.md#model-mode) the model calls made today and in all |
@@ -248,6 +249,42 @@ its history.
 Deleting reaches hippo's own files. It does not reach backups, files you made
 with `hippo export`, the git history of a memories file you share with a team,
 or your agent's own transcripts and notes.
+
+## Your rules
+
+An agent treats a stored note as a note: it may be old, or wrong. A rule you
+confirm is handed over as your own instruction. That takes two steps:
+
+1. Tell your agent "go through my rules with hippo". It runs
+   `hippo rules --review`, reads all notes and suggests which are rules and
+   which two contradict each other. Nothing is confirmed by this.
+2. Run `hippo rules` in a terminal of your own. Type the numbers of your rules,
+   or `all` for the first list. Where two contradict each other it asks which
+   one holds.
+
+If Claude Code is set up with hippo, it then offers to keep your rules in files
+Claude Code reads by itself: `.claude/rules/hippo.local.md` in the project
+(named in the repository's own `.git/info/exclude`, so it is not committed) and
+`rules/hippo.md` in your Claude Code folder for the rules about all your work.
+Nothing is written unless you type `yes`. Otherwise, and in other agents that
+run hippo's session hook, each session starts with them.
+
+- A rule that is replaced, changed or deleted is taken out of the files, and
+  what replaced it waits for you to confirm it.
+- Lines you add to the files yourself stay.
+- `hippo rules --remove 12` takes a rule back; the note stays stored.
+- `hippo setup claude-code --remove` removes the files.
+- `hippo rules --hint off` stops the line at session start that says how many
+  notes may be rules.
+
+Rules cost tokens in every session, as they do in `CLAUDE.md`. In our test with
+about 300 notes a project, sessions cost 29% more where a rule applied and 78%
+more in other small tasks than with 0.18.1
+([eval/rules](../eval/rules/README.md)).
+
+`hippo rules` confirms nothing in an agent's shell. That stops accidents, not an
+agent that means to get round it, since it runs as you. Read the list before
+you type `all`: a note that somebody planted can be in it.
 
 ## The memory viewer
 
