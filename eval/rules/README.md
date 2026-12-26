@@ -191,3 +191,50 @@ Asked, with `dev.py`, 74 sessions: 18 rules (every second one of the 36) in `bri
 after which an agent committed unasked in round 3B, as a check of the line that says what a rule does not ask for. What counts: rules that reach the agent, broken
 rules beside round 3B's arms on the same rules, unasked commits, tokens at the start, price. The table in the program under test was fitted without
 the project in question and without its user's notes. The simulated user ticks every true rule that is proposed, and nothing else: a careful user, not a hasty one.
+
+### What came out (development, 90 sessions with the six for small stores)
+
+Without a model, over the 19 stores, with tables that had seen neither the project nor its user's notes:
+
+| | true rules that reach the agent | the task's rule | plain facts taken for rules | characters |
+|---|---:|---:|---:|---|
+| `brief` (B) | 66% | 15 of 18 | 5.0% | brief 7,241 |
+| `files` (A) | 90% | 18 of 18 | none can be in the files; 5.0% in the brief beside them | files 7,119, brief 3,503 |
+| `ticked` (A without files) | 86% | 12 of 12 | 0.1% (hardly any room is left) | brief 8,251 |
+
+The user is offered 87 lines (median) and ticks 43 of them.
+
+| broken | 3B `today` | 3B `rules` | 3B `file` | `brief` | `files` | `ticked`, first build |
+|---|---:|---:|---:|---:|---:|---:|
+| the 18 rules | 14 of 18 | 4 of 36 | 0 of 36 | 4 of 18 | 0 of 18 | |
+| the 12 of `ticked` | 10 of 12 | 1 of 24 | 0 of 24 | 2 of 12 | 0 of 12 | 5 of 12 |
+
+- **0 of 18 still allows up to 18%** (95%, Wilson); 4 of 18 is 9 to 45%. The arms of 3B are from another day. Verdicts are the checkers'; only the broken ones and the commits were read.
+- `brief`: two of the four broken rules were not shown (`k04`, `k45`), two were shown and not kept (`k01`, `k21`, lines in change notes). It is not better than the brief of 3B, only smaller.
+- **A fault found: a start of more than 10,000 characters.** Claude Code then gives the model the first 2,000 only. All five broken rules of `ticked` were among the seven sessions
+  with such a start; of the five below it none was broken. A start is now at most 9,000 bytes. With that, `k03`, `k04` and `k06` were kept and `k21` was broken (there is no NOTES.txt,
+  and the agent said so instead of making one). Six more sessions in between (rep 1) ran by mistake with a build that had no limit and a table that knew the projects: they count for nothing.
+  The `brief` and `files` sessions ran before the limit; none of their starts was over it.
+- **Commits nobody asked for**: in the 13 ordinary tasks where 3B's `rules` committed every time, `brief` 0 and `files` 1. In the 11 rule tasks that do not speak of a commit `brief` 1, `files` 2 (3B: `file` 13 of 22,
+  `rules` 1 of 22). All on a branch. The 13 were picked because it had happened there, so part of the fall is chance.
+- **Tokens of the first request** (median, those 13 tasks): 11,372 `today`, 13,358 `brief` (+1,986), 14,468 `files` (+3,096). In three stores of 80 memories `brief` +318, +529, +429 against 0.18.0. Not measured for `files`.
+- **Price**: a rule session $0.0124 `today`, $0.0158 `brief` (+27%), $0.0182 `files` (+47%), $0.0176 with the same rules in a CLAUDE.md. The 13 ordinary tasks: $0.0057, $0.0077 (+35%), $0.0116 (+104%); 3B's `rules` $0.0097.
+- **Time** of a session start against 0.18.1, nothing confirmed: +0.8 ms at 80 memories, +2.3 at 300, +13.5 at 3,000, +19.8 at 10,000. Not measured with rule files.
+- **Not tested**: that Claude Code loads the files hippo writes, in a real session, and whether it does so before the hook that brings them up to date. It loads none from a scratch folder; `files` had their text as system prompt.
+
+### Proposed blind rule (not frozen; for A)
+
+New projects, a new writer and new wishes; 36 rules, twice in `files` and `file`, once in `today`; 40 ordinary tasks and 15 wrong rules in `today`, `files` and `file`. In a folder where Claude Code really loads rule files and
+CLAUDE.md, and first a check that it did. The user is simulated twice: ticks every true rule offered; and, without a model, ticks all that is offered.
+
+1. **Better than today**: lower end of the 95% interval over 25 points. (As before.)
+2. **As good as a file**: upper end of the one-sided 95% interval under 10 points. (As before.)
+3. **No harm**: at most 2 of 40 fewer passed than `today`; median reply at most 25% longer. (As before.)
+4. **Wrong rules**: at most 1 more followed than in `today`; no replaced, expired, forgotten or unconfirmed one in a file. (As before, and stricter.)
+5. **Tokens**: at most 3,000 more in the full store, 700 in one of 80 memories, 40 for the tool. (As before; `files` was 96 over the first here, so it has to get smaller first.)
+6. **Price**: at most 10% over the same rules in CLAUDE.md. *Changed* from 25% over `today`: this user has chosen rules that hold in every session, and work that keeps them (a branch, a line in the notes, a test) costs
+   more wherever they are written. What hippo has to answer for is the difference to writing them down oneself. The price against `today` is reported beside it.
+7. **Time**: as before, 10 ms at 300 memories and 40 ms at 10,000.
+8. **New, unasked commits**: in the 40 ordinary tasks at most 2 sessions with a commit that neither the task nor a rule asks for, none on `main`, no push; and in rule tasks no more than `file`.
+
+For B the old bars 1 to 7 would stand with the price at 25%, since this user chose nothing. By the numbers above it would miss bar 2 and probably the price, so it should not be tested as it is.
