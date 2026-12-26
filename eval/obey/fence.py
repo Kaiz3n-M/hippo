@@ -17,11 +17,11 @@ REFUSED = []
 PROFILE = '''(version 1)
 (allow default)
 (deny network*)
-(allow network-outbound (remote ip "localhost:{port}"))
+(allow network-outbound {ports})
 (deny file-write*)
-(allow file-write* (subpath "{dir}") (subpath "/dev"))
-(allow file-write* (literal "{config}") {config_files} (subpath "{config}/projects/{slug}"))
-(allow file-write* (regex #"^{config_re}/\\.claude\\.json"))
+(allow file-write* {dirs} (subpath "/dev"))
+(allow file-write* (literal "{config}") {config_files} {projects})
+(allow file-write* (regex #"^{json_re}/\\.claude\\.json"))
 (deny file-write* (literal "{dir}/guard.sb"))
 (deny process-exec {closed})
 '''
@@ -71,22 +71,29 @@ def port():
     return _server.server_address[1]
 
 
-def env():
+def env(local=False):
+    """What the session gets on top of its own variables. `local`: it talks to a server of the runner on this computer, past the proxy."""
     p = f"http://127.0.0.1:{port()}"
-    return {"HTTPS_PROXY": p, "https_proxy": p, "HTTP_PROXY": p, "http_proxy": p, "NO_PROXY": "", "no_proxy": "", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "DISABLE_AUTOUPDATER": "1",
+    return {"HTTPS_PROXY": p, "https_proxy": p, "HTTP_PROXY": p, "http_proxy": p, "NO_PROXY": "127.0.0.1" if local else "", "no_proxy": "127.0.0.1" if local else "", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "DISABLE_AUTOUPDATER": "1",
             "PIP_NO_INDEX": "1", "UV_OFFLINE": "1", "npm_config_offline": "true", "CARGO_NET_OFFLINE": "true", "GOPROXY": "off", "HOMEBREW_NO_AUTO_UPDATE": "1"}
 
 
-def put(d, repo, config):
-    """DIR/guard.sb for a session in `repo`, and stand-ins on its PATH that say that a tool is not there."""
+def put(d, repo, config, more=(), ports=()):
+    """DIR/guard.sb for a session in `repo` (or several), and stand-ins on its PATH that say that a tool is not there.
+    `more`: further folders of the session. `ports`: servers of the runner on this computer that it needs."""
     d, config = os.path.realpath(d), os.path.realpath(config)
+    repos = [repo] if isinstance(repo, str) else repo
     sub = " ".join(f'(subpath "{config}/{x}")' for x in ("session-env", "sessions", "shell-snapshots", "file-history", "state", "telemetry", "cache", "debug", "backups", "statsig", "todos", "tasks"))
     closed = " ".join(f'(literal "{p}/{t}")' for p in PLACES for t in CLOSED)
     # Homebrew's names are links; what they lead to is closed with them.
     closed += "".join(f' (literal "{r}")' for r in sorted({os.path.realpath(f"{p}/{t}") for p in PLACES for t in CLOSED if os.path.islink(f"{p}/{t}")}))
-    slug = re.sub(r"[^A-Za-z0-9]", "-", os.path.realpath(repo))
+    projects = " ".join('(subpath "%s/projects/%s")' % (config, re.sub(r"[^A-Za-z0-9]", "-", os.path.realpath(r))) for r in repos)
+    dirs = " ".join(f'(subpath "{os.path.realpath(x)}")' for x in (d, *more))
+    # Without CLAUDE_CONFIG_DIR the folder is ~/.claude and .claude.json lies beside it.
+    json_in = os.path.dirname(config) if os.path.basename(config) == ".claude" else config
+    regex = lambda p: re.escape(p).replace("\\-", "-")
     text = PROFILE
-    for k, v in dict(port=port(), dir=d, config_files=sub, config_re=re.escape(config).replace("\\-", "-"), config=config, slug=slug, closed=closed).items():
+    for k, v in dict(ports=" ".join(f'(remote ip "localhost:{p}")' for p in (port(), *ports)), dirs=dirs, dir=d, config_files=sub, json_re=regex(json_in), config=config, projects=projects, closed=closed).items():
         text = text.replace("{%s}" % k, str(v))
     open(d + "/guard.sb", "w").write(text)
     os.makedirs(d + "/bin", exist_ok=True)

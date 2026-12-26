@@ -44,6 +44,7 @@ if d.get("tool_name") == "Bash":
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow", "updatedInput": i}}))
 """
 def confine(u):
+    u.own_fence = True  # GUARD wraps each command itself, and it could not inside another sandbox
     os.makedirs(os.path.join(u.dir, "tmp"), exist_ok=True); g = os.path.join(u.dir, "bin", "guard.py"); open(g, "w").write(GUARD)
     open(os.path.join(u.dir, "bin", "profile"), "w").write(PROFILE % os.path.realpath(u.dir))
     f = os.path.join(u.dir, "settings.json"); s = json.load(open(f))
