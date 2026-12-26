@@ -109,3 +109,44 @@ the whole table, nothing left out.
    gone from memory.db and memory.db-wal without anyone asking. The reply to
    any other deletion is what it was. (tests/forget.rs, src/about.rs)
 1, 2, 4 to 7 as in the first round.
+
+## Result of the second round (25 December 2026, load 12 to 20)
+
+3a, 7 runs each, median (longest save: the worst of all 7):
+
+| | import, 0.18.0 | import, after | | longest save, 0.18.0 | after | |
+|---|---|---|---|---|---|---|
+| alone | 0.82 s | 0.81 s | pass | | | |
+| alone, 100 ms disk | 1.00 s | 1.00 s | pass | | | |
+| 1 writer | 0.87 s | 0.91 s | pass (+4%) | 0.98 s | 0.20 s | pass |
+| 1 writer, 100 ms disk | 2.29 s | 1.69 s | pass | 0.43 s | 0.19 s | pass |
+| 3 writers | 1.42 s | 1.58 s | **missed** (+12%) | 1.78 s | 0.57 s | pass |
+| 3 writers, 100 ms disk | 3.46 s | 2.61 s | pass | 3.23 s | 1.10 s | **missed** |
+
+No save was refused. So 3a is missed too, by little and in two of the cases.
+The slower import beside 3 writers is no accident: it was slower in all 7 pairs
+of runs. The writers get in where they used to wait, and the import waits for
+them; all of it together was done sooner (4.3 against 4.7 s). What saves an
+import is again exactly 0.18.0's code, so there is no part left to take out but
+the new waiting itself.
+
+8: passed. The four tests fail on 0.18.0, which says "forgot" and no more. The
+page was also clicked through in a headless browser, both ways.
+
+The others again, release builds, 0.18.0 against the final build:
+
+| | 0.18.0 | after | |
+|---|---|---|---|
+| 1. 100 ms disk, 3 writers: refused; longest save, worst run | 5; 5.4 s | 0; 0.86 s | pass |
+| 1. 100 ms disk, 8 writers | 53; 5.4 s | 0; 2.7 s | pass, by little |
+| 2. normal disk, 3 and 8 writers: longest save, worst run | 42; 365 ms | 37; 64 ms | pass |
+| 4. a reader for 8 s: another's save; the forget | 5.0; 5.4 s | 0.11; 5.1 s | pass |
+| 5. alone: save, recall, forget | 0.1, 0.2, 0.4 ms | 0.1, 0.2, 0.6 ms | pass; the forget at the limit |
+| 5. alone, 100 ms disk: forget | 209 ms | 207 ms | pass |
+| 6. prompt; prompt that saves, 30 rounds | 23.8; 26.9 ms | 22.5; 25.3 ms | pass |
+| 6. session start, 30 rounds | 18.0 ms | 20.2 ms | **missed** by 0.2 ms |
+| 6. all three again, 120 rounds, load 4 | 22.7; 25.3; 19.5 ms | 22.7; 25.5; 19.4 ms | no difference |
+| 7. locked throughout: the prompt hook gives up | 8.7 s | 8.0 s | pass |
+
+(100 ms disk alone: 3 runs of 0.18.0, 2 of the final build.)
+A forget among 8 writers on the 100 ms disk took up to 5.3 s.
