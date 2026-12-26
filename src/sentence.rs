@@ -519,7 +519,7 @@ pub fn store(c: &Connection, place: Place, model: &dyn Encode, rows: &[Bare]) ->
 pub fn fill(db: &Path, place: Place, model: &dyn Encode) -> Result<usize> {
     const AT_ONCE: usize = 16;
     let c = Connection::open(db)?;
-    c.busy_timeout(std::time::Duration::from_secs(5))?;
+    crate::busy::wait(&c, crate::busy::WAIT)?;
     c.execute_batch("PRAGMA secure_delete = ON; PRAGMA synchronous = NORMAL")?;
     let (mut before, mut n) = (i64::MAX, 0);
     loop {

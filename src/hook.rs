@@ -702,7 +702,7 @@ pub fn open_quickly(db: &Path) -> Result<Option<rusqlite::Connection>> {
         return Ok(None);
     }
     let conn = rusqlite::Connection::open_with_flags(db, rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE)?;
-    conn.busy_timeout(Duration::from_millis(500))?;
+    crate::busy::wait(&conn, Duration::from_millis(500))?;
     Ok(guard::any(&conn)?.then_some(conn))
 }
 

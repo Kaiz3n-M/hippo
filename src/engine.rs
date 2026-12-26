@@ -3,6 +3,7 @@
 //! threshold so unknown questions come back empty instead of noisy.
 
 use crate::asked;
+use crate::busy;
 use crate::change;
 use crate::cues;
 use crate::embed::{self, Embedder};
@@ -670,6 +671,12 @@ const SIMILAR_PER_SIDE: usize = 10;
 
 /// How long `remember_many` holds the write lock before letting others in.
 const BULK_HOLD: std::time::Duration = std::time::Duration::from_millis(250);
+/// How long it then leaves the lock alone: longer than the others wait
+/// between two tries (`busy`), or they would hardly ever find it free.
+const BULK_REST: std::time::Duration = std::time::Duration::from_millis(20);
+/// How long emptying the log may keep others from writing while it waits for
+/// a process that reads, before it lets go and tries again (see `scrub`).
+const SCRUB_HOLD: std::time::Duration = std::time::Duration::from_millis(100);
 
 /// Word vectors by surface word, computed ahead (see `Engine::prepare`).
 type WordVecs = HashMap<String, Vec<f32>>;
@@ -1276,6 +1283,8 @@ pub struct Engine {
     /// without those of notes (`noted`).
     mark: (Option<i64>, u64),
     pub noted: std::cell::Cell<u64>,
+    /// See `wait_for_lock`.
+    lock_wait: std::cell::Cell<std::time::Duration>,
     /// Times an index was looked through again.
     synced: usize,
     /// The database's epoch (see `REV_SCHEMA`) the indexes were built against.
@@ -1567,7 +1576,7 @@ impl Engine {
     fn with_conn(conn: Connection, embedder: Option<Arc<dyn Embedder>>) -> Result<Self> {
         // The server, hooks and CLI can write at the same moment: wait for
         // the lock instead of failing.
-        conn.busy_timeout(std::time::Duration::from_secs(5))?;
+        busy::wait(&conn, busy::WAIT)?;
         // Overwrite what is deleted or replaced: a forgotten memory must not
         // stay readable in the file.
         conn.execute_batch("PRAGMA secure_delete = ON")?;
@@ -1608,6 +1617,7 @@ impl Engine {
             data_version: 0,
             mark: (None, 0),
             noted: Default::default(),
+            lock_wait: std::cell::Cell::new(busy::WAIT),
             synced: 0,
             epoch,
             source: source::CLI,
@@ -3063,6 +3073,9 @@ impl Engine {
                 break;
             }
             if open.is_none() {
+                if !out.is_empty() {
+                    std::thread::sleep(BULK_REST);
+                }
                 let begin = self.catch_up(&names);
                 if let Err(e) = begin.and_then(|()| Ok(self.conn.execute_batch("BEGIN IMMEDIATE")?)) {
                     failed = Some(e);
@@ -3409,7 +3422,13 @@ impl Engine {
     /// How long a write waits for another process to release the database
     /// before it fails (5 s when opened).
     pub fn wait_for_lock(&self, wait: std::time::Duration) -> Result<()> {
-        Ok(self.conn.busy_timeout(wait)?)
+        busy::wait(&self.conn, wait)?;
+        self.lock_wait.set(wait);
+        Ok(())
+    }
+
+    pub fn lock_wait(&self) -> std::time::Duration {
+        self.lock_wait.get()
     }
 
     /// The database, for provenance checks (`stale`).
@@ -3514,8 +3533,23 @@ impl Engine {
                 let _ = std::fs::remove_file(path);
             }
         }
-        let busy: i64 = self.conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |r| r.get(0))?;
-        Ok(busy == 0)
+        let until = std::time::Instant::now() + busy::WAIT;
+        let run = |sql| self.conn.query_row(sql, [], |r| r.get::<_, i64>(0));
+        busy::wait(&self.conn, SCRUB_HOLD)?;
+        let emptied = loop {
+            // Emptying it holds the write lock until the disk has everything.
+            // So first copy it while others may write: what is left is little.
+            let r = run("PRAGMA wal_checkpoint(PASSIVE)")
+                .and_then(|_| run("PRAGMA wal_checkpoint(TRUNCATE)"))
+                .map(|busy| busy == 0);
+            if !matches!(r, Ok(false)) || std::time::Instant::now() >= until {
+                break r;
+            }
+            // As after a part of a bulk save: the others' turn.
+            std::thread::sleep(BULK_REST);
+        };
+        busy::wait(&self.conn, self.lock_wait.get())?;
+        Ok(emptied?)
     }
 
     /// Most recent live memories, optionally under a key prefix.
@@ -6098,6 +6132,26 @@ mod tests {
         assert_eq!(idx.df[idx.vocab.get("first").unwrap() as usize], 0);
     }
 
+    /// A write that must not be refused. When it is, says why: `writes` counts
+    /// those of everybody.
+    fn allowed<T>(writes: &std::sync::atomic::AtomicU64, write: impl FnOnce() -> Result<T>) -> T {
+        use std::sync::atomic::Ordering::Relaxed;
+        let (before, t) = (writes.load(Relaxed), std::time::Instant::now());
+        let r = write();
+        let (others, waited) = (writes.load(Relaxed) - before, t.elapsed());
+        match r {
+            Ok(v) => {
+                writes.fetch_add(1, Relaxed);
+                v
+            }
+            Err(x) if waited < busy::WAIT => panic!("refused without waiting (after {waited:?}): {x:#}"),
+            Err(x) if others == 0 => {
+                panic!("deadlock, or a disk that stands still: nobody wrote for {waited:?}: {x:#}")
+            }
+            Err(x) => panic!("starved: the others wrote {others} times in {waited:?}: {x:#}"),
+        }
+    }
+
     /// Several processes (connections) writing to one namespace at once: each
     /// one's index ends up holding exactly what SQLite does, scored the same
     /// as a fresh build.
@@ -6105,23 +6159,26 @@ mod tests {
     fn concurrent_writers_stay_in_sync() {
         let (path, dir) = temp_db("concurrent");
         Engine::open(&path, None).unwrap();
+        let writes = Arc::new(std::sync::atomic::AtomicU64::new(0));
         let workers: Vec<_> = (0..3)
             .map(|w| {
                 let path = path.clone();
+                let writes = writes.clone();
                 std::thread::spawn(move || {
                     let mut e = Engine::open(&path, Some(Arc::new(Bow))).unwrap();
+                    e.wait_for_lock(busy::ASKED).unwrap();
                     e.snapshot_min = 40;
                     let mut mine = Vec::new();
                     for i in 0..60 {
                         let text = format!("Worker {w} note {i} about topic{}", i % 7);
                         let key = (i % 5 == 0).then(|| format!("k{}", i % 3));
-                        let o = e.remember("d", &text, key.as_deref(), &[], None).unwrap();
+                        let o = allowed(&writes, || e.remember("d", &text, key.as_deref(), &[], None));
                         mine.push(o.id);
                         if i % 4 == 0 {
-                            e.set_created_at("d", o.id, 1_000_000 + i).unwrap();
+                            allowed(&writes, || e.set_created_at("d", o.id, 1_000_000 + i));
                         }
                         if i % 6 == 0 {
-                            e.forget(mine[i as usize / 2]).unwrap();
+                            allowed(&writes, || e.forget(mine[i as usize / 2]));
                         }
                         e.recall(&["d"], &format!("topic{}", i % 7), 3).unwrap();
                         if w == 0 && i == 30 {

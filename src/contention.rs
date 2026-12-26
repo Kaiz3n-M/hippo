@@ -38,6 +38,7 @@ unsafe extern "C" fn open(
             let real = (*file).pMethods;
             let mut methods = *real;
             methods.xSync = Some(sync);
+            methods.xShmLock = methods.xShmLock.map(|_| shm_lock as _);
             // Freed by nobody: a few hundred bytes per open file of a test.
             (*file).pMethods = Box::into_raw(Box::new(Slow { methods, real })).cast();
         }
@@ -54,6 +55,22 @@ unsafe extern "C" fn sync(file: *mut ffi::sqlite3_file, flags: c_int) -> c_int {
         let slow = (*file).pMethods.cast::<Slow>();
         (*(*slow).real).xSync.unwrap()(file, flags)
     }
+}
+
+/// Tries for the write lock that found it taken.
+static IN_VAIN: AtomicU64 = AtomicU64::new(0);
+/// The write lock among those of the write-ahead log's index.
+const WRITE_LOCK: c_int = 0;
+
+unsafe extern "C" fn shm_lock(file: *mut ffi::sqlite3_file, at: c_int, n: c_int, flags: c_int) -> c_int {
+    let rc = unsafe {
+        let slow = (*file).pMethods.cast::<Slow>();
+        (*(*slow).real).xShmLock.unwrap()(file, at, n, flags)
+    };
+    if at == WRITE_LOCK && rc == ffi::SQLITE_BUSY && flags & ffi::SQLITE_SHM_LOCK != 0 {
+        IN_VAIN.fetch_add(1, Relaxed);
+    }
+    rc
 }
 
 fn rand() -> u32 {
@@ -219,5 +236,96 @@ fn measure() {
     let ids: i64 =
         c.query_row("SELECT seq FROM sqlite_sequence WHERE name = 'memories'", [], |r| r.get(0)).unwrap();
     assert_eq!(ids as usize, saved + import as usize);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Run the ignored test `name` of this file in a process of its own (the slow
+/// disk is for a whole process).
+fn alone(name: &str, db: &Path) {
+    let o = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", &format!("contention::{name}"), "--ignored", "--nocapture"])
+        .env("LOCK_DB", db)
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&o.stdout).into_owned() + &String::from_utf8_lossy(&o.stderr);
+    assert!(o.status.success(), "{said}");
+}
+
+/// A save finds a lock that others hold nearly all the time but not all of
+/// it: here it is free for 60 ms after each try in vain. SQLite's own wait
+/// looks again after 100 ms, each time too late, and the save was refused.
+#[test]
+fn a_save_finds_the_moments_when_the_lock_is_free() {
+    let dir = temp("moments");
+    alone("a_lock_free_at_moments", &dir.join("m.db"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+#[ignore = "run by a_save_finds_the_moments_when_the_lock_is_free"]
+fn a_lock_free_at_moments() {
+    let Ok(db) = std::env::var("LOCK_DB") else { return };
+    slow_disk(0);
+    let mut e = Engine::open(Path::new(&db), None).unwrap();
+    let other = rusqlite::Connection::open(&db).unwrap();
+    other.busy_timeout(Duration::from_secs(5)).unwrap();
+    other.execute_batch("BEGIN IMMEDIATE").unwrap();
+    let done = &std::sync::atomic::AtomicBool::new(false);
+    std::thread::scope(|s| {
+        s.spawn(move || {
+            // Past the first tries, which are close together either way.
+            std::thread::sleep(Duration::from_millis(700));
+            while !done.load(Relaxed) {
+                let n = IN_VAIN.load(Relaxed);
+                while IN_VAIN.load(Relaxed) == n && !done.load(Relaxed) {
+                    std::thread::sleep(Duration::from_micros(200));
+                }
+                other.execute_batch("COMMIT").unwrap();
+                std::thread::sleep(Duration::from_millis(60));
+                other.execute_batch("BEGIN IMMEDIATE").unwrap();
+            }
+            other.execute_batch("COMMIT").unwrap();
+        });
+        let saved = e.remember("d", "The port is 8080", None, &[], None);
+        done.store(true, Relaxed);
+        saved.unwrap();
+    });
+    assert_eq!(e.list("d", 9, None).unwrap().len(), 1);
+}
+
+/// Forgetting empties SQLite's log, which has to wait for whoever reads. The
+/// others can write meanwhile.
+#[test]
+fn a_forget_that_waits_for_a_reader_keeps_nobody_from_saving() {
+    let dir = temp("reader");
+    let db = dir.join("m.db");
+    let mut a = Engine::open(&db, None).unwrap();
+    let mut b = Engine::open(&db, None).unwrap();
+    let id = a.remember("d", "The door code is on the fridge", None, &[], None).unwrap().id;
+    // A backup, say.
+    let reader = rusqlite::Connection::open(&db).unwrap();
+    reader.execute_batch("BEGIN; SELECT count(*) FROM memories").unwrap();
+    std::thread::scope(|s| {
+        let forget = s.spawn(|| {
+            let t = Instant::now();
+            assert!(a.forget(id).unwrap());
+            t.elapsed()
+        });
+        std::thread::sleep(Duration::from_millis(300));
+        let mut longest = Duration::ZERO;
+        for i in 0..8 {
+            let t = Instant::now();
+            b.remember("d", &format!("Note {i} about the garden"), None, &[], None).unwrap();
+            longest = longest.max(t.elapsed());
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(!forget.is_finished(), "the reader was not in its way");
+        assert!(longest < Duration::from_secs(2), "a save waited {longest:?}");
+        // The log is emptied as soon as nobody reads.
+        reader.execute_batch("COMMIT").unwrap();
+        let took = forget.join().unwrap();
+        println!("longest save {longest:?}, forget {took:?}");
+    });
+    assert!(a.list("d", 99, None).unwrap().iter().all(|m| m.id != id));
     let _ = std::fs::remove_dir_all(&dir);
 }

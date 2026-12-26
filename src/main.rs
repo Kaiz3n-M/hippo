@@ -2,6 +2,7 @@ mod about;
 mod asked;
 mod bench;
 mod brief;
+mod busy;
 mod capture;
 mod change;
 #[cfg(test)]
@@ -1285,6 +1286,7 @@ async fn run() -> Result<()> {
     }
     let mut engine =
         Engine::open(&db_path(&cli), embedder)?.with_reranker(reranker).with_threshold(cli.threshold);
+    engine.wait_for_lock(busy::ASKED)?;
     engine.params.glossary = !cli.no_glossary;
     if cli.name_check {
         engine.params.name_min = engine::NAME_MIN;
