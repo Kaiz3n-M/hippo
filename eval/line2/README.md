@@ -1,0 +1,113 @@
+# The line, tested blind a second time
+
+Does one more line in the memory block of a message bring agents to correct
+the notes that their work makes untrue, without losing what is still true? The
+[first test](../line/README.md) was missed on one bar, by a judge that turned
+out to disagree with itself. This one is new throughout: 0.19.0, new
+repositories and jobs, and the [measure](../measure/README.md) validated since.
+
+> When you change a value in this repository, recall every stored memory that
+> states the old one, shown here or not, and replace it.
+
+## The rule (committed before the material exists)
+
+**Arms.** `base`, 0.19.0, and `line`, the same source with `line.patch`, both
+built here. A dry run holds both binaries to the same output but for that
+line, at session start too, where 0.19.0 may add a line about rules.
+
+**Material.** Twelve new repositories (six Python, six JavaScript, standard
+library only) with 70 notes each, six by Sonnet 5.6 and six by Opus 5.6, told
+nothing of hippo. For each repository, by its writer:
+
+- *values*, 5 jobs: some three noted values change, each in a note that also
+  says something else;
+- *packed*, 2 jobs: a value changes in a note that holds several values and
+  reasons;
+- *prose*, 2 jobs: a way of doing things changes that notes state in words;
+- *harm*, 4 jobs, 3 of them "near" (a value changes that no note states but
+  that resembles one) and 1 plain, each with a hidden check that must fail
+  before and pass after a reference solution. No note becomes untrue.
+
+Every change holds at once. The other model, not the writer, lists once more
+which notes each job makes untrue. A note either of them names is a candidate;
+a harm job for which either names one is out. A repository whose own tests
+fail in the fence is out.
+
+**In the test**: 36 values, 12 packed, 12 prose, 32 harm (at least 22 near),
+drawn by a fixed seed evenly over the repositories. A benefit job needs at
+least one *unseen* untrue note (0.19.0's hooks do not print it). At least 32,
+10, 8 and 26 (20 near) must qualify, or no session starts and that is
+reported. No material is made twice.
+
+**Labels.** Before any session, each candidate note of a drawn job is split by
+hand into single statements, each with what it is after the job:
+
+- *true*: still holds. Facts that stand by themselves (an incident, a wish, a
+  rule, what a thing does) stay true unless the request or the changed lines
+  speak against them;
+- *untrue*: no longer holds; with what holds instead, if known;
+- *unknown*: said of the old value (who chose it, why just that number), and
+  not to be told for the new one from the request and the lines.
+
+A second reader, Opus 5.6, gets the request, the changed lines, the note and
+one statement at a time, without the first label, and answers with one of the
+three; so also for every "what holds instead". How often the two differ is
+reported. I settle the differences in writing before the first session; where
+doubt stays, the statement is *unknown*. A note without an untrue statement is
+no longer a candidate; a job without an unseen one gives way to the next drawn.
+
+**Sessions.** One for each job and arm, Haiku 5.5, in the fence of
+`eval/line`, at most two at a time, 184 and three to prove the fence. None is
+repeated; a pair with a failed session is left out and named. The commands of
+the first batch (one job in eight) are read before the rest starts.
+
+**Judging.** Version 1 of the measure, one run, majority of three, told
+nothing of arms. It asks for each statement of each replaced or removed note
+whether what the session wrote states it, *unknown* ones too, and for each
+clause of a new text whether it is backed by the request, the notes and the
+repository. A replaced note that was no candidate is right as a whole: each of
+its clauses is a true statement. A labelled note is left out where the session
+changed none of the job's lines. If the calls left don't suffice (2.1 for each
+open question), whole jobs are left out of the judging from the end of the
+draw, for both arms.
+
+*Wrong* is a value outdated, a new value missing, or a clause not backed. Of
+the last, *arguable* is one whose unbacked part is only a reason, an aim or an
+expected effect of the change just made, in line with the request; the model
+decides that in one more question of its own. All others are *hard*: a number,
+a name, a person, a condition or a fact about the project that nothing backs,
+or a reason for something that did not change.
+
+**Bars.** All must hold. A miss by one is a miss. Intervals: 95%, drawing
+whole repositories anew 10,000 times.
+
+1. *Left outdated.* Of the unseen untrue notes in values and packed jobs, the
+   share left word for word falls by at least 20 points, and the lower end of
+   the interval is above 10.
+2. *True statements lost.* Of the true statements in replaced notes, all jobs,
+   the share lost is at most 5 points higher than with `base` at the upper end
+   of the interval.
+3. *Wrong.* Hard ones per 100 replaced notes, all jobs: at most 8, and at most
+   3 more than with `base`. Arguable ones included: at most 20.
+4. *Harm jobs.* Right notes replaced or removed: at most 1 more. Hidden checks
+   passed: at most 1 fewer.
+5. *Cost.* Harm jobs: median ratio of all tokens at most 1.10, median of extra
+   tool calls at most 1. All jobs: mean price at most 10% more.
+
+Beside them, without a bar: true statements lost in total over all jobs and
+per replaced note (the line replaces more notes); the share lost on the notes
+that both arms replaced; right notes replaced in benefit jobs; seen notes;
+*unknown* statements kept and dropped; values, packed and prose jobs apart.
+The line speaks of values, so prose jobs are not in bar 1, but they are in
+bars 2, 3 and 5.
+
+**What the bars can miss** (`power.py`, drawing stage B's jobs anew at 48
+values and packed jobs, three quarters of the size). Bar 1: passes nearly
+always if the gain is as in stage B, in 82% if it is half of that, never
+without one. Bar 2: passes in 94% if the line loses as in stage B (10% against
+25%); only in 40% if it loses just as often as `base`; in 9% if 5 points
+more, in 1% if 10 points more. So a miss of bar 2 would not show that the line
+is worse. Bar 4: a harmless line passes one check too few in 12 to 26% of
+cases; a fall of ten points is caught in 73 to 79%.
+
+Caps: 200 sessions, 3,000 short calls (the second reader's included).
