@@ -126,8 +126,14 @@ imported at once, unless you add `--dry-run`.
   terminal hippo asks. Notes you saved, edited, repeated or confirmed as a rule
   in hippo stay as they are, and so does everything from a folder that is missing
   or empty. `--dry-run` shows all of this first. What you forgot or replaced
-  yourself is not brought back (`--again` does). For this hippo keeps a hash of
-  each imported text and the path of its file.
+  yourself is not brought back, also when the file now says it in other words:
+  the new wording is listed and not saved (`--again` saves everything held back).
+  Of a forgotten note hippo keeps no text, only a hash of it and the path of its
+  file, so in a file with many notes it goes by the place between the
+  neighbouring lines. A new line in that place is held back too, and a forgotten
+  note whose file was also put in another order can come back. Import again when
+  those files have changed: until you do, hippo goes on giving the old version,
+  and your agent may believe it over its own notes.
 - **Safety.** The sources are opened read-only. Secrets are masked before
   anything is shown or saved, invisible characters are removed, and a line that
   reads as an instruction to override the agent is saved but marked, and hooks

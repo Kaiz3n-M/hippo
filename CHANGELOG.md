@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.21.1
+
+### Fixed
+
+- **Importing again keeps to what you decided in hippo.** A note you forgot came
+  back when its file said it in other words, and the file's new wording was saved
+  beside a note you had corrected, confirmed as a rule or saved yourself. Both
+  are now held back and listed with the reason; `--again` saves them. Earlier
+  versions had this fault too. In a file with many notes a forgotten one is
+  recognised by its place: if the lines were also put in another order it can
+  still come back, and a new line in exactly that place is held back as well.
+
 ## 0.21.0
 
 ### Added
