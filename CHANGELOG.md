@@ -1,6 +1,30 @@
 # Changelog
 
-## Unreleased
+## 0.21.0
+
+### Added
+
+- **hippo speaks while the agent works** (Claude Code 2.1.118 or newer). "Build
+  the catalog with `SHOP_PROFILE=web`" matters when the agent runs `make
+  catalog`, and no prompt names it. Now hippo looks at each command that changes
+  something, each edit and each failure. If one stored note clearly bears on it,
+  the agent gets the note with the result and can put things right. On by default;
+  `HIPPO_SECOND_LOOK=0` turns it off. **Run `hippo setup claude-code` once after
+  updating.**
+
+  In a blind test on 45 new projects with a trap that a stored note warns of,
+  the agent (Haiku 5.5) left the damage in 11 sessions, 20 without this. Ordinary
+  tasks went as well as before (22 and 23 of 24 done). Tokens rose 6.2%, price
+  5.6% ([eval/second](eval/second/README.md)).
+
+  Its limits: the note comes after the command, so it can have a wrong file put
+  right, not take back a sent mail. It is mostly silent: the needed note came in
+  10 of the 45 sessions. Notes about how to run a command gained nothing (2 of 13
+  either way). After ordinary commands and edits a note came 5.7% of the time.
+  A silent call took 0.2 ms at the median, but about one in four needs a search
+  of some 22 ms, more on a busy computer. The test ran against 0.19.0, with one
+  model and about 310 notes. Commands and their output are only searched with,
+  never stored.
 
 ### Fixed
 

@@ -134,6 +134,12 @@ that order the closest memories.
 - *"Let's carry on."* Ask a new Claude Code session where you were, and hippo
   quotes what you asked for last time on that branch and how far the agent got
   ([test](eval/goon/README.md)).
+- *While the agent works* (Claude Code), hippo looks at each command that
+  changes something, each edit and each failure, and hands over a stored note
+  that clearly bears on it, so that the agent can put things right. In a blind
+  test on 45 projects with a trap, the damage was left in 11, down from 20.
+  Mostly it stays silent, also where a note would have helped
+  ([test](eval/second/README.md)).
 - *When a memory changes under a running session* (Claude Code), because another
   session, the viewer or a teammate's pull replaced it, the next message says so
   once, old and new ([test](eval/changed/README.md)).

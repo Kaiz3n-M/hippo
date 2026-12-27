@@ -202,6 +202,16 @@ the right things at the right moments.
   hippo stops one that looks
   like a mistake a memory is about, once per agent, with the memory as the
   reason. See [Known mistakes](how-it-works.md#known-mistakes).
+- **After a command, an edit or a failure** (Claude Code 2.1.118 or newer),
+  hippo tells the agent a stored note that clearly bears on it, once each, at
+  most five in a session and five for each subagent, and none it was shown
+  already. The hook asks the running server, so no process is started; commands
+  that only read are passed over. What was run or printed is only searched with,
+  never stored. `hippo last` lists these notes as "while it worked". A pause
+  stops saving, not this. If the server is not connected, Claude Code may note
+  that at each call; the work goes on. `HIPPO_SECOND_LOOK=0` turns it off
+  ([measured](../eval/second/README.md)). If you set hippo up before 0.21, run
+  `hippo setup claude-code` once more.
 - **When the agent stops** (Claude Code, Codex), hippo checks whether the
   session taught something that nobody saved, and if so asks the agent, once,
   to save what is durable. See [Save nudges](#save-nudges).
