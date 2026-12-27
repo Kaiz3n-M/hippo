@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.20.1
+
+### Fixed
+
+- **Importing notes again keeps up with your files.** When a note changed in
+  `CLAUDE.md`, `AGENTS.md`, Claude Code's memory folder or your Markdown notes,
+  `hippo import` added the new version and left the old one in use. The new one
+  now takes its place, and the old one stays in the history. Notes that are gone
+  from their file are listed, and removed for good only with `--prune` or when
+  you type yes. What you saved, edited or confirmed in hippo is left alone, and a
+  missing or empty folder never counts as deleted. A short line that both moved
+  and changed may be listed as gone, with the new one added beside it.
+
 ## 0.20.0
 
 ### Added

@@ -89,6 +89,7 @@ expiring memories as if they were permanent.
 ```sh
 hippo import                         # finds your agents' notes and shows what it would save
 hippo import --yes                   # saves it
+hippo import --yes --prune           # also removes what your files no longer say
 hippo import ~/notes --dry-run       # a folder of Markdown files, or one file
 hippo import "$HOME/.claude-mem/claude-mem.db" --dry-run
 ```
@@ -119,10 +120,14 @@ imported at once, unless you add `--dry-run`.
   are cut and say "step 2 of 9"). A rule for some files says for which. HTML
   comments and included files (`@docs/x.md`) are left out, and what is left out
   is listed, except comments and lines without content.
-- **Again.** Importing twice adds nothing. What you forgot or replaced since is
-  not brought back (`--again` does), for which hippo keeps a hash of each
-  imported text. When a line has gone from a file, the memory it gave is named,
-  not deleted.
+- **Again.** Importing twice adds nothing. A note that changed in its Markdown
+  file takes the place of what it said before, which stays in the history. One
+  that is gone from its file is listed; `--prune` removes it for good, and at a
+  terminal hippo asks. Notes you saved, edited, repeated or confirmed as a rule
+  in hippo stay as they are, and so does everything from a folder that is missing
+  or empty. `--dry-run` shows all of this first. What you forgot or replaced
+  yourself is not brought back (`--again` does). For this hippo keeps a hash of
+  each imported text and the path of its file.
 - **Safety.** The sources are opened read-only. Secrets are masked before
   anything is shown or saved, invisible characters are removed, and a line that
   reads as an instruction to override the agent is saved but marked, and hooks
