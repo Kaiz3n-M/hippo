@@ -315,8 +315,11 @@ fn claude_code_keeps_a_server_called_hippo_that_is_not_ours() {
     );
     let settings: Value =
         serde_json::from_str(&std::fs::read_to_string(h.at("claude/settings.json")).unwrap()).unwrap();
-    let look = &settings["hooks"]["PostToolUse"][0]["hooks"][0];
-    assert_eq!(look["server"], "hippo-mcp", "the hook asks our server, not theirs: {look}");
+    let after = settings["hooks"]["PostToolUse"].as_array().unwrap();
+    let asked: Vec<&Value> =
+        after.iter().map(|g| &g["hooks"][0]).filter(|h| h["type"] == "mcp_tool").collect();
+    assert_eq!(asked.len(), 1, "{after:?}");
+    assert_eq!(asked[0]["server"], "hippo-mcp", "the hook asks our server, not theirs");
     let ours = json!({"command": h.exe.display().to_string(), "args": ["serve"]});
     h.write(&registry, &json!({"mcpServers": {"hippo": their_server(), "hippo-mcp": ours}}));
     assert!(h.ok(&["doctor"]).contains("registered in Claude Code as `hippo-mcp`"));
