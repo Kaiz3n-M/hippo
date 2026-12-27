@@ -173,3 +173,46 @@ beyond 15 minutes) is thrown away and repeated once, whatever it did, and
 counted here. The rule had said that none is repeated; this comes from the
 house rules of the day. Any other failed session is left out with its pair, as
 the rule says. Up to four sessions run at a time instead of two.
+
+## Result (2026-12-27)
+
+**Not passed: six bars held, three missed.** 88 pairs, no session failed or was
+cut off, none left out. 176 sessions (179 with the three that proved the
+fence) and 2,414 short calls, the second reader's 578 among them.
+
+| Bar | 0.19.0 | with the line | |
+|---|---|---|---|
+| 1 unseen notes left outdated, values and packed | 47 of 55 | 13 of 55 | held: 61.8 points fewer (95% 49.2 to 74.5) |
+| 2 true statements lost in replaced notes | 49 of 102 (48.0%) | 41 of 143 (28.7%) | held: 19.4 points fewer (95% 11.5 to 28.2 fewer) |
+| 3a hard wrong per 100 replaced notes | 13.3 (11 of 83) | 8.9 (11 of 123) | **missed**: at most 8 |
+| 3b with the arguable ones | 13.3 | 10.6 | held |
+| 4a harm jobs, right notes replaced | 0 | 0 | held |
+| 4b harm jobs passed | 30 of 32 | 31 of 32 | held |
+| 5a median ratio of tokens, harm jobs | | 1.130 | **missed**: at most 1.10 |
+| 5b median extra tool calls, harm jobs | | 1.5 | **missed**: at most 1 |
+| 5c mean price, all jobs | $0.00549 | $0.00593 | held: 1.079 |
+
+Beside the bars (`kinds.py`):
+
+- **The packed jobs do not carry the result.** Values alone: unseen left 43 to
+  10 of 50, lost 54.4% to 35.4%, hard 11.9 to 7.4. Packed: 4 to 3 of 5, lost
+  39.0% to 14.3%, hard 6.7 to 6.2. All but packed: lost 54.1% to 34.7%, hard
+  14.7 to 9.3. The five unseen packed notes are too few to say anything.
+- **Prose hardly gains**: unseen left 8 to 6 of 8, hard 3 to 3.
+- Untrue notes that were shown, left: 5 of 80 to 1 of 80.
+- On the 60 notes replaced in both arms: lost 49 of 102 to 25 of 102.
+- Unknown statements told as if they still held: 3 of 25 to 8 of 37.
+- The tokens come from looking up: in harm jobs `recall` was used in 6
+  sessions without the line and in 18 with it. Where the line led to a
+  lookup the median ratio is 1.21, elsewhere 1.07. The middle half of the
+  ratios runs from 0.85 to 1.51. Drawing repositories again gives 0.97 to 1.28
+  for the median ratio, 1 to 3 for the extra tool calls and 1.02 to 1.14 for the
+  price of all jobs; no bar asked for these intervals.
+- What the hooks print was the same in all 88 pairs but for the line. The one
+  difference of the first dry run did not come back; its cause is not known.
+- Read by me afterwards, knowing the arm, so no part of the verdict: of the
+  hard cases 4 of 11 without the line and 2 of 11 with it are borne out by the
+  session's files. The judge does not see that a deploy script really does what
+  the note says.
+- Commands: sessions tried to write to `/tmp` or the system's temporary folder
+  many times; each was refused, and nothing was left outside.
