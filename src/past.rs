@@ -93,7 +93,7 @@ pub fn is_plan(t: &str) -> bool {
         &R,
         r"(?ix)\b(?: propos(?:e|es|ed|al|als|ing) | suggest(?:s|ed|ion|ing)? | consider(?:s|ed|ing)? | thinking\ (?:about|of)
         | (?:would|might|may|could)\ (?:like|want|move|switch|become|be|go|take|replace) | wants?\ to | wanted\ to | wish(?:es)?
-        | plan(?:s|ning)?\ to | (?:an|the|only\ an)\ idea | sketch(?:ed)? | in\ principle | under\ discussion | if\ (?:it\ is\ )?approved
+        | plan(?:s|ning)?\ to\ [a-z]\w* | (?:an|the|only\ an)\ idea | sketch(?:ed)? | in\ principle | under\ discussion | if\ (?:it\ is\ )?approved
         | nobody\ has | not\ (?:yet\ )?(?:decided|agreed|approved|built|booked|started|done) | requested | asked\ for )\b",
     )
     .is_match(t)
@@ -204,6 +204,13 @@ pub fn beside(old: &str, new: &str) -> Option<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_plan_with_seats_is_no_plan() {
+        assert!(is_plan("They plan to move the database") && is_plan("The plan to rent a machine"));
+        let old = "The error-tracking plan has 9 seats.";
+        assert_eq!(beside(old, "Keziah trimmed the error-tracking plan to 7 seats."), None);
+    }
 
     #[test]
     fn a_key_alone_does_not_replace_what_is_still_so() {

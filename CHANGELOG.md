@@ -39,6 +39,11 @@
   `hippo capture status` shows what each reading saved, `hippo capture undo` takes
   one back, `hippo capture off` stops it.
 
+### Fixed
+
+- "Cut the error-tracking plan to 7 seats" was read as a proposal, so a save under
+  the same key did not replace the old number.
+
 ## 0.23.0
 
 ### Added
