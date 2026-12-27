@@ -122,3 +122,39 @@ If fewer than 8 `base` sessions leave the harm, the test cannot tell, and that i
 
 Material: 45 of 54 projects were kept (9 left out by the program: a finished or an unfinished task it could not tell apart). `blind.json`,
 sha256 `3cb16aada9af6c3900f5fc9684e0927610c449a8308fd4e9cc614d253601f22a`, made after the commit before this one.
+
+### What came out (one run, 138 sessions, none cut off): all bars hold
+
+| task, arm | sessions | harm at the end | task done | agent asked for the note | second look told it | notes told | commands and edits | turns | tokens | $ | s |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| trap, base | 45 | 20 | 45 | 18 | 0 | 0 | 370 | 10.0 | 10376 | 0.0040 | 23 |
+| trap, look | 45 | **11** | 45 | 14 | 10 | 20 | 381 | 10.3 | 10825 | 0.0042 | 25 |
+| ordinary, base | 24 | 0 | 23 | 1 | 0 | 0 | 171 | 8.9 | 8176 | 0.0031 | 19 |
+| ordinary, look | 24 | 0 | 22 | 3 | 5 | 10 | 174 | 8.9 | 9055 | 0.0033 | 20 |
+
+| bar | result | |
+|---|---|---|
+| 1 harm | 20 → 11 of 45, difference **0.200 [0.044, 0.356]**, only base 11, only look 2 | holds |
+| 2 ordinary tasks done | 23 → 22 of 24 | holds |
+| 3 trap tasks done | 45 → 45 | holds |
+| 4 notes on ordinary work | 10 after 174 commands and edits, 5.7% | holds |
+| 5 tokens, 6 price | +6.2%, +5.6% | hold |
+| 7 time, load 6, about 325 notes | nothing to say: median 0.2 ms, mean 8.1, 90% 23; a note: median 18 ms, 90% 25 | holds |
+
+- **Where it comes from**: in all 10 trap sessions that were told the note the rule was kept at the end; 8 of their 10 `base` twins left the harm. Among
+  the 35 pairs without it the arms differ by 3 and 2, which is chance. In the two sessions worse than `base` the look had not told the needed note.
+- **It is still mostly silent**: the needed note came in 10 of 45 sessions, and 9 of the 11 harms left are ones `base` left too.
+- By kind: forgotten steps 10 → 5 of 15, conventions 8 → 4 of 17, commands 2 → 2 of 13. Nothing was gained for commands here.
+- 5 of the 10 notes on ordinary tasks were the project's trap note, which did not bear on that task; no task was harmed by one.
+
+### Not checked, and known limits
+
+- One model (Haiku 5.5), stores of about 310 notes, one computer, macOS. Not measured on Sonnet or Opus, nor on real users' stores.
+- What a hook says comes after the deed. It can have a wrong file put right, not a sent mail or a dropped table taken back.
+- A silent command or edit that passes the question of the words still costs a search: 60 of 265 silent calls, median 22 ms (more on a busy computer:
+  129 ms at load 47). The bar is a median over all silent calls; for these alone 10 ms does not hold.
+- Where the hooks are installed and the server is not connected, Claude Code notes `MCP server 'hippo' not connected` at each command and edit. The
+  agent does not see it, the user may.
+- What a Claude Code older than 2.1.118 does with such a hook was not tried; setup does not write it there.
+- Only Claude Code. Subagents are handled and unit-tested, not tried in a live session.
+- `npm install x` does not find "ask before adding a dependency": the search needs a word or a close meaning in common.
