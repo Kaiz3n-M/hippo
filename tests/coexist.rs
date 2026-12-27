@@ -299,7 +299,8 @@ fn claude_code_keeps_a_server_called_hippo_that_is_not_ours() {
     let h = Home::new("claude");
     let log = h.root.join("calls.txt");
     let claude = h.root.join("bin/claude");
-    std::fs::write(&claude, format!("#!/bin/sh\necho \"$@\" >> '{}'\n", log.display())).unwrap();
+    let version = "[ \"$1\" = --version ] && echo '2.1.200 (Claude Code)' && exit";
+    std::fs::write(&claude, format!("#!/bin/sh\n{version}\necho \"$@\" >> '{}'\n", log.display())).unwrap();
     std::fs::set_permissions(&claude, std::fs::Permissions::from_mode(0o755)).unwrap();
     let registry = h.at("claude/.claude.json");
     h.write(&registry, &json!({"mcpServers": {"hippo": their_server()}}));
@@ -312,6 +313,10 @@ fn claude_code_keeps_a_server_called_hippo_that_is_not_ours() {
         calls.trim(),
         format!("mcp add --transport stdio --scope user hippo-mcp -- {} serve", h.exe.display())
     );
+    let settings: Value =
+        serde_json::from_str(&std::fs::read_to_string(h.at("claude/settings.json")).unwrap()).unwrap();
+    let look = &settings["hooks"]["PostToolUse"][0]["hooks"][0];
+    assert_eq!(look["server"], "hippo-mcp", "the hook asks our server, not theirs: {look}");
     let ours = json!({"command": h.exe.display().to_string(), "args": ["serve"]});
     h.write(&registry, &json!({"mcpServers": {"hippo": their_server(), "hippo-mcp": ours}}));
     assert!(h.ok(&["doctor"]).contains("registered in Claude Code as `hippo-mcp`"));

@@ -2443,6 +2443,29 @@ impl Engine {
         }
     }
 
+    /// The live memories of `nss` that hold any of `terms`, each with how many
+    /// memories hold each of the terms in it; and how many memories there are.
+    pub fn sharing(
+        &mut self,
+        nss: &[&str],
+        terms: &std::collections::HashSet<String>,
+    ) -> Result<(usize, HashMap<i64, Vec<usize>>)> {
+        let (mut n, mut out) = (0, HashMap::<i64, Vec<usize>>::new());
+        for ns in nss {
+            n += self.index(ns)?.alive as usize;
+        }
+        for t in terms {
+            let held = self.held_by(nss, t);
+            for idx in nss.iter().filter_map(|ns| self.indexes.get(*ns)) {
+                let Some(v) = idx.vocab.get(t) else { continue };
+                for &(d, _) in idx.postings[v as usize].iter().filter(|p| idx.live[p.0 as usize]) {
+                    out.entry(idx.docs[d as usize].mem.id).or_default().push(held);
+                }
+            }
+        }
+        Ok((n, out))
+    }
+
     /// How many live memories of `nss` hold the term `stem`.
     pub fn held_by(&self, nss: &[&str], stem: &str) -> usize {
         let of = |idx: &NsIndex| idx.vocab.get(stem).map_or(0, |t| idx.df[t as usize] as usize);

@@ -33,6 +33,8 @@ pub struct Hippo {
     session: Arc<Mutex<Option<String>>>,
     /// The memories in the replies so far: `look` does not tell them again.
     had: Arc<Mutex<std::collections::HashSet<i64>>>,
+    /// Whether `look` answers (HIPPO_SECOND_LOOK).
+    looks: bool,
     /// A name for this server in the notes of `last`.
     server: Arc<str>,
     /// Model mode (`model`); None in CPU mode.
@@ -672,10 +674,17 @@ impl Hippo {
             home: None,
             session: Arc::new(Mutex::new(None)),
             had: Default::default(),
+            looks: true,
             server: format!("{}{}-{}", last::SERVER, std::process::id(), last::clock() as i64).into(),
             llm: None,
             tool_router: Self::tool_router(),
         }
+    }
+
+    /// Whether the second look (`look`) says anything.
+    pub fn with_look(mut self, on: bool) -> Self {
+        self.looks = on;
+        self
     }
 
     /// Without `avoid`, `remember` does not offer it and leaves it out.
@@ -1314,15 +1323,27 @@ impl Hippo {
     fn look_now(&self, a: &serde_json::Value) -> Result<CallToolResult, McpError> {
         let s = |k: &str| a[k].as_str().unwrap_or("");
         let input: serde_json::Value = serde_json::from_str(s("input")).unwrap_or_default();
+        if !self.looks {
+            return ok("{}".into());
+        }
         let mut e = lock(&self.engine);
         let scope = e.scope(&self.namespace);
         let nss: Vec<&str> = scope.iter().map(String::as_str).collect();
-        if !s("dump").is_empty() {
+        if std::env::var_os("HIPPO_LOOK_DUMP").is_some() && !s("dump").is_empty() {
             return ok(look::dump(&mut e, &nss, s("tool"), &input, s("error")).map_err(err)?.to_string());
         }
-        let Some(home) = self.home.as_deref().filter(|_| !s("session").is_empty()) else { return ok("{}".into()) };
+        let Some(home) = self.home.as_deref().filter(|_| !s("session").is_empty()) else {
+            return ok("{}".into());
+        };
         let root = e.code.as_ref().map(|c| c.root.to_string_lossy().into_owned()).unwrap_or_default();
-        let ask = look::Ask { event: s("event"), tool: s("tool"), input, error: s("error"), session: s("session"), agent: s("agent") };
+        let ask = look::Ask {
+            event: s("event"),
+            tool: s("tool"),
+            input,
+            error: s("error"),
+            session: s("session"),
+            agent: s("agent"),
+        };
         let mut st = crate::session::load(home, ask.session, e.clock());
         let note = last::Note::begin(e.conn(), ask.session, &self.namespace, Via::Look);
         let had = self.had.lock().unwrap_or_else(|p| p.into_inner()).clone();

@@ -100,6 +100,17 @@ fn run_claude(args: &[String]) -> std::io::Result<std::process::Output> {
 }
 
 fn is_ours(handler: &Value) -> bool {
+    is_look(handler) || is_command_of_ours(handler)
+}
+
+/// The hook that asks the running server for a second look (`look`).
+fn is_look(handler: &Value) -> bool {
+    handler["type"] == "mcp_tool"
+        && handler["tool"] == crate::look::TOOL
+        && handler["server"].as_str().is_some_and(|s| s == "hippo" || s.starts_with(OUR_OTHER_NAME))
+}
+
+fn is_command_of_ours(handler: &Value) -> bool {
     handler.get("command").and_then(Value::as_str).is_some_and(namesake::is_our_hook)
 }
 
@@ -140,6 +151,38 @@ fn claude_specs(exe: &Path) -> Vec<HookSpec> {
         h.handler["timeout"] = json!(5);
     }
     s
+}
+
+/// Claude Code's events after a call, and what of each `look` reads.
+const LOOK_EVENTS: [&str; 2] = ["PostToolUse", "PostToolUseFailure"];
+/// The first Claude Code with hooks that call an MCP server's tool.
+const MCP_HOOKS_SINCE: (u32, u32, u32) = (2, 1, 118);
+
+/// The second look: the server that runs already answers, no process is started.
+fn look_specs(server: &str) -> Vec<HookSpec> {
+    let input = |event| {
+        json!({
+            "event": event, "tool": "${tool_name}", "input": "${tool_input}", "error": "${error}",
+            "session": "${session_id}", "agent": "${agent_id}"
+        })
+    };
+    let handler = |event| json!({"type": "mcp_tool", "server": server, "tool": crate::look::TOOL, "timeout": 5, "input": input(event)});
+    let spec = |event| HookSpec { event, matcher: Some(GUARDED_TOOLS), handler: handler(event) };
+    LOOK_EVENTS.into_iter().map(spec).collect()
+}
+
+/// `2.1.358 (Claude Code)`.
+fn version_of(said: &str) -> Option<(u32, u32, u32)> {
+    let mut p = said.split_whitespace().next()?.split('.').map(|x| x.parse().ok());
+    Some((p.next()??, p.next()??, p.next()??))
+}
+
+/// Whether the installed Claude Code knows hooks of the type `mcp_tool`. An
+/// older one, or one that does not say, gets none: what it would make of a
+/// type it does not know is not ours to try in someone's settings.
+fn mcp_hooks() -> bool {
+    let out = run_claude(&["--version".into()]).ok().filter(|o| o.status.success());
+    out.and_then(|o| version_of(&String::from_utf8_lossy(&o.stdout))).is_some_and(|v| v >= MCP_HOOKS_SINCE)
 }
 
 fn specs(exe: &Path, events: &[(&'static str, &str)]) -> Vec<HookSpec> {
@@ -232,6 +275,7 @@ pub fn with_nested_hooks(mut settings: Value, specs: &[HookSpec], add: bool) -> 
 }
 
 /// Claude Code settings with hippo's hooks removed, then (unless removing) added back.
+#[cfg(test)]
 pub fn with_hooks(settings: Value, exe: &Path, add: bool) -> Value {
     with_nested_hooks(settings, &claude_specs(exe), add)
 }
@@ -454,6 +498,14 @@ pub fn claude_code_status() -> Vec<(bool, String)> {
             }
         }
     }
+    for event in LOOK_EVENTS {
+        let groups = settings["hooks"][event].as_array().into_iter().flatten();
+        if groups.flat_map(|g| g["hooks"].as_array().into_iter().flatten()).any(is_look) {
+            out.push((true, format!("{event} hook: asks the running server")));
+        } else if mcp_hooks() {
+            out.push((false, format!("{event} hook: not installed (run `hippo setup claude-code`)")));
+        }
+    }
     match run_claude(&["mcp".into(), "get".into(), "hippo".into()]) {
         Ok(o) if o.status.success() && claude_server("hippo", true) != Some(false) => {
             out.push((true, "MCP server: registered in Claude Code".into()))
@@ -470,6 +522,15 @@ pub fn claude_code_status() -> Vec<(bool, String)> {
 pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<()> {
     let exe = this_exe()?;
     let path = settings_path();
+    // Which name ours has or gets, and whether there is one to remove.
+    let owner = |n: &str| claude_server(n, !o.dry_run);
+    let theirs = owner("hippo") == Some(false);
+    let name = if theirs { server_name(owner) } else { "hippo".to_string() };
+    let add = !o.remove && !o.no_hooks;
+    let mut specs = claude_specs(&exe);
+    if add && mcp_hooks() {
+        specs.extend(look_specs(&name));
+    }
     let settings = || -> Result<(Value, Value)> {
         let before: Value = match std::fs::read_to_string(&path) {
             Ok(s) if !s.trim().is_empty() => serde_json::from_str(&s)
@@ -478,14 +539,10 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => json!({}),
             Err(e) => return Err(e).with_context(|| format!("reading {}", path.display())),
         };
-        let after = with_hooks(before.clone(), &exe, !o.remove && !o.no_hooks);
+        let after = with_nested_hooks(before.clone(), &specs, add);
         Ok((before, after))
     };
     let (before, after) = settings()?;
-    // Which name ours has or gets, and whether there is one to remove.
-    let owner = |n: &str| claude_server(n, !o.dry_run);
-    let theirs = owner("hippo") == Some(false);
-    let name = if theirs { server_name(owner) } else { "hippo".to_string() };
     let nothing_of_ours = o.remove && theirs && owner(&name).is_none();
     let mcp_args = |verb: &str| -> Vec<String> {
         match verb {
@@ -1305,6 +1362,23 @@ mod tests {
             "/opt/bin/hippo hook session-start"
         );
         assert_eq!(with_hooks(once, exe, false), mine, "remove restores the original");
+    }
+
+    #[test]
+    fn the_second_look_asks_the_server_by_its_name() {
+        let exe = Path::new("/opt/bin/hippo");
+        let theirs = json!({"type": "mcp_tool", "server": "scanner", "tool": "look"});
+        let mine = json!({"hooks": {"PostToolUse": [{"matcher": "Write", "hooks": [theirs]}]}});
+        let mut specs = claude_specs(exe);
+        specs.extend(look_specs(OUR_OTHER_NAME));
+        let once = with_nested_hooks(mine.clone(), &specs, true);
+        assert_eq!(with_nested_hooks(once.clone(), &specs, true), once, "setup must be idempotent");
+        let h = &once["hooks"]["PostToolUseFailure"][0]["hooks"][0];
+        assert_eq!((h["server"].as_str(), h["tool"].as_str()), (Some(OUR_OTHER_NAME), Some("look")));
+        assert_eq!(h["input"]["event"], "PostToolUseFailure");
+        assert_eq!(with_hooks(once, exe, false), mine, "remove restores the original");
+        assert_eq!(version_of("2.1.358 (Claude Code)\n"), Some((2, 1, 358)));
+        assert!(version_of("2.1.117 (Claude Code)") < Some(MCP_HOOKS_SINCE) && version_of("ok").is_none());
     }
 
     #[test]

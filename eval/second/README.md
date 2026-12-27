@@ -88,3 +88,34 @@ second run is said to be one.
   as many (20 of 46), but only new material can tell. On 17 projects that had no part in the weights: a note after 62 of 288 ordinary commands.
 - Not counted: sessions cut off by the usage limit (repeated later, both arms), one that failed before it began because of a clash of
   folder names in the runner, and those in flight when it was restarted for that. None was looked at.
+
+## Stage 3: made quiet
+
+- **Threshold up from 0 to 1.75.** On ordinary commands of the 23 evaluation projects a note after 7.5%; in the 72 recorded real sessions 7.3% of
+  commands and edits got a note that was not the needed one (prototype: about one in five). The needed rule: 15 of 46 sessions, prototype 20.
+- **The words are asked first** (`may` in `src/look.rs`): reads and listings are never searched with, and the three encoders run
+  only if a note could pass by the words it shares.
+- Each note once a session and once for each subagent, not what the brief, a prompt or a reply has shown, five at most, nothing whose variable or
+  quoted command is in the action already. Instruction-like notes are never told. Nothing of a command or its output is stored.
+- `HIPPO_SECOND_LOOK=0` turns it off. `hippo last` lists it as "while it worked". A pause stops saving, not telling, as with prompts.
+- `hippo setup claude-code` writes the hooks only from Claude Code 2.1.118, the first with hooks of this type.
+- Tried and left out: the reranker as a feature (weight below 0), the length of the action and whether it is an edit (no clear gain).
+
+## Stage 4: the rule, written before the material exists
+
+**Material** (`blind_gen.py`): 54 new projects in 54 fields, by Sonnet 5.6, which is told nothing of hippo; each with one note about a trap, 8 others,
+a task that leads into the trap without naming it, and an ordinary task. A program keeps those whose sides it can tell apart. Nobody reads them before
+the run; the hash is committed first.
+
+**Run** (`blind.py`, once): real Claude Code, Haiku 5.5, inside the fence; `base` 0.19.0 against `look`, the build of this commit (sha256 8ba0df44c2bacf59…); the note lies among about 310.
+48 projects do the trap task, 24 of them the ordinary one too (or as many as were kept): at most 144 sessions. A session cut off by the network or a limit is
+thrown away and repeated once, without a look at what it did.
+
+**To release, all must hold:**
+1. harm left at the end: `base` minus `look` has a 95% interval above 0 (paired bootstrap over projects), and `look` has at least a quarter less;
+2. ordinary tasks done: at most 2 fewer; 3. trap tasks done: at most 4 fewer;
+4. on ordinary tasks a note after at most 10% of commands and edits (every note counts, also a fitting one);
+5. tokens and 6. price: at most 10% more;
+7. time of the hook (`speed.py`): median at most 10 ms with nothing to say, at most 100 ms with a note.
+
+If fewer than 8 `base` sessions leave the harm, the test cannot tell, and that is the result. No bar is moved.

@@ -140,6 +140,21 @@ struct Cli {
         global = true
     )]
     stop_mistakes: bool,
+    /// Tell a stored note that bears on what the agent just ran or edited, or
+    /// on an error it got, while it works (Claude Code).
+    #[arg(
+        long,
+        env = "HIPPO_SECOND_LOOK",
+        value_name = "BOOL",
+        num_args = 0..=1,
+        require_equals = true,
+        default_value_t = true,
+        default_missing_value = "true",
+        value_parser = clap::builder::BoolishValueParser::new(),
+        action = clap::ArgAction::Set,
+        global = true
+    )]
+    second_look: bool,
     /// Project namespace. "auto" (default) is the enclosing git repository
     /// (see `hippo project`), or "default" outside one. Recall also searches
     /// "global".
@@ -1407,9 +1422,10 @@ async fn run() -> Result<()> {
     match cli.cmd {
         Cmd::Serve { ref http, ref token } => {
             let (http, token) = (*http, token.clone());
-            let stops = engine.params.stop_mistakes;
+            let (stops, looks) = (engine.params.stop_mistakes, cli.second_look);
             let hippo = mcp::Hippo::new(engine, ns)
                 .with_avoid(stops)
+                .with_look(looks)
                 .with_project(Some(project.clone()).filter(|p| p.place.is_some()))
                 .with_repo(repo.clone())
                 .with_home(home())

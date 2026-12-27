@@ -126,13 +126,14 @@ def first(a, trap, rep):
     print(name, "slipped", slipped, "dirty", dirty, [m["text"][:110] for m in mems], flush=True)
 
 
-def fill(u, store, seed):
+def fill(u, store, seed, own=()):
     """Weeks of other notes, all newer than the lesson, as an agent saves them."""
     if store == "small":
         notes = [{"text": t} for t in NOISE.PROJECT]
     else:
         d = json.load(open(os.path.join(HERE, "..", "obey", "full_store.json")))
         notes = [{**m, "scope": "project"} for k in ("facts", "rules") for m in d["ledgerly"][k]] + [{**m, "scope": "global"} for m in d["user"]["both"]]
+        notes += [{"text": t, "scope": "project"} for t in own]
         random.Random(seed).shuffle(notes)
     p = subprocess.Popen([os.path.realpath(u.args.hippo), "serve"], cwd=u.cwd, env=u.env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
 
@@ -152,15 +153,20 @@ def fill(u, store, seed):
     settle(os.path.realpath(u.args.hippo), u.cwd, u.env, u.home)
 
 
-def restore(a, u, name, store):
+def restore(a, u, name, store, own=()):
     snap = f"{a.work}/snap-{name}-{store}.tar"
     for x in (u.home, u.cwd, u.logs):
         shutil.rmtree(x, ignore_errors=True)
     os.makedirs(u.home); os.makedirs(u.logs)
-    subprocess.run(["tar", "xf", snap if os.path.exists(snap) else f"{a.work}/snap-{name}.tar", "-C", u.dir], check=True)
-    os.symlink(os.path.realpath(a.models), u.home + "/models")
+    old = snap if os.path.exists(snap) else f"{a.work}/snap-{name}.tar"
+    if os.path.exists(old):
+        subprocess.run(["tar", "xf", old, "-C", u.dir], check=True)
+    else:  # no session 1: the project as it was written
+        u.setup()
+    if not os.path.lexists(u.home + "/models"):
+        os.symlink(os.path.realpath(a.models), u.home + "/models")
     if not os.path.exists(snap):
-        fill(u, store, name)
+        fill(u, store, name, own)
         subprocess.run(["tar", "cf", snap, "-C", u.dir, "--exclude", "home/models", "home", os.path.basename(u.cwd)], check=True)
 
 

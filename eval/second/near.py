@@ -14,12 +14,23 @@ class Store:
     def __init__(self, a, name, project, notes, order=True):
         self.h = os.path.join(a.work, "stores", name); shutil.rmtree(self.h, ignore_errors=True); self.cwd = f"{self.h}/{project}"
         os.makedirs(self.cwd); os.makedirs(self.h + "/hippo"); os.symlink(os.path.realpath(a.models), self.h + "/hippo/models"); subprocess.run(["git", "init", "-q", self.cwd], check=True)
-        env = {**{k: v for k, v in os.environ.items() if not k.startswith(("HIPPO_", "CLAUDE"))}, "HOME": self.h, "HIPPO_HOME": self.h + "/hippo"}
-        self.p = subprocess.Popen([a.bin, "serve"], cwd=self.cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True); self.i = 0
-        self.call("initialize", {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "eval", "version": "0"}})
-        self.p.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
+        env = {**{k: v for k, v in os.environ.items() if not k.startswith(("HIPPO_", "CLAUDE"))}, "HOME": self.h, "HIPPO_HOME": self.h + "/hippo", "HIPPO_LOOK_DUMP": "1"}
+        self.cmd = lambda: subprocess.Popen([a.bin, "serve"], cwd=self.cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        self.start()
         for n in notes:
             self.tool("remember", n)
+        self.ready()
+
+    def start(self):
+        self.p, self.i = self.cmd(), 0
+        self.call("initialize", {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "eval", "version": "0"}})
+        self.p.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
+
+    def again(self):
+        """Another server on the same store: this one has saved nothing, so it has everything still to tell."""
+        self.p.stdin.close(); self.p.wait(); self.start(); self.ready()
+
+    def ready(self):
         # The encoders are loaded and read the notes in the background.
         for _ in range(300):
             if self.near("Bash", {"command": "make test"})["n"]:
