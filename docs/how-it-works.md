@@ -1787,6 +1787,16 @@ now searches project and global memory together, as the agent does) have
 changed since.
 
 Measured in December 2026, on 0.18 and 0.19:
+- **Following Claude Code's own memory folder** without being asked to import
+  it again. It kept hippo right: 72 of 72 changed notes were up to date, against
+  0 of 72 when the folder was imported once and never again. It missed its rule
+  twice. Against that outdated store a session cost 31 to 49% more and took 30 to
+  56% longer, partly because a quick wrong answer is cheap. In a second test,
+  against a store just as right, other agents paid nothing extra, but a Claude
+  Code session took 11.9% longer (limit 10%): hippo left out the notes Claude's
+  own index names, and Claude then looked them up
+  ([eval/living](../eval/living/README.md)). So import again when those files
+  have changed.
 - **Looking in memory before the agent asks the user something.** Only 5 of the
   277 questions agents asked in the blind test were settled by a stored note,
   and in development it would also have held back 36 of 56 questions where the
