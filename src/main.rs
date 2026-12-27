@@ -34,6 +34,7 @@ mod newer;
 mod notes;
 mod owner;
 mod pairs;
+mod past;
 mod pause;
 mod playbook;
 mod playbook_eval;
@@ -157,6 +158,9 @@ struct Cli {
         global = true
     )]
     second_look: bool,
+    /// Do not have the agent look back, every few prompts, for facts it did not save.
+    #[arg(long, global = true, env = "HIPPO_NO_LOOK_BACK", value_parser = clap::builder::BoolishValueParser::new())]
+    no_look_back: bool,
     /// Project namespace. "auto" (default) is the enclosing git repository
     /// (see `hippo project`), or "default" outside one. Recall also searches
     /// "global".
@@ -626,6 +630,7 @@ fn search_as_set(engine: &mut Engine, cli: &Cli) {
     }
     p.close = !cli.strict;
     p.stop_mistakes = cli.stop_mistakes;
+    p.pass = !cli.no_look_back;
     p.asked_check = !cli.no_attribute_check;
     p.qualifier_check = !cli.no_qualifier_check;
     p.rerank_n = cli.rerank_top.unwrap_or(20);
@@ -861,7 +866,14 @@ fn run_hook(
     who.clone_from(&input.session_id);
     if matches!(event, HookEvent::PreCompact | HookEvent::PostTool) {
         let out = match event {
-            HookEvent::PostTool => hook::post_tool(&input),
+            HookEvent::PostTool => {
+                if let Some(id) = input.session_id.as_deref().filter(|_| dialog::unwanted(&input.answered)) {
+                    let mut st = session::load(&home(), id, last::clock() as i64);
+                    session::no_pass(&mut st);
+                    session::save(&home(), id, &st);
+                }
+                hook::post_tool(&input)
+            }
             _ => session::PRE_COMPACT.to_string(),
         };
         if out.is_empty() {
@@ -1072,6 +1084,7 @@ fn run_hook(
                 }
                 if engine.paused || switch.is_some() {
                     st.typed += 1;
+                    session::no_pass(&mut st);
                 } else {
                     session::on_prompt(&mut st, &input.prompt, now);
                 }

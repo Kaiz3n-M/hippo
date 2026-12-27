@@ -202,6 +202,11 @@ fn planned(t: &[Tok], i: usize) -> bool {
     })
 }
 
+/// "took over", "has taken over".
+fn takes_over(t: &[Tok], i: usize) -> bool {
+    any(&t[i], &["take", "takes", "took", "taken", "taking"]) && t.get(i + 1).is_some_and(|x| is(x, "over"))
+}
+
 /// Find `w` (one of `ws`) in t[from..to] (exclusive), within the clause.
 fn find(t: &[Tok], from: usize, to: usize, ws: &[&str]) -> Option<usize> {
     (from..to.min(t.len())).take_while(|&j| t[j].is_some()).find(|&j| any(&t[j], ws))
@@ -216,6 +221,7 @@ pub fn change(text: &str) -> Option<Change> {
         let Some(w) = t[i].as_deref() else { continue };
         let trigger = MOVE.contains(&w)
             || DROP.contains(&w)
+            || takes_over(&t, i)
             || matches!(
                 w,
                 "replace"
@@ -231,11 +237,18 @@ pub fn change(text: &str) -> Option<Change> {
                     | "used"
             );
         // "a nice change from the rush", "a big move": a noun, not a change made.
-        let noun = i > 0 && any(&t[i - 1], NOUN_BEFORE);
+        let noun = i > 0 && w != "longer" && any(&t[i - 1], NOUN_BEFORE);
         if !trigger || noun || planned(&t, i) {
             continue;
         }
-        if MOVE.contains(&w) {
+        if takes_over(&t, i) {
+            // "Rhys has taken over the send from Tamsin": who did it before.
+            let Some(f) = find(&t, i + 2, i + 12, &["from"]) else { continue };
+            c.from.extend(phrase_at(&t, f + 1).into_iter().take(2));
+            let who = (0..i).rev().find(|&j| !any(&t[j], &["has", "have", "had", "is", "was", "will"]));
+            c.to.extend(who.map_or(vec![], |j| phrase_before(&t, j + 1)));
+            found = true;
+        } else if MOVE.contains(&w) {
             // "moved staging from Heroku to Fly.io", "switched to pnpm from npm",
             // "migrated off Mongo onto Postgres", "moved staging to Fly.io".
             // "migrated off Mongo", "moved ledger off Heroku", not "went to a fair to show off".
@@ -839,5 +852,24 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn no_longer_is_a_change() {
+        let c = change("Kestrel's firmware builds no longer run on a Mac mini").unwrap();
+        assert_eq!((c.from, c.to), (stems("Mac mini"), vec![]));
+        assert_eq!(change("The longer cable is in the drawer"), None);
+        assert_eq!(change("There is no change in the plan"), None);
+    }
+
+    #[test]
+    fn who_took_over_from_whom() {
+        let c =
+            change("Rhys has taken over the recall SMS send from Tamsin and is nervous about it.").unwrap();
+        assert_eq!((c.from, c.to), (stems("Tamsin"), stems("Rhys")));
+        let c = change("Petra took over from Rasmus on Fridays").unwrap();
+        assert_eq!((c.from, c.to), (stems("Rasmus"), stems("Petra")));
+        assert_eq!(change("The job took over an hour"), None);
+        assert_eq!(change("Rhys would like to take over the send from Tamsin"), None);
     }
 }

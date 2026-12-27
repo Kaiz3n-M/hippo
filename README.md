@@ -126,11 +126,13 @@ that order the closest memories.
   instructions, mostly unasked; about a third of what it saved was needless
   ([details](eval/tell/README.md)). hippo's instructions tell it what is worth
   keeping (preferences, corrections, conventions, decisions and why, hard-won
-  fixes) and how to phrase it. When a session taught something and nothing
-  was saved, the Stop hook asks it once, before it finishes, to save what is
-  durable; before compaction, the summary keeps what is not yet saved. No
-  extra model calls by hippo
-  ([details](docs/agents.md#save-nudges)).
+  fixes, who does what and when, limits and hosts found in files) and how to
+  phrase it. Every few messages it also asks the agent to **look back** and save
+  what it missed. In a blind test with 16 small projects, a new session then
+  answered 86% of questions about earlier sessions right, up from 33%. The price:
+  the work itself cost 29% more, 16% more with the later questions counted in.
+  `HIPPO_NO_LOOK_BACK=1` turns the look back off ([test](eval/save/README.md),
+  [details](docs/agents.md#the-look-back)). hippo makes no model calls of its own.
 - *"Let's carry on."* Ask a new Claude Code session where you were, and hippo
   quotes what you asked for last time on that branch and how far the agent got
   ([test](eval/goon/README.md)).

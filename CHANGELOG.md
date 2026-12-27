@@ -1,5 +1,62 @@
 # Changelog
 
+## 0.23.0
+
+### Added
+
+- **More of what you say in passing is kept.** Until now the agent saved what
+  was announced as important and let the rest go. Now hippo's instructions have
+  it go through what you say fact by fact, asides included, and through what it
+  meets in files and logs and would have to search for again. And every few
+  messages it is asked to **look back** and save what it missed (Claude Code;
+  Codex has the hook too, not tested). hippo itself still calls no model.
+
+  In a blind test Claude Code (Haiku 5.5) worked in 16 small repositories for
+  two sessions each. Asked six weeks later in a new session, with the files at
+  hand, it answered **86% of 120 questions right, up from 33%** (95% range of the
+  gain: 44 to 63 points). On written conversations without files: 86% instead of
+  65% of 153 questions; on finished notes 89% instead of 82% of 310. When
+  nothing was stored it said so as often as before
+  ([eval/save](eval/save/README.md)).
+
+  **What it costs.** The work itself cost **29% more** and took 24% more steps;
+  with the later questions counted in it was 16% more. A later session starts
+  with about 1,000 tokens more.
+
+  **More is stored that you will not need**: in the conversations 19.1% of saves
+  mattered for one task only or were wrong, up from 9.8%. In the real sessions it
+  was 14.6%, and a third of the notes said what the files say too. There 3.3
+  outdated notes for every 100 facts were left standing, up from none.
+
+  **`HIPPO_NO_LOOK_BACK=1`** turns the look back off. It stays away by itself
+  from sessions of questions only, and for the rest of a session in which you
+  paused saving or said not to save something, in a message or a question dialog.
+
+  The test compared with 0.19.1, with one model and sessions of five messages in
+  English. The bars were fixed before the test's material was written; two of them and
+  the sample had been changed before that, after development figures were seen: the
+  one for needless saves from 22 to 25 in 100, and the one for outdated facts was split
+  in two. The price held its bar of 30% by one point.
+
+- **What was so before can be found.** `recall` says beside a memory what it
+  replaced and until when, the prompt hook does when you ask about the past. A
+  memory past its `expires` date is shown apart, as ended, never as current.
+
+### Changed
+
+- **A key alone no longer replaces a memory** when the new text is only a
+  proposal, or is about another person on another weekday, or about another
+  absence. Both are kept, and the reply says how to replace the old one anyway.
+- The reply to a save points to an older memory only when the two are likely
+  about the same thing.
+- The session brief says a thing once: of notes that repeat each other the newest
+  comes first, the others last.
+
+### Fixed
+
+- "X no longer runs on Y" and "Rhys has taken over X from Tamsin" were not read
+  as changes, so the outdated note was not pointed out.
+
 ## 0.22.0
 
 ### Added

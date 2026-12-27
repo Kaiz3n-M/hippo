@@ -10,6 +10,8 @@
 //! docs/benchmarks.md, coding-agent outcomes).
 
 use crate::engine::{Memory, source};
+use crate::{past, text};
+use std::collections::BTreeSet;
 
 /// Words of a rule: something always or never done.
 #[rustfmt::skip]
@@ -104,6 +106,38 @@ pub fn rank<'a>(
     scored.into_iter().map(|(_, m)| m).collect()
 }
 
+/// Notes looked at by `apart`; behind them hardly any is shown.
+const LOOKED_AT: usize = 80;
+
+/// `ranked` with each note that says what one before it says moved to the end;
+/// the newer of the two keeps the place. An agent that saves more says a thing
+/// again, and three lines of a brief were about one old computer.
+/// Notes with other numbers or names in them are about other things.
+pub fn apart(mut ranked: Vec<&Memory>) -> Vec<&Memory> {
+    let behind = ranked.split_off(ranked.len().min(LOOKED_AT));
+    let mut first: Vec<(&Memory, [BTreeSet<String>; 2])> = Vec::new();
+    let mut again = Vec::new();
+    for m in ranked {
+        let terms: BTreeSet<String> = text::terms(&m.text).into_iter().collect();
+        let mut marks = past::names(&m.text);
+        marks.extend(terms.iter().filter(|t| t.contains(|c: char| c.is_ascii_digit())).cloned());
+        let same = |[t, k]: &[BTreeSet<String>; 2]| {
+            let both = t.intersection(&terms).count();
+            both >= 4
+                && 5 * both >= 3 * t.len().min(terms.len())
+                && (k.is_subset(&marks) || marks.is_subset(k))
+        };
+        match first.iter_mut().find(|(_, t)| same(t)) {
+            Some(x) if m.created_at > x.0.created_at => {
+                again.push(std::mem::replace(x, (m, [terms, marks])).0)
+            }
+            Some(_) => again.push(m),
+            None => first.push((m, [terms, marks])),
+        }
+    }
+    first.into_iter().map(|(m, _)| m).chain(behind).chain(again).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -153,5 +187,24 @@ mod tests {
         let mems = vec![mem(1, "Never commit to main"), mem(2, "Skip the e2e tests"), mem(3, "We use tabs")];
         let r = rank(&mems, |id| (id == 3).then_some(source::CAPTURE), |id| id == 2);
         assert_eq!(r.iter().map(|m| m.id).collect::<Vec<_>>(), vec![2, 1, 3]);
+    }
+
+    #[test]
+    fn what_was_said_already_comes_last() {
+        let texts = [
+            "User works on a laptop until January because the old desktop is at their parents' house",
+            "User prefers small test fixtures, a handful of rows",
+            "The old desktop is at the parents' house, so the user works on a laptop until the second week of January",
+            "User never wants the changelog to name functions",
+            "Never touch the legacy module number 88 of the port of Ardmouth",
+            "Never touch the legacy module number 87 of the port of Ardmouth",
+            "Never touch the legacy module number 87 of the port of Vesting",
+        ];
+        let mems: Vec<Memory> = (1..)
+            .zip(texts)
+            .map(|(id, t)| Memory { id, text: t.into(), key: None, tags: vec![], created_at: id })
+            .collect();
+        let ids: Vec<i64> = apart(mems.iter().collect()).iter().map(|m| m.id).collect();
+        assert_eq!(ids, [3, 2, 4, 5, 6, 7, 1]);
     }
 }

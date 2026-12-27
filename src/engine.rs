@@ -107,6 +107,8 @@ pub struct Params {
     /// Known mistakes are asked about and stopped (HIPPO_STOP_MISTAKES, see
     /// `guard`). Off, everything is as if there were no `avoid`.
     pub stop_mistakes: bool,
+    /// Whether the Stop hook has the agent look back for what it did not save (`session::pass`).
+    pub pass: bool,
     /// Minimum score to show a playbook whole, by scorer (reranked, hybrid,
     /// keyword only). From the threshold for notes up to these it is only
     /// named. Picked on eval/playbooks/dev.json.
@@ -144,6 +146,7 @@ impl Default for Params {
             qualifier_check: true,
             close: true,
             stop_mistakes: crate::guard::ON_BY_DEFAULT,
+            pass: true,
             tau_playbook_rr: 0.0,
             tau_playbook: 1.35,
             tau_playbook_lex: 0.45,
@@ -1327,6 +1330,8 @@ pub struct Engine {
     /// The user paused saving (see `pause`): no new memory, whatever its
     /// namespace.
     pub paused: bool,
+    /// Memories past their date are found too (`mcp::reply` sets them apart).
+    pub ended: bool,
     pub params: Params,
     /// `params` as they were before a recall that widens them for itself.
     steady: Option<Params>,
@@ -1380,6 +1385,7 @@ CREATE TABLE IF NOT EXISTS memories (
 );
 CREATE INDEX IF NOT EXISTS memories_ns  ON memories(namespace, superseded_by);
 CREATE INDEX IF NOT EXISTS memories_key ON memories(namespace, key);
+CREATE INDEX IF NOT EXISTS memories_replaced ON memories(superseded_by) WHERE superseded_by IS NOT NULL;
 ";
 
 /// SQL condition: a listing shows the memory (see `Engine::hidden`), with
@@ -1657,6 +1663,7 @@ impl Engine {
             source: source::CLI,
             session: None,
             paused: false,
+            ended: false,
             params: Params::default(),
             steady: None,
             aside: None,
@@ -2339,7 +2346,12 @@ impl Engine {
         let mixed =
             by_meaning && hints.events.is_empty() && hints.window.is_none() && spread == Spread::Related;
         let kept = if mixed { FOLLOWED } else { usize::MAX };
-        let top = order.first().map(|o| o.1);
+        // What has ended leads nowhere, and nothing leads to it.
+        let ended: HashSet<i64> = match self.ended {
+            true => self.expired(Some(nss))?.into_iter().map(|(_, m)| m.id).collect(),
+            false => HashSet::new(),
+        };
+        let top = order.iter().map(|o| o.1).find(|id| !ended.contains(id));
         order.retain(|(_, id)| hits.iter().take(kept).all(|h| h.memory.id != *id));
         let fits = |(score, id): (f32, i64)| {
             let h = Hit { memory: self.doc(id)?.mem.clone(), score };
@@ -2357,10 +2369,14 @@ impl Engine {
                 Some(crate::lang::Lang::De) => HashSet::new(),
                 _ => self.sharing_a_name(nss, query, &first),
             };
-            if let Some(best) = first.first() {
+            if let Some(best) = first.iter().find(|h| !ended.contains(&h.memory.id)) {
                 let n = if top == Some(best.memory.id) { LINKS } else { LINKS_UNSURE };
                 let found = self.leads_to(nss, query, &best.memory, &order).into_iter().filter_map(fits);
-                next = found.filter(|h| first.iter().all(|f| f.memory.id != h.memory.id)).take(n).collect();
+                next = found
+                    .filter(|h| !ended.contains(&h.memory.id))
+                    .filter(|h| first.iter().all(|f| f.memory.id != h.memory.id))
+                    .take(n)
+                    .collect();
             }
             let place = |&(score, id): &(f32, i64)| match first.iter().any(|h| h.memory.id == id) {
                 true => f32::INFINITY,
@@ -3099,6 +3115,7 @@ impl Engine {
         text: &str,
         cues: Vec<String>,
         id: i64,
+        fits: impl Fn(&str) -> bool,
     ) -> Result<Option<(i64, String, f32)>> {
         let was = std::mem::replace(&mut self.also, cues);
         let found = self.recall_asked(nss, text, 10, false);
@@ -3110,7 +3127,7 @@ impl Engine {
             .chain(close.hits)
             .find(|h| {
                 let m = &h.memory;
-                m.id < id && m.created_at < since && !crate::stack::is_fact(m.key.as_deref())
+                m.id < id && m.created_at < since && !crate::stack::is_fact(m.key.as_deref()) && fits(&m.text)
             })
             .map(|h| (h.memory.id, h.memory.text, h.score)))
     }
@@ -4063,10 +4080,11 @@ impl Engine {
         let mut s = self.conn.prepare_cached(
             "SELECT id FROM memories INDEXED BY memories_expiring
              WHERE expires_at IS NOT NULL AND superseded_by IS NULL
-               AND (expires_at <= ?1 OR (session IS NOT NULL AND ?2 IS NOT NULL AND session IS NOT ?2))",
+               AND ((expires_at <= ?1 AND (session IS NOT NULL OR NOT ?3))
+                    OR (session IS NOT NULL AND ?2 IS NOT NULL AND session IS NOT ?2))",
         )?;
         let mut v: HashSet<i64> = s
-            .query_map(params![self.clock(), self.session], |r| r.get(0))?
+            .query_map(params![self.clock(), self.session, self.ended], |r| r.get(0))?
             .collect::<rusqlite::Result<_>>()?;
         if self.view.is_some() {
             v.extend(self.apart()?);

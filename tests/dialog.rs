@@ -61,3 +61,45 @@ fn a_dialogs_answer_is_offered_for_keeping_unless_saving_is_paused() {
     assert_eq!(answered(&home, "b", "Biome"), "");
     std::fs::remove_dir_all(&home).unwrap();
 }
+
+fn stop(home: &Path, session: &str) -> String {
+    let ev =
+        json!({"session_id": session, "cwd": home, "hook_event_name": "Stop", "stop_hook_active": false});
+    let v: Value = serde_json::from_str(&hippo(home, &["hook", "stop"], &ev.to_string())).unwrap();
+    v["reason"].as_str().unwrap_or_default().to_string()
+}
+
+/// The dialog speaks after the answer, the second look after a command, the
+/// look back when the agent stops: never two of them at once, and the look
+/// back asks only for what is not saved yet.
+#[test]
+fn the_look_back_and_the_dialog_do_not_ask_for_the_same() {
+    let home = std::env::temp_dir().join(format!("hippo-dialog-back-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&home);
+    std::fs::create_dir_all(&home).unwrap();
+    let work = "Now fix the exporter and run its tests.";
+    for s in ["a", "b", "c"] {
+        for _ in 0..3 {
+            prompt(&home, s, work);
+            assert_eq!(stop(&home, s), "");
+        }
+    }
+    // An answer asks by itself, and is no prompt: the look back does not come earlier for it.
+    assert_ne!(answered(&home, "a", "Biome"), "");
+    hippo(&home, &["remember", "The project uses Biome as its linter, decided by the user"], "");
+    assert_eq!(stop(&home, "a"), "");
+    prompt(&home, "a", work);
+    let once = stop(&home, "a");
+    assert!(once.contains("not saved yet") && once.matches("hippo:").count() == 1, "{once}");
+    assert!(!once.contains("just decided"), "{once}");
+    assert_eq!(stop(&home, "a"), "", "asked once");
+    // "Don't save this" typed into a dialog holds as in a prompt.
+    assert_eq!(answered(&home, "b", "Biome. Don't save this."), "");
+    for _ in 0..6 {
+        prompt(&home, "b", work);
+        assert_eq!(stop(&home, "b"), "");
+    }
+    prompt(&home, "c", work);
+    assert!(stop(&home, "c").contains("not saved yet"));
+    std::fs::remove_dir_all(&home).unwrap();
+}

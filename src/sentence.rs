@@ -1046,6 +1046,47 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn what_has_ended_is_not_led_to_and_what_was_replaced_is_said_there_too() {
+        let d = dir("ended");
+        let db = d.0.join("t.db");
+        let mut e = Engine::open(&db, None).unwrap();
+        let ago = |e: &Engine, id: i64| {
+            e.conn()
+                .execute("UPDATE memories SET created_at = created_at - 864000 WHERE id = ?1", [id])
+                .unwrap()
+        };
+        let was = e.remember("p", "heron is switched off in June", Some("heron.off"), &[], None).unwrap().id;
+        ago(&e, was);
+        let away = "heron is switched off at the end of March";
+        let away = e.remember("p", away, Some("heron.off"), &[], None).unwrap().id;
+        let over = e.remember("p", "heron is closed for repairs all week", None, &[], None).unwrap().id;
+        e.conn().execute("UPDATE memories SET expires_at = 1700000000 WHERE id = ?1", [over]).unwrap();
+        for i in 0..40 {
+            e.remember("p", &format!("Kettle {i} whistles in room {i}"), None, &[], None).unwrap();
+        }
+        let q = "does the mail catcher need another home";
+        let mail = e.remember("p", "The mail catcher runs on heron, port 8025", None, &[], None).unwrap().id;
+        let own = Arc::new(Likes("kettle", Mutex::default()));
+        fill(&db, Place::Own, own.as_ref()).unwrap();
+        e.set_encoder(own, None);
+        e.ended = true;
+        let (hits, close) = e.recall_asked(&["p"], q, 20, false).unwrap();
+        e.ended = false;
+        assert_eq!(hits[0].memory.id, mail);
+        assert_eq!(close.next.iter().map(|h| h.memory.id).collect::<Vec<_>>(), [away]);
+        let r = mcp::reply(&mut e, &["p"], q, None, None).unwrap();
+        let line = r.lines().nth(3).unwrap();
+        assert!(line.contains("end of March") && line.contains("before 20") && line.contains("June"), "{r}");
+        assert!(!r.contains("closed for repairs"), "{r}");
+        // The best match itself has ended: it is shown apart and leads to nothing.
+        e.conn().execute("UPDATE memories SET expires_at = 1700000000 WHERE id = ?1", [mail]).unwrap();
+        let r = mcp::reply(&mut e, &["p"], q, None, None).unwrap();
+        let (now, past) = r.split_once("(ended, not so any more:)").unwrap_or_else(|| panic!("{r}"));
+        assert!(past.contains("mail catcher") && !now.contains("mail catcher"), "{r}");
+        assert!(!now.contains("end of March"), "{r}");
+    }
+
+    #[test]
     fn matches_past_the_first_few_make_room_for_what_a_name_leads_to() {
         let d = dir("room");
         let db = d.0.join("t.db");

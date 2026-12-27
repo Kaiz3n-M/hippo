@@ -55,8 +55,13 @@ pub fn answered(event: &Value) -> Vec<Answered> {
 
 /// `OFFER`, if any of the answers may be one to keep; else nothing.
 pub fn offer(answers: &[Answered]) -> &'static str {
-    let unwanted = answers.iter().any(|a| a.answer.lines().any(about_saving));
-    if !unwanted && answers.iter().any(may_last) { OFFER } else { "" }
+    if !unwanted(answers) && answers.iter().any(may_last) { OFFER } else { "" }
+}
+
+/// Whether an answer says what to save or not: then no look back either
+/// (`session::no_pass`), as after a prompt that does.
+pub fn unwanted(answers: &[Answered]) -> bool {
+    answers.iter().any(|a| a.answer.lines().any(about_saving))
 }
 
 fn about_saving(line: &str) -> bool {

@@ -268,7 +268,9 @@ fn a_procedure_told_over_turns_is_asked_for_to_its_last_step() {
     assert_eq!(said[0].trim(), "{}", "two steps are not a procedure yet");
     assert!(said[1].contains("walked you through") && said[1].contains("./relctl tag 2.4.0"), "{}", said[1]);
     assert!(said[2].contains("./relctl channel open beta"), "asked again, as it went on: {}", said[2]);
-    assert_eq!(s.turn("thanks, what is next?", &["ls"]).trim(), "{}");
+    // The fourth prompt brings the look back over the session, not this again.
+    let next = s.turn("thanks, what is next?", &["ls"]);
+    assert!(!next.contains("walked you through") && !next.contains("./relctl"), "{next}");
     assert!(!said[1].contains("ghp_"), "{}", said[1]);
     // hippo keeps neither the prompts nor the commands.
     let state = std::fs::read_to_string(d.join("sessions/s1.json")).unwrap();
@@ -621,7 +623,8 @@ fn a_playbook_saved_half_way_is_asked_to_be_completed() {
     let said = s.turn(TURNS[2].0, TURNS[2].1);
     assert!(said.contains("playbook #1") && said.contains("./relctl channel open beta"), "{said}");
     assert!(!said.contains("./relctl bump"), "only what is missing: {said}");
-    assert_eq!(s.turn("great, thanks", &["ls"]).trim(), "{}");
+    let next = s.turn("great, thanks", &["ls"]);
+    assert!(!next.contains("playbook") && !next.contains("./relctl"), "{next}");
     std::fs::remove_dir_all(&d).unwrap();
 }
 

@@ -1,0 +1,12 @@
+Blind material, written after the commit of the rule (5b3107d), hashed before the first save:
+
+```
+441e732e1a40712f467266e39979f622c464408e9c8dce39c3e80f8a1051237b  material/projects.json
+36204ba914280558abf554053960662634c44995dbf2be490541ecd8a0501623  material/live.json
+1903ecaf9c09e2884d91b3735d798d3d135842159bc50efed98a8c4b03102f96  material/frostel-a.json
+999115b3e6363b5ad13396cbf3d69c5aa216b9fe7539c3500735bd0b1e1e6135  material/hollowin-a.json
+4359b07b535f5be05c0a0cb88f5947387977e05ebb9abee112d8eeefe90fca1e  material/marlspun-a.json
+8c77808a78169cd8bd53e333865f832e03b74945b60005ad8e22107d8da78c83  material/quillmere-b.json
+4aed6d34bad0e51c3f94e9bc435c6b3dbc3f6aa7c519065de4f21442adf09ac6  material/stonewick-b.json
+e8a44a836b34568c77ebbcf70eb0d543eb1df86daf4973d4c94b8eab442fd77f  material/velloway-b.json
+```

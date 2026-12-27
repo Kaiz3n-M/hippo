@@ -74,8 +74,20 @@ whichever `recall` showed; a fact that corrects one about you stays with your
 memories. The prompt hook adds one line to a message with words of change
 ("not on 6543 anymore", "we moved to…"; fixed patterns, `src/correct.rs`). And
 when a memory is saved under a new key, or states a change, and replaces
-nothing, the reply names the nearest older one. What was replaced is quoted in
+nothing, the reply names the nearest older one that is likely about the same
+thing. What was replaced is quoted in
 the reply and kept as history ([measured](../eval/correct/README.md)).
+
+**What was so before.** `recall` says beside a memory what it replaced, and
+until when: `before 2026-05-29: "Hanneke Bos is the contact"`. The prompt hook
+does so when the question is about the past. A memory whose `expires` date has
+passed is shown apart, at most two in a reply, under "(ended, not so any
+more:)", and no other memory leads to it (`src/past.rs`).
+
+**A key alone replaces nothing** when the new text is only a proposal and the old
+one is not, or is about another person on another weekday, or about another
+absence. Both are kept, and the reply says so and how to replace the old one
+anyway.
 
 When the prompt hook shows memories, it also asks the agent to look for the
 notes behind a value that it changes ("When you change a value in this

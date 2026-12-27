@@ -21,6 +21,11 @@ use std::path::{Path, PathBuf};
 
 /// Nudges per session, at most.
 pub const MAX_NUDGES: u32 = 2;
+/// Prompts (`tells`) after which the agent looks back over a session whatever it saved
+/// (`pass`), and those until it does again; how often at most.
+const PASS_AT: u32 = 4;
+const PASS_AGAIN: u32 = 8;
+const MAX_PASSES: u32 = 5;
 /// Teaching signals kept per session (the latest ones), and their length.
 const MAX_SIGNALS: usize = 3;
 const SIGNAL_CHARS: usize = 100;
@@ -53,6 +58,15 @@ pub struct State {
     pub nudges: u32,
     /// When the last nudge was sent; 0 if none.
     pub nudged_at: i64,
+    /// How many of `nudges` were passes over all that was said (`pass`), and
+    /// what `told` was at the last.
+    #[serde(default)]
+    pub passes: u32,
+    #[serde(default)]
+    pub passed: u32,
+    /// Prompts that told or asked for something, not only a question.
+    #[serde(default)]
+    pub told: u32,
     /// How far the transcript has been read.
     pub offset: u64,
     /// The project namespace the session runs in, and when a hook last saw
@@ -468,6 +482,10 @@ pub fn teaching(prompt: &str) -> Option<String> {
 pub fn on_prompt(st: &mut State, prompt: &str, now: i64) {
     st.prompts += 1;
     st.typed += 1;
+    st.told += u32::from(tells(prompt));
+    if prompt.split_inclusive(['.', '!', '?', ';', '\n']).any(capture::about_saving) {
+        no_pass(st);
+    }
     if let Some(s) = teaching(prompt) {
         st.signals.push(s);
         if st.signals.len() > MAX_SIGNALS {
@@ -710,6 +728,47 @@ pub fn nudge(st: &State, saved_since: impl Fn(i64) -> bool) -> Option<String> {
     ))
 }
 
+/// Whether a prompt says something beside its questions: a session that only
+/// asks teaches little, and is not to be held up.
+fn tells(prompt: &str) -> bool {
+    prompt
+        .split_inclusive(['.', '!', '?', '\n'])
+        .any(|s| !s.ends_with('?') && s.split_whitespace().count() >= 4)
+}
+
+/// One look back over what was said since the last, whatever was saved: an
+/// agent at work saves one of the facts in a message and lets the others go.
+pub fn pass(st: &mut State) -> Option<String> {
+    let due = st.passed + if st.passes == 0 { PASS_AT } else { PASS_AGAIN };
+    if st.passes >= MAX_PASSES || st.told < due {
+        return None;
+    }
+    let since = if st.passes == 0 { "from its start" } else { "since you last did this" };
+    st.passes += 1;
+    st.passed = st.told;
+    Some(format!(
+        "hippo: go through this session once more, {since}, fact by fact: what the user said, asides included, \
+         and what you read in files, logs and output. Save with hippo's remember tool each lasting fact that a later \
+         session may need and that is not saved yet, seldom more than six: {WHAT}. All calls in one message, one \
+         self-contained sentence each, with every name, value and reason, and the file it stands in; if it changes \
+         a saved one, with replaces=<id>. Skip the work itself, which git holds (what was changed, tested or run, a \
+         bug that is fixed now), what single log lines, runs or records showed (save the limit or rule behind \
+         them), what is open or unknown, what holds only for these days, your own instructions and this sandbox, \
+         secrets, what the user asked not to keep, and what the code explains by itself. Then stop, without a \
+         comment on this."
+    ))
+}
+
+/// No look back in this session any more: it would go over what was said while
+/// saving was paused, or what the user asked not to keep.
+pub fn no_pass(st: &mut State) {
+    st.passes = MAX_PASSES;
+}
+
+/// What is worth saving, for the look back and the summary.
+const WHAT: &str = "a preference, a convention, a decision and its reason, a cause that took effort to find, who does, knows or \
+    decides what, a date or an absence, a customer's wish, limit or contract, a host, port, setting, limit or owner";
+
 /// After a nudge, counting starts again.
 pub fn mark_nudged(st: &mut State, now: i64) {
     st.nudges += 1;
@@ -722,14 +781,16 @@ pub fn mark_nudged(st: &mut State, now: i64) {
 
 /// PreCompact: what the compaction summary should keep, so facts from the
 /// dropped turns can still be saved after it.
-pub const PRE_COMPACT: &str = "In the summary, under the heading \"Not yet saved to hippo\", list any \
-    durable facts from this conversation that were not saved with hippo's remember tool: user \
-    preferences or corrections, project conventions, decisions and their reasons, fixes found after \
-    effort. Write \"none\" if there are none.";
+pub const PRE_COMPACT: &str = "In the summary, under the heading \"Not yet saved to hippo\", go through this \
+    conversation fact by fact, asides included, and list each fact that a later session may need and that was \
+    not saved with hippo's remember tool: preferences or corrections, conventions, decisions and their reasons, \
+    causes and fixes found, who does or decides what, dates and absences, customers' wishes, and the hosts, \
+    ports, settings, limits and owners read in files, each with its file. One line each, with the names and \
+    values. Not the changes made, nor what the user asked not to keep. Write \"none\" if there are none.";
 
 /// Added to the brief after compaction.
-pub const AFTER_COMPACT: &str = "If the summary lists facts \"Not yet saved to hippo\", save the durable \
-    ones now with hippo's remember tool.";
+pub const AFTER_COMPACT: &str = "If the summary lists facts \"Not yet saved to hippo\", save them now \
+    with hippo's remember tool, one call each, all in one message.";
 
 #[cfg(test)]
 mod tests {
@@ -810,6 +871,30 @@ mod tests {
         assert!(teaching("fix the failing test").is_none());
         assert!(teaching("```\nwe always use tabs\n```").is_none());
         assert!(teaching("/compact keep the reason").is_none());
+    }
+
+    #[test]
+    fn looks_back_every_few_prompts_unless_something_was_not_to_be_kept() {
+        let mut s = State::default();
+        let mut at = Vec::new();
+        for n in 1..=30 {
+            on_prompt(&mut s, "fix the exporter and run the tests", 100 + n);
+            if pass(&mut s).is_some() {
+                at.push(n);
+            }
+        }
+        assert_eq!(at, [4, 12, 20, 28]);
+        let mut s = State::default();
+        on_prompt(&mut s, "Please don't save this, but my sister is ill. Fix the exporter.", 100);
+        for n in 0..20 {
+            on_prompt(&mut s, "and the tests of the importer too", 101 + n);
+            assert!(pass(&mut s).is_none());
+        }
+        let mut s = State::default();
+        for n in 0..20 {
+            on_prompt(&mut s, "Who is responsible for running the recall send now?", 100 + n);
+            assert!(pass(&mut s).is_none());
+        }
     }
 
     #[test]

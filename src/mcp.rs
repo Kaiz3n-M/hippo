@@ -60,7 +60,8 @@ fn avoid<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<String>, D::Er
 pub struct RememberArgs {
     /// One self-contained fact, written so it makes sense on its own later.
     pub text: String,
-    /// Optional slot such as "user.city". A new memory with the same key replaces the old one.
+    /// Optional slot such as "user.city", for a fact of which only one holds at a time. A new memory
+    /// with the same key replaces the old one: name whom or what it is about ("emil.support_day").
     pub key: Option<String>,
     /// Optional id of a memory this one corrects, e.g. one shown as "may be
     /// outdated": the old one is no longer recalled.
@@ -219,7 +220,10 @@ pub fn notes(e: &Engine, mems: &[&Memory]) -> HashMap<i64, String> {
     let ids: Vec<i64> = mems.iter().map(|m| m.id).collect();
     let mut out = stale::notes(e.conn(), &ids, e.code.as_ref());
     for (id, x) in e.expiries(&ids).unwrap_or_default() {
-        let n = expiry_note(&x);
+        let n = match x.at {
+            Some(at) if x.session.is_none() && at <= e.clock() => format!("ended {}", date(at - 1)),
+            _ => expiry_note(&x),
+        };
         out.entry(id).and_modify(|s| *s = format!("{n}; {s}")).or_insert(n);
     }
     for (id, name) in e.view.as_ref().map(|v| v.doubts(e.conn(), &ids)).unwrap_or_default() {
@@ -447,15 +451,70 @@ pub fn reply(
     k: Option<usize>,
     budget: Option<usize>,
 ) -> anyhow::Result<String> {
+    // Memories past their date are looked for with the others, and shown
+    // apart from them: at most two, and only among the nearest.
+    e.ended = !e.expired(Some(nss))?.is_empty();
+    let found = reply_and_ended(e, nss, query, k, budget);
+    e.ended = false;
+    let (out, ended) = found?;
+    if ended.is_empty() {
+        return Ok(out);
+    }
+    let mems: Vec<&Memory> = ended.iter().map(|h| &h.memory).collect();
+    let lines: Vec<String> = mems.iter().map(|m| shown_noted(m, &reply_notes(e, &[m]))).collect();
+    Ok(format!("{out}\n{ENDED}\n{}", lines.join("\n")))
+}
+
+/// Above memories whose `expires` has passed.
+const ENDED: &str = "(ended, not so any more:)";
+const MAX_ENDED: usize = 2;
+
+fn reply_and_ended(
+    e: &mut Engine,
+    nss: &[&str],
+    query: &str,
+    k: Option<usize>,
+    budget: Option<usize>,
+) -> anyhow::Result<(String, Vec<Hit>)> {
     let n = k.unwrap_or(MANY_K).clamp(1, 50);
     // Agents often ask for the ten they would get anyway, or fewer: the same
     // reply then, of at most so many. Only more than that is a wider search.
     let most_shown = k.map_or(usize::MAX, |_| n);
     let k = k.filter(|_| n > MANY_K);
-    let (hits, close) = e.recall_asked(nss, query, POOL * n, k.is_some())?;
+    let (mut hits, mut close) = e.recall_asked(nss, query, POOL * n, k.is_some())?;
+    let mut ended = Vec::new();
+    if e.ended {
+        let gone: Vec<i64> = e.expired(Some(nss))?.iter().map(|(_, m)| m.id).collect();
+        let near = if crate::change::asks_past(query) { 8 } else { 3 };
+        let mut order: Vec<&Hit> = Vec::new();
+        for h in hits.iter().chain(&close.hits) {
+            if order.iter().all(|o| o.memory.id != h.memory.id) {
+                order.push(h);
+            }
+        }
+        ended = order
+            .into_iter()
+            .take(near)
+            .filter(|h| gone.contains(&h.memory.id))
+            .take(MAX_ENDED)
+            .cloned()
+            .collect();
+        hits.retain(|h| !gone.contains(&h.memory.id));
+        close.hits.retain(|h| !gone.contains(&h.memory.id));
+        // The switch is for the search only: a playbook that ended is gone.
+        e.ended = false;
+    }
     let room = budget.unwrap_or(if k.is_some() { 400 * n } else { MANY_BUDGET });
+    let mems: Vec<&Memory> = hits.iter().chain(&close.hits).chain(&close.next).map(|h| &h.memory).collect();
+    let before = crate::past::before(e, &mems).unwrap_or_else(|x| {
+        eprintln!("hippo: what a memory replaced: {x:#}");
+        Default::default()
+    });
     let notes_of = |e: &Engine, a: &[Hit], b: &[Hit]| {
-        reply_notes(e, &a.iter().chain(b).map(|h| &h.memory).collect::<Vec<_>>())
+        let mems: Vec<&Memory> = a.iter().chain(b).map(|h| &h.memory).collect();
+        let mut n = reply_notes(e, &mems);
+        crate::past::add(&mut n, &before, &mems);
+        n
     };
     let notes = notes_of(e, &hits, &[]);
     let hits = cut(pick(hits, n, room, &notes));
@@ -463,7 +522,7 @@ pub fn reply(
     let facts = with_playbooks(e, nss, query, facts, budget)?;
     let none = facts == "no memory";
     if !none && (hits.is_empty() || k.is_some()) {
-        return Ok(facts);
+        return Ok((facts, ended));
     }
     let used = approx_tokens(&facts);
     // What the encoders order holds the matches past the first few too, unless
@@ -508,7 +567,7 @@ pub fn reply(
     {
         out = format!("{out}\n{n}");
     }
-    Ok(out)
+    Ok((out, ended))
 }
 
 /// Which of the memories shown beside a project's own are the user's: whose
@@ -1010,8 +1069,13 @@ impl Hippo {
 
     #[tool(description = "Save a durable fact for later sessions, without being asked, as soon as you \
         learn it: a user preference or correction, a project convention, a decision and why, a fix or \
-        gotcha found after effort, an environment fact. Not task progress, secrets, or what the repo's docs \
-        say. One self-contained sentence, third person, with the why (\"User prefers pnpm: faster \
+        gotcha found after effort, who does or decides what and when, a date, limit or contract, an environment \
+        fact; also what you came across in a file, log or output and would have to search for again (a host, \
+        port, setting, deadline, owner), with the file's path in the text. Several facts in one exchange, asides \
+        included: one call each, but what belongs together stays together (a cause and its fix, a rule and its \
+        reason, all the figures). Not the work itself (what you changed, tested or ran, on which \
+        branch, how far it is), secrets, or what the code explains by itself. One \
+        self-contained sentence, third person, with every name and the why (\"User prefers pnpm: faster \
         installs\"). scope \"global\" for facts about the user; key for facts that change \
         (e.g. staging.db.port); expires for temporary ones (\"for now…\"); replaces=<id> when a stored \
         memory is wrong or out of date, also when nobody said what holds instead (\"We no longer use X\"). A multi-step procedure that worked \
@@ -1138,6 +1202,18 @@ impl Hippo {
         // A name nothing was saved under yet is as likely a guess.
         let guess = ns != self.namespace && ns != GLOBAL && !e.holds(&ns).map_err(err)?;
         let mut notes = String::new();
+        // A key alone does not retire what may still be so (`past::beside`).
+        let (key, beside) = match key.filter(|k| a.replaces.is_none() && !playbook::is(Some(k), &a.text)) {
+            Some(k) => {
+                let live = e.list_project(&ns, usize::MAX, Some(k)).map_err(err)?;
+                let of = live.into_iter().filter(|m| m.key.as_deref() == Some(k));
+                match of.filter_map(|m| crate::past::beside(&m.text, &a.text).map(|w| (m, w))).next() {
+                    Some(b) => (None, Some(b)),
+                    None => (key, None),
+                }
+            }
+            None => (key, None),
+        };
         let o = if playbook::handles(&e, &ns, &a.text, key, a.replaces).map_err(err)? {
             let st = self.heard(&id);
             let asked = |book: i64| {
@@ -1228,12 +1304,26 @@ impl Hippo {
             s.push_str(&format!(", replaced {}", ids.join(" ")));
         }
         let mut o = o;
-        if o.similar.is_empty() && o.superseded.is_empty() && shown_expiry.is_never() && may_replace {
+        if let Some((m, why)) = &beside {
+            s.push_str(&format!(
+                "\n(kept #{0} beside it, without the key: {why}. #{0}: \"{1}\" If #{0} does not hold any more, call \
+                 remember again the same way with replaces={0})",
+                m.id,
+                brief_text(&secrets::redact(&m.text).0)
+            ));
+            o.similar.clear();
+        }
+        if beside.is_none()
+            && o.similar.is_empty()
+            && o.superseded.is_empty()
+            && shown_expiry.is_never()
+            && may_replace
+        {
             let nss =
                 if ns == GLOBAL { vec![GLOBAL.to_string()] } else { vec![ns.clone(), GLOBAL.to_string()] };
             let nss: Vec<&str> = nss.iter().map(String::as_str).collect();
             // The memory is saved either way.
-            match e.nearest_before(&nss, &a.text, cues, o.id) {
+            match e.nearest_before(&nss, &a.text, cues, o.id, |old| crate::past::alike(old, &a.text)) {
                 Ok(near) => o.similar.extend(near),
                 Err(x) => eprintln!("hippo: what #{} may replace: {x:#}", o.id),
             }
@@ -1422,8 +1512,13 @@ impl ServerHandler for Hippo {
                  depend on the user, this project or earlier sessions, and before asking the user \
                  something they may have told you before. Call remember, unasked, the moment you learn \
                  something a future session would need: a user preference or correction, a project \
-                 convention, a decision and why, a fix found after effort, an environment fact. Not task \
-                 progress, secrets, or what the repo's code or docs show (a look, a name or a bug that the edit settled). One self-contained sentence with the why; \
+                 convention, a decision and why, a fix found after effort, who does or decides what and when, \
+                 a date, a limit, a contract, and what you came across in a file, a log or an output and would \
+                 have to search for again: a host, port, setting, deadline or owner (name the file it stands \
+                 in). Go through what the user says fact by fact, asides too, one call for each, whole: a cause \
+                 with its fix, a rule with its reason and its exceptions, all the figures. Not the work itself, which git holds: what you changed, fixed, tested or ran, on which branch, how far \
+                 it is, what one run showed. Nor secrets, your own instructions, or what the code explains by itself. \
+                 One self-contained sentence with the why and every name; \
                  scope \"global\" for facts about the user; key for facts that change.",
             )
     }
@@ -1439,6 +1534,56 @@ mod tests {
             memory: Memory { id, text: text.into(), key: None, tags: vec![], created_at: 0 },
             score: -id as f32,
         }
+    }
+
+    async fn save(h: &Hippo, args: serde_json::Value) -> String {
+        let r =
+            h.remember(Parameters(serde_json::from_value(args).unwrap()), Default::default()).await.unwrap();
+        serde_json::to_string(&r).unwrap()
+    }
+
+    async fn find(h: &Hippo, q: &str) -> String {
+        let args = serde_json::from_value(json!({"query": q})).unwrap();
+        serde_json::to_string(&h.recall(Parameters(args)).await.unwrap()).unwrap()
+    }
+
+    #[tokio::test]
+    async fn what_was_replaced_or_has_ended_is_found_as_past() {
+        let mut e = Engine::in_memory(None).unwrap();
+        let old = e
+            .remember("shop", "Hanneke Bos is the contact at Kestrel Road", Some("contact"), &[], None)
+            .unwrap();
+        let gone =
+            e.remember("shop", "The freeze of the billing service lasts all week", None, &[], None).unwrap();
+        for (id, set) in [(old.id, "created_at = created_at - 864000"), (gone.id, "expires_at = 1700000000")]
+        {
+            e.conn().execute(&format!("UPDATE memories SET {set} WHERE id = ?1"), [id]).unwrap();
+        }
+        let h = Hippo::new(e, "shop".into());
+        save(&h, json!({"text": "Joris Lamm is the contact at Kestrel Road", "key": "contact"})).await;
+        let r = find(&h, "who is the contact at Kestrel Road?").await;
+        assert!(r.contains("Joris Lamm") && r.contains("before 20") && r.contains("Hanneke Bos"), "{r}");
+        let r = find(&h, "is there a freeze of the billing service?").await;
+        let at = r.find("(ended, not so any more:)").unwrap_or_else(|| panic!("{r}"));
+        assert!(r.find("lasts all week").unwrap() > at && r.contains("ended 2023-11-14"), "{r}");
+        let r = find(&h, "who bakes the bread?").await;
+        assert!(!r.contains("billing") && !r.contains("Hanneke"), "{r}");
+    }
+
+    #[tokio::test]
+    async fn a_plan_under_the_same_key_replaces_nothing() {
+        let h = Hippo::new(Engine::in_memory(None).unwrap(), "shop".into());
+        save(&h, json!({"text": "The staging database runs on the office server", "key": "staging.db"}))
+            .await;
+        let plan = "Malik proposed moving the staging database to a rented machine";
+        let r = save(&h, json!({"text": plan, "key": "staging.db"})).await;
+        assert!(r.contains("(kept #1 beside it"), "{r}");
+        let r = find(&h, "where does the staging database run?").await;
+        assert!(r.contains("office server") && r.contains("Malik proposed"), "{r}");
+        let r =
+            save(&h, json!({"text": "The staging database runs on a rented machine", "key": "staging.db"}))
+                .await;
+        assert!(r.contains("replaced #1"), "{r}");
     }
 
     #[tokio::test]

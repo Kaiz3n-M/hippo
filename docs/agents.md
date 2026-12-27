@@ -212,9 +212,10 @@ the right things at the right moments.
   that at each call; the work goes on. `HIPPO_SECOND_LOOK=0` turns it off
   ([measured](../eval/second/README.md)). If you set hippo up before 0.21, run
   `hippo setup claude-code` once more.
-- **When the agent stops** (Claude Code, Codex), hippo checks whether the
-  session taught something that nobody saved, and if so asks the agent, once,
-  to save what is durable. See [Save nudges](#save-nudges).
+- **When the agent stops** (Claude Code, Codex), hippo asks it every few
+  messages to go through the session for facts it did not save: see
+  [The look back](#the-look-back). In between it checks whether the session
+  taught something that nobody saved: see [Save nudges](#save-nudges).
 - **After a question dialog** (Claude Code), it asks the agent to save the
   answers that later work depends on. It is silent when saving is paused, after
   permission questions, and when the answer holds for now only
@@ -237,15 +238,52 @@ Code, Codex and Factory Droid read plain text.
 The MCP server's instructions and the `remember` tool's description tell the
 agent to save, without being asked and as soon as it learns them: user
 preferences and corrections, project conventions, decisions with their
-reasons, fixes found after effort, and environment facts. Not task progress,
-secrets, or what the repo's docs already say. Each memory is one
-self-contained sentence with the why, `scope: "global"` for facts about the
+reasons, fixes found after effort, who does or decides what and when, dates,
+limits and contracts, and what it met in a file or a log and would have to
+search for again (a host, port, setting, deadline or owner, with the file's
+name). It is to go through what the user says fact by fact, asides too. Not the
+work itself, which git holds, secrets, or what the code explains by itself. Each
+memory is one self-contained sentence with every name and the why, `scope: "global"` for facts about the
 user, a `key` for facts that change, and [cues](how-it-works.md#cues): other
 words it may be asked for by. They also tell it to `recall` before
-asking the user something they may have said in an earlier session. This adds
-about 90 tokens to the agent's context, once per session (about 320 in all for
-the instructions and the two descriptions, up from about 230). How to write a
-[playbook](how-it-works.md#playbooks) adds about 80 more.
+asking the user something they may have said in an earlier session. The
+instructions and the tools' definitions are read once per session; in 0.23 they
+grew by about 260 tokens.
+
+### The look back
+
+An agent at work saves one of the facts in a message and lets the others go. So
+after the fourth message that says more than a question, and then after every
+eighth, at most five times in a session, the Stop hook asks the agent to go
+through the session once more and save what a later session may need and what is
+not saved yet, seldom more than six facts. It leaves out the work itself, what
+holds only for these days, and what the user asked not to keep. When a session
+only asks questions it never comes. Nor does it, for the rest of the session,
+once saving was paused or you said not to save something, in a message or in a
+question dialog. When it is due it takes the place of the general question below,
+so the agent is asked once.
+
+It asks only for what is missing: what was saved after a question dialog, or shown
+[while the agent worked](#what-the-hooks-do), is stored already.
+
+**In a blind test** ([eval/save](../eval/save/README.md)) Claude Code (Haiku 5.5)
+worked in 16 small repositories for two sessions of five messages. In a new
+session six weeks later it answered 86% of the questions about them right, with
+the files at hand; with 0.19.1 it was 33%. This is for all that changed in 0.23;
+in development the look back did most of it. **What it costs:**
+
+- the work was 29% dearer and took 24% more steps; with the later questions,
+  which got cheaper, 16%. A later session starts with about 1,000 tokens more;
+- more is saved that only mattered for one task, or is wrong: in conversations
+  without files 19.1% of saves, up from 9.8%; in the real sessions 14.6%,
+  repeats and outdated notes included. A third of what was saved there stands
+  in the project's files as well;
+- in the real sessions 3.3 outdated notes for every 100 facts were left
+  standing, up from none.
+
+`HIPPO_NO_LOOK_BACK=1` turns it off; the fuller instructions stay. It was
+measured in Claude Code with one model, in short sessions in English; Codex has
+the same hook but was not tested.
 
 ### Save nudges
 
