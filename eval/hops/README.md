@@ -1,7 +1,7 @@
 # The second half of an answer
 
 "Is there a gap coming in the alerting for the photo store?" Its disk alarm pages only Tobias, says one note; Tobias is on leave from May, says another. The question names neither him nor his leave. In
-[stage 1 against Mem0](../compare/BIG3.md) hippo and Mem0 both answered only 45 to 59% of such questions.
+the first stage of the comparison with Mem0 (eval/compare), on notes given as they are, hippo answered 17 of 29 such questions and, with both given equal room, 14; Mem0 16 and 16. On facts drawn from conversations Mem0 was ahead: 11 and 12 of 17 against 7 and 7, Haiku writing the notes.
 
 ## Where they are lost
 
@@ -59,4 +59,43 @@ with a language model). Here the gate is the encoders' score; the judge, with ou
 In a `recall` reply with the encoders' order, the best match leads to up to two memories, placed behind the first three: those with the highest sum of nearness to the question and 0.65 times the share of rare words (squared rarity, words of the question and of `also` left out, a name double).
 The reply keeps its length, so they take the place of the last ones. No model, no file, no word in a tool's text. The prompt hook, `about`, `remember`'s note on an older memory, `k` above 10 and stores without the encoders are as they were.
 
-On real servers, the first form (always two, names not doubled) and then what is tested below:
+**On real servers**, 0.19.1 (in the lower half 0.19.0) and then this; tokens a reply are the same to within one. The first two rows chose the numbers, the others are sets used up before or public ones (LoCoMo: the five conversations of its development part; LongMemEval_S: 70 of its even questions):
+
+| | | all needed in one reply | one fact, in the reply |
+|---|---|---:|---:|
+| the six projects | small | 98, **127** of 240: +12.1 points (+7.9 to +16.7) | 129, 129 of 139 |
+| | large | 74, **109** of 240: +14.6 (+10.0 to +19.6) | 122, 121 of 139 |
+| the same, Haiku having added cues to each note | small | 105, **138** of 240: +13.8 (+9.6 to +18.3) | 132, 130 of 139 |
+| | large | 77, **120** of 240: +17.9 (+12.9 to +22.9) | 126, 125 of 139 |
+| two of them behind 9,750 other notes | | 17, **30** of 87 | 42, 41 of 47 |
+| [eval/several](../several/README.md) | alone; 900 more | 105, 107 of 120; 95, 98 | |
+| LoCoMo, multi-hop and single-hop | | 43, 44 of 142 | 339, 335 of 418 |
+| LongMemEval_S, several and one | | 42, 42 of 49 | 21, 21 of 21 |
+
+Chats gain nothing: a turn of a conversation shares few rare words with the one that completes it. The four single facts lost in LoCoMo are the price to watch.
+
+**Answers** of an earlier form (names not doubled), half of the questions, small, Haiku with up to two further calls: linked right 52.7 to 58.2% of 110 (+5.5, -0.9 to +11.8), wrong 20.0 to 14.5%, further calls 28 to 18; one fact and near-duplicates right 94 and 93 of 98; nothing stored, wrong 3 and 3 of 58.
+With all it needed in the first reply Haiku was right in 57 of 61 cases, with a part in 1 of 43. A reader who calls again makes up for some of what the first reply lacks, so answers gain less than replies do.
+
+**Time**, both builds by turns, median: 121.5 and 117.1 ms small, 78.3 and 81.2 ms with 10,000 notes (load 18 to 24 from other work; pair by pair -1.5 and 0.0 ms).
+
+## The rule for the blind test, written before its material exists
+
+**Material.** `gen.py WORK blind`: six other invented projects, the same briefs and counts, 1,000 new unrelated notes. Only counts are looked at before the run. **Builds:** *old* is 0.19.1 (e091a83), *new* this branch on top of it, both release builds of this Mac (SHA-256 9d943fa5c884bbd4... and 9b4a509018e4d32a...).
+**Stores** as above, small and large, filled by the old build, notes without cues. Each build answers the calls through two servers in turn, and a third decides where they differ. Haiku 5.5 writes the call of each question once, for both. **Reading:** Haiku answers from the reply with the real definition and may call twice more, each build answering its own calls; one reading; all questions in the small store, the linked ones and those
+that nothing answers in the large one. Sonnet 5.6 marks the answers against the reference, without knowing the build. Ranges are 95% over questions (bootstrap, a question's two stores together where both are meant). Run once.
+
+It ships only if all of this holds, *new* against *old*:
+
+1. **Linked, all needed notes in the first reply:** more in each store, the lower end above 0 in each.
+2. **Linked, right answers,** mean of the two stores: at least +4 points, the lower end above 0.
+3. **One fact and near-duplicates, the needed note in the first reply:** at most 1.5 points fewer in the mean of the two stores. (For near-duplicates it is the one of the three that shares most of its words with question and answer.)
+4. **One fact and near-duplicates, right answers,** small: at most 2 points fewer, the lower end above -6.
+5. **Nothing stored, wrong answers,** mean of the two stores: at most 1.5 points more, the upper end at most +5.
+6. **Linked, wrong answers,** mean of the two stores: not more.
+7. **Tokens:** the first reply at most 2% longer in each store; all replies a question together at most 3% longer over all that is read.
+8. **Time:** the median `recall`, both builds by turns, no build running: at most 15% more in a small store and in one of 10,000.
+9. **10,000 notes** (windrow and gantry behind 9,750 others): linked, all in the first reply, more often; one fact at most one question fewer of about 45.
+10. **Silence:** `hippo bench` on every set of the gates gives the same output as the old build, and the prompt hook, which nobody asked, the same bytes on all blind questions (it has a deadline, so on a busy machine a build can differ from itself: a difference counts if it is there again when asked twice more).
+
+The program is [blind.sh](blind.sh). Where both builds show Haiku the same text, it reads it once for both. This costs some 3,600 model calls, at most two at a time. A call cut off by sleep, network or a limit is repeated by the class that makes it, whatever it said. What fails stays out, and no bar is moved.

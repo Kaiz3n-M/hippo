@@ -89,7 +89,7 @@ class Server:
         self.call("recall", query="warm up")
         for _ in range(3000):
             c = sqlite3.connect(self.db, timeout=20)
-            n = c.execute("SELECT count(*) FROM memories WHERE superseded_by IS NULL AND (enc IS NULL OR enc2 IS NULL)").fetchone()[0]
+            n = c.execute("SELECT count(*) FROM memories m LEFT JOIN cue_vectors v ON v.id = m.id WHERE superseded_by IS NULL AND (coalesce(v.enc, m.enc) IS NULL OR coalesce(v.enc2, m.enc2) IS NULL)").fetchone()[0]
             c.close()
             if not n:
                 break
@@ -167,17 +167,26 @@ def holds(q, reply):
 
 
 def replay(a, d, worlds):
+    """Each store by two servers one after the other; where they differ (it was seen once, for a whole server) a third decides."""
     wrote, out = json.load(open(f"{a.w}/calls-{a.part}.json", encoding="utf-8")), {}
     ms = collections.defaultdict(list)
+
+    def one(w, z):
+        s, r = Server(a.w, a.bin, f"{a.w}/stores/{w}-{z}.db", w, a.env).ready(), {}
+        for q in d["queries"]:
+            if q["world"] == w:
+                t = time.perf_counter()
+                r[f"{z}|{q['id']}"] = s.call("recall", **wrote[q["id"]])
+                ms[z].append(1e3 * (time.perf_counter() - t))
+        s.close()
+        return r
     for w in worlds:
         for z in a.sizes:
-            s = Server(a.w, a.bin, f"{a.w}/stores/{w}-{z}.db", w, a.env).ready()
-            for q in d["queries"]:
-                if q["world"] == w:
-                    t = time.perf_counter()
-                    out[f"{z}|{q['id']}"] = s.call("recall", **wrote[q["id"]])
-                    ms[z].append(1e3 * (time.perf_counter() - t))
-            s.close()
+            r = [one(w, z), one(w, z)]
+            if r[0] != r[1]:
+                r.append(one(w, z))
+                print(w, z, "two servers differ in", sum(r[0][k] != r[1][k] for k in r[0]), "replies; no two of three alike in", sum(len({x[k] for x in r}) == 3 for k in r[0]), flush=True)
+            out |= {k: collections.Counter(x[k] for x in r).most_common(1)[0][0] for k in r[0]}
     json.dump(out, open(f"{a.w}/replies-{a.part}-{a.tag}.json", "w", encoding="utf-8"), indent=0)
     for z in a.sizes:
         row = []
@@ -198,7 +207,7 @@ def reader(a, d, worlds):
     shown = lambda call, r: f"<tool_call>{json.dumps(call, ensure_ascii=False)}</tool_call>\n<tool_result>\n{r}\n</tool_result>\n\n"  # noqa: E731
     qs = {q["id"]: q for q in d["queries"]}
     work = [{"at": at, "rep": rep, "text": f"User: {qs[at.split('|')[1]]['q']}\n\n" + shown(wrote[at.split("|")[1]], r), "seen": r, "more": 0, "ans": None}
-            for at, r in got.items() if at.split("|")[0] in a.sizes and part_of(at.split("|")[1], a.share) for rep in range(a.reps)]
+            for at, r in got.items() if at.split("|")[0] in a.sizes and part_of(at.split("|")[1], a.share) and (at[0] == "s" or qs[at.split("|")[1]]["kind"].startswith(tuple(a.large))) for rep in range(a.reps)]
     s = Server(a.w, a.bin, f"{a.w}/stores/{worlds[0]}-small.db", worlds[0])
     tool = tool_text(s)
     s.close()
@@ -260,6 +269,8 @@ def score(a, d, worlds):
     for z in a.sizes:
         for k in KINDS:
             ids = [i for i in mean[old] if i.startswith(z) and qs[i.split("|")[1]]["kind"].startswith(k)]
+            if not ids:
+                continue
             print(f"\n{z}, {k}, {len(ids)} questions")
             for what, name in (("R", "right"), ("W", "wrong"), ("first", "all needed seen"), ("more", "further calls"), ("tokens", "tokens")):
                 v = {t: [statistics.fmean(mean[t][i][what]) for i in ids] for t in a.tags}
@@ -374,6 +385,7 @@ def main():
     ap.add_argument("--bins", nargs=2)
     ap.add_argument("--sizes", nargs="+", default=list(SIZES))
     ap.add_argument("--share", type=float, default=1, help="read only this share of the questions")
+    ap.add_argument("--large", nargs="+", default=["linked", "none"], help="the kinds that are read in the large store too")
     ap.add_argument("--reps", type=int, default=1)
     ap.add_argument("--env", action="append", default=[])
     ap.add_argument("--max-usd", type=float, default=60)

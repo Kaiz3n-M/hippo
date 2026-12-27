@@ -20,7 +20,6 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "closest
 from run import HAIKU, SONNET, Claude  # noqa: E402
 
 
-
 class Few(Claude):
     """No more than two model calls at once, whatever the threads."""
     turn = threading.Semaphore(2)
