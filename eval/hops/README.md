@@ -101,3 +101,28 @@ It ships only if all of this holds, *new* against *old*:
 The program is [blind.sh](blind.sh). Where both builds show Haiku the same text, it reads it once for both. This costs some 3,600 model calls, at most two at a time. A call cut off by sleep, network or a limit is repeated by the class that makes it, whatever it said. What fails stays out, and no bar is moved.
 
 **Changed after the rule was committed,** before any store or reply existed: the writer put one project's list of cases (marlowe) into an object, four times, and `gen.py` could not read it and stopped. It now takes the list out. Only the form of those answers was looked at; the other five projects were finished and stay as they were.
+
+## Result, 27 December 2026: every point holds
+
+2,466 notes, 576 questions: 259 linked, 139 with one fact, 47 near-duplicates, 131 that nothing stored answers (SHA-256 of the material 516460ee9a999e5e...). Ranges as in the rule.
+
+| | 0.19.1 | this | |
+|---|---:|---:|---|
+| 1. linked, all needed in the first reply, small | 38.2% | **55.6%** | +17.4 (+12.7 to +22.4), 47 won, 2 lost |
+| the same, large | 29.7% | **48.6%** | +18.9 (+13.9 to +23.9), 51 and 2 |
+| 2. linked, right answers, both stores | 48.3% | **60.0%** | +11.8 (+7.7 to +16.0) |
+| small; large | 51.4; 45.2% | 62.9; 57.1% | +11.6 (+6.6 to +16.6); +12.0 (+6.9 to +17.0) |
+| 3. one fact and near, needed note in the first reply (186) | 94.1% | 93.8% | -0.3 (-1.9 to +1.3) |
+| 4. their right answers, small | 94.6% | 94.6% | 0.0 (-3.8 to +3.8), 6 and 6 |
+| 5. nothing stored, wrong answers | 5.7% | 3.4% | -2.3 (-5.3 to +0.4) |
+| 6. linked, wrong answers | 13.9% | 13.1% | -0.8 (-3.7 to +2.1); large alone 14.7 to 15.1% |
+| 7. tokens, first reply, small; large | 384.9; 422.7 | 384.8; 422.4 | all replies a question 503.9 to 490.9 (-2.6%); further calls 233 to 207 on 966 |
+| 8. median time, small; 10,000 notes | 33.4; 40.8 ms | 33.2; 40.5 ms | load 5, no build running |
+| 9. 10,000 notes: linked; one fact | 23 of 83; 38 of 46 | 29; 39 | +7.2 (0.0 to +14.5) |
+| 10. gates; prompt hook | | | the same numbers in all eight; 576 of 576 the same |
+
+- In the gates' tables the order of some rows differs. It differs between runs of the old builds too; sorted, the outputs are the same.
+- The usage limit cut the second build's reading off once. It was taken up again from the calls already kept; none was made anew for what it said. No two servers differed in a replay. One of 576 calls was not readable, and the question itself was asked instead.
+- **What is left:** 40% of the linked questions are still not answered rightly, and in a large store every second one lacks a note in the first reply.
+- **What this does not show:** material and marks come from one model (Sonnet 5.6), the reader is another small one (Haiku 5.5), one reading each. The notes are invented, short and tidy. In chats (LoCoMo) nothing is gained and 4 of 418 single facts left the reply. With 10,000 notes only replies were compared, not answers.
+- Cost: 5,405 calls, $35.81 at list price; 3,580 and $19.62 of it for the blind test.
