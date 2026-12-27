@@ -39,6 +39,7 @@ mod playbook_eval;
 mod private;
 mod project;
 mod rerank;
+mod reread;
 mod review;
 mod routine;
 mod rules;
@@ -383,7 +384,8 @@ enum Cmd {
     /// Code's memory folder, any .md file), the databases of
     /// mcp-memory-service and claude-mem, JSON exports of those and of mem0,
     /// the reference MCP memory server's memory.jsonl, and `hippo export`.
-    /// The files are only read. Importing again adds only what is new.
+    /// The files are only read. Importing again adds what is new, and what
+    /// changed in a Markdown file takes the place of what it said before.
     ///
     /// Without a path: finds what agents keep for this project and for you,
     /// shows what would be saved, and saves it with --yes.
@@ -407,6 +409,10 @@ enum Cmd {
         /// Also save what an earlier import saved and is gone since.
         #[arg(long)]
         again: bool,
+        /// Remove for good what the files it was imported from no longer say
+        /// (without this it is listed, and a person at a terminal is asked).
+        #[arg(long)]
+        prune: bool,
         /// From claude-mem, take every observation, not only decisions and discoveries.
         #[arg(long)]
         all: bool,
@@ -1652,8 +1658,8 @@ async fn run() -> Result<()> {
             let n = transfer::export(&mut engine, only.as_deref(), &mut std::io::stdout().lock())?;
             eprintln!("exported {n} memories");
         }
-        Cmd::Import { paths, into, dry_run, yes, full, again, all } => {
-            use std::io::{BufRead, Read};
+        Cmd::Import { paths, into, dry_run, yes, full, again, prune, all } => {
+            use std::io::{BufRead, IsTerminal, Read};
             let show = dry_run || (paths.is_empty() && !yes);
             let lines = |r: transfer::Imported| {
                 println!(
@@ -1702,19 +1708,53 @@ async fn run() -> Result<()> {
                     plan.new.len(),
                     plan.known
                 );
+                if !plan.again.replaced.is_empty() {
+                    println!("would replace, and keep in the history:");
+                    print!("{}", import::replaced(&plan, None, full));
+                }
                 print!("{}", import::remarks(&plan, false));
+                print!("{}", import::gone(&plan));
+                let n = plan.again.gone.len();
+                if n > 0 && prune {
+                    println!("would remove {n} for good");
+                } else if n > 0 {
+                    println!("to remove them for good as well: add --prune (hippo forget <id> removes one)");
+                }
+                let how = if paths.is_empty() { "add --yes" } else { "run it without --dry-run" };
                 if !plan.new.is_empty() {
-                    let how = if paths.is_empty() { "add --yes" } else { "run it without --dry-run" };
                     println!("to save them: {how}");
+                } else if !plan.again.replaced.is_empty() || n > 0 && prune {
+                    println!("to do it: {how}");
                 }
                 return Ok(());
             }
-            let masked = import::apply(&mut engine, &plan)?;
+            let import::Done { masked, replaced } = import::apply(&mut engine, &ask, &plan)?;
             println!("imported {} memories ({} already known)", plan.new.len(), plan.known);
             if masked > 0 {
                 println!("masked secrets in {masked} of them ([redacted] replaces each value)");
             }
+            if !replaced.is_empty() {
+                println!("replaced {}, kept in the history:", replaced.len());
+                print!("{}", import::replaced(&plan, Some(&replaced), full));
+            }
             print!("{}", import::remarks(&plan, true));
+            print!("{}", import::gone(&plan));
+            let gone = &plan.again.gone;
+            if !gone.is_empty() {
+                let person = std::io::stdin().is_terminal() && std::io::stdout().is_terminal();
+                let sure = prune
+                    || person
+                        && confirmed::agents_shell().is_none()
+                        && import::confirm(gone.len(), &mut std::io::stdin().lock(), &mut std::io::stdout())?;
+                if sure {
+                    println!("removed {} for good", reread::remove(&mut engine, gone, &ask.project)?.len());
+                    if let Some(left) = engine.left() {
+                        println!("But {left}.");
+                    }
+                } else {
+                    println!("they stay; to remove them: hippo import with --prune, or hippo forget <id>");
+                }
+            }
         }
         Cmd::Ui { port, open } => {
             engine.source = engine::source::UI;
