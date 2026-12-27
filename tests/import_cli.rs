@@ -420,7 +420,8 @@ fn what_the_user_made_their_own_is_left_alone() {
     t.run(&["-n", "shop", "remember", "Service charlie listens on port 1000"]);
     t.write("shop/CLAUDE.md", &text(2000));
     let out = t.run(&["import", f, "--prune"]);
-    assert!(out.contains("imported 6 memories") && out.contains("replaced 2,"), "{out}");
+    assert!(out.contains("imported 2 memories") && out.contains("replaced 2,"), "{out}");
+    assert_eq!(out.matches("not saved: ").count(), 4, "{out}");
     let shop = t.list("shop");
     for s in [
         "alpha listens on port 1000",
@@ -651,4 +652,213 @@ fn an_id_given_out_again_is_not_the_old_note() {
     t.write("notes/a.md", "- The budget is 5000 euros\n");
     let out = t.run(&["import", f, "--prune"]);
     assert!(!out.contains("removed") && ids(&t, "shop", "noon").len() == 1, "{out}");
+}
+
+/// What the user decides about three topic notes in hippo: one is forgotten,
+/// one corrected, one said again.
+fn decided(t: &Place) -> String {
+    let mem = t.memory("shop");
+    for (f, s) in [("host", "The live copy runs on heron."), ("tag", "Releases are tagged on Sunday.")] {
+        t.write(&format!("{mem}/{f}.md"), &topic(s));
+    }
+    t.write(&format!("{mem}/audit.md"), &topic("The auditor comes in March."));
+    t.write(&format!("{mem}/lorry.md"), &topic("The lorry comes on Mondays."));
+    t.run(&["import", "--yes"]);
+    let id = |s: &str| ids(t, "shop", s).remove(0);
+    t.run(&["forget", &id("heron")]);
+    t.run(&["-n", "shop", "remember", "Releases are tagged on Saturday.", "--replaces", &id("Sunday")]);
+    mem
+}
+
+#[test]
+fn a_new_wording_of_a_forgotten_or_corrected_note_is_held_back() {
+    let t = Place::new("held");
+    let mem = decided(&t);
+    // An import in between changes nothing about it.
+    t.run(&["import", "--yes"]);
+    t.write(&format!("{mem}/host.md"), &topic("The live copy runs on osprey."));
+    t.write(&format!("{mem}/tag.md"), &topic("Releases are tagged on Friday."));
+    t.write(&format!("{mem}/lorry.md"), &topic("The lorry comes on Tuesdays."));
+    for args in [&["import"][..], &["import", "--yes"]] {
+        let out = t.run(args);
+        let forgot = out.split("that you forgot in hippo:").nth(1).unwrap();
+        assert!(forgot.contains("osprey"), "{out}");
+        let kept = out.split("left as hippo has it:").nth(1).unwrap();
+        assert!(kept.contains("Saturday") && kept.contains("[changed in hippo]"), "{out}");
+        assert!(kept.contains("Friday") && out.contains("--again"), "{out}");
+    }
+    let shop = t.list("shop");
+    assert!(shop.contains("Saturday") && shop.contains("Tuesdays") && shop.contains("March"), "{shop}");
+    for s in ["heron", "osprey", "Sunday", "Friday", "Mondays"] {
+        assert!(!shop.contains(s), "{s}: {shop}");
+    }
+    // It stays so, for these words and for the next.
+    let out = t.run(&["import", "--yes"]);
+    assert!(out.contains("imported 0 memories") && out.contains("2 were imported before"), "{out}");
+    t.write(&format!("{mem}/host.md"), &topic("The live copy runs on marmot."));
+    t.write(&format!("{mem}/tag.md"), &topic("Releases are tagged on Thursday."));
+    let out = t.run(&["import", "--yes"]);
+    assert!(out.contains("imported 0 memories") && out.contains("marmot"), "{out}");
+    let shop = t.list("shop");
+    assert!(shop.contains("Saturday") && !shop.contains("marmot") && !shop.contains("Thursday"), "{shop}");
+
+    // On purpose.
+    let out = t.run(&["import", "--yes", "--again"]);
+    assert!(out.contains("imported 2 memories") && !out.contains("not saved"), "{out}");
+    let shop = t.list("shop");
+    assert!(shop.contains("marmot") && shop.contains("Thursday") && shop.contains("Saturday"), "{shop}");
+    // From then on it follows its file like any other.
+    t.write(&format!("{mem}/host.md"), &topic("The live copy runs on ibex."));
+    assert!(t.run(&["import", "--yes"]).contains("replaced 1,"));
+    assert!(!t.list("shop").contains("marmot"));
+}
+
+#[test]
+fn a_file_with_many_notes_holds_back_only_the_one() {
+    let t = Place::new("many");
+    let file = |lines: &[&str]| {
+        let text: String = lines.iter().map(|l| format!("- {l}\n")).collect();
+        t.write("shop/CLAUDE.md", &format!("# Shop\n\n{text}")).to_str().unwrap().to_string()
+    };
+    let (a, b, c, d) = (
+        "The API listens on port 8080",
+        "Deploys go through Argo",
+        "Reports are written in Dutch",
+        "Backups run at 03:00",
+    );
+    let f = file(&[a, b, c, d]);
+    t.run(&["import", &f]);
+    t.run(&["forget", &ids(&t, "shop", "Argo").remove(0)]);
+    t.run(&[
+        "-n",
+        "shop",
+        "remember",
+        "Backups run at 05:00",
+        "--replaces",
+        &ids(&t, "shop", "03:00").remove(0),
+    ]);
+    t.run(&["import", &f]);
+    // The forgotten line in other words, the corrected one too, one changed, one new.
+    file(&[
+        "The API listens on port 9090",
+        "We ship with Flux now",
+        c,
+        "Backups run at 04:00",
+        "The logs go to Loki",
+    ]);
+    let out = t.run(&["import", &f]);
+    assert!(out.contains("imported 2 memories") && out.contains("replaced 1,"), "{out}");
+    assert!(out.contains("We ship with Flux now (CLAUDE.md:4)"), "{out}");
+    let shop = t.list("shop");
+    for s in ["9090", "Dutch", "05:00", "Loki"] {
+        assert!(shop.contains(s), "{s}: {shop}");
+    }
+    for s in ["8080", "Argo", "Flux", "03:00", "04:00"] {
+        assert!(!shop.contains(s), "{s}: {shop}");
+    }
+    assert!(t.run(&["import", &f, "--again"]).contains("imported 2 memories"));
+    assert!(t.list("shop").contains("Flux"));
+}
+
+#[test]
+fn where_it_can_be_either_of_two_lines_both_are_held_back() {
+    let t = Place::new("either");
+    let f = t
+        .write("notes/a.md", "- Alpha is a team\n- Lunch is at noon\n- The wifi is slow\n- Zulu is a team\n");
+    let f = f.to_str().unwrap();
+    t.run(&["import", f]);
+    t.run(&["forget", &ids(&t, "shop", "noon").remove(0)]);
+    // One came, and the forgotten one is in other words: before or after it.
+    let text = "- Alpha is a team\n- We eat at twelve\n- Logs go to Loki\n- The wifi is slow\n- Mail goes out daily\n- Zulu is a team\n";
+    t.write("notes/a.md", text);
+    let out = t.run(&["import", f]);
+    assert!(out.contains("imported 1 memories") && t.list("shop").contains("daily"), "{out}");
+    let held = out.split("that you forgot in hippo:").nth(1).unwrap();
+    assert!(held.contains("twelve") && held.contains("Loki") && !held.contains("daily"), "{out}");
+    assert!(t.run(&["import", f, "--again"]).contains("imported 2 memories"));
+}
+
+#[test]
+fn a_changed_neighbour_still_tells_the_place() {
+    let t = Place::new("neighbour");
+    let f = t.write(
+        "notes/a.md",
+        "- The API listens on port 8080\n- Lunch is at noon\n- Backups run at 03:00\n- The wifi is slow\n- Zulu is a team\n",
+    );
+    let f = f.to_str().unwrap();
+    t.run(&["import", f]);
+    t.run(&["forget", &ids(&t, "shop", "noon").remove(0)]);
+    t.write(
+        "notes/a.md",
+        "- The API listens on port 9090\n- We eat at twelve\n- Backups run at 04:00\n- Mail goes out daily\n- Zulu is a team\n",
+    );
+    let out = t.run(&["import", f]);
+    assert!(out.contains("imported 3 memories") && out.contains("replaced 2,"), "{out}");
+    let shop = t.list("shop");
+    assert!(shop.contains("daily") && !shop.contains("twelve"), "{shop}");
+}
+
+#[test]
+fn a_forgotten_line_that_left_the_file_holds_back_nothing_else() {
+    let t = Place::new("left");
+    let f = t.write("shop/AGENTS.md", "- Alpha is a team\n- Bravo is a team\n- Charlie is a team\n");
+    let f = f.to_str().unwrap();
+    t.run(&["import", f]);
+    t.run(&["forget", &ids(&t, "shop", "Bravo").remove(0)]);
+    // Still in the file, and a line beside it.
+    t.write(
+        "shop/AGENTS.md",
+        "- Alpha is a team\n- Bravo is a team\n- The logs go to Loki\n- Charlie is a team\n",
+    );
+    let out = t.run(&["import", f]);
+    assert!(out.contains("imported 1 memories") && !out.contains("not saved, as"), "{out}");
+    // Gone from it, then another line in the same place.
+    t.write("shop/AGENTS.md", "- Alpha is a team\n- The logs go to Loki\n- Charlie is a team\n");
+    t.run(&["import", f]);
+    t.write(
+        "shop/AGENTS.md",
+        "- Alpha is a team\n- Lunch is at noon\n- The logs go to Loki\n- Charlie is a team\n",
+    );
+    let out = t.run(&["import", f]);
+    assert!(out.contains("imported 1 memories") && t.list("shop").contains("noon"), "{out}");
+}
+
+#[test]
+fn a_correction_forgotten_again_and_two_files_with_one_note() {
+    let t = Place::new("two");
+    let write = |a: &str, b: &str| {
+        t.write("notes/a.md", &format!("- {a}\n- Alpha is a team\n"));
+        t.write("notes/b.md", &format!("- {b}\n- Bravo is a team\n"));
+    };
+    write("The API listens on port 8080", "The API listens on port 8080");
+    let dir = t.root.join("notes");
+    let dir = dir.to_str().unwrap();
+    t.run(&["import", dir]);
+    let id = ids(&t, "shop", "8080").remove(0);
+    t.run(&["-n", "shop", "remember", "The API listens on port 7777", "--replaces", &id]);
+    write("The API listens on port 9090", "The API now listens on port 9191");
+    let out = t.run(&["import", dir]);
+    assert!(out.contains("imported 0 memories") && out.contains("9090") && out.contains("9191"), "{out}");
+    // The correction goes too: then the whole note is forgotten.
+    t.run(&["forget", &ids(&t, "shop", "7777").remove(0)]);
+    write("The API listens on port 9292", "The API now listens on port 9292");
+    let out = t.run(&["import", dir]);
+    assert!(out.contains("imported 0 memories") && ids(&t, "shop", "API").is_empty(), "{out}");
+}
+
+#[test]
+fn what_an_earlier_version_imported_is_held_back_too() {
+    let t = Place::new("held-earlier");
+    let mem = decided(&t);
+    let f = t.write("notes/a.md", "- Alpha is a team\n- Bravo is a team\n- Charlie is a team\n");
+    t.run(&["import", f.to_str().unwrap()]);
+    t.run(&["forget", &ids(&t, "shop", "Bravo").remove(0)]);
+    forget_the_files(&t);
+    t.write(&format!("{mem}/host.md"), &topic("The live copy runs on osprey."));
+    t.write(&format!("{mem}/tag.md"), &topic("Releases are tagged on Friday."));
+    t.write("notes/a.md", "- Alpha is a team\n- Bravo and Delta are one team\n- Charlie is a team\n");
+    let out = t.run(&["import", "--yes"]) + &t.run(&["import", f.to_str().unwrap()]);
+    let shop = t.list("shop");
+    assert!(!shop.contains("osprey") && !shop.contains("Friday") && !shop.contains("Delta"), "{out}{shop}");
+    assert!(shop.contains("Saturday") && out.matches("imported 0 memories").count() == 2, "{out}");
 }

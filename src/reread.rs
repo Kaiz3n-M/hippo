@@ -14,6 +14,11 @@
 //!   that still has some. A folder that is missing or empty (a disk that is
 //!   not there, a checkout half done) says nothing about its notes.
 //!
+//! And what a file says now is not saved where it is the new wording of a note
+//! that the user forgot, changed, confirmed or saved in hippo: it is held back
+//! and named. Of a forgotten note only the hash is left, so in a file with
+//! many its new wording is known by its place: between the same two notes.
+//!
 //! Older versions wrote only the text's hash and the file as shown
 //! (`imported`). That is enough where it can only be one file; elsewhere the
 //! note is named and left alone. They ignore the table here and go on.
@@ -46,6 +51,9 @@ pub enum Target {
     /// The note of this number among the plan's new ones.
     New(usize),
     Stored(i64),
+    /// None: not saved, as the user has decided about this memory in hippo (0:
+    /// it is not known which).
+    Held(i64),
     /// None: forgotten or replaced in hippo since, and not saved again.
     No,
 }
@@ -103,14 +111,37 @@ pub struct Again {
     pub gone: Vec<Old>,
     /// The same, where an older version did not write down which file.
     pub unsure: Vec<Old>,
-    /// Changed in the file, and left as it is in hippo, with the reason.
-    pub kept: Vec<(Old, String)>,
+    /// Changed in the file, and left as it is in hippo, with the reason and
+    /// which of the plan's new notes says it now.
+    pub kept: Vec<(Old, String, Option<usize>)>,
+    /// Of the plan's new notes, those that stand where a forgotten one was.
+    pub forgotten: Vec<usize>,
     /// Folders and files that say nothing about their notes, and which.
     pub silent: Vec<(String, Vec<i64>)>,
     /// Notes the user said are no rules: so are those that take their place.
     pub no_rules: Vec<usize>,
     /// The files, as they are written down after the import.
     files: Vec<Read>,
+}
+
+impl Again {
+    /// Which of the plan's new notes are held back.
+    pub fn held(&self) -> HashSet<usize> {
+        self.kept.iter().filter_map(|k| k.2).chain(self.forgotten.iter().copied()).collect()
+    }
+
+    /// The new notes are now numbered as `to` says, those held back on their own.
+    pub fn renumber(&mut self, to: &[usize]) {
+        let new = |t: &mut Target| {
+            if let Target::New(n) = t {
+                *n = to[*n];
+            }
+        };
+        self.replaced.iter_mut().for_each(|(_, t)| new(t));
+        self.files.iter_mut().flat_map(|f| &mut f.notes).for_each(|n| new(&mut n.target));
+        self.no_rules.iter_mut().chain(&mut self.forgotten).for_each(|n| *n = to[*n]);
+        self.kept.iter_mut().filter_map(|k| k.2.as_mut()).for_each(|n| *n = to[*n]);
+    }
 }
 
 /// One line of what was read in a file before.
@@ -227,10 +258,12 @@ pub struct Here<'a> {
 
 /// What the files read now, with `place` as in `Read`, say of what was
 /// imported from them and from the others in `folders` before.
+/// `again`: nothing is held back.
 pub fn compare(
     c: &Connection,
     here: &Here,
     place: &str,
+    again: bool,
     files: Vec<Read>,
     folders: &[Folder],
 ) -> Result<Again> {
@@ -271,11 +304,13 @@ pub fn compare(
         Ok(None)
     };
     let mut done: HashSet<i64> = HashSet::new();
-    let mut again = Vec::new();
+    let mut read_now = Vec::new();
+    // New notes to hold back, each with the memory it is about.
+    let mut held: HashMap<usize, i64> = HashMap::new();
     for f in &files {
         let mut f = f.clone();
         if f.path.is_empty() || !f.whole {
-            again.push(f);
+            read_now.push(f);
             continue;
         }
         let mut before = rows(c, &f.path, &f.place)?;
@@ -288,7 +323,7 @@ pub fn compare(
                 out.silent.push((f.shown.clone(), ids));
             }
             f.whole = false;
-            again.push(f);
+            read_now.push(f);
             continue;
         }
         let now: HashSet<&str> = f.notes.iter().map(|n| n.hash.as_str()).collect();
@@ -300,34 +335,64 @@ pub fn compare(
             .filter(|&i| !was.contains(f.notes[i].hash.as_str()) && f.notes[i].target != Target::No)
             .collect();
         let texts = gone.iter().map(|&i| text_of(c, before[i].memory)).collect::<Result<Vec<_>>>()?;
-        let pairs =
+        let mut pairs =
             if f.one { whole_note(&texts, &f, &fresh) } else { pair(&before, &gone, &texts, &f, &fresh) };
+        let mut lost = HashSet::new();
+        for (k, &i) in gone.iter().enumerate() {
+            if ended(c, before[i].memory)? {
+                lost.insert(k);
+            }
+        }
+        let new = |t: Option<Target>| if let Some(Target::New(n)) = t { Some(n) } else { None };
+        if !f.one {
+            for j in by_place(&before, &gone, &f, &fresh, &lost, &mut pairs) {
+                if let Some(n) = new(Some(f.notes[fresh[j]].target)) {
+                    held.insert(n, 0);
+                    out.forgotten.push(n);
+                }
+            }
+        }
         let mut open = Vec::new();
         for (k, &i) in gone.iter().enumerate() {
             let (r, to) = (&before[i], pairs[k].map(|j| f.notes[fresh[j]].target));
-            if said.contains(&r.memory) || !done.insert(r.memory) {
+            if said.contains(&r.memory) {
                 continue;
             }
+            // Two files may both have a new wording of the user's note.
+            let first = done.insert(r.memory);
             match is(c, r.memory, project)? {
+                Is::Over(_) if lost.contains(&k) => {
+                    if let Some(n) = new(to) {
+                        held.insert(n, 0);
+                        out.forgotten.push(n);
+                    }
+                }
                 Is::Over(by) => {
                     // Edited in hippo, and now in the file: they may differ.
                     if let (Some(id), Some(_)) = (last(c, by)?, to)
                         && let Is::Theirs(old, _) = is(c, id, project)?
-                        && done.insert(id)
-                        && !said.contains(&id)
                     {
-                        out.kept.push((old, "changed in hippo".into()));
+                        if let Some(n) = new(to) {
+                            held.insert(n, r.memory);
+                        }
+                        if done.insert(id) && !said.contains(&id) || new(to).is_some() {
+                            out.kept.push((old, "changed in hippo".into(), new(to)));
+                        }
                     }
                 }
                 Is::Theirs(old, why) => {
-                    if to.is_some() || why == "a rule" {
-                        out.kept.push((old, why.into()));
+                    if first && (to.is_some() || why == "a rule") || new(to).is_some() {
+                        if let Some(n) = new(to) {
+                            held.insert(n, old.id);
+                        }
+                        out.kept.push((old, why.into(), new(to)));
                     }
                 }
+                Is::Ours(_) if !first => {}
                 Is::Ours(old) => {
                     if let Some(p) = elsewhere(old.id, &f.path, &f.place)? {
                         if to.is_some() {
-                            out.kept.push((old, format!("still in {p}")));
+                            out.kept.push((old, format!("still in {p}"), None));
                         }
                     } else if i >= tracked && !exact {
                         out.unsure.push(old);
@@ -351,8 +416,31 @@ pub fn compare(
         }
         // What waits for the user's word stays written down, without a place.
         f.notes.iter_mut().for_each(|n| n.text.clear());
+        // What was not saved before: the memory it is about stays known.
+        for n in f.notes.iter_mut().filter(|n| n.target == Target::No) {
+            let about = before.iter().find(|r| r.hash == n.hash).map_or(0, |r| r.memory);
+            n.target = Target::Held(about);
+        }
         f.notes.extend(open.into_iter().map(|n| Said { text: GONE.into(), ..n }));
-        again.push(f);
+        read_now.push(f);
+    }
+    // A note that another file goes on with is no new wording of the user's.
+    let goes_on: HashSet<usize> = out
+        .replaced
+        .iter()
+        .filter_map(|(_, t)| if let Target::New(n) = t { Some(*n) } else { None })
+        .collect();
+    held.retain(|n, _| !again && !goes_on.contains(n));
+    out.forgotten.retain(|n| held.contains_key(n));
+    out.forgotten.sort_unstable();
+    out.forgotten.dedup();
+    out.kept.iter_mut().for_each(|k| k.2 = k.2.filter(|n| held.contains_key(n)));
+    for n in read_now.iter_mut().flat_map(|f| &mut f.notes) {
+        if let Target::New(i) = n.target
+            && let Some(id) = held.get(&i)
+        {
+            n.target = Target::Held(*id);
+        }
     }
     // Files that are gone.
     let mut all = known_files(c)?;
@@ -381,7 +469,7 @@ pub fn compare(
         }
     }
     out.gone.sort_by_key(|o| o.id);
-    out.files = again;
+    out.files = read_now;
     Ok(out)
 }
 
@@ -401,16 +489,23 @@ fn rows(c: &Connection, path: &str, place: &str) -> Result<Vec<Row>> {
 fn older(c: &Connection, f: &Read, here: &Here, have: &[Row]) -> Result<(Vec<Row>, bool)> {
     let within = !(f.shown.starts_with("~/") || Path::new(&f.shown).is_absolute());
     let mut q = c.prepare_cached(
-        "SELECT i.hash, i.memory, i.namespace FROM imported i JOIN memories m ON m.id = i.memory
-         WHERE i.origin = ?1 AND m.superseded_by IS NULL ORDER BY i.memory",
+        "SELECT i.hash, i.memory, i.namespace, m.id IS NOT NULL AND m.superseded_by IS NULL
+         FROM imported i LEFT JOIN memories m ON m.id = i.memory
+         WHERE i.origin = ?1 AND i.memory > 0 ORDER BY i.memory",
     )?;
     let all = q.query_map([&f.shown], |r| {
         // Saved in the order of the file.
-        Ok((Row { hash: r.get(0)?, memory: r.get(1)?, at: r.get(1)? }, r.get(2)?))
+        Ok((Row { hash: r.get(0)?, memory: r.get(1)?, at: r.get(1)? }, r.get(2)?, r.get(3)?))
     })?;
+    // What the user forgot or changed since is written down with the file once
+    // it was read by this version; before that only here.
+    let first = have.is_empty() && (!within || here.own);
     let mut out = Vec::new();
     for x in all {
-        let (row, ns): (Row, String) = x?;
+        let (row, ns, live): (Row, String, bool) = x?;
+        if !live && !first {
+            continue;
+        }
         let ours = if within { f.place.is_empty() && ns == here.project } else { ns == f.ns || ns == GLOBAL };
         if ours && have.iter().all(|h| h.memory != row.memory) && !tracked(c, row.memory)? {
             out.push(row);
@@ -493,6 +588,12 @@ fn last(c: &Connection, id: Option<i64>) -> Result<Option<i64>> {
     Ok(None)
 }
 
+/// Whether nothing is left of memory `id`: it was forgotten, or what replaced
+/// it was.
+fn ended(c: &Connection, id: i64) -> Result<bool> {
+    Ok(last(c, Some(id))?.is_none())
+}
+
 /// Those of `ids` an import may end, each once.
 fn live(c: &Connection, ids: impl Iterator<Item = i64>, project: &str) -> Result<Vec<i64>> {
     let mut out = Vec::new();
@@ -567,6 +668,58 @@ fn pair(before: &[Row], gone: &[usize], texts: &[String], f: &Read, fresh: &[usi
     out
 }
 
+/// Give each of `lost`, the forgotten notes that nothing else is known of, the
+/// one of `fresh` that stands where it stood: between the same two notes that
+/// stayed or are known by their words. Where more than one went or came there, they go in order. With one
+/// more or one less than went, it can be either of two: the other is returned.
+fn by_place(
+    before: &[Row],
+    gone: &[usize],
+    f: &Read,
+    fresh: &[usize],
+    lost: &HashSet<usize>,
+    pairs: &mut [Option<usize>],
+) -> Vec<usize> {
+    // A note known by its words is a neighbour too, under the name it had.
+    let was: HashMap<&str, &str> = pairs
+        .iter()
+        .enumerate()
+        .filter_map(|(k, j)| Some((f.notes[fresh[(*j)?]].hash.as_str(), before[gone[k]].hash.as_str())))
+        .collect();
+    let olds: Vec<&str> = before.iter().filter(|r| r.at.is_some()).map(|r| r.hash.as_str()).collect();
+    let news: Vec<&str> =
+        f.notes.iter().map(|n| was.get(n.hash.as_str()).copied().unwrap_or(&n.hash)).collect();
+    let (then, now): (HashSet<&str>, HashSet<&str>) =
+        (olds.iter().copied().collect(), news.iter().copied().collect());
+    let (old_at, new_at) = (between(&olds, &now), between(&news, &then));
+    let taken: HashSet<usize> = pairs.iter().flatten().copied().collect();
+    let mut places: HashMap<_, (Vec<usize>, Vec<usize>)> = HashMap::new();
+    for (k, &i) in gone.iter().enumerate().filter(|(k, _)| pairs[*k].is_none()) {
+        if let Some(at) = old_at.get(before[i].hash.as_str()) {
+            places.entry(*at).or_default().0.push(k);
+        }
+    }
+    for j in (0..fresh.len()).filter(|j| !taken.contains(j)) {
+        places.entry(new_at[f.notes[fresh[j]].hash.as_str()]).or_default().1.push(j);
+    }
+    let mut other = Vec::new();
+    for (went, came) in places.into_values().filter(|(_, came)| !came.is_empty()) {
+        for (rank, k) in went.iter().enumerate().filter(|(_, k)| lost.contains(k)) {
+            let at = match went.len().abs_diff(came.len()) {
+                0 | 1 => rank,
+                _ => rank * came.len() / went.len(),
+            };
+            pairs[*k] = came.get(at).or(came.last()).copied();
+            if went.len() == came.len() + 1 && rank > 0 {
+                other.push(came[rank - 1]);
+            } else if came.len() == went.len() + 1 {
+                other.push(came[rank + 1]);
+            }
+        }
+    }
+    other
+}
+
 /// For each of `hashes`, the nearest before and after it that are in `stay`.
 fn between<'a>(
     hashes: &[&'a str],
@@ -607,7 +760,7 @@ pub fn apply(engine: &mut Engine, again: &Again, ids: &[i64], project: &str) -> 
     let of = |t: Target| match t {
         Target::New(i) => ids.get(i).copied(),
         Target::Stored(id) => Some(id),
-        Target::No => None,
+        Target::Held(_) | Target::No => None,
     };
     engine.write(&[], |e| {
         let mut done = Vec::new();
@@ -634,7 +787,8 @@ pub fn apply(engine: &mut Engine, again: &Again, ids: &[i64], project: &str) -> 
                 "INSERT OR REPLACE INTO import_files (path, place, hash, memory, at) VALUES (?1, ?2, ?3, ?4, ?5)",
             )?;
             for (i, n) in f.notes.iter().enumerate() {
-                let Some(id) = of(n.target) else { continue };
+                let about = if let Target::Held(id) = n.target { Some(id) } else { of(n.target) };
+                let Some(id) = about else { continue };
                 let at = (n.text != GONE).then_some(i as i64);
                 q.execute(params![f.path, f.place, n.hash, id, at])?;
             }
