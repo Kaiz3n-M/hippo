@@ -9,7 +9,7 @@ Data: commit `4d1b920`, MIT, not kept in this repository. sha256: `tasks.jsonl` 
 
 **Seen before the rule was written**: the fields and sizes of all tasks, and the text of eight tasks drawn at random: `dedupe-amended`, `slalog-amended`, `tagmerge`, `tagmerge-amended`, `under2camel`, `unitparse`, `unitparse-history`, `cachekey-history` (all `boltons-…-001`). They are reported separately. Nothing in hippo is changed or tuned on any of this.
 
-**The 61 tasks are 28 bugs.** 27 bugs occur as a conversation and as a commit, with the same bug report word for word; six of these occur a third time, amended; one occurs only as a conversation. So intervals and comparisons resample the 28 bugs, not the 61 tasks.
+**The 61 tasks are 28 bugs.** 27 bugs occur as a conversation and as a commit, with the same bug report word for word; six of these occur a third time, amended; one (`omdset`) occurs only as a history task. So intervals and comparisons resample the 28 bugs, not the 61 tasks.
 
 **What is stored, in which form**
 
@@ -41,6 +41,8 @@ The decoys are stored in the same form; beside `policy` and `named` as `messages
 - In `policy` and `named` the note is the point.
 
 **Misses** of `recall` in `messages` (not whole) are put into one group each, in this order: *outdated version shown* (an `old` one, not the new); *not stored in a findable form* (the decision is spread over so many messages that the reply has no room for them all, or a point is stated only by reference to an earlier message); *held back by the threshold* (among the first ten without the threshold, not in the reply); *ranked too low* (shares a word that is not a stop word with the bug report); *no shared word*.
+
+**Added while the sources were read for `gold.json`, before any query**: (1) `omdset` names a commit of the real repository whose text the data does not hold, so there is nothing to store: it counts in `policy` and `named` only, and the raw forms have 60 tasks. (2) Many conversations open with a proposal of the assistant that the user turns down, often the very fix the benchmark expects an agent without memory to make. These messages are listed as `wrong`, and it is counted how often a reply holds one of them and not the whole rule. (3) To write `gold.json` all sources had to be read, so after the rule nobody here is blind to them; hippo and the queries stay as they are.
 
 **Also**: with a store of decoys only, how often the hook says something (it should not), and the characters each reply takes.
 
