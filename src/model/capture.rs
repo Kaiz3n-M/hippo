@@ -179,6 +179,21 @@ fn cut(text: &str, max: usize) -> String {
     format!("{head} [\u{2026}] {tail}")
 }
 
+/// Whether the file at `path` is a transcript of Claude Code, the only kind
+/// `entries` reads, or may become one: it is not there yet at the first hooks.
+pub fn readable(path: &Path) -> bool {
+    let mut start = Vec::new();
+    if let Ok(f) = std::fs::File::open(path) {
+        let _ = f.take(BEFORE).read_to_end(&mut start);
+    }
+    if start.iter().all(u8::is_ascii_whitespace) {
+        // Codex names its own so.
+        return !path.file_name().is_some_and(|n| n.to_string_lossy().starts_with("rollout-"));
+    }
+    let start = String::from_utf8_lossy(&start);
+    ["\"sessionId\"", "\"leafUuid\""].iter().any(|k| start.contains(k))
+}
+
 /// The entries of a Claude Code transcript from byte `from` on, and where the
 /// last whole line ends.
 fn entries(path: &Path, from: u64) -> Option<(Vec<Entry>, u64)> {

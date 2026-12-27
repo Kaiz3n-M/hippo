@@ -472,9 +472,9 @@ it on.
 
 - **What is sent, and when.** When a session ends, before it is compacted, and
   for a missed session when the next one starts: your messages and the
-  assistant's since the last time, the names of the files and commands it used, and up to 40
-  stored memories. Not file contents or command output, unless they are quoted in
-  the talk. Secrets hippo recognises are masked first. It goes to Anthropic, or to the
+  assistant's since the last time, the start (160 characters) of each command, file
+  path, web address or search it used, and up to 40 stored memories, your personal
+  ones too. Not file contents or command output, unless they are quoted in the talk. Secrets hippo recognises are masked first. It goes to Anthropic, or to the
   provider you name.
 - **What it costs.** In our test one call and about 16,000 tokens a session ($0.006
   at list price), more for long sessions. It counts against your plan's limits. hippo

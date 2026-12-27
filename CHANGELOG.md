@@ -11,9 +11,10 @@
   By default that is Haiku through your own Claude plan (`claude -p`); an API key or a local
   model works too, but only Haiku was put to the blind test.
 
-  **What is sent:** your messages and the assistant's, the names of the files and
-  commands used, and up to 40 stored memories. Not file contents or command
-  output, unless quoted in the talk. Recognised secrets are masked. Nothing is sent
+  **What is sent:** your messages and the assistant's, the start (160 characters) of
+  each command, file path, web address or search used, and up to 40 stored
+  memories, your personal ones too. Not file contents or command output, unless
+  quoted in the talk. Recognised secrets are masked. Nothing is sent
   while capture is off, nor what was said during `hippo pause`.
 
   **What it costs:** in the test one call and about 16,000 tokens a session ($0.006 at
@@ -30,7 +31,8 @@
   ([eval/capture2](eval/capture2/README.md)).
 
   **While capture is on, hippo does not ask the agent to look back** (new in 0.23.0):
-  both go through the same talk, and the look back makes the work dearer. Each
+  both go through the same talk, and the look back makes the work dearer. (Sessions
+  of other agents, such as Codex, are not read, and those agents are asked as before.) Each
   passed its own blind test, this combination was not put to one. Facts that the agent only met
   in a file or log and never mentioned are then kept only if it saves them unasked. In
   a trial on development material an agent that saves by the instructions of 0.23.0

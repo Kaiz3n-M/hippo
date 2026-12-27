@@ -114,9 +114,9 @@ pub fn statement(a: &Args) -> String {
     format!(
         "After each Claude Code session, and before one is compacted, hippo has {who} read what was said since the \
          last time, and saves the lasting facts itself.\n\
-         What is sent: your messages and the assistant's, the names of the files and commands it used \
-         (not their contents or output, but what was quoted from them in the talk is sent), and up to 40 stored \
-         memories. Secrets that hippo recognises are masked first. It \
+         What is sent: your messages and the assistant's, and the start (160 characters) of each \
+         command, file path, web address or search it used, not what came back, unless it was quoted in the talk. \
+         And up to 40 stored memories, your personal ones too. Secrets that hippo recognises are masked first. It \
          goes to {goes}.\n\
          What it costs: {COST}. {pays}; at most {} calls a day (--llm-max-calls), \
          and none while 80 % or more of a Claude plan's five-hour or weekly limit is used, by whatever: it catches up \

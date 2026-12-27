@@ -664,8 +664,7 @@ fn search_as_set(engine: &mut Engine, cli: &Cli) {
     }
     p.close = !cli.strict;
     p.stop_mistakes = cli.stop_mistakes;
-    // A model reads the session instead (`hippo capture`).
-    p.pass = !cli.no_look_back && !model::switch::is_on(&home(), &cli.llm);
+    p.pass = !cli.no_look_back;
     p.asked_check = !cli.no_attribute_check;
     p.qualifier_check = !cli.no_qualifier_check;
     p.rerank_n = cli.rerank_top.unwrap_or(20);
@@ -915,7 +914,9 @@ fn run_hook(
     let cache = home().join("models");
     let recall = format.recalls_on_prompt();
     who.clone_from(&input.session_id);
-    let reads = model::switch::is_on(&home(), &cli.llm);
+    // Another agent's sessions are not read: it is still asked to save itself.
+    let reads = model::switch::is_on(&home(), &cli.llm)
+        && input.transcript_path.as_deref().is_some_and(|t| model::capture::readable(Path::new(t)));
     if matches!(event, HookEvent::PreCompact | HookEvent::SessionEnd) && reads {
         if let Some(id) = input.session_id.as_deref()
             && model::capture::over_in(&db_path(cli), id, last::clock() as i64)?
@@ -979,6 +980,7 @@ fn run_hook(
     let embedder = if models { load_embedder(cli) } else { None };
     let mut engine = Engine::open(&db_path(cli), embedder)?;
     search_as_set(&mut engine, cli);
+    engine.params.pass &= !reads;
     let project = find_project(engine.conn(), &cli.namespace, input.cwd.as_deref());
     let ns = project.ns.clone();
     engine.code = here(&project, input.cwd.as_deref());

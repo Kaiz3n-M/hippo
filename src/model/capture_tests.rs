@@ -594,3 +594,21 @@ fn what_has_ended_is_not_shown_as_stored() {
     let p = fake.prompts.lock().unwrap()[0].clone();
     assert!(p.contains("office server") && !p.contains("frozen for the audit.</memory>"), "{p}");
 }
+
+#[test]
+fn only_transcripts_of_claude_code_are_read() {
+    let d = std::env::temp_dir().join(format!("hippo-readable-{}", std::process::id()));
+    std::fs::create_dir_all(&d).unwrap();
+    let file = |name: &str, text: &str| {
+        std::fs::write(d.join(name), text).unwrap();
+        d.join(name)
+    };
+    let own =
+        "{\"type\":\"file-history-snapshot\"}\n{\"type\":\"user\",\"sessionId\":\"a\",\"message\":{}}\n";
+    assert!(readable(&file("a.jsonl", own)));
+    assert!(readable(&d.join("not-there-yet.jsonl")) && readable(&file("empty.jsonl", "")));
+    let codex = "{\"type\":\"session_meta\",\"payload\":{\"id\":\"b\"}}\n";
+    assert!(!readable(&file("rollout-b.jsonl", codex)) && !readable(&d.join("rollout-c.jsonl")));
+    assert!(!readable(&file("d.jsonl", "{\"type\":\"session_start\",\"id\":\"d\"}\n")));
+    std::fs::remove_dir_all(&d).unwrap();
+}
