@@ -190,6 +190,9 @@ pub struct Close {
     /// `hits` is in the encoders' order and holds what matches past the first
     /// `FOLLOWED` too, wherever that order puts it.
     pub mixed: bool,
+    /// What the best match leads to (`Engine::leads_to`), wherever it stands
+    /// in `hits` or if it is not there: for a reply, not for what is nearest.
+    pub next: Vec<Hit>,
 }
 
 /// Raw scoring components of one candidate, kept separate so the benchmark
@@ -355,6 +358,18 @@ const NAME_RARE: u32 = 15;
 /// over a large store. More finds more of what several memories answer
 /// together, and loses single ones (eval/several).
 const FOLLOW_BONUS: f32 = 0.025;
+
+/// What a memory that shares all its rare words with the best match would
+/// gain, in the encoders' cosine (`Engine::leads_to`).
+const LINK_WEIGHT: f32 = 0.65;
+
+/// How much more than another word one written as a name counts there.
+const LINK_NAME: f32 = 2.0;
+
+/// How many memories the best match leads to in a reply: when the reranker
+/// and the encoders agree on which it is, and when they do not.
+const LINKS: usize = 2;
+const LINKS_UNSURE: usize = 1;
 
 /// `recall_asked` makes the vectors of up to this many memories that have
 /// none (saved by a hook, say) itself, in a few milliseconds; more are left
@@ -2324,6 +2339,7 @@ impl Engine {
         let mixed =
             by_meaning && hints.events.is_empty() && hints.window.is_none() && spread == Spread::Related;
         let kept = if mixed { FOLLOWED } else { usize::MAX };
+        let top = order.first().map(|o| o.1);
         order.retain(|(_, id)| hits.iter().take(kept).all(|h| h.memory.id != *id));
         let fits = |(score, id): (f32, i64)| {
             let h = Hit { memory: self.doc(id)?.mem.clone(), score };
@@ -2332,6 +2348,7 @@ impl Engine {
                 && (!personal(id) || score >= least);
             fits.then_some(h)
         };
+        let mut next = Vec::new();
         if by_meaning {
             let more = order.iter().copied().filter_map(fits);
             let first: Vec<Hit> = hits.iter().cloned().chain(more).take(FOLLOWED).collect();
@@ -2340,6 +2357,11 @@ impl Engine {
                 Some(crate::lang::Lang::De) => HashSet::new(),
                 _ => self.sharing_a_name(nss, query, &first),
             };
+            if let Some(best) = first.first() {
+                let n = if top == Some(best.memory.id) { LINKS } else { LINKS_UNSURE };
+                let found = self.leads_to(nss, query, &best.memory, &order).into_iter().filter_map(fits);
+                next = found.filter(|h| first.iter().all(|f| f.memory.id != h.memory.id)).take(n).collect();
+            }
             let place = |&(score, id): &(f32, i64)| match first.iter().any(|h| h.memory.id == id) {
                 true => f32::INFINITY,
                 false => score + if linked.contains(&id) { FOLLOW_BONUS } else { 0.0 },
@@ -2357,7 +2379,7 @@ impl Engine {
             })
             .take(k)
             .collect();
-        Ok((hits, Close { hits: nearest, mixed }))
+        Ok((hits, Close { hits: nearest, mixed, next }))
     }
 
     /// A second step: "who reviews changes to the service Petra owns?" is
@@ -2387,6 +2409,75 @@ impl Engine {
             }
         }
         linked
+    }
+
+    /// The close memories in the order a reply that already shows `shown`
+    /// others gives them: what the best match leads to behind the first few.
+    pub(crate) fn in_reply(&self, nss: &[&str], close: Close, shown: usize) -> Vec<Hit> {
+        let Close { hits: mut first, next, .. } = close;
+        if next.is_empty() {
+            return first;
+        }
+        let rest = first.split_off(FOLLOWED.saturating_sub(shown).min(first.len()));
+        let led: HashSet<i64> = next.iter().map(|h| h.memory.id).collect();
+        let rest = rest.into_iter().filter(|h| !led.contains(&h.memory.id));
+        let mut out: Vec<Hit> = first.into_iter().chain(next).chain(rest).collect();
+        if nss.iter().any(|ns| *ns != GLOBAL && *ns != "default") {
+            let mut room = CLOSE_PERSONAL;
+            out.retain(|h| {
+                let personal = self.is_personal(h.memory.id);
+                let ok = !personal || room > 0;
+                room -= usize::from(personal && ok);
+                ok
+            });
+        }
+        out
+    }
+
+    /// The second half of an answer: "the alarm pages only Tobias" and "Tobias
+    /// is away in May" have to be read together, and the question names
+    /// neither Tobias nor his leave, so neither its words nor the encoders
+    /// find the second. The best match does: of the memories in `order`, those
+    /// that share its rare words, without the ones asked with, the likeliest
+    /// first, each with its score in `order` (see eval/hops).
+    pub(crate) fn leads_to(
+        &self,
+        nss: &[&str],
+        query: &str,
+        best: &Memory,
+        order: &[(f32, i64)],
+    ) -> Vec<(f32, i64)> {
+        let asks = std::iter::once(query).chain(self.also.iter().map(String::as_str));
+        let asked: HashSet<String> = asks.flat_map(text::terms).collect();
+        let mut words = text::terms(&best.text);
+        words.sort_unstable();
+        words.dedup();
+        let names: HashSet<String> = name_words(&best.text, true).flat_map(text::terms).collect();
+        let near: HashMap<i64, f32> = order.iter().map(|&(s, id)| (id, s)).collect();
+        let mut found: Vec<(f32, f32, i64)> = Vec::new();
+        for idx in nss.iter().filter_map(|ns| self.indexes.get(*ns)) {
+            let weight = |t: Option<u32>| idx.idf(t).powi(2);
+            let own: f32 = words.iter().map(|w| weight(idx.vocab.get(w))).sum();
+            let mut shared: HashMap<u32, f32> = HashMap::new();
+            for t in words.iter().filter(|w| !asked.contains(*w)).filter_map(|w| idx.vocab.get(w)) {
+                let w = weight(Some(t))
+                    * if names.contains(&idx.vocab.strs[t as usize]) { LINK_NAME } else { 1.0 };
+                for p in &idx.postings[t as usize] {
+                    *shared.entry(p.0).or_default() += w;
+                }
+            }
+            for (i, w) in shared {
+                let d = &idx.docs[i as usize];
+                let Some(&score) = near.get(&d.mem.id).filter(|_| d.alive && d.mem.id != best.id) else {
+                    continue;
+                };
+                let its: f32 = idx.own_words_of(i as usize).iter().map(|x| weight(Some(x.1))).sum();
+                let alike = w / (own * its).sqrt().max(f32::MIN_POSITIVE);
+                found.push((score + LINK_WEIGHT * alike, score, d.mem.id));
+            }
+        }
+        found.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.2.cmp(&a.2)));
+        found.into_iter().map(|(_, score, id)| (score, id)).collect()
     }
 
     /// Whether memory `id` is the user's own (`global`), if its index is loaded.
