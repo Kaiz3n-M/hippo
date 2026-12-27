@@ -77,6 +77,12 @@ when a memory is saved under a new key, or states a change, and replaces
 nothing, the reply names the nearest older one. What was replaced is quoted in
 the reply and kept as history ([measured](../eval/correct/README.md)).
 
+When the prompt hook shows memories, it also asks the agent to look for the
+notes behind a value that it changes ("When you change a value in this
+repository, recall every stored memory that states the old one, shown here or
+not, and replace it"). Most such notes are not among those shown
+([measured](../eval/line2/README.md)).
+
 ## Facts that changed
 
 Most changes are not saved under a key. An agent writes "We moved staging
@@ -1779,6 +1785,16 @@ test half of our dataset, measured with the version named; they are not
 directly comparable with today's 83%, because the defaults and the bench (which
 now searches project and global memory together, as the agent does) have
 changed since.
+
+Measured in December 2026, on 0.18 and 0.19:
+- **Asking at the end of a session about notes its changes made outdated.**
+  Stopped by its own rule: agents left only 5 of 24 such notes outdated when
+  they had been shown them, and most of the damage is in notes never shown
+  ([eval/books](../eval/books/README.md)). One line with the prompt does more
+  and is shipped.
+- **Naming in `remember`'s reply what a replacement leaves out.** The comparison
+  finds the parts, but agents mended one note after 11 such replies
+  ([eval/rewrite](../eval/rewrite/README.md)).
 
 Measured in December 2026, on 0.16's code:
 - **Hearing "don't save this" by its wording.** What was to stay out was still

@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.19.1
+
+### Changed
+
+- **Stored notes keep up when your agent changes a value.** Move a port or a
+  limit, and the note with the old one used to stay behind and mislead the next
+  session. When hippo shows memories with your prompt, it now adds one line:
+  when you change a value, recall every stored memory that states the old one
+  and replace it. In a blind test 13 of 55 such notes were left outdated, down
+  from 47. True statements lost when a note was rewritten went from 48% to 29%
+  ([eval/line2](eval/line2/README.md)).
+
+  The test had nine limits and **missed three**. Wrong statements were 8.9 per
+  100 replaced notes, where we allowed 8 (13.3 without the line). In tasks that
+  change no stored value, sessions used 13% more tokens (we allowed 10%) and 1.5
+  more tool calls (we allowed 1). The mean price of a session rose 8%. It
+  hardly helped with changes that have no value in them, and a reason that may
+  no longer hold was repeated as true more often (8 of 37, before 3 of 25).
+  All sessions were Claude Code with Haiku 5.5.
+
+### Fixed
+
+- **`HIPPO_THRESHOLD` works in the prompt hook.** It was read on the wrong
+  scale there, so raising it changed nothing and even its default value let
+  unrelated notes through. A server started before its models were downloaded
+  had the same fault. Without the setting nothing changes.
+- With `--model`, `--no-model` or `--no-glossary`, the background step of model
+  mode that splits long memories now uses them too.
+
 ## 0.19.0
 
 ### Added

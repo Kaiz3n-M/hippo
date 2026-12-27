@@ -526,7 +526,10 @@ as CPU mode would. Settings, privacy and cost:
   A changed version was marked in 57% of cases on 20 public repositories.
   About 95% of the warnings were right; the wrong ones name another file
   ([measurements and limits](docs/how-it-works.md#versions-that-change)).
-  "The API listens on port 8000" after the port moved is not marked, and neither are
+  "The API listens on port 8000" after the port moved is not marked. If your
+  agent moves it, hippo asks it to replace such notes: in a blind test 13 of 55
+  were still left outdated (47 before, [eval/line2](eval/line2/README.md)). If a
+  person or a pull does, nothing notices. Not marked either are
   memories saved by earlier versions or outside a git repository. Checking out a branch that
   lacks a file can mark a memory saved on another branch.
 - **Search is exact, not approximate.** A prompt hook takes about 0.25 s on a
