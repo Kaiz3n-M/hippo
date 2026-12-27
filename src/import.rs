@@ -114,6 +114,8 @@ pub struct Plan {
     pub left: Vec<(String, String)>,
     /// What was imported before, and what its files say now.
     pub again: Again,
+    /// Notes held back, as the user has decided about them in hippo.
+    pub held: Vec<Note>,
     /// Things to say about the sources.
     pub notes: Vec<String>,
 }
@@ -233,11 +235,29 @@ fn sort(engine: &mut Engine, ask: &Ask, found: Vec<Found>, folders: &[Folder]) -
     }
     let own = project::is_one(engine.conn(), &ask.project);
     let here = reread::Here { project: &ask.project, root: ask.root.as_deref(), own, home: &ask.home };
-    plan.again = reread::compare(engine.conn(), &here, &ask.place(), files, folders)?;
+    plan.again = reread::compare(engine.conn(), &here, &ask.place(), ask.again, files, folders)?;
     for &i in &plan.again.no_rules {
         plan.new[i].tags.push(crate::rules::NOT.into());
     }
+    hold(&mut plan);
     Ok(plan)
+}
+
+/// Take what is held back out of what is new.
+fn hold(plan: &mut Plan) {
+    let back = plan.again.held();
+    if back.is_empty() {
+        return;
+    }
+    let mut to = Vec::with_capacity(plan.new.len());
+    let (mut stay, mut held) = (Vec::new(), Vec::new());
+    for (i, n) in std::mem::take(&mut plan.new).into_iter().enumerate() {
+        let list = if back.contains(&i) { &mut held } else { &mut stay };
+        to.push(list.len());
+        list.push(n);
+    }
+    (plan.new, plan.held) = (stay, held);
+    plan.again.renumber(&to);
 }
 
 pub(crate) fn hash(text: &str) -> String {
@@ -265,6 +285,15 @@ pub fn apply(engine: &mut Engine, ask: &Ask, plan: &Plan) -> Result<Done> {
     engine.source = was;
     let (ids, masked) = r?;
     let replaced = reread::apply(engine, &plan.again, &ids, &ask.project)?;
+    // Not new the next time either, unless `--again` asks for it.
+    engine.write(&[], |e| {
+        for n in &plan.held {
+            let sql =
+                "INSERT OR IGNORE INTO imported (namespace, hash, origin, memory) VALUES (?1, ?2, ?3, 0)";
+            e.conn().prepare_cached(sql)?.execute(params![n.ns, hash(&n.text), n.origin])?;
+        }
+        Ok(())
+    })?;
     // The next process loads the index instead of catching up with all of this.
     let nss: HashSet<&str> = plan.new.iter().map(|n| n.ns.as_str()).collect();
     nss.into_iter().try_for_each(|ns| engine.save_snapshot(ns))?;
@@ -394,9 +423,21 @@ pub fn remarks(plan: &Plan, saved: bool) -> String {
     }
     if !plan.again.kept.is_empty() {
         out.push_str("changed in the file, and left as hippo has it:\n");
-        for (m, why) in &plan.again.kept {
+        for (m, why, now) in &plan.again.kept {
             out.push_str(&format!("{}  [{}]\n", old(m), short(why)));
+            if let Some(n) = now {
+                out.push_str(&format!("      not saved: {}\n", held(&plan.held[*n])));
+            }
         }
+    }
+    if !plan.again.forgotten.is_empty() {
+        out.push_str("not saved, as it stands where a note was that you forgot in hippo:\n");
+        for n in &plan.again.forgotten {
+            out.push_str(&format!("  {}\n", held(&plan.held[*n])));
+        }
+    }
+    if !plan.held.is_empty() {
+        out.push_str("to save what was held back too: --again\n");
     }
     if !plan.again.unsure.is_empty() {
         out.push_str(
@@ -417,6 +458,12 @@ pub fn remarks(plan: &Plan, saved: bool) -> String {
         out.push_str(&format!("{s}\n"));
     }
     out
+}
+
+/// A note that was held back: its text and where it stands.
+fn held(n: &Note) -> String {
+    let line = n.line.map(|l| format!(":{l}")).unwrap_or_default();
+    format!("{} ({}{line})", secrets::redact(&crate::mcp::brief_text(&n.text)).0, short(&n.origin))
 }
 
 fn old(m: &reread::Old) -> String {
