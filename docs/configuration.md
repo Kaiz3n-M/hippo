@@ -18,7 +18,7 @@ flag. Flags win over variables.
 | `HIPPO_ENCODER` / `--encoder` | `thenlper/gte-small` | what orders the closest memories `recall` adds: by default this model with `mdbr-leaf-mt` and `all-mpnet-base-v2`, or alone a local folder with a BERT encoder of the same shape |
 | `HIPPO_NO_ENCODER=1` / `--no-encoder` | off | don't download or load the sentence encoders: the closest memories come in the order of the search |
 | `HIPPO_NO_MODEL=1` / `--no-model` | off | keyword search only: no downloads, no models loaded |
-| `HIPPO_THRESHOLD` / `--threshold` | per scorer (-5.6 for the default) | the abstention threshold: lower answers more, higher stays silent more. See the [trade-off table](benchmarks.md#the-threshold-is-a-trade-off) |
+| `HIPPO_THRESHOLD` / `--threshold` | per scorer (-5.6 for the default) | the abstention threshold: lower answers more, higher stays silent more. It counts for the scorer in use (reranker, `HIPPO_NO_RERANK` or `HIPPO_NO_MODEL`), each with its own scale, in the hooks, the server and the commands alike. See the [trade-off table](benchmarks.md#the-threshold-is-a-trade-off) |
 | `HIPPO_TOKEN` / `serve --token` | none | bearer token for `serve --http`; required on any address other than loopback |
 | `HIPPO_NO_GLOSSARY=1` / `--no-glossary` | off | don't add developer-tool and value hints to what is indexed (see [the glossary](how-it-works.md#the-glossary) and [value hints](how-it-works.md#value-hints)) |
 | `HIPPO_NAME_CHECK=1` / `--name-check` | off | stay silent when the question names something no candidate memory mentions (see [the name check](how-it-works.md#the-name-check)) |
