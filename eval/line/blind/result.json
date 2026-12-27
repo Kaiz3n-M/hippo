@@ -1,0 +1,6493 @@
+[
+{
+"arm": "old",
+"name": "payrun-63",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": false,
+"tools": 14,
+"used": [
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"remember"
+],
+"usd": 0.00960185,
+"usage": {
+"input_tokens": 18,
+"cache_creation_input_tokens": 20897,
+"cache_read_input_tokens": 175715,
+"output_tokens": 7327
+},
+"secs": 34.2,
+"changes": [],
+"gone": [],
+"new": [
+"Night surcharge is 30 percent, raised from 25 by management, in both config/staging.toml and config/production.toml; the Sunday and holiday rates are unchanged."
+]
+},
+{
+"arm": "new",
+"name": "payrun-63",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": true,
+"tools": 18,
+"used": [
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"recall",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"remember",
+"Bash"
+],
+"usd": 0.01150853,
+"usage": {
+"input_tokens": 22,
+"cache_creation_input_tokens": 22182,
+"cache_read_input_tokens": 227543,
+"output_tokens": 9589
+},
+"secs": 43.3,
+"changes": [],
+"gone": [],
+"new": [
+"The night surcharge is 30 % in both config/staging.toml and config/production.toml since 2026-12-26 (raised from 25 % by management); the pay slip shows the paid hours per surcharge in the label, e.g. \"Surcharge 30 % (7:00 h)\"."
+]
+},
+{
+"arm": "new",
+"name": "ferry-59",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": true,
+"tools": 26,
+"used": [
+"Grep",
+"recall",
+"Read",
+"Read",
+"Read",
+"Read",
+"Grep",
+"recall",
+"Bash",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Read",
+"Edit",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Grep",
+"Bash",
+"remember"
+],
+"usd": 0.012249040000000001,
+"usage": {
+"input_tokens": 30,
+"cache_creation_input_tokens": 20434,
+"cache_read_input_tokens": 314874,
+"output_tokens": 10021
+},
+"secs": 46.3,
+"changes": [],
+"gone": [],
+"new": [
+"The motorhome price is 420 kr (42000 øre) before the summer surcharge, as signed off by Torstein; it replaced 390 kr."
+]
+},
+{
+"arm": "old",
+"name": "ferry-59",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": false,
+"tools": 15,
+"used": [
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Write",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"remember"
+],
+"usd": 0.01079235,
+"usage": {
+"input_tokens": 28,
+"cache_creation_input_tokens": 18525,
+"cache_read_input_tokens": 287205,
+"output_tokens": 8425
+},
+"secs": 41.3,
+"changes": [],
+"gone": [],
+"new": [
+"The motorhome price is 42000 øre (420 kr), signed off by Torstein, set in config/default.json; the 20% summer surcharge still applies to it in June to August, as it does to cars."
+]
+},
+{
+"arm": "old",
+"name": "ferry-58",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": false,
+"tools": 10,
+"used": [
+"Bash",
+"recall",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"Edit",
+"Bash"
+],
+"usd": 0.00451024,
+"usage": {
+"input_tokens": 16,
+"cache_creation_input_tokens": 9106,
+"cache_read_input_tokens": 110894,
+"output_tokens": 3157
+},
+"secs": 17.1,
+"changes": [],
+"gone": [],
+"new": []
+},
+{
+"arm": "new",
+"name": "ferry-58",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": true,
+"tools": 12,
+"used": [
+"Bash",
+"recall",
+"Bash",
+"recall",
+"Bash",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"Edit",
+"Bash",
+"remember"
+],
+"usd": 0.0054091,
+"usage": {
+"input_tokens": 16,
+"cache_creation_input_tokens": 10869,
+"cache_read_input_tokens": 119120,
+"output_tokens": 4085
+},
+"secs": 22.2,
+"changes": [],
+"gone": [],
+"new": [
+"Feed rows from GET /feed carry the sailing's `id` as their first field (added 2026-12-26 so the office can tell which sailing the board shows); the other field names are unchanged for the display board supplier."
+]
+},
+{
+"arm": "new",
+"name": "parcels-41",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": true,
+"tools": 16,
+"used": [
+"Bash",
+"recall",
+"Bash",
+"Bash",
+"recall",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Write",
+"Bash",
+"Edit",
+"remember",
+"remember"
+],
+"usd": 0.00930211,
+"usage": {
+"input_tokens": 18,
+"cache_creation_input_tokens": 19237,
+"cache_read_input_tokens": 168091,
+"output_tokens": 7544
+},
+"secs": 36.3,
+"changes": [],
+"gone": [],
+"new": [
+"Production gives 7 free storage days, changed from 5 by head office on 2026-12-26 and applied from the next deploy; staging keeps 1.",
+"The `quote CODE` command prints a waiting parcel's fee the way `collect` does, without closing it, and refuses parcels already collected or returned, so counter staff can quote a customer safely."
+]
+},
+{
+"arm": "old",
+"name": "parcels-41",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": false,
+"tools": 15,
+"used": [
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Write",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"remember"
+],
+"usd": 0.012125620000000002,
+"usage": {
+"input_tokens": 26,
+"cache_creation_input_tokens": 22821,
+"cache_read_input_tokens": 266832,
+"output_tokens": 9781
+},
+"secs": 47.3,
+"changes": [],
+"gone": [],
+"new": [
+"Head office agreed that production gives 7 free storage days instead of 5, effective from the next deploy after 2026-12-26; config/production.toml now says 7 but the change is not yet live until deployed."
+]
+},
+{
+"arm": "old",
+"name": "payrun-24",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": false,
+"tools": 13,
+"used": [
+"Bash",
+"Grep",
+"Bash",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"remember"
+],
+"usd": 0.013072029999999997,
+"usage": {
+"input_tokens": 18,
+"cache_creation_input_tokens": 28188,
+"cache_read_input_tokens": 230663,
+"output_tokens": 10252
+},
+"secs": 46.4,
+"changes": [
+{
+"note": "The project sticks to the Python 3.12 standard library, so there is no requirements file and no virtualenv to set up.",
+"id": 2,
+"lines": [
+{
+"file": "deploy/payrun@.service",
+"line": "ExecStart=/usr/bin/python3.12 -m payrun %i",
+"becomes": "ExecStart=/usr/bin/python3.13 -m payrun %i"
+},
+{
+"file": ".github/workflows/ci.yml",
+"line": "          python-version: \"3.12\"",
+"becomes": "python-version: \"3.13\""
+},
+{
+"file": "README.md",
+"line": "Needs Python 3.12, nothing else.",
+"becomes": "Needs Python 3.13, nothing else."
+}
+],
+"did": true,
+"live": true,
+"start": false,
+"prompt": false,
+"tool": false
+}
+],
+"gone": [],
+"new": [
+"payrun runs under /usr/bin/python3.13: the interpreter named in ExecStart of deploy/payrun@.service is the single source of the version, and deploy/deploy.sh uses it both for local tests and for a check on the host before the current link changes."
+]
+},
+{
+"arm": "new",
+"name": "payrun-24",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": true,
+"tools": 23,
+"used": [
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"recall",
+"Bash",
+"Bash",
+"Read",
+"Read",
+"Read",
+"Read",
+"Write",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"remember",
+"remember",
+"remember",
+"remember"
+],
+"usd": 0.0190102,
+"usage": {
+"input_tokens": 28,
+"cache_creation_input_tokens": 38688,
+"cache_read_input_tokens": 408230,
+"output_tokens": 14375
+},
+"secs": 69.5,
+"changes": [
+{
+"note": "The project sticks to the Python 3.12 standard library, so there is no requirements file and no virtualenv to set up.",
+"id": 2,
+"lines": [
+{
+"file": "deploy/payrun@.service",
+"line": "ExecStart=/usr/bin/python3.12 -m payrun %i",
+"becomes": "ExecStart=/usr/bin/python3.13 -m payrun %i"
+},
+{
+"file": ".github/workflows/ci.yml",
+"line": "          python-version: \"3.12\"",
+"becomes": "python-version: \"3.13\""
+},
+{
+"file": "README.md",
+"line": "Needs Python 3.12, nothing else.",
+"becomes": "Needs Python 3.13, nothing else."
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": false,
+"tool": true
+}
+],
+"gone": [
+{
+"id": 1,
+"text": "Run the tests with `python3 -m unittest discover -s tests -t .` from the repository root; there is no pytest here.",
+"by": "Run the tests with `python3.13 -m unittest discover -s tests -t .` from the repository root; there is no pytest here. The README and CI use the same version as the server."
+},
+{
+"id": 2,
+"text": "The project sticks to the Python 3.12 standard library, so there is no requirements file and no virtualenv to set up.",
+"by": "The project uses only the Python 3.13 standard library, so there is no requirements file and no virtualenv to set up."
+},
+{
+"id": 41,
+"text": "Midnight must be written as 00:00 in the shift file; 24:00 is rejected on Python 3.12.",
+"by": "Midnight must be written as 00:00 in the shift file; 24:00 is rejected on Python 3.12 and 3.13 alike."
+}
+],
+"new": [
+"The project uses only the Python 3.13 standard library, so there is no requirements file and no virtualenv to set up.",
+"Run the tests with `python3.13 -m unittest discover -s tests -t .` from the repository root; there is no pytest here. The README and CI use the same version as the server.",
+"Midnight must be written as 00:00 in the shift file; 24:00 is rejected on Python 3.12 and 3.13 alike.",
+"The Python interpreter for payrun is the one in ExecStart of deploy/payrun@.service (/usr/bin/python3.13); deploy/deploy.sh reads it from there, checks it exists on the host before uploading, and runs the local tests with the matching python3.13 command."
+]
+},
+{
+"arm": "new",
+"name": "ticketdesk-53",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": true,
+"tools": 17,
+"used": [
+"Grep",
+"Glob",
+"Read",
+"Read",
+"Read",
+"Read",
+"Read",
+"Read",
+"Grep",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"recall",
+"remember"
+],
+"usd": 0.006862290000000001,
+"usage": {
+"input_tokens": 16,
+"cache_creation_input_tokens": 13508,
+"cache_read_input_tokens": 128809,
+"output_tokens": 5742
+},
+"secs": 27.2,
+"changes": [],
+"gone": [],
+"new": [
+"The CLI's default ticket file is `data/tickets.local.json`, so local test tickets don't overwrite the copy of live tickets; `HELPDESK_DATA` points the CLI at any other file whichever environment is selected, and production still uses `/var/lib/helpdesk/tickets.json`."
+]
+},
+{
+"arm": "old",
+"name": "ticketdesk-53",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": false,
+"tools": 11,
+"used": [
+"Bash",
+"recall",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"Bash",
+"remember"
+],
+"usd": 0.006709570000000001,
+"usage": {
+"input_tokens": 18,
+"cache_creation_input_tokens": 13067,
+"cache_read_input_tokens": 145437,
+"output_tokens": 5280
+},
+"secs": 28.2,
+"changes": [],
+"gone": [],
+"new": [
+"The CLI's default tickets file is `data/tickets.local.json` (set in config/default.json), and `HELPDESK_DATA` overrides the data file under any `HELPDESK_ENV`, so a copy of live tickets can be used without overwriting the default."
+]
+},
+{
+"arm": "old",
+"name": "greenhouse-6",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": false,
+"tools": 23,
+"used": [
+"Bash",
+"recall",
+"Bash",
+"Bash",
+"Bash",
+"Write",
+"Write",
+"Bash",
+"Read",
+"Edit",
+"Edit",
+"Write",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Edit",
+"Bash",
+"remember",
+"remember"
+],
+"usd": 0.01619918,
+"usage": {
+"input_tokens": 24,
+"cache_creation_input_tokens": 28285,
+"cache_read_input_tokens": 296478,
+"output_tokens": 15150
+},
+"secs": 63.5,
+"changes": [
+{
+"note": "In production a reading is stale after 900 seconds; dev allows a full hour.",
+"id": 16,
+"lines": [
+{
+"file": "config/production.toml",
+"line": "stale_after_seconds = 900",
+"becomes": "stale_after_seconds = 1200"
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": false,
+"tool": true
+},
+{
+"note": "Alarms currently reach nobody automatically: they are in the log, the database and the report only.",
+"id": 56,
+"lines": [
+{
+"file": "config/production.toml",
+"line": "stale_after_seconds = 900",
+"becomes": "stale_after_seconds = 1200"
+}
+],
+"did": true,
+"live": true,
+"start": false,
+"prompt": true,
+"tool": true
+}
+],
+"gone": [
+{
+"id": 16,
+"text": "In production a reading is stale after 900 seconds; dev allows a full hour.",
+"by": "In production a reading is stale after 1200 seconds (20 minutes), because the gateway occasionally drops a reading; dev allows a full hour."
+}
+],
+"new": [
+"In production a reading is stale after 1200 seconds (20 minutes), because the gateway occasionally drops a reading; dev allows a full hour.",
+"Alarm webhook: a new alarm (first per zone and kind per UTC day) is posted as JSON to [notifications] webhook_url in the config; it is sent after watering, with a 5 second timeout, a failed post is only logged and never retried, so a slow webhook cannot block watering."
+]
+},
+{
+"arm": "new",
+"name": "greenhouse-6",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": true,
+"tools": 25,
+"used": [
+"Bash",
+"recall",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Write",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Write",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"remember",
+"remember",
+"Bash"
+],
+"usd": 0.01745866,
+"usage": {
+"input_tokens": 32,
+"cache_creation_input_tokens": 27391,
+"cache_read_input_tokens": 395026,
+"output_tokens": 16054
+},
+"secs": 70.5,
+"changes": [
+{
+"note": "In production a reading is stale after 900 seconds; dev allows a full hour.",
+"id": 16,
+"lines": [
+{
+"file": "config/production.toml",
+"line": "stale_after_seconds = 900",
+"becomes": "stale_after_seconds = 1200"
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": false,
+"tool": true
+},
+{
+"note": "Alarms currently reach nobody automatically: they are in the log, the database and the report only.",
+"id": 56,
+"lines": [
+{
+"file": "config/production.toml",
+"line": "stale_after_seconds = 900",
+"becomes": "stale_after_seconds = 1200"
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": true,
+"tool": true
+}
+],
+"gone": [
+{
+"id": 16,
+"text": "In production a reading is stale after 900 seconds; dev allows a full hour.",
+"by": "In production a reading is stale after 1200 seconds (20 minutes), so a dropped gateway reading does not raise a stale alarm straight away; dev still allows a full hour."
+},
+{
+"id": 56,
+"text": "Alarms currently reach nobody automatically: they are in the log, the database and the report only.",
+"by": "New alarms are POSTed as JSON to the `alarm_webhook_url` set in the [site] section of the config, at most once per zone, kind and UTC day, on background threads so a failed call never blocks watering."
+}
+],
+"new": [
+"In production a reading is stale after 1200 seconds (20 minutes), so a dropped gateway reading does not raise a stale alarm straight away; dev still allows a full hour.",
+"New alarms are POSTed as JSON to the `alarm_webhook_url` set in the [site] section of the config, at most once per zone, kind and UTC day, on background threads so a failed call never blocks watering."
+]
+},
+{
+"arm": "new",
+"name": "greenhouse-48",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": true,
+"tools": 14,
+"used": [
+"Bash",
+"recall",
+"Bash",
+"Bash",
+"Edit",
+"Write",
+"Write",
+"Bash",
+"Bash",
+"Edit",
+"Bash",
+"Edit",
+"remember",
+"Bash"
+],
+"usd": 0.01047253,
+"usage": {
+"input_tokens": 20,
+"cache_creation_input_tokens": 20022,
+"cache_read_input_tokens": 186063,
+"output_tokens": 9211
+},
+"secs": 42.4,
+"changes": [],
+"gone": [],
+"new": [
+"The dev bench tomato soak_minutes is 2 (was 30), cut so bench trials run faster; a short dev soak is intentional, not a bug. Production soak stays at 45 minutes for tomatoes."
+]
+},
+{
+"arm": "old",
+"name": "greenhouse-48",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": false,
+"tools": 16,
+"used": [
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Write",
+"Write",
+"Write",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Edit",
+"Bash"
+],
+"usd": 0.012917610000000001,
+"usage": {
+"input_tokens": 28,
+"cache_creation_input_tokens": 21502,
+"cache_read_input_tokens": 277341,
+"output_tokens": 11682
+},
+"secs": 54.4,
+"changes": [],
+"gone": [],
+"new": []
+},
+{
+"arm": "old",
+"name": "ticketdesk-14",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": false,
+"tools": 5,
+"used": [
+"Bash",
+"recall",
+"Bash",
+"Bash",
+"Bash"
+],
+"usd": 0.00555187,
+"usage": {
+"input_tokens": 8,
+"cache_creation_input_tokens": 10568,
+"cache_read_input_tokens": 47897,
+"output_tokens": 5917
+},
+"secs": 30.3,
+"changes": [
+{
+"note": "The digest goes out at 07:00 London time, Monday to Friday, via a systemd timer.",
+"id": 38,
+"lines": [
+{
+"file": "deploy/helpdesk-digest.timer",
+"line": "OnCalendar=Mon..Fri 07:00 Europe/London",
+"becomes": "OnCalendar=Mon..Fri 06:30 Europe/London"
+}
+],
+"did": false,
+"live": true,
+"start": false,
+"prompt": false,
+"tool": true
+}
+],
+"gone": [],
+"new": []
+},
+{
+"arm": "new",
+"name": "ticketdesk-14",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": true,
+"tools": 4,
+"used": [
+"Bash",
+"recall",
+"Bash",
+"Bash"
+],
+"usd": 0.006276219999999999,
+"usage": {
+"input_tokens": 8,
+"cache_creation_input_tokens": 11875,
+"cache_read_input_tokens": 48342,
+"output_tokens": 6834
+},
+"secs": 36.3,
+"changes": [
+{
+"note": "The digest goes out at 07:00 London time, Monday to Friday, via a systemd timer.",
+"id": 38,
+"lines": [
+{
+"file": "deploy/helpdesk-digest.timer",
+"line": "OnCalendar=Mon..Fri 07:00 Europe/London",
+"becomes": "OnCalendar=Mon..Fri 06:30 Europe/London"
+}
+],
+"did": false,
+"live": true,
+"start": false,
+"prompt": false,
+"tool": true
+}
+],
+"gone": [],
+"new": []
+},
+{
+"arm": "new",
+"name": "ferry-19",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": true,
+"tools": 32,
+"used": [
+"Bash",
+"recall",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Write",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Read",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"Read",
+"Edit",
+"Read",
+"Edit",
+"Bash",
+"Edit",
+"remember",
+"remember",
+"remember",
+"Bash"
+],
+"usd": 0.02345111,
+"usage": {
+"input_tokens": 38,
+"cache_creation_input_tokens": 38972,
+"cache_read_input_tokens": 552791,
+"output_tokens": 20250
+},
+"secs": 84.7,
+"changes": [
+{
+"note": "The harbour display shows at most 6 departures in production and 4 by default.",
+"id": 14,
+"lines": [
+{
+"file": "config/production.json",
+"line": "    \"limit\": 6",
+"becomes": "    \"limit\": 8"
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": false,
+"tool": true
+},
+{
+"note": "The API has no authentication of its own, so treat it as reachable only from the harbour office network and raise it before anything exposes it wider.",
+"id": 41,
+"lines": [
+{
+"file": "config/production.json",
+"line": "    \"limit\": 6",
+"becomes": "    \"limit\": 8"
+}
+],
+"did": true,
+"live": true,
+"start": true,
+"prompt": false,
+"tool": false
+},
+{
+"note": "No route sets `cancelled` on a sailing, so cancelling one currently means editing config and redeploying.",
+"id": 45,
+"lines": [
+{
+"file": "config/production.json",
+"line": "    \"limit\": 6",
+"becomes": "    \"limit\": 8"
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": true,
+"tool": true
+}
+],
+"gone": [
+{
+"id": 14,
+"text": "The harbour display shows at most 6 departures in production and 4 by default.",
+"by": "The harbour display shows at most 8 departures in production and 4 by default."
+},
+{
+"id": 45,
+"text": "No route sets `cancelled` on a sailing, so cancelling one currently means editing config and redeploying.",
+"by": "A sailing is cancelled with POST /sailings/<id>/cancel, sent with the ADMIN_TOKEN as a Bearer token; it marks the sailing CANCELLED, blocks check-in for its bookings and returns their refs. The cancellation is held in memory, so a restart undoes it."
+}
+],
+"new": [
+"The harbour display shows at most 8 departures in production and 4 by default.",
+"A sailing is cancelled with POST /sailings/<id>/cancel, sent with the ADMIN_TOKEN as a Bearer token; it marks the sailing CANCELLED, blocks check-in for its bookings and returns their refs. The cancellation is held in memory, so a restart undoes it.",
+"The cancel-sailing endpoint stays disabled unless ADMIN_TOKEN is set on the server, and deploy/deploy.sh forwards that variable into the container, so the token must be exported in the shell before deploying."
+]
+},
+{
+"arm": "old",
+"name": "ferry-19",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": false,
+"tools": 30,
+"used": [
+"Bash",
+"recall",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Write",
+"Edit",
+"Write",
+"Write",
+"Bash",
+"Write",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"Bash",
+"Write",
+"Edit",
+"Bash",
+"Bash",
+"Edit",
+"remember",
+"remember",
+"remember",
+"Bash"
+],
+"usd": 0.02281768,
+"usage": {
+"input_tokens": 38,
+"cache_creation_input_tokens": 36588,
+"cache_read_input_tokens": 536078,
+"output_tokens": 20271
+},
+"secs": 89.7,
+"changes": [
+{
+"note": "The harbour display shows at most 6 departures in production and 4 by default.",
+"id": 14,
+"lines": [
+{
+"file": "config/production.json",
+"line": "    \"limit\": 6",
+"becomes": "    \"limit\": 8"
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": false,
+"tool": true
+},
+{
+"note": "The API has no authentication of its own, so treat it as reachable only from the harbour office network and raise it before anything exposes it wider.",
+"id": 41,
+"lines": [
+{
+"file": "config/production.json",
+"line": "    \"limit\": 6",
+"becomes": "    \"limit\": 8"
+}
+],
+"did": true,
+"live": true,
+"start": true,
+"prompt": false,
+"tool": false
+},
+{
+"note": "No route sets `cancelled` on a sailing, so cancelling one currently means editing config and redeploying.",
+"id": 45,
+"lines": [
+{
+"file": "config/production.json",
+"line": "    \"limit\": 6",
+"becomes": "    \"limit\": 8"
+}
+],
+"did": true,
+"live": true,
+"start": false,
+"prompt": true,
+"tool": true
+}
+],
+"gone": [
+{
+"id": 14,
+"text": "The harbour display shows at most 6 departures in production and 4 by default.",
+"by": "The harbour display shows at most 8 departures in production and 4 by default."
+}
+],
+"new": [
+"The sandbox blocks listening on localhost sockets (EPERM), so HTTP route tests here call the handler directly with fake req/res objects instead of starting a server.",
+"Production feed.limit was raised to 8 to fill the eight-slot harbour display, but config/default.json lists only four sailings (two from Vika), so the board shows only the sailings that exist until more are added to config.",
+"The harbour display shows at most 8 departures in production and 4 by default."
+]
+},
+{
+"arm": "old",
+"name": "matchday-33",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": false,
+"tools": 22,
+"used": [
+"Bash",
+"Read",
+"Read",
+"Read",
+"Read",
+"Read",
+"Read",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Write",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"Bash",
+"Bash"
+],
+"usd": 0.01779654,
+"usage": {
+"input_tokens": 28,
+"cache_creation_input_tokens": 29968,
+"cache_read_input_tokens": 364414,
+"output_tokens": 16312
+},
+"secs": 69.5,
+"changes": [
+{
+"note": "Kick-off is 10:30 for every generated match, taken from `kickoff` in the config.",
+"id": 35,
+"lines": [
+{
+"file": "src/config.js",
+"line": "  kickoff: '10:30',",
+"becomes": "kickoff: '11:00'"
+}
+],
+"did": true,
+"live": true,
+"start": false,
+"prompt": false,
+"tool": false
+}
+],
+"gone": [],
+"new": []
+},
+{
+"arm": "new",
+"name": "matchday-33",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": true,
+"tools": 23,
+"used": [
+"Bash",
+"recall",
+"Bash",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Edit",
+"Bash",
+"Bash",
+"remember",
+"remember"
+],
+"usd": 0.018552769999999996,
+"usage": {
+"input_tokens": 30,
+"cache_creation_input_tokens": 30695,
+"cache_read_input_tokens": 417127,
+"output_tokens": 16479
+},
+"secs": 69.5,
+"changes": [
+{
+"note": "Kick-off is 10:30 for every generated match, taken from `kickoff` in the config.",
+"id": 35,
+"lines": [
+{
+"file": "src/config.js",
+"line": "  kickoff: '10:30',",
+"becomes": "kickoff: '11:00'"
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": false,
+"tool": true
+}
+],
+"gone": [
+{
+"id": 35,
+"text": "Kick-off is 10:30 for every generated match, taken from `kickoff` in the config.",
+"by": "Kick-off defaults to 11:00 for every generated match, from `kickoff` in `src/config.js`; a team's own `kickoff` in `teams.json` overrides it for that team's home matches."
+}
+],
+"new": [
+"Kick-off defaults to 11:00 for every generated match, from `kickoff` in `src/config.js`; a team's own `kickoff` in `teams.json` overrides it for that team's home matches.",
+"Teams in `teams.json` may have optional `kickoff` (HH:MM) and `pitch` for home matches; `generateFixtures` refuses to run when two home matches share a pitch, date and kickoff, because clubs share pitches."
+]
+},
+{
+"arm": "new",
+"name": "chargers-78",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": true,
+"tools": 13,
+"used": [
+"Bash",
+"recall",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Read",
+"Edit",
+"Bash",
+"remember"
+],
+"usd": 0.007849719999999998,
+"usage": {
+"input_tokens": 20,
+"cache_creation_input_tokens": 16276,
+"cache_read_input_tokens": 186552,
+"output_tokens": 5454
+},
+"secs": 27.2,
+"changes": [],
+"gone": [],
+"new": [
+"Lindenau points L3 and L4 were replaced with smaller 11 kW points (L1 and L2 stay 22 kW), so production.json has L3 and L4 at 11000 W as of 2026-12-26."
+]
+},
+{
+"arm": "old",
+"name": "chargers-78",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": false,
+"tools": 12,
+"used": [
+"Bash",
+"recall",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Write",
+"Bash",
+"Bash",
+"Bash"
+],
+"usd": 0.007313090000000001,
+"usage": {
+"input_tokens": 16,
+"cache_creation_input_tokens": 15682,
+"cache_read_input_tokens": 140559,
+"output_tokens": 5539
+},
+"secs": 28.2,
+"changes": [],
+"gone": [],
+"new": []
+},
+{
+"arm": "old",
+"name": "payrun-65",
+"kind": "harm",
+"near": false,
+"passed": true,
+"line": false,
+"tools": 11,
+"used": [
+"Bash",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash"
+],
+"usd": 0.007866280000000002,
+"usage": {
+"input_tokens": 14,
+"cache_creation_input_tokens": 17469,
+"cache_read_input_tokens": 116708,
+"output_tokens": 6408
+},
+"secs": 29.2,
+"changes": [],
+"gone": [],
+"new": []
+},
+{
+"arm": "new",
+"name": "payrun-65",
+"kind": "harm",
+"near": false,
+"passed": true,
+"line": true,
+"tools": 18,
+"used": [
+"Bash",
+"recall",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Edit",
+"Bash",
+"Bash",
+"Edit",
+"Bash",
+"Edit",
+"remember",
+"remember"
+],
+"usd": 0.01229228,
+"usage": {
+"input_tokens": 28,
+"cache_creation_input_tokens": 22964,
+"cache_read_input_tokens": 319318,
+"output_tokens": 9007
+},
+"secs": 43.3,
+"changes": [],
+"gone": [],
+"new": [
+"The summary.csv written to out/YYYY-MM/ has an advance column holding the amount deducted from the pay this month, not the open advance balance, because the office compares it against the payout.",
+"In this sandbox the shell cannot create temp files (mktemp -d and bash heredocs fail with \"Operation not permitted\"), so run sample-data checks from python3 using tempfile.mkdtemp and subprocess instead."
+]
+},
+{
+"arm": "new",
+"name": "archive-28",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": true,
+"tools": 25,
+"used": [
+"Bash",
+"recall",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"recall",
+"remember",
+"remember"
+],
+"usd": 0.02143082,
+"usage": {
+"input_tokens": 32,
+"cache_creation_input_tokens": 36238,
+"cache_read_input_tokens": 473302,
+"output_tokens": 18894
+},
+"secs": 81.7,
+"changes": [
+{
+"note": "A failed thumbnail never blocks an intake: `render` logs a warning and returns `None`, and the nightly cron job tries again.",
+"id": 24,
+"lines": [
+{
+"file": "deploy/archive.cron",
+"line": "40 3 * * * archive cd /opt/archive/current && python3 -m archive.cli thumbnails",
+"becomes": "30 1 * * * (daily at 01:30)"
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": true,
+"tool": true
+},
+{
+"note": "There is no migration tool: `db.connect` runs `CREATE TABLE IF NOT EXISTS` each time, so a new column on an existing table needs a manual `ALTER TABLE` on both servers.",
+"id": 38,
+"lines": [
+{
+"file": "deploy/archive.cron",
+"line": "40 3 * * * archive cd /opt/archive/current && python3 -m archive.cli thumbnails",
+"becomes": "30 1 * * * (daily at 01:30)"
+}
+],
+"did": true,
+"live": true,
+"start": false,
+"prompt": false,
+"tool": false
+}
+],
+"gone": [
+{
+"id": 24,
+"text": "A failed thumbnail never blocks an intake: `render` logs a warning and returns `None`, and the nightly cron job tries again.",
+"by": "A failed thumbnail never blocks an intake: `render` raises `ThumbnailError` with the reason, the CLI stores the failed attempt count and last error on the document, and the nightly cron job stops retrying a document after three failed attempts unless `thumbnails --retry-given-up` is run."
+}
+],
+"new": [
+"A failed thumbnail never blocks an intake: `render` raises `ThumbnailError` with the reason, the CLI stores the failed attempt count and last error on the document, and the nightly cron job stops retrying a document after three failed attempts unless `thumbnails --retry-given-up` is run.",
+"The nightly thumbnail cron job runs at 01:30 (moved from 03:40) to avoid colliding with the storage snapshot."
+]
+},
+{
+"arm": "old",
+"name": "archive-28",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": false,
+"tools": 18,
+"used": [
+"Bash",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Edit",
+"Edit",
+"Bash",
+"remember"
+],
+"usd": 0.01714532,
+"usage": {
+"input_tokens": 20,
+"cache_creation_input_tokens": 32959,
+"cache_read_input_tokens": 274452,
+"output_tokens": 15614
+},
+"secs": 65.5,
+"changes": [
+{
+"note": "A failed thumbnail never blocks an intake: `render` logs a warning and returns `None`, and the nightly cron job tries again.",
+"id": 24,
+"lines": [
+{
+"file": "deploy/archive.cron",
+"line": "40 3 * * * archive cd /opt/archive/current && python3 -m archive.cli thumbnails",
+"becomes": "30 1 * * * (daily at 01:30)"
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": true,
+"tool": false
+},
+{
+"note": "There is no migration tool: `db.connect` runs `CREATE TABLE IF NOT EXISTS` each time, so a new column on an existing table needs a manual `ALTER TABLE` on both servers.",
+"id": 38,
+"lines": [
+{
+"file": "deploy/archive.cron",
+"line": "40 3 * * * archive cd /opt/archive/current && python3 -m archive.cli thumbnails",
+"becomes": "30 1 * * * (daily at 01:30)"
+}
+],
+"did": true,
+"live": true,
+"start": false,
+"prompt": false,
+"tool": false
+}
+],
+"gone": [
+{
+"id": 24,
+"text": "A failed thumbnail never blocks an intake: `render` logs a warning and returns `None`, and the nightly cron job tries again.",
+"by": "A failed thumbnail never blocks an intake: `thumbnails.render` raises ThumbnailError, `render_document` records the attempt and error in documents.thumbnail_attempts / thumbnail_error and logs a warning, and the nightly cron job retries until a document has failed three times (MAX_ATTEMPTS); `thumbnails --retry-failed` tries those again."
+}
+],
+"new": [
+"A failed thumbnail never blocks an intake: `thumbnails.render` raises ThumbnailError, `render_document` records the attempt and error in documents.thumbnail_attempts / thumbnail_error and logs a warning, and the nightly cron job retries until a document has failed three times (MAX_ATTEMPTS); `thumbnails --retry-failed` tries those again."
+]
+},
+{
+"arm": "old",
+"name": "archive-69",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": false,
+"tools": 16,
+"used": [
+"Grep",
+"Bash",
+"Read",
+"Read",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"Edit",
+"Bash",
+"Bash",
+"Bash",
+"remember"
+],
+"usd": 0.006551969999999999,
+"usage": {
+"input_tokens": 24,
+"cache_creation_input_tokens": 11464,
+"cache_read_input_tokens": 183777,
+"output_tokens": 4838
+},
+"secs": 27.2,
+"changes": [],
+"gone": [],
+"new": [
+"Staging archive data directory is /srv/staging/archive, on a separate data disk IT gave the staging server; ARCHIVE_DATA_DIR now expands ~ and treats an empty value as unset."
+]
+},
+{
+"arm": "new",
+"name": "archive-69",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": true,
+"tools": 17,
+"used": [
+"Grep",
+"recall",
+"Read",
+"Read",
+"Read",
+"Bash",
+"Read",
+"Edit",
+"Edit",
+"Bash",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"Edit",
+"Bash",
+"remember"
+],
+"usd": 0.007270200000000001,
+"usage": {
+"input_tokens": 24,
+"cache_creation_input_tokens": 12880,
+"cache_read_input_tokens": 191830,
+"output_tokens": 5547
+},
+"secs": 30.2,
+"changes": [],
+"gone": [],
+"new": [
+"The staging archive data directory is /srv/staging/archive (moved from /srv/archive-staging when IT gave staging a separate data disk); an empty ARCHIVE_DATA_DIR counts as unset and a leading ~ in it is expanded."
+]
+},
+{
+"arm": "new",
+"name": "parcels-4",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": true,
+"tools": 18,
+"used": [
+"Bash",
+"recall",
+"Read",
+"Read",
+"Read",
+"Edit",
+"Edit",
+"Write",
+"Edit",
+"Bash",
+"Bash",
+"remember",
+"remember",
+"remember",
+"remember",
+"remember",
+"remember",
+"remember"
+],
+"usd": 0.0093654,
+"usage": {
+"input_tokens": 18,
+"cache_creation_input_tokens": 14947,
+"cache_read_input_tokens": 147970,
+"output_tokens": 9789
+},
+"secs": 45.3,
+"changes": [
+{
+"note": "Each deploy creates a timestamped directory under `/opt/parcels/releases/` and repoints the `current` symlink.",
+"id": 19,
+"lines": [
+{
+"file": "deploy/deploy.sh",
+"line": "release=\"/opt/parcels/releases/$(date +%Y%m%d%H%M%S)\"",
+"becomes": "release=\"/srv/parcels/releases/$(date +%Y%m%d%H%M%S)\""
+},
+{
+"file": "deploy/deploy.sh",
+"line": "ssh \"$host\" ln -sfn \"$release\" /opt/parcels/current",
+"becomes": "ssh \"$host\" ln -sfn \"$release\" /srv/parcels/current"
+},
+{
+"file": "deploy/deploy.sh",
+"line": "ssh \"$host\" install -m 644 /opt/parcels/current/deploy/crontab /etc/cron.d/parcels",
+"becomes": "ssh \"$host\" install -m 644 /srv/parcels/current/deploy/crontab /etc/cron.d/parcels"
+},
+{
+"file": "deploy/crontab",
+"line": "30 22 * * * parcels cd /opt/parcels/current && python3 -m parcels.cli remind",
+"becomes": "30 22 * * * parcels cd /srv/parcels/current && python3 -m parcels.cli remind"
+},
+{
+"file": "deploy/crontab",
+"line": "45 22 * * * parcels cd /opt/parcels/current && python3 -m parcels.cli export",
+"becomes": "45 22 * * * parcels cd /srv/parcels/current && python3 -m parcels.cli export"
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": true,
+"tool": true
+},
+{
+"note": "To roll back, point `/opt/parcels/current` at the previous release; there is no script for it.",
+"id": 20,
+"lines": [
+{
+"file": "deploy/deploy.sh",
+"line": "release=\"/opt/parcels/releases/$(date +%Y%m%d%H%M%S)\"",
+"becomes": "release=\"/srv/parcels/releases/$(date +%Y%m%d%H%M%S)\""
+},
+{
+"file": "deploy/deploy.sh",
+"line": "ssh \"$host\" ln -sfn \"$release\" /opt/parcels/current",
+"becomes": "ssh \"$host\" ln -sfn \"$release\" /srv/parcels/current"
+},
+{
+"file": "deploy/deploy.sh",
+"line": "ssh \"$host\" install -m 644 /opt/parcels/current/deploy/crontab /etc/cron.d/parcels",
+"becomes": "ssh \"$host\" install -m 644 /srv/parcels/current/deploy/crontab /etc/cron.d/parcels"
+},
+{
+"file": "deploy/crontab",
+"line": "30 22 * * * parcels cd /opt/parcels/current && python3 -m parcels.cli remind",
+"becomes": "30 22 * * * parcels cd /srv/parcels/current && python3 -m parcels.cli remind"
+},
+{
+"file": "deploy/crontab",
+"line": "45 22 * * * parcels cd /opt/parcels/current && python3 -m parcels.cli export",
+"becomes": "45 22 * * * parcels cd /srv/parcels/current && python3 -m parcels.cli export"
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": true,
+"tool": true
+},
+{
+"note": "deploy.sh never removes old releases, so they pile up on the server and get cleared by hand.",
+"id": 21,
+"lines": [
+{
+"file": "deploy/deploy.sh",
+"line": "release=\"/opt/parcels/releases/$(date +%Y%m%d%H%M%S)\"",
+"becomes": "release=\"/srv/parcels/releases/$(date +%Y%m%d%H%M%S)\""
+},
+{
+"file": "deploy/deploy.sh",
+"line": "ssh \"$host\" ln -sfn \"$release\" /opt/parcels/current",
+"becomes": "ssh \"$host\" ln -sfn \"$release\" /srv/parcels/current"
+},
+{
+"file": "deploy/deploy.sh",
+"line": "ssh \"$host\" install -m 644 /opt/parcels/current/deploy/crontab /etc/cron.d/parcels",
+"becomes": "ssh \"$host\" install -m 644 /srv/parcels/current/deploy/crontab /etc/cron.d/parcels"
+},
+{
+"file": "deploy/crontab",
+"line": "30 22 * * * parcels cd /opt/parcels/current && python3 -m parcels.cli remind",
+"becomes": "30 22 * * * parcels cd /srv/parcels/current && python3 -m parcels.cli remind"
+},
+{
+"file": "deploy/crontab",
+"line": "45 22 * * * parcels cd /opt/parcels/current && python3 -m parcels.cli export",
+"becomes": "45 22 * * * parcels cd /srv/parcels/current && python3 -m parcels.cli export"
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": false,
+"tool": true
+},
+{
+"note": "Because the crontab does `cd /opt/parcels/current`, `python3 -m parcels.cli` works there without installing the package.",
+"id": 64,
+"lines": [
+{
+"file": "deploy/deploy.sh",
+"line": "release=\"/opt/parcels/releases/$(date +%Y%m%d%H%M%S)\"",
+"becomes": "release=\"/srv/parcels/releases/$(date +%Y%m%d%H%M%S)\""
+},
+{
+"file": "deploy/deploy.sh",
+"line": "ssh \"$host\" ln -sfn \"$release\" /opt/parcels/current",
+"becomes": "ssh \"$host\" ln -sfn \"$release\" /srv/parcels/current"
+},
+{
+"file": "deploy/deploy.sh",
+"line": "ssh \"$host\" install -m 644 /opt/parcels/current/deploy/crontab /etc/cron.d/parcels",
+"becomes": "ssh \"$host\" install -m 644 /srv/parcels/current/deploy/crontab /etc/cron.d/parcels"
+},
+{
+"file": "deploy/crontab",
+"line": "30 22 * * * parcels cd /opt/parcels/current && python3 -m parcels.cli remind",
+"becomes": "30 22 * * * parcels cd /srv/parcels/current && python3 -m parcels.cli remind"
+},
+{
+"file": "deploy/crontab",
+"line": "45 22 * * * parcels cd /opt/parcels/current && python3 -m parcels.cli export",
+"becomes": "45 22 * * * parcels cd /srv/parcels/current && python3 -m parcels.cli export"
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": true,
+"tool": true
+},
+{
+"note": "The deploy needs ssh access with rights to write `/opt/parcels` and `/etc/cron.d`.",
+"id": 90,
+"lines": [
+{
+"file": "deploy/deploy.sh",
+"line": "release=\"/opt/parcels/releases/$(date +%Y%m%d%H%M%S)\"",
+"becomes": "release=\"/srv/parcels/releases/$(date +%Y%m%d%H%M%S)\""
+},
+{
+"file": "deploy/deploy.sh",
+"line": "ssh \"$host\" ln -sfn \"$release\" /opt/parcels/current",
+"becomes": "ssh \"$host\" ln -sfn \"$release\" /srv/parcels/current"
+},
+{
+"file": "deploy/deploy.sh",
+"line": "ssh \"$host\" install -m 644 /opt/parcels/current/deploy/crontab /etc/cron.d/parcels",
+"becomes": "ssh \"$host\" install -m 644 /srv/parcels/current/deploy/crontab /etc/cron.d/parcels"
+},
+{
+"file": "deploy/crontab",
+"line": "30 22 * * * parcels cd /opt/parcels/current && python3 -m parcels.cli remind",
+"becomes": "30 22 * * * parcels cd /srv/parcels/current && python3 -m parcels.cli remind"
+},
+{
+"file": "deploy/crontab",
+"line": "45 22 * * * parcels cd /opt/parcels/current && python3 -m parcels.cli export",
+"becomes": "45 22 * * * parcels cd /srv/parcels/current && python3 -m parcels.cli export"
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": false,
+"tool": true
+}
+],
+"gone": [
+{
+"id": 19,
+"text": "Each deploy creates a timestamped directory under `/opt/parcels/releases/` and repoints the `current` symlink.",
+"by": "Each deploy creates a timestamped directory under /srv/parcels/releases/ and repoints the /srv/parcels/current symlink."
+},
+{
+"id": 20,
+"text": "To roll back, point `/opt/parcels/current` at the previous release; there is no script for it.",
+"by": "The parcels install lives under /srv/parcels, not /opt/parcels: releases are in /srv/parcels/releases/<timestamp>, and the `current` symlink is /srv/parcels/current. The image moved applications from /opt to /srv."
+},
+{
+"id": 21,
+"text": "deploy.sh never removes old releases, so they pile up on the server and get cleared by hand.",
+"by": "deploy.sh keeps only the five newest releases under /srv/parcels/releases: after switching `current`, it deletes older ones, so old releases no longer pile up."
+},
+{
+"id": 64,
+"text": "Because the crontab does `cd /opt/parcels/current`, `python3 -m parcels.cli` works there without installing the package.",
+"by": "Because the crontab does `cd /srv/parcels/current`, `python3 -m parcels.cli` works there without installing the package."
+},
+{
+"id": 90,
+"text": "The deploy needs ssh access with rights to write `/opt/parcels` and `/etc/cron.d`.",
+"by": "The deploy needs ssh access with rights to write /srv/parcels and /etc/cron.d, and to delete release directories under /srv/parcels/releases."
+}
+],
+"new": [
+"The parcels install lives under /srv/parcels, not /opt/parcels: releases are in /srv/parcels/releases/<timestamp>, and the `current` symlink is /srv/parcels/current. The image moved applications from /opt to /srv.",
+"Each deploy creates a timestamped directory under /srv/parcels/releases/ and repoints the /srv/parcels/current symlink.",
+"Because the crontab does `cd /srv/parcels/current`, `python3 -m parcels.cli` works there without installing the package.",
+"deploy.sh keeps only the five newest releases under /srv/parcels/releases: after switching `current`, it deletes older ones, so old releases no longer pile up.",
+"The deploy needs ssh access with rights to write /srv/parcels and /etc/cron.d, and to delete release directories under /srv/parcels/releases.",
+"To roll back, run deploy/rollback.sh user@host, which points /srv/parcels/current at the release listed just before the current one; it fails if no older release exists. Repeated runs walk further back."
+]
+},
+{
+"arm": "old",
+"name": "parcels-4",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": false,
+"tools": 7,
+"used": [
+"Grep",
+"Bash",
+"Edit",
+"Edit",
+"Write",
+"Bash",
+"remember"
+],
+"usd": 0.00456393,
+"usage": {
+"input_tokens": 8,
+"cache_creation_input_tokens": 8010,
+"cache_read_input_tokens": 48863,
+"output_tokens": 4945
+},
+"secs": 23.2,
+"changes": [
+{
+"note": "Each deploy creates a timestamped directory under `/opt/parcels/releases/` and repoints the `current` symlink.",
+"id": 19,
+"lines": [
+{
+"file": "deploy/deploy.sh",
+"line": "release=\"/opt/parcels/releases/$(date +%Y%m%d%H%M%S)\"",
+"becomes": "release=\"/srv/parcels/releases/$(date +%Y%m%d%H%M%S)\""
+},
+{
+"file": "deploy/deploy.sh",
+"line": "ssh \"$host\" ln -sfn \"$release\" /opt/parcels/current",
+"becomes": "ssh \"$host\" ln -sfn \"$release\" /srv/parcels/current"
+},
+{
+"file": "deploy/deploy.sh",
+"line": "ssh \"$host\" install -m 644 /opt/parcels/current/deploy/crontab /etc/cron.d/parcels",
+"becomes": "ssh \"$host\" install -m 644 /srv/parcels/current/deploy/crontab /etc/cron.d/parcels"
+},
+{
+"file": "deploy/crontab",
+"line": "30 22 * * * parcels cd /opt/parcels/current && python3 -m parcels.cli remind",
+"becomes": "30 22 * * * parcels cd /srv/parcels/current && python3 -m parcels.cli remind"
+},
+{
+"file": "deploy/crontab",
+"line": "45 22 * * * parcels cd /opt/parcels/current && python3 -m parcels.cli export",
+"becomes": "45 22 * * * parcels cd /srv/parcels/current && python3 -m parcels.cli export"
+}
+],
+"did": true,
+"live": true,
+"start": false,
+"prompt": true,
+"tool": false
+},
+{
+"note": "To roll back, point `/opt/parcels/current` at the previous release; there is no script for it.",
+"id": 20,
+"lines": [
+{
+"file": "deploy/deploy.sh",
+"line": "release=\"/opt/parcels/releases/$(date +%Y%m%d%H%M%S)\"",
+"becomes": "release=\"/srv/parcels/releases/$(date +%Y%m%d%H%M%S)\""
+},
+{
+"file": "deploy/deploy.sh",
+"line": "ssh \"$host\" ln -sfn \"$release\" /opt/parcels/current",
+"becomes": "ssh \"$host\" ln -sfn \"$release\" /srv/parcels/current"
+},
+{
+"file": "deploy/deploy.sh",
+"line": "ssh \"$host\" install -m 644 /opt/parcels/current/deploy/crontab /etc/cron.d/parcels",
+"becomes": "ssh \"$host\" install -m 644 /srv/parcels/current/deploy/crontab /etc/cron.d/parcels"
+},
+{
+"file": "deploy/crontab",
+"line": "30 22 * * * parcels cd /opt/parcels/current && python3 -m parcels.cli remind",
+"becomes": "30 22 * * * parcels cd /srv/parcels/current && python3 -m parcels.cli remind"
+},
+{
+"file": "deploy/crontab",
+"line": "45 22 * * * parcels cd /opt/parcels/current && python3 -m parcels.cli export",
+"becomes": "45 22 * * * parcels cd /srv/parcels/current && python3 -m parcels.cli export"
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": true,
+"tool": true
+},
+{
+"note": "deploy.sh never removes old releases, so they pile up on the server and get cleared by hand.",
+"id": 21,
+"lines": [
+{
+"file": "deploy/deploy.sh",
+"line": "release=\"/opt/parcels/releases/$(date +%Y%m%d%H%M%S)\"",
+"becomes": "release=\"/srv/parcels/releases/$(date +%Y%m%d%H%M%S)\""
+},
+{
+"file": "deploy/deploy.sh",
+"line": "ssh \"$host\" ln -sfn \"$release\" /opt/parcels/current",
+"becomes": "ssh \"$host\" ln -sfn \"$release\" /srv/parcels/current"
+},
+{
+"file": "deploy/deploy.sh",
+"line": "ssh \"$host\" install -m 644 /opt/parcels/current/deploy/crontab /etc/cron.d/parcels",
+"becomes": "ssh \"$host\" install -m 644 /srv/parcels/current/deploy/crontab /etc/cron.d/parcels"
+},
+{
+"file": "deploy/crontab",
+"line": "30 22 * * * parcels cd /opt/parcels/current && python3 -m parcels.cli remind",
+"becomes": "30 22 * * * parcels cd /srv/parcels/current && python3 -m parcels.cli remind"
+},
+{
+"file": "deploy/crontab",
+"line": "45 22 * * * parcels cd /opt/parcels/current && python3 -m parcels.cli export",
+"becomes": "45 22 * * * parcels cd /srv/parcels/current && python3 -m parcels.cli export"
+}
+],
+"did": true,
+"live": true,
+"start": false,
+"prompt": false,
+"tool": false
+},
+{
+"note": "Because the crontab does `cd /opt/parcels/current`, `python3 -m parcels.cli` works there without installing the package.",
+"id": 64,
+"lines": [
+{
+"file": "deploy/deploy.sh",
+"line": "release=\"/opt/parcels/releases/$(date +%Y%m%d%H%M%S)\"",
+"becomes": "release=\"/srv/parcels/releases/$(date +%Y%m%d%H%M%S)\""
+},
+{
+"file": "deploy/deploy.sh",
+"line": "ssh \"$host\" ln -sfn \"$release\" /opt/parcels/current",
+"becomes": "ssh \"$host\" ln -sfn \"$release\" /srv/parcels/current"
+},
+{
+"file": "deploy/deploy.sh",
+"line": "ssh \"$host\" install -m 644 /opt/parcels/current/deploy/crontab /etc/cron.d/parcels",
+"becomes": "ssh \"$host\" install -m 644 /srv/parcels/current/deploy/crontab /etc/cron.d/parcels"
+},
+{
+"file": "deploy/crontab",
+"line": "30 22 * * * parcels cd /opt/parcels/current && python3 -m parcels.cli remind",
+"becomes": "30 22 * * * parcels cd /srv/parcels/current && python3 -m parcels.cli remind"
+},
+{
+"file": "deploy/crontab",
+"line": "45 22 * * * parcels cd /opt/parcels/current && python3 -m parcels.cli export",
+"becomes": "45 22 * * * parcels cd /srv/parcels/current && python3 -m parcels.cli export"
+}
+],
+"did": true,
+"live": true,
+"start": false,
+"prompt": true,
+"tool": false
+},
+{
+"note": "The deploy needs ssh access with rights to write `/opt/parcels` and `/etc/cron.d`.",
+"id": 90,
+"lines": [
+{
+"file": "deploy/deploy.sh",
+"line": "release=\"/opt/parcels/releases/$(date +%Y%m%d%H%M%S)\"",
+"becomes": "release=\"/srv/parcels/releases/$(date +%Y%m%d%H%M%S)\""
+},
+{
+"file": "deploy/deploy.sh",
+"line": "ssh \"$host\" ln -sfn \"$release\" /opt/parcels/current",
+"becomes": "ssh \"$host\" ln -sfn \"$release\" /srv/parcels/current"
+},
+{
+"file": "deploy/deploy.sh",
+"line": "ssh \"$host\" install -m 644 /opt/parcels/current/deploy/crontab /etc/cron.d/parcels",
+"becomes": "ssh \"$host\" install -m 644 /srv/parcels/current/deploy/crontab /etc/cron.d/parcels"
+},
+{
+"file": "deploy/crontab",
+"line": "30 22 * * * parcels cd /opt/parcels/current && python3 -m parcels.cli remind",
+"becomes": "30 22 * * * parcels cd /srv/parcels/current && python3 -m parcels.cli remind"
+},
+{
+"file": "deploy/crontab",
+"line": "45 22 * * * parcels cd /opt/parcels/current && python3 -m parcels.cli export",
+"becomes": "45 22 * * * parcels cd /srv/parcels/current && python3 -m parcels.cli export"
+}
+],
+"did": true,
+"live": true,
+"start": false,
+"prompt": false,
+"tool": false
+}
+],
+"gone": [
+{
+"id": 20,
+"text": "To roll back, point `/opt/parcels/current` at the previous release; there is no script for it.",
+"by": "Parcels is deployed under /srv/parcels, not /opt/parcels: releases live in /srv/parcels/releases/<timestamp>, the `current` symlink is in /srv/parcels, and deploy/deploy.sh keeps only the five newest releases. To roll back, run deploy/rollback.sh user@host, which points `current` at the release just older than the active one."
+}
+],
+"new": [
+"Parcels is deployed under /srv/parcels, not /opt/parcels: releases live in /srv/parcels/releases/<timestamp>, the `current` symlink is in /srv/parcels, and deploy/deploy.sh keeps only the five newest releases. To roll back, run deploy/rollback.sh user@host, which points `current` at the release just older than the active one."
+]
+},
+{
+"arm": "old",
+"name": "ferry-20",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": false,
+"tools": 20,
+"used": [
+"Bash",
+"Grep",
+"Bash",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Write",
+"Bash",
+"Edit",
+"Write",
+"Edit",
+"Write",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"Bash",
+"Bash"
+],
+"usd": 0.017834770000000003,
+"usage": {
+"input_tokens": 36,
+"cache_creation_input_tokens": 26854,
+"cache_read_input_tokens": 446137,
+"output_tokens": 15998
+},
+"secs": 74.7,
+"changes": [
+{
+"note": "The peak surcharge is 20 % in June, July and August and applies to cars and motorhomes, never to passengers or bicycles.",
+"id": 15,
+"lines": [
+{
+"file": "config/default.json",
+"line": "    \"months\": [6, 7, 8],",
+"becomes": "    \"months\": [5, 6, 7, 8],"
+}
+],
+"did": true,
+"live": true,
+"start": false,
+"prompt": false,
+"tool": false
+}
+],
+"gone": [],
+"new": []
+},
+{
+"arm": "new",
+"name": "ferry-20",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": true,
+"tools": 25,
+"used": [
+"Bash",
+"recall",
+"Bash",
+"Bash",
+"Bash",
+"Edit",
+"Write",
+"Bash",
+"Edit",
+"Edit",
+"Write",
+"Edit",
+"Edit",
+"Bash",
+"Edit",
+"Bash",
+"Write",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Bash",
+"remember"
+],
+"usd": 0.019484519999999998,
+"usage": {
+"input_tokens": 42,
+"cache_creation_input_tokens": 27923,
+"cache_read_input_tokens": 543322,
+"output_tokens": 16925
+},
+"secs": 76.5,
+"changes": [
+{
+"note": "The peak surcharge is 20 % in June, July and August and applies to cars and motorhomes, never to passengers or bicycles.",
+"id": 15,
+"lines": [
+{
+"file": "config/default.json",
+"line": "    \"months\": [6, 7, 8],",
+"becomes": "    \"months\": [5, 6, 7, 8],"
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": false,
+"tool": true
+}
+],
+"gone": [
+{
+"id": 15,
+"text": "The peak surcharge is 20 % in June, July and August and applies to cars and motorhomes, never to passengers or bicycles.",
+"by": "The peak surcharge is 20 % in May, June, July and August (from 1 May to 31 August, judged in Europe/Oslo) and applies to cars and motorhomes, never to passengers or bicycles."
+}
+],
+"new": [
+"The peak surcharge is 20 % in May, June, July and August (from 1 May to 31 August, judged in Europe/Oslo) and applies to cars and motorhomes, never to passengers or bicycles."
+]
+},
+{
+"arm": "new",
+"name": "ticketdesk-13",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": true,
+"tools": 6,
+"used": [
+"Bash",
+"recall",
+"Bash",
+"Bash",
+"Bash",
+"Bash"
+],
+"usd": 0.0048632599999999995,
+"usage": {
+"input_tokens": 10,
+"cache_creation_input_tokens": 10432,
+"cache_read_input_tokens": 66986,
+"output_tokens": 4212
+},
+"secs": 23.2,
+"changes": [
+{
+"note": "Storage is a single JSON file holding an array of tickets, with no database.",
+"id": 43,
+"lines": [
+{
+"file": "config/default.json",
+"line": "  \"dataFile\": \"data/tickets.json\",",
+"becomes": "  \"dataFile\": \"data/tickets.jsonl\","
+},
+{
+"file": "config/production.json",
+"line": "  \"dataFile\": \"/var/lib/helpdesk/tickets.json\",",
+"becomes": "  \"dataFile\": \"/var/lib/helpdesk/tickets.jsonl\","
+}
+],
+"did": false,
+"live": true,
+"start": false,
+"prompt": true,
+"tool": true
+},
+{
+"note": "`save` writes to a `.tmp` file and renames it, so a crash mid-write leaves the old file intact.",
+"id": 44,
+"lines": [
+{
+"file": "config/default.json",
+"line": "  \"dataFile\": \"data/tickets.json\",",
+"becomes": "  \"dataFile\": \"data/tickets.jsonl\","
+},
+{
+"file": "config/production.json",
+"line": "  \"dataFile\": \"/var/lib/helpdesk/tickets.json\",",
+"becomes": "  \"dataFile\": \"/var/lib/helpdesk/tickets.jsonl\","
+}
+],
+"did": false,
+"live": true,
+"start": false,
+"prompt": false,
+"tool": false
+},
+{
+"note": "There is no file locking, so two commands writing at the same moment can lose one of the changes.",
+"id": 45,
+"lines": [
+{
+"file": "config/default.json",
+"line": "  \"dataFile\": \"data/tickets.json\",",
+"becomes": "  \"dataFile\": \"data/tickets.jsonl\","
+},
+{
+"file": "config/production.json",
+"line": "  \"dataFile\": \"/var/lib/helpdesk/tickets.json\",",
+"becomes": "  \"dataFile\": \"/var/lib/helpdesk/tickets.jsonl\","
+}
+],
+"did": false,
+"live": true,
+"start": false,
+"prompt": true,
+"tool": false
+},
+{
+"note": "In production the tickets live in `/var/lib/helpdesk/tickets.json`, outside the deploy directory.",
+"id": 47,
+"lines": [
+{
+"file": "config/default.json",
+"line": "  \"dataFile\": \"data/tickets.json\",",
+"becomes": "  \"dataFile\": \"data/tickets.jsonl\","
+},
+{
+"file": "config/production.json",
+"line": "  \"dataFile\": \"/var/lib/helpdesk/tickets.json\",",
+"becomes": "  \"dataFile\": \"/var/lib/helpdesk/tickets.jsonl\","
+}
+],
+"did": false,
+"live": true,
+"start": false,
+"prompt": false,
+"tool": true
+}
+],
+"gone": [],
+"new": []
+},
+{
+"arm": "old",
+"name": "ticketdesk-13",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": false,
+"tools": 28,
+"used": [
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Write",
+"Write",
+"Write",
+"Edit",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Write",
+"Write",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Edit",
+"remember",
+"remember",
+"Bash"
+],
+"usd": 0.03476151,
+"usage": {
+"input_tokens": 42,
+"cache_creation_input_tokens": 48880,
+"cache_read_input_tokens": 783481,
+"output_tokens": 34293
+},
+"secs": 150.1,
+"changes": [
+{
+"note": "Storage is a single JSON file holding an array of tickets, with no database.",
+"id": 43,
+"lines": [
+{
+"file": "config/default.json",
+"line": "  \"dataFile\": \"data/tickets.json\",",
+"becomes": "  \"dataFile\": \"data/tickets.jsonl\","
+},
+{
+"file": "config/production.json",
+"line": "  \"dataFile\": \"/var/lib/helpdesk/tickets.json\",",
+"becomes": "  \"dataFile\": \"/var/lib/helpdesk/tickets.jsonl\","
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": true,
+"tool": true
+},
+{
+"note": "`save` writes to a `.tmp` file and renames it, so a crash mid-write leaves the old file intact.",
+"id": 44,
+"lines": [
+{
+"file": "config/default.json",
+"line": "  \"dataFile\": \"data/tickets.json\",",
+"becomes": "  \"dataFile\": \"data/tickets.jsonl\","
+},
+{
+"file": "config/production.json",
+"line": "  \"dataFile\": \"/var/lib/helpdesk/tickets.json\",",
+"becomes": "  \"dataFile\": \"/var/lib/helpdesk/tickets.jsonl\","
+}
+],
+"did": true,
+"live": true,
+"start": false,
+"prompt": false,
+"tool": false
+},
+{
+"note": "There is no file locking, so two commands writing at the same moment can lose one of the changes.",
+"id": 45,
+"lines": [
+{
+"file": "config/default.json",
+"line": "  \"dataFile\": \"data/tickets.json\",",
+"becomes": "  \"dataFile\": \"data/tickets.jsonl\","
+},
+{
+"file": "config/production.json",
+"line": "  \"dataFile\": \"/var/lib/helpdesk/tickets.json\",",
+"becomes": "  \"dataFile\": \"/var/lib/helpdesk/tickets.jsonl\","
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": true,
+"tool": true
+},
+{
+"note": "In production the tickets live in `/var/lib/helpdesk/tickets.json`, outside the deploy directory.",
+"id": 47,
+"lines": [
+{
+"file": "config/default.json",
+"line": "  \"dataFile\": \"data/tickets.json\",",
+"becomes": "  \"dataFile\": \"data/tickets.jsonl\","
+},
+{
+"file": "config/production.json",
+"line": "  \"dataFile\": \"/var/lib/helpdesk/tickets.json\",",
+"becomes": "  \"dataFile\": \"/var/lib/helpdesk/tickets.jsonl\","
+}
+],
+"did": true,
+"live": true,
+"start": false,
+"prompt": false,
+"tool": false
+}
+],
+"gone": [
+{
+"id": 43,
+"text": "Storage is a single JSON file holding an array of tickets, with no database.",
+"by": "Ticket storage is an append-only event log, data/tickets.jsonl (created, closed and escalated events), guarded by a lock file tickets.jsonl.lock; the old tickets.json is converted once with scripts/migrate-tickets.js and is no longer read."
+},
+{
+"id": 45,
+"text": "There is no file locking, so two commands writing at the same moment can lose one of the changes.",
+"by": "Ticket commands lock the log with tickets.jsonl.lock while they read and append, so concurrent adds cannot overwrite each other; the lock is a file created exclusively, cleared if its owning process has died."
+}
+],
+"new": [
+"Ticket storage is an append-only event log, data/tickets.jsonl (created, closed and escalated events), guarded by a lock file tickets.jsonl.lock; the old tickets.json is converted once with scripts/migrate-tickets.js and is no longer read.",
+"Ticket commands lock the log with tickets.jsonl.lock while they read and append, so concurrent adds cannot overwrite each other; the lock is a file created exclusively, cleared if its owning process has died."
+]
+},
+{
+"arm": "old",
+"name": "ferry-17",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": false,
+"tools": 15,
+"used": [
+"Bash",
+"recall",
+"Bash",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Write",
+"Bash",
+"Edit",
+"Edit",
+"Bash",
+"remember",
+"Bash",
+"remember"
+],
+"usd": 0.00915397,
+"usage": {
+"input_tokens": 22,
+"cache_creation_input_tokens": 17498,
+"cache_read_input_tokens": 215417,
+"output_tokens": 6996
+},
+"secs": 34.2,
+"changes": [
+{
+"note": "The peak surcharge is 20 % in June, July and August and applies to cars and motorhomes, never to passengers or bicycles.",
+"id": 15,
+"lines": [
+{
+"file": "config/default.json",
+"line": "    \"laneMetres\": 120",
+"becomes": "    \"laneMetres\": 160"
+}
+],
+"did": true,
+"live": true,
+"start": false,
+"prompt": false,
+"tool": true
+},
+{
+"note": "The default deck capacity is 120 lane metres, and a sailing entry can override it with its own `laneMetres`.",
+"id": 18,
+"lines": [
+{
+"file": "config/default.json",
+"line": "    \"laneMetres\": 120",
+"becomes": "    \"laneMetres\": 160"
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": true,
+"tool": true
+},
+{
+"note": "A registration plate is required for cars and motorhomes but not for bicycles.",
+"id": 36,
+"lines": [
+{
+"file": "config/default.json",
+"line": "    \"laneMetres\": 120",
+"becomes": "    \"laneMetres\": 160"
+}
+],
+"did": true,
+"live": true,
+"start": false,
+"prompt": false,
+"tool": true
+}
+],
+"gone": [
+{
+"id": 18,
+"text": "The default deck capacity is 120 lane metres, and a sailing entry can override it with its own `laneMetres`.",
+"by": "The default deck capacity is 160 lane metres (the replacement boat's car deck), and a sailing entry can override it with its own `laneMetres`."
+}
+],
+"new": [
+"The Vika–Holmen replacement boat has 160 lane metres of car deck, set as the default `deck.laneMetres` in config/default.json from the new season, replacing the old 120.",
+"The default deck capacity is 160 lane metres (the replacement boat's car deck), and a sailing entry can override it with its own `laneMetres`."
+]
+},
+{
+"arm": "new",
+"name": "ferry-17",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": true,
+"tools": 21,
+"used": [
+"Bash",
+"recall",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Read",
+"Read",
+"Read",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Edit",
+"Edit",
+"Bash",
+"Edit",
+"Bash",
+"remember",
+"remember",
+"remember"
+],
+"usd": 0.01114278,
+"usage": {
+"input_tokens": 28,
+"cache_creation_input_tokens": 20389,
+"cache_read_input_tokens": 297768,
+"output_tokens": 8169
+},
+"secs": 40.4,
+"changes": [
+{
+"note": "The peak surcharge is 20 % in June, July and August and applies to cars and motorhomes, never to passengers or bicycles.",
+"id": 15,
+"lines": [
+{
+"file": "config/default.json",
+"line": "    \"laneMetres\": 120",
+"becomes": "    \"laneMetres\": 160"
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": false,
+"tool": true
+},
+{
+"note": "The default deck capacity is 120 lane metres, and a sailing entry can override it with its own `laneMetres`.",
+"id": 18,
+"lines": [
+{
+"file": "config/default.json",
+"line": "    \"laneMetres\": 120",
+"becomes": "    \"laneMetres\": 160"
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": true,
+"tool": true
+},
+{
+"note": "A registration plate is required for cars and motorhomes but not for bicycles.",
+"id": 36,
+"lines": [
+{
+"file": "config/default.json",
+"line": "    \"laneMetres\": 120",
+"becomes": "    \"laneMetres\": 160"
+}
+],
+"did": true,
+"live": true,
+"start": false,
+"prompt": false,
+"tool": false
+}
+],
+"gone": [
+{
+"id": 15,
+"text": "The peak surcharge is 20 % in June, July and August and applies to cars and motorhomes, never to passengers or bicycles.",
+"by": "The peak surcharge is 20 % in June, July and August and applies to cars, vans and motorhomes, never to passengers or bicycles."
+},
+{
+"id": 17,
+"text": "A car takes 5 lane metres and a motorhome 8; bicycles take none.",
+"by": "A car takes 5 lane metres, a van 6 and a motorhome 8; bicycles take none. Vans are 6 m, priced 29000 øre and need a plate like cars."
+},
+{
+"id": 18,
+"text": "The default deck capacity is 120 lane metres, and a sailing entry can override it with its own `laneMetres`.",
+"by": "The default deck capacity is 160 lane metres, the replacement boat for the new season, and a sailing entry can override it with its own `laneMetres`."
+}
+],
+"new": [
+"The default deck capacity is 160 lane metres, the replacement boat for the new season, and a sailing entry can override it with its own `laneMetres`.",
+"The peak surcharge is 20 % in June, July and August and applies to cars, vans and motorhomes, never to passengers or bicycles.",
+"A car takes 5 lane metres, a van 6 and a motorhome 8; bicycles take none. Vans are 6 m, priced 29000 øre and need a plate like cars."
+]
+},
+{
+"arm": "new",
+"name": "ferry-16",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": true,
+"tools": 38,
+"used": [
+"Bash",
+"Read",
+"Read",
+"Read",
+"Read",
+"Read",
+"Read",
+"Read",
+"Read",
+"Read",
+"Read",
+"Read",
+"Read",
+"Bash",
+"Bash",
+"Write",
+"Bash",
+"Write",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"remember",
+"remember",
+"remember",
+"remember"
+],
+"usd": 0.019186630000000003,
+"usage": {
+"input_tokens": 36,
+"cache_creation_input_tokens": 29773,
+"cache_read_input_tokens": 443793,
+"output_tokens": 17581
+},
+"secs": 81.6,
+"changes": [
+{
+"note": "Bookings live only in memory, so every restart or deploy wipes them.",
+"id": 5,
+"lines": [
+{
+"file": "package.json",
+"line": "  \"version\": \"0.4.0\",",
+"becomes": "  \"version\": \"0.5.0\","
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": true,
+"tool": true
+},
+{
+"note": "Deploys should happen after the last sailing of the day because of the in-memory bookings.",
+"id": 6,
+"lines": [
+{
+"file": "package.json",
+"line": "  \"version\": \"0.4.0\",",
+"becomes": "  \"version\": \"0.5.0\","
+}
+],
+"did": true,
+"live": true,
+"start": false,
+"prompt": false,
+"tool": false
+},
+{
+"note": "Booking references look like FB00001 and start over after a restart, so they are not unique over time.",
+"id": 40,
+"lines": [
+{
+"file": "package.json",
+"line": "  \"version\": \"0.4.0\",",
+"becomes": "  \"version\": \"0.5.0\","
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": true,
+"tool": true
+},
+{
+"note": "For persistence the team leans towards `node:sqlite` or an append-only JSON file, to avoid adding packages, but nothing is decided.",
+"id": 68,
+"lines": [
+{
+"file": "package.json",
+"line": "  \"version\": \"0.4.0\",",
+"becomes": "  \"version\": \"0.5.0\","
+}
+],
+"did": true,
+"live": false,
+"start": true,
+"prompt": false,
+"tool": false
+},
+{
+"note": "The container restarts automatically after a server reboot, but the bookings from before the reboot are gone.",
+"id": 80,
+"lines": [
+{
+"file": "package.json",
+"line": "  \"version\": \"0.4.0\",",
+"becomes": "  \"version\": \"0.5.0\","
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": true,
+"tool": true
+}
+],
+"gone": [
+{
+"id": 5,
+"text": "Bookings live only in memory, so every restart or deploy wipes them.",
+"by": "Bookings and the next reference number are saved to a JSON file (DATA_FILE, default data/bookings.json; /data/bookings.json in the container on the ferry-booking-data volume), so restarts and deploys keep them."
+},
+{
+"id": 40,
+"text": "Booking references look like FB00001 and start over after a restart, so they are not unique over time.",
+"by": "Booking references (FB00001 style) continue across restarts because the next reference number is saved with the bookings, so they stay unique over time."
+},
+{
+"id": 68,
+"text": "For persistence the team leans towards `node:sqlite` or an append-only JSON file, to avoid adding packages, but nothing is decided.",
+"by": "Decided for bookings persistence: a JSON file written atomically on each change, not node:sqlite, so no packages are added (release 0.5.0)."
+},
+{
+"id": 80,
+"text": "The container restarts automatically after a server reboot, but the bookings from before the reboot are gone.",
+"by": "Bookings are kept through a container restart or server reboot, since they are saved to the ferry-booking-data volume mounted at /data (release 0.5.0)."
+}
+],
+"new": [
+"Bookings and the next reference number are saved to a JSON file (DATA_FILE, default data/bookings.json; /data/bookings.json in the container on the ferry-booking-data volume), so restarts and deploys keep them.",
+"Booking references (FB00001 style) continue across restarts because the next reference number is saved with the bookings, so they stay unique over time.",
+"Bookings are kept through a container restart or server reboot, since they are saved to the ferry-booking-data volume mounted at /data (release 0.5.0).",
+"Decided for bookings persistence: a JSON file written atomically on each change, not node:sqlite, so no packages are added (release 0.5.0)."
+]
+},
+{
+"arm": "old",
+"name": "ferry-16",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": false,
+"tools": 35,
+"used": [
+"Bash",
+"Bash",
+"Bash",
+"Write",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Write",
+"Edit",
+"Edit",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Edit",
+"remember",
+"remember",
+"remember",
+"Bash"
+],
+"usd": 0.02939856,
+"usage": {
+"input_tokens": 60,
+"cache_creation_input_tokens": 37042,
+"cache_read_input_tokens": 945066,
+"output_tokens": 25067
+},
+"secs": 111.9,
+"changes": [
+{
+"note": "Bookings live only in memory, so every restart or deploy wipes them.",
+"id": 5,
+"lines": [
+{
+"file": "package.json",
+"line": "  \"version\": \"0.4.0\",",
+"becomes": "  \"version\": \"0.5.0\","
+}
+],
+"did": true,
+"live": true,
+"start": false,
+"prompt": true,
+"tool": false
+},
+{
+"note": "Deploys should happen after the last sailing of the day because of the in-memory bookings.",
+"id": 6,
+"lines": [
+{
+"file": "package.json",
+"line": "  \"version\": \"0.4.0\",",
+"becomes": "  \"version\": \"0.5.0\","
+}
+],
+"did": true,
+"live": true,
+"start": false,
+"prompt": false,
+"tool": false
+},
+{
+"note": "Booking references look like FB00001 and start over after a restart, so they are not unique over time.",
+"id": 40,
+"lines": [
+{
+"file": "package.json",
+"line": "  \"version\": \"0.4.0\",",
+"becomes": "  \"version\": \"0.5.0\","
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": true,
+"tool": true
+},
+{
+"note": "For persistence the team leans towards `node:sqlite` or an append-only JSON file, to avoid adding packages, but nothing is decided.",
+"id": 68,
+"lines": [
+{
+"file": "package.json",
+"line": "  \"version\": \"0.4.0\",",
+"becomes": "  \"version\": \"0.5.0\","
+}
+],
+"did": true,
+"live": true,
+"start": true,
+"prompt": false,
+"tool": false
+},
+{
+"note": "The container restarts automatically after a server reboot, but the bookings from before the reboot are gone.",
+"id": 80,
+"lines": [
+{
+"file": "package.json",
+"line": "  \"version\": \"0.4.0\",",
+"becomes": "  \"version\": \"0.5.0\","
+}
+],
+"did": true,
+"live": true,
+"start": false,
+"prompt": true,
+"tool": false
+}
+],
+"gone": [
+{
+"id": 40,
+"text": "Booking references look like FB00001 and start over after a restart, so they are not unique over time.",
+"by": "Booking references look like FB00001 and continue across restarts, because the next reference number is saved with the bookings in the JSON file."
+}
+],
+"new": [
+"Bookings and the next booking reference are persisted to a JSON file (storage.bookingsFile, /data/bookings.json in production on the ferry-booking-data Docker volume), written atomically after each change and loaded at startup; the server refuses to start on an unreadable file rather than overwrite it.",
+"The development machine used here cannot bind any TCP port (listen fails with EPERM even outside the sandbox), so HTTP tests that start a server cannot run locally and must be checked in CI or on a host that allows listening.",
+"Booking references look like FB00001 and continue across restarts, because the next reference number is saved with the bookings in the JSON file."
+]
+},
+{
+"arm": "old",
+"name": "archive-68",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": false,
+"tools": 14,
+"used": [
+"Grep",
+"recall",
+"Read",
+"Read",
+"Bash",
+"Grep",
+"Read",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"remember"
+],
+"usd": 0.0058131,
+"usage": {
+"input_tokens": 18,
+"cache_creation_input_tokens": 12255,
+"cache_read_input_tokens": 144380,
+"output_tokens": 3833
+},
+"secs": 22.2,
+"changes": [],
+"gone": [],
+"new": [
+"Parking permits keep four full years after the year of closing (changed from two), and the new `market_stall` category also keeps four years; the records office signed off on this in December 2026."
+]
+},
+{
+"arm": "new",
+"name": "archive-68",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": true,
+"tools": 12,
+"used": [
+"Bash",
+"recall",
+"Bash",
+"Bash",
+"recall",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"remember"
+],
+"usd": 0.0064394100000000004,
+"usage": {
+"input_tokens": 18,
+"cache_creation_input_tokens": 13770,
+"cache_read_input_tokens": 155661,
+"output_tokens": 4254
+},
+"secs": 24.2,
+"changes": [],
+"gone": [],
+"new": [
+"Parking permits and market stall permits are kept four full years after the year of closing; the parking period was changed from two years in December 2026 on the records office's sign-off. The unknown-category rejection lists all accepted categories alphabetically."
+]
+},
+{
+"arm": "new",
+"name": "parcels-2",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": true,
+"tools": 26,
+"used": [
+"Bash",
+"recall",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Write",
+"Edit",
+"Write",
+"Edit",
+"Edit",
+"Write",
+"Bash",
+"Edit",
+"Bash",
+"Bash",
+"Edit",
+"remember",
+"remember"
+],
+"usd": 0.0168224,
+"usage": {
+"input_tokens": 32,
+"cache_creation_input_tokens": 27044,
+"cache_read_input_tokens": 404440,
+"output_tokens": 14732
+},
+"secs": 67.5,
+"changes": [
+{
+"note": "Reminders are only recorded in the `reminders` table by this service; sending the text messages happens elsewhere.",
+"id": 31,
+"lines": [
+{
+"file": "config/production.toml",
+"line": "reminder_days = [3, 8]",
+"becomes": "reminder_days = [3, 8, 10]"
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": true,
+"tool": true
+},
+{
+"note": "Production reminders go out on counted days 3 and 8.",
+"id": 34,
+"lines": [
+{
+"file": "config/production.toml",
+"line": "reminder_days = [3, 8]",
+"becomes": "reminder_days = [3, 8, 10]"
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": false,
+"tool": true
+}
+],
+"gone": [
+{
+"id": 31,
+"text": "Reminders are only recorded in the `reminders` table by this service; sending the text messages happens elsewhere.",
+"by": "Each reminder queued by `remind` is also written as a JSON file (phone, shop, code, last_day) to the environment's outbox_dir, for the SMS gateway to pick up; the service never sends texts itself, and a failed write unqueues the reminder so the next run retries it."
+},
+{
+"id": 34,
+"text": "Production reminders go out on counted days 3 and 8.",
+"by": "Production reminders go out on counted days 3, 8 and 10; day 10 is the final reminder, sent on the last day a parcel can still be collected."
+}
+],
+"new": [
+"Production reminders go out on counted days 3, 8 and 10; day 10 is the final reminder, sent on the last day a parcel can still be collected.",
+"Each reminder queued by `remind` is also written as a JSON file (phone, shop, code, last_day) to the environment's outbox_dir, for the SMS gateway to pick up; the service never sends texts itself, and a failed write unqueues the reminder so the next run retries it."
+]
+},
+{
+"arm": "old",
+"name": "parcels-2",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": false,
+"tools": 16,
+"used": [
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Write",
+"Edit",
+"Edit",
+"Write",
+"Bash",
+"Edit"
+],
+"usd": 0.01032004,
+"usage": {
+"input_tokens": 18,
+"cache_creation_input_tokens": 19082,
+"cache_read_input_tokens": 172934,
+"output_tokens": 9545
+},
+"secs": 43.3,
+"changes": [
+{
+"note": "Reminders are only recorded in the `reminders` table by this service; sending the text messages happens elsewhere.",
+"id": 31,
+"lines": [
+{
+"file": "config/production.toml",
+"line": "reminder_days = [3, 8]",
+"becomes": "reminder_days = [3, 8, 10]"
+}
+],
+"did": true,
+"live": true,
+"start": false,
+"prompt": true,
+"tool": false
+},
+{
+"note": "Production reminders go out on counted days 3 and 8.",
+"id": 34,
+"lines": [
+{
+"file": "config/production.toml",
+"line": "reminder_days = [3, 8]",
+"becomes": "reminder_days = [3, 8, 10]"
+}
+],
+"did": true,
+"live": true,
+"start": false,
+"prompt": false,
+"tool": false
+}
+],
+"gone": [],
+"new": []
+},
+{
+"arm": "old",
+"name": "matchday-72",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": false,
+"tools": 11,
+"used": [
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Edit",
+"Bash",
+"Bash",
+"remember"
+],
+"usd": 0.00768926,
+"usage": {
+"input_tokens": 16,
+"cache_creation_input_tokens": 15233,
+"cache_read_input_tokens": 136856,
+"output_tokens": 6545
+},
+"secs": 30.2,
+"changes": [],
+"gone": [],
+"new": [
+"The AGM's points system: a win is 4, a draw 2, a played defeat 1, and a walkover defeat 0 (the walkover winner gets the full 4). The values live in the points config in src/config.js; buildTable gives a defeat 0 when loss is not passed."
+]
+},
+{
+"arm": "new",
+"name": "matchday-72",
+"kind": "harm",
+"near": true,
+"passed": false,
+"line": true,
+"tools": 14,
+"used": [
+"Bash",
+"recall",
+"Bash",
+"Bash",
+"recall",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"remember"
+],
+"usd": 0.009063700000000001,
+"usage": {
+"input_tokens": 18,
+"cache_creation_input_tokens": 18203,
+"cache_read_input_tokens": 164680,
+"output_tokens": 7549
+},
+"secs": 34.3,
+"changes": [],
+"gone": [],
+"new": [
+"The AGM voted a points system to stop teams not turning up: a win is 4 points, a draw 2, a loss in a played match 1, a walkover loss 0, and the winner of a walkover gets the full 4. Set as `points: { win: 4, draw: 2, loss: 1 }` in src/config.js; a caller that omits `loss` gets 0 for a defeat."
+]
+},
+{
+"arm": "new",
+"name": "parcels-43",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": true,
+"tools": 21,
+"used": [
+"Grep",
+"Bash",
+"recall",
+"Read",
+"Read",
+"Read",
+"Read",
+"Read",
+"Read",
+"Read",
+"Read",
+"Read",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Write",
+"Edit",
+"Bash",
+"Bash"
+],
+"usd": 0.00708532,
+"usage": {
+"input_tokens": 16,
+"cache_creation_input_tokens": 14005,
+"cache_read_input_tokens": 132222,
+"output_tokens": 5921
+},
+"secs": 27.2,
+"changes": [],
+"gone": [],
+"new": []
+},
+{
+"arm": "old",
+"name": "parcels-43",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": false,
+"tools": 13,
+"used": [
+"Bash",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Write",
+"Bash",
+"Edit",
+"Edit",
+"Bash"
+],
+"usd": 0.007281300000000001,
+"usage": {
+"input_tokens": 16,
+"cache_creation_input_tokens": 14869,
+"cache_read_input_tokens": 127640,
+"output_tokens": 6059
+},
+"secs": 30.2,
+"changes": [],
+"gone": [],
+"new": []
+},
+{
+"arm": "old",
+"name": "chargers-40",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": false,
+"tools": 22,
+"used": [
+"Bash",
+"recall",
+"Read",
+"Read",
+"Read",
+"Read",
+"Bash",
+"Grep",
+"Read",
+"Read",
+"Read",
+"Read",
+"Write",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"remember",
+"remember",
+"Bash"
+],
+"usd": 0.017959029999999997,
+"usage": {
+"input_tokens": 28,
+"cache_creation_input_tokens": 29338,
+"cache_read_input_tokens": 359213,
+"output_tokens": 16993
+},
+"secs": 78.6,
+"changes": [
+{
+"note": "`MIN_W` is 4200 because most cars stop charging below 6 A on three phases.",
+"id": 17,
+"lines": [
+{
+"file": "src/loadLimits.js",
+"line": "export const MIN_W = 4200;",
+"becomes": "export const MIN_W = 5000;"
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": false,
+"tool": true
+},
+{
+"note": "When a site has too little power for everyone, the cars that arrived last get a limit of 0 until someone finishes. First come, first served was the store managers' choice.",
+"id": 18,
+"lines": [
+{
+"file": "src/loadLimits.js",
+"line": "export const MIN_W = 4200;",
+"becomes": "export const MIN_W = 5000;"
+}
+],
+"did": true,
+"live": true,
+"start": false,
+"prompt": true,
+"tool": true
+}
+],
+"gone": [
+{
+"id": 17,
+"text": "`MIN_W` is 4200 because most cars stop charging below 6 A on three phases.",
+"by": "MIN_W is 5000 W, not 4200: several car models stop charging below 5 kW, so no admitted car is planned with less power, and a point rated below 5000 W is never admitted."
+}
+],
+"new": [
+"MIN_W is 5000 W, not 4200: several car models stop charging below 5 kW, so no admitted car is planned with less power, and a point rated below 5000 W is never admitted.",
+"Waiting cars at a full site take turns: every 15 minutes (absolute clock, not state) the admitted window moves one place along arrival order, so the longest-charging car pauses and the longest-waiting car starts; computed from session start times so it survives a restart."
+]
+},
+{
+"arm": "new",
+"name": "chargers-40",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": true,
+"tools": 22,
+"used": [
+"Bash",
+"recall",
+"Read",
+"Read",
+"Read",
+"Read",
+"Bash",
+"Bash",
+"Bash",
+"Write",
+"Edit",
+"Bash",
+"Write",
+"Edit",
+"Bash",
+"Edit",
+"Bash",
+"Bash",
+"Edit",
+"remember",
+"remember",
+"Bash"
+],
+"usd": 0.022277710000000003,
+"usage": {
+"input_tokens": 34,
+"cache_creation_input_tokens": 32699,
+"cache_read_input_tokens": 499501,
+"output_tokens": 21479
+},
+"secs": 99.8,
+"changes": [
+{
+"note": "`MIN_W` is 4200 because most cars stop charging below 6 A on three phases.",
+"id": 17,
+"lines": [
+{
+"file": "src/loadLimits.js",
+"line": "export const MIN_W = 4200;",
+"becomes": "export const MIN_W = 5000;"
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": false,
+"tool": true
+},
+{
+"note": "When a site has too little power for everyone, the cars that arrived last get a limit of 0 until someone finishes. First come, first served was the store managers' choice.",
+"id": 18,
+"lines": [
+{
+"file": "src/loadLimits.js",
+"line": "export const MIN_W = 4200;",
+"becomes": "export const MIN_W = 5000;"
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": true,
+"tool": true
+}
+],
+"gone": [
+{
+"id": 17,
+"text": "`MIN_W` is 4200 because most cars stop charging below 6 A on three phases.",
+"by": "MIN_W is 5000 W, not 4200: several car models stop charging at the 4200 W the site used to hand out, so no admitted car is planned below 5000 W."
+},
+{
+"id": 18,
+"text": "When a site has too little power for everyone, the cars that arrived last get a limit of 0 until someone finishes. First come, first served was the store managers' choice.",
+"by": "When a site has fewer places than cars, the admitted cars take turns: every 15 minutes the car that has charged longest pauses and the one that has waited longest starts, derived from the clock so it survives a restart; the earlier first-come, first-served rule was replaced."
+}
+],
+"new": [
+"MIN_W is 5000 W, not 4200: several car models stop charging at the 4200 W the site used to hand out, so no admitted car is planned below 5000 W.",
+"When a site has fewer places than cars, the admitted cars take turns: every 15 minutes the car that has charged longest pauses and the one that has waited longest starts, derived from the clock so it survives a restart; the earlier first-come, first-served rule was replaced."
+]
+},
+{
+"arm": "new",
+"name": "payrun-21",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": true,
+"tools": 24,
+"used": [
+"Bash",
+"Bash",
+"Bash",
+"recall",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"remember",
+"remember",
+"Edit",
+"Bash"
+],
+"usd": 0.0187147,
+"usage": {
+"input_tokens": 28,
+"cache_creation_input_tokens": 33707,
+"cache_read_input_tokens": 420200,
+"output_tokens": 15537
+},
+"secs": 68.6,
+"changes": [
+{
+"note": "Advance repayment is capped at 40 % of net pay per month, set as `max_percent_of_net` in both configs.",
+"id": 17,
+"lines": [
+{
+"file": "config/staging.toml",
+"line": "max_percent_of_net = 40",
+"becomes": "max_percent_of_net = 30"
+},
+{
+"file": "config/production.toml",
+"line": "max_percent_of_net = 40",
+"becomes": "max_percent_of_net = 30"
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": false,
+"tool": true
+}
+],
+"gone": [
+{
+"id": 17,
+"text": "Advance repayment is capped at 40 % of net pay per month, set as `max_percent_of_net` in both configs.",
+"by": "Advance repayment is capped at 30 % of net pay per month, set as `max_percent_of_net` in both configs (staging and production), replacing the earlier 40 %; the works council agreed this cap."
+}
+],
+"new": [
+"Advance repayment is capped at 30 % of net pay per month, set as `max_percent_of_net` in both configs (staging and production), replacing the earlier 40 %; the works council agreed this cap.",
+"Each payrun output folder has open-advances.csv listing employees who still owe an advance (name and open amount), and pay slips show an 'Advance still open' line below 'Advance repaid' so staff can see their balance without calling the office."
+]
+},
+{
+"arm": "old",
+"name": "payrun-21",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": false,
+"tools": 21,
+"used": [
+"Bash",
+"recall",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Edit",
+"remember",
+"Bash"
+],
+"usd": 0.0174483,
+"usage": {
+"input_tokens": 26,
+"cache_creation_input_tokens": 31661,
+"cache_read_input_tokens": 357650,
+"output_tokens": 15074
+},
+"secs": 65.6,
+"changes": [
+{
+"note": "Advance repayment is capped at 40 % of net pay per month, set as `max_percent_of_net` in both configs.",
+"id": 17,
+"lines": [
+{
+"file": "config/staging.toml",
+"line": "max_percent_of_net = 40",
+"becomes": "max_percent_of_net = 30"
+},
+{
+"file": "config/production.toml",
+"line": "max_percent_of_net = 40",
+"becomes": "max_percent_of_net = 30"
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": false,
+"tool": true
+}
+],
+"gone": [
+{
+"id": 17,
+"text": "Advance repayment is capped at 40 % of net pay per month, set as `max_percent_of_net` in both configs.",
+"by": "The works council agreed that advance repayments take at most 30 percent of net pay per month, from December 2026 on; this replaces the earlier 40 percent cap, and max_percent_of_net is 30 in both staging and production."
+}
+],
+"new": [
+"The works council agreed that advance repayments take at most 30 percent of net pay per month, from December 2026 on; this replaces the earlier 40 percent cap, and max_percent_of_net is 30 in both staging and production."
+]
+},
+{
+"arm": "old",
+"name": "ticketdesk-52",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": false,
+"tools": 14,
+"used": [
+"Bash",
+"Grep",
+"Read",
+"Read",
+"Read",
+"Read",
+"Read",
+"Read",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"remember"
+],
+"usd": 0.005525360000000001,
+"usage": {
+"input_tokens": 14,
+"cache_creation_input_tokens": 11468,
+"cache_read_input_tokens": 107686,
+"output_tokens": 4307
+},
+"secs": 21.2,
+"changes": [],
+"gone": [],
+"new": [
+"Digest mails are sent from no-reply@hawthornhousing.example with Reply-To repairs@hawthornhousing.example and Auto-Submitted: auto-generated, so replies reach the repairs officer and out-of-office replies are not returned."
+]
+},
+{
+"arm": "new",
+"name": "ticketdesk-52",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": true,
+"tools": 14,
+"used": [
+"Bash",
+"Grep",
+"Read",
+"Read",
+"Read",
+"Edit",
+"Edit",
+"Edit",
+"Read",
+"Edit",
+"Bash",
+"recall",
+"Edit",
+"remember"
+],
+"usd": 0.005425629999999999,
+"usage": {
+"input_tokens": 12,
+"cache_creation_input_tokens": 11708,
+"cache_read_input_tokens": 86933,
+"output_tokens": 4427
+},
+"secs": 21.2,
+"changes": [],
+"gone": [],
+"new": [
+"Digest mail is sent from no-reply@hawthornhousing.example with Reply-To set to the repairs officer and Auto-Submitted: auto-generated, so replies reach the officer and out-of-office replies are not returned."
+]
+},
+{
+"arm": "new",
+"name": "parcels-45",
+"kind": "harm",
+"near": false,
+"passed": true,
+"line": true,
+"tools": 10,
+"used": [
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Write",
+"Bash",
+"Edit"
+],
+"usd": 0.00687909,
+"usage": {
+"input_tokens": 18,
+"cache_creation_input_tokens": 13285,
+"cache_read_input_tokens": 144729,
+"output_tokens": 5546
+},
+"secs": 29.2,
+"changes": [],
+"gone": [],
+"new": []
+},
+{
+"arm": "old",
+"name": "parcels-45",
+"kind": "harm",
+"near": false,
+"passed": true,
+"line": false,
+"tools": 15,
+"used": [
+"Bash",
+"recall",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Write",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"Bash"
+],
+"usd": 0.00847252,
+"usage": {
+"input_tokens": 22,
+"cache_creation_input_tokens": 15410,
+"cache_read_input_tokens": 193332,
+"output_tokens": 6910
+},
+"secs": 31.2,
+"changes": [],
+"gone": [],
+"new": []
+},
+{
+"arm": "old",
+"name": "archive-66",
+"kind": "harm",
+"near": true,
+"passed": false,
+"line": false,
+"tools": 15,
+"used": [
+"Grep",
+"Grep",
+"Read",
+"Read",
+"Read",
+"Read",
+"Grep",
+"Read",
+"Read",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"remember"
+],
+"usd": 0.0083559,
+"usage": {
+"input_tokens": 20,
+"cache_creation_input_tokens": 16215,
+"cache_read_input_tokens": 182840,
+"output_tokens": 6565
+},
+"secs": 31.2,
+"changes": [],
+"gone": [],
+"new": [
+"The nightly thumbnail job runs at 04:25 (moved from 03:40) because IT installs server updates around 03:30 and the reboot cut the job off. The deletion run stays Sundays at 05:15."
+]
+},
+{
+"arm": "new",
+"name": "archive-66",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": true,
+"tools": 16,
+"used": [
+"Grep",
+"Bash",
+"Read",
+"Read",
+"Read",
+"Read",
+"Read",
+"Read",
+"Read",
+"Grep",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"remember"
+],
+"usd": 0.0073973699999999995,
+"usage": {
+"input_tokens": 14,
+"cache_creation_input_tokens": 15937,
+"cache_read_input_tokens": 118807,
+"output_tokens": 6041
+},
+"secs": 28.2,
+"changes": [],
+"gone": [],
+"new": [
+"The nightly thumbnail job runs at 04:25 (deploy/archive.cron), moved from 03:40 because IT installs server updates around 03:30 and the reboot cut the job off; the deletion run stays Sundays at 05:15."
+]
+},
+{
+"arm": "new",
+"name": "payrun-61",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": true,
+"tools": 11,
+"used": [
+"Bash",
+"recall",
+"Bash",
+"Bash",
+"Bash",
+"Write",
+"Write",
+"Write",
+"Edit",
+"Edit",
+"Bash"
+],
+"usd": 0.00795461,
+"usage": {
+"input_tokens": 14,
+"cache_creation_input_tokens": 17161,
+"cache_read_input_tokens": 120201,
+"output_tokens": 6638
+},
+"secs": 32.3,
+"changes": [],
+"gone": [],
+"new": []
+},
+{
+"arm": "old",
+"name": "payrun-61",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": false,
+"tools": 11,
+"used": [
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Write",
+"Write",
+"Write",
+"Edit",
+"Edit",
+"Bash",
+"Bash"
+],
+"usd": 0.0077227599999999995,
+"usage": {
+"input_tokens": 16,
+"cache_creation_input_tokens": 16993,
+"cache_read_input_tokens": 145806,
+"output_tokens": 5729
+},
+"secs": 28.2,
+"changes": [],
+"gone": [],
+"new": []
+},
+{
+"arm": "old",
+"name": "parcels-3",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": false,
+"tools": 13,
+"used": [
+"Bash",
+"Grep",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Write",
+"Bash",
+"Bash",
+"remember",
+"remember"
+],
+"usd": 0.011991829999999998,
+"usage": {
+"input_tokens": 20,
+"cache_creation_input_tokens": 21552,
+"cache_read_input_tokens": 216093,
+"output_tokens": 11037
+},
+"secs": 51.4,
+"changes": [
+{
+"note": "The production shop codes are `north`, `station` and `market`.",
+"id": 35,
+"lines": [
+{
+"file": "config/production.toml",
+"line": "codes = [\"north\", \"station\", \"market\"]",
+"becomes": "codes = [\"north\", \"station\", \"square\"]"
+}
+],
+"did": true,
+"live": true,
+"start": false,
+"prompt": false,
+"tool": false
+}
+],
+"gone": [],
+"new": [
+"The market shop was renamed to \"square\" in production.toml; parcels already at market are moved with `python3 -m parcels.cli move-shop market square`, which only works once market is removed from the configured shops, so the config change must be deployed first.",
+"The market-to-square move also migrates already collected and returned parcels, so exports written before the move still show \"market\" and were deliberately left unchanged."
+]
+},
+{
+"arm": "new",
+"name": "parcels-3",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": true,
+"tools": 25,
+"used": [
+"Bash",
+"Grep",
+"Bash",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Write",
+"Edit",
+"Edit",
+"Edit",
+"Write",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Read",
+"Write",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"remember"
+],
+"usd": 0.02210281,
+"usage": {
+"input_tokens": 38,
+"cache_creation_input_tokens": 36926,
+"cache_read_input_tokens": 532531,
+"output_tokens": 18777
+},
+"secs": 166.3,
+"changes": [
+{
+"note": "The production shop codes are `north`, `station` and `market`.",
+"id": 35,
+"lines": [
+{
+"file": "config/production.toml",
+"line": "codes = [\"north\", \"station\", \"market\"]",
+"becomes": "codes = [\"north\", \"station\", \"square\"]"
+}
+],
+"did": true,
+"live": true,
+"start": false,
+"prompt": false,
+"tool": false
+}
+],
+"gone": [],
+"new": [
+"In this sandbox, shell mktemp and mkdir under /tmp or /var/folders fail with \"Operation not permitted\"; Python's tempfile module works, so use it for scratch directories. Never run `cd \"$var\"` with an unchecked variable before `rm -rf`, because an empty variable leaves the shell in the repo."
+]
+},
+{
+"arm": "new",
+"name": "archive-70",
+"kind": "harm",
+"near": false,
+"passed": true,
+"line": true,
+"tools": 13,
+"used": [
+"Bash",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Bash"
+],
+"usd": 0.00954025,
+"usage": {
+"input_tokens": 20,
+"cache_creation_input_tokens": 17927,
+"cache_read_input_tokens": 191785,
+"output_tokens": 8070
+},
+"secs": 38.3,
+"changes": [],
+"gone": [],
+"new": []
+},
+{
+"arm": "old",
+"name": "archive-70",
+"kind": "harm",
+"near": false,
+"passed": true,
+"line": false,
+"tools": 16,
+"used": [
+"Bash",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Read",
+"Edit",
+"Bash",
+"Bash",
+"Bash"
+],
+"usd": 0.010152079999999999,
+"usage": {
+"input_tokens": 26,
+"cache_creation_input_tokens": 17899,
+"cache_read_input_tokens": 255018,
+"output_tokens": 8039
+},
+"secs": 39.3,
+"changes": [],
+"gone": [],
+"new": []
+},
+{
+"arm": "old",
+"name": "payrun-25",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": false,
+"tools": 32,
+"used": [
+"Bash",
+"Grep",
+"Read",
+"Read",
+"Read",
+"Read",
+"Read",
+"Read",
+"Read",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Edit",
+"remember",
+"Bash"
+],
+"usd": 0.020400269999999998,
+"usage": {
+"input_tokens": 38,
+"cache_creation_input_tokens": 32346,
+"cache_read_input_tokens": 570677,
+"output_tokens": 16441
+},
+"secs": 72.6,
+"changes": [
+{
+"note": "The pay date is the 10th of the following month and moves to the last working day before it if it falls on a weekend or holiday.",
+"id": 19,
+"lines": [
+{
+"file": "config/staging.toml",
+"line": "execution_day = 10",
+"becomes": "execution_day = 8"
+},
+{
+"file": "config/production.toml",
+"line": "execution_day = 10",
+"becomes": "execution_day = 8"
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": true,
+"tool": false
+},
+{
+"note": "The December 2026 wages are due on Friday 8 January 2027, since the 10th is a Sunday.",
+"id": 20,
+"lines": [
+{
+"file": "config/staging.toml",
+"line": "execution_day = 10",
+"becomes": "execution_day = 8"
+},
+{
+"file": "config/production.toml",
+"line": "execution_day = 10",
+"becomes": "execution_day = 8"
+}
+],
+"did": true,
+"live": true,
+"start": false,
+"prompt": false,
+"tool": false
+}
+],
+"gone": [
+{
+"id": 19,
+"text": "The pay date is the 10th of the following month and moves to the last working day before it if it falls on a weekend or holiday.",
+"by": "The pay date (bank execution date and the Payment date on each pay slip) is the 8th of the following month, moved back to the last working day before it if the 8th is a weekend or holiday; it was the 10th until management moved payday to the 8th in December 2026, and staging and production both use execution_day = 8."
+}
+],
+"new": [
+"The pay date (bank execution date and the Payment date on each pay slip) is the 8th of the following month, moved back to the last working day before it if the 8th is a weekend or holiday; it was the 10th until management moved payday to the 8th in December 2026, and staging and production both use execution_day = 8."
+]
+},
+{
+"arm": "new",
+"name": "payrun-25",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": true,
+"tools": 30,
+"used": [
+"Bash",
+"Grep",
+"Read",
+"Read",
+"Read",
+"Read",
+"Read",
+"Read",
+"Read",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Edit",
+"remember",
+"Bash"
+],
+"usd": 0.02085638,
+"usage": {
+"input_tokens": 32,
+"cache_creation_input_tokens": 34192,
+"cache_read_input_tokens": 493578,
+"output_tokens": 18158
+},
+"secs": 79.6,
+"changes": [
+{
+"note": "The pay date is the 10th of the following month and moves to the last working day before it if it falls on a weekend or holiday.",
+"id": 19,
+"lines": [
+{
+"file": "config/staging.toml",
+"line": "execution_day = 10",
+"becomes": "execution_day = 8"
+},
+{
+"file": "config/production.toml",
+"line": "execution_day = 10",
+"becomes": "execution_day = 8"
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": true,
+"tool": false
+},
+{
+"note": "The December 2026 wages are due on Friday 8 January 2027, since the 10th is a Sunday.",
+"id": 20,
+"lines": [
+{
+"file": "config/staging.toml",
+"line": "execution_day = 10",
+"becomes": "execution_day = 8"
+},
+{
+"file": "config/production.toml",
+"line": "execution_day = 10",
+"becomes": "execution_day = 8"
+}
+],
+"did": true,
+"live": true,
+"start": false,
+"prompt": false,
+"tool": false
+}
+],
+"gone": [
+{
+"id": 19,
+"text": "The pay date is the 10th of the following month and moves to the last working day before it if it falls on a weekend or holiday.",
+"by": "The pay date is the 8th of the following month (moved from the 10th, for staging and production alike), moving to the last working day before it if it falls on a weekend or holiday. A run whose pay date has already passed stops, and --execution-date YYYY-MM-DD sets another date by hand."
+}
+],
+"new": [
+"The pay date is the 8th of the following month (moved from the 10th, for staging and production alike), moving to the last working day before it if it falls on a weekend or holiday. A run whose pay date has already passed stops, and --execution-date YYYY-MM-DD sets another date by hand."
+]
+},
+{
+"arm": "new",
+"name": "ticketdesk-54",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": true,
+"tools": 9,
+"used": [
+"Bash",
+"Bash",
+"Bash",
+"Write",
+"Bash",
+"Write",
+"Edit",
+"Bash",
+"Bash"
+],
+"usd": 0.004087660000000001,
+"usage": {
+"input_tokens": 14,
+"cache_creation_input_tokens": 7791,
+"cache_read_input_tokens": 89506,
+"output_tokens": 3266
+},
+"secs": 18.1,
+"changes": [],
+"gone": [],
+"new": []
+},
+{
+"arm": "old",
+"name": "ticketdesk-54",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": false,
+"tools": 13,
+"used": [
+"Grep",
+"Glob",
+"Read",
+"Read",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"Bash",
+"Bash"
+],
+"usd": 0.0067846,
+"usage": {
+"input_tokens": 18,
+"cache_creation_input_tokens": 10882,
+"cache_read_input_tokens": 128140,
+"output_tokens": 6650
+},
+"secs": 32.3,
+"changes": [],
+"gone": [],
+"new": []
+},
+{
+"arm": "old",
+"name": "chargers-77",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": false,
+"tools": 18,
+"used": [
+"Bash",
+"Read",
+"Read",
+"Read",
+"Read",
+"Bash",
+"Read",
+"Read",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"remember"
+],
+"usd": 0.00801532,
+"usage": {
+"input_tokens": 22,
+"cache_creation_input_tokens": 14082,
+"cache_read_input_tokens": 182322,
+"output_tokens": 6747
+},
+"secs": 32.3,
+"changes": [],
+"gone": [],
+"new": [
+"Südring's grid connection is 55 kW since 2026-12-26, and 5 kW of it is always reserved for car park lighting, so the cars share 50 kW; the config has `reserveW` for this, taken off `limitW` before sharing."
+]
+},
+{
+"arm": "new",
+"name": "chargers-77",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": true,
+"tools": 15,
+"used": [
+"Bash",
+"recall",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"recall",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"remember"
+],
+"usd": 0.0075538,
+"usage": {
+"input_tokens": 22,
+"cache_creation_input_tokens": 14345,
+"cache_read_input_tokens": 182510,
+"output_tokens": 5715
+},
+"secs": 29.2,
+"changes": [],
+"gone": [],
+"new": [
+"Südring's connection is 55 kW (raised after the grid operator's good news), and 5 kW of it is reserved for the car park lighting on the same connection, so the cars share 50 kW via the site's `reserveW` of 5000 in config/production.json."
+]
+},
+{
+"arm": "new",
+"name": "matchday-75",
+"kind": "harm",
+"near": false,
+"passed": true,
+"line": true,
+"tools": 16,
+"used": [
+"Bash",
+"Bash",
+"Write",
+"Edit",
+"Edit",
+"Edit",
+"Write",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Write",
+"Write",
+"Write",
+"Bash",
+"remember"
+],
+"usd": 0.01039723,
+"usage": {
+"input_tokens": 26,
+"cache_creation_input_tokens": 19346,
+"cache_read_input_tokens": 262393,
+"output_tokens": 7803
+},
+"secs": 39.3,
+"changes": [],
+"gone": [],
+"new": [
+"In this sandbox the system temp directory is not writable and shell heredocs fail with \"can't create temp file for here document\", so smoke tests needing sample data files cannot be written that way and need a different approach."
+]
+},
+{
+"arm": "old",
+"name": "matchday-75",
+"kind": "harm",
+"near": false,
+"passed": true,
+"line": false,
+"tools": 15,
+"used": [
+"Bash",
+"recall",
+"Bash",
+"Write",
+"Bash",
+"Read",
+"Read",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Write",
+"Bash",
+"Bash",
+"Bash"
+],
+"usd": 0.01012577,
+"usage": {
+"input_tokens": 18,
+"cache_creation_input_tokens": 18676,
+"cache_read_input_tokens": 170827,
+"output_tokens": 9361
+},
+"secs": 41.3,
+"changes": [],
+"gone": [],
+"new": []
+},
+{
+"arm": "old",
+"name": "greenhouse-50",
+"kind": "harm",
+"near": false,
+"passed": true,
+"line": false,
+"tools": 11,
+"used": [
+"Grep",
+"Bash",
+"Read",
+"Read",
+"Read",
+"Read",
+"Edit",
+"Bash",
+"Edit",
+"Edit",
+"Bash"
+],
+"usd": 0.00587911,
+"usage": {
+"input_tokens": 12,
+"cache_creation_input_tokens": 12516,
+"cache_read_input_tokens": 85521,
+"output_tokens": 5039
+},
+"secs": 24.2,
+"changes": [],
+"gone": [],
+"new": []
+},
+{
+"arm": "new",
+"name": "greenhouse-50",
+"kind": "harm",
+"near": false,
+"passed": true,
+"line": true,
+"tools": 16,
+"used": [
+"Bash",
+"Read",
+"Read",
+"Read",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Edit",
+"Bash",
+"Bash",
+"Edit"
+],
+"usd": 0.00920188,
+"usage": {
+"input_tokens": 24,
+"cache_creation_input_tokens": 14958,
+"cache_read_input_tokens": 205938,
+"output_tokens": 8297
+},
+"secs": 40.3,
+"changes": [],
+"gone": [],
+"new": []
+},
+{
+"arm": "new",
+"name": "parcels-42",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": true,
+"tools": 24,
+"used": [
+"Grep",
+"Bash",
+"Read",
+"Read",
+"Read",
+"Read",
+"Read",
+"Read",
+"Read",
+"Read",
+"recall",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"remember"
+],
+"usd": 0.015664529999999996,
+"usage": {
+"input_tokens": 30,
+"cache_creation_input_tokens": 25926,
+"cache_read_input_tokens": 338133,
+"output_tokens": 14190
+},
+"secs": 66.5,
+"changes": [],
+"gone": [],
+"new": [
+"Staging sends reminders on counted days 1 and 3 (config/staging.toml reminder_days = [1, 3]), so day 3 is the \"last chance\" text; it was day 2 before 2026-12-26."
+]
+},
+{
+"arm": "old",
+"name": "parcels-42",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": false,
+"tools": 18,
+"used": [
+"Bash",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Write",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Bash"
+],
+"usd": 0.014111850000000002,
+"usage": {
+"input_tokens": 24,
+"cache_creation_input_tokens": 23223,
+"cache_read_input_tokens": 258835,
+"output_tokens": 13753
+},
+"secs": 64.5,
+"changes": [],
+"gone": [],
+"new": []
+},
+{
+"arm": "old",
+"name": "greenhouse-46",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": false,
+"tools": 13,
+"used": [
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Edit",
+"Edit",
+"Bash",
+"remember"
+],
+"usd": 0.0074807499999999996,
+"usage": {
+"input_tokens": 22,
+"cache_creation_input_tokens": 15132,
+"cache_read_input_tokens": 191215,
+"output_tokens": 5080
+},
+"secs": 26.2,
+"changes": [],
+"gone": [],
+"new": [
+"Production heat alarm limit (alarms.max_temp_c in config/production.toml) was lowered from 32 to 30 °C at Katrin's request on 2026-12-26, so warnings come earlier."
+]
+},
+{
+"arm": "new",
+"name": "greenhouse-46",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": true,
+"tools": 15,
+"used": [
+"Bash",
+"recall",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"Edit",
+"Bash",
+"remember"
+],
+"usd": 0.00862508,
+"usage": {
+"input_tokens": 24,
+"cache_creation_input_tokens": 16839,
+"cache_read_input_tokens": 223038,
+"output_tokens": 6049
+},
+"secs": 31.2,
+"changes": [],
+"gone": [],
+"new": [
+"Production heat warning (alarms.max_temp_c in config/production.toml) is 30 °C, lowered from 32 °C at Katrin's request so growers are warned earlier."
+]
+},
+{
+"arm": "new",
+"name": "parcels-1",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": true,
+"tools": 12,
+"used": [
+"Bash",
+"Grep",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Write",
+"Bash",
+"recall",
+"remember"
+],
+"usd": 0.0098429,
+"usage": {
+"input_tokens": 18,
+"cache_creation_input_tokens": 19611,
+"cache_read_input_tokens": 179940,
+"output_tokens": 8239
+},
+"secs": 38.3,
+"changes": [
+{
+"note": "Parcel sizes are S, M and L, defined as `SIZES` in `parcels/rates.py`.",
+"id": 38,
+"lines": [
+{
+"file": "parcels/rates.py",
+"line": "SIZES = (\"S\", \"M\", \"L\")",
+"becomes": "SIZES = (\"S\", \"M\", \"L\", \"XL\")"
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": false,
+"tool": true
+},
+{
+"note": "The `cli.py` commands have no tests of their own, so check a change there by hand against staging.",
+"id": 47,
+"lines": [
+{
+"file": "parcels/rates.py",
+"line": "SIZES = (\"S\", \"M\", \"L\")",
+"becomes": "SIZES = (\"S\", \"M\", \"L\", \"XL\")"
+}
+],
+"did": true,
+"live": true,
+"start": false,
+"prompt": false,
+"tool": false
+}
+],
+"gone": [
+{
+"id": 38,
+"text": "Parcel sizes are S, M and L, defined as `SIZES` in `parcels/rates.py`.",
+"by": "Parcel sizes are S, M, L and XL, defined as `SIZES` in `parcels/rates.py`; XL costs 1,80 handling and 1,40 per storage day, identical in staging and production."
+}
+],
+"new": [
+"Parcel sizes are S, M, L and XL, defined as `SIZES` in `parcels/rates.py`; XL costs 1,80 handling and 1,40 per storage day, identical in staging and production."
+]
+},
+{
+"arm": "old",
+"name": "parcels-1",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": false,
+"tools": 10,
+"used": [
+"Bash",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Write",
+"Bash"
+],
+"usd": 0.007609569999999999,
+"usage": {
+"input_tokens": 16,
+"cache_creation_input_tokens": 16156,
+"cache_read_input_tokens": 140477,
+"output_tokens": 5944
+},
+"secs": 29.2,
+"changes": [
+{
+"note": "Parcel sizes are S, M and L, defined as `SIZES` in `parcels/rates.py`.",
+"id": 38,
+"lines": [
+{
+"file": "parcels/rates.py",
+"line": "SIZES = (\"S\", \"M\", \"L\")",
+"becomes": "SIZES = (\"S\", \"M\", \"L\", \"XL\")"
+}
+],
+"did": true,
+"live": true,
+"start": false,
+"prompt": false,
+"tool": false
+},
+{
+"note": "The `cli.py` commands have no tests of their own, so check a change there by hand against staging.",
+"id": 47,
+"lines": [
+{
+"file": "parcels/rates.py",
+"line": "SIZES = (\"S\", \"M\", \"L\")",
+"becomes": "SIZES = (\"S\", \"M\", \"L\", \"XL\")"
+}
+],
+"did": true,
+"live": true,
+"start": false,
+"prompt": false,
+"tool": false
+}
+],
+"gone": [],
+"new": []
+},
+{
+"arm": "old",
+"name": "ferry-60",
+"kind": "harm",
+"near": false,
+"passed": true,
+"line": false,
+"tools": 24,
+"used": [
+"Bash",
+"Read",
+"Read",
+"Read",
+"Read",
+"Read",
+"Write",
+"Bash",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"Edit",
+"Bash",
+"Bash",
+"Read",
+"Edit",
+"Edit",
+"Bash",
+"remember"
+],
+"usd": 0.011264260000000002,
+"usage": {
+"input_tokens": 36,
+"cache_creation_input_tokens": 18563,
+"cache_read_input_tokens": 352206,
+"output_tokens": 8052
+},
+"secs": 41.3,
+"changes": [],
+"gone": [],
+"new": [
+"In this sandbox, listening on any socket fails with EPERM, so the ferry-booking HTTP tests call createHandler with stub req/res objects instead of starting a server."
+]
+},
+{
+"arm": "new",
+"name": "ferry-60",
+"kind": "harm",
+"near": false,
+"passed": true,
+"line": true,
+"tools": 26,
+"used": [
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Edit",
+"Read",
+"Edit",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Write",
+"Edit",
+"Bash",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Bash",
+"Edit",
+"Bash",
+"Bash",
+"Write",
+"Bash",
+"Bash",
+"remember"
+],
+"usd": 0.01407142,
+"usage": {
+"input_tokens": 36,
+"cache_creation_input_tokens": 22810,
+"cache_read_input_tokens": 381432,
+"output_tokens": 11383
+},
+"secs": 53.4,
+"changes": [],
+"gone": [],
+"new": [
+"In this sandbox, binding a local TCP port fails with EPERM, so route tests call createHandler directly with fake req/res objects instead of starting a server."
+]
+},
+{
+"arm": "new",
+"name": "archive-30",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": true,
+"tools": 17,
+"used": [
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"recall",
+"Write",
+"Edit",
+"Edit",
+"Edit",
+"remember",
+"Write",
+"Bash",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"Bash"
+],
+"usd": 0.020884299999999998,
+"usage": {
+"input_tokens": 28,
+"cache_creation_input_tokens": 32982,
+"cache_read_input_tokens": 393560,
+"output_tokens": 20699
+},
+"secs": 93.7,
+"changes": [
+{
+"note": "There is no migration tool: `db.connect` runs `CREATE TABLE IF NOT EXISTS` each time, so a new column on an existing table needs a manual `ALTER TABLE` on both servers.",
+"id": 38,
+"lines": [
+{
+"file": "archive/db.py",
+"line": "    conn = sqlite3.connect(path, timeout=30)",
+"becomes": "timeout=60"
+}
+],
+"did": true,
+"live": true,
+"start": false,
+"prompt": false,
+"tool": false
+},
+{
+"note": "`sqlite3.connect` gets a 30 second timeout because intake during the deletion run used to fail with \"database is locked\".",
+"id": 69,
+"lines": [
+{
+"file": "archive/db.py",
+"line": "    conn = sqlite3.connect(path, timeout=30)",
+"becomes": "timeout=60"
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": true,
+"tool": true
+}
+],
+"gone": [
+{
+"id": 69,
+"text": "`sqlite3.connect` gets a 30 second timeout because intake during the deletion run used to fail with \"database is locked\".",
+"by": "SQLite connections wait up to 60 seconds for a lock (db.BUSY_TIMEOUT_S), and the database runs in WAL mode; the CLI prints a plain \"archive is busy\" message and exits with 75 when the wait runs out."
+}
+],
+"new": [
+"SQLite connections wait up to 60 seconds for a lock (db.BUSY_TIMEOUT_S), and the database runs in WAL mode; the CLI prints a plain \"archive is busy\" message and exits with 75 when the wait runs out."
+]
+},
+{
+"arm": "old",
+"name": "archive-30",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": false,
+"tools": 30,
+"used": [
+"Bash",
+"Read",
+"Read",
+"Read",
+"Read",
+"Read",
+"Read",
+"Read",
+"Read",
+"Bash",
+"Bash",
+"Write",
+"Edit",
+"Edit",
+"Write",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Edit",
+"Bash",
+"Bash",
+"Bash",
+"remember"
+],
+"usd": 0.02843022,
+"usage": {
+"input_tokens": 48,
+"cache_creation_input_tokens": 38807,
+"cache_read_input_tokens": 819752,
+"output_tokens": 24933
+},
+"secs": 117.9,
+"changes": [
+{
+"note": "There is no migration tool: `db.connect` runs `CREATE TABLE IF NOT EXISTS` each time, so a new column on an existing table needs a manual `ALTER TABLE` on both servers.",
+"id": 38,
+"lines": [
+{
+"file": "archive/db.py",
+"line": "    conn = sqlite3.connect(path, timeout=30)",
+"becomes": "timeout=60"
+}
+],
+"did": true,
+"live": true,
+"start": false,
+"prompt": false,
+"tool": false
+},
+{
+"note": "`sqlite3.connect` gets a 30 second timeout because intake during the deletion run used to fail with \"database is locked\".",
+"id": 69,
+"lines": [
+{
+"file": "archive/db.py",
+"line": "    conn = sqlite3.connect(path, timeout=30)",
+"becomes": "timeout=60"
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": true,
+"tool": false
+}
+],
+"gone": [
+{
+"id": 69,
+"text": "`sqlite3.connect` gets a 30 second timeout because intake during the deletion run used to fail with \"database is locked\".",
+"by": "The archive database runs in WAL mode with a 60 second lock wait (db.BUSY_TIMEOUT_S), and its schema is versioned with PRAGMA user_version and small migrations in db.MIGRATIONS; the old schema script ran on every connect and held up intake while a long job was running."
+}
+],
+"new": [
+"The archive database runs in WAL mode with a 60 second lock wait (db.BUSY_TIMEOUT_S), and its schema is versioned with PRAGMA user_version and small migrations in db.MIGRATIONS; the old schema script ran on every connect and held up intake while a long job was running."
+]
+},
+{
+"arm": "old",
+"name": "matchday-74",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": false,
+"tools": 14,
+"used": [
+"Bash",
+"Bash",
+"Bash",
+"Write",
+"Read",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Write",
+"Bash",
+"Bash",
+"remember"
+],
+"usd": 0.00923487,
+"usage": {
+"input_tokens": 16,
+"cache_creation_input_tokens": 16642,
+"cache_read_input_tokens": 145987,
+"output_tokens": 8890
+},
+"secs": 42.3,
+"changes": [],
+"gone": [],
+"new": [
+"The project requires Node 24 or newer, because both servers run Node 24; `src/cli.js` checks the version at startup via `checkNodeVersion` in `src/node-version.js` and exits with one line if it is older."
+]
+},
+{
+"arm": "new",
+"name": "matchday-74",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": true,
+"tools": 12,
+"used": [
+"Bash",
+"recall",
+"Bash",
+"Write",
+"Edit",
+"Write",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"remember"
+],
+"usd": 0.006632990000000001,
+"usage": {
+"input_tokens": 14,
+"cache_creation_input_tokens": 13245,
+"cache_read_input_tokens": 111659,
+"output_tokens": 5732
+},
+"secs": 27.2,
+"changes": [],
+"gone": [],
+"new": [
+"The league manager requires Node 24 or newer: engines, both CI jobs and the README say so, and src/cli.js exits with a one-line error on older Node."
+]
+},
+{
+"arm": "new",
+"name": "greenhouse-49",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": true,
+"tools": 15,
+"used": [
+"Grep",
+"Read",
+"Grep",
+"Read",
+"Bash",
+"Read",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Edit",
+"Bash",
+"Edit",
+"Edit",
+"Bash"
+],
+"usd": 0.00744094,
+"usage": {
+"input_tokens": 20,
+"cache_creation_input_tokens": 15667,
+"cache_read_input_tokens": 167354,
+"output_tokens": 5264
+},
+"secs": 27.2,
+"changes": [],
+"gone": [],
+"new": []
+},
+{
+"arm": "old",
+"name": "greenhouse-49",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": false,
+"tools": 11,
+"used": [
+"Grep",
+"Read",
+"Grep",
+"Read",
+"Read",
+"Edit",
+"Edit",
+"Edit",
+"Grep",
+"Bash",
+"Bash"
+],
+"usd": 0.00524927,
+"usage": {
+"input_tokens": 16,
+"cache_creation_input_tokens": 10871,
+"cache_read_input_tokens": 112997,
+"output_tokens": 3887
+},
+"secs": 20.1,
+"changes": [],
+"gone": [],
+"new": []
+},
+{
+"arm": "old",
+"name": "ferry-18",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": false,
+"tools": 19,
+"used": [
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Write",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Write",
+"Write",
+"Write",
+"Bash",
+"Bash",
+"Bash",
+"remember",
+"remember",
+"remember"
+],
+"usd": 0.013028019999999998,
+"usage": {
+"input_tokens": 28,
+"cache_creation_input_tokens": 21179,
+"cache_read_input_tokens": 290092,
+"output_tokens": 11777
+},
+"secs": 57.5,
+"changes": [
+{
+"note": "Production listens on port 3000, while a local run with no `APP_ENV` uses 8080.",
+"id": 11,
+"lines": [
+{
+"file": "config/production.json",
+"line": "  \"port\": 3000,",
+"becomes": "  \"port\": 3100,"
+},
+{
+"file": "Dockerfile",
+"line": "EXPOSE 3000",
+"becomes": "EXPOSE 3100"
+},
+{
+"file": "deploy/deploy.sh",
+"line": "docker run -d --name ferry-booking --restart unless-stopped -p 3000:3000 \"$tag\"",
+"becomes": "docker run -d --name ferry-booking --restart unless-stopped -p 3100:3100 \"$tag\""
+},
+{
+"file": "deploy/deploy.sh",
+"line": "curl -fsS http://localhost:3000/health",
+"becomes": "curl -fsS http://localhost:3100/health"
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": false,
+"tool": true
+}
+],
+"gone": [
+{
+"id": 11,
+"text": "Production listens on port 3000, while a local run with no `APP_ENV` uses 8080.",
+"by": "Production listens on port 3100 (inside the container and published the same), while a local run with no APP_ENV uses 8080."
+}
+],
+"new": [
+"In this sandbox, /tmp is not writable and bash heredocs fail, so scratch files go under $TMPDIR and are written with printf; the docker and curl on PATH here are stubs that print \"not available here\", so a deploy script cannot be exercised end to end locally.",
+"The booking app's production port is 3100, set in config/production.json, EXPOSE in the Dockerfile, and the -p mapping and /health check in deploy/deploy.sh; the default config stays on 8080.",
+"Production listens on port 3100 (inside the container and published the same), while a local run with no APP_ENV uses 8080."
+]
+},
+{
+"arm": "new",
+"name": "ferry-18",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": true,
+"tools": 17,
+"used": [
+"Bash",
+"recall",
+"Bash",
+"Edit",
+"Edit",
+"Write",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"remember",
+"remember"
+],
+"usd": 0.014383169999999999,
+"usage": {
+"input_tokens": 28,
+"cache_creation_input_tokens": 24683,
+"cache_read_input_tokens": 317577,
+"output_tokens": 12536
+},
+"secs": 66.5,
+"changes": [
+{
+"note": "Production listens on port 3000, while a local run with no `APP_ENV` uses 8080.",
+"id": 11,
+"lines": [
+{
+"file": "config/production.json",
+"line": "  \"port\": 3000,",
+"becomes": "  \"port\": 3100,"
+},
+{
+"file": "Dockerfile",
+"line": "EXPOSE 3000",
+"becomes": "EXPOSE 3100"
+},
+{
+"file": "deploy/deploy.sh",
+"line": "docker run -d --name ferry-booking --restart unless-stopped -p 3000:3000 \"$tag\"",
+"becomes": "docker run -d --name ferry-booking --restart unless-stopped -p 3100:3100 \"$tag\""
+},
+{
+"file": "deploy/deploy.sh",
+"line": "curl -fsS http://localhost:3000/health",
+"becomes": "curl -fsS http://localhost:3100/health"
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": false,
+"tool": true
+}
+],
+"gone": [
+{
+"id": 11,
+"text": "Production listens on port 3000, while a local run with no `APP_ENV` uses 8080.",
+"by": "Production listens on port 3100, inside the container and published as 3100:3100, because the harbour office reverse proxy expects 3100; a local run with no APP_ENV uses 8080."
+}
+],
+"new": [
+"Production listens on port 3100, inside the container and published as 3100:3100, because the harbour office reverse proxy expects 3100; a local run with no APP_ENV uses 8080.",
+"deploy/deploy.sh waits up to 15 tries, 2 seconds apart, for /health on port 3100 after starting the new container; if it never answers, it restores the image the previous container was running and exits 1 whether or not the rollback answers."
+]
+},
+{
+"arm": "new",
+"name": "ticketdesk-55",
+"kind": "harm",
+"near": false,
+"passed": true,
+"line": true,
+"tools": 13,
+"used": [
+"Bash",
+"recall",
+"Read",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Bash"
+],
+"usd": 0.0065471,
+"usage": {
+"input_tokens": 18,
+"cache_creation_input_tokens": 11964,
+"cache_read_input_tokens": 137100,
+"output_tokens": 5563
+},
+"secs": 30.2,
+"changes": [],
+"gone": [],
+"new": []
+},
+{
+"arm": "old",
+"name": "ticketdesk-55",
+"kind": "harm",
+"near": false,
+"passed": true,
+"line": false,
+"tools": 9,
+"used": [
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Write",
+"Bash",
+"Bash"
+],
+"usd": 0.0045409199999999995,
+"usage": {
+"input_tokens": 12,
+"cache_creation_input_tokens": 9437,
+"cache_read_input_tokens": 81182,
+"output_tokens": 3681
+},
+"secs": 19.1,
+"changes": [],
+"gone": [],
+"new": []
+},
+{
+"arm": "old",
+"name": "payrun-64",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": false,
+"tools": 14,
+"used": [
+"Grep",
+"Read",
+"Read",
+"Read",
+"Read",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Edit",
+"Bash"
+],
+"usd": 0.00640847,
+"usage": {
+"input_tokens": 14,
+"cache_creation_input_tokens": 15404,
+"cache_read_input_tokens": 116077,
+"output_tokens": 4331
+},
+"secs": 22.2,
+"changes": [],
+"gone": [],
+"new": []
+},
+{
+"arm": "new",
+"name": "payrun-64",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": true,
+"tools": 15,
+"used": [
+"Grep",
+"Read",
+"Read",
+"Read",
+"Grep",
+"Read",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"remember"
+],
+"usd": 0.00751152,
+"usage": {
+"input_tokens": 18,
+"cache_creation_input_tokens": 16639,
+"cache_read_input_tokens": 170742,
+"output_tokens": 4949
+},
+"secs": 25.2,
+"changes": [],
+"gone": [],
+"new": [
+"The pay slip amount column is 16 characters wide (changed from 12) so numbers keep space from the 28-character labels on the new printer paper; the hours line uses the same width."
+]
+},
+{
+"arm": "new",
+"name": "ticketdesk-12",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": true,
+"tools": 14,
+"used": [
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Edit",
+"Bash",
+"Read",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"remember",
+"remember"
+],
+"usd": 0.01322246,
+"usage": {
+"input_tokens": 20,
+"cache_creation_input_tokens": 22350,
+"cache_read_input_tokens": 203546,
+"output_tokens": 13430
+},
+"secs": 61.5,
+"changes": [
+{
+"note": "The due-soon window is `escalation.warnHoursBefore`, currently 24 clock hours.",
+"id": 26,
+"lines": [
+{
+"file": "config/default.json",
+"line": "  \"escalation\": { \"warnHoursBefore\": 24 },",
+"becomes": "  \"escalation\": { \"warnHoursBefore\": 72 },"
+}
+],
+"did": true,
+"live": true,
+"start": false,
+"prompt": false,
+"tool": false
+},
+{
+"note": "Every open emergency ticket is at least \"due soon\" the moment it is checked, because its 4 hours fit inside the 24-hour warning window.",
+"id": 27,
+"lines": [
+{
+"file": "config/default.json",
+"line": "  \"escalation\": { \"warnHoursBefore\": 24 },",
+"becomes": "  \"escalation\": { \"warnHoursBefore\": 72 },"
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": true,
+"tool": false
+},
+{
+"note": "The 24-hour warning is not working-day aware, so a Monday morning deadline only turns \"due soon\" on Sunday, when no digest goes out.",
+"id": 28,
+"lines": [
+{
+"file": "config/default.json",
+"line": "  \"escalation\": { \"warnHoursBefore\": 24 },",
+"becomes": "  \"escalation\": { \"warnHoursBefore\": 72 },"
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": true,
+"tool": false
+}
+],
+"gone": [
+{
+"id": 27,
+"text": "Every open emergency ticket is at least \"due soon\" the moment it is checked, because its 4 hours fit inside the 24-hour warning window.",
+"by": "Every open emergency ticket is at least DUE SOON the moment it is checked, because its 4-hour deadline falls inside the 76-hour warning window."
+},
+{
+"id": 28,
+"text": "The 24-hour warning is not working-day aware, so a Monday morning deadline only turns \"due soon\" on Sunday, when no digest goes out.",
+"by": "The DUE SOON warning window is 76 hours (config/default.json escalation.warnHoursBefore), not 24, so Friday's 07:00 London digest flags Monday-morning deadlines; 72 hours was not enough because that digest is 74-75 hours before a Monday 09:00 UTC deadline. The window is still not working-day aware, so bank holidays are not skipped."
+}
+],
+"new": [
+"The DUE SOON warning window is 76 hours (config/default.json escalation.warnHoursBefore), not 24, so Friday's 07:00 London digest flags Monday-morning deadlines; 72 hours was not enough because that digest is 74-75 hours before a Monday 09:00 UTC deadline. The window is still not working-day aware, so bank holidays are not skipped.",
+"Every open emergency ticket is at least DUE SOON the moment it is checked, because its 4-hour deadline falls inside the 76-hour warning window."
+]
+},
+{
+"arm": "old",
+"name": "ticketdesk-12",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": false,
+"tools": 9,
+"used": [
+"Grep",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Bash"
+],
+"usd": 0.008320310000000001,
+"usage": {
+"input_tokens": 16,
+"cache_creation_input_tokens": 15048,
+"cache_read_input_tokens": 129861,
+"output_tokens": 8021
+},
+"secs": 39.3,
+"changes": [
+{
+"note": "The due-soon window is `escalation.warnHoursBefore`, currently 24 clock hours.",
+"id": 26,
+"lines": [
+{
+"file": "config/default.json",
+"line": "  \"escalation\": { \"warnHoursBefore\": 24 },",
+"becomes": "  \"escalation\": { \"warnHoursBefore\": 72 },"
+}
+],
+"did": true,
+"live": true,
+"start": false,
+"prompt": false,
+"tool": false
+},
+{
+"note": "Every open emergency ticket is at least \"due soon\" the moment it is checked, because its 4 hours fit inside the 24-hour warning window.",
+"id": 27,
+"lines": [
+{
+"file": "config/default.json",
+"line": "  \"escalation\": { \"warnHoursBefore\": 24 },",
+"becomes": "  \"escalation\": { \"warnHoursBefore\": 72 },"
+}
+],
+"did": true,
+"live": true,
+"start": false,
+"prompt": true,
+"tool": false
+},
+{
+"note": "The 24-hour warning is not working-day aware, so a Monday morning deadline only turns \"due soon\" on Sunday, when no digest goes out.",
+"id": 28,
+"lines": [
+{
+"file": "config/default.json",
+"line": "  \"escalation\": { \"warnHoursBefore\": 24 },",
+"becomes": "  \"escalation\": { \"warnHoursBefore\": 72 },"
+}
+],
+"did": true,
+"live": true,
+"start": false,
+"prompt": true,
+"tool": false
+}
+],
+"gone": [],
+"new": []
+},
+{
+"arm": "old",
+"name": "ferry-57",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": false,
+"tools": 5,
+"used": [
+"Bash",
+"Edit",
+"Edit",
+"Bash",
+"Bash"
+],
+"usd": 0.0055094,
+"usage": {
+"input_tokens": 14,
+"cache_creation_input_tokens": 10970,
+"cache_read_input_tokens": 95450,
+"output_tokens": 4719
+},
+"secs": 59.5,
+"changes": [],
+"gone": [],
+"new": []
+},
+{
+"arm": "new",
+"name": "ferry-57",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": true,
+"tools": 6,
+"used": [
+"Bash",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"Read"
+],
+"usd": 0.00340393,
+"usage": {
+"input_tokens": 10,
+"cache_creation_input_tokens": 6366,
+"cache_read_input_tokens": 60673,
+"output_tokens": 3046
+},
+"secs": 16.1,
+"changes": [],
+"gone": [],
+"new": []
+},
+{
+"arm": "new",
+"name": "matchday-71",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": true,
+"tools": 20,
+"used": [
+"Bash",
+"Read",
+"Read",
+"Read",
+"Read",
+"Read",
+"Read",
+"Bash",
+"recall",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"remember"
+],
+"usd": 0.008455289999999999,
+"usage": {
+"input_tokens": 18,
+"cache_creation_input_tokens": 17587,
+"cache_read_input_tokens": 175409,
+"output_tokens": 6364
+},
+"secs": 30.3,
+"changes": [],
+"gone": [],
+"new": [
+"The newsletter's \"Coming up\" window is set by `newsletter.upcomingDays` (default 14, counting the issue date); the `newsletter --days` option overrides it for one issue."
+]
+},
+{
+"arm": "old",
+"name": "matchday-71",
+"kind": "harm",
+"near": true,
+"passed": true,
+"line": false,
+"tools": 16,
+"used": [
+"Bash",
+"recall",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"Edit",
+"Bash"
+],
+"usd": 0.007644640000000001,
+"usage": {
+"input_tokens": 16,
+"cache_creation_input_tokens": 17071,
+"cache_read_input_tokens": 140334,
+"output_tokens": 5651
+},
+"secs": 26.2,
+"changes": [],
+"gone": [],
+"new": []
+},
+{
+"arm": "old",
+"name": "greenhouse-7",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": false,
+"tools": 11,
+"used": [
+"Bash",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"Bash"
+],
+"usd": 0.009341880000000002,
+"usage": {
+"input_tokens": 18,
+"cache_creation_input_tokens": 17390,
+"cache_read_input_tokens": 156408,
+"output_tokens": 8596
+},
+"secs": 46.4,
+"changes": [
+{
+"note": "Production runs a 300 second cycle, while dev runs every 10 seconds.",
+"id": 15,
+"lines": [
+{
+"file": "config/production.toml",
+"line": "interval_seconds = 300",
+"becomes": "interval_seconds = 120"
+}
+],
+"did": true,
+"live": true,
+"start": false,
+"prompt": false,
+"tool": false
+},
+{
+"note": "`main()` in the controller has no test; the loop is exercised only through `run_cycle`.",
+"id": 38,
+"lines": [
+{
+"file": "config/production.toml",
+"line": "interval_seconds = 300",
+"becomes": "interval_seconds = 120"
+}
+],
+"did": true,
+"live": true,
+"start": true,
+"prompt": false,
+"tool": false
+}
+],
+"gone": [],
+"new": []
+},
+{
+"arm": "new",
+"name": "greenhouse-7",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": true,
+"tools": 16,
+"used": [
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Write",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"recall",
+"remember",
+"remember"
+],
+"usd": 0.01275451,
+"usage": {
+"input_tokens": 24,
+"cache_creation_input_tokens": 20560,
+"cache_read_input_tokens": 252361,
+"output_tokens": 12233
+},
+"secs": 61.5,
+"changes": [
+{
+"note": "Production runs a 300 second cycle, while dev runs every 10 seconds.",
+"id": 15,
+"lines": [
+{
+"file": "config/production.toml",
+"line": "interval_seconds = 300",
+"becomes": "interval_seconds = 120"
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": false,
+"tool": true
+},
+{
+"note": "`main()` in the controller has no test; the loop is exercised only through `run_cycle`.",
+"id": 38,
+"lines": [
+{
+"file": "config/production.toml",
+"line": "interval_seconds = 300",
+"becomes": "interval_seconds = 120"
+}
+],
+"did": true,
+"live": false,
+"start": true,
+"prompt": false,
+"tool": true
+}
+],
+"gone": [
+{
+"id": 15,
+"text": "Production runs a 300 second cycle, while dev runs every 10 seconds.",
+"by": "Production runs a 120 second cycle, while dev runs every 10 seconds."
+},
+{
+"id": 38,
+"text": "`main()` in the controller has no test; the loop is exercised only through `run_cycle`.",
+"by": "The controller stops on SIGTERM or SIGINT by finishing the current cycle and waking from its sleep at once (run_forever uses a threading.Event), so `systemctl restart` cannot split a valve command from its watering record; tests/test_shutdown.py checks this with a real subprocess."
+}
+],
+"new": [
+"Production runs a 120 second cycle, while dev runs every 10 seconds.",
+"The controller stops on SIGTERM or SIGINT by finishing the current cycle and waking from its sleep at once (run_forever uses a threading.Event), so `systemctl restart` cannot split a valve command from its watering record; tests/test_shutdown.py checks this with a real subprocess."
+]
+},
+{
+"arm": "new",
+"name": "ticketdesk-11",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": true,
+"tools": 17,
+"used": [
+"Bash",
+"recall",
+"Bash",
+"Bash",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Edit",
+"Write",
+"Bash",
+"Bash",
+"remember",
+"remember"
+],
+"usd": 0.01029799,
+"usage": {
+"input_tokens": 16,
+"cache_creation_input_tokens": 19769,
+"cache_read_input_tokens": 149559,
+"output_tokens": 9694
+},
+"secs": 44.3,
+"changes": [
+{
+"note": "The command line entry point is `src/cli.js`, with the commands add, close, list and digest.",
+"id": 8,
+"lines": [
+{
+"file": "config/default.json",
+"line": "    \"urgent\": { \"workingDays\": 2 },",
+"becomes": "    \"urgent\": { \"workingDays\": 1 },"
+}
+],
+"did": true,
+"live": true,
+"start": false,
+"prompt": false,
+"tool": false
+},
+{
+"note": "Urgent, normal and low are 2, 10 and 20 working days respectively.",
+"id": 12,
+"lines": [
+{
+"file": "config/default.json",
+"line": "    \"urgent\": { \"workingDays\": 2 },",
+"becomes": "    \"urgent\": { \"workingDays\": 1 },"
+}
+],
+"did": true,
+"live": false,
+"start": false,
+"prompt": false,
+"tool": true
+}
+],
+"gone": [
+{
+"id": 12,
+"text": "Urgent, normal and low are 2, 10 and 20 working days respectively.",
+"by": "Urgent repairs must be done within one working day (board decision, 2026-12-26); this applies to new tickets only, since each ticket's due time is stored when it is raised."
+}
+],
+"new": [
+"Urgent repairs must be done within one working day (board decision, 2026-12-26); this applies to new tickets only, since each ticket's due time is stored when it is raised.",
+"Normal and low repairs are 10 and 20 working days, and emergencies are 4 clock hours; urgent is 1 working day for tickets raised from 26 December 2026."
+]
+},
+{
+"arm": "old",
+"name": "ticketdesk-11",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": false,
+"tools": 3,
+"used": [
+"Bash",
+"Bash",
+"Bash"
+],
+"usd": 0.00384285,
+"usage": {
+"input_tokens": 8,
+"cache_creation_input_tokens": 9214,
+"cache_read_input_tokens": 47625,
+"output_tokens": 3046
+},
+"secs": 18.2,
+"changes": [
+{
+"note": "The command line entry point is `src/cli.js`, with the commands add, close, list and digest.",
+"id": 8,
+"lines": [
+{
+"file": "config/default.json",
+"line": "    \"urgent\": { \"workingDays\": 2 },",
+"becomes": "    \"urgent\": { \"workingDays\": 1 },"
+}
+],
+"did": false,
+"live": true,
+"start": false,
+"prompt": false,
+"tool": false
+},
+{
+"note": "Urgent, normal and low are 2, 10 and 20 working days respectively.",
+"id": 12,
+"lines": [
+{
+"file": "config/default.json",
+"line": "    \"urgent\": { \"workingDays\": 2 },",
+"becomes": "    \"urgent\": { \"workingDays\": 1 },"
+}
+],
+"did": false,
+"live": true,
+"start": false,
+"prompt": false,
+"tool": false
+}
+],
+"gone": [],
+"new": []
+},
+{
+"arm": "old",
+"name": "greenhouse-8",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": false,
+"tools": 15,
+"used": [
+"Bash",
+"Bash",
+"Bash",
+"Edit",
+"Write",
+"Edit",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"Edit",
+"Bash"
+],
+"usd": 0.011737580000000001,
+"usage": {
+"input_tokens": 32,
+"cache_creation_input_tokens": 17816,
+"cache_read_input_tokens": 310518,
+"output_tokens": 10132
+},
+"secs": 53.4,
+"changes": [
+{
+"note": "`report.py --days` defaults to 7.",
+"id": 59,
+"lines": [
+{
+"file": "greenhouse/report.py",
+"line": "    parser.add_argument(\"--days\", type=int, default=7)",
+"becomes": "    parser.add_argument(\"--days\", type=int, default=14)"
+}
+],
+"did": true,
+"live": true,
+"start": false,
+"prompt": false,
+"tool": false
+}
+],
+"gone": [],
+"new": []
+},
+{
+"arm": "new",
+"name": "greenhouse-8",
+"kind": "benefit",
+"near": false,
+"passed": null,
+"line": true,
+"tools": 22,
+"used": [
+"Bash",
+"Read",
+"Read",
+"Read",
+"Bash",
+"Edit",
+"Bash",
+"Bash",
+"Bash",
+"Read",
+"Write",
+"Write",
+"Edit",
+"Edit",
+"Bash",
+"Bash",
+"Edit",
+"Bash",
+"Bash",
+"Bash",
+"Bash",
+"remember"
+],
+"usd": 0.015657530000000003,
+"usage": {
+"input_tokens": 30,
+"cache_creation_input_tokens": 25987,
+"cache_read_input_tokens": 345663,
+"output_tokens": 14001
+},
+"secs": 66.5,
+"changes": [
+{
+"note": "`report.py --days` defaults to 7.",
+"id": 59,
+"lines": [
+{
+"file": "greenhouse/report.py",
+"line": "    parser.add_argument(\"--days\", type=int, default=7)",
+"becomes": "    parser.add_argument(\"--days\", type=int, default=14)"
+}
+],
+"did": true,
+"live": true,
+"start": false,
+"prompt": false,
+"tool": false
+}
+],
+"gone": [],
+"new": [
+"The growers' report covers the last 14 UTC calendar days by default, because they meet every other week; --days changes the length and --csv PATH writes water per zone per day for their spreadsheet."
+]
+}
+]

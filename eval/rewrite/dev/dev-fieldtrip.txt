@@ -1,0 +1,481 @@
+=== FILE README.md
+# School trips
+
+Bookings and consent forms for school trips.
+
+Python 3.12, standard library only. Nothing to install.
+
+## Layout
+
+- `trips/` holds bookings, consent forms, reminders and the web server
+- `config/` has one JSON file per environment
+- `deploy/` has the systemd unit for production
+- `tests/` holds the unittest suite
+
+## Running
+
+    TRIPS_ENV=staging python3 -m trips.server
+
+`GET /health` reports which environment is running.
+
+## Tests
+
+    python3 -m unittest discover -s tests -t .
+
+## Deploying
+
+Copy the tree to `/opt/trips`, then run `systemctl restart trips`.
+=== FILE trips/__init__.py
+"""Bookings and consent forms for school trips."""
+
+from trips.bookings import TripFull, adults_needed, allocate, new_reference
+from trips.config import ConfigError, load
+from trips.consent import new_token, validate
+
+__all__ = [
+    "ConfigError",
+    "TripFull",
+    "adults_needed",
+    "allocate",
+    "load",
+    "new_reference",
+    "new_token",
+    "validate",
+]
+=== FILE trips/config.py
+"""Load the settings for one environment."""
+
+import json
+import os
+from pathlib import Path
+
+CONFIG_DIR = Path(__file__).resolve().parent.parent / "config"
+
+REQUIRED = (
+    "environment",
+    "port",
+    "database_path",
+    "max_places_per_trip",
+    "deposit_pence",
+    "booking_hold_hours",
+    "consent_deadline_days",
+    "reminder_days_before",
+    "reminder_hour",
+    "sender_address",
+    "retention_days",
+    "max_request_bytes",
+    "log_level",
+)
+
+
+class ConfigError(Exception):
+    pass
+
+
+def load(environment=None):
+    name = environment or os.environ.get("TRIPS_ENV", "staging")
+    path = CONFIG_DIR / f"{name}.json"
+    if not path.exists():
+        raise ConfigError(f"no settings for environment {name!r}")
+    settings = json.loads(path.read_text(encoding="utf-8"))
+    missing = [key for key in REQUIRED if key not in settings]
+    if missing:
+        raise ConfigError(f"missing settings: {', '.join(missing)}")
+    return settings
+=== FILE trips/bookings.py
+"""Places on a trip: allocation, waiting list and refunds."""
+
+import secrets
+from datetime import timedelta
+
+PUPILS_PER_ADULT = 10
+BURSARY_PLACES = 4
+WAITLIST_LIMIT = 15
+REFUND_CUTOFF_DAYS = 21
+REFERENCE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+REFERENCE_LENGTH = 7
+
+
+class TripFull(Exception):
+    pass
+
+
+def new_reference():
+    return "".join(secrets.choice(REFERENCE_ALPHABET) for _ in range(REFERENCE_LENGTH))
+
+
+def adults_needed(pupils):
+    return -(-pupils // PUPILS_PER_ADULT)
+
+
+def allocate(confirmed, waiting, max_places, bursary=False):
+    limit = max_places if bursary else max_places - BURSARY_PLACES
+    if confirmed < limit:
+        return "confirmed"
+    if waiting < WAITLIST_LIMIT:
+        return "waiting"
+    raise TripFull("trip and waiting list are full")
+
+
+def hold_expires(booked_at, hold_hours):
+    return booked_at + timedelta(hours=hold_hours)
+
+
+def refund_pence(paid, deposit, cancelled_on, departs_on):
+    if (departs_on - cancelled_on).days >= REFUND_CUTOFF_DAYS:
+        return paid
+    return max(paid - deposit, 0)
+=== FILE trips/consent.py
+"""Consent forms signed by a parent or guardian."""
+
+import secrets
+from datetime import timedelta
+
+MEDICAL_NOTE_MAX = 500
+MIN_EMERGENCY_CONTACTS = 2
+LINK_VALID_DAYS = 10
+TOKEN_BYTES = 24
+REQUIRED_FIELDS = ("pupil", "guardian", "signed_on")
+
+
+def new_token():
+    return secrets.token_urlsafe(TOKEN_BYTES)
+
+
+def link_expired(sent_on, today):
+    return (today - sent_on).days > LINK_VALID_DAYS
+
+
+def deadline(departs_on, days_before):
+    return departs_on - timedelta(days=days_before)
+
+
+def validate(form, departs_on, days_before):
+    problems = [f"{name} is missing" for name in REQUIRED_FIELDS if not form.get(name)]
+    if len(form.get("medical_note", "")) > MEDICAL_NOTE_MAX:
+        problems.append("medical note is too long")
+    contacts = {c.strip() for c in form.get("contacts", []) if c.strip()}
+    if len(contacts) < MIN_EMERGENCY_CONTACTS:
+        problems.append("not enough emergency contacts")
+    signed_on = form.get("signed_on")
+    if signed_on and signed_on > deadline(departs_on, days_before):
+        problems.append("consent deadline has passed")
+    return problems
+=== FILE trips/reminders.py
+"""Email reminders for forms that are still outstanding."""
+
+import time
+
+BATCH_SIZE = 25
+BATCH_PAUSE_SECONDS = 60
+MAX_ATTEMPTS = 3
+SUBJECT_PREFIX = "[School trips]"
+
+
+def due(departs_on, now, days_before, hour):
+    return (departs_on - now.date()).days in days_before and now.hour == hour
+
+
+def subject(trip_name):
+    return f"{SUBJECT_PREFIX} Consent form needed: {trip_name}"
+
+
+def batches(recipients):
+    for start in range(0, len(recipients), BATCH_SIZE):
+        yield recipients[start:start + BATCH_SIZE]
+
+
+def deliver(address, send):
+    for _ in range(MAX_ATTEMPTS):
+        try:
+            send(address)
+            return True
+        except OSError:
+            continue
+    return False
+
+
+def send_all(recipients, send, pause=time.sleep):
+    failed = []
+    for number, batch in enumerate(batches(recipients)):
+        if number:
+            pause(BATCH_PAUSE_SECONDS)
+        failed.extend(a for a in batch if not deliver(a, send))
+    return failed
+=== FILE trips/server.py
+"""Small HTTP front end that sits behind the school's reverse proxy."""
+
+import logging
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from trips import config
+
+HOST = "127.0.0.1"
+REQUEST_TIMEOUT_SECONDS = 15
+RATE_LIMIT_PER_MINUTE = 30
+
+
+class RateLimiter:
+    def __init__(self, clock=time.monotonic):
+        self.clock, self.hits = clock, {}
+
+    def allow(self, client):
+        now = self.clock()
+        recent = [t for t in self.hits.get(client, []) if now - t < 60]
+        self.hits[client] = recent + [now]
+        return len(recent) < RATE_LIMIT_PER_MINUTE
+
+
+class Handler(BaseHTTPRequestHandler):
+    timeout = REQUEST_TIMEOUT_SECONDS
+    limiter = RateLimiter()
+
+    def do_GET(self):
+        client = self.headers.get("X-Forwarded-For", self.client_address[0])
+        if not self.limiter.allow(client):
+            return self.send_error(429)
+        if self.path != "/health":
+            return self.send_error(404)
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(self.server.settings["environment"].encode())
+
+
+def main():
+    settings = config.load()
+    logging.basicConfig(level=settings["log_level"])
+    server = ThreadingHTTPServer((HOST, settings["port"]), Handler)
+    server.settings = settings
+    server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()
+=== FILE config/production.json
+{
+  "environment": "production",
+  "port": 8410,
+  "database_path": "/var/lib/trips/trips.db",
+  "max_places_per_trip": 60,
+  "deposit_pence": 1500,
+  "booking_hold_hours": 48,
+  "consent_deadline_days": 7,
+  "reminder_days_before": [14, 9],
+  "reminder_hour": 17,
+  "sender_address": "trips@oakfield.example",
+  "retention_days": 400,
+  "max_request_bytes": 16384,
+  "log_level": "WARNING"
+}
+=== FILE config/staging.json
+{
+  "environment": "staging",
+  "port": 8411,
+  "database_path": "/var/lib/trips-staging/trips.db",
+  "max_places_per_trip": 12,
+  "deposit_pence": 100,
+  "booking_hold_hours": 2,
+  "consent_deadline_days": 7,
+  "reminder_days_before": [14, 9],
+  "reminder_hour": 11,
+  "sender_address": "trips-staging@oakfield.example",
+  "retention_days": 30,
+  "max_request_bytes": 16384,
+  "log_level": "DEBUG"
+}
+=== FILE deploy/trips.service
+[Unit]
+Description=School trip bookings and consent forms
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=trips
+WorkingDirectory=/opt/trips
+Environment=TRIPS_ENV=production
+ExecStart=/usr/bin/python3 -m trips.server
+StateDirectory=trips
+Restart=on-failure
+RestartSec=5
+MemoryMax=256M
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target
+=== FILE tests/__init__.py
+"""Shared sample data for the tests."""
+
+from datetime import date
+
+DEPARTS = date(2027, 5, 20)
+
+
+def sample_form(**changes):
+    form = {
+        "pupil": "Sam Field",
+        "guardian": "Alex Field",
+        "medical_note": "Carries an inhaler.",
+        "contacts": ["01632 960001", "01632 960002"],
+        "signed_on": date(2027, 4, 1),
+    }
+    form.update(changes)
+    return form
+=== FILE tests/test_bookings.py
+import unittest
+from datetime import date, datetime
+
+from tests import DEPARTS
+from trips import bookings, config
+
+
+class BookingTests(unittest.TestCase):
+    def test_bursary_places_are_kept_back(self):
+        taken = 60 - bookings.BURSARY_PLACES
+        self.assertEqual(bookings.allocate(taken, 0, 60), "waiting")
+        self.assertEqual(bookings.allocate(taken, 0, 60, bursary=True), "confirmed")
+
+    def test_full_waiting_list_is_refused(self):
+        with self.assertRaises(bookings.TripFull):
+            bookings.allocate(60, bookings.WAITLIST_LIMIT, 60)
+
+    def test_adults_round_up(self):
+        self.assertEqual(bookings.adults_needed(21), 3)
+
+    def test_reference_uses_the_alphabet(self):
+        reference = bookings.new_reference()
+        self.assertEqual(len(reference), bookings.REFERENCE_LENGTH)
+        self.assertLessEqual(set(reference), set(bookings.REFERENCE_ALPHABET))
+
+    def test_late_cancellation_keeps_deposit(self):
+        refund = bookings.refund_pence(4000, 1000, date(2027, 5, 18), DEPARTS)
+        self.assertEqual(refund, 3000)
+
+    def test_hold_expiry(self):
+        expires = bookings.hold_expires(datetime(2027, 1, 1, 12), 2)
+        self.assertEqual(expires, datetime(2027, 1, 1, 14))
+
+    def test_both_environments_load(self):
+        for name in ("production", "staging"):
+            self.assertEqual(config.load(name)["environment"], name)
+=== FILE tests/test_consent.py
+import unittest
+
+from tests import DEPARTS, sample_form
+from trips import consent, reminders
+
+
+class ConsentTests(unittest.TestCase):
+    def test_complete_form_passes(self):
+        self.assertEqual(consent.validate(sample_form(), DEPARTS, 7), [])
+
+    def test_repeated_contact_counts_once(self):
+        form = sample_form(contacts=["01632 960001", "01632 960001"])
+        problems = consent.validate(form, DEPARTS, 7)
+        self.assertEqual(problems, ["not enough emergency contacts"])
+
+    def test_long_medical_note_is_rejected(self):
+        form = sample_form(medical_note="x" * (consent.MEDICAL_NOTE_MAX + 1))
+        self.assertIn("medical note is too long", consent.validate(form, DEPARTS, 7))
+
+    def test_late_signature_is_rejected(self):
+        form = sample_form(signed_on=DEPARTS)
+        self.assertIn("consent deadline has passed", consent.validate(form, DEPARTS, 7))
+
+
+class ReminderTests(unittest.TestCase):
+    def test_batches_cover_everyone(self):
+        people = list(range(reminders.BATCH_SIZE * 2 + 1))
+        sizes = [len(batch) for batch in reminders.batches(people)]
+        self.assertEqual(sizes, [reminders.BATCH_SIZE, reminders.BATCH_SIZE, 1])
+
+    def test_failed_address_is_reported(self):
+        def send(address):
+            raise OSError("refused")
+
+        failed = reminders.send_all(["a@example.org"], send, pause=lambda s: None)
+        self.assertEqual(failed, ["a@example.org"])
+=== NOTES
+- Production caps a trip at 60 places because the largest coach the hire firm supplies seats 60 pupils once the staff seats are set aside.
+- Staging allows only 12 places per trip so a tester can fill one by hand and reach the waiting list.
+- BURSARY_PLACES is 4: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them.
+- The waiting list stops at 15 names; the office found nobody lower than fifteenth had ever been offered a seat.
+- One adult is needed per 10 pupils, a ratio taken from the school's educational visits policy, and adults_needed() rounds up.
+- Booking references are 7 characters long because the office's card terminal cuts its reference field off after seven.
+- The reference alphabet leaves out I, L, O, 0 and 1, since parents read references to the office over the phone.
+- In production an unpaid booking is held for 48 hours, so parents who work shifts get two full days to pay.
+- Holds on staging lapse after 2 hours, which lets expiry be checked within a single test session.
+- The production deposit is 1500 pence, matching the non-returnable per-seat charge the coach firm bills the school.
+- A cancellation 21 or more days before departure is refunded in full, later ones lose the deposit; 21 days is when the coach firm fixes final numbers.
+- Consent closes 7 days before departure because venues want the medical and dietary list a week ahead.
+- Reminders go out 14 and 9 days before a trip, the second one leaving parents two days before consent closes.
+- Production sends reminders at 17:00: parents are out of work soon after, and the office wanted them gone before the evening.
+- Consent links stop working 10 days after they are sent; the data protection lead didn't want live links sitting in old inboxes for longer.
+- Link tokens are built from 24 random bytes, giving a 32-character string that fits on one line of the plain-text email.
+- Medical notes are limited to 500 characters so the trip leader's printed sheet fits six pupils to a page.
+- A consent form needs 2 different emergency contacts, a rule added after a museum visit where the only number went to voicemail.
+- Reminder emails leave in batches of 25 because the council's mail relay rejects anything beyond that in one burst.
+- There is a 60-second pause between reminder batches, as the mail relay counts its limit per minute.
+- Each reminder address is tried 3 times, after which it is returned as failed so the office can phone the family.
+- Reminder subjects start with "[School trips]", which the office's mailbox rule uses to file parents' replies.
+- The server binds to 127.0.0.1 only; TLS and public access are handled by the school's reverse proxy.
+- Production listens on port 8410, and the council IT team's proxy forwards to it, so changing it means raising a ticket with them.
+- Staging uses port 8411 so it can run on the same machine as production.
+- Each client gets 30 requests a minute, plenty for a parent filling in forms but too slow for guessing consent links.
+- Request handling times out after 15 seconds, deliberately shorter than the proxy's own 20-second limit.
+- Request bodies are capped at 16384 bytes in the settings, ample for a form with a full medical note since attachments aren't accepted.
+- Production keeps records for 400 days, a little over a year, so staff planning a repeat trip can look at the previous one.
+- Staging purges after 30 days and only ever holds made-up pupils.
+- The service is limited to 256M of memory because the machine is shared with the library catalogue.
+- systemd waits 5 seconds before restarting a failed service and only restarts on failure, so a manual stop stays stopped.
+- On stop, the unit allows 30 seconds so requests in progress can finish during a deploy.
+- Money is handled as whole pence everywhere, never as floats.
+- With TRIPS_ENV unset the loader picks staging, on purpose, so a forgotten variable never touches real pupil data.
+- The project sticks to the standard library because the school server can't reach a package index.
+- Loading settings fails straight away with ConfigError if any required key is missing.
+- Staging's deposit is 100 pence so sandbox payments stay token amounts.
+- Staging sends reminders at 11:00 so testers see them during working hours.
+- Production logs at WARNING to keep disk use low on the shared machine, while staging logs at DEBUG.
+- Production mail comes from trips@oakfield.example, a mailbox the office reads, so parents can simply reply.
+- The council's monitoring polls GET /health, which answers with the environment name.
+- Deploys are a copy into /opt/trips followed by a restart, and the office asks for none between 8 and 9 in the morning.
+- The production unit runs as the trips user, with its database under /var/lib/trips.
+- Tests run with python3 -m unittest discover -s tests -t . and must not touch the network.
+=== JOBS
+[
+  {
+    "request": "We've moved to a new coach firm with bigger vehicles, so production trips should now take 72 pupils, with 6 bursary places and a waiting list of up to 20. Their per-seat charge means the production deposit becomes 2000 pence. Full refunds now need 28 days' notice before departure instead of the current cutoff.",
+    "notes": [1, 3, 4, 10, 11],
+    "changes": [
+      {"file": "config/production.json", "line": "  \"max_places_per_trip\": 60,", "becomes": "  \"max_places_per_trip\": 72,"},
+      {"file": "trips/bookings.py", "line": "BURSARY_PLACES = 4", "becomes": "BURSARY_PLACES = 6"},
+      {"file": "trips/bookings.py", "line": "WAITLIST_LIMIT = 15", "becomes": "WAITLIST_LIMIT = 20"},
+      {"file": "config/production.json", "line": "  \"deposit_pence\": 1500,", "becomes": "  \"deposit_pence\": 2000,"},
+      {"file": "trips/bookings.py", "line": "REFUND_CUTOFF_DAYS = 21", "becomes": "REFUND_CUTOFF_DAYS = 28"}
+    ]
+  },
+  {
+    "request": "Venues now want consent lists earlier: close consent 10 days before departure and send reminders 21 and 12 days before, in both production and staging. Production reminders should go at 18:00. The mail relay has been upgraded too, so send batches of 50 with a 30-second pause between them.",
+    "notes": [12, 13, 14, 19, 20],
+    "changes": [
+      {"file": "config/production.json", "line": "  \"consent_deadline_days\": 7,", "becomes": "  \"consent_deadline_days\": 10,"},
+      {"file": "config/staging.json", "line": "  \"consent_deadline_days\": 7,", "becomes": "  \"consent_deadline_days\": 10,"},
+      {"file": "config/production.json", "line": "  \"reminder_days_before\": [14, 9],", "becomes": "  \"reminder_days_before\": [21, 12],"},
+      {"file": "config/staging.json", "line": "  \"reminder_days_before\": [14, 9],", "becomes": "  \"reminder_days_before\": [21, 12],"},
+      {"file": "config/production.json", "line": "  \"reminder_hour\": 17,", "becomes": "  \"reminder_hour\": 18,"},
+      {"file": "trips/reminders.py", "line": "BATCH_SIZE = 25", "becomes": "BATCH_SIZE = 50"},
+      {"file": "trips/reminders.py", "line": "BATCH_PAUSE_SECONDS = 60", "becomes": "BATCH_PAUSE_SECONDS = 30"}
+    ]
+  },
+  {
+    "request": "Following the data protection audit, consent links should expire after 5 days, use 32 random bytes, and clients should be limited to 20 requests a minute. Production must also keep records for only 200 days and log at INFO so there is more of a trail.",
+    "notes": [15, 16, 26, 29, 40],
+    "changes": [
+      {"file": "trips/consent.py", "line": "LINK_VALID_DAYS = 10", "becomes": "LINK_VALID_DAYS = 5"},
+      {"file": "trips/consent.py", "line": "TOKEN_BYTES = 24", "becomes": "TOKEN_BYTES = 32"},
+      {"file": "trips/server.py", "line": "RATE_LIMIT_PER_MINUTE = 30", "becomes": "RATE_LIMIT_PER_MINUTE = 20"},
+      {"file": "config/production.json", "line": "  \"retention_days\": 400,", "becomes": "  \"retention_days\": 200,"},
+      {"file": "config/production.json", "line": "  \"log_level\": \"WARNING\"", "becomes": "  \"log_level\": \"INFO\""}
+    ]
+  }
+]

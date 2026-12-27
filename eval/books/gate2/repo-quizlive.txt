@@ -1,0 +1,1198 @@
+=== FILE README.md
+# quizline
+
+Live multiplayer quiz: players join a room, a host starts the round, everyone answers against the clock.
+
+- `server/` Rust WebSocket server (axum)
+- `web/` TypeScript client (Vite)
+- `infra/` Terraform for AWS (ECS Fargate, ElastiCache, ALB)
+
+## Run locally
+
+    docker compose up redis
+    cd server && HOST_KEY=dev cargo run
+    cd web && npm install && npm run dev
+
+Open http://localhost:5173/?room=demo&name=ada in two tabs.
+Add `&host_key=dev` to one of them to get the Start button.
+
+## Test
+
+    cd server && cargo test
+    cd web && npm test
+
+## Deploy
+
+Build and push the server image, then:
+
+    cd infra
+    terraform apply -var image=<ecr-url>:<git-sha> -var-file=prod.tfvars
+
+Rooms live in server memory, so the service runs as a single task.
+=== FILE server/Cargo.toml
+[package]
+name = "quizline-server"
+version = "0.3.0"
+edition = "2021"
+
+[dependencies]
+axum = { version = "0.7", features = ["ws"] }
+tokio = { version = "1", features = ["full"] }
+redis = { version = "0.25", features = ["tokio-comp", "connection-manager"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uuid = { version = "1", features = ["v4", "serde"] }
+anyhow = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+=== FILE server/src/main.rs
+mod config;
+mod protocol;
+mod room;
+mod scoring;
+mod store;
+mod ws;
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use axum::{routing::get, Router};
+use tokio::sync::Mutex;
+use tracing_subscriber::EnvFilter;
+
+use crate::config::{Config, Question};
+use crate::room::Room;
+use crate::store::Store;
+
+pub struct AppState {
+    pub config: Config,
+    pub questions: Vec<Question>,
+    pub store: Store,
+    pub rooms: Mutex<HashMap<String, Arc<Mutex<Room>>>>,
+}
+
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
+    tracing_subscriber::fmt()
+        .with_env_filter(EnvFilter::from_default_env())
+        .init();
+
+    let config = Config::from_env()?;
+    let questions = config::load_questions(&config.questions_path)?;
+    let store = Store::connect(&config.redis_url).await?;
+    let addr = config.bind_addr.clone();
+
+    let state = Arc::new(AppState {
+        config,
+        questions,
+        store,
+        rooms: Mutex::new(HashMap::new()),
+    });
+
+    let app = Router::new()
+        .route("/healthz", get(|| async { "ok" }))
+        .route("/ws", get(ws::upgrade))
+        .with_state(state);
+
+    let listener = tokio::net::TcpListener::bind(&addr).await?;
+    tracing::info!(%addr, "listening");
+    axum::serve(listener, app).await?;
+    Ok(())
+}
+=== FILE server/src/config.rs
+use std::time::Duration;
+
+use anyhow::{ensure, Context};
+use serde::Deserialize;
+
+pub struct Config {
+    pub bind_addr: String,
+    pub redis_url: String,
+    pub host_key: String,
+    pub questions_path: String,
+    pub question_time: Duration,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Question {
+    pub prompt: String,
+    pub choices: Vec<String>,
+    pub answer: usize,
+}
+
+fn var_or(name: &str, default: &str) -> String {
+    std::env::var(name).unwrap_or_else(|_| default.to_string())
+}
+
+impl Config {
+    pub fn from_env() -> anyhow::Result<Self> {
+        let host_key = std::env::var("HOST_KEY").context("HOST_KEY must be set")?;
+        let seconds: u64 = var_or("QUESTION_SECONDS", "20")
+            .parse()
+            .context("QUESTION_SECONDS must be a number")?;
+        Ok(Self {
+            bind_addr: var_or("BIND_ADDR", "0.0.0.0:8080"),
+            redis_url: var_or("REDIS_URL", "redis://127.0.0.1:6379"),
+            host_key,
+            questions_path: var_or("QUESTIONS_PATH", "questions.json"),
+            question_time: Duration::from_secs(seconds),
+        })
+    }
+}
+
+pub fn load_questions(path: &str) -> anyhow::Result<Vec<Question>> {
+    let raw = std::fs::read_to_string(path).with_context(|| format!("reading {path}"))?;
+    let questions: Vec<Question> = serde_json::from_str(&raw)?;
+    for q in &questions {
+        ensure!(q.answer < q.choices.len(), "answer out of range: {}", q.prompt);
+    }
+    Ok(questions)
+}
+=== FILE server/src/protocol.rs
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ClientMsg {
+    Join { room: String, name: String },
+    Start { host_key: String },
+    Answer { question: usize, choice: usize },
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Entry {
+    pub name: String,
+    pub score: u32,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ServerMsg {
+    Joined {
+        player_id: Uuid,
+    },
+    Question {
+        index: usize,
+        prompt: String,
+        choices: Vec<String>,
+        limit_ms: u64,
+    },
+    Reveal {
+        index: usize,
+        correct: usize,
+    },
+    Leaderboard {
+        entries: Vec<Entry>,
+    },
+    Error {
+        code: &'static str,
+    },
+}
+=== FILE server/src/room.rs
+use std::collections::{HashMap, HashSet};
+use std::time::{Duration, Instant};
+
+use tokio::sync::broadcast;
+use uuid::Uuid;
+
+use crate::protocol::ServerMsg;
+use crate::scoring::points;
+
+pub const MAX_PLAYERS: usize = 200;
+
+pub struct Room {
+    pub players: HashMap<Uuid, String>,
+    pub running: bool,
+    pub tx: broadcast::Sender<ServerMsg>,
+    open: Option<(usize, Instant)>,
+    answered: HashSet<Uuid>,
+}
+
+impl Room {
+    pub fn new() -> Self {
+        let (tx, _) = broadcast::channel(64);
+        Self {
+            players: HashMap::new(),
+            running: false,
+            tx,
+            open: None,
+            answered: HashSet::new(),
+        }
+    }
+
+    pub fn join(&mut self, name: &str) -> Result<Uuid, &'static str> {
+        if self.players.len() >= MAX_PLAYERS {
+            return Err("room_full");
+        }
+        if self.players.values().any(|n| n == name) {
+            return Err("name_taken");
+        }
+        let id = Uuid::new_v4();
+        self.players.insert(id, name.to_string());
+        Ok(id)
+    }
+
+    pub fn open_question(&mut self, index: usize, now: Instant) {
+        self.open = Some((index, now));
+        self.answered.clear();
+    }
+
+    pub fn close_question(&mut self) {
+        self.open = None;
+    }
+
+    pub fn submit(
+        &mut self,
+        player: Uuid,
+        question: usize,
+        correct: bool,
+        now: Instant,
+        limit: Duration,
+    ) -> Result<u32, &'static str> {
+        let opened = match self.open {
+            Some((index, at)) if index == question => at,
+            _ => return Err("not_open"),
+        };
+        if !self.answered.insert(player) {
+            return Err("already_answered");
+        }
+        Ok(points(correct, now.duration_since(opened), limit))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_duplicate_names() {
+        let mut room = Room::new();
+        room.join("ada").unwrap();
+        assert_eq!(room.join("ada"), Err("name_taken"));
+    }
+
+    #[test]
+    fn counts_only_the_first_answer() {
+        let mut room = Room::new();
+        let id = room.join("ada").unwrap();
+        let now = Instant::now();
+        let limit = Duration::from_secs(20);
+        room.open_question(0, now);
+        assert_eq!(room.submit(id, 0, true, now, limit), Ok(1000));
+        assert_eq!(room.submit(id, 0, true, now, limit), Err("already_answered"));
+    }
+}
+=== FILE server/src/scoring.rs
+use std::time::Duration;
+
+const MAX_POINTS: u128 = 1000;
+const SPEED_BONUS: u128 = 500;
+
+/// Correct answers earn 1000 points, falling linearly to 500 at the deadline.
+pub fn points(correct: bool, elapsed: Duration, limit: Duration) -> u32 {
+    if !correct || elapsed > limit {
+        return 0;
+    }
+    let lost = SPEED_BONUS * elapsed.as_millis() / limit.as_millis().max(1);
+    (MAX_POINTS - lost) as u32
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const LIMIT: Duration = Duration::from_secs(20);
+
+    #[test]
+    fn instant_answer_gets_full_points() {
+        assert_eq!(points(true, Duration::ZERO, LIMIT), 1000);
+    }
+
+    #[test]
+    fn deadline_answer_gets_half() {
+        assert_eq!(points(true, LIMIT, LIMIT), 500);
+    }
+
+    #[test]
+    fn wrong_or_late_gets_nothing() {
+        assert_eq!(points(false, Duration::ZERO, LIMIT), 0);
+        assert_eq!(points(true, LIMIT + Duration::from_millis(1), LIMIT), 0);
+    }
+}
+=== FILE server/src/store.rs
+use redis::aio::ConnectionManager;
+use redis::AsyncCommands;
+
+use crate::protocol::Entry;
+
+const TTL_SECONDS: i64 = 6 * 60 * 60;
+
+#[derive(Clone)]
+pub struct Store {
+    con: ConnectionManager,
+}
+
+fn scores_key(room: &str) -> String {
+    format!("quiz:{room}:scores")
+}
+
+impl Store {
+    pub async fn connect(url: &str) -> anyhow::Result<Self> {
+        let client = redis::Client::open(url)?;
+        let con = ConnectionManager::new(client).await?;
+        Ok(Self { con })
+    }
+
+    pub async fn add_score(&self, room: &str, name: &str, points: u32) -> redis::RedisResult<()> {
+        let mut con = self.con.clone();
+        let key = scores_key(room);
+        let _: f64 = con.zincr(&key, name, points).await?;
+        let _: () = con.expire(&key, TTL_SECONDS).await?;
+        Ok(())
+    }
+
+    pub async fn top(&self, room: &str) -> redis::RedisResult<Vec<Entry>> {
+        let mut con = self.con.clone();
+        let rows: Vec<(String, u32)> = con.zrevrange_withscores(scores_key(room), 0, 9).await?;
+        Ok(rows
+            .into_iter()
+            .map(|(name, score)| Entry { name, score })
+            .collect())
+    }
+}
+=== FILE server/src/ws.rs
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
+use axum::extract::State;
+use axum::response::Response;
+use tokio::sync::Mutex;
+
+use crate::protocol::{ClientMsg, ServerMsg};
+use crate::room::Room;
+use crate::AppState;
+
+pub async fn upgrade(ws: WebSocketUpgrade, State(state): State<Arc<AppState>>) -> Response {
+    ws.on_upgrade(move |socket| handle(socket, state))
+}
+
+async fn send(socket: &mut WebSocket, msg: &ServerMsg) -> bool {
+    let text = serde_json::to_string(msg).expect("serializable");
+    socket.send(Message::Text(text)).await.is_ok()
+}
+
+fn parse(msg: Message) -> Option<ClientMsg> {
+    match msg {
+        Message::Text(text) => serde_json::from_str(&text).ok(),
+        _ => None,
+    }
+}
+
+async fn handle(mut socket: WebSocket, state: Arc<AppState>) {
+    let Some(Ok(first)) = socket.recv().await else { return };
+    let Some(ClientMsg::Join { room: code, name }) = parse(first) else {
+        send(&mut socket, &ServerMsg::Error { code: "bad_message" }).await;
+        return;
+    };
+    let room = state
+        .rooms
+        .lock()
+        .await
+        .entry(code.clone())
+        .or_insert_with(|| Arc::new(Mutex::new(Room::new())))
+        .clone();
+
+    let joined = {
+        let mut r = room.lock().await;
+        r.join(&name).map(|id| (id, r.tx.subscribe()))
+    };
+    let (id, mut rx) = match joined {
+        Ok(ok) => ok,
+        Err(reason) => {
+            send(&mut socket, &ServerMsg::Error { code: reason }).await;
+            return;
+        }
+    };
+    send(&mut socket, &ServerMsg::Joined { player_id: id }).await;
+
+    loop {
+        tokio::select! {
+            Ok(msg) = rx.recv() => {
+                if !send(&mut socket, &msg).await { break; }
+            }
+            incoming = socket.recv() => {
+                let Some(Ok(raw)) = incoming else { break };
+                let error = match parse(raw) {
+                    Some(ClientMsg::Answer { question, choice }) => {
+                        let correct = state.questions.get(question).is_some_and(|q| q.answer == choice);
+                        let result = room.lock().await.submit(
+                            id, question, correct, Instant::now(), state.config.question_time,
+                        );
+                        match result {
+                            Ok(points) => {
+                                if let Err(e) = state.store.add_score(&code, &name, points).await {
+                                    tracing::error!(%e, "saving score");
+                                }
+                                None
+                            }
+                            Err(reason) => Some(reason),
+                        }
+                    }
+                    Some(ClientMsg::Start { host_key }) => start(&state, &room, &code, &host_key).await,
+                    _ => Some("bad_message"),
+                };
+                if let Some(code) = error {
+                    send(&mut socket, &ServerMsg::Error { code }).await;
+                }
+            }
+        }
+    }
+
+    room.lock().await.players.remove(&id);
+}
+
+async fn start(state: &Arc<AppState>, room: &Arc<Mutex<Room>>, code: &str, key: &str) -> Option<&'static str> {
+    if key != state.config.host_key {
+        return Some("bad_host_key");
+    }
+    let mut r = room.lock().await;
+    if r.running {
+        return Some("already_running");
+    }
+    r.running = true;
+    tokio::spawn(play(state.clone(), room.clone(), code.to_string()));
+    None
+}
+
+async fn play(state: Arc<AppState>, room: Arc<Mutex<Room>>, code: String) {
+    let limit = state.config.question_time;
+    for (index, q) in state.questions.iter().enumerate() {
+        {
+            let mut r = room.lock().await;
+            r.open_question(index, Instant::now());
+            let _ = r.tx.send(ServerMsg::Question {
+                index,
+                prompt: q.prompt.clone(),
+                choices: q.choices.clone(),
+                limit_ms: limit.as_millis() as u64,
+            });
+        }
+        tokio::time::sleep(limit).await;
+        let entries = state.store.top(&code).await.unwrap_or_default();
+        {
+            let mut r = room.lock().await;
+            r.close_question();
+            let _ = r.tx.send(ServerMsg::Reveal { index, correct: q.answer });
+            let _ = r.tx.send(ServerMsg::Leaderboard { entries });
+        }
+        tokio::time::sleep(Duration::from_secs(5)).await;
+    }
+    room.lock().await.running = false;
+}
+=== FILE server/questions.json
+[
+  {
+    "prompt": "Which planet has the most moons?",
+    "choices": ["Jupiter", "Saturn", "Uranus", "Neptune"],
+    "answer": 1
+  },
+  {
+    "prompt": "What year did the first iPhone go on sale?",
+    "choices": ["2005", "2006", "2007", "2008"],
+    "answer": 2
+  },
+  {
+    "prompt": "Which is the longest river in Europe?",
+    "choices": ["Volga", "Danube", "Rhine", "Dnieper"],
+    "answer": 0
+  },
+  {
+    "prompt": "How many bits are in a byte?",
+    "choices": ["4", "8", "16"],
+    "answer": 1
+  }
+]
+=== FILE server/Dockerfile
+FROM rust:1-slim-bookworm AS build
+WORKDIR /src
+COPY Cargo.toml ./
+COPY src ./src
+RUN cargo build --release
+
+FROM debian:bookworm-slim
+RUN useradd --system quiz
+WORKDIR /app
+COPY --from=build /src/target/release/quizline-server /usr/local/bin/
+COPY questions.json ./
+USER quiz
+ENV RUST_LOG=info
+EXPOSE 8080
+CMD ["quizline-server"]
+=== FILE web/package.json
+{
+  "name": "quizline-web",
+  "private": true,
+  "version": "0.3.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.0",
+    "vite": "^5.4.0",
+    "vitest": "^2.1.0"
+  }
+}
+=== FILE web/tsconfig.json
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022", "DOM"],
+    "types": ["vite/client"],
+    "strict": true,
+    "noUnusedLocals": true,
+    "noFallthroughCasesInSwitch": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "noEmit": true
+  },
+  "include": ["src"]
+}
+=== FILE web/index.html
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>quizline</title>
+  </head>
+  <body>
+    <main>
+      <p id="status">Connecting…</p>
+      <button id="start" hidden>Start</button>
+      <h1 id="prompt"></h1>
+      <div id="choices"></div>
+      <ol id="leaderboard"></ol>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
+=== FILE web/src/protocol.ts
+// Mirrors server/src/protocol.rs.
+export type ClientMsg =
+  | { type: "join"; room: string; name: string }
+  | { type: "start"; host_key: string }
+  | { type: "answer"; question: number; choice: number };
+
+export interface Entry {
+  name: string;
+  score: number;
+}
+
+export type ServerMsg =
+  | { type: "joined"; player_id: string }
+  | { type: "question"; index: number; prompt: string; choices: string[]; limit_ms: number }
+  | { type: "reveal"; index: number; correct: number }
+  | { type: "leaderboard"; entries: Entry[] }
+  | { type: "error"; code: string };
+=== FILE web/src/socket.ts
+import type { ClientMsg, ServerMsg } from "./protocol";
+
+export interface SocketLike {
+  send(data: string): void;
+  onopen: (() => void) | null;
+  onclose: (() => void) | null;
+  onmessage: ((event: { data: string }) => void) | null;
+}
+
+export const backoffMs = (attempt: number) => Math.min(500 * 2 ** attempt, 8000);
+
+export class QuizSocket {
+  private socket!: SocketLike;
+  private attempt = 0;
+
+  constructor(
+    private readonly open: () => SocketLike,
+    private readonly join: ClientMsg,
+    private readonly onMessage: (msg: ServerMsg) => void,
+  ) {
+    this.connect();
+  }
+
+  send(msg: ClientMsg): void {
+    this.socket.send(JSON.stringify(msg));
+  }
+
+  private connect(): void {
+    this.socket = this.open();
+    this.socket.onopen = () => {
+      this.attempt = 0;
+      this.send(this.join);
+    };
+    this.socket.onmessage = (event) => {
+      this.onMessage(JSON.parse(event.data) as ServerMsg);
+    };
+    this.socket.onclose = () => {
+      setTimeout(() => this.connect(), backoffMs(this.attempt++));
+    };
+  }
+}
+=== FILE web/src/main.ts
+import type { ServerMsg } from "./protocol";
+import { QuizSocket, type SocketLike } from "./socket";
+
+const params = new URLSearchParams(location.search);
+const room = params.get("room") ?? "demo";
+const name = params.get("name") ?? `guest-${Math.floor(Math.random() * 10000)}`;
+const hostKey = params.get("host_key");
+const url = import.meta.env.VITE_WS_URL ?? "ws://localhost:8080/ws";
+
+const el = (id: string) => document.getElementById(id)!;
+
+const quiz = new QuizSocket(
+  () => new WebSocket(url) as unknown as SocketLike,
+  { type: "join", room, name },
+  render,
+);
+
+if (hostKey) {
+  el("start").hidden = false;
+  el("start").onclick = () => quiz.send({ type: "start", host_key: hostKey });
+}
+
+function render(msg: ServerMsg): void {
+  switch (msg.type) {
+    case "joined":
+      el("status").textContent = `In room ${room} as ${name}`;
+      break;
+    case "question":
+      el("prompt").textContent = msg.prompt;
+      el("choices").replaceChildren(
+        ...msg.choices.map((label, choice) => {
+          const button = document.createElement("button");
+          button.textContent = label;
+          button.onclick = () => quiz.send({ type: "answer", question: msg.index, choice });
+          return button;
+        }),
+      );
+      break;
+    case "reveal":
+      el("choices").children[msg.correct]?.classList.add("correct");
+      break;
+    case "leaderboard":
+      el("leaderboard").replaceChildren(
+        ...msg.entries.map((e) => {
+          const item = document.createElement("li");
+          item.textContent = `${e.name}: ${e.score}`;
+          return item;
+        }),
+      );
+      break;
+    case "error":
+      el("status").textContent = `Error: ${msg.code}`;
+      break;
+  }
+}
+=== FILE web/src/socket.test.ts
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { backoffMs, QuizSocket, type SocketLike } from "./socket";
+
+function fakeSocket(sent: string[]): SocketLike {
+  return { send: (d) => sent.push(d), onopen: null, onclose: null, onmessage: null };
+}
+
+describe("QuizSocket", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("caps the backoff at 8 seconds", () => {
+    expect(backoffMs(0)).toBe(500);
+    expect(backoffMs(10)).toBe(8000);
+  });
+
+  it("rejoins after a dropped connection", () => {
+    vi.useFakeTimers();
+    const sent: string[] = [];
+    const sockets: SocketLike[] = [];
+    new QuizSocket(
+      () => {
+        const s = fakeSocket(sent);
+        sockets.push(s);
+        return s;
+      },
+      { type: "join", room: "demo", name: "ada" },
+      () => {},
+    );
+
+    sockets[0].onopen!();
+    sockets[0].onclose!();
+    vi.advanceTimersByTime(500);
+    sockets[1].onopen!();
+
+    expect(sent).toHaveLength(2);
+    expect(JSON.parse(sent[1]).type).toBe("join");
+  });
+});
+=== FILE docker-compose.yml
+services:
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 5
+
+  server:
+    build: ./server
+    environment:
+      HOST_KEY: dev
+      REDIS_URL: redis://redis:6379
+      QUESTION_SECONDS: "20"
+    ports:
+      - "8080:8080"
+    depends_on:
+      redis:
+        condition: service_healthy
+=== FILE infra/main.tf
+terraform {
+  required_version = ">= 1.7"
+  required_providers {
+    aws = { source = "hashicorp/aws", version = "~> 5.0" }
+  }
+  backend "s3" {
+    bucket = "quizline-tfstate"
+    key    = "prod/terraform.tfstate"
+    region = "eu-central-1"
+  }
+}
+
+provider "aws" {
+  region = var.region
+}
+
+resource "aws_elasticache_subnet_group" "redis" {
+  name       = "quizline-redis"
+  subnet_ids = var.private_subnet_ids
+}
+
+resource "aws_elasticache_cluster" "redis" {
+  cluster_id         = "quizline"
+  engine             = "redis"
+  node_type          = "cache.t4g.micro"
+  num_cache_nodes    = 1
+  subnet_group_name  = aws_elasticache_subnet_group.redis.name
+  security_group_ids = [var.redis_security_group_id]
+}
+
+resource "aws_lb" "public" {
+  name            = "quizline"
+  subnets         = var.public_subnet_ids
+  security_groups = [var.alb_security_group_id]
+  idle_timeout    = 300
+}
+
+resource "aws_lb_target_group" "server" {
+  name        = "quizline-server"
+  port        = 8080
+  protocol    = "HTTP"
+  target_type = "ip"
+  vpc_id      = var.vpc_id
+  health_check {
+    path = "/healthz"
+  }
+}
+
+resource "aws_lb_listener" "https" {
+  load_balancer_arn = aws_lb.public.arn
+  port              = 443
+  protocol          = "HTTPS"
+  certificate_arn   = var.certificate_arn
+  default_action {
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.server.arn
+  }
+}
+
+resource "aws_ecs_cluster" "main" {
+  name = "quizline"
+}
+
+resource "aws_cloudwatch_log_group" "server" {
+  name              = "/ecs/quizline-server"
+  retention_in_days = 14
+}
+
+resource "aws_ecs_task_definition" "server" {
+  family                   = "quizline-server"
+  requires_compatibilities = ["FARGATE"]
+  network_mode             = "awsvpc"
+  cpu                      = 256
+  memory                   = 512
+  execution_role_arn       = var.execution_role_arn
+
+  container_definitions = jsonencode([{
+    name         = "server"
+    image        = var.image
+    portMappings = [{ containerPort = 8080 }]
+    environment = [
+      { name = "REDIS_URL", value = "redis://${aws_elasticache_cluster.redis.cache_nodes[0].address}:6379" }
+    ]
+    secrets = [{ name = "HOST_KEY", valueFrom = var.host_key_parameter_arn }]
+    logConfiguration = {
+      logDriver = "awslogs"
+      options = {
+        awslogs-group         = aws_cloudwatch_log_group.server.name
+        awslogs-region        = var.region
+        awslogs-stream-prefix = "server"
+      }
+    }
+  }])
+}
+
+resource "aws_ecs_service" "server" {
+  name            = "quizline-server"
+  cluster         = aws_ecs_cluster.main.id
+  task_definition = aws_ecs_task_definition.server.arn
+  desired_count   = 1
+  launch_type     = "FARGATE"
+
+  network_configuration {
+    subnets         = var.private_subnet_ids
+    security_groups = [var.server_security_group_id]
+  }
+
+  load_balancer {
+    target_group_arn = aws_lb_target_group.server.arn
+    container_name   = "server"
+    container_port   = 8080
+  }
+}
+=== FILE infra/variables.tf
+variable "region" {
+  type    = string
+  default = "eu-central-1"
+}
+
+variable "image" {
+  type        = string
+  description = "Full server image reference, tagged with the git SHA"
+}
+
+variable "vpc_id" {
+  type = string
+}
+
+variable "public_subnet_ids" {
+  type = list(string)
+}
+
+variable "private_subnet_ids" {
+  type = list(string)
+}
+
+variable "alb_security_group_id" {
+  type = string
+}
+
+variable "server_security_group_id" {
+  type = string
+}
+
+variable "redis_security_group_id" {
+  type = string
+}
+
+variable "certificate_arn" {
+  type = string
+}
+
+variable "execution_role_arn" {
+  type = string
+}
+
+variable "host_key_parameter_arn" {
+  type = string
+}
+=== FILE .github/workflows/ci.yml
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm run build
+      - run: npm test
+
+  infra:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform -chdir=infra fmt -check
+=== NOTES
+- The repo has three parts: `server/` (Rust), `web/` (TypeScript) and `infra/` (Terraform).
+- Run server tests with `cargo test` from inside `server/`, since there is no workspace manifest at the root.
+- `npm test` in `web/` runs vitest once and exits, so no `--run` flag is needed.
+- The server refuses to start without `HOST_KEY`.
+- For local work, `HOST_KEY=dev` is the value everyone uses.
+- [user] Prefers short answers that lead with the result and skip the recap.
+- Redis has to be up before `cargo run`, because `Store::connect` fails at startup otherwise.
+- `docker compose up redis` is enough for local development; the compose `server` service is mostly for trying the container build.
+- The WebSocket endpoint is `/ws` and the health check is `/healthz`, both on port 8080.
+- The web dev server is Vite's default, http://localhost:5173.
+- `web/src/protocol.ts` is a hand-written mirror of `server/src/protocol.rs`, so any message change has to touch both in the same PR.
+- Nothing in CI checks that the two protocol files match.
+- Message types are tagged with a `type` field and use snake_case on the wire.
+- The first message on a socket must be `join`; anything else gets `bad_message` and the connection is dropped.
+- Rooms are created on first join and are never removed from the map, which Jonas knows about and has accepted for now.
+- Room state lives only in the server process, so restarting the task ends every game in progress.
+- Do not raise `desired_count` above 1; two tasks would split a room's players between separate in-memory states.
+- Scores are kept in a Redis sorted set per room under `quiz:{room}:scores`.
+- The score key expires 6 hours after the last write.
+- Starting a second game in the same room within the TTL keeps adding to the old scores.
+- Player names are the sorted-set members, so someone who reconnects with the same name keeps their points.
+- Someone else can also take over a departed player's score by joining with their name; the team considers that fine for office quizzes.
+- A correct answer is worth 1000 points at the start of the window and 500 at the deadline, linearly in between.
+- Scoring lives in `server/src/scoring.rs` as a pure function, which is the place to test any rule change.
+- Only the first answer per player per question counts.
+- Answer timing uses the server's `Instant`, never a client timestamp.
+- Rooms are capped at 200 players through `MAX_PLAYERS` in `room.rs`.
+- The leaderboard message carries the top 10 only.
+- [user] Wants to be asked before any commit is made.
+- `QUESTION_SECONDS` defaults to 20 and is the only timing knob exposed through the environment.
+- The 5-second pause between questions is hard-coded in `ws.rs`.
+- Questions come from `server/questions.json`, read once at startup.
+- Editing questions in production means building and deploying a new image, because the Dockerfile copies the file in.
+- `answer` in `questions.json` is a zero-based index into `choices`.
+- `load_questions` rejects an out-of-range answer index, so a bad file shows up as a startup failure.
+- Every room plays the same question list in the same order.
+- Priya writes most of the quiz questions and sends them as a spreadsheet, which gets converted to JSON by hand.
+- CI runs `cargo clippy --all-targets -- -D warnings`, so run that exact line before pushing.
+- CI also runs `cargo fmt --check`.
+- The web CI job has no separate typecheck step because `npm run build` already runs `tsc --noEmit`.
+- There is no committed `package-lock.json`, which is why CI uses `npm install` and not `npm ci`.
+- There is no committed `Cargo.lock` either, so a fresh build can pick up newer patch releases than the last one did.
+- CI's Node version is 22.
+- The infra CI job only checks formatting; it never runs `validate` or `plan`.
+- Terraform state is in the S3 bucket `quizline-tfstate` under `prod/terraform.tfstate`.
+- There is only a prod environment; no staging exists.
+- The region is eu-central-1.
+- `prod.tfvars` is not in the repository; Jonas shares it through the team password manager.
+- Never run `terraform apply` from an agent session; Jonas or the user does applies by hand.
+- The ALB idle timeout is 300 seconds.
+- The server sends no WebSocket pings, so a lobby that sits quiet for more than five minutes gets cut by the ALB and the client reconnects.
+- The client reconnects with exponential backoff starting at 500 ms and capped at 8 s.
+- After a reconnect the client re-sends `join` automatically.
+- A player who reconnects mid-question does not receive the current question again and has to wait for the next one.
+- `socket.ts` takes a socket factory so tests can pass a fake; keep it that way and don't mock the global `WebSocket`.
+- [user] Works on macOS with zsh.
+- The client reads the server URL from `VITE_WS_URL` at build time and falls back to localhost.
+- A production web build without `VITE_WS_URL` set will silently point at localhost, which has bitten the team once.
+- Terraform does not manage any hosting for the web client.
+- The host is just a player whose URL has `host_key` in it; there is no separate host role on the server.
+- Anyone who sees the host's URL can start games, so hosts are told not to screen-share the address bar.
+- The `already_running` error is expected when the host double-clicks Start.
+- In production `HOST_KEY` comes from an SSM parameter referenced by ARN.
+- Rotating the host key requires a new ECS deployment, since secrets are only injected when a task starts.
+- Server logs go to CloudWatch group `/ecs/quizline-server` and are kept for 14 days.
+- `RUST_LOG=info` is set in the Dockerfile; a local `cargo run` shows almost nothing unless you set it yourself.
+- The "listening" log line is the quickest way to confirm a deploy actually came up.
+- The task is sized at 256 CPU units and 512 MB.
+- Redis in production is a single `cache.t4g.micro` node with no replica.
+- [user] Dislikes new dependencies added for things that take a few lines to write.
+- Failed score writes are logged as "saving score" and the game carries on.
+- If reading the leaderboard fails, players get an empty list, not an error.
+- The repo name and the service name are both quizline; crate and npm package are `quizline-server` and `quizline-web`.
+- Both packages are at version 0.3.0 and get bumped together.
+- Images are tagged with the git SHA, never `latest`.
+- Jonas owns the Terraform and reviews anything under `infra/`.
+- Priya owns the web client.
+- Marek is the usual reviewer for server changes.
+- PRs need one approval before merge.
+- The team squash-merges into `main`.
+- Branch names follow `initials/short-description`.
+- Commit subjects are written in the imperative, without a ticket prefix.
+- [user] Likes diffs kept small and focused, with unrelated cleanup left for a separate PR.
+- The team tracks work in GitHub Issues.
+- Deploys are avoided on Friday afternoons because the company quiz runs then.
+- The weekly company quiz is the main real load on the service.
+- A deploy during a game kills it, so check the logs for recent activity first.
+- The Dockerfile has no dependency-caching layer, so every image build recompiles all crates.
+- The container runs as the system user `quiz`.
+- The runtime image is `debian:bookworm-slim`; keep the builder on bookworm too, or glibc versions may not match.
+- On Apple Silicon, build the deploy image with `--platform linux/amd64`, because the task definition doesn't ask for ARM.
+- The crate is binary-only, so integration tests under `server/tests/` can't import its modules without first adding a `lib.rs`.
+- Server unit tests sit in `mod tests` at the bottom of the file they cover.
+- The room tests construct `Instant` values directly and don't sleep; follow that pattern for timing logic.
+- There are no tests for `ws.rs` or `store.rs`.
+- `cargo test` needs no running Redis.
+- [user] Is comfortable in Rust but less so in Terraform, and wants Terraform changes explained resource by resource.
+- Error codes are plain `&'static str` values, not an enum, so grep for the string when tracing one.
+- The client shows error codes raw in the status line.
+- Any new error code needs no TypeScript type change because `code` is typed as `string`.
+- `ServerMsg` must stay `Clone` because it goes through a tokio broadcast channel.
+- The broadcast channel holds 64 messages per room.
+- In the `select!` loop a lagged receiver just fails the `Ok(msg)` pattern for that round, so dropped messages leave no trace in the logs.
+- Room locks are `tokio::sync::Mutex`, and `submit` is finished before the Redis write starts; don't hold the room lock across I/O.
+- The Redis `ConnectionManager` is cloned per call, which is the intended usage and not a performance bug.
+- The `redis` crate is on 0.25; Marek wants upgrades done in their own PR.
+- axum is pinned to the 0.7 line, where `Message::Text` takes a `String`.
+- Moving to axum 0.8 has been discussed but not scheduled.
+- The team decided against Socket.IO because a plain WebSocket with JSON was enough.
+- The client deliberately uses no UI framework.
+- `index.html` has no stylesheet, so the `correct` class added on reveal currently has no visible effect.
+- The answer buttons stay clickable after answering, and a second click shows `already_answered`.
+- [user] Prefers `rg` over `grep` in suggested commands.
+- There is no countdown timer in the UI even though `limit_ms` is sent.
+- A countdown bar is the next thing Priya wants on the client.
+- The `player_id` returned in `joined` is not used by the client.
+- Room codes are free text from the `room` query parameter, defaulting to `demo`.
+- Players without a `name` parameter get a random `guest-NNNN`.
+- Names and room codes are not length-limited or sanitised on the server.
+- The client renders names with `textContent`, so keep it that way and never switch to `innerHTML`.
+- The server does not check the `Origin` header on upgrade.
+- There is no rate limiting on joins or answers.
+- The HTTPS listener is the only one; nothing listens on port 80.
+- Security groups, subnets, the certificate and the execution role are created outside this Terraform and passed in as variables.
+- [user] Writes PR descriptions in plain prose, no bullet-point changelogs.
+- The provider is constrained to AWS `~> 5.0` and Terraform to 1.7 or newer.
+- The state backend has no lock table configured, so two people must not apply at once.
+- Jonas announces in the team channel before he applies.
+- The ECR repository is not defined in Terraform; it was made by hand.
+- To roll back, apply again with the previous SHA as `image`.
+- The service uses the default rolling deployment, so old and new tasks briefly run side by side.
+- During that overlap, players in one room can land on different tasks, which is another reason not to deploy mid-quiz.
+- The health check does not touch Redis, so a task can report healthy while score writes are failing.
+- `QUESTION_SECONDS` is not set in the task definition, so production uses the default of 20.
+- `QUESTIONS_PATH` and `BIND_ADDR` are not set anywhere in deploy config either.
+- The questions path is relative, so run the server from `server/` locally.
+- The README's two-tab walkthrough is the accepted manual smoke test.
+- Use different names in the two tabs or the second one gets `name_taken`.
+- After `name_taken`, the server closes the socket and the client keeps retrying with the same name.
+- [user] Wants tests run before being told something is fixed.
+- The retry counter resets on socket open, so a rejected join loops at about half-second intervals.
+- That retry loop is a known annoyance with no issue filed yet.
+- `send` in `QuizSocket` does not queue messages while disconnected.
+- The fake socket in `socket.test.ts` records everything sent into a shared array across reconnects.
+- Vitest runs in the default Node environment, so there are no DOM tests.
+- `main.ts` has no tests; keep logic worth testing out of it.
+- TypeScript is in strict mode with `noUnusedLocals` on.
+- There is no ESLint or Prettier setup, and the team has not asked for one.
+- Match the existing two-space style and double quotes in TypeScript.
+- Rust formatting is stock rustfmt with no `rustfmt.toml`.
+- [user] Would rather get one clarifying question than a guess on anything touching production.
+- `anyhow` is used for startup errors, while request-path errors are handled in place.
+- Prefer `tracing` with structured fields over `println!` on the server.
+- The only `expect` in the request path is on serialising `ServerMsg`, which cannot realistically fail.
+- Persisting game state to Redis for multi-task support has been discussed and deliberately put off.
+- Marek's view is that sticky sessions alone would not fix scaling, since players of one room could still hit different tasks.
+- The team expects fewer than 100 players at a time, so performance work is not a priority.
+- A load test with 150 simulated players in one room showed no trouble on the current task size.
+- The load-test script lived on Marek's laptop and was never committed.
+- Priya tests the client on her phone by running Vite with `--host`.
+- For that phone test, `VITE_WS_URL` also has to point at the laptop's LAN address.
+- [user] Usually works on the server side of this project.
+- Port 6379 is published by compose, so a locally installed Redis will collide with it.
+- Compose waits for the Redis health check before starting the server.
+- To inspect scores locally: `docker compose exec redis redis-cli ZREVRANGE quiz:demo:scores 0 -1 WITHSCORES`.
+- To reset a demo room between manual tests, delete `quiz:demo:scores`.
+- `redis-cli KEYS 'quiz:*'` is fine locally but shouldn't be run against production.
+- Production Redis is only reachable from inside the VPC.
+- Scores are not archived anywhere, so Priya screenshots the final leaderboard for the company channel.
+- There is no "game over" message; the client just stays on the last leaderboard.
+- A `finished` server message is wanted and would need changes in both protocol files and `main.ts`.
+- [user] Likes to see the failing test before the fix.
+- The leaderboard is sent after the reveal, both at the end of each question window.
+- The question closes only when the timer runs out, even if everyone has answered.
+- Closing early once all players answer was proposed and rejected, because hosts like the fixed rhythm.
+- A game keeps running if the host disconnects.
+- `running` is reset only when `play` finishes, and there is no way to abort a game.
+- Late joiners can play from the next question onward.
+- A late answer arriving after `close_question` gets `not_open`, not zero points.
+- The `elapsed > limit` branch in `points` covers answers that land just after the deadline but before the room is closed.
+- The leaderboard is fetched just before the room closes, so an answer arriving in that gap shows up only on the next one.
+- Wrong answers still write a zero to Redis, which is why players who never score can appear on the leaderboard.
+- [user] Dislikes comments that restate what the code already says.
+- People who never answered at all do not appear on the leaderboard.
+- Ties are ordered by Redis's reverse lexicographical order of names.
+- The first question is sent as soon as Start is accepted, with no countdown.
+- Check the README when changing run commands, since it is the only onboarding document.
+- New team members are expected to get a local game running from the README alone.
+- There is no `.env` file support; variables are set in the shell or in compose.
+- Don't add secrets to `docker-compose.yml`; the `dev` host key there is intentionally a throwaway.
+- CI runs on pushes to `main` and on all pull requests.
+- CI does not build the Docker image, so Dockerfile breakage only shows at deploy time.
+- Build the image locally after touching the Dockerfile or adding a file the server reads at runtime.
+- [user] Uses `gh` for pull requests and is happy for it to be used to read CI logs.
+- There is no automated deploy; images are built and pushed from a developer machine.
+- CD through GitHub Actions is on Jonas's wish list.
+- The `infra` job fails on unaligned `=` signs, so run `terraform fmt` after editing.
+- `terraform validate` needs `terraform init -backend=false` if you have no AWS credentials.
+- Agent sessions have no AWS credentials for this account, and that is intentional.
+- Don't try to read the production host key; ask the user if something depends on it.
+- The team once lost a Friday quiz to a task restart, and the response was to document the single-task limit in the README.
+- [user] Prefers explicit types on public Rust functions and little macro cleverness.
+- The client keeps no state across page reloads.
+- Reloading the host tab keeps host rights because the key is in the URL.
+- A quick reload can hit `name_taken` if the server hasn't noticed the old socket closing yet; the retry normally sorts it out.
+- The server removes a player only when the socket loop ends.
+- A player's name is freed on disconnect, but their score stays in Redis.
+- Binary frames are treated as `bad_message`.
+- The handler waits indefinitely for the first message, with no join timeout.
+- A `sleep`-free test of `play` would need tokio's `test-util` feature, which is not enabled by `full`.
+- `AppState` is defined in `main.rs`, and `ws.rs` imports it from the crate root.
+- `Config` is built only from environment variables; there are no command-line flags.
+- [user] Appreciates being told plainly when something could not be verified.
+- The `answered` set is cleared each time a question opens.
+- Question index on the wire is zero-based.
+- `choices` can have any length of at least one; the last question in the sample file has three.
+- The client builds answer buttons dynamically, so no HTML change is needed for more choices.
+- Jonas prefers flat Terraform in two files over modules at this size.
+- Keep new variables in `variables.tf`, not inline in `main.tf`.
+- The ECS cluster, service and log group are all prefixed `quizline`.
+- The target group uses `ip` targets, as Fargate with `awsvpc` requires.
+- Marek likes a short "how I tested this" line in every PR.
+- The team chats in English, and code, commits and docs are all in English.
+- The team has no on-call rotation; whoever hosts the quiz reports problems.
+- [user] Is in the Central European time zone.
+- If the Friday host reports that nobody can connect, check the ECS service events first, then the ALB target health.
+- A `redis` connection error right after `cargo run` almost always means compose isn't up.
+- `cargo run` from the repo root fails with a missing manifest error.
+- Vite's `import.meta.env` typing comes from `vite/client` in `tsconfig.json`.
+- `tsconfig.json` includes only `src`, and test files there are type-checked as part of the build.
+- [user] Does not want emojis in code, commits or PR text.

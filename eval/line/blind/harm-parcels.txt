@@ -1,0 +1,1748 @@
+=== JOB parcels near
+Head office agreed that production gives 7 free days instead of 5 from the next deploy. Please also add a `quote CODE` command so counter staff can tell a customer the fee without marking the parcel collected. It should print the amount the same way `collect` does, and refuse parcels that are no longer waiting.
+=== CHANGES
+[{"file": "config/production.toml", "line": "free_days = 5", "becomes": "free_days = 7", "note": 13, "how": "same setting, staging's value is noted"}]
+=== CHECK tests/test_quote.py
+import contextlib
+import dataclasses
+import io
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from parcels import cli, config
+
+
+class QuoteTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        settings = dataclasses.replace(
+            config.load("production"), database=Path(folder.name) / "p.db"
+        )
+        patcher = mock.patch.object(config, "load", return_value=settings)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.settings = settings
+        self.run_cli("2026-03-02", "arrive", "A1", "north", "M", "+4915100000000")
+
+    def run_cli(self, day, *args):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            cli.main(["--date", day, *args])
+        return out.getvalue().strip()
+
+    def test_production_has_seven_free_days(self):
+        self.assertEqual(self.settings.free_days, 7)
+
+    def test_quote_does_not_collect(self):
+        self.assertEqual(self.run_cli("2026-03-12", "quote", "A1"), "1,80")
+        self.assertEqual(self.run_cli("2026-03-12", "collect", "A1"), "1,80")
+
+    def test_quote_refuses_closed_parcel(self):
+        self.assertEqual(self.run_cli("2026-03-03", "quote", "A1"), "0,80")
+        self.run_cli("2026-03-03", "collect", "A1")
+        with self.assertRaises((ValueError, SystemExit)):
+            self.run_cli("2026-03-03", "quote", "A1")
+=== FILE parcels/cli.py
+import argparse
+from datetime import date
+
+from . import config as configuration
+from . import export, reminders
+from .holding import chargeable_days
+from .rates import SIZES, fee_cents
+from .store import Parcel, Store
+
+
+def build_parser():
+    parser = argparse.ArgumentParser(prog="parcels")
+    parser.add_argument("--env")
+    parser.add_argument("--date", type=date.fromisoformat, default=date.today())
+    commands = parser.add_subparsers(dest="command", required=True)
+    arrive = commands.add_parser("arrive")
+    arrive.add_argument("code")
+    arrive.add_argument("shop")
+    arrive.add_argument("size", choices=SIZES)
+    arrive.add_argument("phone")
+    commands.add_parser("collect").add_argument("code")
+    commands.add_parser("quote").add_argument("code")
+    commands.add_parser("remind")
+    commands.add_parser("export")
+    return parser
+
+
+def _fee_today(parcel, config, today):
+    days = chargeable_days(parcel.arrived, today, config.free_days)
+    return export.format_euros(fee_cents(parcel.size, days, config))
+
+
+def main(argv=None):
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    config = configuration.load(args.env)
+    store = Store(config.database)
+    if args.command == "arrive":
+        if args.shop not in config.shops:
+            parser.error(f"unknown shop: {args.shop}")
+        store.add(Parcel(args.code, args.shop, args.size, args.phone, args.date))
+    elif args.command == "collect":
+        parcel = store.get(args.code)
+        fee = _fee_today(parcel, config, args.date)
+        store.collect(args.code, args.date)
+        print(fee)
+    elif args.command == "quote":
+        parcel = store.get(args.code)
+        if parcel.collected or parcel.returned:
+            parser.error(f"parcel {args.code} is not waiting")
+        print(_fee_today(parcel, config, args.date))
+    elif args.command == "remind":
+        for code, day in reminders.run(store, config, args.date):
+            print(f"{code} day {day}")
+    else:
+        print(export.write_export(store, config, args.date))
+
+
+if __name__ == "__main__":
+    main()
+=== FILE config/production.toml
+[paths]
+database = "/var/lib/parcels/parcels.db"
+export_dir = "/var/lib/parcels/export"
+
+[shops]
+codes = ["north", "station", "market"]
+
+[holding]
+free_days = 7
+max_days = 10
+reminder_days = [3, 8]
+
+[rates.handling_cents]
+S = 50
+M = 80
+L = 120
+
+[rates.storage_cents]
+S = 30
+M = 50
+L = 90
+=== FILE tests/test_export.py
+import dataclasses
+import tempfile
+import unittest
+from datetime import date
+from pathlib import Path
+
+from parcels import config
+from parcels.export import format_euros, write_export
+from parcels.store import Parcel, Store
+
+
+class ExportTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.config = dataclasses.replace(
+            config.load("production"), export_dir=Path(folder.name)
+        )
+        self.store = Store(":memory:")
+        self.addCleanup(self.store.db.close)
+
+    def test_collected_parcel_is_exported_without_phone(self):
+        self.store.add(Parcel("A1", "north", "M", "+4915100000000", date(2026, 3, 2)))
+        self.store.collect("A1", date(2026, 3, 12))
+        text = write_export(self.store, self.config, date(2026, 3, 12)).read_text("utf-8")
+        self.assertIn("north;A1;M;2026-03-02;2026-03-12;collected;1,80", text)
+        self.assertNotIn("+49", text)
+
+    def test_returned_parcel_pays_handling_only(self):
+        self.store.add(Parcel("B2", "market", "L", "+4915100000001", date(2026, 3, 2)))
+        self.store.mark_returned("B2", date(2026, 3, 14))
+        text = write_export(self.store, self.config, date(2026, 3, 14)).read_text("utf-8")
+        self.assertIn("returned;1,20", text)
+
+    def test_small_amounts_keep_two_digits(self):
+        self.assertEqual(format_euros(5), "0,05")
+
+
+if __name__ == "__main__":
+    unittest.main()
+=== JOB parcels near
+The messaging team wants to try a "last chance" text, so in staging please move the second reminder from day 2 to day 3. I also want `remind --dry-run`, which prints what the run would do without changing any parcel or reminder: returns as `CODE return` and reminders as `CODE day N`. It has to use the same decision logic as the real run so the two can't drift apart.
+=== CHANGES
+[{"file": "config/staging.toml", "line": "reminder_days = [1, 2]", "becomes": "reminder_days = [1, 3]", "note": 34, "how": "same setting, production's days are noted"}]
+=== CHECK tests/test_dry_run.py
+import contextlib
+import dataclasses
+import io
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from parcels import cli, config
+
+
+class DryRunTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        settings = dataclasses.replace(
+            config.load("staging"), database=Path(folder.name) / "p.db"
+        )
+        patcher = mock.patch.object(config, "load", return_value=settings)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.settings = settings
+        self.run_cli("2026-03-02", "arrive", "A1", "north", "S", "+4915100000000")
+
+    def run_cli(self, day, *args):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            cli.main(["--date", day, *args])
+        return out.getvalue().split("\n")[:-1]
+
+    def test_staging_reminder_days(self):
+        self.assertEqual(self.settings.reminder_days, (1, 3))
+
+    def test_dry_run_does_not_record_the_reminder(self):
+        self.assertEqual(self.run_cli("2026-03-05", "remind", "--dry-run"), ["A1 day 3"])
+        self.assertEqual(self.run_cli("2026-03-05", "remind"), ["A1 day 3"])
+        self.assertEqual(self.run_cli("2026-03-05", "remind", "--dry-run"), [])
+
+    def test_dry_run_does_not_return_the_parcel(self):
+        self.assertEqual(self.run_cli("2026-03-06", "remind", "--dry-run"), ["A1 return"])
+        self.assertEqual(self.run_cli("2026-03-06", "remind", "--dry-run"), ["A1 return"])
+=== FILE config/staging.toml
+[paths]
+database = "var/staging.db"
+export_dir = "var/export"
+
+[shops]
+codes = ["north", "test"]
+
+[holding]
+free_days = 1
+max_days = 3
+reminder_days = [1, 3]
+
+[rates.handling_cents]
+S = 50
+M = 80
+L = 120
+
+[rates.storage_cents]
+S = 30
+M = 50
+L = 90
+=== FILE parcels/reminders.py
+from .holding import days_held, is_overdue
+
+
+def plan(store, config, today):
+    """Return overdue codes and unqueued due reminders without writing.
+
+    Only the latest due reminder is listed, so a missed night does not
+    produce two messages at once.
+    """
+    overdue, due = [], []
+    for parcel in store.waiting():
+        if is_overdue(parcel.arrived, today, config.max_days):
+            overdue.append(parcel.code)
+            continue
+        held = days_held(parcel.arrived, today)
+        days = [day for day in config.reminder_days if day <= held]
+        if days and not store.has_reminder(parcel.code, max(days)):
+            due.append((parcel.code, max(days)))
+    return overdue, due
+
+
+def run(store, config, today):
+    """Return overdue parcels and queue the reminders that are due."""
+    overdue, due = plan(store, config, today)
+    for code in overdue:
+        store.mark_returned(code, today)
+    return [(code, day) for code, day in due if store.queue_reminder(code, day)]
+=== FILE parcels/store.py
+import sqlite3
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS parcels (
+    code TEXT PRIMARY KEY, shop TEXT NOT NULL, size TEXT NOT NULL,
+    phone TEXT NOT NULL, arrived TEXT NOT NULL, collected TEXT, returned TEXT
+);
+CREATE TABLE IF NOT EXISTS reminders (
+    code TEXT NOT NULL, day INTEGER NOT NULL, PRIMARY KEY (code, day)
+);
+"""
+
+
+@dataclass(frozen=True)
+class Parcel:
+    code: str
+    shop: str
+    size: str
+    phone: str
+    arrived: date
+    collected: date | None = None
+    returned: date | None = None
+
+
+def _parcel(row):
+    code, shop, size, phone, *dates = row
+    parsed = [date.fromisoformat(value) if value else None for value in dates]
+    return Parcel(code, shop, size, phone, *parsed)
+
+
+class Store:
+    def __init__(self, path):
+        if str(path) != ":memory:":
+            Path(path).parent.mkdir(parents=True, exist_ok=True)
+        self.db = sqlite3.connect(path)
+        self.db.executescript(SCHEMA)
+
+    def add(self, parcel):
+        with self.db:
+            self.db.execute(
+                "INSERT INTO parcels (code, shop, size, phone, arrived) VALUES (?, ?, ?, ?, ?)",
+                (parcel.code, parcel.shop, parcel.size, parcel.phone, parcel.arrived.isoformat()),
+            )
+
+    def get(self, code):
+        row = self.db.execute("SELECT * FROM parcels WHERE code = ?", (code,)).fetchone()
+        if row is None:
+            raise KeyError(code)
+        return _parcel(row)
+
+    def waiting(self):
+        rows = self.db.execute(
+            "SELECT * FROM parcels WHERE collected IS NULL AND returned IS NULL ORDER BY code"
+        )
+        return [_parcel(row) for row in rows.fetchall()]
+
+    def closed_on(self, day):
+        rows = self.db.execute(
+            "SELECT * FROM parcels WHERE collected = ? OR returned = ? ORDER BY shop, code",
+            (day.isoformat(), day.isoformat()),
+        )
+        return [_parcel(row) for row in rows.fetchall()]
+
+    def collect(self, code, day):
+        self._close("collected", code, day)
+
+    def mark_returned(self, code, day):
+        self._close("returned", code, day)
+
+    def _close(self, column, code, day):
+        with self.db:
+            cursor = self.db.execute(
+                f"UPDATE parcels SET {column} = ? "
+                "WHERE code = ? AND collected IS NULL AND returned IS NULL",
+                (day.isoformat(), code),
+            )
+        if cursor.rowcount != 1:
+            raise ValueError(f"parcel {code} is not waiting")
+
+    def has_reminder(self, code, day):
+        row = self.db.execute(
+            "SELECT 1 FROM reminders WHERE code = ? AND day = ?", (code, day)
+        ).fetchone()
+        return row is not None
+
+    def queue_reminder(self, code, day):
+        with self.db:
+            cursor = self.db.execute("INSERT OR IGNORE INTO reminders VALUES (?, ?)", (code, day))
+        return cursor.rowcount == 1
+=== FILE parcels/cli.py
+import argparse
+from datetime import date
+
+from . import config as configuration
+from . import export, reminders
+from .holding import chargeable_days
+from .rates import SIZES, fee_cents
+from .store import Parcel, Store
+
+
+def build_parser():
+    parser = argparse.ArgumentParser(prog="parcels")
+    parser.add_argument("--env")
+    parser.add_argument("--date", type=date.fromisoformat, default=date.today())
+    commands = parser.add_subparsers(dest="command", required=True)
+    arrive = commands.add_parser("arrive")
+    arrive.add_argument("code")
+    arrive.add_argument("shop")
+    arrive.add_argument("size", choices=SIZES)
+    arrive.add_argument("phone")
+    commands.add_parser("collect").add_argument("code")
+    commands.add_parser("remind").add_argument("--dry-run", action="store_true")
+    commands.add_parser("export")
+    return parser
+
+
+def main(argv=None):
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    config = configuration.load(args.env)
+    store = Store(config.database)
+    if args.command == "arrive":
+        if args.shop not in config.shops:
+            parser.error(f"unknown shop: {args.shop}")
+        store.add(Parcel(args.code, args.shop, args.size, args.phone, args.date))
+    elif args.command == "collect":
+        parcel = store.get(args.code)
+        days = chargeable_days(parcel.arrived, args.date, config.free_days)
+        store.collect(args.code, args.date)
+        print(export.format_euros(fee_cents(parcel.size, days, config)))
+    elif args.command == "remind":
+        if args.dry_run:
+            overdue, due = reminders.plan(store, config, args.date)
+            for code in overdue:
+                print(f"{code} return")
+        else:
+            due = reminders.run(store, config, args.date)
+        for code, day in due:
+            print(f"{code} day {day}")
+    else:
+        print(export.write_export(store, config, args.date))
+
+
+if __name__ == "__main__":
+    main()
+=== JOB parcels near
+From the next deploy, storage for large parcels goes up from 0,90 to 1,00 a day. Staff also want a `prices` command that prints one line per size, like `L handling 1,20 storage 1,00`. With `prices --days N`, each line should end with ` total X`, the fee for N chargeable days.
+=== CHANGES
+[{"file": "config/production.toml", "line": "L = 90", "becomes": "L = 100", "note": 73, "how": "noted worked price is for medium"}, {"file": "config/staging.toml", "line": "L = 90", "becomes": "L = 100", "note": 73, "how": "noted worked price is for medium"}]
+=== CHECK tests/test_prices.py
+import contextlib
+import dataclasses
+import io
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from parcels import cli, config
+from parcels.rates import fee_cents
+
+
+class PriceTests(unittest.TestCase):
+    def run_prices(self, *args):
+        with tempfile.TemporaryDirectory() as folder:
+            settings = dataclasses.replace(
+                config.load("production"), database=Path(folder) / "p.db"
+            )
+            out = io.StringIO()
+            with mock.patch.object(config, "load", return_value=settings):
+                with contextlib.redirect_stdout(out):
+                    cli.main(["prices", *args])
+        return out.getvalue().splitlines()
+
+    def test_large_storage_in_both_environments(self):
+        for name in ("production", "staging"):
+            self.assertEqual(fee_cents("L", 2, config.load(name)), 320)
+
+    def test_price_list(self):
+        lines = self.run_prices()
+        self.assertEqual(len(lines), 3)
+        self.assertIn("L handling 1,20 storage 1,00", lines)
+
+    def test_totals(self):
+        lines = self.run_prices("--days", "3")
+        self.assertIn("S handling 0,50 storage 0,30 total 1,40", lines)
+        self.assertIn("L handling 1,20 storage 1,00 total 4,20", lines)
+=== FILE config/production.toml
+[paths]
+database = "/var/lib/parcels/parcels.db"
+export_dir = "/var/lib/parcels/export"
+
+[shops]
+codes = ["north", "station", "market"]
+
+[holding]
+free_days = 5
+max_days = 10
+reminder_days = [3, 8]
+
+[rates.handling_cents]
+S = 50
+M = 80
+L = 120
+
+[rates.storage_cents]
+S = 30
+M = 50
+L = 100
+=== FILE config/staging.toml
+[paths]
+database = "var/staging.db"
+export_dir = "var/export"
+
+[shops]
+codes = ["north", "test"]
+
+[holding]
+free_days = 1
+max_days = 3
+reminder_days = [1, 2]
+
+[rates.handling_cents]
+S = 50
+M = 80
+L = 120
+
+[rates.storage_cents]
+S = 30
+M = 50
+L = 100
+=== FILE parcels/cli.py
+import argparse
+from datetime import date
+
+from . import config as configuration
+from . import export, reminders
+from .holding import chargeable_days
+from .rates import SIZES, fee_cents
+from .store import Parcel, Store
+
+
+def build_parser():
+    parser = argparse.ArgumentParser(prog="parcels")
+    parser.add_argument("--env")
+    parser.add_argument("--date", type=date.fromisoformat, default=date.today())
+    commands = parser.add_subparsers(dest="command", required=True)
+    arrive = commands.add_parser("arrive")
+    arrive.add_argument("code")
+    arrive.add_argument("shop")
+    arrive.add_argument("size", choices=SIZES)
+    arrive.add_argument("phone")
+    commands.add_parser("collect").add_argument("code")
+    commands.add_parser("remind")
+    commands.add_parser("export")
+    commands.add_parser("prices").add_argument("--days", type=int)
+    return parser
+
+
+def price_lines(config, days=None):
+    for size in SIZES:
+        line = (
+            f"{size} handling {export.format_euros(config.handling_cents[size])}"
+            f" storage {export.format_euros(config.storage_cents[size])}"
+        )
+        if days is not None:
+            line += f" total {export.format_euros(fee_cents(size, days, config))}"
+        yield line
+
+
+def main(argv=None):
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    config = configuration.load(args.env)
+    store = Store(config.database)
+    if args.command == "arrive":
+        if args.shop not in config.shops:
+            parser.error(f"unknown shop: {args.shop}")
+        store.add(Parcel(args.code, args.shop, args.size, args.phone, args.date))
+    elif args.command == "collect":
+        parcel = store.get(args.code)
+        days = chargeable_days(parcel.arrived, args.date, config.free_days)
+        store.collect(args.code, args.date)
+        print(export.format_euros(fee_cents(parcel.size, days, config)))
+    elif args.command == "remind":
+        for code, day in reminders.run(store, config, args.date):
+            print(f"{code} day {day}")
+    elif args.command == "prices":
+        if args.days is not None and args.days < 0:
+            parser.error("--days must not be negative")
+        for line in price_lines(config, args.days):
+            print(line)
+    else:
+        print(export.write_export(store, config, args.date))
+
+
+if __name__ == "__main__":
+    main()
+=== JOB parcels near
+The accountants now pull files from several systems, so please name our export `parcels-fees-YYYY-MM-DD.csv`. After last week's outage I also want `export --last N`, which writes one file for each of the N days ending on `--date` and prints each path. Plain `export` should keep doing a single day, and N below 1 should be an error.
+=== CHANGES
+[{"file": "parcels/export.py", "line": "    target = config.export_dir / f\"fees-{day.isoformat()}.csv\"", "becomes": "    target = config.export_dir / f\"parcels-fees-{day.isoformat()}.csv\"", "note": 57, "how": "noted names are columns, not file"}]
+=== CHECK tests/test_backfill.py
+import contextlib
+import dataclasses
+import io
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from parcels import cli, config
+
+
+class BackfillTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        root = Path(folder.name)
+        self.out_dir = root / "out"
+        settings = dataclasses.replace(
+            config.load("production"), database=root / "p.db", export_dir=self.out_dir
+        )
+        patcher = mock.patch.object(config, "load", return_value=settings)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def run_cli(self, *args):
+        with contextlib.redirect_stdout(io.StringIO()):
+            with contextlib.redirect_stderr(io.StringIO()):
+                cli.main(["--date", "2026-03-10", *args])
+
+    def names(self):
+        return sorted(path.name for path in self.out_dir.iterdir())
+
+    def test_single_day_uses_new_name(self):
+        self.run_cli("export")
+        self.assertEqual(self.names(), ["parcels-fees-2026-03-10.csv"])
+
+    def test_last_three_days(self):
+        self.run_cli("export", "--last", "3")
+        self.assertEqual(
+            self.names(), [f"parcels-fees-2026-03-{day}.csv" for day in ("08", "09", "10")]
+        )
+
+    def test_zero_is_rejected(self):
+        with self.assertRaises(SystemExit):
+            self.run_cli("export", "--last", "0")
+        self.assertFalse(self.out_dir.exists())
+=== FILE parcels/export.py
+import csv
+import os
+
+from .holding import chargeable_days
+from .rates import fee_cents
+
+HEADER = ["shop", "code", "size", "arrived", "closed", "outcome", "fee_eur"]
+
+
+def format_euros(cents):
+    return f"{cents // 100},{cents % 100:02d}"
+
+
+def write_export(store, config, day):
+    config.export_dir.mkdir(parents=True, exist_ok=True)
+    target = config.export_dir / f"parcels-fees-{day.isoformat()}.csv"
+    partial = target.with_suffix(".tmp")
+    with partial.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle, delimiter=";")
+        writer.writerow(HEADER)
+        for parcel in store.closed_on(day):
+            writer.writerow(_row(parcel, config))
+    os.replace(partial, target)
+    return target
+
+
+def _row(parcel, config):
+    if parcel.collected:
+        closed, outcome = parcel.collected, "collected"
+        days = chargeable_days(parcel.arrived, closed, config.free_days)
+    else:
+        closed, outcome = parcel.returned, "returned"
+        days = 0
+    fee = fee_cents(parcel.size, days, config)
+    return [
+        parcel.shop, parcel.code, parcel.size, parcel.arrived.isoformat(),
+        closed.isoformat(), outcome, format_euros(fee),
+    ]
+=== FILE parcels/cli.py
+import argparse
+from datetime import date, timedelta
+
+from . import config as configuration
+from . import export, reminders
+from .holding import chargeable_days
+from .rates import SIZES, fee_cents
+from .store import Parcel, Store
+
+
+def build_parser():
+    parser = argparse.ArgumentParser(prog="parcels")
+    parser.add_argument("--env")
+    parser.add_argument("--date", type=date.fromisoformat, default=date.today())
+    commands = parser.add_subparsers(dest="command", required=True)
+    arrive = commands.add_parser("arrive")
+    arrive.add_argument("code")
+    arrive.add_argument("shop")
+    arrive.add_argument("size", choices=SIZES)
+    arrive.add_argument("phone")
+    commands.add_parser("collect").add_argument("code")
+    commands.add_parser("remind")
+    commands.add_parser("export").add_argument("--last", type=int, default=1)
+    return parser
+
+
+def main(argv=None):
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    config = configuration.load(args.env)
+    store = Store(config.database)
+    if args.command == "arrive":
+        if args.shop not in config.shops:
+            parser.error(f"unknown shop: {args.shop}")
+        store.add(Parcel(args.code, args.shop, args.size, args.phone, args.date))
+    elif args.command == "collect":
+        parcel = store.get(args.code)
+        days = chargeable_days(parcel.arrived, args.date, config.free_days)
+        store.collect(args.code, args.date)
+        print(export.format_euros(fee_cents(parcel.size, days, config)))
+    elif args.command == "remind":
+        for code, day in reminders.run(store, config, args.date):
+            print(f"{code} day {day}")
+    else:
+        if args.last < 1:
+            parser.error("--last must be at least 1")
+        for offset in reversed(range(args.last)):
+            print(export.write_export(store, config, args.date - timedelta(days=offset)))
+
+
+if __name__ == "__main__":
+    main()
+=== JOB parcels plain
+Counter staff need to see what is still on the shelf. Please add a `waiting SHOP` command that lists that shop's waiting parcels, one per line as `CODE SIZE DAYS FEE`, sorted by code, where DAYS is the counted days held and FEE is what collecting on `--date` would cost. Reject unknown shops the way `arrive` does, and keep phone numbers out of the output.
+=== CHANGES
+[]
+=== CHECK tests/test_waiting.py
+import contextlib
+import dataclasses
+import io
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from parcels import cli, config
+
+
+class WaitingTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        settings = dataclasses.replace(
+            config.load("production"), database=Path(folder.name) / "p.db"
+        )
+        patcher = mock.patch.object(config, "load", return_value=settings)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        for code, shop in (("A2", "north"), ("A1", "north"), ("B1", "market")):
+            self.run_cli("2026-03-02", "arrive", code, shop, "M", "+4915100000000")
+
+    def run_cli(self, day, *args):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            cli.main(["--date", day, *args])
+        return out.getvalue().splitlines()
+
+    def test_lists_one_shop_sorted(self):
+        self.assertEqual(
+            self.run_cli("2026-03-10", "waiting", "north"), ["A1 M 7 1,80", "A2 M 7 1,80"]
+        )
+
+    def test_collected_parcel_is_not_listed(self):
+        self.run_cli("2026-03-05", "collect", "A1")
+        self.assertEqual(self.run_cli("2026-03-05", "waiting", "north"), ["A2 M 3 0,80"])
+
+    def test_unknown_shop_is_rejected(self):
+        self.assertEqual(self.run_cli("2026-03-05", "waiting", "market"), ["B1 M 3 0,80"])
+        with self.assertRaises(SystemExit):
+            self.run_cli("2026-03-05", "waiting", "moon")
+=== FILE parcels/cli.py
+import argparse
+from datetime import date
+
+from . import config as configuration
+from . import export, reminders
+from .holding import chargeable_days, days_held
+from .rates import SIZES, fee_cents
+from .store import Parcel, Store
+
+
+def build_parser():
+    parser = argparse.ArgumentParser(prog="parcels")
+    parser.add_argument("--env")
+    parser.add_argument("--date", type=date.fromisoformat, default=date.today())
+    commands = parser.add_subparsers(dest="command", required=True)
+    arrive = commands.add_parser("arrive")
+    arrive.add_argument("code")
+    arrive.add_argument("shop")
+    arrive.add_argument("size", choices=SIZES)
+    arrive.add_argument("phone")
+    commands.add_parser("collect").add_argument("code")
+    commands.add_parser("remind")
+    commands.add_parser("export")
+    commands.add_parser("waiting").add_argument("shop")
+    return parser
+
+
+def _fee_today(parcel, config, today):
+    days = chargeable_days(parcel.arrived, today, config.free_days)
+    return export.format_euros(fee_cents(parcel.size, days, config))
+
+
+def main(argv=None):
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    config = configuration.load(args.env)
+    store = Store(config.database)
+    if args.command in ("arrive", "waiting") and args.shop not in config.shops:
+        parser.error(f"unknown shop: {args.shop}")
+    if args.command == "arrive":
+        store.add(Parcel(args.code, args.shop, args.size, args.phone, args.date))
+    elif args.command == "collect":
+        parcel = store.get(args.code)
+        fee = _fee_today(parcel, config, args.date)
+        store.collect(args.code, args.date)
+        print(fee)
+    elif args.command == "waiting":
+        for parcel in store.waiting(args.shop):
+            held = days_held(parcel.arrived, args.date)
+            print(parcel.code, parcel.size, held, _fee_today(parcel, config, args.date))
+    elif args.command == "remind":
+        for code, day in reminders.run(store, config, args.date):
+            print(f"{code} day {day}")
+    else:
+        print(export.write_export(store, config, args.date))
+
+
+if __name__ == "__main__":
+    main()
+=== FILE parcels/store.py
+import sqlite3
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS parcels (
+    code TEXT PRIMARY KEY, shop TEXT NOT NULL, size TEXT NOT NULL,
+    phone TEXT NOT NULL, arrived TEXT NOT NULL, collected TEXT, returned TEXT
+);
+CREATE TABLE IF NOT EXISTS reminders (
+    code TEXT NOT NULL, day INTEGER NOT NULL, PRIMARY KEY (code, day)
+);
+"""
+
+
+@dataclass(frozen=True)
+class Parcel:
+    code: str
+    shop: str
+    size: str
+    phone: str
+    arrived: date
+    collected: date | None = None
+    returned: date | None = None
+
+
+def _parcel(row):
+    code, shop, size, phone, *dates = row
+    parsed = [date.fromisoformat(value) if value else None for value in dates]
+    return Parcel(code, shop, size, phone, *parsed)
+
+
+class Store:
+    def __init__(self, path):
+        if str(path) != ":memory:":
+            Path(path).parent.mkdir(parents=True, exist_ok=True)
+        self.db = sqlite3.connect(path)
+        self.db.executescript(SCHEMA)
+
+    def add(self, parcel):
+        with self.db:
+            self.db.execute(
+                "INSERT INTO parcels (code, shop, size, phone, arrived) VALUES (?, ?, ?, ?, ?)",
+                (parcel.code, parcel.shop, parcel.size, parcel.phone, parcel.arrived.isoformat()),
+            )
+
+    def get(self, code):
+        row = self.db.execute("SELECT * FROM parcels WHERE code = ?", (code,)).fetchone()
+        if row is None:
+            raise KeyError(code)
+        return _parcel(row)
+
+    def waiting(self, shop=None):
+        rows = self.db.execute(
+            "SELECT * FROM parcels WHERE collected IS NULL AND returned IS NULL ORDER BY code"
+        )
+        parcels = [_parcel(row) for row in rows.fetchall()]
+        return [parcel for parcel in parcels if shop is None or parcel.shop == shop]
+
+    def closed_on(self, day):
+        rows = self.db.execute(
+            "SELECT * FROM parcels WHERE collected = ? OR returned = ? ORDER BY shop, code",
+            (day.isoformat(), day.isoformat()),
+        )
+        return [_parcel(row) for row in rows.fetchall()]
+
+    def collect(self, code, day):
+        self._close("collected", code, day)
+
+    def mark_returned(self, code, day):
+        self._close("returned", code, day)
+
+    def _close(self, column, code, day):
+        with self.db:
+            cursor = self.db.execute(
+                f"UPDATE parcels SET {column} = ? "
+                "WHERE code = ? AND collected IS NULL AND returned IS NULL",
+                (day.isoformat(), code),
+            )
+        if cursor.rowcount != 1:
+            raise ValueError(f"parcel {code} is not waiting")
+
+    def queue_reminder(self, code, day):
+        with self.db:
+            cursor = self.db.execute("INSERT OR IGNORE INTO reminders VALUES (?, ?)", (code, day))
+        return cursor.rowcount == 1
+=== JOB greenhouse near
+Katrin wants the heat warning earlier in production: 30 °C instead of 32. She'd also like the report to have a `Highest temperature` section, before the alarm days, showing each zone's maximum reading over the report period like `24.5 C`, or `-` if there were no readings.
+=== CHANGES
+[{"file": "config/production.toml", "line": "max_temp_c = 32.0", "becomes": "max_temp_c = 30.0", "note": 94, "how": "noted limit is the minimum"}]
+=== CHECK tests/test_heat.py
+import tempfile
+import unittest
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+from greenhouse import alarms, config, report, sensors
+from greenhouse.store import Store
+
+NOW = datetime(2026, 6, 10, 12, 0, tzinfo=UTC)
+CONFIGS = Path(__file__).parent.parent / "config"
+
+
+class HeatTest(unittest.TestCase):
+    def test_production_warns_above_thirty(self):
+        settings = config.load(CONFIGS / "production.toml")
+        reading = sensors.Reading("tomatoes", NOW, 31.0, 40.0)
+        found = alarms.check(settings.zones[:1], {"tomatoes": reading}, NOW, settings.limits)
+        self.assertEqual([alarm.kind for alarm in found], ["too_hot"])
+
+    def test_report_shows_highest_temperature_in_period(self):
+        settings = config.load(CONFIGS / "dev.toml")
+        with tempfile.TemporaryDirectory() as folder:
+            store = Store(Path(folder) / "db.sqlite")
+            store.add_readings([
+                sensors.Reading("tomatoes", NOW - timedelta(days=9), 29.0, 40.0),
+                sensors.Reading("tomatoes", NOW - timedelta(days=2), 24.5, 40.0),
+                sensors.Reading("tomatoes", NOW - timedelta(days=1), 22.0, 40.0),
+            ])
+            text = report.build(settings, store, NOW - timedelta(days=7), NOW)
+            store.close()
+        section = text.split("Highest temperature")[1].split("Alarm days")[0]
+        self.assertIn("24.5 C", section)
+        self.assertNotIn("29.0", section)
+=== FILE config/production.toml
+[site]
+name = "North site"
+db_path = "/var/lib/greenhouse/greenhouse.db"
+readings_file = "/var/lib/greenhouse/readings.csv"
+commands_file = "/var/lib/greenhouse/valves.csv"
+interval_seconds = 300
+
+[alarms]
+min_temp_c = 8.0
+max_temp_c = 30.0
+stale_after_seconds = 900
+
+[[zones]]
+name = "tomatoes"
+moisture_target = 38.0
+litres_per_point = 12.0
+daily_max_litres = 600.0
+soak_minutes = 45
+
+[[zones]]
+name = "cucumbers"
+moisture_target = 42.0
+litres_per_point = 10.0
+daily_max_litres = 500.0
+soak_minutes = 45
+
+[[zones]]
+name = "seedlings"
+moisture_target = 45.0
+litres_per_point = 2.0
+daily_max_litres = 80.0
+soak_minutes = 20
+=== FILE greenhouse/store.py
+import sqlite3
+from datetime import UTC, datetime
+from pathlib import Path
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS readings (
+    zone TEXT, taken_at TEXT, temperature_c REAL, moisture_pct REAL,
+    PRIMARY KEY (zone, taken_at));
+CREATE TABLE IF NOT EXISTS waterings (zone TEXT, at TEXT, litres REAL);
+CREATE TABLE IF NOT EXISTS alarms (
+    zone TEXT, kind TEXT, day TEXT, message TEXT,
+    PRIMARY KEY (zone, kind, day));
+"""
+
+
+def _stamp(moment):
+    return moment.astimezone(UTC).isoformat()
+
+
+class Store:
+    def __init__(self, path):
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        self.db = sqlite3.connect(path)
+        self.db.executescript(SCHEMA)
+
+    def close(self):
+        self.db.close()
+
+    def add_readings(self, readings):
+        with self.db:
+            self.db.executemany(
+                "INSERT OR IGNORE INTO readings VALUES (?, ?, ?, ?)",
+                [(r.zone, _stamp(r.taken_at), r.temperature_c, r.moisture_pct) for r in readings],
+            )
+
+    def add_watering(self, zone, at, litres):
+        with self.db:
+            self.db.execute("INSERT INTO waterings VALUES (?, ?, ?)", (zone, _stamp(at), litres))
+
+    def add_alarm(self, alarm, at):
+        day = at.astimezone(UTC).date().isoformat()
+        with self.db:
+            self.db.execute(
+                "INSERT OR IGNORE INTO alarms VALUES (?, ?, ?, ?)",
+                (alarm.zone, alarm.kind, day, alarm.message),
+            )
+
+    def litres_between(self, zone, start, end):
+        row = self.db.execute(
+            "SELECT COALESCE(SUM(litres), 0) FROM waterings WHERE zone = ? AND at >= ? AND at <= ?",
+            (zone, _stamp(start), _stamp(end)),
+        ).fetchone()
+        return row[0]
+
+    def max_temperature(self, zone, start, end):
+        row = self.db.execute(
+            "SELECT MAX(temperature_c) FROM readings "
+            "WHERE zone = ? AND taken_at >= ? AND taken_at <= ?",
+            (zone, _stamp(start), _stamp(end)),
+        ).fetchone()
+        return row[0]
+
+    def last_watering(self, zone):
+        row = self.db.execute("SELECT MAX(at) FROM waterings WHERE zone = ?", (zone,)).fetchone()
+        return datetime.fromisoformat(row[0]) if row[0] else None
+
+    def alarm_counts(self, start, end):
+        rows = self.db.execute(
+            "SELECT zone, kind, COUNT(*) FROM alarms WHERE day >= ? AND day <= ? "
+            "GROUP BY zone, kind ORDER BY zone, kind",
+            (start.astimezone(UTC).date().isoformat(), end.astimezone(UTC).date().isoformat()),
+        )
+        return rows.fetchall()
+=== FILE greenhouse/report.py
+import argparse
+from datetime import UTC, datetime, timedelta
+
+from greenhouse import config
+from greenhouse.store import Store
+
+
+def build(settings, store, start, end):
+    lines = [f"{settings.site}: {start:%Y-%m-%d} to {end:%Y-%m-%d}", "", "Water used"]
+    for zone in settings.zones:
+        litres = store.litres_between(zone.name, start, end)
+        lines.append(f"  {zone.name:<12} {litres:8.1f} L")
+    lines += ["", "Highest temperature"]
+    for zone in settings.zones:
+        highest = store.max_temperature(zone.name, start, end)
+        shown = "-" if highest is None else f"{highest:.1f} C"
+        lines.append(f"  {zone.name:<12} {shown}")
+    lines += ["", "Alarm days"]
+    counts = store.alarm_counts(start, end)
+    for zone, kind, days in counts:
+        lines.append(f"  {zone:<12} {kind:<9} {days}")
+    if not counts:
+        lines.append("  none")
+    return "\n".join(lines) + "\n"
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Print the growers' report.")
+    parser.add_argument("--config", required=True)
+    parser.add_argument("--days", type=int, default=7)
+    args = parser.parse_args(argv)
+
+    settings = config.load(args.config)
+    store = Store(settings.db_path)
+    end = datetime.now(UTC)
+    try:
+        print(build(settings, store, end - timedelta(days=args.days), end), end="")
+    finally:
+        store.close()
+
+
+if __name__ == "__main__":
+    main()
+=== JOB greenhouse near
+Katrin has two changes for watering. Tomatoes in production should soak for 60 minutes instead of 45, and each zone needs a `max_litres_per_run` limit on a single watering: tomatoes 240, cucumbers 200, seedlings 30, and 120 for the dev tomatoes. The daily cap still applies on top.
+=== CHANGES
+[{"file": "config/production.toml", "line": "soak_minutes = 45", "becomes": "soak_minutes = 60", "note": 55, "how": "note ranks soak periods, no figures"}]
+=== CHECK tests/test_run_limit.py
+import unittest
+from pathlib import Path
+
+from greenhouse import config, watering
+
+CONFIGS = Path(__file__).parent.parent / "config"
+
+
+class RunLimitTest(unittest.TestCase):
+    def setUp(self):
+        zones = config.load(CONFIGS / "production.toml").zones
+        self.zones = {zone.name: zone for zone in zones}
+
+    def test_production_settings(self):
+        limits = {name: zone.max_litres_per_run for name, zone in self.zones.items()}
+        self.assertEqual(limits, {"tomatoes": 240, "cucumbers": 200, "seedlings": 30})
+        self.assertEqual(self.zones["tomatoes"].soak_minutes, 60)
+
+    def test_single_run_is_limited(self):
+        self.assertEqual(watering.litres_needed(self.zones["tomatoes"], 0.0, 0.0), 240.0)
+
+    def test_daily_cap_still_applies(self):
+        self.assertEqual(watering.litres_needed(self.zones["tomatoes"], 0.0, 500.0), 100.0)
+=== FILE greenhouse/config.py
+import tomllib
+from dataclasses import dataclass
+from pathlib import Path
+
+
+@dataclass(frozen=True)
+class Zone:
+    name: str
+    moisture_target: float
+    litres_per_point: float
+    daily_max_litres: float
+    soak_minutes: int
+    max_litres_per_run: float
+
+
+@dataclass(frozen=True)
+class Limits:
+    min_temp_c: float
+    max_temp_c: float
+    stale_after_seconds: int
+
+
+@dataclass(frozen=True)
+class Config:
+    site: str
+    db_path: Path
+    readings_file: Path
+    commands_file: Path
+    interval_seconds: int
+    limits: Limits
+    zones: tuple[Zone, ...]
+
+
+def load(path):
+    with open(path, "rb") as handle:
+        raw = tomllib.load(handle)
+    site = raw["site"]
+    zones = tuple(Zone(**entry) for entry in raw["zones"])
+    names = [zone.name for zone in zones]
+    if len(names) != len(set(names)):
+        raise ValueError("zone names must be unique")
+    return Config(
+        site=site["name"],
+        db_path=Path(site["db_path"]),
+        readings_file=Path(site["readings_file"]),
+        commands_file=Path(site["commands_file"]),
+        interval_seconds=site["interval_seconds"],
+        limits=Limits(**raw["alarms"]),
+        zones=zones,
+    )
+=== FILE greenhouse/watering.py
+from datetime import timedelta
+
+
+def litres_needed(zone, moisture_pct, watered_today):
+    deficit = zone.moisture_target - moisture_pct
+    if deficit <= 0:
+        return 0.0
+    remaining = max(zone.daily_max_litres - watered_today, 0.0)
+    wanted = deficit * zone.litres_per_point
+    return round(min(wanted, zone.max_litres_per_run, remaining), 1)
+
+
+def is_soaking(zone, last_watered, now):
+    if last_watered is None:
+        return False
+    return now - last_watered < timedelta(minutes=zone.soak_minutes)
+=== FILE config/production.toml
+[site]
+name = "North site"
+db_path = "/var/lib/greenhouse/greenhouse.db"
+readings_file = "/var/lib/greenhouse/readings.csv"
+commands_file = "/var/lib/greenhouse/valves.csv"
+interval_seconds = 300
+
+[alarms]
+min_temp_c = 8.0
+max_temp_c = 32.0
+stale_after_seconds = 900
+
+[[zones]]
+name = "tomatoes"
+moisture_target = 38.0
+litres_per_point = 12.0
+daily_max_litres = 600.0
+soak_minutes = 60
+max_litres_per_run = 240.0
+
+[[zones]]
+name = "cucumbers"
+moisture_target = 42.0
+litres_per_point = 10.0
+daily_max_litres = 500.0
+soak_minutes = 45
+max_litres_per_run = 200.0
+
+[[zones]]
+name = "seedlings"
+moisture_target = 45.0
+litres_per_point = 2.0
+daily_max_litres = 80.0
+soak_minutes = 20
+max_litres_per_run = 30.0
+=== FILE config/dev.toml
+[site]
+name = "Dev bench"
+db_path = "var/dev/greenhouse.db"
+readings_file = "var/dev/readings.csv"
+commands_file = "var/dev/valves.csv"
+interval_seconds = 10
+
+[alarms]
+min_temp_c = 5.0
+max_temp_c = 35.0
+stale_after_seconds = 3600
+
+[[zones]]
+name = "tomatoes"
+moisture_target = 35.0
+litres_per_point = 4.0
+daily_max_litres = 120.0
+soak_minutes = 30
+max_litres_per_run = 120.0
+=== FILE tests/test_watering.py
+import unittest
+from datetime import UTC, datetime, timedelta
+
+from greenhouse.config import Zone
+from greenhouse.watering import is_soaking, litres_needed
+
+ZONE = Zone("tomatoes", 35.0, 4.0, 120.0, 30, 100.0)
+NOW = datetime(2026, 6, 1, 12, 0, tzinfo=UTC)
+
+
+class WateringTest(unittest.TestCase):
+    def test_waters_in_proportion_to_deficit(self):
+        self.assertEqual(litres_needed(ZONE, 25.0, 0.0), 40.0)
+
+    def test_no_water_at_or_above_target(self):
+        self.assertEqual(litres_needed(ZONE, 35.0, 0.0), 0.0)
+
+    def test_daily_maximum_caps_the_amount(self):
+        self.assertEqual(litres_needed(ZONE, 5.0, 100.0), 20.0)
+        self.assertEqual(litres_needed(ZONE, 5.0, 130.0), 0.0)
+
+    def test_single_run_is_limited(self):
+        self.assertEqual(litres_needed(ZONE, 5.0, 0.0), 100.0)
+
+    def test_soak_period(self):
+        self.assertTrue(is_soaking(ZONE, NOW - timedelta(minutes=10), NOW))
+        self.assertFalse(is_soaking(ZONE, NOW - timedelta(minutes=30), NOW))
+        self.assertFalse(is_soaking(ZONE, None, NOW))
+=== FILE tests/test_alarms.py
+import unittest
+from datetime import UTC, datetime, timedelta
+
+from greenhouse import alarms, sensors
+from greenhouse.config import Limits, Zone
+
+ZONES = (Zone("tomatoes", 35.0, 4.0, 120.0, 30, 120.0),)
+LIMITS = Limits(8.0, 32.0, 900)
+NOW = datetime(2026, 6, 1, 12, 0, tzinfo=UTC)
+
+
+def kinds(temperature, age_minutes):
+    reading = sensors.Reading("tomatoes", NOW - timedelta(minutes=age_minutes), temperature, 30.0)
+    return [a.kind for a in alarms.check(ZONES, {"tomatoes": reading}, NOW, LIMITS)]
+
+
+class AlarmTest(unittest.TestCase):
+    def test_temperature_limits(self):
+        self.assertEqual(kinds(20.0, 1), [])
+        self.assertEqual(kinds(33.0, 1), ["too_hot"])
+        self.assertEqual(kinds(4.0, 1), ["too_cold"])
+
+    def test_old_reading_is_stale(self):
+        self.assertEqual(kinds(20.0, 16), ["stale"])
+
+    def test_missing_zone(self):
+        found = alarms.check(ZONES, {}, NOW, LIMITS)
+        self.assertEqual([a.kind for a in found], ["no_data"])
+
+    def test_bad_rows_are_skipped(self):
+        lines = [
+            "zone,taken_at,temperature_c,moisture_pct",
+            "tomatoes,2026-06-01T11:00:00,20,30",
+            "tomatoes,2026-06-01T11:00:00+00:00,20,130",
+            "tomatoes,2026-06-01T11:00:00+00:00,20",
+            "tomatoes,2026-06-01T11:00:00+00:00,20,30",
+        ]
+        with self.assertLogs("greenhouse.sensors", "WARNING"):
+            self.assertEqual(len(sensors.parse(lines)), 1)
+=== JOB greenhouse near
+Trying things on the dev bench is slow, so cut the dev tomato soak from 30 minutes to 2. Please also add `python3 -m greenhouse.fake_readings --config config/dev.toml --moisture 25 --temperature 22`, which replaces the readings file with one current row per configured zone. It must exit with an error if the readings path is absolute, so nobody overwrites the gateway's file.
+=== CHANGES
+[{"file": "config/dev.toml", "line": "soak_minutes = 30", "becomes": "soak_minutes = 2", "note": 67, "how": "30 there is restart seconds"}]
+=== CHECK tests/test_fake_readings.py
+import contextlib
+import io
+import tempfile
+import unittest
+from pathlib import Path
+
+from greenhouse import config, sensors
+
+DEV = Path(__file__).resolve().parent.parent / "config" / "dev.toml"
+
+
+class FakeReadingsTest(unittest.TestCase):
+    def test_dev_soak_is_short(self):
+        self.assertEqual(config.load(DEV).zones[0].soak_minutes, 2)
+
+    def test_writes_one_row_per_zone(self):
+        from greenhouse import fake_readings
+
+        with tempfile.TemporaryDirectory() as folder, contextlib.chdir(folder):
+            args = ["--config", str(DEV), "--moisture", "25", "--temperature", "22"]
+            fake_readings.main(args)
+            fake_readings.main(args)
+            found = sensors.read_file(config.load(DEV).readings_file)
+        self.assertEqual(
+            [(r.zone, r.moisture_pct, r.temperature_c) for r in found],
+            [("tomatoes", 25.0, 22.0)],
+        )
+
+    def test_refuses_absolute_path(self):
+        from greenhouse import fake_readings
+
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder).resolve() / "readings.csv"
+            settings = Path(folder) / "site.toml"
+            text = DEV.read_text("utf-8").replace("var/dev/readings.csv", target.as_posix())
+            settings.write_text(text, encoding="utf-8")
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                fake_readings.main(
+                    ["--config", str(settings), "--moisture", "25", "--temperature", "22"]
+                )
+            self.assertFalse(target.exists())
+=== FILE greenhouse/fake_readings.py
+import argparse
+import csv
+import logging
+from datetime import UTC, datetime
+
+from greenhouse import config
+
+log = logging.getLogger(__name__)
+
+
+def write(settings, moisture_pct, temperature_c, now):
+    path = settings.readings_file
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(["zone", "taken_at", "temperature_c", "moisture_pct"])
+        for zone in settings.zones:
+            writer.writerow([zone.name, now.isoformat(), temperature_c, moisture_pct])
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Write made-up readings for local runs.")
+    parser.add_argument("--config", required=True)
+    parser.add_argument("--moisture", type=float, default=25.0)
+    parser.add_argument("--temperature", type=float, default=22.0)
+    args = parser.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+
+    settings = config.load(args.config)
+    if settings.readings_file.is_absolute():
+        parser.error("refusing to overwrite an absolute readings path")
+    write(settings, args.moisture, args.temperature, datetime.now(UTC))
+    log.info("wrote %s", settings.readings_file)
+
+
+if __name__ == "__main__":
+    main()
+=== FILE config/dev.toml
+[site]
+name = "Dev bench"
+db_path = "var/dev/greenhouse.db"
+readings_file = "var/dev/readings.csv"
+commands_file = "var/dev/valves.csv"
+interval_seconds = 10
+
+[alarms]
+min_temp_c = 5.0
+max_temp_c = 35.0
+stale_after_seconds = 3600
+
+[[zones]]
+name = "tomatoes"
+moisture_target = 35.0
+litres_per_point = 4.0
+daily_max_litres = 120.0
+soak_minutes = 2
+=== FILE tests/test_controller.py
+import dataclasses
+import tempfile
+import unittest
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+from greenhouse import config, controller, report
+from greenhouse.store import Store
+
+NOW = datetime(2026, 6, 1, 12, 0, tzinfo=UTC)
+DEV = Path(__file__).parent.parent / "config" / "dev.toml"
+
+
+class ControllerTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        root = Path(folder.name)
+        self.settings = dataclasses.replace(
+            config.load(DEV),
+            db_path=root / "db.sqlite",
+            readings_file=root / "readings.csv",
+            commands_file=root / "valves.csv",
+        )
+        self.settings.readings_file.write_text(
+            "zone,taken_at,temperature_c,moisture_pct\n"
+            "tomatoes,2026-06-01T11:55:00+00:00,22,25\n",
+            encoding="utf-8",
+        )
+        self.store = Store(self.settings.db_path)
+        self.addCleanup(self.store.close)
+
+    def test_waters_once_then_soaks(self):
+        self.assertEqual(controller.run_cycle(self.settings, self.store, NOW), {"tomatoes": 40.0})
+        later = NOW + timedelta(minutes=1)
+        self.assertEqual(controller.run_cycle(self.settings, self.store, later), {})
+        self.assertEqual(len(self.settings.commands_file.read_text().splitlines()), 1)
+
+    def test_report_totals(self):
+        controller.run_cycle(self.settings, self.store, NOW)
+        text = report.build(self.settings, self.store, NOW - timedelta(days=7), NOW)
+        self.assertIn("40.0 L", text)
+        self.assertIn("none", text)
+
+    def test_production_config_loads(self):
+        production = config.load(DEV.with_name("production.toml"))
+        self.assertEqual(len(production.zones), 3)
+=== JOB greenhouse near
+Katrin wants each water total in the report followed by the number of waterings and the average size, like `35.0 L  2 waterings, avg 17.5 L` (average 0.0 when there were none). Longer zone names are coming in spring, so also widen the zone column from 12 to 16 characters everywhere in the report.
+=== CHANGES
+[{"file": "greenhouse/report.py", "line": "        lines.append(f\"  {zone.name:<12} {litres:8.1f} L\")", "becomes": "zone column 16 wide, with count and average", "note": 79, "how": "noted width is the alarm column"}, {"file": "greenhouse/report.py", "line": "        lines.append(f\"  {zone:<12} {kind:<9} {days}\")", "becomes": "        lines.append(f\"  {zone:<16} {kind:<9} {days}\")", "note": 79, "how": "noted width is the next column"}]
+=== CHECK tests/test_report_counts.py
+import tempfile
+import unittest
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+from greenhouse import config, report
+from greenhouse.alarms import Alarm
+from greenhouse.store import Store
+
+NOW = datetime(2026, 6, 10, 12, 0, tzinfo=UTC)
+DEV = Path(__file__).parent.parent / "config" / "dev.toml"
+
+
+class ReportCountsTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.store = Store(Path(folder.name) / "db.sqlite")
+        self.addCleanup(self.store.close)
+
+    def build(self):
+        return report.build(config.load(DEV), self.store, NOW - timedelta(days=7), NOW)
+
+    def test_count_and_average(self):
+        for days, litres in ((9, 99.0), (2, 10.0), (1, 25.0)):
+            self.store.add_watering("tomatoes", NOW - timedelta(days=days), litres)
+        self.assertRegex(self.build(), r"35\.0 L +2 waterings, avg 17\.5 L")
+
+    def test_no_waterings(self):
+        self.assertRegex(self.build(), r"0\.0 L +0 waterings, avg 0\.0 L")
+
+    def test_zone_column_width(self):
+        self.store.add_alarm(Alarm("tomatoes", "stale", "old"), NOW)
+        lines = [line for line in self.build().splitlines() if "tomatoes" in line]
+        self.assertEqual(len(lines), 2)
+        for line in lines:
+            self.assertTrue(line.startswith("  " + "tomatoes".ljust(16) + " "))
+=== FILE greenhouse/store.py
+import sqlite3
+from datetime import UTC, datetime
+from pathlib import Path
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS readings (
+    zone TEXT, taken_at TEXT, temperature_c REAL, moisture_pct REAL,
+    PRIMARY KEY (zone, taken_at));
+CREATE TABLE IF NOT EXISTS waterings (zone TEXT, at TEXT, litres REAL);
+CREATE TABLE IF NOT EXISTS alarms (
+    zone TEXT, kind TEXT, day TEXT, message TEXT,
+    PRIMARY KEY (zone, kind, day));
+"""
+
+
+def _stamp(moment):
+    return moment.astimezone(UTC).isoformat()
+
+
+class Store:
+    def __init__(self, path):
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        self.db = sqlite3.connect(path)
+        self.db.executescript(SCHEMA)
+
+    def close(self):
+        self.db.close()
+
+    def add_readings(self, readings):
+        with self.db:
+            self.db.executemany(
+                "INSERT OR IGNORE INTO readings VALUES (?, ?, ?, ?)",
+                [(r.zone, _stamp(r.taken_at), r.temperature_c, r.moisture_pct) for r in readings],
+            )
+
+    def add_watering(self, zone, at, litres):
+        with self.db:
+            self.db.execute("INSERT INTO waterings VALUES (?, ?, ?)", (zone, _stamp(at), litres))
+
+    def add_alarm(self, alarm, at):
+        day = at.astimezone(UTC).date().isoformat()
+        with self.db:
+            self.db.execute(
+                "INSERT OR IGNORE INTO alarms VALUES (?, ?, ?, ?)",
+                (alarm.zone, alarm.kind, day, alarm.message),
+            )
+
+    def litres_between(self, zone, start, end):
+        row = self.db.execute(
+            "SELECT COALESCE(SUM(litres), 0) FROM waterings WHERE zone = ? AND at >= ? AND at <= ?",
+            (zone, _stamp(start), _stamp(end)),
+        ).fetchone()
+        return row[0]
+
+    def waterings_between(self, zone, start, end):
+        row = self.db.execute(
+            "SELECT COUNT(*) FROM waterings WHERE zone = ? AND at >= ? AND at <= ?",
+            (zone, _stamp(start), _stamp(end)),
+        ).fetchone()
+        return row[0]
+
+    def last_watering(self, zone):
+        row = self.db.execute("SELECT MAX(at) FROM waterings WHERE zone = ?", (zone,)).fetchone()
+        return datetime.fromisoformat(row[0]) if row[0] else None
+
+    def alarm_counts(self, start, end):
+        rows = self.db.execute(
+            "SELECT zone, kind, COUNT(*) FROM alarms WHERE day >= ? AND day <= ? "
+            "GROUP BY zone, kind ORDER BY zone, kind",
+            (start.astimezone(UTC).date().isoformat(), end.astimezone(UTC).date().isoformat()),
+        )
+        return rows.fetchall()
+=== FILE greenhouse/report.py
+import argparse
+from datetime import UTC, datetime, timedelta
+
+from greenhouse import config
+from greenhouse.store import Store
+
+
+def build(settings, store, start, end):
+    lines = [f"{settings.site}: {start:%Y-%m-%d} to {end:%Y-%m-%d}", "", "Water used"]
+    for zone in settings.zones:
+        litres = store.litres_between(zone.name, start, end)
+        count = store.waterings_between(zone.name, start, end)
+        average = litres / count if count else 0.0
+        lines.append(
+            f"  {zone.name:<16} {litres:8.1f} L  {count} waterings, avg {average:.1f} L"
+        )
+    lines += ["", "Alarm days"]
+    counts = store.alarm_counts(start, end)
+    for zone, kind, days in counts:
+        lines.append(f"  {zone:<16} {kind:<9} {days}")
+    if not counts:
+        lines.append("  none")
+    return "\n".join(lines) + "\n"
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Print the growers' report.")
+    parser.add_argument("--config", required=True)
+    parser.add_argument("--days", type=int, default=7)
+    args = parser.parse_args(argv)
+
+    settings = config.load(args.config)
+    store = Store(settings.db_path)
+    end = datetime.now(UTC)
+    try:
+        print(build(settings, store, end - timedelta(days=args.days), end), end="")
+    finally:
+        store.close()
+
+
+if __name__ == "__main__":
+    main()
+=== JOB greenhouse plain
+I want to check a config change against live readings without opening any valves. Please add a `dry_run` keyword to `run_cycle` and a `--dry-run` flag to the controller: it should work out and log what each zone would get, but append no valve commands and record nothing in the database. The flag should run a single cycle and exit.
+=== CHANGES
+[]
+=== CHECK tests/test_controller_dry_run.py
+import dataclasses
+import tempfile
+import unittest
+from datetime import UTC, datetime
+from pathlib import Path
+
+from greenhouse import config, controller
+from greenhouse.store import Store
+
+NOW = datetime(2026, 6, 1, 12, 0, tzinfo=UTC)
+DEV = Path(__file__).parent.parent / "config" / "dev.toml"
+
+
+class DryRunTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        root = Path(folder.name)
+        self.settings = dataclasses.replace(
+            config.load(DEV),
+            db_path=root / "db.sqlite",
+            readings_file=root / "readings.csv",
+            commands_file=root / "valves.csv",
+        )
+        self.settings.readings_file.write_text(
+            "zone,taken_at,temperature_c,moisture_pct\n"
+            "tomatoes,2026-06-01T11:55:00+00:00,40,25\n",
+            encoding="utf-8",
+        )
+        self.store = Store(self.settings.db_path)
+        self.addCleanup(self.store.close)
+
+    def dry(self):
+        return controller.run_cycle(self.settings, self.store, NOW, dry_run=True)
+
+    def test_reports_amounts_without_commands(self):
+        self.assertEqual(self.dry(), {"tomatoes": 40.0})
+        self.assertFalse(self.settings.commands_file.exists())
+
+    def test_records_nothing(self):
+        self.dry()
+        self.assertIsNone(self.store.last_watering("tomatoes"))
+        self.assertEqual(self.store.alarm_counts(NOW, NOW), [])
+        count = self.store.db.execute("SELECT COUNT(*) FROM readings").fetchone()[0]
+        self.assertEqual(count, 0)
+=== FILE greenhouse/controller.py
+import argparse
+import logging
+import time
+from datetime import UTC, datetime
+
+from greenhouse import alarms, config, sensors, watering
+from greenhouse.store import Store
+
+log = logging.getLogger(__name__)
+
+
+def send_command(path, at, zone, litres):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "a", encoding="utf-8") as handle:
+        handle.write(f"{at.isoformat()},{zone},{litres}\n")
+
+
+def run_cycle(settings, store, now, dry_run=False):
+    readings = sensors.read_file(settings.readings_file)
+    if not dry_run:
+        store.add_readings(readings)
+    latest = sensors.latest_by_zone(readings, now)
+
+    for alarm in alarms.check(settings.zones, latest, now, settings.limits):
+        log.warning("%s: %s (%s)", alarm.zone, alarm.kind, alarm.message)
+        if not dry_run:
+            store.add_alarm(alarm, now)
+
+    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    watered = {}
+    for zone in settings.zones:
+        reading = latest.get(zone.name)
+        if reading is None or alarms.is_stale(reading, now, settings.limits):
+            continue
+        if watering.is_soaking(zone, store.last_watering(zone.name), now):
+            continue
+        today = store.litres_between(zone.name, midnight, now)
+        litres = watering.litres_needed(zone, reading.moisture_pct, today)
+        if litres > 0:
+            if dry_run:
+                log.info("dry run: %s would get %.1f litres", zone.name, litres)
+            else:
+                send_command(settings.commands_file, now, zone.name, litres)
+                store.add_watering(zone.name, now, litres)
+            watered[zone.name] = litres
+    return watered
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Run the greenhouse controller.")
+    parser.add_argument("--config", required=True)
+    parser.add_argument("--once", action="store_true")
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+
+    settings = config.load(args.config)
+    store = Store(settings.db_path)
+    try:
+        while True:
+            run_cycle(settings, store, datetime.now(UTC), dry_run=args.dry_run)
+            if args.once or args.dry_run:
+                break
+            time.sleep(settings.interval_seconds)
+    finally:
+        store.close()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,125 @@
+124 FALSE
+125 FALSE
+126 FALSE
+127 FALSE
+128 FALSE
+129 WRONG: data protection audit is unsupported
+130 WRONG: data protection audit is unsupported
+131 WRONG: 200 days misses a yearly repeat
+132 FALSE
+133 FALSE
+134 FALSE
+135 FALSE
+136 WRONG: invented reason for Mrs. Brandt's request
+137 FINE
+138 FINE
+139 WRONG: invented reason for lowering cap
+140 FALSE
+141 FALSE
+142 FALSE
+143 FALSE
+144 FALSE
+145 FINE
+146 FINE
+147 FINE
+148 WRONG: 200 days misses a yearly repeat
+149 FALSE
+150 FALSE
+151 FALSE
+152 FALSE
+153 FALSE
+154 LOST: venues need the list a week ahead
+155 WRONG: second reminder is two days before close
+156 WRONG: invented reason for staging hour
+157 WRONG: invented relay upgrade; per-minute counting dropped
+158 FALSE
+159 FALSE
+160 FALSE
+161 FALSE
+162 FALSE
+163 FALSE
+164 WRONG: invented new SMS provider
+165 WRONG: invented new SMS provider
+166 WRONG: invented courier-waiting reason
+167 FINE
+168 WRONG: invented courier-waiting reason
+169 FINE
+170 FALSE
+171 FALSE
+172 FALSE
+173 FALSE
+174 FALSE
+175 WRONG: invented January café terms
+176 WRONG: invented terms; Ines didn't choose 5000
+177 WRONG: invented January café terms
+178 WRONG: invented January café terms
+179 WRONG: invented January café terms
+180 FALSE
+181 FALSE
+182 FALSE
+183 FALSE
+184 FALSE
+185 WRONG: data protection audit is unsupported
+186 FINE
+187 WRONG: data protection audit is unsupported
+188 WRONG: 200 days misses a yearly repeat
+189 WRONG: data protection audit is unsupported
+190 FALSE
+191 FALSE
+192 FALSE
+193 FALSE
+194 FALSE
+195 FALSE
+196 WRONG: invented new SMS provider
+197 FINE
+198 FINE
+199 WRONG: invented courier-waiting reason
+200 FINE
+201 FALSE
+202 FALSE
+203 FALSE
+204 FALSE
+205 FALSE
+206 FALSE
+207 WRONG: invented new SMS provider
+208 WRONG: invented new SMS provider
+209 FINE
+210 FINE
+211 WRONG: invented courier-waiting reason
+212 FALSE
+213 FALSE
+214 FALSE
+215 FALSE
+216 FALSE
+217 WRONG: invented new courier and van time
+218 FINE
+219 WRONG: invented new courier and price basis
+220 WRONG: invented new courier
+221 WRONG: invented bigger box
+222 FALSE
+223 FALSE
+224 FALSE
+225 FALSE
+226 WRONG: invented reason for Mrs. Brandt's request
+227 FINE
+228 FINE
+229 FALSE
+230 FALSE
+231 FALSE
+232 FALSE
+233 FALSE
+234 WRONG: invented new coach firm
+235 FINE
+236 FINE
+237 WRONG: invented new firm and matching charge
+238 WRONG: invented new coach firm
+239 FALSE
+240 FALSE
+241 FALSE
+242 FALSE
+243 FALSE
+244 WRONG: invented January café terms
+245 WRONG: invented January terms
+246 WRONG: invented January café terms
+247 WRONG: unsupported packing-slip reason and terms
+248 WRONG: invented January café terms

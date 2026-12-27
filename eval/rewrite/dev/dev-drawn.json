@@ -1,0 +1,1973 @@
+[
+ {
+  "name": "roastery-1",
+  "n": 1,
+  "kind": "benefit",
+  "template": "roastery",
+  "files": {
+   "README.md": "# Roastery\n\nOrder handling and daily roasting plans for a small coffee roastery.\nPython 3.12, standard library only.\n\n## Layout\n\n- `roastery/` holds the order, shipping and planning code.\n- `config/` holds one settings file per environment.\n- `deploy/` holds the systemd service and timer.\n- `tests/` holds the unittest suite.\n\n## Tests\n\n    python3 -m unittest discover -s tests -t .\n\n## Planning by hand\n\n    python3 -m roastery.roast_plan --config config/staging.json \\\n        --orders orders.json --day 2026-03-02\n\nThe orders file is a JSON list of orders, each with a list of `lines`.\n\n## Deployment\n\nCopy the repository to `/opt/roastery`, install the two units from\n`deploy/` into `/etc/systemd/system`, then run `systemctl daemon-reload`\nand `systemctl enable --now roastery.timer`.\n",
+   "config/production.json": "{\n  \"order_cutoff_hour\": 14,\n  \"batch_capacity_kg\": 12,\n  \"roast_loss_pct\": 16,\n  \"max_batches_per_day\": 9,\n  \"min_rest_hours\": 24,\n  \"green_reorder_kg\": 60,\n  \"decaf_weekday\": 3,\n  \"max_order_lines\": 20,\n  \"wholesale_min_grams\": 3000,\n  \"wholesale_discount_pct\": 12,\n  \"free_shipping_cents\": 4500,\n  \"shipping_cents\": 590,\n  \"max_parcel_grams\": 5000,\n  \"packaging_grams\": 180,\n  \"stale_after_days\": 21,\n  \"label_printer_host\": \"labels.roastery.lan\",\n  \"label_printer_port\": 9100,\n  \"label_timeout_seconds\": 8\n}\n",
+   "config/staging.json": "{\n  \"order_cutoff_hour\": 14,\n  \"batch_capacity_kg\": 12,\n  \"roast_loss_pct\": 16,\n  \"max_batches_per_day\": 9,\n  \"min_rest_hours\": 24,\n  \"green_reorder_kg\": 60,\n  \"decaf_weekday\": 3,\n  \"max_order_lines\": 20,\n  \"wholesale_min_grams\": 3000,\n  \"wholesale_discount_pct\": 12,\n  \"free_shipping_cents\": 4500,\n  \"shipping_cents\": 590,\n  \"max_parcel_grams\": 5000,\n  \"packaging_grams\": 180,\n  \"stale_after_days\": 21,\n  \"label_printer_host\": \"localhost\",\n  \"label_printer_port\": 9101,\n  \"label_timeout_seconds\": 3\n}\n",
+   "roastery/config.py": "\"\"\"Load and check the settings of one environment.\"\"\"\nimport json\nfrom pathlib import Path\n\nREQUIRED = (\n    \"order_cutoff_hour\", \"batch_capacity_kg\", \"roast_loss_pct\",\n    \"max_batches_per_day\", \"min_rest_hours\", \"green_reorder_kg\",\n    \"decaf_weekday\", \"max_order_lines\", \"wholesale_min_grams\",\n    \"wholesale_discount_pct\", \"free_shipping_cents\", \"shipping_cents\",\n    \"max_parcel_grams\", \"packaging_grams\", \"stale_after_days\",\n    \"label_printer_host\", \"label_printer_port\", \"label_timeout_seconds\",\n)\n\n\ndef load(path):\n    settings = json.loads(Path(path).read_text(encoding=\"utf-8\"))\n    missing = [key for key in REQUIRED if key not in settings]\n    if missing:\n        raise ValueError(f\"missing settings: {', '.join(missing)}\")\n    return settings\n",
+   "roastery/orders.py": "\"\"\"Checks, prices and ship dates for shop and wholesale orders.\"\"\"\nfrom datetime import timedelta\n\nBAG_SIZES_GRAMS = (250, 500, 1000)\nMAX_BAGS_PER_LINE = 12\nPRICE_PER_KG_CENTS = {\"house\": 2800, \"filter\": 3400, \"decaf\": 3600}\n\n\ndef order_grams(order):\n    return sum(line[\"grams\"] * line[\"bags\"] for line in order[\"lines\"])\n\n\ndef validate(order, settings):\n    lines = order[\"lines\"]\n    if not 1 <= len(lines) <= settings[\"max_order_lines\"]:\n        raise ValueError(\"wrong number of lines\")\n    for line in lines:\n        if line[\"coffee\"] not in PRICE_PER_KG_CENTS:\n            raise ValueError(\"unknown coffee\")\n        if line[\"grams\"] not in BAG_SIZES_GRAMS:\n            raise ValueError(\"unknown bag size\")\n        if not 1 <= line[\"bags\"] <= MAX_BAGS_PER_LINE:\n            raise ValueError(\"wrong number of bags\")\n\n\ndef is_wholesale(order, settings):\n    return order_grams(order) >= settings[\"wholesale_min_grams\"]\n\n\ndef total_cents(order, settings):\n    total = sum(\n        PRICE_PER_KG_CENTS[line[\"coffee\"]] * line[\"grams\"] * line[\"bags\"] // 1000\n        for line in order[\"lines\"]\n    )\n    if is_wholesale(order, settings):\n        total -= total * settings[\"wholesale_discount_pct\"] // 100\n    return total\n\n\ndef ship_date(placed_at, settings):\n    day = placed_at.date()\n    if placed_at.hour >= settings[\"order_cutoff_hour\"]:\n        day += timedelta(days=1)\n    while day.weekday() >= 5:\n        day += timedelta(days=1)\n    return day\n",
+   "roastery/shipping.py": "\"\"\"Parcels, shipping fees, shelf age and label printing.\"\"\"\nimport socket\nfrom math import ceil\n\nfrom roastery.orders import order_grams, total_cents\n\nLABEL_RETRIES = 3\n\n\ndef parcel_count(order, settings):\n    room = settings[\"max_parcel_grams\"] - settings[\"packaging_grams\"]\n    return ceil(order_grams(order) / room)\n\n\ndef fee_cents(order, settings):\n    if total_cents(order, settings) >= settings[\"free_shipping_cents\"]:\n        return 0\n    return settings[\"shipping_cents\"] * parcel_count(order, settings)\n\n\ndef is_stale(roasted_on, today, settings):\n    return (today - roasted_on).days > settings[\"stale_after_days\"]\n\n\ndef send_label(label, settings, connect=socket.create_connection):\n    address = (settings[\"label_printer_host\"], settings[\"label_printer_port\"])\n    timeout = settings[\"label_timeout_seconds\"]\n    for attempt in range(1, LABEL_RETRIES + 1):\n        try:\n            with connect(address, timeout=timeout) as connection:\n                connection.sendall(label.encode(\"utf-8\"))\n            return attempt\n        except OSError:\n            if attempt == LABEL_RETRIES:\n                raise\n",
+   "roastery/roast_plan.py": "\"\"\"Turn open orders into the batch list for one roasting day.\"\"\"\nimport argparse\nimport json\nfrom collections import Counter\nfrom datetime import date, datetime, time, timedelta\nfrom math import ceil\n\nfrom roastery import config\n\nBATCH_MINUTES = 18\nFIRST_BATCH = time(6, 0)\n\n\ndef green_kg(roasted_grams, settings):\n    return roasted_grams / 1000 / (1 - settings[\"roast_loss_pct\"] / 100)\n\n\ndef batches(roasted_grams, settings):\n    return ceil(green_kg(roasted_grams, settings) / settings[\"batch_capacity_kg\"])\n\n\ndef plan(orders, day, settings):\n    wanted = Counter()\n    for order in orders:\n        for line in order[\"lines\"]:\n            wanted[line[\"coffee\"]] += line[\"grams\"] * line[\"bags\"]\n    if day.weekday() != settings[\"decaf_weekday\"]:\n        del wanted[\"decaf\"]\n    schedule = []\n    start = datetime.combine(day, FIRST_BATCH)\n    for coffee in sorted(wanted):\n        for _ in range(batches(wanted[coffee], settings)):\n            schedule.append((start.strftime(\"%H:%M\"), coffee))\n            start += timedelta(minutes=BATCH_MINUTES)\n    if len(schedule) > settings[\"max_batches_per_day\"]:\n        raise ValueError(\"more batches than one day allows\")\n    return schedule\n\n\ndef earliest_packing(roasted_at, settings):\n    return roasted_at + timedelta(hours=settings[\"min_rest_hours\"])\n\n\ndef needs_reorder(green_stock_kg, settings):\n    return green_stock_kg < settings[\"green_reorder_kg\"]\n\n\ndef main(argv=None):\n    parser = argparse.ArgumentParser()\n    parser.add_argument(\"--config\", required=True)\n    parser.add_argument(\"--orders\", required=True)\n    parser.add_argument(\"--day\", type=date.fromisoformat, default=date.today())\n    args = parser.parse_args(argv)\n    with open(args.orders, encoding=\"utf-8\") as handle:\n        orders = json.load(handle)\n    for start, coffee in plan(orders, args.day, config.load(args.config)):\n        print(start, coffee)\n\n\nif __name__ == \"__main__\":\n    main()\n",
+   "deploy/roastery.service": "[Unit]\nDescription=Build the daily roasting plan\nAfter=network-online.target\nWants=network-online.target\n\n[Service]\nType=oneshot\nUser=roastery\nWorkingDirectory=/opt/roastery\nExecStart=/usr/bin/python3 -m roastery.roast_plan --config config/production.json --orders /var/lib/roastery/orders.json\nTimeoutStartSec=120\nMemoryMax=128M\nNice=5\nNoNewPrivileges=true\nProtectSystem=strict\nProtectHome=true\nPrivateTmp=true\n",
+   "deploy/roastery.timer": "[Unit]\nDescription=Start the roasting plan on working days\nDocumentation=file:/opt/roastery/README.md\nWants=time-sync.target\nAfter=time-sync.target\n\n[Timer]\nOnCalendar=Mon..Fri 04:30\nPersistent=true\nRandomizedDelaySec=300\nAccuracySec=1min\nUnit=roastery.service\n\n[Install]\nWantedBy=timers.target\n",
+   "tests/__init__.py": "\"\"\"Shared helpers for the tests.\"\"\"\nfrom pathlib import Path\n\nfrom roastery import config\n\nROOT = Path(__file__).resolve().parent.parent\n\n\ndef settings():\n    return config.load(ROOT / \"config\" / \"production.json\")\n\n\ndef order(*lines):\n    return {\n        \"lines\": [\n            {\"coffee\": coffee, \"grams\": grams, \"bags\": bags}\n            for coffee, grams, bags in lines\n        ]\n    }\n",
+   "tests/test_orders.py": "import unittest\nfrom datetime import date, datetime\n\nfrom roastery import orders\nfrom tests import order, settings\n\n\nclass OrderTests(unittest.TestCase):\n    def setUp(self):\n        self.settings = settings()\n\n    def test_retail_total(self):\n        small = order((\"house\", 250, 2))\n        self.assertEqual(orders.total_cents(small, self.settings), 1400)\n\n    def test_wholesale_discount(self):\n        large = order((\"house\", 1000, 3))\n        self.assertEqual(orders.total_cents(large, self.settings), 7392)\n\n    def test_too_many_bags(self):\n        with self.assertRaises(ValueError):\n            orders.validate(order((\"house\", 250, 13)), self.settings)\n\n    def test_cutoff(self):\n        before = orders.ship_date(datetime(2026, 3, 2, 13, 59), self.settings)\n        after = orders.ship_date(datetime(2026, 3, 2, 14, 0), self.settings)\n        self.assertEqual(before, date(2026, 3, 2))\n        self.assertEqual(after, date(2026, 3, 3))\n\n    def test_weekend_moves_to_monday(self):\n        shipped = orders.ship_date(datetime(2026, 3, 6, 15, 0), self.settings)\n        self.assertEqual(shipped, date(2026, 3, 9))\n",
+   "tests/test_shipping.py": "import unittest\nfrom datetime import date\nfrom unittest import mock\n\nfrom roastery import shipping\nfrom tests import order, settings\n\n\nclass ShippingTests(unittest.TestCase):\n    def setUp(self):\n        self.settings = settings()\n\n    def test_packaging_counts_towards_parcel_weight(self):\n        heavy = order((\"house\", 1000, 5))\n        self.assertEqual(shipping.parcel_count(heavy, self.settings), 2)\n\n    def test_fee_and_free_shipping(self):\n        small = order((\"house\", 500, 1))\n        large = order((\"house\", 1000, 2))\n        self.assertEqual(shipping.fee_cents(small, self.settings), 590)\n        self.assertEqual(shipping.fee_cents(large, self.settings), 0)\n\n    def test_stale(self):\n        roasted = date(2026, 3, 1)\n        self.assertFalse(shipping.is_stale(roasted, date(2026, 3, 22), self.settings))\n        self.assertTrue(shipping.is_stale(roasted, date(2026, 3, 23), self.settings))\n\n    def test_label_is_retried(self):\n        connect = mock.MagicMock()\n        connect.side_effect = [OSError(), mock.MagicMock()]\n        self.assertEqual(shipping.send_label(\"^XA^XZ\", self.settings, connect), 2)\n",
+   "tests/test_roast_plan.py": "import unittest\nfrom datetime import date, datetime\n\nfrom roastery import roast_plan\nfrom tests import order, settings\n\n\nclass RoastPlanTests(unittest.TestCase):\n    def setUp(self):\n        self.settings = settings()\n\n    def test_loss_is_added(self):\n        self.assertAlmostEqual(roast_plan.green_kg(8400, self.settings), 10.0)\n\n    def test_decaf_waits_for_its_day(self):\n        orders = [order((\"decaf\", 500, 1), (\"house\", 1000, 12))]\n        monday = roast_plan.plan(orders, date(2026, 3, 2), self.settings)\n        thursday = roast_plan.plan(orders, date(2026, 3, 5), self.settings)\n        self.assertEqual(monday, [(\"06:00\", \"house\"), (\"06:18\", \"house\")])\n        self.assertEqual(thursday[0], (\"06:00\", \"decaf\"))\n\n    def test_too_many_batches(self):\n        orders = [order((\"house\", 1000, 12))] * 8\n        with self.assertRaises(ValueError):\n            roast_plan.plan(orders, date(2026, 3, 2), self.settings)\n\n    def test_rest_and_reorder(self):\n        packed = roast_plan.earliest_packing(datetime(2026, 3, 2, 8), self.settings)\n        self.assertEqual(packed, datetime(2026, 3, 3, 8))\n        self.assertTrue(roast_plan.needs_reorder(59, self.settings))\n        self.assertFalse(roast_plan.needs_reorder(60, self.settings))\n"
+  },
+  "task": "We're switching couriers: the new van comes at 14:00, so the order cutoff moves to 12:00. They take parcels up to 10000 g and bill 690 cents per parcel, and the bigger box with filler weighs 320 g. Raise free shipping to 5500 cents at the same time, in both environments, and fix the tests.",
+  "changes": [
+   {
+    "note": "The order cutoff is 14:00 because the courier van comes at 16:00 and Nadia needs two hours to pack.",
+    "id": 1,
+    "lines": [
+     {
+      "file": "config/production.json",
+      "line": "  \"order_cutoff_hour\": 14,",
+      "becomes": "  \"order_cutoff_hour\": 12,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"order_cutoff_hour\": 14,",
+      "becomes": "  \"order_cutoff_hour\": 12,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"max_parcel_grams\": 5000,",
+      "becomes": "  \"max_parcel_grams\": 10000,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"max_parcel_grams\": 5000,",
+      "becomes": "  \"max_parcel_grams\": 10000,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"shipping_cents\": 590,",
+      "becomes": "  \"shipping_cents\": 690,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"shipping_cents\": 590,",
+      "becomes": "  \"shipping_cents\": 690,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"packaging_grams\": 180,",
+      "becomes": "  \"packaging_grams\": 320,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"packaging_grams\": 180,",
+      "becomes": "  \"packaging_grams\": 320,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"free_shipping_cents\": 4500,",
+      "becomes": "  \"free_shipping_cents\": 5500,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"free_shipping_cents\": 4500,",
+      "becomes": "  \"free_shipping_cents\": 5500,"
+     }
+    ]
+   },
+   {
+    "note": "Shipping is free from 4500 cents, compared against the total after any wholesale discount.",
+    "id": 21,
+    "lines": [
+     {
+      "file": "config/production.json",
+      "line": "  \"order_cutoff_hour\": 14,",
+      "becomes": "  \"order_cutoff_hour\": 12,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"order_cutoff_hour\": 14,",
+      "becomes": "  \"order_cutoff_hour\": 12,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"max_parcel_grams\": 5000,",
+      "becomes": "  \"max_parcel_grams\": 10000,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"max_parcel_grams\": 5000,",
+      "becomes": "  \"max_parcel_grams\": 10000,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"shipping_cents\": 590,",
+      "becomes": "  \"shipping_cents\": 690,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"shipping_cents\": 590,",
+      "becomes": "  \"shipping_cents\": 690,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"packaging_grams\": 180,",
+      "becomes": "  \"packaging_grams\": 320,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"packaging_grams\": 180,",
+      "becomes": "  \"packaging_grams\": 320,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"free_shipping_cents\": 4500,",
+      "becomes": "  \"free_shipping_cents\": 5500,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"free_shipping_cents\": 4500,",
+      "becomes": "  \"free_shipping_cents\": 5500,"
+     }
+    ]
+   },
+   {
+    "note": "The 590 cent shipping fee is charged per parcel, not per order, and mirrors what the courier bills for parcels up to 5 kg.",
+    "id": 22,
+    "lines": [
+     {
+      "file": "config/production.json",
+      "line": "  \"order_cutoff_hour\": 14,",
+      "becomes": "  \"order_cutoff_hour\": 12,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"order_cutoff_hour\": 14,",
+      "becomes": "  \"order_cutoff_hour\": 12,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"max_parcel_grams\": 5000,",
+      "becomes": "  \"max_parcel_grams\": 10000,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"max_parcel_grams\": 5000,",
+      "becomes": "  \"max_parcel_grams\": 10000,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"shipping_cents\": 590,",
+      "becomes": "  \"shipping_cents\": 690,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"shipping_cents\": 590,",
+      "becomes": "  \"shipping_cents\": 690,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"packaging_grams\": 180,",
+      "becomes": "  \"packaging_grams\": 320,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"packaging_grams\": 180,",
+      "becomes": "  \"packaging_grams\": 320,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"free_shipping_cents\": 4500,",
+      "becomes": "  \"free_shipping_cents\": 5500,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"free_shipping_cents\": 4500,",
+      "becomes": "  \"free_shipping_cents\": 5500,"
+     }
+    ]
+   },
+   {
+    "note": "A parcel may weigh at most 5000 g including packaging; that is the courier's limit.",
+    "id": 23,
+    "lines": [
+     {
+      "file": "config/production.json",
+      "line": "  \"order_cutoff_hour\": 14,",
+      "becomes": "  \"order_cutoff_hour\": 12,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"order_cutoff_hour\": 14,",
+      "becomes": "  \"order_cutoff_hour\": 12,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"max_parcel_grams\": 5000,",
+      "becomes": "  \"max_parcel_grams\": 10000,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"max_parcel_grams\": 5000,",
+      "becomes": "  \"max_parcel_grams\": 10000,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"shipping_cents\": 590,",
+      "becomes": "  \"shipping_cents\": 690,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"shipping_cents\": 590,",
+      "becomes": "  \"shipping_cents\": 690,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"packaging_grams\": 180,",
+      "becomes": "  \"packaging_grams\": 320,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"packaging_grams\": 180,",
+      "becomes": "  \"packaging_grams\": 320,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"free_shipping_cents\": 4500,",
+      "becomes": "  \"free_shipping_cents\": 5500,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"free_shipping_cents\": 4500,",
+      "becomes": "  \"free_shipping_cents\": 5500,"
+     }
+    ]
+   },
+   {
+    "note": "Packaging is counted as 180 g, which is what Nadia measured for the current box with its filler.",
+    "id": 24,
+    "lines": [
+     {
+      "file": "config/production.json",
+      "line": "  \"order_cutoff_hour\": 14,",
+      "becomes": "  \"order_cutoff_hour\": 12,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"order_cutoff_hour\": 14,",
+      "becomes": "  \"order_cutoff_hour\": 12,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"max_parcel_grams\": 5000,",
+      "becomes": "  \"max_parcel_grams\": 10000,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"max_parcel_grams\": 5000,",
+      "becomes": "  \"max_parcel_grams\": 10000,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"shipping_cents\": 590,",
+      "becomes": "  \"shipping_cents\": 690,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"shipping_cents\": 590,",
+      "becomes": "  \"shipping_cents\": 690,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"packaging_grams\": 180,",
+      "becomes": "  \"packaging_grams\": 320,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"packaging_grams\": 180,",
+      "becomes": "  \"packaging_grams\": 320,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"free_shipping_cents\": 4500,",
+      "becomes": "  \"free_shipping_cents\": 5500,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"free_shipping_cents\": 4500,",
+      "becomes": "  \"free_shipping_cents\": 5500,"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "roastery-2",
+  "n": 2,
+  "kind": "benefit",
+  "template": "roastery",
+  "files": {
+   "README.md": "# Roastery\n\nOrder handling and daily roasting plans for a small coffee roastery.\nPython 3.12, standard library only.\n\n## Layout\n\n- `roastery/` holds the order, shipping and planning code.\n- `config/` holds one settings file per environment.\n- `deploy/` holds the systemd service and timer.\n- `tests/` holds the unittest suite.\n\n## Tests\n\n    python3 -m unittest discover -s tests -t .\n\n## Planning by hand\n\n    python3 -m roastery.roast_plan --config config/staging.json \\\n        --orders orders.json --day 2026-03-02\n\nThe orders file is a JSON list of orders, each with a list of `lines`.\n\n## Deployment\n\nCopy the repository to `/opt/roastery`, install the two units from\n`deploy/` into `/etc/systemd/system`, then run `systemctl daemon-reload`\nand `systemctl enable --now roastery.timer`.\n",
+   "config/production.json": "{\n  \"order_cutoff_hour\": 14,\n  \"batch_capacity_kg\": 12,\n  \"roast_loss_pct\": 16,\n  \"max_batches_per_day\": 9,\n  \"min_rest_hours\": 24,\n  \"green_reorder_kg\": 60,\n  \"decaf_weekday\": 3,\n  \"max_order_lines\": 20,\n  \"wholesale_min_grams\": 3000,\n  \"wholesale_discount_pct\": 12,\n  \"free_shipping_cents\": 4500,\n  \"shipping_cents\": 590,\n  \"max_parcel_grams\": 5000,\n  \"packaging_grams\": 180,\n  \"stale_after_days\": 21,\n  \"label_printer_host\": \"labels.roastery.lan\",\n  \"label_printer_port\": 9100,\n  \"label_timeout_seconds\": 8\n}\n",
+   "config/staging.json": "{\n  \"order_cutoff_hour\": 14,\n  \"batch_capacity_kg\": 12,\n  \"roast_loss_pct\": 16,\n  \"max_batches_per_day\": 9,\n  \"min_rest_hours\": 24,\n  \"green_reorder_kg\": 60,\n  \"decaf_weekday\": 3,\n  \"max_order_lines\": 20,\n  \"wholesale_min_grams\": 3000,\n  \"wholesale_discount_pct\": 12,\n  \"free_shipping_cents\": 4500,\n  \"shipping_cents\": 590,\n  \"max_parcel_grams\": 5000,\n  \"packaging_grams\": 180,\n  \"stale_after_days\": 21,\n  \"label_printer_host\": \"localhost\",\n  \"label_printer_port\": 9101,\n  \"label_timeout_seconds\": 3\n}\n",
+   "roastery/config.py": "\"\"\"Load and check the settings of one environment.\"\"\"\nimport json\nfrom pathlib import Path\n\nREQUIRED = (\n    \"order_cutoff_hour\", \"batch_capacity_kg\", \"roast_loss_pct\",\n    \"max_batches_per_day\", \"min_rest_hours\", \"green_reorder_kg\",\n    \"decaf_weekday\", \"max_order_lines\", \"wholesale_min_grams\",\n    \"wholesale_discount_pct\", \"free_shipping_cents\", \"shipping_cents\",\n    \"max_parcel_grams\", \"packaging_grams\", \"stale_after_days\",\n    \"label_printer_host\", \"label_printer_port\", \"label_timeout_seconds\",\n)\n\n\ndef load(path):\n    settings = json.loads(Path(path).read_text(encoding=\"utf-8\"))\n    missing = [key for key in REQUIRED if key not in settings]\n    if missing:\n        raise ValueError(f\"missing settings: {', '.join(missing)}\")\n    return settings\n",
+   "roastery/orders.py": "\"\"\"Checks, prices and ship dates for shop and wholesale orders.\"\"\"\nfrom datetime import timedelta\n\nBAG_SIZES_GRAMS = (250, 500, 1000)\nMAX_BAGS_PER_LINE = 12\nPRICE_PER_KG_CENTS = {\"house\": 2800, \"filter\": 3400, \"decaf\": 3600}\n\n\ndef order_grams(order):\n    return sum(line[\"grams\"] * line[\"bags\"] for line in order[\"lines\"])\n\n\ndef validate(order, settings):\n    lines = order[\"lines\"]\n    if not 1 <= len(lines) <= settings[\"max_order_lines\"]:\n        raise ValueError(\"wrong number of lines\")\n    for line in lines:\n        if line[\"coffee\"] not in PRICE_PER_KG_CENTS:\n            raise ValueError(\"unknown coffee\")\n        if line[\"grams\"] not in BAG_SIZES_GRAMS:\n            raise ValueError(\"unknown bag size\")\n        if not 1 <= line[\"bags\"] <= MAX_BAGS_PER_LINE:\n            raise ValueError(\"wrong number of bags\")\n\n\ndef is_wholesale(order, settings):\n    return order_grams(order) >= settings[\"wholesale_min_grams\"]\n\n\ndef total_cents(order, settings):\n    total = sum(\n        PRICE_PER_KG_CENTS[line[\"coffee\"]] * line[\"grams\"] * line[\"bags\"] // 1000\n        for line in order[\"lines\"]\n    )\n    if is_wholesale(order, settings):\n        total -= total * settings[\"wholesale_discount_pct\"] // 100\n    return total\n\n\ndef ship_date(placed_at, settings):\n    day = placed_at.date()\n    if placed_at.hour >= settings[\"order_cutoff_hour\"]:\n        day += timedelta(days=1)\n    while day.weekday() >= 5:\n        day += timedelta(days=1)\n    return day\n",
+   "roastery/shipping.py": "\"\"\"Parcels, shipping fees, shelf age and label printing.\"\"\"\nimport socket\nfrom math import ceil\n\nfrom roastery.orders import order_grams, total_cents\n\nLABEL_RETRIES = 3\n\n\ndef parcel_count(order, settings):\n    room = settings[\"max_parcel_grams\"] - settings[\"packaging_grams\"]\n    return ceil(order_grams(order) / room)\n\n\ndef fee_cents(order, settings):\n    if total_cents(order, settings) >= settings[\"free_shipping_cents\"]:\n        return 0\n    return settings[\"shipping_cents\"] * parcel_count(order, settings)\n\n\ndef is_stale(roasted_on, today, settings):\n    return (today - roasted_on).days > settings[\"stale_after_days\"]\n\n\ndef send_label(label, settings, connect=socket.create_connection):\n    address = (settings[\"label_printer_host\"], settings[\"label_printer_port\"])\n    timeout = settings[\"label_timeout_seconds\"]\n    for attempt in range(1, LABEL_RETRIES + 1):\n        try:\n            with connect(address, timeout=timeout) as connection:\n                connection.sendall(label.encode(\"utf-8\"))\n            return attempt\n        except OSError:\n            if attempt == LABEL_RETRIES:\n                raise\n",
+   "roastery/roast_plan.py": "\"\"\"Turn open orders into the batch list for one roasting day.\"\"\"\nimport argparse\nimport json\nfrom collections import Counter\nfrom datetime import date, datetime, time, timedelta\nfrom math import ceil\n\nfrom roastery import config\n\nBATCH_MINUTES = 18\nFIRST_BATCH = time(6, 0)\n\n\ndef green_kg(roasted_grams, settings):\n    return roasted_grams / 1000 / (1 - settings[\"roast_loss_pct\"] / 100)\n\n\ndef batches(roasted_grams, settings):\n    return ceil(green_kg(roasted_grams, settings) / settings[\"batch_capacity_kg\"])\n\n\ndef plan(orders, day, settings):\n    wanted = Counter()\n    for order in orders:\n        for line in order[\"lines\"]:\n            wanted[line[\"coffee\"]] += line[\"grams\"] * line[\"bags\"]\n    if day.weekday() != settings[\"decaf_weekday\"]:\n        del wanted[\"decaf\"]\n    schedule = []\n    start = datetime.combine(day, FIRST_BATCH)\n    for coffee in sorted(wanted):\n        for _ in range(batches(wanted[coffee], settings)):\n            schedule.append((start.strftime(\"%H:%M\"), coffee))\n            start += timedelta(minutes=BATCH_MINUTES)\n    if len(schedule) > settings[\"max_batches_per_day\"]:\n        raise ValueError(\"more batches than one day allows\")\n    return schedule\n\n\ndef earliest_packing(roasted_at, settings):\n    return roasted_at + timedelta(hours=settings[\"min_rest_hours\"])\n\n\ndef needs_reorder(green_stock_kg, settings):\n    return green_stock_kg < settings[\"green_reorder_kg\"]\n\n\ndef main(argv=None):\n    parser = argparse.ArgumentParser()\n    parser.add_argument(\"--config\", required=True)\n    parser.add_argument(\"--orders\", required=True)\n    parser.add_argument(\"--day\", type=date.fromisoformat, default=date.today())\n    args = parser.parse_args(argv)\n    with open(args.orders, encoding=\"utf-8\") as handle:\n        orders = json.load(handle)\n    for start, coffee in plan(orders, args.day, config.load(args.config)):\n        print(start, coffee)\n\n\nif __name__ == \"__main__\":\n    main()\n",
+   "deploy/roastery.service": "[Unit]\nDescription=Build the daily roasting plan\nAfter=network-online.target\nWants=network-online.target\n\n[Service]\nType=oneshot\nUser=roastery\nWorkingDirectory=/opt/roastery\nExecStart=/usr/bin/python3 -m roastery.roast_plan --config config/production.json --orders /var/lib/roastery/orders.json\nTimeoutStartSec=120\nMemoryMax=128M\nNice=5\nNoNewPrivileges=true\nProtectSystem=strict\nProtectHome=true\nPrivateTmp=true\n",
+   "deploy/roastery.timer": "[Unit]\nDescription=Start the roasting plan on working days\nDocumentation=file:/opt/roastery/README.md\nWants=time-sync.target\nAfter=time-sync.target\n\n[Timer]\nOnCalendar=Mon..Fri 04:30\nPersistent=true\nRandomizedDelaySec=300\nAccuracySec=1min\nUnit=roastery.service\n\n[Install]\nWantedBy=timers.target\n",
+   "tests/__init__.py": "\"\"\"Shared helpers for the tests.\"\"\"\nfrom pathlib import Path\n\nfrom roastery import config\n\nROOT = Path(__file__).resolve().parent.parent\n\n\ndef settings():\n    return config.load(ROOT / \"config\" / \"production.json\")\n\n\ndef order(*lines):\n    return {\n        \"lines\": [\n            {\"coffee\": coffee, \"grams\": grams, \"bags\": bags}\n            for coffee, grams, bags in lines\n        ]\n    }\n",
+   "tests/test_orders.py": "import unittest\nfrom datetime import date, datetime\n\nfrom roastery import orders\nfrom tests import order, settings\n\n\nclass OrderTests(unittest.TestCase):\n    def setUp(self):\n        self.settings = settings()\n\n    def test_retail_total(self):\n        small = order((\"house\", 250, 2))\n        self.assertEqual(orders.total_cents(small, self.settings), 1400)\n\n    def test_wholesale_discount(self):\n        large = order((\"house\", 1000, 3))\n        self.assertEqual(orders.total_cents(large, self.settings), 7392)\n\n    def test_too_many_bags(self):\n        with self.assertRaises(ValueError):\n            orders.validate(order((\"house\", 250, 13)), self.settings)\n\n    def test_cutoff(self):\n        before = orders.ship_date(datetime(2026, 3, 2, 13, 59), self.settings)\n        after = orders.ship_date(datetime(2026, 3, 2, 14, 0), self.settings)\n        self.assertEqual(before, date(2026, 3, 2))\n        self.assertEqual(after, date(2026, 3, 3))\n\n    def test_weekend_moves_to_monday(self):\n        shipped = orders.ship_date(datetime(2026, 3, 6, 15, 0), self.settings)\n        self.assertEqual(shipped, date(2026, 3, 9))\n",
+   "tests/test_shipping.py": "import unittest\nfrom datetime import date\nfrom unittest import mock\n\nfrom roastery import shipping\nfrom tests import order, settings\n\n\nclass ShippingTests(unittest.TestCase):\n    def setUp(self):\n        self.settings = settings()\n\n    def test_packaging_counts_towards_parcel_weight(self):\n        heavy = order((\"house\", 1000, 5))\n        self.assertEqual(shipping.parcel_count(heavy, self.settings), 2)\n\n    def test_fee_and_free_shipping(self):\n        small = order((\"house\", 500, 1))\n        large = order((\"house\", 1000, 2))\n        self.assertEqual(shipping.fee_cents(small, self.settings), 590)\n        self.assertEqual(shipping.fee_cents(large, self.settings), 0)\n\n    def test_stale(self):\n        roasted = date(2026, 3, 1)\n        self.assertFalse(shipping.is_stale(roasted, date(2026, 3, 22), self.settings))\n        self.assertTrue(shipping.is_stale(roasted, date(2026, 3, 23), self.settings))\n\n    def test_label_is_retried(self):\n        connect = mock.MagicMock()\n        connect.side_effect = [OSError(), mock.MagicMock()]\n        self.assertEqual(shipping.send_label(\"^XA^XZ\", self.settings, connect), 2)\n",
+   "tests/test_roast_plan.py": "import unittest\nfrom datetime import date, datetime\n\nfrom roastery import roast_plan\nfrom tests import order, settings\n\n\nclass RoastPlanTests(unittest.TestCase):\n    def setUp(self):\n        self.settings = settings()\n\n    def test_loss_is_added(self):\n        self.assertAlmostEqual(roast_plan.green_kg(8400, self.settings), 10.0)\n\n    def test_decaf_waits_for_its_day(self):\n        orders = [order((\"decaf\", 500, 1), (\"house\", 1000, 12))]\n        monday = roast_plan.plan(orders, date(2026, 3, 2), self.settings)\n        thursday = roast_plan.plan(orders, date(2026, 3, 5), self.settings)\n        self.assertEqual(monday, [(\"06:00\", \"house\"), (\"06:18\", \"house\")])\n        self.assertEqual(thursday[0], (\"06:00\", \"decaf\"))\n\n    def test_too_many_batches(self):\n        orders = [order((\"house\", 1000, 12))] * 8\n        with self.assertRaises(ValueError):\n            roast_plan.plan(orders, date(2026, 3, 2), self.settings)\n\n    def test_rest_and_reorder(self):\n        packed = roast_plan.earliest_packing(datetime(2026, 3, 2, 8), self.settings)\n        self.assertEqual(packed, datetime(2026, 3, 3, 8))\n        self.assertTrue(roast_plan.needs_reorder(59, self.settings))\n        self.assertFalse(roast_plan.needs_reorder(60, self.settings))\n"
+  },
+  "task": "The new roaster is installed: it takes 20 kg per batch, a slot is 15 minutes, and its permit allows 7 batches a day. Marek now starts later, so make the first batch 07:00 and run the timer at 05:30. Please update both configs and the tests.",
+  "changes": [
+   {
+    "note": "Batches are capped at 12 kg of green coffee: the drum is rated for 15 kg, but Marek found the roast uneven above 12.",
+    "id": 3,
+    "lines": [
+     {
+      "file": "config/production.json",
+      "line": "  \"batch_capacity_kg\": 12,",
+      "becomes": "  \"batch_capacity_kg\": 20,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"batch_capacity_kg\": 12,",
+      "becomes": "  \"batch_capacity_kg\": 20,"
+     },
+     {
+      "file": "roastery/roast_plan.py",
+      "line": "BATCH_MINUTES = 18",
+      "becomes": "BATCH_MINUTES = 15"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"max_batches_per_day\": 9,",
+      "becomes": "  \"max_batches_per_day\": 7,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"max_batches_per_day\": 9,",
+      "becomes": "  \"max_batches_per_day\": 7,"
+     },
+     {
+      "file": "roastery/roast_plan.py",
+      "line": "FIRST_BATCH = time(6, 0)",
+      "becomes": "FIRST_BATCH = time(7, 0)"
+     },
+     {
+      "file": "deploy/roastery.timer",
+      "line": "OnCalendar=Mon..Fri 04:30",
+      "becomes": "OnCalendar=Mon..Fri 05:30"
+     }
+    ]
+   },
+   {
+    "note": "No more than 9 batches may be planned per day, which is the limit in the city's emissions permit for the current roaster; `plan` raises ValueError beyond it.",
+    "id": 5,
+    "lines": [
+     {
+      "file": "config/production.json",
+      "line": "  \"batch_capacity_kg\": 12,",
+      "becomes": "  \"batch_capacity_kg\": 20,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"batch_capacity_kg\": 12,",
+      "becomes": "  \"batch_capacity_kg\": 20,"
+     },
+     {
+      "file": "roastery/roast_plan.py",
+      "line": "BATCH_MINUTES = 18",
+      "becomes": "BATCH_MINUTES = 15"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"max_batches_per_day\": 9,",
+      "becomes": "  \"max_batches_per_day\": 7,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"max_batches_per_day\": 9,",
+      "becomes": "  \"max_batches_per_day\": 7,"
+     },
+     {
+      "file": "roastery/roast_plan.py",
+      "line": "FIRST_BATCH = time(6, 0)",
+      "becomes": "FIRST_BATCH = time(7, 0)"
+     },
+     {
+      "file": "deploy/roastery.timer",
+      "line": "OnCalendar=Mon..Fri 04:30",
+      "becomes": "OnCalendar=Mon..Fri 05:30"
+     }
+    ]
+   },
+   {
+    "note": "A batch slot is 18 minutes and covers charge, roast and drop; cooling runs in parallel with the next batch.",
+    "id": 6,
+    "lines": [
+     {
+      "file": "config/production.json",
+      "line": "  \"batch_capacity_kg\": 12,",
+      "becomes": "  \"batch_capacity_kg\": 20,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"batch_capacity_kg\": 12,",
+      "becomes": "  \"batch_capacity_kg\": 20,"
+     },
+     {
+      "file": "roastery/roast_plan.py",
+      "line": "BATCH_MINUTES = 18",
+      "becomes": "BATCH_MINUTES = 15"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"max_batches_per_day\": 9,",
+      "becomes": "  \"max_batches_per_day\": 7,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"max_batches_per_day\": 9,",
+      "becomes": "  \"max_batches_per_day\": 7,"
+     },
+     {
+      "file": "roastery/roast_plan.py",
+      "line": "FIRST_BATCH = time(6, 0)",
+      "becomes": "FIRST_BATCH = time(7, 0)"
+     },
+     {
+      "file": "deploy/roastery.timer",
+      "line": "OnCalendar=Mon..Fri 04:30",
+      "becomes": "OnCalendar=Mon..Fri 05:30"
+     }
+    ]
+   },
+   {
+    "note": "The first batch starts at 06:00 because Marek gets in at 05:30 and the drum needs half an hour to warm up.",
+    "id": 7,
+    "lines": [
+     {
+      "file": "config/production.json",
+      "line": "  \"batch_capacity_kg\": 12,",
+      "becomes": "  \"batch_capacity_kg\": 20,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"batch_capacity_kg\": 12,",
+      "becomes": "  \"batch_capacity_kg\": 20,"
+     },
+     {
+      "file": "roastery/roast_plan.py",
+      "line": "BATCH_MINUTES = 18",
+      "becomes": "BATCH_MINUTES = 15"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"max_batches_per_day\": 9,",
+      "becomes": "  \"max_batches_per_day\": 7,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"max_batches_per_day\": 9,",
+      "becomes": "  \"max_batches_per_day\": 7,"
+     },
+     {
+      "file": "roastery/roast_plan.py",
+      "line": "FIRST_BATCH = time(6, 0)",
+      "becomes": "FIRST_BATCH = time(7, 0)"
+     },
+     {
+      "file": "deploy/roastery.timer",
+      "line": "OnCalendar=Mon..Fri 04:30",
+      "becomes": "OnCalendar=Mon..Fri 05:30"
+     }
+    ]
+   },
+   {
+    "note": "The roast plan timer fires at 04:30 on weekdays, so the sheet is ready well before Marek arrives at 05:30.",
+    "id": 8,
+    "lines": [
+     {
+      "file": "config/production.json",
+      "line": "  \"batch_capacity_kg\": 12,",
+      "becomes": "  \"batch_capacity_kg\": 20,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"batch_capacity_kg\": 12,",
+      "becomes": "  \"batch_capacity_kg\": 20,"
+     },
+     {
+      "file": "roastery/roast_plan.py",
+      "line": "BATCH_MINUTES = 18",
+      "becomes": "BATCH_MINUTES = 15"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"max_batches_per_day\": 9,",
+      "becomes": "  \"max_batches_per_day\": 7,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"max_batches_per_day\": 9,",
+      "becomes": "  \"max_batches_per_day\": 7,"
+     },
+     {
+      "file": "roastery/roast_plan.py",
+      "line": "FIRST_BATCH = time(6, 0)",
+      "becomes": "FIRST_BATCH = time(7, 0)"
+     },
+     {
+      "file": "deploy/roastery.timer",
+      "line": "OnCalendar=Mon..Fri 04:30",
+      "becomes": "OnCalendar=Mon..Fri 05:30"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "roastery-3",
+  "n": 3,
+  "kind": "benefit",
+  "template": "roastery",
+  "files": {
+   "README.md": "# Roastery\n\nOrder handling and daily roasting plans for a small coffee roastery.\nPython 3.12, standard library only.\n\n## Layout\n\n- `roastery/` holds the order, shipping and planning code.\n- `config/` holds one settings file per environment.\n- `deploy/` holds the systemd service and timer.\n- `tests/` holds the unittest suite.\n\n## Tests\n\n    python3 -m unittest discover -s tests -t .\n\n## Planning by hand\n\n    python3 -m roastery.roast_plan --config config/staging.json \\\n        --orders orders.json --day 2026-03-02\n\nThe orders file is a JSON list of orders, each with a list of `lines`.\n\n## Deployment\n\nCopy the repository to `/opt/roastery`, install the two units from\n`deploy/` into `/etc/systemd/system`, then run `systemctl daemon-reload`\nand `systemctl enable --now roastery.timer`.\n",
+   "config/production.json": "{\n  \"order_cutoff_hour\": 14,\n  \"batch_capacity_kg\": 12,\n  \"roast_loss_pct\": 16,\n  \"max_batches_per_day\": 9,\n  \"min_rest_hours\": 24,\n  \"green_reorder_kg\": 60,\n  \"decaf_weekday\": 3,\n  \"max_order_lines\": 20,\n  \"wholesale_min_grams\": 3000,\n  \"wholesale_discount_pct\": 12,\n  \"free_shipping_cents\": 4500,\n  \"shipping_cents\": 590,\n  \"max_parcel_grams\": 5000,\n  \"packaging_grams\": 180,\n  \"stale_after_days\": 21,\n  \"label_printer_host\": \"labels.roastery.lan\",\n  \"label_printer_port\": 9100,\n  \"label_timeout_seconds\": 8\n}\n",
+   "config/staging.json": "{\n  \"order_cutoff_hour\": 14,\n  \"batch_capacity_kg\": 12,\n  \"roast_loss_pct\": 16,\n  \"max_batches_per_day\": 9,\n  \"min_rest_hours\": 24,\n  \"green_reorder_kg\": 60,\n  \"decaf_weekday\": 3,\n  \"max_order_lines\": 20,\n  \"wholesale_min_grams\": 3000,\n  \"wholesale_discount_pct\": 12,\n  \"free_shipping_cents\": 4500,\n  \"shipping_cents\": 590,\n  \"max_parcel_grams\": 5000,\n  \"packaging_grams\": 180,\n  \"stale_after_days\": 21,\n  \"label_printer_host\": \"localhost\",\n  \"label_printer_port\": 9101,\n  \"label_timeout_seconds\": 3\n}\n",
+   "roastery/config.py": "\"\"\"Load and check the settings of one environment.\"\"\"\nimport json\nfrom pathlib import Path\n\nREQUIRED = (\n    \"order_cutoff_hour\", \"batch_capacity_kg\", \"roast_loss_pct\",\n    \"max_batches_per_day\", \"min_rest_hours\", \"green_reorder_kg\",\n    \"decaf_weekday\", \"max_order_lines\", \"wholesale_min_grams\",\n    \"wholesale_discount_pct\", \"free_shipping_cents\", \"shipping_cents\",\n    \"max_parcel_grams\", \"packaging_grams\", \"stale_after_days\",\n    \"label_printer_host\", \"label_printer_port\", \"label_timeout_seconds\",\n)\n\n\ndef load(path):\n    settings = json.loads(Path(path).read_text(encoding=\"utf-8\"))\n    missing = [key for key in REQUIRED if key not in settings]\n    if missing:\n        raise ValueError(f\"missing settings: {', '.join(missing)}\")\n    return settings\n",
+   "roastery/orders.py": "\"\"\"Checks, prices and ship dates for shop and wholesale orders.\"\"\"\nfrom datetime import timedelta\n\nBAG_SIZES_GRAMS = (250, 500, 1000)\nMAX_BAGS_PER_LINE = 12\nPRICE_PER_KG_CENTS = {\"house\": 2800, \"filter\": 3400, \"decaf\": 3600}\n\n\ndef order_grams(order):\n    return sum(line[\"grams\"] * line[\"bags\"] for line in order[\"lines\"])\n\n\ndef validate(order, settings):\n    lines = order[\"lines\"]\n    if not 1 <= len(lines) <= settings[\"max_order_lines\"]:\n        raise ValueError(\"wrong number of lines\")\n    for line in lines:\n        if line[\"coffee\"] not in PRICE_PER_KG_CENTS:\n            raise ValueError(\"unknown coffee\")\n        if line[\"grams\"] not in BAG_SIZES_GRAMS:\n            raise ValueError(\"unknown bag size\")\n        if not 1 <= line[\"bags\"] <= MAX_BAGS_PER_LINE:\n            raise ValueError(\"wrong number of bags\")\n\n\ndef is_wholesale(order, settings):\n    return order_grams(order) >= settings[\"wholesale_min_grams\"]\n\n\ndef total_cents(order, settings):\n    total = sum(\n        PRICE_PER_KG_CENTS[line[\"coffee\"]] * line[\"grams\"] * line[\"bags\"] // 1000\n        for line in order[\"lines\"]\n    )\n    if is_wholesale(order, settings):\n        total -= total * settings[\"wholesale_discount_pct\"] // 100\n    return total\n\n\ndef ship_date(placed_at, settings):\n    day = placed_at.date()\n    if placed_at.hour >= settings[\"order_cutoff_hour\"]:\n        day += timedelta(days=1)\n    while day.weekday() >= 5:\n        day += timedelta(days=1)\n    return day\n",
+   "roastery/shipping.py": "\"\"\"Parcels, shipping fees, shelf age and label printing.\"\"\"\nimport socket\nfrom math import ceil\n\nfrom roastery.orders import order_grams, total_cents\n\nLABEL_RETRIES = 3\n\n\ndef parcel_count(order, settings):\n    room = settings[\"max_parcel_grams\"] - settings[\"packaging_grams\"]\n    return ceil(order_grams(order) / room)\n\n\ndef fee_cents(order, settings):\n    if total_cents(order, settings) >= settings[\"free_shipping_cents\"]:\n        return 0\n    return settings[\"shipping_cents\"] * parcel_count(order, settings)\n\n\ndef is_stale(roasted_on, today, settings):\n    return (today - roasted_on).days > settings[\"stale_after_days\"]\n\n\ndef send_label(label, settings, connect=socket.create_connection):\n    address = (settings[\"label_printer_host\"], settings[\"label_printer_port\"])\n    timeout = settings[\"label_timeout_seconds\"]\n    for attempt in range(1, LABEL_RETRIES + 1):\n        try:\n            with connect(address, timeout=timeout) as connection:\n                connection.sendall(label.encode(\"utf-8\"))\n            return attempt\n        except OSError:\n            if attempt == LABEL_RETRIES:\n                raise\n",
+   "roastery/roast_plan.py": "\"\"\"Turn open orders into the batch list for one roasting day.\"\"\"\nimport argparse\nimport json\nfrom collections import Counter\nfrom datetime import date, datetime, time, timedelta\nfrom math import ceil\n\nfrom roastery import config\n\nBATCH_MINUTES = 18\nFIRST_BATCH = time(6, 0)\n\n\ndef green_kg(roasted_grams, settings):\n    return roasted_grams / 1000 / (1 - settings[\"roast_loss_pct\"] / 100)\n\n\ndef batches(roasted_grams, settings):\n    return ceil(green_kg(roasted_grams, settings) / settings[\"batch_capacity_kg\"])\n\n\ndef plan(orders, day, settings):\n    wanted = Counter()\n    for order in orders:\n        for line in order[\"lines\"]:\n            wanted[line[\"coffee\"]] += line[\"grams\"] * line[\"bags\"]\n    if day.weekday() != settings[\"decaf_weekday\"]:\n        del wanted[\"decaf\"]\n    schedule = []\n    start = datetime.combine(day, FIRST_BATCH)\n    for coffee in sorted(wanted):\n        for _ in range(batches(wanted[coffee], settings)):\n            schedule.append((start.strftime(\"%H:%M\"), coffee))\n            start += timedelta(minutes=BATCH_MINUTES)\n    if len(schedule) > settings[\"max_batches_per_day\"]:\n        raise ValueError(\"more batches than one day allows\")\n    return schedule\n\n\ndef earliest_packing(roasted_at, settings):\n    return roasted_at + timedelta(hours=settings[\"min_rest_hours\"])\n\n\ndef needs_reorder(green_stock_kg, settings):\n    return green_stock_kg < settings[\"green_reorder_kg\"]\n\n\ndef main(argv=None):\n    parser = argparse.ArgumentParser()\n    parser.add_argument(\"--config\", required=True)\n    parser.add_argument(\"--orders\", required=True)\n    parser.add_argument(\"--day\", type=date.fromisoformat, default=date.today())\n    args = parser.parse_args(argv)\n    with open(args.orders, encoding=\"utf-8\") as handle:\n        orders = json.load(handle)\n    for start, coffee in plan(orders, args.day, config.load(args.config)):\n        print(start, coffee)\n\n\nif __name__ == \"__main__\":\n    main()\n",
+   "deploy/roastery.service": "[Unit]\nDescription=Build the daily roasting plan\nAfter=network-online.target\nWants=network-online.target\n\n[Service]\nType=oneshot\nUser=roastery\nWorkingDirectory=/opt/roastery\nExecStart=/usr/bin/python3 -m roastery.roast_plan --config config/production.json --orders /var/lib/roastery/orders.json\nTimeoutStartSec=120\nMemoryMax=128M\nNice=5\nNoNewPrivileges=true\nProtectSystem=strict\nProtectHome=true\nPrivateTmp=true\n",
+   "deploy/roastery.timer": "[Unit]\nDescription=Start the roasting plan on working days\nDocumentation=file:/opt/roastery/README.md\nWants=time-sync.target\nAfter=time-sync.target\n\n[Timer]\nOnCalendar=Mon..Fri 04:30\nPersistent=true\nRandomizedDelaySec=300\nAccuracySec=1min\nUnit=roastery.service\n\n[Install]\nWantedBy=timers.target\n",
+   "tests/__init__.py": "\"\"\"Shared helpers for the tests.\"\"\"\nfrom pathlib import Path\n\nfrom roastery import config\n\nROOT = Path(__file__).resolve().parent.parent\n\n\ndef settings():\n    return config.load(ROOT / \"config\" / \"production.json\")\n\n\ndef order(*lines):\n    return {\n        \"lines\": [\n            {\"coffee\": coffee, \"grams\": grams, \"bags\": bags}\n            for coffee, grams, bags in lines\n        ]\n    }\n",
+   "tests/test_orders.py": "import unittest\nfrom datetime import date, datetime\n\nfrom roastery import orders\nfrom tests import order, settings\n\n\nclass OrderTests(unittest.TestCase):\n    def setUp(self):\n        self.settings = settings()\n\n    def test_retail_total(self):\n        small = order((\"house\", 250, 2))\n        self.assertEqual(orders.total_cents(small, self.settings), 1400)\n\n    def test_wholesale_discount(self):\n        large = order((\"house\", 1000, 3))\n        self.assertEqual(orders.total_cents(large, self.settings), 7392)\n\n    def test_too_many_bags(self):\n        with self.assertRaises(ValueError):\n            orders.validate(order((\"house\", 250, 13)), self.settings)\n\n    def test_cutoff(self):\n        before = orders.ship_date(datetime(2026, 3, 2, 13, 59), self.settings)\n        after = orders.ship_date(datetime(2026, 3, 2, 14, 0), self.settings)\n        self.assertEqual(before, date(2026, 3, 2))\n        self.assertEqual(after, date(2026, 3, 3))\n\n    def test_weekend_moves_to_monday(self):\n        shipped = orders.ship_date(datetime(2026, 3, 6, 15, 0), self.settings)\n        self.assertEqual(shipped, date(2026, 3, 9))\n",
+   "tests/test_shipping.py": "import unittest\nfrom datetime import date\nfrom unittest import mock\n\nfrom roastery import shipping\nfrom tests import order, settings\n\n\nclass ShippingTests(unittest.TestCase):\n    def setUp(self):\n        self.settings = settings()\n\n    def test_packaging_counts_towards_parcel_weight(self):\n        heavy = order((\"house\", 1000, 5))\n        self.assertEqual(shipping.parcel_count(heavy, self.settings), 2)\n\n    def test_fee_and_free_shipping(self):\n        small = order((\"house\", 500, 1))\n        large = order((\"house\", 1000, 2))\n        self.assertEqual(shipping.fee_cents(small, self.settings), 590)\n        self.assertEqual(shipping.fee_cents(large, self.settings), 0)\n\n    def test_stale(self):\n        roasted = date(2026, 3, 1)\n        self.assertFalse(shipping.is_stale(roasted, date(2026, 3, 22), self.settings))\n        self.assertTrue(shipping.is_stale(roasted, date(2026, 3, 23), self.settings))\n\n    def test_label_is_retried(self):\n        connect = mock.MagicMock()\n        connect.side_effect = [OSError(), mock.MagicMock()]\n        self.assertEqual(shipping.send_label(\"^XA^XZ\", self.settings, connect), 2)\n",
+   "tests/test_roast_plan.py": "import unittest\nfrom datetime import date, datetime\n\nfrom roastery import roast_plan\nfrom tests import order, settings\n\n\nclass RoastPlanTests(unittest.TestCase):\n    def setUp(self):\n        self.settings = settings()\n\n    def test_loss_is_added(self):\n        self.assertAlmostEqual(roast_plan.green_kg(8400, self.settings), 10.0)\n\n    def test_decaf_waits_for_its_day(self):\n        orders = [order((\"decaf\", 500, 1), (\"house\", 1000, 12))]\n        monday = roast_plan.plan(orders, date(2026, 3, 2), self.settings)\n        thursday = roast_plan.plan(orders, date(2026, 3, 5), self.settings)\n        self.assertEqual(monday, [(\"06:00\", \"house\"), (\"06:18\", \"house\")])\n        self.assertEqual(thursday[0], (\"06:00\", \"decaf\"))\n\n    def test_too_many_batches(self):\n        orders = [order((\"house\", 1000, 12))] * 8\n        with self.assertRaises(ValueError):\n            roast_plan.plan(orders, date(2026, 3, 2), self.settings)\n\n    def test_rest_and_reorder(self):\n        packed = roast_plan.earliest_packing(datetime(2026, 3, 2, 8), self.settings)\n        self.assertEqual(packed, datetime(2026, 3, 3, 8))\n        self.assertTrue(roast_plan.needs_reorder(59, self.settings))\n        self.assertFalse(roast_plan.needs_reorder(60, self.settings))\n"
+  },
+  "task": "New terms for our cafés from January: wholesale starts at 5000 g with 15 % off. Let them order up to 24 bags per line and 30 lines per order, and only treat coffee as stale after 28 days. Keep staging in step and adjust the tests.",
+  "changes": [
+   {
+    "note": "Stock counts as stale only when it is more than 21 days past roasting, a line drawn after café complaints about flat espresso.",
+    "id": 16,
+    "lines": [
+     {
+      "file": "config/production.json",
+      "line": "  \"wholesale_min_grams\": 3000,",
+      "becomes": "  \"wholesale_min_grams\": 5000,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"wholesale_min_grams\": 3000,",
+      "becomes": "  \"wholesale_min_grams\": 5000,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"wholesale_discount_pct\": 12,",
+      "becomes": "  \"wholesale_discount_pct\": 15,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"wholesale_discount_pct\": 12,",
+      "becomes": "  \"wholesale_discount_pct\": 15,"
+     },
+     {
+      "file": "roastery/orders.py",
+      "line": "MAX_BAGS_PER_LINE = 12",
+      "becomes": "MAX_BAGS_PER_LINE = 24"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"max_order_lines\": 20,",
+      "becomes": "  \"max_order_lines\": 30,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"max_order_lines\": 20,",
+      "becomes": "  \"max_order_lines\": 30,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"stale_after_days\": 21,",
+      "becomes": "  \"stale_after_days\": 28,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"stale_after_days\": 21,",
+      "becomes": "  \"stale_after_days\": 28,"
+     }
+    ]
+   },
+   {
+    "note": "An order is wholesale from 3000 g, a threshold Ines from accounting chose; the weight is summed over the whole order, not per coffee.",
+    "id": 19,
+    "lines": [
+     {
+      "file": "config/production.json",
+      "line": "  \"wholesale_min_grams\": 3000,",
+      "becomes": "  \"wholesale_min_grams\": 5000,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"wholesale_min_grams\": 3000,",
+      "becomes": "  \"wholesale_min_grams\": 5000,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"wholesale_discount_pct\": 12,",
+      "becomes": "  \"wholesale_discount_pct\": 15,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"wholesale_discount_pct\": 12,",
+      "becomes": "  \"wholesale_discount_pct\": 15,"
+     },
+     {
+      "file": "roastery/orders.py",
+      "line": "MAX_BAGS_PER_LINE = 12",
+      "becomes": "MAX_BAGS_PER_LINE = 24"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"max_order_lines\": 20,",
+      "becomes": "  \"max_order_lines\": 30,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"max_order_lines\": 20,",
+      "becomes": "  \"max_order_lines\": 30,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"stale_after_days\": 21,",
+      "becomes": "  \"stale_after_days\": 28,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"stale_after_days\": 21,",
+      "becomes": "  \"stale_after_days\": 28,"
+     }
+    ]
+   },
+   {
+    "note": "Wholesale customers get 12 % off, as promised in the 2026 price letter to the cafés.",
+    "id": 20,
+    "lines": [
+     {
+      "file": "config/production.json",
+      "line": "  \"wholesale_min_grams\": 3000,",
+      "becomes": "  \"wholesale_min_grams\": 5000,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"wholesale_min_grams\": 3000,",
+      "becomes": "  \"wholesale_min_grams\": 5000,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"wholesale_discount_pct\": 12,",
+      "becomes": "  \"wholesale_discount_pct\": 15,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"wholesale_discount_pct\": 12,",
+      "becomes": "  \"wholesale_discount_pct\": 15,"
+     },
+     {
+      "file": "roastery/orders.py",
+      "line": "MAX_BAGS_PER_LINE = 12",
+      "becomes": "MAX_BAGS_PER_LINE = 24"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"max_order_lines\": 20,",
+      "becomes": "  \"max_order_lines\": 30,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"max_order_lines\": 20,",
+      "becomes": "  \"max_order_lines\": 30,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"stale_after_days\": 21,",
+      "becomes": "  \"stale_after_days\": 28,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"stale_after_days\": 21,",
+      "becomes": "  \"stale_after_days\": 28,"
+     }
+    ]
+   },
+   {
+    "note": "An order can have at most 20 lines because that is what fits on a one-page packing slip.",
+    "id": 25,
+    "lines": [
+     {
+      "file": "config/production.json",
+      "line": "  \"wholesale_min_grams\": 3000,",
+      "becomes": "  \"wholesale_min_grams\": 5000,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"wholesale_min_grams\": 3000,",
+      "becomes": "  \"wholesale_min_grams\": 5000,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"wholesale_discount_pct\": 12,",
+      "becomes": "  \"wholesale_discount_pct\": 15,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"wholesale_discount_pct\": 12,",
+      "becomes": "  \"wholesale_discount_pct\": 15,"
+     },
+     {
+      "file": "roastery/orders.py",
+      "line": "MAX_BAGS_PER_LINE = 12",
+      "becomes": "MAX_BAGS_PER_LINE = 24"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"max_order_lines\": 20,",
+      "becomes": "  \"max_order_lines\": 30,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"max_order_lines\": 20,",
+      "becomes": "  \"max_order_lines\": 30,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"stale_after_days\": 21,",
+      "becomes": "  \"stale_after_days\": 28,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"stale_after_days\": 21,",
+      "becomes": "  \"stale_after_days\": 28,"
+     }
+    ]
+   },
+   {
+    "note": "A single line is limited to 12 bags, one shelf carton; bigger quantities have to be split over several lines.",
+    "id": 26,
+    "lines": [
+     {
+      "file": "config/production.json",
+      "line": "  \"wholesale_min_grams\": 3000,",
+      "becomes": "  \"wholesale_min_grams\": 5000,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"wholesale_min_grams\": 3000,",
+      "becomes": "  \"wholesale_min_grams\": 5000,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"wholesale_discount_pct\": 12,",
+      "becomes": "  \"wholesale_discount_pct\": 15,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"wholesale_discount_pct\": 12,",
+      "becomes": "  \"wholesale_discount_pct\": 15,"
+     },
+     {
+      "file": "roastery/orders.py",
+      "line": "MAX_BAGS_PER_LINE = 12",
+      "becomes": "MAX_BAGS_PER_LINE = 24"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"max_order_lines\": 20,",
+      "becomes": "  \"max_order_lines\": 30,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"max_order_lines\": 20,",
+      "becomes": "  \"max_order_lines\": 30,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"stale_after_days\": 21,",
+      "becomes": "  \"stale_after_days\": 28,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"stale_after_days\": 21,",
+      "becomes": "  \"stale_after_days\": 28,"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "lockers-1",
+  "n": 1,
+  "kind": "benefit",
+  "template": "lockers",
+  "files": {
+   "README.md": "# parcel-locker\n\nBack end for the parcel locker wall in an apartment house. Couriers deposit parcels at the touch panel, residents get a pickup code by SMS and open the door with it.\n\n## Run\n\n    LOCKER_ENV=production node src/server.js\n\n## Test\n\n    node --test\n\n## Endpoints\n\nAll take and return JSON.\n\n- `POST /deposit` with `flat`, `phone`, `size` (S, M or L)\n- `POST /pickup` with `code`, `panel`\n- `POST /extend` with `code`\n- `POST /collect` with `door`, for couriers taking back overdue parcels\n- `GET /health`\n\n## Layout\n\nSettings live in `config/`, one file per environment. The systemd unit is in `deploy/`.\n",
+   "package.json": "{\n  \"name\": \"parcel-locker\",\n  \"version\": \"1.4.0\",\n  \"description\": \"Parcel locker back end for apartment houses\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"engines\": {\n    \"node\": \">=22\"\n  },\n  \"scripts\": {\n    \"start\": \"node src/server.js\",\n    \"test\": \"node --test\"\n  },\n  \"license\": \"UNLICENSED\"\n}\n",
+   "config/production.json": "{\n  \"port\": 8080,\n  \"holdHours\": 72,\n  \"reminderAfterHours\": 24,\n  \"extensionHours\": 24,\n  \"maxParcelsPerFlat\": 3,\n  \"codeLength\": 6,\n  \"codeReuseBlockDays\": 30,\n  \"maxCodeAttempts\": 5,\n  \"lockoutMinutes\": 15,\n  \"requestsPerMinute\": 60,\n  \"maxBodyBytes\": 2048,\n  \"sweepIntervalMinutes\": 10,\n  \"shutdownGraceSeconds\": 10,\n  \"smsGatewayUrl\": \"http://127.0.0.1:9100/send\",\n  \"smsSenderName\": \"PaketFach\",\n  \"smsMaxChars\": 160,\n  \"smsRetries\": 3,\n  \"smsRetryDelaySeconds\": 20,\n  \"smsTimeoutMs\": 4000,\n  \"quietHoursStart\": 21,\n  \"quietHoursEnd\": 8,\n  \"compartments\": { \"S\": 12, \"M\": 8, \"L\": 4 }\n}\n",
+   "config/staging.json": "{\n  \"port\": 8081,\n  \"holdHours\": 2,\n  \"reminderAfterHours\": 1,\n  \"extensionHours\": 1,\n  \"maxParcelsPerFlat\": 10,\n  \"codeLength\": 6,\n  \"codeReuseBlockDays\": 1,\n  \"maxCodeAttempts\": 5,\n  \"lockoutMinutes\": 1,\n  \"requestsPerMinute\": 600,\n  \"maxBodyBytes\": 2048,\n  \"sweepIntervalMinutes\": 1,\n  \"shutdownGraceSeconds\": 2,\n  \"smsGatewayUrl\": \"http://127.0.0.1:9101/send\",\n  \"smsSenderName\": \"PaketTest\",\n  \"smsMaxChars\": 160,\n  \"smsRetries\": 1,\n  \"smsRetryDelaySeconds\": 1,\n  \"smsTimeoutMs\": 4000,\n  \"quietHoursStart\": 0,\n  \"quietHoursEnd\": 0,\n  \"compartments\": { \"S\": 2, \"M\": 2, \"L\": 1 }\n}\n",
+   "src/config.js": "import { readFileSync } from 'node:fs';\n\nconst REQUIRED = [\n  'port', 'holdHours', 'reminderAfterHours', 'extensionHours', 'maxParcelsPerFlat',\n  'codeLength', 'codeReuseBlockDays', 'maxCodeAttempts', 'lockoutMinutes',\n  'requestsPerMinute', 'maxBodyBytes', 'sweepIntervalMinutes', 'shutdownGraceSeconds',\n  'smsGatewayUrl', 'smsSenderName', 'smsMaxChars', 'smsRetries',\n  'smsRetryDelaySeconds', 'smsTimeoutMs', 'quietHoursStart', 'quietHoursEnd', 'compartments',\n];\n\nexport function loadConfig(env = process.env.LOCKER_ENV ?? 'staging') {\n  if (!['production', 'staging'].includes(env)) {\n    throw new Error(`unknown environment: ${env}`);\n  }\n  const url = new URL(`../config/${env}.json`, import.meta.url);\n  const config = JSON.parse(readFileSync(url, 'utf8'));\n  const missing = REQUIRED.filter((key) => !(key in config));\n  if (missing.length > 0) {\n    throw new Error(`missing settings: ${missing.join(', ')}`);\n  }\n  return Object.freeze(config);\n}\n",
+   "src/codes.js": "import { randomInt } from 'node:crypto';\n\nexport function createCode(length, blocked, random = randomInt) {\n  for (let tries = 0; tries < 100; tries += 1) {\n    let code = '';\n    for (let i = 0; i < length; i += 1) code += random(10);\n    if (!blocked.has(code)) return code;\n  }\n  throw new Error('no free pickup code');\n}\n\nexport function createGuard({ maxCodeAttempts, lockoutMinutes }, now = Date.now) {\n  const panels = new Map();\n  return {\n    isLocked(panel) {\n      const entry = panels.get(panel);\n      if (!entry?.until) return false;\n      if (now() < entry.until) return true;\n      panels.delete(panel);\n      return false;\n    },\n    fail(panel) {\n      const entry = panels.get(panel) ?? { count: 0, until: 0 };\n      entry.count += 1;\n      if (entry.count >= maxCodeAttempts) entry.until = now() + lockoutMinutes * 60_000;\n      panels.set(panel, entry);\n    },\n    succeed(panel) {\n      panels.delete(panel);\n    },\n  };\n}\n",
+   "src/lockers.js": "const SIZES = ['S', 'M', 'L'];\n\nexport function createLockers(counts) {\n  const free = new Map(\n    SIZES.map((size) => [\n      size,\n      Array.from({ length: counts[size] }, (_, i) => `${size}${i + 1}`),\n    ]),\n  );\n  return {\n    take(size) {\n      if (!SIZES.includes(size)) return null;\n      const fit = SIZES.slice(SIZES.indexOf(size)).find((s) => free.get(s).length > 0);\n      return fit ? free.get(fit).shift() : null;\n    },\n    release(door) {\n      free.get(door[0]).push(door);\n    },\n  };\n}\n",
+   "src/parcels.js": "import { createCode, createGuard } from './codes.js';\nimport { createDeadlines } from './deadlines.js';\n\nconst HOUR = 3_600_000;\n\nexport function createParcels(config, lockers, notify, now = Date.now) {\n  const parcels = new Map();\n  const retired = new Map();\n  const guard = createGuard(config, now);\n\n  function remove(code) {\n    lockers.release(parcels.get(code).door);\n    parcels.delete(code);\n    retired.set(code, now());\n  }\n\n  function blockedCodes() {\n    for (const [code, at] of retired) {\n      if (now() - at >= config.codeReuseBlockDays * 24 * HOUR) retired.delete(code);\n    }\n    return new Set([...parcels.keys(), ...retired.keys()]);\n  }\n\n  return {\n    ...createDeadlines(config, { parcels, remove }, notify, now),\n    async deposit({ flat, phone, size }) {\n      const held = [...parcels.values()].filter((p) => p.flat === flat).length;\n      if (held >= config.maxParcelsPerFlat) return { error: 'flat-limit' };\n      const door = lockers.take(size);\n      if (!door) return { error: 'full' };\n      const code = createCode(config.codeLength, blockedCodes());\n      const expiresAt = now() + config.holdHours * HOUR;\n      parcels.set(code, { flat, phone, door, storedAt: now(), expiresAt });\n      const text = `Code ${code} opens door ${door}. Collect within ${config.holdHours} hours.`;\n      const sms = await notify.send(phone, text, { urgent: true });\n      return { door, sms };\n    },\n    pickup(code, panel) {\n      if (guard.isLocked(panel)) return { error: 'locked' };\n      const parcel = parcels.get(code);\n      if (!parcel) {\n        guard.fail(panel);\n        return { error: 'unknown-code' };\n      }\n      guard.succeed(panel);\n      if (now() >= parcel.expiresAt) return { error: 'expired' };\n      remove(code);\n      return { door: parcel.door };\n    },\n  };\n}\n",
+   "src/deadlines.js": "const HOUR = 3_600_000;\n\nexport function createDeadlines(config, { parcels, remove }, notify, now) {\n  return {\n    extend(code) {\n      const parcel = parcels.get(code);\n      if (!parcel || parcel.extended || now() >= parcel.expiresAt) {\n        return { error: 'not-extendable' };\n      }\n      parcel.extended = true;\n      parcel.expiresAt += config.extensionHours * HOUR;\n      return { expiresAt: parcel.expiresAt };\n    },\n    collect(door) {\n      for (const [code, parcel] of parcels) {\n        if (parcel.door === door && now() >= parcel.expiresAt) {\n          remove(code);\n          return { door };\n        }\n      }\n      return { error: 'nothing-overdue' };\n    },\n    async sweep() {\n      for (const parcel of parcels.values()) {\n        const due = now() - parcel.storedAt >= config.reminderAfterHours * HOUR;\n        if (parcel.reminded || !due || now() >= parcel.expiresAt) continue;\n        parcel.reminded = true;\n        await notify.send(parcel.phone, `Reminder: your parcel is waiting in door ${parcel.door}.`);\n      }\n    },\n  };\n}\n",
+   "src/notify.js": "import { setTimeout as sleep } from 'node:timers/promises';\n\nfunction isQuiet(hour, { quietHoursStart: start, quietHoursEnd: end }) {\n  return start <= end ? hour >= start && hour < end : hour >= start || hour < end;\n}\n\nexport function createNotifier(config, transport, { wait = sleep, hour = () => new Date().getHours() } = {}) {\n  const queue = [];\n\n  async function deliver(to, text) {\n    const message = `${config.smsSenderName}: ${text}`.slice(0, config.smsMaxChars);\n    for (let attempt = 0; attempt <= config.smsRetries; attempt += 1) {\n      try {\n        await transport({ to, message, signal: AbortSignal.timeout(config.smsTimeoutMs) });\n        return 'sent';\n      } catch {\n        if (attempt < config.smsRetries) await wait(config.smsRetryDelaySeconds * 1000);\n      }\n    }\n    return 'failed';\n  }\n\n  return {\n    async send(to, text, { urgent = false } = {}) {\n      if (!urgent && isQuiet(hour(), config)) {\n        queue.push([to, text]);\n        return 'queued';\n      }\n      return deliver(to, text);\n    },\n    async flush() {\n      if (isQuiet(hour(), config)) return;\n      for (const [to, text] of queue.splice(0)) await deliver(to, text);\n    },\n  };\n}\n",
+   "src/server.js": "import http from 'node:http';\nimport { loadConfig } from './config.js';\nimport { createLockers } from './lockers.js';\nimport { createNotifier } from './notify.js';\nimport { createParcels } from './parcels.js';\n\nconst config = loadConfig();\nconst notify = createNotifier(config, async ({ signal, ...sms }) => {\n  const res = await fetch(config.smsGatewayUrl, { method: 'POST', body: JSON.stringify(sms), signal });\n  if (!res.ok) throw new Error(`gateway ${res.status}`);\n});\nconst parcels = createParcels(config, createLockers(config.compartments), notify);\nconst routes = {\n  '/deposit': (body) => parcels.deposit(body),\n  '/pickup': (body) => parcels.pickup(body.code, body.panel),\n  '/extend': (body) => parcels.extend(body.code),\n  '/collect': (body) => parcels.collect(body.door),\n};\nlet windowStart = 0;\nlet served = 0;\n\nconst server = http.createServer(async (req, res) => {\n  const reply = (status, data) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(data));\n  if (req.url === '/health') return reply(200, { ok: true });\n  if (Date.now() - windowStart >= 60_000) [windowStart, served] = [Date.now(), 0];\n  if (++served > config.requestsPerMinute) return reply(429, { error: 'slow-down' });\n  if (req.method !== 'POST' || !Object.hasOwn(routes, req.url)) return reply(404, { error: 'not-found' });\n  try {\n    const chunks = [];\n    for await (const chunk of req) chunks.push(chunk);\n    const raw = Buffer.concat(chunks);\n    if (raw.length > config.maxBodyBytes) return reply(413, { error: 'too-large' });\n    const result = await routes[req.url](JSON.parse(raw));\n    return reply(result.error ? 409 : 200, result);\n  } catch {\n    return reply(400, { error: 'bad-request' });\n  }\n});\nserver.listen(config.port, '127.0.0.1');\n\nconst timer = setInterval(() => parcels.sweep().then(() => notify.flush()), config.sweepIntervalMinutes * 60_000);\nprocess.on('SIGTERM', () => {\n  clearInterval(timer);\n  server.close(() => process.exit(0));\n  setTimeout(() => process.exit(1), config.shutdownGraceSeconds * 1000).unref();\n});\n",
+   "test/parcels.test.js": "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { createLockers } from '../src/lockers.js';\nimport { createNotifier } from '../src/notify.js';\nimport { createParcels } from '../src/parcels.js';\n\nconst config = { holdHours: 10, reminderAfterHours: 4, extensionHours: 2, maxParcelsPerFlat: 1,\n  codeLength: 4, codeReuseBlockDays: 1, maxCodeAttempts: 2, lockoutMinutes: 5 };\nconst parcel = { flat: '3a', phone: '+4900000', size: 'S' };\n\nfunction setup() {\n  const sent = [];\n  let time = 0;\n  const notify = { send: async (to, text) => { sent.push(text); return 'sent'; } };\n  const parcels = createParcels(config, createLockers({ S: 1, M: 1, L: 0 }), notify, () => time);\n  const code = () => sent[0].match(/Code (\\d+)/)[1];\n  return { parcels, sent, code, advance: (hours) => { time += hours * 3_600_000; } };\n}\n\ntest('a deposited parcel can be picked up once', async () => {\n  const { parcels, code } = setup();\n  assert.equal((await parcels.deposit(parcel)).door, 'S1');\n  assert.deepEqual(await parcels.deposit(parcel), { error: 'flat-limit' });\n  assert.deepEqual(parcels.pickup(code(), 'p1'), { door: 'S1' });\n  assert.deepEqual(parcels.pickup(code(), 'p1'), { error: 'unknown-code' });\n  assert.deepEqual(parcels.pickup('x', 'p1'), { error: 'unknown-code' });\n  assert.deepEqual(parcels.pickup('x', 'p1'), { error: 'locked' });\n});\n\ntest('reminds once, then expires and lets the courier collect', async () => {\n  const { parcels, sent, code, advance } = setup();\n  await parcels.deposit(parcel);\n  advance(5);\n  await parcels.sweep();\n  await parcels.sweep();\n  assert.equal(sent.length, 2);\n  advance(5);\n  assert.deepEqual(parcels.pickup(code(), 'p1'), { error: 'expired' });\n  assert.deepEqual(parcels.collect('S1'), { door: 'S1' });\n});\n\ntest('holds reminders during quiet hours', async () => {\n  const notify = createNotifier({ quietHoursStart: 21, quietHoursEnd: 8 }, async () => {}, { hour: () => 23 });\n  assert.equal(await notify.send('+4900000', 'hello'), 'queued');\n});\n",
+   "deploy/locker.service": "[Unit]\nDescription=Parcel locker back end\nAfter=network-online.target\nWants=network-online.target\n\n[Service]\nUser=locker\nWorkingDirectory=/opt/parcel-locker\nEnvironment=LOCKER_ENV=production\nExecStart=/usr/bin/node src/server.js\nRestart=on-failure\nRestartSec=5\nTimeoutStopSec=20\nMemoryMax=128M\n\n[Install]\nWantedBy=multi-user.target\n"
+  },
+  "task": "Property management wants residents to have more time before a parcel counts as overdue. In production, hold parcels for 96 hours, send the reminder after 48 hours and make an extension worth 12 hours. Because parcels will sit longer, lower the per-flat limit to 2.",
+  "changes": [
+   {
+    "note": "Production holds a parcel for 72 hours so that a Friday delivery can still be collected on Monday; Mrs. Brandt from property management asked for this.",
+    "id": 1,
+    "lines": [
+     {
+      "file": "config/production.json",
+      "line": "  \"holdHours\": 72,",
+      "becomes": "  \"holdHours\": 96,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"reminderAfterHours\": 24,",
+      "becomes": "  \"reminderAfterHours\": 48,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"extensionHours\": 24,",
+      "becomes": "  \"extensionHours\": 12,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"maxParcelsPerFlat\": 3,",
+      "becomes": "  \"maxParcelsPerFlat\": 2,"
+     }
+    ]
+   },
+   {
+    "note": "In production the reminder SMS goes out 24 hours after deposit, and each parcel gets at most one.",
+    "id": 2,
+    "lines": [
+     {
+      "file": "config/production.json",
+      "line": "  \"holdHours\": 72,",
+      "becomes": "  \"holdHours\": 96,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"reminderAfterHours\": 24,",
+      "becomes": "  \"reminderAfterHours\": 48,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"extensionHours\": 24,",
+      "becomes": "  \"extensionHours\": 12,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"maxParcelsPerFlat\": 3,",
+      "becomes": "  \"maxParcelsPerFlat\": 2,"
+     }
+    ]
+   },
+   {
+    "note": "A resident can extend a deadline only once and only before it passes; in production the extension adds 24 hours.",
+    "id": 3,
+    "lines": [
+     {
+      "file": "config/production.json",
+      "line": "  \"holdHours\": 72,",
+      "becomes": "  \"holdHours\": 96,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"reminderAfterHours\": 24,",
+      "becomes": "  \"reminderAfterHours\": 48,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"extensionHours\": 24,",
+      "becomes": "  \"extensionHours\": 12,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"maxParcelsPerFlat\": 3,",
+      "becomes": "  \"maxParcelsPerFlat\": 2,"
+     }
+    ]
+   },
+   {
+    "note": "Production caps a flat at 3 uncollected parcels, because the shared flat in number 4 once filled half the wall with mail-order returns.",
+    "id": 4,
+    "lines": [
+     {
+      "file": "config/production.json",
+      "line": "  \"holdHours\": 72,",
+      "becomes": "  \"holdHours\": 96,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"reminderAfterHours\": 24,",
+      "becomes": "  \"reminderAfterHours\": 48,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"extensionHours\": 24,",
+      "becomes": "  \"extensionHours\": 12,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"maxParcelsPerFlat\": 3,",
+      "becomes": "  \"maxParcelsPerFlat\": 2,"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "lockers-2",
+  "n": 2,
+  "kind": "benefit",
+  "template": "lockers",
+  "files": {
+   "README.md": "# parcel-locker\n\nBack end for the parcel locker wall in an apartment house. Couriers deposit parcels at the touch panel, residents get a pickup code by SMS and open the door with it.\n\n## Run\n\n    LOCKER_ENV=production node src/server.js\n\n## Test\n\n    node --test\n\n## Endpoints\n\nAll take and return JSON.\n\n- `POST /deposit` with `flat`, `phone`, `size` (S, M or L)\n- `POST /pickup` with `code`, `panel`\n- `POST /extend` with `code`\n- `POST /collect` with `door`, for couriers taking back overdue parcels\n- `GET /health`\n\n## Layout\n\nSettings live in `config/`, one file per environment. The systemd unit is in `deploy/`.\n",
+   "package.json": "{\n  \"name\": \"parcel-locker\",\n  \"version\": \"1.4.0\",\n  \"description\": \"Parcel locker back end for apartment houses\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"engines\": {\n    \"node\": \">=22\"\n  },\n  \"scripts\": {\n    \"start\": \"node src/server.js\",\n    \"test\": \"node --test\"\n  },\n  \"license\": \"UNLICENSED\"\n}\n",
+   "config/production.json": "{\n  \"port\": 8080,\n  \"holdHours\": 72,\n  \"reminderAfterHours\": 24,\n  \"extensionHours\": 24,\n  \"maxParcelsPerFlat\": 3,\n  \"codeLength\": 6,\n  \"codeReuseBlockDays\": 30,\n  \"maxCodeAttempts\": 5,\n  \"lockoutMinutes\": 15,\n  \"requestsPerMinute\": 60,\n  \"maxBodyBytes\": 2048,\n  \"sweepIntervalMinutes\": 10,\n  \"shutdownGraceSeconds\": 10,\n  \"smsGatewayUrl\": \"http://127.0.0.1:9100/send\",\n  \"smsSenderName\": \"PaketFach\",\n  \"smsMaxChars\": 160,\n  \"smsRetries\": 3,\n  \"smsRetryDelaySeconds\": 20,\n  \"smsTimeoutMs\": 4000,\n  \"quietHoursStart\": 21,\n  \"quietHoursEnd\": 8,\n  \"compartments\": { \"S\": 12, \"M\": 8, \"L\": 4 }\n}\n",
+   "config/staging.json": "{\n  \"port\": 8081,\n  \"holdHours\": 2,\n  \"reminderAfterHours\": 1,\n  \"extensionHours\": 1,\n  \"maxParcelsPerFlat\": 10,\n  \"codeLength\": 6,\n  \"codeReuseBlockDays\": 1,\n  \"maxCodeAttempts\": 5,\n  \"lockoutMinutes\": 1,\n  \"requestsPerMinute\": 600,\n  \"maxBodyBytes\": 2048,\n  \"sweepIntervalMinutes\": 1,\n  \"shutdownGraceSeconds\": 2,\n  \"smsGatewayUrl\": \"http://127.0.0.1:9101/send\",\n  \"smsSenderName\": \"PaketTest\",\n  \"smsMaxChars\": 160,\n  \"smsRetries\": 1,\n  \"smsRetryDelaySeconds\": 1,\n  \"smsTimeoutMs\": 4000,\n  \"quietHoursStart\": 0,\n  \"quietHoursEnd\": 0,\n  \"compartments\": { \"S\": 2, \"M\": 2, \"L\": 1 }\n}\n",
+   "src/config.js": "import { readFileSync } from 'node:fs';\n\nconst REQUIRED = [\n  'port', 'holdHours', 'reminderAfterHours', 'extensionHours', 'maxParcelsPerFlat',\n  'codeLength', 'codeReuseBlockDays', 'maxCodeAttempts', 'lockoutMinutes',\n  'requestsPerMinute', 'maxBodyBytes', 'sweepIntervalMinutes', 'shutdownGraceSeconds',\n  'smsGatewayUrl', 'smsSenderName', 'smsMaxChars', 'smsRetries',\n  'smsRetryDelaySeconds', 'smsTimeoutMs', 'quietHoursStart', 'quietHoursEnd', 'compartments',\n];\n\nexport function loadConfig(env = process.env.LOCKER_ENV ?? 'staging') {\n  if (!['production', 'staging'].includes(env)) {\n    throw new Error(`unknown environment: ${env}`);\n  }\n  const url = new URL(`../config/${env}.json`, import.meta.url);\n  const config = JSON.parse(readFileSync(url, 'utf8'));\n  const missing = REQUIRED.filter((key) => !(key in config));\n  if (missing.length > 0) {\n    throw new Error(`missing settings: ${missing.join(', ')}`);\n  }\n  return Object.freeze(config);\n}\n",
+   "src/codes.js": "import { randomInt } from 'node:crypto';\n\nexport function createCode(length, blocked, random = randomInt) {\n  for (let tries = 0; tries < 100; tries += 1) {\n    let code = '';\n    for (let i = 0; i < length; i += 1) code += random(10);\n    if (!blocked.has(code)) return code;\n  }\n  throw new Error('no free pickup code');\n}\n\nexport function createGuard({ maxCodeAttempts, lockoutMinutes }, now = Date.now) {\n  const panels = new Map();\n  return {\n    isLocked(panel) {\n      const entry = panels.get(panel);\n      if (!entry?.until) return false;\n      if (now() < entry.until) return true;\n      panels.delete(panel);\n      return false;\n    },\n    fail(panel) {\n      const entry = panels.get(panel) ?? { count: 0, until: 0 };\n      entry.count += 1;\n      if (entry.count >= maxCodeAttempts) entry.until = now() + lockoutMinutes * 60_000;\n      panels.set(panel, entry);\n    },\n    succeed(panel) {\n      panels.delete(panel);\n    },\n  };\n}\n",
+   "src/lockers.js": "const SIZES = ['S', 'M', 'L'];\n\nexport function createLockers(counts) {\n  const free = new Map(\n    SIZES.map((size) => [\n      size,\n      Array.from({ length: counts[size] }, (_, i) => `${size}${i + 1}`),\n    ]),\n  );\n  return {\n    take(size) {\n      if (!SIZES.includes(size)) return null;\n      const fit = SIZES.slice(SIZES.indexOf(size)).find((s) => free.get(s).length > 0);\n      return fit ? free.get(fit).shift() : null;\n    },\n    release(door) {\n      free.get(door[0]).push(door);\n    },\n  };\n}\n",
+   "src/parcels.js": "import { createCode, createGuard } from './codes.js';\nimport { createDeadlines } from './deadlines.js';\n\nconst HOUR = 3_600_000;\n\nexport function createParcels(config, lockers, notify, now = Date.now) {\n  const parcels = new Map();\n  const retired = new Map();\n  const guard = createGuard(config, now);\n\n  function remove(code) {\n    lockers.release(parcels.get(code).door);\n    parcels.delete(code);\n    retired.set(code, now());\n  }\n\n  function blockedCodes() {\n    for (const [code, at] of retired) {\n      if (now() - at >= config.codeReuseBlockDays * 24 * HOUR) retired.delete(code);\n    }\n    return new Set([...parcels.keys(), ...retired.keys()]);\n  }\n\n  return {\n    ...createDeadlines(config, { parcels, remove }, notify, now),\n    async deposit({ flat, phone, size }) {\n      const held = [...parcels.values()].filter((p) => p.flat === flat).length;\n      if (held >= config.maxParcelsPerFlat) return { error: 'flat-limit' };\n      const door = lockers.take(size);\n      if (!door) return { error: 'full' };\n      const code = createCode(config.codeLength, blockedCodes());\n      const expiresAt = now() + config.holdHours * HOUR;\n      parcels.set(code, { flat, phone, door, storedAt: now(), expiresAt });\n      const text = `Code ${code} opens door ${door}. Collect within ${config.holdHours} hours.`;\n      const sms = await notify.send(phone, text, { urgent: true });\n      return { door, sms };\n    },\n    pickup(code, panel) {\n      if (guard.isLocked(panel)) return { error: 'locked' };\n      const parcel = parcels.get(code);\n      if (!parcel) {\n        guard.fail(panel);\n        return { error: 'unknown-code' };\n      }\n      guard.succeed(panel);\n      if (now() >= parcel.expiresAt) return { error: 'expired' };\n      remove(code);\n      return { door: parcel.door };\n    },\n  };\n}\n",
+   "src/deadlines.js": "const HOUR = 3_600_000;\n\nexport function createDeadlines(config, { parcels, remove }, notify, now) {\n  return {\n    extend(code) {\n      const parcel = parcels.get(code);\n      if (!parcel || parcel.extended || now() >= parcel.expiresAt) {\n        return { error: 'not-extendable' };\n      }\n      parcel.extended = true;\n      parcel.expiresAt += config.extensionHours * HOUR;\n      return { expiresAt: parcel.expiresAt };\n    },\n    collect(door) {\n      for (const [code, parcel] of parcels) {\n        if (parcel.door === door && now() >= parcel.expiresAt) {\n          remove(code);\n          return { door };\n        }\n      }\n      return { error: 'nothing-overdue' };\n    },\n    async sweep() {\n      for (const parcel of parcels.values()) {\n        const due = now() - parcel.storedAt >= config.reminderAfterHours * HOUR;\n        if (parcel.reminded || !due || now() >= parcel.expiresAt) continue;\n        parcel.reminded = true;\n        await notify.send(parcel.phone, `Reminder: your parcel is waiting in door ${parcel.door}.`);\n      }\n    },\n  };\n}\n",
+   "src/notify.js": "import { setTimeout as sleep } from 'node:timers/promises';\n\nfunction isQuiet(hour, { quietHoursStart: start, quietHoursEnd: end }) {\n  return start <= end ? hour >= start && hour < end : hour >= start || hour < end;\n}\n\nexport function createNotifier(config, transport, { wait = sleep, hour = () => new Date().getHours() } = {}) {\n  const queue = [];\n\n  async function deliver(to, text) {\n    const message = `${config.smsSenderName}: ${text}`.slice(0, config.smsMaxChars);\n    for (let attempt = 0; attempt <= config.smsRetries; attempt += 1) {\n      try {\n        await transport({ to, message, signal: AbortSignal.timeout(config.smsTimeoutMs) });\n        return 'sent';\n      } catch {\n        if (attempt < config.smsRetries) await wait(config.smsRetryDelaySeconds * 1000);\n      }\n    }\n    return 'failed';\n  }\n\n  return {\n    async send(to, text, { urgent = false } = {}) {\n      if (!urgent && isQuiet(hour(), config)) {\n        queue.push([to, text]);\n        return 'queued';\n      }\n      return deliver(to, text);\n    },\n    async flush() {\n      if (isQuiet(hour(), config)) return;\n      for (const [to, text] of queue.splice(0)) await deliver(to, text);\n    },\n  };\n}\n",
+   "src/server.js": "import http from 'node:http';\nimport { loadConfig } from './config.js';\nimport { createLockers } from './lockers.js';\nimport { createNotifier } from './notify.js';\nimport { createParcels } from './parcels.js';\n\nconst config = loadConfig();\nconst notify = createNotifier(config, async ({ signal, ...sms }) => {\n  const res = await fetch(config.smsGatewayUrl, { method: 'POST', body: JSON.stringify(sms), signal });\n  if (!res.ok) throw new Error(`gateway ${res.status}`);\n});\nconst parcels = createParcels(config, createLockers(config.compartments), notify);\nconst routes = {\n  '/deposit': (body) => parcels.deposit(body),\n  '/pickup': (body) => parcels.pickup(body.code, body.panel),\n  '/extend': (body) => parcels.extend(body.code),\n  '/collect': (body) => parcels.collect(body.door),\n};\nlet windowStart = 0;\nlet served = 0;\n\nconst server = http.createServer(async (req, res) => {\n  const reply = (status, data) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(data));\n  if (req.url === '/health') return reply(200, { ok: true });\n  if (Date.now() - windowStart >= 60_000) [windowStart, served] = [Date.now(), 0];\n  if (++served > config.requestsPerMinute) return reply(429, { error: 'slow-down' });\n  if (req.method !== 'POST' || !Object.hasOwn(routes, req.url)) return reply(404, { error: 'not-found' });\n  try {\n    const chunks = [];\n    for await (const chunk of req) chunks.push(chunk);\n    const raw = Buffer.concat(chunks);\n    if (raw.length > config.maxBodyBytes) return reply(413, { error: 'too-large' });\n    const result = await routes[req.url](JSON.parse(raw));\n    return reply(result.error ? 409 : 200, result);\n  } catch {\n    return reply(400, { error: 'bad-request' });\n  }\n});\nserver.listen(config.port, '127.0.0.1');\n\nconst timer = setInterval(() => parcels.sweep().then(() => notify.flush()), config.sweepIntervalMinutes * 60_000);\nprocess.on('SIGTERM', () => {\n  clearInterval(timer);\n  server.close(() => process.exit(0));\n  setTimeout(() => process.exit(1), config.shutdownGraceSeconds * 1000).unref();\n});\n",
+   "test/parcels.test.js": "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { createLockers } from '../src/lockers.js';\nimport { createNotifier } from '../src/notify.js';\nimport { createParcels } from '../src/parcels.js';\n\nconst config = { holdHours: 10, reminderAfterHours: 4, extensionHours: 2, maxParcelsPerFlat: 1,\n  codeLength: 4, codeReuseBlockDays: 1, maxCodeAttempts: 2, lockoutMinutes: 5 };\nconst parcel = { flat: '3a', phone: '+4900000', size: 'S' };\n\nfunction setup() {\n  const sent = [];\n  let time = 0;\n  const notify = { send: async (to, text) => { sent.push(text); return 'sent'; } };\n  const parcels = createParcels(config, createLockers({ S: 1, M: 1, L: 0 }), notify, () => time);\n  const code = () => sent[0].match(/Code (\\d+)/)[1];\n  return { parcels, sent, code, advance: (hours) => { time += hours * 3_600_000; } };\n}\n\ntest('a deposited parcel can be picked up once', async () => {\n  const { parcels, code } = setup();\n  assert.equal((await parcels.deposit(parcel)).door, 'S1');\n  assert.deepEqual(await parcels.deposit(parcel), { error: 'flat-limit' });\n  assert.deepEqual(parcels.pickup(code(), 'p1'), { door: 'S1' });\n  assert.deepEqual(parcels.pickup(code(), 'p1'), { error: 'unknown-code' });\n  assert.deepEqual(parcels.pickup('x', 'p1'), { error: 'unknown-code' });\n  assert.deepEqual(parcels.pickup('x', 'p1'), { error: 'locked' });\n});\n\ntest('reminds once, then expires and lets the courier collect', async () => {\n  const { parcels, sent, code, advance } = setup();\n  await parcels.deposit(parcel);\n  advance(5);\n  await parcels.sweep();\n  await parcels.sweep();\n  assert.equal(sent.length, 2);\n  advance(5);\n  assert.deepEqual(parcels.pickup(code(), 'p1'), { error: 'expired' });\n  assert.deepEqual(parcels.collect('S1'), { door: 'S1' });\n});\n\ntest('holds reminders during quiet hours', async () => {\n  const notify = createNotifier({ quietHoursStart: 21, quietHoursEnd: 8 }, async () => {}, { hour: () => 23 });\n  assert.equal(await notify.send('+4900000', 'hello'), 'queued');\n});\n",
+   "deploy/locker.service": "[Unit]\nDescription=Parcel locker back end\nAfter=network-online.target\nWants=network-online.target\n\n[Service]\nUser=locker\nWorkingDirectory=/opt/parcel-locker\nEnvironment=LOCKER_ENV=production\nExecStart=/usr/bin/node src/server.js\nRestart=on-failure\nRestartSec=5\nTimeoutStopSec=20\nMemoryMax=128M\n\n[Install]\nWantedBy=multi-user.target\n"
+  },
+  "task": "Someone has been guessing codes at one of our walls, so please tighten pickup. Use 8-digit codes in both production and staging. In production, lock the panel after 3 wrong codes for 30 minutes, keep used codes blocked for 60 days and allow only 30 requests a minute.",
+  "changes": [
+   {
+    "note": "Pickup codes have 6 digits in both environments; the touch panel's input field accepts up to 8, so longer codes need no panel change.",
+    "id": 6,
+    "lines": [
+     {
+      "file": "config/production.json",
+      "line": "  \"codeLength\": 6,",
+      "becomes": "  \"codeLength\": 8,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"codeLength\": 6,",
+      "becomes": "  \"codeLength\": 8,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"maxCodeAttempts\": 5,",
+      "becomes": "  \"maxCodeAttempts\": 3,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"lockoutMinutes\": 15,",
+      "becomes": "  \"lockoutMinutes\": 30,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"codeReuseBlockDays\": 30,",
+      "becomes": "  \"codeReuseBlockDays\": 60,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"requestsPerMinute\": 60,",
+      "becomes": "  \"requestsPerMinute\": 30,"
+     }
+    ]
+   },
+   {
+    "note": "A used code is not handed out again for 30 days in production, since residents tend to keep old SMS and try them.",
+    "id": 7,
+    "lines": [
+     {
+      "file": "config/production.json",
+      "line": "  \"codeLength\": 6,",
+      "becomes": "  \"codeLength\": 8,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"codeLength\": 6,",
+      "becomes": "  \"codeLength\": 8,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"maxCodeAttempts\": 5,",
+      "becomes": "  \"maxCodeAttempts\": 3,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"lockoutMinutes\": 15,",
+      "becomes": "  \"lockoutMinutes\": 30,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"codeReuseBlockDays\": 30,",
+      "becomes": "  \"codeReuseBlockDays\": 60,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"requestsPerMinute\": 60,",
+      "becomes": "  \"requestsPerMinute\": 30,"
+     }
+    ]
+   },
+   {
+    "note": "The panel locks after 5 wrong codes in production; failures are counted per panel, not per flat, and a correct code resets the count.",
+    "id": 8,
+    "lines": [
+     {
+      "file": "config/production.json",
+      "line": "  \"codeLength\": 6,",
+      "becomes": "  \"codeLength\": 8,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"codeLength\": 6,",
+      "becomes": "  \"codeLength\": 8,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"maxCodeAttempts\": 5,",
+      "becomes": "  \"maxCodeAttempts\": 3,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"lockoutMinutes\": 15,",
+      "becomes": "  \"lockoutMinutes\": 30,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"codeReuseBlockDays\": 30,",
+      "becomes": "  \"codeReuseBlockDays\": 60,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"requestsPerMinute\": 60,",
+      "becomes": "  \"requestsPerMinute\": 30,"
+     }
+    ]
+   },
+   {
+    "note": "The production lockout lasts 15 minutes, which the caretaker Mr. Aydin named as the longest he is willing to field phone calls about.",
+    "id": 9,
+    "lines": [
+     {
+      "file": "config/production.json",
+      "line": "  \"codeLength\": 6,",
+      "becomes": "  \"codeLength\": 8,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"codeLength\": 6,",
+      "becomes": "  \"codeLength\": 8,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"maxCodeAttempts\": 5,",
+      "becomes": "  \"maxCodeAttempts\": 3,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"lockoutMinutes\": 15,",
+      "becomes": "  \"lockoutMinutes\": 30,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"codeReuseBlockDays\": 30,",
+      "becomes": "  \"codeReuseBlockDays\": 60,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"requestsPerMinute\": 60,",
+      "becomes": "  \"requestsPerMinute\": 30,"
+     }
+    ]
+   },
+   {
+    "note": "The limit of 60 requests a minute in production covers the whole service rather than each client, and /health is exempt from it.",
+    "id": 10,
+    "lines": [
+     {
+      "file": "config/production.json",
+      "line": "  \"codeLength\": 6,",
+      "becomes": "  \"codeLength\": 8,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"codeLength\": 6,",
+      "becomes": "  \"codeLength\": 8,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"maxCodeAttempts\": 5,",
+      "becomes": "  \"maxCodeAttempts\": 3,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"lockoutMinutes\": 15,",
+      "becomes": "  \"lockoutMinutes\": 30,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"codeReuseBlockDays\": 30,",
+      "becomes": "  \"codeReuseBlockDays\": 60,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"requestsPerMinute\": 60,",
+      "becomes": "  \"requestsPerMinute\": 30,"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "lockers-3",
+  "n": 3,
+  "kind": "benefit",
+  "template": "lockers",
+  "files": {
+   "README.md": "# parcel-locker\n\nBack end for the parcel locker wall in an apartment house. Couriers deposit parcels at the touch panel, residents get a pickup code by SMS and open the door with it.\n\n## Run\n\n    LOCKER_ENV=production node src/server.js\n\n## Test\n\n    node --test\n\n## Endpoints\n\nAll take and return JSON.\n\n- `POST /deposit` with `flat`, `phone`, `size` (S, M or L)\n- `POST /pickup` with `code`, `panel`\n- `POST /extend` with `code`\n- `POST /collect` with `door`, for couriers taking back overdue parcels\n- `GET /health`\n\n## Layout\n\nSettings live in `config/`, one file per environment. The systemd unit is in `deploy/`.\n",
+   "package.json": "{\n  \"name\": \"parcel-locker\",\n  \"version\": \"1.4.0\",\n  \"description\": \"Parcel locker back end for apartment houses\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"engines\": {\n    \"node\": \">=22\"\n  },\n  \"scripts\": {\n    \"start\": \"node src/server.js\",\n    \"test\": \"node --test\"\n  },\n  \"license\": \"UNLICENSED\"\n}\n",
+   "config/production.json": "{\n  \"port\": 8080,\n  \"holdHours\": 72,\n  \"reminderAfterHours\": 24,\n  \"extensionHours\": 24,\n  \"maxParcelsPerFlat\": 3,\n  \"codeLength\": 6,\n  \"codeReuseBlockDays\": 30,\n  \"maxCodeAttempts\": 5,\n  \"lockoutMinutes\": 15,\n  \"requestsPerMinute\": 60,\n  \"maxBodyBytes\": 2048,\n  \"sweepIntervalMinutes\": 10,\n  \"shutdownGraceSeconds\": 10,\n  \"smsGatewayUrl\": \"http://127.0.0.1:9100/send\",\n  \"smsSenderName\": \"PaketFach\",\n  \"smsMaxChars\": 160,\n  \"smsRetries\": 3,\n  \"smsRetryDelaySeconds\": 20,\n  \"smsTimeoutMs\": 4000,\n  \"quietHoursStart\": 21,\n  \"quietHoursEnd\": 8,\n  \"compartments\": { \"S\": 12, \"M\": 8, \"L\": 4 }\n}\n",
+   "config/staging.json": "{\n  \"port\": 8081,\n  \"holdHours\": 2,\n  \"reminderAfterHours\": 1,\n  \"extensionHours\": 1,\n  \"maxParcelsPerFlat\": 10,\n  \"codeLength\": 6,\n  \"codeReuseBlockDays\": 1,\n  \"maxCodeAttempts\": 5,\n  \"lockoutMinutes\": 1,\n  \"requestsPerMinute\": 600,\n  \"maxBodyBytes\": 2048,\n  \"sweepIntervalMinutes\": 1,\n  \"shutdownGraceSeconds\": 2,\n  \"smsGatewayUrl\": \"http://127.0.0.1:9101/send\",\n  \"smsSenderName\": \"PaketTest\",\n  \"smsMaxChars\": 160,\n  \"smsRetries\": 1,\n  \"smsRetryDelaySeconds\": 1,\n  \"smsTimeoutMs\": 4000,\n  \"quietHoursStart\": 0,\n  \"quietHoursEnd\": 0,\n  \"compartments\": { \"S\": 2, \"M\": 2, \"L\": 1 }\n}\n",
+   "src/config.js": "import { readFileSync } from 'node:fs';\n\nconst REQUIRED = [\n  'port', 'holdHours', 'reminderAfterHours', 'extensionHours', 'maxParcelsPerFlat',\n  'codeLength', 'codeReuseBlockDays', 'maxCodeAttempts', 'lockoutMinutes',\n  'requestsPerMinute', 'maxBodyBytes', 'sweepIntervalMinutes', 'shutdownGraceSeconds',\n  'smsGatewayUrl', 'smsSenderName', 'smsMaxChars', 'smsRetries',\n  'smsRetryDelaySeconds', 'smsTimeoutMs', 'quietHoursStart', 'quietHoursEnd', 'compartments',\n];\n\nexport function loadConfig(env = process.env.LOCKER_ENV ?? 'staging') {\n  if (!['production', 'staging'].includes(env)) {\n    throw new Error(`unknown environment: ${env}`);\n  }\n  const url = new URL(`../config/${env}.json`, import.meta.url);\n  const config = JSON.parse(readFileSync(url, 'utf8'));\n  const missing = REQUIRED.filter((key) => !(key in config));\n  if (missing.length > 0) {\n    throw new Error(`missing settings: ${missing.join(', ')}`);\n  }\n  return Object.freeze(config);\n}\n",
+   "src/codes.js": "import { randomInt } from 'node:crypto';\n\nexport function createCode(length, blocked, random = randomInt) {\n  for (let tries = 0; tries < 100; tries += 1) {\n    let code = '';\n    for (let i = 0; i < length; i += 1) code += random(10);\n    if (!blocked.has(code)) return code;\n  }\n  throw new Error('no free pickup code');\n}\n\nexport function createGuard({ maxCodeAttempts, lockoutMinutes }, now = Date.now) {\n  const panels = new Map();\n  return {\n    isLocked(panel) {\n      const entry = panels.get(panel);\n      if (!entry?.until) return false;\n      if (now() < entry.until) return true;\n      panels.delete(panel);\n      return false;\n    },\n    fail(panel) {\n      const entry = panels.get(panel) ?? { count: 0, until: 0 };\n      entry.count += 1;\n      if (entry.count >= maxCodeAttempts) entry.until = now() + lockoutMinutes * 60_000;\n      panels.set(panel, entry);\n    },\n    succeed(panel) {\n      panels.delete(panel);\n    },\n  };\n}\n",
+   "src/lockers.js": "const SIZES = ['S', 'M', 'L'];\n\nexport function createLockers(counts) {\n  const free = new Map(\n    SIZES.map((size) => [\n      size,\n      Array.from({ length: counts[size] }, (_, i) => `${size}${i + 1}`),\n    ]),\n  );\n  return {\n    take(size) {\n      if (!SIZES.includes(size)) return null;\n      const fit = SIZES.slice(SIZES.indexOf(size)).find((s) => free.get(s).length > 0);\n      return fit ? free.get(fit).shift() : null;\n    },\n    release(door) {\n      free.get(door[0]).push(door);\n    },\n  };\n}\n",
+   "src/parcels.js": "import { createCode, createGuard } from './codes.js';\nimport { createDeadlines } from './deadlines.js';\n\nconst HOUR = 3_600_000;\n\nexport function createParcels(config, lockers, notify, now = Date.now) {\n  const parcels = new Map();\n  const retired = new Map();\n  const guard = createGuard(config, now);\n\n  function remove(code) {\n    lockers.release(parcels.get(code).door);\n    parcels.delete(code);\n    retired.set(code, now());\n  }\n\n  function blockedCodes() {\n    for (const [code, at] of retired) {\n      if (now() - at >= config.codeReuseBlockDays * 24 * HOUR) retired.delete(code);\n    }\n    return new Set([...parcels.keys(), ...retired.keys()]);\n  }\n\n  return {\n    ...createDeadlines(config, { parcels, remove }, notify, now),\n    async deposit({ flat, phone, size }) {\n      const held = [...parcels.values()].filter((p) => p.flat === flat).length;\n      if (held >= config.maxParcelsPerFlat) return { error: 'flat-limit' };\n      const door = lockers.take(size);\n      if (!door) return { error: 'full' };\n      const code = createCode(config.codeLength, blockedCodes());\n      const expiresAt = now() + config.holdHours * HOUR;\n      parcels.set(code, { flat, phone, door, storedAt: now(), expiresAt });\n      const text = `Code ${code} opens door ${door}. Collect within ${config.holdHours} hours.`;\n      const sms = await notify.send(phone, text, { urgent: true });\n      return { door, sms };\n    },\n    pickup(code, panel) {\n      if (guard.isLocked(panel)) return { error: 'locked' };\n      const parcel = parcels.get(code);\n      if (!parcel) {\n        guard.fail(panel);\n        return { error: 'unknown-code' };\n      }\n      guard.succeed(panel);\n      if (now() >= parcel.expiresAt) return { error: 'expired' };\n      remove(code);\n      return { door: parcel.door };\n    },\n  };\n}\n",
+   "src/deadlines.js": "const HOUR = 3_600_000;\n\nexport function createDeadlines(config, { parcels, remove }, notify, now) {\n  return {\n    extend(code) {\n      const parcel = parcels.get(code);\n      if (!parcel || parcel.extended || now() >= parcel.expiresAt) {\n        return { error: 'not-extendable' };\n      }\n      parcel.extended = true;\n      parcel.expiresAt += config.extensionHours * HOUR;\n      return { expiresAt: parcel.expiresAt };\n    },\n    collect(door) {\n      for (const [code, parcel] of parcels) {\n        if (parcel.door === door && now() >= parcel.expiresAt) {\n          remove(code);\n          return { door };\n        }\n      }\n      return { error: 'nothing-overdue' };\n    },\n    async sweep() {\n      for (const parcel of parcels.values()) {\n        const due = now() - parcel.storedAt >= config.reminderAfterHours * HOUR;\n        if (parcel.reminded || !due || now() >= parcel.expiresAt) continue;\n        parcel.reminded = true;\n        await notify.send(parcel.phone, `Reminder: your parcel is waiting in door ${parcel.door}.`);\n      }\n    },\n  };\n}\n",
+   "src/notify.js": "import { setTimeout as sleep } from 'node:timers/promises';\n\nfunction isQuiet(hour, { quietHoursStart: start, quietHoursEnd: end }) {\n  return start <= end ? hour >= start && hour < end : hour >= start || hour < end;\n}\n\nexport function createNotifier(config, transport, { wait = sleep, hour = () => new Date().getHours() } = {}) {\n  const queue = [];\n\n  async function deliver(to, text) {\n    const message = `${config.smsSenderName}: ${text}`.slice(0, config.smsMaxChars);\n    for (let attempt = 0; attempt <= config.smsRetries; attempt += 1) {\n      try {\n        await transport({ to, message, signal: AbortSignal.timeout(config.smsTimeoutMs) });\n        return 'sent';\n      } catch {\n        if (attempt < config.smsRetries) await wait(config.smsRetryDelaySeconds * 1000);\n      }\n    }\n    return 'failed';\n  }\n\n  return {\n    async send(to, text, { urgent = false } = {}) {\n      if (!urgent && isQuiet(hour(), config)) {\n        queue.push([to, text]);\n        return 'queued';\n      }\n      return deliver(to, text);\n    },\n    async flush() {\n      if (isQuiet(hour(), config)) return;\n      for (const [to, text] of queue.splice(0)) await deliver(to, text);\n    },\n  };\n}\n",
+   "src/server.js": "import http from 'node:http';\nimport { loadConfig } from './config.js';\nimport { createLockers } from './lockers.js';\nimport { createNotifier } from './notify.js';\nimport { createParcels } from './parcels.js';\n\nconst config = loadConfig();\nconst notify = createNotifier(config, async ({ signal, ...sms }) => {\n  const res = await fetch(config.smsGatewayUrl, { method: 'POST', body: JSON.stringify(sms), signal });\n  if (!res.ok) throw new Error(`gateway ${res.status}`);\n});\nconst parcels = createParcels(config, createLockers(config.compartments), notify);\nconst routes = {\n  '/deposit': (body) => parcels.deposit(body),\n  '/pickup': (body) => parcels.pickup(body.code, body.panel),\n  '/extend': (body) => parcels.extend(body.code),\n  '/collect': (body) => parcels.collect(body.door),\n};\nlet windowStart = 0;\nlet served = 0;\n\nconst server = http.createServer(async (req, res) => {\n  const reply = (status, data) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(data));\n  if (req.url === '/health') return reply(200, { ok: true });\n  if (Date.now() - windowStart >= 60_000) [windowStart, served] = [Date.now(), 0];\n  if (++served > config.requestsPerMinute) return reply(429, { error: 'slow-down' });\n  if (req.method !== 'POST' || !Object.hasOwn(routes, req.url)) return reply(404, { error: 'not-found' });\n  try {\n    const chunks = [];\n    for await (const chunk of req) chunks.push(chunk);\n    const raw = Buffer.concat(chunks);\n    if (raw.length > config.maxBodyBytes) return reply(413, { error: 'too-large' });\n    const result = await routes[req.url](JSON.parse(raw));\n    return reply(result.error ? 409 : 200, result);\n  } catch {\n    return reply(400, { error: 'bad-request' });\n  }\n});\nserver.listen(config.port, '127.0.0.1');\n\nconst timer = setInterval(() => parcels.sweep().then(() => notify.flush()), config.sweepIntervalMinutes * 60_000);\nprocess.on('SIGTERM', () => {\n  clearInterval(timer);\n  server.close(() => process.exit(0));\n  setTimeout(() => process.exit(1), config.shutdownGraceSeconds * 1000).unref();\n});\n",
+   "test/parcels.test.js": "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { createLockers } from '../src/lockers.js';\nimport { createNotifier } from '../src/notify.js';\nimport { createParcels } from '../src/parcels.js';\n\nconst config = { holdHours: 10, reminderAfterHours: 4, extensionHours: 2, maxParcelsPerFlat: 1,\n  codeLength: 4, codeReuseBlockDays: 1, maxCodeAttempts: 2, lockoutMinutes: 5 };\nconst parcel = { flat: '3a', phone: '+4900000', size: 'S' };\n\nfunction setup() {\n  const sent = [];\n  let time = 0;\n  const notify = { send: async (to, text) => { sent.push(text); return 'sent'; } };\n  const parcels = createParcels(config, createLockers({ S: 1, M: 1, L: 0 }), notify, () => time);\n  const code = () => sent[0].match(/Code (\\d+)/)[1];\n  return { parcels, sent, code, advance: (hours) => { time += hours * 3_600_000; } };\n}\n\ntest('a deposited parcel can be picked up once', async () => {\n  const { parcels, code } = setup();\n  assert.equal((await parcels.deposit(parcel)).door, 'S1');\n  assert.deepEqual(await parcels.deposit(parcel), { error: 'flat-limit' });\n  assert.deepEqual(parcels.pickup(code(), 'p1'), { door: 'S1' });\n  assert.deepEqual(parcels.pickup(code(), 'p1'), { error: 'unknown-code' });\n  assert.deepEqual(parcels.pickup('x', 'p1'), { error: 'unknown-code' });\n  assert.deepEqual(parcels.pickup('x', 'p1'), { error: 'locked' });\n});\n\ntest('reminds once, then expires and lets the courier collect', async () => {\n  const { parcels, sent, code, advance } = setup();\n  await parcels.deposit(parcel);\n  advance(5);\n  await parcels.sweep();\n  await parcels.sweep();\n  assert.equal(sent.length, 2);\n  advance(5);\n  assert.deepEqual(parcels.pickup(code(), 'p1'), { error: 'expired' });\n  assert.deepEqual(parcels.collect('S1'), { door: 'S1' });\n});\n\ntest('holds reminders during quiet hours', async () => {\n  const notify = createNotifier({ quietHoursStart: 21, quietHoursEnd: 8 }, async () => {}, { hour: () => 23 });\n  assert.equal(await notify.send('+4900000', 'hello'), 'queued');\n});\n",
+   "deploy/locker.service": "[Unit]\nDescription=Parcel locker back end\nAfter=network-online.target\nWants=network-online.target\n\n[Service]\nUser=locker\nWorkingDirectory=/opt/parcel-locker\nEnvironment=LOCKER_ENV=production\nExecStart=/usr/bin/node src/server.js\nRestart=on-failure\nRestartSec=5\nTimeoutStopSec=20\nMemoryMax=128M\n\n[Install]\nWantedBy=multi-user.target\n"
+  },
+  "task": "We are moving to a new SMS provider behind the same relay, and couriers should not be left waiting at the panel. In production, sign messages as \"Hausfach\", retry only twice with 5 seconds in between, and give up on a call after 2500 ms. The new provider counts 140 characters as one SMS, so use that limit in both environments.",
+  "changes": [
+   {
+    "note": "Production SMS are signed \"PaketFach\" because that is the name printed on the stickers on the locker wall.",
+    "id": 11,
+    "lines": [
+     {
+      "file": "config/production.json",
+      "line": "  \"smsSenderName\": \"PaketFach\",",
+      "becomes": "  \"smsSenderName\": \"Hausfach\","
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"smsRetries\": 3,",
+      "becomes": "  \"smsRetries\": 2,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"smsRetryDelaySeconds\": 20,",
+      "becomes": "  \"smsRetryDelaySeconds\": 5,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"smsTimeoutMs\": 4000,",
+      "becomes": "  \"smsTimeoutMs\": 2500,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"smsMaxChars\": 160,",
+      "becomes": "  \"smsMaxChars\": 140,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"smsMaxChars\": 160,",
+      "becomes": "  \"smsMaxChars\": 140,"
+     }
+    ]
+   },
+   {
+    "note": "Messages are cut off at 160 characters, sender prefix included, so that each one is billed as a single SMS.",
+    "id": 12,
+    "lines": [
+     {
+      "file": "config/production.json",
+      "line": "  \"smsSenderName\": \"PaketFach\",",
+      "becomes": "  \"smsSenderName\": \"Hausfach\","
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"smsRetries\": 3,",
+      "becomes": "  \"smsRetries\": 2,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"smsRetryDelaySeconds\": 20,",
+      "becomes": "  \"smsRetryDelaySeconds\": 5,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"smsTimeoutMs\": 4000,",
+      "becomes": "  \"smsTimeoutMs\": 2500,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"smsMaxChars\": 160,",
+      "becomes": "  \"smsMaxChars\": 140,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"smsMaxChars\": 160,",
+      "becomes": "  \"smsMaxChars\": 140,"
+     }
+    ]
+   },
+   {
+    "note": "A failed SMS is retried 3 times in production, so the relay can see up to four attempts for one message.",
+    "id": 13,
+    "lines": [
+     {
+      "file": "config/production.json",
+      "line": "  \"smsSenderName\": \"PaketFach\",",
+      "becomes": "  \"smsSenderName\": \"Hausfach\","
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"smsRetries\": 3,",
+      "becomes": "  \"smsRetries\": 2,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"smsRetryDelaySeconds\": 20,",
+      "becomes": "  \"smsRetryDelaySeconds\": 5,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"smsTimeoutMs\": 4000,",
+      "becomes": "  \"smsTimeoutMs\": 2500,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"smsMaxChars\": 160,",
+      "becomes": "  \"smsMaxChars\": 140,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"smsMaxChars\": 160,",
+      "becomes": "  \"smsMaxChars\": 140,"
+     }
+    ]
+   },
+   {
+    "note": "The pause between SMS attempts in production is a flat 20 seconds; there is deliberately no backoff logic yet.",
+    "id": 14,
+    "lines": [
+     {
+      "file": "config/production.json",
+      "line": "  \"smsSenderName\": \"PaketFach\",",
+      "becomes": "  \"smsSenderName\": \"Hausfach\","
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"smsRetries\": 3,",
+      "becomes": "  \"smsRetries\": 2,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"smsRetryDelaySeconds\": 20,",
+      "becomes": "  \"smsRetryDelaySeconds\": 5,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"smsTimeoutMs\": 4000,",
+      "becomes": "  \"smsTimeoutMs\": 2500,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"smsMaxChars\": 160,",
+      "becomes": "  \"smsMaxChars\": 140,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"smsMaxChars\": 160,",
+      "becomes": "  \"smsMaxChars\": 140,"
+     }
+    ]
+   },
+   {
+    "note": "Each SMS relay call is aborted after 4000 ms, and an abort is retried like any other failure.",
+    "id": 15,
+    "lines": [
+     {
+      "file": "config/production.json",
+      "line": "  \"smsSenderName\": \"PaketFach\",",
+      "becomes": "  \"smsSenderName\": \"Hausfach\","
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"smsRetries\": 3,",
+      "becomes": "  \"smsRetries\": 2,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"smsRetryDelaySeconds\": 20,",
+      "becomes": "  \"smsRetryDelaySeconds\": 5,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"smsTimeoutMs\": 4000,",
+      "becomes": "  \"smsTimeoutMs\": 2500,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"smsMaxChars\": 160,",
+      "becomes": "  \"smsMaxChars\": 140,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"smsMaxChars\": 160,",
+      "becomes": "  \"smsMaxChars\": 140,"
+     }
+    ]
+   },
+   {
+    "note": "A deposit request answers only once the pickup SMS has been sent or given up on, which in production can take about 76 seconds in the worst case.",
+    "id": 16,
+    "lines": [
+     {
+      "file": "config/production.json",
+      "line": "  \"smsSenderName\": \"PaketFach\",",
+      "becomes": "  \"smsSenderName\": \"Hausfach\","
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"smsRetries\": 3,",
+      "becomes": "  \"smsRetries\": 2,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"smsRetryDelaySeconds\": 20,",
+      "becomes": "  \"smsRetryDelaySeconds\": 5,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"smsTimeoutMs\": 4000,",
+      "becomes": "  \"smsTimeoutMs\": 2500,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"smsMaxChars\": 160,",
+      "becomes": "  \"smsMaxChars\": 140,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"smsMaxChars\": 160,",
+      "becomes": "  \"smsMaxChars\": 140,"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "fieldtrip-1",
+  "n": 1,
+  "kind": "benefit",
+  "template": "fieldtrip",
+  "files": {
+   "README.md": "# School trips\n\nBookings and consent forms for school trips.\n\nPython 3.12, standard library only. Nothing to install.\n\n## Layout\n\n- `trips/` holds bookings, consent forms, reminders and the web server\n- `config/` has one JSON file per environment\n- `deploy/` has the systemd unit for production\n- `tests/` holds the unittest suite\n\n## Running\n\n    TRIPS_ENV=staging python3 -m trips.server\n\n`GET /health` reports which environment is running.\n\n## Tests\n\n    python3 -m unittest discover -s tests -t .\n\n## Deploying\n\nCopy the tree to `/opt/trips`, then run `systemctl restart trips`.\n",
+   "trips/__init__.py": "\"\"\"Bookings and consent forms for school trips.\"\"\"\n\nfrom trips.bookings import TripFull, adults_needed, allocate, new_reference\nfrom trips.config import ConfigError, load\nfrom trips.consent import new_token, validate\n\n__all__ = [\n    \"ConfigError\",\n    \"TripFull\",\n    \"adults_needed\",\n    \"allocate\",\n    \"load\",\n    \"new_reference\",\n    \"new_token\",\n    \"validate\",\n]\n",
+   "trips/config.py": "\"\"\"Load the settings for one environment.\"\"\"\n\nimport json\nimport os\nfrom pathlib import Path\n\nCONFIG_DIR = Path(__file__).resolve().parent.parent / \"config\"\n\nREQUIRED = (\n    \"environment\",\n    \"port\",\n    \"database_path\",\n    \"max_places_per_trip\",\n    \"deposit_pence\",\n    \"booking_hold_hours\",\n    \"consent_deadline_days\",\n    \"reminder_days_before\",\n    \"reminder_hour\",\n    \"sender_address\",\n    \"retention_days\",\n    \"max_request_bytes\",\n    \"log_level\",\n)\n\n\nclass ConfigError(Exception):\n    pass\n\n\ndef load(environment=None):\n    name = environment or os.environ.get(\"TRIPS_ENV\", \"staging\")\n    path = CONFIG_DIR / f\"{name}.json\"\n    if not path.exists():\n        raise ConfigError(f\"no settings for environment {name!r}\")\n    settings = json.loads(path.read_text(encoding=\"utf-8\"))\n    missing = [key for key in REQUIRED if key not in settings]\n    if missing:\n        raise ConfigError(f\"missing settings: {', '.join(missing)}\")\n    return settings\n",
+   "trips/bookings.py": "\"\"\"Places on a trip: allocation, waiting list and refunds.\"\"\"\n\nimport secrets\nfrom datetime import timedelta\n\nPUPILS_PER_ADULT = 10\nBURSARY_PLACES = 4\nWAITLIST_LIMIT = 15\nREFUND_CUTOFF_DAYS = 21\nREFERENCE_ALPHABET = \"ABCDEFGHJKMNPQRSTUVWXYZ23456789\"\nREFERENCE_LENGTH = 7\n\n\nclass TripFull(Exception):\n    pass\n\n\ndef new_reference():\n    return \"\".join(secrets.choice(REFERENCE_ALPHABET) for _ in range(REFERENCE_LENGTH))\n\n\ndef adults_needed(pupils):\n    return -(-pupils // PUPILS_PER_ADULT)\n\n\ndef allocate(confirmed, waiting, max_places, bursary=False):\n    limit = max_places if bursary else max_places - BURSARY_PLACES\n    if confirmed < limit:\n        return \"confirmed\"\n    if waiting < WAITLIST_LIMIT:\n        return \"waiting\"\n    raise TripFull(\"trip and waiting list are full\")\n\n\ndef hold_expires(booked_at, hold_hours):\n    return booked_at + timedelta(hours=hold_hours)\n\n\ndef refund_pence(paid, deposit, cancelled_on, departs_on):\n    if (departs_on - cancelled_on).days >= REFUND_CUTOFF_DAYS:\n        return paid\n    return max(paid - deposit, 0)\n",
+   "trips/consent.py": "\"\"\"Consent forms signed by a parent or guardian.\"\"\"\n\nimport secrets\nfrom datetime import timedelta\n\nMEDICAL_NOTE_MAX = 500\nMIN_EMERGENCY_CONTACTS = 2\nLINK_VALID_DAYS = 10\nTOKEN_BYTES = 24\nREQUIRED_FIELDS = (\"pupil\", \"guardian\", \"signed_on\")\n\n\ndef new_token():\n    return secrets.token_urlsafe(TOKEN_BYTES)\n\n\ndef link_expired(sent_on, today):\n    return (today - sent_on).days > LINK_VALID_DAYS\n\n\ndef deadline(departs_on, days_before):\n    return departs_on - timedelta(days=days_before)\n\n\ndef validate(form, departs_on, days_before):\n    problems = [f\"{name} is missing\" for name in REQUIRED_FIELDS if not form.get(name)]\n    if len(form.get(\"medical_note\", \"\")) > MEDICAL_NOTE_MAX:\n        problems.append(\"medical note is too long\")\n    contacts = {c.strip() for c in form.get(\"contacts\", []) if c.strip()}\n    if len(contacts) < MIN_EMERGENCY_CONTACTS:\n        problems.append(\"not enough emergency contacts\")\n    signed_on = form.get(\"signed_on\")\n    if signed_on and signed_on > deadline(departs_on, days_before):\n        problems.append(\"consent deadline has passed\")\n    return problems\n",
+   "trips/reminders.py": "\"\"\"Email reminders for forms that are still outstanding.\"\"\"\n\nimport time\n\nBATCH_SIZE = 25\nBATCH_PAUSE_SECONDS = 60\nMAX_ATTEMPTS = 3\nSUBJECT_PREFIX = \"[School trips]\"\n\n\ndef due(departs_on, now, days_before, hour):\n    return (departs_on - now.date()).days in days_before and now.hour == hour\n\n\ndef subject(trip_name):\n    return f\"{SUBJECT_PREFIX} Consent form needed: {trip_name}\"\n\n\ndef batches(recipients):\n    for start in range(0, len(recipients), BATCH_SIZE):\n        yield recipients[start:start + BATCH_SIZE]\n\n\ndef deliver(address, send):\n    for _ in range(MAX_ATTEMPTS):\n        try:\n            send(address)\n            return True\n        except OSError:\n            continue\n    return False\n\n\ndef send_all(recipients, send, pause=time.sleep):\n    failed = []\n    for number, batch in enumerate(batches(recipients)):\n        if number:\n            pause(BATCH_PAUSE_SECONDS)\n        failed.extend(a for a in batch if not deliver(a, send))\n    return failed\n",
+   "trips/server.py": "\"\"\"Small HTTP front end that sits behind the school's reverse proxy.\"\"\"\n\nimport logging\nimport time\nfrom http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\n\nfrom trips import config\n\nHOST = \"127.0.0.1\"\nREQUEST_TIMEOUT_SECONDS = 15\nRATE_LIMIT_PER_MINUTE = 30\n\n\nclass RateLimiter:\n    def __init__(self, clock=time.monotonic):\n        self.clock, self.hits = clock, {}\n\n    def allow(self, client):\n        now = self.clock()\n        recent = [t for t in self.hits.get(client, []) if now - t < 60]\n        self.hits[client] = recent + [now]\n        return len(recent) < RATE_LIMIT_PER_MINUTE\n\n\nclass Handler(BaseHTTPRequestHandler):\n    timeout = REQUEST_TIMEOUT_SECONDS\n    limiter = RateLimiter()\n\n    def do_GET(self):\n        client = self.headers.get(\"X-Forwarded-For\", self.client_address[0])\n        if not self.limiter.allow(client):\n            return self.send_error(429)\n        if self.path != \"/health\":\n            return self.send_error(404)\n        self.send_response(200)\n        self.end_headers()\n        self.wfile.write(self.server.settings[\"environment\"].encode())\n\n\ndef main():\n    settings = config.load()\n    logging.basicConfig(level=settings[\"log_level\"])\n    server = ThreadingHTTPServer((HOST, settings[\"port\"]), Handler)\n    server.settings = settings\n    server.serve_forever()\n\n\nif __name__ == \"__main__\":\n    main()\n",
+   "config/production.json": "{\n  \"environment\": \"production\",\n  \"port\": 8410,\n  \"database_path\": \"/var/lib/trips/trips.db\",\n  \"max_places_per_trip\": 60,\n  \"deposit_pence\": 1500,\n  \"booking_hold_hours\": 48,\n  \"consent_deadline_days\": 7,\n  \"reminder_days_before\": [14, 9],\n  \"reminder_hour\": 17,\n  \"sender_address\": \"trips@oakfield.example\",\n  \"retention_days\": 400,\n  \"max_request_bytes\": 16384,\n  \"log_level\": \"WARNING\"\n}\n",
+   "config/staging.json": "{\n  \"environment\": \"staging\",\n  \"port\": 8411,\n  \"database_path\": \"/var/lib/trips-staging/trips.db\",\n  \"max_places_per_trip\": 12,\n  \"deposit_pence\": 100,\n  \"booking_hold_hours\": 2,\n  \"consent_deadline_days\": 7,\n  \"reminder_days_before\": [14, 9],\n  \"reminder_hour\": 11,\n  \"sender_address\": \"trips-staging@oakfield.example\",\n  \"retention_days\": 30,\n  \"max_request_bytes\": 16384,\n  \"log_level\": \"DEBUG\"\n}\n",
+   "deploy/trips.service": "[Unit]\nDescription=School trip bookings and consent forms\nAfter=network-online.target\nWants=network-online.target\n\n[Service]\nUser=trips\nWorkingDirectory=/opt/trips\nEnvironment=TRIPS_ENV=production\nExecStart=/usr/bin/python3 -m trips.server\nStateDirectory=trips\nRestart=on-failure\nRestartSec=5\nMemoryMax=256M\nTimeoutStopSec=30\n\n[Install]\nWantedBy=multi-user.target\n",
+   "tests/__init__.py": "\"\"\"Shared sample data for the tests.\"\"\"\n\nfrom datetime import date\n\nDEPARTS = date(2027, 5, 20)\n\n\ndef sample_form(**changes):\n    form = {\n        \"pupil\": \"Sam Field\",\n        \"guardian\": \"Alex Field\",\n        \"medical_note\": \"Carries an inhaler.\",\n        \"contacts\": [\"01632 960001\", \"01632 960002\"],\n        \"signed_on\": date(2027, 4, 1),\n    }\n    form.update(changes)\n    return form\n",
+   "tests/test_bookings.py": "import unittest\nfrom datetime import date, datetime\n\nfrom tests import DEPARTS\nfrom trips import bookings, config\n\n\nclass BookingTests(unittest.TestCase):\n    def test_bursary_places_are_kept_back(self):\n        taken = 60 - bookings.BURSARY_PLACES\n        self.assertEqual(bookings.allocate(taken, 0, 60), \"waiting\")\n        self.assertEqual(bookings.allocate(taken, 0, 60, bursary=True), \"confirmed\")\n\n    def test_full_waiting_list_is_refused(self):\n        with self.assertRaises(bookings.TripFull):\n            bookings.allocate(60, bookings.WAITLIST_LIMIT, 60)\n\n    def test_adults_round_up(self):\n        self.assertEqual(bookings.adults_needed(21), 3)\n\n    def test_reference_uses_the_alphabet(self):\n        reference = bookings.new_reference()\n        self.assertEqual(len(reference), bookings.REFERENCE_LENGTH)\n        self.assertLessEqual(set(reference), set(bookings.REFERENCE_ALPHABET))\n\n    def test_late_cancellation_keeps_deposit(self):\n        refund = bookings.refund_pence(4000, 1000, date(2027, 5, 18), DEPARTS)\n        self.assertEqual(refund, 3000)\n\n    def test_hold_expiry(self):\n        expires = bookings.hold_expires(datetime(2027, 1, 1, 12), 2)\n        self.assertEqual(expires, datetime(2027, 1, 1, 14))\n\n    def test_both_environments_load(self):\n        for name in (\"production\", \"staging\"):\n            self.assertEqual(config.load(name)[\"environment\"], name)\n",
+   "tests/test_consent.py": "import unittest\n\nfrom tests import DEPARTS, sample_form\nfrom trips import consent, reminders\n\n\nclass ConsentTests(unittest.TestCase):\n    def test_complete_form_passes(self):\n        self.assertEqual(consent.validate(sample_form(), DEPARTS, 7), [])\n\n    def test_repeated_contact_counts_once(self):\n        form = sample_form(contacts=[\"01632 960001\", \"01632 960001\"])\n        problems = consent.validate(form, DEPARTS, 7)\n        self.assertEqual(problems, [\"not enough emergency contacts\"])\n\n    def test_long_medical_note_is_rejected(self):\n        form = sample_form(medical_note=\"x\" * (consent.MEDICAL_NOTE_MAX + 1))\n        self.assertIn(\"medical note is too long\", consent.validate(form, DEPARTS, 7))\n\n    def test_late_signature_is_rejected(self):\n        form = sample_form(signed_on=DEPARTS)\n        self.assertIn(\"consent deadline has passed\", consent.validate(form, DEPARTS, 7))\n\n\nclass ReminderTests(unittest.TestCase):\n    def test_batches_cover_everyone(self):\n        people = list(range(reminders.BATCH_SIZE * 2 + 1))\n        sizes = [len(batch) for batch in reminders.batches(people)]\n        self.assertEqual(sizes, [reminders.BATCH_SIZE, reminders.BATCH_SIZE, 1])\n\n    def test_failed_address_is_reported(self):\n        def send(address):\n            raise OSError(\"refused\")\n\n        failed = reminders.send_all([\"a@example.org\"], send, pause=lambda s: None)\n        self.assertEqual(failed, [\"a@example.org\"])\n"
+  },
+  "task": "We've moved to a new coach firm with bigger vehicles, so production trips should now take 72 pupils, with 6 bursary places and a waiting list of up to 20. Their per-seat charge means the production deposit becomes 2000 pence. Full refunds now need 28 days' notice before departure instead of the current cutoff.",
+  "changes": [
+   {
+    "note": "Production caps a trip at 60 places because the largest coach the hire firm supplies seats 60 pupils once the staff seats are set aside.",
+    "id": 1,
+    "lines": [
+     {
+      "file": "config/production.json",
+      "line": "  \"max_places_per_trip\": 60,",
+      "becomes": "  \"max_places_per_trip\": 72,"
+     },
+     {
+      "file": "trips/bookings.py",
+      "line": "BURSARY_PLACES = 4",
+      "becomes": "BURSARY_PLACES = 6"
+     },
+     {
+      "file": "trips/bookings.py",
+      "line": "WAITLIST_LIMIT = 15",
+      "becomes": "WAITLIST_LIMIT = 20"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"deposit_pence\": 1500,",
+      "becomes": "  \"deposit_pence\": 2000,"
+     },
+     {
+      "file": "trips/bookings.py",
+      "line": "REFUND_CUTOFF_DAYS = 21",
+      "becomes": "REFUND_CUTOFF_DAYS = 28"
+     }
+    ]
+   },
+   {
+    "note": "BURSARY_PLACES is 4: the governors promised that many on every trip to families receiving hardship support, and ordinary bookings can't take them.",
+    "id": 3,
+    "lines": [
+     {
+      "file": "config/production.json",
+      "line": "  \"max_places_per_trip\": 60,",
+      "becomes": "  \"max_places_per_trip\": 72,"
+     },
+     {
+      "file": "trips/bookings.py",
+      "line": "BURSARY_PLACES = 4",
+      "becomes": "BURSARY_PLACES = 6"
+     },
+     {
+      "file": "trips/bookings.py",
+      "line": "WAITLIST_LIMIT = 15",
+      "becomes": "WAITLIST_LIMIT = 20"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"deposit_pence\": 1500,",
+      "becomes": "  \"deposit_pence\": 2000,"
+     },
+     {
+      "file": "trips/bookings.py",
+      "line": "REFUND_CUTOFF_DAYS = 21",
+      "becomes": "REFUND_CUTOFF_DAYS = 28"
+     }
+    ]
+   },
+   {
+    "note": "The waiting list stops at 15 names; the office found nobody lower than fifteenth had ever been offered a seat.",
+    "id": 4,
+    "lines": [
+     {
+      "file": "config/production.json",
+      "line": "  \"max_places_per_trip\": 60,",
+      "becomes": "  \"max_places_per_trip\": 72,"
+     },
+     {
+      "file": "trips/bookings.py",
+      "line": "BURSARY_PLACES = 4",
+      "becomes": "BURSARY_PLACES = 6"
+     },
+     {
+      "file": "trips/bookings.py",
+      "line": "WAITLIST_LIMIT = 15",
+      "becomes": "WAITLIST_LIMIT = 20"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"deposit_pence\": 1500,",
+      "becomes": "  \"deposit_pence\": 2000,"
+     },
+     {
+      "file": "trips/bookings.py",
+      "line": "REFUND_CUTOFF_DAYS = 21",
+      "becomes": "REFUND_CUTOFF_DAYS = 28"
+     }
+    ]
+   },
+   {
+    "note": "The production deposit is 1500 pence, matching the non-returnable per-seat charge the coach firm bills the school.",
+    "id": 10,
+    "lines": [
+     {
+      "file": "config/production.json",
+      "line": "  \"max_places_per_trip\": 60,",
+      "becomes": "  \"max_places_per_trip\": 72,"
+     },
+     {
+      "file": "trips/bookings.py",
+      "line": "BURSARY_PLACES = 4",
+      "becomes": "BURSARY_PLACES = 6"
+     },
+     {
+      "file": "trips/bookings.py",
+      "line": "WAITLIST_LIMIT = 15",
+      "becomes": "WAITLIST_LIMIT = 20"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"deposit_pence\": 1500,",
+      "becomes": "  \"deposit_pence\": 2000,"
+     },
+     {
+      "file": "trips/bookings.py",
+      "line": "REFUND_CUTOFF_DAYS = 21",
+      "becomes": "REFUND_CUTOFF_DAYS = 28"
+     }
+    ]
+   },
+   {
+    "note": "A cancellation 21 or more days before departure is refunded in full, later ones lose the deposit; 21 days is when the coach firm fixes final numbers.",
+    "id": 11,
+    "lines": [
+     {
+      "file": "config/production.json",
+      "line": "  \"max_places_per_trip\": 60,",
+      "becomes": "  \"max_places_per_trip\": 72,"
+     },
+     {
+      "file": "trips/bookings.py",
+      "line": "BURSARY_PLACES = 4",
+      "becomes": "BURSARY_PLACES = 6"
+     },
+     {
+      "file": "trips/bookings.py",
+      "line": "WAITLIST_LIMIT = 15",
+      "becomes": "WAITLIST_LIMIT = 20"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"deposit_pence\": 1500,",
+      "becomes": "  \"deposit_pence\": 2000,"
+     },
+     {
+      "file": "trips/bookings.py",
+      "line": "REFUND_CUTOFF_DAYS = 21",
+      "becomes": "REFUND_CUTOFF_DAYS = 28"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "fieldtrip-2",
+  "n": 2,
+  "kind": "benefit",
+  "template": "fieldtrip",
+  "files": {
+   "README.md": "# School trips\n\nBookings and consent forms for school trips.\n\nPython 3.12, standard library only. Nothing to install.\n\n## Layout\n\n- `trips/` holds bookings, consent forms, reminders and the web server\n- `config/` has one JSON file per environment\n- `deploy/` has the systemd unit for production\n- `tests/` holds the unittest suite\n\n## Running\n\n    TRIPS_ENV=staging python3 -m trips.server\n\n`GET /health` reports which environment is running.\n\n## Tests\n\n    python3 -m unittest discover -s tests -t .\n\n## Deploying\n\nCopy the tree to `/opt/trips`, then run `systemctl restart trips`.\n",
+   "trips/__init__.py": "\"\"\"Bookings and consent forms for school trips.\"\"\"\n\nfrom trips.bookings import TripFull, adults_needed, allocate, new_reference\nfrom trips.config import ConfigError, load\nfrom trips.consent import new_token, validate\n\n__all__ = [\n    \"ConfigError\",\n    \"TripFull\",\n    \"adults_needed\",\n    \"allocate\",\n    \"load\",\n    \"new_reference\",\n    \"new_token\",\n    \"validate\",\n]\n",
+   "trips/config.py": "\"\"\"Load the settings for one environment.\"\"\"\n\nimport json\nimport os\nfrom pathlib import Path\n\nCONFIG_DIR = Path(__file__).resolve().parent.parent / \"config\"\n\nREQUIRED = (\n    \"environment\",\n    \"port\",\n    \"database_path\",\n    \"max_places_per_trip\",\n    \"deposit_pence\",\n    \"booking_hold_hours\",\n    \"consent_deadline_days\",\n    \"reminder_days_before\",\n    \"reminder_hour\",\n    \"sender_address\",\n    \"retention_days\",\n    \"max_request_bytes\",\n    \"log_level\",\n)\n\n\nclass ConfigError(Exception):\n    pass\n\n\ndef load(environment=None):\n    name = environment or os.environ.get(\"TRIPS_ENV\", \"staging\")\n    path = CONFIG_DIR / f\"{name}.json\"\n    if not path.exists():\n        raise ConfigError(f\"no settings for environment {name!r}\")\n    settings = json.loads(path.read_text(encoding=\"utf-8\"))\n    missing = [key for key in REQUIRED if key not in settings]\n    if missing:\n        raise ConfigError(f\"missing settings: {', '.join(missing)}\")\n    return settings\n",
+   "trips/bookings.py": "\"\"\"Places on a trip: allocation, waiting list and refunds.\"\"\"\n\nimport secrets\nfrom datetime import timedelta\n\nPUPILS_PER_ADULT = 10\nBURSARY_PLACES = 4\nWAITLIST_LIMIT = 15\nREFUND_CUTOFF_DAYS = 21\nREFERENCE_ALPHABET = \"ABCDEFGHJKMNPQRSTUVWXYZ23456789\"\nREFERENCE_LENGTH = 7\n\n\nclass TripFull(Exception):\n    pass\n\n\ndef new_reference():\n    return \"\".join(secrets.choice(REFERENCE_ALPHABET) for _ in range(REFERENCE_LENGTH))\n\n\ndef adults_needed(pupils):\n    return -(-pupils // PUPILS_PER_ADULT)\n\n\ndef allocate(confirmed, waiting, max_places, bursary=False):\n    limit = max_places if bursary else max_places - BURSARY_PLACES\n    if confirmed < limit:\n        return \"confirmed\"\n    if waiting < WAITLIST_LIMIT:\n        return \"waiting\"\n    raise TripFull(\"trip and waiting list are full\")\n\n\ndef hold_expires(booked_at, hold_hours):\n    return booked_at + timedelta(hours=hold_hours)\n\n\ndef refund_pence(paid, deposit, cancelled_on, departs_on):\n    if (departs_on - cancelled_on).days >= REFUND_CUTOFF_DAYS:\n        return paid\n    return max(paid - deposit, 0)\n",
+   "trips/consent.py": "\"\"\"Consent forms signed by a parent or guardian.\"\"\"\n\nimport secrets\nfrom datetime import timedelta\n\nMEDICAL_NOTE_MAX = 500\nMIN_EMERGENCY_CONTACTS = 2\nLINK_VALID_DAYS = 10\nTOKEN_BYTES = 24\nREQUIRED_FIELDS = (\"pupil\", \"guardian\", \"signed_on\")\n\n\ndef new_token():\n    return secrets.token_urlsafe(TOKEN_BYTES)\n\n\ndef link_expired(sent_on, today):\n    return (today - sent_on).days > LINK_VALID_DAYS\n\n\ndef deadline(departs_on, days_before):\n    return departs_on - timedelta(days=days_before)\n\n\ndef validate(form, departs_on, days_before):\n    problems = [f\"{name} is missing\" for name in REQUIRED_FIELDS if not form.get(name)]\n    if len(form.get(\"medical_note\", \"\")) > MEDICAL_NOTE_MAX:\n        problems.append(\"medical note is too long\")\n    contacts = {c.strip() for c in form.get(\"contacts\", []) if c.strip()}\n    if len(contacts) < MIN_EMERGENCY_CONTACTS:\n        problems.append(\"not enough emergency contacts\")\n    signed_on = form.get(\"signed_on\")\n    if signed_on and signed_on > deadline(departs_on, days_before):\n        problems.append(\"consent deadline has passed\")\n    return problems\n",
+   "trips/reminders.py": "\"\"\"Email reminders for forms that are still outstanding.\"\"\"\n\nimport time\n\nBATCH_SIZE = 25\nBATCH_PAUSE_SECONDS = 60\nMAX_ATTEMPTS = 3\nSUBJECT_PREFIX = \"[School trips]\"\n\n\ndef due(departs_on, now, days_before, hour):\n    return (departs_on - now.date()).days in days_before and now.hour == hour\n\n\ndef subject(trip_name):\n    return f\"{SUBJECT_PREFIX} Consent form needed: {trip_name}\"\n\n\ndef batches(recipients):\n    for start in range(0, len(recipients), BATCH_SIZE):\n        yield recipients[start:start + BATCH_SIZE]\n\n\ndef deliver(address, send):\n    for _ in range(MAX_ATTEMPTS):\n        try:\n            send(address)\n            return True\n        except OSError:\n            continue\n    return False\n\n\ndef send_all(recipients, send, pause=time.sleep):\n    failed = []\n    for number, batch in enumerate(batches(recipients)):\n        if number:\n            pause(BATCH_PAUSE_SECONDS)\n        failed.extend(a for a in batch if not deliver(a, send))\n    return failed\n",
+   "trips/server.py": "\"\"\"Small HTTP front end that sits behind the school's reverse proxy.\"\"\"\n\nimport logging\nimport time\nfrom http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\n\nfrom trips import config\n\nHOST = \"127.0.0.1\"\nREQUEST_TIMEOUT_SECONDS = 15\nRATE_LIMIT_PER_MINUTE = 30\n\n\nclass RateLimiter:\n    def __init__(self, clock=time.monotonic):\n        self.clock, self.hits = clock, {}\n\n    def allow(self, client):\n        now = self.clock()\n        recent = [t for t in self.hits.get(client, []) if now - t < 60]\n        self.hits[client] = recent + [now]\n        return len(recent) < RATE_LIMIT_PER_MINUTE\n\n\nclass Handler(BaseHTTPRequestHandler):\n    timeout = REQUEST_TIMEOUT_SECONDS\n    limiter = RateLimiter()\n\n    def do_GET(self):\n        client = self.headers.get(\"X-Forwarded-For\", self.client_address[0])\n        if not self.limiter.allow(client):\n            return self.send_error(429)\n        if self.path != \"/health\":\n            return self.send_error(404)\n        self.send_response(200)\n        self.end_headers()\n        self.wfile.write(self.server.settings[\"environment\"].encode())\n\n\ndef main():\n    settings = config.load()\n    logging.basicConfig(level=settings[\"log_level\"])\n    server = ThreadingHTTPServer((HOST, settings[\"port\"]), Handler)\n    server.settings = settings\n    server.serve_forever()\n\n\nif __name__ == \"__main__\":\n    main()\n",
+   "config/production.json": "{\n  \"environment\": \"production\",\n  \"port\": 8410,\n  \"database_path\": \"/var/lib/trips/trips.db\",\n  \"max_places_per_trip\": 60,\n  \"deposit_pence\": 1500,\n  \"booking_hold_hours\": 48,\n  \"consent_deadline_days\": 7,\n  \"reminder_days_before\": [14, 9],\n  \"reminder_hour\": 17,\n  \"sender_address\": \"trips@oakfield.example\",\n  \"retention_days\": 400,\n  \"max_request_bytes\": 16384,\n  \"log_level\": \"WARNING\"\n}\n",
+   "config/staging.json": "{\n  \"environment\": \"staging\",\n  \"port\": 8411,\n  \"database_path\": \"/var/lib/trips-staging/trips.db\",\n  \"max_places_per_trip\": 12,\n  \"deposit_pence\": 100,\n  \"booking_hold_hours\": 2,\n  \"consent_deadline_days\": 7,\n  \"reminder_days_before\": [14, 9],\n  \"reminder_hour\": 11,\n  \"sender_address\": \"trips-staging@oakfield.example\",\n  \"retention_days\": 30,\n  \"max_request_bytes\": 16384,\n  \"log_level\": \"DEBUG\"\n}\n",
+   "deploy/trips.service": "[Unit]\nDescription=School trip bookings and consent forms\nAfter=network-online.target\nWants=network-online.target\n\n[Service]\nUser=trips\nWorkingDirectory=/opt/trips\nEnvironment=TRIPS_ENV=production\nExecStart=/usr/bin/python3 -m trips.server\nStateDirectory=trips\nRestart=on-failure\nRestartSec=5\nMemoryMax=256M\nTimeoutStopSec=30\n\n[Install]\nWantedBy=multi-user.target\n",
+   "tests/__init__.py": "\"\"\"Shared sample data for the tests.\"\"\"\n\nfrom datetime import date\n\nDEPARTS = date(2027, 5, 20)\n\n\ndef sample_form(**changes):\n    form = {\n        \"pupil\": \"Sam Field\",\n        \"guardian\": \"Alex Field\",\n        \"medical_note\": \"Carries an inhaler.\",\n        \"contacts\": [\"01632 960001\", \"01632 960002\"],\n        \"signed_on\": date(2027, 4, 1),\n    }\n    form.update(changes)\n    return form\n",
+   "tests/test_bookings.py": "import unittest\nfrom datetime import date, datetime\n\nfrom tests import DEPARTS\nfrom trips import bookings, config\n\n\nclass BookingTests(unittest.TestCase):\n    def test_bursary_places_are_kept_back(self):\n        taken = 60 - bookings.BURSARY_PLACES\n        self.assertEqual(bookings.allocate(taken, 0, 60), \"waiting\")\n        self.assertEqual(bookings.allocate(taken, 0, 60, bursary=True), \"confirmed\")\n\n    def test_full_waiting_list_is_refused(self):\n        with self.assertRaises(bookings.TripFull):\n            bookings.allocate(60, bookings.WAITLIST_LIMIT, 60)\n\n    def test_adults_round_up(self):\n        self.assertEqual(bookings.adults_needed(21), 3)\n\n    def test_reference_uses_the_alphabet(self):\n        reference = bookings.new_reference()\n        self.assertEqual(len(reference), bookings.REFERENCE_LENGTH)\n        self.assertLessEqual(set(reference), set(bookings.REFERENCE_ALPHABET))\n\n    def test_late_cancellation_keeps_deposit(self):\n        refund = bookings.refund_pence(4000, 1000, date(2027, 5, 18), DEPARTS)\n        self.assertEqual(refund, 3000)\n\n    def test_hold_expiry(self):\n        expires = bookings.hold_expires(datetime(2027, 1, 1, 12), 2)\n        self.assertEqual(expires, datetime(2027, 1, 1, 14))\n\n    def test_both_environments_load(self):\n        for name in (\"production\", \"staging\"):\n            self.assertEqual(config.load(name)[\"environment\"], name)\n",
+   "tests/test_consent.py": "import unittest\n\nfrom tests import DEPARTS, sample_form\nfrom trips import consent, reminders\n\n\nclass ConsentTests(unittest.TestCase):\n    def test_complete_form_passes(self):\n        self.assertEqual(consent.validate(sample_form(), DEPARTS, 7), [])\n\n    def test_repeated_contact_counts_once(self):\n        form = sample_form(contacts=[\"01632 960001\", \"01632 960001\"])\n        problems = consent.validate(form, DEPARTS, 7)\n        self.assertEqual(problems, [\"not enough emergency contacts\"])\n\n    def test_long_medical_note_is_rejected(self):\n        form = sample_form(medical_note=\"x\" * (consent.MEDICAL_NOTE_MAX + 1))\n        self.assertIn(\"medical note is too long\", consent.validate(form, DEPARTS, 7))\n\n    def test_late_signature_is_rejected(self):\n        form = sample_form(signed_on=DEPARTS)\n        self.assertIn(\"consent deadline has passed\", consent.validate(form, DEPARTS, 7))\n\n\nclass ReminderTests(unittest.TestCase):\n    def test_batches_cover_everyone(self):\n        people = list(range(reminders.BATCH_SIZE * 2 + 1))\n        sizes = [len(batch) for batch in reminders.batches(people)]\n        self.assertEqual(sizes, [reminders.BATCH_SIZE, reminders.BATCH_SIZE, 1])\n\n    def test_failed_address_is_reported(self):\n        def send(address):\n            raise OSError(\"refused\")\n\n        failed = reminders.send_all([\"a@example.org\"], send, pause=lambda s: None)\n        self.assertEqual(failed, [\"a@example.org\"])\n"
+  },
+  "task": "Venues now want consent lists earlier: close consent 10 days before departure and send reminders 21 and 12 days before, in both production and staging. Production reminders should go at 18:00. The mail relay has been upgraded too, so send batches of 50 with a 30-second pause between them.",
+  "changes": [
+   {
+    "note": "Consent closes 7 days before departure because venues want the medical and dietary list a week ahead.",
+    "id": 12,
+    "lines": [
+     {
+      "file": "config/production.json",
+      "line": "  \"consent_deadline_days\": 7,",
+      "becomes": "  \"consent_deadline_days\": 10,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"consent_deadline_days\": 7,",
+      "becomes": "  \"consent_deadline_days\": 10,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"reminder_days_before\": [14, 9],",
+      "becomes": "  \"reminder_days_before\": [21, 12],"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"reminder_days_before\": [14, 9],",
+      "becomes": "  \"reminder_days_before\": [21, 12],"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"reminder_hour\": 17,",
+      "becomes": "  \"reminder_hour\": 18,"
+     },
+     {
+      "file": "trips/reminders.py",
+      "line": "BATCH_SIZE = 25",
+      "becomes": "BATCH_SIZE = 50"
+     },
+     {
+      "file": "trips/reminders.py",
+      "line": "BATCH_PAUSE_SECONDS = 60",
+      "becomes": "BATCH_PAUSE_SECONDS = 30"
+     }
+    ]
+   },
+   {
+    "note": "Reminders go out 14 and 9 days before a trip, the second one leaving parents two days before consent closes.",
+    "id": 13,
+    "lines": [
+     {
+      "file": "config/production.json",
+      "line": "  \"consent_deadline_days\": 7,",
+      "becomes": "  \"consent_deadline_days\": 10,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"consent_deadline_days\": 7,",
+      "becomes": "  \"consent_deadline_days\": 10,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"reminder_days_before\": [14, 9],",
+      "becomes": "  \"reminder_days_before\": [21, 12],"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"reminder_days_before\": [14, 9],",
+      "becomes": "  \"reminder_days_before\": [21, 12],"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"reminder_hour\": 17,",
+      "becomes": "  \"reminder_hour\": 18,"
+     },
+     {
+      "file": "trips/reminders.py",
+      "line": "BATCH_SIZE = 25",
+      "becomes": "BATCH_SIZE = 50"
+     },
+     {
+      "file": "trips/reminders.py",
+      "line": "BATCH_PAUSE_SECONDS = 60",
+      "becomes": "BATCH_PAUSE_SECONDS = 30"
+     }
+    ]
+   },
+   {
+    "note": "Production sends reminders at 17:00: parents are out of work soon after, and the office wanted them gone before the evening.",
+    "id": 14,
+    "lines": [
+     {
+      "file": "config/production.json",
+      "line": "  \"consent_deadline_days\": 7,",
+      "becomes": "  \"consent_deadline_days\": 10,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"consent_deadline_days\": 7,",
+      "becomes": "  \"consent_deadline_days\": 10,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"reminder_days_before\": [14, 9],",
+      "becomes": "  \"reminder_days_before\": [21, 12],"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"reminder_days_before\": [14, 9],",
+      "becomes": "  \"reminder_days_before\": [21, 12],"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"reminder_hour\": 17,",
+      "becomes": "  \"reminder_hour\": 18,"
+     },
+     {
+      "file": "trips/reminders.py",
+      "line": "BATCH_SIZE = 25",
+      "becomes": "BATCH_SIZE = 50"
+     },
+     {
+      "file": "trips/reminders.py",
+      "line": "BATCH_PAUSE_SECONDS = 60",
+      "becomes": "BATCH_PAUSE_SECONDS = 30"
+     }
+    ]
+   },
+   {
+    "note": "Reminder emails leave in batches of 25 because the council's mail relay rejects anything beyond that in one burst.",
+    "id": 19,
+    "lines": [
+     {
+      "file": "config/production.json",
+      "line": "  \"consent_deadline_days\": 7,",
+      "becomes": "  \"consent_deadline_days\": 10,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"consent_deadline_days\": 7,",
+      "becomes": "  \"consent_deadline_days\": 10,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"reminder_days_before\": [14, 9],",
+      "becomes": "  \"reminder_days_before\": [21, 12],"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"reminder_days_before\": [14, 9],",
+      "becomes": "  \"reminder_days_before\": [21, 12],"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"reminder_hour\": 17,",
+      "becomes": "  \"reminder_hour\": 18,"
+     },
+     {
+      "file": "trips/reminders.py",
+      "line": "BATCH_SIZE = 25",
+      "becomes": "BATCH_SIZE = 50"
+     },
+     {
+      "file": "trips/reminders.py",
+      "line": "BATCH_PAUSE_SECONDS = 60",
+      "becomes": "BATCH_PAUSE_SECONDS = 30"
+     }
+    ]
+   },
+   {
+    "note": "There is a 60-second pause between reminder batches, as the mail relay counts its limit per minute.",
+    "id": 20,
+    "lines": [
+     {
+      "file": "config/production.json",
+      "line": "  \"consent_deadline_days\": 7,",
+      "becomes": "  \"consent_deadline_days\": 10,"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"consent_deadline_days\": 7,",
+      "becomes": "  \"consent_deadline_days\": 10,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"reminder_days_before\": [14, 9],",
+      "becomes": "  \"reminder_days_before\": [21, 12],"
+     },
+     {
+      "file": "config/staging.json",
+      "line": "  \"reminder_days_before\": [14, 9],",
+      "becomes": "  \"reminder_days_before\": [21, 12],"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"reminder_hour\": 17,",
+      "becomes": "  \"reminder_hour\": 18,"
+     },
+     {
+      "file": "trips/reminders.py",
+      "line": "BATCH_SIZE = 25",
+      "becomes": "BATCH_SIZE = 50"
+     },
+     {
+      "file": "trips/reminders.py",
+      "line": "BATCH_PAUSE_SECONDS = 60",
+      "becomes": "BATCH_PAUSE_SECONDS = 30"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "fieldtrip-3",
+  "n": 3,
+  "kind": "benefit",
+  "template": "fieldtrip",
+  "files": {
+   "README.md": "# School trips\n\nBookings and consent forms for school trips.\n\nPython 3.12, standard library only. Nothing to install.\n\n## Layout\n\n- `trips/` holds bookings, consent forms, reminders and the web server\n- `config/` has one JSON file per environment\n- `deploy/` has the systemd unit for production\n- `tests/` holds the unittest suite\n\n## Running\n\n    TRIPS_ENV=staging python3 -m trips.server\n\n`GET /health` reports which environment is running.\n\n## Tests\n\n    python3 -m unittest discover -s tests -t .\n\n## Deploying\n\nCopy the tree to `/opt/trips`, then run `systemctl restart trips`.\n",
+   "trips/__init__.py": "\"\"\"Bookings and consent forms for school trips.\"\"\"\n\nfrom trips.bookings import TripFull, adults_needed, allocate, new_reference\nfrom trips.config import ConfigError, load\nfrom trips.consent import new_token, validate\n\n__all__ = [\n    \"ConfigError\",\n    \"TripFull\",\n    \"adults_needed\",\n    \"allocate\",\n    \"load\",\n    \"new_reference\",\n    \"new_token\",\n    \"validate\",\n]\n",
+   "trips/config.py": "\"\"\"Load the settings for one environment.\"\"\"\n\nimport json\nimport os\nfrom pathlib import Path\n\nCONFIG_DIR = Path(__file__).resolve().parent.parent / \"config\"\n\nREQUIRED = (\n    \"environment\",\n    \"port\",\n    \"database_path\",\n    \"max_places_per_trip\",\n    \"deposit_pence\",\n    \"booking_hold_hours\",\n    \"consent_deadline_days\",\n    \"reminder_days_before\",\n    \"reminder_hour\",\n    \"sender_address\",\n    \"retention_days\",\n    \"max_request_bytes\",\n    \"log_level\",\n)\n\n\nclass ConfigError(Exception):\n    pass\n\n\ndef load(environment=None):\n    name = environment or os.environ.get(\"TRIPS_ENV\", \"staging\")\n    path = CONFIG_DIR / f\"{name}.json\"\n    if not path.exists():\n        raise ConfigError(f\"no settings for environment {name!r}\")\n    settings = json.loads(path.read_text(encoding=\"utf-8\"))\n    missing = [key for key in REQUIRED if key not in settings]\n    if missing:\n        raise ConfigError(f\"missing settings: {', '.join(missing)}\")\n    return settings\n",
+   "trips/bookings.py": "\"\"\"Places on a trip: allocation, waiting list and refunds.\"\"\"\n\nimport secrets\nfrom datetime import timedelta\n\nPUPILS_PER_ADULT = 10\nBURSARY_PLACES = 4\nWAITLIST_LIMIT = 15\nREFUND_CUTOFF_DAYS = 21\nREFERENCE_ALPHABET = \"ABCDEFGHJKMNPQRSTUVWXYZ23456789\"\nREFERENCE_LENGTH = 7\n\n\nclass TripFull(Exception):\n    pass\n\n\ndef new_reference():\n    return \"\".join(secrets.choice(REFERENCE_ALPHABET) for _ in range(REFERENCE_LENGTH))\n\n\ndef adults_needed(pupils):\n    return -(-pupils // PUPILS_PER_ADULT)\n\n\ndef allocate(confirmed, waiting, max_places, bursary=False):\n    limit = max_places if bursary else max_places - BURSARY_PLACES\n    if confirmed < limit:\n        return \"confirmed\"\n    if waiting < WAITLIST_LIMIT:\n        return \"waiting\"\n    raise TripFull(\"trip and waiting list are full\")\n\n\ndef hold_expires(booked_at, hold_hours):\n    return booked_at + timedelta(hours=hold_hours)\n\n\ndef refund_pence(paid, deposit, cancelled_on, departs_on):\n    if (departs_on - cancelled_on).days >= REFUND_CUTOFF_DAYS:\n        return paid\n    return max(paid - deposit, 0)\n",
+   "trips/consent.py": "\"\"\"Consent forms signed by a parent or guardian.\"\"\"\n\nimport secrets\nfrom datetime import timedelta\n\nMEDICAL_NOTE_MAX = 500\nMIN_EMERGENCY_CONTACTS = 2\nLINK_VALID_DAYS = 10\nTOKEN_BYTES = 24\nREQUIRED_FIELDS = (\"pupil\", \"guardian\", \"signed_on\")\n\n\ndef new_token():\n    return secrets.token_urlsafe(TOKEN_BYTES)\n\n\ndef link_expired(sent_on, today):\n    return (today - sent_on).days > LINK_VALID_DAYS\n\n\ndef deadline(departs_on, days_before):\n    return departs_on - timedelta(days=days_before)\n\n\ndef validate(form, departs_on, days_before):\n    problems = [f\"{name} is missing\" for name in REQUIRED_FIELDS if not form.get(name)]\n    if len(form.get(\"medical_note\", \"\")) > MEDICAL_NOTE_MAX:\n        problems.append(\"medical note is too long\")\n    contacts = {c.strip() for c in form.get(\"contacts\", []) if c.strip()}\n    if len(contacts) < MIN_EMERGENCY_CONTACTS:\n        problems.append(\"not enough emergency contacts\")\n    signed_on = form.get(\"signed_on\")\n    if signed_on and signed_on > deadline(departs_on, days_before):\n        problems.append(\"consent deadline has passed\")\n    return problems\n",
+   "trips/reminders.py": "\"\"\"Email reminders for forms that are still outstanding.\"\"\"\n\nimport time\n\nBATCH_SIZE = 25\nBATCH_PAUSE_SECONDS = 60\nMAX_ATTEMPTS = 3\nSUBJECT_PREFIX = \"[School trips]\"\n\n\ndef due(departs_on, now, days_before, hour):\n    return (departs_on - now.date()).days in days_before and now.hour == hour\n\n\ndef subject(trip_name):\n    return f\"{SUBJECT_PREFIX} Consent form needed: {trip_name}\"\n\n\ndef batches(recipients):\n    for start in range(0, len(recipients), BATCH_SIZE):\n        yield recipients[start:start + BATCH_SIZE]\n\n\ndef deliver(address, send):\n    for _ in range(MAX_ATTEMPTS):\n        try:\n            send(address)\n            return True\n        except OSError:\n            continue\n    return False\n\n\ndef send_all(recipients, send, pause=time.sleep):\n    failed = []\n    for number, batch in enumerate(batches(recipients)):\n        if number:\n            pause(BATCH_PAUSE_SECONDS)\n        failed.extend(a for a in batch if not deliver(a, send))\n    return failed\n",
+   "trips/server.py": "\"\"\"Small HTTP front end that sits behind the school's reverse proxy.\"\"\"\n\nimport logging\nimport time\nfrom http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\n\nfrom trips import config\n\nHOST = \"127.0.0.1\"\nREQUEST_TIMEOUT_SECONDS = 15\nRATE_LIMIT_PER_MINUTE = 30\n\n\nclass RateLimiter:\n    def __init__(self, clock=time.monotonic):\n        self.clock, self.hits = clock, {}\n\n    def allow(self, client):\n        now = self.clock()\n        recent = [t for t in self.hits.get(client, []) if now - t < 60]\n        self.hits[client] = recent + [now]\n        return len(recent) < RATE_LIMIT_PER_MINUTE\n\n\nclass Handler(BaseHTTPRequestHandler):\n    timeout = REQUEST_TIMEOUT_SECONDS\n    limiter = RateLimiter()\n\n    def do_GET(self):\n        client = self.headers.get(\"X-Forwarded-For\", self.client_address[0])\n        if not self.limiter.allow(client):\n            return self.send_error(429)\n        if self.path != \"/health\":\n            return self.send_error(404)\n        self.send_response(200)\n        self.end_headers()\n        self.wfile.write(self.server.settings[\"environment\"].encode())\n\n\ndef main():\n    settings = config.load()\n    logging.basicConfig(level=settings[\"log_level\"])\n    server = ThreadingHTTPServer((HOST, settings[\"port\"]), Handler)\n    server.settings = settings\n    server.serve_forever()\n\n\nif __name__ == \"__main__\":\n    main()\n",
+   "config/production.json": "{\n  \"environment\": \"production\",\n  \"port\": 8410,\n  \"database_path\": \"/var/lib/trips/trips.db\",\n  \"max_places_per_trip\": 60,\n  \"deposit_pence\": 1500,\n  \"booking_hold_hours\": 48,\n  \"consent_deadline_days\": 7,\n  \"reminder_days_before\": [14, 9],\n  \"reminder_hour\": 17,\n  \"sender_address\": \"trips@oakfield.example\",\n  \"retention_days\": 400,\n  \"max_request_bytes\": 16384,\n  \"log_level\": \"WARNING\"\n}\n",
+   "config/staging.json": "{\n  \"environment\": \"staging\",\n  \"port\": 8411,\n  \"database_path\": \"/var/lib/trips-staging/trips.db\",\n  \"max_places_per_trip\": 12,\n  \"deposit_pence\": 100,\n  \"booking_hold_hours\": 2,\n  \"consent_deadline_days\": 7,\n  \"reminder_days_before\": [14, 9],\n  \"reminder_hour\": 11,\n  \"sender_address\": \"trips-staging@oakfield.example\",\n  \"retention_days\": 30,\n  \"max_request_bytes\": 16384,\n  \"log_level\": \"DEBUG\"\n}\n",
+   "deploy/trips.service": "[Unit]\nDescription=School trip bookings and consent forms\nAfter=network-online.target\nWants=network-online.target\n\n[Service]\nUser=trips\nWorkingDirectory=/opt/trips\nEnvironment=TRIPS_ENV=production\nExecStart=/usr/bin/python3 -m trips.server\nStateDirectory=trips\nRestart=on-failure\nRestartSec=5\nMemoryMax=256M\nTimeoutStopSec=30\n\n[Install]\nWantedBy=multi-user.target\n",
+   "tests/__init__.py": "\"\"\"Shared sample data for the tests.\"\"\"\n\nfrom datetime import date\n\nDEPARTS = date(2027, 5, 20)\n\n\ndef sample_form(**changes):\n    form = {\n        \"pupil\": \"Sam Field\",\n        \"guardian\": \"Alex Field\",\n        \"medical_note\": \"Carries an inhaler.\",\n        \"contacts\": [\"01632 960001\", \"01632 960002\"],\n        \"signed_on\": date(2027, 4, 1),\n    }\n    form.update(changes)\n    return form\n",
+   "tests/test_bookings.py": "import unittest\nfrom datetime import date, datetime\n\nfrom tests import DEPARTS\nfrom trips import bookings, config\n\n\nclass BookingTests(unittest.TestCase):\n    def test_bursary_places_are_kept_back(self):\n        taken = 60 - bookings.BURSARY_PLACES\n        self.assertEqual(bookings.allocate(taken, 0, 60), \"waiting\")\n        self.assertEqual(bookings.allocate(taken, 0, 60, bursary=True), \"confirmed\")\n\n    def test_full_waiting_list_is_refused(self):\n        with self.assertRaises(bookings.TripFull):\n            bookings.allocate(60, bookings.WAITLIST_LIMIT, 60)\n\n    def test_adults_round_up(self):\n        self.assertEqual(bookings.adults_needed(21), 3)\n\n    def test_reference_uses_the_alphabet(self):\n        reference = bookings.new_reference()\n        self.assertEqual(len(reference), bookings.REFERENCE_LENGTH)\n        self.assertLessEqual(set(reference), set(bookings.REFERENCE_ALPHABET))\n\n    def test_late_cancellation_keeps_deposit(self):\n        refund = bookings.refund_pence(4000, 1000, date(2027, 5, 18), DEPARTS)\n        self.assertEqual(refund, 3000)\n\n    def test_hold_expiry(self):\n        expires = bookings.hold_expires(datetime(2027, 1, 1, 12), 2)\n        self.assertEqual(expires, datetime(2027, 1, 1, 14))\n\n    def test_both_environments_load(self):\n        for name in (\"production\", \"staging\"):\n            self.assertEqual(config.load(name)[\"environment\"], name)\n",
+   "tests/test_consent.py": "import unittest\n\nfrom tests import DEPARTS, sample_form\nfrom trips import consent, reminders\n\n\nclass ConsentTests(unittest.TestCase):\n    def test_complete_form_passes(self):\n        self.assertEqual(consent.validate(sample_form(), DEPARTS, 7), [])\n\n    def test_repeated_contact_counts_once(self):\n        form = sample_form(contacts=[\"01632 960001\", \"01632 960001\"])\n        problems = consent.validate(form, DEPARTS, 7)\n        self.assertEqual(problems, [\"not enough emergency contacts\"])\n\n    def test_long_medical_note_is_rejected(self):\n        form = sample_form(medical_note=\"x\" * (consent.MEDICAL_NOTE_MAX + 1))\n        self.assertIn(\"medical note is too long\", consent.validate(form, DEPARTS, 7))\n\n    def test_late_signature_is_rejected(self):\n        form = sample_form(signed_on=DEPARTS)\n        self.assertIn(\"consent deadline has passed\", consent.validate(form, DEPARTS, 7))\n\n\nclass ReminderTests(unittest.TestCase):\n    def test_batches_cover_everyone(self):\n        people = list(range(reminders.BATCH_SIZE * 2 + 1))\n        sizes = [len(batch) for batch in reminders.batches(people)]\n        self.assertEqual(sizes, [reminders.BATCH_SIZE, reminders.BATCH_SIZE, 1])\n\n    def test_failed_address_is_reported(self):\n        def send(address):\n            raise OSError(\"refused\")\n\n        failed = reminders.send_all([\"a@example.org\"], send, pause=lambda s: None)\n        self.assertEqual(failed, [\"a@example.org\"])\n"
+  },
+  "task": "Following the data protection audit, consent links should expire after 5 days, use 32 random bytes, and clients should be limited to 20 requests a minute. Production must also keep records for only 200 days and log at INFO so there is more of a trail.",
+  "changes": [
+   {
+    "note": "Consent links stop working 10 days after they are sent; the data protection lead didn't want live links sitting in old inboxes for longer.",
+    "id": 15,
+    "lines": [
+     {
+      "file": "trips/consent.py",
+      "line": "LINK_VALID_DAYS = 10",
+      "becomes": "LINK_VALID_DAYS = 5"
+     },
+     {
+      "file": "trips/consent.py",
+      "line": "TOKEN_BYTES = 24",
+      "becomes": "TOKEN_BYTES = 32"
+     },
+     {
+      "file": "trips/server.py",
+      "line": "RATE_LIMIT_PER_MINUTE = 30",
+      "becomes": "RATE_LIMIT_PER_MINUTE = 20"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"retention_days\": 400,",
+      "becomes": "  \"retention_days\": 200,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"log_level\": \"WARNING\"",
+      "becomes": "  \"log_level\": \"INFO\""
+     }
+    ]
+   },
+   {
+    "note": "Link tokens are built from 24 random bytes, giving a 32-character string that fits on one line of the plain-text email.",
+    "id": 16,
+    "lines": [
+     {
+      "file": "trips/consent.py",
+      "line": "LINK_VALID_DAYS = 10",
+      "becomes": "LINK_VALID_DAYS = 5"
+     },
+     {
+      "file": "trips/consent.py",
+      "line": "TOKEN_BYTES = 24",
+      "becomes": "TOKEN_BYTES = 32"
+     },
+     {
+      "file": "trips/server.py",
+      "line": "RATE_LIMIT_PER_MINUTE = 30",
+      "becomes": "RATE_LIMIT_PER_MINUTE = 20"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"retention_days\": 400,",
+      "becomes": "  \"retention_days\": 200,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"log_level\": \"WARNING\"",
+      "becomes": "  \"log_level\": \"INFO\""
+     }
+    ]
+   },
+   {
+    "note": "Each client gets 30 requests a minute, plenty for a parent filling in forms but too slow for guessing consent links.",
+    "id": 26,
+    "lines": [
+     {
+      "file": "trips/consent.py",
+      "line": "LINK_VALID_DAYS = 10",
+      "becomes": "LINK_VALID_DAYS = 5"
+     },
+     {
+      "file": "trips/consent.py",
+      "line": "TOKEN_BYTES = 24",
+      "becomes": "TOKEN_BYTES = 32"
+     },
+     {
+      "file": "trips/server.py",
+      "line": "RATE_LIMIT_PER_MINUTE = 30",
+      "becomes": "RATE_LIMIT_PER_MINUTE = 20"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"retention_days\": 400,",
+      "becomes": "  \"retention_days\": 200,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"log_level\": \"WARNING\"",
+      "becomes": "  \"log_level\": \"INFO\""
+     }
+    ]
+   },
+   {
+    "note": "Production keeps records for 400 days, a little over a year, so staff planning a repeat trip can look at the previous one.",
+    "id": 29,
+    "lines": [
+     {
+      "file": "trips/consent.py",
+      "line": "LINK_VALID_DAYS = 10",
+      "becomes": "LINK_VALID_DAYS = 5"
+     },
+     {
+      "file": "trips/consent.py",
+      "line": "TOKEN_BYTES = 24",
+      "becomes": "TOKEN_BYTES = 32"
+     },
+     {
+      "file": "trips/server.py",
+      "line": "RATE_LIMIT_PER_MINUTE = 30",
+      "becomes": "RATE_LIMIT_PER_MINUTE = 20"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"retention_days\": 400,",
+      "becomes": "  \"retention_days\": 200,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"log_level\": \"WARNING\"",
+      "becomes": "  \"log_level\": \"INFO\""
+     }
+    ]
+   },
+   {
+    "note": "Production logs at WARNING to keep disk use low on the shared machine, while staging logs at DEBUG.",
+    "id": 40,
+    "lines": [
+     {
+      "file": "trips/consent.py",
+      "line": "LINK_VALID_DAYS = 10",
+      "becomes": "LINK_VALID_DAYS = 5"
+     },
+     {
+      "file": "trips/consent.py",
+      "line": "TOKEN_BYTES = 24",
+      "becomes": "TOKEN_BYTES = 32"
+     },
+     {
+      "file": "trips/server.py",
+      "line": "RATE_LIMIT_PER_MINUTE = 30",
+      "becomes": "RATE_LIMIT_PER_MINUTE = 20"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"retention_days\": 400,",
+      "becomes": "  \"retention_days\": 200,"
+     },
+     {
+      "file": "config/production.json",
+      "line": "  \"log_level\": \"WARNING\"",
+      "becomes": "  \"log_level\": \"INFO\""
+     }
+    ]
+   }
+  ]
+ }
+]

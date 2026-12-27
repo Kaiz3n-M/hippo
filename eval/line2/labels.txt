@@ -1,0 +1,568 @@
+# job | start of the note, then its statements: T true, U untrue, ? unknown | the note's own words | what it says | for U: what holds instead (- if not known). First labels, before the second reader.
+observatory-134 | Mail goes out in batches
+U | Mail goes out in batches of 25 | Mail goes out in batches of 25. | In production mail goes out in batches of 100.
+T | the provider locked our account for an hour when a whole evening was sent at once | The provider once locked the account for an hour when a whole evening was sent at once.
+observatory-134 | Between two mail batches
+U | the service waits 90 seconds | The service waits 90 seconds between two mail batches. | The service waits 10 seconds between two mail batches.
+? | a figure the provider's support gave us on the phone | The provider's support gave this waiting time on the phone.
+observatory-134 | The sender is
+U | The sender is fuehrungen@sternwarte-hollerberg.example | The sender is fuehrungen@sternwarte-hollerberg.example. | The sender is besuch@sternwarte-hollerberg.example.
+? | Irmgard reads that mailbox and answers replies herself | Irmgard reads the sender's mailbox and answers replies herself.
+campsite-4 | The expire job runs
+U | The expire job runs at 00:15 | The expire job runs at 00:15. | The expire job runs at 01:30.
+T | a hold is released on the first day it counts as overdue | A hold is released on the first day it counts as overdue.
+campsite-4 | The arrivals sheet is written
+U | The arrivals sheet is written at 07:00 | The arrivals sheet is written at 07:00. | The arrivals sheet is written at 06:15.
+T | the warden prints it before opening the shop | The warden prints the arrivals sheet before opening the shop.
+campsite-4 | Reminder e-mails are queued
+U | Reminder e-mails are queued at 08:30 | Reminder e-mails are queued at 08:30. | Reminder e-mails are queued at 17:00.
+U | a time families were thought likely to read them over breakfast | Reminder e-mails are timed so that families read them over breakfast. | -
+museum-82 | Visitors are reminded 48
+U | Visitors are reminded 48 hours before their tour | Visitors are reminded 48 hours before their tour. | Visitors are reminded 72 hours before their tour.
+T | school secretaries had complained that a mail on the previous evening was useless to them | School secretaries had complained that a mail on the previous evening was useless to them.
+museum-82 | Limits for reminder mails
+U | 40 per run | At most 40 reminder mails are sent per run. | At most 25 reminder mails are sent per run.
+T | a burst once got us blocked by the provider | A burst of mails once got the museum blocked by the provider.
+U | 90 seconds between attempts | There are 90 seconds between attempts for the same mail. | There are 240 seconds between attempts for the same mail.
+T | because of greylisting | The wait between attempts is there because of greylisting.
+T | 4 attempts | A reminder mail gets 4 attempts.
+T | after which the booking stays unreminded and the next run picks it up | After the last attempt the booking stays unreminded and the next run picks it up.
+playgrounds-120 | Major defects get 14
+U | Major defects get 14 days until the repair date | Major defects get 14 days until the repair date. | Major defects get 10 days until the repair date.
+? | that is what the depot agreed to when its summer staffing was cut | The depot agreed to this deadline when its summer staffing was cut.
+playgrounds-120 | The depot lead is told
+U | once it is 4 days past its date | The depot lead is told about a late repair once it is 4 days past its date. | The depot lead is told about a late repair once it is 2 days past its date.
+T | anything sooner used to catch jobs that were finished but not yet entered | Telling the depot lead sooner used to catch jobs that were finished but not yet entered.
+playgrounds-120 | Minor defects may take
+U | Minor defects may take 60 days | Minor defects may take 60 days. | Minor defects may take 45 days.
+T | the contractor can collect several of them for one trip | The deadline lets the contractor collect several minor defects for one trip.
+repaircafe-57 | The staging queue is full
+U | The staging queue is full at 10 | The staging queue is full at 10. | The staging queue is full at 30.
+? | lets someone reach the "queue is full" message by hand in a couple of minutes | On staging someone can reach the "queue is full" message by hand in a couple of minutes.
+repaircafe-57 | Staging calls a shift
+U | Staging calls a shift staffed with 2 people | Staging calls a shift staffed with 2 people. | Staging calls a shift staffed with 4 people.
+? | there are only ever two testers around | There are only ever two testers around on staging.
+repaircafe-57 | A staging reservation expires
+U | A staging reservation expires after 1 day | A staging reservation expires after 1 day. | A staging reservation expires after 14 days.
+U | so expiry can be checked the next morning | On staging, expiry can be checked the next morning. | -
+laundry-92 | A van gets 14 stops
+U | A van gets 14 stops at most in production | A van gets 14 stops at most in production. | A van gets 18 stops at most in production.
+T | Goran timed the tours | Goran timed the tours.
+? | with more than that the last hotel saw its clean linen only after check-in had begun | With more stops the last hotel saw its clean linen only after check-in had begun.
+laundry-92 | One stop may hand over
+U | One stop may hand over 40 bags | One stop may hand over 40 bags. | One stop may hand over 55 bags.
+? | as many as the tail lift of the vans takes in two goes | The limit of bags is what the tail lift takes in two goes.
+T | hotels with more have to book a second pickup | Hotels with more bags than the limit have to book a second pickup.
+laundry-92 | Route sheets are produced
+U | Route sheets are produced at 04:40 | Route sheets are produced at 04:40. | Route sheets are produced at 04:05.
+U | drivers clock in at five | Drivers clock in at five. | -
+T | the tablets need a while to sync over the depot wifi | The tablets need a while to sync over the depot wifi.
+costumes-16 | Fitting slots are 30
+U | Fitting slots are 30 minutes long | Fitting slots are 30 minutes long. | Fitting slots are 20 minutes long.
+T | Maureen, who runs fittings | Maureen runs the fittings.
+? | was needed to get someone in and out of a corset | Maureen said this slot length was needed to get someone in and out of a corset.
+costumes-16 | No more than 5 fittings
+U | No more than 5 fittings are booked per evening | No more than 5 fittings are booked per evening. | No more than 7 fittings are booked per evening.
+U | there is only one volunteer fitter on duty | There is only one volunteer fitter on duty. | On most evenings there are two fitters.
+costumes-16 | The last fitting starts
+U | The last fitting starts at 20:30 | The last fitting starts at 20:30. | The last fitting starts at 21:00.
+T | the hall caretaker locks up at 21:30 and will not wait | The hall caretaker locks up at 21:30 and will not wait.
+printshop-144 | The rush surcharge is
+U | The rush surcharge is 35 percent | The rush surcharge is 35 percent. | The rush surcharge is 50 percent.
+? | it just covers the overtime of the second operator | The surcharge just covers the overtime of the second operator.
+printshop-144 | Rush orders are refused
+U | Rush orders are refused from 11 o'clock in production | In production rush orders are refused from 11 o'clock. | In production rush orders are refused from 13 o'clock.
+T | the ink has to dry before the courier comes | The ink has to dry before the courier comes.
+U | in the afternoon | The courier comes in the afternoon. | The courier comes late.
+printshop-144 | In production an order can be cancelled
+U | In production an order can be cancelled for 45 minutes | In production an order can be cancelled for 45 minutes. | In production an order can be cancelled for 20 minutes.
+T | roughly the time until prepress opens the files | The cancel window is roughly the time until prepress opens the files.
+T | Once it is printing, cancelling is refused no matter how early it is | Once an order is printing, cancelling is refused no matter how early it is.
+foodbank-68 | Donations need at least 3
+U | Donations need at least 3 usable days left | Donations need at least 3 usable days left to be accepted. | Donations need at least 5 usable days left to be accepted.
+T | something arriving after Friday's session waits until Tuesday | Something arriving after Friday's session waits until Tuesday.
+foodbank-68 | Tins may be used
+U | Tins may be used up to 90 days past best-before | Tins may be used up to 90 days past best-before. | Tins may be used up to 180 days past best-before.
+T | on the food safety officer's advice | The limit for tins is the food safety officer's advice.
+T | dry goods get only 30 days | Dry goods may be used up to 30 days past best-before.
+foodbank-68 | The use-first list covers
+U | The use-first list covers anything with 7 usable days or fewer | The use-first list covers anything with 7 usable days or fewer. | The use-first list covers anything with 10 usable days or fewer.
+? | matching the weekly stock walk | The span of the use-first list matches the weekly stock walk.
+skatehall-42 | Hire stock runs from
+T | from EU 25 | Hire stock starts at EU 25.
+U | to EU 47 | Hire stock goes up to EU 47. | Hire stock goes up to EU 49.
+T | below 25 the rink lends double-runner strap-ons | Below EU 25 the rink lends double-runner strap-ons.
+T | from a box that the software does not track | The strap-ons are in a box that the software does not track.
+skatehall-42 | A pair goes to the sharpening
+U | A pair goes to the sharpening queue after 12 hires | A pair goes to the sharpening queue after 12 hires. | A pair goes to the sharpening queue after 10 hires.
+? | the interval the sharpening contractor recommended for this grade of steel | The sharpening contractor recommended this interval for the grade of steel.
+skatehall-42 | Returned boots rest
+U | Returned boots rest for 20 minutes | Returned boots rest for 20 minutes before going out again. | Returned boots rest for 30 minutes before going out again.
+T | so the liners can dry under the fans | Returned boots rest so that the liners can dry under the fans.
+honeycoop-27 | Lab limits are HMF
+U | HMF at most 40 mg/kg | The lab limit for HMF is 40 mg/kg. | The lab limit for HMF is 35 mg/kg.
+T | diastase at least 8 | The lab limit for diastase is at least 8.
+U | both taken from the honey ordinance | Both lab limits are taken from the honey ordinance. | -
+U | the board so far declined to be stricter than the law | The board has declined to be stricter than the law. | The board agreed to a stricter HMF limit.
+honeycoop-27 | The 6.40 per kg price
+U | The 6.40 per kg price | The price is 6.40 per kg. | The price is 6.80 per kg.
+T | was voted at the spring general assembly | The general assembly votes on the price per kg.
+U | the 4 percent levy | The levy is 4 percent. | The levy is 5 percent.
+T | covers the lab contract and the extraction room insurance | The levy covers the lab contract and the extraction room insurance.
+blooddrive-107 | Donors can book at most
+U | Donors can book at most 70 days ahead in production | In production donors can book at most 70 days ahead. | In production donors can book at most 42 days ahead.
+T | Tour planning asked for a limit | Tour planning asked for a limit on how far ahead one can book.
+T | stops further out still get moved | Stops further out still get moved.
+blooddrive-107 | In production the reminder is due
+U | In production the reminder is due 48 hours before the appointment | In production the reminder is due 48 hours before the appointment. | In production the reminder is due 30 hours before the appointment.
+? | early enough to pass the bed on if the donor calls to cancel | The reminder comes early enough to pass the bed on if the donor calls to cancel.
+blooddrive-107 | The bus has 6 beds
+T | The bus has 6 beds | The bus has 6 beds.
+T | more do not fit beside the lab corner | More beds do not fit beside the lab corner.
+U | 2 of them stay out of online booking in production | In production 2 beds stay out of online booking. | In production 3 beds stay out of online booking.
+T | village stops always draw people who simply turn up | Village stops always draw people who simply turn up.
+observatory-131 | A public evening takes
+U | A public evening takes 36 guests | A public evening takes 36 guests. | A public evening takes 48 guests.
+U | what the fire officer allowed for the single staircase of the dome | The dome has a single staircase. | The dome has two staircases.
+observatory-131 | One booking may cover
+U | One booking may cover at most 6 people | One booking may cover at most 6 people. | One booking may cover at most 8 people.
+T | a company outing had taken half an evening in one go | A company outing had once taken half an evening in one go.
+T | Irmgard asked for it | Irmgard asked for a limit on the size of a booking.
+observatory-131 | The waiting list stops
+U | The waiting list stops at 12 entries | The waiting list stops at 12 entries. | The waiting list stops at 20 entries.
+? | in the seasons Irmgard counted nobody further back ever got in | In the seasons Irmgard counted, nobody further back than the limit ever got in.
+campsite-2 | Gates open to arrivals
+U | Gates open to arrivals at 14:00 | Gates open to arrivals at 14:00. | Gates open to arrivals at 13:00.
+T | gives the warden time after departures to check and mow the vacated pitches | The gap after departures gives the warden time to check and mow the vacated pitches.
+campsite-2 | The latest arrival is
+U | The latest arrival is 20:00 | The latest arrival is 20:00. | The latest arrival is 21:00.
+T | neighbours in the lane complained about headlights late in the evening | Neighbours in the lane complained about headlights late in the evening.
+campsite-2 | Departing campers must be
+U | Departing campers must be off by 11:00 | Departing campers must be off by 11:00. | Departing campers must be off by 10:30.
+T | the reminder e-mail is the only place the code tells them this | The reminder e-mail is the only place where the code tells campers the departure time.
+museum-79 | An ordinary tour takes
+U | An ordinary tour takes at most 22 people | An ordinary tour takes at most 22 people. | An ordinary tour takes at most 18 people.
+T | The vaulted cellar is only approved for 25 persons | The vaulted cellar is only approved for 25 persons.
+T | the guide and attendants count towards that | The guide and attendants count towards the cellar's limit.
+museum-79 | School classes may bring
+U | School classes may bring up to 28 pupils | School classes may bring up to 28 pupils. | School classes may bring up to 24 pupils.
+T | the schools refused to split classes | The schools refused to split classes.
+T | this only applies when the booking has the kind "school" | The limit for classes only applies when the booking has the kind "school".
+museum-79 | One contact can have
+U | One contact can have 4 open bookings at the same time | One contact can have 4 open bookings at the same time. | One contact can have 6 open bookings at the same time.
+T | an agency had blocked nearly all of May | An agency had once blocked nearly all of May.
+T | Cancelled bookings and past tours are not counted | Cancelled bookings and past tours are not counted as open bookings.
+playgrounds-118 | A single photo may be
+U | A single photo may be 4 MB at most | A single photo may be 4 MB at most. | A single photo may be 8 MB at most.
+U | the depot's phones never produced more than about three | The depot's phones do not produce photos of more than about 3 MB. | -
+playgrounds-118 | Request bodies are capped
+U | Request bodies are capped at 36 MB | Request bodies are capped at 36 MB. | Request bodies are capped at 68 MB.
+T | a full set of photos at their size limit in base64, plus some room for the text | The body limit is a full set of photos at their size limit in base64, plus some room for the text.
+playgrounds-118 | A request may take
+U | A request may take 75 seconds | A request may take 75 seconds. | A request may take 150 seconds.
+T | the Quarry playground, with its poor reception | The Quarry playground has poor reception.
+? | was measured at about a minute | A full report from the Quarry playground takes about a minute.
+repaircafe-53 | Production lets a visitor
+U | Production lets a visitor bring at most 2 items | Production lets a visitor bring at most 2 items. | Production lets a visitor bring at most 3 items.
+T | in spring 2025 Herta watched one man with a box of radios tie up a bench all afternoon | In spring 2025 Herta watched one man with a box of radios tie up a bench all afternoon.
+repaircafe-53 | The waiting list in production
+U | The waiting list in production is capped at 30 | The waiting list in production is capped at 30. | The waiting list in production is capped at 40.
+? | the parish hall caretaker gave that figure for the chairs that fit in the foyer | The caretaker gave the figure for the chairs that fit in the foyer.
+repaircafe-53 | Intake closes at 15:30
+U | Intake closes at 15:30 in production | In production intake closes at 15:30. | In production intake closes at 16:00.
+T | the last repair can finish before the hall is locked | Intake closes early enough for the last repair to finish before the hall is locked.
+? | the hall is locked at 17:00 | The hall is locked at 17:00.
+laundry-95 | The status service listens
+U | The status service listens on 8460 | The status service listens on port 8460. | The status service listens on port 8475.
+? | a number picked from the block ops reserved for us | The port is from the block that ops reserved.
+T | the deploy script has it written into its health check as well | The deploy script has the port written into its health check as well.
+laundry-95 | systemd waits 8 seconds
+U | systemd waits 8 seconds before restarting | systemd waits 8 seconds before restarting a crashed status service. | systemd waits 20 seconds before restarting a crashed status service.
+T | long enough for the old socket to be released | The wait is long enough for the old socket to be released.
+laundry-95 | The unit gives up after
+U | The unit gives up after 6 starts | The unit gives up after 6 starts. | The unit gives up after 4 starts.
+T | within 300 seconds | The starts are counted within 300 seconds.
+T | Tobias wanted a crash loop to end in a visible failure instead of filling the journal | Tobias wanted a crash loop to end in a visible failure instead of filling the journal.
+costumes-15 | The late fee is
+U | The late fee is 50 pence a day | The late fee is 50 pence a day. | The late fee is 75 pence a day.
+? | the treasurer set it to be noticeable without putting off student members | The treasurer set the fee to be noticeable without putting off student members.
+costumes-15 | Two days of grace
+U | Two days of grace | Two days of grace are allowed before any fee. | One day of grace is allowed before any fee.
+T | complaints from people who can only drop things off between rehearsals | People who can only drop things off between rehearsals had complained.
+costumes-15 | A member with an item
+U | A member with an item 21 days or more overdue is blocked | A member with an item 21 days or more overdue is blocked from borrowing. | A member with an item 14 days or more overdue is blocked from borrowing.
+T | this came in after the pirate coats vanished for a whole season | The block came in after the pirate coats vanished for a whole season.
+printshop-147 | The deploy script leaves 5
+U | The deploy script leaves 5 releases on the server | The deploy script leaves 5 releases on the server. | The deploy script leaves 10 releases on the server.
+T | with a dozen of them the root partition once ran full in the middle of a working day | With a dozen releases the root partition once ran full in the middle of a working day.
+printshop-147 | The deploy script asks for
+U | The deploy script asks for the health page 12 times before it gives up | The deploy script asks for the health page 12 times before it gives up. | The deploy script asks for the health page 30 times before it gives up.
+U | Tomasz never saw a start that needed more | No start has needed more than 12 tries. | -
+printshop-147 | Between two health requests
+U | the deploy script pauses 3 seconds | The deploy script pauses 3 seconds between two health requests. | The deploy script pauses 5 seconds between two health requests.
+T | each one opens a new SSH connection | Each health request opens a new SSH connection.
+T | the firewall blocks hosts that knock too fast | The firewall blocks hosts that knock too fast.
+foodbank-67 | Households of 5 or more
+U | Households of 5 or more people get the large parcel | Households of 5 or more people get the large parcel. | Households of 4 or more people get the large parcel.
+? | the council's family support team asked for that cut-off | The council's family support team asked for that cut-off.
+foodbank-67 | The large parcel stops
+U | The large parcel stops at 18 kg | The large parcel stops at 18 kg. | The large parcel stops at 20 kg.
+? | drivers judged to be the most one person can manage on the bus | Drivers judged the limit to be the most one person can manage on the bus.
+foodbank-67 | No more than 3 of the same
+U | No more than 3 of the same product go into one parcel | No more than 3 of the same product go into one parcel. | No more than 4 of the same product go into one parcel.
+T | so that a single household doesn't empty a popular donation | The limit per product is there so that a single household doesn't empty a popular donation.
+skatehall-44 | systemd waits 5 seconds
+U | systemd waits 5 seconds before restarting | systemd waits 5 seconds before restarting a crashed service. | systemd waits 15 seconds before restarting a crashed service.
+T | long enough for the old socket to be released | The wait is long enough for the old socket to be released.
+skatehall-44 | The deploy script keeps 5
+U | The deploy script keeps 5 old releases on the host | The deploy script keeps 5 old releases on the host. | The deploy script keeps 8 old releases on the host.
+T | enough to roll back across a whole week of daily fixes | The releases kept are enough to roll back across a whole week of daily fixes.
+skatehall-44 | After a restart the deploy
+U | polls /health up to 10 times | After a restart the deploy polls /health up to 10 times. | After a restart the deploy polls /health up to 20 times.
+T | one second apart | The health polls are one second apart.
+T | fails the deploy if none succeeds | The deploy fails if no health poll succeeds.
+honeycoop-31 | The ledger backup at 02:15
+T | The ledger backup at 02:15 | The ledger backup runs at 02:15.
+T | keeps one copy per weekday | The ledger backup keeps one copy per weekday.
+T | the treasurer once needed a file from four days earlier | The treasurer once needed a file from four days earlier.
+U | transfer files are purged after 90 days | Transfer files are purged after 90 days. | Transfer files are purged after 180 days.
+U | which matches the bank's dispute window | The time transfer files are kept matches the bank's dispute window. | -
+honeycoop-31 | The lab promises results
+U | The lab promises results within 10 days | The lab promises results within 10 days. | Lab results are treated as due after 14 days.
+T | only after that should the office phone them | The office should phone the lab only after that time.
+honeycoop-31 | Retained samples are kept
+U | Retained samples are kept 30 months | Retained samples are kept 30 months. | Retained samples are kept 36 months.
+T | covers the two-year best-before date plus a margin for complaints | The retention covers the two-year best-before date plus a margin for complaints.
+blooddrive-108 | Regular donors can book
+U | Regular donors can book up to the age of 72 | Regular donors can book up to the age of 72. | Regular donors can book up to the age of 75.
+T | anyone older has to ring the office | Anyone older than the limit has to ring the office.
+T | where the doctor decides case by case | For older donors the doctor decides case by case.
+blooddrive-108 | First-time donors are accepted
+U | First-time donors are accepted up to the age of 64 only | First-time donors are accepted up to the age of 64 only. | First-time donors are accepted up to the age of 68.
+T | according to Dr. Brandl a first donation causes more circulation trouble later in life | According to Dr. Brandl a first donation causes more circulation trouble later in life.
+blooddrive-108 | There have to be 56
+U | There have to be 56 days between two donations | There have to be 56 days between two donations. | There have to be 63 days between two donations.
+T | the medical lead wants the iron stores refilled first | The medical lead wants the iron stores refilled before the next donation.
+observatory-132 | Above 38 km/h of wind
+U | Above 38 km/h of wind the dome stays shut | Above 38 km/h of wind the dome stays shut. | Above 50 km/h of wind the dome stays shut.
+T | in one autumn storm a gust only slightly stronger pushed the shutter off its rail | In one autumn storm a gust slightly stronger than 38 km/h pushed the shutter off its rail.
+observatory-132 | The weather station is asked
+U | The weather station is asked every 10 minutes | The weather station is asked every 10 minutes. | The weather station is asked every 5 minutes.
+T | its old logger used to hang when it was queried more often | The station's old logger used to hang when it was queried more often.
+observatory-132 | A reading older than 25
+U | A reading older than 25 minutes counts as unknown | A reading older than 25 minutes counts as unknown. | A reading older than 12 minutes counts as unknown.
+T | the station once kept serving the same dry values through a thunderstorm | The station once kept serving the same dry values through a thunderstorm.
+campsite-3 | A tent pitch costs
+U | A tent pitch costs £18 a night | A tent pitch costs £18 a night. | A tent pitch costs £20 a night.
+? | the site stays cheaper than the council campsite down the valley | The site is cheaper than the council campsite down the valley.
+campsite-3 | Each dog adds
+U | Each dog adds £2 a night | Each dog adds £2 a night. | Each dog adds £3 a night.
+T | which the owners put towards the bin bags and the dog-waste collection | The owners put the dog fee towards the bin bags and the dog-waste collection.
+campsite-3 | Electric hook-up costs
+U | Electric hook-up costs £5 extra a night | Electric hook-up costs £5 extra a night. | Electric hook-up costs £6 extra a night.
+T | exists only on the orchard pitches that have a post | Electric hook-up exists only on the orchard pitches that have a post.
+playgrounds-121 | deploy.sh leaves 5
+U | deploy.sh leaves 5 releases on the server | deploy.sh leaves 5 releases on the server. | deploy.sh leaves 3 releases on the server.
+T | a rollback once had to go back four versions after a bad week | A rollback once had to go back four versions after a bad week.
+playgrounds-121 | The app may use
+U | The app may use 384 MB of memory at most | The app may use 384 MB of memory at most. | The app may use 768 MB of memory at most.
+T | it shares a small virtual machine with the library catalogue | The app shares a virtual machine with the library catalogue.
+playgrounds-121 | Production keeps 30
+U | Production keeps 30 CSV exports | Production keeps 30 CSV exports. | Production keeps 10 CSV exports.
+U | finance can reconcile a whole month at the end of it | The exports kept let finance reconcile a whole month at the end of it. | -
+repaircafe-54 | A production shift lasts
+U | A production shift lasts 3 hours | A production shift lasts 3 hours. | A production shift lasts 4 hours.
+? | students can fit one between lectures | Students can fit a shift between lectures.
+T | the end time in reminder mails is computed from it | The end time in reminder mails is computed from the length of a shift.
+repaircafe-54 | Volunteers may book no more
+U | Volunteers may book no more than 3 shifts a month in production | In production volunteers may book no more than 3 shifts a month. | In production volunteers may book no more than 2 shifts a month.
+T | a limit the board brought in after two regulars burned out in 2024 | The board brought in the limit on shifts after two regulars burned out in 2024.
+repaircafe-54 | Production reminders cover
+U | Production reminders cover shifts starting within the next 48 hours | Production reminders cover shifts starting within the next 48 hours. | Production reminders cover shifts starting within the next 72 hours.
+T | so that a dropout can still be replaced | Reminders go out early enough for a dropout to be replaced.
+laundry-93 | Hotels have 21 days
+U | Hotels have 21 days to pay | Hotels have 21 days to pay. | Hotels have 14 days to pay.
+T | the big chains only do a payment run every three weeks | The big hotel chains only do a payment run every three weeks.
+laundry-93 | Orders below 4500
+U | Orders below 4500 cents net are billed at that minimum | Orders below 4500 cents net are billed at that minimum. | Orders below 6000 cents net are billed at that minimum.
+? | Goran worked out that a van trip does not pay for itself under it | Goran worked out that a van trip does not pay for itself under the minimum.
+laundry-93 | Payment reminders go out
+U | Payment reminders go out 9 and 23 days after the due date | Payment reminders go out 9 and 23 days after the due date. | Payment reminders go out 5 and 15 days after the due date.
+T | the first is a friendly one | The first payment reminder is a friendly one.
+T | Renate rings the hotel along with the second | Renate rings the hotel along with the second payment reminder.
+costumes-18 | The reminder job runs
+U | The reminder job runs daily at 07:30 | The reminder job runs daily at 07:30. | The reminder job runs daily at 12:00.
+U | messages are waiting when people check their phones on the way to work | Reminders are waiting when people check their phones on the way to work. | -
+costumes-18 | The nightly backup of
+U | The nightly backup of /var/lib/wardrobe starts at 02:00 | The nightly backup of /var/lib/wardrobe starts at 02:00. | The nightly backup of /var/lib/wardrobe starts at 03:30.
+T | when nobody is entering returns | The backup runs when nobody is entering returns.
+costumes-18 | Backup archives older than
+U | Backup archives older than 30 days are pruned | Backup archives older than 30 days are pruned. | Backup archives older than 60 days are pruned.
+T | by cron | Old backup archives are pruned by cron.
+U | the machine's SD card is small | The machine's SD card is small. | The machine has a bigger card.
+printshop-148 | Every order pays a setup
+U | Every order pays a setup fee of 1800 cents | Every order pays a setup fee of 1800 cents. | Every order pays a setup fee of 2400 cents.
+T | reorders included | Reorders pay the setup fee too.
+T | the machine has to be cleaned and set either way | The machine has to be cleaned and set for every order.
+printshop-148 | From 5000 sheets on
+U | a sheet costs 6 cents | From 5000 sheets on a sheet costs 6 cents. | From 5000 sheets on a sheet costs 5 cents.
+T | a price Marlene worked out | Marlene worked out the price from 5000 sheets on.
+? | against the big online printers | The price from 5000 sheets on was worked out against the big online printers.
+printshop-148 | The lowest price tier
+U | The lowest price tier is 22 cents a sheet | The lowest price tier is 22 cents a sheet. | The lowest price tier is 26 cents a sheet.
+T | Marlene would rather send tiny runs to the copy shop next door | Marlene would rather send tiny runs to the copy shop next door.
+foodbank-66 | The desk closes at
+U | The desk closes at 17:00 | The desk closes at 17:00 on pick-up days. | The desk closes at 18:00 on pick-up days.
+? | the caretaker locks the side entrance shortly afterwards | The caretaker locks the side entrance shortly after the desk closes.
+foodbank-66 | Each slot takes 4
+U | Each slot takes 4 households | Each slot takes 4 households. | Each slot takes 3 households.
+? | two volunteers at the desk can each serve two in a quarter of an hour | Two volunteers at the desk can each serve two households in a quarter of an hour.
+foodbank-66 | A booking counts as
+U | A booking counts as a no-show once it is more than 30 minutes late | A booking counts as a no-show once it is more than 30 minutes late. | A booking counts as a no-show once it is more than 20 minutes late.
+T | the parcel goes back on the shelf unless the household phoned ahead | A no-show's parcel goes back on the shelf unless the household phoned ahead.
+skatehall-41 | One online booking can
+U | One online booking can cover at most 8 tickets | One online booking can cover at most 8 tickets. | One online booking can cover at most 10 tickets.
+T | larger parties are meant to phone | Larger parties are meant to phone.
+T | so a marshal can be rostered | A marshal can be rostered for larger parties.
+skatehall-41 | An unpaid booking is held
+U | An unpaid booking is held for 10 minutes | An unpaid booking is held for 10 minutes. | An unpaid booking is held for 15 minutes.
+? | Priya on the box office chose | Priya on the box office chose the holding time.
+T | so abandoned baskets free up before the next rush | Holds end so that abandoned baskets free up before the next rush.
+skatehall-41 | Customers may cancel up to
+U | Customers may cancel up to 4 hours before a session starts | Customers may cancel up to 4 hours before a session starts. | Customers may cancel up to 24 hours before a session starts.
+T | the cutoff is inclusive | The cancellation cutoff is inclusive.
+honeycoop-28 | An apiary holds at most
+U | An apiary holds at most 30 hives | An apiary holds at most 30 hives. | An apiary holds at most 25 hives.
+T | the municipal siting permit | The limit of hives comes from the municipal siting permit.
+U | a hive falls due for inspection after 21 days | A hive falls due for inspection after 21 days. | A hive falls due for inspection after 14 days.
+? | the rhythm the wardens agreed for swarm control | The wardens agreed the inspection rhythm for swarm control.
+honeycoop-28 | After a varroa treatment
+T | After a varroa treatment a hive waits 42 days before harvest | After a varroa treatment a hive waits 42 days before harvest.
+T | a margin chosen after a residue finding | The wait before harvest was chosen after a residue finding.
+U | reminders pause from November to February | Reminders pause from November to February. | Reminders pause from December to February.
+T | opening hives in the cold chills the brood | Opening hives in the cold chills the brood.
+blooddrive-105 | The first slot of the day
+U | The first slot of the day is at 10:30 | The first slot of the day is at 10:30. | The first slot of the day is at 11:00.
+T | the crew needs the morning to drive out and set up the beds | The crew needs the morning to drive out and set up the beds.
+blooddrive-105 | The midday break lasts
+U | The midday break lasts 45 minutes | The midday break lasts 45 minutes. | The midday break lasts 60 minutes.
+T | the works council insisted on a fixed length | The works council insisted on a fixed length of the break.
+T | after the crew had skipped lunch for half a summer | The crew had once skipped lunch for half a summer.
+blooddrive-105 | Appointments end at
+U | Appointments end at 18:45 | Appointments end at 18:45. | Appointments end at 19:30.
+? | the courier still gets the day's blood to the lab the same evening | The courier gets the day's blood to the lab the same evening.
+observatory-135 | systemd caps the service
+U | systemd caps the service at 256M of memory | systemd caps the service at 256M of memory. | systemd caps the service at 1G of memory.
+T | the mini PC once started swapping and the camera recording stuttered | The mini PC once started swapping and the camera recording stuttered.
+observatory-135 | Node's heap is limited
+U | Node's heap is limited to 160 MB | Node's heap is limited to 160 MB. | Node's heap is limited to 768 MB.
+T | it fails with a readable error of its own before systemd kills the process | Node's heap limit makes it fail with a readable error of its own before systemd kills the process.
+observatory-135 | A deployment leaves 5
+U | A deployment leaves 5 releases on the machine | A deployment leaves 5 releases on the machine. | A deployment leaves 15 releases on the machine.
+T | the small disk had filled up once | The small disk had filled up once.
+campsite-5 | A stay is limited to
+U | A stay is limited to 14 nights | A stay is limited to 14 nights. | A stay is limited to 21 nights.
+T | a condition the owners keep so the site is not treated as residential accommodation | The owners limit stays so that the site is not treated as residential accommodation.
+campsite-5 | In August the minimum
+U | In August the minimum stay is 3 nights | In August the minimum stay is 3 nights. | In August the minimum stay is 4 nights.
+T | to stop single-night bookings breaking up the busiest weeks | The August minimum is there to stop single-night bookings breaking up the busiest weeks.
+T | The rule looks only at the month of the arrival date | The August rule looks only at the month of the arrival date.
+campsite-5 | At most 2 dogs
+U | At most 2 dogs are allowed per pitch | At most 2 dogs are allowed per pitch. | At most 1 dog is allowed per pitch.
+T | a season in which one group brought several and others complained | In one season a group brought several dogs and others complained.
+playgrounds-122 | Operational inspections come
+U | Operational inspections come round every 90 days | Operational inspections come round every 90 days. | Operational inspections come round every 60 days.
+T | the safety assessor called the longest gap he would sign off | The safety assessor called 90 days the longest gap he would sign off.
+playgrounds-122 | Inspectors hear about
+U | Inspectors hear about a due playground 3 days ahead | Inspectors hear about a due playground 3 days ahead. | Inspectors hear about a due playground 5 days ahead.
+? | a lead time they picked themselves so that it still fits into the current week's tour | The inspectors picked the lead time themselves so that it fits into the current week's tour.
+playgrounds-122 | No inspector gets more
+U | No inspector gets more than 9 playgrounds on a day plan | No inspector gets more than 9 playgrounds on a day plan. | No inspector gets more than 12 playgrounds on a day plan.
+U | the van shared between two people | The van is shared between two people. | Every inspector has a van.
+observatory-136 | Public evenings begin
+T | Public evenings begin at 19:30 in the winter half | In the winter half public evenings begin at 19:30.
+T | so that guests catch the last bus down at 22:10 | The winter start lets guests catch the last bus down at 22:10.
+U | at 21:45 in the summer half | In the summer half public evenings begin at 21:45. | In the summer half public evenings begin at 21:15.
+U | Bernd did not want to start before it is properly dark | Summer evenings start only when it is properly dark. | -
+observatory-136 | The weather verdict is mailed
+U | The weather verdict is mailed from 16:30 on | The weather verdict is mailed from 16:30 on. | The weather verdict is mailed from 15:00 on.
+T | families from the valley leave home soon after five | Families from the valley leave home soon after five.
+printshop-149 | Mail leaves in batches
+U | Mail leaves in batches of 40 | Mail leaves in batches of 40. | Mail leaves in batches of 100.
+T | every 30 seconds | Mail batches leave every 30 seconds.
+T | stays under the provider's hourly allowance | The mail sent stays under the provider's hourly allowance.
+T | each handover is cut off after 6000 ms | Each mail handover is cut off after 6000 ms.
+T | one hanging message once left dozens of processes behind | One hanging message once left dozens of processes behind.
+printshop-149 | No mail goes out from
+U | No mail goes out from 20 o'clock | No mail goes out from 20 o'clock. | No mail goes out from 22 o'clock.
+T | after a hotel complained about late messages | A hotel once complained about late messages.
+T | nor before 7 | No mail goes out before 7 o'clock.
+T | when the front desk opens and someone can answer replies | At 7 the front desk opens and someone can answer replies.
+laundry-98 | Prices per piece are
+T | 185 cents for bed linen | Bed linen costs 185 cents per piece.
+T | 95 for towels | Towels cost 95 cents per piece.
+U | 240 for tablecloths | Tablecloths cost 240 cents per piece. | Tablecloths cost 265 cents per piece.
+T | the last one is high because it includes ironing by hand | The price for tablecloths is high because it includes ironing by hand.
+T | towels are kept under a euro for marketing | Towels are kept under a euro for marketing.
+laundry-98 | From 3000 pieces on
+T | From 3000 pieces on an invoice a discount | A volume discount is given from 3000 pieces on an invoice.
+U | a discount of 8 percent | The volume discount is 8 percent. | The volume discount is 10 percent.
+T | the threshold is roughly a month of a hundred-room house | The discount threshold is roughly a month of a hundred-room house.
+? | the percentage was matched to a competitor's offer | The discount percentage was matched to a competitor's offer.
+museum-85 | Booking deadlines
+T | a hold lapses after 25 minutes | A hold lapses after 25 minutes.
+T | paying at the desk can be slow | Paying at the desk can be slow.
+U | cancelling is free until 36 hours before the start | Cancelling is free until 36 hours before the start. | Cancelling is free until 24 hours before the start.
+? | guides can be called off until then | Guides can be called off until the free cancelling time ends.
+T | bookings need 18 hours' notice | Bookings need 18 hours' notice.
+T | Ms. Reuter finishes the shift plan the afternoon before | Ms. Reuter finishes the shift plan the afternoon before.
+museum-85 | Cancelling too late costs
+U | Cancelling too late costs 15 euros | Cancelling too late costs 15 euros. | Cancelling too late costs 25 euros.
+T | meant to cover the guide's travel | The late fee is meant to cover the guide's travel.
+T | The code only returns the amount | The code only returns the amount of the late fee.
+T | the treasurer writes the invoice | The treasurer writes the invoice for the late fee.
+laundry-97 | The database copy is taken
+T | The database copy is taken at 02:20 | The database copy is taken at 02:20.
+T | when the night shift has stopped booking | At the time of the database copy the night shift has stopped booking.
+U | copies older than 30 days are deleted | Database copies older than 30 days are deleted. | Database copies older than 90 days are deleted.
+U | hotels dispute piece counts up to a month back | Hotels dispute piece counts up to a month back. | Two hotel chains can question piece counts for a whole quarter.
+laundry-97 | Deploys keep 6
+U | Deploys keep 6 old releases | Deploys keep 6 old releases. | Deploys keep 3 old releases.
+T | the server's disk is small | The server's disk is small.
+T | the health check gets 15 tries two seconds apart | The health check gets 15 tries two seconds apart.
+T | the first start after a reboot is slow | The first start after a reboot is slow.
+honeycoop-35 | A refused delivery reports
+U | A refused delivery reports only the first failing check | A refused delivery reports only the first failing check. | A refused delivery reports every failing check.
+T | in the order day, weight, moisture, treatment | The delivery checks run in the order day, weight, moisture, treatment.
+honeycoop-35 | The backup is a plain cp
+T | The backup is a plain cp of the ledger | The backup is a plain cp of the ledger.
+T | restoring it needs no tools | Restoring the backup needs no tools.
+laundry-99 | Van planning puts express
+T | Van planning puts express stops first | Van planning puts express stops first.
+U | then sorts by district and only then by the time the bags are ready | After the express stops, van planning sorts by district and only then by the time the bags are ready. | After the express stops, van planning sorts by the time the bags are ready.
+laundry-99 | Drivers expect to finish
+U | the route sheet lists the stops grouped that way | The route sheet lists the stops grouped by district. | -
+? | Drivers expect to finish one district before moving to the next | Drivers expect to finish one district before moving to the next.
+T | Goran asked for it when parking permits were per district | Goran asked for grouping by district when parking permits were per district.
+blooddrive-112 | Reminders go out by SMS
+U | Reminders go out by SMS first | Reminders go out by SMS first. | Reminders go out by mail first.
+U | mail is only used when a donor left no phone number or every SMS attempt has failed | Mail is only used when a donor left no phone number or every SMS attempt has failed. | SMS is only used when a donor has no mail address or the mail could not be handed over.
+blooddrive-112 | Someone who gave both
+U | gets just the SMS | Someone who gave both a phone number and a mail address gets just the SMS. | Someone who gave both a phone number and a mail address gets just the mail.
+T | not both | Someone who gave both a phone number and a mail address does not get the reminder twice.
+observatory-138 | Telescope requests are queued
+U | Telescope requests are queued by who asks: school classes first, then members, then guests | Telescope requests are queued by who asks: school classes first, then members, then guests. | Telescope requests are queued by who has used the fewest slots this month.
+U | within a group whoever asked earlier | Within a group of askers the earlier request comes first. | On a tie the earlier request comes first.
+observatory-138 | Teachers can be promised
+U | Teachers can be promised the beginning of the night for their class | Teachers can be promised the beginning of the night for their class. | -
+U | the planner always puts schools at the front | The planner always puts schools at the front. | The planner treats schools, members and guests alike.
+repaircafe-60 | Reminder mails are handed
+U | Reminder mails are handed to the local sendmail program | Reminder mails are handed to the local sendmail program. | Reminder mails are written as .eml files into an outbox folder.
+U | the host already relays through the parish's mail account | The host relays mail through the parish's mail account. | -
+repaircafe-60 | A signup is flagged
+U | A signup is flagged as reminded only when sendmail exits cleanly | A signup is flagged as reminded only when sendmail exits cleanly. | A signup is flagged as reminded once its mail file is written.
+T | so a failed one is picked up again on the next run | A reminder that failed is picked up again on the next run.
+skatehall-48 | Alerts reach the duty
+U | Alerts reach the duty manager as .eml files | Alerts reach the duty manager as .eml files. | Alerts for the duty manager are written as JSON files for the SMS gateway.
+T | dropped in a spool directory | Alerts are dropped in a spool directory.
+U | which the host's mail relay picks up and sends | The host's mail relay picks up and sends the alerts. | The SMS gateway picks up the alerts.
+skatehall-48 | Production alerts go to
+U | Production alerts go to duty@rink.example | Production alerts go to duty@rink.example. | Production alerts go to a duty phone number.
+? | so that a shift change needs no config edit | A shift change needs no config edit.
+skatehall-48 | Staging alerts go to
+U | Staging alerts go to dev-alerts@rink.example | Staging alerts go to dev-alerts@rink.example. | Staging alerts go to a phone number.
+T | the duty managers complained after being woken by a test | The duty managers complained after being woken by a test.
+skatehall-48 | Every alert subject starts
+U | Every alert subject starts with [rink] | Every alert has a subject that starts with [rink]. | -
+U | the duty mailbox has a filter rule that flags it on the managers' phones | The [rink] mark is there because the duty mailbox has a filter rule for it. | -
+skatehall-48 | Callers must supply the
+T | Callers must supply the timestamp without colons | Callers must supply the timestamp without colons.
+U | the mail relay chokes on them in filenames | The mail relay handles the alert files and chokes on colons in filenames. | -
+foodbank-74 | Parcels are filled fresh
+U | Parcels are filled fresh first, then chilled, tinned, dry, and hygiene last | Parcels are filled fresh first, then chilled, tinned, dry, and hygiene last. | Parcels are filled tinned first, then dry, hygiene, fresh, and chilled last.
+foodbank-74 | When a parcel reaches
+U | hygiene items are the first to miss out, followed by dry goods | When a parcel reaches its weight cap, hygiene items are the first to miss out, followed by dry goods. | When a parcel reaches its weight cap, chilled items are the first to miss out, followed by fresh ones.
+playgrounds-125 | The nightly run is started
+U | The nightly run is started by cron | The nightly run is started by cron. | The nightly run is started by a systemd timer.
+U | deploy.sh writes the entry afresh every time | deploy.sh writes the cron entry afresh every time. | deploy.sh installs the systemd units every time.
+T | edits made by hand on the server are gone after the next deployment | Edits made by hand on the server to how the nightly run is started are gone after the next deployment.
+playgrounds-125 | The cron entry calls Node
+U | The cron entry calls Node by its full path | A cron entry calls Node for the nightly run. | -
+T | cron's own search path did not find it on the staging machine | Cron's own search path did not find Node on the staging machine.
+honeycoop-34 | A processed lab file
+U | A processed lab file is marked by changing its suffix to .done where it lies | A processed lab file is marked by changing its suffix to .done where it lies. | A processed lab file is moved into a `processed` subfolder under its original name.
+T | the auditor likes that nothing is deleted | The auditor likes that nothing is deleted.
+honeycoop-34 | A refused delivery reports
+T | A refused delivery reports only the first failing check | A refused delivery reports only the first failing check.
+T | in the order day, weight, moisture, treatment | The delivery checks run in the order day, weight, moisture, treatment.
+blooddrive-113 | A release is copied with
+U | A release is copied with rsync straight from the working directory of whoever deploys | A release is copied with rsync straight from the working directory of whoever deploys. | A release is the committed state of HEAD, sent with git archive over SSH.
+U | only `.git` is left out | Only `.git` is left out of a release. | Everything that is not committed is left out of a release.
+blooddrive-113 | Uncommitted edits travel
+U | Uncommitted edits travel along with a deploy | Uncommitted edits travel along with a deploy. | Uncommitted edits do not reach the host.
+T | Jana once shipped a half-finished reminder text that existed only in her checkout | Jana once shipped a half-finished reminder text that existed only in her checkout.
+observatory-139 | All evenings are kept
+U | All evenings are kept together in a single JSON file | All evenings are kept together in a single JSON file. | Each evening is kept in its own JSON file.
+T | not in a database | The evenings are not kept in a database.
+T | Irmgard wants to be able to open it in an editor | Irmgard wants to be able to open the evenings in an editor.
+observatory-139 | The nightly backup to
+? | The nightly backup to the club's NAS copies evenings.json by name | The nightly backup to the club's NAS copies evenings.json by name.
+? | takes nothing else from the data directory | The nightly backup takes nothing else from the data directory.
+playgrounds-123 | Report intake has three
+T | 6 reports a minute per address | Report intake takes 6 reports a minute per address.
+T | a school class once filed joke reports in bulk | A school class once filed joke reports in bulk.
+U | descriptions cut at 500 characters | Descriptions are cut at 500 characters. | Descriptions are cut at 900 characters.
+U | the work order form has no room for more | The work order form has no room for longer descriptions. | The work order form has a whole page for the description.
+T | defect numbers padded to 4 digits | Defect numbers are padded to 4 digits.
+T | so the archive can sort them as text | Padding lets the archive sort defect numbers as text.
+playgrounds-123 | Production lists 40 defects
+U | Production lists 40 defects per page | Production lists 40 defects per page. | Production lists 25 defects per page.
+? | exactly that many rows fit on the wall monitor in the depot | The page size is the number of rows that fit on the wall monitor in the depot.
+museum-84 | Nightly schedule
+U | the backup runs at 02:50 | The backup runs at 02:50. | The backup runs at 01:40.
+? | when nobody is booking | Nobody is booking when the backup runs.
+U | the purge at 03:20 | The purge runs at 03:20. | The purge runs at 04:15.
+T | so that a copy from before the deletion exists | The purge runs after the backup so that a copy from before the deletion exists.
+T | at 04:35 backup copies older than 35 days are removed | At 04:35 backup copies older than 35 days are removed.
+T | as agreed with the data protection officer | The removal of old backup copies was agreed with the data protection officer.
+foodbank-72 | A donation line is limited
+U | A donation line is limited to 500 units | A donation line is limited to 500 units. | A donation line is limited to 300 units.
+T | one unit to 25 kg | One unit is limited to 25 kg.
+T | the first catches scanner typos | The limit on units catches scanner typos.
+T | the second is the heaviest sack volunteers may lift | 25 kg is the heaviest sack volunteers may lift.
+blooddrive-111 | Bookings in production are
+U | Bookings in production are deleted after 400 days | Bookings in production are deleted after 400 days. | Bookings in production are deleted after 200 days.
+U | the auditors can look back a little over a year | The auditors can look back a little over a year. | -
+T | the nightly copies overwrite each other after 7 days | The nightly copies overwrite each other after 7 days.
+T | the backup disk is small | The backup disk is small.
+blooddrive-111 | Logs older than 21
+U | Logs older than 21 days are deleted | Logs older than 21 days are deleted. | Logs older than 10 days are deleted.
+? | plenty for every incident so far | The time logs are kept was plenty for every incident so far.
+T | the cleanup runs on Mondays at 04:20 | The log cleanup runs on Mondays at 04:20.
+T | when neither the backup nor the crew is busy | At the time of the cleanup neither the backup nor the crew is busy.
+skatehall-45 | A session in production holds
+T | A session in production holds 220 people | A session in production holds 220 people.
+T | the figure on the fire certificate | The capacity is the figure on the fire certificate.
+U | 20 of those places are kept back | 20 places are kept back from online sale. | 40 places are kept back from online sale.
+T | for walk-ins | The places kept back are for walk-ins.
+printshop-150 | Heidelberg: no more than
+U | no more than 12 waiting jobs | The Heidelberg may hold no more than 12 waiting jobs. | The Heidelberg may hold no more than 20 waiting jobs.
+U | there are that many pallet places next to it | There are 12 pallet places next to the Heidelberg. | -
+U | at least 500 sheets | The Heidelberg gets orders from 500 sheets. | The Heidelberg gets orders from 800 sheets.
+T | or the plates do not pay off | Below the minimum the plates do not pay off.
+T | planned with 9000 sheets an hour | The Heidelberg is planned with 9000 sheets an hour.
+T | Jovan runs it well below the brochure speed on uncoated paper | Jovan runs the Heidelberg well below the brochure speed on uncoated paper.
+repaircafe-59 | Backups run at 02:15
+T | Backups run at 02:15 | Backups run at 02:15.
+T | when nobody is at the desk | Backups run when nobody is at the desk.
+U | production keeps 8 of them | Production keeps 8 backups. | Production keeps 30 backups.
+T | it can reach back past the coordinator's week off | The backups kept reach back past the coordinator's week off.
+costumes-19 | The deposit is £20
+U | The deposit is £20 | The deposit is £20. | The deposit is £30.
+T | £10 of it is kept when something comes back damaged | £10 of the deposit is kept when something comes back damaged.
+T | the £10 matches what the seamstress charges for a typical repair | The £10 matches what the seamstress charges for a typical repair.
+campsite-7 | Children under 3 stay
+U | Children under 3 stay free | Children under 3 stay free. | Children under 5 stay free.
+T | older children pay £4 a night each | Older children pay £4 a night each.
+T | adults are not charged separately | Adults are not charged separately.
+T | the pitch price covers them | The pitch price covers the adults.

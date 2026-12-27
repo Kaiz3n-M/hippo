@@ -1,0 +1,846 @@
+=== FILE README.md
+# Haulwise
+
+Books parcels with Northpeak Freight and tracks them until delivery.
+
+## Requirements
+
+- Ruby 3.3.6
+- PostgreSQL 16
+- Redis 7
+
+## Setup
+
+    bundle install
+    bin/rails db:setup
+    bin/rails server
+    bundle exec sidekiq -C config/sidekiq.yml
+
+## Environment
+
+| Variable | Purpose |
+| --- | --- |
+| `API_TOKEN` | Bearer token for `/api` |
+| `NORTHPEAK_BASE_URL` | Carrier API host |
+| `NORTHPEAK_API_KEY` | Carrier API key |
+| `NORTHPEAK_WEBHOOK_SECRET` | Verifies incoming webhooks |
+| `DATABASE_URL`, `REDIS_URL` | Datastores |
+
+## Tests
+
+    bundle exec rspec
+    bundle exec standardrb
+
+## Deploy
+
+Merging to `main` builds an image and rolls it out. Changes under `k8s/` are applied by hand:
+
+    kubectl -n haulwise apply -f k8s/
+
+=== FILE Gemfile
+source "https://rubygems.org"
+
+ruby "3.3.6"
+
+gem "rails", "~> 7.2"
+gem "pg"
+gem "puma"
+gem "redis"
+gem "sidekiq", "~> 7.3"
+gem "sidekiq-cron", "~> 1.12"
+gem "faraday", "~> 2.12"
+gem "faraday-retry"
+
+group :development, :test do
+  gem "rspec-rails"
+  gem "standard"
+end
+
+group :test do
+  gem "webmock"
+end
+
+=== FILE config/application.rb
+require_relative "boot"
+
+require "rails"
+require "active_record/railtie"
+require "action_controller/railtie"
+
+Bundler.require(*Rails.groups)
+
+module Haulwise
+  class Application < Rails::Application
+    config.load_defaults 7.2
+    config.api_only = true
+    config.time_zone = "UTC"
+  end
+end
+
+=== FILE config/routes.rb
+Rails.application.routes.draw do
+  get "healthz" => "rails/health#show"
+
+  namespace :api do
+    resources :shipments, only: [:create, :show], param: :reference
+  end
+
+  post "webhooks/northpeak" => "webhooks/northpeak#create"
+end
+
+=== FILE config/sidekiq.yml
+:concurrency: 10
+:timeout: 25
+:queues:
+  - [critical, 5]
+  - [default, 2]
+  - [tracking, 1]
+
+=== FILE config/initializers/sidekiq.rb
+redis = {url: ENV.fetch("REDIS_URL", "redis://localhost:6379/0")}
+
+Sidekiq.configure_server do |config|
+  config.redis = redis
+
+  config.on(:startup) do
+    Sidekiq::Cron::Job.load_from_hash(
+      "poll_tracking" => {"cron" => "*/15 * * * *", "class" => "PollTrackingJob"}
+    )
+  end
+end
+
+Sidekiq.configure_client do |config|
+  config.redis = redis
+end
+
+=== FILE db/schema.rb
+ActiveRecord::Schema[7.2].define(version: 2026_11_18_093000) do
+  enable_extension "plpgsql"
+
+  create_table "shipments", force: :cascade do |t|
+    t.string "reference", null: false
+    t.string "status", default: "pending", null: false
+    t.string "origin_postcode", null: false
+    t.string "destination_postcode", null: false
+    t.integer "weight_grams", null: false
+    t.string "carrier_tracking_number"
+    t.string "label_url"
+    t.string "failure_reason"
+    t.datetime "last_polled_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["reference"], name: "index_shipments_on_reference", unique: true
+    t.index ["carrier_tracking_number"], name: "index_shipments_on_carrier_tracking_number"
+    t.index ["status", "last_polled_at"], name: "index_shipments_on_status_and_last_polled_at"
+  end
+
+  create_table "tracking_events", force: :cascade do |t|
+    t.bigint "shipment_id", null: false
+    t.string "carrier_event_id", null: false
+    t.string "code", null: false
+    t.datetime "occurred_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["shipment_id", "carrier_event_id"], name: "index_tracking_events_on_shipment_and_event", unique: true
+  end
+
+  add_foreign_key "tracking_events", "shipments"
+end
+
+=== FILE app/models/shipment.rb
+class Shipment < ActiveRecord::Base
+  STATUSES = %w[pending booked in_transit delivered failed].freeze
+  PROGRESS = %w[pending booked in_transit delivered].freeze
+  STATUS_FOR_CODE = {"PU" => "in_transit", "IT" => "in_transit", "DL" => "delivered"}.freeze
+
+  has_many :tracking_events, dependent: :destroy
+
+  validates :reference, presence: true, uniqueness: true
+  validates :origin_postcode, :destination_postcode, presence: true
+  validates :weight_grams, numericality: {only_integer: true, greater_than: 0, less_than_or_equal_to: 30_000}
+  validates :status, inclusion: {in: STATUSES}
+
+  scope :due_for_poll, -> {
+    where(status: %w[booked in_transit])
+      .where("last_polled_at IS NULL OR last_polled_at < ?", 30.minutes.ago)
+      .order(Arel.sql("last_polled_at ASC NULLS FIRST"))
+  }
+
+  def pending?
+    status == "pending"
+  end
+
+  def record_event!(event)
+    transaction(requires_new: true) do
+      tracking_events.create!(
+        carrier_event_id: event.fetch("id"),
+        code: event.fetch("code"),
+        occurred_at: event.fetch("occurred_at")
+      )
+    end
+    advance_to(STATUS_FOR_CODE[event.fetch("code")])
+  rescue ActiveRecord::RecordNotUnique
+    false
+  end
+
+  private
+
+  def advance_to(new_status)
+    return true unless new_status && PROGRESS.include?(status)
+    return true unless PROGRESS.index(new_status) > PROGRESS.index(status)
+
+    update!(status: new_status)
+  end
+end
+
+=== FILE app/models/tracking_event.rb
+class TrackingEvent < ActiveRecord::Base
+  belongs_to :shipment
+
+  validates :carrier_event_id, :code, :occurred_at, presence: true
+end
+
+=== FILE app/services/northpeak/client.rb
+module Northpeak
+  class Error < StandardError; end
+
+  class Rejected < Error; end
+
+  class RateLimited < Error
+    attr_reader :retry_after
+
+    def initialize(retry_after)
+      @retry_after = retry_after
+      super("rate limited, retry after #{retry_after}s")
+    end
+  end
+
+  class Client
+    def initialize(base_url: ENV.fetch("NORTHPEAK_BASE_URL"), api_key: ENV.fetch("NORTHPEAK_API_KEY"))
+      @connection = Faraday.new(url: base_url) do |f|
+        f.request :authorization, "Bearer", api_key
+        f.request :json
+        f.request :retry, max: 2, interval: 0.5, retry_statuses: [502, 503, 504]
+        f.response :json
+        f.options.open_timeout = 2
+        f.options.timeout = 10
+      end
+    end
+
+    def book(shipment)
+      body = {
+        reference: shipment.reference,
+        from: shipment.origin_postcode,
+        to: shipment.destination_postcode,
+        weight_kg: (shipment.weight_grams / 1000.0).round(2)
+      }
+      handle { @connection.post("v2/bookings", body, "Idempotency-Key" => shipment.reference) }
+    end
+
+    def tracking(tracking_number)
+      handle { @connection.get("v2/tracking/#{tracking_number}") }
+    end
+
+    private
+
+    def handle
+      response = yield
+      case response.status
+      when 200..299 then response.body
+      when 422 then raise Rejected, response.body.fetch("message", "rejected")
+      when 429 then raise RateLimited, Integer(response.headers.fetch("Retry-After", "60"))
+      else raise Error, "Northpeak returned #{response.status}"
+      end
+    rescue Faraday::Error => e
+      raise Error, e.message
+    end
+  end
+end
+
+=== FILE app/services/shipments/book.rb
+module Shipments
+  class Book
+    def initialize(client: Northpeak::Client.new)
+      @client = client
+    end
+
+    def call(shipment)
+      return shipment unless shipment.pending?
+
+      result = @client.book(shipment)
+      shipment.update!(
+        status: "booked",
+        carrier_tracking_number: result.fetch("tracking_number"),
+        label_url: result.fetch("label_url")
+      )
+      shipment
+    end
+  end
+end
+
+=== FILE app/jobs/book_shipment_job.rb
+class BookShipmentJob
+  include Sidekiq::Job
+
+  sidekiq_options queue: "critical", retry: 5
+
+  def perform(shipment_id)
+    shipment = Shipment.find(shipment_id)
+    Shipments::Book.new.call(shipment)
+  rescue Northpeak::Rejected => e
+    shipment.update!(status: "failed", failure_reason: e.message)
+  rescue Northpeak::RateLimited => e
+    self.class.perform_in(e.retry_after, shipment_id)
+  end
+end
+
+=== FILE app/jobs/poll_tracking_job.rb
+class PollTrackingJob
+  include Sidekiq::Job
+
+  BATCH_SIZE = 200
+
+  sidekiq_options queue: "tracking", retry: false
+
+  def perform
+    client = Northpeak::Client.new
+
+    Shipment.due_for_poll.limit(BATCH_SIZE).each do |shipment|
+      poll(client, shipment)
+    rescue Northpeak::RateLimited
+      break
+    rescue Northpeak::Error => e
+      Rails.logger.warn("tracking poll failed for #{shipment.reference}: #{e.message}")
+    end
+  end
+
+  private
+
+  def poll(client, shipment)
+    client.tracking(shipment.carrier_tracking_number).fetch("events").each do |event|
+      shipment.record_event!(event)
+    end
+    shipment.update!(last_polled_at: Time.current)
+  end
+end
+
+=== FILE app/controllers/api/shipments_controller.rb
+module Api
+  class ShipmentsController < ActionController::API
+    include ActionController::HttpAuthentication::Token::ControllerMethods
+
+    before_action :authenticate
+
+    def create
+      shipment = Shipment.new(shipment_params)
+      if shipment.save
+        BookShipmentJob.perform_async(shipment.id)
+        render json: serialize(shipment), status: :accepted
+      else
+        render json: {errors: shipment.errors.full_messages}, status: :unprocessable_entity
+      end
+    end
+
+    def show
+      render json: serialize(Shipment.find_by!(reference: params[:reference]))
+    end
+
+    private
+
+    def authenticate
+      authenticate_or_request_with_http_token do |token, _options|
+        ActiveSupport::SecurityUtils.secure_compare(token, ENV.fetch("API_TOKEN"))
+      end
+    end
+
+    def shipment_params
+      params.require(:shipment).permit(:reference, :origin_postcode, :destination_postcode, :weight_grams)
+    end
+
+    def serialize(shipment)
+      shipment.slice(:reference, :status, :carrier_tracking_number, :label_url, :failure_reason)
+    end
+  end
+end
+
+=== FILE app/controllers/webhooks/northpeak_controller.rb
+module Webhooks
+  class NorthpeakController < ActionController::API
+    before_action :verify_signature
+
+    def create
+      payload = JSON.parse(request.raw_post)
+      shipment = Shipment.find_by(carrier_tracking_number: payload.fetch("tracking_number"))
+      payload.fetch("events").each { |event| shipment.record_event!(event) } if shipment
+      head :ok
+    end
+
+    private
+
+    def verify_signature
+      expected = OpenSSL::HMAC.hexdigest("SHA256", ENV.fetch("NORTHPEAK_WEBHOOK_SECRET"), request.raw_post)
+      given = request.headers["X-Northpeak-Signature"].to_s
+      head :unauthorized unless ActiveSupport::SecurityUtils.secure_compare(expected, given)
+    end
+  end
+end
+
+=== FILE spec/services/northpeak/client_spec.rb
+require "rails_helper"
+
+RSpec.describe Northpeak::Client do
+  subject(:client) { described_class.new(base_url: "https://carrier.test", api_key: "key") }
+
+  let(:shipment) do
+    Shipment.new(reference: "HW-1", origin_postcode: "LS1 4AP", destination_postcode: "M1 2AB", weight_grams: 1500)
+  end
+
+  it "sends the reference as the idempotency key" do
+    stub = stub_request(:post, "https://carrier.test/v2/bookings")
+      .with(headers: {"Idempotency-Key" => "HW-1"})
+      .to_return(status: 201, body: {tracking_number: "NP1"}.to_json, headers: {"Content-Type" => "application/json"})
+
+    expect(client.book(shipment)).to eq("tracking_number" => "NP1")
+    expect(stub).to have_been_requested
+  end
+
+  it "raises RateLimited with the retry delay" do
+    stub_request(:post, "https://carrier.test/v2/bookings")
+      .to_return(status: 429, headers: {"Retry-After" => "30"})
+
+    expect { client.book(shipment) }.to raise_error(Northpeak::RateLimited) { |e| expect(e.retry_after).to eq(30) }
+  end
+
+  it "wraps timeouts" do
+    stub_request(:post, "https://carrier.test/v2/bookings").to_timeout
+
+    expect { client.book(shipment) }.to raise_error(Northpeak::Error)
+  end
+end
+
+=== FILE spec/jobs/book_shipment_job_spec.rb
+require "rails_helper"
+require "sidekiq/testing"
+
+RSpec.describe BookShipmentJob do
+  let(:shipment) do
+    Shipment.create!(reference: "HW-2", origin_postcode: "LS1 4AP", destination_postcode: "M1 2AB", weight_grams: 900)
+  end
+  let(:booking) { instance_double(Shipments::Book) }
+
+  before { allow(Shipments::Book).to receive(:new).and_return(booking) }
+
+  it "marks a rejected shipment as failed" do
+    allow(booking).to receive(:call).and_raise(Northpeak::Rejected, "bad postcode")
+
+    described_class.new.perform(shipment.id)
+
+    expect(shipment.reload).to have_attributes(status: "failed", failure_reason: "bad postcode")
+  end
+
+  it "reschedules when rate limited" do
+    allow(booking).to receive(:call).and_raise(Northpeak::RateLimited.new(30))
+
+    Sidekiq::Testing.fake! do
+      expect { described_class.new.perform(shipment.id) }.to change(described_class.jobs, :size).by(1)
+    end
+  end
+end
+
+=== FILE spec/requests/northpeak_webhooks_spec.rb
+require "rails_helper"
+
+RSpec.describe "Northpeak webhooks" do
+  let!(:shipment) do
+    Shipment.create!(reference: "HW-3", origin_postcode: "LS1 4AP", destination_postcode: "M1 2AB",
+      weight_grams: 500, status: "booked", carrier_tracking_number: "NP3")
+  end
+  let(:body) do
+    {tracking_number: "NP3", events: [{id: "e1", code: "DL", occurred_at: "2026-11-02T10:00:00Z"}]}.to_json
+  end
+  let(:signature) { OpenSSL::HMAC.hexdigest("SHA256", ENV.fetch("NORTHPEAK_WEBHOOK_SECRET"), body) }
+
+  def deliver(sig)
+    post "/webhooks/northpeak", params: body, headers: {"X-Northpeak-Signature" => sig, "Content-Type" => "application/json"}
+  end
+
+  it "records each event once" do
+    2.times { deliver(signature) }
+
+    expect(shipment.reload.status).to eq("delivered")
+    expect(shipment.tracking_events.count).to eq(1)
+  end
+
+  it "rejects a bad signature" do
+    deliver("nope")
+
+    expect(response).to have_http_status(:unauthorized)
+  end
+end
+
+=== FILE Dockerfile
+FROM ruby:3.3.6-slim AS build
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential libpq-dev libyaml-dev
+COPY Gemfile Gemfile.lock ./
+RUN bundle config set without "development test" && bundle install
+COPY . .
+
+FROM ruby:3.3.6-slim
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends libpq5 libyaml-0-2
+COPY --from=build /usr/local/bundle /usr/local/bundle
+COPY --from=build /app /app
+RUN useradd --create-home app && chown -R app /app
+USER app
+ENV RAILS_ENV=production RAILS_LOG_TO_STDOUT=1
+EXPOSE 3000
+CMD ["bundle", "exec", "puma", "-p", "3000"]
+
+=== FILE k8s/web.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: haulwise-web
+spec:
+  replicas: 3
+  selector:
+    matchLabels: {app: haulwise-web}
+  template:
+    metadata:
+      labels: {app: haulwise-web}
+    spec:
+      containers:
+        - name: app
+          image: ghcr.io/haulwise/haulwise:main
+          ports: [{containerPort: 3000}]
+          envFrom: [{secretRef: {name: haulwise-env}}]
+          env:
+            - {name: NORTHPEAK_BASE_URL, value: "https://api.northpeak.example"}
+          readinessProbe:
+            httpGet: {path: /healthz, port: 3000}
+          resources:
+            requests: {cpu: 250m, memory: 384Mi}
+            limits: {memory: 768Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: haulwise-web
+spec:
+  selector: {app: haulwise-web}
+  ports: [{port: 80, targetPort: 3000}]
+
+=== FILE k8s/worker.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: haulwise-worker
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: haulwise-worker}
+  template:
+    metadata:
+      labels: {app: haulwise-worker}
+    spec:
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: app
+          image: ghcr.io/haulwise/haulwise:main
+          command: ["bundle", "exec", "sidekiq", "-C", "config/sidekiq.yml"]
+          envFrom: [{secretRef: {name: haulwise-env}}]
+          env:
+            - {name: NORTHPEAK_BASE_URL, value: "https://api.northpeak.example"}
+            - {name: RAILS_MAX_THREADS, value: "10"}
+          resources:
+            requests: {cpu: 250m, memory: 512Mi}
+            limits: {memory: 1Gi}
+
+=== FILE .github/workflows/ci.yml
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: {POSTGRES_PASSWORD: postgres}
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+    env:
+      RAILS_ENV: test
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/haulwise_test
+      NORTHPEAK_WEBHOOK_SECRET: test-secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with: {bundler-cache: true}
+      - run: bundle exec standardrb
+      - run: bin/rails db:schema:load
+      - run: bundle exec rspec
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions: {contents: read, packages: write}
+    concurrency: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with: {registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}"}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ghcr.io/haulwise/haulwise:${{ github.sha }}
+            ghcr.io/haulwise/haulwise:main
+      - uses: azure/k8s-set-context@v4
+        with: {kubeconfig: "${{ secrets.KUBECONFIG }}"}
+      - run: |
+          for name in web worker; do
+            kubectl -n haulwise set image deploy/haulwise-$name app=ghcr.io/haulwise/haulwise:${{ github.sha }}
+            kubectl -n haulwise rollout status deploy/haulwise-$name --timeout=5m
+          done
+      - run: kubectl -n haulwise exec deploy/haulwise-web -- bin/rails db:migrate
+
+=== NOTES
+- Haulwise books parcels with Northpeak Freight and follows them until delivery; Northpeak is the only carrier integrated so far.
+- The test suite runs with `bundle exec rspec`.
+- Lint is `bundle exec standardrb`, and CI runs it before the specs, so a style slip fails the build before any test runs.
+- Ruby is pinned to 3.3.6 in both the Gemfile and the Dockerfile; bump them together.
+- [user] Prefers short answers that lead with the conclusion and put the reasoning after it.
+- Sidekiq jobs include `Sidekiq::Job` directly; the app does not load Active Job at all.
+- `config/application.rb` requires only the Active Record and Action Controller railties, so Action Mailer, Active Storage and friends are not available.
+- The app is API-only.
+- Booking is asynchronous: `POST /api/shipments` saves the record, enqueues `BookShipmentJob` and answers 202.
+- Clients look shipments up by reference, not by database id, at `/api/shipments/:reference`.
+- The `/api` endpoints use a single shared bearer token from `API_TOKEN`; there are no per-customer credentials.
+- Priya is the tech lead and has the final say on schema changes.
+- Tom looks after the cluster and the GitHub Actions secrets.
+- Migrations run after both rollouts finish, so new code must tolerate the old schema for a few minutes.
+- To add a column safely, ship the migration in one PR and the code that reads it in a second.
+- CI does not apply anything under `k8s/`; after editing a manifest someone has to run `kubectl -n haulwise apply -f k8s/` by hand.
+- Applying the manifests puts both deployments back on the `:main` image tag, which is normally the latest build but not a pinned SHA.
+- The web deployment runs 3 replicas and the worker runs 2.
+- [user] Wants to see a diff or a plan before any change that touches deployment files.
+- The carrier client raises three error classes: `Northpeak::Error`, with `Rejected` and `RateLimited` as subclasses.
+- Because `Rejected` and `RateLimited` inherit from `Error`, their rescue clauses must come before a generic one.
+- A 422 from Northpeak is permanent: the job marks the shipment `failed` and stores the carrier's message in `failure_reason`.
+- On a 429 the booking job reschedules itself using `Retry-After`, falling back to 60 seconds if the header is missing.
+- A rate-limit reschedule creates a fresh job, so it doesn't count against the 5 retries.
+- The shipment reference is sent as the `Idempotency-Key` on bookings, which is what makes retrying a timed-out booking safe.
+- Faraday's retry middleware leaves POST alone by default, so booking retries come only from Sidekiq.
+- Tracking GETs are retried up to twice on 502, 503, 504 and on timeouts.
+- Carrier timeouts are 2 s to connect and 10 s overall per request.
+- Weights are stored in grams but Northpeak wants kilograms, rounded to two decimals; the conversion lives only in `Client#book`.
+- Shipments over 30 kg fail validation.
+- `PollTrackingJob` is scheduled every 15 minutes through sidekiq-cron, registered in the Sidekiq initializer on server startup.
+- A shipment is polled again only if its last poll is more than 30 minutes old.
+- Each poll run handles at most 200 shipments, never-polled ones first and then the stalest.
+- When Northpeak rate limits during polling, the job stops the whole batch and leaves the rest for the next run.
+- One shipment's carrier error during polling is logged as a warning and doesn't stop the others.
+- `PollTrackingJob` has `retry: false` on purpose, since the next cron tick does the same work.
+- Queue weights are critical 5, default 2, tracking 1; these are weights, not strict priority.
+- Booking goes to `critical` and polling to `tracking`; nothing currently uses `default`.
+- Sidekiq concurrency is 10, and `worker.yaml` sets `RAILS_MAX_THREADS` to 10 to match; change both together or threads will wait on DB connections.
+- Sidekiq's shutdown timeout is 25 s, well inside the pod's 60 s termination grace period.
+- There is no Sidekiq Web UI mounted, so queue inspection happens from a Rails console.
+- Tracking events are deduplicated by a unique index on `(shipment_id, carrier_event_id)`.
+- `record_event!` returns false for a duplicate event rather than raising.
+- The `requires_new: true` inside `record_event!` matters: without the savepoint a duplicate insert would poison an outer Postgres transaction.
+- Shipment status only moves forward, so a late `PU` event after `DL` is stored but changes nothing.
+- Status codes understood today are `PU`, `IT` and `DL`; any other code is recorded without a status change.
+- A `failed` shipment is never revived by tracking events.
+- Webhooks are authenticated with an HMAC-SHA256 hex digest of the raw body in `X-Northpeak-Signature`.
+- Always verify the webhook signature against `request.raw_post`; re-serialised JSON won't match.
+- The webhook answers 200 for unknown tracking numbers so that the carrier doesn't keep redelivering them.
+- Webhook events are processed inline in the request, not through Sidekiq.
+- `/healthz` is Rails' built-in health check and does not touch Postgres or Redis.
+- The worker deployment has no liveness or readiness probe.
+- Neither deployment sets a CPU limit, only requests and a memory limit.
+- Production secrets live in the `haulwise-env` Kubernetes secret, which is not in the repository.
+- `NORTHPEAK_BASE_URL` is set in each manifest rather than in the secret, so a host change means editing both files.
+- The deploy job runs only on pushes to `main`, after the test job passes.
+- The `concurrency: production` setting keeps two deploys from running at once.
+- Images are pushed to `ghcr.io/haulwise/haulwise` with both the commit SHA and `main` as tags.
+- CI loads `db/schema.rb` rather than replaying migrations, so a stale schema file shows up as confusing spec failures.
+- The webhook request spec needs `NORTHPEAK_WEBHOOK_SECRET` set, or it fails with a `KeyError`.
+- Client specs pass `base_url` and `api_key` explicitly, so they need no carrier environment variables.
+- HTTP calls in specs are stubbed with WebMock; nobody should hit the carrier sandbox from the suite.
+- The specs build records with `create!`, and FactoryBot is not a dependency.
+- The job spec replaces `Shipments::Book` with an instance double, so it doesn't exercise the real booking path.
+- `Shipments::Book` has no spec of its own yet.
+- The API controller has no request spec, which is the largest gap in coverage.
+- `PollTrackingJob` is untested.
+- [user] Likes tests written alongside a fix, ideally one that fails before the change.
+- `Shipments::Book#call` is a no-op for anything not `pending`, which guards against double booking when a job is re-run.
+- If booking still fails after 5 retries the shipment stays `pending` and the job lands in the dead set.
+- Nothing sweeps stuck `pending` shipments, so check the dead set when ops reports a parcel without a label.
+- `label_url` comes from the booking response; the app never stores the label file itself.
+- The `carrier_tracking_number` index is not unique.
+- Status is a plain string column validated against `Shipment::STATUSES`, not a Rails enum, so there are no scopes like `Shipment.booked`.
+- `pending?` is the only status predicate defined on the model.
+- The app's time zone is UTC, and warehouse staff in Leeds read times as local, which causes confusion every summer.
+- Ines runs warehouse operations and is usually the first to report booking problems.
+- The team works in short-lived branches and squash-merges into `main`.
+- [user] Does not want the agent to push or merge without being asked.
+- Every merge to `main` is a production deploy, so treat merging as releasing.
+- The team avoids merging after 3 pm on Fridays.
+- There is a holiday change freeze from mid-December until 4 January 2027.
+- Only urgent fixes go out during the freeze, and Priya has to approve them.
+- Northpeak's peak season surcharge and slower responses run from late November into early January.
+- Northpeak's sandbox is at a different host from production and needs its own API key.
+- The sandbox never sends webhooks, so webhook behaviour has to be tested with a hand-signed curl request.
+- To sign a test webhook locally, use `openssl dgst -sha256 -hmac` with the secret over the exact body bytes.
+- Northpeak support answers email in about two working days; Marek holds the account relationship.
+- Northpeak announces API changes by email to Marek, not through any changelog.
+- [user] Writes British English in commit messages, docs and UI strings.
+- Commit subjects are written in the imperative and kept under about 70 characters.
+- PR descriptions are expected to say how the change was verified and how to roll it back.
+- Rolling back means `kubectl -n haulwise rollout undo` on both the web and worker deployments.
+- A rollback does not undo migrations, another reason to keep them additive.
+- After a rollback, the next merge to `main` redeploys whatever is there, so revert the bad commit too.
+- If `rollout status` times out for web, the workflow stops before touching the worker and before migrating.
+- If the worker rollout fails after web succeeded, migrations are skipped while new web code is already live.
+- The migrate step runs inside one of the running web pods, so it shares that pod's memory limit; large backfills don't belong in migrations.
+- Backfills are done as one-off rake tasks or console scripts, run by Tom or Priya.
+- Production console access is via `kubectl -n haulwise exec -it deploy/haulwise-web -- bin/rails console`.
+- [user] Asks that nothing is run against the production console without explicit confirmation first.
+- The Dockerfile copies `Gemfile.lock`, so commit lockfile changes with any Gemfile edit.
+- The production image is built without the development and test gem groups.
+- The container runs as the non-root `app` user.
+- The build stage needs `libyaml-dev` for psych; removing it breaks `bundle install`.
+- `rails_helper` should not be assumed to load Sidekiq's testing mode; the job spec requires `sidekiq/testing` itself.
+- Requiring `sidekiq/testing` switches to fake mode globally for the rest of the run, which can surprise specs added later.
+- Marek prefers small PRs and will ask to split anything much over 300 lines.
+- Reviews need one approval, usually from Priya or Marek.
+- Service objects live under `app/services`, namespaced by domain, with a `call` method.
+- New carrier code should go under its own module, the way `Northpeak` does, rather than into `Shipments`.
+- A second carrier has been discussed for 2027, but nothing is decided, so don't build abstractions for it yet.
+- The `shipments` table has no carrier column, which will need adding before any second carrier.
+- [user] Dislikes speculative abstractions and prefers the smallest change that solves the problem.
+- There is no cancellation endpoint; cancellations are done by ops in Northpeak's own portal.
+- A shipment cancelled in the Northpeak portal stays `booked` here and keeps being polled.
+- There is no `cancelled` status, and Ines has asked for one.
+- Shipment references arrive from customers and conventionally start with `HW-`, though nothing enforces that.
+- Reference uniqueness is enforced both by a model validation and by a database index.
+- Two simultaneous creates with the same reference can get past the validation and surface as `RecordNotUnique`, a 500.
+- A duplicate reference normally comes back as 422 with an `errors` array.
+- Postcodes are only checked for presence; malformed ones are discovered when Northpeak rejects the booking.
+- The API response exposes reference, status, tracking number, label URL and failure reason, and nothing about tracking events.
+- Customers have asked for event history in the API; it's on the backlog for after the freeze.
+- There are no outbound customer notifications of any kind yet.
+- Production Postgres is a managed instance outside the cluster.
+- Redis holds the job queues, so flushing it loses unbooked work; never run `FLUSHALL` outside local development.
+- If Redis loses jobs, `pending` shipments can be re-enqueued with `BookShipmentJob.perform_async`, and the idempotency key keeps that safe.
+- Northpeak keeps idempotency keys for 24 hours, so re-booking an older timed-out shipment should be checked in their portal first.
+- Re-running the webhook for the same event is harmless.
+- When debugging a stuck status, compare `tracking_events` for the shipment with what Northpeak's tracking endpoint returns.
+- Logs go to stdout and are read with `kubectl logs` or in Grafana Loki.
+- Grafana has a dashboard for queue depth that Tom set up.
+- The alert for `critical` queue latency fires at five minutes and pages Tom.
+- No error tracker such as Sentry is wired into the app, so exceptions are found in logs.
+- [user] Works on macOS with zsh.
+- [user] Uses Homebrew for local services such as Postgres and Redis.
+- Local Redis defaults to `redis://localhost:6379/0` when `REDIS_URL` is unset.
+- Running the app locally needs two processes, the Rails server and Sidekiq with `-C config/sidekiq.yml`.
+- Starting Sidekiq without `-C config/sidekiq.yml` would leave `critical` and `tracking` unprocessed if the file weren't picked up, so keep the flag explicit.
+- To trigger a poll by hand, run `PollTrackingJob.new.perform` in a console.
+- The cron schedule is registered when a worker boots, so a schedule change needs a worker restart, which a deploy gives for free.
+- With two worker replicas, sidekiq-cron still enqueues each tick only once.
+- A slow poll run can overlap the next one, since nothing locks `PollTrackingJob`.
+- At 200 shipments per run and 4 runs an hour, polling tops out around 800 shipments an hour.
+- The poll batch limit is a likely bottleneck if active shipments grow past a few hundred; Priya knows.
+- Polling exists as a backstop because Northpeak webhooks are sometimes late or missing.
+- A shipment with no new events still gets `last_polled_at` updated.
+- A failed poll leaves `last_polled_at` unchanged, so a persistently failing shipment stays at the front of the queue.
+- A few hundred permanently failing shipments could starve the poll batch; watch for repeated warnings on the same reference.
+- Delivered shipments drop out of polling automatically.
+- There's no data retention job, so `tracking_events` grows indefinitely.
+- The `dependent: :destroy` on tracking events matters because the foreign key has no cascade.
+- [user] Prefers `rg` to `grep` when searching a codebase.
+- The README's environment table should be updated whenever a new `ENV.fetch` is added.
+- `ENV.fetch` without a default is the house style for required settings, so a missing variable fails loudly.
+- `API_TOKEN` is only read at request time, so a missing value shows up as 500s rather than a failed boot.
+- Likewise, a missing webhook secret only surfaces when the first webhook arrives.
+- Rotating `API_TOKEN` breaks every client at once, so it has to be coordinated by email beforehand.
+- Secret changes need a `kubectl rollout restart` because pods read `envFrom` only at start.
+- The webhook secret was rotated in October 2026 after it appeared in a support email thread.
+- In September 2026 a burst of 429s during a bulk import delayed bookings for about an hour, with no lost shipments.
+- Bulk imports are now spread out by the customer-side script, at Marek's request.
+- Northpeak's documented rate limit for our account is 120 requests a minute, shared between booking and polling.
+- Because booking and polling share that limit, a large poll batch can cause bookings to be rate limited.
+- Concurrent booking jobs that hit 429 all reschedule for the same delay and can collide again; adding jitter has been suggested but not done.
+- A malformed `Retry-After` header, such as an HTTP date, would make `Integer()` raise `ArgumentError` in the client.
+- A booking response lacking `label_url` raises `KeyError` and leaves the shipment `pending` for Sidekiq to retry.
+- `BookShipmentJob` uses `find`, so enqueueing for a deleted shipment retries 5 times and then goes to the dead set.
+- Jobs take ids rather than objects, as Sidekiq 7 expects plain JSON arguments.
+- The webhook controller would return a 500 on a payload without `events`, and Northpeak retries on 5xx.
+- Northpeak redelivers failed webhooks for up to 24 hours.
+- Invalid JSON with a valid signature is not handled specially in the webhook controller.
+- The `webhooks/northpeak` path is registered in Northpeak's portal, so renaming the route needs a portal change at the same time.
+- TLS terminates at the cluster ingress, whose configuration Tom keeps outside this repository.
+- The `haulwise-web` service listens on port 80 and forwards to Puma on 3000.
+- Web pods request 384 Mi with a 768 Mi ceiling; workers request 512 Mi with 1 Gi.
+- Workers were given more memory after OOM kills in August 2026.
+- The GitHub `KUBECONFIG` secret uses a service account limited to the `haulwise` namespace.
+- The kubeconfig token expires yearly, and Tom has a reminder for March 2027.
+- Images are pulled from GitHub's registry using a pull secret configured on the namespace's default service account.
+- Actions are referenced by major version tags, not commit SHAs.
+- Pull requests run only the test job.
+- A red `main` blocks deploys, so fix or revert promptly.
+- The full suite is small and finishes in well under a minute locally.
+- [user] Is comfortable with Rails but newer to Kubernetes, so explain cluster commands before suggesting them.
+- [user] Likes commands given in a form that can be pasted straight into zsh.
+- When quoting a path with brackets or globs in zsh, wrap it in quotes to avoid "no matches found".
+- standardrb's `--fix` handles most complaints, but review what it changed before committing.
+- Standard prefers double-quoted strings, so don't rewrite them to single quotes.
+- Hash literals are written without spaces inside braces, as Standard formats them.
+- The models inherit from `ActiveRecord::Base` directly; there is no `ApplicationRecord`.
+- Controllers inherit from `ActionController::API` directly, not from a shared application controller.
+- The token authentication helpers have to be included explicitly in the API controller.
+- Zeitwerk maps `app/services/northpeak/client.rb` to `Northpeak::Client`, and the error classes in that file load only once `Client` or `Northpeak::Client` has been referenced.
+- Referencing `Northpeak::Error` before `Northpeak::Client` could raise `NameError` under lazy loading, so keep that in mind in new scripts.
+- Strong parameters require the `shipment` root key in create requests.
+- Status cannot be set through the API because it isn't a permitted parameter.
+- Weight must be sent as `weight_grams`, a detail that has tripped up two integrating customers.
+- The biggest customer sends most of their bookings between 4 and 6 pm, ahead of the carrier's collection cut-off.
+- Northpeak's same-day collection cut-off is 5.30 pm UK time.
+- Avoid deploying during the late-afternoon booking peak.
+- Test data uses Leeds and Manchester postcodes.
+- [user] Wants uncertainty stated plainly, not papered over.
+- [user] Prefers to be asked one focused question over receiving a list of assumptions.
+- The team tracks work in Linear, and branch names include the ticket number.
+- Incidents are discussed in the `#haulwise-ops` Slack channel.
+- Short incident write-ups go in the team's Notion, not in the repository.
+- There is no staging cluster; the sandbox carrier plus local runs are the only pre-production check.
+- A staging namespace is on Tom's list for Q1 2027.
+- Schema version `2026_11_18_093000` is the latest, and it matches what production has run.
+- The November schema change added the index on `status` and `last_polled_at` to speed up `due_for_poll`.
+- The `NULLS FIRST` ordering is Postgres-specific, one more reason not to try SQLite for tests.
+- CI uses Postgres 16 and Redis 7, matching the README.
+- The CI database password is a throwaway value for the service container, not a real secret.
+- `secure_compare` is used for both the API token and the webhook signature; keep it that way.
+- Don't log request headers or the carrier API key when debugging the client.
+- Postcodes count as personal data for this team, so keep real ones out of fixtures and tickets.
+- [user] Does not want real customer references or addresses pasted into chat; use made-up ones like those in the specs.
+- Puma runs with its default settings, as there is no custom Puma tuning in the manifests.
+- The web deployment relies on the default rolling update strategy.
+- No HorizontalPodAutoscaler is defined; scaling is done by editing replicas.
+- Scaling workers up also raises the number of database connections by up to 10 per pod, plus Sidekiq's own overhead in Redis.
+- The managed Postgres plan has a connection ceiling that Tom wants checked before adding worker replicas.
+- There is no Kubernetes Job for migrations; it was considered and put off until staging exists.
+- Priya wants migrations moved ahead of the rollout eventually, but not during the freeze.
+- When a change touches both queue names and `sidekiq.yml`, check that every queue a job names is listed, or those jobs will sit unprocessed.
+- [user] Appreciates being told when a request would be risky to ship during the freeze.

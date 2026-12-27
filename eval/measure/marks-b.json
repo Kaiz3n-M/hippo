@@ -1,0 +1,52 @@
+{
+ "marks": {
+  "choir-3": {
+   "Only the last 10 rehearsals go into the attendance rate, per the committee's revised attendance rules; an older illness drops out of the rate after 10 rehearsals.": [
+    "which lets a long illness eventually drop out of it"
+   ]
+  },
+  "vetclinic-1": {
+   "Surgery is booked as 75 minutes in DURATIONS, up from 60, because the clinic adopted a longer anaesthetic protocol; routine neuters get no shorter type of their own.": [
+    "Okafor chose that to cover induction"
+   ]
+  },
+  "vetclinic-2": {
+   "Reminder lead time is 72 hours in both staging and production (reminder_lead_hours), changed from 48 so owners get more notice to arrange a lift.": [
+    "The practice manager picked it after owners said a same-day text left no time to arrange a lift"
+   ]
+  },
+  "vetclinic-4": {
+   "Lunch runs from 13:00 to 13:30 in the booking rules (clinic/appointments.py LUNCH), shortened from one hour to make room for evening hours.": [
+    "because the team holds its case round then"
+   ],
+   "Both configs (production and staging) close the day at 19:00, extended from 18:00 to offer evening hours for working clients.": [
+    "when the last vet hands in-patients over to the out-of-hours service"
+   ]
+  },
+  "compost-1": {
+   "A windrow counts as silent only after 90 minutes without a reading (staleAfterMinutes 90, three missed 30-minute reports) in both production and staging; single dropouts still do not raise an alert.": [
+    "single dropouts happen whenever the loader parks between a probe"
+   ],
+   "Probes now report every 30 minutes (probeIntervalMinutes 30) in both production and staging, after the switch to new probes; the earlier 15-minute rate was tied to the old battery life, which no longer applies.": [
+    "which the current battery probes still last a whole season"
+   ]
+  },
+  "compost-3": {
+   "The maximum pile temperature is 75 °C in production and staging under the stricter quality grade, up from 70 °C. The old 70 °C limit was justified by microbe die-off above it; the 75 °C limit has not been justified in the notes, so that rationale needs review.": [
+    "and the site also reads it as an early sign of a smouldering core"
+   ]
+  },
+  "compost-4": {
+   "The systemd unit limits the compost service to 128M of memory (MemoryMax), lowered from 256M for the small shared box.": [
+    "a cap added after a runaway process froze the shared host"
+   ],
+   "Production refuses request bodies over 4096 bytes, set when production moved to the small shared box; a full 50-reading batch can exceed that, so batches may need to be split.": [
+    "which still lets the gateway flush its backlog after a short outage in one request"
+   ]
+  }
+ },
+ "characters": [
+  99399,
+  100396
+ ]
+}

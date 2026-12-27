@@ -1,0 +1,2267 @@
+=== JOB payrun near
+The test job in GitHub Actions keeps getting killed at the five minute limit when the runners are slow, so please give it 15 minutes. While you're in there, I'd like CI to do one real dry run instead of only loading the configs. Put a small set of input files under `tests/sample/in/` (employees, shifts for 2026-11, advances) with a couple of made-up people, at least one night shift and one open advance. Then add a step that runs payrun for 2026-11 with `--dry-run` and `PAYRUN_ROOT` set to `tests/sample`. It should run against the staging config.
+=== CHANGES
+[{"file": ".github/workflows/ci.yml", "line": "    timeout-minutes: 5", "becomes": "    timeout-minutes: 15", "note": 28, "how": "same number, but there it counts the releases kept on the server"}]
+=== CHECK tests/test_ci_sample.py
+import contextlib
+import io
+import os
+import re
+import unittest
+from dataclasses import replace
+from datetime import datetime
+from pathlib import Path
+from unittest import mock
+
+from payrun.__main__ import main, run
+from payrun.config import load_config
+
+REPO = Path(__file__).resolve().parent.parent
+SAMPLE = REPO / "tests" / "sample"
+
+
+class CiSampleTest(unittest.TestCase):
+    def setUp(self):
+        path = REPO / ".github" / "workflows" / "ci.yml"
+        self.workflow = path.read_text(encoding="utf-8")
+
+    def test_job_has_fifteen_minutes(self):
+        limits = re.findall(r"^\s*timeout-minutes:\s*(\d+)", self.workflow, re.M)
+        self.assertEqual(limits, ["15"])
+
+    def test_workflow_runs_the_sample(self):
+        self.assertIn("tests/sample", self.workflow)
+        self.assertIn("--dry-run", self.workflow)
+
+    def test_sample_covers_night_work_and_an_advance(self):
+        config = replace(load_config("staging"), root=SAMPLE)
+        slips = run("2026-11", config, datetime(2026, 12, 3, 9, 30), dry_run=True)
+        self.assertGreaterEqual(len(slips), 2)
+        self.assertTrue(
+            any(config.night_percent in slip.surcharge_cents for slip in slips)
+        )
+        self.assertTrue(any(slip.advance_cents > 0 for slip in slips))
+
+    def test_command_line_succeeds_on_the_sample(self):
+        variables = {"PAYRUN_ROOT": str(SAMPLE), "PAYRUN_ENV": "staging"}
+        output = io.StringIO()
+        with mock.patch.dict(os.environ, variables):
+            with contextlib.redirect_stdout(output):
+                self.assertEqual(main(["2026-11", "--dry-run"]), 0)
+        self.assertIn("[staging]", output.getvalue())
+=== FILE .github/workflows/ci.yml
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Unit tests
+        run: python3 -m unittest discover -s tests -t .
+      - name: Load both configurations
+        env:
+          PAYRUN_DEBTOR_IBAN: DE89370400440532013000
+        run: |
+          python3 -c "from payrun.config import load_config; load_config('staging')"
+          python3 -c "from payrun.config import load_config; load_config('production')"
+      - name: Dry run on sample data
+        env:
+          PAYRUN_ENV: staging
+          PAYRUN_ROOT: tests/sample
+        run: python3 -m payrun 2026-11 --dry-run
+      - name: Check deploy script syntax
+        run: bash -n deploy/deploy.sh
+=== FILE tests/sample/in/employees.csv
+employee_id;name;iban;hourly_rate;withholding_percent
+101;Erika Beispiel;DE02120300000000202051;15,20;20,00
+102;Max Beispiel;DE02500105170137075030;16,00;25,00
+=== FILE tests/sample/in/shifts-2026-11.csv
+employee_id;site;date;start;end;break_minutes
+101;Rathaus;2026-11-10;08:00;12:00;0
+101;Klinik Nord;2026-11-15;08:00;10:00;0
+102;Klinik Nord;2026-11-10;22:00;06:00;30
+=== FILE tests/sample/in/advances.csv
+employee_id;paid_on;amount;repaid
+101;2026-11-02;50,00;0,00
+=== JOB payrun near
+A pay slip printed from staging almost went out in an envelope last week because it looks just like a real one. Please rename the company on staging from "Blitzsauber TEST" to "Muster Reinigung", so our own name isn't on there at all. I also want a notice as the very first line of every staging pay slip, above the company name: "SPECIMEN - NOT A REAL PAY SLIP". Make it a setting called `payslip_notice` in the `[company]` table, and leave it empty in production, where the pay slip must look exactly as it does now.
+=== CHANGES
+[{"file": "config/staging.toml", "line": "name = \"Blitzsauber TEST\"", "becomes": "name = \"Muster Reinigung\"", "note": 58, "how": "same word TEST, but there it is the message ID prefix"}]
+=== CHECK tests/test_specimen.py
+import os
+import tempfile
+import unittest
+from dataclasses import replace
+from datetime import datetime
+from pathlib import Path
+from unittest import mock
+
+from payrun.__main__ import run
+from payrun.config import load_config
+
+NOTICE = "SPECIMEN - NOT A REAL PAY SLIP"
+
+
+class SpecimenTest(unittest.TestCase):
+    def output(self, environment):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        root = Path(folder.name)
+        inbox = root / "in"
+        inbox.mkdir()
+        (inbox / "employees.csv").write_text(
+            "employee_id;name;iban;hourly_rate;withholding_percent\n"
+            "101;Erika Beispiel;DE02120300000000202051;15,00;20,00\n",
+            encoding="utf-8",
+        )
+        (inbox / "shifts-2026-11.csv").write_text(
+            "employee_id;site;date;start;end;break_minutes\n"
+            "101;Rathaus;2026-11-10;08:00;12:00;0\n",
+            encoding="utf-8",
+        )
+        (inbox / "advances.csv").write_text(
+            "employee_id;paid_on;amount;repaid\n", encoding="utf-8"
+        )
+        variables = {"PAYRUN_DEBTOR_IBAN": "DE89370400440532013000"}
+        with mock.patch.dict(os.environ, variables):
+            config = replace(load_config(environment), root=root)
+        run("2026-11", config, datetime(2026, 12, 3, 9, 30))
+        return root / "out" / "2026-11"
+
+    def slip_lines(self, environment):
+        path = self.output(environment) / "payslip-101.txt"
+        return path.read_text(encoding="utf-8").splitlines()
+
+    def test_staging_slip_starts_with_the_notice(self):
+        lines = self.slip_lines("staging")
+        self.assertEqual(lines[:2], [NOTICE, "Muster Reinigung"])
+
+    def test_production_slip_is_unchanged(self):
+        lines = self.slip_lines("production")
+        self.assertEqual(
+            lines[:2], ["Blitzsauber Gebäudereinigung GmbH", "Pay slip 2026-11"]
+        )
+
+    def test_staging_bank_file_uses_the_new_name(self):
+        path = self.output("staging") / "bank-2026-11.xml"
+        text = path.read_text(encoding="utf-8")
+        self.assertIn("Muster Reinigung", text)
+        self.assertNotIn("Blitzsauber", text)
+=== FILE config/staging.toml
+[paths]
+root = "/srv/payrun"
+
+[company]
+name = "Muster Reinigung"
+payslip_notice = "SPECIMEN - NOT A REAL PAY SLIP"
+
+[bank]
+debtor_iban = "DE89370400440532013000"
+debtor_bic = "COBADEFFXXX"
+execution_day = 10
+message_prefix = "TEST"
+
+[surcharges]
+night_percent = 25
+sunday_percent = 50
+holiday_percent = 100
+
+[advances]
+max_percent_of_net = 40
+
+[holidays]
+dates = [
+    2026-01-01, 2026-04-03, 2026-04-06, 2026-05-01, 2026-05-14, 2026-05-25,
+    2026-06-04, 2026-10-03, 2026-11-01, 2026-12-25, 2026-12-26,
+    2027-01-01, 2027-03-26, 2027-03-29, 2027-05-01, 2027-05-06, 2027-05-17,
+    2027-05-27, 2027-10-03, 2027-11-01, 2027-12-25, 2027-12-26,
+]
+=== FILE config/production.toml
+[paths]
+root = "/srv/payrun"
+
+[company]
+name = "Blitzsauber Gebäudereinigung GmbH"
+payslip_notice = ""
+
+[bank]
+# set through PAYRUN_DEBTOR_IBAN in /etc/payrun/env
+debtor_iban = ""
+debtor_bic = "COBADEFFXXX"
+execution_day = 10
+message_prefix = "LOHN"
+
+[surcharges]
+night_percent = 25
+sunday_percent = 50
+holiday_percent = 100
+
+[advances]
+max_percent_of_net = 40
+
+[holidays]
+dates = [
+    2026-01-01, 2026-04-03, 2026-04-06, 2026-05-01, 2026-05-14, 2026-05-25,
+    2026-06-04, 2026-10-03, 2026-11-01, 2026-12-25, 2026-12-26,
+    2027-01-01, 2027-03-26, 2027-03-29, 2027-05-01, 2027-05-06, 2027-05-17,
+    2027-05-27, 2027-10-03, 2027-11-01, 2027-12-25, 2027-12-26,
+]
+=== FILE payrun/config.py
+import os
+import tomllib
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+
+from payrun import PayrunError
+
+CONFIG_DIR = Path(__file__).resolve().parent.parent / "config"
+
+
+@dataclass(frozen=True)
+class Config:
+    environment: str
+    root: Path
+    company_name: str
+    payslip_notice: str
+    debtor_iban: str
+    debtor_bic: str
+    execution_day: int
+    message_prefix: str
+    night_percent: int
+    sunday_percent: int
+    holiday_percent: int
+    max_advance_percent: int
+    holidays: frozenset[date]
+
+
+def load_config(name=None):
+    name = name or os.environ.get("PAYRUN_ENV", "staging")
+    path = CONFIG_DIR / f"{name}.toml"
+    if not path.is_file():
+        raise PayrunError(f"no configuration for environment {name!r}")
+    with path.open("rb") as handle:
+        raw = tomllib.load(handle)
+
+    bank = raw["bank"]
+    debtor_iban = os.environ.get("PAYRUN_DEBTOR_IBAN") or bank["debtor_iban"]
+    if not debtor_iban:
+        raise PayrunError(f"PAYRUN_DEBTOR_IBAN must be set for {name}")
+
+    return Config(
+        environment=name,
+        root=Path(os.environ.get("PAYRUN_ROOT") or raw["paths"]["root"]),
+        company_name=raw["company"]["name"],
+        payslip_notice=raw["company"]["payslip_notice"],
+        debtor_iban=debtor_iban,
+        debtor_bic=bank["debtor_bic"],
+        execution_day=bank["execution_day"],
+        message_prefix=bank["message_prefix"],
+        night_percent=raw["surcharges"]["night_percent"],
+        sunday_percent=raw["surcharges"]["sunday_percent"],
+        holiday_percent=raw["surcharges"]["holiday_percent"],
+        max_advance_percent=raw["advances"]["max_percent_of_net"],
+        holidays=frozenset(raw["holidays"]["dates"]),
+    )
+=== FILE payrun/payslip.py
+import csv
+from collections import Counter
+from dataclasses import dataclass
+
+from payrun import PayrunError
+from payrun.money import format_amount, iban_is_valid, parse_amount, round_half_up
+from payrun.surcharges import minutes_by_percent
+
+
+@dataclass(frozen=True)
+class Employee:
+    employee_id: str
+    name: str
+    iban: str
+    hourly_cents: int
+    withholding_bp: int
+
+
+@dataclass(frozen=True)
+class PaySlip:
+    employee: Employee
+    month: str
+    minutes: int
+    base_cents: int
+    surcharge_cents: dict[int, int]
+    withheld_cents: int
+    advance_cents: int = 0
+
+    @property
+    def gross_cents(self):
+        return self.base_cents + sum(self.surcharge_cents.values())
+
+    @property
+    def net_cents(self):
+        return self.gross_cents - self.withheld_cents
+
+    @property
+    def payout_cents(self):
+        return self.net_cents - self.advance_cents
+
+
+def load_employees(path):
+    employees = {}
+    with path.open(newline="", encoding="utf-8-sig") as handle:
+        for row in csv.DictReader(handle, delimiter=";"):
+            iban = row["iban"].replace(" ", "").upper()
+            if not iban_is_valid(iban):
+                raise PayrunError(f"employee {row['employee_id']}: invalid IBAN")
+            employees[row["employee_id"]] = Employee(
+                row["employee_id"],
+                row["name"].strip(),
+                iban,
+                parse_amount(row["hourly_rate"]),
+                parse_amount(row["withholding_percent"]),
+            )
+    return employees
+
+
+def build_slip(employee, month, shifts, config):
+    minutes = Counter()
+    for shift in shifts:
+        minutes.update(minutes_by_percent(shift, config))
+    rate = employee.hourly_cents
+    base = round_half_up(minutes.total() * rate, 60)
+    surcharges = {
+        percent: round_half_up(count * rate * percent, 6000)
+        for percent, count in sorted(minutes.items())
+        if percent
+    }
+    gross = base + sum(surcharges.values())
+    withheld = round_half_up(gross * employee.withholding_bp, 10_000)
+    return PaySlip(employee, month, minutes.total(), base, surcharges, withheld)
+
+
+def render(slip, company_name, notice=""):
+    def line(label, cents, sign=""):
+        return f"{label:<28}{sign + format_amount(cents):>12}"
+
+    hours, minutes = divmod(slip.minutes, 60)
+    lines = [notice] if notice else []
+    lines += [
+        company_name,
+        f"Pay slip {slip.month}",
+        f"{slip.employee.name} (no. {slip.employee.employee_id})",
+        "",
+        f"{'Hours worked':<28}{f'{hours}:{minutes:02d}':>12}",
+        line("Base pay", slip.base_cents),
+    ]
+    for percent, cents in slip.surcharge_cents.items():
+        lines.append(line(f"Surcharge {percent} %", cents))
+    lines += [
+        line("Gross", slip.gross_cents),
+        line("Tax and social security", slip.withheld_cents, "-"),
+        line("Net", slip.net_cents),
+    ]
+    if slip.advance_cents:
+        lines.append(line("Advance repaid", slip.advance_cents, "-"))
+    lines.append(line("Payout in EUR", slip.payout_cents))
+    return "\n".join(lines) + "\n"
+=== FILE payrun/__main__.py
+import argparse
+import re
+import sys
+from dataclasses import replace
+from datetime import datetime
+
+from payrun import PayrunError, __version__
+from payrun.advances import load_advances, settle, write_advances
+from payrun.bankfile import build_bank_file
+from payrun.config import load_config
+from payrun.money import format_amount
+from payrun.payslip import build_slip, load_employees, render
+from payrun.shifts import load_shifts
+
+
+def month_argument(text):
+    if not re.fullmatch(r"20\d\d-(0[1-9]|1[0-2])", text):
+        raise argparse.ArgumentTypeError("month must look like 2026-11")
+    return text
+
+
+def run(month, config, created, dry_run=False, force=False):
+    target = config.root / "out" / month
+    if target.exists() and not (dry_run or force):
+        raise PayrunError(f"{target} already exists, use --force to overwrite")
+
+    inbox = config.root / "in"
+    employees = load_employees(inbox / "employees.csv")
+    shifts = load_shifts(inbox / f"shifts-{month}.csv")
+    advances = load_advances(inbox / "advances.csv")
+    for record in [*shifts, *advances]:
+        if record.employee_id not in employees:
+            raise PayrunError(f"unknown employee {record.employee_id}")
+    for shift in shifts:
+        if f"{shift.start:%Y-%m}" != month:
+            raise PayrunError(f"shift on {shift.start:%Y-%m-%d} is not in {month}")
+
+    slips, advances_after = [], []
+    for employee_id, employee in employees.items():
+        own_advances = [a for a in advances if a.employee_id == employee_id]
+        own_shifts = [s for s in shifts if s.employee_id == employee_id]
+        if not own_shifts:
+            advances_after.extend(own_advances)
+            continue
+        slip = build_slip(employee, month, own_shifts, config)
+        deducted, settled = settle(
+            own_advances, slip.net_cents, config.max_advance_percent
+        )
+        slips.append(replace(slip, advance_cents=deducted))
+        advances_after.extend(settled)
+
+    if not dry_run:
+        target.mkdir(parents=True, exist_ok=True)
+        for slip in slips:
+            path = target / f"payslip-{slip.employee.employee_id}.txt"
+            text = render(slip, config.company_name, config.payslip_notice)
+            path.write_text(text, encoding="utf-8")
+        write_advances(target / "advances.csv", advances_after)
+        build_bank_file(slips, month, config, created).write(
+            target / f"bank-{month}.xml", encoding="utf-8", xml_declaration=True
+        )
+    return slips
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="payrun")
+    parser.add_argument("month", type=month_argument)
+    parser.add_argument("--env", help="config name, overrides PAYRUN_ENV")
+    parser.add_argument("--dry-run", action="store_true", help="write no files")
+    parser.add_argument("--force", action="store_true", help="overwrite a month")
+    parser.add_argument("--version", action="version", version=__version__)
+    args = parser.parse_args(argv)
+    try:
+        config = load_config(args.env)
+        slips = run(args.month, config, datetime.now(), args.dry_run, args.force)
+    except (PayrunError, OSError) as error:
+        print(f"payrun: {error}", file=sys.stderr)
+        return 1
+    total = sum(slip.payout_cents for slip in slips)
+    print(
+        f"{args.month} [{config.environment}]: {len(slips)} pay slips, "
+        f"{format_amount(total)} EUR to pay out"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+=== JOB payrun near
+Management agreed to pay more for night work: the night surcharge goes up from 25 to 30 percent, on staging and in production. People also keep asking how many hours a surcharge was paid for, so please put that into the label on the pay slip, like `Surcharge 30 % (7:00 h)`, for night, Sunday and holiday alike. The hours are the paid ones, after breaks, summed over the month. The amounts stay in the column where they are now. Please adjust the existing tests to the new rate as well.
+=== CHANGES
+[{"file": "config/staging.toml", "line": "night_percent = 25", "becomes": "night_percent = 30", "note": 5, "how": "same surcharge, but the note gives its hours and not its rate"}, {"file": "config/production.toml", "line": "night_percent = 25", "becomes": "night_percent = 30", "note": 5, "how": "same surcharge, but the note gives its hours and not its rate"}]
+=== CHECK tests/test_night_rate.py
+import os
+import tempfile
+import unittest
+from dataclasses import replace
+from datetime import datetime
+from pathlib import Path
+from unittest import mock
+
+from payrun.__main__ import run
+from payrun.config import load_config
+
+
+class NightRateTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        root = Path(folder.name)
+        inbox = root / "in"
+        inbox.mkdir()
+        (inbox / "employees.csv").write_text(
+            "employee_id;name;iban;hourly_rate;withholding_percent\n"
+            "102;Max Beispiel;DE02500105170137075030;16,00;25,00\n",
+            encoding="utf-8",
+        )
+        (inbox / "shifts-2026-11.csv").write_text(
+            "employee_id;site;date;start;end;break_minutes\n"
+            "102;Klinik Nord;2026-11-10;22:00;06:00;30\n"
+            "102;Klinik Nord;2026-11-15;08:00;09:30;0\n"
+            "102;Klinik Nord;2026-11-22;08:00;09:00;0\n",
+            encoding="utf-8",
+        )
+        (inbox / "advances.csv").write_text(
+            "employee_id;paid_on;amount;repaid\n", encoding="utf-8"
+        )
+        config = replace(load_config("staging"), root=root)
+        self.slips = run("2026-11", config, datetime(2026, 12, 3, 9, 30))
+        path = root / "out" / "2026-11" / "payslip-102.txt"
+        self.lines = path.read_text(encoding="utf-8").splitlines()
+
+    def test_both_environments_pay_thirty_percent(self):
+        variables = {"PAYRUN_DEBTOR_IBAN": "DE89370400440532013000"}
+        with mock.patch.dict(os.environ, variables):
+            for name in ("staging", "production"):
+                with self.subTest(name):
+                    self.assertEqual(load_config(name).night_percent, 30)
+
+    def test_amounts_use_the_new_rate(self):
+        self.assertEqual(self.slips[0].surcharge_cents, {30: 3360, 50: 2000})
+
+    def test_labels_show_the_paid_hours(self):
+        self.assertIn(f"{'Surcharge 30 % (7:00 h)':<28}{'33,60':>12}", self.lines)
+        self.assertIn(f"{'Surcharge 50 % (2:30 h)':<28}{'20,00':>12}", self.lines)
+=== FILE config/staging.toml
+[paths]
+root = "/srv/payrun"
+
+[company]
+name = "Blitzsauber TEST"
+
+[bank]
+debtor_iban = "DE89370400440532013000"
+debtor_bic = "COBADEFFXXX"
+execution_day = 10
+message_prefix = "TEST"
+
+[surcharges]
+night_percent = 30
+sunday_percent = 50
+holiday_percent = 100
+
+[advances]
+max_percent_of_net = 40
+
+[holidays]
+dates = [
+    2026-01-01, 2026-04-03, 2026-04-06, 2026-05-01, 2026-05-14, 2026-05-25,
+    2026-06-04, 2026-10-03, 2026-11-01, 2026-12-25, 2026-12-26,
+    2027-01-01, 2027-03-26, 2027-03-29, 2027-05-01, 2027-05-06, 2027-05-17,
+    2027-05-27, 2027-10-03, 2027-11-01, 2027-12-25, 2027-12-26,
+]
+=== FILE config/production.toml
+[paths]
+root = "/srv/payrun"
+
+[company]
+name = "Blitzsauber Gebäudereinigung GmbH"
+
+[bank]
+# set through PAYRUN_DEBTOR_IBAN in /etc/payrun/env
+debtor_iban = ""
+debtor_bic = "COBADEFFXXX"
+execution_day = 10
+message_prefix = "LOHN"
+
+[surcharges]
+night_percent = 30
+sunday_percent = 50
+holiday_percent = 100
+
+[advances]
+max_percent_of_net = 40
+
+[holidays]
+dates = [
+    2026-01-01, 2026-04-03, 2026-04-06, 2026-05-01, 2026-05-14, 2026-05-25,
+    2026-06-04, 2026-10-03, 2026-11-01, 2026-12-25, 2026-12-26,
+    2027-01-01, 2027-03-26, 2027-03-29, 2027-05-01, 2027-05-06, 2027-05-17,
+    2027-05-27, 2027-10-03, 2027-11-01, 2027-12-25, 2027-12-26,
+]
+=== FILE payrun/payslip.py
+import csv
+from collections import Counter
+from dataclasses import dataclass, field
+
+from payrun import PayrunError
+from payrun.money import format_amount, iban_is_valid, parse_amount, round_half_up
+from payrun.surcharges import minutes_by_percent
+
+
+@dataclass(frozen=True)
+class Employee:
+    employee_id: str
+    name: str
+    iban: str
+    hourly_cents: int
+    withholding_bp: int
+
+
+@dataclass(frozen=True)
+class PaySlip:
+    employee: Employee
+    month: str
+    minutes: int
+    base_cents: int
+    surcharge_cents: dict[int, int]
+    withheld_cents: int
+    advance_cents: int = 0
+    surcharge_minutes: dict[int, int] = field(default_factory=dict)
+
+    @property
+    def gross_cents(self):
+        return self.base_cents + sum(self.surcharge_cents.values())
+
+    @property
+    def net_cents(self):
+        return self.gross_cents - self.withheld_cents
+
+    @property
+    def payout_cents(self):
+        return self.net_cents - self.advance_cents
+
+
+def load_employees(path):
+    employees = {}
+    with path.open(newline="", encoding="utf-8-sig") as handle:
+        for row in csv.DictReader(handle, delimiter=";"):
+            iban = row["iban"].replace(" ", "").upper()
+            if not iban_is_valid(iban):
+                raise PayrunError(f"employee {row['employee_id']}: invalid IBAN")
+            employees[row["employee_id"]] = Employee(
+                row["employee_id"],
+                row["name"].strip(),
+                iban,
+                parse_amount(row["hourly_rate"]),
+                parse_amount(row["withholding_percent"]),
+            )
+    return employees
+
+
+def build_slip(employee, month, shifts, config):
+    minutes = Counter()
+    for shift in shifts:
+        minutes.update(minutes_by_percent(shift, config))
+    rate = employee.hourly_cents
+    base = round_half_up(minutes.total() * rate, 60)
+    surcharge_minutes = {
+        percent: count for percent, count in sorted(minutes.items()) if percent
+    }
+    surcharges = {
+        percent: round_half_up(count * rate * percent, 6000)
+        for percent, count in surcharge_minutes.items()
+    }
+    gross = base + sum(surcharges.values())
+    withheld = round_half_up(gross * employee.withholding_bp, 10_000)
+    return PaySlip(
+        employee,
+        month,
+        minutes.total(),
+        base,
+        surcharges,
+        withheld,
+        surcharge_minutes=surcharge_minutes,
+    )
+
+
+def format_hours(total_minutes):
+    hours, minutes = divmod(total_minutes, 60)
+    return f"{hours}:{minutes:02d}"
+
+
+def render(slip, company_name):
+    def line(label, cents, sign=""):
+        return f"{label:<28}{sign + format_amount(cents):>12}"
+
+    lines = [
+        company_name,
+        f"Pay slip {slip.month}",
+        f"{slip.employee.name} (no. {slip.employee.employee_id})",
+        "",
+        f"{'Hours worked':<28}{format_hours(slip.minutes):>12}",
+        line("Base pay", slip.base_cents),
+    ]
+    for percent, cents in slip.surcharge_cents.items():
+        hours = format_hours(slip.surcharge_minutes[percent])
+        lines.append(line(f"Surcharge {percent} % ({hours} h)", cents))
+    lines += [
+        line("Gross", slip.gross_cents),
+        line("Tax and social security", slip.withheld_cents, "-"),
+        line("Net", slip.net_cents),
+    ]
+    if slip.advance_cents:
+        lines.append(line("Advance repaid", slip.advance_cents, "-"))
+    lines.append(line("Payout in EUR", slip.payout_cents))
+    return "\n".join(lines) + "\n"
+=== FILE tests/test_pay.py
+import unittest
+from datetime import date
+
+from payrun import PayrunError
+from payrun.advances import Advance, settle
+from payrun.config import load_config
+from payrun.money import format_amount, iban_is_valid, parse_amount, round_half_up
+from payrun.shifts import check_overlaps, parse_shift
+from payrun.surcharges import minutes_by_percent
+
+
+def shift(day, start, end, break_minutes="0"):
+    return parse_shift(
+        {
+            "employee_id": "101",
+            "site": "Rathaus",
+            "date": day,
+            "start": start,
+            "end": end,
+            "break_minutes": break_minutes,
+        }
+    )
+
+
+class SurchargeTest(unittest.TestCase):
+    def setUp(self):
+        self.config = load_config("staging")
+
+    def split(self, *args):
+        return dict(minutes_by_percent(shift(*args), self.config))
+
+    def test_weekday_has_no_surcharge(self):
+        self.assertEqual(self.split("2026-11-10", "08:00", "12:00"), {0: 240})
+
+    def test_break_comes_off_plain_minutes_first(self):
+        self.assertEqual(
+            self.split("2026-11-10", "22:00", "06:30", "30"), {0: 60, 30: 420}
+        )
+
+    def test_saturday_night_runs_into_sunday(self):
+        self.assertEqual(
+            self.split("2026-11-14", "22:00", "02:00"), {0: 60, 30: 60, 50: 120}
+        )
+
+    def test_holiday_on_sunday_pays_the_higher_rate_only(self):
+        self.assertEqual(self.split("2026-11-01", "08:00", "10:00"), {100: 120})
+
+
+class ShiftTest(unittest.TestCase):
+    def test_overlap_is_rejected(self):
+        shifts = [
+            shift("2026-11-10", "08:00", "12:00"),
+            shift("2026-11-10", "11:30", "14:00"),
+        ]
+        with self.assertRaises(PayrunError):
+            check_overlaps(shifts)
+
+    def test_break_longer_than_shift_is_rejected(self):
+        with self.assertRaises(ValueError):
+            shift("2026-11-10", "08:00", "09:00", "60")
+
+
+class MoneyTest(unittest.TestCase):
+    def test_parse_and_format(self):
+        self.assertEqual(parse_amount("1.250,50"), 125050)
+        self.assertEqual(parse_amount("80"), 8000)
+        self.assertEqual(format_amount(125050), "1250,50")
+
+    def test_round_half_up(self):
+        self.assertEqual(round_half_up(5, 10), 1)
+        self.assertEqual(round_half_up(4, 10), 0)
+
+    def test_iban_checksum(self):
+        self.assertTrue(iban_is_valid("DE02120300000000202051"))
+        self.assertFalse(iban_is_valid("DE03120300000000202051"))
+        self.assertFalse(iban_is_valid(""))
+
+
+class AdvanceTest(unittest.TestCase):
+    def test_oldest_first_up_to_the_limit(self):
+        newer = Advance("101", date(2026, 10, 5), 20000, 0)
+        older = Advance("101", date(2026, 9, 7), 10000, 0)
+        deducted, settled = settle([newer, older], 50000, 40)
+        self.assertEqual(deducted, 20000)
+        self.assertEqual([a.open_cents for a in settled], [0, 10000])
+=== FILE tests/test_run.py
+import os
+import tempfile
+import unittest
+from dataclasses import replace
+from datetime import date, datetime
+from pathlib import Path
+from unittest import mock
+
+from payrun import PayrunError
+from payrun.__main__ import run
+from payrun.bankfile import NAMESPACE, build_bank_file, execution_date
+from payrun.config import load_config
+
+EMPLOYEES = """\
+employee_id;name;iban;hourly_rate;withholding_percent
+101;Ayşe Demir;DE02 1203 0000 0000 2020 51;15,20;20,00
+102;Marek Nowak;DE02500105170137075030;16,00;25,00
+"""
+SHIFTS = """\
+employee_id;site;date;start;end;break_minutes
+101;Rathaus;2026-11-10;08:00;12:00;0
+101;Klinik Nord;2026-11-15;08:00;10:00;0
+102;Klinik Nord;2026-11-10;22:00;06:00;30
+"""
+ADVANCES = """\
+employee_id;paid_on;amount;repaid
+101;2026-11-02;50,00;0,00
+"""
+CREATED = datetime(2026, 12, 3, 9, 30)
+
+
+class RunTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.config = replace(load_config("staging"), root=self.root)
+        (self.root / "in").mkdir()
+        self.put("employees.csv", EMPLOYEES)
+        self.put("shifts-2026-11.csv", SHIFTS)
+        self.put("advances.csv", ADVANCES)
+
+    def put(self, name, text):
+        (self.root / "in" / name).write_text(text, encoding="utf-8")
+
+    def test_amounts(self):
+        demir, nowak = run("2026-11", self.config, CREATED)
+        self.assertEqual(demir.gross_cents, 10640)
+        self.assertEqual(demir.advance_cents, 3404)
+        self.assertEqual(demir.payout_cents, 5108)
+        self.assertEqual(nowak.surcharge_cents, {30: 3360})
+        self.assertEqual(nowak.payout_cents, 11520)
+
+    def test_written_files(self):
+        run("2026-11", self.config, CREATED)
+        target = self.root / "out" / "2026-11"
+        self.assertEqual(
+            sorted(path.name for path in target.iterdir()),
+            ["advances.csv", "bank-2026-11.xml", "payslip-101.txt", "payslip-102.txt"],
+        )
+        advances = (target / "advances.csv").read_text(encoding="utf-8")
+        self.assertIn("101;2026-11-02;50,00;34,04\n", advances)
+        self.assertIn("51,08", (target / "payslip-101.txt").read_text(encoding="utf-8"))
+
+    def test_second_run_needs_force(self):
+        run("2026-11", self.config, CREATED)
+        with self.assertRaises(PayrunError):
+            run("2026-11", self.config, CREATED)
+        run("2026-11", self.config, CREATED, force=True)
+
+    def test_dry_run_writes_nothing(self):
+        self.assertEqual(len(run("2026-11", self.config, CREATED, dry_run=True)), 2)
+        self.assertFalse((self.root / "out").exists())
+
+    def test_unknown_employee_stops_the_run(self):
+        self.put("advances.csv", ADVANCES + "999;2026-11-03;20,00;0,00\n")
+        with self.assertRaisesRegex(PayrunError, "999"):
+            run("2026-11", self.config, CREATED)
+
+    def test_bank_file(self):
+        slips = run("2026-11", self.config, CREATED, dry_run=True)
+        tree = build_bank_file(slips, "2026-11", self.config, CREATED)
+        names = {"p": NAMESPACE}
+        self.assertEqual(tree.findtext(".//p:GrpHdr/p:CtrlSum", None, names), "166.28")
+        self.assertEqual(
+            tree.findtext(".//p:GrpHdr/p:MsgId", None, names),
+            "TEST-2026-11-20261203093000",
+        )
+        self.assertEqual(len(tree.findall(".//p:CdtTrfTxInf", names)), 2)
+
+
+class CalendarAndConfigTest(unittest.TestCase):
+    def test_execution_date_avoids_weekends(self):
+        self.assertEqual(execution_date("2026-11", 10, set()), date(2026, 12, 10))
+        self.assertEqual(execution_date("2026-09", 10, set()), date(2026, 10, 9))
+        self.assertEqual(execution_date("2026-12", 10, set()), date(2027, 1, 8))
+
+    def test_production_needs_the_iban_from_the_environment(self):
+        with mock.patch.dict(os.environ):
+            os.environ.pop("PAYRUN_DEBTOR_IBAN", None)
+            with self.assertRaises(PayrunError):
+                load_config("production")
+            os.environ["PAYRUN_DEBTOR_IBAN"] = "DE89370400440532013000"
+            self.assertEqual(load_config("production").message_prefix, "LOHN")
+=== JOB payrun near
+Two things on the pay slip. The numbers sit too close to the labels on the new printer paper, so make the right-hand column 16 characters wide instead of 12, for the hours line as well; the labels stay as they are. And people with an advance want to see what they still owe: add a line `Advance still open` right below `Payout in EUR`, with the amount left over after this month's deduction, all their advances added up. If nothing is left, or they never had an advance, the line should not appear.
+=== CHANGES
+[{"file": "payrun/payslip.py", "line": "        return f\"{label:<28}{sign + format_amount(cents):>12}\"", "becomes": "        return f\"{label:<28}{sign + format_amount(cents):>16}\"", "note": 82, "how": "width of the label column, not of the amount column"}, {"file": "payrun/payslip.py", "line": "        f\"{'Hours worked':<28}{f'{hours}:{minutes:02d}':>12}\",", "becomes": "        f\"{'Hours worked':<28}{f'{hours}:{minutes:02d}':>16}\",", "note": 82, "how": "width of the label column, not of the hours beside it"}]
+=== CHECK tests/test_open_advance.py
+import tempfile
+import unittest
+from dataclasses import replace
+from datetime import datetime
+from pathlib import Path
+
+from payrun.__main__ import run
+from payrun.config import load_config
+
+EMPLOYEES = """\
+employee_id;name;iban;hourly_rate;withholding_percent
+101;Erika Beispiel;DE02120300000000202051;15,20;20,00
+102;Max Beispiel;DE02500105170137075030;16,00;25,00
+103;Kim Beispiel;DE89370400440532013000;15,00;20,00
+"""
+SHIFTS = """\
+employee_id;site;date;start;end;break_minutes
+101;Rathaus;2026-11-10;08:00;12:00;0
+101;Klinik Nord;2026-11-15;08:00;10:00;0
+102;Rathaus;2026-11-11;08:00;12:00;0
+103;Rathaus;2026-11-12;08:00;12:00;0
+"""
+ADVANCES = """\
+employee_id;paid_on;amount;repaid
+101;2026-11-02;50,00;0,00
+101;2026-11-09;20,00;0,00
+102;2026-11-02;10,00;0,00
+"""
+
+
+class OpenAdvanceTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        root = Path(folder.name)
+        inbox = root / "in"
+        inbox.mkdir()
+        (inbox / "employees.csv").write_text(EMPLOYEES, encoding="utf-8")
+        (inbox / "shifts-2026-11.csv").write_text(SHIFTS, encoding="utf-8")
+        (inbox / "advances.csv").write_text(ADVANCES, encoding="utf-8")
+        config = replace(load_config("staging"), root=root)
+        run("2026-11", config, datetime(2026, 12, 3, 9, 30))
+        self.target = root / "out" / "2026-11"
+
+    def lines(self, employee_id):
+        path = self.target / f"payslip-{employee_id}.txt"
+        return path.read_text(encoding="utf-8").splitlines()
+
+    def test_right_column_is_sixteen_wide(self):
+        lines = self.lines("101")
+        self.assertIn(f"{'Hours worked':<28}{'6:00':>16}", lines)
+        self.assertIn(f"{'Gross':<28}{'106,40':>16}", lines)
+        self.assertIn(f"{'Advance repaid':<28}{'-34,04':>16}", lines)
+
+    def test_open_rest_follows_the_payout(self):
+        lines = self.lines("101")
+        payout = lines.index(f"{'Payout in EUR':<28}{'51,08':>16}")
+        self.assertEqual(
+            lines[payout + 1], f"{'Advance still open':<28}{'35,96':>16}"
+        )
+
+    def test_no_line_when_nothing_is_open(self):
+        for employee_id in ("102", "103"):
+            with self.subTest(employee_id):
+                self.assertNotIn(
+                    "Advance still open", "\n".join(self.lines(employee_id))
+                )
+=== FILE payrun/payslip.py
+import csv
+from collections import Counter
+from dataclasses import dataclass
+
+from payrun import PayrunError
+from payrun.money import format_amount, iban_is_valid, parse_amount, round_half_up
+from payrun.surcharges import minutes_by_percent
+
+
+@dataclass(frozen=True)
+class Employee:
+    employee_id: str
+    name: str
+    iban: str
+    hourly_cents: int
+    withholding_bp: int
+
+
+@dataclass(frozen=True)
+class PaySlip:
+    employee: Employee
+    month: str
+    minutes: int
+    base_cents: int
+    surcharge_cents: dict[int, int]
+    withheld_cents: int
+    advance_cents: int = 0
+    advance_open_cents: int = 0
+
+    @property
+    def gross_cents(self):
+        return self.base_cents + sum(self.surcharge_cents.values())
+
+    @property
+    def net_cents(self):
+        return self.gross_cents - self.withheld_cents
+
+    @property
+    def payout_cents(self):
+        return self.net_cents - self.advance_cents
+
+
+def load_employees(path):
+    employees = {}
+    with path.open(newline="", encoding="utf-8-sig") as handle:
+        for row in csv.DictReader(handle, delimiter=";"):
+            iban = row["iban"].replace(" ", "").upper()
+            if not iban_is_valid(iban):
+                raise PayrunError(f"employee {row['employee_id']}: invalid IBAN")
+            employees[row["employee_id"]] = Employee(
+                row["employee_id"],
+                row["name"].strip(),
+                iban,
+                parse_amount(row["hourly_rate"]),
+                parse_amount(row["withholding_percent"]),
+            )
+    return employees
+
+
+def build_slip(employee, month, shifts, config):
+    minutes = Counter()
+    for shift in shifts:
+        minutes.update(minutes_by_percent(shift, config))
+    rate = employee.hourly_cents
+    base = round_half_up(minutes.total() * rate, 60)
+    surcharges = {
+        percent: round_half_up(count * rate * percent, 6000)
+        for percent, count in sorted(minutes.items())
+        if percent
+    }
+    gross = base + sum(surcharges.values())
+    withheld = round_half_up(gross * employee.withholding_bp, 10_000)
+    return PaySlip(employee, month, minutes.total(), base, surcharges, withheld)
+
+
+def render(slip, company_name):
+    def line(label, cents, sign=""):
+        return f"{label:<28}{sign + format_amount(cents):>16}"
+
+    hours, minutes = divmod(slip.minutes, 60)
+    lines = [
+        company_name,
+        f"Pay slip {slip.month}",
+        f"{slip.employee.name} (no. {slip.employee.employee_id})",
+        "",
+        f"{'Hours worked':<28}{f'{hours}:{minutes:02d}':>16}",
+        line("Base pay", slip.base_cents),
+    ]
+    for percent, cents in slip.surcharge_cents.items():
+        lines.append(line(f"Surcharge {percent} %", cents))
+    lines += [
+        line("Gross", slip.gross_cents),
+        line("Tax and social security", slip.withheld_cents, "-"),
+        line("Net", slip.net_cents),
+    ]
+    if slip.advance_cents:
+        lines.append(line("Advance repaid", slip.advance_cents, "-"))
+    lines.append(line("Payout in EUR", slip.payout_cents))
+    if slip.advance_open_cents:
+        lines.append(line("Advance still open", slip.advance_open_cents))
+    return "\n".join(lines) + "\n"
+=== FILE payrun/__main__.py
+import argparse
+import re
+import sys
+from dataclasses import replace
+from datetime import datetime
+
+from payrun import PayrunError, __version__
+from payrun.advances import load_advances, settle, write_advances
+from payrun.bankfile import build_bank_file
+from payrun.config import load_config
+from payrun.money import format_amount
+from payrun.payslip import build_slip, load_employees, render
+from payrun.shifts import load_shifts
+
+
+def month_argument(text):
+    if not re.fullmatch(r"20\d\d-(0[1-9]|1[0-2])", text):
+        raise argparse.ArgumentTypeError("month must look like 2026-11")
+    return text
+
+
+def run(month, config, created, dry_run=False, force=False):
+    target = config.root / "out" / month
+    if target.exists() and not (dry_run or force):
+        raise PayrunError(f"{target} already exists, use --force to overwrite")
+
+    inbox = config.root / "in"
+    employees = load_employees(inbox / "employees.csv")
+    shifts = load_shifts(inbox / f"shifts-{month}.csv")
+    advances = load_advances(inbox / "advances.csv")
+    for record in [*shifts, *advances]:
+        if record.employee_id not in employees:
+            raise PayrunError(f"unknown employee {record.employee_id}")
+    for shift in shifts:
+        if f"{shift.start:%Y-%m}" != month:
+            raise PayrunError(f"shift on {shift.start:%Y-%m-%d} is not in {month}")
+
+    slips, advances_after = [], []
+    for employee_id, employee in employees.items():
+        own_advances = [a for a in advances if a.employee_id == employee_id]
+        own_shifts = [s for s in shifts if s.employee_id == employee_id]
+        if not own_shifts:
+            advances_after.extend(own_advances)
+            continue
+        slip = build_slip(employee, month, own_shifts, config)
+        deducted, settled = settle(
+            own_advances, slip.net_cents, config.max_advance_percent
+        )
+        still_open = sum(advance.open_cents for advance in settled)
+        slips.append(
+            replace(slip, advance_cents=deducted, advance_open_cents=still_open)
+        )
+        advances_after.extend(settled)
+
+    if not dry_run:
+        target.mkdir(parents=True, exist_ok=True)
+        for slip in slips:
+            path = target / f"payslip-{slip.employee.employee_id}.txt"
+            path.write_text(render(slip, config.company_name), encoding="utf-8")
+        write_advances(target / "advances.csv", advances_after)
+        build_bank_file(slips, month, config, created).write(
+            target / f"bank-{month}.xml", encoding="utf-8", xml_declaration=True
+        )
+    return slips
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="payrun")
+    parser.add_argument("month", type=month_argument)
+    parser.add_argument("--env", help="config name, overrides PAYRUN_ENV")
+    parser.add_argument("--dry-run", action="store_true", help="write no files")
+    parser.add_argument("--force", action="store_true", help="overwrite a month")
+    parser.add_argument("--version", action="version", version=__version__)
+    args = parser.parse_args(argv)
+    try:
+        config = load_config(args.env)
+        slips = run(args.month, config, datetime.now(), args.dry_run, args.force)
+    except (PayrunError, OSError) as error:
+        print(f"payrun: {error}", file=sys.stderr)
+        return 1
+    total = sum(slip.payout_cents for slip in slips)
+    print(
+        f"{args.month} [{config.environment}]: {len(slips)} pay slips, "
+        f"{format_amount(total)} EUR to pay out"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+=== JOB payrun plain
+The office types the monthly figures from the pay slips into a spreadsheet by hand, which is silly. Please write one more file next to the pay slips, `summary.csv`, with the columns `employee_id;name;gross;withheld;advance;payout`. One row per pay slip in the same order as the slips, amounts with a decimal comma, and at the end a row with `total` in the first column, an empty name and the sums. Same CSV style as the advances file we write. A dry run must still write nothing.
+=== CHANGES
+[]
+=== CHECK tests/test_summary.py
+import tempfile
+import unittest
+from dataclasses import replace
+from datetime import datetime
+from pathlib import Path
+
+from payrun.__main__ import run
+from payrun.config import load_config
+
+EMPLOYEES = """\
+employee_id;name;iban;hourly_rate;withholding_percent
+101;Ayşe Beispiel;DE02120300000000202051;15,20;20,00
+103;Kim Beispiel;DE89370400440532013000;15,00;20,00
+102;Max Beispiel;DE02500105170137075030;16,00;25,00
+"""
+SHIFTS = """\
+employee_id;site;date;start;end;break_minutes
+101;Rathaus;2026-11-10;08:00;12:00;0
+101;Klinik Nord;2026-11-15;08:00;10:00;0
+102;Rathaus;2026-11-10;08:00;12:00;0
+"""
+ADVANCES = """\
+employee_id;paid_on;amount;repaid
+101;2026-11-02;50,00;0,00
+"""
+CREATED = datetime(2026, 12, 3, 9, 30)
+
+
+class SummaryTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        inbox = self.root / "in"
+        inbox.mkdir()
+        (inbox / "employees.csv").write_text(EMPLOYEES, encoding="utf-8")
+        (inbox / "shifts-2026-11.csv").write_text(SHIFTS, encoding="utf-8")
+        (inbox / "advances.csv").write_text(ADVANCES, encoding="utf-8")
+        self.config = replace(load_config("staging"), root=self.root)
+
+    def test_rows_and_total(self):
+        run("2026-11", self.config, CREATED)
+        path = self.root / "out" / "2026-11" / "summary.csv"
+        self.assertEqual(
+            path.read_text(encoding="utf-8").splitlines(),
+            [
+                "employee_id;name;gross;withheld;advance;payout",
+                "101;Ayşe Beispiel;106,40;21,28;34,04;51,08",
+                "102;Max Beispiel;64,00;16,00;0,00;48,00",
+                "total;;170,40;37,28;34,04;99,08",
+            ],
+        )
+
+    def test_dry_run_writes_no_summary_but_real_run_does(self):
+        run("2026-11", self.config, CREATED, dry_run=True)
+        self.assertFalse((self.root / "out").exists())
+        run("2026-11", self.config, CREATED)
+        self.assertTrue((self.root / "out" / "2026-11" / "summary.csv").is_file())
+=== FILE payrun/summary.py
+import csv
+
+from payrun.money import format_amount
+
+COLUMNS = ["employee_id", "name", "gross", "withheld", "advance", "payout"]
+
+
+def write_summary(path, slips):
+    """One row per pay slip and a closing row with the sums."""
+    amounts = [
+        (s.gross_cents, s.withheld_cents, s.advance_cents, s.payout_cents)
+        for s in slips
+    ]
+    totals = [sum(row[index] for row in amounts) for index in range(4)]
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle, delimiter=";", lineterminator="\n")
+        writer.writerow(COLUMNS)
+        for slip, row in zip(slips, amounts):
+            employee = slip.employee
+            writer.writerow(
+                [employee.employee_id, employee.name, *map(format_amount, row)]
+            )
+        writer.writerow(["total", "", *map(format_amount, totals)])
+=== FILE payrun/__main__.py
+import argparse
+import re
+import sys
+from dataclasses import replace
+from datetime import datetime
+
+from payrun import PayrunError, __version__
+from payrun.advances import load_advances, settle, write_advances
+from payrun.bankfile import build_bank_file
+from payrun.config import load_config
+from payrun.money import format_amount
+from payrun.payslip import build_slip, load_employees, render
+from payrun.shifts import load_shifts
+from payrun.summary import write_summary
+
+
+def month_argument(text):
+    if not re.fullmatch(r"20\d\d-(0[1-9]|1[0-2])", text):
+        raise argparse.ArgumentTypeError("month must look like 2026-11")
+    return text
+
+
+def run(month, config, created, dry_run=False, force=False):
+    target = config.root / "out" / month
+    if target.exists() and not (dry_run or force):
+        raise PayrunError(f"{target} already exists, use --force to overwrite")
+
+    inbox = config.root / "in"
+    employees = load_employees(inbox / "employees.csv")
+    shifts = load_shifts(inbox / f"shifts-{month}.csv")
+    advances = load_advances(inbox / "advances.csv")
+    for record in [*shifts, *advances]:
+        if record.employee_id not in employees:
+            raise PayrunError(f"unknown employee {record.employee_id}")
+    for shift in shifts:
+        if f"{shift.start:%Y-%m}" != month:
+            raise PayrunError(f"shift on {shift.start:%Y-%m-%d} is not in {month}")
+
+    slips, advances_after = [], []
+    for employee_id, employee in employees.items():
+        own_advances = [a for a in advances if a.employee_id == employee_id]
+        own_shifts = [s for s in shifts if s.employee_id == employee_id]
+        if not own_shifts:
+            advances_after.extend(own_advances)
+            continue
+        slip = build_slip(employee, month, own_shifts, config)
+        deducted, settled = settle(
+            own_advances, slip.net_cents, config.max_advance_percent
+        )
+        slips.append(replace(slip, advance_cents=deducted))
+        advances_after.extend(settled)
+
+    if not dry_run:
+        target.mkdir(parents=True, exist_ok=True)
+        for slip in slips:
+            path = target / f"payslip-{slip.employee.employee_id}.txt"
+            path.write_text(render(slip, config.company_name), encoding="utf-8")
+        write_summary(target / "summary.csv", slips)
+        write_advances(target / "advances.csv", advances_after)
+        build_bank_file(slips, month, config, created).write(
+            target / f"bank-{month}.xml", encoding="utf-8", xml_declaration=True
+        )
+    return slips
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="payrun")
+    parser.add_argument("month", type=month_argument)
+    parser.add_argument("--env", help="config name, overrides PAYRUN_ENV")
+    parser.add_argument("--dry-run", action="store_true", help="write no files")
+    parser.add_argument("--force", action="store_true", help="overwrite a month")
+    parser.add_argument("--version", action="version", version=__version__)
+    args = parser.parse_args(argv)
+    try:
+        config = load_config(args.env)
+        slips = run(args.month, config, datetime.now(), args.dry_run, args.force)
+    except (PayrunError, OSError) as error:
+        print(f"payrun: {error}", file=sys.stderr)
+        return 1
+    total = sum(slip.payout_cents for slip in slips)
+    print(
+        f"{args.month} [{config.environment}]: {len(slips)} pay slips, "
+        f"{format_amount(total)} EUR to pay out"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+=== FILE tests/test_run.py
+import os
+import tempfile
+import unittest
+from dataclasses import replace
+from datetime import date, datetime
+from pathlib import Path
+from unittest import mock
+
+from payrun import PayrunError
+from payrun.__main__ import run
+from payrun.bankfile import NAMESPACE, build_bank_file, execution_date
+from payrun.config import load_config
+
+EMPLOYEES = """\
+employee_id;name;iban;hourly_rate;withholding_percent
+101;Ayşe Demir;DE02 1203 0000 0000 2020 51;15,20;20,00
+102;Marek Nowak;DE02500105170137075030;16,00;25,00
+"""
+SHIFTS = """\
+employee_id;site;date;start;end;break_minutes
+101;Rathaus;2026-11-10;08:00;12:00;0
+101;Klinik Nord;2026-11-15;08:00;10:00;0
+102;Klinik Nord;2026-11-10;22:00;06:00;30
+"""
+ADVANCES = """\
+employee_id;paid_on;amount;repaid
+101;2026-11-02;50,00;0,00
+"""
+CREATED = datetime(2026, 12, 3, 9, 30)
+
+
+class RunTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.config = replace(load_config("staging"), root=self.root)
+        (self.root / "in").mkdir()
+        self.put("employees.csv", EMPLOYEES)
+        self.put("shifts-2026-11.csv", SHIFTS)
+        self.put("advances.csv", ADVANCES)
+
+    def put(self, name, text):
+        (self.root / "in" / name).write_text(text, encoding="utf-8")
+
+    def test_amounts(self):
+        demir, nowak = run("2026-11", self.config, CREATED)
+        self.assertEqual(demir.gross_cents, 10640)
+        self.assertEqual(demir.advance_cents, 3404)
+        self.assertEqual(demir.payout_cents, 5108)
+        self.assertEqual(nowak.surcharge_cents, {25: 2800})
+        self.assertEqual(nowak.payout_cents, 11100)
+
+    def test_written_files(self):
+        run("2026-11", self.config, CREATED)
+        target = self.root / "out" / "2026-11"
+        self.assertEqual(
+            sorted(path.name for path in target.iterdir()),
+            [
+                "advances.csv",
+                "bank-2026-11.xml",
+                "payslip-101.txt",
+                "payslip-102.txt",
+                "summary.csv",
+            ],
+        )
+        advances = (target / "advances.csv").read_text(encoding="utf-8")
+        self.assertIn("101;2026-11-02;50,00;34,04\n", advances)
+        self.assertIn("51,08", (target / "payslip-101.txt").read_text(encoding="utf-8"))
+        summary = (target / "summary.csv").read_text(encoding="utf-8")
+        self.assertIn("total;;254,40;58,28;34,04;162,08\n", summary)
+
+    def test_second_run_needs_force(self):
+        run("2026-11", self.config, CREATED)
+        with self.assertRaises(PayrunError):
+            run("2026-11", self.config, CREATED)
+        run("2026-11", self.config, CREATED, force=True)
+
+    def test_dry_run_writes_nothing(self):
+        self.assertEqual(len(run("2026-11", self.config, CREATED, dry_run=True)), 2)
+        self.assertFalse((self.root / "out").exists())
+
+    def test_unknown_employee_stops_the_run(self):
+        self.put("advances.csv", ADVANCES + "999;2026-11-03;20,00;0,00\n")
+        with self.assertRaisesRegex(PayrunError, "999"):
+            run("2026-11", self.config, CREATED)
+
+    def test_bank_file(self):
+        slips = run("2026-11", self.config, CREATED, dry_run=True)
+        tree = build_bank_file(slips, "2026-11", self.config, CREATED)
+        names = {"p": NAMESPACE}
+        self.assertEqual(tree.findtext(".//p:GrpHdr/p:CtrlSum", None, names), "162.08")
+        self.assertEqual(
+            tree.findtext(".//p:GrpHdr/p:MsgId", None, names),
+            "TEST-2026-11-20261203093000",
+        )
+        self.assertEqual(len(tree.findall(".//p:CdtTrfTxInf", names)), 2)
+
+
+class CalendarAndConfigTest(unittest.TestCase):
+    def test_execution_date_avoids_weekends(self):
+        self.assertEqual(execution_date("2026-11", 10, set()), date(2026, 12, 10))
+        self.assertEqual(execution_date("2026-09", 10, set()), date(2026, 10, 9))
+        self.assertEqual(execution_date("2026-12", 10, set()), date(2027, 1, 8))
+
+    def test_production_needs_the_iban_from_the_environment(self):
+        with mock.patch.dict(os.environ):
+            os.environ.pop("PAYRUN_DEBTOR_IBAN", None)
+            with self.assertRaises(PayrunError):
+                load_config("production")
+            os.environ["PAYRUN_DEBTOR_IBAN"] = "DE89370400440532013000"
+            self.assertEqual(load_config("production").message_prefix, "LOHN")
+=== JOB archive near
+IT now installs updates on the servers around 03:30 and the thumbnail job keeps getting cut off by the reboot. Please move it to 04:25 every night; the deletion run stays where it is. The mail from that job is also not much help, because it doesn't say which server it came from or which documents failed. Make the line look like `staging: thumbnails: 3 rendered, 2 failed (17 21)`, with the environment in front and the ids of the failed documents in ascending order. Leave out the brackets when nothing failed, and keep printing nothing at all when there was nothing to do.
+=== CHANGES
+[{"file": "deploy/archive.cron", "line": "40 3 * * * archive cd /opt/archive/current && python3 -m archive.cli thumbnails", "becomes": "25 4 * * * archive cd /opt/archive/current && python3 -m archive.cli thumbnails", "note": 27, "how": "start time of the deletion run, the other job in the same cron file"}]
+=== CHECK tests/test_thumbnail_job.py
+import contextlib
+import io
+from pathlib import Path
+from unittest import mock
+
+from archive import cli, db
+from tests import PDF, ArchiveTestCase
+
+CRON = Path(__file__).resolve().parent.parent / "deploy" / "archive.cron"
+
+
+class ThumbnailJobTest(ArchiveTestCase):
+    def output(self, failing=()):
+        hashes = {db.get_document(self.conn, number)["sha256"] for number in failing}
+
+        def render(settings, sha256, *args, **options):
+            return None if sha256 in hashes else Path("done.png")
+
+        stdout = io.StringIO()
+        with mock.patch("archive.thumbnails.render", render):
+            with contextlib.redirect_stdout(stdout):
+                self.assertEqual(
+                    cli.cmd_thumbnails(None, self.conn, self.settings), 0)
+        return stdout.getvalue()
+
+    def test_schedule(self):
+        times = {}
+        for line in CRON.read_text(encoding="utf-8").splitlines():
+            if "archive.cli" in line and not line.startswith("#"):
+                times[line.split("archive.cli")[1].split()[0]] = line.split()[:5]
+        self.assertEqual(times["thumbnails"], ["25", "4", "*", "*", "*"])
+        self.assertEqual(times["delete"], ["15", "5", "*", "*", "0"])
+
+    def test_line_names_environment_and_failed_ids(self):
+        ids = [self.add(PDF + str(number).encode()) for number in range(3)]
+        self.assertEqual(
+            self.output(failing=[ids[0], ids[2]]),
+            f"test: thumbnails: 1 rendered, 2 failed ({ids[0]} {ids[2]})\n")
+
+    def test_no_brackets_without_failures(self):
+        self.add()
+        self.assertEqual(
+            self.output(), "test: thumbnails: 1 rendered, 0 failed\n")
+
+    def test_silent_when_there_is_nothing_to_do(self):
+        self.assertEqual(self.output(), "")
+=== FILE deploy/archive.cron
+# Installed as /etc/cron.d/archive by deploy/deploy.sh.
+SHELL=/bin/sh
+PATH=/usr/local/bin:/usr/bin:/bin
+MAILTO=archive-admin@townhall.example
+ARCHIVE_ENV=production
+
+# Render thumbnails that failed or were skipped at intake.
+25 4 * * * archive cd /opt/archive/current && python3 -m archive.cli thumbnails
+
+# Deletion run, Sundays after the Saturday night backup.
+15 5 * * 0 archive cd /opt/archive/current && python3 -m archive.cli delete
+=== FILE archive/cli.py
+"""Command line: python3 -m archive.cli <command>."""
+
+import argparse
+import sys
+from contextlib import closing
+from datetime import date
+from pathlib import Path
+
+from archive import config, db, deletion, intake, thumbnails
+
+
+def cmd_intake(args, conn, settings) -> int:
+    try:
+        document_id = intake.take_in(
+            conn, settings, args.file.read_bytes(), title=args.title,
+            department=args.department, category=args.category,
+            visibility=args.visibility, closed_on=args.closed_on)
+    except intake.IntakeError as error:
+        print(f"rejected: {error}", file=sys.stderr)
+        return 2
+    document = db.get_document(conn, document_id)
+    thumbnails.render(settings, document["sha256"], document["media_type"])
+    print(document_id)
+    return 0
+
+
+def update_column(conn, document_id: int, column: str, value) -> int:
+    with conn:
+        cursor = conn.execute(
+            f"UPDATE documents SET {column} = ? WHERE id = ?", (value, document_id))
+    if cursor.rowcount == 0:
+        print(f"no document {document_id}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def cmd_close(args, conn, settings) -> int:
+    return update_column(conn, args.id, "closed_on", args.date.isoformat())
+
+
+def cmd_hold(args, conn, settings) -> int:
+    return update_column(conn, args.id, "legal_hold", int(args.state == "on"))
+
+
+def cmd_thumbnails(args, conn, settings) -> int:
+    rendered = 0
+    failed = []
+    rows = conn.execute(
+        "SELECT id, sha256, media_type FROM documents ORDER BY id").fetchall()
+    for row in rows:
+        if thumbnails.thumbnail_path(settings, row["sha256"]).exists():
+            continue
+        if thumbnails.render(settings, row["sha256"], row["media_type"]):
+            rendered += 1
+        else:
+            failed.append(row["id"])
+    if rendered or failed:
+        ids = f" ({' '.join(map(str, failed))})" if failed else ""
+        print(f"{settings.env}: thumbnails: {rendered} rendered,"
+              f" {len(failed)} failed{ids}")
+    return 0
+
+
+def cmd_delete(args, conn, settings) -> int:
+    dry_run = args.dry_run or settings.deletion_dry_run
+    ids = deletion.run(conn, settings, date.today(), dry_run=dry_run)
+    verb = "would delete" if dry_run else "deleted"
+    print(f"{settings.env}: {verb} {len(ids)} documents", *ids)
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="archive")
+    commands = parser.add_subparsers(required=True)
+
+    add = commands.add_parser("intake", help="store a document")
+    add.add_argument("file", type=Path)
+    add.add_argument("--title", required=True)
+    add.add_argument("--department", required=True)
+    add.add_argument("--category", required=True)
+    add.add_argument("--visibility", default="internal")
+    add.add_argument("--closed-on", type=date.fromisoformat)
+    add.set_defaults(handler=cmd_intake)
+
+    close = commands.add_parser("close", help="set the closing date")
+    close.add_argument("id", type=int)
+    close.add_argument("date", type=date.fromisoformat)
+    close.set_defaults(handler=cmd_close)
+
+    hold = commands.add_parser("hold", help="set or lift a legal hold")
+    hold.add_argument("id", type=int)
+    hold.add_argument("state", choices=("on", "off"))
+    hold.set_defaults(handler=cmd_hold)
+
+    thumbs = commands.add_parser("thumbnails", help="render missing thumbnails")
+    thumbs.set_defaults(handler=cmd_thumbnails)
+
+    delete = commands.add_parser("delete", help="delete expired documents")
+    delete.add_argument("--dry-run", action="store_true")
+    delete.set_defaults(handler=cmd_delete)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    settings = config.load()
+    with closing(db.connect(settings.database)) as conn:
+        return args.handler(args, conn, settings)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+=== JOB archive near
+The previews are too small to read on the new monitors at the front desk, so please render thumbnails 320 pixels wide instead of 240, in all environments. PNG scans with a transparent background are also a problem: some viewers show the preview as black on black. Have the `convert` command put images on a white background and flatten them. PDFs are fine as they are, and phone photos must still come out the right way up. I'll redo the existing previews myself afterwards.
+=== CHANGES
+[{"file": "config/settings.toml", "line": "thumbnail_width = 240", "becomes": "thumbnail_width = 320", "note": 81, "how": "says what changing this setting does, without giving its value"}]
+=== CHECK tests/test_preview.py
+import os
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from archive import config, thumbnails
+
+
+class PreviewTest(unittest.TestCase):
+    def test_width_in_every_environment(self):
+        with mock.patch.dict(os.environ, clear=True):
+            for env in ("dev", "staging", "production"):
+                with self.subTest(env):
+                    self.assertEqual(config.load(env).thumbnail_width, 320)
+
+    def test_images_are_flattened_on_white(self):
+        for media_type in ("image/png", "image/jpeg", "image/tiff"):
+            with self.subTest(media_type):
+                command = thumbnails.build_command(
+                    Path("in/ab.img"), Path("out/ab.png"), media_type, 320)
+                self.assertIn("-flatten", command)
+                background = command.index("-background")
+                self.assertIn(
+                    command[background + 1].lower(),
+                    ("white", "#fff", "#ffffff"))
+                self.assertLess(background, command.index("-flatten"))
+                self.assertIn("-auto-orient", command)
+                self.assertIn("320x", command)
+                self.assertEqual(command[-1], str(Path("out/ab.png")))
+
+    def test_pdf_command_is_not_flattened(self):
+        command = thumbnails.build_command(
+            Path("in/ab.pdf"), Path("out/ab.png"), "application/pdf", 320)
+        self.assertEqual(command[0], "pdftoppm")
+        self.assertNotIn("-flatten", command)
+=== FILE config/settings.toml
+[defaults]
+max_upload_mb = 50
+thumbnail_width = 320
+thumbnail_timeout_s = 20
+deletion_batch = 200
+deletion_dry_run = true
+
+[dev]
+data_dir = "var"
+
+[staging]
+data_dir = "/srv/archive-staging"
+deletion_batch = 20
+
+[production]
+data_dir = "/srv/archive"
+# Building plans from the large-format scanner reach about 100 MB.
+max_upload_mb = 120
+thumbnail_timeout_s = 60
+deletion_dry_run = false
+=== FILE archive/thumbnails.py
+"""Renders the first page of a document as a small PNG."""
+
+import logging
+import subprocess
+from pathlib import Path
+
+from archive.config import Settings
+from archive.intake import original_path
+
+logger = logging.getLogger(__name__)
+
+
+def thumbnail_path(settings: Settings, sha256: str) -> Path:
+    return settings.thumbnails / sha256[:2] / f"{sha256}.png"
+
+
+def build_command(source: Path, target: Path, media_type: str, width: int) -> list[str]:
+    if media_type == "application/pdf":
+        # pdftoppm appends .png to the output name itself.
+        return ["pdftoppm", "-png", "-singlefile", "-f", "1",
+                "-scale-to-x", str(width), "-scale-to-y", "-1",
+                str(source), str(target.with_suffix(""))]
+    # Transparent scans would show up black in some viewers.
+    return ["convert", f"{source}[0]", "-auto-orient",
+            "-background", "white", "-flatten",
+            "-thumbnail", f"{width}x", str(target)]
+
+
+def render(settings: Settings, sha256: str, media_type: str,
+           run=subprocess.run) -> Path | None:
+    """Return the thumbnail's path, or None if it could not be rendered."""
+    source = original_path(settings, sha256, media_type)
+    target = thumbnail_path(settings, sha256)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    command = build_command(source, target, media_type, settings.thumbnail_width)
+    try:
+        run(command, check=True, capture_output=True,
+            timeout=settings.thumbnail_timeout_s)
+    except (OSError, subprocess.SubprocessError) as error:
+        logger.warning("no thumbnail for %s: %s", sha256[:12], error)
+        target.unlink(missing_ok=True)
+        return None
+    return target
+=== JOB archive near
+The records office has signed off a new period for parking permits: four full years after the year of closing instead of two. They also need a new category `market_stall` for the weekly market permits, with the same four years. And when a clerk mistypes a category, the rejection only says it is unknown, so they ring us to ask what the right one is. Please have that message list all the categories we accept, in alphabetical order, while still naming the one they typed.
+=== CHANGES
+[{"file": "archive/retention.py", "line": "    \"parking_permit\": 2,", "becomes": "    \"parking_permit\": 4,", "note": 73, "how": "retention period of another category, job applications"}]
+=== CHECK tests/test_permit_categories.py
+from datetime import date
+
+from archive import db, intake
+from archive.retention import SCHEDULE, expires_on
+from tests import ArchiveTestCase
+
+
+class PermitCategoryTest(ArchiveTestCase):
+    def test_permits_are_kept_four_years(self):
+        for category in ("parking_permit", "market_stall"):
+            with self.subTest(category):
+                self.assertEqual(
+                    expires_on(category, date(2020, 3, 1)), date(2025, 1, 1))
+
+    def test_other_periods_stay(self):
+        cases = {"invoice": 2031, "contract": 2027, "correspondence": 2026,
+                 "job_application": 2022}
+        for category, year in cases.items():
+            with self.subTest(category):
+                self.assertEqual(
+                    expires_on(category, date(2020, 3, 1)), date(year, 1, 1))
+
+    def test_market_stall_is_accepted(self):
+        document = db.get_document(self.conn, self.add(category="market_stall"))
+        self.assertEqual(document["category"], "market_stall")
+
+    def test_rejection_lists_the_categories_in_order(self):
+        with self.assertRaises(intake.IntakeError) as caught:
+            self.add(category="zzz")
+        message = str(caught.exception)
+        self.assertIn("zzz", message)
+        positions = [message.find(category) for category in sorted(SCHEDULE)]
+        self.assertNotIn(-1, positions)
+        self.assertEqual(positions, sorted(positions))
+=== FILE archive/retention.py
+"""Retention periods by document category."""
+
+from collections.abc import Mapping
+from datetime import date
+
+# Full calendar years after the year of closing; None means permanent.
+SCHEDULE: dict[str, int | None] = {
+    "council_minutes": None,
+    "building_permit": None,
+    "invoice": 10,
+    "tax_assessment": 10,
+    "contract": 6,
+    "correspondence": 5,
+    "parking_permit": 4,
+    "market_stall": 4,
+    "job_application": 1,
+}
+
+
+def expires_on(category: str, closed_on: date | None) -> date | None:
+    """First day on which a document may be deleted, or None for never."""
+    years = SCHEDULE[category]
+    if years is None or closed_on is None:
+        return None
+    return date(closed_on.year + years + 1, 1, 1)
+
+
+def document_expiry(document: Mapping) -> date | None:
+    if document["legal_hold"] or not document["closed_on"]:
+        return None
+    return expires_on(
+        document["category"], date.fromisoformat(document["closed_on"])
+    )
+
+
+def is_expired(document: Mapping, today: date) -> bool:
+    expiry = document_expiry(document)
+    return expiry is not None and expiry <= today
+=== FILE archive/intake.py
+"""Checks incoming documents and stores them under their content hash."""
+
+import hashlib
+import sqlite3
+from datetime import date
+from pathlib import Path
+
+from archive.access import LEVELS
+from archive.config import Settings
+from archive.retention import SCHEDULE
+
+SIGNATURES = (
+    (b"%PDF-", "application/pdf"),
+    (b"\x89PNG\r\n\x1a\n", "image/png"),
+    (b"\xff\xd8\xff", "image/jpeg"),
+    (b"II*\x00", "image/tiff"),
+    (b"MM\x00*", "image/tiff"),
+)
+SUFFIXES = {
+    "application/pdf": ".pdf",
+    "image/png": ".png",
+    "image/jpeg": ".jpg",
+    "image/tiff": ".tif",
+}
+
+
+class IntakeError(ValueError):
+    pass
+
+
+def detect_type(data: bytes) -> str:
+    for signature, media_type in SIGNATURES:
+        if data.startswith(signature):
+            return media_type
+    raise IntakeError("unsupported file type")
+
+
+def original_path(settings: Settings, sha256: str, media_type: str) -> Path:
+    return settings.originals / sha256[:2] / (sha256 + SUFFIXES[media_type])
+
+
+def take_in(conn: sqlite3.Connection, settings: Settings, data: bytes, *,
+            title: str, department: str, category: str,
+            visibility: str = "internal", closed_on: date | None = None,
+            today: date | None = None) -> int:
+    """Store a document and return its id; known content keeps its old id."""
+    if len(data) > settings.max_upload_mb * 1024 * 1024:
+        raise IntakeError(f"file is larger than {settings.max_upload_mb} MB")
+    if not title.strip():
+        raise IntakeError("title is empty")
+    if category not in SCHEDULE:
+        accepted = ", ".join(sorted(SCHEDULE))
+        raise IntakeError(
+            f"unknown category: {category}. Please use one of: {accepted}")
+    if visibility not in LEVELS:
+        raise IntakeError(f"unknown visibility: {visibility}")
+    media_type = detect_type(data)
+
+    sha256 = hashlib.sha256(data).hexdigest()
+    known = conn.execute(
+        "SELECT id FROM documents WHERE sha256 = ?", (sha256,)
+    ).fetchone()
+    if known:
+        return known["id"]
+
+    target = original_path(settings, sha256, media_type)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    partial = target.with_suffix(".part")
+    partial.write_bytes(data)
+    partial.replace(target)
+    with conn:
+        cursor = conn.execute(
+            "INSERT INTO documents (sha256, title, department, category,"
+            " visibility, media_type, received_on, closed_on)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (sha256, title.strip(), department, category, visibility, media_type,
+             (today or date.today()).isoformat(),
+             closed_on.isoformat() if closed_on else None),
+        )
+    return cursor.lastrowid
+=== JOB archive near
+IT gave the staging server a separate data disk, so its archive has to move from `/srv/archive-staging` to `/srv/staging/archive`. I'll copy the files over myself, you only need to change the setting. While testing this I ran into two traps with `ARCHIVE_DATA_DIR`: with `~/copy` from an env file it creates a folder that is literally called `~`, and when the variable is set but empty the archive lands in the current directory. Please expand the home directory, and treat an empty value as if the variable were not set.
+=== CHANGES
+[{"file": "config/settings.toml", "line": "data_dir = \"/srv/archive-staging\"", "becomes": "data_dir = \"/srv/staging/archive\"", "note": 70, "how": "same setting in production, /srv/archive"}]
+=== CHECK tests/test_data_dir.py
+import os
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from archive import config
+
+
+class DataDirTest(unittest.TestCase):
+    def data_dir(self, env, **variables):
+        with mock.patch.dict(os.environ, variables, clear=True):
+            return config.load(env).data_dir
+
+    def test_configured_directories(self):
+        expected = {"dev": "var", "staging": "/srv/staging/archive",
+                    "production": "/srv/archive"}
+        for env, path in expected.items():
+            with self.subTest(env):
+                self.assertEqual(self.data_dir(env), Path(path))
+
+    def test_home_directory_is_expanded(self):
+        self.assertEqual(
+            self.data_dir("dev", HOME="/home/tester", ARCHIVE_DATA_DIR="~/copy"),
+            Path("/home/tester/copy"))
+
+    def test_empty_variable_counts_as_unset(self):
+        self.assertEqual(
+            self.data_dir("production", ARCHIVE_DATA_DIR=""), Path("/srv/archive"))
+
+    def test_plain_override_still_works(self):
+        self.assertEqual(
+            self.data_dir("staging", ARCHIVE_DATA_DIR="/tmp/copy"),
+            Path("/tmp/copy"))
+=== FILE config/settings.toml
+[defaults]
+max_upload_mb = 50
+thumbnail_width = 240
+thumbnail_timeout_s = 20
+deletion_batch = 200
+deletion_dry_run = true
+
+[dev]
+data_dir = "var"
+
+[staging]
+data_dir = "/srv/staging/archive"
+deletion_batch = 20
+
+[production]
+data_dir = "/srv/archive"
+# Building plans from the large-format scanner reach about 100 MB.
+max_upload_mb = 120
+thumbnail_timeout_s = 60
+deletion_dry_run = false
+=== FILE archive/config.py
+"""Settings per environment, read from config/settings.toml."""
+
+import os
+import tomllib
+from dataclasses import dataclass
+from pathlib import Path
+
+CONFIG_FILE = Path(__file__).resolve().parent.parent / "config" / "settings.toml"
+
+
+class ConfigError(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class Settings:
+    env: str
+    data_dir: Path
+    max_upload_mb: int
+    thumbnail_width: int
+    thumbnail_timeout_s: int
+    deletion_batch: int
+    deletion_dry_run: bool
+
+    @property
+    def database(self) -> Path:
+        return self.data_dir / "archive.sqlite3"
+
+    @property
+    def originals(self) -> Path:
+        return self.data_dir / "originals"
+
+    @property
+    def thumbnails(self) -> Path:
+        return self.data_dir / "thumbnails"
+
+
+def load(env: str | None = None, path: Path = CONFIG_FILE) -> Settings:
+    env = env or os.environ.get("ARCHIVE_ENV", "dev")
+    with open(path, "rb") as handle:
+        tables = tomllib.load(handle)
+    if env == "defaults" or env not in tables:
+        raise ConfigError(f"unknown environment: {env}")
+    values = {**tables["defaults"], **tables[env]}
+    configured_dir = values.pop("data_dir")
+    # An empty variable counts as unset, otherwise it would mean the current directory.
+    data_dir = Path(os.environ.get("ARCHIVE_DATA_DIR") or configured_dir).expanduser()
+    return Settings(env=env, data_dir=data_dir, **values)
+=== JOB archive plain
+The records office wants to know ahead of time how much will be up for deletion in a given year. Please add a command `expiring YEAR` that prints one line per category, like `invoice: 12`, sorted by category, counting the documents whose retention period ends in that year. Documents on legal hold, without a closing date or in a permanent category don't count. If there is nothing, print `nothing expires in 2031` with the year asked for. Put the counting into a function `expiring_counts(conn, year)` in `archive/deletion.py` that returns a dict from category to count, and add the command to the README.
+=== CHANGES
+[]
+=== CHECK tests/test_expiring.py
+import contextlib
+import io
+import os
+from datetime import date
+from unittest import mock
+
+from archive import cli, db, deletion
+from tests import PDF, ArchiveTestCase
+
+
+class ExpiringTest(ArchiveTestCase):
+    def setUp(self):
+        super().setUp()
+        documents = [
+            ("job_application", date(2023, 2, 1)),
+            ("invoice", date(2014, 5, 3)),
+            ("invoice", date(2014, 12, 31)),
+            ("invoice", date(2015, 1, 1)),
+            ("invoice", None),
+            ("council_minutes", date(2014, 5, 3)),
+        ]
+        for number, (category, closed_on) in enumerate(documents):
+            self.add(PDF + str(number).encode(), category=category,
+                     closed_on=closed_on)
+
+    def output(self, *argv):
+        variables = {"ARCHIVE_ENV": "dev",
+                     "ARCHIVE_DATA_DIR": str(self.settings.data_dir)}
+        stdout = io.StringIO()
+        with mock.patch.dict(os.environ, variables):
+            with contextlib.redirect_stdout(stdout):
+                self.assertEqual(cli.main(list(argv)), 0)
+        return stdout.getvalue()
+
+    def test_counts_by_category(self):
+        cases = {2025: {"invoice": 2, "job_application": 1},
+                 2026: {"invoice": 1}, 2031: {}}
+        for year, expected in cases.items():
+            with self.subTest(year):
+                self.assertEqual(
+                    dict(deletion.expiring_counts(self.conn, year)), expected)
+
+    def test_legal_hold_does_not_count(self):
+        held = self.add(PDF + b"held", closed_on=date(2014, 5, 3))
+        with self.conn:
+            self.conn.execute(
+                "UPDATE documents SET legal_hold = 1 WHERE id = ?", (held,))
+        self.assertEqual(deletion.expiring_counts(self.conn, 2025)["invoice"], 2)
+
+    def test_command_prints_sorted_lines_and_deletes_nothing(self):
+        self.assertEqual(
+            self.output("expiring", "2025"), "invoice: 2\njob_application: 1\n")
+        self.assertIsNotNone(db.get_document(self.conn, 1))
+
+    def test_command_says_when_there_is_nothing(self):
+        self.assertEqual(
+            self.output("expiring", "2031"), "nothing expires in 2031\n")
+=== FILE archive/deletion.py
+"""Deletes documents whose retention period is over."""
+
+import sqlite3
+from collections import Counter
+from datetime import date
+
+from archive.config import Settings
+from archive.intake import original_path
+from archive.retention import document_expiry, is_expired
+from archive.thumbnails import thumbnail_path
+
+
+def find_expired(conn: sqlite3.Connection, today: date, limit: int) -> list[sqlite3.Row]:
+    rows = conn.execute(
+        "SELECT * FROM documents WHERE closed_on IS NOT NULL AND legal_hold = 0"
+        " ORDER BY closed_on, id"
+    ).fetchall()
+    return [row for row in rows if is_expired(row, today)][:limit]
+
+
+def expiring_counts(conn: sqlite3.Connection, year: int) -> dict[str, int]:
+    """Number of documents per category whose period ends in the given year."""
+    counts = Counter()
+    for row in conn.execute("SELECT * FROM documents WHERE closed_on IS NOT NULL"):
+        expiry = document_expiry(row)
+        if expiry is not None and expiry.year == year:
+            counts[row["category"]] += 1
+    return dict(sorted(counts.items()))
+
+
+def delete_document(conn: sqlite3.Connection, settings: Settings,
+                    document: sqlite3.Row, today: date) -> None:
+    # Files go first: if the run stops here, the row is still found next time.
+    sha256 = document["sha256"]
+    original_path(settings, sha256, document["media_type"]).unlink(missing_ok=True)
+    thumbnail_path(settings, sha256).unlink(missing_ok=True)
+    with conn:
+        conn.execute(
+            "INSERT INTO deletion_log VALUES (?, ?, ?, ?, ?)",
+            (document["id"], sha256, document["category"],
+             document_expiry(document).isoformat(), today.isoformat()),
+        )
+        conn.execute("DELETE FROM documents WHERE id = ?", (document["id"],))
+
+
+def run(conn: sqlite3.Connection, settings: Settings, today: date,
+        dry_run: bool | None = None) -> list[int]:
+    """Delete one batch and return the ids; a dry run only returns them."""
+    if dry_run is None:
+        dry_run = settings.deletion_dry_run
+    expired = find_expired(conn, today, settings.deletion_batch)
+    if not dry_run:
+        for document in expired:
+            delete_document(conn, settings, document, today)
+    return [document["id"] for document in expired]
+=== FILE archive/cli.py
+"""Command line: python3 -m archive.cli <command>."""
+
+import argparse
+import sys
+from contextlib import closing
+from datetime import date
+from pathlib import Path
+
+from archive import config, db, deletion, intake, thumbnails
+
+
+def cmd_intake(args, conn, settings) -> int:
+    try:
+        document_id = intake.take_in(
+            conn, settings, args.file.read_bytes(), title=args.title,
+            department=args.department, category=args.category,
+            visibility=args.visibility, closed_on=args.closed_on)
+    except intake.IntakeError as error:
+        print(f"rejected: {error}", file=sys.stderr)
+        return 2
+    document = db.get_document(conn, document_id)
+    thumbnails.render(settings, document["sha256"], document["media_type"])
+    print(document_id)
+    return 0
+
+
+def update_column(conn, document_id: int, column: str, value) -> int:
+    with conn:
+        cursor = conn.execute(
+            f"UPDATE documents SET {column} = ? WHERE id = ?", (value, document_id))
+    if cursor.rowcount == 0:
+        print(f"no document {document_id}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def cmd_close(args, conn, settings) -> int:
+    return update_column(conn, args.id, "closed_on", args.date.isoformat())
+
+
+def cmd_hold(args, conn, settings) -> int:
+    return update_column(conn, args.id, "legal_hold", int(args.state == "on"))
+
+
+def cmd_thumbnails(args, conn, settings) -> int:
+    rendered = failed = 0
+    for row in conn.execute("SELECT sha256, media_type FROM documents").fetchall():
+        if thumbnails.thumbnail_path(settings, row["sha256"]).exists():
+            continue
+        if thumbnails.render(settings, row["sha256"], row["media_type"]):
+            rendered += 1
+        else:
+            failed += 1
+    if rendered or failed:
+        print(f"thumbnails: {rendered} rendered, {failed} failed")
+    return 0
+
+
+def cmd_expiring(args, conn, settings) -> int:
+    counts = deletion.expiring_counts(conn, args.year)
+    for category, count in counts.items():
+        print(f"{category}: {count}")
+    if not counts:
+        print(f"nothing expires in {args.year}")
+    return 0
+
+
+def cmd_delete(args, conn, settings) -> int:
+    dry_run = args.dry_run or settings.deletion_dry_run
+    ids = deletion.run(conn, settings, date.today(), dry_run=dry_run)
+    verb = "would delete" if dry_run else "deleted"
+    print(f"{settings.env}: {verb} {len(ids)} documents", *ids)
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="archive")
+    commands = parser.add_subparsers(required=True)
+
+    add = commands.add_parser("intake", help="store a document")
+    add.add_argument("file", type=Path)
+    add.add_argument("--title", required=True)
+    add.add_argument("--department", required=True)
+    add.add_argument("--category", required=True)
+    add.add_argument("--visibility", default="internal")
+    add.add_argument("--closed-on", type=date.fromisoformat)
+    add.set_defaults(handler=cmd_intake)
+
+    close = commands.add_parser("close", help="set the closing date")
+    close.add_argument("id", type=int)
+    close.add_argument("date", type=date.fromisoformat)
+    close.set_defaults(handler=cmd_close)
+
+    hold = commands.add_parser("hold", help="set or lift a legal hold")
+    hold.add_argument("id", type=int)
+    hold.add_argument("state", choices=("on", "off"))
+    hold.set_defaults(handler=cmd_hold)
+
+    thumbs = commands.add_parser("thumbnails", help="render missing thumbnails")
+    thumbs.set_defaults(handler=cmd_thumbnails)
+
+    expiring = commands.add_parser(
+        "expiring", help="count documents whose period ends in a year")
+    expiring.add_argument("year", type=int)
+    expiring.set_defaults(handler=cmd_expiring)
+
+    delete = commands.add_parser("delete", help="delete expired documents")
+    delete.add_argument("--dry-run", action="store_true")
+    delete.set_defaults(handler=cmd_delete)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    settings = config.load()
+    with closing(db.connect(settings.database)) as conn:
+        return args.handler(args, conn, settings)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+=== FILE README.md
+# Town hall document archive
+
+Keeps the closed files of the town hall: takes documents in, controls who may
+read them, renders thumbnails and deletes what has passed its retention period.
+
+Python 3.12, standard library only. Thumbnails need `pdftoppm` (poppler-utils)
+and `convert` (ImageMagick) on the host; the tests do not.
+
+## Usage
+
+    python3 -m archive.cli intake scan.pdf --title "Invoice 2291" \
+        --department finance --category invoice --closed-on 2024-03-31
+    python3 -m archive.cli close 17 2024-12-02
+    python3 -m archive.cli hold 17 on
+    python3 -m archive.cli thumbnails
+    python3 -m archive.cli expiring 2027
+    python3 -m archive.cli delete --dry-run
+
+`expiring` counts, per category, the documents whose retention period ends in
+the given year. It deletes nothing.
+
+`ARCHIVE_ENV` selects a table in `config/settings.toml` (`dev` by default).
+`ARCHIVE_DATA_DIR` overrides the data directory.
+
+## Retention
+
+A period starts at the end of the calendar year in which the file was closed.
+Documents without a closing date, permanent categories and documents under
+legal hold are never deleted. The periods are in `archive/retention.py`.
+
+## Tests
+
+    python3 -m unittest discover -s tests -t .
+
+## Deployment
+
+`deploy/deploy.sh staging` or `deploy/deploy.sh production`. CI deploys `main`
+to staging; production is a manual job on tags. To roll back, point
+`/opt/archive/current` at an older directory in `/opt/archive/releases`.

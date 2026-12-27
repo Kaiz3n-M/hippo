@@ -1,0 +1,654 @@
+=== FILE README.md
+# snapkeep
+
+Small daemon that dumps our PostgreSQL and MySQL databases, gzips the output and uploads it to S3-compatible object storage.
+
+## Usage
+
+    snapkeep -config /etc/snapkeep/config.yaml daemon
+    snapkeep -config /etc/snapkeep/config.yaml backup <database>
+    snapkeep -config /etc/snapkeep/config.yaml list <database>
+
+`daemon` backs up every database once at start and then on its own interval. Old backups are pruned after each successful upload.
+
+## Secrets
+
+The config file holds no secrets. Set these in `/etc/snapkeep/env`:
+
+- `SNAPKEEP_S3_ACCESS_KEY`, `SNAPKEEP_S3_SECRET_KEY`
+- one variable per database, named by `conn_env`. For PostgreSQL it is a connection URL, for MySQL the path to an option file.
+
+## Restore
+
+There is no restore command. Download the object and pipe it in:
+
+    gunzip -c 20261201T030000Z.sql.gz | psql "$TARGET_URL"
+
+## Development
+
+    make test
+    make build
+
+The host needs `pg_dump` and `mysqldump` on `PATH`. Tests do not.
+=== FILE go.mod
+module github.com/tidemark-labs/snapkeep
+
+go 1.24
+
+require (
+	github.com/minio/minio-go/v7 v7.0.80
+	gopkg.in/yaml.v3 v3.0.1
+)
+=== FILE cmd/snapkeep/main.go
+package main
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"log/slog"
+	"os"
+	"os/signal"
+	"sync"
+	"syscall"
+	"time"
+
+	"github.com/tidemark-labs/snapkeep/internal/backup"
+	"github.com/tidemark-labs/snapkeep/internal/config"
+	"github.com/tidemark-labs/snapkeep/internal/store"
+)
+
+func main() {
+	path := flag.String("config", "/etc/snapkeep/config.yaml", "config file")
+	flag.Parse()
+	if err := run(*path, flag.Args()); err != nil {
+		slog.Error("snapkeep failed", "err", err)
+		os.Exit(1)
+	}
+}
+
+func run(path string, args []string) error {
+	cfg, err := config.Load(path)
+	if err != nil {
+		return err
+	}
+	s3, err := store.NewS3(cfg.Storage)
+	if err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	runner := &backup.Runner{Store: s3, Prefix: cfg.Storage.Prefix, Command: backup.DumpCommand, Now: time.Now}
+
+	if len(args) == 1 && args[0] == "daemon" {
+		daemon(ctx, runner, cfg.Databases)
+		return nil
+	}
+	if len(args) != 2 {
+		return fmt.Errorf("usage: snapkeep [-config file] daemon | backup <database> | list <database>")
+	}
+	db, ok := cfg.Database(args[1])
+	if !ok {
+		return fmt.Errorf("unknown database %q", args[1])
+	}
+	switch args[0] {
+	case "backup":
+		return runner.Run(ctx, db)
+	case "list":
+		keys, err := s3.List(ctx, runner.Dir(db))
+		if err != nil {
+			return err
+		}
+		for _, k := range keys {
+			fmt.Println(k)
+		}
+		return nil
+	}
+	return fmt.Errorf("unknown command %q", args[0])
+}
+
+func daemon(ctx context.Context, r *backup.Runner, dbs []config.Database) {
+	var wg sync.WaitGroup
+	for _, db := range dbs {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			t := time.NewTicker(db.Interval)
+			defer t.Stop()
+			for {
+				if err := r.Run(ctx, db); err != nil {
+					slog.Error("backup failed", "database", db.Name, "err", err)
+				}
+				select {
+				case <-ctx.Done():
+					return
+				case <-t.C:
+				}
+			}
+		}()
+	}
+	wg.Wait()
+}
+=== FILE internal/config/config.go
+package config
+
+import (
+	"bytes"
+	"fmt"
+	"os"
+	"time"
+
+	"gopkg.in/yaml.v3"
+)
+
+type Storage struct {
+	Endpoint string `yaml:"endpoint"`
+	Region   string `yaml:"region"`
+	Bucket   string `yaml:"bucket"`
+	Prefix   string `yaml:"prefix"`
+}
+
+type Database struct {
+	Name     string        `yaml:"name"`
+	Engine   string        `yaml:"engine"`
+	ConnEnv  string        `yaml:"conn_env"`
+	Interval time.Duration `yaml:"interval"`
+	Keep     int           `yaml:"keep"`
+}
+
+type Config struct {
+	Storage   Storage    `yaml:"storage"`
+	Databases []Database `yaml:"databases"`
+}
+
+func Load(path string) (*Config, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var c Config
+	dec := yaml.NewDecoder(bytes.NewReader(raw))
+	dec.KnownFields(true)
+	if err := dec.Decode(&c); err != nil {
+		return nil, fmt.Errorf("parse %s: %w", path, err)
+	}
+	if c.Storage.Bucket == "" {
+		return nil, fmt.Errorf("storage.bucket is required")
+	}
+	for i := range c.Databases {
+		db := &c.Databases[i]
+		if db.Engine != "postgres" && db.Engine != "mysql" {
+			return nil, fmt.Errorf("database %q: unsupported engine %q", db.Name, db.Engine)
+		}
+		if db.Interval == 0 {
+			db.Interval = 24 * time.Hour
+		}
+		if db.Keep < 1 {
+			return nil, fmt.Errorf("database %q: keep must be at least 1", db.Name)
+		}
+	}
+	return &c, nil
+}
+
+func (c *Config) Database(name string) (Database, bool) {
+	for _, db := range c.Databases {
+		if db.Name == name {
+			return db, true
+		}
+	}
+	return Database{}, false
+}
+=== FILE internal/config/config_test.go
+package config
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+func write(t *testing.T, body string) string {
+	t.Helper()
+	p := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+func TestLoadDefaultsInterval(t *testing.T) {
+	c, err := Load(write(t, "storage: {bucket: b}\ndatabases:\n- {name: app, engine: postgres, keep: 3}\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := c.Databases[0].Interval; got != 24*time.Hour {
+		t.Fatalf("interval = %v", got)
+	}
+}
+
+func TestLoadRejects(t *testing.T) {
+	cases := map[string]string{
+		"no bucket":   "storage: {}\n",
+		"zero keep":   "storage: {bucket: b}\ndatabases:\n- {name: app, engine: postgres}\n",
+		"bad engine":  "storage: {bucket: b}\ndatabases:\n- {name: app, engine: oracle, keep: 1}\n",
+		"unknown key": "storage: {bucket: b, buckte: c}\n",
+	}
+	for name, body := range cases {
+		if _, err := Load(write(t, body)); err == nil {
+			t.Errorf("%s: expected error", name)
+		}
+	}
+}
+=== FILE internal/backup/backup.go
+package backup
+
+import (
+	"bytes"
+	"compress/gzip"
+	"context"
+	"fmt"
+	"io"
+	"log/slog"
+	"os"
+	"os/exec"
+	"path"
+	"time"
+
+	"github.com/tidemark-labs/snapkeep/internal/config"
+	"github.com/tidemark-labs/snapkeep/internal/retention"
+)
+
+type Store interface {
+	Put(ctx context.Context, key string, r io.Reader) error
+	List(ctx context.Context, prefix string) ([]string, error)
+	Delete(ctx context.Context, key string) error
+}
+
+type Runner struct {
+	Store   Store
+	Prefix  string
+	Command func(context.Context, config.Database) (*exec.Cmd, error)
+	Now     func() time.Time
+}
+
+func DumpCommand(ctx context.Context, db config.Database) (*exec.Cmd, error) {
+	conn := os.Getenv(db.ConnEnv)
+	if conn == "" {
+		return nil, fmt.Errorf("environment variable %q is empty", db.ConnEnv)
+	}
+	if db.Engine == "mysql" {
+		return exec.CommandContext(ctx, "mysqldump", "--defaults-extra-file="+conn, "--single-transaction", db.Name), nil
+	}
+	return exec.CommandContext(ctx, "pg_dump", "--no-owner", "--dbname="+conn), nil
+}
+
+func (r *Runner) Dir(db config.Database) string {
+	return path.Join(r.Prefix, db.Name) + "/"
+}
+
+func (r *Runner) Run(ctx context.Context, db config.Database) error {
+	cmd, err := r.Command(ctx, db)
+	if err != nil {
+		return err
+	}
+	pr, pw := io.Pipe()
+	gz := gzip.NewWriter(pw)
+	var stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = gz, &stderr
+
+	go func() {
+		err := cmd.Run()
+		if err != nil {
+			err = fmt.Errorf("dump: %w: %s", err, stderr.String())
+		} else {
+			err = gz.Close()
+		}
+		pw.CloseWithError(err)
+	}()
+
+	key := r.Dir(db) + r.Now().UTC().Format("20060102T150405Z") + ".sql.gz"
+	err = r.Store.Put(ctx, key, pr)
+	pr.CloseWithError(err)
+	if err != nil {
+		return fmt.Errorf("upload %s: %w", key, err)
+	}
+	slog.Info("backup stored", "database", db.Name, "key", key)
+	return r.prune(ctx, db)
+}
+
+func (r *Runner) prune(ctx context.Context, db config.Database) error {
+	keys, err := r.Store.List(ctx, r.Dir(db))
+	if err != nil {
+		return err
+	}
+	for _, k := range retention.Expired(keys, db.Keep) {
+		if err := r.Store.Delete(ctx, k); err != nil {
+			return fmt.Errorf("prune %s: %w", k, err)
+		}
+	}
+	return nil
+}
+=== FILE internal/backup/backup_test.go
+package backup
+
+import (
+	"context"
+	"io"
+	"os/exec"
+	"testing"
+	"time"
+
+	"github.com/tidemark-labs/snapkeep/internal/config"
+)
+
+type memStore struct{ objects map[string][]byte }
+
+func (m *memStore) Put(_ context.Context, key string, r io.Reader) error {
+	b, err := io.ReadAll(r)
+	if err != nil {
+		return err
+	}
+	m.objects[key] = b
+	return nil
+}
+
+func (m *memStore) List(context.Context, string) ([]string, error) { return nil, nil }
+func (m *memStore) Delete(context.Context, string) error           { return nil }
+
+func runner(s Store, script string) *Runner {
+	return &Runner{
+		Store: s,
+		Now:   func() time.Time { return time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC) },
+		Command: func(ctx context.Context, _ config.Database) (*exec.Cmd, error) {
+			return exec.CommandContext(ctx, "sh", "-c", script), nil
+		},
+	}
+}
+
+func TestRunStoresDump(t *testing.T) {
+	s := &memStore{objects: map[string][]byte{}}
+	if err := runner(s, "echo select").Run(context.Background(), config.Database{Name: "app", Keep: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := s.objects["app/20260102T030405Z.sql.gz"]; !ok {
+		t.Fatalf("objects = %v", s.objects)
+	}
+}
+
+func TestFailedDumpStoresNothing(t *testing.T) {
+	s := &memStore{objects: map[string][]byte{}}
+	err := runner(s, "echo partial; exit 1").Run(context.Background(), config.Database{Name: "app", Keep: 1})
+	if err == nil || len(s.objects) != 0 {
+		t.Fatalf("err = %v, objects = %d", err, len(s.objects))
+	}
+}
+=== FILE internal/store/s3.go
+package store
+
+import (
+	"context"
+	"io"
+	"os"
+	"slices"
+
+	"github.com/minio/minio-go/v7"
+	"github.com/minio/minio-go/v7/pkg/credentials"
+
+	"github.com/tidemark-labs/snapkeep/internal/config"
+)
+
+const partSize = 64 << 20
+
+type S3 struct {
+	client *minio.Client
+	bucket string
+}
+
+func NewS3(cfg config.Storage) (*S3, error) {
+	client, err := minio.New(cfg.Endpoint, &minio.Options{
+		Creds:  credentials.NewStaticV4(os.Getenv("SNAPKEEP_S3_ACCESS_KEY"), os.Getenv("SNAPKEEP_S3_SECRET_KEY"), ""),
+		Secure: true,
+		Region: cfg.Region,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &S3{client: client, bucket: cfg.Bucket}, nil
+}
+
+func (s *S3) Put(ctx context.Context, key string, r io.Reader) error {
+	_, err := s.client.PutObject(ctx, s.bucket, key, r, -1, minio.PutObjectOptions{
+		ContentType: "application/gzip",
+		PartSize:    partSize,
+	})
+	return err
+}
+
+func (s *S3) List(ctx context.Context, prefix string) ([]string, error) {
+	var keys []string
+	for obj := range s.client.ListObjects(ctx, s.bucket, minio.ListObjectsOptions{Prefix: prefix, Recursive: true}) {
+		if obj.Err != nil {
+			return nil, obj.Err
+		}
+		keys = append(keys, obj.Key)
+	}
+	slices.Sort(keys)
+	return keys, nil
+}
+
+func (s *S3) Delete(ctx context.Context, key string) error {
+	return s.client.RemoveObject(ctx, s.bucket, key, minio.RemoveObjectOptions{})
+}
+=== FILE internal/retention/retention.go
+// Package retention decides which backups are old enough to delete.
+package retention
+
+import (
+	"slices"
+	"strings"
+)
+
+// Expired returns the backup keys beyond the newest keep entries.
+// Keys carry a UTC timestamp, so lexical order is age order.
+// Objects that are not backups are never returned.
+func Expired(keys []string, keep int) []string {
+	var backups []string
+	for _, k := range keys {
+		if strings.HasSuffix(k, ".sql.gz") {
+			backups = append(backups, k)
+		}
+	}
+	if keep < 1 || len(backups) <= keep {
+		return nil
+	}
+	slices.Sort(backups)
+	return backups[:len(backups)-keep]
+}
+=== FILE internal/retention/retention_test.go
+package retention
+
+import (
+	"slices"
+	"testing"
+)
+
+func TestExpired(t *testing.T) {
+	keys := []string{"a/3.sql.gz", "a/1.sql.gz", "a/notes.txt", "a/2.sql.gz"}
+	tests := []struct {
+		keep int
+		want []string
+	}{
+		{keep: 0, want: nil},
+		{keep: 1, want: []string{"a/1.sql.gz", "a/2.sql.gz"}},
+		{keep: 2, want: []string{"a/1.sql.gz"}},
+		{keep: 5, want: nil},
+	}
+	for _, tt := range tests {
+		if got := Expired(keys, tt.keep); !slices.Equal(got, tt.want) {
+			t.Errorf("keep %d: got %v, want %v", tt.keep, got, tt.want)
+		}
+	}
+}
+=== FILE config.example.yaml
+storage:
+  endpoint: s3.eu-central-003.backblazeb2.com
+  region: eu-central-003
+  bucket: tidemark-db-backups
+  prefix: prod
+
+databases:
+  - name: orders
+    engine: postgres
+    conn_env: ORDERS_DATABASE_URL
+    interval: 6h
+    keep: 28
+
+  - name: accounts
+    engine: postgres
+    conn_env: ACCOUNTS_DATABASE_URL
+    interval: 6h
+    keep: 28
+
+  - name: wordpress
+    engine: mysql
+    conn_env: WORDPRESS_MYCNF
+    interval: 24h
+    keep: 14
+=== FILE deploy/snapkeep.service
+[Unit]
+Description=snapkeep database backups
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=snapkeep
+EnvironmentFile=/etc/snapkeep/env
+ExecStart=/usr/local/bin/snapkeep -config /etc/snapkeep/config.yaml daemon
+Restart=on-failure
+RestartSec=30
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
+=== FILE Makefile
+BIN := dist/snapkeep
+HOST ?= backup-01
+
+.PHONY: build test lint deploy
+
+build:
+	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o $(BIN) ./cmd/snapkeep
+
+test:
+	go test ./...
+
+lint:
+	test -z "$$(gofmt -l .)"
+	go vet ./...
+
+deploy: build
+	scp $(BIN) $(HOST):/tmp/snapkeep
+	ssh $(HOST) 'sudo install -m 0755 /tmp/snapkeep /usr/local/bin/snapkeep && sudo systemctl restart snapkeep'
+=== FILE .github/workflows/ci.yml
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: make lint
+      - run: go test -race ./...
+      - run: make build
+=== NOTES
+- `make build` always cross-compiles for linux/amd64 into `dist/snapkeep`, so the result won't run on a Mac; use `go run ./cmd/snapkeep` for local checks.
+- [user] Prefers short answers that lead with the conclusion, with details only if asked.
+- CI runs `make lint`, then `go test -race ./...`, then `make build`.
+- Plain `make test` doesn't use `-race`, so run `go test -race ./...` before pushing anything that touches the daemon goroutines.
+- The team deploys by hand with `make deploy`; merging to main does not ship anything.
+- `make deploy` targets `backup-01` unless `HOST` is overridden.
+- Marta Lindqvist owns the backup host and has to be told before any deploy.
+- No deploys on Friday afternoons, because nobody watches the 18:00 runs over the weekend.
+- Object keys are `<prefix>/<database>/<UTC timestamp>.sql.gz`, and retention relies on lexical order matching age.
+- Don't change the timestamp layout in `backup.go` without a plan for existing objects, since mixed formats would make pruning delete the wrong ones.
+- `retention.Expired` ignores anything not ending in `.sql.gz`, so hand-placed files in the bucket survive pruning.
+- A new compression format would need the suffix updated in both `backup.go` and `retention.go`.
+- Pruning runs only after a successful upload, which is deliberate: a broken dump must never eat into the old backups.
+- `keep` counts objects, not days; 28 at a 6h interval is about a week.
+- Manual `backup` runs count toward `keep`, so running it repeatedly while debugging pushes real history out.
+- Jonas asked that nobody run `snapkeep backup` against prod just to test a change, for exactly that reason.
+- The config loader uses `KnownFields(true)`, so a misspelled YAML key is a startup error.
+- When adding a config field, update `config.example.yaml` in the same commit.
+- An omitted `interval` defaults to 24h, but an omitted `keep` is rejected.
+- `interval` takes Go duration strings such as `6h`; `1d` does not parse.
+- Secrets never go in the YAML; each database names an environment variable through `conn_env`.
+- For MySQL, `conn_env` holds the path to an option file, not a connection URL.
+- The MySQL dump uses the config `name` as the schema name, so the two must match.
+- For Postgres the `name` is only a label for the key path; the actual database comes from the URL.
+- The production env file lives at `/etc/snapkeep/env` on the host and is not in the repo.
+- [user] Wants to be asked before anything is committed or pushed.
+- Tests stub the dump with `sh -c` through `Runner.Command`, so they need neither `pg_dump` nor `mysqldump`.
+- `memStore.List` in the backup tests returns nothing, so pruning is not exercised there.
+- There are no tests for `internal/store`; S3 behaviour has only been checked by hand.
+- `TestFailedDumpStoresNothing` guards against uploading truncated dumps and should never be loosened.
+- A failing dump reaches the uploader through `pw.CloseWithError`, which is what aborts the multipart upload.
+- `gz.Close()` is called only on a successful dump; keep it that way, or a partial dump could look like a valid gzip file.
+- `pr.CloseWithError` after `Put` is there so the dump process doesn't block forever when an upload fails.
+- Upload size is unknown in advance, so `PutObject` gets -1 with a 64 MiB part size.
+- With 10,000 parts at 64 MiB, a single compressed dump tops out around 625 GiB, far above what we have now.
+- Each upload buffers a whole part in memory, so databases dumping at the same moment add up on the small backup VM.
+- All databases are backed up immediately when the daemon starts, so every restart triggers a full round and counts toward `keep`.
+- There is no jitter or locking between databases; each has its own goroutine and ticker.
+- A failed backup is only logged and retried at the next tick.
+- The daemon itself doesn't exit on backup errors, so `Restart=on-failure` won't surface them.
+- Alerting is an external check run by Marta that complains when the newest object for a database is too old.
+- Logs are read with `journalctl -u snapkeep` on the backup host.
+- The service runs as the `snapkeep` user with `ProtectSystem=strict`, so any future feature writing to disk needs `ReadWritePaths` or `/tmp`.
+- `PrivateTmp=true` means temp files from the service aren't visible in the host's `/tmp`.
+- Changes to `deploy/snapkeep.service` are not installed by `make deploy`; the unit has to be copied over separately.
+- Storage is Backblaze B2 through its S3-compatible API, not AWS, so don't assume AWS-only features.
+- TLS is hardcoded on (`Secure: true`), so a local MinIO needs certificates.
+- The endpoint in the config is a bare host name without `https://`.
+- The bucket's application key is allowed to delete objects because pruning needs it.
+- Object lock on the bucket was discussed and postponed, as it would conflict with pruning.
+- Dumps are not encrypted by snapkeep itself; client-side encryption with age is wanted but not started.
+- There is intentionally no `restore` subcommand: the team wants restores to be a conscious manual step.
+- The README restore example covers Postgres only; MySQL dumps go into `mysql` the same way.
+- Postgres dumps use `--no-owner`, so restored objects belong to whoever runs the restore.
+- Jonas does a test restore of `orders` at the start of each month.
+- `orders` is the database the business cares most about; treat anything affecting its backups as high risk.
+- The WordPress database belongs to the marketing site and tolerates a day of loss.
+- `pg_dump` on the host must be at least as new as the Postgres server, so server upgrades need a client upgrade first.
+- `mysqldump` runs with `--single-transaction`, which gives a consistent snapshot only for InnoDB tables.
+- The Postgres URL is passed on the command line, so it is visible in the process list; acceptable for now since only admins can log in to the host.
+- Dump stderr is included in the error message, so check it for connection strings before pasting logs into a ticket.
+- Module path is `github.com/tidemark-labs/snapkeep`.
+- Only two direct dependencies, minio-go and yaml.v3, and the team wants to keep it that way.
+- [user] Writes Go comfortably but is less at home with systemd, so explain unit-file changes briefly.
+- Logging is `log/slog` with key-value pairs; don't bring in another logging library.
+- Use the standard `testing` package only, no testify.
+- Table-driven tests are the house style where there is more than one case.
+- Errors are wrapped with `%w` and a short lowercase context.
+- `make lint` is just gofmt and `go vet`; there is no golangci-lint.
+- The `go` line in `go.mod` decides the CI toolchain through `go-version-file`.
+- The closure in `daemon` captures `db` safely because Go 1.22 and later scope loop variables per iteration.
+- [user] Dislikes emojis in code, commit messages and replies.
+- Commit subjects are imperative and prefixed with the package, like `retention: skip non-backup keys`.
+- Pull requests need one review, usually from Jonas.
+- The `list` command prints full keys, oldest first.
+- Flags must come before the subcommand (`snapkeep -config x.yaml daemon`) because of how the `flag` package stops parsing.
+- [user] Works on macOS with zsh.
+- Failure notifications from inside the daemon were proposed and turned down in favour of the external freshness check.
+- A SIGTERM during a backup cancels the dump, so restarting mid-run loses that run until the immediate one at startup replaces it.

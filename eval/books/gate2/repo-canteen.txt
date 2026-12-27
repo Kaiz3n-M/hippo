@@ -1,0 +1,482 @@
+=== FILE README.md
+# lunch-orders
+
+Backend for school lunch orders. Parents order meals for their children, the kitchen pulls a daily count.
+
+## Run locally
+
+    docker compose up -d db
+    ./gradlew run
+
+The server listens on 8080. Flyway migrates the database on startup.
+
+## Test
+
+    ./gradlew test
+
+Tests use an in-memory repository, so no database is needed.
+
+## API
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | /orders | place an order |
+| DELETE | /orders/{id} | cancel an order |
+| GET | /kitchen/{date} | meal counts for one day (needs `X-Kitchen-Key`) |
+| GET | /health | liveness and readiness |
+
+Orders and cancellations close at 08:00 Europe/Berlin on the day of the meal.
+
+## Deploy
+
+A push to `main` builds the image and deploys to staging. Production is deployed by hand:
+
+    helm upgrade --install lunch deploy/chart -n lunch-prod -f deploy/chart/values-prod.yaml --set image.tag=<sha>
+=== FILE build.gradle.kts
+plugins {
+    kotlin("jvm") version "2.0.21"
+    kotlin("plugin.serialization") version "2.0.21"
+    id("io.ktor.plugin") version "3.0.1"
+}
+
+group = "de.schule.lunch"
+version = "0.1.0"
+
+application {
+    mainClass.set("de.schule.lunch.ApplicationKt")
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation("io.ktor:ktor-server-core-jvm")
+    implementation("io.ktor:ktor-server-netty-jvm")
+    implementation("io.ktor:ktor-server-content-negotiation-jvm")
+    implementation("io.ktor:ktor-serialization-kotlinx-json-jvm")
+    implementation("com.zaxxer:HikariCP:6.2.1")
+    implementation("org.postgresql:postgresql:42.7.4")
+    implementation("org.flywaydb:flyway-database-postgresql:10.21.0")
+    implementation("ch.qos.logback:logback-classic:1.5.12")
+    testImplementation("io.ktor:ktor-server-test-host-jvm")
+    testImplementation(kotlin("test"))
+}
+
+kotlin {
+    jvmToolchain(21)
+}
+
+tasks.test {
+    useJUnitPlatform()
+}
+=== FILE src/main/kotlin/de/schule/lunch/Application.kt
+package de.schule.lunch
+
+import com.zaxxer.hikari.HikariConfig
+import com.zaxxer.hikari.HikariDataSource
+import io.ktor.serialization.kotlinx.json.json
+import io.ktor.server.application.Application
+import io.ktor.server.application.install
+import io.ktor.server.engine.embeddedServer
+import io.ktor.server.netty.Netty
+import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.routing.routing
+import org.flywaydb.core.Flyway
+import java.time.Clock
+import java.time.ZoneId
+
+fun main() {
+    val dataSource = HikariDataSource(HikariConfig().apply {
+        jdbcUrl = env("DB_URL", "jdbc:postgresql://localhost:5432/lunch")
+        username = env("DB_USER", "lunch")
+        password = env("DB_PASSWORD", "lunch")
+        maximumPoolSize = 5
+    })
+    Flyway.configure().dataSource(dataSource).load().migrate()
+
+    val service = OrderService(PostgresOrderRepository(dataSource), Clock.system(ZoneId.of("Europe/Berlin")))
+    val kitchenKey = env("KITCHEN_KEY", "dev-key")
+
+    embeddedServer(Netty, port = 8080) { module(service, kitchenKey) }.start(wait = true)
+}
+
+fun Application.module(service: OrderService, kitchenKey: String) {
+    install(ContentNegotiation) { json() }
+    routing { orderRoutes(service, kitchenKey) }
+}
+
+private fun env(name: String, default: String) = System.getenv(name) ?: default
+=== FILE src/main/kotlin/de/schule/lunch/OrderRoutes.kt
+package de.schule.lunch
+
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.request.receive
+import io.ktor.server.response.respond
+import io.ktor.server.response.respondText
+import io.ktor.server.routing.Route
+import io.ktor.server.routing.delete
+import io.ktor.server.routing.get
+import io.ktor.server.routing.post
+import java.time.LocalDate
+
+fun Route.orderRoutes(service: OrderService, kitchenKey: String) {
+    get("/health") { call.respondText("ok") }
+
+    post("/orders") {
+        val request = call.receive<OrderRequest>()
+        when (val result = service.place(request)) {
+            is PlaceResult.Placed -> call.respond(HttpStatusCode.Created, result.order)
+            PlaceResult.TooLate -> call.respond(HttpStatusCode.Conflict, "ordering closed")
+            PlaceResult.Duplicate -> call.respond(HttpStatusCode.Conflict, "already ordered")
+        }
+    }
+
+    delete("/orders/{id}") {
+        val id = call.parameters["id"]?.toLongOrNull()
+            ?: return@delete call.respond(HttpStatusCode.BadRequest)
+        val status = if (service.cancel(id)) HttpStatusCode.NoContent else HttpStatusCode.Conflict
+        call.respond(status)
+    }
+
+    get("/kitchen/{date}") {
+        if (call.request.headers["X-Kitchen-Key"] != kitchenKey) {
+            return@get call.respond(HttpStatusCode.Unauthorized)
+        }
+        val date = runCatching { LocalDate.parse(call.parameters["date"]) }.getOrNull()
+            ?: return@get call.respond(HttpStatusCode.BadRequest)
+        call.respond(service.countsFor(date))
+    }
+}
+=== FILE src/main/kotlin/de/schule/lunch/OrderService.kt
+package de.schule.lunch
+
+import kotlinx.serialization.Serializable
+import java.time.Clock
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+
+@Serializable
+data class OrderRequest(val childId: Long, val date: String, val meal: String)
+
+@Serializable
+data class Order(val id: Long, val childId: Long, val date: String, val meal: String)
+
+sealed interface PlaceResult {
+    data class Placed(val order: Order) : PlaceResult
+    data object TooLate : PlaceResult
+    data object Duplicate : PlaceResult
+}
+
+class OrderService(private val repository: OrderRepository, private val clock: Clock) {
+    private val cutoff = LocalTime.of(8, 0)
+
+    fun place(request: OrderRequest): PlaceResult {
+        if (isClosed(LocalDate.parse(request.date))) return PlaceResult.TooLate
+        val order = repository.insert(request) ?: return PlaceResult.Duplicate
+        return PlaceResult.Placed(order)
+    }
+
+    fun cancel(id: Long): Boolean {
+        val order = repository.find(id) ?: return false
+        if (isClosed(LocalDate.parse(order.date))) return false
+        return repository.delete(id)
+    }
+
+    fun countsFor(date: LocalDate): Map<String, Int> = repository.countByMeal(date)
+
+    private fun isClosed(date: LocalDate) =
+        !LocalDateTime.now(clock).isBefore(date.atTime(cutoff))
+}
+=== FILE src/main/kotlin/de/schule/lunch/OrderRepository.kt
+package de.schule.lunch
+
+import java.sql.Date
+import java.time.LocalDate
+import javax.sql.DataSource
+
+interface OrderRepository {
+    fun insert(request: OrderRequest): Order?
+    fun find(id: Long): Order?
+    fun delete(id: Long): Boolean
+    fun countByMeal(date: LocalDate): Map<String, Int>
+}
+
+class PostgresOrderRepository(private val dataSource: DataSource) : OrderRepository {
+    override fun insert(request: OrderRequest): Order? = dataSource.connection.use { connection ->
+        val statement = connection.prepareStatement(
+            "INSERT INTO orders (child_id, meal_date, meal) VALUES (?, ?, ?) ON CONFLICT DO NOTHING RETURNING id"
+        )
+        statement.setLong(1, request.childId)
+        statement.setDate(2, Date.valueOf(request.date))
+        statement.setString(3, request.meal)
+        val rows = statement.executeQuery()
+        if (rows.next()) Order(rows.getLong(1), request.childId, request.date, request.meal) else null
+    }
+
+    override fun find(id: Long): Order? = dataSource.connection.use { connection ->
+        val statement = connection.prepareStatement("SELECT child_id, meal_date, meal FROM orders WHERE id = ?")
+        statement.setLong(1, id)
+        val rows = statement.executeQuery()
+        if (rows.next()) Order(id, rows.getLong(1), rows.getDate(2).toString(), rows.getString(3)) else null
+    }
+
+    override fun delete(id: Long): Boolean = dataSource.connection.use { connection ->
+        val statement = connection.prepareStatement("DELETE FROM orders WHERE id = ?")
+        statement.setLong(1, id)
+        statement.executeUpdate() == 1
+    }
+
+    override fun countByMeal(date: LocalDate): Map<String, Int> = dataSource.connection.use { connection ->
+        val statement = connection.prepareStatement("SELECT meal, count(*) FROM orders WHERE meal_date = ? GROUP BY meal")
+        statement.setDate(1, Date.valueOf(date))
+        val rows = statement.executeQuery()
+        buildMap { while (rows.next()) put(rows.getString(1), rows.getInt(2)) }
+    }
+}
+=== FILE src/main/resources/db/migration/V1__orders.sql
+CREATE TABLE orders (
+    id         BIGSERIAL PRIMARY KEY,
+    child_id   BIGINT NOT NULL,
+    meal_date  DATE NOT NULL,
+    meal       TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (child_id, meal_date)
+);
+
+CREATE INDEX orders_meal_date_idx ON orders (meal_date);
+=== FILE src/test/kotlin/de/schule/lunch/OrderServiceTest.kt
+package de.schule.lunch
+
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+
+class InMemoryOrderRepository : OrderRepository {
+    private val orders = mutableMapOf<Long, Order>()
+    private var nextId = 1L
+
+    override fun insert(request: OrderRequest): Order? {
+        if (orders.values.any { it.childId == request.childId && it.date == request.date }) return null
+        val order = Order(nextId++, request.childId, request.date, request.meal)
+        orders[order.id] = order
+        return order
+    }
+
+    override fun find(id: Long) = orders[id]
+    override fun delete(id: Long) = orders.remove(id) != null
+    override fun countByMeal(date: LocalDate) =
+        orders.values.filter { it.date == date.toString() }.groupingBy { it.meal }.eachCount()
+}
+
+class OrderServiceTest {
+    private fun serviceAt(instant: String) = OrderService(
+        InMemoryOrderRepository(),
+        Clock.fixed(Instant.parse(instant), ZoneId.of("Europe/Berlin")),
+    )
+
+    @Test
+    fun `accepts order before cutoff`() {
+        val result = serviceAt("2026-03-02T06:59:00Z").place(OrderRequest(1, "2026-03-02", "pasta"))
+        assertIs<PlaceResult.Placed>(result)
+    }
+
+    @Test
+    fun `rejects order at cutoff`() {
+        val result = serviceAt("2026-03-02T07:00:00Z").place(OrderRequest(1, "2026-03-02", "pasta"))
+        assertEquals(PlaceResult.TooLate, result)
+    }
+
+    @Test
+    fun `rejects second order for the same day`() {
+        val service = serviceAt("2026-03-01T12:00:00Z")
+        service.place(OrderRequest(1, "2026-03-02", "pasta"))
+        assertEquals(PlaceResult.Duplicate, service.place(OrderRequest(1, "2026-03-02", "curry")))
+    }
+}
+=== FILE docker-compose.yml
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: lunch
+      POSTGRES_USER: lunch
+      POSTGRES_PASSWORD: lunch
+    ports:
+      - "5432:5432"
+=== FILE Dockerfile
+FROM gradle:8.10-jdk21 AS build
+WORKDIR /app
+COPY . .
+RUN gradle buildFatJar --no-daemon
+
+FROM eclipse-temurin:21-jre
+COPY --from=build /app/build/libs/*-all.jar /app/app.jar
+USER 1000
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "/app/app.jar"]
+=== FILE deploy/chart/templates/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  replicas: {{ .Values.replicas }}
+  selector:
+    matchLabels:
+      app: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app: {{ .Release.Name }}
+    spec:
+      containers:
+        - name: app
+          image: "{{ .Values.image.repository }}:{{ required "image.tag is required" .Values.image.tag }}"
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - secretRef:
+                name: lunch-secrets
+          readinessProbe:
+            httpGet: { path: /health, port: 8080 }
+          livenessProbe:
+            httpGet: { path: /health, port: 8080 }
+            initialDelaySeconds: 30
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+=== FILE deploy/chart/values.yaml
+replicas: 1
+image:
+  repository: ghcr.io/schule-lunch/lunch-orders
+  tag: ""
+resources:
+  requests:
+    cpu: 100m
+    memory: 384Mi
+  limits:
+    memory: 512Mi
+=== FILE deploy/chart/values-prod.yaml
+replicas: 2
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    memory: 768Mi
+=== FILE .github/workflows/ci.yml
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew test
+
+  deploy-staging:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - run: docker build -t ghcr.io/schule-lunch/lunch-orders:${{ github.sha }} .
+      - run: docker push ghcr.io/schule-lunch/lunch-orders:${{ github.sha }}
+      - run: echo "${{ secrets.STAGING_KUBECONFIG }}" > kubeconfig
+      - run: helm upgrade --install lunch deploy/chart -n lunch-staging --set image.tag=${{ github.sha }} --kubeconfig kubeconfig
+=== NOTES
+- [user] Prefers short answers that lead with the result and leave the reasoning for when it's asked.
+- The ordering cutoff is 08:00 Europe/Berlin on the meal day, and it applies to cancellations as well as new orders.
+- Exactly 08:00 counts as closed, which `rejects order at cutoff` pins down.
+- Test instants are written in UTC, so 07:00Z in the March tests means 08:00 in Berlin.
+- The school office asked for the 08:00 cutoff because the caterer needs final counts by 08:30.
+- `./gradlew test` needs no running database because the tests use `InMemoryOrderRepository`, which lives in `OrderServiceTest.kt`.
+- `PostgresOrderRepository` has no test coverage, so SQL changes should be tried against the compose database before merging.
+- There are no route tests yet, although `ktor-server-test-host` is already in the dependencies.
+- For local work, start only the database with `docker compose up -d db` and then run `./gradlew run`.
+- [user] Writes to me in English or German; reply in whichever language the message came in.
+- Code, commit messages and docs stay in English, even though the domain and the users are German.
+- Flyway runs on application startup, so a broken migration shows up as a crash-looping pod.
+- Never edit `V1__orders.sql`; it has been applied in production, so schema changes go into a new `V2__` file.
+- One order per child per day is enforced by the unique constraint on `(child_id, meal_date)`, not by application logic.
+- `insert` returns null on conflict, and the service turns that into `PlaceResult.Duplicate`.
+- Both "ordering closed" and "already ordered" return 409, and the parent app tells them apart by the body text, so don't reword those strings.
+- The parent-facing web app lives in a separate repository that isn't checked out here.
+- A failed cancel returns 409 whether the order is missing or past the cutoff.
+- `meal` is free text with no validation, so a typo from a client shows up as its own line in the kitchen counts.
+- A menu table to validate meals against has been discussed but put off until after the school year.
+- A malformed `date` in POST /orders is not handled and ends up as a 500, unlike the kitchen route, which returns 400.
+- Order endpoints have no authentication in this service; the school's gateway handles parent login in front of it.
+- The service does not check that a `childId` belongs to the calling parent, which is a known gap the team wants closed on the gateway side.
+- The kitchen endpoint is protected only by the `X-Kitchen-Key` header compared against `KITCHEN_KEY`.
+- `KITCHEN_KEY` falls back to `dev-key` when unset, so check that the secret contains it whenever setting up a new namespace.
+- The `lunch-secrets` Secret is created by hand in each namespace and is not part of the chart.
+- `lunch-secrets` has to provide `DB_URL`, `DB_USER`, `DB_PASSWORD` and `KITCHEN_KEY`.
+- [user] Wants to be asked before anything is pushed or deployed.
+- Merging to `main` deploys to staging automatically, so treat a merge as a release to staging.
+- Production deploys are manual `helm upgrade` runs with `values-prod.yaml` and an explicit commit SHA as the image tag.
+- The chart fails on purpose when `image.tag` is empty.
+- The Helm release is called `lunch` in both `lunch-staging` and `lunch-prod`.
+- Staging uses the chart's default `values.yaml`; there is no `values-staging.yaml`.
+- Run `helm template lunch deploy/chart --set image.tag=test` after touching the chart, since CI doesn't lint it.
+- CI only runs tests and the staging deploy; there is no lint or formatting step.
+- Pull requests run the `test` job only.
+- The image is built inside Docker with the Gradle image's own `gradle` command, not the wrapper, so keep its version in step with the wrapper.
+- The container runs as UID 1000.
+- Heap is sized by `-XX:MaxRAMPercentage=75`, so changing the memory limit changes the heap too.
+- Production runs two replicas with a 768Mi limit, staging one with 512Mi.
+- No CPU limit is set on purpose, because throttling made JVM startup slow enough to fail the liveness probe.
+- The liveness probe waits 30 seconds, so check startup time before adding heavy work at boot.
+- `/health` returns "ok" without touching the database, so a pod can be Ready while Postgres is unreachable.
+- The team decided against a database check in liveness to avoid restart loops during database maintenance.
+- The Hikari pool is capped at 5 per pod because staging and other school services share a small Postgres instance.
+- Production Postgres is managed by the municipality's IT, and schema-changing releases should be announced to them a few days ahead.
+- [user] Doesn't want new dependencies added without a short word on why they're needed.
+- The project uses plain JDBC on purpose; don't suggest Exposed or another ORM.
+- There is no dependency injection framework, and `main` wires everything by hand.
+- JDBC calls block the request thread, which the team accepts at the current load of a few hundred orders a day.
+- Load peaks between 07:30 and 08:00, so avoid deploying to production in that window.
+- Time-dependent logic goes through the injected `Clock`; don't call `LocalDateTime.now()` without it.
+- Dates travel as ISO strings in the request and response models and are parsed to `LocalDate` in the service.
+- Ktor artifacts carry no version numbers because the `io.ktor.plugin` Gradle plugin supplies them.
+- The JDK is 21 in the toolchain, the Dockerfile and CI, so upgrade all three together.
+- Holidays and weekends are not blocked by the backend; the parent app only offers school days.
+- Orders for dates far in the future are accepted, and nobody has asked for a limit so far.
+- Allergy information is deliberately kept out of this service because of data protection concerns.
+- Don't log child IDs together with meal choices, since meal choices can reveal religion or health.
+- [user] Likes small, focused commits with an imperative subject line and no emoji.
+- Branches are named `feature/...` or `fix/...` and get squash-merged.
+- Changes to the API table in the README should go in the same pull request as the route change.
+- The kitchen staff read the counts through a small script on their own machine, so changing the response shape of `/kitchen/{date}` needs a heads-up to them.
+- `/kitchen/{date}` returns a bare JSON object of meal to count, and a day without orders gives `{}`.
+- Meals with zero orders are simply absent from the counts.
+- Rolling back production is `helm rollback lunch -n lunch-prod`, which does not undo database migrations.
+- New migrations should stay backward compatible, because old and new pods run side by side during a rollout.
+- The staging database holds only made-up children; never copy production data into it.
+- [user] Works on macOS with zsh.
+- The first `./gradlew test` after a clean checkout is slow because of the toolchain and dependency download, so don't mistake it for a hang.
+- When adding a method to `OrderRepository`, the in-memory fake in the test file has to be updated too.
+- The winter and summer offsets differ for Berlin, so any new cutoff test should state which side of the DST change it is on.
+- A per-school cutoff time is a likely future request, as a second school has shown interest.
+- `created_at` is stored but never read by the application; the office uses it when parents dispute an order.
+- Cancelling deletes the row, so there is no history of cancelled orders.
+- [user] Dislikes unrequested refactoring mixed into a bug fix; mention what you noticed and leave it for a separate change.

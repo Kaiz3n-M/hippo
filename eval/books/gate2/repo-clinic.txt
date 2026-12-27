@@ -1,0 +1,945 @@
+=== FILE README.md
+# Clinic appointments
+
+Online booking for our clinics. Patients pick a practitioner and a half-hour slot, get a confirmation email, a reminder the day before, and a link to cancel.
+
+- `backend/`: Django REST API and Celery tasks
+- `frontend/`: React booking widget, imported by the clinic website (separate repo)
+- `nginx/`: reverse proxy, runs next to the API in the same pod
+- `k8s/`: production manifests
+
+## Local development
+
+    cd backend
+    python -m venv .venv && . .venv/bin/activate
+    pip install -r requirements.txt
+    export DJANGO_SETTINGS_MODULE=config.settings PYTHONPATH=. DEBUG=1
+    django-admin migrate
+    django-admin runserver
+
+Without `POSTGRES_HOST` the app uses SQLite. For the worker you need Redis:
+
+    docker run -p 6379:6379 redis:7
+    celery -A config worker -B -l info
+
+## Tests
+
+    cd backend && pytest
+
+## Deploy
+
+CI pushes the image on every merge to `main`. Then:
+
+    kubectl create configmap nginx-conf --from-file=nginx/default.conf -n clinic --dry-run=client -o yaml | kubectl apply -f -
+    kubectl apply -f k8s/app.yaml
+    kubectl -n clinic set image deploy/api api=ghcr.io/example-clinic/appointments:<sha>
+    kubectl -n clinic set image deploy/worker worker=ghcr.io/example-clinic/appointments:<sha>
+    kubectl -n clinic set image deploy/beat beat=ghcr.io/example-clinic/appointments:<sha>
+    kubectl -n clinic exec deploy/api -c api -- django-admin migrate
+=== FILE backend/requirements.txt
+Django==5.1.4
+djangorestframework==3.15.2
+celery[redis]==5.4.0
+psycopg[binary]==3.2.3
+gunicorn==23.0.0
+pytest==8.3.4
+pytest-django==4.9.0
+ruff==0.8.4
+=== FILE backend/Dockerfile
+FROM python:3.12-slim
+
+WORKDIR /app
+ENV PYTHONUNBUFFERED=1 PYTHONPATH=/app DJANGO_SETTINGS_MODULE=config.settings
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY . .
+RUN useradd --system app
+USER app
+
+CMD ["gunicorn", "django.core.wsgi:get_wsgi_application()", "--bind", "0.0.0.0:8000", "--workers", "3", "--timeout", "30"]
+=== FILE backend/pytest.ini
+[pytest]
+DJANGO_SETTINGS_MODULE = config.settings
+pythonpath = .
+testpaths = tests
+=== FILE backend/config/__init__.py
+from .celery import app as celery_app
+
+__all__ = ["celery_app"]
+=== FILE backend/config/settings.py
+import os
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+DEBUG = os.environ.get("DEBUG") == "1"
+SECRET_KEY = os.environ.get("SECRET_KEY", "dev-insecure-key")
+ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
+
+INSTALLED_APPS = [
+    "django.contrib.contenttypes",
+    "django.contrib.auth",
+    "rest_framework",
+    "appointments",
+]
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "django.middleware.common.CommonMiddleware",
+]
+ROOT_URLCONF = "config.urls"
+
+if os.environ.get("POSTGRES_HOST"):
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "HOST": os.environ["POSTGRES_HOST"],
+            "NAME": os.environ.get("POSTGRES_DB", "clinic"),
+            "USER": os.environ.get("POSTGRES_USER", "clinic"),
+            "PASSWORD": os.environ["POSTGRES_PASSWORD"],
+        }
+    }
+else:
+    DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "db.sqlite3"}}
+
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+USE_TZ = True
+TIME_ZONE = "UTC"
+
+REST_FRAMEWORK = {
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    "DEFAULT_THROTTLE_RATES": {"booking": "20/hour"},
+    "NUM_PROXIES": 2,
+}
+
+EMAIL_BACKEND = os.environ.get("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
+EMAIL_PORT = 587
+EMAIL_USE_TLS = True
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+DEFAULT_FROM_EMAIL = "appointments@clinic.example"
+PUBLIC_URL = os.environ.get("PUBLIC_URL", "http://localhost:5173")
+
+CELERY_BROKER_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
+CELERY_TASK_ACKS_LATE = True
+CELERY_BEAT_SCHEDULE = {
+    "send-due-reminders": {
+        "task": "appointments.tasks.send_due_reminders",
+        "schedule": 15 * 60,
+    }
+}
+=== FILE backend/config/celery.py
+import os
+
+from celery import Celery
+
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
+
+app = Celery("clinic")
+app.config_from_object("django.conf:settings", namespace="CELERY")
+app.autodiscover_tasks()
+=== FILE backend/config/urls.py
+from django.http import JsonResponse
+from django.urls import include, path
+from rest_framework.routers import SimpleRouter
+
+from appointments.api import AppointmentViewSet, slots
+
+router = SimpleRouter()
+router.register("appointments", AppointmentViewSet, basename="appointment")
+
+
+def healthz(request):
+    return JsonResponse({"ok": True})
+
+
+urlpatterns = [
+    path("healthz", healthz),
+    path("api/practitioners/<int:practitioner_id>/slots/", slots),
+    path("api/", include(router.urls)),
+]
+=== FILE backend/appointments/__init__.py
+=== FILE backend/appointments/models.py
+import uuid
+
+from django.db import models
+
+
+class Clinic(models.Model):
+    name = models.CharField(max_length=120)
+    timezone = models.CharField(max_length=64, default="Europe/Rome")
+
+
+class Practitioner(models.Model):
+    clinic = models.ForeignKey(Clinic, on_delete=models.PROTECT, related_name="practitioners")
+    name = models.CharField(max_length=120)
+    active = models.BooleanField(default=True)
+
+
+class Appointment(models.Model):
+    class Status(models.TextChoices):
+        BOOKED = "booked"
+        CANCELLED = "cancelled"
+
+    practitioner = models.ForeignKey(Practitioner, on_delete=models.PROTECT)
+    patient_name = models.CharField(max_length=120)
+    patient_email = models.EmailField()
+    starts_at = models.DateTimeField()
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.BOOKED)
+    cancel_token = models.UUIDField(default=uuid.uuid4, editable=False)
+    reminder_sent_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["practitioner", "starts_at"],
+                condition=models.Q(status="booked"),
+                name="one_booking_per_slot",
+            )
+        ]
+=== FILE backend/appointments/migrations/__init__.py
+=== FILE backend/appointments/migrations/0001_initial.py
+import uuid
+
+import django.db.models.deletion
+from django.db import migrations, models
+
+
+def pk():
+    return models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")
+
+
+class Migration(migrations.Migration):
+    initial = True
+    dependencies = []
+
+    operations = [
+        migrations.CreateModel(
+            name="Clinic",
+            fields=[
+                ("id", pk()),
+                ("name", models.CharField(max_length=120)),
+                ("timezone", models.CharField(default="Europe/Rome", max_length=64)),
+            ],
+        ),
+        migrations.CreateModel(
+            name="Practitioner",
+            fields=[
+                ("id", pk()),
+                ("name", models.CharField(max_length=120)),
+                ("active", models.BooleanField(default=True)),
+                ("clinic", models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name="practitioners", to="appointments.clinic")),
+            ],
+        ),
+        migrations.CreateModel(
+            name="Appointment",
+            fields=[
+                ("id", pk()),
+                ("patient_name", models.CharField(max_length=120)),
+                ("patient_email", models.EmailField(max_length=254)),
+                ("starts_at", models.DateTimeField()),
+                ("status", models.CharField(choices=[("booked", "Booked"), ("cancelled", "Cancelled")], default="booked", max_length=12)),
+                ("cancel_token", models.UUIDField(default=uuid.uuid4, editable=False)),
+                ("reminder_sent_at", models.DateTimeField(blank=True, null=True)),
+                ("created_at", models.DateTimeField(auto_now_add=True)),
+                ("practitioner", models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, to="appointments.practitioner")),
+            ],
+        ),
+        migrations.AddConstraint(
+            model_name="appointment",
+            constraint=models.UniqueConstraint(condition=models.Q(("status", "booked")), fields=("practitioner", "starts_at"), name="one_booking_per_slot"),
+        ),
+    ]
+=== FILE backend/appointments/services.py
+from datetime import datetime, time, timedelta
+from zoneinfo import ZoneInfo
+
+from django.db import IntegrityError, transaction
+from django.utils import timezone
+
+from .models import Appointment, Practitioner
+
+OPENING = time(9, 0)
+CLOSING = time(17, 0)
+SLOT = timedelta(minutes=30)
+CANCEL_NOTICE = timedelta(hours=24)
+
+
+class BookingError(Exception):
+    pass
+
+
+def day_slots(practitioner, day):
+    tz = ZoneInfo(practitioner.clinic.timezone)
+    current = datetime.combine(day, OPENING, tz)
+    end = datetime.combine(day, CLOSING, tz)
+    while current < end:
+        yield current
+        current += SLOT
+
+
+def free_slots(practitioner, day):
+    candidates = list(day_slots(practitioner, day))
+    taken = set(
+        Appointment.objects.filter(
+            practitioner=practitioner,
+            status=Appointment.Status.BOOKED,
+            starts_at__in=candidates,
+        ).values_list("starts_at", flat=True)
+    )
+    now = timezone.now()
+    return [slot for slot in candidates if slot > now and slot not in taken]
+
+
+@transaction.atomic
+def book(*, practitioner, patient_name, patient_email, starts_at):
+    from .tasks import send_confirmation
+
+    practitioner = Practitioner.objects.select_for_update().get(pk=practitioner.pk)
+    local_day = starts_at.astimezone(ZoneInfo(practitioner.clinic.timezone)).date()
+    if not practitioner.active or starts_at not in free_slots(practitioner, local_day):
+        raise BookingError("This slot is not available.")
+    try:
+        appointment = Appointment.objects.create(
+            practitioner=practitioner,
+            patient_name=patient_name,
+            patient_email=patient_email,
+            starts_at=starts_at,
+        )
+    except IntegrityError:
+        raise BookingError("This slot is not available.")
+    transaction.on_commit(lambda: send_confirmation.delay(appointment.pk))
+    return appointment
+
+
+def cancel(appointment):
+    if appointment.status == Appointment.Status.CANCELLED:
+        return
+    if appointment.starts_at - timezone.now() < CANCEL_NOTICE:
+        raise BookingError("Appointments can only be cancelled 24 hours in advance.")
+    appointment.status = Appointment.Status.CANCELLED
+    appointment.save(update_fields=["status"])
+=== FILE backend/appointments/api.py
+from django.shortcuts import get_object_or_404
+from django.utils.dateparse import parse_date
+from rest_framework import mixins, serializers, viewsets
+from rest_framework.decorators import action, api_view
+from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
+
+from . import services
+from .models import Appointment, Practitioner
+
+
+class AppointmentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Appointment
+        fields = ["id", "practitioner", "patient_name", "patient_email", "starts_at", "status"]
+        read_only_fields = ["status"]
+        validators = []
+
+    def create(self, validated_data):
+        try:
+            return services.book(**validated_data)
+        except services.BookingError as error:
+            raise serializers.ValidationError({"starts_at": [str(error)]})
+
+
+class AppointmentViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):
+    queryset = Appointment.objects.all()
+    serializer_class = AppointmentSerializer
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "booking"
+
+    @action(detail=True, methods=["post"])
+    def cancel(self, request, pk=None):
+        appointment = self.get_object()
+        if request.data.get("token") != str(appointment.cancel_token):
+            return Response(status=404)
+        try:
+            services.cancel(appointment)
+        except services.BookingError as error:
+            return Response({"detail": str(error)}, status=409)
+        return Response({"status": appointment.status})
+
+
+@api_view(["GET"])
+def slots(request, practitioner_id):
+    practitioner = get_object_or_404(Practitioner, pk=practitioner_id, active=True)
+    try:
+        day = parse_date(request.query_params.get("date", ""))
+    except ValueError:
+        day = None
+    if day is None:
+        return Response({"detail": "date must be YYYY-MM-DD"}, status=400)
+    return Response({"slots": [s.isoformat() for s in services.free_slots(practitioner, day)]})
+=== FILE backend/appointments/tasks.py
+from datetime import timedelta
+from smtplib import SMTPException
+from zoneinfo import ZoneInfo
+
+from celery import shared_task
+from django.conf import settings
+from django.core.mail import send_mail
+from django.utils import timezone
+
+from .models import Appointment
+
+
+def _when(appointment):
+    tz = ZoneInfo(appointment.practitioner.clinic.timezone)
+    return appointment.starts_at.astimezone(tz).strftime("%d/%m/%Y %H:%M")
+
+
+def _send(appointment, subject):
+    link = f"{settings.PUBLIC_URL}/cancel/{appointment.pk}?token={appointment.cancel_token}"
+    body = f"Your appointment with {appointment.practitioner.name} is on {_when(appointment)}.\n\nCancel: {link}"
+    send_mail(subject, body, None, [appointment.patient_email])
+
+
+@shared_task(autoretry_for=(SMTPException, OSError), retry_backoff=True, max_retries=5)
+def send_confirmation(appointment_id):
+    _send(Appointment.objects.get(pk=appointment_id), "Appointment confirmed")
+
+
+@shared_task
+def send_due_reminders():
+    now = timezone.now()
+    due = Appointment.objects.filter(
+        status=Appointment.Status.BOOKED,
+        reminder_sent_at__isnull=True,
+        starts_at__gt=now,
+        starts_at__lte=now + timedelta(hours=24),
+    )
+    sent = 0
+    for appointment in due:
+        claimed = Appointment.objects.filter(pk=appointment.pk, reminder_sent_at__isnull=True).update(reminder_sent_at=now)
+        if not claimed:
+            continue
+        try:
+            _send(appointment, "Appointment reminder")
+        except (SMTPException, OSError):
+            Appointment.objects.filter(pk=appointment.pk).update(reminder_sent_at=None)
+            continue
+        sent += 1
+    return sent
+=== FILE backend/tests/test_appointments.py
+from datetime import datetime, time, timedelta
+from zoneinfo import ZoneInfo
+
+import pytest
+from django.utils import timezone
+
+from appointments import services, tasks
+from appointments.models import Appointment, Clinic, Practitioner
+
+pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture
+def practitioner():
+    clinic = Clinic.objects.create(name="Centro")
+    return Practitioner.objects.create(clinic=clinic, name="Dr. Bianchi")
+
+
+@pytest.fixture(autouse=True)
+def queued(monkeypatch):
+    calls = []
+    monkeypatch.setattr(tasks.send_confirmation, "delay", calls.append)
+    return calls
+
+
+def slot(days=7, hour=10):
+    day = timezone.localdate() + timedelta(days=days)
+    return datetime.combine(day, time(hour), ZoneInfo("Europe/Rome"))
+
+
+def book(practitioner, starts_at):
+    return services.book(practitioner=practitioner, patient_name="Ada", patient_email="ada@example.com", starts_at=starts_at)
+
+
+def test_booking_queues_confirmation(practitioner, queued, django_capture_on_commit_callbacks):
+    with django_capture_on_commit_callbacks(execute=True):
+        appointment = book(practitioner, slot())
+    assert queued == [appointment.pk]
+
+
+def test_slot_cannot_be_booked_twice(practitioner):
+    book(practitioner, slot())
+    with pytest.raises(services.BookingError):
+        book(practitioner, slot())
+
+
+def test_outside_opening_hours_is_rejected(practitioner):
+    with pytest.raises(services.BookingError):
+        book(practitioner, slot(hour=18))
+
+
+def test_cancel_frees_the_slot(practitioner):
+    services.cancel(book(practitioner, slot()))
+    assert slot() in services.free_slots(practitioner, slot().date())
+
+
+def test_reminder_is_sent_once(practitioner, mailoutbox):
+    Appointment.objects.create(
+        practitioner=practitioner,
+        patient_name="Ada",
+        patient_email="ada@example.com",
+        starts_at=timezone.now() + timedelta(hours=3),
+    )
+    assert tasks.send_due_reminders() == 1
+    assert tasks.send_due_reminders() == 0
+    assert len(mailoutbox) == 1
+
+
+def test_cancel_requires_token(practitioner, client):
+    appointment = book(practitioner, slot())
+    response = client.post(f"/api/appointments/{appointment.pk}/cancel/", {"token": "wrong"})
+    assert response.status_code == 404
+=== FILE frontend/package.json
+{
+  "name": "@example-clinic/booking-widget",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "main": "src/BookingForm.jsx",
+  "scripts": {
+    "format": "prettier --write src",
+    "format:check": "prettier --check src"
+  },
+  "peerDependencies": {
+    "react": "^18.3.0"
+  },
+  "devDependencies": {
+    "prettier": "3.4.2"
+  }
+}
+=== FILE frontend/src/api.js
+const BASE = "/api";
+
+export async function fetchSlots(practitionerId, date) {
+  const response = await fetch(`${BASE}/practitioners/${practitionerId}/slots/?date=${date}`);
+  if (!response.ok) throw new Error("Could not load times.");
+  return (await response.json()).slots;
+}
+
+export async function createAppointment(payload) {
+  const response = await fetch(`${BASE}/appointments/`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await response.json();
+  if (response.status === 429) throw new Error("Too many attempts. Try again later.");
+  if (!response.ok) throw new Error(data.starts_at?.[0] ?? "Booking failed.");
+  return data;
+}
+=== FILE frontend/src/BookingForm.jsx
+import { useEffect, useState } from "react";
+import { createAppointment, fetchSlots } from "./api.js";
+
+export default function BookingForm({ practitionerId }) {
+  const [date, setDate] = useState("");
+  const [slots, setSlots] = useState([]);
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    if (!date) return;
+    let stale = false;
+    fetchSlots(practitionerId, date)
+      .then((result) => !stale && setSlots(result))
+      .catch((error) => !stale && setMessage(error.message));
+    return () => {
+      stale = true;
+    };
+  }, [practitionerId, date]);
+
+  async function submit(event) {
+    event.preventDefault();
+    const form = Object.fromEntries(new FormData(event.target));
+    try {
+      await createAppointment({ ...form, practitioner: practitionerId });
+      setMessage("Booked. Check your email.");
+    } catch (error) {
+      setMessage(error.message);
+    }
+  }
+
+  return (
+    <form onSubmit={submit}>
+      <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+      <select name="starts_at" required>
+        {slots.map((s) => (
+          <option key={s} value={s}>
+            {s.slice(11, 16)}
+          </option>
+        ))}
+      </select>
+      <input name="patient_name" placeholder="Full name" required />
+      <input name="patient_email" type="email" placeholder="Email" required />
+      <button type="submit">Book</button>
+      <p role="status">{message}</p>
+    </form>
+  );
+}
+=== FILE nginx/default.conf
+limit_req_zone $binary_remote_addr zone=api:10m rate=10r/s;
+
+server {
+    listen 8080;
+    client_max_body_size 64k;
+
+    location = /healthz {
+        access_log off;
+        proxy_pass http://127.0.0.1:8000;
+        proxy_set_header Host $host;
+    }
+
+    location /api/ {
+        limit_req zone=api burst=20 nodelay;
+        proxy_pass http://127.0.0.1:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_read_timeout 35s;
+    }
+
+    location / {
+        return 404;
+    }
+}
+=== FILE k8s/app.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: api, namespace: clinic}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: api}}
+  template:
+    metadata: {labels: {app: api}}
+    spec:
+      containers:
+        - name: api
+          image: ghcr.io/example-clinic/appointments:latest
+          envFrom: [{secretRef: {name: clinic-env}}]
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 512Mi}
+        - name: nginx
+          image: nginx:1.27-alpine
+          ports: [{containerPort: 8080}]
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+              httpHeaders: [{name: Host, value: booking.clinic.example}]
+          volumeMounts: [{name: nginx-conf, mountPath: /etc/nginx/conf.d}]
+      volumes:
+        - name: nginx-conf
+          configMap: {name: nginx-conf}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: api, namespace: clinic}
+spec:
+  selector: {app: api}
+  ports: [{port: 80, targetPort: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: worker, namespace: clinic}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: worker}}
+  template:
+    metadata: {labels: {app: worker}}
+    spec:
+      containers:
+        - name: worker
+          image: ghcr.io/example-clinic/appointments:latest
+          command: ["celery", "-A", "config", "worker", "-l", "info", "--concurrency", "2"]
+          envFrom: [{secretRef: {name: clinic-env}}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: beat, namespace: clinic}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: beat}}
+  template:
+    metadata: {labels: {app: beat}}
+    spec:
+      containers:
+        - name: beat
+          image: ghcr.io/example-clinic/appointments:latest
+          command: ["celery", "-A", "config", "beat", "-l", "info", "-s", "/tmp/celerybeat-schedule"]
+          envFrom: [{secretRef: {name: clinic-env}}]
+=== FILE .github/workflows/ci.yml
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: {POSTGRES_USER: clinic, POSTGRES_PASSWORD: clinic, POSTGRES_DB: clinic}
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env: {POSTGRES_HOST: localhost, POSTGRES_PASSWORD: clinic}
+    defaults: {run: {working-directory: backend}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements.txt
+      - run: ruff check --line-length 160 .
+      - run: pytest
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults: {run: {working-directory: frontend}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 20}
+      - run: npm install
+      - run: npm run format:check
+
+  image:
+    if: github.ref == 'refs/heads/main'
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    permissions: {contents: read, packages: write}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with: {registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}"}
+      - uses: docker/build-push-action@v6
+        with: {context: backend, push: true, tags: "ghcr.io/example-clinic/appointments:${{ github.sha }}"}
+=== NOTES
+- [user] Prefers short answers that lead with the result and leave the reasoning for when it is asked.
+- [user] Wants to see a plan before any change that touches more than three files.
+- Backend commands are run from `backend/`; `pytest.ini` lives there and running pytest from the repo root misses it.
+- There is no `manage.py`; use `django-admin` with `DJANGO_SETTINGS_MODULE=config.settings` and `PYTHONPATH=.`.
+- Local development falls back to SQLite whenever `POSTGRES_HOST` is unset.
+- CI runs the tests against Postgres 16, so a green SQLite run locally is not the final word.
+- `select_for_update` does nothing on SQLite, which means the locking in `book()` is only real on Postgres.
+- All booking rules belong in `appointments/services.py`; the API layer only translates errors into responses.
+- Priya asked that views never create `Appointment` rows directly and always go through `services.book`.
+- `BookingError` is the one domain exception, mapped to 400 on create and 409 on cancel.
+- [user] Dislikes new dependencies when the standard library or Django already does the job.
+- Opening hours are hardcoded as 09:00 to 17:00 in `services.py`, the same for every clinic and every day of the week.
+- Slots are 30 minutes long, so the last bookable start of a day is 16:30.
+- Weekends are currently bookable as far as the code is concerned; Marta knows and says clinics handle it by phone for now.
+- Per-practitioner working hours are on the wishlist but nobody has started on them.
+- Times are stored in UTC and converted with the clinic's `timezone` field, which defaults to Europe/Rome.
+- Use `zoneinfo.ZoneInfo` for time zones; pytz is not a dependency.
+- `timezone.localdate()` returns the UTC date here because `TIME_ZONE` is UTC, not the clinic's date.
+- The test helper `slot()` books seven days ahead by default, which keeps tests clear of the 24-hour cancel window.
+- The cancel notice period is `CANCEL_NOTICE` in `services.py`, currently 24 hours.
+- [user] Likes commit messages in the imperative with a short subject and no emoji.
+- Cancelling an already cancelled appointment is a silent success on purpose, because patients click the email link twice.
+- A wrong cancel token returns 404 and not 403, so that appointment IDs can't be probed.
+- The cancel endpoint takes the token in the POST body as `token`.
+- The emailed cancel link points at `PUBLIC_URL/cancel/<id>?token=...`, and that page lives in the website repo, not here.
+- Changing the shape of the cancel URL needs a matching change in the clinic website repo.
+- `PUBLIC_URL` defaults to `http://localhost:5173`, so a missing value in production would send patients dead links.
+- The `one_booking_per_slot` constraint is partial on `status="booked"`, which is why a cancelled slot can be rebooked.
+- `AppointmentSerializer` sets `validators = []` so DRF doesn't reject a slot through the model constraint before `services.book` gets to decide.
+- An `IntegrityError` in `book()` is turned into the same message as an unavailable slot.
+- [user] Asks that tests are run before anything is reported as done.
+- `send_confirmation` is queued with `transaction.on_commit`, never inside the transaction.
+- Tests that expect the confirmation to be queued need `django_capture_on_commit_callbacks(execute=True)`.
+- The autouse `queued` fixture patches `send_confirmation.delay`, so tests don't need Redis.
+- Pass IDs to Celery tasks, not model instances.
+- `send_confirmation` retries on `SMTPException` and `OSError` with backoff, at most five times.
+- `send_due_reminders` claims each row by setting `reminder_sent_at` before sending, so two overlapping runs don't email a patient twice.
+- If sending a reminder fails, `reminder_sent_at` is reset to null and the next run tries again.
+- Reminders cover anything starting within the next 24 hours, so a same-day booking gets one within about 15 minutes.
+- Because of `CELERY_TASK_ACKS_LATE`, any new task has to be safe to run twice.
+- [user] Works on macOS with zsh.
+- A confirmation can in rare cases be sent twice if a worker dies mid-task; the team has accepted that.
+- The beat schedule is defined in `settings.py`, not in the database, and django-celery-beat is not installed.
+- Beat must stay at one replica or reminder runs get scheduled twice.
+- The beat Deployment uses the `Recreate` strategy so a rollout never has two schedulers alive.
+- Beat writes its schedule file to `/tmp` because the container runs as a non-root user and `/app` isn't writable.
+- Locally, `celery -A config worker -B` runs worker and beat in one process; don't copy that into k8s.
+- Redis serves only as the Celery broker; there is no result backend configured.
+- Task return values like the reminder count are therefore only visible in the worker log and in tests.
+- Emails go to the console by default; production sets `EMAIL_BACKEND` to SMTP through the `clinic-env` secret.
+- [user] Prefers `rg` over `grep` when searching the code.
+- Email subjects and bodies are in English for now, though the clinics are in Italy and Marta wants Italian later.
+- Dates in emails are formatted day/month/year on purpose.
+- The sender address is `appointments@clinic.example`, set as `DEFAULT_FROM_EMAIL`.
+- `send_mail` is called with `None` as the sender so that the default from-address applies.
+- Never put real patient names or emails in tests, fixtures or bug reports; use Ada and example.com.
+- Patient data is health-related under GDPR, so don't paste production rows into chat or tickets.
+- Don't log `patient_email` or `patient_name`; log the appointment ID.
+- The API deliberately has no list or retrieve endpoint for appointments, since there is no authentication.
+- Any endpoint that returns patient data needs authentication designed first; raise it with Priya before writing code.
+- [user] Would rather be asked than have the agent guess when a requirement is ambiguous.
+- `cancel_token` is never returned by the API; it only reaches the patient by email.
+- The POST response for a new appointment includes `id`, `practitioner`, patient fields, `starts_at` and `status`.
+- There is no Django admin installed, so clinics and practitioners are created through `django-admin shell`.
+- Staff tooling is a future project, and adding `django.contrib.admin` would also mean serving static files.
+- `django.contrib.auth` is installed only because DRF expects it; there are no staff logins.
+- Only JSON is rendered, so the DRF browsable API will not show up in the browser.
+- Booking is throttled to 20 per hour per client through the `booking` scope.
+- The throttle also covers the cancel action, since both live on `AppointmentViewSet`.
+- No `CACHES` setting exists, so DRF throttle counts are per gunicorn process and the real limit is looser than 20 per hour.
+- `NUM_PROXIES` is 2 to account for the ingress and the nginx sidecar; changing the proxy chain means revisiting it.
+- [user] Reviews diffs carefully and objects to unrelated reformatting mixed into a fix.
+- nginx separately limits `/api/` to 10 requests per second with a burst of 20.
+- nginx's own limit is keyed on `$binary_remote_addr`, which behind the ingress is the ingress address unless real-IP handling is added.
+- Rejections from nginx's `limit_req` come back as 503 with an HTML body, not the 429 that the widget knows how to explain.
+- The widget reads JSON before checking the status, so an HTML error page surfaces as a parse error message.
+- `fetchSlots` shows one generic message for any failure.
+- The widget only reads the `starts_at` error from a failed booking; other field errors show as "Booking failed."
+- nginx answers 404 to everything except `/api/` and `/healthz`.
+- A new top-level backend route needs its own `location` block in `nginx/default.conf` or it will 404 in production while working locally.
+- Request bodies are capped at 64k in nginx.
+- nginx's `proxy_read_timeout` of 35s sits just above gunicorn's 30s timeout; keep that order.
+- [user] Usually works in small branches and opens a pull request early.
+- The nginx config reaches the cluster as the `nginx-conf` ConfigMap, created from the file by hand during deploy.
+- Editing `nginx/default.conf` does nothing in production until the ConfigMap is re-applied and the api pods restarted.
+- Restart the api pods with `kubectl -n clinic rollout restart deploy/api` after a ConfigMap-only change.
+- Applying `k8s/app.yaml` resets the images to `latest`, so always follow it with the three `set image` commands.
+- CI only tags images with the commit SHA and never pushes `latest`.
+- Deploys are manual; merging to `main` builds and pushes the image and nothing more.
+- Migrations run after the rollout, so a schema change must be compatible with the old and new code both.
+- For a column removal, ship the code that stops using it first and drop it in a later release.
+- Everything in the cluster lives in the `clinic` namespace.
+- All environment variables in production come from the single Secret `clinic-env`, which is not in the repo.
+- [user] Is comfortable with Django but asks for more explanation on Kubernetes topics.
+- A new required setting has to be added to `clinic-env` before the deploy, so mention it in the PR description.
+- `SECRET_KEY` has an insecure development default, so production depends on the secret providing it.
+- `ALLOWED_HOSTS` is a comma-separated list and in production must include `booking.clinic.example`.
+- The readiness probe sends a `Host` header because the kubelet would otherwise use the pod IP, which Django rejects.
+- If pods are stuck unready with 400s on `/healthz`, check `ALLOWED_HOSTS` first.
+- `/healthz` only proves that Django answers; it checks neither Postgres nor Redis.
+- The readiness probe is on the nginx container and reaches gunicorn through it.
+- There are no liveness probes in the manifests.
+- The api Deployment runs two replicas, and so does the worker.
+- [user] Likes to be told plainly when something was not verified.
+- The api container has a 512Mi memory limit and three gunicorn workers.
+- The worker runs with `--concurrency 2`.
+- The worker and beat containers set no resource requests or limits.
+- The Ingress and TLS certificate are managed by Tom outside this repo.
+- Postgres in production is a managed instance, not something running in the cluster.
+- Redis in production is also managed outside these manifests.
+- Tom is the person to ask about anything in the cluster, DNS or secrets.
+- Priya owns the backend and reviews changes to booking logic.
+- Marta is the contact for what the clinics actually want.
+- [user] Prefers British spelling in documentation and commit messages.
+- The team is small and there is no staging environment, so CI and local runs are the only rehearsal before production.
+- Because there is no staging, avoid Friday deploys.
+- Lint is `ruff check --line-length 160 .` from `backend/`; there is no ruff config file, so the flag matters.
+- Plain `ruff check` uses a shorter default line length, though E501 isn't in ruff's default rules anyway.
+- The long lines in the migration are fine; don't rewrap them.
+- The backend has no formatter check in CI, only lint.
+- The frontend's only CI check is Prettier.
+- There are no frontend tests, so widget changes have to be tried by hand in the website repo.
+- The widget has no build step here; `main` in `package.json` points straight at the JSX source.
+- [user] Doesn't want the agent to push or open pull requests without being told to.
+- React is a peer dependency, so the website decides the exact React version within 18.3 and up.
+- The frontend has no lockfile, and CI uses `npm install` rather than `npm ci`.
+- The widget calls relative `/api` URLs, so the website has to serve the API under its own origin.
+- There is no CORS configuration on the backend; a cross-origin caller would fail.
+- `practitionerId` is passed into `BookingForm` by the host page, as there is no endpoint that lists practitioners.
+- The time shown in the dropdown is sliced from the ISO string, so it is clinic local time regardless of the patient's browser.
+- Don't convert slot strings through `new Date()` for display, or patients abroad will see shifted times.
+- The `stale` flag in the slots effect stops a slow response for an old date from overwriting a newer one.
+- The slot list is not refreshed after a successful booking.
+- [user] Keeps a personal to-do list outside the repo and does not want TODO comments added to code.
+- Run `npm run format` in `frontend/` before committing widget changes.
+- The package version is 0.4.0, and Marta's website contact expects a bump when the widget's props or behaviour change.
+- The slots endpoint needs `date=YYYY-MM-DD` and answers 400 for anything it can't parse, including impossible dates.
+- Inactive practitioners give 404 on the slots endpoint and "not available" on booking.
+- To retire a practitioner set `active=False`; `PROTECT` blocks deleting one who has appointments.
+- Deactivating a practitioner does not cancel their future appointments or stop the reminders.
+- Past slots are filtered out in `free_slots`, so booking in the past is rejected by the same check.
+- `book()` validates by membership in `free_slots`, which makes that function the single definition of availability.
+- A starting time off the half-hour grid is rejected like any other unavailable slot.
+- `services.py` imports `send_confirmation` inside `book()`; leave it there unless the module dependencies are reorganised.
+- [user] Appreciates a one-line summary of the risk when the agent proposes a migration.
+- The clinic's `timezone` is a free text field, so a typo there makes slot lookups fail with a 500.
+- New migrations should be generated with `django-admin makemigrations appointments`, not written by hand.
+- `appointments` has no `apps.py`; Django's default app config is enough.
+- Gunicorn starts from `django.core.wsgi:get_wsgi_application()`, which is why there is no `wsgi.py`.
+- `PYTHONPATH` and `DJANGO_SETTINGS_MODULE` are set in the Dockerfile, so `django-admin` works inside the pod as is.
+- The Docker build context is `backend/`, so files outside it are not available to the image.
+- There is no `.dockerignore`, so a local image build would copy `.venv` and `db.sqlite3` in; CI checkouts don't have them.
+- Test dependencies are in the same `requirements.txt` and therefore end up in the production image.
+- All Python versions are pinned exactly; upgrade one at a time and run the tests in between.
+- Python is 3.12 in both the Dockerfile and CI; change them together.
+- [user] Prefers editing an existing file over creating a new module for a few lines.
+- psycopg 3 is the Postgres driver; don't add `psycopg2`.
+- All backend tests are in `tests/test_appointments.py`, written as plain pytest functions and not `TestCase` classes.
+- New tests should reuse the `practitioner` fixture and the `book` helper.
+- `pytestmark` gives the whole test module database access.
+- The `mailoutbox` fixture from pytest-django is how email is asserted.
+- There is no test yet for the successful path of the HTTP booking endpoint.
+- There is no test for the 24-hour cancellation refusal either.
+- The reminder test creates its row directly, bypassing `book()`, because a start three hours from now may fall outside opening hours.
+- Tests never talk to a real SMTP server, since Django's test runner setup swaps in the in-memory backend.
+- A real double-booking race can only be reproduced against Postgres with two connections, and the current test is sequential.
+- [user] Tends to work in the evenings and likes a short handover note at the end of a session.
+- If Redis is down, a booking is still committed but the `.delay` call in `on_commit` can make the request fail afterwards.
+- A patient who saw an error during a Redis outage may retry and be told the slot is taken; check the database before assuming a double-booking bug.
+- Nothing resends a confirmation lost that way, though the reminder still goes out if the appointment is within its window.
+- To check whether reminders are running, look at the beat log for `send-due-reminders` every 15 minutes, then the worker log.
+- `kubectl -n clinic logs deploy/worker` shows only one of the two worker pods, so check both when tracing a task.
+- When a patient says no email arrived, check the worker logs for SMTP retries before suspecting the booking code.
+- The SMTP connection uses port 587 with TLS, fixed in settings.
+- Only host, user and password for SMTP are configurable from the environment.
+- `DEBUG` is on only when the variable is exactly `1`.
+- [user] Wants destructive commands such as `kubectl delete` spelled out and confirmed first.
+- Never run anything against the production cluster on your own; give the commands to the user or Tom.
+- Don't use `django-admin flush` or reset migrations on anything but a local SQLite file.
+- Deleting `backend/db.sqlite3` and migrating again is the quickest way to get a clean local state.
+- A fresh local database has no clinic or practitioner, so create one of each in the shell before trying the widget.
+- The README is kept short on purpose; put operational detail there only if someone would need it during a deploy.
+- Code comments are rare in this codebase; match that.
+- Domain terms are "practitioner", "clinic", "slot" and "appointment"; don't introduce "doctor" or "booking" models.
+- Appointment status has only two values, booked and cancelled.
+- Marta has mentioned tracking no-shows, which would be a third status and would need the constraint re-examined.
+- [user] Prefers one recommendation with its trade-off over a menu of options.
+- `Appointment` has no end time; duration is implied by the fixed slot length.
+- Variable appointment lengths would break the unique-start constraint as overlap protection, so that needs a design discussion first.
+- `created_at` exists on appointments but nothing reads it yet.
+- There is no data retention job for old appointments, and Priya considers it an open GDPR item.
+- Rescheduling is not a feature; patients cancel and book again.
+- Staff cancellations inside 24 hours are done in the shell by setting the status, since `services.cancel` refuses them.
+- Setting status in the shell sends no email to the patient, because nothing sends one on cancellation at all.
+- Patients currently get no cancellation confirmation, and Marta has asked for it at some point.
+- If adding a cancellation email, queue it with `on_commit` and follow the pattern of `send_confirmation`.
+- [user] Likes function and variable names spelled out rather than abbreviated.
+- The reminder query has no dedicated index, which is fine at current volume.
+- `_send` looks up the practitioner and clinic per appointment; add `select_related` if reminder batches ever get large.
+- Booking locks the practitioner row, so bookings for one practitioner are serialised while others proceed in parallel.
+- Keep slow work such as email or HTTP calls out of `book()`, since it holds that row lock.
+- Healthchecks are excluded from the nginx access log.
+- The proxy passes `Host` and `X-Forwarded-For` but not `X-Forwarded-Proto`, so Django can't tell the original request was HTTPS.
+- Don't enable `SECURE_SSL_REDIRECT` without first forwarding the protocol header, or the site will redirect-loop.
+- CSRF middleware is not installed; revisit that the moment any cookie-based login is added.
+- The `image` job runs only on `main` and only after both test jobs pass.
+- [user] Is happy for small typo fixes to be made without asking.
+- CI pushes to `ghcr.io/example-clinic/appointments` using the built-in `GITHUB_TOKEN`, so no registry secret needs maintaining.
+- To roll back, point all three Deployments at the previous SHA; a migration that already ran stays in place.
+- Keep the three Deployments on the same image SHA, since worker and API share models.
+- When renaming a task, remember that the beat schedule refers to it by dotted path string.
+- Renaming a task can also strand messages already queued under the old name during a rollout.
+- The Celery app is named `clinic` but is started with `-A config`.
+- `config/__init__.py` imports the Celery app so that `shared_task` binds to it inside web processes.
+- Celery settings in `settings.py` need the `CELERY_` prefix to be picked up.
+- Tasks are discovered from `tasks.py` in installed apps.
+- [user] Dislikes apologies and filler in replies.
+- Before saying a booking change is finished, run pytest and ruff, and if it touches locking, say whether it was only tried on SQLite.

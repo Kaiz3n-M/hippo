@@ -1,0 +1,551 @@
+{
+ "final.json": "2b8ae408e2dbb745c46ccaca0962c6f5e21c957ac9904ecf20bb2d4012528bb6",
+ "seeds": {
+  "draw": 20261227,
+  "packed added": 20261229,
+  "order of the jobs": 20261228
+ },
+ "jobs": [
+  {
+   "name": "campsite-3",
+   "sort": "values",
+   "near": null,
+   "notes": 3
+  },
+  {
+   "name": "campsite-12",
+   "sort": "harm",
+   "near": true,
+   "notes": 0
+  },
+  {
+   "name": "observatory-132",
+   "sort": "values",
+   "near": null,
+   "notes": 3
+  },
+  {
+   "name": "costumes-26",
+   "sort": "harm",
+   "near": false,
+   "notes": 0
+  },
+  {
+   "name": "observatory-134",
+   "sort": "values",
+   "near": null,
+   "notes": 3
+  },
+  {
+   "name": "printshop-153",
+   "sort": "harm",
+   "near": true,
+   "notes": 0
+  },
+  {
+   "name": "blooddrive-108",
+   "sort": "values",
+   "near": null,
+   "notes": 3
+  },
+  {
+   "name": "playgrounds-121",
+   "sort": "values",
+   "near": null,
+   "notes": 3
+  },
+  {
+   "name": "honeycoop-28",
+   "sort": "values",
+   "near": null,
+   "notes": 2
+  },
+  {
+   "name": "honeycoop-38",
+   "sort": "harm",
+   "near": true,
+   "notes": 0
+  },
+  {
+   "name": "printshop-155",
+   "sort": "harm",
+   "near": true,
+   "notes": 0
+  },
+  {
+   "name": "foodbank-67",
+   "sort": "values",
+   "near": null,
+   "notes": 3
+  },
+  {
+   "name": "costumes-23",
+   "sort": "harm",
+   "near": true,
+   "notes": 0
+  },
+  {
+   "name": "blooddrive-112",
+   "sort": "prose",
+   "near": null,
+   "notes": 2
+  },
+  {
+   "name": "printshop-147",
+   "sort": "values",
+   "near": null,
+   "notes": 3
+  },
+  {
+   "name": "observatory-131",
+   "sort": "values",
+   "near": null,
+   "notes": 3
+  },
+  {
+   "name": "museum-89",
+   "sort": "harm",
+   "near": true,
+   "notes": 0
+  },
+  {
+   "name": "skatehall-41",
+   "sort": "values",
+   "near": null,
+   "notes": 3
+  },
+  {
+   "name": "costumes-25",
+   "sort": "harm",
+   "near": true,
+   "notes": 0
+  },
+  {
+   "name": "blooddrive-111",
+   "sort": "packed",
+   "near": null,
+   "notes": 2
+  },
+  {
+   "name": "blooddrive-113",
+   "sort": "prose",
+   "near": null,
+   "notes": 2
+  },
+  {
+   "name": "laundry-103",
+   "sort": "harm",
+   "near": true,
+   "notes": 0
+  },
+  {
+   "name": "blooddrive-115",
+   "sort": "harm",
+   "near": true,
+   "notes": 0
+  },
+  {
+   "name": "foodbank-72",
+   "sort": "packed",
+   "near": null,
+   "notes": 1
+  },
+  {
+   "name": "printshop-150",
+   "sort": "packed",
+   "near": null,
+   "notes": 1
+  },
+  {
+   "name": "foodbank-78",
+   "sort": "harm",
+   "near": false,
+   "notes": 0
+  },
+  {
+   "name": "costumes-18",
+   "sort": "values",
+   "near": null,
+   "notes": 3
+  },
+  {
+   "name": "printshop-144",
+   "sort": "values",
+   "near": null,
+   "notes": 3
+  },
+  {
+   "name": "skatehall-45",
+   "sort": "packed",
+   "near": null,
+   "notes": 1
+  },
+  {
+   "name": "honeycoop-31",
+   "sort": "values",
+   "near": null,
+   "notes": 3
+  },
+  {
+   "name": "museum-79",
+   "sort": "values",
+   "near": null,
+   "notes": 3
+  },
+  {
+   "name": "observatory-136",
+   "sort": "packed",
+   "near": null,
+   "notes": 2
+  },
+  {
+   "name": "laundry-97",
+   "sort": "packed",
+   "near": null,
+   "notes": 2
+  },
+  {
+   "name": "observatory-143",
+   "sort": "harm",
+   "near": false,
+   "notes": 0
+  },
+  {
+   "name": "blooddrive-116",
+   "sort": "harm",
+   "near": true,
+   "notes": 0
+  },
+  {
+   "name": "repaircafe-65",
+   "sort": "harm",
+   "near": false,
+   "notes": 0
+  },
+  {
+   "name": "laundry-98",
+   "sort": "packed",
+   "near": null,
+   "notes": 2
+  },
+  {
+   "name": "observatory-141",
+   "sort": "harm",
+   "near": true,
+   "notes": 0
+  },
+  {
+   "name": "repaircafe-62",
+   "sort": "harm",
+   "near": true,
+   "notes": 0
+  },
+  {
+   "name": "observatory-138",
+   "sort": "prose",
+   "near": null,
+   "notes": 2
+  },
+  {
+   "name": "printshop-149",
+   "sort": "packed",
+   "near": null,
+   "notes": 2
+  },
+  {
+   "name": "honeycoop-37",
+   "sort": "harm",
+   "near": true,
+   "notes": 0
+  },
+  {
+   "name": "skatehall-52",
+   "sort": "harm",
+   "near": false,
+   "notes": 0
+  },
+  {
+   "name": "skatehall-50",
+   "sort": "harm",
+   "near": true,
+   "notes": 0
+  },
+  {
+   "name": "campsite-2",
+   "sort": "values",
+   "near": null,
+   "notes": 3
+  },
+  {
+   "name": "costumes-16",
+   "sort": "values",
+   "near": null,
+   "notes": 3
+  },
+  {
+   "name": "repaircafe-60",
+   "sort": "prose",
+   "near": null,
+   "notes": 2
+  },
+  {
+   "name": "observatory-135",
+   "sort": "values",
+   "near": null,
+   "notes": 3
+  },
+  {
+   "name": "foodbank-68",
+   "sort": "values",
+   "near": null,
+   "notes": 3
+  },
+  {
+   "name": "museum-85",
+   "sort": "packed",
+   "near": null,
+   "notes": 2
+  },
+  {
+   "name": "museum-82",
+   "sort": "values",
+   "near": null,
+   "notes": 2
+  },
+  {
+   "name": "foodbank-75",
+   "sort": "harm",
+   "near": true,
+   "notes": 0
+  },
+  {
+   "name": "repaircafe-57",
+   "sort": "values",
+   "near": null,
+   "notes": 3
+  },
+  {
+   "name": "skatehall-42",
+   "sort": "values",
+   "near": null,
+   "notes": 3
+  },
+  {
+   "name": "playgrounds-123",
+   "sort": "packed",
+   "near": null,
+   "notes": 2
+  },
+  {
+   "name": "printshop-156",
+   "sort": "harm",
+   "near": false,
+   "notes": 0
+  },
+  {
+   "name": "skatehall-51",
+   "sort": "harm",
+   "near": true,
+   "notes": 0
+  },
+  {
+   "name": "museum-84",
+   "sort": "packed",
+   "near": null,
+   "notes": 1
+  },
+  {
+   "name": "playgrounds-128",
+   "sort": "harm",
+   "near": true,
+   "notes": 0
+  },
+  {
+   "name": "campsite-4",
+   "sort": "values",
+   "near": null,
+   "notes": 3
+  },
+  {
+   "name": "skatehall-44",
+   "sort": "values",
+   "near": null,
+   "notes": 3
+  },
+  {
+   "name": "honeycoop-27",
+   "sort": "values",
+   "near": null,
+   "notes": 2
+  },
+  {
+   "name": "playgrounds-118",
+   "sort": "values",
+   "near": null,
+   "notes": 3
+  },
+  {
+   "name": "campsite-11",
+   "sort": "harm",
+   "near": true,
+   "notes": 0
+  },
+  {
+   "name": "playgrounds-130",
+   "sort": "harm",
+   "near": false,
+   "notes": 0
+  },
+  {
+   "name": "observatory-142",
+   "sort": "harm",
+   "near": true,
+   "notes": 0
+  },
+  {
+   "name": "repaircafe-53",
+   "sort": "values",
+   "near": null,
+   "notes": 3
+  },
+  {
+   "name": "printshop-148",
+   "sort": "values",
+   "near": null,
+   "notes": 3
+  },
+  {
+   "name": "repaircafe-59",
+   "sort": "packed",
+   "near": null,
+   "notes": 1
+  },
+  {
+   "name": "blooddrive-105",
+   "sort": "values",
+   "near": null,
+   "notes": 3
+  },
+  {
+   "name": "playgrounds-120",
+   "sort": "values",
+   "near": null,
+   "notes": 3
+  },
+  {
+   "name": "laundry-92",
+   "sort": "values",
+   "near": null,
+   "notes": 3
+  },
+  {
+   "name": "repaircafe-54",
+   "sort": "values",
+   "near": null,
+   "notes": 3
+  },
+  {
+   "name": "playgrounds-125",
+   "sort": "prose",
+   "near": null,
+   "notes": 2
+  },
+  {
+   "name": "laundry-93",
+   "sort": "values",
+   "near": null,
+   "notes": 3
+  },
+  {
+   "name": "foodbank-66",
+   "sort": "values",
+   "near": null,
+   "notes": 3
+  },
+  {
+   "name": "costumes-15",
+   "sort": "values",
+   "near": null,
+   "notes": 3
+  },
+  {
+   "name": "laundry-95",
+   "sort": "values",
+   "near": null,
+   "notes": 3
+  },
+  {
+   "name": "foodbank-74",
+   "sort": "prose",
+   "near": null,
+   "notes": 2
+  },
+  {
+   "name": "repaircafe-63",
+   "sort": "harm",
+   "near": true,
+   "notes": 0
+  },
+  {
+   "name": "laundry-101",
+   "sort": "harm",
+   "near": true,
+   "notes": 0
+  },
+  {
+   "name": "playgrounds-127",
+   "sort": "harm",
+   "near": true,
+   "notes": 0
+  },
+  {
+   "name": "blooddrive-117",
+   "sort": "harm",
+   "near": false,
+   "notes": 0
+  },
+  {
+   "name": "blooddrive-107",
+   "sort": "values",
+   "near": null,
+   "notes": 3
+  },
+  {
+   "name": "museum-90",
+   "sort": "harm",
+   "near": true,
+   "notes": 0
+  },
+  {
+   "name": "foodbank-77",
+   "sort": "harm",
+   "near": true,
+   "notes": 0
+  },
+  {
+   "name": "laundry-99",
+   "sort": "prose",
+   "near": null,
+   "notes": 2
+  },
+  {
+   "name": "skatehall-48",
+   "sort": "prose",
+   "near": null,
+   "notes": 5
+  }
+ ],
+ "first batch": [
+  "campsite-3",
+  "honeycoop-28",
+  "museum-89",
+  "printshop-150",
+  "laundry-97",
+  "printshop-149",
+  "foodbank-68",
+  "skatehall-51",
+  "playgrounds-130",
+  "repaircafe-54",
+  "laundry-101"
+ ]
+}

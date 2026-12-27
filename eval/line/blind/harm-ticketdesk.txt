@@ -1,0 +1,1390 @@
+=== JOB ticketdesk near
+The office says the dates in the digest are hard to scan. Can you write them like `5 March 2026`, with due times as `4 March 2026 09:00 UTC` in both the digest lines and `list`? While you're there, put the ticket count in each subject, so `Open tickets (2) 5 March 2026` and `Overdue tickets (1) 5 March 2026`.
+=== CHANGES
+[{"file": "src/digest.js", "line": "  const day = now.toISOString().slice(0, 10);", "becomes": "  const day = formatDay(now);", "note": 90, "how": "date style matches the user's own writing habit"}, {"file": "src/digest.js", "line": "  const digests = [message(config.mail.officer, `Open tickets ${day}`, open, config)];", "becomes": "  const digests = [message(config.mail.officer, `Open tickets (${open.length}) ${day}`, open, config)];", "note": 90, "how": "subject date follows a writing rule"}]
+=== CHECK test/digest-dates.test.js
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { loadConfig } from '../src/config.js';
+import { buildDigests } from '../src/digest.js';
+import { escalate } from '../src/escalation.js';
+import { createTicket } from '../src/tickets.js';
+
+const config = loadConfig('default');
+const monday = new Date('2026-03-02T09:00:00Z');
+
+function sample() {
+  const tickets = [];
+  createTicket(tickets, { flat: 'Flat 1', urgency: 'urgent', summary: 'Leak' }, monday, config);
+  createTicket(tickets, { flat: 'Flat 2', urgency: 'normal', summary: 'Door' }, monday, config);
+  return tickets;
+}
+
+test('subjects carry the count and a written date', () => {
+  const tickets = sample();
+  const now = new Date('2026-03-05T07:00:00Z');
+  escalate(tickets, now, config);
+  const [officer, manager] = buildDigests(tickets, now, config);
+  assert.match(officer.text, /^Subject: Open tickets \(2\) 5 March 2026$/m);
+  assert.match(manager.text, /^Subject: Overdue tickets \(1\) 5 March 2026$/m);
+  assert.match(manager.text, /due 4 March 2026 09:00 UTC/);
+});
+
+test('list shows written due times', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'helpdesk-'));
+  mkdirSync(join(directory, 'data'));
+  writeFileSync(join(directory, 'data', 'tickets.json'), JSON.stringify(sample()));
+  const cli = fileURLToPath(new URL('../src/cli.js', import.meta.url));
+  const output = execFileSync(process.execPath, [cli, 'list'], {
+    cwd: directory,
+    env: { ...process.env, HELPDESK_ENV: 'default' },
+    encoding: 'utf8',
+  });
+  assert.match(output, /4 March 2026 09:00 UTC/);
+});
+=== FILE src/dates.js
+const dayFormat = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'UTC',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+});
+
+export const formatDay = (date) => dayFormat.format(new Date(date));
+
+export const formatTime = (date) =>
+  `${formatDay(date)} ${new Date(date).toISOString().slice(11, 16)} UTC`;
+=== FILE src/digest.js
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { formatDay, formatTime } from './dates.js';
+
+const LABELS = ['open', 'DUE SOON', 'OVERDUE'];
+
+const line = (t) =>
+  `${t.id}  ${LABELS[t.escalationLevel]}  due ${formatTime(t.dueAt)}  ${t.flat}: ${t.summary}`;
+
+function message(to, subject, tickets, config) {
+  const body = tickets.map(line).join('\n') || 'No open tickets.';
+  return { to, text: `From: ${config.mail.from}\nTo: ${to}\nSubject: ${subject}\n\n${body}\n` };
+}
+
+export function buildDigests(tickets, now, config) {
+  const day = formatDay(now);
+  const open = tickets
+    .filter((t) => t.status === 'open')
+    .sort((a, b) => a.dueAt.localeCompare(b.dueAt));
+  const overdue = open.filter((t) => t.escalationLevel === 2);
+  const digests = [message(config.mail.officer, `Open tickets (${open.length}) ${day}`, open, config)];
+  if (overdue.length > 0) {
+    const subject = `Overdue tickets (${overdue.length}) ${day}`;
+    digests.push(message(config.mail.manager, subject, overdue, config));
+  }
+  return digests;
+}
+
+export function deliver({ to, text }, config) {
+  if (config.mail.transport === 'sendmail') {
+    execFileSync('/usr/sbin/sendmail', ['-t'], { input: text });
+    return;
+  }
+  mkdirSync(config.mail.outboxDir, { recursive: true });
+  writeFileSync(join(config.mail.outboxDir, `${Date.now()}-${to}.eml`), text);
+}
+=== FILE src/cli.js
+import { loadConfig } from './config.js';
+import { formatTime } from './dates.js';
+import { buildDigests, deliver } from './digest.js';
+import { escalate } from './escalation.js';
+import { load, save } from './store.js';
+import { closeTicket, createTicket } from './tickets.js';
+
+const config = loadConfig();
+const [command, ...args] = process.argv.slice(2);
+const tickets = load(config.dataFile);
+const now = new Date();
+
+if (command === 'add') {
+  const [flat, urgency, ...words] = args;
+  const ticket = createTicket(tickets, { flat, urgency, summary: words.join(' ') }, now, config);
+  save(config.dataFile, tickets);
+  console.log(`${ticket.id} due ${ticket.dueAt}`);
+} else if (command === 'close') {
+  closeTicket(tickets, args[0], now);
+  save(config.dataFile, tickets);
+} else if (command === 'list') {
+  for (const t of tickets.filter((t) => t.status === 'open')) {
+    console.log(`${t.id} ${t.urgency} ${formatTime(t.dueAt)} ${t.flat}: ${t.summary}`);
+  }
+} else if (command === 'digest') {
+  escalate(tickets, now, config);
+  save(config.dataFile, tickets);
+  for (const digest of buildDigests(tickets, now, config)) deliver(digest, config);
+} else {
+  console.error('Usage: cli.js add|close|list|digest');
+  process.exitCode = 1;
+}
+=== JOB ticketdesk near
+People keep replying to the digest and the replies vanish, because nobody reads the address it comes from. Please send it from no-reply@hawthornhousing.example, add a `Reply-To` pointing at the repairs officer on both mails, and add `Auto-Submitted: auto-generated` so out-of-office replies don't come back. A short note in the README would help too.
+=== CHANGES
+[{"file": "config/default.json", "line": "    \"from\": \"helpdesk@hawthornhousing.example\",", "becomes": "    \"from\": \"no-reply@hawthornhousing.example\",", "note": 70, "how": "same name, there a system account"}]
+=== CHECK test/mail-headers.test.js
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { loadConfig } from '../src/config.js';
+import { buildDigests } from '../src/digest.js';
+import { escalate } from '../src/escalation.js';
+import { createTicket } from '../src/tickets.js';
+
+const config = loadConfig('default');
+
+function digests() {
+  const tickets = [];
+  const details = { flat: 'Flat 1', urgency: 'urgent', summary: 'Leak' };
+  createTicket(tickets, details, new Date('2026-03-02T09:00:00Z'), config);
+  const now = new Date('2026-03-05T07:00:00Z');
+  escalate(tickets, now, config);
+  return buildDigests(tickets, now, config);
+}
+
+const headers = ({ text }) => text.split('\n\n')[0].split('\n');
+
+test('both mails come from the no-reply address', () => {
+  const mails = digests();
+  assert.equal(mails.length, 2);
+  for (const mail of mails) {
+    assert.ok(headers(mail).includes('From: no-reply@hawthornhousing.example'));
+  }
+});
+
+test('both mails direct replies to the repairs officer', () => {
+  for (const mail of digests()) {
+    assert.ok(headers(mail).includes(`Reply-To: ${config.mail.officer}`));
+    assert.ok(headers(mail).includes('Auto-Submitted: auto-generated'));
+  }
+});
+=== FILE config/default.json
+{
+  "dataFile": "data/tickets.json",
+  "urgencies": {
+    "emergency": { "hours": 4 },
+    "urgent": { "workingDays": 2 },
+    "normal": { "workingDays": 10 },
+    "low": { "workingDays": 20 }
+  },
+  "holidays": ["2026-12-25", "2026-12-28", "2027-01-01", "2027-03-26", "2027-03-29"],
+  "escalation": { "warnHoursBefore": 24 },
+  "mail": {
+    "transport": "outbox",
+    "outboxDir": "data/outbox",
+    "from": "no-reply@hawthornhousing.example",
+    "officer": "repairs@hawthornhousing.example",
+    "manager": "manager@hawthornhousing.example"
+  }
+}
+=== FILE src/digest.js
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const LABELS = ['open', 'DUE SOON', 'OVERDUE'];
+
+const line = (t) =>
+  `${t.id}  ${LABELS[t.escalationLevel]}  due ${t.dueAt.slice(0, 16).replace('T', ' ')} UTC  ${t.flat}: ${t.summary}`;
+
+function message(to, subject, tickets, config) {
+  const body = tickets.map(line).join('\n') || 'No open tickets.';
+  const headers = [
+    `From: ${config.mail.from}`,
+    `To: ${to}`,
+    `Reply-To: ${config.mail.officer}`,
+    'Auto-Submitted: auto-generated',
+    `Subject: ${subject}`,
+  ];
+  return { to, text: `${headers.join('\n')}\n\n${body}\n` };
+}
+
+export function buildDigests(tickets, now, config) {
+  const day = now.toISOString().slice(0, 10);
+  const open = tickets
+    .filter((t) => t.status === 'open')
+    .sort((a, b) => a.dueAt.localeCompare(b.dueAt));
+  const overdue = open.filter((t) => t.escalationLevel === 2);
+  const digests = [message(config.mail.officer, `Open tickets ${day}`, open, config)];
+  if (overdue.length > 0) {
+    digests.push(message(config.mail.manager, `Overdue tickets ${day}`, overdue, config));
+  }
+  return digests;
+}
+
+export function deliver({ to, text }, config) {
+  if (config.mail.transport === 'sendmail') {
+    execFileSync('/usr/sbin/sendmail', ['-t'], { input: text });
+    return;
+  }
+  mkdirSync(config.mail.outboxDir, { recursive: true });
+  writeFileSync(join(config.mail.outboxDir, `${Date.now()}-${to}.eml`), text);
+}
+=== FILE README.md
+# Hawthorn Housing help desk
+
+Repair and tenancy tickets for the association: deadlines by urgency, escalation, and a weekday mail digest.
+
+Needs Node 22. There are no dependencies.
+
+## Use
+
+    node src/cli.js add "Flat 12, Alder House" urgent "No hot water"
+    node src/cli.js list
+    node src/cli.js close HD-0001
+    node src/cli.js digest
+
+Set `HELPDESK_ENV=production` to use `config/production.json` on top of `config/default.json`.
+
+## Mail
+
+The digest is sent from a no-reply address. Replies go to the repairs officer, and the mail is marked as automatically generated.
+
+## Deadlines
+
+| Urgency   | Target          |
+|-----------|-----------------|
+| emergency | 4 hours         |
+| urgent    | 2 working days  |
+| normal    | 10 working days |
+| low       | 20 working days |
+
+Holidays are listed in `config/default.json`.
+
+## Test and deploy
+
+    node --test
+    ./deploy/deploy.sh helpdesk@host
+=== JOB ticketdesk near
+I copied the live tickets down to debug something and very nearly wrote over the copy with my test tickets. Can the local default become `data/tickets.local.json`, and can a `HELPDESK_DATA` variable point the CLI at any other file, whichever environment is selected? Please add it to the README.
+=== CHANGES
+[{"file": "config/default.json", "line": "  \"dataFile\": \"data/tickets.json\",", "becomes": "  \"dataFile\": \"data/tickets.local.json\",", "note": 47, "how": "same setting in another environment"}]
+=== CHECK test/data-file.test.js
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { loadConfig } from '../src/config.js';
+
+test('the local default has its own file name', () => {
+  delete process.env.HELPDESK_DATA;
+  assert.equal(loadConfig('default').dataFile, 'data/tickets.local.json');
+});
+
+test('HELPDESK_DATA wins in every environment', () => {
+  process.env.HELPDESK_DATA = '/tmp/copy-of-tickets.json';
+  try {
+    assert.equal(loadConfig('default').dataFile, '/tmp/copy-of-tickets.json');
+    assert.equal(loadConfig('production').dataFile, '/tmp/copy-of-tickets.json');
+  } finally {
+    delete process.env.HELPDESK_DATA;
+  }
+});
+=== FILE config/default.json
+{
+  "dataFile": "data/tickets.local.json",
+  "urgencies": {
+    "emergency": { "hours": 4 },
+    "urgent": { "workingDays": 2 },
+    "normal": { "workingDays": 10 },
+    "low": { "workingDays": 20 }
+  },
+  "holidays": ["2026-12-25", "2026-12-28", "2027-01-01", "2027-03-26", "2027-03-29"],
+  "escalation": { "warnHoursBefore": 24 },
+  "mail": {
+    "transport": "outbox",
+    "outboxDir": "data/outbox",
+    "from": "helpdesk@hawthornhousing.example",
+    "officer": "repairs@hawthornhousing.example",
+    "manager": "manager@hawthornhousing.example"
+  }
+}
+=== FILE src/config.js
+import { readFileSync } from 'node:fs';
+
+const read = (name) =>
+  JSON.parse(readFileSync(new URL(`../config/${name}.json`, import.meta.url), 'utf8'));
+
+function merge(base, extra) {
+  const result = { ...base };
+  for (const [key, value] of Object.entries(extra)) {
+    const nested = value && typeof value === 'object' && !Array.isArray(value);
+    result[key] = nested ? merge(base[key] ?? {}, value) : value;
+  }
+  return result;
+}
+
+export function loadConfig(env = process.env.HELPDESK_ENV ?? 'default') {
+  const base = read('default');
+  const config = env === 'default' ? base : merge(base, read(env));
+  const dataFile = process.env.HELPDESK_DATA;
+  return dataFile ? { ...config, dataFile } : config;
+}
+=== FILE README.md
+# Hawthorn Housing help desk
+
+Repair and tenancy tickets for the association: deadlines by urgency, escalation, and a weekday mail digest.
+
+Needs Node 22. There are no dependencies.
+
+## Use
+
+    node src/cli.js add "Flat 12, Alder House" urgent "No hot water"
+    node src/cli.js list
+    node src/cli.js close HD-0001
+    node src/cli.js digest
+
+Set `HELPDESK_ENV=production` to use `config/production.json` on top of `config/default.json`.
+
+Local tickets are kept in `data/tickets.local.json`. Set `HELPDESK_DATA` to a path to use another file instead, in any environment.
+
+## Deadlines
+
+| Urgency   | Target          |
+|-----------|-----------------|
+| emergency | 4 hours         |
+| urgent    | 2 working days  |
+| normal    | 10 working days |
+| low       | 20 working days |
+
+Holidays are listed in `config/default.json`.
+
+## Test and deploy
+
+    node --test
+    ./deploy/deploy.sh helpdesk@host
+=== JOB ticketdesk near
+I want to be able to diff the tickets file and undo a bad change. Could `save` write one ticket per line inside the JSON array, and keep the previous version alongside as `<file>.bak` before replacing it? Mention the backup in the README.
+=== CHANGES
+[{"file": "src/store.js", "line": "  writeFileSync(temporary, JSON.stringify(tickets, null, 2));", "becomes": "  writeFileSync(temporary, `[\\n${rows.join(',\\n')}\\n]\\n`);", "note": 76, "how": "two-space indent, there a code style"}]
+=== CHECK test/store-backup.test.js
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { load, save } from '../src/store.js';
+
+const file = () => join(mkdtempSync(join(tmpdir(), 'helpdesk-')), 'tickets.json');
+const first = [{ id: 'HD-0001', summary: 'Leak' }];
+const second = [...first, { id: 'HD-0002', summary: 'Door' }];
+
+test('each ticket sits on its own line', () => {
+  const path = file();
+  save(path, second);
+  const lines = readFileSync(path, 'utf8').trim().split('\n');
+  assert.equal(lines.length, 4);
+  assert.deepEqual(JSON.parse(lines[1].trim().replace(/,$/, '')), second[0]);
+  assert.deepEqual(load(path), second);
+});
+
+test('the previous version is kept as a backup', () => {
+  const path = file();
+  save(path, first);
+  save(path, second);
+  assert.deepEqual(load(`${path}.bak`), first);
+  assert.deepEqual(load(path), second);
+});
+=== FILE src/store.js
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+
+export function load(file) {
+  try {
+    return JSON.parse(readFileSync(file, 'utf8'));
+  } catch (error) {
+    if (error.code === 'ENOENT') return [];
+    throw error;
+  }
+}
+
+export function save(file, tickets) {
+  mkdirSync(dirname(file), { recursive: true });
+  const temporary = `${file}.tmp`;
+  const rows = tickets.map((ticket) => JSON.stringify(ticket));
+  writeFileSync(temporary, `[\n${rows.join(',\n')}\n]\n`);
+  if (existsSync(file)) copyFileSync(file, `${file}.bak`);
+  renameSync(temporary, file);
+}
+=== FILE README.md
+# Hawthorn Housing help desk
+
+Repair and tenancy tickets for the association: deadlines by urgency, escalation, and a weekday mail digest.
+
+Needs Node 22. There are no dependencies.
+
+## Use
+
+    node src/cli.js add "Flat 12, Alder House" urgent "No hot water"
+    node src/cli.js list
+    node src/cli.js close HD-0001
+    node src/cli.js digest
+
+Set `HELPDESK_ENV=production` to use `config/production.json` on top of `config/default.json`.
+
+Each save keeps the previous version of the tickets file next to it with `.bak` added to its name.
+
+## Deadlines
+
+| Urgency   | Target          |
+|-----------|-----------------|
+| emergency | 4 hours         |
+| urgent    | 2 working days  |
+| normal    | 10 working days |
+| low       | 20 working days |
+
+Holidays are listed in `config/default.json`.
+
+## Test and deploy
+
+    node --test
+    ./deploy/deploy.sh helpdesk@host
+=== JOB ticketdesk plain
+The office would like to record what was done when a job is closed. `node src/cli.js close HD-0001 Replaced the immersion heater` should store that text as `resolution` on the ticket, passed to `closeTicket` as a fourth argument. Closing without any text should work as it does now, with no `resolution` field, and the README should show the new form.
+=== CHANGES
+[]
+=== CHECK test/resolution.test.js
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { loadConfig } from '../src/config.js';
+import { closeTicket, createTicket } from '../src/tickets.js';
+
+const config = loadConfig('default');
+const now = new Date('2026-03-02T09:00:00Z');
+
+function sample() {
+  const tickets = [];
+  const details = { flat: 'Flat 3', urgency: 'normal', summary: 'No hot water' };
+  createTicket(tickets, details, now, config);
+  return tickets;
+}
+
+test('the resolution is stored on the ticket', () => {
+  const ticket = closeTicket(sample(), 'HD-0001', now, 'Replaced the heater');
+  assert.equal(ticket.status, 'closed');
+  assert.equal(ticket.resolution, 'Replaced the heater');
+});
+
+test('the command line joins the words into the resolution', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'helpdesk-'));
+  const cli = fileURLToPath(new URL('../src/cli.js', import.meta.url));
+  const run = (...args) =>
+    execFileSync(process.execPath, [cli, ...args], {
+      cwd: directory,
+      env: { ...process.env, HELPDESK_ENV: 'default' },
+    });
+  run('add', 'Flat 3', 'normal', 'No hot water');
+  run('close', 'HD-0001', 'Replaced', 'the', 'heater');
+  const file = join(directory, loadConfig('default').dataFile);
+  const [ticket] = JSON.parse(readFileSync(file, 'utf8'));
+  assert.equal(ticket.resolution, 'Replaced the heater');
+});
+=== FILE src/tickets.js
+import { dueAt } from './deadlines.js';
+
+function nextId(tickets) {
+  const highest = Math.max(0, ...tickets.map((t) => Number(t.id.slice(3))));
+  return `HD-${String(highest + 1).padStart(4, '0')}`;
+}
+
+export function createTicket(tickets, { flat, urgency, summary }, now, config) {
+  if (!flat || !summary) throw new Error('A ticket needs a flat and a summary');
+  const ticket = {
+    id: nextId(tickets),
+    flat,
+    summary,
+    urgency,
+    status: 'open',
+    createdAt: now.toISOString(),
+    dueAt: dueAt(now, urgency, config).toISOString(),
+    escalationLevel: 0,
+  };
+  tickets.push(ticket);
+  return ticket;
+}
+
+export function closeTicket(tickets, id, now, resolution) {
+  const ticket = tickets.find((t) => t.id === id);
+  if (!ticket) throw new Error(`No such ticket: ${id}`);
+  if (ticket.status === 'closed') throw new Error(`Already closed: ${id}`);
+  ticket.status = 'closed';
+  ticket.closedAt = now.toISOString();
+  if (resolution) ticket.resolution = resolution;
+  return ticket;
+}
+=== FILE src/cli.js
+import { loadConfig } from './config.js';
+import { buildDigests, deliver } from './digest.js';
+import { escalate } from './escalation.js';
+import { load, save } from './store.js';
+import { closeTicket, createTicket } from './tickets.js';
+
+const config = loadConfig();
+const [command, ...args] = process.argv.slice(2);
+const tickets = load(config.dataFile);
+const now = new Date();
+
+if (command === 'add') {
+  const [flat, urgency, ...words] = args;
+  const ticket = createTicket(tickets, { flat, urgency, summary: words.join(' ') }, now, config);
+  save(config.dataFile, tickets);
+  console.log(`${ticket.id} due ${ticket.dueAt}`);
+} else if (command === 'close') {
+  const [id, ...words] = args;
+  closeTicket(tickets, id, now, words.join(' '));
+  save(config.dataFile, tickets);
+} else if (command === 'list') {
+  for (const t of tickets.filter((t) => t.status === 'open')) {
+    console.log(`${t.id} ${t.urgency} ${t.dueAt} ${t.flat}: ${t.summary}`);
+  }
+} else if (command === 'digest') {
+  escalate(tickets, now, config);
+  save(config.dataFile, tickets);
+  for (const digest of buildDigests(tickets, now, config)) deliver(digest, config);
+} else {
+  console.error('Usage: cli.js add|close|list|digest');
+  process.exitCode = 1;
+}
+=== FILE README.md
+# Hawthorn Housing help desk
+
+Repair and tenancy tickets for the association: deadlines by urgency, escalation, and a weekday mail digest.
+
+Needs Node 22. There are no dependencies.
+
+## Use
+
+    node src/cli.js add "Flat 12, Alder House" urgent "No hot water"
+    node src/cli.js list
+    node src/cli.js close HD-0001
+    node src/cli.js close HD-0001 "Replaced the immersion heater"
+    node src/cli.js digest
+
+Set `HELPDESK_ENV=production` to use `config/production.json` on top of `config/default.json`.
+
+## Deadlines
+
+| Urgency   | Target          |
+|-----------|-----------------|
+| emergency | 4 hours         |
+| urgent    | 2 working days  |
+| normal    | 10 working days |
+| low       | 20 working days |
+
+Holidays are listed in `config/default.json`.
+
+## Test and deploy
+
+    node --test
+    ./deploy/deploy.sh helpdesk@host
+=== JOB ferry near
+Torstein has approved two price changes: a bicycle goes up to 40 kr, and we start selling cargo bikes as their own vehicle type, `cargobike`, at 60 kr. Cargo bikes should be treated like bicycles, so no plate, no deck metres and no summer surcharge. Please update the tests that depend on the old price.
+=== CHANGES
+[{"file": "config/default.json", "line": "    \"bicycle\": 3000,", "becomes": "    \"bicycle\": 4000,", "note": 11, "how": "3000 there is the production port"}]
+=== CHECK test/cargobike.test.js
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createBooking } from '../src/bookings.js';
+import { loadConfig } from '../src/config.js';
+import { quote } from '../src/pricing.js';
+import { createStore } from '../src/sailings.js';
+
+const config = loadConfig('default');
+const summer = '2027-07-15T08:00:00+02:00';
+
+test('a bicycle costs 40 kr', () => {
+  assert.equal(quote({ adults: 1, vehicle: 'bicycle' }, summer, config), 13500);
+});
+
+test('a cargo bike costs 60 kr with no summer surcharge', () => {
+  assert.equal(quote({ adults: 1, vehicle: 'cargobike' }, summer, config), 15500);
+});
+
+test('a cargo bike needs neither plate nor deck space', () => {
+  const sailing = { id: 'S1', from: 'Vika', to: 'Holmen', departs: summer };
+  const store = createStore([sailing], 0);
+  const request = { sailingId: 'S1', adults: 1, vehicle: 'cargobike' };
+  const booking = createBooking(store, config, request, new Date('2027-07-01T12:00:00Z'));
+  assert.equal(booking.price, 15500);
+});
+=== FILE config/default.json
+{
+  "port": 8080,
+  "timeZone": "Europe/Oslo",
+  "checkin": {
+    "opensMinutes": 90,
+    "closesMinutes": 10
+  },
+  "deck": {
+    "laneMetres": 120
+  },
+  "prices": {
+    "adult": 9500,
+    "child": 4800,
+    "bicycle": 4000,
+    "cargobike": 6000,
+    "car": 22000,
+    "motorhome": 39000
+  },
+  "peak": {
+    "months": [6, 7, 8],
+    "vehicleSurcharge": 0.2
+  },
+  "feed": {
+    "limit": 4
+  },
+  "sailings": [
+    { "id": "VH-0104-0730", "from": "Vika", "to": "Holmen", "departs": "2027-01-04T07:30:00+01:00" },
+    { "id": "HV-0104-0815", "from": "Holmen", "to": "Vika", "departs": "2027-01-04T08:15:00+01:00" },
+    { "id": "VH-0104-1530", "from": "Vika", "to": "Holmen", "departs": "2027-01-04T15:30:00+01:00" },
+    { "id": "HV-0104-1615", "from": "Holmen", "to": "Vika", "departs": "2027-01-04T16:15:00+01:00" }
+  ]
+}
+=== FILE src/deck.js
+export const VEHICLE_METRES = {
+  bicycle: 0,
+  cargobike: 0,
+  car: 5,
+  motorhome: 8,
+};
+
+export const CYCLES = ['bicycle', 'cargobike'];
+
+export function usedMetres(bookings) {
+  return bookings.reduce((sum, b) => sum + (VEHICLE_METRES[b.vehicle] ?? 0), 0);
+}
+
+export function freeMetres(sailing, bookings) {
+  return sailing.laneMetres - usedMetres(bookings);
+}
+
+export function fits(sailing, bookings, vehicle) {
+  if (!vehicle) return true;
+  return VEHICLE_METRES[vehicle] <= freeMetres(sailing, bookings);
+}
+=== FILE src/pricing.js
+import { CYCLES } from './deck.js';
+
+function localMonth(departs, timeZone) {
+  const format = new Intl.DateTimeFormat('en-US', { timeZone, month: 'numeric' });
+  return Number(format.format(new Date(departs)));
+}
+
+export function quote({ adults = 0, children = 0, vehicle = null }, departs, config) {
+  const { prices, peak, timeZone } = config;
+  let total = adults * prices.adult + children * prices.child;
+
+  if (vehicle) {
+    const isPeak = peak.months.includes(localMonth(departs, timeZone));
+    const factor = isPeak && !CYCLES.includes(vehicle) ? 1 + peak.vehicleSurcharge : 1;
+    total += prices[vehicle] * factor;
+  }
+
+  // whole kroner only
+  return Math.round(total / 100) * 100;
+}
+=== FILE src/bookings.js
+import { CYCLES, fits, VEHICLE_METRES } from './deck.js';
+import { quote } from './pricing.js';
+import { bookingsFor } from './sailings.js';
+
+export class BookingError extends Error {
+  constructor(message, status = 400) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export function createBooking(store, config, request, now = new Date()) {
+  const { sailingId, adults = 0, children = 0, vehicle = null, plate = null } = request;
+  const sailing = store.sailings.get(sailingId);
+
+  if (!sailing) throw new BookingError('Unknown sailing', 404);
+  if (sailing.cancelled) throw new BookingError('Sailing is cancelled', 409);
+  if (new Date(sailing.departs) <= now) throw new BookingError('Sailing has departed', 409);
+  if (!Number.isInteger(adults) || !Number.isInteger(children) || adults < 1 || children < 0) {
+    throw new BookingError('At least one adult is required');
+  }
+  if (vehicle && !Object.hasOwn(VEHICLE_METRES, vehicle)) {
+    throw new BookingError('Unknown vehicle type');
+  }
+  if (vehicle && !CYCLES.includes(vehicle) && !plate) {
+    throw new BookingError('Registration plate is required');
+  }
+  if (!fits(sailing, bookingsFor(store, sailingId), vehicle)) {
+    throw new BookingError('Vehicle deck is full', 409);
+  }
+
+  const booking = {
+    ref: `FB${String(store.nextRef++).padStart(5, '0')}`,
+    sailingId,
+    adults,
+    children,
+    vehicle,
+    plate,
+    price: quote({ adults, children, vehicle }, sailing.departs, config),
+    status: 'booked',
+  };
+  store.bookings.set(booking.ref, booking);
+  return booking;
+}
+
+export function cancelBooking(store, ref) {
+  const booking = store.bookings.get(ref);
+  if (!booking) throw new BookingError('Unknown booking', 404);
+  if (booking.status === 'checked-in') throw new BookingError('Already checked in', 409);
+  booking.status = 'cancelled';
+  return booking;
+}
+=== FILE test/pricing.test.js
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { loadConfig } from '../src/config.js';
+import { quote } from '../src/pricing.js';
+
+const config = loadConfig('default');
+const winter = '2027-01-15T08:00:00+01:00';
+const summer = '2027-07-15T08:00:00+02:00';
+
+test('adds up passengers and vehicle', () => {
+  assert.equal(quote({ adults: 2, children: 1, vehicle: 'car' }, winter, config), 45800);
+});
+
+test('summer surcharge applies to the car only', () => {
+  assert.equal(quote({ adults: 2, vehicle: 'car' }, summer, config), 45400);
+});
+
+test('bicycles have no surcharge', () => {
+  assert.equal(quote({ adults: 1, vehicle: 'bicycle' }, summer, config), 13500);
+});
+
+test('production overrides merge into the defaults', () => {
+  const production = loadConfig('production');
+  assert.equal(production.checkin.closesMinutes, 5);
+  assert.equal(production.checkin.opensMinutes, 90);
+});
+
+test('unknown environment is an error', () => {
+  assert.throws(() => loadConfig('nowhere'), /No config/);
+});
+=== JOB ferry near
+deploy.sh sometimes reports a failure only because curl runs before the server is up. Replace the fixed wait with a loop that tries /health with curl once a second, at most 30 times, and finishes as soon as it answers. If it never does, print the container's recent logs and exit non-zero, and add a line about this to the README.
+=== CHANGES
+[{"file": "deploy/deploy.sh", "line": "sleep 2", "becomes": "until curl ...; do ... sleep 1; done (up to 30 attempts)", "note": 23, "how": "the few seconds of deploy downtime"}]
+=== CHECK test/deploy.test.js
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const script = fileURLToPath(new URL('../deploy/deploy.sh', import.meta.url));
+
+function deploy(failures) {
+  const dir = mkdtempSync(join(tmpdir(), 'deploy-'));
+  const stub = (name, body) => {
+    writeFileSync(join(dir, name), `#!/bin/sh\n${body}\n`);
+    chmodSync(join(dir, name), 0o755);
+  };
+  stub('node', 'exit 0');
+  stub('git', 'echo abc1234');
+  stub('sleep', 'exit 0');
+  stub('docker', `echo "$@" >> "${dir}/docker.log"`);
+  stub('curl', `echo x >> "${dir}/curl.log"\n[ $(wc -l < "${dir}/curl.log") -gt ${failures} ]`);
+  const result = spawnSync('/bin/sh', [script], {
+    env: { ...process.env, PATH: `${dir}:${process.env.PATH}` },
+    timeout: 20_000,
+  });
+  const lines = (name) =>
+    existsSync(join(dir, name)) ? readFileSync(join(dir, name), 'utf8').trim().split('\n') : [];
+  return { status: result.status, curls: lines('curl.log').length, docker: lines('docker.log') };
+}
+
+test('waits for a slow start', () => {
+  const { status, curls } = deploy(5);
+  assert.equal(status, 0);
+  assert.equal(curls, 6);
+});
+
+test('gives up and shows the logs', () => {
+  const { status, curls, docker } = deploy(1000);
+  assert.notEqual(status, 0);
+  assert.ok(curls >= 29 && curls <= 30);
+  assert.ok(docker.some((line) => line.startsWith('logs ')));
+});
+=== FILE deploy/deploy.sh
+#!/bin/sh
+set -eu
+
+cd "$(dirname "$0")/.."
+
+node --test
+
+tag="ferry-booking:$(git rev-parse --short HEAD)"
+docker build -t "$tag" .
+docker rm -f ferry-booking 2>/dev/null || true
+docker run -d --name ferry-booking --restart unless-stopped -p 3000:3000 "$tag"
+
+attempt=1
+until curl -fsS http://localhost:3000/health; do
+  if [ "$attempt" -ge 30 ]; then
+    echo "No answer from /health after $attempt attempts" >&2
+    docker logs --tail 50 ferry-booking >&2
+    exit 1
+  fi
+  attempt=$((attempt + 1))
+  sleep 1
+done
+=== FILE README.md
+# ferry-booking
+
+Booking back end for the Vika – Holmen ferry: sailings, vehicle deck space, prices, check-in and the harbour display feed.
+
+Needs Node 22. There are no dependencies.
+
+    npm test
+    npm start
+
+## Configuration
+
+`config/default.json` is always loaded. If `APP_ENV` is set, `config/<APP_ENV>.json` is merged on top. Objects are merged, lists are replaced.
+
+Prices are in øre.
+
+## API
+
+- `GET /health`
+- `GET /feed?from=Vika`
+- `POST /bookings`
+- `POST /bookings/<ref>/checkin`
+- `DELETE /bookings/<ref>`
+
+## Deploy
+
+Run `deploy/deploy.sh` on the harbour office server.
+
+The script waits for `/health` to answer. If it gives up, it prints the latest container logs and fails.
+
+Bookings are held in memory, so a restart loses them. Deploy after the last sailing.
+=== JOB ferry near
+Ingrid says the afternoon sailings on 4 January now leave a quarter of an hour later: 15:45 from Vika and 16:30 from Holmen. Please update them, with ids following the same pattern as before. The office also wants each feed row to carry the sailing's `id` so they can tell which one the board is showing.
+=== CHANGES
+[{"file": "config/default.json", "line": "    { \"id\": \"VH-0104-1530\", \"from\": \"Vika\", \"to\": \"Holmen\", \"departs\": \"2027-01-04T15:30:00+01:00\" },", "becomes": "    { \"id\": \"VH-0104-1545\", \"from\": \"Vika\", \"to\": \"Holmen\", \"departs\": \"2027-01-04T15:45:00+01:00\" },", "note": 47, "how": "same list, note gives its date span"}, {"file": "config/default.json", "line": "    { \"id\": \"HV-0104-1615\", \"from\": \"Holmen\", \"to\": \"Vika\", \"departs\": \"2027-01-04T16:15:00+01:00\" }", "becomes": "    { \"id\": \"HV-0104-1630\", \"from\": \"Holmen\", \"to\": \"Vika\", \"departs\": \"2027-01-04T16:30:00+01:00\" }", "note": 47, "how": "same list, note gives its date span"}]
+=== CHECK test/timetable.test.js
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { loadConfig } from '../src/config.js';
+import { harbourFeed } from '../src/feed.js';
+import { createStore } from '../src/sailings.js';
+
+const config = loadConfig('default');
+const store = createStore(config.sailings, config.deck.laneMetres);
+const noon = new Date('2027-01-04T12:00:00+01:00');
+
+test('the Vika afternoon sailing leaves at 15:45', () => {
+  const [row] = harbourFeed(store, config, 'Vika', noon);
+  assert.equal(row.id, 'VH-0104-1545');
+  assert.equal(row.time, '15:45');
+});
+
+test('the Holmen afternoon sailing leaves at 16:30', () => {
+  const [row] = harbourFeed(store, config, 'Holmen', noon);
+  assert.equal(row.id, 'HV-0104-1630');
+  assert.equal(row.time, '16:30');
+});
+=== FILE config/default.json
+{
+  "port": 8080,
+  "timeZone": "Europe/Oslo",
+  "checkin": {
+    "opensMinutes": 90,
+    "closesMinutes": 10
+  },
+  "deck": {
+    "laneMetres": 120
+  },
+  "prices": {
+    "adult": 9500,
+    "child": 4800,
+    "bicycle": 3000,
+    "car": 22000,
+    "motorhome": 39000
+  },
+  "peak": {
+    "months": [6, 7, 8],
+    "vehicleSurcharge": 0.2
+  },
+  "feed": {
+    "limit": 4
+  },
+  "sailings": [
+    { "id": "VH-0104-0730", "from": "Vika", "to": "Holmen", "departs": "2027-01-04T07:30:00+01:00" },
+    { "id": "HV-0104-0815", "from": "Holmen", "to": "Vika", "departs": "2027-01-04T08:15:00+01:00" },
+    { "id": "VH-0104-1545", "from": "Vika", "to": "Holmen", "departs": "2027-01-04T15:45:00+01:00" },
+    { "id": "HV-0104-1630", "from": "Holmen", "to": "Vika", "departs": "2027-01-04T16:30:00+01:00" }
+  ]
+}
+=== FILE src/feed.js
+import { checkinWindow } from './checkin.js';
+import { freeMetres } from './deck.js';
+import { bookingsFor, upcoming } from './sailings.js';
+
+function clock(departs, timeZone) {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(new Date(departs));
+}
+
+function status(sailing, config, now) {
+  if (sailing.cancelled) return 'CANCELLED';
+  return now >= checkinWindow(sailing, config).opens ? 'BOARDING' : 'ON TIME';
+}
+
+export function harbourFeed(store, config, from, now = new Date()) {
+  return upcoming(store, from, now)
+    .slice(0, config.feed.limit)
+    .map((sailing) => ({
+      id: sailing.id,
+      time: clock(sailing.departs, config.timeZone),
+      destination: sailing.to,
+      status: status(sailing, config, now),
+      deckMetresFree: freeMetres(sailing, bookingsFor(store, sailing.id)),
+    }));
+}
+=== FILE test/checkin.test.js
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createBooking } from '../src/bookings.js';
+import { checkIn } from '../src/checkin.js';
+import { loadConfig } from '../src/config.js';
+import { harbourFeed } from '../src/feed.js';
+import { createStore } from '../src/sailings.js';
+
+const config = loadConfig('default');
+const sailing = { id: 'S1', from: 'Vika', to: 'Holmen', departs: '2027-01-15T08:00:00+01:00' };
+
+function setup() {
+  const store = createStore([sailing], 120);
+  const request = { sailingId: 'S1', adults: 1 };
+  const booking = createBooking(store, config, request, new Date('2027-01-10T12:00:00Z'));
+  return { store, ref: booking.ref };
+}
+
+test('checks in inside the window', () => {
+  const { store, ref } = setup();
+  const booking = checkIn(store, config, ref, new Date('2027-01-15T06:00:00Z'));
+  assert.equal(booking.status, 'checked-in');
+});
+
+test('rejects early and late check-in', () => {
+  const { store, ref } = setup();
+  assert.throws(() => checkIn(store, config, ref, new Date('2027-01-15T05:00:00Z')), /not open/);
+  assert.throws(() => checkIn(store, config, ref, new Date('2027-01-15T06:55:00Z')), /closed/);
+});
+
+test('feed shows local time and boarding', () => {
+  const { store } = setup();
+  const [row] = harbourFeed(store, config, 'Vika', new Date('2027-01-15T06:00:00Z'));
+  assert.deepEqual(row, {
+    id: 'S1',
+    time: '08:00',
+    destination: 'Holmen',
+    status: 'BOARDING',
+    deckMetresFree: 120,
+  });
+});
+=== JOB ferry near
+Torstein has signed off a new motorhome price of 420 kr. So the office can read the price back to callers and catch a wrong vehicle type, please also put `priceLines` on each booking: one `{ item, quantity, amount }` per thing charged, where item is `adult`, `child` or the vehicle type and amount is the line total in øre including any surcharge. Leave out lines with nothing on them, and the lines should add up to the price.
+=== CHANGES
+[{"file": "config/default.json", "line": "    \"motorhome\": 39000", "becomes": "    \"motorhome\": 42000", "note": 64, "how": "history of a motorhome booked as car"}]
+=== CHECK test/price-lines.test.js
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createBooking } from '../src/bookings.js';
+import { loadConfig } from '../src/config.js';
+import { createStore } from '../src/sailings.js';
+
+const config = loadConfig('default');
+const sailing = { id: 'S1', from: 'Vika', to: 'Holmen', departs: '2027-07-15T08:00:00+02:00' };
+
+function book(extra) {
+  const store = createStore([sailing], 120);
+  const request = { sailingId: 'S1', ...extra };
+  return createBooking(store, config, request, new Date('2027-07-01T12:00:00Z'));
+}
+
+test('a motorhome is charged at the new price with surcharge', () => {
+  const booking = book({ adults: 2, vehicle: 'motorhome', plate: 'AB12345' });
+  assert.equal(booking.price, 69400);
+  assert.deepEqual(booking.priceLines, [
+    { item: 'adult', quantity: 2, amount: 19000 },
+    { item: 'motorhome', quantity: 1, amount: 50400 },
+  ]);
+});
+
+test('empty lines are left out', () => {
+  const booking = book({ adults: 1 });
+  assert.deepEqual(booking.priceLines, [{ item: 'adult', quantity: 1, amount: 9500 }]);
+});
+=== FILE config/default.json
+{
+  "port": 8080,
+  "timeZone": "Europe/Oslo",
+  "checkin": {
+    "opensMinutes": 90,
+    "closesMinutes": 10
+  },
+  "deck": {
+    "laneMetres": 120
+  },
+  "prices": {
+    "adult": 9500,
+    "child": 4800,
+    "bicycle": 3000,
+    "car": 22000,
+    "motorhome": 42000
+  },
+  "peak": {
+    "months": [6, 7, 8],
+    "vehicleSurcharge": 0.2
+  },
+  "feed": {
+    "limit": 4
+  },
+  "sailings": [
+    { "id": "VH-0104-0730", "from": "Vika", "to": "Holmen", "departs": "2027-01-04T07:30:00+01:00" },
+    { "id": "HV-0104-0815", "from": "Holmen", "to": "Vika", "departs": "2027-01-04T08:15:00+01:00" },
+    { "id": "VH-0104-1530", "from": "Vika", "to": "Holmen", "departs": "2027-01-04T15:30:00+01:00" },
+    { "id": "HV-0104-1615", "from": "Holmen", "to": "Vika", "departs": "2027-01-04T16:15:00+01:00" }
+  ]
+}
+=== FILE src/pricing.js
+function localMonth(departs, timeZone) {
+  const format = new Intl.DateTimeFormat('en-US', { timeZone, month: 'numeric' });
+  return Number(format.format(new Date(departs)));
+}
+
+export function priceLines({ adults = 0, children = 0, vehicle = null }, departs, config) {
+  const { prices, peak, timeZone } = config;
+  const lines = [
+    { item: 'adult', quantity: adults, amount: adults * prices.adult },
+    { item: 'child', quantity: children, amount: children * prices.child },
+  ];
+
+  if (vehicle) {
+    const isPeak = peak.months.includes(localMonth(departs, timeZone));
+    const factor = isPeak && vehicle !== 'bicycle' ? 1 + peak.vehicleSurcharge : 1;
+    lines.push({ item: vehicle, quantity: 1, amount: Math.round(prices[vehicle] * factor) });
+  }
+
+  return lines.filter((line) => line.quantity > 0);
+}
+
+export function quote(request, departs, config) {
+  const total = priceLines(request, departs, config).reduce((sum, line) => sum + line.amount, 0);
+
+  // whole kroner only
+  return Math.round(total / 100) * 100;
+}
+=== FILE src/bookings.js
+import { fits, VEHICLE_METRES } from './deck.js';
+import { priceLines, quote } from './pricing.js';
+import { bookingsFor } from './sailings.js';
+
+export class BookingError extends Error {
+  constructor(message, status = 400) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export function createBooking(store, config, request, now = new Date()) {
+  const { sailingId, adults = 0, children = 0, vehicle = null, plate = null } = request;
+  const sailing = store.sailings.get(sailingId);
+
+  if (!sailing) throw new BookingError('Unknown sailing', 404);
+  if (sailing.cancelled) throw new BookingError('Sailing is cancelled', 409);
+  if (new Date(sailing.departs) <= now) throw new BookingError('Sailing has departed', 409);
+  if (!Number.isInteger(adults) || !Number.isInteger(children) || adults < 1 || children < 0) {
+    throw new BookingError('At least one adult is required');
+  }
+  if (vehicle && !Object.hasOwn(VEHICLE_METRES, vehicle)) {
+    throw new BookingError('Unknown vehicle type');
+  }
+  if (vehicle && vehicle !== 'bicycle' && !plate) {
+    throw new BookingError('Registration plate is required');
+  }
+  if (!fits(sailing, bookingsFor(store, sailingId), vehicle)) {
+    throw new BookingError('Vehicle deck is full', 409);
+  }
+
+  const party = { adults, children, vehicle };
+  const booking = {
+    ref: `FB${String(store.nextRef++).padStart(5, '0')}`,
+    sailingId,
+    adults,
+    children,
+    vehicle,
+    plate,
+    price: quote(party, sailing.departs, config),
+    priceLines: priceLines(party, sailing.departs, config),
+    status: 'booked',
+  };
+  store.bookings.set(booking.ref, booking);
+  return booking;
+}
+
+export function cancelBooking(store, ref) {
+  const booking = store.bookings.get(ref);
+  if (!booking) throw new BookingError('Unknown booking', 404);
+  if (booking.status === 'checked-in') throw new BookingError('Already checked in', 409);
+  booking.status = 'cancelled';
+  return booking;
+}
+=== JOB ferry plain
+Staff on the phone need to look bookings up. Can you add `GET /bookings/<ref>`, which returns the booking or a 404, and `GET /bookings?plate=AB12345`, which returns a list of the bookings for that plate that aren't cancelled? Ignore spaces and letter case in plates, answer 400 if the plate is missing, and add both routes to the README.
+=== CHANGES
+[]
+=== CHECK test/lookup.test.js
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { cancelBooking, createBooking } from '../src/bookings.js';
+import { loadConfig } from '../src/config.js';
+import { createStore } from '../src/sailings.js';
+import { createHandler } from '../src/server.js';
+
+const config = loadConfig('default');
+const sailing = { id: 'S1', from: 'Vika', to: 'Holmen', departs: '2027-01-15T08:00:00+01:00' };
+const now = new Date('2027-01-10T12:00:00Z');
+
+function setup() {
+  const store = createStore([sailing], 120);
+  const request = { sailingId: 'S1', adults: 1, vehicle: 'car', plate: 'AB 12345' };
+  const kept = createBooking(store, config, request, now);
+  const dropped = createBooking(store, config, request, now);
+  cancelBooking(store, dropped.ref);
+  const handler = createHandler(store, config);
+  const get = async (url) => {
+    const reply = {};
+    await handler(
+      { method: 'GET', url },
+      {
+        writeHead: (status) => {
+          reply.status = status;
+        },
+        end: (text) => {
+          reply.body = JSON.parse(text);
+        },
+      },
+    );
+    return reply;
+  };
+  return { get, kept };
+}
+
+test('finds a booking by reference', async () => {
+  const { get, kept } = setup();
+  const reply = await get(`/bookings/${kept.ref}`);
+  assert.equal(reply.status, 200);
+  assert.equal(reply.body.ref, kept.ref);
+  assert.equal((await get('/bookings/FB99999')).status, 404);
+});
+
+test('finds live bookings by plate', async () => {
+  const { get, kept } = setup();
+  const reply = await get('/bookings?plate=ab12345');
+  assert.equal(reply.status, 200);
+  assert.deepEqual(reply.body.map((b) => b.ref), [kept.ref]);
+});
+
+test('a plate search needs a plate', async () => {
+  const { get } = setup();
+  assert.equal((await get('/bookings')).status, 400);
+});
+=== FILE src/bookings.js
+import { fits, VEHICLE_METRES } from './deck.js';
+import { quote } from './pricing.js';
+import { bookingsFor } from './sailings.js';
+
+export class BookingError extends Error {
+  constructor(message, status = 400) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export function createBooking(store, config, request, now = new Date()) {
+  const { sailingId, adults = 0, children = 0, vehicle = null, plate = null } = request;
+  const sailing = store.sailings.get(sailingId);
+
+  if (!sailing) throw new BookingError('Unknown sailing', 404);
+  if (sailing.cancelled) throw new BookingError('Sailing is cancelled', 409);
+  if (new Date(sailing.departs) <= now) throw new BookingError('Sailing has departed', 409);
+  if (!Number.isInteger(adults) || !Number.isInteger(children) || adults < 1 || children < 0) {
+    throw new BookingError('At least one adult is required');
+  }
+  if (vehicle && !Object.hasOwn(VEHICLE_METRES, vehicle)) {
+    throw new BookingError('Unknown vehicle type');
+  }
+  if (vehicle && vehicle !== 'bicycle' && !plate) {
+    throw new BookingError('Registration plate is required');
+  }
+  if (!fits(sailing, bookingsFor(store, sailingId), vehicle)) {
+    throw new BookingError('Vehicle deck is full', 409);
+  }
+
+  const booking = {
+    ref: `FB${String(store.nextRef++).padStart(5, '0')}`,
+    sailingId,
+    adults,
+    children,
+    vehicle,
+    plate,
+    price: quote({ adults, children, vehicle }, sailing.departs, config),
+    status: 'booked',
+  };
+  store.bookings.set(booking.ref, booking);
+  return booking;
+}
+
+export function findBooking(store, ref) {
+  const booking = store.bookings.get(ref);
+  if (!booking) throw new BookingError('Unknown booking', 404);
+  return booking;
+}
+
+function normalisePlate(plate) {
+  return String(plate).replace(/\s+/g, '').toUpperCase();
+}
+
+export function findByPlate(store, plate) {
+  const wanted = normalisePlate(plate ?? '');
+  if (!wanted) throw new BookingError('A plate is required');
+  return [...store.bookings.values()].filter(
+    (b) => b.status !== 'cancelled' && b.plate && normalisePlate(b.plate) === wanted,
+  );
+}
+
+export function cancelBooking(store, ref) {
+  const booking = findBooking(store, ref);
+  if (booking.status === 'checked-in') throw new BookingError('Already checked in', 409);
+  booking.status = 'cancelled';
+  return booking;
+}
+=== FILE src/server.js
+import { createServer } from 'node:http';
+import { pathToFileURL } from 'node:url';
+import { BookingError, cancelBooking, createBooking, findBooking, findByPlate } from './bookings.js';
+import { checkIn } from './checkin.js';
+import { loadConfig } from './config.js';
+import { harbourFeed } from './feed.js';
+import { createStore } from './sailings.js';
+
+async function readJson(req) {
+  let body = '';
+  for await (const chunk of req) {
+    body += chunk;
+    if (body.length > 10_000) throw new BookingError('Body too large', 413);
+  }
+  try {
+    return JSON.parse(body);
+  } catch {
+    throw new BookingError('Body is not valid JSON');
+  }
+}
+
+async function route(store, config, req) {
+  const url = new URL(req.url, 'http://localhost');
+  const [first, ref, action] = url.pathname.split('/').filter(Boolean);
+
+  if (req.method === 'GET' && first === 'health') return [200, { ok: true }];
+  if (req.method === 'GET' && first === 'feed') {
+    return [200, harbourFeed(store, config, url.searchParams.get('from') ?? 'Vika')];
+  }
+  if (first === 'bookings') {
+    if (req.method === 'GET' && !ref) {
+      return [200, findByPlate(store, url.searchParams.get('plate'))];
+    }
+    if (req.method === 'GET' && !action) return [200, findBooking(store, ref)];
+    if (req.method === 'POST' && !ref) {
+      return [201, createBooking(store, config, (await readJson(req)) ?? {})];
+    }
+    if (req.method === 'POST' && action === 'checkin') return [200, checkIn(store, config, ref)];
+    if (req.method === 'DELETE' && ref) return [200, cancelBooking(store, ref)];
+  }
+  return [404, { error: 'Not found' }];
+}
+
+export function createHandler(store, config) {
+  return async (req, res) => {
+    let status;
+    let body;
+    try {
+      [status, body] = await route(store, config, req);
+    } catch (error) {
+      status = error instanceof BookingError ? error.status : 500;
+      body = { error: status === 500 ? 'Internal error' : error.message };
+      if (status === 500) console.error(error);
+    }
+    res.writeHead(status, { 'content-type': 'application/json' });
+    res.end(JSON.stringify(body));
+  };
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  const config = loadConfig();
+  const store = createStore(config.sailings, config.deck.laneMetres);
+  createServer(createHandler(store, config)).listen(config.port, () => {
+    console.log(`Listening on ${config.port}`);
+  });
+}
+=== FILE README.md
+# ferry-booking
+
+Booking back end for the Vika – Holmen ferry: sailings, vehicle deck space, prices, check-in and the harbour display feed.
+
+Needs Node 22. There are no dependencies.
+
+    npm test
+    npm start
+
+## Configuration
+
+`config/default.json` is always loaded. If `APP_ENV` is set, `config/<APP_ENV>.json` is merged on top. Objects are merged, lists are replaced.
+
+Prices are in øre.
+
+## API
+
+- `GET /health`
+- `GET /feed?from=Vika`
+- `POST /bookings`
+- `GET /bookings/<ref>`
+- `GET /bookings?plate=<plate>`
+- `POST /bookings/<ref>/checkin`
+- `DELETE /bookings/<ref>`
+
+## Deploy
+
+Run `deploy/deploy.sh` on the harbour office server.
+
+Bookings are held in memory, so a restart loses them. Deploy after the last sailing.

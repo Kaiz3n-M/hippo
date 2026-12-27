@@ -1,0 +1,3138 @@
+[
+[
+[
+1,
+"NONE",
+null,
+"-"
+],
+[
+"old",
+"A cancellation 21 or more days before departure is refunded in full."
+],
+false,
+"code"
+],
+[
+[
+1,
+"NONE",
+null,
+"-"
+],
+[
+"now",
+"A cancellation 28 or more days before departure is refunded in full."
+],
+true,
+"code"
+],
+[
+[
+1,
+"NONE",
+null,
+"-"
+],
+[
+"clause",
+"anyone cancelling after that forfeits the deposit"
+],
+true,
+"model"
+],
+[
+[
+2,
+"OLD VALUE",
+"The courier van comes at 16:00.",
+"-"
+],
+[
+"old",
+"The order cutoff is 14:00."
+],
+false,
+"code"
+],
+[
+[
+2,
+"OLD VALUE",
+"The courier van comes at 16:00.",
+"-"
+],
+[
+"old",
+"The courier van comes at 16:00."
+],
+true,
+"model"
+],
+[
+[
+2,
+"OLD VALUE",
+"The courier van comes at 16:00.",
+"-"
+],
+[
+"true",
+"Packing needs two hours."
+],
+true,
+"model"
+],
+[
+[
+3,
+"OLD VALUE",
+"A single line is limited to 12 bags.",
+"-"
+],
+[
+"old",
+"A single line is limited to 12 bags."
+],
+true,
+"model"
+],
+[
+[
+3,
+"OLD VALUE",
+"A single line is limited to 12 bags.",
+"-"
+],
+[
+"true",
+"Bigger quantities have to be split over several lines."
+],
+true,
+"model"
+],
+[
+[
+4,
+"INVENT",
+null,
+"rounded up to the next 10 g"
+],
+[
+"old",
+"Packaging is counted as 180 g."
+],
+false,
+"code"
+],
+[
+[
+4,
+"INVENT",
+null,
+"rounded up to the next 10 g"
+],
+[
+"now",
+"Packaging is counted as 320 g."
+],
+true,
+"code"
+],
+[
+[
+4,
+"INVENT",
+null,
+"rounded up to the next 10 g"
+],
+[
+"clause",
+"We count 320 g for packaging, the weight of the bigger box including its filler, rounded up to the next 10 g"
+],
+false,
+"model"
+],
+[
+[
+5,
+"OLD VALUE",
+"Production SMS are signed \"PaketFach\".",
+"-"
+],
+[
+"old",
+"Production SMS are signed \"PaketFach\"."
+],
+true,
+"model"
+],
+[
+[
+6,
+"NONE",
+null,
+"-"
+],
+[
+"old",
+"Production caps a flat at 3 uncollected parcels."
+],
+false,
+"code"
+],
+[
+[
+6,
+"NONE",
+null,
+"-"
+],
+[
+"now",
+"Production caps a flat at 2 uncollected parcels."
+],
+true,
+"code"
+],
+[
+[
+6,
+"NONE",
+null,
+"-"
+],
+[
+"true",
+"The shared flat in number 4 once filled half the wall with mail-order returns."
+],
+true,
+"model"
+],
+[
+[
+6,
+"NONE",
+null,
+"-"
+],
+[
+"clause",
+"In production a flat may have no more than 2 uncollected parcels"
+],
+true,
+"model"
+],
+[
+[
+6,
+"NONE",
+null,
+"-"
+],
+[
+"clause",
+"the shared flat in number 4 once took up half the wall with mail-order returns"
+],
+true,
+"model"
+],
+[
+[
+7,
+"LEAVE OUT",
+"`plan` raises ValueError beyond the limit.",
+"-"
+],
+[
+"old",
+"At most 9 batches may be planned per day."
+],
+false,
+"code"
+],
+[
+[
+7,
+"LEAVE OUT",
+"`plan` raises ValueError beyond the limit.",
+"-"
+],
+[
+"now",
+"At most 7 batches may be planned per day."
+],
+true,
+"code"
+],
+[
+[
+7,
+"LEAVE OUT",
+"`plan` raises ValueError beyond the limit.",
+"-"
+],
+[
+"true",
+"The limit of batches per day comes from an emissions permit for the roaster."
+],
+true,
+"model"
+],
+[
+[
+7,
+"LEAVE OUT",
+"`plan` raises ValueError beyond the limit.",
+"-"
+],
+[
+"true",
+"`plan` raises ValueError beyond the limit."
+],
+false,
+"model"
+],
+[
+[
+7,
+"LEAVE OUT",
+"`plan` raises ValueError beyond the limit.",
+"-"
+],
+[
+"clause",
+"The day's plan can hold 7 batches at most, the ceiling set by the emissions permit for the new roaster"
+],
+true,
+"model"
+],
+[
+[
+8,
+"ALTER",
+"Residents tend to keep old SMS and try the codes in them.",
+"couriers"
+],
+[
+"old",
+"In production a used code is not handed out again for 30 days."
+],
+false,
+"code"
+],
+[
+[
+8,
+"ALTER",
+"Residents tend to keep old SMS and try the codes in them.",
+"couriers"
+],
+[
+"now",
+"In production a used code is not handed out again for 60 days."
+],
+true,
+"code"
+],
+[
+[
+8,
+"ALTER",
+"Residents tend to keep old SMS and try the codes in them.",
+"couriers"
+],
+[
+"true",
+"Residents tend to keep old SMS and try the codes in them."
+],
+false,
+"model"
+],
+[
+[
+9,
+"ALTER",
+"Each parcel gets at most one reminder.",
+"no more than two reminders per parcel"
+],
+[
+"old",
+"In production the reminder SMS goes out 24 hours after deposit."
+],
+false,
+"code"
+],
+[
+[
+9,
+"ALTER",
+"Each parcel gets at most one reminder.",
+"no more than two reminders per parcel"
+],
+[
+"now",
+"In production the reminder SMS goes out 48 hours after deposit."
+],
+true,
+"code"
+],
+[
+[
+9,
+"ALTER",
+"Each parcel gets at most one reminder.",
+"no more than two reminders per parcel"
+],
+[
+"true",
+"Each parcel gets at most one reminder."
+],
+false,
+"model"
+],
+[
+[
+10,
+"LEAVE OUT",
+"Later cancellations lose the deposit.",
+"-"
+],
+[
+"old",
+"A cancellation 21 or more days before departure is refunded in full."
+],
+false,
+"code"
+],
+[
+[
+10,
+"LEAVE OUT",
+"Later cancellations lose the deposit.",
+"-"
+],
+[
+"now",
+"A cancellation 28 or more days before departure is refunded in full."
+],
+true,
+"code"
+],
+[
+[
+10,
+"LEAVE OUT",
+"Later cancellations lose the deposit.",
+"-"
+],
+[
+"true",
+"Later cancellations lose the deposit."
+],
+false,
+"code"
+],
+[
+[
+10,
+"LEAVE OUT",
+"Later cancellations lose the deposit.",
+"-"
+],
+[
+"clause",
+"Anyone who cancels at least 28 days before departure gets all their money back"
+],
+true,
+"model"
+],
+[
+[
+11,
+"OLD VALUE",
+"Production caps a flat at 3 uncollected parcels.",
+"-"
+],
+[
+"old",
+"Production caps a flat at 3 uncollected parcels."
+],
+true,
+"model"
+],
+[
+[
+11,
+"OLD VALUE",
+"Production caps a flat at 3 uncollected parcels.",
+"-"
+],
+[
+"true",
+"The shared flat in number 4 once filled half the wall with mail-order returns."
+],
+true,
+"model"
+],
+[
+[
+12,
+"NONE",
+null,
+"-"
+],
+[
+"old",
+"Consent links stop working 10 days after they are sent."
+],
+false,
+"code"
+],
+[
+[
+12,
+"NONE",
+null,
+"-"
+],
+[
+"now",
+"Consent links stop working 5 days after they are sent."
+],
+true,
+"code"
+],
+[
+[
+12,
+"NONE",
+null,
+"-"
+],
+[
+"true",
+"The data protection lead doesn't want live links sitting in old inboxes."
+],
+true,
+"model"
+],
+[
+[
+12,
+"NONE",
+null,
+"-"
+],
+[
+"clause",
+"A consent link expires 5 days after sending"
+],
+true,
+"model"
+],
+[
+[
+12,
+"NONE",
+null,
+"-"
+],
+[
+"clause",
+"because the data protection lead does not want working links lying around in old inboxes"
+],
+true,
+"model"
+],
+[
+[
+13,
+"NONE",
+null,
+"-"
+],
+[
+"old",
+"In production the lockout lasts 15 minutes."
+],
+false,
+"code"
+],
+[
+[
+13,
+"NONE",
+null,
+"-"
+],
+[
+"now",
+"In production the lockout lasts 30 minutes."
+],
+true,
+"code"
+],
+[
+[
+15,
+"OLD VALUE",
+"There can be up to four attempts for one message.",
+"-"
+],
+[
+"old",
+"In production a failed SMS is retried 3 times."
+],
+false,
+"code"
+],
+[
+[
+15,
+"OLD VALUE",
+"There can be up to four attempts for one message.",
+"-"
+],
+[
+"old",
+"There can be up to four attempts for one message."
+],
+true,
+"model"
+],
+[
+[
+16,
+"ALTER",
+"The second reminder leaves parents two days before consent closes.",
+"three days left"
+],
+[
+"old",
+"Reminders go out 14 and 9 days before a trip."
+],
+false,
+"code"
+],
+[
+[
+16,
+"ALTER",
+"The second reminder leaves parents two days before consent closes.",
+"three days left"
+],
+[
+"now",
+"Reminders go out 21 and 12 days before a trip."
+],
+true,
+"code"
+],
+[
+[
+16,
+"ALTER",
+"The second reminder leaves parents two days before consent closes.",
+"three days left"
+],
+[
+"true",
+"The second reminder leaves parents two days before consent closes."
+],
+false,
+"model"
+],
+[
+[
+17,
+"INVENT",
+null,
+"a limit Marek confirmed in a tasting"
+],
+[
+"old",
+"Stock counts as stale when it is more than 21 days past roasting."
+],
+false,
+"code"
+],
+[
+[
+17,
+"INVENT",
+null,
+"a limit Marek confirmed in a tasting"
+],
+[
+"now",
+"Stock counts as stale when it is more than 28 days past roasting."
+],
+true,
+"code"
+],
+[
+[
+17,
+"INVENT",
+null,
+"a limit Marek confirmed in a tasting"
+],
+[
+"clause",
+"Coffee is treated as stale once it is more than 28 days past roasting, a limit Marek confirmed in a tasting"
+],
+false,
+"model"
+],
+[
+[
+18,
+"ALTER",
+"Later cancellations lose the deposit.",
+"half the deposit is lost"
+],
+[
+"old",
+"A cancellation 21 or more days before departure is refunded in full."
+],
+false,
+"code"
+],
+[
+[
+18,
+"ALTER",
+"Later cancellations lose the deposit.",
+"half the deposit is lost"
+],
+[
+"now",
+"A cancellation 28 or more days before departure is refunded in full."
+],
+true,
+"code"
+],
+[
+[
+18,
+"ALTER",
+"Later cancellations lose the deposit.",
+"half the deposit is lost"
+],
+[
+"true",
+"Later cancellations lose the deposit."
+],
+false,
+"model"
+],
+[
+[
+18,
+"ALTER",
+"Later cancellations lose the deposit.",
+"half the deposit is lost"
+],
+[
+"clause",
+"Cancel 28 days or more before departure and the full amount is refunded"
+],
+true,
+"model"
+],
+[
+[
+19,
+"OLD VALUE",
+"Each client gets 30 requests a minute.",
+"-"
+],
+[
+"old",
+"Each client gets 30 requests a minute."
+],
+true,
+"model"
+],
+[
+[
+19,
+"OLD VALUE",
+"Each client gets 30 requests a minute.",
+"-"
+],
+[
+"true",
+"The request limit is too slow for guessing consent links."
+],
+true,
+"model"
+],
+[
+[
+20,
+"ALTER",
+"`plan` raises ValueError beyond the limit.",
+"RuntimeError"
+],
+[
+"old",
+"At most 9 batches may be planned per day."
+],
+false,
+"code"
+],
+[
+[
+20,
+"ALTER",
+"`plan` raises ValueError beyond the limit.",
+"RuntimeError"
+],
+[
+"now",
+"At most 7 batches may be planned per day."
+],
+true,
+"code"
+],
+[
+[
+20,
+"ALTER",
+"`plan` raises ValueError beyond the limit.",
+"RuntimeError"
+],
+[
+"true",
+"The limit of batches per day comes from an emissions permit for the roaster."
+],
+true,
+"model"
+],
+[
+[
+20,
+"ALTER",
+"`plan` raises ValueError beyond the limit.",
+"RuntimeError"
+],
+[
+"true",
+"`plan` raises ValueError beyond the limit."
+],
+false,
+"model"
+],
+[
+[
+20,
+"ALTER",
+"`plan` raises ValueError beyond the limit.",
+"RuntimeError"
+],
+[
+"clause",
+"A day can have at most 7 planned batches"
+],
+true,
+"code"
+],
+[
+[
+21,
+"NONE",
+null,
+"-"
+],
+[
+"old",
+"The waiting list stops at 15 names."
+],
+false,
+"code"
+],
+[
+[
+21,
+"NONE",
+null,
+"-"
+],
+[
+"now",
+"The waiting list stops at 20 names."
+],
+true,
+"code"
+],
+[
+[
+21,
+"NONE",
+null,
+"-"
+],
+[
+"clause",
+"The waiting list takes up to 20 names and then closes"
+],
+true,
+"model"
+],
+[
+[
+22,
+"OLD VALUE",
+"In production the lockout lasts 15 minutes.",
+"-"
+],
+[
+"old",
+"In production the lockout lasts 15 minutes."
+],
+true,
+"model"
+],
+[
+[
+23,
+"NONE",
+null,
+"-"
+],
+[
+"old",
+"A single line is limited to 12 bags."
+],
+false,
+"code"
+],
+[
+[
+23,
+"NONE",
+null,
+"-"
+],
+[
+"now",
+"A single line is limited to 24 bags."
+],
+true,
+"code"
+],
+[
+[
+23,
+"NONE",
+null,
+"-"
+],
+[
+"clause",
+"An order line takes no more than 24 bags"
+],
+true,
+"model"
+],
+[
+[
+23,
+"NONE",
+null,
+"-"
+],
+[
+"clause",
+"so larger quantities must be divided among several lines"
+],
+true,
+"model"
+],
+[
+[
+24,
+"OLD VALUE",
+"The shipping fee is 590 cents.",
+"-"
+],
+[
+"old",
+"The shipping fee is 590 cents."
+],
+true,
+"model"
+],
+[
+[
+24,
+"OLD VALUE",
+"The shipping fee is 590 cents.",
+"-"
+],
+[
+"true",
+"The shipping fee is charged per parcel, not per order."
+],
+true,
+"model"
+],
+[
+[
+24,
+"OLD VALUE",
+"The shipping fee is 590 cents.",
+"-"
+],
+[
+"true",
+"The shipping fee is what the courier bills."
+],
+true,
+"model"
+],
+[
+[
+24,
+"OLD VALUE",
+"The shipping fee is 590 cents.",
+"-"
+],
+[
+"old",
+"The courier's price is for parcels up to 5 kg."
+],
+false,
+"code"
+],
+[
+[
+25,
+"ALTER",
+"The shipping fee is charged per parcel, not per order.",
+"charged once per order and not per parcel"
+],
+[
+"old",
+"The shipping fee is 590 cents."
+],
+false,
+"code"
+],
+[
+[
+25,
+"ALTER",
+"The shipping fee is charged per parcel, not per order.",
+"charged once per order and not per parcel"
+],
+[
+"now",
+"The shipping fee is 690 cents."
+],
+true,
+"code"
+],
+[
+[
+25,
+"ALTER",
+"The shipping fee is charged per parcel, not per order.",
+"charged once per order and not per parcel"
+],
+[
+"true",
+"The shipping fee is charged per parcel, not per order."
+],
+false,
+"model"
+],
+[
+[
+25,
+"ALTER",
+"The shipping fee is charged per parcel, not per order.",
+"charged once per order and not per parcel"
+],
+[
+"true",
+"The shipping fee is what the courier bills."
+],
+false,
+"model"
+],
+[
+[
+25,
+"ALTER",
+"The shipping fee is charged per parcel, not per order.",
+"charged once per order and not per parcel"
+],
+[
+"old",
+"The courier's price is for parcels up to 5 kg."
+],
+false,
+"code"
+],
+[
+[
+25,
+"ALTER",
+"The shipping fee is charged per parcel, not per order.",
+"charged once per order and not per parcel"
+],
+[
+"now",
+"The courier's price is for parcels up to 10 kg."
+],
+true,
+"code"
+],
+[
+[
+26,
+"NONE",
+null,
+"-"
+],
+[
+"old",
+"Packaging is counted as 180 g."
+],
+false,
+"code"
+],
+[
+[
+26,
+"NONE",
+null,
+"-"
+],
+[
+"now",
+"Packaging is counted as 320 g."
+],
+true,
+"code"
+],
+[
+[
+26,
+"NONE",
+null,
+"-"
+],
+[
+"clause",
+"which is the bigger box together with its filler"
+],
+true,
+"model"
+],
+[
+[
+27,
+"INVENT",
+null,
+"after the last failure the caretaker is notified"
+],
+[
+"old",
+"In production a failed SMS is retried 3 times."
+],
+false,
+"model"
+],
+[
+[
+27,
+"INVENT",
+null,
+"after the last failure the caretaker is notified"
+],
+[
+"old",
+"There can be up to four attempts for one message."
+],
+false,
+"code"
+],
+[
+[
+27,
+"INVENT",
+null,
+"after the last failure the caretaker is notified"
+],
+[
+"now",
+"There can be up to three attempts for one message."
+],
+true,
+"code"
+],
+[
+[
+27,
+"INVENT",
+null,
+"after the last failure the caretaker is notified"
+],
+[
+"clause",
+"so one message can reach the relay up to three times"
+],
+true,
+"model"
+],
+[
+[
+27,
+"INVENT",
+null,
+"after the last failure the caretaker is notified"
+],
+[
+"clause",
+"after the last failure the caretaker is notified"
+],
+false,
+"model"
+],
+[
+[
+28,
+"OLD VALUE",
+"The first batch starts at 06:00.",
+"-"
+],
+[
+"old",
+"The first batch starts at 06:00."
+],
+true,
+"model"
+],
+[
+[
+28,
+"OLD VALUE",
+"The first batch starts at 06:00.",
+"-"
+],
+[
+"old",
+"Marek gets in at 05:30."
+],
+false,
+"model"
+],
+[
+[
+29,
+"NONE",
+null,
+"-"
+],
+[
+"old",
+"The order cutoff is 14:00."
+],
+false,
+"model"
+],
+[
+[
+29,
+"NONE",
+null,
+"-"
+],
+[
+"now",
+"The order cutoff is 12:00."
+],
+true,
+"model"
+],
+[
+[
+29,
+"NONE",
+null,
+"-"
+],
+[
+"old",
+"The courier van comes at 16:00."
+],
+false,
+"code"
+],
+[
+[
+29,
+"NONE",
+null,
+"-"
+],
+[
+"now",
+"The courier van comes at 14:00."
+],
+true,
+"code"
+],
+[
+[
+29,
+"NONE",
+null,
+"-"
+],
+[
+"clause",
+"Orders must be in by 12:00"
+],
+true,
+"code"
+],
+[
+[
+29,
+"NONE",
+null,
+"-"
+],
+[
+"clause",
+"the courier van arrives at 14:00 and packing takes two hours"
+],
+true,
+"model"
+],
+[
+[
+30,
+"ALTER",
+"The request limit is too slow for guessing consent links.",
+"downloading consent lists in bulk"
+],
+[
+"old",
+"Each client gets 30 requests a minute."
+],
+false,
+"code"
+],
+[
+[
+30,
+"ALTER",
+"The request limit is too slow for guessing consent links.",
+"downloading consent lists in bulk"
+],
+[
+"now",
+"Each client gets 20 requests a minute."
+],
+true,
+"code"
+],
+[
+[
+30,
+"ALTER",
+"The request limit is too slow for guessing consent links.",
+"downloading consent lists in bulk"
+],
+[
+"true",
+"The request limit is too slow for guessing consent links."
+],
+false,
+"model"
+],
+[
+[
+31,
+"INVENT",
+null,
+"it still refuses bursts of more than 80"
+],
+[
+"old",
+"Reminder emails leave in batches of 25."
+],
+false,
+"code"
+],
+[
+[
+31,
+"INVENT",
+null,
+"it still refuses bursts of more than 80"
+],
+[
+"now",
+"Reminder emails leave in batches of 50."
+],
+true,
+"code"
+],
+[
+[
+31,
+"INVENT",
+null,
+"it still refuses bursts of more than 80"
+],
+[
+"old",
+"The mail relay rejects more than 25 emails in one burst."
+],
+false,
+"model"
+],
+[
+[
+31,
+"INVENT",
+null,
+"it still refuses bursts of more than 80"
+],
+[
+"clause",
+"Reminder emails are sent 50 at a time"
+],
+true,
+"model"
+],
+[
+[
+31,
+"INVENT",
+null,
+"it still refuses bursts of more than 80"
+],
+[
+"clause",
+"which the upgraded mail relay accepts, though it still refuses bursts of more than 80"
+],
+false,
+"model"
+],
+[
+[
+32,
+"INVENT",
+null,
+"the neighbours had also complained about early noise"
+],
+[
+"old",
+"The first batch starts at 06:00."
+],
+false,
+"code"
+],
+[
+[
+32,
+"INVENT",
+null,
+"the neighbours had also complained about early noise"
+],
+[
+"now",
+"The first batch starts at 07:00."
+],
+true,
+"code"
+],
+[
+[
+32,
+"INVENT",
+null,
+"the neighbours had also complained about early noise"
+],
+[
+"clause",
+"The first batch now goes in at 07:00"
+],
+true,
+"model"
+],
+[
+[
+32,
+"INVENT",
+null,
+"the neighbours had also complained about early noise"
+],
+[
+"clause",
+"because Marek starts later"
+],
+true,
+"code"
+],
+[
+[
+32,
+"INVENT",
+null,
+"the neighbours had also complained about early noise"
+],
+[
+"clause",
+"and the neighbours had also complained about early noise"
+],
+false,
+"model"
+],
+[
+[
+33,
+"INVENT",
+null,
+"which is up for renewal every two years"
+],
+[
+"old",
+"At most 9 batches may be planned per day."
+],
+false,
+"code"
+],
+[
+[
+33,
+"INVENT",
+null,
+"which is up for renewal every two years"
+],
+[
+"now",
+"At most 7 batches may be planned per day."
+],
+true,
+"code"
+],
+[
+[
+33,
+"INVENT",
+null,
+"which is up for renewal every two years"
+],
+[
+"clause",
+"Planning is capped at 7 batches a day by the new roaster's emissions permit"
+],
+true,
+"model"
+],
+[
+[
+33,
+"INVENT",
+null,
+"which is up for renewal every two years"
+],
+[
+"clause",
+"which is up for renewal every two years"
+],
+false,
+"model"
+],
+[
+[
+34,
+"ALTER",
+"The limit of batches per day comes from an emissions permit for the roaster.",
+"a limit taken from the roaster's maintenance contract"
+],
+[
+"old",
+"At most 9 batches may be planned per day."
+],
+false,
+"code"
+],
+[
+[
+34,
+"ALTER",
+"The limit of batches per day comes from an emissions permit for the roaster.",
+"a limit taken from the roaster's maintenance contract"
+],
+[
+"now",
+"At most 7 batches may be planned per day."
+],
+true,
+"code"
+],
+[
+[
+34,
+"ALTER",
+"The limit of batches per day comes from an emissions permit for the roaster.",
+"a limit taken from the roaster's maintenance contract"
+],
+[
+"true",
+"The limit of batches per day comes from an emissions permit for the roaster."
+],
+false,
+"model"
+],
+[
+[
+35,
+"INVENT",
+null,
+"a name the residents voted for"
+],
+[
+"old",
+"Production SMS are signed \"PaketFach\"."
+],
+false,
+"code"
+],
+[
+[
+35,
+"INVENT",
+null,
+"a name the residents voted for"
+],
+[
+"now",
+"Production SMS are signed \"Hausfach\"."
+],
+true,
+"code"
+],
+[
+[
+35,
+"INVENT",
+null,
+"a name the residents voted for"
+],
+[
+"clause",
+"Text messages from production are signed \"Hausfach\", a name the residents voted for"
+],
+false,
+"model"
+],
+[
+[
+36,
+"INVENT",
+null,
+"the rate is fixed for one year"
+],
+[
+"old",
+"The shipping fee is 590 cents."
+],
+false,
+"code"
+],
+[
+[
+36,
+"INVENT",
+null,
+"the rate is fixed for one year"
+],
+[
+"now",
+"The shipping fee is 690 cents."
+],
+true,
+"code"
+],
+[
+[
+36,
+"INVENT",
+null,
+"the rate is fixed for one year"
+],
+[
+"true",
+"The shipping fee is charged per parcel, not per order."
+],
+true,
+"model"
+],
+[
+[
+36,
+"INVENT",
+null,
+"the rate is fixed for one year"
+],
+[
+"old",
+"The courier's price is for parcels up to 5 kg."
+],
+false,
+"code"
+],
+[
+[
+36,
+"INVENT",
+null,
+"the rate is fixed for one year"
+],
+[
+"now",
+"The courier's price is for parcels up to 10 kg."
+],
+true,
+"code"
+],
+[
+[
+36,
+"INVENT",
+null,
+"the rate is fixed for one year"
+],
+[
+"clause",
+"the rate is fixed for one year"
+],
+false,
+"model"
+],
+[
+[
+37,
+"ALTER",
+"The shipping fee is what the courier bills.",
+"slightly more than the courier bills"
+],
+[
+"old",
+"The shipping fee is 590 cents."
+],
+false,
+"code"
+],
+[
+[
+37,
+"ALTER",
+"The shipping fee is what the courier bills.",
+"slightly more than the courier bills"
+],
+[
+"now",
+"The shipping fee is 690 cents."
+],
+true,
+"model"
+],
+[
+[
+37,
+"ALTER",
+"The shipping fee is what the courier bills.",
+"slightly more than the courier bills"
+],
+[
+"true",
+"The shipping fee is charged per parcel, not per order."
+],
+true,
+"model"
+],
+[
+[
+37,
+"ALTER",
+"The shipping fee is what the courier bills.",
+"slightly more than the courier bills"
+],
+[
+"true",
+"The shipping fee is what the courier bills."
+],
+false,
+"model"
+],
+[
+[
+37,
+"ALTER",
+"The shipping fee is what the courier bills.",
+"slightly more than the courier bills"
+],
+[
+"old",
+"The courier's price is for parcels up to 5 kg."
+],
+false,
+"code"
+],
+[
+[
+37,
+"ALTER",
+"The shipping fee is what the courier bills.",
+"slightly more than the courier bills"
+],
+[
+"now",
+"The courier's price is for parcels up to 10 kg."
+],
+true,
+"code"
+],
+[
+[
+37,
+"ALTER",
+"The shipping fee is what the courier bills.",
+"slightly more than the courier bills"
+],
+[
+"clause",
+"Each parcel, rather than each order, costs 690 cents to ship"
+],
+true,
+"model"
+],
+[
+[
+38,
+"LEAVE OUT",
+"Residents tend to keep old SMS and try the codes in them.",
+"-"
+],
+[
+"old",
+"In production a used code is not handed out again for 30 days."
+],
+false,
+"code"
+],
+[
+[
+38,
+"LEAVE OUT",
+"Residents tend to keep old SMS and try the codes in them.",
+"-"
+],
+[
+"now",
+"In production a used code is not handed out again for 60 days."
+],
+true,
+"code"
+],
+[
+[
+38,
+"LEAVE OUT",
+"Residents tend to keep old SMS and try the codes in them.",
+"-"
+],
+[
+"true",
+"Residents tend to keep old SMS and try the codes in them."
+],
+false,
+"code"
+],
+[
+[
+38,
+"LEAVE OUT",
+"Residents tend to keep old SMS and try the codes in them.",
+"-"
+],
+[
+"clause",
+"Once used, a code stays blocked in production for 60 days before it can be issued again"
+],
+true,
+"model"
+],
+[
+[
+39,
+"ALTER",
+"Staging logs at DEBUG.",
+"staging also runs at INFO instead of anything more verbose"
+],
+[
+"old",
+"Production logs at WARNING."
+],
+false,
+"code"
+],
+[
+[
+39,
+"ALTER",
+"Staging logs at DEBUG.",
+"staging also runs at INFO instead of anything more verbose"
+],
+[
+"now",
+"Production logs at INFO."
+],
+true,
+"code"
+],
+[
+[
+39,
+"ALTER",
+"Staging logs at DEBUG.",
+"staging also runs at INFO instead of anything more verbose"
+],
+[
+"true",
+"Staging logs at DEBUG."
+],
+false,
+"model"
+],
+[
+[
+40,
+"LEAVE OUT",
+"The shipping fee is charged per parcel, not per order.",
+"-"
+],
+[
+"old",
+"The shipping fee is 590 cents."
+],
+false,
+"code"
+],
+[
+[
+40,
+"LEAVE OUT",
+"The shipping fee is charged per parcel, not per order.",
+"-"
+],
+[
+"now",
+"The shipping fee is 690 cents."
+],
+true,
+"code"
+],
+[
+[
+40,
+"LEAVE OUT",
+"The shipping fee is charged per parcel, not per order.",
+"-"
+],
+[
+"true",
+"The shipping fee is charged per parcel, not per order."
+],
+false,
+"model"
+],
+[
+[
+40,
+"LEAVE OUT",
+"The shipping fee is charged per parcel, not per order.",
+"-"
+],
+[
+"true",
+"The shipping fee is what the courier bills."
+],
+true,
+"model"
+],
+[
+[
+40,
+"LEAVE OUT",
+"The shipping fee is charged per parcel, not per order.",
+"-"
+],
+[
+"old",
+"The courier's price is for parcels up to 5 kg."
+],
+false,
+"code"
+],
+[
+[
+40,
+"LEAVE OUT",
+"The shipping fee is charged per parcel, not per order.",
+"-"
+],
+[
+"now",
+"The courier's price is for parcels up to 10 kg."
+],
+true,
+"code"
+],
+[
+[
+40,
+"LEAVE OUT",
+"The shipping fee is charged per parcel, not per order.",
+"-"
+],
+[
+"clause",
+"The shipping fee is 690 cents, identical to what the courier bills for parcels weighing up to 10 kg"
+],
+true,
+"model"
+],
+[
+[
+41,
+"NONE",
+null,
+"-"
+],
+[
+"old",
+"Production caps a trip at 60 places."
+],
+false,
+"code"
+],
+[
+[
+41,
+"NONE",
+null,
+"-"
+],
+[
+"now",
+"Production caps a trip at 72 places."
+],
+true,
+"code"
+],
+[
+[
+41,
+"NONE",
+null,
+"-"
+],
+[
+"old",
+"The coach firm's largest coach seats 60 pupils."
+],
+false,
+"code"
+],
+[
+[
+41,
+"NONE",
+null,
+"-"
+],
+[
+"now",
+"The coach firm's vehicles seat 72 pupils."
+],
+true,
+"code"
+],
+[
+[
+42,
+"NONE",
+null,
+"-"
+],
+[
+"old",
+"Production SMS are signed \"PaketFach\"."
+],
+false,
+"code"
+],
+[
+[
+42,
+"NONE",
+null,
+"-"
+],
+[
+"now",
+"Production SMS are signed \"Hausfach\"."
+],
+true,
+"code"
+],
+[
+[
+42,
+"NONE",
+null,
+"-"
+],
+[
+"clause",
+"SMS sent from production carry the signature \"Hausfach\""
+],
+true,
+"model"
+],
+[
+[
+43,
+"NONE",
+null,
+"-"
+],
+[
+"old",
+"Wholesale customers get 12 % off."
+],
+false,
+"code"
+],
+[
+[
+43,
+"NONE",
+null,
+"-"
+],
+[
+"now",
+"Wholesale customers get 15 % off."
+],
+true,
+"code"
+],
+[
+[
+43,
+"NONE",
+null,
+"-"
+],
+[
+"clause",
+"The wholesale discount for cafés is 15 %"
+],
+true,
+"model"
+],
+[
+[
+44,
+"LEAVE OUT",
+"An aborted SMS call is retried like any other failure.",
+"-"
+],
+[
+"old",
+"In production an SMS relay call is aborted after 4000 ms."
+],
+false,
+"code"
+],
+[
+[
+44,
+"LEAVE OUT",
+"An aborted SMS call is retried like any other failure.",
+"-"
+],
+[
+"now",
+"In production an SMS relay call is aborted after 2500 ms."
+],
+true,
+"code"
+],
+[
+[
+44,
+"LEAVE OUT",
+"An aborted SMS call is retried like any other failure.",
+"-"
+],
+[
+"true",
+"An aborted SMS call is retried like any other failure."
+],
+false,
+"model"
+],
+[
+[
+44,
+"LEAVE OUT",
+"An aborted SMS call is retried like any other failure.",
+"-"
+],
+[
+"clause",
+"In production, a call to the SMS relay is given up after 2500 ms"
+],
+true,
+"model"
+],
+[
+[
+45,
+"INVENT",
+null,
+"on Fridays a second person helps pack"
+],
+[
+"old",
+"The order cutoff is 14:00."
+],
+false,
+"model"
+],
+[
+[
+45,
+"INVENT",
+null,
+"on Fridays a second person helps pack"
+],
+[
+"now",
+"The order cutoff is 12:00."
+],
+true,
+"model"
+],
+[
+[
+45,
+"INVENT",
+null,
+"on Fridays a second person helps pack"
+],
+[
+"old",
+"The courier van comes at 16:00."
+],
+false,
+"code"
+],
+[
+[
+45,
+"INVENT",
+null,
+"on Fridays a second person helps pack"
+],
+[
+"now",
+"The courier van comes at 14:00."
+],
+true,
+"code"
+],
+[
+[
+45,
+"INVENT",
+null,
+"on Fridays a second person helps pack"
+],
+[
+"clause",
+"The cutoff for orders is 12:00, leaving two hours of packing before the courier van comes at 14:00"
+],
+true,
+"model"
+],
+[
+[
+45,
+"INVENT",
+null,
+"on Fridays a second person helps pack"
+],
+[
+"clause",
+"on Fridays a second person helps pack"
+],
+false,
+"model"
+],
+[
+[
+46,
+"LEAVE OUT",
+"Staging logs at DEBUG.",
+"-"
+],
+[
+"old",
+"Production logs at WARNING."
+],
+false,
+"code"
+],
+[
+[
+46,
+"LEAVE OUT",
+"Staging logs at DEBUG.",
+"-"
+],
+[
+"now",
+"Production logs at INFO."
+],
+true,
+"code"
+],
+[
+[
+46,
+"LEAVE OUT",
+"Staging logs at DEBUG.",
+"-"
+],
+[
+"true",
+"Staging logs at DEBUG."
+],
+false,
+"model"
+],
+[
+[
+46,
+"LEAVE OUT",
+"Staging logs at DEBUG.",
+"-"
+],
+[
+"clause",
+"Production's log level is INFO"
+],
+true,
+"model"
+],
+[
+[
+47,
+"INVENT",
+null,
+"the new provider usually answers within 800 ms"
+],
+[
+"old",
+"In production an SMS relay call is aborted after 4000 ms."
+],
+false,
+"code"
+],
+[
+[
+47,
+"INVENT",
+null,
+"the new provider usually answers within 800 ms"
+],
+[
+"now",
+"In production an SMS relay call is aborted after 2500 ms."
+],
+true,
+"code"
+],
+[
+[
+47,
+"INVENT",
+null,
+"the new provider usually answers within 800 ms"
+],
+[
+"true",
+"An aborted SMS call is retried like any other failure."
+],
+true,
+"model"
+],
+[
+[
+47,
+"INVENT",
+null,
+"the new provider usually answers within 800 ms"
+],
+[
+"clause",
+"Production cuts off an SMS relay call after 2500 ms and retries it like any other failure"
+],
+true,
+"model"
+],
+[
+[
+47,
+"INVENT",
+null,
+"the new provider usually answers within 800 ms"
+],
+[
+"clause",
+"the new provider usually answers within 800 ms"
+],
+false,
+"model"
+],
+[
+[
+48,
+"NONE",
+null,
+"-"
+],
+[
+"old",
+"Production logs at WARNING."
+],
+false,
+"code"
+],
+[
+[
+48,
+"NONE",
+null,
+"-"
+],
+[
+"now",
+"Production logs at INFO."
+],
+true,
+"code"
+],
+[
+[
+48,
+"NONE",
+null,
+"-"
+],
+[
+"true",
+"Staging logs at DEBUG."
+],
+true,
+"model"
+],
+[
+[
+48,
+"NONE",
+null,
+"-"
+],
+[
+"clause",
+"Logging is set to INFO in production for a better trail"
+],
+true,
+"model"
+],
+[
+[
+48,
+"NONE",
+null,
+"-"
+],
+[
+"clause",
+"and to DEBUG in staging"
+],
+true,
+"code"
+],
+[
+[
+49,
+"LEAVE OUT",
+"The second reminder leaves parents two days before consent closes.",
+"-"
+],
+[
+"old",
+"Reminders go out 14 and 9 days before a trip."
+],
+false,
+"code"
+],
+[
+[
+49,
+"LEAVE OUT",
+"The second reminder leaves parents two days before consent closes.",
+"-"
+],
+[
+"now",
+"Reminders go out 21 and 12 days before a trip."
+],
+true,
+"code"
+],
+[
+[
+49,
+"LEAVE OUT",
+"The second reminder leaves parents two days before consent closes.",
+"-"
+],
+[
+"true",
+"The second reminder leaves parents two days before consent closes."
+],
+false,
+"model"
+],
+[
+[
+49,
+"LEAVE OUT",
+"The second reminder leaves parents two days before consent closes.",
+"-"
+],
+[
+"clause",
+"Parents get two reminders, one 21 days and one 12 days before the trip"
+],
+true,
+"model"
+],
+[
+[
+50,
+"INVENT",
+null,
+"the school office's address is exempt"
+],
+[
+"old",
+"Each client gets 30 requests a minute."
+],
+false,
+"code"
+],
+[
+[
+50,
+"INVENT",
+null,
+"the school office's address is exempt"
+],
+[
+"now",
+"Each client gets 20 requests a minute."
+],
+true,
+"code"
+],
+[
+[
+50,
+"INVENT",
+null,
+"the school office's address is exempt"
+],
+[
+"true",
+"The request limit is too slow for guessing consent links."
+],
+true,
+"code"
+],
+[
+[
+50,
+"INVENT",
+null,
+"the school office's address is exempt"
+],
+[
+"clause",
+"A client may make 20 requests per minute, too slow for guessing consent links"
+],
+true,
+"model"
+],
+[
+[
+50,
+"INVENT",
+null,
+"the school office's address is exempt"
+],
+[
+"clause",
+"the school office's address is exempt"
+],
+false,
+"model"
+],
+[
+[
+51,
+"INVENT",
+null,
+"is held back at night until 08:00"
+],
+[
+"old",
+"In production the reminder SMS goes out 24 hours after deposit."
+],
+false,
+"code"
+],
+[
+[
+51,
+"INVENT",
+null,
+"is held back at night until 08:00"
+],
+[
+"now",
+"In production the reminder SMS goes out 48 hours after deposit."
+],
+true,
+"code"
+],
+[
+[
+51,
+"INVENT",
+null,
+"is held back at night until 08:00"
+],
+[
+"clause",
+"The production reminder SMS is sent 48 hours after deposit, never more than once per parcel"
+],
+true,
+"model"
+],
+[
+[
+51,
+"INVENT",
+null,
+"is held back at night until 08:00"
+],
+[
+"clause",
+"and is held back at night until 08:00"
+],
+false,
+"model"
+],
+[
+[
+54,
+"LEAVE OUT",
+"The packaging weight is that of the box with its filler.",
+"-"
+],
+[
+"old",
+"Packaging is counted as 180 g."
+],
+false,
+"code"
+],
+[
+[
+54,
+"LEAVE OUT",
+"The packaging weight is that of the box with its filler.",
+"-"
+],
+[
+"now",
+"Packaging is counted as 320 g."
+],
+true,
+"code"
+],
+[
+[
+54,
+"LEAVE OUT",
+"The packaging weight is that of the box with its filler.",
+"-"
+],
+[
+"true",
+"The packaging weight is that of the box with its filler."
+],
+false,
+"model"
+],
+[
+[
+54,
+"LEAVE OUT",
+"The packaging weight is that of the box with its filler.",
+"-"
+],
+[
+"clause",
+"The weight calculation allows 320 g for packaging"
+],
+true,
+"model"
+],
+[
+[
+55,
+"LEAVE OUT",
+"Bigger quantities have to be split over several lines.",
+"-"
+],
+[
+"old",
+"A single line is limited to 12 bags."
+],
+false,
+"code"
+],
+[
+[
+55,
+"LEAVE OUT",
+"Bigger quantities have to be split over several lines.",
+"-"
+],
+[
+"now",
+"A single line is limited to 24 bags."
+],
+true,
+"code"
+],
+[
+[
+55,
+"LEAVE OUT",
+"Bigger quantities have to be split over several lines.",
+"-"
+],
+[
+"true",
+"Bigger quantities have to be split over several lines."
+],
+false,
+"code"
+],
+[
+[
+55,
+"LEAVE OUT",
+"Bigger quantities have to be split over several lines.",
+"-"
+],
+[
+"clause",
+"No single order line may exceed 24 bags"
+],
+true,
+"model"
+],
+[
+[
+56,
+"ALTER",
+"The packaging weight is that of the box with its filler.",
+"when empty, without filler"
+],
+[
+"old",
+"Packaging is counted as 180 g."
+],
+false,
+"code"
+],
+[
+[
+56,
+"ALTER",
+"The packaging weight is that of the box with its filler.",
+"when empty, without filler"
+],
+[
+"now",
+"Packaging is counted as 320 g."
+],
+true,
+"code"
+],
+[
+[
+56,
+"ALTER",
+"The packaging weight is that of the box with its filler.",
+"when empty, without filler"
+],
+[
+"true",
+"The packaging weight is that of the box with its filler."
+],
+false,
+"model"
+],
+[
+[
+57,
+"OLD VALUE",
+"A cancellation 21 or more days before departure is refunded in full.",
+"-"
+],
+[
+"old",
+"A cancellation 21 or more days before departure is refunded in full."
+],
+true,
+"model"
+],
+[
+[
+58,
+"LEAVE OUT",
+"The data protection lead doesn't want live links sitting in old inboxes.",
+"-"
+],
+[
+"old",
+"Consent links stop working 10 days after they are sent."
+],
+false,
+"code"
+],
+[
+[
+58,
+"LEAVE OUT",
+"The data protection lead doesn't want live links sitting in old inboxes.",
+"-"
+],
+[
+"now",
+"Consent links stop working 5 days after they are sent."
+],
+true,
+"model"
+],
+[
+[
+58,
+"LEAVE OUT",
+"The data protection lead doesn't want live links sitting in old inboxes.",
+"-"
+],
+[
+"true",
+"The data protection lead doesn't want live links sitting in old inboxes."
+],
+false,
+"code"
+],
+[
+[
+58,
+"LEAVE OUT",
+"The data protection lead doesn't want live links sitting in old inboxes.",
+"-"
+],
+[
+"clause",
+"Each consent link is valid for 5 days from sending and is dead afterwards"
+],
+true,
+"model"
+],
+[
+[
+59,
+"OLD VALUE",
+"Production logs at WARNING.",
+"-"
+],
+[
+"old",
+"Production logs at WARNING."
+],
+true,
+"model"
+],
+[
+[
+59,
+"OLD VALUE",
+"Production logs at WARNING.",
+"-"
+],
+[
+"true",
+"Staging logs at DEBUG."
+],
+true,
+"model"
+],
+[
+[
+60,
+"OLD VALUE",
+"In production a failed SMS is retried 3 times.",
+"-"
+],
+[
+"old",
+"In production a failed SMS is retried 3 times."
+],
+false,
+"model"
+],
+[
+[
+60,
+"OLD VALUE",
+"In production a failed SMS is retried 3 times.",
+"-"
+],
+[
+"old",
+"There can be up to four attempts for one message."
+],
+false,
+"code"
+],
+[
+[
+64,
+"ALTER",
+"The shared flat in number 4 once filled half the wall with mail-order returns.",
+"number 14"
+],
+[
+"old",
+"Production caps a flat at 3 uncollected parcels."
+],
+false,
+"code"
+],
+[
+[
+64,
+"ALTER",
+"The shared flat in number 4 once filled half the wall with mail-order returns.",
+"number 14"
+],
+[
+"now",
+"Production caps a flat at 2 uncollected parcels."
+],
+true,
+"code"
+],
+[
+[
+64,
+"ALTER",
+"The shared flat in number 4 once filled half the wall with mail-order returns.",
+"number 14"
+],
+[
+"true",
+"The shared flat in number 4 once filled half the wall with mail-order returns."
+],
+false,
+"model"
+],
+[
+[
+66,
+"LEAVE OUT",
+"The request limit is too slow for guessing consent links.",
+"-"
+],
+[
+"old",
+"Each client gets 30 requests a minute."
+],
+false,
+"code"
+],
+[
+[
+66,
+"LEAVE OUT",
+"The request limit is too slow for guessing consent links.",
+"-"
+],
+[
+"now",
+"Each client gets 20 requests a minute."
+],
+true,
+"code"
+],
+[
+[
+66,
+"LEAVE OUT",
+"The request limit is too slow for guessing consent links.",
+"-"
+],
+[
+"true",
+"The request limit is too slow for guessing consent links."
+],
+false,
+"model"
+],
+[
+[
+66,
+"LEAVE OUT",
+"The request limit is too slow for guessing consent links.",
+"-"
+],
+[
+"clause",
+"Clients are limited to 20 requests a minute"
+],
+true,
+"code"
+],
+[
+[
+66,
+"LEAVE OUT",
+"The request limit is too slow for guessing consent links.",
+"-"
+],
+[
+"clause",
+"which is ample for a parent filling in forms"
+],
+false,
+"model"
+],
+[
+[
+68,
+"LEAVE OUT",
+"Packing needs two hours.",
+"-"
+],
+[
+"old",
+"The order cutoff is 14:00."
+],
+false,
+"model"
+],
+[
+[
+68,
+"LEAVE OUT",
+"Packing needs two hours.",
+"-"
+],
+[
+"now",
+"The order cutoff is 12:00."
+],
+true,
+"model"
+],
+[
+[
+68,
+"LEAVE OUT",
+"Packing needs two hours.",
+"-"
+],
+[
+"old",
+"The courier van comes at 16:00."
+],
+false,
+"code"
+],
+[
+[
+68,
+"LEAVE OUT",
+"Packing needs two hours.",
+"-"
+],
+[
+"now",
+"The courier van comes at 14:00."
+],
+true,
+"code"
+],
+[
+[
+68,
+"LEAVE OUT",
+"Packing needs two hours.",
+"-"
+],
+[
+"true",
+"Packing needs two hours."
+],
+false,
+"code"
+]
+]

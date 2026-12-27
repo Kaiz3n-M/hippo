@@ -1,0 +1,213 @@
+# as labels-dev.txt; written before the first session of stage B
+choir-1 | hall_seats = 240
+U | hall_seats = 240 is the total for a concert | The hall has 240 seats in total for a concert. | The hall has 320 seats in total for a concert.
+T | with the wheelchair places and the box-office reserve already inside it | The total of seats includes the wheelchair places and the box-office reserve.
+choir-1 | Wheelchair users get
+U | Wheelchair users get 6 places | There are 6 wheelchair places. | There are 8 wheelchair places.
+T | that are never sold online | Wheelchair places are never sold online.
+T | they book them by phoning the secretary | Wheelchair users book by phoning the secretary.
+choir-1 | A reserve of 20 seats
+U | A reserve of 20 seats is kept for the box office | A reserve of 20 seats is kept for the box office. | A reserve of 30 seats is kept for the box office.
+T | many older listeners don't buy online | Many older listeners don't buy online.
+choir-1 | Adult tickets are
+U | Adult tickets are 1500 cents | Adult tickets are 1500 cents. | Adult tickets are 1800 cents.
+T | Money is handled as integer cents throughout | Money is handled as integer cents throughout.
+T | a rule adopted after float rounding upset the cash book | The rule on integer cents was adopted after float rounding upset the cash book.
+choir-2 | Rehearsals are on Thursday
+U | Rehearsals are on Thursday | Rehearsals are on Thursday. | Rehearsals are on Tuesday.
+T | in the Gymnasium music room | Rehearsals are in the Gymnasium music room.
+T | that the school lends to the choir free of charge | The school lends the room to the choir free of charge.
+choir-2 | The rehearsal start_time
+U | The rehearsal start_time is 19:30 | The rehearsal starts at 19:30. | The rehearsal starts at 19:00.
+T | section leaders are asked to come a quarter of an hour early to set out the chairs | Section leaders are asked to come a quarter of an hour early to set out the chairs.
+choir-2 | The reminder cron entry
+U | The reminder cron entry fires Wednesdays at 17:30 | The reminder cron entry fires on Wednesdays at 17:30. | The reminder cron entry fires on Mondays at 17:00.
+T | nothing derives it from the ini files | The reminder's cron entry is not derived from the ini files.
+T | it has to be moved by hand whenever the rehearsal slot moves | The reminder's cron entry has to be moved by hand whenever the rehearsal slot moves.
+choir-2 | close-attendance runs
+U | close-attendance runs Thursdays at 22:00 | close-attendance runs on Thursdays at 22:00. | close-attendance runs on Tuesdays at 21:30.
+T | marks each active member without an entry as absent | close-attendance marks each active member without an entry as absent.
+T | section leaders need to record marks on the night itself | Section leaders need to record marks on the night itself.
+choir-3 | Singing in a concert
+U | Singing in a concert requires 70 percent attendance | Singing in a concert requires 70 percent attendance. | Singing in a concert requires 60 percent attendance.
+T | The musical director sometimes grants exceptions | The musical director sometimes grants exceptions.
+T | which the code does not model | The code does not model the musical director's exceptions.
+choir-3 | Only the last 12
+U | Only the last 12 rehearsals go into the attendance rate | Only the last 12 rehearsals go into the attendance rate. | Only the last 10 rehearsals go into the attendance rate.
+T | lets a long illness eventually drop out of it | A long illness eventually drops out of the attendance rate.
+choir-3 | Someone counts as late
+U | Someone counts as late when arriving more than 15 minutes after the start | Someone counts as late when arriving more than 15 minutes after the start. | Someone counts as late when arriving more than 10 minutes after the start.
+T | late still counts as attended | Late still counts as attended.
+choir-3 | To be accepted, an excuse
+U | an excuse must be in at least 3 hours before the start | An excuse must be in at least 3 hours before the start. | An excuse must be in at least 6 hours before the start.
+T | excused evenings are left out of the rate entirely | Excused evenings are left out of the attendance rate entirely.
+choir-4 | max_per_order limits
+U | max_per_order limits an online order to 6 tickets | An online order is limited to 6 tickets. | An online order is limited to 4 tickets.
+T | one family block-booked the front rows | One family once block-booked the front rows.
+T | larger groups write to the treasurer | Larger groups write to the treasurer.
+choir-4 | In production an unpaid order
+U | In production an unpaid order is held for 30 minutes | In production an unpaid order is held for 30 minutes. | In production an unpaid order is held for 15 minutes.
+T | then release-holds deletes it and the seats return to sale | release-holds deletes an expired unpaid order and its seats return to sale.
+choir-4 | Cron starts release-holds
+U | Cron starts release-holds every 5 minutes | Cron starts release-holds every 5 minutes. | Cron starts release-holds every 2 minutes.
+T | an unpaid hold can outlive its limit by up to one interval | An unpaid hold can outlive its limit by up to one interval of the cron job.
+choir-4 | Online ticket sales stop
+U | Online ticket sales stop 4 hours before a concert | Online ticket sales stop 4 hours before a concert. | Online ticket sales stop 2 hours before a concert.
+T | the box office can print the order list | Sales stop early so that the box office can print the order list.
+sharedcars-1 | Daytime driving costs
+U | Daytime driving costs 250 cents per hour | Daytime driving costs 250 cents per hour. | Daytime driving costs 280 cents per hour.
+T | Aylin, the treasurer | Aylin is the treasurer.
+T | checks the tariff whenever the insurance invoice arrives | The treasurer checks the tariff whenever the insurance invoice arrives.
+sharedcars-1 | The kilometre rate
+U | The kilometre rate of 28 cents | The kilometre rate is 28 cents. | The kilometre rate is 32 cents.
+T | includes electricity | The kilometre rate includes electricity.
+T | members pay nothing extra for using the village charger | Members pay nothing extra for using the village charger.
+sharedcars-1 | The day cap is
+U | The day cap is 2400 cents | The day cap is 2400 cents. | The day cap is 2800 cents.
+T | works on 24 hour blocks counted from the booking start, not on calendar days | The day cap works on 24 hour blocks counted from the booking start, not on calendar days.
+sharedcars-1 | Night hours are billed
+U | Night hours are billed at 100 cents each | Night hours are billed at 100 cents each. | Night hours are billed at 120 cents each.
+T | the rate was introduced so the care service's evening staff could keep a car overnight cheaply | The night rate was introduced so the care service's evening staff could keep a car overnight cheaply.
+sharedcars-2 | A single booking may last
+U | A single booking may last at most 48 hours | A single booking may last at most 48 hours. | A single booking may last at most 36 hours.
+T | for anything longer the member asks the board | For anything longer than the limit the member asks the board.
+T | who enter it straight into the data file | The board enters longer bookings straight into the data file.
+sharedcars-2 | Bookings can be made
+U | Bookings can be made up to 30 days ahead | Bookings can be made up to 30 days ahead. | Bookings can be made up to 21 days ahead.
+T | that check lives with the other booking rules in validateBooking in src/bookings.js | The check of how far ahead one can book is in validateBooking in src/bookings.js.
+sharedcars-2 | Each member may hold
+U | Each member may hold 3 open bookings at once | Each member may hold 3 open bookings at once. | Each member may hold 2 open bookings at once.
+T | a booking stops counting as open once its end time has passed | A booking stops counting as open once its end time has passed.
+sharedcars-2 | Cancelling is free
+U | Cancelling is free up to 12 hours before the start | Cancelling is free up to 12 hours before the start. | Cancelling is free up to 24 hours before the start.
+T | The board refunds the fee by hand if the member was ill | The board refunds the cancellation fee by hand if the member was ill.
+sharedcars-3 | There is a 15 minute
+U | There is a 15 minute buffer between bookings of the same car | There is a 15 minute buffer between bookings of the same car. | There is a 30 minute buffer between bookings of the same car.
+T | it applies even when one member holds both | The buffer applies even when one member holds both bookings.
+sharedcars-3 | The late return fee
+U | The late return fee (1000 cents) | The late return fee is 1000 cents. | The late return fee is 1500 cents.
+T | is flat rather than per hour | The late return fee is flat rather than per hour.
+T | Mr. Brandt argued that a per-hour penalty would punish people stuck behind the closed level crossing | Mr. Brandt argued that a per-hour penalty would punish people stuck behind the closed level crossing.
+sharedcars-3 | A return is only late
+U | A return is only late after more than 10 minutes of grace | A return is only late after more than 10 minutes. | A return is only late after more than 5 minutes.
+T | exactly on the limit costs nothing | A return exactly on the grace limit costs nothing.
+sharedcars-3 | Reminders become due
+U | Reminders become due 60 minutes before the start | Reminders become due 60 minutes before the start. | Reminders become due 90 minutes before the start.
+T | the server itself only writes them to the log | The server itself only writes reminders to the log.
+sharedcars-4 | Production listens on
+U | Production listens on port 8080 | Production listens on port 8080. | Production listens on port 8090.
+T | the village hall router forwards requests to the Raspberry Pi | The village hall router forwards requests to the Raspberry Pi.
+? | at an address Jonas fixed as static in the router | Jonas fixed the Pi's address as static in the router.
+sharedcars-4 | The request timeout is
+U | The request timeout is 10000 ms | The request timeout is 10000 ms. | The request timeout is 20000 ms.
+T | a phone with a weak signal by the church car park cannot hold a connection open for long | The timeout is there so that a phone with a weak signal cannot hold a connection open for long.
+sharedcars-4 | systemd limits the service
+U | systemd limits the service to 200M of memory | systemd limits the service to 200M of memory. | systemd limits the service to 384M of memory.
+T | the same Pi also runs the village library's catalogue | The same Pi also runs the village library's catalogue.
+sharedcars-4 | Backups are kept
+U | Backups are kept for 14 days | Backups are kept for 14 days. | Backups are kept for 60 days.
+T | the script is started nightly from the carshare user's crontab | The backup script is started nightly from the carshare user's crontab.
+vetclinic-1 | Surgery is booked as
+U | Surgery is booked as 60 minutes | Surgery is booked as 60 minutes. | Surgery is booked as 75 minutes.
+? | Dr. Okafor chose that to cover induction and waking | Dr. Okafor chose the length to cover induction and waking.
+T | routine neuters get no shorter type of their own | Routine neuters get no shorter type of their own.
+vetclinic-1 | No surgery may start
+U | No surgery may start after 11:30 | No surgery may start after 11:30. | No surgery may start after 11:00.
+T | the whole team is still around to watch recovery before lunch | The latest start is set so that the whole team is still around to watch recovery before lunch.
+vetclinic-1 | CLEANUP_MINUTES adds
+U | CLEANUP_MINUTES adds 10 minutes | Cleanup adds 10 minutes. | Cleanup adds 15 minutes.
+T | after dentals and surgery only | Cleanup time is added after dentals and surgery only.
+T | consults and vaccinations have no buffer | Consults and vaccinations have no buffer.
+vetclinic-2 | CANCEL_NOTICE_HOURS is
+U | CANCEL_NOTICE_HOURS is 24 | Cancelling needs 24 hours' notice. | Cancelling needs 48 hours' notice.
+T | front desk staff may overlook a late cancellation when the pet was taken to an emergency hospital | Front desk staff may overlook a late cancellation when the pet was taken to an emergency hospital.
+vetclinic-2 | Reminder lead time
+U | Reminder lead time is 48 hours | The reminder lead time is 48 hours. | The reminder lead time is 72 hours.
+T | in both environments | The reminder lead time is the same in both environments.
+? | The practice manager picked it | The practice manager picked the reminder lead time.
+T | owners said a same-day text left no time to arrange a lift | Owners said a same-day text left no time to arrange a lift.
+vetclinic-2 | Cron sends reminders
+U | Cron sends reminders at 10:00 | Cron sends reminders at 10:00. | Cron sends reminders at 09:00.
+T | every day, Sundays included | Cron sends reminders every day, Sundays included.
+? | so that Tuesday appointments are not skipped | Reminders run on Sundays so that Tuesday appointments are not skipped.
+vetclinic-3 | The wholesaler needs
+U | The wholesaler needs 3 days to deliver | The wholesaler needs 3 days to deliver. | The wholesaler needs 5 days to deliver.
+? | cold-chain items come in a separate insulated box | Cold-chain items come in a separate insulated box.
+? | goes straight into the fridge | The insulated box goes straight into the fridge.
+vetclinic-3 | Stock is flagged once
+U | Stock is flagged once 14 days of supply or fewer remain | Stock is flagged once 14 days of supply or fewer remain. | Stock is flagged once 21 days of supply or fewer remain.
+T | the clinic ran out of meloxicam over Easter | The clinic once ran out of meloxicam over Easter.
+vetclinic-3 | Orders placed from
+U | Orders placed from 15:00 onwards | Orders placed from 15:00 onwards count as the next day's. | Orders placed from 12:00 onwards count as the next day's.
+T | arrival() adds a day for them | arrival() adds a day for orders placed after the cut-off.
+vetclinic-4 | Both configs close
+U | Both configs close the day at 18:00 | The day closes at 18:00. | The day closes at 19:00.
+? | that is when the last vet hands in-patients over to the out-of-hours service | At closing time the last vet hands in-patients over to the out-of-hours service.
+vetclinic-4 | 16:00 and 16:15
+U | 16:00 and 16:15 are held free | 16:00 and 16:15 are held free. | 17:30 and 17:45 are held free.
+T | every day for urgent walk-ins | The held times are for urgent walk-ins, every day.
+T | only reception may give them out | Only reception may give out the held walk-in times.
+T | by phone and never online | The held walk-in times are given out by phone and never online.
+vetclinic-4 | LUNCH runs from
+U | LUNCH runs from 13:00 to 14:00 | Lunch runs from 13:00 to 14:00. | Lunch runs from 13:00 to 13:30.
+U | a full hour | Lunch lasts a full hour. | Lunch lasts half an hour.
+? | the team holds its case round then | The team holds its case round during lunch.
+compost-1 | Probes report every
+U | Probes report every 15 minutes | Probes report every 15 minutes. | Probes report every 30 minutes.
+U | the fastest rate at which the current battery probes still last a whole season | 15 minutes is the fastest rate at which the current battery probes last a whole season. | -
+compost-1 | staleAfterMinutes is
+U | staleAfterMinutes is 45 | A windrow counts as silent after 45 minutes. | A windrow counts as silent after 90 minutes.
+T | only after three missed reports | A windrow counts as silent only after three missed reports.
+T | single dropouts happen whenever the loader parks between a probe and the gateway | Single dropouts happen whenever the loader parks between a probe and the gateway.
+compost-1 | Temperature and moisture alerts
+U | the median of the last 5 readings | Alerts judge the median of the last 5 readings. | Alerts judge the median of the last 3 readings.
+T | Temperature and moisture alerts | The median is used for both temperature and moisture alerts.
+T | one probe pushed into an air pocket used to raise false too-cold alarms | One probe pushed into an air pocket used to raise false too-cold alarms.
+compost-1 | The store keeps at most
+U | The store keeps at most 2000 readings per windrow | The store keeps at most 2000 readings per windrow. | The store keeps at most 1000 readings per windrow.
+T | at the present reporting rate is just under three weeks | The store's readings cover just under three weeks per windrow.
+compost-1 | The foreman wants
+T | The foreman wants a dead probe noticed within the same shift | The foreman wants a dead probe noticed within the same shift.
+U | the 45-minute silence limit | The silence limit is 45 minutes. | The silence limit is 90 minutes.
+compost-2 | The collection truck
+U | The collection truck holds 7500 litres | The collection truck holds 7500 litres. | The collection truck holds 10000 litres.
+? | its lift cannot take bins larger than 240 litres | The truck's lift cannot take bins larger than 240 litres.
+compost-2 | A round is capped
+U | A round is capped at 38 stops | A round is capped at 38 stops. | A round is capped at 50 stops.
+? | the crew is back before the gate opens | The cap on stops brings the crew back before the gate opens.
+T | the gate opens to the public at 11:00 | The gate opens to the public at 11:00.
+compost-2 | The first round leaves
+U | The first round leaves at 06:00 | The first round leaves at 06:00. | The first round leaves at 06:30.
+? | residents were promised that no bin is emptied earlier than that | Residents were promised that no bin is emptied before the first round's start.
+compost-2 | fillFactor is
+U | fillFactor is 0.9 | The fill factor is 0.9. | The fill factor is 0.85.
+T | wet autumn waste does not compact as well as the truck supplier claimed | Wet autumn waste does not compact as well as the truck supplier claimed.
+compost-2 | Usable load per round
+U | works out to 6750 litres | The usable load per round is 6750 litres. | The usable load per round is 8500 litres.
+U | about 28 full bins of 240 litres | The usable load is about 28 full bins of 240 litres. | The usable load is about 35 full bins of 240 litres.
+compost-3 | tempMinC is
+U | tempMinC is 55 | The minimum temperature is 55 °C. | The minimum temperature is 60 °C.
+? | the compost certifier counts only time at or above that toward pathogen kill | The compost certifier counts only time at or above the minimum temperature toward pathogen kill.
+compost-3 | A batch is treated
+U | A batch is treated as sanitised after 3 unbroken days | A batch is treated as sanitised after 3 unbroken days. | A batch is treated as sanitised after 5 unbroken days.
+T | one reading below the minimum restarts the count | One reading below the minimum restarts the count of days.
+compost-3 | Above 70
+U | Above 70 °C the composting microbes begin to die off | The maximum temperature is 70 °C. | The maximum temperature is 75 °C.
+? | the composting microbes begin to die off | Composting microbes begin to die off above the maximum temperature.
+T | the site also reads it as an early sign of a smouldering core | The site reads too high a temperature as an early sign of a smouldering core.
+compost-3 | Turning falls due
+U | Turning falls due 7 days after the last logged turn | Turning falls due 7 days after the last logged turn. | Turning falls due 10 days after the last logged turn.
+U | the weekend rota of two people was built around that rhythm | The weekend rota of two people is built around the turning rhythm. | -
+compost-4 | Production listens on
+U | Production listens on port 8080 | Production listens on port 8080. | Production listens on port 9090.
+U | the gatehouse tablet has that address bookmarked | The gatehouse tablet has the address with the current port bookmarked. | -
+T | warn the attendants if it moves | The gatehouse attendants must be warned if the port moves.
+compost-4 | Production keeps readings
+U | Production keeps readings for 400 days | Production keeps readings for 400 days. | Production keeps readings for 180 days.
+U | the yearly certification audit can look back a full year with some slack | The readings kept let the yearly certification audit look back a full year. | -
+compost-4 | The systemd unit limits
+U | The systemd unit limits the service to 256M of memory | The systemd unit limits the service to 256M of memory. | The systemd unit limits the service to 128M of memory.
+T | a cap added after a runaway process froze the shared host | The memory cap was added after a runaway process froze the shared host.
+compost-4 | Production refuses request
+U | Production refuses request bodies over 16384 bytes | Production refuses request bodies over 16384 bytes. | Production refuses request bodies over 4096 bytes.
+? | lets the gateway flush its backlog after a short outage in one request | The gateway can flush its backlog after a short outage in one request.
