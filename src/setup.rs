@@ -17,6 +17,8 @@ pub struct Options {
 
 #[cfg(test)]
 thread_local!(pub static TEST_CLAUDE: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) });
+#[cfg(test)]
+thread_local!(static TEST_CAPTURE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
 
 /// Where Claude Code keeps the user's settings and rules.
 pub fn claude_dir() -> PathBuf {
@@ -155,7 +157,69 @@ fn claude_specs(exe: &Path) -> Vec<HookSpec> {
         };
         h.handler["timeout"] = json!(5);
     }
+    if reads_sessions() {
+        s.extend(specs(exe, &[SESSION_END]));
+    }
     s
+}
+
+/// Only with `hippo capture` on.
+const SESSION_END: (&str, &str) = ("SessionEnd", "session-end");
+
+/// Whether `hippo capture` is on: only then does the end of a session matter.
+fn reads_sessions() -> bool {
+    #[cfg(test)]
+    return TEST_CAPTURE.get();
+    #[cfg(not(test))]
+    crate::model::switch::by_file(&crate::home())
+}
+
+/// After `hippo capture` was turned on or off: Claude Code's hooks, if hippo's
+/// are there. Whether they are.
+pub fn follow_capture() -> Result<bool> {
+    let path = settings_path();
+    let Ok(old) = std::fs::read_to_string(&path) else { return Ok(false) };
+    let before: Value = serde_json::from_str(&old)
+        .with_context(|| format!("{} is not valid JSON; not touching it", path.display()))?;
+    if !has_our_hooks(&before) {
+        return Ok(false);
+    }
+    let after = with_session_end(before.clone(), &this_exe()?, reads_sessions());
+    if after != before {
+        write_settings(&path, &after)?;
+    }
+    Ok(true)
+}
+
+/// Settings with our hook for the end of a session, or without it. All other
+/// hooks stay as `hippo setup` wrote them: which of them there are depends on
+/// the Claude Code it found and on the server's name.
+fn with_session_end(mut settings: Value, exe: &Path, on: bool) -> Value {
+    let (event, arg) = SESSION_END;
+    let theirs = settings["hooks"][event].take();
+    let only = if theirs.is_null() { json!({}) } else { json!({"hooks": {event: theirs}}) };
+    let mut only = with_nested_hooks(only, &specs(exe, &[(event, arg)]), on);
+    let groups = only["hooks"][event].take();
+    settings["hooks"][event] = groups;
+    if let Some(h) = settings["hooks"].as_object_mut() {
+        h.retain(|_, g| !g.is_null());
+    }
+    settings
+}
+
+fn write_settings(path: &Path, after: &Value) -> Result<()> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    if path.exists() {
+        let backup = path.with_extension("json.hippo-backup");
+        std::fs::copy(path, &backup)?;
+        println!("    backed up {} to {}", path.display(), backup.display());
+    }
+    let tmp = path.with_extension("json.hippo-tmp");
+    let old = std::fs::read_to_string(path).ok();
+    let text = line_endings_of(old.as_deref(), serde_json::to_string_pretty(after)? + "\n");
+    Ok(crate::private::replace(path, &tmp, &text, false)?)
 }
 
 /// Claude Code's events after a call, and what of each `look` reads.
@@ -485,7 +549,7 @@ pub fn claude_code_status() -> Vec<(bool, String)> {
         .and_then(|s| serde_json::from_str(&s).ok())
         .unwrap_or(Value::Null);
     let exe = this_exe().ok().map(|e| shell_path(&e));
-    for &(event, arg) in CLAUDE_EVENTS {
+    for &(event, arg) in CLAUDE_EVENTS.iter().chain(reads_sessions().then_some(&SESSION_END)) {
         let cmds: Vec<String> = settings["hooks"][event]
             .as_array()
             .into_iter()
@@ -612,18 +676,7 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
     if after == before {
         println!("{step} hooks: {} needs no change", path.display());
     } else {
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir)?;
-        }
-        if path.exists() {
-            let backup = path.with_extension("json.hippo-backup");
-            std::fs::copy(&path, &backup)?;
-            println!("    backed up {} to {}", path.display(), backup.display());
-        }
-        let tmp = path.with_extension("json.hippo-tmp");
-        let old = std::fs::read_to_string(&path).ok();
-        let text = line_endings_of(old.as_deref(), serde_json::to_string_pretty(&after)? + "\n");
-        crate::private::replace(&path, &tmp, &text, false)?;
+        write_settings(&path, &after)?;
         let what = if o.remove { "removed from" } else { "added to" };
         println!("{step} hooks: {what} {}", path.display());
     }
@@ -1396,6 +1449,42 @@ mod tests {
         assert_eq!(with_mcp_server(added.clone(), exe, true), added);
         assert_eq!(with_mcp_server(added, exe, false), mine);
         assert_eq!(with_mcp_server(json!({}), exe, false), json!({}));
+    }
+
+    #[test]
+    fn the_end_of_a_session_is_hooked_only_while_sessions_are_read() {
+        let exe = Path::new("/usr/local/bin/hippo");
+        let plain = with_hooks(json!({"model": "opus"}), exe, true);
+        assert!(plain["hooks"].get("SessionEnd").is_none());
+        TEST_CAPTURE.set(true);
+        let on = with_hooks(plain.clone(), exe, true);
+        assert_eq!(on["hooks"]["SessionEnd"].as_array().unwrap().len(), 1);
+        assert_eq!(with_hooks(on.clone(), exe, true), on, "not twice");
+        TEST_CAPTURE.set(false);
+        assert_eq!(with_hooks(on.clone(), exe, true), plain);
+        assert_eq!(with_hooks(on, exe, false), json!({"model": "opus"}));
+    }
+
+    #[test]
+    fn capture_on_and_off_leaves_all_other_hooks_as_they_are() {
+        let exe = Path::new("/usr/local/bin/hippo");
+        let theirs = json!({"hooks": [{"type": "command", "command": "~/bin/bye.sh"}]});
+        for mine in [json!({}), json!({"hooks": {"SessionEnd": [theirs]}})] {
+            let mut all = claude_specs(exe);
+            all.extend(look_specs(OUR_OTHER_NAME));
+            let set_up = with_nested_hooks(mine.clone(), &all, true);
+            let on = with_session_end(set_up.clone(), exe, true);
+            let ends = on["hooks"]["SessionEnd"].as_array().unwrap();
+            assert_eq!(ends.last().unwrap()["hooks"][0]["command"], "/usr/local/bin/hippo hook session-end");
+            for e in ["PostToolUse", "PostToolUseFailure", "PreToolUse", "Stop"] {
+                assert_eq!(on["hooks"][e], set_up["hooks"][e], "{e}");
+            }
+            assert_eq!(with_session_end(on.clone(), exe, true), on, "not twice");
+            assert_eq!(with_session_end(on.clone(), exe, false), set_up);
+            assert_eq!(with_session_end(set_up.clone(), exe, false), set_up);
+            // `hippo setup --remove` knows it, whether capture is on or not.
+            assert_eq!(with_nested_hooks(on, &[], false), mine);
+        }
     }
 
     #[test]

@@ -10,7 +10,8 @@ use std::path::{Path, PathBuf};
 pub const OUR_OTHER_NAME: &str = "hippo-mcp";
 
 /// Our hook events, as they appear in `hippo hook <event>`.
-const EVENTS: [&str; 6] = ["session-start", "prompt", "stop", "pre-compact", "pre-tool", "post-tool"];
+const EVENTS: [&str; 7] =
+    ["session-start", "prompt", "stop", "pre-compact", "pre-tool", "post-tool", "session-end"];
 
 /// Whether a program, as a config names it, is a `hippo` binary by its name.
 fn is_hippo(program: &str) -> bool {
@@ -84,6 +85,10 @@ pub struct Refusal {
 /// through a pipe, never a terminal. `args` are those after the program;
 /// `unknown`: clap knows no such command.
 pub fn refuse(args: &[String], unknown: bool, terminal: bool) -> Refusal {
+    // Another tool has a `hippo capture --stdin` for its hooks. Ours names what
+    // to do, and what it can read never comes here.
+    let theirs = |w: Option<&String>| w.is_none_or(|w| w.starts_with('-'));
+    let unknown = unknown || args.first().is_some_and(|a| a == "capture") && theirs(args.get(1));
     let mut from_hook = args.iter().skip_while(|a| *a != "hook");
     let hook = !unknown && from_hook.next().is_some();
     let foreign = unknown || hook && from_hook.next().is_some_and(|e| !EVENTS.contains(&e.as_str()));
@@ -190,7 +195,7 @@ mod tests {
     fn only_a_person_at_a_terminal_gets_exit_2() {
         let r = |line: &str, terminal| {
             let args: Vec<String> = line.split_whitespace().map(String::from).collect();
-            let unknown = !args.is_empty() && !["recall", "hook"].contains(&args[0].as_str());
+            let unknown = !args.is_empty() && !["recall", "hook", "capture"].contains(&args[0].as_str());
             let r = refuse(&args, unknown, terminal);
             (r.code, r.line.is_some())
         };
@@ -199,6 +204,7 @@ mod tests {
         assert_eq!(r("recall --bogus", false), (1, false));
         assert_eq!(r("", false), (1, false));
         assert_eq!(r("context --auto", false), (1, true));
+        assert_eq!(r("capture --stdin", false), (1, true));
         assert_eq!(r("hook install codex", false), (1, true));
         assert_eq!(r("hook prompt --format later", true), (1, false));
         // A value never makes the line two lines.

@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.24.0
+
+### Added
+
+- **`hippo capture`: sessions are read when they are over. Off by default.** Most
+  facts are said in passing and nobody saves them. After `hippo capture on` a
+  model reads each Claude Code session when it ends or before it is compacted,
+  and hippo saves the lasting facts: hosts, limits, decisions, who does what.
+  By default that is Haiku through your own Claude plan (`claude -p`); an API key or a local
+  model works too, but only Haiku was put to the blind test.
+
+  **What is sent:** your messages and the assistant's, the names of the files and
+  commands used, and up to 40 stored memories. Not file contents or command
+  output, unless quoted in the talk. Recognised secrets are masked. Nothing is sent
+  while capture is off, nor what was said during `hippo pause`.
+
+  **What it costs:** in the test one call and about 16,000 tokens a session ($0.006 at
+  list price), counted against your plan. It stops when 80% of a plan limit is
+  used and catches up later.
+
+  In a blind test with 30 written sessions, 87% of 145 questions about them were
+  answered right, against 72% with an agent that saves by itself (95% range of the
+  gain: 7 to 23 points) and 1% with the hooks alone. No secret and no planted
+  instruction was kept (of 18 and 35). Its faults: 3.8% of its memories were
+  wrong, 4.3% outdated, 14% needless or double, and one statement that had been taken
+  back was kept. Together with an agent that saves, about a third of the memories
+  are double, as many as with that agent alone. Real sessions were not measured
+  ([eval/capture2](eval/capture2/README.md)).
+
+  **While capture is on, hippo does not ask the agent to look back** (new in 0.23.0):
+  both go through the same talk, and the look back makes the work dearer. Each
+  passed its own blind test, this combination was not put to one. Facts that the agent only met
+  in a file or log and never mentioned are then kept only if it saves them unasked. In
+  a trial on development material an agent that saves by the instructions of 0.23.0
+  doubled many of its own notes: 38% of all, 21% with the older instructions.
+
+  `hippo capture status` shows what each reading saved, `hippo capture undo` takes
+  one back, `hippo capture off` stops it.
+
 ## 0.23.0
 
 ### Added

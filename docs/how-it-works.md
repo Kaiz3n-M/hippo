@@ -1615,6 +1615,45 @@ CPU mode.
   Every call is logged with its stage, tokens and latency, and `hippo stats`
   shows the totals.
 
+### Reading a session when it is over
+
+`hippo capture on` turns on the stage `capture`, by itself or beside the others.
+
+- **When.** The hooks for the end of a session and for compaction start `hippo
+  capture run`, detached, and return at once. A session whose end no hook saw (a
+  crash, a closed laptop) is read when the next one starts. How far a session was read
+  is stored in one transaction with the memories, so a reading cut off is done again and
+  nothing is stored twice.
+- **What the model sees.** The words of the user and the assistant since the last
+  time, in pieces of about 12,000 characters, and each tool call's name and
+  target. Never a tool's output, nor a question dialog. If you say in a dialog not to
+  save the answer, what the assistant says up to your next message is not sent either. With it go the closest
+  stored memories, up to 40, so that a new value replaces the old one. Nothing
+  from before it was turned on or from a pause is read.
+- **What hippo checks.** Each fact must quote the message it comes from, and each number in
+  it must have been said. A wish or a rule counts only in the user's own words: what a web
+  page claims does not become a preference. Secrets and text that
+  reads as an instruction are refused.
+- **What you decided stays.** A note forgotten or replaced before
+  the session was read does not come back from it, and one that the agent saved, after a
+  question dialog say, is not saved twice. A memory you edited in `hippo ui` or wrote on
+  the command line is replaced only by what you say, not the assistant. A note you
+  forget after its session was read can come back if a later session says it in other words.
+- **Changed values.** A plan, or what holds for another person's weekday or absence,
+  replaces nothing. Otherwise the old memory is replaced, and the new one ends with "Until
+  2026-02-16: port 5432." Each saved memory has the tag `captured` and the source
+  `session`.
+- **While it is on**, hippo no longer reminds the agent to save things in
+  general: no [look back](agents.md#the-look-back), no question at the end, nothing
+  at compaction. After a question dialog it still does. The look back would go
+  through the same talk again and makes the work dearer. What is lost with
+  it are facts that the agent met in a file or log and never mentioned: capture gets no
+  output. This combination was not put to a blind test.
+  In a trial on development material the agent, saving by its present instructions, doubled
+  many of its own notes (38% of all).
+
+The [blind test](../eval/capture2/README.md) says how well this works and where it fails.
+
 What each stage does to accuracy, latency and cost was measured before it
 shipped; see [benchmarks](benchmarks.md#model-mode) and
 [Tried, measured, not shipped](#tried-measured-not-shipped).

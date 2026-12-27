@@ -83,7 +83,8 @@ over npm"*, and in a later session ask it to add a dependency.
 - **Private.** Memories live in one SQLite file on your machine. By default hippo
   makes no LLM calls and sends nothing anywhere; the only network access is the
   one-time model download from Hugging Face. No telemetry. (Opt-in
-  [model mode](#modes) sends recall questions to a model you choose.)
+  [model mode](#modes) sends recall questions, and opt-in
+  [`hippo capture`](#have-sessions-read-when-they-are-over) your sessions, to a model you choose.)
 - **Quiet unless asked.** The prompt hook adds only what clears a threshold:
   on the held-out half of our dataset that is nothing for 93% of off-topic
   questions, and for 51% of questions *on* a stored topic whose answer isn't
@@ -132,7 +133,8 @@ that order the closest memories.
   answered 86% of questions about earlier sessions right, up from 33%. The price:
   the work itself cost 29% more, 16% more with the later questions counted in.
   `HIPPO_NO_LOOK_BACK=1` turns the look back off ([test](eval/save/README.md),
-  [details](docs/agents.md#the-look-back)). hippo makes no model calls of its own.
+  [details](docs/agents.md#the-look-back)). hippo makes no model calls of its own, unless you
+  [have sessions read afterwards](#have-sessions-read-when-they-are-over); then the look back is off.
 - *"Let's carry on."* Ask a new Claude Code session where you were, and hippo
   quotes what you asked for last time on that branch and how far the agent got
   ([test](eval/goon/README.md)).
@@ -461,6 +463,36 @@ question with model recall. Any error, timeout or reached daily cap answers
 as CPU mode would. Settings, privacy and cost:
 [configuration.md](docs/configuration.md#model-mode).
 
+### Have sessions read when they are over
+
+Agents save what they think of saving. `hippo capture on` lets a model go through
+each Claude Code session afterwards and save the lasting facts itself: by default
+Haiku, through **your own Claude plan** (`claude -p`). It is **off** unless you turn
+it on.
+
+- **What is sent, and when.** When a session ends, before it is compacted, and
+  for a missed session when the next one starts: your messages and the
+  assistant's since the last time, the names of the files and commands it used, and up to 40
+  stored memories. Not file contents or command output, unless they are quoted in
+  the talk. Secrets hippo recognises are masked first. It goes to Anthropic, or to the
+  provider you name.
+- **What it costs.** In our test one call and about 16,000 tokens a session ($0.006
+  at list price), more for long sessions. It counts against your plan's limits. hippo
+  stops when 80% of the five-hour or weekly limit is used, by whatever, and catches
+  up later. At most 200 calls a day.
+- **What you can do.** `hippo capture status` lists what each reading saved,
+  `hippo capture undo` takes the last one back, `hippo capture off` stops it.
+  Nothing said during `hippo pause` is sent.
+
+In a blind test on 30 written sessions, questions about them were answered right 87% of
+the time (126 of 145), 72% with an agent that saves by itself and 1% with
+the hooks alone. Its faults: 3.8% of its memories were wrong and 4.3% outdated,
+14% were needless or double, and one of 60 private, passing or retracted statements was kept. If your agent saves a lot itself, expect
+doubles: about a third of the memories, with capture or without. While capture is on,
+hippo does not ask the agent to look back; this combination was not put to a blind
+test. The sessions were
+written by a model, not taken from real work ([eval/capture2](eval/capture2/README.md)).
+
 ## Known limits
 
 - **With hundreds of memories, rules you have not confirmed often never reach
@@ -553,10 +585,11 @@ What was tried and didn't work is listed in
 - **Where it lives.** Memories are in one SQLite file, `~/.hippo/memory.db`
   (`HIPPO_DB`), with index snapshots beside it. Each memory records where it
   came from: `agent` (the `remember` tool), `capture` (what you typed),
-  `cli`, `import` or `ui`. In the default CPU mode nothing leaves your machine:
+  `session` (read by a model with `hippo capture` on), `cli`, `import` or `ui`. In the default CPU mode nothing leaves your machine:
   no LLM calls, no telemetry; the only network access is the one-time model
   download. Opt-in model mode sends the question and its candidate memories
-  to the model you configure. On macOS and Linux only your user can read the
+  to the model you configure; opt-in `hippo capture` sends what was said in your
+  Claude Code sessions. On macOS and Linux only your user can read the
   folder; the database is not encrypted.
 - **Secrets hippo recognises are not stored.** API keys and tokens with a
   known shape (AWS, GitHub, GitLab, Slack, Stripe, OpenAI, Anthropic, Google and others), JWTs,

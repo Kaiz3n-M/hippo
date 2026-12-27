@@ -265,7 +265,7 @@ fn replay(s: &Told, home: &Path, make: &dyn Fn() -> Result<Engine>, agent: Agent
             )
         };
         let out: serde_json::Value =
-            serde_json::from_str(&hook::stop(&mut e, "p", home, &input(false), 101)?)?;
+            serde_json::from_str(&hook::stop(&mut e, "p", home, &input(false), 101, false)?)?;
         let why = out["reason"].as_str().unwrap_or_default();
         let first = why.contains("walked you through");
         if !first && !why.contains("went on with the procedure") {
@@ -290,7 +290,7 @@ fn replay(s: &Told, home: &Path, make: &dyn Fn() -> Result<Engine>, agent: Agent
         if let Err(x) = r {
             println!("{}: not saved: {x}", s.id);
         }
-        hook::stop(&mut e, "p", home, &input(true), 102)?;
+        hook::stop(&mut e, "p", home, &input(true), 102, false)?;
     }
     o.turns = crate::routine::read(&log);
     if let Some(m) = e.live_playbooks("p")?.into_iter().next() {

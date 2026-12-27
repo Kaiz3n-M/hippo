@@ -438,7 +438,7 @@ pub fn heard(transcript: &Path, line: &str) -> bool {
 }
 
 /// "2026-12-25T10:11:12.345Z" in unix seconds.
-fn seconds(s: &str) -> Option<f64> {
+pub fn seconds(s: &str) -> Option<f64> {
     let n = |a: usize, b: usize| s.get(a..b)?.parse::<i64>().ok();
     let (y, m, d) = (n(0, 4)?, n(5, 7)?, n(8, 10)?);
     let (h, min) = (n(11, 13)?, n(14, 16)?);

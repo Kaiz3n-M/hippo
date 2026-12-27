@@ -319,19 +319,21 @@ pub fn spawn_detached(home: &Path, flags: &[String]) -> Result<()> {
     {
         return Ok(());
     }
-    let exe = std::env::current_exe()?;
-    let mut cmd = std::process::Command::new(exe);
+    detached(flags, &["consolidate".to_string(), "--quiet".into(), "--all".into()])
+}
+
+/// Start hippo with `flags` and `args`, detached: the agent stopping the
+/// hook's process group does not stop it.
+pub fn detached(flags: &[String], args: &[String]) -> Result<()> {
+    let mut cmd = std::process::Command::new(std::env::current_exe()?);
     cmd.args(flags)
-        .arg("consolidate")
-        .arg("--quiet")
-        .arg("--all")
+        .args(args)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null());
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
-        // Its own process group: the agent stopping the hook's group does not stop it.
         cmd.process_group(0);
     }
     cmd.spawn()?;

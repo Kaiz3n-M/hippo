@@ -641,7 +641,16 @@ pub fn note(m: &Memory, notes: &HashMap<i64, String>) -> Option<String> {
 /// The Stop hook: JSON that keeps the agent going for one more turn, to save
 /// what the session taught, or `{}` to let it stop. Never while a stop hook
 /// is already what keeps it going, so it cannot loop.
-pub fn stop(engine: &mut Engine, ns: &str, home: &Path, input: &Input, now: i64) -> Result<String> {
+/// `reads`: a model reads the session when it is over (`model::capture`), so
+/// the agent is not asked to save what it was told.
+pub fn stop(
+    engine: &mut Engine,
+    ns: &str,
+    home: &Path,
+    input: &Input,
+    now: i64,
+    reads: bool,
+) -> Result<String> {
     let none = "{}".to_string();
     let Some(id) = input.session_id.as_deref() else {
         return Ok(none);
@@ -692,7 +701,7 @@ pub fn stop(engine: &mut Engine, ns: &str, home: &Path, input: &Input, now: i64)
                 .map(|m| m.created_at),
         );
     }
-    let reason = session::nudge(&st, |t| saved.iter().any(|&c| c >= t));
+    let reason = if reads { None } else { session::nudge(&st, |t| saved.iter().any(|&c| c >= t)) };
     st.ns = ns.to_string();
     st.branch = goon::branch(&st.root);
     st.transcript.clone_from(&input.transcript_path);
@@ -1066,16 +1075,16 @@ mod tests {
         session::on_prompt(&mut st, "actually it's port 8080 on staging, the proxy needs it", 101);
         session::save(&home, "s1", &st);
         // Continuing because of a stop hook: never block again.
-        assert_eq!(stop(&mut e, "shop", &home, &stop_input("s1", true), 102).unwrap(), "{}");
+        assert_eq!(stop(&mut e, "shop", &home, &stop_input("s1", true), 102, false).unwrap(), "{}");
         let out: Value =
-            serde_json::from_str(&stop(&mut e, "shop", &home, &stop_input("s1", false), 102).unwrap())
+            serde_json::from_str(&stop(&mut e, "shop", &home, &stop_input("s1", false), 102, false).unwrap())
                 .unwrap();
         assert_eq!(out["decision"], "block");
         assert!(out["reason"].as_str().unwrap().contains("port 8080"), "{out}");
         // The agent saved something, or not: either way, not asked twice for the same signal.
-        assert_eq!(stop(&mut e, "shop", &home, &stop_input("s1", false), 103).unwrap(), "{}");
+        assert_eq!(stop(&mut e, "shop", &home, &stop_input("s1", false), 103, false).unwrap(), "{}");
         // No session id (another agent's input): nothing.
-        assert_eq!(stop(&mut e, "shop", &home, &parse("{}"), 103).unwrap(), "{}");
+        assert_eq!(stop(&mut e, "shop", &home, &parse("{}"), 103, false).unwrap(), "{}");
         std::fs::remove_dir_all(&home).unwrap();
     }
 
@@ -1089,7 +1098,7 @@ mod tests {
         session::save(&home, "s2", &st);
         e.remember("shop", "Staging serves on port 8080 because the proxy expects it", None, &[], None)
             .unwrap();
-        assert_eq!(stop(&mut e, "shop", &home, &stop_input("s2", false), 1).unwrap(), "{}");
+        assert_eq!(stop(&mut e, "shop", &home, &stop_input("s2", false), 1, false).unwrap(), "{}");
         std::fs::remove_dir_all(&home).unwrap();
     }
 

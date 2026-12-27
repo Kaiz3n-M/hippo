@@ -69,7 +69,7 @@ answers fewer questions right than CPU mode; we advise leaving it off.
 | `HIPPO_MODE` / `--mode` | `cpu` | `cpu`: no model calls. `model`: use a model for the stages below |
 | `HIPPO_LLM_PROVIDER` / `--llm-provider` | `claude-cli` | `claude-cli` (your Claude subscription, through `claude -p`), `ollama`, `anthropic`, `openai-compatible` |
 | `HIPPO_LLM_MODEL` / `--llm-model` | `haiku` (claude-cli), `claude-haiku-5-5` (anthropic) | the model; required for `ollama` and `openai-compatible` |
-| `HIPPO_LLM_STAGES` / `--llm-stages` | `recall` | comma-separated: `recall`, `deep`, `consolidate`, `prompt` (see the table below) |
+| `HIPPO_LLM_STAGES` / `--llm-stages` | `recall` | comma-separated: `recall`, `deep`, `consolidate`, `prompt`, `capture` (see the table below) |
 | `HIPPO_LLM_ROUNDS` / `--llm-rounds` | 2 | stage `deep`: most model calls for one `recall` (1 to 5) |
 | `HIPPO_LLM_TIMEOUT_MS` / `--llm-timeout-ms` | 20000 | timeout of one `recall`, `deep` or `consolidate` call; a whole `deep` recall, searches included, gets this times `HIPPO_LLM_ROUNDS` |
 | `HIPPO_LLM_HOOK_TIMEOUT_MS` / `--llm-hook-timeout-ms` | 1500 | timeout of the prompt hook's call |
@@ -85,7 +85,17 @@ Stages:
 | `recall` | reads the top 30 candidates of the MCP `recall` tool and picks those that answer, or none; `no memory` also when CPU recall would say so and the model says its pick is not enough or only tailors a general question | each `recall` call the agent makes | one model call: about 4 s with `claude-cli` (most of it is the CLI starting), about 1–2 s over an API | the question and those 30 memories go to the provider |
 | `deep` | as `recall`, and the model also names what may be missing, as up to 3 search queries; hippo runs them on the CPU and the model picks again among its first pick and what they found (up to 10 new memories a query), once with the default `HIPPO_LLM_ROUNDS`. Finds more of the evidence when the answer is spread over several memories. Replaces `recall` when both are named | each `recall` call the agent makes | two model calls: about 9 s with `claude-cli` | the question, those 30 memories and up to 30 more per search round go to the provider |
 | `consolidate` | `hippo consolidate` saves the atomic facts in long memories as separate keyed memories, tagged `derived` | in the background, started by the Stop hook | none in the agent's path | the long memories, and up to 60 facts it derived earlier, go to the provider |
+| `capture` | reads a Claude Code session and saves the lasting facts in it, tagged `captured`. Turned on with `hippo capture on`, which needs none of these variables (see below) | in the background, when a session ends, before it is compacted, and for missed ones when the next starts | none in the agent's path | what you and the assistant said since the last time, the names of files and commands used, and up to 40 stored memories go to the provider |
 | `prompt` | drops the prompt hook's memories that do not apply | every prompt with memories to inject | at most the hook timeout; past it the CPU output stays | the prompt and the injected memories go to the provider |
+
+**`hippo capture on`** writes the choice to `capture.json` in hippo's folder, adds a
+SessionEnd hook to Claude Code, and prints what is sent, where to and what it
+costs. It leaves `recall` on the CPU and turns the [look back](agents.md#the-look-back) off. Another model or provider:
+`hippo --llm-model sonnet capture on`, or `--llm-provider ollama --llm-model <name>`
+for a local one (only Haiku was put to the blind test). `--llm-max-calls` given with it is
+the daily cap. With a Claude plan it reads nothing while 80% or more of the five-hour or
+weekly limit is used, or while use beyond the plan would be billed.
+Only Claude Code's sessions are read.
 
 **Privacy.** With `claude-cli`, `anthropic` and `openai-compatible`, memory
 text leaves your machine and goes to that provider, under that provider's

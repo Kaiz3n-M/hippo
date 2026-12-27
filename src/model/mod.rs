@@ -6,9 +6,11 @@
 //! Every entry point fails closed: an error, a timeout, a malformed reply or
 //! an exhausted daily cap returns `Err`, and the caller keeps its CPU reply.
 
+pub mod capture;
 pub mod consolidate;
 pub mod provider;
 pub mod recall;
+pub mod switch;
 pub mod usage;
 
 use crate::secrets;
@@ -62,6 +64,9 @@ pub enum Stage {
     /// The prompt hook: the model drops injected memories that do not
     /// apply, under a strict timeout.
     Prompt,
+    /// `hippo capture`: after a session, the model reads what was said and
+    /// hippo saves the lasting facts, off the hot path.
+    Capture,
 }
 
 impl Stage {
@@ -71,6 +76,7 @@ impl Stage {
             Stage::Deep => "deep",
             Stage::Consolidate => "consolidate",
             Stage::Prompt => "prompt",
+            Stage::Capture => "capture",
         }
     }
 
@@ -80,7 +86,8 @@ impl Stage {
             "deep" => Stage::Deep,
             "consolidate" => Stage::Consolidate,
             "prompt" | "hook" => Stage::Prompt,
-            x => bail!("unknown model stage {x:?} (recall, deep, consolidate, prompt)"),
+            "capture" => Stage::Capture,
+            x => bail!("unknown model stage {x:?} (recall, deep, consolidate, prompt, capture)"),
         })
     }
 }
@@ -109,7 +116,7 @@ pub struct Args {
     /// claude-haiku-5-5 for anthropic; required for ollama and openai-compatible).
     #[arg(id = "llm_model", long = "llm-model", env = "HIPPO_LLM_MODEL", global = true)]
     pub model: Option<String>,
-    /// Comma-separated stages that use the model: recall, deep, consolidate, prompt.
+    /// Comma-separated stages that use the model: recall, deep, consolidate, prompt, capture.
     #[arg(long = "llm-stages", env = "HIPPO_LLM_STAGES", default_value = DEFAULT_STAGES, global = true)]
     pub stages: String,
     /// Most model calls for one `recall` in stage deep: between two of them hippo
@@ -250,7 +257,12 @@ impl Config {
         self.stages.contains(&s)
     }
 
-    /// "claude-cli haiku": for logs and benchmark reports.
+    /// "claude-cli haiku".
+    pub fn model(&self) -> String {
+        self.provider.name()
+    }
+
+    /// With the stages in it: for logs and benchmark reports.
     pub fn describe(&self) -> String {
         let stages: Vec<&str> = self.stages.iter().map(|s| s.name()).collect();
         format!("{} (stages: {})", self.provider.name(), stages.join(", "))
@@ -270,7 +282,10 @@ impl Config {
             bail!("model stage {} is off", stage.name());
         }
         let prompt = secrets::redact(prompt).0;
-        let key = self.cache.as_ref().map(|dir| dir.join(cache_name(&self.provider.name(), system, &prompt)));
+        // What is read out of a session is stored as memories or not at all:
+        // a copy in the cache would outlive `forget` and `undo`.
+        let cache = self.cache.as_ref().filter(|_| stage != Stage::Capture);
+        let key = cache.map(|dir| dir.join(cache_name(&self.provider.name(), system, &prompt)));
         if let Some(hit) = key.as_ref().and_then(|k| std::fs::read_to_string(k).ok())
             && let Ok(r) = serde_json::from_str::<Reply>(&hit)
         {
@@ -279,7 +294,9 @@ impl Config {
         }
         usage::reserve(self.home.as_deref(), self.max_calls)?;
         let t = Instant::now();
-        let r = self.provider.complete(system, &prompt, timeout);
+        // Facts of a whole session take more room than a choice among memories.
+        let room = if stage == Stage::Capture { 6000 } else { provider::MAX_TOKENS };
+        let r = self.provider.complete(system, &prompt, timeout, room);
         let secs = t.elapsed().as_secs_f64();
         usage::record(self.home.as_deref(), stage, r.as_ref(), secs, false);
         if let (Ok(r), Some(k)) = (&r, &key) {
@@ -332,11 +349,12 @@ pub mod tests {
     pub struct Fake {
         pub answer: Answer,
         pub prompts: Mutex<Vec<String>>,
+        pub plan: Mutex<Option<provider::Plan>>,
     }
 
     impl Fake {
         pub fn new(f: impl Fn(&str) -> Result<String> + Send + Sync + 'static) -> Arc<Self> {
-            Arc::new(Fake { answer: Box::new(f), prompts: Mutex::new(vec![]) })
+            Arc::new(Fake { answer: Box::new(f), prompts: Mutex::new(vec![]), plan: Mutex::new(None) })
         }
     }
 
@@ -344,10 +362,16 @@ pub mod tests {
         fn name(&self) -> String {
             "fake".into()
         }
-        fn complete(&self, _system: &str, prompt: &str, _timeout: Duration) -> Result<Reply> {
+        fn complete(&self, _system: &str, prompt: &str, _timeout: Duration, _room: u64) -> Result<Reply> {
             self.prompts.lock().unwrap().push(prompt.to_string());
             let text = (self.answer)(prompt)?;
-            Ok(Reply { text, tokens_in: prompt.len() as u64 / 4, tokens_out: 10, usd: 0.0 })
+            Ok(Reply {
+                text,
+                tokens_in: prompt.len() as u64 / 4,
+                tokens_out: 10,
+                usd: 0.0,
+                plan: *self.plan.lock().unwrap(),
+            })
         }
     }
 

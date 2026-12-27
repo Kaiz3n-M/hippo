@@ -312,6 +312,12 @@ enum Cmd {
     },
     /// Counts per namespace, and model calls made in model mode.
     Stats,
+    /// Have a model of your choice read each Claude Code session when it is
+    /// over, and save the lasting facts from it. Off by default.
+    Capture {
+        #[command(subcommand)]
+        cmd: CaptureCmd,
+    },
     /// Model mode: save the atomic facts long memories hold as separate,
     /// keyed memories (the Stop hook runs this in the background).
     Consolidate {
@@ -552,6 +558,34 @@ enum HookEvent {
     PostTool,
     /// PreCompact: have the summary keep facts not yet saved.
     PreCompact,
+    /// SessionEnd, with `hippo capture` on: have the session read.
+    SessionEnd,
+}
+
+#[derive(Subcommand)]
+enum CaptureCmd {
+    /// Turn it on, with your own Claude plan (`claude -p`, Haiku) unless
+    /// --llm-provider and --llm-model say otherwise. Says what leaves this
+    /// machine and what it costs.
+    On,
+    /// Turn it off. What was saved stays.
+    Off,
+    /// Whether it is on, and what the latest readings saved.
+    Status,
+    /// Take back what a reading saved, and bring back what that replaced.
+    Undo {
+        /// Its number in `hippo capture status` (default: the latest).
+        reading: Option<i64>,
+    },
+    /// Read the sessions that are over now, without waiting for the next.
+    Run {
+        /// This one too, over or not.
+        #[arg(long)]
+        session: Option<String>,
+        /// Print nothing (for the background run).
+        #[arg(long)]
+        quiet: bool,
+    },
 }
 
 #[derive(Clone, Copy, clap::ValueEnum)]
@@ -630,7 +664,8 @@ fn search_as_set(engine: &mut Engine, cli: &Cli) {
     }
     p.close = !cli.strict;
     p.stop_mistakes = cli.stop_mistakes;
-    p.pass = !cli.no_look_back;
+    // A model reads the session instead (`hippo capture`).
+    p.pass = !cli.no_look_back && !model::switch::is_on(&home(), &cli.llm);
     p.asked_check = !cli.no_attribute_check;
     p.qualifier_check = !cli.no_qualifier_check;
     p.rerank_n = cli.rerank_top.unwrap_or(20);
@@ -822,6 +857,22 @@ fn llm(cli: &Cli) -> Option<model::Config> {
     }
 }
 
+/// The flags a hippo started in the background needs to do as this one.
+fn background_flags(cli: &Cli) -> Vec<String> {
+    let mut flags = vec!["--db".to_string(), db_path(cli).display().to_string()];
+    flags.extend(cli.llm.flags());
+    // It saves what it finds: with the model and words the rest has.
+    if cli.no_model {
+        flags.push("--no-model".into());
+    } else {
+        flags.extend(["--model".into(), cli.model.clone()]);
+    }
+    if cli.no_glossary {
+        flags.push("--no-glossary".into());
+    }
+    flags
+}
+
 fn db_path(cli: &Cli) -> PathBuf {
     cli.db.clone().unwrap_or_else(|| home().join("memory.db"))
 }
@@ -864,6 +915,18 @@ fn run_hook(
     let cache = home().join("models");
     let recall = format.recalls_on_prompt();
     who.clone_from(&input.session_id);
+    let reads = model::switch::is_on(&home(), &cli.llm);
+    if matches!(event, HookEvent::PreCompact | HookEvent::SessionEnd) && reads {
+        if let Some(id) = input.session_id.as_deref()
+            && model::capture::over_in(&db_path(cli), id, last::clock() as i64)?
+        {
+            model::switch::spawn(&background_flags(cli), Some(id))?;
+        }
+        return Ok((String::new(), None));
+    }
+    if matches!(event, HookEvent::SessionEnd) {
+        return Ok((String::new(), None));
+    }
     if matches!(event, HookEvent::PreCompact | HookEvent::PostTool) {
         let out = match event {
             HookEvent::PostTool => {
@@ -969,6 +1032,20 @@ fn run_hook(
     if note.is_some() {
         engine.trace.start();
     }
+    if reads && matches!(event, HookEvent::SessionStart | HookEvent::Prompt) {
+        // Never fail the hook over it.
+        if let Some((id, t)) = id.zip(input.transcript_path.as_deref())
+            && let Err(x) = model::capture::seen(engine.conn(), id, t, &ns, now)
+        {
+            eprintln!("hippo capture: {x:#}");
+        }
+        if matches!(event, HookEvent::SessionStart)
+            && !model::capture::waiting(engine.conn(), now)?.is_empty()
+            && model::capture::held(engine.conn(), now)?.is_none()
+        {
+            let _ = model::switch::spawn(&background_flags(cli), None);
+        }
+    }
     let out = match event {
         HookEvent::SessionStart => {
             session::sweep(&home());
@@ -994,7 +1071,7 @@ fn run_hook(
                 out.push_str(if out.is_empty() { "" } else { "\n" });
                 out.push_str(&hook::news(&n));
             }
-            if input.source.as_deref() == Some("compact") && !engine.paused {
+            if input.source.as_deref() == Some("compact") && !engine.paused && !reads {
                 out.push_str(if out.is_empty() { "" } else { "\n" });
                 out.push_str(session::AFTER_COMPACT);
             }
@@ -1011,25 +1088,16 @@ fn run_hook(
             }
             out
         }
-        HookEvent::PreTool | HookEvent::PostTool | HookEvent::PreCompact => String::new(),
+        HookEvent::PreTool | HookEvent::PostTool | HookEvent::PreCompact | HookEvent::SessionEnd => {
+            String::new()
+        }
         HookEvent::Stop => {
-            let out = hook::stop(&mut engine, &ns, &home(), &input, now)?;
+            let out = hook::stop(&mut engine, &ns, &home(), &input, now, reads)?;
             // Model mode, stage `consolidate`: in the background, never waited on.
             if llm(cli).is_some_and(|c| c.uses(model::Stage::Consolidate))
                 && model::consolidate::pending(engine.conn(), model::consolidate::MIN_CHARS) > 0
             {
-                let mut flags = vec!["--db".to_string(), db_path(cli).display().to_string()];
-                flags.extend(cli.llm.flags());
-                // It saves what it finds: with the model and words the rest has.
-                if cli.no_model {
-                    flags.push("--no-model".into());
-                } else {
-                    flags.extend(["--model".into(), cli.model.clone()]);
-                }
-                if cli.no_glossary {
-                    flags.push("--no-glossary".into());
-                }
-                let _ = model::consolidate::spawn_detached(&home(), &flags);
+                let _ = model::consolidate::spawn_detached(&home(), &background_flags(cli));
             }
             out
         }
@@ -1318,6 +1386,7 @@ async fn run() -> Result<()> {
             | Cmd::Team { .. }
             | Cmd::Project { .. }
             | Cmd::Scan { .. }
+            | Cmd::Capture { cmd: CaptureCmd::On | CaptureCmd::Off | CaptureCmd::Status }
     ) || matches!(&cli.cmd, Cmd::Forget { about, .. } if about.is_empty())
         || matches!(&cli.cmd, Cmd::Import { paths, dry_run, yes, .. } if *dry_run || (paths.is_empty() && !yes));
     let (embedder, reranker) = if no_search || matches!(cli.cmd, Cmd::Tidy { undo: true, .. }) {
@@ -1334,6 +1403,7 @@ async fn run() -> Result<()> {
             | Cmd::Remember { .. }
             | Cmd::Import { .. }
             | Cmd::Consolidate { .. }
+            | Cmd::Capture { .. }
     ) {
         // Tidy compares sentence vectors, and saving checks for similar
         // memories with the first stage: neither ever reranks.
@@ -1847,6 +1917,15 @@ async fn run() -> Result<()> {
             for (ok, msg) in confirmed::status(&engine)? {
                 println!("{}{msg}", mark(ok));
             }
+            if model::switch::is_on(&home(), &cli.llm) {
+                match model::capture::last_failure(engine.conn())? {
+                    Some((at, why)) => println!(
+                        "!!  a model reads the sessions, but the last try failed ({}): {why}",
+                        mcp::date(at)
+                    ),
+                    None => println!("{}a model reads the sessions (hippo capture status)", mark(true)),
+                }
+            }
             for (status, msg) in setup::agents_status() {
                 let m = match status {
                     setup::Status::Ok => "ok  ",
@@ -1982,6 +2061,7 @@ async fn run() -> Result<()> {
                 println!("{s}");
             }
         }
+        Cmd::Capture { cmd } => run_capture(&mut engine, &cli.llm, cmd)?,
         Cmd::Consolidate { limit, min_chars, all, quiet, ids, jobs } => {
             let Some(cfg) = llm_cfg.filter(|c| c.uses(model::Stage::Consolidate)) else {
                 if !quiet {
@@ -2026,6 +2106,123 @@ async fn run() -> Result<()> {
         | Cmd::PlaybookEval { .. }
         | Cmd::StackEval { .. } => {
             unreachable!("handled above")
+        }
+    }
+    Ok(())
+}
+
+fn run_capture(engine: &mut Engine, llm: &model::Args, cmd: CaptureCmd) -> Result<()> {
+    use model::{capture, switch};
+    let now = engine.clock();
+    match cmd {
+        CaptureCmd::On => {
+            let a = switch::turn_on(&home(), llm)?;
+            println!("{}", switch::statement(&a));
+            if !setup::follow_capture()? {
+                println!(
+                    "\nhippo's hooks are not in Claude Code yet, and nothing is read without them: hippo setup claude-code"
+                );
+            }
+        }
+        CaptureCmd::Off => {
+            let was = switch::turn_off(&home())?;
+            setup::follow_capture()?;
+            println!(
+                "{}",
+                if was { "Off: no session is read any more. What was saved stays." } else { "It was off." }
+            );
+            if switch::is_on(&home(), llm) {
+                println!("But HIPPO_LLM_STAGES names `capture` in this environment, which turns it on too.");
+            }
+        }
+        CaptureCmd::Status => {
+            match switch::args(&home(), llm) {
+                Ok(a) if switch::is_on(&home(), llm) => {
+                    let c = a.config(&home())?.context("not inside a model call")?;
+                    println!("On, with {}.", c.model());
+                }
+                _ => println!("Off. `hippo capture on` turns it on, and says first what it sends and costs."),
+            }
+            let n = capture::waiting(engine.conn(), now)?.len();
+            if n > 0 {
+                println!(
+                    "{n} session{} still to be read (hippo capture run).",
+                    if n == 1 { "" } else { "s" }
+                );
+            }
+            if let Some((until, why)) = capture::held(engine.conn(), now)? {
+                let min = (until - now + 59) / 60;
+                let time =
+                    if min < 120 { format!("{min} minutes") } else { format!("{} hours", (min + 30) / 60) };
+                println!(
+                    "Not reading for another {time}: {why}. It catches up then (hippo capture run: now)."
+                );
+            }
+            if let Some((at, why)) = capture::last_failure(engine.conn())? {
+                println!(
+                    "The last try failed ({}): {why}\nIt is tried again when the next session starts or ends.",
+                    mcp::date(at)
+                );
+            }
+            for r in capture::runs(engine, 10)? {
+                let what = match r.memories.len() {
+                    _ if r.undone => "taken back".to_string(),
+                    0 => "nothing kept".into(),
+                    1 => "1 memory".into(),
+                    n => format!("{n} memories"),
+                };
+                println!(
+                    "\nreading {} ({}, {}): {what}; {} call{}, {} tokens, ${:.4} at list price, {}",
+                    r.id,
+                    mcp::date(r.at),
+                    r.ns,
+                    r.calls,
+                    if r.calls == 1 { "" } else { "s" },
+                    r.tokens,
+                    r.usd,
+                    r.model
+                );
+                for m in &r.memories {
+                    println!("  #{} {}", m.id, secrets::redact(&m.text).0);
+                }
+            }
+        }
+        CaptureCmd::Undo { reading } => match capture::undo(engine, reading, now)? {
+            Some((id, n)) => {
+                println!(
+                    "Took back reading {id}: {n} memories are gone, and what they had replaced is there again."
+                );
+                if let Some(l) = engine.left() {
+                    println!("({l})");
+                }
+            }
+            None => println!("There is no such reading with anything to take back."),
+        },
+        CaptureCmd::Run { session, quiet } => {
+            if !switch::is_on(&home(), llm) {
+                anyhow::bail!("capture is off (hippo capture on)");
+            }
+            let Some(cfg) = switch::args(&home(), llm)?.config(&home())? else { return Ok(()) };
+            // The run that holds the lock reads what is over in the meantime too.
+            let Some(_lock) = switch::lock(&home())? else {
+                if !quiet {
+                    println!("another run is reading");
+                }
+                return Ok(());
+            };
+            if !quiet {
+                capture::go_on(engine.conn())?;
+            }
+            let r = capture::run(engine, &cfg, session.as_deref(), now)?;
+            if !quiet {
+                if let Some((_, why)) = capture::held(engine.conn(), now)? {
+                    println!("stopped: {why}; the rest is read later (hippo capture status)");
+                }
+                println!(
+                    "read {} sessions in {} model calls ({} failed): {} memories saved, {} older ones replaced, {} taken back, {} facts refused",
+                    r.sessions, r.calls, r.failed, r.saved, r.replaced, r.dropped, r.refused
+                );
+            }
         }
     }
     Ok(())

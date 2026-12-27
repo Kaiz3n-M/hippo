@@ -281,7 +281,8 @@ in development the look back did most of it. **What it costs:**
 - in the real sessions 3.3 outdated notes for every 100 facts were left
   standing, up from none.
 
-`HIPPO_NO_LOOK_BACK=1` turns it off; the fuller instructions stay. It was
+`HIPPO_NO_LOOK_BACK=1` turns it off; the fuller instructions stay. It is off too
+while [`hippo capture`](how-it-works.md#reading-a-session-when-it-is-over) is on. It was
 measured in Claude Code with one model, in short sessions in English; Codex has
 the same hook but was not tested.
 

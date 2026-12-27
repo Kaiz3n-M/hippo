@@ -1357,6 +1357,8 @@ pub mod source {
     pub const AGENT: &str = "agent";
     /// Picked out of what the user typed, by the prompt hook.
     pub const CAPTURE: &str = "capture";
+    /// Read out of a session by the model the user chose (`model::capture`).
+    pub const SESSION: &str = "session";
     /// Saved by an agent right after the user sent its edit back (see `slip`).
     pub const CORRECTED: &str = "corrected";
     pub const CLI: &str = "cli";
@@ -4448,6 +4450,15 @@ impl Engine {
             params![by, id],
         )?;
         self.unindex(ns, id);
+        crate::confirmed::sync_quietly(self);
+        Ok(n > 0)
+    }
+
+    /// Bring back memory `id`, which `by` replaced.
+    pub(crate) fn revive(&mut self, id: i64, by: i64) -> Result<bool> {
+        let q = "UPDATE memories SET superseded_by = NULL WHERE id = ?1 AND superseded_by = ?2";
+        let n = self.conn.execute(q, params![id, by])?;
+        self.indexes.clear();
         crate::confirmed::sync_quietly(self);
         Ok(n > 0)
     }
