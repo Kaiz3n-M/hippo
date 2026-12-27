@@ -80,6 +80,8 @@ def asked(c, model, prompt, check, effort="low", system=SYS):
     for rep in range(4):
         try:
             d = js(c(model, system, prompt, rep, effort))
+            if isinstance(d, dict) and len(d) == 1 and isinstance(next(iter(d.values())), list):
+                d = next(iter(d.values()))  # the list asked for, in an object
             if check(d):
                 return d
         except (ValueError, AttributeError, KeyError, TypeError):

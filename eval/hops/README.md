@@ -99,3 +99,5 @@ It ships only if all of this holds, *new* against *old*:
 10. **Silence:** `hippo bench` on every set of the gates gives the same output as the old build, and the prompt hook, which nobody asked, the same bytes on all blind questions (it has a deadline, so on a busy machine a build can differ from itself: a difference counts if it is there again when asked twice more).
 
 The program is [blind.sh](blind.sh). Where both builds show Haiku the same text, it reads it once for both. This costs some 3,600 model calls, at most two at a time. A call cut off by sleep, network or a limit is repeated by the class that makes it, whatever it said. What fails stays out, and no bar is moved.
+
+**Changed after the rule was committed,** before any store or reply existed: the writer put one project's list of cases (marlowe) into an object, four times, and `gen.py` could not read it and stopped. It now takes the list out. Only the form of those answers was looked at; the other five projects were finished and stay as they were.
