@@ -582,6 +582,29 @@ fn reranker_from(id: &str, cache: &Path) -> Option<Arc<Reranker>> {
     }
 }
 
+/// How `cli` says to search, for every way in: hooks, server, commands and
+/// benchmarks. It does not matter which models the engine has yet.
+fn search_as_set(engine: &mut Engine, cli: &Cli) {
+    if let Some(t) = cli.threshold {
+        let of = match (cli.no_model, cli.no_rerank) {
+            (true, _) => engine::Scorer::Lexical,
+            (false, true) => engine::Scorer::Hybrid,
+            (false, false) => engine::Scorer::Rerank,
+        };
+        engine.set_threshold(of, t);
+    }
+    let p = &mut engine.params;
+    p.glossary = !cli.no_glossary;
+    if cli.name_check {
+        p.name_min = engine::NAME_MIN;
+    }
+    p.close = !cli.strict;
+    p.stop_mistakes = cli.stop_mistakes;
+    p.asked_check = !cli.no_attribute_check;
+    p.qualifier_check = !cli.no_qualifier_check;
+    p.rerank_n = cli.rerank_top.unwrap_or(20);
+}
+
 /// Whether the server uses the sentence encoder: only with both other models
 /// (it orders what they leave close), and not where nothing close is shown.
 fn wants_encoder(cli: &Cli) -> bool {
@@ -846,7 +869,8 @@ fn run_hook(
     // whether to rerank, the reranker is usually loaded.
     let reranker = if rerank_ok { load_reranker_in_background(cli) } else { None };
     let embedder = if models { load_embedder(cli) } else { None };
-    let mut engine = Engine::open(&db_path(cli), embedder)?.with_threshold(cli.threshold);
+    let mut engine = Engine::open(&db_path(cli), embedder)?;
+    search_as_set(&mut engine, cli);
     let project = find_project(engine.conn(), &cli.namespace, input.cwd.as_deref());
     let ns = project.ns.clone();
     engine.code = here(&project, input.cwd.as_deref());
@@ -881,15 +905,6 @@ fn run_hook(
     }
     // Session-scoped memories: this session's only (none without an id).
     engine.session = Some(input.session_id.clone().unwrap_or_default());
-    engine.params.glossary = !cli.no_glossary;
-    if cli.name_check {
-        engine.params.name_min = engine::NAME_MIN;
-    }
-    engine.params.close = !cli.strict;
-    engine.params.stop_mistakes = cli.stop_mistakes;
-    engine.params.asked_check = !cli.no_attribute_check;
-    engine.params.qualifier_check = !cli.no_qualifier_check;
-    engine.params.rerank_n = cli.rerank_top.unwrap_or(20);
     if let Some(root) = &root {
         // Pick up what teammates pulled in; never fail the hook over it.
         let _ = team::maybe_sync(&mut engine, &ns, root);
@@ -960,6 +975,15 @@ fn run_hook(
             {
                 let mut flags = vec!["--db".to_string(), db_path(cli).display().to_string()];
                 flags.extend(cli.llm.flags());
+                // It saves what it finds: with the model and words the rest has.
+                if cli.no_model {
+                    flags.push("--no-model".into());
+                } else {
+                    flags.extend(["--model".into(), cli.model.clone()]);
+                }
+                if cli.no_glossary {
+                    flags.push("--no-glossary".into());
+                }
                 let _ = model::consolidate::spawn_detached(&home(), &flags);
             }
             out
@@ -1277,14 +1301,8 @@ async fn run() -> Result<()> {
     if let Cmd::StackEval { dir, questions, failures, no_gate } = &cli.cmd {
         stack::asks::GATE.store(!*no_gate, std::sync::atomic::Ordering::Relaxed);
         let make = || -> Result<Engine> {
-            let mut e = Engine::in_memory(embedder.clone())?
-                .with_reranker(reranker.clone())
-                .with_threshold(cli.threshold);
-            e.params.glossary = !cli.no_glossary;
-            e.params.close = !cli.strict;
-            e.params.asked_check = !cli.no_attribute_check;
-            e.params.qualifier_check = !cli.no_qualifier_check;
-            e.params.rerank_n = cli.rerank_top.unwrap_or(20);
+            let mut e = Engine::in_memory(embedder.clone())?.with_reranker(reranker.clone());
+            search_as_set(&mut e, &cli);
             Ok(e)
         };
         return stack::eval::run(dir, questions, &make, *failures);
@@ -1314,32 +1332,14 @@ async fn run() -> Result<()> {
             Some(db) => Engine::open(std::path::Path::new(&db), embedder)?,
             None => Engine::in_memory(embedder)?,
         }
-        .with_reranker(reranker)
-        .with_threshold(cli.threshold);
-        engine.params.glossary = !cli.no_glossary;
-        if cli.name_check {
-            engine.params.name_min = engine::NAME_MIN;
-        }
-        engine.params.close = !cli.strict;
-        engine.params.stop_mistakes = cli.stop_mistakes;
-        engine.params.asked_check = !cli.no_attribute_check;
-        engine.params.qualifier_check = !cli.no_qualifier_check;
-        engine.params.rerank_n = cli.rerank_top.unwrap_or(20);
+        .with_reranker(reranker);
+        search_as_set(&mut engine, &cli);
         engine.params.skip_rerank_below = f32::NEG_INFINITY;
         return bench::run(dataset, engine, *sweep, *failures, !*no_time, dump.as_deref(), llm(&cli));
     }
-    let mut engine =
-        Engine::open(&db_path(&cli), embedder)?.with_reranker(reranker).with_threshold(cli.threshold);
+    let mut engine = Engine::open(&db_path(&cli), embedder)?.with_reranker(reranker);
     engine.wait_for_lock(busy::ASKED)?;
-    engine.params.glossary = !cli.no_glossary;
-    if cli.name_check {
-        engine.params.name_min = engine::NAME_MIN;
-    }
-    engine.params.close = !cli.strict;
-    engine.params.stop_mistakes = cli.stop_mistakes;
-    engine.params.asked_check = !cli.no_attribute_check;
-    engine.params.qualifier_check = !cli.no_qualifier_check;
-    engine.params.rerank_n = cli.rerank_top.unwrap_or(20);
+    search_as_set(&mut engine, &cli);
     let project = find_project(engine.conn(), &cli.namespace, None);
     let ns = project.ns.clone();
     // Imports carry memories saved elsewhere and earlier: no provenance.

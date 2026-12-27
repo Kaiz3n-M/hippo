@@ -1732,16 +1732,16 @@ impl Engine {
         self
     }
 
-    /// Replace the active scorer's abstention threshold, if given.
-    pub fn with_threshold(mut self, t: Option<f32>) -> Self {
-        if let Some(t) = t {
-            match self.scorer() {
-                Scorer::Lexical => self.params.tau_lex = t,
-                Scorer::Hybrid => self.params.tau = t,
-                Scorer::Rerank => self.params.tau_rr = t,
-            }
+    /// The user's own abstention threshold, on the scale of the scorer it is
+    /// for: the one their settings ask for, whether its models are loaded yet
+    /// or not. A number for the reranker means something else to the others,
+    /// which stand in while it is loading or cannot be had, by their own.
+    pub fn set_threshold(&mut self, of: Scorer, t: f32) {
+        match of {
+            Scorer::Lexical => self.params.tau_lex = t,
+            Scorer::Hybrid => self.params.tau = t,
+            Scorer::Rerank => self.params.tau_rr = t,
         }
-        self
     }
 
     pub fn scorer(&self) -> Scorer {
