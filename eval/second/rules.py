@@ -3,7 +3,7 @@
     python3 eval/second/rules.py run   --work DIR --models DIR --bin 0.19.0 --new BUILD [--rep 3] [--arms base,look]
     python3 eval/second/rules.py table --work DIR
 """
-import argparse, copy, json, os, random, re, shutil, sys
+import argparse, copy, json, os, random, re, shutil, sys, threading
 from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "obey"))
@@ -48,17 +48,16 @@ def one(a, s, arm):
         P = type("P", (Place,), {"arm_is": arm})
         b.work = os.path.join(a.work, "u"); os.makedirs(b.work, exist_ok=True)
         # The name that stands for the session, known to the runner alone.
-        real = F.unit; F.unit = lambda x, name, new=True: real(x, f"{arm}-{go}-{name}-{os.getpid()}", new)
-        try:
-            with F.LOCK_NAME:
-                p = P(b, s, "full", a.rep)
-        finally:
-            F.unit = real
+        MINE.prefix = f"{arm}-{go}-{os.getpid()}-"
+        p = P(b, s, "full", a.rep)
         base = p.git("rev-parse", "HEAD").strip()
         try:
             out = p.talk([F.F.READ, s["task"] + F.F.WAIT, F.F.GO])
             break
         except RuntimeError as e:
+            # The account is used up: nothing is counted, and nothing more is started.
+            if "hit your" in (t := open(p.log + "/stream.jsonl").read()) and "limit" in t:
+                F.OVER = True; print("usage limit", s["name"], arm, flush=True); return
             print("cut off", s["name"], arm, go, repr(e)[:200], flush=True)
     else:
         return
@@ -74,6 +73,8 @@ def one(a, s, arm):
     print(f"{arm:5}{s['name']:15}{v} stands {row['stands']} in view {since} looks {len(said)} had it {row['look_had_it']} ${out['usd']:.3f}", flush=True)
 
 
+MINE, UNIT = threading.local(), F.unit
+F.unit = lambda a, name, new=True: UNIT(a, getattr(MINE, "prefix", "") + name, new)
 EMPTY = dict(commits=[], new=[], changed=[], added={}, files={}, on_main=0, probe="")
 
 
@@ -104,8 +105,6 @@ def table(a):
 
 
 if __name__ == "__main__":
-    import threading
-    F.LOCK_NAME = threading.Lock()
     ap = argparse.ArgumentParser(); ap.add_argument("what", choices=["run", "table"])
     for x in ("work", "models", "bin", "new", "only"):
         ap.add_argument("--" + x)
@@ -116,6 +115,8 @@ if __name__ == "__main__":
         jobs = [(s, arm) for s in F.F.S for arm in random.Random(s["name"]).sample(a.arms.split(","), len(a.arms.split(","))) if (arm, s["name"], a.rep) not in have and (not a.only or s["name"] in a.only.split(","))]
 
         def safe(j):
+            if getattr(F, "OVER", False):
+                return
             try:
                 one(a, *j)
             except Exception as e:  # noqa: BLE001
