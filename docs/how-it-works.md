@@ -1323,6 +1323,16 @@ turn indexed, test half), `recall(k: 10)` holds every evidence turn for 87%
 of answerable questions instead of 83%, in about 1,560 tokens instead of
 2,920 (see [benchmarks.md](benchmarks.md#a-fuller-reply-by-default)).
 
+**One memory leads to the other.** Sometimes the second half shares nothing with
+the question: "who looks at the failing alarm?" finds "the alarm pages only
+Tobias", but not "Tobias is away in May". In a `recall` reply the best match
+therefore brings along up to two memories that share its rare words (without the
+question's own; names count double), behind the first three. If the reranker and
+the encoders disagree about the best match, it is one. The reply gets no longer,
+and the prompt hook does not do this. On 259 new questions of this kind right
+answers rose from 48.3% to 60.0%; single facts were found as before. On long
+chats it gains nothing ([eval/hops](../eval/hops/README.md)).
+
 ### Following a name
 
 "Who should review the change to the service Petra owns?" is answered by a

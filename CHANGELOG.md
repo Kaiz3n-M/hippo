@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.22.0
+
+### Added
+
+- **Questions that need two memories.** "Who should look at the failing
+  alarm?" needs "the alarm pages only Tobias" and "Tobias is away in May", and the
+  question names neither Tobias nor his leave. In a `recall` reply the best match
+  now brings along up to two memories that share its rare words, above all names.
+  In a blind test with 259 such questions right answers rose from 48.3% to 60.0%
+  (95% range of the gain: 7.7 to 16.0 points); wrong ones stayed at 13%. Replies
+  are no longer and no slower, and the prompt hook adds what it added before
+  ([eval/hops](eval/hops/README.md)).
+
+  Four in ten of these questions are still not answered right. On long chats
+  (LoCoMo) nothing was gained: 44 instead of 43 of 142 questions of this kind,
+  and 335 instead of 339 of 418 single facts reached the reply. With 10,000 notes
+  only the replies were measured, and the gain there may be chance (29 instead of
+  23 of 83).
+
+### Changed
+
+- Measured and not shipped: following Claude Code's memory folder by itself. See
+  [tried, measured, not shipped](docs/how-it-works.md#tried-measured-not-shipped).
+
 ## 0.21.1
 
 ### Fixed
