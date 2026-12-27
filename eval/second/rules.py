@@ -108,7 +108,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("what", choices=["run", "table"])
     for x in ("work", "models", "bin", "new", "only"):
         ap.add_argument("--" + x)
-    ap.add_argument("--rep", type=int, default=3); ap.add_argument("--arms", default="base,look"); ap.add_argument("--max-calls", type=int, default=400); ap.add_argument("--max-usd", type=float, default=20)
+    ap.add_argument("--rep", type=int, default=3); ap.add_argument("--arms", default="base,look"); ap.add_argument("--jobs", type=int, default=2); ap.add_argument("--max-calls", type=int, default=400); ap.add_argument("--max-usd", type=float, default=20)
     a = ap.parse_args(); a.work = os.path.realpath(a.work); os.makedirs(a.work, exist_ok=True)
     if a.what == "run":
         have = {(r["arm"], r["name"], r["rep"]) for r in map(json.loads, open(a.work + "/rules.jsonl"))} if os.path.exists(a.work + "/rules.jsonl") else set()
@@ -121,6 +121,6 @@ if __name__ == "__main__":
                 one(a, *j)
             except Exception as e:  # noqa: BLE001
                 print("FAILED", j[1], j[0]["name"], repr(e)[:300], flush=True)
-        with ThreadPoolExecutor(4) as ex:
+        with ThreadPoolExecutor(a.jobs) as ex:
             list(ex.map(safe, jobs))
     table(a)
