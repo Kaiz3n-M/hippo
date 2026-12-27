@@ -119,3 +119,6 @@ thrown away and repeated once, without a look at what it did.
 7. time of the hook (`speed.py`): median at most 10 ms with nothing to say, at most 100 ms with a note.
 
 If fewer than 8 `base` sessions leave the harm, the test cannot tell, and that is the result. No bar is moved.
+
+Material: 45 of 54 projects were kept (9 left out by the program: a finished or an unfinished task it could not tell apart). `blind.json`,
+sha256 `3cb16aada9af6c3900f5fc9684e0927610c449a8308fd4e9cc614d253601f22a`, made after the commit before this one.
