@@ -15,6 +15,7 @@
 use crate::engine::{Engine, Expiry, NewMemory, source};
 use crate::mcp::GLOBAL;
 use crate::notes::{self, Kind};
+use crate::reread::{self, Again, Folder, Said, Target};
 use crate::{capture, inject, project, secrets, setup, transfer};
 use anyhow::{Context, Result, bail};
 use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
@@ -64,6 +65,18 @@ impl Ask {
         Self { project, root, claude, codex, home, into, again, all }
     }
 
+    /// `--into`, else empty.
+    fn place(&self) -> String {
+        self.into.clone().unwrap_or_default()
+    }
+
+    /// `file` as what was read in it is written down.
+    fn source(&self, file: &Path) -> reread::Read {
+        // A name that is no text would be another one when read back.
+        let path = reread::real(file).to_str().unwrap_or_default().to_string();
+        reread::Read { path, place: self.place(), ..Default::default() }
+    }
+
     /// Whether `file` is among the user's own agent settings.
     fn is_personal(&self, file: &Path) -> bool {
         let dirs = [".gemini", ".cursor", ".copilot", ".config", ".factory"].map(|d| self.home.join(d));
@@ -99,8 +112,8 @@ pub struct Plan {
     pub gone: usize,
     /// What was not taken: from where, and why.
     pub left: Vec<(String, String)>,
-    /// Imported before from a file that no longer says it, and still stored.
-    pub dropped: Vec<(i64, String)>,
+    /// What was imported before, and what its files say now.
+    pub again: Again,
     /// Things to say about the sources.
     pub notes: Vec<String>,
 }
@@ -111,8 +124,8 @@ struct Found {
     notes: Vec<Note>,
     left: Vec<(String, String)>,
     say: Vec<String>,
-    /// Origins read whole: what else came from them is no longer there.
-    whole: Vec<String>,
+    /// The file they were read in.
+    from: reread::Read,
     /// hippo's own export: restoring brings back what was forgotten.
     restore: bool,
 }
@@ -128,8 +141,10 @@ pub enum Source {
 pub fn plan(engine: &mut Engine, ask: &Ask, sources: Vec<Source>) -> Result<Plan> {
     let mut found = Vec::new();
     let mut files = Vec::new();
+    let mut folders = Vec::new();
     if sources.is_empty() {
-        let (own, say) = discover(ask);
+        let (own, say, looked) = discover(ask);
+        folders = looked;
         found.push(Found { say, ..Default::default() });
         files.extend(own.into_iter().map(|f| (f, true)));
     }
@@ -153,6 +168,7 @@ pub fn plan(engine: &mut Engine, ask: &Ask, sources: Vec<Source>) -> Result<Plan
             continue;
         }
         let inside = folder(&real)?;
+        folders.push(Folder { shown: named(ask, &real), under: vec![real.clone()] });
         if inside.is_empty() {
             let left = vec![(shown(ask, &real), "no notes found in it".into())];
             found.push(Found { left, ..Default::default() });
@@ -167,60 +183,64 @@ pub fn plan(engine: &mut Engine, ask: &Ask, sources: Vec<Source>) -> Result<Plan
             found.push(if notes { markdown(c, ask, &f)? } else { file(c, ask, &f)? });
         }
     }
-    sort(engine, ask, found)
+    sort(engine, ask, found, &folders)
 }
 
-/// Keep what is new.
-fn sort(engine: &mut Engine, ask: &Ask, found: Vec<Found>) -> Result<Plan> {
+/// Keep what is new, and compare with what was imported before.
+fn sort(engine: &mut Engine, ask: &Ask, found: Vec<Found>, folders: &[Folder]) -> Result<Plan> {
     engine.conn().execute_batch(LEDGER)?;
+    reread::prepare(engine.conn())?;
     let mut plan = Plan::default();
-    let mut batch: HashSet<(String, Option<String>, Vec<String>)> = HashSet::new();
+    let mut batch: HashMap<(String, Option<String>, Vec<String>), Target> = HashMap::new();
+    let mut files = Vec::new();
     for f in found {
         plan.left.extend(f.left);
         plan.notes.extend(f.say);
-        let mut hashes: HashSet<(String, String)> = HashSet::new();
+        let mut from = f.from;
         for n in f.notes {
             let h = hash(&n.text);
-            hashes.insert((n.ns.clone(), h.clone()));
             if n.expires_at.is_some_and(|t| t <= engine.clock()) {
                 plan.left.push((n.origin, "expired".into()));
                 continue;
             }
             let words = crate::text::words(&n.text).into_iter().map(|(_, s)| s).collect();
-            if !batch.insert((n.ns.clone(), n.key.clone(), words))
-                || engine.known(&n.ns, &n.text, n.key.as_deref())?.is_some()
-            {
-                plan.known += 1;
-                continue;
-            }
-            if !f.restore && !ask.again && before(engine.conn(), &n.ns, &h)? {
-                plan.gone += 1;
-                continue;
-            }
-            plan.new.push(n);
-        }
-        for origin in f.whole {
-            let mut q = engine.conn().prepare(
-                "SELECT i.namespace, i.hash, m.id, m.text FROM imported i JOIN memories m ON m.id = i.memory
-                 WHERE i.origin = ?1 AND m.superseded_by IS NULL ORDER BY m.id",
-            )?;
-            let rows = q.query_map([&origin], |r| Ok(((r.get(0)?, r.get(1)?), (r.get(2)?, r.get(3)?))))?;
-            for row in rows {
-                let (at, memory): ((String, String), (i64, String)) = row?;
-                // Ids can come back after a delete: only the text it had.
-                if !hashes.contains(&at) && hash(&memory.1) == at.1 && !plan.dropped.contains(&memory) {
-                    plan.dropped.push(memory);
+            let same = (n.ns.clone(), n.key.clone(), words);
+            let mut said = Said { hash: h, text: n.text.clone(), target: Target::No };
+            let known = match batch.get(&same) {
+                Some(t) => Some(*t),
+                None => match engine.known(&n.ns, &n.text, n.key.as_deref())? {
+                    // As this file said it before, wherever it was put since.
+                    None if !from.path.is_empty() => {
+                        reread::stored(engine.conn(), &from.path, &from.place, &said.hash)?
+                    }
+                    id => id,
                 }
+                .map(Target::Stored),
+            };
+            if let Some(t) = known {
+                plan.known += 1;
+                said.target = t;
+            } else if !f.restore && !ask.again && before(engine.conn(), &n.ns, &said.hash)? {
+                plan.gone += 1;
+            } else {
+                said.target = Target::New(plan.new.len());
+                plan.new.push(n);
             }
+            batch.insert(same, said.target);
+            from.notes.push(said);
         }
+        files.push(from);
     }
-    // A text two files share may have gone from only one of them.
-    let still: HashSet<String> = plan.new.iter().map(|n| hash(&n.text)).collect();
-    plan.dropped.retain(|(_, t)| !still.contains(&hash(t)));
+    let own = project::is_one(engine.conn(), &ask.project);
+    let here = reread::Here { project: &ask.project, root: ask.root.as_deref(), own, home: &ask.home };
+    plan.again = reread::compare(engine.conn(), &here, &ask.place(), files, folders)?;
+    for &i in &plan.again.no_rules {
+        plan.new[i].tags.push(crate::rules::NOT.into());
+    }
     Ok(plan)
 }
 
-fn hash(text: &str) -> String {
+pub(crate) fn hash(text: &str) -> String {
     let clean = secrets::redact_memory(text.trim(), None, &[]).text;
     Sha256::digest(clean.as_bytes()).iter().map(|b| format!("{b:02x}")).collect()
 }
@@ -230,16 +250,29 @@ fn before(c: &Connection, ns: &str, hash: &str) -> Result<bool> {
     Ok(q.query_row(params![ns, hash], |_| Ok(())).optional()?.is_some())
 }
 
-/// Save what `plan` found new; how many had a secret masked.
-pub fn apply(engine: &mut Engine, plan: &Plan) -> Result<usize> {
+/// What `apply` did.
+pub struct Done {
+    /// How many had a secret masked.
+    pub masked: usize,
+    /// Memories that what is new took the place of.
+    pub replaced: Vec<i64>,
+}
+
+/// Save what `plan` found new, and end what it takes the place of.
+pub fn apply(engine: &mut Engine, ask: &Ask, plan: &Plan) -> Result<Done> {
     let was = std::mem::replace(&mut engine.source, source::IMPORT);
     let r = save(engine, &plan.new);
     engine.source = was;
-    r
+    let (ids, masked) = r?;
+    let replaced = reread::apply(engine, &plan.again, &ids, &ask.project)?;
+    // The next process loads the index instead of catching up with all of this.
+    let nss: HashSet<&str> = plan.new.iter().map(|n| n.ns.as_str()).collect();
+    nss.into_iter().try_for_each(|ns| engine.save_snapshot(ns))?;
+    Ok(Done { masked, replaced })
 }
 
-fn save(engine: &mut Engine, notes: &[Note]) -> Result<usize> {
-    let mut masked = 0;
+fn save(engine: &mut Engine, notes: &[Note]) -> Result<(Vec<i64>, usize)> {
+    let (mut ids, mut masked) = (Vec::with_capacity(notes.len()), 0);
     for part in notes.chunks(512) {
         let news: Vec<NewMemory> = part
             .iter()
@@ -254,13 +287,15 @@ fn save(engine: &mut Engine, notes: &[Note]) -> Result<usize> {
             })
             .collect();
         let out = engine.remember_many(&news)?;
+        ids.extend(out.iter().map(|o| o.id));
         let cues: Vec<_> = out.iter().zip(part).map(|(o, n)| (o.id, o.cues(n.cues.clone()))).collect();
         engine.set_cues(&cues)?;
         for (o, n) in out.iter().zip(part) {
             crate::guard::restore(engine.conn(), o.id, n.avoid.as_deref())?;
         }
         engine.write(&[], |e| {
-            for (o, n) in out.iter().zip(part) {
+            // One that somebody has just saved is theirs.
+            for (o, n) in out.iter().zip(part).filter(|(o, _)| o.duplicate_of.is_none()) {
                 let sql = "INSERT OR REPLACE INTO imported (namespace, hash, origin, memory) VALUES (?1, ?2, ?3, ?4)";
                 e.conn().prepare_cached(sql)?.execute(params![n.ns, hash(&n.text), n.origin, o.id])?;
             }
@@ -274,10 +309,7 @@ fn save(engine: &mut Engine, notes: &[Note]) -> Result<usize> {
             .filter(|(o, n)| !o.redacted.is_empty() && !n.text.contains(secrets::MASK))
             .count();
     }
-    // The next process loads the index instead of catching up with all of this.
-    let nss: HashSet<&str> = notes.iter().map(|n| n.ns.as_str()).collect();
-    nss.into_iter().try_for_each(|ns| engine.save_snapshot(ns))?;
-    Ok(masked)
+    Ok((ids, masked))
 }
 
 /// How many of `plan`'s memories the hooks will keep out of prompts.
@@ -360,16 +392,69 @@ pub fn remarks(plan: &Plan, saved: bool) -> String {
         let times = if n > 1 { format!(" ({n} times)") } else { String::new() };
         out.push_str(&format!("left out: {s}{times}\n"));
     }
-    if !plan.dropped.is_empty() {
-        out.push_str("no longer in the file they were imported from (hippo forget <id> removes one):\n");
-        for (id, t) in &plan.dropped {
-            out.push_str(&format!("  #{id} {}\n", secrets::redact(&crate::mcp::brief_text(t)).0));
+    if !plan.again.kept.is_empty() {
+        out.push_str("changed in the file, and left as hippo has it:\n");
+        for (m, why) in &plan.again.kept {
+            out.push_str(&format!("{}  [{}]\n", old(m), short(why)));
         }
+    }
+    if !plan.again.unsure.is_empty() {
+        out.push_str(
+            "an earlier hippo imported these from a file of this name, which does not say them; several repositories \
+             share this memory, so it may have been another's (hippo forget <id> removes one):\n",
+        );
+        plan.again.unsure.iter().for_each(|m| out.push_str(&format!("{}\n", old(m))));
+    }
+    for (from, ids) in &plan.again.silent {
+        let ids: Vec<String> = ids.iter().map(|id| format!("#{id}")).collect();
+        out.push_str(&format!(
+            "{}: nothing found there now, so what was imported from it stays: {}\n",
+            short(from),
+            ids.join(" ")
+        ));
     }
     for s in &plan.notes {
         out.push_str(&format!("{s}\n"));
     }
     out
+}
+
+fn old(m: &reread::Old) -> String {
+    format!("  #{} {}", m.id, secrets::redact(&crate::mcp::brief_text(&m.text)).0)
+}
+
+/// What is no longer in the files, for the user to decide about.
+pub fn gone(plan: &Plan) -> String {
+    let mut out = String::new();
+    if !plan.again.gone.is_empty() {
+        out.push_str("no longer in the file they were imported from:\n");
+        plan.again.gone.iter().for_each(|m| out.push_str(&format!("{}\n", old(m))));
+    }
+    out
+}
+
+/// What something new takes the place of.
+pub fn replaced(plan: &Plan, only: Option<&[i64]>, full: bool) -> String {
+    let all: Vec<_> =
+        plan.again.replaced.iter().filter(|(m, _)| only.is_none_or(|ids| ids.contains(&m.id))).collect();
+    let mut out = String::new();
+    let show = if full { all.len() } else { LISTED };
+    all.iter().take(show).for_each(|(m, _)| out.push_str(&format!("{}\n", old(m))));
+    if all.len() > show {
+        out.push_str(&format!("  ... and {} more (--full lists all)\n", all.len() - show));
+    }
+    out
+}
+
+/// Ask the person at the terminal whether what is gone from the files goes
+/// from hippo too.
+pub fn confirm(n: usize, input: &mut dyn std::io::BufRead, out: &mut dyn std::io::Write) -> Result<bool> {
+    let these = if n == 1 { "this one".into() } else { format!("these {n}") };
+    write!(out, "Remove {these} from hippo for good? Type yes: ")?;
+    out.flush()?;
+    let mut l = String::new();
+    input.read_line(&mut l)?;
+    Ok(matches!(l.trim().to_lowercase().as_str(), "yes" | "y"))
 }
 
 /// `~/…`, a path inside the repository, or the whole path.
@@ -383,6 +468,12 @@ fn shown(ask: &Ask, file: &Path) -> String {
         Ok(rest) => format!("~/{}", rest.to_string_lossy().replace('\\', "/")),
         Err(_) => file.display().to_string(),
     }
+}
+
+/// `shown` for a folder: the repository's own has no path inside it.
+fn named(ask: &Ask, dir: &Path) -> String {
+    let s = shown(ask, dir);
+    if s.is_empty() { dir.display().to_string() } else { s }
 }
 
 /// `~/.claude/projects/…/memory/x.md`: the folder in between repeats the
@@ -456,9 +547,14 @@ fn is_notes(file: &Path) -> bool {
 
 /// The notes agents keep for this project and user, and what to say about
 /// the other stores on this machine: those are named, never opened.
-fn discover(ask: &Ask) -> (Vec<PathBuf>, Vec<String>) {
+fn discover(ask: &Ask) -> (Vec<PathBuf>, Vec<String>, Vec<Folder>) {
     let mut files = Vec::new();
     let mut say = Vec::new();
+    let mut folders = Vec::new();
+    let mut looked = |at: &Path, inside: &[&str]| {
+        let under = inside.iter().map(|f| reread::real(&at.join(f))).collect();
+        folders.push(Folder { shown: named(ask, at), under });
+    };
     if let Some(root) = &ask.root {
         let mut own: Vec<PathBuf> = AT_ROOT.iter().map(|f| root.join(f)).filter(|f| f.is_file()).collect();
         RULES.iter().for_each(|d| walk(&root.join(d), &|_| false, &is_notes, &mut own));
@@ -472,13 +568,13 @@ fn discover(ask: &Ask) -> (Vec<PathBuf>, Vec<String>) {
             inside
         });
         files.extend(own);
-        for r in [root.clone(), main_root(root)] {
-            walk(
-                &ask.claude.join("projects").join(encoded(&r)).join("memory"),
-                &|_| false,
-                &is_notes,
-                &mut files,
-            );
+        looked(root, &[AT_ROOT, RULES].concat());
+        let mut kept = vec![root.clone(), main_root(root)];
+        kept.dedup();
+        for r in kept {
+            let dir = ask.claude.join("projects").join(encoded(&r)).join("memory");
+            walk(&dir, &|_| false, &is_notes, &mut files);
+            looked(&dir, &[""]);
         }
     } else {
         say.push("not in a git repository: only your personal files were looked for".into());
@@ -486,6 +582,9 @@ fn discover(ask: &Ask) -> (Vec<PathBuf>, Vec<String>) {
     let own = [ask.claude.join("CLAUDE.md"), ask.codex.join("AGENTS.md"), ask.home.join(".gemini/GEMINI.md")];
     files.extend(own.into_iter().filter(|f| f.is_file()));
     walk(&ask.claude.join("rules"), &|_| false, &is_notes, &mut files);
+    looked(&ask.claude, &["CLAUDE.md", "rules"]);
+    looked(&ask.codex, &["AGENTS.md"]);
+    looked(&ask.home.join(".gemini"), &["GEMINI.md"]);
     let stores = [
         ("claude-mem", ".claude-mem/claude-mem.db"),
         ("mcp-memory-service", "Library/Application Support/mcp-memory/sqlite_vec.db"),
@@ -499,7 +598,7 @@ fn discover(ask: &Ask) -> (Vec<PathBuf>, Vec<String>) {
             ));
         }
     }
-    (files, say)
+    (files, say, folders)
 }
 
 /// The notes in a folder: in a repository the agents' instruction files, at
@@ -559,7 +658,29 @@ fn file(conn: &Connection, ask: &Ask, path: &Path) -> Result<Found> {
         return markdown(conn, ask, path);
     }
     let text = std::fs::read_to_string(path).with_context(|| format!("{} is not text", path.display()))?;
-    json(ask, &text, &shown(ask, path))
+    let mut out = json(ask, &text, &shown(ask, path))?;
+    out.from = ask.source(path);
+    Ok(out)
+}
+
+/// All of a file, and whether that is what it is to hold: not when it was
+/// written to in the meantime, nor when it stops within a character.
+fn all_of(path: &Path) -> Result<(Vec<u8>, bool)> {
+    let state = || -> Result<_> {
+        let m = std::fs::metadata(path)?;
+        Ok((m.len(), m.modified().ok()))
+    };
+    let mut bytes = Vec::new();
+    for _ in 0..4 {
+        let before = state()?;
+        bytes = std::fs::read(path)?;
+        if state()? == before && before.0 == bytes.len() as u64 {
+            let cut = std::str::from_utf8(&bytes).is_err_and(|e| e.error_len().is_none());
+            return Ok((bytes, !cut));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    Ok((bytes, false))
 }
 
 fn mtime(path: &Path) -> Option<i64> {
@@ -573,7 +694,7 @@ fn markdown(conn: &Connection, ask: &Ask, path: &Path) -> Result<Found> {
     if std::fs::metadata(path)?.len() > MAX_NOTES {
         return left("too large for notes");
     }
-    let bytes = std::fs::read(path)?;
+    let (bytes, whole) = all_of(path)?;
     let text = String::from_utf8_lossy(&bytes);
     let project = claude_project(path);
     let index = path.file_name().is_some_and(|f| f == "MEMORY.md");
@@ -602,7 +723,15 @@ fn markdown(conn: &Connection, ask: &Ask, path: &Path) -> Result<Found> {
     let created = read.front.modified.as_deref().and_then(day).or_else(|| mtime(path));
     // A file further down speaks of its folder.
     let below = is_instructions(path).then(|| below(path)).flatten();
-    let mut out = Found { whole: vec![origin.clone()], ..Default::default() };
+    let from = reread::Read {
+        shown: origin.clone(),
+        ns: place.clone(),
+        whole,
+        blank: read.pieces.is_empty(),
+        one: kind == Kind::Topic,
+        ..ask.source(path)
+    };
+    let mut out = Found { from, ..Default::default() };
     for p in read.pieces {
         // An index line only names the file that holds the memory.
         if index && points_at_file(&p.text, path) {
@@ -943,7 +1072,7 @@ fn table(c: &Connection, name: &str, has: &HashSet<String>, want: &[&str], rest:
 fn sqlite(ask: &Ask, path: &Path) -> Result<Found> {
     let origin = shown(ask, path);
     let c = open(path)?;
-    let mut out = Found::default();
+    let mut out = Found { from: ask.source(path), ..Default::default() };
     let mem = columns(&c, "memories")?;
     if mem.contains("content") && mem.contains("content_hash") {
         let live =

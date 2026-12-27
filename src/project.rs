@@ -350,6 +350,12 @@ pub fn resolve(conn: &Connection, dir: &Path) -> Project {
     Project { ns, place: Some(place) }
 }
 
+/// Whether namespace `ns` is one repository's alone, as far as is known.
+pub fn is_one(conn: &Connection, ns: &str) -> bool {
+    let sql = "SELECT COUNT(DISTINCT git) FROM project_dirs WHERE namespace = ?1";
+    conn.query_row(sql, [ns], |r| r.get::<_, i64>(0)).is_ok_and(|n| n <= 1)
+}
+
 /// The name of `p` when nothing about it changed since it was written down.
 /// And the other name its folder was reached by, if any.
 fn known(conn: &Connection, p: &Place) -> Option<(String, String)> {

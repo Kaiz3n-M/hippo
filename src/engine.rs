@@ -3272,6 +3272,9 @@ impl Engine {
         let sig: Option<Vec<u32>> = p.sig.iter().map(|s| idx.vocab.get(s)).collect();
         let dup = idx.duplicate(key, text_in, sig.as_deref(), &hidden).map(|i| idx.docs[i].mem.id);
         if let Some(d) = dup {
+            if self.source != source::IMPORT {
+                crate::reread::said_here(&self.conn, d);
+            }
             if self.expiry_of(d)?.widened_by(expiry) {
                 self.set_expiry(d, expiry)?;
             }
