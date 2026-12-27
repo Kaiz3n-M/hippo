@@ -111,6 +111,10 @@ pub struct State {
     pub shown: Vec<(i64, bool)>,
     #[serde(default)]
     pub shown_to: u64,
+    /// The notes told while the agent worked (`look`), each with the subagent
+    /// that was told, or "".
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub looked: Vec<(String, i64)>,
     /// When a note for `hippo last` could not be written, the latest times.
     #[serde(default)]
     pub lost: Vec<i64>,

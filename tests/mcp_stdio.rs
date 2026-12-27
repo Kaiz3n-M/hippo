@@ -65,6 +65,7 @@ fn serves_tools_over_stdio() {
     for n in ["remember", "recall", "forget", "list"] {
         assert!(names.contains(&n), "missing tool {n}");
     }
+    assert!(!names.contains(&"look"), "only hooks call it: it must cost no tokens");
 
     let mut call = |id: u64, name: &str, args: Value| -> String {
         let r = rpc(
@@ -73,6 +74,10 @@ fn serves_tools_over_stdio() {
         );
         r["result"]["content"][0]["text"].as_str().unwrap_or_default().to_string()
     };
+    // Without the encoders there is nothing to say; a hook reads that as `{}`.
+    let hook = json!({"event":"PostToolUse","tool":"Bash","input":"{\"command\":\"make x\"}","error":"","session":"s","agent":""});
+    assert_eq!(call(90, "look", hook), "{}");
+    assert_eq!(call(91, "look", json!({})), "{}");
     assert!(call(3, "remember", json!({"text":"The atlas API listens on port 8080"})).starts_with("saved #"));
     assert!(call(4, "recall", json!({"query":"atlas api port"})).contains("8080"));
     // No match: what is closest.

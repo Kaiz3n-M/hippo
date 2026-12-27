@@ -5,7 +5,7 @@ use crate::engine::{Engine, Expiry, FOLLOWED, Hit, Memory, RememberOutcome, lock
 use crate::last::{self, Via};
 use crate::stale;
 use crate::text::approx_tokens;
-use crate::{guard, inject, playbook, project, rules, secrets};
+use crate::{guard, inject, look, playbook, project, rules, secrets};
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::*;
@@ -31,6 +31,10 @@ pub struct Hippo {
     /// The agent session session-scoped memories belong to, once one was
     /// saved here; until then it is looked up on each call.
     session: Arc<Mutex<Option<String>>>,
+    /// The memories in the replies so far: `look` does not tell them again.
+    had: Arc<Mutex<std::collections::HashSet<i64>>>,
+    /// Whether `look` answers (HIPPO_SECOND_LOOK).
+    looks: bool,
     /// A name for this server in the notes of `last`.
     server: Arc<str>,
     /// Model mode (`model`); None in CPU mode.
@@ -669,10 +673,18 @@ impl Hippo {
             repo: None,
             home: None,
             session: Arc::new(Mutex::new(None)),
+            had: Default::default(),
+            looks: true,
             server: format!("{}{}-{}", last::SERVER, std::process::id(), last::clock() as i64).into(),
             llm: None,
             tool_router: Self::tool_router(),
         }
+    }
+
+    /// Whether the second look (`look`) says anything.
+    pub fn with_look(mut self, on: bool) -> Self {
+        self.looks = on;
+        self
     }
 
     /// Without `avoid`, `remember` does not offer it and leaves it out.
@@ -1075,6 +1087,7 @@ impl Hippo {
         };
         let r = call()?;
         let said: String = r.content.iter().filter_map(|c| c.as_text()).map(|t| t.text.as_str()).collect();
+        self.had.lock().unwrap_or_else(|p| p.into_inner()).extend(last::ids_in(&said));
         let now = last::clock() as i64;
         let running = self.home.as_deref().map(|h| crate::session::running(h, &self.namespace, &root, now));
         last::from_server(&self.engine, note, running.unwrap_or_default(), &self.server, &said);
@@ -1305,6 +1318,47 @@ impl Hippo {
         reply
     }
 
+    /// `look`: what a tool hook of Claude Code asks. The reply is the hook's own
+    /// output, `{}` when there is nothing to say.
+    fn look_now(&self, a: &serde_json::Value) -> Result<CallToolResult, McpError> {
+        let s = |k: &str| a[k].as_str().unwrap_or("");
+        let input: serde_json::Value = serde_json::from_str(s("input")).unwrap_or_default();
+        if !self.looks {
+            return ok("{}".into());
+        }
+        let mut e = lock(&self.engine);
+        let scope = e.scope(&self.namespace);
+        let nss: Vec<&str> = scope.iter().map(String::as_str).collect();
+        if std::env::var_os("HIPPO_LOOK_DUMP").is_some() && !s("dump").is_empty() {
+            return ok(look::dump(&mut e, &nss, s("tool"), &input, s("error")).map_err(err)?.to_string());
+        }
+        let Some(home) = self.home.as_deref().filter(|_| !s("session").is_empty()) else {
+            return ok("{}".into());
+        };
+        let root = e.code.as_ref().map(|c| c.root.to_string_lossy().into_owned()).unwrap_or_default();
+        let ask = look::Ask {
+            event: s("event"),
+            tool: s("tool"),
+            input,
+            error: s("error"),
+            session: s("session"),
+            agent: s("agent"),
+        };
+        let mut st = crate::session::load(home, ask.session, e.clock());
+        let note = last::Note::begin(e.conn(), ask.session, &self.namespace, Via::Look);
+        let had = self.had.lock().unwrap_or_else(|p| p.into_inner()).clone();
+        let Some((id, text)) = look::look(&mut e, &nss, &root, &mut st, &had, &ask).map_err(err)? else {
+            return ok("{}".into());
+        };
+        crate::session::save(home, ask.session, &st);
+        let mut note = note;
+        note.flag(last::flag::SUBAGENT, !ask.agent.is_empty());
+        note.shown([id]);
+        let _ = note.write(e.conn(), None);
+        let out = serde_json::json!({"hookSpecificOutput": {"hookEventName": ask.event, "additionalContext": text}});
+        ok(out.to_string())
+    }
+
     fn list_now(&self, a: ListArgs) -> Result<CallToolResult, McpError> {
         let mut e = lock(&self.engine);
         let ns = self.ns(&e, a.namespace);
@@ -1328,6 +1382,19 @@ impl Hippo {
 
 #[tool_handler(router = self.tool_router)]
 impl ServerHandler for Hippo {
+    async fn call_tool(
+        &self,
+        request: rmcp::model::CallToolRequestParams,
+        context: RequestContext<RoleServer>,
+    ) -> Result<rmcp::model::CallToolResponse, McpError> {
+        if request.name == look::TOOL {
+            let a = serde_json::Value::Object(request.arguments.unwrap_or_default());
+            return caught(|| self.look_now(&a)).map(Into::into);
+        }
+        let tcc = rmcp::handler::server::tool::ToolCallContext::new(self, request, context);
+        self.tool_router.call(tcc).await
+    }
+
     /// An agent without hippo's hooks passes a typed "hippo pause" to its model
     /// alone, which may say that it is done. Claude Code and Codex, whose hooks
     /// answer it, are not told: it would be in every session's context.
