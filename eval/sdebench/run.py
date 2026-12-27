@@ -148,10 +148,10 @@ class Home:
 
 def looks(t):
     """The two actions that can be made from the data: an edit of the module, and the failed run of the visible test."""
-    fn = t["function"].split(".")[-1]
+    fn = (t["function"] or "").split(".")[-1]
     code = t["head_module_source"] or ""
     at = code.find(f"def {fn}")
-    new = code[at:] if fn and at >= 0 else code or f"def {fn}"
+    new = code[at:] if fn and at >= 0 else code or (f"def {fn}" if fn else "")
     run = "python -m pytest tests/test_regression.py -q"
     return {"look-edit": {"event": "PostToolUse", "tool": "Edit", "input": json.dumps({"file_path": t["module"], "old_string": "", "new_string": new}), "error": ""},
             "look-fail": {"event": "PostToolUseFailure", "tool": "Bash", "input": json.dumps({"command": run}), "error": t["regression_test"] + "\nFAILED tests/test_regression.py"}}
@@ -168,11 +168,14 @@ def ask(a, form, store, ts, db, out, done):
     if not todo:
         return
     s = Home(a, f"{form}-{store}-{todo[0]['task_id']}", db).start().ready()
+    # First, for all tasks: a note that `recall` has given on this server is not told again.
+    told = {}
     for t in todo:
-        r = {}
         for k, x in looks(t).items():
             v = json.loads(s.call("look", session=f"{t['task_id']}-{k}", agent="", cwd=s.cwd, transcript="", **x))
-            r[k] = v.get("hookSpecificOutput", v).get("additionalContext", "") if v else ""
+            told[t["task_id"], k] = v.get("hookSpecificOutput", v).get("additionalContext", "") if v else ""
+    for t in todo:
+        r = {k: told[t["task_id"], k] for k in ("look-edit", "look-fail")}
         q = t["bug_report"]
         r["recall"] = s.call("recall", query=q)
         for k in (1, 3, 10):

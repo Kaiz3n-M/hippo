@@ -47,3 +47,86 @@ The decoys are stored in the same form; beside `policy` and `named` as `messages
 **Also**: with a store of decoys only, how often the hook says something (it should not), and the characters each reply takes.
 
 95% intervals: resampling the 28 bugs 10,000 times. There is no pass mark; this decides nothing about shipping. Par for the plan was "if under half, mend that first": read against **whole**, `recall`, `messages`, `own`.
+
+## Result (hippo 0.22.0, 27 December 2026)
+
+Tasks with the **whole** decision in the reply; in brackets the 95% interval from the 28 bugs. Raw forms: 60 tasks. `policy`, `named`: 61.
+
+| store `own` (as the benchmark builds it) | `messages`, raw | `whole`, raw | `policy` | `named` |
+|---|---:|---:|---:|---:|
+| prompt hook | 27 (34-58%) | 22 (27-47%) | 10 (3-31%) | 26 (25-61%) |
+| `recall`, bug report as the query | **47** (67-90%) | 58 (92-100%) | 14 (10-39%) | 41 (50-83%) |
+| the first 1 / the first 3 | 28 / 38 | 52 / 55 | 8 / 8 | 32 / 35 |
+| the first 10 | 47 | 58 | 14 | 41 |
+| `recall+name` | 50 (73-93%) | 58 (92-100%) | 24 (22-58%) | **60** (95-100%) |
+| second look: after an edit / after the failed test | 12 / 10 | 25 / 25 | 7 / 2 | 33 / 38 |
+| text search, as long as `recall` | 52 (79-94%) | 60 | 35 (40-75%) | 57 (85-100%) |
+| text search, the first 1 / 3 | 28 / 38 | 55 / 60 | 18 / 25 | 45 / 52 |
+| text search in the hook's room | 35 (49-68%) | 55 (its first note is never too long) | 31 (33-69%) | 53 (75-97%) |
+
+| store `all` | `messages` | `whole` | `policy` | `named` |
+|---|---:|---:|---:|---:|
+| prompt hook | 33 | 10 | 11 | 28 |
+| `recall` | 58 | 60 | 15 | 45 |
+| `recall+name` | 60 | 60 | 24 | 61 |
+| second look: edit / failed test | 4 / 8 | 30 / 44 | 7 / 3 | 30 / 42 |
+| text search, as long as `recall` | 60 | 58 | 33 | 57 |
+| text search in the hook's room | 38 | 58 | 31 | 55 |
+
+By source, `own`, `messages`: `recall` commits 27 of 27 (each time as the first note), conversations 18 of 27, amended 2 of 6; the hook 21, 6 and 0. The eight tasks seen before the rule: `recall` 4, hook 1.
+
+**Against plain text search** hippo is not ahead anywhere in store `own`, and behind where the difference is clear. `recall`: `messages` -8 points (-18 to +2), `whole` -3 (-8 to 0), `policy` -34 (-52 to -18), `named` -26 (-42 to -11). Hook: `messages` -13 (-24 to -3), `policy` -34 (-53 to -17), `named` -44 (-65 to -23). The material suits text search: the decoys are about other modules, and the bug reports use words of the sources. Text search is never silent, but with a store of decoys only hippo's hook also showed something for 57 of 61 bug reports (`messages`; 0 of 61 in `whole`).
+
+**`policy` was no upper limit.** The bare rule ("round half-cents DOWN") is found far less often than the raw sources, because it says neither what it is about nor what went wrong. A commit with symptom, names and rule was always first.
+
+**`kept`**: from 858 user messages the hook saved 9 notes by itself. Fragments of six decisions are among them ("Never drop silently."), no whole decision. So without an agent that writes notes, hippo has nothing of these conversations.
+
+**Amended**: in `own` `recall` gave the new rule whole in 2 of 6, both times with the old one beside it; in 2 more the old one without the new. Nothing marks the old one as outdated: without a key, or `replaces`, hippo does not know. In `all` an old one was shown in 9 of 18 tasks of these bugs.
+
+**A turned-down proposal without the whole rule** was in 7 of 60 replies of `recall` (`own`, `messages`), in 2 of the hook's.
+
+Length: `recall` some 4,000 characters in `messages`, more than its usual reply, as these notes are long; the hook 900.
+
+### What was missed, and why
+
+| `own` | `recall`, `messages` | hook, `messages` | `recall`, `policy` |
+|---|---:|---:|---:|
+| ranked too low | 9 | 12 | 34 |
+| no shared word | 0 | 1 | 13 |
+| found, but longer than the hook's 1,000 characters | - | 9 | - |
+| in the first ten, no room | 1 | 7 | 0 |
+| in the first ten, under the threshold | 1 | 2 | 0 |
+| outdated version shown | 2 | 2 | - |
+| *missed* | *13* | *33* | *47* |
+
+No decision was missed for want of a findable form: nearly every conversation ends with a message that states the whole rule.
+
+- **A best note that is too long silences the hook.** It stops at the first note that does not fit its 1,000 characters. For six commits hippo had the right note in first place and said nothing. In `whole` that is 32 of 38 misses.
+- **The right note is often not even rated.** In 11 of 13 misses of `recall` in `messages`, and all 47 in `policy`, it was not among the 20 that `--explain` lists; text search had it in its first ten in 7 and 17 of them. The summary at the end of a conversation is long, the bug report is a paragraph, and chatty notes come first.
+- **The start of the conversation is found, its end not.** In every one of the 13 misses a message of the right conversation was in the reply.
+
+### General changes that would help (none built)
+
+1. Hook: shorten a note that does not fit, or go on to the next, instead of stopping.
+2. Keep a few of the 20 rated places for the best matches by words alone.
+3. Split a long query into sentences, each with a few places. Tried from outside, after the rule, so only a hint ([sentences.py](sentences.py)): the first three for each sentence, in `all`, found 27 instead of 15 in `policy` and 47 instead of 45 in `named`, with shorter replies.
+4. What an agent is told to save: the symptom, file and function, and the rule, not the rule alone (`policy` to `named`: 14 to 41; with the name in the question 24 to 60).
+5. Notes of one conversation: when one is found, the last one too.
+
+Each has to be proved on other material; these tasks stay an outside test.
+
+### What this says about real use
+
+- Raw messages show whether hippo finds a decision **if** somebody stored everything. hippo does not. In use an agent writes the notes, and how good those are is not measured here.
+- `named` with `recall+name` (60 of 61) is what is possible with a good note and a good question, and there hippo misses nearly nothing. The gap is in the hook, which has only the prompt.
+- An agent with a bug report would mostly open the file first and ask in its own words; a report pasted as the query is the harder case.
+- That a decision is in the reply does not mean that an agent uses it.
+
+### Not checked, and slips
+
+- `omdset` has no source in the data. The benchmark's memory of the history tasks would also hold the real history of `boltons`; here it is only the two commits.
+- `gold.json` was read by one reader, the same who wrote the runner.
+- The second look's edit is the function as it stands, not an agent's edit; its error text is the test's source, not real output.
+- The first run asked the second look after `recall` on the same server in `all`, and a note already given is not told again. It was run again, with the looks first; all 427 other replies compared came out the same. `own` was not affected.
+- The rule called `policy` an upper limit; that was wrong. The group "found, but longer than the hook's 1,000 characters" was added after the first results, split off from "no room".
+- Whether the order of the questions matters was checked on 12 tasks: the same replies from a fresh server.
