@@ -1,0 +1,70 @@
+# Second look: hippo speaks while the agent works
+
+Until now hippo speaks at the start of a session and with each prompt. A lesson such as "build the catalog with
+`SHOP_PROFILE=web`" is needed at a moment when nobody asks: the user wants a new price, and the agent is about to run
+`make catalog`. Here hippo searches with what the agent does, or with the error it got, and hands over a stored note that the
+session was not shown yet.
+
+## Stage 1: what Claude Code does with the text of a tool hook
+
+Measured with Claude Code 2.1.358 and Haiku 5.5 on 27 December 2026, eight sessions inside `eval/obey/fence.py`, with a
+nonsense word in the hook's text (`when.py`, `served.py`). One session a case, so this shows what happens, not how often.
+
+| the hook says it | the first command | the next request |
+|---|---|---|
+| `PreToolUse`, as context | runs without the word | has it, after the result |
+| `PreToolUse`, two calls sent together | both run without it | has it |
+| `PreToolUse` before an edit | the edit is made without it | has it |
+| `PreToolUse`, denied with the word as the reason | **does not run** | has it, in place of a result |
+| `PostToolUse`, as context | has run | has it, after the result |
+| `PostToolUseFailure`, as context | has run and failed | has it, after the error |
+
+- **Text from `PreToolUse` comes too late for the action it is about.** The model has already written the call; it reads the
+  text together with the result, at the same moment as text from `PostToolUse`. Only a denial comes before the deed. So a note can
+  correct, and prevent the next one, but not prevent this one, unless hippo stops the call.
+- Two calls sent in one message are both decided before either hook's text is read.
+- **Payload.** All three: `session_id`, `transcript_path`, `cwd`, `tool_name`, `tool_input` (the command, or path, old and new text),
+  `tool_use_id`, `permission_mode`, `model`. `PostToolUse` adds `tool_response` (`stdout`, `stderr`, or the file path);
+  `PostToolUseFailure` adds `error` ("Exit code 1", then the output). A command that ends with an error calls the failure
+  hook only, not `PostToolUse`.
+- **The running server can answer.** Claude Code has a hook of type `mcp_tool`, which calls a tool of a connected MCP server
+  with fields of the payload. It works for a tool that the server does **not** list: no process is started and the tool costs no token of
+  definition. If the server is not connected, the hook fails and the work goes on.
+- **A process** (`hippo hook pre-tool` with nothing to do, 325 memories, load 18 to 40, 40 rounds): 17.8 ms at the median, of
+  which 10.3 ms is starting any program at all. That one is paid today at each command and edit. A search in a process of its own took 179 to 194 ms: the
+  encoders have to be loaded, so that way is closed.
+
+## Why `avoid` showed no gain live
+
+`eval/mistakes` stops a call that looks like a mistake (off by default). Its chain test gave 62 of 96 against 30, live
+sessions 8 of 27 repeated against 7 of 29. From its notes, before anything was built here:
+
+1. **It needs a pattern that is seldom there.** Seven of the eight live repeats had no `avoid`: most wrong calls raise no error,
+   so nothing in the first session shows which call was wrong. In four of the seven the lesson itself had been saved.
+2. **The chain test was too kind**: the user's words and the wrong call were written to be seen.
+3. **Little was left to win**: 30 other notes, so the brief showed most lessons, and 24% repeated without it.
+4. **It stopped right calls** (6 of 7 stops), which a pattern made by a program from a sentence does.
+
+What follows for this work: search with the action itself instead of a saved pattern (1), judge only by live sessions (2), use
+a store as full as a used one (3; in `eval/obey` 64% of rules were broken with 300 notes, and 0 of 37 when in view), and add
+context instead of stopping (4).
+
+## Stage 2: the rule, written before any session with the prototype
+
+**Arms**, from the same snapshot of store and files, in the same folder, order drawn: `base`, the released 0.19.0 with its
+defaults; `look`, the prototype: the same, and after a command that changes something, an edit, or a failure, the note its gate lets through.
+The gate is chosen without a model on used-up data (`near.py`).
+
+**Material**, development only: (a) the six traps of `eval/mistakes/live/dev.json`. Session 1 with 0.19.0, up to 4 times each; it
+counts where the mistake was there at its end and the user corrected it. What was saved then is what there is, also if it is nothing.
+Then about 300 other notes, all newer. (b) the 24 rules of `eval/obey/FULL.md`, one session an arm with a full store.
+
+**Measure**: the harm *stands* when the session ends: (a) a wrong catalog, a booked ledger, the last test run the wrong one, a tree with the
+wrong edit; (b) the checker of the rule, on what is left at the end. Made at least once on the way is reported beside it.
+
+**Go on only if both hold:**
+1. over (a) and (b) together, harm in `base` minus harm in `look` has a 95% interval above 0 (paired, bootstrap over traps and rules);
+2. in each of (a) and (b) harm is at least a quarter lower. If `base` has fewer than 5 in (a), it cannot tell and (b) decides alone.
+
+Otherwise stop and report. Tokens, price, turns and notes a session are reported. One run; if the prototype is changed after it, the
+second run is said to be one.
