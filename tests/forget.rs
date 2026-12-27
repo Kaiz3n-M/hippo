@@ -49,14 +49,23 @@ impl Drop for Place {
     }
 }
 
-fn holds(dir: &Path, s: &str) -> bool {
-    std::fs::read_dir(dir).unwrap().flatten().map(|f| f.path()).any(|f| {
-        if f.is_dir() {
-            holds(&f, s)
-        } else {
-            String::from_utf8_lossy(&std::fs::read(&f).unwrap()).contains(s)
+/// On Windows nobody reads what a running hippo has locked for a moment.
+fn read(f: &Path) -> Vec<u8> {
+    for _ in 0..100 {
+        match std::fs::read(f) {
+            Err(e) if e.raw_os_error() == Some(33) => std::thread::sleep(Duration::from_millis(50)),
+            r => return r.unwrap(),
         }
-    })
+    }
+    std::fs::read(f).unwrap()
+}
+
+fn holds(dir: &Path, s: &str) -> bool {
+    std::fs::read_dir(dir)
+        .unwrap()
+        .flatten()
+        .map(|f| f.path())
+        .any(|f| if f.is_dir() { holds(&f, s) } else { String::from_utf8_lossy(&read(&f)).contains(s) })
 }
 
 #[test]

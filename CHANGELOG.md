@@ -30,6 +30,8 @@
 
 - `install.sh` now does try again when GitHub's download server fails. The
   retry in 0.20.0 did not cover the form in which that error usually arrives.
+- After `hippo pause` or `hippo resume` a running session could be told of it
+  with every prompt instead of once, mostly on Linux.
 
 ## 0.20.1
 

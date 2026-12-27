@@ -736,6 +736,17 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_time_comes_back_from_the_file_as_it_was() {
+        // Told once about a pause means: the time in the file is the one in the database.
+        for i in 0..20_000 {
+            let at = 1_798_384_623.0 + f64::from(i) * 0.000_123_456_7;
+            let st = State { paused: Some(at), ..State::default() };
+            let back: State = serde_json::from_str(&serde_json::to_string(&st).unwrap()).unwrap();
+            assert_eq!(back.paused, Some(at), "after {i}");
+        }
+    }
+
+    #[test]
     fn the_active_session_is_the_only_one_seen_lately() {
         let home = std::env::temp_dir().join(format!("hippo-active-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&home);
