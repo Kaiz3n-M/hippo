@@ -1,7 +1,7 @@
 # The second half of an answer
 
 "Is there a gap coming in the alerting for the photo store?" Its disk alarm pages only Tobias, says one note; Tobias is on leave from May, says another. The question names neither him nor his leave. In
-the first stage of the comparison with Mem0 (eval/compare), on notes given as they are, hippo answered 17 of 29 such questions and, with both given equal room, 14; Mem0 16 and 16. On facts drawn from conversations Mem0 was ahead: 11 and 12 of 17 against 7 and 7, Haiku writing the notes.
+an earlier test of ours, on notes given as they are, hippo answered 17 of 29 such questions, and 14 with a shorter reply. (That test also had another tool in it; its figures are not published.)
 
 ## Where they are lost
 
