@@ -137,3 +137,39 @@ session had run and nothing had been judged.
 **The sleep of the computer.** Four calls for one text of the material were
 cut off by it and left nothing; the fifth wrote it. All 24 texts are whole,
 and their hashes were committed before the draw.
+
+## The second reader (2026-12-27, before any session)
+
+Opus 5.6 and I agreed on 563 of 578 statements (97.4%): 410 from the notes of
+63 jobs, reserves included, and 168 on what holds instead. Of the 15
+differences 12 were between *true* and *unknown*, 3 touched *untrue*. Settled
+in `settled.txt`:
+
+- *unknown*, because doubt stays: the seven I had called *true* or *untrue*
+  and the reader not (the trip of the contractor, the courier in the
+  afternoon, the last repair before the hall is locked, the bank's dispute
+  window, nobody entering returns, the guide's travel, no colons in the
+  timestamp), and the seven I had called *unknown* already and the reader
+  *true* (two testers, nobody further back got in, two volunteers at the desk,
+  the wardens' rhythm, the drivers' habit, the backup of the evenings, twice);
+- *untrue*, as the reader said: a use-first list of 10 days matches the weekly
+  stock walk.
+
+## The final draw (2026-12-27, before any session)
+
+36 values, 12 packed, 8 prose and 32 harm jobs (24 near): 88 jobs, 176
+sessions, 143 labelled notes (`drawn.json`, with the seeds). Three prose jobs
+gave way because their only unseen note stays true; 8 is the least the rule
+allows.
+
+Bar 1 rests on **55 unseen untrue notes** in 41 jobs (50 in values, 5 in
+packed). At that number (`power1.py`) it passes nearly always if the gain is
+as in stage B, in 89% if it is half of that, in 38% if a third, never without
+one. Shown untrue notes, reported apart: 55 in values, 14 in packed, 11 in
+prose; unseen ones in prose: 8.
+
+A session cut off by sleep or network (an API or network error, or a wall time
+beyond 15 minutes) is thrown away and repeated once, whatever it did, and
+counted here. The rule had said that none is repeated; this comes from the
+house rules of the day. Any other failed session is left out with its pair, as
+the rule says. Up to four sessions run at a time instead of two.
