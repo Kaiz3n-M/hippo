@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.20.0
+
+### Added
+
+- **What you decide in a question dialog is no longer lost** (Claude Code).
+  When Claude asks you to choose and you answer, hippo now asks it to save the
+  answers that later work depends on. In a blind test 59 of 62 such answers were
+  stored, 29 of 66 without it; with Haiku 20 of 20 and 0 of 20. **Run
+  `hippo setup claude-code` once after updating**; `hippo doctor` tells you if
+  the hook is missing ([eval/askonce](eval/askonce/README.md)).
+
+  It stays silent after a pause, "don't save this", "for now", secrets and
+  permission questions such as "Should I push it?". That filter **missed its
+  limit in the blind test**: it spoke after 8 of 47 permission questions (15%
+  allowed) and 5 of 17 answers meant only for the task (1 allowed). Repaired, it
+  met the same limits on 432 new questions, a second attempt. The agent stored
+  no permission in either case. About a quarter of the stored answers
+  were of use only for the task. Sessions with a dialog cost about 10% more. The
+  filter knows English only, and one line in `CLAUDE.md` asking for the same
+  does about as well.
+
+### Fixed
+
+- **`install.sh` no longer installs a file it could not check.** When the
+  checksum could not be downloaded, it went on without a word. Now it stops.
+- `install.sh` tries again when GitHub's download server fails for a moment.
+
 ## 0.19.1
 
 ### Changed

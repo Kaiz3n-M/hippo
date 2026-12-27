@@ -205,6 +205,11 @@ the right things at the right moments.
 - **When the agent stops** (Claude Code, Codex), hippo checks whether the
   session taught something that nobody saved, and if so asks the agent, once,
   to save what is durable. See [Save nudges](#save-nudges).
+- **After a question dialog** (Claude Code), it asks the agent to save the
+  answers that later work depends on. It is silent when saving is paused, after
+  permission questions, and when the answer holds for now only
+  ([measured](../eval/askonce/README.md)). If you set hippo up before 0.20, run
+  `hippo setup claude-code` once more.
 - **Before compaction** (Claude Code), it asks the summary to list facts not
   yet saved, and after compaction the brief asks the agent to save them, so
   what was said in the dropped turns is not lost.
@@ -213,7 +218,7 @@ the right things at the right moments.
   *"this week we deploy from the release branch"*) are kept as memories that
   expire, not for good: see [below](#temporary-instructions).
 
-The hook command is `hippo hook <session-start|prompt|stop|pre-compact|pre-tool>`, with
+The hook command is `hippo hook <session-start|prompt|stop|pre-compact|pre-tool|post-tool>`, with
 `--format gemini|cursor|copilot|cline` for agents that expect JSON back. Claude
 Code, Codex and Factory Droid read plain text.
 

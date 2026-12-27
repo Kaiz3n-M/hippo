@@ -15,7 +15,8 @@ use crate::engine::{Engine, Expiry, Hit, Memory, source};
 use crate::last::Why;
 use crate::mcp::{GLOBAL, line_noted, notes};
 use crate::{
-    brief, confirmed, glossary, goon, guard, inject, playbook, routine, rules, secrets, session, slip, stack,
+    brief, confirmed, dialog, glossary, goon, guard, inject, playbook, routine, rules, secrets, session,
+    slip, stack,
 };
 use anyhow::Result;
 use serde_json::{Value, json};
@@ -52,6 +53,8 @@ pub struct Input {
     pub before: Option<String>,
     /// PreToolUse: the call about to be made, if it is one `guard` reads.
     pub call: Option<guard::Call>,
+    /// PostToolUse: what the user answered in a question dialog.
+    pub answered: Vec<dialog::Answered>,
 }
 
 /// Every supported agent sends `prompt`; the project directory is `cwd`,
@@ -74,6 +77,7 @@ pub fn parse(stdin: &str) -> Input {
         source: s("source"),
         before: s("previous_session_id"),
         call: s("tool_name").and_then(|t| guard::call(&t, &v["tool_input"])),
+        answered: dialog::answered(&v),
     }
 }
 
@@ -776,6 +780,16 @@ pub fn pre_tool(conn: &rusqlite::Connection, ns: &str, input: &Input) -> Result<
         "hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": reason
     }});
     Ok((out.to_string(), ids))
+}
+
+/// The PostToolUse hook, after a question dialog: a word to the agent about
+/// the user's answers (`dialog`), or nothing.
+pub fn post_tool(input: &Input) -> String {
+    match dialog::offer(&input.answered) {
+        "" => String::new(),
+        text => json!({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": text}})
+            .to_string(),
+    }
 }
 
 /// Notes that one stopped call shows, at most.

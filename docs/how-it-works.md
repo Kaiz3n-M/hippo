@@ -1787,6 +1787,11 @@ now searches project and global memory together, as the agent does) have
 changed since.
 
 Measured in December 2026, on 0.18 and 0.19:
+- **Looking in memory before the agent asks the user something.** Only 5 of the
+  277 questions agents asked in the blind test were settled by a stored note,
+  and in development it would also have held back 36 of 56 questions where the
+  note was about something similar only
+  ([eval/askonce](../eval/askonce/README.md)).
 - **Asking at the end of a session about notes its changes made outdated.**
   Stopped by its own rule: agents left only 5 of 24 such notes outdated when
   they had been shown them, and most of the damage is in notes never shown

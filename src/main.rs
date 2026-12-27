@@ -10,6 +10,7 @@ mod confirmed;
 mod contention;
 mod correct;
 mod cues;
+mod dialog;
 mod embed;
 mod engine;
 mod general;
@@ -520,6 +521,9 @@ enum HookEvent {
     /// PreToolUse: stop a call that looks like a mistake a memory is about,
     /// once per session.
     PreTool,
+    /// PostToolUse: after a question dialog, ask the agent to save what the
+    /// user decided there for good.
+    PostTool,
     /// PreCompact: have the summary keep facts not yet saved.
     PreCompact,
 }
@@ -833,14 +837,21 @@ fn run_hook(
     let cache = home().join("models");
     let recall = format.recalls_on_prompt();
     who.clone_from(&input.session_id);
-    if matches!(event, HookEvent::PreCompact) {
+    if matches!(event, HookEvent::PreCompact | HookEvent::PostTool) {
+        let out = match event {
+            HookEvent::PostTool => hook::post_tool(&input),
+            _ => session::PRE_COMPACT.to_string(),
+        };
+        if out.is_empty() {
+            return Ok((out, None));
+        }
         if let Some(conn) = pause::quickly(&db_path(cli))? {
             let names = names_of(&conn, cli, &input)?;
             if pause::of(&conn, &names, input.session_id.as_deref())?.is_some() {
                 return Ok((String::new(), None));
             }
         }
-        return Ok((session::PRE_COMPACT.to_string(), None));
+        return Ok((out, None));
     }
     if matches!(event, HookEvent::PreTool) {
         if !cli.stop_mistakes {
@@ -966,7 +977,7 @@ fn run_hook(
             }
             out
         }
-        HookEvent::PreTool | HookEvent::PreCompact => String::new(),
+        HookEvent::PreTool | HookEvent::PostTool | HookEvent::PreCompact => String::new(),
         HookEvent::Stop => {
             let out = hook::stop(&mut engine, &ns, &home(), &input, now)?;
             // Model mode, stage `consolidate`: in the background, never waited on.

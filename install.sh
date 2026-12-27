@@ -1,7 +1,7 @@
 #!/bin/sh
 # Install the latest hippo release:
 #   curl -fsSL https://raw.githubusercontent.com/Kaiz3n-M/hippo/main/install.sh | sh
-# Options (environment): HIPPO_VERSION=v0.19.1, HIPPO_INSTALL_DIR=~/.local/bin
+# Options (environment): HIPPO_VERSION=v0.20.0, HIPPO_INSTALL_DIR=~/.local/bin
 set -eu
 
 REPO=Kaiz3n-M/hippo
@@ -19,9 +19,12 @@ case "$(uname -s)-$(uname -m)" in
     ;;
 esac
 
+# GitHub's download server fails now and then for a few seconds (503).
+get() { curl -fsSL --retry 6 --retry-delay 2 --retry-connrefused "$@"; }
+
 # The releases page redirects to the latest tag. (GitHub's API says it too, but
 # allows only 60 requests an hour per IP address, which a shared one uses up.)
-tag=${HIPPO_VERSION:-$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest" |
+tag=${HIPPO_VERSION:-$(get -I -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest" |
   sed -n 's|.*/releases/tag/\(v[^/?#]*\)$|\1|p')}
 [ -n "$tag" ] || { echo "hippo: could not find the latest release" >&2; exit 1; }
 
@@ -31,18 +34,19 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 echo "hippo: downloading $tag for $target"
-curl -fsSL "$url" -o "$tmp/hippo.tar.gz"
-
-if curl -fsSL "$url.sha256" -o "$tmp/hippo.sha256" 2>/dev/null; then
-  expected=$(cut -d ' ' -f 1 "$tmp/hippo.sha256")
-  if command -v sha256sum >/dev/null 2>&1; then
-    actual=$(sha256sum "$tmp/hippo.tar.gz" | cut -d ' ' -f 1)
-  else
-    actual=$(shasum -a 256 "$tmp/hippo.tar.gz" | cut -d ' ' -f 1)
-  fi
-  [ "$expected" = "$actual" ] || { echo "hippo: checksum mismatch, not installing" >&2; exit 1; }
-  echo "hippo: checksum verified"
+get "$url" -o "$tmp/hippo.tar.gz" ||
+  { echo "hippo: the download failed; GitHub may have trouble, try again in a minute" >&2; exit 1; }
+get "$url.sha256" -o "$tmp/hippo.sha256" ||
+  { echo "hippo: could not get the checksum, not installing; try again in a minute" >&2; exit 1; }
+expected=$(cut -d ' ' -f 1 "$tmp/hippo.sha256")
+if command -v sha256sum >/dev/null 2>&1; then
+  actual=$(sha256sum "$tmp/hippo.tar.gz" | cut -d ' ' -f 1)
+else
+  actual=$(shasum -a 256 "$tmp/hippo.tar.gz" | cut -d ' ' -f 1)
 fi
+[ -n "$expected" ] && [ "$expected" = "$actual" ] ||
+  { echo "hippo: checksum mismatch, not installing" >&2; exit 1; }
+echo "hippo: checksum verified"
 
 tar xzf "$tmp/hippo.tar.gz" -C "$tmp"
 mkdir -p "$BIN_DIR"
