@@ -2434,6 +2434,21 @@ impl Engine {
         Ok(out)
     }
 
+    /// Every live memory of `nss` by how close the encoders find it to `text`;
+    /// empty without the encoders or before they have read the memories.
+    pub fn nearest(&mut self, nss: &[&str], text: &str) -> Result<Vec<(f32, i64)>> {
+        match self.readers(nss)? {
+            Some(r) => self.by_meaning(nss, &r.read(&[text])?),
+            None => Ok(vec![]),
+        }
+    }
+
+    /// How many live memories of `nss` hold the term `stem`.
+    pub fn held_by(&self, nss: &[&str], stem: &str) -> usize {
+        let of = |idx: &NsIndex| idx.vocab.get(stem).map_or(0, |t| idx.df[t as usize] as usize);
+        nss.iter().filter_map(|ns| self.indexes.get(*ns)).map(of).sum()
+    }
+
     fn all_ready(&mut self, nss: &[&str], place: Place, model: &dyn Encode) -> Result<bool> {
         for ns in nss {
             if !self.vectors_ready(ns, place, model)? {

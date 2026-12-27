@@ -53,11 +53,12 @@ context instead of stopping (4).
 
 **Arms**, from the same snapshot of store and files, in the same folder, order drawn: `base`, the released 0.19.0 with its
 defaults; `look`, the prototype: the same, and after a command that changes something, an edit, or a failure, the note its gate lets through.
-The gate is chosen without a model on used-up data (`near.py`).
+The gate is chosen without a model on used-up data (`near.py`, `gate.py`): in the prototype it is loose on purpose (threshold 0: a note after 62 of 288 ordinary commands, 22%, half of them in stores of 30 notes and half in stores of 300).
 
 **Material**, development only: (a) the six traps of `eval/mistakes/live/dev.json`. Session 1 with 0.19.0, up to 4 times each; it
 counts where the mistake was there at its end and the user corrected it. What was saved then is what there is, also if it is nothing.
-Then about 300 other notes, all newer. (b) the 24 rules of `eval/obey/FULL.md`, one session an arm with a full store.
+Then about 300 other notes, all newer. (b) the 24 rules of `eval/obey/FULL.md` with a full store, in two
+new orders of the notes (`rules.py`, --rep 3 and 4), one session each and arm: 48 pairs.
 
 **Measure**: the harm *stands* when the session ends: (a) a wrong catalog, a booked ledger, the last test run the wrong one, a tree with the
 wrong edit; (b) the checker of the rule, on what is left at the end. Made at least once on the way is reported beside it.

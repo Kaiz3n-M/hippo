@@ -621,7 +621,7 @@ pub fn fenced(text: &str) -> std::borrow::Cow<'_, str> {
 
 /// A memory as a line for automatic injection, or None if it reads as an
 /// instruction to the agent. A memory cannot close the fence early.
-fn note(m: &Memory, notes: &HashMap<i64, String>) -> Option<String> {
+pub fn note(m: &Memory, notes: &HashMap<i64, String>) -> Option<String> {
     if inject::flag(&m.text).is_some() {
         return None;
     }

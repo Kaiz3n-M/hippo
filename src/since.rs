@@ -77,6 +77,7 @@ fn add(shown: &mut Vec<(i64, bool)>, new: Vec<(i64, bool)>) {
 pub fn started(st: &mut State, source: Option<&str>, transcript: Option<&str>, out: &str) {
     if matches!(source, Some("compact" | "clear")) {
         st.shown.clear();
+        st.looked.clear();
         st.shown_to = transcript.and_then(|t| std::fs::metadata(t).ok()).map_or(0, |m| m.len());
     }
     add(&mut st.shown, shown_in(out));

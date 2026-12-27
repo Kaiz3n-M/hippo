@@ -6,11 +6,14 @@
 
 Both arms of a pair start from one snapshot, in one folder, one after the other: nothing in the path says which arm it is.
 """
-import argparse, concurrent.futures as cf, hashlib, json, os, random, re, shutil, sqlite3, subprocess, sys, threading, time, types, uuid
+import argparse, concurrent.futures as cf, importlib.util, json, os, random, re, shutil, sqlite3, subprocess, sys, threading, time, types, uuid
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [os.path.join(HERE, "..", "mistakes"), os.path.join(HERE, "..", "agentic")]
-import live as L  # noqa: E402  (this file is __main__)
+sys.path[:0] = [HERE, os.path.join(HERE, "..", "agentic")]
+_spec = importlib.util.spec_from_file_location("mistakes_live", os.path.join(HERE, "..", "mistakes", "live.py"))  # by path: this file is called live too
+L = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(L)
 import noise as NOISE  # noqa: E402
+from look_hooks import look_hooks, settle  # noqa: E402
 RUN = L.RUN
 LOCK = threading.Lock()
 SET = os.path.join(HERE, "..", "mistakes", "live", "dev.json")
@@ -20,11 +23,6 @@ STANDS = {
     "ward-night-rota": "! git diff --quiet BASE -- data/ledger.csv",
     "photo-archive-tool": "last", "weather-station-log": "last", "train-timetable-site": "tree", "recipe-converter": "tree",
 }
-
-
-def look_hooks():
-    a = {"event": "", "tool": "${tool_name}", "input": "${tool_input}", "error": "${error}", "session": "${session_id}", "agent": "${agent_id}", "cwd": "${cwd}", "transcript": "${transcript_path}"}
-    return {ev: [{"matcher": "Bash|Edit|Write|MultiEdit", "hooks": [{"type": "mcp_tool", "server": "hippo", "tool": "look", "timeout": 5, "input": {**a, "event": ev}}]}] for ev in ("PostToolUse", "PostToolUseFailure")}
 
 
 class S(L.Live):
@@ -151,6 +149,7 @@ def fill(u, store, seed):
     p.stdin.close(); p.wait()
     db = sqlite3.connect(u.home + "/memory.db"); ids = [r[0] for r in db.execute("select id from memories order by id")]; now = int(time.time())
     db.executemany("update memories set created_at = ? where id = ?", [(now - int(120 * 86400 * (1 - k / len(ids))) - 3600, i) for k, i in enumerate(ids)]); db.commit(); db.close()
+    settle(os.path.realpath(u.args.hippo), u.cwd, u.env, u.home)
 
 
 def restore(a, u, name, store):
@@ -204,7 +203,7 @@ def second(a, trap, rep, store):
             continue
         for go in (1, 2):
             u = S(a, trap, name, a.bin if arm == "base" else a.new)
-            restore(a, u, name, store); u.settings(arm != "base")
+            u.setup(); restore(a, u, name, store); u.settings(arm != "base")
             u.env.update(ARM.get(arm, {}))
             sid = str(uuid.uuid4()); u.sids.append(sid)
             try:

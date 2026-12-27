@@ -50,6 +50,11 @@ const LOG_PAGES: i64 = 100;
 /// Memories listed for a rule.
 const CLOSEST: usize = 5;
 
+/// The memories in a reply.
+pub fn ids_in(out: &str) -> Vec<i64> {
+    in_reply(out).into_iter().map(|(id, _)| id).collect()
+}
+
 /// How a note says what became of a memory.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Why {
@@ -209,6 +214,8 @@ pub enum Via {
     Start,
     Prompt,
     Tool,
+    /// While the agent worked, after a call (`look`).
+    Look,
     Recall,
     List,
     Remember,
@@ -216,10 +223,11 @@ pub enum Via {
     Shell,
 }
 
-const VIAS: [(Via, &str, &str); 7] = [
+const VIAS: [(Via, &str, &str); 8] = [
     (Via::Start, "start", "session start"),
     (Via::Prompt, "prompt", "prompt hook"),
     (Via::Tool, "tool", "before a tool"),
+    (Via::Look, "look", "while it worked"),
     (Via::Recall, "recall", "recall"),
     (Via::List, "list", "list"),
     (Via::Remember, "remember", "reply to remember"),

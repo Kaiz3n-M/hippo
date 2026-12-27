@@ -24,6 +24,7 @@ mod inject;
 mod lang;
 mod last;
 mod links;
+mod look;
 mod many;
 mod mcp;
 mod model;

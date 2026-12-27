@@ -311,13 +311,13 @@ fn script(w: &str) -> bool {
     w.contains('/') || w.contains('.')
 }
 
-fn is_env(w: &str) -> bool {
+pub fn is_env(w: &str) -> bool {
     w.split_once('=')
         .is_some_and(|(k, _)| !k.is_empty() && k.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_'))
 }
 
 /// The words of one command; a quoted text is one word.
-fn words(cmd: &str) -> Vec<String> {
+pub fn words(cmd: &str) -> Vec<String> {
     let (mut out, mut cur, mut quote, mut any) = (Vec::new(), String::new(), None, false);
     for c in cmd.chars() {
         match (quote, c) {
@@ -341,7 +341,7 @@ fn words(cmd: &str) -> Vec<String> {
 
 /// The commands of a shell line: split at `&&`, `||`, `;`, `|` and line
 /// breaks outside quotes. What follows a `<<` is a document, not commands.
-fn commands(line: &str) -> Vec<String> {
+pub fn commands(line: &str) -> Vec<String> {
     let line = line.replace("\\\n", " ");
     let line = line.split_once("<<").map_or(line.as_str(), |(before, _)| before);
     let (mut out, mut cur, mut quote) = (Vec::new(), String::new(), None);
