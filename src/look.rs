@@ -27,6 +27,9 @@ const CLIP: usize = 700;
 /// Notes the gate looks at.
 const NEAR: usize = 6;
 
+/// A note longer than this, in bytes, is shortened to what bears on the action.
+const LONG: usize = 2000;
+
 /// Programs that only look, whatever follows; those that print are here too.
 #[rustfmt::skip]
 const LOOKS: &[&str] = &[
@@ -267,6 +270,11 @@ pub fn look(
     let Some((_, m)) = best else { return Ok(None) };
     let notes = crate::mcp::notes(e, &[&m]);
     let Some(line) = hook::note(&m, &notes) else { return Ok(None) };
+    // Of a page of notes, the part about this.
+    let line = match line.len() > LONG {
+        true => hook::part_of(e, nss, &q, &m, &notes, LONG).unwrap_or(line),
+        false => line,
+    };
     let (about, then) = match (a.error.is_empty(), a.tool) {
         (false, _) => {
             ("It may bear on the error above", "If it does, go by it before you try something else.")

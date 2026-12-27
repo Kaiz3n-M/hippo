@@ -12,7 +12,7 @@ use rmcp::model::*;
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData as McpError, RoleServer, ServerHandler, schemars, tool, tool_handler, tool_router};
 use serde::Deserialize;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 /// Namespace for facts about the user that hold in every project.
@@ -270,6 +270,9 @@ pub fn shown_noted(m: &Memory, notes: &HashMap<i64, String>) -> String {
 /// keeps its own smaller replies (see `hook`).
 pub const MANY_K: usize = 10;
 pub const MANY_BUDGET: usize = 1500;
+/// The same for a long question (`engine::is_long`): its order finds long
+/// memories more often, and the reply is not to grow for it (eval/find).
+const LONG_ASKED_BUDGET: usize = 1350;
 
 /// A reply picks its memories from this many times as many candidates as
 /// it shows, so that a long memory it skips (`LONG_TOKENS`) leaves room for
@@ -453,7 +456,11 @@ pub fn reply(
     let most_shown = k.map_or(usize::MAX, |_| n);
     let k = k.filter(|_| n > MANY_K);
     let (hits, close) = e.recall_asked(nss, query, POOL * n, k.is_some())?;
-    let room = budget.unwrap_or(if k.is_some() { 400 * n } else { MANY_BUDGET });
+    let room = budget.unwrap_or(match k {
+        Some(_) => 400 * n,
+        None if crate::hook::is_long(query) => LONG_ASKED_BUDGET,
+        None => MANY_BUDGET,
+    });
     let notes_of = |e: &Engine, a: &[Hit], b: &[Hit]| {
         reply_notes(e, &a.iter().chain(b).map(|h| &h.memory).collect::<Vec<_>>())
     };
@@ -488,13 +495,19 @@ pub fn reply(
     } else {
         (hits, facts, most)
     };
-    let close: Vec<Hit> = e
+    let mut close: Vec<Hit> = e
         .in_reply(nss, close, hits.len())
         .into_iter()
         .filter(|c| hits.iter().all(|h| h.memory.id != c.memory.id))
         .take(if none { most_shown } else { most_shown.saturating_sub(hits.len()) })
         .collect();
     let notes = notes_of(e, &hits, &close);
+    // The nearest is shown however long: of a page, the part about this.
+    if let Some(h) = close.first_mut().filter(|h| none && approx_tokens(&close_line(h, &notes)) >= CLOSE_CAP)
+        && let Some(m) = crate::part::shorten(e, nss, query, &h.memory, &notes, 4 * CLOSE_BUDGET)
+    {
+        h.memory = m;
+    }
     let close = close_fit(close, &notes, most, none);
     // Again for those shown, so that no mark names a memory that is not.
     let lines = close_lines(&close, &notes_of(e, &hits, &close));
@@ -609,9 +622,17 @@ pub fn playbook_text(e: &Engine, m: &Memory) -> anyhow::Result<String> {
     ))
 }
 
-/// The playbook `#12` names, whole: what a pointer sends the agent to.
-pub fn playbook_by_id(e: &Engine, nss: &[&str], query: &str) -> anyhow::Result<Option<String>> {
+/// The memory `#12` names, whole: what a pointer to a playbook or the part of
+/// a long note sends the agent to.
+pub fn by_id(e: &Engine, nss: &[&str], query: &str) -> anyhow::Result<Option<String>> {
     let Some(id) = playbook::by_id(query) else { return Ok(None) };
+    let names: Vec<String> = nss.iter().map(|n| n.to_string()).collect();
+    if let Some(ns) = e.note_in(&names, id).filter(|_| !e.hides(id).unwrap_or(true)) {
+        let found = e.by_ids(&ns, &HashSet::from([id]))?;
+        let hits = cut(found.into_iter().map(|memory| Hit { memory, score: 0.0 }).collect());
+        let notes = notes(e, &hits.iter().map(|h| &h.memory).collect::<Vec<_>>());
+        return Ok(hits.first().map(|h| shown_noted(&h.memory, &notes)));
+    }
     for ns in nss {
         if let Some(m) = e.live_playbooks(ns)?.into_iter().find(|m| m.id == id) {
             return playbook_text(e, &m).map(Some);
@@ -988,7 +1009,7 @@ impl Hippo {
         {
             return Ok(Some(r));
         }
-        playbook_by_id(e, nss, &a.query).map_err(err)
+        by_id(e, nss, &a.query).map_err(err)
     }
 
     fn recall_here(&self, e: &mut Engine, a: &mut RecallArgs, scope: &[String]) -> Result<String, McpError> {

@@ -371,6 +371,68 @@ const LINK_NAME: f32 = 2.0;
 const LINKS: usize = 2;
 const LINKS_UNSURE: usize = 1;
 
+/// From this many characters on, what is asked is a report, a log or a task
+/// with its story: many words, most of them beside the point. The reranker and
+/// the encoders read the first 128 tokens of it and of a note, and no more, so
+/// for these the words of the whole have a say in the order (`fused`; see
+/// eval/find).
+pub const LONG_QUESTION: usize = 300;
+
+/// Pieces of a long question that the encoders read, at most, and the
+/// characters in one.
+const PIECES: usize = 12;
+const PIECE: usize = 240;
+
+/// How fast a place further down counts less in `fused`.
+const FUSE: f32 = 10.0;
+
+/// Whether `query` is one of those of `LONG_QUESTION`.
+pub fn is_long(query: &str) -> bool {
+    query.chars().nth(LONG_QUESTION).is_some()
+}
+
+/// A long question in pieces of whole sentences, so that the encoders read all
+/// of it: of more than `PIECES`, some from everywhere.
+fn pieces(query: &str) -> Vec<&str> {
+    let all = crate::part::runs(query, PIECE);
+    let n = all.len().min(PIECES);
+    (0..n).map(|i| &query[all[i * all.len() / n].0..all[i * all.len() / n].1]).collect()
+}
+
+/// One order from several, best first: what several put high comes first
+/// (reciprocal rank fusion). Each score lies between 0 and the number of orders.
+fn fused(orders: &[Vec<i64>]) -> Vec<(f32, i64)> {
+    let mut sum: HashMap<i64, f32> = HashMap::new();
+    for o in orders {
+        for (i, id) in o.iter().enumerate() {
+            *sum.entry(*id).or_default() += FUSE / (FUSE + i as f32);
+        }
+    }
+    let mut out: Vec<(f32, i64)> = sum.into_iter().map(|(id, s)| (s, id)).collect();
+    out.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.cmp(&a.1)));
+    out
+}
+
+/// For `Engine::words_enough`: what a memory must share with a long prompt for
+/// the hook to speak, as `.0 + .1 * ln(memories)`. On development reports, logs
+/// and tasks 9 in 10 of those that a memory answers have enough, at 190
+/// memories as at 1,160; of those from another project 2 in 10 (eval/find).
+const ENOUGH: (f32, f32) = (0.5, 0.4);
+/// The same for an agent that asked: 97 in 100 have it.
+const ENOUGH_ASKED: (f32, f32) = (0.3, 0.38);
+
+/// The candidates that share a word with the question, by BM25.
+fn by_words(cands: &[Candidate]) -> Vec<i64> {
+    by_score(cands, |c| (c.bm25 > 0.0).then_some(c.bm25))
+}
+
+/// The candidates that have a score by `of`, best first.
+fn by_score(cands: &[Candidate], of: impl Fn(&Candidate) -> Option<f32>) -> Vec<i64> {
+    let mut v: Vec<(f32, i64)> = cands.iter().filter_map(|c| Some((of(c)?, c.id))).collect();
+    v.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.cmp(&a.1)));
+    v.into_iter().map(|x| x.1).collect()
+}
+
 /// `recall_asked` makes the vectors of up to this many memories that have
 /// none (saved by a hook, say) itself, in a few milliseconds; more are left
 /// to the background, and today's order serves until they are there.
@@ -2273,6 +2335,9 @@ impl Engine {
         if self.params.time_aware && when::parse(query, clock).is_some_and(|(_, rest)| is_generic(&rest)) {
             return Ok((self.recall_deep(nss, query, k, spread)?, Close::default()));
         }
+        if self.params.close && is_long(query) && self.lang_of(query).is_none() {
+            return self.asked_long(nss, query, k);
+        }
         let saved = self.params;
         self.params.rerank_n = saved.rerank_n.max((WIDE_RERANK * k).min(WIDE_RERANK_MAX));
         self.steady = Some(saved);
@@ -2280,6 +2345,63 @@ impl Engine {
         self.params = saved;
         self.steady = None;
         found
+    }
+
+    /// `recall_asked` for a long question: in the order of its words and of
+    /// what the encoders make of all its pieces, together. As matches, with
+    /// the room of such, where the words are enough; as close ones otherwise.
+    fn asked_long(&mut self, nss: &[&str], query: &str, k: usize) -> Result<(Vec<Hit>, Close)> {
+        let readers = self.readers(nss).unwrap_or_else(|e| {
+            eprintln!("hippo: sentence encoder: {e:#}");
+            None
+        });
+        let also = self.also.clone();
+        let (cands, read) = std::thread::scope(|s| {
+            let reading = readers.as_ref().map(|r| {
+                let asks: Vec<&str> =
+                    pieces(query).into_iter().chain(also.iter().map(String::as_str)).collect();
+                s.spawn(move || r.read(&asks))
+            });
+            let cands = self.first_stage_of(nss, query);
+            (cands, reading.map(|r| r.join().unwrap_or_else(|p| std::panic::resume_unwind(p))))
+        });
+        let (cands, p) = (cands?, self.params);
+        let second = match read {
+            Some(Ok(asked)) => self.by_meaning(nss, &asked)?.into_iter().map(|x| x.1).collect(),
+            other => {
+                if let Some(Err(e)) = other {
+                    eprintln!("hippo: sentence encoder: {e:#}");
+                }
+                by_score(&cands, |c| Some(first_stage(&p, c)))
+            }
+        };
+        let order = fused(&[by_words(&cands), second]);
+        let enough = self.words_enough(nss, query, &cands, ENOUGH_ASKED);
+        // Of the user's own, as few as beside any question about a project.
+        let in_project = nss.iter().any(|ns| *ns != GLOBAL && *ns != "default");
+        let mut room = match (in_project, about_user(query)) {
+            (false, _) => usize::MAX,
+            (true, about) => usize::from(about) * CLOSE_PERSONAL,
+        };
+        let hits = order.into_iter().filter_map(|(score, id)| {
+            let h = Hit { memory: self.doc(id)?.mem.clone(), score };
+            let personal = self.is_personal(id);
+            let fits = crate::stack::asks::fits(query, &h.memory)
+                && (enough || crate::inject::flag(&h.memory.text).is_none())
+                && (!personal || room > 0);
+            room -= usize::from(fits && personal);
+            fits.then_some(h)
+        });
+        let hits: Vec<Hit> = hits.take(k).collect();
+        Ok(if enough { (hits, Close::default()) } else { (vec![], Close { hits, ..Default::default() }) })
+    }
+
+    /// `candidates` as the first stage scores them, without the reranker.
+    fn first_stage_of(&mut self, nss: &[&str], query: &str) -> Result<Vec<Candidate>> {
+        let saved = self.reranker.take();
+        let cands = self.candidates(nss, query);
+        self.reranker = saved;
+        cands
     }
 
     fn asked_with(
@@ -2557,6 +2679,11 @@ impl Engine {
         Ok((n, out))
     }
 
+    /// How many live memories `ns` has, once it is loaded.
+    pub fn live(&self, ns: &str) -> usize {
+        self.indexes.get(ns).map_or(0, |i| i.alive as usize)
+    }
+
     /// How many live memories of `nss` hold the term `stem`.
     pub fn held_by(&self, nss: &[&str], stem: &str) -> usize {
         let of = |idx: &NsIndex| idx.vocab.get(stem).map_or(0, |t| idx.df[t as usize] as usize);
@@ -2744,6 +2871,39 @@ impl Engine {
             }
         }
         hits.sort_by(|a, b| b.score.total_cmp(&a.score));
+        Ok(hits)
+    }
+
+    /// Whether the best of `cands` shares enough words with a long question: its
+    /// BM25 score, for how many different words there were to share and how
+    /// rare one can be.
+    fn words_enough(&self, nss: &[&str], query: &str, cands: &[Candidate], enough: (f32, f32)) -> bool {
+        // All words, also those that say nothing: a log has few of them, and
+        // most of its own words are numbers that no memory could share.
+        let words = query.split(|c: char| !c.is_alphanumeric() && c != '_').filter(|w| !w.is_empty());
+        let n = words.map(str::to_lowercase).collect::<HashSet<_>>().len().max(1) as f32;
+        let memories = nss.iter().map(|ns| self.live(ns)).sum::<usize>().max(1) as f32;
+        let best = cands.iter().map(|c| c.bm25).fold(0.0, f32::max);
+        best / n.sqrt() >= enough.0 + enough.1 * memories.ln()
+    }
+
+    /// `recall` for a long question (`is_long`), for the prompt hook: by its
+    /// words and its meaning as the first stage reads them, all of it, where
+    /// the reranker would read the beginning. Whether to say anything at all
+    /// is decided by the words the best memory shares with it (`words_enough`).
+    pub fn recall_long(&mut self, nss: &[&str], query: &str, k: usize) -> Result<Vec<Hit>> {
+        let cands = self.first_stage_of(nss, query)?;
+        let p = self.params;
+        let order = fused(&[by_words(&cands), by_score(&cands, |c| Some(first_stage(&p, c)))]);
+        let hits = order
+            .into_iter()
+            .filter_map(|(score, id)| Some(Hit { memory: self.doc(id)?.mem.clone(), score }));
+        let mut hits: Vec<Hit> =
+            hits.filter(|h| crate::stack::asks::fits(query, &h.memory)).take(k).collect();
+        if !self.words_enough(nss, query, &cands, ENOUGH) {
+            hits.iter().for_each(|h| self.trace.put(h.memory.id, Why::Check));
+            hits.clear();
+        }
         Ok(hits)
     }
 
