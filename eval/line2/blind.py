@@ -109,6 +109,12 @@ def draw(keep):
         for j in pool: by[j["repo"]].append(j["n"])
         for v in by.values(): rnd.shuffle(v)
         names = [n for n, *_ in REPOS if by[n]]; rnd.shuffle(names); order[sort] = [by[n][i] for i in range(9) for n in names if i < len(by[n])]
+    # Change of 2026-12-27 (README.md): packed jobs qualify with any untrue note. Those with an unseen one first, then the others by a seed of its own, so that no other order moves.
+    rest = collections.defaultdict(list); rnd = random.Random(20261229)
+    for j in J:
+        if j["sort"] == "packed" and C["repos"][j["repo"]] and j["changes"] and L[j["n"]] and j["n"] not in order["packed"]: rest[j["repo"]].append(j["n"])
+    for v in rest.values(): rnd.shuffle(v)
+    names = [n for n, *_ in REPOS if rest[n]]; rnd.shuffle(names); order["packed"] += [rest[n][i] for i in range(9) for n in names if i < len(rest[n])]
     json.dump(order, open(HERE + "/order.json", "w")); print({k: len(v) for k, v in order.items()}, "qualify; needed", {k: v[1] for k, v in TAKE.items()}, "near 20, harm 26")
 
 def candidates(keep):
@@ -163,7 +169,7 @@ def final(keep, out):
             j = J[n]; missing = [r["note"] for r in S[n] if (name(j), r["note"]) not in L]
             if missing: sys.exit(f"not split: {name(j)} {missing}")
             rows = [r for r in S[n] if any(s[0] == "U" for s in L[name(j), r["note"]])]
-            if not any(not r["start"] and not r["prompt"] for r in rows): print("gives way:", name(j)); continue
+            if not rows or k != "packed" and not any(not r["start"] and not r["prompt"] for r in rows): print("gives way:", name(j)); continue
             got += 1; res.append({"name": name(j), "n": n, "kind": "benefit", "sort": k, "template": j["repo"], "files": repo(keep, j["repo"])[0], "task": j["request"], "check": None, "changes": [{"note": r["note"], "id": r["id"], "lines": j["changes"]} for r in rows]})
         print(k, got, "of", most); assert got >= least
     p = min(len(O["plain"]), 8); p = max(p, min(len(O["plain"]), 32 - len(O["near"]))); pick = O["near"][:32 - p] + O["plain"][:p]; assert len(pick) >= 26 and len(pick) - p >= 20; print("harm", len(pick), "near", len(pick) - p)

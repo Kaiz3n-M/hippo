@@ -111,3 +111,29 @@ is worse. Bar 4: a harmless line passes one check too few in 12 to 26% of
 cases; a fall of ten points is caught in 73 to 79%.
 
 Caps: 200 sessions, 3,000 short calls (the second reader's included).
+
+## Deviations from the frozen rule
+
+**2026-12-27, before any session: packed jobs qualify with any untrue note.**
+The rule asked for an untrue note that 0.19.0's hooks do not show. Of 24
+packed jobs only 5 have one, and 10 were needed, so by the rule no session
+would have started: a note with several values shares so many words with the
+job that the hooks show it (28 of 34 at the message, 1 at the start). Now all
+5 with an unseen note go in and 7 more follow, drawn from the other 19 by a
+seed of their own (20261229); `order.json` has the whole order. Values (46
+qualified, 32 needed), prose (11, 8) and harm (47, 26) are as they were, in the
+order drawn before the change. The coordinator of this work agreed. No
+session had run and nothing had been judged.
+
+- Bar 1 still counts unseen notes only. Untrue notes that were shown are
+  reported apart.
+- Bars 2 and 3 are judged on all jobs, and also reported for values, packed
+  and prose apart.
+- What the hooks print is kept for every session and compared between the arms
+  (`hooks.py`): in a first dry run they differed beyond the line in 1 of 156
+  jobs, not noted which; in a second, each binary twice, in none. A difference
+  in a session is looked into and reported.
+
+**The sleep of the computer.** Four calls for one text of the material were
+cut off by it and left nothing; the fifth wrote it. All 24 texts are whole,
+and their hashes were committed before the draw.
