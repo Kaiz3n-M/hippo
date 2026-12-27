@@ -488,8 +488,8 @@ pub fn reply(
     } else {
         (hits, facts, most)
     };
-    let close: Vec<Hit> = close
-        .hits
+    let close: Vec<Hit> = e
+        .in_reply(nss, close, hits.len())
         .into_iter()
         .filter(|c| hits.iter().all(|h| h.memory.id != c.memory.id))
         .take(if none { most_shown } else { most_shown.saturating_sub(hits.len()) })
