@@ -37,7 +37,7 @@ fn weights(path: &Path, tensors: &[(String, Vec<usize>, Vec<f32>)]) {
         head.insert(name.clone(), json!({"dtype": "F32", "shape": shape, "data_offsets": [at, data.len()]}));
     }
     let mut head = Value::Object(head).to_string();
-    while head.len() % 8 != 0 {
+    while !head.len().is_multiple_of(8) {
         head.push(' ');
     }
     let mut out = (head.len() as u64).to_le_bytes().to_vec();
