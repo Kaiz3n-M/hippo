@@ -19,8 +19,19 @@ case "$(uname -s)-$(uname -m)" in
     ;;
 esac
 
-# GitHub's download server fails now and then for a few seconds (503).
-get() { curl -fsSL --retry 6 --retry-delay 2 --retry-connrefused "$@"; }
+# GitHub's download server fails now and then for a few seconds (503). Not with
+# curl's --retry: over HTTP/2 that error can arrive as "receive failed" (56),
+# which curl does not try again.
+get() {
+  for wait in 1 2 4 8 0; do
+    if curl -fsSL "$@" 2>"$tmp/error"; then return 0; fi
+    sleep "$wait"
+  done
+  cat "$tmp/error" >&2
+  return 1
+}
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
 
 # The releases page redirects to the latest tag. (GitHub's API says it too, but
 # allows only 60 requests an hour per IP address, which a shared one uses up.)
@@ -30,8 +41,6 @@ tag=${HIPPO_VERSION:-$(get -I -o /dev/null -w '%{url_effective}' "https://github
 
 name="hippo-$tag-$target"
 url="https://github.com/$REPO/releases/download/$tag/$name.tar.gz"
-tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
 
 echo "hippo: downloading $tag for $target"
 get "$url" -o "$tmp/hippo.tar.gz" ||

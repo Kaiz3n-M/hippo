@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- `install.sh` now does try again when GitHub's download server fails. The
+  retry in 0.20.0 did not cover the form in which that error usually arrives.
+
 ## 0.20.1
 
 ### Fixed
