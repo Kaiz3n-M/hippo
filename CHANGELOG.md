@@ -1,5 +1,51 @@
 # Changelog
 
+## 0.25.0
+
+### Fixed
+
+- **The prompt hook no longer stays silent when the best memory is long.** Over
+  1,000 characters it showed nothing. Now it shows the sentences that bear on your
+  message, says how to get the rest, and goes on to the next memory. `recall` with a
+  number, such as "#12", gives any memory whole.
+- **Long questions (bug reports, logs, tasks) are read to their end.** The models
+  that order memories read only the first 128 tokens of a question and of a memory.
+  Over 300 characters, in English, the words and the meaning of the whole decide now.
+
+  Found with the data of an outside benchmark, [sde-bench](eval/sdebench/README.md),
+  where plain text search did better than hippo. Then a blind test, 1,028 long questions about
+  ten invented code bases, each with its own store
+  ([eval/find](eval/find/README.md)):
+
+  | the rule that was asked for | 0.22.0 | 0.25.0 | text search (BM25) |
+  |---|---:|---:|---:|
+  | is in the reply of `recall` | 70% | **86%** | 78% |
+  | is shown by the prompt hook | 14% | **46%** | 50% |
+
+  **One of the bars set beforehand was missed:** where text search may show its
+  first memory whole, however long, the hook is still 4 points behind it (7 with all
+  projects in one store). Held to the hook's 1,000 characters text search is 27 points
+  behind.
+
+  On sde-bench itself `recall` finds the whole decision in 53 of 60 tasks instead of
+  47 (text search: 51); the hook stays at 27. Where only a bare rule without a file or
+  function name is stored, text search still finds twice as many (41 against 20 of 61).
+
+### Changed
+
+- The hook adds about twice as much text on such long messages (1,130 characters
+  on average instead of 618). On those about another project it speaks up less often
+  (28% instead of 45%), and still in 6 to 7 of 10 where the project knows the topic
+  but not the answer.
+
+### Corrected
+
+- 0.24.0 said that capture together with a saving agent doubles many notes. That was
+  an agent asked to save after every exchange. In a small development trial with
+  real sessions (4 projects) about 2% were double. The same trial showed a gap:
+  capture kept all 15 facts that were said, but only 5 of 15 that the agent merely
+  met in a file or log; without capture, with the look back, it was 14 and 14.
+
 ## 0.24.0
 
 ### Added
