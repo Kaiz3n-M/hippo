@@ -57,3 +57,11 @@ One run of each program: 0.25.0 as released, and the program of the commit with 
 Reported without a bar: BM25, every size and form by itself, the length of what is shown.
 
 If one is missed it is said so, and no number is moved.
+
+### The material, before the run
+
+2,258 notes, 1,500 short notes, 1,440 questions, 1,200 of them with an answer; no group lost, 404 calls. SHA-256:
+
+- `sizes.json` 95ea25b074d97fdcc972a8cf7002b36e8e28a0a5a4b49ee44d7f4fbdc8a77f65
+- `short.json` be7d1e59e9b5e3d494aa6589cd50b3d329f75e0c727d6e218164d826eb92cc03
+- the program, built from the commit with the rule: 6a468eeef2e6095e0a355c7a9cee8d069f556284d894a7f7e090dece08a88911
