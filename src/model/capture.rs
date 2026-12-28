@@ -483,37 +483,19 @@ fn without_dates(text: &str) -> String {
     r.replace_all(text, " ").into_owned()
 }
 
-/// What a replaced value is put behind in the new memory: "Before that: 5432."
-/// No day: an agent that read "Ines has the table. Until 2026-12-28: Dagfinn"
-/// on the 27th answered Dagfinn, and days are UTC days (eval/value). `recall`
-/// says when it changed. Not "Formerly", a mark of notes about the past alone
-/// (`change`).
-const FORMER: &str = " Before that: ";
-/// The same in memories of 0.23 to 0.25, with the day behind it.
+/// The marks a replaced value leaves in the new memory: "Until 2026-02-16: 5432."
 const UNTIL: &str = " Until ";
-
-/// The values before the one `text` states, the latest first.
-fn former(text: &str) -> Vec<&str> {
-    let day = |s: &str| s.get(..10).is_some_and(|d| crate::when::parse_date(d).is_some());
-    let dated = |s: &str| if day(s) { s.get(10..)?.strip_prefix(": ").map(str::len) } else { None };
-    let mut starts: Vec<(usize, usize)> = text.match_indices(FORMER).map(|(i, m)| (i, i + m.len())).collect();
-    starts.extend(text.match_indices(UNTIL).filter_map(|(i, m)| {
-        let rest = &text[i + m.len()..];
-        dated(rest).map(|n| (i, text.len() - n))
-    }));
-    starts.sort_unstable();
-    let ends = starts.iter().skip(1).map(|s| s.0).chain([text.len()]);
-    starts.iter().zip(ends).map(|(s, end)| text[s.1..end].trim()).filter(|x| !x.is_empty()).collect()
-}
 
 fn with_former(f: &Fact, old: &Memory) -> String {
     let Some(was) = &f.was else { return f.text.clone() };
-    let end = if f.text.ends_with(['.', '!', '?']) { "" } else { "." };
-    let mut s = format!("{}{end}{FORMER}{}.", f.text, was.trim_end_matches('.'));
+    let day = |s: &str| s.get(..10).is_some_and(|d| crate::when::parse_date(d).is_some());
     // What the old one said of the values before it goes on.
-    for b in former(&old.text).into_iter().take(2) {
-        s.push_str(FORMER);
-        s.push_str(b);
+    let before: Vec<&str> = old.text.split(UNTIL).skip(1).filter(|s| day(s)).take(2).collect();
+    let end = if f.text.ends_with(['.', '!', '?']) { "" } else { "." };
+    let mut s = format!("{}{end}{UNTIL}{}: {}.", f.text, date(f.at), was.trim_end_matches('.'));
+    for b in before {
+        s.push_str(UNTIL);
+        s.push_str(b.trim());
     }
     s
 }
