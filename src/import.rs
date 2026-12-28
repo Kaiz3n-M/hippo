@@ -836,9 +836,13 @@ fn about_the_user(text: &str) -> bool {
         && matches!(capture::extract(text).as_slice(), [f, ..] if f.scope == capture::Scope::Global)
 }
 
-/// The day of an ISO 8601 time.
+/// When the day of an ISO 8601 time begins. A time in UTC ("...Z") is of the
+/// day it was here; any other says its day itself.
 fn day(s: &str) -> Option<i64> {
-    crate::when::parse_date(s.get(..10)?)
+    let written = crate::when::parse_day(s.get(..10)?)?;
+    let utc = s.trim_end().strip_suffix('Z').or_else(|| s.trim_end().strip_suffix("+00:00"));
+    let n = utc.and_then(crate::pause::seconds).map_or(written, |t| crate::day::of(t as i64));
+    Some(crate::day::start(n))
 }
 
 /// JSON: one document (an export with a list of memories), or hippo's and the

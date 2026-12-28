@@ -59,7 +59,7 @@ hippo remember --expires 2026-12-31 "The billing API is in read-only mode"
 ```
 
 - **A duration or a date** (`30m`, `12h`, `7d`, `2w`, `2026-12-31`, which means
-  to the end of that day UTC): after that the memory is never listed, put in a
+  to the end of that day where you are): after that the memory is never listed, put in a
   brief or added to a prompt. An agent's `recall` may still show it, apart from
   the rest under "(ended, not so any more:)" with the day it ended, until
   `hippo tidy --apply` deletes it.

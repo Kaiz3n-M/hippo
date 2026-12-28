@@ -1258,8 +1258,27 @@ own date.
 
 The parsing is a few dozen fixed patterns, no model (`src/when.rs`). A hard
 time filter for topic questions was tried and lost answers on LongMemEval; see
-[benchmarks.md](benchmarks.md#questions-about-time). Days are UTC, padded by a
-few hours either side.
+[benchmarks.md](benchmarks.md#questions-about-time). Days are your
+local days, padded by a few hours either side.
+
+### Which day it is
+
+hippo stores times in unix seconds. Wherever it names a day, to you, to an agent or to
+a model that reads a session, it is the day in the time zone of the computer it runs on
+(`src/day.rs`; `TZ` is heeded). Until 0.25.0 it was the UTC day: in the evening in
+Phoenix that is tomorrow, in the morning in Auckland yesterday.
+
+- Each time gets the offset that held then, so summer time does not move a day.
+- "Yesterday" and "last week" in a question, and the day given to `--expires`, begin and
+  end at your midnight. A duration (`7d`) counts from now to the second.
+- A session has the day it was held on, also when it is read days later.
+- What is stored does not change, so after a journey the same memory can show another day.
+  An end date set before 0.25.1 was stored as midnight UTC and stays there.
+- Days inside a memory's text stay as they were written: an "Until 2026-02-16" from
+  0.25.0 or before can be a day off.
+- `hippo export` and the team file hold unix seconds and are the same for every reader.
+- In a container the zone is often UTC; set `TZ` there. Where no zone can be found, days
+  are UTC days. On Windows, today's summer time rules are applied to past years too.
 
 ## Questions that need several memories
 

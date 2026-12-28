@@ -3,7 +3,7 @@
 Two working sessions of five messages; with --ask then, six weeks later and with the logs gone, one session with the questions, a message each.
 Each message is a `claude -p --resume`, so Claude Code would report an end after each: the hook for it is left out, and `hippo capture run --session` is started, in the fence too, when a session's last message is answered.
 With --ask, units that ran without it get their questions afterwards. Resumable: a unit that is done is a file ARM.PROJECT.json in WORK. A unit that sleep, the network or a usage limit cut off is thrown away and done afresh, without a look at it; WORK/repeats lists them. WORK must not lie under a folder .claude."""
-import concurrent.futures as cf, json, os, re, shutil, sqlite3, subprocess, sys, threading, time, types, uuid
+import concurrent.futures as cf, datetime, json, os, re, shutil, sqlite3, subprocess, sys, threading, time, types, uuid
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(HERE, "../agentic"), os.path.join(HERE, "../capture2")]
 import run as RUN  # noqa: E402
@@ -12,6 +12,31 @@ from llm import slot, take  # noqa: E402
 RUN.HOOKS = [*RUN.HOOKS, ("PreToolUse", "pre-tool"), ("PostToolUse", "post-tool")]
 MODEL, LONG, LIMIT = "claude-haiku-5-5", 900, re.compile(r"usage limit|limit reached|hit your .*limit|limit .*resets", re.I)
 LOCK, DAYS = threading.Lock(), 21 * 86400
+MONTHS = "January February March April May June July August September October November December".split()
+
+
+def session_days():
+    """Today, here and in UTC: what a note may call the day of its session."""
+    return {datetime.date.today(), datetime.datetime.now(datetime.timezone.utc).date()}
+
+
+def written(d):
+    """The ways a day is written in a note."""
+    m = MONTHS[d.month - 1]
+    return [d.isoformat(), f"{d.day} {m} {d.year}", f"{m} {d.day}, {d.year}"]
+
+
+def age(q, days, material):
+    """Three weeks pass: the notes' times go back, and with them the days of their sessions where a note's text names one ("Until 2026-12-28: ..."). Days that the project's own files, messages and answers name stay.
+    `days`: the days of the sessions so far, as the notes have them. Returns them as they are afterwards. (Until 2026-12-27 the text was left as it was: see BLIND.md.)"""
+    move = {a: b for d in days for a, b in zip(written(d), written(d - datetime.timedelta(seconds=DAYS))) if not any(w in material for w in written(d))}
+    q.execute("update memories set created_at = created_at - ?", [DAYS])
+    if move:
+        r = re.compile(r"(?<!\d)(?:" + "|".join(map(re.escape, move)) + r")(?!\d)")
+        for i, t in q.execute("select id, text from memories").fetchall():
+            if (new := r.sub(lambda m: move[m[0]], t)) != t:
+                q.execute("update memories set text = ? where id = ?", [new, i])
+    return {d - datetime.timedelta(seconds=DAYS) for d in days}
 
 
 class Limit(Exception):
@@ -108,12 +133,14 @@ def unit(p, arm, spec, work, ask):
         u.primed()
     r, turns, saved, read = u.repo("app"), *([done[k] for k in ("turns", "saved", "read")] if done else ([], [], []))
     runs = done["runs"] if done else []
+    days, material = set(), json.dumps(p, ensure_ascii=False)
     try:
         for n, msgs in enumerate([*p["sessions"], *([[q["question"] for q in p["facts"]] + p["nothing"]] if ask else [])]):
             if done and n < 2:
                 continue
             count(work)
             sid = str(uuid.uuid4())
+            days |= session_days()
             u.sids.append(sid)
             for k, t in enumerate(msgs):
                 with slot():
@@ -127,13 +154,14 @@ def unit(p, arm, spec, work, ask):
                 turns.append({"session": n, "said": t, "reply": c["result"], "all": text, "steps": c["turns"], "tools": [x["name"] for x in c["tools"]], "hippo": calls, "cost": c["cost"], "usage": c["usage"], "wall": c["wall_s"], "mcp": c.get("init", {}).get("mcp")})
             if n < 2:
                 read.append(u.read(sid))
+                days |= session_days()
             q = sqlite3.connect(u.home + "/memory.db")
             if n == 1:
                 saved = [dict(zip(("id", "text", "key", "tags", "expires", "gone", "source"), x)) for x in q.execute("select id, text, key, tags, expires_at, superseded_by, source from memories")]
                 runs = [dict(zip(("calls", "tokens", "usd"), x)) for x in q.execute("select calls, tokens, usd from capture_runs")] if u.reads else []
                 shutil.rmtree(r + "/logs", ignore_errors=True)
             # Three weeks pass after the first session, three after the second.
-            q.execute("update memories set created_at = created_at - ?", [DAYS])
+            days = age(q, days, material)
             q.commit()
             q.close()
             subprocess.run(["git", "-C", r, "add", "-A"], check=True)

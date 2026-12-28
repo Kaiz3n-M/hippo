@@ -122,8 +122,7 @@ impl Pause {
 
 fn when(at: f64) -> String {
     let t = at as i64;
-    let (h, m) = (t.rem_euclid(86_400) / 3600, t.rem_euclid(3600) / 60);
-    format!("since {} {h:02}:{m:02} UTC", crate::mcp::date(t))
+    format!("since {} {}", crate::day::date(t), crate::day::clock(t))
 }
 
 fn used(conn: &Connection) -> Result<bool> {

@@ -555,7 +555,7 @@ impl Expiry {
     }
 
     /// From what a user or agent writes: "session", "7d", "12h", "30m",
-    /// "2w", "never", or a date ("2026-12-31", the end of that day UTC).
+    /// "2w", "never", or a date ("2026-12-31", the end of that day here).
     /// "session" needs the session it is said in.
     pub fn parse(s: &str, session: Option<&str>, now: i64) -> Result<Self> {
         let s = s.trim().to_lowercase();
@@ -569,8 +569,8 @@ impl Expiry {
             }
             _ => {}
         }
-        if let Some(day) = crate::when::parse_date(&s) {
-            return Ok(Self { at: Some(day + 86_400), session: None });
+        if let Some(day) = crate::when::parse_day(&s) {
+            return Ok(Self { at: Some(crate::day::start(day + 1)), session: None });
         }
         let (num, unit) = s.split_at(s.find(|c: char| !c.is_ascii_digit()).unwrap_or(s.len()));
         let n: i64 = num.parse().map_err(|_| anyhow::anyhow!("expires: {s:?} is not a duration"))?;
@@ -6611,6 +6611,18 @@ mod tests {
         let a = e.remember("d", "The atlas API listens on port 8080", None, &[], None).unwrap();
         assert!(e.forget(a.id).unwrap());
         assert!(e.recall(&["d"], "atlas api port", 3).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_date_expires_at_the_end_of_that_day_here() {
+        use crate::day::tests::{at, auckland, kolkata, phoenix};
+        for (zone, hours) in [(phoenix as fn(i64) -> i64, 7.0), (kolkata, -5.5), (auckland, -13.0)] {
+            at(zone, || {
+                let x = Expiry::parse("2026-12-31", None, 1_000_000).unwrap();
+                assert_eq!(x.at, Some(1_798_761_600 + (hours * 3_600.0) as i64));
+                assert_eq!(crate::mcp::expiry_note(&x), "until 2026-12-31");
+            });
+        }
     }
 
     #[test]

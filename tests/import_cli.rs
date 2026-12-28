@@ -47,6 +47,7 @@ impl Place {
             .env("USERPROFILE", &home)
             .env("HIPPO_HOME", home.join(".hippo"))
             .env("HIPPO_NO_MODEL", "1")
+            .env("TZ", "UTC")
             .env_remove("HIPPO_DB")
             .env_remove("HIPPO_NAMESPACE")
             .env_remove("CLAUDE_CONFIG_DIR")

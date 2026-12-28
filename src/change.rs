@@ -20,6 +20,7 @@
 //! the question asks about, in the same words ("CI runs on GitHub Actions
 //! since June" after "CI runs on Jenkins"), may go first: `restates`.
 
+use crate::day;
 use crate::engine::Memory;
 use crate::owner::Owner;
 use crate::text;
@@ -451,10 +452,6 @@ pub fn asks_past(query: &str) -> bool {
     })
 }
 
-fn day(at: i64) -> i64 {
-    at.div_euclid(86_400)
-}
-
 /// Content stems of a memory that can name its subject: not a marker.
 fn subject(text: &str) -> HashSet<String> {
     // A chat turn's speaker ("Jon: …") is not what it is about.
@@ -563,9 +560,9 @@ pub fn replaces(old: &Facts, new: &Facts) -> bool {
     !c.from.is_empty()
         && c.from.iter().all(|w| o.contains(w))
         && !c.to.iter().any(|w| o.contains(w))
-        && (old.past || day(old.at) <= day(new.at))
         && (shared_subject || same_kind(c))
         && old.owner.same(&new.owner, &c.from.iter().chain(&c.to).collect::<Vec<_>>())
+        && (old.past || old.at <= new.at || day::of(old.at) <= day::of(new.at))
 }
 
 /// Whether `old` should follow `new` in a reply about the present: `new`

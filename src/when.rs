@@ -1,10 +1,11 @@
 //! Relative time in questions: "what did we decide last week?" becomes a
 //! window on creation time plus the rest of the question.
 //!
-//! Days are UTC days, padded by a few hours on each side so that "yesterday"
-//! still covers a late evening in most time zones.
+//! Days are the user's (`day`), padded by a few hours on each side so that
+//! "yesterday" still covers what was said past midnight.
 
-const DAY: i64 = 86_400;
+use crate::day::{self, DAY};
+
 const PAD: i64 = 6 * 3_600;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -27,12 +28,13 @@ pub fn parse(query: &str, now: i64) -> Option<(Window, String)> {
     let lower = query.to_lowercase();
     let words: Vec<&str> =
         lower.split(|c: char| !c.is_alphanumeric() && c != '\'').filter(|w| !w.is_empty()).collect();
-    let today = now.div_euclid(DAY) * DAY;
-    let monday = today - weekday(today) * DAY;
-    let (y, m, _) = civil(today);
-    let month_start = days_from_civil(y, m, 1) * DAY;
-    let prev_month_start =
-        if m == 1 { days_from_civil(y - 1, 12, 1) } else { days_from_civil(y, m - 1, 1) } * DAY;
+    // Days as numbers; `day::start` says when each begins.
+    let today = day::of(now);
+    let monday = today - weekday(today);
+    let (y, m, _) = civil(today * DAY);
+    let month_start = days_from_civil(y, m, 1);
+    let prev_month_start = if m == 1 { days_from_civil(y - 1, 12, 1) } else { days_from_civil(y, m - 1, 1) };
+    let start = day::start;
     let past =
         words.iter().any(|w| matches!(*w, "did" | "was" | "were" | "had" | "have" | "decided" | "said"));
 
@@ -40,12 +42,12 @@ pub fn parse(query: &str, now: i64) -> Option<(Window, String)> {
     for i in 0..words.len() {
         let w = |j: usize| words.get(i + j).copied().unwrap_or("");
         let hit = match (w(0), w(1), w(2)) {
-            ("yesterday", _, _) => Some((1, today - DAY, today)),
-            ("today", _, _) if past => Some((1, today, now + 1)),
-            ("this", "week", _) => Some((2, monday, now + 1)),
-            ("last", "week", _) => Some((2, monday - 7 * DAY, monday)),
-            ("this", "month", _) => Some((2, month_start, now + 1)),
-            ("last", "month", _) => Some((2, prev_month_start, month_start)),
+            ("yesterday", _, _) => Some((1, start(today - 1), start(today))),
+            ("today", _, _) if past => Some((1, start(today), now + 1)),
+            ("this", "week", _) => Some((2, start(monday), now + 1)),
+            ("last", "week", _) => Some((2, start(monday - 7), start(monday))),
+            ("this", "month", _) => Some((2, start(month_start), now + 1)),
+            ("last", "month", _) => Some((2, start(prev_month_start), start(month_start))),
             // "most recently" asks for an order, not a window.
             ("recently" | "lately", _, _) if i == 0 || words[i - 1] != "most" => {
                 Some((1, now - 14 * DAY, now + 1))
@@ -57,8 +59,7 @@ pub fn parse(query: &str, now: i64) -> Option<(Window, String)> {
                 if back == 0 {
                     back = 7;
                 }
-                let start = today - back * DAY;
-                Some((2, start, start + DAY))
+                Some((2, start(today - back), start(today - back + 1)))
             }
             (n, unit, "ago") => count(n)
                 .zip(unit_len(unit))
@@ -70,9 +71,9 @@ pub fn parse(query: &str, now: i64) -> Option<(Window, String)> {
             ("the", "past", unit) => unit_len(unit).map(|u| (3, now - u, now + 1)),
             ("last" | "past" | "this", "weekend", _) => {
                 // The most recent Saturday and Sunday, this one if it is the weekend.
-                let sat = monday + 5 * DAY;
-                let start = if today >= sat { sat } else { sat - 7 * DAY };
-                Some((2, start, start + 2 * DAY))
+                let sat = monday + 5;
+                let sat = if today >= sat { sat } else { sat - 7 };
+                Some((2, start(sat), start(sat + 2)))
             }
             ("a", "couple" | "few", "of") => {
                 let (n, unit) = (if w(1) == "few" { 3 } else { 2 }, w(3));
@@ -240,9 +241,8 @@ fn month(w: &str, query: &str) -> Option<i64> {
 /// for the current month).
 fn month_window(mo: i64, y: i64, m: i64, now: i64) -> (i64, i64) {
     let y = if mo > m { y - 1 } else { y };
-    let start = days_from_civil(y, mo, 1) * DAY;
-    let end = if mo == 12 { days_from_civil(y + 1, 1, 1) } else { days_from_civil(y, mo + 1, 1) } * DAY;
-    (start, end.min(now + 1))
+    let next = if mo == 12 { days_from_civil(y + 1, 1, 1) } else { days_from_civil(y, mo + 1, 1) };
+    (day::start(days_from_civil(y, mo, 1)), day::start(next).min(now + 1))
 }
 
 fn count(w: &str) -> Option<i64> {
@@ -271,12 +271,12 @@ fn unit_len(w: &str) -> Option<i64> {
     }
 }
 
-/// Monday = 0. 1970-01-01 was a Thursday.
-fn weekday(t: i64) -> i64 {
-    (t.div_euclid(DAY) + 3).rem_euclid(7)
+/// Monday = 0, of a day counted from 1970-01-01, a Thursday.
+pub fn weekday(day: i64) -> i64 {
+    (day + 3).rem_euclid(7)
 }
 
-/// (year, month, day) from unix seconds (Howard Hinnant's algorithm).
+/// (year, month, day) from unix seconds, in UTC (Howard Hinnant's algorithm).
 pub fn civil(t: i64) -> (i64, i64, i64) {
     let z = t.div_euclid(DAY) + 719_468;
     let era = z.div_euclid(146_097);
@@ -289,15 +289,15 @@ pub fn civil(t: i64) -> (i64, i64, i64) {
     (yoe + era * 400 + i64::from(m <= 2), m, d)
 }
 
-/// The start of a `YYYY-MM-DD` day (UTC), in unix seconds.
-pub fn parse_date(s: &str) -> Option<i64> {
+/// A `YYYY-MM-DD` day, counted from 1970-01-01.
+pub fn parse_day(s: &str) -> Option<i64> {
     let mut it = s.trim().splitn(3, '-');
     let (y, m, d) = (it.next()?, it.next()?, it.next()?);
     if y.len() != 4 || m.len() != 2 || d.len() != 2 {
         return None;
     }
     let (y, m, d): (i64, i64, i64) = (y.parse().ok()?, m.parse().ok()?, d.parse().ok()?);
-    ((1..=12).contains(&m) && (1..=31).contains(&d)).then(|| days_from_civil(y, m, d) * DAY)
+    ((1..=12).contains(&m) && (1..=31).contains(&d)).then(|| days_from_civil(y, m, d))
 }
 
 fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
@@ -321,9 +321,43 @@ mod tests {
     }
 
     #[test]
+    fn windows_are_days_of_the_place() {
+        use crate::day::tests::{at, auckland, phoenix, utc};
+        const H: i64 = 3_600;
+        let w = |q: &str, now| parse(q, now).unwrap().0;
+        // Sunday 2026-12-27, 20:00 in Phoenix: Monday in UTC.
+        let now = utc(2026, 12, 28) + 3 * H;
+        at(phoenix, || {
+            let midnight = |m, d| utc(2026, m, d) + 7 * H;
+            let y = w("what did we decide yesterday", now);
+            assert_eq!((y.start, y.end), (midnight(12, 26) - PAD, midnight(12, 27) + PAD));
+            // Still the week that began on the 21st, and a weekend.
+            assert_eq!(w("what did we do this week", now).start, midnight(12, 21) - PAD);
+            assert_eq!(w("what did we do last weekend", now).start, midnight(12, 26) - PAD);
+            // The last evening of a month is not of the next.
+            let last = utc(2026, 12, 1) + 3 * H;
+            assert_eq!(w("what did we decide this month", last).start, midnight(11, 1) - PAD);
+        });
+        at(auckland, || {
+            // Monday 2026-12-28, 9:00: Sunday in UTC.
+            let y = w("what did we decide yesterday", utc(2026, 12, 27) + 20 * H);
+            assert_eq!(
+                (y.start, y.end),
+                (utc(2026, 12, 26) + 11 * H - PAD, utc(2026, 12, 27) + 11 * H + PAD)
+            );
+            // The day the clocks go back has 25 hours.
+            let y = w("what did we decide yesterday", utc(2026, 4, 5) + 20 * H);
+            assert_eq!(y.end - y.start, 25 * H + 2 * PAD);
+            // March began in summer time, and April did.
+            let m = w("what did we decide in march", utc(2026, 7, 1));
+            assert_eq!((m.start, m.end), (utc(2026, 2, 28) + 11 * H - PAD, utc(2026, 3, 31) + 11 * H + PAD));
+        });
+    }
+
+    #[test]
     fn calendar_helpers_agree() {
         assert_eq!(civil(NOW), (2026, 12, 16));
-        assert_eq!(weekday(NOW), 2);
+        assert_eq!(weekday(day::of(NOW)), 2);
         assert_eq!(day(2026, 12, 16), NOW.div_euclid(DAY) * DAY);
     }
 

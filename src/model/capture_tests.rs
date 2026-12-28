@@ -612,3 +612,45 @@ fn only_transcripts_of_claude_code_are_read() {
     assert!(!readable(&file("d.jsonl", "{\"type\":\"session_start\",\"id\":\"d\"}\n")));
     std::fs::remove_dir_all(&d).unwrap();
 }
+
+#[test]
+fn a_session_has_the_day_it_was_held_on_there() {
+    use crate::day::tests::{at, auckland, kolkata, phoenix};
+    // The transcript has UTC times: Sunday evening in Phoenix, Monday morning in Auckland.
+    let day = |zone, name: &str, said: &str, read_at: i64| {
+        at(zone, || {
+            let h = Home::new(name);
+            let mut e = Engine::in_memory(None).unwrap();
+            let old = e.remember("shop", "Dagfinn runs the soldering table.", None, &[], None).unwrap().id;
+            e.set_created_at("shop", old, NOW - 90 * 86_400).unwrap();
+            seen(e.conn(), "s1", &h.file(), "shop", NOW).unwrap();
+            h.add(&[user(said, "Ines has the soldering table from now on, list her bookings")]);
+            let fake = Fake::new(move |_| {
+                let mut f = fact(1, "Ines has the soldering table", "Ines runs the soldering table.");
+                (f["replaces"], f["was"]) = (json!(old), json!("Dagfinn"));
+                Ok(json!({"facts": [f]}).to_string())
+            });
+            assert_eq!(run(&mut e, &cfg(&fake), Some("s1"), read_at).unwrap().saved, 1);
+            let p = fake.prompts.lock().unwrap()[0].clone();
+            let tag = p.lines().find(|l| l.starts_with("<session")).unwrap().to_string();
+            let m = e.list("shop", 1, None).unwrap().remove(0);
+            (tag, m.text.clone(), crate::mcp::line(&m))
+        })
+    };
+    let sunday = "<session date=\"2026-12-27\" weekday=\"Sunday\">";
+    let monday = "<session date=\"2026-12-28\" weekday=\"Monday\">";
+    let evening = "2026-12-28T01:22:00";
+    let read = 1_798_421_000;
+    // Read at once, or two days later: the day it was said.
+    for later in [0, 2 * 86_400] {
+        let (tag, text, line) = day(phoenix, "phoenix", evening, read + later);
+        assert_eq!(tag, sunday);
+        assert_eq!(text, "Ines runs the soldering table. Until 2026-12-27: Dagfinn.");
+        assert!(line.ends_with("(2026-12-27)"), "{line}");
+    }
+    assert_eq!(day(|_| 0, "utc", evening, read).0, monday);
+    let (tag, text, _) = day(auckland, "auckland", "2026-12-27T20:00:00", read);
+    assert_eq!((tag.as_str(), text.contains("Until 2026-12-28: ")), (monday, true));
+    assert_eq!(day(kolkata, "kolkata", "2026-12-27T18:29:00", read).0, sunday);
+    assert_eq!(day(kolkata, "kolkata2", "2026-12-27T18:30:00", read).0, monday);
+}

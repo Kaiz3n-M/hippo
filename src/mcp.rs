@@ -168,19 +168,7 @@ fn caught(f: impl FnOnce() -> Result<CallToolResult, McpError>) -> Result<CallTo
     })
 }
 
-pub fn date(ts: i64) -> String {
-    // Civil date from unix seconds (Howard Hinnant's algorithm), no chrono needed.
-    let z = ts.div_euclid(86_400) + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z - era * 146_097;
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    let y = yoe + era * 400 + i64::from(m <= 2);
-    format!("{y:04}-{m:02}-{d:02}")
-}
+pub use crate::day::date;
 
 static POSES: std::sync::LazyLock<regex::Regex> =
     std::sync::LazyLock::new(|| regex::Regex::new(r"([\n\r]\s*)(#\d)").expect("a pattern"));

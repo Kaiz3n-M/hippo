@@ -27,7 +27,7 @@ pub struct Tally {
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Usage {
-    /// The UTC day `today` counts.
+    /// The day `today` counts, the user's own (`day`).
     pub day: String,
     pub today: Tally,
     pub total: Tally,

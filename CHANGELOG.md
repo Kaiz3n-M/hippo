@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.25.1
+
+### Fixed
+
+- **Days are your local days, no longer UTC days.** In the evening west of Greenwich
+  hippo dated new memories tomorrow, in the morning east of it yesterday. With
+  `hippo capture` on, a changed value then read "Until (tomorrow): (the former value)",
+  and in a replay of six such questions, three times each, an agent asked the same
+  evening gave the former value as the present one in 6 of 18 answers; with today's day there it was none of 18.
+  The model that reads a session is now told the local day too, from which it works out
+  "tomorrow".
+
+  This holds for every day hippo shows, for "yesterday" or "last week" in a question, for
+  `--expires 2026-12-31` (to the end of that day where you are) and for the daily limit of
+  model calls. `hippo pause` gives the local hour. The zone is the computer's, or `TZ`.
+  With UTC as the zone nothing changes.
+
+  **What stays:** the store, exports and the team file, which hold times and not days. Days
+  already written into a memory's text are not corrected
+  ([details](docs/how-it-works.md#which-day-it-is)).
+
 ## 0.25.0
 
 ### Changed

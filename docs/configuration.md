@@ -73,7 +73,7 @@ answers fewer questions right than CPU mode; we advise leaving it off.
 | `HIPPO_LLM_ROUNDS` / `--llm-rounds` | 2 | stage `deep`: most model calls for one `recall` (1 to 5) |
 | `HIPPO_LLM_TIMEOUT_MS` / `--llm-timeout-ms` | 20000 | timeout of one `recall`, `deep` or `consolidate` call; a whole `deep` recall, searches included, gets this times `HIPPO_LLM_ROUNDS` |
 | `HIPPO_LLM_HOOK_TIMEOUT_MS` / `--llm-hook-timeout-ms` | 1500 | timeout of the prompt hook's call |
-| `HIPPO_LLM_MAX_CALLS` / `--llm-max-calls` | 200 | most model calls per day (UTC); past it hippo answers as in CPU mode |
+| `HIPPO_LLM_MAX_CALLS` / `--llm-max-calls` | 200 | most model calls per day (your local day; UTC until 0.25.0); past it hippo answers as in CPU mode |
 | `HIPPO_LLM_URL` / `--llm-url` | `http://127.0.0.1:11434` for ollama | base URL for `ollama` or `openai-compatible` (e.g. `https://api.openai.com/v1`) |
 | `HIPPO_LLM_KEY_ENV` / `--llm-key-env` | `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` | the name of the variable that holds the API key (hippo never takes the key itself as a flag) |
 | `HIPPO_LLM_COMMAND` / `--llm-command` | `claude` | the Claude Code executable, for `claude-cli` |

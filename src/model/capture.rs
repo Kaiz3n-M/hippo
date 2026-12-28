@@ -351,8 +351,8 @@ fn prompt(p: &Piece, near: &[Memory], own: &HashSet<i64>) -> String {
 }
 
 fn weekday(t: i64) -> &'static str {
-    ["Thursday", "Friday", "Saturday", "Sunday", "Monday", "Tuesday", "Wednesday"]
-        [t.div_euclid(86_400).rem_euclid(7) as usize]
+    ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+        [crate::when::weekday(crate::day::of(t)) as usize]
 }
 
 // ------------------------------------------------------------------- the reply
@@ -488,7 +488,7 @@ const UNTIL: &str = " Until ";
 
 fn with_former(f: &Fact, old: &Memory) -> String {
     let Some(was) = &f.was else { return f.text.clone() };
-    let day = |s: &str| s.get(..10).is_some_and(|d| crate::when::parse_date(d).is_some());
+    let day = |s: &str| s.get(..10).is_some_and(|d| crate::when::parse_day(d).is_some());
     // What the old one said of the values before it goes on.
     let before: Vec<&str> = old.text.split(UNTIL).skip(1).filter(|s| day(s)).take(2).collect();
     let end = if f.text.ends_with(['.', '!', '?']) { "" } else { "." };

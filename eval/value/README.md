@@ -68,5 +68,7 @@ Whether local days mend the evening; how often people work with capture at such 
 
 ## Proposed
 
+Both are done in 0.25.1. Whether local days mend the evening was not tried with a model.
+
 1. In `eval/light/live.py`, move the days in the notes' text along with their age, or run tests only while the UTC day is the local day.
 2. Local days instead of UTC days, as a change of its own: first the day told to the reading model, then the days shown. It can be proved by tests with a fixed zone and needs no blind test.

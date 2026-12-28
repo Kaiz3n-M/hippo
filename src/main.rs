@@ -10,6 +10,7 @@ mod confirmed;
 mod contention;
 mod correct;
 mod cues;
+mod day;
 mod dialog;
 mod embed;
 mod engine;
@@ -1412,6 +1413,16 @@ async fn run() -> Result<()> {
     } else {
         (load_embedder(&cli), load_reranker(&cli))
     };
+    if matches!(
+        cli.cmd,
+        Cmd::Bench { .. }
+            | Cmd::ScaleBench { .. }
+            | Cmd::StackEval { .. }
+            | Cmd::PlaybookEval { .. }
+            | Cmd::TidyEval { .. }
+    ) {
+        day::use_utc();
+    }
     if let Cmd::TidyEval { files } = &cli.cmd {
         return tidy::eval(files, embedder);
     }

@@ -44,6 +44,7 @@ Looked at afterwards, the marks unchanged: no note of any arm contains a secret'
 **What it costs.** 19% more steps than with capture alone (+13.5 to +26.2) and 7% more time. Against capture off the work itself costs the same (+2.0%, -6.1 to +9.2), and the reading comes on top: +23.9% (+14.2 to +32.9). Four in ten notes also stand in the files.
 
 **What it does not do.** 3 in 10 facts from the log are still lost, and of the changed values 76% are answered right in all three arms, although nearly all are stored.
+Added on 27 December: part of that is this test, not hippo. It made the notes three weeks older before it asked, but not the days in their text, and hippo wrote UTC days, so notes made in the evening said "until" the next day. Five of the twelve wrong answers come from it ([eval/value](../value/README.md)). The figures here stay as they were measured; `live.py` moves these days since.
 
 **Read with care.** One model as the agent (Haiku 5.5), English, short sessions in small projects written by a model, `claude -p` without question dialogs; the look back came once a session, so longer sessions, where it comes up to five times, were not tested. The facts were put where the agent would meet them, so real shares may differ.
 The marks are a model's. After the test one sentence that `hippo capture on` prints was changed, to say that this look back exists; nothing else in the program.
