@@ -21,7 +21,7 @@ Development material: 6 code bases, 1,160 notes, 864 questions.
 - **A long question (over 300 characters, English) in `recall`** is ordered by the words of all of it (BM25) and by what the three encoders make of all its pieces, both together (reciprocal rank fusion), without the reranker. The reply has 1,350 tokens at most instead of 1,500.
 - **A long prompt in the hook** is ordered by BM25 and the first stage together, also without the reranker, and whether to speak at all is decided by how many of its words the best note shares, for the size of the store.
 - **A sentence of a long prompt** brings in a rule of its own only if that note is no longer than 300 characters.
-- The second look tells a note of over 2,000 characters in part, too.
+- The second look told a note of over 2,000 characters in part, too. Taken back after the runs below, see there.
 
 ### On development material
 
@@ -51,3 +51,53 @@ Tried and left out: rating every passage of a long note with the reranker (bette
 9. Median time of the hook at 10,000 notes at most 10% more, for short and for long prompts.
 
 If one is missed it is said so, and no number is moved.
+
+## Result of the blind test
+
+257 places, 1,028 questions with an answer, 1,632 notes, 160 questions about something not stored. One group of three places was lost while it was written. One run, program of the commit with the rule. Own store / all projects in one.
+
+| | 0.22.0 | new | BM25, as many characters | BM25, same limit |
+|---|---:|---:|---:|---:|
+| rule in the `recall` reply, % | 70 / 65 | **86 / 83** | 78 / 77 | |
+| rule in what the hook shows, % | 14 / 12 | **46 / 41** | 50 / 49 | 19 / 18 |
+| hook speaks, nothing about it stored, % | 69 / 54 | 70 / 62 | 100 | 100 |
+| hook speaks, other project's prompt, % | 45 | 28 | 100 | 100 |
+
+| bar | own | all | |
+|---|---:|---:|---|
+| 1. `recall`, new - 0.22.0 | +16.7 (+13.8 to +19.6) | +18.5 (+15.5 to +21.4) | met |
+| 2. `recall`, new - BM25 | +8.6 (+5.5 to +11.8) | +6.6 (+3.5 to +9.8) | met |
+| 3. hook, new - 0.22.0 | +31.9 (+27.5 to +36.4) | +29.4 (+25.0 to +33.8) | met |
+| 4. hook, new - BM25 with the same limit | +26.7 (+21.9 to +31.5) | +23.3 (+18.4 to +28.3) | met |
+| 4. hook, new - BM25 whose first note is always whole | -4.4 (-8.1 to -0.5) | -7.3 (-11.0 to -3.6) | **missed** |
+| 5. hook, false alarms | -12.0 (-16.8 to -7.0) | +7.5 (-1.9 to +16.2), no bar | met |
+| 6. `recall`, short questions | 0.0 | 0.0 | met |
+| 7. `recall`, length | -7% | -7% | met |
+| 8. ../hops, development part: 557 replies; 8 gates | the same | | met |
+| 9. hook, 10,000 notes, short / long prompts | 119 to 117 ms / 148 to 98 ms | | met |
+
+The gain in false alarms is all from other projects' prompts (-16.2). Where the project knows the topic but not the answer, nothing is better: +1.2 (-9.4 to +11.9) in the own store. The hook now shows about twice as many characters as before (618 to 1,130 on average), since it speaks where it was silent. `recall` takes longer for long questions in a store of 10,000 short notes, 74 to 98 ms; for short ones it does not.
+
+Of a rule that was changed later the hook shows the new version in 9 of 100 cases (BM25 10), `recall` in 81 (61 before).
+
+## The outside test, second run on that set
+
+[sde-bench](https://huggingface.co/datasets/hindsight-ai/sde-bench), the first step only (is the decision in the reply; no agent), once with the program of the rule's commit. Whole decisions, of 60 (`messages`, `whole`) or 61, store `own` / `all`:
+
+| | `messages` | `whole` | `policy` | `named` |
+|---|---:|---:|---:|---:|
+| `recall`, 0.22.0 | 47 / 58 | 58 / 60 | 14 / 15 | 41 / 45 |
+| `recall`, new | 53 / 60 | 59 / 58 | 20 / 21 | 50 / 53 |
+| BM25, as long as the new `recall` | 51 / 60 | 60 / 58 | 41 / 40 | 58 / 54 |
+| hook, 0.22.0 | 27 / 33 | 22 / 10 | 10 / 11 | 26 / 28 |
+| hook, new | 27 / 37 | 23 / 22 | 8 / 9 | 29 / 29 |
+| BM25 in the hook's room, first note whole | 35 / 38 | 55 / 58 | 31 / 31 | 53 / 55 |
+| second look after an edit, 0.22.0 | 12 / 4 | 25 / 30 | 7 / 7 | 33 / 30 |
+| the same, new | 11 / 2 | 15 / 15 | 7 / 7 | 33 / 30 |
+| second look after a failed test, 0.22.0 | 10 / 8 | 25 / 44 | 2 / 3 | 38 / 42 |
+| the same, new | 10 / 8 | 17 / 21 | 2 / 3 | 38 / 42 |
+
+- `recall` is level with BM25 on raw messages, where it was behind, and still well behind it on bare rules (`policy`).
+- The hook gains little and stays far behind BM25, which shows its first note whole whatever its length.
+- Shortening in the second look did harm. It had not been measured on development material; it is taken back, so that the second look is as in 0.22.0.
+- With nothing but decoys stored, the hook spoke at 22 of 61 reports instead of 57 (`messages`), but at 33 instead of 0 where whole conversations are notes: 0.22.0 was silent there because no note fitted.
