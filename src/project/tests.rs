@@ -246,10 +246,14 @@ fn a_repository_that_comes_back() {
     d.repo("a/shop", "https://github.com/acme/shop");
     assert_eq!(ns(&e, &shop), "shop");
     fs::remove_dir_all(&shop).unwrap();
+    // Windows tells a folder by its creation time alone, from a clock that ticks
+    // every 16 ms: made at once, the next would be this one, moved.
+    std::thread::sleep(std::time::Duration::from_millis(50));
     let p = enter(&mut e, &d.repo("b/shop", "https://github.com/acme/shop"));
     assert_eq!((p.ns.as_str(), take_news(e.conn(), &p).unwrap()), ("shop", None));
     // Another repository in its place is not it, though it is gone.
     fs::remove_dir_all(d.at("b/shop")).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(50));
     let p = enter(&mut e, &d.repo("b/shop", "https://github.com/x/shop"));
     assert_eq!(p.ns, "x/shop");
     let said = take_news(e.conn(), &p).unwrap().unwrap();
