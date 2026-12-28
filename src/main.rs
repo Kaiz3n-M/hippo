@@ -980,7 +980,6 @@ fn run_hook(
     let embedder = if models { load_embedder(cli) } else { None };
     let mut engine = Engine::open(&db_path(cli), embedder)?;
     search_as_set(&mut engine, cli);
-    engine.params.pass &= !reads;
     let project = find_project(engine.conn(), &cli.namespace, input.cwd.as_deref());
     let ns = project.ns.clone();
     engine.code = here(&project, input.cwd.as_deref());

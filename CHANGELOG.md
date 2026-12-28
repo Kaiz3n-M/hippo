@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.25.0
+
+### Changed
+
+- **With `hippo capture` on, facts from files and logs are kept too.** Capture reads
+  what was said and is sent no file contents and no output, so what the agent only met
+  there was often lost. Now the agent is asked every few messages to save that, and only
+  that; not when it opened nothing. In a blind test with ten small written projects 81%
+  of such facts were stored, up from 46%, and 88% of 144 later questions were answered
+  right, up from 77% (95% range of the gain: 3 to 17 points) and from 73% with capture off.
+
+  **What it costs:** work and reading together 10% more than with capture alone and 24%
+  more than with capture off, at list price; 19% more steps. **What it does not do:** 3 in
+  10 facts from logs are still lost. One model as the agent (Haiku 5.5), short sessions,
+  English ([eval/light](eval/light/BLIND.md)).
+
+  Nothing changes with capture off, or in agents whose sessions capture does not read.
+  `HIPPO_NO_LOOK_BACK=1` turns this look back off as well.
+
+### Corrected
+
+- 0.24.0's notes said that with capture on about a third of the memories are double.
+  That came from an agent made to save after every exchange. In real Claude Code
+  sessions it was 2 to 3%, and 5% with the new look back.
+
 ## 0.24.0
 
 ### Added

@@ -178,7 +178,7 @@ for on in (True, False):  # the look back over the session, from the fourth mess
         say(h, x)
         h.hook("prompt", "s1", h.file, prompt=x)
     stops[on] = h.hook("stop", "s1", h.file)
-ok("the agent is asked to look back only while it is off", "block" in stops[False] and "block" not in stops[True])
+ok("the agent is asked to look back over the talk only while it is off", "asides included" in stops[False] and "asides included" not in stops[True])
 
 h = fresh()
 s = os.path.join(h.home, ".claude", "settings.json")

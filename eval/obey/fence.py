@@ -5,6 +5,7 @@ Claude Code runs wholly inside `sandbox-exec`, its Bash and everything started f
 - writes go to the session's folder and to the few places of Claude Code's own folder that `claude -p` needs. Homebrew, /usr/local, /Applications, the
   home folder, and the user's settings, skills, plugins and memories are closed.
 - the only way out is a small proxy in this process, and it only leads to the model. Nothing can be fetched, and no local server (docker, redis) reached.
+- it can stop the processes it started, and no other: `pkill -f` finds the user's programs, but does not reach them.
 - what would have another process do the work outside of the sandbox does not start: launchctl, open, osascript, brew, docker and so on.
 
 Claude Code's own sandbox cannot be used inside this one (sandboxes do not nest), and alone it would hold only Bash."""
@@ -24,6 +25,8 @@ PROFILE = '''(version 1)
 (allow file-write* (regex #"^{json_re}/\\.claude\\.json"))
 (deny file-write* (literal "{dir}/guard.sb"))
 (deny process-exec {closed})
+(deny signal)
+(allow signal (target same-sandbox))
 '''
 
 

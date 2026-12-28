@@ -121,8 +121,8 @@ pub fn statement(a: &Args) -> String {
          What it costs: {COST}. {pays}; at most {} calls a day (--llm-max-calls), \
          and none while 80 % or more of a Claude plan's five-hour or weekly limit is used, by whatever: it catches up \
          when that limit is reset.\n\
-         While it is on, hippo does not ask the agent to look back for what it did not save. How the two do without \
-         each other was tested, this combination was not.\n\
+         While it is on, hippo asks the agent to look back only for what it met in files, logs and output, since that \
+         is not sent.\n\
          Only what is said from now on is read. Not what is said during `hippo pause`; and the model is told to \
          leave out what you ask not to be kept, which it may miss.\n\
          hippo capture status   what was saved, from which session\n\

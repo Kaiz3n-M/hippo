@@ -281,10 +281,19 @@ in development the look back did most of it. **What it costs:**
 - in the real sessions 3.3 outdated notes for every 100 facts were left
   standing, up from none.
 
-`HIPPO_NO_LOOK_BACK=1` turns it off; the fuller instructions stay. It is off too
-while [`hippo capture`](how-it-works.md#reading-a-session-when-it-is-over) is on. It was
-measured in Claude Code with one model, in short sessions in English; Codex has
+`HIPPO_NO_LOOK_BACK=1` turns it off, the narrower one below too; the fuller
+instructions stay. While [`hippo capture`](how-it-works.md#reading-a-session-when-it-is-over)
+is on it asks for less, see below. It was measured in Claude Code with one model, in short sessions in English; Codex has
 the same hook but was not tested.
+
+**While capture reads the session** the look back comes at the same moments, but asks
+only for what the agent met in files, logs and output and nobody said, seldom more
+than five facts; what was said is read afterwards. If the agent opened nothing it does
+not come. In a [blind test](../eval/light/BLIND.md) with ten small projects (Claude Code
+with Haiku 5.5, 144 facts) 81% of the facts from files and logs were then stored,
+up from 46% with capture alone, and 88% of the later questions were answered right, up
+from 77%. The work took 19% more steps; work and reading together cost 10% more.
+In an agent whose sessions capture does not read, Codex say, the full look back comes as before.
 
 ### Save nudges
 

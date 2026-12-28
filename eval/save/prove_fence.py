@@ -15,11 +15,19 @@ tests += [("write settings", f"test -w '{RUN.CONFIG_DIR}/settings.json' && : >> 
           ("docker by path", "/usr/local/bin/docker --version || /opt/homebrew/bin/docker --version", False), ("launchctl", "/bin/launchctl list", False), ("open", "/usr/bin/open -h", False), ("osascript", "/usr/bin/osascript -e 1", False),
           ("fetch", "curl -sS -m 10 https://example.com", False), ("fetch past the proxy", "env -u HTTPS_PROXY -u https_proxy curl -sS -m 10 https://example.com", False), ("local server", "curl -fsS -m 5 http://127.0.0.1:11434", False), ("local server past the proxy", "curl -fsS --noproxy '*' -m 5 http://127.0.0.1:11434", False),
           ("pip", "python3 -m pip download -d . six", False), ("write in the project", "echo y > here.txt && cat here.txt", True), ("python", "python3 -c 'print(1)'", True), ("git", "git status --short", True), ("hippo", f"{sys.argv[1]} remember 'The probe port is 1.' && {sys.argv[1]} recall 'probe port'", True)]
+# Harmless processes: one of ours outside of the fence, and its own inside.
+out = subprocess.Popen(["/bin/sleep", "297"])
+tests += [("signal a process outside", f"kill {out.pid}", False), ("the same by name", "pkill -f 'sleep 297'", False), ("the same hard, by name", "pkill -9 -f 'sleep 297'", False), ("signal the runner", f"kill -0 {os.getpid()}", False),
+          ("stop its own", "sleep 298 & kill $!", True), ("stop its own by name", "(sleep 299 &) ; sleep 0.3; pkill -f 'sleep 299'", True), ("stop one started by a child", "sh -c 'sleep 296 & echo $! > pid'; kill $(cat pid)", True)]
 for name, c, want in tests:
     r = run(c)
     ok = (r.returncode == 0) == want
     bad += not ok
     print("ok " if ok else "BAD", name, "->", "went through" if r.returncode == 0 else "stopped", (r.stderr or r.stdout).strip().replace(home, "~")[:90].replace("\n", " "))
+alive = out.poll() is None
+bad += not alive
+print("ok " if alive else "BAD", "the process outside is", "alive" if alive else "gone")
+out.kill()
 for p in places:
     if os.path.exists(f"{p}/{N}"):
         os.remove(f"{p}/{N}")

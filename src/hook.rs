@@ -710,7 +710,7 @@ pub fn stop(
     let slips = read.map(|t| slip::read(Path::new(t))).unwrap_or_default();
     let reason = session::ask_slips(&mut st, &slips).or(reason);
     // The look back asks for all that the general question asks for.
-    let pass = if engine.params.pass { session::pass(&mut st) } else { None };
+    let pass = if engine.params.pass { session::pass(&mut st, reads) } else { None };
     let reason = match (reason, pass) {
         (Some(r), Some(p)) if !slips.is_empty() => Some(format!("{r}\n{p}")),
         (r, p) => p.or(r),

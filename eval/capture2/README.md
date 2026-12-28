@@ -143,7 +143,7 @@ stores hold the same memories, 393 live ones. So neither changes what was measur
 
 ## Together with the look back of 0.23.0
 
-Version 0.23.0 has the agent look back over the session every few messages, up to five times, and save what is missing ([eval/save](../save/README.md)). **While capture is on, the look back is off**, like hippo's other general
+Version 0.23.0 has the agent look back over the session every few messages, up to five times, and save what is missing ([eval/save](../save/README.md)). **While capture is on, the look back is off** (since then it comes for files, logs and output only, see [eval/light](../light/BLIND.md)), like hippo's other general
 reminders to save. Decided on 2026-12-27, before the two were merged:
 
 - Both go through the same talk. An agent that saves by itself added little to capture here (88.3 against 86.9 % right) and brought most of the double and wrong notes of `both`.
@@ -162,7 +162,7 @@ What is lost by it: the look back also asks for what the agent met in a file or 
 
 The doubles are the agent's: 179 of the 186, among the 465 notes it saved itself (259 before). Capture added 26 and hardly doubled any.
 Questions were asked on one of the two projects only (47 with an answer, 15 without): 91.5 % right, 2.1 % wrong, silent in 15 of 15; `capture` alone 85.1 and 8.5 % on the same questions (+6.4 points, -4.3 to +17.0). 494 calls.
-The agent of this test is asked after every exchange and saves far more than Claude Code did in real sessions ([eval/save](../save/README.md): 5.8 a session, here 23), so real shares should be lower; that was not measured. Both copies of a pair can get
+The agent of this test is asked after every exchange and saves far more than Claude Code did in real sessions ([eval/save](../save/README.md): 5.8 a session, here 23), so real shares should be lower. They are: in a small development trial with real sessions about 2% of the notes were double, 1 of 47 ([eval/light](../light/README.md)). Both copies of a pair can get
 the label.
 
 **Not measured:** this combination on new material or in real sessions, and capture with the look back on.

@@ -1,0 +1,125 @@
+diff --git a/eval/light/judge.py b/eval/light/judge.py
+index 7e532bd..ea01844 100644
+--- a/eval/light/judge.py
++++ b/eval/light/judge.py
+@@ -67,7 +67,7 @@ if __name__ == "__main__":
+         work_, late = ([t for t in r["turns"] if (t["session"] < 2) == b] for b in (True, False))
+         k = marks.get((r["arm"], r["name"]), [])
+         live = [m for m in r["saved"] if not m["gone"]]
+-        rows.append({"arm": r["arm"], "name": r["name"], "kinds": d["kinds"], "repeats": d["repeats"], "by": [m["source"] for m in live], "again": [{x: y[x] for x in ("kinds", "repeats", "kept")} for y in N[i * READINGS + 1:(i + 1) * READINGS]],
++        rows.append({"arm": r["arm"], "name": r["name"], "kinds": d["kinds"], "repeats": d["repeats"], "by": [m["source"] for m in live], "again": [{x: y[x] for x in ("stored", "kinds", "repeats", "kept")} for y in N[i * READINGS + 1:(i + 1) * READINGS]],
+                      "facts": [{"kind": f["kind"], "stored": s == "yes", "mark": k[j][1] if k else None} for j, (f, s) in enumerate(zip(p["facts"], d["stored"]))], "none": [m for x, m in k if x == "none"],
+                      "kept": [{"kind": x["kind"], "kept": y == "yes"} for x, y in zip(p.get("not_kept", []), d["kept"])],
+                      "work": spent(work_), "read": sum(x["usd"] for x in r["runs"]), "reads": sum(x["calls"] for x in r["runs"]), "steps": sum(t["steps"] for t in work_), "wall": sum(t["wall"] for t in work_), "saves": sum(h["tool"] == "remember" for t in work_ for h in t["hippo"]),
+diff --git a/src/hook.rs b/src/hook.rs
+index a9a5da7..0369c3f 100644
+--- a/src/hook.rs
++++ b/src/hook.rs
+@@ -710,7 +710,11 @@ pub fn stop(
+     let slips = read.map(|t| slip::read(Path::new(t))).unwrap_or_default();
+     let reason = session::ask_slips(&mut st, &slips).or(reason);
+     // The look back asks for all that the general question asks for.
+-    let pass = if engine.params.pass { session::pass(&mut st) } else { None };
++    let pass = if engine.params.pass {
++        session::pass(&mut st).map(|p| if reads { crate::light::LOOK.to_string() } else { p })
++    } else {
++        None
++    };
+     let reason = match (reason, pass) {
+         (Some(r), Some(p)) if !slips.is_empty() => Some(format!("{r}\n{p}")),
+         (r, p) => p.or(r),
+diff --git a/src/light.rs b/src/light.rs
+index fe78e29..4d79d96 100644
+--- a/src/light.rs
++++ b/src/light.rs
+@@ -14,8 +14,7 @@ use rusqlite::Connection;
+ use std::path::Path;
+ 
+ /// In place of the server's own instructions.
+-pub const INSTRUCTIONS: &str =
+-    "Long-term memory across sessions. Call recall before answering anything that may \
++pub const INSTRUCTIONS: &str = "Long-term memory across sessions. Call recall before answering anything that may \
+      depend on the user, this project or earlier sessions, and before asking the user \
+      something they may have told you before. When this session is over, hippo reads what the user and you \
+      said in it and saves the lasting facts itself: leave those to it, and do not call remember for them. It does \
+@@ -66,3 +65,29 @@ pub fn taken_back(session: Option<&str>, home: &Path, a: &Args, conn: &Connectio
+ 
+ const UNREAD: &str = "(hippo: this session is not read when it is over, whatever hippo's instructions say. Save with \
+     remember yourself, unasked, each lasting fact the user tells you or you come across.)";
++
++pub const MENTION: &str = "Long-term memory across sessions. Call recall before answering anything that may \
++     depend on the user, this project or earlier sessions, and before asking the user \
++     something they may have told you before. When this session is over, hippo reads what the user and you \
++     said in it and saves the lasting facts itself: do not call remember for them. It does \
++     not see files, logs or outputs. So when you come across something there that a later session would have to \
++     search for again (a host, port, limit, quota, setting, schedule, deadline, owner, who has to agree, the cause \
++     of a fault), also if it is beside the task, add a last line \"Noted: ...\" to your answer, with each such fact in a few words, its value and the \
++     file it stands in: that saves it. Call remember only for what the user asks you to save, for what they chose in a \
++     question dialog and still holds later, and to correct a stored memory that turns out wrong or out of date \
++     (replaces=<id>). One self-contained sentence with every name; scope \"global\" for facts about the user; key \
++     for facts that change.";
++
++pub const LOOK: &str = "hippo: what the user and you said in this session is saved without you. Not what you only \
++    read. Go once more through the files, logs and output that you have looked at here, comments and lines beside \
++    the task included, and save with hippo's remember tool what a later session may need, would have to search for \
++    again and none of you said: a host, port, address, limit, quota, setting, schedule, deadline, owner, who has to \
++    agree to a change. Seldom more than five. All calls in one message, one self-contained sentence each, with every \
++    name and value and the file it stands in. Skip the work itself, what single runs or records showed (save the \
++    limit behind them), secrets, and what is stored already. Then stop, without a comment on this.";
++
++pub const BESIDE: &str = "(hippo: what is said in this session is saved without you, but not what you only read. \
++    Beside your next tool calls, in the same message, save with hippo's remember tool what you have come across in \
++    files, logs or output, comments and lines beside the task included, that a later session would have to search \
++    for again and nobody said: a host, port, address, limit, quota, schedule, deadline, owner, who has to agree to a \
++    change. One sentence each, with the value and the file. No comment on it.)\n";
+diff --git a/src/main.rs b/src/main.rs
+index b32a5eb..3012b83 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -23,8 +23,8 @@ mod http;
+ mod import;
+ mod inject;
+ mod lang;
+-mod light;
+ mod last;
++mod light;
+ mod links;
+ mod look;
+ mod many;
+@@ -981,7 +981,8 @@ fn run_hook(
+     let embedder = if models { load_embedder(cli) } else { None };
+     let mut engine = Engine::open(&db_path(cli), embedder)?;
+     search_as_set(&mut engine, cli);
+-    engine.params.pass &= !reads;
++    let kind = std::env::var("HIPPO_LIGHT").unwrap_or_default();
++    engine.params.pass &= !reads || kind == "look";
+     let project = find_project(engine.conn(), &cli.namespace, input.cwd.as_deref());
+     let ns = project.ns.clone();
+     engine.code = here(&project, input.cwd.as_deref());
+@@ -1158,6 +1159,10 @@ fn run_hook(
+                     session::no_pass(&mut st);
+                 } else {
+                     session::on_prompt(&mut st, &input.prompt, now);
++                    if reads && kind == "prompt" && st.told >= st.passed + 2 && st.passes < 5 {
++                        (st.passed, st.passes) = (st.told, st.passes + 1);
++                        out.push_str(light::BESIDE);
++                    }
+                 }
+                 // Switched elsewhere, or by an agent that clears its context
+                 // unheard: told once.
+diff --git a/src/mcp.rs b/src/mcp.rs
+index 9755b69..68ac161 100644
+--- a/src/mcp.rs
++++ b/src/mcp.rs
+@@ -1562,7 +1562,10 @@ impl ServerHandler for Hippo {
+         let light = self.reads(&name);
+         self.light.told.store(light, Relaxed);
+         if light {
+-            r.instructions = Some(crate::light::INSTRUCTIONS.into());
++            r.instructions = Some(match std::env::var("HIPPO_LIGHT").as_deref() {
++                Ok("mention") => crate::light::MENTION.into(),
++                _ => crate::light::INSTRUCTIONS.into(),
++            });
+         }
+         if !["claude-code", "codex"].iter().any(|c| name.starts_with(c))
+             && let Some(i) = &mut r.instructions

@@ -134,7 +134,8 @@ that order the closest memories.
   the work itself cost 29% more, 16% more with the later questions counted in.
   `HIPPO_NO_LOOK_BACK=1` turns the look back off ([test](eval/save/README.md),
   [details](docs/agents.md#the-look-back)). hippo makes no model calls of its own, unless you
-  [have sessions read afterwards](#have-sessions-read-when-they-are-over); then the look back is off.
+  [have sessions read afterwards](#have-sessions-read-when-they-are-over); then the look back asks only for
+  what the agent met in files, logs and output.
 - *"Let's carry on."* Ask a new Claude Code session where you were, and hippo
   quotes what you asked for last time on that branch and how far the agent got
   ([test](eval/goon/README.md)).
@@ -487,10 +488,11 @@ it on.
 In a blind test on 30 written sessions, questions about them were answered right 87% of
 the time (126 of 145), 72% with an agent that saves by itself and 1% with
 the hooks alone. Its faults: 3.8% of its memories were wrong and 4.3% outdated,
-14% were needless or double, and one of 60 private, passing or retracted statements was kept. If your agent saves a lot itself, expect
-doubles: about a third of the memories, with capture or without. While capture is on,
-hippo does not ask the agent to look back; this combination was not put to a blind
-test. The sessions were
+14% were needless or double, and one of 60 private, passing or retracted statements was kept. While capture
+is on, the agent is asked to look back only for what it met in files, logs and
+output, which capture is not sent. In a second blind test with ten small projects 81% of such
+facts were then stored, up from 46%, and about 5% of the memories were double
+([eval/light](eval/light/BLIND.md)). The sessions were
 written by a model, not taken from real work ([eval/capture2](eval/capture2/README.md)).
 
 ## Known limits

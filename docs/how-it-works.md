@@ -1643,14 +1643,17 @@ CPU mode.
   replaces nothing. Otherwise the old memory is replaced, and the new one ends with "Until
   2026-02-16: port 5432." Each saved memory has the tag `captured` and the source
   `session`.
-- **While it is on**, hippo no longer reminds the agent to save things in
-  general: no [look back](agents.md#the-look-back), no question at the end, nothing
-  at compaction. After a question dialog it still does. The look back would go
-  through the same talk again and makes the work dearer. What is lost with
-  it are facts that the agent met in a file or log and never mentioned: capture gets no
-  output. This combination was not put to a blind test.
-  In a trial on development material the agent, saving by its present instructions, doubled
-  many of its own notes (38% of all).
+- **While it is on**, hippo no longer reminds the agent to save what was said: no
+  question at the end, nothing at compaction. After a question dialog it still does.
+  But capture is sent no file contents and no output, so what the agent met there and
+  never mentioned would be lost. The [look back](agents.md#the-look-back) therefore
+  still comes, and asks for that only. In a [blind test](../eval/light/BLIND.md) with
+  ten small projects 81% of such facts were then stored; with capture alone it was 46%.
+  Before it, in a small development trial (four projects), capture alone had stored all
+  15 facts that were said and 5 of 15 that were only met in a file or log; with the look
+  back it was 14 of those 15. About 2% of the notes were double in these real
+  sessions, 5% with the look back in the blind test, not the 38% of an earlier trial,
+  whose agent was made to save after every exchange.
 
 The [blind test](../eval/capture2/README.md) says how well this works and where it fails.
 

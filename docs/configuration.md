@@ -90,7 +90,8 @@ Stages:
 
 **`hippo capture on`** writes the choice to `capture.json` in hippo's folder, adds a
 SessionEnd hook to Claude Code, and prints what is sent, where to and what it
-costs. It leaves `recall` on the CPU and turns the [look back](agents.md#the-look-back) off. Another model or provider:
+costs. It leaves `recall` on the CPU and narrows the [look back](agents.md#the-look-back) to
+what the agent only met in files, logs and output. Another model or provider:
 `hippo --llm-model sonnet capture on`, or `--llm-provider ollama --llm-model <name>`
 for a local one (only Haiku was put to the blind test). `--llm-max-calls` given with it is
 the daily cap. With a Claude plan it reads nothing while 80% or more of the five-hour or
