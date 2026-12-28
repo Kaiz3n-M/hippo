@@ -1640,9 +1640,10 @@ CPU mode.
   the command line is replaced only by what you say, not the assistant. A note you
   forget after its session was read can come back if a later session says it in other words.
 - **Changed values.** A plan, or what holds for another person's weekday or absence,
-  replaces nothing. Otherwise the old memory is replaced, and the new one ends with "Until
-  2026-02-16: port 5432." Each saved memory has the tag `captured` and the source
-  `session`.
+  replaces nothing. Otherwise the old memory is replaced, and the new one ends with
+  "Before that: port 5432." (until 0.25.0 "Until 2026-02-16: port 5432.", which on the
+  day of the change was [read as still so](../eval/value/README.md)). Each saved memory
+  has the tag `captured` and the source `session`.
 - **While it is on**, hippo no longer reminds the agent to save what was said: no
   question at the end, nothing at compaction. After a question dialog it still does.
   But capture is sent no file contents and no output, so what the agent met there and

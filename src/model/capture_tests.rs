@@ -185,22 +185,16 @@ fn a_new_value_replaces_the_old_one_and_undo_brings_it_back() {
     });
     let r = run(&mut e, &cfg(&fake), Some("s1"), NOW).unwrap();
     assert_eq!((r.saved, r.replaced), (1, 1));
-    assert_eq!(
-        texts(&mut e, "shop"),
-        ["Staging Postgres listens on port 5433. Until 2026-02-16: port 5432."]
-    );
+    assert_eq!(texts(&mut e, "shop"), ["Staging Postgres listens on port 5433. Before that: port 5432."]);
     h.add(&[user("2026-03-09T09:00:00", "ah no, staging postgres went on 5434 this morning, do it again")]);
     assert_eq!(run(&mut e, &cfg(&fake), Some("s1"), NOW).unwrap().replaced, 1);
     assert_eq!(
         texts(&mut e, "shop"),
-        ["Staging Postgres listens on port 5434. Until 2026-03-09: port 5433. Until 2026-02-16: port 5432."]
+        ["Staging Postgres listens on port 5434. Before that: port 5433. Before that: port 5432."]
     );
     assert_eq!(runs(&e, 10).unwrap().len(), 2);
     assert_eq!(undo(&mut e, None, NOW).unwrap(), Some((2, 1)));
-    assert_eq!(
-        texts(&mut e, "shop"),
-        ["Staging Postgres listens on port 5433. Until 2026-02-16: port 5432."]
-    );
+    assert_eq!(texts(&mut e, "shop"), ["Staging Postgres listens on port 5433. Before that: port 5432."]);
     assert_eq!(undo(&mut e, None, NOW).unwrap(), Some((1, 1)));
     assert_eq!(e.list("shop", 10, None).unwrap()[0].id, old);
     assert_eq!(undo(&mut e, None, NOW).unwrap(), None);
@@ -611,4 +605,37 @@ fn only_transcripts_of_claude_code_are_read() {
     assert!(!readable(&file("rollout-b.jsonl", codex)) && !readable(&d.join("rollout-c.jsonl")));
     assert!(!readable(&file("d.jsonl", "{\"type\":\"session_start\",\"id\":\"d\"}\n")));
     std::fs::remove_dir_all(&d).unwrap();
+}
+
+#[test]
+fn a_former_value_is_no_state_of_today() {
+    let old = |t: &str| {
+        let mut e = Engine::in_memory(None).unwrap();
+        let id = e.remember("shop", t, None, &[], None).unwrap().id;
+        e.get(id).unwrap()
+    };
+    let new = Fact {
+        text: "Ines has taken over the soldering table from Dagfinn".into(),
+        theirs: true,
+        global: false,
+        replaces: None,
+        was: Some("Dagfinn runs the soldering table.".into()),
+        at: NOW,
+    };
+    let said = with_former(&new, &old("Dagfinn runs the soldering table."));
+    assert_eq!(
+        said,
+        "Ines has taken over the soldering table from Dagfinn. Before that: Dagfinn runs the soldering table."
+    );
+    // Not taken for a note about the past alone, whose value would not count.
+    assert!(!crate::change::past_only(&said));
+    assert!(!crate::change::past_only("Staging Postgres listens on port 5433. Before that: port 5432."));
+    // The endings of 0.23 to 0.25 go on without their day, at most two of them.
+    let older = "Dagfinn runs it. Until 2026-12-28: Piet ran it. Until 2026-11-02: Liv ran it. Until 2026-10-01: Per.";
+    assert_eq!(former(older), ["Piet ran it.", "Liv ran it.", "Per."]);
+    assert!(
+        with_former(&new, &old(older)).ends_with("table. Before that: Piet ran it. Before that: Liv ran it.")
+    );
+    // Another "until" is part of what is said.
+    assert!(former("Merges wait. Until 2026-12-28 nothing goes to main. Until noon: tests.").is_empty());
 }
