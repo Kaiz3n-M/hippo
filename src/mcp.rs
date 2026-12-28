@@ -509,7 +509,7 @@ fn reply_and_ended(
     }
     let room = budget.unwrap_or(match k {
         Some(_) => 400 * n,
-        None if crate::hook::is_long(query) => LONG_ASKED_BUDGET,
+        None if e.reads_long(nss, query) => LONG_ASKED_BUDGET,
         None => MANY_BUDGET,
     });
     let mems: Vec<&Memory> = hits.iter().chain(&close.hits).chain(&close.next).map(|h| &h.memory).collect();

@@ -1114,7 +1114,7 @@ fn run_hook(
             let mut worth = false;
             // A long one is matched by its words (`Engine::recall_long`): the
             // reranker is only for its clauses and the playbooks.
-            let long = hook::is_long(&input.prompt);
+            let long = engine.reads_long(&scope, input.prompt.trim());
             if rerank_ok && switch.is_none() {
                 for (i, q) in std::iter::once(query).chain(hook::clauses(&input.prompt)).enumerate() {
                     if !(long && i == 0) && engine.worth_reranking(&scope, &q)?

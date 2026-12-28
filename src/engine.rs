@@ -389,6 +389,12 @@ const PIECE: usize = 240;
 /// How fast a place further down counts less in `fused`.
 const FUSE: f32 = 10.0;
 
+/// How many memories there must be for a long question to be read whole
+/// (`Engine::reads_long`). Among few no word is rare, and `words_enough` turns
+/// down a short memory that is right. Measured on development stores cut to
+/// size (eval/find).
+const FEW: usize = 100;
+
 /// Whether `query` is one of those of `LONG_QUESTION`.
 pub fn is_long(query: &str) -> bool {
     query.chars().nth(LONG_QUESTION).is_some()
@@ -2344,7 +2350,7 @@ impl Engine {
         if self.params.time_aware && when::parse(query, clock).is_some_and(|(_, rest)| is_generic(&rest)) {
             return Ok((self.recall_deep(nss, query, k, spread)?, Close::default()));
         }
-        if self.params.close && is_long(query) && self.lang_of(query).is_none() {
+        if self.params.close && self.reads_long(nss, query) {
             return self.asked_long(nss, query, k);
         }
         let saved = self.params;
@@ -2890,6 +2896,14 @@ impl Engine {
         }
         hits.sort_by(|a, b| b.score.total_cmp(&a.score));
         Ok(hits)
+    }
+
+    /// Whether `query` is a long question to be read whole (`recall_long`,
+    /// `asked_long`): in English, and `nss` hold enough memories for it.
+    pub fn reads_long(&self, nss: &[&str], query: &str) -> bool {
+        is_long(query)
+            && crate::lang::of(query).is_none()
+            && nss.iter().map(|ns| self.live(ns)).sum::<usize>() >= FEW
     }
 
     /// Whether the best of `cands` shares enough words with a long question: its

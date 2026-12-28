@@ -80,6 +80,40 @@ The gain in false alarms is all from other projects' prompts (-16.2). Where the 
 
 Of a rule that was changed later the hook shows the new version in 9 of 100 cases (BM25 10), `recall` in 81 (61 before).
 
+## Small stores, found after the blind test
+
+The blind test had stores of 147 to 168 memories, and one of 1,632. A replay of 72 recorded agent runs afterwards had stores of 1 to 7, with short notes: there the new hook lost notes that 0.24.0 showed at 13 of 20 long prompts. Among few memories no word is rare, so the rule on shared words turned nearly everything down.
+
+**Now, with fewer than 100 memories**, `recall` is as in 0.24.0, and the hook speaks when it did there, with the same memory first. Long notes are still shown in part, and the places after the first go by the whole prompt if the shared words are enough. From 100 on nothing changed: all 2,882 blind questions, asked again, get the same replies byte for byte. The replay is the same as 0.24.0 throughout.
+
+**This part was measured on development data only.** The development stores were cut to size at random, the note with the answer kept; long prompts only; 90 to 141 questions with an answer in each row, 105 to 168 of other projects, but only 12 to 36 about something not stored. In %: 0.24.0 / as in the blind test / now.
+
+| memories | hook shows the rule | speaks, nothing stored | speaks, other project's prompt | rule in `recall` |
+|---:|---:|---:|---:|---:|
+| 1 | 50 / 34 / 57 | 8 / 0 / 8 | 6 / 0 / 6 | 100 / 100 / 100 |
+| 3 | 30 / 69 / 55 | 33 / 3 / 33 | 11 / 7 / 11 | 96 / 98 / 96 |
+| 5 | 35 / 67 / 50 | 43 / 0 / 43 | 21 / 6 / 21 | 96 / 100 / 96 |
+| 10 | 37 / 70 / 54 | 47 / 20 / 53 | 22 / 13 / 22 | 96 / 99 / 96 |
+| 20 | 30 / 63 / 46 | 59 / 22 / 59 | 33 / 17 / 33 | 93 / 100 / 93 |
+| 50 | 20 / 51 / 42 | 73 / 57 / 80 | 41 / 19 / 41 | 91 / 94 / 91 |
+| 100 | 25 / 55 / 55 | 63 / 41 / 41 | 51 / 18 / 18 | 79 / 94 / 94 |
+| 190 | 13 / 56 / 56 | 52 / 52 / 52 | 44 / 15 / 15 | 72 / 91 / 91 |
+
+On these long notes the way of the blind test is the better one from 3 memories on. It is not used there because of short ones, of which this material has few.
+
+**Still open: short notes in larger stores.** The size of the store is only part of the cause. The 20 cases of the replay in which 0.24.0 found something, put into stores filled up with short notes of another project; how often its first note is shown:
+
+| memories | 0.24.0 | as in the blind test | now |
+|---:|---:|---:|---:|
+| 5 | 18 | 11 | 18 |
+| 20 | 17 | 11 | 17 |
+| 50 | 17 | 13 | 17 |
+| 90 | 17 | 12 | 17 |
+| 190 | 18 | 11 | 11 |
+| 1,000 | 15 | 11 | 11 |
+
+(20 cases, some of them the same prompt in several runs; nobody judged whether each note was needed. At 1,000 "now" was not run; from 100 on it is the same program path.) A mend there would change what the blind test measured, and needs a new one.
+
 ## The outside test, second run on that set
 
 [sde-bench](https://huggingface.co/datasets/hindsight-ai/sde-bench), the first step only (is the decision in the reply; no agent), once with the program of the rule's commit. Whole decisions, of 60 (`messages`, `whole`) or 61, store `own` / `all`:

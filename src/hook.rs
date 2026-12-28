@@ -450,7 +450,8 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
     if recall && words >= 3 {
         let query: String = p.chars().take(QUERY_CHARS).collect();
         let many = crate::many::asks_many(&query);
-        let long = is_long(p);
+        let long = engine.reads_long(&refs(&engine.scope(ns)), p);
+        let wide = many || long;
         let hits = if many {
             // The whole prompt asks for several memories: the wide reply, best
             // matches first when they do not all fit, in recall's order.
@@ -464,6 +465,20 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
         } else {
             let mut hits = engine.recall(&refs(&engine.scope(ns)), &query, RECALL_MAX)?;
             add_clause_hits(engine, ns, p, &mut hits)?;
+            // A long prompt to a small store: whether to speak, and the first
+            // memory, as for any prompt; the others by the whole of it, if
+            // they share enough words with it. A first one too long to show
+            // whole still has to be a clear match (`PART_MIN`): on development
+            // stores, showing any raised the false alarms (eval/find).
+            if !hits.is_empty() && crate::engine::is_long(p) && crate::lang::of(p).is_none() {
+                let whole = engine.recall_long(&refs(&engine.scope(ns)), long_query(p), RECALL_MAX)?;
+                if !whole.is_empty() {
+                    hits.truncate(1);
+                    let first = hits[0].memory.id;
+                    hits.extend(whole.into_iter().filter(|h| h.memory.id != first));
+                    hits.truncate(RECALL_MAX);
+                }
+            }
             hits
         };
         let found: Vec<i64> = hits.iter().map(|h| h.memory.id).collect();
@@ -485,7 +500,7 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
         });
         let scope = engine.scope(ns);
         let sure: Vec<i64> =
-            hits.iter().filter(|h| long || many || h.score >= PART_MIN).map(|h| h.memory.id).collect();
+            hits.iter().filter(|h| wide || h.score >= PART_MIN).map(|h| h.memory.id).collect();
         for m in shown {
             let Some(l) = note(m, &notes) else { continue };
             let left = cap.saturating_sub(body.len());
@@ -555,12 +570,6 @@ fn pack_many(engine: &Engine, ns: &str, query: &str, hits: Vec<Hit>) -> Vec<Hit>
     kept.into_iter().map(|h| Hit { memory: whole[&h.memory.id].clone(), ..h }).collect()
 }
 
-/// Whether a prompt is one for `Engine::recall_long`, which reads English.
-pub fn is_long(prompt: &str) -> bool {
-    let p = prompt.trim();
-    crate::engine::is_long(p) && crate::lang::of(p).is_none()
-}
-
 /// A long prompt is searched with whole, up to this many characters.
 fn long_query(prompt: &str) -> &str {
     prompt.char_indices().nth(4000).map_or(prompt, |(i, _)| &prompt[..i])
@@ -596,7 +605,7 @@ fn add_clause_hits(engine: &mut Engine, ns: &str, prompt: &str, hits: &mut Vec<H
     // In a report or a log some clause is always near a page with a "never" in
     // it: there, only what is short enough to be a rule and nothing else. (Not
     // in `standing`, or the next best would come up in the page's place.)
-    let long = is_long(prompt);
+    let long = engine.reads_long(&refs(&engine.scope(ns)), prompt.trim());
     for h in engine.recall_clauses(&refs(&engine.scope(ns)), &qs, CLAUSE_RERANK, standing)? {
         if hits.len() >= RECALL_MAX {
             break;
@@ -1017,7 +1026,7 @@ mod tests {
     #[test]
     fn a_long_prompt_is_read_to_its_end() {
         let mut e = Engine::in_memory(None).unwrap();
-        for i in 0..30 {
+        for i in 0..120 {
             e.remember("shop", &format!("The cellar has shelf {i} for jars and lids"), None, &[], None)
                 .unwrap();
         }
@@ -1029,6 +1038,32 @@ mod tests {
         assert!(out.contains(rule), "{out}");
         // One about nothing stored says nothing.
         assert_eq!(prompt(&mut e, "shop", &story, true).unwrap(), "");
+    }
+
+    /// Among few memories no word is rare, and a short one that is right shares
+    /// few words with a long story: there the hook decides as for any prompt.
+    #[test]
+    fn a_long_prompt_finds_a_short_memory_in_a_small_store() {
+        let rule = "The quoll exporter fails on halves.csv because the harbour wrote 'c.1790'";
+        let ask = "Oh dear, the quoll exporter fails on halves.csv with a long page of red. ";
+        let story = "I was away on Monday and somebody else had the keys, so this comes late. ".repeat(6);
+        for n in [3, 7] {
+            let mut e = Engine::in_memory(None).unwrap();
+            // As the reranker would judge it, which is not here.
+            (e.params.tau, e.params.tau_lex) = (0.0, 0.0);
+            e.remember("shop", rule, None, &[], None).unwrap();
+            for i in 1..n {
+                let other = format!("The cellar has shelf {i} for jars and lids of size {i}");
+                e.remember("shop", &other, None, &[], None).unwrap();
+            }
+            let p = format!("{ask}{story}");
+            assert!(crate::engine::is_long(&p) && !e.reads_long(&["shop"], &p));
+            let out = prompt(&mut e, "shop", &p, true).unwrap();
+            assert!(out.contains(rule), "{n}: {out}");
+            assert_eq!(prompt(&mut e, "shop", &story, true).unwrap(), "", "{n}");
+            let (hits, _) = e.recall_asked(&["shop"], &p, 10, false).unwrap();
+            assert!(hits.iter().any(|h| h.memory.text == rule), "{n}");
+        }
     }
 
     #[test]

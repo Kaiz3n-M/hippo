@@ -1238,7 +1238,8 @@ in [benchmarks](benchmarks.md#latency).
 The reranker reads the question and a memory together up to 128 tokens, the
 sentence encoders each up to 128. Of a bug report, a log or a task with its
 story, and of a commit message with a page of reasons, that is the beginning.
-So for a question of more than 300 characters (English only):
+So for a question of more than 300 characters (English only), asked of 100
+memories or more:
 
 - **`recall`** orders by the words of the whole (BM25) and by what the encoders
   make of all its pieces, together (reciprocal rank fusion), and leaves the
@@ -1246,6 +1247,11 @@ So for a question of more than 300 characters (English only):
 - **The prompt hook** orders by BM25 and the first stage together. Whether it
   speaks is decided by the BM25 score of the best memory, for the number of
   different words asked and the size of the store.
+
+**With fewer than 100 memories** no word is rare enough for that. There `recall`
+is as for any question, and so is the prompt hook's decision whether to speak and
+with which memory first; the places after it go by the words and the meaning of
+the whole prompt, if the best memory shares enough words with it.
 
 **A memory that does not fit is shown in part**: the sentences that bear on the
 question most, whole and in their order, `[…]` for what is left out, and

@@ -12,6 +12,9 @@
   that order memories read only the first 128 tokens of a question and of a memory.
   Over 300 characters, in English, the words and the meaning of the whole decide now.
 
+  With fewer than 100 memories the decision whether the prompt hook speaks stays as in
+  0.24.0, and so does `recall`; the blind test below had 147 and more.
+
   Found with the data of an outside benchmark, [sde-bench](eval/sdebench/README.md),
   where plain text search did better than hippo. Then a blind test, 1,028 long questions about
   ten invented code bases, each with its own store
