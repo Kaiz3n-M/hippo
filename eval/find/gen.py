@@ -42,7 +42,19 @@ WORLDS = {
         "isinglass": "a Rust proxy for HTTP and gRPC: routing rules, retries, rate limits, TLS certificates, metrics, hot reload",
         "corncrake": "a TypeScript note-taking app with end-to-end encryption: sync, conflict handling, attachments, search, import from other apps",
         "bellwether": "a Python service that schedules lessons for a school district: rooms, teachers' limits, substitutes, a solver, calendar feeds",
-        "drumlin": "a C# desktop program for surveyors: point clouds, coordinate systems, measurements, drawing export, licence checks"}}
+        "drumlin": "a C# desktop program for surveyors: point clouds, coordinate systems, measurements, drawing export, licence checks"},
+    # For SIZES.md, written after its rule.
+    "sizes": {
+        "copperline": "a Python library for reading and writing geographic data: projections, tiles, a spatial index, several file formats, a command line",
+        "hartswell": "a Java system of a public library: loans, reservations, fines, inter-library requests, a nightly import of catalogue records",
+        "wickerwork": "a TypeScript component library and its build: tables, forms, focus handling, themes, a documentation site",
+        "stormglass": "a Rust time series database: write-ahead log, compaction, a query language, replication, backups",
+        "millrace": "a Go job queue and workflow runner: scheduling, leases, dead letters, a web console, client libraries",
+        "thistledown": "a Swift app for keeping bees: hive inspections, photographs, reminders, sync between devices, printed reports",
+        "gannet": "a Ruby gem and server for sending mail: templates, bounces, unsubscribing, attachments, several delivery services",
+        "ploughshare": "an Elixir platform for farm machinery hire: bookings, deposits, damage reports, live positions, invoices",
+        "candlewick": "a C library for audio codecs and its Python bindings: framing, resampling, metadata tags, a fuzzer, benchmarks",
+        "oriel": "a PHP content management system of a museum: exhibitions, opening hours, tickets, translations, an image pipeline"}}
 AREAS = ["parsing and validation of input", "rounding, units, sums and money", "dates, time zones and schedules", "caching and invalidation", "retries, timeouts and errors", "ordering, sorting and duplicates",
          "configuration and defaults", "output formats and exports", "concurrency and locking", "permissions, limits and quotas", "storage, migrations and clean-up", "names, paths and encodings"]
 FORMS = ("commit", "talk", "note")

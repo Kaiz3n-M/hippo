@@ -19,7 +19,7 @@ Development material: 6 code bases, 1,160 notes, 864 questions.
 
 - **A note that does not fit is shown in part**: the sentences that bear on the prompt most, whole and in their order, `[…]` for what is left out, and `(shortened; recall "#12" gives all of it)` at the end. `recall` with such a number now gives any memory whole. The hook goes on to the next note instead of stopping. Its limit of 1,000 characters is the same. For a short prompt a page is only cut when it is a clear match; otherwise the hook stays silent as before.
 - **A long question (over 300 characters, English) in `recall`** is ordered by the words of all of it (BM25) and by what the three encoders make of all its pieces, both together (reciprocal rank fusion), without the reranker. The reply has 1,350 tokens at most instead of 1,500.
-- **A long prompt in the hook** is ordered by BM25 and the first stage together, also without the reranker, and whether to speak at all is decided by how many of its words the best note shares, for the size of the store.
+- **A long prompt in the hook** was ordered by BM25 and the first stage together, also without the reranker, and whether to speak at all was decided by how many of its words the best note shares, for the size of the store. (Changed since, see [SIZES.md](SIZES.md).)
 - **A sentence of a long prompt** brings in a rule of its own only if that note is no longer than 300 characters.
 - The second look told a note of over 2,000 characters in part, too. Taken back after the runs below, see there.
 
@@ -84,35 +84,7 @@ Of a rule that was changed later the hook shows the new version in 9 of 100 case
 
 The blind test had stores of 147 to 168 memories, and one of 1,632. A replay of 72 recorded agent runs afterwards had stores of 1 to 7, with short notes: there the new hook lost notes that 0.24.0 showed at 13 of 20 long prompts. Among few memories no word is rare, so the rule on shared words turned nearly everything down.
 
-**Now, with fewer than 100 memories**, `recall` is as in 0.24.0, and the hook speaks when it did there, with the same memory first. Long notes are still shown in part, and the places after the first go by the whole prompt if the shared words are enough. From 100 on nothing changed: all 2,882 blind questions, asked again, get the same replies byte for byte. The replay is the same as 0.24.0 throughout.
-
-**This part was measured on development data only.** The development stores were cut to size at random, the note with the answer kept; long prompts only; 90 to 141 questions with an answer in each row, 105 to 168 of other projects, but only 12 to 36 about something not stored. In %: 0.24.0 / as in the blind test / now.
-
-| memories | hook shows the rule | speaks, nothing stored | speaks, other project's prompt | rule in `recall` |
-|---:|---:|---:|---:|---:|
-| 1 | 50 / 34 / 57 | 8 / 0 / 8 | 6 / 0 / 6 | 100 / 100 / 100 |
-| 3 | 30 / 69 / 55 | 33 / 3 / 33 | 11 / 7 / 11 | 96 / 98 / 96 |
-| 5 | 35 / 67 / 50 | 43 / 0 / 43 | 21 / 6 / 21 | 96 / 100 / 96 |
-| 10 | 37 / 70 / 54 | 47 / 20 / 53 | 22 / 13 / 22 | 96 / 99 / 96 |
-| 20 | 30 / 63 / 46 | 59 / 22 / 59 | 33 / 17 / 33 | 93 / 100 / 93 |
-| 50 | 20 / 51 / 42 | 73 / 57 / 80 | 41 / 19 / 41 | 91 / 94 / 91 |
-| 100 | 25 / 55 / 55 | 63 / 41 / 41 | 51 / 18 / 18 | 79 / 94 / 94 |
-| 190 | 13 / 56 / 56 | 52 / 52 / 52 | 44 / 15 / 15 | 72 / 91 / 91 |
-
-On these long notes the way of the blind test is the better one from 3 memories on. It is not used there because of short ones, of which this material has few.
-
-**Still open: short notes in larger stores.** The size of the store is only part of the cause. The 20 cases of the replay in which 0.24.0 found something, put into stores filled up with short notes of another project; how often its first note is shown:
-
-| memories | 0.24.0 | as in the blind test | now |
-|---:|---:|---:|---:|
-| 5 | 18 | 11 | 18 |
-| 20 | 17 | 11 | 17 |
-| 50 | 17 | 13 | 17 |
-| 90 | 17 | 12 | 17 |
-| 190 | 18 | 11 | 11 |
-| 1,000 | 15 | 11 | 11 |
-
-(20 cases, some of them the same prompt in several runs; nobody judged whether each note was needed. At 1,000 "now" was not run; from 100 on it is the same program path.) A mend there would change what the blind test measured, and needs a new one.
+The cause is not only the size of the store: a short note that is right shares few words with a long story in any store. The rule now goes by the length of the note and is the same for every size. It is described, with its development and a second blind test by length and size, in [SIZES.md](SIZES.md). The hook rows of the table above belong to the earlier rule.
 
 ## The outside test, second run on that set
 

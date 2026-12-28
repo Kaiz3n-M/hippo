@@ -389,12 +389,6 @@ const PIECE: usize = 240;
 /// How fast a place further down counts less in `fused`.
 const FUSE: f32 = 10.0;
 
-/// How many memories there must be for a long question to be read whole
-/// (`Engine::reads_long`). Among few no word is rare, and `words_enough` turns
-/// down a short memory that is right. Measured on development stores cut to
-/// size (eval/find).
-const FEW: usize = 100;
-
 /// Whether `query` is one of those of `LONG_QUESTION`.
 pub fn is_long(query: &str) -> bool {
     query.chars().nth(LONG_QUESTION).is_some()
@@ -422,11 +416,24 @@ fn fused(orders: &[Vec<i64>]) -> Vec<(f32, i64)> {
     out
 }
 
-/// For `Engine::words_enough`: what a memory must share with a long prompt for
-/// the hook to speak, as `.0 + .1 * ln(memories)`. On development reports, logs
-/// and tasks 9 in 10 of those that a memory answers have enough, at 190
-/// memories as at 1,160; of those from another project 2 in 10 (eval/find).
-const ENOUGH: (f32, f32) = (0.5, 0.4);
+/// What a memory must share with a long prompt to be shown by the hook for its
+/// words alone (`Engine::shared`), as `.0 + .1 * ln(memories)`: fewer memories
+/// make every word look common. Chosen, as the next three, on development
+/// prompts in stores of 5 to 500 memories, short and long ones (eval/find).
+const ENOUGH: (f32, f32) = (0.3, 0.5);
+/// Up to this many bytes a memory is read whole by the reranker beside the
+/// beginning of a long prompt, and its judgement counts.
+const SHORT: usize = 300;
+/// How much the shared words count beside that judgement, for what is above or
+/// below `ENOUGH`, and what a memory is given in advance; both for the share of
+/// the prompt that the reranker does not see, so that nothing jumps where a
+/// prompt begins to be a long one.
+const SHARED: f32 = 4.0;
+const SHARED_BASE: f32 = 2.9;
+/// Lowest score with which one clause of a prompt brings in a rule, and only a
+/// short one, when half of the prompt or more is unread: some clause of a
+/// report or a log is always near a "never".
+const CLAUSE_LONG: f32 = -1.0;
 /// The same for an agent that asked: 97 in 100 have it.
 const ENOUGH_ASKED: (f32, f32) = (0.3, 0.38);
 
@@ -1403,6 +1410,8 @@ pub struct Engine {
     pub params: Params,
     /// `params` as they were before a recall that widens them for itself.
     steady: Option<Params>,
+    /// The reranker leaves out memories longer than `SHORT` (`recall_long`).
+    short_only: bool,
     /// `view` while it is off (see `set_view_aside`).
     aside: Option<crate::project::View>,
     /// The repository hippo runs in: memories saved to its namespace record
@@ -1736,6 +1745,7 @@ impl Engine {
             ended: false,
             params: Params::default(),
             steady: None,
+            short_only: false,
             aside: None,
             code: None,
             view: None,
@@ -2205,21 +2215,27 @@ impl Engine {
         if let Some(r) = reranker.filter(|_| top >= p.skip_rerank_below) {
             cands.sort_by(|a, b| first_stage(&p, b).total_cmp(&first_stage(&p, a)));
             let n = p.rerank_n.min(cands.len());
-            let owned: Vec<String> = cands[..n]
+            // Those to be read, by their place among the best.
+            let short = |c: &Candidate| self.doc(c.id).is_some_and(|d| d.mem.text.len() <= SHORT);
+            let read: Vec<usize> = (0..n).filter(|&i| !self.short_only || short(&cands[i])).collect();
+            let owned: Vec<String> = read
                 .iter()
-                .filter_map(|c| self.doc(c.id))
+                .filter_map(|&i| self.doc(cands[i].id))
                 .map(|d| self.rerank_text(&searched(&d.mem.text, d.mem.key.as_deref()), q.asked.is_some()))
                 .collect();
-            let by_cues: Vec<(usize, String)> =
-                (0..n).filter_map(|i| Some((i, self.cue_text(cands[i].id, q.asked.is_some())?))).collect();
+            let by_cues: Vec<(usize, String)> = (0..read.len())
+                .filter_map(|i| Some((i, self.cue_text(cands[read[i]].id, q.asked.is_some())?)))
+                .collect();
             let texts: Vec<&str> =
                 owned.iter().chain(by_cues.iter().map(|c| &c.1)).map(String::as_str).collect();
-            let mut logits = r.score(query, &texts)?;
-            for ((i, _), l) in by_cues.iter().zip(logits.split_off(owned.len())) {
-                logits[*i] = logits[*i].max(l);
-            }
-            for (c, l) in cands.iter_mut().zip(logits) {
-                c.rr = Some(l);
+            if !texts.is_empty() {
+                let mut logits = r.score(query, &texts)?;
+                for ((i, _), l) in by_cues.iter().zip(logits.split_off(owned.len())) {
+                    logits[*i] = logits[*i].max(l);
+                }
+                for (i, l) in read.into_iter().zip(logits) {
+                    cands[i].rr = Some(l);
+                }
             }
         }
         Ok(cands)
@@ -2350,7 +2366,7 @@ impl Engine {
         if self.params.time_aware && when::parse(query, clock).is_some_and(|(_, rest)| is_generic(&rest)) {
             return Ok((self.recall_deep(nss, query, k, spread)?, Close::default()));
         }
-        if self.params.close && self.reads_long(nss, query) {
+        if self.params.close && Self::reads_long(query) {
             return self.asked_long(nss, query, k);
         }
         let saved = self.params;
@@ -2391,7 +2407,8 @@ impl Engine {
             }
         };
         let order = fused(&[by_words(&cands), second]);
-        let enough = self.words_enough(nss, query, &cands, ENOUGH_ASKED);
+        let best = cands.iter().map(|c| c.bm25).fold(0.0, f32::max);
+        let enough = Self::shared(query)(best) >= self.enough(nss, ENOUGH_ASKED);
         // Of the user's own, as few as beside any question about a project.
         let in_project = nss.iter().any(|ns| *ns != GLOBAL && *ns != "default");
         let mut room = match (in_project, about_user(query)) {
@@ -2899,42 +2916,96 @@ impl Engine {
     }
 
     /// Whether `query` is a long question to be read whole (`recall_long`,
-    /// `asked_long`): in English, and `nss` hold enough memories for it.
-    pub fn reads_long(&self, nss: &[&str], query: &str) -> bool {
-        is_long(query)
-            && crate::lang::of(query).is_none()
-            && nss.iter().map(|ns| self.live(ns)).sum::<usize>() >= FEW
+    /// `asked_long`), which is done in English.
+    pub fn reads_long(query: &str) -> bool {
+        is_long(query) && crate::lang::of(query).is_none()
     }
 
-    /// Whether the best of `cands` shares enough words with a long question: its
-    /// BM25 score, for how many different words there were to share and how
-    /// rare one can be.
-    fn words_enough(&self, nss: &[&str], query: &str, cands: &[Candidate], enough: (f32, f32)) -> bool {
+    /// How many words a memory with this BM25 score shares with a long question,
+    /// for how many different ones there were to share.
+    fn shared(query: &str) -> impl Fn(f32) -> f32 {
         // All words, also those that say nothing: a log has few of them, and
         // most of its own words are numbers that no memory could share.
         let words = query.split(|c: char| !c.is_alphanumeric() && c != '_').filter(|w| !w.is_empty());
         let n = words.map(str::to_lowercase).collect::<HashSet<_>>().len().max(1) as f32;
-        let memories = nss.iter().map(|ns| self.live(ns)).sum::<usize>().max(1) as f32;
-        let best = cands.iter().map(|c| c.bm25).fold(0.0, f32::max);
-        best / n.sqrt() >= enough.0 + enough.1 * memories.ln()
+        move |bm25| bm25 / n.sqrt()
     }
 
-    /// `recall` for a long question (`is_long`), for the prompt hook: by its
-    /// words and its meaning as the first stage reads them, all of it, where
-    /// the reranker would read the beginning. Whether to say anything at all
-    /// is decided by the words the best memory shares with it (`words_enough`).
-    pub fn recall_long(&mut self, nss: &[&str], query: &str, k: usize) -> Result<Vec<Hit>> {
-        let cands = self.first_stage_of(nss, query)?;
-        let p = self.params;
-        let order = fused(&[by_words(&cands), by_score(&cands, |c| Some(first_stage(&p, c)))]);
-        let hits = order
-            .into_iter()
-            .filter_map(|(score, id)| Some(Hit { memory: self.doc(id)?.mem.clone(), score }));
-        let mut hits: Vec<Hit> =
-            hits.filter(|h| crate::stack::asks::fits(query, &h.memory)).take(k).collect();
-        if !self.words_enough(nss, query, &cands, ENOUGH) {
-            hits.iter().for_each(|h| self.trace.put(h.memory.id, Why::Check));
-            hits.clear();
+    /// How much is enough of it among the memories of `nss`.
+    fn enough(&self, nss: &[&str], line: (f32, f32)) -> f32 {
+        line.0 + line.1 * (nss.iter().map(|ns| self.live(ns)).sum::<usize>().max(1) as f32).ln()
+    }
+
+    /// The memories that share a word with `query`, with their BM25, best first.
+    fn bm25(&mut self, nss: &[&str], query: &str) -> Result<Vec<(i64, f32)>> {
+        for ns in nss {
+            self.index(ns)?;
+        }
+        let hidden = self.hidden()?;
+        let keep = |m: &Memory| !hidden.contains(&m.id);
+        let words = text::words(query);
+        let mut out = Vec::new();
+        for idx in nss.iter().filter_map(|ns| self.indexes.get(*ns)) {
+            let terms: Vec<Option<u32>> = words.iter().map(|(_, s)| idx.vocab.get(s)).collect();
+            let idfs: Vec<f32> = terms.iter().map(|&t| idx.idf(t)).collect();
+            let found = bm25_of(idx, &terms, &idfs, if hidden.is_empty() { None } else { Some(&keep) });
+            out.extend(
+                found.scored().into_iter().map(|(i, s)| (idx.docs[i].mem.id, s)).filter(|x| x.1 > 0.0),
+            );
+        }
+        out.sort_by(|a, b| b.1.total_cmp(&a.1).then(b.0.cmp(&a.0)));
+        Ok(out)
+    }
+
+    /// `recall` for a long prompt (`reads_long`), for the hook. The reranker
+    /// reads the prompt's `beginning` and about as much of a memory: a short one
+    /// it can judge, together with the words it shares with the whole prompt; a
+    /// long one is judged by these alone. If any of them will do, or there is a
+    /// rule for one of the prompt's clauses (`rules` finds these), what is left of `k` goes to
+    /// those that share the most words.
+    pub fn recall_long(
+        &mut self,
+        nss: &[&str],
+        beginning: &str,
+        whole: &str,
+        rules: impl FnOnce(&mut Self) -> Result<Vec<Hit>>,
+        k: usize,
+    ) -> Result<Vec<Hit>> {
+        let words = self.bm25(nss, whole)?;
+        let (shared, enough) = (Self::shared(whole), self.enough(nss, ENOUGH));
+        let bm25: HashMap<i64, f32> = words.iter().copied().collect();
+        // Its judgement stands by itself as far as it saw the prompt.
+        let unread = 1.0 - beginning.chars().count() as f32 / whole.chars().count().max(1) as f32;
+        let unread = unread.max(0.0);
+        self.short_only = true;
+        let found = self.search(nss, beginning);
+        self.short_only = false;
+        let (mut cands, hints) = found?;
+        cands.retain(|c| self.doc(c.id).is_some_and(|d| d.mem.text.len() <= SHORT));
+        for c in cands.iter_mut() {
+            let more = shared(bm25.get(&c.id).copied().unwrap_or(0.0)) - enough;
+            c.rr = c.rr.map(|rr| rr + unread * (SHARED * more + SHARED_BASE));
+        }
+        let mut hits = self.matches(nss, beginning, cands, &hints, k, Spread::Close)?;
+        let add = |hits: &mut Vec<Hit>, h: Hit| {
+            if hits.len() < k && hits.iter().all(|x| x.memory.id != h.memory.id) {
+                hits.push(h);
+            }
+        };
+        let t = self.threshold();
+        let t = t + (CLAUSE_LONG - t).max(0.0) * (2.0 * unread).min(1.0);
+        // Not looked for when there is no place left: they take a rerank.
+        let rules = if hits.len() < k { rules(self)? } else { vec![] };
+        let rules = rules.into_iter().filter(|h| h.score >= t && h.memory.text.len() <= SHORT);
+        rules.for_each(|h| add(&mut hits, h));
+        let best = words.first().map_or(0.0, |w| shared(w.1));
+        let rest =
+            words.iter().filter_map(|(id, _)| Some(Hit { memory: self.doc(*id)?.mem.clone(), score: 0.0 }));
+        let rest = rest.filter(|h| crate::stack::asks::fits(whole, &h.memory)).take(k);
+        if hits.is_empty() && best < enough {
+            rest.for_each(|h| self.trace.put(h.memory.id, Why::Check));
+        } else {
+            rest.for_each(|h| add(&mut hits, h));
         }
         Ok(hits)
     }
@@ -4854,6 +4925,33 @@ fn score_candidates(idx: &NsIndex, q: &Query, per_side: usize, near: Option<&Nea
     score_with(idx, q, per_side, None, near)
 }
 
+/// The lexical side: BM25 over the inverted index, summed term by term in
+/// query order. A long query over a large index touches much of it: then
+/// the sums go in an array instead of a map (the same sums either way).
+fn bm25_of(
+    idx: &NsIndex,
+    qterms: &[Option<u32>],
+    idfs: &[f32],
+    keep: Option<&(dyn Fn(&Memory) -> bool + Sync)>,
+) -> Bm25 {
+    let avg_len = (idx.total_len as f32 / idx.alive.max(1) as f32).max(1.0);
+    let touches: usize = qterms.iter().flatten().map(|&t| idx.postings[t as usize].len()).sum();
+    let mut bm25 = Bm25::new(idx.docs.len(), touches);
+    for (&t, &idf) in qterms.iter().zip(idfs) {
+        let Some(t) = t else { continue };
+        for &(d, c) in &idx.postings[t as usize] {
+            let d = d as usize;
+            if !idx.live[d] || keep.is_some_and(|k| !k(&idx.docs[d].mem)) {
+                continue;
+            }
+            let tf = c as f32;
+            let norm = tf * 2.2 / (tf + 1.2 * (0.25 + 0.75 * idx.lens[d] as f32 / avg_len));
+            bm25.add(d, idf * norm);
+        }
+    }
+    bm25
+}
+
 /// First stage over the memories that pass `keep`, if given (applied
 /// before the per-side cut, so a filter never empties a list the others
 /// would fill).
@@ -4867,29 +4965,11 @@ fn score_with(
     // Query terms by vocabulary id; a term no memory has matches nothing.
     let qterms: Vec<Option<u32>> = q.words.iter().map(|(_, s)| idx.vocab.get(s)).collect();
     let qemb = &q.emb[..];
-    let n = idx.alive.max(1) as f32;
-    let avg_len = (idx.total_len as f32 / n).max(1.0);
     let idfs: Vec<f32> = qterms.iter().map(|&t| idx.idf(t)).collect();
     let idf_total: f32 = idfs.iter().sum();
     let id_of = |i: usize| idx.docs[i].mem.id;
 
-    // Lexical side: BM25 over the inverted index, summed term by term in
-    // query order. A long query over a large index touches much of it: then
-    // the sums go in an array instead of a map (the same sums either way).
-    let touches: usize = qterms.iter().flatten().map(|&t| idx.postings[t as usize].len()).sum();
-    let mut bm25 = Bm25::new(idx.docs.len(), touches);
-    for (&t, &idf) in qterms.iter().zip(&idfs) {
-        let Some(t) = t else { continue };
-        for &(d, c) in &idx.postings[t as usize] {
-            let d = d as usize;
-            if !idx.live[d] || keep.is_some_and(|k| !k(&idx.docs[d].mem)) {
-                continue;
-            }
-            let tf = c as f32;
-            let norm = tf * 2.2 / (tf + 1.2 * (0.25 + 0.75 * idx.lens[d] as f32 / avg_len));
-            bm25.add(d, idf * norm);
-        }
-    }
+    let bm25 = bm25_of(idx, &qterms, &idfs, keep);
     let lex = best(bm25.scored(), per_side, id_of);
 
     // Semantic side: cosine against every live vector (they are normalised).

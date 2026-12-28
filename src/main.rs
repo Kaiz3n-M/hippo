@@ -1111,14 +1111,9 @@ fn run_hook(
             let query: String = input.prompt.chars().take(hook::QUERY_CHARS).collect();
             engine.as_english = crate::lang::of(&query).is_some_and(|l| crate::lang::hook(l, 0).is_none());
             let mut worth = false;
-            // A long one is matched by its words (`Engine::recall_long`): the
-            // reranker is only for its clauses and the playbooks.
-            let long = engine.reads_long(&scope, input.prompt.trim());
             if rerank_ok && switch.is_none() {
-                for (i, q) in std::iter::once(query).chain(hook::clauses(&input.prompt)).enumerate() {
-                    if !(long && i == 0) && engine.worth_reranking(&scope, &q)?
-                        || engine.playbooks_worth_reranking(&scope, &q)?
-                    {
+                for q in std::iter::once(query).chain(hook::clauses(&input.prompt)) {
+                    if engine.worth_reranking(&scope, &q)? || engine.playbooks_worth_reranking(&scope, &q)? {
                         worth = true;
                         break;
                     }
