@@ -20,11 +20,11 @@ In use it can happen only from the evening, west of Greenwich, until midnight. A
 
 - Left out, the five make it 13, 15 and 16 of 17. That is arithmetic, not a measurement.
 - Three marks for "stored" are off (one yes that should be no, one the other way round, one that asks for the former value where only the new one was stored). None changes a bar.
-- In 5 of the 34 cases with capture, old and new value stand side by side and neither is marked as replaced (Per and Liv twice, the chlorine truck twice, Noor). The agent took the newer note in four.
+- In 5 of the 34 cases with capture, old and new value stand side by side and neither is marked as replaced (Per and Liv twice, the chlorine truck twice, Noor). Four of the five were answered right all the same.
 - No file and no question led to a wrong answer.
 - 17 facts show what can go wrong. They do not carry a rate: 13 of 17 is anything from 50 to 93 %.
 
-**Older material.** [eval/capture2](../capture2/README.md), capture, five projects, days weeks back: 42 of 48 changed values right. Where the reply held an "Until" ending it was 35 of 36, so the ending itself does no harm. Of the six wrong ones, three are changed habits of the developer that the reading model did not write down, two a former value that was not stored or not linked, one a detail.
+**Older material.** [eval/capture2](../capture2/README.md), capture, five projects, days weeks back: 42 of 48 changed values right. Where the reply held an "Until" ending it was 35 of 36, so the ending itself does no harm. Of the six wrong ones, three are changed habits of the developer that never reached the store, two a former value that was not stored or not linked, one a detail.
 [eval/save](../save/README.md), 0.23.0's build: 14 of 15.
 
 ## The question and the rule of the trial, written before it was run
@@ -58,9 +58,9 @@ Seven calls before those went to a mistake of the program (the copied store did 
 - **It is the cause**: 44 % with the clock of the test, 100 % three weeks later.
 - **The remedy misses its bar** (+17, not +20) and so is not proposed. It is commit b515097, taken out again. All six errors in the evening are one fact, the soldering table, in both arms: its ending is in the present tense ("Dagfinn runs").
 - The answer lost in capture2 gave a guess that had been given up as a second cause. One answer is no proof, but the day does help to tell former from present.
-- **The wording does not reach the root.** Also with "Before that", 11 of 18 evening answers doubt the note because it is dated tomorrow. hippo counts in UTC days: in the notes' dates, in "before (day)", in `expires`, and in the day of the session that the reading model is told, from which it works out "tomorrow". That last one, read in the code and not tried, can store a wrong date.
+- **The wording does not reach the root.** Also with "Before that", 11 of 18 evening answers remark that the note is dated tomorrow or may be wrong (counted by pattern). hippo counts in UTC days: in the notes' dates, in "before (day)", in `expires`, and in the day of the session that the reading model is told, from which it works out "tomorrow". That last one, read in the code and not tried, can store a wrong date.
 
-241 model calls, $0.19 for the sessions at list price; none cut off, nothing refused by the fence. The marks are Sonnet's; the author has read the wrong ones and those of the same day.
+241 model calls, $0.19 at list price for the 216 sessions that count; none cut off, nothing refused by the fence. The marks are Sonnet's; the author has read the beginning of nearly all answers, and the wrong ones further. The 28 shell commands of the capture2 sessions were not kept, so they were not read; the fence was tried beforehand, six attempts of six refused.
 
 ## Not checked
 
