@@ -4278,7 +4278,9 @@ impl Engine {
             }
             i += 1;
         }
-        for (id, g, tidied) in from.iter().filter(|_| !undo && by.is_none()) {
+        // What goes only as the team has it as replaced may come back.
+        let back = |g: &i64| !undo || go.iter().position(|x| x == g).is_some_and(|i| !undone[i]);
+        for (id, g, tidied) in from.iter().filter(|f| by.is_none() && back(&f.1)) {
             crate::team::freed(&tx, *id, *g, *tidied)?;
         }
         for g in &go {

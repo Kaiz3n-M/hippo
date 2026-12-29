@@ -183,8 +183,16 @@ impl Entry {
         serde_json::to_string(self).expect("plain data")
     }
 
-    fn tombstone(id: &str) -> Self {
-        Entry { id: id.to_string(), deleted: true, ..Default::default() }
+    /// Nothing is left of it but which line of the same memory was the first.
+    fn tombstone(&self) -> Self {
+        Entry { id: self.id.clone(), deleted: true, again: self.again.clone(), ..Default::default() }
+    }
+
+    /// Line `sid` is deleted.
+    fn delete(entries: &mut BTreeMap<String, Entry>, sid: &str) {
+        if let Some(e) = entries.get_mut(sid) {
+            *e = e.tombstone();
+        }
     }
 
     fn of(sid: &str, m: &Memory) -> Self {
@@ -410,7 +418,7 @@ pub fn parse(text: &str) -> (BTreeMap<String, Entry>, usize) {
             continue;
         }
         if e.deleted {
-            e = Entry::tombstone(&e.id);
+            e = e.tombstone();
         } else {
             e.key = e.key.as_deref().map(normalise).filter(|k| !k.is_empty());
             e.text = e.text.as_deref().map(normalise).filter(|t| !t.is_empty());
@@ -424,7 +432,7 @@ pub fn parse(text: &str) -> (BTreeMap<String, Entry>, usize) {
             }
         }
         // Of two alike, the one with cues: they may be added later.
-        let rank = |e: &Entry| (e.stage(), !e.cues.is_empty(), e.line());
+        let rank = |e: &Entry| (e.stage(), !e.cues.is_empty(), e.again.is_some(), e.line());
         match out.get(&e.id) {
             Some(old) if rank(old) >= rank(&e) => {}
             _ => {
@@ -683,6 +691,9 @@ pub fn undone_by(conn: &Connection, old: i64, gone: &[i64], before: bool) -> Res
     let due = before && conn.prepare_cached(due)?.exists([old])?;
     let between = "SELECT 1 FROM team_memories t JOIN memories m ON m.id = memory_id
                    WHERE t.namespace = ?1 AND sid = ?2 AND state != ?3 AND memory_id != ?4";
+    let away = "SELECT 1 FROM team_memories t JOIN team_wrote w USING (memory_id)
+                WHERE t.namespace = ?1 AND sid = ?2 AND state != ?3 AND own = 0
+                  AND NOT EXISTS (SELECT 1 FROM memories m WHERE m.id = t.memory_id)";
     // Through every line it had, and every line of what stood between.
     let mut look: Vec<(String, String, String)> = mine.into_iter().map(|m| (m.0, m.1.clone(), m.1)).collect();
     let mut seen = HashSet::new();
@@ -705,7 +716,10 @@ pub fn undone_by(conn: &Connection, old: i64, gone: &[i64], before: bool) -> Res
                 for (ns, sid, state) in &same {
                     holds |= *state < PRIVATE && by(conn, ns, sid)?.is_none();
                 }
-                // One that stood between and is here holds again itself.
+                // One that stood between and is here holds again itself; so does a teammate's
+                // that this store does not have (`lift`).
+                let missing = by(conn, &ns, &to)?.is_some_and(|b| !b.is_empty() && b != UNDONE);
+                holds |= missing && conn.prepare_cached(away)?.exists(params![ns, to, PRIVATE])?;
                 holds |= conn.prepare_cached(between)?.exists(params![ns, to, PRIVATE, old])?;
                 if !holds {
                     look.extend(same.into_iter().map(|s| (s.0, s.1, from.clone())));
@@ -999,9 +1013,10 @@ pub fn again(conn: &Connection, ids: &[i64]) -> Result<()> {
     conn.execute_batch(SCHEMA)?;
     for id in ids {
         if conn.execute("DELETE FROM team_taken WHERE memory_id = ?1", [id])? > 0 {
-            let q = "INSERT OR IGNORE INTO team_again (memory_id, first)
-                     SELECT memory_id, sid FROM team_memories WHERE memory_id = ?1 AND state = ?2
-                     ORDER BY synced_at DESC, rowid DESC LIMIT 1";
+            let q = "INSERT INTO team_again (memory_id, first, line)
+                     SELECT memory_id, sid, sid FROM team_memories WHERE memory_id = ?1 AND state = ?2
+                     ORDER BY synced_at DESC, rowid DESC LIMIT 1
+                     ON CONFLICT (memory_id) DO UPDATE SET line = excluded.line";
             conn.execute(q, [*id, PRIVATE])?;
             let q = "UPDATE team_memories SET state = ?2 WHERE memory_id = ?1 AND state = ?3 AND sid =
                          (SELECT sid FROM team_memories WHERE memory_id = ?1 AND state = ?3
@@ -1261,6 +1276,9 @@ pub fn sync(engine: &mut Engine, ns: &str, root: &Path) -> Result<Report> {
     settle(&mut entries);
     import(engine, ns, &entries, &mut report)?;
     export(engine, ns, &mut entries, &mut report)?;
+    if behind_again(engine, ns)? {
+        export(engine, ns, &mut entries, &mut report)?;
+    }
     settle(&mut entries);
     note_over(engine, ns, &entries)?;
     let after = render(&entries);
@@ -1271,6 +1289,31 @@ pub fn sync(engine: &mut Engine, ns: &str, root: &Path) -> Result<Report> {
     let sig = signature(engine, ns, after.as_bytes(), share_all)?;
     engine.conn().execute("UPDATE team_repos SET seen = ?1 WHERE namespace = ?2", params![sig, ns])?;
     Ok(report)
+}
+
+/// What was live only as a teammate's note that it stood behind had gone, goes behind
+/// that again as it is back, also if both came in one sync.
+fn behind_again(engine: &mut Engine, ns: &str) -> Result<bool> {
+    let q = "SELECT f.memory_id, max(a.memory_id), f.tidied FROM team_freed f JOIN team_again a ON a.first = f.sid
+             JOIN memories m ON m.id = a.memory_id
+             WHERE m.namespace = ?1 AND m.superseded_by IS NULL AND a.memory_id != f.memory_id
+             GROUP BY f.memory_id";
+    let back: Vec<(i64, i64, bool)> = engine
+        .conn()
+        .prepare_cached(q)?
+        .query_map([ns], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    let mut any = false;
+    for (id, by, tidied) in back {
+        engine.conn().execute("DELETE FROM team_freed WHERE memory_id = ?1", [id])?;
+        if row(engine, id)?.is_some_and(|r| r.0 == ns && r.2.is_none()) && engine.supersede(ns, id, by)? {
+            any = true;
+            if tidied {
+                engine.tag_tidied(id)?;
+            }
+        }
+    }
+    Ok(any)
 }
 
 fn write_atomic(path: &Path, text: &str) -> Result<()> {
@@ -1404,11 +1447,16 @@ fn export(
                 continue;
             }
             if t.state == PRIVATE {
+                // Live again without an undo (what had replaced it ended): a later undo of
+                // something else does not share it.
+                let q = "DELETE FROM team_taken WHERE memory_id = ?1 AND EXISTS
+                             (SELECT 1 FROM memories WHERE id = ?1 AND superseded_by IS NULL)";
+                engine.conn().prepare_cached(q)?.execute([t.mid])?;
                 // One that the team replaced is over as it is, and may be brought back.
                 let kept = "SELECT 1 FROM team_kept WHERE memory_id = ?1";
                 let kept = entry_stage == Some(1) && engine.conn().prepare_cached(kept)?.exists([t.mid])?;
                 if entry_stage.is_some_and(|s| s < 2) && !kept {
-                    entries.insert(t.sid.clone(), Entry::tombstone(&t.sid));
+                    Entry::delete(entries, &t.sid);
                     report.ended += 1;
                 }
                 continue;
@@ -1416,7 +1464,7 @@ fn export(
             let Some((mns, m, sup)) = row(engine, t.mid)? else {
                 // Forgotten here.
                 if entry_stage.is_some_and(|s| s < 2) {
-                    entries.insert(t.sid.clone(), Entry::tombstone(&t.sid));
+                    Entry::delete(entries, &t.sid);
                     report.ended += 1;
                 }
                 // Known from now on as forgotten: another worktree or branch
@@ -1441,9 +1489,7 @@ fn export(
                     && was.as_ref().is_some_and(|w| w.2.as_ref() == Some(&t.sid));
             if brought && line.is_some_and(|e| e.deleted) && theirs(engine.conn(), t.mid)? {
                 // Its writer took it back meanwhile, which was read only now.
-                if entries.contains_key(&t.sid) {
-                    entries.insert(t.sid.clone(), Entry::tombstone(&t.sid));
-                }
+                Entry::delete(entries, &t.sid);
                 set_mapping(engine, ns, &t.sid, t.mid, OVER)?;
                 engine.conn().execute("UPDATE team_again SET line = NULL WHERE memory_id = ?1", [m.id])?;
                 continue;
@@ -1561,7 +1607,7 @@ fn export(
                         // Not to be shared: the user has not said so, a
                         // secret, or for a while.
                         None if mine => {
-                            entries.insert(t.sid.clone(), Entry::tombstone(&t.sid));
+                            Entry::delete(entries, &t.sid);
                             set_mapping(engine, ns, &t.sid, t.mid, PRIVATE)?;
                             let c = engine.conn();
                             c.execute("INSERT OR IGNORE INTO team_taken (memory_id) VALUES (?1)", [t.mid])?;
@@ -1653,6 +1699,10 @@ fn import(
                     engine.conn().execute("INSERT OR IGNORE INTO team_met (memory_id) VALUES (?1)", [d])?;
                 }
                 set_mapping(engine, ns, &e.id, d, SYNCED)?;
+                if let Some(first) = &e.again {
+                    let q = "INSERT OR IGNORE INTO team_again (memory_id, first) VALUES (?1, ?2)";
+                    engine.conn().execute(q, params![d, first])?;
+                }
             }
             None => {
                 engine.set_created_at(ns, o.id, at)?;
@@ -1669,19 +1719,6 @@ fn import(
                     let c = engine.conn();
                     let q = "INSERT OR IGNORE INTO team_again (memory_id, first) VALUES (?1, ?2)";
                     c.execute(q, params![o.id, first])?;
-                    let freed: Vec<(i64, bool)> = c
-                        .prepare_cached("DELETE FROM team_freed WHERE sid = ?1 RETURNING memory_id, tidied")?
-                        .query_map([first], |r| Ok((r.get(0)?, r.get(1)?)))?
-                        .collect::<rusqlite::Result<_>>()?;
-                    for (id, tidied) in freed {
-                        engine.conn().execute("DELETE FROM team_freed WHERE memory_id = ?1", [id])?;
-                        if row(engine, id)?.is_some_and(|r| r.0 == ns && r.2.is_none())
-                            && engine.supersede(ns, id, o.id)?
-                            && tidied
-                        {
-                            engine.tag_tidied(id)?;
-                        }
-                    }
                 }
             }
         }
@@ -1762,6 +1799,10 @@ fn brought_back(
             Some(_) if mine || !e.live() => SYNCED,
             _ => continue,
         };
+        if e.live() {
+            // It holds by a line of its own, also if what it stood behind is back too.
+            engine.conn().execute("DELETE FROM team_freed WHERE memory_id = ?1", [t.mid])?;
+        }
         if engine.conn().execute("DELETE FROM team_kept WHERE memory_id = ?1", [t.mid])? > 0
             && state == SYNCED
         {
@@ -2046,8 +2087,7 @@ pub fn share(engine: &mut Engine, ns: &str, ids: &[i64]) -> Result<Vec<Memory>> 
     for m in &out {
         let id = m.id;
         wrote(engine, id, true)?;
-        for t in ["team_met", "team_taken", "team_kept", "team_alone", "team_again", "team_freed", "team_due"]
-        {
+        for t in ["team_met", "team_taken", "team_kept", "team_alone", "team_freed", "team_due"] {
             engine.conn().execute(&format!("DELETE FROM {t} WHERE memory_id = ?1"), [id])?;
         }
         let existing: Option<(String, i64)> = engine
@@ -2062,6 +2102,7 @@ pub fn share(engine: &mut Engine, ns: &str, ids: &[i64]) -> Result<Vec<Memory>> 
             Some((_, SYNCED | PENDING)) => {}
             Some((s, _)) => {
                 // Shared again after being unshared: a fresh line.
+                engine.conn().execute("DELETE FROM team_again WHERE memory_id = ?1", [id])?;
                 unmap(engine, ns, &s)?;
                 set_mapping(engine, ns, &sid(m, 0), id, PENDING)?;
             }

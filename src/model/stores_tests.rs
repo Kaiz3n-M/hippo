@@ -215,14 +215,31 @@ impl Person {
 
 fn sync(p: &mut Person, other: &Person, remote: &mut String) {
     let file = team::file_in(&p.root);
+    let before = p.rows();
     team::sync(&mut p.e, NS, &p.root).unwrap();
     // As git merges it: the lines of both.
     remote.push_str(&std::fs::read_to_string(&file).unwrap());
     std::fs::write(&file, &*remote).unwrap();
     team::sync(&mut p.e, NS, &p.root).unwrap();
     *remote = std::fs::read_to_string(&file).unwrap();
+    // What they had replaced by a teammate's note, which its writer deleted, holds again.
+    let after = p.rows();
+    let there = |id: i64| after.iter().any(|r| r.0 == id);
+    for r in before.iter().filter(|r| r.1.is_some_and(|by| !there(by))) {
+        if after.iter().any(|a| a.0 == r.0 && a.1.is_none()) {
+            p.back.remove(&r.3);
+        }
+    }
     p.written.clone_from(&p.back);
-    p.known.clone_from(&other.written);
+    p.known = &other.written - &crossed(remote);
+}
+
+/// Each replaced the one by the other at the same time: either may hold then.
+fn crossed(remote: &str) -> HashSet<String> {
+    let lines = team::parse(remote).0;
+    let by = |e: &team::Entry| e.superseded_by.as_ref().and_then(|s| lines.get(s)).cloned();
+    let both = lines.values().filter(|e| by(e).is_some_and(|b| b.superseded_by.as_ref() == Some(&e.id)));
+    both.filter_map(|e| e.text.clone()).collect()
 }
 
 fn wrong(p: &Person) -> Option<String> {
@@ -296,7 +313,9 @@ fn holds(two: &[&mut Person; 2], remote: &str) -> [Vec<String>; 3] {
     let at = |p: &Person| {
         let live = p.rows().into_iter().filter(|r| r.1.is_none());
         let mut v: Vec<String> = live.map(|r| format!("{:?} {}", r.4, r.3)).collect();
+        // Two that say the same say no more than one.
         v.sort();
+        v.dedup();
         v
     };
     let mut file: Vec<String> = team::parse(remote)
@@ -319,7 +338,7 @@ fn undone(
     did: &mut impl FnMut(String),
 ) -> Option<String> {
     let mut level = |two: &mut [&mut Person; 2]| {
-        for i in [0, 1, 0, 1] {
+        for i in [0, 1, 0, 1, 0, 1] {
             let [a, b] = two;
             if i == 0 { sync(a, b, remote) } else { sync(b, a, remote) }
         }
@@ -422,7 +441,7 @@ fn undone(
         }
     }
     let mut level = |two: &mut [&mut Person; 2]| {
-        for i in [0, 1, 0, 1] {
+        for i in [0, 1, 0, 1, 0, 1] {
             let [a, b] = two;
             if i == 0 { sync(a, b, remote) } else { sync(b, a, remote) }
         }
@@ -435,9 +454,9 @@ fn undone(
         p.own.retain(|i, _| there.contains(i));
         p.written.clone_from(&p.back);
     }
-    let known = two[0].back.clone();
-    two[0].known.clone_from(&two[1].back);
-    two[1].known = known;
+    let crossed = crossed(remote);
+    two[0].known = &two[1].back - &crossed;
+    two[1].known = &two[0].back - &crossed;
     if let Some(i) = lies {
         return Some(format!("6 SAID TO HOLD #{i}"));
     }
@@ -496,7 +515,17 @@ fn one(seed: u64, dir: &Path) -> Option<(String, String)> {
             }
             6 => {
                 did("deletes what has ended".into());
+                let before = p.rows();
                 p.e.purge_expired(None).unwrap();
+                // Their own that it stood in front of holds again, for the other too.
+                let live = p.live(false);
+                for r in before.iter().filter(|r| r.1.is_some() && live.contains(&r.0)) {
+                    if p.own.contains_key(&r.0) {
+                        for back in [&mut p.back, &mut p.written, &mut q.known] {
+                            back.remove(&r.3);
+                        }
+                    }
+                }
             }
             7 | 8 => {
                 if let (Some(a), Some(b)) = (d.of(&live), d.of(&live)) {
@@ -538,16 +567,29 @@ fn one(seed: u64, dir: &Path) -> Option<(String, String)> {
                 let run = 1 + d.below(p.runs.max(1) as usize) as i64;
                 did(format!("undoes reading {run}"));
                 p.tidied = p.tagged();
-                let q = "SELECT memory_id FROM capture_saved WHERE run = ?1";
+                let sql = "SELECT memory_id FROM capture_saved WHERE run = ?1";
                 let read = |r: &rusqlite::Row| r.get::<_, i64>(0);
                 let c = p.e.conn();
-                let its: HashSet<i64> = match c.prepare(q) {
-                    Ok(mut q) => q.query_map([run], read).unwrap().map(Result::unwrap).collect(),
+                let mut its: HashSet<i64> = match c.prepare(sql) {
+                    Ok(mut s) => s.query_map([run], read).unwrap().map(Result::unwrap).collect(),
                     Err(_) => HashSet::new(),
                 };
                 let before = p.rows();
                 undo(&mut p.e, Some(run), p.now).unwrap();
+                // And what went along with them.
+                let there: HashSet<i64> = p.rows().iter().map(|r| r.0).collect();
+                its.extend(before.iter().map(|r| r.0).filter(|i| !there.contains(i)));
                 p.holds_again(&before, &its);
+                // For the team too, whoever wrote it, and whoever had replaced it by that.
+                let live = p.live(false);
+                for r in
+                    before.iter().filter(|r| r.1.is_some_and(|by| its.contains(&by)) && live.contains(&r.0))
+                {
+                    // Theirs is shared with the next sync, if all is.
+                    for back in [&mut p.back, &mut q.back, &mut q.written, &mut p.known] {
+                        back.remove(&r.3);
+                    }
+                }
             }
             13 | 14 => {
                 if let Some(id) = some {

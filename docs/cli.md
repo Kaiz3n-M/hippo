@@ -491,7 +491,7 @@ memory's time, so new memories are added at the end:
   if it had none: a replaced memory gets
   `superseded_by`, a forgotten one becomes `{"id":…,"deleted":true}` (its text
   leaves the file, though not git history). A value that an undo brings back gets a new line, with `again`: the id of its
-  first one. A hippo-mem before 0.29 reads that as a new memory. If a merge keeps two versions of
+  first one, which stays when that line is deleted. A hippo-mem before 0.29 reads that as a new memory. If a merge keeps two versions of
   a line, the more final one wins.
 - `hippo-mem team init` also writes `.hippo/.gitattributes` with
   `memories.jsonl merge=union`, so git keeps both sides when two people add
