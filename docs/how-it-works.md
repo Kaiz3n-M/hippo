@@ -433,7 +433,7 @@ itself.
 - **When a later note says otherwise.** A step that a newer note gives another
   value for (a time, a version, a host, a path, a name) is shown with it:
   `3. Wait 10 minutes for the mirror (newer note #45: The mirror takes 25
-  minutes now)`. Saving such a note also tells the agent which step to
+  minutes now)`. A note of more than 600 characters is only named there. Saving such a note also tells the agent which step to
   correct. Newer means saved after the step was last changed, and dated so
   too: an old note imported later is not, and changing another step, or
   rewriting the playbook with this step as it was, leaves the mark. Dates

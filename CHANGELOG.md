@@ -58,6 +58,9 @@ them unused, recall gives the same replies as 0.28.0, but for what is under Chan
 
 ### Fixed
 
+- A playbook step that a newer note contradicts was shown with the note's first 200 characters,
+  cut without a sign. The note is now shown whole, up to 600 characters, or only named, with how to
+  read it. A similar memory that the reply to `remember` cuts ends in "…".
 - When Claude Code stops, hippo-mem asks once whether something of a long session should be
   saved, if nothing was. What it had itself read in the project's manifests counted as saved, so
   in the first session of a project the question could stay out. It no longer counts.

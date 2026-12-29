@@ -359,7 +359,7 @@ fn clip(question: String) -> String {
 /// Of a similar memory, enough to tell which one it is.
 fn start_of(text: String) -> String {
     match text.char_indices().nth(600) {
-        Some((i, _)) => format!("{} […]", &text[..i]),
+        Some((i, _)) => format!("{}…", text[..i].trim_end()),
         None => text,
     }
 }
@@ -1962,7 +1962,7 @@ mod tests {
         };
         assert!(save(&long).await.unwrap_err().message.contains("at most 20000"));
         assert_eq!(start_of("é".repeat(600)), "é".repeat(600));
-        assert_eq!(start_of("é".repeat(601)), format!("{} […]", "é".repeat(600)));
+        assert_eq!(start_of("é".repeat(601)), format!("{}…", "é".repeat(600)));
     }
 
     #[test]

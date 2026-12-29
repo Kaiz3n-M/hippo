@@ -261,6 +261,9 @@ pub fn step_against(text: &str, note: &str) -> Option<usize> {
     (sure > 0).then_some(i)
 }
 
+/// A note of so many characters is shown whole beside the step.
+const WHOLE: usize = 600;
+
 /// For the steps of playbook `m`, the newest later note that gives another
 /// value, ready to show.
 pub fn notes(e: &Engine, m: &Memory) -> HashMap<usize, String> {
@@ -283,9 +286,9 @@ pub fn notes(e: &Engine, m: &Memory) -> HashMap<usize, String> {
             && newer(&n, i)
             && inject::flag(&n.text).is_none()
         {
-            // Masked before it is cut: half a key is not recognised.
-            let t = secrets::redact(&n.text).0;
-            let t: String = t.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(200).collect();
+            // Whole or only named: a part could leave out what takes it back.
+            let t = secrets::redact(&n.text).0.split_whitespace().collect::<Vec<_>>().join(" ");
+            let t = if t.chars().count() <= WHOLE { t } else { crate::named::named(&n).text };
             out.entry(i).or_insert_with(|| {
                 format!("newer note #{}{}: {t}", n.id, crate::paths::shown(e.conn(), n.id))
             });
@@ -325,6 +328,27 @@ mod tests {
 
     fn save(e: &mut Engine, text: &str, replaces: Option<i64>) -> i64 {
         playbook::save(e, "p", text, None, &[], replaces, &Default::default(), None).unwrap().outcome.id
+    }
+
+    #[test]
+    fn a_newer_note_is_shown_whole_or_only_named() {
+        let mut e = Engine::in_memory(None).unwrap();
+        let a = save(&mut e, P, None);
+        let note = |n: usize| {
+            let t = format!("The mirror wait is 25 minutes now, says {}", "logbook".repeat(100));
+            let end = " Only on Mondays";
+            format!("{}{end}", t.chars().take(n - end.len()).collect::<String>())
+        };
+        let b = e.remember("p", &note(600), None, &[], None).unwrap().id;
+        let m = mirror(&e, a).unwrap();
+        assert!(
+            m.starts_with(&format!("newer note #{b}: The mirror wait")) && m.ends_with("Only on Mondays"),
+            "{m}"
+        );
+        e.remember("p", &note(601), None, &[], Some(b)).unwrap();
+        let m = mirror(&e, a).unwrap();
+        assert!(m.contains("[a note of 601 characters, not shown; it begins \"The mirror wait is 25"), "{m}");
+        assert!(m.contains("read it with recall \"#") && !m.contains("Mondays"), "{m}");
     }
 
     #[test]
