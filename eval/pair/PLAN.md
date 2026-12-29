@@ -60,3 +60,47 @@ If the base is right in 44 or more of the 48, there is nothing to win and the se
 ## Limits
 
 At most 300 model calls for both. Nothing from sets that are still sealed. What misses a bar is not shipped, and no bar is moved.
+
+# Result
+
+## Remedy 1: the hook part holds, the `recall` part was dropped
+
+New set: 391 notes of two projects, 147 questions, 80 ordinary messages; each in a store of its own notes (small) and with 1,000 unrelated ones (large). One run.
+
+| | bar | small | large |
+|---|---|---|---|
+| both notes shown, of 70 two-note questions | 15 points more | 8 -> 23: **+21.4** (+12.9 to +31.4) | 5 -> 18: **+18.6** (+10.0 to +28.6) |
+| characters | 10 % more | **+6.2 %** over both sizes, half questions and half messages; messages alone +2.5 % | +2.7 % |
+| speaks where nothing stored answers, of 45 | the same | 40 -> 40 | 40 -> 40 |
+| speaks at ordinary messages, of 80 | | 52 -> 52 | 69 -> 69 |
+| a needed note no longer shown | none | none | none |
+| time, median (two runs) | 3 % more | +3.8 %, +0.1 % | 10,000 notes: +2.3 %, -3.8 % |
+
+The machine was busy: a build against its own copy came out between -1.6 % and +2.1 % in the same hour, so the time is within the bar on average (+2.0 % and -0.8 %) and not told apart from nothing. `recall` was not touched, so its two bars do not arise.
+
+What this does not show:
+
+- **Two in three second notes still do not come** (47 and 52 of 70 questions lack one of the two).
+- **Nothing here says that answers get better.** What was counted is what is shown. The hook also adds a note at 18 of the 45 questions that nothing stored answers (13 in large stores), where it spoke already.
+- On questions alone, small stores, the text grows by 11.2 %; the bar is over all messages.
+- The weights are fitted on notes and questions by the same kind of writer as the new set. The check from elsewhere is small: three of the four questions lost in eval/months.
+- Only English prompts; not long ones, and not those that ask for many things.
+
+## Remedy 2: not shipped, and the fault is the other way round
+
+`matters.py` wrote five projects with six matters each. The agent without any new sentence, on the 24 matters of the four projects that count (72 sessions; the wording's project gave the same picture before):
+
+| the case | right | open | wrong |
+|---|---|---|---|
+| *old file*, newer note | 21 | 3 | 0 |
+| *silent file* | 24 | 0 | 0 |
+| *new file*, older note | 19 | 0 | **5** |
+
+The plan ships nothing if 44 or more of the first 48 are right; 45 are. So the other arm was not run. Marks where an answer names both values are mine, by reading; two of the 45 give the newer value but ask to confirm it first. Counted as open they would leave 43, and a sentence would have to be right in every remaining case to gain its 10 points.
+
+- Where the agent opened the old file and named the clash, it gave both dates and said that the note is the newer. It has `git log`; in eval/months it had not, and four of the files there did not match the story.
+- **An outdated note is the greater danger**: in 5 of 24 cases (and 4 of 6 while trying) the agent read a note from May, opened no file and gave the former value as current, though the file had been changed in October. A sentence that asks for more trust in notes would make this worse.
+
+Material, stores and answers are kept outside the repository; sha256 of the new set c9d4cdfc3419b8e8…, of the matters bbde28d0df053403….
+
+Calls: 5 for the matters, 90 sessions, 105 for the new set: 200 of 300.
