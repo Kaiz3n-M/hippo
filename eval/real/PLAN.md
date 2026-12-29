@@ -40,3 +40,53 @@ At the end the two or three largest causes, each with one remedy and the most it
 ## Limits known beforehand
 
 Haiku mostly. Invented projects whose files are short and few, so easier to search than real ones; and only files that a session once showed, which favours the arm without memory. Questions were written from what was said, which favours memory. Questions that nothing answers are not asked, so invented answers to those are not measured.
+
+## Result
+
+One run on 2026-12-28, 300 sessions, none failed. Development material: nothing here is a claim.
+
+| right | hippo-mem | files only | difference |
+|---|---:|---:|---:|
+| Haiku, 120 questions | 108: 90.0 % (83 to 94) | 41: 34.2 % (26 to 43) | +55.8 (+46.7 to +64.2) |
+| Sonnet, 30 of them | 29: 96.7 % (83 to 99) | 12: 40.0 % (25 to 58) | +56.7 (+36.7 to +76.7) |
+
+- Haiku, the rest: with hippo-mem 7 wrong and 5 not known, without it 10 and 69.
+- **Harm**: Haiku answered no question right without hippo-mem and not with it. Sonnet did once (`ostrander-6`).
+- **Cost** a question, Haiku: $0.0015 and 4 turns with it, $0.0018 and 8 without.
+- Where the store held every fact of the answer (97 questions) 90 were right, where one was missing (23) 18 were.
+- In 35 of the 120 sessions the agent never called `recall`: what the prompt hook gave, or a file, was enough.
+- The judge: 29 of my 30 marks were the same. The other one (`ostrander-9`) I had as "not known", the judge as "wrong"; it counts as a failure either way.
+
+### The 12 failures (Haiku)
+
+| cause | n of 120 | questions |
+|---|---:|---|
+| not stored | 4: 3.3 % (1 to 8) | `marrowby-21`, `ostrander-21`, `marrowby-36`, `ostrander-32` |
+| shown, ignored | 4: 3.3 % (1 to 8) | `tansley-0`, `quillhaven-49`, `ostrander-9`, `ostrander-33` |
+| stored, not shown | 2: 1.7 % (0 to 6) | `quillhaven-33`, `quillhaven-35` |
+| wrong note shown | 1 | `tansley-32` |
+| the mark can be disputed | 1 | `tansley-4` |
+
+- **Not stored.** Three are the user's or a colleague's hours, said in half a sentence on the way to something else: "I'm doing the school run now, so my working day starts at half past eight". Capture's model never proposed them. In two of the three the old hours were then given as the present ones, so they count here and not under "outdated shown". The fourth lacks the link: the pin of a library is stored, but not that the recipe importer uses it.
+- **Shown, ignored.** Twice the agent put a file above a note that was right, because it found no trace of the note in the files (`tansley-0`, `quillhaven-49`). Twice it had both notes and did not join them (`ostrander-9`, `ostrander-33`).
+- **Stored, not shown.** Both times the second note of two, said in other words than the question: that Tobiah issues the order numbers which a reseller asks for; that a worker must be restarted.
+- **Wrong note.** "We're staying on Pinhole 2" was said in talk about the rider app and stored as "the rider app stays on Pinhole 2". The question was about the workshop board.
+- **Disputed.** The answer has all that was expected, and adds the start time of a ride, which another note supports.
+- Sonnet's one failure was not stored either: capture proposed the fact, and the check refused it for its form.
+
+In none of the 12 did a shown file hold the answer that was expected, as far as I found.
+
+### Remedies, with the most each could win
+
+1. **Hours and absences said in passing** (3 questions, 2.5 points, 1 to 7): name them in capture's prompt, and treat a new one as replacing the old one of the same person.
+2. **A note that the files do not mention is not refuted** (2 questions, 1.7 points, 0 to 6): one sentence to the agent, in the instructions or under a reply.
+3. **The second note** (2 questions, 1.7 points, 0 to 6): when a shown note names a rare name, show the other note with that name, also if it is far from the question.
+
+With 12 failures no change can win more than 10 points here, and each of these is too small to be shown on 120 questions.
+
+### What limits this
+
+- The sessions had two dates: the one that I gave (2026-08-03) and the computer's own (2026-12-28). `ostrander-33` mentions it. Both arms had it.
+- The questions come from what was said in the sessions, so an arm without memory cannot do well. The difference says little about a real project; the causes are what this study is for.
+- A first try of four sessions was thrown away: the copied store counted as another project of the same name, and every note was marked "maybe about another". The store is now used where it was made.
+- Causes are one reader's reading.
