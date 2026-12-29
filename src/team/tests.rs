@@ -375,6 +375,33 @@ fn an_undo_says_what_comes_from_the_file_with_it() {
     assert!(back.said().contains("port 7000") && texts(&mut t.bob) == ["The till listens on port 7000"]);
 }
 
+/// ann's tidy puts bob's own note behind hers: to him that is more than he named.
+#[test]
+fn a_sync_can_put_more_behind_a_note_than_was_there() {
+    use crate::behind::reach;
+    let mut t = Two::new("reach");
+    let hers =
+        t.ann.remember(NS, "The till listens on port 7000 in the hall", Some("till"), &[], None).unwrap().id;
+    share(&mut t.ann, NS, &[hers]).unwrap();
+    t.sync(true);
+    let his = t.bob.remember(NS, "The till listens on port 7000", None, &[], None).unwrap().id;
+    share(&mut t.bob, NS, &[his]).unwrap();
+    t.sync(false);
+    let till = |e: &mut Engine| e.list(NS, 9, Some("till")).unwrap()[0].id;
+    let named = till(&mut t.bob);
+    let before = reach(&t.bob, &[named]).unwrap();
+    t.sync(true);
+    let same = reach(&t.bob, &[named]).unwrap();
+    assert!(!same.more_than(&before) && same.names_the_same(&before));
+    let at_anns = t.ann.list(NS, 9, None).unwrap().into_iter().find(|m| m.key.is_none()).unwrap().id;
+    t.ann.merge(hers, &[at_anns]).unwrap();
+    t.sync(true);
+    let after = reach(&t.bob, &[named]).unwrap();
+    assert!(after.more_than(&before) && after.names_the_same(&before));
+    let said = after.said(&t.bob).unwrap();
+    assert!(said.contains(&format!("stands behind it:\n  #{his} ")), "{said}");
+}
+
 #[test]
 fn a_private_edit_leaves_a_teammates_line_in_the_file() {
     let mut t = Two::new("metedit");

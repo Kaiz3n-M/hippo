@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.png">
-    <img src="assets/logo.png" width="180" alt="hippo-mem logo: a friendly hippo-mem with a small constellation of memories on its forehead">
+    <img src="assets/logo.png" width="180" alt="hippo-mem logo: a friendly hippo with a small constellation of memories on its forehead">
   </picture>
 </p>
 
@@ -29,6 +29,11 @@ Not affiliated with hippo-memory; <a href="docs/comparison.md#hippo-memory-and-h
   <a href="#privacy">Privacy</a> ·
   <a href="#documentation">Docs</a>
 </p>
+
+> **Please update: older versions can permanently delete notes you wrote.**
+> This affects 0.5.0 to 0.28.0 if you use a team file or `tidy`, and with a team file also 0.28.1, where `capture undo` could delete a teammate's older value.
+> Check with `hippo-mem --version`, [install the latest version](docs/agents.md#installing-the-binary) (if your command is still `hippo`, check with `hippo --version` and [follow these steps](#updating-from-hippo)), then restart your agents and ask your teammates to do the same.
+> hippo-mem cannot restore what is already deleted: [what happened and where a copy may be](CHANGELOG.md#0281).
 
 <p align="center">
   <picture>

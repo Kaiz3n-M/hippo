@@ -133,6 +133,9 @@ them unused, recall gives the same replies as 0.28.1, but for what is under Chan
 
 ### Fixed
 
+- **The Linux download for x86_64 starts on Ubuntu 22.04 and 24.04 and on Debian 12 and 13 again.** From 0.18.0 to 0.28.1 it needed
+  glibc 2.43, which these do not have, and stopped with "version `GLIBC_2.43' not found". Both Linux files now need glibc 2.35 at
+  most, and a release is not published if one needs more.
 - **An undo now brings the older value back for the whole team** (since 0.5.0 for most of it). If a value that you share, or that
   replaced a teammate's, had been synced, `forget --restore`, `capture undo` and `capture past --undo` deleted the
   teammate's older value too, from your store and then from everybody's, or took your own out of the team's file, and said that it
@@ -140,6 +143,10 @@ them unused, recall gives the same replies as 0.28.1, but for what is under Chan
   somebody has replaced or taken back since stays as they left it.
 - **What a reply says holds again is read back from the store first**, after the sync with the team, and named. What could not be
   brought back is named too. "Taken back by a teammate" is said only if a teammate did it.
+- **The `forget` tool reads the team's file before it deletes.** If a pull has just changed what the call means, such as a
+  teammate's newer value under the same key or an older one that holds again, it deletes nothing, shows what is there now, and the
+  agent has to call it again. The command `hippo-mem forget` does not ask in that case yet: after a pull, look at
+  `hippo-mem list` first.
 - An edit that you keep private no longer takes a teammate's line in the same words out of the team's file.
 - The `forget` tool no longer tells an agent whether a number belongs to a memory of another project: it answers as
   `recall("#12")` does.

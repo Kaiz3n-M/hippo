@@ -631,7 +631,7 @@ curl -fsSL https://raw.githubusercontent.com/Kaiz3n-M/hippo-mem/main/install.sh 
 
 ## Platforms
 
-Prebuilt binaries: macOS (Apple Silicon and Intel), Linux (x86_64 and ARM64)
+Prebuilt binaries: macOS (Apple Silicon and Intel), Linux (x86_64 and ARM64, glibc 2.35 or later)
 and Windows (x86_64). CI builds and runs the test suite on Linux, macOS and
 Windows, including an end-to-end test (`tests/e2e_setup_hooks.rs`) that, in a
 throwaway home, runs `hippo-mem setup` for every agent, checks each config file is
