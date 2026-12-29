@@ -29,9 +29,12 @@ use std::path::{Path, PathBuf};
 /// Sessions read unless told otherwise.
 pub const LIMIT: usize = 30;
 /// Tokens of one call, at least and at most, and what they cost at Haiku's
-/// list price: 95 of 100 calls took less, 5 took under 8,100 (eval/past).
-const TOKENS: (usize, usize) = (8_000, 26_000);
-const USD: (f64, f64) = (0.002, 0.010);
+/// list price: the largest of 141 took 35,400, 5 of 100 under 8,100
+/// (eval/past, eval/past2). Then the most that a short one took. The upper
+/// prices are worked out from the tokens, at the mean price of one.
+const TOKENS: (usize, usize) = (8_000, 36_000);
+const USD: (f64, f64) = (0.002, 0.014);
+const SHORT: (usize, f64) = (7_000, 0.002);
 /// Memories looked at for each fact, those of them it may be about, and the
 /// pairs in one question.
 const LOOKED_FOR: usize = 20;
@@ -154,12 +157,12 @@ impl Plan {
     /// "about 31 calls to the model, and at most 4 short ones more …"
     pub fn cost(&self, haiku: bool) -> String {
         let (n, more) = (self.calls(), self.more());
-        let k = |n: usize, t: usize| {
-            let t = (n * t).div_ceil(1000);
+        let k = |t: usize| {
+            let t = t.div_ceil(1000);
             if t < 1000 { format!("{t},000") } else { format!("{:.1} million", t as f64 / 1000.0) }
         };
         let price = if haiku {
-            let (a, b) = (n as f64 * USD.0, (n + more) as f64 * USD.1);
+            let (a, b) = (n as f64 * USD.0, n as f64 * USD.1 + more as f64 * SHORT.1);
             let n = if b < 0.1 { 3 } else { 2 };
             format!(", ${a:.n$} to ${b:.n$} at Haiku's list price")
         } else {
@@ -174,8 +177,8 @@ impl Plan {
         format!(
             "about {n} call{} to the model{short}; {} to {} tokens in all{price} (about {},000 to {},000 tokens{each} a call)",
             if n == 1 { "" } else { "s" },
-            k(n, TOKENS.0),
-            k(n + more, TOKENS.1),
+            k(n * TOKENS.0),
+            k(n * TOKENS.1 + more * SHORT.0),
             TOKENS.0 / 1000,
             TOKENS.1 / 1000,
         )

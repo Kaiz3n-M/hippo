@@ -75,7 +75,8 @@ For 0.29.0, without a look at the six cases beyond what stands above:
   `eval/dev_dataset.json`. All of the other true pairs are near enough to be asked about, at most three for a fact and 40 in one short call
   for each piece of a session. "Unclear" and a reply that is no JSON make the fact a former value.
 - A former value gets the key of the note it goes behind.
-- The estimate printed is now 8,000 to 26,000 tokens and $0.002 to $0.010 a call, with the calls that may be added counted.
+- The estimate printed is 8,000 to 26,000 tokens and $0.002 to $0.010 a call, with the calls that may be added counted (up to 36,000 and $0.014
+  since the retest).
 
 The pairs are printed by the ignored test `pairs_as_the_rules_see_them`.
 

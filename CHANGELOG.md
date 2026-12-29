@@ -25,8 +25,12 @@ them unused, recall gives the same replies as 0.28.0, but for what is under Chan
   6 of 60 other ones. The bar, set beforehand, was 2 of 70, so this **missed it**. All three were
   beside notes without a key. Of 30 facts that were still true, 2 were filed as history or lost.
   With an empty memory it kept 90.1% of the facts, against 90.6% with `capture` as the sessions
-  ended; 6.2% of its notes were wrong or outdated against 5.6%, and 25% needless against 21%. 36 of 40
-  sessions cost what the estimate said, the others slightly more ([eval/past2](eval/past2/README.md)).
+  ended; 6.2% of its notes were wrong or outdated against 5.6%, and 25% needless against 21%
+  ([eval/past2](eval/past2/README.md)).
+
+  The estimate was too low in that test: 36 of 40 sessions stayed inside the printed range, and only 29
+  with the short extra calls counted; the others went over. Its upper end is now what the largest calls
+  took, the short ones included. That has not been tested on new sessions.
 - **Where a memory came from.** A memory saved from now on keeps its session, the time and, if
   you or `capture` said it in words hippo-mem had at hand, those words: at most 200 characters,
   secrets masked, private parts left out. `hippo-mem show <id>` prints them. An agent gets

@@ -136,7 +136,7 @@ fn the_newest_are_read_the_oldest_first_and_dated_as_said() {
             .unwrap();
     assert_eq!((ids(&p), p.others, p.calls()), (vec!["a", "b", "c"], 1, 3), "one goes on, one says nothing");
     assert!(
-        p.cost(true).contains("about 3 calls to the model; 24,000 to 78,000 tokens in all, $0.006 to $0.030 at Haiku's list price (about 8,000 to 26,000 tokens, $0.002 to $0.010 a call)")
+        p.cost(true).contains("about 3 calls to the model; 24,000 to 108,000 tokens in all, $0.006 to $0.042 at Haiku's list price (about 8,000 to 36,000 tokens, $0.002 to $0.014 a call)")
     );
     assert!(fake.prompts.lock().unwrap().is_empty() && !used(e.conn()).unwrap(), "planning changes nothing");
     let (done, told) = go(&mut e, &fake, &p);
@@ -383,7 +383,10 @@ fn beside_a_key(name: &str, fake: &Arc<Fake>) -> (Engine, i64, Report) {
     let p = h.plan(&e);
     assert_eq!((p.calls(), p.more()), (1, 1));
     assert!(
-        p.cost(true).contains("about 1 call to the model and at most 1 short one more"),
+        p.cost(true).contains(
+            "about 1 call to the model and at most 1 short one more, to compare with newer memories; \
+             8,000 to 43,000 tokens in all, $0.002 to $0.016 at"
+        ),
         "{}",
         p.cost(true)
     );

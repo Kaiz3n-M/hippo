@@ -1813,7 +1813,12 @@ of two projects ([eval/past2](../eval/past2/README.md)), its bars set beforehand
 | a fact that was still true was filed as history or lost | 2 of 30 | at most 3: met |
 | facts kept with an empty memory | 90.1%, 90.6% if read as the sessions ended | at most 3 points lower: met |
 | notes wrong or outdated | 6.2%, 5.6% if read as they ended | at most 1 point more: met |
-| sessions that cost what the estimate said | 36 of 40, the others slightly more | 90%: just met |
+| sessions inside the printed range, without the short extra calls | 36 of 40 | 90%: just met |
+| the same with those calls, which you pay for too | 29 of 40, the others went over | none was set |
+
+The printed range has been widened since: up to 36,000 tokens and $0.014 for a call that reads, 7,000
+and $0.002 for a short one. These are the tokens of the largest calls; the dollars are worked out
+from them. That has not been tested on new sessions.
 
 All three old values came in beside notes without a key. 25% of the notes were needless, 21% if read as the
 sessions ended. The [first test](../eval/past/README.md), before hippo-mem looked for newer
