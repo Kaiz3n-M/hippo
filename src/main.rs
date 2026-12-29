@@ -2114,6 +2114,10 @@ async fn run() -> Result<()> {
                     if let Some(m) = named {
                         let v = json::memory(&engine, &m, &mcp::notes(&engine, &[&m]))?;
                         json::print("recall", found(vec![v], None));
+                    } else if rules.is_none() && !mcp::is_playbook(&engine, &scope, &query)? {
+                        let mut v = found(Vec::new(), None);
+                        v["note"] = json!(p);
+                        json::print("recall", v);
                     } else {
                         json::print("recall", found(Vec::new(), Some(&p)));
                     }

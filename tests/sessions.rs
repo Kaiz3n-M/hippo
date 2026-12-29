@@ -330,6 +330,7 @@ fn a_message_typed_while_the_agent_works_is_a_message_once() {
     lines.push(user(&c, T2, "Go on"));
     lines.extend(typed_meanwhile(&c, T2, "prompt", "The narwhal till is on port 7"));
     lines.push(said(&c, T2, "I use port 7 for it."));
+    lines.extend(typed_meanwhile(&c, T2, "prompt", "Run the tests again"));
     for mode in ["bash", "task-notification"] {
         lines.extend(typed_meanwhile(&c, T2, mode, "the durian job is over"));
     }
@@ -342,12 +343,14 @@ fn a_message_typed_while_the_agent_works_is_a_message_once() {
     assert!(at("Go on") < at("narwhal till") && at("narwhal till") < at("I use port 7"), "{out}");
     assert_eq!(out.matches("narwhal till").count(), 1, "{out}");
     // Put back and sent as an ordinary one, after the index was read so far.
-    s.append("abcd-meanwhile", &format!("{}\n", user(&c, T2, "The narwhal till is on port 7")));
-    assert_eq!(show().matches("narwhal till").count(), 1);
-    // Said again later, it is a message of its own; read at once or in parts alike.
+    s.append("abcd-meanwhile", &format!("{}\n", user(&c, T2, "Run the tests again")));
+    assert_eq!(show().matches("Run the tests").count(), 1);
+    // Typed again after an answer it is a message of its own; read at once or in parts alike.
+    s.append("abcd-meanwhile", &format!("{}\n", said(&c, T2, "Two tests fail.")));
+    s.append("abcd-meanwhile", &format!("{}\n", user(&c, T2, "Run the tests again")));
     s.append("abcd-meanwhile", &format!("{}\n", user(&c, T2, "The narwhal till is on port 7")));
     let out = show();
-    assert_eq!(out.matches("narwhal till").count(), 2);
+    assert_eq!((out.matches("Run the tests").count(), out.matches("narwhal till").count()), (2, 2), "{out}");
     s.out("shop", &["sessions", "forget"]);
     assert_eq!(show(), out);
 }

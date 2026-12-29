@@ -4038,6 +4038,16 @@ impl Engine {
     /// Why memory `id` of `ns` can't be replaced: another agent may have
     /// just done so.
     pub fn not_live(&self, ns: &str, id: i64) -> anyhow::Error {
+        match self.replaced_by(ns, id) {
+            Some(n) => {
+                anyhow::anyhow!("memory #{id} was replaced by #{n}: look at that one first, then use its id")
+            }
+            None => anyhow::anyhow!("memory #{id} not found in namespace '{ns}'"),
+        }
+    }
+
+    /// The memory of `ns` that stands now for the replaced `id`.
+    pub fn replaced_by(&self, ns: &str, id: i64) -> Option<i64> {
         let mut now = None;
         let next = "SELECT superseded_by FROM memories WHERE id = ?1 AND namespace = ?2";
         let by = |id: i64| -> Option<i64> { self.conn.query_row(next, params![id, ns], |r| r.get(0)).ok()? };
@@ -4047,12 +4057,7 @@ impl Engine {
                 None => break,
             }
         }
-        match now {
-            Some(n) => {
-                anyhow::anyhow!("memory #{id} was replaced by #{n}: look at that one first, then use its id")
-            }
-            None => anyhow::anyhow!("memory #{id} not found in namespace '{ns}'"),
-        }
+        now
     }
 
     /// Take a memory of `ns` out of its loaded indexes.
@@ -4456,6 +4461,11 @@ impl Engine {
         let Some(m) = &self.embedder else { return vec![] };
         let q = m.embed_one(query);
         m.embed(texts).iter().map(|v| embed::dot(&q, v)).collect()
+    }
+
+    /// The vectors of `texts`; none without the model.
+    pub fn vectors(&self, texts: &[String]) -> Vec<Vec<f32>> {
+        self.embedder.as_ref().map_or(vec![], |m| m.embed(texts))
     }
 
     /// The reranker's score of `query` with each text; None without one.

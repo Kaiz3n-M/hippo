@@ -63,7 +63,15 @@ pub fn hushed(v: &Value, was: bool) -> bool {
 /// "commandMode": "prompt", "prompt": …}}`. Every reader passes its lines
 /// through here, in order, and then finds a user's message in its place.
 #[derive(Default)]
-pub struct Queued(Vec<String>);
+pub struct Queued(Vec<Waits>);
+
+/// Such a message that may come once more.
+struct Waits {
+    text: String,
+    ids: Vec<String>,
+    /// Whether the assistant has said something since.
+    answered: bool,
+}
 
 impl Queued {
     /// Whether a line may be one, before it is parsed.
@@ -74,12 +82,16 @@ impl Queued {
     /// `v` as a user's message if it is one typed so. What a program put in the
     /// queue is left as it is: a shell command, the end of a task, the message
     /// of another agent, a scheduled prompt. A text that comes a second time,
-    /// again so or as the next ordinary message, is marked as `isMeta`, which
-    /// no reader takes for the user's.
+    /// with the same id or before the assistant has said anything, is marked as
+    /// `isMeta`, which no reader takes for the user's. After an answer the same
+    /// words are typed again on purpose ("run the tests again").
     pub fn take(&mut self, v: &mut Value) {
         let meta = |v: &Value| ["isMeta", "isSidechain", "isCompactSummary"].iter().any(|k| v[*k] == true);
         let a = &v["attachment"];
         let queued = v["type"] == "attachment" && a["type"] == "queued_command";
+        if v["type"] == "assistant" && !meta(v) && speaks(&v["message"]["content"]) {
+            self.0.iter_mut().for_each(|w| w.answered = true);
+        }
         if meta(v) || !queued && (v["type"] != "user" || self.0.is_empty()) {
             return;
         }
@@ -94,18 +106,38 @@ impl Queued {
         if !marked(&text) && session::typed_text(&content).is_none() {
             return;
         }
-        let again = self.0.contains(&text);
+        let ids: Vec<String> =
+            [&a["source_uuid"], &a["delivery_id"], &v["source_uuid"], &v["delivery_id"], &v["uuid"]]
+                .iter()
+                .filter_map(|x| x.as_str().map(str::to_string))
+                .collect();
+        let same = |w: &Waits| w.text == text && (!w.answered || w.ids.iter().any(|i| ids.contains(i)));
+        let again = self.0.iter().position(same);
         if queued {
             v["type"] = "user".into();
             v["message"] = json!({"role": "user", "content": content});
-            self.0.push(text);
-        } else {
-            self.0.clear();
+            if again.is_none() {
+                self.0.push(Waits { text, ids, answered: false });
+            }
+        } else if let Some(i) = again {
+            self.0.remove(i);
         }
-        if again {
+        if again.is_some() {
             v["isMeta"] = true.into();
         }
     }
+
+    /// Whether one may come once more: then what the assistant says counts.
+    pub fn waits(&self) -> bool {
+        !self.0.is_empty()
+    }
+}
+
+/// Whether the assistant says something in `content`, and does not only call a tool.
+fn speaks(content: &Value) -> bool {
+    let said = |t: &str| !t.trim().is_empty();
+    content.as_str().is_some_and(said)
+        || content.as_array().into_iter().flatten().any(|i| i["text"].as_str().is_some_and(said))
 }
 
 /// The text of a user's message without what Claude Code put into it.
@@ -223,6 +255,18 @@ mod tests {
                 is(&v)
             });
             assert_eq!(seen, [false, true]);
+        }
+        // After an answer the same words are a new message, unless the id is the same.
+        let ask =
+            |id: &str| line(json!({"commandMode": "prompt", "prompt": "run it again", "source_uuid": id}));
+        let says = |t: Value| json!({"type": "assistant", "message": {"content": [t]}});
+        let text = says(json!({"type": "text", "text": "Two failures."}));
+        let tool = says(json!({"type": "tool_use", "name": "Bash", "input": {"command": "make"}}));
+        for (between, id, counts) in [(&text, "b", true), (&text, "a", false), (&tool, "b", false)] {
+            let (mut q, mut first, mut b, mut again) =
+                (Queued::default(), ask("a"), between.clone(), ask(id));
+            [&mut first, &mut b, &mut again].into_iter().for_each(|v| q.take(v));
+            assert!(is(&first) && is(&again) == counts, "{between} {id}");
         }
         for a in [
             json!({"prompt": "use pnpm"}),

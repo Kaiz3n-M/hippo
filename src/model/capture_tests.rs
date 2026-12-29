@@ -303,8 +303,10 @@ fn what_is_typed_while_the_assistant_works_is_sent_once_and_as_the_users() {
     h.add(&typed_meanwhile(DAY, "bash", "make lychee"));
     h.add(&typed_meanwhile(DAY, "task-notification", "the durian job is over"));
     h.add(&typed_meanwhile(DAY, "prompt", "<teammate-message teammate_id=\"a\">mango</teammate-message>"));
+    h.add(&typed_meanwhile(DAY, "prompt", "and weigh it"));
     let to = std::fs::metadata(h.file()).unwrap().len();
-    h.add(&[user(DAY, "Osei owns the kiosk <private>zorblax</private>"), user(DAY, "and test it")]);
+    // Put back and sent as an ordinary one.
+    h.add(&[user(DAY, "and weigh it"), user(DAY, "and test it")]);
     let said = |from| -> Vec<_> {
         entries(Path::new(&h.file()), from)
             .unwrap()
@@ -318,10 +320,11 @@ fn what_is_typed_while_the_assistant_works_is_sent_once_and_as_the_users() {
         own("rename the price field of the kiosk"),
         (false, "Starting.".to_string()),
         own("Osei owns the kiosk"),
+        own("and weigh it"),
         own("and test it"),
     ];
     assert_eq!(said(0), all);
-    assert_eq!(said(to), all[3..], "nor when it is read on from there");
+    assert_eq!(said(to), all[4..], "nor when it is read on from there");
 }
 
 #[test]

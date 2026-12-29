@@ -569,7 +569,7 @@ pub fn read(path: &Path) -> Vec<Turn> {
         let typed = off_record::Queued::may_be(line)
             || line.contains("\"type\":\"user\"") && !line.contains("\"tool_result\"");
         let marked = off_record::marked(line);
-        if !call && !failed && !typed && !marked || !crate::pause::heard(path, line) {
+        if !call && !failed && !typed && !marked && !queued.waits() || !crate::pause::heard(path, line) {
             continue;
         }
         let Ok(mut v) = serde_json::from_str::<serde_json::Value>(line) else { continue };

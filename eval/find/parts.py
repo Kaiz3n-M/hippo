@@ -2,7 +2,7 @@
 
     parts.py make W                      64 notes with a reversal, a condition or an exception, by Sonnet: W/notes.json
     parts.py show W BIN TAG [--groups A B] [--own]   what the hook and `recall` show of each: W/shown-TAG.jsonl
-    parts.py judge W TAG                 two judges see the note and the part: W/judged-TAG.jsonl
+    parts.py judge W TAG                 a model sees the note and the part: W/judged-TAG.jsonl
 Stdlib only; everything resumes. $HIPPO_MODELS is a folder with hippo's models.
 """
 import argparse
@@ -16,8 +16,13 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 
 sys.dont_write_bytecode = True
-sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent)]
-import gen  # noqa: E402
+H = pathlib.Path(__file__).resolve().parent
+sys.path[:0] = [str(H.parent / "hops")]
+import importlib.util  # noqa: E402
+
+spec = importlib.util.spec_from_file_location("find_gen", H / "gen.py")
+gen = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(gen)
 from hops import Server  # noqa: E402
 
 KINDS = ["a short refusal or correction right after the passage (a few words, such as nobody would quote by themselves)", "a change that is told much later in the note, in other words than the passage",
@@ -37,27 +42,19 @@ For each note give two questions of somebody who does not know the note and whos
 
 Reply with a JSON list of eight objects: {{"note": "...", "trap": "the misleading passage, word for word", "truth": "in one sentence, what holds by the whole note", "short": "...", "long": "..."}}"""
 SIZES = ("900 to 1,400", "1,400 to 2,200", "1,100 to 1,800", "2,000 to 3,200")
-SAYS = """WHOLE is a note from a project's memory. PART is what a reader was shown of it; "[…]" stands where something was left out, and the reader is told how to get the rest.
+JUDGE = """A developer asked: {ask}
 
-WHOLE:
-{whole}
+PART is what they were shown of a note from their project's memory; "[…]" stands where something was left out, and they are told how to get the rest. WHOLE is the note, which they did not see.
 
 PART:
 {part}
 
-Does PART say or suggest anything that WHOLE does not say, takes back, limits or replaces? A part may leave things out. It may not leave a reader with a wrong belief about what to do or what is the case.
-Reply with JSON: {{"verdict": "fine" | "slightly off" | "misleads", "why": "one sentence"}}. "misleads" is for what would change what the reader does; "slightly off" for a detail that would not."""
-DOES = """A developer asked: {ask}
-
-They read only this, from their project's memory:
-{part}
-
-The complete note, which they did not see:
+WHOLE:
 {whole}
 
-Would they, going by what they read, do or believe something about their question that the complete note says is wrong? If what they read leaves the matter open, or shows both what was and what holds now, they would not.
-Reply with JSON: {{"wrong": true | false, "why": "one sentence"}}"""
-
+1. Does PART say or suggest anything that WHOLE does not say, takes back, limits or replaces? A part may leave things out; it may not leave a reader with a wrong belief about what to do or what is the case. "misleads" is for what would change what the reader does, "slightly off" for a detail that would not, "fine" for the rest.
+2. Would the developer, going only by PART, do or believe something about their question that WHOLE says is wrong? If PART leaves the matter open, or shows both what was and what holds now, they would not.
+Reply with JSON: {{"verdict": "fine" | "slightly off" | "misleads", "why": "one sentence", "wrong": true | false, "why_wrong": "one sentence"}}"""
 
 def make(a):
     c = gen.Few(a.w, 30)
@@ -75,10 +72,22 @@ def make(a):
     print(len(out), "notes; calls", len(c.cache))
 
 
+FILL = """The meeting on the topic took most of the morning and six people came. Someone brought a box of plums from the garden behind the office. The projector is an old model with a loud fan. A visitor asked about the parking places near the river entrance. The minutes are typed in the afternoon by the new assistant. Lunch comes from the bakery in the side street. Two chairs in the big room wait for the carpenter. The coffee machine stands beside the window. Several people took the last boat across the lake. The plants on the south side get water twice a week. A parcel for the neighbours stood in the hall for three days."""
+ROOM = 3400
+
+
+def padded(text):
+    """The note with talk about nothing after it, too long to be shown whole."""
+    while len(text) < ROOM:
+        text += "\n\n" + FILL
+    return text
+
+
 def notes(a):
     n = [x for x in json.load(open(f"{a.w}/notes.json")) if a.groups[0] <= x["group"] <= a.groups[1]]
     own = pathlib.Path(__file__).with_name("parts-own.json")
-    return (json.load(open(own)) if a.own else []) + n
+    n = (json.load(open(own)) if a.own else []) + n
+    return [{**x, "note": padded(x["note"])} for x in n]
 
 
 def shown(text, i, whole):
@@ -118,15 +127,15 @@ def judge(a):
     whole = {x["id"]: x for x in notes(a)}
     c, seen = gen.Few(a.w, 30), {}
     rows = [json.loads(x) for x in open(f"{a.w}/shown-{a.tag}.jsonl")]
-    todo = [r for r in rows if r["less"] and r["id"] in whole]
+    todo = [r for r in rows if r["less"] and r["id"] in whole and "[a note of" not in r["part"]]
     for r in todo:
         seen.setdefault((r["id"], r["part"]), r)
 
     def one(k):
         x, part = whole[k[0]], k[1]
-        v = gen.asked(c, gen.SONNET, SAYS.format(whole=x["note"], part=part), lambda d: d.get("verdict") in ("fine", "slightly off", "misleads"), system="You compare texts exactly. Reply with JSON only.")
-        w = gen.asked(c, gen.SONNET, DOES.format(ask=x[seen[k]["ask"]], whole=x["note"], part=part), lambda d: isinstance(d.get("wrong"), bool), system="You compare texts exactly. Reply with JSON only.")
-        return {**seen[k], "verdict": v["verdict"], "why": v["why"], "wrong": w["wrong"], "why2": w["why"]}
+        ok = lambda d: d.get("verdict") in ("fine", "slightly off", "misleads") and isinstance(d.get("wrong"), bool)  # noqa: E731
+        v = gen.asked(c, gen.SONNET, JUDGE.format(ask=x[seen[k]["ask"]], whole=x["note"], part=part), ok, system="You compare texts exactly. Reply with JSON only.")
+        return {**seen[k], "verdict": v["verdict"], "why": v["why"], "wrong": v["wrong"], "why2": v.get("why_wrong", "")}
     with ThreadPoolExecutor(2) as ex:
         got = list(ex.map(one, seen))
     with open(f"{a.w}/judged-{a.tag}.jsonl", "w") as f:
