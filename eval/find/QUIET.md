@@ -67,3 +67,34 @@ The program, built from the commit with this text: SHA-256 258eec3e11eaa924f5947
 
 - `quiet.json` 7a9471cc0589c37f61cd6d4b75c65f6362ad45403169cccbb54315a209ab1afa
 - `short.json` 27b4ba78bb02946de07047cbcf2a142b78d7c58febe6777213b14427887c4b8e
+
+## Result of the blind run
+
+35,400 long prompts, both programs at the same ones; 17,640 with an answer, 3,600 about something not stored, 14,160 of other projects. One run, nothing changed afterwards.
+
+| | 0.28.0 | new | difference (95% range) | bar | |
+|---|---:|---:|---:|---|---|
+| **1. speaks, nothing about it stored** | 54.4% | **36.2%** | -18.1 (-21.0 to -15.2) | at most 40% | met |
+| **2. needed note shown whole** | 53.7% | **54.9%** | +1.2 (+0.0 to +2.3) | at least -1, lower end above -2.5 | met |
+| ... a short one | 55.2% | 57.0% | +1.7 (-0.1 to +3.6) | at least -3 | met |
+| ... a long one | 52.1% | 52.8% | +0.7 (-0.6 to +1.9) | at least -3 | met |
+| **3. speaks, another project's prompt** | 19.7% | **9.4%** | -10.3 (-10.9 to -9.8) | upper end at most +1 | met |
+| characters, all prompts, mean | 787 | 745 | | | |
+| ... with an answer | 1,214 | 1,242 | | | |
+
+| **4. hook time, 10,000 notes**, two rounds | round 1 | round 2 | both | bar | |
+|---|---:|---:|---:|---|---|
+| long prompts | 209 to 169 ms | 159 to 129 ms | -19% | at most +5% | met |
+| short prompts | 142 to 148 ms | 144 to 144 ms | **+2.1%** | at most +2% | **missed by 0.1 points** |
+
+**5. The same bytes**: met. 1,272 short prompts, hook and `recall`: 0 differ. `recall` at 1,060 long ones: 0 differ.
+
+**About the missed bar.** The load was 11 to 12, as other programs were compiling. Short prompts do not reach the new code. A follow-up, made after the miss was known and with its criterion written before it ran (upper end of the range at most +2%): 400 short prompts, each to the old program, a copy of it and the new one in random order, at a load of 3.6. New against old -0.5% (-1.4 to +0.2), the copy against the old +0.0% (-0.9 to +0.7). So the miss is most likely noise. It stays a miss of the counted run, and by the rule above shipping is not automatic but has to be decided.
+
+**Time where many notes are long** (4,560 notes, 2,160 of them long; no bar): long prompts 146 to 183 ms and 115 to 132 ms, 15 to 25% slower.
+
+**Where it is worse.** In stores of long notes only, the needed one is shown less often: 55.4 to 51.9%, -3.4 (-4.9 to -2.2). In stores of 1,000 notes too: 41.9 to 39.9%, -2.0 (-3.5 to -0.5). The gain is in stores of 5 and 30 notes (+3.1 and +5.2) and in mixed ones with a long needed note (+4.8). When the hook speaks it says more, 1,705 characters instead of 1,452.
+
+**The fourth note** is part of bar 2. With the first three of the same replies the difference would be -0.6 (-1.7 to +0.5), for short notes -1.5 (-3.2 to +0.3): still within the bar, but no gain.
+
+**The level of 36.2%** has a range of its own, 31.4 to 41.3%, since only 60 of the 354 places have nothing stored. By kind of prompt: bug reports 47%, tasks 39%, logs 22%; stores of 30 notes 46%, of 1,000 25%. What the hook shows there is often about the same function; that was not judged.
