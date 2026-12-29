@@ -1,0 +1,14 @@
+{
+  "name": "hippo-mem",
+  "description": "hippo-mem, a local memory server",
+  "owner": {
+    "name": "Kaiz3n-M"
+  },
+  "plugins": [
+    {
+      "name": "hippo-mem",
+      "source": "./plugin",
+      "description": "Local long-term memory for coding agents: recall on every prompt, a session brief, and what you state is kept. CPU only. Needs the hippo-mem binary on PATH."
+    }
+  ]
+}

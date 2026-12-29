@@ -1,0 +1,83 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if command -v hippo-mem >/dev/null 2>&1; then HIPPO_PLUGIN=claude hippo-mem hook session-start; else echo '{\"systemMessage\":\"hippo-mem is not installed, so its memory is off. Install it, then restart Claude Code: https://github.com/Kaiz3n-M/hippo-mem#install\"}'; fi",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if command -v hippo-mem >/dev/null 2>&1; then HIPPO_PLUGIN=claude hippo-mem hook prompt; fi",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if command -v hippo-mem >/dev/null 2>&1; then HIPPO_PLUGIN=claude hippo-mem hook stop; fi",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if command -v hippo-mem >/dev/null 2>&1; then HIPPO_PLUGIN=claude hippo-mem hook pre-compact; fi",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if command -v hippo-mem >/dev/null 2>&1; then HIPPO_PLUGIN=claude hippo-mem hook pre-tool; fi",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if command -v hippo-mem >/dev/null 2>&1; then HIPPO_PLUGIN=claude hippo-mem hook post-tool; fi",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if command -v hippo-mem >/dev/null 2>&1; then HIPPO_PLUGIN=claude hippo-mem hook session-end; fi",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}

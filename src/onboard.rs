@@ -197,6 +197,10 @@ pub fn uninstall(dry_run: bool, rules: impl FnOnce() -> Result<Vec<PathBuf>>) ->
             broken.push(t.name());
         }
     }
+    if setup::plugin_is_on() {
+        found = true;
+        println!("Claude Code has the hippo-mem plugin; there, run: /plugin uninstall hippo-mem@hippo-mem");
+    }
     if !dry_run {
         for p in rules()? {
             found = true;

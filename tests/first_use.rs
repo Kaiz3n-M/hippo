@@ -244,6 +244,50 @@ fn another_tools_entries_outlive_uninstall() {
     assert_eq!(read(&path), theirs);
 }
 
+/// The agents set up from their documentation, found by the folder each keeps.
+#[test]
+fn setup_and_uninstall_know_every_agent() {
+    let h = Home::new("six");
+    for d in [".config/opencode", ".codeium/windsurf", ".gemini/config", ".kiro", ".config/amp", ".qwen"] {
+        std::fs::create_dir_all(h.at(d)).unwrap();
+    }
+    let names = ["OpenCode", "Windsurf (Devin)", "Antigravity", "Kiro", "Amp", "Qwen Code"];
+    let doctor = h.ok(&["doctor"]);
+    let dry = h.ok(&["setup", "--dry-run"]);
+    for n in names {
+        assert!(dry.contains(&format!("  {n}\n")), "{n}: {dry}");
+        assert!(doctor.contains(&format!("--  {n} MCP server: not set up")), "{n}: {doctor}");
+    }
+    assert!(!dry.contains("Gemini CLI"), "only Antigravity is in ~/.gemini: {dry}");
+    h.ok(&["setup", "--yes"]);
+    let again = h.ok(&["setup", "--yes"]);
+    let doctor = h.ok(&["doctor"]);
+    for n in names {
+        assert!(again.contains(&format!("{n}: already set up")), "{n}: {again}");
+        assert!(doctor.contains(&format!("ok  {n} MCP server")), "{n}: {doctor}");
+    }
+    let out = h.ok(&["uninstall"]);
+    for n in names {
+        assert!(out.lines().any(|l| l == n), "{n}: {out}");
+    }
+    assert!(h.ok(&["uninstall"]).contains("No agent here has anything of hippo's"));
+    let doctor = h.ok(&["doctor"]);
+    assert!(!doctor.contains("ok  Kiro") && !doctor.contains("ok  Qwen"), "{doctor}");
+}
+
+/// With the plugin on, `setup` has nothing to add, and `uninstall` says who takes it out.
+#[test]
+fn the_claude_code_plugin_is_known() {
+    let h = Home::new("plugin");
+    std::fs::create_dir_all(h.at(".claude")).unwrap();
+    std::fs::write(h.at(".claude/settings.json"), "{\"enabledPlugins\": {\"hippo-mem@hippo-mem\": true}}")
+        .unwrap();
+    let out = h.ok(&["setup", "--yes"]);
+    assert!(out.contains("Claude Code: already set up"), "{out}");
+    assert!(h.ok(&["doctor"]).contains("from the hippo-mem plugin"));
+    assert!(h.ok(&["uninstall"]).contains("/plugin uninstall hippo-mem@hippo-mem"));
+}
+
 #[cfg(unix)]
 #[test]
 fn setup_finds_claude_code_and_uninstall_removes_its_server() {

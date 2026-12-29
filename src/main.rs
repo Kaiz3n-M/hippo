@@ -25,6 +25,7 @@ mod hook;
 mod http;
 mod import;
 mod inject;
+mod jsonc;
 mod lang;
 mod last;
 mod links;
@@ -42,6 +43,7 @@ mod past;
 mod pause;
 mod playbook;
 mod playbook_eval;
+mod plugin;
 mod private;
 mod project;
 mod rerank;
@@ -631,6 +633,14 @@ enum Agent {
     Copilot,
     Factory,
     Cline,
+    #[value(name = "opencode")]
+    OpenCode,
+    #[value(alias = "devin")]
+    Windsurf,
+    Antigravity,
+    Kiro,
+    Amp,
+    Qwen,
 }
 
 /// How many memories `hippo-mem import` would take from what agents keep here.
@@ -1471,6 +1481,9 @@ async fn run() -> Result<()> {
     if !matches!(cli.cmd, Cmd::Serve { .. }) {
         exit_quietly_on_closed_pipe();
     }
+    if matches!(cli.cmd, Cmd::Serve { http: None, .. }) && plugin::server_is_there_already() {
+        return plugin::serve_nothing().await;
+    }
     if let Cmd::Uninstall { data, dry_run } = cli.cmd {
         return uninstall(&cli, data, dry_run);
     }
@@ -1513,6 +1526,12 @@ async fn run() -> Result<()> {
             Agent::Copilot => other(setup::Agent::Copilot),
             Agent::Factory => other(setup::Agent::Factory),
             Agent::Cline => other(setup::Agent::Cline),
+            Agent::OpenCode => other(setup::Agent::OpenCode),
+            Agent::Windsurf => other(setup::Agent::Windsurf),
+            Agent::Antigravity => other(setup::Agent::Antigravity),
+            Agent::Kiro => other(setup::Agent::Kiro),
+            Agent::Amp => other(setup::Agent::Amp),
+            Agent::Qwen => other(setup::Agent::QwenCode),
         };
         if done.is_ok() && !dry_run && remove && matches!(agent, Agent::ClaudeCode) {
             for p in confirmed::remove_with(&db_path(&cli))? {
@@ -1537,6 +1556,10 @@ async fn run() -> Result<()> {
         return Ok(());
     }
     if let Cmd::Hook { event, format } = cli.cmd {
+        let name = clap::ValueEnum::to_possible_value(&event);
+        if name.is_some_and(|n| plugin::hook_runs_already(n.get_name())) {
+            return Ok(());
+        }
         // Never block or break the user's prompt: errors mean no output.
         let start = matches!(event, HookEvent::SessionStart);
         let mut who = None;

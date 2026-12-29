@@ -24,7 +24,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-const AGENTS: [&str; 10] = [
+const AGENTS: [&str; 16] = [
     "claude-code",
     "claude-desktop",
     "cursor",
@@ -35,6 +35,12 @@ const AGENTS: [&str; 10] = [
     "copilot",
     "factory",
     "cline",
+    "opencode",
+    "windsurf",
+    "antigravity",
+    "kiro",
+    "amp",
+    "qwen",
 ];
 
 struct Sandbox {
@@ -99,6 +105,9 @@ impl Sandbox {
             "XDG_CONFIG_HOME",
             "CLINE_DIR",
             "CLINE_DATA_DIR",
+            "OPENCODE_CONFIG_DIR",
+            "QWEN_HOME",
+            "KIRO_HOME",
         ] {
             c.env_remove(k);
         }
@@ -168,6 +177,24 @@ fn paths(s: &Sandbox) -> Vec<(&'static str, PathBuf)> {
         v.push(("cline", hooks.join("TaskStart")));
         v.push(("cline", hooks.join("UserPromptSubmit")));
     }
+    let config = h.join(".config");
+    let devin = if cfg!(windows) { s.appdata.join("devin") } else { config.join("devin") };
+    let antigravity = h.join(".gemini").join("config");
+    let kiro = h.join(".kiro");
+    v.extend([
+        ("opencode", config.join("opencode").join("opencode.json")),
+        ("opencode", config.join("opencode").join("AGENTS.md")),
+        ("windsurf", devin.join("mcp_config.json")),
+        ("windsurf", devin.join("AGENTS.md")),
+        ("antigravity", antigravity.join("mcp_config.json")),
+        ("antigravity", antigravity.join("AGENTS.md")),
+        ("kiro", kiro.join("settings").join("mcp.json")),
+        ("kiro", kiro.join("hooks").join("hippo-mem.json")),
+        ("kiro", kiro.join("steering").join("hippo-mem.md")),
+        ("amp", config.join("amp").join("settings.json")),
+        ("amp", config.join("amp").join("AGENTS.md")),
+        ("qwen", h.join(".qwen").join("settings.json")),
+    ]);
     v
 }
 
@@ -471,6 +498,19 @@ fn setup_hooks_doctor_and_remove_for_every_agent() {
             &ev("UserPromptSubmit", json!({"prompt": "which package manager should I use here?"})),
         );
         assert!(out.contains("<hippo-memory>") && out.contains("pnpm"), "factory: {out}");
+        // Qwen Code and Kiro's CLI read plain stdout too.
+        let file = |agent: &str, name: &str| {
+            let found = expected.iter().find(|(a, p)| *a == agent && p.ends_with(name));
+            s.read_json(&found.unwrap().1)
+        };
+        let ask = ev("UserPromptSubmit", json!({"prompt": "which package manager should I use here?"}));
+        let qwen = file("qwen", "settings.json");
+        let out = run_hook(&s, sh, &hook_line(&qwen, "UserPromptSubmit", true), &ask);
+        assert!(out.contains("<hippo-memory>") && out.contains("pnpm"), "qwen: {out}");
+        let kiro = file("kiro", "hippo-mem.json");
+        assert_eq!(kiro["hooks"][1]["trigger"], "UserPromptSubmit");
+        let out = run_hook(&s, sh, kiro["hooks"][1]["action"]["command"].as_str().unwrap(), &ask);
+        assert!(out.contains("<hippo-memory>") && out.contains("pnpm"), "kiro: {out}");
     }
 
     // Cline runs its hook files itself (a shebang, no shell line), with
@@ -582,16 +622,22 @@ fn setup_hooks_doctor_and_remove_for_every_agent() {
         "Copilot CLI",
         "Factory Droid",
         "Cline",
+        "OpenCode",
+        "Windsurf (Devin)",
+        "Antigravity",
+        "Kiro",
+        "Amp",
+        "Qwen Code",
     ] {
         assert!(doctor.contains(&format!("ok  {name} MCP server")), "{name}:\n{doctor}");
     }
-    let hooks = if cfg!(windows) { 5 } else { 7 };
+    let hooks = if cfg!(windows) { 7 } else { 9 };
     assert_eq!(
         doctor.matches(" hooks: ").count(),
         hooks,
-        "Cursor, Gemini, Codex, Copilot, Factory, Cline:\n{doctor}"
+        "Cursor, Gemini, Codex, Copilot, Factory, Cline, Kiro, Qwen:\n{doctor}"
     );
-    assert_eq!(doctor.matches(" rules: ").count(), 2, "Zed and Copilot rules:\n{doctor}");
+    assert_eq!(doctor.matches(" rules: ").count(), 7, "Zed, Copilot and five more:\n{doctor}");
 
     // --remove takes hippo out and leaves the rest as it was.
     for a in AGENTS {

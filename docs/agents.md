@@ -8,7 +8,8 @@ every file it changes (next to the file) and leaves your other servers and
 hooks alone.
 
 ```sh
-hippo-mem setup claude-code     # or codex, gemini, factory, cline, cursor, copilot, vscode, zed, claude-desktop
+hippo-mem setup claude-code     # or codex, gemini, factory, cline, cursor, copilot, vscode, zed, claude-desktop,
+                            # opencode, windsurf (or devin), antigravity, kiro, amp, qwen
 hippo-mem setup codex --dry-run # show what would change
 hippo-mem setup codex --no-hooks  # MCP tools only
 hippo-mem setup codex --remove  # undo; a config file left empty is deleted (backup kept)
@@ -32,6 +33,36 @@ hippo-mem. If you have hippo-memory too, whose command is `hippo`, see
 | `vscode` | `servers` in the user `mcp.json` | none (MCP tools only) | restart VS Code, or run *MCP: List Servers*, and start hippo-mem when asked |
 | `zed` | `context_servers` in `~/.config/zed/settings.json` (Windows: `%APPDATA%\Zed\settings.json`) | none (no hooks); a block in Zed's personal rules file `AGENTS.md`, next to `settings.json`, asking the agent to recall | Zed reloads settings on its own |
 | `claude-desktop` | `claude_desktop_config.json` | none (no hooks) | restart Claude Desktop |
+| `opencode` | `mcp` (or `mcp.servers`) in `~/.config/opencode/opencode.json` or `.jsonc` | none; a block in `~/.config/opencode/AGENTS.md` asking the agent to recall | restart OpenCode |
+| `windsurf` | `~/.config/devin/mcp_config.json` (Windows: `%APPDATA%\devin`), and `~/.codeium/windsurf/mcp_config.json` if that folder is there | none; a block in `AGENTS.md` next to the first | restart Windsurf / Devin |
+| `antigravity` | `~/.gemini/config/mcp_config.json` | none; a block in `~/.gemini/config/AGENTS.md` | restart Antigravity |
+| `kiro` | `~/.kiro/settings/mcp.json` | CLI V3 only: recall on every prompt, capture, session brief (`~/.kiro/hooks/hippo-mem.json`); a steering file asking the agent to recall (`~/.kiro/steering/hippo-mem.md`) | restart Kiro |
+| `amp` | `amp.mcpServers` in `~/.config/amp/settings.json` or `.jsonc` | none; a block in `~/.config/amp/AGENTS.md` | restart Amp |
+| `qwen` | `mcpServers` in `~/.qwen/settings.json` | recall on every prompt, capture, session brief (`hooks` in the same file) | restart Qwen Code |
+
+**The last six were set up from each vendor's documentation and tested on the
+files, not inside the agent itself** (none of them was run; checked
+2026-12-28). If one does not pick hippo-mem up, please report it.
+
+In the files of these six (JSON, where comments are allowed) only the text of
+hippo-mem's own entry changes, so every other line, comment and the order stay, and
+`--remove` gives the file back as it was.
+
+- **OpenCode.** Its global config is `~/.config/opencode` on every system
+  (`XDG_CONFIG_HOME` and `OPENCODE_CONFIG_DIR` are honoured;
+  `OPENCODE_CONFIG`, a file of your own choosing, is not). A project's
+  `opencode.json` can override the global `hippo-mem` entry: setup and `hippo-mem
+  doctor`, run in that project, say so. OpenCode reads `~/.claude/CLAUDE.md`
+  only while it has no `AGENTS.md` of its own, so where you have the first and
+  not the second, setup writes no `AGENTS.md`. hippo-mem installs no OpenCode
+  plugin: the 1.x and 2.x plugin APIs do not run each other's plugins, and one
+  that could not be run here would be likely to break.
+- **Windsurf / Devin.** Devin Local also reads Claude Code's hooks
+  (`~/.claude/settings.json`); whether it uses what hippo-mem's print there is not
+  tested.
+- **Kiro.** Global hooks are documented for the CLI (V3) only; the IDE has the
+  MCP tools and the steering file.
+- **Roo Code** is not supported: its extension has been shut down.
 
 Cursor's and Copilot CLI's prompt hooks cannot add context, so there hippo-mem
 keeps what you state on each prompt and briefs at session start, and recall
@@ -44,8 +75,8 @@ anything that may depend on the user, the project or earlier sessions, and
 to save with `remember` (`expires: "session"` for temporary instructions).
 It is 431 characters (about 100 tokens; the Copilot file's front matter and
 comment add about 25), read once per session; hippo-mem owns the
-whole file for Copilot and a marked block (`<!-- hippo-mem:start -->` …
-`<!-- hippo-mem:end -->`) in Zed's `AGENTS.md`, so your own rules there stay as
+whole file for Copilot and a marked block (`<!-- hippo:start … -->` …
+`<!-- hippo:end -->`) in Zed's `AGENTS.md`, so your own rules there stay as
 they are and `--remove` takes out only the block. Cursor keeps user rules in
 its settings, not in a file, so there is nothing to write; its session brief
 already says to use the recall tool.
@@ -56,11 +87,38 @@ yourself (it says so). Cline added the context hooks return
 (`contextModification`) to the model only from mid-2026 (cline/cline#14160);
 older versions run the hooks, keep what you state, and drop the recall.
 
-`CODEX_HOME`, `COPILOT_HOME`, `XDG_CONFIG_HOME` (Zed), `CLINE_DIR` and
-`CLINE_DATA_DIR` are honoured. On
+`CODEX_HOME`, `COPILOT_HOME`, `XDG_CONFIG_HOME` (Zed, OpenCode, Devin),
+`CLINE_DIR`, `CLINE_DATA_DIR`, `KIRO_HOME` and `QWEN_HOME` are honoured. On
 Windows, `~` is `%USERPROFILE%`, and the VS Code, Zed and Claude Desktop
 files are under `%APPDATA%` (`Code\User\mcp.json`, `Zed\settings.json`,
 `Claude\claude_desktop_config.json`).
+
+## The Claude Code plugin
+
+Instead of `hippo-mem setup claude-code`, inside Claude Code:
+
+```
+/plugin marketplace add Kaiz3n-M/hippo-mem
+/plugin install hippo-mem@hippo-mem
+```
+
+The plugin connects the MCP server and the hooks. It downloads nothing: the
+`hippo-mem` binary has to be on `PATH` ([install](../README.md#install)), and until
+it is, each session start says so and the hooks do nothing. The models are
+fetched by the first `hippo-mem serve`, as for any MCP client.
+
+With `hippo-mem setup claude-code` there as well, nothing runs twice: a plugin hook
+whose event your settings (user or project) already hook does nothing, and
+where you have added hippo-mem's MCP server yourself the plugin's one offers no
+tools. `hippo-mem setup claude-code --remove` hands over to the plugin again.
+
+What the plugin does not have: the note [while the agent
+works](#what-the-hooks-do) (after a command, an edit or a failure), which needs
+a hook that names your own MCP server. `hippo-mem setup claude-code` has it.
+
+The hooks are `sh` commands, so on Windows they need Git Bash. The plugin needs
+hippo-mem 0.27 or later: an older one does not know to give way, and would
+run beside your own hooks.
 
 ## What each agent can do
 
@@ -82,21 +140,15 @@ it):
 | Zed | no hooks [10] | no hooks | `~/.config/zed/AGENTS.md` [10] | MCP, rules block |
 | Claude Desktop | no hooks | no hooks | none | MCP |
 
-Not supported by `hippo-mem setup` yet (any of them can use `hippo-mem serve` as an
-MCP server by hand):
+Not supported by `hippo-mem setup` (any of them that speaks MCP can use `hippo-mem
+serve` by hand):
 
-- **Windsurf** is now Devin Desktop. Its new Devin Local agent takes Claude
-  Code-format hooks with `hookSpecificOutput.additionalContext` on
-  `UserPromptSubmit` and `SessionStart` [11], and reads `~/.claude/settings.json`
-  hooks by default, so `hippo-mem setup claude-code` may already reach it (not
-  tested). The older Cascade hooks can only block a prompt, not add context.
-- **OpenCode** and **Amp** have no command hooks; they would need a JS/TS
-  plugin that calls hippo-mem. Both load a personal `AGENTS.md`
-  (`~/.config/opencode/AGENTS.md`, `~/.config/amp/AGENTS.md`).
-- **Kiro**: `SessionStart` stdout is added to the context; whether a
-  Prompt Submit hook's is, is not documented.
-- **Roo Code**, **Continue** and **JetBrains Junie**: no documented hooks;
-  rules folders only.
+- **OpenCode** and **Amp** have no command hooks; hooks there would need a
+  JS/TS plugin, so hippo-mem connects over MCP only [12][13].
+- **Antigravity** has hooks that run at each model call and leave what they add
+  in the history [14]; hippo-mem does not use them.
+- **Roo Code** (shut down), **Continue** and **JetBrains Junie**: no documented
+  hooks; rules folders only.
 
 Sources: [1] docs.factory.com/reference/hooks-reference; [2]
 docs.factory.com/cli/configuration/agents-md; [3]
@@ -108,7 +160,12 @@ docs.github.com/en/copilot/reference/hooks-reference; [8]
 docs.github.com/en/copilot/reference/copilot-cli-reference/cli-config-dir-reference;
 [9] code.visualstudio.com/docs/copilot/customization/hooks; [10]
 zed.dev/docs/ai/instructions; [11]
-docs.devin.ai/cli/extensibility/hooks/lifecycle-hooks.
+docs.devin.ai/cli/extensibility/hooks/lifecycle-hooks; [12]
+opencode.ai/docs/mcp-servers and opencode.ai/docs/build/plugins; [13]
+ampcode.com/docs/markdown/customize/mcp; [14] antigravity.google/docs/hooks;
+also antigravity.google/docs/mcp, kiro.dev/docs/hooks,
+kiro.dev/docs/mcp/configuration, docs.devin.ai/cli/extensibility/mcp/configuration
+and github.com/QwenLM/qwen-code (docs/users).
 
 ## Adding hippo-mem by hand
 

@@ -69,8 +69,14 @@ pub fn is_our_server(command: Option<&str>, args: &[&str]) -> bool {
 }
 
 pub fn is_our_server_json(entry: &Value) -> bool {
-    let args: Vec<&str> = entry["args"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
-    is_our_server(entry["command"].as_str(), &args)
+    fn strings(v: &Value) -> impl Iterator<Item = &str> {
+        v.as_array().into_iter().flatten().filter_map(Value::as_str)
+    }
+    // OpenCode names program and arguments in one list.
+    let mut command = strings(&entry["command"]);
+    let program = entry["command"].as_str().or_else(|| command.next());
+    let args: Vec<&str> = command.chain(strings(&entry["args"])).collect();
+    is_our_server(program, &args)
 }
 
 /// The commands under `hooks` in an agent's config that run another tool's

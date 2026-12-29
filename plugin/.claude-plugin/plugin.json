@@ -1,0 +1,14 @@
+{
+  "name": "hippo-mem",
+  "description": "Local long-term memory for coding agents: recall on every prompt, a session brief, and what you state is kept. CPU only. Needs the hippo-mem binary on PATH.",
+  "author": {
+    "name": "Kaiz3n-M"
+  },
+  "homepage": "https://github.com/Kaiz3n-M/hippo-mem",
+  "repository": "https://github.com/Kaiz3n-M/hippo-mem",
+  "license": "MIT",
+  "keywords": [
+    "memory",
+    "mcp"
+  ]
+}

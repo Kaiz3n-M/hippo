@@ -68,7 +68,9 @@ pub fn parse(stdin: &str) -> Input {
     let root = first("workspace_roots").or_else(|| first("workspaceRoots"));
     let cline_prompt = v.pointer("/userPromptSubmit/prompt").and_then(Value::as_str).map(str::to_string);
     Input {
-        prompt: s("prompt").or(cline_prompt).unwrap_or_default(),
+        // Qwen Code's `prompt` can be a command's expanded text; what the
+        // user typed is in `submitted_prompt` there.
+        prompt: s("submitted_prompt").or_else(|| s("prompt")).or(cline_prompt).unwrap_or_default(),
         cwd: s("cwd").or(root),
         session_id: s("session_id").or_else(|| s("sessionId")).or_else(|| s("taskId")),
         agent_id: s("agent_id"),
