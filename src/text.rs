@@ -95,9 +95,66 @@ pub fn approx_tokens(s: &str) -> usize {
     s.chars().count().div_ceil(4)
 }
 
+/// The sentences and lines of `text`, as byte ranges without the space around them.
+fn sentences(text: &str) -> Vec<(usize, usize)> {
+    let mut out: Vec<(usize, usize)> = Vec::new();
+    let mut from = 0;
+    let mut cut = |a: usize, b: usize| {
+        let s = &text[a..b];
+        let start = a + (s.len() - s.trim_start().len());
+        let end = a + s.trim_end().len();
+        if start < end {
+            out.push((start, end));
+        }
+    };
+    let mut chars = text.char_indices().peekable();
+    while let Some((i, c)) = chars.next() {
+        let after = i + c.len_utf8();
+        let before_space = chars.peek().is_none_or(|(_, n)| n.is_whitespace());
+        let ends = match c {
+            '\n' | '\u{3002}' | '\u{ff01}' | '\u{ff1f}' => true,
+            '!' | '?' => before_space,
+            // "2." opens a point of a list.
+            '.' => before_space && !text[from..i].trim().chars().all(|c| c.is_ascii_digit()),
+            _ => false,
+        };
+        if ends {
+            cut(from, after);
+            from = after;
+        }
+    }
+    cut(from, text.len());
+    out
+}
+
+/// `text` in runs of whole sentences of at most `most` characters (a longer
+/// sentence is one by itself), none of them twice.
+pub fn runs(text: &str, most: usize) -> Vec<(usize, usize)> {
+    let mut out: Vec<(usize, usize)> = Vec::new();
+    for (a, b) in sentences(text) {
+        match out.last_mut() {
+            Some(l) if b - l.0 <= most => l.1 = b,
+            _ => out.push((a, b)),
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_text_is_cut_between_sentences() {
+        let t = "Fix v1.2 of it. See:\n1. The first point\n2. Is it? Yes!\n\nEnd";
+        let of = |r: Vec<(usize, usize)>| r.into_iter().map(|(a, b)| &t[a..b]).collect::<Vec<_>>();
+        assert_eq!(
+            of(sentences(t)),
+            ["Fix v1.2 of it.", "See:", "1. The first point", "2. Is it?", "Yes!", "End"]
+        );
+        assert_eq!(of(runs(t, 25)), ["Fix v1.2 of it. See:", "1. The first point", "2. Is it? Yes!\n\nEnd"]);
+        assert!(sentences(" \n ").is_empty() && runs("", 9).is_empty());
+    }
 
     #[test]
     fn drops_stopwords_and_stems() {
