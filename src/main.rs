@@ -33,6 +33,7 @@ mod model;
 mod namesake;
 mod newer;
 mod notes;
+mod off_record;
 mod owner;
 mod pairs;
 mod past;
@@ -1188,6 +1189,9 @@ fn run_hook(
                 session::save(&home(), id, &st);
             }
             out.push_str(&said);
+            if input.marked && recall {
+                out.push_str(off_record::HINT);
+            }
             out
         }
     };
@@ -1555,7 +1559,11 @@ async fn run() -> Result<()> {
             let service = hippo.serve(rmcp::transport::stdio()).await?;
             service.waiting().await?;
         }
-        Cmd::Remember { text, key, global, replaces, share, expires, cues } => {
+        Cmd::Remember { mut text, key, global, replaces, share, expires, cues } => {
+            if off_record::marked(&text) {
+                off_record::scrub(&mut text);
+                anyhow::ensure!(!text.is_empty(), "all of it is marked private: nothing saved");
+            }
             let target = if global { mcp::GLOBAL } else { ns.as_str() };
             if let Some(why) = mcp::too_long(&text) {
                 anyhow::bail!(why);
@@ -1629,7 +1637,8 @@ async fn run() -> Result<()> {
                 println!("similar #{id} ({s:.2}): {}", secrets::redact(&mcp::brief_text(&t)).0);
             }
         }
-        Cmd::Recall { query, k, scores, explain } => {
+        Cmd::Recall { mut query, k, scores, explain } => {
+            off_record::scrub(&mut query);
             if explain {
                 let mut c = engine.candidates(&scope, &query)?;
                 let p = engine.params;
@@ -1681,13 +1690,16 @@ async fn run() -> Result<()> {
             }
             in_shell.write_from_shell(engine.conn(), books.as_deref().unwrap_or(""), ids);
         }
-        Cmd::Last { rule, scores } => {
+        Cmd::Last { mut rule, scores } => {
+            rule.iter_mut().for_each(off_record::scrub);
             let encoders = rule.as_ref().and_then(|_| encoders_on_disk(&cli.encoder, wanted));
             print!("{}", last::run(&mut engine, &encoders, &ns, &home(), rule.as_deref(), scores)?);
         }
         Cmd::Pause => println!("{}", pause::in_shell(engine.conn(), &names, pause::Command::Pause)?),
         Cmd::Resume => println!("{}", pause::in_shell(engine.conn(), &names, pause::Command::Resume)?),
-        Cmd::Forget { ids, about, limit } => {
+        Cmd::Forget { ids, mut about, limit } => {
+            about.iter_mut().for_each(off_record::scrub);
+            about.retain(|a| !a.is_empty());
             if !about.is_empty() {
                 use std::io::IsTerminal;
                 let person = std::io::stdin().is_terminal() && std::io::stdout().is_terminal();

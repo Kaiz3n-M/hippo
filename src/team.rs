@@ -923,6 +923,9 @@ fn import(
     // New memories, oldest first, so a key ends on its latest value.
     for e in entries.values().filter(|e| e.live() && !known.contains_key(&e.id)) {
         let (text, at) = (e.full_text(), e.at.unwrap_or(0));
+        if crate::off_record::strip(&text).is_empty() {
+            continue;
+        }
         if let Some(k) = &e.key {
             // A newer value of your own under the same key wins here.
             let newer: bool = engine.conn().query_row(

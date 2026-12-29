@@ -87,6 +87,28 @@ Databases from 0.5.1 and earlier get two columns (`expires_at`, `session`) the
 first time 0.6 opens them. Older hippo binaries keep working on them but recall
 expiring memories as if they were permanent.
 
+## Private parts
+
+Put `<private>` and `</private>` around what hippo must not keep:
+
+```
+rename the price field <private>the client is leaving, that is why</private> in every serializer
+```
+
+That part is not saved, not sent to a capture or other model that hippo calls,
+not used to search and not kept in session state: in a prompt, an answer in a
+question dialog, `remember`, the reading of a session afterwards, an import, a
+team file and "let's carry on". A tag that is not closed covers the rest of the
+message (or of the file, on import). Case and spaces in the tag do not matter,
+and a tag inside a code block counts too. The agent is told in one line not to
+save that part.
+
+It is a mark for hippo only. **The agent and its provider still see the whole
+message**, and the agent's own transcript keeps it. What the agent says or does
+with it afterwards is its own: the capture model is not sent the replies to such
+a message, but if the agent repeats the content later in its own words, hippo
+cannot tell.
+
 ## Import the notes you already have
 
 ```sh

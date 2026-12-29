@@ -16,7 +16,7 @@ use crate::engine::{Engine, Expiry, NewMemory, source};
 use crate::mcp::GLOBAL;
 use crate::notes::{self, Kind};
 use crate::reread::{self, Again, Folder, Said, Target};
-use crate::{capture, inject, project, secrets, setup, transfer};
+use crate::{capture, inject, off_record, project, secrets, setup, transfer};
 use anyhow::{Context, Result, bail};
 use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 use serde_json::Value;
@@ -199,7 +199,11 @@ fn sort(engine: &mut Engine, ask: &Ask, found: Vec<Found>, folders: &[Folder]) -
         plan.left.extend(f.left);
         plan.notes.extend(f.say);
         let mut from = f.from;
-        for n in f.notes {
+        for mut n in f.notes {
+            off_record::scrub(&mut n.text);
+            if n.text.is_empty() {
+                continue;
+            }
             let h = hash(&n.text);
             if n.expires_at.is_some_and(|t| t <= engine.clock()) {
                 plan.left.push((n.origin, "expired".into()));
@@ -742,7 +746,9 @@ fn markdown(conn: &Connection, ask: &Ask, path: &Path) -> Result<Found> {
         return left("too large for notes");
     }
     let (bytes, whole) = all_of(path)?;
-    let text = String::from_utf8_lossy(&bytes);
+    // Before it is cut into notes: a tag may span several.
+    let read_as = String::from_utf8_lossy(&bytes);
+    let text = off_record::strip(&read_as);
     let project = claude_project(path);
     let index = path.file_name().is_some_and(|f| f == "MEMORY.md");
     let kind = match project {

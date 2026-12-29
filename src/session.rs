@@ -12,7 +12,7 @@
 
 use crate::engine::Memory;
 use crate::routine::Taught;
-use crate::{capture, pause, playbook, private, routine, secrets, text};
+use crate::{capture, off_record, pause, playbook, private, routine, secrets, text};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::hash::{Hash, Hasher};
@@ -504,6 +504,7 @@ pub fn typed_text(content: &serde_json::Value) -> Option<String> {
         }
         _ => return None,
     };
+    let t = off_record::strip(&t);
     let t = t.trim();
     (!t.is_empty() && !NOT_TYPED.iter().any(|n| t.starts_with(n))).then(|| t.to_string())
 }

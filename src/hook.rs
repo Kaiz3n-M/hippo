@@ -14,6 +14,7 @@ use crate::capture::{self, Scope};
 use crate::engine::{Engine, Expiry, Hit, Memory, source};
 use crate::last::Why;
 use crate::mcp::{GLOBAL, line_noted, notes};
+use crate::off_record;
 use crate::{
     brief, confirmed, dialog, glossary, goon, guard, inject, playbook, routine, rules, secrets, session,
     slip, stack,
@@ -39,7 +40,10 @@ const MANY_CHARS: usize = 2000;
 pub const QUERY_CHARS: usize = 400;
 
 pub struct Input {
+    /// Without what the user marked private (`off_record`).
     pub prompt: String,
+    /// Whether something was marked so, in the prompt or a dialog answer.
+    pub marked: bool,
     pub cwd: Option<String>,
     pub session_id: Option<String>,
     /// PreToolUse: the subagent that makes the call, if it is one.
@@ -67,8 +71,12 @@ pub fn parse(stdin: &str) -> Input {
     let first = |k: &str| v.get(k).and_then(|r| r.get(0)).and_then(Value::as_str).map(str::to_string);
     let root = first("workspace_roots").or_else(|| first("workspaceRoots"));
     let cline_prompt = v.pointer("/userPromptSubmit/prompt").and_then(Value::as_str).map(str::to_string);
+    let mut prompt = s("prompt").or(cline_prompt).unwrap_or_default();
+    let marked = off_record::marked(&prompt) || dialog::marked(&v);
+    off_record::scrub(&mut prompt);
     Input {
-        prompt: s("prompt").or(cline_prompt).unwrap_or_default(),
+        prompt,
+        marked,
         cwd: s("cwd").or(root),
         session_id: s("session_id").or_else(|| s("sessionId")).or_else(|| s("taskId")),
         agent_id: s("agent_id"),
@@ -803,7 +811,8 @@ pub fn pre_tool(conn: &rusqlite::Connection, ns: &str, input: &Input) -> Result<
 /// The PostToolUse hook, after a question dialog: a word to the agent about
 /// the user's answers (`dialog`), or nothing.
 pub fn post_tool(input: &Input) -> String {
-    match dialog::offer(&input.answered) {
+    let hint = if input.marked { off_record::HINT } else { "" };
+    match format!("{}{hint}", dialog::offer(&input.answered)).as_str() {
         "" => String::new(),
         text => json!({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": text}})
             .to_string(),

@@ -12,7 +12,7 @@
 //! tree's would be a guess.
 
 use crate::session::{self, State};
-use crate::{inject, secrets};
+use crate::{inject, off_record, secrets};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
@@ -502,6 +502,9 @@ fn read(path: &Path) -> End {
     }
     // The turn is hippo's own question at Stop, not the user's work.
     let mut ours = false;
+    // Whether the latest message had a part marked private: then what was
+    // answered to it is not quoted.
+    let mut hushed = false;
     for line in buf.split(|&b| b == b'\n').skip(usize::from(start > 0)) {
         // Cheap filters before parsing: most of a transcript is neither, and
         // the large lines, results of tools, say so near their start.
@@ -524,12 +527,13 @@ fn read(path: &Path) -> End {
                 ours = true;
             } else if raw.starts_with("[Request interrupted") {
                 end.cut = false;
-            } else if v["isMeta"] != true
-                && let Some(said) = session::typed_text(content)
-            {
-                ours = false;
-                end.cut = true;
-                end.prompts.push(said);
+            } else if v["isMeta"] != true {
+                hushed = off_record::marked(&content.to_string());
+                if let Some(said) = session::typed_text(content) {
+                    ours = false;
+                    end.cut = true;
+                    end.prompts.push(said);
+                }
             }
         } else if v["type"] == "assistant" && !ours && !end.prompts.is_empty() {
             if v["isApiErrorMessage"] == true {
@@ -544,7 +548,7 @@ fn read(path: &Path) -> End {
                         let name = it["name"].as_str().unwrap_or_default();
                         end.edits |= matches!(name, "Edit" | "Write" | "MultiEdit" | "NotebookEdit");
                     }
-                    Some("text") if !calls => {
+                    Some("text") if !calls && !hushed => {
                         end.cut = false;
                         end.replies.push(it["text"].as_str().unwrap_or_default().trim().to_string());
                     }

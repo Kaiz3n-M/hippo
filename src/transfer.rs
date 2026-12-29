@@ -2,6 +2,7 @@
 //! reference MCP memory server (`@modelcontextprotocol/server-memory`).
 
 use crate::engine::{Engine, Expiry, NewMemory};
+use crate::off_record;
 use anyhow::{Context, Result};
 use serde_json::{Value, json};
 use std::io::{BufRead, Write};
@@ -177,6 +178,14 @@ fn later(engine: &Engine, ns: &str, key: &str, text: &str, at: i64) -> Result<bo
 }
 
 pub fn items(v: &Value, into: Option<&str>) -> Vec<Item> {
+    let mut all = raw_items(v, into);
+    // What is marked private is not imported; a line of nothing else is skipped.
+    all.iter_mut().for_each(|it| off_record::scrub(&mut it.1));
+    all.retain(|it| !it.1.is_empty());
+    all
+}
+
+fn raw_items(v: &Value, into: Option<&str>) -> Vec<Item> {
     let s = |k: &str| v.get(k).and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty());
     let graph_ns = || into.unwrap_or(crate::mcp::GLOBAL).to_string();
     match s("type") {

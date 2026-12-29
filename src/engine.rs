@@ -10,6 +10,7 @@ use crate::embed::{self, Embedder};
 use crate::glossary;
 use crate::last::Why;
 use crate::mcp::GLOBAL;
+use crate::off_record;
 use crate::playbook;
 use crate::private;
 use crate::project;
@@ -3057,7 +3058,7 @@ impl Engine {
     ) -> Result<RememberOutcome> {
         let item =
             NewMemory { ns, text: text_in, key, tags, replaces, created_at: None, expiry: expiry.clone() };
-        if text_in.trim().is_empty() {
+        if off_record::strip(text_in).trim().is_empty() {
             bail!("memory text is empty");
         }
         let (mut prepared, known) = self.prepare(std::slice::from_ref(&item));
@@ -3236,7 +3237,7 @@ impl Engine {
         let mut open: Option<std::time::Instant> = None;
         let mut failed = None;
         for (item, p) in items.iter().zip(prepared) {
-            if item.text.trim().is_empty() {
+            if p.text.is_empty() {
                 failed = Some(anyhow::anyhow!("memory text is empty"));
                 break;
             }
@@ -3302,9 +3303,15 @@ impl Engine {
             .iter()
             .map(|it| {
                 // Never store a credential, in any field.
-                let key = it.key.map(str::trim).filter(|k| !k.is_empty());
+                // Nor what the user marked private.
+                let said = off_record::strip(it.text);
+                let key = it.key.map(off_record::strip);
+                let key = key.as_deref().map(str::trim).filter(|k| !k.is_empty());
+                let mut tags = it.tags.to_vec();
+                tags.iter_mut().for_each(off_record::scrub);
+                tags.retain(|t| !t.is_empty());
                 let secrets::Clean { text, key, tags, kinds: redacted } =
-                    secrets::redact_memory(it.text.trim(), key, it.tags);
+                    secrets::redact_memory(said.trim(), key, &tags);
                 let search = searched(&text, key.as_deref()).into_owned();
                 let indexed = self.index_text(&search);
                 let sig = text::words(&indexed).into_iter().map(|(_, stem)| stem).collect();
@@ -4416,6 +4423,7 @@ impl Engine {
     /// The live memory that saving `text` would find already stored (the
     /// check `save` makes), without saving or embedding anything.
     pub fn known(&mut self, ns: &str, text: &str, key: Option<&str>) -> Result<Option<i64>> {
+        let text = off_record::strip(text);
         let secrets::Clean { text, key, .. } = secrets::redact_memory(text.trim(), key, &[]);
         let key = key.as_deref();
         let words = text::words(&self.index_text(&searched(&text, key)));

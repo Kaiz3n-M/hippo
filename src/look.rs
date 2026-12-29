@@ -14,7 +14,7 @@
 //! (`GATE`) decides whether the first is worth a word. Most of the time it is not.
 
 use crate::engine::{Engine, Memory};
-use crate::{glossary, guard, hook, inject, playbook, rules, secrets, session, stack, text};
+use crate::{glossary, guard, hook, inject, off_record, playbook, rules, secrets, session, stack, text};
 use anyhow::Result;
 use serde_json::{Value, json};
 use std::collections::HashSet;
@@ -102,7 +102,7 @@ pub fn query(call: &guard::Call, root: &str, error: &str) -> Option<String> {
         guard::Call::Edit { path, new } => clip(&format!("{}\n{new}", near(path))),
     };
     // Nothing of a secret is needed to find a note.
-    Some(secrets::redact(&q).0)
+    Some(secrets::redact(&off_record::strip(&q)).0)
 }
 
 /// What the gate goes by, for one note near an action.
