@@ -1790,8 +1790,12 @@ works with capture on or off.
   on your never-save list.
 - **What is older stays older.** Each memory has the day it was said. A fact that a newer
   memory has overtaken is kept as its former value (`hippo-mem history` shows it); one that
-  hippo-mem knows, or knew and has replaced since, is not saved again. Which stored memory a
-  fact is about, the model says, so an old value can still come in beside the new one.
+  hippo-mem knows, or knew and has replaced since, is not saved again. The model says which of
+  the stored memories it was shown a fact is about. For the others hippo-mem looks up newer
+  memories by the fact's own words. If one is the same sentence with another value, or tells of
+  the change, the fact goes behind it. The pairs that this does not settle go to
+  the model in one short call more for each part of a session it reads. What it cannot tell either is kept as the former
+  value: history, not current, and with the key of the newer memory if that has one.
   `--as-of` shows such a memory from the day it was read on, not the day it was said.
 - **Stopping.** At a usage limit, at the day's cap on calls or after Ctrl-C, what was read is
   saved; the same command goes on with the rest.
@@ -1799,8 +1803,12 @@ works with capture on or off.
   back its memories, `hippo-mem capture past --undo` those of the last `capture past`. The
   sessions are not read a second time.
 
-The [blind test](../eval/capture2/README.md) was of sessions read when they ended. How well a
-model does with months of old ones has not been measured yet.
+This was tried with Haiku on 30 invented sessions ([eval/past](../eval/past/README.md)), before
+the look by a fact's own words was there. On an empty memory it kept 86.9% of the facts, 88.2%
+if they were read as they ended, and 6.3% of its notes were wrong or outdated against 7.5%. Where the
+memory held the newer value already, the old one came in as current in 6 of 60 cases, which is
+too many. The look was built because of that, and has not been tested with a model yet. A
+call took 16,000 tokens and $0.006 on average.
 
 What each stage does to accuracy, latency and cost was measured before it
 shipped; see [benchmarks](benchmarks.md#model-mode) and

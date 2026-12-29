@@ -61,6 +61,22 @@ ends.
 30 marks drawn with seed 1 (12 held, 10 note labels, 8 part-2 cases), read by the agent that ran this, not by a person. All 30 counted results agree
 with that reading. In one of them (tansley-25) one of the two readings was wrong; it did not count, as both are needed.
 
+## What was changed after it, not tried with a model
+
+For 0.29.0, without a look at the six cases beyond what stands above:
+
+- `past::is_plan`: a request is a plan only if it is said to be open or refused, asks for one more thing or for a change, and
+  gives no "only", "every", "instead of" and the like. The open sets of `eval/` have 274 texts with "requested" or "asked for"; about
+  90 are still plans. Read through, a handful of the others are open requests. The 230 pairs of `eval/marks` do not hold the words.
+- `Reading::behind`: each fact that names no memory it replaces is compared with the newer ones that its own words find. Fixed rules
+  decided 85 of the 106 true pairs of `eval/marks` and 1 of the 124 false ones, and none of 600 pairs of notes drawn from
+  `eval/dev_dataset.json`. All of the other true pairs are near enough to be asked about, at most three for a fact and 40 in one short call
+  for each piece of a session. "Unclear" and a reply that is no JSON make the fact a former value.
+- A former value gets the key of the note it goes behind.
+- The estimate printed is now 8,000 to 26,000 tokens and $0.002 to $0.010 a call, with the calls that may be added counted.
+
+The pairs are printed by the ignored test `pairs_as_the_rules_see_them`. A retest needs new cases.
+
 ## Limits
 
 - In quillhaven-18 the stored newer note is a later mention ("waiting on Lorcan's go-ahead"), not the sentence that states the change, as the plan's

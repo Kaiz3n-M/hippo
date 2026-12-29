@@ -3117,8 +3117,10 @@ fn capture_past(
         );
     }
     println!("{}", switch::statement_past(&args));
-    if let Some(left) = backfill::calls_left(&cfg).filter(|&c| c < plan.calls() as u64) {
-        println!("{left} of today's calls are left: it stops there, and goes on when you run it again.");
+    if let Some(left) = backfill::calls_left(&cfg).filter(|&c| c < (plan.calls() + plan.more()) as u64) {
+        println!(
+            "{left} of today's calls are left: it stops when they are used up, and goes on when you run it again."
+        );
     }
     if let Some((_, why)) = model::capture::held(engine.conn(), engine.clock())? {
         println!("hippo is not reading at the moment: {why}. A yes here goes on all the same.");

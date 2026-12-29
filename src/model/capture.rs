@@ -709,7 +709,7 @@ fn store(
     p: &Piece,
     facts: &[Fact],
     drop: &[i64],
-    (shown_to, reply): (i64, &super::provider::Reply),
+    (shown_to, calls, reply): (i64, i64, &super::provider::Reply),
     r: &mut Report,
 ) -> Result<()> {
     let scope = e.scope(ns);
@@ -736,8 +736,8 @@ fn store(
             params![id, p.to as i64],
         )?;
         c.execute(
-            "UPDATE capture_runs SET calls = calls + 1, tokens = tokens + ?2, usd = usd + ?3 WHERE id = ?1",
-            params![run, (reply.tokens_in + reply.tokens_out) as i64, reply.usd],
+            "UPDATE capture_runs SET calls = calls + ?4, tokens = tokens + ?2, usd = usd + ?3 WHERE id = ?1",
+            params![run, (reply.tokens_in + reply.tokens_out) as i64, reply.usd, calls],
         )?;
         Ok(())
     });
@@ -797,9 +797,14 @@ fn store_one(
         e.set_created_at(to, o.id, f.at)?;
     }
     let mut replaced = None;
-    if let Some((_, i)) = old.as_ref().filter(|_| f.before.is_some()) {
+    if let Some((of, i)) = old.as_ref().filter(|_| f.before.is_some()) {
         let by = backfill::follows(e.conn(), *i, f.at)?;
         e.supersede(to, o.id, by)?;
+        // A former value under the same key, as if it had been saved with it.
+        if of == to {
+            let q = "UPDATE memories SET key = (SELECT key FROM memories WHERE id = ?2) WHERE id = ?1";
+            e.conn().execute(q, [o.id, *i])?;
+        }
         n.former += 1;
     } else if let Some((of, i)) = &old
         && e.supersede(of, *i, o.id)?
@@ -956,7 +961,7 @@ fn read(
             r.calls += 1;
             let note = past_of.map_or("", |_| backfill::note(&p, &near));
             let asked = prompt(&p, &near, &own, note);
-            let reply = cfg.call_within(Stage::Capture, SYSTEM, &asked, TIMEOUT)?;
+            let mut reply = cfg.call_within(Stage::Capture, SYSTEM, &asked, TIMEOUT)?;
             let run = match run {
                 Some(i) => i,
                 None => {
@@ -1014,7 +1019,21 @@ fn read(
                 .filter_map(whole)
                 .filter(|i| own.contains(i))
                 .collect();
-            store(e, (id, &ns, table), run, &p, &facts, &drop, (top, &reply), r)?;
+            let mut calls = 1;
+            if let Some(past) = past_of {
+                let (kept, refused, more) = past.behind(e, cfg, &scope, facts, &own)?;
+                facts = kept;
+                r.refused += refused;
+                if let Some(x) = more {
+                    calls += 1;
+                    r.calls += 1;
+                    reply.tokens_in += x.tokens_in;
+                    reply.tokens_out += x.tokens_out;
+                    reply.usd += x.usd;
+                    reply.plan = x.plan.or(reply.plan);
+                }
+            }
+            store(e, (id, &ns, table), run, &p, &facts, &drop, (top, calls, &reply), r)?;
             if let Some(plan) = reply.plan.filter(|p| p.used >= ENOUGH) {
                 let why = if plan.used > 1.0 {
                     "the plan is used up, and more would be billed".to_string()

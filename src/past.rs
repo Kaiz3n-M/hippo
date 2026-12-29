@@ -94,9 +94,34 @@ pub fn is_plan(t: &str) -> bool {
         r"(?ix)\b(?: propos(?:e|es|ed|al|als|ing) | suggest(?:s|ed|ion|ing)? | consider(?:s|ed|ing)? | thinking\ (?:about|of)
         | (?:would|might|may|could)\ (?:like|want|move|switch|become|be|go|take|replace) | wants?\ to | wanted\ to | wish(?:es)?
         | plan(?:s|ning)?\ to\ [a-z]\w* | (?:an|the|only\ an)\ idea | sketch(?:ed)? | in\ principle | under\ discussion | if\ (?:it\ is\ )?approved
-        | nobody\ has | not\ (?:yet\ )?(?:decided|agreed|approved|built|booked|started|done) | requested | asked\ for )\b",
+        | nobody\ has | not\ (?:yet\ )?(?:decided|agreed|approved|built|booked|started|done) )\b",
     )
     .is_match(t)
+        || only_asked(t)
+}
+
+/// Whether `t` says that somebody asked for something, and not that it is so.
+/// "The bank has asked for the summary only once a quarter" is how it is now:
+/// most requests that anybody writes down are such rules.
+fn only_asked(t: &str) -> bool {
+    static ASKED: OnceLock<Regex> = OnceLock::new();
+    static OPEN: OnceLock<Regex> = OnceLock::new();
+    static THING: OnceLock<Regex> = OnceLock::new();
+    static HOW: OnceLock<Regex> = OnceLock::new();
+    if !re(&ASKED, r"(?i)\b(?:requested|asked for)\b").is_match(t) {
+        return false;
+    }
+    // Said to be open, or refused.
+    let open = r"(?ix)\b(?: undecided | pending | awaiting | waiting\ for | still\ open | to\ be\ (?:decided|agreed|approved)
+        | no\ (?:decision|answer|reply)(?:\ yet)? | planned | told\ no | (?:nothing|never|nor|neither)\ (?:\w+\ )?(?:decided|agreed|approved|promised)
+        | refused | declined | denied | rejected | turned\ down | said\ no | put\ off | deferred | on\ hold | backlog | wish\ list )\b";
+    // One more thing, or a change; not a thing there is, in a certain way.
+    let thing = r"(?ix)\b(?: (?:asked\ for|requested)\ (?:an?|another|more|extra|additional|new|further|permission|approval)
+        | (?:was|were|been|is|are)\ (?:asked\ for|requested)
+        | (?:asked\ for|requested)\ .{1,80}\ to\ (?:be\ )?(?:move|switch|change|replace|migrate)d? )\b";
+    let how = r"(?ix)(?:^|\s)(?: only | always | every | each | per | once | twice | daily | weekly | monthly | quarterly | yearly
+        | instead\ of | rather\ than | from\ now\ on | no\ longer | no\ more )\b";
+    re(&OPEN, open).is_match(t) || re(&THING, thing).is_match(t) && !re(&HOW, how).is_match(t)
 }
 
 /// Whether `t` says itself that something changed.
@@ -210,6 +235,34 @@ mod tests {
         assert!(is_plan("They plan to move the database") && is_plan("The plan to rent a machine"));
         let old = "The error-tracking plan has 9 seats.";
         assert_eq!(beside(old, "Keziah trimmed the error-tracking plan to 7 seats."), None);
+    }
+
+    #[test]
+    fn what_was_asked_for_is_a_plan_only_while_it_is_open() {
+        for t in [
+            "Malik asked for a bigger machine.",
+            "Hatton Library asked for a read-only mode.",
+            "Dagny asked for delivery windows, and the team said no for now.",
+            "Malik asked for the reports to be weekly; not decided.",
+            "Hana requested a move to Fly.",
+            "Emil has asked for the standup to move to Tuesday.",
+            "A second terminal was requested.",
+            "The bank asked for weekly reports, and Joris declined.",
+        ] {
+            assert!(is_plan(t), "{t}");
+        }
+        for t in [
+            "The bank has asked for the statement only twice a year.",
+            "Hana asked for all invoices as PDF.",
+            "Oriel requested that calls be in the morning.",
+            "Kestrel Road asked for a monthly report instead of a weekly one.",
+            "Priya asked for no releases in the second week.",
+        ] {
+            assert!(!is_plan(t), "{t}");
+        }
+        let (old, new) =
+            ("The bank gets a statement every month.", "The bank asked for the statement only twice a year.");
+        assert_eq!((beside(old, new), beside(new, old)), (None, None));
     }
 
     #[test]

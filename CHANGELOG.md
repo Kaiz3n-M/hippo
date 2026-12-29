@@ -13,6 +13,16 @@ them unused, recall gives the same replies as 0.28.0, but for what is under Chan
   it, and in an agent's shell it refuses. It goes on after a usage limit or Ctrl-C, and
   `--undo` takes it all back. `setup` says how many past sessions there are
   ([the sessions you had before](docs/how-it-works.md#the-sessions-you-had-before)).
+
+  A fact that a newer memory has overtaken goes in as its former value, under the same key.
+  hippo-mem looks for that memory by the fact's own words; where fixed rules cannot tell, it
+  asks the model in one short call more, and what stays unclear is kept as history, not as
+  current. The estimate counts these calls.
+
+  In a test with a real model and 30 invented sessions, an earlier build did as well on an empty
+  memory as `capture` does on sessions as they end. Beside a stored newer value it failed: in 6
+  of 60 cases the old one came in as current. The comparison above was built after that
+  and has not been tested with a model yet ([eval/past](eval/past/README.md)).
 - **Where a memory came from.** A memory saved from now on keeps its session, the time and, if
   you or `capture` said it in words hippo-mem had at hand, those words: at most 200 characters,
   secrets masked, private parts left out. `hippo-mem show <id>` prints them. An agent gets
@@ -32,6 +42,9 @@ them unused, recall gives the same replies as 0.28.0, but for what is under Chan
 - **`recall("#12")` also says where that memory came from**: who saved it, when, in which
   session and in what words, as far as hippo-mem knows. This is so for everyone; other
   replies do not show it.
+- "The bank has asked for the statement only twice a year" is no longer taken for a plan, which
+  `capture` and `remember` put beside the memory it corrects instead of in its place. A request for
+  something new, or one that is open or refused, still is.
 - `hippo-mem capture undo` of a reading whose memory was replaced since no longer makes the
   value before it current again: that becomes a former value of the newer one.
 

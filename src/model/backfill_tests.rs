@@ -136,7 +136,7 @@ fn the_newest_are_read_the_oldest_first_and_dated_as_said() {
             .unwrap();
     assert_eq!((ids(&p), p.others, p.calls()), (vec!["a", "b", "c"], 1, 3), "one goes on, one says nothing");
     assert!(
-        p.cost(true).contains("about 3 calls to the model, 50,000 to 78,000 tokens in all, $0.02 to $0.03")
+        p.cost(true).contains("about 3 calls to the model; 24,000 to 78,000 tokens in all, $0.01 to $0.03 at Haiku's list price (about 8,000 to 26,000 tokens, $0.002 to $0.010 a call)")
     );
     assert!(fake.prompts.lock().unwrap().is_empty() && !used(e.conn()).unwrap(), "planning changes nothing");
     let (done, told) = go(&mut e, &fake, &p);
@@ -357,4 +357,200 @@ fn private_and_listed_words_stay_out() {
     let p = fake.prompts.lock().unwrap()[0].clone();
     assert!(p.contains("look at the kiosk") && !p.contains("8001"), "{p}");
     assert!(texts(&mut e).is_empty());
+}
+
+/// A model that never says which memory a fact is about, and `says` when it
+/// is asked about the pairs.
+fn forgetful(says: &'static str) -> Arc<Fake> {
+    let reads = till();
+    Fake::new(move |p| {
+        if p.contains("<session") {
+            return Ok((reads.answer)(p)?.replace("\"replaces\":", "\"x\":"));
+        }
+        let n = p.matches("<earlier").count();
+        let all: Vec<Value> = (1..=n).map(|n| json!({"n": n, "overtaken": says})).collect();
+        Ok(json!({"pairs": all}).to_string())
+    })
+}
+
+/// The older fact, a newer note about it in other words and under a key.
+fn beside_a_key(name: &str, fake: &Arc<Fake>) -> (Engine, i64, Report) {
+    let h = Home::new(name);
+    h.says("a", &[("2026-01-10", "fix the export, the till listens on 8001 as you know")]);
+    let mut e = engine();
+    let new = "For the cash desk, reach the till on port 9000: a proxy listens in front of it.";
+    let id = e.remember("shop", new, Some("till-port"), &[], None).unwrap().id;
+    let p = h.plan(&e);
+    assert_eq!((p.calls(), p.more()), (1, 1));
+    assert!(
+        p.cost(true).contains("about 1 call to the model and at most 1 short one more"),
+        "{}",
+        p.cost(true)
+    );
+    let (done, _) = go(&mut e, fake, &p);
+    (e, id, done.report)
+}
+
+#[test]
+fn an_old_value_the_model_named_no_memory_for_goes_behind_the_newer_one() {
+    for (name, says, live) in
+        [("yes", "yes", 1), ("unclear", "unclear", 1), ("odd", "perhaps", 1), ("no", "no", 2)]
+    {
+        let fake = forgetful(says);
+        let (mut e, id, r) = beside_a_key(name, &fake);
+        assert_eq!((r.calls, r.saved, r.former), (2, 1, 2 - live), "{says}");
+        let asked = fake.prompts.lock().unwrap()[1].clone();
+        assert!(
+            asked.contains("8001") && asked.contains("9000") && !asked.contains("fix the export"),
+            "{asked}"
+        );
+        assert_eq!(texts(&mut e).len(), live, "{says}");
+        assert_eq!(runs(&e, 1).unwrap()[0].calls, 2);
+        let q =
+            "SELECT key, superseded_by, date(created_at, 'unixepoch') FROM memories WHERE text LIKE '%8001%'";
+        let row = |r: &rusqlite::Row| Ok((r.get(0)?, r.get(1)?, r.get(2)?));
+        let old: (Option<String>, Option<i64>, String) = e.conn().query_row(q, [], row).unwrap();
+        // Dated as it was said, and with the key of what came after it.
+        let want = if live == 1 { (Some("till-port".into()), Some(id)) } else { (None, None) };
+        assert_eq!(old, (want.0, want.1, "2026-01-10".into()), "{says}");
+        assert_eq!(undo(&mut e, NOW).unwrap(), Some((1, 1)));
+        assert!(texts(&mut e)[0].contains("9000"));
+    }
+}
+
+#[test]
+fn a_note_that_tells_of_the_change_does_not_say_the_old_value() {
+    let e = engine();
+    let m = |t: &str| Memory::of_text(t);
+    let moved = m("The till queue moved from Rabbit to Kafka");
+    assert!(!says(&e, &moved, "The till queue is Rabbit"));
+    assert!(says(&e, &moved, "The till queue moved to Kafka"));
+    assert!(says(&e, &m("The till queue is Kafka"), "The till queue is Kafka."));
+}
+
+/// The same words but for the value: no question is needed.
+#[test]
+fn one_value_that_differs_is_decided_here() {
+    let h = Home::new("rule");
+    h.says("a", &[("2026-01-10", "fix the export, the till listens on 8001 as you know")]);
+    let mut e = engine();
+    e.remember("shop", "The till listens on port 9000.", Some("till-port"), &[], None).unwrap();
+    let fake = forgetful("no");
+    let (done, _) = h.read(&mut e, &fake);
+    assert_eq!((done.report.calls, done.report.saved, done.report.former), (1, 1, 1));
+    assert_eq!(texts(&mut e), ["The till listens on port 9000."]);
+}
+
+#[test]
+fn a_question_that_fails_leaves_the_session_for_the_next_time() {
+    let ok = forgetful("yes");
+    let good = ok.clone();
+    let fails = Fake::new(
+        move |p| {
+            if p.contains("<session") { (ok.answer)(p) } else { Err(anyhow::anyhow!("gone")) }
+        },
+    );
+    let h = Home::new("fails");
+    h.says("a", &[("2026-01-10", "fix the export, the till listens on 8001 as you know")]);
+    let mut e = engine();
+    e.remember("shop", "Reach the till on port 9000, where a proxy listens.", None, &[], None).unwrap();
+    let (done, _) = h.read(&mut e, &fails);
+    assert_eq!((done.left, done.report.failed, done.report.saved), (1, 1, 0));
+    let (done, _) = h.read(&mut e, &good);
+    assert_eq!((done.left, done.report.former), (0, 1));
+}
+
+#[test]
+fn with_no_newer_memory_there_is_no_second_call() {
+    let h = Home::new("plain");
+    h.says("a", &[("2026-01-10", "fix the export, the till listens on 8001 as you know")]);
+    let mut e = engine();
+    let id = e
+        .remember("shop", "Reach the till on port 7000, where a proxy listens.", None, &[], None)
+        .unwrap()
+        .id;
+    e.set_created_at("shop", id, when("2025-12-01").unwrap() * 86_400).unwrap();
+    let p = h.plan(&e);
+    assert_eq!(p.more(), 0);
+    let (done, _) = go(&mut e, &forgetful("yes"), &p);
+    assert_eq!((done.report.calls, done.report.former), (1, 0));
+}
+
+/// The same said in other words, which only the encoder can tell.
+#[test]
+#[ignore = "needs a model: HIPPO_TEST_MODELS"]
+fn with_an_encoder_what_is_known_in_other_words_is_not_saved_again() {
+    let h = Home::new("meaning");
+    h.says("a", &[("2026-01-10", "fix the export, the till listens on 8001 as you know")]);
+    let read = |e: &mut Engine| {
+        e.params.clock = Some(NOW);
+        e.remember("shop", "Port 8001 is what the till is listening on.", None, &[], None).unwrap();
+        h.read(e, &forgetful("no")).0.report
+    };
+    let r = read(&mut Engine::in_memory(meaning()).unwrap());
+    assert_eq!((r.saved, r.refused, r.calls), (0, 1, 1));
+}
+
+/// What the user says yes to is saved, though something as good as the same
+/// came meanwhile, which `capture` would have left at that.
+#[test]
+#[ignore = "needs a model: HIPPO_TEST_MODELS"]
+fn with_an_encoder_an_accepted_fact_is_saved_however_like_another() {
+    let h = Home::new("accept");
+    h.says("a", &[("2026-01-10", "fix the export, the till listens on 8001 as you know")]);
+    let mut e = Engine::in_memory(meaning()).unwrap();
+    (e.params.clock, e.project) = (Some(NOW), Some("shop".into()));
+    crate::waiting::turn(e.conn(), true).unwrap();
+    let (done, _) = h.read(&mut e, &forgetful("no"));
+    assert_eq!((done.report.saved, done.report.waiting), (0, 1));
+    let like = "Our shop till listens on port 8001 there.";
+    let near = e.closeness("The till listens on port 8001.", &[like.to_string()])[0];
+    assert!(near > 0.8, "{near}");
+    e.remember("shop", like, None, &[], None).unwrap();
+    let w = crate::waiting::all(e.conn()).unwrap()[0].id;
+    let id = crate::waiting::accept(&mut e, w).unwrap().id;
+    assert!(e.get(id).unwrap().text.starts_with("The till listens on port 8001"));
+    assert_eq!(texts(&mut e).len(), 2);
+    assert_eq!(crate::waiting::count(e.conn()), 0);
+}
+
+/// The default model, for the tests that need what notes mean: HIPPO_TEST_MODELS
+/// is a folder of models as `~/.hippo/models` is.
+fn meaning() -> Option<Arc<dyn crate::embed::Embedder>> {
+    let dir = std::env::var_os("HIPPO_TEST_MODELS").expect("HIPPO_TEST_MODELS");
+    let name = crate::embed::DEFAULT_MODEL;
+    assert!(crate::embed::is_available(name, Path::new(&dir)), "never downloaded by a test");
+    Some(Arc::new(crate::embed::Model2Vec::load(name, Path::new(&dir)).unwrap()))
+}
+
+/// Not a test: what the rules say of each pair of notes in HIPPO_PAIRS_IN
+/// (`{"pairs": [{id, old, old_ns, new, new_ns}]}`), one JSON line each.
+#[test]
+#[ignore = "a measurement: see eval/past"]
+fn pairs_as_the_rules_see_them() {
+    let read = std::env::var("HIPPO_PAIRS_IN").expect("HIPPO_PAIRS_IN");
+    let d: Value = serde_json::from_str(&std::fs::read_to_string(read).unwrap()).unwrap();
+    let model = meaning();
+    for p in d["pairs"].as_array().unwrap() {
+        let s = |k: &str| p[k].as_str().unwrap().to_string();
+        let mut e = Engine::in_memory(model.clone()).unwrap();
+        let id = e.remember(&s("new_ns"), &s("new"), None, &[], None).unwrap().id;
+        let m = e.get(id).unwrap();
+        let f = Fact {
+            text: s("old"),
+            quote: String::new(),
+            theirs: true,
+            global: false,
+            replaces: None,
+            was: None,
+            before: None,
+            at: m.created_at - 86_400,
+        };
+        let scope = [s("old_ns"), s("new_ns"), mcp::GLOBAL.to_string()];
+        let close = e.closeness(&f.text, std::slice::from_ref(&m.text))[0];
+        let row = json!({"id": p["id"], "close": close, "alike": past::alike(&f.text, &m.text),
+            "beside": past::beside(&f.text, &m.text), "same": says(&e, &m, &f.text),
+            "rule": overtaken(&e, &scope, &f, &m, Some(close)), "rule_words": overtaken(&e, &scope, &f, &m, None)});
+        println!("{row}");
+    }
 }
