@@ -1300,6 +1300,8 @@ pub struct Engine {
     indexes: HashMap<String, NsIndex>,
     /// The database file, for index snapshots beside it (None in memory).
     db: Option<std::path::PathBuf>,
+    /// Which file it was when it was opened (`file_id`).
+    file: Option<(u64, u64)>,
     /// Smallest namespace that gets a snapshot (`SNAPSHOT_MIN`; tests lower it).
     snapshot_min: usize,
     /// Smallest namespace whose new memories `remember_many` looks up
@@ -1552,6 +1554,19 @@ fn cannot_open(path: &Path, e: anyhow::Error) -> anyhow::Error {
     ))
 }
 
+/// Which file is at `path`: a number of it where the system has one, and 0
+/// where it only says that there is a file. None without one.
+fn file_id(path: &Path) -> Option<(u64, u64)> {
+    let m = std::fs::metadata(path).ok()?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        Some((m.dev(), m.ino()))
+    }
+    #[cfg(not(unix))]
+    Some((0, u64::from(!m.is_file())))
+}
+
 /// The engine servers share. One call that panicked must not take the memory
 /// away from the rest of the session: what it may have left half done is
 /// dropped, and read again from the database.
@@ -1609,8 +1624,23 @@ impl Engine {
             .and_then(|c| Self::with_conn(c, embedder))
             .map_err(|e| cannot_open(path, e))?;
         e.db = Some(path.to_path_buf());
+        e.file = file_id(path);
         e.settle();
         Ok(e)
+    }
+
+    /// What to say when the database file was deleted, or another one put in
+    /// its place, since it was opened: what is saved now would be in no file
+    /// that anybody reads, and what is found would be of the old one.
+    pub fn lost(&self) -> Option<String> {
+        let path = self.db.as_ref().filter(|_| self.file.is_some())?;
+        (file_id(path) != self.file).then(|| {
+            format!(
+                "hippo-mem's memories ({}) were deleted or replaced while this session was open. Nothing was read \
+                 or saved. Tell the user, and that a new session of the agent uses what is there now",
+                path.display()
+            )
+        })
     }
 
     pub fn in_memory(embedder: Option<Arc<dyn Embedder>>) -> Result<Self> {
@@ -1656,6 +1686,7 @@ impl Engine {
             vectors: HashMap::new(),
             indexes: HashMap::new(),
             db: None,
+            file: None,
             snapshot_min: snapshot_min(),
             near_min: NEAR_BATCH_MIN,
             data_version: 0,

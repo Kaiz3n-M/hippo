@@ -109,3 +109,56 @@ fn serves_tools_over_stdio() {
     child.wait().unwrap();
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// The memories deleted under a running server: it must not say "saved".
+#[cfg(unix)]
+#[test]
+fn a_server_whose_database_is_gone_says_so() {
+    let dir = std::env::temp_dir().join(format!("hippo-test-gone-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let db = dir.join("memory.db");
+    let mut child = Command::new(env!("CARGO_BIN_EXE_hippo-mem"))
+        .arg("serve")
+        .env_remove("HIPPO_DB")
+        .env("HIPPO_HOME", &dir)
+        .env("HIPPO_NO_MODEL", "1")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    let mut stdout = BufReader::new(child.stdout.take().unwrap());
+    let mut rpc = |msg: Value| -> String {
+        writeln!(stdin, "{msg}").unwrap();
+        let mut line = String::new();
+        stdout.read_line(&mut line).unwrap();
+        line
+    };
+    rpc(json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{
+        "protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}));
+    let mut call = |name: &str, args: Value| {
+        rpc(json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":name,"arguments":args}}))
+    };
+    assert!(call("remember", json!({"text": "The plan is Falcon"})).contains("saved #1"));
+    for replaced in [false, true] {
+        for f in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(dir.join(format!("memory.db{f}")));
+        }
+        if replaced {
+            std::fs::write(&db, "").unwrap();
+        }
+        for (name, args) in [
+            ("remember", json!({"text": "Bananas are bought on Monday"})),
+            ("recall", json!({"query": "plan"})),
+            ("list", json!({})),
+        ] {
+            let said = call(name, args);
+            assert!(said.contains("deleted or replaced") && !said.contains("Falcon"), "{name}: {said}");
+            assert!(!said.contains("saved #"), "{name}: {said}");
+        }
+    }
+    drop(stdin);
+    let _ = child.wait();
+    let _ = std::fs::remove_dir_all(&dir);
+}

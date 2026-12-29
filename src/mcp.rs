@@ -162,14 +162,6 @@ fn err(e: impl std::fmt::Display) -> McpError {
     McpError::internal_error(e.to_string(), None)
 }
 
-/// A tool's reply, or an error when it panicked: a call without any answer
-/// leaves the agent waiting for good.
-fn caught(f: impl FnOnce() -> Result<CallToolResult, McpError>) -> Result<CallToolResult, McpError> {
-    std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_or_else(|_| {
-        Err(err("hippo failed on this call (a bug in hippo, details in its log); other calls still work"))
-    })
-}
-
 pub use crate::day::date;
 
 static POSES: std::sync::LazyLock<regex::Regex> =
@@ -1090,7 +1082,7 @@ impl Hippo {
         meta: rmcp::model::RequestMetaObject,
     ) -> Result<CallToolResult, McpError> {
         let call = meta.0.get("claudecode/toolUseId").and_then(|v| v.as_str()).map(str::to_string);
-        caught(|| match self.paused(call.as_deref())? {
+        self.caught(|| match self.paused(call.as_deref())? {
             Some(why) => ok(why),
             None => self.noted(Via::Remember, None, || self.remember_now(a)),
         })
@@ -1108,19 +1100,19 @@ impl Hippo {
         if let Some(c) = &self.coming {
             c.wait();
         }
-        caught(|| self.noted(Via::Recall, a.namespace.clone(), || self.recall_now(a)))
+        self.caught(|| self.noted(Via::Recall, a.namespace.clone(), || self.recall_now(a)))
     }
 
     #[tool(description = "Delete a memory by id, or by key (with its history).")]
     async fn forget(&self, Parameters(a): Parameters<ForgetArgs>) -> Result<CallToolResult, McpError> {
         self.look_paused();
-        caught(|| self.forget_now(a))
+        self.caught(|| self.forget_now(a))
     }
 
     #[tool(description = "List the most recent memories, optionally under a key prefix.")]
     async fn list(&self, Parameters(a): Parameters<ListArgs>) -> Result<CallToolResult, McpError> {
         self.look_paused();
-        caught(|| self.noted(Via::List, a.namespace.clone(), || self.list_now(a)))
+        self.caught(|| self.noted(Via::List, a.namespace.clone(), || self.list_now(a)))
     }
 }
 
@@ -1131,6 +1123,25 @@ const WORDS_ONLY: &str = "(hippo's search models are not downloaded yet, so this
 
 /// What the tools do.
 impl Hippo {
+    /// A tool's reply, or an error when it panicked: a call without any answer
+    /// leaves the agent waiting for good. An error too without its database.
+    fn caught(
+        &self,
+        f: impl FnOnce() -> Result<CallToolResult, McpError>,
+    ) -> Result<CallToolResult, McpError> {
+        let lost = || lock(&self.engine).lost();
+        Self::unbroken(|| match lost() {
+            Some(why) => Err(err(why)),
+            None => f(),
+        })
+    }
+
+    fn unbroken(f: impl FnOnce() -> Result<CallToolResult, McpError>) -> Result<CallToolResult, McpError> {
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_or_else(|_| {
+            Err(err("hippo failed on this call (a bug in hippo, details in its log); other calls still work"))
+        })
+    }
+
     /// `call`, and a note of the memories in its reply for `hippo-mem last`.
     fn noted(
         &self,
@@ -1424,6 +1435,10 @@ impl Hippo {
             return ok("{}".into());
         }
         let mut e = lock(&self.engine);
+        // The tools say it; a hook would after every edit.
+        if e.lost().is_some() {
+            return ok("{}".into());
+        }
         let scope = e.scope(&self.namespace);
         let nss: Vec<&str> = scope.iter().map(String::as_str).collect();
         if std::env::var_os("HIPPO_LOOK_DUMP").is_some() && !s("dump").is_empty() {
@@ -1486,7 +1501,7 @@ impl ServerHandler for Hippo {
     ) -> Result<rmcp::model::CallToolResponse, McpError> {
         if request.name == look::TOOL {
             let a = serde_json::Value::Object(request.arguments.unwrap_or_default());
-            return caught(|| self.look_now(&a)).map(Into::into);
+            return Self::unbroken(|| self.look_now(&a)).map(Into::into);
         }
         let tcc = rmcp::handler::server::tool::ToolCallContext::new(self, request, context);
         self.tool_router.call(tcc).await

@@ -122,7 +122,14 @@ async fn require_token(State(app): State<App>, req: Request, next: Next) -> Resp
         .get("x-hippo-token")
         .and_then(|v| v.to_str().ok())
         .is_some_and(|t| t == app.token.as_str());
-    if ok { next.run(req).await } else { (StatusCode::UNAUTHORIZED, "missing or wrong key").into_response() }
+    if !ok {
+        return (StatusCode::UNAUTHORIZED, "missing or wrong key").into_response();
+    }
+    let lost = engine::lock(&app.engine).lost();
+    match lost {
+        Some(why) => fail(why),
+        None => next.run(req).await,
+    }
 }
 
 fn fail(e: impl std::fmt::Display) -> Response {
